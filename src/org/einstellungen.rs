@@ -307,6 +307,19 @@ pub async fn speichern(
     // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`]: er gilt
     // je Instanz und bleibt hier unberührt (LLH-2131).
     let mut tx = pool.begin().await?;
+    // Liefert ein Hub die Org-Einstellungen, ist dieser Weg als Ganzes gesperrt, auch wenn die
+    // verteilten Werte gleich blieben: Kategorie-Vorgaben, Ortungs-Folgen und Audit-Felder hängen
+    // an ihm. Der Schutz-Trigger fängt seit LLH-2131 nur noch geänderte verteilte Spalten.
+    let vom_hub: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM stammdaten_herkunft \
+         WHERE art = 'org_einstellungen' AND org_id = ? AND lokaler_schluessel = '')",
+    )
+    .bind(org_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if vom_hub {
+        return Err(AppError::Conflict("Wird am Hub gepflegt.".into()));
+    }
     sqlx::query(
         "INSERT INTO org_einstellungen \
             (org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \

@@ -20,7 +20,7 @@ herleitung:
   Spalten der Art `OrgEinstellungen` (`src/instanz/stammdaten/art.rs`).
 - MUST: Jede Spalte von `org_einstellungen` ist entweder verteilt oder lokal; der Schutz-Trigger
   `org_einstellungen_schutz_u` vergleicht genau die verteilten.
-- MUST: Den Schalter schreibt nur `PUT /api/org-settings/foreign-layers-lan`
+- MUST: Den Schalter schreibt nur `PUT /api/org-settings/foreign-layers/lan`
   (`org::einstellungen::save_fremdebenen_lan`), auch auf einer Instanz, deren übrige
   Org-Einstellungen ein Hub liefert; jeder Wechsel steht in der Admin-Spur.
 - MUST NOT: Der allgemeine PUT der Org-Einstellungen schreibt den Schalter.

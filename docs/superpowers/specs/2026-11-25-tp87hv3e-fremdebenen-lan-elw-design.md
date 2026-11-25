@@ -50,7 +50,7 @@ im LAN des ELW.
 
 ### 1. Schreibweg
 
-- Neue Route `PUT /api/org-settings/foreign-layers-lan` (Glossar: `foreign-layers`, `lan`),
+- Neue Route `PUT /api/org-settings/foreign-layers/lan` (Glossar: `foreign-layers`, `lan`),
   `AdminUser`, Body `{ "allowed": bool }` (neuer Typ, englische Wire-Felder), Antwort die
   Org-Einstellungen wie bei `GET /api/org-settings`.
 - Sie schreibt nur `fremdebenen_lan_erlaubt`, `geaendert_at`, `geaendert_von`, als UPSERT auf

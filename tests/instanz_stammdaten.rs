@@ -1843,12 +1843,24 @@ async fn lan_schalter_fuer_fremdebenen_gilt_nur_am_elw() {
     )
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    // Auch mit unveränderten Hub-Werten bleibt der allgemeine Weg gesperrt: er schriebe sonst
+    // Kategorie-Vorgaben und Audit-Felder der Instanz.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings",
+        &elw.admin,
+        Some(&json!({"zeitzone": "UTC", "aufbewahrung_kategorien": []})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], "Wird am Hub gepflegt.");
 
     // Der LAN-Schalter nicht, und sein Wechsel steht in der Admin-Spur des ELW.
     let (s, v) = common::anfrage_json(
         &elw.app,
         "PUT",
-        "/api/org-settings/foreign-layers-lan",
+        "/api/org-settings/foreign-layers/lan",
         &elw.admin,
         Some(&json!({"allowed": true})),
     )
@@ -1907,7 +1919,7 @@ async fn lan_schalter_am_elw_ueberlebt_die_erste_lieferung_der_org_einstellungen
     let (s, v) = common::anfrage_json(
         &elw.app,
         "PUT",
-        "/api/org-settings/foreign-layers-lan",
+        "/api/org-settings/foreign-layers/lan",
         &elw.admin,
         Some(&json!({"allowed": true})),
     )

@@ -20,11 +20,11 @@ export function speichereOrgEinstellungen(
   return apiSend<OrgEinstellungen>('/api/org-settings', 'PUT', update);
 }
 
-/** „Fremdebenen dürfen das eigene Netz abrufen“ setzen (PUT /api/org-settings/foreign-layers-lan,
+/** „Fremdebenen dürfen das eigene Netz abrufen“ setzen (PUT /api/org-settings/foreign-layers/lan,
  *  LLH-2131). Der Schalter gilt je Instanz und wird nie verteilt, deshalb auch setzbar, wenn ein
  *  Hub die übrigen Einstellungen liefert. Berechtigung: nur system_rolle=admin. */
 export function setzeFremdebenenLan(allowed: boolean): Promise<OrgEinstellungen> {
-  return apiSend<OrgEinstellungen>('/api/org-settings/foreign-layers-lan', 'PUT', { allowed });
+  return apiSend<OrgEinstellungen>('/api/org-settings/foreign-layers/lan', 'PUT', { allowed });
 }
 
 /** Alle Modul-Vorgaben laden (GET /api/org-module-settings).

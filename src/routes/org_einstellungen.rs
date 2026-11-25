@@ -2,7 +2,7 @@
 //!
 //! GET  /api/org-settings — Lesen: system_rolle=admin ODER org_rolle=fuehrungskraft.
 //! PUT  /api/org-settings — Schreiben: nur system_rolle=admin (sonst 403).
-//! PUT  /api/org-settings/foreign-layers-lan — nur der LAN-Schalter der Fremdebenen, je Instanz
+//! PUT  /api/org-settings/foreign-layers/lan — nur der LAN-Schalter der Fremdebenen, je Instanz
 //!      (LLH-2131): nur system_rolle=admin, auch wenn der Hub die übrigen Einstellungen liefert.
 //!
 //! GET  /api/org-module-settings — Lesen: admin ODER fuehrungskraft.
@@ -283,7 +283,7 @@ pub struct FremdebenenLanUpdate {
     pub allowed: bool,
 }
 
-/// PUT /api/org-settings/foreign-layers-lan — „Fremdebenen dürfen das eigene Netz abrufen“
+/// PUT /api/org-settings/foreign-layers/lan — „Fremdebenen dürfen das eigene Netz abrufen“
 /// (LLH-2099, LLH-2131). Der Schalter gilt je Instanz und wird nie verteilt, deshalb geht das auch
 /// auf einer Instanz, deren übrige Org-Einstellungen ein Hub liefert. Ein Wechsel steht in der
 /// Admin-Spur, derselbe Wert nicht. Berechtigung: nur system_rolle=admin.

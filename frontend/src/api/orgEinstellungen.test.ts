@@ -198,10 +198,10 @@ describe('setzeOrgModulEinstellung', () => {
 });
 
 describe('setzeFremdebenenLan', () => {
-  it('sendet PUT an /api/org-settings/foreign-layers-lan nur mit dem Schalter (LLH-2131)', async () => {
+  it('sendet PUT an /api/org-settings/foreign-layers/lan nur mit dem Schalter (LLH-2131)', async () => {
     let empfangen: unknown;
     server.use(
-      http.put('/api/org-settings/foreign-layers-lan', async ({ request }) => {
+      http.put('/api/org-settings/foreign-layers/lan', async ({ request }) => {
         empfangen = await request.json();
         return HttpResponse.json({ ...beispielAnzeige, fremdebenen_lan_erlaubt: true });
       }),

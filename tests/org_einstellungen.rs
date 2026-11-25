@@ -925,12 +925,12 @@ async fn lan_spur(pool: &sqlx::SqlitePool) -> Vec<(String, String)> {
     .unwrap()
 }
 
-/// PUT /api/org-settings/foreign-layers-lan (LLH-2131).
+/// PUT /api/org-settings/foreign-layers/lan (LLH-2131).
 async fn put_lan(app: &axum::Router, cookie: &str, allowed: bool) -> (StatusCode, Value) {
     common::anfrage_json(
         app,
         "PUT",
-        "/api/org-settings/foreign-layers-lan",
+        "/api/org-settings/foreign-layers/lan",
         cookie,
         Some(&serde_json::json!({ "allowed": allowed })),
     )
