@@ -19,9 +19,9 @@ import { KATEGORIEN } from '../../aufbewahrung/kategorieText';
  * Sektion „Einsatz-Defaults“ schickt sie über {@link normalisiereEinsatz} mit. Ebenso die beiden
  * Ortungs-Schalter der Helfer-App (`ortung_im_einsatz`, `ortung_personen`): fehlen sie, bleiben sie.
  *
- * **Ausnahme `fremdebenen_lan_erlaubt`** (LLH-2099): ebenfalls kein Vollersatz, fehlt das Feld,
- * bleibt der Wert am Server. `zuUpdate` lässt es weg; nur die Sektion „Anzeige“ (Paneel
- * „Fremdebenen“) schickt es über {@link normalisiereAnzeige} mit.
+ *
+ * Den Schalter `fremdebenen_lan_erlaubt` schreibt dieser PUT nicht: er gilt je Instanz und hat
+ * einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131).
  */
 
 /** Anzeige-Sektion: Darstellungs-Defaults + Geocoder. */
@@ -31,8 +31,6 @@ export interface FormWerteAnzeige {
   einheiten?: EinheitenSystem;
   koordinatenformat?: Koordinatenformat;
   geocoder_url?: string;
-  /** Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099). */
-  fremdebenen_lan_erlaubt: boolean;
 }
 
 /** Einsatz-Defaults-Sektion: Aufbewahrung, Nummernkreise, Fristen, Auto-ETB. */
@@ -91,12 +89,7 @@ export function normalisiereAnzeige(
   w: FormWerteAnzeige,
 ): Pick<
   OrgEinstellungenUpdate,
-  | 'zeitzone'
-  | 'zeitdarstellung'
-  | 'einheiten'
-  | 'koordinatenformat'
-  | 'geocoder_url'
-  | 'fremdebenen_lan_erlaubt'
+  'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat' | 'geocoder_url'
 > {
   return {
     zeitzone: w.zeitzone?.trim() || null,
@@ -104,7 +97,6 @@ export function normalisiereAnzeige(
     einheiten: w.einheiten ?? null,
     koordinatenformat: w.koordinatenformat ?? null,
     geocoder_url: w.geocoder_url?.trim() || null,
-    fremdebenen_lan_erlaubt: w.fremdebenen_lan_erlaubt,
   };
 }
 
@@ -171,7 +163,6 @@ export function initialAnzeige(e: OrgEinstellungen): FormWerteAnzeige {
     einheiten: e.einheiten ?? undefined,
     koordinatenformat: e.koordinatenformat ?? undefined,
     geocoder_url: e.geocoder_url ?? undefined,
-    fremdebenen_lan_erlaubt: e.fremdebenen_lan_erlaubt === true,
   };
 }
 

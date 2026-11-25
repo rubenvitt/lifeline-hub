@@ -74,7 +74,6 @@ describe('normalisiereAnzeige', () => {
       normalisiereAnzeige({
         zeitzone: '  Europe/Berlin  ',
         geocoder_url: '   ',
-        fremdebenen_lan_erlaubt: true,
       }),
     ).toEqual({
       zeitzone: 'Europe/Berlin',
@@ -82,7 +81,6 @@ describe('normalisiereAnzeige', () => {
       einheiten: null,
       koordinatenformat: null,
       geocoder_url: null,
-      fremdebenen_lan_erlaubt: true,
     });
   });
 });
