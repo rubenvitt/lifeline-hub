@@ -756,7 +756,8 @@ sequenceDiagram
   Live-Ereignis `karte_fremdebene` geht an die Arbeitsplätze.
 - Ein gestörter Abruf setzt nur den Fehlercode an der Ebene; der letzte gute Inhalt bleibt
   (ADR-0102). Ob der Server das eigene Netz abrufen darf, liest er bei jedem Abruf aus dem
-  Org-Schalter `fremdebenen_lan_erlaubt` (`src/org/einstellungen.rs`), nicht aus der Ebene.
+  Org-Schalter `fremdebenen_lan_erlaubt` der eigenen Instanz (`src/org/einstellungen.rs`,
+  ADR-0105), nicht aus der Ebene.
 - Den Abruf stellt der Trait `FremdebeneAbrufer` bereit, Tests setzen einen zählenden ein; die
   URL steht nie in Log oder Fehlertext, nur `ebene_id` und der Fehlercode.
 - Beim Anlegen aus einer URL holt der Server einmal synchron (Antwort 400 mit `grund` bei Fehler,

@@ -30,8 +30,9 @@ Nachschlagen.
 
    ![Seite „Anzeige-Konventionen“ mit Darstellung und Ort-Vorschau, alle Felder auf der Vorgabe](../bilder/verwaltung/anzeige.png)
 
-4. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten.
-5. „Speichern“ wählen. Die App meldet „Einstellungen gespeichert“.
+4. „Speichern“ unter der Ort-Vorschau wählen. Die App meldet „Einstellungen gespeichert“.
+5. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten und
+   das „Speichern“ darunter wählen. Die App meldet „Einstellung gespeichert“.
 
 ### Nummern, Fristen und automatische ETB-Einträge vorgeben
 
@@ -112,9 +113,11 @@ Server im lokalen Netz abrufen, etwa den der Wache; der Server selbst (localhost
 Link-Local-Adressen bleiben gesperrt. Der Schalter gilt für die ganze Organisation und wird bei
 jedem Abruf neu gelesen, ein Entzug wirkt also beim nächsten Abruf. Wer ihn einschaltet, erlaubt
 jedem Schreibenden im Einsatz, den Server eine Adresse im lokalen Netz ansprechen zu lassen. Beide
-Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Auf einer Instanz, deren
-Organisations-Einstellungen ein Hub liefert, sperrt die Seite das Formular und damit auch diesen
-Schalter.
+Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Der Schalter gilt nur für diese
+Installation und hat einen eigenen „Speichern“-Knopf. Auf einer Instanz, deren
+Organisations-Einstellungen ein Hub liefert, bleibt er bedienbar, während die übrigen Felder
+gesperrt sind; er wird nicht übertragen, ein Einsatzleitwagen gibt also nur sein eigenes Netz
+frei.
 
 ### Anmeldeverfahren
 
