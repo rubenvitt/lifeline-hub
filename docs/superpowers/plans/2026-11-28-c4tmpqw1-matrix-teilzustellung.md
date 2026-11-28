@@ -16,7 +16,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c4tmpqw1xj8j0ig7es6qfek0
 
 - Feste Texte, nie ein Text des Homeservers; Wortlaut „teilweise zugestellt (Text ja, n Anlagen nein)“, bei n = 1 „1 Anlage nein“.
 - Zustand bleibt `fehlgeschlagen`; kein neuer `AusgangFehler`.
-- Migration `0392_ausgang_anlagen_offen.sql`, nur `ALTER TABLE … ADD COLUMN` (keine bestehende Migration ändern).
+- Migration `0393_ausgang_anlagen_offen.sql`, nur `ALTER TABLE … ADD COLUMN` (keine bestehende Migration ändern).
 - Wire-Feld englisch: `Versand.attachments_missing: Option<i64>`, `skip_serializing_if = "Option::is_none"`; nach der DTO-Änderung `scripts/check-typ-codegen.sh`, generierte Dateien mitcommitten.
 - „unklar“ (`ungewiss`) behält seinen Wortlaut; E-Mail/Fax unverändert (SMTP meldet keine Teile, also nie teilweise).
 
@@ -33,7 +33,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c4tmpqw1xj8j0ig7es6qfek0
 ### Task 1: Backend — Spalte, Ergebnis, ETB-Text
 
 **Files:**
-- Create: `migrations/0392_ausgang_anlagen_offen.sql`
+- Create: `migrations/0393_ausgang_anlagen_offen.sql`
 - Modify: `src/ausgang/repo.rs` (`ANZEIGE`, `AnzeigeZeile`, `From`, `Ergebnis::Fehlgeschlagen`, `save_ergebnis_tx`, `retry_tx`), `src/ausgang/mod.rs` (`Versand`), `src/ausgang/lauf.rs` (`nach_fehler`, `etb_text_mit`, `run_one`, alle `Ergebnis::Fehlgeschlagen`-Bildner/`fehlgeschlagen()`), `src/AGENTS.md` („Matrix-Zustellung“)
 - Test: `src/ausgang/lauf.rs` (mod tests), `tests/ausgang_lauf.rs`
 

@@ -38,7 +38,7 @@ viele Anlagen fehlen.
 
 ## Entscheidungen
 
-- Migration `0392_ausgang_anlagen_offen.sql`: `ALTER TABLE ausgang ADD COLUMN anlagen_offen
+- Migration `0393_ausgang_anlagen_offen.sql`: `ALTER TABLE ausgang ADD COLUMN anlagen_offen
   INTEGER CHECK (anlagen_offen IS NULL OR anlagen_offen > 0)`.
 - `Ergebnis::Fehlgeschlagen` trägt `anlagen_offen: Option<i64>`; `save_ergebnis_tx` schreibt sie,
   `Uebergeben` und `retry_tx` setzen sie auf NULL.
