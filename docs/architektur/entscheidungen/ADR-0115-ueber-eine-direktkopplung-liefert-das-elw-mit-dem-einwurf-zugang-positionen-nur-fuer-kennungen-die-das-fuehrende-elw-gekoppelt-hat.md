@@ -1,5 +1,5 @@
 ---
-id: ADR-0113
+id: ADR-0115
 titel: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
 status: akzeptiert
 datum: 2026-11-28
@@ -13,7 +13,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md
 ---
 
-# ADR-0113: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
+# ADR-0115: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
 
 Ergänzt ADR-0109; ADR-0109 gilt weiter, soweit nicht eine Regel hier sie für `vor_ort` erweitert.
 

@@ -64,7 +64,7 @@ aus LLH-2119 bleibt, keine Migration.
 
 ### Task 5: Doku
 
-- [ ] ADR-0113, Architektur Kapitel 6 und 8, Anwender `fahrzeuge.md`, `anbindungen.md`,
+- [ ] ADR-0115, Architektur Kapitel 6 und 8, Anwender `fahrzeuge.md`, `anbindungen.md`,
       Verweis in der Spec von LLH-2119.
 
 ### Task 6: Abschluss

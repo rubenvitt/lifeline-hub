@@ -1,4 +1,4 @@
-//! Fahrzeugortung über eine Direktkopplung zweier ELW (LLH-2144, ADR-0113, Entwurf
+//! Fahrzeugortung über eine Direktkopplung zweier ELW (LLH-2144, ADR-0115, Entwurf
 //! `docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`): Wer den
 //! Einwurf-Zugang hält, liefert; wer führt, fragt. Beide Paketrichtungen tragen Anfragen und
 //! Antworten. ELW 1 stellt den Code aus (gerufene Seite), ELW 2 löst ein und ruft den Abgleich.

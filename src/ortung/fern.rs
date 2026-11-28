@@ -5,7 +5,7 @@
 //!
 //! - Über eine Standardkopplung antwortet nur die erreichte Seite (der Hub), nur die meldende
 //!   fragt (ADR-0109).
-//! - Über eine Direktkopplung zweier ELW (LLH-2144, ADR-0113, Entwurf
+//! - Über eine Direktkopplung zweier ELW (LLH-2144, ADR-0115, Entwurf
 //!   `docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`) fragen und
 //!   antworten beide Seiten in beiden Paketrichtungen. Die Anfragen der gerufenen Seite reisen in
 //!   ihrer Antwort; die rufende hält sie höchstens [`ANFRAGEN_DAUER`] im Speicher und beantwortet
@@ -40,7 +40,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Ob diese Seite über die Kopplung Ortungsanfragen beantwortet: über eine Standardkopplung nur
-/// die erreichte Seite (der Hub, ADR-0109), über eine Direktkopplung beide (ADR-0113).
+/// die erreichte Seite (der Hub, ADR-0109), über eine Direktkopplung beide (ADR-0115).
 pub fn beantwortet(kopplung: &KopplungZeile) -> bool {
     match kopplung.art() {
         InstanzKopplungArt::Standard => {
@@ -129,7 +129,7 @@ async fn antworten(
             continue;
         }
         // Geliefert wird nur aus dem eigenen Einwurf (`position_letzte`): eine über eine Kopplung
-        // übernommene Position steht am Fahrzeug und geht nie weiter (keine Ketten, ADR-0113).
+        // übernommene Position steht am Fahrzeug und geht nie weiter (keine Ketten, ADR-0115).
         let zeile: Option<(f64, f64, String)> = sqlx::query_as(
             "SELECT p.lat, p.lon, p.gemessen_at \
              FROM position_letzte p JOIN einwurf_zugang z ON z.id = p.zugang_id \
@@ -483,7 +483,7 @@ fn zaehle_fehler(kopplung: &KopplungZeile) {
 
 /// So lange gelten die Anfragen, die die gerufene Seite einer Direktkopplung in ihrer Antwort
 /// gestellt hat; danach beantwortet die rufende sie nicht mehr. Sie leben im Speicher, nie in der
-/// Datenbank, und überleben keinen Neustart (ADR-0113).
+/// Datenbank, und überleben keinen Neustart (ADR-0115).
 pub const ANFRAGEN_DAUER: Duration = Duration::from_secs(30);
 
 /// Merkt sich die Anfragen aus der Antwort der gerufenen Seite, nur über eine Direktkopplung.

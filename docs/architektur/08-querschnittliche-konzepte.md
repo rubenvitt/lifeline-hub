@@ -546,7 +546,7 @@ Helfer-App (ADR-0101, Spec
   dazu, und kein Protokoll trägt Kennung, Schlüssel oder Koordinaten. Gibt ein Einsatz die
   Führung ab, enden seine Kopplungen still (`beende_bei_fuehrungsabgabe_tx`, Ablauf 6.6e2). Design-Doc
   [`2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md`](../superpowers/specs/2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md).
-- **Über eine Direktkopplung (LLH-2144, [ADR-0113](entscheidungen/ADR-0113-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md)):** Koordinaten verlassen ein ELW zum direkt
+- **Über eine Direktkopplung (LLH-2144, [ADR-0115](entscheidungen/ADR-0115-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md)):** Koordinaten verlassen ein ELW zum direkt
   gekoppelten ELW, das den Einsatz führt, nur im Spiegelabgleich, nur für Kennungen, die es
   gekoppelt hat und anfragt, und unter denselben Bedingungen wie beim Hub; der Schalter „Ortung im
   Einsatz“ muss an beiden ELW an sein, weil über `vor_ort` keine Stammdaten fließen. Geliefert
