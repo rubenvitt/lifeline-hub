@@ -10,4 +10,4 @@ Entwurf: `docs/superpowers/specs/2026-11-28-g6ewr0wc-abgleich-org-einstellungen-
       Abgleich ohne Wechsel).
 - [x] 4. Frontend `aenderungText` mit Vitest; „Detail“ nutzt es.
 - [x] 5. Anwenderdoku `zugangsprotokoll.md` und `instanzkopplung.md`.
-- [ ] 6. Gates, Bild der Änderung, PR gegen `alpha` nach dem Merge von #1759.
+- [x] 6. Gates, Bild der Änderung, PR gegen `alpha` nach dem Merge von #1759.
