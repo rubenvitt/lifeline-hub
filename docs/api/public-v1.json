@@ -1318,7 +1318,9 @@
         },
         "security": [
           {
-            "machine": []
+            "machine": [
+              "meldungen:write"
+            ]
           }
         ]
       }

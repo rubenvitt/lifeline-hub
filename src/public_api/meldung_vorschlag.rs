@@ -198,7 +198,7 @@ fn pruefen(body: &[u8]) -> Result<Geprueft, ApiError> {
     path = "/api/v1/report-suggestions",
     tag = "Meldungen",
     operation_id = "create_report_suggestion",
-    security(("machine" = [])),
+    security(("machine" = ["meldungen:write"])),
     request_body = ReportSuggestionRequest,
     responses(
         (status = 201, description = "Der Vorschlag ist neu abgelegt; Antwort signiert im Kopf `Lifeline-Signature`", body = ReportSuggestionResponse),
