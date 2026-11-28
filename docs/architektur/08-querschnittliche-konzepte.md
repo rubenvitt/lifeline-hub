@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 26.11.2026 (Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 28.11.2026 (Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -546,6 +546,14 @@ Helfer-App (ADR-0101, Spec
   dazu, und kein Protokoll trägt Kennung, Schlüssel oder Koordinaten. Gibt ein Einsatz die
   Führung ab, enden seine Kopplungen still (`beende_bei_fuehrungsabgabe_tx`, Ablauf 6.6e2). Design-Doc
   [`2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md`](../superpowers/specs/2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md).
+- **Über eine Direktkopplung (LLH-2144, [ADR-0115](entscheidungen/ADR-0115-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md)):** Koordinaten verlassen ein ELW zum direkt
+  gekoppelten ELW, das den Einsatz führt, nur im Spiegelabgleich, nur für Kennungen, die es
+  gekoppelt hat und anfragt, und unter denselben Bedingungen wie beim Hub; der Schalter „Ortung im
+  Einsatz“ muss an beiden ELW an sein, weil über `vor_ort` keine Stammdaten fließen. Geliefert
+  wird nur aus dem eigenen Einwurf (`position_letzte`); eine übernommene Position geht nie weiter. Die
+  Anfragen des Gegenübers liegen höchstens 30 s im Speicher (`ANFRAGEN_DAUER` in
+  `src/ortung/fern.rs`), nie in der Datenbank (Ablauf 6.6e2). Design-Doc
+  [`2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`](../superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md).
 - **Anwender:** DSFA-Vorlage und Einrichtung im Kapitel [Anbindungen](../anwender/kapitel/anbindungen.md).
 
 ## 8.34 Nachrichten an Menschen: Ausgangskorb

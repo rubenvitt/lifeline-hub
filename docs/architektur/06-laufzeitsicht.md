@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 28.11.2026 (Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 28.11.2026 (Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -663,16 +663,18 @@ sequenceDiagram
 ```
 
 - **Koppeln am ELW:** `PUT …/tracking` liest `access_id` als Zugang des Hubs, wenn die Org einen Hub
-  hat (`hub_fuer_org`); die Kennung muss im Kandidaten-Puffer stehen (sonst 422). Die Zeile in
+  hat (`hub_fuer_org`), oder als Zugang der Instanz, die `via_coupling_id` nennt (Direktkopplung,
+  unten); die Kennung muss im Kandidaten-Puffer stehen (sonst 422). Die Zeile in
   `ortung_kopplung` trägt dann `instanz_kopplung_id`, `fremder_zugang_id` und `zugang_name` statt
   `zugang_id` (`migrations/0387_ortung_kopplung_hub.sql`, eine Art je Zeile per `CHECK`). Die
   vorhandene Position kommt erst mit dem nächsten Abgleich; der Takt wird geweckt.
-- **Kandidaten:** `src/ortung/fern.rs` hält je Org einen flüchtigen Puffer und einen Wunsch (60 s).
+- **Kandidaten:** `src/ortung/fern.rs` hält je Kopplung und Org einen flüchtigen Puffer und einen
+  Wunsch (60 s).
   Fehlt der Puffer oder ist er älter als 10 s, merkt die Route den Wunsch vor, weckt den Takt und
   antwortet mit `pending`; der Dialog fragt alle 2 s, höchstens 15 s.
 - **Anfrage und Antwort:** `SpiegelPaket` trägt `tracking_requests`, `tracking_candidates_wanted`,
   `tracking_positions` und `tracking_candidates` (`src/instanz/spiegel/paket.rs`, `serde(default)`,
-  höchstens `TRACKING_ANFRAGEN_MAX` Anfragen). Der Hub baut die Antwort in `answer_hub` nach dem
+  höchstens `TRACKING_ANFRAGEN_MAX` Anfragen). Der Hub baut die Antwort in `answer_requests` nach dem
   Abgleich, rein lesend; ein Fehler zählt eine Sammelzeile und liefert leere Listen.
 - **Übernahme:** nach dem Commit des Abgleichs in eigener Transaktion (`apply_answer`), über
   `apply_remote_position_tx` in `src/ortung/uebernahme.rs` mit denselben Regeln wie die lokale
@@ -683,6 +685,52 @@ sequenceDiagram
   neben `helfer::ende::beende_alle_im_einsatz`, vor dem Spiegel; alle Kopplungen des Einsatzes
   enden ohne ETB-Eintrag (ein Eintrag nach `bekannt_bis` wäre eine Bruchstelle). Die Position
   bleibt stehen und wird veraltet.
+
+**Über eine Direktkopplung zweier ELW** (LLH-2144, [ADR-0115](entscheidungen/ADR-0115-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md),
+Design-Doc [`2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`](../superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md)):
+Über `vor_ort` ist keine Seite Hub, beide ELW nehmen Einwurf an, und führen kann jede. Es liefert
+das ELW, dessen Einwurf-Zugang das Gerät trägt, und es fragt das ELW, das den Einsatz führt;
+beide Paketrichtungen tragen deshalb Anfragen und Antworten. Über `standard` bleibt es beim Ablauf
+oben.
+
+```mermaid
+sequenceDiagram
+  participant R as rufendes ELW, liefert (src/ortung/fern.rs, src/instanz/spiegel/abgleich.rs)
+  participant G as gerufenes ELW, führt (src/ortung/fern.rs, src/instanz/spiegel/abgleich.rs)
+  R->>G: POST /api/instance/mirror (Abgleich n)
+  G->>G: handle_abgleich, Commit, danach build_requests für die Fern-Kopplungen an R
+  G-->>R: Antwort mit tracking_requests, tracking_candidates_wanted (Restplatz bis SPIEGEL_MAX)
+  R->>R: Anfragen im Anfragepuffer merken (je Kopplung, ANFRAGEN_DAUER 30 s, nur Speicher)
+  R->>G: POST /api/instance/mirror (Abgleich n+1, Runde 0: answer_requests aus position_letzte)
+  G->>G: nach dem Commit apply_answer mit dem Anfragepaket → ortung::schreibe_position
+```
+
+- **Rufendes ELW führt:** wie beim Hub, ein Durchgang. Es legt seine Anfragen in Runde 0
+  (`build_requests`), das gerufene ELW beantwortet sie nach `handle_abgleich` (`answer_requests`),
+  das rufende übernimmt sie mit der Antwort (`apply_answer`); die Position steht binnen eines
+  Abgleichs (≈ 5 s) am Fahrzeug.
+- **Gerufenes ELW führt:** seine Anfragen fahren in der Antwort mit, außerhalb der
+  Schreibtransaktion und nur mit dem Restplatz bis `SPIEGEL_MAX` (gekürzt wie in `passt`,
+  Lieferungen haben Vorrang). Das rufende ELW hält sie im Speicher, je Kopplung nur die der
+  letzten Antwort, und beantwortet sie in Runde 0 des nächsten Abgleichs; älter als
+  `ANFRAGEN_DAUER` (30 s) beantwortet es sie nicht. Die Position kommt einen Takt später
+  (≈ 10 s). Ein Kandidatenwunsch geht ebenso mit der nächsten Antwort hinaus; `takt::wecken`
+  nützt dem gerufenen ELW nichts.
+- **Keine Ketten:** Geliefert wird nur aus `position_letzte`, also aus dem eigenen Einwurf; eine
+  über eine Kopplung übernommene Position steht am Fahrzeug und geht nie weiter.
+- **Kandidaten:** `GET …/tracking/candidates` setzt die Liste aus der eigenen Quelle (Puffer des
+  Hubs oder eigene Ablage) und dem Puffer je aktiver Direktkopplung zusammen
+  (`src/routes/ortung.rs`); jeder Eintrag einer Fernquelle trägt `via` und `via_coupling_id`.
+  `pending_sources` nennt die Fernquellen, die noch nicht frisch sind; ein Partner mit Stand
+  LLH-2119 antwortet nie und bleibt dort stehen, ohne die übrigen Quellen zu sperren.
+- **Schalter:** Über `vor_ort` fließen keine Stammdaten; „Ortung im Einsatz“ ist je ELW ein
+  eigener und muss an beiden an sein (das führende prüft beim Koppeln, Anfragen und Übernehmen,
+  das liefernde beim Beantworten). Der Schalter einer Fernquelle blendet nur deren Einträge aus.
+- **Rückgängig nach Entlassen** stellt eine Fern-Kopplung her, wenn ihre Instanzkopplung aktiv,
+  die Org über sie abgebildet und sie der Hub der Org oder eine Direktkopplung ist
+  (`src/fahrzeug/disposition_repo.rs`, dieselbe Regel wie `PUT` mit `via_coupling_id`).
+- Der Spiegel am liefernden ELW bekommt die Position über den bestehenden Spiegel, einen Abgleich
+  nach dem Fahrzeug am Führer.
 
 ## 6.6f Ausgangsereignis: vom Schreiben bis zum Abruf
 

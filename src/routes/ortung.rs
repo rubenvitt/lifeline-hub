@@ -16,7 +16,6 @@ use crate::ortung::fern;
 use crate::ortung::kopplung::{self, Kandidat, Kopplung};
 use crate::ortung::uebernahme::apply_position_tx;
 use crate::public_api::einwurf::ablage::POSITION_KENNUNG_MAX;
-use crate::public_api::zugang;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
@@ -53,8 +52,15 @@ pub struct TrackingCandidate {
     pub received_at: String,
     /// Hängt die Kennung schon an einem Fahrzeug (irgendeines Einsatzes)?
     pub coupled: bool,
-    /// Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage?
+    /// Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? Bleibt für
+    /// ältere Oberflächen; der Dialog liest `via`.
     pub via_hub: bool,
+    /// Name der gekoppelten Instanz, von der die Kennung kommt (Hub oder direkt gekoppeltes ELW,
+    /// LLH-2144); `null` bei der eigenen Ablage.
+    pub via: Option<String>,
+    /// Die Instanzkopplung dieser Quelle; beim Koppeln als `via_coupling_id` zurückschicken.
+    /// `null` bei der eigenen Ablage.
+    pub via_coupling_id: Option<i64>,
 }
 
 impl From<Kandidat> for TrackingCandidate {
@@ -66,6 +72,8 @@ impl From<Kandidat> for TrackingCandidate {
             received_at: k.empfangen_at,
             coupled: k.gekoppelt,
             via_hub: false,
+            via: None,
+            via_coupling_id: None,
         }
     }
 }
@@ -75,11 +83,27 @@ impl From<Kandidat> for TrackingCandidate {
 /// dürfen, und erklärt, warum Koppeln gesperrt ist.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct TrackingCandidates {
-    /// Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird übernommen.
+    /// Eigener Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird
+    /// übernommen. Der Schalter einer gekoppelten Instanz blendet nur deren Kennungen aus.
     pub tracking_enabled: bool,
     pub candidates: Vec<TrackingCandidate>,
-    /// Die Liste des Hubs ist angefragt, aber noch nicht (frisch) da; der Dialog fragt erneut.
+    /// Die Liste einer gekoppelten Instanz ist angefragt, aber noch nicht (frisch) da; der Dialog
+    /// fragt erneut.
     pub pending: bool,
+    /// Die gekoppelten Instanzen, deren Liste noch aussteht (LLH-2144); die übrigen Quellen sind
+    /// schon wählbar. Mit Namen, damit der Dialog sagt, wer nicht antwortet.
+    pub pending_sources: Vec<TrackingSource>,
+}
+
+/// Eine gekoppelte Instanz als Quelle der Kandidatenliste (LLH-2144).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct TrackingSource {
+    /// Die Instanzkopplung (wie `via_coupling_id` der Kandidaten).
+    pub via_coupling_id: i64,
+    /// Name der gekoppelten Instanz (wie `via`).
+    pub via: String,
+    /// Der Hub der Org (sonst ein direkt gekoppeltes ELW).
+    pub via_hub: bool,
 }
 
 /// Body von `PUT …/tracking`.
@@ -87,6 +111,10 @@ pub struct TrackingCandidates {
 pub struct TrackingRequest {
     pub access_id: String,
     pub device_id: String,
+    /// Die Instanzkopplung der Quelle (`via_coupling_id` der Kandidatenliste); ohne: der Hub der
+    /// Org, wenn sie einen hat, sonst die eigene Ablage.
+    #[serde(default)]
+    pub via_coupling_id: Option<i64>,
 }
 
 /// GET /api/incidents/{id}/vehicles/{ef_id}/tracking — die Kopplung des Fahrzeugs oder 404.
@@ -102,13 +130,13 @@ pub async fn load(
     Ok(Json(k.into()))
 }
 
-/// So alt darf die Kandidatenliste des Hubs sein, bevor die Oberfläche „wird geladen“ zeigt und
-/// eine frische angefragt wird.
+/// So alt darf die Kandidatenliste einer gekoppelten Instanz sein, bevor die Oberfläche „wird
+/// geladen“ zeigt und eine frische angefragt wird.
 const PUFFER_FRISCH: Duration = Duration::from_secs(10);
 /// Ältere Listen gelten als fehlend (der Wunsch läuft nach 60 s ab).
 const PUFFER_VERFALL: Duration = Duration::from_secs(60);
 
-/// Die Liste des Hubs aus dem Puffer, wenn sie noch nicht verfallen ist, mit ihrem Alter.
+/// Die Liste der Instanz aus dem Puffer, wenn sie noch nicht verfallen ist, mit ihrem Alter.
 fn puffer_liste(
     pool: &sqlx::SqlitePool,
     instanz_kopplung_id: i64,
@@ -120,8 +148,9 @@ fn puffer_liste(
 }
 
 /// GET /api/incidents/{id}/vehicles/{ef_id}/tracking/candidates — Kennungen der letzten 24 h.
-/// Meldet sich die Org bei einem Hub, kommen die Kennungen vom Hub (Puffer, `pending` bis die
-/// Liste frisch ist); sonst aus der eigenen Ablage.
+/// Die Liste setzt sich aus Quellen zusammen (LLH-2144): die eigene (der Hub der Org, sonst die
+/// eigene Ablage) und jede Direktkopplung der Org. Eine Fernquelle kommt aus dem Puffer;
+/// `pending_sources` nennt die, deren Liste noch nicht frisch ist.
 pub async fn candidates(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
@@ -129,59 +158,71 @@ pub async fn candidates(
 ) -> Result<Json<TrackingCandidates>, AppError> {
     let org_id = ctx.einsatz.org_id;
     let freigabe = crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await?;
-    let hub = {
+    let quellen = {
         let mut conn = state.pool.acquire().await?;
-        zugang::hub_kopplung_fuer_org(&mut conn, org_id).await?
+        kopplung::list_fern_quellen_tx(&mut conn, org_id).await?
     };
-    let Some((instanz_kopplung_id, _)) = hub else {
+    let mut candidates: Vec<TrackingCandidate> = Vec::new();
+    if !quellen.iter().any(|q| q.hub) {
         let liste = kopplung::list_kandidaten(&state.pool, org_id, &crate::zeit::jetzt()).await?;
-        return Ok(Json(TrackingCandidates {
-            tracking_enabled: freigabe.im_einsatz,
-            candidates: liste.into_iter().map(Into::into).collect(),
-            pending: false,
-        }));
-    };
-    let liste = puffer_liste(&state.pool, instanz_kopplung_id, org_id);
-    let frisch = liste
-        .as_ref()
-        .is_some_and(|(alter, _)| *alter <= PUFFER_FRISCH);
-    if !frisch {
-        fern::wish_candidates(&state.pool, instanz_kopplung_id, org_id);
-        crate::instanz::spiegel::takt::wecken();
+        candidates.extend(liste.into_iter().map(TrackingCandidate::from));
     }
-    let gekoppelt: Vec<(String, String)> = sqlx::query_as(
-        "SELECT fremder_zugang_id, kennung FROM ortung_kopplung \
-         WHERE instanz_kopplung_id = ? AND org_id = ?",
-    )
-    .bind(instanz_kopplung_id)
-    .bind(org_id)
-    .fetch_all(&state.pool)
-    .await?;
-    let (hub_an, items) = match liste {
-        Some((_, k)) => (k.tracking_enabled, k.items),
-        None => (true, Vec::new()),
-    };
-    let candidates = items
-        .into_iter()
-        .map(|i| TrackingCandidate {
+    let mut pending_sources = Vec::new();
+    let mut wecken = false;
+    for q in &quellen {
+        let liste = puffer_liste(&state.pool, q.instanz_kopplung_id, org_id);
+        let frisch = liste
+            .as_ref()
+            .is_some_and(|(alter, _)| *alter <= PUFFER_FRISCH);
+        if !frisch {
+            fern::wish_candidates(&state.pool, q.instanz_kopplung_id, org_id);
+            pending_sources.push(TrackingSource {
+                via_coupling_id: q.instanz_kopplung_id,
+                via: q.name.clone(),
+                via_hub: q.hub,
+            });
+            wecken = true;
+        }
+        // Der Schalter der Quelle blendet nur ihre Kennungen aus.
+        let Some((_, k)) = liste.filter(|(_, k)| k.tracking_enabled) else {
+            continue;
+        };
+        let gekoppelt: Vec<(String, String)> = sqlx::query_as(
+            "SELECT fremder_zugang_id, kennung FROM ortung_kopplung \
+             WHERE instanz_kopplung_id = ? AND org_id = ?",
+        )
+        .bind(q.instanz_kopplung_id)
+        .bind(org_id)
+        .fetch_all(&state.pool)
+        .await?;
+        candidates.extend(k.items.into_iter().map(|i| TrackingCandidate {
             coupled: gekoppelt.contains(&(i.access_id.clone(), i.device_id.clone())),
             access_id: i.access_id,
             access_name: i.access_name,
             device_id: i.device_id,
             received_at: i.received_at,
-            via_hub: true,
-        })
-        .collect();
+            via_hub: q.hub,
+            via: Some(q.name.clone()),
+            via_coupling_id: Some(q.instanz_kopplung_id),
+        }));
+    }
+    if wecken {
+        // Hilft nur, wo diese Instanz ruft; als gerufene Seite geht der Wunsch mit der nächsten
+        // Antwort hinaus.
+        crate::instanz::spiegel::takt::wecken();
+    }
     Ok(Json(TrackingCandidates {
-        tracking_enabled: hub_an && freigabe.im_einsatz,
+        tracking_enabled: freigabe.im_einsatz,
         candidates,
-        pending: !frisch,
+        pending: !pending_sources.is_empty(),
+        pending_sources,
     }))
 }
 
 /// PUT /api/incidents/{id}/vehicles/{ef_id}/tracking — Fahrzeug an eine Kennung koppeln, die
 /// vorhandene Position übernehmen, ETB-Eintrag. Ein erneutes PUT ersetzt die Kopplung. Mit
-/// ausgeschaltetem Org-Schalter „Ortung im Einsatz“ 422.
+/// ausgeschaltetem Org-Schalter „Ortung im Einsatz“ 422. Mit `via_coupling_id` an eine Kennung
+/// dieser gekoppelten Instanz (Hub oder Direktkopplung, sonst 422).
 pub async fn couple(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
@@ -189,19 +230,35 @@ pub async fn couple(
     JsonBody(body): JsonBody<TrackingRequest>,
 ) -> Result<Json<EinsatzFahrzeugAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let org_id = ctx.einsatz.org_id;
     if body.device_id.is_empty() || body.device_id.chars().count() > POSITION_KENNUNG_MAX {
         return Err(AppError::Validation(format!(
             "device_id: 1 bis {POSITION_KENNUNG_MAX} Zeichen"
         )));
     }
-    let hub = {
+    let quelle = {
         let mut conn = state.pool.acquire().await?;
-        zugang::hub_kopplung_fuer_org(&mut conn, ctx.einsatz.org_id).await?
+        match body.via_coupling_id {
+            Some(id) => Some(
+                kopplung::load_fern_quelle_tx(&mut conn, org_id, id)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::UnprocessableEntity(
+                            "Über diese Instanzkopplung lässt sich keine Ortung koppeln".into(),
+                        )
+                    })?,
+            ),
+            None => kopplung::list_fern_quellen_tx(&mut conn, org_id)
+                .await?
+                .into_iter()
+                .find(|q| q.hub),
+        }
     };
-    // Über den Hub: die Kennung muss in der Liste des Hubs stehen; der Zugangsname kommt von dort.
-    let hub_ziel = match hub {
-        Some((instanz_kopplung_id, _)) => {
-            let item = puffer_liste(&state.pool, instanz_kopplung_id, ctx.einsatz.org_id)
+    // Über eine gekoppelte Instanz: die Kennung muss in ihrer Liste stehen; der Zugangsname kommt
+    // von dort.
+    let fern_ziel = match quelle {
+        Some(q) => {
+            let item = puffer_liste(&state.pool, q.instanz_kopplung_id, org_id)
                 .and_then(|(_, k)| {
                     k.items
                         .into_iter()
@@ -210,17 +267,17 @@ pub async fn couple(
                 .ok_or_else(|| {
                     AppError::UnprocessableEntity("Kennung nicht mehr verfügbar".into())
                 })?;
-            Some((instanz_kopplung_id, item.access_name))
+            Some((q.instanz_kopplung_id, item.access_name))
         }
         None => None,
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();
     let (anzeige, etb_id) = crate::write_retry!(&state.pool, |conn| {
-        let k = match &hub_ziel {
+        let k = match &fern_ziel {
             Some((instanz_kopplung_id, name)) => {
-                // Die Position kommt mit dem nächsten Abgleich vom Hub.
-                kopplung::create_hub_kopplung_tx(
+                // Die Position kommt mit dem nächsten Abgleich von der gekoppelten Instanz.
+                kopplung::create_fern_kopplung_tx(
                     conn,
                     einsatz_id,
                     ef_id,
@@ -258,7 +315,7 @@ pub async fn couple(
                 .await?;
         Ok((anzeige, etb_id))
     })?;
-    if hub_ziel.is_some() {
+    if fern_ziel.is_some() {
         crate::instanz::spiegel::takt::wecken();
     }
     state.live.publiziere(einsatz_id, etb_id);
