@@ -9,6 +9,7 @@ import {
   AUSGANG_FEHLER_TEXT,
   anbindungKanaele,
   anbindungTexte,
+  ausgangKanal,
   useSendeVersaende,
   versandFehler,
   type AusgangKanal,
@@ -61,9 +62,10 @@ function nachStelle(kanaele: readonly KanalMitStelle[]): KanalMitStelle[][] {
  * Matrix oder Threema (LLH-2093, LLH-2095, LLH-2094, LLH-2096): Adressen der aktiven Externen Stellen zum
  * Anhaken, je Stelle beisammen unter ihrem Namen (Kanal als Wort davor), die Stellen des Verteilers bzw. der Adressat sind mit je einer
  * Adresse vorbelegt, nie mit einer Faxnummer, damit eine Stelle nicht doppelt Post bekommt. Fehlt
- * die Anbindung von Matrix oder Threema, sind nur deren Adressen gesperrt, und je Stelle rückt die
- * nächste Adresse nach (Matrix, Threema, Mail). Nur online; ein Versand wird nie
- * vorgemerkt.
+ * die Anbindung eines Kanals, sind nur dessen Adressen gesperrt, mit Grund je Kanal (LLH-2147), und
+ * je Stelle rückt für eine gesperrte Adresse die nächste freie nach (Matrix, Threema, Mail); eine
+ * Faxnummer wählt man bewusst, sie rückt nie nach und für sie rückt nichts nach. Nur online; ein
+ * Versand wird nie vorgemerkt.
  */
 export default function SendenDialog({
   offen,
@@ -96,10 +98,7 @@ export default function SendenDialog({
   const kanaeleQuery = useKanaeleSammlung();
   const sende = useSendeVersaende(einsatzId, quelle);
   const kanaele = kanaeleQuery.data;
-  /**
-   * Gründe je Kanal, warum seine Adressen gesperrt sind, nachdem der Server die Anbindung
-   * abgelehnt hat (nur Matrix und Threema; ohne Mailserver geht ohnehin nichts).
-   */
+  /** Grund je Kanal, warum seine Adressen gesperrt sind, nachdem der Server die Anbindung ablehnte. */
   const [sperren, setSperren] = useState<Partial<Record<AusgangKanal, string>>>({});
   /** Kanäle der zuletzt gesendeten Adressen: nach ihnen richtet sich der Wortlaut einer Ablehnung. */
   const [gesendet, setGesendet] = useState<KanalArt[]>([]);
@@ -134,20 +133,19 @@ export default function SendenDialog({
     ANBINDUNG_GRUENDE.has(sende.error.grund);
 
   /**
-   * Eine Ablehnung wegen der Anbindung von Matrix oder Threema sperrt deren Adressen, nicht den
-   * Dialog; je betroffener Stelle rückt die nächste freie Adresse nach (Matrix, Threema, Mail).
+   * Eine Ablehnung wegen der Anbindung eines oder mehrerer Kanäle sperrt deren Adressen, nicht den
+   * Dialog. Je Stelle, der eine gesperrte Adresse außer einer Faxnummer abgewählt wurde, rückt die
+   * nächste freie Adresse nach (`RUECKFALL`), sofern die Stelle nicht schon eine davon gewählt hat.
    */
   const merkeSperren = (e: unknown, arten: readonly KanalArt[]) => {
     if (!(e instanceof ApiError) || !e.grund || !ANBINDUNG_GRUENDE.has(e.grund)) return;
     const texte = anbindungTexte(e, arten);
-    const neu = anbindungKanaele(e, arten).filter(
-      (k): k is 'matrix' | 'threema' => k === 'matrix' || k === 'threema',
-    );
+    const neu = anbindungKanaele(e, arten);
     if (neu.length === 0) return;
     const alle = { ...sperren };
     for (const k of neu) alle[k] = texte[k] ?? AUSGANG_FEHLER_TEXT[k][e.grund as AusgangFehler];
     setSperren(alle);
-    const gesperrt = (k: KanalMitStelle) => k.channel.channel in alle;
+    const gesperrt = (k: KanalMitStelle) => ausgangKanal(k.channel.channel) in alle;
     const kanalVon = (id: number) => kanaele?.find((k) => k.channel.id === id);
     const gewaehlteIds = (form.getFieldValue('kanaele') as number[] | undefined) ?? [];
     const rest = gewaehlteIds.filter((id) => {
@@ -157,7 +155,7 @@ export default function SendenDialog({
     const betroffen = new Set(
       gewaehlteIds.flatMap((id) => {
         const k = kanalVon(id);
-        return k && gesperrt(k) ? [k.agency_id] : [];
+        return k && gesperrt(k) && k.channel.channel !== 'fax' ? [k.agency_id] : [];
       }),
     );
     for (const stelleId of betroffen) {
@@ -238,7 +236,7 @@ export default function SendenDialog({
                   {gruppe[0].agency_name}
                 </Textstufe>
                 {gruppe.map((k) => {
-                  const sperrgrund = sperren[k.channel.channel];
+                  const sperrgrund = sperren[ausgangKanal(k.channel.channel)];
                   return (
                     <Checkbox
                       key={k.channel.id}

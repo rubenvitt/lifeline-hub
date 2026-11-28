@@ -105,8 +105,9 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
 
 3. „Senden“ wählen. Unter dem Berichtstext erscheint der Abschnitt „Versand“ mit einer Zeile je
    Adresse, ihrem Weg und ihrem Stand: „wartet“, „übergeben 14:32“, beim Fax „übergeben 14:32,
-   Zustellung wird geprüft“ und danach „zugestellt 14:34“, oder „fehlgeschlagen: …“. Ein
-   Matrix-Raum steht dort mit seinem Alias, eine Raum-ID gekürzt.
+   Zustellung wird geprüft“ und danach „zugestellt 14:34“, oder „fehlgeschlagen: …“. Kam in
+   einem Matrix-Raum der Text an, aber nicht jede Anlage, steht dort „teilweise zugestellt (Text
+   ja, 2 Anlagen nein): …“. Ein Matrix-Raum steht dort mit seinem Alias, eine Raum-ID gekürzt.
 4. Ist ein Versand fehlgeschlagen oder die Zustellung unklar, in seiner Zeile „Erneut senden“
    wählen.
 
@@ -223,6 +224,11 @@ Dialog nach dem Senden die Adressen dieses Weges und wählt je Stelle die nächs
 - **Wiederholung.** Ist der Mailserver nicht erreichbar, versucht die App es bis zu 30 Minuten
   lang weiter; danach steht der Versand als „fehlgeschlagen“ da. Eine Ablehnung durch den
   Mailserver, eine falsche Anmeldung oder eine gestörte Anbindung scheitern sofort.
+- **Fehlende Anbindung.** Fehlt der Mailserver, das Matrix-Konto oder der Faxzugang oder ist er
+  angehalten, sendet „Senden“ nichts. Im Dialog sind dann die Adressen dieses Wegs gesperrt, der
+  Grund steht dahinter („Kein Mailserver eingerichtet“). Für eine gesperrte Mailadresse hakt der
+  Dialog den Matrix-Raum derselben Stelle an, für einen gesperrten Matrix-Raum ihre Mailadresse;
+  eine Faxnummer bekommt keinen Ersatz.
 - **„Zustellung unklar“.** Bricht die Verbindung ab, nachdem der Text übertragen wurde, aber bevor
   der Mailserver bestätigt, ist offen, ob die Mail raus ist. Die App wiederholt dann nicht von
   selbst; ob „Erneut senden“, entscheidet die Person (sonst käme dieselbe Meldung doppelt an).
@@ -233,7 +239,10 @@ Dialog nach dem Senden die Adressen dieses Weges und wählt je Stelle die nächs
   wiederholten Teil und legt ihn nicht doppelt ab. Ist der Raum verschlüsselt, geht die Nachricht
   verschlüsselt hinaus, nie im Klartext; geht das nicht, steht der Versand als „fehlgeschlagen:
   Verschlüsseln nicht möglich“ da. Das Matrix-Konto tritt einem Raum bei, wenn es eingeladen ist
-  oder der Raum öffentlich ist; sonst „fehlgeschlagen: Kein Zutritt zum Raum“.
+  oder der Raum öffentlich ist; sonst „fehlgeschlagen: Kein Zutritt zum Raum“. Scheitert nach dem
+  Text eine Anlage endgültig, steht der Versand als „teilweise zugestellt (Text ja, n Anlagen
+  nein)“ da, im ETB ebenso: Die Stelle hat den Text, es fehlen n Bilder. „Erneut senden“ schickt
+  nur die fehlenden Anlagen nach.
 - **Threema-IDs.** Eine Nachricht an eine Threema-ID besteht aus dem Text (Betreff fett) und je
   Anlage einem Bild, alles Ende-zu-Ende verschlüsselt. Ein Text über 3500 Bytes wird an Absätzen
   in mehrere Nachrichten geteilt („(1/2)“ …). Threema bestätigt nur die Annahme, der Versand steht
