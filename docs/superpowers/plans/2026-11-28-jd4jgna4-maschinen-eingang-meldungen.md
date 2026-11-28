@@ -31,7 +31,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/jd4jgna48kqghdvwl9yz5lev
 - Übernahme schreibt ETB nur nach `effektiv_auto_etb_aktiv`; kein Sofortalarm, keine Benachrichtigung für Vorschläge.
 - Gekoppelte Instanz (`zugang::hub_fuer_org` liefert etwas): nur Zugänge mit Scopes genau `[MeldungenWrite]` werden angelegt, angenommen und freigegeben, und nur für Einsätze, die nicht in `einsatz_spiegel` stehen.
 - Geräte (`ctx.geraet.is_some()`) bekommen auf allen internen Vorschlagsrouten 403.
-- Migration `0392_meldung_vorschlag.sql` (vor dem Commit `scripts/check-migrationen.sh`; bei Kollision umnummerieren). Neue ADR `ADR-0112` ersetzt ADR-0035 (Nummer vor dem Commit gegen `origin/alpha` prüfen).
+- Migration `0394_meldung_vorschlag.sql` (vor dem Commit `scripts/check-migrationen.sh`; bei Kollision umnummerieren). Neue ADR `ADR-0112` ersetzt ADR-0035 (Nummer vor dem Commit gegen `origin/alpha` prüfen).
 - Prosa, Kommentare, Testnamen deutsch; Bezeichner nach LFH-1312.
 
 ## Review Focus
@@ -86,7 +86,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/jd4jgna48kqghdvwl9yz5lev
 ### Task 3: Tabelle und Repo der Vorschläge
 
 **Files:**
-- Create: `migrations/0392_meldung_vorschlag.sql`
+- Create: `migrations/0394_meldung_vorschlag.sql`
 - Create: `src/meldung/vorschlag.rs`; Modify: `src/meldung/mod.rs` (`pub mod vorschlag;`)
 - Modify: `src/instanz/spiegel/art.rs` (`AUSGENOMMEN`: `("meldung_vorschlag", "Vorschläge von Fremdsystemen hängen an der Instanz des Zugangs (LLH-2112)")`)
 - Modify: `src/einsatz/purge_scheduler.rs` (Aufruf neben `einwurf::purge`)

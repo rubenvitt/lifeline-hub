@@ -3203,7 +3203,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("freigegeben_at", G_ZEIT),
         ],
     },
-    // ---------- Vorschläge von Fremdsystemen (LLH-2112, migrations/0392_meldung_vorschlag.sql) ----------
+    // ---------- Vorschläge von Fremdsystemen (LLH-2112, migrations/0394_meldung_vorschlag.sql) ----------
     // Der Text und die Absenderangaben sind Freitext eines Fremdsystems und gehen mit dem
     // Einsatz; Kennungen, Zeiten und Zustand bleiben Skelett.
     TabellenRegel {
