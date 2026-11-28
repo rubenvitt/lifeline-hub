@@ -123,7 +123,7 @@ export default function EmpfaengerQuittung({
   const sichtbareQuittierte = quittierte.slice(0, QUITTIERT_CHIP_GRENZE);
   const texte = quittierte.flatMap((e) => {
     const st = zeilenstand(e);
-    return st?.text ? [{ id: e.id, name: e.name, st }] : [];
+    return st?.text ? [{ id: e.id, name: e.ariaName, st }] : [];
   });
   const restQuittierte = quittierte.length - sichtbareQuittierte.length;
   const quittiere = (id: number) => {
@@ -163,7 +163,7 @@ export default function EmpfaengerQuittung({
         <Space orientation="vertical" size={0} style={{ marginBottom: token.marginSM }}>
           {texte.map(({ id, name, st }) => (
             <Textstufe key={id} stufe="textKlein">
-              {`${name} ${st.wort === 'abgelehnt' ? 'Grund' : 'Rückmeldung'}: ${st.text}`}
+              {`${name} ${st.wort}: ${st.text}`}
             </Textstufe>
           ))}
         </Space>

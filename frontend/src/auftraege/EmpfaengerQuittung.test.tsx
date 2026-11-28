@@ -88,8 +88,8 @@ describe('EmpfaengerQuittung (LLH-1173)', () => {
     // Vier Quittierte, drei Chips: der abgelehnte als letzter steht trotzdem da, B fällt weg.
     expect(screen.getByText(/^D · abgelehnt/)).toBeInTheDocument();
     expect(screen.getByText(/^C · erledigt .* ✓$/)).toBeInTheDocument();
-    expect(screen.getByText('D Grund: Kein Fahrer')).toBeInTheDocument();
-    expect(screen.getByText('C Rückmeldung: Patient übergeben')).toBeInTheDocument();
+    expect(screen.getByText('D abgelehnt: Kein Fahrer')).toBeInTheDocument();
+    expect(screen.getByText('C erledigt: Patient übergeben')).toBeInTheDocument();
     expect(screen.getByText('+1 ✓')).toBeInTheDocument();
     expect(screen.queryByText('B ✓')).not.toBeInTheDocument();
   });
@@ -107,6 +107,6 @@ describe('EmpfaengerQuittung (LLH-1173)', () => {
       ],
     });
     expect(screen.getByText(/^A · angenommen \d/)).toBeInTheDocument();
-    expect(screen.queryByText(/Rückmeldung:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/angenommen:/)).not.toBeInTheDocument();
   });
 });

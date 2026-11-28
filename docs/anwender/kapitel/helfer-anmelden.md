@@ -105,11 +105,17 @@ Für die Einsatzleitung:
    wählen, an die der Helfer gebunden ist (siehe [Aufträge und Befehle](auftraege-befehle.md)).
 2. Im Auftrag steht an der Empfängerzeile „an 2 Helfer-Apps gesendet“: so viele bestätigte Helfer
    haben den Auftrag bekommen.
-3. Übernimmt ein Helfer den Auftrag, steht dort „quittiert von Max M. (Helfer-App)“, und die
-   Empfängerzeile gilt als quittiert.
-4. Bleibt die Quittung aus, über Funk nachfassen.
+3. Nimmt ein Helfer den Auftrag an, steht dort „quittiert von Max M. (Helfer-App)“ und am
+   Empfänger „angenommen“ mit Uhrzeit; der Auftrag steht auf „in Bearbeitung“, und der Status der
+   Kraft geht auf „gebunden“ (siehe unten, „Status folgt dem Auftrag“).
+4. Lehnt ein Helfer ab, steht am Empfänger „abgelehnt“ und darunter der Grund, wenn er einen
+   angegeben hat. Der Ersteller des Auftrags bekommt den Hinweis „Auftrag abgelehnt“, und im
+   Einsatztagebuch steht eine Meldung. Den Auftrag dann neu vergeben oder aufheben.
+5. Meldet ein Helfer erledigt, steht am Empfänger „erledigt“ und darunter seine Rückmeldung. Ist
+   kein Empfänger mehr offen, ist der Auftrag erledigt wie nach „Vollzug melden“.
+6. Bleibt die Antwort aus, über Funk nachfassen.
 
-### Aufträge empfangen und übernehmen
+### Aufträge empfangen, annehmen und erledigt melden
 
 Für Helfende:
 
@@ -117,13 +123,17 @@ Für Helfende:
    Unter Android klingelt der Ton weiter, bis die Mitteilung angetippt wird, und über dem
    Sperrbildschirm steht groß „Neuer Auftrag“ mit „Ansehen“; den Inhalt zeigt die App erst nach
    dem Entsperren.
-2. Die Mitteilung antippen. Der Auftrag öffnet sich mit Text, Ort, Priorität, Frist und Empfänger.
-3. „Übernommen“ wählen. Danach steht dort „Übernommen um …“. War jemand derselben Einheit
-   schneller, steht „Übernommen von …“.
-4. Alle Aufträge stehen in der App im Bereich „Aufträge“. Ein aufgehobener Auftrag ist
-   durchgestrichen und trägt „aufgehoben“.
-5. Scheitert „Übernommen“, steht „Bitte über Funk bestätigen“ da: dann die Übernahme über Funk
-   melden.
+2. Die Mitteilung antippen. Der Auftrag öffnet sich mit allen Angaben, die die Einsatzleitung
+   gemacht hat: Auftrag, Lage, Absicht, Ort, Weg, Zeit, Mittel, Verbindung, Sicherheit, Frist und
+   Priorität.
+3. „Annehmen“ wählen. Das quittiert den Auftrag zugleich. Wer nicht kann, wählt „Ablehnen“ und
+   gibt auf Wunsch einen Grund an.
+4. Ist der Auftrag erledigt, „Erledigt“ wählen und auf Wunsch eine Rückmeldung schreiben. Damit
+   ist die Kraft für die Einsatzleitung wieder frei.
+5. Alle Aufträge stehen in der App im Bereich „Aufträge“, neue zuerst, dann angenommene. Ein
+   aufgehobener oder von der Einsatzleitung erledigter Auftrag zeigt keinen Knopf mehr.
+6. Scheitert ein Schritt, steht „Bitte über Funk bestätigen“ da: dann über Funk melden. Einen
+   Fehlgriff korrigiert die Einsatzleitung; in der App gibt es kein „Rückgängig“.
 
 ## Hintergrund
 
@@ -180,15 +190,24 @@ ohne diese Anzeige.
   Helfer, dem die Einsatzleitung die Person zugeordnet hat. Ein pausierter Helfer empfängt
   ebenfalls. Vor der Bestätigung, nach dem Ende der Anmeldung und nach dem Einsatzende kommt
   nichts mehr an. Aufträge an Abschnitte, Funktionen und externe Stellen gehen nicht an Helfer.
-- **Quittung:** „Übernommen“ ist die Quittung der Empfängerzeile, wie die Quittung in Lifeline
-  Hub. Die erste zählt; der Ersteller des Auftrags erfährt sie wie gewohnt.
+- **Quittung:** „Annehmen“ und „Ablehnen“ quittieren die Empfängerzeile, wie die Quittung in
+  Lifeline Hub. Die erste zählt; der Ersteller des Auftrags erfährt sie wie gewohnt.
+- **Je Empfänger:** Annehmen, Ablehnen und Erledigt gelten für die eigene Empfängerzeile. Die erste
+  Annahme setzt den Auftrag auf „in Bearbeitung“. Erledigt ist der ganze Auftrag erst, wenn kein
+  Empfänger mehr offen ist und mindestens einer erledigt gemeldet hat; vorher steht im
+  Einsatztagebuch „Teil erledigt“. Abgelehnte Empfänger zählen dafür nicht. Lehnen alle ab, bleibt
+  der Auftrag offen.
+- **Status folgt dem Auftrag:** Mit „Annehmen“ geht ein Fahrzeug auf Status 3, eine Einheit ohne
+  Fahrzeug ebenso (Handstatus), eine Einheit mit Fahrzeugen über alle ihre Fahrzeuge, eine Person
+  auf „im Einsatz“. Mit „Erledigt“ geht es zurück auf Status 1 bzw. „verfügbar“. Fehlt der
+  passende Eintrag im Statuskatalog der Organisation, bleibt der Status, wie er ist.
 - **Zustellung:** Unter iOS kommt der Auftrag als Mitteilung über den Apple-Dienst, auch bei
   beendeter App; der Inhalt ist verschlüsselt und nur auf dem Gerät lesbar. Unter Android hält die
   App die Verbindung zum Server, solange die Anmeldung gilt; die Benachrichtigung „empfängt
   Aufträge“ zeigt das. Beendet Android die App, kommt nichts an.
-- **Erinnerung:** Ist der Auftrag 2 und 5 Minuten nach dem Erteilen noch nicht übernommen, kommt
-  er noch einmal als „Erinnerung · …“, danach nicht mehr. Übernimmt jemand derselben Einheit,
-  hört die Erinnerung für alle auf.
+- **Erinnerung:** Ist der Auftrag 2 und 5 Minuten nach dem Erteilen noch nicht angenommen oder
+  abgelehnt, kommt er noch einmal als „Erinnerung · …“, danach nicht mehr. Antwortet jemand
+  derselben Einheit, hört die Erinnerung für alle auf.
 - **Lautstärke:** Unter Android klingelt der Pagerton über die Weckerlautstärke, also auch, wenn
   das Handy lautlos ist. Unter iOS gilt der Stummschalter: stumm vibriert das iPhone nur; im Fokus
   kommt der Auftrag trotzdem durch (zeitkritische Mitteilung).
