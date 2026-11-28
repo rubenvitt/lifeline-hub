@@ -1,8 +1,8 @@
-//! Freigabe eines Einsatzes für einen Maschinenzugang (LLH-1638, ADR-0035, Spec
+//! Freigabe eines Einsatzes für einen Maschinenzugang (LLH-1638, ADR-0113, Spec
 //! `maschinenzugang`, „Einsatzbezogenes Lesen braucht die Freigabe der Einsatzleitung“).
 //!
-//! Ein Lese-Scope mit Einsatzbezug ([`Scope::has_einsatzbezug`]) sieht nur den Einsatz, den die
-//! Einsatzleitung für den Zugang freigegeben hat. Je Zugang ist das höchstens einer
+//! Ein Scope mit Einsatzbezug ([`Scope::has_einsatzbezug`]) liest und beschickt nur den Einsatz,
+//! den die Einsatzleitung für den Zugang freigegeben hat. Je Zugang ist das höchstens einer
 //! (`maschinenzugang_freigabe`, eindeutiger Index auf `zugang_id`). **Wirksam** ist eine Freigabe
 //! nur an einem aktiven, nicht gelöschten Einsatz: so endet sie auch dort, wo kein Schreibweg sie
 //! löscht, etwa an einem Spiegel, dessen Abschluss über die Übernahme ankommt.
@@ -11,7 +11,7 @@
 //! (`instanz::spiegel::art::AUSGENOMMEN`). Herleitung:
 //! `openspec/changes/archive/2026-11-12-f658d8o6-lage-fuer-maschinenzugaenge/design.md` (D2, D3).
 
-use super::scope::{Scope, ZugangZustand};
+use super::scope::{self, Scope, ZugangZustand};
 use super::zugang::{self, Zugang};
 use crate::error::AppError;
 use serde::Serialize;
@@ -35,15 +35,24 @@ pub struct AnbindungFreigabe {
     pub freigegeben: bool,
     /// Der Zugang liest gerade einen anderen aktiven Einsatz; Einschalten stellt ihn um.
     pub anderer_einsatz: bool,
-    /// Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an:
+    /// Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an (anders als einen reinen Meldungszugang):
     /// die Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden.
     pub ruht: bool,
+    /// Gesetzt, wenn sich die Freigabe hier nicht einschalten lässt, mit dem Grund für das
+    /// Paneel: ein reiner Meldungszugang an einem Spiegel (Vorschläge nimmt die führende Instanz
+    /// an, LLH-2112). Eine bestehende Freigabe lässt sich trotzdem beenden.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gesperrt_grund: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zuletzt_genutzt_at: Option<String>,
 }
 
+/// Grund, warum ein reiner Meldungszugang am Spiegel nicht freigegeben wird; derselbe Text
+/// steht im 409 der Freigabe.
+pub const SPIEGEL_MELDUNGEN_GRUND: &str = "Der Einsatz wird an einer anderen Instanz geführt";
+
 /// Lässt sich für diesen Zugang ein Einsatz freigeben? Nicht widerrufen, nicht abgelaufen und
-/// mit einem Lese-Scope mit Einsatzbezug. Ein Zugang, der noch auf seinen Schlüssel wartet,
+/// mit einem Scope mit Einsatzbezug (lesend oder schreibend). Ein Zugang, der noch auf seinen Schlüssel wartet,
 /// zählt: die Einsatzleitung kann vorab freigeben.
 pub fn is_freigebbar(zugang: &Zugang, jetzt: &str) -> bool {
     zugang.zustand != ZugangZustand::Widerrufen
@@ -51,11 +60,18 @@ pub fn is_freigebbar(zugang: &Zugang, jetzt: &str) -> bool {
         && zugang.has_einsatzbezug()
 }
 
+/// Darf der Zugang auch an einer Instanz gelten, die sich für die Org bei einem Hub meldet? Nur
+/// ein reiner Meldungszugang: er reicht Vorschläge für Einsätze ein, die diese Instanz führt.
+pub fn is_am_hub_erlaubt(zugang: &Zugang) -> bool {
+    scope::is_nur_meldungen(&zugang.scopes)
+}
+
 /// Meldet sich diese Instanz für die Org bei einem Hub? Dann lehnt der Extractor jeden Zugang
-/// der Org ab (Spec `maschinenzugang`, „Ein gekoppelter ELW nimmt keine Fremdsysteme an“): eine
-/// neue Freigabe hätte dort keine Wirkung, das Paneel zeigte Schalter ohne Folge. Die Zugänge
-/// selbst bleiben und gelten wieder, sobald die Kopplung endet; eine bestehende Freigabe ruht
-/// solange.
+/// der Org ab, dessen Scopes nicht genau `meldungen:write` sind ([`is_am_hub_erlaubt`], ADR-0113;
+/// vorher lehnte er alle ab, Spec `maschinenzugang`, „Ein gekoppelter ELW nimmt keine
+/// Fremdsysteme an“): eine neue Freigabe hätte dort keine Wirkung, das Paneel zeigte Schalter
+/// ohne Folge. Die abgelehnten Zugänge bleiben und gelten wieder, sobald die Kopplung endet; eine
+/// bestehende Freigabe ruht solange. Ein reiner Meldungszugang ruht nie.
 pub async fn is_org_am_hub(conn: &mut SqliteConnection, org_id: i64) -> Result<bool, AppError> {
     Ok(zugang::hub_fuer_org(conn, org_id).await?.is_some())
 }
@@ -70,7 +86,12 @@ pub async fn list_fuer_einsatz(
     einsatz_id: i64,
     jetzt: &str,
 ) -> Result<Vec<AnbindungFreigabe>, AppError> {
-    let ruht = is_org_am_hub(conn, org_id).await?;
+    let am_hub = is_org_am_hub(conn, org_id).await?;
+    let spiegel: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM einsatz_spiegel WHERE einsatz_id = ?)")
+            .bind(einsatz_id)
+            .fetch_one(&mut *conn)
+            .await?;
     let wirksam: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(FREIGABE_WIRKSAM))
         .fetch_all(&mut *conn)
         .await?;
@@ -79,11 +100,15 @@ pub async fn list_fuer_einsatz(
         .into_iter()
         .filter(|z| is_freigebbar(z, jetzt))
         .map(|z| {
+            let ruht = am_hub && !is_am_hub_erlaubt(&z);
             let liest = wirksam
                 .iter()
                 .find(|(zugang_id, _)| *zugang_id == z.id)
                 .map(|(_, e)| *e);
+            let gesperrt_grund = (spiegel && is_am_hub_erlaubt(&z))
+                .then(|| format!("{SPIEGEL_MELDUNGEN_GRUND}; dort werden Meldungen eingereicht."));
             AnbindungFreigabe {
+                gesperrt_grund,
                 freigegeben: liest == Some(einsatz_id),
                 anderer_einsatz: liest.is_some_and(|e| e != einsatz_id),
                 ruht,
@@ -105,20 +130,20 @@ pub async fn list_fuer_einsatz(
     Ok(liste)
 }
 
-/// Ein freigebbarer Zugang der Org; 404 sonst (fremd, widerrufen, abgelaufen, ohne Lese-Scope mit
-/// Einsatzbezug, oder die Instanz meldet sich für die Org bei einem Hub).
+/// Ein freigebbarer Zugang der Org; 404 sonst (fremd, widerrufen, abgelaufen, ohne Scope mit
+/// Einsatzbezug, oder die Instanz meldet sich für die Org bei einem Hub und der Zugang trägt mehr
+/// als `meldungen:write`).
 pub async fn load_freigebbar(
     conn: &mut SqliteConnection,
     org_id: i64,
     zugang_id: &str,
     jetzt: &str,
 ) -> Result<Zugang, AppError> {
-    if is_org_am_hub(conn, org_id).await? {
-        return Err(AppError::NotFound);
-    }
+    let am_hub = is_org_am_hub(conn, org_id).await?;
     zugang::laden_in_org(conn, org_id, zugang_id)
         .await?
         .filter(|z| is_freigebbar(z, jetzt))
+        .filter(|z| !am_hub || is_am_hub_erlaubt(z))
         .ok_or(AppError::NotFound)
 }
 
@@ -173,7 +198,7 @@ pub async fn freigegebene_einsaetze(
 /// Darf der Zugang diesen Einsatz lesen? Genau dann, wenn er wirksam für ihn freigegeben ist und
 /// zur Org des Zugangs gehört. Für Routen, deren Anfrage einen Einsatz nennt (`einsatz_id` der
 /// Rechner-API, LLH-1856): die Kennung wählt nur unter den freigegebenen aus, sie öffnet nichts
-/// (ADR-0035). Die Org wird mitgeprüft, denn ein fremder Einsatz wäre ein Datenabfluss.
+/// (ADR-0113). Die Org wird mitgeprüft, denn ein fremder Einsatz wäre ein Datenabfluss.
 pub async fn is_lesbar(
     conn: &mut SqliteConnection,
     zugang_id: &str,

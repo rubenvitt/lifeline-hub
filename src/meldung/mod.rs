@@ -6,6 +6,7 @@ pub mod benachrichtigung;
 pub mod korrektur;
 pub mod repo;
 pub mod rueckmeldung;
+pub mod vorschlag;
 
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
@@ -210,6 +211,22 @@ pub struct MeldungAnzeige {
     #[serde(skip_serializing_if = "MeldungPatienten::is_empty")]
     #[schema(value_type = Option<Vec<MeldungPatient>>)]
     pub patienten: MeldungPatienten,
+    /// Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112): wer sie
+    /// geschickt hat. Fehlt bei jeder anderen Meldung; ändert sich nie.
+    #[sqlx(json(nullable))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maschinen_herkunft: Option<MaschinenHerkunft>,
+}
+
+/// Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
+/// Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, ToSchema)]
+pub struct MaschinenHerkunft {
+    pub adapter: String,
+    pub kennung: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub signiert: bool,
 }
 
 /// Ein aus einer Meldung angelegter Patient (LLH-1567): Kennung und Registriernummer, sonst nichts.
@@ -334,6 +351,11 @@ pub struct LageMeldungAnzeige {
     pub richtung: Richtung,
     /// Abgeleitet: erfasst von einem gekoppelten Gerät (Erfasser ist ein Gerätekonto).
     pub is_von_geraet: bool,
+    /// Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112), wie an der
+    /// Meldung. Fehlt bei jeder anderen und in alten Ständen.
+    #[sqlx(json(nullable))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maschinen_herkunft: Option<MaschinenHerkunft>,
     /// Abgeleitet (LLH-1382): jüngste ETB-Berichtigung des Eintrags der Meldung, wie an der
     /// Meldung. `text` bleibt Lage-Text oder Wortlaut (design.md D1). Fehlt in alten Ständen.
     #[serde(skip_serializing_if = "Option::is_none")]
