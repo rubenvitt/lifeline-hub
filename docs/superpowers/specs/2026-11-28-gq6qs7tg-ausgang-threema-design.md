@@ -182,7 +182,7 @@ Vier Aufrufe gegen `https://msgapi.threema.ch`, alle mit `from` (Gateway-ID) und
   Testvektor aus der Threema-SDK-Doku, falls sie einen nennt (sonst gegen einen selbst
   erzeugten, festgeschriebenen Vektor).
 
-### 5. Öffentliche Schlüssel merken (Migration `0392_threema_schluessel`)
+### 5. Öffentliche Schlüssel merken (Migration `0394_org_threema_schluessel`)
 
 - Neue Tabelle `org_threema_schluessel` (`org_id` FK, `threema_id` TEXT, `public_key` TEXT
   64 Hex, `gemerkt_at`; PK `(org_id, threema_id)`).
