@@ -1896,7 +1896,7 @@ async fn hub_kopplung_wird_mit_namen_geladen() {
     assert_eq!(k.zugang_name, "Fremder Tracker");
     assert_eq!(
         k.zugang,
-        KopplungZugang::Hub {
+        KopplungZugang::Fern {
             instanz_kopplung_id: instanz,
             zugang_id: "fremd-zugang".into()
         }

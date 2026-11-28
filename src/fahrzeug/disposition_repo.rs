@@ -797,14 +797,14 @@ impl Entlassen {
                     zugang_id: k.access_id().to_string(),
                     kennung: k.kennung.clone(),
                     instanz_kopplung_id: match &k.zugang {
-                        crate::ortung::kopplung::KopplungZugang::Hub {
+                        crate::ortung::kopplung::KopplungZugang::Fern {
                             instanz_kopplung_id,
                             ..
                         } => Some(*instanz_kopplung_id),
                         crate::ortung::kopplung::KopplungZugang::Lokal { .. } => None,
                     },
                     zugang_name: match &k.zugang {
-                        crate::ortung::kopplung::KopplungZugang::Hub { .. } => {
+                        crate::ortung::kopplung::KopplungZugang::Fern { .. } => {
                             Some(k.zugang_name.clone())
                         }
                         crate::ortung::kopplung::KopplungZugang::Lokal { .. } => None,
@@ -1436,7 +1436,7 @@ async fn restore_ortung_tx(
             let aktiv = crate::public_api::zugang::hub_kopplung_fuer_org(conn, org_id).await?;
             match aktiv {
                 Some((id, _)) if id == instanz_kopplung_id => {
-                    crate::ortung::kopplung::create_hub_kopplung_tx(
+                    crate::ortung::kopplung::create_fern_kopplung_tx(
                         conn,
                         einsatz_id,
                         ef_id,

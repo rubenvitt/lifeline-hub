@@ -220,7 +220,7 @@ pub async fn couple(
         let k = match &hub_ziel {
             Some((instanz_kopplung_id, name)) => {
                 // Die Position kommt mit dem nächsten Abgleich vom Hub.
-                kopplung::create_hub_kopplung_tx(
+                kopplung::create_fern_kopplung_tx(
                     conn,
                     einsatz_id,
                     ef_id,

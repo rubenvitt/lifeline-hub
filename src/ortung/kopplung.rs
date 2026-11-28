@@ -7,14 +7,15 @@ use crate::ortung::{Ortungsziel, Positionsquelle};
 use crate::public_api::scope::Scope;
 use sqlx::{SqliteConnection, SqlitePool};
 
-/// Der Zugang, an dem eine Kopplung hängt: ein lokaler Einwurf-Zugang oder ein Zugang des Hubs
-/// (LLH-2119), also eines Einwurf-Zugangs einer gekoppelten Instanz.
+/// Der Zugang, an dem eine Kopplung hängt: ein lokaler Einwurf-Zugang oder ein Fern-Zugang, also
+/// ein Einwurf-Zugang einer gekoppelten Instanz (der Hub, LLH-2119, oder ein direkt gekoppeltes
+/// ELW, LLH-2144).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KopplungZugang {
     Lokal {
         zugang_id: String,
     },
-    Hub {
+    Fern {
         instanz_kopplung_id: i64,
         zugang_id: String,
     },
@@ -32,11 +33,11 @@ pub struct Kopplung {
 }
 
 impl Kopplung {
-    /// Der Schlüssel des Zugangs, beider Arten (lokal: `einwurf_zugang.id`, Hub: die ID des
-    /// Zugangs auf dem Hub).
+    /// Der Schlüssel des Zugangs, beider Arten (lokal: `einwurf_zugang.id`, fern: die ID des
+    /// Zugangs auf der gekoppelten Instanz).
     pub fn access_id(&self) -> &str {
         match &self.zugang {
-            KopplungZugang::Lokal { zugang_id } | KopplungZugang::Hub { zugang_id, .. } => {
+            KopplungZugang::Lokal { zugang_id } | KopplungZugang::Fern { zugang_id, .. } => {
                 zugang_id
             }
         }
@@ -62,7 +63,7 @@ impl TryFrom<KopplungZeile> for Kopplung {
     fn try_from(z: KopplungZeile) -> Result<Self, AppError> {
         let zugang = match (z.zugang_id, z.instanz_kopplung_id, z.fremder_zugang_id) {
             (Some(zugang_id), None, None) => KopplungZugang::Lokal { zugang_id },
-            (None, Some(instanz_kopplung_id), Some(zugang_id)) => KopplungZugang::Hub {
+            (None, Some(instanz_kopplung_id), Some(zugang_id)) => KopplungZugang::Fern {
                 instanz_kopplung_id,
                 zugang_id,
             },
@@ -192,12 +193,12 @@ pub async fn create_kopplung_tx(
         .ok_or(AppError::NotFound)
 }
 
-/// Koppelt das Fahrzeug an eine Kennung eines Zugangs des Hubs (LLH-2119). Die Prüfungen sind
-/// die von [`create_kopplung_tx`] ohne die Zugangsprüfung: der Zugang liegt am Hub, die Kennung
-/// hat der Aufrufer im Puffer des Hubs nachgeschlagen. „Belegt“ gilt unter den Hub-Zeilen
-/// derselben Instanzkopplung (409).
+/// Koppelt das Fahrzeug an eine Kennung eines Fern-Zugangs: am Hub (LLH-2119) oder an einem
+/// direkt gekoppelten ELW (LLH-2144). Die Prüfungen sind die von [`create_kopplung_tx`] ohne die
+/// Zugangsprüfung: der Zugang liegt beim Gegenüber, die Kennung hat der Aufrufer in dessen Puffer
+/// nachgeschlagen. „Belegt“ gilt unter den Fern-Zeilen derselben Instanzkopplung (409).
 #[allow(clippy::too_many_arguments)]
-pub async fn create_hub_kopplung_tx(
+pub async fn create_fern_kopplung_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     ef_id: i64,
@@ -364,7 +365,7 @@ pub async fn beende_im_einsatz_tx(
     Ok(EndeImEinsatz { getrennt, geleert })
 }
 
-/// Führungsabgabe: löscht alle Kopplungen des Einsatzes, lokale und die an einen Hub, und liefert
+/// Führungsabgabe: löscht alle Kopplungen des Einsatzes, lokale und Fern-Kopplungen, und liefert
 /// ihre Anzahl. Schreibt weder ETB noch Position; die Positionen bleiben stehen (Spec
 /// „Führungswechsel“). Läuft in der Transaktion von `werde_spiegel`.
 pub async fn beende_bei_fuehrungsabgabe_tx(
