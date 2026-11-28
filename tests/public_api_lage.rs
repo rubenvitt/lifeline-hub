@@ -412,7 +412,7 @@ async fn lage_zaehlt_weiter_wenn_meldungen_im_einsatz_ausgeblendet() {
     assert!(v["einsatz"].get("ausgeblendet").is_none(), "{v}");
 }
 
-/// ADR-0112: Ein Lese-Scope mit Einsatzbezug (`Scope::has_einsatzbezug`) und die Routen, die
+/// ADR-0113: Ein Lese-Scope mit Einsatzbezug (`Scope::has_einsatzbezug`) und die Routen, die
 /// ihren Einsatz aus der Freigabe nehmen, laufen nicht auseinander. Kommt eine Route mit einem
 /// solchen Scope dazu, steht sie hier, und der Test darunter belegt, dass sie ohne Freigabe
 /// keinen Einsatz liest.
@@ -427,7 +427,7 @@ async fn routen_mit_einsatzbezug_lesen_nur_ueber_die_freigabe() {
         "/api/v1/incidents/{id}",
         VORSCHLAEGE,
     ];
-    /// Die einzige schreibende Route darunter (`meldungen:write`, ADR-0112).
+    /// Die einzige schreibende Route darunter (`meldungen:write`, ADR-0113).
     const VORSCHLAEGE: &str = "/api/v1/report-suggestions";
 
     let dokument = serde_json::to_value(lifeline_hub::public_api::openapi()).unwrap();

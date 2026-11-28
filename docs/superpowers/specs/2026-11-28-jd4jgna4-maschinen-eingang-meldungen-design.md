@@ -132,7 +132,7 @@ angenommen („passt“).
 ### Entscheidung: neue ADR ersetzt ADR-0035
 
 ADR-0035 spricht nur von **Lese**-Scopes mit Einsatzbezug, und akzeptierte ADRs ändern sich nicht
-(`docs/architektur/AGENTS.md`). Eine **neue ADR** (nächste freie Nummer, Stand 28.11.: ADR-0112)
+(`docs/architektur/AGENTS.md`). Eine **neue ADR** (nächste freie Nummer, Stand 28.11.: ADR-0113)
 mit `ersetzt: ADR-0035` übernimmt alle Regeln von ADR-0035, verallgemeinert auf „Scope mit
 Einsatzbezug, lesend oder schreibend“, und ergänzt:
 

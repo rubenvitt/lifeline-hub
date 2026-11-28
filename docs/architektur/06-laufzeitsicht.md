@@ -732,7 +732,7 @@ sequenceDiagram
 ## 6.6f1 Meldungsvorschlag: vom Fremdsystem in den Meldungseingang
 
 Ein Fremdsystem mit Scope `meldungen:write` (etwa ein Mesh-Gateway am ELW) reicht Kurztext ein,
-den ein Mensch prüft ([ADR-0112](entscheidungen/ADR-0112-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md),
+den ein Mensch prüft ([ADR-0113](entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md),
 Design `docs/superpowers/specs/2026-11-28-jd4jgna4-maschinen-eingang-meldungen-design.md`).
 
 ```mermaid

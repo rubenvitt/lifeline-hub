@@ -1,4 +1,4 @@
-//! Freigabe eines Einsatzes für einen Maschinenzugang (LLH-1638, ADR-0112, Spec
+//! Freigabe eines Einsatzes für einen Maschinenzugang (LLH-1638, ADR-0113, Spec
 //! `maschinenzugang`, „Einsatzbezogenes Lesen braucht die Freigabe der Einsatzleitung“).
 //!
 //! Ein Scope mit Einsatzbezug ([`Scope::has_einsatzbezug`]) liest und beschickt nur den Einsatz,
@@ -67,7 +67,7 @@ pub fn is_am_hub_erlaubt(zugang: &Zugang) -> bool {
 }
 
 /// Meldet sich diese Instanz für die Org bei einem Hub? Dann lehnt der Extractor jeden Zugang
-/// der Org ab, dessen Scopes nicht genau `meldungen:write` sind ([`is_am_hub_erlaubt`], ADR-0112;
+/// der Org ab, dessen Scopes nicht genau `meldungen:write` sind ([`is_am_hub_erlaubt`], ADR-0113;
 /// vorher lehnte er alle ab, Spec `maschinenzugang`, „Ein gekoppelter ELW nimmt keine
 /// Fremdsysteme an“): eine neue Freigabe hätte dort keine Wirkung, das Paneel zeigte Schalter
 /// ohne Folge. Die abgelehnten Zugänge bleiben und gelten wieder, sobald die Kopplung endet; eine
@@ -198,7 +198,7 @@ pub async fn freigegebene_einsaetze(
 /// Darf der Zugang diesen Einsatz lesen? Genau dann, wenn er wirksam für ihn freigegeben ist und
 /// zur Org des Zugangs gehört. Für Routen, deren Anfrage einen Einsatz nennt (`einsatz_id` der
 /// Rechner-API, LLH-1856): die Kennung wählt nur unter den freigegebenen aus, sie öffnet nichts
-/// (ADR-0112). Die Org wird mitgeprüft, denn ein fremder Einsatz wäre ein Datenabfluss.
+/// (ADR-0113). Die Org wird mitgeprüft, denn ein fremder Einsatz wäre ein Datenabfluss.
 pub async fn is_lesbar(
     conn: &mut SqliteConnection,
     zugang_id: &str,

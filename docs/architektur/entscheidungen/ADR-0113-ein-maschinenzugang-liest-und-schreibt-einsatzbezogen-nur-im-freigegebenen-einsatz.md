@@ -1,5 +1,5 @@
 ---
-id: ADR-0112
+id: ADR-0113
 titel: Ein Maschinenzugang liest und schreibt einsatzbezogen nur im Einsatz, den die Einsatzleitung für ihn freigegeben hat
 status: akzeptiert
 datum: 2026-11-28
@@ -14,7 +14,7 @@ herleitung:
   - openspec/changes/archive/2026-11-12-f658d8o6-lage-fuer-maschinenzugaenge/design.md
 ---
 
-# ADR-0112: Ein Maschinenzugang liest und schreibt einsatzbezogen nur im Einsatz, den die Einsatzleitung für ihn freigegeben hat
+# ADR-0113: Ein Maschinenzugang liest und schreibt einsatzbezogen nur im Einsatz, den die Einsatzleitung für ihn freigegeben hat
 
 ## Regeln
 

@@ -31,7 +31,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/jd4jgna48kqghdvwl9yz5lev
 - Übernahme schreibt ETB nur nach `effektiv_auto_etb_aktiv`; kein Sofortalarm, keine Benachrichtigung für Vorschläge.
 - Gekoppelte Instanz (`zugang::hub_fuer_org` liefert etwas): nur Zugänge mit Scopes genau `[MeldungenWrite]` werden angelegt, angenommen und freigegeben, und nur für Einsätze, die nicht in `einsatz_spiegel` stehen.
 - Geräte (`ctx.geraet.is_some()`) bekommen auf allen internen Vorschlagsrouten 403.
-- Migration `0394_meldung_vorschlag.sql` (vor dem Commit `scripts/check-migrationen.sh`; bei Kollision umnummerieren). Neue ADR `ADR-0112` ersetzt ADR-0035 (Nummer vor dem Commit gegen `origin/alpha` prüfen).
+- Migration `0395_meldung_vorschlag.sql` (vor dem Commit `scripts/check-migrationen.sh`; bei Kollision umnummerieren). Neue ADR `ADR-0113` ersetzt ADR-0035 (Nummer vor dem Commit gegen `origin/alpha` prüfen).
 - Prosa, Kommentare, Testnamen deutsch; Bezeichner nach LFH-1312.
 
 ## Review Focus
@@ -86,7 +86,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/jd4jgna48kqghdvwl9yz5lev
 ### Task 3: Tabelle und Repo der Vorschläge
 
 **Files:**
-- Create: `migrations/0394_meldung_vorschlag.sql`
+- Create: `migrations/0395_meldung_vorschlag.sql`
 - Create: `src/meldung/vorschlag.rs`; Modify: `src/meldung/mod.rs` (`pub mod vorschlag;`)
 - Modify: `src/instanz/spiegel/art.rs` (`AUSGENOMMEN`: `("meldung_vorschlag", "Vorschläge von Fremdsystemen hängen an der Instanz des Zugangs (LLH-2112)")`)
 - Modify: `src/einsatz/purge_scheduler.rs` (Aufruf neben `einwurf::purge`)
@@ -214,13 +214,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/jd4jgna48kqghdvwl9yz5lev
 ### Task 8: Regeln, Doku, Gates, Bilder
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0112-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md` (Vorlage `VORLAGE.md`; Regeln aus dem Design-Doc, Abschnitt „Entscheidung“; `ersetzt: ADR-0035`; Prüfung übernimmt die von ADR-0035 und ergänzt `verlange 'Scope::MeldungenWrite' src/public_api/scope.rs`, `verlange '"meldung_vorschlag"' src/instanz/spiegel/art.rs`)
-- Modify: ADR-0035 (`status: ersetzt`, `ersetzt_durch: ADR-0112`)
-- Modify: `src/AGENTS.md`, Abschnitt „Öffentliche API v1“ (zwei Sätze mit Verweis auf ADR-0112); Verweise auf ADR-0035 im Code greppen und, wo sie die Regel meinen, auf ADR-0112 umstellen
+- Create: `docs/architektur/entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md` (Vorlage `VORLAGE.md`; Regeln aus dem Design-Doc, Abschnitt „Entscheidung“; `ersetzt: ADR-0035`; Prüfung übernimmt die von ADR-0035 und ergänzt `verlange 'Scope::MeldungenWrite' src/public_api/scope.rs`, `verlange '"meldung_vorschlag"' src/instanz/spiegel/art.rs`)
+- Modify: ADR-0035 (`status: ersetzt`, `ersetzt_durch: ADR-0113`)
+- Modify: `src/AGENTS.md`, Abschnitt „Öffentliche API v1“ (zwei Sätze mit Verweis auf ADR-0113); Verweise auf ADR-0035 im Code greppen und, wo sie die Regel meinen, auf ADR-0113 umstellen
 - Modify: Anwenderdoku (Kapitel Meldungseingang, Kapitel Anbindungen) und Architekturdoku nach `docs/anwender/AGENTS.md` bzw. `docs/architektur/AGENTS.md`
 
-- [x] **Step 1:** `scripts/adr-fuer.sh src/public_api/scope.rs` zeigt ADR-0112 mit ihren Regeln; `scripts/check-adr-nummern.sh` → OK.
+- [x] **Step 1:** `scripts/adr-fuer.sh src/public_api/scope.rs` zeigt ADR-0113 mit ihren Regeln; `scripts/check-adr-nummern.sh` → OK.
 - [x] **Step 2:** Doku schreiben, Wächter der Anwenderdoku laufen lassen (Kommando in `docs/anwender/AGENTS.md`).
 - [x] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ein Aufruf, ggf. `run_in_background`).
 - [x] **Step 4:** Bilder der Änderung per Wegwerf-Spec `frontend/e2e/doku-bilder/zz-jd4jgna4.bilder.ts` (Vorschlagsbereich mit zwei Vorschlägen, vorbelegtes Formular, Meldungskarte mit Herkunft); Spec danach löschen.
-- [x] **Step 5: Commit** `docs(meldung): ADR-0112 und Doku zum Maschinen-Eingang (LLH-2112)`.
+- [x] **Step 5: Commit** `docs(meldung): ADR-0113 und Doku zum Maschinen-Eingang (LLH-2112)`.

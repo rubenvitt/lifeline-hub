@@ -60,7 +60,7 @@ function vorbelegungAus(v: ReportSuggestion): Partial<MeldungFormWerte> {
 const TITEL = 'Vorschläge · unverifiziert';
 
 /**
- * Vorschläge maschineller Zugänge im Meldungseingang (LLH-2112, ADR-0112): kurze Texte etwa einer
+ * Vorschläge maschineller Zugänge im Meldungseingang (LLH-2112, ADR-0113): kurze Texte etwa einer
  * Mesh-Funkbrücke, unverifiziert. Der Bereich steht über der Liste und nur, solange es offene
  * gibt. „Als Meldung übernehmen“ öffnet das Meldungsformular vorbelegt, Speichern schickt
  * `accept`; „Verwerfen“ fragt nach, denn der Server kennt keinen Rückweg (Bedien-Leitlinie,
