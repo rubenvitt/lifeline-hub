@@ -734,6 +734,9 @@ fn serde_wire_gleich_as_str() {
         OrtungAusgeschaltet,
         OrtungPersonenEingeschaltet,
         OrtungPersonenAusgeschaltet,
+        AufbewahrungFristGeaendert,
+        SkelettFristGeaendert,
+        NachbereitungFristGeaendert,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {
@@ -852,6 +855,7 @@ fn serde_wire_gleich_as_str() {
         VersionUnbekannt => "version_unbekannt",
         Intern => "intern",
         SchluesselPassenNicht => "schluessel_passen_nicht",
+        SchluesselspeicherUnlesbar => "schluesselspeicher_unlesbar",
     });
     enum_wire!(lifeline_hub::adapter::zustand::AdapterZustand {
         Wartet => "wartet",
