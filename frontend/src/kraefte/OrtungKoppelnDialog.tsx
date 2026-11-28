@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Form, Radio } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { koppleOrtung, listOrtungKandidaten, type TrackingCandidate } from '../api/ortung';
+import {
+  koppleOrtung,
+  listOrtungKandidaten,
+  type TrackingCandidate,
+  type TrackingSource,
+} from '../api/ortung';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzFahrzeug } from '../api/types';
@@ -13,9 +18,32 @@ import { useMinutenTakt } from '../components/useMinutenTakt';
 
 type Werte = { kennung?: string };
 
-/** Der Wert einer Auswahl: Zugang und Kennung zusammen bestimmen die Kennung eindeutig. */
-const kennungWert = (k: Pick<TrackingCandidate, 'access_id' | 'device_id'>) =>
-  `${k.access_id}\u0000${k.device_id}`;
+/**
+ * Der Wert einer Auswahl: Quelle, Zugang und Kennung zusammen bestimmen die Kennung eindeutig
+ * (zwei gekoppelte Instanzen können dieselbe Zugangs-ID haben, LLH-2144).
+ */
+const kennungWert = (
+  k: Pick<TrackingCandidate, 'access_id' | 'device_id' | 'via_coupling_id'>,
+) => `${k.via_coupling_id ?? ''}\u0000${k.access_id}\u0000${k.device_id}`;
+
+/** Zusatz hinter der Kennung: woher sie kommt. */
+function herkunft(k: TrackingCandidate): string {
+  if (k.via) return ` · über ${k.via}`;
+  return k.via_hub ? ' · über den Hub' : '';
+}
+
+/** Solange Kennungen ausstehen: beim reinen Hub die vertrauten Sätze, sonst je Quelle. */
+function ladeText(ausstehend: TrackingSource[]): string {
+  return ausstehend.every((q) => q.via_hub)
+    ? 'Kennungen werden vom Hub geholt …'
+    : 'Kennungen werden von den gekoppelten Instanzen geholt …';
+}
+
+function stummText(q: TrackingSource | undefined): string {
+  return !q || q.via_hub
+    ? 'Der Hub antwortet gerade nicht. Später erneut versuchen.'
+    : `${q.via} antwortet gerade nicht. Später erneut versuchen.`;
+}
 
 export interface OrtungKoppelnDialogProps {
   einsatzId: number;
@@ -25,11 +53,11 @@ export interface OrtungKoppelnDialogProps {
 }
 
 /**
- * Am führenden ELW holt das ELW die Kennungen beim Hub; so oft fragt der Dialog erneut nach
- * (LLH-2119).
+ * Am führenden ELW holt das ELW die Kennungen bei den gekoppelten Instanzen (Hub, LLH-2119, oder
+ * direkt gekoppeltes ELW, LLH-2144); so oft fragt der Dialog erneut nach.
  */
 const HUB_ABFRAGE_MS = 2000;
-/** So lange wartet der Dialog auf den Hub, bevor er „antwortet nicht“ sagt (LLH-2119). */
+/** So lange wartet der Dialog auf eine Instanz, bevor er „antwortet nicht“ sagt. */
 const HUB_GEDULD_MS = 15_000;
 
 /** Warum Koppeln gesperrt ist, wenn der Org-Schalter „Ortung im Einsatz“ aus ist. */
@@ -47,7 +75,10 @@ const SCHALTER_AUS_TEXT =
  * werden beim Öffnen geholt, nicht live und nicht im Lagebild ohne Netz (`NICHT_LIVE_KEYS`). Die
  * Liste trägt keine Koordinaten. Am führenden ELW (der Einsatz ist dort nicht gespiegelt) holt
  * das ELW die Kennungen beim Hub (`pending`, LLH-2119): der Dialog fragt dann alle 2 s erneut und
- * meldet nach 15 s, dass der Hub nicht antwortet; Kennungen von dort tragen „über den Hub“.
+ * meldet nach 15 s, dass der Hub nicht antwortet; Kennungen von dort tragen „über <Name>“. Über
+ * eine Direktkopplung (LLH-2144) kommen Kennungen jedes direkt gekoppelten ELW dazu; antwortet
+ * eine Quelle nicht, sagt der Dialog das nur für sie (`pending_sources`), die übrigen Kennungen
+ * bleiben wählbar.
  */
 export default function OrtungKoppelnDialog({
   einsatzId,
@@ -87,6 +118,11 @@ export default function OrtungKoppelnDialog({
   /** Der Server nennt den Org-Schalter mit der Liste; solange sie fehlt, gilt er als aus. */
   const schalterAn = kandidatenQuery.data?.tracking_enabled === true;
 
+  const ausstehend = useMemo(
+    () => kandidatenQuery.data?.pending_sources ?? [],
+    [kandidatenQuery.data],
+  );
+
   const kennung = Form.useWatch('kennung', form);
   const kandidaten = useMemo(() => kandidatenQuery.data?.candidates ?? [], [kandidatenQuery.data]);
   const bereit = schalterAn && kennung != null;
@@ -103,6 +139,9 @@ export default function OrtungKoppelnDialog({
       return koppleOrtung(einsatzId, v.efId, {
         access_id: v.kandidat.access_id,
         device_id: v.kandidat.device_id,
+        ...(v.kandidat.via_coupling_id != null
+          ? { via_coupling_id: v.kandidat.via_coupling_id }
+          : {}),
       });
     },
     // Der Server hat anders entschieden als die Liste beim Öffnen: die Kennung ist inzwischen
@@ -142,13 +181,7 @@ export default function OrtungKoppelnDialog({
       </Textstufe>
     );
   } else if (kandidaten.length === 0 && hubHolt) {
-    auswahl = (
-      <Textstufe ton="gedaempft" als="p">
-        {hubStumm
-          ? 'Der Hub antwortet gerade nicht. Später erneut versuchen.'
-          : 'Kennungen werden vom Hub geholt …'}
-      </Textstufe>
-    );
+    auswahl = <StandDerQuellen ausstehend={ausstehend} stumm={hubStumm} />;
   } else if (kandidaten.length === 0) {
     auswahl = (
       <Textstufe ton="gedaempft" als="p">
@@ -157,18 +190,22 @@ export default function OrtungKoppelnDialog({
     );
   } else {
     auswahl = (
-      <Feld label="Kennung" name="kennung" rules={[pflicht('Kennung')]}>
-        <Radio.Group>
-          <Stapel abstand="xxs">
-            {kandidaten.map((k) => (
-              <Radio key={kennungWert(k)} value={kennungWert(k)} disabled={k.coupled}>
-                {k.access_name} · <Kennung>{k.device_id}</Kennung> · {vorText(k.received_at, jetzt)}
-                {k.via_hub && ' · über den Hub'}
-              </Radio>
-            ))}
-          </Stapel>
-        </Radio.Group>
-      </Feld>
+      <Stapel abstand="xs">
+        <Feld label="Kennung" name="kennung" rules={[pflicht('Kennung')]}>
+          <Radio.Group>
+            <Stapel abstand="xxs">
+              {kandidaten.map((k) => (
+                <Radio key={kennungWert(k)} value={kennungWert(k)} disabled={k.coupled}>
+                  {k.access_name} · <Kennung>{k.device_id}</Kennung> ·{' '}
+                  {vorText(k.received_at, jetzt)}
+                  {herkunft(k)}
+                </Radio>
+              ))}
+            </Stapel>
+          </Radio.Group>
+        </Feld>
+        {hubHolt && <StandDerQuellen ausstehend={ausstehend} stumm={hubStumm} />}
+      </Stapel>
     );
   }
 
@@ -194,5 +231,26 @@ export default function OrtungKoppelnDialog({
     >
       {auswahl}
     </ErfassungsModal>
+  );
+}
+
+/** Was noch aussteht: Ladezeile, nach der Geduld je stumme Quelle ein Satz. */
+function StandDerQuellen({ ausstehend, stumm }: { ausstehend: TrackingSource[]; stumm: boolean }) {
+  if (!stumm) {
+    return (
+      <Textstufe ton="gedaempft" als="p">
+        {ladeText(ausstehend)}
+      </Textstufe>
+    );
+  }
+  const quellen = ausstehend.length > 0 ? ausstehend : [undefined];
+  return (
+    <>
+      {quellen.map((q) => (
+        <Textstufe key={q?.via_coupling_id ?? 'hub'} ton="gedaempft" als="p">
+          {stummText(q)}
+        </Textstufe>
+      ))}
+    </>
   );
 }

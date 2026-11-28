@@ -114,19 +114,61 @@ describe('OrtungKoppelnDialog', () => {
     expect(abrufe).toBe(nachGeduld);
   });
 
-  it('kennzeichnet Kennungen über den Hub', async () => {
+  it('nennt die Instanz, von der eine Kennung kommt', async () => {
     handler({
       kandidaten: [
-        { ...KANDIDATEN[0], via_hub: true },
-        { ...KANDIDATEN[1], via_hub: false },
+        { ...KANDIDATEN[0], via_hub: true, via: 'Hub Landkreis', via_coupling_id: 3 },
+        { ...KANDIDATEN[1], via_hub: false, via: null, via_coupling_id: null },
       ],
     });
     render();
     const hub = await screen.findByRole('radio', { name: /kennung-a/ });
-    expect(hub.closest('label')).toHaveTextContent('über den Hub');
+    expect(hub.closest('label')).toHaveTextContent('über Hub Landkreis');
     expect(screen.getByRole('radio', { name: /kennung-b/ }).closest('label')).not.toHaveTextContent(
-      'über den Hub',
+      'über',
     );
+  });
+
+  it('koppelt eine Kennung eines direkt gekoppelten ELW mit dessen Kopplung (LLH-2144)', async () => {
+    handler({
+      kandidaten: [
+        { ...KANDIDATEN[0], via_hub: false, via: 'ELW 2', via_coupling_id: 5 },
+        // Gleiche Zugangs-ID und Kennung aus der eigenen Ablage: eigene Auswahl.
+        { ...KANDIDATEN[0], via_hub: false, via: null, via_coupling_id: null },
+      ],
+    });
+    render();
+    const radios = await screen.findAllByRole('radio', { name: /kennung-a/ });
+    expect(radios).toHaveLength(2);
+    expect(radios[0].closest('label')).toHaveTextContent('über ELW 2');
+    await userEvent.click(radios[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Koppeln' }));
+    await waitFor(() => expect(onSchliessen).toHaveBeenCalled());
+    expect(bodies).toEqual([{ access_id: 'z1', device_id: 'kennung-a', via_coupling_id: 5 }]);
+  });
+
+  it('lässt die übrigen Kennungen wählbar, wenn ein Partner nicht antwortet', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.get('/api/incidents/7/vehicles/10/tracking/candidates', () =>
+        HttpResponse.json({
+          tracking_enabled: true,
+          pending: true,
+          pending_sources: [{ via_coupling_id: 5, via: 'ELW 2', via_hub: false }],
+          candidates: [KANDIDATEN[0]],
+        }),
+      ),
+    );
+    render();
+    expect(await screen.findByRole('radio', { name: /kennung-a/ })).toBeEnabled();
+    expect(
+      screen.getByText('Kennungen werden von den gekoppelten Instanzen geholt …'),
+    ).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(
+      await screen.findByText('ELW 2 antwortet gerade nicht. Später erneut versuchen.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /kennung-a/ })).toBeEnabled();
   });
 
   it('zeigt die Kennungen als „Zugang · Kennung · vor 2 min“ und sperrt gekoppelte', async () => {
