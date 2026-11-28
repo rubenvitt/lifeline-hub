@@ -216,9 +216,10 @@ im Kapitel [Anbindungen](anbindungen.md)):
    Dialog das statt der Liste, und „Koppeln“ bleibt gesperrt. Meldet die Organisation an einen
    Hub (Verbund Hub und ELW), stammen die eigenen Kennungen vom Hub. Ist das ELW direkt mit einem
    anderen ELW gekoppelt, stehen dessen Kennungen mit in derselben Liste. Kennungen einer anderen
-   Instanz tragen den Zusatz „· über <Name>“ mit dem Namen dieser Instanz. Bis sie da sind, sagt
-   eine Ladezeile, dass sie geholt werden; antwortet eine Instanz nach 15 Sekunden nicht, steht
-   „<Name> antwortet gerade nicht“ nur für diese Instanz, die übrigen Kennungen bleiben wählbar.
+   Instanz tragen den Zusatz mit dem Namen dieser Instanz, etwa „· über ELW 2“. Bis sie da sind,
+   sagt eine Ladezeile, dass sie geholt werden; antwortet eine Instanz nach 15 Sekunden nicht,
+   steht etwa „ELW 2 antwortet gerade nicht“ nur für diese Instanz, die übrigen Kennungen bleiben
+   wählbar.
 3. „Koppeln“ wählen. Das Fahrzeug trägt die Marke „Ortung“, und liegt schon eine Position der
    Kennung vor, steht sie sofort auf der Lagekarte. Bei einer Kennung einer anderen Instanz kommt
    die Position mit dem Abgleich, also nach wenigen Sekunden.
@@ -422,7 +423,7 @@ vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt 
   Minuten „veraltet“; die Kopplung bleibt stehen, bis jemand trennt.
 - **Über ein direkt gekoppeltes ELW:** Sind zwei ELW direkt gekoppelt (Kopplung vor Ort), nehmen
   beide Positionen an; ein Gerät meldet an das ELW, dessen Einwurf-Zugang es trägt. Gekoppelt wird
-  am ELW, das den Einsatz führt, auch an eine Kennung des anderen ELW („· über <Name>“). Die
+  am ELW, das den Einsatz führt, auch an eine Kennung des anderen ELW (etwa „· über ELW 2“). Die
   Position kommt im Abgleich der beiden ELW, je nachdem, welches den Abgleich ruft, nach etwa 5
   oder etwa 10 Sekunden. Der Schalter „Ortung im Einsatz“ muss an beiden ELW an sein; ist er am
   anderen aus, fehlen dessen Kennungen in der Liste, und an einem schon gekoppelten Fahrzeug kommt
