@@ -22,7 +22,7 @@ use sqlx::SqlitePool;
 use std::time::Duration;
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 use common::*;
 
 type Spalten = (Option<f64>, Option<f64>, Option<String>, Option<String>);
@@ -1896,7 +1896,7 @@ async fn hub_kopplung_wird_mit_namen_geladen() {
     assert_eq!(k.zugang_name, "Fremder Tracker");
     assert_eq!(
         k.zugang,
-        KopplungZugang::Hub {
+        KopplungZugang::Fern {
             instanz_kopplung_id: instanz,
             zugang_id: "fremd-zugang".into()
         }

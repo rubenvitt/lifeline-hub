@@ -460,6 +460,19 @@ impl SpiegelPaket {
                 "Mitarbeit-Nachtrag mit ungültiger Kennung oder zu langem Schlüssel".into(),
             );
         }
+        // Fahrzeugortung (LLH-2119, LLH-2144): beide Paketrichtungen tragen die Felder; ein
+        // regelkonformes Gegenüber bleibt unter diesen Grenzen.
+        if self.tracking_requests.len() > TRACKING_ANFRAGEN_MAX
+            || self.tracking_candidates_wanted.len() > TRACKING_ANFRAGEN_MAX
+            || self.tracking_positions.len() > TRACKING_ANFRAGEN_MAX
+            || self.tracking_candidates.len() > TRACKING_ANFRAGEN_MAX
+            || self
+                .tracking_candidates
+                .iter()
+                .any(|k| k.items.len() > TRACKING_KANDIDATEN_MAX)
+        {
+            return Err("zu viele Ortungseinträge im Paket".into());
+        }
         if self.abrufe.len() > ANHAENGE_MAX || self.anhang_teile.len() > ANHAENGE_MAX {
             return Err(format!("mehr als {ANHAENGE_MAX} Anhänge im Paket"));
         }
