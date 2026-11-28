@@ -170,15 +170,17 @@ Fahrzeug auf der Lagekarte (Hintergrund: „Ortung von Fahrzeugen“).
    „Ortung im Einsatz“ einschalten (Kapitel [Helfer anmelden](helfer-anmelden.md)). Beim
    Einschalten bestätigt der System-Admin, dass eine Einwilligung bzw. eine Betriebs- oder
    Dienstvereinbarung vorliegt; der Server hält fest, wer es wann bestätigt hat. Der Schalter gilt
-   für die ganze Organisation, für die Helfer-App wie für die Ortung über den Einwurf.
+   für die ganze Organisation, für die Helfer-App wie für die Ortung über den Einwurf. Bei einer
+   Direktkopplung zweier ELW gilt er je ELW und muss an beiden eingeschaltet sein.
 2. Wie unter „Einwurf-Zugang anlegen“ einen Zugang mit dem Zweck „Positionen einliefern“
    anlegen und die Adresse im Gerät eintragen, etwa als Server-URL in OsmAnd oder im Traccar
    Client. Als Kennung („Device ID“) eine Bezeichnung wählen, die sich dem Fahrzeug zuordnen lässt.
 3. Das Gerät sendet seine Position. Erst dann erscheint die Kennung in der Auswahl.
 4. Im Einsatz bei „Fahrzeuge“ in der Zeile des Fahrzeugs „Weitere Aktionen“ und „Ortung koppeln …“
    wählen, die Kennung ankreuzen und „Koppeln“ wählen (Kapitel [Fahrzeuge und FMS](fahrzeuge.md)).
-   Im Verbund Hub und ELW wird am ELW gekoppelt, der Zugang liegt am Hub (Abschnitt „Ortung von
-   Fahrzeugen“).
+   Im Verbund Hub und ELW wird am ELW gekoppelt, der Zugang liegt am Hub. Bei einer
+   Direktkopplung zweier ELW wird am ELW gekoppelt, das den Einsatz führt; der Zugang kann an
+   jedem der beiden liegen (Abschnitt „Ortung von Fahrzeugen“).
 
 ### Einwurf-Zugang widerrufen
 
@@ -640,6 +642,15 @@ eigenen Organisation gehört. Die Liste zeigt keine Koordinaten.
   „Ortung im Einsatz“ (am Hub einzuschalten). Er merkt sich nicht, was ein ELW gekoppelt hat, und
   schickt für nicht gekoppelte Kennungen keine Koordinaten; die Kennungen zur Auswahl kommen ohne
   Koordinaten. Gibt das ELW die Führung ab, enden die Kopplungen.
+- **Ortung über eine Direktkopplung zweier ELW:** Über eine Kopplung vor Ort nehmen beide ELW
+  Einwurf an. Führt das eine den Einsatz und meldet das Gerät an das andere, fragt das führende
+  ELW im Abgleich die Kennungen an, die es gekoppelt hat, und das andere liefert deren letzte
+  Position, unter denselben Bedingungen wie der Hub. Der Schalter „Ortung im Einsatz“ wird über
+  eine Direktkopplung nicht mitgenommen: Er muss am führenden wie am liefernden ELW eingeschaltet
+  sein, jeweils in der Verwaltung unter „Einstellungen“, „Einsatz-Vorgaben“. Geliefert wird nur,
+  was ein Gerät an das liefernde ELW selbst gemeldet hat, nie eine Position, die es seinerseits
+  über eine Kopplung bekommen hat. Welche Kennungen das führende ELW angefragt hat, hält das
+  liefernde nur kurz im Speicher, höchstens 30 Sekunden, nie dauerhaft.
 
 #### Vorlage für die Datenschutz-Folgenabschätzung
 
@@ -656,8 +667,8 @@ die Organisation weiß. Die Stellen in eckigen Klammern sind auszufüllen.
 | Daten | Kennung des Geräts, Koordinaten, Zeitpunkt der Messung. Es gibt keine Zuordnung zu Personen außer über die Besatzung, die am Fahrzeug eingetragen ist. |
 | Speicherdauer | Letzte Position je Kennung 24 Stunden nach dem Empfang in der Ablage. Am Fahrzeug bis zum Abschluss des Einsatzes; dann werden die Positionen aus der Ortung gelöscht. Eingefrorene Lagestände behalten die Position bis zur Löschung des Einsatzes. |
 | Verlauf | Kein Positionsverlauf, keine Spur, kein Geofencing. |
-| Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
-| Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
+| Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. Bei einer Direktkopplung zweier ELW zusätzlich das führende ELW, an das das ELW mit dem Einwurf-Zugang die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
+| Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen, über eine Direktkopplung nur bei eingeschaltetem Schalter an beiden ELW und nur aus dem eigenen Einwurf; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
 | Risiken | Ortung von Kräften ohne Einwilligung oder Vereinbarung, wenn der Schalter ohne Grundlage eingeschaltet wird; Weitergabe der Adresse eines Zugangs. [Bewertung der Organisation] |
 
 ### Einwurf nur verschlüsselt

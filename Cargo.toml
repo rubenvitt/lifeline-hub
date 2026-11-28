@@ -390,6 +390,10 @@ name = "openapi_spec_aktuell"
 path = "tests/openapi_spec_aktuell.rs"
 
 [[test]]
+name = "ortung_direktkopplung"
+path = "tests/ortung_direktkopplung.rs"
+
+[[test]]
 name = "ortung_spiegel"
 path = "tests/ortung_spiegel.rs"
 
