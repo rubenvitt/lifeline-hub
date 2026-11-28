@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use lifeline_machine_client::Credentials;
 use serde_json::{json, Value};
 
-mod common;
+use crate::common;
 use common::maschine::{angebunden, angebunden_als, jetzt, schluessel, signiert_mit_body};
 use common::{einsatz_anlegen_mit, login_cookie, setup_mit_pool};
 
