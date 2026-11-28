@@ -83,4 +83,7 @@
 
 ### Task 4: Gate
 
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` → grün.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` → grün bis auf Schritt 4 und 15 (Rust-Suite,
+  Dev-Seed): in der Cloud-Sitzung brach der Bau an Platte und Speicher ab, nicht an einem Test.
+  Gezielt grün: `org_einstellungen` (39), `enum_wire_kontrakt` (67), `openapi_spec_aktuell` (2),
+  Lib `admin_audit` und `org::einstellungen` (12). Die volle Rust-Suite belegt die CI des PRs.
