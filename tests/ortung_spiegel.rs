@@ -921,7 +921,7 @@ async fn viele_kandidaten_bleiben_im_rahmen() {
 }
 
 /// Über eine Standardkopplung beantwortet nur der Hub; das ELW (meldende Seite) liefert keine
-/// Positionen, auch wenn ein Paket danach fragt (ADR-0109; über `vor_ort` gilt ADR-0112).
+/// Positionen, auch wenn ein Paket danach fragt (ADR-0109; über `vor_ort` gilt ADR-0113).
 #[tokio::test]
 async fn ueber_standard_antwortet_das_elw_nicht() {
     let a = aufbau().await;

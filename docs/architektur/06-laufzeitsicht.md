@@ -686,7 +686,7 @@ sequenceDiagram
   enden ohne ETB-Eintrag (ein Eintrag nach `bekannt_bis` wäre eine Bruchstelle). Die Position
   bleibt stehen und wird veraltet.
 
-**Über eine Direktkopplung zweier ELW** (LLH-2144, [ADR-0112](entscheidungen/ADR-0112-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md),
+**Über eine Direktkopplung zweier ELW** (LLH-2144, [ADR-0113](entscheidungen/ADR-0113-ueber-eine-direktkopplung-liefert-das-elw-mit-dem-einwurf-zugang-positionen-nur-fuer-kennungen-die-das-fuehrende-elw-gekoppelt-hat.md),
 Design-Doc [`2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`](../superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md)):
 Über `vor_ort` ist keine Seite Hub, beide ELW nehmen Einwurf an, und führen kann jede. Es liefert
 das ELW, dessen Einwurf-Zugang das Gerät trägt, und es fragt das ELW, das den Einsatz führt;

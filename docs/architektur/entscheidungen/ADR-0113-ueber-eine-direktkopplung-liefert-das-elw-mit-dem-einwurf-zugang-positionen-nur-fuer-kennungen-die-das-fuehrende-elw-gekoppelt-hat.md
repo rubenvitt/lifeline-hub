@@ -1,5 +1,5 @@
 ---
-id: ADR-0112
+id: ADR-0113
 titel: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
 status: akzeptiert
 datum: 2026-11-28
@@ -13,7 +13,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md
 ---
 
-# ADR-0112: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
+# ADR-0113: Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für Kennungen, die das führende ELW gekoppelt hat
 
 Ergänzt ADR-0109; ADR-0109 gilt weiter, soweit nicht eine Regel hier sie für `vor_ort` erweitert.
 
@@ -34,9 +34,10 @@ Ergänzt ADR-0109; ADR-0109 gilt weiter, soweit nicht eine Regel hier sie für `
 - MUST NOT: Die Anfragen des Gegenübers stehen in der Datenbank. Im Speicher liegen sie je
   Kopplung höchstens einen Takt, längstens 30 s (`ANFRAGEN_DAUER`), ohne Koordinaten, und werden
   nur zum Beantworten gelesen.
-- MUST: Antworten und Anfragen entstehen außerhalb der Schreibtransaktion des Abgleichs; Anfragen
-  bekommen nur den Restplatz bis `SPIEGEL_MAX`. Ein Fehler dieses Wegs lässt den Abgleich nicht
-  scheitern.
+- MUST: Antworten entstehen außerhalb der Schreibtransaktion des Abgleichs, ebenso die Anfragen
+  der gerufenen Seite (die rufende baut sie wie seit ADR-0109 beim Zusammenstellen der Anfrage).
+  Beide bekommen nur den Restplatz bis `SPIEGEL_MAX`. Ein Fehler dieses Wegs lässt den Abgleich
+  nicht scheitern.
 - MUST: Geschrieben wird nur am führenden ELW über `ortung::schreibe_position` mit Quelle
   `einwurf`, an einem aktiven Fahrzeug eines aktiven, nicht gespiegelten Einsatzes; kein
   Nachlauf (ADR-0109).

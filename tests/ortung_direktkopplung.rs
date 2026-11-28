@@ -1,4 +1,4 @@
-//! Fahrzeugortung über eine Direktkopplung zweier ELW (LLH-2144, ADR-0112, Entwurf
+//! Fahrzeugortung über eine Direktkopplung zweier ELW (LLH-2144, ADR-0113, Entwurf
 //! `docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`): Wer den
 //! Einwurf-Zugang hält, liefert; wer führt, fragt. Beide Paketrichtungen tragen Anfragen und
 //! Antworten. ELW 1 stellt den Code aus (gerufene Seite), ELW 2 löst ein und ruft den Abgleich.
@@ -533,4 +533,57 @@ async fn ruecknahme_nach_entlassen_stellt_die_fern_kopplung_her() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["device_id"], "fkw1");
+}
+
+#[test]
+fn ueberlange_ortungslisten_machen_das_paket_ungueltig() {
+    let viele = |n: usize| -> Vec<RemoteTrackingRequest> {
+        (0..n)
+            .map(|i| RemoteTrackingRequest {
+                org: "org".into(),
+                access_id: "z".into(),
+                device_id: format!("g{i}"),
+            })
+            .collect()
+    };
+    let grenze = lifeline_hub::instanz::spiegel::paket::TRACKING_ANFRAGEN_MAX;
+    let ok = SpiegelPaket {
+        tracking_requests: viele(grenze),
+        ..Default::default()
+    };
+    assert!(ok.check().is_ok());
+    let zu_viel = SpiegelPaket {
+        tracking_requests: viele(grenze + 1),
+        ..Default::default()
+    };
+    assert!(zu_viel.check().is_err());
+}
+
+#[tokio::test]
+async fn koppeln_ueber_widerrufene_abbildung_422() {
+    let (elw1, elw2, k1, k2) = aufbau().await;
+    let zugang = einwurf(&elw2, "fkw1", 49.2, 12.6).await;
+    let (einsatz, ef) = einsatz_mit_fahrzeug(&elw1, "FW Vor Ort 1").await;
+    kandidaten(&elw1, einsatz, ef).await;
+    abgleich(&elw2, &k2).await;
+    abgleich(&elw2, &k2).await;
+    assert!(eintrag(&kandidaten(&elw1, einsatz, ef).await, "fkw1").is_some());
+    exec(
+        &elw1.pool,
+        &format!(
+            "UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-28 10:00:00' \
+             WHERE kopplung_id = {}",
+            k1.id
+        ),
+    )
+    .await;
+    let (s, r) = common::anfrage_json(
+        &elw1.app,
+        "PUT",
+        &tracking_pfad(einsatz, ef),
+        &elw1.admin,
+        Some(&json!({"access_id": zugang, "device_id": "fkw1", "via_coupling_id": k1.id})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{r}");
 }

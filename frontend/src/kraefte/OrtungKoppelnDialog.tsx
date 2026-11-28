@@ -22,9 +22,8 @@ type Werte = { kennung?: string };
  * Der Wert einer Auswahl: Quelle, Zugang und Kennung zusammen bestimmen die Kennung eindeutig
  * (zwei gekoppelte Instanzen können dieselbe Zugangs-ID haben, LLH-2144).
  */
-const kennungWert = (
-  k: Pick<TrackingCandidate, 'access_id' | 'device_id' | 'via_coupling_id'>,
-) => `${k.via_coupling_id ?? ''}\u0000${k.access_id}\u0000${k.device_id}`;
+const kennungWert = (k: Pick<TrackingCandidate, 'access_id' | 'device_id' | 'via_coupling_id'>) =>
+  `${k.via_coupling_id ?? ''}\u0000${k.access_id}\u0000${k.device_id}`;
 
 /** Zusatz hinter der Kennung: woher sie kommt. */
 function herkunft(k: TrackingCandidate): string {

@@ -58,7 +58,7 @@ Position kommt im Takt des Abgleichs an, egal welche Seite ruft.
 ## Rahmen
 
 - **ADR-0109** (akzeptiert, unveränderlich) bleibt für den Hub-Weg. Der neue Weg steht in einer
-  **neuen, ergänzenden ADR-0112** (nächste freie Nummer auf `alpha`, vor dem Commit prüfen).
+  **neuen, ergänzenden ADR-0113** (nächste freie Nummer auf `alpha`, vor dem Commit prüfen).
 - **ADR-0039:** Nur über eine Org-Abbildung der Kopplung (`instanz_kopplung_org`, nicht widerrufen).
 - **ADR-0018/0103:** Geschrieben wird nur am führenden ELW über `schreibe_position`, Quelle
   `einwurf`, nur an einem aktiven Fahrzeug eines aktiven, nicht gespiegelten Einsatzes.
@@ -170,7 +170,8 @@ hingenommen:
   Eintrag, auch leer oder mit `tracking_enabled = false`. So ist „antwortet nicht“ eindeutig ein
   älterer oder unerreichbarer Partner.
 - Die Antwort nennt je Fernquelle, ob sie aussteht (`pending_sources: Vec<i64>` mit den
-  `via_coupling_id`, zusätzlich zu `pending`). Der Dialog zeigt nach 15 s „<Name> antwortet gerade
+  `via_coupling_id`, zusätzlich zu `pending`). Im Bau (28.11.2026): je Quelle ein Objekt mit
+  `via_coupling_id`, `via` und `via_hub`, weil der Hinweis den Namen braucht. Der Dialog zeigt nach 15 s „<Name> antwortet gerade
   nicht“ nur für diese Quelle; die übrigen Kennungen bleiben wählbar.
 - Ein dauerhaft stummer Partner kostet also bei jedem Öffnen eine Ladezeile, sperrt aber nichts.
   Wird das lästig, kommt eine Protokollversion als Folgeaufgabe.
@@ -234,7 +235,7 @@ trägt die Regel für beide Stellen. Ohne Pufferprüfung, wie bei LLH-2119.
 
 ### Doku
 
-- **ADR-0112** „Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für
+- **ADR-0113** „Über eine Direktkopplung liefert das ELW mit dem Einwurf-Zugang Positionen nur für
   Kennungen, die das führende ELW gekoppelt hat“ (ergänzt ADR-0109, kein `ersetzt`). Regeln:
   - Anfragen und Antworten in beiden Paketrichtungen nur über `vor_ort`; über `standard` bleibt
     ADR-0109.
