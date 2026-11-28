@@ -91,15 +91,17 @@ nicht in `src/instanz/stammdaten/art.rs` außerhalb der Lokal-Liste); sonst trä
 
 ### 5. Oberfläche
 
-`AnzeigeEinstellungen`: Der Block „Fremdebenen“ wird ein eigenes kleines Formular mit eigenem
-Speichern-Knopf, bedienbar für Admins auch bei `vomHub`. Die übrigen Felder bleiben auf
-`vomHub` gesperrt wie heute. Hilfetext am Feld ergänzt um „Gilt nur für diese Instanz.“ Der
-Speichern-Knopf des Hauptformulars sendet den Schalter nicht mehr. Anwenderdoku
+`AnzeigeEinstellungen` behält eine Speichern-Leiste für die ganze Seite (`frontend/AGENTS.md`,
+„Formularseiten“, LFH-979; Entscheidung Ruben 28.11.2026, Variante a). Der Schalter
+„Fremdebenen“ ist für Admins auch bei `vomHub` bedienbar, die übrigen Felder bleiben dann
+gesperrt. „Speichern“ schickt den allgemeinen PUT (entfällt bei `vomHub`) und, nur wenn der
+Schalter geändert wurde, den eigenen Weg. Der Seitenhinweis lautet bei `vomHub` „Wird am Hub
+gepflegt · außer Fremdebenen“ statt „Nur Ansicht“. Hilfetext am Feld ergänzt um „Gilt nur für
+diese Instanz.“ Anwenderdoku
 `docs/anwender/kapitel/verwaltung.md`, Abschnitt „Fremdebenen im eigenen Netz“, entsprechend.
 
 ## Dem Umsetzer überlassen
 
 - Name des Request-Typs und der Handler-Funktion (nach `AGENTS.md`, Bezeichner-Sprache).
-- Form des Verlassen-Schutzes für das zweite Formular (`frontend/AGENTS.md`, „Formularseiten“).
 - Ob der Typ-Codegen (`scripts/check-typ-codegen.sh`) einen neuen Request-Typ ausgibt; die
   generierten Dateien gehen mit.

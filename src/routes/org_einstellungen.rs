@@ -96,6 +96,7 @@ pub async fn lesen(
 pub async fn setzen(
     State(state): State<AppState>,
     AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
     JsonBody(req): JsonBody<OrgEinstellungenUpdate>,
 ) -> Result<Json<OrgEinstellungenAnzeige>, AppError> {
     // Anzeige-Konventionen: bereinigen + Whitelist (400 bei Fehler).

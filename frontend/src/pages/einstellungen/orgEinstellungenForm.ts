@@ -19,9 +19,9 @@ import { KATEGORIEN } from '../../aufbewahrung/kategorieText';
  * Sektion „Einsatz-Defaults“ schickt sie über {@link normalisiereEinsatz} mit. Ebenso die beiden
  * Ortungs-Schalter der Helfer-App (`ortung_im_einsatz`, `ortung_personen`): fehlen sie, bleiben sie.
  *
- *
  * Den Schalter `fremdebenen_lan_erlaubt` schreibt dieser PUT nicht: er gilt je Instanz und hat
- * einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131).
+ * einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131). Die Sektion „Anzeige“ führt ihn im
+ * selben Formular und schickt ihn bei Änderung über diesen Weg.
  */
 
 /** Anzeige-Sektion: Darstellungs-Defaults + Geocoder. */
@@ -31,6 +31,9 @@ export interface FormWerteAnzeige {
   einheiten?: EinheitenSystem;
   koordinatenformat?: Koordinatenformat;
   geocoder_url?: string;
+  /** Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099). Eigener
+   *  Schreibweg, {@link normalisiereAnzeige} lässt ihn weg (LLH-2131). */
+  fremdebenen_lan_erlaubt: boolean;
 }
 
 /** Einsatz-Defaults-Sektion: Aufbewahrung, Nummernkreise, Fristen, Auto-ETB. */
@@ -163,6 +166,7 @@ export function initialAnzeige(e: OrgEinstellungen): FormWerteAnzeige {
     einheiten: e.einheiten ?? undefined,
     koordinatenformat: e.koordinatenformat ?? undefined,
     geocoder_url: e.geocoder_url ?? undefined,
+    fremdebenen_lan_erlaubt: e.fremdebenen_lan_erlaubt === true,
   };
 }
 

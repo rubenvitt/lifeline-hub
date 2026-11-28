@@ -30,9 +30,8 @@ Nachschlagen.
 
    ![Seite „Anzeige-Konventionen“ mit Darstellung und Ort-Vorschau, alle Felder auf der Vorgabe](../bilder/verwaltung/anzeige.png)
 
-4. „Speichern“ unter der Ort-Vorschau wählen. Die App meldet „Einstellungen gespeichert“.
-5. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten und
-   das „Speichern“ darunter wählen. Die App meldet „Einstellung gespeichert“.
+4. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten.
+5. „Speichern“ wählen. Die App meldet „Einstellungen gespeichert“.
 
 ### Nummern, Fristen und automatische ETB-Einträge vorgeben
 
@@ -110,14 +109,14 @@ Eine Fremdebene der Lagekarte kann aus einer https-Adresse stammen, die der Serv
 (Kapitel [Lagekarte, Zeichnen und Messen](lagekarte.md)). Ohne den Schalter „Fremdebenen dürfen
 das eigene Netz abrufen“ erreicht der Server nur öffentliche Ziele. Mit ihm darf er auch einen
 Server im lokalen Netz abrufen, etwa den der Wache; der Server selbst (localhost) und
-Link-Local-Adressen bleiben gesperrt. Der Schalter gilt für die ganze Organisation und wird bei
+Link-Local-Adressen bleiben gesperrt. Der Schalter gilt für alle Einsätze und wird bei
 jedem Abruf neu gelesen, ein Entzug wirkt also beim nächsten Abruf. Wer ihn einschaltet, erlaubt
 jedem Schreibenden im Einsatz, den Server eine Adresse im lokalen Netz ansprechen zu lassen. Beide
 Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Der Schalter gilt nur für diese
-Installation und hat einen eigenen „Speichern“-Knopf. Auf einer Instanz, deren
-Organisations-Einstellungen ein Hub liefert, bleibt er bedienbar, während die übrigen Felder
-gesperrt sind; er wird nicht übertragen, ein Einsatzleitwagen gibt also nur sein eigenes Netz
-frei.
+Installation. Auf einer Instanz, deren Organisations-Einstellungen ein Hub liefert, steht oben
+„Wird am Hub gepflegt · außer Fremdebenen“: die übrigen Felder sind gesperrt, der Schalter bleibt
+bedienbar, und „Speichern“ speichert nur ihn. Er wird nicht übertragen, ein Einsatzleitwagen gibt
+also nur sein eigenes Netz frei.
 
 ### Anmeldeverfahren
 

@@ -58,9 +58,9 @@ async function aendereGeocoder() {
   });
 }
 
-/** „Speichern“ eines der beiden Formulare der Seite (LLH-2131). */
-async function knopfIn(formular: 'Anzeige-Konventionen' | 'Fremdebenen') {
-  const form = await screen.findByRole('form', { name: formular });
+/** Der eine „Speichern“-Knopf der Seite (LFH-979, LLH-2131). */
+async function knopf() {
+  const form = await screen.findByRole('form', { name: 'Anzeige-Konventionen' });
   return within(form).getByRole('button', { name: 'Speichern' });
 }
 
@@ -83,7 +83,7 @@ describe('AnzeigeEinstellungen', () => {
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
     await aendereGeocoder();
-    const btn = await knopfIn('Anzeige-Konventionen');
+    const btn = await knopf();
     fireEvent.click(btn);
 
     await waitFor(() =>
@@ -113,6 +113,14 @@ describe('AnzeigeEinstellungen', () => {
     );
   });
 
+  it('hat eine Speichern-Leiste für die ganze Seite (LFH-979, LLH-2131)', async () => {
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    await screen.findByRole('switch', { name: /Fremdebenen dürfen das eigene Netz abrufen/i });
+    expect(screen.getAllByRole('form')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Speichern' })).toHaveLength(1);
+  });
+
   it('speichert den Schalter für Fremdebenen im eigenen Netz über den eigenen Weg (LLH-2131)', async () => {
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
@@ -125,15 +133,27 @@ describe('AnzeigeEinstellungen', () => {
     expect(screen.getByText(/Gilt nur für diese Instanz/)).toBeVisible();
 
     await userEvent.click(schalter);
-    // Der Knopf des Hauptformulars bleibt ohne Änderung gesperrt.
-    expect(await knopfIn('Anzeige-Konventionen')).toBeDisabled();
-    fireEvent.click(await knopfIn('Fremdebenen'));
+    fireEvent.click(await knopf());
 
     await waitFor(() => expect(setzeFremdebenenLan).toHaveBeenCalledWith(true));
-    expect(speichereOrgEinstellungen).not.toHaveBeenCalled();
+    // Die übrigen Einstellungen gehen mit, ohne den Schalter (der hat seinen eigenen Weg).
+    expect(speichereOrgEinstellungen).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(speichereOrgEinstellungen).mock.calls[0][0]).not.toHaveProperty(
+      'fremdebenen_lan_erlaubt',
+    );
   });
 
-  it('lässt den Schalter bedienbar, wenn der Hub die übrigen Einstellungen liefert (LLH-2131)', async () => {
+  it('schickt den Schalter nicht, wenn er unverändert bleibt (LLH-2131)', async () => {
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    await aendereGeocoder();
+    fireEvent.click(await knopf());
+
+    await waitFor(() => expect(speichereOrgEinstellungen).toHaveBeenCalledTimes(1));
+    expect(setzeFremdebenenLan).not.toHaveBeenCalled();
+  });
+
+  it('lässt unter Hub-Einstellungen nur den Schalter bedienbar und schickt nur ihn (LLH-2131)', async () => {
     server.use(herkunftHandler({ org_einstellungen: [''] }));
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
@@ -142,11 +162,17 @@ describe('AnzeigeEinstellungen', () => {
     });
     await waitFor(() => expect(screen.getByLabelText(/Geocoder-URL/i)).toBeDisabled());
     expect(schalter).toBeEnabled();
+    // Marke mit Grund, kein Satz (LFH-1078): nicht die ganze Seite ist nur zu lesen.
+    expect(screen.getByText('Wird am Hub gepflegt')).toBeInTheDocument();
+    expect(screen.getByText('außer Fremdebenen')).toBeInTheDocument();
+    expect(screen.queryByText('Nur Ansicht')).not.toBeInTheDocument();
 
+    // Ohne Änderung bleibt „Speichern“ gesperrt (LLH-1829).
+    expect(await knopf()).toBeDisabled();
     await userEvent.click(schalter);
-    expect(await knopfIn('Anzeige-Konventionen')).toBeDisabled();
-    fireEvent.click(await knopfIn('Fremdebenen'));
+    fireEvent.click(await knopf());
     await waitFor(() => expect(setzeFremdebenenLan).toHaveBeenCalledWith(true));
+    expect(speichereOrgEinstellungen).not.toHaveBeenCalled();
   });
 
   it('sperrt den Schalter für eine Führungskraft (LLH-2131)', async () => {
@@ -164,7 +190,7 @@ describe('AnzeigeEinstellungen', () => {
 
     const feld = await screen.findByLabelText(/Geocoder-URL/i);
     await userEvent.type(feld, 'https://nominatim.example.org');
-    fireEvent.click(await knopfIn('Anzeige-Konventionen'));
+    fireEvent.click(await knopf());
 
     await waitFor(() =>
       expect(speichereOrgEinstellungen).toHaveBeenCalledWith(
@@ -239,7 +265,7 @@ describe('AnzeigeEinstellungen · Speicherfehler und Berechtigung (LFH-345)', ()
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
     await aendereGeocoder();
-    fireEvent.click(await knopfIn('Anzeige-Konventionen'));
+    fireEvent.click(await knopf());
     const treffer = await screen.findByText('Zeitzone unbekannt');
     expect(treffer.closest('.ant-message')).toBeNull();
   });
@@ -251,7 +277,7 @@ describe('AnzeigeEinstellungen · Speicherfehler und Berechtigung (LFH-345)', ()
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
     await aendereGeocoder();
-    fireEvent.click(await knopfIn('Anzeige-Konventionen'));
+    fireEvent.click(await knopf());
     await screen.findByText('Zeitzone unbekannt');
 
     fireEvent.click(
