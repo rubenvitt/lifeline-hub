@@ -18,6 +18,7 @@ import {
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KommKarte from '../kommunikation/KommKarte';
 import { FELD_KLASSE, Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
+import MaschinenHerkunftMarke from './MaschinenHerkunftMarke';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { MELDUNGSART_LABEL, istAlarmiert } from './meldungKennzahlen';
 import { useGeraetDarf } from '../geraet/geraetSicht';
@@ -367,6 +368,8 @@ function MeldungKarte({
           />
           {m.richtung === 'extern' && <Status groesse="klein" ton="neutral" wort="Extern" />}
           {m.lagerelevant && <Status groesse="klein" ton="bedien" wort="In der Lage ✓" />}
+          {/* Aus einem Vorschlag des Maschinen-Eingangs übernommen (LLH-2112): Herkunft, kein Zustand. */}
+          <MaschinenHerkunftMarke herkunft={m.maschinen_herkunft} />
           {m.auftrag_id != null &&
             darf('fremde-module') &&
             (m.is_auftrag_aufgehoben ? (

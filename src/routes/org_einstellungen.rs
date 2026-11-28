@@ -2,6 +2,8 @@
 //!
 //! GET  /api/org-settings — Lesen: system_rolle=admin ODER org_rolle=fuehrungskraft.
 //! PUT  /api/org-settings — Schreiben: nur system_rolle=admin (sonst 403).
+//! PUT  /api/org-settings/foreign-layers/lan — nur der LAN-Schalter der Fremdebenen, je Instanz
+//!      (LLH-2131): nur system_rolle=admin, auch wenn der Hub die übrigen Einstellungen liefert.
 //!
 //! GET  /api/org-module-settings — Lesen: admin ODER fuehrungskraft.
 //! PUT  /api/org-module-settings/:modul_key — Schreiben: nur system_rolle=admin (sonst 403).
@@ -9,7 +11,7 @@
 //! `org_id` stammt stets aus dem eingeloggten Benutzer, nie aus dem Body (Org-Isolation).
 
 use crate::app::AppState;
-use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel};
+use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::{AdminUser, CurrentUser};
 use crate::einsatz::einstellungen::{
     ist_gueltige_frist_min, ist_gueltige_geocoder_url, ist_gueltige_retention_dauer,
@@ -66,10 +68,6 @@ pub struct OrgEinstellungenUpdate {
     pub auto_etb_eintraege: Option<bool>,
     /// Geocoder-Basis-URL (nur http/https) für die Ort-Vorschau.
     pub geocoder_url: Option<String>,
-    /// Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099). Anders als die
-    /// übrigen Felder kein Vollersatz: fehlt das Feld, bleibt der Wert, damit ein älterer Client
-    /// die Erlaubnis nicht still entzieht. Eine Änderung steht in der Admin-Spur.
-    pub fremdebenen_lan_erlaubt: Option<bool>,
     /// „Ortung im Einsatz“ (Helfer-App). Fehlt das Feld, bleibt der Schalter, wie er ist: ein
     /// älterer Client schaltet die Ortung nicht still ab. Der Wechsel von aus auf an gilt als
     /// Bestätigung von Einwilligung bzw. Betriebsvereinbarung (der Dialog im Client).
@@ -240,8 +238,6 @@ pub async fn setzen(
             (None, None)
         };
 
-    // Fremdebenen im eigenen Netz: fehlendes Feld = unverändert. Der alte Wert kommt aus der
-    // Speicher-Transaktion (`Gespeichert::lan_vorher`), damit die Admin-Spur zum Endzustand passt.
     let gespeichert = einstellungen::speichern(
         &state.pool,
         benutzer.org_id,
@@ -264,31 +260,12 @@ pub async fn setzen(
             // bool → 0/1; None bleibt None (= Default an).
             auto_etb_eintraege: req.auto_etb_eintraege.map(i64::from),
             geocoder_url: geocoder_url.as_deref(),
-            fremdebenen_lan_erlaubt: req.fremdebenen_lan_erlaubt,
             ortung_im_einsatz,
             ortung_personen,
             aufbewahrung_kategorien: kategorien.as_deref(),
         },
     )
     .await?;
-    let lan_neu = gespeichert.einstellungen.fremdebenen_lan_erlaubt != 0;
-    if lan_neu != gespeichert.lan_vorher {
-        schreibe(
-            &state.pool,
-            AdminEintrag {
-                aktion: if lan_neu {
-                    AdminAktion::FremdebenenLanErlaubt
-                } else {
-                    AdminAktion::FremdebenenLanEntzogen
-                },
-                akteur: &benutzer,
-                ziel: Ziel::Org("fremdebenen_lan"),
-                angaben: None,
-                peer_ip,
-            },
-        )
-        .await;
-    }
     // Ortung (LLH-2120): jeder echte Wechsel eines Schalters steht in der Admin-Spur. Geht die
     // Ortung aus, während Personen geortet wurden, wechseln beide, also zwei Zeilen.
     let ortung_neu = gespeichert.einstellungen.ortung_freigabe();
@@ -324,12 +301,97 @@ pub async fn setzen(
             .await;
         }
     }
+    // Fristen (LLH-2140): jeder echte Wechsel mit altem und neuem Wert; ein fehlendes Feld leert
+    // die Frist (Vollersatz) und zählt mit. Vor allem eine kürzere Skelett-Frist löscht im
+    // nächsten Purge-Lauf unumkehrbar, die Spur hält fest, wer sie gesetzt hat.
+    let fristen_neu = gespeichert.einstellungen.fristen();
+    let fristen_vorher = gespeichert.fristen_vorher;
+    let fristen = [
+        (
+            fristen_vorher.aufbewahrung,
+            fristen_neu.aufbewahrung,
+            AdminAktion::AufbewahrungFristGeaendert,
+            "aufbewahrung_frist",
+        ),
+        (
+            fristen_vorher.skelett,
+            fristen_neu.skelett,
+            AdminAktion::SkelettFristGeaendert,
+            "skelett_frist",
+        ),
+        (
+            fristen_vorher.nachbereitung,
+            fristen_neu.nachbereitung,
+            AdminAktion::NachbereitungFristGeaendert,
+            "nachbereitung_frist",
+        ),
+    ];
+    for (alt, neu, aktion, ziel) in fristen {
+        if alt != neu {
+            schreibe(
+                &state.pool,
+                AdminEintrag {
+                    aktion,
+                    akteur: &benutzer,
+                    ziel: Ziel::Org(ziel),
+                    angaben: Some(ZugangsAngaben {
+                        tage_vorher: alt,
+                        tage: neu,
+                        ..ZugangsAngaben::default()
+                    }),
+                    peer_ip,
+                },
+            )
+            .await;
+        }
+    }
     for (einsatz_id, person_id) in gespeichert.personen_geloescht {
         crate::ortung::publiziere(
             &state,
             einsatz_id,
             crate::ortung::Ortungsziel::Person(person_id),
         );
+    }
+    let kategorien = aufbewahrung_kategorie::laden(&state.pool, benutzer.org_id).await?;
+    Ok(Json(gespeichert.einstellungen.anzeige(kategorien)))
+}
+
+/// PUT-Body für den LAN-Schalter der Fremdebenen (LLH-2131).
+#[derive(Debug, Deserialize)]
+pub struct FremdebenenLanUpdate {
+    /// Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz dieser Instanz abrufen.
+    pub allowed: bool,
+}
+
+/// PUT /api/org-settings/foreign-layers/lan — „Fremdebenen dürfen das eigene Netz abrufen“
+/// (LLH-2099, LLH-2131). Der Schalter gilt je Instanz und wird nie verteilt, deshalb geht das auch
+/// auf einer Instanz, deren übrige Org-Einstellungen ein Hub liefert. Ein Wechsel steht in der
+/// Admin-Spur, derselbe Wert nicht. Berechtigung: nur system_rolle=admin.
+pub async fn set_fremdebenen_lan(
+    State(state): State<AppState>,
+    AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    JsonBody(req): JsonBody<FremdebenenLanUpdate>,
+) -> Result<Json<OrgEinstellungenAnzeige>, AppError> {
+    let gespeichert =
+        einstellungen::save_fremdebenen_lan(&state.pool, benutzer.org_id, benutzer.id, req.allowed)
+            .await?;
+    if req.allowed != gespeichert.vorher {
+        schreibe(
+            &state.pool,
+            AdminEintrag {
+                aktion: if req.allowed {
+                    AdminAktion::FremdebenenLanErlaubt
+                } else {
+                    AdminAktion::FremdebenenLanEntzogen
+                },
+                akteur: &benutzer,
+                ziel: Ziel::Org("fremdebenen_lan"),
+                angaben: None,
+                peer_ip,
+            },
+        )
+        .await;
     }
     let kategorien = aufbewahrung_kategorie::laden(&state.pool, benutzer.org_id).await?;
     Ok(Json(gespeichert.einstellungen.anzeige(kategorien)))

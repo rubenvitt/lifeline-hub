@@ -13,7 +13,7 @@ use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::instanz::basis32::{fingerabdruck, parse_b64};
 use crate::instanz::{code as kcode, identitaet};
 use crate::public_api::freigabe;
-use crate::public_api::scope::{parse_scopes, AblehnungGrund, Scope, ZugangZustand};
+use crate::public_api::scope::{self, parse_scopes, AblehnungGrund, Scope, ZugangZustand};
 use crate::public_api::zugang::{self, Zugang};
 use crate::routes::anbindungen_webhook::WebhookAnzeige;
 use crate::routes::einsatz_anbindungen::freigabe_entziehen_tx;
@@ -61,6 +61,10 @@ pub struct AnbindungAnzeige {
     /// Einsatzbezug, nicht widerrufen, nicht abgelaufen, und die Instanz nimmt für die Org
     /// Fremdsysteme an. Die Seite zeigt dann, welchen Einsatz er liest.
     pub einsatz_freigebbar: bool,
+    /// Der Zugang gilt auch, wenn sich die Instanz für die Org bei einem Hub meldet: ein reiner
+    /// Meldungszugang (genau `meldungen:write`, LLH-2112). Die Seite gibt an einem gekoppelten
+    /// ELW nur für ihn „Neuer Code“ frei.
+    pub am_hub_erlaubt: bool,
     /// Der aktive Einsatz, den der Zugang gerade liest (Freigabe der Einsatzleitung, LLH-1638).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub einsatz_id: Option<i64>,
@@ -102,6 +106,7 @@ impl AnbindungAnzeige {
                 _ => None,
             },
             einsatz_freigebbar: false,
+            am_hub_erlaubt: freigabe::is_am_hub_erlaubt(z),
             einsatz_id: None,
             einsatz_bezeichnung: None,
             webhook: None,
@@ -120,7 +125,9 @@ impl AnbindungAnzeige {
     ) -> Result<Self, AppError> {
         let mut anzeige = Self::aus(z, jetzt);
         anzeige.webhook = WebhookAnzeige::load(conn, z, jetzt, mit_url).await?;
-        if freigabe::is_freigebbar(z, jetzt) && !freigabe::is_org_am_hub(conn, z.org_id).await? {
+        if freigabe::is_freigebbar(z, jetzt)
+            && (freigabe::is_am_hub_erlaubt(z) || !freigabe::is_org_am_hub(conn, z.org_id).await?)
+        {
             anzeige.einsatz_freigebbar = true;
             if let Some((id, bezeichnung)) = freigabe::gelesener_einsatz(conn, &z.id).await? {
                 anzeige.einsatz_id = Some(id);
@@ -136,8 +143,12 @@ impl AnbindungAnzeige {
 pub struct AnbindungenListe {
     pub zugaenge: Vec<AnbindungAnzeige>,
     /// Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):
-    /// Anlegen und neue Codes sind dann gesperrt.
+    /// Anlegen und neue Codes sind dann gesperrt, außer für reine Meldungszugänge
+    /// (`nur_meldungen_hinweis`, `am_hub_erlaubt`).
     pub gesperrt_grund: Option<String>,
+    /// Zusammen mit `gesperrt_grund`: die Ausnahme davon. Ein Zugang, der nur „Meldungen
+    /// einreichen“ trägt, lässt sich hier weiter anlegen und einlösen (LLH-2112).
+    pub nur_meldungen_hinweis: Option<String>,
     /// Fingerabdruck dieser Instanz, zum Abgleich am Fremdsystem.
     pub instanz_fingerabdruck: String,
 }
@@ -233,6 +244,10 @@ pub struct AnbindungAenderung {
     pub basis_geaendert_at: Option<String>,
 }
 
+/// Die Ausnahme am gekoppelten ELW (LLH-2112), für die Seite.
+const NUR_MELDUNGEN_HINWEIS: &str = "Eine Anbindung, die nur „Meldungen einreichen“ trägt, \
+    lässt sich hier weiter anlegen, etwa für ein Gateway am ELW.";
+
 /// Text für den gekoppelten ELW (design.md D10), `None` wenn Anbindungen hier angenommen werden.
 pub(crate) async fn gesperrt_grund(
     conn: &mut SqliteConnection,
@@ -288,9 +303,13 @@ pub async fn liste(
     for z in zugang::liste(&mut conn, benutzer.org_id).await? {
         zugaenge.push(AnbindungAnzeige::load(&mut conn, &z, &jetzt, benutzer.ist_admin()).await?);
     }
+    let gesperrt_grund = gesperrt_grund(&mut conn, benutzer.org_id).await?;
     Ok(Json(AnbindungenListe {
         zugaenge,
-        gesperrt_grund: gesperrt_grund(&mut conn, benutzer.org_id).await?,
+        nur_meldungen_hinweis: gesperrt_grund
+            .as_ref()
+            .map(|_| NUR_MELDUNGEN_HINWEIS.to_string()),
+        gesperrt_grund,
         instanz_fingerabdruck: i.fingerabdruck(),
     }))
 }
@@ -307,8 +326,10 @@ pub async fn anlegen(
     let (name, scopes, gueltig_bis) = check_eingabe(&body, &jetzt)?;
     let (org_id, von) = (admin.org_id, admin.id);
     let (z, code, laeuft_ab_at, anzeige) = crate::write_retry!(&state.pool, |conn| {
-        if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
-            return Err(AppError::Conflict(grund));
+        if !scope::is_nur_meldungen(&scopes) {
+            if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
+                return Err(AppError::Conflict(grund));
+            }
         }
         let id = zugang::anlegen(
             &mut *conn,
@@ -376,10 +397,20 @@ pub async fn aendern(
     let (org_id, von) = (admin.org_id, admin.id);
     let admin_name = admin.anzeigename.clone();
     let (vorher, nachher, etb, anzeige) = crate::write_retry!(&state.pool, |conn| {
+        // Am gekoppelten ELW nur auf genau `meldungen:write` (LLH-2112, wie beim Anlegen): sonst
+        // fiele ein Zugang still unter die Sperre und käme mit seiner Freigabe ohne neue
+        // Entscheidung zurück, sobald die Scopes wieder passen.
+        if let Some(scopes) = &aenderung.scopes {
+            if !scope::is_nur_meldungen(scopes) {
+                if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
+                    return Err(AppError::Conflict(grund));
+                }
+            }
+        }
         let (vorher, nachher) = zugang::aendern(&mut *conn, org_id, &id, &aenderung, &jetzt)
             .await?
             .ok_or(AppError::NotFound)?;
-        // Jede Änderung an den Lese-Scopes mit Einsatzbezug beendet die Freigabe (LLH-1638,
+        // Jede Änderung an den Scopes mit Einsatzbezug beendet die Freigabe (LLH-1638,
         // LLH-1655, Entscheidung Ruben 13.11.2026): Die Einsatzleitung hat für einen Umfang
         // freigegeben; liest der Zugang mehr oder weniger, entscheidet sie neu. Sonst läse ein
         // Einsatzbuch, dem ein Admin „Lage lesen“ dazugibt, sofort die Lage, und ein Recht, das
@@ -491,8 +522,10 @@ pub async fn code(
                 "Ein widerrufener Zugang bekommt keinen neuen Code.".into(),
             ));
         }
-        if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
-            return Err(AppError::Conflict(grund));
+        if !freigabe::is_am_hub_erlaubt(&z) {
+            if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
+                return Err(AppError::Conflict(grund));
+            }
         }
         let (code, laeuft_ab_at) = neuer_code(&mut *conn, &id, von, &jetzt).await?;
         let anzeige = AnbindungAnzeige::load(&mut *conn, &z, &jetzt, true).await?;

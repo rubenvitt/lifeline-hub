@@ -1155,7 +1155,8 @@
           "felder",
           "intervall_min_s",
           "intervall_vorschlag_s",
-          "http_im_lan"
+          "http_im_lan",
+          "zweck"
         ],
         "properties": {
           "bezeichnung": {
@@ -1187,6 +1188,10 @@
             "items": {
               "$ref": "#/components/schemas/Platz"
             }
+          },
+          "zweck": {
+            "$ref": "#/components/schemas/AdapterZweck",
+            "description": "Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126)."
           }
         }
       },
@@ -1211,7 +1216,8 @@
           "einstellung_ungueltig",
           "version_unbekannt",
           "intern",
-          "schluessel_passen_nicht"
+          "schluessel_passen_nicht",
+          "schluesselspeicher_unlesbar"
         ]
       },
       "AdapterGeheimnisAnzeige": {
@@ -1422,9 +1428,17 @@
           "art_unbekannt"
         ]
       },
+      "AdapterZweck": {
+        "type": "string",
+        "description": "Wozu eine Anbindung dient (LLH-2126). Eine Versand-Art (SMTP, Matrix, Fax) ruft nichts\nab: ihr Lauf prüft im festen Takt der Art nur die Verbindung, und die Verwaltung zeigt\nPrüfungen statt Abrufe.",
+        "enum": [
+          "abruf",
+          "versand"
+        ]
+      },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0379_org_fremdebenen_lan.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1492,7 +1506,10 @@
           "ortung_eingeschaltet",
           "ortung_ausgeschaltet",
           "ortung_personen_eingeschaltet",
-          "ortung_personen_ausgeschaltet"
+          "ortung_personen_ausgeschaltet",
+          "aufbewahrung_frist_geaendert",
+          "skelett_frist_geaendert",
+          "nachbereitung_frist_geaendert"
         ]
       },
       "AdressatKategorie": {
@@ -1653,9 +1670,14 @@
           "is_abgelaufen",
           "angelegt_at",
           "geaendert_at",
-          "einsatz_freigebbar"
+          "einsatz_freigebbar",
+          "am_hub_erlaubt"
         ],
         "properties": {
+          "am_hub_erlaubt": {
+            "type": "boolean",
+            "description": "Der Zugang gilt auch, wenn sich die Instanz für die Org bei einem Hub meldet: ein reiner\nMeldungszugang (genau `meldungen:write`, LLH-2112). Die Seite gibt an einem gekoppelten\nELW nur für ihn „Neuer Code“ frei."
+          },
           "angelegt_at": {
             "type": "string"
           },
@@ -1803,12 +1825,19 @@
             "type": "boolean",
             "description": "Der Zugang liest diesen Einsatz."
           },
+          "gesperrt_grund": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gesetzt, wenn sich die Freigabe hier nicht einschalten lässt, mit dem Grund für das\nPaneel: ein reiner Meldungszugang an einem Spiegel (Vorschläge nimmt die führende Instanz\nan, LLH-2112). Eine bestehende Freigabe lässt sich trotzdem beenden."
+          },
           "name": {
             "type": "string"
           },
           "ruht": {
             "type": "boolean",
-            "description": "Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an:\ndie Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden."
+            "description": "Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an (anders als einen reinen Meldungszugang):\ndie Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden."
           },
           "scopes": {
             "type": "array",
@@ -1844,11 +1873,18 @@
               "string",
               "null"
             ],
-            "description": "Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):\nAnlegen und neue Codes sind dann gesperrt."
+            "description": "Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):\nAnlegen und neue Codes sind dann gesperrt, außer für reine Meldungszugänge\n(`nur_meldungen_hinweis`, `am_hub_erlaubt`)."
           },
           "instanz_fingerabdruck": {
             "type": "string",
             "description": "Fingerabdruck dieser Instanz, zum Abgleich am Fremdsystem."
+          },
+          "nur_meldungen_hinweis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zusammen mit `gesperrt_grund`: die Ausnahme davon. Ein Zugang, der nur „Meldungen\neinreichen“ trägt, lässt sich hier weiter anlegen und einlösen (LLH-2112)."
           },
           "zugaenge": {
             "type": "array",
@@ -14052,6 +14088,17 @@
             ],
             "format": "double"
           },
+          "maschinen_herkunft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MaschinenHerkunft",
+                "description": "Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112), wie an der\nMeldung. Fehlt bei jeder anderen und in alten Ständen."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meldung_absender": {
             "type": "string"
           },
@@ -15749,6 +15796,32 @@
           "lagged"
         ]
       },
+      "MaschinenHerkunft": {
+        "type": "object",
+        "description": "Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und\nName des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.",
+        "required": [
+          "adapter",
+          "kennung",
+          "signiert"
+        ],
+        "properties": {
+          "adapter": {
+            "type": "string"
+          },
+          "kennung": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signiert": {
+            "type": "boolean"
+          }
+        }
+      },
       "MassnahmeAnzeige": {
         "type": "object",
         "description": "Eine Maßnahme (1:1 zu `person_massnahme`); eine aufgehobene trägt `aufgehoben_at`.",
@@ -16294,6 +16367,17 @@
             ],
             "format": "double"
           },
+          "maschinen_herkunft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MaschinenHerkunft",
+                "description": "Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112): wer sie\ngeschickt hat. Fehlt bei jeder anderen Meldung; ändert sich nie."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meldeweg": {
             "$ref": "#/components/schemas/MeldeWeg"
           },
@@ -16398,7 +16482,8 @@
           "ungesehen",
           "bestaetigung_ueberfaellig",
           "sofort_offen",
-          "dringend_offen"
+          "dringend_offen",
+          "vorschlaege_offen"
         ],
         "properties": {
           "bestaetigung_ueberfaellig": {
@@ -16430,6 +16515,11 @@
           "ungesehen": {
             "type": "integer",
             "format": "int64"
+          },
+          "vorschlaege_offen": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offene, nicht abgelaufene Meldungsvorschläge maschineller Zugänge (`meldung_vorschlag`):\nnoch keine Meldungen, deshalb nicht in „offen“, aber sichtbar, damit sie nicht übersehen\nwerden. Die reine Zählregel kennt sie nicht (0); `meldung::repo::zaehlen` setzt sie."
           }
         }
       },
@@ -20766,6 +20856,66 @@
           }
         }
       },
+      "ReportSuggestion": {
+        "type": "object",
+        "description": "Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`).",
+        "required": [
+          "id",
+          "text",
+          "source",
+          "received_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Empfangszeitpunkt am Server (UTC)."
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sendezeitpunkt laut Fremdsystem (UTC), wenn es einen nannte."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReportSuggestionSource"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionSource": {
+        "type": "object",
+        "description": "Wer einen Vorschlag geschickt hat.",
+        "required": [
+          "adapter",
+          "sender_id",
+          "signed"
+        ],
+        "properties": {
+          "adapter": {
+            "type": "string"
+          },
+          "sender_id": {
+            "type": "string"
+          },
+          "sender_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "Das Fremdsystem meldet die Nachricht als signiert; der Server prüft das nicht."
+          }
+        }
+      },
       "RettungsmittelStand": {
         "type": "object",
         "description": "Stand eines für eine Person angeforderten Rettungsmittels (LLH-1573 design.md D4), gelesen aus\neinem `json_object` in `repo::SELECT_ALLE`. Nur, was Kopf, UHS und die Vorbelegung des\nVerbleibs brauchen (D6): Art, Status, Rufnamen der Zusage, Eintreffen, Einsatznummer.",
@@ -21683,7 +21833,8 @@
           "events:read",
           "alarmmeldungen:write",
           "positionen:write",
-          "rechner:use"
+          "rechner:use",
+          "meldungen:write"
         ]
       },
       "ShellInfo": {
@@ -24747,6 +24898,14 @@
           "agency_name": {
             "type": "string"
           },
+          "attachments_missing": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Teilzustellung (Matrix, LLH-2146): der Text ging hinaus, so viele Anlagen nicht; nur bei\n`fehlgeschlagen`."
+          },
           "attempts": {
             "type": "integer",
             "format": "int64"
@@ -27385,7 +27544,7 @@
       },
       "ZugangsAngaben": {
         "type": "object",
-        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.",
+        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.\n- `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt\n  „keine Frist“ (vorher keine gesetzt bzw. geleert).",
         "properties": {
           "adapter_art": {
             "type": [
@@ -27554,6 +27713,22 @@
                 "type": "null"
               }
             ]
+          },
+          "tage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Frist der Org: Tage nach der Änderung; fehlt, wenn die Frist geleert wurde."
+          },
+          "tage_vorher": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Frist der Org (LLH-2140): Tage vor der Änderung; fehlt, wenn vorher keine Frist galt."
           },
           "zugang_id": {
             "type": [

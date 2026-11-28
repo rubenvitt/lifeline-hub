@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 28.11.2026 (Ortung über eine Direktkopplung zweier ELW, LLH-2144; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 28.11.2026 (Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -777,6 +777,37 @@ sequenceDiagram
   `GET /api/v1/events` ohne `after` und `GET /api/v1/situation`. Stand und Zeilen liest der Abruf aus
   einem Schnappschuss, damit ein Purge dazwischen keine Lücke ohne `410` lässt.
 
+## 6.6f1 Meldungsvorschlag: vom Fremdsystem in den Meldungseingang
+
+Ein Fremdsystem mit Scope `meldungen:write` (etwa ein Mesh-Gateway am ELW) reicht Kurztext ein,
+den ein Mensch prüft ([ADR-0113](entscheidungen/ADR-0113-ein-maschinenzugang-liest-und-schreibt-einsatzbezogen-nur-im-freigegebenen-einsatz.md),
+Design `docs/superpowers/specs/2026-11-28-jd4jgna4-maschinen-eingang-meldungen-design.md`).
+
+```mermaid
+sequenceDiagram
+  participant F as Fremdsystem
+  participant PA as public_api
+  participant M as meldung
+  participant UI as Meldungseingang
+  F->>PA: POST /api/v1/report-suggestions (signiert)
+  PA->>PA: Einsatz allein aus der Freigabe, sonst 409 incident_not_released
+  PA->>M: Vorschlag ablegen (meldung_vorschlag), Live meldung
+  M-->>UI: Abschnitt Vorschläge, Modulzähler
+  UI->>M: accept (Schreibrecht für Meldungen): Meldung, Text wird geleert
+```
+
+- Dieselbe `external_id` am selben Zugang ergibt 200 mit dem bestehenden Vorschlag, sonst 201.
+  Der Einsatz kommt allein aus `public_api::freigabe`; führt die Instanz ihn nicht
+  (`einsatz_spiegel`), antwortet die Route mit 409 `fuehrung_elsewhere`.
+- Ein offener Vorschlag gilt nach 12 Stunden, mit dem Ende des Einsatzes und mit dem Verlust der
+  Führung als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen. Gelöscht
+  wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
+- Die Übernahme legt die Meldung mit der Herkunft `maschinen_herkunft` an und schreibt den
+  ETB-Eintrag nur, wo die Regel „Auto-ETB“ des Einsatzes es verlangt. Einen Sofortalarm gibt es
+  für einen Vorschlag nicht.
+- An einer Instanz, die bei einem Hub meldet, gilt dieser Weg als einziger Fremdsystem-Zugang,
+  nur mit genau diesem Scope.
+
 ## 6.6g Adapter ruft ab
 
 Ein Adapter holt im Hintergrund bei einem Fremdsystem ab (LLH-2017,
@@ -847,7 +878,8 @@ sequenceDiagram
   Live-Ereignis `karte_fremdebene` geht an die Arbeitsplätze.
 - Ein gestörter Abruf setzt nur den Fehlercode an der Ebene; der letzte gute Inhalt bleibt
   (ADR-0102). Ob der Server das eigene Netz abrufen darf, liest er bei jedem Abruf aus dem
-  Org-Schalter `fremdebenen_lan_erlaubt` (`src/org/einstellungen.rs`), nicht aus der Ebene.
+  Org-Schalter `fremdebenen_lan_erlaubt` der eigenen Instanz (`src/org/einstellungen.rs`,
+  ADR-0114), nicht aus der Ebene.
 - Den Abruf stellt der Trait `FremdebeneAbrufer` bereit, Tests setzen einen zählenden ein; die
   URL steht nie in Log oder Fehlertext, nur `ebene_id` und der Fehlercode.
 - Beim Anlegen aus einer URL holt der Server einmal synchron (Antwort 400 mit `grund` bei Fehler,

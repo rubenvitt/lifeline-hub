@@ -507,12 +507,14 @@ export interface components {
             /** Format: int64 */
             intervall_vorschlag_s: number;
             plaetze: components["schemas"]["Platz"][];
+            /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
+            zweck: components["schemas"]["AdapterZweck"];
         };
         /**
          * @description Warum ein Abruf scheiterte oder ein Adapter angehalten ist. Ein Code, nie Text des Ziels.
          * @enum {string}
          */
-        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht";
+        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht" | "schluesselspeicher_unlesbar";
         /** @description Ein Platz für ein Geheimnis, wie die Verwaltung ihn sieht. Nie der Wert. */
         AdapterGeheimnisAnzeige: {
             bezeichnung: string;
@@ -575,15 +577,22 @@ export interface components {
          */
         AdapterZustand: "wartet" | "ok" | "gestoert" | "braucht_eingriff" | "aus" | "art_unbekannt";
         /**
+         * @description Wozu eine Anbindung dient (LLH-2126). Eine Versand-Art (SMTP, Matrix, Fax) ruft nichts
+         *     ab: ihr Lauf prüft im festen Takt der Art nur die Verbindung, und die Verwaltung zeigt
+         *     Prüfungen statt Abrufe.
+         * @enum {string}
+         */
+        AdapterZweck: "abruf" | "versand";
+        /**
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0379_org_fremdebenen_lan.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -644,6 +653,12 @@ export interface components {
         };
         /** @description Ein Zugang, wie die Seite „Anbindungen“ ihn zeigt. Schlüssel nur als Fingerabdruck. */
         AnbindungAnzeige: {
+            /**
+             * @description Der Zugang gilt auch, wenn sich die Instanz für die Org bei einem Hub meldet: ein reiner
+             *     Meldungszugang (genau `meldungen:write`, LLH-2112). Die Seite gibt an einem gekoppelten
+             *     ELW nur für ihn „Neuer Code“ frei.
+             */
+            am_hub_erlaubt: boolean;
             angelegt_at: string;
             einsatz_bezeichnung?: string | null;
             /**
@@ -689,9 +704,15 @@ export interface components {
             anderer_einsatz: boolean;
             /** @description Der Zugang liest diesen Einsatz. */
             freigegeben: boolean;
+            /**
+             * @description Gesetzt, wenn sich die Freigabe hier nicht einschalten lässt, mit dem Grund für das
+             *     Paneel: ein reiner Meldungszugang an einem Spiegel (Vorschläge nimmt die führende Instanz
+             *     an, LLH-2112). Eine bestehende Freigabe lässt sich trotzdem beenden.
+             */
+            gesperrt_grund?: string | null;
             name: string;
             /**
-             * @description Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an:
+             * @description Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an (anders als einen reinen Meldungszugang):
              *     die Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden.
              */
             ruht: boolean;
@@ -705,11 +726,17 @@ export interface components {
         AnbindungenListe: {
             /**
              * @description Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):
-             *     Anlegen und neue Codes sind dann gesperrt.
+             *     Anlegen und neue Codes sind dann gesperrt, außer für reine Meldungszugänge
+             *     (`nur_meldungen_hinweis`, `am_hub_erlaubt`).
              */
             gesperrt_grund?: string | null;
             /** @description Fingerabdruck dieser Instanz, zum Abgleich am Fremdsystem. */
             instanz_fingerabdruck: string;
+            /**
+             * @description Zusammen mit `gesperrt_grund`: die Ausnahme davon. Ein Zugang, der nur „Meldungen
+             *     einreichen“ trägt, lässt sich hier weiter anlegen und einlösen (LLH-2112).
+             */
+            nur_meldungen_hinweis?: string | null;
             zugaenge: components["schemas"]["AnbindungAnzeige"][];
         };
         /**
@@ -5610,6 +5637,7 @@ export interface components {
             lat?: number | null;
             /** Format: double */
             lon?: number | null;
+            maschinen_herkunft?: components["schemas"]["MaschinenHerkunft"] | null;
             meldung_absender: string;
             /** Format: int64 */
             meldung_id: number;
@@ -6292,6 +6320,16 @@ export interface components {
          * @enum {string}
          */
         LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
+        /**
+         * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
+         *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
+         */
+        MaschinenHerkunft: {
+            adapter: string;
+            kennung: string;
+            name?: string | null;
+            signiert: boolean;
+        };
         /** @description Eine Maßnahme (1:1 zu `person_massnahme`); eine aufgehobene trägt `aufgehoben_at`. */
         MassnahmeAnzeige: {
             art: components["schemas"]["MassnahmeArt"];
@@ -6515,6 +6553,7 @@ export interface components {
             lfd_nr: number;
             /** Format: double */
             lon?: number | null;
+            maschinen_herkunft?: components["schemas"]["MaschinenHerkunft"] | null;
             meldeweg: components["schemas"]["MeldeWeg"];
             meldungsart: components["schemas"]["Meldungsart"];
             /**
@@ -6603,6 +6642,13 @@ export interface components {
             sofort_offen: number;
             /** Format: int64 */
             ungesehen: number;
+            /**
+             * Format: int64
+             * @description Offene, nicht abgelaufene Meldungsvorschläge maschineller Zugänge (`meldung_vorschlag`):
+             *     noch keine Meldungen, deshalb nicht in „offen“, aber sichtbar, damit sie nicht übersehen
+             *     werden. Die reine Zählregel kennt sie nicht (0); `meldung::repo::zaehlen` setzt sie.
+             */
+            vorschlaege_offen: number;
         };
         /**
          * @description Meldungsart (Schema-Anker für die OpenAPI-Union, LFH-120). Wire == `meldungsart`.
@@ -8305,6 +8351,25 @@ export interface components {
             unvertraeglichkeiten?: string | null;
             vorname?: string | null;
         };
+        /** @description Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`). */
+        ReportSuggestion: {
+            /** Format: int64 */
+            id: number;
+            /** @description Empfangszeitpunkt am Server (UTC). */
+            received_at: string;
+            /** @description Sendezeitpunkt laut Fremdsystem (UTC), wenn es einen nannte. */
+            sent_at?: string | null;
+            source: components["schemas"]["ReportSuggestionSource"];
+            text: string;
+        };
+        /** @description Wer einen Vorschlag geschickt hat. */
+        ReportSuggestionSource: {
+            adapter: string;
+            sender_id: string;
+            sender_name?: string | null;
+            /** @description Das Fremdsystem meldet die Nachricht als signiert; der Server prüft das nicht. */
+            signed: boolean;
+        };
         /**
          * @description Stand eines für eine Person angeforderten Rettungsmittels (LLH-1573 design.md D4), gelesen aus
          *     einem `json_object` in `repo::SELECT_ALLE`. Nur, was Kopf, UHS und die Vorbelegung des
@@ -8638,7 +8703,7 @@ export interface components {
          *     Zugriffsart englisch. Neue Werte kommen nur hinzu (Stabilitätszusage v1).
          * @enum {string}
          */
-        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use";
+        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use" | "meldungen:write";
         /** @description Antwort von `GET /api/shell`. Felder kommen nur hinzu (Spec `huellen-vertrag`). */
         ShellInfo: {
             /**
@@ -9849,6 +9914,12 @@ export interface components {
             /** Format: int64 */
             agency_id?: number | null;
             agency_name: string;
+            /**
+             * Format: int64
+             * @description Teilzustellung (Matrix, LLH-2146): der Text ging hinaus, so viele Anlagen nicht; nur bei
+             *     `fehlgeschlagen`.
+             */
+            attachments_missing?: number | null;
             /** Format: int64 */
             attempts: number;
             channel: components["schemas"]["KanalArt"];
@@ -10843,6 +10914,8 @@ export interface components {
          *     - `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.
          *     - `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei
          *       einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.
+         *     - `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt
+         *       „keine Frist“ (vorher keine gesetzt bzw. geleert).
          */
         ZugangsAngaben: {
             /** @description Adapter: Code seiner Art. */
@@ -10893,6 +10966,16 @@ export interface components {
             scopes_vorher?: string[] | null;
             system_rolle?: components["schemas"]["SystemRolle"] | null;
             system_rolle_vorher?: components["schemas"]["SystemRolle"] | null;
+            /**
+             * Format: int64
+             * @description Frist der Org: Tage nach der Änderung; fehlt, wenn die Frist geleert wurde.
+             */
+            tage?: number | null;
+            /**
+             * Format: int64
+             * @description Frist der Org (LLH-2140): Tage vor der Änderung; fehlt, wenn vorher keine Frist galt.
+             */
+            tage_vorher?: number | null;
             /** @description Maschinenzugang (LLH-1652): seine Kennung. */
             zugang_id?: string | null;
         };

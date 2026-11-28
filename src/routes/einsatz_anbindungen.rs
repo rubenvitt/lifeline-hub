@@ -1,4 +1,4 @@
-//! Freigabe eines Einsatzes für Maschinenzugänge durch die Einsatzleitung (LLH-1638, ADR-0035,
+//! Freigabe eines Einsatzes für Maschinenzugänge durch die Einsatzleitung (LLH-1638, ADR-0113,
 //! Spec `maschinenzugang`, „Einsatzbezogenes Lesen braucht die Freigabe der Einsatzleitung“).
 //!
 //! Das Paneel „Anbindungen“ der Seite „Geräte“ liest und schaltet hier. Die Zugänge legt der
@@ -125,6 +125,9 @@ pub async fn freigeben(
         // Führungsübergabe dazwischen darf keine Freigabe hinterlassen.
         im_tx_aktiv(conn, einsatz_id, spiegel).await?;
         let zugang = freigabe::load_freigebbar(conn, org_id, &zugang_id, &jetzt).await?;
+        if spiegel && freigabe::is_am_hub_erlaubt(&zugang) {
+            return Err(AppError::Conflict(freigabe::SPIEGEL_MELDUNGEN_GRUND.into()));
+        }
         let mut etb_ids = Vec::new();
         match freigabe::freigeben_tx(conn, &zugang.id, einsatz_id, von).await? {
             FreigabeWirkung::Keine => {}
