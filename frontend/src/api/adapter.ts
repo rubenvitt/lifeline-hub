@@ -118,6 +118,8 @@ export const ADAPTER_FEHLER_TEXT: Record<AdapterFehler, string> = {
   intern: 'Fehler im Server',
   schluessel_passen_nicht:
     'Schlüssel passen nicht zum Gerät des Tokens. Ein neues Access-Token anlegen.',
+  schluesselspeicher_unlesbar:
+    'Schlüsselspeicher nicht zu öffnen (Passphrase oder Speicher beschädigt)',
 };
 
 /** Klartext eines Fehlschlags, mit HTTP-Status, falls das Ziel antwortete. */
@@ -130,16 +132,19 @@ const eintraege = (n: number) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
 
 /**
  * Ergebnis eines Versuchs oder einer Prüfung in einer Zeile: „abgerufen (200) · 4 Einträge“, bei
- * einer Prüfung „erreichbar …· Prüfung“, sonst der Fehler.
+ * einer Prüfung „erreichbar …· Prüfung“, sonst der Fehler. Bei einer Versand-Art (`versand`)
+ * heißt jeder Erfolg „erreichbar“, ohne Eintragszahl.
  */
 export function adapterVersuchText(
   v: Pick<AdapterVersuchAnzeige, 'erfolg' | 'status' | 'fehler_art' | 'anzahl' | 'probe'>,
+  versand = false,
 ): string {
   const teile: string[] = [];
   if (v.erfolg) {
-    const wort = v.probe ? 'erreichbar' : 'abgerufen';
+    // Eine Versand-Art ruft nie ab: ihr Lauf prüft nur die Verbindung (LLH-2126).
+    const wort = v.probe || versand ? 'erreichbar' : 'abgerufen';
     teile.push(v.status != null ? `${wort} (${v.status})` : wort);
-    if (v.anzahl != null) teile.push(eintraege(v.anzahl));
+    if (v.anzahl != null && !versand) teile.push(eintraege(v.anzahl));
   } else {
     teile.push(v.fehler_art ? adapterFehlerText(v.fehler_art, v.status) : 'gescheitert');
   }
