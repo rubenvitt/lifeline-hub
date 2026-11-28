@@ -19,6 +19,7 @@ use crate::auth::admin_audit::{self, AdminAktion, Ziel, ZugangsAngaben};
 use crate::auth::unterschrift::repo as unterschrift;
 use crate::auth::unterschrift::UnterschriftSchluesselLieferung;
 use crate::error::AppError;
+use crate::org::einstellungen as org_einstellungen;
 use chrono::Utc;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -939,9 +940,12 @@ async fn melden_einmal_mit(
     let mut sitzungen_beendet: Vec<String> = Vec::new();
     let mut fuehrung_folgen = Vec::new();
     let mut nicht_gefuehrt_alle: Vec<(repo::OrgZeile, unterschrift::NichtGefuehrt)> = Vec::new();
+    let mut einstellungen_wechsel: Vec<(repo::OrgZeile, org_einstellungen::SpurWechsel)> =
+        Vec::new();
     crate::write_retry!(pool, |conn| {
         abgelehnt_alle.clear();
         nicht_gefuehrt_alle.clear();
+        einstellungen_wechsel.clear();
         vom_gegenueber_widerrufen.clear();
         stammdaten_geaendert.clear();
         sitzungen_beendet.clear();
@@ -1018,6 +1022,14 @@ async fn melden_einmal_mit(
                 abgelehnt_alle.push((o.clone(), ab));
             }
             let quelle = quellen.contains(&o.id);
+            // Fristen und Ortungsschalter vor der Übernahme (LLH-2161): Was der Hub daran ändert,
+            // steht danach in der Admin-Spur hier, mit ihm als Urheber. Vorher und nachher in
+            // dieser Transaktion, damit auch eine vom Hub entfernte Zeile (Abräumen) zählt.
+            let einstellungen_vorher = if quelle {
+                Some(org_einstellungen::laden_oder_default(&mut *conn, o.org_id).await?)
+            } else {
+                None
+            };
             let mut ergebnis = if quelle {
                 stammdaten::uebernehmen::uebernehmen(conn, o, &oa.stammdaten, Some(&age)).await?
             } else {
@@ -1049,6 +1061,18 @@ async fn melden_einmal_mit(
                 if ergebnis.geaendert {
                     stammdaten_geaendert.push(o.org_id);
                 }
+            }
+            if let Some(vorher) = einstellungen_vorher {
+                let nachher = org_einstellungen::laden_oder_default(&mut *conn, o.org_id).await?;
+                einstellungen_wechsel.extend(
+                    org_einstellungen::spur_wechsel(
+                        vorher.fristen(),
+                        vorher.ortung_freigabe(),
+                        &nachher,
+                    )
+                    .into_iter()
+                    .map(|w| (o.clone(), w)),
+                );
             }
         }
         // Ein Hinweis je Meldung: Ablehnung, nicht mehr geführte Schlüssel und Führung zusammen,
@@ -1159,6 +1183,25 @@ async fn melden_einmal_mit(
             o.org_id,
             &kopplung.gegenueber_name,
             Ziel::Unterschrift(&n.benutzer_name),
+            Some(angaben),
+            None,
+        )
+        .await;
+    }
+    // Vom Hub übernommene Fristen und Ortungsschalter (LLH-2161): dieselben Aktionen wie beim
+    // Ändern von Hand, als Urheber die Gegenstelle, in den Angaben dazu ihre Kennung und Org.
+    for (o, w) in einstellungen_wechsel {
+        let angaben = ZugangsAngaben {
+            tage_vorher: w.angaben.as_ref().and_then(|a| a.tage_vorher),
+            tage: w.angaben.as_ref().and_then(|a| a.tage),
+            ..build_angaben_gegenstelle(kopplung, &o.fremde_org_name)
+        };
+        admin_audit::schreibe_ohne_akteur(
+            pool,
+            w.aktion,
+            o.org_id,
+            &kopplung.gegenueber_name,
+            Ziel::Org(w.ziel),
             Some(angaben),
             None,
         )

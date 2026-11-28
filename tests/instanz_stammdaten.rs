@@ -1818,3 +1818,134 @@ async fn bleibende_abweichung_schickt_die_liste_hoechstens_einmal_je_zehn_minute
         "das eigene Konto bleibt"
     );
 }
+
+// ── Admin-Spur der übernommenen Org-Einstellungen (LLH-2161) ─────────────────────────────────
+
+/// Zugangsänderungen an der Org-Einstellung `ziel` am ELW: Aktion, Akteur-id, Akteur, Angaben.
+async fn spur_org(elw: &Instanz, ziel: &str) -> Vec<(String, Option<i64>, String, Value)> {
+    let zeilen: Vec<(String, Option<i64>, String, Option<String>)> = sqlx::query_as(
+        "SELECT aktion, akteur_id, akteur_name, detail FROM admin_audit WHERE ziel = ? ORDER BY id",
+    )
+    .bind(ziel)
+    .fetch_all(&elw.pool)
+    .await
+    .unwrap();
+    zeilen
+        .into_iter()
+        .map(|(a, id, name, d)| {
+            let d = d
+                .map(|d| serde_json::from_str(&d).unwrap())
+                .unwrap_or(Value::Null);
+            (a, id, name, d)
+        })
+        .collect()
+}
+
+async fn hub_org_einstellungen(hub: &Instanz, set: &str) {
+    exec(
+        &hub.pool,
+        "INSERT OR IGNORE INTO org_einstellungen (org_id) VALUES (1)",
+    )
+    .await;
+    exec(
+        &hub.pool,
+        &format!("UPDATE org_einstellungen SET {set} WHERE org_id = 1"),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn uebernommene_frist_steht_am_elw_mit_dem_hub_als_urheber() {
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+    let hub_name: String = eine(&elw.pool, "SELECT gegenueber_name FROM instanz_kopplung").await;
+
+    hub_org_einstellungen(&hub, "skelett_dauer_tage = 3650, retention_dauer_tage = 90").await;
+    melden(&elw).await;
+    hub_org_einstellungen(&hub, "skelett_dauer_tage = 365").await;
+    melden(&elw).await;
+
+    let skelett = spur_org(&elw, "skelett_frist").await;
+    assert_eq!(skelett.len(), 2, "{skelett:?}");
+    for (aktion, akteur_id, akteur, _) in &skelett {
+        assert_eq!(aktion, "skelett_frist_geaendert");
+        assert_eq!(*akteur_id, None);
+        assert_eq!(akteur, &hub_name);
+    }
+    assert!(
+        skelett[0].3.get("tage_vorher").is_none(),
+        "{:?}",
+        skelett[0].3
+    );
+    assert_eq!(skelett[0].3["tage"], 3650);
+    assert_eq!(skelett[1].3["tage_vorher"], 3650);
+    assert_eq!(skelett[1].3["tage"], 365);
+    // Herkunft: Kennung und Org der Gegenstelle.
+    assert!(
+        skelett[1].3["instanz_kennung"].is_string(),
+        "{:?}",
+        skelett[1].3
+    );
+    assert!(skelett[1].3["fremde_org"].is_string(), "{:?}", skelett[1].3);
+    // Die Aufbewahrung wechselte nur beim ersten Mal.
+    let aufbewahrung = spur_org(&elw, "aufbewahrung_frist").await;
+    assert_eq!(aufbewahrung.len(), 1, "{aufbewahrung:?}");
+    assert_eq!(aufbewahrung[0].3["tage"], 90);
+
+    // Ein Abgleich ohne Wechsel schreibt nichts, auch wenn der Hub die Zeile erneut liefert.
+    hub_org_einstellungen(&hub, "zeitzone = 'Europe/Berlin'").await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM admin_audit WHERE ziel IN \
+             ('skelett_frist', 'aufbewahrung_frist', 'nachbereitung_frist', 'ortung', 'ortung_personen')"
+        )
+        .await,
+        3
+    );
+}
+
+#[tokio::test]
+async fn uebernommene_ortungsschalter_stehen_am_elw_in_der_spur() {
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 1, ortung_personen = 1").await;
+    melden(&elw).await;
+    let ortung = spur_org(&elw, "ortung").await;
+    let personen = spur_org(&elw, "ortung_personen").await;
+    assert_eq!(ortung.len(), 1, "{ortung:?}");
+    assert_eq!(ortung[0].0, "ortung_eingeschaltet");
+    assert_eq!(ortung[0].1, None);
+    assert!(ortung[0].3["fremde_org"].is_string(), "{:?}", ortung[0].3);
+    assert_eq!(personen.len(), 1, "{personen:?}");
+    assert_eq!(personen[0].0, "ortung_personen_eingeschaltet");
+
+    // Aus am Hub: beide Schalter wechseln, zwei Zeilen.
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 0, ortung_personen = 0").await;
+    melden(&elw).await;
+    assert_eq!(spur_org(&elw, "ortung").await[1].0, "ortung_ausgeschaltet");
+    assert_eq!(
+        spur_org(&elw, "ortung_personen").await[1].0,
+        "ortung_personen_ausgeschaltet"
+    );
+}
+
+#[tokio::test]
+async fn vom_hub_entfernte_einstellungen_leeren_die_frist_am_elw_mit_spur() {
+    let (hub, elw) = gekoppelt().await;
+    hub_org_einstellungen(&hub, "nachbereitung_tage = 30").await;
+    melden(&elw).await;
+    exec(&hub.pool, "DELETE FROM org_einstellungen WHERE org_id = 1").await;
+    melden(&elw).await;
+
+    let nachbereitung = spur_org(&elw, "nachbereitung_frist").await;
+    assert_eq!(nachbereitung.len(), 2, "{nachbereitung:?}");
+    assert_eq!(nachbereitung[1].3["tage_vorher"], 30);
+    assert!(
+        nachbereitung[1].3.get("tage").is_none(),
+        "{:?}",
+        nachbereitung[1].3
+    );
+}
