@@ -507,12 +507,14 @@ export interface components {
             /** Format: int64 */
             intervall_vorschlag_s: number;
             plaetze: components["schemas"]["Platz"][];
+            /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
+            zweck: components["schemas"]["AdapterZweck"];
         };
         /**
          * @description Warum ein Abruf scheiterte oder ein Adapter angehalten ist. Ein Code, nie Text des Ziels.
          * @enum {string}
          */
-        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht";
+        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht" | "schluesselspeicher_unlesbar";
         /** @description Ein Platz für ein Geheimnis, wie die Verwaltung ihn sieht. Nie der Wert. */
         AdapterGeheimnisAnzeige: {
             bezeichnung: string;
@@ -574,6 +576,13 @@ export interface components {
          * @enum {string}
          */
         AdapterZustand: "wartet" | "ok" | "gestoert" | "braucht_eingriff" | "aus" | "art_unbekannt";
+        /**
+         * @description Wozu eine Anbindung dient (LLH-2126). Eine Versand-Art (SMTP, Matrix, Fax) ruft nichts
+         *     ab: ihr Lauf prüft im festen Takt der Art nur die Verbindung, und die Verwaltung zeigt
+         *     Prüfungen statt Abrufe.
+         * @enum {string}
+         */
+        AdapterZweck: "abruf" | "versand";
         /**
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
@@ -9811,6 +9820,12 @@ export interface components {
             /** Format: int64 */
             agency_id?: number | null;
             agency_name: string;
+            /**
+             * Format: int64
+             * @description Teilzustellung (Matrix, LLH-2146): der Text ging hinaus, so viele Anlagen nicht; nur bei
+             *     `fehlgeschlagen`.
+             */
+            attachments_missing?: number | null;
             /** Format: int64 */
             attempts: number;
             channel: components["schemas"]["KanalArt"];
