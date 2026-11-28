@@ -653,6 +653,12 @@ export interface components {
         };
         /** @description Ein Zugang, wie die Seite „Anbindungen“ ihn zeigt. Schlüssel nur als Fingerabdruck. */
         AnbindungAnzeige: {
+            /**
+             * @description Der Zugang gilt auch, wenn sich die Instanz für die Org bei einem Hub meldet: ein reiner
+             *     Meldungszugang (genau `meldungen:write`, LLH-2112). Die Seite gibt an einem gekoppelten
+             *     ELW nur für ihn „Neuer Code“ frei.
+             */
+            am_hub_erlaubt: boolean;
             angelegt_at: string;
             einsatz_bezeichnung?: string | null;
             /**
@@ -698,9 +704,15 @@ export interface components {
             anderer_einsatz: boolean;
             /** @description Der Zugang liest diesen Einsatz. */
             freigegeben: boolean;
+            /**
+             * @description Gesetzt, wenn sich die Freigabe hier nicht einschalten lässt, mit dem Grund für das
+             *     Paneel: ein reiner Meldungszugang an einem Spiegel (Vorschläge nimmt die führende Instanz
+             *     an, LLH-2112). Eine bestehende Freigabe lässt sich trotzdem beenden.
+             */
+            gesperrt_grund?: string | null;
             name: string;
             /**
-             * @description Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an:
+             * @description Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an (anders als einen reinen Meldungszugang):
              *     die Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden.
              */
             ruht: boolean;
@@ -714,11 +726,17 @@ export interface components {
         AnbindungenListe: {
             /**
              * @description Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):
-             *     Anlegen und neue Codes sind dann gesperrt.
+             *     Anlegen und neue Codes sind dann gesperrt, außer für reine Meldungszugänge
+             *     (`nur_meldungen_hinweis`, `am_hub_erlaubt`).
              */
             gesperrt_grund?: string | null;
             /** @description Fingerabdruck dieser Instanz, zum Abgleich am Fremdsystem. */
             instanz_fingerabdruck: string;
+            /**
+             * @description Zusammen mit `gesperrt_grund`: die Ausnahme davon. Ein Zugang, der nur „Meldungen
+             *     einreichen“ trägt, lässt sich hier weiter anlegen und einlösen (LLH-2112).
+             */
+            nur_meldungen_hinweis?: string | null;
             zugaenge: components["schemas"]["AnbindungAnzeige"][];
         };
         /**
@@ -5646,6 +5664,7 @@ export interface components {
             lat?: number | null;
             /** Format: double */
             lon?: number | null;
+            maschinen_herkunft?: components["schemas"]["MaschinenHerkunft"] | null;
             meldung_absender: string;
             /** Format: int64 */
             meldung_id: number;
@@ -6328,6 +6347,16 @@ export interface components {
          * @enum {string}
          */
         LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
+        /**
+         * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
+         *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
+         */
+        MaschinenHerkunft: {
+            adapter: string;
+            kennung: string;
+            name?: string | null;
+            signiert: boolean;
+        };
         /** @description Eine Maßnahme (1:1 zu `person_massnahme`); eine aufgehobene trägt `aufgehoben_at`. */
         MassnahmeAnzeige: {
             art: components["schemas"]["MassnahmeArt"];
@@ -6551,6 +6580,7 @@ export interface components {
             lfd_nr: number;
             /** Format: double */
             lon?: number | null;
+            maschinen_herkunft?: components["schemas"]["MaschinenHerkunft"] | null;
             meldeweg: components["schemas"]["MeldeWeg"];
             meldungsart: components["schemas"]["Meldungsart"];
             /**
@@ -6639,6 +6669,13 @@ export interface components {
             sofort_offen: number;
             /** Format: int64 */
             ungesehen: number;
+            /**
+             * Format: int64
+             * @description Offene, nicht abgelaufene Meldungsvorschläge maschineller Zugänge (`meldung_vorschlag`):
+             *     noch keine Meldungen, deshalb nicht in „offen“, aber sichtbar, damit sie nicht übersehen
+             *     werden. Die reine Zählregel kennt sie nicht (0); `meldung::repo::zaehlen` setzt sie.
+             */
+            vorschlaege_offen: number;
         };
         /**
          * @description Meldungsart (Schema-Anker für die OpenAPI-Union, LFH-120). Wire == `meldungsart`.
@@ -7243,13 +7280,14 @@ export interface components {
         OrtungVorzustand: {
             /**
              * Format: int64
-             * @description Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119).
+             * @description Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119) oder eines direkt
+             *     gekoppelten ELW (LLH-2144).
              */
             instanz_kopplung_id?: number | null;
             kennung: string;
-            /** @description Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang auf dem Hub. */
+            /** @description Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang der gekoppelten Instanz. */
             zugang_id: string;
-            /** @description Name des Hub-Zugangs für das ETB. */
+            /** @description Name des Fern-Zugangs für das ETB. */
             zugang_name?: string | null;
         };
         /**
@@ -8340,6 +8378,25 @@ export interface components {
             unvertraeglichkeiten?: string | null;
             vorname?: string | null;
         };
+        /** @description Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`). */
+        ReportSuggestion: {
+            /** Format: int64 */
+            id: number;
+            /** @description Empfangszeitpunkt am Server (UTC). */
+            received_at: string;
+            /** @description Sendezeitpunkt laut Fremdsystem (UTC), wenn es einen nannte. */
+            sent_at?: string | null;
+            source: components["schemas"]["ReportSuggestionSource"];
+            text: string;
+        };
+        /** @description Wer einen Vorschlag geschickt hat. */
+        ReportSuggestionSource: {
+            adapter: string;
+            sender_id: string;
+            sender_name?: string | null;
+            /** @description Das Fremdsystem meldet die Nachricht als signiert; der Server prüft das nicht. */
+            signed: boolean;
+        };
         /**
          * @description Stand eines für eine Person angeforderten Rettungsmittels (LLH-1573 design.md D4), gelesen aus
          *     einem `json_object` in `repo::SELECT_ALLE`. Nur, was Kopf, UHS und die Vorbelegung des
@@ -8673,7 +8730,7 @@ export interface components {
          *     Zugriffsart englisch. Neue Werte kommen nur hinzu (Stabilitätszusage v1).
          * @enum {string}
          */
-        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use";
+        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use" | "meldungen:write";
         /** @description Antwort von `GET /api/shell`. Felder kommen nur hinzu (Spec `huellen-vertrag`). */
         ShellInfo: {
             /**
@@ -9260,7 +9317,21 @@ export interface components {
             coupled: boolean;
             device_id: string;
             received_at: string;
-            /** @description Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? */
+            /**
+             * @description Name der gekoppelten Instanz, von der die Kennung kommt (Hub oder direkt gekoppeltes ELW,
+             *     LLH-2144); `null` bei der eigenen Ablage.
+             */
+            via?: string | null;
+            /**
+             * Format: int64
+             * @description Die Instanzkopplung dieser Quelle; beim Koppeln als `via_coupling_id` zurückschicken.
+             *     `null` bei der eigenen Ablage.
+             */
+            via_coupling_id?: number | null;
+            /**
+             * @description Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? Bleibt für
+             *     ältere Oberflächen; der Dialog liest `via`.
+             */
             via_hub: boolean;
         };
         /**
@@ -9270,9 +9341,20 @@ export interface components {
          */
         TrackingCandidates: {
             candidates: components["schemas"]["TrackingCandidate"][];
-            /** @description Die Liste des Hubs ist angefragt, aber noch nicht (frisch) da; der Dialog fragt erneut. */
+            /**
+             * @description Die Liste einer gekoppelten Instanz ist angefragt, aber noch nicht (frisch) da; der Dialog
+             *     fragt erneut.
+             */
             pending: boolean;
-            /** @description Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird übernommen. */
+            /**
+             * @description Die gekoppelten Instanzen, deren Liste noch aussteht (LLH-2144); die übrigen Quellen sind
+             *     schon wählbar. Mit Namen, damit der Dialog sagt, wer nicht antwortet.
+             */
+            pending_sources: components["schemas"]["TrackingSource"][];
+            /**
+             * @description Eigener Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird
+             *     übernommen. Der Schalter einer gekoppelten Instanz blendet nur deren Kennungen aus.
+             */
             tracking_enabled: boolean;
         };
         /** @description Die Kopplung eines Fahrzeugs an eine Ortungs-Kennung. */
@@ -9281,6 +9363,18 @@ export interface components {
             access_name: string;
             coupled_at: string;
             device_id: string;
+        };
+        /** @description Eine gekoppelte Instanz als Quelle der Kandidatenliste (LLH-2144). */
+        TrackingSource: {
+            /** @description Name der gekoppelten Instanz (wie `via`). */
+            via: string;
+            /**
+             * Format: int64
+             * @description Die Instanzkopplung (wie `via_coupling_id` der Kandidaten).
+             */
+            via_coupling_id: number;
+            /** @description Der Hub der Org (sonst ein direkt gekoppeltes ELW). */
+            via_hub: boolean;
         };
         /** @description Ein Transportstand (1:1 zu `person_transport`). Drei leere Felder heißen „aufgehoben“. */
         TransportAnzeige: {

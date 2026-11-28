@@ -34,8 +34,9 @@ pub struct Uebernommen {
 }
 
 /// Die Org-Kennung, unter der eine Lieferung reist: immer die Kennung der erreichten Seite, wie in
-/// Melden (`MeldenOrg::org`).
-fn org_wire(eigen: &Identitaet, kopplung: &KopplungZeile, o: &OrgZeile) -> String {
+/// Melden (`MeldenOrg::org`). Auch die Ortungsfelder nennen die Org so (LLH-2144), in beiden
+/// Paketrichtungen dieselbe Kennung.
+pub(crate) fn org_wire(eigen: &Identitaet, kopplung: &KopplungZeile, o: &OrgZeile) -> String {
     if kopplung.richtung() == Some(InstanzKopplungRichtung::WirdGemeldet) {
         org_kennung(&eigen.kennung, o.org_id)
     } else {
@@ -596,21 +597,39 @@ pub async fn handle_abgleich(
             tracking_candidates: Vec::new(),
         })
     })?;
-    // Fahrzeugortung (LLH-2119): rein lesend und nach dem Commit, damit ein Fehler dort den
-    // Abgleich nicht zurückrollt. Sie bekommt nur den Platz, den die fertige Antwort bis
-    // `SPIEGEL_MAX` noch lässt; sonst lehnte das ELW die ganze Antwort ab.
+    // Fahrzeugortung (LLH-2119, LLH-2144): nach dem Commit, damit ein Fehler dort den Abgleich
+    // nicht zurückrollt. Über eine Direktkopplung trägt die Anfrage zuerst die Antworten der
+    // rufenden Seite auf meine Anfragen der letzten Antwort; sie gehen in eigener Transaktion ans
+    // Fahrzeug. Danach beantworte ich ihre Anfragen und stelle meine eigenen. Beides bekommt nur
+    // den Platz, den die fertige Antwort bis `SPIEGEL_MAX` noch lässt (Antworten zuerst); sonst
+    // lehnte das Gegenüber die ganze Antwort ab.
+    crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
+    let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
-        let belegt = serde_json::to_vec(&antwort).map_or(SPIEGEL_MAX, |v| v.len());
         (antwort.tracking_positions, antwort.tracking_candidates) =
-            crate::ortung::fern::answer_hub(
+            crate::ortung::fern::answer_requests(
                 pool,
                 eigen,
                 kopplung,
                 anfrage,
-                SPIEGEL_MAX.saturating_sub(belegt),
+                SPIEGEL_MAX.saturating_sub(belegt(&antwort)),
             )
             .await;
+    }
+    if crate::ortung::fern::fragt_an(kopplung) {
+        if let Ok(mut conn) = pool.acquire().await {
+            let (anfragen, gewuenscht) =
+                crate::ortung::fern::build_requests(pool, &mut conn, eigen, kopplung).await;
+            (
+                antwort.tracking_requests,
+                antwort.tracking_candidates_wanted,
+            ) = crate::ortung::fern::trim_requests(
+                SPIEGEL_MAX.saturating_sub(belegt(&antwort)),
+                anfragen,
+                gewuenscht,
+            );
+        }
     }
     melde_live(pool, &uebernommen).await;
     lebensende::abraeumen_nach_commit(pool, Some(live), &abzuraeumen).await;
@@ -697,7 +716,7 @@ pub async fn abgleich_einmal(
             // Fahrzeugortung (LLH-2119): nur in der ersten Runde, sonst fragt ein Paket mit
             // mehreren Runden doppelt.
             let (tracking_requests, tracking_candidates_wanted) = if runde == 0 {
-                crate::ortung::fern::build_requests(pool, conn, kopplung).await
+                crate::ortung::fern::build_requests(pool, conn, &eigen, kopplung).await
             } else {
                 (Vec::new(), Vec::new())
             };
@@ -723,6 +742,24 @@ pub async fn abgleich_einmal(
             })
         })
         .map_err(fehler)?;
+        // Über eine Direktkopplung (LLH-2144): in der ersten Runde die Anfragen beantworten, die
+        // die gerufene Seite in ihrer letzten Antwort gestellt hat. Außerhalb der
+        // Schreibtransaktion, rein lesend, im Platz bis `SPIEGEL_MAX`.
+        let mut anfrage = anfrage;
+        if runde == 0 {
+            if let Some(offen) = crate::ortung::fern::pending_requests(pool, kopplung.id) {
+                let belegt = serde_json::to_vec(&anfrage).map_or(SPIEGEL_MAX, |v| v.len());
+                (anfrage.tracking_positions, anfrage.tracking_candidates) =
+                    crate::ortung::fern::answer_requests(
+                        pool,
+                        &eigen,
+                        kopplung,
+                        &offen,
+                        SPIEGEL_MAX.saturating_sub(belegt),
+                    )
+                    .await;
+            }
+        }
         let antwort = melden::send_signed_bis::<_, SpiegelPaket>(
             pool,
             &eigen,
@@ -854,7 +891,9 @@ pub async fn abgleich_einmal(
         lebensende::abraeumen_nach_commit(pool, crate::instanz::stammdaten::live(), &abzuraeumen)
             .await;
         // Nach dem Commit der Antwortübernahme und in eigener Transaktion; fehlerfrei nach außen.
-        crate::ortung::fern::apply_answer(pool, kopplung, &antwort).await;
+        crate::ortung::fern::apply_answer(pool, &eigen, kopplung, &antwort).await;
+        // Über eine Direktkopplung: die Anfragen der gerufenen Seite für den nächsten Abgleich.
+        crate::ortung::fern::remember_requests(pool, kopplung, &antwort);
         // Anträge an Einsätze, die hier geführt werden; die Quittungen gehen mit der nächsten
         // Anfrage hinaus.
         let mut ausgefuehrt = false;

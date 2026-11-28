@@ -1072,6 +1072,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/reports/{mid}/task",
             post(routes::meldung::auftrag_erteilen),
         )
+        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen.
+        .route(
+            "/api/incidents/{id}/report-suggestions",
+            get(routes::meldung_vorschlag::liste),
+        )
+        .route(
+            "/api/incidents/{id}/report-suggestions/{vid}/accept",
+            post(routes::meldung_vorschlag::accept),
+        )
+        .route(
+            "/api/incidents/{id}/report-suggestions/{vid}/discard",
+            post(routes::meldung_vorschlag::discard),
+        )
         .route(
             "/api/incidents/{id}/situation/reports",
             get(routes::meldung::lage_liste),
@@ -2463,6 +2476,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/org-settings",
             get(routes::org_einstellungen::lesen).put(routes::org_einstellungen::setzen),
+        )
+        // LAN-Schalter der Fremdebenen je Instanz (LLH-2131), auch unter Hub-Einstellungen.
+        .route(
+            "/api/org-settings/foreign-layers/lan",
+            put(routes::org_einstellungen::set_fremdebenen_lan),
         )
         // Archiv-Schlüssel der Org (LLH-1494): nur System-Admins, Admin-Spur.
         .route(

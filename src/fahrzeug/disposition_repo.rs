@@ -797,14 +797,14 @@ impl Entlassen {
                     zugang_id: k.access_id().to_string(),
                     kennung: k.kennung.clone(),
                     instanz_kopplung_id: match &k.zugang {
-                        crate::ortung::kopplung::KopplungZugang::Hub {
+                        crate::ortung::kopplung::KopplungZugang::Fern {
                             instanz_kopplung_id,
                             ..
                         } => Some(*instanz_kopplung_id),
                         crate::ortung::kopplung::KopplungZugang::Lokal { .. } => None,
                     },
                     zugang_name: match &k.zugang {
-                        crate::ortung::kopplung::KopplungZugang::Hub { .. } => {
+                        crate::ortung::kopplung::KopplungZugang::Fern { .. } => {
                             Some(k.zugang_name.clone())
                         }
                         crate::ortung::kopplung::KopplungZugang::Lokal { .. } => None,
@@ -1426,17 +1426,19 @@ async fn restore_ortung_tx(
     }
     let kopplung = match ortung.instanz_kopplung_id {
         Some(instanz_kopplung_id) => {
-            // Über den Hub gibt es keine Pufferprüfung (er ist nach der Entlassung verfallen);
-            // die Instanzkopplung muss aktiv und die Org ihr noch zugeordnet sein.
+            // Fern-Zugang (Hub oder Direktkopplung, LLH-2144): keine Pufferprüfung (er ist nach
+            // der Entlassung verfallen); dieselbe Regel wie beim PUT mit `via_coupling_id`.
             let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
                 .bind(einsatz_id)
                 .fetch_optional(&mut *conn)
                 .await?
                 .ok_or(AppError::NotFound)?;
-            let aktiv = crate::public_api::zugang::hub_kopplung_fuer_org(conn, org_id).await?;
-            match aktiv {
-                Some((id, _)) if id == instanz_kopplung_id => {
-                    crate::ortung::kopplung::create_hub_kopplung_tx(
+            let quelle =
+                crate::ortung::kopplung::load_fern_quelle_tx(conn, org_id, instanz_kopplung_id)
+                    .await?;
+            match quelle {
+                Some(_) => {
+                    crate::ortung::kopplung::create_fern_kopplung_tx(
                         conn,
                         einsatz_id,
                         ef_id,
@@ -1449,8 +1451,8 @@ async fn restore_ortung_tx(
                     )
                     .await
                 }
-                _ => Err(AppError::UnprocessableEntity(
-                    "Die Kopplung zum Hub besteht nicht mehr".into(),
+                None => Err(AppError::UnprocessableEntity(
+                    "Die Kopplung zur Instanz besteht nicht mehr".into(),
                 )),
             }
         }

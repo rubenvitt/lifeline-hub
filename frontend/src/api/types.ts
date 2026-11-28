@@ -247,9 +247,6 @@ export interface OrgEinstellungenUpdate {
   /** Auto-ETB-Dual-Publish: false schaltet ab; true/null = an. */
   auto_etb_eintraege: boolean | null;
   geocoder_url: string | null;
-  /** Fremdebenen dürfen Ziele im eigenen Netz abrufen (LLH-2099). Kein Vollersatz: fehlt das Feld,
-   *  bleibt der Wert am Server; nur die Sektion „Anzeige“ schickt es mit. */
-  fremdebenen_lan_erlaubt?: boolean;
   /** Kategorie-Vorgaben (LFH-749). Fehlt das Feld, bleiben sie am Server unverändert — nur die
    *  Sektion „Einsatz-Defaults“ schickt es mit. */
   aufbewahrung_kategorien?: KategorieVorgabe[];
@@ -1838,6 +1835,10 @@ export type MeldungStatus = S['MeldungStatus'];
 export type Meldungsart = S['Meldungsart'];
 export type MeldungMeldeweg = S['MeldeWeg'];
 export type Meldung = S['MeldungAnzeige'];
+/** Vorschlag eines maschinellen Zugangs im Meldungseingang, unverifiziert (LLH-2112). */
+export type ReportSuggestion = S['ReportSuggestion'];
+/** Herkunft einer aus einem Vorschlag übernommenen Meldung (LLH-2112). */
+export type MaschinenHerkunft = S['MaschinenHerkunft'];
 /** Zahlen der Meldungsseite aus einem eigenen Abruf (LFH-940): „Alarmiert“ quer zur Phase. */
 export type MeldungKennzahlen = S['MeldungKennzahlen'];
 

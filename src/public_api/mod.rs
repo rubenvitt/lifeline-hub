@@ -14,7 +14,7 @@
 //!
 //! Maschinenzugang für Fremdsysteme (LLH-1652, Spec `maschinenzugang`): Repo [`zugang`], Scopes
 //! [`scope`], Drosselung [`drossel`] und Kommando [`kommando`]. Die Freigabe eines Einsatzes für
-//! einen Zugang (LLH-1638, ADR-0035) liegt in [`freigabe`].
+//! einen Zugang (LLH-1638, ADR-0113) liegt in [`freigabe`].
 //!
 //! Einwurf-Zugang für Absender ohne Signatur (LLH-1654, ADR-0023, Spec `einwurf-zugang`):
 //! [`einwurf`], die einzigen Routen ohne signierte Anfrage.
@@ -37,6 +37,7 @@ pub mod freigabe;
 pub mod kommando;
 pub mod lage;
 pub mod machine;
+pub mod meldung_vorschlag;
 pub mod rechner;
 pub mod routen;
 pub mod scope;
@@ -136,6 +137,11 @@ pub fn router() -> OpenApiRouter<crate::app::AppState> {
         )
         // Lage des freigegebenen Einsatzes (LLH-1638).
         .routes(routes!(lage::lage).layer(Extension(ScopeAnforderung::Scope(Scope::LageRead))))
+        // Meldungsvorschläge (LLH-2112): unbestätigt, übernimmt ein Mensch.
+        .routes(
+            routes!(meldung_vorschlag::einreichen)
+                .layer(Extension(ScopeAnforderung::Scope(Scope::MeldungenWrite))),
+        )
         // Rechner (LLH-1524, Spec `rechner-api-unterkunft`).
         .routes(
             routes!(rechner::calculate_unterkunft)

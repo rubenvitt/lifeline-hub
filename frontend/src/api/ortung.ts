@@ -8,6 +8,9 @@ export type TrackingCandidates = components['schemas']['TrackingCandidates'];
 /** Eine Kennung der letzten 24 Stunden, ohne Koordinaten (LLH-2091). */
 export type TrackingCandidate = components['schemas']['TrackingCandidate'];
 
+/** Eine gekoppelte Instanz, deren Kennungen noch ausstehen (LLH-2144). */
+export type TrackingSource = components['schemas']['TrackingSource'];
+
 /**
  * Body von `PUT …/tracking`. Nicht aus der OpenAPI erzeugt (der Handler liest ihn mit `JsonBody`),
  * deshalb hier gespiegelt. Mit ausgeschaltetem Org-Schalter „Ortung im Einsatz“ antwortet der
@@ -16,6 +19,8 @@ export type TrackingCandidate = components['schemas']['TrackingCandidate'];
 export interface OrtungKopplungBody {
   access_id: string;
   device_id: string;
+  /** Die gekoppelte Instanz der Kennung (`via_coupling_id` der Kandidatenliste, LLH-2144). */
+  via_coupling_id?: number;
 }
 
 function trackingPfad(einsatzId: number, efId: number): string {

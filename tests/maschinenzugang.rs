@@ -5,7 +5,7 @@
 use axum::http::StatusCode;
 use serde_json::{json, Value};
 
-mod common;
+use crate::common;
 use common::{anfrage_json, benutzer_anlegen, fremde_org_anlegen, login_cookie, setup_mit_pool};
 
 const LISTE: &str = "/api/admin/integrations";
@@ -952,6 +952,237 @@ async fn gekoppelter_elw_lehnt_vorhandene_zugaenge_ab() {
         StatusCode::UNAUTHORIZED
     );
     let z = zugang_zeile(&app, &admin, &cred.zugang_id).await;
+    assert_eq!(z["letzte_ablehnung"]["grund"], "instanz_gekoppelt");
+}
+
+/// Ein reiner Meldungszugang (genau `meldungen:write`) darf auch am gekoppelten ELW angelegt
+/// werden; jeder weitere Scope macht ihn zum gesperrten Fremdsystem.
+#[tokio::test]
+async fn am_gekoppelten_elw_geht_ein_reiner_meldungszugang() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    org_koppeln(&pool, "hub-1", "Hub Kreis", "standard").await;
+
+    let (s, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Telegram", "scopes": ["meldungen:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let id = v["zugang"]["id"].as_str().unwrap().to_string();
+    // Neuer Code für den reinen Meldungszugang geht ebenfalls.
+    let (s, _) = anfrage_json(&app, "POST", &format!("{LISTE}/{id}/code"), &admin, None).await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    let (s, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "gemischt", "scopes": ["meldungen:write", "lage:read"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert!(v.to_string().contains("Hub Kreis"), "{v}");
+}
+
+/// Ein gemischter Zugang aus der Zeit vor der Kopplung bleibt am ELW abgelehnt; der reine
+/// Meldungszugang kommt durch.
+#[tokio::test]
+async fn ein_gemischter_zugang_von_vor_der_kopplung_bleibt_am_elw_abgelehnt() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ip = "198.51.100.111";
+    let gemischt = angebunden(
+        &app,
+        &admin,
+        json!(["meldungen:write", "lage:read"]),
+        &schluessel(14),
+        ip,
+    )
+    .await;
+    let rein = angebunden(
+        &app,
+        &admin,
+        json!(["meldungen:write"]),
+        &schluessel(15),
+        ip,
+    )
+    .await;
+    org_koppeln(&pool, "hub-2", "Hub", "standard").await;
+
+    assert_eq!(
+        signiert(&app, &gemischt, "GET", "/api/v1/me", jetzt(), "m1", ip)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let z = zugang_zeile(&app, &admin, &gemischt.zugang_id).await;
+    assert_eq!(z["letzte_ablehnung"]["grund"], "instanz_gekoppelt");
+    assert_eq!(
+        signiert(&app, &rein, "GET", "/api/v1/me", jetzt(), "m2", ip)
+            .await
+            .0,
+        StatusCode::OK
+    );
+}
+
+/// Der Hauptfall des Designs (LLH-2112, Gateway am ELW): erst gekoppelt, dann wird der reine
+/// Meldungszugang angelegt, sein Code eingelöst und ein Vorschlag eingereicht. Ein gemischter
+/// Zugang lässt sich am gekoppelten ELW weiter nicht einlösen.
+#[tokio::test]
+async fn am_gekoppelten_elw_laesst_sich_ein_reiner_meldungszugang_einloesen_und_nutzen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ip = "198.51.100.112";
+    let einsatz = common::einsatz_anlegen_mit(&app, &admin, "Stadtfest").await;
+    org_koppeln(&pool, "hub-4", "Hub Kreis", "standard").await;
+
+    let (s, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Gateway", "scopes": ["meldungen:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let id = v["zugang"]["id"].as_str().unwrap().to_string();
+    let (s, v) = anfrage_json(&app, "POST", &format!("{LISTE}/{id}/code"), &admin, None).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, cred) = einloesen(&app, v["code"].as_str().unwrap(), &schluessel(16), ip).await;
+    assert_eq!(s, StatusCode::OK);
+    let cred = cred.unwrap();
+    sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+        .bind(&cred.zugang_id)
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let body = json!({
+        "text": "Verletzte Person am Nordtor",
+        "external_id": "gw-1",
+        "source": { "adapter": "funk-gateway", "sender_id": "unit-7", "signed": true }
+    });
+    let (s, _, v) = common::maschine::signiert_mit_body(
+        &app,
+        &cred,
+        "POST",
+        "/api/v1/report-suggestions",
+        serde_json::to_vec(&body).unwrap(),
+        jetzt(),
+        "gw-jti-1",
+        ip,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["status"], "offen");
+}
+
+/// Am gekoppelten ELW lassen sich die Scopes nur auf genau `meldungen:write` ändern; der Name
+/// eines Zugangs bleibt änderbar.
+#[tokio::test]
+async fn am_gekoppelten_elw_aendert_patch_die_scopes_nur_auf_meldungen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    org_koppeln(&pool, "hub-6", "Hub Kreis", "standard").await;
+    let (_, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Gateway", "scopes": ["meldungen:write"] }),
+    )
+    .await;
+    let id = v["zugang"]["id"].as_str().unwrap().to_string();
+    let pfad = format!("{LISTE}/{id}");
+
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &pfad,
+        &admin,
+        Some(&json!({ "scopes": ["meldungen:write", "rechner:use"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert!(v.to_string().contains("Hub Kreis"), "{v}");
+    let z = zugang_zeile(&app, &admin, &id).await;
+    assert_eq!(z["scopes"], json!(["meldungen:write"]));
+
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &pfad,
+        &admin,
+        Some(&json!({ "name": "Gateway 2", "scopes": ["meldungen:write"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["name"], "Gateway 2");
+}
+
+/// Review I1: Die Liste sagt der Seite, welche Zugänge am gekoppelten ELW gelten
+/// (`am_hub_erlaubt`), und nennt die Ausnahme für reine Meldungszugänge.
+#[tokio::test]
+async fn die_liste_nennt_am_gekoppelten_elw_die_ausnahme_fuer_meldungszugaenge() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Gateway", "scopes": ["meldungen:write"] }),
+    )
+    .await;
+    let rein = v["zugang"]["id"].as_str().unwrap().to_string();
+    let (_, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Monitor", "scopes": ["lage:read"] }),
+    )
+    .await;
+    let lese = v["zugang"]["id"].as_str().unwrap().to_string();
+
+    let (_, liste) = anfrage_json(&app, "GET", LISTE, &admin, None).await;
+    assert!(liste["nur_meldungen_hinweis"].is_null(), "{liste}");
+    assert_eq!(
+        zugang_zeile(&app, &admin, &rein).await["am_hub_erlaubt"],
+        true
+    );
+    assert_eq!(
+        zugang_zeile(&app, &admin, &lese).await["am_hub_erlaubt"],
+        false
+    );
+
+    org_koppeln(&pool, "hub-7", "Hub Kreis", "standard").await;
+    let (_, liste) = anfrage_json(&app, "GET", LISTE, &admin, None).await;
+    assert!(liste["gesperrt_grund"].is_string(), "{liste}");
+    assert!(
+        liste["nur_meldungen_hinweis"]
+            .as_str()
+            .unwrap()
+            .contains("Meldungen einreichen"),
+        "{liste}"
+    );
+}
+
+/// Ein gemischter Zugang, dessen Code erst nach der Kopplung eingelöst wird, bleibt gesperrt.
+#[tokio::test]
+async fn am_gekoppelten_elw_bleibt_der_code_eines_gemischten_zugangs_gesperrt() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, v) = anlegen(
+        &app,
+        &admin,
+        json!({ "name": "gemischt", "scopes": ["meldungen:write", "lage:read"] }),
+    )
+    .await;
+    let id = v["zugang"]["id"].as_str().unwrap().to_string();
+    let code = v["code"].as_str().unwrap().to_string();
+    org_koppeln(&pool, "hub-5", "Hub", "standard").await;
+    assert_eq!(
+        einloesen(&app, &code, &schluessel(17), "198.51.100.113")
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let z = zugang_zeile(&app, &admin, &id).await;
     assert_eq!(z["letzte_ablehnung"]["grund"], "instanz_gekoppelt");
 }
 

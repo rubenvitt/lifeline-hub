@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs]
 ---
 
 ## Überblick
@@ -170,15 +170,17 @@ Fahrzeug auf der Lagekarte (Hintergrund: „Ortung von Fahrzeugen“).
    „Ortung im Einsatz“ einschalten (Kapitel [Helfer anmelden](helfer-anmelden.md)). Beim
    Einschalten bestätigt der System-Admin, dass eine Einwilligung bzw. eine Betriebs- oder
    Dienstvereinbarung vorliegt; der Server hält fest, wer es wann bestätigt hat. Der Schalter gilt
-   für die ganze Organisation, für die Helfer-App wie für die Ortung über den Einwurf.
+   für die ganze Organisation, für die Helfer-App wie für die Ortung über den Einwurf. Bei einer
+   Direktkopplung zweier ELW gilt er je ELW und muss an beiden eingeschaltet sein.
 2. Wie unter „Einwurf-Zugang anlegen“ einen Zugang mit dem Zweck „Positionen einliefern“
    anlegen und die Adresse im Gerät eintragen, etwa als Server-URL in OsmAnd oder im Traccar
    Client. Als Kennung („Device ID“) eine Bezeichnung wählen, die sich dem Fahrzeug zuordnen lässt.
 3. Das Gerät sendet seine Position. Erst dann erscheint die Kennung in der Auswahl.
 4. Im Einsatz bei „Fahrzeuge“ in der Zeile des Fahrzeugs „Weitere Aktionen“ und „Ortung koppeln …“
    wählen, die Kennung ankreuzen und „Koppeln“ wählen (Kapitel [Fahrzeuge und FMS](fahrzeuge.md)).
-   Im Verbund Hub und ELW wird am ELW gekoppelt, der Zugang liegt am Hub (Abschnitt „Ortung von
-   Fahrzeugen“).
+   Im Verbund Hub und ELW wird am ELW gekoppelt, der Zugang liegt am Hub. Bei einer
+   Direktkopplung zweier ELW wird am ELW gekoppelt, das den Einsatz führt; der Zugang kann an
+   jedem der beiden liegen (Abschnitt „Ortung von Fahrzeugen“).
 
 ### Einwurf-Zugang widerrufen
 
@@ -447,8 +449,9 @@ tragen.
 | Alarmmeldungen einliefern | Alarme als Vorschlag einliefern, nie einen Einsatz |
 | Positionen einliefern     | Positionen melden                                  |
 | Rechner nutzen            | die Rechner verwenden                              |
+| Meldungen einreichen      | Text als unverifizierte Vorschläge einreichen      |
 
-Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen vier Rechte etwas:
+Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen fünf Rechte etwas:
 
 - „Rechner nutzen“: Damit rechnet ein Fremdsystem Unterkunft und Zelte durch, mit denselben
   Regeln wie der [Unterkunftsrechner](betreuung.md) und mit den Richtwerten der Organisation aus
@@ -463,6 +466,12 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen vi
   geändert hat, mit Zeitpunkt und Kennung des Einsatzes, ohne Inhalt. Allein öffnet dieses Recht
   nichts: Über den Einsatz erfährt nur etwas, wer auch „Einsätze lesen“ hat, über die Lage nur,
   wer auch „Lage lesen“ hat. Die Ereignisse bleiben sieben Tage abrufbar.
+- „Meldungen einreichen“ (`meldungen:write`): Das Fremdsystem liefert Kurztext, etwa ein
+  Funk-Gateway im Mesh-Netz. Er landet als unverifizierter Vorschlag im Meldungseingang des
+  freigegebenen Einsatzes, nie als Meldung (siehe [Meldungen](meldungen.md)). Eine Anbindung mit
+  diesem Recht steht im Paneel „Anbindungen“ und braucht die Freigabe wie die lesenden Rechte.
+  Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
+  Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
 
 Mit den übrigen Rechten prüft ein Fremdsystem bisher nur seine Anmeldung. Einliefern lässt sich
 heute über einen Einwurf-Zugang (siehe unten). Welche Daten die übrigen Rechte später öffnen,
@@ -517,8 +526,8 @@ Unter „Zustellungen“ stehen die letzten 50 Versuche mit Zeit, Nummer des Ere
 
 ### Lage und Einsätze lesen braucht die Freigabe der Einsatzleitung
 
-Eine Anbindung mit „Lage lesen“ oder „Einsätze lesen“ sieht nur den Einsatz, den die
-Einsatzleitung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
+Eine Anbindung mit „Lage lesen“, „Einsätze lesen“ oder „Meldungen einreichen“ sieht und
+beschickt nur den Einsatz, den die Einsatzleitung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
 hat, und höchstens einen. Ohne Freigabe geht nichts hinaus, auch kein Ereignis.
 Ihre Zeile nennt „liest“ mit der Bezeichnung des Einsatzes oder „kein Einsatz freigegeben“,
 solange die Anbindung weder widerrufen noch abgelaufen ist. Die
@@ -612,6 +621,15 @@ eigenen Organisation gehört. Die Liste zeigt keine Koordinaten.
   „Ortung im Einsatz“ (am Hub einzuschalten). Er merkt sich nicht, was ein ELW gekoppelt hat, und
   schickt für nicht gekoppelte Kennungen keine Koordinaten; die Kennungen zur Auswahl kommen ohne
   Koordinaten. Gibt das ELW die Führung ab, enden die Kopplungen.
+- **Ortung über eine Direktkopplung zweier ELW:** Über eine Kopplung vor Ort nehmen beide ELW
+  Einwurf an. Führt das eine den Einsatz und meldet das Gerät an das andere, fragt das führende
+  ELW im Abgleich die Kennungen an, die es gekoppelt hat, und das andere liefert deren letzte
+  Position, unter denselben Bedingungen wie der Hub. Der Schalter „Ortung im Einsatz“ wird über
+  eine Direktkopplung nicht mitgenommen: Er muss am führenden wie am liefernden ELW eingeschaltet
+  sein, jeweils in der Verwaltung unter „Einstellungen“, „Einsatz-Vorgaben“. Geliefert wird nur,
+  was ein Gerät an das liefernde ELW selbst gemeldet hat, nie eine Position, die es seinerseits
+  über eine Kopplung bekommen hat. Welche Kennungen das führende ELW angefragt hat, hält das
+  liefernde nur kurz im Speicher, höchstens 30 Sekunden, nie dauerhaft.
 
 #### Vorlage für die Datenschutz-Folgenabschätzung
 
@@ -628,8 +646,8 @@ die Organisation weiß. Die Stellen in eckigen Klammern sind auszufüllen.
 | Daten | Kennung des Geräts, Koordinaten, Zeitpunkt der Messung. Es gibt keine Zuordnung zu Personen außer über die Besatzung, die am Fahrzeug eingetragen ist. |
 | Speicherdauer | Letzte Position je Kennung 24 Stunden nach dem Empfang in der Ablage. Am Fahrzeug bis zum Abschluss des Einsatzes; dann werden die Positionen aus der Ortung gelöscht. Eingefrorene Lagestände behalten die Position bis zur Löschung des Einsatzes. |
 | Verlauf | Kein Positionsverlauf, keine Spur, kein Geofencing. |
-| Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
-| Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
+| Empfänger | Personen mit Zugriff auf den Einsatz in der Organisation und, bei gespiegelten Einsätzen, die Spiegel-Instanzen. Im Verbund Hub und ELW zusätzlich das führende ELW, an das der Hub die Position einer dort gekoppelten Kennung übermittelt. Bei einer Direktkopplung zweier ELW zusätzlich das führende ELW, an das das ELW mit dem Einwurf-Zugang die Position einer dort gekoppelten Kennung übermittelt. [Weitere Empfänger der Organisation] |
+| Technische und organisatorische Maßnahmen | Absender nur schreibend, Schlüssel im Pfad nur verschlüsselt angenommen und in keinem Protokoll; Kopplung nur durch Schreibberechtigte im Einsatz und mit Eintrag im Einsatztagebuch; Freigabe durch die Organisation über den Schalter „Ortung im Einsatz“ (vorgabemäßig aus; wer ihn wann eingeschaltet hat, hält der Server fest); Kandidatenliste ohne Koordinaten; Übermittlung an das führende ELW nur für dort gekoppelte Kennungen, nur im Abgleich der gekoppelten Instanzen, über eine Direktkopplung nur bei eingeschaltetem Schalter an beiden ELW und nur aus dem eigenen Einwurf; Löschung beim Abschluss. [Ergänzungen der Organisation: Zugriffsrechte, Schulung, Prüfintervall] |
 | Risiken | Ortung von Kräften ohne Einwilligung oder Vereinbarung, wenn der Schalter ohne Grundlage eingeschaltet wird; Weitergabe der Adresse eines Zugangs. [Bewertung der Organisation] |
 
 ### Einwurf nur verschlüsselt
@@ -794,8 +812,14 @@ der abgerufenen Veranstaltungen gibt es in der App nicht.
 
 ### Am ELW
 
-Meldet sich die Instanz für die Organisation bei einem Hub, nimmt sie keine Fremdsysteme an. Die
-Seite nennt dann den Hub; Anbindungen und Einwurf-Zugänge werden dort angelegt. Bestehende
+Meldet sich die Instanz für die Organisation bei einem Hub, nimmt sie keine Fremdsysteme an, mit
+einer Ausnahme: eine Anbindung, die nur „Meldungen einreichen“ trägt, legt das ELW selbst an,
+nimmt sie an und gibt sie frei, aber nur für einen Einsatz, den es selbst führt; so erreicht ein
+Gateway am ELW den Meldungseingang. Mit einem weiteren Recht bleibt eine Anbindung dort
+abgelehnt, auch eine vor der Kopplung angelegte. Die
+Seite nennt dann den Hub; Anbindungen und Einwurf-Zugänge werden dort angelegt. „Anbindung
+anlegen“ bietet am ELW nur das Recht „Meldungen einreichen“ an, die übrigen Rechte sind mit dem
+Grund gesperrt; „Neuer Code“ gibt es dort nur für eine Anbindung, die allein dieses Recht trägt. Bestehende
 Anbindungen bleiben stehen und gelten wieder, sobald die Kopplung mit dem Hub endet; solange nennt
 ihre Zeile keinen Einsatz. Eine Freigabe aus der Zeit davor ruht (siehe
 [Externe Lagemonitore](externe-lagemonitore.md)). Bestehende Einwurf-Zugänge lassen sich weiter
