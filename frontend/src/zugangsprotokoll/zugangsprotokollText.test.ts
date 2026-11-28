@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aenderungText,
   AKTION_TEXT,
   ANMELDEWEG_TEXT,
   anmeldewegText,
@@ -241,5 +242,19 @@ describe('Fristen der Org (LLH-2140)', () => {
   it('gibt ohne Tage nichts zurück (andere Aktionen, alte Einträge)', () => {
     expect(fristText({})).toBeUndefined();
     expect(fristText({ fingerabdruck: 'AB' })).toBeUndefined();
+  });
+});
+
+describe('aenderungText (LLH-2161)', () => {
+  it('nennt am Spiegel Fristwechsel und Gegenstelle zusammen', () => {
+    expect(aenderungText({ tage_vorher: 3650, tage: 365, fremde_org: 'DRK KV' })).toBe(
+      '3650 → 365 Tage · Org dort: DRK KV',
+    );
+  });
+
+  it('zeigt eine Frist von Hand oder eine Gegenstelle allein', () => {
+    expect(aenderungText({ tage: 30 })).toBe('keine → 30 Tage');
+    expect(aenderungText({ fremde_org: 'DRK KV' })).toBe('Org dort: DRK KV');
+    expect(aenderungText({})).toBeUndefined();
   });
 });

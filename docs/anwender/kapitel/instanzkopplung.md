@@ -423,6 +423,8 @@ Organisation; die Sprechgruppen eines Einsatzes bleiben in ihrem Einsatz. Was vo
 die Anzeige- und Einsatz-Vorgaben der Organisation. Was am ELW angelegt wird, etwa ein
 geliehenes Fahrzeug oder ein Spontanhelfer, gilt sofort, trägt „nur hier“ und erscheint nicht
 am Hub. Änderungen am Hub kommen mit der nächsten Meldung, also binnen einer Minute.
+Ändert der Hub dabei eine Frist der Aufbewahrung oder einen Ortungsschalter, steht das am ELW im
+[Zugangsprotokoll](zugangsprotokoll.md), mit dem Hub als Urheber.
 
 Beim ersten Abgleich führt der ELW Gleiches zusammen: ein Fahrzeug mit demselben Funkrufnamen,
 Personal mit derselben Personalnummer, Material mit derselben Bestandsnummer, Kataloge und
