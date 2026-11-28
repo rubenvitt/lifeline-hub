@@ -174,6 +174,11 @@ export function AuftragEmpfaenger({
           name: hinweis ? `${name} · ${hinweis}` : name,
           ariaName: e.snap_anzeige,
           quittiertAt: e.quittiert_at,
+          angenommenAt: e.angenommen_at,
+          abgelehntAt: e.abgelehnt_at,
+          ablehnungsgrund: e.ablehnungsgrund,
+          erledigtAt: e.erledigt_at,
+          rueckmeldung: e.rueckmeldung,
         };
       }),
     [a.empfaenger],

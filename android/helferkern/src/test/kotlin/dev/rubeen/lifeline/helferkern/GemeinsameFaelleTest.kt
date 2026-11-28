@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * QR, Deeplink, Antwortcodes, Takt, Wiederholung und Sendeplan gegen `src-tauri/faelle/helfer.json`;
- * Live-Strom, Ordnung, Mitteilung und Quittungsstand der Aufträge gegen `helfer-auftrag.json`.
+ * Live-Strom, Ordnung, Mitteilung, Quittungsstand und Zeilenschritt der Aufträge gegen `helfer-auftrag.json`.
  */
 class GemeinsameFaelleTest {
     @Serializable
@@ -153,7 +153,14 @@ class GemeinsameFaelleTest {
         val quittungsstand: List<StandFall>,
         val quittungstext: List<TextFall>,
         val erinnerung: Erinnerung,
+        val schritt: List<SchrittFall>,
     )
+
+    @Serializable
+    private class SchrittErwartung(val stand: String, val knoepfe: List<String>)
+
+    @Serializable
+    private class SchrittFall(val beschreibung: String, val auftrag: HelperTask, val erwartet: SchrittErwartung)
 
     @Serializable
     private class Erinnerung(val nach_s: List<Long>, val praefix: String, val faelle: List<ErinnerungFall>)
@@ -279,5 +286,24 @@ class GemeinsameFaelleTest {
             assertEquals(fall.erwartet.eigen, Auftraege.isEigeneQuittung(r, fall.eigener_name), fall.beschreibung)
             assertEquals(fall.erwartet.text, Auftraege.quittungstext(stand, fall.eigener_name, utc), fall.beschreibung)
         }
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von schritt gilt`() {
+        val faelle = auftraege().schritt
+        assertTrue(faelle.size >= 8)
+        for (fall in faelle) {
+            val stand = Auftraege.zeilenstand(fall.auftrag)
+            assertEquals(fall.erwartet.stand, stand.wire, fall.beschreibung)
+            assertEquals(fall.erwartet.knoepfe, Auftraege.knoepfe(stand).map { it.wire }, fall.beschreibung)
+            assertEquals(fall.erwartet.knoepfe, Auftraege.knoepfe(fall.auftrag, fall.auftrag.recipients.first()).map { it.wire }, fall.beschreibung)
+        }
+    }
+
+    /** Jeder Zeilenstand kommt in den Fällen vor. */
+    @Test
+    fun `die Faelle von schritt decken jeden Stand`() {
+        val genannt = auftraege().schritt.map { it.erwartet.stand }.toSet()
+        assertEquals(Zeilenstand.entries.map { it.wire }.toSet(), genannt)
     }
 }

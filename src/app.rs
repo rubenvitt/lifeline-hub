@@ -216,6 +216,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge",
             post(routes::helfer::auftrag_quittieren),
         )
+        // Stufe 3 (LLH-2154): annehmen, ablehnen, erledigt je eigener Zeile.
+        .route(
+            "/api/devices/me/tasks/{aid}/recipients/{empf}/accept",
+            post(routes::helfer::auftrag_annehmen),
+        )
+        .route(
+            "/api/devices/me/tasks/{aid}/recipients/{empf}/decline",
+            post(routes::helfer::auftrag_ablehnen),
+        )
+        .route(
+            "/api/devices/me/tasks/{aid}/recipients/{empf}/done",
+            post(routes::helfer::auftrag_erledigen),
+        )
         .route("/api/auth/oidc/start", get(routes::auth::oidc_start))
         .route("/api/auth/oidc/callback", get(routes::auth::oidc_callback))
         .route(

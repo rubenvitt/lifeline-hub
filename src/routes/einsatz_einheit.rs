@@ -1643,6 +1643,24 @@ pub async fn status_setzen(
             return Err(AppError::Validation("Unbekannter Status".into()));
         }
     }
+    let beleg = handstatus_setzen(&state, einsatz_id, eid, status_id, ctx.benutzer.id).await?;
+    Ok(Json(EinheitStatusAntwort {
+        einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
+        status_ruecknahme: beleg,
+    }))
+}
+
+/// Setzt den Handstatus einer Einheit ohne Fahrzeug (Prüfungen von Einsatz, Einheit und Katalog
+/// beim Aufrufer): System-ETB, Zeitachse, Live-Meldungen und „wieder verfügbar“. Geteilt von
+/// [`status_setzen`] und der Statusfolge der Helfer-App (LLH-2154, `helfer::status_folgt`).
+/// Liefert den Beleg für „Rückgängig“ bei einem echten Wechsel.
+pub(crate) async fn handstatus_setzen(
+    state: &AppState,
+    einsatz_id: i64,
+    eid: i64,
+    status_id: Option<i64>,
+    benutzer_id: i64,
+) -> Result<Option<HandStatusRuecknahmeBeleg>, AppError> {
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();
     let (beruehrt, wieder_verfuegbar, etb_id, beleg) = crate::write_retry!(&state.pool, |conn| {
@@ -1655,7 +1673,7 @@ pub async fn status_setzen(
             einsatz_id,
             eid,
             status_id,
-            Some(ctx.benutzer.id),
+            Some(benutzer_id),
             &jetzt,
         )
         .await?
@@ -1673,7 +1691,7 @@ pub async fn status_setzen(
                 if let Some((_, ereignis, b)) = crate::zeitachse::repo::aus_einheit_handstatus_tx(
                     conn,
                     einsatz_id,
-                    ctx.benutzer.id,
+                    benutzer_id,
                     eid,
                     sid,
                     &jetzt,
@@ -1688,7 +1706,7 @@ pub async fn status_setzen(
                 crate::etb::system_audit_tx(
                     conn,
                     einsatz_id,
-                    ctx.benutzer.id,
+                    benutzer_id,
                     startwert,
                     &format!(
                         "Einheit «{}»: Status «{}» → «{}»",
@@ -1702,32 +1720,29 @@ pub async fn status_setzen(
         }
         Ok((beruehrt, wieder_verfuegbar, etb_id, beleg))
     })?;
-    super::etb_verteilen(&state, einsatz_id, etb_id);
-    sse_einheit(&state, einsatz_id, eid);
+    super::etb_verteilen(state, einsatz_id, etb_id);
+    sse_einheit(state, einsatz_id, eid);
     // Der Fan-out hat die Zeitachse dieser Personen geschrieben; ihre Leser mit nur
     // Personalrecht erreicht `einheit` nicht (LLH-1185).
     for ep_id in &beruehrt.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(state, einsatz_id, *ep_id);
     }
     // Eintreffen oder Entlassung der Einheit hat ihre Schicht berührt (LLH-1128), Alarmierung
     // oder Eintreffen einer geplanten ablösenden Einheit ist ein Hinweis (LLH-1131).
-    super::abloesung::publish_kopplung(&state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
+    super::abloesung::publish_kopplung(state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
         .await;
     // Nur der Handstatus meldet für die Einheit (design.md D11): ihr aus Fahrzeugen abgeleiteter
     // Status meldet nicht noch einmal, das tut schon das Fahrzeug.
     if wieder_verfuegbar {
         super::einsatz_fahrzeug::wieder_verfuegbar_melden(
-            &state,
+            state,
             einsatz_id,
             Bezug::neu(BenachrichtigungBezugTyp::Einheit, eid),
-            ctx.benutzer.id,
+            benutzer_id,
         )
         .await;
     }
-    Ok(Json(EinheitStatusAntwort {
-        einheit: einheit_repo::laden(&state.pool, einsatz_id, eid).await?,
-        status_ruecknahme: beleg,
-    }))
+    Ok(beleg)
 }
 
 /// POST /api/incidents/{id}/units/{eid}/status/undo — „Rückgängig“ nach einem

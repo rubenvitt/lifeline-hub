@@ -17,14 +17,20 @@ enum Verbindungsstand: Equatable, Sendable {
 /// Bildschirmbilder in ios/HelferUITests.
 enum Testzustand: String, CaseIterable, Sendable {
     case start, anmelden, wartet, angemeldet, pausiert, ruht, beendet
-    // Aufträge (Stufe 2, ADR-0111): „Angemeldet“ mit Aufträgen und mit abgelehnten Mitteilungen,
-    // der Auftrag offen, von einem anderen übernommen, aufgehoben und mit gescheiterter Quittung.
+    // Aufträge (Stufe 2, ADR-0111; Schritte LLH-2154): „Angemeldet“ mit Aufträgen und mit
+    // abgelehnten Mitteilungen; der Auftrag neu (mit allen Angaben), angenommen, mit offener
+    // Rückfrage „Ablehnen“ bzw. „Erledigt“, abgelehnt, erledigt, aufgehoben und mit gescheitertem
+    // Schritt.
     case auftraege
     case mitteilungenAus = "mitteilungen-aus"
     case auftragOffen = "auftrag-offen"
-    case auftragUebernommen = "auftrag-uebernommen"
+    case auftragAngenommen = "auftrag-angenommen"
+    case auftragAblehnen = "auftrag-ablehnen"
+    case auftragErledigen = "auftrag-erledigen"
+    case auftragAbgelehnt = "auftrag-abgelehnt"
+    case auftragErledigt = "auftrag-erledigt"
     case auftragAufgehoben = "auftrag-aufgehoben"
-    case quittungFehler = "quittung-fehler"
+    case schrittFehler = "schritt-fehler"
 
     static let argument = "-HelferTestzustand"
 
@@ -34,6 +40,13 @@ enum Testzustand: String, CaseIterable, Sendable {
         else { return nil }
         self.init(rawValue: argumente[stelle + 1])
     }
+}
+
+/// Eine offene Rückfrage (Ablehnen, Erledigt) an einer eigenen Empfängerzeile.
+struct OffeneRueckfrage: Equatable, Sendable {
+    let auftragId: Int64
+    let empfaengerId: Int64
+    let schritt: Zeilenschritt
 }
 
 /// Das Modell der Helfer-App: hält die eine `Anmeldung` (Zustandsautomat im Kern) und führt ihre
@@ -74,13 +87,15 @@ final class HelferModell {
     /// Aufträge der Kopplung, geordnet (`Auftraege.ordnen`); nur im Speicher, nie auf der Platte
     /// (ADR-0111).
     private(set) var auftraege: [HelferAuftrag] = []
-    /// Empfängerzeilen, deren Quittung gerade läuft.
-    private(set) var quittungLaeuft: Set<Int64> = []
-    /// Empfängerzeilen, deren Quittung scheiterte, mit dem Text für die Seite.
-    private(set) var quittungsfehler: [Int64: String] = [:]
-    /// Empfängerzeilen, die diese App erfolgreich quittiert hat und deren Quittung der Server als
-    /// eigene zurückgab (`Auftraege.istEigeneQuittung`); nur für die Haptik der Seite.
-    private(set) var eigeneQuittungen: Set<Int64> = []
+    /// Empfängerzeilen, an denen gerade ein Schritt läuft (LLH-2154).
+    private(set) var schrittLaeuft: [Int64: Zeilenschritt] = [:]
+    /// Empfängerzeilen, deren letzter Schritt scheiterte, mit dem Text für die Seite.
+    private(set) var schrittfehler: [Int64: String] = [:]
+    /// Zählt je Empfängerzeile die angekommenen Schritte; nur für die Haptik der Seite.
+    private(set) var schrittErfolge: [Int64: Int] = [:]
+    /// Die offene Rückfrage vor Ablehnen oder Erledigt, mit dem Text im Feld.
+    var rueckfrage: OffeneRueckfrage?
+    var rueckfrageText = ""
     /// Der geöffnete Auftrag (Detail), auch aus dem Tippen auf eine Mitteilung.
     var geoeffneterAuftrag: Int64?
     /// Mitteilungen abgelehnt: Aufträge kommen nur bei offener App (Hinweis in „Angemeldet“).
@@ -460,55 +475,85 @@ final class HelferModell {
         uebernimm(liste)
     }
 
-    /// „Übernommen“ an einer eigenen Zeile. Ein aufgehobener Auftrag (422) lädt die Liste neu und
-    /// zeigt „aufgehoben“; jeder andere Fehler „Bitte über Funk bestätigen“.
-    func quittiere(_ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger) async {
-        guard stand(auftrag, empfaenger: empfaenger).kannQuittieren else { return }
-        quittungsfehler[empfaenger.id] = nil
-        quittungLaeuft.insert(empfaenger.id)
-        defer { quittungLaeuft.remove(empfaenger.id) }
+    /// Tippen auf einen Knopf einer eigenen Zeile (LLH-2154): Annehmen sendet sofort, Ablehnen und
+    /// Erledigt öffnen erst die Rückfrage (`Zeilenschritt.rueckfrage`). Welche Knöpfe gelten,
+    /// entscheidet der Kern (`Zeilenlage`).
+    func tippe(
+        _ schritt: Zeilenschritt, auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger
+    ) async {
+        let aktuell = lage(auftrag, empfaenger: empfaenger)
+        guard aktuell.kannTippen, aktuell.knoepfe.contains(schritt) else { return }
+        guard schritt.rueckfrage != nil else {
+            await fuehreAus(schritt, auftrag: auftrag, empfaenger: empfaenger, text: nil)
+            return
+        }
+        rueckfrageText = ""
+        rueckfrage = OffeneRueckfrage(
+            auftragId: auftrag.id, empfaengerId: empfaenger.id, schritt: schritt)
+    }
+
+    /// Bestätigen in der Rückfrage. `ziel` und `text` nimmt die Seite beim Tippen mit, weil das
+    /// Schließen der Rückfrage sie sofort leert.
+    func bestaetige(_ ziel: OffeneRueckfrage, text: String) async {
+        if rueckfrage == ziel { rueckfrage = nil }
+        guard let auftrag = auftrag(ziel.auftragId),
+            let zeile = auftrag.recipients.first(where: { $0.id == ziel.empfaengerId })
+        else { return }
+        await fuehreAus(ziel.schritt, auftrag: auftrag, empfaenger: zeile, text: text)
+    }
+
+    /// „Abbrechen“ in der Rückfrage: nichts wird gesendet.
+    func brichRueckfrageAb() {
+        rueckfrage = nil
+        rueckfrageText = ""
+    }
+
+    /// Sendet einen Schritt. Ohne Netz oder bei einem Serverfehler steht „Bitte über Funk
+    /// bestätigen“ an der Zeile, vorgemerkt wird nichts (ADR-0111). Ein 422 (aufgehoben,
+    /// vollzogen, falscher Zustand) lädt die Liste neu und zeigt den Text des Servers, solange die
+    /// Zeile noch Knöpfe hat; 401 beendet die Kopplung.
+    func fuehreAus(
+        _ schritt: Zeilenschritt, auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger,
+        text: String?
+    ) async {
+        let id = empfaenger.id
+        let aktuell = lage(auftrag, empfaenger: empfaenger)
+        guard aktuell.kannTippen, aktuell.knoepfe.contains(schritt) else { return }
+        schrittfehler[id] = nil
+        schrittLaeuft[id] = schritt
+        defer { schrittLaeuft[id] = nil }
         if umgebung == .test {
-            let neu = Beispiel.quittiert(auftrag, empfaenger: empfaenger, von: anzeigename)
-            nachQuittung(neu, empfaenger: empfaenger.id)
+            nachSchritt(Beispiel.nach(schritt, auftrag: auftrag, empfaenger: id, text: text), zeile: id)
             return
         }
         guard let verbindung else {
-            quittungsfehler[empfaenger.id] = AuftragAnzeige.quittungFehlgeschlagen
+            schrittfehler[id] = AuftragAnzeige.schrittFehlgeschlagen
             return
         }
-        let rueckmeldung = await verbindung.quittiere(auftrag: auftrag.id, empfaenger: empfaenger.id)
+        let rueckmeldung = await verbindung.schritt(
+            schritt, auftrag: auftrag.id, empfaenger: id, text: text)
         if rueckmeldung.istErfolg, let neu = Auftraege.auftrag(aus: rueckmeldung.daten) {
-            nachQuittung(neu, empfaenger: empfaenger.id)
+            nachSchritt(neu, zeile: id)
         } else if rueckmeldung.status == 422 {
+            schrittfehler[id] = rueckmeldung.fehlertext ?? AuftragAnzeige.schrittFehlgeschlagen
             await ladeAuftraege()
         } else {
-            quittungsfehler[empfaenger.id] = AuftragAnzeige.quittungFehlgeschlagen
+            schrittfehler[id] = AuftragAnzeige.schrittFehlgeschlagen
             if rueckmeldung.status == 401 { reagiere(auf: rueckmeldung) }
         }
     }
 
-    /// Stand einer Zeile mit dem, was die App gerade tut.
-    func stand(_ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger) -> Quittungsstand {
-        Quittungsstand.aus(
-            auftrag, empfaenger: empfaenger, sendet: quittungLaeuft.contains(empfaenger.id),
-            fehler: quittungsfehler[empfaenger.id])
+    /// Was eine Zeile zeigt: Stand vom Server, Knöpfe, laufender und gescheiterter Schritt.
+    func lage(_ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger) -> Zeilenlage {
+        Zeilenlage(
+            stand: Schrittstand.aus(auftrag, empfaenger: empfaenger),
+            sendet: schrittLaeuft[empfaenger.id], fehler: schrittfehler[empfaenger.id])
     }
 
-    /// Antwort einer angenommenen Quittung: übernehmen; eine eigene (der Kern vergleicht den Namen
-    /// des Servers mit dem eigenen) bekommt die Haptik. War ein anderer schneller, gibt der Server
-    /// dessen Quittung zurück.
-    private func nachQuittung(_ neu: HelferAuftrag, empfaenger id: Int64) {
-        if let zeile = neu.recipients.first(where: { $0.id == id }),
-            Auftraege.istEigeneQuittung(zeile, eigenerName: anzeigename)
-        {
-            eigeneQuittungen.insert(id)
-        }
+    /// Antwort eines angekommenen Schritts: übernehmen, Haptik an der Zeile.
+    private func nachSchritt(_ neu: HelferAuftrag, zeile id: Int64) {
+        schrittErfolge[id, default: 0] += 1
         ersetze(neu)
-    }
-
-    /// „Übernommen um …“ oder „Übernommen von … um …“; eigen oder fremd entscheidet der Kern.
-    func quittungstext(_ empfaenger: HelferAuftrag.Empfaenger, um: Date?, von: String?) -> String {
-        AuftragAnzeige.quittiert(um: um, von: von, eigenerName: anzeigename)
     }
 
     func auftrag(_ id: Int64) -> HelferAuftrag? {
@@ -567,7 +612,17 @@ final class HelferModell {
     private func uebernimm(_ liste: [HelferAuftrag]) {
         auftraege = Auftraege.ordnen(liste)
         let zeilen = Set(auftraege.flatMap { $0.recipients.map(\.id) })
-        quittungsfehler = quittungsfehler.filter { zeilen.contains($0.key) }
+        schrittfehler = schrittfehler.filter { zeilen.contains($0.key) }
+        // Gilt der Schritt der offenen Rückfrage nicht mehr (aufgehoben, anderswo erledigt), geht
+        // sie zu.
+        if let offen = rueckfrage {
+            let gilt = auftraege.first { $0.id == offen.auftragId }.flatMap { a in
+                a.recipients.first { $0.id == offen.empfaengerId }.map {
+                    Schrittstand.aus(a, empfaenger: $0).knoepfe.contains(offen.schritt)
+                }
+            }
+            if gilt != true { brichRueckfrageAb() }
+        }
     }
 
     private func ersetze(_ neu: HelferAuftrag) {
@@ -576,9 +631,11 @@ final class HelferModell {
 
     private func vergissAuftraege() {
         auftraege = []
-        quittungLaeuft = []
-        quittungsfehler = [:]
-        eigeneQuittungen = []
+        schrittLaeuft = [:]
+        schrittfehler = [:]
+        schrittErfolge = [:]
+        rueckfrage = nil
+        rueckfrageText = ""
         geoeffneterAuftrag = nil
         wartenderTipp = nil
     }
@@ -753,7 +810,8 @@ final class HelferModell {
             zielliste = Beispiel.zielliste
             gewaehltesZiel = Beispiel.zielliste.targets.first
         case .wartet, .angemeldet, .pausiert, .ruht, .beendet, .auftraege, .mitteilungenAus,
-            .auftragOffen, .auftragUebernommen, .auftragAufgehoben, .quittungFehler:
+            .auftragOffen, .auftragAngenommen, .auftragAblehnen, .auftragErledigen,
+            .auftragAbgelehnt, .auftragErledigt, .auftragAufgehoben, .schrittFehler:
             anmeldung.verarbeite(.gescannt(einladung))
             self.einladung = einladung
             zielliste = Beispiel.zielliste
@@ -786,25 +844,38 @@ final class HelferModell {
     }
 
     private func zeigeAuftraege(_ testzustand: Testzustand) {
+        func oeffne(_ id: Int64) {
+            uebernimm(Beispiel.auftraege)
+            geoeffneterAuftrag = id
+        }
+        func frage(_ schritt: Zeilenschritt, _ id: Int64) {
+            oeffne(id)
+            guard let zeile = auftrag(id)?.recipients.first else { return }
+            rueckfrage = OffeneRueckfrage(auftragId: id, empfaengerId: zeile.id, schritt: schritt)
+        }
         switch testzustand {
         case .auftraege:
             uebernimm(Beispiel.auftraege)
         case .mitteilungenAus:
             mitteilungenAus = true
         case .auftragOffen:
-            uebernimm(Beispiel.auftraege)
-            geoeffneterAuftrag = Beispiel.offenerAuftrag
-        case .auftragUebernommen:
-            uebernimm(Beispiel.auftraege)
-            geoeffneterAuftrag = Beispiel.uebernommenerAuftrag
+            oeffne(Beispiel.offenerAuftrag)
+        case .auftragAngenommen:
+            oeffne(Beispiel.angenommenerAuftrag)
+        case .auftragAblehnen:
+            frage(.ablehnen, Beispiel.offenerAuftrag)
+        case .auftragErledigen:
+            frage(.erledigt, Beispiel.angenommenerAuftrag)
+        case .auftragAbgelehnt:
+            oeffne(Beispiel.abgelehnterAuftrag)
+        case .auftragErledigt:
+            oeffne(Beispiel.erledigterAuftrag)
         case .auftragAufgehoben:
-            uebernimm(Beispiel.auftraege)
-            geoeffneterAuftrag = Beispiel.aufgehobenerAuftrag
-        case .quittungFehler:
-            uebernimm(Beispiel.auftraege)
-            geoeffneterAuftrag = Beispiel.offenerAuftrag
+            oeffne(Beispiel.aufgehobenerAuftrag)
+        case .schrittFehler:
+            oeffne(Beispiel.offenerAuftrag)
             if let zeile = auftrag(Beispiel.offenerAuftrag)?.recipients.first {
-                quittungsfehler[zeile.id] = AuftragAnzeige.quittungFehlgeschlagen
+                schrittfehler[zeile.id] = AuftragAnzeige.schrittFehlgeschlagen
             }
         case .start, .anmelden, .wartet, .angemeldet, .pausiert, .ruht, .beendet:
             break
@@ -841,28 +912,53 @@ enum Beispiel {
     }
 
     static let offenerAuftrag: Int64 = 7
-    static let uebernommenerAuftrag: Int64 = 6
+    static let angenommenerAuftrag: Int64 = 8
+    static let erledigterAuftrag: Int64 = 6
+    static let abgelehnterAuftrag: Int64 = 4
     static let aufgehobenerAuftrag: Int64 = 5
 
-    /// Drei Aufträge: offen (sofort, an die Einheit und an dich), von einem anderen übernommen,
-    /// aufgehoben.
+    /// Fünf Aufträge an San-Trupp 2: neu mit allen Angaben (sofort), angenommen, erledigt,
+    /// abgelehnt mit Grund, aufgehoben. Zeiten in UTC wie vom Server.
     static let auftraege: [HelferAuftrag] = [
         HelferAuftrag(
-            id: 7, number: 3, text: "Verletzte Person am Zelt 3, bitte Erstversorgung übernehmen",
-            location: "Zelt 3, Festplatz Nord", locationLat: 50.11, locationLon: 8.68,
-            priority: "sofort", deadlineAt: "2026-11-25 13:45:00",
-            issuedAt: "2026-11-25 13:32:00",
+            id: 7, number: 5, text: "Verletzte Person am Bereitstellungsraum Nord versorgen",
+            situation: "Person gestürzt, ansprechbar, blutende Platzwunde am Kopf",
+            intent: "Erstversorgung, dann Übergabe an den Rettungsdienst",
+            location: "Bereitstellungsraum Nord, Zufahrt B", locationLat: 50.1109,
+            locationLon: 8.6821, route: "Über Tor 2, dann links am Sanitätszelt vorbei",
+            time: "Sofort", means: "Sanitätsrucksack, Trage",
+            communication: "Kanal 31, ELW über Rotkreuz Musterstadt 10/1",
+            safety: "Fahrzeugverkehr an der Zufahrt, Warnweste tragen", priority: "sofort",
+            deadlineAt: "2026-11-25 13:45:00", issuedAt: "2026-11-25 13:32:00",
+            recipients: [.init(id: 101, kind: "unit", label: "San-Trupp 2")]),
+        HelferAuftrag(
+            id: 8, number: 4, text: "Getränke zur Ausgabestelle Ost bringen",
+            location: "Ausgabestelle Ost", means: "Bollerwagen, zwei Kisten Wasser",
+            priority: "dringend", issuedAt: "2026-11-25 13:20:00", execution: "in_progress",
             recipients: [
-                .init(id: 101, kind: "unit", label: "San-Trupp 2"),
-                .init(id: 102, kind: "person", label: "Max Mustermann"),
+                .init(
+                    id: 103, kind: "unit", label: "San-Trupp 2",
+                    acknowledgedAt: "2026-11-25 13:22:00", acknowledgedBy: "Max M., San-Trupp 2",
+                    acceptedAt: "2026-11-25 13:22:00")
             ]),
         HelferAuftrag(
-            id: 6, number: 2, text: "Getränke zur Ausgabestelle Ost bringen",
-            location: "Ausgabestelle Ost", priority: "normal", issuedAt: "2026-11-25 13:05:00",
+            id: 6, number: 3, text: "Sanitätsrucksack am Zelt 3 auffüllen",
+            location: "Zelt 3, Festplatz Nord", issuedAt: "2026-11-25 13:05:00",
+            execution: "done",
             recipients: [
                 .init(
                     id: 99, kind: "unit", label: "San-Trupp 2",
-                    acknowledgedAt: "2026-11-25 13:07:00", acknowledgedBy: "Lisa K.")
+                    acknowledgedAt: "2026-11-25 13:06:00", acceptedAt: "2026-11-25 13:06:00",
+                    doneAt: "2026-11-25 13:15:00", report: "Aufgefüllt, Verbandmaterial knapp")
+            ]),
+        HelferAuftrag(
+            id: 4, number: 2, text: "Streife über den Festplatz Süd",
+            location: "Festplatz Süd", issuedAt: "2026-11-25 12:50:00",
+            recipients: [
+                .init(
+                    id: 97, kind: "unit", label: "San-Trupp 2",
+                    acknowledgedAt: "2026-11-25 12:52:00", declinedAt: "2026-11-25 12:52:00",
+                    declineReason: "Trupp gebunden, Patient in Versorgung")
             ]),
         HelferAuftrag(
             id: 5, number: 1, text: "Absperrung Parkplatz West besetzen", priority: "dringend",
@@ -870,25 +966,52 @@ enum Beispiel {
             recipients: [.init(id: 98, kind: "unit", label: "San-Trupp 2")]),
     ]
 
-    /// Der Auftrag nach einer Quittung im Testzustand, wie der Server ihn zurückgäbe.
-    static func quittiert(
-        _ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger, von: String
+    /// Der Auftrag nach einem Schritt im Testzustand, ungefähr wie der Server ihn zurückgäbe:
+    /// Annehmen und Ablehnen quittieren mit, die erste Annahme setzt „in Bearbeitung“, die letzte
+    /// offene erledigte Zeile den Auftrag auf erledigt; eine leere Rückmeldung wird „Erledigt“.
+    static func nach(
+        _ schritt: Zeilenschritt, auftrag a: HelferAuftrag, empfaenger id: Int64, text: String?
     ) -> HelferAuftrag {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.timeZone = TimeZone(identifier: "UTC")
         format.dateFormat = "yyyy-MM-dd HH:mm:ss"
         let jetzt = format.string(from: Date())
+        let text = schritt.meldung(text)?.text
+        let zeilen = a.recipients.map { z -> HelferAuftrag.Empfaenger in
+            guard z.id == id else { return z }
+            let quittiert = z.acknowledgedAt ?? jetzt
+            switch schritt {
+            case .annehmen:
+                return .init(
+                    id: z.id, kind: z.kind, label: z.label, acknowledgedAt: quittiert,
+                    acknowledgedBy: z.acknowledgedBy, acceptedAt: jetzt)
+            case .ablehnen:
+                return .init(
+                    id: z.id, kind: z.kind, label: z.label, acknowledgedAt: quittiert,
+                    acknowledgedBy: z.acknowledgedBy, declinedAt: jetzt, declineReason: text)
+            case .erledigt:
+                return .init(
+                    id: z.id, kind: z.kind, label: z.label, acknowledgedAt: quittiert,
+                    acknowledgedBy: z.acknowledgedBy, acceptedAt: z.acceptedAt, doneAt: jetzt,
+                    report: text ?? "Erledigt")
+            }
+        }
+        var vollzug = a.execution
+        if schritt == .annehmen, vollzug == Vollzug.offen.rawValue {
+            vollzug = Vollzug.inArbeit.rawValue
+        }
+        if schritt == .erledigt,
+            zeilen.allSatisfy({ $0.doneAt != nil || $0.declinedAt != nil })
+        {
+            vollzug = Vollzug.erledigt.rawValue
+        }
         return HelferAuftrag(
-            id: auftrag.id, number: auftrag.number, text: auftrag.text, location: auftrag.location,
-            locationLat: auftrag.locationLat, locationLon: auftrag.locationLon,
-            priority: auftrag.priority, deadlineAt: auftrag.deadlineAt, issuedAt: auftrag.issuedAt,
-            cancelledAt: auftrag.cancelledAt,
-            recipients: auftrag.recipients.map { zeile in
-                guard zeile.id == empfaenger.id else { return zeile }
-                return HelferAuftrag.Empfaenger(
-                    id: zeile.id, kind: zeile.kind, label: zeile.label, acknowledgedAt: jetzt,
-                    acknowledgedBy: von)
-            })
+            id: a.id, number: a.number, text: a.text, situation: a.situation, intent: a.intent,
+            location: a.location, locationLat: a.locationLat, locationLon: a.locationLon,
+            route: a.route, time: a.time, means: a.means, communication: a.communication,
+            safety: a.safety, priority: a.priority, deadlineAt: a.deadlineAt,
+            issuedAt: a.issuedAt, cancelledAt: a.cancelledAt, execution: vollzug,
+            recipients: zeilen)
     }
 }

@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Aufträge an die Helfer-App (ADR-0111) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie push-nutzlast.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). sse: Rohtext des Live-Stroms und die Ereignisse, die ein Leser daraus macht (ein Rahmen endet mit einer Leerzeile; nur event helfer_auftrag mit data {task_id} ist ein Auftrag, heartbeat ein Lebenszeichen, alles andere unbekannt; Kommentar- und retry-Rahmen ohne event erzeugen nichts). ordnung: Liste aus GET /api/devices/me/tasks → Reihenfolge der IDs. mitteilung: ob ein Auftrag eine Mitteilung bekommt (offen, nicht aufgehoben, noch nicht gemeldet, issued_at höchstens 10 Minuten vor jetzt; Zeiten UTC). quittungsstand: Stand einer Empfängerzeile (erste Zeile des Auftrags). quittungstext: ob eine quittierte Empfängerzeile die eigene ist (acknowledged_by leer oder gleich dem eigenen Anzeigenamen, beide ohne Rand verglichen) und der Text dazu in UTC; offen: nicht eigen, kein Text. erinnerung (LLH-2157): solange ein Auftrag offen ist, erinnert der Pager nach_s Sekunden nach issued_at erneut (Stufe 1, 2, …; Server per iOS-Push mit w = Stufe im Klartext, Android im Dienst); eine Stufe kommt nur einmal (gemeldete_stufe), erwartet ist die neue Stufe oder null; der Titel einer Erinnerung ist praefix + Titel.",
+  "zweck": "Gemeinsame Fälle der Aufträge an die Helfer-App (ADR-0111) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie push-nutzlast.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). sse: Rohtext des Live-Stroms und die Ereignisse, die ein Leser daraus macht (ein Rahmen endet mit einer Leerzeile; nur event helfer_auftrag mit data {task_id} ist ein Auftrag, heartbeat ein Lebenszeichen, alles andere unbekannt; Kommentar- und retry-Rahmen ohne event erzeugen nichts). ordnung: Liste aus GET /api/devices/me/tasks → Reihenfolge der IDs. mitteilung: ob ein Auftrag eine Mitteilung bekommt (offen, nicht aufgehoben, noch nicht gemeldet, issued_at höchstens 10 Minuten vor jetzt; Zeiten UTC). quittungsstand: Stand einer Empfängerzeile (erste Zeile des Auftrags). quittungstext: ob eine quittierte Empfängerzeile die eigene ist (acknowledged_by leer oder gleich dem eigenen Anzeigenamen, beide ohne Rand verglichen) und der Text dazu in UTC; offen: nicht eigen, kein Text. erinnerung (LLH-2157): solange ein Auftrag offen ist, erinnert der Pager nach_s Sekunden nach issued_at erneut (Stufe 1, 2, …; Server per iOS-Push mit w = Stufe im Klartext, Android im Dienst); eine Stufe kommt nur einmal (gemeldete_stufe), erwartet ist die neue Stufe oder null; der Titel einer Erinnerung ist praefix + Titel. schritt (LLH-2154): Stand der eigenen Zeile (erste Zeile des Auftrags) und die Knöpfe dazu. stand: neu (nicht quittiert), quittiert (nur quittiert, älterer Weg), angenommen, abgelehnt, erledigt; aufgehoben schlägt jeden anderen, auftrag_erledigt (execution done oder approved, eigene Zeile nicht erledigt und nicht abgelehnt) folgt danach. knoepfe: neu und quittiert → annehmen, ablehnen; angenommen → erledigt; sonst keine. Die Reihenfolge der Liste (ordnung) stellt angenommene und nur quittierte Aufträge direkt hinter die offenen.",
   "nutzlast": [
     {
       "beschreibung": "Auftrag an eine Einheit",
@@ -188,6 +188,335 @@
         2,
         5,
         3
+      ]
+    },
+    {
+      "beschreibung": "offen vor angenommen vor übrigen vor aufgehoben, je neueste zuerst (LLH-2154)",
+      "auftraege": [
+        {
+          "id": 1,
+          "number": 1,
+          "text": "Auftrag 1",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:00:00",
+          "cancelled_at": null,
+          "execution": "open",
+          "recipients": [
+            {
+              "id": 101,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 10:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": null,
+              "declined_at": "2026-11-25 10:01:30",
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "number": 2,
+          "text": "Auftrag 2",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:05:00",
+          "cancelled_at": null,
+          "execution": "in_progress",
+          "recipients": [
+            {
+              "id": 102,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 10:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": "2026-11-25 10:01:00",
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "number": 3,
+          "text": "Auftrag 3",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:10:00",
+          "cancelled_at": null,
+          "execution": "open",
+          "recipients": [
+            {
+              "id": 103,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": null,
+              "acknowledged_by": null,
+              "accepted_at": null,
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "number": 4,
+          "text": "Auftrag 4",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:15:00",
+          "cancelled_at": null,
+          "execution": "done",
+          "recipients": [
+            {
+              "id": 104,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 10:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": "2026-11-25 10:01:00",
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": "2026-11-25 10:20:00",
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "number": 5,
+          "text": "Auftrag 5",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:20:00",
+          "cancelled_at": null,
+          "execution": "in_progress",
+          "recipients": [
+            {
+              "id": 105,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 10:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": "2026-11-25 10:01:00",
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "number": 6,
+          "text": "Auftrag 6",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:25:00",
+          "cancelled_at": "2026-11-25 10:26:00",
+          "execution": "open",
+          "recipients": [
+            {
+              "id": 106,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": null,
+              "acknowledged_by": null,
+              "accepted_at": null,
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        }
+      ],
+      "erwartet": [
+        3,
+        5,
+        2,
+        4,
+        1,
+        6
+      ]
+    },
+    {
+      "beschreibung": "nur quittiert (älterer Weg) steht bei den angenommenen, je neueste zuerst (LLH-2154)",
+      "auftraege": [
+        {
+          "id": 9,
+          "number": 9,
+          "text": "Auftrag 9",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 11:00:00",
+          "cancelled_at": null,
+          "execution": "done",
+          "recipients": [
+            {
+              "id": 109,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 11:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": "2026-11-25 11:01:00",
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": "2026-11-25 11:20:00",
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "number": 8,
+          "text": "Auftrag 8",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 09:00:00",
+          "cancelled_at": null,
+          "execution": "in_progress",
+          "recipients": [
+            {
+              "id": 108,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 09:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": "2026-11-25 09:01:00",
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "number": 7,
+          "text": "Auftrag 7",
+          "situation": null,
+          "intent": null,
+          "location": null,
+          "location_lat": null,
+          "location_lon": null,
+          "route": null,
+          "time": null,
+          "means": null,
+          "communication": null,
+          "safety": null,
+          "priority": "normal",
+          "deadline_at": null,
+          "issued_at": "2026-11-25 10:00:00",
+          "cancelled_at": null,
+          "execution": "open",
+          "recipients": [
+            {
+              "id": 107,
+              "kind": "unit",
+              "label": "San-Trupp 2",
+              "acknowledged_at": "2026-11-25 10:01:00",
+              "acknowledged_by": "Max M.",
+              "accepted_at": null,
+              "declined_at": null,
+              "decline_reason": null,
+              "done_at": null,
+              "report": null
+            }
+          ]
+        }
+      ],
+      "erwartet": [
+        7,
+        8,
+        9
       ]
     }
   ],
@@ -758,5 +1087,343 @@
         "erwartet": null
       }
     ]
-  }
+  },
+  "schritt": [
+    {
+      "beschreibung": "neu",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "neu",
+        "knoepfe": [
+          "annehmen",
+          "ablehnen"
+        ]
+      }
+    },
+    {
+      "beschreibung": "nur quittiert (älterer Weg)",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "quittiert",
+        "knoepfe": [
+          "annehmen",
+          "ablehnen"
+        ]
+      }
+    },
+    {
+      "beschreibung": "angenommen",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "in_progress",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": "2026-11-25 10:01:00",
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "angenommen",
+        "knoepfe": [
+          "erledigt"
+        ]
+      }
+    },
+    {
+      "beschreibung": "abgelehnt mit Grund",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": null,
+            "declined_at": "2026-11-25 10:02:00",
+            "decline_reason": "Kein Material",
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "abgelehnt",
+        "knoepfe": []
+      }
+    },
+    {
+      "beschreibung": "erledigt",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "done",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": "2026-11-25 10:01:00",
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": "2026-11-25 10:30:00",
+            "report": "Person an UHS übergeben"
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "erledigt",
+        "knoepfe": []
+      }
+    },
+    {
+      "beschreibung": "von der Leitung erledigt, eigene Zeile angenommen",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "done",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": "2026-11-25 10:01:00",
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "auftrag_erledigt",
+        "knoepfe": []
+      }
+    },
+    {
+      "beschreibung": "abgenommen, eigene Zeile neu",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "approved",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "auftrag_erledigt",
+        "knoepfe": []
+      }
+    },
+    {
+      "beschreibung": "aufgehoben schlägt angenommen",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": "2026-11-25 10:05:00",
+        "execution": "in_progress",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": "2026-11-25 10:01:00",
+            "acknowledged_by": "Max M.",
+            "accepted_at": "2026-11-25 10:01:00",
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "stand": "aufgehoben",
+        "knoepfe": []
+      }
+    }
+  ]
 }

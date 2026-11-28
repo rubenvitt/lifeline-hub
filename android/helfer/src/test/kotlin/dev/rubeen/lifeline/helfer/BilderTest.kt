@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.rubeen.lifeline.helferkern.Testzustand
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +21,7 @@ import org.robolectric.annotation.GraphicsMode
  * Bildlauf der Helfer-App: jede Seite über ihren Testzustand, ohne Netz, Ablage und Ortung, hell
  * und dunkel, als Bild nach `android/helfer/build/bilder/<zustand>-<modus>.png` (Bilder der Änderung).
  */
+@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -37,12 +40,25 @@ class BilderTest(private val zustand: Testzustand, private val modus: Modus) {
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(Testzustand.EXTRA, zustand.wert)
         ActivityScenario.launch<MainActivity>(intent).use {
-            compose.waitForIdle()
-            compose.onRoot().captureRoboImage("build/bilder/${zustand.wert}-${modus.kennung}.png")
+            val datei = "build/bilder/${zustand.wert}-${modus.kennung}.png"
+            if (zustand in MIT_RUECKFRAGE) {
+                // Die Rückfrage liegt in einem eigenen Fenster über der Seite; das Bild nimmt alle
+                // Fenster auf. Mit Dialog über der randlosen Activity wird Compose unter Robolectric
+                // nie „idle“ (in AuftragSeiteTest ohne Activity schon), daher die Uhr von Hand.
+                compose.mainClock.autoAdvance = false
+                compose.mainClock.advanceTimeBy(2_000)
+                captureScreenRoboImage(datei)
+            } else {
+                compose.waitForIdle()
+                compose.onRoot().captureRoboImage(datei)
+            }
         }
     }
 
     companion object {
+        /** Zustände mit offener Rückfrage (Dialog, LLH-2154). */
+        private val MIT_RUECKFRAGE = setOf(Testzustand.AUFTRAG_ABLEHNEN, Testzustand.AUFTRAG_ERLEDIGEN)
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun faelle(): List<Array<Any>> = Testzustand.entries.flatMap { zustand -> Modus.entries.map { arrayOf(zustand, it) } }

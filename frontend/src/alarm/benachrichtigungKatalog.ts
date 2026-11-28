@@ -87,6 +87,12 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     einstellbar: true,
   },
   auftrag_erledigt: { name: 'Auftrag erledigt', stufe: 'hinweis', org: false, einstellbar: true },
+  auftrag_abgelehnt: {
+    name: 'Auftrag abgelehnt',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
   befehl: { name: 'Neuer Befehl', stufe: 'hinweis', org: false, einstellbar: true },
   lagebericht: { name: 'Neuer Lagebericht', stufe: 'hinweis', org: false, einstellbar: true },
   // Eine Art für den Eingang einer Meldung und die Übernahme in die Lage (LLH-1062, Bezug

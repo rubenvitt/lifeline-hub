@@ -7,6 +7,7 @@
 //! - [`bestaetigung`]: Bestätigen durch die Leitung, Ziel, Person und Ortungsgerät.
 //! - [`position`]: Position senden und pausieren.
 //! - [`ende`]: die Personenposition endet mit der Kopplung, auf jedem Weg.
+//! - [`status_folgt`]: der Status folgt Annahme und Erledigt eines Auftrags (LLH-2154).
 //! - Die Helfer-Kopplung ist eine Zeile in `geraet_kopplung` mit `ansicht = 'helfer'`
 //!   (Migration 0377); [`liste`] zeigt sie der Leitung.
 
@@ -18,6 +19,7 @@ pub mod ende;
 pub mod pager;
 pub mod position;
 pub mod push;
+pub mod status_folgt;
 
 use crate::error::AppError;
 use crate::wire_enum::wire_enum;

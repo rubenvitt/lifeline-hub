@@ -1,5 +1,6 @@
 import { Button, Flex, Popconfirm, Space, Typography, theme } from 'antd';
 import { useMemo } from 'react';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
@@ -13,6 +14,10 @@ import type { ZeilenGrund } from '../components/useZeilenFehler';
  * Der Unterschied liegt in `rueckfrage`: Der Auftrag hat keinen Rückweg und fragt deshalb vor dem
  * Quittieren; der Befehl hat einen (`…/zuruecknehmen`) und quittiert mit einem Klick, der
  * Rückgängig-Hinweis kommt vom Aufrufer (LFH-343, `frontend/AGENTS.md`, „Rückwege und Fehler“).
+ *
+ * Den Zeilenstand aus der Helfer-App (LLH-2154: angenommen, abgelehnt, erledigt) trägt der Chip
+ * mit Uhrzeit; Grund und Rückmeldung stehen darunter. Abgelehnte stehen vorn, damit die Grenze der
+ * Chips sie nie verdeckt: sie verlangen von der Leitung eine neue Vergabe.
  */
 
 const { Text } = Typography;
@@ -40,6 +45,25 @@ export interface QuittungsZeile {
   /** Name im zugänglichen Namen des Knopfs: „Empfang für <ariaName> quittieren“. */
   ariaName: string;
   quittiertAt?: string | null;
+  /** Zeilenstand aus der Helfer-App (LLH-2154); ohne: nur die Quittung. */
+  angenommenAt?: string | null;
+  abgelehntAt?: string | null;
+  ablehnungsgrund?: string | null;
+  erledigtAt?: string | null;
+  rueckmeldung?: string | null;
+}
+
+type Zeilenstand =
+  | { wort: 'abgelehnt'; at: string; text?: string | null }
+  | { wort: 'erledigt'; at: string; text?: string | null }
+  | { wort: 'angenommen'; at: string; text?: undefined };
+
+/** Der weiteste Schritt der Zeile; abgelehnt und erledigt schließen sich aus. */
+function zeilenstand(e: QuittungsZeile): Zeilenstand | null {
+  if (e.abgelehntAt) return { wort: 'abgelehnt', at: e.abgelehntAt, text: e.ablehnungsgrund };
+  if (e.erledigtAt) return { wort: 'erledigt', at: e.erledigtAt, text: e.rueckmeldung };
+  if (e.angenommenAt) return { wort: 'angenommen', at: e.angenommenAt };
+  return null;
 }
 
 export interface EmpfaengerQuittungProps {
@@ -76,6 +100,7 @@ export default function EmpfaengerQuittung({
   stand,
 }: EmpfaengerQuittungProps) {
   const { token } = theme.useToken();
+  const { uhrzeit } = useAnzeigeKonventionen();
   // Der Statuschip zeigt nur QUITTIERTE Empfänger; offene stehen in der Zeile „Quittung offen:".
   // Die Zeile hängt NICHT am Schreibrecht, nur ihr Knopf — sonst verlöre ein Beobachter den Namen
   // des offenen Empfängers.
@@ -85,7 +110,9 @@ export default function EmpfaengerQuittung({
   const ziel = isLocked ? pendingId : null;
   const [quittierte, offene] = useMemo(
     () => [
-      zeilen.filter((e) => e.quittiertAt && e.id !== ziel),
+      zeilen
+        .filter((e) => e.quittiertAt && e.id !== ziel)
+        .sort((x, y) => Number(!!y.abgelehntAt) - Number(!!x.abgelehntAt)),
       zeilen.filter((e) => !e.quittiertAt || e.id === ziel),
     ],
     [zeilen, ziel],
@@ -94,6 +121,10 @@ export default function EmpfaengerQuittung({
   // Arbeit und steht immer da. Schnitte sie die ganze Liste, verlöre ein offener Empfänger seinen
   // Knopf.
   const sichtbareQuittierte = quittierte.slice(0, QUITTIERT_CHIP_GRENZE);
+  const texte = quittierte.flatMap((e) => {
+    const st = zeilenstand(e);
+    return st?.text ? [{ id: e.id, name: e.name, st }] : [];
+  });
   const restQuittierte = quittierte.length - sichtbareQuittierte.length;
   const quittiere = (id: number) => {
     if (!isLocked) onQuittieren?.(id);
@@ -107,9 +138,18 @@ export default function EmpfaengerQuittung({
           quittiert={stand?.quittiert ?? zeilen.filter((e) => e.quittiertAt).length}
         />
         <Space size={token.marginXS} wrap>
-          {sichtbareQuittierte.map((e) => (
-            <Status groesse="klein" key={e.id} ton="normal" wort={`${e.name} ✓`} />
-          ))}
+          {sichtbareQuittierte.map((e) => {
+            const st = zeilenstand(e);
+            if (!st) return <Status groesse="klein" key={e.id} ton="normal" wort={`${e.name} ✓`} />;
+            return (
+              <Status
+                groesse="klein"
+                key={e.id}
+                ton={st.wort === 'abgelehnt' ? 'achtung' : 'normal'}
+                wort={`${e.name} · ${st.wort} ${uhrzeit(st.at)}${st.wort === 'erledigt' ? ' ✓' : ''}`}
+              />
+            );
+          })}
           {/* „+n" zählt nur verborgene QUITTIERTE — das ✓ sagt es ohne Farbe (WCAG 1.4.1). */}
           {restQuittierte > 0 && (
             <Textstufe stufe="textKlein" ton="gedaempft">
@@ -118,6 +158,16 @@ export default function EmpfaengerQuittung({
           )}
         </Space>
       </Flex>
+
+      {texte.length > 0 && (
+        <Space orientation="vertical" size={0} style={{ marginBottom: token.marginSM }}>
+          {texte.map(({ id, name, st }) => (
+            <Textstufe key={id} stufe="textKlein">
+              {`${name} ${st.wort === 'abgelehnt' ? 'Grund' : 'Rückmeldung'}: ${st.text}`}
+            </Textstufe>
+          ))}
+        </Space>
+      )}
 
       {/* Quittungs-Aktionen in EIGENER Zeile, nicht als antippbarer Chip: derselbe Chip trägt auch den
          reinen Statuszustand, die Bedienbarkeit hinge sonst allein an der Farbe. Wer für WEN

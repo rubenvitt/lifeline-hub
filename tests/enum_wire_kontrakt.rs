@@ -1868,6 +1868,7 @@ fn benachrichtigung_wire() {
         AuftragErteilt => "auftrag_erteilt",
         AuftragQuittiert => "auftrag_quittiert",
         AuftragErledigt => "auftrag_erledigt",
+        AuftragAbgelehnt => "auftrag_abgelehnt",
         Befehl => "befehl",
         Lagebericht => "lagebericht",
         Meldung => "meldung",

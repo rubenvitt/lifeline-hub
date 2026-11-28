@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0364_benachrichtigung_adapter.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0393_benachrichtigung_auftrag_abgelehnt.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -79,6 +79,9 @@ wire_enum! {
         AuftragErteilt => "auftrag_erteilt",
         AuftragQuittiert => "auftrag_quittiert",
         AuftragErledigt => "auftrag_erledigt",
+        /// Ein Empfänger hat den Auftrag abgelehnt (LLH-2154, Helfer-App): an den Auftraggeber,
+        /// Bezug ist die Empfängerzeile.
+        AuftragAbgelehnt => "auftrag_abgelehnt",
         Befehl => "befehl",
         Lagebericht => "lagebericht",
         Meldung => "meldung",
@@ -141,6 +144,7 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AuftragErteilt
             | BenachrichtigungArt::AuftragQuittiert
             | BenachrichtigungArt::AuftragErledigt
+            | BenachrichtigungArt::AuftragAbgelehnt
             | BenachrichtigungArt::Befehl
             | BenachrichtigungArt::Lagebericht
             | BenachrichtigungArt::Meldung

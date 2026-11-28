@@ -60,4 +60,53 @@ describe('EmpfaengerQuittung (LLH-1173)', () => {
     rendern({ stand: { anzahl: 5, quittiert: 4 } });
     expect(screen.getByText('5 Empfänger · 4/5 quittiert')).toBeInTheDocument();
   });
+
+  it('zeigt den Zeilenstand aus der Helfer-App, Abgelehnte vorn mit Grund (LLH-2154)', () => {
+    rendern({
+      zeilen: [
+        {
+          id: 3,
+          name: 'C',
+          ariaName: 'C',
+          quittiertAt: '2026-06-02 10:01:00',
+          angenommenAt: '2026-06-02 10:01:00',
+          erledigtAt: '2026-06-02 10:30:00',
+          rueckmeldung: 'Patient übergeben',
+        },
+        { id: 1, name: 'A', ariaName: 'A', quittiertAt: '2026-06-02 10:00:00' },
+        { id: 2, name: 'B', ariaName: 'B', quittiertAt: '2026-06-02 10:00:00' },
+        {
+          id: 4,
+          name: 'D',
+          ariaName: 'D',
+          quittiertAt: '2026-06-02 10:02:00',
+          abgelehntAt: '2026-06-02 10:02:00',
+          ablehnungsgrund: 'Kein Fahrer',
+        },
+      ],
+    });
+    // Vier Quittierte, drei Chips: der abgelehnte als letzter steht trotzdem da, B fällt weg.
+    expect(screen.getByText(/^D · abgelehnt/)).toBeInTheDocument();
+    expect(screen.getByText(/^C · erledigt .* ✓$/)).toBeInTheDocument();
+    expect(screen.getByText('D Grund: Kein Fahrer')).toBeInTheDocument();
+    expect(screen.getByText('C Rückmeldung: Patient übergeben')).toBeInTheDocument();
+    expect(screen.getByText('+1 ✓')).toBeInTheDocument();
+    expect(screen.queryByText('B ✓')).not.toBeInTheDocument();
+  });
+
+  it('angenommen ohne Erledigt zeigt nur den Stand', () => {
+    rendern({
+      zeilen: [
+        {
+          id: 1,
+          name: 'A',
+          ariaName: 'A',
+          quittiertAt: '2026-06-02 10:00:00',
+          angenommenAt: '2026-06-02 10:00:00',
+        },
+      ],
+    });
+    expect(screen.getByText(/^A · angenommen \d/)).toBeInTheDocument();
+    expect(screen.queryByText(/Rückmeldung:/)).not.toBeInTheDocument();
+  });
 });

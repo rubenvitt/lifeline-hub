@@ -1185,14 +1185,22 @@ export interface components {
         };
         /** @description Anzeige einer Empfänger-Zeile inkl. Quittung (Achse 1, pro Empfänger). */
         AuftragEmpfaengerAnzeige: {
+            abgelehnt_at?: string | null;
+            ablehnungsgrund?: string | null;
             /** Format: int64 */
             abschnitt_id?: number | null;
             aktuelle_besetzung?: components["schemas"]["AktuelleBesetzung"] | null;
+            /**
+             * @description Zeilenstand aus der Helfer-App (LLH-2154): angenommen, abgelehnt mit Grund, erledigt mit
+             *     Rückmeldung.
+             */
+            angenommen_at?: string | null;
             /** Format: int64 */
             auftrag_id: number;
             /** Format: int64 */
             einheit_id?: number | null;
             empfaenger_typ: components["schemas"]["EmpfaengerTyp"];
+            erledigt_at?: string | null;
             extern_bezeichnung?: string | null;
             extern_kategorie?: components["schemas"]["AdressatKategorie"] | null;
             /** Format: int64 */
@@ -1215,6 +1223,7 @@ export interface components {
             quittiert_von_helfer?: string | null;
             /** Format: int64 */
             quittiert_von_id?: number | null;
+            rueckmeldung?: string | null;
             snap_anzeige: string;
         };
         /**
@@ -1618,11 +1627,11 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0364_benachrichtigung_adapter.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0393_benachrichtigung_auftrag_abgelehnt.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
@@ -4854,20 +4863,31 @@ export interface components {
         /** @description Ein Auftrag in der Helfer-App. */
         HelperTask: {
             cancelled_at?: string | null;
+            communication?: string | null;
             deadline_at?: string | null;
+            /** @description Stand des ganzen Auftrags: `open`, `in_progress`, `done` oder `approved` (abgenommen). */
+            execution: string;
             /** Format: int64 */
             id: number;
+            intent?: string | null;
             issued_at: string;
             location?: string | null;
             /** Format: double */
             location_lat?: number | null;
             /** Format: double */
             location_lon?: number | null;
+            means?: string | null;
             /** Format: int64 */
             number?: number | null;
             priority: components["schemas"]["Prioritaet"];
             recipients: components["schemas"]["HelperTaskRecipient"][];
+            route?: string | null;
+            safety?: string | null;
+            /** @description Befehlsschema (LLH-2154): Lage, Absicht, Weg, Zeit, Mittel, Verbindung, Sicherheit. */
+            situation?: string | null;
+            /** @description Auftrag (Was). */
             text: string;
+            time?: string | null;
         };
         /** @description Antwort von `GET /api/devices/me/tasks`. */
         HelperTaskList: {
@@ -4875,15 +4895,22 @@ export interface components {
         };
         /** @description Eine eigene Empfängerzeile eines Auftrags. */
         HelperTaskRecipient: {
+            /** @description Angenommen (LLH-2154); schließt die Quittung ein. */
+            accepted_at?: string | null;
             acknowledged_at?: string | null;
             /** @description Wer quittiert hat: Anzeigename der Helfer-Kopplung, sonst Name des Kontos. */
             acknowledged_by?: string | null;
+            decline_reason?: string | null;
+            declined_at?: string | null;
+            done_at?: string | null;
             /** Format: int64 */
             id: number;
             /** @description `unit`, `vehicle` oder `person`. */
             kind: string;
             /** @description Empfänger, wie beim Erteilen angezeigt. */
             label: string;
+            /** @description Rückmeldung beim Erledigen. */
+            report?: string | null;
         };
         /** @description Anzeige-DTO (ohne BLOB-Bytes). `sichtbar` als bool für saubere JSON-Ausgabe. */
         HintergrundbildAnzeige: {

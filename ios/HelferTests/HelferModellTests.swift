@@ -57,9 +57,13 @@ final class HelferModellTests: XCTestCase {
             .auftraege: .aktiv,
             .mitteilungenAus: .aktiv,
             .auftragOffen: .aktiv,
-            .auftragUebernommen: .aktiv,
+            .auftragAngenommen: .aktiv,
+            .auftragAblehnen: .aktiv,
+            .auftragErledigen: .aktiv,
+            .auftragAbgelehnt: .aktiv,
+            .auftragErledigt: .aktiv,
             .auftragAufgehoben: .aktiv,
-            .quittungFehler: .aktiv,
+            .schrittFehler: .aktiv,
         ]
         for zustand in Testzustand.allCases {
             let modell = HelferModell.start(argumente: ["-HelferTestzustand", zustand.rawValue])
@@ -67,46 +71,89 @@ final class HelferModellTests: XCTestCase {
         }
     }
 
-    /// Aufträge (ADR-0111): Ordnung aus dem Kern, Detail aus dem Testzustand, „Übernommen“ ohne
-    /// Netz im Testzustand.
-    func testDieAuftraegeKommenGeordnetUndDerKnopfQuittiert() async throws {
+    /// Aufträge (ADR-0111, LLH-2154): Ordnung aus dem Kern, Detail aus dem Testzustand,
+    /// „Annehmen“ mit einem Tipp ohne Netz im Testzustand, danach „Erledigt“ über die Rückfrage.
+    func testAnnehmenGehtSofortUndErledigtFragtNach() async throws {
         let modell = HelferModell.start(argumente: ["-HelferTestzustand", "auftrag-offen"])
-        XCTAssertEqual(modell.auftraege.map(\.id), [7, 6, 5])
+        XCTAssertEqual(modell.auftraege.map(\.id), [7, 8, 6, 4, 5])
         XCTAssertEqual(modell.geoeffneterAuftrag, Beispiel.offenerAuftrag)
         let auftrag = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
         let zeile = try XCTUnwrap(auftrag.recipients.first)
-        XCTAssertEqual(modell.stand(auftrag, empfaenger: zeile), .offen)
-        await modell.quittiere(auftrag, empfaenger: zeile)
-        let neu = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
-        // Die Zeile aus dem neuen Stand: der Stand liest die Quittung aus der Zeile selbst.
-        let neueZeile = try XCTUnwrap(neu.recipients.first { $0.id == zeile.id })
-        guard case .quittiert(let um, let von) = modell.stand(neu, empfaenger: neueZeile) else {
-            return XCTFail("nicht quittiert")
-        }
-        XCTAssertTrue(
-            modell.quittungstext(zeile, um: um, von: von).hasPrefix("Übernommen um "),
-            "die eigene Quittung nennt keinen Namen")
-        XCTAssertTrue(modell.eigeneQuittungen.contains(zeile.id), "nur die eigene gibt Haptik")
-    }
+        XCTAssertEqual(modell.lage(auftrag, empfaenger: zeile).knoepfe, [.annehmen, .ablehnen])
+        await modell.tippe(.annehmen, auftrag: auftrag, empfaenger: zeile)
+        XCTAssertNil(modell.rueckfrage, "Annehmen fragt nicht nach")
+        let angenommen = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        XCTAssertEqual(Schrittstand.aus(angenommen), .angenommen)
+        XCTAssertEqual(angenommen.execution, "in_progress")
+        XCTAssertEqual(modell.schrittErfolge[zeile.id], 1, "Haptik an der Zeile")
+        XCTAssertEqual(Auftraege.offene(modell.auftraege), 0)
 
-    func testEinAndererHatUebernommenUndAufgehobenGehtVor() throws {
-        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "auftrag-uebernommen"])
-        let anderer = try XCTUnwrap(modell.auftrag(Beispiel.uebernommenerAuftrag))
-        let zeile = try XCTUnwrap(anderer.recipients.first)
-        guard case .quittiert(let um, let von) = modell.stand(anderer, empfaenger: zeile) else {
-            return XCTFail("nicht quittiert")
-        }
-        XCTAssertTrue(modell.quittungstext(zeile, um: um, von: von).hasPrefix("Übernommen von Lisa K. um "))
-        let weg = try XCTUnwrap(modell.auftrag(Beispiel.aufgehobenerAuftrag))
-        XCTAssertEqual(modell.stand(weg, empfaenger: weg.recipients[0]), .aufgehoben)
-    }
-
-    func testEineGescheiterteQuittungBittetUmFunk() throws {
-        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "quittung-fehler"])
-        let auftrag = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        // Die Zeile aus dem neuen Stand: der Stand liest die Schritte aus der Zeile selbst.
+        await modell.tippe(.erledigt, auftrag: angenommen, empfaenger: angenommen.recipients[0])
+        let ziel = try XCTUnwrap(modell.rueckfrage)
+        XCTAssertEqual(ziel.schritt, .erledigt)
         XCTAssertEqual(
-            modell.stand(auftrag, empfaenger: auftrag.recipients[0]),
-            .fehler(AuftragAnzeige.quittungFehlgeschlagen))
+            Schrittstand.aus(try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))), .angenommen,
+            "vor dem Bestätigen geht nichts raus")
+        modell.rueckfrageText = " Person an RTW übergeben "
+        await modell.bestaetige(ziel, text: modell.rueckfrageText)
+        XCTAssertNil(modell.rueckfrage)
+        let erledigt = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        XCTAssertEqual(Schrittstand.aus(erledigt), .erledigt)
+        XCTAssertEqual(erledigt.recipients.first?.report, "Person an RTW übergeben")
+        XCTAssertTrue(modell.lage(erledigt, empfaenger: erledigt.recipients[0]).knoepfe.isEmpty)
+        XCTAssertEqual(modell.auftraege.map(\.id), [8, 7, 6, 4, 5], "erledigte hinter angenommenen")
+    }
+
+    func testAbbrechenInDerRueckfrageSendetNichts() async throws {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "auftrag-ablehnen"])
+        let ziel = try XCTUnwrap(modell.rueckfrage)
+        XCTAssertEqual(ziel.schritt, .ablehnen)
+        XCTAssertEqual(ziel.auftragId, Beispiel.offenerAuftrag)
+        modell.rueckfrageText = "Kein Material"
+        modell.brichRueckfrageAb()
+        XCTAssertNil(modell.rueckfrage)
+        XCTAssertEqual(modell.rueckfrageText, "")
+        let auftrag = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        XCTAssertEqual(Schrittstand.aus(auftrag), .neu)
+        // Bestätigt: abgelehnt mit Grund, keine Knöpfe mehr.
+        await modell.tippe(.ablehnen, auftrag: auftrag, empfaenger: auftrag.recipients[0])
+        await modell.bestaetige(try XCTUnwrap(modell.rueckfrage), text: "Kein Material")
+        let abgelehnt = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        XCTAssertEqual(Schrittstand.aus(abgelehnt), .abgelehnt)
+        XCTAssertEqual(abgelehnt.recipients.first?.declineReason, "Kein Material")
+    }
+
+    func testJederStandDerBeispieleKommtVor() throws {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "auftraege"])
+        let staende = modell.auftraege.map { Schrittstand.aus($0) }
+        XCTAssertEqual(staende, [.neu, .angenommen, .erledigt, .abgelehnt, .aufgehoben])
+        let offen = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        XCTAssertEqual(
+            AuftragAnzeige.angaben(offen).map(\.art), Angabe.Art.allCases,
+            "der neue Auftrag zeigt jede Angabe")
+        XCTAssertTrue(
+            HelferModell.start(argumente: ["-HelferTestzustand", "auftrag-erledigen"]).rueckfrage?
+                .schritt == .erledigt)
+    }
+
+    /// Ein Schritt an einer Zeile ohne diesen Knopf (aufgehoben) bewirkt nichts.
+    func testAufgehobenNimmtKeinenSchrittAn() async throws {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "auftrag-aufgehoben"])
+        let weg = try XCTUnwrap(modell.auftrag(Beispiel.aufgehobenerAuftrag))
+        let zeile = weg.recipients[0]
+        XCTAssertEqual(modell.lage(weg, empfaenger: zeile).stand, .aufgehoben)
+        await modell.tippe(.annehmen, auftrag: weg, empfaenger: zeile)
+        XCTAssertNil(modell.schrittErfolge[zeile.id])
+        XCTAssertEqual(modell.auftrag(Beispiel.aufgehobenerAuftrag), weg)
+    }
+
+    func testEinGescheiterterSchrittBittetUmFunk() throws {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "schritt-fehler"])
+        let auftrag = try XCTUnwrap(modell.auftrag(Beispiel.offenerAuftrag))
+        let lage = modell.lage(auftrag, empfaenger: auftrag.recipients[0])
+        XCTAssertEqual(lage.fehler, AuftragAnzeige.schrittFehlgeschlagen)
+        XCTAssertTrue(lage.kannTippen, "ein neuer Versuch geht")
         XCTAssertTrue(HelferModell.start(argumente: ["-HelferTestzustand", "mitteilungen-aus"]).mitteilungenAus)
     }
 

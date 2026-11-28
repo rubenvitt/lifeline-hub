@@ -3182,6 +3182,18 @@
           "snap_anzeige"
         ],
         "properties": {
+          "abgelehnt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ablehnungsgrund": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "abschnitt_id": {
             "type": [
               "integer",
@@ -3200,6 +3212,13 @@
               }
             ]
           },
+          "angenommen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeilenstand aus der Helfer-App (LLH-2154): angenommen, abgelehnt mit Grund, erledigt mit\nRückmeldung."
+          },
           "auftrag_id": {
             "type": "integer",
             "format": "int64"
@@ -3213,6 +3232,12 @@
           },
           "empfaenger_typ": {
             "$ref": "#/components/schemas/EmpfaengerTyp"
+          },
+          "erledigt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "extern_bezeichnung": {
             "type": [
@@ -3294,6 +3319,12 @@
               "null"
             ],
             "format": "int64"
+          },
+          "rueckmeldung": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "snap_anzeige": {
             "type": "string"
@@ -4200,7 +4231,7 @@
       },
       "BenachrichtigungArt": {
         "type": "string",
-        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0364_benachrichtigung_adapter.sql`)\nspiegelt `ALLE`.",
+        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0393_benachrichtigung_auftrag_abgelehnt.sql`)\nspiegelt `ALLE`.",
         "enum": [
           "sofortmeldung",
           "sofortmeldung_eskaliert",
@@ -4213,6 +4244,7 @@
           "auftrag_erteilt",
           "auftrag_quittiert",
           "auftrag_erledigt",
+          "auftrag_abgelehnt",
           "befehl",
           "lagebericht",
           "meldung",
@@ -12164,10 +12196,17 @@
           "text",
           "priority",
           "issued_at",
+          "execution",
           "recipients"
         ],
         "properties": {
           "cancelled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "communication": {
             "type": [
               "string",
               "null"
@@ -12179,9 +12218,19 @@
               "null"
             ]
           },
+          "execution": {
+            "type": "string",
+            "description": "Stand des ganzen Auftrags: `open`, `in_progress`, `done` oder `approved` (abgenommen)."
+          },
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "intent": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issued_at": {
             "type": "string"
@@ -12206,6 +12255,12 @@
             ],
             "format": "double"
           },
+          "means": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "number": {
             "type": [
               "integer",
@@ -12222,8 +12277,34 @@
               "$ref": "#/components/schemas/HelperTaskRecipient"
             }
           },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safety": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "situation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Befehlsschema (LLH-2154): Lage, Absicht, Weg, Zeit, Mittel, Verbindung, Sicherheit."
+          },
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "Auftrag (Was)."
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -12251,6 +12332,13 @@
           "label"
         ],
         "properties": {
+          "accepted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Angenommen (LLH-2154); schließt die Quittung ein."
+          },
           "acknowledged_at": {
             "type": [
               "string",
@@ -12264,6 +12352,24 @@
             ],
             "description": "Wer quittiert hat: Anzeigename der Helfer-Kopplung, sonst Name des Kontos."
           },
+          "decline_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declined_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "done_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -12275,6 +12381,13 @@
           "label": {
             "type": "string",
             "description": "Empfänger, wie beim Erteilen angezeigt."
+          },
+          "report": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rückmeldung beim Erledigen."
           }
         }
       },

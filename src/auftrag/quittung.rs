@@ -22,6 +22,29 @@ pub async fn acknowledge(
 ) -> Result<bool, AppError> {
     let erste_quittung =
         repo::quittiere_empfaenger(&state.pool, empfaenger_id, benutzer_id, &jetzt()).await?;
+    nach_quittung(
+        state,
+        einsatz_id,
+        auftrag_id,
+        empfaenger_id,
+        benutzer_id,
+        erste_quittung,
+    )
+    .await?;
+    Ok(erste_quittung)
+}
+
+/// Was nach einer Quittung folgt, auch nach Annehmen und Ablehnen, die die Quittung einschließen
+/// (LLH-2154, `auftrag::zeile`): Benachrichtigung des Erstellers bei der ersten Quittung der
+/// Zeile, Schließen der Fristerinnerung, Live `auftrag` und die Helfer-Apps des Auftrags.
+pub async fn nach_quittung(
+    state: &AppState,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    empfaenger_id: i64,
+    benutzer_id: i64,
+    erste_quittung: bool,
+) -> Result<(), AppError> {
     let d = repo::laden(&state.pool, auftrag_id, &jetzt()).await?;
     // Nur die erste Quittung der Zeile meldet dem Auftraggeber; eine wiederholte bleibt still.
     if erste_quittung {
@@ -54,5 +77,5 @@ pub async fn acknowledge(
     if erste_quittung {
         crate::helfer::pager::notify_changed(state, einsatz_id, auftrag_id).await;
     }
-    Ok(erste_quittung)
+    Ok(())
 }

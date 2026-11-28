@@ -36,6 +36,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AuftragErteilt => "Neuer Auftrag",
         BenachrichtigungArt::AuftragQuittiert => "Auftrag quittiert",
         BenachrichtigungArt::AuftragErledigt => "Auftrag erledigt",
+        BenachrichtigungArt::AuftragAbgelehnt => "Auftrag abgelehnt",
         BenachrichtigungArt::Befehl => "Neuer Befehl",
         BenachrichtigungArt::Lagebericht => "Neuer Lagebericht",
         BenachrichtigungArt::Meldung => "Neue Meldung",

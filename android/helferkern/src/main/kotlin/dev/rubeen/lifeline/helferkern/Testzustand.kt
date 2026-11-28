@@ -18,23 +18,35 @@ enum class Testzustand(val wert: String) {
 
     // Aufträge (ADR-0111); „angemeldet“ zeigt den leeren Bereich.
 
-    /** „Angemeldet“ mit offenen, übernommenen und aufgehobenen Aufträgen. */
+    /** „Angemeldet“ mit neuen, angenommenen, erledigten, abgelehnten und aufgehobenen Aufträgen. */
     AUFTRAEGE("auftraege"),
 
     /** „Angemeldet“ ohne Mitteilungsrecht: Hinweis über dem Bereich. */
     MITTEILUNGEN_AUS("mitteilungen-aus"),
 
-    /** Detail eines offenen Auftrags mit „Übernommen“. */
+    /** Detail eines neuen Auftrags mit allen Angaben, „Annehmen“ und „Ablehnen“ (LLH-2154). */
     AUFTRAG_OFFEN("auftrag-offen"),
 
-    /** Detail: ein anderer Helfer derselben Einheit war schneller. */
-    AUFTRAG_UEBERNOMMEN("auftrag-uebernommen"),
+    /** Detail eines angenommenen Auftrags mit „Erledigt“. */
+    AUFTRAG_ANGENOMMEN("auftrag-angenommen"),
+
+    /** Rückfrage „Auftrag ablehnen?“ mit dem Feld „Grund“. */
+    AUFTRAG_ABLEHNEN("auftrag-ablehnen"),
+
+    /** Rückfrage „Auftrag erledigt?“ mit dem Feld „Rückmeldung“. */
+    AUFTRAG_ERLEDIGEN("auftrag-erledigen"),
+
+    /** Detail eines abgelehnten Auftrags mit Grund. */
+    AUFTRAG_ABGELEHNT("auftrag-abgelehnt"),
+
+    /** Detail eines erledigten Auftrags, nur der Stand. */
+    AUFTRAG_ERLEDIGT("auftrag-erledigt"),
 
     /** Detail eines aufgehobenen Auftrags, ohne Knopf. */
     AUFTRAG_AUFGEHOBEN("auftrag-aufgehoben"),
 
-    /** Detail nach einer gescheiterten Quittung („Bitte über Funk bestätigen“). */
-    QUITTUNG_FEHLER("quittung-fehler");
+    /** Detail nach einem gescheiterten Schritt („Bitte über Funk bestätigen“). */
+    SCHRITT_FEHLER("schritt-fehler");
 
     companion object {
         const val EXTRA = "lifeline.helfer.testzustand"

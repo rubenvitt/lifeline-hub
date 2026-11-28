@@ -1120,3 +1120,352 @@ async fn berichtigung_meldet_entfernten_empfaengern_live() {
     let a = meine_auftraege(&l, &h2).await;
     assert!(texte(&a).is_empty(), "{}", a.body);
 }
+
+// ---------- Annehmen, Ablehnen, Erledigt (LLH-2154) ----------
+
+/// Ein Zeilenschritt aus der App: `accept`, `decline` oder `done`.
+async fn schritt(
+    l: &Lage,
+    cookie: &str,
+    auftrag: i64,
+    empf: i64,
+    weg: &str,
+    body: Option<Value>,
+) -> Antwort {
+    let body = body.or_else(|| (weg != "accept").then(|| json!({})));
+    geraet(
+        &l.app,
+        "POST",
+        &format!("/api/devices/me/tasks/{auftrag}/recipients/{empf}/{weg}"),
+        Some(cookie),
+        body,
+    )
+    .await
+    .0
+}
+
+/// FMS-Anker des Handstatus einer Einheit.
+async fn hand_fms(pool: &sqlx::SqlitePool, einheit: i64) -> Option<i64> {
+    sqlx::query_scalar(
+        "SELECT fs.fms_anker FROM einsatz_einheit ee JOIN fahrzeug_status fs ON fs.id = ee.status_id \
+         WHERE ee.id = ?",
+    )
+    .bind(einheit)
+    .fetch_optional(pool)
+    .await
+    .unwrap()
+    .flatten()
+}
+
+/// FMS-Anker des Status eines Fahrzeugs im Einsatz.
+async fn fahrzeug_fms(pool: &sqlx::SqlitePool, ef: i64) -> Option<i64> {
+    sqlx::query_scalar(
+        "SELECT fs.fms_anker FROM einsatz_fahrzeug ef JOIN fahrzeug_status fs ON fs.id = ef.status_id \
+         WHERE ef.id = ?",
+    )
+    .bind(ef)
+    .fetch_optional(pool)
+    .await
+    .unwrap()
+    .flatten()
+}
+
+async fn anzahl_benachrichtigungen(pool: &sqlx::SqlitePool, art: &str) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM benachrichtigung WHERE art = ?")
+        .bind(art)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn etb_texte(pool: &sqlx::SqlitePool, einsatz: i64) -> Vec<String> {
+    sqlx::query_scalar("SELECT inhalt FROM etb_eintrag WHERE einsatz_id = ? ORDER BY id")
+        .bind(einsatz)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn annehmen_quittiert_bindet_und_setzt_in_bearbeitung() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let a = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    let r = &a.body["recipients"][0];
+    assert!(r["acknowledged_at"].is_string(), "{}", a.body);
+    assert!(r["accepted_at"].is_string(), "{}", a.body);
+    assert_eq!(a.body["execution"], "in_progress");
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(3), "Einheit ohne Fahrzeug: Handstatus");
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await, 1);
+
+    // Doppeltipp: gleicher Stand, nichts doppelt.
+    let b = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(b.status, StatusCode::OK, "{}", b.body);
+    assert_eq!(b.body["recipients"][0]["accepted_at"], r["accepted_at"]);
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await, 1);
+
+    // Ablehnen nach der Annahme geht nicht.
+    let c = schritt(&l, &cookie, auftrag, empf, "decline", None).await;
+    assert_eq!(c.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", c.body);
+}
+
+#[tokio::test]
+async fn erledigt_meldet_vollzug_und_macht_frei() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let ohne = schritt(&l, &cookie, auftrag, empf, "done", None).await;
+    assert_eq!(ohne.status, StatusCode::UNPROCESSABLE_ENTITY, "erst annehmen: {}", ohne.body);
+    schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    let a = schritt(
+        &l,
+        &cookie,
+        auftrag,
+        empf,
+        "done",
+        Some(json!({"report": "  Patient übergeben  "})),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(a.body["execution"], "done");
+    assert!(a.body["recipients"][0]["done_at"].is_string(), "{}", a.body);
+    assert_eq!(a.body["recipients"][0]["report"], "Patient übergeben");
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(1));
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+    let meldung: Option<String> =
+        sqlx::query_scalar("SELECT vollzugsmeldung FROM auftrag WHERE id = ?")
+            .bind(auftrag)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert_eq!(meldung.as_deref(), Some("Patient übergeben"));
+
+    // Danach nimmt der Auftrag keinen Schritt mehr an, die Wiederholung bleibt 200.
+    let b = schritt(&l, &cookie, auftrag, empf, "done", None).await;
+    assert_eq!(b.status, StatusCode::OK, "{}", b.body);
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+}
+
+#[tokio::test]
+async fn ablehnen_mit_grund_benachrichtigt_ohne_statuswechsel() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let zu_lang = schritt(
+        &l,
+        &cookie,
+        auftrag,
+        empf,
+        "decline",
+        Some(json!({"reason": "x".repeat(501)})),
+    )
+    .await;
+    assert!(zu_lang.status.is_client_error(), "{}", zu_lang.body);
+    let a = schritt(
+        &l,
+        &cookie,
+        auftrag,
+        empf,
+        "decline",
+        Some(json!({"reason": "Kein Fahrer"})),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    let r = &a.body["recipients"][0];
+    assert!(r["declined_at"].is_string() && r["acknowledged_at"].is_string(), "{}", a.body);
+    assert_eq!(r["decline_reason"], "Kein Fahrer");
+    assert_eq!(a.body["execution"], "open", "alle abgelehnt: der Auftrag bleibt offen");
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, None);
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_abgelehnt").await, 1);
+    assert!(
+        etb_texte(&l.pool, l.einsatz)
+            .await
+            .iter()
+            .any(|t| t.contains("abgelehnt") && t.contains("Kein Fahrer")),
+        "ETB nennt den Grund"
+    );
+    let b = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(b.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", b.body);
+}
+
+#[tokio::test]
+async fn mehrere_empfaenger_erledigt_erst_mit_der_letzten_offenen_zeile() {
+    let l = lage().await;
+    let (_, h1) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (_, h2) = helfer(&l, "unit", l.einheit_f, "Lisa K.").await;
+    let (auftrag, _) = erteilen(
+        &l,
+        "Zelt 3",
+        json!([an_einheit(l.einheit), an_einheit(l.einheit_f)]),
+    )
+    .await;
+    let zeilen: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT id, einheit_id FROM auftrag_empfaenger WHERE auftrag_id = ? ORDER BY id",
+    )
+    .bind(auftrag)
+    .fetch_all(&l.pool)
+    .await
+    .unwrap();
+    let e1 = zeilen.iter().find(|z| z.1 == l.einheit).unwrap().0;
+    let e2 = zeilen.iter().find(|z| z.1 == l.einheit_f).unwrap().0;
+    schritt(&l, &h1, auftrag, e1, "accept", None).await;
+    let a = schritt(&l, &h1, auftrag, e1, "done", Some(json!({"report": "Fertig"}))).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(a.body["execution"], "in_progress", "die zweite Zeile ist noch neu");
+    assert!(
+        etb_texte(&l.pool, l.einsatz)
+            .await
+            .iter()
+            .any(|t| t.contains("Teil erledigt")),
+        "Teil erledigt im ETB"
+    );
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 0);
+    // Die zweite lehnt ab: keine Zeile mehr offen, eine erledigt → Auftrag erledigt.
+    let b = schritt(&l, &h2, auftrag, e2, "decline", None).await;
+    assert_eq!(b.status, StatusCode::OK, "{}", b.body);
+    assert_eq!(b.body["execution"], "done");
+    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+    // Fremde Zeile bleibt 404.
+    let c = schritt(&l, &h1, auftrag, e2, "accept", None).await;
+    assert_eq!(c.status, StatusCode::NOT_FOUND, "{}", c.body);
+}
+
+#[tokio::test]
+async fn fahrzeug_und_einheit_mit_fahrzeug_folgen_am_fahrzeug() {
+    let l = lage().await;
+    // Zeile ans Fahrzeug.
+    let (_, rtw) = helfer(&l, "vehicle", l.fahrzeug, "RTW").await;
+    let (a1, _) = erteilen(
+        &l,
+        "An RTW",
+        json!([{"empfaenger_typ": "fahrzeug", "fahrzeug_id": l.fahrzeug}]),
+    )
+    .await;
+    let z1 = zeile(&l.pool, a1).await;
+    let a = schritt(&l, &rtw, a1, z1, "accept", None).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(3));
+    schritt(&l, &rtw, a1, z1, "done", None).await;
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(1));
+
+    // Zeile an eine Einheit mit diesem Fahrzeug: das Fahrzeug übernimmt den Status.
+    sqlx::query("UPDATE einsatz_fahrzeug SET einheit_id = ? WHERE id = ?")
+        .bind(l.einheit)
+        .bind(l.fahrzeug)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (_, trupp) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (a2, _) = erteilen(&l, "An Trupp", json!([an_einheit(l.einheit)])).await;
+    let z2 = zeile(&l.pool, a2).await;
+    let b = schritt(&l, &trupp, a2, z2, "accept", None).await;
+    assert_eq!(b.status, StatusCode::OK, "{}", b.body);
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(3));
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, None, "kein Handstatus neben Fahrzeugen");
+}
+
+#[tokio::test]
+async fn person_ist_im_einsatz_bis_erledigt() {
+    let l = lage().await;
+    let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit_f, "Erika").await;
+    bestaetigen(&l, gid, Some(person)).await;
+    let (auftrag, _) = erteilen(
+        &l,
+        "Streife",
+        json!([{"empfaenger_typ": "person", "person_id": person}]),
+    )
+    .await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let status = |pool: sqlx::SqlitePool| async move {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT ps.label FROM einsatz_personal ep LEFT JOIN personal_status ps \
+             ON ps.id = ep.status_id WHERE ep.id = ?",
+        )
+        .bind(person)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let a = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(status(l.pool.clone()).await.as_deref(), Some("im Einsatz"));
+    schritt(&l, &cookie, auftrag, empf, "done", None).await;
+    assert_eq!(status(l.pool.clone()).await.as_deref(), Some("verfügbar"));
+}
+
+#[tokio::test]
+async fn ohne_katalogeintrag_gilt_der_schritt_und_der_status_bleibt() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    sqlx::query("UPDATE fahrzeug_status SET aktiv = 0 WHERE fms_anker = 3")
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let a = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert!(a.body["recipients"][0]["accepted_at"].is_string());
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, None);
+}
+
+#[tokio::test]
+async fn zeilenschritte_vor_bestaetigung_und_nach_aufhebung() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Weg", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    let a = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    assert_eq!(a.status, StatusCode::FORBIDDEN, "{}", a.body);
+    assert_eq!(a.body["reason"], "not_confirmed");
+    bestaetigen(&l, gid, None).await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks/{auftrag}/void", l.einsatz),
+        &l.admin,
+        Some(&json!({"grund": "Lage geändert"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for weg in ["accept", "decline", "done"] {
+        let b = schritt(&l, &cookie, auftrag, empf, weg, None).await;
+        assert_eq!(b.status, StatusCode::UNPROCESSABLE_ENTITY, "{weg}: {}", b.body);
+    }
+}
+
+#[tokio::test]
+async fn auftrag_zeigt_das_befehlsschema() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks", l.einsatz),
+        &l.admin,
+        Some(&json!({
+            "auftrag_text": "Verletzte versorgen",
+            "lage": "Sturz", "absicht": "Transportfähig machen", "weg": "über Tor 2",
+            "zeit": "sofort", "mittel": "Trage", "verbindung": "Kanal 2", "sicherheit": "Glas",
+            "empfaenger": [an_einheit(l.einheit)],
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let a = meine_auftraege(&l, &cookie).await;
+    let t = &a.body["tasks"][0];
+    assert_eq!(t["situation"], "Sturz");
+    assert_eq!(t["intent"], "Transportfähig machen");
+    assert_eq!(t["route"], "über Tor 2");
+    assert_eq!(t["time"], "sofort");
+    assert_eq!(t["means"], "Trage");
+    assert_eq!(t["communication"], "Kanal 2");
+    assert_eq!(t["safety"], "Glas");
+    assert_eq!(t["execution"], "open");
+}

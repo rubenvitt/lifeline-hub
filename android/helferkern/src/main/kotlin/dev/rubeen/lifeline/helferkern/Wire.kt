@@ -10,6 +10,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 // Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs; generiert in
 // frontend/src/api/types.generated.ts). Die Felder tragen die englischen Wire-Namen; gleich wie
@@ -125,8 +127,21 @@ data class HelperTaskRecipient(
     @SerialName("acknowledged_at") val acknowledgedAt: String? = null,
     /** Anzeigename der Helfer-Kopplung oder Name des Kontos, das quittiert hat. */
     @SerialName("acknowledged_by") val acknowledgedBy: String? = null,
+    // Zeilenschritte (LLH-2154); ein älterer Server schickt sie nicht, dann `null`.
+    @SerialName("accepted_at") val acceptedAt: String? = null,
+    @SerialName("declined_at") val declinedAt: String? = null,
+    @SerialName("decline_reason") val declineReason: String? = null,
+    @SerialName("done_at") val doneAt: String? = null,
+    /** Rückmeldung beim Erledigt. */
+    val report: String? = null,
 ) {
     val isQuittiert: Boolean get() = acknowledgedAt != null
+    val isAngenommen: Boolean get() = acceptedAt != null
+    val isAbgelehnt: Boolean get() = declinedAt != null
+    val isErledigt: Boolean get() = doneAt != null
+
+    /** Noch ohne jeden Schritt: weder quittiert noch angenommen, abgelehnt oder erledigt. */
+    val isNeu: Boolean get() = !isQuittiert && !isAngenommen && !isAbgelehnt && !isErledigt
 }
 
 /**
@@ -147,11 +162,38 @@ data class HelperTask(
     @SerialName("issued_at") val issuedAt: String,
     @SerialName("cancelled_at") val cancelledAt: String? = null,
     val recipients: List<HelperTaskRecipient> = emptyList(),
+    // Befehlsschema (LLH-2154); ein älterer Server schickt es nicht, dann `null`.
+    /** Lage. */
+    val situation: String? = null,
+    /** Absicht. */
+    val intent: String? = null,
+    /** Weg. */
+    val route: String? = null,
+    /** Zeit. */
+    val time: String? = null,
+    /** Mittel. */
+    val means: String? = null,
+    /** Verbindung. */
+    val communication: String? = null,
+    /** Sicherheit. */
+    val safety: String? = null,
+    /**
+     * Auftragsstand: `open`, `in_progress`, `done` oder `approved` (abgenommen); ohne Angabe
+     * (älterer Server) `open`.
+     */
+    val execution: String = "open",
 ) {
     val isAufgehoben: Boolean get() = cancelledAt != null
 
-    /** Offen: nicht aufgehoben, und mindestens eine eigene Zeile ist noch nicht quittiert. */
-    val isOffen: Boolean get() = !isAufgehoben && recipients.any { !it.isQuittiert }
+    /** Die Leitung hat den ganzen Auftrag erledigt oder abgenommen. */
+    val isAuftragErledigt: Boolean get() = execution == "done" || execution == "approved"
+
+    /**
+     * Offen: nicht aufgehoben, nicht als Ganzes erledigt, und mindestens eine eigene Zeile hat
+     * noch keinen Schritt (weder quittiert noch angenommen, abgelehnt oder erledigt). Nur ein
+     * offener Auftrag bekommt Mitteilung und Erinnerung.
+     */
+    val isOffen: Boolean get() = !isAufgehoben && !isAuftragErledigt && recipients.any { it.isNeu }
 }
 
 /** Antwort von `GET /api/devices/me/tasks` (`HelperTaskList`). */
@@ -167,6 +209,8 @@ object Wire {
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
+        // Ein `null` für ein Feld mit Vorgabe (etwa `execution`) gilt wie ein fehlendes.
+        coerceInputValues = true
     }
 
     private val serverformat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -178,8 +222,16 @@ object Wire {
     /** Liste aus `GET /api/devices/me/tasks`. */
     fun auftraege(text: String): List<HelperTask>? = lies { json.decodeFromString<HelperTaskList>(text).tasks }
 
-    /** Antwort auf die Quittung (`POST …/recipients/{id}/acknowledge`). */
+    /** Antwort auf einen Zeilenschritt (`POST …/recipients/{id}/acknowledge|accept|decline|done`). */
     fun auftrag(text: String): HelperTask? = lies { json.decodeFromString<HelperTask>(text) }
+
+    /** Body von `POST …/recipients/{id}/decline`: `{"reason": …}`, leer als `null` ([Auftraege.grund]). */
+    fun ablehnung(grund: String?): String =
+        buildJsonObject { put("reason", Auftraege.grund(grund)) }.toString()
+
+    /** Body von `POST …/recipients/{id}/done`: `{"report": …}`, leer als `null` ([Auftraege.rueckmeldung]). */
+    fun erledigung(rueckmeldung: String?): String =
+        buildJsonObject { put("report", Auftraege.rueckmeldung(rueckmeldung)) }.toString()
 
     fun fehler(text: String): Fehler = lies { json.decodeFromString<Fehler>(text) } ?: Fehler()
 

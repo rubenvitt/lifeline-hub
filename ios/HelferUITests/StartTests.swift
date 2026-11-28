@@ -108,38 +108,99 @@ final class StartTests: XCTestCase {
         bild("helfer-mitteilungen-aus")
     }
 
+    /// Neu mit allen Angaben (LLH-2154): oben die Angaben, unten „Annehmen“ und „Ablehnen“;
+    /// Annehmen geht mit einem Tipp, danach steht „Erledigt“.
     @MainActor
     func testAuftragOffen() {
         let app = launch("auftrag-offen")
-        XCTAssertTrue(app.buttons["uebernehmen-101"].waitForExistence(timeout: 15))
-        bild("helfer-auftrag-offen")
-        app.buttons["uebernehmen-101"].tap()
-        XCTAssertTrue(element(app, "uebernommen-101").waitForExistence(timeout: 5))
-        bild("helfer-auftrag-uebernommen-selbst")
+        XCTAssertTrue(element(app, "angabe-lage").waitForExistence(timeout: 15))
+        for art in ["absicht", "ort", "weg", "zeit", "mittel", "verbindung", "sicherheit", "frist"] {
+            XCTAssertTrue(element(app, "angabe-\(art)").exists, art)
+        }
+        bild("helfer-auftrag-angaben")
+        let annehmen = app.buttons["annehmen-101"]
+        XCTAssertTrue(annehmen.exists)
+        XCTAssertTrue(app.buttons["ablehnen-101"].exists)
+        zeige(annehmen, in: app)
+        bild("helfer-auftrag-neu")
+        annehmen.tap()
+        XCTAssertTrue(app.buttons["erledigt-101"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "stand-101").exists)
+        XCTAssertFalse(app.buttons["annehmen-101"].exists)
+        bild("helfer-auftrag-angenommen-selbst")
     }
 
     @MainActor
-    func testAuftragVonAnderemUebernommen() {
-        let app = launch("auftrag-uebernommen")
-        XCTAssertTrue(element(app, "uebernommen-99").waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["uebernehmen-99"].exists)
-        bild("helfer-auftrag-uebernommen-anderer")
+    func testAuftragAngenommen() {
+        let app = launch("auftrag-angenommen")
+        XCTAssertTrue(app.buttons["erledigt-103"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "stand-103").exists)
+        XCTAssertFalse(app.buttons["ablehnen-103"].exists)
+        bild("helfer-auftrag-angenommen")
+    }
+
+    /// Rückfrage „Auftrag ablehnen?“ mit dem Feld „Grund“; bestätigt steht der Grund am Stand.
+    @MainActor
+    func testAuftragAblehnen() {
+        let app = launch("auftrag-ablehnen")
+        let rueckfrage = app.alerts["Auftrag ablehnen?"]
+        XCTAssertTrue(rueckfrage.waitForExistence(timeout: 15))
+        XCTAssertTrue(rueckfrage.buttons["Ablehnen"].exists)
+        XCTAssertTrue(rueckfrage.buttons["Abbrechen"].exists)
+        let feld = rueckfrage.textFields.firstMatch
+        XCTAssertTrue(feld.exists)
+        bild("helfer-auftrag-ablehnen")
+        feld.tap()
+        feld.typeText("Kein Material")
+        rueckfrage.buttons["Ablehnen"].tap()
+        XCTAssertTrue(element(app, "grund-101").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["annehmen-101"].exists)
+    }
+
+    @MainActor
+    func testAuftragErledigen() {
+        let app = launch("auftrag-erledigen")
+        let rueckfrage = app.alerts["Auftrag erledigt?"]
+        XCTAssertTrue(rueckfrage.waitForExistence(timeout: 15))
+        XCTAssertTrue(rueckfrage.buttons["Erledigt"].exists)
+        bild("helfer-auftrag-erledigen")
+        rueckfrage.buttons["Abbrechen"].tap()
+        XCTAssertTrue(app.buttons["erledigt-103"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAuftragAbgelehnt() {
+        let app = launch("auftrag-abgelehnt")
+        XCTAssertTrue(element(app, "grund-97").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "stand-97").exists)
+        XCTAssertFalse(app.buttons["annehmen-97"].exists)
+        bild("helfer-auftrag-abgelehnt")
+    }
+
+    @MainActor
+    func testAuftragErledigt() {
+        let app = launch("auftrag-erledigt")
+        XCTAssertTrue(element(app, "stand-99").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["erledigt-99"].exists)
+        bild("helfer-auftrag-erledigt")
     }
 
     @MainActor
     func testAuftragAufgehoben() {
         let app = launch("auftrag-aufgehoben")
-        XCTAssertTrue(element(app, "aufgehoben").waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["uebernehmen-98"].exists)
+        XCTAssertTrue(element(app, "stand-98").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["annehmen-98"].exists)
         bild("helfer-auftrag-aufgehoben")
     }
 
     @MainActor
-    func testQuittungFehlgeschlagen() {
-        let app = launch("quittung-fehler")
-        XCTAssertTrue(element(app, "quittung-fehler").waitForExistence(timeout: 15))
+    func testSchrittFehlgeschlagen() {
+        let app = launch("schritt-fehler")
+        let fehler = element(app, "schritt-fehler")
+        XCTAssertTrue(fehler.waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Bitte über Funk bestätigen"].exists)
-        bild("helfer-quittung-fehlgeschlagen")
+        zeige(app.buttons["annehmen-101"], in: app)
+        bild("helfer-schritt-fehlgeschlagen")
     }
 
     /// Größte Schrift (AX3): der Start bleibt bedienbar.
@@ -169,6 +230,16 @@ final class StartTests: XCTestCase {
     @MainActor
     private func element(_ app: XCUIApplication, _ kennung: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: kennung).firstMatch
+    }
+
+    /// Wischt nach oben, bis `ziel` im Bild ist (lange Seiten mit allen Angaben).
+    @MainActor
+    private func zeige(_ ziel: XCUIElement, in app: XCUIApplication) {
+        var versuche = 0
+        while !ziel.isHittable, versuche < 6 {
+            app.swipeUp()
+            versuche += 1
+        }
     }
 
     @MainActor
