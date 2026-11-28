@@ -925,6 +925,18 @@ async fn lan_spur(pool: &sqlx::SqlitePool) -> Vec<(String, String)> {
     .unwrap()
 }
 
+/// PUT /api/org-settings/foreign-layers/lan (LLH-2131).
+async fn put_lan(app: &axum::Router, cookie: &str, allowed: bool) -> (StatusCode, Value) {
+    common::anfrage_json(
+        app,
+        "PUT",
+        "/api/org-settings/foreign-layers/lan",
+        cookie,
+        Some(&serde_json::json!({ "allowed": allowed })),
+    )
+    .await
+}
+
 /// Ohne Zeile und ohne gesetzten Wert ist der Abruf im eigenen Netz aus.
 #[tokio::test]
 async fn fremdebenen_lan_ist_standardmaessig_aus() {
@@ -945,18 +957,14 @@ async fn fremdebenen_lan_ist_standardmaessig_aus() {
     assert_eq!(body["fremdebenen_lan_erlaubt"], false);
 }
 
-/// Der Admin erlaubt und entzieht; jede Änderung steht in der Admin-Spur, ein gleicher Wert nicht.
+/// Der Admin erlaubt und entzieht über den eigenen Schreibweg; jede Änderung steht in der
+/// Admin-Spur, ein gleicher Wert nicht.
 #[tokio::test]
 async fn fremdebenen_lan_setzen_schreibt_die_admin_spur_nur_bei_aenderung() {
     let (app, pool) = common::setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
 
-    let (status, body) = put_einstellungen(
-        &app,
-        &admin,
-        serde_json::json!({"fremdebenen_lan_erlaubt": true}),
-    )
-    .await;
+    let (status, body) = put_lan(&app, &admin, true).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["fremdebenen_lan_erlaubt"], true);
     let (_, gelesen) = get_einstellungen(&app, Some(&admin)).await;
@@ -970,16 +978,11 @@ async fn fremdebenen_lan_setzen_schreibt_die_admin_spur_nur_bei_aenderung() {
     );
 
     // Derselbe Wert noch einmal: keine neue Zeile in der Spur.
-    let (status, _) = put_einstellungen(
-        &app,
-        &admin,
-        serde_json::json!({"fremdebenen_lan_erlaubt": true}),
-    )
-    .await;
+    let (status, _) = put_lan(&app, &admin, true).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(lan_spur(&pool).await.len(), 1);
 
-    // Ein PUT ohne das Feld lässt den Wert stehen (ein älterer Client entzieht nichts still).
+    // Der Vollersatz der übrigen Einstellungen lässt den Schalter stehen.
     let (status, body) =
         put_einstellungen(&app, &admin, serde_json::json!({"zeitzone": "UTC"})).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -987,14 +990,10 @@ async fn fremdebenen_lan_setzen_schreibt_die_admin_spur_nur_bei_aenderung() {
     assert_eq!(lan_spur(&pool).await.len(), 1);
 
     // Entziehen.
-    let (status, body) = put_einstellungen(
-        &app,
-        &admin,
-        serde_json::json!({"fremdebenen_lan_erlaubt": false}),
-    )
-    .await;
+    let (status, body) = put_lan(&app, &admin, false).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["fremdebenen_lan_erlaubt"], false);
+    assert_eq!(body["zeitzone"], "UTC", "nur der Schalter ändert sich");
     assert_eq!(
         lan_spur(&pool).await,
         vec![
@@ -1002,6 +1001,24 @@ async fn fremdebenen_lan_setzen_schreibt_die_admin_spur_nur_bei_aenderung() {
             ("fremdebenen_lan_entzogen".into(), "fremdebenen_lan".into()),
         ]
     );
+}
+
+/// Der allgemeine PUT schreibt den Schalter nicht mehr: ein älterer Client, der das Feld noch
+/// sendet, ändert nichts und hinterlässt keine Spur.
+#[tokio::test]
+async fn allgemeiner_put_aendert_den_lan_schalter_nicht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+
+    let (status, body) = put_einstellungen(
+        &app,
+        &admin,
+        serde_json::json!({"fremdebenen_lan_erlaubt": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["fremdebenen_lan_erlaubt"], false);
+    assert!(lan_spur(&pool).await.is_empty());
 }
 
 /// Eine Führungskraft darf den Schalter nicht setzen; nichts ändert sich.
@@ -1012,12 +1029,7 @@ async fn fremdebenen_lan_als_fuehrungskraft_ist_403() {
     benutzer_anlegen(&app, &admin, "fk", "fkpw1234", "fuehrungskraft").await;
     let fk = login_cookie(&app, "fk", "fkpw1234").await;
 
-    let (status, _) = put_einstellungen(
-        &app,
-        &fk,
-        serde_json::json!({"fremdebenen_lan_erlaubt": true}),
-    )
-    .await;
+    let (status, _) = put_lan(&app, &fk, true).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(!org_einstellungen::is_fremdebenen_lan_erlaubt(&pool, 1)
         .await

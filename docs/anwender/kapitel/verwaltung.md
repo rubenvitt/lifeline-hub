@@ -109,12 +109,14 @@ Eine Fremdebene der Lagekarte kann aus einer https-Adresse stammen, die der Serv
 (Kapitel [Lagekarte, Zeichnen und Messen](lagekarte.md)). Ohne den Schalter „Fremdebenen dürfen
 das eigene Netz abrufen“ erreicht der Server nur öffentliche Ziele. Mit ihm darf er auch einen
 Server im lokalen Netz abrufen, etwa den der Wache; der Server selbst (localhost) und
-Link-Local-Adressen bleiben gesperrt. Der Schalter gilt für die ganze Organisation und wird bei
+Link-Local-Adressen bleiben gesperrt. Der Schalter gilt für alle Einsätze und wird bei
 jedem Abruf neu gelesen, ein Entzug wirkt also beim nächsten Abruf. Wer ihn einschaltet, erlaubt
 jedem Schreibenden im Einsatz, den Server eine Adresse im lokalen Netz ansprechen zu lassen. Beide
-Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Auf einer Instanz, deren
-Organisations-Einstellungen ein Hub liefert, sperrt die Seite das Formular und damit auch diesen
-Schalter.
+Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Der Schalter gilt nur für diese
+Installation. Auf einer Instanz, deren Organisations-Einstellungen ein Hub liefert, steht oben
+„Wird am Hub gepflegt · außer Fremdebenen“: die übrigen Felder sind gesperrt, der Schalter bleibt
+bedienbar, und „Speichern“ speichert nur ihn. Er wird nicht übertragen, ein Einsatzleitwagen gibt
+also nur sein eigenes Netz frei.
 
 ### Anmeldeverfahren
 

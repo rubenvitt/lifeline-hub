@@ -124,7 +124,7 @@ Org-Tabelle gemerkt; der Lauf liest und schreibt sie, der Zusteller hält keine 
 - [ ] **Step 4: Grün:** `cargo test --lib adapter`, `cargo test --test adapter_threema --test adapter_admin` → PASS; `scripts/check-typ-codegen.sh`.
 - [ ] **Step 5: Commit** `feat(threema): Client und Anbindung „Threema Gateway“ (LLH-2096)`.
 
-### Task 4: Empfängerschlüssel merken (Migration 0394, Repo)
+### Task 4: Empfängerschlüssel merken (Migration 0397, Repo)
 
 **Files:**
 - Create: `migrations/0392_threema_schluessel.sql` (Nummer vorher nach `migrations/AGENTS.md` prüfen)

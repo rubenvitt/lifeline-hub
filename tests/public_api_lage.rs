@@ -7,7 +7,7 @@ use lifeline_machine_client::Credentials;
 use serde_json::{json, Value};
 
 mod common;
-use common::maschine::{angebunden, jetzt, schluessel, senden, signiert};
+use common::maschine::{angebunden, jetzt, schluessel, senden, signiert, signiert_mit_body};
 use common::{
     anfrage, anfrage_json, einheit_bilden, einsatz_anlegen_mit, login_cookie, setup_mit_pool,
     stammpersonal_disponieren,
@@ -412,7 +412,7 @@ async fn lage_zaehlt_weiter_wenn_meldungen_im_einsatz_ausgeblendet() {
     assert!(v["einsatz"].get("ausgeblendet").is_none(), "{v}");
 }
 
-/// ADR-0035: Ein Lese-Scope mit Einsatzbezug (`Scope::has_einsatzbezug`) und die Routen, die
+/// ADR-0113: Ein Lese-Scope mit Einsatzbezug (`Scope::has_einsatzbezug`) und die Routen, die
 /// ihren Einsatz aus der Freigabe nehmen, laufen nicht auseinander. Kommt eine Route mit einem
 /// solchen Scope dazu, steht sie hier, und der Test darunter belegt, dass sie ohne Freigabe
 /// keinen Einsatz liest.
@@ -421,7 +421,14 @@ async fn routen_mit_einsatzbezug_lesen_nur_ueber_die_freigabe() {
     use lifeline_hub::public_api::scope::Scope;
 
     /// Routen, deren Einsatz allein aus `public_api::freigabe` kommt.
-    const UEBER_FREIGABE: &[&str] = &[LAGE, "/api/v1/incidents", "/api/v1/incidents/{id}"];
+    const UEBER_FREIGABE: &[&str] = &[
+        LAGE,
+        "/api/v1/incidents",
+        "/api/v1/incidents/{id}",
+        VORSCHLAEGE,
+    ];
+    /// Die einzige schreibende Route darunter (`meldungen:write`, ADR-0113).
+    const VORSCHLAEGE: &str = "/api/v1/report-suggestions";
 
     let dokument = serde_json::to_value(lifeline_hub::public_api::openapi()).unwrap();
     let mut scopes_im_dokument = Vec::new();
@@ -470,16 +477,18 @@ async fn routen_mit_einsatzbezug_lesen_nur_ueber_die_freigabe() {
     let cred = angebunden(&app, &admin, json!(scopes), &schluessel(1), IP).await;
     for (i, pfad) in UEBER_FREIGABE.iter().enumerate() {
         let konkret = pfad.replace("{id}", &einsatz.to_string());
-        let (s, _, v) = signiert(
-            &app,
-            &cred,
-            "GET",
-            &konkret,
-            jetzt(),
-            &format!("jti-{i}"),
-            IP,
-        )
-        .await;
+        let jti = format!("jti-{i}");
+        let (s, _, v) = if *pfad == VORSCHLAEGE {
+            let body = json!({
+                "text": "Wasser im Keller",
+                "external_id": "x-1",
+                "source": { "adapter": "funk", "sender_id": "f-1", "signed": true },
+            });
+            let body = serde_json::to_vec(&body).unwrap();
+            signiert_mit_body(&app, &cred, "POST", &konkret, body, jetzt(), &jti, IP).await
+        } else {
+            signiert(&app, &cred, "GET", &konkret, jetzt(), &jti, IP).await
+        };
         // Je Form der Antwort ihr Zeichen für „kein Einsatz“. Der Schlüssel muss da sein:
         // `v["einsatz"].is_null()` wäre auch bei fehlendem Schlüssel oder leerem Body wahr
         // (`src/AGENTS.md`, Typ-Codegen, Testfalle).
@@ -499,6 +508,10 @@ async fn routen_mit_einsatzbezug_lesen_nur_ueber_die_freigabe() {
             "/api/v1/incidents/{id}" => {
                 assert_eq!(s, StatusCode::NOT_FOUND, "{pfad}: {v}");
                 assert_eq!(v["code"], "not_found", "{pfad}: {v}");
+            }
+            VORSCHLAEGE => {
+                assert_eq!(s, StatusCode::CONFLICT, "{pfad}: {v}");
+                assert_eq!(v["code"], "incident_not_released", "{pfad}: {v}");
             }
             andere => panic!("{andere}: hier fehlt, woran man „kein Einsatz“ erkennt"),
         }
