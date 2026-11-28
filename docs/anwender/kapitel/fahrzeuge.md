@@ -2,7 +2,7 @@
 titel: Fahrzeuge und FMS
 gruppen: [fuehrung]
 reihenfolge: 230
-quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs]
+quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
 ---
 
 ## Überblick
@@ -214,12 +214,14 @@ im Kapitel [Anbindungen](anbindungen.md)):
    Eine Kennung, die schon an einem Fahrzeug hängt, ist grau.
    Hat die Organisation die Ortung nicht freigegeben (Schalter „Ortung im Einsatz“), nennt der
    Dialog das statt der Liste, und „Koppeln“ bleibt gesperrt. Meldet die Organisation an einen
-   Hub (Verbund Hub und ELW), stammen die Kennungen vom Hub und tragen den Zusatz „über den Hub“;
-   bis sie da sind, steht „Kennungen werden vom Hub geholt …“, und antwortet der Hub nach 15
-   Sekunden nicht, „Der Hub antwortet gerade nicht. Später erneut versuchen.“
+   Hub (Verbund Hub und ELW), stammen die eigenen Kennungen vom Hub. Ist das ELW direkt mit einem
+   anderen ELW gekoppelt, stehen dessen Kennungen mit in derselben Liste. Kennungen einer anderen
+   Instanz tragen den Zusatz „· über <Name>“ mit dem Namen dieser Instanz. Bis sie da sind, sagt
+   eine Ladezeile, dass sie geholt werden; antwortet eine Instanz nach 15 Sekunden nicht, steht
+   „<Name> antwortet gerade nicht“ nur für diese Instanz, die übrigen Kennungen bleiben wählbar.
 3. „Koppeln“ wählen. Das Fahrzeug trägt die Marke „Ortung“, und liegt schon eine Position der
-   Kennung vor, steht sie sofort auf der Lagekarte. Bei einer Kennung des Hubs kommt die Position
-   mit dem nächsten Abgleich, also nach wenigen Sekunden.
+   Kennung vor, steht sie sofort auf der Lagekarte. Bei einer Kennung einer anderen Instanz kommt
+   die Position mit dem Abgleich, also nach wenigen Sekunden.
 4. Soll die Ortung enden, in derselben Zeile „Ortung trennen“ wählen. Eine Rückfrage gibt es
    nicht; die letzte Position bleibt stehen.
 
@@ -418,6 +420,17 @@ vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt 
   stammt und nicht veraltet ist. Die Position wird nicht sofort übernommen, und kommt vom Hub
   nichts mehr (Verbund beendet, Zugang widerrufen, Schalter am Hub aus), wird sie nach fünf
   Minuten „veraltet“; die Kopplung bleibt stehen, bis jemand trennt.
+- **Über ein direkt gekoppeltes ELW:** Sind zwei ELW direkt gekoppelt (Kopplung vor Ort), nehmen
+  beide Positionen an; ein Gerät meldet an das ELW, dessen Einwurf-Zugang es trägt. Gekoppelt wird
+  am ELW, das den Einsatz führt, auch an eine Kennung des anderen ELW („· über <Name>“). Die
+  Position kommt im Abgleich der beiden ELW, je nachdem, welches den Abgleich ruft, nach etwa 5
+  oder etwa 10 Sekunden. Der Schalter „Ortung im Einsatz“ muss an beiden ELW an sein; ist er am
+  anderen aus, fehlen dessen Kennungen in der Liste, und an einem schon gekoppelten Fahrzeug kommt
+  von dort nichts mehr an. Weitergegeben wird nur, was ein Gerät an das andere ELW selbst meldet,
+  nie eine Position, die dieses seinerseits von einem Hub oder einem weiteren ELW bekommen hat.
+  Antwortet das andere ELW nicht, etwa weil es einen älteren Stand hat, steht der Hinweis nur für
+  dessen Kennungen; die eigenen bleiben wählbar. Für Führungswechsel und Ende gilt dasselbe wie
+  über den Hub.
 - **Führungsabgabe:** Gibt ein Einsatz die Führung ab, enden seine Kopplungen ohne Eintrag im
   Einsatztagebuch, auch lokale Kopplungen eines Hubs, der an ein ELW abgibt. Die letzte Position
   bleibt stehen und wird veraltet. Beim neuen Führer wird neu gekoppelt.

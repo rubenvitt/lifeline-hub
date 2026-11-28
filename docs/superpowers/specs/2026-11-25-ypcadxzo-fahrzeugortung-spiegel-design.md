@@ -331,6 +331,7 @@ Außerdem:
 
 ## Offen für später
 
-- Direktkopplung zweier ELW (Folgeaufgabe anlegen).
+- Direktkopplung zweier ELW (Folgeaufgabe anlegen). Aufgegriffen in LLH-2144,
+  `docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`.
 - Kopplung bei Führungswechsel an den neuen Führer übergeben, falls sich das Trennen im Betrieb
   als lästig erweist.
