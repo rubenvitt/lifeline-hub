@@ -1,6 +1,6 @@
 # Fahrzeugortung über eine Direktkopplung zweier ELW (LLH-2144)
 
-**Status:** Entwurf, wartet auf Freigabe · **Datum:** 2026-11-28 · **Zunder:**
+**Status:** freigegeben (Ruben, 28.11.2026) · **Datum:** 2026-11-28 · **Zunder:**
 https://zunder.rubeen.dev/#/aufgabe/u2nn8yzi2gs9gl3bbq3e8azo · **Route:** `entwurf` (E1 Richtung
 der Lieferung, E2 neue ADR neben ADR-0109, E3 `src/` und `frontend/`)
 
