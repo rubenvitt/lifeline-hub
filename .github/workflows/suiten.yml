@@ -58,20 +58,26 @@ jobs:
       group: ci-rust-${{ github.event_name == 'push' && github.ref || github.run_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 120 statt 90: Ohne Cache-Treffer (nach einer Lockfile-Änderung, und bis ein Lauf ihn neu
+    # schreibt) dauerte Schritt 4 am 26.11. 82 Minuten, mit Auslagerung beim Bauen.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Nur bei Bedarf aufräumen (s. Schnellprüfungen).
-      - name: Plattenplatz schaffen (nur bei Bedarf)
+      # Immer aufräumen, aber im Hintergrund: Die Suite baut je Datei in `tests/` ein eigenes
+      # Programm (rund 300 zu je ~300 MB) und füllte am 26.11. die 87 GB freien Platz (Abbruch
+      # „No space left on device“, 59574d3c und f200153f). Gelöscht werden vorinstallierte
+      # Toolchains, die dieser Job nicht anfasst (Node, pnpm und Rust kommen über mise und
+      # rustup); das ist fertig, lange bevor das Bauen so weit ist, der kritische Pfad zahlt
+      # nichts. `df` steht davor und im Schritt „Plattenplatz danach“. Strukturell: LLH-2150.
+      - name: Plattenplatz schaffen (im Hintergrund)
         run: |
           df -h /
-          frei_gb="$(df --output=avail -BG / | tail -1 | tr -dc '0-9')"
-          if [ "$frei_gb" -ge 40 ]; then
-            echo "Genug Platz (${frei_gb} GB frei) — kein Aufräumen nötig."
-            exit 0
-          fi
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
-          df -h /
+          nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /usr/share/swift /usr/local/share/powershell /opt/az \
+            "$AGENT_TOOLSDIRECTORY" > "$RUNNER_TEMP/aufraeumen.log" 2>&1 &
       # Die GTK-/WebKit-Pakete braucht die Desktop-Hülle (src-tauri, LFH-721): Schritt 4 testet
       # sie mit (`cargo test -p lifeline-desktop`). Umgebung wie nasm, kein Schritt neben check-all.sh.
       - name: System-Werkzeuge für die nativen Crates
@@ -93,8 +99,81 @@ jobs:
         with:
           version: 2026.9.1
           cache: true
+      # SPEICHER: 4 Kerne, 15 GB. Kalt gebaut (ohne Cache-Treffer) lief der Speicher am 26.11.
+      # nach drei Minuten voll, die vorhandene Auslagerung (rund 3 GB) auch, und der Runner starb
+      # mit „shutdown signal“ (Stand-Log im Rust-Job, f90df2a1). 12 GB Auslagerung, auf /mnt,
+      # wenn das eine eigene Platte ist, sonst auf / (kostet dann Platz, s. Plattenplatz).
+      - name: Auslagerung vergrößern
+        run: |
+          ort=/swapfile
+          if mountpoint -q /mnt && [ "$(df --output=source /mnt | tail -1)" != "$(df --output=source / | tail -1)" ]; then
+            ort=/mnt/swapfile
+          fi
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 12G "$ort"
+          sudo chmod 600 "$ort"
+          sudo mkswap "$ort" > /dev/null
+          sudo swapon "$ort"
+          df -h / /mnt 2> /dev/null || df -h /
+          free -h
       - name: Rust-Suite
-        run: ./scripts/check-all.sh --nur rust
+        # Platte und Speicher jede Minute ins Log, dazu die drei größten Prozesse. Ein Wächter
+        # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Knapper Speicher
+        # zählt auch bei freier Auslagerung: Wer dann weiter auslagert, lässt den Runner
+        # verhungern. Der Runner selbst ist vom OOM-Killer ausgenommen.
+        # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
+        # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
+        # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for pid in $(pgrep -f 'Runner\.(Listener|Worker)|provjobd' || true); do
+            echo -1000 | sudo tee "/proc/$pid/oom_score_adj" > /dev/null || true
+          done
+          ausgabe="$RUNNER_TEMP/rust-suite.log"
+          : > "$ausgabe"
+          melden() { # <state> <text>
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$1" \
+              -f context="Rust-Suite Wächter" -f description="${2:0:139}" > /dev/null 2>&1 || true
+          }
+          ( takt=0 knapp=0
+            while sleep 15; do
+              platte="$(df -BG --output=avail / | tail -1 | tr -dc '0-9')"
+              speicher="$(free -m | awk '/^Mem:/ {print $7}')"
+              if [ $((takt++ % 4)) -eq 0 ]; then
+                echo "Stand $(date +%H:%M) Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung $(free -m | awk '/^Swap:/ {print $3}') MB belegt;" \
+                  "$(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %d MB; ", $2, $1/1024}')"
+                letzte="$(sed 's/\x1b\[[0-9;]*m//g' "$ausgabe" | grep -v '^\s*$' | tail -1 | tr -s ' ')"
+                melden pending "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
+              fi
+              if [ "$speicher" -lt 400 ]; then knapp=$((knapp + 1)); else knapp=0; fi
+              if [ "$platte" -lt 5 ] || [ "$knapp" -ge 2 ]; then
+                echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
+                melden pending "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB"
+                free -m
+                ps -eo rss=,args= --sort=-rss | head -15 | cut -c1-200
+                du -sh "${CARGO_TARGET_DIR:-target}" 2> /dev/null || true
+                pkill -TERM -x cargo || true
+                pkill -TERM -x rustc || true
+                break
+              fi
+            done ) &
+          ./scripts/check-all.sh --nur rust 2>&1 | tee "$ausgabe"
+      - name: Wächter-Status abschließen
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          zustand=success
+          [ "${{ job.status }}" = success ] || zustand=failure
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$zustand" \
+            -f context="Rust-Suite Wächter" -f description="Lauf beendet: ${{ job.status }}" > /dev/null || true
+      - name: Plattenplatz danach
+        if: ${{ always() }}
+        run: df -h /
 
   # ── Frontend-Suite, auf vier Runner geteilt ─────────────────────────────────────────
   frontend:

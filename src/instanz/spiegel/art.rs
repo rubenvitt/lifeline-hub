@@ -138,6 +138,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("anhang", K::Anhaenge),
     g("karte_hintergrundbild_daten", K::Anhaenge),
     g("karte_fremdebene_daten", K::Anhaenge),
+    g("karte_fremdebene_stand", K::Anhaenge),
     g("uhs_plan", K::Anhaenge),
     g("einsatz_dokument", K::Anhaenge),
     g("einsatz_schaden_anhang", K::Anhaenge),
@@ -153,8 +154,16 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
 /// Einsatztabellen, die nicht gespiegelt werden, mit Grund (D3).
 pub const AUSGENOMMEN: &[(&str, &str)] = &[
     (
+        "ortung_kopplung",
+        "Lokale Betriebsangabe der führenden Seite (ADR-0103, ADR-0109): die Position kommt über das Einsatzfahrzeug in den Spiegel",
+    ),
+    (
         "ausgang",
         "Zustellung ist an die Instanz mit Anbindung und Geheimnis gebunden; der Versand steht über das ETB im Spiegel",
+    ),
+    (
+        "ausgang_teil",
+        "Gesendete Teile eines Versands gehören zur Zustellung der Instanz mit Anbindung, wie `ausgang`",
     ),
     (
         "person_zugriff_audit",
@@ -200,6 +209,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
     ("geraet_kopplung", "Geräte hängen an einer Instanz"),
     ("geraet_kopplungscode", "Geräte hängen an einer Instanz"),
     ("geraet_kopplung_ereignis", "Geräte hängen an einer Instanz"),
+    (
+        "helfer_push_anmeldung",
+        "Push-Anmeldungen hängen an einer Helfer-Kopplung dieser Instanz",
+    ),
     (
         "helfer_einladung",
         "Helfer koppeln sich an der Instanz, die einlädt",
@@ -515,6 +528,14 @@ mod tests {
                 "{t} ist weder gespiegelt noch ausgenommen (spiegel::art)"
             );
         }
+    }
+
+    #[test]
+    fn spiegel_registry_kennt_ausgang_teil() {
+        assert!(
+            AUSGENOMMEN.iter().any(|(t, _)| *t == "ausgang_teil"),
+            "ausgang_teil gehört wie ausgang zu den Ausgenommenen"
+        );
     }
 
     #[test]

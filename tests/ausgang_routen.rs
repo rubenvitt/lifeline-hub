@@ -25,6 +25,16 @@ struct Welt {
 }
 
 async fn stelle_mit_kanal(pool: &sqlx::SqlitePool, org_id: i64, name: &str, adresse: &str) -> i64 {
+    stelle_mit(pool, org_id, name, "email", adresse).await
+}
+
+async fn stelle_mit(
+    pool: &sqlx::SqlitePool,
+    org_id: i64,
+    name: &str,
+    kanal: &str,
+    adresse: &str,
+) -> i64 {
     let stelle: i64 = sqlx::query_scalar(
         "INSERT INTO org_externe_stelle (org_id, bezeichnung, art) VALUES (?, ?, 'leitstelle') RETURNING id",
     )
@@ -35,10 +45,11 @@ async fn stelle_mit_kanal(pool: &sqlx::SqlitePool, org_id: i64, name: &str, adre
     .unwrap();
     sqlx::query_scalar(
         "INSERT INTO org_externe_stelle_kanal (org_id, externe_stelle_id, kanal, adresse) \
-         VALUES (?, ?, 'email', ?) RETURNING id",
+         VALUES (?, ?, ?, ?) RETURNING id",
     )
     .bind(org_id)
     .bind(stelle)
+    .bind(kanal)
     .bind(adresse)
     .fetch_one(pool)
     .await
@@ -52,7 +63,7 @@ async fn welt_mit(anbindung: bool) -> Welt {
         .unwrap();
     common::pool_merken(&pool);
     let live = LiveHub::new();
-    let (rahmen, _pruefer) = adapter_testart::rahmen_smtp();
+    let (rahmen, _smtp, _fax) = adapter_testart::rahmen_ausgang();
     let mut state = common::test_state(&pool, &live);
     state.adapter = rahmen;
     let app = lifeline_hub::app::build_router(state);
@@ -169,6 +180,62 @@ impl Welt {
         .await
     }
 
+    /// Legt die Fax-Anbindung (sipgate) der Org mit Token an.
+    async fn fax_anbindung(&self) {
+        let body = json!({
+            "art": "sipgate_fax", "name": "Fax",
+            "einstellungen": { "token_id": "token-ABC", "faxline_id": "f0" }
+        });
+        let (s, a) = anfrage_json(
+            &self.app,
+            "POST",
+            "/api/admin/adapter",
+            &self.admin,
+            Some(&body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{a}");
+        let id = a["id"].as_str().unwrap();
+        let (s, v) = anfrage_json(
+            &self.app,
+            "PUT",
+            &format!("/api/admin/adapter/{id}/secrets/token"),
+            &self.admin,
+            Some(&json!({ "wert": "Geheim-Token-4711" })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    }
+
+    /// Eine Faxnummer an einer neuen Stelle.
+    async fn faxkanal(&self) -> i64 {
+        stelle_mit(&self.pool, self.org_id, "Kreis Fax", "fax", "+49511123456").await
+    }
+
+    /// Ein freigegebener Lagebericht, dessen PDF über 30 Seiten hat.
+    async fn langer_lagebericht(&self) -> i64 {
+        let text = (1..=3000)
+            .map(|n| format!("Zeile {n}: Pegel steigt weiter."))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let body = json!({
+            "vorlage": "freitext", "titel": "Lage",
+            "abschnitte": [{ "schluessel": "text", "text": text }]
+        });
+        let (s, lb) = anfrage(
+            &self.app,
+            "POST",
+            &self.lb(""),
+            &self.admin,
+            Some(&body.to_string()),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{lb}");
+        let lid = lb["id"].as_i64().unwrap();
+        self.freigeben(lid).await;
+        lid
+    }
+
     async fn anzahl(&self) -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM ausgang")
             .fetch_one(&self.pool)
@@ -193,6 +260,45 @@ impl Welt {
         .await;
         assert_eq!(s, StatusCode::CREATED, "{n}");
         n["id"].as_i64().unwrap()
+    }
+
+    /// Legt die Matrix-Anbindung der Org an, mit Access-Token (ohne Netz).
+    async fn matrix_anbindung(&self) {
+        let body = json!({
+            "art": "matrix", "name": "Matrix",
+            "einstellungen": { "homeserver": "https://matrix.example.org" }
+        });
+        let (s, a) = anfrage_json(
+            &self.app,
+            "POST",
+            "/api/admin/adapter",
+            &self.admin,
+            Some(&body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{a}");
+        let id = a["id"].as_str().unwrap();
+        let (s, v) = anfrage_json(
+            &self.app,
+            "PUT",
+            &format!("/api/admin/adapter/{id}/secrets/access_token"),
+            &self.admin,
+            Some(&json!({ "wert": "syt_geheimes_token" })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    }
+
+    /// Eine Stelle mit einer Matrix-Kanaladresse.
+    async fn matrix_kanal(&self) -> i64 {
+        stelle_mit(
+            &self.pool,
+            self.org_id,
+            "Lagedienst",
+            "matrix",
+            "#lage:example.org",
+        )
+        .await
     }
 
     async fn setze_fehlgeschlagen(&self, id: &str) {
@@ -413,6 +519,104 @@ async fn fremde_kanaladresse_404() {
 
     assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
     assert_eq!(w.anzahl().await, 0, "nichts darf halb angelegt sein");
+}
+
+#[tokio::test]
+async fn threema_adresse_ist_422_nicht_unterstuetzt() {
+    // Fax (LLH-2095) und Matrix (LLH-2094) gehen; Threema hat noch keinen Weg.
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    sqlx::query(
+        "UPDATE org_externe_stelle_kanal SET kanal = 'threema', adresse = 'ABCD1234' WHERE id = ?",
+    )
+    .bind(w.kanaele[0])
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let (s, v) = w.lb_senden(lid, "f-1", &[w.kanaele[0]]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v.to_string().contains("noch nicht unterstützt"), "{v}");
+    assert_eq!(w.anzahl().await, 0);
+}
+
+#[tokio::test]
+async fn matrix_versand_ohne_matrix_anbindung_ist_422_anbindung_fehlt() {
+    // SMTP ist eingerichtet, Matrix nicht.
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let mk = w.matrix_kanal().await;
+    let (s, v) = w.lb_senden(lid, "m-1", &[mk]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "anbindung_fehlt");
+    assert_eq!(v["error"], "Kein Matrix-Konto eingerichtet");
+    assert_eq!(w.anzahl().await, 0);
+}
+
+#[tokio::test]
+async fn angehaltenes_matrix_konto_ist_422_anbindung_angehalten() {
+    let w = welt().await;
+    w.matrix_anbindung().await;
+    let lid = w.lagebericht(true).await;
+    let mk = w.matrix_kanal().await;
+    sqlx::query("UPDATE adapter SET zustand = 'angehalten', angehalten_at = datetime('now') WHERE art = 'matrix'")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let (s, v) = w.lb_senden(lid, "m-2", &[mk]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "anbindung_angehalten");
+    assert_eq!(v["error"], "Das Matrix-Konto ist angehalten");
+    // E-Mail allein geht weiter.
+    let (s, v) = w.lb_senden(lid, "m-3", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+#[tokio::test]
+async fn matrix_versand_mit_matrix_anbindung_legt_an() {
+    // Nur Matrix: ein fehlender Mailserver stört nicht.
+    let w = welt_mit(false).await;
+    w.matrix_anbindung().await;
+    let lid = w.lagebericht(true).await;
+    let mk = w.matrix_kanal().await;
+    let (s, v) = w.lb_senden(lid, "m-4", &[mk]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v[0]["channel"], "matrix", "{v}");
+    assert_eq!(v[0]["address"], "#lage:example.org", "{v}");
+}
+
+#[tokio::test]
+async fn gemischte_empfaenger_brauchen_beide_anbindungen() {
+    // Mailserver da, Matrix fehlt: die Matrix-Meldung, nichts angelegt.
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let mk_w = w.matrix_kanal().await;
+    let (s, v) = w.lb_senden(lid, "g-1", &[w.kanaele[0], mk_w]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Kein Matrix-Konto eingerichtet");
+    assert_eq!(w.anzahl().await, 0);
+
+    // Matrix da, Mailserver fehlt: die Mail-Meldung, nichts angelegt.
+    let o = welt_mit(false).await;
+    o.matrix_anbindung().await;
+    let lid = o.lagebericht(true).await;
+    let mk = o.matrix_kanal().await;
+    let (s, v) = o.lb_senden(lid, "g-2", &[mk, o.kanaele[0]]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Kein Mailserver eingerichtet");
+    assert_eq!(o.anzahl().await, 0);
+
+    // Beide da: je Empfänger ein Versand in seinem Kanal.
+    w.matrix_anbindung().await;
+    let lid = w.lagebericht(true).await;
+    let (s, v) = w.lb_senden(lid, "g-3", &[w.kanaele[0], mk_w]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let kanaele: Vec<&str> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["channel"].as_str().unwrap())
+        .collect();
+    assert_eq!(kanaele, ["email", "matrix"], "{v}");
 }
 
 #[tokio::test]
@@ -823,6 +1027,85 @@ async fn anlegen_liest_keine_anlagenbytes_sondern_die_gespeicherte_groesse() {
         .await
         .unwrap();
     let (s, v) = w.lb_senden(lid, "gross-2", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(w.anzahl().await, 1);
+}
+
+#[tokio::test]
+async fn fax_senden_legt_einen_versand_an_die_faxnummer_an() {
+    let w = welt().await;
+    w.fax_anbindung().await;
+    let fax = w.faxkanal().await;
+    let lid = w.lagebericht(true).await;
+    let (s, v) = w.lb_senden(lid, "fax-1", &[fax]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v[0]["channel"], "fax");
+    assert_eq!(v[0]["address"], "+49511123456");
+    assert_eq!(v[0]["state"], "wartet");
+    assert_eq!(v[0]["without_pdf"], false);
+}
+
+#[tokio::test]
+async fn fax_ohne_faxzugang_ist_anbindung_fehlt() {
+    let w = welt().await;
+    let fax = w.faxkanal().await;
+    let lid = w.lagebericht(true).await;
+    let (s, v) = w.lb_senden(lid, "fax-2", &[fax]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "anbindung_fehlt");
+    assert!(
+        v["error"].as_str().unwrap_or_default().contains("Fax"),
+        "{v}"
+    );
+    assert_eq!(w.anzahl().await, 0);
+}
+
+#[tokio::test]
+async fn mail_ohne_mailzugang_aber_mit_faxzugang_ist_anbindung_fehlt() {
+    let w = welt_mit(false).await;
+    w.fax_anbindung().await;
+    let lid = w.lagebericht(true).await;
+    let (s, v) = w.lb_senden(lid, "mail-1", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "anbindung_fehlt");
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Mailserver"),
+        "{v}"
+    );
+}
+
+#[tokio::test]
+async fn ein_fax_ueber_30_seiten_wird_beim_anlegen_abgelehnt() {
+    let w = welt().await;
+    w.fax_anbindung().await;
+    let fax = w.faxkanal().await;
+    let lid = w.langer_lagebericht().await;
+    let (s, v) = w.lb_senden(lid, "fax-lang", &[fax]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "zu_gross");
+    assert_eq!(w.anzahl().await, 0);
+}
+
+#[tokio::test]
+async fn mail_und_fax_zusammen_werden_ganz_abgelehnt_wenn_das_fax_zu_gross_ist() {
+    let w = welt().await;
+    w.fax_anbindung().await;
+    let fax = w.faxkanal().await;
+    let lid = w.langer_lagebericht().await;
+    let (s, v) = w.lb_senden(lid, "beide-lang", &[w.kanaele[0], fax]).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "zu_gross");
+    assert_eq!(w.anzahl().await, 0, "keine Zeile, auch nicht für die Mail");
+}
+
+#[tokio::test]
+async fn eine_lange_mail_ist_nicht_begrenzt() {
+    let w = welt().await;
+    let lid = w.langer_lagebericht().await;
+    let (s, v) = w.lb_senden(lid, "mail-lang", &w.kanaele[..1]).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(w.anzahl().await, 1);
 }

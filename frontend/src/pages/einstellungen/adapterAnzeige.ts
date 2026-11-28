@@ -58,6 +58,13 @@ export function speicherHinweisText(speicher: GeheimnisspeicherZustand): string 
   }
 }
 
+/**
+ * Hinweis zur Verifizierung beim Matrix-Konto (LLH-2094, Spec 8): der Bot ist ein eigenes Gerät.
+ * Der Prüfbefund mit der Geräte-ID steht nicht auf dem Draht, deshalb nur der Text.
+ */
+export const MATRIX_VERIFIZIERUNG_HINWEIS =
+  'Der Versand läuft über ein eigenes Gerät dieses Kontos. In verschlüsselten Räumen zeigt der Client der Empfänger es als nicht verifiziert, bis es in der Geräteliste des Kontos bestätigt ist; die Nachricht kommt trotzdem an.';
+
 /** Setzt die Antwort einer eigenen Änderung in die Liste und lässt sie danach neu laden. */
 export function uebernimmAdapter(qc: QueryClient, a: AdapterAnzeige): void {
   qc.setQueryData<AdapterListe>(globalKeys.adapter(), (alt) =>
@@ -162,12 +169,17 @@ export function einstellungenVonAdapter(
  * Prüfregeln eines Einstellungsfelds der Art, wie der Server sie anwendet (`art::check_einstellungen`):
  * Pflicht, Höchstlänge, eine Adresse nur mit https. Anlegen und Bearbeiten teilen sie.
  */
-export function einstellungsRegeln(feld: AdapterFeld): FormRule[] {
+export function einstellungsRegeln(feld: AdapterFeld, httpImLan = false): FormRule[] {
+  // Erlaubt eine Art `http` im LAN (ADR-0105), prüft der Server Netz und LAN-Ausnahme.
+  const url = httpImLan
+    ? {
+        pattern: /^\s*https?:\/\//i,
+        message: `${feld.bezeichnung} beginnt mit https:// oder, im LAN, mit http://`,
+      }
+    : { pattern: /^\s*https:\/\//i, message: `${feld.bezeichnung} beginnt mit https://` };
   return [
     ...(feld.pflicht ? [pflicht(feld.bezeichnung, { whitespace: feld.typ !== 'zahl' })] : []),
     ...(feld.max > 0 ? [{ max: feld.max, message: `Höchstens ${feld.max} Zeichen` }] : []),
-    ...(feld.typ === 'url'
-      ? [{ pattern: /^\s*https:\/\//i, message: `${feld.bezeichnung} beginnt mit https://` }]
-      : []),
+    ...(feld.typ === 'url' ? [url] : []),
   ];
 }

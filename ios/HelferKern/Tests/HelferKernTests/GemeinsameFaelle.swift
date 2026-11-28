@@ -1,4 +1,5 @@
 import Foundation
+import LifelineKern
 import XCTest
 
 @testable import HelferKern
@@ -167,5 +168,200 @@ final class HelferFaelleTests: XCTestCase {
         let faelle = try datei().antwort
         let genannt = Set(faelle.map(\.entscheidung))
         XCTAssertEqual(genannt, Set(Antwort.allCases.map(\.rawValue)))
+    }
+}
+
+/// Nutzlast, Ordnung, Mitteilung und Quittungsstand der Aufträge gegen
+/// `src-tauri/faelle/helfer-auftrag.json` (ADR-0111). Das Entschlüsseln selbst prüft
+/// `ios/HelferTests` im Simulator (kein CryptoKit unter Linux); hier Umschlag und Klartext.
+final class HelferAuftragFaelleTests: XCTestCase {
+    struct Datei: Decodable {
+        let zweck: String
+        let nutzlast: [NutzlastFall]
+        let ordnung: [OrdnungFall]
+        let mitteilung: [MitteilungFall]
+        let quittungsstand: [QuittungsstandFall]
+        let quittungstext: [QuittungstextFall]
+        let erinnerung: Erinnerung
+    }
+
+    /// Abschnitt `erinnerung` (LLH-2157); die Zeitpunkte gelten im Server, hier nur der Titel.
+    struct Erinnerung: Decodable {
+        /// `nach_s` in der JSON.
+        let nachS: [Int]
+        let praefix: String
+    }
+
+    struct NutzlastFall: Decodable {
+        let beschreibung: String
+        let kennung: String
+        let schluessel: String
+        let nonce: String
+        let klartext: String
+        let chiffrat: String
+        let umschlag: String
+    }
+
+    struct OrdnungFall: Decodable {
+        let beschreibung: String
+        let auftraege: [HelferAuftrag]
+        let erwartet: [Int64]
+    }
+
+    struct MitteilungFall: Decodable {
+        let beschreibung: String
+        let auftrag: HelferAuftrag
+        /// `bereits_gemeldet` in der JSON (der Decoder übersetzt aus snake_case).
+        let bereitsGemeldet: [Int64]
+        let jetzt: String
+        let erwartet: Bool
+    }
+
+    struct Stand: Decodable {
+        let stand: String
+        let um: String?
+        let von: String?
+    }
+
+    struct QuittungsstandFall: Decodable {
+        let beschreibung: String
+        let auftrag: HelferAuftrag
+        let erwartet: Stand
+    }
+
+    struct Quittungstext: Decodable {
+        let eigen: Bool
+        let text: String?
+    }
+
+    struct QuittungstextFall: Decodable {
+        let beschreibung: String
+        let empfaenger: HelferAuftrag.Empfaenger
+        /// `eigener_name` in der JSON.
+        let eigenerName: String
+        let erwartet: Quittungstext
+    }
+
+    /// Der Klartext, wie der Server ihn schreibt (`PagerKlartext` in src/helfer/pager.rs).
+    struct Klartext: Decodable {
+        let v: Int
+        let s: String
+        let art: String
+        let e: Int64
+        let t: Int64
+        let titel: String
+        let text: String
+    }
+
+    /// Mit dem Decoder der App (snake_case), damit die Fälle auch die Wire-Namen prüfen.
+    func datei() throws -> Datei {
+        let url = GemeinsameFaelle.wurzel.appendingPathComponent(GemeinsameFaelle.verzeichnis)
+            .appendingPathComponent("helfer-auftrag.json")
+        return try HelferAuftrag.decoder.decode(Datei.self, from: Data(contentsOf: url))
+    }
+
+    func testJederGemeinsameFallVonNutzlastGilt() throws {
+        let faelle = try datei().nutzlast
+        XCTAssertGreaterThanOrEqual(faelle.count, 2)
+        for fall in faelle {
+            let umschlag = try XCTUnwrap(PagerNutzlast.umschlag(fall.umschlag), fall.beschreibung)
+            XCTAssertEqual(umschlag.kennung, fall.kennung, fall.beschreibung)
+            XCTAssertEqual(
+                umschlag.nonce, try XCTUnwrap(Base64URL.decode(fall.nonce)), fall.beschreibung)
+            XCTAssertEqual(
+                umschlag.chiffrat, try XCTUnwrap(Base64URL.decode(fall.chiffrat)), fall.beschreibung)
+            XCTAssertEqual(try XCTUnwrap(Base64URL.decode(fall.schluessel)).count, 32)
+
+            let roh = Data(fall.klartext.utf8)
+            let erwartet = try JSONDecoder().decode(Klartext.self, from: roh)
+            XCTAssertEqual(erwartet.art, PagerNutzlast.art)
+            let klartext = try XCTUnwrap(PagerNutzlast.klartext(roh), fall.beschreibung)
+            XCTAssertEqual(klartext.version, erwartet.v, fall.beschreibung)
+            XCTAssertEqual(klartext.server, erwartet.s, fall.beschreibung)
+            XCTAssertEqual(klartext.einsatzId, erwartet.e, fall.beschreibung)
+            XCTAssertEqual(klartext.auftragId, erwartet.t, fall.beschreibung)
+            XCTAssertEqual(klartext.titel, erwartet.titel, fall.beschreibung)
+            XCTAssertEqual(klartext.text, erwartet.text, fall.beschreibung)
+
+            let meldung = try XCTUnwrap(PagerNutzlast.meldung(aus: roh), fall.beschreibung)
+            XCTAssertEqual(meldung.titel, erwartet.titel, fall.beschreibung)
+            XCTAssertEqual(meldung.text, erwartet.text, fall.beschreibung)
+            XCTAssertEqual(meldung.auftragId, erwartet.t, fall.beschreibung)
+            XCTAssertEqual(meldung.thread, "auftraege-\(erwartet.e)", fall.beschreibung)
+        }
+    }
+
+    func testErinnerungTraegtDasPraefixVorDemTitel() throws {
+        let e = try datei().erinnerung
+        XCTAssertEqual(AuftragAnzeige.erinnerung, e.praefix)
+        XCTAssertEqual(e.nachS, [120, 300])
+        let roh = Data(
+            #"{"v":1,"s":"Lifeline","art":"auftrag","e":42,"t":7,"titel":"San-Trupp 2","text":"Zelt 3","w":2}"#
+                .utf8)
+        let klartext = try XCTUnwrap(PagerNutzlast.klartext(roh))
+        XCTAssertEqual(klartext.erinnerung, 2)
+        let meldung = try XCTUnwrap(PagerNutzlast.meldung(aus: roh))
+        XCTAssertEqual(meldung.titel, e.praefix + "San-Trupp 2")
+        // Ohne `w` (erster Push) bleibt der Titel, wie er ist.
+        let erst = Data(
+            #"{"v":1,"s":"Lifeline","art":"auftrag","e":42,"t":7,"titel":"San-Trupp 2","text":"Zelt 3"}"#
+                .utf8)
+        XCTAssertNil(try XCTUnwrap(PagerNutzlast.klartext(erst)).erinnerung)
+        XCTAssertEqual(try XCTUnwrap(PagerNutzlast.meldung(aus: erst)).titel, "San-Trupp 2")
+    }
+
+    func testJederGemeinsameFallVonOrdnungGilt() throws {
+        let faelle = try datei().ordnung
+        XCTAssertFalse(faelle.isEmpty)
+        for fall in faelle {
+            XCTAssertEqual(
+                Auftraege.ordnen(fall.auftraege).map(\.id), fall.erwartet, fall.beschreibung)
+        }
+    }
+
+    func testJederGemeinsameFallVonMitteilungGilt() throws {
+        let faelle = try datei().mitteilung
+        XCTAssertGreaterThanOrEqual(faelle.count, 6)
+        for fall in faelle {
+            let jetzt = try XCTUnwrap(Serverzeit.datum(fall.jetzt), fall.beschreibung)
+            XCTAssertEqual(
+                Auftraege.sollMitteilen(
+                    fall.auftrag, bereitsGemeldet: Set(fall.bereitsGemeldet), jetzt: jetzt),
+                fall.erwartet, fall.beschreibung)
+        }
+    }
+
+    func testJederGemeinsameFallVonQuittungsstandGilt() throws {
+        let faelle = try datei().quittungsstand
+        XCTAssertGreaterThanOrEqual(faelle.count, 3)
+        for fall in faelle {
+            let erwartet: Quittungsstand
+            switch fall.erwartet.stand {
+            case "offen": erwartet = .offen
+            case "aufgehoben": erwartet = .aufgehoben
+            case "quittiert":
+                let um = try XCTUnwrap(fall.erwartet.um.flatMap(Serverzeit.datum), fall.beschreibung)
+                erwartet = .quittiert(um: um, von: fall.erwartet.von)
+            default:
+                XCTFail("unbekannter Stand \(fall.erwartet.stand)")
+                continue
+            }
+            XCTAssertEqual(Quittungsstand.aus(fall.auftrag), erwartet, fall.beschreibung)
+        }
+    }
+
+    func testJederGemeinsameFallVonQuittungstextGilt() throws {
+        let faelle = try datei().quittungstext
+        XCTAssertGreaterThanOrEqual(faelle.count, 5)
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        for fall in faelle {
+            XCTAssertEqual(
+                Auftraege.istEigeneQuittung(fall.empfaenger, eigenerName: fall.eigenerName),
+                fall.erwartet.eigen, fall.beschreibung)
+            XCTAssertEqual(
+                AuftragAnzeige.quittungstext(
+                    fall.empfaenger, eigenerName: fall.eigenerName, zeitzone: utc),
+                fall.erwartet.text, fall.beschreibung)
+        }
     }
 }

@@ -1,5 +1,5 @@
 ---
-id: ADR-0105
+id: ADR-0112
 titel: Der LAN-Schalter der Fremdebenen gilt je Instanz und wird nie verteilt
 status: akzeptiert
 datum: 2026-11-25
@@ -7,12 +7,12 @@ gilt_fuer:
   - src/instanz/stammdaten/art.rs
   - src/org/einstellungen.rs
   - src/routes/org_einstellungen.rs
-  - migrations/0385_org_einstellungen_schutz_lokal.sql
+  - migrations/0392_org_einstellungen_schutz_lokal.sql
 herleitung:
   - docs/superpowers/specs/2026-11-25-tp87hv3e-fremdebenen-lan-elw-design.md
 ---
 
-# ADR-0105: Der LAN-Schalter der Fremdebenen gilt je Instanz und wird nie verteilt
+# ADR-0112: Der LAN-Schalter der Fremdebenen gilt je Instanz und wird nie verteilt
 
 ## Regeln
 
@@ -31,7 +31,7 @@ herleitung:
 verlange '"fremdebenen_lan_erlaubt",' src/instanz/stammdaten/art.rs
 verlange 'fn save_fremdebenen_lan' src/org/einstellungen.rs
 verlange 'FremdebenenLanErlaubt' src/routes/org_einstellungen.rs
-verlange 'OLD\.zeitzone IS NOT NEW\.zeitzone' migrations/0385_org_einstellungen_schutz_lokal.sql
+verlange 'OLD\.zeitzone IS NOT NEW\.zeitzone' migrations/0392_org_einstellungen_schutz_lokal.sql
 ```
 
 ## Kontext

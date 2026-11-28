@@ -15,10 +15,14 @@ use sqlx::SqliteConnection;
 use utoipa::ToSchema;
 
 use super::repo::Adapter;
+
+/// Meldung, wenn eine Art mit `http_im_lan` eine `http`-Adresse bekommt, die nicht erlaubt ist.
+pub const HTTP_IM_LAN_FEHLER: &str =
+    "Die Adresse muss mit https:// beginnen; http:// nur zu einer privaten IP-Adresse mit LAN-Ausnahme.";
 use super::ziel::AbrufKontext;
 use super::zustand::AdapterFehler;
 use crate::error::AppError;
-use crate::public_api::webhook::ziel::{check_host, check_url};
+use crate::public_api::webhook::ziel::check_host;
 use crate::wire_enum::wire_enum;
 
 /// Höchstlänge eines Textfelds einer Einstellung, wenn die Art keine kleinere nennt.
@@ -30,6 +34,25 @@ pub struct Platz {
     pub name: &'static str,
     pub bezeichnung: &'static str,
     pub pflicht: bool,
+    /// Ein Platz, den der Server selbst füllt (LLH-2094, etwa `speicher_passphrase` der
+    /// Matrix-Art): beim Anlegen der Anbindung mit 32 Zufallsbytes (base64) erzeugt, nie im
+    /// Formular, nie in einer Antwort, nicht über die Route der Geheimnisse setzbar. Der Lauf
+    /// entschlüsselt ihn wie jeden anderen Platz.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub intern: bool,
+}
+
+impl Platz {
+    /// Ein Platz, den die Verwaltung setzt.
+    pub const fn new(name: &'static str, bezeichnung: &'static str, pflicht: bool) -> Self {
+        Platz {
+            name,
+            bezeichnung,
+            pflicht,
+            intern: false,
+        }
+    }
 }
 
 wire_enum! {
@@ -127,6 +150,12 @@ pub trait AdapterArt: Send + Sync + 'static {
         false
     }
 
+    /// Ob die Art `http` zu einem privaten IP-Literal mit LAN-Ausnahme rufen darf
+    /// (`ziel::check_adapter_url`, ADR-0105), etwa einen Medienserver im LAN.
+    fn http_im_lan(&self) -> bool {
+        false
+    }
+
     /// Prüfung über die Felder hinaus (Kombinationen); Meldung für die Verwaltung (400).
     fn check_extra(&self, _einstellungen: &Map<String, Value>) -> Result<(), String> {
         Ok(())
@@ -185,8 +214,17 @@ pub fn check_einstellungen(
                     }
                     match feld.typ {
                         FeldTyp::Url => {
-                            check_url(text, lan_erlaubt)
-                                .map_err(|f| format!("{}: {}", feld.bezeichnung, f.text()))?;
+                            super::ziel::check_adapter_url(text, lan_erlaubt, art.http_im_lan())
+                                .map_err(|f| {
+                                    let text = if art.http_im_lan()
+                                        && f == crate::public_api::webhook::ziel::ZielFehler::NichtHttps
+                                    {
+                                        HTTP_IM_LAN_FEHLER
+                                    } else {
+                                        f.text()
+                                    };
+                                    format!("{}: {text}", feld.bezeichnung)
+                                })?;
                             Some(Value::from(text))
                         }
                         FeldTyp::Host => {
@@ -246,8 +284,8 @@ pub fn has_neues_ziel(
 }
 
 /// Die Arten, die dieser Server kennt. In Produktion `suchlage` (LLH-2105),
-/// `veranstaltungen_abruf` (LLH-2097), `smtp` (LLH-2093) und `stammdaten_abruf`; Tests bringen
-/// ihre eigene mit.
+/// `veranstaltungen_abruf` (LLH-2097), `smtp` (LLH-2093), `matrix` (LLH-2094) und
+/// `stammdaten_abruf`; Tests bringen ihre eigene mit.
 #[derive(Clone, Default)]
 pub struct Verzeichnis(Arc<[Arc<dyn AdapterArt>]>);
 
@@ -264,14 +302,37 @@ impl Verzeichnis {
         Verzeichnis(arten.into())
     }
 
-    /// Die Arten dieses Builds.
-    pub fn produktiv(drohne: Arc<crate::drohne::Store>) -> Self {
+    /// Die Arten dieses Builds. `matrix`: dieselben Clients wie in `Rahmen::matrix`.
+    pub fn produktiv(
+        drohne: Arc<crate::drohne::Store>,
+        matrix: Arc<super::matrix::Clients>,
+    ) -> Self {
         Verzeichnis::new(vec![
-            Arc::new(crate::drohne::art::SuchlageArt::new(drohne)),
+            Arc::new(crate::drohne::art::SuchlageArt::new(drohne.clone())),
+            Arc::new(crate::drohne::hls::HlsAdresseArt::new(drohne)),
             Arc::new(crate::veranstaltung_extern::art::VeranstaltungenAbrufArt),
             Arc::new(super::smtp_art::SmtpArt::produktiv()),
+            Arc::new(super::matrix_art::MatrixArt::new(matrix)),
+            Arc::new(super::sipgate_fax_art::SipgateFaxArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
         ])
+    }
+
+    /// Dasselbe Verzeichnis, die Art mit dem Code von `art` durch `art` ersetzt (e2e-Doppel).
+    pub fn ersetzt(self, art: Arc<dyn AdapterArt>) -> Self {
+        let code = art.code();
+        Verzeichnis::new(
+            self.0
+                .iter()
+                .map(|a| {
+                    if a.code() == code {
+                        art.clone()
+                    } else {
+                        a.clone()
+                    }
+                })
+                .collect(),
+        )
     }
 
     pub fn find(&self, code: &str) -> Option<&Arc<dyn AdapterArt>> {
@@ -296,6 +357,8 @@ pub struct AdapterArtAnzeige {
     pub felder: Vec<Feld>,
     pub intervall_min_s: i64,
     pub intervall_vorschlag_s: i64,
+    /// Die Art darf `http` zu einem privaten IP-Literal mit LAN-Ausnahme rufen (ADR-0105).
+    pub http_im_lan: bool,
 }
 
 impl AdapterArtAnzeige {
@@ -303,10 +366,16 @@ impl AdapterArtAnzeige {
         AdapterArtAnzeige {
             code: art.code().to_string(),
             bezeichnung: art.bezeichnung().to_string(),
-            plaetze: art.plaetze().to_vec(),
+            plaetze: art
+                .plaetze()
+                .iter()
+                .filter(|p| !p.intern)
+                .copied()
+                .collect(),
             felder: art.felder().to_vec(),
             intervall_min_s: art.intervall_min_s(),
             intervall_vorschlag_s: art.intervall_vorschlag_s(),
+            http_im_lan: art.http_im_lan(),
         }
     }
 }
@@ -420,6 +489,57 @@ mod tests {
             .contains("https://"));
     }
 
+    struct HttpProbe;
+
+    impl AdapterArt for HttpProbe {
+        fn code(&self) -> &'static str {
+            "http_probe"
+        }
+        fn bezeichnung(&self) -> &'static str {
+            "HTTP-Probe"
+        }
+        fn plaetze(&self) -> &'static [Platz] {
+            &[]
+        }
+        fn felder(&self) -> &'static [Feld] {
+            Probe.felder()
+        }
+        fn intervall_min_s(&self) -> i64 {
+            30
+        }
+        fn intervall_vorschlag_s(&self) -> i64 {
+            60
+        }
+        fn http_im_lan(&self) -> bool {
+            true
+        }
+        fn abrufen<'a>(
+            &'a self,
+            _kontext: &'a AbrufKontext<'a>,
+        ) -> BoxFuture<'a, Result<Box<dyn Uebernahme>, Fehlschlag>> {
+            Box::pin(async { Ok(Box::new(OhneUebernahme(0)) as Box<dyn Uebernahme>) })
+        }
+    }
+
+    #[test]
+    fn http_nur_fuer_arten_mit_http_im_lan_und_privatem_ip_literal() {
+        let http = |v: Value, lan| check_einstellungen(&HttpProbe, v.as_object().unwrap(), lan);
+        assert!(http(
+            json!({ "adresse": "http://10.0.0.5:8888/d/index.m3u8" }),
+            true
+        )
+        .is_ok());
+        let f = http(json!({ "adresse": "http://mediamtx.lan/x" }), true).unwrap_err();
+        assert!(
+            f.contains(
+                "Die Adresse muss mit https:// beginnen; http:// nur zu einer privaten IP-Adresse mit LAN-Ausnahme."
+            ),
+            "{f}"
+        );
+        assert!(http(json!({ "adresse": "http://10.0.0.5/x" }), false).is_err());
+        assert!(pruefe(json!({ "adresse": "http://10.0.0.5/x" }), true).is_err());
+    }
+
     #[test]
     fn url_im_lan_nur_mit_ausnahme_loopback_nie() {
         assert!(pruefe(json!({ "adresse": "https://192.168.1.5/" }), false).is_err());
@@ -520,9 +640,12 @@ mod tests {
         let v = Verzeichnis::new(vec![Arc::new(Probe)]);
         assert!(v.find("probe").is_some());
         assert!(v.find("divera").is_none());
-        let produktiv = Verzeichnis::produktiv(Arc::new(crate::drohne::Store::new()));
+        let produktiv =
+            Verzeichnis::produktiv(Arc::new(crate::drohne::Store::new()), Default::default());
         assert!(produktiv.find("suchlage").is_some());
         assert!(produktiv.find("stammdaten_abruf").is_some());
         assert!(produktiv.find("smtp").is_some());
+        assert!(produktiv.find("matrix").is_some());
+        assert!(produktiv.find("sipgate_fax").is_some());
     }
 }

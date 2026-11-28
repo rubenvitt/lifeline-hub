@@ -67,15 +67,20 @@ pub struct OrtungFreigabe {
 
 /// Liest die Ortungs-Freigabe der Organisation; ohne Zeile ist beides aus.
 pub async fn ortung_der_org(pool: &SqlitePool, org_id: i64) -> Result<OrtungFreigabe, AppError> {
-    let e = laden_oder_default(pool, org_id).await?;
-    let im_einsatz = e.ortung_im_einsatz != 0;
-    Ok(OrtungFreigabe {
-        im_einsatz,
-        personen: im_einsatz && e.ortung_personen != 0,
-    })
+    Ok(laden_oder_default(pool, org_id).await?.ortung_freigabe())
 }
 
 impl OrgEinstellungen {
+    /// Die Ortungs-Freigabe dieser Einstellungen: „Personen orten“ gilt nur mit „Ortung im
+    /// Einsatz“.
+    pub fn ortung_freigabe(&self) -> OrtungFreigabe {
+        let im_einsatz = self.ortung_im_einsatz != 0;
+        OrtungFreigabe {
+            im_einsatz,
+            personen: im_einsatz && self.ortung_personen != 0,
+        }
+    }
+
     pub(crate) fn leer(org_id: i64) -> Self {
         Self {
             org_id,
@@ -306,7 +311,10 @@ pub async fn speichern(
     let personen = daten.ortung_personen.map(i64::from);
     // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`]: er gilt
     // je Instanz und bleibt hier unberührt (LLH-2131).
-    let mut tx = pool.begin().await?;
+    // `BEGIN IMMEDIATE`: die Ortungs-Schalter vor dem Speichern werden in derselben Transaktion
+    // unter Schreibsperre gelesen. Zwei Admins, die gleichzeitig schalten, sehen je den Stand des
+    // anderen, und der Eintrag der Admin-Spur folgt dem echten Wechsel (LLH-2099, LLH-2120).
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     // Liefert ein Hub die Org-Einstellungen, ist dieser Weg als Ganzes gesperrt, auch wenn die
     // verteilten Werte gleich blieben: Kategorie-Vorgaben, Ortungs-Folgen und Audit-Felder hängen
     // an ihm. Der Schutz-Trigger fängt seit LLH-2131 nur noch geänderte verteilte Spalten.
@@ -320,6 +328,9 @@ pub async fn speichern(
     if vom_hub {
         return Err(AppError::Conflict("Wird am Hub gepflegt.".into()));
     }
+    let ortung_vorher = laden_oder_default(&mut *tx, org_id)
+        .await?
+        .ortung_freigabe();
     sqlx::query(
         "INSERT INTO org_einstellungen \
             (org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
@@ -401,19 +412,28 @@ pub async fn speichern(
     } else {
         Vec::new()
     };
+    // Den Endstand noch unter der Schreibsperre lesen: nach dem Commit könnte ein zweiter Admin
+    // schon umgeschaltet haben, und die Admin-Spur würde dessen Stand mit unserem Vorher
+    // vergleichen (LLH-2120, Review).
+    let einstellungen = laden_oder_default(&mut *tx, org_id).await?;
     tx.commit().await?;
     Ok(Gespeichert {
-        einstellungen: laden_oder_default(pool, org_id).await?,
+        einstellungen,
         personen_geloescht,
+        ortung_vorher,
     })
 }
 
 /// Ergebnis von [`speichern`].
 pub struct Gespeichert {
+    /// Stand nach dem Speichern, in derselben Transaktion gelesen wie die `*_vorher`-Werte.
     pub einstellungen: OrgEinstellungen,
     /// `(einsatz_id, person_id)` der Helfer, deren Personenposition gelöscht wurde; der Aufrufer
     /// meldet sie nach dem Commit live.
     pub personen_geloescht: Vec<(i64, i64)>,
+    /// Ortungs-Schalter vor dem Speichern (LLH-2120), in derselben Transaktion gelesen; der
+    /// Handler schreibt bei echtem Wechsel die Admin-Spur.
+    pub ortung_vorher: OrtungFreigabe,
 }
 
 /// Ergebnis von [`save_fremdebenen_lan`].
@@ -459,9 +479,11 @@ pub async fn save_fremdebenen_lan(
     .bind(erfasser_id)
     .execute(&mut *tx)
     .await?;
+    // Endstand noch unter der Schreibsperre lesen (wie in [`speichern`], LLH-2120).
+    let einstellungen = laden_oder_default(&mut *tx, org_id).await?;
     tx.commit().await?;
     Ok(FremdebenenLanGespeichert {
-        einstellungen: laden_oder_default(pool, org_id).await?,
+        einstellungen,
         vorher: vorher.is_some_and(|w| w != 0),
     })
 }

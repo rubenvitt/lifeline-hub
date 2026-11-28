@@ -106,8 +106,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Fest auf 24.04 (glibc 2.39), nicht ubuntu-latest: das Binary läuft im Abbild auf
+          # cc-debian13 (glibc 2.41). ubuntu-latest wurde im November 2026 zu 26.04 (glibc 2.43),
+          # und der Starttest im Job `docker` brach mit „GLIBC_2.43 not found“ ab. arm64 steht aus
+          # demselben Grund auf 24.04. Heben nur zusammen mit der Basis im Dockerfile.
           - name: linux-x86_64
-            runs-on: ubuntu-latest
+            runs-on: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             sbom: true
           - name: linux-arm64
@@ -146,7 +150,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: artefakt-${{ matrix.target }}
+          # Der Runner gehört in den Schlüssel: der Cache kennt die Abbildversion nicht, und ein
+          # unter 26.04 gebautes target/ (C-Teile gegen glibc 2.43) machte den Wechsel zurück
+          # auf 24.04 wirkungslos.
+          key: artefakt-${{ matrix.target }}-${{ matrix.runs-on }}
 
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
@@ -380,6 +387,35 @@ jobs:
     with:
       tag: ${{ needs.vorbereiten.outputs.tag }}
     secrets: inherit
+
+  # ── Helfer-App (ADR-0101, Bau in ios-helfer.yml und android-helfer.yml) ─────────────
+  # Nach der Freigabe jedes Tags die Helfer-App mitbauen: TestFlight (Helfer) verteilt selbst an
+  # „Intern“, die Helfer-APK landet als Workflow-Artefakt (einen Update-Kanal hat sie noch nicht).
+  # Per Handstart (workflow_dispatch) statt workflow_call: die Build-Nummer ist die Laufnummer des
+  # Helfer-Workflows plus 1000 und muss mit jedem Lauf steigen; ein Aufruf hier trüge die
+  # Laufnummer von Artefakte und fiele hinter schon hochgeladene Builds zurück. Wie `ios` steht der
+  # Job in keinem `needs` davor: ein roter Helfer-Bau hält weder Release noch Deployment auf.
+  helfer:
+    name: Helfer-App anstoßen
+    needs: [vorbereiten, freigeben]
+    if: >-
+      ${{ !cancelled() && inputs.freigeben
+      && needs.freigeben.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: TestFlight (Helfer) und APK (Helfer) für den Tag starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for workflow in ios-helfer.yml android-helfer.yml; do
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+            echo "Gestartet: $workflow für $TAG"
+          done
 
   # ── Android-App (LLH-1989, Bau und Ablage in android.yml) ───────────────────────────
   # Nach der Freigabe für jeden Kanal: signierte APK ans Release, Manifest und feste APK in die

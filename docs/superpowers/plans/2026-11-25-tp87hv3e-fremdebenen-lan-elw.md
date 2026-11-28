@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Route `PUT /api/org-settings/foreign-layers/lan`, Body `{ "allowed": bool }`, nur `AdminUser`; Antwort wie `GET /api/org-settings`.
-- Neue Migration `migrations/0385_org_einstellungen_schutz_lokal.sql` (größer als jede auf `origin/alpha`; vor dem PR `scripts/check-migrationen.sh`).
+- Neue Migration `migrations/0392_org_einstellungen_schutz_lokal.sql` (größer als jede auf `origin/alpha`; vor dem PR `scripts/check-migrationen.sh`).
 - Admin-Spur: `AdminAktion::FremdebenenLanErlaubt` / `FremdebenenLanEntzogen`, `Ziel::Org("fremdebenen_lan")`, nur bei echtem Wechsel.
 - Lokale Spalten von `org_einstellungen`: `fremdebenen_lan_erlaubt`, `ortung_bestaetigt_von`, `geaendert_at`, `geaendert_von`.
 - Hilfetext ergänzt um „Gilt nur für diese Instanz.“
@@ -32,7 +32,7 @@
 ### Task 1: Schutz-Trigger lässt lokale Spalten durch, Wächter
 
 **Files:**
-- Create: `migrations/0385_org_einstellungen_schutz_lokal.sql`
+- Create: `migrations/0392_org_einstellungen_schutz_lokal.sql`
 - Modify: `src/instanz/stammdaten/art.rs` (Konstante + Test)
 
 **Interfaces:**
@@ -89,7 +89,7 @@
 **Files:**
 - Modify: ADR-0102 (Regel ergänzt), `docs/anwender/kapitel/verwaltung.md` („Fremdebenen im eigenen Netz“, letzter Satz ersetzt), `docs/architektur/05-bausteinsicht.md`/`06-laufzeitsicht.md` falls die Route genannt wird.
 
-- [x] **Step 1:** ADR-0102: `- MUST: Ziele im LAN sind nur mit dem Org-Schalter erreichbar, den Admins setzen; er gilt je Instanz und wird nie verteilt.` Prüfzeile `verbiete '"fremdebenen_lan_erlaubt",' src/instanz/stammdaten/art.rs` nur wenn sie mit der Lokal-Konstante verträglich ist (sonst trägt der Test aus Task 1). Umgesetzt als neue ADR-0105 (ADR-0102 ist `akzeptiert` und unveränderlich, `docs/architektur/AGENTS.md`).
+- [x] **Step 1:** ADR-0102: `- MUST: Ziele im LAN sind nur mit dem Org-Schalter erreichbar, den Admins setzen; er gilt je Instanz und wird nie verteilt.` Prüfzeile `verbiete '"fremdebenen_lan_erlaubt",' src/instanz/stammdaten/art.rs` nur wenn sie mit der Lokal-Konstante verträglich ist (sonst trägt der Test aus Task 1). Umgesetzt als neue ADR-0112 (ADR-0102 ist `akzeptiert` und unveränderlich, `docs/architektur/AGENTS.md`).
 - [x] **Step 2:** Anwenderdoku: Satz zur Sperre auf dem Hub durch „Der Schalter gilt nur für diese Installation; auf einer Instanz, deren Organisations-Einstellungen ein Hub liefert, bleibt er bedienbar und wird nicht übertragen.“ ersetzen.
 - [x] **Step 3:** `scripts/check-adr.sh` bzw. Doku-Wächter aus `check-all.sh --geaendert` grün.
 - [x] **Step 4:** Commit `docs: LAN-Schalter für Fremdebenen gilt je Instanz (LLH-2131)`.

@@ -1,24 +1,30 @@
 import { Alert, Checkbox, Form, Skeleton, Typography, theme } from 'antd';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { adminSektionPfad, anbindungenPfad } from '../admin/adminPfade';
 import { ApiError } from '../api/client';
 import { useKanaeleSammlung } from '../api/externeStellen';
-import { useSendeVersaende, versandFehler, type QuelleFilter } from '../api/ausgang';
+import {
+  ANBINDUNG_GRUENDE,
+  AUSGANG_FEHLER_TEXT,
+  anbindungKanal,
+  useSendeVersaende,
+  versandFehler,
+  type QuelleFilter,
+} from '../api/ausgang';
+import type { AusgangFehler, KanalArt, KanalMitStelle } from '../api/types';
 import { zahlText } from '../anzeige/zahl';
 import { useAuth } from '../auth/AuthContext';
 import { ErfassungsModal } from '../components/Erfassung';
-import { Feld, schriftStil } from '../components/instrument';
+import { Feld, Textstufe, schriftStil } from '../components/instrument';
 import { neueClientId } from '../offline/clientId';
 import { useOnline } from '../offline/useOnline';
 import { empfaengerVorschlag } from './empfaengerVorschlag';
+import { KANAL_REIHENFOLGE, kanalKurz } from './kanalAnzeige';
 
 interface FormWerte {
   kanaele: number[];
 }
-
-/** Gründe, die auf eine fehlende oder gestörte Mailanbindung deuten: Admins bekommen den Weg dorthin. */
-const ANBINDUNG_GRUENDE = new Set(['anbindung_fehlt', 'anbindung_angehalten', 'anbindung_fehler']);
 
 const VORSCHAU_ZEILEN = 3;
 
@@ -29,9 +35,29 @@ function groesse(bytes: number): string {
 }
 
 /**
- * Senden eines freigegebenen Lageberichts, Befehls oder einer Nachforderung per E-Mail
- * (LLH-2093, Spec 7): Mailadressen der aktiven Externen Stellen zum Anhaken, die Stellen des
- * Verteilers bzw. der Adressat sind vorbelegt. Nur online; eine Mail wird nie vorgemerkt.
+ * Die Adressen je Stelle, Stellen nach Namen, in einer Stelle nach Kanal: Gesendet wird an eine
+ * Stelle, und ihre Mail-, Fax- und Matrix-Adresse stehen so beieinander statt verstreut.
+ */
+function nachStelle(kanaele: readonly KanalMitStelle[]): KanalMitStelle[][] {
+  const gruppen = new Map<number, KanalMitStelle[]>();
+  for (const k of kanaele) {
+    const gruppe = gruppen.get(k.agency_id);
+    if (gruppe) gruppe.push(k);
+    else gruppen.set(k.agency_id, [k]);
+  }
+  const rang = (k: KanalMitStelle) => KANAL_REIHENFOLGE.indexOf(k.channel.channel);
+  return [...gruppen.values()]
+    .map((g) => [...g].sort((a, b) => rang(a) - rang(b)))
+    .sort((a, b) => a[0].agency_name.localeCompare(b[0].agency_name, 'de'));
+}
+
+/**
+ * Senden eines freigegebenen Lageberichts, Befehls oder einer Nachforderung per E-Mail, Fax oder
+ * Matrix (LLH-2093, LLH-2095, LLH-2094, Spec 7 und 8): Adressen der aktiven Externen Stellen zum
+ * Anhaken, je Stelle beisammen unter ihrem Namen (Kanal als Wort davor), die Stellen des Verteilers bzw. der Adressat sind mit je einer
+ * Adresse vorbelegt, nie mit einer Faxnummer, damit eine Stelle nicht doppelt Post bekommt. Fehlt
+ * das Matrix-Konto, sind nur die Matrix-Adressen gesperrt. Nur online; ein Versand wird nie
+ * vorgemerkt.
  */
 export default function SendenDialog({
   offen,
@@ -61,9 +87,23 @@ export default function SendenDialog({
   const online = useOnline();
   const [form] = Form.useForm<FormWerte>();
   const gewaehlt = Form.useWatch('kanaele', form) as number[] | undefined;
-  const kanaeleQuery = useKanaeleSammlung('email');
+  const kanaeleQuery = useKanaeleSammlung();
   const sende = useSendeVersaende(einsatzId, quelle);
-  const kanaele = kanaeleQuery.data;
+  // Der Server kennt heute E-Mail, Fax und Matrix; ein anderer Kanal bleibt aus der Auswahl.
+  const kanaele = useMemo(
+    () =>
+      kanaeleQuery.data?.filter(
+        (k) =>
+          k.channel.channel === 'email' ||
+          k.channel.channel === 'fax' ||
+          k.channel.channel === 'matrix',
+      ),
+    [kanaeleQuery.data],
+  );
+  /** Grund, warum die Matrix-Adressen gesperrt sind, nachdem der Server das Konto abgelehnt hat. */
+  const [matrixGesperrt, setMatrixGesperrt] = useState<string | null>(null);
+  /** Kanäle der zuletzt gesendeten Adressen: nach ihnen richtet sich der Wortlaut einer Ablehnung. */
+  const [gesendet, setGesendet] = useState<KanalArt[]>([]);
 
   // Ein Schlüssel je Öffnen: ein zweiter Versuch derselben Eingabe legt keine zweite Mail an.
   // `offen` ist der Auslöser; der Wert hängt nur an der Öffnung.
@@ -76,6 +116,7 @@ export default function SendenDialog({
   useEffect(() => {
     if (!offen || !kanaele || vorbelegtFuer.current === clientId) return;
     vorbelegtFuer.current = clientId;
+    setMatrixGesperrt(null);
     form.setFieldValue('kanaele', [...empfaengerVorschlag(kanaele, vorschlagNamen)]);
   }, [offen, kanaele, clientId, form, vorschlagNamen]);
 
@@ -83,15 +124,45 @@ export default function SendenDialog({
   const grund = !online
     ? 'Ohne Netz nicht möglich'
     : keineAdresse
-      ? 'Keine Mailadresse hinterlegt'
+      ? 'Keine Adresse hinterlegt'
       : null;
   const gesperrt = grund !== null || kanaele === undefined || (gewaehlt ?? []).length === 0;
 
-  const fehler = versandFehler(sende.error);
+  const fehler = versandFehler(sende.error, gesendet);
   const anbindungGestoert =
     sende.error instanceof ApiError &&
     !!sende.error.grund &&
     ANBINDUNG_GRUENDE.has(sende.error.grund);
+
+  /** Eine Ablehnung wegen des Matrix-Kontos sperrt die Matrix-Adressen, nicht den Dialog. */
+  const merkeMatrixSperre = (e: unknown, arten: readonly KanalArt[]) => {
+    if (
+      e instanceof ApiError &&
+      e.grund &&
+      ANBINDUNG_GRUENDE.has(e.grund) &&
+      anbindungKanal(e, arten) === 'matrix'
+    ) {
+      setMatrixGesperrt(AUSGANG_FEHLER_TEXT.matrix[e.grund as AusgangFehler]);
+      const kanalVon = (id: number) => kanaele?.find((k) => k.channel.id === id);
+      const gewaehlteIds = (form.getFieldValue('kanaele') as number[] | undefined) ?? [];
+      const rest = gewaehlteIds.filter((id) => kanalVon(id)?.channel.channel !== 'matrix');
+      // Betroffene Stellen: die erste Mailadresse derselben Stelle ersetzt die Matrix-Adresse.
+      const betroffen = new Set(
+        gewaehlteIds
+          .filter((id) => kanalVon(id)?.channel.channel === 'matrix')
+          .map((id) => kanalVon(id)?.agency_id),
+      );
+      for (const stelleId of betroffen) {
+        const stelleMails = (kanaele ?? []).filter(
+          (k) => k.agency_id === stelleId && k.channel.channel === 'email',
+        );
+        if (stelleMails.length > 0 && !stelleMails.some((k) => rest.includes(k.channel.id))) {
+          rest.push(stelleMails[0].channel.id);
+        }
+      }
+      form.setFieldValue('kanaele', rest);
+    }
+  };
 
   const vorschau = (vorschauText ?? '')
     .split('\n')
@@ -109,12 +180,22 @@ export default function SendenDialog({
       speicherung={{ error: fehler, isPending: sende.isPending, reset: sende.reset }}
       speicherFehlerTitel="Nicht gesendet"
       speicherFehlerFallback="Senden fehlgeschlagen"
-      onErfassen={(w) =>
-        sende.mutateAsync({
-          client_id: clientId,
-          recipients: w.kanaele.map((channel_id) => ({ channel_id })),
-        })
-      }
+      onErfassen={(w) => {
+        const arten = w.kanaele.flatMap((id) => {
+          const art = kanaele?.find((k) => k.channel.id === id)?.channel.channel;
+          return art ? [art] : [];
+        });
+        setGesendet(arten);
+        return sende
+          .mutateAsync({
+            client_id: clientId,
+            recipients: w.kanaele.map((channel_id) => ({ channel_id })),
+          })
+          .catch((e: unknown) => {
+            merkeMatrixSperre(e, arten);
+            throw e;
+          });
+      }}
       onFertig={onClose}
       onAbbrechen={onClose}
     >
@@ -124,7 +205,7 @@ export default function SendenDialog({
         <Alert
           type="warning"
           showIcon
-          title="Keine Mailadresse hinterlegt"
+          title="Keine Adresse hinterlegt"
           description={
             istAdmin ? (
               <Link to={adminSektionPfad('stammdaten', 'externe-stellen')}>
@@ -135,12 +216,42 @@ export default function SendenDialog({
         />
       ) : (
         <Feld label="An" name="kanaele">
-          <Checkbox.Group style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}>
-            {kanaele.map((k) => (
-              <Checkbox key={k.channel.id} value={k.channel.id}>
-                {k.agency_name} · {k.channel.address}
-                {k.channel.label ? ` (${k.channel.label})` : ''}
-              </Checkbox>
+          <Checkbox.Group style={{ display: 'flex', flexDirection: 'column', gap: token.marginSM }}>
+            {nachStelle(kanaele).map((gruppe) => (
+              <div
+                key={gruppe[0].agency_id}
+                role="group"
+                aria-label={gruppe[0].agency_name}
+                data-lfh="senden-stelle"
+                style={{ display: 'flex', flexDirection: 'column', gap: token.marginXXS }}
+              >
+                <Textstufe stufe="textKlein" ton="text2">
+                  {gruppe[0].agency_name}
+                </Textstufe>
+                {gruppe.map((k) => {
+                  const gesperrtMatrix = k.channel.channel === 'matrix' && matrixGesperrt !== null;
+                  return (
+                    <Checkbox
+                      key={k.channel.id}
+                      value={k.channel.id}
+                      disabled={gesperrtMatrix}
+                      aria-label={`${kanalKurz(k.channel.channel)} ${k.agency_name} · ${k.channel.address}`}
+                    >
+                      <Textstufe stufe="textKlein" ton="gedaempft">
+                        {kanalKurz(k.channel.channel)}
+                      </Textstufe>{' '}
+                      {k.channel.address}
+                      {k.channel.label ? ` (${k.channel.label})` : ''}
+                      {gesperrtMatrix && (
+                        <Typography.Text type="danger" style={schriftStil('textKlein')}>
+                          {' '}
+                          · {matrixGesperrt}
+                        </Typography.Text>
+                      )}
+                    </Checkbox>
+                  );
+                })}
+              </div>
             ))}
           </Checkbox.Group>
         </Feld>

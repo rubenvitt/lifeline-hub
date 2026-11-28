@@ -206,6 +206,16 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/devices/me/position",
             put(routes::helfer::position_senden),
         )
+        // Helfer-App Stufe 2 (ADR-0111): eigene Aufträge lesen und quittieren.
+        .route("/api/devices/me/tasks", get(routes::helfer::auftraege))
+        .route(
+            "/api/devices/me/push",
+            put(routes::helfer::push_anmelden).delete(routes::helfer::push_abmelden),
+        )
+        .route(
+            "/api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge",
+            post(routes::helfer::auftrag_quittieren),
+        )
         .route("/api/auth/oidc/start", get(routes::auth::oidc_start))
         .route("/api/auth/oidc/callback", get(routes::auth::oidc_callback))
         .route(
@@ -1986,6 +1996,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             get(routes::lage_snapshot::einzeln)
                 .patch(routes::lage_snapshot::patch)
                 .delete(routes::lage_snapshot::loeschen),
+        )
+        // Eingefrorene Fremdebenen eines Stands (LLH-2130), Grenze wie die Live-Daten.
+        .route(
+            "/api/incidents/{id}/situation-snapshots/{sid}/foreign-layers/{sha256}/data",
+            get(routes::lage_snapshot::fremdebene_daten).route_layer(download_grenze()),
         )
         .route("/api/incidents/{id}/zones", get(routes::lage_zone::liste))
         .route(

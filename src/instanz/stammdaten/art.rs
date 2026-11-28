@@ -66,7 +66,7 @@ pub struct ArtBeschreibung {
 /// Spalten von `org_einstellungen`, die je Instanz gelten und nie verteilt werden (LLH-2131,
 /// Entwurf `docs/superpowers/specs/2026-11-25-tp87hv3e-fremdebenen-lan-elw-design.md`). Der
 /// Schutz-Trigger `org_einstellungen_schutz_u` lässt eine Änderung nur dieser Spalten auch an einer
-/// Zeile vom Hub durch (`migrations/0385_org_einstellungen_schutz_lokal.sql`); jede Spalte der
+/// Zeile vom Hub durch (`migrations/0392_org_einstellungen_schutz_lokal.sql`); jede Spalte der
 /// Tabelle steht entweder hier oder in der Beschreibung der Art (Test
 /// `jede_spalte_der_org_einstellungen_ist_verteilt_oder_lokal`).
 pub const ORG_EINSTELLUNGEN_LOKAL: &[&str] = &[

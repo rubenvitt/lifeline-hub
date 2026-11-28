@@ -374,6 +374,7 @@ fn serde_wire_gleich_as_str() {
     enum_wire_as_str!(lifeline_hub::ausgang::VersandZustand {
         Wartet,
         Uebergeben,
+        Zugestellt,
         Fehlgeschlagen,
     });
     enum_wire_as_str!(lifeline_hub::ausgang::AusgangFehler {
@@ -386,6 +387,9 @@ fn serde_wire_gleich_as_str() {
         AnbindungFehler,
         ZuGross,
         Spiegel,
+        NichtZugestellt,
+        KeinZutritt,
+        Verschluesselung,
     });
     enum_wire_as_str!(lifeline_hub::externe_stelle::KanalArt {
         Email,
@@ -726,6 +730,10 @@ fn serde_wire_gleich_as_str() {
         AdapterFortgesetzt,
         FremdebenenLanErlaubt,
         FremdebenenLanEntzogen,
+        OrtungEingeschaltet,
+        OrtungAusgeschaltet,
+        OrtungPersonenEingeschaltet,
+        OrtungPersonenAusgeschaltet,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {
@@ -843,6 +851,7 @@ fn serde_wire_gleich_as_str() {
         EinstellungUngueltig => "einstellung_ungueltig",
         VersionUnbekannt => "version_unbekannt",
         Intern => "intern",
+        SchluesselPassenNicht => "schluessel_passen_nicht",
     });
     enum_wire!(lifeline_hub::adapter::zustand::AdapterZustand {
         Wartet => "wartet",
@@ -1800,6 +1809,7 @@ fn live_event_wire() {
         Benachrichtigung => "benachrichtigung",
         Praesenz => "praesenz",
         Helfer => "helfer",
+        HelferAuftrag => "helfer_auftrag",
         Lagged => "lagged",
     } in lifeline_hub::live::LiveEvent::ALLE);
 }
