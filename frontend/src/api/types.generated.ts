@@ -507,12 +507,14 @@ export interface components {
             /** Format: int64 */
             intervall_vorschlag_s: number;
             plaetze: components["schemas"]["Platz"][];
+            /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
+            zweck: components["schemas"]["AdapterZweck"];
         };
         /**
          * @description Warum ein Abruf scheiterte oder ein Adapter angehalten ist. Ein Code, nie Text des Ziels.
          * @enum {string}
          */
-        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht";
+        AdapterFehler: "status" | "abgelehnt" | "weiterleitung" | "zeitueberschreitung" | "verbindung" | "tls" | "ziel_intern" | "dns" | "ziel_ungueltig" | "zu_gross" | "antwort_ungueltig" | "geheimnis_fehlt" | "geheimnis_unlesbar" | "geheimnisspeicher_gesperrt" | "einstellung_ungueltig" | "version_unbekannt" | "intern" | "schluessel_passen_nicht" | "schluesselspeicher_unlesbar";
         /** @description Ein Platz für ein Geheimnis, wie die Verwaltung ihn sieht. Nie der Wert. */
         AdapterGeheimnisAnzeige: {
             bezeichnung: string;
@@ -575,15 +577,22 @@ export interface components {
          */
         AdapterZustand: "wartet" | "ok" | "gestoert" | "braucht_eingriff" | "aus" | "art_unbekannt";
         /**
+         * @description Wozu eine Anbindung dient (LLH-2126). Eine Versand-Art (SMTP, Matrix, Fax) ruft nichts
+         *     ab: ihr Lauf prüft im festen Takt der Art nur die Verbindung, und die Verwaltung zeigt
+         *     Prüfungen statt Abrufe.
+         * @enum {string}
+         */
+        AdapterZweck: "abruf" | "versand";
+        /**
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0379_org_fremdebenen_lan.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -9810,6 +9819,12 @@ export interface components {
             /** Format: int64 */
             agency_id?: number | null;
             agency_name: string;
+            /**
+             * Format: int64
+             * @description Teilzustellung (Matrix, LLH-2146): der Text ging hinaus, so viele Anlagen nicht; nur bei
+             *     `fehlgeschlagen`.
+             */
+            attachments_missing?: number | null;
             /** Format: int64 */
             attempts: number;
             channel: components["schemas"]["KanalArt"];
@@ -10804,6 +10819,8 @@ export interface components {
          *     - `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.
          *     - `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei
          *       einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.
+         *     - `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt
+         *       „keine Frist“ (vorher keine gesetzt bzw. geleert).
          */
         ZugangsAngaben: {
             /** @description Adapter: Code seiner Art. */
@@ -10854,6 +10871,16 @@ export interface components {
             scopes_vorher?: string[] | null;
             system_rolle?: components["schemas"]["SystemRolle"] | null;
             system_rolle_vorher?: components["schemas"]["SystemRolle"] | null;
+            /**
+             * Format: int64
+             * @description Frist der Org: Tage nach der Änderung; fehlt, wenn die Frist geleert wurde.
+             */
+            tage?: number | null;
+            /**
+             * Format: int64
+             * @description Frist der Org (LLH-2140): Tage vor der Änderung; fehlt, wenn vorher keine Frist galt.
+             */
+            tage_vorher?: number | null;
             /** @description Maschinenzugang (LLH-1652): seine Kennung. */
             zugang_id?: string | null;
         };

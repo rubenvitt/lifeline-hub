@@ -120,6 +120,9 @@ pub fn fehler_text(fehler: AdapterFehler, status: Option<i64>) -> String {
         SchluesselPassenNicht => {
             "Schlüssel passen nicht zum Zugang. Bei Matrix ein neues Access-Token anlegen, bei Threema den privaten Schlüssel der Gateway-ID eintragen."
         }
+        SchluesselspeicherUnlesbar => {
+            "Schlüsselspeicher nicht zu öffnen (Passphrase oder Speicher beschädigt)"
+        }
     };
     match status {
         Some(s) => format!("{text} ({s})"),
