@@ -1123,7 +1123,7 @@ async fn berichtigung_meldet_entfernten_empfaengern_live() {
 
 // ---------- Annehmen, Ablehnen, Erledigt (LLH-2154) ----------
 
-/// Ein Zeilenschritt aus der App: `accept`, `decline` oder `done`.
+/// Ein Zeilenschritt aus der App: `accept`, `decline` oder `complete`.
 async fn schritt(
     l: &Lage,
     cookie: &str,
@@ -1198,14 +1198,24 @@ async fn annehmen_quittiert_bindet_und_setzt_in_bearbeitung() {
     assert!(r["acknowledged_at"].is_string(), "{}", a.body);
     assert!(r["accepted_at"].is_string(), "{}", a.body);
     assert_eq!(a.body["execution"], "in_progress");
-    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(3), "Einheit ohne Fahrzeug: Handstatus");
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await, 1);
+    assert_eq!(
+        hand_fms(&l.pool, l.einheit).await,
+        Some(3),
+        "Einheit ohne Fahrzeug: Handstatus"
+    );
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await,
+        1
+    );
 
     // Doppeltipp: gleicher Stand, nichts doppelt.
     let b = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
     assert_eq!(b.status, StatusCode::OK, "{}", b.body);
     assert_eq!(b.body["recipients"][0]["accepted_at"], r["accepted_at"]);
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await, 1);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_quittiert").await,
+        1
+    );
 
     // Ablehnen nach der Annahme geht nicht.
     let c = schritt(&l, &cookie, auftrag, empf, "decline", None).await;
@@ -1218,15 +1228,20 @@ async fn erledigt_meldet_vollzug_und_macht_frei() {
     let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
     let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
     let empf = zeile(&l.pool, auftrag).await;
-    let ohne = schritt(&l, &cookie, auftrag, empf, "done", None).await;
-    assert_eq!(ohne.status, StatusCode::UNPROCESSABLE_ENTITY, "erst annehmen: {}", ohne.body);
+    let ohne = schritt(&l, &cookie, auftrag, empf, "complete", None).await;
+    assert_eq!(
+        ohne.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "erst annehmen: {}",
+        ohne.body
+    );
     schritt(&l, &cookie, auftrag, empf, "accept", None).await;
     let a = schritt(
         &l,
         &cookie,
         auftrag,
         empf,
-        "done",
+        "complete",
         Some(json!({"report": "  Patient übergeben  "})),
     )
     .await;
@@ -1235,7 +1250,10 @@ async fn erledigt_meldet_vollzug_und_macht_frei() {
     assert!(a.body["recipients"][0]["done_at"].is_string(), "{}", a.body);
     assert_eq!(a.body["recipients"][0]["report"], "Patient übergeben");
     assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(1));
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await,
+        1
+    );
     let meldung: Option<String> =
         sqlx::query_scalar("SELECT vollzugsmeldung FROM auftrag WHERE id = ?")
             .bind(auftrag)
@@ -1245,9 +1263,12 @@ async fn erledigt_meldet_vollzug_und_macht_frei() {
     assert_eq!(meldung.as_deref(), Some("Patient übergeben"));
 
     // Danach nimmt der Auftrag keinen Schritt mehr an, die Wiederholung bleibt 200.
-    let b = schritt(&l, &cookie, auftrag, empf, "done", None).await;
+    let b = schritt(&l, &cookie, auftrag, empf, "complete", None).await;
     assert_eq!(b.status, StatusCode::OK, "{}", b.body);
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await,
+        1
+    );
 }
 
 #[tokio::test]
@@ -1277,11 +1298,21 @@ async fn ablehnen_mit_grund_benachrichtigt_ohne_statuswechsel() {
     .await;
     assert_eq!(a.status, StatusCode::OK, "{}", a.body);
     let r = &a.body["recipients"][0];
-    assert!(r["declined_at"].is_string() && r["acknowledged_at"].is_string(), "{}", a.body);
+    assert!(
+        r["declined_at"].is_string() && r["acknowledged_at"].is_string(),
+        "{}",
+        a.body
+    );
     assert_eq!(r["decline_reason"], "Kein Fahrer");
-    assert_eq!(a.body["execution"], "open", "alle abgelehnt: der Auftrag bleibt offen");
+    assert_eq!(
+        a.body["execution"], "open",
+        "alle abgelehnt: der Auftrag bleibt offen"
+    );
     assert_eq!(hand_fms(&l.pool, l.einheit).await, None);
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_abgelehnt").await, 1);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_abgelehnt").await,
+        1
+    );
     assert!(
         etb_texte(&l.pool, l.einsatz)
             .await
@@ -1314,9 +1345,20 @@ async fn mehrere_empfaenger_erledigt_erst_mit_der_letzten_offenen_zeile() {
     let e1 = zeilen.iter().find(|z| z.1 == l.einheit).unwrap().0;
     let e2 = zeilen.iter().find(|z| z.1 == l.einheit_f).unwrap().0;
     schritt(&l, &h1, auftrag, e1, "accept", None).await;
-    let a = schritt(&l, &h1, auftrag, e1, "done", Some(json!({"report": "Fertig"}))).await;
+    let a = schritt(
+        &l,
+        &h1,
+        auftrag,
+        e1,
+        "complete",
+        Some(json!({"report": "Fertig"})),
+    )
+    .await;
     assert_eq!(a.status, StatusCode::OK, "{}", a.body);
-    assert_eq!(a.body["execution"], "in_progress", "die zweite Zeile ist noch neu");
+    assert_eq!(
+        a.body["execution"], "in_progress",
+        "die zweite Zeile ist noch neu"
+    );
     assert!(
         etb_texte(&l.pool, l.einsatz)
             .await
@@ -1324,12 +1366,18 @@ async fn mehrere_empfaenger_erledigt_erst_mit_der_letzten_offenen_zeile() {
             .any(|t| t.contains("Teil erledigt")),
         "Teil erledigt im ETB"
     );
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 0);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await,
+        0
+    );
     // Die zweite lehnt ab: keine Zeile mehr offen, eine erledigt → Auftrag erledigt.
     let b = schritt(&l, &h2, auftrag, e2, "decline", None).await;
     assert_eq!(b.status, StatusCode::OK, "{}", b.body);
     assert_eq!(b.body["execution"], "done");
-    assert_eq!(anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await, 1);
+    assert_eq!(
+        anzahl_benachrichtigungen(&l.pool, "auftrag_erledigt").await,
+        1
+    );
     // Fremde Zeile bleibt 404.
     let c = schritt(&l, &h1, auftrag, e2, "accept", None).await;
     assert_eq!(c.status, StatusCode::NOT_FOUND, "{}", c.body);
@@ -1350,7 +1398,7 @@ async fn fahrzeug_und_einheit_mit_fahrzeug_folgen_am_fahrzeug() {
     let a = schritt(&l, &rtw, a1, z1, "accept", None).await;
     assert_eq!(a.status, StatusCode::OK, "{}", a.body);
     assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(3));
-    schritt(&l, &rtw, a1, z1, "done", None).await;
+    schritt(&l, &rtw, a1, z1, "complete", None).await;
     assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(1));
 
     // Zeile an eine Einheit mit diesem Fahrzeug: das Fahrzeug übernimmt den Status.
@@ -1366,7 +1414,11 @@ async fn fahrzeug_und_einheit_mit_fahrzeug_folgen_am_fahrzeug() {
     let b = schritt(&l, &trupp, a2, z2, "accept", None).await;
     assert_eq!(b.status, StatusCode::OK, "{}", b.body);
     assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(3));
-    assert_eq!(hand_fms(&l.pool, l.einheit).await, None, "kein Handstatus neben Fahrzeugen");
+    assert_eq!(
+        hand_fms(&l.pool, l.einheit).await,
+        None,
+        "kein Handstatus neben Fahrzeugen"
+    );
 }
 
 #[tokio::test]
@@ -1395,7 +1447,7 @@ async fn person_ist_im_einsatz_bis_erledigt() {
     let a = schritt(&l, &cookie, auftrag, empf, "accept", None).await;
     assert_eq!(a.status, StatusCode::OK, "{}", a.body);
     assert_eq!(status(l.pool.clone()).await.as_deref(), Some("im Einsatz"));
-    schritt(&l, &cookie, auftrag, empf, "done", None).await;
+    schritt(&l, &cookie, auftrag, empf, "complete", None).await;
     assert_eq!(status(l.pool.clone()).await.as_deref(), Some("verfügbar"));
 }
 
@@ -1434,9 +1486,14 @@ async fn zeilenschritte_vor_bestaetigung_und_nach_aufhebung() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    for weg in ["accept", "decline", "done"] {
+    for weg in ["accept", "decline", "complete"] {
         let b = schritt(&l, &cookie, auftrag, empf, weg, None).await;
-        assert_eq!(b.status, StatusCode::UNPROCESSABLE_ENTITY, "{weg}: {}", b.body);
+        assert_eq!(
+            b.status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{weg}: {}",
+            b.body
+        );
     }
 }
 

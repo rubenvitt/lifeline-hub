@@ -309,9 +309,15 @@ const HELFER: &[(&str, &str)] = &[
         "/api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge",
     ),
     // Stufe 3 (LLH-2154): annehmen, ablehnen, erledigt; dieselben Prüfungen im Handler.
-    ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/accept"),
-    ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/decline"),
-    ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/done"),
+    (
+        "POST",
+        "/api/devices/me/tasks/{aid}/recipients/{empf}/accept",
+    ),
+    (
+        "POST",
+        "/api/devices/me/tasks/{aid}/recipients/{empf}/decline",
+    ),
+    ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/complete"),
     // Push-Anmeldung der iOS-Helfer-App, an die Kopplung gebunden (`helfer::push`).
     ("PUT", "/api/devices/me/push"),
     ("DELETE", "/api/devices/me/push"),
@@ -769,9 +775,15 @@ mod tests {
                 "POST",
                 "/api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge",
             ),
-            ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/accept"),
-            ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/decline"),
-            ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/done"),
+            (
+                "POST",
+                "/api/devices/me/tasks/{aid}/recipients/{empf}/accept",
+            ),
+            (
+                "POST",
+                "/api/devices/me/tasks/{aid}/recipients/{empf}/decline",
+            ),
+            ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/complete"),
             ("PUT", "/api/devices/me/push"),
             ("DELETE", "/api/devices/me/push"),
         ] {

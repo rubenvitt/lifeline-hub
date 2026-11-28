@@ -349,8 +349,7 @@ async fn status_wechsel_tx(
             {
                 beruehrt = b;
                 // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
-                disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id)
-                    .await?;
+                disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id).await?;
             }
         }
         etb_id = Some(
@@ -400,7 +399,14 @@ pub(crate) async fn status_setzen_intern(
         disposition_repo::update_tx(conn, einsatz_id, ef_id, patch, &keine).await?;
         let nachher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
         let (beruehrt, etb_id) = status_wechsel_tx(
-            conn, einsatz_id, benutzer_id, ef_id, startwert, &jetzt, &vorher, &nachher,
+            conn,
+            einsatz_id,
+            benutzer_id,
+            ef_id,
+            startwert,
+            &jetzt,
+            &vorher,
+            &nachher,
         )
         .await?;
         Ok((vorher, nachher, beruehrt, etb_id))

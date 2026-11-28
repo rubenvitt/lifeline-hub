@@ -54,7 +54,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   (`Livestrom`, `Empfang`, `Auftraege`) mit den Fällen `src-tauri/faelle/helfer-auftrag.json`.
 - **Zeilenschritte (LLH-2154):** je eigener Empfängerzeile Annehmen (ein Tipp) und Ablehnen
   (Rückfrage mit „Grund“), angenommen dann Erledigt (Rückfrage mit „Rückmeldung“) über
-  `POST …/recipients/{id}/accept|decline|done`; „Übernommen“ (`acknowledge`) bietet die App nicht
+  `POST …/recipients/{id}/accept|decline|complete`; „Übernommen“ (`acknowledge`) bietet die App nicht
   mehr an. Stand, Knöpfe, Ordnung, Rückfragen und die Angaben des Details entscheidet
   `Auftraege` (Fälle `schritt`, `ordnung`); nichts wird vorgemerkt, ein gescheiterter Schritt
   nennt „Bitte über Funk bestätigen“ an der Zeile.

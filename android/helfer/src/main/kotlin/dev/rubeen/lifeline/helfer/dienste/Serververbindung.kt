@@ -82,7 +82,7 @@ class Serververbindung(val server: ServerAdresse, cookie: String?, private val k
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/decline", Wire.ablehnung(grund))
 
     fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung =
-        anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/done", Wire.erledigung(rueckmeldung))
+        anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/complete", Wire.erledigung(rueckmeldung))
 
     /** Die gerade offene Live-Verbindung; [trenneLive] bricht ein blockiertes Lesen ab. */
     @Volatile

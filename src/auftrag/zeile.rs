@@ -246,11 +246,13 @@ async fn schreiben_tx(
             .execute(&mut *conn)
             .await?;
             if s.vollzug == VOLLZUG_OFFEN {
-                sqlx::query("UPDATE auftrag SET in_arbeit_at = COALESCE(in_arbeit_at, ?) WHERE id = ?")
-                    .bind(jetzt)
-                    .bind(auftrag_id)
-                    .execute(&mut *conn)
-                    .await?;
+                sqlx::query(
+                    "UPDATE auftrag SET in_arbeit_at = COALESCE(in_arbeit_at, ?) WHERE id = ?",
+                )
+                .bind(jetzt)
+                .bind(auftrag_id)
+                .execute(&mut *conn)
+                .await?;
                 sqlx::query(
                     "INSERT INTO kommunikation_status \
                        (org_id, einsatz_id, objekt_typ, objekt_id, vollzug_status) \
@@ -311,9 +313,16 @@ async fn schreiben_tx(
                 )
                 .await?,
             );
-            if let Some(etb_id) =
-                abschluss_tx(conn, s.org_id, einsatz_id, auftrag_id, benutzer_id, startwert, jetzt)
-                    .await?
+            if let Some(etb_id) = abschluss_tx(
+                conn,
+                s.org_id,
+                einsatz_id,
+                auftrag_id,
+                benutzer_id,
+                startwert,
+                jetzt,
+            )
+            .await?
             {
                 w.etb_ids.push(etb_id);
                 w.vollzogen = true;
@@ -339,8 +348,16 @@ async fn schreiben_tx(
             .bind(empfaenger_id)
             .execute(&mut *conn)
             .await?;
-            match abschluss_tx(conn, s.org_id, einsatz_id, auftrag_id, benutzer_id, startwert, jetzt)
-                .await?
+            match abschluss_tx(
+                conn,
+                s.org_id,
+                einsatz_id,
+                auftrag_id,
+                benutzer_id,
+                startwert,
+                jetzt,
+            )
+            .await?
             {
                 Some(etb_id) => {
                     w.etb_ids.push(etb_id);
@@ -452,12 +469,24 @@ pub async fn ausfuehren(
     }
     match schritt {
         Schritt::Annehmen => {
-            status_folgt::folgen(state, einsatz_id, empfaenger_id, benutzer_id, Richtung::Gebunden)
-                .await
+            status_folgt::folgen(
+                state,
+                einsatz_id,
+                empfaenger_id,
+                benutzer_id,
+                Richtung::Gebunden,
+            )
+            .await
         }
         Schritt::Erledigen { .. } => {
-            status_folgt::folgen(state, einsatz_id, empfaenger_id, benutzer_id, Richtung::Frei)
-                .await
+            status_folgt::folgen(
+                state,
+                einsatz_id,
+                empfaenger_id,
+                benutzer_id,
+                Richtung::Frei,
+            )
+            .await
         }
         Schritt::Ablehnen { .. } => {}
     }

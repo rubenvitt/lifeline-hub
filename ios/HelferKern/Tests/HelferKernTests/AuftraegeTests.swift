@@ -147,7 +147,7 @@ final class AuftraegeTests: XCTestCase {
     func testDieSchritteUndIhreRueckfragen() throws {
         XCTAssertEqual(Zeilenschritt.annehmen.pfad, "accept")
         XCTAssertEqual(Zeilenschritt.ablehnen.pfad, "decline")
-        XCTAssertEqual(Zeilenschritt.erledigt.pfad, "done")
+        XCTAssertEqual(Zeilenschritt.erledigt.pfad, "complete")
         XCTAssertEqual(Zeilenschritt.allCases.map(\.knopf), ["Annehmen", "Ablehnen", "Erledigt"])
         XCTAssertNil(Zeilenschritt.annehmen.rueckfrage, "Annehmen geht mit einem Tipp")
         XCTAssertNil(Zeilenschritt.annehmen.meldung("egal"))

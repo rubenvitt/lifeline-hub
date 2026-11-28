@@ -222,14 +222,14 @@ object Wire {
     /** Liste aus `GET /api/devices/me/tasks`. */
     fun auftraege(text: String): List<HelperTask>? = lies { json.decodeFromString<HelperTaskList>(text).tasks }
 
-    /** Antwort auf einen Zeilenschritt (`POST …/recipients/{id}/acknowledge|accept|decline|done`). */
+    /** Antwort auf einen Zeilenschritt (`POST …/recipients/{id}/acknowledge|accept|decline|complete`). */
     fun auftrag(text: String): HelperTask? = lies { json.decodeFromString<HelperTask>(text) }
 
     /** Body von `POST …/recipients/{id}/decline`: `{"reason": …}`, leer als `null` ([Auftraege.grund]). */
     fun ablehnung(grund: String?): String =
         buildJsonObject { put("reason", Auftraege.grund(grund)) }.toString()
 
-    /** Body von `POST …/recipients/{id}/done`: `{"report": …}`, leer als `null` ([Auftraege.rueckmeldung]). */
+    /** Body von `POST …/recipients/{id}/complete`: `{"report": …}`, leer als `null` ([Auftraege.rueckmeldung]). */
     fun erledigung(rueckmeldung: String?): String =
         buildJsonObject { put("report", Auftraege.rueckmeldung(rueckmeldung)) }.toString()
 

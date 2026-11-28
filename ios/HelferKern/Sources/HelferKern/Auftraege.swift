@@ -339,7 +339,7 @@ public enum Zeilenschritt: String, Equatable, Hashable, Sendable, CaseIterable {
         switch self {
         case .annehmen: "accept"
         case .ablehnen: "decline"
-        case .erledigt: "done"
+        case .erledigt: "complete"
         }
     }
 

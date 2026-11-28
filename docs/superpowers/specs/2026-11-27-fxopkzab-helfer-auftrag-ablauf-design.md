@@ -107,7 +107,7 @@ Neben `…/acknowledge` (bleibt für ältere App-Stände):
 - `POST /api/devices/me/tasks/{aid}/recipients/{empf}/accept` → `HelperTask`
 - `POST /api/devices/me/tasks/{aid}/recipients/{empf}/decline` Body `{ "reason": string? }`
   (≤ 500 Zeichen, getrimmt, leer = ohne Grund)
-- `POST /api/devices/me/tasks/{aid}/recipients/{empf}/done` Body `{ "report": string? }`
+- `POST /api/devices/me/tasks/{aid}/recipients/{empf}/complete` Body `{ "report": string? }`
   (≤ 2.000 Zeichen, getrimmt, leer = „Erledigt“)
 
 `decline` und `done` verlangen einen JSON-Body (`{}` genügt), `accept` keinen. Die Antwort ist

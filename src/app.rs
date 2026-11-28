@@ -226,7 +226,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::helfer::auftrag_ablehnen),
         )
         .route(
-            "/api/devices/me/tasks/{aid}/recipients/{empf}/done",
+            "/api/devices/me/tasks/{aid}/recipients/{empf}/complete",
             post(routes::helfer::auftrag_erledigen),
         )
         .route("/api/auth/oidc/start", get(routes::auth::oidc_start))

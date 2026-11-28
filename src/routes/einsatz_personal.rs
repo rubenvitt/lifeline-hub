@@ -425,7 +425,14 @@ pub(crate) async fn status_setzen_intern(
         disposition_repo::update_tx(conn, einsatz_id, ep_id, patch, &keine).await?;
         let nachher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ep_id, true).await?;
         let etb_id = status_wechsel_tx(
-            conn, einsatz_id, benutzer_id, ep_id, startwert, &jetzt, &vorher, &nachher,
+            conn,
+            einsatz_id,
+            benutzer_id,
+            ep_id,
+            startwert,
+            &jetzt,
+            &vorher,
+            &nachher,
         )
         .await?;
         Ok((vorher.status_id != nachher.status_id, etb_id))

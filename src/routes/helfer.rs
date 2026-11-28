@@ -493,7 +493,7 @@ pub struct HelperDeclineBody {
     pub reason: Option<String>,
 }
 
-/// Body von `POST …/done`: die optionale Rückmeldung.
+/// Body von `POST …/complete`: die optionale Rückmeldung.
 #[derive(Debug, Default, Deserialize)]
 pub struct HelperDoneBody {
     #[serde(default)]
@@ -576,7 +576,7 @@ pub async fn auftrag_ablehnen(
     .await
 }
 
-/// POST /api/devices/me/tasks/{aid}/recipients/{empf}/done — „Erledigt“ mit optionaler
+/// POST /api/devices/me/tasks/{aid}/recipients/{empf}/complete — „Erledigt“ mit optionaler
 /// Rückmeldung (≤ 2.000 Zeichen). 422 ohne vorherige Annahme.
 pub async fn auftrag_erledigen(
     State(state): State<AppState>,
