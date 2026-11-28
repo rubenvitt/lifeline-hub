@@ -162,6 +162,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Zustellung ist an die Instanz mit Anbindung und Geheimnis gebunden; der Versand steht über das ETB im Spiegel",
     ),
     (
+        "meldung_vorschlag",
+        "Vorschläge von Fremdsystemen hängen an der Instanz des Zugangs (LLH-2112)",
+    ),
+    (
         "ausgang_teil",
         "Gesendete Teile eines Versands gehören zur Zustellung der Instanz mit Anbindung, wie `ausgang`",
     ),
@@ -176,7 +180,7 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
     ("etb_lesemarke", "Lesestand einer Person an dieser Instanz"),
     (
         "maschinenzugang_freigabe",
-        "Zugänge von Fremdsystemen hängen an einer Instanz (LLH-1638, ADR-0035)",
+        "Zugänge von Fremdsystemen hängen an einer Instanz (LLH-1638, ADR-0113)",
     ),
     (
         "lagebild_freigabe",

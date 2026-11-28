@@ -270,10 +270,6 @@ pub struct OrgEinstellungenDaten<'a> {
     pub rueckmeldung_frist_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
     pub geocoder_url: Option<&'a str>,
-    /// Fremdebenen im eigenen Netz (LLH-2099). `None` lässt den gespeicherten Wert stehen (wie
-    /// ein fehlendes Feld des Clients); aufgelöst wird in der Speicher-Transaktion, damit die
-    /// Admin-Spur zum Endzustand passt ([`Gespeichert::lan_vorher`]).
-    pub fremdebenen_lan_erlaubt: Option<bool>,
     /// „Ortung im Einsatz“: `None` lässt den gespeicherten Wert stehen. Geht der Schalter von aus
     /// auf an, hält `speichern` den Erfasser als Bestätigenden fest.
     pub ortung_im_einsatz: Option<bool>,
@@ -331,27 +327,39 @@ pub async fn speichern(
 ) -> Result<Gespeichert, AppError> {
     let im = daten.ortung_im_einsatz.map(i64::from);
     let personen = daten.ortung_personen.map(i64::from);
-    // `BEGIN IMMEDIATE`: die LAN-Erlaubnis vor dem Speichern wird in derselben Transaktion unter
-    // Schreibsperre gelesen. Zwei Admins, die gleichzeitig schalten, sehen je den Stand des
-    // anderen, und der Eintrag der Admin-Spur folgt dem echten Wechsel (LLH-2099,
-    // Abschluss-Review, M5).
-    // Ebenso die Ortungs-Schalter (LLH-2120) und die Fristen (LLH-2140).
+    // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`]: er gilt
+    // je Instanz und bleibt hier unberührt (LLH-2131).
+    // `BEGIN IMMEDIATE`: die Ortungs-Schalter vor dem Speichern werden in derselben Transaktion
+    // unter Schreibsperre gelesen. Zwei Admins, die gleichzeitig schalten, sehen je den Stand des
+    // anderen, und der Eintrag der Admin-Spur folgt dem echten Wechsel (LLH-2099, LLH-2120);
+    // ebenso die Fristen (LLH-2140).
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    // Liefert ein Hub die Org-Einstellungen, ist dieser Weg als Ganzes gesperrt, auch wenn die
+    // verteilten Werte gleich blieben: Kategorie-Vorgaben, Ortungs-Folgen und Audit-Felder hängen
+    // an ihm. Der Schutz-Trigger fängt seit LLH-2131 nur noch geänderte verteilte Spalten.
+    let vom_hub: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM stammdaten_herkunft \
+         WHERE art = 'org_einstellungen' AND org_id = ? AND lokaler_schluessel = '')",
+    )
+    .bind(org_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if vom_hub {
+        return Err(AppError::Conflict("Wird am Hub gepflegt.".into()));
+    }
     let vorher = laden_oder_default(&mut *tx, org_id).await?;
-    let lan_vorher = vorher.fremdebenen_lan_erlaubt != 0;
     let ortung_vorher = vorher.ortung_freigabe();
     let fristen_vorher = vorher.fristen();
-    let lan_neu = daten.fremdebenen_lan_erlaubt.unwrap_or(lan_vorher);
     sqlx::query(
         "INSERT INTO org_einstellungen \
             (org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             auto_etb_eintraege, geocoder_url, fremdebenen_lan_erlaubt, ortung_im_einsatz, \
+             auto_etb_eintraege, geocoder_url, ortung_im_einsatz, \
              ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
              geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -372,7 +380,6 @@ pub async fn speichern(
              rueckmeldung_frist_min = excluded.rueckmeldung_frist_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
              geocoder_url = excluded.geocoder_url, \
-             fremdebenen_lan_erlaubt = excluded.fremdebenen_lan_erlaubt, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
              ortung_bestaetigt_von = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 THEN ? \
@@ -399,7 +406,6 @@ pub async fn speichern(
     .bind(daten.rueckmeldung_frist_min)
     .bind(daten.auto_etb_eintraege)
     .bind(daten.geocoder_url)
-    .bind(i64::from(lan_neu))
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
     .bind(im)
@@ -433,7 +439,6 @@ pub async fn speichern(
     Ok(Gespeichert {
         einstellungen,
         personen_geloescht,
-        lan_vorher,
         ortung_vorher,
         fristen_vorher,
     })
@@ -446,13 +451,63 @@ pub struct Gespeichert {
     /// `(einsatz_id, person_id)` der Helfer, deren Personenposition gelöscht wurde; der Aufrufer
     /// meldet sie nach dem Commit live.
     pub personen_geloescht: Vec<(i64, i64)>,
-    /// LAN-Erlaubnis der Fremdebenen vor dem Speichern (LLH-2099), in derselben Transaktion
-    /// gelesen; der Handler schreibt bei echtem Wechsel die Admin-Spur.
-    pub lan_vorher: bool,
-    /// Ortungs-Schalter vor dem Speichern (LLH-2120), ebenso in derselben Transaktion gelesen.
+    /// Ortungs-Schalter vor dem Speichern (LLH-2120), in derselben Transaktion gelesen; der
+    /// Handler schreibt bei echtem Wechsel die Admin-Spur.
     pub ortung_vorher: OrtungFreigabe,
     /// Fristen vor dem Speichern (LLH-2140), ebenso in derselben Transaktion gelesen.
     pub fristen_vorher: Fristen,
+}
+
+/// Ergebnis von [`save_fremdebenen_lan`].
+pub struct FremdebenenLanGespeichert {
+    pub einstellungen: OrgEinstellungen,
+    /// Wert vor dem Speichern, in derselben Transaktion gelesen; der Handler schreibt bei echtem
+    /// Wechsel die Admin-Spur.
+    pub vorher: bool,
+}
+
+/// Setzt nur den Schalter „Fremdebenen dürfen das eigene Netz abrufen“ (LLH-2131). Er gilt je
+/// Instanz und wird nie verteilt (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`), deshalb
+/// geht das auch an einer Zeile vom Hub: der Schutz-Trigger lässt lokale Spalten durch. Fehlt die
+/// Zeile, entsteht sie mit Standardwerten.
+///
+/// `BEGIN IMMEDIATE`: der alte Wert wird unter Schreibsperre gelesen. Zwei Admins, die
+/// gleichzeitig schalten, sehen je den Stand des anderen, und die Admin-Spur folgt dem echten
+/// Wechsel (LLH-2099, Abschluss-Review, M5).
+pub async fn save_fremdebenen_lan(
+    pool: &SqlitePool,
+    org_id: i64,
+    erfasser_id: i64,
+    erlaubt: bool,
+) -> Result<FremdebenenLanGespeichert, AppError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let vorher: Option<i64> = sqlx::query_scalar(
+        "SELECT fremdebenen_lan_erlaubt FROM org_einstellungen WHERE org_id = ?",
+    )
+    .bind(org_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO org_einstellungen \
+            (org_id, fremdebenen_lan_erlaubt, geaendert_at, geaendert_von) \
+         VALUES (?, ?, datetime('now'), ?) \
+         ON CONFLICT(org_id) DO UPDATE SET \
+             fremdebenen_lan_erlaubt = excluded.fremdebenen_lan_erlaubt, \
+             geaendert_at = excluded.geaendert_at, \
+             geaendert_von = excluded.geaendert_von",
+    )
+    .bind(org_id)
+    .bind(i64::from(erlaubt))
+    .bind(erfasser_id)
+    .execute(&mut *tx)
+    .await?;
+    // Endstand noch unter der Schreibsperre lesen (wie in [`speichern`], LLH-2120).
+    let einstellungen = laden_oder_default(&mut *tx, org_id).await?;
+    tx.commit().await?;
+    Ok(FremdebenenLanGespeichert {
+        einstellungen,
+        vorher: vorher.is_some_and(|w| w != 0),
+    })
 }
 
 #[cfg(test)]
@@ -533,7 +588,6 @@ mod tests {
                 rueckmeldung_frist_min: Some(90),
                 auto_etb_eintraege: Some(0),
                 geocoder_url: Some("https://nominatim.example.org"),
-                fremdebenen_lan_erlaubt: Some(true),
                 ortung_im_einsatz: Some(true),
                 ortung_personen: Some(true),
                 aufbewahrung_kategorien: Some(&vorgaben),
@@ -564,8 +618,10 @@ mod tests {
         assert_eq!(g.auftrag_quittierung_frist_min, Some(45));
         assert_eq!(g.rueckmeldung_frist_min, Some(90));
         assert_eq!(g.auto_etb_eintraege, Some(0));
-        assert_eq!(g.fremdebenen_lan_erlaubt, 1);
-        assert!(is_fremdebenen_lan_erlaubt(&pool, 1).await.unwrap());
+        assert_eq!(
+            g.fremdebenen_lan_erlaubt, 0,
+            "speichern setzt den LAN-Schalter nie"
+        );
         assert_eq!(
             g.geocoder_url.as_deref(),
             Some("https://nominatim.example.org")
@@ -608,10 +664,6 @@ mod tests {
         );
         assert_eq!(zweite.auto_etb_eintraege, None);
         assert_eq!(
-            zweite.fremdebenen_lan_erlaubt, 1,
-            "ohne Angabe bleibt die Erlaubnis stehen"
-        );
-        assert_eq!(
             ortung_der_org(&pool, 1).await.unwrap(),
             OrtungFreigabe {
                 im_einsatz: true,
@@ -642,28 +694,46 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lan_vorher_kommt_aus_der_speicher_transaktion() {
+    async fn lan_schalter_liest_den_alten_wert_in_der_transaktion_und_bleibt_beim_speichern() {
         let pool = db::test_pool().await;
         let bid = fixture(&pool).await;
-        let lan = |wert: Option<bool>| OrgEinstellungenDaten {
-            fremdebenen_lan_erlaubt: wert,
-            ..Default::default()
-        };
-        let g = speichern(&pool, 1, bid, lan(Some(true))).await.unwrap();
+        let g = save_fremdebenen_lan(&pool, 1, bid, true).await.unwrap();
         assert_eq!(
-            (g.einstellungen.fremdebenen_lan_erlaubt, g.lan_vorher),
+            (g.einstellungen.fremdebenen_lan_erlaubt, g.vorher),
             (1, false)
         );
-        let g = speichern(&pool, 1, bid, lan(None)).await.unwrap();
+        assert_eq!(g.einstellungen.geaendert_von, Some(bid));
+        assert!(is_fremdebenen_lan_erlaubt(&pool, 1).await.unwrap());
+        let g = save_fremdebenen_lan(&pool, 1, bid, true).await.unwrap();
         assert_eq!(
-            (g.einstellungen.fremdebenen_lan_erlaubt, g.lan_vorher),
-            (1, true),
-            "unverändert"
+            (g.einstellungen.fremdebenen_lan_erlaubt, g.vorher),
+            (1, true)
         );
-        let g = speichern(&pool, 1, bid, lan(Some(false))).await.unwrap();
+
+        // Der Vollersatz der übrigen Einstellungen lässt den Schalter stehen.
+        let z = speichern(
+            &pool,
+            1,
+            bid,
+            OrgEinstellungenDaten {
+                zeitzone: Some("UTC"),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(z.einstellungen.fremdebenen_lan_erlaubt, 1);
+        assert_eq!(z.einstellungen.zeitzone.as_deref(), Some("UTC"));
+
+        let g = save_fremdebenen_lan(&pool, 1, bid, false).await.unwrap();
         assert_eq!(
-            (g.einstellungen.fremdebenen_lan_erlaubt, g.lan_vorher),
+            (g.einstellungen.fremdebenen_lan_erlaubt, g.vorher),
             (0, true)
+        );
+        assert_eq!(
+            g.einstellungen.zeitzone.as_deref(),
+            Some("UTC"),
+            "nur der Schalter ändert sich"
         );
     }
 

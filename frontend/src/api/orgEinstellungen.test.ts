@@ -6,6 +6,7 @@ import {
   speichereOrgEinstellungen,
   ladeOrgModulEinstellungen,
   setzeOrgModulEinstellung,
+  setzeFremdebenenLan,
 } from './orgEinstellungen';
 import type { OrgEinstellungen, OrgEinstellungenUpdate } from './types';
 
@@ -193,5 +194,20 @@ describe('setzeOrgModulEinstellung', () => {
       sichtbar: true,
     });
     expect(result).toBeUndefined();
+  });
+});
+
+describe('setzeFremdebenenLan', () => {
+  it('sendet PUT an /api/org-settings/foreign-layers/lan nur mit dem Schalter (LLH-2131)', async () => {
+    let empfangen: unknown;
+    server.use(
+      http.put('/api/org-settings/foreign-layers/lan', async ({ request }) => {
+        empfangen = await request.json();
+        return HttpResponse.json({ ...beispielAnzeige, fremdebenen_lan_erlaubt: true });
+      }),
+    );
+    const antwort = await setzeFremdebenenLan(true);
+    expect(empfangen).toEqual({ allowed: true });
+    expect(antwort.fremdebenen_lan_erlaubt).toBe(true);
   });
 });

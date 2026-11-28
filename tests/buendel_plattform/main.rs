@@ -68,6 +68,8 @@ mod public_api_einsaetze;
 mod public_api_events;
 #[path = "../public_api_lage.rs"]
 mod public_api_lage;
+#[path = "../public_api_meldung_vorschlag.rs"]
+mod public_api_meldung_vorschlag;
 #[path = "../public_api_webhook.rs"]
 mod public_api_webhook;
 #[path = "../schutzkoepfe.rs"]

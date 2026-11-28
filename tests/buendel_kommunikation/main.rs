@@ -84,6 +84,8 @@ mod meldung_blaettern;
 mod meldung_korrektur;
 #[path = "../meldung_rueckmeldung.rs"]
 mod meldung_rueckmeldung;
+#[path = "../meldung_vorschlag.rs"]
+mod meldung_vorschlag;
 #[path = "../nachforderung.rs"]
 mod nachforderung;
 #[path = "../nachforderung_arten.rs"]
