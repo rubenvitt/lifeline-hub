@@ -1268,6 +1268,7 @@ async fn text_ging_anlage_endgueltig_nicht_heisst_teilweise_zugestellt() {
         grund: "vom Homeserver abgelehnt (M_UNKNOWN)".into(),
         smtp_status: None,
         teile: teile(&[(0, "$text")]),
+        neuer_schluessel: None,
     }));
     let zusteller = w.wege_mit(doppel.clone());
 
@@ -1297,6 +1298,7 @@ async fn text_ging_anlage_endgueltig_nicht_heisst_teilweise_zugestellt() {
     assert_eq!(v.attachments_missing, None);
     doppel.antworten.lock().unwrap().push_back(Ok(Zustellt {
         teile: teile(&[(1, "$anlage")]),
+        neuer_schluessel: None,
     }));
     let spaeter = t0 + chrono::Duration::minutes(1);
     lauf::durchgang(&w.pool, &w.rahmen, &w.live, &zusteller, spaeter)
@@ -1321,6 +1323,7 @@ async fn text_aus_frueherem_versuch_zaehlt_fuer_die_teilzustellung() {
         grund: "Homeserver nicht erreichbar".into(),
         smtp_status: None,
         teile,
+        neuer_schluessel: None,
     };
     doppel
         .antworten
