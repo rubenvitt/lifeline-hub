@@ -317,7 +317,10 @@ const HELFER: &[(&str, &str)] = &[
         "POST",
         "/api/devices/me/tasks/{aid}/recipients/{empf}/decline",
     ),
-    ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/complete"),
+    (
+        "POST",
+        "/api/devices/me/tasks/{aid}/recipients/{empf}/complete",
+    ),
     // Push-Anmeldung der iOS-Helfer-App, an die Kopplung gebunden (`helfer::push`).
     ("PUT", "/api/devices/me/push"),
     ("DELETE", "/api/devices/me/push"),
@@ -783,7 +786,10 @@ mod tests {
                 "POST",
                 "/api/devices/me/tasks/{aid}/recipients/{empf}/decline",
             ),
-            ("POST", "/api/devices/me/tasks/{aid}/recipients/{empf}/complete"),
+            (
+                "POST",
+                "/api/devices/me/tasks/{aid}/recipients/{empf}/complete",
+            ),
             ("PUT", "/api/devices/me/push"),
             ("DELETE", "/api/devices/me/push"),
         ] {
