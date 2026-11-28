@@ -2,50 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen:
-  [
-    frontend/src/pages/LageberichtePage.tsx,
-    frontend/src/lageberichte/LageberichtUebersicht.tsx,
-    frontend/src/lageberichte/uebersicht.ts,
-    frontend/src/lageberichte/NeuerLagevortragKnopf.tsx,
-    frontend/src/pages/LageberichtDetailPage.tsx,
-    frontend/src/lageberichte/vorlagen.ts,
-    frontend/src/entwurf/DokumentEntwurf.tsx,
-    frontend/src/lageberichte/AbschnittUebernahme.tsx,
-    frontend/src/lageberichte/LeereAbschnitteFuellen.tsx,
-    frontend/src/lageberichte/startinhalt.ts,
-    frontend/src/lageberichte/standFeld.ts,
-    frontend/src/lageberichte/UebernahmeStand.tsx,
-    frontend/src/lageberichte/uebernahmen.ts,
-    frontend/src/lageberichte/eigeneLageUebernahme.ts,
-    frontend/src/lageberichte/schadenlageUebernahme.ts,
-    frontend/src/lageberichte/lageentwicklungUebernahme.ts,
-    frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts,
-    frontend/src/entwurf/useEntwurfVerlustschutz.ts,
-    frontend/src/entwurf/useDokumentFreigabe.ts,
-    frontend/src/entwurf/DokumentAnlagen.tsx,
-    frontend/src/entwurf/VerteilerField.tsx,
-    frontend/src/entwurf/verteilerKern.ts,
-    src/vorlagendokument/repo.rs,
-    src/vorlagendokument/verteiler.rs,
-    src/vorlagendokument/benachrichtigung.rs,
-    src/benachrichtigung/vorgabe.rs,
-    src/lagebericht/mod.rs,
-    src/routes/lagebericht.rs,
-    frontend/src/einsatz/schreibrecht.ts,
-    frontend/src/api/queryKeys.ts,
-    frontend/src/ausgang/SendenDialog.tsx,
-    frontend/src/ausgang/SendenAktion.tsx,
-    frontend/src/ausgang/Versandliste.tsx,
-    frontend/src/api/ausgang.ts,
-    src/ausgang/lauf.rs,
-    src/ausgang/nachricht.rs,
-    src/ausgang/zustand.rs,
-    src/routes/ausgang.rs,
-    src/ausgang/zusteller/matrix.rs,
-    frontend/src/ausgang/empfaengerVorschlag.ts,
-    frontend/src/ausgang/kanalAnzeige.ts,
-  ]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts]
 ---
 
 ## Überblick
@@ -166,12 +123,12 @@ angekreuzt. Erneut „Senden“ wählen.
 
 ### Übernahmen im Lagevortrag zur Information
 
-| Abschnitt                     | Knopf                                                     | Was übernommen wird                                                                                                                                                                                                  |
-| ----------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gefahren-/Schadenlage         | „Aus dem Lagebild übernehmen“                             | Betroffene, Vermisste, Sichtung, offene Schäden, höchste Warnstufe, Gefahren je Gebiet mit Stufe und Erläuterung, Wetterwarnungen, Bedingungen am Einsatzort, Stand und Trend der Pegel (nur bei festgelegtem Pegel) |
-| Eigene Lage                   | „Aus Kräfteübersicht und Führungsorganisation übernehmen“ | Kräfteübersicht und Führungsorganisation des ganzen Einsatzes                                                                                                                                                        |
-| Lageentwicklung               | „Aus dem ETB übernehmen“                                  | neue Einträge seit der letzten Lagebesprechung je Typ, neue Entscheidungen mit Nummer und Zeit, eine berichtigte mit „berichtigt → Nr. …“                                                                            |
-| Besondere (Führungs-)Probleme | „Aus dem Führungsstand übernehmen“                        | überfällige Aufträge, Meldungen mit überfälliger Bestätigung, ungesichtete Meldungen, Lücken im Funkplan                                                                                                             |
+| Abschnitt | Knopf | Was übernommen wird |
+| --- | --- | --- |
+| Gefahren-/Schadenlage | „Aus dem Lagebild übernehmen“ | Betroffene, Vermisste, Sichtung, offene Schäden, höchste Warnstufe, Gefahren je Gebiet mit Stufe und Erläuterung, Wetterwarnungen, Bedingungen am Einsatzort, Stand und Trend der Pegel (nur bei festgelegtem Pegel) |
+| Eigene Lage | „Aus Kräfteübersicht und Führungsorganisation übernehmen“ | Kräfteübersicht und Führungsorganisation des ganzen Einsatzes |
+| Lageentwicklung | „Aus dem ETB übernehmen“ | neue Einträge seit der letzten Lagebesprechung je Typ, neue Entscheidungen mit Nummer und Zeit, eine berichtigte mit „berichtigt → Nr. …“ |
+| Besondere (Führungs-)Probleme | „Aus dem Führungsstand übernehmen“ | überfällige Aufträge, Meldungen mit überfälliger Bestätigung, ungesichtete Meldungen, Lücken im Funkplan |
 
 - Jeder übernommene Text nennt seinen Stand als Datum-Zeit-Gruppe. Eine Fortschreibung übernimmt
   den Text mit diesem Stand; neue Zahlen bringt erst eine neue Übernahme in den Abschnitt.
