@@ -1,6 +1,15 @@
-//! Fahrzeugortung in gespiegelten Einsätzen, Seite des Hubs (LLH-2119, Entwurf
+//! Fahrzeugortung in gespiegelten Einsätzen (LLH-2119, Entwurf
 //! `docs/superpowers/specs/2026-11-25-ypcadxzo-fahrzeugortung-spiegel-design.md`, „Abgleich: neue
-//! Felder im `SpiegelPaket`“): Der Hub beantwortet die Ortungsanfragen des ELW im Abgleich.
+//! Felder im `SpiegelPaket`“): Wer den Einwurf-Zugang hält, beantwortet im Abgleich die
+//! Ortungsanfragen dessen, der führt.
+//!
+//! - Über eine Standardkopplung antwortet nur die erreichte Seite (der Hub), nur die meldende
+//!   fragt (ADR-0109).
+//! - Über eine Direktkopplung zweier ELW (LLH-2144, ADR-0112, Entwurf
+//!   `docs/superpowers/specs/2026-11-28-u2nn8yzi-ortung-direktkopplung-elw-design.md`) fragen und
+//!   antworten beide Seiten in beiden Paketrichtungen. Die Anfragen der gerufenen Seite reisen in
+//!   ihrer Antwort; die rufende hält sie höchstens [`ANFRAGEN_DAUER`] im Speicher und beantwortet
+//!   sie in Runde 0 des nächsten Abgleichs.
 //!
 //! - Eine Position geht nur hinaus, wenn die Org über diese Kopplung abgebildet ist, der Zugang
 //!   zu ihr gehört, `positionen:write` trägt, nicht widerrufen und nicht abgelaufen ist und der
@@ -12,13 +21,13 @@
 
 use crate::error::AppError;
 use crate::instanz::identitaet::Identitaet;
-use crate::instanz::org_kennung;
 use crate::instanz::repo::{self, KopplungZeile};
+use crate::instanz::spiegel::abgleich::org_wire;
 use crate::instanz::spiegel::paket::{
     RemoteTrackingCandidate, RemoteTrackingCandidates, RemoteTrackingPosition,
     RemoteTrackingRequest, SpiegelPaket, TRACKING_ANFRAGEN_MAX, TRACKING_KANDIDATEN_MAX,
 };
-use crate::instanz::InstanzKopplungArt;
+use crate::instanz::{InstanzKopplungArt, InstanzKopplungRichtung};
 use crate::log_drossel::SammelzeileJe;
 use crate::ortung::kopplung;
 use crate::ortung::uebernahme::{apply_remote_position_tx, Uebernahme};
@@ -30,12 +39,34 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Beantwortet die Ortungsfelder der Anfrage: (Positionen, Kandidaten). Bei einem Fehler leere
-/// Listen. `platz` ist, was die Antwort bis [`crate::instanz::spiegel::paket::SPIEGEL_MAX`]
-/// noch an Bytes trägt: die Ortungsfelder wachsen serialisiert nie darüber hinaus (Entwurf,
-/// „die Kandidaten zählen gegen `SPIEGEL_MAX`“). Nur eine Standardkopplung bekommt eine Antwort;
-/// die Direktkopplung ELW↔ELW ist kein Ziel (Entwurf, „Nicht-Ziele“).
-pub async fn answer_hub(
+/// Ob diese Seite über die Kopplung Ortungsanfragen beantwortet: über eine Standardkopplung nur
+/// die erreichte Seite (der Hub, ADR-0109), über eine Direktkopplung beide (ADR-0112).
+pub fn beantwortet(kopplung: &KopplungZeile) -> bool {
+    match kopplung.art() {
+        InstanzKopplungArt::Standard => {
+            kopplung.richtung() == Some(InstanzKopplungRichtung::WirdGemeldet)
+        }
+        InstanzKopplungArt::VorOrt => true,
+    }
+}
+
+/// Ob diese Seite über die Kopplung Ortungsanfragen stellt und Antworten übernimmt: über eine
+/// Standardkopplung nur die meldende Seite (das ELW), über eine Direktkopplung beide.
+pub fn fragt_an(kopplung: &KopplungZeile) -> bool {
+    match kopplung.art() {
+        InstanzKopplungArt::Standard => {
+            kopplung.richtung() == Some(InstanzKopplungRichtung::MeldetSich)
+        }
+        InstanzKopplungArt::VorOrt => true,
+    }
+}
+
+/// Beantwortet die Ortungsfelder eines Pakets des Gegenübers: (Positionen, Kandidaten). Bei einem
+/// Fehler leere Listen. `platz` ist, was das eigene Paket bis
+/// [`crate::instanz::spiegel::paket::SPIEGEL_MAX`] noch an Bytes trägt: die Ortungsfelder wachsen
+/// serialisiert nie darüber hinaus (Entwurf, „die Kandidaten zählen gegen `SPIEGEL_MAX`“). Wer
+/// antwortet, sagt [`beantwortet`].
+pub async fn answer_requests(
     pool: &SqlitePool,
     eigen: &Identitaet,
     kopplung: &KopplungZeile,
@@ -45,7 +76,7 @@ pub async fn answer_hub(
     if anfrage.tracking_requests.is_empty() && anfrage.tracking_candidates_wanted.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    if !matches!(kopplung.art(), InstanzKopplungArt::Standard) {
+    if !beantwortet(kopplung) {
         return (Vec::new(), Vec::new());
     }
     match antworten(pool, eigen, kopplung, anfrage, platz).await {
@@ -78,10 +109,10 @@ async fn antworten(
         let mut conn = pool.acquire().await?;
         repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
     };
-    // Org-Kennung der Abbildung (wie `org_wire` auf der erreichten Seite) → Org dieser Instanz.
+    // Org-Kennung der Abbildung (`org_wire`, auf beiden Seiten dieselbe) → Org dieser Instanz.
     let org_von = |wire: &str| {
         orgs.iter()
-            .find(|o| org_kennung(&eigen.kennung, o.org_id) == wire)
+            .find(|o| org_wire(eigen, kopplung, o) == wire)
             .map(|o| o.org_id)
     };
     let jetzt = crate::zeit::jetzt();
@@ -97,6 +128,8 @@ async fn antworten(
         {
             continue;
         }
+        // Geliefert wird nur aus dem eigenen Einwurf (`position_letzte`): eine über eine Kopplung
+        // übernommene Position steht am Fahrzeug und geht nie weiter (keine Ketten, ADR-0112).
         let zeile: Option<(f64, f64, String)> = sqlx::query_as(
             "SELECT p.lat, p.lon, p.gemessen_at \
              FROM position_letzte p JOIN einwurf_zugang z ON z.id = p.zugang_id \
@@ -186,17 +219,37 @@ fn passt<T: Serialize>(rest: &mut usize, wert: &T) -> bool {
     }
 }
 
-// ── Seite des ELW ────────────────────────────────────────────────────────────────────────────
+/// Kürzt Anfragen auf den Restplatz eines Pakets (gerufene Seite einer Direktkopplung): was nicht
+/// mehr hineinpasst, fällt und kommt im nächsten Takt. Lieferungen haben Vorrang, der Abgleich
+/// scheitert nie an der Ortung (Entwurf LLH-2144, „Wer fragt, wer antwortet“).
+pub fn trim_requests(
+    platz: usize,
+    anfragen: Vec<RemoteTrackingRequest>,
+    gewuenscht: Vec<String>,
+) -> (Vec<RemoteTrackingRequest>, Vec<String>) {
+    let mut rest = platz;
+    let gewuenscht: Vec<String> = gewuenscht
+        .into_iter()
+        .take_while(|w| passt(&mut rest, w))
+        .collect();
+    let anfragen = anfragen
+        .into_iter()
+        .take_while(|a| passt(&mut rest, a))
+        .collect();
+    (anfragen, gewuenscht)
+}
+
+// ── Seite des Führers ────────────────────────────────────────────────────────────────────────
 //
-// Das ELW fragt im Abgleich die Positionen seiner Hub-Kopplungen an und übernimmt die Antwort
+// Wer führt, fragt im Abgleich die Positionen seiner Fern-Kopplungen an und übernimmt die Antwort
 // über den Positionsbaustein (Entwurf, „Übernahme am ELW“). Auf diesem Weg gibt es keinen
 // Nachlauf: der nächste Abgleich bringt die jüngste Position ohnehin.
 
-/// So lange gilt ein Wunsch nach der Kandidatenliste einer Org des Hubs.
+/// So lange gilt ein Wunsch nach der Kandidatenliste einer Org des Gegenübers.
 const WUNSCH_DAUER: Duration = Duration::from_secs(60);
 
 /// Schlüssel des Puffers: die Datenbank (Adresse des Pools, wie `NachlaufKey` in
-/// `uebernahme.rs`), die Kopplung zum Hub und die eigene Org.
+/// `uebernahme.rs`), die Instanzkopplung und die eigene Org.
 type PufferKey = (usize, i64, i64);
 
 fn puffer_key(pool: &SqlitePool, instanz_kopplung_id: i64, org_id: i64) -> PufferKey {
@@ -207,11 +260,13 @@ fn puffer_key(pool: &SqlitePool, instanz_kopplung_id: i64, org_id: i64) -> Puffe
     )
 }
 
-/// Wünsche (bis wann) und zuletzt empfangene Kandidatenlisten, prozessweit.
+/// Wünsche (bis wann), zuletzt empfangene Kandidatenlisten und die Anfragen des Gegenübers über
+/// eine Direktkopplung, prozessweit.
 #[derive(Default)]
 struct Puffer {
     wuensche: HashMap<PufferKey, Instant>,
     kandidaten: HashMap<PufferKey, (Instant, RemoteTrackingCandidates)>,
+    anfragen: HashMap<(usize, i64), (Instant, SpiegelPaket)>,
 }
 
 static PUFFER: Mutex<Option<Puffer>> = Mutex::new(None);
@@ -221,7 +276,7 @@ fn puffer<T>(f: impl FnOnce(&mut Puffer) -> T) -> T {
     f(g.get_or_insert_with(Puffer::default))
 }
 
-/// Wünscht für 60 s die Kandidatenliste der Org beim Hub; der nächste Abgleich fragt sie an.
+/// Wünscht für 60 s die Kandidatenliste der Org beim Gegenüber; der nächste Abgleich fragt sie an.
 pub fn wish_candidates(pool: &SqlitePool, instanz_kopplung_id: i64, org_id: i64) {
     let bis = Instant::now() + WUNSCH_DAUER;
     puffer(|p| {
@@ -243,19 +298,23 @@ pub fn cached_candidates(
     })
 }
 
-/// Die Anfragefelder des nächsten Abgleichs: je Hub-Kopplung eines aktiven Fahrzeugs eines
-/// aktiven, nicht gespiegelten Einsatzes mit eingeschaltetem Org-Schalter eine Positionsanfrage,
-/// dazu die Org-Kennungen, deren Kandidatenliste gewünscht ist. `org` ist die Kennung der Org
-/// beim Hub (`fremde_org_kennung`).
+/// Die Anfragefelder des nächsten Pakets: je Fern-Kopplung dieser Instanzkopplung an einem
+/// aktiven Fahrzeug eines aktiven, nicht gespiegelten Einsatzes mit eingeschaltetem Org-Schalter
+/// eine Positionsanfrage, dazu die Org-Kennungen, deren Kandidatenliste gewünscht ist. `org` ist
+/// die Kennung nach `org_wire`. Wer fragt, sagt [`fragt_an`].
 ///
 /// Fehlerfrei nach außen (Entwurf, „Abgleich“): ein Fehler zählt eine Sammelzeile ohne Kennung
 /// und liefert leere Listen, der übrige Abgleich läuft weiter.
 pub async fn build_requests(
     pool: &SqlitePool,
     conn: &mut SqliteConnection,
+    eigen: &Identitaet,
     kopplung: &KopplungZeile,
 ) -> (Vec<RemoteTrackingRequest>, Vec<String>) {
-    match anfragen_bauen(pool, conn, kopplung).await {
+    if !fragt_an(kopplung) {
+        return (Vec::new(), Vec::new());
+    }
+    match anfragen_bauen(pool, conn, eigen, kopplung).await {
         Ok(a) => a,
         Err(_) => {
             // Je Kopplung gezählt; weder Kennung noch Zugang noch Koordinaten stehen im Log.
@@ -264,7 +323,7 @@ pub async fn build_requests(
                 tracing::warn!(
                     anzahl = f.anzahl,
                     seit_s = f.seit_s,
-                    "Ortungsanfragen an den Hub nicht gebaut, Sammelzeile"
+                    "Ortungsanfragen an das Gegenüber nicht gebaut, Sammelzeile"
                 );
             }
             (Vec::new(), Vec::new())
@@ -275,13 +334,14 @@ pub async fn build_requests(
 async fn anfragen_bauen(
     pool: &SqlitePool,
     conn: &mut SqliteConnection,
+    eigen: &Identitaet,
     kopplung: &KopplungZeile,
 ) -> Result<(Vec<RemoteTrackingRequest>, Vec<String>), AppError> {
     let orgs = repo::list_orgs_aktiv(conn, kopplung.id).await?;
     let wire_von = |org_id: i64| {
         orgs.iter()
             .find(|o| o.org_id == org_id)
-            .map(|o| o.fremde_org_kennung.clone())
+            .map(|o| org_wire(eigen, kopplung, o))
     };
     let zeilen: Vec<(i64, String, String)> = sqlx::query_as(
         "SELECT k.org_id, k.fremder_zugang_id, k.kennung \
@@ -315,19 +375,28 @@ async fn anfragen_bauen(
                 p.wuensche
                     .contains_key(&puffer_key(pool, kopplung.id, o.org_id))
             })
-            .map(|o| o.fremde_org_kennung.clone())
+            .map(|o| org_wire(eigen, kopplung, o))
             .collect()
     });
     gewuenscht.truncate(TRACKING_ANFRAGEN_MAX);
     Ok((anfragen, gewuenscht))
 }
 
-/// Übernimmt die Ortungsfelder der Antwort des Hubs: Kandidatenlisten in den Puffer, jede
+/// Übernimmt die Ortungsfelder eines Pakets des Gegenübers (seine Antwort, über eine
+/// Direktkopplung an der gerufenen Seite auch seine Anfrage): Kandidatenlisten in den Puffer, jede
 /// Position in einer eigenen Schreibtransaktion, danach die Live-Meldung. Fehlerfrei nach außen:
-/// ein Fehler zählt eine Sammelzeile ohne Kennung und Koordinaten; ein älterer Hub liefert leere
-/// Listen, dann geschieht nichts.
-pub async fn apply_answer(pool: &SqlitePool, kopplung: &KopplungZeile, antwort: &SpiegelPaket) {
+/// ein Fehler zählt eine Sammelzeile ohne Kennung und Koordinaten; ein älteres Gegenüber liefert
+/// leere Listen, dann geschieht nichts. Nur, wer anfragt ([`fragt_an`]), übernimmt.
+pub async fn apply_answer(
+    pool: &SqlitePool,
+    eigen: &Identitaet,
+    kopplung: &KopplungZeile,
+    antwort: &SpiegelPaket,
+) {
     if antwort.tracking_positions.is_empty() && antwort.tracking_candidates.is_empty() {
+        return;
+    }
+    if !fragt_an(kopplung) {
         return;
     }
     let orgs = {
@@ -341,7 +410,7 @@ pub async fn apply_answer(pool: &SqlitePool, kopplung: &KopplungZeile, antwort: 
     };
     let org_von = |wire: &str| {
         orgs.iter()
-            .find(|o| o.fremde_org_kennung == wire)
+            .find(|o| org_wire(eigen, kopplung, o) == wire)
             .map(|o| o.org_id)
     };
 
@@ -405,9 +474,76 @@ fn zaehle_fehler(kopplung: &KopplungZeile) {
         tracing::warn!(
             anzahl = f.anzahl,
             seit_s = f.seit_s,
-            "Ortungsantwort des Hubs nicht übernommen, Sammelzeile"
+            "Ortungsantwort des Gegenübers nicht übernommen, Sammelzeile"
         );
     }
+}
+
+// ── Anfragepuffer der rufenden Seite einer Direktkopplung ───────────────────────────────────
+
+/// So lange gelten die Anfragen, die die gerufene Seite einer Direktkopplung in ihrer Antwort
+/// gestellt hat; danach beantwortet die rufende sie nicht mehr. Sie leben im Speicher, nie in der
+/// Datenbank, und überleben keinen Neustart (ADR-0112).
+pub const ANFRAGEN_DAUER: Duration = Duration::from_secs(30);
+
+/// Merkt sich die Anfragen aus der Antwort der gerufenen Seite, nur über eine Direktkopplung.
+/// Jede Antwort ersetzt die vorige, auch eine ohne Anfragen.
+pub fn remember_requests(pool: &SqlitePool, kopplung: &KopplungZeile, antwort: &SpiegelPaket) {
+    if kopplung.art() != InstanzKopplungArt::VorOrt {
+        return;
+    }
+    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung.id);
+    puffer(|p| {
+        if antwort.tracking_requests.is_empty() && antwort.tracking_candidates_wanted.is_empty() {
+            p.anfragen.remove(&key);
+            return;
+        }
+        let nur_anfragen = SpiegelPaket {
+            tracking_requests: antwort
+                .tracking_requests
+                .iter()
+                .take(TRACKING_ANFRAGEN_MAX)
+                .cloned()
+                .collect(),
+            tracking_candidates_wanted: antwort
+                .tracking_candidates_wanted
+                .iter()
+                .take(TRACKING_ANFRAGEN_MAX)
+                .cloned()
+                .collect(),
+            ..Default::default()
+        };
+        p.anfragen.insert(key, (Instant::now(), nur_anfragen));
+    });
+}
+
+/// Die gemerkten Anfragen dieser Kopplung, wenn sie jünger als [`ANFRAGEN_DAUER`] sind; ein Paket
+/// mit nur den Anfragefeldern, für [`answer_requests`].
+pub fn pending_requests(pool: &SqlitePool, kopplung_id: i64) -> Option<SpiegelPaket> {
+    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung_id);
+    puffer(|p| {
+        let frisch = p
+            .anfragen
+            .get(&key)
+            .is_some_and(|(seit, _)| seit.elapsed() <= ANFRAGEN_DAUER);
+        if !frisch {
+            p.anfragen.remove(&key);
+            return None;
+        }
+        p.anfragen.get(&key).map(|(_, a)| a.clone())
+    })
+}
+
+/// Testhaken: lässt die gemerkten Anfragen der Kopplung altern, als wären sie vor `alter` gekommen.
+pub fn age_requests(pool: &SqlitePool, kopplung_id: i64, alter: Duration) {
+    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung_id);
+    puffer(|p| {
+        if let Some((seit, _)) = p.anfragen.get_mut(&key) {
+            if let Some(t) = Instant::now().checked_sub(alter) {
+                *seit = t;
+            }
+        }
+    });
 }
 
 /// Testhaken: leert den Puffer der Kandidatenliste und den Wunsch der Org, wie nach Verfall.

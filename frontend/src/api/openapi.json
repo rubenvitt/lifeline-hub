@@ -17883,21 +17883,21 @@
               "null"
             ],
             "format": "int64",
-            "description": "Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119)."
+            "description": "Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119) oder eines direkt\ngekoppelten ELW (LLH-2144)."
           },
           "kennung": {
             "type": "string"
           },
           "zugang_id": {
             "type": "string",
-            "description": "Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang auf dem Hub."
+            "description": "Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang der gekoppelten Instanz."
           },
           "zugang_name": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Name des Hub-Zugangs für das ETB."
+            "description": "Name des Fern-Zugangs für das ETB."
           }
         }
       },
@@ -23180,9 +23180,24 @@
           "received_at": {
             "type": "string"
           },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der gekoppelten Instanz, von der die Kennung kommt (Hub oder direkt gekoppeltes ELW,\nLLH-2144); `null` bei der eigenen Ablage."
+          },
+          "via_coupling_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Die Instanzkopplung dieser Quelle; beim Koppeln als `via_coupling_id` zurückschicken.\n`null` bei der eigenen Ablage."
+          },
           "via_hub": {
             "type": "boolean",
-            "description": "Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage?"
+            "description": "Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? Bleibt für\nältere Oberflächen; der Dialog liest `via`."
           }
         }
       },
@@ -23192,7 +23207,8 @@
         "required": [
           "tracking_enabled",
           "candidates",
-          "pending"
+          "pending",
+          "pending_sources"
         ],
         "properties": {
           "candidates": {
@@ -23203,11 +23219,18 @@
           },
           "pending": {
             "type": "boolean",
-            "description": "Die Liste des Hubs ist angefragt, aber noch nicht (frisch) da; der Dialog fragt erneut."
+            "description": "Die Liste einer gekoppelten Instanz ist angefragt, aber noch nicht (frisch) da; der Dialog\nfragt erneut."
+          },
+          "pending_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingSource"
+            },
+            "description": "Die gekoppelten Instanzen, deren Liste noch aussteht (LLH-2144); die übrigen Quellen sind\nschon wählbar. Mit Namen, damit der Dialog sagt, wer nicht antwortet."
           },
           "tracking_enabled": {
             "type": "boolean",
-            "description": "Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird übernommen."
+            "description": "Eigener Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird\nübernommen. Der Schalter einer gekoppelten Instanz blendet nur deren Kennungen aus."
           }
         }
       },
@@ -23232,6 +23255,30 @@
           },
           "device_id": {
             "type": "string"
+          }
+        }
+      },
+      "TrackingSource": {
+        "type": "object",
+        "description": "Eine gekoppelte Instanz als Quelle der Kandidatenliste (LLH-2144).",
+        "required": [
+          "via_coupling_id",
+          "via",
+          "via_hub"
+        ],
+        "properties": {
+          "via": {
+            "type": "string",
+            "description": "Name der gekoppelten Instanz (wie `via`)."
+          },
+          "via_coupling_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Die Instanzkopplung (wie `via_coupling_id` der Kandidaten)."
+          },
+          "via_hub": {
+            "type": "boolean",
+            "description": "Der Hub der Org (sonst ein direkt gekoppeltes ELW)."
           }
         }
       },

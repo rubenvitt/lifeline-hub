@@ -7207,13 +7207,14 @@ export interface components {
         OrtungVorzustand: {
             /**
              * Format: int64
-             * @description Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119).
+             * @description Gesetzt: die Kopplung hing an einer Kennung des Hubs (LLH-2119) oder eines direkt
+             *     gekoppelten ELW (LLH-2144).
              */
             instanz_kopplung_id?: number | null;
             kennung: string;
-            /** @description Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang auf dem Hub. */
+            /** @description Der lokale Einwurf-Zugang, mit `instanz_kopplung_id` der Zugang der gekoppelten Instanz. */
             zugang_id: string;
-            /** @description Name des Hub-Zugangs für das ETB. */
+            /** @description Name des Fern-Zugangs für das ETB. */
             zugang_name?: string | null;
         };
         /**
@@ -9224,7 +9225,21 @@ export interface components {
             coupled: boolean;
             device_id: string;
             received_at: string;
-            /** @description Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? */
+            /**
+             * @description Name der gekoppelten Instanz, von der die Kennung kommt (Hub oder direkt gekoppeltes ELW,
+             *     LLH-2144); `null` bei der eigenen Ablage.
+             */
+            via?: string | null;
+            /**
+             * Format: int64
+             * @description Die Instanzkopplung dieser Quelle; beim Koppeln als `via_coupling_id` zurückschicken.
+             *     `null` bei der eigenen Ablage.
+             */
+            via_coupling_id?: number | null;
+            /**
+             * @description Kommt die Kennung vom Hub (gespiegelte Org) statt aus der eigenen Ablage? Bleibt für
+             *     ältere Oberflächen; der Dialog liest `via`.
+             */
             via_hub: boolean;
         };
         /**
@@ -9234,9 +9249,20 @@ export interface components {
          */
         TrackingCandidates: {
             candidates: components["schemas"]["TrackingCandidate"][];
-            /** @description Die Liste des Hubs ist angefragt, aber noch nicht (frisch) da; der Dialog fragt erneut. */
+            /**
+             * @description Die Liste einer gekoppelten Instanz ist angefragt, aber noch nicht (frisch) da; der Dialog
+             *     fragt erneut.
+             */
             pending: boolean;
-            /** @description Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird übernommen. */
+            /**
+             * @description Die gekoppelten Instanzen, deren Liste noch aussteht (LLH-2144); die übrigen Quellen sind
+             *     schon wählbar. Mit Namen, damit der Dialog sagt, wer nicht antwortet.
+             */
+            pending_sources: components["schemas"]["TrackingSource"][];
+            /**
+             * @description Eigener Org-Schalter „Ortung im Einsatz“; aus = Koppeln antwortet 422, nichts wird
+             *     übernommen. Der Schalter einer gekoppelten Instanz blendet nur deren Kennungen aus.
+             */
             tracking_enabled: boolean;
         };
         /** @description Die Kopplung eines Fahrzeugs an eine Ortungs-Kennung. */
@@ -9245,6 +9271,18 @@ export interface components {
             access_name: string;
             coupled_at: string;
             device_id: string;
+        };
+        /** @description Eine gekoppelte Instanz als Quelle der Kandidatenliste (LLH-2144). */
+        TrackingSource: {
+            /** @description Name der gekoppelten Instanz (wie `via`). */
+            via: string;
+            /**
+             * Format: int64
+             * @description Die Instanzkopplung (wie `via_coupling_id` der Kandidaten).
+             */
+            via_coupling_id: number;
+            /** @description Der Hub der Org (sonst ein direkt gekoppeltes ELW). */
+            via_hub: boolean;
         };
         /** @description Ein Transportstand (1:1 zu `person_transport`). Drei leere Felder heißen „aufgehoben“. */
         TransportAnzeige: {

@@ -203,7 +203,7 @@ async fn antworten(
     anfrage: SpiegelPaket,
 ) -> (Vec<RemoteTrackingPosition>, Vec<RemoteTrackingCandidates>) {
     let eigen = identitaet::load_or_create(&a.hub.pool).await.unwrap();
-    fern::answer_hub(&a.hub.pool, &eigen, &a.kopplung, &anfrage, SPIEGEL_MAX).await
+    fern::answer_requests(&a.hub.pool, &eigen, &a.kopplung, &anfrage, SPIEGEL_MAX).await
 }
 
 fn anfrage(org: &str, zugang: &str, geraet: &str) -> RemoteTrackingRequest {
@@ -493,7 +493,8 @@ async fn zweite_lieferung_binnen_15s_wird_gedrosselt() {
 async fn aelterer_hub_ohne_felder() {
     let a = aufbau().await;
     let (_, ef, kopplung) = elw_mit_gekoppeltem_fahrzeug(&a).await;
-    fern::apply_answer(&a.elw.pool, &kopplung, &SpiegelPaket::default()).await;
+    let eigen = identitaet::load_or_create(&a.elw.pool).await.unwrap();
+    fern::apply_answer(&a.elw.pool, &eigen, &kopplung, &SpiegelPaket::default()).await;
     assert_eq!(position_am_elw(&a, ef).await, (None, None, None));
 }
 
@@ -904,7 +905,7 @@ async fn viele_kandidaten_bleiben_im_rahmen() {
     let eigen = identitaet::load_or_create(&a.hub.pool).await.unwrap();
     let leer = serde_json::to_vec(&SpiegelPaket::default()).unwrap().len();
     for platz in [0usize, 100, 300, 4096] {
-        let (p, k) = fern::answer_hub(&a.hub.pool, &eigen, &a.kopplung, &wunsch, platz).await;
+        let (p, k) = fern::answer_requests(&a.hub.pool, &eigen, &a.kopplung, &wunsch, platz).await;
         let mit = SpiegelPaket {
             tracking_positions: p,
             tracking_candidates: k,
@@ -919,19 +920,31 @@ async fn viele_kandidaten_bleiben_im_rahmen() {
     }
 }
 
+/// Über eine Standardkopplung beantwortet nur der Hub; das ELW (meldende Seite) liefert keine
+/// Positionen, auch wenn ein Paket danach fragt (ADR-0109; über `vor_ort` gilt ADR-0112).
 #[tokio::test]
-async fn direktkopplung_bekommt_keine_ortung() {
+async fn ueber_standard_antwortet_das_elw_nicht() {
     let a = aufbau().await;
-    let mut direkt = a.kopplung.clone();
-    direkt.art = "vor_ort".into();
-    let eigen = identitaet::load_or_create(&a.hub.pool).await.unwrap();
+    let am_elw = {
+        let mut conn = a.elw.pool.acquire().await.unwrap();
+        lifeline_hub::instanz::repo::find_kopplung(&mut conn, &a.hub.kennung)
+            .await
+            .unwrap()
+            .expect("Kopplung am ELW")
+    };
+    let eigen = identitaet::load_or_create(&a.elw.pool).await.unwrap();
     let wunsch = SpiegelPaket {
         tracking_requests: vec![anfrage(&a.org, &a.zugang, "fkw1")],
         tracking_candidates_wanted: vec![a.org.clone()],
         ..Default::default()
     };
-    let (p, k) = fern::answer_hub(&a.hub.pool, &eigen, &direkt, &wunsch, SPIEGEL_MAX).await;
+    let (p, k) = fern::answer_requests(&a.elw.pool, &eigen, &am_elw, &wunsch, SPIEGEL_MAX).await;
     assert!(p.is_empty() && k.is_empty(), "{p:?} {k:?}");
+    // Und der Hub stellt über die Standardkopplung keine eigenen Anfragen.
+    let hub_eigen = identitaet::load_or_create(&a.hub.pool).await.unwrap();
+    let mut conn = a.hub.pool.acquire().await.unwrap();
+    let (r, w) = fern::build_requests(&a.hub.pool, &mut conn, &hub_eigen, &a.kopplung).await;
+    assert!(r.is_empty() && w.is_empty());
 }
 
 #[tokio::test]
@@ -1003,13 +1016,14 @@ async fn position_unter_fremder_org_schreibt_nicht() {
         }],
         ..Default::default()
     };
-    fern::apply_answer(&a.elw.pool, &kopplung, &antwort("zweite-org")).await;
+    let eigen = identitaet::load_or_create(&a.elw.pool).await.unwrap();
+    fern::apply_answer(&a.elw.pool, &eigen, &kopplung, &antwort("zweite-org")).await;
     assert_eq!(
         position_am_elw(&a, ef).await.0,
         None,
         "fremde Org schreibt nicht"
     );
     // Gegenprobe: unter der Org der Kopplungszeile wird geschrieben.
-    fern::apply_answer(&a.elw.pool, &kopplung, &antwort(&eigene)).await;
+    fern::apply_answer(&a.elw.pool, &eigen, &kopplung, &antwort(&eigene)).await;
     assert_eq!(position_am_elw(&a, ef).await.0, Some(50.5));
 }
