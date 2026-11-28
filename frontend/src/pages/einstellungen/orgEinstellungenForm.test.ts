@@ -74,6 +74,7 @@ describe('normalisiereAnzeige', () => {
       normalisiereAnzeige({
         zeitzone: '  Europe/Berlin  ',
         geocoder_url: '   ',
+        // Der LAN-Schalter hat einen eigenen Schreibweg und fehlt im PUT (LLH-2131).
         fremdebenen_lan_erlaubt: true,
       }),
     ).toEqual({
@@ -82,7 +83,6 @@ describe('normalisiereAnzeige', () => {
       einheiten: null,
       koordinatenformat: null,
       geocoder_url: null,
-      fremdebenen_lan_erlaubt: true,
     });
   });
 });
