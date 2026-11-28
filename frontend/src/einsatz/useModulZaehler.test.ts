@@ -26,6 +26,7 @@ describe('Modul-Zähler', () => {
           bestaetigung_ueberfaellig: 0,
           sofort_offen: 0,
           dringend_offen: 0,
+          vorschlaege_offen: 0,
         },
         auftraege: { offen: 2, in_arbeit: 0, ueberfaellig: 1 },
         erinnerungen: { faellig: 1 },
@@ -45,6 +46,7 @@ describe('Modul-Zähler', () => {
           bestaetigung_ueberfaellig: 0,
           sofort_offen: 0,
           dringend_offen: 0,
+          vorschlaege_offen: 0,
         },
         auftraege: { offen: 1, in_arbeit: 0, ueberfaellig: 0 },
         erinnerungen: { faellig: 2 },
@@ -67,6 +69,42 @@ describe('Modul-Zähler', () => {
   });
 
   // LLH-1206: die neuen, für alle gleich; der Bestand steht im Seitenkopf, nicht im Menü.
+  // Offene Vorschläge des Maschinen-Eingangs (LLH-2112) warten wie offene Meldungen auf jemanden.
+  it('zählt offene Vorschläge zu den offenen Meldungen', () => {
+    expect(
+      bildeZaehler({
+        meldungen: {
+          offen: 2,
+          ungesehen: 1,
+          bestaetigung_ueberfaellig: 0,
+          sofort_offen: 0,
+          dringend_offen: 0,
+          vorschlaege_offen: 3,
+        },
+      }),
+    ).toEqual({
+      meldungen: {
+        wert: 5,
+        beschreibung: '2 offene Meldungen, davon 1 ungesehen, und 3 offene Vorschläge',
+      },
+    });
+  });
+
+  // Review M8: Ein vor dem Update gespeicherter Stand (Lagebild offline) kennt das Feld nicht.
+  it('zählt einen alten Stand ohne vorschlaege_offen ohne NaN', () => {
+    const alt = {
+      offen: 2,
+      ungesehen: 1,
+      bestaetigung_ueberfaellig: 0,
+      sofort_offen: 0,
+      dringend_offen: 0,
+    } as unknown as Parameters<typeof bildeZaehler>[0]['meldungen'];
+    expect(bildeZaehler({ meldungen: alt }).meldungen).toEqual({
+      wert: 2,
+      beschreibung: '2 offene Meldungen, davon 1 ungesehen',
+    });
+  });
+
   it('bildet die neuen Lagemeldungen ab', () => {
     expect(bildeZaehler({ lagemeldungen: { neu: 2 } })).toEqual({
       lagemeldungen: { wert: 2, beschreibung: '2 neue Lagemeldungen' },

@@ -1819,6 +1819,136 @@ async fn bleibende_abweichung_schickt_die_liste_hoechstens_einmal_je_zehn_minute
     );
 }
 
+// ── Fremdebenen im eigenen Netz je Instanz (LLH-2131) ───────────────────────────────────────
+
+/// Der LAN-Schalter der Fremdebenen gilt nur am ELW: dort setzbar, obwohl der Hub die übrigen
+/// Org-Einstellungen liefert, nie übertragen und von einer erneuten Übernahme nicht berührt.
+#[tokio::test]
+async fn lan_schalter_fuer_fremdebenen_gilt_nur_am_elw() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone) VALUES (1, 'UTC')",
+    )
+    .await;
+    melden(&elw).await;
+
+    // Eine verteilte Einstellung bleibt am ELW gesperrt.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings",
+        &elw.admin,
+        Some(&json!({"zeitzone": "Europe/Berlin"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    // Auch mit unveränderten Hub-Werten bleibt der allgemeine Weg gesperrt: er schriebe sonst
+    // Kategorie-Vorgaben und Audit-Felder der Instanz.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings",
+        &elw.admin,
+        Some(&json!({"zeitzone": "UTC", "aufbewahrung_kategorien": []})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], "Wird am Hub gepflegt.");
+
+    // Der LAN-Schalter nicht, und sein Wechsel steht in der Admin-Spur des ELW.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings/foreign-layers/lan",
+        &elw.admin,
+        Some(&json!({"allowed": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["fremdebenen_lan_erlaubt"], true);
+    assert_eq!(v["zeitzone"], "UTC");
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'fremdebenen_lan_erlaubt'"
+        )
+        .await,
+        1
+    );
+
+    // Der Hub ändert seine Einstellungen: der ELW übernimmt sie, der Schalter bleibt.
+    exec(
+        &hub.pool,
+        "UPDATE org_einstellungen SET zeitzone = 'Europe/Berlin' WHERE org_id = 1",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT zeitzone FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        "Europe/Berlin"
+    );
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT fremdebenen_lan_erlaubt FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        1
+    );
+    // Am Hub kommt nichts an.
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT fremdebenen_lan_erlaubt FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        0
+    );
+}
+
+/// Setzt der ELW den Schalter, bevor der Hub überhaupt Org-Einstellungen liefert, überschreibt
+/// die erste Lieferung ihn nicht.
+#[tokio::test]
+async fn lan_schalter_am_elw_ueberlebt_die_erste_lieferung_der_org_einstellungen() {
+    let (hub, elw) = gekoppelt().await;
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings/foreign-layers/lan",
+        &elw.admin,
+        Some(&json!({"allowed": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone) VALUES (1, 'UTC')",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT zeitzone FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        "UTC"
+    );
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT fremdebenen_lan_erlaubt FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        1
+    );
+}
+
 // ── Admin-Spur der übernommenen Org-Einstellungen (LLH-2161) ─────────────────────────────────
 
 /// Zugangsänderungen an der Org-Einstellung `ziel` am ELW: Aktion, Akteur-id, Akteur, Angaben.

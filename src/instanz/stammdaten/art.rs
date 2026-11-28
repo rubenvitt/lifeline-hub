@@ -63,6 +63,21 @@ pub struct ArtBeschreibung {
     pub unterlisten: &'static [Unterliste],
 }
 
+/// Spalten von `org_einstellungen`, die je Instanz gelten und nie verteilt werden (LLH-2131,
+/// Entwurf `docs/superpowers/specs/2026-11-25-tp87hv3e-fremdebenen-lan-elw-design.md`). Der
+/// Schutz-Trigger `org_einstellungen_schutz_u` lässt eine Änderung nur dieser Spalten auch an einer
+/// Zeile vom Hub durch (`migrations/0396_org_einstellungen_schutz_lokal.sql`); jede Spalte der
+/// Tabelle steht entweder hier oder in der Beschreibung der Art (Test
+/// `jede_spalte_der_org_einstellungen_ist_verteilt_oder_lokal`).
+pub const ORG_EINSTELLUNGEN_LOKAL: &[&str] = &[
+    // Das LAN der Instanz ist ein anderes Netz als das des Hubs (ADR-0102).
+    "fremdebenen_lan_erlaubt",
+    // Lokale Benutzer-id, wie `geaendert_von`.
+    "ortung_bestaetigt_von",
+    "geaendert_at",
+    "geaendert_von",
+];
+
 const FAHRZEUG: StammdatenArt = StammdatenArt::Fahrzeug;
 const PERSONAL: StammdatenArt = StammdatenArt::Personal;
 const MATERIAL: StammdatenArt = StammdatenArt::Material;
@@ -687,5 +702,101 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn org_spalten_verteilt() -> &'static [&'static str] {
+        beschreibung(StammdatenArt::OrgEinstellungen).spalten
+    }
+
+    /// Eine neue Spalte an `org_einstellungen` muss eingeordnet werden: verteilt (Beschreibung)
+    /// oder lokal (`ORG_EINSTELLUNGEN_LOKAL`), nie beides.
+    #[tokio::test]
+    async fn jede_spalte_der_org_einstellungen_ist_verteilt_oder_lokal() {
+        let pool = crate::db::test_pool().await;
+        let spalten: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('org_einstellungen')")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        for s in spalten.iter().filter(|s| *s != "org_id") {
+            let verteilt = org_spalten_verteilt().contains(&s.as_str());
+            let lokal = ORG_EINSTELLUNGEN_LOKAL.contains(&s.as_str());
+            assert!(
+                verteilt ^ lokal,
+                "org_einstellungen.{s}: verteilt={verteilt}, lokal={lokal}"
+            );
+        }
+        for s in ORG_EINSTELLUNGEN_LOKAL {
+            assert!(spalten.iter().any(|x| x == s), "lokale Spalte {s} fehlt");
+        }
+    }
+
+    /// Der Schutz vergleicht genau die verteilten Spalten: eine verteilte ohne Vergleich wäre am
+    /// ELW still schreibbar, eine lokale mit Vergleich gesperrt.
+    #[tokio::test]
+    async fn schutz_der_org_einstellungen_vergleicht_jede_verteilte_spalte() {
+        let pool = crate::db::test_pool().await;
+        let sql: String = sqlx::query_scalar(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' \
+             AND name = 'org_einstellungen_schutz_u'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        for s in org_spalten_verteilt() {
+            assert!(
+                sql.contains(&format!("OLD.{s} IS NOT NEW.{s}")),
+                "Vergleich {s} fehlt"
+            );
+        }
+        for s in ORG_EINSTELLUNGEN_LOKAL {
+            assert!(
+                !sql.contains(&format!("OLD.{s} ")),
+                "lokale Spalte {s} im Schutz"
+            );
+        }
+    }
+
+    /// An einer Zeile vom Hub lässt sich eine lokale Spalte ändern, eine verteilte nicht.
+    #[tokio::test]
+    async fn lokale_spalte_ist_auch_vom_hub_schreibbar() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("PRAGMA foreign_keys = OFF")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO org_einstellungen (org_id, zeitzone) VALUES (1, 'UTC')")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO stammdaten_herkunft \
+             (kopplung_org_id, org_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (7, 1, 'org_einstellungen', '', '')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE org_einstellungen SET fremdebenen_lan_erlaubt = 1 WHERE org_id = 1")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let fehler =
+            sqlx::query("UPDATE org_einstellungen SET zeitzone = 'Europe/Berlin' WHERE org_id = 1")
+                .execute(&mut *conn)
+                .await
+                .unwrap_err();
+        assert!(
+            fehler.to_string().contains(super::super::SCHUTZ_NACHRICHT),
+            "{fehler}"
+        );
+        // Derselbe Wert in einer verteilten Spalte ist keine Änderung.
+        sqlx::query(
+            "UPDATE org_einstellungen SET zeitzone = 'UTC', geaendert_von = 3 WHERE org_id = 1",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
     }
 }

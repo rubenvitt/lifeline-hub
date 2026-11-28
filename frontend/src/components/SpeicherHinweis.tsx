@@ -83,6 +83,8 @@ interface SeitenHinweiseProps {
   rechteText?: string;
   /** Nur bei FEHLENDER Berechtigung. */
   rechteFehlt?: boolean;
+  /** Siehe {@link RechteHinweisProps.marke}: wenn nur ein Teil der Seite zu lesen ist. */
+  rechteMarke?: string;
   fehlerTitel?: string;
   /** Siehe {@link SpeicherFehlerProps.fallback}. */
   fehlerFallback?: string;
@@ -100,6 +102,7 @@ export function SeitenHinweise({
   fehler,
   rechteText,
   rechteFehlt = false,
+  rechteMarke,
   fehlerTitel,
   fehlerFallback,
 }: SeitenHinweiseProps) {
@@ -108,7 +111,7 @@ export function SeitenHinweise({
   if (!zeigtRecht && !zeigtFehler) return null;
   return (
     <Stapel abstand="sm">
-      {zeigtRecht && <RechteHinweis sichtbar text={rechteText} />}
+      {zeigtRecht && <RechteHinweis sichtbar text={rechteText} marke={rechteMarke} />}
       <SpeicherFehler fehler={fehler} titel={fehlerTitel} fallback={fehlerFallback} />
     </Stapel>
   );

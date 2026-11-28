@@ -1670,9 +1670,14 @@
           "is_abgelaufen",
           "angelegt_at",
           "geaendert_at",
-          "einsatz_freigebbar"
+          "einsatz_freigebbar",
+          "am_hub_erlaubt"
         ],
         "properties": {
+          "am_hub_erlaubt": {
+            "type": "boolean",
+            "description": "Der Zugang gilt auch, wenn sich die Instanz für die Org bei einem Hub meldet: ein reiner\nMeldungszugang (genau `meldungen:write`, LLH-2112). Die Seite gibt an einem gekoppelten\nELW nur für ihn „Neuer Code“ frei."
+          },
           "angelegt_at": {
             "type": "string"
           },
@@ -1820,12 +1825,19 @@
             "type": "boolean",
             "description": "Der Zugang liest diesen Einsatz."
           },
+          "gesperrt_grund": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gesetzt, wenn sich die Freigabe hier nicht einschalten lässt, mit dem Grund für das\nPaneel: ein reiner Meldungszugang an einem Spiegel (Vorschläge nimmt die führende Instanz\nan, LLH-2112). Eine bestehende Freigabe lässt sich trotzdem beenden."
+          },
           "name": {
             "type": "string"
           },
           "ruht": {
             "type": "boolean",
-            "description": "Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an:\ndie Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden."
+            "description": "Die Instanz meldet sich für die Org bei einem Hub und nimmt den Zugang deshalb nicht an (anders als einen reinen Meldungszugang):\ndie Freigabe ruht, bis die Kopplung endet, und lässt sich hier nur beenden."
           },
           "scopes": {
             "type": "array",
@@ -1861,11 +1873,18 @@
               "string",
               "null"
             ],
-            "description": "Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):\nAnlegen und neue Codes sind dann gesperrt."
+            "description": "Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet (design.md D10):\nAnlegen und neue Codes sind dann gesperrt, außer für reine Meldungszugänge\n(`nur_meldungen_hinweis`, `am_hub_erlaubt`)."
           },
           "instanz_fingerabdruck": {
             "type": "string",
             "description": "Fingerabdruck dieser Instanz, zum Abgleich am Fremdsystem."
+          },
+          "nur_meldungen_hinweis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zusammen mit `gesperrt_grund`: die Ausnahme davon. Ein Zugang, der nur „Meldungen\neinreichen“ trägt, lässt sich hier weiter anlegen und einlösen (LLH-2112)."
           },
           "zugaenge": {
             "type": "array",
@@ -14069,6 +14088,17 @@
             ],
             "format": "double"
           },
+          "maschinen_herkunft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MaschinenHerkunft",
+                "description": "Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112), wie an der\nMeldung. Fehlt bei jeder anderen und in alten Ständen."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meldung_absender": {
             "type": "string"
           },
@@ -15766,6 +15796,32 @@
           "lagged"
         ]
       },
+      "MaschinenHerkunft": {
+        "type": "object",
+        "description": "Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und\nName des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.",
+        "required": [
+          "adapter",
+          "kennung",
+          "signiert"
+        ],
+        "properties": {
+          "adapter": {
+            "type": "string"
+          },
+          "kennung": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signiert": {
+            "type": "boolean"
+          }
+        }
+      },
       "MassnahmeAnzeige": {
         "type": "object",
         "description": "Eine Maßnahme (1:1 zu `person_massnahme`); eine aufgehobene trägt `aufgehoben_at`.",
@@ -16311,6 +16367,17 @@
             ],
             "format": "double"
           },
+          "maschinen_herkunft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MaschinenHerkunft",
+                "description": "Herkunft einer aus einem Maschinenvorschlag übernommenen Meldung (LLH-2112): wer sie\ngeschickt hat. Fehlt bei jeder anderen Meldung; ändert sich nie."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meldeweg": {
             "$ref": "#/components/schemas/MeldeWeg"
           },
@@ -16415,7 +16482,8 @@
           "ungesehen",
           "bestaetigung_ueberfaellig",
           "sofort_offen",
-          "dringend_offen"
+          "dringend_offen",
+          "vorschlaege_offen"
         ],
         "properties": {
           "bestaetigung_ueberfaellig": {
@@ -16447,6 +16515,11 @@
           "ungesehen": {
             "type": "integer",
             "format": "int64"
+          },
+          "vorschlaege_offen": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offene, nicht abgelaufene Meldungsvorschläge maschineller Zugänge (`meldung_vorschlag`):\nnoch keine Meldungen, deshalb nicht in „offen“, aber sichtbar, damit sie nicht übersehen\nwerden. Die reine Zählregel kennt sie nicht (0); `meldung::repo::zaehlen` setzt sie."
           }
         }
       },
@@ -20783,6 +20856,66 @@
           }
         }
       },
+      "ReportSuggestion": {
+        "type": "object",
+        "description": "Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`).",
+        "required": [
+          "id",
+          "text",
+          "source",
+          "received_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Empfangszeitpunkt am Server (UTC)."
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sendezeitpunkt laut Fremdsystem (UTC), wenn es einen nannte."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReportSuggestionSource"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionSource": {
+        "type": "object",
+        "description": "Wer einen Vorschlag geschickt hat.",
+        "required": [
+          "adapter",
+          "sender_id",
+          "signed"
+        ],
+        "properties": {
+          "adapter": {
+            "type": "string"
+          },
+          "sender_id": {
+            "type": "string"
+          },
+          "sender_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "Das Fremdsystem meldet die Nachricht als signiert; der Server prüft das nicht."
+          }
+        }
+      },
       "RettungsmittelStand": {
         "type": "object",
         "description": "Stand eines für eine Person angeforderten Rettungsmittels (LLH-1573 design.md D4), gelesen aus\neinem `json_object` in `repo::SELECT_ALLE`. Nur, was Kopf, UHS und die Vorbelegung des\nVerbleibs brauchen (D6): Art, Status, Rufnamen der Zusage, Eintreffen, Einsatznummer.",
@@ -21700,7 +21833,8 @@
           "events:read",
           "alarmmeldungen:write",
           "positionen:write",
-          "rechner:use"
+          "rechner:use",
+          "meldungen:write"
         ]
       },
       "ShellInfo": {
