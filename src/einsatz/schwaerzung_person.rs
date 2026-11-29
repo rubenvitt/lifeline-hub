@@ -316,6 +316,10 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("funktion_text", Mit),
             ("extern_bezeichnung", Mit),
             ("snap_anzeige", Mit),
+            // Ablehnungsgrund und Rückmeldung der Person zu ihrer Zeile (LLH-2154) können sie
+            // selbst beschreiben („krank“, Ort, Begleitung).
+            ("ablehnungsgrund", Mit),
+            ("rueckmeldung", Mit),
         ],
     },
     // Einsatzleiter an der eigenen Führungsstelle (LFH-1199).
