@@ -274,3 +274,43 @@ pub async fn konto(i: &Instanz, name: &str) -> i64 {
     assert_eq!(s, StatusCode::CREATED, "{v}");
     v["id"].as_i64().unwrap()
 }
+
+/// Ein laufender Helfer am ELW mit Personenposition, wie die App sie schriebe (LLH-2162).
+pub async fn elw_helfer_mit_position(elw: &Instanz) -> i64 {
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let person = common::stammpersonal_disponieren(&elw.app, &elw.admin, e, "Erika M.").await;
+    let einheit = common::einheit_bilden(&elw.app, &elw.admin, e, "San-Trupp 2").await;
+    let benutzer: i64 = eine(
+        &elw.pool,
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, aktiv) \
+         VALUES (1, 'Erika', 'helfer-erika', 'x', 1) RETURNING id",
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+             erstellt_von, laeuft_ab_at, helfer_zustand, anzeigename, einheit_id, person_id, \
+             person_gewuenscht, ortungsgeraet) VALUES ({e}, {benutzer}, 'helfer', 'Erika', 1, \
+             '2099-01-01 00:00:00', 'aktiv', 'Erika', {einheit}, {person}, 1, 1)"
+        ),
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE einsatz_personal SET lat = 50.1, lon = 8.6, position_quelle = 'helfer', \
+             position_aktualisiert_at = datetime('now') WHERE id = {person}"
+        ),
+    )
+    .await;
+    person
+}
+
+pub async fn personen_lat(elw: &Instanz, person: i64) -> Option<f64> {
+    eine(
+        &elw.pool,
+        &format!("SELECT lat FROM einsatz_personal WHERE id = {person}"),
+    )
+    .await
+}
