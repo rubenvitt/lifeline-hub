@@ -44,8 +44,7 @@ import {
   istAktion,
   istEreignis,
   hasNamensziel,
-  fristText,
-  instanzText,
+  aenderungText,
   rollenText,
 } from './zugangsprotokollText';
 
@@ -167,8 +166,7 @@ const ANMELDE_KARTE: Kartenplan<AnmeldeEintrag, (typeof anmeldeSpalten)[number][
  */
 function AngabenAnzeige({ angaben }: { angaben: ZugangsAngaben }) {
   const rollen = rollenText(angaben);
-  if (angaben.angemeldet_at == null)
-    return <>{rollen ?? fristText(angaben) ?? instanzText(angaben) ?? leer}</>;
+  if (angaben.angemeldet_at == null) return <>{rollen ?? aenderungText(angaben) ?? leer}</>;
   return (
     <>
       {angaben.geraet ?? 'unbekanntes Gerät'}, angemeldet{' '}

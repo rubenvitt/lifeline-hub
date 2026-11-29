@@ -209,6 +209,16 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
   return teile.length > 0 ? teile.join(' · ') : undefined;
 }
 
+/**
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel und die Gegenstelle
+ * zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
+ * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
+ */
+export function aenderungText(a: ZugangsAngaben): string | undefined {
+  const teile = [fristText(a), instanzText(a)].filter((t): t is string => t != null);
+  return teile.length > 0 ? teile.join(' · ') : undefined;
+}
+
 export function istEreignis(wert: string | null): wert is AnmeldeEreignis {
   return wert != null && Object.prototype.hasOwnProperty.call(EREIGNIS_TEXT, wert);
 }
