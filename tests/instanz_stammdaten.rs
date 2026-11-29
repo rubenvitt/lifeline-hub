@@ -2062,6 +2062,100 @@ async fn uebernommene_ortungsschalter_stehen_am_elw_in_der_spur() {
     );
 }
 
+/// Ein laufender Helfer am ELW mit Personenposition, wie die App sie schriebe (LLH-2162).
+async fn elw_helfer_mit_position(elw: &Instanz) -> i64 {
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let person = common::stammpersonal_disponieren(&elw.app, &elw.admin, e, "Erika M.").await;
+    let einheit = common::einheit_bilden(&elw.app, &elw.admin, e, "San-Trupp 2").await;
+    let benutzer: i64 = eine(
+        &elw.pool,
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, aktiv) \
+         VALUES (1, 'Erika', 'helfer-erika', 'x', 1) RETURNING id",
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+             erstellt_von, laeuft_ab_at, helfer_zustand, anzeigename, einheit_id, person_id, \
+             person_gewuenscht, ortungsgeraet) VALUES ({e}, {benutzer}, 'helfer', 'Erika', 1, \
+             '2099-01-01 00:00:00', 'aktiv', 'Erika', {einheit}, {person}, 1, 1)"
+        ),
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE einsatz_personal SET lat = 50.1, lon = 8.6, position_quelle = 'helfer', \
+             position_aktualisiert_at = datetime('now') WHERE id = {person}"
+        ),
+    )
+    .await;
+    person
+}
+
+async fn personen_lat(elw: &Instanz, person: i64) -> Option<f64> {
+    eine(
+        &elw.pool,
+        &format!("SELECT lat FROM einsatz_personal WHERE id = {person}"),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn abgeschaltete_personenortung_am_hub_loescht_die_personen_am_elw() {
+    let (hub, elw) = gekoppelt().await;
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 1, ortung_personen = 1").await;
+    melden(&elw).await;
+    let person = elw_helfer_mit_position(&elw).await;
+
+    // Ein Abgleich ohne Wechsel der Ortung löscht nichts.
+    hub_org_einstellungen(&hub, "zeitzone = 'Europe/Berlin'").await;
+    melden(&elw).await;
+    assert_eq!(personen_lat(&elw, person).await, Some(50.1));
+
+    // „Auch Personen orten“ aus am Hub: nach dem nächsten Abgleich ist die Person weg, die
+    // Kopplung bleibt (Einheit und Fahrzeug werden weiter geortet).
+    hub_org_einstellungen(&hub, "ortung_personen = 0").await;
+    melden(&elw).await;
+    assert_eq!(personen_lat(&elw, person).await, None);
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM geraet_kopplung WHERE widerrufen_at IS NULL"
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn abgeschaltete_ortung_am_hub_loescht_die_personen_am_elw_auch() {
+    let (hub, elw) = gekoppelt().await;
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 1, ortung_personen = 1").await;
+    melden(&elw).await;
+    let person = elw_helfer_mit_position(&elw).await;
+
+    // „Ortung im Einsatz“ aus, „Auch Personen orten“ bleibt in der Spalte stehen: Personen
+    // gelten nur mit der Ortung, also endet auch die Personenortung.
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 0").await;
+    melden(&elw).await;
+    assert_eq!(personen_lat(&elw, person).await, None);
+}
+
+#[tokio::test]
+async fn ohne_vorherige_personenortung_loescht_der_abgleich_nichts() {
+    let (hub, elw) = gekoppelt().await;
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 1, ortung_personen = 0").await;
+    melden(&elw).await;
+    // Eine Position ohne Freigabe kann es regulär nicht geben; sie macht sichtbar, dass nur der
+    // Wechsel löscht, nicht schon ein ausgeschalteter Schalter.
+    let person = elw_helfer_mit_position(&elw).await;
+    hub_org_einstellungen(&hub, "ortung_im_einsatz = 0").await;
+    melden(&elw).await;
+    assert_eq!(personen_lat(&elw, person).await, Some(50.1));
+}
+
 #[tokio::test]
 async fn vom_hub_entfernte_einstellungen_leeren_die_frist_am_elw_mit_spur() {
     let (hub, elw) = gekoppelt().await;

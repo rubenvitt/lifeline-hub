@@ -942,10 +942,14 @@ async fn melden_einmal_mit(
     let mut nicht_gefuehrt_alle: Vec<(repo::OrgZeile, unterschrift::NichtGefuehrt)> = Vec::new();
     let mut einstellungen_wechsel: Vec<(repo::OrgZeile, org_einstellungen::SpurWechsel)> =
         Vec::new();
+    // `(einsatz_id, person_id)` der Helfer, deren Personenposition der Abgleich gelöscht hat
+    // (LLH-2162); live gemeldet nach dem Commit.
+    let mut personen_geloescht: Vec<(i64, i64)> = Vec::new();
     crate::write_retry!(pool, |conn| {
         abgelehnt_alle.clear();
         nicht_gefuehrt_alle.clear();
         einstellungen_wechsel.clear();
+        personen_geloescht.clear();
         vom_gegenueber_widerrufen.clear();
         stammdaten_geaendert.clear();
         sitzungen_beendet.clear();
@@ -1064,6 +1068,15 @@ async fn melden_einmal_mit(
             }
             if let Some(vorher) = einstellungen_vorher {
                 let nachher = org_einstellungen::laden_oder_default(&mut *conn, o.org_id).await?;
+                // Endet mit dieser Übernahme die Personenortung („Auch Personen orten“ oder
+                // „Ortung im Einsatz“ aus), verschwinden die Personen der laufenden Helfer wie am
+                // Hub in derselben Transaktion von der Karte (LLH-2162). Nur beim Wechsel: ein
+                // Abgleich, der den Schalter aus lässt, löscht nichts.
+                if vorher.ortung_freigabe().personen && !nachher.ortung_freigabe().personen {
+                    personen_geloescht.extend(
+                        crate::helfer::position::personen_der_org_loeschen(conn, o.org_id).await?,
+                    );
+                }
                 einstellungen_wechsel.extend(
                     org_einstellungen::spur_wechsel(
                         vorher.fristen(),
@@ -1157,6 +1170,13 @@ async fn melden_einmal_mit(
         }
         for org_id in &stammdaten_geaendert {
             live.publiziere_stammdaten(*org_id);
+        }
+        for (einsatz_id, person_id) in &personen_geloescht {
+            crate::ortung::publiziere_live(
+                live,
+                *einsatz_id,
+                crate::ortung::Ortungsziel::Person(*person_id),
+            );
         }
         live.melde_sitzung_ende(sitzungen_beendet);
     }

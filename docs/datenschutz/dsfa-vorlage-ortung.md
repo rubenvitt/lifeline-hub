@@ -65,7 +65,9 @@ Auf dem Gerät liegt die letzte Position nur im Speicher, nie in einer Datei.
 
 - **Personenposition:** bis zum Ende der Kopplung; beim Pausieren, Abmelden, Entfernen durch die
   Leitung, Ablauf der Kopplung (höchstens 72 Stunden nach der Bestätigung, spätestens mit dem
-  Einsatzende) und bei „Alle Helfer abmelden“ löscht der Server sie.
+  Einsatzende) und bei „Alle Helfer abmelden“ löscht der Server sie. Ebenso beim Abschalten von
+  „Auch Personen orten“ oder „Ortung im Einsatz“; ein Spiegel (etwa ein ELW), der die
+  Einstellungen vom Hub übernimmt, löscht sie mit dem nächsten Abgleich.
 - **Position an Einheit oder Fahrzeug:** bleibt als Lagestand erhalten, bis der Einsatz gelöscht
   wird (Aufbewahrung nach dem Kapitel Aufbewahrung der Anwenderdoku). Eine Handposition der
   Leitung ersetzt sie.
