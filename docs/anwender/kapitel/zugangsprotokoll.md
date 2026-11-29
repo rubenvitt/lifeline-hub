@@ -101,6 +101,11 @@ abgewiesene Aktion hinterlässt nichts.
   keine Frist galt oder die Frist geleert wurde. Ändert jemand zwei Fristen auf einmal, entstehen
   zwei Zeilen. Eine kürzere Skelett-Frist löscht im nächsten Lauf endgültig, siehe
   [Aufbewahrung](aufbewahrung.md).
+- **Fristen und Ortung vom Hub**: Bezieht der ELW seine Stammdaten vom Hub, übernimmt er dessen
+  Fristen und Ortungsschalter mit der nächsten Meldung. Jeder echte Wechsel steht dann auch am
+  ELW, mit derselben Aktion wie oben. Unter „Admin“ steht der Name des Hubs, „Detail“ nennt die
+  Tage, die Organisation dort und den Fingerabdruck des Hubs, etwa „3650 → 365 Tage · Org dort:
+  …“. Siehe [Instanzkopplung](instanzkopplung.md).
 - **„Zweitfaktor zurückgesetzt“**: steht in der Auswahl; die Oberfläche der Verwaltung bietet
   das Zurücksetzen derzeit nicht an.
 

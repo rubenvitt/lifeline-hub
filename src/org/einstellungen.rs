@@ -6,6 +6,7 @@
 //! `einsatz::einstellungen`.
 
 use super::aufbewahrung_kategorie::KategorieVorgabe;
+use crate::auth::admin_audit::{AdminAktion, ZugangsAngaben};
 use crate::error::AppError;
 use serde::Serialize;
 use sqlx::SqlitePool;
@@ -72,6 +73,89 @@ pub struct Fristen {
     pub aufbewahrung: Option<i64>,
     pub skelett: Option<i64>,
     pub nachbereitung: Option<i64>,
+}
+
+/// Ein Eintrag der Admin-Spur für einen echten Wechsel einer Frist oder eines Ortungsschalters
+/// (LLH-2120, LLH-2140). Wer ihn schreibt, entscheidet der Aufrufer: die Person am Formular oder,
+/// am Spiegel, die Gegenstelle, deren Stammdaten übernommen wurden (LLH-2161).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpurWechsel {
+    pub aktion: AdminAktion,
+    /// Schlüssel der Einstellung für [`crate::auth::admin_audit::Ziel::Org`].
+    pub ziel: &'static str,
+    /// Bei Fristen alter und neuer Wert (`tage_vorher`, `tage`); bei Schaltern keine, die Aktion
+    /// nennt die Richtung.
+    pub angaben: Option<ZugangsAngaben>,
+}
+
+/// Die Wechsel von Fristen und Ortungsschaltern zwischen dem Stand vorher und `nachher`, in fester
+/// Reihenfolge (Ortung, Personen, Aufbewahrung, Skelett, Nachbereitung). Ohne Wechsel leer. Geht
+/// die Ortung aus, während Personen geortet wurden, wechseln beide Schalter, also zwei Einträge.
+pub fn spur_wechsel(
+    fristen_vorher: Fristen,
+    ortung_vorher: OrtungFreigabe,
+    nachher: &OrgEinstellungen,
+) -> Vec<SpurWechsel> {
+    let ortung_neu = nachher.ortung_freigabe();
+    let schalter = [
+        (
+            ortung_vorher.im_einsatz,
+            ortung_neu.im_einsatz,
+            AdminAktion::OrtungEingeschaltet,
+            AdminAktion::OrtungAusgeschaltet,
+            "ortung",
+        ),
+        (
+            ortung_vorher.personen,
+            ortung_neu.personen,
+            AdminAktion::OrtungPersonenEingeschaltet,
+            AdminAktion::OrtungPersonenAusgeschaltet,
+            "ortung_personen",
+        ),
+    ];
+    let fristen_neu = nachher.fristen();
+    let fristen = [
+        (
+            fristen_vorher.aufbewahrung,
+            fristen_neu.aufbewahrung,
+            AdminAktion::AufbewahrungFristGeaendert,
+            "aufbewahrung_frist",
+        ),
+        (
+            fristen_vorher.skelett,
+            fristen_neu.skelett,
+            AdminAktion::SkelettFristGeaendert,
+            "skelett_frist",
+        ),
+        (
+            fristen_vorher.nachbereitung,
+            fristen_neu.nachbereitung,
+            AdminAktion::NachbereitungFristGeaendert,
+            "nachbereitung_frist",
+        ),
+    ];
+    let schalter = schalter
+        .into_iter()
+        .filter(|(alt, neu, ..)| alt != neu)
+        .map(|(_, neu, an, aus, ziel)| SpurWechsel {
+            aktion: if neu { an } else { aus },
+            ziel,
+            angaben: None,
+        });
+    let fristen =
+        fristen
+            .into_iter()
+            .filter(|(alt, neu, ..)| alt != neu)
+            .map(|(alt, neu, aktion, ziel)| SpurWechsel {
+                aktion,
+                ziel,
+                angaben: Some(ZugangsAngaben {
+                    tage_vorher: alt,
+                    tage: neu,
+                    ..ZugangsAngaben::default()
+                }),
+            });
+    schalter.chain(fristen).collect()
 }
 
 /// Liest die Ortungs-Freigabe der Organisation; ohne Zeile ist beides aus.
@@ -755,5 +839,44 @@ mod tests {
             (g.einstellungen.fristen().skelett, g.fristen_vorher.skelett),
             (Some(365), Some(3650))
         );
+    }
+
+    #[test]
+    fn spur_wechsel_nennt_nur_echte_wechsel_in_fester_reihenfolge() {
+        let mut vorher = OrgEinstellungen::leer(1);
+        vorher.ortung_im_einsatz = 1;
+        vorher.ortung_personen = 1;
+        vorher.skelett_dauer_tage = Some(3650);
+        vorher.nachbereitung_tage = Some(30);
+        let mut nachher = vorher.clone();
+        assert_eq!(
+            spur_wechsel(vorher.fristen(), vorher.ortung_freigabe(), &nachher),
+            vec![]
+        );
+        // Ortung aus nimmt die Personen mit; Skelett verkürzt, Nachbereitung geleert.
+        nachher.ortung_im_einsatz = 0;
+        nachher.skelett_dauer_tage = Some(365);
+        nachher.nachbereitung_tage = None;
+        let w = spur_wechsel(vorher.fristen(), vorher.ortung_freigabe(), &nachher);
+        let aktionen: Vec<_> = w.iter().map(|w| (w.aktion, w.ziel)).collect();
+        assert_eq!(
+            aktionen,
+            vec![
+                (AdminAktion::OrtungAusgeschaltet, "ortung"),
+                (AdminAktion::OrtungPersonenAusgeschaltet, "ortung_personen"),
+                (AdminAktion::SkelettFristGeaendert, "skelett_frist"),
+                (
+                    AdminAktion::NachbereitungFristGeaendert,
+                    "nachbereitung_frist"
+                ),
+            ]
+        );
+        assert_eq!(w[0].angaben, None);
+        let tage = |i: usize| {
+            let a = w[i].angaben.as_ref().unwrap();
+            (a.tage_vorher, a.tage)
+        };
+        assert_eq!(tage(2), (Some(3650), Some(365)));
+        assert_eq!(tage(3), (Some(30), None));
     }
 }
