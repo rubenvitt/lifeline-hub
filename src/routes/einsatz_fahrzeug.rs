@@ -316,6 +316,128 @@ pub struct DispoErwartet {
     pub opta: Option<Option<String>>,
 }
 
+/// Der Statuswechsel eines Fahrzeugs in der Transaktion, nachdem `update_tx` geschrieben hat:
+/// Zeitachse der Einheit (LFH-552), das gemerkte Ereignis für „Rückgängig“ (D8) und der
+/// System-ETB. Ohne Wechsel nichts. Geteilt von [`update`] und [`status_setzen_intern`].
+#[allow(clippy::too_many_arguments)]
+async fn status_wechsel_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    ef_id: i64,
+    startwert: i64,
+    jetzt: &str,
+    vorher: &EinsatzFahrzeugAnzeige,
+    nachher: &EinsatzFahrzeugAnzeige,
+) -> Result<(crate::zeitachse::repo::Beruehrt, Option<i64>), AppError> {
+    let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
+    let mut etb_id = None;
+    if vorher.status_id != nachher.status_id {
+        // LFH-552: ein markierter Status wirkt über die Einheit des Fahrzeugs auf deren
+        // Zeitachse (erstes Fahrzeug bzw. alle für die Entlassung) und per Fan-out auf die
+        // ihrer Personen; deren Leser erreicht nach dem Commit `personal`.
+        if let Some(sid) = nachher.status_id {
+            if let Some((_, id, b)) = crate::zeitachse::repo::aus_fahrzeugstatus_tx(
+                conn,
+                einsatz_id,
+                benutzer_id,
+                ef_id,
+                sid,
+                jetzt,
+            )
+            .await?
+            {
+                beruehrt = b;
+                // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
+                disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id).await?;
+            }
+        }
+        etb_id = Some(
+            crate::etb::system_audit_tx(
+                conn,
+                einsatz_id,
+                benutzer_id,
+                startwert,
+                &crate::fahrzeug::etb_text_status_wechsel(
+                    &nachher.funkrufname,
+                    vorher.status_label.as_deref(),
+                    nachher.status_label.as_deref(),
+                ),
+            )
+            .await?,
+        );
+    }
+    Ok((beruehrt, etb_id))
+}
+
+/// Setzt den Status eines Fahrzeugs ohne weitere Angaben, mit allem, was [`update`] bei einem
+/// Wechsel tut (ETB, Zeitachse, Live-Meldungen, „wieder verfügbar“). Für die Statusfolge der
+/// Helfer-App (LLH-2154, `helfer::status_folgt`); ein entlassenes Fahrzeug → 409 wie dort.
+/// Liefert, ob sich der Status geändert hat.
+pub(crate) async fn status_setzen_intern(
+    state: &AppState,
+    einsatz_id: i64,
+    ef_id: i64,
+    status_id: i64,
+    benutzer_id: i64,
+) -> Result<bool, AppError> {
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let jetzt = crate::zeit::jetzt();
+    let keine = crate::feld_cas::ExpectedValues::new();
+    let (vorher, nachher, beruehrt, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
+        let patch = FahrzeugPatch {
+            status_id: Some(status_id),
+            gesetzt_von: Some(benutzer_id),
+            bemerkung: None,
+            funkrufname: None,
+            fahrzeugtyp: None,
+            kennzeichen: None,
+            traegerorganisation: None,
+            opta: None,
+        };
+        disposition_repo::update_tx(conn, einsatz_id, ef_id, patch, &keine).await?;
+        let nachher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
+        let (beruehrt, etb_id) = status_wechsel_tx(
+            conn,
+            einsatz_id,
+            benutzer_id,
+            ef_id,
+            startwert,
+            &jetzt,
+            &vorher,
+            &nachher,
+        )
+        .await?;
+        Ok((vorher, nachher, beruehrt, etb_id))
+    })?;
+    if vorher.status_id == nachher.status_id {
+        return Ok(false);
+    }
+    if let Some(etb_id) = etb_id {
+        state.live.publiziere(einsatz_id, etb_id);
+    }
+    sse_fahrzeug(state, einsatz_id, ef_id);
+    if let Some(einheit_id) = nachher.einheit_id {
+        super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
+    }
+    for ep_id in &beruehrt.personen {
+        sse_personal(state, einsatz_id, *ep_id);
+    }
+    super::abloesung::publish_kopplung(state, einsatz_id, &beruehrt.abloesung, &beruehrt.hinweise)
+        .await;
+    if StatusKategorie::wird_wieder_verfuegbar(vorher.status_kategorie, nachher.status_kategorie) {
+        wieder_verfuegbar_melden(
+            state,
+            einsatz_id,
+            Bezug::neu(BenachrichtigungBezugTyp::Fahrzeug, ef_id),
+            benutzer_id,
+        )
+        .await;
+    }
+    Ok(true)
+}
+
 /// PATCH /api/incidents/{id}/vehicles/{ef_id} — Status, Bemerkung und bei Ad-hoc-Fahrzeugen
 /// Funkrufname, Typ, Kennzeichen, Träger und OPTA (LLH-1073). Ein Statuswechsel schreibt einen
 /// ETB-Eintrag, geänderte Angaben zusammen einen weiteren; die Bemerkung keinen. Reihenfolge:
@@ -435,43 +557,18 @@ pub async fn update(
             let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
             disposition_repo::update_tx(conn, einsatz_id, ef_id, patch, &altwerte).await?;
             let nachher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ef_id, true).await?;
-            let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
-            if vorher.status_id != nachher.status_id {
-                // LFH-552: ein markierter Status wirkt über die Einheit des Fahrzeugs auf deren
-                // Zeitachse (erstes Fahrzeug bzw. alle für die Entlassung) und per Fan-out auf die
-                // ihrer Personen; deren Leser erreicht nach dem Commit `personal`.
-                if let Some(sid) = nachher.status_id {
-                    if let Some((_, id, b)) = crate::zeitachse::repo::aus_fahrzeugstatus_tx(
-                        conn,
-                        einsatz_id,
-                        ctx.benutzer.id,
-                        ef_id,
-                        sid,
-                        &jetzt,
-                    )
-                    .await?
-                    {
-                        beruehrt = b;
-                        // Für „Rückgängig“: der Server merkt sich das Ereignis (D8).
-                        disposition_repo::merke_status_ereignis_tx(conn, einsatz_id, ef_id, id)
-                            .await?;
-                    }
-                }
-                etb_ids.push(
-                    crate::etb::system_audit_tx(
-                        conn,
-                        einsatz_id,
-                        ctx.benutzer.id,
-                        startwert,
-                        &crate::fahrzeug::etb_text_status_wechsel(
-                            &nachher.funkrufname,
-                            vorher.status_label.as_deref(),
-                            nachher.status_label.as_deref(),
-                        ),
-                    )
-                    .await?,
-                );
-            }
+            let (beruehrt, status_etb) = status_wechsel_tx(
+                conn,
+                einsatz_id,
+                ctx.benutzer.id,
+                ef_id,
+                startwert,
+                &jetzt,
+                &vorher,
+                &nachher,
+            )
+            .await?;
+            etb_ids.extend(status_etb);
             // LLH-1073, design.md D1: ein Eintrag für alle geänderten Ad-hoc-Angaben.
             let angaben_text = crate::fahrzeug::etb_text_angaben(&vorher, &nachher);
             let mut traegt_fuehrungsstelle = false;

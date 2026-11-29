@@ -69,8 +69,20 @@ class Serververbindung(val server: ServerAdresse, cookie: String?, private val k
 
     fun auftraege(): Rueckmeldung = anfrage("GET", "api/devices/me/tasks")
 
+    /** Älterer Weg „Übernommen“; die App bietet ihn nicht mehr an (LLH-2154), der Server behält ihn. */
     fun quittiere(auftragId: Long, empfaengerId: Long): Rueckmeldung =
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/acknowledge")
+
+    // Zeilenschritte (LLH-2154): Antwort ist der Auftrag (`HelperTask`).
+
+    fun annehmen(auftragId: Long, empfaengerId: Long): Rueckmeldung =
+        anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/accept")
+
+    fun ablehnen(auftragId: Long, empfaengerId: Long, grund: String?): Rueckmeldung =
+        anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/decline", Wire.ablehnung(grund))
+
+    fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung =
+        anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/complete", Wire.erledigung(rueckmeldung))
 
     /** Die gerade offene Live-Verbindung; [trenneLive] bricht ein blockiertes Lesen ab. */
     @Volatile

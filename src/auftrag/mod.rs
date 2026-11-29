@@ -7,6 +7,7 @@ pub mod eingabe;
 pub mod etb_text;
 pub mod quittung;
 pub mod repo;
+pub mod zeile;
 
 pub use eingabe::{
     validate_berichtigung, validate_neuer_auftrag, AuftragPatch, EmpfaengerEingabeReq,
@@ -281,6 +282,13 @@ pub struct AuftragEmpfaengerAnzeige {
     /// Anzeigename der Helfer-Kopplung, deren Gerätekonto quittiert hat (ADR-0111).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quittiert_von_helfer: Option<String>,
+    /// Zeilenstand aus der Helfer-App (LLH-2154): angenommen, abgelehnt mit Grund, erledigt mit
+    /// Rückmeldung.
+    pub angenommen_at: Option<String>,
+    pub abgelehnt_at: Option<String>,
+    pub ablehnungsgrund: Option<String>,
+    pub erledigt_at: Option<String>,
+    pub rueckmeldung: Option<String>,
 }
 
 /// Kennzahlen des Auftragsboards (LFH-1071, `GET …/tasks/metrics`): „Offen (n)“ und

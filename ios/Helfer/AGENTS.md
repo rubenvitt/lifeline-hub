@@ -31,9 +31,12 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `ios/HelferUITests` (Startargument `-HelferTestzustand <seite>`, ohne Netz und Ablage).
 - **Aufträge (Stufe 2, ADR-0111):** Push nur über das Relais an das Ziel `LifelineHelfer`
   (`aps-environment`), entschlüsselt im Mitteilungsdienst `ios/Helfer/Dienst`
-  (`dev.rubeen.lifeline.helfer.dienst`). Ordnung der Liste, Quittungsstand, Nutzlast und
-  „Mitteilung ja/nein“ entscheidet `HelferKern` (`Auftraege`, `PagerNutzlast`) mit den Fällen
-  `src-tauri/faelle/helfer-auftrag.json`. Pager (LLH-2157): Ton `Helfer/App/Pagerton.caf` (nur aus
+  (`dev.rubeen.lifeline.helfer.dienst`). Ordnung der Liste, Stand und Knöpfe der eigenen Zeile
+  (LLH-2154: Annehmen mit einem Tipp, Ablehnen und Erledigt mit Rückfrage; `Schrittstand`,
+  `Zeilenschritt`, `Zeilenlage`), Angaben der Detailseite, Nutzlast und „Mitteilung ja/nein“
+  entscheidet `HelferKern` (`Auftraege`, `AuftragAnzeige`, `PagerNutzlast`) mit den Fällen
+  `src-tauri/faelle/helfer-auftrag.json`. Die ältere Quittung (`…/acknowledge`) bietet die App
+  nicht mehr an. Pager (LLH-2157): Ton `Helfer/App/Pagerton.caf` (nur aus
   `scripts/helfer/pagerton.sh`), Erinnerungen schickt der Server (`w` im Klartext → „Erinnerung · “). Keine eigene Live-Verbindung: offen lädt die App bei
   Push und beim Öffnen neu. Aufträge nie auf die Platte. Mitteilungen abgelehnt → Hinweis in
   „Angemeldet“.

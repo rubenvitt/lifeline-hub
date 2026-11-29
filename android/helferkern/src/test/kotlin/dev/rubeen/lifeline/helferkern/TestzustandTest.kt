@@ -25,8 +25,8 @@ class TestzustandTest {
         assertEquals(
             listOf(
                 "start", "anmelden", "wartet", "angemeldet", "pausiert", "ruht", "beendet",
-                "auftraege", "mitteilungen-aus", "auftrag-offen", "auftrag-uebernommen", "auftrag-aufgehoben",
-                "quittung-fehler",
+                "auftraege", "mitteilungen-aus", "auftrag-offen", "auftrag-angenommen", "auftrag-ablehnen",
+                "auftrag-erledigen", "auftrag-abgelehnt", "auftrag-erledigt", "auftrag-aufgehoben", "schritt-fehler",
             ),
             Testzustand.entries.map { it.wert },
         )

@@ -124,6 +124,33 @@ pub async fn quittiert(
     .await;
 }
 
+/// Eine Empfänger-Zeile hat den Auftrag abgelehnt (Helfer-App, LLH-2154): der Auftraggeber
+/// bekommt „Auftrag abgelehnt“. Bezug ist die Zeile wie bei der Quittung.
+pub async fn abgelehnt(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    empfaenger_zeile_id: i64,
+    auftraggeber_id: i64,
+    ausloeser_id: i64,
+) {
+    melden(
+        pool,
+        live,
+        Anlass::neu(
+            einsatz_id,
+            BenachrichtigungArt::AuftragAbgelehnt,
+            Bezug::neu(
+                BenachrichtigungBezugTyp::AuftragEmpfaenger,
+                empfaenger_zeile_id,
+            ),
+        )
+        .von(ausloeser_id)
+        .an(Adressat::Nutzer(auftraggeber_id)),
+    )
+    .await;
+}
+
 /// Ein Empfänger hat den Auftrag erledigt gemeldet (Vollzug): der Auftraggeber bekommt „Auftrag
 /// erledigt“.
 pub async fn erledigt(

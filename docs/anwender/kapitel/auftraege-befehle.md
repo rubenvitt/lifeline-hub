@@ -65,7 +65,8 @@ Priorität und Richtung stehen.
 3. Im Auftrag unter „Empfänger“ steht neben „Quittung offen:“ jeder Empfänger, der noch nicht
    quittiert hat. „Quittieren“ wählen und die Rückfrage „Empfang/Kenntnis quittieren?“ mit
    „Empfang quittieren“ bestätigen. Ging der Auftrag an Helfer-Apps, steht am Empfänger „an 2
-   Helfer-Apps gesendet“, nach der Übernahme in der App „quittiert von … (Helfer-App)“ (siehe
+   Helfer-Apps gesendet“, nach der Annahme in der App „quittiert von … (Helfer-App)“ mit dem Stand
+   „angenommen“, „abgelehnt“ oder „erledigt“ (siehe
    [Helfer anmelden](helfer-anmelden.md)).
 4. Hat ein Empfänger mit der Arbeit begonnen, „Bearbeitung beginnen“ wählen. Ein Hinweis bietet
    sechs Sekunden lang „Rückgängig“.

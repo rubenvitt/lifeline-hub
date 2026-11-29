@@ -203,6 +203,7 @@ const LADER: Partial<Record<BenachrichtigungArt, Lader>> = {
   auftrag_erteilt: auftrag,
   auftrag_quittiert: auftrag,
   auftrag_erledigt: auftrag,
+  auftrag_abgelehnt: auftrag,
   auftrag_ueberfaellig: auftrag,
   befehl,
   lagebericht,

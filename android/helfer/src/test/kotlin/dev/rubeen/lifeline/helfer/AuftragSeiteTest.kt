@@ -1,75 +1,176 @@
 package dev.rubeen.lifeline.helfer
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import dev.rubeen.lifeline.helfer.seiten.AuftragSeite
 import dev.rubeen.lifeline.helfer.ui.HelferThema
 import dev.rubeen.lifeline.helferkern.Auftraege
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.helferkern.Zeilenschritt
+import dev.rubeen.lifeline.helferkern.Zeilenstand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Detail eines Auftrags (ADR-0111, Entwurf „Oberfläche der App“): Übernommen, Quittung, aufgehoben. */
+/**
+ * Detail eines Auftrags (ADR-0111, LLH-2154): Annehmen und Ablehnen, dann Erledigt, die Rückfragen,
+ * der Stand danach, alle Angaben, aufgehoben.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AuftragSeiteTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun zeige(testzustand: Testzustand): HelferModell {
+    private fun zeige(testzustand: Testzustand, auftrag: Long? = null): HelferModell {
         val modell = HelferModell.start(testzustand) { error("keine Dienste im Test") }
-        val auftrag = modell.auftraege.first { it.id == modell.offenerAuftrag }
+        if (auftrag != null) modell.zeigeAuftrag(auftrag)
         compose.setContent {
-            HelferThema { AuftragSeite(modell, modell.auftraege.firstOrNull { it.id == auftrag.id } ?: auftrag) }
+            HelferThema {
+                val auftrag = modell.auftraege.first { it.id == modell.offenerAuftrag }
+                AuftragSeite(modell, auftrag)
+            }
         }
         return modell
     }
 
-    @Test
-    fun `je eigene offene Zeile ein Knopf Uebernommen, danach die Uhrzeit`() {
-        val modell = zeige(Testzustand.AUFTRAG_OFFEN)
-        compose.onNodeWithTag("uebernehmen-${Beispiel.OFFEN_PERSON}").assertExists()
-        compose.onNodeWithTag("uebernehmen-${Beispiel.OFFEN_EINHEIT}").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("uebernehmen-${Beispiel.OFFEN_EINHEIT}").assertDoesNotExist()
-        // Die Zeile an die Person bleibt offen, bis sie selbst übernommen ist.
-        compose.onNodeWithTag("uebernehmen-${Beispiel.OFFEN_PERSON}").assertExists()
-        val a = modell.auftraege.first { it.id == Beispiel.OFFEN }
-        val einheit = a.recipients.first { it.id == Beispiel.OFFEN_EINHEIT }
-        assertTrue(Auftraege.isEigeneQuittung(einheit, modell.anzeigename))
-        val text = Auftraege.quittungstext(Auftraege.stand(a, einheit), modell.anzeigename, java.time.ZoneId.systemDefault())
-        assertEquals(true, text?.startsWith("Übernommen um "))
+    private fun HelferModell.stand(auftrag: Long, zeile: Long): Zeilenstand {
+        val a = auftraege.first { it.id == auftrag }
+        return Auftraege.zeilenstand(a, a.recipients.first { it.id == zeile })
     }
 
     @Test
-    fun `war ein anderer schneller, steht sein Name`() {
-        zeige(Testzustand.AUFTRAG_UEBERNOMMEN)
-        compose.onNodeWithTag("uebernehmen-110").assertDoesNotExist()
-        compose.onNodeWithText("Übernommen von Lisa K.", substring = true, useUnmergedTree = true).assertExists()
+    fun `ein neuer Auftrag hat Annehmen und Ablehnen, Annehmen geht mit einem Tipp`() {
+        val modell = zeige(Testzustand.AUFTRAG_OFFEN)
+        compose.onNodeWithTag("ablehnen-${Beispiel.OFFEN_EINHEIT}").assertExists()
+        compose.onNodeWithTag("annehmen-${Beispiel.OFFEN_EINHEIT}").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(Zeilenstand.ANGENOMMEN, modell.stand(Beispiel.OFFEN, Beispiel.OFFEN_EINHEIT))
+        assertNull(modell.rueckfrage)
+        compose.onNodeWithTag("annehmen-${Beispiel.OFFEN_EINHEIT}").assertDoesNotExist()
+        compose.onNodeWithTag("ablehnen-${Beispiel.OFFEN_EINHEIT}").assertDoesNotExist()
+        compose.onNodeWithTag("erledigt-${Beispiel.OFFEN_EINHEIT}").assertExists()
+        compose.onNodeWithText("Angenommen · ", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `Ablehnen fragt mit Grund, Abbrechen sendet nichts`() {
+        val modell = zeige(Testzustand.AUFTRAG_OFFEN)
+        compose.onNodeWithTag("ablehnen-${Beispiel.OFFEN_EINHEIT}").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(Zeilenschritt.ABLEHNEN, modell.rueckfrage?.schritt)
+        compose.onNodeWithText("Auftrag ablehnen?").assertExists()
+        compose.onNodeWithText("Grund", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("rueckfrage-abbrechen").performClick()
+        compose.waitForIdle()
+        assertNull(modell.rueckfrage)
+        assertEquals(Zeilenstand.NEU, modell.stand(Beispiel.OFFEN, Beispiel.OFFEN_EINHEIT))
+    }
+
+    @Test
+    fun `Ablehnen mit Grund zeigt danach Stand und Grund, ohne Knopf`() {
+        val modell = zeige(Testzustand.AUFTRAG_OFFEN)
+        compose.onNodeWithTag("ablehnen-${Beispiel.OFFEN_EINHEIT}").performScrollTo().performClick()
+        compose.onNodeWithTag("rueckfrage-feld").performTextInput("Kein Material")
+        compose.onNodeWithTag("rueckfrage-bestaetigen").performClick()
+        compose.waitForIdle()
+        assertEquals(Zeilenstand.ABGELEHNT, modell.stand(Beispiel.OFFEN, Beispiel.OFFEN_EINHEIT))
+        compose.onNodeWithTag("grund-${Beispiel.OFFEN_EINHEIT}", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Kein Material", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Abgelehnt · ", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("annehmen-${Beispiel.OFFEN_EINHEIT}").assertDoesNotExist()
+    }
+
+    @Test
+    fun `der Grund ist hoechstens 500 Zeichen lang`() {
+        val modell = zeige(Testzustand.AUFTRAG_ABLEHNEN)
+        modell.aendereRueckfrage("x".repeat(600))
+        assertEquals(Auftraege.GRUND_MAX, modell.rueckfrageText.length)
+    }
+
+    @Test
+    fun `ein angenommener Auftrag hat nur Erledigt, das mit Rueckmeldung fragt`() {
+        val modell = zeige(Testzustand.AUFTRAG_ANGENOMMEN)
+        compose.onNodeWithTag("annehmen-${Beispiel.ANGENOMMEN_EINHEIT}").assertDoesNotExist()
+        compose.onNodeWithTag("ablehnen-${Beispiel.ANGENOMMEN_EINHEIT}").assertDoesNotExist()
+        compose.onNodeWithTag("erledigt-${Beispiel.ANGENOMMEN_EINHEIT}").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Auftrag erledigt?").assertExists()
+        compose.onNodeWithText("Rückmeldung", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("rueckfrage-bestaetigen").performClick()
+        compose.waitForIdle()
+        assertEquals(Zeilenstand.ERLEDIGT, modell.stand(Beispiel.ANGENOMMEN, Beispiel.ANGENOMMEN_EINHEIT))
+        compose.onNodeWithTag("erledigt-${Beispiel.ANGENOMMEN_EINHEIT}").assertDoesNotExist()
+        compose.onNodeWithText("Erledigt · ", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `ein erledigter Auftrag zeigt nur den Stand`() {
+        zeige(Testzustand.AUFTRAG_ERLEDIGT)
+        compose.onNodeWithText("Erledigt · ", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("erledigt-80").assertDoesNotExist()
+        compose.onNodeWithTag("annehmen-80").assertDoesNotExist()
+    }
+
+    @Test
+    fun `je eigene Zeile eigene Knoepfe`() {
+        val modell = zeige(Testzustand.AUFTRAEGE, auftrag = Beispiel.ZWEI_ZEILEN)
+        compose.onNodeWithTag("annehmen-${Beispiel.ZWEI_ZEILEN_EINHEIT}").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("erledigt-${Beispiel.ZWEI_ZEILEN_EINHEIT}").assertExists()
+        // Die Zeile an die Person bleibt neu, bis sie selbst angenommen ist.
+        compose.onNodeWithTag("annehmen-${Beispiel.ZWEI_ZEILEN_PERSON}").assertExists()
+        assertEquals(Zeilenstand.NEU, modell.stand(Beispiel.ZWEI_ZEILEN, Beispiel.ZWEI_ZEILEN_PERSON))
+    }
+
+    @Test
+    fun `das Detail zeigt alle Angaben in fester Reihenfolge`() {
+        zeige(Testzustand.AUFTRAG_OFFEN)
+        for (art in listOf("lage", "absicht", "ort", "weg", "zeit", "mittel", "verbindung", "sicherheit", "frist", "erteilt", "prioritaet")) {
+            compose.onNodeWithTag("angabe-$art").assertExists()
+        }
+        compose.onNodeWithText("Funk Kanal 34, Rufname Abschnitt Nord", useUnmergedTree = true).assertExists()
+        // Der Auftrag steht als Titel oben, nicht noch einmal als Angabe.
+        compose.onNodeWithTag("angabe-auftrag").assertDoesNotExist()
+    }
+
+    @Test
+    fun `leere Angaben fehlen`() {
+        zeige(Testzustand.AUFTRAG_ANGENOMMEN)
+        compose.onNodeWithTag("angabe-ort").assertExists()
+        compose.onNodeWithTag("angabe-lage").assertDoesNotExist()
+        compose.onNodeWithTag("angabe-sicherheit").assertDoesNotExist()
     }
 
     @Test
     fun `ein aufgehobener Auftrag hat keinen Knopf`() {
         zeige(Testzustand.AUFTRAG_AUFGEHOBEN)
         compose.onNodeWithTag("aufgehoben").assertExists()
-        compose.onNodeWithTag("uebernehmen-90").assertDoesNotExist()
+        compose.onNodeWithTag("annehmen-90").assertDoesNotExist()
+        compose.onNodeWithTag("ablehnen-90").assertDoesNotExist()
     }
 
     @Test
-    fun `eine gescheiterte Quittung bittet um Funk`() {
-        zeige(Testzustand.QUITTUNG_FEHLER)
+    fun `ein gescheiterter Schritt bittet um Funk`() {
+        zeige(Testzustand.SCHRITT_FEHLER)
         compose.onNodeWithTag("quittung-fehler", useUnmergedTree = true).assertExists()
         compose.onNodeWithText(Auftraege.QUITTUNG_FEHLGESCHLAGEN, useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("uebernehmen-${Beispiel.OFFEN_EINHEIT}").assertExists()
+        compose.onNodeWithTag("annehmen-${Beispiel.OFFEN_EINHEIT}").assertIsEnabled()
+    }
+
+    @Test
+    fun `mit Netz gehen die Knoepfe`() {
+        val modell = zeige(Testzustand.AUFTRAG_OFFEN)
+        compose.onNodeWithTag("ablehnen-${Beispiel.OFFEN_EINHEIT}").assertIsEnabled()
     }
 
     @Test

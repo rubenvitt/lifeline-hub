@@ -31,6 +31,7 @@ import dev.rubeen.lifeline.helferkern.Rolle
 import dev.rubeen.lifeline.helferkern.Ruhegrund
 import dev.rubeen.lifeline.helferkern.Testzustand
 import dev.rubeen.lifeline.helferkern.Wire
+import dev.rubeen.lifeline.helferkern.Zeilenschritt
 import dev.rubeen.lifeline.helferkern.ZielOption
 import dev.rubeen.lifeline.helferkern.Zielliste
 import dev.rubeen.lifeline.helferkern.Zustand
@@ -120,12 +121,23 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     var offenerAuftrag: Long? by mutableStateOf(null)
         private set
 
-    /** Empfängerzeilen, deren Quittung nicht ankam („Bitte über Funk bestätigen“). */
-    var quittungFehlgeschlagen: Set<Long> by mutableStateOf(emptySet())
+    /**
+     * Empfängerzeilen, deren letzter Schritt nicht ankam, mit dem Text darunter („Bitte über Funk
+     * bestätigen“ ohne Netz, sonst die Meldung des Servers).
+     */
+    var schrittFehler: Map<Long, String> by mutableStateOf(emptyMap())
         private set
 
-    /** Die Empfängerzeile, deren Quittung gerade läuft. */
-    var quittiertGerade: Long? by mutableStateOf(null)
+    /** Die Empfängerzeile, deren Schritt gerade läuft. */
+    var sendetGerade: Long? by mutableStateOf(null)
+        private set
+
+    /** Die offene Rückfrage vor Ablehnen oder Erledigt; `null` ohne. */
+    var rueckfrage: OffeneRueckfrage? by mutableStateOf(null)
+        private set
+
+    /** Eingabe der offenen Rückfrage (Grund oder Rückmeldung). */
+    var rueckfrageText by mutableStateOf("")
         private set
     var ortungVerweigert by mutableStateOf(false)
         private set
@@ -663,7 +675,9 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         Auftragsstand.vergessen()
         auftraege = emptyList()
         offenerAuftrag = null
-        quittungFehlgeschlagen = emptySet()
+        schrittFehler = emptyMap()
+        rueckfrage = null
+        rueckfrageText = ""
     }
 
     // Aufträge
@@ -688,46 +702,85 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         if (id != null) dienste?.entferneMitteilung(id)
     }
 
-    /** Die Zeile, deren Stand die Liste zeigt: die erste offene, sonst die erste. */
-    fun eigeneZeile(a: HelperTask): HelperTaskRecipient? =
-        a.recipients.firstOrNull { !it.isQuittiert } ?: a.recipients.firstOrNull()
+    /**
+     * Ein Knopf an einer eigenen Zeile ([zeile], je Zeile eigene Knöpfe, Entscheidung 5): Annehmen
+     * sendet sofort, Ablehnen und Erledigt fragen erst ([Auftraege.rueckfrage]).
+     */
+    fun waehle(a: HelperTask, zeile: HelperTaskRecipient, schritt: Zeilenschritt) {
+        if (schritt !in Auftraege.knoepfe(a, zeile) || a.recipients.none { it.id == zeile.id }) return
+        if (Auftraege.rueckfrage(schritt) == null) {
+            sende(a, zeile, schritt, null)
+        } else {
+            rueckfrage = OffeneRueckfrage(a.id, zeile.id, schritt)
+            rueckfrageText = ""
+        }
+    }
+
+    /** Neue Eingabe der Rückfrage, höchstens so lang wie erlaubt. */
+    fun aendereRueckfrage(text: String) {
+        val laengste = rueckfrage?.let { Auftraege.rueckfrage(it.schritt)?.laengste } ?: return
+        rueckfrageText = text.take(laengste)
+    }
+
+    /** „Abbrechen“ der Rückfrage: nichts wird gesendet. */
+    fun verwerfeRueckfrage() {
+        rueckfrage = null
+        rueckfrageText = ""
+    }
+
+    /** Bestätigt die Rückfrage und sendet den Schritt mit der Eingabe. */
+    fun bestaetigeRueckfrage() {
+        val frage = rueckfrage ?: return
+        val text = rueckfrageText
+        verwerfeRueckfrage()
+        val a = auftraege.firstOrNull { it.id == frage.auftragId } ?: return
+        val zeile = a.recipients.firstOrNull { it.id == frage.zeileId } ?: return
+        if (frage.schritt !in Auftraege.knoepfe(a, zeile)) return
+        sende(a, zeile, frage.schritt, text)
+    }
 
     /**
-     * „Übernommen“ an einer eigenen Zeile ([zeile]; je offene Zeile ein Knopf wie in der iOS-App):
-     * quittiert sie über denselben Weg wie die Einheitenansicht (ADR-0111). Scheitert es (ohne
-     * Netz, Serverfehler), zeigt die Zeile „Bitte über Funk bestätigen“; ein aufgehobener oder
-     * fremder Auftrag (422, 404) lädt die Liste neu.
+     * Sendet einen Zeilenschritt (`accept`, `decline`, `done`); die Antwort ersetzt den Auftrag.
+     * Ohne Netz oder bei einem Serverfehler steht „Bitte über Funk bestätigen“ unter der Zeile,
+     * vorgemerkt wird nichts (ADR-0111); 404 und 422 laden die Liste neu, 422 und 403 zeigen die
+     * Meldung des Servers.
      */
-    fun uebernehmen(a: HelperTask, zeile: HelperTaskRecipient) {
-        if (zeile.isQuittiert || a.recipients.none { it.id == zeile.id }) return
-        if (a.isAufgehoben || quittiertGerade != null) return
-        quittungFehlgeschlagen = quittungFehlgeschlagen - zeile.id
+    private fun sende(a: HelperTask, zeile: HelperTaskRecipient, schritt: Zeilenschritt, text: String?) {
+        if (a.isAufgehoben || sendetGerade != null) return
+        schrittFehler = schrittFehler - zeile.id
         val v = verbindung
         if (v == null) {
+            // Testzustand: angenommen von diesem Gerät, jetzt.
             if (dienste == null) {
-                // Testzustand: angenommen, von diesem Gerät, jetzt.
-                val neu = a.copy(
-                    recipients = a.recipients.map {
-                        if (it.id == zeile.id) it.copy(acknowledgedAt = Beispiel.jetzt(), acknowledgedBy = anzeigename) else it
-                    },
-                )
+                val neu = Beispiel.nachSchritt(a, zeile.id, schritt, text)
                 auftraege = Auftraege.ordnen(auftraege.filter { it.id != a.id } + neu)
             }
             return
         }
-        quittiertGerade = zeile.id
+        sendetGerade = zeile.id
         viewModelScope.launch {
             try {
-                val rueckmeldung = io { v.quittiere(a.id, zeile.id) }
+                val rueckmeldung = io {
+                    when (schritt) {
+                        Zeilenschritt.ANNEHMEN -> v.annehmen(a.id, zeile.id)
+                        Zeilenschritt.ABLEHNEN -> v.ablehnen(a.id, zeile.id, text)
+                        Zeilenschritt.ERLEDIGT -> v.erledigt(a.id, zeile.id, text)
+                    }
+                }
                 val neu = if (rueckmeldung.isErfolg) Wire.auftrag(rueckmeldung.text) else null
                 when {
                     neu != null -> io { dienste?.ersetzeAuftrag(neu) }
-                    rueckmeldung.status == 404 || rueckmeldung.status == 422 -> ladeAuftraege()
+                    rueckmeldung.status == 404 -> ladeAuftraege()
+                    rueckmeldung.status == 422 -> {
+                        schrittFehler = schrittFehler + (zeile.id to rueckmeldung.meldung)
+                        ladeAuftraege()
+                    }
+                    rueckmeldung.status == 403 -> schrittFehler = schrittFehler + (zeile.id to rueckmeldung.meldung)
                     rueckmeldung.status == 401 -> reagiere(rueckmeldung)
-                    else -> quittungFehlgeschlagen = quittungFehlgeschlagen + zeile.id
+                    else -> schrittFehler = schrittFehler + (zeile.id to Auftraege.QUITTUNG_FEHLGESCHLAGEN)
                 }
             } finally {
-                quittiertGerade = null
+                sendetGerade = null
             }
         }
     }
@@ -780,11 +833,22 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
                 auftraege = Auftraege.ordnen(Beispiel.auftraege)
             }
             Testzustand.AUFTRAG_OFFEN -> zeigeBeispiel(Beispiel.OFFEN)
-            Testzustand.AUFTRAG_UEBERNOMMEN -> zeigeBeispiel(Beispiel.UEBERNOMMEN)
-            Testzustand.AUFTRAG_AUFGEHOBEN -> zeigeBeispiel(Beispiel.AUFGEHOBEN)
-            Testzustand.QUITTUNG_FEHLER -> {
+            Testzustand.AUFTRAG_ANGENOMMEN -> zeigeBeispiel(Beispiel.ANGENOMMEN)
+            Testzustand.AUFTRAG_ABLEHNEN -> {
                 zeigeBeispiel(Beispiel.OFFEN)
-                quittungFehlgeschlagen = setOf(Beispiel.OFFEN_EINHEIT)
+                rueckfrage = OffeneRueckfrage(Beispiel.OFFEN, Beispiel.OFFEN_EINHEIT, Zeilenschritt.ABLEHNEN)
+            }
+            Testzustand.AUFTRAG_ERLEDIGEN -> {
+                zeigeBeispiel(Beispiel.ANGENOMMEN)
+                rueckfrage = OffeneRueckfrage(Beispiel.ANGENOMMEN, Beispiel.ANGENOMMEN_EINHEIT, Zeilenschritt.ERLEDIGT)
+                rueckfrageText = "Getränke an Abschnitt Süd übergeben"
+            }
+            Testzustand.AUFTRAG_ABGELEHNT -> zeigeBeispiel(Beispiel.ABGELEHNT)
+            Testzustand.AUFTRAG_ERLEDIGT -> zeigeBeispiel(Beispiel.ERLEDIGT)
+            Testzustand.AUFTRAG_AUFGEHOBEN -> zeigeBeispiel(Beispiel.AUFGEHOBEN)
+            Testzustand.SCHRITT_FEHLER -> {
+                zeigeBeispiel(Beispiel.OFFEN)
+                schrittFehler = mapOf(Beispiel.OFFEN_EINHEIT to Auftraege.QUITTUNG_FEHLGESCHLAGEN)
             }
             else -> Unit
         }
@@ -811,6 +875,9 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     }
 }
 
+/** Eine offene Rückfrage vor [schritt] an der Zeile [zeileId] des Auftrags [auftragId]. */
+data class OffeneRueckfrage(val auftragId: Long, val zeileId: Long, val schritt: Zeilenschritt)
+
 /** Beispieldaten für Tests und Bildschirmbilder (gleich wie in der iOS-App). */
 object Beispiel {
     val einladung = HelferZiel(ServerAdresse.parse("https://elw.local:8443/"), "AB12CD34")
@@ -824,12 +891,21 @@ object Beispiel {
         personTrackingAllowed = true,
     )
 
+    /** Neu, mit allen Angaben des Befehlsschemas, eine Zeile an die Einheit: „Annehmen“ und „Ablehnen“. */
     const val OFFEN = 12L
-
-    /** Zeilen des offenen Auftrags: an die Einheit und an dich (wie in der iOS-App). */
     const val OFFEN_EINHEIT = 120L
-    const val OFFEN_PERSON = 121L
-    const val UEBERNOMMEN = 11L
+
+    /** Neu, an die Einheit und an dich (je Zeile eigene Knöpfe, Entscheidung 5). */
+    const val ZWEI_ZEILEN = 10L
+    const val ZWEI_ZEILEN_EINHEIT = 100L
+    const val ZWEI_ZEILEN_PERSON = 101L
+
+    /** Angenommen: „Erledigt“. */
+    const val ANGENOMMEN = 11L
+    const val ANGENOMMEN_EINHEIT = 110L
+
+    const val ERLEDIGT = 8L
+    const val ABGELEHNT = 7L
     const val AUFGEHOBEN = 9L
 
     /** Jetzt in der Form des Servers (UTC, `yyyy-MM-dd HH:mm:ss`). */
@@ -837,43 +913,112 @@ object Beispiel {
         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .format(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(minus))
 
-    /** Aufträge an San-Trupp 2: offen, von einem anderen übernommen, aufgehoben. */
+    private fun einheit(id: Long) = HelperTaskRecipient(id, "unit", "San-Trupp 2")
+
+    /** Aufträge an San-Trupp 2: neu (mit allen Angaben), neu an zwei Zeilen, angenommen, erledigt, abgelehnt, aufgehoben. */
     val auftraege: List<HelperTask>
         get() = listOf(
             HelperTask(
                 id = OFFEN,
                 number = 12,
-                text = "Verletzte Person am Zelt 3, bitte Erstversorgung und Rückmeldung über Funk.",
-                location = "Zelt 3, Festwiese Nord",
+                text = "Verletzte Person am Bereitstellungsraum Nord versorgen",
+                situation = "Person gestürzt, ansprechbar, blutende Platzwunde am Kopf.",
+                intent = "Erstversorgung, dann Übergabe an den Rettungsdienst.",
+                location = "Bereitstellungsraum Nord, Zufahrt Tor 2",
                 locationLat = 50.1109,
                 locationLon = 8.6821,
+                route = "Über Tor 2, dann links am Sanitätszelt vorbei.",
+                time = "Sofort",
+                means = "Sanitätsrucksack, Trage",
+                communication = "Funk Kanal 34, Rufname Abschnitt Nord",
+                safety = "Fahrzeugverkehr an der Zufahrt, Warnweste tragen.",
                 priority = "dringend",
                 deadlineAt = jetzt(-15),
                 issuedAt = jetzt(2),
-                recipients = listOf(
-                    HelperTaskRecipient(OFFEN_EINHEIT, "unit", "San-Trupp 2"),
-                    HelperTaskRecipient(OFFEN_PERSON, "person", "Max Mustermann"),
-                ),
+                recipients = listOf(einheit(OFFEN_EINHEIT)),
             ),
             HelperTask(
-                id = UEBERNOMMEN,
+                id = ZWEI_ZEILEN,
+                number = 10,
+                text = "Sanitätswache am Haupteingang besetzen",
+                location = "Haupteingang Festwiese",
+                priority = "normal",
+                issuedAt = jetzt(5),
+                recipients = listOf(einheit(ZWEI_ZEILEN_EINHEIT), HelperTaskRecipient(ZWEI_ZEILEN_PERSON, "person", "Max Mustermann")),
+            ),
+            HelperTask(
+                id = ANGENOMMEN,
                 number = 11,
-                text = "Getränke für den Abschnitt Süd an der Ausgabestelle Ost abholen.",
+                text = "Getränke für den Abschnitt Süd an der Ausgabestelle Ost abholen",
                 location = "Ausgabestelle Ost",
                 priority = "normal",
                 issuedAt = jetzt(18),
-                recipients = listOf(HelperTaskRecipient(110, "unit", "San-Trupp 2", jetzt(16), "Lisa K.")),
+                execution = "in_progress",
+                recipients = listOf(einheit(ANGENOMMEN_EINHEIT).copy(acknowledgedAt = jetzt(16), acknowledgedBy = "Lisa K.", acceptedAt = jetzt(16))),
+            ),
+            HelperTask(
+                id = ERLEDIGT,
+                number = 8,
+                text = "Person mit Kreislaufproblemen zur Unfallhilfsstelle begleiten",
+                location = "Bühne West",
+                priority = "dringend",
+                issuedAt = jetzt(40),
+                execution = "done",
+                recipients = listOf(
+                    einheit(80).copy(
+                        acknowledgedAt = jetzt(39), acknowledgedBy = "Max M., San-Trupp 2", acceptedAt = jetzt(39),
+                        doneAt = jetzt(28), report = "Person an UHS übergeben",
+                    ),
+                ),
+            ),
+            HelperTask(
+                id = ABGELEHNT,
+                number = 7,
+                text = "Absperrung am Parkplatz P3 unterstützen",
+                location = "Parkplatz P3",
+                priority = "normal",
+                issuedAt = jetzt(50),
+                recipients = listOf(
+                    einheit(70).copy(
+                        acknowledgedAt = jetzt(49), acknowledgedBy = "Max M., San-Trupp 2", declinedAt = jetzt(49),
+                        declineReason = "Trupp bei Auftrag 8 gebunden",
+                    ),
+                ),
             ),
             HelperTask(
                 id = AUFGEHOBEN,
                 number = 9,
-                text = "Sanitätswache am Bühneneingang besetzen.",
+                text = "Sanitätswache am Bühneneingang besetzen",
                 priority = "normal",
                 issuedAt = jetzt(25),
                 cancelledAt = jetzt(20),
-                recipients = listOf(HelperTaskRecipient(90, "unit", "San-Trupp 2")),
+                recipients = listOf(einheit(90)),
             ),
         )
+
+    /**
+     * Ein Schritt im Testzustand, ohne Server: die Zeile [zeileId] von [a] wie danach (Zeit jetzt);
+     * erledigt ist der Auftrag, wenn eine Zeile erledigt und jede erledigt oder abgelehnt ist.
+     */
+    fun nachSchritt(a: HelperTask, zeileId: Long, schritt: Zeilenschritt, text: String?): HelperTask {
+        val jetzt = jetzt()
+        val zeilen = a.recipients.map { r ->
+            if (r.id != zeileId) return@map r
+            val quittiert = r.copy(acknowledgedAt = r.acknowledgedAt ?: jetzt, acknowledgedBy = r.acknowledgedBy ?: "Max M., San-Trupp 2")
+            when (schritt) {
+                Zeilenschritt.ANNEHMEN -> quittiert.copy(acceptedAt = jetzt)
+                Zeilenschritt.ABLEHNEN -> quittiert.copy(declinedAt = jetzt, declineReason = Auftraege.grund(text))
+                Zeilenschritt.ERLEDIGT -> quittiert.copy(doneAt = jetzt, report = Auftraege.rueckmeldung(text) ?: "Erledigt")
+            }
+        }
+        val fertig = zeilen.any { it.isErledigt } && zeilen.all { it.isErledigt || it.isAbgelehnt }
+        val execution = when {
+            fertig -> "done"
+            zeilen.any { it.isAngenommen } && a.execution == "open" -> "in_progress"
+            else -> a.execution
+        }
+        return a.copy(recipients = zeilen, execution = execution)
+    }
 
     fun zustand(state: String) = Zustand(
         state = state,

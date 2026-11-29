@@ -4,6 +4,8 @@ import Foundation
 /// (`HelperTask` in src/helfer/auftraege.rs). Die Felder sind die englischen Wire-Namen in
 /// camelCase; `HelferAuftrag.decoder` übersetzt aus snake_case. Zeiten sind UTC
 /// `YYYY-MM-DD HH:MM:SS` (`Serverzeit`). Aufträge liegen nur im Speicher, nie auf der Platte.
+/// Die Angaben des Befehlsschemas, `execution` und die Zeilenschritte (LLH-2154) fehlen bei einem
+/// älteren Server: dann gelten sie als leer und `execution` als `open`.
 public struct HelferAuftrag: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// Eine Empfängerzeile, die diese Kopplung betrifft (Einheit, Fahrzeug oder Person).
     public struct Empfaenger: Codable, Equatable, Hashable, Sendable, Identifiable {
@@ -15,16 +17,28 @@ public struct HelferAuftrag: Codable, Equatable, Hashable, Sendable, Identifiabl
         public let acknowledgedAt: String?
         /// Wer quittiert hat: Anzeigename der Helfer-Kopplung, sonst Name des Kontos.
         public let acknowledgedBy: String?
+        /// Zeilenschritte (LLH-2154): angenommen, abgelehnt (mit Grund), erledigt (mit Rückmeldung).
+        public let acceptedAt: String?
+        public let declinedAt: String?
+        public let declineReason: String?
+        public let doneAt: String?
+        public let report: String?
 
         public init(
             id: Int64, kind: String, label: String, acknowledgedAt: String? = nil,
-            acknowledgedBy: String? = nil
+            acknowledgedBy: String? = nil, acceptedAt: String? = nil, declinedAt: String? = nil,
+            declineReason: String? = nil, doneAt: String? = nil, report: String? = nil
         ) {
             self.id = id
             self.kind = kind
             self.label = label
             self.acknowledgedAt = acknowledgedAt
             self.acknowledgedBy = acknowledgedBy
+            self.acceptedAt = acceptedAt
+            self.declinedAt = declinedAt
+            self.declineReason = declineReason
+            self.doneAt = doneAt
+            self.report = report
         }
 
         public var isQuittiert: Bool { acknowledgedAt != nil }
@@ -33,33 +47,80 @@ public struct HelferAuftrag: Codable, Equatable, Hashable, Sendable, Identifiabl
     public let id: Int64
     public let number: Int64?
     public let text: String
+    /// Befehlsschema (LLH-2154): Lage, Absicht, Weg, Zeit, Mittel, Verbindung, Sicherheit.
+    public let situation: String?
+    public let intent: String?
     public let location: String?
     public let locationLat: Double?
     public let locationLon: Double?
+    public let route: String?
+    public let time: String?
+    public let means: String?
+    public let communication: String?
+    public let safety: String?
     /// `sofort`, `dringend` oder `normal` (`Prioritaet`).
     public let priority: String
     public let deadlineAt: String?
     public let issuedAt: String
     public let cancelledAt: String?
+    /// Auftragsstand: `open`, `in_progress`, `done` oder `approved` (`Vollzug`).
+    public let execution: String
     public let recipients: [Empfaenger]
 
     public init(
-        id: Int64, number: Int64? = nil, text: String, location: String? = nil,
-        locationLat: Double? = nil, locationLon: Double? = nil, priority: String = "normal",
-        deadlineAt: String? = nil, issuedAt: String, cancelledAt: String? = nil,
+        id: Int64, number: Int64? = nil, text: String, situation: String? = nil,
+        intent: String? = nil, location: String? = nil, locationLat: Double? = nil,
+        locationLon: Double? = nil, route: String? = nil, time: String? = nil,
+        means: String? = nil, communication: String? = nil, safety: String? = nil,
+        priority: String = "normal", deadlineAt: String? = nil, issuedAt: String,
+        cancelledAt: String? = nil, execution: String = Vollzug.offen.rawValue,
         recipients: [Empfaenger]
     ) {
         self.id = id
         self.number = number
         self.text = text
+        self.situation = situation
+        self.intent = intent
         self.location = location
         self.locationLat = locationLat
         self.locationLon = locationLon
+        self.route = route
+        self.time = time
+        self.means = means
+        self.communication = communication
+        self.safety = safety
         self.priority = priority
         self.deadlineAt = deadlineAt
         self.issuedAt = issuedAt
         self.cancelledAt = cancelledAt
+        self.execution = execution
         self.recipients = recipients
+    }
+
+    /// Wie die synthetisierte Form, nur `execution` darf fehlen (älterer Server) und gilt dann als
+    /// `open`.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        number = try c.decodeIfPresent(Int64.self, forKey: .number)
+        text = try c.decode(String.self, forKey: .text)
+        situation = try c.decodeIfPresent(String.self, forKey: .situation)
+        intent = try c.decodeIfPresent(String.self, forKey: .intent)
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        locationLat = try c.decodeIfPresent(Double.self, forKey: .locationLat)
+        locationLon = try c.decodeIfPresent(Double.self, forKey: .locationLon)
+        route = try c.decodeIfPresent(String.self, forKey: .route)
+        time = try c.decodeIfPresent(String.self, forKey: .time)
+        means = try c.decodeIfPresent(String.self, forKey: .means)
+        communication = try c.decodeIfPresent(String.self, forKey: .communication)
+        safety = try c.decodeIfPresent(String.self, forKey: .safety)
+        priority = try c.decode(String.self, forKey: .priority)
+        deadlineAt = try c.decodeIfPresent(String.self, forKey: .deadlineAt)
+        issuedAt = try c.decode(String.self, forKey: .issuedAt)
+        cancelledAt = try c.decodeIfPresent(String.self, forKey: .cancelledAt)
+        execution =
+            try c.decodeIfPresent(String.self, forKey: .execution) ?? Vollzug.offen.rawValue
+        recipients = try c.decode([Empfaenger].self, forKey: .recipients)
     }
 
     /// Liest snake_case wie alle Helfer-Routen.
@@ -70,11 +131,24 @@ public struct HelferAuftrag: Codable, Equatable, Hashable, Sendable, Identifiabl
     }
 
     public var isAufgehoben: Bool { cancelledAt != nil }
-    /// Offen: nicht aufgehoben und mindestens eine eigene Zeile noch nicht quittiert.
-    public var isOffen: Bool { !isAufgehoben && recipients.contains { !$0.isQuittiert } }
+    /// Von der Leitung (oder mit der letzten Zeile) erledigt bzw. abgenommen.
+    public var isErledigt: Bool { Vollzug(rawValue: execution)?.isErledigt ?? false }
+    /// Offen: mindestens eine eigene Zeile wartet auf Annehmen oder Ablehnen und ist noch nicht
+    /// quittiert (`Schrittstand.neu`).
+    public var isOffen: Bool { recipients.contains { Schrittstand.aus(self, empfaenger: $0) == .neu } }
     public var prioritaet: Prioritaet? { Prioritaet(rawValue: priority) }
     public var erteilt: Date? { Serverzeit.datum(issuedAt) }
     public var frist: Date? { deadlineAt.flatMap(Serverzeit.datum) }
+}
+
+/// Auftragsstand (`execution`, Wire-Werte von `kommunikation_status.vollzug_status`).
+public enum Vollzug: String, Equatable, Sendable, CaseIterable {
+    case offen = "open"
+    case inArbeit = "in_progress"
+    case erledigt = "done"
+    case abgenommen = "approved"
+
+    public var isErledigt: Bool { self == .erledigt || self == .abgenommen }
 }
 
 /// Priorität eines Auftrags (Wire-Werte von `Prioritaet` in src/auftrag).
@@ -124,12 +198,17 @@ public enum Auftraege {
         try? HelferAuftrag.decoder.decode(HelferAuftrag.self, from: daten)
     }
 
-    /// Offen vor quittiert vor aufgehoben, in jeder Gruppe der neueste zuerst (`issued_at`
-    /// absteigend, bei Gleichstand die höhere ID).
+    /// Offen vor angenommen vor den übrigen (quittiert, abgelehnt, erledigt) vor aufgehoben, in
+    /// jeder Gruppe der neueste zuerst (`issued_at` absteigend, bei Gleichstand die höhere ID).
+    /// Bei mehreren eigenen Zeilen zählt die vorderste (`listenstand`).
     public static func ordnen(_ auftraege: [HelferAuftrag]) -> [HelferAuftrag] {
         func gruppe(_ a: HelferAuftrag) -> Int {
-            if a.isAufgehoben { return 2 }
-            return a.isOffen ? 0 : 1
+            switch listenstand(a) {
+            case .neu: 0
+            case .angenommen, .quittiert: 1
+            case .abgelehnt, .erledigt, .auftragErledigt: 2
+            case .aufgehoben: 3
+            }
         }
         return auftraege.sorted { a, b in
             let (ga, gb) = (gruppe(a), gruppe(b))
@@ -143,6 +222,17 @@ public enum Auftraege {
     /// Zahl der offenen Aufträge (Kopf des Bereichs „Aufträge“).
     public static func offene(_ auftraege: [HelferAuftrag]) -> Int {
         auftraege.filter(\.isOffen).count
+    }
+
+    /// Stand eines Auftrags in der Liste: die erste eigene Zeile, die noch neu ist, sonst die erste
+    /// angenommene, sonst die erste nur quittierte, sonst die erste Zeile (`Schrittstand.aus`). Mit
+    /// einer Zeile ist das ihr Stand.
+    public static func listenstand(_ auftrag: HelferAuftrag) -> Schrittstand {
+        let staende = auftrag.recipients.map { Schrittstand.aus(auftrag, empfaenger: $0) }
+        if staende.contains(.neu) { return .neu }
+        if staende.contains(.angenommen) { return .angenommen }
+        if staende.contains(.quittiert) { return .quittiert }
+        return Schrittstand.aus(auftrag)
     }
 
     /// Ob ein Auftrag eine Mitteilung bekommt: offen, nicht aufgehoben, noch nicht gemeldet und
@@ -174,15 +264,14 @@ public enum Auftraege {
     }
 }
 
-/// Stand der Quittung einer Empfängerzeile: offen → sendet → quittiert; ein Fehler lässt sie
-/// offen mit Grund. Ein aufgehobener Auftrag ist aufgehoben, auch wenn er schon quittiert war.
+/// Stand der Quittung einer Empfängerzeile (älterer Weg vor LLH-2154; die App bietet „Übernommen“
+/// nicht mehr an, gemeinsame Fälle `quittungsstand`). Ein aufgehobener Auftrag ist aufgehoben, auch
+/// wenn er schon quittiert war.
 public enum Quittungsstand: Equatable, Sendable {
     case offen
-    case sendet
     /// `um` ist `nil`, wenn der Server einen unlesbaren Zeitpunkt nennt.
     case quittiert(um: Date?, von: String?)
     case aufgehoben
-    case fehler(String)
 
     /// Stand der ersten Zeile des Auftrags (gemeinsame Fälle, Abschnitt `quittungsstand`).
     public static func aus(_ auftrag: HelferAuftrag) -> Quittungsstand {
@@ -200,27 +289,187 @@ public enum Quittungsstand: Equatable, Sendable {
         guard let um = empfaenger.acknowledgedAt else { return .offen }
         return .quittiert(um: Serverzeit.datum(um), von: empfaenger.acknowledgedBy)
     }
+}
 
-    /// Stand mit dem, was die App gerade tut: eine laufende Quittung `sendet`, eine gescheiterte
-    /// `fehler`. Was der Server schon kennt (quittiert, aufgehoben), geht vor.
-    public static func aus(
-        _ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger, sendet: Bool,
-        fehler: String?
-    ) -> Quittungsstand {
-        let stand = aus(auftrag, empfaenger: empfaenger)
-        guard stand == .offen else { return stand }
-        if sendet { return .sendet }
-        if let fehler { return .fehler(fehler) }
-        return .offen
+/// Stand einer eigenen Empfängerzeile (LLH-2154, gemeinsame Fälle `schritt`). Aufgehoben schlägt
+/// jeden anderen; danach eine eigene erledigte oder abgelehnte Zeile; dann ein Auftrag, den die
+/// Leitung erledigt oder abgenommen hat; dann angenommen, quittiert, neu.
+public enum Schrittstand: String, Equatable, Sendable, CaseIterable {
+    case neu, quittiert, angenommen, abgelehnt, erledigt, aufgehoben
+    case auftragErledigt = "auftrag_erledigt"
+
+    /// Stand der eigenen Zeile: die erste Zeile des Auftrags; ohne Zeile der Auftrag selbst.
+    public static func aus(_ auftrag: HelferAuftrag) -> Schrittstand {
+        guard let erste = auftrag.recipients.first else {
+            if auftrag.isAufgehoben { return .aufgehoben }
+            return auftrag.isErledigt ? .auftragErledigt : .neu
+        }
+        return aus(auftrag, empfaenger: erste)
     }
 
-    /// Ob der Knopf „Übernommen“ gilt.
-    public var kannQuittieren: Bool {
+    public static func aus(_ auftrag: HelferAuftrag, empfaenger e: HelferAuftrag.Empfaenger)
+        -> Schrittstand
+    {
+        if auftrag.isAufgehoben { return .aufgehoben }
+        if e.doneAt != nil { return .erledigt }
+        if e.declinedAt != nil { return .abgelehnt }
+        if auftrag.isErledigt { return .auftragErledigt }
+        if e.acceptedAt != nil { return .angenommen }
+        return e.isQuittiert ? .quittiert : .neu
+    }
+
+    /// Knöpfe der Zeile, der erste ist der große: neu und quittiert → Annehmen, Ablehnen;
+    /// angenommen → Erledigt; sonst keine, nur der Stand.
+    public var knoepfe: [Zeilenschritt] {
         switch self {
-        case .offen, .fehler: true
-        case .sendet, .quittiert, .aufgehoben: false
+        case .neu, .quittiert: [.annehmen, .ablehnen]
+        case .angenommen: [.erledigt]
+        case .abgelehnt, .erledigt, .aufgehoben, .auftragErledigt: []
         }
     }
+}
+
+/// Ein Schritt an einer eigenen Empfängerzeile (`POST /api/devices/me/tasks/{id}/recipients/{id}/…`).
+/// Annehmen geht mit einem Tipp (schließt die Quittung ein), Ablehnen und Erledigt fragen nach.
+public enum Zeilenschritt: String, Equatable, Hashable, Sendable, CaseIterable {
+    case annehmen, ablehnen, erledigt
+
+    /// Letztes Segment der Route.
+    public var pfad: String {
+        switch self {
+        case .annehmen: "accept"
+        case .ablehnen: "decline"
+        case .erledigt: "complete"
+        }
+    }
+
+    public var knopf: String {
+        switch self {
+        case .annehmen: "Annehmen"
+        case .ablehnen: "Ablehnen"
+        case .erledigt: "Erledigt"
+        }
+    }
+
+    /// Die Rückfrage vor dem Senden; `nil` sendet sofort.
+    public var rueckfrage: Rueckfrage? {
+        switch self {
+        case .annehmen: nil
+        case .ablehnen:
+            Rueckfrage(
+                titel: "Auftrag ablehnen?", platzhalter: "Grund", bestaetigen: "Ablehnen",
+                hoechstlaenge: 500)
+        case .erledigt:
+            Rueckfrage(
+                titel: "Auftrag erledigt?", platzhalter: "Rückmeldung", bestaetigen: "Erledigt",
+                hoechstlaenge: 2000)
+        }
+    }
+
+    /// Body der Anfrage: Annehmen ohne, Ablehnen `{"reason": …}`, Erledigt `{"report": …}`, ein
+    /// leeres Feld als `null`. `eingabe` ist der Text der Rückfrage, wie die Kraft ihn tippte.
+    public func meldung(_ eingabe: String?) -> Schrittmeldung? {
+        guard let rueckfrage else { return nil }
+        return Schrittmeldung(schritt: self, text: eingabe.flatMap(rueckfrage.text))
+    }
+}
+
+/// Rückfrage vor Ablehnen oder Erledigt: Titel, ein freiwilliges Feld, „Abbrechen“.
+public struct Rueckfrage: Equatable, Sendable {
+    public static let abbrechen = "Abbrechen"
+
+    public let titel: String
+    public let platzhalter: String
+    public let bestaetigen: String
+    /// Höchstzahl der Zeichen (Unicode-Skalare wie `chars()` im Server).
+    public let hoechstlaenge: Int
+
+    /// Was beim Tippen im Feld bleiben darf: höchstens `hoechstlaenge` Zeichen.
+    public func begrenzt(_ eingabe: String) -> String {
+        guard eingabe.unicodeScalars.count > hoechstlaenge else { return eingabe }
+        var skalare = String.UnicodeScalarView()
+        skalare.append(contentsOf: eingabe.unicodeScalars.prefix(hoechstlaenge))
+        return String(skalare)
+    }
+
+    /// Was gesendet wird: ohne Rand, leer als `nil`, höchstens `hoechstlaenge` Zeichen.
+    public func text(_ eingabe: String) -> String? {
+        let ohneRand = begrenzt(eingabe.trimmingCharacters(in: .whitespacesAndNewlines))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return ohneRand.isEmpty ? nil : ohneRand
+    }
+}
+
+/// Body von Ablehnen (`reason`) und Erledigt (`report`); ein fehlender Text geht als `null`.
+public struct Schrittmeldung: Encodable, Equatable, Sendable {
+    public let schritt: Zeilenschritt
+    public let text: String?
+
+    private enum Schluessel: String, CodingKey { case reason, report }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Schluessel.self)
+        switch schritt {
+        case .ablehnen: try c.encode(text, forKey: .reason)
+        case .erledigt: try c.encode(text, forKey: .report)
+        case .annehmen: break
+        }
+    }
+}
+
+/// Was eine eigene Zeile zeigt: der Stand vom Server, die Knöpfe dazu, ein laufender Schritt
+/// (sperrt alle Knöpfe der Zeile) und ein gescheiterter (Text unter den Knöpfen). Was der Server
+/// schon kennt, geht vor: ohne Knöpfe gibt es keinen Fehler mehr.
+public struct Zeilenlage: Equatable, Sendable {
+    public let stand: Schrittstand
+    public let sendet: Zeilenschritt?
+    public let fehler: String?
+
+    public init(stand: Schrittstand, sendet: Zeilenschritt? = nil, fehler: String? = nil) {
+        let knoepfe = !stand.knoepfe.isEmpty
+        self.stand = stand
+        self.sendet = knoepfe ? sendet : nil
+        self.fehler = knoepfe && sendet == nil ? fehler : nil
+    }
+
+    public var knoepfe: [Zeilenschritt] { stand.knoepfe }
+    /// Ob ein Knopf der Zeile jetzt gilt: nicht, solange ein Schritt läuft.
+    public var kannTippen: Bool { sendet == nil && !knoepfe.isEmpty }
+}
+
+/// Eine Angabe des Auftrags auf der Detailseite: kleine Bezeichnung, darunter der Wert.
+public struct Angabe: Equatable, Sendable, Identifiable {
+    public enum Art: String, Equatable, Sendable, CaseIterable {
+        case lage, absicht, ort, weg, zeit, mittel, verbindung, sicherheit, frist, erteilt
+        case prioritaet
+
+        public var bezeichnung: String {
+            switch self {
+            case .lage: "Lage"
+            case .absicht: "Absicht"
+            case .ort: "Ort"
+            case .weg: "Weg"
+            case .zeit: "Zeit"
+            case .mittel: "Mittel"
+            case .verbindung: "Verbindung"
+            case .sicherheit: "Sicherheit"
+            case .frist: "Frist"
+            case .erteilt: "Erteilt"
+            case .prioritaet: "Priorität"
+            }
+        }
+    }
+
+    public let art: Art
+    public let wert: String
+
+    public init(art: Art, wert: String) {
+        self.art = art
+        self.wert = wert
+    }
+
+    public var id: Art { art }
+    public var bezeichnung: String { art.bezeichnung }
 }
 
 /// Feste Texte des Bereichs „Aufträge“ und des Auftrags (Entwurf „Oberfläche der App“); gleich
@@ -229,10 +478,12 @@ public enum AuftragAnzeige {
     public static let bereich = "Aufträge"
     public static let leer = "Keine Aufträge. Neue Aufträge kommen als Mitteilung."
     public static let mitteilungenAus = "Mitteilungen aus — du bekommst Aufträge nur bei offener App"
+    /// Text der älteren Quittung (gemeinsame Fälle `quittungstext`).
     public static let knopf = "Übernommen"
     public static let sendet = "Wird gesendet …"
     public static let aufgehoben = "aufgehoben"
-    public static let quittungFehlgeschlagen = "Bitte über Funk bestätigen"
+    /// Unter den Knöpfen, wenn ein Schritt nicht ankam (kein Netz, Serverfehler).
+    public static let schrittFehlgeschlagen = "Bitte über Funk bestätigen"
     /// Text der Mitteilung, wenn der Dienst die Nutzlast nicht öffnen kann.
     public static let rueckfall = "Öffnen, um den Auftrag zu sehen"
     /// Vor dem Titel einer Erinnerung (LLH-2157, gemeinsame Fälle `erinnerung.praefix`).
@@ -266,6 +517,55 @@ public enum AuftragAnzeige {
             zeitzone: zeitzone)
     }
 
+    /// Stand einer Zeile ohne Knöpfe: „Angenommen · 14:32“, „Abgelehnt · 14:32“,
+    /// „Erledigt · 14:32“, „Aufgehoben“, „Auftrag erledigt“; neu und quittiert zeigen nur die
+    /// Knöpfe (`nil`). Ein unlesbarer Zeitpunkt fällt mit dem Trenner weg.
+    public static func standtext(
+        _ stand: Schrittstand, empfaenger e: HelferAuftrag.Empfaenger,
+        zeitzone: TimeZone = .current
+    ) -> String? {
+        func mitZeit(_ text: String, _ zeit: String?) -> String {
+            guard let datum = zeit.flatMap(Serverzeit.datum) else { return text }
+            return "\(text) · \(uhrzeit(datum, zeitzone: zeitzone))"
+        }
+        switch stand {
+        case .neu, .quittiert: return nil
+        case .angenommen: return mitZeit("Angenommen", e.acceptedAt)
+        case .abgelehnt: return mitZeit("Abgelehnt", e.declinedAt)
+        case .erledigt: return mitZeit("Erledigt", e.doneAt)
+        case .aufgehoben: return "Aufgehoben"
+        case .auftragErledigt: return "Auftrag erledigt"
+        }
+    }
+
+    /// Grund einer abgelehnten Zeile unter dem Stand; `nil` ohne Grund.
+    public static func grund(_ stand: Schrittstand, empfaenger e: HelferAuftrag.Empfaenger)
+        -> String?
+    {
+        guard stand == .abgelehnt else { return nil }
+        return ohneRand(e.declineReason)
+    }
+
+    /// Die Angaben der Detailseite in fester Reihenfolge, leere fehlen: Lage, Absicht, Ort, Weg,
+    /// Zeit, Mittel, Verbindung, Sicherheit, Frist, Erteilt, Priorität. Der Auftragstext steht
+    /// davor als Titel, die Nummer im Kopf der Seite.
+    public static func angaben(_ a: HelferAuftrag, zeitzone: TimeZone = .current) -> [Angabe] {
+        let werte: [(Angabe.Art, String?)] = [
+            (.lage, ohneRand(a.situation)),
+            (.absicht, ohneRand(a.intent)),
+            (.ort, ohneRand(a.location)),
+            (.weg, ohneRand(a.route)),
+            (.zeit, ohneRand(a.time)),
+            (.mittel, ohneRand(a.means)),
+            (.verbindung, ohneRand(a.communication)),
+            (.sicherheit, ohneRand(a.safety)),
+            (.frist, a.frist.map { uhrzeit($0, zeitzone: zeitzone) }),
+            (.erteilt, a.erteilt.map { uhrzeit($0, zeitzone: zeitzone) }),
+            (.prioritaet, a.prioritaet?.text),
+        ]
+        return werte.compactMap { art, wert in wert.map { Angabe(art: art, wert: $0) } }
+    }
+
     /// `HH:mm` in der Zeitzone des Geräts.
     public static func uhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
         let format = DateFormatter()
@@ -281,10 +581,29 @@ public enum AuftragAnzeige {
         e.kind == "person" ? "an dich" : e.label
     }
 
-    /// Kurzer Stand in der Liste.
+    /// Kurzer Stand in der Liste (`Auftraege.listenstand`).
     public static func kurz(_ auftrag: HelferAuftrag) -> String {
-        if auftrag.isAufgehoben { return aufgehoben }
-        return auftrag.isOffen ? "offen" : "übernommen"
+        switch Auftraege.listenstand(auftrag) {
+        case .neu: "offen"
+        case .quittiert: "quittiert"
+        case .angenommen: "angenommen"
+        case .abgelehnt: "abgelehnt"
+        case .erledigt, .auftragErledigt: "erledigt"
+        case .aufgehoben: aufgehoben
+        }
+    }
+
+    /// Ort und Frist in der Liste, getrennt mit „ · “; `nil` ohne beides.
+    public static func ortUndFrist(_ a: HelferAuftrag, zeitzone: TimeZone = .current) -> String? {
+        let teile = [
+            ohneRand(a.location), a.frist.map { "bis \(uhrzeit($0, zeitzone: zeitzone))" },
+        ].compactMap { $0 }
+        return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+
+    static func ohneRand(_ text: String?) -> String? {
+        let t = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return t.isEmpty ? nil : t
     }
 }
 

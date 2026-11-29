@@ -245,7 +245,8 @@ pub async fn laden(pool: &SqlitePool, id: i64, jetzt: &str) -> Result<AuftragDet
 const EMPFAENGER_SPALTEN: &str =
     "id, auftrag_id, empfaenger_typ, abschnitt_id, einheit_id, person_id, fahrzeug_id, \
      funktion_text, funktion, extern_kategorie, extern_bezeichnung, snap_anzeige, quittiert_at, \
-     quittiert_von_id, helfer_gesendet, \
+     quittiert_von_id, helfer_gesendet, angenommen_at, abgelehnt_at, ablehnungsgrund, \
+     erledigt_at, rueckmeldung, \
      (SELECT q.anzeigename FROM geraet_kopplung q WHERE q.ansicht = 'helfer' \
         AND q.benutzer_id = auftrag_empfaenger.quittiert_von_id) AS quittiert_von_helfer";
 
@@ -1222,7 +1223,7 @@ async fn anordnung_tx(
 /// Einheiten fest, an die er sich jetzt richtet (LLH-1175, Tabelle `etb_eintrag_einheit`). Der
 /// ETB-Filter „Einheit“ liest diesen Stand, nicht die aktuellen Empfänger: eine Berichtigung
 /// ersetzt sie, und alte Einträge wanderten sonst zum neuen Empfänger.
-async fn link_etb_tx(
+pub(crate) async fn link_etb_tx(
     conn: &mut sqlx::SqliteConnection,
     etb_id: i64,
     auftrag_id: i64,

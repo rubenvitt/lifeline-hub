@@ -486,6 +486,119 @@ pub async fn auftrag_quittieren(
     Ok(Json(auftrag).into_response())
 }
 
+/// Body von `POST …/decline`: der optionale Grund.
+#[derive(Debug, Default, Deserialize)]
+pub struct HelperDeclineBody {
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// Body von `POST …/complete`: die optionale Rückmeldung.
+#[derive(Debug, Default, Deserialize)]
+pub struct HelperDoneBody {
+    #[serde(default)]
+    pub report: Option<String>,
+}
+
+/// Gemeinsamer Ablauf der Zeilenschritte (LLH-2154): bestätigt, eigene Zeile, Schritt über
+/// `auftrag::zeile`, Antwort der neue Stand des Auftrags.
+async fn zeilenschritt(
+    state: &AppState,
+    g: &GeraetKontext,
+    auftrag_id: i64,
+    empfaenger_id: i64,
+    schritt: crate::auftrag::zeile::Schritt,
+) -> Result<Response, AppError> {
+    if let Some(abweisung) = fordere_bestaetigt(state, g).await? {
+        return Ok(abweisung);
+    }
+    if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
+    {
+        return Err(AppError::NotFound);
+    }
+    let benutzer_id: i64 =
+        sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+            .bind(g.kopplung_id)
+            .fetch_one(&state.pool)
+            .await?;
+    crate::auftrag::zeile::ausfuehren(
+        state,
+        g.einsatz_id,
+        auftrag_id,
+        empfaenger_id,
+        benutzer_id,
+        schritt,
+    )
+    .await?;
+    let auftrag = helfer::auftraege::load_own(&state.pool, g.kopplung_id, auftrag_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(Json(auftrag).into_response())
+}
+
+/// POST /api/devices/me/tasks/{aid}/recipients/{empf}/accept — „Annehmen“ (schließt die Quittung
+/// ein). 404 fremde Zeile, 422 aufgehoben/erledigt oder schon abgelehnt, 403 `not_confirmed`.
+pub async fn auftrag_annehmen(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+    PfadParam((auftrag_id, empfaenger_id)): PfadParam<(i64, i64)>,
+) -> Result<Response, AppError> {
+    zeilenschritt(
+        &state,
+        &g,
+        auftrag_id,
+        empfaenger_id,
+        crate::auftrag::zeile::Schritt::Annehmen,
+    )
+    .await
+}
+
+/// POST /api/devices/me/tasks/{aid}/recipients/{empf}/decline — „Ablehnen“ mit optionalem Grund
+/// (≤ 500 Zeichen). 422 nach einer Annahme.
+pub async fn auftrag_ablehnen(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+    PfadParam((auftrag_id, empfaenger_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<HelperDeclineBody>,
+) -> Result<Response, AppError> {
+    let grund = crate::routes::support::optional_max(
+        body.reason,
+        "reason",
+        crate::auftrag::zeile::ABLEHNUNGSGRUND_MAX,
+    )?;
+    zeilenschritt(
+        &state,
+        &g,
+        auftrag_id,
+        empfaenger_id,
+        crate::auftrag::zeile::Schritt::Ablehnen { grund },
+    )
+    .await
+}
+
+/// POST /api/devices/me/tasks/{aid}/recipients/{empf}/complete — „Erledigt“ mit optionaler
+/// Rückmeldung (≤ 2.000 Zeichen). 422 ohne vorherige Annahme.
+pub async fn auftrag_erledigen(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+    PfadParam((auftrag_id, empfaenger_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<HelperDoneBody>,
+) -> Result<Response, AppError> {
+    let rueckmeldung = crate::routes::support::optional_max(
+        body.report,
+        "report",
+        crate::auftrag::zeile::RUECKMELDUNG_MAX,
+    )?;
+    zeilenschritt(
+        &state,
+        &g,
+        auftrag_id,
+        empfaenger_id,
+        crate::auftrag::zeile::Schritt::Erledigen { rueckmeldung },
+    )
+    .await
+}
+
 /// Body von `PUT /api/devices/me/push`: die Push-Anmeldung der iOS-Helfer-App, wie die
 /// Lifeline-App sie bildet (ADR-0090).
 #[derive(Debug, Deserialize)]

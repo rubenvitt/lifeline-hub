@@ -39,6 +39,13 @@ pub struct HelperTaskRecipient {
     pub acknowledged_at: Option<String>,
     /// Wer quittiert hat: Anzeigename der Helfer-Kopplung, sonst Name des Kontos.
     pub acknowledged_by: Option<String>,
+    /// Angenommen (LLH-2154); schließt die Quittung ein.
+    pub accepted_at: Option<String>,
+    pub declined_at: Option<String>,
+    pub decline_reason: Option<String>,
+    pub done_at: Option<String>,
+    /// Rückmeldung beim Erledigen.
+    pub report: Option<String>,
 }
 
 /// Ein Auftrag in der Helfer-App.
@@ -46,14 +53,25 @@ pub struct HelperTaskRecipient {
 pub struct HelperTask {
     pub id: i64,
     pub number: Option<i64>,
+    /// Auftrag (Was).
     pub text: String,
+    /// Befehlsschema (LLH-2154): Lage, Absicht, Weg, Zeit, Mittel, Verbindung, Sicherheit.
+    pub situation: Option<String>,
+    pub intent: Option<String>,
     pub location: Option<String>,
     pub location_lat: Option<f64>,
     pub location_lon: Option<f64>,
+    pub route: Option<String>,
+    pub time: Option<String>,
+    pub means: Option<String>,
+    pub communication: Option<String>,
+    pub safety: Option<String>,
     pub priority: Prioritaet,
     pub deadline_at: Option<String>,
     pub issued_at: String,
     pub cancelled_at: Option<String>,
+    /// Stand des ganzen Auftrags: `open`, `in_progress`, `done` oder `approved` (abgenommen).
+    pub execution: String,
     pub recipients: Vec<HelperTaskRecipient>,
 }
 
@@ -68,6 +86,14 @@ struct Zeile {
     auftrag_id: i64,
     lfd_nr: Option<i64>,
     auftrag_text: String,
+    lage: Option<String>,
+    absicht: Option<String>,
+    weg: Option<String>,
+    zeit: Option<String>,
+    mittel: Option<String>,
+    verbindung: Option<String>,
+    sicherheit: Option<String>,
+    vollzug: String,
     ort: Option<String>,
     ort_lat: Option<f64>,
     ort_lon: Option<f64>,
@@ -80,6 +106,11 @@ struct Zeile {
     snap_anzeige: String,
     quittiert_at: Option<String>,
     quittiert_von: Option<String>,
+    angenommen_at: Option<String>,
+    abgelehnt_at: Option<String>,
+    ablehnungsgrund: Option<String>,
+    erledigt_at: Option<String>,
+    rueckmeldung: Option<String>,
 }
 
 fn art(typ: &str) -> String {
@@ -97,9 +128,17 @@ async fn eigene_zeilen(
     auftrag_id: Option<i64>,
 ) -> Result<Vec<Zeile>, AppError> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT a.id AS auftrag_id, a.lfd_nr, a.auftrag_text, a.ort, a.ort_lat, a.ort_lon, \
+        "SELECT a.id AS auftrag_id, a.lfd_nr, a.auftrag_text, a.lage, a.absicht, a.weg, a.zeit, \
+                a.mittel, a.verbindung, a.sicherheit, \
+                CASE WHEN a.abgenommen_at IS NOT NULL THEN 'approved' \
+                     WHEN ks.vollzug_status = 'vollzogen' THEN 'done' \
+                     WHEN ks.vollzug_status = 'in_arbeit' THEN 'in_progress' \
+                     ELSE 'open' END AS vollzug, \
+                a.ort, a.ort_lat, a.ort_lon, \
                 a.prioritaet, a.frist_at, a.erteilt_at, a.aufgehoben_at, \
                 ae.id AS empfaenger_id, ae.empfaenger_typ, ae.snap_anzeige, ae.quittiert_at, \
+                ae.angenommen_at, ae.abgelehnt_at, ae.ablehnungsgrund, ae.erledigt_at, \
+                ae.rueckmeldung, \
                 COALESCE((SELECT q.anzeigename FROM geraet_kopplung q \
                           WHERE q.benutzer_id = ae.quittiert_von_id AND q.ansicht = 'helfer'), \
                          (SELECT b.anzeigename FROM benutzer b \
@@ -107,6 +146,7 @@ async fn eigene_zeilen(
          FROM geraet_kopplung gk \
          JOIN auftrag a ON a.einsatz_id = gk.einsatz_id \
          JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+         LEFT JOIN kommunikation_status ks ON ks.objekt_typ = 'auftrag' AND ks.objekt_id = a.id \
          WHERE gk.id = ?1 AND {EIGENE_ZEILE} \
            AND (?2 IS NULL OR a.id = ?2) \
            AND (a.aufgehoben_at IS NULL \
@@ -128,6 +168,11 @@ fn gruppieren(zeilen: Vec<Zeile>) -> Vec<HelperTask> {
             label: z.snap_anzeige,
             acknowledged_by: z.quittiert_at.as_ref().and(z.quittiert_von),
             acknowledged_at: z.quittiert_at,
+            accepted_at: z.angenommen_at,
+            declined_at: z.abgelehnt_at,
+            decline_reason: z.ablehnungsgrund,
+            done_at: z.erledigt_at,
+            report: z.rueckmeldung,
         };
         match auftraege.last_mut() {
             Some(a) if a.id == z.auftrag_id => a.recipients.push(empfaenger),
@@ -135,13 +180,21 @@ fn gruppieren(zeilen: Vec<Zeile>) -> Vec<HelperTask> {
                 id: z.auftrag_id,
                 number: z.lfd_nr,
                 text: z.auftrag_text,
+                situation: z.lage,
+                intent: z.absicht,
                 location: z.ort,
                 location_lat: z.ort_lat,
                 location_lon: z.ort_lon,
+                route: z.weg,
+                time: z.zeit,
+                means: z.mittel,
+                communication: z.verbindung,
+                safety: z.sicherheit,
                 priority: Prioritaet::parse(&z.prioritaet).unwrap_or(Prioritaet::Normal),
                 deadline_at: z.frist_at,
                 issued_at: z.erteilt_at,
                 cancelled_at: z.aufgehoben_at,
+                execution: z.vollzug,
                 recipients: vec![empfaenger],
             }),
         }

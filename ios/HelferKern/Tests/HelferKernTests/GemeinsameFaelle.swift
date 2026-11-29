@@ -171,8 +171,8 @@ final class HelferFaelleTests: XCTestCase {
     }
 }
 
-/// Nutzlast, Ordnung, Mitteilung und Quittungsstand der Aufträge gegen
-/// `src-tauri/faelle/helfer-auftrag.json` (ADR-0111). Das Entschlüsseln selbst prüft
+/// Nutzlast, Ordnung, Mitteilung, Quittungsstand und Zeilenschritt der Aufträge gegen
+/// `src-tauri/faelle/helfer-auftrag.json` (ADR-0111, LLH-2154). Das Entschlüsseln selbst prüft
 /// `ios/HelferTests` im Simulator (kein CryptoKit unter Linux); hier Umschlag und Klartext.
 final class HelferAuftragFaelleTests: XCTestCase {
     struct Datei: Decodable {
@@ -183,6 +183,19 @@ final class HelferAuftragFaelleTests: XCTestCase {
         let quittungsstand: [QuittungsstandFall]
         let quittungstext: [QuittungstextFall]
         let erinnerung: Erinnerung
+        let schritt: [SchrittFall]
+    }
+
+    /// Abschnitt `schritt` (LLH-2154): Stand der eigenen Zeile und die Knöpfe dazu.
+    struct SchrittFall: Decodable {
+        struct Erwartet: Decodable {
+            let stand: String
+            let knoepfe: [String]
+        }
+
+        let beschreibung: String
+        let auftrag: HelferAuftrag
+        let erwartet: Erwartet
     }
 
     /// Abschnitt `erinnerung` (LLH-2157); die Zeitpunkte gelten im Server, hier nur der Titel.
@@ -363,5 +376,22 @@ final class HelferAuftragFaelleTests: XCTestCase {
                     fall.empfaenger, eigenerName: fall.eigenerName, zeitzone: utc),
                 fall.erwartet.text, fall.beschreibung)
         }
+    }
+
+    func testJederGemeinsameFallVonSchrittGilt() throws {
+        let faelle = try datei().schritt
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        for fall in faelle {
+            let stand = Schrittstand.aus(fall.auftrag)
+            XCTAssertEqual(stand.rawValue, fall.erwartet.stand, fall.beschreibung)
+            XCTAssertEqual(stand.knoepfe.map(\.rawValue), fall.erwartet.knoepfe, fall.beschreibung)
+        }
+    }
+
+    /// Jeder Stand kommt in den Fällen vor; ein neuer Fall der Enum ohne Fall in der JSON fiele
+    /// sonst nicht auf.
+    func testDieSchrittfaelleDeckenJedenStand() throws {
+        let genannt = Set(try datei().schritt.map(\.erwartet.stand))
+        XCTAssertEqual(genannt, Set(Schrittstand.allCases.map(\.rawValue)))
     }
 }

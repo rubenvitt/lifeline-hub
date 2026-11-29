@@ -121,10 +121,16 @@ final class Serververbindung {
         await anfrage("GET", "api/devices/me/tasks")
     }
 
-    /// „Übernommen“ an einer eigenen Empfängerzeile; 404 fremde Zeile, 422 aufgehoben.
-    func quittiere(auftrag: Int64, empfaenger: Int64) async -> Rueckmeldung {
+    /// Annehmen, Ablehnen oder Erledigt an einer eigenen Empfängerzeile (LLH-2154) → `HelperTask`;
+    /// 403 `not_confirmed`, 404 fremde Zeile, 422 aufgehoben, vollzogen oder falscher Zustand.
+    /// Den Body (`reason`, `report`) baut der Kern (`Zeilenschritt.meldung`). Die ältere Quittung
+    /// (`…/acknowledge`) bietet die App nicht mehr an.
+    func schritt(
+        _ schritt: Zeilenschritt, auftrag: Int64, empfaenger: Int64, text: String?
+    ) async -> Rueckmeldung {
         await anfrage(
-            "POST", "api/devices/me/tasks/\(auftrag)/recipients/\(empfaenger)/acknowledge")
+            "POST", "api/devices/me/tasks/\(auftrag)/recipients/\(empfaenger)/\(schritt.pfad)",
+            body: schritt.meldung(text))
     }
 
     /// Push-Anmeldung der Kopplung (ersetzt eine vorige); 204.
