@@ -1,3 +1,79 @@
+## [1.0.0-alpha.203](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.202...v1.0.0-alpha.203) (2026-11-29)
+
+### Wichtige Änderungen
+
+- **Datenbank-Migrationen:** Dieses Release bringt mehrere Migrationen mit:
+  - eine neue Ablage für Meldungsvorschläge sowie Herkunftsangaben an Meldungen
+  - eine Spalte für fehlende Anlagen im Versand
+  - erweiterte Aktionen im Zugangsprotokoll
+  - einen angepassten Schutz der Org-Einstellungen bei Hub-Kopplung
+- **Öffentliche API v1:**
+  - Der neue Scope `meldungen:write` und der neue Weg `POST /api/v1/report-suggestions` nehmen Meldungsvorschläge von Fremdsystemen an.
+  - Der neue Fehlercode `incident_not_released` (409) bedeutet: Der Einsatz ist nicht freigegeben, oder das Modul Meldungen ist dort ausgeblendet.
+  - Für die Einsatzfreigabe gelten neue Regeln für Scopes mit Einsatzbezug, lesend und schreibend. Sie lösen die bisherige Entscheidung ab.
+- **Org-Einstellungen:**
+  - Der Schalter „Fremdebenen im eigenen Netz“ hat einen eigenen Schreibweg (`PUT /api/org-settings/foreign-layers/lan`). Das allgemeine Speichern der Org-Einstellungen schreibt ihn nicht mehr.
+  - Liefert ein Hub die Org-Einstellungen, lehnt das allgemeine Speichern jetzt immer als Ganzes mit 409 ab, auch wenn sich keiner der verteilten Werte geändert hat.
+- **Versand-Anbindungen (SMTP, Matrix, Fax):** Sie prüfen in festem Takt. Ein abweichendes Intervall beim Anlegen oder Ändern wird mit 400 abgelehnt.
+- **Ortung:** Beim Koppeln eines Fahrzeugs lässt sich jetzt die Instanzkopplung angeben, über die die Kennung kommt.
+
+### Kräfte und Mittel
+
+- **Ortung über eine Direktkopplung zweier ELW:** Ein ELW kann Ortungskennungen von einem direkt gekoppelten ELW übernehmen, nicht mehr nur über den Hub.
+- Der Koppeldialog nennt bei solchen Kennungen die Herkunft („· über …“).
+- Antwortet eine Quelle nicht, meldet der Dialog das nur für diese Quelle. Die Kennungen der übrigen Quellen bleiben wählbar.
+
+### Meldungen
+
+- **Meldungsvorschläge von Fremdsystemen** (z. B. Mesh-Knoten): Maschinelle Zugänge können Meldungen als unverifizierte Vorschläge einreichen. Daraus entsteht weder ein ETB-Eintrag noch eine Meldung, bis ein Mensch den Vorschlag übernimmt.
+- Über der Meldungsliste steht der Bereich „Vorschläge · unverifiziert (n)“ mit Zeit, Herkunft (etwa Knoten, signiert oder nicht) und Wortlaut.
+- **„Als Meldung übernehmen“** öffnet das Meldungsformular vorbelegt:
+  - Inhalt und Absender
+  - Meldeweg Funk, Art Sonstige
+  - Ereigniszeit aus der Sendezeit, sonst aus dem Empfang
+
+  Ist der Vorschlag inzwischen weg, sagt der Dialog das und bietet „Als neue Meldung erfassen“ an.
+- **„Verwerfen“** fragt vorher nach, denn Verwerfen lässt sich nicht rückgängig machen.
+- Übernehmen und Verwerfen brauchen Schreibrecht im Einsatz. Die Mitarbeit sieht die Vorschläge nur, Gerätekonten sehen den Bereich nicht.
+- Übernommene Meldungen und Lagemeldungen tragen ein Etikett „unverifiziert übernommen“ mit ihrer Herkunft.
+- Der Modulzähler der Meldungen zählt offene Vorschläge mit.
+- Vorschläge verfallen nach 12 Stunden oder wenn der Einsatz nicht mehr aktiv ist. Nach 7 Tagen werden sie gelöscht.
+
+### Lagekarte
+
+- Das Livebild der Drohne steht jetzt im linken Kartenblock unter der Zeigerkoordinate und verdeckt sie nicht mehr. Die Breite passt sich an, das Seitenverhältnis 16:9 bleibt.
+- Unter dem Livebild bleibt kein farbiger Kasten mehr auf der Karte zurück.
+- „Suchlage zuschalten“ blendet die Ebene „Drohnenlage (Suchlage)“ an diesem Arbeitsplatz gleich ein. Andere Arbeitsplätze und der Lagemonitor bleiben unverändert.
+
+### Kommunikation
+
+- **Senden-Dialog:** Fehlt für einen Kanal die Anbindung, sperrt der Dialog die Adressen genau dieses Kanals und nennt den Grund an der Adresse, nicht mehr nur bei Matrix.
+  - Ist Mail gesperrt, springt die erste Matrix-Adresse ein, und umgekehrt.
+  - Faxnummern werden ohne Ersatz gesperrt.
+- **Matrix-Teilzustellung:** Ging der Text hinaus, aber nicht alle Anlagen, steht im ETB „teilweise zugestellt (Text ja, n Anlagen nein)“ mit Grund. Die Versandliste zeigt denselben Zustand.
+- **Matrix-Fehler** sind genauer eingeordnet:
+  - Ein Schlüsselspeicher, der sich nicht öffnen lässt, erscheint als eigener Fehler mit Handlungsbedarf.
+  - Ein verweigerter Schlüsselabgleich gilt als Ablehnung, nicht mehr als „ungültige Antwort“ oder „kein Zutritt zum Raum“.
+  - Kurzzeitige Speicherprobleme gelten als vorübergehend.
+
+### Verwaltung
+
+- **Anbindungen:**
+  - SMTP, Matrix und Fax zeigen jetzt „Prüfung“ statt „Abruf“: kein Intervall beim Anlegen, „Zuletzt geprüft“, „Nächste Prüfung“ und „Letzte Prüfungen“.
+  - Am gekoppelten ELW lassen sich reine Meldungszugänge anlegen und ihr Code lässt sich einlösen. Weitere Rechte bleiben dort mit Begründung gesperrt.
+  - An einem Spiegel ist ein Meldungszugang nicht schaltbar. Der Grund steht an der Zeile, eine bestehende Freigabe lässt sich beenden.
+- **Einstellungen:**
+  - Die Seite hat wieder eine einzige Speichern-Leiste.
+  - Liefert der Hub die Org-Einstellungen, bleibt der Schalter „Fremdebenen“ am ELW trotzdem bedienbar, mit dem Hinweis „Wird am Hub gepflegt · außer Fremdebenen“.
+  - Der Schalter gilt je Instanz, übersteht die Übernahme vom Hub und wird nicht übertragen.
+- **Zugangsprotokoll:** Änderungen an Aufbewahrungsdauer, Skelett-Frist und Nachbereitung erscheinen jetzt mit altem und neuem Wert.
+
+### Betrieb und Installation
+
+- Die iOS-Push-Sperre eines Hubs wird nicht mehr in Lage-Snapshots eingefroren.
+- Zwei gleichnamige gesperrte Hubs werden in der Hinweisleiste korrekt angezeigt.
+- Gelöschte Matrix-Anbindungen hinterlassen keine Reste mehr im Speicher.
+
 ## [1.0.0-alpha.202](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.201...v1.0.0-alpha.202) (2026-11-27)
 
 ### Helfer-App
