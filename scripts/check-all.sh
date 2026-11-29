@@ -181,10 +181,14 @@ schritt_4() {
 rust_tests_in_teilen() {
   local -a ws=(--workspace --exclude lifeline-desktop) namen teil
   local anzahl groesse i n teile="${RUST_TEST_TEILE:-4}"
-  # Bibliothek erst allein: Ihr Bau (gut 5 GB) und ihr Unit-Test-Bau (gut 8 GB) liefen sonst
-  # gleichzeitig, auf 15 GB Speicher mit Auslagerung bis 9 GB (Stand-Log 27.11.). `cargo test`
-  # nimmt die fertige Bibliothek danach unverändert.
-  ohne_dev_env cargo build "${ws[@]}" --lib
+  # Bibliothek erst allein: Ihr Bau (bis 7 GB) und ihr Unit-Test-Bau (bis 11 GB) liefen sonst
+  # gleichzeitig, auf 15 GB Speicher mit Auslagerung bis 5 GB (Stand-Log 29.11., LLH-2164).
+  # Vorab baut `cargo test --no-run` sie, NICHT `cargo build --lib`: Nur ein Test-Bau schaltet
+  # die Dev-Abhängigkeiten zu (Resolver 2), die die Features von tokio, matrix-sdk, ruma u. a.
+  # erweitern. Ein `cargo build` legte deshalb eine zweite Bibliothek an, und der Test-Bau
+  # übersetzte sie danach erneut, wieder parallel zum Unit-Test-Bau. So findet der zweite Aufruf
+  # die Bibliothek fertig vor und baut nur noch die Unit-Tests.
+  ohne_dev_env cargo test "${ws[@]}" --no-run --bins --examples
   ohne_dev_env cargo test "${ws[@]}" --lib --bins --examples
   testprogramme_loeschen
   ohne_dev_env cargo test "${ws[@]}" --doc
@@ -543,9 +547,12 @@ schritt_15() {
   # Paketzuschnitt wie Schritt 4, NICHT `-p lifeline-hub`: Cargo vereinigt die Features der
   # Abhängigkeiten über die gewählten Pakete; ohne die übrigen Mitglieder baute es rund 120
   # Abhängigkeiten ein zweites Mal. So baut es nur das eigene Crate neu.
-  # Erst EIN Bau (Testbibliothek, Bibliothek, Binary und `dev_present` parallel), dann zwei
-  # Läufe: der Filter `dev::` gälte sonst auch für `dev_present`, dessen Testnamen ihn nicht
-  # tragen. Ein Test hinter `dev-seeds` gehört deshalb nach `src/dev/` oder `tests/dev_present.rs`.
+  # Erst bauen, dann zwei Läufe: der Filter `dev::` gälte sonst auch für `dev_present`, dessen
+  # Testnamen ihn nicht tragen. Ein Test hinter `dev-seeds` gehört deshalb nach `src/dev/` oder
+  # `tests/dev_present.rs`. Gebaut wird in zwei Aufrufen, erst Bibliothek, Binary und
+  # `dev_present`, dann die Unit-Tests: In einem Aufruf liefen Bibliothek (bis 7 GB) und
+  # Unit-Test-Bau (bis 11 GB) parallel, in der CI blieben so unter 900 MB Speicher frei
+  # (LLH-2164, wie Schritt 4).
   bauziel_pruefen "$ROOT"
   # Der Bau für `dev_present` legt das Backend-Binary MIT Feature nach `target/debug/lifeline-hub`,
   # wo Schritt 7 und ein alleinstehendes `pnpm e2e` es suchen. Dieses Binary seedet beim Start
@@ -555,7 +562,8 @@ schritt_15() {
   # Falle gilt der Subshell, in der lib/schritte.sh jeden Schritt fährt.
   trap 'ohne_dev_env cargo test --workspace --exclude lifeline-desktop --test dev_absent --no-run' EXIT
   local auswahl=(--workspace --exclude lifeline-desktop --features lifeline-hub/dev-seeds)
-  ohne_dev_env cargo test "${auswahl[@]}" --lib --test dev_present --bin lifeline-hub --no-run
+  ohne_dev_env cargo test "${auswahl[@]}" --test dev_present --bin lifeline-hub --no-run
+  ohne_dev_env cargo test "${auswahl[@]}" --lib --no-run
   # Ein Filter, der nichts trifft, meldet grün: nach einem Umbenennen von `src/dev/` liefe der
   # Schritt mit null Tests weiter. Deshalb vorher zählen.
   local anzahl
