@@ -7,11 +7,12 @@ import { useKanaeleSammlung } from '../api/externeStellen';
 import {
   ANBINDUNG_GRUENDE,
   AUSGANG_FEHLER_TEXT,
-  anbindungKanal,
+  anbindungKanaele,
+  anbindungTexte,
   ausgangKanal,
   useSendeVersaende,
-  type AusgangKanal,
   versandFehler,
+  type AusgangKanal,
   type QuelleFilter,
 } from '../api/ausgang';
 import type { AusgangFehler, KanalArt, KanalMitStelle } from '../api/types';
@@ -29,6 +30,9 @@ interface FormWerte {
 }
 
 const VORSCHAU_ZEILEN = 3;
+
+/** Rangfolge, in der je Stelle eine Adresse für eine gesperrte nachrückt; Fax nie. */
+const RUECKFALL: readonly KanalArt[] = ['matrix', 'threema', 'email'];
 
 function groesse(bytes: number): string {
   return bytes >= 1024 * 1024
@@ -54,23 +58,14 @@ function nachStelle(kanaele: readonly KanalMitStelle[]): KanalMitStelle[][] {
 }
 
 /**
- * Ersatz, wenn ein Kanal gesperrt ist: die erste Adresse dieses Kanals derselben Stelle. Eine
- * Faxnummer wählt man bewusst, deshalb gibt es für sie keinen Ersatz und sie ersetzt nichts.
- */
-const ERSATZ: Record<AusgangKanal, AusgangKanal | null> = {
-  email: 'matrix',
-  matrix: 'email',
-  fax: null,
-};
-
-/**
- * Senden eines freigegebenen Lageberichts, Befehls oder einer Nachforderung per E-Mail, Fax oder
- * Matrix (LLH-2093, LLH-2095, LLH-2094, Spec 7 und 8): Adressen der aktiven Externen Stellen zum
+ * Senden eines freigegebenen Lageberichts, Befehls oder einer Nachforderung per E-Mail, Fax,
+ * Matrix oder Threema (LLH-2093, LLH-2095, LLH-2094, LLH-2096): Adressen der aktiven Externen Stellen zum
  * Anhaken, je Stelle beisammen unter ihrem Namen (Kanal als Wort davor), die Stellen des Verteilers bzw. der Adressat sind mit je einer
  * Adresse vorbelegt, nie mit einer Faxnummer, damit eine Stelle nicht doppelt Post bekommt. Fehlt
- * die Anbindung eines Kanals, sind nur dessen Adressen gesperrt, mit Grund je Kanal (LLH-2147).
- * Nur online; ein Versand wird nie
- * vorgemerkt.
+ * die Anbindung eines Kanals, sind nur dessen Adressen gesperrt, mit Grund je Kanal (LLH-2147), und
+ * je Stelle rückt für eine gesperrte Adresse die nächste freie nach (Matrix, Threema, Mail); eine
+ * Faxnummer wählt man bewusst, sie rückt nie nach und für sie rückt nichts nach. Nur online; ein
+ * Versand wird nie vorgemerkt.
  */
 export default function SendenDialog({
   offen,
@@ -102,19 +97,9 @@ export default function SendenDialog({
   const gewaehlt = Form.useWatch('kanaele', form) as number[] | undefined;
   const kanaeleQuery = useKanaeleSammlung();
   const sende = useSendeVersaende(einsatzId, quelle);
-  // Der Server kennt heute E-Mail, Fax und Matrix; ein anderer Kanal bleibt aus der Auswahl.
-  const kanaele = useMemo(
-    () =>
-      kanaeleQuery.data?.filter(
-        (k) =>
-          k.channel.channel === 'email' ||
-          k.channel.channel === 'fax' ||
-          k.channel.channel === 'matrix',
-      ),
-    [kanaeleQuery.data],
-  );
+  const kanaele = kanaeleQuery.data;
   /** Grund je Kanal, warum seine Adressen gesperrt sind, nachdem der Server die Anbindung ablehnte. */
-  const [kanalGesperrt, setKanalGesperrt] = useState<Partial<Record<AusgangKanal, string>>>({});
+  const [sperren, setSperren] = useState<Partial<Record<AusgangKanal, string>>>({});
   /** Kanäle der zuletzt gesendeten Adressen: nach ihnen richtet sich der Wortlaut einer Ablehnung. */
   const [gesendet, setGesendet] = useState<KanalArt[]>([]);
 
@@ -129,7 +114,7 @@ export default function SendenDialog({
   useEffect(() => {
     if (!offen || !kanaele || vorbelegtFuer.current === clientId) return;
     vorbelegtFuer.current = clientId;
-    setKanalGesperrt({});
+    setSperren({});
     form.setFieldValue('kanaele', [...empfaengerVorschlag(kanaele, vorschlagNamen)]);
   }, [offen, kanaele, clientId, form, vorschlagNamen]);
 
@@ -148,37 +133,39 @@ export default function SendenDialog({
     ANBINDUNG_GRUENDE.has(sende.error.grund);
 
   /**
-   * Eine Ablehnung wegen der Anbindung eines Kanals sperrt dessen Adressen, nicht den Dialog. Für
-   * eine abgewählte Adresse kommt die erste Adresse des Ersatzkanals derselben Stelle dazu
-   * (`ERSATZ`), sofern die Stelle nicht schon eine davon gewählt hat und der Ersatz frei ist.
+   * Eine Ablehnung wegen der Anbindung eines oder mehrerer Kanäle sperrt deren Adressen, nicht den
+   * Dialog. Je Stelle, der eine gesperrte Adresse außer einer Faxnummer abgewählt wurde, rückt die
+   * nächste freie Adresse nach (`RUECKFALL`), sofern die Stelle nicht schon eine davon gewählt hat.
    */
-  const merkeKanalSperre = (e: unknown, arten: readonly KanalArt[]) => {
+  const merkeSperren = (e: unknown, arten: readonly KanalArt[]) => {
     if (!(e instanceof ApiError) || !e.grund || !ANBINDUNG_GRUENDE.has(e.grund)) return;
-    const betroffenerKanal = anbindungKanal(e, arten);
-    const gesperrt = {
-      ...kanalGesperrt,
-      [betroffenerKanal]: AUSGANG_FEHLER_TEXT[betroffenerKanal][e.grund as AusgangFehler],
-    };
-    setKanalGesperrt(gesperrt);
+    const texte = anbindungTexte(e, arten);
+    const neu = anbindungKanaele(e, arten);
+    if (neu.length === 0) return;
+    const alle = { ...sperren };
+    for (const k of neu) alle[k] = texte[k] ?? AUSGANG_FEHLER_TEXT[k][e.grund as AusgangFehler];
+    setSperren(alle);
+    const gesperrt = (k: KanalMitStelle) => ausgangKanal(k.channel.channel) in alle;
     const kanalVon = (id: number) => kanaele?.find((k) => k.channel.id === id);
-    const istBetroffen = (id: number) => {
-      const art = kanalVon(id)?.channel.channel;
-      return art !== undefined && ausgangKanal(art) === betroffenerKanal;
-    };
     const gewaehlteIds = (form.getFieldValue('kanaele') as number[] | undefined) ?? [];
-    const rest = gewaehlteIds.filter((id) => !istBetroffen(id));
-    const ersatz = ERSATZ[betroffenerKanal];
-    if (ersatz && !gesperrt[ersatz]) {
-      const betroffen = new Set(
-        gewaehlteIds.filter(istBetroffen).map((id) => kanalVon(id)?.agency_id),
-      );
-      for (const stelleId of betroffen) {
-        const kandidaten = (kanaele ?? []).filter(
-          (k) => k.agency_id === stelleId && ausgangKanal(k.channel.channel) === ersatz,
+    const rest = gewaehlteIds.filter((id) => {
+      const k = kanalVon(id);
+      return k !== undefined && !gesperrt(k);
+    });
+    const betroffen = new Set(
+      gewaehlteIds.flatMap((id) => {
+        const k = kanalVon(id);
+        return k && gesperrt(k) && k.channel.channel !== 'fax' ? [k.agency_id] : [];
+      }),
+    );
+    for (const stelleId of betroffen) {
+      const ersatz = (kanaele ?? [])
+        .filter((k) => k.agency_id === stelleId && k.channel.channel !== 'fax' && !gesperrt(k))
+        .sort(
+          (a, b) => RUECKFALL.indexOf(a.channel.channel) - RUECKFALL.indexOf(b.channel.channel),
         );
-        if (kandidaten.length > 0 && !kandidaten.some((k) => rest.includes(k.channel.id))) {
-          rest.push(kandidaten[0].channel.id);
-        }
+      if (ersatz.length > 0 && !ersatz.some((k) => rest.includes(k.channel.id))) {
+        rest.push(ersatz[0].channel.id);
       }
     }
     form.setFieldValue('kanaele', rest);
@@ -212,7 +199,7 @@ export default function SendenDialog({
             recipients: w.kanaele.map((channel_id) => ({ channel_id })),
           })
           .catch((e: unknown) => {
-            merkeKanalSperre(e, arten);
+            merkeSperren(e, arten);
             throw e;
           });
       }}
@@ -249,12 +236,12 @@ export default function SendenDialog({
                   {gruppe[0].agency_name}
                 </Textstufe>
                 {gruppe.map((k) => {
-                  const sperrGrund = kanalGesperrt[ausgangKanal(k.channel.channel)];
+                  const sperrgrund = sperren[ausgangKanal(k.channel.channel)];
                   return (
                     <Checkbox
                       key={k.channel.id}
                       value={k.channel.id}
-                      disabled={sperrGrund !== undefined}
+                      disabled={sperrgrund !== undefined}
                       aria-label={`${kanalKurz(k.channel.channel)} ${k.agency_name} · ${k.channel.address}`}
                     >
                       <Textstufe stufe="textKlein" ton="gedaempft">
@@ -262,10 +249,10 @@ export default function SendenDialog({
                       </Textstufe>{' '}
                       {k.channel.address}
                       {k.channel.label ? ` (${k.channel.label})` : ''}
-                      {sperrGrund && (
+                      {sperrgrund !== undefined && (
                         <Typography.Text type="danger" style={schriftStil('textKlein')}>
                           {' '}
-                          · {sperrGrund}
+                          · {sperrgrund}
                         </Typography.Text>
                       )}
                     </Checkbox>

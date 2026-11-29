@@ -149,6 +149,10 @@ const _: () = assert!(
     super::zusteller::MATRIX_ZUSTELL_ZEITLIMIT.as_secs() < HAENGT_NACH.as_secs(),
     "Matrix-Zustellung länger als HAENGT_NACH"
 );
+const _: () = assert!(
+    super::zusteller::THREEMA_ZUSTELL_ZEITLIMIT.as_secs() < HAENGT_NACH.as_secs(),
+    "Threema-Zustellung länger als HAENGT_NACH"
+);
 
 /// Im laufenden Betrieb: ein Versand, dessen Merker seit [`HAENGT_NACH`] steht und den kein
 /// Versuch dieses Laufs mehr hält (der Abschluss scheiterte zweimal, die Zustellung stürzte
@@ -468,6 +472,19 @@ async fn run_one(
             return abschliessen(pool, live, &zeile, Some(&marke), e, text, &[]).await;
         }
     };
+    // Threema (LLH-2096): der gemerkte Schlüssel des Empfängers; der Zusteller vergleicht.
+    let gemerkt = if zeile.kanal == KanalArt::Threema {
+        match repo::load_threema_schluessel(pool, zeile.org_id, &zeile.adresse).await {
+            Ok(k) => k,
+            Err(e) => {
+                tracing::error!(versand = %zeile.id, "Ausgang: Threema-Schlüssel nicht lesbar: {e}");
+                let (e, text) = vorher_gescheitert(jetzt());
+                return abschliessen(pool, live, &zeile, Some(&marke), e, text, &[]).await;
+            }
+        }
+    } else {
+        None
+    };
     let anhaenge = match load_anhaenge(pool, &zeile).await {
         Ok(a) => a,
         Err(AnhangFehler::ZuGross) => {
@@ -608,16 +625,29 @@ async fn run_one(
             .as_ref()
             .map(|p| (dateiname.as_str(), p.bytes.as_slice())),
         gesendet: &gesendet,
+        threema_schluessel: gemerkt.as_deref(),
     };
 
     // Das Netz, ohne Datenbankverbindung.
     let antwort = zusteller.mail.zustellen(&auftrag).await;
     let anlagen = anhaenge.len();
+    // Threema teilt einen langen Text in mehrere Teile, die Anlagen folgen danach; sonst ist der
+    // Text Teil 0 und die Anlagen 1..=n.
+    let text_teile = match zeile.kanal {
+        KanalArt::Threema => {
+            crate::ausgang::zusteller::threema_teile(&zeile.betreff, &zeile.inhalt, 0).len()
+        }
+        _ => 1,
+    };
     drop(anhaenge);
     drop(pdf);
     let t = jetzt();
     // Die gesendeten Teile merkt sich der Lauf mit dem Ergebnis, auch bei einem Fehlschlag; bei
     // SMTP sind sie leer.
+    let neuer_schluessel = match &antwort {
+        Ok(z) => z.neuer_schluessel.as_deref(),
+        Err(f) => f.neuer_schluessel.as_deref(),
+    };
     let (ergebnis, text, teile) = match &antwort {
         Ok(z) => (
             Ergebnis::Uebergeben {
@@ -629,12 +659,24 @@ async fn run_one(
             &z.teile,
         ),
         Err(f) => {
-            let teilweise = anlagen_offen(anlagen, &gesendet, &f.teile);
+            let teilweise = anlagen_offen(text_teile, anlagen, &gesendet, &f.teile);
             let (e, text) = nach_fehler(&zeile, f, erster, versuche, t, teilweise);
             (e, text, &f.teile)
         }
     };
-    abschliessen(pool, live, &zeile, Some(&marke), ergebnis, text, teile).await?;
+    abschliessen_mit(
+        pool,
+        live,
+        &zeile,
+        Abschluss::Versuch {
+            begonnen: Some(&marke),
+            ergebnis,
+            teile,
+            schluessel: neuer_schluessel.map(|k| (zeile.org_id, zeile.adresse.as_str(), k)),
+        },
+        text,
+    )
+    .await?;
     // Braucht die Anbindung einen Eingriff (SMTP: Anmeldung, TLS), soll ihr Lauf es gleich
     // selbst feststellen und melden (ADR-0086); der Versand ändert ihren Zustand nie.
     if let Err(Fehlschlag {
@@ -873,15 +915,23 @@ fn etb_text_mit(zeile: &VersandZeile, fehler: AusgangFehler, grund: &str) -> Str
     etb_text_teilweise(zeile, fehler, grund, None)
 }
 
-/// Wie viele Anlagen eines Versands nicht hinausgingen, obwohl der Text (Teil 0) es tat (LLH-2146):
-/// `anlagen` ist ihre Zahl (Teile 1…`anlagen`), `gesendet` die früher gemerkten, `neu` die in
-/// diesem Versuch gesendeten Teile. `None` ohne Text oder wenn nichts fehlt.
-fn anlagen_offen(anlagen: usize, gesendet: &[i64], neu: &[(i64, String)]) -> Option<i64> {
+/// Wie viele Anlagen eines Versands nicht hinausgingen, obwohl der ganze Text es tat (LLH-2146):
+/// `text_teile` ist die Zahl der Textteile (Teile 0…`text_teile`-1; mehr als einer nur bei
+/// Threema, LLH-2096), `anlagen` die Zahl der Anlagen, die danach folgen, `gesendet` die früher
+/// gemerkten, `neu` die in diesem Versuch gesendeten Teile. `None` ohne ganzen Text oder wenn
+/// nichts fehlt.
+fn anlagen_offen(
+    text_teile: usize,
+    anlagen: usize,
+    gesendet: &[i64],
+    neu: &[(i64, String)],
+) -> Option<i64> {
     let ging = |teil: i64| gesendet.contains(&teil) || neu.iter().any(|(t, _)| *t == teil);
-    if !ging(0) {
+    let text = text_teile as i64;
+    if !(0..text).all(ging) {
         return None;
     }
-    let offen = (1..=anlagen as i64).filter(|t| !ging(*t)).count() as i64;
+    let offen = (text..text + anlagen as i64).filter(|t| !ging(*t)).count() as i64;
     (offen > 0).then_some(offen)
 }
 
@@ -1036,6 +1086,7 @@ async fn abschliessen(
             begonnen,
             ergebnis,
             teile,
+            schluessel: None,
         },
         etb,
     )
@@ -1050,6 +1101,9 @@ enum Abschluss<'a> {
         begonnen: Option<&'a str>,
         ergebnis: Ergebnis,
         teile: &'a [(i64, String)],
+        /// Ein neu abgefragter Threema-Schlüssel `(org_id, threema_id, public_key)` (LLH-2096),
+        /// gemerkt in derselben Transaktion wie Teile und Ergebnis.
+        schluessel: Option<(i64, &'a str, &'a str)>,
     },
     Abfrage(Abfrage),
 }
@@ -1065,10 +1119,21 @@ async fn schreibe_abschluss(
             begonnen,
             ergebnis,
             teile,
+            schluessel,
         } => {
             // Gesendete Teile sind hinaus, auch wenn ein anderer Lauf das Ergebnis schon schrieb:
             // gemerkt werden sie immer, damit kein späterer Versuch sie doppelt sendet.
             repo::save_teile_tx(&mut *conn, id, teile, gesendet_at).await?;
+            if let Some((org_id, threema_id, public_key)) = schluessel {
+                repo::save_threema_schluessel_tx(
+                    &mut *conn,
+                    *org_id,
+                    threema_id,
+                    public_key,
+                    gesendet_at,
+                )
+                .await?;
+            }
             repo::save_ergebnis_tx(conn, id, *begonnen, ergebnis.clone()).await
         }
         Abschluss::Abfrage(abfrage) => repo::save_abfrage_tx(conn, id, *abfrage).await,
@@ -1181,15 +1246,24 @@ mod tests {
     }
 
     #[test]
+    fn anlagen_offen_zaehlt_bei_mehrteiligem_text_erst_nach_allen_textteilen() {
+        let t = |n: i64| (n, format!("$e{n}"));
+        // Threema: Text in zwei Teilen (0, 1), Anlage als Teil 2.
+        assert_eq!(anlagen_offen(2, 1, &[], &[t(0), t(1)]), Some(1));
+        assert_eq!(anlagen_offen(2, 1, &[], &[t(0)]), None);
+        assert_eq!(anlagen_offen(2, 1, &[0, 1, 2], &[]), None);
+    }
+
+    #[test]
     fn anlagen_offen_nur_wenn_der_text_ging() {
         let t = |n: i64| (n, format!("$e{n}"));
-        assert_eq!(anlagen_offen(2, &[], &[t(0)]), Some(2));
-        assert_eq!(anlagen_offen(2, &[0], &[t(1)]), Some(1));
-        assert_eq!(anlagen_offen(2, &[0], &[]), Some(2));
-        assert_eq!(anlagen_offen(2, &[], &[t(1)]), None);
-        assert_eq!(anlagen_offen(0, &[0], &[]), None);
-        assert_eq!(anlagen_offen(2, &[0, 1, 2], &[]), None);
-        assert_eq!(anlagen_offen(2, &[], &[]), None);
+        assert_eq!(anlagen_offen(1, 2, &[], &[t(0)]), Some(2));
+        assert_eq!(anlagen_offen(1, 2, &[0], &[t(1)]), Some(1));
+        assert_eq!(anlagen_offen(1, 2, &[0], &[]), Some(2));
+        assert_eq!(anlagen_offen(1, 2, &[], &[t(1)]), None);
+        assert_eq!(anlagen_offen(1, 0, &[0], &[]), None);
+        assert_eq!(anlagen_offen(1, 2, &[0, 1, 2], &[]), None);
+        assert_eq!(anlagen_offen(1, 2, &[], &[]), None);
     }
 
     #[test]

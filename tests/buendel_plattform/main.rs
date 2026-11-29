@@ -24,6 +24,8 @@ mod adapter_schluesselwechsel;
 mod adapter_sipgate;
 #[path = "../adapter_smtp.rs"]
 mod adapter_smtp;
+#[path = "../adapter_threema.rs"]
+mod adapter_threema;
 #[path = "../anbindungen_webhook.rs"]
 mod anbindungen_webhook;
 #[path = "../anfrageprotokoll.rs"]
