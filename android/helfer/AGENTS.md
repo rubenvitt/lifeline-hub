@@ -58,6 +58,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   mehr an. Stand, Knöpfe, Ordnung, Rückfragen und die Angaben des Details entscheidet
   `Auftraege` (Fälle `schritt`, `ordnung`); nichts wird vorgemerkt, ein gescheiterter Schritt
   nennt „Bitte über Funk bestätigen“ an der Zeile.
+- **Kartensprung (LLH-2163):** der Ort mit Koordinate öffnet per `geo:`-Link
+  (`Auftraege.kartenlink`, Fälle `karte`) die Karten-App am Punkt mit Ortstext, ohne Navigation;
+  ohne Karten-App bleibt der Ort Text.
 - **Mitteilungen** im Kanal „Aufträge“ (`auftraege-pager`), `VISIBILITY_PRIVATE`, öffentliche
   Fassung „Neuer Auftrag“. Ohne Mitteilungsrecht Hinweis in „Angemeldet“. Aufträge nie auf die Platte.
 - **Pager (LLH-2157):** Pagerton `res/raw/pagerton.wav` (nur aus `scripts/helfer/pagerton.sh`) mit

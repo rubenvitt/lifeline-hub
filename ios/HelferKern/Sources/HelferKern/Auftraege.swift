@@ -601,9 +601,40 @@ public enum AuftragAnzeige {
         return teile.isEmpty ? nil : teile.joined(separator: " · ")
     }
 
+    /// Kartensprung vom Ort im Detail (LLH-2163, gemeinsame Fälle `karte`): Apple-Karten zeigen den
+    /// Punkt mit dem Ortstext als Bezeichnung, ohne Navigation zu starten (die Route bietet die
+    /// Karten-App selbst an). `nil` ohne Ortstext, ohne beide Koordinaten oder außerhalb des
+    /// gültigen Bereichs; dann bleibt der Ort reiner Text. Die Form `?ll=…&q=…` kennt jedes iOS ab
+    /// 17.4; ohne Karten-App öffnet sie die Webkarte.
+    public static func kartenlink(_ a: HelferAuftrag) -> URL? {
+        guard let punkt = Kartenpunkt(a) else { return nil }
+        return URL(string: "https://maps.apple.com/?ll=\(punkt.koordinate)&q=\(punkt.name)")
+    }
+
     static func ohneRand(_ text: String?) -> String? {
         let t = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return t.isEmpty ? nil : t
+    }
+}
+
+/// Punkt des Kartensprungs (LLH-2163): Koordinate mit sechs Nachkommastellen (gut 10 cm) und der
+/// Ortstext ohne Rand, prozentkodiert in UTF-8 (nur `A–Z a–z 0–9 - . _ ~` bleiben), gleich wie
+/// `Auftraege.kartenlink` in `android/helferkern`.
+struct Kartenpunkt: Equatable {
+    let koordinate: String
+    let name: String
+
+    private static let unreserviert = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    init?(_ a: HelferAuftrag) {
+        guard let ort = AuftragAnzeige.ohneRand(a.location),
+            let lat = a.locationLat, let lon = a.locationLon,
+            lat.isFinite, lon.isFinite, (-90...90).contains(lat), (-180...180).contains(lon),
+            let name = ort.addingPercentEncoding(withAllowedCharacters: Self.unreserviert)
+        else { return nil }
+        koordinate = String(format: "%.6f,%.6f", lat, lon)
+        self.name = name
     }
 }
 

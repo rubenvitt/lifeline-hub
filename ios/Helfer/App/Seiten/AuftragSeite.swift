@@ -198,7 +198,9 @@ struct AuftragSeite: View {
             if !angaben.isEmpty {
                 VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelMd) {
                     ForEach(angaben) { angabe in
-                        Angabezeile(angabe: angabe)
+                        Angabezeile(
+                            angabe: angabe,
+                            karte: angabe.art == .ort ? AuftragAnzeige.kartenlink(auftrag) : nil)
                     }
                 }
                 .karte()
@@ -210,9 +212,12 @@ struct AuftragSeite: View {
     }
 }
 
-/// Eine Angabe: kleine Bezeichnung mit Zeichen, darunter der Wert.
+/// Eine Angabe: kleine Bezeichnung mit Zeichen, darunter der Wert. Mit `karte` (nur der Ort mit
+/// Koordinate, LLH-2163) ist die Angabe ein Link in die Karten-App: Wert in Bedienfarbe mit
+/// Kartenzeichen, die App zeigt dort den Punkt.
 private struct Angabezeile: View {
     let angabe: Angabe
+    var karte: URL? = nil
 
     private var symbol: String {
         switch angabe.art {
@@ -231,6 +236,17 @@ private struct Angabezeile: View {
     }
 
     var body: some View {
+        if let karte {
+            Link(destination: karte) { inhalt }
+                .accessibilityHint("Öffnet die Karten-App")
+                .accessibilityIdentifier("angabe-\(angabe.art.rawValue)")
+        } else {
+            inhalt
+                .accessibilityIdentifier("angabe-\(angabe.art.rawValue)")
+        }
+    }
+
+    private var inhalt: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
             Label {
                 Text(angabe.bezeichnung).schrift(Stil.klein, relativeTo: .subheadline)
@@ -238,14 +254,23 @@ private struct Angabezeile: View {
                 Image(systemName: symbol)
             }
             .foregroundStyle(Farbe.gedaempft)
-            Text(angabe.wert)
-                .schrift(Stil.text, relativeTo: .body)
-                .foregroundStyle(Farbe.text)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: LifelineAbstand.abstandKomfortabelSm) {
+                Text(angabe.wert)
+                    .schrift(Stil.text, relativeTo: .body)
+                    .foregroundStyle(karte == nil ? Farbe.text : Farbe.bedienText)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if karte != nil {
+                    Spacer(minLength: 0)
+                    Image(systemName: "map")
+                        .foregroundStyle(Farbe.bedienText)
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("angabe-\(angabe.art.rawValue)")
     }
 }
 

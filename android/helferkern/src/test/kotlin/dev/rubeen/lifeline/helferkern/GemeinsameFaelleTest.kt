@@ -154,7 +154,15 @@ class GemeinsameFaelleTest {
         val quittungstext: List<TextFall>,
         val erinnerung: Erinnerung,
         val schritt: List<SchrittFall>,
+        val karte: List<KarteFall>,
     )
+
+    @Serializable
+    private class KarteErwartung(val apple: String, val geo: String)
+
+    /** Abschnitt `karte` (LLH-2163): Kartensprung vom Ort; Android prüft `geo`. */
+    @Serializable
+    private class KarteFall(val beschreibung: String, val auftrag: HelperTask, val erwartet: KarteErwartung? = null)
 
     @Serializable
     private class SchrittErwartung(val stand: String, val knoepfe: List<String>)
@@ -305,5 +313,14 @@ class GemeinsameFaelleTest {
     fun `die Faelle von schritt decken jeden Stand`() {
         val genannt = auftraege().schritt.map { it.erwartet.stand }.toSet()
         assertEquals(Zeilenstand.entries.map { it.wire }.toSet(), genannt)
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von karte gilt`() {
+        val faelle = auftraege().karte
+        assertTrue(faelle.size >= 8)
+        for (fall in faelle) {
+            assertEquals(fall.erwartet?.geo, Auftraege.kartenlink(fall.auftrag), fall.beschreibung)
+        }
     }
 }
