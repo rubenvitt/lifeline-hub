@@ -1,3 +1,29 @@
+## [1.0.0-alpha.205](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.204...v1.0.0-alpha.205) (2026-11-29)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Beim Update legt eine neue Migration einen Speicher für die öffentlichen Threema-Schlüssel der Empfänger an. Sie läuft beim Start automatisch und verändert keine bestehenden Daten.
+- **Neuer Versandkanal Threema:** Externe Stellen können jetzt per Threema benachrichtigt werden. Dafür braucht es eine eigene Anbindung an das Threema Gateway, die in der Verwaltung eingerichtet wird.
+
+### Kommunikation
+
+- **Versand per Threema an externe Stellen:** Meldungen und Dokumente lassen sich im Senden-Dialog direkt an eine Threema-ID schicken. Die Nachrichten sind Ende-zu-Ende-verschlüsselt.
+- **Lange Texte und Anlagen:** Ein langer Text geht in mehreren Teilen hinaus, die Anlagen folgen danach. Eine Teilzustellung wird erst gezählt, wenn alle Textteile angekommen sind.
+- **Gesperrte Kanäle im Senden-Dialog:** Jeder Kanal ohne Anbindung ist gesperrt, auch Mail und Fax. Fehlende Anbindungen werden gesammelt gemeldet statt einzeln.
+- **Ersatzkanal:** Fällt ein Kanal aus, rückt der nächste in der Reihenfolge Matrix → Threema → Mail nach. Eine gesperrte Faxnummer löst keinen Ersatzversand aus.
+- **Keine doppelten Nachrichten:** Bricht die Verbindung erst nach dem Absenden ab, wiederholt Lifeline Hub den Versand nicht, weil die Zustellung dann ungewiss ist. Kurze Störungen beim Hochladen von Anlagen gelten als vorübergehend und werden nicht mehr als „Threema-ID unbekannt“ gemeldet.
+- **Klarere Fehlermeldungen:** Lehnt der Server einen Versand ab, zeigt Lifeline Hub für jeden Kanal den Text, den der Server zurückgibt.
+
+### Verwaltung
+
+- **Threema-ID in den Stammdaten:** Externe Stellen können eine Threema-ID als Kanaladresse bekommen.
+- **Anbindung „Threema Gateway“:** In den Anbindungen gibt es ein neues Gateway mit Gateway-ID und API-Secret. Versehentliche Leerzeichen am Anfang und Ende des API-Secrets werden ignoriert.
+- **Gemerkte Schlüssel:** Lifeline Hub speichert die öffentlichen Schlüssel der Empfänger, damit es sie nicht vor jedem Versand neu abrufen muss.
+
+### Dokumentation
+
+- Die Anwender- und die Architekturdokumentation beschreiben jetzt den Threema-Versand, auch im Vergleich mit der Direktkopplung zweier ELW.
+
 ## [1.0.0-alpha.204](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.203...v1.0.0-alpha.204) (2026-11-29)
 
 ### Wichtige Änderungen
