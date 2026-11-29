@@ -1,3 +1,30 @@
+## [1.0.0-alpha.204](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.203...v1.0.0-alpha.204) (2026-11-29)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Mit diesem Release kommen zwei neue Migrationen. Sie speichern, wie weit jeder Empfänger einen Auftrag bearbeitet hat, und ergänzen die Benachrichtigung „Auftrag abgelehnt“. Die Migrationen laufen beim Start automatisch. Danach lässt sich nicht ohne Weiteres auf eine ältere Version zurückgehen.
+- **Schnittstelle:** Die Helfer-App hat neue Aufrufe, um einen Auftrag anzunehmen, abzulehnen und als erledigt zu melden.
+
+### Aufträge und Befehle
+
+- **In der Helfer-App auf Aufträge antworten (iOS und Android):** Wer einen Auftrag erhält, kann ihn für sich annehmen, ablehnen oder als erledigt melden. Das Annehmen gilt zugleich als Quittung. Bei einer Ablehnung lässt sich ein Grund angeben, beim Erledigt eine Rückmeldung. Beides ist freiwillig.
+- **Der Auftragsstatus folgt den Antworten:** Sobald jemand annimmt, steht der Auftrag auf „in Bearbeitung“. Ist kein Empfänger mehr offen und hat mindestens einer erledigt gemeldet, gilt der Auftrag als vollzogen.
+- **Die App zeigt das ganze Befehlsschema** eines Auftrags.
+- **Stand je Empfänger für die Leitung:** Die Leitung sieht für jeden Empfänger mit Namen, ob er angenommen, abgelehnt oder erledigt gemeldet hat.
+- **Neue Benachrichtigung „Auftrag abgelehnt“:** Die Leitung erfährt sofort, wenn jemand einen Auftrag ablehnt. Die Benachrichtigung lässt sich in den Einstellungen ein- und ausschalten.
+
+### Kräfte und Mittel
+
+- **Der Status folgt dem Auftrag:** Antwortet eine Kraft in der Helfer-App auf einen Auftrag, ändert sich ihr Status mit.
+  - Fahrzeuge wechseln zwischen Status 3 und Status 1.
+  - Einheiten folgen ihren Fahrzeugen oder ihrem von Hand gesetzten Status.
+  - Personen wechseln zwischen „im Einsatz“ und „verfügbar“.
+
+### Verwaltung
+
+- **Vom Hub übernommene Einstellungen stehen in der Admin-Spur:** Übernimmt eine gespiegelte Instanz Fristen oder Ortungsschalter vom Hub, wird jede echte Änderung in ihrer Admin-Spur festgehalten. Der Eintrag sieht aus wie bei einer Änderung von Hand. Als Urheber steht die Gegenstelle drin, dazu Kennung, Organisation sowie alter und neuer Wert.
+- **Die Detailansicht der Admin-Spur** zeigt bei solchen Einträgen die geänderte Frist und die Gegenstelle zusammen an.
+
 ## [1.0.0-alpha.203](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.202...v1.0.0-alpha.203) (2026-11-29)
 
 ### Wichtige Änderungen
