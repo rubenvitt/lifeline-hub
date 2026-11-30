@@ -333,6 +333,20 @@ struct BuendelStand {
 /// ([`LiveHub::publiziere_helfer_position`]); der Takt der App ist 30 s.
 pub const HELFER_DROSSEL: Duration = Duration::from_secs(30);
 
+/// Abstand, in dem die Leitung eine Änderung höchstens als `helfer` erfährt, die ein Helfer selbst
+/// auslöst: Ziel wechseln, pausieren, fortsetzen ([`LiveHub::publiziere_helfer_selbst`],
+/// LLH-2193, GER-09). Kurz, weil die Leitung beim Bestätigen auf das Ziel schaut.
+pub const HELFER_MELDUNG_DROSSEL: Duration = Duration::from_secs(5);
+
+/// Fenster der Drossel [`HELFER_MELDUNG_DROSSEL`] je Helfer-Kopplung.
+#[derive(Clone, Copy, Debug)]
+struct HelferFenster {
+    /// Wann die letzte Meldung hinausging.
+    seit: tokio::time::Instant,
+    /// Ob am Ende des Fensters schon ein Nachzügler wartet.
+    nachzuegler: bool,
+}
+
 /// Eine Live-Nachricht im Einsatz-Kanal: eine monotone Id plus SSE-Event-Name und
 /// serialisierte Daten. Clients abonnieren denselben Kanal und filtern per Event-Name
 /// (`etb`, `person`, …) — sensible Payload gehört NICHT in `data`.
@@ -388,33 +402,55 @@ impl LiveNachricht {
         }
     }
 
-    /// Wie [`Self::fuer`], für eine Verbindung, die ein gekoppelter Lagemonitor hält, mit
-    /// `lagemonitor = true` (LLH-1743, Spec `lagemonitor`, „Sofortmeldungen erreichen den Monitor
-    /// sofort“, design.md D7): dann geht eine Sofortmeldung als Signal ohne Inhalt an ihn, auch ohne
-    /// das Modul Meldungen; die Nutzlast ist `{}`, also weder Text noch Kennung. Alle anderen
-    /// Ereignisse filtert das Modul-Gate wie sonst; das Gate von `sofortmeldung` selbst bleibt
-    /// `meldungen` ([`LiveEvent::modul_keys`]).
+    /// Wie [`Self::fuer`], für eine Verbindung der Art `art`:
     ///
-    /// `leitung = true` heißt: die Verbindung gehört der Einsatzleitung (keine Gerätesitzung);
-    /// nur dann passieren die Ereignisse mit [`LiveEvent::nur_leitung`] (Helfer-App).
+    /// - [`ConnectionKind::Leitung`]: nur dann passieren die Ereignisse mit
+    ///   [`LiveEvent::nur_leitung`] (Helfer-App).
+    /// - [`ConnectionKind::Lagemonitor`] (LLH-1743, Spec `lagemonitor`, „Sofortmeldungen erreichen
+    ///   den Monitor sofort“, design.md D7): eine Sofortmeldung geht als Signal ohne Inhalt an ihn,
+    ///   auch ohne das Modul Meldungen; die Nutzlast ist `{}`, also weder Text noch Kennung. Alle
+    ///   anderen Ereignisse filtert das Modul-Gate wie sonst; das Gate von `sofortmeldung` selbst
+    ///   bleibt `meldungen` ([`LiveEvent::modul_keys`]).
+    /// - [`ConnectionKind::Helfer`] (LLH-2193, GER-05): aus dem Ring nur `lagged`. Die Ereignisse
+    ///   ohne Modul (`einsatz`, `mitglieder`) gehören dem Einsatzkopf und der Mitgliederliste, die
+    ///   der Helfer nicht lesen darf; Aufträge und das Ende der Kopplung laufen am Ring vorbei.
     pub fn fuer_verbindung(
         self,
         benutzer_id: i64,
         erlaubt: &HashSet<&'static str>,
-        lagemonitor: bool,
-        leitung: bool,
+        art: ConnectionKind,
     ) -> Option<Self> {
         if self.event.nur_leitung() {
-            return leitung.then_some(self);
+            return (art == ConnectionKind::Leitung).then_some(self);
         }
-        if lagemonitor && self.event == LiveEvent::Sofortmeldung && self.empfaenger.is_none() {
-            return Some(Self {
-                data: "{}".into(),
-                ..self
-            });
+        match art {
+            ConnectionKind::Helfer => (self.event == LiveEvent::Lagged).then_some(self),
+            ConnectionKind::Lagemonitor
+                if self.event == LiveEvent::Sofortmeldung && self.empfaenger.is_none() =>
+            {
+                Some(Self {
+                    data: "{}".into(),
+                    ..self
+                })
+            }
+            _ => self.fuer(benutzer_id, erlaubt),
         }
-        self.fuer(benutzer_id, erlaubt)
     }
+}
+
+/// Wer eine Verbindung des Einsatz-Stroms hält ([`LiveNachricht::fuer_verbindung`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConnectionKind {
+    /// Eine Person in Führung des Einsatzes (keine Gerätesitzung).
+    Leitung,
+    /// Jede andere Person.
+    Person,
+    /// Ein gekoppelter Lagemonitor.
+    Lagemonitor,
+    /// Eine Helfer-Kopplung (Helfer-App).
+    Helfer,
+    /// Jedes andere gekoppelte Gerät.
+    Geraet,
 }
 
 /// Ergebnis eines (Wieder-)Abonnements mit `Last-Event-ID` (F14/LFH-263).
@@ -510,6 +546,9 @@ pub struct LiveHub {
     /// Bündelung neuer Meldungsvorschläge je Einsatz ([`Self::publiziere_meldung_vorschlag`]);
     /// nur im Speicher. `tokio::time::Instant`, damit Tests die Uhr anhalten können.
     vorschlag_buendel: Arc<std::sync::Mutex<HashMap<i64, BuendelStand>>>,
+    /// Fenster der Meldungen, die ein Helfer selbst auslöst
+    /// ([`Self::publiziere_helfer_selbst`]); nur im Speicher.
+    helfer_fenster: Arc<std::sync::Mutex<HashMap<i64, HelferFenster>>>,
 }
 
 impl Default for LiveHub {
@@ -593,6 +632,7 @@ impl LiveHub {
             praesenz_tx,
             helfer_drossel: Arc::default(),
             vorschlag_buendel: Arc::default(),
+            helfer_fenster: Arc::default(),
         }
     }
 
@@ -1007,6 +1047,61 @@ impl LiveHub {
         self.publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
     }
 
+    /// Wie [`Self::publiziere_helfer`] nach einer Änderung, die der Helfer selbst auslöst (Ziel,
+    /// Pause; LLH-2193, GER-09): höchstens eine Meldung je [`HELFER_MELDUNG_DROSSEL`] und
+    /// Kopplung. Die erste geht sofort hinaus; was danach im Fenster kommt, fasst EIN Nachzügler am
+    /// Fensterende zusammen. Anders als bei der Position ([`Self::publiziere_helfer_position`])
+    /// geht so kein letzter Stand verloren: die Leitung lädt ihre Übersicht nach dem Nachzügler.
+    /// Braucht eine Tokio-Laufzeit (der Nachzügler ist ein eigener Task).
+    pub fn publiziere_helfer_selbst(&self, einsatz_id: i64, kopplung_id: i64) {
+        let jetzt = tokio::time::Instant::now();
+        let nachzuegler_bis = {
+            let mut fenster = self
+                .helfer_fenster
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            fenster.retain(|_, f| {
+                f.nachzuegler || jetzt.duration_since(f.seit) < HELFER_MELDUNG_DROSSEL
+            });
+            match fenster.get_mut(&kopplung_id) {
+                None => {
+                    fenster.insert(
+                        kopplung_id,
+                        HelferFenster {
+                            seit: jetzt,
+                            nachzuegler: false,
+                        },
+                    );
+                    None
+                }
+                Some(f) if f.nachzuegler => return,
+                Some(f) => {
+                    f.nachzuegler = true;
+                    Some(f.seit + HELFER_MELDUNG_DROSSEL)
+                }
+            }
+        };
+        let Some(bis) = nachzuegler_bis else {
+            self.publiziere_helfer(einsatz_id, kopplung_id);
+            return;
+        };
+        let hub = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep_until(bis).await;
+            hub.helfer_fenster
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(
+                    kopplung_id,
+                    HelferFenster {
+                        seit: tokio::time::Instant::now(),
+                        nachzuegler: false,
+                    },
+                );
+            hub.publiziere_helfer(einsatz_id, kopplung_id);
+        });
+    }
+
     /// Modul-Ereignis ohne Objekt-Kennung: Payload `{"einsatz_id": …}` (Listen-Refresh).
     pub fn publiziere_einsatz(&self, einsatz_id: i64, event: LiveEvent) {
         self.publiziere_event(
@@ -1186,12 +1281,42 @@ mod tests {
         };
         let alle: HashSet<&'static str> =
             crate::einsatz::modul::MODUL_KEYS.iter().copied().collect();
-        assert!(n.clone().fuer_verbindung(7, &alle, false, false).is_none());
+        assert!(n
+            .clone()
+            .fuer_verbindung(7, &alle, ConnectionKind::Person)
+            .is_none());
         assert!(n.clone().fuer(7, &alle).is_none());
         let an_leitung = n
-            .fuer_verbindung(7, &HashSet::new(), false, true)
+            .fuer_verbindung(7, &HashSet::new(), ConnectionKind::Leitung)
             .expect("Leitung bekommt das Ereignis");
         assert_eq!(an_leitung.data, r#"{"einsatz_id":1,"helfer_id":3}"#);
+    }
+
+    /// LLH-2193 (GER-05): eine Helfer-Verbindung bekommt aus dem Ring nur `lagged`, auch die
+    /// Ereignisse ohne Modul nicht, die jede andere Verbindung erreichen.
+    #[test]
+    fn helfer_verbindung_bekommt_nur_lagged() {
+        let nachricht = |event| LiveNachricht {
+            id: "1".into(),
+            event,
+            data: r#"{"einsatz_id":1}"#.into(),
+            empfaenger: None,
+        };
+        let keine = HashSet::new();
+        for event in [LiveEvent::Einsatz, LiveEvent::Mitglieder, LiveEvent::Helfer] {
+            assert!(
+                nachricht(event)
+                    .fuer_verbindung(7, &keine, ConnectionKind::Helfer)
+                    .is_none(),
+                "{event:?}"
+            );
+        }
+        assert!(nachricht(LiveEvent::Einsatz)
+            .fuer_verbindung(7, &keine, ConnectionKind::Geraet)
+            .is_some());
+        assert!(nachricht(LiveEvent::Lagged)
+            .fuer_verbindung(7, &keine, ConnectionKind::Helfer)
+            .is_some());
     }
 
     #[test]
@@ -1270,6 +1395,38 @@ mod tests {
         );
     }
 
+    /// LLH-2193 (GER-09): 100 Änderungen aus Helferhand über eine Minute ergeben eine Meldung
+    /// sofort und je Fenster einen Nachzügler, nicht 100. Nach einer Pause geht die nächste
+    /// wieder sofort hinaus.
+    #[tokio::test(start_paused = true)]
+    async fn helfer_meldung_ist_gedrosselt_mit_nachzuegler() {
+        let hub = LiveHub::new();
+        let mut rx = hub.abonniere(1);
+        let mut zaehle = move || {
+            let mut n = 0;
+            while let Ok(m) = rx.try_recv() {
+                assert_eq!(m.event, LiveEvent::Helfer);
+                n += 1;
+            }
+            n
+        };
+        hub.publiziere_helfer_selbst(1, 5);
+        assert_eq!(zaehle(), 1, "die erste sofort");
+        for _ in 0..99 {
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            hub.publiziere_helfer_selbst(1, 5);
+        }
+        tokio::time::sleep(HELFER_MELDUNG_DROSSEL).await;
+        let n = 1 + zaehle();
+        assert_eq!(n, 13, "eine sofort, ein Nachzügler je 5 s");
+
+        // Eine andere Kopplung hat ihr eigenes Fenster; nach der Ruhe wieder sofort.
+        hub.publiziere_helfer_selbst(1, 6);
+        tokio::time::sleep(HELFER_MELDUNG_DROSSEL * 2).await;
+        hub.publiziere_helfer_selbst(1, 5);
+        assert_eq!(zaehle(), 2);
+    }
+
     /// LLH-1743 D7: der Lagemonitor bekommt `sofortmeldung` ohne Inhalt, aber kein anderes
     /// Meldungsereignis; ohne den Schalter bleibt das Modul-Gate allein maßgeblich.
     #[test]
@@ -1283,20 +1440,20 @@ mod tests {
         let monitor: HashSet<&'static str> = HashSet::from(["lagekarte", "unfallhilfsstellen"]);
 
         let n = nachricht(LiveEvent::Sofortmeldung)
-            .fuer_verbindung(7, &monitor, true, false)
+            .fuer_verbindung(7, &monitor, ConnectionKind::Lagemonitor)
             .expect("Signal an den Monitor");
         assert_eq!(n.data, "{}");
         assert!(nachricht(LiveEvent::Meldung)
-            .fuer_verbindung(7, &monitor, true, false)
+            .fuer_verbindung(7, &monitor, ConnectionKind::Lagemonitor)
             .is_none());
         // Ohne Lagemonitor: kein Modul Meldungen, kein Ereignis.
         assert!(nachricht(LiveEvent::Sofortmeldung)
-            .fuer_verbindung(7, &monitor, false, false)
+            .fuer_verbindung(7, &monitor, ConnectionKind::Person)
             .is_none());
         // Mit dem Modul bleibt die Nutzlast für Personen unverändert.
         let leser: HashSet<&'static str> = HashSet::from(["meldungen"]);
         let n = nachricht(LiveEvent::Sofortmeldung)
-            .fuer_verbindung(7, &leser, false, false)
+            .fuer_verbindung(7, &leser, ConnectionKind::Person)
             .unwrap();
         assert_eq!(n.data, r#"{"meldung_id":3}"#);
     }
