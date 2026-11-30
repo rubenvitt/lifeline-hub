@@ -241,7 +241,7 @@ function codeVon(w: StatusWert | null | undefined): string | null {
 }
 
 /** Ein Katalogeintrag als Chip-Beschreibung (Ton nur aus der Kategorie). */
-function statusWertAnzeige(w: StatusWert): MittelStatus {
+export function statusWertAnzeige(w: StatusWert): MittelStatus {
   return {
     ton: tonAusKategorie(w.kategorie, w.fms_anker ?? null),
     wort: fmsWort(w.label, w.fms_anker),
