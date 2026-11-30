@@ -184,7 +184,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
     die Laufreihenfolge, welchen Wert alle sehen. Die Liste der Setzer führt der Wächter; ein
     neuer Setzer kommt dorthin.
   - Sie startet echte Instanzen über `instanz_hilfen` oder erzeugt sonst über eine echte
-    Verbindung von 127.0.0.1 Fehlversuche. Die Sperre in `auth::rate_limit` (10 je 300 s) gilt
+    Verbindung von 127.0.0.1 Fehlversuche. Die Sperren in `auth::rate_limit` (10 je 300 s) gelten
     je Quelle und Prozess. Die 13 Kopplungsdateien sperrten sich im Bündel gegenseitig aus,
     abhängig von der Reihenfolge (gemessen: 48 Fehler).
   - Sie setzt einen globalen `tracing`-Subscriber.

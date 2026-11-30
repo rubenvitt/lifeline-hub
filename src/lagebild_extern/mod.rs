@@ -365,7 +365,10 @@ impl FromRequestParts<AppState> for LagebildZugriff {
                 Err(never) => match never {},
             };
         if let Some(ip) = peer_ip {
-            if crate::auth::rate_limit::ist_gesperrt(ip) {
+            if crate::auth::rate_limit::code::ist_gesperrt(
+                crate::auth::rate_limit::code::Weg::LagebildLink,
+                ip,
+            ) {
                 return Err(AppError::TooManyRequests(
                     "Zu viele ungültige Abrufe. Bitte kurz warten.".to_string(),
                 ));
@@ -379,13 +382,16 @@ impl FromRequestParts<AppState> for LagebildZugriff {
         }
         // Ein bekannter, aber nicht mehr wirksamer Schlüssel (abgelaufen, widerrufen, Einsatz
         // abgeschlossen) ist kein Rateversuch: offene Seiten hinter einer gemeinsamen Adresse
-        // sperrten sonst beim Einsatzende die Adresse für alle gültigen Links und Anmeldungen.
+        // sperrten sonst beim Einsatzende die Adresse für alle gültigen Links.
         let bekannt = match schluessel {
             Some(s) => schluessel_bekannt(&state.pool, s).await?,
             None => false,
         };
         if let (Some(ip), false) = (peer_ip, bekannt) {
-            crate::auth::rate_limit::fehlversuch(ip, None);
+            crate::auth::rate_limit::code::fehlversuch(
+                crate::auth::rate_limit::code::Weg::LagebildLink,
+                ip,
+            );
         }
         Err(AppError::Unauthorized)
     }

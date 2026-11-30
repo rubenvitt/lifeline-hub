@@ -239,7 +239,9 @@ Beschreibung für den Betrieb: [`docs/betrieb/observability.md`](../betrieb/obse
 Anmeldewege sind Passwort, Passkey (WebAuthn), OIDC und ein zweiter Faktor per TOTP
 (`src/auth/provider/`, `src/auth/webauthn/`, `src/auth/oidc/`, `src/auth/totp/`); welche Wege
 aktiv sind, entscheidet `src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
-(`src/auth/session.rs`), Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. HTTPS kann der
+(`src/auth/session.rs`), Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
+(Gerät und Instanz koppeln, Helfer-Einladung, App-Code, Lagebild-Link) zählen je Weg in einem
+eigenen Zähler (`rate_limit::code`), nie in der Anmeldesperre (AUTH-12). HTTPS kann der
 Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
 selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`
 ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:

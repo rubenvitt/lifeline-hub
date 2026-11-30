@@ -326,7 +326,10 @@ pub async fn koppeln(
     JsonBody(a): JsonBody<KoppelnAnfrage>,
 ) -> Result<Response, AppError> {
     if let Some(ip) = peer_ip {
-        if crate::auth::rate_limit::ist_gesperrt(ip) {
+        if crate::auth::rate_limit::code::ist_gesperrt(
+            crate::auth::rate_limit::code::Weg::InstanzKoppeln,
+            ip,
+        ) {
             return Err(AppError::TooManyRequests(
                 "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".to_string(),
             ));
@@ -344,7 +347,10 @@ pub async fn koppeln(
         // Nach außen einheitlich 401, auch bei einem Konflikt mit einer bestehenden Kopplung.
         Err(AppError::Unauthorized | AppError::Conflict(_)) => {
             if let Some(ip) = peer_ip {
-                crate::auth::rate_limit::fehlversuch(ip, None);
+                crate::auth::rate_limit::code::fehlversuch(
+                    crate::auth::rate_limit::code::Weg::InstanzKoppeln,
+                    ip,
+                );
             }
             tracing::warn!(peer_ip = ?peer_ip, "Instanzkopplung abgewiesen");
             return Err(AppError::Unauthorized);
