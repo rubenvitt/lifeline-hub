@@ -879,7 +879,7 @@ Herleitung in
   (`akteur_id` NULL, Name der Gegenstelle).
 - **Die Adresse einer Kopplung ist nicht signiert** (LLH-2181): wann sie sich ändern darf, wie die
   LAN-Liste Ankündigungen trennt und wo das Neuauflösen suchen darf, regelt
-  [ADR-0121](../docs/architektur/entscheidungen/ADR-0121-die-adresse-einer-kopplung-aendert-sich-nie-still.md).
+  [ADR-0123](../docs/architektur/entscheidungen/ADR-0123-die-adresse-einer-kopplung-aendert-sich-nie-still.md).
 - **Stammdaten-Verteilung (LLH-1493)**, Spec `stammdaten-verteilung`, Herleitung
   `openspec/changes/archive/2026-11-09-ca8v0psv-stammdaten-verteilung/design.md`:
   - **Eine verteilte Art hat einen Eintrag in `instanz::stammdaten::art::BESCHREIBUNGEN` und ihre
