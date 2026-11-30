@@ -1306,6 +1306,7 @@ async fn eine_fremde_kopplung_erreicht_weder_anhaenge_noch_quittungen_noch_spieg
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: lifeline_hub::instanz::spiegel::kontingent::Kontingent::default(),
     };
     let mut conn = hub.pool.acquire().await.unwrap();
     let erg = uebernehmen::uebernehmen(&mut conn, &empf, &l)

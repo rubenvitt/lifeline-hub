@@ -1,6 +1,7 @@
 //! Liefern und Übernehmen gegeneinander (design.md D5–D7), mit zwei Datenbanken ohne Leitung: der
 //! Führer liefert, der Spiegel übernimmt, bis nichts mehr kommt.
 
+use super::kontingent::Kontingent;
 use super::liefern::{self, Absender, Budget};
 use super::paket::EinsatzStand;
 use super::uebernehmen::{self, Empfaenger};
@@ -103,6 +104,16 @@ async fn abgleichen_mit_hinweisen(
     s: &SqlitePool,
     zeilen: usize,
 ) -> (usize, Vec<String>) {
+    abgleichen_mit_kontingent(f, s, zeilen, Kontingent::default()).await
+}
+
+/// Wie [`abgleichen_mit_hinweisen`] mit dem Kontingent des Spiegels (LLH-2184).
+async fn abgleichen_mit_kontingent(
+    f: &SqlitePool,
+    s: &SqlitePool,
+    zeilen: usize,
+    kontingent: Kontingent,
+) -> (usize, Vec<String>) {
     let staende: Vec<(String, i64)> =
         sqlx::query_as("SELECT fremde_kennung, stand FROM einsatz_spiegel")
             .fetch_all(s)
@@ -151,6 +162,7 @@ async fn abgleichen_mit_hinweisen(
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit,
+        kontingent,
     };
     let mut hinweise = Vec::new();
     for l in &lieferungen {
@@ -444,6 +456,7 @@ async fn unbekannte_freigabestufe_haelt_den_spiegel_an() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
     assert_eq!(erg.stand, vorher, "Stand bleibt");
@@ -711,6 +724,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     for (katalog, rueckt_vor) in [(true, false), (false, true)] {
         l.katalog = katalog;
@@ -1019,6 +1033,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
             meldend: false,
             vor_ort: false,
             gegenueber_mitarbeit: true,
+            kontingent: Kontingent::default(),
         },
         &l,
     )
@@ -1382,6 +1397,7 @@ async fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     let mut sc = s.acquire().await.unwrap();
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -2447,4 +2463,89 @@ async fn strip_funktion_liest_die_schwaerzung_am_lokalen_einsatz() {
             "geschwärzt={geschwaerzt}"
         );
     }
+}
+
+// ── Kontingent je Kopplung (LLH-2184) ─────────────────────────────────────────────────────────
+
+async fn fuehrer_lage(f: &SqlitePool, name: &str) -> i64 {
+    eine(
+        f,
+        &format!("INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, '{name}') RETURNING id"),
+    )
+    .await
+}
+
+fn nur_einer() -> Kontingent {
+    Kontingent {
+        einsaetze: 1,
+        ..Kontingent::default()
+    }
+}
+
+#[tokio::test]
+async fn ueber_dem_kontingent_entsteht_kein_neuer_spiegel() {
+    let (f, s) = zwei_seiten().await;
+    fuehrer_lage(&f, "Erste").await;
+    fuehrer_lage(&f, "Zweite").await;
+    let (anzahl, hinweise) = abgleichen_mit_kontingent(&f, &s, 100, nur_einer()).await;
+    assert_eq!(anzahl, 2, "der Führer liefert beide");
+    assert!(hinweise.is_empty(), "{hinweise:?}");
+    assert_eq!(
+        eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz_spiegel").await,
+        1
+    );
+    assert_eq!(eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz").await, 1);
+}
+
+#[tokio::test]
+async fn ein_bestehender_spiegel_gleicht_ueber_der_grenze_weiter_ab() {
+    let (f, s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let erste = fuehrer_lage(&f, "Erste").await;
+    abgleichen(&f, &s, 100).await;
+    fuehrer_lage(&f, "Zweite").await;
+    etb(&f, erste, 1, erika).await;
+    abgleichen_mit_kontingent(&f, &s, 100, nur_einer()).await;
+    assert_eq!(
+        eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz_spiegel").await,
+        1
+    );
+    let spiegel: i64 = eine(&s, "SELECT einsatz_id FROM einsatz_spiegel").await;
+    assert_eq!(
+        eine::<i64>(
+            &s,
+            &format!("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = {spiegel}")
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn der_hinweis_zum_kontingent_steht_an_der_kopplung() {
+    let (f, s) = zwei_seiten().await;
+    fuehrer_lage(&f, "Erste").await;
+    abgleichen(&f, &s, 100).await;
+    let k = crate::instanz::repo::load_kopplung(&s, 1).await.unwrap();
+    let o = {
+        let mut conn = s.acquire().await.unwrap();
+        crate::instanz::repo::list_orgs(&mut conn, 1)
+            .await
+            .unwrap()
+            .remove(0)
+    };
+    let stand = crate::instanz::repo::load_spiegel_stand_mit(&s, &k, &o, Kontingent::default())
+        .await
+        .unwrap();
+    assert_eq!(stand.hinweis, None);
+    let stand = crate::instanz::repo::load_spiegel_stand_mit(&s, &k, &o, nur_einer())
+        .await
+        .unwrap();
+    assert_eq!(
+        stand.hinweis.as_deref(),
+        Some(
+            "Kontingent erreicht: 1 gespiegelte Einsätze von Gegenstelle (Grenze 1); \
+             weitere werden nicht übernommen."
+        )
+    );
 }

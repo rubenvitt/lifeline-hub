@@ -596,6 +596,8 @@ async fn uebernehmen_tx(
         // Keine Direktkopplung (LLH-1497): Abbildung wie bisher, Ursprung nur als letzter Versuch.
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        // Ein Admin spielt ein Archiv bewusst ein; das Kontingent gilt für Gegenstellen (LLH-2184).
+        kontingent: crate::instanz::spiegel::kontingent::Kontingent::unbegrenzt(),
     };
     let kurz = kennung.trim_start_matches("archiv/");
     let mut konten: HashMap<i64, i64> = HashMap::new();

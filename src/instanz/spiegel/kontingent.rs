@@ -31,6 +31,14 @@ impl Default for Kontingent {
 }
 
 impl Kontingent {
+    /// Ohne Grenze: für ein Archiv, das ein Admin einspielt (keine Gegenstelle).
+    pub fn unbegrenzt() -> Self {
+        Self {
+            einsaetze: i64::MAX,
+            bytes: i64::MAX,
+        }
+    }
+
     fn aus_optionen(einsaetze: u64, gib: u64) -> Self {
         Self {
             einsaetze: i64::try_from(einsaetze).unwrap_or(i64::MAX),

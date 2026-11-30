@@ -8,6 +8,7 @@
 use super::abbildung;
 use super::art::{self, Schluessel};
 use super::katalog;
+use super::kontingent::{self, Kontingent};
 use super::liefern::{quali_ersetzen, quali_ids};
 use super::paket::{BlobAngabe, EinsatzLieferung, KontoAngabe, Zeile};
 use super::schema::{self, Tabelle, Ziel, SKIZZE_ELEMENTE};
@@ -36,6 +37,9 @@ pub struct Empfaenger {
     /// Das Gegenüber kennt die Einsatzrolle `mitarbeit` (Kopplung `gegenueber_rolle_mitarbeit`,
     /// LLH-1817, design.md D7). Ohne sie überschreibt sein `beobachter` keine hiesige `mitarbeit`.
     pub gegenueber_mitarbeit: bool,
+    /// Grenzen der Kopplung (LLH-2184): über [`Kontingent::einsaetze`] entsteht kein neuer
+    /// Spiegel.
+    pub kontingent: Kontingent,
 }
 
 /// Ein Inhalt auf Abruf, den der Spiegel noch holen muss (D8).
@@ -176,6 +180,14 @@ pub async fn uebernehmen(
         }
         if !l.zeilen.iter().any(|z| z.art == "einsatz" && !z.geloescht) {
             // Ohne Kopf lässt sich kein Spiegel anlegen: die Gegenseite liefert ab 0 neu.
+            ergebnis.stand = 0;
+            return Ok(ergebnis);
+        }
+        // Kontingent der Kopplung (LLH-2184): kein neuer Spiegel über der Grenze. Stand 0, damit
+        // die Gegenseite ihn wieder liefert und er ankommt, sobald Platz ist; der Hinweis steht zur
+        // Lesezeit an der Kopplung (`repo::load_spiegel_stand`), nicht je Lieferung im Log.
+        if kontingent::count_einsaetze(conn, e.kopplung_id).await? >= e.kontingent.einsaetze {
+            tracing::debug!(kennung = %l.kennung, "Spiegel: Kontingent der Kopplung erreicht");
             ergebnis.stand = 0;
             return Ok(ergebnis);
         }

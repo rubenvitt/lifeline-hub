@@ -286,6 +286,7 @@ async fn uebernehme_alle(
             meldend,
             vor_ort: kopplung.art() == crate::instanz::InstanzKopplungArt::VorOrt,
             gegenueber_mitarbeit,
+            kontingent: super::kontingent::aktuell(),
         };
         let vorher: Option<i64> =
             sqlx::query_scalar("SELECT einsatz_id FROM einsatz_spiegel WHERE fremde_kennung = ?")
