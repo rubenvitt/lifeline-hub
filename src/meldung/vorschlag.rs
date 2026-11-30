@@ -406,7 +406,24 @@ mod tests {
         .fetch_one(pool)
         .await
         .unwrap();
+        freigeben(pool, &z, einsatz).await;
         (einsatz, z, benutzer)
+    }
+
+    /// Gibt den Einsatz für den Zugang frei und ersetzt eine frühere Freigabe (ohne Freigabe
+    /// gilt ein offener Vorschlag als abgelaufen, LLH-2180).
+    async fn freigeben(pool: &SqlitePool, zugang_id: &str, einsatz_id: i64) {
+        sqlx::query("DELETE FROM maschinenzugang_freigabe WHERE zugang_id = ?")
+            .bind(zugang_id)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+            .bind(zugang_id)
+            .bind(einsatz_id)
+            .execute(pool)
+            .await
+            .unwrap();
     }
 
     fn herkunft() -> Herkunft {
@@ -482,6 +499,7 @@ mod tests {
             .await
             .unwrap();
         drop(c);
+        freigeben(&pool, &z2, e).await;
         let (a, neu_a) = reiche(&pool, e, &z1, "ext-1", JETZT, JETZT).await;
         let (b, neu_b) = reiche(&pool, e, &z2, "ext-1", JETZT, JETZT).await;
         assert!(neu_a && neu_b);
@@ -535,6 +553,7 @@ mod tests {
             .unwrap();
             (id, (), ())
         };
+        freigeben(&pool, &z, e2).await;
         let (v2, _) = reiche(&pool, e2, &z, "ext-2", JETZT, JETZT).await;
         assert_eq!(offene(&pool, e2, JETZT).await.unwrap().len(), 1);
         crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e2).await;
@@ -616,6 +635,67 @@ mod tests {
         let (d, neu) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
         assert!(!neu);
         assert_eq!(d.status, VorschlagStatus::Verworfen);
+    }
+
+    #[tokio::test]
+    async fn ohne_freigabe_ist_ein_offener_vorschlag_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        let (v, _) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        sqlx::query("DELETE FROM maschinenzugang_freigabe")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+        assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), 0);
+        let mut c = pool.acquire().await.unwrap();
+        assert!(matches!(
+            laden_offen_tx(&mut c, e, v.id, JETZT).await,
+            Err(AppError::Conflict(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn nach_umstellen_der_freigabe_ist_er_am_alten_einsatz_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        let e2: i64 = sqlx::query_scalar(
+            "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Zweiter') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        freigeben(&pool, &z, e2).await;
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn mit_widerrufenem_oder_abgelaufenem_zugang_ist_er_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        sqlx::query("UPDATE maschinenzugang SET gueltig_bis = '2026-11-28 10:01:00' WHERE id = ?")
+            .bind(&z)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(offene(&pool, e, JETZT).await.unwrap().len(), 1);
+        sqlx::query("UPDATE maschinenzugang SET gueltig_bis = ? WHERE id = ?")
+            .bind(JETZT)
+            .bind(&z)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+        sqlx::query(
+            "UPDATE maschinenzugang SET gueltig_bis = NULL, zustand = 'widerrufen' WHERE id = ?",
+        )
+        .bind(&z)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
     }
 
     #[tokio::test]

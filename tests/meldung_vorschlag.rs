@@ -17,7 +17,7 @@ use common::{
     setup_mit_pool,
 };
 
-/// Ein Maschinenzugang der Org des Einsatzes.
+/// Ein Maschinenzugang der Org des Einsatzes, für ihn freigegeben.
 async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
     let org: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
         .bind(einsatz)
@@ -25,7 +25,7 @@ async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
         .await
         .unwrap();
     let mut c = pool.acquire().await.unwrap();
-    zugang::anlegen(
+    let id = zugang::anlegen(
         &mut c,
         org,
         &format!("Z{}", uuid::Uuid::new_v4().simple()),
@@ -35,7 +35,15 @@ async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
         &lifeline_hub::zeit::jetzt(),
     )
     .await
-    .unwrap()
+    .unwrap();
+    // Ohne Freigabe gälte jeder Vorschlag sofort als abgelaufen (LLH-2180).
+    sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+        .bind(&id)
+        .bind(einsatz)
+        .execute(&mut *c)
+        .await
+        .unwrap();
+    id
 }
 
 /// Legt einen offenen Vorschlag an (empfangen jetzt) und liefert seine Kennung.
@@ -531,4 +539,29 @@ async fn mitarbeit_darf_vorschlaege_lesen_aber_nicht_uebernehmen_oder_verwerfen(
     assert_eq!(verwerfen(&app, &mit, e, vid).await, StatusCode::FORBIDDEN);
     assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
     assert_eq!(liste(&app, &admin, e).await.len(), 1);
+}
+
+#[tokio::test]
+async fn nach_widerruf_des_zugangs_sind_seine_vorschlaege_verfallen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let z = zugang_anlegen(&pool, e).await;
+    let vid = vorschlag(&pool, e, &z, "a", "Text").await;
+    assert_eq!(liste(&app, &admin, e).await.len(), 1);
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/admin/integrations/{z}/revoke"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    assert!(liste(&app, &admin, e).await.is_empty());
+    let (s, v) = uebernehmen(&app, &admin, e, vid, &meldung_koerper("Text", None)).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
 }
