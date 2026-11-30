@@ -82,11 +82,13 @@ Wann das nötig ist und was danach zu tun ist, beschreibt [Gerät verloren](gera
 ### Passkeys einer Person entfernen
 
 1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Passkeys …“ wählen. Der Eintrag steht nur,
-   wenn die Person Passkeys hat; die Namensspalte nennt ihre Zahl („2 Passkeys“).
+   wenn die Person Passkeys hat, und nie auf der eigenen Zeile; die Namensspalte nennt ihre Zahl
+   („2 Passkeys“).
 2. Im Dialog „Passkeys · Name der Person“ bei dem Passkey „Entfernen“ wählen, oder bei mehreren „Alle
    entfernen“. Die Liste nennt Bezeichnung, Anlage und letzte Benutzung.
-3. In der Rückfrage entscheiden, ob „Auch alle anderen Anmeldungen beenden“ gelten soll. Das Häkchen
-   ist vorab gesetzt: Dann enden alle Anmeldungen des Kontos. Mit „Entfernen“ bestätigen.
+3. In der Rückfrage entscheiden, ob „Auch alle Anmeldungen dieses Kontos beenden“ gelten soll. Das
+   Häkchen ist vorab gesetzt. Mit „Entfernen“ bestätigen; die App meldet, wie viele Passkeys
+   entfernt und wie viele Anmeldungen beendet sind.
 
 Steht das Konto unter der Passkey-Pflicht einer verteilenden Instanz (siehe
 [Instanzkopplung](instanzkopplung.md)), lässt sich der **letzte** Passkey nicht entfernen; die

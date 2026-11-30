@@ -81,8 +81,9 @@ Hintergrund).
    - „Aktuelles Passwort“ eingeben, bei aktivem zweitem Faktor dazu den „Code aus der
      Authenticator-App“, und „Bestätigen“ wählen;
    - „Mit vorhandenem Passkey bestätigen“ wählen und den Passkey am Gerät freigeben;
-   - „Bei der Organisation neu anmelden“ wählen. Die Seite wechselt zum Anmeldedienst der
-     Organisation und kehrt nach der Eingabe zum Profil zurück; der Dialog steht dann beim
+   - „Bei … neu anmelden“ wählen; der Knopf nennt den Anmeldedienst der Organisation wie die
+     Anmeldeseite (ohne Namen „Bei der Organisation neu anmelden“). Die Seite wechselt zum
+     Anmeldedienst und kehrt nach der Eingabe zum Profil zurück; der Dialog steht dann beim
      zweiten Schritt.
 3. Im zweiten Schritt die „Bezeichnung“ prüfen oder ändern (Vorgabe „Passkey vom 30.11.2026“,
    höchstens 80 Zeichen) und „Passkey anlegen“ wählen. Das Gerät fragt nach Fingerabdruck,
@@ -90,7 +91,7 @@ Hintergrund).
 
 Bestätigen und Anlegen sind zwei getrennte Schritte, weil Browser eine Passkey-Abfrage nur nach
 einem frischen Klick zulassen. Ist die Bestätigung während des Dialogs abgelaufen, springt er auf
-den ersten Schritt zurück.
+den ersten Schritt zurück; eine geänderte Bezeichnung steht nach der Bestätigung wieder da.
 
 ### Einen Passkey entfernen
 
@@ -99,12 +100,11 @@ den ersten Schritt zurück.
    wenn mit ihm noch niemand angemeldet war).
 2. In der Rückfrage entscheiden, ob „Auch alle anderen Anmeldungen beenden“ gelten soll. Das
    Häkchen ist vorab gesetzt: Alle anderen Anmeldungen der Person enden, die eigene bleibt.
-3. Mit „Entfernen“ bestätigen. Die App meldet „Passkey entfernt“, bei gesetztem Häkchen „Passkey
-   entfernt. Andere Anmeldungen sind beendet.“
+3. Mit „Entfernen“ bestätigen. Die App meldet, was geschehen ist, etwa „1 Passkey entfernt“
+   oder bei gesetztem Häkchen „1 Passkey entfernt · 2 Anmeldungen beendet“.
 
 Der Passkey lässt sich danach nicht wiederherstellen; ein neuer braucht wieder eine bestätigte
-Anmeldung. Das Entfernen selbst verlangt keine Bestätigung. Ab zwei Passkeys steht zusätzlich
-„Alle entfernen“ unter der Liste.
+Anmeldung. Das Entfernen selbst verlangt keine Bestätigung.
 
 ### Anmeldungen auf anderen Geräten beenden
 
