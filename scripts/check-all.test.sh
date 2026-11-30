@@ -273,9 +273,12 @@ schritt_4_def="$(sed -n '/^schritt_4() {/,/^}/p;/^rust_tests_in_teilen() {/,/^}/
 touch "$ARBEIT/s4/target/debug/build/hub/ab12/out/a-ab12" && chmod +x "$ARBEIT/s4/target/debug/build/hub/ab12/out/a-ab12"
 rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEST_TEILE=2; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
 pruefe "18b Schritt 4 in Teilen grün" 0 "$rc"
-enthaelt "18b zuerst die Bibliothek allein" '^cargo-lief build --workspace --exclude lifeline-desktop --lib$'
+# Vorbau als Test-Bau ohne `--lib` (LLH-2164): `cargo build` hätte ohne Dev-Abhängigkeiten eine
+# andere Bibliothek gebaut, die der Test-Bau neu übersetzte, parallel zu den Unit-Tests.
+enthaelt "18b zuerst die Bibliothek ohne ihre Unit-Tests" '^cargo-lief test --workspace --exclude lifeline-desktop --no-run --bins --examples$'
+fehlt "18b kein cargo build vorab" '^cargo-lief build '
 enthaelt "18b dann Bibliothek, Binaries, Beispiele" '^cargo-lief test --workspace --exclude lifeline-desktop --lib --bins --examples$'
-pruefe "18b Bibliothek vor ihren Unit-Tests" 0 "$(grep -m1 '^cargo-lief ' "$ARBEIT/aus" | grep -q '^cargo-lief build --workspace' && echo 0 || echo 1)"
+pruefe "18b Bibliothek vor ihren Unit-Tests" 0 "$(grep -m1 '^cargo-lief ' "$ARBEIT/aus" | grep -q '^cargo-lief test --workspace --exclude lifeline-desktop --no-run --bins --examples$' && echo 0 || echo 1)"
 enthaelt "18b Doku-Tests" '^cargo-lief test --workspace --exclude lifeline-desktop --doc$'
 enthaelt "18b erster Teil" '^cargo-lief test --workspace --exclude lifeline-desktop --test a --test b$'
 enthaelt "18b zweiter Teil" '^cargo-lief test --workspace --exclude lifeline-desktop --test c --test d$'
@@ -286,6 +289,26 @@ rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=; PATH='$ARBEIT/s4/bin':\"\$PATH
 pruefe "18b lokal grün" 0 "$rc"
 enthaelt "18b lokal ein Aufruf" '^cargo-lief test --workspace --exclude lifeline-desktop$'
 fehlt "18b lokal keine Teile" 'cargo-lief .*--test '
+
+# 18c — Schritt 15 baut Bibliothek samt Binary und `dev_present` getrennt von den Unit-Tests
+# (LLH-2164): in einem Aufruf liefen beide großen Übersetzungen parallel, in der CI blieben unter
+# 900 MB Speicher frei.
+mkdir -p "$ARBEIT/s15/bin"
+cat > "$ARBEIT/s15/bin/cargo" <<'CARGO'
+#!/bin/sh
+case " $* " in *" --list "*) echo "dev::seed::laeuft: test"; exit 0 ;; esac
+echo "cargo-lief $*"
+CARGO
+chmod +x "$ARBEIT/s15/bin/cargo"
+schritt_15_def="$(sed -n '/^schritt_15() {/,/^}/p' "$CHECK_ALL")"
+[ -n "$schritt_15_def" ] || { echo "FAIL 18c schritt_15 fehlt in check-all.sh" >&2; fehler=1; }
+rc=0; fahren "ROOT='$ARBEIT/s15'; PATH='$ARBEIT/s15/bin':\"\$PATH\"; $attrappen; $schritt_15_def" 0 15 || rc=$?
+pruefe "18c Schritt 15 grün" 0 "$rc"
+auswahl_15='--workspace --exclude lifeline-desktop --features lifeline-hub/dev-seeds'
+enthaelt "18c erst Bibliothek, Binary, dev_present" "^cargo-lief test $auswahl_15 --test dev_present --bin lifeline-hub --no-run\$"
+enthaelt "18c dann die Unit-Tests allein" "^cargo-lief test $auswahl_15 --lib --no-run\$"
+fehlt "18c kein Aufruf baut beides" '^cargo-lief test .*--lib.*--test dev_present'
+pruefe "18c Bibliothek vor ihren Unit-Tests" 0 "$(grep -m1 '^cargo-lief test ' "$ARBEIT/aus" | grep -q -- '--test dev_present --bin lifeline-hub --no-run$' && echo 0 || echo 1)"
 
 # 19 — Schritt 20, der Kotlin-Kern der Android-Hülle (LLH-1989): eigenes Bündel `android`, Teil des
 # vollen Laufs und von `--geaendert`, nicht von `schnell`; ohne Java lokal eine Lücke, in der CI
