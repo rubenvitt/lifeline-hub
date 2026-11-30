@@ -4795,13 +4795,13 @@ async fn migration_0169_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
 }
 
-const MIGRATION_0400: &str = include_str!("../../migrations/0400_totp_einrichtung.sql");
+const MIGRATION_0401: &str = include_str!("../../migrations/0401_totp_einrichtung.sql");
 
 /// LLH-2175: Der Umbau von `auth_audit` für die Ereignisse der TOTP-Einrichtung erhält Zeilen samt
 /// `org_id` (0191), Sequenz, Spalten, FKs und Indizes, und `benutzer` bekommt den Zeitstempel der
 /// Einrichtung. Ein Blatt-Umbau, deshalb ohne `-- no-transaction` (`migrations/AGENTS.md`).
 #[tokio::test]
-async fn migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
+async fn migration_0401_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     let pool = minimal_pool_mit_benutzer().await;
     sqlx::raw_sql(include_str!("../../migrations/0091_auth_audit.sql"))
         .execute(&pool)
@@ -4847,10 +4847,10 @@ async fn migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     let zeilen_vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
 
     assert!(
-        !MIGRATION_0400.starts_with("-- no-transaction"),
+        !MIGRATION_0401.starts_with("-- no-transaction"),
         "Blatt-Umbau: läuft in der Transaktion von sqlx"
     );
-    sqlx::raw_sql(MIGRATION_0400).execute(&pool).await.unwrap();
+    sqlx::raw_sql(MIGRATION_0401).execute(&pool).await.unwrap();
 
     let zeilen_nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
     assert_eq!(

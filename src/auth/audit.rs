@@ -34,7 +34,7 @@ pub const AUFBEWAHRUNG_TAGE: i64 = 90;
 wire_enum! {
     /// Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
     /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
-    /// `0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen
+    /// `0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen
     /// zusammenpassen (Test
     /// `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
     /// [`AnmeldeEintragAnzeige`] (LFH-120).
@@ -220,7 +220,7 @@ mod tests {
         assert_eq!(
             anzahl,
             Ereignis::ALLE.len() as i64,
-            "jede Ereignis-Variante muss den CHECK passieren (migrations/0091, erweitert in 0143, 0169, 0400)"
+            "jede Ereignis-Variante muss den CHECK passieren (migrations/0091, erweitert in 0143, 0169, 0401)"
         );
     }
 

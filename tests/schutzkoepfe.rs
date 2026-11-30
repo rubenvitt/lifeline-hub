@@ -1,4 +1,4 @@
-//! Schutzköpfe an jeder Antwort (LFH-797, Spec `http-schutzkoepfe`; LLH-2191, ADR-0116).
+//! Schutzköpfe an jeder Antwort (LFH-797, Spec `http-schutzkoepfe`; LLH-2191, ADR-0117).
 //!
 //! Die Schichten in `app.rs` setzen `X-Content-Type-Options: nosniff`, die Rahmenschutz-CSP
 //! `frame-ancestors 'none'` und `Referrer-Policy`, wo die Route sie nicht schon setzt. Geprüft wird an Antworten, die heute keine Route selbst versieht (JSON, 401, 404 unter
@@ -160,7 +160,7 @@ async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
     assert_eq!(s, StatusCode::OK);
     nosniff_genau_einmal(&h);
     // Die Route setzt `ANHANG_CSP` selbst; die Schicht lässt ihn stehen, also muss er den
-    // Rahmenschutz selbst tragen (ADR-0116).
+    // Rahmenschutz selbst tragen (ADR-0117).
     let csp = rahmenschutz_genau_einmal(&h);
     assert!(csp.contains("sandbox"), "ANHANG_CSP: {csp}");
     referrer_genau_einmal(&h);

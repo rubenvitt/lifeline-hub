@@ -238,7 +238,7 @@ von selbst in der Liste, im Vorrat des Service Workers und bekommt `immutable`. 
 
 ### D6 — ADR, Regeln, Doku
 
-- **ADR-0116** (nächste freie Nummer, vor dem PR gegen `origin/alpha` prüfen):
+- **ADR-0117** (nächste freie Nummer, vor dem PR gegen `origin/alpha` prüfen):
   „Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als
   Report-Only“. Regeln (MUST): Köpfe aus D1 an jeder Antwort; `no-store` unter `/api/` ohne
   eigenen Kopf; kein Inline-Skript in `index.html`; jede Route-eigene CSP enthält
