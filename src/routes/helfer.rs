@@ -894,8 +894,10 @@ pub async fn bestaetigen(
     let leitung = &ctx.benutzer.anzeigename;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
+        // Nur an einem offenen Helfer; einen abgelehnten oder beendeten meldet `bestaetigen` (409).
+        let offen = stand.ist_unbestaetigt() || stand.ist_aktiv();
         match body.expected_target {
-            Some(gesehen) if stand.ziel() != Some(gesehen.spalte()) => {
+            Some(gesehen) if offen && stand.ziel() != Some(gesehen.spalte()) => {
                 return Ok(Err(NichtBestaetigt::ZielGeaendert));
             }
             None if body.target.is_none() && stand.ist_unbestaetigt() => {

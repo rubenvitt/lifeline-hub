@@ -834,6 +834,24 @@ async fn zieltausch_zwischen_oeffnen_und_bestaetigen_ist_409_und_nichts_bestaeti
     assert_eq!(v["target"]["id"], l.fahrzeug, "{v}");
 }
 
+/// Ein abgelehnter Helfer bleibt abgelehnt: das 409 nennt den Lebenszyklus, nicht einen Zieltausch.
+#[tokio::test]
+async fn abgelehnter_helfer_meldet_keinen_zieltausch() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = leitung(&l, &format!("/{gid}/reject"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": false, "expected_target": {"kind": "vehicle", "id": l.fahrzeug}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_ne!(v["reason"], "target_changed", "{v}");
+}
+
 /// Das erste Bestätigen bindet sich an ein Ziel: ohne `target` und `expected_target` ist es 422.
 #[tokio::test]
 async fn erstes_bestaetigen_ohne_gesehenes_ziel_ist_422() {

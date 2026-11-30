@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
@@ -111,10 +111,14 @@ function istTrackerTaken(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TRACKER_TAKEN;
 }
 
-/** Der Helfer hat sein Ziel geändert, seit der Dialog offen ist; `vorher` ist das gezeigte Ziel. */
+/**
+ * Der Helfer hat sein Ziel geändert, seit der Dialog offen ist; `vorher` ist das gezeigte Ziel,
+ * `geladen` sagt, ob der Dialog den neuen Stand zeigt.
+ */
 interface ZielGeaendert {
   helferId: number;
   vorher: HelferZiel | null;
+  geladen: boolean;
 }
 
 /** 409 `target_changed`: das gespeicherte Ziel ist nicht mehr das gezeigte (LLH-2194). */
@@ -169,6 +173,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const [bestaetigenFuer, setBestaetigenFuer] = useState<HelferAnzeige | null>(null);
   const [belegt, setBelegt] = useState<Belegt | null>(null);
   const [zielGeaendert, setZielGeaendert] = useState<ZielGeaendert | null>(null);
+  // Für wen der Bestätigen-Dialog gerade offen ist; ein später Neuabruf prüft es, bevor er setzt.
+  const offenFuer = useRef<number | null>(null);
+  useEffect(() => {
+    offenFuer.current = bestaetigenFuer?.id ?? null;
+  }, [bestaetigenFuer]);
   const [entfernenFuer, setEntfernenFuer] = useState<HelferAnzeige | null>(null);
   const [verlaengernFuer, setVerlaengernFuer] = useState<HelferAnzeige | null>(null);
   const [alleAbmelden, setAlleAbmelden] = useState(false);
@@ -500,13 +509,24 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         setBelegt({ helferId: h.id, halterName: name });
       }
       if (istZielGeaendert(e)) {
-        // Neuen Stand zeigen; bestätigt wird erst, wenn die Leitung ihn gesehen hat.
-        const frisch = (await helferQ.refetch()).data?.helpers.find((x) => x.id === h.id);
+        // Neuen Stand zeigen; bestätigt wird erst, wenn die Leitung ihn gesehen hat. Ein
+        // Ortungsgerät-Konflikt galt dem alten Ziel.
+        setBelegt(null);
+        const abruf = await helferQ.refetch();
+        // Inzwischen geschlossen oder für einen anderen Helfer offen: nichts mehr setzen.
+        if (offenFuer.current !== h.id) throw e;
+        const helfer = abruf.isError ? [] : (abruf.data?.helpers ?? []);
+        const frisch = helfer.find((x) => x.id === h.id);
         if (frisch) {
           setBestaetigenFuer(frisch);
-          bestaetigenForm.setFieldsValue({ ziel: zielSchluessel(frisch.target) });
+          bestaetigenForm.setFieldsValue({
+            ziel: zielSchluessel(frisch.target),
+            ...(frisch.state === 'aktiv'
+              ? {}
+              : { is_tracker: findTracker(helfer, frisch.target, frisch.id) == null }),
+          });
         }
-        setZielGeaendert({ helferId: h.id, vorher: h.target ?? null });
+        setZielGeaendert({ helferId: h.id, vorher: h.target ?? null, geladen: frisch != null });
       }
       throw e;
     }
@@ -792,7 +812,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
                 type="warning"
                 showIcon
                 data-lfh="helfer-ziel-geaendert"
-                title={`${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`}
+                title={
+                  zielGeaendert.geladen
+                    ? `${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`
+                    : `${bestaetigenFuer.display_name} hat das Ziel geändert, der neue Stand ließ sich nicht laden. Bitte den Dialog schließen und neu öffnen.`
+                }
               />
             )}
             {personNichtGewuenscht && (
