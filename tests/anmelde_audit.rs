@@ -11,6 +11,10 @@
 //! einen Passkey mit einem frischen P-256-Schlüssel und das `id_token` eines Mini-IdP, der in
 //! einem eigenen Thread läuft. Die OIDC-Einstellungen und der Discovery-Cache sind prozessweit;
 //! deshalb steht das in einer eigenen Testdatei (eigener Prozess) und nicht in `tests/auth.rs`.
+//!
+//! Mit denselben Werkzeugen prüft der letzte Abschnitt die Bestätigung der Sitzung (LLH-2174):
+//! `bestaetigt_at` nach einer SSO-Anmeldung, Bestätigung über den IdP und per Passkey, Sperre
+//! je Quelle. Der Mini-IdP nimmt `auth_time`, `nonce` und Subject dafür aus dem Code ([`code`]).
 
 use axum::body::{to_bytes, Body};
 use axum::extract::connect_info::ConnectInfo;
@@ -98,6 +102,19 @@ async fn sende(
     cookie: Option<&str>,
     body: Option<String>,
 ) -> Antwort {
+    sende_von(PEER, app, methode, uri, cookie, body).await
+}
+
+/// Wie [`sende`], mit eigener Gegenstelle: Fehlversuche, die eine Sperre je Quelle auslösen
+/// sollen, sperren so nicht die übrigen Tests dieses Prozesses.
+async fn sende_von(
+    peer: &str,
+    app: &axum::Router,
+    methode: &str,
+    uri: &str,
+    cookie: Option<&str>,
+    body: Option<String>,
+) -> Antwort {
     let mut req = Request::builder().method(methode).uri(uri);
     if let Some(cookie) = cookie {
         req = req.header(header::COOKIE, cookie);
@@ -109,7 +126,7 @@ async fn sende(
         .body(body.map(Body::from).unwrap_or_else(Body::empty))
         .unwrap();
     req.extensions_mut()
-        .insert(ConnectInfo::<SocketAddr>(PEER.parse().unwrap()));
+        .insert(ConnectInfo::<SocketAddr>(peer.parse().unwrap()));
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
     let cookies = resp
@@ -784,8 +801,26 @@ const NONCE: &str = "nonce-fest";
 /// Der Code, den der Mini-IdP gegen ein gültiges Token tauscht.
 const GUTER_CODE: &str = "guter-code";
 /// Dieser Code liefert ein korrekt signiertes Token mit FREMDER `nonce`, das der Server abweisen
-/// muss. Jeden anderen Code weist schon der IdP ab.
+/// muss. Jeden anderen Code weist schon der IdP ab, außer einem aus [`code`].
 const FREMDE_NONCE_CODE: &str = "fremde-nonce";
+
+/// Ein Code, mit dem der Test das `id_token` je Anmeldung vorgibt (LLH-2174): `auth_time` als
+/// Unix-Zeit (fehlt bei `None`), die `nonce` (sonst [`NONCE`]) und das Subject (sonst `sub-1`).
+/// Der Mini-IdP liest die Angaben aus dem Code; so braucht er keinen Zustand, den parallele Tests
+/// sich teilen müssten.
+fn code(auth_time: Option<i64>, nonce: Option<&str>, subject: Option<&str>) -> String {
+    let mut code = "gut".to_string();
+    if let Some(t) = auth_time {
+        code.push_str(&format!(".at-{t}"));
+    }
+    if let Some(n) = nonce {
+        code.push_str(&format!(".n-{n}"));
+    }
+    if let Some(s) = subject {
+        code.push_str(&format!(".sub-{s}"));
+    }
+    code
+}
 
 /// Basis-URL des Mini-IdP. Er läuft in einem eigenen Thread mit eigener Runtime, weil jeder
 /// `#[tokio::test]` seine Runtime am Ende abbaut, der Discovery-Cache des Servers aber
@@ -879,30 +914,44 @@ async fn token(
         Audience, EmptyAdditionalClaims, EndUserUsername, Nonce, StandardClaims, SubjectIdentifier,
     };
 
-    let nonce = if body.split('&').any(|t| t == format!("code={GUTER_CODE}")) {
-        NONCE
-    } else if body
+    let code = body
         .split('&')
-        .any(|t| t == format!("code={FREMDE_NONCE_CODE}"))
-    {
-        "andere-nonce"
-    } else {
+        .find_map(|t| t.strip_prefix("code="))
+        .unwrap_or_default();
+    let mut nonce = NONCE.to_string();
+    let mut auth_time = None;
+    let mut subject = "sub-1".to_string();
+    if code == FREMDE_NONCE_CODE {
+        nonce = "andere-nonce".to_string();
+    } else if let Some(angaben) = code.strip_prefix("gut.").or((code == "gut").then_some("")) {
+        // Grammatik von [`code`].
+        for angabe in angaben.split('.').filter(|a| !a.is_empty()) {
+            if let Some(t) = angabe.strip_prefix("at-") {
+                auth_time = chrono::DateTime::from_timestamp(t.parse().unwrap(), 0);
+            } else if let Some(n) = angabe.strip_prefix("n-") {
+                nonce = n.to_string();
+            } else if let Some(s) = angabe.strip_prefix("sub-") {
+                subject = s.to_string();
+            }
+        }
+    } else if code != GUTER_CODE {
         return (
             StatusCode::BAD_REQUEST,
             axum::Json(serde_json::json!({"error": "invalid_grant"})),
         );
-    };
+    }
     let jetzt = chrono::Utc::now();
     let claims = CoreIdTokenClaims::new(
         idp.issuer.clone(),
         vec![Audience::new(CLIENT_ID.to_string())],
         jetzt + chrono::Duration::minutes(5),
         jetzt,
-        StandardClaims::new(SubjectIdentifier::new("sub-1".to_string()))
+        StandardClaims::new(SubjectIdentifier::new(subject))
             .set_preferred_username(Some(EndUserUsername::new("sso.nutzer".to_string()))),
         EmptyAdditionalClaims {},
     )
-    .set_nonce(Some(Nonce::new(nonce.to_string())));
+    .set_nonce(Some(Nonce::new(nonce)))
+    .set_auth_time(auth_time);
     let id_token = CoreIdToken::new(
         claims,
         &idp.schluessel,
@@ -1087,5 +1136,366 @@ async fn deaktiviertes_oidc_konto_hinterlaesst_einen_fehlschlag_mit_benutzer() {
     assert_eq!(
         spur(&pool).await,
         vec![fehlschlag("oidc", Some(("sso.nutzer", id)))]
+    );
+}
+
+// ===== Bestätigung der Sitzung (LLH-2174) =====
+
+/// `bestaetigt_at` der einzigen Sitzung von `benutzername`.
+async fn bestaetigt_at(pool: &sqlx::SqlitePool, benutzername: &str) -> Option<String> {
+    sqlx::query_scalar(
+        "SELECT s.bestaetigt_at FROM session s JOIN benutzer b ON b.id = s.benutzer_id \
+         WHERE b.benutzername = ?",
+    )
+    .bind(benutzername)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+async fn sitzungen(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM session")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn jetzt_unix_i64() -> i64 {
+    i64::try_from(jetzt_unix()).unwrap()
+}
+
+fn abgewiesen(provider: &str, benutzername: &str, id: i64) -> Eintrag {
+    Eintrag {
+        ereignis: "bestaetigung_abgewiesen".to_string(),
+        provider: provider.to_string(),
+        benutzername: Some(benutzername.to_string()),
+        benutzer_id: Some(id),
+        peer_ip: Some("198.51.100.7".to_string()),
+    }
+}
+
+#[tokio::test]
+async fn oidc_anmeldung_mit_auth_time_nach_dem_start_ist_bestaetigt() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let antwort = oidc_callback(
+        &app,
+        "state-frisch",
+        &code(Some(jetzt_unix_i64()), None, None),
+    )
+    .await;
+    assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
+    assert!(bestaetigt_at(&pool, "sso.nutzer").await.is_some());
+}
+
+#[tokio::test]
+async fn oidc_anmeldung_ohne_auth_time_ist_nicht_bestaetigt() {
+    // Eine stille Wiederanmeldung beim IdP darf kein Fenster öffnen.
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let antwort = oidc_callback(&app, "state-ohne-auth-time", GUTER_CODE).await;
+    assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
+    assert_eq!(bestaetigt_at(&pool, "sso.nutzer").await, None);
+}
+
+#[tokio::test]
+async fn oidc_anmeldung_mit_auth_time_vor_dem_start_ist_nicht_bestaetigt() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let vorher = jetzt_unix_i64() - 120;
+    let antwort = oidc_callback(&app, "state-alt", &code(Some(vorher), None, None)).await;
+    assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
+    assert_eq!(bestaetigt_at(&pool, "sso.nutzer").await, None);
+}
+
+/// Meldet `sso.nutzer` ohne Bestätigung an und startet `/api/auth/oidc/confirm`; liefert das
+/// Sitzungs-Cookie, den `state`, die `nonce` aus der Weiterleitung zum IdP und das
+/// Binding-Cookie.
+async fn sso_bestaetigung_starten(app: &axum::Router) -> (String, String, String, String) {
+    let anmeldung = oidc_callback(app, &format!("state-{}", rand_kennung()), GUTER_CODE).await;
+    let sitzung = cookie_paar(&anmeldung.cookies, "lifeline_sid");
+    let start = sende(
+        app,
+        "GET",
+        "/api/auth/oidc/confirm?von=/einstellungen",
+        Some(&sitzung),
+        None,
+    )
+    .await;
+    let ziel = start.location.expect("Weiterleitung zum IdP");
+    assert!(ziel.starts_with(&format!("{}/authorize?", *IDP)), "{ziel}");
+    let parameter = |name: &str| {
+        ziel.split(['?', '&'])
+            .find_map(|t| t.strip_prefix(&format!("{name}=")))
+            .unwrap_or_else(|| panic!("{name} fehlt: {ziel}"))
+            .to_string()
+    };
+    assert_eq!(parameter("prompt"), "login");
+    assert_eq!(parameter("max_age"), "0");
+    (
+        sitzung,
+        parameter("state"),
+        parameter("nonce"),
+        cookie_paar(&start.cookies, "oidc_state"),
+    )
+}
+
+/// Eindeutiger Teil eines State-Schlüssels; der State-Speicher ist prozessweit.
+fn rand_kennung() -> String {
+    lifeline_hub::auth::session::neuer_token()
+}
+
+#[tokio::test]
+async fn sso_bestaetigung_mit_passender_neuanmeldung_bestaetigt_ohne_neue_sitzung() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let (_sitzung, state, nonce, binding) = sso_bestaetigung_starten(&app).await;
+    assert_eq!(bestaetigt_at(&pool, "sso.nutzer").await, None);
+    let vorher = sitzungen(&pool).await;
+    spur_leeren(&pool).await;
+
+    let code = code(Some(jetzt_unix_i64()), Some(&nonce), None);
+    let antwort = sende(
+        &app,
+        "GET",
+        &format!("/api/auth/oidc/callback?code={code}&state={state}"),
+        Some(&binding),
+        None,
+    )
+    .await;
+    assert_eq!(
+        antwort.location.as_deref(),
+        Some("/einstellungen?bestaetigt=1")
+    );
+    assert!(bestaetigt_at(&pool, "sso.nutzer").await.is_some());
+    assert_eq!(sitzungen(&pool).await, vorher, "keine neue Sitzung");
+    assert!(
+        !antwort
+            .cookies
+            .iter()
+            .any(|c| c.starts_with("lifeline_sid=")),
+        "kein neues Sitzungs-Cookie: {:?}",
+        antwort.cookies
+    );
+    assert_eq!(
+        spur(&pool).await,
+        vec![],
+        "eine Bestätigung ist keine Anmeldung"
+    );
+}
+
+#[tokio::test]
+async fn sso_bestaetigung_mit_fremdem_konto_alter_oder_fehlender_auth_time_scheitert() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let jetzt = jetzt_unix_i64();
+    for (fall, auth_time, subject) in [
+        ("fremdes Subject", Some(jetzt), Some("fremd")),
+        ("ohne auth_time", None, None),
+        ("auth_time vor dem Start", Some(jetzt - 120), None),
+    ] {
+        let (_sitzung, state, nonce, binding) = sso_bestaetigung_starten(&app).await;
+        let id = benutzer_id(&pool, "sso.nutzer").await;
+        spur_leeren(&pool).await;
+        let vorher = sitzungen(&pool).await;
+
+        let code = code(auth_time, Some(&nonce), subject);
+        let antwort = sende(
+            &app,
+            "GET",
+            &format!("/api/auth/oidc/callback?code={code}&state={state}"),
+            Some(&binding),
+            None,
+        )
+        .await;
+        assert_eq!(
+            antwort.location.as_deref(),
+            Some("/einstellungen?bestaetigung=fehlgeschlagen"),
+            "{fall}"
+        );
+        let offen: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM session WHERE bestaetigt_at IS NOT NULL")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(offen, 0, "{fall}: keine Sitzung bestätigt");
+        assert_eq!(sitzungen(&pool).await, vorher, "{fall}");
+        assert_eq!(
+            spur(&pool).await,
+            vec![abgewiesen("oidc", "sso.nutzer", id)],
+            "{fall}"
+        );
+    }
+}
+
+/// Der Zeremonie-Speicher hält einen Eintrag je Person, und `admin` hat in jeder Test-Datenbank
+/// dieselbe ID: Bestätigungen per Passkey laufen deshalb nacheinander.
+static BESTAETIGUNG_NACHEINANDER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Meldet `admin` per Passwort an, löscht das Fenster der Anmeldung, legt einen Passkey an und
+/// startet `/api/auth/confirm/passkey/start`; liefert Passkey, Challenge und die Cookies
+/// (Sitzung und `webauthn_confirm`).
+async fn passkey_bestaetigung_starten(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    cred_id: &[u8],
+) -> (TestPasskey, String, String) {
+    let sitzung = login_cookie(app, "admin", "startpw12").await;
+    sqlx::query("UPDATE session SET bestaetigt_at = NULL")
+        .execute(pool)
+        .await
+        .unwrap();
+    let passkey = TestPasskey::neu(cred_id);
+    let id = benutzer_id(pool, "admin").await;
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(pool, id, &passkey.als_passkey(), "")
+        .await
+        .unwrap();
+    let start = sende(
+        app,
+        "POST",
+        "/api/auth/confirm/passkey/start",
+        Some(&sitzung),
+        None,
+    )
+    .await;
+    assert_eq!(start.status, StatusCode::OK, "{:?}", start.json);
+    let challenge = start.json["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let cookies = format!(
+        "{sitzung}; {}",
+        cookie_paar(&start.cookies, "webauthn_confirm")
+    );
+    (passkey, challenge, cookies)
+}
+
+#[tokio::test]
+async fn passkey_bestaetigung_oeffnet_das_fenster_und_vermerkt_die_benutzung() {
+    let _reihe = BESTAETIGUNG_NACHEINANDER.lock().await;
+    webauthn_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let (passkey, challenge, cookies) =
+        passkey_bestaetigung_starten(&app, &pool, b"bestaetigung-erfolg").await;
+    assert_eq!(bestaetigt_at(&pool, "admin").await, None);
+
+    let body = passkey.assertion(&challenge, &passkey.schluessel, None);
+    let antwort = sende(
+        &app,
+        "POST",
+        "/api/auth/confirm/passkey/finish",
+        Some(&cookies),
+        Some(body),
+    )
+    .await;
+    assert_eq!(antwort.status, StatusCode::NO_CONTENT, "{:?}", antwort.json);
+    let status = sende(&app, "GET", "/api/auth/confirm", Some(&cookies), None).await;
+    assert!(
+        status.json["confirmed_until"].is_string(),
+        "Sitzung im Fenster: {:?}",
+        status.json
+    );
+    let zuletzt: Option<String> = sqlx::query_scalar(
+        "SELECT zuletzt_benutzt_at FROM webauthn_credential WHERE credential_id = ?",
+    )
+    .bind(b"bestaetigung-erfolg".as_slice())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(zuletzt.is_some(), "zuletzt_benutzt_at gesetzt");
+}
+
+#[tokio::test]
+async fn passkey_bestaetigung_mit_passkey_eines_anderen_kontos_ist_422_und_steht_in_der_spur() {
+    let _reihe = BESTAETIGUNG_NACHEINANDER.lock().await;
+    webauthn_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let (_eigener, challenge, cookies) =
+        passkey_bestaetigung_starten(&app, &pool, b"bestaetigung-eigener").await;
+    let admin = benutzer_id(&pool, "admin").await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    let fremd = common::benutzer_anlegen(&app, &admin_cookie, "fremdperson", "keine").await;
+    let fremder = TestPasskey::neu(b"bestaetigung-fremder");
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(
+        &pool,
+        fremd,
+        &fremder.als_passkey(),
+        "",
+    )
+    .await
+    .unwrap();
+    // Die zweite Anmeldung des Admins oben hat ihr eigenes Fenster geöffnet.
+    sqlx::query("UPDATE session SET bestaetigt_at = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    spur_leeren(&pool).await;
+
+    let body = fremder.assertion(&challenge, &fremder.schluessel, None);
+    let antwort = sende(
+        &app,
+        "POST",
+        "/api/auth/confirm/passkey/finish",
+        Some(&cookies),
+        Some(body),
+    )
+    .await;
+    assert_eq!(
+        antwort.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{:?}",
+        antwort.json
+    );
+    assert_eq!(
+        spur(&pool).await,
+        vec![abgewiesen("webauthn", "admin", admin)]
+    );
+    let offen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM session WHERE bestaetigt_at IS NOT NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(offen, 0, "nichts bestätigt");
+}
+
+#[tokio::test]
+async fn wiederholt_falsches_passwort_bei_der_bestaetigung_sperrt_die_quelle() {
+    // Eigene Gegenstelle und eigenes Konto: die Sperre gilt je Quelle und Prozess.
+    const QUELLE: &str = "198.51.100.88:40000";
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    common::benutzer_anlegen(&app, &admin, "sperrprobe", "keine").await;
+    let sitzung = login_cookie(&app, "sperrprobe", "sperrprobepw1").await;
+    let versuch = |passwort: &'static str| {
+        let app = app.clone();
+        let sitzung = sitzung.clone();
+        async move {
+            sende_von(
+                QUELLE,
+                &app,
+                "POST",
+                "/api/auth/confirm",
+                Some(&sitzung),
+                Some(serde_json::json!({"password": passwort, "code": null}).to_string()),
+            )
+            .await
+            .status
+        }
+    };
+    for n in 0..lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE {
+        assert_eq!(
+            versuch("falsch-falsch").await,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Versuch {n}"
+        );
+    }
+    assert_eq!(
+        versuch("falsch-falsch").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        versuch("sperrprobepw1").await,
+        StatusCode::TOO_MANY_REQUESTS,
+        "auch das richtige Passwort, solange die Sperre gilt"
     );
 }
