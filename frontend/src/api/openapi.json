@@ -9360,7 +9360,7 @@
       },
       "Ereignis": {
         "type": "string",
-        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen\nzusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
+        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen\nzusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
         "enum": [
           "login_ok",
           "login_fehlgeschlagen",

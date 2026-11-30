@@ -55,7 +55,7 @@ Expected: FAIL (kein `content-security-policy`/`referrer-policy`).
 
 - [x] **Step 3: Implementieren**
 
-`src/schutzkoepfe.rs` mit Modulkommentar (Verweis `src/AGENTS.md`, „Schutzköpfe“, ADR-0116) und den Konstanten. In `build_router_mit` direkt neben der `nosniff`-Schicht zwei weitere `SetResponseHeaderLayer::if_not_present` (`header::CONTENT_SECURITY_POLICY`, `header::REFERRER_POLICY`). `ANHANG_CSP` auf `"default-src 'none'; sandbox; frame-ancestors 'none'"`; Handler-Tests, die den alten Wert vergleichen, folgen der Konstante.
+`src/schutzkoepfe.rs` mit Modulkommentar (Verweis `src/AGENTS.md`, „Schutzköpfe“, ADR-0117) und den Konstanten. In `build_router_mit` direkt neben der `nosniff`-Schicht zwei weitere `SetResponseHeaderLayer::if_not_present` (`header::CONTENT_SECURITY_POLICY`, `header::REFERRER_POLICY`). `ANHANG_CSP` auf `"default-src 'none'; sandbox; frame-ancestors 'none'"`; Handler-Tests, die den alten Wert vergleichen, folgen der Konstante.
 
 - [x] **Step 4: Grün sehen**
 
@@ -150,7 +150,7 @@ In `tests/antwortkompression.rs`: `json_liste_kommt_mit_gzip_und_br_gepackt` umb
 ### Task 6: ADR, Regeln, Doku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0116-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md`
+- Create: `docs/architektur/entscheidungen/ADR-0117-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md`
 - Modify: `src/AGENTS.md` („Backend — Schutzköpfe“ ~Z. 668; „Anhänge“ ~Z. 510), `docs/betrieb-tls.md`, `docs/architektur/05-bausteinsicht.md` (Zeile für `src/schutzkoepfe.rs`, wenn der Wächter sie verlangt)
 
 - [x] **Step 1: ADR nach `VORLAGE.md`** — `status: akzeptiert` (vom Menschen freigegeben 30.11.2026), `gilt_fuer`: `src/app.rs`, `src/schutzkoepfe.rs`, `src/static_files.rs`, `src/routes/support.rs`, `frontend/index.html`; `herleitung`: Design-Doc. Regeln (MUST) aus Design D6. Prüfung:
@@ -163,8 +163,8 @@ In `tests/antwortkompression.rs`: `json_liste_kommt_mit_gzip_und_br_gepackt` umb
   Unter 80 Zeilen.
 - [x] **Step 2: `src/AGENTS.md`** — Schutzköpfe-Abschnitt nach Design D6 (neue Köpfe; `no-store`-Schicht außerhalb der Kompression; eigene Route-CSP enthält `frame-ancestors 'none'`; App-CSP Report-Only bis Folgeaufgabe; HSTS per `--hsts`); den Satz „Weitere Köpfe … eigene Entscheidung“ streichen; Anhänge-Satz „Eine künftige App-CSP muss …“ durch Verweis auf `FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs` ersetzen.
 - [x] **Step 3: `docs/betrieb-tls.md`** — Abschnitt „HSTS (`--hsts`)“ nach Design D6.
-- [x] **Step 4: Prüfen** — `scripts/adr-fuer.sh src/schutzkoepfe.rs` zeigt ADR-0116; `./scripts/check-all.sh --nur schnell` → grün (enthält ADR-, Doku- und Bausteinwächter; falls `--nur schnell` anders heißt, Bündelnamen im Skriptkopf nachsehen).
-- [x] **Step 5: Commit** `docs: ADR-0116 Schutzköpfe, Regeln und Betriebsdoku (LLH-2191)`
+- [x] **Step 4: Prüfen** — `scripts/adr-fuer.sh src/schutzkoepfe.rs` zeigt ADR-0117; `./scripts/check-all.sh --nur schnell` → grün (enthält ADR-, Doku- und Bausteinwächter; falls `--nur schnell` anders heißt, Bündelnamen im Skriptkopf nachsehen).
+- [x] **Step 5: Commit** `docs: ADR-0117 Schutzköpfe, Regeln und Betriebsdoku (LLH-2191)`
 
 ### Task 7: Prüflauf gegen den eingebetteten Build, Gates, Folgeaufgabe
 
