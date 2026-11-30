@@ -1,7 +1,9 @@
 use crate::app::AppState;
+use crate::auth::admin_audit::{self, AdminAktion, Ziel};
 use crate::auth::session::AdminUser;
 use crate::backup;
 use crate::error::AppError;
+use crate::extract::{PeerIp, SameOriginRequest};
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{header, HeaderMap, HeaderValue};
@@ -31,10 +33,32 @@ pub(crate) const LEERLAUF_FRIST: Duration = Duration::from_secs(60);
 ///
 /// Mit `--backup-empfaenger` ist die gestreamte Datei verschlüsselt (`.sqlite.age`, LFH-1002); der
 /// Klartext verlässt das Verzeichnis der Datenbank dann nicht.
+///
+/// Die Route wirkt instanzweit (ADR-0116, LLH-2187). Bevor eine Kopie entsteht, prüft sie:
+/// - die Herkunft ([`SameOriginRequest`]): ein Link von einer fremden Seite löst nichts aus;
+/// - die Org-Zahl: trägt die Instanz mehrere Orgs, gibt es ohne Empfänger keinen Klartext;
+/// - nach der Kopie und vor dem ersten Byte den Eintrag in der Admin-Spur, fail-closed.
 pub async fn download(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _herkunft: SameOriginRequest,
+    AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
 ) -> Result<impl IntoResponse, AppError> {
+    let verschluesselt = !state.backup_empfaenger.ist_leer();
+    if !verschluesselt && has_mehrere_orgs(&state.pool).await? {
+        return Err(AppError::ForbiddenMit(
+            "Diese Instanz trägt mehrere Organisationen. Über die Weboberfläche gibt es die \
+             Sicherung nur verschlüsselt (--backup-empfaenger); sonst per Befehl `backup` oder \
+             automatische Sicherung."
+                .into(),
+        ));
+    }
+    let dateiname = format!(
+        "lifeline-backup-{}{}",
+        Local::now().format("%Y%m%d-%H%M%S"),
+        state.backup_empfaenger.endung()
+    );
+
     let sperre = state.backup_download.belegen()?;
 
     let basis = backup::db_verzeichnis(&state.pool)
@@ -69,6 +93,25 @@ pub async fn download(
         .map_err(|e| AppError::Internal(format!("Sicherung messen fehlgeschlagen: {e}")))?
         .len();
 
+    // Fail-closed: ohne Eintrag in der Admin-Spur geht kein Byte hinaus. Kopie und Sperre fallen
+    // mit dem Fehler.
+    let mut conn = state.pool.acquire().await?;
+    admin_audit::schreibe_tx(
+        &mut conn,
+        AdminAktion::SicherungHeruntergeladen,
+        &benutzer,
+        Ziel::Sicherung(&dateiname),
+        peer_ip,
+    )
+    .await?;
+    drop(conn);
+    tracing::info!(
+        akteur_id = benutzer.id,
+        dateiname = %dateiname,
+        verschluesselt,
+        "Sicherung heruntergeladen"
+    );
+
     let stream = chunk_stream(
         Lauf {
             datei,
@@ -78,11 +121,6 @@ pub async fn download(
         LEERLAUF_FRIST,
     );
 
-    let dateiname = format!(
-        "lifeline-backup-{}{}",
-        Local::now().format("%Y%m%d-%H%M%S"),
-        state.backup_empfaenger.endung()
-    );
     let mut headers = HeaderMap::new();
     headers.insert(
         header::CONTENT_TYPE,
@@ -96,8 +134,19 @@ pub async fn download(
         HeaderValue::from_str(&format!("attachment; filename=\"{dateiname}\""))
             .map_err(|e| AppError::Internal(format!("Ungültiger Dateiname: {e}")))?,
     );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 
     Ok((headers, Body::from_stream(stream)))
+}
+
+/// Trägt die Instanz mehr als eine Organisation? Dann ist der Klartext-Download gesperrt
+/// (ADR-0116).
+async fn has_mehrere_orgs(pool: &sqlx::SqlitePool) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar::<_, bool>("SELECT COUNT(*) > 1 FROM organisation")
+            .fetch_one(pool)
+            .await?,
+    )
 }
 
 /// Was ein laufender Download hält: die offene Kopie, ihr Verzeichnis (gelöscht beim Fallen)
