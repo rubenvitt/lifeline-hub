@@ -565,9 +565,22 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
              einkompilierten Pins. Diese URL bestimmt, welchen Kartendaten das System vertraut."
         );
     }
+    // LLH-2203: ein unlesbarer Schlüssel hält den Start an, statt still weniger zu vertrauen.
+    let offline_katalog_schluessel = karten_katalog::signatur::schluesselliste_lesen(
+        &config.offline_katalog_schluessel.join(","),
+    )
+    .map_err(|e| anyhow::anyhow!("--offline-katalog-schluessel: {e}"))?;
+    if !offline_katalog_schluessel.is_empty() {
+        tracing::warn!(
+            "Offline-Katalog vertraut zusätzlich {} konfigurierten Schlüssel(n) \
+             (--offline-katalog-schluessel). Sie bestimmen, welchen Kartendaten das System vertraut.",
+            offline_katalog_schluessel.len()
+        );
+    }
     lifeline_hub::karte::init_karte_config(lifeline_hub::karte::KarteConfig {
         download_allow_loopback: config.download_allow_loopback,
         offline_katalog_manifest_url: config.offline_katalog_manifest_url.clone(),
+        offline_katalog_schluessel,
     });
 
     // KRITIS-Import; nach `init_karte_config`, weil die URL-Prüfung den Loopback-Schalter von dort

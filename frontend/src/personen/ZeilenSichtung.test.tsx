@@ -20,6 +20,21 @@ describe('ZeilenSichtung — Rahmen heißt bedienbar (LLH-1780, D6)', () => {
     expect(knopf.querySelector('[data-lfh="status-pfeil"]')).toHaveTextContent('▾');
   });
 
+  it('der Knopf trägt den einzigen Rahmen: das Feld darin hat keinen eigenen Kasten (LLH-2243)', () => {
+    renderMitProviders(
+      <ZeilenSichtung p={person('sk2')} einsatzId={7} rueckmeldung={rueckmeldung} />,
+    );
+    const knopf = document.querySelector<HTMLElement>('[data-lfh="sichtung-ausloeser"]')!;
+    expect(knopf.querySelector('.ant-tag')).toBeNull();
+    // Feld und Pfeil stehen einzeln im Flex des Knopfs (kein Fragment-`span` von antd), damit
+    // der Pfeil rechts steht und alle Kategorien gleich breit sind.
+    const feld = knopf.querySelector<HTMLElement>('[data-sichtung="sk2"]')!;
+    expect(feld).toHaveTextContent('SK II');
+    expect(feld.parentElement).toBe(knopf);
+    expect(knopf.querySelector('[data-lfh="status-pfeil"]')!.parentElement).toBe(knopf);
+    expect(knopf.style.minWidth).not.toBe('');
+  });
+
   it('ohne Sichtung bleibt es der Link „Sichten“, ohne Rahmen', () => {
     renderMitProviders(
       <ZeilenSichtung p={person(null)} einsatzId={7} rueckmeldung={rueckmeldung} />,

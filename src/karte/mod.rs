@@ -42,6 +42,9 @@ pub struct KarteConfig {
     pub download_allow_loopback: bool,
     /// Override der Manifest-URL des Offline-Katalogs. `None` → einkompilierter Pin.
     pub offline_katalog_manifest_url: Option<String>,
+    /// Zusätzlich vertraute Schlüssel des signierten Manifests (LLH-2203, ADR-0121), neben den
+    /// einkompilierten aus `crates/karten-katalog/manifest-schluessel.pub`.
+    pub offline_katalog_schluessel: Vec<ed25519_dalek::VerifyingKey>,
 }
 
 static KARTE_CONFIG: OnceLock<KarteConfig> = OnceLock::new();

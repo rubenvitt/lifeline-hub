@@ -31,6 +31,10 @@ bytes = "1"
 # LLH-1119: Adressindex aus dem Region-Extrakt. Beide liegen über den Hub schon im Lockfile;
 # `sqlite` bündelt SQLite samt FTS5 und R*-Baum (libsqlite3-sys `bundled`).
 osmpbf = "0.3"
+# LLH-2203: Token zeitkonstant prüfen (wie push-relais), Zufall für `schluessel-erzeugen`. Beide
+# liegen schon im Lockfile.
+subtle = "2"
+getrandom = "0.4"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 [dev-dependencies]

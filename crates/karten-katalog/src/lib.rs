@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub mod adressindex;
+pub mod signatur;
 pub use adressindex::AdressindexEintrag;
 
 /// Ein kuratierter, herunterladbarer Offline-Karten-Vorschlag (LFH-181). `groesse` ist die
@@ -126,8 +127,8 @@ pub fn merge_offline_katalog(
 }
 
 /// Ein Remote-Katalog-Eintrag ist nur auslieferbar, wenn vollständig gepinnt: 64-stelliger
-/// lowercase-hex-sha256, sichere URL (https — ODER http nur für Loopback wie einen lokalen
-/// Dev-Object-Store), kein TODO-Platzhalter, Größe > 0, Lizenz gesetzt.
+/// lowercase-hex-sha256, sichere URL (https — ODER, nur im Entwicklungsbau, http für Loopback wie
+/// einen lokalen Dev-Object-Store), kein TODO-Platzhalter, Größe > 0, Lizenz gesetzt.
 pub fn remote_eintrag_ist_gueltig(e: &OfflineKatalogEintrag) -> bool {
     matches!(&e.sha256, Some(h)
         if h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
@@ -137,12 +138,16 @@ pub fn remote_eintrag_ist_gueltig(e: &OfflineKatalogEintrag) -> bool {
         && !e.lizenz.is_empty()
 }
 
-/// http NUR für Loopback erlauben (lokaler Dev-Object-Store): der GEPARSTE Host muss ein Loopback
-/// sein (127.0.0.0/8, ::1 oder „localhost"). Echtes URL-Parsing statt String-Präfix — behandelt
-/// Userinfo, IPv6-Klammern und Ports korrekt und schützt gegen Bypass wie `http://[::1].evil.com/`,
-/// `http://localhost@evil.com/`, `http://127.0.0.1.evil.com/`. Produktive Remote-URLs bleiben
-/// https-pflichtig (dieser Zweig greift nur für http).
+/// http NUR für Loopback erlauben (lokaler Dev-Object-Store) und nur im Entwicklungsbau
+/// (`debug_assertions`, LLH-2203): ein Release-Bau weist jede http-Quelle ab. Der GEPARSTE Host muss
+/// ein Loopback sein (127.0.0.0/8, ::1 oder „localhost"). Echtes URL-Parsing statt String-Präfix —
+/// behandelt Userinfo, IPv6-Klammern und Ports korrekt und schützt gegen Bypass wie
+/// `http://[::1].evil.com/`, `http://localhost@evil.com/`, `http://127.0.0.1.evil.com/`.
 fn url_ist_loopback_http(url_str: &str) -> bool {
+    cfg!(debug_assertions) && host_ist_loopback_http(url_str)
+}
+
+fn host_ist_loopback_http(url_str: &str) -> bool {
     let Ok(u) = url::Url::parse(url_str) else {
         return false;
     };
@@ -231,6 +236,7 @@ mod tests {
         )));
     }
 
+    #[cfg(debug_assertions)]
     #[test]
     fn loopback_http_ist_gueltig() {
         assert!(remote_eintrag_ist_gueltig(&gepinnt(
@@ -242,6 +248,33 @@ mod tests {
         assert!(remote_eintrag_ist_gueltig(&gepinnt(
             "http://[::1]:9000/maps/x.mbtiles"
         )));
+    }
+
+    /// LLH-2203: ein Release-Bau weist Loopback-http als Quelle ab
+    /// (`cargo test -p karten-katalog --release`).
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn loopback_http_ist_im_release_ungueltig() {
+        for url in [
+            "http://127.0.0.1:9000/maps/x.mbtiles",
+            "http://localhost:9000/maps/x.mbtiles",
+            "http://[::1]:9000/maps/x.mbtiles",
+        ] {
+            assert!(!remote_eintrag_ist_gueltig(&gepinnt(url)), "{url}");
+        }
+    }
+
+    /// Die Host-Prüfung selbst gilt in beiden Bauarten; nur ihr Einsatz hängt am Entwicklungsbau.
+    #[test]
+    fn loopback_erkennung_ist_unabhaengig_von_der_bauart() {
+        assert!(host_ist_loopback_http("http://127.0.0.1:9000/x"));
+        assert!(host_ist_loopback_http("http://[::1]/x"));
+        assert!(!host_ist_loopback_http("https://127.0.0.1/x"));
+        assert!(!host_ist_loopback_http("http://localhost@evil.com/x"));
+        assert_eq!(
+            url_ist_loopback_http("http://127.0.0.1:9000/x"),
+            cfg!(debug_assertions)
+        );
     }
 
     #[test]
