@@ -121,7 +121,7 @@ die Stammdaten-Übernahme vom Hub, ungeprüft und für den Admin des ELW unverä
 LAN-Adresse des Hubs zeigt im Netz des ELW auf einen anderen Rechner, und ein böswilliger Hub
 hätte den ELW auf beliebige interne GET-Ziele richten können (Security-Review 29.11.2026,
 AUSG-02). Seither gilt die URL je Instanz (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`,
-Migration 0401): der Hub verteilt sie nicht, und gesetzt wird sie nur über
+Migration 0404): der Hub verteilt sie nicht, und gesetzt wird sie nur über
 `PUT /api/org-settings/geocoder` durch die Administration der eigenen Instanz, mit derselben
 Prüfung. Der allgemeine PUT schreibt sie nicht mehr.
 
