@@ -56,7 +56,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   `create_or_renew_kopplung(conn, g, richtung, adresse, org_id: Option<i64>, zustand_neu, jetzt) -> Result<Erneuert, AppError>`
   (`adresse_vorher` = `None` bei neuer Kopplung).
 
-- [ ] **Step 1: Failing tests** in `tests/instanz_kopplung.rs`, aufgebaut wie
+- [x] **Step 1: Failing tests** in `tests/instanz_kopplung.rs`, aufgebaut wie
   `zweite_org_erweitert_die_kopplung` (Hub-Adresse ist `http://127.0.0.1:<port>`, gleichwertig
   erreichbar als `http://localhost:<port>`):
   - `eine_zweite_org_lenkt_die_kopplung_nicht_um`: Org Süd am ELW löst mit
@@ -69,9 +69,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
     `instanz_adresse_geaendert`.
   - `eine_widerrufene_fremde_org_haelt_die_adresse_nicht`: zweite Org koppeln, ihre Zuordnung am
     ELW per SQL `widerrufen_at` setzen, Org 1 löst unter `localhost` neu ein → 201.
-- [ ] **Step 2:** `cargo test --test instanz_kopplung adresse -- --nocapture` → neue Tests FAIL
+- [x] **Step 2:** `cargo test --test instanz_kopplung adresse -- --nocapture` → neue Tests FAIL
   (201 statt 409 bzw. Spur fehlt).
-- [ ] **Step 3: Implementieren.** In `create_or_renew_kopplung` vor dem UPDATE: weicht `adresse`
+- [x] **Step 3: Implementieren.** In `create_or_renew_kopplung` vor dem UPDATE: weicht `adresse`
   von `alt.gegenueber_adresse` ab und liefert `list_orgs_aktiv(conn, alt.id)` eine Zeile mit
   `org_id != org_id_param` (bei `None` zählt jede), dann `AppError::Conflict` mit dem Text aus den
   Global Constraints (`{alt}` = alte Adresse oder „ohne Adresse“). Rückgabe `Erneuert`. Aufrufer
@@ -80,8 +80,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   für jede `list_orgs_aktiv`-Zeile `InstanzAdresseGeaendert` schreiben — eigene Org über
   `admin_audit::schreibe` mit Admin, fremde über `schreibe_ohne_akteur` (Angaben
   `build_angaben_gegenstelle`).
-- [ ] **Step 4:** `cargo test --test instanz_kopplung` → PASS (ganze Datei).
-- [ ] **Step 5: Commit** `fix: Erneuern lenkt die Adresse einer Kopplung nicht still um (LLH-2181)`.
+- [x] **Step 4:** `cargo test --test instanz_kopplung` → PASS (ganze Datei).
+- [x] **Step 5: Commit** `fix: Erneuern lenkt die Adresse einer Kopplung nicht still um (LLH-2181)`.
 
 ### Task 2: LAN-Ankündigungen je Quelle, Merker `mehrfach` (INST-03)
 
@@ -95,7 +95,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
 - Produces: `InstanzGefunden { …, pub mehrfach: bool, #[serde(skip)] pub quelle: String }`
   (`#[schema(…)]` so, dass `quelle` nicht im OpenAPI-Schema steht).
 
-- [ ] **Step 1: Failing tests** in `entdeckung.rs`:
+- [x] **Step 1: Failing tests** in `entdeckung.rs`:
   - `eine_faelschung_aus_anderer_quelle_ist_ein_eigener_eintrag`: `g("k-1","ECHT",q="echt", "https://10.0.0.2:8443")`,
     `g("k-1","ECHT",q="falsch","https://10.0.0.66:8443")` → `aus.len() == 2`, beide `mehrfach`, jede
     nur ihre Adresse.
@@ -104,13 +104,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   - Bestehenden Test `zusammenfuehren_haelt_eine_faelschung_neben_der_echten_und_begrenzt` an das
     Hilfsfeld `quelle` anpassen (gleiche Quelle für die beiden ECHT-Zeilen); fremder Fingerabdruck
     setzt `mehrfach` nicht.
-- [ ] **Step 2:** `cargo test --lib instanz::entdeckung` → FAIL (Feld fehlt).
-- [ ] **Step 3: Implementieren.** Schlüssel des Vereinigens: `(kennung, fingerabdruck, quelle)`.
+- [x] **Step 2:** `cargo test --lib instanz::entdeckung` → FAIL (Feld fehlt).
+- [x] **Step 3: Implementieren.** Schlüssel des Vereinigens: `(kennung, fingerabdruck, quelle)`.
   Danach `mehrfach = true` für jeden Eintrag, dessen `(kennung, fingerabdruck)` in einem anderen
   vorkommt. `MdnsSucher` setzt `quelle = format!("{}|{}", s.fullname, s.host)`.
-- [ ] **Step 4:** `cargo test --lib instanz::entdeckung` → PASS; `scripts/check-typ-codegen.sh`
+- [x] **Step 4:** `cargo test --lib instanz::entdeckung` → PASS; `scripts/check-typ-codegen.sh`
   (erzeugt `mehrfach` in beiden Dateien, kein `quelle`).
-- [ ] **Step 5: Commit** `fix: LAN-Ankündigungen je Quelle, Merker mehrfach (LLH-2181)`.
+- [x] **Step 5: Commit** `fix: LAN-Ankündigungen je Quelle, Merker mehrfach (LLH-2181)`.
 
 ### Task 3: Erlaubte Netze für das Neuauflösen
 
@@ -126,19 +126,19 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   `pub async fn suche_kennung(pool, kennung, fingerabdruck, dauer) -> Result<Vec<String>, AppError>`
   liefert nur erlaubte Adressen (Filter über die Netze desselben Suchers).
 
-- [ ] **Step 1: Failing test** `nur_adressen_in_eigenen_netzen_sind_erlaubt` mit
+- [x] **Step 1: Failing test** `nur_adressen_in_eigenen_netzen_sind_erlaubt` mit
   `netze = ["10.0.0.0/24", "2001:db8::/64", "169.254.0.0/16"]`: erlaubt `https://10.0.0.2:8443`,
   `https://[2001:db8::5]:1`; abgelehnt `https://10.0.1.2:8443`, `https://169.254.1.1:8443` (Netz
   enthält sie, Link-Local trotzdem nie), `https://[fe80::1]:8443`, `https://224.0.0.251:5353`,
   `https://0.0.0.0:1`, `https://elw.local:8443`, `kaputt`.
-- [ ] **Step 2:** `cargo test --lib instanz::entdeckung::tests::nur_adressen` → FAIL.
-- [ ] **Step 3: Implementieren.** `ist_erlaubt`: URL parsen, Host als `IpAddr` (sonst false),
+- [x] **Step 2:** `cargo test --lib instanz::entdeckung::tests::nur_adressen` → FAIL.
+- [x] **Step 3: Implementieren.** `ist_erlaubt`: URL parsen, Host als `IpAddr` (sonst false),
   Link-Local/Multicast/unbestimmt → false, sonst `netze.iter().any(|n| n.contains(&ip))`.
   `MdnsSucher::eigene_netze`: `if_addrs::get_if_addrs()`, Schnittstellen mit `is_loopback()` und
   Link-Local-Adressen auslassen, `IpNet::with_netmask(ip, netmask)`. `suche_kennung` filtert mit den
   Netzen des registrierten Suchers. Test-`Attrappe`: `vec!["127.0.0.0/8".parse().unwrap()]`.
-- [ ] **Step 4:** `cargo test --lib instanz::entdeckung` → PASS.
-- [ ] **Step 5: Commit** `fix: Neuauflösen nur in eigenen Netzen (LLH-2181)`.
+- [x] **Step 4:** `cargo test --lib instanz::entdeckung` → PASS.
+- [x] **Step 5: Commit** `fix: Neuauflösen nur in eigenen Netzen (LLH-2181)`.
 
 ### Task 4: Neuauflösen als eigener Job mit Deckel
 
@@ -152,7 +152,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
 - Produces: `const AUFLOESEN_MAX: Duration = 10 s`; `fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: KopplungZeile)`;
   `repo::save_letzter_fehler(conn, kopplung_id, fehler: &str)`.
 
-- [ ] **Step 1: Failing tests / Anpassungen** in `tests/instanz_vor_ort.rs`:
+- [x] **Step 1: Failing tests / Anpassungen** in `tests/instanz_vor_ort.rs`:
   - Hilfe `async fn warte_auf<T>(frist: Duration, f: impl Fn() -> Future<Output = Option<T>>) -> T`
     (Abfrage alle 50 ms, panisch nach Frist 15 s).
   - `eine_direktkopplung_findet_ihre_gegenstelle_unter_neuer_adresse`,
@@ -168,8 +168,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
     `melden(&elw2)` kehrt in < 1 s zurück.
   - Neu `ein_laufendes_neuaufloesen_startet_keinen_zweiten_job`: Attrappe zählt `suche`-Aufrufe
     und schläft 1 s; zweimal `melden` direkt nacheinander → nach 2 s Zähler == 1.
-- [ ] **Step 2:** `cargo test --test instanz_vor_ort aufloes` → neue Tests FAIL.
-- [ ] **Step 3: Implementieren.** In `melden_einmal_mit` statt des Aufrufs `start_aufloesen(...)`
+- [x] **Step 2:** `cargo test --test instanz_vor_ort aufloes` → neue Tests FAIL.
+- [x] **Step 3: Implementieren.** In `melden_einmal_mit` statt des Aufrufs `start_aufloesen(...)`
   und mit dem Netzfehler `f` weiter wie bisher (Fehlversuch speichern). `start_aufloesen`: static
   `Mutex<HashSet<(String, i64)>>` (eigene Kennung, Kopplungs-ID); belegt → nichts; sonst
   `tokio::spawn` mit Wächter, der den Eintrag beim Drop löst; darin
@@ -177,8 +177,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   `melden_einmal_mit(&pool, &neu, false)`; `Ok(Ok(Err(Some(e))))` → `save_letzter_fehler`;
   sonst nur `tracing::debug!`. `neu_aufloesen` bleibt für die Speicherung von Adresse, Pin und Spur
   zuständig.
-- [ ] **Step 4:** `cargo test --test instanz_vor_ort` → PASS (ganze Datei).
-- [ ] **Step 5: Commit** `fix: Neuauflösen als eigener Job mit 10-s-Deckel (LLH-2181)`.
+- [x] **Step 4:** `cargo test --test instanz_vor_ort` → PASS (ganze Datei).
+- [x] **Step 5: Commit** `fix: Neuauflösen als eigener Job mit 10-s-Deckel (LLH-2181)`.
 
 ### Task 5: Oberfläche — Knopf je Adresse, Hinweis „Mehrfach angekündigt“
 
@@ -186,21 +186,21 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
 - Modify: `frontend/src/instanz/InstanzkopplungSeite.tsx` (~936–980)
 - Test: `frontend/src/instanz/InstanzkopplungSeite.test.tsx`
 
-- [ ] **Step 1: Failing tests**:
+- [x] **Step 1: Failing tests**:
   - Bestehenden Test „Im Netz suchen …“ auf zwei Adressen erweitern: zwei Knöpfe
     `getAllByRole('button', { name: /Übernehmen/ })`; Klick auf den zweiten trägt
     `https://10.0.1.2:8443` ein.
   - `zeigt bei mehrfach den Hinweis`: Eintrag mit `mehrfach: true` → Text „Mehrfach angekündigt –
     Adresse vor dem Übernehmen prüfen.“ sichtbar; ohne → nicht.
   - `ohne Adresse kein Knopf`: `adressen: []` → kein „Übernehmen“.
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/instanz/InstanzkopplungSeite.test.tsx` → FAIL.
-- [ ] **Step 3: Implementieren.** Je Adresse eine Zeile mit Adresse (Monospace wie bisher) und Knopf
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/instanz/InstanzkopplungSeite.test.tsx` → FAIL.
+- [x] **Step 3: Implementieren.** Je Adresse eine Zeile mit Adresse (Monospace wie bisher) und Knopf
   „Übernehmen“ (`aria-label` „{adresse} übernehmen“, `data-lfh="instanz-im-netz-waehlen"`); bei
   `mehrfach` ein `Alert type="warning"` klein im Eintrag. `rowKey` =
   `${kennung}-${fingerabdruck}-${adressen.join(',')}`.
-- [ ] **Step 4:** Vitest-Datei PASS; `mise exec -- pnpm -C frontend exec tsc --noEmit -p .` und
+- [x] **Step 4:** Vitest-Datei PASS; `mise exec -- pnpm -C frontend exec tsc --noEmit -p .` und
   Prettier für die Datei grün.
-- [ ] **Step 5: Commit** `fix: Liste im Netz mit Knopf je Adresse und Mehrfach-Hinweis (LLH-2181)`.
+- [x] **Step 5: Commit** `fix: Liste im Netz mit Knopf je Adresse und Mehrfach-Hinweis (LLH-2181)`.
 
 ### Task 6: Doku und Abschluss
 
@@ -213,12 +213,12 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/z3uf9dwj6mvcsyeyxb49laz5
   ändert ein neuer Code nur, solange keine andere Org sie nutzt; jede Änderung in die Spur jeder
   aktiven Org (`repo::create_or_renew_kopplung`).“
 
-- [ ] **Step 1:** Anwenderdoku: „Übernehmen“ steht je Adresse; Hinweis „Mehrfach angekündigt“
+- [x] **Step 1:** Anwenderdoku: „Übernehmen“ steht je Adresse; Hinweis „Mehrfach angekündigt“
   erklären (andere Quelle, Adresse prüfen); Neuauflösen nur im eigenen Netz; ein neuer Code mit
   anderer Adresse wird abgelehnt, solange eine andere Organisation die Kopplung nutzt.
-- [ ] **Step 2:** R34 und `src/AGENTS.md` ergänzen.
-- [ ] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis für „Geprüft“
+- [x] **Step 2:** R34 und `src/AGENTS.md` ergänzen.
+- [x] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis für „Geprüft“
   im PR notieren).
-- [ ] **Step 4: Commit** `docs: Adresse der Gegenstelle in Anwender- und Architekturdoku (LLH-2181)`.
-- [ ] **Step 5:** Folgeaufgabe „Adresse der Standardkopplung an signierte Aussage binden“ in
+- [x] **Step 4: Commit** `docs: Adresse der Gegenstelle in Anwender- und Architekturdoku (LLH-2181)`.
+- [x] **Step 5:** Folgeaufgabe „Adresse der Standardkopplung an signierte Aussage binden“ in
   Zunder anlegen (`zunder-task-anlegen`), im PR verlinken.

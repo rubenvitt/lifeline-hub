@@ -346,8 +346,10 @@ sequenceDiagram
 
 - Abweisungen an eine Gegenstelle mit gültigem Code gehen klar hinaus und verbrauchen den Code
   nicht: 426 bei Protokoll unter 3, 409 bei anderer Art (`src/routes/instanz.rs`, `check_art`).
-- Findet ELW 2 die Gegenstelle nicht, sucht es sie per Kennung im LAN; eine neue Adresse gilt
-  erst nach der signierten Aussage zum Zertifikat (`src/instanz/melden.rs`, `neu_aufloesen`).
+- Findet ELW 2 die Gegenstelle nicht, sucht es sie per Kennung im LAN, in einem eigenen Job
+  neben dem Meldelauf (höchstens einer je Kopplung, Suche und Proben höchstens 10 s) und nur unter
+  Adressen in den eigenen Netzen; eine neue Adresse gilt erst nach der signierten Aussage zum
+  Zertifikat (`src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0116).
 - Über die Direktkopplung fließen nur Akten zur Anzeige, Spiegel und Anträge;
   `InstanzKopplungArt::traegt` sperrt Stammdaten, Geheimnisse, Verwahrung und Führungswechsel
   (`src/instanz/mod.rs`). Konten und Stammdaten bildet die Ursprungskennung ab. Nachweis:
