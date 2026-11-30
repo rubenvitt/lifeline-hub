@@ -956,8 +956,15 @@ async fn oidc_callback(app: &axum::Router, state_key: &str, code: &str) -> Antwo
 /// Erstes SSO-Login (legt das Konto wartend an), dann schaltet der Admin es frei wie in der
 /// Benutzerverwaltung (`PATCH /api/users/{id}` mit `aktiv: true`, LLH-2177). Leert danach die
 /// Spur, damit der Test nur den folgenden Callback sieht.
-async fn freigeschaltetes_sso_konto(app: &axum::Router, pool: &sqlx::SqlitePool) -> i64 {
-    let antwort = oidc_callback(app, "state-erstlogin", GUTER_CODE).await;
+///
+/// `state_key` ist je Test eigen: der State-Speicher gilt für den ganzen Prozess, und parallele
+/// Tests mit demselben Schlüssel entnähmen einander den Eintrag.
+async fn freigeschaltetes_sso_konto(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    state_key: &str,
+) -> i64 {
+    let antwort = oidc_callback(app, state_key, GUTER_CODE).await;
     assert_eq!(
         antwort.location.as_deref(),
         Some("/login?fehler=oidc-freischaltung")
@@ -1031,7 +1038,7 @@ async fn zweiter_login_vor_freischaltung_bleibt_abgewiesen() {
 async fn nach_freischaltung_liest_sso_konto_personal_und_fahrzeuge() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
-    freigeschaltetes_sso_konto(&app, &pool).await;
+    freigeschaltetes_sso_konto(&app, &pool, "state-erstlogin-frei").await;
 
     let antwort = oidc_callback(&app, "state-frei", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
@@ -1049,7 +1056,7 @@ async fn nach_freischaltung_liest_sso_konto_personal_und_fahrzeuge() {
 async fn oidc_anmeldung_hinterlaesst_genau_einen_login_ok() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
-    let id = freigeschaltetes_sso_konto(&app, &pool).await;
+    let id = freigeschaltetes_sso_konto(&app, &pool, "state-erstlogin-erfolg").await;
 
     let antwort = oidc_callback(&app, "state-erfolg", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
@@ -1061,7 +1068,7 @@ async fn oidc_anmeldung_hinterlaesst_genau_einen_login_ok() {
 async fn abmeldung_nach_sso_nennt_sso() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
-    freigeschaltetes_sso_konto(&app, &pool).await;
+    freigeschaltetes_sso_konto(&app, &pool, "state-erstlogin-abmeldung").await;
 
     let antwort = oidc_callback(&app, "state-abmeldung", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
@@ -1157,7 +1164,7 @@ async fn oidc_callback_ohne_laufende_anmeldung_hinterlaesst_keinen_eintrag() {
 async fn deaktiviertes_oidc_konto_hinterlaesst_einen_fehlschlag_mit_benutzer() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
-    let id = freigeschaltetes_sso_konto(&app, &pool).await;
+    let id = freigeschaltetes_sso_konto(&app, &pool, "state-erstlogin-deaktiviert").await;
     let antwort = oidc_callback(&app, "state-vorher", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
     sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")

@@ -24,7 +24,7 @@ export default function LoginPage() {
   // beim Admin, deshalb ohne Fehlerfarbe.
   const anfangsHinweis =
     ssoFehler === 'oidc-freischaltung'
-      ? 'Dein Konto ist angelegt und wartet auf Freischaltung durch einen Admin.'
+      ? 'Das Konto ist angelegt und wartet auf Freischaltung durch einen Admin.'
       : null;
 
   // Anmeldung aus einem anderen Tab (LFH-387): der AuthProvider übernimmt sie, die Seite zieht

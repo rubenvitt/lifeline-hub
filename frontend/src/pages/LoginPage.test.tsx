@@ -287,7 +287,7 @@ describe('LoginPage', () => {
 
       expect(
         await screen.findByText(
-          'Dein Konto ist angelegt und wartet auf Freischaltung durch einen Admin.',
+          'Das Konto ist angelegt und wartet auf Freischaltung durch einen Admin.',
         ),
       ).toBeInTheDocument();
       expect(

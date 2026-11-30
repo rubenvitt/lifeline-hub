@@ -59,7 +59,7 @@ Der **erste** erfolgreiche SSO-Login über PocketID legt automatisch ein
   bei identischem Benutzer-/Anzeigenamen. Kollidiert der abgeleitete
   Benutzername mit einem bereits vergebenen, wird er gesuffixt (`max-2`, `max-3`, …).
 - **Das Konto wartet auf Freischaltung** (LLH-2177): Es entsteht mit
-  `aktiv = 0` und bekommt keine Sitzung. Die Anmeldeseite zeigt „Dein Konto ist
+  `aktiv = 0` und bekommt keine Sitzung. Die Anmeldeseite zeigt „Das Konto ist
   angelegt und wartet auf Freischaltung durch einen Admin.“ Ein Admin schaltet
   es unter **Benutzer** über den Menüpunkt **Freischalten** frei; das steht als
   `benutzer_reaktiviert` in der Admin-Spur. Danach meldet sich die Person mit
