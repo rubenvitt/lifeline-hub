@@ -422,7 +422,7 @@ fn hat_schutz_header(h: &HeaderMap) {
     assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert_eq!(
         h[header::CONTENT_SECURITY_POLICY],
-        "default-src 'none'; sandbox"
+        "default-src 'none'; sandbox; frame-ancestors 'none'"
     );
 }
 

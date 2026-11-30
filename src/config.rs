@@ -555,6 +555,14 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0116). **Default aus**, wirkt nur unter
+    /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
+    /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
+    /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
+    /// der Proxy den Kopf. Die Env nimmt nur `true`/`false`.
+    #[arg(long, env = "LIFELINE_HSTS", default_value_t = false)]
+    pub hsts: bool,
+
     /// Sitzungs- und Anmelde-Cookies immer `Secure` markieren, obwohl die App selbst kein TLS
     /// bedient (LFH-603). Hinter einem TLS-Proxy, der `X-Forwarded-Proto: https` setzt (Traefik
     /// tut das), ist der Schalter nicht nötig: dort entscheidet jede Anfrage selbst
@@ -1048,6 +1056,11 @@ impl Config {
     /// hinter einem Proxy kommt die Erkennung je Anfrage dazu (`auth::session::SichererTransport`).
     pub fn cookies_secure(&self) -> bool {
         self.tls || self.cookie_secure
+    }
+
+    /// Ob Antworten `Strict-Transport-Security` tragen (LLH-2191): nur mit `--hsts` unter `--tls`.
+    pub fn hsts_aktiv(&self) -> bool {
+        self.tls && self.hsts
     }
 }
 
@@ -1682,6 +1695,16 @@ mod tests {
         assert!(
             parse_hermetisch(["lifeline-hub", "--ausgang-testzusteller"]).ausgang_testzusteller
         );
+    }
+
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0116): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    #[test]
+    fn hsts_aktiv_nur_mit_tls() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());
+        assert!(!parse_hermetisch(["lifeline-hub", "--hsts"]).hsts_aktiv());
+        assert!(!parse_hermetisch(["lifeline-hub", "--tls"]).hsts_aktiv());
+        assert!(parse_hermetisch(["lifeline-hub", "--tls", "--hsts"]).hsts_aktiv());
+        assert!(parse_mit_env("LIFELINE_HSTS", "true", &["lifeline-hub", "--tls"]).hsts_aktiv());
     }
 
     /// Einwurf ohne TLS (ADR-0023): Vorgabe aus, per Flag und per Umgebung an.

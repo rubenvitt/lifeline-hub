@@ -507,10 +507,11 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Eine künftige App-CSP muss `img-src blob:`, `worker-src 'self'` und `'wasm-unsafe-eval'`
-  erlauben (HEIC-Decoder, `frontend/src/heic/`).
-  Das Drohnen-Livebild (LLH-2107, hls.js) braucht zusätzlich `media-src 'self' blob:` und
-  `worker-src 'self' blob:`; der Spieler hängt die Segmente über MSE als `blob:` ein.
+  Die App-CSP (`FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  dafür `img-src blob:`, `worker-src 'self' blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder,
+  `frontend/src/heic/`) sowie `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107,
+  hls.js hängt die Segmente über MSE als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie
+  dort mit Begründung.
 - **Fremde, nicht gespeicherte Bilder** (Drohnenfoto-Vorschau, LLH-2108,
   `GET …/drone/photos/{key}/thumb`) gehen **nicht über `anhang_antwort`**, sondern bereinigt
   (`drohne::foto::clean_thumb` → `anhang::metadaten::bereinigen`, Fehler 422) mit `ANHANG_CSP`,
@@ -665,17 +666,31 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   vorübergehend. Endstand `uebergeben`; Empfangsbestätigungen sind abbestellt (LLH-2159). Das
   Guthaben ist die Anzahl der Prüfung (`letzte_anzahl`).
 
-## Backend — Schutzköpfe (LFH-797)
+## Backend — Schutzköpfe (LFH-797, LLH-2191)
 
-- **Jede Antwort trägt `X-Content-Type-Options: nosniff`** über die äußerste Schicht in
-  `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec `http-schutzkoepfe`), auch Panik-500,
-  Lastabwurf, 405 und der Frontend-Fallback. Eine neue Route braucht dafür nichts.
-- Eine Route darf den Kopf zusätzlich selbst setzen (Anhang, Logo, Karten-Assets: dort sichern
-  ihn Handler-Tests ohne Router); `if_not_present` hält ihn einfach. Nachweis
-  `tests/schutzkoepfe.rs`.
+Entscheidung: ADR-0116; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+
+- **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+  frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
+  äußersten Schichten in `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec
+  `http-schutzkoepfe`), auch Panik-500, Lastabwurf, 405 und der Frontend-Fallback. Eine neue
+  Route braucht dafür nichts.
+- Eine Route darf einen Kopf selbst setzen (Anhang, Logo, Karten-Assets); `if_not_present` hält
+  ihn, er steht nie doppelt. **Eine Route mit eigener CSP nimmt `frame-ancestors 'none'` darin
+  auf** (`ANHANG_CSP`), sonst fehlt ihr der Rahmenschutz. Nachweis `tests/schutzkoepfe.rs`.
+- **`no-store` unter `/api/`:** jede Antwort ohne eigenes `Cache-Control` bekommt
+  `no-store` (`schutzkoepfe::api_no_store`), auch CSV-Exporte mit Personendaten. Die Schicht
+  liegt **außerhalb** der Antwortkompression, weil `nur_json_ab` nichts mit `Cache-Control`
+  packt. Wer im Browser cachen lassen will (Kacheln, Logo), setzt seinen Kopf selbst.
+- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): scharf `FRONTEND_CSP`
+  (Rahmen, `object-src`, `base-uri`, `form-action`), dazu die volle App-CSP
+  `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`, bis eine eigene
+  Entscheidung sie scharf schaltet. Kein Inline-Skript in `frontend/index.html` (Wächter
+  `frontend/src/vorlauf/vorlauf.guard.test.ts`). Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **HSTS** nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`), nie an ein Zertifikat gekoppelt:
+  mkcert oder eine eigene CA im Einsatz-LAN sperrten Geräte ohne Root-CA ein Jahr lang aus.
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
-  `static_files::content_type` braucht ihren richtigen MIME-Typ. Weitere Köpfe (App-CSP, HSTS
-  …) sind eine eigene Entscheidung, s. „Anhänge“ zur CSP.
+  `static_files::content_type` braucht ihren richtigen MIME-Typ.
 
 ## Backend — Antwortkompression und Phasenlisten (LFH-940)
 

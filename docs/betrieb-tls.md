@@ -68,6 +68,18 @@ unter `/api/v1/intake/`, auch nicht bei Fehlern.
 Bis November 2026 hieß der Pfad `/api/v1/einwurf/` (LLH-2054). Eine Proxy-Regel, die noch
 auf den alten Pfad zeigt, schützt nichts mehr: Regel und Absender ziehen zusammen um.
 
+## HSTS (`--hsts`, LLH-2191)
+
+`--hsts` (`LIFELINE_HSTS=true`) lässt jede Antwort `Strict-Transport-Security: max-age=31536000`
+tragen (ohne `includeSubDomains` und `preload`). Der Schalter wirkt **nur unter `--tls`**; ohne
+`--tls` schreibt der Server beim Start eine Warnzeile und sendet nichts.
+
+Nur setzen, wenn **jedes** Gerät dem Zertifikat traut, weil es öffentlich gültig ist. Mit einem
+Zertifikat aus mkcert oder einer eigenen CA im Einsatz-LAN (auch über `--tls-cert`) könnte ein
+Gerät ohne deren Root-CA den Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter
+einem TLS-Proxy setzt der Proxy den Kopf, nicht die App. Browser beachten HSTS bei IP-Adressen
+nicht.
+
 ## Cert-Beschaffung (Präzedenz)
 
 Beim Start mit `--tls` wird ein Server-Zertifikat in dieser Reihenfolge
