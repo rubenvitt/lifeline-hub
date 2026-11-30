@@ -50,7 +50,9 @@ sequenceDiagram
 
 - Die Reihenfolge steht in `run_server` (`src/main.rs`). `bootstrap_admin` läuft vor den
   Dev-Seeds, weil es nur auf leerer Datenbank Kataloge anlegt; ohne `--admin-password` schreibt
-  es ein erzeugtes Passwort ins Log.
+  es ein erzeugtes Passwort ins Log. Das Startpasswort gilt nur für die erste Anmeldung: der
+  Admin steht unter Änderungszwang und legt über `POST /api/auth/password/set` ein eigenes fest
+  (AUTH-09); die Dev-Seeds heben den Zwang wieder auf.
 - `db::connect` (`src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
   Verbindungen. Neue Migrationen: [`migrations/AGENTS.md`](../../migrations/AGENTS.md), „Migrationsvergabe“.
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,
@@ -401,6 +403,15 @@ sequenceDiagram
   der Meldung. Fehler verdoppeln den Abstand bis 600 s; ein neuer Antrag oder eine Anforderung
   weckt den Lauf (`takt::wecken`). Nur die meldende Seite läuft; ein Gegenüber unter
   `PROTOKOLL_SPIEGEL` wird nicht abgeglichen (`abgleich::kann_spiegeln`).
+- **Trennung je Kopplung** (LLH-2184): Meldelauf (`melden::run_durchlauf`) und Takt
+  (`takt::durchlauf`) führen jede Kopplung in einem eigenen `tokio::spawn` aus; ein Fehler oder eine
+  Panik wird der Fehlversuch dieser Kopplung (Abstand verdoppelt), die übrigen laufen weiter, und
+  `start` spawnt jeden Durchlauf.
+- **Kontingent je Kopplung** (LLH-2184, `src/instanz/spiegel/kontingent.rs`): höchstens
+  `--instanz-spiegel-einsaetze-max` Spiegel (Vorgabe 2000) und `--instanz-spiegel-inhalt-gib-max`
+  GiB fertiger und begonnener Inhalte (Vorgabe 20). Darüber legt die Übernahme keinen neuen
+  Spiegel an (Stand 0, die Gegenseite liefert erneut), und kein neuer Inhalt wird begonnen; der
+  Hinweis entsteht zur Lesezeit in `repo::load_spiegel_stand`.
 - **Anhänge:** Inhalte reisen zuerst nur mit Größe und Prüfsumme. Ein Abruf am Spiegel antwortet
   409 „Der Anhang wird von der führenden Instanz geholt.“, fordert an und weckt. Die Stücke à
   256 KiB kommen mit der nächsten Nachricht des Führers (liefert die meldende Seite, in weiteren

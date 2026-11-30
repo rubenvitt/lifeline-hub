@@ -12,10 +12,13 @@
 //!   wird. Der Platz reist im Response-Body ([`GebundenerBody`]) und wird erst frei, wenn der
 //!   Body ganz gesendet oder verworfen ist. `tower`s `ConcurrencyLimit` gab ihn schon frei, sobald
 //!   der Handler antwortete, also bevor der 25-MiB-Puffer geschrieben war.
-//! * **Leerlauf-Frist** ([`LEERLAUF_FRIST`]) — ein Upload, der so lange keine Daten liefert,
-//!   endet mit 408 (nicht mit dem 400 des Multipart-Extractors); ein Download, dessen Client so lange nichts abnimmt, gibt
-//!   Puffer und Platz frei. Ein Transfer, der fortlaufend Daten liefert, darf beliebig lange
-//!   dauern.
+//! * **Mindestdurchsatz** (LLH-2188, [`DURCHSATZ_FENSTER`], [`MINDEST_BYTES_JE_FENSTER`]) —
+//!   ein Upload, der in einem Fenster weniger liefert, endet mit 408 (nicht mit dem 400 des
+//!   Multipart-Extractors). Gezählt wird nur die Zeit, in der der Handler auf den Client wartet.
+//!   Ein Upload über dem Mindestdurchsatz darf beliebig lange dauern; ein Tröpfeln von einem
+//!   Byte je Minute hält keinen Platz mehr fest.
+//! * **Leerlauf-Frist** ([`LEERLAUF_FRIST`]) — ein Download, dessen Client so lange nichts
+//!   abnimmt, gibt Puffer und Platz frei.
 
 use crate::error::AppError;
 use axum::{
@@ -26,6 +29,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use http_body::{Body as HttpBody, Frame, SizeHint};
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,13 +56,26 @@ pub const ARCHIV_BLOCK_BODY_MAX: usize = 256 * 1024 * 1024 + 128 * 1024;
 /// Plätzen also höchstens rund 400 MiB.
 pub const MAX_GLEICHZEITIGE_UPLOADS: usize = 4;
 
+/// Plätze eines Kontos in der Upload-Grenze (LLH-2188, DATEI-07): ein Konto mit zwei laufenden
+/// Uploads belegt keinen weiteren gemeinsamen Platz, langsame Uploads einer Person sperren so
+/// nicht die Uploads aller anderen. Zwei statt einem, damit ein zweiter Tab oder die
+/// Offline-Nachsendung neben einer Erfassung durchgeht.
+pub const MAX_UPLOADS_JE_KONTO: usize = 2;
+
 /// Plätze je Download-Route. Ein Platz hält einen ganzen BLOB (bis 25 MiB) im Speicher, bis der
 /// Client ihn abgenommen hat.
 pub const MAX_GLEICHZEITIGE_DOWNLOADS: usize = 16;
 
-/// So lange darf ein Transfer ohne Datenfluss bleiben. Großzügig: auch eine überlastete
-/// Funkzelle liefert binnen einer Minute das nächste Stück.
+/// So lange darf ein Download ohne Abnahme bleiben. Großzügig: auch eine überlastete
+/// Funkzelle nimmt binnen einer Minute das nächste Stück ab.
 pub const LEERLAUF_FRIST: Duration = Duration::from_secs(60);
+
+/// Fenster des Upload-Durchsatzes (LLH-2188).
+pub const DURCHSATZ_FENSTER: Duration = Duration::from_secs(60);
+
+/// Mindestens so viele Bytes muss ein Upload je [`DURCHSATZ_FENSTER`] liefern: 64 KiB je Minute,
+/// gut 1 KiB/s. Eine schwache Funkstrecke schafft das, ein Tröpfeln nicht (DATEI-07).
+pub const MINDEST_BYTES_JE_FENSTER: usize = 64 * 1024;
 
 /// Größe der Stücke, in denen ein Download geschrieben wird. Hyper fragt das nächste Stück erst
 /// an, wenn sein Schreibpuffer Platz hat; so hält der Platz bis kurz vor dem Ende des Transfers.
@@ -72,37 +89,169 @@ const RETRY_AFTER_SEKUNDEN: u32 = 5;
 const UPLOADS_AUSGELASTET: &str =
     "Gerade laufen zu viele Uploads — bitte in einigen Sekunden erneut versuchen.";
 
-/// Meldung zum 408 nach der Leerlauf-Frist.
-const UPLOAD_LEERLAUF: &str =
-    "Upload abgebrochen: die Verbindung lieferte zu lange keine Daten (Leerlauf).";
+/// Meldung zum 429, wenn das Konto seine Upload-Plätze schon belegt.
+const KONTO_VOLL: &str = "Du lädst bereits zwei Dateien hoch – bitte warten, bis eine fertig ist.";
+
+/// Meldung zum 408 unter dem Mindestdurchsatz.
+const UPLOAD_ZU_LANGSAM: &str =
+    "Upload abgebrochen: die Verbindung lieferte zu wenig Daten (unter 64 KiB pro Minute).";
 
 /// Die gemeinsame Upload-Grenze. `Clone` teilt die Semaphore: `app.rs` baut sie einmal und
 /// hängt Klone an jede Upload-Route.
 #[derive(Clone)]
 pub struct UploadGrenze {
     plaetze: Arc<Semaphore>,
-    frist: Duration,
+    fenster: Duration,
+    mindest_bytes: usize,
 }
 
 impl UploadGrenze {
-    pub fn neu(max_gleichzeitig: usize, frist: Duration) -> Self {
+    pub fn neu(max_gleichzeitig: usize, fenster: Duration, mindest_bytes: usize) -> Self {
         Self {
             plaetze: Arc::new(Semaphore::new(max_gleichzeitig)),
-            frist,
+            fenster,
+            mindest_bytes,
         }
     }
 }
 
 impl Default for UploadGrenze {
     fn default() -> Self {
-        Self::neu(MAX_GLEICHZEITIGE_UPLOADS, LEERLAUF_FRIST)
+        Self::neu(
+            MAX_GLEICHZEITIGE_UPLOADS,
+            DURCHSATZ_FENSTER,
+            MINDEST_BYTES_JE_FENSTER,
+        )
     }
 }
 
+/// Zustand der Konto-Schicht vor der Upload-Grenze (LLH-2188): die `AppState`, um das Konto zu
+/// bestimmen, und die belegten Plätze je Konto. `Clone` teilt die Zähler.
+#[derive(Clone)]
+pub struct UploadWaechter {
+    app: crate::app::AppState,
+    je_konto: Arc<Mutex<HashMap<i64, usize>>>,
+    max_je_konto: usize,
+}
+
+impl UploadWaechter {
+    pub fn neu(app: crate::app::AppState) -> Self {
+        Self {
+            app,
+            je_konto: Arc::default(),
+            max_je_konto: MAX_UPLOADS_JE_KONTO,
+        }
+    }
+
+    /// Belegt einen Platz des Kontos ohne zu warten; `None`, wenn alle belegt sind.
+    fn platz_holen(&self, konto: i64) -> Option<KontoPlatz> {
+        let mut belegt = self.je_konto.lock().unwrap_or_else(|e| e.into_inner());
+        let zahl = belegt.entry(konto).or_insert(0);
+        if *zahl >= self.max_je_konto {
+            return None;
+        }
+        *zahl += 1;
+        Some(KontoPlatz {
+            je_konto: self.je_konto.clone(),
+            konto,
+        })
+    }
+}
+
+/// Ein belegter Platz eines Kontos; `Drop` gibt ihn zurück, auch wenn die Anfrage abbricht,
+/// und entfernt das Konto bei null, damit die Tabelle nicht wächst.
+struct KontoPlatz {
+    je_konto: Arc<Mutex<HashMap<i64, usize>>>,
+    konto: i64,
+}
+
+impl Drop for KontoPlatz {
+    fn drop(&mut self) {
+        let mut belegt = self.je_konto.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(zahl) = belegt.get_mut(&self.konto) {
+            *zahl = zahl.saturating_sub(1);
+            if *zahl == 0 {
+                belegt.remove(&self.konto);
+            }
+        }
+    }
+}
+
+/// Konto-Schicht der Upload-Routen (LLH-2188), außen vor [`upload_grenze`]: bestimmt das Konto
+/// über denselben Extractor wie die Handler (ohne Sitzung dessen 401, ohne einen Platz zu
+/// belegen), prüft den Mindestplatz (`speicher::pruefe_platz`, 503) und belegt einen der
+/// [`MAX_UPLOADS_JE_KONTO`] Plätze des Kontos, sonst sofort 429
+/// mit `Retry-After`. Erst danach kommt der gemeinsame Platz, damit ein Konto am Limit keinen
+/// gemeinsamen Platz belegt. Der Platz lebt bis zur Antwort.
+pub async fn upload_konto(
+    State(waechter): State<UploadWaechter>,
+    req: Request,
+    next: Next,
+) -> Response {
+    use axum::extract::FromRequestParts;
+    let (mut parts, body) = req.into_parts();
+    let benutzer = match crate::auth::session::CurrentUser::from_request_parts(
+        &mut parts,
+        &waechter.app,
+    )
+    .await
+    {
+        Ok(crate::auth::session::CurrentUser(b)) => b,
+        Err(fehler) => return fehler.into_response(),
+    };
+    // Mindestplatz vor dem ersten gelesenen Byte (LLH-2188, `speicher`).
+    if let Err(fehler) = crate::speicher::pruefe_platz(
+        &waechter.app.speicher,
+        crate::speicher::benoetigt(&parts.headers),
+    ) {
+        return fehler.into_response();
+    }
+    let Some(platz) = waechter.platz_holen(benutzer.id) else {
+        tracing::info!(
+            benutzer_id = benutzer.id,
+            "Upload abgewiesen: das Konto lädt schon {} Dateien hoch (429)",
+            waechter.max_je_konto
+        );
+        let mut antwort = AppError::TooManyRequests(KONTO_VOLL.to_string()).into_response();
+        antwort
+            .headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(RETRY_AFTER_SEKUNDEN));
+        return antwort;
+    };
+    let einsatz_id = einsatz_im_pfad(&mut parts).await;
+    let antwort = next.run(Request::from_parts(parts, body)).await;
+    drop(platz);
+    // Speicherhinweis je Einsatz (LLH-2188) nur, wenn wirklich etwas dazukam. Abgewartet, nicht
+    // abgezweigt: die Antwort ist klein, und Tests sehen den Hinweis deterministisch.
+    if antwort.status().is_success() {
+        if let Some(einsatz_id) = einsatz_id {
+            crate::speicher::hinweis_pruefen(&waechter.app, einsatz_id).await;
+        }
+    }
+    antwort
+}
+
+/// Kennung des Einsatzes einer Route unter `/api/incidents/{id}/…`; sonst `None` (Archiv
+/// einspielen hat keinen Einsatz im Pfad).
+async fn einsatz_im_pfad(parts: &mut axum::http::request::Parts) -> Option<i64> {
+    use axum::extract::{FromRequestParts, MatchedPath, Path};
+    let unter_einsatz = parts
+        .extensions
+        .get::<MatchedPath>()
+        .is_some_and(|p| p.as_str().starts_with("/api/incidents/{id}/"));
+    if !unter_einsatz {
+        return None;
+    }
+    let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, &())
+        .await
+        .ok()?;
+    params.get("id")?.parse().ok()
+}
+
 /// Middleware der Upload-Routen: holt einen Platz ohne zu warten und versieht den Request-Body
-/// mit der Leerlauf-Frist. Der Platz lebt, bis der Handler geantwortet hat; die Antwort eines
-/// Uploads ist klein. Ist die Frist abgelaufen, ersetzt 408 die Antwort des Handlers, der den
-/// Body-Fehler sonst als 400 „ungültiger Upload“ meldete.
+/// mit dem Mindestdurchsatz. Der Platz lebt, bis der Handler geantwortet hat; die Antwort eines
+/// Uploads ist klein. Lag der Upload unter dem Mindestdurchsatz, ersetzt 408 die Antwort des
+/// Handlers, der den Body-Fehler sonst als 400 „ungültiger Upload“ meldete.
 pub async fn upload_grenze(
     State(grenze): State<UploadGrenze>,
     req: Request,
@@ -120,43 +269,76 @@ pub async fn upload_grenze(
             .insert(header::RETRY_AFTER, HeaderValue::from(RETRY_AFTER_SEKUNDEN));
         return antwort;
     };
-    let frist = grenze.frist;
     let abgelaufen = Arc::new(AtomicBool::new(false));
-    let req = req.map(|body| Body::new(LeerlaufBody::neu(body, frist, abgelaufen.clone())));
+    let req = req.map(|body| {
+        Body::new(DurchsatzBody::neu(
+            body,
+            grenze.fenster,
+            grenze.mindest_bytes,
+            abgelaufen.clone(),
+        ))
+    });
     let antwort = next.run(req).await;
     drop(platz);
     if abgelaufen.load(Ordering::Relaxed) {
         return (
             StatusCode::REQUEST_TIMEOUT,
-            axum::Json(serde_json::json!({ "error": UPLOAD_LEERLAUF })),
+            axum::Json(serde_json::json!({ "error": UPLOAD_ZU_LANGSAM })),
         )
             .into_response();
     }
     antwort
 }
 
-/// Request-Body mit Leerlauf-Frist. Der Handler liest den Body aktiv, ein Timer im
-/// `poll_frame` reicht deshalb: er weckt den wartenden Handler, sobald die Frist abläuft.
-struct LeerlaufBody {
+/// Request-Body mit Mindestdurchsatz (LLH-2188). In jedem Fenster müssen mindestens
+/// `mindest_bytes` ankommen. Gezählt wird nur Wartezeit auf den Client: Liest der Handler nach
+/// einem gelieferten Stück eine Weile nicht (etwa während des Virenscans eines Felds), schiebt
+/// der nächste Aufruf den Fensterbeginn um diese Pause nach hinten. Abgebrochen wird nur, während
+/// der Body auf den Client wartet (`Pending`); ein Timer im `poll_frame` weckt den Handler, sobald
+/// das Fenster abläuft.
+struct DurchsatzBody {
     inner: Body,
-    frist: Duration,
+    fenster: Duration,
+    mindest_bytes: usize,
+    fenster_start: Instant,
+    bytes_im_fenster: usize,
+    /// Wann zuletzt ein Stück an den Handler ging; bis zum nächsten Aufruf liest er nicht.
+    zuletzt_ready: Option<Instant>,
     wecker: Pin<Box<Sleep>>,
-    /// Meldet der Middleware, dass der Fehler aus der Frist stammt.
+    /// Meldet der Middleware, dass der Fehler aus dem Durchsatz stammt.
     abgelaufen: Arc<AtomicBool>,
 }
 
-impl LeerlaufBody {
-    fn neu(inner: Body, frist: Duration, abgelaufen: Arc<AtomicBool>) -> Self {
+impl DurchsatzBody {
+    fn neu(
+        inner: Body,
+        fenster: Duration,
+        mindest_bytes: usize,
+        abgelaufen: Arc<AtomicBool>,
+    ) -> Self {
+        let jetzt = Instant::now();
         Self {
             inner,
-            frist,
-            wecker: Box::pin(tokio::time::sleep(frist)),
+            fenster,
+            mindest_bytes,
+            fenster_start: jetzt,
+            bytes_im_fenster: 0,
+            // Das erste Fenster beginnt mit dem ersten Lesen, nicht mit der Anfrage: was der
+            // Handler davor prüft, zählt nicht gegen den Client.
+            zuletzt_ready: Some(jetzt),
+            wecker: Box::pin(tokio::time::sleep_until(jetzt + fenster)),
             abgelaufen,
         }
     }
+
+    fn neues_fenster(&mut self, ab: Instant) {
+        self.fenster_start = ab;
+        self.bytes_im_fenster = 0;
+        self.wecker.as_mut().reset(ab + self.fenster);
+    }
 }
 
-impl HttpBody for LeerlaufBody {
+impl HttpBody for DurchsatzBody {
     type Data = Bytes;
     type Error = axum::Error;
 
@@ -165,21 +347,44 @@ impl HttpBody for LeerlaufBody {
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
         let this = self.get_mut();
+        let jetzt = Instant::now();
+        // Die Pause des Handlers seit dem letzten Stück zählt nicht gegen den Client.
+        if let Some(zuletzt) = this.zuletzt_ready.take() {
+            this.fenster_start += jetzt.saturating_duration_since(zuletzt);
+            let ende = this.fenster_start + this.fenster;
+            this.wecker.as_mut().reset(ende);
+        }
         match Pin::new(&mut this.inner).poll_frame(cx) {
-            Poll::Ready(frame) => {
-                this.wecker.as_mut().reset(Instant::now() + this.frist);
-                Poll::Ready(frame)
+            Poll::Ready(Some(Ok(frame))) => {
+                if let Some(daten) = frame.data_ref() {
+                    this.bytes_im_fenster += daten.len();
+                }
+                if jetzt >= this.fenster_start + this.fenster
+                    && this.bytes_im_fenster >= this.mindest_bytes
+                {
+                    this.neues_fenster(jetzt);
+                }
+                this.zuletzt_ready = Some(jetzt);
+                Poll::Ready(Some(Ok(frame)))
             }
+            Poll::Ready(andere) => Poll::Ready(andere),
             Poll::Pending => {
-                if this.wecker.as_mut().poll(cx).is_ready() {
+                while this.wecker.as_mut().poll(cx).is_ready() {
+                    if this.bytes_im_fenster >= this.mindest_bytes {
+                        // Genug im abgelaufenen Fenster: das nächste beginnt jetzt, der neu
+                        // gestellte Wecker registriert sich in der nächsten Runde.
+                        this.neues_fenster(Instant::now());
+                        continue;
+                    }
                     tracing::warn!(
-                        frist_sekunden = this.frist.as_secs(),
-                        "Upload abgebrochen: der Client liefert keine Daten mehr"
+                        fenster_sekunden = this.fenster.as_secs(),
+                        bytes = this.bytes_im_fenster,
+                        "Upload abgebrochen: der Client liefert zu wenig Daten"
                     );
                     this.abgelaufen.store(true, Ordering::Relaxed);
                     return Poll::Ready(Some(Err(axum::Error::new(std::io::Error::new(
                         std::io::ErrorKind::TimedOut,
-                        "Upload nach Leerlauf abgebrochen",
+                        "Upload unter dem Mindestdurchsatz abgebrochen",
                     )))));
                 }
                 Poll::Pending
@@ -440,7 +645,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn upload_ueber_der_grenze_ist_sofort_503_mit_retry_after() {
-        let router = upload_router(UploadGrenze::neu(1, Duration::from_secs(30)));
+        let router = upload_router(UploadGrenze::neu(1, Duration::from_secs(30), 1));
         let (_halten, body) = kanal_body();
         let erster = tokio::spawn(router.clone().oneshot(anfrage("POST", "/hoch", body)));
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -460,7 +665,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn upload_platz_wird_nach_dem_handler_frei() {
-        let router = upload_router(UploadGrenze::neu(1, Duration::from_secs(30)));
+        let router = upload_router(UploadGrenze::neu(1, Duration::from_secs(30), 1));
         for durchgang in 1..=3 {
             let antwort = router
                 .clone()
@@ -474,7 +679,7 @@ mod tests {
     /// Ein Upload, der fortlaufend liefert, läuft weit über die Frist hinaus.
     #[tokio::test(start_paused = true)]
     async fn fliessender_upload_ueberlebt_die_frist() {
-        let router = upload_router(UploadGrenze::neu(1, KURZ));
+        let router = upload_router(UploadGrenze::neu(1, KURZ, 1));
         let (tx, body) = kanal_body();
         tokio::spawn(async move {
             for _ in 0..8 {
@@ -495,7 +700,7 @@ mod tests {
     /// Platz wird frei.
     #[tokio::test(start_paused = true)]
     async fn stummer_upload_endet_nach_der_frist_mit_408_und_gibt_den_platz_frei() {
-        let grenze = UploadGrenze::neu(1, KURZ);
+        let grenze = UploadGrenze::neu(1, KURZ, 1);
         let router = upload_router(grenze.clone());
         let (_halten, body) = kanal_body();
 
@@ -510,8 +715,111 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&antwort.into_body().collect().await.unwrap().to_bytes())
                 .unwrap();
-        assert_eq!(json["error"], UPLOAD_LEERLAUF, "{{error}}-Format");
+        assert_eq!(json["error"], UPLOAD_ZU_LANGSAM, "{{error}}-Format");
         assert_eq!(grenze.plaetze.available_permits(), 1);
+    }
+
+    // ---------- Mindestdurchsatz (LLH-2188) ----------
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    fn durchsatz_router() -> Router {
+        upload_router(UploadGrenze::neu(
+            1,
+            DURCHSATZ_FENSTER,
+            MINDEST_BYTES_JE_FENSTER,
+        ))
+    }
+
+    /// Ein Byte knapp vor Ablauf jeder Minute hält die alte Leerlauf-Frist ewig offen; unter
+    /// dem Mindestdurchsatz endet der Upload nach dem ersten Fenster mit 408.
+    #[tokio::test(start_paused = true)]
+    async fn troepfeln_unter_dem_mindestdurchsatz_bricht_ab() {
+        let (tx, body) = kanal_body();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(59)).await;
+                if tx.send(Bytes::from_static(b"x")).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let antwort = tokio::time::timeout(
+            10 * MINUTE,
+            durchsatz_router().oneshot(anfrage("POST", "/hoch", body)),
+        )
+        .await
+        .expect("das Tröpfeln muss abbrechen")
+        .unwrap();
+        assert_eq!(antwort.status(), StatusCode::REQUEST_TIMEOUT);
+    }
+
+    /// 64 KiB je 50 s über fünf Fenster: langsam, aber über dem Mindestdurchsatz.
+    #[tokio::test(start_paused = true)]
+    async fn genug_daten_je_fenster_laeuft_weiter() {
+        let (tx, body) = kanal_body();
+        tokio::spawn(async move {
+            for _ in 0..6 {
+                tokio::time::sleep(Duration::from_secs(50)).await;
+                tx.send(Bytes::from(vec![0u8; MINDEST_BYTES_JE_FENSTER]))
+                    .await
+                    .unwrap();
+            }
+        });
+        let antwort = durchsatz_router()
+            .oneshot(anfrage("POST", "/hoch", body))
+            .await
+            .unwrap();
+        assert_eq!(antwort.status(), StatusCode::OK);
+        let text = antwort.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(
+            String::from_utf8_lossy(&text),
+            (6 * MINDEST_BYTES_JE_FENSTER).to_string()
+        );
+    }
+
+    /// Liest ein Stück, rechnet dann fünf Minuten, ohne den Body zu lesen (wie der Virenscan
+    /// zwischen zwei Feldern), und liest danach den Rest.
+    async fn lesen_mit_pause(req: Request) -> Result<String, (StatusCode, String)> {
+        let mut body = req.into_body();
+        let mut summe = 0;
+        if let Some(frame) = body.frame().await {
+            summe += frame
+                .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?
+                .into_data()
+                .map(|d| d.len())
+                .unwrap_or(0);
+        }
+        tokio::time::sleep(5 * MINUTE).await;
+        let rest = body
+            .collect()
+            .await
+            .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+        Ok((summe + rest.to_bytes().len()).to_string())
+    }
+
+    /// Die Zeit, in der der Handler nicht liest, zählt nicht gegen den Client.
+    #[tokio::test(start_paused = true)]
+    async fn pause_des_lesers_zaehlt_nicht() {
+        let router = Router::new().route("/hoch", post(lesen_mit_pause)).layer(
+            axum::middleware::from_fn_with_state(
+                UploadGrenze::neu(1, DURCHSATZ_FENSTER, MINDEST_BYTES_JE_FENSTER),
+                upload_grenze,
+            ),
+        );
+        let (tx, body) = kanal_body();
+        tokio::spawn(async move {
+            tx.send(Bytes::from_static(b"kopf")).await.unwrap();
+            tokio::time::sleep(5 * MINUTE + Duration::from_secs(30)).await;
+            tx.send(Bytes::from(vec![0u8; MINDEST_BYTES_JE_FENSTER]))
+                .await
+                .unwrap();
+        });
+        let antwort = router
+            .oneshot(anfrage("POST", "/hoch", body))
+            .await
+            .unwrap();
+        assert_eq!(antwort.status(), StatusCode::OK);
     }
 
     fn download_router(grenze: DownloadGrenze, groesse: usize) -> Router {

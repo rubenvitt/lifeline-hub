@@ -424,6 +424,7 @@ async fn fix_fuer_einwurf() -> (Fix, LiveHub) {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: true,
+        upload_durchsatz: None,
         hsts: false,
     };
     let (app, pool, live) = setup_mit_optionen_und_live(opt).await;

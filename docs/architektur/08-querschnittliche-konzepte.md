@@ -239,7 +239,9 @@ Beschreibung für den Betrieb: [`docs/betrieb/observability.md`](../betrieb/obse
 Anmeldewege sind Passwort, Passkey (WebAuthn), OIDC und ein zweiter Faktor per TOTP
 (`src/auth/provider/`, `src/auth/webauthn/`, `src/auth/oidc/`, `src/auth/totp/`); welche Wege
 aktiv sind, entscheidet `src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
-(`src/auth/session.rs`), Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. HTTPS kann der
+(`src/auth/session.rs`), Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
+(Gerät und Instanz koppeln, Helfer-Einladung, App-Code, Lagebild-Link) zählen je Weg in einem
+eigenen Zähler (`rate_limit::code`), nie in der Anmeldesperre (AUTH-12). HTTPS kann der
 Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
 selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmenschutz
 (`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
@@ -279,7 +281,7 @@ Gekoppelte ELW bekommen Konten samt Passwort-Hash und TOTP-Geheimnis, damit die 
 Netz geht (LLH-1493). Die Geheimnisse gehen mit age Ende-zu-Ende an den Schlüssel des ELW und nur,
 wenn sein Betreiber die Datenträgerverschlüsselung bestätigt hat. Ein Admin mit Passkey meldet
 sich an einer Instanz, die die Geheimnisse seiner Org verteilt, nicht mehr per Passwort an
-([ADR-0016](entscheidungen/ADR-0016-admins-einer-verteilenden-instanz-melden-sich-per-passkey-an.md)).
+([ADR-0120](entscheidungen/ADR-0120-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md)).
 „ELW verloren“ macht die dorthin verteilten Passwörter und zweiten Faktoren ungültig.
 
 Einen Antrag von einem Spiegel führt die führende Instanz im Namen des Kontos aus, das ihn

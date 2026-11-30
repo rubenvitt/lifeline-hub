@@ -259,9 +259,7 @@ async fn paralleler_backup_download_ist_503() {
 #[tokio::test]
 async fn backup_download_legt_die_kopie_neben_die_datenbank() {
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let app = lifeline_hub::app::build_router(common::test_state(
         &pool,
         &lifeline_hub::live::LiveHub::new(),
@@ -309,9 +307,7 @@ async fn backup_download_mit_empfaenger_ist_verschluesselt() {
     use age::secrecy::ExposeSecret;
 
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let identitaet = age::x25519::Identity::generate();
     let state = lifeline_hub::app::AppState {
         backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(vec![identitaet.to_public()]),

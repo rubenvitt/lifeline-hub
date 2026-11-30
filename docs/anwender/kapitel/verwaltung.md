@@ -123,7 +123,9 @@ also nur sein eigenes Netz frei.
 Die Liste zeigt nur Verfahren, die beim Start des Servers eingerichtet wurden, etwa „Passwort“,
 „PocketID“ oder „Passkey“. Ein abgeschaltetes Verfahren steht für die Anmeldung nicht mehr zur
 Verfügung. „Passwort“ ist „nicht deaktivierbar“: es ist der Weg, auf dem sich ein System-Admin
-immer anmelden kann. Wie Personen sich anmelden, beschreibt
+immer anmelden kann. „Passkey“ bleibt an, solange sich ein Admin am Hub einer
+[Instanzkopplung](instanzkopplung.md) nur per Passkey anmelden darf; dann erscheint „Passkeys
+können nicht abgeschaltet werden, solange sich ein Admin hier nur per Passkey anmelden darf“. Wie Personen sich anmelden, beschreibt
 [Anmelden und Abmelden](anmelden-abmelden.md).
 
 ### Wer was darf

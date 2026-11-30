@@ -285,7 +285,8 @@ Regeln: [frontend/src/auth/AGENTS.md](../../frontend/src/auth/AGENTS.md) (Client
 | `src/tls` | HTTPS-Zertifikat in Präzedenz BYO → Cache → mkcert → rcgen | Start in `src/main.rs` |
 | `src/verbindung.rs` | Schutz unter dem Router: Header-Lese-Timeout gegen Slow Loris | hyper-Ebene |
 | `src/zulassung.rs` | Zeitbudget und Höchstzahl gleichzeitiger Requests, Lastabwurf | Layer in `src/app.rs` |
-| `src/transfer.rs` | Upload- und Download-Grenzen für große Transfers; volle Upload-Grenze → 503 mit `Retry-After` | `UploadGrenze`, `DownloadGrenze` |
+| `src/transfer.rs` | Upload- und Download-Grenzen für große Transfers: Konto-Schicht (höchstens zwei Uploads je Konto → 429, Mindestplatz → 503 mit Grund, Speicherhinweis je Einsatz), gemeinsame Upload-Grenze (voll → 503 mit `Retry-After`), Mindestdurchsatz (→ 408) | `UploadWaechter`, `UploadGrenze`, `DownloadGrenze` |
+| `src/speicher.rs` | Speicher bei Uploads: Mindestplatz im Datenbankverzeichnis, Bytes je Einsatz, Hinweis „Viel Speicher belegt“ an die Einsatzleitung | `AppState::speicher`, `transfer::upload_konto` |
 | `src/http_begrenzt.rs` | Begrenztes Einlesen fremder HTTP-Antworten | Geocoder, Fachebenen, OIDC |
 | `src/ausgehend.rs` | Einziger Bau der HTTP-Clients: Kennung im `User-Agent` mit Zweck, Softwarestand, Projektadresse und `--betreiber-kontakt` | `client_builder`, `tests/ausgehend_kennung_guard.rs` |
 | `src/log_drossel.rs` | Sammelzeilen für fremdausgelöste Logereignisse | Lastabwurf, Pool, 503 |

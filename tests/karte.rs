@@ -2,7 +2,6 @@ use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
 use lifeline_hub::app::{build_router, AppState};
-use lifeline_hub::auth::bootstrap::bootstrap_admin;
 use lifeline_hub::config::default_offline_katalog;
 use lifeline_hub::live::LiveHub;
 use std::io::Write;
@@ -1282,9 +1281,7 @@ async fn patch_ohne_sortier_behaelt_sortier() {
 async fn patch_ohne_url_und_proxy_loescht_keine_slots() {
     use lifeline_hub::karte::registry::repo;
     let pool = pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     insert_proxy_quelle(&pool, "Q", "https://x/style.json?key=K", "vektor", 1, 1, 0).await; // id 1
     sqlx::query("INSERT INTO karte_proxy_asset (quelle_id, upstream_url, art) VALUES (1, 'https://x/sprite?key=K', 'sprite')")
         .execute(&pool).await.unwrap(); // slot 1
@@ -1990,9 +1987,7 @@ async fn insert_proxy_quelle(
 /// Bootstrappt Org + Admin auf `pool` und liefert (Router, Session-Cookie): die Proxy-Routen
 /// verlangen eine Sitzung (LFH-1072).
 async fn proxy_app(pool: sqlx::SqlitePool) -> (axum::Router, String) {
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let app = app_mit_pool(pool);
     let cookie = login_cookie(&app, "admin", "startpw12").await;
     (app, cookie)
@@ -2289,9 +2284,7 @@ async fn proxy_glyphs_ungueltiger_range_ist_400() {
 async fn online_patch_und_delete_purgen_proxy_slots() {
     use lifeline_hub::karte::registry::repo;
     let pool = pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     insert_proxy_quelle(&pool, "Q", "https://x/style.json?key=K", "vektor", 1, 1, 0).await; // id 1
     sqlx::query("INSERT INTO karte_proxy_asset (quelle_id, upstream_url, art) VALUES (1, 'https://x/sprite?key=K', 'sprite')")
         .execute(&pool).await.unwrap(); // slot 1
@@ -3025,9 +3018,7 @@ async fn copernicus_bilder_trennt_archiv_im_cache() {
 async fn copernicus_bildkachel_pruefungen_und_cache() {
     let karten_dir = lifeline_hub::db::test_karten_dir();
     let pool = pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let app = app_mit(pool, karten_dir.clone());
     let cookie = login_cookie(&app, "admin", "startpw12").await;
     let pfad = |rest: &str| format!("/api/map/overlays/copernicus/images/{rest}");
