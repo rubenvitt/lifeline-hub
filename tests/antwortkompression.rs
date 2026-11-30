@@ -48,7 +48,7 @@ async fn einsatz_mit_personen(app: &axum::Router, admin: &str, n: usize) -> i64 
 }
 
 #[tokio::test]
-async fn json_liste_kommt_mit_gzip_und_br_gepackt() {
+async fn json_liste_bleibt_gepackt_und_traegt_no_store() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_mit_personen(&app, &admin, 12).await;
@@ -62,6 +62,8 @@ async fn json_liste_kommt_mit_gzip_und_br_gepackt() {
     let resp = holen(&app, &admin, &pfad, Some("gzip")).await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(kodierung(&resp).as_deref(), Some("gzip"));
+    // `no-store` (LLH-2191) kommt außerhalb der Kompression dazu, sonst bliebe die Liste roh.
+    assert_eq!(resp.headers()[header::CACHE_CONTROL], "no-store");
     let gepackt = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
     let mut entpackt = String::new();
     flate2::read::GzDecoder::new(&gepackt[..])

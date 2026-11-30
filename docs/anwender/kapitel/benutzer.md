@@ -75,6 +75,19 @@ Hat eine Person ihr Passwort vergessen:
    [Rechte im Einsatz](rechte-im-einsatz.md)).
 3. Soll die Person wieder arbeiten, im selben Menü „Reaktivieren“ wählen.
 
+### Ein neues SSO-Konto freischalten
+
+Wer sich zum ersten Mal über die Organisation (SSO) anmeldet, legt ein Konto an, das zunächst
+deaktiviert ist. Die Person sieht beim Anmelden, dass sie auf Freischaltung wartet.
+
+1. Unter „Benutzer“ die Zeile der Person suchen; sie steht als „deaktiviert“.
+2. Im Aktionsmenü der Zeile „Freischalten“ wählen.
+3. Bei Bedarf über „Bearbeiten“ eine Rolle vergeben.
+
+Danach meldet sich die Person über SSO an. Schon ohne Rolle sieht sie die Stammdaten der
+Organisation, etwa die Personal- und die Fahrzeugliste. Wer nicht freigeschaltet werden soll,
+bleibt einfach deaktiviert.
+
 ### Den zweiten Faktor zurücksetzen
 
 1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Zweiten Faktor zurücksetzen …“ wählen.
@@ -131,7 +144,8 @@ Nicht deaktivieren lassen sich:
   System-Admin“), damit ihre Verwaltung nie ohne System-Admin bleibt,
 - das eigene Konto („Deaktivieren gesperrt: eigenes Konto“).
 
-Für ein deaktiviertes Konto gibt es keine „Anmeldungen“. Konten gekoppelter Geräte erscheinen
+Bei einem deaktivierten Konto, das sich nur über SSO anmeldet, steht statt „Reaktivieren“ der
+Eintrag „Freischalten“; die Wirkung ist dieselbe. Für ein deaktiviertes Konto gibt es keine „Anmeldungen“. Konten gekoppelter Geräte erscheinen
 nicht in der Liste.
 
 ### Passwort und zweiter Faktor

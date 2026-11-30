@@ -13,9 +13,18 @@ sie verschlüsselt** — siehe [Verschlüsselte Sicherungen](#verschlüsselte-si
 auch während aktiv ins Tagebuch geschrieben wird.
 
 **Variante A — per Weboberfläche (empfohlen, funktioniert lokal & Cloud):**
-Als Admin angemeldet die Backup-URL im Browser öffnen, z.B.
-`http://192.168.1.10:8080/api/backup` (Server-Adresse entsprechend anpassen) bzw.
-einen entsprechenden „Backup herunterladen"-Link der Oberfläche nutzen.
+Als Admin angemeldet die Backup-URL im Browser eintippen, z.B.
+`http://192.168.1.10:8080/api/backup` (Server-Adresse entsprechend anpassen). Der Abruf muss
+eingetippt sein (oder aus Lifeline Hub selbst kommen): Ein Link von einer anderen Seite oder
+einem anderen Port desselben Rechners wird abgelehnt (403), damit niemand die Sicherung per Link
+auslösen kann (LLH-2187). `curl` mit Sitzungscookie geht weiter. Ein Link in einer Mail oder
+einem Messenger, den das System im Browser öffnet, zählt für den Browser als eingetippt und geht
+durch; die Datei landet dann im Download-Ordner des Admins selbst, nicht beim Absender.
+Jeder Abruf steht im Zugangsprotokoll unter „Sicherung heruntergeladen“, mit Dateiname; lässt
+sich der Eintrag nicht schreiben, liefert der Server nichts aus.
+**Trägt die Instanz mehrere Organisationen**, gibt es über die Weboberfläche nur die
+verschlüsselte Sicherung (`--backup-empfaenger`); ohne Empfänger lehnt der Server ab, dann
+Variante B oder C ([ADR-0116](../architektur/entscheidungen/ADR-0116-instanzweite-admin-routen-legen-ihr-verhalten-bei-mehreren-orgs-fest.md)).
 Die heruntergeladene Datei `lifeline-backup-<zeitstempel>.sqlite` (verschlüsselt
 `…sqlite.age`) z.B. auf einen USB-Stick speichern. Ohne Empfänger ist die Sicherung
 **Klartext** mit allen Einsatzdaten: Der Stick muss verschlüsselt sein (BitLocker To Go,
@@ -87,6 +96,29 @@ liegt neben der Datenbank und zählt zum Ort „Datenbank“.
 > keine Anmelde-Tokens und nichts von iOS-Push (keine Geräteanmeldungen, keinen Zugang zum
 > Push-Relais). Nach dem Einspielen meldet sich der Server beim nächsten Versand neu am Relais
 > an; die Geräte melden sich nach dem nächsten Login in der App wieder an.
+
+### Dateirechte (LLH-2189)
+
+Datenbank und Sicherungen tragen Passwort-Hashes, TOTP-Secrets, den privaten Instanzschlüssel
+und Gesundheitsdaten. Unter Linux und macOS liest sie deshalb nur das Konto, unter dem der
+Server läuft:
+
+- Eine neue Datenbank, die Cache-Datei der Nachschlage-Caches (`karten/nachschlage-cache.db`),
+  jede Sicherung (automatisch, `backup`, Download), eine per `restore` eingespielte Datenbank
+  und das ZIP der Einsatzakte entstehen mit `0600`; SQLite gibt `-wal` und `-shm` dieselben
+  Rechte wie der Datenbank.
+- Fehlende Ebenen des Sicherungsverzeichnisses und die Zwischenverzeichnisse neben der Datenbank
+  (`lifeline-download-…`, `lifeline-zwischen-…`) entstehen mit `0700`. Ein vorhandenes
+  Verzeichnis behält seine Rechte.
+- Der Server setzt beim Start die umask `077`. Was er sonst anlegt (Kachel-Cache, Karten),
+  liest damit auch nur sein Konto.
+- Rechte einer **vorhandenen** Datenbank ändert er nicht. Dürfen Gruppe oder andere sie lesen,
+  warnt der Start mit Pfad und Modus; dann `chmod 600` auf Datenbank, `-wal` und `-shm`.
+
+Liest ein anderes Konto die Sicherungen mit (ein Sicherungsprogramm, das nicht als root läuft),
+sieht es neue Dateien nicht mehr. Dann das Programm unter dem Dienstkonto laufen lassen oder die
+Rechte nach jeder Sicherung selbst setzen. Im Container (`nonroot`, eigenes Volume) ändert sich
+nichts.
 
 ## Verschlüsselte Sicherungen (LFH-1002)
 

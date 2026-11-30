@@ -54,6 +54,9 @@ pub struct AppState {
     /// Zuschaltungen der Drohnenquellen und ihr letzter Stand (LLH-2105): Abbild von
     /// `adapter_einsatz`, nur im Arbeitsspeicher.
     pub drohne: std::sync::Arc<crate::drohne::Store>,
+    /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
+    /// keine Schranke.
+    pub speicher: crate::speicher::Speichergrenzen,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -80,6 +83,13 @@ pub struct RouterOptionen {
     /// Einwürfe auch ohne TLS annehmen (`--einwurf-allow-http`), für ein Netz, das selbst
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
+    /// Fenster und Mindestbytes des Upload-Durchsatzes (LLH-2188). `None` = Vorgabe
+    /// [`crate::transfer::DURCHSATZ_FENSTER`] und [`crate::transfer::MINDEST_BYTES_JE_FENSTER`];
+    /// Tests setzen ein kurzes Fenster, statt eine Minute zu warten.
+    pub upload_durchsatz: Option<(Duration, usize)>,
+    /// `Strict-Transport-Security` an jeder Antwort (`--hsts` unter `--tls`,
+    /// `Config::hsts_aktiv`, LLH-2191).
+    pub hsts: bool,
 }
 
 /// Baut den Axum-Router mit allen Routen und dem geteilten Zustand, mit Vorgabe-Optionen (ohne
@@ -135,15 +145,34 @@ pub const CLIENT_FEHLER_BODY_MAX: usize = 8 * 1024;
 
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
+    let hsts_wert = opt
+        .hsts
+        .then(|| axum::http::HeaderValue::from_static(crate::schutzkoepfe::HSTS));
     // Grenzen der großen Transfers (LFH-938, `src/transfer.rs`): EINE Upload-Grenze für alle
     // Upload-Routen, je Download-Route eine eigene Grenze, deren Platz im Response-Body reist.
     // Beide Routenarten stehen in `zulassung::OHNE_ZULASSUNGSGRENZE`; `tests/zulassung_guard.rs`
     // verlangt das eine mit dem anderen. Als `route_layer`: die 405-Antwort des Fallbacks belegt
     // keinen Platz.
-    let upload_grenze = axum::middleware::from_fn_with_state(
-        crate::transfer::UploadGrenze::default(),
-        crate::transfer::upload_grenze,
-    );
+    let (fenster, mindest_bytes) = opt.upload_durchsatz.unwrap_or((
+        crate::transfer::DURCHSATZ_FENSTER,
+        crate::transfer::MINDEST_BYTES_JE_FENSTER,
+    ));
+    // Außen die Konto-Schicht (Konto, Plätze je Konto, LLH-2188), innen der gemeinsame Platz und
+    // der Mindestdurchsatz. Ein Stapel unter einem Namen: `tests/zulassung_guard.rs` sucht
+    // `upload_grenze` an jeder großen Upload-Route.
+    let upload_grenze = tower::ServiceBuilder::new()
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadWaechter::neu(state.clone()),
+            crate::transfer::upload_konto,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadGrenze::neu(
+                crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
+                fenster,
+                mindest_bytes,
+            ),
+            crate::transfer::upload_grenze,
+        ));
     let download_grenze = || {
         axum::middleware::from_fn_with_state(
             crate::transfer::DownloadGrenze::default(),
@@ -1076,10 +1105,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/reports/{mid}/task",
             post(routes::meldung::auftrag_erteilen),
         )
-        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen.
+        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
+        // Sammelverwerfen je Zugang (LLH-2180).
         .route(
             "/api/incidents/{id}/report-suggestions",
             get(routes::meldung_vorschlag::liste),
+        )
+        .route(
+            "/api/incidents/{id}/report-suggestions/discard",
+            post(routes::meldung_vorschlag::discard_je_zugang),
         )
         .route(
             "/api/incidents/{id}/report-suggestions/{vid}/accept",
@@ -3146,6 +3180,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // unter `/api/v1/` und `Cache-Control: no-store`. Außerhalb der Zulassung und von
         // CatchPanic, damit auch Lastabwurf-503 und Panik-500 einen Code bekommen.
         .layer(axum::middleware::from_fn(crate::public_api::contract_layer))
+        // `no-store` unter `/api/`, wo die Route keinen Cache-Kopf setzt (LLH-2191,
+        // `src/AGENTS.md`, „Schutzköpfe“). Außerhalb der Kompression, sonst bliebe JSON roh
+        // (`nur_json_ab` packt nichts mit `Cache-Control`); `/api/v1/` hat ihn schon.
+        .layer(axum::middleware::from_fn(crate::schutzkoepfe::api_no_store))
         // Request-Instrumentierung. `.layer()` hängt nach außen, der Trace-Layer liegt also
         // außerhalb
         // von CatchPanic UND Zulassung und sieht Panik-500er wie Lastabwürfe. Jeder Handler läuft
@@ -3179,6 +3217,29 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 axum::http::HeaderValue::from_static("nosniff"),
             ),
         )
+        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0117), ebenso ganz
+        // außen und `if_not_present`: eine Route mit eigener CSP (Anhang) behält sie und trägt
+        // `frame-ancestors 'none'` darin selbst.
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::CONTENT_SECURITY_POLICY,
+                axum::http::HeaderValue::from_static(crate::schutzkoepfe::FRAME_ANCESTORS_CSP),
+            ),
+        )
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::REFERRER_POLICY,
+                axum::http::HeaderValue::from_static(crate::schutzkoepfe::REFERRER_POLICY),
+            ),
+        )
+        // HSTS nur mit `--hsts` unter `--tls` (LLH-2191): ohne Option liefert der Wertgeber
+        // nichts, und die Schicht setzt keinen Kopf.
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::STRICT_TRANSPORT_SECURITY,
+                move |_: &axum::response::Response| hsts_wert.clone(),
+            ),
+        )
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
         .layer(axum::Extension(router_platz.clone()))
         .with_state(state);
@@ -3196,7 +3257,8 @@ const ANTWORT_KOMPRESSION_STUFE: i32 = 4;
 
 /// Prädikat der Antwortkompression: `application/json`, mindestens `ab` Bytes, ohne `ETag`
 /// (ein starker ETag gälte sonst für zwei Darstellungen) und ohne `Cache-Control` (das tragen
-/// die eingebetteten Frontend-Dateien und Assets, nie eine Liste der API).
+/// die eingebetteten Frontend-Dateien und Assets; das `no-store` der API kommt erst außerhalb
+/// dazu, `schutzkoepfe::api_no_store`).
 fn nur_json_ab(ab: u64) -> impl tower_http::compression::Predicate {
     use tower_http::compression::predicate::{Predicate, SizeAbove};
     SizeAbove::new(ab).and(
@@ -3471,6 +3533,7 @@ mod tests {
             ausgang_wecker: Default::default(),
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
+            speicher: Default::default(),
         }
     }
 

@@ -1,3 +1,5 @@
+import { DATEINAME_MAX } from './eingabegrenzen';
+
 /**
  * Geteilte Upload-Konstanten für alle Datei-Uploads (Dokumentenablage, ETB-Anhänge,
  * Schaden-Anhänge). Kein Codegen: die Werte spiegeln das Backend (`upload.test.ts` pinnt sie
@@ -10,6 +12,14 @@
  * damit niemand 25 MiB über eine Mobilfunkstrecke schickt, nur um die Absage zu lesen.
  */
 export const UPLOAD_MAX_GROESSE = 25 * 1024 * 1024;
+
+/** Wortgleich mit der Server-Absage (`anhang::pruefe_dateiname`, LLH-2188). */
+export const DATEINAME_ZU_LANG = `Dateiname darf höchstens ${DATEINAME_MAX} Zeichen lang sein`;
+
+/** Ob der Name über {@link DATEINAME_MAX} liegt; gezählt in Unicode-Zeichen wie der Server. */
+export function istDateinameZuLang(name: string): boolean {
+  return [...name].length > DATEINAME_MAX;
+}
 
 /** 25 MiB + clamd-Scan über eine Mobilfunkstrecke: 15 s reichen nicht. */
 export const UPLOAD_TIMEOUT_MS = 120_000;

@@ -1,4 +1,5 @@
-//! Kurzlebiger, prozessweiter Speicher der Einmalcodes (LFH-818): Code → (Benutzer, `challenge`).
+//! Kurzlebiger, prozessweiter Speicher der Einmalcodes (LFH-818): Code → (Benutzer, `challenge`,
+//! ausstellende Sitzung).
 //! Muster und `!Send`-Disziplin wie `auth/oidc/state.rs`: kein `.await` unter dem Lock.
 //!
 //! **Ein offener Code je Person** (LFH-919): ein neuer Code macht den vorigen derselben Person
@@ -32,10 +33,16 @@ fn store() -> MutexGuard<'static, BegrenzterAblaufSpeicher<CodeEintrag>> {
 }
 
 /// Woran ein Code gebunden ist.
+///
+/// `sitzung_kennung` ist die öffentliche Kennung der ausstellenden Sitzung (LLH-2176): Die
+/// eingelöste Sitzung endet mit ihr, und lebt sie beim Einlösen nicht mehr, ergibt der Code
+/// keine Sitzung. Sonst prägte sich jede Sitzung ohne Anmeldung einen Nachfolger mit voller
+/// Laufzeit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeEintrag {
     pub benutzer_id: i64,
     pub challenge: String,
+    pub sitzung_kennung: String,
 }
 
 /// Form eines Codes: 64 Hex-Zeichen in Kleinschreibung (`session::neuer_token`).
@@ -82,6 +89,7 @@ mod tests {
         CodeEintrag {
             benutzer_id: 7,
             challenge: "c".repeat(43),
+            sitzung_kennung: "k".repeat(32),
         }
     }
 
@@ -109,6 +117,7 @@ mod tests {
         let person = CodeEintrag {
             benutzer_id: 4711,
             challenge: "c".repeat(43),
+            sitzung_kennung: "k".repeat(32),
         };
         speichere("code-person-erster".into(), person.clone()).unwrap();
         speichere("code-person-zweiter".into(), person.clone()).unwrap();
@@ -125,6 +134,7 @@ mod tests {
             let e = CodeEintrag {
                 benutzer_id: n as i64,
                 challenge: String::new(),
+                sitzung_kennung: String::new(),
             };
             s.einfuegen_ersetzend(e.benutzer_id, format!("k{n}"), e, jetzt)
                 .unwrap();
@@ -132,6 +142,7 @@ mod tests {
         let neu = CodeEintrag {
             benutzer_id: -1,
             challenge: String::new(),
+            sitzung_kennung: String::new(),
         };
         assert_eq!(
             s.einfuegen_ersetzend(-1, "zuviel".into(), neu, jetzt),
@@ -140,6 +151,7 @@ mod tests {
         let wieder = CodeEintrag {
             benutzer_id: 0,
             challenge: String::new(),
+            sitzung_kennung: String::new(),
         };
         assert_eq!(
             s.einfuegen_ersetzend(0, "ersatz".into(), wieder, jetzt),

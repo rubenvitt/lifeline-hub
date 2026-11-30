@@ -1,6 +1,7 @@
 import { Input, theme } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { EtbFilterWerte } from '../api/etb';
+import { ETB_SUCHE_MAX } from '../api/eingabegrenzen';
 import { FELD_KLASSE } from '../components/instrument';
 
 /**
@@ -114,6 +115,7 @@ export default function EtbFilterleiste({ onChange, startWerte, vorn, mitte }: P
             placeholder="Volltextsuche"
             aria-label="Volltextsuche"
             allowClear
+            maxLength={ETB_SUCHE_MAX}
             defaultValue={startWerte?.q}
             onChange={(e) => aktualisiere({ q: e.target.value })}
           />

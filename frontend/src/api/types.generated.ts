@@ -587,12 +587,12 @@ export interface components {
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_einsatzleitung.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0403_admin_audit_einsatzleitung.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "einsatzleitung_bestimmt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -1658,11 +1658,11 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0398_benachrichtigung_auftrag_abgelehnt.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
@@ -2518,6 +2518,15 @@ export interface components {
          * @enum {string}
          */
         Dienststatus: "in_dienst" | "ausser_dienst";
+        /** @description Alle offenen Vorschläge eines Zugangs verwerfen (`POST …/report-suggestions/discard`). */
+        DiscardReportSuggestions: {
+            access_id: string;
+        };
+        /** @description Wie viele Vorschläge das Sammelverwerfen verworfen hat (0, wenn keine offen waren). */
+        DiscardedReportSuggestions: {
+            /** Format: int64 */
+            discarded: number;
+        };
         /**
          * @description Eine Anlage auf dem Wire. `id` ist die **Linker-id**; die Datei ist nur über die Route des
          *     Dokuments ladbar. `nummer` ist die Anlagen-Nummer (1, 2, …) in der Reihenfolge des Dokuments.
@@ -3727,13 +3736,14 @@ export interface components {
         };
         /**
          * @description Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
-         *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und
-         *     `0169_auth_audit_sitzung_beendet.sql` — beide Seiten müssen zusammenpassen (Test
+         *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
+         *     `0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen
+         *     zusammenpassen (Test
          *     `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
          *     [`AnmeldeEintragAnzeige`] (LFH-120).
          * @enum {string}
          */
-        Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet";
+        Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet" | "zweitfaktor_aktiviert" | "zweitfaktor_einrichtung_abgewiesen";
         /**
          * @description Erhebungsart einer Zahl (Plangröße oder Stand). Wire == `as_str()`.
          * @enum {string}
@@ -5944,7 +5954,8 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description Alle Öffnungen der Seite über diesen Link.
+             * @description Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,
+             *     steht nur in der Sammelzeile und zählt hier nicht.
              */
             oeffnungen: number;
             /** @description Die jüngsten Öffnungen (höchstens [`PROTOKOLL_ANZEIGE_MAX`]). */
@@ -6349,7 +6360,7 @@ export interface components {
          *     die Emitter routen über `as_str()`, das Frontend filtert exakt auf diese Wire-Tags.
          * @enum {string}
          */
-        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
+        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
         /**
          * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
          *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
@@ -8391,6 +8402,7 @@ export interface components {
         };
         /** @description Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`). */
         ReportSuggestion: {
+            access?: components["schemas"]["ReportSuggestionAccess"] | null;
             /** Format: int64 */
             id: number;
             /** @description Empfangszeitpunkt am Server (UTC). */
@@ -8399,6 +8411,29 @@ export interface components {
             sent_at?: string | null;
             source: components["schemas"]["ReportSuggestionSource"];
             text: string;
+        };
+        /** @description Ein Maschinenzugang, von dem Vorschläge stammen. */
+        ReportSuggestionAccess: {
+            id: string;
+            name: string;
+        };
+        /** @description Offene Vorschläge eines Zugangs am Einsatz (für das Sammelverwerfen). */
+        ReportSuggestionAccessCount: {
+            /** Format: int64 */
+            count: number;
+            id: string;
+            name: string;
+        };
+        /** @description Die offenen Vorschläge eines Einsatzes (LLH-2180): höchstens 200, älteste zuerst. */
+        ReportSuggestionList: {
+            /** @description Je Zugang mit offenen Vorschlägen dessen Zahl, die meisten zuerst. */
+            by_access: components["schemas"]["ReportSuggestionAccessCount"][];
+            items: components["schemas"]["ReportSuggestion"][];
+            /**
+             * Format: int64
+             * @description Offene, nicht abgelaufene Vorschläge über `items` hinaus.
+             */
+            more: number;
         };
         /** @description Wer einen Vorschlag geschickt hat. */
         ReportSuggestionSource: {
@@ -8483,7 +8518,7 @@ export interface components {
          * @description Warum ein Webhook ruht: sein Zugang darf gerade nicht beliefert werden.
          * @enum {string}
          */
-        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read";
+        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read" | "instanz_gekoppelt";
         /**
          * @description Sachgebiet der Führungsorganisation (FwDV 100 Anlage 2). Wire == `as_str()`.
          *

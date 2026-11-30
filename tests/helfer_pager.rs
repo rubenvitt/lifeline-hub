@@ -156,9 +156,21 @@ pub async fn anmelden(l: &Lage, kind: &str, id: i64, name: &str) -> (i64, String
     (gid, cookie.unwrap())
 }
 
-/// Bestätigt einen Helfer (ohne Ortungsrolle, optional mit Person).
+/// Bestätigt einen Helfer (ohne Ortungsrolle, optional mit Person) an dem Ziel, das er gewählt
+/// hat, wie der Dialog der Leitung (`expected_target`, LLH-2194).
 pub async fn bestaetigen(l: &Lage, gid: i64, person: Option<i64>) {
-    let mut body = json!({"is_tracker": false});
+    let (einheit, fahrzeug): (Option<i64>, Option<i64>) =
+        sqlx::query_as("SELECT einheit_id, fahrzeug_id FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    let gesehen = match (einheit, fahrzeug) {
+        (Some(id), _) => json!({"kind": "unit", "id": id}),
+        (None, Some(id)) => json!({"kind": "vehicle", "id": id}),
+        (None, None) => panic!("Helfer ohne Ziel"),
+    };
+    let mut body = json!({"is_tracker": false, "expected_target": gesehen});
     if let Some(p) = person {
         body["person_id"] = json!(p);
     }

@@ -101,7 +101,8 @@ async fn status_und_text(antwort: axum::response::Response) -> (StatusCode, Stri
 
 /// Akzeptanz: „über alle fünf Upload-Routen hinweg nur eine Grenze“. Die Plätze werden auf
 /// vier verschiedenen Routen belegt; der Upload auf der fünften bekommt sofort 503. Mit einer
-/// Grenze je Route liefe er durch.
+/// Grenze je Route liefe er durch. Seit LLH-2188 hat ein Konto höchstens zwei Plätze
+/// (`MAX_UPLOADS_JE_KONTO`): zwei Konten belegen je zwei, ein drittes bekommt 503.
 #[tokio::test]
 async fn eine_upload_grenze_ueber_alle_upload_routen() {
     assert_eq!(
@@ -112,6 +113,12 @@ async fn eine_upload_grenze_ueber_alle_upload_routen() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
     let schaden = schaden_anlegen(&app, &admin, einsatz).await;
+    let zweite = common::benutzer_anlegen(&app, &admin, "zweite", "keine").await;
+    common::rolle_setzen(&app, &admin, einsatz, zweite, "fuehrungspersonal").await;
+    let zweite = login_cookie(&app, "zweite", "zweitepw1").await;
+    let dritte = common::benutzer_anlegen(&app, &admin, "dritte", "keine").await;
+    common::rolle_setzen(&app, &admin, einsatz, dritte, "fuehrungspersonal").await;
+    let dritte = login_cookie(&app, "dritte", "drittepw1").await;
 
     let belegend = [
         format!("/api/incidents/{einsatz}/attachments"),
@@ -122,12 +129,13 @@ async fn eine_upload_grenze_ueber_alle_upload_routen() {
     let (liest_tx, mut liest) = tokio::sync::mpsc::unbounded_channel();
     let mut halten = Vec::new();
     let mut laufend = Vec::new();
-    for uri in &belegend {
+    for (i, uri) in belegend.iter().enumerate() {
         let (tx, body) = haengend(liest_tx.clone());
         halten.push(tx);
+        let konto = if i < 2 { &admin } else { &zweite };
         laufend.push((
             uri.clone(),
-            tokio::spawn(app.clone().oneshot(post(uri, &admin, body))),
+            tokio::spawn(app.clone().oneshot(post(uri, konto, body))),
         ));
     }
     // Warten, bis jeder hängende Upload im Handler liest, also seinen Platz hält.
@@ -148,7 +156,7 @@ async fn eine_upload_grenze_ueber_alle_upload_routen() {
     let dokument_hochladen = || {
         app.clone().oneshot(post(
             &dokumente,
-            &admin,
+            &dritte,
             Body::from(multipart("plan.png", MINI_PNG)),
         ))
     };

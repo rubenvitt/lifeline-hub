@@ -247,9 +247,7 @@ struct Welt {
 
 async fn welt() -> Welt {
     let pool = lifeline_hub::db::test_pool().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let live = LiveHub::new();
     let (rahmen, _pruefer) = adapter_testart::rahmen_smtp_matrix();
     let mut state = common::test_state(&pool, &live);

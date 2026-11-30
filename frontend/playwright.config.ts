@@ -13,6 +13,7 @@ import {
   viteServer,
 } from './e2e/lauf-kern';
 import { createRunDir } from './e2e/run-dir';
+import { ADMIN_START_PW } from './e2e/rollen-kern';
 
 // Die Suite ist selbsttragend: `pnpm e2e` startet Backend UND Vite selbst.
 
@@ -216,7 +217,7 @@ export default defineConfig({
       // Deutschland-Extrakt (mehrere GB je Lauf); die Specs brauchen keinen Bestand.
       // `--einwurf-allow-http`: der Test-Server spricht kein TLS; ohne den Schalter lehnte er
       // jeden Einwurf mit 403 ab (ADR-0023, `e2e/anbindungen.spec.ts`).
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password e2e-admin-pw --kritis-extrakt false --einwurf-allow-http --ausgang-testzusteller --lizenz-akzeptiert`,
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --einwurf-allow-http --ausgang-testzusteller --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       // Nie einen fremden Server übernehmen: ein laufender Dev-Stack hätte eine andere DB und ein
       // anderes Admin-Passwort.

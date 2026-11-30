@@ -273,7 +273,7 @@ beim UHS-Tablet leer wie bisher. Ohne Freigabe `personen` fällt weiter nur der 
   Einsatzleitung, und der Rückweg D3 schreibt seinen eigenen Eintrag. Offen als Folgeaufgabe, falls
   gewünscht.
 - **Admin-Spur für „Einsatzleitung bestimmen“ (D3):** wie entworfen, als neue Aktion
-  `einsatzleitung_bestimmt` (Migration 0400, Ziel ist das bestimmte Konto, ohne Angaben).
+  `einsatzleitung_bestimmt` (Migration 0403, Ziel ist das bestimmte Konto, ohne Angaben).
 - **Regeln im Wächter (D5):** ADR-0005 und ADR-0072 sind akzeptiert und damit unveränderlich
   (`docs/architektur/AGENTS.md`); die Regeln zu `ERFASSUNGS_HANDLER` und `LESE_GATE_SCHREIBT` stehen
   in `src/AGENTS.md`, Abschnitt „Erfassungs-Gate“.

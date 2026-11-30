@@ -208,7 +208,7 @@ describe('druck.css — Mechanik (D1)', () => {
 
   it('erzwingt das helle Farbschema am Dokument, auch aus dem Nachtbetrieb (LLH-1840)', () => {
     // Der Seitenrand außerhalb der Wurzel malt Chromium mit „Hintergrundgrafiken“ in der
-    // Canvas-Farbe des Farbschemas (#121212 bei `dark`). `index.html` und ThemeModeProvider setzen
+    // Canvas-Farbe des Farbschemas (#121212 bei `dark`). Das Vorlauf-Skript und ThemeModeProvider setzen
     // `color-scheme` inline an `<html>`, deshalb `!important`.
     const r = regelFuer(`:has(${WURZEL})`);
     expect(r, 'kein Vorfahren-Neutralisierer').toBeDefined();

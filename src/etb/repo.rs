@@ -958,6 +958,9 @@ pub async fn zaehle(
         .map_err(Into::into)
 }
 
+/// Höchstens so viele Suchwörter gehen in die FTS-Abfrage des ETB (s. [`fts_query`]).
+const SUCHE_WOERTER_MAX: usize = 10;
+
 /// Wandelt eine Nutzereingabe in eine sichere FTS5-Query um: jedes Token wird
 /// als Phrase in Anführungszeichen gesetzt (interne `"` verdoppelt), Tokens mit
 /// Leerzeichen verbunden (FTS5 = implizites UND). Verhindert Syntaxfehler bei
@@ -971,10 +974,16 @@ pub async fn zaehle(
 /// würden nach dem Quoten zu einer leeren Phrase, die FTS5 als Syntaxfehler
 /// ablehnt. Enthält die Eingabe nur solche Tokens, ist das Ergebnis ein leerer
 /// String (der Aufrufer behandelt leeres `q` als „kein Filter").
+///
+/// Höchstens [`SUCHE_WOERTER_MAX`] Wörter gehen in die Abfrage, weitere fallen still weg
+/// (LLH-2196, QUER-02): jedes Präfix-Wort durchläuft seinen Begriffsbereich im Index aller
+/// Einsätze, die Laufzeit wächst mit der Wortzahl. Gekappt statt abgelehnt, wie die Ortssuche
+/// (`geocoding/offline.rs`): ein elftes Wort liefert höchstens mehr Treffer, keinen Fehler.
 fn fts_query(eingabe: &str) -> String {
     eingabe
         .split_whitespace()
         .filter(|t| t.chars().any(|c| c.is_alphanumeric()))
+        .take(SUCHE_WOERTER_MAX)
         .map(|t| format!("\"{}\"*", t.replace('"', "\"\"")))
         .collect::<Vec<_>>()
         .join(" ")
@@ -1888,6 +1897,23 @@ mod tests {
         assert_eq!(fts_query("Deich Nord"), "\"Deich\"* \"Nord\"*");
         assert_eq!(fts_query("sag \"hi\""), "\"sag\"* \"\"\"hi\"\"\"*");
         assert_eq!(fts_query("* :"), "");
+    }
+
+    /// LLH-2196 (QUER-02): jedes Präfix-Wort kostet einen Durchlauf über den Begriffsbereich des
+    /// ganzen Index; mehr als [`SUCHE_WOERTER_MAX`] Wörter werden gekappt, nicht abgelehnt.
+    /// Wörter ohne alphanumerisches Zeichen zählen nicht mit, sie fallen vorher weg.
+    #[test]
+    fn fts_query_kappt_auf_zehn_woerter() {
+        let elf = "a b c d e f g h i j k";
+        assert_eq!(
+            fts_query(elf),
+            "\"a\"* \"b\"* \"c\"* \"d\"* \"e\"* \"f\"* \"g\"* \"h\"* \"i\"* \"j\"*"
+        );
+        assert_eq!(
+            fts_query("* a : b c d e f g h i j k"),
+            fts_query(elf),
+            "Sonderzeichen-Tokens verbrauchen keinen Platz"
+        );
     }
 
     #[tokio::test]

@@ -2,10 +2,11 @@
 
 `lifeline-hub` unterstützt TOTP (RFC 6238, Google-Authenticator-kompatibel) als
 **optionalen zweiten Faktor** für den lokalen **Passwort-Login** (LFH-43,
-Increment 5). SSO- und Passkey-Nutzer sind bereits MFA-stark (IdP-eigene
-Passkey-/Hardware-Prüfung, siehe `docs/betrieb-oidc.md` und
-`docs/betrieb-webauthn.md`) — TOTP schließt gezielt die Lücke beim
-Passwort-Pfad. Es gibt **keine Server-Konfiguration**: TOTP ist rein
+Increment 5). Passkey-Nutzer sind bereits MFA-stark (siehe
+`docs/betrieb-webauthn.md`). SSO-Nutzer melden sich allein über den IdP an; den
+zweiten Faktor muss dort der IdP erzwingen, der Hub verlangt keinen (siehe
+`docs/betrieb-oidc.md`, „SSO-Konten als Admin“). TOTP schließt gezielt die
+Lücke beim Passwort-Pfad. Es gibt **keine Server-Konfiguration**: TOTP ist rein
 per-Nutzer und opt-in, jeder Nutzer richtet es selbst über sein Profil ein.
 
 ## Einrichten (Enrollment)
@@ -85,13 +86,14 @@ Benutzername/Passwort ein.
   Verschlüsselungsschicht) — anders als ein Passwort muss das Secret bei
   jeder Code-Prüfung wieder lesbar sein, es kann nicht wie ein Passwort
   gehasht werden.
-- **Innerhalb-des-Zeitfensters-Replay eines TOTP-Codes** (~90 s, durch die
-  Toleranz des Prüf-Algorithmus) wird nicht zusätzlich verhindert — ein
-  einmal beobachteter gültiger Code könnte innerhalb dieses kurzen Fensters
-  ein zweites Mal funktionieren.
 
-Beide Punkte sind bewusst akzeptiert und konsistent mit dem
-Vertrauensmodell der Anwendung (Betrieb im geschützten Einsatz-LAN, kein
-Internet-exponierter Login). App-seitige Verschlüsselung des Secrets
-at-rest sowie ein Replay-Schutz über Zeitschritt-Tracking sind als
-Folgearbeit vorgemerkt (LFH-277).
+Das ist bewusst akzeptiert und konsistent mit dem Vertrauensmodell der
+Anwendung (Betrieb im geschützten Einsatz-LAN, kein Internet-exponierter
+Login). App-seitige Verschlüsselung des Secrets at-rest ist als Folgearbeit
+vorgemerkt (LFH-277).
+
+**Kein Replay eines TOTP-Codes** (seit LFH-791): Der Server merkt sich je
+Konto den zuletzt angenommenen Zeitschritt und nimmt nur spätere an
+(`totp::schutz::schritt_annehmen`, RFC 6238 §5.2). Ein mitgelesener Code gilt
+damit genau einmal, auch innerhalb der Toleranz von ±1 Zeitschritt und bei
+zwei gleichzeitigen Anfragen.

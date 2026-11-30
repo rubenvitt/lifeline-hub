@@ -38,6 +38,11 @@ pub const INHALT_MAX: usize = 20_000;
 /// die Grenze des gekappten An eines Auftrags (D4).
 pub const PARTEI_MAX: usize = 500;
 
+/// Höchstlänge der Volltextsuche `q` an Liste und Zählungen des ETB (LLH-2196, QUER-02), in
+/// Zeichen nach dem Trimmen; darüber 400 (`src/AGENTS.md`, „Suche einer geblätterten Liste“).
+/// Spiegel: `frontend/src/api/eingabegrenzen.ts`.
+pub const SUCHE_MAX: usize = 200;
+
 /// Baut die `EintragDaten` eines pseudonymen System-ETB-Eintrags (nur `inhalt`, Rest leer).
 fn system_daten(inhalt: &str) -> repo::EintragDaten<'_> {
     repo::EintragDaten {

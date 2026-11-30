@@ -8,6 +8,7 @@
 use super::abbildung;
 use super::art::{self, Schluessel};
 use super::katalog;
+use super::kontingent::{self, Kontingent};
 use super::liefern::{quali_ersetzen, quali_ids};
 use super::paket::{BlobAngabe, EinsatzLieferung, KontoAngabe, Zeile};
 use super::schema::{self, Tabelle, Ziel, SKIZZE_ELEMENTE};
@@ -36,6 +37,9 @@ pub struct Empfaenger {
     /// Das Gegenüber kennt die Einsatzrolle `mitarbeit` (Kopplung `gegenueber_rolle_mitarbeit`,
     /// LLH-1817, design.md D7). Ohne sie überschreibt sein `beobachter` keine hiesige `mitarbeit`.
     pub gegenueber_mitarbeit: bool,
+    /// Grenzen der Kopplung (LLH-2184): über [`Kontingent::einsaetze`] entsteht kein neuer
+    /// Spiegel.
+    pub kontingent: Kontingent,
 }
 
 /// Ein Inhalt auf Abruf, den der Spiegel noch holen muss (D8).
@@ -179,8 +183,16 @@ pub async fn uebernehmen(
             ergebnis.stand = 0;
             return Ok(ergebnis);
         }
+        // Kontingent der Kopplung (LLH-2184): kein neuer Spiegel über der Grenze. Stand 0, damit
+        // die Gegenseite ihn wieder liefert und er ankommt, sobald Platz ist; der Hinweis steht zur
+        // Lesezeit an der Kopplung (`repo::load_spiegel_stand`), nicht je Lieferung im Log.
+        if kontingent::count_einsaetze(conn, e.kopplung_id).await? >= e.kontingent.einsaetze {
+            tracing::debug!(kennung = %l.kennung, "Spiegel: Kontingent der Kopplung erreicht");
+            ergebnis.stand = 0;
+            return Ok(ergebnis);
+        }
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     sqlx::query("SAVEPOINT spiegel_lieferung")
         .execute(&mut *conn)
         .await?;
@@ -420,9 +432,9 @@ async fn uebernehme_zeilen(
         };
         let t = schema.tabelle(o.tabelle).expect("Tabelle aus dem Schema");
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "UPDATE {} SET \"{}\" = ? WHERE {}",
+            "UPDATE {} SET {} = ? WHERE {}",
             t.name,
-            o.spalte,
+            art::angefuehrt(&o.spalte),
             t.schluessel.gleich(t.name)
         )))
         .bind(lokal_ziel)
@@ -435,7 +447,7 @@ async fn uebernehme_zeilen(
     // der Stand gilt, wie er kommt. Ebenso, wenn eine Zeile nicht übernommen wurde, auch wenn er
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
     // sie wiederkommt. Sonst rückt er nur vor.
-    let bis = nachholen_ab.map_or(l.bis, |n| (n - 1).clamp(l.seit, l.bis));
+    let bis = stand_bis(nachholen_ab, l.seit, l.bis);
     sqlx::query(
         "UPDATE einsatz_spiegel SET stand = CASE WHEN ? = 0 OR ? THEN ? ELSE MAX(stand, ?) END, \
          letzter_abgleich_at = ?, freigabestufe = ? WHERE einsatz_id = ?",
@@ -602,6 +614,13 @@ async fn kopf_uebernehmen(
     Ok(id)
 }
 
+/// Stand nach einer Übernahme: `bis`, oder knapp vor der ersten nicht übernommenen Zeile
+/// `nachholen_ab`, nie außerhalb `seit..=bis`. Der Stand der Zeile kommt von der Gegenstelle
+/// (`seit <= bis` prüft `SpiegelPaket::check`); `i64::MIN` darf nicht überlaufen (LLH-2184).
+fn stand_bis(nachholen_ab: Option<i64>, seit: i64, bis: i64) -> i64 {
+    nachholen_ab.map_or(bis, |n| n.saturating_sub(1).clamp(seit, bis))
+}
+
 /// Wie sich der Status eines vorhandenen Spiegels mit dem gelieferten Kopf ändert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StatusWechsel {
@@ -638,8 +657,8 @@ async fn status_wechsel(
     })
 }
 
-/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge und Zuschaltungen von
-/// Drohnenquellen (LLH-1814, LLH-2105, Spec
+/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge, Zuschaltungen von
+/// Drohnenquellen, Lagebild-Links und Helfer-Einladungen (LLH-1814, LLH-2105, LLH-2197, Spec
 /// `einsatz-abschluss`: beide MUST nach dem Abschluss beendet bleiben). Beide Tabellen werden
 /// nicht gespiegelt ([`super::art`]); was eine Führungsübergabe am abgebenden Ende stehen ließ,
 /// galt bisher nur über den Status als beendet und lebte mit dem Wiederöffnen beim Führer wieder
@@ -653,6 +672,11 @@ async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), App
     // LLH-2105: auch die Zuschaltung einer Drohnenquelle endet; den Merker im Store gleicht der
     // nächste Lauf der Art ab (`drohne::art`, `uebernehmen`).
     crate::drohne::repo::delete_for_einsatz(conn, id).await?;
+    // LLH-2197: Lagebild-Links und Helfer-Einladungen gelten nur an dieser Instanz und nur über den
+    // Status als beendet; ohne Widerruf lebten sie mit dem Wiederöffnen beim Führer auf. Am Spiegel
+    // widerruft der Abgleich, nicht eine Person, und das ETB des Führers bleibt unberührt.
+    crate::lagebild_extern::widerrufe_offene_tx(conn, id, None).await?;
+    crate::helfer::einladung::widerrufe_offene(conn, id).await?;
     Ok(())
 }
 
@@ -1191,7 +1215,7 @@ async fn insert(
     tabelle: &str,
     werte: &[(String, Value)],
 ) -> Result<i64, AppError> {
-    let spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
+    let spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
     let platz = vec!["?"; werte.len()].join(", ");
     let sql = if werte.is_empty() {
         format!("INSERT INTO {tabelle} DEFAULT VALUES")
@@ -1229,8 +1253,8 @@ async fn insert_leer_blob(
     werte: &[(String, Value)],
     blob: &str,
 ) -> Result<i64, AppError> {
-    let mut spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
-    spalten.push(format!("\"{blob}\""));
+    let mut spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
+    spalten.push(art::angefuehrt(blob));
     let mut platz = vec!["?"; werte.len()];
     platz.push("X''");
     let sql = format!(
@@ -1266,7 +1290,10 @@ async fn update(
         }
         return Ok(q.fetch_one(&mut *conn).await? as u64);
     }
-    let setzen: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\" = ?")).collect();
+    let setzen: Vec<String> = werte
+        .iter()
+        .map(|(s, _)| format!("{} = ?", art::angefuehrt(s)))
+        .collect();
     let sql = format!("UPDATE {tabelle} SET {} WHERE {wo}", setzen.join(", "));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
     for (_, w) in werte {
@@ -1286,21 +1313,21 @@ async fn upsert(
     werte: &[(String, Value)],
     pk: &[String],
 ) -> Result<String, AppError> {
-    let spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
+    let spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
     let mut platz: Vec<&str> = vec!["?"; werte.len()];
     let mut alle = spalten.clone();
     if let Some(blob) = &t.blob {
-        alle.push(format!("\"{blob}\""));
+        alle.push(art::angefuehrt(blob));
         platz.push("X''");
     }
     let andere: Vec<String> = werte
         .iter()
         .filter(|(s, _)| !pk.contains(s))
-        .map(|(s, _)| format!("\"{s}\" = excluded.\"{s}\""))
+        .map(|(s, _)| format!("{0} = excluded.{0}", art::angefuehrt(s)))
         .collect();
     let konflikt = pk
         .iter()
-        .map(|s| format!("\"{s}\""))
+        .map(|s| art::angefuehrt(s))
         .collect::<Vec<_>>()
         .join(", ");
     let tun = if andere.is_empty() {
@@ -1324,7 +1351,7 @@ async fn upsert(
         "SELECT {} FROM (SELECT {}) AS z",
         t.schluessel.ausdruck("z"),
         pk.iter()
-            .map(|s| format!("? AS \"{s}\""))
+            .map(|s| format!("? AS {}", art::angefuehrt(s)))
             .collect::<Vec<_>>()
             .join(", ")
     );
@@ -1361,6 +1388,15 @@ pub(super) fn zu_gross_hinweis(art: &str, schluessel: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// LLH-2184 (Audit): ein Zeilenstand `i64::MIN` der Gegenstelle läuft nicht über.
+    #[test]
+    fn stand_bis_bleibt_im_bereich_auch_bei_extremem_zeilenstand() {
+        assert_eq!(super::stand_bis(None, 3, 9), 9);
+        assert_eq!(super::stand_bis(Some(6), 3, 9), 5);
+        assert_eq!(super::stand_bis(Some(i64::MIN), 3, 9), 3);
+        assert_eq!(super::stand_bis(Some(i64::MAX), 3, 9), 9);
+    }
+
     use super::*;
 
     #[tokio::test]

@@ -137,14 +137,19 @@ Konfiguration per CLI-Flag oder ENV (Auszug):
 | `--bind` | `LIFELINE_BIND` | `127.0.0.1:8080` | Lausch-Adresse |
 | `--org-name` | `LIFELINE_ORG_NAME` | `Meine Organisation` | Org-Name beim ersten Start |
 | `--admin-user` | `LIFELINE_ADMIN_USER` | `admin` | Initialer Admin (erster Start) |
-| `--admin-password` | `LIFELINE_ADMIN_PASSWORD` | *(generiert)* | Fehlt es, wird beim ersten Start ein Zufallspasswort ins Log geschrieben |
+| `--admin-password` | `LIFELINE_ADMIN_PASSWORD` | *(generiert)* | Startpasswort, 8–128 Zeichen; fehlt es, wird beim ersten Start ein Zufallspasswort ins Log geschrieben |
 | `--lizenz-akzeptiert` | `LIFELINE_LIZENZ_AKZEPTIERT` | `false` | Nimmt die Lizenz an; ohne bricht der erste Start ab (nur `true`/`false`) |
+| `--upload-mindestplatz-mib` | `LIFELINE_UPLOAD_MINDESTPLATZ_MIB` | `1024` | So viel muss nach einem Upload im Datenverzeichnis frei bleiben, sonst 503 ([Mindestplatz](#datenträger-mindestplatz-für-uploads-llh-2188)) |
+| `--einsatz-speicher-hinweis-mib` | `LIFELINE_EINSATZ_SPEICHER_HINWEIS_MIB` | `2048` | Ab so vielen MiB Dateien je Einsatz bekommt die Einsatzleitung einen Hinweis; Uploads gehen weiter |
 
 > **Erstes Admin-Passwort:** Wurde kein `--admin-password` gesetzt, schreibt die
 > Binary beim ersten Start ein Zufallspasswort als Warnung ins Log. Mit systemd:
 > `journalctl -u lifeline-hub | grep -i passwort`. Beim direkten Start:
-> in der Konsolenausgabe nach „Initiales Admin-Passwort" suchen. Danach umgehend
-> über die Weboberfläche ändern.
+> in der Konsolenausgabe nach „Initiales Admin-Passwort" suchen. Ein vorgegebenes
+> Passwort braucht 8 bis 128 Zeichen, sonst bricht der erste Start ab. Das
+> Startpasswort gilt in beiden Fällen nur für die erste Anmeldung: Danach fragt
+> die Weboberfläche nach einem eigenen Passwort, und erst damit beginnt die
+> Sitzung. Log-Zeile und Umgebungsvariable sind danach wertlos.
 
 Beim ersten Start legt die Binary die DB-Datei an, spielt die Migrationen ein
 und bootstrappt das Admin-Konto.
@@ -163,7 +168,7 @@ und bootstrappt das Admin-Konto.
 ### Notfall: Admin ohne Passkey (LLH-1493)
 
 Ein System-Admin mit Passkey meldet sich an einer Installation, die Stammdaten an einen ELW
-verteilt, nicht per Passwort an (ADR-0016). Verliert er seinen Passkey, gibt ihm ein anderer Admin
+verteilt, nicht per Passwort an (ADR-0120). Verliert er seinen Passkey, gibt ihm ein anderer Admin
 in der Benutzerverwaltung ein Einmalpasswort; das entfernt dabei seine Passkeys. Gibt es keinen
 anderen Admin, hilft der Startbefehl am Server:
 
@@ -315,6 +320,27 @@ TMPDIR=/pfad/zum/datenverzeichnis/lfh-mess LFH725_MB=50,200,500 \
 `warten max` im Modus `ON-einzeln` muss unter 5 s liegen. Herleitung:
 `openspec/changes/archive/2026-10-05-lfh-905-schwaerzung-schreibsperre-begrenzen/design.md`,
 Abschnitt „Messung“.
+
+### Datenträger: Mindestplatz für Uploads (LLH-2188)
+
+Ein voller Datenträger stoppt jeden Schreiber, auch die Datenbank selbst. Deshalb nimmt der
+Server einen Upload nur an, wenn danach im Datenverzeichnis (Verzeichnis von `--db-path`) noch
+`--upload-mindestplatz-mib` frei bleibt, Vorgabe **1024 MiB**. Gerechnet wird mit der Größe aus
+`Content-Length`, ohne Angabe mit der Body-Grenze der Upload-Routen. Darunter antwortet er mit
+503 und nennt freien und nötigen Platz („Auf dem Server ist zu wenig Speicherplatz frei (…).
+Bitte die Verwaltung informieren.“), bevor er ein Byte liest. Lässt sich der Platz nicht messen,
+geht der Upload durch, und das Log sagt es.
+
+- **Kleine SD-Karte oder Mini-PC:** Ist der Datenträger kleiner, als die Vorgabe vorsieht,
+  bekommt nach dem Update jeder Upload 503. Dann den Wert senken (etwa `256`), aber nicht auf
+  `0`: die Datenbank braucht für Sicherungen und Schwärzung selbst Luft.
+- **Nach einem 503:** Platz schaffen (alte Einsätze nach der Aufbewahrung, alte Sicherungen,
+  Logs) oder den Datenträger tauschen; der nächste Upload prüft neu.
+
+Unabhängig davon bekommt die Einsatzleitung einmal den Hinweis „Viel Speicher belegt“, sobald
+die Dateien eines Einsatzes (Anhänge, Kartenbilder, UHS-Pläne, Fremdebenen) die Grenze
+`--einsatz-speicher-hinweis-mib` erreichen, Vorgabe **2048 MiB**. Der Hinweis sperrt nichts. Liegt
+der Einsatz einen Tag später noch darüber, kommt er beim nächsten Upload wieder.
 
 ## Lagekarte / Basemap
 

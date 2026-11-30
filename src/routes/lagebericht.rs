@@ -20,8 +20,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::Json;
 
-/// Modul-Key dieses Route-Moduls (LFH-132).
-const MODUL_KEY: &str = "lageberichte";
+/// Modul-Key dieses Route-Moduls (LFH-132); auch der Sachbezug des Chats prüft ihn (LLH-2195).
+pub const MODUL_KEY: &str = "lageberichte";
 
 impl DokumentRoute for Lagebericht {
     const MODUL_KEY: &'static str = MODUL_KEY;

@@ -120,7 +120,7 @@ pub async fn freigeben(
     let von = ctx.benutzer.id;
     let name = ctx.benutzer.anzeigename.clone();
     let jetzt = crate::zeit::jetzt();
-    let etb_ids = crate::write_retry!(&state.pool, |conn| {
+    let (etb_ids, abgeloest) = crate::write_retry!(&state.pool, |conn| {
         // Der Extractor sah den Stand vor der Transaktion; ein Abschluss oder eine
         // Führungsübergabe dazwischen darf keine Freigabe hinterlassen.
         im_tx_aktiv(conn, einsatz_id, spiegel).await?;
@@ -129,6 +129,7 @@ pub async fn freigeben(
             return Err(AppError::Conflict(freigabe::SPIEGEL_MELDUNGEN_GRUND.into()));
         }
         let mut etb_ids = Vec::new();
+        let mut abgeloest = None;
         match freigabe::freigeben_tx(conn, &zugang.id, einsatz_id, von).await? {
             FreigabeWirkung::Keine => {}
             wirkung => {
@@ -144,6 +145,7 @@ pub async fn freigeben(
                     etb_ids.push((einsatz_id, id));
                 }
                 if let FreigabeWirkung::Abgeloest { vorher } = wirkung {
+                    abgeloest = Some(vorher);
                     let text = format!(
                         "Anbindung „{}“ liest jetzt einen anderen Einsatz (umgestellt von \
                          {name}).",
@@ -158,10 +160,16 @@ pub async fn freigeben(
                 }
             }
         }
-        Ok(etb_ids)
+        Ok((etb_ids, abgeloest))
     })?;
     for (einsatz_id, etb_id) in etb_ids {
         state.live.publiziere(einsatz_id, etb_id);
+    }
+    // Am früheren Einsatz sind die offenen Vorschläge des Zugangs damit verfallen (LLH-2180).
+    if let Some(vorher) = abgeloest {
+        state
+            .live
+            .publiziere_einsatz(vorher, crate::live::LiveEvent::MeldungVorschlag);
     }
     liste_fuer(&state, org_id, einsatz_id).await
 }
@@ -208,6 +216,11 @@ pub async fn freigabe_beenden(
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
     }
+    // Offene Vorschläge des Zugangs sind mit dem Ende verfallen (LLH-2180); auch ohne Wirkung
+    // gesendet, das Neuladen ist billig.
+    state
+        .live
+        .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::MeldungVorschlag);
     liste_fuer(&state, org_id, einsatz_id).await
 }
 

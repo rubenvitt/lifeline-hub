@@ -1,7 +1,7 @@
 -- LLH-2198 (Rückweg „Einsatzleitung bestimmen“): Bestimmt der System-Admin der Einsatz-Org einem
 -- Einsatz ohne aktive Einsatzleitung eine neue, hinterlässt das eine Zeile in admin_audit (Ziel ist
 -- das bestimmte Konto). Dazu im aktion-CHECK 'einsatzleitung_bestimmt'. Rebuild nach Muster 0392
--- (Blatt-Umbau in einer Transaktion); die Liste übernimmt alles bis 0392.
+-- (Blatt-Umbau in einer Transaktion); die Liste übernimmt alles bis 0400.
 CREATE TABLE admin_audit_neu (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     zeitpunkt        TEXT NOT NULL DEFAULT (datetime('now')),
@@ -44,7 +44,8 @@ CREATE TABLE admin_audit_neu (
                          'ortung_personen_eingeschaltet',
                          'ortung_personen_ausgeschaltet',
                          'aufbewahrung_frist_geaendert', 'skelett_frist_geaendert',
-                         'nachbereitung_frist_geaendert', 'einsatzleitung_bestimmt')),
+                         'nachbereitung_frist_geaendert', 'sicherung_heruntergeladen',
+                         'einsatzleitung_bestimmt')),
     akteur_id        INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
     akteur_name      TEXT,
     ziel_benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,

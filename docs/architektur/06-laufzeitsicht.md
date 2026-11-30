@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 28.11.2026 (Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 30.11.2026 (Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -50,7 +50,9 @@ sequenceDiagram
 
 - Die Reihenfolge steht in `run_server` (`src/main.rs`). `bootstrap_admin` läuft vor den
   Dev-Seeds, weil es nur auf leerer Datenbank Kataloge anlegt; ohne `--admin-password` schreibt
-  es ein erzeugtes Passwort ins Log.
+  es ein erzeugtes Passwort ins Log. Das Startpasswort gilt nur für die erste Anmeldung: der
+  Admin steht unter Änderungszwang und legt über `POST /api/auth/password/set` ein eigenes fest
+  (AUTH-09); die Dev-Seeds heben den Zwang wieder auf.
 - `db::connect` (`src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
   Verbindungen. Neue Migrationen: [`migrations/AGENTS.md`](../../migrations/AGENTS.md), „Migrationsvergabe“.
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,
@@ -92,7 +94,10 @@ sequenceDiagram
   nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `session_cookie`; Lebensdauer
   `SITZUNG_TAGE` = 7 (`src/auth/session.rs`).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
-  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad. Der
+  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
+  Ein neues SSO-Konto entsteht inaktiv (`src/auth/oidc/provisioning.rs`): Der Callback legt dann
+  keine Sitzung an, sondern leitet auf `/login?fehler=oidc-freischaltung`, bis ein Admin das Konto
+  freischaltet (LLH-2177). Der
   Service Worker beantwortet Seitenwechsel auf `/api/` deshalb nie mit der App-Hülle
   (`navigateFallbackDenylist`, `frontend/vite.config.ts`). **Passkey:** `src/auth/webauthn`, gelistet nur bei gültigem
   `rp_id`/`rp_origin` beim Start (`src/main.rs`).
@@ -100,7 +105,9 @@ sequenceDiagram
   (`src-tauri/src/aswas.rs`). Der Systembrowser holt mit seiner Sitzung über
   `POST /api/auth/app-code` einen Einmalcode (`TTL` 60 s, `src/auth/huelle/state.rs`) und springt
   mit `lifeline://anmeldung?code=…` zurück; die Hülle löst ihn mit dem PKCE-`verifier` im Webview
-  über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Regeln:
+  über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Die neue Sitzung erbt
+  das Ende der ausstellenden und entsteht nur, solange diese lebt (`session::anlegen_bis`,
+  LLH-2176). Regeln:
   [`src-tauri/AGENTS.md`](../../src-tauri/AGENTS.md).
 - Jede schreibende Anfrage trägt `X-Erwarteter-Benutzer-Id`; bei Abweichung antwortet
   `CurrentUser` mit 412 und der Client prüft per `/me`. Regeln und Abmeldewege:
@@ -396,6 +403,15 @@ sequenceDiagram
   der Meldung. Fehler verdoppeln den Abstand bis 600 s; ein neuer Antrag oder eine Anforderung
   weckt den Lauf (`takt::wecken`). Nur die meldende Seite läuft; ein Gegenüber unter
   `PROTOKOLL_SPIEGEL` wird nicht abgeglichen (`abgleich::kann_spiegeln`).
+- **Trennung je Kopplung** (LLH-2184): Meldelauf (`melden::run_durchlauf`) und Takt
+  (`takt::durchlauf`) führen jede Kopplung in einem eigenen `tokio::spawn` aus; ein Fehler oder eine
+  Panik wird der Fehlversuch dieser Kopplung (Abstand verdoppelt), die übrigen laufen weiter, und
+  `start` spawnt jeden Durchlauf.
+- **Kontingent je Kopplung** (LLH-2184, `src/instanz/spiegel/kontingent.rs`): höchstens
+  `--instanz-spiegel-einsaetze-max` Spiegel (Vorgabe 2000) und `--instanz-spiegel-inhalt-gib-max`
+  GiB fertiger und begonnener Inhalte (Vorgabe 20). Darüber legt die Übernahme keinen neuen
+  Spiegel an (Stand 0, die Gegenseite liefert erneut), und kein neuer Inhalt wird begonnen; der
+  Hinweis entsteht zur Lesezeit in `repo::load_spiegel_stand`.
 - **Anhänge:** Inhalte reisen zuerst nur mit Größe und Prüfsumme. Ein Abruf am Spiegel antwortet
   409 „Der Anhang wird von der führenden Instanz geholt.“, fordert an und weckt. Die Stücke à
   256 KiB kommen mit der nächsten Nachricht des Führers (liefert die meldende Seite, in weiteren
@@ -791,17 +807,24 @@ sequenceDiagram
   participant UI as Meldungseingang
   F->>PA: POST /api/v1/report-suggestions (signiert)
   PA->>PA: Einsatz allein aus der Freigabe, sonst 409 incident_not_released
-  PA->>M: Vorschlag ablegen (meldung_vorschlag), Live meldung
-  M-->>UI: Abschnitt Vorschläge, Modulzähler
+  PA->>PA: Wiederholung? sonst Deckel je Zugang, sonst 429 rate_limited
+  PA->>M: Vorschlag ablegen (meldung_vorschlag), Live meldung_vorschlag (gebündelt)
+  M-->>UI: Abschnitt Vorschläge (höchstens 200, Rest und Zahl je Zugang), Modulzähler
   UI->>M: accept (Schreibrecht für Meldungen): Meldung, Text wird geleert
 ```
 
 - Dieselbe `external_id` am selben Zugang ergibt 200 mit dem bestehenden Vorschlag, sonst 201.
   Der Einsatz kommt allein aus `public_api::freigabe`; führt die Instanz ihn nicht
   (`einsatz_spiegel`), antwortet die Route mit 409 `fuehrung_elsewhere`.
-- Ein offener Vorschlag gilt nach 12 Stunden, mit dem Ende des Einsatzes und mit dem Verlust der
-  Führung als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen. Gelöscht
-  wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
+- Ein offener Vorschlag gilt nach 12 Stunden, mit dem Ende des Einsatzes, mit dem Verlust der
+  Führung und sobald sein Zugang den Einsatz nicht mehr freigegeben hat oder widerrufen bzw.
+  abgelaufen ist als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen.
+  Gelöscht wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
+- Deckel je Zugang (LLH-2180, [ADR-0118](entscheidungen/ADR-0118-meldungsvorschlaege-eines-maschinenzugangs-sind-je-zugang-gedeckelt-und-verfallen-mit-seiner-freigabe.md)):
+  200 offene am Einsatz und 1 000 neue in 24 Stunden, darüber 429 mit `Retry-After` 300 bzw.
+  3600; eine Wiederholung bleibt 200. Neue Vorschläge melden `meldung_vorschlag` je Einsatz
+  höchstens einmal sofort und einmal am Ende von 5 Sekunden (`LiveHub::publiziere_meldung_vorschlag`).
+  `POST …/report-suggestions/discard` verwirft alle offenen eines Zugangs.
 - Die Übernahme legt die Meldung mit der Herkunft `maschinen_herkunft` an und schreibt den
   ETB-Eintrag nur, wo die Regel „Auto-ETB“ des Einsatzes es verlangt. Einen Sofortalarm gibt es
   für einen Vorschlag nicht.

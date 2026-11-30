@@ -10,7 +10,7 @@ use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::live::LiveEvent;
-use crate::routes::support::{hoechstens, pflicht, pflicht_max};
+use crate::routes::support::{hoechstens, optional_max, pflicht_max};
 // Vokabular modulübergreifend über das Kommunikations-Fundament referenziert
 // (LFH-84) statt direkt aus `etb` — Single Source of Truth bleibt `etb`.
 use crate::kommunikation::EtbTyp;
@@ -71,19 +71,21 @@ pub async fn kanal_anlegen(
     JsonBody(req): JsonBody<NeuerKanal>,
 ) -> Result<(StatusCode, Json<ChatKanalAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
-    let name = pflicht(&req.name, "Kanalname")?;
-    let beschreibung = req
-        .beschreibung
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
+    // Grenzen nach `src/AGENTS.md`, „Eingabegrenzen“ (LLH-2195): beide gehen mit jeder Kanalliste
+    // an alle Chat-Leser.
+    let name = pflicht_max(&req.name, "Kanalname", crate::chat::KANAL_NAME_MAX)?;
+    let beschreibung = optional_max(
+        req.beschreibung,
+        "Kanalbeschreibung",
+        crate::chat::KANAL_BESCHREIBUNG_MAX,
+    )?;
 
     let kanal = repo::kanal_anlegen(
         &state.pool,
         einsatz_id,
         ctx.benutzer.id,
         &name,
-        beschreibung,
+        beschreibung.as_deref(),
     )
     .await?;
     sse_chat(&state, einsatz_id, kanal_ids(einsatz_id, kanal.id));
@@ -200,6 +202,13 @@ pub async fn nachricht_erfassen(
     let mut anhang_ids = req.anhang_ids;
     anhang_ids.sort_unstable();
     anhang_ids.dedup();
+    // Die Grenze des ETB-Eintrags (LLH-2195): eine Nachricht soll sich ganz heraufstufen lassen.
+    if anhang_ids.len() > crate::routes::etb::MAX_ANHAENGE_JE_EINTRAG {
+        return Err(AppError::Validation(format!(
+            "Höchstens {} Anhänge je Nachricht",
+            crate::routes::etb::MAX_ANHAENGE_JE_EINTRAG
+        )));
+    }
     let erwaehnungen =
         erwaehnung::pruefen_fuer_einsatz(&state.pool, einsatz_id, &req.erwaehnungen).await?;
 
@@ -290,7 +299,8 @@ pub struct BezugBody {
 
 /// PUT /api/incidents/{id}/chat/messages/{mid}/reference — polymorphen Sachbezug
 /// setzen/ändern. Schreibrecht + aktiv (nicht nur Autor, anders als Bearbeiten);
-/// der Typ ist server-validiert, das Ziel muss zum Einsatz gehören (im Repo geprüft).
+/// der Typ ist server-validiert, das Ziel muss zum Einsatz gehören (im Repo geprüft), und wer
+/// den Bezug setzt, braucht die Lesefreigabe des Zielmoduls (403 vor 400).
 pub async fn bezug_setzen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Chat>,
@@ -304,6 +314,10 @@ pub async fn bezug_setzen(
 
     let typ = BezugTyp::parse(&req.typ)
         .ok_or_else(|| AppError::Validation("Ungültiger Bezug-Typ".into()))?;
+    // Lesefreigabe des Zielmoduls vor der Existenzprüfung (LLH-2195, GER-07): sonst zählte, wer
+    // das Modul nicht sehen darf, über 200 und 400 dessen Objekte ab.
+    ctx.fordere_modul_zugriff(&state.pool, typ.modul_key())
+        .await?;
     let nachricht =
         repo::bezug_setzen(&state.pool, einsatz_id, nachricht_id, typ, req.ziel_id).await?;
     sse_chat(&state, einsatz_id, nachricht_ids(&nachricht));

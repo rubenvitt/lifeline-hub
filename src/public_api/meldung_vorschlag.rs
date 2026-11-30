@@ -13,7 +13,8 @@ use utoipa::ToSchema;
 use super::machine::MachineClient;
 use super::{ApiError, ErrorCode};
 use crate::app::AppState;
-use crate::meldung::vorschlag::{self, Herkunft, NeuerVorschlag};
+use crate::log_drossel::SammelzeileJe;
+use crate::meldung::vorschlag::{self, Einreichung, Herkunft, NeuerVorschlag};
 
 const EXTERNAL_ID_MAX: usize = 128;
 const ADAPTER_MAX: usize = 32;
@@ -209,7 +210,7 @@ fn pruefen(body: &[u8]) -> Result<Geprueft, ApiError> {
         (status = 409, description = "`incident_not_released`: für den Zugang ist kein Einsatz freigegeben, oder das Modul Meldungen ist im freigegebenen Einsatz ausgeblendet (die Brücke puffert und versucht es später); `fuehrung_elsewhere`: eine andere Instanz führt den freigegebenen Einsatz", body = super::ApiErrorBody),
         (status = 413, description = "Der Body ist größer als 64 KiB", body = super::ApiErrorBody),
         (status = 422, description = "Ein Feld fehlt oder ist ungültig: leerer oder zu langer `text`, fehlende `external_id`, `source.adapter` außerhalb von `[a-z0-9_-]{1,32}`, fehlende `source.sender_id` oder `source.signed`, `sent_at` nicht lesbar oder außerhalb der Jahre 2000 bis 2100, Steuerzeichen in `external_id`, `source.sender_id` oder `source.sender_name` (Kennungen werden getrimmt)", body = super::ApiErrorBody),
-        (status = 429, description = "Gedrosselt; `Retry-After` nennt die Wartezeit", body = super::ApiErrorBody),
+        (status = 429, description = "`rate_limited`, `Retry-After` nennt die Wartezeit: gedrosselt (60 am Stück, eine je Sekunde nach); oder der Zugang hält im Einsatz schon 200 offene Vorschläge (`Retry-After: 300`); oder er hat in 24 Stunden 1 000 neue abgelegt (`Retry-After: 3600`). Eine Wiederholung einer schon angekommenen `external_id` ist davon nicht betroffen und antwortet 200", body = super::ApiErrorBody),
         (status = "default", description = "Fehler mit stabilem `code`", body = super::ApiErrorBody),
     ),
 )]
@@ -221,7 +222,7 @@ pub async fn einreichen(
     let jetzt = crate::zeit::jetzt();
     let zugang_id = client.zugang.id.clone();
     let org_id = client.zugang.org_id;
-    let (v, neu) = crate::write_retry!(&state.pool, |conn| {
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
         let Some(einsatz_id) =
             super::freigabe::freigegebener_einsatz_tx(&mut *conn, &zugang_id).await?
         else {
@@ -280,11 +281,55 @@ pub async fn einreichen(
         let ergebnis = vorschlag::einreichen_tx(&mut *conn, &eingabe, &jetzt).await?;
         Ok(Ok(ergebnis))
     })??;
+    let (v, neu) = match ergebnis {
+        Einreichung::Neu(v) => (v, true),
+        Einreichung::Wiederholung(v) => (v, false),
+        Einreichung::Tagesgrenze => {
+            // An der Grenze löst jede Anfrage diese Stelle aus: Sammelzeile je Zugang.
+            static TAG: SammelzeileJe = SammelzeileJe::neu();
+            if let Some(f) = TAG.zaehlen(&zugang_id) {
+                tracing::warn!(
+                    zugang = %zugang_id,
+                    grenze = vorschlag::NEUE_JE_TAG,
+                    anzahl = f.anzahl,
+                    seit_s = f.seit_s,
+                    "Maschinenzugang hat die Tagesgrenze der Meldungsvorschläge erreicht, Sammelzeile"
+                );
+            }
+            return Err(ApiError {
+                message: format!(
+                    "Dieser Zugang hat in 24 Stunden {} Vorschläge abgelegt.",
+                    vorschlag::NEUE_JE_TAG
+                ),
+                ..ApiError::rate_limited(3600)
+            });
+        }
+        Einreichung::ZuVieleOffene => {
+            static OFFEN: SammelzeileJe = SammelzeileJe::neu();
+            if let Some(f) = OFFEN.zaehlen(&zugang_id) {
+                tracing::warn!(
+                    zugang = %zugang_id,
+                    grenze = vorschlag::OFFENE_JE_ZUGANG,
+                    anzahl = f.anzahl,
+                    seit_s = f.seit_s,
+                    "Maschinenzugang hält die Höchstzahl offener Meldungsvorschläge, Sammelzeile"
+                );
+            }
+            return Err(ApiError {
+                message: format!(
+                    "Dieser Zugang hat im Einsatz schon {} offene Vorschläge; erst wenn die \
+                     Einsatzleitung welche übernimmt oder verwirft oder sie ablaufen, geht es \
+                     weiter.",
+                    vorschlag::OFFENE_JE_ZUGANG
+                ),
+                ..ApiError::rate_limited(300)
+            });
+        }
+    };
     if neu {
-        // Nach dem Commit; ein Fehler beim Verteilen wirkt nicht auf die Antwort.
-        state
-            .live
-            .publiziere_einsatz(v.einsatz_id, crate::live::LiveEvent::Meldung);
+        // Nach dem Commit, gebündelt je Einsatz (LLH-2180); ein Fehler beim Verteilen wirkt nicht
+        // auf die Antwort.
+        state.live.publiziere_meldung_vorschlag(v.einsatz_id);
     }
     let antwort = ReportSuggestionResponse {
         id: v.id,

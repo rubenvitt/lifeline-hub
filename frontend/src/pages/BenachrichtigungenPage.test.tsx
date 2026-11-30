@@ -97,7 +97,7 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     zeige();
     const hinweise = await screen.findByRole('region', { name: 'Hinweise' });
     const alle = await within(hinweise).findAllByRole('switch');
-    expect(alle).toHaveLength(23);
+    expect(alle).toHaveLength(24);
     for (const s of alle) expect(s).toBeChecked();
     expect(within(hinweise).getByRole('switch', { name: 'Neuer Auftrag' })).toBeInTheDocument();
     // Ein Helfer lehnt einen Auftrag ab (LLH-2154).
@@ -108,6 +108,10 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     ).toBeInTheDocument();
     expect(within(hinweise).getByRole('switch', { name: 'Ablösende Einheit' })).toBeInTheDocument();
     expect(within(hinweise).getByRole('switch', { name: 'Neuer Einsatz' })).toBeInTheDocument();
+    // Speicherhinweis je Einsatz (LLH-2188) ist abschaltbar.
+    expect(
+      within(hinweise).getByRole('switch', { name: 'Viel Speicher belegt' }),
+    ).toBeInTheDocument();
     expect(
       within(hinweise).getByRole('switch', { name: 'Führung übernommen' }),
     ).toBeInTheDocument();
@@ -139,7 +143,7 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     ]) {
       expect(await within(hinweise).findByRole('switch', { name })).toBeChecked();
     }
-    expect(within(hinweise).getAllByRole('switch')).toHaveLength(26);
+    expect(within(hinweise).getAllByRole('switch')).toHaveLength(27);
   });
 
   it('zeigt die gespeicherten abgeschalteten Arten aus', async () => {

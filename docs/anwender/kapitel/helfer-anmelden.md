@@ -51,7 +51,9 @@ Für die Einsatzleitung:
    zuordnen oder „Ohne Person“ lassen. Wünscht der Helfer es, steht dort „Die Kraft möchte als
    Person geortet werden.“
 5. „Bestätigen“ wählen. Meldet die Maske, das Ziel habe schon ein Ortungsgerät, „Ersetzen“ oder
-   „Nur Person orten“ wählen.
+   „Nur Person orten“ wählen. Hat der Helfer sein Ziel geändert, während die Maske offen war,
+   bestätigt sie nicht: sie zeigt das neue Ziel („hat das Ziel geändert: jetzt …“), und erst ein
+   erneutes „Bestätigen“ gilt.
 6. Statt zu bestätigen „Ablehnen“ wählen: der Helfer ist abgelehnt und verliert die Anmeldung.
 
 ### Helfer ändern, verlängern und entfernen
@@ -155,7 +157,9 @@ gesperrt. Eine Vorlage für die Datenschutz-Folgenabschätzung liegt im Reposito
 
 ### Fristen
 
-- Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden.
+- Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden, und endet mit dem
+  Abschluss des Einsatzes. Wird er wieder geöffnet, bleibt sie beendet; der alte QR-Code nimmt
+  nichts mehr an, die Einsatzleitung legt eine neue Einladung an.
 - Eine Anmeldung, die niemand bestätigt, verfällt nach **2 Stunden**.
 - Eine bestätigte Kopplung gilt bis zum Einsatzende, höchstens **72 Stunden** ab der Bestätigung;
   30 Minuten vor dem Ablauf warnt die App.
