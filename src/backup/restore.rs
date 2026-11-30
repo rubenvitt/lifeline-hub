@@ -29,6 +29,14 @@ async fn ist_gueltige_sicherung(quelle: &Path) -> Result<bool, AppError> {
 }
 
 /// Pfad einer SQLite-Nebendatei (`-wal`, `-shm`) zur Datenbank `db`.
+/// Kopiert `quelle` nach `ziel` (darf nicht existieren), mit 0600 und festgeschrieben.
+fn kopiere_nur_fuer_den_besitzer(quelle: &Path, ziel: &Path) -> std::io::Result<()> {
+    let mut von = std::fs::File::open(quelle)?;
+    let mut nach = crate::owner_only::open_new(ziel)?;
+    std::io::copy(&mut von, &mut nach)?;
+    nach.sync_all()
+}
+
 fn nebendatei(db: &Path, endung: &str) -> std::path::PathBuf {
     let mut p = db.as_os_str().to_owned();
     p.push(endung);
@@ -102,12 +110,10 @@ pub async fn restore_aus_datei_mit(
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        let verzeichnis = tempfile::Builder::new()
-            .prefix(ENTSCHLUESSELT_PRAEFIX)
-            .tempdir_in(basis)
+        let verzeichnis = crate::owner_only::tempdir_in(basis, ENTSCHLUESSELT_PRAEFIX)
             .map_err(|e| AppError::Internal(format!("Entschlüsseln nicht möglich: {e}")))?;
         let klartext = verzeichnis.path().join("sicherung.sqlite");
-        let datei = std::fs::File::create_new(&klartext)
+        let datei = crate::owner_only::open_new(&klartext)
             .map_err(|e| AppError::Internal(format!("Entschlüsseln nicht möglich: {e}")))?;
         schluessel
             .entschluessele_datei(quelle, datei)?
@@ -153,12 +159,15 @@ pub async fn restore_aus_datei_mit(
 
     // Atomar einhängen: vollständig neben das Ziel kopieren, dann umbenennen. `rename` ist im
     // selben Dateisystem atomar; ein Abbruch beim Kopieren lässt die alte Datenbank unversehrt.
-    // Der entschlüsselte Klartext liegt schon neben dem Ziel und wird direkt umbenannt.
+    // Der entschlüsselte Klartext liegt schon neben dem Ziel und wird direkt umbenannt. Die Kopie
+    // entsteht mit 0600 statt mit den Rechten der Quelle, die `std::fs::copy` übernähme (LLH-2189).
     let tmp = nebendatei(ziel, ".restore-tmp");
+    // Rest eines abgebrochenen Restores; `open_new` legt nur neu an.
+    let _ = std::fs::remove_file(&tmp);
     if verschluesselt {
         std::fs::rename(quelle, &tmp)
     } else {
-        std::fs::copy(quelle, &tmp).map(|_| ())
+        kopiere_nur_fuer_den_besitzer(quelle, &tmp)
     }
     .map_err(|e| AppError::Internal(format!("Kopieren der Sicherung fehlgeschlagen: {e}")))?;
     if let Err(e) = std::fs::rename(&tmp, ziel) {
@@ -401,5 +410,27 @@ mod tests {
             !ziel.exists(),
             "Ziel darf bei ungültiger Quelle nicht entstehen"
         );
+    }
+
+    /// LLH-2189 (Review B2): `std::fs::copy` übernähme die Rechte der Quelle, und eine
+    /// heruntergeladene Sicherung liegt meist mit 0644 da. Die eingespielte Datenbank liest
+    /// trotzdem nur das Konto des Servers.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn eingespielte_datenbank_ist_nur_fuer_den_besitzer_lesbar() {
+        use std::os::unix::fs::PermissionsExt;
+        let quell_pool = crate::db::test_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        let sicherung = dir.path().join("sicherung.sqlite");
+        crate::backup::vacuum_into(&quell_pool, &sicherung)
+            .await
+            .unwrap();
+        std::fs::set_permissions(&sicherung, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let ziel = dir.path().join("wiederhergestellt.db");
+        restore_aus_datei(&sicherung, &ziel, false).await.unwrap();
+
+        let modus = std::fs::metadata(&ziel).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modus, 0o600);
     }
 }

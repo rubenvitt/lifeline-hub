@@ -172,6 +172,46 @@ async fn einladung_endet_mit_dem_einsatz() {
     ));
 }
 
+/// LLH-2197 (GER-04): Abschluss und Wiederöffnen beleben eine alte Einladung nicht; der alte QR
+/// nimmt danach nichts an, eine neue Einladung gilt.
+#[tokio::test]
+async fn einladung_bleibt_nach_dem_wiederoeffnen_beendet() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    ortung_einschalten(&app, &admin).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = einladen(&app, &admin, einsatz, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let alt = v["code"].as_str().unwrap().to_string();
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/reopen"),
+        &admin,
+        Some(&json!({ "grund": "Versehen" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    assert!(matches!(
+        einloesen(&pool, &alt).await,
+        Err(AppError::Unauthorized)
+    ));
+    let (s, v) = einladen(&app, &admin, einsatz, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(einloesen(&pool, v["code"].as_str().unwrap()).await.is_ok());
+}
+
 #[tokio::test]
 async fn ohne_ortung_der_org_keine_einladung() {
     let (app, pool) = setup_mit_pool().await;

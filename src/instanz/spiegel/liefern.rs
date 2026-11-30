@@ -4,6 +4,7 @@
 //! Inhalte auf Abruf gehen nur als Größe und Prüfsumme hinaus (D8).
 
 use super::abbildung;
+use super::art;
 use super::katalog;
 use super::paket::{BlobAngabe, EinsatzLieferung, KontoAngabe, Zeile, ABHAENGIGE_MAX, ZEILE_MAX};
 use super::schema::{self, Schema, Tabelle, Ziel, SKIZZE_ELEMENTE};
@@ -124,29 +125,51 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `SELECT json_object(…) FROM <t> WHERE <schlüssel> = ?` über die gelieferten Spalten.
+/// `<schlüssel> = ? AND <einsatz> = ?`: die Zeile mit diesem Schlüssel, nur in diesem Einsatz.
+/// Das Log eines Einsatzes behält eine Löschung unter der alten ID; vergibt SQLite sie in einem
+/// anderen Einsatz neu, ist diese Zeile für ihn gelöscht (LLH-2179). Eine Katalogzeile
+/// (`einsatz_id IS NULL`, [`katalog`]) steht im Log jedes nutzenden Einsatzes und gilt für ihn,
+/// wenn sie zu seiner Org gehört.
+pub(super) fn zeile_im_einsatz(t: &Tabelle) -> String {
+    let einsatz = art::einsatz_ausdruck(t.scoping, t.name);
+    let schluessel = t.schluessel.gleich(t.name);
+    if katalog::ist_katalog_tabelle(t.name) {
+        format!(
+            "{schluessel} AND EXISTS (SELECT 1 FROM einsatz e WHERE e.id = ? AND ({einsatz} = e.id \
+             OR ({0}.einsatz_id IS NULL AND {0}.org_id = e.org_id)))",
+            t.name
+        )
+    } else {
+        format!("{schluessel} AND {einsatz} = ?")
+    }
+}
+
+/// `SELECT json_object(…) FROM <t> WHERE <schlüssel> = ? AND <einsatz> = ?` über die gelieferten
+/// Spalten.
 fn select_sql(t: &Tabelle) -> String {
     let teile: Vec<String> = t
         .spalten
         .iter()
-        .map(|s| format!("'{0}', \"{0}\"", s.name))
+        .map(|s| format!("'{}', {}", s.name, schema::angefuehrt(&s.name)))
         .collect();
     format!(
         "SELECT json_object({}) FROM {} WHERE {}",
         teile.join(", "),
         t.name,
-        t.schluessel.gleich(t.name)
+        zeile_im_einsatz(t)
     )
 }
 
-/// Lädt eine Zeile; `None`, wenn es sie nicht (mehr) gibt.
+/// Lädt eine Zeile des Einsatzes; `None`, wenn es sie dort nicht (mehr) gibt.
 pub(super) async fn load_zeile(
     conn: &mut SqliteConnection,
     t: &Tabelle,
+    einsatz_id: i64,
     schluessel: &str,
 ) -> Result<Option<(Map<String, Value>, Option<BlobAngabe>)>, AppError> {
     let text: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(select_sql(t)))
         .bind(schluessel)
+        .bind(einsatz_id)
         .fetch_optional(&mut *conn)
         .await?;
     let Some(text) = text else {
@@ -167,11 +190,13 @@ pub(super) async fn load_zeile(
         Some(spalte) => match daten.get("sha256").and_then(Value::as_str) {
             Some(sha256) if !sha256.is_empty() => {
                 let groesse: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                    "SELECT length(\"{spalte}\") FROM {} WHERE {}",
+                    "SELECT length({}) FROM {} WHERE {}",
+                    schema::angefuehrt(spalte),
                     t.name,
-                    t.schluessel.gleich(t.name)
+                    zeile_im_einsatz(t)
                 )))
                 .bind(schluessel)
+                .bind(einsatz_id)
                 .fetch_one(&mut *conn)
                 .await?;
                 groesse.map(|groesse| BlobAngabe {
@@ -181,11 +206,13 @@ pub(super) async fn load_zeile(
             }
             _ => {
                 let bytes: Option<Vec<u8>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                    "SELECT \"{spalte}\" FROM {} WHERE {}",
+                    "SELECT {} FROM {} WHERE {}",
+                    schema::angefuehrt(spalte),
                     t.name,
-                    t.schluessel.gleich(t.name)
+                    zeile_im_einsatz(t)
                 )))
                 .bind(schluessel)
+                .bind(einsatz_id)
                 .fetch_one(&mut *conn)
                 .await?;
                 bytes.map(|b| BlobAngabe {
@@ -388,7 +415,7 @@ pub async fn resend_mitarbeit(
     kopplung_id: i64,
 ) -> Result<(), AppError> {
     let tabelle = "einsatz_mitgliedschaft";
-    let Some(t) = schema::schema(conn).await?.tabelle(tabelle) else {
+    let Some(t) = schema::schema().await?.tabelle(tabelle) else {
         return Ok(());
     };
     let auswahl = format!(
@@ -431,7 +458,7 @@ async fn baue_zeile(
     schluessel: &str,
     stand: i64,
 ) -> Result<Zeile, AppError> {
-    let geladen = load_zeile(conn, t, schluessel).await?;
+    let geladen = load_zeile(conn, t, einsatz_id, schluessel).await?;
     let mut gegen = None;
     let mut katalogzeile = false;
     let mut ursprung = std::collections::BTreeMap::new();
@@ -553,7 +580,7 @@ pub async fn liefere_einsatz(
     if budget.zeilen == 0 || budget.bytes == 0 {
         return Ok(None);
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     // Liegt der genannte Stand über allem, was das Log dieses Einsatzes kennt, ist die führende
     // Seite aus einer Sicherung zurückgekehrt: ab 0 neu liefern, der Spiegel übernimmt den Stand.
     let hoechster: Option<i64> =

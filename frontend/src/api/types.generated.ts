@@ -5940,7 +5940,8 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description Alle Öffnungen der Seite über diesen Link.
+             * @description Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,
+             *     steht nur in der Sammelzeile und zählt hier nicht.
              */
             oeffnungen: number;
             /** @description Die jüngsten Öffnungen (höchstens [`PROTOKOLL_ANZEIGE_MAX`]). */
@@ -8471,7 +8472,7 @@ export interface components {
          * @description Warum ein Webhook ruht: sein Zugang darf gerade nicht beliefert werden.
          * @enum {string}
          */
-        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read";
+        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read" | "instanz_gekoppelt";
         /**
          * @description Sachgebiet der Führungsorganisation (FwDV 100 Anlage 2). Wire == `as_str()`.
          *

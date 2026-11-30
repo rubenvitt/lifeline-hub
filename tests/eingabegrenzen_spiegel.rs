@@ -39,6 +39,7 @@ fn backend() -> BTreeMap<&'static str, usize> {
         ),
         ("EVAKUIERUNG_BEZIRK_NOTIZ_MAX", betreuung::BEZIRK_NOTIZ_MAX),
         ("ETB_PARTEI_MAX", etb::PARTEI_MAX),
+        ("ETB_SUCHE_MAX", etb::SUCHE_MAX),
         ("AUFTRAG_TEXT_MAX", auftrag::AUFTRAG_TEXT_MAX),
         ("AUFTRAG_BEFEHLSFELD_MAX", auftrag::BEFEHLSFELD_MAX),
         ("AUFTRAG_EMPFAENGER_MAX", auftrag::EMPFAENGER_MAX),

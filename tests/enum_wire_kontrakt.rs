@@ -834,6 +834,7 @@ fn serde_wire_gleich_as_str() {
         ZugangWiderrufen => "zugang_widerrufen",
         ZugangAbgelaufen => "zugang_abgelaufen",
         OhneEventsRead => "ohne_events_read",
+        InstanzGekoppelt => "instanz_gekoppelt",
     });
     // Adapter (LLH-2017): `AdapterFehler` steht auch in `adapter.letzter_fehler_art`,
     // `adapter.angehalten_grund` und `adapter_versuch.fehler_art`.

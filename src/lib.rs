@@ -71,6 +71,7 @@ pub mod meldung;
 pub mod nachforderung;
 pub mod org;
 pub mod ortung;
+pub mod owner_only;
 pub mod pegel;
 pub mod person;
 pub mod personal;

@@ -430,6 +430,63 @@ async fn am_gekoppelten_elw_ist_einrichten_gesperrt() {
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
 }
 
+/// LLH-2185: Wird die Instanz nachträglich für die Org bei einem Hub gekoppelt, ruht ein schon
+/// eingerichteter Webhook (ADR-0113) und lässt sich entfernen; ändern bleibt gesperrt.
+#[tokio::test]
+async fn am_gekoppelten_elw_ruht_der_webhook_und_laesst_sich_entfernen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = anbindung(&app, &admin).await;
+    let (s, v) = einrichten(
+        &app,
+        &admin,
+        &id,
+        json!({ "url": "https://empfaenger.example/", "arten": ["einsatz.created"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sqlx::query("UPDATE maschinenzugang SET zustand = 'aktiv' WHERE id = ?")
+        .bind(&id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let kopplung: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
+         richtung, gegenueber_adresse, zustand) VALUES ('hub-1', 'X', 'Hub Kreis', 'meldet_sich', \
+         'https://hub.example', 'aktiv') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org (kopplung_id, org_id, fremde_org_kennung, fremde_org_name) \
+         VALUES (?, ?, 'hub-1/1', 'Kreis')",
+    )
+    .bind(kopplung)
+    .bind(org)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (s, v) = anfrage_json(&app, "GET", &format!("{LISTE}/{id}"), &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["webhook"]["zustand"], "ruht", "{v}");
+    assert_eq!(v["webhook"]["ruht_grund"], "instanz_gekoppelt", "{v}");
+
+    let (s, _) = patch(&app, &admin, &id, json!({ "arten": ["einsatz.updated"] })).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    let (s, _) = anfrage_json(&app, "DELETE", &pfad(&id), &admin, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        spur(&pool).await.pop().unwrap().0,
+        "maschinenzugang_webhook_entfernt"
+    );
+}
+
 #[tokio::test]
 async fn aendern_ohne_basis_schreibt_ohne_vergleich() {
     let (app, _pool) = setup_mit_pool().await;

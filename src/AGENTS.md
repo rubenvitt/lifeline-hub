@@ -711,7 +711,10 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   wie die Kennzahlen. Ohne `limit` bleibt die Vollliste (Druck, Bericht, Snapshot).
 - **Suche einer geblätterten Liste: `q` getrimmt, leer = keine Suche, über 200 Zeichen 400**,
   Muster nur aus `db::suche::like_muster`. Die Auftragsliste trägt sie wie die Schadenliste
-  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger).
+  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger). Das ETB trägt die
+  Grenze an Liste, `count` und `counts` (`etb::SUCHE_MAX`, LLH-2196); seine Volltextsuche nimmt
+  höchstens zehn Wörter und kappt den Rest still (`etb::repo::fts_query`), weil jedes
+  Präfix-Wort den Index aller Einsätze durchläuft.
 
 ## Backend — Benutzername und KDF (LFH-921, LFH-981)
 
@@ -764,8 +767,11 @@ Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
 - **Eine Route, die eine andere Instanz ruft, nimmt `instanz::extractor::GekoppelteInstanz`**
-  und antwortet über dessen `antwort` (signiert); nie `CurrentUser`, nie ein eigener
-  Token-Vergleich. Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401).
+  und antwortet über dessen `antwort` (signiert), auch mit einem Fehler: der Handler gibt sein
+  `Result` über `signiert` zurück (LLH-2182). Nie `CurrentUser`, nie ein eigener Token-Vergleich.
+  Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401); den signierten
+  Eingang schützt der eigene Fehlversuchszähler `rate_limit::instanz`, der Body wird erst nach
+  der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste

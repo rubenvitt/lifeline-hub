@@ -6,6 +6,7 @@ import {
   zahlAusSuche,
   type DatensatzKontext,
 } from './datensaetze';
+import { ETB_SUCHE_MAX } from '../api/eingabegrenzen';
 import { filtereBefehle, ordneTreffer, praefixStufe, type Treffer } from './fuzzy';
 import type { Befehl, DatensatzQuelle, PaletteModus } from './typen';
 import type {
@@ -1027,6 +1028,22 @@ describe('etbVolltextMoeglich', () => {
 
   /** Die Gegenhälfte, inklusive der gemischten Eingabe: EIN brauchbares Token genügt. */
   it.each(['brand', '42', '?? brand', 'B-2', 'öl'])('bejaht %s', (e) => {
+    expect(etbVolltextMoeglich(e)).toBe(true);
+  });
+
+  /**
+   * Über `ETB_SUCHE_MAX` antwortet der Server mit 400 (LLH-2196): die Palette fragt dann nicht.
+   * Gezählt wird wie beim Server in Zeichen nach dem Trimmen, nicht in UTF-16-Einheiten.
+   */
+  it('verneint eine Suche über ETB_SUCHE_MAX Zeichen', () => {
+    expect(etbVolltextMoeglich('a'.repeat(ETB_SUCHE_MAX + 1))).toBe(false);
+  });
+
+  it.each([
+    ['ASCII', 'a'.repeat(ETB_SUCHE_MAX)],
+    ['Umlaute', 'ä'.repeat(ETB_SUCHE_MAX)],
+    ['Leerraum außen', ` ${'a'.repeat(ETB_SUCHE_MAX)} `],
+  ])('bejaht genau ETB_SUCHE_MAX Zeichen (%s)', (_, e) => {
     expect(etbVolltextMoeglich(e)).toBe(true);
   });
 });

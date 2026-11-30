@@ -37,12 +37,18 @@ pub struct LoginRequest {
 /// Login da. Widerruf bleibt serverseitig (Abmelden, Konto sperren, Passwortwechsel löschen die
 /// Sitzung); ein übrig gebliebenes Cookie läuft dann in 401.
 pub(crate) fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
+    session_cookie_fuer(token, secure, time::Duration::days(session::SITZUNG_TAGE))
+}
+
+/// Wie [`session_cookie`], aber mit der Restlaufzeit einer Sitzung, die nicht [`session::SITZUNG_TAGE`]
+/// lebt (Anmeldung im Systembrowser, LLH-2176): das Cookie lebt nie länger als die Sitzung.
+fn session_cookie_fuer(token: String, secure: bool, max_age: time::Duration) -> Cookie<'static> {
     Cookie::build((SESSION_COOKIE, token))
         .http_only(true)
         .same_site(SameSite::Lax)
         .secure(secure)
         .path("/")
-        .max_age(time::Duration::days(session::SITZUNG_TAGE))
+        .max_age(max_age)
         .build()
 }
 
@@ -1072,6 +1078,13 @@ fn oidc_fehler_redirect() -> Redirect {
     Redirect::to("/login?fehler=oidc")
 }
 
+/// Redirect für ein bekanntes, inaktives SSO-Konto (LLH-2177): neu angelegt und noch nicht
+/// freigeschaltet, oder später deaktiviert. Die Person hat sich beim IdP ausgewiesen; die
+/// Anmeldeseite sagt ihr, dass ein Admin das Konto freischalten muss.
+fn oidc_freischaltung_redirect() -> Redirect {
+    Redirect::to("/login?fehler=oidc-freischaltung")
+}
+
 /// GET /api/auth/oidc/callback — Token-Tausch, `id_token`-Validierung, JIT-Provisioning,
 /// Session. **Security-kritisch**, die Reihenfolge ist bewusst:
 ///
@@ -1086,15 +1099,16 @@ fn oidc_fehler_redirect() -> Redirect {
 /// 5. Token-Tausch.
 /// 6. `id_token`-Validierung (Signatur/JWKS, `nonce`, `iss`, `aud`, `exp`).
 /// 7. JIT-Provisioning (Match nur über `(issuer, sub)`).
-/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein deaktiviertes Konto wird HIER
-///    abgewiesen.
+/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein inaktives Konto wird HIER
+///    abgewiesen. Neue SSO-Konten sind inaktiv, bis ein Admin sie freischaltet (LLH-2177); sie
+///    und deaktivierte Konten bekommen [`oidc_freischaltung_redirect`].
 /// 9. Session, Cookie, Redirect auf den bereits geprüften `ziel_pfad`.
 ///
 /// Der Erfolg und jede Abweisung eines Anmeldeversuchs hinterlassen genau einen Eintrag im
 /// Auth-Audit ([`audit_anmeldung`], LFH-792); eine Abweisung ohne laufende Zeremonie, ein
 /// abgeschalteter Provider und Serverfehler keinen.
 ///
-/// Jeder Fehler ab Schritt 2 endet im selben generischen Redirect; nur Datenbankfehler
+/// Jeder Fehler ab Schritt 2 außer Punkt 8 endet im selben generischen Redirect; nur Datenbankfehler
 /// propagieren als `AppError` (generisches 500, ohne IdP-Details).
 pub async fn oidc_callback(
     State(state): State<AppState>,
@@ -1136,6 +1150,12 @@ pub async fn oidc_callback(
             let jar = jar.add(session_cookie(token, secure));
             Ok((jar, Redirect::to(&ziel_pfad)))
         }
+        // Nur Punkt 8 weist ein Konto ab, das der Server selbst festgestellt hat.
+        Err(Abgewiesen {
+            fehler: AppError::Unauthorized,
+            benutzer: Some(_),
+            ..
+        }) => Ok((jar, oidc_freischaltung_redirect())),
         Err(Abgewiesen {
             fehler: AppError::Unauthorized,
             ..
@@ -2152,10 +2172,17 @@ pub struct AppCodeEinloesen {
 ///
 /// Ein neuer Code macht den offenen Code derselben Person ungültig; sind schon
 /// `huelle::state::OBERGRENZE` Codes anderer Personen offen, 429 (LFH-919).
+///
+/// Der Code merkt sich die ausstellende Sitzung (LLH-2176): Die eingelöste endet mit ihr. Ohne
+/// eigene Sitzung (etwa ein Antrag eines Spiegels) 401.
 pub async fn app_code_ausstellen(
     CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
     JsonBody(req): JsonBody<AppCodeAnfrage>,
 ) -> Result<Json<AppCode>, AppError> {
+    let Some(SitzungKennung(sitzung_kennung)) = sitzung else {
+        return Err(AppError::Unauthorized);
+    };
     if !crate::auth::huelle::pkce::challenge_gueltig(&req.challenge) {
         return Err(AppError::Validation(
             "challenge muss aus 43 base64url-Zeichen bestehen".to_string(),
@@ -2167,6 +2194,7 @@ pub async fn app_code_ausstellen(
         crate::auth::huelle::state::CodeEintrag {
             benutzer_id: benutzer.id,
             challenge: req.challenge,
+            sitzung_kennung,
         },
     )
     .map_err(|_| {
@@ -2180,7 +2208,9 @@ pub async fn app_code_ausstellen(
 /// anfragenden Cookie-Speicher (Webview der Hülle) eine eigene Sitzung an (LFH-818).
 ///
 /// Reihenfolge: Form (400) → Sperre der Adresse (429) → Code entnehmen (damit verbraucht, gleich
-/// wie es ausgeht) → `verifier` und aktives Konto. Jedes Scheitern danach ist einheitlich 401,
+/// wie es ausgeht) → `verifier`, aktives Konto und lebende ausstellende Sitzung. Die neue Sitzung
+/// endet mit der ausstellenden, damit eine Kette aus Codes keine Anmeldung verlängert (LLH-2176).
+/// Jedes Scheitern danach ist einheitlich 401,
 /// damit die Antwort keinen Grund verrät (unbekannt, abgelaufen, verbraucht, falsch gebunden,
 /// deaktiviert); Herleitung: `openspec/changes/archive/2026-09-30-lfh-818-anmeldung-im-systembrowser/design.md`,
 /// Entscheidung 5.
@@ -2212,19 +2242,25 @@ pub async fn app_code_einloesen(
     let gebunden = eintrag
         .as_ref()
         .filter(|e| pkce::passt(&req.verifier, &e.challenge));
-    let benutzer = match gebunden {
+    let angemeldet = match gebunden {
         Some(e) => {
-            sqlx::query_as::<_, Benutzer>(
+            let benutzer = sqlx::query_as::<_, Benutzer>(
                 "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
              org_rolle, aktiv, erstellt_at FROM benutzer WHERE id = ? AND aktiv = 1",
             )
             .bind(e.benutzer_id)
             .fetch_optional(&state.pool)
-            .await?
+            .await?;
+            match benutzer {
+                Some(b) => session::ende_lebender_sitzung(&state.pool, b.id, &e.sitzung_kennung)
+                    .await?
+                    .map(|ende| (b, ende)),
+                None => None,
+            }
         }
         None => None,
     };
-    let Some(benutzer) = benutzer else {
+    let Some((benutzer, ende)) = angemeldet else {
         if let Some(ip) = peer_ip {
             // Ziel unbekannt: diesen Versuch räumt kein Erfolg, er läuft nur aus.
             crate::auth::rate_limit::fehlversuch(ip, None);
@@ -2252,14 +2288,19 @@ pub async fn app_code_einloesen(
         let beendet = session::loeschen(&state.pool, alt.value()).await?;
         state.live.melde_sitzung_ende(beendet);
     }
-    let token = session::anlegen(
+    let token = session::anlegen_bis(
         &state.pool,
         benutzer.id,
         geraet.as_deref(),
         Anmeldeweg::Systembrowser,
+        &ende.expires_at,
     )
     .await?;
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = jar.add(session_cookie_fuer(
+        token,
+        secure,
+        time::Duration::seconds(ende.rest_sekunden),
+    ));
     tracing::info!(
         benutzer_id = benutzer.id,
         benutzername = %crate::auth::benutzername::fuer_protokoll(&benutzer.benutzername),

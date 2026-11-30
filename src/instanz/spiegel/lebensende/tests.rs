@@ -449,6 +449,80 @@ async fn geloescht_merkt_nur_spiegel_dieser_kopplung_vor() {
     assert_eq!(vermerkt, vec!["gegen/7"]);
 }
 
+/// LLH-2182, INST-04: Nach dem Widerruf bleibt ein Spiegel lesbar (D14), aber der frühere Führer
+/// kann ihn nicht mehr zum Abräumen vormerken lassen: weder über einen beendeten Spiegel noch über
+/// eine widerrufene Zuordnung.
+#[tokio::test]
+async fn geloescht_raeumt_nach_dem_widerruf_nichts_ab() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    let k = kopplung(&pool, "meldet_sich").await;
+    let ende = |k: &str| Lebensende {
+        kennung: k.into(),
+        art: LEBENSENDE_GELOESCHT.into(),
+        stand: 0,
+        kategorien: vec![],
+    };
+    let beendet = spiegel(&pool, leit, "gegen/7", 2).await;
+    unter_merker(
+        &pool,
+        "UPDATE einsatz_spiegel SET beendet_at = '2026-11-22 00:00:00' WHERE einsatz_id = ?",
+        &[&beendet.to_string()],
+    )
+    .await;
+    assert!(
+        spiegel_uebernehmen(&pool, &k, &[ende("gegen/7")])
+            .await
+            .is_empty(),
+        "beendeter Spiegel"
+    );
+
+    spiegel(&pool, leit, "gegen/8", 2).await;
+    sqlx::query("UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-22 00:00:00'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        spiegel_uebernehmen(&pool, &k, &[ende("gegen/8")])
+            .await
+            .is_empty(),
+        "widerrufene Zuordnung"
+    );
+    let vorgemerkt: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_abraeumen")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(vorgemerkt, 0);
+}
+
+/// LLH-2182, INST-04: Auch zur Verwahrung nimmt die erreichte Seite einen Spiegel einer
+/// widerrufenen Zuordnung nicht mehr an; die Quittung sagt warum.
+#[tokio::test]
+async fn verwahrung_nach_dem_widerruf_wartet() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    let k = kopplung(&pool, "wird_gemeldet").await;
+    let id = spiegel(&pool, leit, "gegen/5", 3).await;
+    sqlx::query("UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-22 00:00:00'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (q, umgewandelt) = annehmen(&pool, &k, &verwahrt("gegen/5", 3, vec![]))
+        .await
+        .unwrap();
+    assert_eq!(
+        (q.ergebnis.as_str(), q.grund.as_deref()),
+        (VERWAHRUNG_WARTET, Some("Zuordnung widerrufen"))
+    );
+    assert_eq!(umgewandelt, None);
+    let spiegel_ist: bool = sqlx::query_scalar("SELECT spiegel FROM einsatz WHERE id = ?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(spiegel_ist);
+}
+
 // ── Spiegel enden nur auf Meldung ihres Führers (LLH-1852, D2) ──────────────────────────────
 
 /// Schalter direkt setzen: `save_schalter` legte Akten an und richtete die Spiegel aus.
