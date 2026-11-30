@@ -5,7 +5,7 @@
 //! (status)“. [`JsonBody`] delegiert deshalb an `axum::Json` und ersetzt nur die Rejection.
 
 use axum::extract::rejection::{JsonRejection, PathRejection};
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, OptionalFromRequest, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use ipnet::IpNet;
@@ -209,10 +209,35 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        match axum::Json::<T>::from_request(req, state).await {
+        match <axum::Json<T> as FromRequest<S>>::from_request(req, state).await {
             Ok(axum::Json(wert)) => Ok(JsonBody(wert)),
             Err(rejection) => Err(rejection_zu_app_error(rejection)),
         }
+    }
+}
+
+/// Optionaler Body (`Option<JsonBody<T>>`): ein leerer Body ist `None`, jeder andere wird wie bei
+/// [`JsonBody`] gelesen. Für Routen, die ohne Angaben aufrufbar bleiben (LLH-2174).
+impl<T, S> OptionalFromRequest<S> for JsonBody<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Option<Self>, Self::Rejection> {
+        let (parts, body) = req.into_parts();
+        let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+            Ok(bytes) => bytes,
+            Err(_) => return Err(AppError::PayloadTooLarge("Anfrage ist zu groß.".into())),
+        };
+        if bytes.is_empty() {
+            return Ok(None);
+        }
+        let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+        <JsonBody<T> as FromRequest<S>>::from_request(req, state)
+            .await
+            .map(Some)
     }
 }
 

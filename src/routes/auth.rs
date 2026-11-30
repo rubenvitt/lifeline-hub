@@ -1259,6 +1259,19 @@ async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
         .any(|p| p.id == crate::auth::provider::ID_WEBAUTHN && p.aktiviert))
 }
 
+/// `grund` des 422, wenn die Sitzung für das Anlegen eines Passkeys nicht bestätigt ist
+/// (LLH-2174); das Frontend öffnet daraufhin den Bestätigungsdialog.
+pub const GRUND_BESTAETIGUNG_NOETIG: &str = "bestaetigung_noetig";
+
+/// Längste Bezeichnung eines Passkeys in Zeichen.
+const PASSKEY_LABEL_MAX: usize = 80;
+
+/// Body von `POST /api/auth/webauthn/register/start`; fehlt er, bleibt die Bezeichnung leer.
+#[derive(Debug, Default, Deserialize)]
+pub struct RegisterStartRequest {
+    pub label: Option<String>,
+}
+
 /// POST /api/auth/webauthn/register/start — beginnt eine Passkey-Registrierung für den
 /// angemeldeten Nutzer; 404, wenn `webauthn` nicht aktiv ist.
 ///
@@ -1269,11 +1282,34 @@ async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
 pub async fn webauthn_register_start(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
     SichererTransport(secure): SichererTransport,
     jar: CookieJar,
+    req: Option<JsonBody<RegisterStartRequest>>,
 ) -> Result<(CookieJar, Json<CreationChallengeResponse>), AppError> {
     if !webauthn_aktiv(&state.pool).await? {
         return Err(AppError::NotFound);
+    }
+    // AUTH-01: nur innerhalb des Bestätigungsfensters der Sitzung. Ohne Sitzungskennung gilt
+    // sie als nicht bestätigt.
+    let bestaetigt = match &sitzung {
+        Some(s) => crate::auth::bestaetigung::ist_bestaetigt(&state.pool, &s.0).await?,
+        None => false,
+    };
+    if !bestaetigt {
+        return Err(AppError::UnprocessableGrund {
+            meldung: "Bitte bestätige dich erneut, bevor du einen Passkey anlegst.".to_string(),
+            grund: GRUND_BESTAETIGUNG_NOETIG,
+        });
+    }
+    let label = req
+        .and_then(|JsonBody(r)| r.label)
+        .map(|l| l.trim().to_string())
+        .unwrap_or_default();
+    if label.chars().count() > PASSKEY_LABEL_MAX {
+        return Err(AppError::Validation(format!(
+            "Die Bezeichnung darf höchstens {PASSKEY_LABEL_MAX} Zeichen lang sein."
+        )));
     }
     let webauthn = crate::auth::webauthn::webauthn().ok_or(AppError::NotFound)?;
 
@@ -1301,9 +1337,14 @@ pub async fn webauthn_register_start(
         })?;
 
     let key = session::neuer_token();
-    crate::auth::webauthn::state::speichere(
+    crate::auth::webauthn::state::speichere_je_person(
+        benutzer.id,
         key.clone(),
-        crate::auth::webauthn::state::CeremonyZustand::Registrierung(reg),
+        crate::auth::webauthn::state::CeremonyZustand::Registrierung {
+            reg,
+            benutzer_id: benutzer.id,
+            label,
+        },
     )
     .map_err(anmeldungen_voll)?;
 
@@ -1320,6 +1361,7 @@ pub async fn webauthn_register_start(
 pub async fn webauthn_register_finish(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    PeerIp(peer_ip): PeerIp,
     jar: CookieJar,
     JsonBody(body): JsonBody<RegisterPublicKeyCredential>,
 ) -> Result<(CookieJar, StatusCode), AppError> {
@@ -1334,8 +1376,12 @@ pub async fn webauthn_register_finish(
         .ok_or_else(|| AppError::Validation("Keine laufende Registrierung".to_string()))?;
 
     // Synchron, Guard vor jedem folgenden `.await` freigegeben.
-    let reg = match crate::auth::webauthn::state::entnehme(&key) {
-        Some(crate::auth::webauthn::state::CeremonyZustand::Registrierung(reg)) => reg,
+    let (reg, label) = match crate::auth::webauthn::state::entnehme(&key) {
+        Some(crate::auth::webauthn::state::CeremonyZustand::Registrierung {
+            reg,
+            benutzer_id,
+            label,
+        }) if benutzer_id == benutzer.id => (reg, label),
         _ => {
             return Err(AppError::Validation(
                 "Registrierung abgelaufen oder unbekannt".to_string(),
@@ -1349,8 +1395,19 @@ pub async fn webauthn_register_finish(
         .finish_passkey_registration(&body, &reg)
         .map_err(|e| AppError::Validation(format!("WebAuthn-Registrierung fehlgeschlagen: {e}")))?;
 
-    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey, "")
+    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey, &label)
         .await?;
+    crate::auth::audit::schreibe(
+        &state.pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::PasskeyRegistriert,
+            benutzername: Some(&benutzer.benutzername),
+            benutzer_id: Some(benutzer.id),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: crate::auth::provider::ID_WEBAUTHN,
+        },
+    )
+    .await;
 
     let jar = jar.remove(
         Cookie::build((WEBAUTHN_REG_COOKIE, ""))

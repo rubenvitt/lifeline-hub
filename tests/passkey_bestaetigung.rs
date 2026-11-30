@@ -198,3 +198,156 @@ async fn confirm_ohne_sitzung_ist_401() {
     let (s, _) = anfrage_json(&app, "POST", PFAD, "", Some(&body("x", None))).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
+
+// --- Passkey-Registrierung nur im Fenster (AUTH-01), ein Eintrag je Person (AUTH-07) ---
+
+const REG_START: &str = "/api/auth/webauthn/register/start";
+const REG_FINISH: &str = "/api/auth/webauthn/register/finish";
+
+fn webauthn_aktivieren() {
+    lifeline_hub::auth::provider::registry::set_webauthn_konfiguriert(true);
+    lifeline_hub::auth::webauthn::set_webauthn(
+        lifeline_hub::auth::webauthn::baue("localhost", "https://localhost").unwrap(),
+    );
+}
+
+/// Sendet `methode uri` mit Sitzungs-Cookie (und weiteren Cookies) und optionalem JSON-Body;
+/// liefert Status, Körper und die gesetzten Cookies.
+async fn senden(
+    app: &axum::Router,
+    uri: &str,
+    cookie: &str,
+    body: Option<&str>,
+) -> (StatusCode, Value, Vec<String>) {
+    use axum::body::{to_bytes, Body};
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+    let mut req = Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::COOKIE, cookie.to_string());
+    let body = match body {
+        Some(b) => {
+            req = req.header(header::CONTENT_TYPE, "application/json");
+            Body::from(b.to_string())
+        }
+        None => Body::empty(),
+    };
+    let resp = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+    let status = resp.status();
+    let gesetzt = resp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|c| c.to_str().unwrap().to_string())
+        .collect();
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        gesetzt,
+    )
+}
+
+fn reg_cookie(gesetzt: &[String]) -> String {
+    gesetzt
+        .iter()
+        .find(|c| c.starts_with("webauthn_reg="))
+        .expect("Cookie webauthn_reg erwartet")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn register_start_ohne_bestaetigung_ist_422_bestaetigung_noetig() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    fenster_leeren(&pool).await;
+    let (s, v, gesetzt) = senden(&app, REG_START, &cookie, None).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], "bestaetigung_noetig");
+    assert!(gesetzt.is_empty(), "keine Zeremonie ohne Bestätigung");
+}
+
+#[tokio::test]
+async fn register_start_nach_bestaetigung_liefert_ccr() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    fenster_leeren(&pool).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        PFAD,
+        &cookie,
+        Some(&body("nutzerinpw1", None)),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (s, v, gesetzt) = senden(&app, REG_START, &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["publicKey"]["challenge"].is_string(), "{v}");
+    assert!(gesetzt.iter().any(|c| c.starts_with("webauthn_reg=")));
+}
+
+#[tokio::test]
+async fn register_start_nimmt_bezeichnung_im_body() {
+    webauthn_aktivieren();
+    let (app, _pool, cookie) = nutzerin().await;
+    let (s, v, _) = senden(
+        &app,
+        REG_START,
+        &cookie,
+        Some(r#"{"label":"  Mein Laptop "}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v, _) = senden(&app, REG_START, &cookie, Some("{}")).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+#[tokio::test]
+async fn zu_lange_bezeichnung_ist_400() {
+    webauthn_aktivieren();
+    let (app, _pool, cookie) = nutzerin().await;
+    let zu_lang = json!({"label": "ä".repeat(81)}).to_string();
+    let (s, v, gesetzt) = senden(&app, REG_START, &cookie, Some(&zu_lang)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(gesetzt.is_empty());
+    let genau = json!({"label": "ä".repeat(80)}).to_string();
+    let (s, v, _) = senden(&app, REG_START, &cookie, Some(&genau)).await;
+    assert_eq!(s, StatusCode::OK, "80 Zeichen sind erlaubt: {v}");
+}
+
+#[tokio::test]
+async fn register_finish_mit_cookie_einer_anderen_person_ist_400() {
+    webauthn_aktivieren();
+    let (app, pool, cookie_a) = nutzerin().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let _ = pool;
+    let (s, v, gesetzt) = senden(&app, REG_START, &cookie_a, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let reg = reg_cookie(&gesetzt);
+
+    let finish = json!({
+        "id": "AAAA", "rawId": "AAAA", "type": "public-key",
+        "response": {"attestationObject": "AAAA", "clientDataJSON": "AAAA"},
+        "extensions": {}
+    })
+    .to_string();
+    let (s, v, _) = senden(&app, REG_FINISH, &format!("{admin}; {reg}"), Some(&finish)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"], "Registrierung abgelaufen oder unbekannt");
+
+    // Der Eintrag ist verbraucht, auch für die Besitzerin.
+    let (s, v, _) = senden(
+        &app,
+        REG_FINISH,
+        &format!("{cookie_a}; {reg}"),
+        Some(&finish),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"], "Registrierung abgelaufen oder unbekannt");
+}

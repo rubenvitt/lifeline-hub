@@ -37,7 +37,13 @@ fn store() -> MutexGuard<'static, BegrenzterAblaufSpeicher<CeremonyZustand>> {
 /// Zwischenzustand EINER laufenden Zeremonie: Registrierung, benutzergebundene oder
 /// discoverable (usernameless) Authentifizierung.
 pub enum CeremonyZustand {
-    Registrierung(PasskeyRegistration),
+    /// Registrierung einer Person (LLH-2174): `benutzer_id` bindet den Eintrag an sie, `label` ist
+    /// die Bezeichnung, die `finish` speichert (leer = keine).
+    Registrierung {
+        reg: PasskeyRegistration,
+        benutzer_id: i64,
+        label: String,
+    },
     Authentifizierung(PasskeyAuthentication),
     /// Discoverable Login (LFH-313): der Client entdeckt den Benutzer selbst, `finish` löst ihn
     /// über den User-Handle des Authenticators auf.
@@ -48,6 +54,17 @@ pub enum CeremonyZustand {
 /// überschrieben. Bei [`OBERGRENZE`] offenen Zeremonien wird nicht eingefügt ([`Voll`]).
 pub fn speichere(key: String, zustand: CeremonyZustand) -> Result<(), Voll> {
     store().einfuegen(key, zustand, Instant::now())
+}
+
+/// Wie [`speichere`], aber höchstens ein Eintrag je Person (AUTH-07): ein neuer Start ersetzt den
+/// alten, und die Person belegt nie mehr als einen Platz. Der Ersatz scheitert nicht an der
+/// [`OBERGRENZE`].
+pub fn speichere_je_person(
+    benutzer_id: i64,
+    key: String,
+    zustand: CeremonyZustand,
+) -> Result<(), Voll> {
+    store().einfuegen_ersetzend(benutzer_id, key, zustand, Instant::now())
 }
 
 /// Entnimmt den Eintrag zu `key` **einmalig**; ein zweiter Aufruf liefert `None`, ebenso ein
@@ -96,6 +113,14 @@ mod tests {
             .1
     }
 
+    fn registrierung_zustand() -> CeremonyZustand {
+        CeremonyZustand::Registrierung {
+            reg: registrierung(),
+            benutzer_id: 1,
+            label: String::new(),
+        }
+    }
+
     fn authentifizierung() -> PasskeyAuthentication {
         // Eine leere Credential-Liste ist für die start-Hälfte zulässig; ein Authenticator wird
         // erst in
@@ -114,11 +139,14 @@ mod tests {
     #[test]
     fn speichere_dann_entnehme_liefert_registrierung_zurueck() {
         let key = "reg-roundtrip".to_string();
-        speichere(key.clone(), CeremonyZustand::Registrierung(registrierung())).unwrap();
+        speichere(key.clone(), registrierung_zustand()).unwrap();
 
         let entnommen = entnehme(&key);
 
-        assert!(matches!(entnommen, Some(CeremonyZustand::Registrierung(_))));
+        assert!(matches!(
+            entnommen,
+            Some(CeremonyZustand::Registrierung { .. })
+        ));
     }
 
     #[test]
@@ -158,7 +186,7 @@ mod tests {
     #[test]
     fn zweites_entnehme_desselben_keys_liefert_none() {
         let key = "ceremony-einmalig".to_string();
-        speichere(key.clone(), CeremonyZustand::Registrierung(registrierung())).unwrap();
+        speichere(key.clone(), registrierung_zustand()).unwrap();
 
         let erstes = entnehme(&key);
         let zweites = entnehme(&key);
@@ -182,7 +210,7 @@ mod tests {
         let ablauf_in_der_vergangenheit = Instant::now();
         speichere_mit_ablauf(
             key.clone(),
-            CeremonyZustand::Registrierung(registrierung()),
+            registrierung_zustand(),
             ablauf_in_der_vergangenheit,
         );
 
