@@ -103,6 +103,13 @@ describe('Führung je Einsatz (LLH-1491)', () => {
   });
 });
 
+describe('Sicherung (LLH-2187)', () => {
+  it('nennt den Abruf und zeigt den Dateinamen als Ziel', () => {
+    expect(AKTION_TEXT.sicherung_heruntergeladen).toBe('Sicherung heruntergeladen');
+    expect(hasNamensziel('sicherung_heruntergeladen')).toBe(true);
+  });
+});
+
 describe('Archiv am Hub (LLH-1494)', () => {
   it('nennt Schlüssel und Abruf, zeigt die Bezeichnung als Ziel und den Block', () => {
     expect(AKTION_TEXT.archiv_schluessel_eingetragen).toBe('Archiv-Schlüssel eingetragen');
