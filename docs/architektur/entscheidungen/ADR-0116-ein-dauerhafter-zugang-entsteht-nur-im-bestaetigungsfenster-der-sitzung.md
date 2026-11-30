@@ -26,15 +26,15 @@ herleitung:
   `grund: "bestaetigung_noetig"`.
 - MUST: `session::anlegen` setzt das Fenster nur für die interaktiven Wege Passwort, Passwort mit
   Code, Passkey und Dev (`Anmeldeweg::bestaetigt_beim_anlegen`). OIDC setzt es nur, wenn der ID-Token
-  ein `auth_time` von höchstens 5 Minuten trägt.
+  ein `auth_time` nach dem Start des Flows trägt (60 s Uhrenabweichung).
 - MUST NOT: Eine App-Code-Sitzung (`systembrowser`) und eine Gerätesitzung (`anlegen_geraet`) gelten
   beim Anlegen als bestätigt.
 - MUST: Bestätigen geht per Passwort (mit Code bei aktivem zweitem Faktor), per vorhandenem
-  Passkey oder per SSO-Neuanmeldung (`prompt=login`, `max_age=0`, frisches `auth_time`, dasselbe
-  Konto); ein Wiederherstellungscode zählt nicht.
+  Passkey oder per SSO-Neuanmeldung (`prompt=login`, `max_age=0`, `auth_time` nach dem Start,
+  dasselbe Konto); ein Wiederherstellungscode zählt nicht.
 - MUST NOT: Ein Admin unter Passkey-Pflicht (ADR-0016) bestätigt sich per Passwort.
-- MUST: Der letzte Passkey eines Kontos unter Passkey-Pflicht lässt sich nicht entfernen, weder im
-  Profil noch durch einen Admin (422 `letzter_passkey_unter_pflicht`).
+- MUST: Der letzte Passkey eines Kontos unter Passkey-Pflicht mit nutzbarem lokalem Passwort lässt
+  sich nicht entfernen, weder im Profil noch durch einen Admin (422 `letzter_passkey_unter_pflicht`).
 - MUST: „ELW verloren“ entfernt die Passkeys der betroffenen Konten, außer dem des handelnden Admins.
 - MUST: Registrieren und Entfernen eines Passkeys und jede abgewiesene Bestätigung stehen in
   `auth_audit` (`passkey_registriert`, `passkey_entfernt`, `bestaetigung_abgewiesen`), das Entfernen

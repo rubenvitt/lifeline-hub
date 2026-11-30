@@ -82,14 +82,16 @@ bestätigt sich über eine **Neuanmeldung beim IdP**:
 - `GET /api/auth/oidc/confirm` startet dieselbe Autorisierung wie der Login, zusätzlich mit
   `prompt=login` und `max_age=0`. Der IdP muss die Person also zur Eingabe zwingen, auch wenn er
   sich an sie erinnert.
-- Der Callback verlangt im ID-Token ein **`auth_time`** von höchstens fünf Minuten (60 s
-  Uhrenabweichung). Sendet der IdP kein `auth_time`, gilt die Bestätigung als gescheitert:
+- Der Callback verlangt im ID-Token ein **`auth_time`**, das nach dem Start der Bestätigung liegt
+  (60 s Uhrenabweichung). Ein IdP, der `prompt=login` übergeht und die Zeit einer früheren
+  Anmeldung liefert, bestätigt nichts. Sendet der IdP kein `auth_time`, gilt die Bestätigung als
+  gescheitert:
   SSO-Konten können dann **keinen Passkey anlegen**. Beim Einrichten des Clients prüfen, dass der
   IdP `auth_time` liefert und `prompt=login` und `max_age` beachtet.
 - Der Callback legt weder Sitzung noch Konto an. Er verlangt dasselbe Konto wie in der Sitzung
   (`(issuer, subject)`) und leitet auf die Profilseite zurück (`?bestaetigt=1`, bei Fehlschlag
   `?bestaetigung=fehlgeschlagen`). Auch eine gewöhnliche SSO-Anmeldung zählt nur dann als
-  bestätigt, wenn ihr ID-Token ein `auth_time` von höchstens fünf Minuten trägt.
+  bestätigt, wenn ihr ID-Token ein `auth_time` nach dem Start der Anmeldung trägt.
 - Jede abgewiesene Bestätigung steht im Zugangsprotokoll als „Bestätigung abgewiesen“.
 
 ## Ein-/Ausschalten

@@ -83,7 +83,7 @@ Wann das nötig ist und was danach zu tun ist, beschreibt [Gerät verloren](gera
 
 1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Passkeys …“ wählen. Der Eintrag steht nur,
    wenn die Person Passkeys hat; die Namensspalte nennt ihre Zahl („2 Passkeys“).
-2. Im Dialog „Passkeys · <Name>“ bei dem Passkey „Entfernen“ wählen, oder bei mehreren „Alle
+2. Im Dialog „Passkeys · Name der Person“ bei dem Passkey „Entfernen“ wählen, oder bei mehreren „Alle
    entfernen“. Die Liste nennt Bezeichnung, Anlage und letzte Benutzung.
 3. In der Rückfrage entscheiden, ob „Auch alle anderen Anmeldungen beenden“ gelten soll. Das Häkchen
    ist vorab gesetzt: Dann enden alle Anmeldungen des Kontos. Mit „Entfernen“ bestätigen.
@@ -91,7 +91,10 @@ Wann das nötig ist und was danach zu tun ist, beschreibt [Gerät verloren](gera
 Steht das Konto unter der Passkey-Pflicht einer verteilenden Instanz (siehe
 [Instanzkopplung](instanzkopplung.md)), lässt sich der **letzte** Passkey nicht entfernen; die
 Rückfrage nennt den Ausweg: „Einmalpasswort vergeben“, das die Passkeys entfernt und das Passwort in
-einem Schritt ersetzt.
+einem Schritt ersetzt. Hat das Konto kein nutzbares Passwort (Anmeldung über die Organisation, oder
+nach „ELW verloren“), geht auch der letzte.
+
+Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
 
 ## Hintergrund
 

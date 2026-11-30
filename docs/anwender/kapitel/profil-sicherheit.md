@@ -182,7 +182,8 @@ ein unbeaufsichtigtes Gerät mit offener Anmeldung findet, kommt so nicht zu ein
   kurze Zeit.
 - **Der letzte Passkey** eines Kontos unter Passkey-Pflicht lässt sich nicht entfernen („Unter
   der Passkey-Pflicht bleibt mindestens ein Passkey. Zuerst einen neuen Passkey anlegen.“); sonst
-  stünde dem Passwort-Login wieder offen, was die Pflicht verhindern soll.
+  stünde dem Passwort-Login wieder offen, was die Pflicht verhindern soll. Ein Konto ohne nutzbares
+  Passwort (Anmeldung über die Organisation) entfernt auch den letzten.
 - Anlegen und Entfernen stehen im Zugangsprotokoll (siehe [Zugangsprotokoll](zugangsprotokoll.md)).
   Die Administration sieht die Passkeys jedes Kontos in der Benutzerverwaltung und entfernt sie dort
   (siehe [Benutzer](benutzer.md)).
