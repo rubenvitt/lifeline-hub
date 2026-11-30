@@ -1,5 +1,5 @@
 //! Schutzköpfe der HTTP-Antworten (LFH-797, LLH-2191; Regeln: `src/AGENTS.md`, „Backend —
-//! Schutzköpfe“, und ADR-0116).
+//! Schutzköpfe“, und ADR-0117).
 //!
 //! Die Werte stehen hier an einer Stelle, damit die Schichten in `app.rs`, `static_files` und
 //! die Tests dieselben benutzen.
@@ -20,7 +20,7 @@ pub const FRONTEND_CSP: &str =
     "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'";
 
 /// Volle App-CSP des eingebetteten Frontends, vorerst nur als `Content-Security-Policy-Report-Only`
-/// (LLH-2191, ADR-0116): Verstöße erscheinen in der Konsole, nichts bricht. Scharf schaltet sie
+/// (LLH-2191, ADR-0117): Verstöße erscheinen in der Konsole, nichts bricht. Scharf schaltet sie
 /// eine Folgeaufgabe nach einem Prüflauf gegen den Prod-Build auf allen Hüllen.
 ///
 /// - `'wasm-unsafe-eval'`: HEIC-Decoder (libheif, `frontend/src/heic/`).

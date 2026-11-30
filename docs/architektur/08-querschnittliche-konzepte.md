@@ -246,7 +246,7 @@ Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache
 selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmenschutz
 (`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
 `no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
-vorerst als Report-Only ([ADR-0116](entscheidungen/ADR-0116-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md);
+vorerst als Report-Only ([ADR-0117](entscheidungen/ADR-0117-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md);
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).
