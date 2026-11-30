@@ -226,15 +226,23 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Option<Self>, Self::Rejection> {
+        // Über `Bytes` statt `to_bytes(…, usize::MAX)`: so gilt das `DefaultBodyLimit` der Route
+        // weiter (413, LFH-1074).
         let (parts, body) = req.into_parts();
-        let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+        let headers = parts.headers.clone();
+        let req_bytes = Request::from_parts(parts, body);
+        let bytes = match axum::body::Bytes::from_request(req_bytes, state).await {
             Ok(bytes) => bytes,
-            Err(_) => return Err(AppError::PayloadTooLarge("Anfrage ist zu groß.".into())),
+            Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+                return Err(AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))
+            }
+            Err(_) => return Err(AppError::Validation(EINGABE_FORMAT_TEXT.into())),
         };
         if bytes.is_empty() {
             return Ok(None);
         }
-        let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+        let mut req = Request::new(axum::body::Body::from(bytes));
+        *req.headers_mut() = headers;
         <JsonBody<T> as FromRequest<S>>::from_request(req, state)
             .await
             .map(Some)
