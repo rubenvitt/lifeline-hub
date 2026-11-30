@@ -125,7 +125,7 @@ Spec `eingabegrenzen`, Herleitung
 
 ## Backend — Upload-Grenzen (LLH-2188)
 
-ADR-0116, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
+ADR-0117, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
 - **Dateiname nur über `anhang::ermittle_mime_aus`** (`DATEINAME_MAX`, 400, nie gekürzt). Ein
   Name, den niemand getippt hat (Kartenbild aus dem Dateinamen), wird wie unter
   „Eingabegrenzen“ gekürzt.

@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0117
 titel: Uploads sind je Konto, nach Mindestdurchsatz und nach freiem Platz begrenzt, an einer Stelle vor dem Handler
 status: akzeptiert
 datum: 2026-11-30
@@ -12,7 +12,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md
 ---
 
-# ADR-0116: Uploads sind je Konto, nach Mindestdurchsatz und nach freiem Platz begrenzt, an einer Stelle vor dem Handler
+# ADR-0117: Uploads sind je Konto, nach Mindestdurchsatz und nach freiem Platz begrenzt, an einer Stelle vor dem Handler
 
 ## Regeln
 

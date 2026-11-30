@@ -258,7 +258,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
 - Modify: `src/benachrichtigung/mod.rs` (Art, Stufe), `src/benachrichtigung/text.rs` (Titel),
   weitere Stellen, die der Compiler oder `check_listen_entsprechen_dem_katalog` verlangt
   (etwa `src/instanz/spiegel/schema.rs`)
-- Create: `migrations/0400_benachrichtigung_speicher_kontingent.sql` (Neubau nach Muster 0398, Art
+- Create: `migrations/0401_benachrichtigung_speicher_kontingent.sql` (Neubau nach Muster 0398, Art
   `speicher_kontingent` in der CHECK-Liste; Nummer vor dem Commit mit `scripts/check-migrationen.sh`
   gegen `origin/alpha` prüfen)
 - Modify: `src/speicher.rs` (Summe und Hinweis), `src/transfer.rs` (Aufruf nach 2xx)
