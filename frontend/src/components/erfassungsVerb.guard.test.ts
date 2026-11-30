@@ -91,6 +91,9 @@ const ERLAUBT: readonly string[] = [
   'Haushalt ändern',
   'Hierher',
   'Passwort ändern',
+  // LLH-2174: startet die Geräte-Abfrage des Passkeys (Fingerabdruck, Gesicht, PIN); Spec und
+  // Anwenderkapitel nennen den Knopf so.
+  'Passkey anlegen',
   'Person abmelden',
   'Person schwärzen lassen',
   'Prüfen',

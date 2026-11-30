@@ -135,8 +135,8 @@ export default function PasskeyListe({
         ) : null}
       </Flex>
 
-      {/* Rückfrage im Dialog. Abbrechen, Kreuz, Maske und Escape sind gesperrt, solange gesendet
-          wird: sonst käme eine Ablehnung unsichtbar an (LFH-1077). */}
+      {/* Rückfrage im Dialog. Abbrechen, Kreuz und Escape sind gesperrt, solange gesendet wird:
+          sonst käme eine Ablehnung unsichtbar an (LFH-1077). Die Maske schließt nie. */}
       <Modal
         open={ziel !== null}
         title={
@@ -147,7 +147,8 @@ export default function PasskeyListe({
         okButtonProps={{ danger: true, loading: entfernen.isPending }}
         cancelButtonProps={{ disabled: entfernen.isPending }}
         closable={entfernen.isPending ? { disabled: true } : true}
-        mask={{ closable: !entfernen.isPending }}
+        // Die Rückfrage trägt ein Häkchen: ein Tipp daneben verwürfe die Wahl (LLH-2010).
+        mask={{ closable: false }}
         keyboard={!entfernen.isPending}
         onOk={() => ziel && entfernen.mutate({ ziel, beenden: endSessions })}
         onCancel={() => {
