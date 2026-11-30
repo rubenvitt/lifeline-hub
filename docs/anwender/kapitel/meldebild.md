@@ -59,10 +59,12 @@ setzen Status, tragen nach und streichen.
    - **Frei**: Einheiten, die selbst oder mit einem ihrer Fahrzeuge verfügbar sind.
 
    Kann die App die Aufträge gerade nicht lesen (keine Freigabe, Laden, Fehler), ist „Ohne
-   Auftrag“ grau und nennt den Grund.
+   Auftrag“ grau und nennt den Grund; ebenso „Aufmerksamkeit“ ohne lesbare Meldungen, weil dann
+   die Rückmeldungen fehlen.
 6. Daneben in „Suche...“ einen Namen eingeben oder unter „Abschnitt“ oder „Trägerorganisation“
-   wählen. Die Suche findet auch Fahrzeuge, Personen und Material; die Liste zeigt dann deren
-   Einheit, und ihr Seitenblick hebt den Treffer hervor. Jeder gesetzte Filter steht als Marke
+   wählen. Die Suche findet Einheiten und Funkrufnamen, auch Fahrzeuge, Personen und Material;
+   die Liste zeigt nur Einheiten mit Treffer (dazu ihre Obereinheit), und der Seitenblick hebt den
+   Treffer hervor. Jeder gesetzte Filter steht als Marke
    darunter und lässt sich einzeln entfernen; „Filter zurücksetzen“ hebt alle auf. Abschnitt und
    Trägerorganisation grenzen auch Kennzahlen und „Braucht Aufmerksamkeit“ ein; Sicht und Suche
    nur Liste, Lagebericht und Druck. Mit einer Sicht entfällt „Ohne Einheit“.

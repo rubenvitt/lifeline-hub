@@ -1,4 +1,5 @@
 import { Button, Drawer } from 'antd';
+import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Dayjs } from 'dayjs';
 import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -19,6 +20,7 @@ import { statusFlaeche } from '../../components/instrument/statusFlaeche';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../../components/useZeilenFehler';
 import { useViewport } from '../../components/useViewport';
+import { MODUL_AUFTRAEGE_GESPERRT } from '../../components/nurAnsicht';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { MELDEWEG_WORT } from '../../meldungen/rueckmeldung';
 import { einheitDetailPfad } from '../../routing/deeplinks';
@@ -55,6 +57,10 @@ interface EinheitSeitenblickProps {
   imEinsatz: ImEinsatzEintrag | null;
   grenzwerte?: SchichtplanGrenzwerte;
   hinweise: readonly Hinweis[];
+  /** Zustand der Aufträge: gesperrt, Fehler und Laden heißen nicht „kein Auftrag“. */
+  auftraege: AbrufZustand;
+  /** Ohne Freigabe oder Liste des Personals sind Stärke und Besatzung unbekannt, nie 0 (LLH-1462). */
+  personalBekannt: boolean;
   /** Schlüssel einer Mittelzeile, die hervorgehoben und in den Blick gerollt wird. */
   markiert: string | null;
   jetzt: Dayjs;
@@ -67,6 +73,16 @@ interface EinheitSeitenblickProps {
 }
 
 export const SEITENBLICK_BREITE = 480;
+
+/** Wie die Lage-Spalte der Liste: ein gesperrtes oder fehlendes Modul ist nie „kein Auftrag“. */
+function auftragText(zustand: AbrufZustand, z: RasterZeile): string {
+  if (zustand === 'gesperrt') return MODUL_AUFTRAEGE_GESPERRT;
+  if (zustand === 'fehler') return 'Aufträge nicht abrufbar';
+  if (zustand === 'laden') return '…';
+  const a = z.auftrag;
+  if (!a) return 'kein Auftrag';
+  return [a.nr != null ? `Nr. ${a.nr}` : null, a.text].filter(Boolean).join(' ');
+}
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
   const { token } = useRollen();
@@ -143,6 +159,8 @@ export default function EinheitSeitenblick({
   imEinsatz,
   grenzwerte,
   hinweise,
+  auftraege,
+  personalBekannt,
   markiert,
   jetzt,
   handStatus,
@@ -225,13 +243,7 @@ export default function EinheitSeitenblick({
                 </span>
               )}
             </Datenfeld>
-            <Datenfeld label="Auftrag">
-              {z.auftrag
-                ? [z.auftrag.nr != null ? `Nr. ${z.auftrag.nr}` : null, z.auftrag.text]
-                    .filter(Boolean)
-                    .join(' ')
-                : 'kein Auftrag'}
-            </Datenfeld>
+            <Datenfeld label="Auftrag">{auftragText(auftraege, z)}</Datenfeld>
             <Datenfeld
               label={
                 <>
@@ -240,7 +252,7 @@ export default function EinheitSeitenblick({
               }
               mono
             >
-              {z.staerke ? staerkeText(z.staerke) : '—'}
+              {personalBekannt && z.staerke ? staerkeText(z.staerke) : '—'}
             </Datenfeld>
             <Datenfeld label="Rückmeldung">
               {rueckmeldung ? (
@@ -309,7 +321,7 @@ export default function EinheitSeitenblick({
                     einsatzId={einsatzId}
                     gesperrt={sprungGesperrt}
                     markiert={markiert}
-                    nebentext={f.besatzung ? besatzungText(f.besatzung) : null}
+                    nebentext={personalBekannt && f.besatzung ? besatzungText(f.besatzung) : null}
                   />
                   {(f.children ?? [])
                     .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))

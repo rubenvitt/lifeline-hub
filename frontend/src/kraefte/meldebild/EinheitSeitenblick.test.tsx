@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import dayjs from 'dayjs';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { renderMitProviders } from '../../test/utils';
+import { besatzungText } from '../kraeftebaumKern';
 import EinheitSeitenblick from './EinheitSeitenblick';
 import { testZeile } from './testZeile';
 
@@ -45,6 +46,8 @@ const basis = {
   rueckmeldung: null,
   imEinsatz: null,
   hinweise: [],
+  auftraege: 'daten' as const,
+  personalBekannt: true,
   markiert: null,
   jetzt: dayjs(),
   handStatus: null,
@@ -76,6 +79,40 @@ describe('EinheitSeitenblick', () => {
     expect(within(blick).getByRole('region', { name: 'Material · 1' })).toHaveTextContent(
       'Sanitätsrucksack',
     );
+  });
+
+  it('Personal unbekannt: Kräfte „—“ statt 0, keine Besatzung (LLH-1462)', async () => {
+    const besatzung = {
+      ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 1 },
+      soll: { fuehrer: 1, unterfuehrer: 0, mannschaft: 3 },
+      urteil: 'unterbesetzt' as const,
+      fremd: [],
+    };
+    const ktwBesetzt = { ...ktw, besatzung };
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={{ ...einheit, children: [ktwBesetzt] }}
+        personalBekannt={false}
+      />,
+    );
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).queryByText('0/1/1//2')).toBeNull();
+    expect(within(blick).getAllByText('—').length).toBeGreaterThan(0);
+    expect(within(blick).getByRole('region', { name: 'Fahrzeuge · 1' })).not.toHaveTextContent(
+      besatzungText(besatzung),
+    );
+  });
+
+  it.each([
+    ['gesperrt', 'Modul Aufträge gesperrt'],
+    ['fehler', 'Aufträge nicht abrufbar'],
+    ['laden', '…'],
+  ] as const)('Aufträge %s: nie „kein Auftrag“', async (zustand, text) => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} auftraege={zustand} />);
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).queryByText('kein Auftrag')).toBeNull();
+    expect(within(blick).getByText(text)).toBeInTheDocument();
   });
 
   it('Untereinheit öffnet ihren Seitenblick', async () => {

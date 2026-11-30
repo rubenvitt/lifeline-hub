@@ -97,7 +97,7 @@ import {
   type EinheitenSpaltenKontext,
 } from '../kraefte/meldebild/einheitenSpalten';
 import {
-  listenZeilen,
+  gesuchteListenZeilen,
   SICHTEN,
   type ListenZeile,
   sichtTreffer,
@@ -121,11 +121,13 @@ import {
  * Die Einheit ist die Zeile; Fahrzeuge, Personen und Material stehen im Seitenblick.
  *
  * Drei Raster aus denselben Rohlisten:
- * - `rasterVoll` (ungefiltert): Seitenblick, Rückmeldung und Hinweise je Einheit. Der Seitenblick
- *   zeigt die ganze Einheit, auch wenn Suche oder Sicht nur einen Teil treffen.
- * - `rasterBasis` (nur Abschnitt und Träger): Kennzahlen, „Braucht Aufmerksamkeit“ und die Zahlen
- *   der Sichten — sie sagen, was es im gewählten Ausschnitt gibt, nicht was gerade gezeigt wird.
- * - `raster` (dazu Sicht und Suche): Liste, Meldeblatt und Lagebericht.
+ * - `rasterVoll` (ungefiltert): Seitenblick und seine Hinweise, Rückmeldung je Einheit. Der
+ *   Seitenblick zeigt die ganze Einheit, auch wenn Suche oder Sicht nur einen Teil treffen.
+ * - `rasterBasis` (nur Abschnitt und Träger): Kennzahlen, „Braucht Aufmerksamkeit“, die Zahlen
+ *   der Sichten und die Hinweise der Liste — sie sagen, was es im gewählten Ausschnitt gibt, nicht
+ *   was gerade gezeigt wird.
+ * - `raster` (dazu Sicht und Suche): Meldeblatt und Lagebericht. Die Liste nimmt ihre Zeilen aus
+ *   `rasterSicht` (ohne Suche) und die Auswahl der Suche aus `raster` (`gesuchteListenZeilen`).
  *
  * Der Druck bleibt das bisherige Meldeblatt (D9, `MeldeblattDruck`), nur auf Papier sichtbar.
  */
@@ -169,6 +171,20 @@ export const SICHT_WORT: Record<MeldebildSicht, string> = {
   'ohne-auftrag': 'Ohne Auftrag',
   frei: 'Frei',
 };
+
+/** Hinweise je Einheitenschlüssel über ein Raster; Einheiten ohne Hinweis fehlen. */
+function hinweiseJeEinheit(
+  raster: readonly RasterZeile[],
+  rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>,
+): Map<string, readonly Hinweis[]> {
+  const m = new Map<string, readonly Hinweis[]>();
+  for (const z of einheitZeilen(raster)) {
+    if (z.einheitId == null) continue;
+    const h = hinweiseDerEinheit(z, rueckmeldung.get(z.key));
+    if (h.length > 0) m.set(z.key, h);
+  }
+  return m;
+}
 
 /** Warum eine Quelle nicht lesbar ist; `null`, solange sie es ist. */
 function schalterGrund(zustand: AbrufZustand, quelle: string): string | null {
@@ -466,16 +482,19 @@ export default function KraefteuebersichtPage() {
     return m;
   }, [rasterVoll, rueckmeldungDaten, jetzt]);
 
-  /** Hinweise je Einheit (D3), über das ungefilterte Raster: dieselben in Liste und Seitenblick. */
-  const hinweiseJeKey = useMemo(() => {
-    const m = new Map<string, readonly Hinweis[]>();
-    for (const z of einheitZeilen(rasterVoll)) {
-      if (z.einheitId == null) continue;
-      const h = hinweiseDerEinheit(z, rueckmeldungJeZeile.get(z.key));
-      if (h.length > 0) m.set(z.key, h);
-    }
-    return m;
-  }, [rasterVoll, rueckmeldungJeZeile]);
+  /**
+   * Hinweise je Einheit (D3): über `rasterBasis` für Liste und Sichten (wie das Paneel, also mit
+   * dem Träger-Filter), über das ungefilterte Raster für den Seitenblick, der die ganze Einheit
+   * zeigt.
+   */
+  const hinweiseJeKey = useMemo(
+    () => hinweiseJeEinheit(rasterBasis, rueckmeldungJeZeile),
+    [rasterBasis, rueckmeldungJeZeile],
+  );
+  const hinweiseVoll = useMemo(
+    () => hinweiseJeEinheit(rasterVoll, rueckmeldungJeZeile),
+    [rasterVoll, rueckmeldungJeZeile],
+  );
   const aufmerksamkeit = useMemo(
     () => alleHinweise(rasterBasis, rueckmeldungJeZeile),
     [rasterBasis, rueckmeldungJeZeile],
@@ -495,11 +514,15 @@ export default function KraefteuebersichtPage() {
         : null,
     [auftraegeLesbar, rohVoll.einheiten, auftraegeQuery.data],
   );
+  // Ohne lesbare Meldungen fehlen Rückmeldungs-Hinweise: die Sicht „Aufmerksamkeit“ ist dann
+  // gesperrt statt unvollständig (D4), wie „Ohne Auftrag“ ohne Aufträge.
+  const meldungenLesbar = rueckmeldungZustand === 'daten';
   const sichtQuellen = useMemo<SichtQuellen>(() => {
+    if (!meldungenLesbar) return { hinweise: null, ohneAuftrag };
     const hinweise = new Map<number, readonly Hinweis[]>();
     for (const [key, h] of hinweiseJeKey) hinweise.set(Number(key.slice(3)), h);
     return { hinweise, ohneAuftrag };
-  }, [hinweiseJeKey, ohneAuftrag]);
+  }, [hinweiseJeKey, ohneAuftrag, meldungenLesbar]);
   const zahlen = useMemo(() => sichtZahlen(rasterBasis, sichtQuellen), [rasterBasis, sichtQuellen]);
   const treffer = useMemo(
     () => sichtTreffer(rasterBasis, filter.sicht, sichtQuellen),
@@ -511,7 +534,15 @@ export default function KraefteuebersichtPage() {
     [rohVoll, filter, treffer],
   );
   const raster = useMemo(() => baue(gefiltertRoh), [baue, gefiltertRoh]);
-  const liste = useMemo(() => listenZeilen(raster), [raster]);
+  const sichtRoh = useMemo(
+    () => (filter.suche.trim() ? filtereKraefte(rohVoll, { ...filter, suche: '' }, treffer) : null),
+    [rohVoll, filter, treffer],
+  );
+  const rasterSicht = useMemo(() => (sichtRoh ? baue(sichtRoh) : raster), [baue, sichtRoh, raster]);
+  const liste = useMemo(
+    () => gesuchteListenZeilen(rasterSicht, raster, filter.suche),
+    [rasterSicht, raster, filter.suche],
+  );
 
   const nachforderungenDaten =
     nachforderungenFrei && abrufZustand(nachforderungenQuery) === 'daten'
@@ -712,7 +743,9 @@ export default function KraefteuebersichtPage() {
       ] as const
     ).every(([q, f]) => f === false || (f === true && !q.isPending && !q.isFetching));
   const deeplinkHinweis = useQueryParamSelektion('einheit', listenFrisch, (eid) => {
-    if (!(einheitenQuery.data ?? []).some((e) => e.id === eid)) return false;
+    // Gegen das Raster, nicht die Rohliste: eine aufgelöste Einheit steht dort noch, hat aber keine
+    // Zeile, und der Sprung ginge still ins Leere statt den Hinweis zu zeigen.
+    if (!einheitZeilen(rasterVoll).some((z) => z.einheitId === eid)) return false;
     setBlickKey(`eh-${eid}`);
     setMarkiert(null);
   });
@@ -841,6 +874,11 @@ export default function KraefteuebersichtPage() {
   ];
 
   const ohneAuftragGrund = schalterGrund(auftraegeZustand, 'Aufträge');
+  // Nicht beim Laden: die Meldungen kommen bei jedem Aufruf kurz nach den Listen, und ein
+  // Segment, das grau aufblitzt, wechselte unter dem Finger sein Bedienziel. Bis dahin hat die
+  // Sicht weder Zahl noch Filter (`sichtQuellen`).
+  const aufmerksamkeitGrund =
+    rueckmeldungZustand === 'laden' ? null : schalterGrund(rueckmeldungZustand, 'Meldungen');
   const sichtOptionen = SICHTEN.map((s) => {
     const zahl = zahlen[s];
     return {
@@ -848,6 +886,7 @@ export default function KraefteuebersichtPage() {
       label: SICHT_WORT[s],
       ...(zahl != null && einheitenKennzahl.zustand === 'daten' ? { zahl } : {}),
       ...(s === 'ohne-auftrag' && ohneAuftragGrund ? { gesperrt: ohneAuftragGrund } : {}),
+      ...(s === 'aufmerksamkeit' && aufmerksamkeitGrund ? { gesperrt: aufmerksamkeitGrund } : {}),
     };
   });
 
@@ -1176,7 +1215,9 @@ export default function KraefteuebersichtPage() {
             : null
         }
         grenzwerte={grenzwerte}
-        hinweise={blickZeile ? (hinweiseJeKey.get(blickZeile.key) ?? []) : []}
+        hinweise={blickZeile ? (hinweiseVoll.get(blickZeile.key) ?? []) : []}
+        auftraege={auftraegeZustand}
+        personalBekannt={personalBekannt}
         markiert={markiert}
         jetzt={jetzt}
         handStatus={handStatus}

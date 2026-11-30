@@ -5,6 +5,7 @@ import type { Hinweis } from './hinweise';
 import {
   fahrzeugChips,
   funkrufKurz,
+  gesuchteListenZeilen,
   istFrei,
   listenZeilen,
   sichtTreffer,
@@ -63,6 +64,54 @@ describe('listenZeilen', () => {
     const raster = [einheit(1, [fahrzeug(1)])];
     listenZeilen(raster);
     expect(raster[0].children).toHaveLength(1);
+  });
+});
+
+describe('gesuchteListenZeilen', () => {
+  const voll = [
+    einheit(1, [fahrzeug(1), person(1), einheit(2, [fahrzeug(2)]), einheit(3, [person(3)])], {
+      bezeichnung: 'Sanitätszug',
+    }),
+    einheit(4, [fahrzeug(4)], { bezeichnung: 'Betreuungsgruppe', funkrufname: 'Rotkreuz 4' }),
+    ohneEinheit,
+  ];
+
+  it('ohne Suche alle Zeilen', () => {
+    expect(gesuchteListenZeilen(voll, [], '  ').map((l) => l.key)).toEqual([
+      'eh-1',
+      'eh-2',
+      'eh-3',
+      'eh-4',
+      'eh-ohne',
+    ]);
+  });
+
+  it('Mitteltreffer: nur seine Einheit mit Obereinheit als Rahmen, Zeilen aus dem vollen Raster', () => {
+    // Die Suche ließ nur Fahrzeug 2 stehen.
+    const gesucht = [einheit(1, [einheit(2, [fahrzeug(2)]), einheit(3)]), einheit(4)];
+    const liste = gesuchteListenZeilen(voll, gesucht, '83-2');
+    expect(liste.map((l) => [l.key, l.tiefe])).toEqual([
+      ['eh-1', 0],
+      ['eh-2', 1],
+    ]);
+    // Die Obereinheit behält ihre eigenen Mittel (Chips, Kräfte), nur Untereinheiten fallen weg.
+    expect(liste[0].zeile.children?.map((k) => k.key)).toEqual(['ef-1', 'ep-1', 'eh-2']);
+  });
+
+  it('Namenstreffer: die Einheit mit allen Untereinheiten; Funkrufname zählt', () => {
+    expect(gesuchteListenZeilen(voll, [], 'sanitätszug').map((l) => l.key)).toEqual([
+      'eh-1',
+      'eh-2',
+      'eh-3',
+    ]);
+    expect(gesuchteListenZeilen(voll, [], 'rotkreuz 4').map((l) => l.key)).toEqual(['eh-4']);
+  });
+
+  it('„Ohne Einheit“ nur mit Treffer; ohne Treffer leer', () => {
+    expect(gesuchteListenZeilen(voll, [ohneEinheit], '83-9').map((l) => l.key)).toEqual([
+      'eh-ohne',
+    ]);
+    expect(gesuchteListenZeilen(voll, [einheit(1), einheit(4)], 'xyz')).toEqual([]);
   });
 });
 
@@ -160,6 +209,9 @@ describe('Sichten', () => {
       frei: 1,
     });
     expect(sichtZahlen(raster, { ...q, ohneAuftrag: null })['ohne-auftrag']).toBeNull();
+    // Ohne lesbare Meldungen ist „Aufmerksamkeit“ unvollständig: keine Zahl, kein Filter (D4).
+    expect(sichtZahlen(raster, { ...q, hinweise: null }).aufmerksamkeit).toBeNull();
+    expect(sichtTreffer(raster, 'aufmerksamkeit', { ...q, hinweise: null })).toBeNull();
   });
 
   it('leere Lage: Nullen, keine erfundenen Treffer', () => {

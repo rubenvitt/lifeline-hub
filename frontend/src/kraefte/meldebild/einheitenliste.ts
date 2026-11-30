@@ -35,6 +35,42 @@ export function listenZeilen(raster: readonly RasterZeile[], tiefe = 0): ListenZ
     ]);
 }
 
+/**
+ * Die Liste unter einer Suche (D4): eine Einheit steht da, wenn ihr Name oder Funkrufname die
+ * Suche trifft (dann mit allen Untereinheiten) oder wenn ihr in `gesucht` ein Mittel bleibt
+ * (die Rohfilter lassen nur getroffene Mittel stehen). Obereinheiten bleiben als Rahmen. Die
+ * Zeilen kommen aus `voll`, dem Raster ohne Suche: eine getroffene Einheit zeigt ihre ganzen
+ * Fahrzeuge und Kräfte, den Treffer hebt der Seitenblick hervor. Ohne Suche alle Zeilen.
+ */
+export function gesuchteListenZeilen(
+  voll: readonly RasterZeile[],
+  gesucht: readonly RasterZeile[],
+  suche: string,
+): ListenZeile[] {
+  const s = suche.trim().toLocaleLowerCase('de');
+  if (!s) return listenZeilen(voll);
+  const mitTreffer = new Set(
+    einheitZeilen(gesucht)
+      .filter((z) => (z.children ?? []).some((k) => k.art !== 'einheit'))
+      .map((z) => z.key),
+  );
+  const nameTrifft = (z: RasterZeile) =>
+    z.einheitId != null &&
+    [z.bezeichnung, z.funkrufname].some((t) => t?.toLocaleLowerCase('de').includes(s));
+  const beschneide = (zeilen: readonly RasterZeile[]): RasterZeile[] =>
+    zeilen.flatMap((z) => {
+      if (z.art !== 'einheit') return [];
+      if (nameTrifft(z)) return [z];
+      const kinder = beschneide(z.children ?? []);
+      if (!mitTreffer.has(z.key) && kinder.length === 0) return [];
+      // Nur die Untereinheiten ändern sich; die Mittel der Zeile bleiben für Chips und Kräfte.
+      return [
+        { ...z, children: [...(z.children ?? []).filter((k) => k.art !== 'einheit'), ...kinder] },
+      ];
+    });
+  return listenZeilen(beschneide(voll));
+}
+
 export interface FahrzeugChip {
   key: string;
   /** Kurzform für den Chip („83-1“). */
@@ -84,8 +120,11 @@ export function istFrei(z: RasterZeile): boolean {
 }
 
 export interface SichtQuellen {
-  /** Hinweise je Einheit (`hinweiseDerEinheit`); Einheiten ohne Hinweis fehlen. */
-  hinweise: ReadonlyMap<number, readonly Hinweis[]>;
+  /**
+   * Hinweise je Einheit (`hinweiseDerEinheit`); Einheiten ohne Hinweis fehlen. `null`, solange
+   * die Meldungen nicht lesbar sind: ohne Rückmeldungen ist die Sicht unvollständig (D4).
+   */
+  hinweise: ReadonlyMap<number, readonly Hinweis[]> | null;
   /** Einheiten ohne offenen Auftrag; `null`, solange die Aufträge nicht lesbar sind. */
   ohneAuftrag: ReadonlySet<number> | null;
 }
@@ -103,7 +142,7 @@ function trifft(
 ): boolean {
   switch (sicht) {
     case 'aufmerksamkeit':
-      return (q.hinweise.get(z.einheitId)?.length ?? 0) > 0;
+      return (q.hinweise?.get(z.einheitId)?.length ?? 0) > 0;
     case 'ohne-auftrag':
       return q.ohneAuftrag?.has(z.einheitId) ?? false;
     case 'frei':
@@ -123,6 +162,7 @@ export function sichtTreffer(
 ): Set<number> | null {
   if (sicht === 'alle') return null;
   if (sicht === 'ohne-auftrag' && q.ohneAuftrag == null) return null;
+  if (sicht === 'aufmerksamkeit' && q.hinweise == null) return null;
   return new Set(
     echteEinheiten(zeilen)
       .filter((z) => trifft(z, sicht, q))
@@ -140,7 +180,7 @@ export function sichtZahlen(
     einheiten.filter((z) => trifft(z, sicht, q)).length;
   return {
     alle: einheiten.length,
-    aufmerksamkeit: zaehle('aufmerksamkeit'),
+    aufmerksamkeit: q.hinweise == null ? null : zaehle('aufmerksamkeit'),
     'ohne-auftrag': q.ohneAuftrag == null ? null : zaehle('ohne-auftrag'),
     frei: zaehle('frei'),
   };

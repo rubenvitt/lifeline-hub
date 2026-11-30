@@ -931,6 +931,21 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
     await waitFor(() => expect(blickMittel('ep-3')).toHaveClass(HERVORGEHOBEN));
   });
 
+  it('die Suche zeigt nur Einheiten mit Treffer, die Obereinheit als Rahmen (D4)', async () => {
+    mitBaum();
+    setup();
+    await warteAufZeile('eh-21');
+    const suche = screen.getByPlaceholderText('Suche...');
+    fireEvent.change(suche, { target: { value: 'meier' } });
+    await waitFor(() => expect(listenZeile('eh-21')).toBeNull());
+    expect(listenZeile('eh-20')).not.toBeNull();
+    fireEvent.change(suche, { target: { value: 'schulz' } });
+    await warteAufZeile('eh-21');
+    expect(listenZeile('eh-20')).not.toBeNull();
+    // Die getroffene Einheit zeigt ihre ganzen Fahrzeuge, nicht nur den Treffer.
+    expect(listenZeile('eh-20')!.querySelector('[data-lfh="einheit-fahrzeuge"]')).not.toBeNull();
+  });
+
   it('der Seitenblick zeigt die ganze Einheit, auch wenn die Suche nur einen Teil trifft', async () => {
     mitBaum();
     setup();
@@ -1050,6 +1065,17 @@ describe('KraefteuebersichtPage — Sichten (LLH-2241 D4)', () => {
     // Ohne lesbare Quelle keine Zahl, keine erfundene 0.
     expect(zahl('Ohne Auftrag')).toBeNull();
     expect(await kennzahl('Einheiten')).not.toHaveTextContent('ohne Auftrag');
+  });
+
+  it('ohne lesbare Meldungen ist „Aufmerksamkeit“ gesperrt und nennt den Grund', async () => {
+    mitBaum();
+    vi.mocked(holeRueckmeldungen).mockRejectedValue(new ApiError(403, 'verboten'));
+    setup();
+    await warteAufZeile('eh-21');
+    const seg = screen.getByRole('radio', { name: 'Aufmerksamkeit' });
+    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
+    expect(seg).toHaveAccessibleDescription('Meldungen nicht freigegeben');
+    expect(zahl('Aufmerksamkeit')).toBeNull();
   });
 
   it('„alle n zeigen“ im Paneel stellt die Sicht auf „Aufmerksamkeit“', async () => {
