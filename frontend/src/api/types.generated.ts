@@ -1755,6 +1755,12 @@ export interface components {
             org_id: number;
             org_rolle: components["schemas"]["OrgRolle"];
             /**
+             * Format: int64
+             * @description Zahl der Passkeys des Kontos (LLH-2174): die Verwaltung zeigt sie je Konto, das Profil
+             *     kennt damit gleich den Zustand seiner Passkey-Liste.
+             */
+            passkey_anzahl: number;
+            /**
              * @description `true`, wenn das Konto ein lokales Passwort hat; ein SSO-only-Konto hat keins (LFH-828).
              *     Das Profil bietet den Passwortwechsel nur dann an. Hash und Sentinel verlassen den Server
              *     nie.
@@ -7324,6 +7330,23 @@ export interface components {
             recorded_at: string;
             sex: string;
             whereabouts: string;
+        };
+        /** @description Ein Passkey in der Liste: ohne Schlüsseldaten. */
+        PasskeyAnzeige: {
+            /** @description UTC im SQLite-Format `YYYY-MM-DD HH:MM:SS`. */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            label: string | null;
+            /** @description UTC im SQLite-Format; `null`, solange der Passkey nie zur Anmeldung diente. */
+            last_used_at: string | null;
+        };
+        /** @description Antwort der Entfernen-Routen. */
+        PasskeysEntfernt: {
+            /** Format: int64 */
+            passkeys_removed: number;
+            /** Format: int64 */
+            sessions_ended: number;
         };
         /** @description Ein festgelegter Pegel eines Einsatzes. */
         PegelAnzeige: {

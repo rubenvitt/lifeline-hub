@@ -2168,3 +2168,131 @@ async fn vom_hub_entfernte_einstellungen_leeren_die_frist_am_elw_mit_spur() {
         nachbereitung[1].3
     );
 }
+
+/// Passkeys eines Kontos, hier am Hub.
+async fn passkeys_von(hub: &Instanz, id: i64) -> i64 {
+    eine::<i64>(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = {id}"),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn letzter_passkey_unter_pflicht_bleibt() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    let anna = admin_mit_passkey(&hub, "annaadmin").await;
+    let passkey: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM webauthn_credential WHERE benutzer_id = {anna}"),
+    )
+    .await;
+    let (s, _) = login(&hub, "annaadmin", "annaadmin-pw-123").await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Pflicht gilt");
+    // Anna ist Admin, ihre Sitzung entsteht über den Datenbankeintrag der Hilfe nicht; das
+    // Profil prüft sie deshalb mit einer eigenen Sitzung.
+    let cookie = {
+        let token = "annas-sitzung-token";
+        let hash = lifeline_hub::auth::session::hash_token(token);
+        exec(
+            &hub.pool,
+            &format!(
+                "INSERT INTO session (token_hash, benutzer_id, kennung, expires_at) \
+                 VALUES ('{hash}', {anna}, 'k1', datetime('now', '+1 day'))"
+            ),
+        )
+        .await;
+        format!("lifeline_sid={token}")
+    };
+    let grund = "letzter_passkey_unter_pflicht";
+    // Profil, einzeln.
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{passkey}"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], grund);
+    assert!(v["error"]
+        .as_str()
+        .unwrap()
+        .contains("Lege erst einen neuen Passkey an"));
+    // Admin, einzeln und alle.
+    for (uri, nach) in [
+        (format!("/api/users/{anna}/passkeys/{passkey}"), "einzeln"),
+        (
+            format!("/api/users/{anna}/passkeys?end_sessions=true"),
+            "alle",
+        ),
+    ] {
+        let (s, v) = common::anfrage(&hub.app, "DELETE", &uri, &hub.admin, None).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{nach}: {v}");
+        assert_eq!(v["grund"], grund);
+        assert!(v["error"]
+            .as_str()
+            .unwrap()
+            .contains("Vergib ein Einmalpasswort"));
+    }
+    assert_eq!(passkeys_von(&hub, anna).await, 1, "Zeile bleibt");
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            &format!("SELECT COUNT(*) FROM session WHERE benutzer_id = {anna}")
+        )
+        .await,
+        1,
+        "Sitzungen bleiben"
+    );
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'passkeys_entfernt'"
+        )
+        .await,
+        0,
+        "keine Spur"
+    );
+}
+
+#[tokio::test]
+async fn unter_pflicht_geht_der_erste_von_zweien() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    let anna = admin_mit_passkey(&hub, "annaadmin").await;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+             VALUES ({anna}, x'0c01', x'0d')"
+        ),
+    )
+    .await;
+    let erster: i64 = eine(
+        &hub.pool,
+        &format!("SELECT MIN(id) FROM webauthn_credential WHERE benutzer_id = {anna}"),
+    )
+    .await;
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/users/{anna}/passkeys/{erster}"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(passkeys_von(&hub, anna).await, 1);
+    // Alle würden den letzten nehmen: 422, der eine bleibt.
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/users/{anna}/passkeys"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(passkeys_von(&hub, anna).await, 1);
+}

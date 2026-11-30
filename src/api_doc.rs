@@ -47,6 +47,8 @@ use utoipa::OpenApi;
         crate::routes::verwaltung::Bereitschaft,
         crate::auth::session::SitzungAnzeige,
         crate::routes::sitzung::SitzungenBeendet,
+        crate::routes::passkeys::PasskeyAnzeige,
+        crate::routes::passkeys::PasskeysEntfernt,
         crate::routes::bestaetigung::ConfirmMethod,
         crate::routes::bestaetigung::ConfirmStatus,
         crate::routes::shell::ShellInfo,

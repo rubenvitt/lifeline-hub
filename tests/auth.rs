@@ -2047,3 +2047,39 @@ async fn eigener_login_raeumt_die_eigenen_fehlversuche() {
         assert_eq!(s, StatusCode::UNAUTHORIZED, "Versuch {i} nach dem Erfolg");
     }
 }
+
+#[tokio::test]
+async fn webauthn_auth_start_scheitert_nach_dem_entfernen_des_letzten_passkeys() {
+    // LLH-2174: Ein entfernter Passkey meldet nicht mehr an; ohne Passkey antwortet der Start wie
+    // bei einem unbekannten Konto.
+    webauthn_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+         VALUES (1, x'0102', x'00') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (status, _) = anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{id}"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, json) = anfrage(
+        &app,
+        "POST",
+        "/api/auth/webauthn/auth/start",
+        "",
+        Some(r#"{"benutzername":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(json["error"], "Nicht angemeldet");
+}

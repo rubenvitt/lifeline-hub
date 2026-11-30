@@ -4481,7 +4481,8 @@
           "aktiv",
           "erstellt_at",
           "totp_aktiviert",
-          "passwort_gesetzt"
+          "passwort_gesetzt",
+          "passkey_anzahl"
         ],
         "properties": {
           "aktiv": {
@@ -4507,6 +4508,11 @@
           },
           "org_rolle": {
             "$ref": "#/components/schemas/OrgRolle"
+          },
+          "passkey_anzahl": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Zahl der Passkeys des Kontos (LLH-2174): die Verwaltung zeigt sie je Konto, das Profil\nkennt damit gleich den Zustand seiner Passkey-Liste."
           },
           "passwort_gesetzt": {
             "type": "boolean",
@@ -18200,6 +18206,57 @@
           },
           "whereabouts": {
             "type": "string"
+          }
+        }
+      },
+      "PasskeyAnzeige": {
+        "type": "object",
+        "description": "Ein Passkey in der Liste: ohne Schlüsseldaten.",
+        "required": [
+          "id",
+          "label",
+          "created_at",
+          "last_used_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "UTC im SQLite-Format `YYYY-MM-DD HH:MM:SS`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC im SQLite-Format; `null`, solange der Passkey nie zur Anmeldung diente."
+          }
+        }
+      },
+      "PasskeysEntfernt": {
+        "type": "object",
+        "description": "Antwort der Entfernen-Routen.",
+        "required": [
+          "passkeys_removed",
+          "sessions_ended"
+        ],
+        "properties": {
+          "passkeys_removed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessions_ended": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

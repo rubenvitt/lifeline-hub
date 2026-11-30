@@ -17,6 +17,7 @@ const anna: BenutzerAnzeige = {
   erstellt_at: '2026-05-23 10:00:00',
   totp_aktiviert: false,
   passwort_gesetzt: true,
+  passkey_anzahl: 0,
 };
 const bruno: BenutzerAnzeige = {
   ...anna,

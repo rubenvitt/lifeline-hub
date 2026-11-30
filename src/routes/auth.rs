@@ -378,9 +378,12 @@ pub async fn login(
         },
     )
     .await;
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
     Ok((
         jar,
-        Json(LoginAntwort::Angemeldet(benutzer.anzeige(totp_aktiviert))),
+        Json(LoginAntwort::Angemeldet(
+            benutzer.anzeige(totp_aktiviert, passkey_anzahl),
+        )),
     ))
 }
 
@@ -508,8 +511,9 @@ pub async fn me(
             ))
         }
     };
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
     Ok(Json(MeAntwort {
-        benutzer: benutzer.anzeige(totp_aktiviert),
+        benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
         sitzung: sitzung.map(|SitzungKennung(k)| k),
     }))
@@ -833,7 +837,8 @@ pub async fn passwort_festlegen(
             .await?;
     let mut benutzer = benutzer;
     benutzer.passwort_hash = hash;
-    Ok((jar, Json(benutzer.anzeige(totp_aktiviert))))
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    Ok((jar, Json(benutzer.anzeige(totp_aktiviert, passkey_anzahl))))
 }
 
 /// Öffentliche Projektion der Provider-Liste: nur aktivierte (LFH-277). Dieselbe DTO wie der
@@ -2273,7 +2278,13 @@ pub async fn totp_finish(
     };
     let jar = jar.add(session_cookie(token, secure));
     // Der Pending-State entsteht nur im TOTP-Zweig von `login`; der Status ist hier sicher `true`.
-    Ok((jar, Json(LoginAntwort::Angemeldet(benutzer.anzeige(true)))))
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    Ok((
+        jar,
+        Json(LoginAntwort::Angemeldet(
+            benutzer.anzeige(true, passkey_anzahl),
+        )),
+    ))
 }
 
 /// Wie es nach bestandenem zweitem Faktor weitergeht.

@@ -143,7 +143,7 @@ pub async fn admin_alle_beenden(
 /// Nach dem Löschen: offene Live-Ströme beenden, je Sitzung einen Audit-Eintrag schreiben
 /// (design.md D6, D7). `admin` gesetzt → Admin-Spur, sonst Anmeldespur der Person selbst. Die
 /// Spur schlägt nie nach außen durch: das Beenden ist schon geschehen.
-async fn nach_dem_beenden(
+pub(crate) async fn nach_dem_beenden(
     state: &AppState,
     person: &Benutzer,
     admin: Option<&Benutzer>,

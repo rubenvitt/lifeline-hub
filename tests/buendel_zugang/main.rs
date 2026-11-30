@@ -38,6 +38,8 @@ mod organisation_logo;
 mod organisation_tz;
 #[path = "../passkey_bestaetigung.rs"]
 mod passkey_bestaetigung;
+#[path = "../passkeys.rs"]
+mod passkeys;
 #[path = "../passwort_aendern.rs"]
 mod passwort_aendern;
 #[path = "../replay_lesesperre.rs"]

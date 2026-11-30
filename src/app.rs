@@ -307,6 +307,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/auth/sessions/{kennung}",
             delete(routes::sitzung::eigene_beenden),
         )
+        .route("/api/auth/passkeys", get(routes::passkeys::eigene_liste))
+        .route(
+            "/api/auth/passkeys/{passkey_id}",
+            delete(routes::passkeys::eigener_entfernen),
+        )
         .route(
             "/api/administration/inventory",
             get(routes::verwaltung::bereitschaft),
@@ -336,6 +341,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/access-log/access-changes",
             get(routes::zugangsprotokoll::zugangsaenderungen),
+        )
+        .route(
+            "/api/users/{id}/passkeys",
+            get(routes::passkeys::admin_liste).delete(routes::passkeys::admin_alle_entfernen),
+        )
+        .route(
+            "/api/users/{id}/passkeys/{passkey_id}",
+            delete(routes::passkeys::admin_entfernen),
         )
         .route(
             "/api/users/{id}/sessions",
