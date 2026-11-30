@@ -33,8 +33,9 @@ pub const AUFBEWAHRUNG_TAGE: i64 = 90;
 
 wire_enum! {
     /// Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
-    /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und
-    /// `0169_auth_audit_sitzung_beendet.sql` — beide Seiten müssen zusammenpassen (Test
+    /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
+    /// `0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen
+    /// zusammenpassen (Test
     /// `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
     /// [`AnmeldeEintragAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -50,6 +51,14 @@ wire_enum! {
         /// Eine Person hat eine ihrer anderen Sitzungen über die Sitzungsliste beendet (LFH-1092),
         /// ein Eintrag je Sitzung. Beendet ein Admin, steht es in `admin_audit`.
         SitzungBeendet => "sitzung_beendet",
+        /// Die Person hat ihren zweiten Faktor (TOTP) im Profil eingerichtet und bestätigt
+        /// (LLH-2175), nach dem Speichern der Recovery-Codes.
+        ZweitfaktorAktiviert => "zweitfaktor_aktiviert",
+        /// Einrichtung des zweiten Faktors abgewiesen (LLH-2175): falsches Passwort beim Start
+        /// (Anmeldeweg `passwort`) oder falscher Code beim Bestätigen (Anmeldeweg `totp`). In einer
+        /// gültigen Sitzung das Muster einer übernommenen Sitzung, die einen fremden
+        /// Authenticator einrichten will.
+        ZweitfaktorEinrichtungAbgewiesen => "zweitfaktor_einrichtung_abgewiesen",
     }
 }
 
@@ -211,7 +220,7 @@ mod tests {
         assert_eq!(
             anzahl,
             Ereignis::ALLE.len() as i64,
-            "jede Ereignis-Variante muss den CHECK passieren (migrations/0091, erweitert in 0143)"
+            "jede Ereignis-Variante muss den CHECK passieren (migrations/0091, erweitert in 0143, 0169, 0400)"
         );
     }
 
