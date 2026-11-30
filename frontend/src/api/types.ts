@@ -1843,6 +1843,11 @@ export type MeldungMeldeweg = S['MeldeWeg'];
 export type Meldung = S['MeldungAnzeige'];
 /** Vorschlag eines maschinellen Zugangs im Meldungseingang, unverifiziert (LLH-2112). */
 export type ReportSuggestion = S['ReportSuggestion'];
+/** Offene Vorschläge eines Einsatzes, gedeckelt, mit Rest und Zahl je Zugang (LLH-2180). */
+export type ReportSuggestionList = S['ReportSuggestionList'];
+/** Offene Vorschläge eines Zugangs, für das Sammelverwerfen (LLH-2180). */
+export type ReportSuggestionAccessCount = S['ReportSuggestionAccessCount'];
+export type DiscardedReportSuggestions = S['DiscardedReportSuggestions'];
 /** Herkunft einer aus einem Vorschlag übernommenen Meldung (LLH-2112). */
 export type MaschinenHerkunft = S['MaschinenHerkunft'];
 /** Zahlen der Meldungsseite aus einem eigenen Abruf (LFH-940): „Alarmiert“ quer zur Phase. */

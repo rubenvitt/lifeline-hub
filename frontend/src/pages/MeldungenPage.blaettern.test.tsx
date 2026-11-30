@@ -57,7 +57,7 @@ vi.mock('../api/meldungen', async (importOriginal) => {
     ladeMeldungKennzahlen: (...a: unknown[]) => ladeMeldungKennzahlen(...a),
     ladeMeldung: (...a: unknown[]) => ladeMeldung(...a),
     // Vorschläge des Maschinen-Eingangs (LLH-2112): hier keine.
-    listeMeldungVorschlaege: async () => [],
+    listeMeldungVorschlaege: async () => ({ items: [], more: 0, by_access: [] }),
   };
 });
 

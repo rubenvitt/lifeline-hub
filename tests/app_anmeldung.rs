@@ -8,6 +8,7 @@ use axum::body::{to_bytes, Body};
 use axum::extract::ConnectInfo;
 use axum::http::{header, Request, StatusCode};
 use lifeline_hub::auth::huelle::state::{speichere_mit_ablauf, CodeEintrag};
+use lifeline_hub::auth::session::hash_token;
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use std::time::Instant;
@@ -36,6 +37,8 @@ async fn aufbau() -> (MutexGuard<'static, ()>, axum::Router, sqlx::SqlitePool) {
 struct Antwort {
     status: StatusCode,
     set_cookie: Option<String>,
+    /// Der ganze `Set-Cookie`-Kopf samt Attributen (`Max-Age` …).
+    set_cookie_voll: Option<String>,
     body: Value,
 }
 
@@ -60,14 +63,18 @@ async fn post(
     }
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
-    let set_cookie = resp
+    let set_cookie_voll = resp
         .headers()
         .get(header::SET_COOKIE)
-        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string());
+        .map(|v| v.to_str().unwrap().to_string());
+    let set_cookie = set_cookie_voll
+        .as_deref()
+        .map(|v| v.split(';').next().unwrap().to_string());
     let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
     Antwort {
         status,
         set_cookie,
+        set_cookie_voll,
         body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
     }
 }
@@ -98,6 +105,32 @@ async fn einloesen(app: &axum::Router, code: &str, verifier: &str) -> Antwort {
 
 async fn me_status(app: &axum::Router, cookie: &str) -> (StatusCode, Value) {
     anfrage(app, "GET", "/api/auth/me", cookie, None).await
+}
+
+/// Ablauf der Sitzung hinter einem Cookie `lifeline_sid=<token>`, wie die DB ihn speichert.
+async fn sitzung_ende(pool: &sqlx::SqlitePool, cookie: &str) -> String {
+    let token = cookie
+        .strip_prefix("lifeline_sid=")
+        .expect("Sitzungs-Cookie");
+    sqlx::query_scalar("SELECT expires_at FROM session WHERE token_hash = ?")
+        .bind(hash_token(token))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Zieht das Ende der Sitzung hinter `cookie` auf „in einem Tag“ vor: eine Browsersitzung, die
+/// schon sechs Tage läuft.
+async fn sitzung_endet_morgen(pool: &sqlx::SqlitePool, cookie: &str) -> String {
+    let token = cookie
+        .strip_prefix("lifeline_sid=")
+        .expect("Sitzungs-Cookie");
+    sqlx::query("UPDATE session SET expires_at = datetime('now', '+1 day') WHERE token_hash = ?")
+        .bind(hash_token(token))
+        .execute(pool)
+        .await
+        .unwrap();
+    sitzung_ende(pool, cookie).await
 }
 
 async fn audit(pool: &sqlx::SqlitePool) -> Vec<(String, Option<i64>, String)> {
@@ -176,6 +209,86 @@ async fn passender_verifier_ergibt_eigene_sitzung_und_browsersitzung_bleibt() {
     );
 }
 
+/// LLH-2176: Die App erbt das Ende der Browsersitzung, aus der der Code kam. Sonst prägte sich
+/// jede Sitzung ohne Anmeldung einen Nachfolger mit vollen sieben Tagen.
+#[tokio::test]
+async fn eingeloeste_sitzung_endet_mit_der_ausstellenden() {
+    let (_reihe, app, pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let ende = sitzung_endet_morgen(&pool, &browser).await;
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+
+    let a = einloesen(&app, &code, VERIFIER).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT);
+    let app_cookie = a.set_cookie.expect("Sitzungs-Cookie");
+    assert_eq!(sitzung_ende(&pool, &app_cookie).await, ende);
+
+    // Das Cookie lebt nicht länger als die Sitzung dahinter (LFH-779): Restlaufzeit, ein Tag.
+    let voll = a.set_cookie_voll.unwrap();
+    let max_age: i64 = voll
+        .split(';')
+        .find_map(|teil| teil.trim().strip_prefix("Max-Age="))
+        .expect("Max-Age")
+        .parse()
+        .unwrap();
+    assert!(
+        (86_390..=86_400).contains(&max_age),
+        "Max-Age {max_age} statt Restlaufzeit"
+    );
+}
+
+/// LLH-2176: Code → Sitzung → Code verlängert nicht; am Ende der Kette steht das Ende der ersten
+/// Anmeldung.
+#[tokio::test]
+async fn kette_aus_codes_verlaengert_nicht() {
+    let (_reihe, app, pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let ende = sitzung_endet_morgen(&pool, &browser).await;
+
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+    let erste = einloesen(&app, &code, VERIFIER).await.set_cookie.unwrap();
+    let code = code_ausstellen(&app, &erste, CHALLENGE).await;
+    let zweite = einloesen(&app, &code, VERIFIER).await.set_cookie.unwrap();
+
+    assert_eq!(sitzung_ende(&pool, &zweite).await, ende);
+}
+
+/// LLH-2176: Endet die ausstellende Sitzung vor dem Einlösen, ergibt der Code keine Sitzung, und
+/// die Antwort ist dasselbe 401 wie bei jedem anderen Fehlschlag.
+#[tokio::test]
+async fn abgemeldete_ausstellende_sitzung_ergibt_keine_sitzung() {
+    let (_reihe, app, _pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+    let (status, _) = anfrage(&app, "POST", "/api/auth/logout", &browser, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let a = einloesen(&app, &code, VERIFIER).await;
+    assert_eq!(a.status, StatusCode::UNAUTHORIZED);
+    assert!(a.set_cookie.is_none());
+}
+
+/// LLH-2176: Ist die ausstellende Sitzung beim Einlösen abgelaufen, ergibt der Code keine
+/// Sitzung, auch keine sofort tote mit negativem `Max-Age`.
+#[tokio::test]
+async fn abgelaufene_ausstellende_sitzung_ergibt_keine_sitzung() {
+    let (_reihe, app, pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+    let token = browser.strip_prefix("lifeline_sid=").unwrap();
+    sqlx::query(
+        "UPDATE session SET expires_at = datetime('now', '-1 minute') WHERE token_hash = ?",
+    )
+    .bind(hash_token(token))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let a = einloesen(&app, &code, VERIFIER).await;
+    assert_eq!(a.status, StatusCode::UNAUTHORIZED);
+    assert!(a.set_cookie.is_none());
+}
+
 /// Die Sitzung der Mac-App merkt sich ihren Weg: ihre Abmeldung nennt `systembrowser`, nicht
 /// `passwort` (LFH-1152).
 #[tokio::test]
@@ -247,6 +360,7 @@ async fn abgelaufener_code_ist_401() {
         CodeEintrag {
             benutzer_id: admin_id,
             challenge: CHALLENGE.to_string(),
+            sitzung_kennung: "k".repeat(32),
         },
         Instant::now(),
     );

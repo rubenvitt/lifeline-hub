@@ -12,8 +12,8 @@ const PFAD = '/api/admin/archive/import';
 
 /**
  * Das Zeitlimit umfasst Upload UND Einspielen: 256 MiB über eine langsame Leitung plus
- * Entschlüsseln, Migrieren und Übernehmen. Eine hängende Leitung beendet schon die Leerlauf-Frist
- * des Servers (`transfer::LEERLAUF_FRIST`).
+ * Entschlüsseln, Migrieren und Übernehmen. Eine hängende Leitung beendet schon der
+ * Mindestdurchsatz des Servers (`transfer::MINDEST_BYTES_JE_FENSTER`, LLH-2188).
  */
 const EINSPIELEN_TIMEOUT_MS = 30 * 60_000;
 

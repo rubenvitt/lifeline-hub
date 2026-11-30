@@ -93,7 +93,7 @@ vi.mock('../api/meldungen', async () => {
     bestaetigeMeldung: (...a: unknown[]) => bestaetigeMeldung(...a),
     erteileAuftragAusMeldung: (...a: unknown[]) => erteileAuftragAusMeldung(...a),
     // Vorschläge des Maschinen-Eingangs (LLH-2112): eigene Aussagen in `MeldungVorschlaege.test`.
-    listeMeldungVorschlaege: async () => [],
+    listeMeldungVorschlaege: async () => ({ items: [], more: 0, by_access: [] }),
   };
 });
 // Auftrags-Ziele: MeldungenPage lädt sie für das Meldung→Auftrag-Formular.

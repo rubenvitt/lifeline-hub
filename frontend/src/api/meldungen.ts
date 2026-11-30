@@ -9,7 +9,8 @@ import type {
   MeldungStatus,
   NeueMeldung,
   NeuerAuftrag,
-  ReportSuggestion,
+  DiscardedReportSuggestions,
+  ReportSuggestionList,
   Rueckmeldungen,
 } from './types';
 
@@ -98,9 +99,22 @@ export function legeMeldungAn(
   return apiSend<Meldung>(`/api/incidents/${einsatzId}/reports`, 'POST', daten, optionen);
 }
 
-/** Offene Vorschläge maschineller Zugänge, älteste zuerst (LLH-2112). Geräte bekommen 403. */
-export function listeMeldungVorschlaege(einsatzId: number): Promise<ReportSuggestion[]> {
-  return apiGet<ReportSuggestion[]>(`/api/incidents/${einsatzId}/report-suggestions`);
+/** Offene Vorschläge maschineller Zugänge, älteste zuerst (LLH-2112); höchstens 200, dazu die
+ *  Zahl der übrigen und je Zugang (LLH-2180). Geräte bekommen 403. */
+export function listeMeldungVorschlaege(einsatzId: number): Promise<ReportSuggestionList> {
+  return apiGet<ReportSuggestionList>(`/api/incidents/${einsatzId}/report-suggestions`);
+}
+
+/** Alle offenen Vorschläge eines Zugangs verwerfen (LLH-2180). Kein Rückweg. */
+export function verwirfMeldungVorschlaegeVonZugang(
+  einsatzId: number,
+  accessId: string,
+): Promise<DiscardedReportSuggestions> {
+  return apiSend<DiscardedReportSuggestions>(
+    `/api/incidents/${einsatzId}/report-suggestions/discard`,
+    'POST',
+    { access_id: accessId },
+  );
 }
 
 /** Einen Vorschlag als Meldung übernehmen (LLH-2112): Körper wie beim Erfassen; 409, wenn er nicht

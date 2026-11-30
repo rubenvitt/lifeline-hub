@@ -10,7 +10,6 @@ import {
   OHNE_ABSCHNITT_KEY,
   type FilterWerte,
 } from './kraeftebild';
-import { personalBand } from './meldebildRaster';
 import type {
   Einheit,
   EinsatzPersonal,
@@ -782,7 +781,6 @@ it('filtereKraefte lässt Entlassene und aufgelöste Einheiten aus: Meldebild un
   );
   expect(ge.einheiten.map((e) => e.id)).toEqual([10]);
   expect(ge.personal).toHaveLength(10);
-  expect(personalBand(ge.personal).reduce((s, z) => s + z.wert, 0)).toBe(10);
   const bild = baueKraeftebild(ge.abschnitte, ge.einheiten, ge.personal, [], []);
   expect(bild.verdichtung.staerke.gesamt).toBe(10);
   expect(bild.baum[0].staerke.gesamt).toBe(10);

@@ -51,7 +51,7 @@ bleibt unverändert nutzbar.
 ## Flow: Bestätigen, registrieren, dann passwortlos anmelden
 
 Einen Passkey legt nur an, wer die Sitzung **in den letzten zehn Minuten bestätigt** hat
-(LLH-2174, ADR-0116). Eine frische Anmeldung mit Passwort, Passwort und Code, Passkey oder SSO mit
+(LLH-2174, ADR-0123). Eine frische Anmeldung mit Passwort, Passwort und Code, Passkey oder SSO mit
 frischem `auth_time` gilt schon als Bestätigung. Sitzungen aus dem App-Code der Mac- oder iOS-App
 und gekoppelte Geräte gelten beim Anlegen nie als bestätigt. `register/start` antwortet sonst
 422 mit `grund: "bestaetigung_noetig"`.

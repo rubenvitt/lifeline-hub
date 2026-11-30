@@ -127,6 +127,51 @@ pub async fn anlegen_mit(
     anmeldeweg: Anmeldeweg,
     bestaetigt: bool,
 ) -> Result<String, AppError> {
+    einfuegen(
+        pool,
+        benutzer_id,
+        geraet,
+        anmeldeweg,
+        bestaetigt,
+        "now",
+        &format!("+{SITZUNG_TAGE} days"),
+    )
+    .await
+}
+
+/// Wie [`anlegen`], aber mit vorgegebenem Ende `expires_at` (Format der Spalte) statt
+/// [`SITZUNG_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und nicht länger
+/// leben darf als diese (Anmeldung im Systembrowser, LLH-2176). Das Bestätigungsfenster folgt dem
+/// Anmeldeweg ([`Anmeldeweg::bestaetigt_beim_anlegen`], LLH-2174).
+pub async fn anlegen_bis(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    geraet: Option<&str>,
+    anmeldeweg: Anmeldeweg,
+    expires_at: &str,
+) -> Result<String, AppError> {
+    einfuegen(
+        pool,
+        benutzer_id,
+        geraet,
+        anmeldeweg,
+        anmeldeweg.bestaetigt_beim_anlegen(),
+        expires_at,
+        "+0 seconds",
+    )
+    .await
+}
+
+/// Gemeinsamer Teil von [`anlegen_mit`] und [`anlegen_bis`]: Ende ist `datetime(basis, versatz)`.
+async fn einfuegen(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    geraet: Option<&str>,
+    anmeldeweg: Anmeldeweg,
+    bestaetigt: bool,
+    basis: &str,
+    versatz: &str,
+) -> Result<String, AppError> {
     if crate::geraet::repo::ist_geraetekonto(pool, benutzer_id).await? {
         return Err(AppError::Unauthorized);
     }
@@ -134,12 +179,13 @@ pub async fn anlegen_mit(
     sqlx::query(
         "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung, zuletzt_gesehen_at, geraet, \
                               anmeldeweg, bestaetigt_at) \
-         VALUES (?, ?, datetime('now', ?), ?, datetime('now'), ?, ?, \
+         VALUES (?, ?, datetime(?, ?), ?, datetime('now'), ?, ?, \
                  CASE WHEN ? THEN datetime('now') END)",
     )
     .bind(hash_token(&token))
     .bind(benutzer_id)
-    .bind(format!("+{SITZUNG_TAGE} days"))
+    .bind(basis)
+    .bind(versatz)
     .bind(neue_kennung())
     .bind(geraet)
     .bind(anmeldeweg.as_str())
@@ -147,6 +193,37 @@ pub async fn anlegen_mit(
     .execute(pool)
     .await?;
     Ok(token)
+}
+
+/// Ende einer noch lebenden Sitzung: `expires_at` wie gespeichert und die Restlaufzeit in
+/// Sekunden (für das `Max-Age` des Cookies).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SitzungEnde {
+    pub expires_at: String,
+    pub rest_sekunden: i64,
+}
+
+/// Das Ende der lebenden Personensitzung `kennung` von `benutzer_id` (LLH-2176); `None`, wenn es
+/// sie nicht gibt, sie abgelaufen ist, einer anderen Person gehört oder eine Gerätesitzung ist.
+pub async fn ende_lebender_sitzung(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    kennung: &str,
+) -> Result<Option<SitzungEnde>, AppError> {
+    let zeile: Option<(String, i64)> = sqlx::query_as(
+        "SELECT expires_at, CAST(strftime('%s', expires_at) - strftime('%s', 'now') AS INTEGER) \
+         FROM session \
+         WHERE kennung = ? AND benutzer_id = ? AND kopplung_id IS NULL \
+           AND expires_at > datetime('now')",
+    )
+    .bind(kennung)
+    .bind(benutzer_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(zeile.map(|(expires_at, rest_sekunden)| SitzungEnde {
+        expires_at,
+        rest_sekunden,
+    }))
 }
 
 /// Löscht eine Session anhand ihres Tokens (idempotent) und liefert ihre Kennung, falls es sie

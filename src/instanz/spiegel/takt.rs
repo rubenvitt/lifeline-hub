@@ -5,10 +5,11 @@
 
 use super::abgleich;
 use crate::error::AppError;
-use crate::instanz::{melden, repo};
+use crate::instanz::melden::{self, SendError};
+use crate::instanz::repo::{self, KopplungZeile};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 static ABSTAND_S: OnceLock<u64> = OnceLock::new();
@@ -30,13 +31,17 @@ fn abstand_s() -> u64 {
     ABSTAND_S.get().copied().unwrap_or(5)
 }
 
+/// Der Plan; nach einer Panik unter der Sperre gilt er weiter, statt verloren zu gehen
+/// (LLH-2184).
+fn plan_lock() -> MutexGuard<'static, Option<HashMap<i64, Plan>>> {
+    PLAN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Weckt den Lauf: alle Kopplungen gleichen beim nächsten Durchlauf ab.
 pub fn wecken() {
-    if let Ok(mut p) = PLAN.lock() {
-        if let Some(p) = p.as_mut() {
-            for plan in p.values_mut() {
-                plan.naechster = Instant::now();
-            }
+    if let Some(p) = plan_lock().as_mut() {
+        for plan in p.values_mut() {
+            plan.naechster = Instant::now();
         }
     }
     WECKER.notify_one();
@@ -87,6 +92,25 @@ pub async fn durchlauf(
     router: Option<&axum::Router>,
     immer: bool,
 ) -> Result<(), AppError> {
+    durchlauf_mit(pool, router, immer, |pool, router, k| async move {
+        abgleich::abgleich_einmal(&pool, router.as_ref(), &k).await
+    })
+    .await
+}
+
+/// Wie [`durchlauf`] mit dem Abgleich je Kopplung als Parameter (Tests). Jede Kopplung gleicht in
+/// einem eigenen Task ab (LLH-2184): Eine Panik zählt wie ein Fehler als Fehlversuch dieser
+/// Kopplung, die übrigen gleichen weiter ab.
+async fn durchlauf_mit<F, Fut>(
+    pool: &SqlitePool,
+    router: Option<&axum::Router>,
+    immer: bool,
+    gleiche_ab: F,
+) -> Result<(), AppError>
+where
+    F: Fn(SqlitePool, Option<axum::Router>, KopplungZeile) -> Fut,
+    Fut: std::future::Future<Output = Result<(), SendError>> + Send + 'static,
+{
     let jetzt = Instant::now();
     if let Err(e) = super::antrag::aufraeumen(pool).await {
         tracing::warn!(error = %e, "Spiegel: Anträge nicht aufgeräumt");
@@ -112,14 +136,18 @@ pub async fn durchlauf(
         if !abgleich::kann_spiegeln(&k) {
             continue;
         }
-        let plan = PLAN
-            .lock()
-            .ok()
-            .and_then(|p| p.as_ref().and_then(|p| p.get(&k.id).copied()));
+        let plan = plan_lock().as_ref().and_then(|p| p.get(&k.id).copied());
         if !immer && plan.is_some_and(|p| p.naechster > jetzt) {
             continue;
         }
-        let ergebnis = abgleich::abgleich_einmal(pool, router, &k).await;
+        let ergebnis =
+            match tokio::spawn(gleiche_ab(pool.clone(), router.cloned(), k.clone())).await {
+                Ok(e) => e,
+                Err(j) => {
+                    tracing::error!(kopplung = k.id, error = %j, "Spiegel: Abgleich in Panik");
+                    Err(SendError::Netz(melden::MELDUNG_ABGEBROCHEN.into()))
+                }
+            };
         // Ein Lesefehler hier lässt die übrigen Kopplungen nicht aus: dann gilt der kurze Takt.
         let aktiv = ist_aktiv(pool, k.id).await.unwrap_or_else(|e| {
             tracing::warn!(kopplung = k.id, error = %e, "Spiegel: Takt nicht bestimmbar");
@@ -133,15 +161,13 @@ pub async fn durchlauf(
             }
         };
         let abstand = plan_abstand(aktiv, fehlversuche, abstand_s(), melden::abstand_s());
-        if let Ok(mut p) = PLAN.lock() {
-            p.get_or_insert_with(HashMap::new).insert(
-                k.id,
-                Plan {
-                    naechster: Instant::now() + Duration::from_secs(abstand),
-                    fehlversuche,
-                },
-            );
-        }
+        plan_lock().get_or_insert_with(HashMap::new).insert(
+            k.id,
+            Plan {
+                naechster: Instant::now() + Duration::from_secs(abstand),
+                fehlversuche,
+            },
+        );
     }
     // Ketten der Bruchstelle (LLH-1657, K1): Einträge einer nachgereichten Person, die jetzt
     // zurück ist, gehen als Antrag; nach dem Abgleich, damit eine eben angekommene Person zählt.
@@ -162,8 +188,9 @@ pub async fn durchlauf(
     Ok(())
 }
 
-/// Startet den Hintergrund-Task: jede Sekunde ein Durchlauf, sofort nach [`wecken`]. Ohne
-/// Kopplung baut er nie eine Verbindung auf.
+/// Startet den Hintergrund-Task: jede Sekunde ein Durchlauf, sofort nach [`wecken`], jeder in
+/// einem eigenen Task, damit eine Panik den Takt nicht beendet (LLH-2184). Ohne Kopplung baut er
+/// nie eine Verbindung auf.
 pub fn start(pool: SqlitePool, router: axum::Router) {
     tokio::spawn(async move {
         let mut takt = tokio::time::interval(Duration::from_secs(1));
@@ -173,8 +200,11 @@ pub fn start(pool: SqlitePool, router: axum::Router) {
                 _ = takt.tick() => {}
                 _ = WECKER.notified() => {}
             }
-            if let Err(e) = durchlauf(&pool, Some(&router), false).await {
-                tracing::warn!(error = %e, "Spiegel: Durchlauf gescheitert");
+            let (p, r) = (pool.clone(), router.clone());
+            match tokio::spawn(async move { durchlauf(&p, Some(&r), false).await }).await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => tracing::warn!(error = %e, "Spiegel: Durchlauf gescheitert"),
+                Err(j) => tracing::error!(error = %j, "Spiegel: Durchlauf in Panik"),
             }
         }
     });
@@ -227,17 +257,50 @@ mod tests {
 
     #[tokio::test]
     async fn wecken_macht_jede_kopplung_faellig() {
-        if let Ok(mut p) = PLAN.lock() {
-            p.get_or_insert_with(HashMap::new).insert(
-                4242,
-                Plan {
-                    naechster: Instant::now() + Duration::from_secs(600),
-                    fehlversuche: 0,
-                },
-            );
-        }
+        plan_lock().get_or_insert_with(HashMap::new).insert(
+            4242,
+            Plan {
+                naechster: Instant::now() + Duration::from_secs(600),
+                fehlversuche: 0,
+            },
+        );
         wecken();
-        let plan = PLAN.lock().unwrap().as_ref().unwrap()[&4242];
+        let plan = plan_lock().as_ref().unwrap()[&4242];
         assert!(plan.naechster <= Instant::now());
+    }
+
+    /// LLH-2184 (INST-06): Gerät der Abgleich einer Kopplung in Panik, zählt das als Fehlversuch
+    /// dieser Kopplung, und die nächste gleicht trotzdem ab.
+    #[tokio::test]
+    async fn eine_panik_im_abgleich_zaehlt_als_fehlversuch_und_die_naechste_kopplung_laeuft() {
+        let pool = crate::db::test_pool().await;
+        for id in [7101, 7102] {
+            sqlx::query(
+                "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+                 gegenueber_name, richtung, zustand, gegenueber_adresse, gegenueber_protokoll) \
+                 VALUES (?, ?, 'x', 'G', 'meldet_sich', 'aktiv', 'https://h', ?)",
+            )
+            .bind(id)
+            .bind(format!("g{id}"))
+            .bind(i64::from(crate::instanz::PROTOKOLL_SPIEGEL))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let gerufen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g = gerufen.clone();
+        durchlauf_mit(&pool, None, true, move |_pool, _router, k| {
+            let g = g.clone();
+            async move {
+                assert_ne!(k.id, 7101, "Attrappe: Panik in Kopplung 7101");
+                g.lock().unwrap().push(k.id);
+                Ok(())
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(*gerufen.lock().unwrap(), vec![7102]);
+        let plan = plan_lock().as_ref().unwrap()[&7101];
+        assert_eq!(plan.fehlversuche, 1);
     }
 }

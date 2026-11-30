@@ -4,7 +4,8 @@ import type { StatusKategorie } from '../api/types';
 import { parseRouteId } from '../routing/deeplinks';
 import { liesErlaubt, useAdressSuche } from '../routing/useAdressWert';
 import { useAdressAenderung } from '../routing/useLinkAuftrag';
-import type { MeldebildFilter } from '../pages/KraefteuebersichtPage';
+import type { MeldebildSicht } from './meldebild/einheitenliste';
+import type { MeldebildFilter } from './meldebild/filter';
 
 /** Exhaustiv: eine neue Kategorie wird hier zur Typfrage, nicht zum stillen Verwerfen. */
 const KATEGORIE_ERLAUBT: Record<StatusKategorie, true> = {
@@ -22,10 +23,31 @@ export const MELDEBILD_PARAMETER = [
   'filter_abschnitt',
   'traeger',
   'kategorie',
+  'sicht',
   'ohne_auftrag',
   'rueckmeldung_fehlt',
   'q',
 ] as const;
+
+/** Die Sichten außer „alle“ (die steht nicht in der Adresse). */
+const SICHT_ERLAUBT: Record<Exclude<MeldebildSicht, 'alle'>, true> = {
+  aufmerksamkeit: true,
+  'ohne-auftrag': true,
+  frei: true,
+};
+
+/**
+ * Die Sicht aus der Adresse. Ältere Links mit den Einheiten-Schaltern (LLH-1792) lesen weiter:
+ * `ohne_auftrag=1` ist „Ohne Auftrag“, `rueckmeldung_fehlt=1` „Aufmerksamkeit“; geschrieben wird
+ * nur noch `sicht`.
+ */
+function liesSicht(params: URLSearchParams): MeldebildSicht {
+  const sicht = liesErlaubt(params, 'sicht', SICHT_ERLAUBT);
+  if (sicht) return sicht;
+  if (params.get('ohne_auftrag') === '1') return 'ohne-auftrag';
+  if (params.get('rueckmeldung_fehlt') === '1') return 'aufmerksamkeit';
+  return 'alle';
+}
 
 /** Die Felder außer der Suche, aus den Parametern; Fehlendes und Unbekanntes ist leer. */
 function liesFilter(params: URLSearchParams): Omit<MeldebildFilter, 'suche'> {
@@ -33,14 +55,13 @@ function liesFilter(params: URLSearchParams): Omit<MeldebildFilter, 'suche'> {
     abschnittId: parseRouteId(params.get('filter_abschnitt') ?? undefined),
     traeger: params.get('traeger') || null,
     kategorie: liesErlaubt(params, 'kategorie', KATEGORIE_ERLAUBT) ?? null,
-    ohneAuftrag: params.get('ohne_auftrag') === '1',
-    rueckmeldungFehlt: params.get('rueckmeldung_fehlt') === '1',
+    sicht: liesSicht(params),
   };
 }
 
 /**
  * Der Filter des Meldebilds als Zustand der Adresse (LLH-1826, Entwurf D3): `filter_abschnitt`,
- * `traeger`, `kategorie`, `ohne_auftrag=1`, `rueckmeldung_fehlt=1` und die Suche `q` (entprellt,
+ * `traeger`, `kategorie`, `sicht` (LLH-2241) und die Suche `q` (entprellt,
  * das Feld zeigt sofort). Ein leerer Wert steht nicht in der Adresse. Der Setter ist stabil und
  * rechnet vom ausstehenden Stand, zwei Änderungen im selben Zug bauen aufeinander auf.
  */
@@ -73,8 +94,9 @@ export function useMeldebildFilter(): [
         schreibe('filter_abschnitt', neu.abschnittId == null ? null : String(neu.abschnittId));
         schreibe('traeger', neu.traeger);
         schreibe('kategorie', neu.kategorie);
-        schreibe('ohne_auftrag', neu.ohneAuftrag ? '1' : null);
-        schreibe('rueckmeldung_fehlt', neu.rueckmeldungFehlt ? '1' : null);
+        schreibe('sicht', neu.sicht === 'alle' ? null : neu.sicht);
+        p.delete('ohne_auftrag');
+        p.delete('rueckmeldung_fehlt');
         // Leeren wirkt sofort (Zurücksetzen, Marke schließen); Tippen geht entprellt übers Feld.
         if (neu.suche === '') p.delete('q');
       });

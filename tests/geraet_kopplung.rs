@@ -1443,6 +1443,41 @@ async fn zu_viele_fehlversuche_sperren_die_adresse() {
     );
 }
 
+/// AUTH-12: Fehlversuche am Kopplungscode zählen in einem eigenen Zähler. Zehn erfundene Codes
+/// sperren das Koppeln dieser Quelle, nicht die Passwort-Anmeldung eines Menschen hinter
+/// derselben Adresse (Gäste-WLAN der Wache). Mutationsprobe: zählt `koppeln` wieder in die
+/// Anmeldesperre, antwortet der Login mit 429.
+#[tokio::test]
+async fn falsche_kopplungscodes_sperren_die_passwort_anmeldung_nicht() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let peer: SocketAddr = "203.0.113.97:40000".parse().unwrap();
+    for i in 0..10 {
+        let a = koppeln(&app, "ZZZZZZZZ", Some(peer)).await;
+        assert_eq!(a.status, StatusCode::UNAUTHORIZED, "Versuch {i}");
+    }
+    assert_eq!(
+        koppeln(&app, "ZZZZZZZZ", Some(peer)).await.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "das Koppeln selbst ist gesperrt"
+    );
+
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/api/auth/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({ "benutzername": "admin", "passwort": "startpw12" }).to_string(),
+        ))
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(peer));
+    let status = app.clone().oneshot(req).await.unwrap().status();
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "Passwort-Anmeldung derselben Quelle"
+    );
+}
+
 #[tokio::test]
 async fn neuer_code_beendet_das_alte_geraet() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;

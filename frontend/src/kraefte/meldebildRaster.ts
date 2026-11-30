@@ -16,8 +16,6 @@ import type {
 } from '../api/types';
 import type { Dayjs } from 'dayjs';
 import {
-  RUECKMELDUNG_WORT,
-  ohneRueckmeldung,
   rueckmeldungUeberfaelligSeit,
   rueckmeldungZustand,
   type RueckmeldungZustand,
@@ -25,7 +23,7 @@ import {
 import { tonVonRolle, type StatusTon } from '../components/instrument/statusFlaeche';
 import { fahrzeugStatusRolle, statusKategorie, type BesatzungsUrteil } from '../theme/statusFarben';
 import { isAufgebraucht, materialDarstellung, mengeText } from './materialPosten';
-import { materialAusfall } from './materialVerdichtungKern';
+import { isMaterialAusfall, materialAusfall } from './materialVerdichtungKern';
 import { verdichte, type StaerkeSumme, type Rohdaten } from './kraeftebild';
 import {
   needsOhneFahrzeugKnoten,
@@ -38,7 +36,7 @@ import {
   type MittelQuelle,
   type PersonImBaum,
 } from './kraeftebaumKern';
-import { KATEGORIE_REIHENFOLGE, OHNE_STATUS, type KategorieOderOhne } from './statusAchse';
+import { OHNE_STATUS } from './statusAchse';
 import { funktionText } from './einsatzfunktionKern';
 
 /**
@@ -184,6 +182,16 @@ export interface RasterZeile {
    * (LLH-1075, `NichtUebernommenMarke`).
    */
   isNichtUebernommen: boolean;
+  /**
+   * Nur Fahrzeug- und Personenzeilen: die Statuskategorie (LLH-2241, „Frei“ und Hinweise);
+   * sonst `null`.
+   */
+  kategorie: StatusKategorie | null;
+  /**
+   * Nur Mittelzeilen: das Mittel ist ausgefallen — Fahrzeug oder Person „nicht verfügbar“,
+   * Material im Topf Ausfall (LLH-2241, Hinweise der Einheit).
+   */
+  ausfall: boolean;
   children?: RasterZeile[];
 }
 
@@ -218,6 +226,15 @@ export function fmsEtikett(label: string, anker: number | null | undefined): str
   return anker != null ? `S${anker} · ${fmsWort(label, anker)}` : label;
 }
 
+/** Kategorie eines Fahrzeugstatus: der Katalog vor dem Wert am Fahrzeug, wie {@link fahrzeugStatus}. */
+function fahrzeugKategorie(
+  ef: EinsatzFahrzeug,
+  katalog: ReadonlyMap<number, FahrzeugStatus>,
+): StatusKategorie | null {
+  const eintrag = ef.status_id != null ? katalog.get(ef.status_id) : undefined;
+  return eintrag?.kategorie ?? ef.status_kategorie ?? null;
+}
+
 export function fahrzeugStatus(
   ef: EinsatzFahrzeug,
   katalog: ReadonlyMap<number, FahrzeugStatus>,
@@ -241,7 +258,7 @@ function codeVon(w: StatusWert | null | undefined): string | null {
 }
 
 /** Ein Katalogeintrag als Chip-Beschreibung (Ton nur aus der Kategorie). */
-function statusWertAnzeige(w: StatusWert): MittelStatus {
+export function statusWertAnzeige(w: StatusWert): MittelStatus {
   return {
     ton: tonAusKategorie(w.kategorie, w.fms_anker ?? null),
     wort: fmsWort(w.label, w.fms_anker),
@@ -430,6 +447,8 @@ const LEER: Omit<RasterZeile, 'key' | 'art' | 'bezeichnung' | 'zusatz' | 'status
   gruppe: null,
   materialAusfall: 0,
   isNichtUebernommen: false,
+  kategorie: null,
+  ausfall: false,
 };
 
 function personZeile(x: PersonImBaum): RasterZeile {
@@ -442,6 +461,8 @@ function personZeile(x: PersonImBaum): RasterZeile {
     bezeichnung: ep.name,
     zusatz: funktionText(ep),
     status: personStatus(ep),
+    kategorie: ep.status_kategorie ?? null,
+    ausfall: ep.status_kategorie === 'nicht_verfuegbar',
     person: {
       position: ep.staerke_position ?? null,
       isFuehrer: x.isFuehrer,
@@ -463,6 +484,7 @@ function mittelZeilen(
 ): RasterZeile[] {
   const zeilen: RasterZeile[] = m.fahrzeuge.map((f): RasterZeile => {
     const ef = f.fahrzeug;
+    const kategorie = fahrzeugKategorie(ef, katalog);
     // Nach der Besatzung die Beladung (LLH-1225 D14).
     const kinder = [
       ...f.besatzung.map(personZeile),
@@ -478,6 +500,8 @@ function mittelZeilen(
       bezeichnung: ef.funkrufname,
       zusatz: ef.fahrzeugtyp ?? null,
       status: fahrzeugStatus(ef, katalog),
+      kategorie,
+      ausfall: kategorie === 'nicht_verfuegbar',
       seit: ef.status_seit ?? null,
       fahrzeugTz: {
         fahrzeugtyp: ef.fahrzeugtyp ?? null,
@@ -537,6 +561,7 @@ function materialGruppe(
       bezeichnung: em.bezeichnung,
       zusatz: null,
       status: materialZustand(em),
+      ausfall: isMaterialAusfall(em),
     })),
   };
 }
@@ -658,21 +683,6 @@ export function aufklappbareSchluessel(zeilen: readonly RasterZeile[]): string[]
   return schluesselBisStufe(zeilen, 'alles');
 }
 
-// ── Statusband ────────────────────────────────────────────────────────────────
-
-export interface BandZelle {
-  schluessel: string;
-  /**
-   * FMS-Code („S4"), sonst `null` — dann steht im Statusband das Wort (keine erfundene Ziffer,
-   * kein Kürzel „Einh."/„Pers.", das nur die Gruppe wiederholt).
-   */
-  code: string | null;
-  wert: number;
-  /** Beschriftung unter der Zahl — der zweite Kanal. */
-  wort: string;
-  ton: StatusTon;
-}
-
 // ── Rückmeldung je Einheit ────────────────────────────────────────────────────
 
 /** Rückmeldung einer Einheitenzeile: der Zustand und — falls vorhanden — die letzte Meldung. */
@@ -775,102 +785,4 @@ export function toenungsGruende(
     gruende.push({ art: 'rueckmeldung_keine' });
   }
   return gruende;
-}
-
-/**
- * Die Kachel „keine Rückmeldung": Einheiten, von denen NIE eine Rückmeldung kam; überfällige
- * zählen nicht (das zeigt ihre Zeile). Gezählt über die GEFILTERTEN Zeilen wie die übrigen
- * Bandzellen, rekursiv samt Untereinheiten (D12). Bei 0 entfällt die Kachel — eine rote Null meldete das Gegenteil.
- * `nur`: die Treffer eines Einheiten-Filters (LLH-1792); Rahmen-Obereinheiten zählen nicht.
- */
-export function keineRueckmeldungZelle(
-  zeilen: readonly RasterZeile[],
-  daten: Rueckmeldungen,
-  nur: ReadonlySet<number> | null = null,
-): BandZelle | null {
-  const ids = einheitZeilen(zeilen)
-    .filter(istEchteEinheit)
-    .map((z) => z.einheitId)
-    .filter((id) => !nur || nur.has(id));
-  const anzahl = ohneRueckmeldung(ids, daten);
-  if (anzahl === 0) return null;
-  return {
-    schluessel: 'rueckmeldung-keine',
-    code: null,
-    wert: anzahl,
-    wort: RUECKMELDUNG_WORT.keine,
-    ton: 'alarm',
-  };
-}
-
-/**
- * Einheiten je Status — eine Zelle je Katalogstatus mit mindestens einer Einheit, in
- * `sortier`-Folge; Fahrzeug- und Handstatus zählen gleich. Danach „gemischt“ und „ohne
- * Status“, wenn belegt — jede Einheit genau einmal, damit das Band sich auf die Einheitenzahl
- * summiert. „ohne Status“ ist echte Datenlage und NICHT die Kachel „keine Rückmeldung“
- * (eigene Gruppe, sonst stünde sie doppelt).
- */
-export function einheitBand(einheiten: readonly Einheit[]): BandZelle[] {
-  const je = new Map<number, { wert: StatusWert; anzahl: number }>();
-  let gemischt = 0;
-  let ohne = 0;
-  for (const e of einheiten) {
-    const s = e.status;
-    if (s && (s.quelle === 'fahrzeuge' || s.quelle === 'hand') && s.status) {
-      const bisher = je.get(s.status.status_id);
-      if (bisher) bisher.anzahl += 1;
-      else je.set(s.status.status_id, { wert: s.status, anzahl: 1 });
-    } else if (s?.quelle === 'gemischt') {
-      gemischt += 1;
-    } else {
-      ohne += 1;
-    }
-  }
-  const zellen: BandZelle[] = [...je.values()]
-    .sort((a, b) => a.wert.sortier - b.wert.sortier || a.wert.status_id - b.wert.status_id)
-    .map(({ wert, anzahl }) => {
-      const a = statusWertAnzeige(wert);
-      return {
-        schluessel: `eh-${wert.status_id}`,
-        code: a.code,
-        wert: anzahl,
-        wort: a.wort,
-        ton: a.ton,
-      };
-    });
-  if (gemischt > 0) {
-    zellen.push({
-      schluessel: 'eh-gemischt',
-      code: null,
-      wert: gemischt,
-      wort: 'gemischt',
-      ton: 'neutral',
-    });
-  }
-  if (ohne > 0) {
-    zellen.push({
-      schluessel: 'eh-ohne',
-      code: null,
-      wert: ohne,
-      wort: OHNE_STATUS.label,
-      ton: 'neutral',
-    });
-  }
-  return zellen;
-}
-
-/** Personal je Statuskategorie — vier Eimer in fester Folge, nur die belegten. */
-export function personalBand(personal: readonly EinsatzPersonal[]): BandZelle[] {
-  const zaehler = new Map<KategorieOderOhne, number>();
-  for (const ep of personal) {
-    const k: KategorieOderOhne = ep.status_kategorie ?? 'ohne';
-    zaehler.set(k, (zaehler.get(k) ?? 0) + 1);
-  }
-  return KATEGORIE_REIHENFOLGE.filter((k) => (zaehler.get(k) ?? 0) > 0).map((k) => ({
-    schluessel: `pers-${k}`,
-    code: null,
-    wert: zaehler.get(k)!,
-    wort: k === 'ohne' ? OHNE_STATUS.label : statusKategorie[k].label,
-    ton: k === 'ohne' ? 'neutral' : tonAusKategorie(k),
-  }));
 }

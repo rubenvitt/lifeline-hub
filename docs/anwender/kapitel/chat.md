@@ -2,7 +2,7 @@
 titel: Chat
 gruppen: [alle]
 reihenfolge: 500
-quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/chat/, src/benachrichtigung/]
+quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, src/chat/, src/benachrichtigung/]
 ---
 
 ## Überblick
@@ -112,6 +112,11 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
   Nachrichten anderer zeigen im Aktionsmenü diese beiden Punkte nicht.
 - **„Zu ETB“** braucht zusätzlich die Freigabe des Moduls ETB, **„Zu Auftrag“** die des Moduls
   Aufträge. Fehlt sie, steht der Punkt mit „Keine Berechtigung“ gesperrt im Menü.
+- **Ein Bezug** braucht die Freigabe des Moduls, dem das Objekt gehört, etwa Personen für eine
+  Person oder Schäden für einen Schaden. Fehlt sie, lehnt der Server den Bezug ab, ob es das
+  Objekt gibt oder nicht.
+- **Anhänge des Chats** öffnet und löscht nur, wer den Chat sehen darf. Ist er jemandem
+  ausgeblendet oder per Rolle gesperrt, sind ihm auch die Dateien darin gesperrt.
 
 ### Übernehmen ins ETB und in Aufträge
 
@@ -164,6 +169,12 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 
 - Eine Nachricht darf so lang sein wie ein ETB-Eintrag (20 000 Zeichen); darüber sperrt „Senden“,
   und der Zähler unter dem Feld nennt die Überlänge.
+- Eine Nachricht trägt höchstens so viele Anhänge wie ein ETB-Eintrag (10), damit sie sich ganz
+  übernehmen lässt. Darüber sperrt „Senden“, unter dem Feld steht „Anhänge · zu viele“, und die
+  gewählten Dateien bleiben stehen.
+- Ein Kanalname hat höchstens 100 Zeichen, eine Beschreibung höchstens 2 000. Der Name lässt
+  sich nicht länger tippen; eine zu lange Beschreibung zeigt ihren Zähler und verhindert
+  „Anlegen“.
 - Gelöschte Nachrichten bleiben als „Nachricht gelöscht“ im Verlauf stehen, ohne Inhalt.
 - Ohne Netz wartet das Senden, der Text bleibt im Feld. Kommt die Verbindung zurück, während die
   Seite offen ist, geht die Nachricht hinaus. Der Chat gehört nicht zu dem, was die App ohne Netz

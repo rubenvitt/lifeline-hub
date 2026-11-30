@@ -326,7 +326,10 @@ pub async fn koppeln(
     JsonBody(a): JsonBody<KoppelnAnfrage>,
 ) -> Result<Response, AppError> {
     if let Some(ip) = peer_ip {
-        if crate::auth::rate_limit::ist_gesperrt(ip) {
+        if crate::auth::rate_limit::code::ist_gesperrt(
+            crate::auth::rate_limit::code::Weg::InstanzKoppeln,
+            ip,
+        ) {
             return Err(AppError::TooManyRequests(
                 "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".to_string(),
             ));
@@ -344,7 +347,10 @@ pub async fn koppeln(
         // Nach außen einheitlich 401, auch bei einem Konflikt mit einer bestehenden Kopplung.
         Err(AppError::Unauthorized | AppError::Conflict(_)) => {
             if let Some(ip) = peer_ip {
-                crate::auth::rate_limit::fehlversuch(ip, None);
+                crate::auth::rate_limit::code::fehlversuch(
+                    crate::auth::rate_limit::code::Weg::InstanzKoppeln,
+                    ip,
+                );
             }
             tracing::warn!(peer_ip = ?peer_ip, "Instanzkopplung abgewiesen");
             return Err(AppError::Unauthorized);
@@ -844,9 +850,15 @@ async fn send_einloesen_mit(
 // ── Melden ───────────────────────────────────────────────────────────────────────────────────
 
 /// POST /api/instance/check-in — eine gekoppelte Instanz meldet sich (signiert, design.md D4).
-pub async fn melden(
-    State(state): State<AppState>,
-    anfrage: GekoppelteInstanz,
+/// Auch ein Fehler geht signiert hinaus (LLH-2182, INST-08).
+pub async fn melden(State(state): State<AppState>, anfrage: GekoppelteInstanz) -> Response {
+    let ergebnis = melden_signiert(&state, &anfrage).await;
+    anfrage.signiert(ergebnis).await
+}
+
+async fn melden_signiert(
+    state: &AppState,
+    anfrage: &GekoppelteInstanz,
 ) -> Result<Response, AppError> {
     let body: MeldenAnfrage = anfrage.json()?;
     // Sperrt das Push-Relais diese Instanz, erfährt es der ELW (LLH-2074).
@@ -902,10 +914,16 @@ pub async fn lan(
 
 /// POST /api/instance/certificate — signierte Aussage über das eigene TLS-Zertifikat für die
 /// meldende Seite einer Direktkopplung (LLH-1497, design.md D3). Ohne Nutzdaten; die meldende
-/// Seite vergleicht die Aussage mit dem Zertifikat, das sie gesehen hat.
-pub async fn zertifikat(
-    State(state): State<AppState>,
-    anfrage: GekoppelteInstanz,
+/// Seite vergleicht die Aussage mit dem Zertifikat, das sie gesehen hat. Auch ein Fehler geht
+/// signiert hinaus (LLH-2182, INST-08).
+pub async fn zertifikat(State(state): State<AppState>, anfrage: GekoppelteInstanz) -> Response {
+    let ergebnis = zertifikat_signiert(&state, &anfrage).await;
+    anfrage.signiert(ergebnis).await
+}
+
+async fn zertifikat_signiert(
+    state: &AppState,
+    anfrage: &GekoppelteInstanz,
 ) -> Result<Response, AppError> {
     if anfrage.kopplung.richtung() != Some(InstanzKopplungRichtung::WirdGemeldet)
         || anfrage.kopplung.art() != InstanzKopplungArt::VorOrt
@@ -921,11 +939,21 @@ pub async fn zertifikat(
 // ── Abgleich der Einsätze (LLH-1492) ─────────────────────────────────────────────────────────
 
 /// POST /api/instance/mirror — eine gekoppelte Instanz gleicht Einsätze ab (signiert, design.md
-/// D6): Lieferungen ihrer Einsätze und ihre Stände der unseren hinein, unsere hinaus.
+/// D6): Lieferungen ihrer Einsätze und ihre Stände der unseren hinein, unsere hinaus. Auch ein
+/// Fehler geht signiert hinaus (LLH-2182, INST-08).
 pub async fn spiegel_abgleich(
     State(state): State<AppState>,
     axum::Extension(platz): axum::Extension<crate::instanz::spiegel::antrag::RouterPlatz>,
     anfrage: GekoppelteInstanz,
+) -> Response {
+    let ergebnis = spiegel_abgleich_signiert(&state, &platz, &anfrage).await;
+    anfrage.signiert(ergebnis).await
+}
+
+async fn spiegel_abgleich_signiert(
+    state: &AppState,
+    platz: &crate::instanz::spiegel::antrag::RouterPlatz,
+    anfrage: &GekoppelteInstanz,
 ) -> Result<Response, AppError> {
     let body: crate::instanz::spiegel::paket::SpiegelPaket = anfrage.json()?;
     let antwort = crate::etb::nachlauf::ohne_verteilung(

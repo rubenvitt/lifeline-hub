@@ -295,6 +295,55 @@ describe('BenutzerPage', () => {
     });
   });
 
+  it('bietet bei einem inaktiven SSO-Konto „Freischalten“ statt „Reaktivieren“', async () => {
+    // Neue SSO-Konten warten auf Freischaltung (LLH-2177); ein lokales Konto heißt weiter
+    // „Reaktivieren“.
+    let patchBody: Record<string, unknown> | null = null;
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer(),
+          benutzer({
+            id: 2,
+            anzeigename: 'Eva',
+            benutzername: 'eva',
+            system_rolle: 'keiner',
+            aktiv: false,
+            passwort_gesetzt: false,
+          }),
+          benutzer({
+            id: 3,
+            anzeigename: 'Max',
+            benutzername: 'max',
+            system_rolle: 'keiner',
+            aktiv: false,
+          }),
+        ]),
+      ),
+      http.patch('/api/users/2', async ({ request }) => {
+        patchBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          benutzer({ id: 2, anzeigename: 'Eva', benutzername: 'eva', system_rolle: 'keiner' }),
+        );
+      }),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+
+    const maxMenue = await oeffneMenue('Max');
+    expect(within(maxMenue).getByRole('menuitem', { name: 'Reaktivieren' })).toBeInTheDocument();
+    expect(within(maxMenue).queryByRole('menuitem', { name: 'Freischalten' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+
+    await waehle('Eva', 'Freischalten');
+    await waitFor(() => expect(patchBody).toEqual({ aktiv: true }));
+  });
+
   it('sperrt beim Reaktivieren nur die geklickte Zeile, nicht alle', async () => {
     const patchIds: number[] = [];
     // Default-No-op: der Executor läuft synchron und ersetzt ihn sofort durch den echten Resolver.

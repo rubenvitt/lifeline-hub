@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0123
 titel: Ein dauerhafter Zugang entsteht nur im Bestätigungsfenster der Sitzung
 status: akzeptiert
 datum: 2026-11-30
@@ -14,7 +14,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-oz07v00m-passkey-bestaetigung-design.md
 ---
 
-# ADR-0116: Ein dauerhafter Zugang entsteht nur im Bestätigungsfenster der Sitzung
+# ADR-0123: Ein dauerhafter Zugang entsteht nur im Bestätigungsfenster der Sitzung
 
 ## Regeln
 

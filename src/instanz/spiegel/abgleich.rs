@@ -286,6 +286,7 @@ async fn uebernehme_alle(
             meldend,
             vor_ort: kopplung.art() == crate::instanz::InstanzKopplungArt::VorOrt,
             gegenueber_mitarbeit,
+            kontingent: super::kontingent::aktuell(),
         };
         let vorher: Option<i64> =
             sqlx::query_scalar("SELECT einsatz_id FROM einsatz_spiegel WHERE fremde_kennung = ?")
@@ -516,8 +517,13 @@ pub async fn handle_abgleich(
                 .await?;
             }
         }
-        let fertig =
-            super::anhang::uebernehme_teile(conn, kopplung.id, &anfrage.anhang_teile).await?;
+        let fertig = super::anhang::uebernehme_teile(
+            conn,
+            kopplung.id,
+            &anfrage.anhang_teile,
+            super::kontingent::aktuell().bytes,
+        )
+        .await?;
         uebernommen.einsaetze.extend(fertig);
         let quittiert =
             super::antrag::quittungen_uebernehmen(conn, kopplung.id, &anfrage.quittungen).await?;
@@ -572,7 +578,9 @@ pub async fn handle_abgleich(
         let lieferungen = liefere_alle(conn, eigen, kopplung, &orgs, &staende, &mut budget).await?;
         let anhang_teile =
             super::anhang::liefere_teile(conn, kopplung.id, &anfrage.abrufe, budget.bytes).await?;
-        let abrufe = super::anhang::offene_abrufe(conn, kopplung.id).await?;
+        let abrufe =
+            super::anhang::offene_abrufe(conn, kopplung.id, super::kontingent::aktuell().bytes)
+                .await?;
         let ids: Vec<i64> = antraege.iter().map(|a| a.id).collect();
         super::antrag::markiere_zugestellt(conn, &ids).await?;
         let mitarbeit_nachtraege = super::nachtrag::list_offene(conn, kopplung.id).await?;
@@ -705,7 +713,7 @@ pub async fn abgleich_einmal(
                 liefere_alle(conn, &eigen, kopplung, &orgs, &ziele, &mut budget).await?;
             let anhang_teile =
                 super::anhang::liefere_teile(conn, kopplung.id, &abgerufen, budget.bytes).await?;
-            let abrufe = super::anhang::offene_abrufe(conn, kopplung.id).await?;
+            let abrufe = super::anhang::offene_abrufe(conn, kopplung.id, super::kontingent::aktuell().bytes).await?;
             let quittungen = super::antrag::offene_quittungen(conn, kopplung.id).await?;
             // Hinweise nach den Lieferungen: erst das Liefern gibt einem neuen Einsatz seine
             // Kennung (LLH-1495, D2); ihr Platz kommt aus der Reserve.
@@ -837,7 +845,12 @@ pub async fn abgleich_einmal(
             bruch_antworten =
                 super::fuehrung::beantworte_staende(conn, kopplung.id, &antwort.staende).await?;
             let fertig =
-                super::anhang::uebernehme_teile(conn, kopplung.id, &antwort.anhang_teile).await?;
+                super::anhang::uebernehme_teile(
+                    conn,
+                    kopplung.id,
+                    &antwort.anhang_teile,
+                    super::kontingent::aktuell().bytes,
+                ).await?;
             uebernommen.einsaetze.extend(fertig);
             let gesendet: Vec<i64> = anfrage.antraege.iter().map(|a| a.id).collect();
             super::antrag::markiere_zugestellt(conn, &gesendet).await?;

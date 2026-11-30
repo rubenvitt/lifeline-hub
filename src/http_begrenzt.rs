@@ -41,6 +41,14 @@ pub const DECKEL_PLAYLIST: usize = 256 * 1024;
 /// Deckel für die Vorschau eines Drohnenfotos (LLH-2108): ein verkleinertes JPEG der Quelle.
 pub const DECKEL_FOTO: usize = 2 * 1024 * 1024;
 
+/// Deckel für Antworten des Push-Relais (LLH-2202): die Registrierung (Server-ID und Geheimnis)
+/// und die Ergebnisse eines Versands, höchstens 100 kurze Einträge je Aufruf.
+pub const DECKEL_RELAIS: usize = 64 * 1024;
+
+/// Deckel für Antworten des karten-service (LLH-2202): Bau-Auftrag, Regionen, Bau-Liste und
+/// Zeitplan. Die Bau-Liste kappt der Dienst selbst (`karten-service/src/jobs.rs`, `kappe_verlauf`).
+pub const DECKEL_KARTEN_SERVICE: usize = 1024 * 1024;
+
 /// Fehler beim begrenzten Einlesen.
 #[derive(Debug)]
 pub enum LeseFehler {

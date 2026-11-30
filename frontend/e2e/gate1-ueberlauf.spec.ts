@@ -778,9 +778,11 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
     },
     {
       // Datenanker statt Kennzahlenkopf (der steht auch über leerer Tabelle): die
-      // Sammelzeile „Ohne Einheit" gibt es nur, wenn eine Kraft disponiert ist.
+      // Sammelzeile „Ohne Einheit" gibt es nur, wenn eine Kraft disponiert ist. In der Liste: das
+      // Meldeblatt trägt sie auch, steht aber nur auf Papier (LLH-2241).
       pfad: `/einsaetze/${einsatzId}/kraefteuebersicht`,
-      anker: (p: Page) => p.getByText('Ohne Einheit', { exact: true }),
+      anker: (p: Page) =>
+        p.locator('[data-lfh="kraefte-liste"]').getByText('Ohne Einheit', { exact: true }),
     },
     {
       // Lagebesprechung (LLH-1111) mit Termin, Vorbereitung (LFH-550) und Verlauf. Anker ist die

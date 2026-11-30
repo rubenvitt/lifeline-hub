@@ -5,7 +5,7 @@
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
-use lifeline_hub::meldung::vorschlag::{einreichen_tx, Herkunft, NeuerVorschlag};
+use lifeline_hub::meldung::vorschlag::{einreichen_tx, Einreichung, Herkunft, NeuerVorschlag};
 use lifeline_hub::public_api::scope::Scope;
 use lifeline_hub::public_api::zugang;
 use serde_json::{json, Value};
@@ -17,7 +17,7 @@ use common::{
     setup_mit_pool,
 };
 
-/// Ein Maschinenzugang der Org des Einsatzes.
+/// Ein Maschinenzugang der Org des Einsatzes, für ihn freigegeben.
 async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
     let org: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
         .bind(einsatz)
@@ -25,7 +25,7 @@ async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
         .await
         .unwrap();
     let mut c = pool.acquire().await.unwrap();
-    zugang::anlegen(
+    let id = zugang::anlegen(
         &mut c,
         org,
         &format!("Z{}", uuid::Uuid::new_v4().simple()),
@@ -35,7 +35,15 @@ async fn zugang_anlegen(pool: &sqlx::SqlitePool, einsatz: i64) -> String {
         &lifeline_hub::zeit::jetzt(),
     )
     .await
-    .unwrap()
+    .unwrap();
+    // Ohne Freigabe gälte jeder Vorschlag sofort als abgelaufen (LLH-2180).
+    sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+        .bind(&id)
+        .bind(einsatz)
+        .execute(&mut *c)
+        .await
+        .unwrap();
+    id
 }
 
 /// Legt einen offenen Vorschlag an (empfangen jetzt) und liefert seine Kennung.
@@ -54,7 +62,7 @@ async fn vorschlag(
     };
     let jetzt = lifeline_hub::zeit::jetzt();
     let mut c = pool.acquire().await.unwrap();
-    let (v, neu) = einreichen_tx(
+    let ergebnis = einreichen_tx(
         &mut c,
         &NeuerVorschlag {
             einsatz_id: einsatz,
@@ -69,8 +77,10 @@ async fn vorschlag(
     )
     .await
     .unwrap();
-    assert!(neu);
-    v.id
+    match ergebnis {
+        Einreichung::Neu(v) => v.id,
+        andere => panic!("erwartet einen neuen Vorschlag, war {andere:?}"),
+    }
 }
 
 fn meldung_koerper(inhalt: &str, client_id: Option<&str>) -> Value {
@@ -90,10 +100,52 @@ fn liste_pfad(e: i64) -> String {
     format!("/api/incidents/{e}/report-suggestions")
 }
 
-async fn liste(app: &axum::Router, cookie: &str, e: i64) -> Vec<Value> {
+/// Die ganze Antwort der Liste: `items`, `more`, `by_access`.
+async fn liste_ganz(app: &axum::Router, cookie: &str, e: i64) -> Value {
     let (s, v) = anfrage(app, "GET", &liste_pfad(e), cookie, None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    v.as_array().unwrap().clone()
+    v
+}
+
+async fn liste(app: &axum::Router, cookie: &str, e: i64) -> Vec<Value> {
+    liste_ganz(app, cookie, e).await["items"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+/// Sammelverwerfen der offenen Vorschläge eines Zugangs.
+async fn verwerfen_je_zugang(
+    app: &axum::Router,
+    cookie: &str,
+    e: i64,
+    zugang_id: &str,
+) -> (StatusCode, Value) {
+    anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{e}/report-suggestions/discard"),
+        cookie,
+        Some(&json!({ "access_id": zugang_id })),
+    )
+    .await
+}
+
+/// Legt `anzahl` offene Vorschläge des Zugangs in einer Anweisung an (empfangen jetzt).
+async fn offene_anlegen(pool: &sqlx::SqlitePool, e: i64, zugang_id: &str, anzahl: i64) {
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
+         INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
+         absender_kennung, signiert, empfangen_at) \
+         SELECT ?2, ?3, 'masse-' || i, 'Text ' || i, 'funk-gateway', 'unit-7', 1, ?4 FROM n",
+    )
+    .bind(anzahl)
+    .bind(e)
+    .bind(zugang_id)
+    .bind(lifeline_hub::zeit::jetzt())
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 async fn uebernehmen(
@@ -457,6 +509,8 @@ async fn geraet_bekommt_403() {
         verwerfen(&app, &geraet, e, vid).await,
         StatusCode::FORBIDDEN
     );
+    let (s, _) = verwerfen_je_zugang(&app, &geraet, e, &z).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
     assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
     assert_eq!(liste(&app, &admin, e).await.len(), 1);
 }
@@ -481,6 +535,8 @@ async fn am_spiegel_lehnen_uebernahme_und_verwerfen_ab() {
     let (s, v) = uebernehmen(&app, &admin, e, a, &meldung_koerper("Text", None)).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(verwerfen(&app, &admin, e, b).await, StatusCode::CONFLICT);
+    let (s, v) = verwerfen_je_zugang(&app, &admin, e, &z).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
     let offen: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM meldung_vorschlag WHERE einsatz_id = ? AND status = 'offen'",
@@ -529,6 +585,85 @@ async fn mitarbeit_darf_vorschlaege_lesen_aber_nicht_uebernehmen_oder_verwerfen(
     let (s, v) = uebernehmen(&app, &mit, e, vid, &meldung_koerper("Text", None)).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     assert_eq!(verwerfen(&app, &mit, e, vid).await, StatusCode::FORBIDDEN);
+    let (s, _) = verwerfen_je_zugang(&app, &mit, e, &z).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
     assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
     assert_eq!(liste(&app, &admin, e).await.len(), 1);
+}
+
+#[tokio::test]
+async fn nach_widerruf_des_zugangs_sind_seine_vorschlaege_verfallen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let z = zugang_anlegen(&pool, e).await;
+    let vid = vorschlag(&pool, e, &z, "a", "Text").await;
+    assert_eq!(liste(&app, &admin, e).await.len(), 1);
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/admin/integrations/{z}/revoke"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    assert!(liste(&app, &admin, e).await.is_empty());
+    let (s, v) = uebernehmen(&app, &admin, e, vid, &meldung_koerper("Text", None)).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
+}
+
+#[tokio::test]
+async fn liste_nennt_rest_und_anzahl_je_zugang() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let z1 = zugang_anlegen(&pool, e).await;
+    let z2 = zugang_anlegen(&pool, e).await;
+    offene_anlegen(&pool, e, &z1, 203).await;
+    vorschlag(&pool, e, &z2, "x", "Einzeln").await;
+
+    let v = liste_ganz(&app, &admin, e).await;
+    let items = v["items"].as_array().unwrap();
+    assert_eq!(items.len(), 200, "höchstens die Grenze");
+    assert_eq!(v["more"], 4);
+    assert_eq!(items[0]["access"]["id"], json!(z1));
+    let je = v["by_access"].as_array().unwrap();
+    assert_eq!(je.len(), 2, "{v}");
+    assert_eq!(je[0]["id"], json!(z1));
+    assert_eq!(je[0]["count"], 203);
+    assert_eq!(je[1]["id"], json!(z2));
+    assert_eq!(je[1]["count"], 1);
+    assert!(je[0]["name"].as_str().unwrap().starts_with('Z'));
+}
+
+#[tokio::test]
+async fn sammelverwerfen_verwirft_die_offenen_eines_zugangs() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let z1 = zugang_anlegen(&pool, e).await;
+    let z2 = zugang_anlegen(&pool, e).await;
+    offene_anlegen(&pool, e, &z1, 5).await;
+    let bleibt = vorschlag(&pool, e, &z2, "x", "Bleibt").await;
+
+    let (s, v) = verwerfen_je_zugang(&app, &admin, e, &z1).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["discarded"], 5);
+    let offen: Vec<i64> = liste(&app, &admin, e)
+        .await
+        .iter()
+        .map(|v| v["id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(offen, vec![bleibt]);
+    assert_eq!(meldungen_im_einsatz(&pool, e).await, 0);
+
+    // Ein zweites Mal und ein unbekannter Zugang: nichts mehr zu verwerfen.
+    let (s, v) = verwerfen_je_zugang(&app, &admin, e, &z1).await;
+    assert_eq!((s, v["discarded"].clone()), (StatusCode::OK, json!(0)));
+    let (s, v) = verwerfen_je_zugang(&app, &admin, e, "unbekannt").await;
+    assert_eq!((s, v["discarded"].clone()), (StatusCode::OK, json!(0)));
 }

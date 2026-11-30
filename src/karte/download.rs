@@ -209,6 +209,24 @@ pub fn validiere_download_url(roh: &str) -> Result<Url, String> {
     Ok(url)
 }
 
+/// Nur der Host einer Download-URL, für Logs (LLH-2202): Eine „Per URL“ geladene Karte kann ein
+/// Token in der Query tragen (signierte Bucket-URL), selten auch im Pfad.
+pub fn host_fuer_log(url: &Url) -> &str {
+    url.host_str().unwrap_or("?")
+}
+
+/// Eine gespeicherte Quell-URL ohne Query, Fragment und Anmeldedaten (LLH-2202), für Personen
+/// ohne Systemadmin-Rolle. Der Pfad bleibt: aus ihm liest die Verwaltung den Datenstand. Eine
+/// unlesbare URL wird ganz verborgen.
+pub fn quell_url_ohne_geheimnis(roh: &str) -> Option<String> {
+    let mut url = Url::parse(roh).ok()?;
+    url.set_query(None);
+    url.set_fragment(None);
+    url.set_username("").ok()?;
+    url.set_password(None).ok()?;
+    Some(url.to_string())
+}
+
 /// Idle-/Read-Timeout gegen stockende Verbindungen. Setzt sich nach jedem Read zurück, beendet
 /// also keinen gesunden, langsamen Großdownload — ohne ihn hinge `chunk().await` ewig, und das
 /// Abbruch-Flag griffe nie.
@@ -348,7 +366,7 @@ pub async fn lade_datei(
         .get(url)
         .send()
         .await
-        .map_err(|e| DownloadFehler::Http(e.to_string()))?;
+        .map_err(|e| DownloadFehler::Http(e.without_url().to_string()))?;
     if !resp.status().is_success() {
         return Err(DownloadFehler::Status(resp.status().as_u16()));
     }
@@ -384,7 +402,7 @@ pub async fn lade_datei(
         let chunk = match resp
             .chunk()
             .await
-            .map_err(|e| DownloadFehler::Http(e.to_string()))?
+            .map_err(|e| DownloadFehler::Http(e.without_url().to_string()))?
         {
             Some(c) => c,
             None => break,
@@ -780,6 +798,44 @@ mod tests {
         assert!(
             matches!(err, DownloadFehler::ZuGross { .. }),
             "Streaming-Backstop muss abbrechen, war {err:?}"
+        );
+    }
+
+    /// LLH-2202: Ein Netzfehler trägt die URL nicht weiter (Token in der Query).
+    #[tokio::test]
+    async fn netzfehler_nennt_die_url_nicht() {
+        let tmp = tempfile::tempdir().unwrap();
+        let err = lade_datei(
+            &reqwest::Client::new(),
+            Url::parse("http://127.0.0.1:9/a.mbtiles?X-Amz-Signature=geheim").unwrap(),
+            &tmp.path().join("x.part"),
+            &Fortschritt::default(),
+            None,
+            MAX_DOWNLOAD_BYTES,
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, DownloadFehler::Http(_)), "{err:?}");
+        let text = err.to_string();
+        assert!(
+            !text.contains("geheim") && !text.contains("127.0.0.1"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn quell_url_ohne_query_fragment_und_anmeldedaten() {
+        assert_eq!(
+            quell_url_ohne_geheimnis(
+                "https://nutzer:pw@bucket.example/maps/de.20260701.mbtiles?X-Amz-Signature=abc#x"
+            )
+            .as_deref(),
+            Some("https://bucket.example/maps/de.20260701.mbtiles")
+        );
+        assert_eq!(quell_url_ohne_geheimnis("kein url"), None);
+        assert_eq!(
+            host_fuer_log(&Url::parse("https://bucket.example/a?t=geheim").unwrap()),
+            "bucket.example"
         );
     }
 

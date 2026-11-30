@@ -90,6 +90,27 @@ async fn ueberlanger_name_ist_400_ohne_audit_und_ohne_fehlversuch() {
     );
 }
 
+/// LLH-2192 (QUER-04): ein Zeilenumbruch im Inneren des Namens schriebe eine gefälschte
+/// Logzeile. Er endet mit 400, bevor Audit, Sperre oder Log den Namen sehen.
+#[tokio::test]
+async fn name_mit_zeilenumbruch_ist_400_ohne_audit() {
+    let (app, pool) = setup_mit_pool().await;
+    let vorher = audit_zeilen(&pool).await;
+    let (status, json) = login(
+        &app,
+        "192.0.2.35:4000",
+        "x\n2026-11-29T10:00:00Z  WARN Datenbank beschädigt",
+        "falsch",
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
+    assert!(
+        json["error"].as_str().unwrap().contains("Steuerzeichen"),
+        "{json}"
+    );
+    assert_eq!(audit_zeilen(&pool).await, vorher, "kein Audit für 400");
+}
+
 /// Gegenprobe zu oben: ein langer, aber zulässiger Name ist ein gewöhnlicher Fehlversuch und
 /// steht gekürzt im Audit.
 #[tokio::test]

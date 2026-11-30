@@ -37,12 +37,18 @@ pub struct LoginRequest {
 /// Login da. Widerruf bleibt serverseitig (Abmelden, Konto sperren, Passwortwechsel löschen die
 /// Sitzung); ein übrig gebliebenes Cookie läuft dann in 401.
 pub(crate) fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
+    session_cookie_fuer(token, secure, time::Duration::days(session::SITZUNG_TAGE))
+}
+
+/// Wie [`session_cookie`], aber mit der Restlaufzeit einer Sitzung, die nicht [`session::SITZUNG_TAGE`]
+/// lebt (Anmeldung im Systembrowser, LLH-2176): das Cookie lebt nie länger als die Sitzung.
+fn session_cookie_fuer(token: String, secure: bool, max_age: time::Duration) -> Cookie<'static> {
     Cookie::build((SESSION_COOKIE, token))
         .http_only(true)
         .same_site(SameSite::Lax)
         .secure(secure)
         .path("/")
-        .max_age(time::Duration::days(session::SITZUNG_TAGE))
+        .max_age(max_age)
         .build()
 }
 
@@ -414,7 +420,7 @@ async fn passwort_pruefen(
                 crate::auth::rate_limit::fehlversuch(ip, Some(benutzername));
             }
             tracing::warn!(
-                benutzername = %crate::auth::benutzername::fuer_protokoll(benutzername),
+                benutzername = ?crate::auth::benutzername::fuer_protokoll(benutzername),
                 peer_ip = ?peer_ip,
                 "Anmeldung fehlgeschlagen"
             );
@@ -1152,6 +1158,13 @@ fn oidc_fehler_redirect() -> Redirect {
     Redirect::to("/login?fehler=oidc")
 }
 
+/// Redirect für ein bekanntes, inaktives SSO-Konto (LLH-2177): neu angelegt und noch nicht
+/// freigeschaltet, oder später deaktiviert. Die Person hat sich beim IdP ausgewiesen; die
+/// Anmeldeseite sagt ihr, dass ein Admin das Konto freischalten muss.
+fn oidc_freischaltung_redirect() -> Redirect {
+    Redirect::to("/login?fehler=oidc-freischaltung")
+}
+
 /// GET /api/auth/oidc/callback — Token-Tausch, `id_token`-Validierung, JIT-Provisioning,
 /// Session. **Security-kritisch**, die Reihenfolge ist bewusst:
 ///
@@ -1166,15 +1179,16 @@ fn oidc_fehler_redirect() -> Redirect {
 /// 5. Token-Tausch.
 /// 6. `id_token`-Validierung (Signatur/JWKS, `nonce`, `iss`, `aud`, `exp`).
 /// 7. JIT-Provisioning (Match nur über `(issuer, sub)`).
-/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein deaktiviertes Konto wird HIER
-///    abgewiesen.
+/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein inaktives Konto wird HIER
+///    abgewiesen. Neue SSO-Konten sind inaktiv, bis ein Admin sie freischaltet (LLH-2177); sie
+///    und deaktivierte Konten bekommen [`oidc_freischaltung_redirect`].
 /// 9. Session, Cookie, Redirect auf den bereits geprüften `ziel_pfad`.
 ///
 /// Der Erfolg und jede Abweisung eines Anmeldeversuchs hinterlassen genau einen Eintrag im
 /// Auth-Audit ([`audit_anmeldung`], LFH-792); eine Abweisung ohne laufende Zeremonie, ein
 /// abgeschalteter Provider und Serverfehler keinen.
 ///
-/// Jeder Fehler ab Schritt 2 endet im selben generischen Redirect; nur Datenbankfehler
+/// Jeder Fehler ab Schritt 2 außer Punkt 8 endet im selben generischen Redirect; nur Datenbankfehler
 /// propagieren als `AppError` (generisches 500, ohne IdP-Details).
 pub async fn oidc_callback(
     State(state): State<AppState>,
@@ -1228,6 +1242,12 @@ pub async fn oidc_callback(
             let jar = jar.add(session_cookie(token, secure));
             Ok((jar, Redirect::to(&ziel_pfad)))
         }
+        // Nur Punkt 8 weist ein Konto ab, das der Server selbst festgestellt hat.
+        Err(Abgewiesen {
+            fehler: AppError::Unauthorized,
+            benutzer: Some(_),
+            ..
+        }) => Ok((jar, oidc_freischaltung_redirect())),
         Err(Abgewiesen {
             fehler: AppError::Unauthorized,
             ..
@@ -2115,10 +2135,17 @@ const TOTP_BEREITS_AKTIV: &str =
 /// Session auf einem Konto OHNE TOTP ihren eigenen Authenticator ein: der Eigentümer wäre bis zum
 /// Admin-Reset ausgesperrt, und die Recovery-Codes lägen beim Angreifer. Geprüft wird wie beim
 /// Passwortwechsel ([`pruefe_eigenes_passwort`]), erst danach entsteht ein Secret; `enroll/finish`
-/// braucht dieses Secret und prüft deshalb nicht noch einmal. Statuscodes wie dort: Provider aus
+/// braucht dieses Secret und prüft deshalb nicht noch einmal das Passwort, begrenzt aber Frist und
+/// Versuche (LLH-2175). Statuscodes wie dort: Provider aus
 /// 403, leer 400, gesperrte Quelle 429, falsch 422 (nicht 401, die Sitzung ist gültig). Ein
 /// SSO-only-Konto kann kein Passwort nennen und landet bei 422; TOTP schützt ohnehin nur den
 /// Passwort-Login.
+///
+/// **Frist und Audit (LLH-2175):** Der Start setzt `totp_einrichtung_seit` und räumt Zähler und
+/// Sperre aus `totp::schutz`; `enroll/finish` nimmt das Secret nur in der Frist und für wenige
+/// Versuche an. Ein falsches Passwort schreibt `zweitfaktor_einrichtung_abgewiesen` in
+/// `auth_audit` (Anmeldeweg `passwort`); 400, 403 und 429 haben kein Passwort geprüft und schreiben
+/// nichts, wie beim Passwortwechsel.
 pub async fn totp_enroll_start(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
@@ -2140,6 +2167,17 @@ pub async fn totp_enroll_start(
                 peer_ip = ?peer_ip,
                 "TOTP-Einrichtung abgewiesen: Passwort falsch"
             );
+            crate::auth::audit::schreibe(
+                &state.pool,
+                crate::auth::audit::AuditEintrag {
+                    ereignis: crate::auth::audit::Ereignis::ZweitfaktorEinrichtungAbgewiesen,
+                    benutzername: Some(&benutzer.benutzername),
+                    benutzer_id: Some(benutzer.id),
+                    peer_ip: peer_ip.map(|ip| ip.to_string()),
+                    provider: crate::auth::provider::ID_PASSWORT,
+                },
+            )
+            .await;
             return Err(AppError::UnprocessableEntity(
                 "Das Passwort stimmt nicht.".to_string(),
             ));
@@ -2149,12 +2187,17 @@ pub async fn totp_enroll_start(
 
     let secret = crate::auth::totp::neues_secret();
 
-    // Ein neues Secret beginnt ohne verbrauchten Zeitschritt (LFH-791).
+    // Ein neues Secret beginnt ohne verbrauchten Zeitschritt (LFH-791), mit frischer Frist und
+    // leerem Zähler (LLH-2175): wer das Passwort genannt hat, wartet nicht auf eine Sperre aus
+    // verworfenen Versuchen. Nur bei `totp_aktiviert = 0`; bei aktivem TOTP gehören Zähler und
+    // Sperre der Anmeldung.
     let geschrieben = sqlx::query(
-        "UPDATE benutzer SET totp_secret = ?, totp_letzter_schritt = NULL \
+        "UPDATE benutzer SET totp_secret = ?, totp_letzter_schritt = NULL, \
+                totp_einrichtung_seit = ?, totp_fehlversuche = 0, totp_gesperrt_bis = NULL \
          WHERE id = ? AND totp_aktiviert = 0",
     )
     .bind(&secret)
+    .bind(crate::zeit::jetzt())
     .bind(benutzer.id)
     .execute(&state.pool)
     .await?
@@ -2172,60 +2215,132 @@ pub async fn totp_enroll_start(
     }))
 }
 
+/// Meldung, wenn `enroll/finish` keine offene Einrichtung findet: nie begonnen, abgelaufen oder
+/// nach zu vielen Fehlversuchen verworfen (LLH-2175). Sie verrät, ob ein Secret offen war; bei
+/// höchstens [`crate::auth::totp::schutz::MAX_FEHLVERSUCHE`] Versuchen ist das wertlos, und wer
+/// einrichtet, erfährt, was zu tun ist.
+const TOTP_KEINE_EINRICHTUNG: &str = "Keine offene Einrichtung. Bitte neu beginnen.";
+
 /// POST /api/auth/totp/enroll/finish — schließt ein Enrollment ab. `totp_secret` wird frisch
 /// gelesen, weil `CurrentUser` die `totp_*`-Spalten nicht trägt.
 ///
-/// Ohne `totp_secret` → 422 „Kein TOTP-Enrollment gestartet“. Schon aktives TOTP → 422, ohne
-/// neue Recovery-Codes (ein zweiter Abschluss ersetzte sonst die gerade angezeigten). Ein
-/// falscher Code → 422, MFA wird nie ohne gültigen Code aktiviert. Ein gültiger Code aktiviert
-/// MFA, erzeugt zehn Klartext-Recovery-Codes und ersetzt alte.
+/// Schon aktives TOTP → 422, ohne neue Recovery-Codes (ein zweiter Abschluss ersetzte sonst die
+/// gerade angezeigten). Ein gültiger Code aktiviert MFA, erzeugt zehn Klartext-Recovery-Codes und
+/// ersetzt alte; MFA wird nie ohne gültigen Code aktiviert.
 ///
-/// Lesen, Aktivieren und Codes speichern laufen in EINER Transaktion (LFH-794): scheitert das
-/// Speichern der Codes, bleibt MFA aus, statt aktiv ohne Codes beim Nutzer zu landen.
+/// **Frist und Fehlversuche (LLH-2175, AUTH-04).** Das Passwort hat `enroll/start` geprüft; hier
+/// schützt nur, dass das Secret geheim ist. Das trägt nur, solange Raten nicht lohnt, denn wer eine
+/// fremde Sitzung hält, schickt beliebig viele Codes. Deshalb:
+/// 1. Kein Secret → 422 [`TOTP_KEINE_EINRICHTUNG`]. Fehlt `totp_einrichtung_seit` oder liegt er
+///    mehr als [`crate::auth::totp::schutz::EINRICHTUNG_FRIST_SEKUNDEN`] zurück → das gelesene
+///    Secret verwerfen, 422 wie zuvor. Ohne Audit: kein Code geprüft.
+/// 2. Der Versuch zählt vorab im Zähler aus `totp::schutz`, atomar gegen gleichzeitige Anfragen.
+///    Läuft die Sperre schon, wird das Secret verworfen (422 wie in 1).
+/// 3. Falscher Code → `auth_audit` `zweitfaktor_einrichtung_abgewiesen` (Anmeldeweg `totp`). Hat er
+///    die Schwelle erreicht, ist das Secret verworfen (422 wie in 1), sonst 422 „Code ungültig“.
+/// 4. Richtiger Code → Aktivieren und Codes speichern in EINER Transaktion (LFH-794), nur wenn das
+///    gelesene Secret noch gilt: ein gleichzeitig verworfenes oder neu begonnenes aktiviert nichts.
+///    Dasselbe `UPDATE` räumt den Zähler; danach `zweitfaktor_aktiviert`.
 pub async fn totp_enroll_finish(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    PeerIp(peer_ip): PeerIp,
     JsonBody(req): JsonBody<TotpEnrollFinishRequest>,
 ) -> Result<Json<TotpEnrollFinish>, AppError> {
-    let codes = crate::auth::totp::neue_recovery_codes();
+    use crate::auth::totp::schutz;
+
     let jetzt = jetzt_unix();
+    let jetzt_i64 = i64::try_from(jetzt).unwrap_or(i64::MAX);
+    let keine_einrichtung = || AppError::UnprocessableEntity(TOTP_KEINE_EINRICHTUNG.to_string());
 
-    crate::write_retry!(&state.pool, |conn| {
-        let (secret, aktiviert): (Option<String>, bool) =
-            sqlx::query_as("SELECT totp_secret, totp_aktiviert FROM benutzer WHERE id = ?")
-                .bind(benutzer.id)
-                .fetch_one(&mut *conn)
-                .await?;
-        if aktiviert {
-            return Err(AppError::UnprocessableEntity(
-                TOTP_BEREITS_AKTIV.to_string(),
-            ));
+    let (secret, aktiviert, in_frist): (Option<String>, bool, bool) = sqlx::query_as(
+        "SELECT totp_secret, totp_aktiviert, \
+                COALESCE(totp_einrichtung_seit >= datetime('now', ?), 0) \
+         FROM benutzer WHERE id = ?",
+    )
+    .bind(format!("-{} seconds", schutz::EINRICHTUNG_FRIST_SEKUNDEN))
+    .bind(benutzer.id)
+    .fetch_one(&state.pool)
+    .await?;
+    if aktiviert {
+        return Err(AppError::UnprocessableEntity(
+            TOTP_BEREITS_AKTIV.to_string(),
+        ));
+    }
+    let Some(secret) = secret else {
+        return Err(keine_einrichtung());
+    };
+    if !in_frist {
+        schutz::einrichtung_verwerfen(&state.pool, benutzer.id, &secret).await?;
+        return Err(keine_einrichtung());
+    }
+
+    if !schutz::versuch_beginnen(&state.pool, benutzer.id, jetzt_i64).await? {
+        tracing::warn!(
+            benutzer_id = benutzer.id,
+            peer_ip = ?peer_ip,
+            "TOTP-Einrichtung verworfen: zu viele falsche Codes"
+        );
+        schutz::einrichtung_verwerfen(&state.pool, benutzer.id, &secret).await?;
+        return Err(keine_einrichtung());
+    }
+
+    let audit = |ereignis| crate::auth::audit::AuditEintrag {
+        ereignis,
+        benutzername: Some(&benutzer.benutzername),
+        benutzer_id: Some(benutzer.id),
+        peer_ip: peer_ip.map(|ip| ip.to_string()),
+        provider: crate::auth::totp::PROVIDER,
+    };
+
+    let Some(schritt) = crate::auth::totp::pruefe_code_schritt(&secret, &req.code, jetzt) else {
+        tracing::warn!(
+            benutzer_id = benutzer.id,
+            peer_ip = ?peer_ip,
+            "TOTP-Einrichtung abgewiesen: Code falsch"
+        );
+        crate::auth::audit::schreibe(
+            &state.pool,
+            audit(crate::auth::audit::Ereignis::ZweitfaktorEinrichtungAbgewiesen),
+        )
+        .await;
+        if schutz::einrichtung_verwerfen_wenn_gesperrt(&state.pool, benutzer.id, jetzt_i64).await? {
+            return Err(keine_einrichtung());
         }
-        let secret = secret.ok_or_else(|| {
-            AppError::UnprocessableEntity("Kein TOTP-Enrollment gestartet".to_string())
-        })?;
+        return Err(AppError::UnprocessableEntity("Code ungültig".to_string()));
+    };
+    let schritt = i64::try_from(schritt)
+        .map_err(|_| AppError::Internal("TOTP-Zeitschritt außerhalb von i64".to_string()))?;
 
-        let Some(schritt) = crate::auth::totp::pruefe_code_schritt(&secret, &req.code, jetzt)
-        else {
-            return Err(AppError::UnprocessableEntity("Code ungültig".to_string()));
-        };
-
+    let codes = crate::auth::totp::neue_recovery_codes();
+    crate::write_retry!(&state.pool, |conn| {
         // Auch der Enrollment-Code gilt genau einmal (LFH-791): wer ihn beim Einrichten
-        // mitliest, kommt damit nicht durch den Login (`totp::schutz`, Replay-Schutz).
-        sqlx::query(
-            "UPDATE benutzer SET totp_aktiviert = 1, totp_letzter_schritt = ? WHERE id = ?",
+        // mitliest, kommt damit nicht durch den Login (`totp::schutz`, Replay-Schutz). Zähler und
+        // Sperre räumt dasselbe `UPDATE` (wie `schutz::erfolg`): ein Schritt nach dem Commit, der
+        // scheitert, ließe TOTP aktiv, aber die Recovery-Codes nie beim Nutzer ankommen.
+        let aktiviert = sqlx::query(
+            "UPDATE benutzer SET totp_aktiviert = 1, totp_letzter_schritt = ?, \
+                    totp_einrichtung_seit = NULL, totp_fehlversuche = 0, totp_gesperrt_bis = NULL \
+             WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?",
         )
-        .bind(
-            i64::try_from(schritt).map_err(|_| {
-                AppError::Internal("TOTP-Zeitschritt außerhalb von i64".to_string())
-            })?,
-        )
+        .bind(schritt)
         .bind(benutzer.id)
+        .bind(&secret)
         .execute(&mut *conn)
-        .await?;
+        .await?
+        .rows_affected();
+        if aktiviert != 1 {
+            return Err(keine_einrichtung());
+        }
         crate::auth::totp::storage::speichere_recovery_codes(conn, benutzer.id, &codes).await?;
         Ok(())
     })?;
+
+    crate::auth::audit::schreibe(
+        &state.pool,
+        audit(crate::auth::audit::Ereignis::ZweitfaktorAktiviert),
+    )
+    .await;
 
     Ok(Json(TotpEnrollFinish {
         recovery_codes: codes,
@@ -2448,10 +2563,17 @@ pub struct AppCodeEinloesen {
 ///
 /// Ein neuer Code macht den offenen Code derselben Person ungültig; sind schon
 /// `huelle::state::OBERGRENZE` Codes anderer Personen offen, 429 (LFH-919).
+///
+/// Der Code merkt sich die ausstellende Sitzung (LLH-2176): Die eingelöste endet mit ihr. Ohne
+/// eigene Sitzung (etwa ein Antrag eines Spiegels) 401.
 pub async fn app_code_ausstellen(
     CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
     JsonBody(req): JsonBody<AppCodeAnfrage>,
 ) -> Result<Json<AppCode>, AppError> {
+    let Some(SitzungKennung(sitzung_kennung)) = sitzung else {
+        return Err(AppError::Unauthorized);
+    };
     if !crate::auth::huelle::pkce::challenge_gueltig(&req.challenge) {
         return Err(AppError::Validation(
             "challenge muss aus 43 base64url-Zeichen bestehen".to_string(),
@@ -2463,6 +2585,7 @@ pub async fn app_code_ausstellen(
         crate::auth::huelle::state::CodeEintrag {
             benutzer_id: benutzer.id,
             challenge: req.challenge,
+            sitzung_kennung,
         },
     )
     .map_err(|_| {
@@ -2476,7 +2599,9 @@ pub async fn app_code_ausstellen(
 /// anfragenden Cookie-Speicher (Webview der Hülle) eine eigene Sitzung an (LFH-818).
 ///
 /// Reihenfolge: Form (400) → Sperre der Adresse (429) → Code entnehmen (damit verbraucht, gleich
-/// wie es ausgeht) → `verifier` und aktives Konto. Jedes Scheitern danach ist einheitlich 401,
+/// wie es ausgeht) → `verifier`, aktives Konto und lebende ausstellende Sitzung. Die neue Sitzung
+/// endet mit der ausstellenden, damit eine Kette aus Codes keine Anmeldung verlängert (LLH-2176).
+/// Jedes Scheitern danach ist einheitlich 401,
 /// damit die Antwort keinen Grund verrät (unbekannt, abgelaufen, verbraucht, falsch gebunden,
 /// deaktiviert); Herleitung: `openspec/changes/archive/2026-09-30-lfh-818-anmeldung-im-systembrowser/design.md`,
 /// Entscheidung 5.
@@ -2496,7 +2621,10 @@ pub async fn app_code_einloesen(
         ));
     }
     if let Some(ip) = peer_ip {
-        if crate::auth::rate_limit::ist_gesperrt(ip) {
+        if crate::auth::rate_limit::code::ist_gesperrt(
+            crate::auth::rate_limit::code::Weg::AppCode,
+            ip,
+        ) {
             return Err(AppError::TooManyRequests(
                 "Zu viele fehlgeschlagene Anmeldeversuche. Bitte kurz warten.".to_string(),
             ));
@@ -2508,22 +2636,31 @@ pub async fn app_code_einloesen(
     let gebunden = eintrag
         .as_ref()
         .filter(|e| pkce::passt(&req.verifier, &e.challenge));
-    let benutzer = match gebunden {
+    let angemeldet = match gebunden {
         Some(e) => {
-            sqlx::query_as::<_, Benutzer>(
+            let benutzer = sqlx::query_as::<_, Benutzer>(
                 "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
              org_rolle, aktiv, erstellt_at FROM benutzer WHERE id = ? AND aktiv = 1",
             )
             .bind(e.benutzer_id)
             .fetch_optional(&state.pool)
-            .await?
+            .await?;
+            match benutzer {
+                Some(b) => session::ende_lebender_sitzung(&state.pool, b.id, &e.sitzung_kennung)
+                    .await?
+                    .map(|ende| (b, ende)),
+                None => None,
+            }
         }
         None => None,
     };
-    let Some(benutzer) = benutzer else {
+    let Some((benutzer, ende)) = angemeldet else {
         if let Some(ip) = peer_ip {
-            // Ziel unbekannt: diesen Versuch räumt kein Erfolg, er läuft nur aus.
-            crate::auth::rate_limit::fehlversuch(ip, None);
+            // Eigener Zähler des App-Codes (AUTH-12): er sperrt nicht die Passwort-Anmeldung.
+            crate::auth::rate_limit::code::fehlversuch(
+                crate::auth::rate_limit::code::Weg::AppCode,
+                ip,
+            );
         }
         tracing::warn!(peer_ip = ?peer_ip, "Anmeldung aus dem Browser abgewiesen");
         crate::auth::audit::schreibe(
@@ -2548,14 +2685,19 @@ pub async fn app_code_einloesen(
         let beendet = session::loeschen(&state.pool, alt.value()).await?;
         state.live.melde_sitzung_ende(beendet);
     }
-    let token = session::anlegen(
+    let token = session::anlegen_bis(
         &state.pool,
         benutzer.id,
         geraet.as_deref(),
         Anmeldeweg::Systembrowser,
+        &ende.expires_at,
     )
     .await?;
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = jar.add(session_cookie_fuer(
+        token,
+        secure,
+        time::Duration::seconds(ende.rest_sekunden),
+    ));
     tracing::info!(
         benutzer_id = benutzer.id,
         benutzername = %crate::auth::benutzername::fuer_protokoll(&benutzer.benutzername),

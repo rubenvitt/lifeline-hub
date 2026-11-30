@@ -1,4 +1,6 @@
 //! Claims→Benutzer-Provisioning (LFH-41): least-privilege JIT-Anlage beim ersten OIDC-Login.
+//! Das neue Konto ist inaktiv, bis ein Admin es freischaltet (LLH-2177): rollenlos läse es sonst
+//! die Stammdaten der Organisation, und jedes Konto beim IdP käme hinein.
 //! Matching AUSSCHLIESSLICH über `(oidc_issuer, oidc_subject)` — nie per E-Mail oder
 //! Benutzername an ein bestehendes lokales Konto.
 
@@ -95,7 +97,8 @@ pub fn plane_anzeigename(claims: &OidcClaims) -> String {
 }
 
 /// Findet den Benutzer zu `(issuer, subject)` oder legt beim ersten Login ein least-privilege-
-/// Konto an (`system_rolle = keiner`, `org_rolle = keine`, Sentinel-Passworthash). Ein lokales
+/// Konto an (`system_rolle = keiner`, `org_rolle = keine`, Sentinel-Passworthash, `aktiv = 0`
+/// bis zur Freischaltung, LLH-2177). Den Zustand prüft der Aufrufer, nicht diese Funktion. Ein lokales
 /// Konto gleichen Namens ohne SSO-Bindung wird nie verlinkt; der neue Name bekommt dann ein
 /// Suffix.
 pub async fn finde_oder_provisioniere(
@@ -154,8 +157,8 @@ pub async fn finde_oder_provisioniere(
 
     let insert_ergebnis = sqlx::query(
         "INSERT INTO benutzer \
-         (org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, oidc_issuer, oidc_subject) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         (org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, oidc_issuer, oidc_subject) \
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
     )
     .bind(org_id)
     .bind(&anzeigename)
@@ -364,6 +367,8 @@ mod tests {
         assert_eq!(benutzer.system_rolle, crate::auth::SystemRolle::Keiner);
         assert_eq!(benutzer.org_rolle, crate::auth::OrgRolle::Keine);
         assert_eq!(benutzer.passwort_hash, PASSWORT_HASH_SSO_ONLY);
+        // Erst ein Admin schaltet das Konto frei (LLH-2177): ohne das bekommt es keine Sitzung.
+        assert!(!benutzer.aktiv);
 
         let (issuer, subject): (Option<String>, Option<String>) =
             sqlx::query_as("SELECT oidc_issuer, oidc_subject FROM benutzer WHERE id = ?")

@@ -101,7 +101,8 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
    ihrem Namen, jede einzeln mit „Mail“, „Matrix“ oder „Fax“ davor. Vorbelegt ist je Stelle aus dem Verteiler des
    Berichts genau eine Adresse: ihr erster Matrix-Raum, sonst ihre erste Mailadresse; eine
    Faxnummer wird immer selbst angekreuzt. Soll dieselbe Stelle den Bericht auf mehreren Wegen
-   bekommen, die weitere Adresse dazu ankreuzen.
+   bekommen, die weitere Adresse dazu ankreuzen. Eine Adresse, an die diese Fassung schon ging,
+   steht mit „gesendet“ da und ist nicht wählbar.
 
 3. „Senden“ wählen. Unter dem Berichtstext erscheint der Abschnitt „Versand“ mit einer Zeile je
    Adresse, ihrem Weg und ihrem Stand: „wartet“, „übergeben 14:32“, beim Fax „übergeben 14:32,
@@ -221,6 +222,12 @@ Dialog nach dem Senden die Adressen dieses Weges und wählt je Stelle die nächs
   eine Fortschreibung die neue Fassung senden. Übersteigen die Anlagen zusammen 20 MB, meldet der
   Versand „Anhänge zu groß für eine Mail“ bzw. „Anhänge zu groß für den Matrix-Server“; in einen
   Matrix-Raum geht jede Anlage außerdem nur bis zur Grenze, die der Matrix-Server nennt.
+- **Einmal je Adresse, Grenze je Stunde.** Dieselbe Fassung geht an dieselbe Adresse nur einmal;
+  ein neuer Versuch geht über „Erneut senden“ in der Zeile des Versands, eine Fortschreibung ist
+  eine neue Fassung. Sonst lehnt die App mit „Diese Fassung ging schon an …“ ab und sendet nichts.
+  Jede Person kann in einem Einsatz je Weg höchstens 60 Nachrichten in der Stunde senden, Faxe
+  höchstens 20; darüber meldet der Dialog „Sendegrenze erreicht“ mit der Wartezeit. „Erneut
+  senden“ zählt nicht mit.
 - **Wiederholung.** Ist der Mailserver nicht erreichbar, versucht die App es bis zu 30 Minuten
   lang weiter; danach steht der Versand als „fehlgeschlagen“ da. Eine Ablehnung durch den
   Mailserver, eine falsche Anmeldung oder eine gestörte Anbindung scheitern sofort.

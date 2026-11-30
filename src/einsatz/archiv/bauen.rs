@@ -82,6 +82,7 @@ pub const STAMM: &[(&str, &[(&str, Stammspalte)])] = &[
             ("totp_fehlversuche", Stammspalte::Zahl(0)),
             ("totp_gesperrt_bis", L),
             ("passwort_wechsel_pflicht", Stammspalte::Zahl(0)),
+            ("totp_einrichtung_seit", L),
         ],
     ),
     (
@@ -355,16 +356,167 @@ pub async fn zwischendateien_aufraeumen(pool: &SqlitePool) {
 
 /// Ein Pool mit genau einer Verbindung auf einer Zwischendatei, die `Zwischendatei::anlegen` angelegt
 /// hat.
+///
+/// Jede Verbindung ist gehärtet (LLH-2186), denn die Datei kann aus einem Block stammen, den
+/// jemand anderes gebaut hat: `trusted_schema = OFF` (Views und Trigger der Datei rufen keine
+/// Funktionen mit Nebenwirkung), `cell_size_check = ON` (eine beschädigte Seite ist ein Fehler,
+/// kein Lesen daneben) und der Defensive-Modus (kein `writable_schema`, keine Schreibzugriffe
+/// am Schema vorbei).
 pub(super) async fn oeffnen(pfad: &Path, fremdschluessel: bool) -> Result<SqlitePool, AppError> {
+    oeffnen_mit(pfad, fremdschluessel, None).await
+}
+
+/// Wie [`oeffnen`], für eine Datei aus einem gelieferten Block (LLH-2186):
+///
+/// - Jede Anweisung bricht ab, sobald die [`Frist`] verstrichen ist. Eine View oder ein Trigger
+///   der Datei, der nicht endet, hält so weder die Schreibsperre der Hauptdatenbank noch einen
+///   Thread auf Dauer.
+/// - Ein Wert oder eine Zeile ist höchstens [`LAENGE_MAX`] lang, und die Datei wächst höchstens
+///   auf das Vierfache (mindestens 64 MiB). Ein Trigger der Datei läuft beim Migrieren, bevor ihr
+///   Schema geprüft ist; er füllt so weder den Speicher des Servers noch die Platte neben der
+///   Hauptdatenbank.
+pub(super) async fn oeffnen_fremd(pfad: &Path, frist: &Frist) -> Result<SqlitePool, AppError> {
+    let groesse = std::fs::metadata(pfad)
+        .map_err(|e| AppError::Internal(format!("Archivdatei: {e}")))?
+        .len();
+    let wachstum = groesse.saturating_mul(4).max(64 * 1024 * 1024);
+    oeffnen_mit(pfad, false, Some((frist.clone(), wachstum))).await
+}
+
+/// Längster Wert und längste Zeile in einer fremden Archivdatei (`SQLITE_LIMIT_LENGTH`): das
+/// Doppelte des größten Inhalts, den ein Spiegel überträgt.
+pub const LAENGE_MAX: i64 = 2 * crate::instanz::spiegel::anhang::INHALT_MAX;
+
+async fn oeffnen_mit(
+    pfad: &Path,
+    fremdschluessel: bool,
+    fremd: Option<(Frist, u64)>,
+) -> Result<SqlitePool, AppError> {
     let optionen = SqliteConnectOptions::new()
         .filename(pfad)
         .create_if_missing(false)
         .journal_mode(SqliteJournalMode::Delete)
-        .foreign_keys(fremdschluessel);
+        .foreign_keys(fremdschluessel)
+        .pragma("trusted_schema", "OFF")
+        .pragma("cell_size_check", "ON");
     Ok(SqlitePoolOptions::new()
         .max_connections(1)
+        .after_connect(move |conn, _| {
+            let fremd = fremd.clone();
+            Box::pin(async move {
+                if let Some((_, wachstum)) = &fremd {
+                    let seite: i64 = sqlx::query_scalar("PRAGMA page_size")
+                        .fetch_one(&mut *conn)
+                        .await?;
+                    let seiten = wachstum / u64::try_from(seite.max(512)).unwrap_or(512);
+                    sqlx::query(sqlx::AssertSqlSafe(format!(
+                        "PRAGMA max_page_count = {seiten}"
+                    )))
+                    .execute(&mut *conn)
+                    .await?;
+                }
+                let mut handle = conn.lock_handle().await?;
+                defensiv(&mut handle)?;
+                if let Some((frist, _)) = fremd {
+                    laenge_begrenzen(&mut handle);
+                    handle.set_progress_handler(FRIST_PRUEFEN_ALLE, move || frist.weiter());
+                }
+                Ok(())
+            })
+        })
         .connect_with(optionen)
         .await?)
+}
+
+/// Setzt `SQLITE_LIMIT_LENGTH` der Verbindung auf [`LAENGE_MAX`].
+fn laenge_begrenzen(handle: &mut sqlx::sqlite::LockedSqliteHandle<'_>) {
+    let grenze = std::ffi::c_int::try_from(LAENGE_MAX).unwrap_or(std::ffi::c_int::MAX);
+    // SAFETY: `handle` hält die Verbindung gesperrt und den Zeiger gültig; `sqlite3_limit`
+    // setzt nur eine Grenze der Verbindung und liefert die alte zurück.
+    unsafe {
+        libsqlite3_sys::sqlite3_limit(
+            handle.as_raw_handle().as_ptr(),
+            libsqlite3_sys::SQLITE_LIMIT_LENGTH,
+            grenze,
+        );
+    }
+}
+
+/// Schaltet den Defensive-Modus der Verbindung ein (`SQLITE_DBCONFIG_DEFENSIVE`).
+fn defensiv(handle: &mut sqlx::sqlite::LockedSqliteHandle<'_>) -> Result<(), sqlx::Error> {
+    // SAFETY: `handle` hält die Verbindung gesperrt und den Zeiger gültig. Die Option erwartet
+    // nach dem Wert einen `int*` für die Rückmeldung oder NULL; NULL ist erlaubt.
+    let rc = unsafe {
+        libsqlite3_sys::sqlite3_db_config(
+            handle.as_raw_handle().as_ptr(),
+            libsqlite3_sys::SQLITE_DBCONFIG_DEFENSIVE,
+            1 as std::ffi::c_int,
+            std::ptr::null_mut::<std::ffi::c_int>(),
+        )
+    };
+    if rc == libsqlite3_sys::SQLITE_OK {
+        Ok(())
+    } else {
+        Err(sqlx::Error::Protocol(format!(
+            "Archivdatei: Defensive-Modus nicht einschaltbar ({rc})"
+        )))
+    }
+}
+
+/// Wie viele Schritte der SQLite-Maschine zwischen zwei Blicken auf die [`Frist`] liegen.
+const FRIST_PRUEFEN_ALLE: i32 = 10_000;
+
+/// Bis wann Anweisungen auf einer Archivdatei laufen dürfen (LLH-2186). Verschiebbar: das
+/// Einspielen gibt dem ganzen Block eine lange Frist und der Übernahme, die die Schreibsperre der
+/// Hauptdatenbank hält, eine kurze. Ob sie eine Anweisung abgebrochen hat, merkt sie sich
+/// ([`Frist::hat_abgebrochen`]); die Uhr danach zu fragen, hilft nicht, wenn das Ende inzwischen
+/// wieder verschoben ist.
+#[derive(Clone, Debug)]
+pub struct Frist(std::sync::Arc<FristInnen>);
+
+#[derive(Debug)]
+struct FristInnen {
+    bis: std::sync::Mutex<std::time::Instant>,
+    abgebrochen: std::sync::atomic::AtomicBool,
+}
+
+impl Frist {
+    /// Eine Frist, die in `dauer` endet.
+    pub fn ab_jetzt(dauer: std::time::Duration) -> Self {
+        Frist(std::sync::Arc::new(FristInnen {
+            bis: std::sync::Mutex::new(std::time::Instant::now() + dauer),
+            abgebrochen: std::sync::atomic::AtomicBool::new(false),
+        }))
+    }
+
+    /// Setzt das Ende auf `bis`.
+    pub fn bis(&self, bis: std::time::Instant) {
+        *self.0.bis.lock().unwrap_or_else(|e| e.into_inner()) = bis;
+    }
+
+    /// Das gesetzte Ende.
+    pub fn ende(&self) -> std::time::Instant {
+        *self.0.bis.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Für den Progress-Handler: `true` heißt weiter; ist das Ende erreicht, merkt sie sich den
+    /// Abbruch und liefert `false`.
+    fn weiter(&self) -> bool {
+        if std::time::Instant::now() < self.ende() {
+            return true;
+        }
+        self.0
+            .abgebrochen
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        false
+    }
+
+    /// Ob die Frist je eine Anweisung abgebrochen hat.
+    pub fn hat_abgebrochen(&self) -> bool {
+        self.0
+            .abgebrochen
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
 }
 
 /// Ein Wert beliebigen Typs aus einer Zeile.

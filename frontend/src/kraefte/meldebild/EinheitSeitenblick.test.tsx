@@ -1,0 +1,152 @@
+import { describe, expect, it, vi } from 'vitest';
+import dayjs from 'dayjs';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { renderMitProviders } from '../../test/utils';
+import { besatzungText } from '../kraeftebaumKern';
+import EinheitSeitenblick from './EinheitSeitenblick';
+import { testZeile } from './testZeile';
+
+const lena = testZeile({ key: 'ep-7', art: 'person', mittelId: 7, bezeichnung: 'Lena Beispiel' });
+const clara = testZeile({ key: 'ep-8', art: 'person', mittelId: 8, bezeichnung: 'Clara Muster' });
+const ktw = testZeile({
+  key: 'ef-2',
+  art: 'fahrzeug',
+  mittelId: 2,
+  bezeichnung: 'Rotkreuz Musterstadt 85-2',
+  zusatz: 'KTW',
+  status: { ton: 'alarm', wort: 'Nicht einsatzbereit', code: 'S6' },
+  children: [lena],
+});
+const rucksack = testZeile({
+  key: 'em-3',
+  art: 'material',
+  mittelId: 3,
+  bezeichnung: 'Sanitätsrucksack',
+  status: { ton: 'achtung', wort: 'Desinfektion nötig ×1', code: null },
+});
+const unter = testZeile({ key: 'eh-2', art: 'einheit', einheitId: 2, bezeichnung: 'Trupp 1' });
+const einheit = testZeile({
+  key: 'eh-1',
+  art: 'einheit',
+  einheitId: 1,
+  bezeichnung: 'Sanitätsgruppe UHS',
+  zusatz: 'Gruppe',
+  abschnitt: 'UHS Turnhalle',
+  staerke: { fuehrer: 0, unterfuehrer: 1, mannschaft: 1, gesamt: 2 },
+  children: [
+    ktw,
+    testZeile({ key: 'ofz-1', art: 'ohne-fahrzeug', children: [clara] }),
+    testZeile({ key: 'mtl-1', art: 'material-gruppe', children: [rucksack] }),
+    unter,
+  ],
+});
+
+const basis = {
+  einsatzId: 1,
+  rueckmeldung: null,
+  imEinsatz: null,
+  hinweise: [],
+  auftraege: 'daten' as const,
+  personalBekannt: true,
+  markiert: null,
+  jetzt: dayjs(),
+  handStatus: null,
+  handFehler: null,
+  sprungGesperrt: () => false,
+  onEinheit: () => undefined,
+  onSchliessen: () => undefined,
+};
+
+describe('EinheitSeitenblick', () => {
+  it('ohne Zeile geschlossen', () => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={null} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('die ganze Einheit: Lage, Kräfte, Fahrzeuge mit Besatzung, ohne Fahrzeug, Material', async () => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} />);
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).getByText('Sanitätsgruppe UHS')).toBeInTheDocument();
+    expect(within(blick).getByText('Gruppe · UHS Turnhalle')).toBeInTheDocument();
+    expect(within(blick).getByText('kein Auftrag')).toBeInTheDocument();
+    expect(within(blick).getByText('0/1/1//2')).toBeInTheDocument();
+    const fz = within(blick).getByRole('region', { name: 'Fahrzeuge · 1' });
+    expect(fz).toHaveTextContent('Rotkreuz Musterstadt 85-2');
+    expect(fz).toHaveTextContent('Lena Beispiel');
+    expect(within(blick).getByRole('region', { name: 'Ohne Fahrzeug · 1' })).toHaveTextContent(
+      'Clara Muster',
+    );
+    expect(within(blick).getByRole('region', { name: 'Material · 1' })).toHaveTextContent(
+      'Sanitätsrucksack',
+    );
+  });
+
+  it('Personal unbekannt: Kräfte „—“ statt 0, keine Besatzung (LLH-1462)', async () => {
+    const besatzung = {
+      ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 1 },
+      soll: { fuehrer: 1, unterfuehrer: 0, mannschaft: 3 },
+      urteil: 'unterbesetzt' as const,
+      fremd: [],
+    };
+    const ktwBesetzt = { ...ktw, besatzung };
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={{ ...einheit, children: [ktwBesetzt] }}
+        personalBekannt={false}
+      />,
+    );
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).queryByText('0/1/1//2')).toBeNull();
+    expect(within(blick).getAllByText('—').length).toBeGreaterThan(0);
+    expect(within(blick).getByRole('region', { name: 'Fahrzeuge · 1' })).not.toHaveTextContent(
+      besatzungText(besatzung),
+    );
+  });
+
+  it.each([
+    ['gesperrt', 'Modul Aufträge gesperrt'],
+    ['fehler', 'Aufträge nicht abrufbar'],
+    ['laden', '…'],
+  ] as const)('Aufträge %s: nie „kein Auftrag“', async (zustand, text) => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} auftraege={zustand} />);
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).queryByText('kein Auftrag')).toBeNull();
+    expect(within(blick).getByText(text)).toBeInTheDocument();
+  });
+
+  it('Untereinheit öffnet ihren Seitenblick', async () => {
+    const onEinheit = vi.fn();
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} onEinheit={onEinheit} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Trupp 1' }));
+    expect(onEinheit).toHaveBeenCalledWith(2);
+  });
+
+  it('markiert hebt das Mittel hervor', async () => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} markiert="ep-7" />);
+    await screen.findByRole('dialog');
+    expect(document.querySelector('[data-key="ep-7"]')).toHaveClass('zeile-hervorgehoben');
+    expect(document.querySelector('[data-key="ep-8"]')).not.toHaveClass('zeile-hervorgehoben');
+  });
+
+  it('Hinweise in ihrer Rolle; Einheiten gesperrt: Sprung aus', async () => {
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={einheit}
+        sprungGesperrt={(m) => m === 'einheiten'}
+        hinweise={[
+          {
+            art: 'ausfall_fahrzeug',
+            rolle: 'alarm',
+            text: 'KTW 85-2 nicht einsatzbereit',
+            mittelKey: 'ef-2',
+          },
+        ]}
+      />,
+    );
+    const h = await screen.findByText('KTW 85-2 nicht einsatzbereit');
+    expect(h).toHaveAttribute('data-ton', 'alarm');
+    expect(screen.getByRole('button', { name: 'In Einheiten öffnen' })).toBeDisabled();
+  });
+});

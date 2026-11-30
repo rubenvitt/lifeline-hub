@@ -53,6 +53,8 @@ export interface AnmeldeFormularProps {
   mitDevBenutzern?: boolean;
   /** Fehler, mit dem die Stufe startet (Anmeldeseite nach gescheitertem SSO). */
   anfangsFehler?: string | null;
+  /** Sachlicher Hinweis, mit dem die Stufe startet (SSO-Konto wartet auf Freischaltung). */
+  anfangsHinweis?: string | null;
   /** Unmittelbar vor der SSO-Umleitung, die die Seite verlässt. */
   vorUmleitung?: () => void;
 }
@@ -71,6 +73,7 @@ export default function AnmeldeFormular({
   ssoHinweis,
   mitDevBenutzern = false,
   anfangsFehler = null,
+  anfangsHinweis = null,
   vorUmleitung,
 }: AnmeldeFormularProps) {
   const { login, passwortFestlegen, aktualisiere } = useAuth();
@@ -81,7 +84,7 @@ export default function AnmeldeFormular({
   // IdP-Detail) — ohne diese Auswertung sähe ein gescheiterter SSO-Login aus, als wäre nichts
   // passiert.
   // Sachlicher Hinweis ohne Fehlerfarbe (Abbruch der Anmeldung im Browser, LFH-818).
-  const [hinweis, setHinweis] = useState<string | null>(null);
+  const [hinweis, setHinweis] = useState<string | null>(anfangsHinweis);
   const [fehler, setFehler] = useState<string | null>(anfangsFehler);
   // Welche Aktion gerade läuft — steuert den Spinner gezielt (nur der geklickte Knopf lädt),
   // während `disabled` über das Form alle Wege sperrt (kein paralleler Doppel-Login).

@@ -6,10 +6,17 @@ import {
   legeMeldungAn,
   listeMeldungVorschlaege,
   uebernehmeMeldungVorschlag,
+  verwirfMeldungVorschlaegeVonZugang,
   verwirfMeldungVorschlag,
 } from '../api/meldungen';
 import { ApiError, fehlerText } from '../api/client';
-import type { Einheit, Einsatzabschnitt, NeueMeldung, ReportSuggestion } from '../api/types';
+import type {
+  Einheit,
+  Einsatzabschnitt,
+  NeueMeldung,
+  ReportSuggestion,
+  ReportSuggestionAccessCount,
+} from '../api/types';
 import {
   Knopfreihe,
   MetaZeile,
@@ -62,7 +69,8 @@ const TITEL = 'Vorschläge · unverifiziert';
 /**
  * Vorschläge maschineller Zugänge im Meldungseingang (LLH-2112, ADR-0113): kurze Texte etwa einer
  * Mesh-Funkbrücke, unverifiziert. Der Bereich steht über der Liste und nur, solange es offene
- * gibt. „Als Meldung übernehmen“ öffnet das Meldungsformular vorbelegt, Speichern schickt
+ * gibt. Er zeigt höchstens 200 und nennt den Rest; je Zugang lassen sich alle offenen auf einmal
+ * verwerfen (LLH-2180). „Als Meldung übernehmen“ öffnet das Meldungsformular vorbelegt, Speichern schickt
  * `accept`; „Verwerfen“ fragt nach, denn der Server kennt keinen Rückweg (Bedien-Leitlinie,
  * „Destruktiv ist nicht gleich destruktiv“). Ohne Schreibrecht (Mitarbeit) bleibt die Liste ohne
  * Handlungen. Geräte rendern den Bereich nicht (der Server antwortet ihnen mit 403).
@@ -92,7 +100,9 @@ export default function MeldungVorschlaege({
     queryKey: einsatzKeys.meldungVorschlaege(einsatzId),
     queryFn: () => listeMeldungVorschlaege(einsatzId),
   });
-  const vorschlaege = query.data;
+  const vorschlaege = query.data?.items;
+  const weitere = query.data?.more ?? 0;
+  const jeZugang = query.data?.by_access ?? [];
 
   const [auswahl, setAuswahl] = useState<Auswahl | null>(null);
   const offen = auswahl?.einsatzId === einsatzId ? auswahl.vorschlag : null;
@@ -167,6 +177,28 @@ export default function MeldungVorschlaege({
     },
   });
 
+  // Sammelverwerfen je Zugang (LLH-2180): räumt eine Flut mit einem Handgriff ab. Der Grund einer
+  // Ablehnung steht unter den Knöpfen (LFH-1077), nicht im Toast.
+  const sammelFehler = useZeilenFehler<string>();
+  const sammel = useMutation({
+    mutationFn: (v: { einsatzId: number; zugang: ReportSuggestionAccessCount }) =>
+      verwirfMeldungVorschlaegeVonZugang(v.einsatzId, v.zugang.id),
+    onMutate: (v) => sammelFehler.beginne(v.zugang.id),
+    onSuccess: (antwort, v) => {
+      void neuAbfragen(v.einsatzId);
+      void qc.invalidateQueries({ queryKey: einsatzKeys.modulZaehler(v.einsatzId) });
+      message.success(
+        antwort.discarded === 1
+          ? '1 Vorschlag verworfen'
+          : `${antwort.discarded} Vorschläge verworfen`,
+      );
+    },
+    onError: (e, v) => {
+      if (v.einsatzId === einsatzId) sammelFehler.melde(v.zugang.id, e, 'Verwerfen fehlgeschlagen');
+      if (e instanceof ApiError && e.status === 409) void neuAbfragen(v.einsatzId);
+    },
+  });
+
   if (!vorschlaege) {
     if (!query.isError) return null;
     return (
@@ -187,7 +219,49 @@ export default function MeldungVorschlaege({
   return (
     <>
       {vorschlaege.length > 0 && (
-        <Paneel titel={`${TITEL} (${vorschlaege.length})`} style={{ marginBottom: token.margin }}>
+        <Paneel
+          titel={`${TITEL} (${vorschlaege.length + weitere})`}
+          style={{ marginBottom: token.margin }}
+        >
+          {darfSchreiben && jeZugang.length > 0 && (
+            <PaneelZeile>
+              <Stapel abstand="xs">
+                <Knopfreihe aria-label="Vorschläge je Zugang verwerfen">
+                  {jeZugang.map((z) => (
+                    <Popconfirm
+                      key={z.id}
+                      title={`Alle ${z.count} Vorschläge von „${z.name}“ verwerfen?`}
+                      description="Die Vorschläge lassen sich danach nicht mehr übernehmen."
+                      okText="Vorschläge verwerfen"
+                      cancelText="Abbrechen"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() => sammel.mutate({ einsatzId, zugang: z })}
+                    >
+                      <Button
+                        danger
+                        loading={sammel.isPending && sammel.variables?.zugang.id === z.id}
+                      >
+                        {`Alle ${z.count} von „${z.name}“ verwerfen`}
+                      </Button>
+                    </Popconfirm>
+                  ))}
+                </Knopfreihe>
+                {jeZugang.map((z) => {
+                  const grund = sammelFehler.grund(z.id);
+                  return (
+                    grund && (
+                      <ZeilenFehler
+                        key={z.id}
+                        kennung={z.name}
+                        fehler={grund.fehler}
+                        fallback={grund.fallback}
+                      />
+                    )
+                  );
+                })}
+              </Stapel>
+            </PaneelZeile>
+          )}
           {vorschlaege.map((v) => {
             const grund = zeilenFehler.grund(v.id);
             return (
@@ -227,6 +301,13 @@ export default function MeldungVorschlaege({
               </PaneelZeile>
             );
           })}
+          {weitere > 0 && (
+            <PaneelZeile>
+              <Textstufe als="div" ton="gedaempft">
+                {`und ${weitere} weitere — ältere zuerst bearbeiten oder verwerfen`}
+              </Textstufe>
+            </PaneelZeile>
+          )}
         </Paneel>
       )}
       {/* Je Vorschlag ein frisch eingehängtes Formular: die Hülle liest Startwerte beim Einhängen.

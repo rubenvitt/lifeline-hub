@@ -123,6 +123,22 @@ Spec `eingabegrenzen`, Herleitung
   `tests/eingabegrenzen_spiegel.rs` vergleicht Name für Name. Neue Grenze → beide Seiten und
   die Tabelle im Test.
 
+## Backend — Upload-Grenzen (LLH-2188)
+
+ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
+- **Dateiname nur über `anhang::ermittle_mime_aus`** (`DATEINAME_MAX`, 400, nie gekürzt). Ein
+  Name, den niemand getippt hat (Kartenbild aus dem Dateinamen), wird wie unter
+  „Eingabegrenzen“ gekürzt.
+- **Eine neue Upload-Route bekommt alles über den Stapel `upload_grenze`** in `src/app.rs`: Konto
+  (401), Mindestplatz (503 mit Grund, `speicher::pruefe_platz`), zwei Plätze je Konto (429),
+  gemeinsamer Platz (503), Mindestdurchsatz (408) und nach 2xx den Speicherhinweis. Kein Handler
+  prüft davon etwas selbst. Gemeint sind Routen mit Body-Grenze über 4 MiB
+  (`tests/zulassung_guard.rs`); Organisationslogo und kleine Importe bleiben bewusst ohne.
+- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`.**
+- **Grenzen reisen in `AppState::speicher` und `RouterOptionen::upload_durchsatz`**, nie in einem
+  prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
+  `setup_mit_optionen`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →
@@ -184,7 +200,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
     die Laufreihenfolge, welchen Wert alle sehen. Die Liste der Setzer führt der Wächter; ein
     neuer Setzer kommt dorthin.
   - Sie startet echte Instanzen über `instanz_hilfen` oder erzeugt sonst über eine echte
-    Verbindung von 127.0.0.1 Fehlversuche. Die Sperre in `auth::rate_limit` (10 je 300 s) gilt
+    Verbindung von 127.0.0.1 Fehlversuche. Die Sperren in `auth::rate_limit` (10 je 300 s) gelten
     je Quelle und Prozess. Die 13 Kopplungsdateien sperrten sich im Bündel gegenseitig aus,
     abhängig von der Reihenfolge (gemessen: 48 Fehler).
   - Sie setzt einen globalen `tracing`-Subscriber.
@@ -507,10 +523,11 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Eine künftige App-CSP muss `img-src blob:`, `worker-src 'self'` und `'wasm-unsafe-eval'`
-  erlauben (HEIC-Decoder, `frontend/src/heic/`).
-  Das Drohnen-Livebild (LLH-2107, hls.js) braucht zusätzlich `media-src 'self' blob:` und
-  `worker-src 'self' blob:`; der Spieler hängt die Segmente über MSE als `blob:` ein.
+  Die App-CSP (`FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  dafür `img-src blob:`, `worker-src 'self' blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder,
+  `frontend/src/heic/`) sowie `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107,
+  hls.js hängt die Segmente über MSE als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie
+  dort mit Begründung.
 - **Fremde, nicht gespeicherte Bilder** (Drohnenfoto-Vorschau, LLH-2108,
   `GET …/drone/photos/{key}/thumb`) gehen **nicht über `anhang_antwort`**, sondern bereinigt
   (`drohne::foto::clean_thumb` → `anhang::metadaten::bereinigen`, Fehler 422) mit `ANHANG_CSP`,
@@ -567,6 +584,14 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   macht das Absenden idempotent (`UNIQUE(org_id, client_id)`); vorhandene Versände einer
   wiederholten Anfrage kommen **vor** den Zustandsprüfungen zurück, geprüft wird nur, was neu
   angelegt wird.
+- **Mengen- und Ratengrenze** (LLH-2201,
+  [ADR-0122](../docs/architektur/entscheidungen/ADR-0122-der-ausgangskorb-sendet-eine-fassung-je-adresse-einmal-und-begrenzt-je-stunde.md),
+  `ausgang::grenze`): dieselbe Fassung an dieselbe Kanal-Adresse noch einmal ist 409 `doppelt`
+  (`AppError::ConflictGrund`), der Weg ist „Erneut senden“; je Einsatz, Person und Kanal höchstens
+  60 Versände je Stunde, Fax 20, darüber 429 `sendegrenze` mit `Retry-After`
+  (`AppError::TooManyRequestsGrund`). Beide Prüfungen laufen vor dem Fax-PDF und maßgeblich in der
+  Schreibtransaktion (`routes::ausgang::pruefe_grenzen`); die Wiederholung derselben `client_id`
+  kommt vorher zurück.
 - **Lauf ohne Datenbankverbindung während SMTP:** fällige Zeile lesen, Verbindung zurückgeben,
   zustellen; Ergebnis und ETB-Eintrag in **einer** Transaktion (`write_retry!`),
   `live.publiziere` und Einsatz-Ereignis erst **nach** dem Commit.
@@ -665,17 +690,31 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   vorübergehend. Endstand `uebergeben`; Empfangsbestätigungen sind abbestellt (LLH-2159). Das
   Guthaben ist die Anzahl der Prüfung (`letzte_anzahl`).
 
-## Backend — Schutzköpfe (LFH-797)
+## Backend — Schutzköpfe (LFH-797, LLH-2191)
 
-- **Jede Antwort trägt `X-Content-Type-Options: nosniff`** über die äußerste Schicht in
-  `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec `http-schutzkoepfe`), auch Panik-500,
-  Lastabwurf, 405 und der Frontend-Fallback. Eine neue Route braucht dafür nichts.
-- Eine Route darf den Kopf zusätzlich selbst setzen (Anhang, Logo, Karten-Assets: dort sichern
-  ihn Handler-Tests ohne Router); `if_not_present` hält ihn einfach. Nachweis
-  `tests/schutzkoepfe.rs`.
+Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+
+- **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+  frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
+  äußersten Schichten in `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec
+  `http-schutzkoepfe`), auch Panik-500, Lastabwurf, 405 und der Frontend-Fallback. Eine neue
+  Route braucht dafür nichts.
+- Eine Route darf einen Kopf selbst setzen (Anhang, Logo, Karten-Assets); `if_not_present` hält
+  ihn, er steht nie doppelt. **Eine Route mit eigener CSP nimmt `frame-ancestors 'none'` darin
+  auf** (`ANHANG_CSP`), sonst fehlt ihr der Rahmenschutz. Nachweis `tests/schutzkoepfe.rs`.
+- **`no-store` unter `/api/`:** jede Antwort ohne eigenes `Cache-Control` bekommt
+  `no-store` (`schutzkoepfe::api_no_store`), auch CSV-Exporte mit Personendaten. Die Schicht
+  liegt **außerhalb** der Antwortkompression, weil `nur_json_ab` nichts mit `Cache-Control`
+  packt. Wer im Browser cachen lassen will (Kacheln, Logo), setzt seinen Kopf selbst.
+- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): scharf `FRONTEND_CSP`
+  (Rahmen, `object-src`, `base-uri`, `form-action`), dazu die volle App-CSP
+  `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`, bis eine eigene
+  Entscheidung sie scharf schaltet. Kein Inline-Skript in `frontend/index.html` (Wächter
+  `frontend/src/vorlauf/vorlauf.guard.test.ts`). Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **HSTS** nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`), nie an ein Zertifikat gekoppelt:
+  mkcert oder eine eigene CA im Einsatz-LAN sperrten Geräte ohne Root-CA ein Jahr lang aus.
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
-  `static_files::content_type` braucht ihren richtigen MIME-Typ. Weitere Köpfe (App-CSP, HSTS
-  …) sind eine eigene Entscheidung, s. „Anhänge“ zur CSP.
+  `static_files::content_type` braucht ihren richtigen MIME-Typ.
 
 ## Backend — Antwortkompression und Phasenlisten (LFH-940)
 
@@ -711,20 +750,24 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   wie die Kennzahlen. Ohne `limit` bleibt die Vollliste (Druck, Bericht, Snapshot).
 - **Suche einer geblätterten Liste: `q` getrimmt, leer = keine Suche, über 200 Zeichen 400**,
   Muster nur aus `db::suche::like_muster`. Die Auftragsliste trägt sie wie die Schadenliste
-  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger).
+  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger). Das ETB trägt die
+  Grenze an Liste, `count` und `counts` (`etb::SUCHE_MAX`, LLH-2196); seine Volltextsuche nimmt
+  höchstens zehn Wörter und kappt den Rest still (`etb::repo::fts_query`), weil jedes
+  Präfix-Wort den Index aller Einsätze durchläuft.
 
 ## Backend — Benutzername und KDF (LFH-921, LFH-981)
 
 Spec `passwort-anmeldung`, Herleitung
 `openspec/changes/archive/2026-10-05-lfh-921-981-anmeldung-benutzername/design.md`.
 - **Ein Name von außen geht durch `auth::benutzername::normalisiere`** (Trim, höchstens 128
-  Zeichen, sonst 400) — als erster Schritt, vor Sperre, Audit und Log. Login, Passkey-Start,
+  Zeichen, keine Steuerzeichen, sonst 400; LLH-2192) — als erster Schritt, vor Sperre, Audit und
+  Log. Login, Passkey-Start,
   Anlage und `bootstrap_admin` tun das; ein neuer Eingang auch.
 - **Ein Name von außen wird mit `benutzername = ? COLLATE NOCASE` gesucht**; eindeutig ist er ohne
   Groß-/Kleinschreibung (Index aus `0151`, Verstoß → 409). `NOCASE` faltet nur A–Z; wer Namen
   vergleicht (SSO-Kollision, `rate_limit::konto`), faltet ebenso mit `to_ascii_lowercase`.
 - Namen in `auth_audit` kürzt `audit::schreibe` selbst; Log-Felder der Anmeldung nehmen
-  `benutzername::fuer_protokoll`. Die 429-Zeile nennt keinen Namen.
+  `benutzername::fuer_protokoll` (kürzt, ersetzt Steuerzeichen). Die 429-Zeile nennt keinen Namen.
 - **Nur ein 401 ist ein Fehlversuch** (`rate_limit::fehlversuch`, `login_fehlgeschlagen`); ein 503
   aus dem KDF-Gate geht unverändert durch.
 - **Argon2 im Handler nur über `provider::password::hash_gedrosselt`** (KDF-Gate, Andrang,
@@ -742,7 +785,9 @@ Spec `passwort-anmeldung`, Herleitung
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.
-  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Eine neue Aktion braucht eine
+  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Zweite Ausnahme „Sicherung heruntergeladen“
+  (LLH-2187, ADR-0116): `GET /api/backup` schreibt per `schreibe_tx` nach der Kopie und vor dem
+  ersten Byte; scheitert der Eintrag, gibt es 500 und keinen Download. Eine neue Aktion braucht eine
   Variante in `AdminAktion` und eine Migration für den CHECK; Nachweis `tests/admin_audit.rs`.
 - Frist 365 Tage (`admin_audit::AUFBEWAHRUNG_TAGE`), Purge-Lauf Phase C.
 - **Gelesen werden Anmelde- und Admin-Spur nur über `routes::zugangsprotokoll`** (LFH-1097,
@@ -763,8 +808,11 @@ Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
 - **Eine Route, die eine andere Instanz ruft, nimmt `instanz::extractor::GekoppelteInstanz`**
-  und antwortet über dessen `antwort` (signiert); nie `CurrentUser`, nie ein eigener
-  Token-Vergleich. Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401).
+  und antwortet über dessen `antwort` (signiert), auch mit einem Fehler: der Handler gibt sein
+  `Result` über `signiert` zurück (LLH-2182). Nie `CurrentUser`, nie ein eigener Token-Vergleich.
+  Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401); den signierten
+  Eingang schützt der eigene Fehlversuchszähler `rate_limit::instanz`, der Body wird erst nach
+  der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste
@@ -850,7 +898,7 @@ Herleitung in
   - **Kontogeheimnisse nur über `stammdaten::geheimnis`** (age an den Empfänger aus der
     Meldung, nur bei bestätigter Platte, Admins nur mit Anmelde-Passkey, keine Gerätekonten).
     Ob die Passkey-Pflicht gilt, sagt allein `geheimnis::is_passkey_pflichtig` (Login,
-    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0016](../docs/architektur/entscheidungen/ADR-0016-admins-einer-verteilenden-instanz-melden-sich-per-passkey-an.md).
+    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0120](../docs/architektur/entscheidungen/ADR-0120-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md).
   - **Systemrolle `admin` vom Hub nur an einer Instanz mit einer Org** (`uebernehmen`); sonst
     `keiner` mit Hinweis an der Kopplung.
   - **Der Bestand ist, was die Lieferung als Zeile baut** (LLH-1871): Was in
@@ -883,6 +931,21 @@ Herleitung in
     Ein Inhalt über `anhang::INHALT_MAX` wird nicht geholt (`anhang::ZU_GROSS`). Trägt die Zeile
     eine Spalte `sha256`, liefert der Führer die Prüfsumme daraus, ohne den Inhalt zu lesen, und
     zieht sie beim ersten Stück nach, wenn sie nicht stimmt.
+  - **Kontingent je Kopplung (LLH-2184)** (`spiegel::kontingent`, Startoptionen
+    `--instanz-spiegel-einsaetze-max`, Vorgabe 2000, und `--instanz-spiegel-inhalt-gib-max`,
+    Vorgabe 20): Über der Grenze legt `spiegel::uebernehmen` keinen neuen Spiegel an (Stand 0,
+    bestehende gleichen weiter ab), und `spiegel::anhang` beginnt keinen neuen Spiegel-Inhalt
+    (`offene_abrufe`, erstes Stück in `uebernehme_teile`, 409 `KONTINGENT` beim Anfordern).
+    Es zählen alle Spiegel der Kopplung und die Größe fertiger und begonnener Inhalte; Inhalte
+    eigener Einsätze und ein eingespieltes Archiv nicht. Der Hinweis entsteht zur Lesezeit
+    (`repo::load_spiegel_stand`). Ein neuer Weg, der Spiegel oder Inhalte anlegt, fragt das
+    Kontingent. Herleitung:
+    `docs/superpowers/specs/2026-11-30-bpadlblp-abgleich-robust-gegenstelle-design.md`.
+  - **Ein Hintergrundlauf der Instanzkopplung trennt die Kopplungen** (LLH-2184): jede in einem
+    eigenen `tokio::spawn` (`melden::run_durchlauf`, `spiegel::takt::durchlauf`); ein Fehler
+    oder eine Panik wird ihr Fehlversuch mit Abstand, nie der Abbruch des Laufs, und `start`
+    spawnt jeden Durchlauf. Daten der Gegenstelle prüft die Annahme (`check_antwort`,
+    `SpiegelPaket::check`), bevor ein Index, ein `expect` oder eine Rechnung sie trifft.
   - **Ein Verweis ohne Fremdschlüssel** in einer gespiegelten Tabelle (polymorpher Bezug,
     Kennung in Text oder JSON) steht in `spiegel::schema::VERWEISE_OHNE_FK` samt Auflösung; ein
     Fremdschlüssel zeigt auf eine gespiegelte Tabelle, auf Stammdaten, `benutzer` oder

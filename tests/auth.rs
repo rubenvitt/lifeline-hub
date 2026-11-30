@@ -2085,3 +2085,74 @@ async fn webauthn_auth_start_scheitert_nach_dem_entfernen_des_letzten_passkeys()
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(json["error"], "Nicht angemeldet");
 }
+
+/// AUTH-09: der erste Login des Start-Admins führt durch `POST /api/auth/password/set`, erst
+/// danach gibt es eine Sitzung. Eigener Router ohne `common::setup`, weil dieser den Zwang für
+/// die übrigen Tests aufhebt. Mutationsprobe: ohne den Zwang im Bootstrap kommt gleich die
+/// Sitzung.
+#[tokio::test]
+async fn erster_login_des_start_admins_fuehrt_ueber_festlegen() {
+    let pool = lifeline_hub::db::test_pool().await;
+    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Org", "admin", Some("startpw12"))
+        .await
+        .unwrap();
+    let app = lifeline_hub::app::build_router(common::test_state(
+        &pool,
+        &lifeline_hub::live::LiveHub::new(),
+    ));
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"benutzername":"admin","passwort":"startpw12"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let cookies: Vec<String> = resp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|c| c.to_str().unwrap().split(';').next().unwrap().to_string())
+        .collect();
+    let body: serde_json::Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({"passwort_wechsel_erforderlich": true})
+    );
+    let wechsel = cookies
+        .iter()
+        .find(|c| c.starts_with("passwort_wechsel="))
+        .expect("Wechsel-Cookie");
+    assert!(
+        !cookies.iter().any(|c| c.starts_with("lifeline_sid=")),
+        "noch keine Sitzung: {cookies:?}"
+    );
+
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/password/set")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, wechsel)
+                .body(Body::from(r#"{"neues_passwort":"neuespw123"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .any(|c| c.as_bytes().starts_with(b"lifeline_sid=")));
+}

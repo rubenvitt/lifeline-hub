@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { stehendeAuswahl } from './auswahl-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
+import { blickMittel, oeffneSeitenblick } from './meldebild-kern';
 
 /**
  * Einsatzfunktion je Person (LLH-1067, Spec `personal-einsatzangaben`), Durchstich im Browser:
@@ -53,8 +54,9 @@ test('Einsatzfunktion setzen: Meldebild nennt sie vor der Qualifikation, das ETB
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
   const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
   await expect(bereich.locator(`tr[data-row-key="eh-${einheitId}"]`)).toBeVisible();
-  await page.getByRole('radio', { name: 'alles', exact: true }).click();
-  const zeile = bereich.locator(`tr[data-row-key="ep-${epId}"]`);
+  // Die Person steht im Seitenblick ihrer Einheit (LLH-2241).
+  await oeffneSeitenblick(page, `eh-${einheitId}`);
+  const zeile = blickMittel(page, `ep-${epId}`);
   await expect(zeile).toContainText(NAME);
   await expect(zeile).toContainText('Sprechfunker');
   await expect(zeile).not.toContainText('Notfallsanitäterin');

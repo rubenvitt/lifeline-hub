@@ -7,6 +7,8 @@ use axum::response::Response;
 use rust_embed::Embed;
 use sha2::{Digest, Sha256};
 
+use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_REPORT_ONLY};
+
 /// Eingebettetes Frontend. Release-Build bettet `frontend/dist` ein,
 /// Debug-Build liest zur Laufzeit vom Dateisystem.
 #[derive(Embed)]
@@ -111,6 +113,14 @@ fn baue_antwort(pfad: &str, daten: Vec<u8>) -> Response {
             HeaderValue::from_static(content_type(pfad)),
         )
         .header(header::CACHE_CONTROL, HeaderValue::from_static(cache))
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(FRONTEND_CSP),
+        )
+        .header(
+            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
+        )
         .body(Body::from(daten))
         .unwrap()
 }
@@ -164,7 +174,15 @@ fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Res
         .is_some_and(|v| v.split(',').any(|t| t.trim() == etag));
     let antwort = Response::builder()
         .header(header::ETAG, etag_wert)
-        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(FRONTEND_CSP),
+        )
+        .header(
+            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
+        );
     if gleich {
         return antwort
             .status(StatusCode::NOT_MODIFIED)
@@ -367,6 +385,62 @@ mod tests {
             ohne.as_deref(),
             Some(&b"eingebettet:bibliotheken/libheif/libheif.wasm"[..])
         );
+    }
+
+    /// Beide CSP-Köpfe des Frontends (LLH-2191, ADR-0117), je genau einmal.
+    fn hat_frontend_csp(resp: &Response) {
+        let scharf: Vec<_> = resp
+            .headers()
+            .get_all(header::CONTENT_SECURITY_POLICY)
+            .iter()
+            .collect();
+        assert_eq!(scharf, [FRONTEND_CSP]);
+        let probe: Vec<_> = resp
+            .headers()
+            .get_all(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
+            .iter()
+            .collect();
+        assert_eq!(probe, [FRONTEND_CSP_REPORT_ONLY]);
+    }
+
+    /// HTML und Assets tragen die scharfe Mindest-CSP und die volle als Report-Only; Assets auch,
+    /// weil ein Worker die CSP seiner eigenen Antwort erbt.
+    #[test]
+    fn baue_antwort_traegt_frontend_csp() {
+        hat_frontend_csp(&baue_antwort("index.html", b"<!doctype html>".to_vec()));
+        hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec()));
+    }
+
+    /// Der HEIC-Decoder hat einen eigenen Weg mit ETag; 200 und 304 tragen dieselben Köpfe.
+    #[test]
+    fn libheif_antwort_traegt_frontend_csp() {
+        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
+        hat_frontend_csp(&resp);
+        let mut kopf = HeaderMap::new();
+        kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
+        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
+        assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
+        hat_frontend_csp(&resp);
+    }
+
+    /// Die Report-Only-Policy erlaubt, was die App braucht, und kein allgemeines `'unsafe-eval'`.
+    #[test]
+    fn report_only_policy_ist_vollstaendig() {
+        let p = FRONTEND_CSP_REPORT_ONLY;
+        for teil in [
+            "script-src 'self' 'wasm-unsafe-eval'",
+            "img-src 'self' data: blob: https:",
+            "connect-src 'self' blob: https: ipc: http://ipc.localhost",
+            "worker-src 'self' blob:",
+            "media-src 'self' blob:",
+            "frame-ancestors 'none'",
+        ] {
+            assert!(p.contains(teil), "fehlt: {teil}");
+        }
+        assert!(!p
+            .replace("'wasm-unsafe-eval'", "")
+            .contains("'unsafe-eval'"));
+        assert!(!p.contains('\n'));
     }
 
     /// LFH-1000: ohne Hash im Namen revalidiert der Browser; gleicher Inhalt → 304.

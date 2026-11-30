@@ -286,11 +286,10 @@ for (const modus of ['light', 'dark']) {
 //
 // Derselbe Messkern wie oben ({@link kontrastVon}). Zwei Flächen:
 //
-// (1) DAS STATUSBAND DES MELDEBILDS: Kennzahlen auf der NEUTRALEN Fläche (LLH-1025). Die Zahl
-//     „Einheiten“ steht neutral, die Status liegen als Aufgliederung darunter: Farbe nur im
-//     Balken, Code und Zahl in der Legende (gedämpft). Ton trägt die Zahl der Kennzahl
-//     „keine Rückmeldung“ (`zahlFarbe` in `components/instrument/Kennzahl.tsx`, am Tag über
-//     `alarmText`). Hier gilt in BEIDEN Modi der Zielwert HART.
+// (1) DIE KRÄFTEÜBERSICHT (LLH-2241): die Kennzahl „Fahrzeuge“ auf der NEUTRALEN Fläche (Zahl und
+//     Notiz mit gebunden · frei · nicht einsatzbereit), der Grund eines Eintrags unter „Braucht
+//     Aufmerksamkeit“ (Ton alarm, `statusFlaeche`) und „Keine Rückmeldung“ in der Liste (am Tag
+//     über `alarmText`). Hier gilt in BEIDEN Modi der Zielwert HART.
 //
 // (2) DIE VERDICHTUNGSZEILE der Kräfte-Modulseiten auf SEITENGRUND: der Ton auf dem Text,
 //     über die Textrollen (`verdichtungsTextfarbe` in `kraefte/Verdichtungszeile.tsx`,
@@ -322,19 +321,20 @@ const BAND_KATEGORIEN = [
 ] as const;
 
 for (const modus of ['light', 'dark'] as const) {
-  test(`Meldebild: Statusband und Verdichtungszeile im Modus ${modus}`, async ({ page }) => {
+  test(`Kräfteübersicht: Kennzahlen, Hinweise und Verdichtungszeile im Modus ${modus}`, async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     await anmelden(page);
     const einsatzId = await post(page, '/api/incidents', {
       bezeichnung: `E2E 515 Kontrast ${Date.now()}`,
     });
     const basis = `/api/incidents/${einsatzId}`;
-    // Ohne Daten rendert die Verdichtungszeile `null` und das Band einen Leerzustand.
+    // Ohne Daten rendert die Verdichtungszeile `null`.
     await post(page, `${basis}/personnel`, { adhoc: { name: 'Messkraft 515' } });
 
     // Je Kategorie ein Fahrzeug mit passendem Katalogstatus, sonst blieben zwei Töne
-    // ungemessen. Das Band zählt EINHEITEN (Status aus ihren Fahrzeugen abgeleitet), also
-    // kommt jedes Fahrzeug in eine eigene Einheit.
+    // ungemessen; jedes in einer eigenen Einheit (die Hinweise stehen je Einheit).
     const katalogAntwort = await page.request.get('/api/vehicle-statuses');
     expect(katalogAntwort.ok(), await katalogAntwort.text()).toBeTruthy();
     const katalog = (await katalogAntwort.json()) as { id: number; kategorie: string }[];
@@ -365,46 +365,41 @@ for (const modus of ['light', 'dark'] as const) {
       expect.soft(werte.textKontrast, kontext).toBeGreaterThanOrEqual(schranke);
     }
 
-    // (1) STATUSBAND — je Status Wort und Zahl im Paneel „Einheiten nach FMS-Status“ (LLH-1140),
-    // Zahl und Wort der Kennzahl „keine Rückmeldung“ (alarm), je auf der Paneelfläche.
+    // (1) KRÄFTEÜBERSICHT — Kennzahl „Fahrzeuge“, Grund eines Hinweises, Rückmeldung der Liste.
     await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', modus);
     await expect(page.getByRole('region', { name: 'Kräfteübersicht' })).toHaveCount(1);
-    const einheiten = page.getByRole('region', { name: 'Einheiten nach FMS-Status' });
-    // Vorbedingung: alle drei Töne stehen in der Verteilung, sonst misst sie weniger.
-    await expect(einheiten.getByRole('listitem'), 'drei Statuszeilen').toHaveCount(
-      BAND_KATEGORIEN.length,
-    );
-    for (let i = 0; i < BAND_KATEGORIEN.length; i += 1) {
-      const zeile = einheiten.getByRole('listitem').nth(i);
-      await pruefe(
-        zeile.locator('[data-lfh="statusband-einheit-wert"]'),
-        'Statusband',
-        `Zahl Status ${i + 1}`,
-        ZIEL[modus],
-      );
-      await pruefe(
-        zeile.locator('[data-lfh="statusband-einheit-wort"]'),
-        'Statusband',
-        `Wort Status ${i + 1}`,
-        ZIEL[modus],
-      );
-    }
-    // Keine Einheit hat je zurückgemeldet: die Kennzahl steht im Ton alarm.
-    const rueckmeldung = page
-      .getByRole('region', { name: 'Einheiten ohne Rückmeldung' })
-      .locator('[data-lfh="kennzahl"][data-ton="alarm"]');
-    await expect(rueckmeldung, 'Kennzahl „keine Rückmeldung“ in alarm').toHaveCount(1);
+    const fahrzeuge = page.locator('[data-lfh="kennzahl"]').filter({ hasText: /gebunden/ });
+    await expect(fahrzeuge, 'Kennzahl „Fahrzeuge“ mit Notiz').toHaveCount(1);
     await pruefe(
-      rueckmeldung.locator('[data-lfh="kennzahl-wert"]'),
-      'Statusband',
-      'Zahl alarm',
+      fahrzeuge.locator('[data-lfh="kennzahl-wert"]'),
+      'Kennzahlen',
+      'Zahl Fahrzeuge',
       ZIEL[modus],
     );
     await pruefe(
-      rueckmeldung.locator('[data-lfh="kennzahl-notiz"]'),
-      'Statusband',
-      'Wort alarm',
+      fahrzeuge.locator('[data-lfh="kennzahl-notiz"]'),
+      'Kennzahlen',
+      'Notiz Fahrzeuge',
+      ZIEL[modus],
+    );
+    // Keine Einheit hat je zurückgemeldet: jede trägt den Hinweis „Keine Rückmeldung“ (alarm).
+    const eintrag = page.locator('[data-lfh="aufmerksamkeit-eintrag"][data-ton="alarm"]').first();
+    await expect(eintrag, 'Hinweis im Ton alarm').toBeVisible();
+    await pruefe(
+      eintrag.locator('span').nth(1),
+      'Braucht Aufmerksamkeit',
+      'Grund alarm',
+      ZIEL[modus],
+    );
+    await pruefe(
+      page
+        .locator(
+          '[data-lfh="kraefte-liste"] [data-lfh="einheit-rueckmeldung"][data-zustand="keine"]',
+        )
+        .first(),
+      'Einheitenliste',
+      'Keine Rückmeldung',
       ZIEL[modus],
     );
 

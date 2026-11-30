@@ -15,6 +15,15 @@
 #   AWS_REGION=garage
 #   AWS_ALLOW_HTTP=true
 #
+# Signiertes Manifest (LLH-2203): sobald `crates/karten-katalog/manifest-schluessel.pub` einen
+# Schlüssel trägt, nimmt der Hub nur noch eine signierte Hülle an. Dann lokal ein eigenes Paar
+# (`cargo run -p karten-service -- schluessel-erzeugen`) und dazu:
+#
+#   KS_MANIFEST_SCHLUESSEL=<privat>
+#   LIFELINE_OFFLINE_KATALOG_SCHLUESSEL=<öffentlich>
+#
+# http://localhost als Kartenquelle gilt nur im Entwicklungsbau (debug), nie im Release.
+#
 # KS_BASE_URL trägt bewusst `localhost` (nicht 127.0.0.1) und KEIN `/maps`: der Lesepfad wird
 # Host-basiert zugeordnet, den Bucket-Alias setzt `mise run garage` (Begründung dort und in
 # src/karte/download.rs).

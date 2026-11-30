@@ -6,6 +6,7 @@ import type {
   LagebildStufe,
 } from './types';
 import { ApiError, apiGet, apiSend, NetzFehler } from './client';
+import type { KarteServerConfig } from './karte';
 import { merkeServerzeit } from '../offline/serveruhr';
 
 // Lagebild für Externe (LLH-1496, Spec `lagebild-extern`): Links der Einsatzleitung je Empfänger
@@ -87,4 +88,26 @@ export async function ladeLagebildExtern(
     throw new ApiError(res.status, message, { vomAnwendungsserver, ohneSitzung: true });
   }
   return (await res.json()) as LagebildExtern;
+}
+
+/**
+ * Kartenkonfiguration für die Seite `/extern` (LLH-2200): die Route verlangt Sitzung oder Link,
+ * die Seite hat nur den Link. Ohne Cookie wie {@link ladeLagebildExtern}; ein Fehler lässt die
+ * Karte ohne Grundlage, die Seite selbst bleibt.
+ */
+export async function ladeKarteConfigExtern(schluessel: string): Promise<KarteServerConfig> {
+  let res: Response;
+  try {
+    res = await fetch('/api/map/config', {
+      credentials: 'omit',
+      headers: { Authorization: `Bearer ${schluessel}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new NetzFehler();
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `Serverfehler (${res.status})`, { ohneSitzung: true });
+  }
+  return (await res.json()) as KarteServerConfig;
 }

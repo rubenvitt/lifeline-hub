@@ -271,7 +271,7 @@ pub async fn ordne_folgen(conn: &mut SqliteConnection, einsatz_id: i64) -> Resul
     if zeilen.is_empty() {
         return Ok(());
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     let mut index: HashMap<(&str, &str, &str), i64> = HashMap::new();
     for (id, art, schluessel, _, gesichert, _, _) in &zeilen {
         index.insert((gesichert.as_str(), art.as_str(), schluessel.as_str()), *id);
@@ -600,7 +600,7 @@ pub async fn liste(
     darf: impl Fn(&str) -> bool,
 ) -> Result<Vec<BruchErfassung>, AppError> {
     let mut conn = pool.acquire().await?;
-    let schema = schema::schema(&mut conn).await?;
+    let schema = schema::schema().await?;
     let zeilen = bruch_zeilen(&mut conn, einsatz_id).await?;
     let ketten = Ketten::neu(&zeilen);
     let mut folgen: HashMap<i64, i64> = HashMap::new();
@@ -1624,7 +1624,7 @@ pub async fn verwerfen(
             return Err(AppError::NotFound);
         };
         // Ablegen nur, was die Person sehen darf: am Modul der Zeile, in derselben Transaktion.
-        let kategorie = schema::schema(&mut *conn)
+        let kategorie = schema::schema()
             .await?
             .tabelle(&tabelle)
             .map(|t| t.kategorie)

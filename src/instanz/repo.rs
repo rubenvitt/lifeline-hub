@@ -549,6 +549,22 @@ pub async fn update_zustand_nach_orgs(
     Ok(())
 }
 
+/// Ist die Kopplung aktiv und gilt noch mindestens eine ihrer Org-Zuordnungen? Davon hängt ab, ob
+/// eine Meldung die Führung austauscht (LLH-2182, INST-04).
+pub async fn is_aktiv_mit_zuordnung(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM instanz_kopplung k \
+         JOIN instanz_kopplung_org o ON o.kopplung_id = k.id \
+         WHERE k.id = ? AND k.zustand = 'aktiv' AND o.widerrufen_at IS NULL)",
+    )
+    .bind(kopplung_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
 /// Widerruft eine Org-Zuordnung (`von = None`: durch das Gegenüber). `None`, wenn sie schon
 /// widerrufen war; sonst die Einsätze, deren Führung der Widerruf geändert hat (LLH-1491). Ihren
 /// Kopf meldet der Aufrufer nach dem Commit.
@@ -1200,10 +1216,34 @@ async fn load_spiegel_stand(
     k: &KopplungZeile,
     o: &OrgZeile,
 ) -> Result<InstanzSpiegelStand, AppError> {
-    let hinweis = k
+    load_spiegel_stand_mit(pool, k, o, super::spiegel::kontingent::aktuell()).await
+}
+
+/// Wie [`load_spiegel_stand`] mit den Grenzen als Parameter (Tests). Ein erschöpftes Kontingent
+/// der Kopplung steht im Hinweis (LLH-2184).
+pub(crate) async fn load_spiegel_stand_mit(
+    pool: &SqlitePool,
+    k: &KopplungZeile,
+    o: &OrgZeile,
+    kontingent: super::spiegel::kontingent::Kontingent,
+) -> Result<InstanzSpiegelStand, AppError> {
+    use super::spiegel::kontingent as kt;
+    let update = k
         .gegenueber_protokoll
         .filter(|p| *p < i64::from(super::PROTOKOLL_SPIEGEL))
         .map(|_| "Gegenüber spiegelt noch nicht (Update nötig).".to_string());
+    let belegt = {
+        let mut conn = pool.acquire().await?;
+        (
+            kt::count_einsaetze(&mut conn, k.id).await?,
+            kt::load_bytes_belegt(&mut conn, k.id).await?,
+        )
+    };
+    let voll = kt::build_hinweis(belegt.0, belegt.1, kontingent, &k.gegenueber_name);
+    let hinweis = match (update, voll) {
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
+        (a, b) => a.or(b),
+    };
     let einsaetze: Vec<InstanzSpiegelEinsatz> = sqlx::query_as(
         "SELECT * FROM ( \
            SELECT e.id AS einsatz_id, e.bezeichnung, 1 AS gespiegelt, s.stand, \

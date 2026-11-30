@@ -17,6 +17,10 @@ import { SUBPIXEL, anmelden, einsatzAnlegen, seedKraeftebaum } from './meldebild
  *
  * Gehalten wird die Sicht über den Mauszeiger auf der Tabelle (Spec `datensicht-zufluss`); die
  * neue Einheit kommt per API und erreicht die Seite über den Live-Strom.
+ *
+ * Seit LLH-2241 steht über der Liste „Braucht Aufmerksamkeit“; eine neue Einheit ohne Rückmeldung
+ * trüge dort einen Eintrag nach. Gemessen wird hier nur der Banner: die Rückmeldungen sind gesperrt
+ * (403), die neue Einheit bringt so keinen Hinweis mit.
  */
 
 /** Fükw-Hauptgerät, die engste Breite der Seitenzeile (LLH-1417). */
@@ -53,6 +57,9 @@ for (const viewport of BREITEN) {
     page,
   }) => {
     await beobachteShifts(page);
+    await page.route('**/reports/check-ins', (route) =>
+      route.fulfill({ status: 403, json: { fehler: 'keine Berechtigung' } }),
+    );
     await page.setViewportSize(viewport);
     await anmelden(page);
     const einsatzId = await einsatzAnlegen(page, `E2E Meldebild Banner ${Date.now()}`);

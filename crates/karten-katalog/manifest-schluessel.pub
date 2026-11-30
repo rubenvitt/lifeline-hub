@@ -1,0 +1,7 @@
+# Öffentliche Schlüssel, mit denen der karten-service das Manifest des Offline-Katalogs signiert
+# (LLH-2203, ADR-0121). Eine Zeile je Schlüssel, Base64url ohne Auffüllung (32 Byte Ed25519),
+# wie ihn `karten-service schluessel-erzeugen` ausgibt. Zeilen mit `#` sind Kommentare.
+#
+# Solange hier kein Schlüssel steht, nimmt der Hub das Manifest ungeprüft an (Übergang). Mit dem
+# ersten Schlüssel gilt nur noch ein signiertes Manifest. Für einen Schlüsselwechsel den neuen
+# Schlüssel dazuschreiben, den karten-service umstellen und den alten erst danach streichen.

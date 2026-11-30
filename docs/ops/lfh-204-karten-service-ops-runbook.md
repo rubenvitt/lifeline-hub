@@ -205,7 +205,8 @@ Flag und Env-Var sind austauschbar.
 | `--karten-build-dir` | `KS_KARTEN_BUILD_DIR` | `karten-build` (relativ!) | Pfad zum `karten-build/`-Checkout |
 | `--schedule` | `KS_SCHEDULE` | `"0 0 3 1 1,4,7,10 *"` | 6-Feld-Cron (inkl. Sekunden): quartalsweise, 03:00 am 1. Jan/Apr/Jul/Okt, **in UTC** (`Job::new_async` in `scheduler.rs`, die `TZ`-Env wirkt nicht; in Deutschland also 04:00 bzw. 05:00) |
 | `--storage-bucket` | `KS_STORAGE_BUCKET` | `""` | Bucket-Name (S3/R2) |
-| Subkommando | — | — | `serve` (Dauerbetrieb: API+Worker+Scheduler) oder `build --slug <x>` / `build --all` (einmaliger Lauf ohne HTTP) |
+| `--manifest-schluessel` | `KS_MANIFEST_SCHLUESSEL` | `""` (leer) | Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, [ADR-0121](../architektur/entscheidungen/ADR-0121-das-manifest-des-offline-katalogs-ist-mit-ed25519-signiert.md), Abschnitt 3.3). Leer = nur das alte, unsignierte Manifest, mit Warnung beim Start; unlesbar = Start bricht ab |
+| Subkommando | — | — | `serve` (Dauerbetrieb: API+Worker+Scheduler) oder `build --slug <x>` / `build --all` (einmaliger Lauf ohne HTTP); ohne Storage: `schluessel-erzeugen`, `manifest-pruefen`, `adressindex` |
 
 **Wichtig zur Storage-URL-Verdrahtung:** Der Service legt sowohl die `.mbtiles`-Dateien als
 auch `offline-katalog-manifest.json` **auf Bucket-Root-Ebene** ab (Keys wie
@@ -219,8 +220,8 @@ teste die tatsächliche URL-Struktur (Abschnitt 7), bevor du sie in lifeline-hub
 
 ### 3.1 Service-Token erzeugen
 
-Kein eingebauter Generator — ein zufälliger Hex-String reicht (Bearer-Vergleich ist ein
-einfacher String-Vergleich, kein Hashing):
+Kein eingebauter Generator — ein zufälliger Hex-String reicht (der Bearer-Vergleich ist
+zeitkonstant über `subtle::ConstantTimeEq`, LLH-2203, kein Hashing):
 
 ```bash
 openssl rand -hex 32
@@ -277,6 +278,54 @@ WantedBy=multi-user.target
 
 `/etc/lifeline/karten-service.env` enthält `KS_*` + `AWS_*` (Dateirechte `600`, nur der
 Service-User lesbar).
+
+### 3.3 Manifest signieren (LLH-2203)
+
+Der Dienst signiert das Manifest mit Ed25519 und legt neben `offline-katalog-manifest.json`
+(nacktes Array, für Hubs vor LLH-2203) die Hülle `offline-katalog-manifest.signiert.json` ab:
+Manifest als Text, öffentlicher Schlüssel, Signatur. Sobald ein Hub einem Schlüssel vertraut,
+nimmt er nur noch eine gültige Hülle an ([ADR-0121](../architektur/entscheidungen/ADR-0121-das-manifest-des-offline-katalogs-ist-mit-ed25519-signiert.md)).
+Bis dahin gilt der Übergang: der Hub nimmt das alte Manifest ungeprüft und warnt einmal im Log.
+
+**Einrichten, in dieser Reihenfolge** (sonst weisen Hubs das Manifest ab, bis die Hülle liegt):
+
+1. **Schlüssel erzeugen**, auf dem Rechner, der den privaten Schlüssel ohnehin sieht (Build-Host
+   oder der eigene Rechner), nicht in einer Cloud-Sitzung:
+   ```bash
+   ./target/release/karten-service schluessel-erzeugen
+   ```
+   Die Ausgabe nennt den privaten und den öffentlichen Schlüssel (je 43 Zeichen Base64url).
+2. **Privaten Schlüssel hinterlegen:** `KS_MANIFEST_SCHLUESSEL=<privat>` in die Umgebung des
+   Dienstes (systemd `EnvironmentFile=` mit Modus `0600`, Secret des Deployments), nie ins Repo,
+   nicht in ein Log. Den Dienst mit dem Stand ab LLH-2203 neu starten. Beim ersten Start ohne Hülle
+   liest er seinen Bestand einmalig aus dem alten Manifest und schreibt die Hülle sofort; das Log
+   zeigt `Manifest wird signiert` mit dem öffentlichen Schlüssel und `Signierte Hülle erstmals …`.
+   Vor diesem Schritt einen Blick auf das alte Manifest werfen: was dann darin steht, wird signiert.
+3. **Prüfen:**
+   ```bash
+   curl -fsS https://BUCKET_PUBLIC_DOMAIN/offline-katalog-manifest.signiert.json -o huelle.json
+   ./target/release/karten-service manifest-pruefen --datei huelle.json --schluessel <öffentlich>
+   ```
+   Erwartet: `Signatur gültig (Schlüssel …), N Einträge`.
+4. **Öffentlichen Schlüssel einchecken:** als eigene Zeile in
+   `crates/karten-katalog/manifest-schluessel.pub`, PR gegen `alpha`. Ab dem Release mit dieser
+   Zeile ist die Signatur für jeden Hub Pflicht. Ein Tippfehler macht den Test
+   `einkompilierte_schluessel_sind_lesbar` rot.
+
+**Eigener karten-service eines Betreibers:** eigenes Schlüsselpaar wie oben, den öffentlichen
+Schlüssel am Hub über `--offline-katalog-schluessel` (`LIFELINE_OFFLINE_KATALOG_SCHLUESSEL`,
+kommagetrennt) zusätzlich vertrauen. Ohne das weist ein Hub mit einkompiliertem Schlüssel das
+fremde Manifest ab.
+
+**Schlüsselwechsel:** neuen öffentlichen Schlüssel zusätzlich in `manifest-schluessel.pub`
+eintragen und ausrollen; dann `offline-katalog-manifest.signiert.json` im Bucket löschen,
+`KS_MANIFEST_SCHLUESSEL` umstellen und den Dienst neu starten (er schreibt die Hülle aus dem alten
+Manifest neu, wie in Schritt 2); den alten Schlüssel erst streichen, wenn alle Hubs den neuen
+kennen. Startet der Dienst mit einer Hülle, die nicht mit seinem Schlüssel signiert ist, bricht er
+mit einem Hinweis auf diesen Ablauf ab, statt auf das alte Manifest zurückzufallen.
+
+**Grenze:** Wer in den Bucket schreibt, kann eine ältere, gültig signierte Hülle zurücklegen; das
+liefert einen älteren echten Kartenstand, keine fremde Datei.
 
 ---
 
@@ -483,7 +532,11 @@ Update-/Download-Flow (unverändert, LFH-181/183).
   die letzten 100 abgeschlossenen; der jeweils neueste abgeschlossene Auftrag je Region bleibt
   dabei immer erhalten. Ältere Fehlschläge fallen aus der Liste.
 - **Manifest-Publish ist atomar:** Datei zuerst, Manifest zuletzt — ein gescheiterter Build
-  hinterlässt weder ein halb-verweisendes Manifest noch verwaiste Katalog-Einträge.
+  hinterlässt weder ein halb-verweisendes Manifest noch verwaiste Katalog-Einträge. Mit Schlüssel
+  kommt die signierte Hülle vor dem alten Manifest (Abschnitt 3.3).
+- **Manifest signiert (LLH-2203):** Hubs mit hinterlegtem Schlüssel laden nur, was der Dienst
+  signiert hat; ein Schreibzugriff auf den Bucket allein reicht dann nicht mehr, um Karten oder
+  Adressindex unterzuschieben (Abschnitt 3.3, ADR-0121).
 - **Kein Multi-Tenant/Rollen-Auth am Service:** ein einziges Bearer-Token für alle
   Operationen (`/builds`, `/regions`) — bewusst minimal, YAGNI laut Design-Doc.
 

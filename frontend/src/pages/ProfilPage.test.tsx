@@ -561,6 +561,43 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     expect(await screen.findByText('Code ungültig')).toBeInTheDocument();
   });
 
+  // LLH-2175: Nach Frist oder fünf Fehlversuchen ist die Einrichtung serverseitig verworfen. Ohne
+  // diesen Weg säße man in der QR-Ansicht fest; nur Neuladen führte zurück.
+  it('„Neu beginnen" verlässt die QR-Ansicht und öffnet wieder die Passwortabfrage', async () => {
+    setup(false, passwortProvider);
+    server.use(
+      http.post('/api/auth/totp/enroll/start', () =>
+        HttpResponse.json({
+          otpauth_url:
+            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          secret_base32: 'JBSWY3DPEHPK3PXP',
+        }),
+      ),
+      http.post('/api/auth/totp/enroll/finish', () =>
+        HttpResponse.json(
+          { error: 'Keine offene Einrichtung. Bitte neu beginnen.' },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    await einrichtungMitPasswort();
+    await screen.findByText('JBSWY3DPEHPK3PXP');
+    await userEvent.type(screen.getByLabelText('Code aus der Authenticator-App'), '000000');
+    expect(
+      await screen.findByText('Keine offene Einrichtung. Bitte neu beginnen.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Neu beginnen' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Aktuelles Passwort')).toBeInTheDocument();
+    expect(screen.queryByText('JBSWY3DPEHPK3PXP')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Keine offene Einrichtung. Bitte neu beginnen.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('behält die Wiederherstellungscodes sichtbar, wenn der Status-Refresh nach enrollFinish auf „Zweiter Faktor aktiv" dreht (Regressionsschutz)', async () => {
     setup(false, passwortProvider);
     server.use(

@@ -15,6 +15,7 @@ use crate::auth::rate_limit;
 use crate::extract::PeerIp;
 use crate::instanz::identitaet::{self, parse_oeffentlich, Identitaet};
 use crate::instanz::signatur::{self, MachineAblehnung, MachineAnfrage, MACHINE, UHR_TOLERANZ_S};
+use crate::log_drossel::SammelzeileJe;
 use axum::body::Bytes;
 use axum::extract::{FromRequest, FromRequestParts, MatchedPath, Request};
 use axum::http::header::AUTHORIZATION;
@@ -99,14 +100,41 @@ fn intern(e: impl std::fmt::Display) -> Response {
     ApiError::from_code(ErrorCode::InternalError).into_response()
 }
 
+/// Zeilen „Anfrage eines Fremdsystems abgelehnt“, je Zugang (LLH-2192, API-03). Die Kennung
+/// eines Zugangs ist kein Geheimnis (`kid`); wer sie kennt, löst mit beliebigem Token eine
+/// Ablehnung je Anfrage aus. Der Schlüssel ist die Kennung eines angelegten Zugangs, also nicht
+/// frei wählbar.
+static ABGELEHNT: SammelzeileJe = SammelzeileJe::neu();
+
+/// Zählt eine Ablehnung des Zugangs und schreibt die Zeile, wenn sie fällig ist; der Grund ist
+/// der der fälligen Anfrage. `true`, wenn geschrieben.
+fn ablehnung_melden(drossel: &SammelzeileJe, zugang_id: &str, grund: AblehnungGrund) -> bool {
+    let Some(faellig) = drossel.zaehlen(zugang_id) else {
+        return false;
+    };
+    tracing::info!(
+        zugang = %zugang_id,
+        grund = grund.as_str(),
+        anzahl = faellig.anzahl,
+        seit_s = faellig.seit_s,
+        "Anfrage eines Fremdsystems abgelehnt (Sammelzeile, höchstens eine je Minute und Zugang)"
+    );
+    true
+}
+
 /// Lehnt eine Anfrage eines bekannten Zugangs ab und hält den Grund am Zugang fest.
+///
+/// Bewusst keine Drossel je Quelle (LLH-2192): Das Festhalten hat schon einen Vorrat je Zugang
+/// (`zugang::ablehnung_festhalten`), die übrige Arbeit ist eine Signaturprüfung, und eine Sperre
+/// je Quelle träfe hinter einer NAT-Adresse alle Fremdsysteme einer Wache, sobald eines mit
+/// falscher Uhr anfragt (Modulkopf von `auth::rate_limit::maschine`).
 async fn ablehnen(
     state: &AppState,
     zugang: &Zugang,
     grund: AblehnungGrund,
     abweichung_s: Option<i64>,
 ) -> Response {
-    tracing::info!(zugang = %zugang.id, grund = grund.as_str(), "Anfrage eines Fremdsystems abgelehnt");
+    ablehnung_melden(&ABGELEHNT, &zugang.id, grund);
     if let Err(e) = zugang::ablehnung_festhalten(
         &state.pool,
         &zugang.id,
@@ -338,5 +366,35 @@ impl FromRequest<AppState> for MachineClient {
             body,
             identitaet,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zeilen(log: &str) -> Vec<&str> {
+        log.lines()
+            .filter(|z| z.contains("Anfrage eines Fremdsystems abgelehnt"))
+            .collect()
+    }
+
+    /// Akzeptanzkriterium LLH-2192 (API-03): abgelehnte Anfragen eines bekannten Zugangs
+    /// erscheinen als Sammelzeile je Zugang; ein lauter Zugang verdeckt keinen leisen.
+    /// Mutationsprobe: ohne Drossel 100 Zeilen für `zugang-a`.
+    #[test]
+    fn ablehnungen_sind_eine_sammelzeile_je_zugang() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = SammelzeileJe::neu();
+        for _ in 0..100 {
+            ablehnung_melden(&drossel, "zugang-a", AblehnungGrund::Signatur);
+        }
+        ablehnung_melden(&drossel, "zugang-b", AblehnungGrund::Widerrufen);
+
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 2, "{log}");
+        assert!(zeilen[0].contains("zugang-a") && zeilen[0].contains("signatur"));
+        assert!(zeilen[1].contains("zugang-b") && zeilen[1].contains("widerrufen"));
     }
 }

@@ -249,6 +249,33 @@ async fn ohne_gueltigen_schluessel_ist_401_und_der_schluessel_oeffnet_nichts_and
         abruf(&app, kachel, Some(&schluessel)).await.0,
         StatusCode::NOT_FOUND
     );
+
+    // LLH-2200: Kartenkonfiguration und Fachebenen wie der Proxy. Die Seite `/extern` holt die
+    // Konfiguration mit dem Schlüssel; die unbekannte Ebene (400) zeigt, dass der Link durchkam.
+    for (uri, mit_link) in [
+        ("/api/map/config", StatusCode::OK),
+        ("/api/map/overlays/gibtsnicht", StatusCode::BAD_REQUEST),
+        (
+            "/api/map/overlays/copernicus/images",
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(
+            abruf(&app, uri, None).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
+        assert_eq!(
+            abruf(&app, uri, Some("llh_lb_falsch")).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
+        assert_eq!(
+            abruf(&app, uri, Some(&schluessel)).await.0,
+            mit_link,
+            "{uri}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -642,5 +669,247 @@ async fn am_spiegel_gilt_der_link_hier_und_das_etb_geht_als_antrag_an_den_fuehre
     assert_eq!(
         antraege_nachher, antraege_vorher,
         "kein Antrag nach dem Abgleich"
+    );
+}
+
+// ── Wiederöffnen und Grenzen des Protokolls (LLH-2197) ───────────────────────────────────────
+
+/// GER-04: Das Wiederöffnen widerruft jeden Link, der beim Abschluss noch galt, mit ETB-Eintrag
+/// je Link. Ein Link „bis Einsatzende“ und ein noch nicht abgelaufener 24-h-Link leben danach
+/// nicht wieder auf; ein schon widerrufener bleibt, wie er war.
+#[tokio::test]
+async fn wiederoeffnen_belebt_keinen_link() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+
+    let (_, presse) = freigabe(
+        &app,
+        &admin,
+        einsatz,
+        "Presse",
+        "oeffentlich",
+        "einsatzende",
+    )
+    .await;
+    let (_, stab) = freigabe(&app, &admin, einsatz, "Krisenstab", "lagebild", "24h").await;
+    let (v, alt) = freigabe(&app, &admin, einsatz, "Nachbar-OV", "lagebild", "24h").await;
+    let alt_id = v["freigabe"]["id"].as_i64().unwrap();
+    assert_eq!(
+        widerrufen(&app, &admin, einsatz, alt_id).await,
+        StatusCode::OK
+    );
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/reopen"),
+        &admin,
+        Some(&json!({ "grund": "Versehen" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    for schluessel in [&presse, &stab, &alt] {
+        assert_eq!(
+            abruf(&app, EXTERN, Some(schluessel)).await.0,
+            StatusCode::UNAUTHORIZED,
+            "ein Link vor dem Abschluss gilt nach dem Wiederöffnen nicht"
+        );
+    }
+
+    let (s, liste) = anfrage(&app, "GET", &pfad(einsatz), &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    let liste = liste.as_array().unwrap();
+    assert!(
+        liste
+            .iter()
+            .all(|f| f["gueltig"] == json!(false) && f["widerrufen_at"].is_string()),
+        "{liste:?}"
+    );
+
+    let etb = system_etb_inhalte(&app, &admin, einsatz).await;
+    for empfaenger in ["Presse", "Krisenstab", "Nachbar-OV"] {
+        assert_eq!(
+            etb.iter()
+                .filter(|t| t.contains(&format!(
+                    "Lagebild für Externe an „{empfaenger}“ widerrufen"
+                )))
+                .count(),
+            1,
+            "{empfaenger}: {etb:?}"
+        );
+    }
+
+    // Ein neuer Link nach dem Wiederöffnen gilt.
+    let (_, neu) = freigabe(&app, &admin, einsatz, "Presse", "oeffentlich", "2h").await;
+    lagebild(&app, &neu).await;
+}
+
+/// GER-06: Je Link legen höchstens [`OEFFNUNGEN_MAX`] Öffnungen eine eigene Zeile an; jede
+/// weitere zählt in eine Sammelzeile. Bekannte Öffnungen zählen weiter mit.
+#[tokio::test]
+async fn das_protokoll_hat_eine_obergrenze_je_link() {
+    use lifeline_hub::lagebild_extern::{abruf_vermerken, OEFFNUNGEN_MAX};
+
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (v, _) = freigabe(&app, &admin, einsatz, "Krisenstab", "lagebild", "24h").await;
+    let fid = v["freigabe"]["id"].as_i64().unwrap();
+
+    abruf_vermerken(&pool, fid, "erste").await;
+    for i in 0..10_000 {
+        abruf_vermerken(&pool, fid, &format!("o-{i}")).await;
+    }
+    abruf_vermerken(&pool, fid, "erste").await;
+
+    let zeilen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM lagebild_abruf WHERE freigabe_id = ?")
+            .bind(fid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(zeilen, OEFFNUNGEN_MAX + 1, "Grenze und eine Sammelzeile");
+    let erste: i64 = sqlx::query_scalar(
+        "SELECT abrufe FROM lagebild_abruf WHERE freigabe_id = ? AND oeffnung = 'erste'",
+    )
+    .bind(fid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        erste, 2,
+        "eine bekannte Öffnung zählt über der Grenze weiter"
+    );
+    let gesamt: i64 =
+        sqlx::query_scalar("SELECT SUM(abrufe) FROM lagebild_abruf WHERE freigabe_id = ?")
+            .bind(fid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(gesamt, 10_002, "kein Abruf geht verloren");
+
+    let (_, liste) = anfrage(&app, "GET", &pfad(einsatz), &admin, None).await;
+    let f = &liste[0];
+    assert_eq!(f["oeffnungen"], json!(OEFFNUNGEN_MAX));
+    let protokoll = f["protokoll"].as_array().unwrap();
+    assert!(
+        protokoll.iter().all(|o| o["abrufe"].as_i64() < Some(100)),
+        "die Sammelzeile steht nicht im Protokoll: {protokoll:?}"
+    );
+}
+
+/// GER-06: Ein Link trägt höchstens [`ABRUFE_JE_MINUTE`] Abrufe je Minute; darüber 429, und
+/// der Abruf steht nicht im Protokoll. Ein anderer Link bleibt unberührt.
+#[tokio::test]
+async fn abrufe_je_link_sind_gedrosselt() {
+    use lifeline_hub::lagebild_extern::ABRUFE_JE_MINUTE;
+
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (v, schluessel) = freigabe(&app, &admin, einsatz, "Krisenstab", "lagebild", "24h").await;
+    let fid = v["freigabe"]["id"].as_i64().unwrap();
+    let (_, anderer) = freigabe(&app, &admin, einsatz, "Presse", "oeffentlich", "24h").await;
+
+    for _ in 0..ABRUFE_JE_MINUTE {
+        let (s, v) = abruf_mit(&app, EXTERN, Some(&schluessel), Some("eine")).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, _) = abruf_mit(&app, EXTERN, Some(&schluessel), Some("eine")).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+    let abrufe: i64 =
+        sqlx::query_scalar("SELECT SUM(abrufe) FROM lagebild_abruf WHERE freigabe_id = ?")
+            .bind(fid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(abrufe, i64::from(ABRUFE_JE_MINUTE));
+    lagebild(&app, &anderer).await;
+}
+
+/// GER-04 am Spiegel: Schließt der Führer den Einsatz und öffnet ihn wieder, gilt ein Link, den
+/// der Spiegel ausgegeben hat, nach dem Abgleich nicht wieder.
+#[tokio::test]
+async fn am_spiegel_belebt_das_wiederoeffnen_keinen_link() {
+    use instanz_hilfen::*;
+
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+    // Ein Konto, das der Hub an den ELW verteilt; am ELW leitet es den Einsatz.
+    let (st, v) = anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/users",
+        &hub.admin,
+        Some(&json!({"anzeigename": "Erika", "benutzername": "erika",
+                     "passwort": "erikapw12345"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    exec(
+        &hub.pool,
+        "UPDATE benutzer SET passwort_wechsel_pflicht = 0",
+    )
+    .await;
+    let erika = login_cookie(&hub.app, "erika", "erikapw12345").await;
+    melden(&elw).await;
+    let erika_elw = lokale_id(&elw, "benutzer", "benutzername", "erika").await;
+    let e = einsatz_anlegen_mit(&elw.app, &elw.admin, "Deichbruch").await;
+    rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "einsatzleitung").await;
+    let abgleichen = || async {
+        lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+            .await
+            .unwrap();
+    };
+    abgleichen().await;
+    let s: i64 = eine(&hub.pool, "SELECT einsatz_id FROM einsatz_spiegel").await;
+    let (_, schluessel) =
+        freigabe(&hub.app, &erika, s, "Presse", "oeffentlich", "einsatzende").await;
+    lagebild(&hub.app, &schluessel).await;
+
+    let (st, v) = anfrage(
+        &elw.app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    for _ in 0..2 {
+        abgleichen().await;
+    }
+    let (st, v) = anfrage_json(
+        &elw.app,
+        "POST",
+        &format!("/api/incidents/{e}/reopen"),
+        &elw.admin,
+        Some(&json!({ "grund": "Versehen" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    for _ in 0..2 {
+        abgleichen().await;
+    }
+    let status: String = eine(
+        &hub.pool,
+        &format!("SELECT status FROM einsatz WHERE id = {s}"),
+    )
+    .await;
+    assert_eq!(status, "aktiv", "der Rückweg kommt am Spiegel an");
+    assert_eq!(
+        abruf(&hub.app, EXTERN, Some(&schluessel)).await.0,
+        StatusCode::UNAUTHORIZED
     );
 }

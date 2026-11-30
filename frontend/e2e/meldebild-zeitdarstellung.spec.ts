@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { anmelden, einsatzAnlegen, seedKraeftebaum } from './meldebild-kern';
 
 /**
- * Taktische Zeit im Meldebild (LLH-1061, Spec `zeitdarstellung`): die Spalte „Seit“ steht in der
- * Rolle „kurz“ — taktisch heute nur die Uhrzeit (`1446`), mit der Gerätewahl „Datum und Uhrzeit“
+ * Taktische Zeit im Meldebild (LLH-1061, Spec `zeitdarstellung`): die Spalte „Seit“ des
+ * Meldeblatts (seit LLH-2241 nur im Druck) steht in der Rolle „kurz“ — taktisch heute nur die Uhrzeit (`1446`), mit der Gerätewahl „Datum und Uhrzeit“
  * `14:46`. Den Vortag (`091446`) pinnen die Unit-Tests des Formatkerns; der Status-Zeitpunkt
  * eines Fahrzeugs ist über die API immer „jetzt“.
  */
@@ -22,7 +22,7 @@ test('Meldebild: „Seit“ taktisch `1446`, mit „Datum und Uhrzeit“ am Ger�
   await seedKraeftebaum(page, einsatzId);
 
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
+  const bereich = page.locator('[data-lfh="meldeblatt-druck"]');
   await expect(bereich).toHaveCount(1);
   const zug = bereich.locator('tr').filter({ hasText: '1. Zug Musterstadt-Nordwest' }).first();
   const seit = zug.locator('[data-lfh="meldebild-seit"]');

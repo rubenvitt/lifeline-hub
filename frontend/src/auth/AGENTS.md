@@ -101,7 +101,7 @@ Herleitung: `openspec/changes/archive/2026-10-10-lfh-1121-einmalpasswort/design.
 ## Bestätigungsfenster (LLH-2174)
 
 Herleitung: `docs/superpowers/specs/2026-11-30-oz07v00m-passkey-bestaetigung-design.md`,
-ADR-0116 (Server-Regeln stehen dort, hier nur der Client).
+ADR-0123 (Server-Regeln stehen dort, hier nur der Client).
 
 - **Ein Weg, der einen dauerhaften Zugang anlegt, läuft über das Bestätigungsfenster der Sitzung**
   (heute „Passkey hinzufügen“), nie über einen eigenen Nachweis im Request. Der Client liest

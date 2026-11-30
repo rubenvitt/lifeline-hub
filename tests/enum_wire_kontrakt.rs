@@ -664,7 +664,7 @@ fn serde_wire_gleich_as_str() {
         Unbekannt,
     });
 
-    // Zugangsprotokoll (LFH-1097): Wire = DB-CHECK in 0091/0143 bzw. 0156/0170/0173.
+    // Zugangsprotokoll (LFH-1097): Wire = DB-CHECK in 0091/0143/0169/0401/0403 bzw. 0156/0170/0173.
     enum_wire_as_str!(lifeline_hub::auth::audit::Ereignis {
         LoginOk,
         LoginFehlgeschlagen,
@@ -672,6 +672,8 @@ fn serde_wire_gleich_as_str() {
         PasswortGeaendert,
         PasswortWechselAbgewiesen,
         SitzungBeendet,
+        ZweitfaktorAktiviert,
+        ZweitfaktorEinrichtungAbgewiesen,
         PasskeyRegistriert,
         PasskeyEntfernt,
         BestaetigungAbgewiesen,
@@ -747,6 +749,7 @@ fn serde_wire_gleich_as_str() {
         AufbewahrungFristGeaendert,
         SkelettFristGeaendert,
         NachbereitungFristGeaendert,
+        SicherungHeruntergeladen,
         PasskeysEntfernt,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
@@ -845,6 +848,7 @@ fn serde_wire_gleich_as_str() {
         ZugangWiderrufen => "zugang_widerrufen",
         ZugangAbgelaufen => "zugang_abgelaufen",
         OhneEventsRead => "ohne_events_read",
+        InstanzGekoppelt => "instanz_gekoppelt",
     });
     // Adapter (LLH-2017): `AdapterFehler` steht auch in `adapter.letzter_fehler_art`,
     // `adapter.angehalten_grund` und `adapter_versuch.fehler_art`.
@@ -1803,6 +1807,7 @@ fn live_event_wire() {
         Auftrag => "auftrag",
         Nachforderung => "nachforderung",
         Meldung => "meldung",
+        MeldungVorschlag => "meldung_vorschlag",
         Bereitstellungsraum => "bereitstellungsraum",
         KarteBild => "karte_bild",
         KarteFremdebene => "karte_fremdebene",
@@ -1897,6 +1902,7 @@ fn benachrichtigung_wire() {
         Vermisstenmeldung => "vermisstenmeldung",
         WiederVerfuegbar => "wieder_verfuegbar",
         ChatErwaehnung => "chat_erwaehnung",
+        SpeicherKontingent => "speicher_kontingent",
         EinsatzAufnahme => "einsatz_aufnahme",
         EinsatzNeu => "einsatz_neu",
         Unwetter => "unwetter",

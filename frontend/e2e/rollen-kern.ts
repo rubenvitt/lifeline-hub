@@ -1,4 +1,4 @@
-import { expect, request, test, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
 import { kontoAnlegen } from './konto-anlegen';
 
@@ -23,6 +23,32 @@ import { kontoAnlegen } from './konto-anlegen';
 
 export const ADMIN = 'admin';
 export const ADMIN_PW = process.env.E2E_ADMIN_PW ?? 'e2e-admin-pw';
+
+/**
+ * Startpasswort, mit dem das Backend eines Laufs den Admin anlegt (`--admin-password`). Es gilt
+ * nur für die erste Anmeldung (AUTH-09): die Vorbereitung des Laufs legt damit einmal `ADMIN_PW`
+ * fest (`startAdminAnmelden`), danach melden sich alle Specs mit `ADMIN_PW` an.
+ */
+export const ADMIN_START_PW = `${ADMIN_PW}-start`;
+
+/**
+ * Erste Anmeldung des Start-Admins in `api`: Login mit dem Startpasswort, dann
+ * `POST /api/auth/password/set` mit `ADMIN_PW`. Der Kontext ist danach angemeldet. Muster wie
+ * `kontoAnlegen` für Konten unter Änderungszwang (LFH-1121).
+ */
+export async function startAdminAnmelden(api: APIRequestContext) {
+  const login = await api.post('/api/auth/login', {
+    data: { benutzername: ADMIN, passwort: ADMIN_START_PW },
+  });
+  expect(login.ok(), `Admin-Anmeldung: ${login.status()} ${await login.text()}`).toBe(true);
+  expect(await login.json(), 'Start-Admin unter Änderungszwang').toEqual({
+    passwort_wechsel_erforderlich: true,
+  });
+  const festgelegt = await api.post('/api/auth/password/set', {
+    data: { neues_passwort: ADMIN_PW },
+  });
+  expect(festgelegt.ok(), `Admin-Passwort festlegen: ${festgelegt.status()}`).toBe(true);
+}
 
 export type Rolle = 'beobachter' | 'fuehrungskraft' | 'fuehrungspersonal';
 

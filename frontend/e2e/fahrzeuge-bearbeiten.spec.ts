@@ -59,13 +59,16 @@ test('Fahrzeug einer Einheit zuordnen: der Abschnitt folgt, das Meldebild zeigt 
   );
   await expect(zeile.getByText('Sanitätsdienst', { exact: true })).toBeVisible();
 
-  // Das Meldebild zeigt das Fahrzeug bei der Staffel.
+  // Die Kräfteübersicht zeigt das Fahrzeug bei der Staffel: markiert in der Liste, im Seitenblick
+  // unter ihren Fahrzeugen.
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht?einheit=${staffel}`);
   const meldebild = page.getByRole('region', { name: 'Kräfteübersicht' });
   const markiert = meldebild.locator('tr.zeile-hervorgehoben');
   await expect(markiert).toContainText('Staffel A');
-  // Der Funkrufname steht in der Zeile der Staffel und als ihr Mittel darunter.
-  await expect(meldebild.getByText('83-1', { exact: true }).first()).toBeVisible();
+  const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
+  await expect(
+    blick.getByRole('region', { name: 'Fahrzeuge · 1' }).getByText('83-1', { exact: true }),
+  ).toBeVisible();
 
   // Umhängen zum Zug: das ETB nennt die vorige Einheit.
   await page.goto(`/einsaetze/${einsatzId}/fahrzeuge?ansicht=liste`);

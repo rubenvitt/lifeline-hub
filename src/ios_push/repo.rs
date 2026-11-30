@@ -8,8 +8,8 @@ use crate::web_push::repo::{stumm_bereinigt, Wahl};
 use sqlx::types::Json;
 use sqlx::{SqliteConnection, SqlitePool};
 
-/// Eine Anmeldung, wie der Versand sie braucht.
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+/// Eine Anmeldung, wie der Versand sie braucht. `Debug` ohne Token und Schlüssel (LLH-2202).
+#[derive(Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct Anmeldung {
     pub id: i64,
     pub kennung: String,
@@ -20,6 +20,21 @@ pub struct Anmeldung {
     pub schluessel: String,
     pub inhalt: bool,
     pub stumm: Json<Vec<String>>,
+}
+
+impl std::fmt::Debug for Anmeldung {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Anmeldung")
+            .field("id", &self.id)
+            .field("kennung", &self.kennung)
+            .field("benutzer_id", &self.benutzer_id)
+            .field("token", &"…")
+            .field("umgebung", &self.umgebung)
+            .field("schluessel", &"…")
+            .field("inhalt", &self.inhalt)
+            .field("stumm", &self.stumm)
+            .finish()
+    }
 }
 
 impl Anmeldung {
@@ -261,8 +276,8 @@ pub async fn erloschen(pool: &SqlitePool, id: i64, token: &str) -> Result<(), Ap
     Ok(())
 }
 
-/// Der Zugang dieser Instanz zum Relais.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Der Zugang dieser Instanz zum Relais. `Debug` ohne Geheimnis (LLH-2202).
+#[derive(Clone, PartialEq, Eq)]
 pub struct RelaisZugang {
     pub server_id: String,
     pub geheimnis: String,
@@ -271,6 +286,17 @@ pub struct RelaisZugang {
     /// Die Sperre ist älter als [`SPERRE_GILT_STUNDEN`]: der nächste Versand versucht es einmal.
     /// Beim Speichern ohne Bedeutung.
     pub sperre_abgelaufen: bool,
+}
+
+impl std::fmt::Debug for RelaisZugang {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RelaisZugang")
+            .field("server_id", &self.server_id)
+            .field("geheimnis", &"…")
+            .field("gesperrt", &self.gesperrt)
+            .field("sperre_abgelaufen", &self.sperre_abgelaufen)
+            .finish()
+    }
 }
 
 pub async fn relais_zugang(pool: &SqlitePool) -> Result<Option<RelaisZugang>, AppError> {

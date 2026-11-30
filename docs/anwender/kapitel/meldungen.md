@@ -100,8 +100,12 @@ Fremdsystem Text ein, etwa ein Funk-Gateway im Mesh-Netz, steht er über der Lis
    „Sonstige“ vorbelegt, der Meldeweg steht auf „Funk“. Angaben prüfen und ergänzen, dann speichern.
 3. Oder „Verwerfen“ wählen und „Vorschlag verwerfen“ bestätigen. Er lässt sich danach nicht mehr
    übernehmen.
+4. Kommen von einem Fremdsystem zu viele, über den Zeilen „Alle n von „Name“ verwerfen“ wählen und
+   „Vorschläge verwerfen“ bestätigen. Das verwirft alle offenen Vorschläge dieser Anbindung.
 
-Wer die Meldung abbricht, lässt den Vorschlag offen. Wer nur lesen darf, sieht keine Knöpfe.
+Wer die Meldung abbricht, lässt den Vorschlag offen. Wer nur lesen darf, sieht keine Knöpfe. Der
+Abschnitt zeigt höchstens 200 Vorschläge, die ältesten zuerst; „und n weitere“ darunter nennt den
+Rest.
 
 ### Eine Sofortmeldung bestätigen
 
@@ -312,8 +316,9 @@ Empfängerfunktion einer Meldung; für sie bleibt der freie Empfänger.
   Vorschläge (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 - **Zähler:** Offene Vorschläge zählen im Zähler des Moduls „Meldungen“ mit, damit ein
   unverifizierter Notruf nicht untergeht.
-- **Frist:** Ein offener Vorschlag verfällt nach 12 Stunden, mit dem Ende des Einsatzes und wenn
-  diese Instanz den Einsatz nicht mehr führt. Er verschwindet dann aus dem Abschnitt und lässt sich
+- **Frist:** Ein offener Vorschlag verfällt nach 12 Stunden, mit dem Ende des Einsatzes, wenn
+  diese Instanz den Einsatz nicht mehr führt und sobald die Freigabe seiner Anbindung endet oder
+  die Anbindung widerrufen wird oder abläuft. Er verschwindet dann aus dem Abschnitt und lässt sich
   nicht mehr übernehmen. Gelöscht wird er 7 Tage nach der Übernahme, dem Verwerfen oder dem Eingang.
   Bei der Übernahme geht der Text des Vorschlags in die Meldung; der Vorschlag selbst behält ihn nicht.
 - **Zwei Personen:** Übernimmt eine zweite Person einen Vorschlag, den schon jemand übernommen oder
@@ -323,6 +328,10 @@ Empfängerfunktion einer Meldung; für sie bleibt der freie Empfänger.
 - **Freigabe:** Ein Fremdsystem reicht nur in den Einsatz ein, den die Einsatzleitung für seine
   Anbindung freigegeben hat (Kapitel [Anbindungen](anbindungen.md)). Ohne Freigabe oder an einer
   Instanz, die den Einsatz nur spiegelt, nimmt der Server nichts an.
+- **Grenzen je Anbindung:** Eine Anbindung hält im Einsatz höchstens 200 offene Vorschläge und
+  liefert in 24 Stunden höchstens 1 000 neue. Darüber nimmt der Server nichts an, bis die
+  Einsatzleitung Vorschläge übernimmt oder verwirft oder sie verfallen; das Fremdsystem bekommt
+  eine Wartezeit genannt.
 
 ### Meldungen im Einsatztagebuch
 
