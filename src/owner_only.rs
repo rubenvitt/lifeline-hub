@@ -1,10 +1,11 @@
 //! Dateien und Verzeichnisse, die nur das Konto des Servers lesen darf (LLH-2189).
 //!
 //! Datenbank, Sicherungen, Akte-ZIPs und TLS-Schlüssel tragen Passwort-Hashes, TOTP-Secrets,
-//! den privaten Instanzschlüssel und Gesundheitsdaten. Wer sie anlegt, nimmt diese Helfer statt
-//! `File::create`, `create_dir_all` oder `tempfile::tempdir_in`: Die setzen die Rechte aus der
-//! umask, typischerweise 0644 und 0755, und auf einem gemeinsam genutzten Rechner (Mini-PC im
-//! ELW) läse dann jedes andere Konto mit. Rechte vorhandener Dateien ändert hier nichts; offene
+//! den privaten Instanzschlüssel und Gesundheitsdaten. Diese Helfer legen sie mit festen Rechten
+//! an; `File::create`, `create_dir_all` oder `tempfile::tempdir_in` setzen sie aus der umask,
+//! typischerweise 0644 und 0755, und auf einem gemeinsam genutzten Rechner (Mini-PC im ELW) läse
+//! dann jedes andere Konto mit. Im Binary fängt die umask aus [`restrict_umask`] die übrigen
+//! Stellen ab. Rechte vorhandener Dateien ändert hier nichts; offene
 //! Rechte meldet der Start ([`open_mode_warning`]).
 //!
 //! Außerhalb von Unix gibt es keinen Modus; dort tun die Helfer, was ihr std-Gegenstück tut.

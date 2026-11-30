@@ -137,8 +137,8 @@ mod tests {
         assert_eq!(n, 1, "memoisierter Pool sieht denselben Zustand");
     }
 
-    /// LLH-2189 (QUER-06): Auch die Cache-Datei liegt neben der Datenbank im Daten-Verzeichnis
-    /// und bekommt dieselben Rechte wie sie.
+    /// LLH-2189 (QUER-06): Auch die Cache-Datei (im Karten-Verzeichnis neben der Datenbank)
+    /// bekommt dieselben Rechte wie die Datenbank.
     #[cfg(unix)]
     #[tokio::test]
     async fn cache_pool_legt_die_datei_nur_fuer_den_besitzer_an() {

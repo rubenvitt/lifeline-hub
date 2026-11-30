@@ -280,6 +280,7 @@ Regeln: [frontend/src/auth/AGENTS.md](../../frontend/src/auth/AGENTS.md) (Client
 | `src/api_doc.rs` | OpenAPI-Schemas als Quelle der Frontend-Typen | `frontend/src/api/types.generated.ts`, `scripts/check-typ-codegen.sh` |
 | `src/static_files.rs` | Eingebettetes Frontend, MIME, Cache-Header, SPA-Fallback | Router-Fallback |
 | `src/cache_db.rs` | Eigene SQLite-Datei für Nachschlage-Caches, getrennt vom operativen Writer | genutzt von `src/karte`, `src/routes/pegel.rs`, `wetter.rs`, `ort_vorschau.rs` |
+| `src/owner_only.rs` | Dateien und Verzeichnisse nur für das Konto des Servers (0600/0700), Warnung bei offenen Rechten, umask beim Start (LLH-2189) | Datenbank, Sicherungen, Akte-ZIP, TLS-Schlüssel |
 | `src/tls` | HTTPS-Zertifikat in Präzedenz BYO → Cache → mkcert → rcgen | Start in `src/main.rs` |
 | `src/verbindung.rs` | Schutz unter dem Router: Header-Lese-Timeout gegen Slow Loris | hyper-Ebene |
 | `src/zulassung.rs` | Zeitbudget und Höchstzahl gleichzeitiger Requests, Lastabwurf | Layer in `src/app.rs` |

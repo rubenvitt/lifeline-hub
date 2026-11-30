@@ -94,9 +94,10 @@ Datenbank und Sicherungen tragen Passwort-Hashes, TOTP-Secrets, den privaten Ins
 und Gesundheitsdaten. Unter Linux und macOS liest sie deshalb nur das Konto, unter dem der
 Server läuft:
 
-- Eine neue Datenbank, die Cache-Datei daneben, jede Sicherung (automatisch, `backup`,
-  Download) und das ZIP der Einsatzakte entstehen mit `0600`; SQLite gibt `-wal` und `-shm`
-  dieselben Rechte wie der Datenbank.
+- Eine neue Datenbank, die Cache-Datei der Nachschlage-Caches (`karten/nachschlage-cache.db`),
+  jede Sicherung (automatisch, `backup`, Download), eine per `restore` eingespielte Datenbank
+  und das ZIP der Einsatzakte entstehen mit `0600`; SQLite gibt `-wal` und `-shm` dieselben
+  Rechte wie der Datenbank.
 - Fehlende Ebenen des Sicherungsverzeichnisses und die Zwischenverzeichnisse neben der Datenbank
   (`lifeline-download-…`, `lifeline-zwischen-…`) entstehen mit `0700`. Ein vorhandenes
   Verzeichnis behält seine Rechte.

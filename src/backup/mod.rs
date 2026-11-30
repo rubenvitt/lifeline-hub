@@ -142,6 +142,13 @@ pub(crate) async fn vacuum_into(pool: &SqlitePool, ziel: &Path) -> Result<u64, A
     let ziel_str = ziel
         .to_str()
         .ok_or_else(|| AppError::Internal("Sicherungspfad ist kein gültiges UTF-8".into()))?;
+    // sqlx öffnet mit `SQLITE_OPEN_URI`: `VACUUM INTO` und der Scrub läsen ein Ziel `file:…` als
+    // URI und schrieben woandershin als `open_new` (Review LLH-2189).
+    if ziel_str.starts_with("file:") {
+        return Err(AppError::Internal(format!(
+            "Sicherungspfad darf nicht mit „file:“ beginnen: {ziel_str} (z. B. ./{ziel_str})"
+        )));
+    }
     // `VACUUM INTO` legt das Ziel sonst mit 0644 abzüglich umask an; in eine leere Datei schreibt
     // es auch und behält deren Rechte (LLH-2189). `open_new` hält zugleich fest, dass `ziel`
     // noch nicht existiert.
@@ -841,5 +848,24 @@ mod tests {
     fn escape_verdoppelt_single_quotes() {
         assert_eq!(escape_sql_string("a'b"), "a''b");
         assert_eq!(escape_sql_string("normal"), "normal");
+    }
+
+    /// LLH-2189 (Review B3): sqlx öffnet mit `SQLITE_OPEN_URI`; ein relatives Ziel `file:…`
+    /// läse `VACUUM INTO` als URI und schriebe woandershin, während unter dem wörtlichen Namen
+    /// eine leere Datei als Sicherung stehen bliebe. Ein solches Ziel wird abgelehnt, ohne dass
+    /// eine Datei entsteht.
+    #[tokio::test]
+    async fn ziel_mit_uri_praefix_wird_abgelehnt() {
+        let pool = crate::db::test_pool().await;
+        let woertlich = Path::new("file:lifeline-llh2189-probe.sqlite");
+        let als_uri = Path::new("lifeline-llh2189-probe.sqlite");
+
+        let ergebnis = vacuum_into(&pool, woertlich).await;
+        let entstanden = (woertlich.exists(), als_uri.exists());
+        let _ = std::fs::remove_file(woertlich);
+        let _ = std::fs::remove_file(als_uri);
+
+        assert!(ergebnis.is_err(), "Ziel mit file: muss scheitern");
+        assert_eq!(entstanden, (false, false), "keine Datei darf entstehen");
     }
 }
