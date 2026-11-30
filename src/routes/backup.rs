@@ -40,9 +40,7 @@ pub async fn download(
     let basis = backup::db_verzeichnis(&state.pool)
         .await?
         .unwrap_or_else(std::env::temp_dir);
-    let dir = tempfile::Builder::new()
-        .prefix(backup::DOWNLOAD_PRAEFIX)
-        .tempdir_in(&basis)
+    let dir = crate::owner_only::tempdir_in(&basis, backup::DOWNLOAD_PRAEFIX)
         .map_err(|e| AppError::Internal(format!("Tempverzeichnis fehlgeschlagen: {e}")))?;
     let empfaenger = state.backup_empfaenger.clone();
     let pfad = dir

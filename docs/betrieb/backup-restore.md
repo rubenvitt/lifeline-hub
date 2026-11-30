@@ -88,6 +88,29 @@ liegt neben der Datenbank und zählt zum Ort „Datenbank“.
 > Push-Relais). Nach dem Einspielen meldet sich der Server beim nächsten Versand neu am Relais
 > an; die Geräte melden sich nach dem nächsten Login in der App wieder an.
 
+### Dateirechte (LLH-2189)
+
+Datenbank und Sicherungen tragen Passwort-Hashes, TOTP-Secrets, den privaten Instanzschlüssel
+und Gesundheitsdaten. Unter Linux und macOS liest sie deshalb nur das Konto, unter dem der
+Server läuft:
+
+- Eine neue Datenbank, die Cache-Datei der Nachschlage-Caches (`karten/nachschlage-cache.db`),
+  jede Sicherung (automatisch, `backup`, Download), eine per `restore` eingespielte Datenbank
+  und das ZIP der Einsatzakte entstehen mit `0600`; SQLite gibt `-wal` und `-shm` dieselben
+  Rechte wie der Datenbank.
+- Fehlende Ebenen des Sicherungsverzeichnisses und die Zwischenverzeichnisse neben der Datenbank
+  (`lifeline-download-…`, `lifeline-zwischen-…`) entstehen mit `0700`. Ein vorhandenes
+  Verzeichnis behält seine Rechte.
+- Der Server setzt beim Start die umask `077`. Was er sonst anlegt (Kachel-Cache, Karten),
+  liest damit auch nur sein Konto.
+- Rechte einer **vorhandenen** Datenbank ändert er nicht. Dürfen Gruppe oder andere sie lesen,
+  warnt der Start mit Pfad und Modus; dann `chmod 600` auf Datenbank, `-wal` und `-shm`.
+
+Liest ein anderes Konto die Sicherungen mit (ein Sicherungsprogramm, das nicht als root läuft),
+sieht es neue Dateien nicht mehr. Dann das Programm unter dem Dienstkonto laufen lassen oder die
+Rechte nach jeder Sicherung selbst setzen. Im Container (`nonroot`, eigenes Volume) ändert sich
+nichts.
+
 ## Verschlüsselte Sicherungen (LFH-1002)
 
 Die App verschlüsselt Sicherungen selbst, mit [age](https://age-encryption.org) an einen

@@ -15779,3 +15779,45 @@ async fn migration_0380_stammdaten_schnappschuss() {
         .unwrap();
     assert_eq!(rest, 0, "Löschen des Adapters kaskadiert");
 }
+
+/// Modus einer Datei ohne Typbits (Unix).
+#[cfg(unix)]
+fn dateimodus(pfad: &std::path::Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(pfad).unwrap().permissions().mode() & 0o777
+}
+
+/// LLH-2189 (QUER-06): Eine neue Datenbank trägt Passwort-Hashes, TOTP-Secrets und
+/// Gesundheitsdaten; Hauptdatei und WAL darf nur das Konto des Servers lesen, gleich welche
+/// umask der Prozess hat.
+#[cfg(unix)]
+#[tokio::test]
+async fn connect_legt_eine_neue_datenbank_nur_fuer_den_besitzer_an() {
+    let dir = tempfile::tempdir().unwrap();
+    let pfad = dir.path().join("neu.db");
+    let pool = connect(pfad.to_str().unwrap()).await.unwrap();
+    sqlx::query("CREATE TABLE t (x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(dateimodus(&pfad), 0o600, "Hauptdatei");
+    assert_eq!(dateimodus(&dir.path().join("neu.db-wal")), 0o600, "WAL");
+}
+
+/// LLH-2189: Die Rechte einer vorhandenen Datenbank bleiben, wie der Betreiber sie gesetzt hat;
+/// offene Rechte meldet der Start (`owner_only::open_mode_warning`), er ändert sie nicht.
+#[cfg(unix)]
+#[tokio::test]
+async fn connect_aendert_die_rechte_einer_vorhandenen_datenbank_nicht() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let pfad = dir.path().join("alt.db");
+    drop(connect(pfad.to_str().unwrap()).await.unwrap());
+    std::fs::set_permissions(&pfad, std::fs::Permissions::from_mode(0o640)).unwrap();
+
+    let pool = connect(pfad.to_str().unwrap()).await.unwrap();
+    sqlx::query("SELECT 1").execute(&pool).await.unwrap();
+
+    assert_eq!(dateimodus(&pfad), 0o640);
+}

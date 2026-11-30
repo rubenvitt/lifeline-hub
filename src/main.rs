@@ -27,6 +27,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::parse();
+    // Netz unter den ausdrücklichen Rechten (LLH-2189, `owner_only`): Was der Server sonst anlegt,
+    // bekommt nur Besitzerrechte. Vor dem ersten Thread, der Dateien schreibt.
+    lifeline_hub::owner_only::restrict_umask();
     // Kennung ausgehender Abrufe (LLH-1547): vor dem ersten HTTP-Client setzen.
     lifeline_hub::ausgehend::set_betreiber_kontakt(config.betreiber_kontakt()?);
 
@@ -138,6 +141,19 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!(e))?;
     for warnung in warnungen {
         tracing::warn!("{warnung}");
+    }
+    // Rechte einer vorhandenen Datenbank setzt der Betreiber; der Start sagt nur, wenn sie offen
+    // sind (LLH-2189). Vor `connect`, das `-wal`/`-shm` mit denselben Rechten anlegt.
+    for pfad in [
+        config.db_path.clone(),
+        format!("{}-wal", config.db_path),
+        format!("{}-shm", config.db_path),
+    ] {
+        if let Some(warnung) =
+            lifeline_hub::owner_only::open_mode_warning(Path::new(&pfad), "Datenbank")
+        {
+            tracing::warn!("{warnung}");
+        }
     }
     let pool = db::connect(&config.db_path).await?;
     db::migrate(&pool).await?;
@@ -509,13 +525,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
 
     // AV-Scan-Konfiguration prozessweit setzen (nicht in `AppState`, wegen der
     // Test-Konstruktionen).
-    if config.clamav_addr.is_some() && !cfg!(feature = "clamav") {
-        tracing::warn!(
-            "LIFELINE_CLAMAV_ADDR ist gesetzt, aber die Binary wurde mit `--no-default-features` \
-             OHNE das (default-aktive) `clamav`-Feature gebaut — Uploads werden NICHT gescannt und \
-             je nach --clamav-fail-open abgelehnt (fail-closed, Default) oder ungeprüft \
-             durchgelassen. Für echtes Scannen den Default-Build verwenden (clamav ist an)."
-        );
+    for meldung in config.clamav_startup_messages() {
+        match meldung {
+            lifeline_hub::config::StartupMessage::Warning(text) => tracing::warn!("{text}"),
+            lifeline_hub::config::StartupMessage::Info(text) => tracing::info!("{text}"),
+        }
     }
     lifeline_hub::anhang::init_scan_config(lifeline_hub::anhang::ScanConfig {
         clamd_addr: config.clamav_addr.clone(),
