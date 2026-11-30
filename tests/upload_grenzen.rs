@@ -275,6 +275,66 @@ async fn gedrosselter_upload_ueber_dem_mindestdurchsatz_geht_durch() {
     assert_eq!(status, StatusCode::CREATED, "{text}");
 }
 
+/// Review LLH-2188 (I1): ein Upload mit mehreren Dateien liest erst alle Felder, dann prüft und
+/// speichert er. Sonst ruht das Lesen, während die erste Datei geprüft wird, und ein Abbruch
+/// danach ließe die erste Datei im append-only-ETB zurück.
+#[tokio::test]
+async fn mehrere_dateien_werden_erst_nach_dem_ganzen_upload_gespeichert() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let feldkopf = |name: &str| {
+        format!(
+            "--{GRENZE}\r\nContent-Disposition: form-data; name=\"datei\"; \
+             filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+    };
+    // Erstes Stück: Feld 1 vollständig, dazu der Kopf von Feld 2.
+    let mut erstes = feldkopf("erste.jpg").into_bytes();
+    erstes.extend_from_slice(MINI_JPEG);
+    erstes.extend_from_slice(b"\r\n");
+    erstes.extend_from_slice(feldkopf("zweite.jpg").as_bytes());
+    let mut rest = MINI_JPEG.to_vec();
+    rest.extend_from_slice(format!("\r\n--{GRENZE}--\r\n").as_bytes());
+
+    let (tx, rx) = tokio::sync::mpsc::channel::<axum::body::Bytes>(1);
+    let strom = futures::StreamExt::chain(
+        futures::stream::once(
+            async move { Ok::<_, std::io::Error>(axum::body::Bytes::from(erstes)) },
+        ),
+        futures::stream::unfold(
+            rx,
+            |mut rx| async move { rx.recv().await.map(|b| (Ok(b), rx)) },
+        ),
+    );
+    let laufend = tokio::spawn(app.clone().oneshot(post(
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        Body::from_stream(strom),
+    )));
+
+    // Solange Feld 2 nicht da ist, liegt nichts in der Datenbank.
+    for _ in 0..25 {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        assert_eq!(
+            anhang_anzahl(&pool).await,
+            0,
+            "Feld 1 darf nicht vor dem Ende des Uploads gespeichert sein"
+        );
+    }
+
+    tx.send(axum::body::Bytes::from(rest)).await.unwrap();
+    drop(tx);
+    let antwort = tokio::time::timeout(std::time::Duration::from_secs(10), laufend)
+        .await
+        .expect("der Upload endet")
+        .unwrap()
+        .unwrap();
+    let (status, text) = status_und_text(antwort).await;
+    assert_eq!(status, StatusCode::CREATED, "{text}");
+    assert_eq!(anhang_anzahl(&pool).await, 2);
+}
+
 // ---------- Plätze je Konto (DATEI-07) ----------
 
 /// Ein Body, der den Kopf des Datei-Felds liefert und dann offen bleibt, solange der Sender
@@ -590,7 +650,7 @@ async fn einsatz_belegt_zaehlt_alle_datei_tabellen() {
     .await;
     assert_eq!(s, StatusCode::CREATED, "{t}");
 
-    let plan: i64 = sqlx::query_scalar("SELECT groesse FROM uhs_plan WHERE einsatz_id = ?")
+    let plan: i64 = sqlx::query_scalar("SELECT length(daten) FROM uhs_plan WHERE einsatz_id = ?")
         .bind(einsatz)
         .fetch_one(&pool)
         .await
@@ -602,6 +662,35 @@ async fn einsatz_belegt_zaehlt_alle_datei_tabellen() {
             .await
             .unwrap(),
         erwartet
+    );
+}
+
+/// Review LLH-2188 (M3): beim UHS-Plan zählen die gespeicherten Bytes (`length(daten)`), nicht
+/// die vermerkte Größe. `groesse` steht in `uhs_plan` hinter dem BLOB; sie zu lesen liefe bei
+/// jedem Upload die Überlaufkette jedes Plans ab.
+#[tokio::test]
+async fn einsatz_belegt_zaehlt_beim_uhs_plan_die_gespeicherten_bytes() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    uhs_mit_plan(&app, &admin, einsatz).await;
+    sqlx::query("UPDATE uhs_plan SET groesse = 0 WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let gespeichert: i64 =
+        sqlx::query_scalar("SELECT length(daten) FROM uhs_plan WHERE einsatz_id = ?")
+            .bind(einsatz)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(gespeichert > 0);
+    assert_eq!(
+        lifeline_hub::speicher::einsatz_belegt(&pool, einsatz)
+            .await
+            .unwrap(),
+        gespeichert
     );
 }
 

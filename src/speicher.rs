@@ -116,12 +116,16 @@ pub fn pruefe_platz(grenzen: &Speichergrenzen, benoetigt: u64) -> Result<(), App
 /// Bytes aller Dateien eines Einsatzes (LLH-2188): Anhänge, Kartenhintergründe, UHS-Pläne und
 /// die GeoJSON-Bytes der Fremdebenen (aktuelle Daten und Stände). Eine neue Tabelle mit
 /// Datei-Bytes eines Einsatzes gehört hierher (`src/AGENTS.md`, „Upload-Grenzen“).
+///
+/// Läuft nach jedem Upload im Antwortpfad, darf also keinen BLOB laden: eine Spalte, die hinter
+/// dem BLOB steht (`uhs_plan.groesse`, 0152), erreicht SQLite nur über dessen Überlaufkette.
+/// `length()` auf einem BLOB liest dagegen nur den Satzkopf.
 pub async fn einsatz_belegt(pool: &SqlitePool, einsatz_id: i64) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT \
             (SELECT COALESCE(SUM(groesse), 0) FROM anhang WHERE einsatz_id = ?1) \
           + (SELECT COALESCE(SUM(groesse), 0) FROM karte_hintergrundbild WHERE einsatz_id = ?1) \
-          + (SELECT COALESCE(SUM(groesse), 0) FROM uhs_plan WHERE einsatz_id = ?1) \
+          + (SELECT COALESCE(SUM(length(daten)), 0) FROM uhs_plan WHERE einsatz_id = ?1) \
           + (SELECT COALESCE(SUM(length(d.geojson)), 0) FROM karte_fremdebene_daten d \
                JOIN karte_fremdebene e ON e.id = d.ebene_id WHERE e.einsatz_id = ?1) \
           + (SELECT COALESCE(SUM(length(geojson)), 0) FROM karte_fremdebene_stand \
