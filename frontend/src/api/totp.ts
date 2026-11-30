@@ -13,7 +13,9 @@ export function enrollStart(passwort: string): Promise<TotpEnrollStart> {
 
 /** POST /api/auth/totp/enroll/finish: bestätigt das Enrollment mit einem gültigen Code und
  *  aktiviert MFA. Liefert die Recovery-Codes im KLARTEXT, NUR HIER und EINMALIG (danach liegen
- *  serverseitig nur Hashes); der Aufrufer MUSS sie dem Nutzer eindringlich anzeigen. */
+ *  serverseitig nur Hashes); der Aufrufer MUSS sie dem Nutzer eindringlich anzeigen. Ein begonnenes
+ *  Enrollment gilt 15 Minuten und für höchstens fünf Codes (LLH-2175); danach 422 „Keine offene
+ *  Einrichtung. Bitte neu beginnen.“, und nur ein neuer `enrollStart` führt weiter. */
 export function enrollFinish(code: string): Promise<TotpEnrollFinish> {
   return apiSend<TotpEnrollFinish>('/api/auth/totp/enroll/finish', 'POST', { code });
 }

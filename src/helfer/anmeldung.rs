@@ -43,6 +43,16 @@ pub struct ZielEingabe {
     pub id: i64,
 }
 
+impl ZielEingabe {
+    /// Die Spalte, die dieses Ziel in `geraet_kopplung` belegt; ungeprüft gegen den Einsatz.
+    pub fn spalte(self) -> HelferZielSpalte {
+        match self.kind {
+            HelferZielArt::Einheit => HelferZielSpalte::Einheit(self.id),
+            HelferZielArt::Fahrzeug => HelferZielSpalte::Fahrzeug(self.id),
+        }
+    }
+}
+
 /// Der Einsatz einer Helfer-Kopplung, nur Kennung und Bezeichnung.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct HelferEinsatz {
@@ -117,18 +127,17 @@ pub async fn pruefe_ziel(
     let ziel = ziel.ok_or_else(|| {
         AppError::Validation("Bitte eine Einheit oder ein Fahrzeug wählen".into())
     })?;
-    let (sql, spalte) = match ziel.kind {
-        HelferZielArt::Einheit => (
+    let sql = match ziel.kind {
+        HelferZielArt::Einheit => {
             "SELECT EXISTS (SELECT 1 FROM einsatz_einheit \
-             WHERE id = ? AND einsatz_id = ? AND aufgeloest_at IS NULL)",
-            HelferZielSpalte::Einheit(ziel.id),
-        ),
-        HelferZielArt::Fahrzeug => (
+             WHERE id = ? AND einsatz_id = ? AND aufgeloest_at IS NULL)"
+        }
+        HelferZielArt::Fahrzeug => {
             "SELECT EXISTS (SELECT 1 FROM einsatz_fahrzeug \
-             WHERE id = ? AND einsatz_id = ? AND beendet_als IS NULL)",
-            HelferZielSpalte::Fahrzeug(ziel.id),
-        ),
+             WHERE id = ? AND einsatz_id = ? AND beendet_als IS NULL)"
+        }
     };
+    let spalte = ziel.spalte();
     let gibt_es: bool = sqlx::query_scalar(sql)
         .bind(ziel.id)
         .bind(einsatz_id)

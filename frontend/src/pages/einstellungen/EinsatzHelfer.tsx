@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
@@ -38,6 +38,7 @@ import {
   createHelferEinladung,
   extendHelfer,
   GRUND_PERSON_NOT_REQUESTED,
+  GRUND_TARGET_CHANGED,
   GRUND_TRACKER_TAKEN,
   loadHelfer,
   rejectHelfer,
@@ -110,6 +111,21 @@ function istTrackerTaken(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TRACKER_TAKEN;
 }
 
+/**
+ * Der Helfer hat sein Ziel geändert, seit der Dialog offen ist; `vorher` ist das gezeigte Ziel,
+ * `geladen` sagt, ob der Dialog den neuen Stand zeigt.
+ */
+interface ZielGeaendert {
+  helferId: number;
+  vorher: HelferZiel | null;
+  geladen: boolean;
+}
+
+/** 409 `target_changed`: das gespeicherte Ziel ist nicht mehr das gezeigte (LLH-2194). */
+function istZielGeaendert(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TARGET_CHANGED;
+}
+
 function istPersonNichtGewuenscht(e: unknown): boolean {
   return e instanceof ApiError && e.status === 422 && e.grund === GRUND_PERSON_NOT_REQUESTED;
 }
@@ -156,6 +172,12 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const [neueEinladung, setNeueEinladung] = useState<HelferEinladungAnzeige | null>(null);
   const [bestaetigenFuer, setBestaetigenFuer] = useState<HelferAnzeige | null>(null);
   const [belegt, setBelegt] = useState<Belegt | null>(null);
+  const [zielGeaendert, setZielGeaendert] = useState<ZielGeaendert | null>(null);
+  // Für wen der Bestätigen-Dialog gerade offen ist; ein später Neuabruf prüft es, bevor er setzt.
+  const offenFuer = useRef<number | null>(null);
+  useEffect(() => {
+    offenFuer.current = bestaetigenFuer?.id ?? null;
+  }, [bestaetigenFuer]);
   const [entfernenFuer, setEntfernenFuer] = useState<HelferAnzeige | null>(null);
   const [verlaengernFuer, setVerlaengernFuer] = useState<HelferAnzeige | null>(null);
   const [alleAbmelden, setAlleAbmelden] = useState(false);
@@ -283,6 +305,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const oeffneBestaetigen = (h: HelferAnzeige) => {
     bestaetigen.reset();
     setBelegt(null);
+    setZielGeaendert(null);
     setBestaetigenFuer(h);
   };
 
@@ -451,7 +474,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
     : undefined;
   const personNichtGewuenscht = istPersonNichtGewuenscht(bestaetigen.error);
   const bestaetigenFehler =
-    istTrackerTaken(bestaetigen.error) || personNichtGewuenscht ? null : bestaetigen.error;
+    istTrackerTaken(bestaetigen.error) ||
+    istZielGeaendert(bestaetigen.error) ||
+    personNichtGewuenscht
+      ? null
+      : bestaetigen.error;
 
   const sendeBestaetigung = async (
     h: HelferAnzeige,
@@ -463,6 +490,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       ...(ziel && !gleichesZiel(ziel, h.target)
         ? { target: { kind: ziel.kind, id: ziel.id } }
         : {}),
+      // Bindet die Bestätigung an das Ziel, das der Dialog zeigt (LLH-2194): hat der Helfer es
+      // seither geändert, lehnt der Server mit 409 `target_changed` ab.
+      ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
       is_tracker: aktion === 'nur-person' ? false : w.is_tracker,
       ...(personFeld && w.person_id != null ? { person_id: w.person_id } : {}),
       ...(aktion === 'ersetzen' ? { replace: true } : {}),
@@ -477,6 +507,26 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
           findTracker(liste, h.target, h.id)?.display_name ??
           'anderer Helfer';
         setBelegt({ helferId: h.id, halterName: name });
+      }
+      if (istZielGeaendert(e)) {
+        // Neuen Stand zeigen; bestätigt wird erst, wenn die Leitung ihn gesehen hat. Ein
+        // Ortungsgerät-Konflikt galt dem alten Ziel.
+        setBelegt(null);
+        const abruf = await helferQ.refetch();
+        // Inzwischen geschlossen oder für einen anderen Helfer offen: nichts mehr setzen.
+        if (offenFuer.current !== h.id) throw e;
+        const helfer = abruf.isError ? [] : (abruf.data?.helpers ?? []);
+        const frisch = helfer.find((x) => x.id === h.id);
+        if (frisch) {
+          setBestaetigenFuer(frisch);
+          bestaetigenForm.setFieldsValue({
+            ziel: zielSchluessel(frisch.target),
+            ...(frisch.state === 'aktiv'
+              ? {}
+              : { is_tracker: findTracker(helfer, frisch.target, frisch.id) == null }),
+          });
+        }
+        setZielGeaendert({ helferId: h.id, vorher: h.target ?? null, geladen: frisch != null });
       }
       throw e;
     }
@@ -698,11 +748,13 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         onFertig={() => {
           setBestaetigenFuer(null);
           setBelegt(null);
+          setZielGeaendert(null);
         }}
         onAbbrechen={() => {
           bestaetigen.reset();
           setBestaetigenFuer(null);
           setBelegt(null);
+          setZielGeaendert(null);
         }}
       >
         {bestaetigenFuer && (
@@ -755,6 +807,18 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
               ) : (
                 <Textstufe ton="gedaempft">Kräfte werden geladen …</Textstufe>
               ))}
+            {zielGeaendert && zielGeaendert.helferId === bestaetigenFuer.id && (
+              <Alert
+                type="warning"
+                showIcon
+                data-lfh="helfer-ziel-geaendert"
+                title={
+                  zielGeaendert.geladen
+                    ? `${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`
+                    : `${bestaetigenFuer.display_name} hat das Ziel geändert, der neue Stand ließ sich nicht laden. Bitte den Dialog schließen und neu öffnen.`
+                }
+              />
+            )}
             {personNichtGewuenscht && (
               <Alert
                 type="error"

@@ -101,6 +101,11 @@
   },
   "overrides": [
     {
+      // Vorlauf-Skript (LLH-2191): klassisches Skript im Browser, kein Modul, kein TypeScript.
+      "files": ["src/vorlauf/vorlauf.js"],
+      "env": { "browser": true }
+    },
+    {
       // LFH-288: `Select` nur über den Wrapper (components/Select), damit neue Selects die
       // Combobox-Suche bekommen. LLH-1779: kein rohes `Tag` (Zustand → Status, Kennzeichnung →
       // Marke). Ausnahmen nur zeilengenau mit Begründung (Select-Wrapper, SichtungsTag).

@@ -88,24 +88,41 @@ sagt, **wann** welcher Status gilt; `dev-zunder-orchestrieren` verweist hierher.
 | Arbeit beginnt (Schritt 1, nach `claim_task`) | `in_progress` | — |
 | Branch steht (Schritt 2) | — | `branch` |
 | Route gewählt (Schritt 3) | — | `plan`: Route, bei `entwurf` der Pfad des Design-Docs |
-| Lösungsweg liegt zur Abstimmung vor („Gemeinsam ausarbeiten“) | `blocked` | Kommentar: was zur Entscheidung steht |
+| Lösungsweg liegt zur Abstimmung vor („Gemeinsam ausarbeiten“) | `feedback` | Kommentar: was zur Entscheidung steht, mit Empfehlung |
 | Mensch stimmt dem Lösungsweg zu | `in_progress` | `plan`: der abgestimmte Weg |
-| Design-Doc liegt zur Freigabe vor (Route `entwurf`) | `blocked` | `plan`: „Entwurf `<pfad>` wartet auf Freigabe“ |
+| Design-Doc liegt zur Freigabe vor (Route `entwurf`) | `feedback` | `plan`: „Entwurf `<pfad>` wartet auf Freigabe“; Kommentar: Kern des Entwurfs und offene Optionen |
 | Freigabe erteilt, `writing-plans` beginnt | `in_progress` | `plan`: Pfad des Plans, sobald er steht |
 | PR gegen `alpha` offen (Schritt 4) | `review` | `pr_url` |
 | PR gemergt | `done` | — |
 | Task wird verworfen | `dropped` | Kommentar: Grund |
-| Harter Blocker, Session endet mit offener Frage | `blocked` | Kommentar: die Frage |
-| Arbeit wartet sonst auf etwas oder jemanden (anderer Task, Mensch, Dienst) | `blocked` | Kommentar: worauf |
+| Frage an den Menschen, ohne die es nicht weitergeht (auch: Session endet mit offener Frage, „Drei Runden, dann der Mensch“) | `feedback` | Kommentar: die Frage |
+| Mensch hat geantwortet (in Zunder oder im Chat) | `in_progress` | — |
+| Arbeit wartet auf etwas anderes als den Menschen (anderer Task, Dienst, Dritte) | `blocked` | Kommentar: worauf |
 
 Regeln dazu:
 
 - **Nur vorwärts** entlang `open → in_progress → review → done`. Steht der Task schon weiter
   (oder genau auf dem Ziel-Status), nicht zurücksetzen und nicht redundant neu schreiben.
-  `blocked` verlassen ist kein Rückschritt.
-- **`blocked`** darf jederzeit gesetzt werden, wenn es nötig ist, nicht nur an den Stellen der
-  Tabelle; immer mit Kommentar, worauf gewartet wird. Löst sich der Blocker, zurück auf den
-  Status davor.
+  `feedback` und `blocked` verlassen ist kein Rückschritt.
+- **`feedback` heißt: der Ball liegt beim Menschen** (Board-Spalte „Rückfrage“, die
+  Seitenleiste zählt sie an „Dev“). Immer **erst die Frage als Kommentar** (`add_comment`),
+  **dann** den Status: Zunder zeigt den jüngsten Agenten-Kommentar als Frage auf der Karte und
+  oben im Detail, mit Antwortfeld. Der Kommentar steht also für sich: worum es geht, die
+  Optionen mit Empfehlung, was du nach der Antwort tust. Stellst du die Frage zugleich im Chat,
+  denselben Inhalt verwenden. Antwortet der Mensch in Zunder („Antworten und zurückgeben“),
+  setzt Zunder den Task selbst zurück auf `in_progress`, und seine Antwort ist der jüngste
+  Kommentar ohne Agent — beim Weitermachen also `get_task` lesen. Antwortet er im Chat, setzt du
+  `in_progress`. `feedback` gibt es nur in Dev-Projekten.
+- **`blocked`** darf jederzeit gesetzt werden, wenn die Arbeit auf etwas anderes als den
+  Menschen wartet (anderer Task, Dienst, Dritte), nicht nur an den Stellen der Tabelle; immer
+  mit Kommentar, worauf gewartet wird. Löst sich der Blocker, zurück auf den Status davor.
+  Wartet die Arbeit auf den Menschen, ist es `feedback`, nicht `blocked`.
+- **Elternaufgaben führt Zunder selbst nach** (seit 30.11.2026): Geht ein Subtask auf
+  `in_progress`, `feedback` oder `review`, wird ein **offener** Parent `in_progress`; wird der
+  letzte offene Subtask geschlossen und ist mindestens einer `done`, wird ein Parent auf `open`
+  oder `in_progress` `done`. Den Parent dafür nicht selbst setzen. Zunder lässt ihn stehen, wenn
+  er `blocked`, `feedback` oder `review` ist (z. B. eigener PR am Parent): dann setzt du ihn wie
+  sonst nach der Spur, nach dem Merge auf `done`.
 - **Unabhängig vom Workspace.** Auch wenn der User den Branch-Switch (Schritt 2) ablehnt und
   ihr wo-ihr-seid weiterarbeitet, wird der Status gesetzt.
 - **`dropped`** nur, wenn der Task verworfen wird — nicht beim bloßen Pausieren/Abbrechen
@@ -187,9 +204,10 @@ nach eigener Empfehlung losbauen, auch wenn der Weg klar scheint.
   - **Fragen-Dialog (`AskUserQuestion`) nur** an einer einzelnen Weggabelung ohne klare
     Empfehlung, an der du sonst nicht weiterkommst — dann ein bis zwei Fragen, nie vier, und
     jede Frage trägt ihren Kontext selbst (der Dialog verdeckt den Text davor).
-- **Währenddessen** steht der Task auf `blocked` (Tabelle „Board-Status mitführen“). Erst mit
-  der Zustimmung zurück auf `in_progress`, der abgestimmte Weg kommt in `plan`. Eine Rückfrage
-  oder ein anderer Wunsch lässt ihn auf `blocked`, bis ihr euch einig seid.
+- **Währenddessen** steht der Task auf `feedback` (Tabelle „Board-Status mitführen“), die
+  vorgelegten Punkte stehen als Kommentar daran. Erst mit der Zustimmung zurück auf
+  `in_progress`, der abgestimmte Weg kommt in `plan`. Eine Rückfrage oder ein anderer Wunsch
+  lässt ihn auf `feedback`, bis ihr euch einig seid.
 - **Route `entwurf`:** Die Abstimmung **ist** das Gespräch in `superpowers:brainstorming`; das
   Design-Doc hält den gemeinsamen Weg fest. Der Freigabe-Checkpoint danach bleibt Pflicht.
 - **Ändert sich der Weg beim Bauen** (neue Variante, verworfene Annahme, größerer Schnitt),
@@ -212,7 +230,7 @@ Spalte „Route“ ist der Schlüssel, den auch die Scope-Map von `dev-zunder-or
 | `unklar` | Anforderung unklar | **`superpowers:brainstorming`** zum Klären, danach neu routen |
 | `bug-unklar` | Bug, Ursache unklar | **`superpowers:systematic-debugging`** |
 | `klar` | Feature/Bugfix, klare Spec | **`superpowers:test-driven-development`** |
-| `entwurf` | Entwurf nötig (E1–E3, s. u.) | **`superpowers:brainstorming`** → Design-Doc → ⟨Checkpoint, `blocked`⟩ → **`superpowers:writing-plans`** → **`superpowers:subagent-driven-development`** oder **`superpowers:executing-plans`** |
+| `entwurf` | Entwurf nötig (E1–E3, s. u.) | **`superpowers:brainstorming`** → Design-Doc → ⟨Checkpoint, `feedback`⟩ → **`superpowers:writing-plans`** → **`superpowers:subagent-driven-development`** oder **`superpowers:executing-plans`** |
 
 Vor TDD, Fix oder Design-Doc steht auf allen Routen außer `trivial` die Abstimmung aus
 „Gemeinsam ausarbeiten, bevor Code entsteht“.
@@ -250,7 +268,7 @@ geklärter `unklar`-Task bekommt kein zweites `brainstorming`. Einzige Ausnahme 
 
 **Der Checkpoint auf der Route `entwurf` ist Pflicht, kein Stilmittel.** `brainstorming` trägt
 ihn selbst (HARD-GATE: nichts wird gebaut, bevor der Mensch das Design-Doc freigibt). Das
-Design-Doc dem Menschen vorlegen, der Task steht dabei auf `blocked`; **erst mit seiner Freigabe**
+Design-Doc dem Menschen vorlegen, der Task steht dabei auf `feedback`; **erst mit seiner Freigabe**
 zurück auf `in_progress` und `writing-plans`. Nicht umgehen, nicht im selben Zug weiterbauen.
 (Dieselbe Reihenfolge wie in `dev-zunder-orchestrieren`, Phase 2. Dort werden mehrere
 Design-Docs eines Laufs gesammelt vorgelegt, aber auch dann gilt: kein Workflow schreibt sie.)
@@ -351,9 +369,9 @@ in jedem PR. Mechanik: `scripts/AGENTS.md`, „Stau-Wächter“.
 
 **Festlegung vom 24.11.2026 (LLH-2090).** Bleibt ein Gate, ein Test oder das Ansehen mit dem
 Skill `verify` nach **drei** Reparaturrunden rot, hörst du auf zu reparieren. Eine Runde ist:
-Ursache vermuten, ändern, erneut prüfen. Dann setzt du die Aufgabe auf `blocked` und schreibst
-einen Kommentar: was rot ist (Kommando und Ausgabe), was du versucht hast und was du vermutest.
-Danach fragst du den Menschen. Keine vierte Runde aufs Geratewohl. Um grün zu werden, gibt es
+Ursache vermuten, ändern, erneut prüfen. Dann schreibst du einen Kommentar: was rot ist
+(Kommando und Ausgabe), was du versucht hast und was du vermutest; danach setzt du die Aufgabe
+auf `feedback` und fragst den Menschen. Keine vierte Runde aufs Geratewohl. Um grün zu werden, gibt es
 keinen zusätzlichen Wiederholversuch, keine Wartezeit, kein `skip` und kein Lockern der Prüfung
 (`frontend/e2e/AGENTS.md`, „Warten auf einen Zustand“; `scripts/AGENTS.md`, „Gate-Dateien“).
 

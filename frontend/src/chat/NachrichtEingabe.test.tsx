@@ -6,6 +6,7 @@ import { setzeZeigerGrob } from '../test/viewport';
 import NachrichtEingabe, { sendeFehlerKopf } from './NachrichtEingabe';
 import { ApiError, AusgangUnbekannt, NetzFehler } from '../api/client';
 import { ERWAEHNUNGEN_MAX } from '../api/eingabegrenzen';
+import { ETB_ANHAENGE_MAX } from '../api/etb';
 import type { ErwaehnungVorschlag } from './erwaehnung';
 
 describe('NachrichtEingabe', () => {
@@ -306,4 +307,42 @@ describe('NachrichtEingabe — Erwähnungen (LLH-1220)', () => {
     expect(onSenden).not.toHaveBeenCalled();
     expect(feld).toHaveValue(viele.map((v) => `@${v.wert} `).join(''));
   }, 30_000);
+  // LLH-2195 (GER-08): der Server nimmt höchstens so viele Anhänge je Nachricht wie ein
+  // ETB-Eintrag tragen kann; darüber sperrt das Senden, die Auswahl bleibt stehen.
+  it(`über ${ETB_ANHAENGE_MAX} Anhänge sperrt das Senden, die Anhänge bleiben`, async () => {
+    const onSenden = vi.fn();
+    renderMitProviders(<NachrichtEingabe onSenden={onSenden} senden={false} />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const viele = Array.from(
+      { length: ETB_ANHAENGE_MAX + 1 },
+      (_, i) => new File([String(i)], `foto${i}.jpg`, { type: 'image/jpeg' }),
+    );
+    await userEvent.upload(input, viele);
+
+    expect(
+      screen.getByText(`${ETB_ANHAENGE_MAX + 1} / ${ETB_ANHAENGE_MAX} Anhänge · zu viele`),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Senden' })).toBeDisabled();
+    const feld = screen.getByPlaceholderText('Nachricht…');
+    fireEvent.keyDown(feld, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(onSenden).not.toHaveBeenCalled();
+    expect(screen.getByText(`foto${ETB_ANHAENGE_MAX}.jpg`)).toBeInTheDocument();
+  });
+
+  it(`genau ${ETB_ANHAENGE_MAX} Anhänge gehen hinaus`, async () => {
+    const onSenden = vi.fn();
+    renderMitProviders(<NachrichtEingabe onSenden={onSenden} senden={false} />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      Array.from(
+        { length: ETB_ANHAENGE_MAX },
+        (_, i) => new File([String(i)], `foto${i}.jpg`, { type: 'image/jpeg' }),
+      ),
+    );
+    expect(screen.queryByText(/Anhänge · zu viele/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    expect(onSenden).toHaveBeenCalledTimes(1);
+    expect(onSenden.mock.calls[0][1]).toHaveLength(ETB_ANHAENGE_MAX);
+  });
 });

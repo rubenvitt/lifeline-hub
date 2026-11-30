@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { EtbFilterWerte } from '../api/etb';
+import { ETB_SUCHE_MAX } from '../api/eingabegrenzen';
 import EtbFilterleiste from './EtbFilterleiste';
 
 /**
@@ -18,6 +19,15 @@ function tippe(feld: HTMLElement, text: string) {
 }
 
 describe('EtbFilterleiste', () => {
+  /** Über `ETB_SUCHE_MAX` lehnt der Server die Suche ab (LLH-2196); das Feld lässt nicht mehr zu. */
+  it('begrenzt die Volltextsuche auf ETB_SUCHE_MAX Zeichen', () => {
+    render(<EtbFilterleiste onChange={vi.fn()} />);
+    expect(screen.getByPlaceholderText('Volltextsuche')).toHaveAttribute(
+      'maxLength',
+      String(ETB_SUCHE_MAX),
+    );
+  });
+
   it('meldet einen Suchbegriff an onChange', async () => {
     const onChange = vi.fn<(w: EtbFilterWerte) => void>();
     render(<EtbFilterleiste onChange={onChange} />);

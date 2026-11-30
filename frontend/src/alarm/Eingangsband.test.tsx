@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entferneUntereLeiste, meldeUntereLeiste } from '../components/untereLeiste';
 import Eingangsband, { bandUnten } from './Eingangsband';
@@ -72,5 +73,22 @@ describe('Eingangsband', () => {
     expect(abstand()).toBe(120 + rand);
     act(() => entferneUntereLeiste(leiste));
     expect(abstand()).toBe(rand);
+  });
+
+  it('trägt Schrift und Grundgröße der App selbst: als Portal an body steht es außerhalb von .ant-app', () => {
+    render(
+      <ConfigProvider theme={{ token: { fontFamily: 'Probeschrift, sans-serif', fontSize: 15 } }}>
+        <Eingangsband
+          titel="Neue Meldung"
+          aktion={{ text: 'Öffnen', beiKlick: () => {} }}
+          beiSchliessen={() => {}}
+        >
+          Inhalt
+        </Eingangsband>
+      </ConfigProvider>,
+    );
+    const stil = screen.getByRole('region', { name: 'Neue Eingänge' }).style;
+    expect(stil.fontFamily).toBe('Probeschrift, sans-serif');
+    expect(stil.fontSize).toBe('15px');
   });
 });

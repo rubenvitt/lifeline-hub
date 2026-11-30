@@ -241,8 +241,11 @@ Anmeldewege sind Passwort, Passkey (WebAuthn), OIDC und ein zweiter Faktor per T
 aktiv sind, entscheidet `src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
 (`src/auth/session.rs`), Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. HTTPS kann der
 Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
-selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`
-([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
+selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmenschutz
+(`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
+`no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
+vorerst als Report-Only ([ADR-0117](entscheidungen/ADR-0117-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md);
+[`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).
 

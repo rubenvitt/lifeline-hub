@@ -1,6 +1,7 @@
 import { IconBueroklammer } from '../icons';
 import { Button, Mentions, Space, Upload, theme } from 'antd';
 import { ERWAEHNUNGEN_MAX, ETB_INHALT_MAX } from '../api/eingabegrenzen';
+import { ETB_ANHAENGE_MAX } from '../api/etb';
 import type { ChatErwaehnung } from '../api/types';
 import { istZuLang, zeichenGrenze, Zeichenzaehler } from '../components/zeichenGrenze';
 import { schriftStil, useRollen } from '../components/instrument/rollenwerte';
@@ -71,13 +72,16 @@ export default function NachrichtEingabe({
   // so mit heraus.
   const erwaehnungen = useMemo(() => erwaehnungenAusText(text, gewaehlt), [text, gewaehlt]);
   const zuViele = erwaehnungen.length > ERWAEHNUNGEN_MAX;
+  // Der Server nimmt je Nachricht so viele Anhänge, wie ein ETB-Eintrag trägt (LLH-2195): eine
+  // Nachricht soll sich ganz heraufstufen lassen. Die Auswahl bleibt stehen, das Senden sperrt.
+  const zuVieleAnhaenge = dateien.length > ETB_ANHAENGE_MAX;
   const optionen = useMemo(
     () => vorschlaege.map((v) => ({ key: v.wert, value: v.wert, label: v.label })),
     [vorschlaege],
   );
 
   const absenden = async () => {
-    if (sendetRef.current || zuLang || zuViele) return;
+    if (sendetRef.current || zuLang || zuViele || zuVieleAnhaenge) return;
     const getrimmt = text.trim();
     // Die rohen File-Objekte stecken in originFileObj (beforeUpload=false → kein Auto-Upload).
     const rohdateien = dateien
@@ -149,7 +153,7 @@ export default function NachrichtEingabe({
         <Button
           type="primary"
           loading={senden}
-          disabled={zuLang || zuViele}
+          disabled={zuLang || zuViele || zuVieleAnhaenge}
           onClick={() => void absenden()}
           style={{ height: token.controlHeight + 2 * token.lineWidth }}
         >
@@ -163,6 +167,14 @@ export default function NachrichtEingabe({
           style={{ ...schriftStil('meta'), color: rollen.alarmText }}
         >
           {`${erwaehnungen.length} / ${ERWAEHNUNGEN_MAX} Erwähnungen · zu viele`}
+        </span>
+      )}
+      {zuVieleAnhaenge && (
+        <span
+          data-lfh="anhaenge-zaehler"
+          style={{ ...schriftStil('meta'), color: rollen.alarmText }}
+        >
+          {`${dateien.length} / ${ETB_ANHAENGE_MAX} Anhänge · zu viele`}
         </span>
       )}
       <UploadFortschrittAnzeige stand={fortschritt ?? null} />

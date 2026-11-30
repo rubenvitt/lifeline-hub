@@ -17,6 +17,14 @@
 //!
 //! Beides steht in `benutzer` (Migration `0144_totp_schutz.sql`), nicht im Prozess: die Sperre
 //! übersteht einen Neustart, und Testläufe mit eigener Datenbank stören sich nicht.
+//!
+//! **Einrichtung (LLH-2175):** Derselbe Zähler gilt in `enroll/finish`, solange TOTP noch nicht
+//! aktiv ist; dort wirkt er an keiner anderen Stelle, denn die Anmeldung fragt erst nach der
+//! Aktivierung nach dem Code. Erreicht er die Schwelle, verwirft `enroll/finish` das Secret, und
+//! nach [`EINRICHTUNG_FRIST_SEKUNDEN`] gilt es ohnehin nicht mehr. Ein neuer `enroll/start` mit
+//! richtigem Passwort räumt Zähler und Sperre. Sonst rät, wer eine fremde Sitzung hält, den Code
+//! einer begonnenen Einrichtung: drei gültige Codes je Zeitpunkt treffen im Mittel nach rund
+//! 330.000 Anfragen.
 
 use sqlx::SqlitePool;
 
@@ -27,6 +35,10 @@ pub const MAX_FEHLVERSUCHE: u32 = 5;
 
 /// Dauer der Sperre in Sekunden.
 pub const SPERRE_SEKUNDEN: i64 = 15 * 60;
+
+/// Frist einer begonnenen, noch nicht bestätigten Einrichtung in Sekunden (LLH-2175): so lange
+/// nimmt `enroll/finish` das Secret an, gemessen ab `benutzer.totp_einrichtung_seit`.
+pub const EINRICHTUNG_FRIST_SEKUNDEN: i64 = 15 * 60;
 
 /// Beginnt einen Versuch am zweiten Faktor: `false` heißt gesperrt (429), die Codeprüfung
 /// unterbleibt. Sonst zählt der Versuch **vorab** als Fehlversuch, und [`erfolg`] nimmt ihn
@@ -68,6 +80,44 @@ pub async fn erfolg(pool: &SqlitePool, benutzer_id: i64) -> Result<(), AppError>
         .execute(pool)
         .await?;
     Ok(())
+}
+
+/// Verwirft eine begonnene, noch nicht aktive Einrichtung: Secret und Zeitstempel fallen weg.
+/// Nur, wenn noch `secret` gespeichert ist: hat ein `enroll/start` inzwischen ein neues
+/// geschrieben (etwa aus einem zweiten Tab), bleibt dieses stehen. Bei aktivem TOTP ändert sich
+/// nichts.
+pub async fn einrichtung_verwerfen(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    secret: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE benutzer SET totp_secret = NULL, totp_einrichtung_seit = NULL \
+         WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?",
+    )
+    .bind(benutzer_id)
+    .bind(secret)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Verwirft die Einrichtung wie [`einrichtung_verwerfen`], aber nur, wenn die Sperre läuft: nach
+/// einem Fehlversuch, der die Schwelle erreicht hat. `true` heißt verworfen.
+pub async fn einrichtung_verwerfen_wenn_gesperrt(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    jetzt_unix: i64,
+) -> Result<bool, AppError> {
+    let ergebnis = sqlx::query(
+        "UPDATE benutzer SET totp_secret = NULL, totp_einrichtung_seit = NULL \
+         WHERE id = ? AND totp_aktiviert = 0 AND totp_gesperrt_bis > ?",
+    )
+    .bind(benutzer_id)
+    .bind(jetzt_unix)
+    .execute(pool)
+    .await?;
+    Ok(ergebnis.rows_affected() == 1)
 }
 
 /// Nimmt den Zeitschritt `schritt` eines gültigen Codes an, wenn er nach dem zuletzt
@@ -199,6 +249,39 @@ mod tests {
             "ein früherer Schritt (Skew) gilt nach einem späteren nicht mehr"
         );
         assert!(schritt_annehmen(&pool, id, 101).await.unwrap());
+    }
+
+    /// Verworfen wird nur das gelesene Secret: hat ein `enroll/start` dazwischen ein neues
+    /// geschrieben (zweiter Tab), bleibt es stehen.
+    #[tokio::test]
+    async fn verwerfen_trifft_nur_das_gelesene_secret() {
+        let (pool, id) = pool_mit_benutzer().await;
+        sqlx::query(
+            "UPDATE benutzer SET totp_secret = 'NEU', totp_einrichtung_seit = '2026-11-30 12:00:00' \
+             WHERE id = ?",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        einrichtung_verwerfen(&pool, id, "ALT").await.unwrap();
+        let secret: Option<String> =
+            sqlx::query_scalar("SELECT totp_secret FROM benutzer WHERE id = ?")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(secret.as_deref(), Some("NEU"));
+
+        einrichtung_verwerfen(&pool, id, "NEU").await.unwrap();
+        let (secret, seit): (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT totp_secret, totp_einrichtung_seit FROM benutzer WHERE id = ?")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!((secret, seit), (None, None));
     }
 
     #[tokio::test]

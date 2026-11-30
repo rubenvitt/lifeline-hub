@@ -555,6 +555,14 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0117). **Default aus**, wirkt nur unter
+    /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
+    /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
+    /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
+    /// der Proxy den Kopf. Die Env nimmt nur `true`/`false`.
+    #[arg(long, env = "LIFELINE_HSTS", default_value_t = false)]
+    pub hsts: bool,
+
     /// Sitzungs- und Anmelde-Cookies immer `Secure` markieren, obwohl die App selbst kein TLS
     /// bedient (LFH-603). Hinter einem TLS-Proxy, der `X-Forwarded-Proto: https` setzt (Traefik
     /// tut das), ist der Schalter nicht nötig: dort entscheidet jede Anfrage selbst
@@ -824,7 +832,50 @@ impl clap::builder::TypedValueParser for GeheimnisSchluesselParser {
     }
 }
 
+/// Eine Zeile für das Start-Log: `Warning` als `warn`, `Info` als `info`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartupMessage {
+    Warning(String),
+    Info(String),
+}
+
 impl Config {
+    /// Was der Start zum Upload-Virenscan sagt (LLH-2189, QUER-07): ohne Scanner einmal einen
+    /// Hinweis, `--clamav-fail-open` immer als Warnung (er verschiebt eine Vertrauensgrenze,
+    /// `docs/betrieb/env-registry.md`), ebenso eine Adresse ohne das Feature `clamav`.
+    pub fn clamav_startup_messages(&self) -> Vec<StartupMessage> {
+        let mut meldungen = Vec::new();
+        match &self.clamav_addr {
+            None => meldungen.push(StartupMessage::Info(
+                "Kein Virenscanner eingerichtet (--clamav-addr, LIFELINE_CLAMAV_ADDR): Uploads \
+                 werden nicht gescannt"
+                    .into(),
+            )),
+            Some(_) if !cfg!(feature = "clamav") => meldungen.push(StartupMessage::Warning(
+                "LIFELINE_CLAMAV_ADDR ist gesetzt, aber die Binary wurde mit \
+                 `--no-default-features` OHNE das (default-aktive) `clamav`-Feature gebaut — \
+                 Uploads werden NICHT gescannt und je nach --clamav-fail-open abgelehnt \
+                 (fail-closed, Default) oder ungeprüft durchgelassen. Für echtes Scannen den \
+                 Default-Build verwenden (clamav ist an)."
+                    .into(),
+            )),
+            Some(_) => {}
+        }
+        if self.clamav_fail_open {
+            let wirkung = if self.clamav_addr.is_some() {
+                "ist der Virenscanner nicht erreichbar, werden Uploads ungescannt angenommen \
+                 statt mit 503 abgelehnt"
+            } else {
+                "wirkt ohne --clamav-addr nicht; mit Scanner würden Uploads bei dessen Ausfall \
+                 ungescannt angenommen"
+            };
+            meldungen.push(StartupMessage::Warning(format!(
+                "--clamav-fail-open (LIFELINE_CLAMAV_FAIL_OPEN) ist gesetzt: {wirkung}"
+            )));
+        }
+        meldungen
+    }
+
     /// Der Geheimnisspeicher der Adapter aus Wert oder Datei, neu und optional alt (LLH-2025).
     /// Liefert dazu Warnungen fürs Log (Schlüsseldatei für Gruppe oder andere lesbar). Ein
     /// Fehler bricht den Start ab und nennt Rolle und Pfad, nie einen Schlüssel. Nur beim
@@ -1005,6 +1056,11 @@ impl Config {
     /// hinter einem Proxy kommt die Erkennung je Anfrage dazu (`auth::session::SichererTransport`).
     pub fn cookies_secure(&self) -> bool {
         self.tls || self.cookie_secure
+    }
+
+    /// Ob Antworten `Strict-Transport-Security` tragen (LLH-2191): nur mit `--hsts` unter `--tls`.
+    pub fn hsts_aktiv(&self) -> bool {
+        self.tls && self.hsts
     }
 }
 
@@ -1639,6 +1695,16 @@ mod tests {
         assert!(
             parse_hermetisch(["lifeline-hub", "--ausgang-testzusteller"]).ausgang_testzusteller
         );
+    }
+
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0117): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    #[test]
+    fn hsts_aktiv_nur_mit_tls() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());
+        assert!(!parse_hermetisch(["lifeline-hub", "--hsts"]).hsts_aktiv());
+        assert!(!parse_hermetisch(["lifeline-hub", "--tls"]).hsts_aktiv());
+        assert!(parse_hermetisch(["lifeline-hub", "--tls", "--hsts"]).hsts_aktiv());
+        assert!(parse_mit_env("LIFELINE_HSTS", "true", &["lifeline-hub", "--tls"]).hsts_aktiv());
     }
 
     /// Einwurf ohne TLS (ADR-0023): Vorgabe aus, per Flag und per Umgebung an.
@@ -2526,5 +2592,79 @@ mod tests {
         assert!(http.ios_push_relais().is_err());
         assert!(parse_mit_env("LIFELINE_IOS_PUSH", "true", &["lifeline-hub"]).ios_push);
         assert!(try_parse_mit_env("LIFELINE_IOS_PUSH", "1", &["lifeline-hub"]).is_err());
+    }
+
+    fn warnings(meldungen: &[StartupMessage]) -> Vec<&str> {
+        meldungen
+            .iter()
+            .filter_map(|m| match m {
+                StartupMessage::Warning(t) => Some(t.as_str()),
+                StartupMessage::Info(_) => None,
+            })
+            .collect()
+    }
+
+    fn infos(meldungen: &[StartupMessage]) -> Vec<&str> {
+        meldungen
+            .iter()
+            .filter_map(|m| match m {
+                StartupMessage::Info(t) => Some(t.as_str()),
+                StartupMessage::Warning(_) => None,
+            })
+            .collect()
+    }
+
+    /// LLH-2189 (QUER-07): Ohne Scanner sagt der Start einmal, dass Uploads ungescannt bleiben,
+    /// ohne zu warnen: ein Betrieb ohne ClamAV ist ein gewöhnlicher Betrieb.
+    #[test]
+    fn ohne_scanner_meldet_der_start_einen_hinweis_und_warnt_nicht() {
+        let cfg = parse_hermetisch(["lifeline-hub"]);
+        let meldungen = cfg.clamav_startup_messages();
+        assert!(warnings(&meldungen).is_empty(), "{meldungen:?}");
+        let infos = infos(&meldungen);
+        assert_eq!(infos.len(), 1, "{meldungen:?}");
+        assert!(infos[0].contains("nicht gescannt"), "{}", infos[0]);
+    }
+
+    /// LLH-2189 (QUER-07): `--clamav-fail-open` verschiebt eine Vertrauensgrenze und steht als
+    /// WARN im Start-Log.
+    #[test]
+    fn fail_open_mit_scanner_warnt_beim_start() {
+        let cfg = parse_hermetisch([
+            "lifeline-hub",
+            "--clamav-addr",
+            "127.0.0.1:3310",
+            "--clamav-fail-open",
+        ]);
+        let meldungen = cfg.clamav_startup_messages();
+        assert!(
+            warnings(&meldungen)
+                .iter()
+                .any(|w| w.contains("--clamav-fail-open") && w.contains("ungescannt")),
+            "{meldungen:?}"
+        );
+    }
+
+    /// LLH-2189: Ohne `--clamav-addr` wirkt der Schalter nicht; der Start warnt trotzdem und
+    /// sagt es dazu, damit niemand ihn für wirksam hält.
+    #[test]
+    fn fail_open_ohne_scanner_warnt_und_nennt_die_wirkungslosigkeit() {
+        let cfg = parse_mit_env("LIFELINE_CLAMAV_FAIL_OPEN", "true", &["lifeline-hub"]);
+        let meldungen = cfg.clamav_startup_messages();
+        assert!(
+            warnings(&meldungen)
+                .iter()
+                .any(|w| w.contains("--clamav-fail-open") && w.contains("ohne --clamav-addr")),
+            "{meldungen:?}"
+        );
+    }
+
+    /// LLH-2189: Ein eingerichteter Scanner im Default-Build, fail-closed, ist der sichere
+    /// Normalfall und bleibt still.
+    #[cfg(feature = "clamav")]
+    #[test]
+    fn scanner_ohne_fail_open_bleibt_still() {
+        let cfg = parse_hermetisch(["lifeline-hub", "--clamav-addr", "127.0.0.1:3310"]);
+        assert!(cfg.clamav_startup_messages().is_empty());
     }
 }

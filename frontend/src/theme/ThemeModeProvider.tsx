@@ -30,7 +30,7 @@ type EffektivesTheme = 'light' | 'dark';
 
 const SPEICHER_SCHLUESSEL = 'lifeline-hub.theme';
 const DICHTE_SCHLUESSEL = 'lifeline-hub.dichte';
-/** Gespiegelt im Bootstrap-Skript von `index.html` (LFH-397) — wer eines ändert, ändert beide. */
+/** Gespiegelt im Vorlauf-Skript `vorlauf/vorlauf.js` (LFH-397) — wer eines ändert, ändert beide. */
 const HELLIGKEIT_SCHLUESSEL = 'lifeline-hub.helligkeit';
 
 interface ThemeModeWert {
@@ -60,7 +60,7 @@ function istThemeModus(wert: string | null): wert is ThemeModus {
 }
 
 /**
- * Modus ohne gespeicherte Wahl: NACHTBETRIEB. Gespiegelt im Bootstrap-Skript von `index.html`;
+ * Modus ohne gespeicherte Wahl: NACHTBETRIEB. Gespiegelt im Vorlauf-Skript `vorlauf/vorlauf.js`;
  * wer eines ändert, ändert beide.
  */
 const MODUS_DEFAULT: ThemeModus = 'dark';

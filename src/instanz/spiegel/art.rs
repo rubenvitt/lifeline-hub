@@ -350,7 +350,37 @@ impl Schluessel {
     }
 }
 
-/// Liest den Primärschlüssel einer Tabelle aus dem Schema.
+/// Ob `name` ein Bezeichner ist, wie ihn die Migrationen vergeben (`^[a-z_][a-z0-9_]*$`). Nur
+/// solche Namen aus einem Schema setzt der Spiegel in SQL ein (LLH-2186): ein Name mit `"` oder
+/// Leerzeichen verließe sonst seine Stelle im Text.
+pub fn ist_bezeichner(name: &str) -> bool {
+    let mut zeichen = name.bytes();
+    zeichen
+        .next()
+        .is_some_and(|b| b.is_ascii_lowercase() || b == b'_')
+        && zeichen.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Prüft einen Namen aus dem Schema mit [`ist_bezeichner`]; sonst ein Fehler mit Tabelle und
+/// Namen.
+pub fn pruefe_bezeichner(tabelle: &str, name: &str) -> Result<(), sqlx::Error> {
+    if ist_bezeichner(name) {
+        Ok(())
+    } else {
+        Err(sqlx::Error::Protocol(format!(
+            "Schema: Spalte {name:?} in {tabelle} ist kein zulässiger Bezeichner"
+        )))
+    }
+}
+
+/// `name` in doppelten Anführungszeichen, ein enthaltenes `"` verdoppelt.
+pub fn angefuehrt(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+/// Liest den Primärschlüssel einer Tabelle aus dem Schema. Ein Schlüsselname, der kein
+/// Bezeichner ist ([`ist_bezeichner`]), ist ein Fehler: [`Schluessel::ausdruck`] setzt ihn
+/// ohne Anführung ein, so wie die Trigger der Migrationen ihn tragen.
 pub async fn schluessel(
     conn: &mut SqliteConnection,
     tabelle: &str,
@@ -360,6 +390,9 @@ pub async fn schluessel(
     )))
     .fetch_all(conn)
     .await?;
+    for (_, name) in &pk {
+        pruefe_bezeichner(tabelle, name)?;
+    }
     pk.sort();
     Ok(match pk.len() {
         0 => Schluessel::Rowid,
@@ -510,6 +543,37 @@ pub async fn migration_sql(
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    /// LLH-2186: Nur Namen, wie die Migrationen sie vergeben, gelten als Bezeichner; die
+    /// Anführung verdoppelt ein `"`, damit kein Name seine Stelle im SQL verlässt.
+    #[test]
+    fn nur_namen_der_migrationen_sind_bezeichner() {
+        for gut in ["id", "einsatz_id", "_x", "spalte2"] {
+            assert!(ist_bezeichner(gut), "{gut}");
+        }
+        for schlecht in ["", "2a", "Id", "a b", "a\"b", "a;b", "a-b", "ä", "a)"] {
+            assert!(!ist_bezeichner(schlecht), "{schlecht}");
+        }
+        assert_eq!(angefuehrt("id"), "\"id\"");
+        assert_eq!(angefuehrt("a\"b"), "\"a\"\"b\"");
+    }
+
+    /// LLH-2186: Ein Primärschlüssel, dessen Name kein Bezeichner ist, ist ein Fehler, denn
+    /// [`Schluessel::ausdruck`] setzt ihn ohne Anführung ein.
+    #[tokio::test]
+    async fn ein_schluessel_mit_fremdem_namen_ist_ein_fehler() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("CREATE TABLE fremd (\"a\"\" OR 1=1 --\" INTEGER PRIMARY KEY)")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        assert!(schluessel(&mut conn, "fremd").await.is_err());
+        assert_eq!(
+            schluessel(&mut conn, "etb_eintrag").await.unwrap(),
+            Schluessel::Spalte("id".into())
+        );
+    }
 
     #[test]
     fn jede_einsatztabelle_ist_eingeordnet() {

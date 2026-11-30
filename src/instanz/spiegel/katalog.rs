@@ -86,6 +86,11 @@ fn art_von(tabelle: &str) -> Option<StammdatenArt> {
         .map(|(_, a)| *a)
 }
 
+/// Ob die Tabelle Katalogzeilen führen kann.
+pub fn ist_katalog_tabelle(tabelle: &str) -> bool {
+    art_von(tabelle).is_some()
+}
+
 /// Ob die gelieferten Daten eine Katalogzeile sind.
 pub fn ist_katalog_daten(tabelle: &str, daten: &Map<String, Value>) -> bool {
     art_von(tabelle).is_some() && daten.get("einsatz_id").is_none_or(Value::is_null)
