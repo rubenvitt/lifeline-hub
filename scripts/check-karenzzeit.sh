@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Karenzzeit der npm-Abhängigkeiten (LLH-1884). pnpm 11 lehnt beim Install jedes Lockfile ab, das
+# Karenzzeit der npm-Abhängigkeiten (LLH-1884). pnpm (ab 11) lehnt beim Install jedes Lockfile ab, das
 # ein Paket führt, das jünger als `minimumReleaseAge` ist. Cloudflare baut die Website mit genau
 # dieser Regel; die PR-CI installiert aber nur `frontend/`, und so mergte am 13.11.2026 ein
 # Dependabot-Bump, an dem danach jeder Vorschau-Bau scheiterte. Dieser Schritt stellt dieselbe
@@ -93,7 +93,7 @@ for paket in "${PAKETE[@]}"; do
   [ "$rc" -eq 0 ] && continue
 
   rot=1
-  # Die Zeilen von pnpm 11: „  <paket>@<version> was published at <zeit>, within the …".
+  # Die Zeilen von pnpm 11 und 12 (gleiches Format, LLH-2218): „  <paket>@<version> was published at <zeit>, within the …".
   verstoesse="$(sed -n 's/^[[:space:]]*\([^[:space:]]*@[^[:space:]]*\) was published at \([^,]*\),.*/\1 \2/p' "$kopie.log")"
   if [ -z "$verstoesse" ]; then
     echo "FEHLER: pnpm lehnt $lockfile ab (Exit $rc), ohne ein zu junges Paket zu nennen." >&2

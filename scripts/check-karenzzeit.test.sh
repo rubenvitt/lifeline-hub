@@ -43,7 +43,7 @@ repo_neu() { # <name> -> pfad
   mkdir -p "$pfad/website/node_modules/.pnpm"
 
   # Attrappe für `mise exec -- pnpm -C <dir> install …`: protokolliert Paket, Argumente und
-  # den Inhalt der Kopie. Für das Paket in STUB_ZU_JUNG gibt sie die Meldung von pnpm 11 aus und
+  # den Inhalt der Kopie. Für das Paket in STUB_ZU_JUNG gibt sie die Meldung von pnpm 11/12 aus und
   # endet mit 1; für das Paket in STUB_NETZ endet sie mit 1 ohne Paketzeile.
   cat > "$pfad/bin/mise" <<'MISE'
 #!/usr/bin/env bash
