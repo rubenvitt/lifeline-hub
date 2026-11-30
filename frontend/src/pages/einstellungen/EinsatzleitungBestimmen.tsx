@@ -48,18 +48,20 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
             Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Ein Admin der
             Organisation bestimmt eine neue; das ETB hält es fest.
           </span>
-          <Select
-            aria-label="Neue Einsatzleitung"
-            placeholder="Person wählen"
-            style={{ minWidth: 'var(--lfh-feld-schmal)' }}
-            loading={benutzerQuery.isLoading}
-            options={optionen}
-            value={ziel}
-            onChange={(wert: number) => {
-              bestimmen.reset();
-              setZiel(wert);
-            }}
-          />
+          {/* Mindestbreite an der Hülle, nicht am Feld (Feld-Wächter, Vorbild StichworteTab). */}
+          <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+            <Select
+              aria-label="Neue Einsatzleitung"
+              placeholder="Person wählen"
+              loading={benutzerQuery.isLoading}
+              options={optionen}
+              value={ziel}
+              onChange={(wert: number) => {
+                bestimmen.reset();
+                setZiel(wert);
+              }}
+            />
+          </div>
           <Button
             type="primary"
             disabled={ziel === undefined}

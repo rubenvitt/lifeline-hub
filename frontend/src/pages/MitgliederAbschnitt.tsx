@@ -424,7 +424,7 @@ export default function MitgliederAbschnitt({
     m.aktiv ? (
       m.anzeigename
     ) : (
-      <Space size={4} wrap>
+      <Space size={token.marginXXS} wrap>
         {m.anzeigename}
         <Status groesse="klein" ton="neutral" wort="inaktiv" />
       </Space>
