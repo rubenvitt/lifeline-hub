@@ -36,9 +36,9 @@ pub struct UhsDetail {
     pub uhs: UhsAnzeige,
     pub plaetze: Vec<PlatzAnzeige>,
     pub belegungen: Vec<BelegungAnzeige>,
-    /// Fehlt ohne Freigabe `material` (LLH-2198), auch beim UHS-Tablet.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub material: Option<Vec<EinsatzMaterialAnzeige>>,
+    /// Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und
+    /// Bereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix).
+    pub material: Vec<EinsatzMaterialAnzeige>,
     /// Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix).
     pub kraefte: Vec<crate::uhs::kraefte::UhsKraft>,
     /// Plan als Hintergrund des Platz-Layouts (LFH-999); fehlt ohne Plan.
@@ -159,8 +159,8 @@ pub async fn detail(
     let uhs = uhs_repo::laden(&state.pool, einsatz_id, uhs_id).await?;
     let mut plaetze = platz_repo::liste_je_uhs(&state.pool, uhs_id).await?;
     let mut belegungen = belegung_repo::liste_je_uhs(&state.pool, uhs_id).await?;
-    // Personenbezug nur mit Freigabe `personen`, Material nur mit `material` (LLH-2198, wie die
-    // Betreuungsübersicht); ein Gerät zusätzlich nur, wenn seine Ansicht das Modul führt.
+    // Personenbezug nur mit Freigabe `personen` (LLH-2198, wie die Betreuungsübersicht); ein
+    // Gerät zusätzlich nur, wenn seine Ansicht das Modul führt.
     if !ctx.darf_modul(&state.pool, "personen").await? {
         plaetze = plaetze
             .into_iter()
@@ -176,7 +176,10 @@ pub async fn detail(
         .geraet
         .as_ref()
         .is_some_and(|g| g.ansicht == crate::geraet::Funktionsansicht::UhsTablet);
-    let material = if ctx.darf_modul(&state.pool, "material").await? {
+    // Material am Ort liest jeder Leser der UHS (LLH-1182); nur das Tablet nicht.
+    let material = if ist_tablet {
+        Vec::new()
+    } else {
         let mut material =
             material_repo::list_je_uhs(&state.pool, einsatz_id, uhs_id, ctx.einsatz.ist_aktiv())
                 .await?;
@@ -184,9 +187,7 @@ pub async fn detail(
         if ctx.geraet.is_some() {
             crate::material::limit_bestandsdoppel_to_rows(&mut material);
         }
-        Some(material)
-    } else {
-        None
+        material
     };
     let kraefte = if ist_tablet {
         Vec::new()

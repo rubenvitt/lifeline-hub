@@ -23895,6 +23895,7 @@
             "required": [
               "plaetze",
               "belegungen",
+              "material",
               "kraefte"
             ],
             "properties": {
@@ -23912,14 +23913,11 @@
                 "description": "Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix)."
               },
               "material": {
-                "type": [
-                  "array",
-                  "null"
-                ],
+                "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/EinsatzMaterialAnzeige"
                 },
-                "description": "Fehlt ohne Freigabe `material` (LLH-2198), auch beim UHS-Tablet."
+                "description": "Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und\nBereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix)."
               },
               "plaetze": {
                 "type": "array",

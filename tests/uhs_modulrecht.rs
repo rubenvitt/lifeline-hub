@@ -1,6 +1,6 @@
 //! UHS nach Modulrecht (LLH-2198, Security-Review EINS-03): Das UHS-Detail und die Platzwege
-//! liefern Personenbezug nur mit Freigabe `personen`, Material nur mit `material`; Belegen und das
-//! Reservieren für eine Person verlangen `personen`.
+//! liefern Personenbezug nur mit Freigabe `personen`; Belegen und das Reservieren für eine Person
+//! verlangen `personen`. Das Material am Ort bleibt ohne `material` sichtbar (LLH-1182).
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
@@ -163,13 +163,14 @@ async fn uhs_detail_ohne_personenrecht_ohne_person_id_und_notiz() {
     );
 }
 
+/// Entscheidung LLH-2198 (Variante a): Material am Ort liest jeder Leser der UHS, wie an
+/// Einheit, Fahrzeug und Bereitstellungsraum (LLH-1182).
 #[tokio::test]
-async fn uhs_detail_ohne_materialrecht_ohne_material() {
+async fn uhs_detail_ohne_materialrecht_behaelt_das_material_des_orts() {
     let l = lage().await;
     modul_aus(&l, "material").await;
     let d = detail(&l).await;
-    assert!(!hat(&d, "material"));
-    assert!(hat(&d, "kraefte"));
+    assert!(d["material"].is_array(), "{d}");
     assert!(hat(&d["belegungen"][0], "person_id"));
 }
 

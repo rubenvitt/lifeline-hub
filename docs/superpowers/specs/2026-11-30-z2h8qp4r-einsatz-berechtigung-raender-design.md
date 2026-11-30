@@ -257,6 +257,14 @@ bleibt Teil des UHS-Moduls, wie LFH-1045 es festgelegt hat; dieses Design-Doc h�
 bewusste Entscheidung fest. Alternative: an `personal` binden und Geräte über ihre Ansicht
 ausnehmen (zwei Regeln für ein Feld).
 
+## Abweichung beim Bauen: Material im UHS-Detail (Entscheidung 30.11.2026)
+
+Beim Umsetzen zeigte sich: Leser eines Ortes (Einheit, Fahrzeug, UHS, Bereitstellungsraum) sehen
+dessen Material bewusst auch ohne Materialrecht (LLH-1182, Spec `material-modell`, „Ortswechsel
+live“). Den Wegfall von `material` nur an der UHS (D4, „Ohne `material`“) hat Ruben am
+30.11.2026 verworfen (Variante a): **`material` bleibt im UHS-Detail Pflichtfeld wie bisher**,
+beim UHS-Tablet leer wie bisher. Ohne Freigabe `personen` fällt weiter nur der Personenbezug weg.
+
 ## Tests (Akzeptanz)
 
 - Zwei gleichzeitige Herabstufungen bei zwei aktiven Einsatzleitungen: genau eine gelingt, die

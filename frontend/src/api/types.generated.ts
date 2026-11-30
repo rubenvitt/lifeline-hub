@@ -9518,8 +9518,11 @@ export interface components {
             belegungen: components["schemas"]["BelegungAnzeige"][];
             /** @description Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix). */
             kraefte: components["schemas"]["UhsKraft"][];
-            /** @description Fehlt ohne Freigabe `material` (LLH-2198), auch beim UHS-Tablet. */
-            material?: components["schemas"]["EinsatzMaterialAnzeige"][] | null;
+            /**
+             * @description Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und
+             *     Bereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix).
+             */
+            material: components["schemas"]["EinsatzMaterialAnzeige"][];
             plaetze: components["schemas"]["PlatzAnzeige"][];
             plan?: components["schemas"]["UhsPlanAnzeige"] | null;
         };
