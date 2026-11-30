@@ -937,7 +937,7 @@ fn ziel_pfad_aus_query(von: Option<String>) -> String {
 const ZIEL_PFAD_MAX: usize = 512;
 
 /// Der Zeremonie-Speicher ist voll (LFH-919): kein neuer Anmeldeablauf, bis Einträge ablaufen.
-fn anmeldungen_voll(_: crate::auth::ablauf_speicher::Voll) -> AppError {
+pub(crate) fn anmeldungen_voll(_: crate::auth::ablauf_speicher::Voll) -> AppError {
     tracing::warn!("Anmeldeablauf abgewiesen: Zeremonie-Speicher voll");
     AppError::ServiceUnavailable(
         "Gerade laufen zu viele Anmeldungen. Bitte kurz warten.".to_string(),
@@ -1252,7 +1252,7 @@ fn webauthn_reg_cookie(key: String, secure: bool) -> Cookie<'static> {
 
 /// Ist der `webauthn`-Provider konfiguriert und nicht ausgeschaltet? Sonst liefern die
 /// Endpoints 404 statt eines Flows, der mitten in der Zeremonie scheitert.
-async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
+pub(crate) async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
     let liste = crate::auth::provider::registry::liste(pool).await?;
     Ok(liste
         .iter()

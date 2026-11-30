@@ -279,6 +279,16 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .post(routes::bestaetigung::bestaetigen)
                 .layer(DefaultBodyLimit::max(AUTH_START_BODY_MAX)),
         )
+        // LLH-2174: Bestätigung mit einem eigenen Passkey (benutzergebundene Assertion).
+        .route(
+            "/api/auth/confirm/passkey/start",
+            post(routes::bestaetigung::passkey_start),
+        )
+        .route(
+            "/api/auth/confirm/passkey/finish",
+            post(routes::bestaetigung::passkey_finish)
+                .layer(DefaultBodyLimit::max(AUTH_FINISH_BODY_MAX)),
+        )
         // LFH-1121: der Schritt nach einem Login mit Einmalpasswort (öffentlich, trägt das
         // Wechsel-Cookie statt einer Sitzung). Body-Grenze wie der Login: ein neues Passwort hat
         // höchstens 128 Zeichen.

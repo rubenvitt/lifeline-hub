@@ -351,3 +351,207 @@ async fn register_finish_mit_cookie_einer_anderen_person_ist_400() {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     assert_eq!(v["error"], "Registrierung abgelaufen oder unbekannt");
 }
+
+// --- Bestätigung per Passkey (`/api/auth/confirm/passkey/start|finish`) ---
+
+const BEST_START: &str = "/api/auth/confirm/passkey/start";
+const BEST_FINISH: &str = "/api/auth/confirm/passkey/finish";
+
+fn assertion_body() -> String {
+    json!({
+        "id": "AAAA", "rawId": "AAAA", "type": "public-key",
+        "response": {
+            "authenticatorData": "AAAA", "clientDataJSON": "AAAA",
+            "signature": "AAAA", "userHandle": null
+        },
+        "extensions": {}
+    })
+    .to_string()
+}
+
+/// Echter `Passkey` aus einer synthetischen `Credential` (kryptografisch ungültig, reicht für
+/// den Start der Zeremonie).
+fn test_passkey(cred_id: &[u8]) -> webauthn_rs::prelude::Passkey {
+    use webauthn_rs_core::proto::{
+        AttestationFormat, COSEAlgorithm, COSEEC2Key, COSEKey, COSEKeyType, Credential, ECDSACurve,
+        ParsedAttestation, RegisteredExtensions, UserVerificationPolicy,
+    };
+    webauthn_rs::prelude::Passkey::from(Credential {
+        cred_id: cred_id.to_vec().into(),
+        cred: COSEKey {
+            type_: COSEAlgorithm::ES256,
+            key: COSEKeyType::EC_EC2(COSEEC2Key {
+                curve: ECDSACurve::SECP256R1,
+                x: vec![7u8; 32].into(),
+                y: vec![9u8; 32].into(),
+            }),
+        },
+        counter: 0,
+        transports: None,
+        user_verified: true,
+        backup_eligible: false,
+        backup_state: false,
+        registration_policy: UserVerificationPolicy::Required,
+        extensions: RegisteredExtensions::none(),
+        attestation: ParsedAttestation::default(),
+        attestation_format: AttestationFormat::None,
+    })
+}
+
+async fn benutzer_id(pool: &sqlx::SqlitePool, name: &str) -> i64 {
+    sqlx::query_scalar("SELECT id FROM benutzer WHERE benutzername = ?")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn best_cookie(gesetzt: &[String]) -> String {
+    gesetzt
+        .iter()
+        .find(|c| c.starts_with("webauthn_confirm="))
+        .expect("Cookie webauthn_confirm erwartet")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn passkey_start_ohne_passkeys_ist_422() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let (s, v, gesetzt) = senden(&app, BEST_START, &cookie, None).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Für dieses Konto ist kein Passkey hinterlegt.");
+    assert!(gesetzt.is_empty());
+    assert_eq!(abgewiesen_zaehler(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn passkey_start_mit_passkey_liefert_challenge_und_cookie() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let id = benutzer_id(&pool, "nutzerin").await;
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(
+        &pool,
+        id,
+        &test_passkey(b"best-cred-1"),
+        "",
+    )
+    .await
+    .unwrap();
+    let (s, v, gesetzt) = senden(&app, BEST_START, &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["publicKey"]["challenge"].is_string(), "{v}");
+    let roh = gesetzt
+        .iter()
+        .find(|c| c.starts_with("webauthn_confirm="))
+        .unwrap();
+    assert!(roh.contains("Path=/api/auth/confirm"), "{roh}");
+    assert!(roh.contains("HttpOnly"), "{roh}");
+}
+
+#[tokio::test]
+async fn passkey_start_ohne_sitzung_ist_401() {
+    webauthn_aktivieren();
+    let (app, _pool, _cookie) = nutzerin().await;
+    let (s, _, _) = senden(&app, BEST_START, "", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn passkey_finish_ohne_cookie_ist_422() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let (s, v, _) = senden(&app, BEST_FINISH, &cookie, Some(&assertion_body())).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Bestätigung abgelaufen oder unbekannt.");
+    assert_eq!(
+        abgewiesen_zaehler(&pool).await,
+        0,
+        "keine Zeremonie, kein Eintrag"
+    );
+}
+
+#[tokio::test]
+async fn passkey_finish_mit_unbekanntem_cookie_ist_422_ohne_eintrag() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let (s, v, _) = senden(
+        &app,
+        BEST_FINISH,
+        &format!("{cookie}; webauthn_confirm=gibt-es-nicht"),
+        Some(&assertion_body()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Bestätigung abgelaufen oder unbekannt.");
+    assert_eq!(abgewiesen_zaehler(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn passkey_finish_mit_fremdem_cookie_ist_422_und_steht_im_protokoll() {
+    use lifeline_hub::auth::webauthn::state::{speichere_je_person, CeremonyZustand};
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let eigene = benutzer_id(&pool, "nutzerin").await;
+    let fremde = benutzer_id(&pool, "admin").await;
+    let (_, auth) = lifeline_hub::auth::webauthn::webauthn()
+        .unwrap()
+        .start_passkey_authentication(&[test_passkey(b"fremd-cred")])
+        .unwrap();
+    speichere_je_person(
+        fremde,
+        "fremder-schluessel".to_string(),
+        CeremonyZustand::Bestaetigung {
+            auth,
+            benutzer_id: fremde,
+        },
+    )
+    .unwrap();
+    assert_ne!(eigene, fremde);
+
+    let (s, v, _) = senden(
+        &app,
+        BEST_FINISH,
+        &format!("{cookie}; webauthn_confirm=fremder-schluessel"),
+        Some(&assertion_body()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Bestätigung mit Passkey fehlgeschlagen.");
+    assert_eq!(abgewiesen_zaehler(&pool).await, 1);
+}
+
+#[tokio::test]
+async fn passkey_finish_mit_ungueltiger_assertion_ist_422_und_steht_im_protokoll() {
+    webauthn_aktivieren();
+    let (app, pool, cookie) = nutzerin().await;
+    let id = benutzer_id(&pool, "nutzerin").await;
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(
+        &pool,
+        id,
+        &test_passkey(b"best-cred-2"),
+        "",
+    )
+    .await
+    .unwrap();
+    fenster_leeren(&pool).await;
+    let (s, _, gesetzt) = senden(&app, BEST_START, &cookie, None).await;
+    assert_eq!(s, StatusCode::OK);
+    let best = best_cookie(&gesetzt);
+
+    let (s, v, _) = senden(
+        &app,
+        BEST_FINISH,
+        &format!("{cookie}; {best}"),
+        Some(&assertion_body()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Bestätigung mit Passkey fehlgeschlagen.");
+    assert_eq!(abgewiesen_zaehler(&pool).await, 1);
+    let (_, v) = anfrage_json(&app, "GET", PFAD, &cookie, None).await;
+    assert_eq!(v["confirmed_until"], Value::Null, "nichts bestätigt");
+}

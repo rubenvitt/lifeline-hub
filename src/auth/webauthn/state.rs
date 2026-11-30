@@ -45,6 +45,12 @@ pub enum CeremonyZustand {
         label: String,
     },
     Authentifizierung(PasskeyAuthentication),
+    /// Bestätigung der eigenen Sitzung per Passkey (LLH-2174): `benutzer_id` bindet den Eintrag an
+    /// die angemeldete Person; `finish` weist einen fremden Eintrag ab.
+    Bestaetigung {
+        auth: PasskeyAuthentication,
+        benutzer_id: i64,
+    },
     /// Discoverable Login (LFH-313): der Client entdeckt den Benutzer selbst, `finish` löst ihn
     /// über den User-Handle des Authenticators auf.
     AuthentifizierungDiscoverable(DiscoverableAuthentication),
