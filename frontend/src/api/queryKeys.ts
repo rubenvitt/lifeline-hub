@@ -1208,6 +1208,10 @@ export const GLOBAL_KEYS = {
   abgelehnteAntraege: 'abgelehnte-antraege',
   // Laufende Sitzungen (LFH-1092): die eigenen und die einer Person für den Admin.
   sitzungen: 'sitzungen',
+  // Passkeys einer Person (LLH-2174): die eigenen im Profil und die einer Person für den Admin.
+  passkeys: 'passkeys',
+  // Stand der Sitzungsbestätigung und ihre Wege (LLH-2174), gelesen beim Öffnen des Dialogs.
+  bestaetigung: 'bestaetigung',
   // Stand der Demo-Daten der eigenen Organisation, nur für den System-Admin; 404 heißt „nicht
   // freigeschaltet“.
   demoDaten: 'demo-daten',
@@ -1351,6 +1355,14 @@ export const globalKeys = {
   sitzungen: () => [GLOBAL_KEYS.sitzungen] as const,
   sitzungenEigene: () => [GLOBAL_KEYS.sitzungen, 'eigene'] as const,
   sitzungenVon: (benutzerId: number) => [GLOBAL_KEYS.sitzungen, 'benutzer', benutzerId] as const,
+  /**
+   * Passkeys (LLH-2174): der argumentlose Accessor ist der Invalidierungs-Prefix für beide Fächer,
+   * die eigenen Passkeys und die einer Person (für den Admin).
+   */
+  passkeys: () => [GLOBAL_KEYS.passkeys] as const,
+  passkeysEigene: () => [GLOBAL_KEYS.passkeys, 'eigene'] as const,
+  passkeysVon: (benutzerId: number) => [GLOBAL_KEYS.passkeys, 'benutzer', benutzerId] as const,
+  bestaetigung: () => [GLOBAL_KEYS.bestaetigung] as const,
   demoDaten: () => [GLOBAL_KEYS.demoDaten] as const,
   /**
    * Aufbewahrung: der ARGUMENTLOSE Accessor ist Übersicht UND Invalidierungs-Prefix für Akte und
@@ -1572,6 +1584,11 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   Rechte-Schnappschuss der Einsatz-Ströme und ist ein eigenes Thema.
  * - `benutzerEinstellungen`: Präferenzen des angemeldeten Benutzers, nur er schreibt sie.
  * - `sitzungen`: Anmeldungen einer Person, gelesen beim Öffnen und nach dem Beenden.
+ * - `passkeys` (LLH-2174): Passkeys einer Person, gelesen beim Öffnen und nach dem Entfernen oder
+ *   Anlegen; eine Änderung am Konto meldet kein Org-Ereignis. Nie offline (Bezeichnung und
+ *   Zeitpunkte gehören zum Konto, nicht zum Lagebild).
+ * - `bestaetigung` (LLH-2174): Stand des Bestätigungsfensters der eigenen Sitzung; jedes Öffnen
+ *   des Dialogs fragt frisch, ein Ereignis gäbe es nur für die eigene Sitzung.
  * - `abgelehnteAntraege` (LLH-1648): eigene abgelehnte Anträge nach der Verwahrung; die Ablehnung
  *   kam vorher, die Verwahrung meldet kein Org-Ereignis. Gelesen beim Laden, beim Fokus und nach
  *   dem Verwerfen.
@@ -1604,6 +1621,8 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.benutzerEinstellungen,
   GLOBAL_KEYS.versionsstand,
   GLOBAL_KEYS.sitzungen,
+  GLOBAL_KEYS.passkeys,
+  GLOBAL_KEYS.bestaetigung,
   GLOBAL_KEYS.abgelehnteAntraege,
   GLOBAL_KEYS.adminKarte,
   GLOBAL_KEYS.karteConfig,

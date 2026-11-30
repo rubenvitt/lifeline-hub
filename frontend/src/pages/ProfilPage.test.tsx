@@ -38,7 +38,12 @@ function benutzerBody(totpAktiviert: boolean, passwortGesetzt = true) {
 
 /** ProfilPage hängt an `useAuth()` — den `AuthProvider` hängt `renderMitProviders` ein, der
  *  Benutzer kommt aus der `/api/auth/me`-Antwort. */
-function setup(totpAktiviert = false, providerListe: unknown[] = [], passwortGesetzt = true) {
+function setup(
+  totpAktiviert = false,
+  providerListe: unknown[] = [],
+  passwortGesetzt = true,
+  { passkeys = [] as unknown[], route = '/' } = {},
+) {
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerBody(totpAktiviert, passwortGesetzt))),
     http.get('/api/auth/providers', () => HttpResponse.json(providerListe)),
@@ -47,8 +52,10 @@ function setup(totpAktiviert = false, providerListe: unknown[] = [], passwortGes
     http.get('/api/organization', () =>
       HttpResponse.json({ id: 1, name: 'DRK Musterstadt', tz_organisation: null }),
     ),
+    // Eigene Passkeys (LLH-2174): ohne Angabe keine.
+    http.get('/api/auth/passkeys', () => HttpResponse.json(passkeys)),
   );
-  return renderMitProviders(<ProfilPage />);
+  return renderMitProviders(<ProfilPage />, { route });
 }
 
 /** Startet die TOTP-Einrichtung über den Passwortschritt (LFH-1013): Knopf, aktuelles Passwort,
@@ -151,22 +158,48 @@ describe('ProfilPage — Kopfdaten (LFH-345)', () => {
   });
 });
 
-describe('ProfilPage — Passkey-Enroll (LFH-275)', () => {
-  it('rendert „Passkey registrieren" bei Secure Context + aktivem webauthn-Provider und durchläuft register/start → create → finish', async () => {
+const angelegtBei = '2026-11-01 08:00:00';
+
+const registrierungsChallenge = {
+  publicKey: {
+    rp: { name: 'lifeline-hub', id: 'localhost' },
+    user: { id: 'dXNlci1oYW5kbGU', name: 'admin', displayName: 'Admin' },
+    challenge: 'Y2hhbGxlbmdl',
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+  },
+};
+
+const registrierungsErgebnis = {
+  id: 'Y3JlZC1pZA',
+  rawId: 'Y3JlZC1pZA',
+  response: { attestationObject: 'YXR0ZXN0', clientDataJSON: 'Y2xpZW50RGF0YQ' },
+  type: 'public-key',
+  clientExtensionResults: {},
+};
+
+/** Antwort von `GET /api/auth/confirm` mit offenem Fenster (Schritt 2 gleich) oder ohne. */
+function bestaetigungsStand(bestaetigt: boolean, methods: string[] = ['password']) {
+  return http.get('/api/auth/confirm', () =>
+    HttpResponse.json({
+      confirmed_until: bestaetigt ? '2999-01-01 00:00:00' : null,
+      methods,
+      code_required: false,
+    }),
+  );
+}
+
+describe('ProfilPage — Passkey hinzufügen und entfernen (LFH-275, LLH-2174)', () => {
+  it('legt mit bestätigter Sitzung direkt im zweiten Schritt an: register/start mit Bezeichnung → create → finish', async () => {
     setzeSecureContext(true);
     const reihenfolge: string[] = [];
+    let startBody: unknown = null;
     setup(false, webauthnProvider);
     server.use(
-      http.post('/api/auth/webauthn/register/start', () => {
+      bestaetigungsStand(true),
+      http.post('/api/auth/webauthn/register/start', async ({ request }) => {
         reihenfolge.push('start');
-        return HttpResponse.json({
-          publicKey: {
-            rp: { name: 'lifeline-hub', id: 'localhost' },
-            user: { id: 'dXNlci1oYW5kbGU', name: 'admin', displayName: 'Admin' },
-            challenge: 'Y2hhbGxlbmdl',
-            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-          },
-        });
+        startBody = await request.json();
+        return HttpResponse.json(registrierungsChallenge);
       }),
       http.post('/api/auth/webauthn/register/finish', () => {
         reihenfolge.push('finish');
@@ -175,38 +208,67 @@ describe('ProfilPage — Passkey-Enroll (LFH-275)', () => {
     );
     startRegistrationMock.mockImplementation(async () => {
       reihenfolge.push('create');
-      return {
-        id: 'Y3JlZC1pZA',
-        rawId: 'Y3JlZC1pZA',
-        response: { attestationObject: 'YXR0ZXN0', clientDataJSON: 'Y2xpZW50RGF0YQ' },
-        type: 'public-key',
-        clientExtensionResults: {},
-      };
+      return registrierungsErgebnis;
     });
 
-    const knopf = await screen.findByRole('button', { name: 'Passkey registrieren' });
-    await userEvent.click(knopf);
+    await userEvent.click(await screen.findByRole('button', { name: 'Passkey hinzufügen' }));
+    const dialog = await screen.findByRole('dialog');
+    // Vorgabe mit dem Tag in der Anzeigezone, vom Nutzer änderbar.
+    const feld = await within(dialog).findByLabelText('Bezeichnung');
+    expect((feld as HTMLInputElement).value).toMatch(/^Passkey vom \d{2}\.\d{2}\.\d{4}$/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Büro-Laptop');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Passkey anlegen' }));
 
-    await waitFor(() => expect(screen.getByText('Passkey registriert')).toBeInTheDocument());
-    expect(reihenfolge).toEqual(['start', 'create', 'finish']);
+    await waitFor(() => expect(reihenfolge).toEqual(['start', 'create', 'finish']));
+    expect(startBody).toEqual({ label: 'Büro-Laptop' });
     expect(startRegistrationMock).toHaveBeenCalledWith({
       optionsJSON: expect.objectContaining({ challenge: 'Y2hhbGxlbmdl' }),
     });
+    expect(await screen.findByText('Passkey angelegt')).toBeInTheDocument();
   });
 
-  it('zeigt eine Fehlermeldung, wenn die Registrierung fehlschlägt', async () => {
+  it('schickt ein leeres Feld als Vorgabe-Bezeichnung', async () => {
+    setzeSecureContext(true);
+    let startBody: { label?: string } | null = null;
+    setup(false, webauthnProvider);
+    server.use(
+      bestaetigungsStand(true),
+      http.post('/api/auth/webauthn/register/start', async ({ request }) => {
+        startBody = (await request.json()) as { label?: string };
+        return HttpResponse.json(registrierungsChallenge);
+      }),
+      http.post(
+        '/api/auth/webauthn/register/finish',
+        () => new HttpResponse(null, { status: 201 }),
+      ),
+    );
+    startRegistrationMock.mockResolvedValue(registrierungsErgebnis);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Passkey hinzufügen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.clear(await within(dialog).findByLabelText('Bezeichnung'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Passkey anlegen' }));
+
+    await waitFor(() => expect(startBody).not.toBeNull());
+    expect(startBody!.label).toMatch(/^Passkey vom \d{2}\.\d{2}\.\d{4}$/);
+  });
+
+  it('zeigt eine Fehlermeldung im Dialog, wenn die Registrierung fehlschlägt', async () => {
     setzeSecureContext(true);
     setup(false, webauthnProvider);
     server.use(
+      bestaetigungsStand(true),
       http.post('/api/auth/webauthn/register/start', () =>
         HttpResponse.json({ error: 'webauthn nicht aktiv' }, { status: 404 }),
       ),
     );
 
-    const knopf = await screen.findByRole('button', { name: 'Passkey registrieren' });
-    await userEvent.click(knopf);
+    await userEvent.click(await screen.findByRole('button', { name: 'Passkey hinzufügen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Passkey anlegen' }));
 
-    expect(await screen.findByText('webauthn nicht aktiv')).toBeInTheDocument();
+    expect(await within(dialog).findByText('webauthn nicht aktiv')).toBeInTheDocument();
     expect(startRegistrationMock).not.toHaveBeenCalled();
   });
 
@@ -217,7 +279,7 @@ describe('ProfilPage — Passkey-Enroll (LFH-275)', () => {
     // Wartet auf einen anderen Effekt der Provider-Liste — hier reicht, dass der Knopf nach der
     // Ladezeit fehlt.
     await screen.findByText(/Profil/);
-    expect(screen.queryByRole('button', { name: 'Passkey registrieren' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument();
   });
 
   it('zeigt KEINEN Passkey-Button ohne aktiven webauthn-Provider (aber Secure Context)', async () => {
@@ -226,10 +288,57 @@ describe('ProfilPage — Passkey-Enroll (LFH-275)', () => {
 
     await screen.findByText(/Profil/);
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Passkey registrieren' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument(),
     );
+  });
+
+  it('zeigt die eigenen Passkeys, auch wo keiner angelegt werden kann, und lässt sie entfernen', async () => {
+    setzeSecureContext(false);
+    setup(false, [], true, {
+      passkeys: [{ id: 5, label: 'Alter Laptop', created_at: angelegtBei, last_used_at: null }],
+    });
+
+    expect(await screen.findByText('Alter Laptop')).toBeInTheDocument();
+    expect(screen.getByText(/noch nie benutzt/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Passkey Alter Laptop entfernen' })).toBeEnabled();
+  });
+
+  describe('Rückkehr von der Bestätigung bei der Organisation', () => {
+    it('öffnet mit bestaetigt=1 den zweiten Schritt', async () => {
+      setzeSecureContext(true);
+      setup(false, webauthnProvider, true, { route: '/profil?passkey=neu&bestaetigt=1' });
+
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByLabelText('Bezeichnung')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Passkey anlegen' })).toBeInTheDocument();
+    });
+
+    it('öffnet mit bestaetigung=fehlgeschlagen den ersten Schritt samt Fehler', async () => {
+      setzeSecureContext(true);
+      setup(false, webauthnProvider, true, {
+        route: '/profil?passkey=neu&bestaetigung=fehlgeschlagen',
+      });
+      server.use(bestaetigungsStand(false, ['sso']));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByText(
+          'Die Bestätigung über die Organisation ist fehlgeschlagen.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('button', { name: 'Bei der Organisation neu anmelden' }),
+      ).toBeInTheDocument();
+    });
+
+    it('öffnet ohne diese Parameter keinen Dialog', async () => {
+      setzeSecureContext(true);
+      setup(false, webauthnProvider);
+
+      await screen.findByRole('button', { name: 'Passkey hinzufügen' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });
 
@@ -245,7 +354,7 @@ describe('ProfilPage — macOS-Hülle ohne Passkey (LFH-817)', () => {
 
     expect(await screen.findByText('Nur im Browser verfügbar.')).toBeInTheDocument();
     expect(screen.getByText('Passkey')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Passkey registrieren' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument();
   });
 
   it('nennt in der Hülle mit „Im Browser anmelden“ den Weg in die Lifeline-App (LFH-818)', async () => {
@@ -256,7 +365,7 @@ describe('ProfilPage — macOS-Hülle ohne Passkey (LFH-817)', () => {
     expect(
       await screen.findByText('Nur im Browser einrichtbar; Anmeldung über „Im Browser anmelden“.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Passkey registrieren' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument();
   });
 
   it('zeigt den Hinweis nicht ohne aktiven webauthn-Provider', async () => {
@@ -273,7 +382,7 @@ describe('ProfilPage — macOS-Hülle ohne Passkey (LFH-817)', () => {
     setzeSecureContext(true);
     setup(false, webauthnProvider);
 
-    expect(await screen.findByRole('button', { name: 'Passkey registrieren' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Passkey hinzufügen' })).toBeInTheDocument();
     expect(screen.queryByText(/Nur im Browser/)).not.toBeInTheDocument();
   });
 });
@@ -524,7 +633,7 @@ describe('ProfilPage — TOTP-Einrichtung nur mit Passwort (LFH-1013)', () => {
   it('bietet einem SSO-only-Konto keine Einrichtung an', async () => {
     setzeSecureContext(true);
     setup(false, [...passwortProvider, ...webauthnProvider], false);
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     await screen.findByText('Rita Beispiel');
     expect(
       screen.queryByRole('button', { name: 'Zweiten Faktor einrichten' }),
@@ -535,7 +644,7 @@ describe('ProfilPage — TOTP-Einrichtung nur mit Passwort (LFH-1013)', () => {
   it('bietet ohne aktiven Passwort-Provider keine Einrichtung an', async () => {
     setzeSecureContext(true);
     setup(false, [{ ...passwortProvider[0], aktiviert: false }, ...webauthnProvider]);
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     await screen.findByText('Rita Beispiel');
     expect(
       screen.queryByRole('button', { name: 'Zweiten Faktor einrichten' }),
@@ -652,7 +761,7 @@ describe('ProfilPage — Passwort ändern (LFH-471)', () => {
     setzeSecureContext(true);
     setup(false, webauthnProvider);
     // Anker: die Seite ist fertig geladen, erst dann trägt die Abwesenheit etwas.
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     await waitFor(() => expect(screen.queryByText('Passwort')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Passwort ändern' })).toBeNull();
   });
@@ -665,7 +774,7 @@ describe('ProfilPage — Passwort ändern (LFH-471)', () => {
   it('erscheint NICHT für ein SSO-only-Konto, auch bei aktivem Passwort-Provider', async () => {
     setzeSecureContext(true);
     setup(false, [...passwortProvider, ...webauthnProvider], false);
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     await screen.findByText('Rita Beispiel');
     expect(screen.queryByText('Passwort')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Passwort ändern' })).toBeNull();
@@ -674,7 +783,7 @@ describe('ProfilPage — Passwort ändern (LFH-471)', () => {
   it('erscheint für ein Konto mit lokalem Passwort (Gegenprobe zu SSO-only)', async () => {
     setzeSecureContext(true);
     setup(false, [...passwortProvider, ...webauthnProvider], true);
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     expect(await screen.findByRole('button', { name: 'Passwort ändern' })).toBeInTheDocument();
   });
 
@@ -682,7 +791,7 @@ describe('ProfilPage — Passwort ändern (LFH-471)', () => {
     setzeSecureContext(true);
     setup(false, [{ ...passwortProvider[0], aktiviert: false }, ...webauthnProvider]);
     // Anker: die Provider-Liste ist geladen.
-    await screen.findByRole('button', { name: 'Passkey registrieren' });
+    await screen.findByRole('button', { name: 'Passkey hinzufügen' });
     expect(screen.queryByRole('button', { name: 'Passwort ändern' })).toBeNull();
   });
 
