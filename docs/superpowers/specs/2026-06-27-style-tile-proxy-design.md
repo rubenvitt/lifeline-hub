@@ -186,8 +186,10 @@ verbirgt Keys ohne jede Key-Param-Logik und ist konzeptionell einfacher.
   Segmente in die Upstream-URL.
 - **Antwort-Hygiene (`hole_asset`):** Content-Type, **Content-Encoding** (gzip/br verbatim — kein
   serverseitiges Dekomprimieren), ETag/Last-Modified/Cache-Control per **Allowlist** durchreichen;
-  gefährliche Typen (`text/html`, `text/*`) auf `application/octet-stream` +
-  `X-Content-Type-Options: nosniff` klemmen (Anti-XSS). `Location`/`Set-Cookie` strippen; bei
+  Content-Type auf eine **Positivliste** klemmen (Vektor-Kacheln, `image/png|jpeg|webp`, JSON,
+  GeoJSON; alles andere `application/octet-stream`), dazu `X-Content-Type-Options: nosniff` und
+  `Content-Security-Policy: default-src 'none'; sandbox` (Anti-XSS; LLH-2199 ersetzt die frühere
+  Klemme nur für `text/*`, durch die `image/svg+xml` ging). `Location`/`Set-Cookie` strippen; bei
   non-2xx generischer Fehler **ohne** Upstream-Body. **Byte-Cap** pro Asset (Content-Length nicht
   vertrauen) gegen Speicher-Blowup.
 - **Dedizierter `proxy_client`:** moderate Timeouts inkl. **Gesamt-Timeout** (Assets sind klein —
