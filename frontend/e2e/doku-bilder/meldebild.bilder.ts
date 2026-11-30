@@ -116,12 +116,20 @@ test.describe(KAPITEL, () => {
     await fotografiere(page, KAPITEL, 'meldebild');
 
     // Ein Klick auf die Zeile des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung.
-    await liste.locator('tr.ant-table-row').filter({ hasText: 'Sanitätszug Musterstadt' }).click();
+    // Die Sanitätsgruppe UHS nennt den Zug als Herkunft; die Zeile des Zugs beginnt mit ihm.
+    await liste
+      .getByRole('row', { name: /^Sanitätszug Musterstadt/ })
+      .locator('[data-lfh="einheit-kraefte"]')
+      .click();
     const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
     await expect(blick.locator('[data-lfh="seitenblick-mittel"]').first()).toBeVisible();
     await expect(blick.locator('[data-lfh="im-einsatz"]')).toBeVisible();
     await page.mouse.move(0, 0);
-    await fotografiere(page, KAPITEL, 'meldebild-seitenblick');
+    // Ausschnitt: der Seitenblick allein, nicht die Liste dahinter.
+    const fenster = page
+      .getByRole('dialog')
+      .filter({ has: page.locator('[data-lfh="einheit-seitenblick"]') });
+    await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
   });
 
   test('Zeitachse einer Einheit', async ({ page }) => {
