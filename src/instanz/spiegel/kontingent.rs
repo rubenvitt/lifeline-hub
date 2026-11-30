@@ -123,12 +123,12 @@ pub fn build_hinweis(
     (!teile.is_empty()).then(|| teile.join(" "))
 }
 
+/// Kopplungen, Spiegel und Inhalte in Tests (auch `anhang`).
 #[cfg(test)]
-mod tests {
-    use super::*;
+pub(crate) mod testhilfe {
     use sqlx::SqlitePool;
 
-    async fn exec(pool: &SqlitePool, sql: &str) {
+    pub(crate) async fn exec(pool: &SqlitePool, sql: &str) {
         sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_string()))
             .execute(pool)
             .await
@@ -136,7 +136,7 @@ mod tests {
     }
 
     /// Zwei Kopplungen (1, 2) mit je einer Org-Zuordnung (11, 12) für Org 1.
-    async fn zwei_kopplungen() -> SqlitePool {
+    pub(crate) async fn zwei_kopplungen() -> SqlitePool {
         let pool = crate::db::test_pool().await;
         exec(
             &pool,
@@ -160,7 +160,7 @@ mod tests {
     }
 
     /// Ein Spiegel-Einsatz an der Zuordnung `kopplung_org_id`.
-    async fn spiegel(pool: &SqlitePool, kopplung_org_id: i64) -> i64 {
+    pub(crate) async fn spiegel(pool: &SqlitePool, kopplung_org_id: i64) -> i64 {
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Lage') RETURNING id",
         )
@@ -170,7 +170,8 @@ mod tests {
         exec(
             pool,
             &format!(
-                "INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+                "UPDATE einsatz SET kennung = 'g/{id}' WHERE id = {id}; \
+                 INSERT INTO spiegel_uebernahme (id) VALUES (1); \
                  INSERT INTO einsatz_spiegel (einsatz_id, kopplung_org_id, fremde_kennung) \
                  VALUES ({id}, {kopplung_org_id}, 'g/{id}'); DELETE FROM spiegel_uebernahme"
             ),
@@ -179,7 +180,13 @@ mod tests {
         id
     }
 
-    async fn inhalt(pool: &SqlitePool, einsatz: i64, n: i64, groesse: i64, zustand: &str) {
+    pub(crate) async fn inhalt(
+        pool: &SqlitePool,
+        einsatz: i64,
+        n: i64,
+        groesse: i64,
+        zustand: &str,
+    ) {
         let (empfangen, fertig) = match zustand {
             "fertig" => (groesse, "'2026-11-30 12:00:00'"),
             "begonnen" => (1, "NULL"),
@@ -195,6 +202,12 @@ mod tests {
         )
         .await;
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testhilfe::*;
+    use super::*;
 
     #[test]
     fn vorgaben_sind_2000_einsaetze_und_20_gib() {
