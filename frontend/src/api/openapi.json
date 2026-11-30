@@ -15883,6 +15883,7 @@
           "auftrag",
           "nachforderung",
           "meldung",
+          "meldung_vorschlag",
           "bereitstellungsraum",
           "karte_bild",
           "karte_fremdebene",

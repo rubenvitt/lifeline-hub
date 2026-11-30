@@ -1296,7 +1296,7 @@
             }
           },
           "429": {
-            "description": "Gedrosselt; `Retry-After` nennt die Wartezeit",
+            "description": "`rate_limited`, `Retry-After` nennt die Wartezeit: gedrosselt (60 am Stück, eine je Sekunde nach); oder der Zugang hält im Einsatz schon 200 offene Vorschläge (`Retry-After: 300`); oder er hat in 24 Stunden 1 000 neue abgelegt (`Retry-After: 3600`). Eine Wiederholung einer schon angekommenen `external_id` ist davon nicht betroffen und antwortet 200",
             "content": {
               "application/json": {
                 "schema": {
