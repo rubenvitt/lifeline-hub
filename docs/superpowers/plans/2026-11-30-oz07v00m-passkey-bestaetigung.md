@@ -1,6 +1,6 @@
 # Passkey nur nach Bestätigung — Implementation Plan (LLH-2174)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 Zunder: https://zunder.rubeen.dev/#/aufgabe/oz07v00moxbq1qs2lqzqf97i
 
@@ -81,21 +81,21 @@ Benutzerverwaltung.
   - `storage::entferne_alle(conn, benutzer_id) -> Result<i64, AppError>`
   - `storage::aktualisiere_counter` setzt zusätzlich `zuletzt_benutzt_at = jetzt`.
 
-- [ ] **Step 1: Tests schreiben** in `storage.rs`:
+- [x] **Step 1: Tests schreiben** in `storage.rs`:
   `liste_liefert_bezeichnung_und_zeitpunkte`, `entferne_trifft_nur_eigene_zeile` (fremde
   `benutzer_id` → `false`, Zeile bleibt), `entferne_alle_zaehlt`,
   `aktualisiere_counter_setzt_zuletzt_benutzt` (vorher `None`, nachher `Some`).
-- [ ] **Step 2:** `cargo test --lib auth::webauthn::storage` → FAIL (Funktionen fehlen).
-- [ ] **Step 3: Migration** schreiben: zwei `ALTER TABLE … ADD COLUMN`; `auth_audit`-Umbau mit
+- [x] **Step 2:** `cargo test --lib auth::webauthn::storage` → FAIL (Funktionen fehlen).
+- [x] **Step 3: Migration** schreiben: zwei `ALTER TABLE … ADD COLUMN`; `auth_audit`-Umbau mit
   erweitertem `ereignis`-CHECK nach Muster `0169_auth_audit_sitzung_beendet.sql`; `admin_audit`-
   Umbau nach Muster `0392_admin_audit_fristen.sql` (Liste aus 0392 übernehmen, um
   `'passkeys_entfernt'` ergänzen). Beide Blatt-Umbauten ohne `-- no-transaction`; Indizes und
   Trigger der Tabellen wie im Muster neu anlegen.
-- [ ] **Step 4:** Enum-Varianten und Speicherfunktionen umsetzen; `Ereignis`-/`AdminAktion`-Texte
+- [x] **Step 4:** Enum-Varianten und Speicherfunktionen umsetzen; `Ereignis`-/`AdminAktion`-Texte
   im Enum-Wire-Kontrakt (`tests/enum_wire_kontrakt.rs`) ergänzen.
-- [ ] **Step 5:** `cargo test --lib auth::` und `cargo test --test buendel_zugang auth_audit`
+- [x] **Step 5:** `cargo test --lib auth::` und `cargo test --test buendel_zugang auth_audit`
   → PASS; `scripts/check-migrationen.sh` → OK.
-- [ ] **Step 6:** Commit `feat(auth): Spalten, Speicher und Audit-Werte für Passkeys (LLH-2174)`.
+- [x] **Step 6:** Commit `feat(auth): Spalten, Speicher und Audit-Werte für Passkeys (LLH-2174)`.
 
 ### Task 2: Bestätigungsfenster an der Sitzung
 
@@ -117,15 +117,15 @@ Benutzerverwaltung.
     `session::anlegen` ruft es mit `anmeldeweg.bestaetigt_beim_anlegen()`.
     `anlegen_geraet` setzt nie.
 
-- [ ] **Step 1: Tests:** `passwort_sitzung_ist_bestaetigt`, `abgelaufenes_fenster_ist_nicht_
+- [x] **Step 1: Tests:** `passwort_sitzung_ist_bestaetigt`, `abgelaufenes_fenster_ist_nicht_
   bestaetigt` (`bestaetigt_at` per SQL auf jetzt − 11 min), `bestaetigen_setzt_nur_die_eine_
   sitzung`; in `tests/app_anmeldung.rs`: `eingeloeste_app_sitzung_ist_nicht_bestaetigt`
   (ausstellende Sitzung bestätigt, eingelöste hat `bestaetigt_at IS NULL`).
-- [ ] **Step 2:** Tests laufen lassen → FAIL.
-- [ ] **Step 3:** Modul und `anlegen_mit` umsetzen.
-- [ ] **Step 4:** `cargo test --lib auth::bestaetigung` und `cargo test --test buendel_zugang
+- [x] **Step 2:** Tests laufen lassen → FAIL.
+- [x] **Step 3:** Modul und `anlegen_mit` umsetzen.
+- [x] **Step 4:** `cargo test --lib auth::bestaetigung` und `cargo test --test buendel_zugang
   app_anmeldung` → PASS.
-- [ ] **Step 5:** Commit `feat(auth): Bestätigungsfenster an der Sitzung (LLH-2174)`.
+- [x] **Step 5:** Commit `feat(auth): Bestätigungsfenster an der Sitzung (LLH-2174)`.
 
 ### Task 3: Bestätigung per Passwort und Lesen des Fensters
 
@@ -148,7 +148,7 @@ Benutzerverwaltung.
     (`password`: lokales Passwort nutzbar, Provider aktiv, keine Passkey-Pflicht mit Passkey;
     `passkey`: ≥ 1 Passkey und `webauthn` aktiv; `sso`: `oidc_subject` gesetzt und `oidc` aktiv).
 
-- [ ] **Step 1: Tests** in `tests/passkey_bestaetigung.rs`:
+- [x] **Step 1: Tests** in `tests/passkey_bestaetigung.rs`:
   `confirm_mit_richtigem_passwort_bestaetigt_die_sitzung` (Fenster vorher per SQL geleert, danach
   `confirmed_until` gesetzt), `confirm_mit_falschem_passwort_ist_422_und_steht_im_protokoll`
   (`bestaetigung_abgewiesen`), `confirm_ohne_code_bei_totp_ist_422_code_noetig`,
@@ -156,12 +156,12 @@ Benutzerverwaltung.
   `status_nennt_password_fuer_passwortkonto`, `confirm_ohne_sitzung_ist_401`. In
   `tests/instanz_stammdaten.rs`: `admin_unter_pflicht_bestaetigt_nicht_per_passwort` (403;
   `methods` ohne `password`).
-- [ ] **Step 2:** → FAIL (404 für unbekannte Route).
-- [ ] **Step 3:** Handler umsetzen; Code über `totp::schutz::schritt_annehmen`; nach der
+- [x] **Step 2:** → FAIL (404 für unbekannte Route).
+- [x] **Step 3:** Handler umsetzen; Code über `totp::schutz::schritt_annehmen`; nach der
   Passwortprüfung `check_passkey_pflicht`.
-- [ ] **Step 4:** `cargo test --test buendel_zugang passkey_bestaetigung` und die
+- [x] **Step 4:** `cargo test --test buendel_zugang passkey_bestaetigung` und die
   Pflicht-Test-Datei → PASS; `scripts/check-api-routen.sh` → OK.
-- [ ] **Step 5:** Commit `feat(auth): Sitzung per Passwort bestätigen (LLH-2174)`.
+- [x] **Step 5:** Commit `feat(auth): Sitzung per Passwort bestätigen (LLH-2174)`.
 
 ### Task 4: Registrierung nur im Fenster, ein Eintrag je Person (AUTH-01, AUTH-07)
 
@@ -182,18 +182,18 @@ Benutzerverwaltung.
   - `register/start` Body `RegisterStartRequest { label: Option<String> }` (fehlender Body =
     leer); ohne Fenster 422 `bestaetigung_noetig`; Bezeichnung > 80 Zeichen 400.
 
-- [ ] **Step 1: Tests:** `register_start_ohne_bestaetigung_ist_422_bestaetigung_noetig`
+- [x] **Step 1: Tests:** `register_start_ohne_bestaetigung_ist_422_bestaetigung_noetig`
   (Fenster per SQL geleert), `register_start_nach_bestaetigung_liefert_ccr`,
   `register_finish_mit_cookie_einer_anderen_person_ist_400`,
   `viele_starts_einer_person_belegen_einen_platz` (`state::platz_fuer_tests(Some(1))`, drei
   Starts derselben Person → 200, danach `webauthn/discoverable/start` → 200; Test-Binary-Regel
   `NACHEINANDER` beachten), `zu_lange_bezeichnung_ist_400`.
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Umsetzen; `finish` vergleicht `benutzer_id` des Zustands mit `CurrentUser`,
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Umsetzen; `finish` vergleicht `benutzer_id` des Zustands mit `CurrentUser`,
   schreibt `passkey_registriert`.
-- [ ] **Step 4:** `cargo test --test buendel_zugang passkey_bestaetigung auth` (Filter einzeln)
+- [x] **Step 4:** `cargo test --test buendel_zugang passkey_bestaetigung auth` (Filter einzeln)
   → PASS.
-- [ ] **Step 5:** Commit `fix(auth): Passkey nur nach Bestätigung registrierbar (LLH-2174)`.
+- [x] **Step 5:** Commit `fix(auth): Passkey nur nach Bestätigung registrierbar (LLH-2174)`.
 
 ### Task 5: Bestätigung per Passkey; „zuletzt benutzt“
 
@@ -210,14 +210,14 @@ Benutzerverwaltung.
     `webauthn_confirm` (Pfad `/api/auth/confirm`); `POST /api/auth/confirm/passkey/finish` → 204.
   - `fn pruefe_besitz(erwartet: i64, gefunden: Option<i64>) -> Result<(), ()>` (rein, testbar).
 
-- [ ] **Step 1: Tests:** `passkey_start_ohne_passkeys_ist_422`, `passkey_finish_ohne_cookie_ist_
+- [x] **Step 1: Tests:** `passkey_start_ohne_passkeys_ist_422`, `passkey_finish_ohne_cookie_ist_
   422`, `passkey_finish_mit_fremdem_cookie_ist_422` (Zustand einer anderen Person), Unit
   `pruefe_besitz_weist_fremden_passkey_ab`.
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Umsetzen; jede Abweisung nach einer laufenden Zeremonie schreibt
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Umsetzen; jede Abweisung nach einer laufenden Zeremonie schreibt
   `bestaetigung_abgewiesen`; Erfolg ruft `aktualisiere_counter` und `bestaetigen`.
-- [ ] **Step 4:** Tests → PASS.
-- [ ] **Step 5:** Commit `feat(auth): Sitzung per Passkey bestätigen (LLH-2174)`.
+- [x] **Step 4:** Tests → PASS.
+- [x] **Step 5:** Commit `feat(auth): Sitzung per Passkey bestätigen (LLH-2174)`.
 
 ### Task 6: Bestätigung über SSO
 
@@ -242,13 +242,13 @@ Benutzerverwaltung.
     `von?bestaetigung=fehlgeschlagen`. Gewöhnlicher Login: `session::anlegen_mit(…, Oidc,
     auth_time_frisch(…))`.
 
-- [ ] **Step 1: Tests:** Unit `auth_time_fehlt_ist_nicht_frisch`, `auth_time_sechs_minuten_ist_
+- [x] **Step 1: Tests:** Unit `auth_time_fehlt_ist_nicht_frisch`, `auth_time_sechs_minuten_ist_
   nicht_frisch`, `fremdes_konto_wird_abgewiesen`, `passendes_frisches_konto_wird_bestaetigt`;
   Integration `oidc_confirm_ohne_sitzung_ist_401`, `oidc_confirm_ohne_provider_ist_404`.
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Umsetzen (`claims.auth_time()` aus openidconnect).
-- [ ] **Step 4:** Tests → PASS.
-- [ ] **Step 5:** Commit `feat(auth): Sitzung über SSO neu bestätigen (LLH-2174)`.
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Umsetzen (`claims.auth_time()` aus openidconnect).
+- [x] **Step 4:** Tests → PASS.
+- [x] **Step 5:** Commit `feat(auth): Sitzung über SSO neu bestätigen (LLH-2174)`.
 
 ### Task 7: Passkeys listen und entfernen (Profil und Admin)
 
@@ -271,7 +271,7 @@ Benutzerverwaltung.
     `letzter_passkey_unter_pflicht` mit dem Text je Weg aus dem Spec)
   - Pfadwörter `passkeys` (neu) in `scripts/api-routen-woerter.tsv`.
 
-- [ ] **Step 1: Tests** (`tests/passkeys.rs`, Passkeys per SQL wie in
+- [x] **Step 1: Tests** (`tests/passkeys.rs`, Passkeys per SQL wie in
   `tests/instanz_stammdaten.rs:643`): `liste_zeigt_eigene_passkeys`, `entfernen_nimmt_den_
   passkey_und_auth_start_scheitert` (`webauthn/auth/start` danach 401),
   `entfernen_fremder_id_ist_404`, `entfernen_mit_end_sessions_beendet_andere_sitzungen`
@@ -280,14 +280,14 @@ Benutzerverwaltung.
   `benutzerliste_nennt_passkey_anzahl`. In `tests/instanz_stammdaten.rs`:
   `letzter_passkey_unter_pflicht_bleibt` (Profil und Admin, einzeln und alle → 422, Zeile
   bleibt), `unter_pflicht_geht_der_erste_von_zweien`.
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Handler umsetzen; Pflichtprüfung und Löschen in einer Transaktion; Sitzungen:
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Handler umsetzen; Pflichtprüfung und Löschen in einer Transaktion; Sitzungen:
   Profil `session::beenden(…, Auswahl::AlleAusser(aktuell))` (bzw. die Funktion hinter
   „Alle anderen beenden“), Admin `session::alle_loeschen`; danach
   `state.live.melde_sitzung_ende`.
-- [ ] **Step 4:** `scripts/check-typ-codegen.sh` (beide Dateien), Tests → PASS,
+- [x] **Step 4:** `scripts/check-typ-codegen.sh` (beide Dateien), Tests → PASS,
   `scripts/check-api-routen.sh` → OK.
-- [ ] **Step 5:** Commit `feat(auth): Passkeys im Profil und in der Benutzerverwaltung entfernen
+- [x] **Step 5:** Commit `feat(auth): Passkeys im Profil und in der Benutzerverwaltung entfernen
   (LLH-2174)`.
 
 ### Task 8: „ELW verloren“ nimmt Passkeys
@@ -299,14 +299,14 @@ Benutzerverwaltung.
 **Interfaces:**
 - Consumes: Task 1 (`entferne_alle`, `ZugangsAngaben.passkeys_entfernt`).
 
-- [ ] **Step 1: Test** `elw_verloren_entfernt_passkeys_ausser_dem_des_handelnden_admins`
+- [x] **Step 1: Test** `elw_verloren_entfernt_passkeys_ausser_dem_des_handelnden_admins`
   (zwei betroffene Konten mit Passkey, eines ist der handelnde Admin; danach nur seiner bleibt;
   Angaben `passkeys_entfernt` = 1).
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** In der Schleife `entferne_alle` für `id != admin.id`; Summe in die Angaben.
-- [ ] **Step 4:** `cargo test --test instanz_stammdaten elw_verloren` (bzw. das Bündel, das die
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** In der Schleife `entferne_alle` für `id != admin.id`; Summe in die Angaben.
+- [x] **Step 4:** `cargo test --test instanz_stammdaten elw_verloren` (bzw. das Bündel, das die
   Datei trägt) → PASS.
-- [ ] **Step 5:** Commit `fix(instanz): „ELW verloren“ entfernt Passkeys (LLH-2174)`.
+- [x] **Step 5:** Commit `fix(instanz): „ELW verloren“ entfernt Passkeys (LLH-2174)`.
 
 ### Task 9: Profil — Bestätigungsdialog und Passkey-Liste
 
@@ -327,21 +327,21 @@ Benutzerverwaltung.
   - `globalKeys.passkeys()` (Präfix), `globalKeys.passkeysEigene()`,
     `globalKeys.passkeysVon(id)`, `globalKeys.bestaetigung()`.
 
-- [ ] **Step 1: Tests:** Dialog zeigt Passwortfeld bei `methods: ['password']`, Code-Feld bei
+- [x] **Step 1: Tests:** Dialog zeigt Passwortfeld bei `methods: ['password']`, Code-Feld bei
   `code_required`; zeigt „Mit vorhandenem Passkey bestätigen“ bei `['passkey']`; bei gültigem
   `confirmed_until` direkt Schritt 2; `register/start` → 422 `bestaetigung_noetig` springt
   zurück auf Schritt 1; Liste zeigt „noch nie benutzt“; Entfernen fragt nach, Häkchen ist
   gesetzt und geht als `end_sessions=true` hinaus; 422 `letzter_passkey_unter_pflicht` bleibt im
   Dialog sichtbar. Bestehende Passkey-Tests in `ProfilPage.test.tsx` auf den neuen Ablauf
   anpassen.
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend vitest run src/pages/ProfilPage.test.tsx
+- [x] **Step 2:** `mise exec -- pnpm -C frontend vitest run src/pages/ProfilPage.test.tsx
   src/auth/PasskeyHinzufuegenDialog.test.tsx` → FAIL.
-- [ ] **Step 3:** Umsetzen nach Muster `TotpPasswortDialog`/`ErfassungsModal`, `SitzungsListe`,
+- [x] **Step 3:** Umsetzen nach Muster `TotpPasswortDialog`/`ErfassungsModal`, `SitzungsListe`,
   TOTP-Reset-Rückfrage. SSO: Weiterleitung `/api/auth/oidc/confirm?von=/profil?passkey=neu`;
   `/profil?passkey=neu&bestaetigt=1` öffnet Schritt 2, `bestaetigung=fehlgeschlagen` zeigt den
   Fehler in Schritt 1.
-- [ ] **Step 4:** vitest → PASS; `mise exec -- pnpm -C frontend lint` und `tsc` → sauber.
-- [ ] **Step 5:** Commit `feat(profil): Passkeys mit Bestätigung hinzufügen und entfernen
+- [x] **Step 4:** vitest → PASS; `mise exec -- pnpm -C frontend lint` und `tsc` → sauber.
+- [x] **Step 5:** Commit `feat(profil): Passkeys mit Bestätigung hinzufügen und entfernen
   (LLH-2174)`.
 
 ### Task 10: Benutzerverwaltung und Zugangsprotokoll
@@ -355,14 +355,14 @@ Benutzerverwaltung.
 **Interfaces:**
 - Consumes: `PasskeyListe` (Task 9), `BenutzerAnzeige.passkey_anzahl`.
 
-- [ ] **Step 1: Tests:** Zeilenmenü „Passkeys …“ nur bei `passkey_anzahl > 0`; Modal listet und
+- [x] **Step 1: Tests:** Zeilenmenü „Passkeys …“ nur bei `passkey_anzahl > 0`; Modal listet und
   entfernt (einzeln, „Alle entfernen“) mit Häkchen; Namensspalte zeigt die Anzahl;
   Protokolltexte „Passkey registriert“, „Passkey entfernt“, „Bestätigung abgewiesen“, Admin-
   Aktion „Passkeys entfernt“ (mit Zahl und beendeten Sitzungen).
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** vitest → PASS.
-- [ ] **Step 5:** Commit `feat(benutzer): Passkeys eines Kontos sehen und entfernen (LLH-2174)`.
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** vitest → PASS.
+- [x] **Step 5:** Commit `feat(benutzer): Passkeys eines Kontos sehen und entfernen (LLH-2174)`.
 
 ### Task 11: Regel, ADR und Doku
 
@@ -377,18 +377,18 @@ Benutzerverwaltung.
   ggf. `frontend/e2e/doku-bilder/profil-sicherheit.bilder.ts` (Bildlauf nach
   `docs/anwender/AGENTS.md`)
 
-- [ ] **Step 1:** ADR nach `VORLAGE.md` mit MUST-Zeilen (Fenster 10 min, interaktive Wege,
+- [x] **Step 1:** ADR nach `VORLAGE.md` mit MUST-Zeilen (Fenster 10 min, interaktive Wege,
   App-Code/Gerät nie beim Anlegen, Pflicht-Admins nicht per Passwort, letzter Passkey unter
   Pflicht bleibt, „ELW verloren“ nimmt Passkeys außer dem des Handelnden).
-- [ ] **Step 2:** Doku nachziehen; Wächter der Anwenderdoku und der ADR-Nummern laufen lassen
+- [x] **Step 2:** Doku nachziehen; Wächter der Anwenderdoku und der ADR-Nummern laufen lassen
   (`./scripts/check-all.sh --nur schnell`).
-- [ ] **Step 3:** Commit `docs(auth): Bestätigungsfenster, Passkeys sehen und entfernen
+- [x] **Step 3:** Commit `docs(auth): Bestätigungsfenster, Passkeys sehen und entfernen
   (LLH-2174)`.
 
 ### Task 12: Gates und Bilder
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ein Aufruf).
-- [ ] **Step 2:** Bilder der Änderung mit dem Skill `verify` bzw. Wegwerf-Spec
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ein Aufruf).
+- [x] **Step 2:** Bilder der Änderung mit dem Skill `verify` bzw. Wegwerf-Spec
   `frontend/e2e/doku-bilder/zz-oz07v00m.bilder.ts`: Profil (Liste, Dialog Schritt 1 und 2),
   Benutzerverwaltung (Anzahl, Modal), Zugangsprotokoll. Spec danach löschen.
-- [ ] **Step 3:** Plan vollständig abgehakt, dann PR gegen `alpha`.
+- [x] **Step 3:** Plan vollständig abgehakt, dann PR gegen `alpha`.
