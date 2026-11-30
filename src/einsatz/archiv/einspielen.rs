@@ -56,6 +56,14 @@ pub const FERTIG_MINUTEN: i64 = 60;
 /// Wer einspielt, in der Admin-Spur, wenn es der Befehl ist.
 const BEFEHL: &str = "Befehl archiv einspielen";
 
+/// Wie lange Anweisungen auf der Datei eines Blocks insgesamt laufen dürfen: Prüfen, Migrieren,
+/// Lesen (LLH-2186). Großzügig, denn ein Block wiegt bis 256 MiB.
+const FRIST_BLOCK: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// Wie lange die Übernahme aus der Datei lesen darf, während sie die Schreibsperre der
+/// Hauptdatenbank hält (LLH-2186). Alle Schreiber aller Orgs warten so lange.
+const FRIST_SPERRE: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// In welche Organisation eingespielt wird (LLH-1711, design.md D2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ziel {
@@ -214,16 +222,38 @@ pub async fn einspielen(
     })
     .await
     .map_err(|e| AppError::Internal(format!("Archivblock entschlüsseln: {e}")))??;
-    let archiv = bauen::oeffnen(zwischen.pfad(), false).await?;
-    let ergebnis = einspielen_aus(pool, &archiv, &sha256, ziel, akteur, jetzt, &jetzt_s).await;
-    archiv.close().await;
+    let frist = bauen::Frist::ab_jetzt(FRIST_BLOCK);
+    let ergebnis = match bauen::oeffnen_fremd(zwischen.pfad(), &frist).await {
+        Ok(archiv) => {
+            let ergebnis = einspielen_aus(
+                pool, &archiv, &frist, &sha256, ziel, akteur, jetzt, &jetzt_s,
+            )
+            .await;
+            archiv.close().await;
+            ergebnis
+        }
+        Err(e) => Err(e),
+    };
     drop(zwischen);
-    ergebnis
+    // Eine Anweisung, die die Frist abbrach, endet als SQLite-Fehler; gemeint ist der Block.
+    ergebnis.map_err(|e| {
+        if frist.hat_abgebrochen() {
+            AppError::Validation(
+                "Archivblock: Die Verarbeitung der Datei überschritt ihre Frist; er wird nicht \
+                 eingespielt."
+                    .into(),
+            )
+        } else {
+            e
+        }
+    })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn einspielen_aus(
     pool: &SqlitePool,
     archiv: &SqlitePool,
+    frist: &bauen::Frist,
     sha256: &str,
     ziel: Ziel,
     akteur: Akteur<'_>,
@@ -233,13 +263,23 @@ async fn einspielen_aus(
     let kein_block =
         || AppError::Validation("Die Datei ist kein Archivblock eines Einsatzes.".into());
     migrieren(archiv).await?;
+    // Das Schema der Datei ist danach genau das dieser Version, sonst ist es kein Block: Liefern
+    // und Übernahme lesen die Datei mit dem eigenen Schema, und Views und Trigger der Datei
+    // liefen bei jedem Zugriff mit (LLH-2186).
+    if let Some(abweichung) = schema::abweichung(&mut *archiv.acquire().await?).await? {
+        tracing::warn!(%abweichung, "Archiv: Block mit fremdem Schema abgelehnt");
+        return Err(AppError::Validation(format!(
+            "Die Datei ist kein Archivblock dieser Version: {abweichung}."
+        )));
+    }
     // Migrationen, die Tabellen neu bauen, schalten Fremdschlüssel am Ende wieder ein.
     sqlx::query("PRAGMA foreign_keys = OFF")
         .execute(archiv)
         .await?;
+    // Ein Block trägt genau einen Einsatz; mehr als zwei Köpfe zu lesen lohnt nie.
     let koepfe: Vec<Kopf> = sqlx::query_as(
         "SELECT id, org_id, status, retention_bis, freigabestufe, bezeichnung, \
-         einsatznummer_intern, abgeschlossen_at FROM einsatz",
+         einsatznummer_intern, abgeschlossen_at FROM einsatz LIMIT 2",
     )
     .fetch_all(archiv)
     .await?;
@@ -355,7 +395,10 @@ async fn einspielen_aus(
     let vorlaeufig_bis =
         crate::zeit::formatiere_utc(Utc::now() + TimeDelta::minutes(FERTIG_MINUTEN))
             .min(loeschen_at.clone());
-    let (einsatz_id, uebernahme_hinweise) = crate::write_retry!(pool, |conn| {
+    let frist_block = frist.ende();
+    let uebernahme = crate::write_retry!(pool, |conn| {
+        // Je Versuch neu: die Sperre hält nur, solange dieser Versuch läuft.
+        frist.bis(frist_block.min(std::time::Instant::now() + FRIST_SPERRE));
         uebernehmen_tx(
             conn,
             archiv,
@@ -369,7 +412,9 @@ async fn einspielen_aus(
             &vorlaeufig_bis,
         )
         .await
-    })?;
+    });
+    frist.bis(frist_block);
+    let (einsatz_id, uebernahme_hinweise) = uebernahme?;
     hinweise.extend(uebernahme_hinweise);
 
     let inhalte = match inhalte_schreiben(pool, archiv, einsatz_id).await {
@@ -452,7 +497,15 @@ async fn einspielen_aus(
 pub(super) async fn migrieren(archiv: &SqlitePool) -> Result<(), AppError> {
     let kein_block =
         || AppError::Validation("Die Datei ist kein Archivblock eines Einsatzes.".into());
-    // Eine Datei, die keine SQLite-Datenbank ist, scheitert schon hier.
+    // Eine Datei, die keine SQLite-Datenbank ist, scheitert schon hier, eine beschädigte an der
+    // Prüfung der Seiten (LLH-2186).
+    let pruefung: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
+        .fetch_all(archiv)
+        .await
+        .map_err(|_| kein_block())?;
+    if pruefung != ["ok"] {
+        return Err(kein_block());
+    }
     let tabellen: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
     )
@@ -596,6 +649,8 @@ async fn uebernehmen_tx(
         // Keine Direktkopplung (LLH-1497): Abbildung wie bisher, Ursprung nur als letzter Versuch.
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        // Ein Admin spielt ein Archiv bewusst ein; das Kontingent gilt für Gegenstellen (LLH-2184).
+        kontingent: crate::instanz::spiegel::kontingent::Kontingent::unbegrenzt(),
     };
     let kurz = kennung.trim_start_matches("archiv/");
     let mut konten: HashMap<i64, i64> = HashMap::new();
@@ -779,19 +834,17 @@ async fn inhalte_schreiben(
     .await?;
     let mut anzahl = 0;
     for (art, lokal, fremd, sha256, groesse) in offen {
-        let t = {
-            let mut c = pool.acquire().await?;
-            schema::schema(&mut c).await?
-        }
-        .tabelle(&art)
-        .ok_or_else(|| AppError::Internal(format!("Archiv: Inhalt einer unbekannten Art {art}")))?;
+        let t = schema::schema().await?.tabelle(&art).ok_or_else(|| {
+            AppError::Internal(format!("Archiv: Inhalt einer unbekannten Art {art}"))
+        })?;
         let spalte = t
             .blob
             .as_deref()
             .ok_or_else(|| AppError::Internal(format!("Archiv: {art} hat keinen Inhalt")))?;
         let lokal = lokal.as_str();
         let inhalt: Option<Vec<u8>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT \"{spalte}\" FROM {} WHERE {}",
+            "SELECT {} FROM {} WHERE {}",
+            schema::angefuehrt(spalte),
             t.name,
             t.schluessel.gleich(t.name)
         )))

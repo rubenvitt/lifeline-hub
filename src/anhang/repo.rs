@@ -327,6 +327,12 @@ impl LinkerStand {
         self.ist_modul_gebunden() || (self.chat_gesamt > 0 && self.chat_lebend == 0)
     }
 
+    /// An mindestens einer Chat-Nachricht verknüpft, lebend oder gelöscht: die Datei gehört dem
+    /// Chat, die generische Route bedient sie nur mit dessen Freigabe (LLH-2195, DATEI-02).
+    pub fn ist_chat_gebunden(&self) -> bool {
+        self.chat_gesamt > 0
+    }
+
     /// An KEINEM Linker gebunden: hochgeladen, aber (noch) nicht gesendet oder erfasst. Die
     /// generische Route bedient einen solchen Anhang nur für die hochladende Person
     /// (LFH-117, Review C1) — wem er gehören wird, steht erst mit dem Linker fest.

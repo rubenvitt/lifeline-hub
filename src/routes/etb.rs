@@ -8,13 +8,14 @@ use crate::etb::lesemarke::{self, EtbLesemarkeAnzeige};
 use crate::etb::zaehler::EtbZaehlerAnzeige;
 use crate::etb::{
     fordere_etb_typ_fuer_rolle, normalisiere_zeit, repo, EtbEintragAnzeige, EtbTyp, MeldeWeg,
+    SUCHE_MAX,
 };
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::live::LiveEvent;
 use crate::routes::support::{
-    anhang_antwort, optional_max, original_freigeben, parse_enum_opt, pflicht_max, Fassung,
-    FassungParam,
+    anhang_antwort, hoechstens, optional_max, original_freigeben, parse_enum_opt, pflicht_max,
+    Fassung, FassungParam,
 };
 use crate::zeit::jetzt;
 use axum::extract::{Multipart, Query, State};
@@ -552,12 +553,13 @@ fn filter_merkmale(params: &EtbAbfrageParams) -> Result<repo::EtbZaehlFilter, Ap
             "typ=system und ohne_system schließen sich aus".into(),
         ));
     }
-    // q nur als Filter nutzen, wenn nach Trim nicht leer.
-    let q = params
-        .q
-        .as_deref()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
+    // q nur als Filter nutzen, wenn nach Trim nicht leer; über `etb::SUCHE_MAX` 400
+    // (LLH-2196, `src/AGENTS.md`, „Suche einer geblätterten Liste“).
+    let q = params.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(q) = q {
+        hoechstens(q, "q", SUCHE_MAX)?;
+    }
+    let q = q.map(str::to_string);
     Ok(repo::EtbZaehlFilter {
         q,
         typ: params.typ.clone(),

@@ -40,7 +40,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     `alpha` fehlen (Ruben, 18.11.2026).
 
 - **Nachtbetrieb ist Vorgabe:** `MODUS_DEFAULT = 'dark'` in `theme/ThemeModeProvider.tsx`,
-  **gespiegelt im Bootstrap-Skript von `index.html`** — immer beide ändern. Hellpalette aus der
+  **gespiegelt im Vorlauf-Skript `vorlauf/vorlauf.js`** — immer beide ändern. Hellpalette aus der
   Nachtpalette abgeleitet.
 - **Vier Flächenstufen** (LLH-1783, Spec `farbrollen-kontrast`, Wächter in `theme/tokens.test.ts`):
   `grund`, `paneel`, `kopf`, `flaeche`, `flaeche2`, `flaeche3` belegen je Modus höchstens vier
@@ -1442,7 +1442,7 @@ anwendbar), „nicht geprüft" ist keins.
 - **Helligkeit: ein Regler, eine Sperre** (LFH-397, Kriterium 8,
   `openspec/changes/archive/2026-09-29-lfh-397-helligkeitsregler-warnsperre/design.md`): dritte Achse im
   `ThemeModeProvider` (`useHelligkeit`, Stufen 100/80/60/40/20, `lifeline-hub.helligkeit`,
-  **gespiegelt in `index.html`**), wirkt nur über die Deckschicht `html::after` in `rollen.css`
+  **gespiegelt in `vorlauf/vorlauf.js`**), wirkt nur über die Deckschicht `html::after` in `rollen.css`
   (`--lfh-abdunkelung`, `@media screen`), nie über Paletten. Bei aktiver Warnung
   (`einsatz/aktiveWarnung.ts`: Warnstufe mit Rolle `alarm`,
   `meldungen.bestaetigung_ueberfaellig` oder eine jetzt geltende DWD-Warnung mit Rolle `alarm`
@@ -2055,7 +2055,14 @@ ADR-0106).
 - **`localStorage` nur über `lib/sichererSpeicher`** (`sicherLesen`, `sicherSchreiben`,
   `sicherEntfernen`, `sicherSchluessel`); `lib/sichererSpeicher.guard.test.ts` macht jeden anderen
   Zugriff rot. Auf gehärteten Rechnern ist `localStorage` `null` oder wirft, ein Wurf im Render
-  lässt die Seite weiß.
+  lässt die Seite weiß. Einzige Ausnahme ist das Vorlauf-Skript `vorlauf/vorlauf.js` (LLH-2191):
+  klassisches Skript vor dem React-Mount, ohne Module; es kapselt jeden Zugriff selbst in
+  `try`/`catch`.
+- **Kein Inline-Skript in `index.html`** (LLH-2191, ADR-0117): die App-CSP erlaubt Skripte nur
+  vom eigenen Server. Was vor dem Mount laufen muss, gehört in `vorlauf/vorlauf.js`; das Plugin
+  `vorlaufSkript()` gibt es gehasht unter `assets/` aus und setzt es hinter `</title>`. Liegt es
+  nicht unter `assets/`, fehlt es in `/api/shell`, und die iOS-Hülle hängt beim Start ohne
+  Server (ADR-0082). Wächter `vorlauf/vorlauf.guard.test.ts`, `vorlauf/vorlaufEinsetzen.test.ts` (prüft `scripts/vorlauf-einsetzen.mjs`).
 - **Eine Einstellung wirkt auch ohne Speicher:** erst den State setzen, dann schreiben; ohne
   gespeicherten Wert gilt die Vorgabe (Farbschema: Nachtbetrieb).
 - Jeder Speicherort steht in `GERAETESPEICHER`: `frontend/src/offline/AGENTS.md`.

@@ -9,8 +9,8 @@ use crate::karte_hintergrundbild::{
 };
 use crate::live::LiveEvent;
 use crate::routes::support::{
-    deserialize_optional_field, etag_von, if_none_match_matcht, AnsichtFilter,
-    BEREINIGT_CACHE_CONTROL,
+    deserialize_optional_field, etag_von, if_none_match_matcht, optional_max, pflicht_max_tri,
+    AnsichtFilter, BEREINIGT_CACHE_CONTROL,
 };
 use axum::extract::{Multipart, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -47,7 +47,10 @@ pub async fn hochladen(
     let einsatz_id = ctx.einsatz.id;
     let mut bytes: Option<axum::body::Bytes> = None;
     let mut ecken: Option<String> = None;
+    // Getippter Name (Feld `name`) und Name aus dem Dateinamen getrennt: nur der getippte ist
+    // bei Überlänge 400, der andere wird gekürzt (LLH-2188).
     let mut name: Option<String> = None;
+    let mut dateiname: Option<String> = None;
     // Ansichts-Zugehörigkeit (LFH-320) als Multipart-Feld — es gibt keinen JSON-Body.
     let mut ansicht_id: Option<i64> = None;
 
@@ -58,9 +61,7 @@ pub async fn hochladen(
     {
         match feld.name() {
             Some("datei") => {
-                if name.is_none() {
-                    name = feld.file_name().map(str::to_string);
-                }
+                dateiname = feld.file_name().map(str::to_string);
                 let b = feld.bytes().await.map_err(|e| {
                     AppError::Validation(format!("Datei lesen fehlgeschlagen: {e}"))
                 })?;
@@ -98,14 +99,21 @@ pub async fn hochladen(
     bild::pruefe_groesse(bytes.len())?;
     let mime = bild::erkenne_bild_mime(&bytes)?;
     bild::pruefe_bereinigbar(&bytes, mime)?;
-    bild::pruefe_ecken(&ecken)?;
+    let ecken = bild::normalisiere_ecken(&ecken)?;
+    let name = match optional_max(name, "Name", bild::NAME_MAX)? {
+        Some(n) => n,
+        None => dateiname
+            .as_deref()
+            .map(bild::name_aus_dateiname)
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| "Bild-Hintergrund".into()),
+    };
     // Ansicht muss zu diesem Einsatz gehören (LFH-738), sonst 404 — vor dem teuren Scan.
     crate::karten_ansicht::repo::pruefe_zugehoerig(&state.pool, einsatz_id, ansicht_id).await?;
     // AV-Scan (LFH-238): scan-vor-persist über denselben Seam wie der generische
     // Anhang-Upload (LFH-114) — schließt den bislang umgangenen Scan-Pfad. Ohne
     // konfigurierten clamd ein No-op; fail-closed bei unerreichbarem Scanner.
     crate::anhang::scan(crate::anhang::scan_config(), &bytes).await?;
-    let name = name.unwrap_or_else(|| "Bild-Hintergrund".into());
 
     let a = bild_repo::anlegen(
         &state.pool,
@@ -203,9 +211,12 @@ pub async fn aktualisieren(
     if let Some(o) = body.opazitaet {
         bild::pruefe_opazitaet(o)?;
     }
-    if let Some(e) = &body.ecken_json {
-        bild::pruefe_ecken(e)?;
-    }
+    let ecken_json = body
+        .ecken_json
+        .as_deref()
+        .map(bild::normalisiere_ecken)
+        .transpose()?;
+    let name = pflicht_max_tri(body.name.as_deref(), "Name", bild::NAME_MAX)?;
     // Ansicht (LFH-738): nur das Setzen wird geprüft, `null` gibt auf alle Ansichten frei.
     crate::karten_ansicht::repo::pruefe_zugehoerig(
         &state.pool,
@@ -219,8 +230,8 @@ pub async fn aktualisieren(
         einsatz_id,
         bild_id,
         BildPatch {
-            name: body.name,
-            ecken_json: body.ecken_json,
+            name,
+            ecken_json,
             opazitaet: body.opazitaet,
             sichtbar: body.sichtbar,
             reihenfolge: body.reihenfolge,

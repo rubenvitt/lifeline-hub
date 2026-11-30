@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -7,6 +8,7 @@ import { defineConfig, loadEnv, searchForWorkspaceRoot, type Plugin } from 'vite
 import react from '@vitejs/plugin-react';
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 import { zerlegeChangelog } from './scripts/changelog-zerlegen.mjs';
+import { vorlaufAssetPfad, vorlaufEinsetzen } from './scripts/vorlauf-einsetzen.mjs';
 
 const frontendVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -90,6 +92,41 @@ const libheifBibliothek = (): Plugin => {
           );
         }
       }
+    },
+  };
+};
+
+// Vorlauf-Skript (LLH-2191, ADR-0117): setzt Theme und Helligkeit synchron vor dem React-Mount.
+// Kein Inline-Skript mehr in `index.html`, weil die App-CSP Skripte nur vom eigenen Server
+// erlaubt. Im Build geht es gehasht unter `assets/` aus: nur dort liegt es im Vorrat des Service
+// Workers und in der Liste `/api/shell`, mit der die iOS-Hülle ohne Server startet (ADR-0082).
+// Klassisches Skript im <head>, kein Modul: es muss vor dem ersten Bild laufen.
+const VORLAUF_QUELLE = fileURLToPath(new URL('./src/vorlauf/vorlauf.js', import.meta.url));
+const VORLAUF_DEV_PFAD = '/assets/vorlauf.js';
+
+const vorlaufSkript = (): Plugin => {
+  let istBuild = false;
+  const inhalt = () => readFileSync(VORLAUF_QUELLE, 'utf8');
+  const buildDatei = () => vorlaufAssetPfad(createHash('sha256').update(inhalt()).digest('hex'));
+  return {
+    name: 'lifeline-vorlauf-skript',
+    configResolved(config) {
+      istBuild = config.command === 'build';
+    },
+    configureServer(server) {
+      server.middlewares.use(VORLAUF_DEV_PFAD, (_req, res) => {
+        res.setHeader('Content-Type', 'text/javascript');
+        res.end(inhalt());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: buildDatei(), source: inhalt() });
+    },
+    transformIndexHtml: {
+      // `pre`: vor Vites eigenen Einfügungen, damit das Skript vor Stylesheets und Modul-Einstieg
+      // steht (direkt hinter `</title>`).
+      order: 'pre',
+      handler: (html) => vorlaufEinsetzen(html, istBuild ? `/${buildDatei()}` : VORLAUF_DEV_PFAD),
     },
   };
 };
@@ -227,6 +264,7 @@ export default defineConfig(({ mode }) => {
       react(),
       gitkeepBewahren(),
       libheifBibliothek(),
+      vorlaufSkript(),
       depsOhneSourcemap(env.LIFELINE_DEPS_OHNE_SOURCEMAP === '1'),
       moduleOhneCache(env.LIFELINE_MODULE_OHNE_CACHE === '1'),
       neuigkeitenQuelle(),

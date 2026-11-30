@@ -139,20 +139,21 @@ describe('Deckschicht in rollen.css', () => {
 });
 
 /**
- * Der Spiegel in `index.html` (design.md D5): das Bootstrap-Skript setzt die gespeicherte
+ * Der Spiegel im Vorlauf-Skript (design.md D5; seit LLH-2191 `vorlauf/vorlauf.js` statt Inline in
+ * `index.html`): das Bootstrap-Skript setzt die gespeicherte
  * Stufe vor dem ersten Bild. Seine Stufenliste und sein Schlüssel sind eine Handkopie —
  * dieser Test hält sie an `HELLIGKEIT_STUFEN`, damit eine neue Stufe nicht beim Laden
  * als „keine Wahl" auf 100 % springt, bis React übernimmt.
  */
-describe('Bootstrap-Spiegel in index.html', () => {
-  const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+describe('Bootstrap-Spiegel im Vorlauf-Skript', () => {
+  const html = readFileSync(resolve(__dirname, '../vorlauf/vorlauf.js'), 'utf8');
 
   it('liest denselben Schlüssel', () => {
     expect(html).toContain("localStorage.getItem('lifeline-hub.helligkeit')");
   });
 
   it('kennt genau die Stufen aus HELLIGKEIT_STUFEN', () => {
-    const liste = /var stufen = \[([^\]]*)\];/.exec(html)?.[1] ?? '';
+    const liste = /const stufen = \[([^\]]*)\];/.exec(html)?.[1] ?? '';
     const werte = liste.split(',').map((w) => w.trim().replace(/'/g, ''));
     expect(werte).toEqual(HELLIGKEIT_STUFEN.map(String));
   });

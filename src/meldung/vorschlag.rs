@@ -5,9 +5,11 @@
 //! `docs/superpowers/specs/2026-11-28-jd4jgna4-maschinen-eingang-meldungen-design.md`).
 //!
 //! **Abgelaufen** ist kein gespeicherter Zustand: ein offener Vorschlag gilt als abgelaufen, wenn
-//! er älter als [`ABLAUF_STUNDEN`] Stunden ist, sein Einsatz nicht aktiv ist oder die Instanz den
-//! Einsatz nicht mehr führt (Zeile in `einsatz_spiegel`). Alle Lesewege teilen das Prädikat
-//! [`ist_abgelaufen_sql`]; `?1` ist dort immer `jetzt`.
+//! er älter als [`ABLAUF_STUNDEN`] Stunden ist, sein Einsatz nicht aktiv ist, die Instanz den
+//! Einsatz nicht mehr führt (Zeile in `einsatz_spiegel`), sein Zugang den Einsatz nicht mehr
+//! freigegeben hat (Widerruf, Ende oder Umstellen der Freigabe, Entzug des Rechts, gelöschter
+//! Zugang) oder der Zugang widerrufen bzw. abgelaufen ist (LLH-2180). Alle Lesewege teilen das
+//! Prädikat [`ist_abgelaufen_sql`]; `?1` ist dort immer `jetzt`.
 
 use crate::error::AppError;
 use sqlx::{Row, SqliteConnection, SqlitePool};
@@ -16,6 +18,15 @@ use sqlx::{Row, SqliteConnection, SqlitePool};
 pub const ABLAUF_STUNDEN: i64 = 12;
 /// Erledigte Vorschläge (und offene ab Empfang) werden nach so vielen Tagen gelöscht.
 pub const AUFBEWAHRUNG_TAGE: i64 = 7;
+/// So viele offene, nicht abgelaufene Vorschläge hält ein Zugang an einem Einsatz höchstens
+/// (LLH-2180); darüber antwortet die Route 429.
+pub const OFFENE_JE_ZUGANG: i64 = 200;
+/// So viele neue Vorschläge legt ein Zugang in 24 Stunden höchstens ab, gleich welcher Status
+/// (LLH-2180); darüber antwortet die Route 429.
+pub const NEUE_JE_TAG: i64 = 1_000;
+/// So viele offene Vorschläge liefert die Liste eines Einsatzes höchstens (LLH-2180); den Rest
+/// nennt sie als Zahl.
+pub const LISTE_MAX: i64 = 200;
 
 /// Prädikat „Vorschlag (Alias `v`) ist abgelaufen“, nur sinnvoll zusammen mit `v.status = 'offen'`.
 /// Die Stunden stehen als Literal (`concat!`) und müssen [`ABLAUF_STUNDEN`] gleichen; ein Test
@@ -26,7 +37,12 @@ macro_rules! ist_abgelaufen_sql {
         concat!(
             "(v.empfangen_at < datetime(?1, '-12 hours') \
              OR EXISTS (SELECT 1 FROM einsatz e WHERE e.id = v.einsatz_id AND e.status != 'aktiv') \
-             OR EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = v.einsatz_id))"
+             OR EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = v.einsatz_id) \
+             OR NOT EXISTS (SELECT 1 FROM maschinenzugang_freigabe f \
+                            WHERE f.zugang_id = v.zugang_id AND f.einsatz_id = v.einsatz_id) \
+             OR EXISTS (SELECT 1 FROM maschinenzugang z WHERE z.id = v.zugang_id \
+                        AND (z.zustand = 'widerrufen' \
+                             OR (z.gueltig_bis IS NOT NULL AND z.gueltig_bis <= ?1))))"
         )
     };
 }
@@ -43,7 +59,16 @@ macro_rules! status_sql {
 }
 
 const SPALTEN: &str = "v.id, v.einsatz_id, v.text, v.adapter, v.absender_kennung, \
-                       v.absender_name, v.signiert, v.gesendet_at, v.empfangen_at";
+                       v.absender_name, v.signiert, v.gesendet_at, v.empfangen_at, v.zugang_id, \
+                       (SELECT z.name FROM maschinenzugang z WHERE z.id = v.zugang_id) \
+                       AS zugang_name";
+
+/// Der Maschinenzugang, der einen Vorschlag eingereicht hat (Kennung und Name).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Zugangskopf {
+    pub id: String,
+    pub name: String,
+}
 
 /// Wer den Vorschlag geschickt hat.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,6 +115,8 @@ pub struct Vorschlag {
     pub gesendet_at: Option<String>,
     pub empfangen_at: String,
     pub status: VorschlagStatus,
+    /// `None`, wenn der Zugang gelöscht ist.
+    pub zugang: Option<Zugangskopf>,
 }
 
 fn aus_zeile(r: &sqlx::sqlite::SqliteRow, status: &str) -> Result<Vorschlag, AppError> {
@@ -108,6 +135,13 @@ fn aus_zeile(r: &sqlx::sqlite::SqliteRow, status: &str) -> Result<Vorschlag, App
         status: VorschlagStatus::parse(status).ok_or_else(|| {
             AppError::Internal(format!("Vorschlag mit unbekanntem Status: {status}"))
         })?,
+        zugang: match (
+            r.try_get::<Option<String>, _>("zugang_id")?,
+            r.try_get::<Option<String>, _>("zugang_name")?,
+        ) {
+            (Some(id), Some(name)) => Some(Zugangskopf { id, name }),
+            _ => None,
+        },
     })
 }
 
@@ -116,29 +150,77 @@ async fn lade_je_external_id(
     zugang_id: &str,
     external_id: &str,
     jetzt: &str,
-) -> Result<Vorschlag, AppError> {
+) -> Result<Option<Vorschlag>, AppError> {
     let sql = format!(
         "SELECT {SPALTEN}, {status} AS status_ber FROM meldung_vorschlag v \
          WHERE v.zugang_id = ?2 AND v.external_id = ?3",
         status = status_sql!()
     );
-    let r = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let Some(r) = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(jetzt)
         .bind(zugang_id)
         .bind(external_id)
-        .fetch_one(&mut *conn)
-        .await?;
+        .fetch_optional(&mut *conn)
+        .await?
+    else {
+        return Ok(None);
+    };
     let status: String = r.try_get("status_ber")?;
-    aus_zeile(&r, &status)
+    aus_zeile(&r, &status).map(Some)
 }
 
-/// Legt einen Vorschlag an. Gibt es `(zugang_id, external_id)` schon, kommt der Bestand mit seinem
-/// bestimmten Status zurück, und das Flag ist `false` (Dopplung, jeder Status).
+/// Was das Einreichen ergab ([`einreichen_tx`]).
+#[derive(Debug)]
+pub enum Einreichung {
+    /// Neu abgelegt.
+    Neu(Vorschlag),
+    /// `(zugang_id, external_id)` gab es schon; der Bestand mit seinem bestimmten Status.
+    Wiederholung(Vorschlag),
+    /// Der Zugang hat [`NEUE_JE_TAG`] neue Vorschläge in 24 Stunden erreicht; nichts abgelegt.
+    Tagesgrenze,
+    /// Der Zugang hält am Einsatz schon [`OFFENE_JE_ZUGANG`] offene Vorschläge; nichts abgelegt.
+    ZuVieleOffene,
+}
+
+/// Legt einen Vorschlag an (LLH-2112, Deckel LLH-2180). Reihenfolge: Gibt es
+/// `(zugang_id, external_id)` schon, kommt der Bestand als [`Einreichung::Wiederholung`] zurück,
+/// auch an einer Grenze, sonst hielte die Brücke einen angekommenen Vorschlag für verloren. Erst
+/// danach greifen [`NEUE_JE_TAG`] und [`OFFENE_JE_ZUGANG`]. Läuft in der Transaktion des
+/// Aufrufers; Zählen und Einfügen sehen denselben Stand.
 pub async fn einreichen_tx(
     conn: &mut SqliteConnection,
     neu: &NeuerVorschlag<'_>,
     jetzt: &str,
-) -> Result<(Vorschlag, bool), AppError> {
+) -> Result<Einreichung, AppError> {
+    if let Some(v) = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt).await? {
+        return Ok(Einreichung::Wiederholung(v));
+    }
+    let heute: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM meldung_vorschlag \
+         WHERE zugang_id = ?2 AND empfangen_at > datetime(?1, '-24 hours')",
+    )
+    .bind(jetzt)
+    .bind(neu.zugang_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if heute >= NEUE_JE_TAG {
+        return Ok(Einreichung::Tagesgrenze);
+    }
+    let sql = format!(
+        "SELECT COUNT(*) FROM meldung_vorschlag v \
+         WHERE v.zugang_id = ?2 AND v.einsatz_id = ?3 AND v.status = 'offen' \
+         AND NOT {abgelaufen}",
+        abgelaufen = ist_abgelaufen_sql!()
+    );
+    let offen: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
+        .bind(neu.zugang_id)
+        .bind(neu.einsatz_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if offen >= OFFENE_JE_ZUGANG {
+        return Ok(Einreichung::ZuVieleOffene);
+    }
     let eingefuegt = sqlx::query(
         "INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
          absender_kennung, absender_name, signiert, gesendet_at, empfangen_at) \
@@ -158,11 +240,18 @@ pub async fn einreichen_tx(
     .await?
     .rows_affected()
         == 1;
-    let v = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt).await?;
-    Ok((v, eingefuegt))
+    let v = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt)
+        .await?
+        .ok_or_else(|| AppError::Internal("Vorschlag nach dem Einfügen nicht lesbar".into()))?;
+    Ok(if eingefuegt {
+        Einreichung::Neu(v)
+    } else {
+        Einreichung::Wiederholung(v)
+    })
 }
 
-/// Die offenen, nicht abgelaufenen Vorschläge eines Einsatzes, älteste zuerst.
+/// Die offenen, nicht abgelaufenen Vorschläge eines Einsatzes, älteste zuerst, höchstens
+/// [`LISTE_MAX`]; die Gesamtzahl liefert [`zaehle_offene`].
 pub async fn offene(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -171,12 +260,13 @@ pub async fn offene(
     let sql = format!(
         "SELECT {SPALTEN} FROM meldung_vorschlag v \
          WHERE v.einsatz_id = ?2 AND v.status = 'offen' AND NOT {abgelaufen} \
-         ORDER BY v.empfangen_at, v.id",
+         ORDER BY v.empfangen_at, v.id LIMIT ?3",
         abgelaufen = ist_abgelaufen_sql!()
     );
     let zeilen = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(jetzt)
         .bind(einsatz_id)
+        .bind(LISTE_MAX)
         .fetch_all(pool)
         .await?;
     zeilen.iter().map(|r| aus_zeile(r, "offen")).collect()
@@ -198,6 +288,58 @@ pub async fn zaehle_offene(
         .bind(einsatz_id)
         .fetch_one(pool)
         .await?)
+}
+
+/// Die Zugänge mit offenen, nicht abgelaufenen Vorschlägen am Einsatz und deren Zahl, die meisten
+/// zuerst. Vorschläge gelöschter Zugänge sind abgelaufen und fehlen hier.
+pub async fn offene_je_zugang(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    jetzt: &str,
+) -> Result<Vec<(Zugangskopf, i64)>, AppError> {
+    let sql = format!(
+        "SELECT z.id, z.name, COUNT(*) AS anzahl FROM meldung_vorschlag v \
+         JOIN maschinenzugang z ON z.id = v.zugang_id \
+         WHERE v.einsatz_id = ?2 AND v.status = 'offen' AND NOT {abgelaufen} \
+         GROUP BY z.id, z.name ORDER BY anzahl DESC, z.name, z.id",
+        abgelaufen = ist_abgelaufen_sql!()
+    );
+    let zeilen: Vec<(String, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
+        .bind(einsatz_id)
+        .fetch_all(pool)
+        .await?;
+    Ok(zeilen
+        .into_iter()
+        .map(|(id, name, n)| (Zugangskopf { id, name }, n))
+        .collect())
+}
+
+/// Verwirft alle offenen, nicht abgelaufenen Vorschläge eines Zugangs am Einsatz in einer
+/// Anweisung (LLH-2180) und gibt ihre Zahl zurück. Ohne ETB- und Audit-Eintrag wie
+/// [`verwerfen_tx`]; ein unbekannter oder fremder Zugang ergibt 0.
+pub async fn verwerfen_je_zugang_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    zugang_id: &str,
+    benutzer_id: i64,
+    jetzt: &str,
+) -> Result<u64, AppError> {
+    let sql = format!(
+        "UPDATE meldung_vorschlag AS v SET status = 'verworfen', erledigt_at = ?1, \
+         erledigt_von_id = ?4 \
+         WHERE v.einsatz_id = ?2 AND v.zugang_id = ?3 AND v.status = 'offen' \
+         AND NOT {abgelaufen}",
+        abgelaufen = ist_abgelaufen_sql!()
+    );
+    Ok(sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
+        .bind(einsatz_id)
+        .bind(zugang_id)
+        .bind(benutzer_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected())
 }
 
 /// Die Meldung, als die der Vorschlag des Einsatzes übernommen wurde; `None`, solange er nicht
@@ -406,7 +548,24 @@ mod tests {
         .fetch_one(pool)
         .await
         .unwrap();
+        freigeben(pool, &z, einsatz).await;
         (einsatz, z, benutzer)
+    }
+
+    /// Gibt den Einsatz für den Zugang frei und ersetzt eine frühere Freigabe (ohne Freigabe
+    /// gilt ein offener Vorschlag als abgelaufen, LLH-2180).
+    async fn freigeben(pool: &SqlitePool, zugang_id: &str, einsatz_id: i64) {
+        sqlx::query("DELETE FROM maschinenzugang_freigabe WHERE zugang_id = ?")
+            .bind(zugang_id)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+            .bind(zugang_id)
+            .bind(einsatz_id)
+            .execute(pool)
+            .await
+            .unwrap();
     }
 
     fn herkunft() -> Herkunft {
@@ -418,14 +577,14 @@ mod tests {
         }
     }
 
-    async fn reiche(
+    async fn einreichung(
         pool: &SqlitePool,
         einsatz_id: i64,
         zugang_id: &str,
         external_id: &str,
         empfangen_at: &str,
         jetzt: &str,
-    ) -> (Vorschlag, bool) {
+    ) -> Einreichung {
         let h = herkunft();
         let mut c = pool.acquire().await.unwrap();
         einreichen_tx(
@@ -443,6 +602,56 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    /// Reicht ein und erwartet `Neu` (`true`) oder `Wiederholung` (`false`), keine Grenze.
+    async fn reiche(
+        pool: &SqlitePool,
+        einsatz_id: i64,
+        zugang_id: &str,
+        external_id: &str,
+        empfangen_at: &str,
+        jetzt: &str,
+    ) -> (Vorschlag, bool) {
+        match einreichung(
+            pool,
+            einsatz_id,
+            zugang_id,
+            external_id,
+            empfangen_at,
+            jetzt,
+        )
+        .await
+        {
+            Einreichung::Neu(v) => (v, true),
+            Einreichung::Wiederholung(v) => (v, false),
+            andere => panic!("unerwartet an einer Grenze: {andere:?}"),
+        }
+    }
+
+    /// Legt `anzahl` Vorschläge des Zugangs am Einsatz in einer Anweisung an.
+    async fn massen(
+        pool: &SqlitePool,
+        einsatz_id: i64,
+        zugang_id: &str,
+        anzahl: i64,
+        empfangen_at: &str,
+        status: &str,
+    ) {
+        sqlx::query(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
+             INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
+             absender_kennung, signiert, empfangen_at, status) \
+             SELECT ?2, ?3, 'massen-' || ?5 || '-' || i, 'x', 'a', 'k', 0, ?4, ?5 FROM n",
+        )
+        .bind(anzahl)
+        .bind(einsatz_id)
+        .bind(zugang_id)
+        .bind(empfangen_at)
+        .bind(status)
+        .execute(pool)
+        .await
+        .unwrap();
     }
 
     async fn meldung(pool: &SqlitePool, einsatz_id: i64, benutzer: i64) -> i64 {
@@ -482,6 +691,7 @@ mod tests {
             .await
             .unwrap();
         drop(c);
+        freigeben(&pool, &z2, e).await;
         let (a, neu_a) = reiche(&pool, e, &z1, "ext-1", JETZT, JETZT).await;
         let (b, neu_b) = reiche(&pool, e, &z2, "ext-1", JETZT, JETZT).await;
         assert!(neu_a && neu_b);
@@ -535,6 +745,7 @@ mod tests {
             .unwrap();
             (id, (), ())
         };
+        freigeben(&pool, &z, e2).await;
         let (v2, _) = reiche(&pool, e2, &z, "ext-2", JETZT, JETZT).await;
         assert_eq!(offene(&pool, e2, JETZT).await.unwrap().len(), 1);
         crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e2).await;
@@ -616,6 +827,231 @@ mod tests {
         let (d, neu) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
         assert!(!neu);
         assert_eq!(d.status, VorschlagStatus::Verworfen);
+    }
+
+    #[tokio::test]
+    async fn ohne_freigabe_ist_ein_offener_vorschlag_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        let (v, _) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        sqlx::query("DELETE FROM maschinenzugang_freigabe")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+        assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), 0);
+        let mut c = pool.acquire().await.unwrap();
+        assert!(matches!(
+            laden_offen_tx(&mut c, e, v.id, JETZT).await,
+            Err(AppError::Conflict(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn nach_umstellen_der_freigabe_ist_er_am_alten_einsatz_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        let e2: i64 = sqlx::query_scalar(
+            "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Zweiter') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        freigeben(&pool, &z, e2).await;
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn mit_widerrufenem_oder_abgelaufenem_zugang_ist_er_abgelaufen() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        sqlx::query("UPDATE maschinenzugang SET gueltig_bis = '2026-11-28 10:01:00' WHERE id = ?")
+            .bind(&z)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(offene(&pool, e, JETZT).await.unwrap().len(), 1);
+        sqlx::query("UPDATE maschinenzugang SET gueltig_bis = ? WHERE id = ?")
+            .bind(JETZT)
+            .bind(&z)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+        sqlx::query(
+            "UPDATE maschinenzugang SET gueltig_bis = NULL, zustand = 'widerrufen' WHERE id = ?",
+        )
+        .bind(&z)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn der_zweihundertunderste_offene_vorschlag_ist_zu_viel() {
+        let pool = db::test_pool().await;
+        let (e, z, b) = grundlage(&pool).await;
+        massen(&pool, e, &z, OFFENE_JE_ZUGANG - 1, JETZT, "offen").await;
+        let (letzter, neu) = reiche(&pool, e, &z, "letzter", JETZT, JETZT).await;
+        assert!(neu);
+        assert!(matches!(
+            einreichung(&pool, e, &z, "zu-viel", JETZT, JETZT).await,
+            Einreichung::ZuVieleOffene
+        ));
+        let mut c = pool.acquire().await.unwrap();
+        verwerfen_tx(&mut c, e, letzter.id, b, JETZT).await.unwrap();
+        drop(c);
+        assert!(matches!(
+            einreichung(&pool, e, &z, "zu-viel", JETZT, JETZT).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn abgelaufene_belegen_den_deckel_nicht() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        massen(
+            &pool,
+            e,
+            &z,
+            OFFENE_JE_ZUGANG,
+            "2026-11-27 20:00:00",
+            "offen",
+        )
+        .await;
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn der_tausendunderste_am_tag_ist_zu_viel() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        massen(
+            &pool,
+            e,
+            &z,
+            NEUE_JE_TAG,
+            "2026-11-27 10:00:01",
+            "verworfen",
+        )
+        .await;
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
+            Einreichung::Tagesgrenze
+        ));
+        // Eine Sekunde später liegt der älteste außerhalb der 24 Stunden.
+        let spaeter = "2026-11-28 10:00:02";
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", spaeter, spaeter).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn eine_wiederholung_am_deckel_bleibt_eine_wiederholung() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        let (v, _) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        massen(&pool, e, &z, NEUE_JE_TAG, JETZT, "offen").await;
+        match einreichung(&pool, e, &z, "ext-1", JETZT, JETZT).await {
+            Einreichung::Wiederholung(w) => assert_eq!(w.id, v.id),
+            andere => panic!("erwartet Wiederholung, war {andere:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn die_liste_endet_bei_liste_max_und_nennt_den_zugang() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        massen(&pool, e, &z, LISTE_MAX + 5, JETZT, "offen").await;
+        let liste = offene(&pool, e, JETZT).await.unwrap();
+        assert_eq!(liste.len() as i64, LISTE_MAX);
+        assert!(
+            liste.windows(2).all(|w| w[0].id < w[1].id),
+            "älteste zuerst"
+        );
+        assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), LISTE_MAX + 5);
+        let kopf = liste[0].zugang.as_ref().unwrap();
+        assert_eq!((kopf.id.as_str(), kopf.name.as_str()), (z.as_str(), "Z1"));
+    }
+
+    #[tokio::test]
+    async fn offene_je_zugang_zaehlt_absteigend() {
+        let pool = db::test_pool().await;
+        let (e, z1, _) = grundlage(&pool).await;
+        let mut c = pool.acquire().await.unwrap();
+        let z2 = zugang::anlegen(&mut c, 1, "Z2", &[Scope::LageRead], None, None, JETZT)
+            .await
+            .unwrap();
+        drop(c);
+        freigeben(&pool, &z2, e).await;
+        massen(&pool, e, &z1, 3, JETZT, "offen").await;
+        massen(&pool, e, &z2, 5, JETZT, "offen").await;
+        // Abgelaufene zählen nicht.
+        reiche(&pool, e, &z1, "alt", "2026-11-27 20:00:00", JETZT).await;
+        let je: Vec<(String, i64)> = offene_je_zugang(&pool, e, JETZT)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(k, n)| (k.name, n))
+            .collect();
+        assert_eq!(je, vec![("Z2".to_string(), 5), ("Z1".to_string(), 3)]);
+    }
+
+    #[tokio::test]
+    async fn verwerfen_je_zugang_trifft_nur_offene_dieses_zugangs_und_einsatzes() {
+        let pool = db::test_pool().await;
+        let (e, z1, b) = grundlage(&pool).await;
+        let mut c = pool.acquire().await.unwrap();
+        let z2 = zugang::anlegen(&mut c, 1, "Z2", &[Scope::LageRead], None, None, JETZT)
+            .await
+            .unwrap();
+        drop(c);
+        freigeben(&pool, &z2, e).await;
+        massen(&pool, e, &z1, 3, JETZT, "offen").await;
+        massen(&pool, e, &z1, 1, JETZT, "angenommen").await;
+        reiche(&pool, e, &z1, "alt", "2026-11-27 20:00:00", JETZT).await;
+        massen(&pool, e, &z2, 2, JETZT, "offen").await;
+
+        let mut c = pool.acquire().await.unwrap();
+        assert_eq!(
+            verwerfen_je_zugang_tx(&mut c, e + 99, &z1, b, JETZT)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            verwerfen_je_zugang_tx(&mut c, e, &z1, b, JETZT)
+                .await
+                .unwrap(),
+            3
+        );
+        drop(c);
+        assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), 2);
+        let je_status: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT status, COUNT(*) FROM meldung_vorschlag WHERE zugang_id = ? \
+             GROUP BY status ORDER BY status",
+        )
+        .bind(&z1)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        // Der abgelaufene bleibt `offen` gespeichert, der angenommene unberührt.
+        assert_eq!(
+            je_status,
+            vec![
+                ("angenommen".to_string(), 1),
+                ("offen".to_string(), 1),
+                ("verworfen".to_string(), 3)
+            ]
+        );
     }
 
     #[tokio::test]

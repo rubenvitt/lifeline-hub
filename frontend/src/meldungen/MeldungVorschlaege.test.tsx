@@ -4,17 +4,19 @@ import userEvent from '@testing-library/user-event';
 import MeldungVorschlaege from './MeldungVorschlaege';
 import { renderMitProviders } from '../test/utils';
 import { ApiError } from '../api/client';
-import type { ReportSuggestion } from '../api/types';
+import type { ReportSuggestion, ReportSuggestionList } from '../api/types';
 
 const listeMeldungVorschlaege = vi.fn();
 const uebernehmeMeldungVorschlag = vi.fn();
 const verwirfMeldungVorschlag = vi.fn();
+const verwirfMeldungVorschlaegeVonZugang = vi.fn();
 const legeMeldungAn = vi.fn();
 vi.mock('../api/meldungen', () => ({
   legeMeldungAn: (...a: unknown[]) => legeMeldungAn(...a),
   listeMeldungVorschlaege: (...a: unknown[]) => listeMeldungVorschlaege(...a),
   uebernehmeMeldungVorschlag: (...a: unknown[]) => uebernehmeMeldungVorschlag(...a),
   verwirfMeldungVorschlag: (...a: unknown[]) => verwirfMeldungVorschlag(...a),
+  verwirfMeldungVorschlaegeVonZugang: (...a: unknown[]) => verwirfMeldungVorschlaegeVonZugang(...a),
 }));
 
 const NORD: ReportSuggestion = {
@@ -32,8 +34,20 @@ const BRUECKE: ReportSuggestion = {
   received_at: '2026-11-28 08:44:10',
 };
 
+const BRUECKE_ELW = { id: 'z-1', name: 'Mesh-Brücke ELW' };
+
+/** Antwort der Liste (LLH-2180): Einträge, Rest und Zahl je Zugang. */
+function liste(
+  items: ReportSuggestion[],
+  more = 0,
+  byAccess = items.length + more > 0 ? [{ ...BRUECKE_ELW, count: items.length + more }] : [],
+): ReportSuggestionList {
+  return { items, more, by_access: byAccess };
+}
+
 beforeEach(() => {
-  listeMeldungVorschlaege.mockReset().mockResolvedValue([NORD, BRUECKE]);
+  listeMeldungVorschlaege.mockReset().mockResolvedValue(liste([NORD, BRUECKE]));
+  verwirfMeldungVorschlaegeVonZugang.mockReset().mockResolvedValue({ discarded: 2 });
   uebernehmeMeldungVorschlag.mockReset().mockResolvedValue({ id: 99, lfd_nr: 5 });
   verwirfMeldungVorschlag.mockReset().mockResolvedValue(undefined);
   legeMeldungAn.mockReset().mockResolvedValue({ id: 100, lfd_nr: 6 });
@@ -41,7 +55,7 @@ beforeEach(() => {
 
 describe('Vorschläge im Meldungseingang (LLH-2112)', () => {
   it('zeigt nichts ohne offene Vorschläge', async () => {
-    listeMeldungVorschlaege.mockResolvedValue([]);
+    listeMeldungVorschlaege.mockResolvedValue(liste([]));
     const { container } = renderMitProviders(<MeldungVorschlaege einsatzId={7} darfSchreiben />);
     await waitFor(() => expect(listeMeldungVorschlaege).toHaveBeenCalledWith(7));
     // Die Hülle von antds `App` bleibt; darin steht nichts.
@@ -174,5 +188,45 @@ describe('Vorschläge im Meldungseingang (LLH-2112)', () => {
     expect(await screen.findByText(BRUECKE.text)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Als Meldung übernehmen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Verwerfen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Alle .* verwerfen$/ })).toBeNull();
+  });
+
+  it('nennt die Gesamtzahl im Titel und die weiteren unter der Liste (LLH-2180)', async () => {
+    listeMeldungVorschlaege.mockResolvedValue(liste([NORD, BRUECKE], 3));
+    renderMitProviders(<MeldungVorschlaege einsatzId={7} darfSchreiben />);
+    expect(
+      await screen.findByRole('heading', { name: 'Vorschläge · unverifiziert (5)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('und 3 weitere — ältere zuerst bearbeiten oder verwerfen'),
+    ).toBeInTheDocument();
+  });
+
+  it('verwirft alle Vorschläge eines Zugangs nach Rückfrage (LLH-2180)', async () => {
+    listeMeldungVorschlaege.mockResolvedValue(liste([NORD, BRUECKE], 3));
+    verwirfMeldungVorschlaegeVonZugang.mockResolvedValue({ discarded: 5 });
+    renderMitProviders(<MeldungVorschlaege einsatzId={7} darfSchreiben />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Alle 5 von „Mesh-Brücke ELW“ verwerfen' }),
+    );
+    expect(verwirfMeldungVorschlaegeVonZugang).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschläge verwerfen' }));
+    await waitFor(() => expect(verwirfMeldungVorschlaegeVonZugang).toHaveBeenCalledWith(7, 'z-1'));
+    expect(await screen.findByText('5 Vorschläge verworfen')).toBeInTheDocument();
+  });
+
+  it('zeigt den Grund eines abgelehnten Sammelverwerfens am Knopf, ohne Toast (LLH-2180)', async () => {
+    listeMeldungVorschlaege.mockResolvedValue(liste([NORD, BRUECKE], 3));
+    verwirfMeldungVorschlaegeVonZugang.mockRejectedValue(
+      new ApiError(403, 'Keine Berechtigung für diesen Einsatz'),
+    );
+    renderMitProviders(<MeldungVorschlaege einsatzId={7} darfSchreiben />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Alle 5 von „Mesh-Brücke ELW“ verwerfen' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschläge verwerfen' }));
+    const grund = await screen.findByRole('alert');
+    expect(grund).toHaveTextContent('Keine Berechtigung für diesen Einsatz');
+    expect(document.querySelector('.ant-message-notice')).toBeNull();
   });
 });

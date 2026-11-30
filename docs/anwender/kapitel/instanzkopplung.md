@@ -482,6 +482,11 @@ aber ohne Passwort am ELW an, und die Benutzerverwaltung zeigt „Für die Anmel
 einen Passkey einrichten“. Das gilt weiter, wenn die Kopplung später widerrufen wird, denn das
 Passwort liegt dann noch auf dem ELW.
 
+All das gilt nur, solange das Anmeldeverfahren „Passkey“ auf dem Hub eingerichtet und
+eingeschaltet ist. Ist es aus, meldet sich auch ein Admin mit Passkey am Hub per Passwort an, und
+sein Passwort geht nicht an den ELW. Abschalten lässt sich „Passkey“ nur, solange kein Admin am
+Hub auf ihn angewiesen ist (siehe [Verwaltung](verwaltung.md)).
+
 Verliert ein Admin seinen einzigen Passkey, vergibt ein anderer Admin ein Einmalpasswort. Dabei
 fallen seine Passkeys weg, und das Zugangsprotokoll zeigt „1 Passkey entfernt“. Nach der Anmeldung
 legt er ein eigenes Passwort fest und richtet einen neuen Passkey ein. Gibt es keinen anderen
@@ -565,6 +570,14 @@ Takt stellt der Betrieb der Installation ein, die sich meldet (`--instanz-spiege
 600 s). Scheitert ein Abgleich, wachsen die Abstände bis zehn Minuten. Nach einer Pause kommt nur
 der letzte Stand jeder Zeile, nicht jede Zwischenfassung. Bringt ein Abgleich etwas Neues, laden
 offene Seiten des Spiegels neu.
+
+Jede Kopplung hat ein Kontingent: höchstens 2000 gespiegelte Einsätze und 20 GiB Anhänge. Ist es
+erreicht, steht an der Kopplung „Kontingent erreicht: …“; neue Einsätze der Gegenstelle kommen
+dann nicht mehr an, bestehende Spiegel gleichen weiter ab. Anhänge, die nicht mehr passen, holt
+der Spiegel nicht; ihr Abruf endet mit „Das Kontingent der Kopplung für Anhänge ist erschöpft;
+der Anhang liegt nur an der führenden Instanz.“ Sobald Platz frei wird, etwa weil ein Einsatz
+verwahrt ist, kommt der Rest von selbst. Die Grenzen stellt der Betrieb ein
+(`--instanz-spiegel-einsaetze-max`, `--instanz-spiegel-inhalt-gib-max`).
 
 ### Was am Spiegel geht
 

@@ -27,7 +27,14 @@ pub const WAL_GRENZE_BYTES: i64 = 64 * 1024 * 1024;
 /// WAL-Datei nach einem großen Upload oder Sweep ihren Höchststand bis zum nächsten Kürzen;
 /// mit ihr stutzt SQLite sie nach jedem Checkpoint, der den WAL zurücksetzt, auf
 /// [`WAL_GRENZE_BYTES`].
+///
+/// Eine neue Datei legt [`crate::owner_only::create_file`] vorher mit 0600 an (LLH-2189); SQLite
+/// gibt `-wal` und `-shm` dieselben Rechte. Eine vorhandene Datei behält ihre Rechte.
 pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
+    if !db_path.starts_with(':') && !db_path.starts_with("file:") {
+        // Scheitert das (etwa ein fehlendes Verzeichnis), meldet SQLite den Fehler gleich selbst.
+        let _ = crate::owner_only::create_file(std::path::Path::new(db_path));
+    }
     let options = SqliteConnectOptions::new()
         .filename(db_path)
         .create_if_missing(true)
@@ -153,6 +160,27 @@ pub async fn test_pool() -> SqlitePool {
             .expect("Vorlage einspielen");
     }
     pool
+}
+
+/// Eine eigene `:memory:`-Datenbank mit allen eingebetteten Migrationen: das Schema dieser
+/// Version, unabhängig von jeder Datei, die der Prozess öffnet (LLH-2186). Wer ein Schema als
+/// Maßstab braucht, liest es hier, nie aus einer gelieferten Datei.
+///
+/// Immer frisch migriert, auch in Tests: die Vorlage von [`test_pool`] liegt in einem für alle
+/// beschreibbaren Verzeichnis und taugt nicht als Maßstab.
+pub async fn referenz_pool() -> Result<SqlitePool, sqlx::Error> {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(":memory:")
+                .foreign_keys(true),
+        )
+        .await?;
+    migrate(&pool)
+        .await
+        .map_err(|e| sqlx::Error::Migrate(Box::new(e)))?;
+    Ok(pool)
 }
 
 /// Wo [`test_pool`] seine Vorlage zwischen Testprozessen teilt.

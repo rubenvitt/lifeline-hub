@@ -105,6 +105,8 @@ async fn mit_freischaltung_anonym_401() {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: false,
+        upload_durchsatz: None,
+        hsts: false,
     })
     .await;
     for (methode, pfad) in ENDPUNKTE {
@@ -123,6 +125,8 @@ async fn mit_freischaltung_fuehrungskraft_403() {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: false,
+        upload_durchsatz: None,
+        hsts: false,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -145,6 +149,8 @@ async fn mit_freischaltung_admin_status_nicht_importiert() {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: false,
+        upload_durchsatz: None,
+        hsts: false,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -176,6 +182,8 @@ async fn mit_freischaltung_schreibende_endpunkte_tragen_die_codes_aus_d3() {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: false,
+        upload_durchsatz: None,
+        hsts: false,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -433,6 +441,8 @@ const AN: RouterOptionen = RouterOptionen {
     heic_decoder_verzeichnis: None,
     tls: false,
     einwurf_allow_http: false,
+    upload_durchsatz: None,
+    hsts: false,
 };
 
 /// Einen Demo-Endpunkt aufrufen; liefert `(Status, Body)`. Ein Status (`{lagen}`) kommt als

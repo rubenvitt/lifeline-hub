@@ -1,6 +1,7 @@
 //! Liefern und Übernehmen gegeneinander (design.md D5–D7), mit zwei Datenbanken ohne Leitung: der
 //! Führer liefert, der Spiegel übernimmt, bis nichts mehr kommt.
 
+use super::kontingent::Kontingent;
 use super::liefern::{self, Absender, Budget};
 use super::paket::EinsatzStand;
 use super::uebernehmen::{self, Empfaenger};
@@ -103,6 +104,16 @@ async fn abgleichen_mit_hinweisen(
     s: &SqlitePool,
     zeilen: usize,
 ) -> (usize, Vec<String>) {
+    abgleichen_mit_kontingent(f, s, zeilen, Kontingent::default()).await
+}
+
+/// Wie [`abgleichen_mit_hinweisen`] mit dem Kontingent des Spiegels (LLH-2184).
+async fn abgleichen_mit_kontingent(
+    f: &SqlitePool,
+    s: &SqlitePool,
+    zeilen: usize,
+    kontingent: Kontingent,
+) -> (usize, Vec<String>) {
     let staende: Vec<(String, i64)> =
         sqlx::query_as("SELECT fremde_kennung, stand FROM einsatz_spiegel")
             .fetch_all(s)
@@ -151,6 +162,7 @@ async fn abgleichen_mit_hinweisen(
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit,
+        kontingent,
     };
     let mut hinweise = Vec::new();
     for l in &lieferungen {
@@ -444,6 +456,7 @@ async fn unbekannte_freigabestufe_haelt_den_spiegel_an() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
     assert_eq!(erg.stand, vorher, "Stand bleibt");
@@ -711,6 +724,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     for (katalog, rueckt_vor) in [(true, false), (false, true)] {
         l.katalog = katalog;
@@ -1019,6 +1033,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
             meldend: false,
             vor_ort: false,
             gegenueber_mitarbeit: true,
+            kontingent: Kontingent::default(),
         },
         &l,
     )
@@ -1141,6 +1156,85 @@ async fn schwaerzung_nimmt_die_kopien_und_laesst_offene_zeilen_weiter_fragen() {
     drop(conn);
     assert_eq!(eine::<i64>(&pool, &anzahl).await, 0);
     assert_eq!(eine::<i64>(&pool, &offen).await, 0);
+}
+
+/// LLH-2182, INST-04: Die Antwort eines früheren Führers klärt die Bruchstelle eines Spiegels
+/// nicht mehr, sobald die Zuordnung widerrufen oder der Spiegel beendet ist.
+#[tokio::test]
+async fn bruch_antwort_nach_dem_widerruf_aendert_nichts() {
+    let (_, pool) = zwei_seiten().await;
+    let mut ids = Vec::new();
+    for kennung in ["k/1", "k/2"] {
+        let e: i64 = eine(
+            &pool,
+            &format!(
+                "INSERT INTO einsatz (org_id, bezeichnung, kennung) VALUES (1, 'Spiegel', \
+                 '{kennung}') RETURNING id"
+            ),
+        )
+        .await;
+        crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e).await;
+        exec(
+            &pool,
+            &format!(
+                "UPDATE einsatz_spiegel SET bruch_offen = 1, kopplung_org_id = 1, \
+                 fremde_kennung = '{kennung}' WHERE einsatz_id = {e}"
+            ),
+        )
+        .await;
+        exec(
+            &pool,
+            &format!(
+                "INSERT INTO einsatz_bruchstelle (einsatz_id, art, schluessel, stand, daten, \
+                 entfernt, geklaert, gesichert_at) VALUES ({e}, 'einsatz_person', '3', 1, \
+                 '{{\"name\":\"Muster\"}}', 0, 0, '2026-11-11 12:00:00')"
+            ),
+        )
+        .await;
+        ids.push(e);
+    }
+    let antwort = |kennung: &str| super::paket::BruchAntwort {
+        kennung: kennung.into(),
+        kennt: true,
+        unbekannt: vec![["einsatz_person".into(), "3".into()]],
+        bis: Some(["einsatz_person".into(), "3".into()]),
+    };
+    let offen = |e: i64| format!("SELECT bruch_offen FROM einsatz_spiegel WHERE einsatz_id = {e}");
+    let geklaert =
+        |e: i64| format!("SELECT geklaert FROM einsatz_bruchstelle WHERE einsatz_id = {e}");
+
+    // Beendeter Spiegel bei gültiger Zuordnung.
+    exec(
+        &pool,
+        &format!(
+            "UPDATE einsatz_spiegel SET beendet_at = '2026-11-22 00:00:00' WHERE einsatz_id = {}",
+            ids[0]
+        ),
+    )
+    .await;
+    let mut conn = pool.acquire().await.unwrap();
+    let ergebnis = super::fuehrung::uebernimm_bruch_antworten(&mut conn, 1, &[antwort("k/1")])
+        .await
+        .unwrap();
+    drop(conn);
+    assert!(ergebnis.is_empty(), "beendeter Spiegel");
+    assert_eq!(eine::<i64>(&pool, &offen(ids[0])).await, 1);
+    assert_eq!(eine::<i64>(&pool, &geklaert(ids[0])).await, 0);
+
+    // Laufender Spiegel einer widerrufenen Zuordnung.
+    exec(
+        &pool,
+        "UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-22 00:00:00'",
+    )
+    .await;
+    let mut conn = pool.acquire().await.unwrap();
+    let ergebnis = super::fuehrung::uebernimm_bruch_antworten(&mut conn, 1, &[antwort("k/2")])
+        .await
+        .unwrap();
+    drop(conn);
+    assert!(ergebnis.is_empty(), "widerrufene Zuordnung");
+    assert_eq!(eine::<i64>(&pool, &offen(ids[1])).await, 1);
+    assert_eq!(eine::<i64>(&pool, &geklaert(ids[1])).await, 0);
 }
 
 // ── Ursprungskennung (LLH-1497, design.md D5) ───────────────────────────────────────────────
@@ -1382,6 +1476,7 @@ async fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
     };
     let mut sc = s.acquire().await.unwrap();
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -2418,7 +2513,7 @@ async fn strip_funktion_liest_die_schwaerzung_am_lokalen_einsatz() {
         .execute(&mut *conn)
         .await
         .unwrap();
-    let t = super::schema::schema(&mut conn)
+    let t = super::schema::schema()
         .await
         .unwrap()
         .tabelle("einsatz_mitgliedschaft")
@@ -2445,6 +2540,417 @@ async fn strip_funktion_liest_die_schwaerzung_am_lokalen_einsatz() {
             wert(&werte, "fuehrungsstelle"),
             &erwartet,
             "geschwärzt={geschwaerzt}"
+        );
+    }
+}
+
+// ── Kontingent je Kopplung (LLH-2184) ─────────────────────────────────────────────────────────
+
+async fn fuehrer_lage(f: &SqlitePool, name: &str) -> i64 {
+    eine(
+        f,
+        &format!("INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, '{name}') RETURNING id"),
+    )
+    .await
+}
+
+fn nur_einer() -> Kontingent {
+    Kontingent {
+        einsaetze: 1,
+        ..Kontingent::default()
+    }
+}
+
+#[tokio::test]
+async fn ueber_dem_kontingent_entsteht_kein_neuer_spiegel() {
+    let (f, s) = zwei_seiten().await;
+    fuehrer_lage(&f, "Erste").await;
+    fuehrer_lage(&f, "Zweite").await;
+    let (anzahl, hinweise) = abgleichen_mit_kontingent(&f, &s, 100, nur_einer()).await;
+    assert_eq!(anzahl, 2, "der Führer liefert beide");
+    assert!(hinweise.is_empty(), "{hinweise:?}");
+    assert_eq!(
+        eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz_spiegel").await,
+        1
+    );
+    assert_eq!(eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz").await, 1);
+}
+
+#[tokio::test]
+async fn ein_bestehender_spiegel_gleicht_ueber_der_grenze_weiter_ab() {
+    let (f, s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let erste = fuehrer_lage(&f, "Erste").await;
+    abgleichen(&f, &s, 100).await;
+    fuehrer_lage(&f, "Zweite").await;
+    etb(&f, erste, 1, erika).await;
+    abgleichen_mit_kontingent(&f, &s, 100, nur_einer()).await;
+    assert_eq!(
+        eine::<i64>(&s, "SELECT COUNT(*) FROM einsatz_spiegel").await,
+        1
+    );
+    let spiegel: i64 = eine(&s, "SELECT einsatz_id FROM einsatz_spiegel").await;
+    assert_eq!(
+        eine::<i64>(
+            &s,
+            &format!("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = {spiegel}")
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn der_hinweis_zum_kontingent_steht_an_der_kopplung() {
+    let (f, s) = zwei_seiten().await;
+    fuehrer_lage(&f, "Erste").await;
+    abgleichen(&f, &s, 100).await;
+    let k = crate::instanz::repo::load_kopplung(&s, 1).await.unwrap();
+    let o = {
+        let mut conn = s.acquire().await.unwrap();
+        crate::instanz::repo::list_orgs(&mut conn, 1)
+            .await
+            .unwrap()
+            .remove(0)
+    };
+    let stand = crate::instanz::repo::load_spiegel_stand_mit(&s, &k, &o, Kontingent::default())
+        .await
+        .unwrap();
+    assert_eq!(stand.hinweis, None);
+    let stand = crate::instanz::repo::load_spiegel_stand_mit(&s, &k, &o, nur_einer())
+        .await
+        .unwrap();
+    assert_eq!(
+        stand.hinweis.as_deref(),
+        Some(
+            "Kontingent erreicht: 1 gespiegelte Einsätze von Gegenstelle (Grenze 1); \
+             weitere werden nicht übernommen."
+        )
+    );
+}
+
+/// Zwei geführte Einsätze A und B (LLH-2179); A hat seine Kennung.
+async fn zwei_einsaetze(f: &SqlitePool) -> (i64, i64, String) {
+    let a: i64 = eine(
+        f,
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'A') RETURNING id",
+    )
+    .await;
+    let b: i64 = eine(
+        f,
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'B') RETURNING id",
+    )
+    .await;
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let k = liefern::ensure_kennung(&mut fc, "elw", &e).await.unwrap();
+    fc.commit().await.unwrap();
+    (a, b, k)
+}
+
+async fn anhang_in(f: &SqlitePool, einsatz: i64, konto: i64, daten: &[u8]) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO anhang (einsatz_id, dateiname, mime, groesse, sha256, daten, \
+         hochgeladen_von) VALUES (?, 'foto.jpg', 'image/jpeg', ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(einsatz)
+    .bind(daten.len() as i64)
+    .bind(sha_hex(daten))
+    .bind(daten)
+    .bind(konto)
+    .fetch_one(f)
+    .await
+    .unwrap()
+}
+
+fn sha_hex(daten: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(daten)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+async fn teile(
+    f: &SqlitePool,
+    kennung: &str,
+    art: &str,
+    schluessel: i64,
+    sha256: &str,
+    ab: i64,
+) -> Vec<super::paket::AnhangTeil> {
+    let mut conn = f.acquire().await.unwrap();
+    super::anhang::liefere_teile(
+        &mut conn,
+        1,
+        &[super::paket::AnhangAbruf {
+            kennung: kennung.into(),
+            art: art.into(),
+            schluessel: schluessel.to_string(),
+            sha256: sha256.into(),
+            ab,
+        }],
+        1 << 20,
+    )
+    .await
+    .unwrap()
+}
+
+/// Akzeptanz LLH-2179: Ein Anhang in A wird gelöscht, SQLite vergibt seine ID in B neu. Die
+/// Lieferung von A nennt die Löschung und enthält weder die Zeile noch die Bytes von B.
+#[tokio::test]
+async fn eine_in_anderem_einsatz_neu_vergebene_id_geht_als_loeschung_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, b, k) = zwei_einsaetze(&f).await;
+    let alt = anhang_in(&f, a, erika, b"Foto aus A").await;
+    exec(&f, &format!("DELETE FROM anhang WHERE id = {alt}")).await;
+    let geheim = b"Foto aus B, geheim";
+    let neu = anhang_in(&f, b, erika, geheim).await;
+    assert_eq!(neu, alt, "SQLite vergibt die ID in B neu");
+
+    let a_abs = Absender {
+        kennung: "elw",
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        meldend: true,
+        gegenueber_mitarbeit: true,
+    };
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let mut budget = Budget::neu(1024 * 1024);
+    let l = liefern::liefere_einsatz(&mut fc, &a_abs, &e, &k, "hub/1", 0, &mut budget)
+        .await
+        .unwrap()
+        .expect("Lieferung von A");
+    fc.commit().await.unwrap();
+    let z = l
+        .zeilen
+        .iter()
+        .find(|z| z.art == "anhang" && z.schluessel == alt.to_string())
+        .expect("die Löschung des Anhangs ist dabei");
+    assert!(z.geloescht, "{z:?}");
+    assert!(z.daten.is_none() && z.blob.is_none(), "{z:?}");
+
+    // Auch die Bytes von B gehen unter der Kennung von A nicht hinaus, mit keinem Startpunkt.
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "anhang", alt, &sha_hex(geheim), ab)
+                .await
+                .is_empty(),
+            "keine Bytes von B ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Jedes Stück eines Inhalts setzt die passende Prüfsumme voraus, nicht nur das erste.
+#[tokio::test]
+async fn jedes_stueck_braucht_die_passende_pruefsumme() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"Foto aus A";
+    let id = anhang_in(&f, a, erika, daten).await;
+    let echt = sha_hex(daten);
+    let falsch = sha_hex(b"anderes");
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "anhang", id, &falsch, ab).await.is_empty(),
+            "falsche Prüfsumme ab {ab}"
+        );
+        assert_eq!(
+            teile(&f, &k, "anhang", id, &echt, ab).await.len(),
+            1,
+            "passende Prüfsumme ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Die Bytes eines Kartenbilds tragen keine eigene Prüfsumme; geprüft wird trotzdem,
+/// gegen den Inhalt und die Prüfsumme des Bilds.
+#[tokio::test]
+async fn ein_kartenbild_geht_nur_mit_passender_pruefsumme_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"PNG-Bytes";
+    let echt = sha_hex(daten);
+    let bild: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_hintergrundbild (einsatz_id, name, mime, groesse, sha256, ecken_json, \
+         hochgeladen_von) VALUES (?, 'Plan', 'image/png', ?, ?, '[]', ?) RETURNING id",
+    )
+    .bind(a)
+    .bind(daten.len() as i64)
+    .bind(&echt)
+    .bind(erika)
+    .fetch_one(&f)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+        .bind(bild)
+        .bind(&daten[..])
+        .execute(&f)
+        .await
+        .unwrap();
+    let falsch = sha_hex(b"anderes");
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "karte_hintergrundbild_daten", bild, &falsch, ab)
+                .await
+                .is_empty(),
+            "falsche Prüfsumme ab {ab}"
+        );
+        assert_eq!(
+            teile(&f, &k, "karte_hintergrundbild_daten", bild, &echt, ab)
+                .await
+                .len(),
+            1,
+            "passende Prüfsumme ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Eine Katalog-Sprechgruppe (`einsatz_id IS NULL`) geht mit dem Einsatz hinaus, aber
+/// nur aus seiner Org. Unter einer alten Löschung in A vergibt SQLite die ID im Katalog einer
+/// anderen Org neu: Sie geht als Löschung hinaus.
+#[tokio::test]
+async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let alt: i64 = eine(
+        &f,
+        &format!(
+            "INSERT INTO sprechgruppe (org_id, einsatz_id, bezeichnung, betriebsart) \
+             VALUES (1, {a}, 'Kanal A', 'DMO') RETURNING id"
+        ),
+    )
+    .await;
+    exec(&f, &format!("DELETE FROM sprechgruppe WHERE id = {alt}")).await;
+    exec(
+        &f,
+        "INSERT INTO organisation (id, name) VALUES (2, 'Andere')",
+    )
+    .await;
+    let neu: i64 = eine(
+        &f,
+        "INSERT INTO sprechgruppe (org_id, bezeichnung, betriebsart) \
+         VALUES (2, 'Kanal fremd', 'DMO') RETURNING id",
+    )
+    .await;
+    assert_eq!(neu, alt, "SQLite vergibt die ID im fremden Katalog neu");
+
+    let abs = Absender {
+        kennung: "elw",
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        meldend: true,
+        gegenueber_mitarbeit: true,
+    };
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let mut budget = Budget::neu(1024 * 1024);
+    let l = liefern::liefere_einsatz(&mut fc, &abs, &e, &k, "hub/1", 0, &mut budget)
+        .await
+        .unwrap()
+        .expect("Lieferung von A");
+    fc.commit().await.unwrap();
+    let z = l
+        .zeilen
+        .iter()
+        .find(|z| z.art == "sprechgruppe" && z.schluessel == alt.to_string())
+        .expect("die Löschung der Sprechgruppe ist dabei");
+    assert!(z.geloescht && z.daten.is_none(), "{z:?}");
+}
+
+/// LLH-2179 (Review): Liefert der alte Führer, jetzt Spiegel, Stücke an den neuen (E7) und stimmt
+/// die Spalte `sha256` eines Altbestands nicht, korrigiert er sie nicht: Am Spiegel bräche der
+/// Schutz-Trigger das Schreiben und mit ihm den ganzen Abgleich ab. Das Stück geht nicht hinaus.
+#[tokio::test]
+async fn am_spiegel_bleibt_eine_falsche_pruefsumme_ohne_korrektur_und_ohne_abbruch() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let e: i64 = eine(
+        &f,
+        "INSERT INTO einsatz (org_id, bezeichnung, kennung) VALUES (1, 'Spiegel', 'hub/7') \
+         RETURNING id",
+    )
+    .await;
+    let id = anhang_in(&f, e, erika, b"Foto vom Hub").await;
+    let falsch = sha_hex(b"Altbestand");
+    exec(
+        &f,
+        &format!("UPDATE anhang SET sha256 = '{falsch}' WHERE id = {id}"),
+    )
+    .await;
+    crate::einsatz::spiegel_filter::als_spiegel_markieren(&f, e).await;
+    exec(
+        &f,
+        &format!("UPDATE einsatz_spiegel SET kopplung_org_id = 1 WHERE einsatz_id = {e}"),
+    )
+    .await;
+    assert!(
+        teile(&f, "hub/7", "anhang", id, &falsch, 0)
+            .await
+            .is_empty(),
+        "kein Stück zur falschen Prüfsumme"
+    );
+    let spalte: String = eine(&f, &format!("SELECT sha256 FROM anhang WHERE id = {id}")).await;
+    assert_eq!(spalte, falsch, "am Spiegel unverändert");
+}
+
+/// LLH-2179 (Review): Stimmt die Prüfsumme am Kartenbild nicht zum Inhalt, gehen die Stücke zur
+/// echten Prüfsumme trotzdem hinaus: ab dem zweiten wird nachgerechnet.
+#[tokio::test]
+async fn ein_kartenbild_mit_falscher_pruefsumme_am_bild_bleibt_nicht_haengen() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"PNG-Bytes";
+    let bild: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_hintergrundbild (einsatz_id, name, mime, groesse, sha256, ecken_json, \
+         hochgeladen_von) VALUES (?, 'Plan', 'image/png', ?, 'falsch', '[]', ?) RETURNING id",
+    )
+    .bind(a)
+    .bind(daten.len() as i64)
+    .bind(erika)
+    .fetch_one(&f)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+        .bind(bild)
+        .bind(&daten[..])
+        .execute(&f)
+        .await
+        .unwrap();
+    for ab in [0, 1] {
+        assert_eq!(
+            teile(
+                &f,
+                &k,
+                "karte_hintergrundbild_daten",
+                bild,
+                &sha_hex(daten),
+                ab
+            )
+            .await
+            .len(),
+            1,
+            "ab {ab}"
         );
     }
 }

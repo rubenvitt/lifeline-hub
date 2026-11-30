@@ -101,9 +101,12 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   die Werkzeuge ohne Präfix (`update_task`); im lokalen CLI heißen sie
   `mcp__claude_ai_Zunder__…`.
 - **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In
-  Arbeit) · `review` (PR offen) · `blocked` (wartet auf etwas oder jemanden) · `done`
-  (Erledigt) · `dropped` (Verworfen). Spur: `open → in_progress → review → done`, nur vorwärts;
-  `blocked` und `dropped` sind Seitenzustände. Wann welcher Status gilt, steht in
+  Arbeit) · `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des
+  Menschen, Frage vorher als Kommentar) · `review` (PR offen) · `blocked` (wartet auf einen
+  anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
+  `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
+  Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
+  `in_progress`, letzter geschlossen → Parent `done`). Wann welcher Status gilt, steht in
   `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene
   Aufgaben fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
 - **Typen:** `aufgabe`, `bug`, `feature`. Keine Tags, Prioritäten, Zuständigen.

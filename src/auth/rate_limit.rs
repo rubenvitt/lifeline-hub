@@ -20,6 +20,10 @@
 //! jüngsten, verdrängte ein Schwall eigener Fehlversuche die fremden, und der eigene Erfolg
 //! räumte danach die ganze Quelle.
 //!
+//! **Die Sperre gehört den Anmeldewegen von Menschen** (Passwort, Passkey, zweiter Faktor,
+//! Passwortprüfung in der Sitzung). Wege ohne Konto zählen je Weg in [`code`] (AUTH-12),
+//! Maschinen in [`maschine`]; keiner von ihnen füllt diese Sperre oder fragt sie ab.
+//!
 //! **Eine Quelle ist bei IPv6 ein /64, bei IPv4 die Einzeladresse** (LFH-866). Ein Anschluss
 //! bekommt ein /64 und wechselt darin die Adresse nach Belieben; je Einzeladresse gezählt, käme
 //! er mit Rotation an der Sperre vorbei. IPv4-gemappte Adressen (`::ffff:a.b.c.d`) zählen als
@@ -269,7 +273,7 @@ pub fn erfolg(ip: IpAddr, benutzername: &str) {
 /// wie die Anmeldesperre, aber ohne Konto. Er zählt nur unbekannte Zugänge und gescheiterte
 /// Einlösungen, nie eine falsche Uhr oder Signatur eines bekannten Zugangs. Sonst sperrte ein Gerät
 /// mit falscher Uhr die ganze Wache hinter derselben NAT-Adresse aus. Er berührt die
-/// Anmeldesperre nicht und sie ihn nicht (ADR-0016: die Sperre gehört den Anmeldewegen).
+/// Anmeldesperre nicht und sie ihn nicht (ADR-0120: die Sperre gehört den Anmeldewegen).
 pub mod maschine {
     use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
 
@@ -286,6 +290,88 @@ pub mod maschine {
     }
 
     /// Vermerkt einen Fehlversuch der Quelle auf einem Maschinenweg.
+    pub fn fehlversuch(ip: IpAddr) {
+        tabelle().fehlversuch(ip, None, Instant::now());
+    }
+}
+
+/// Zähler für Wege ohne Konto (AUTH-12): Codes und Links, die jemand einlöst oder aufruft, ohne
+/// sich als Person anzumelden. Jeder Weg hat eine eigene Tabelle mit denselben Regeln wie die
+/// Anmeldesperre ([`MAX_FEHLVERSUCHE`] je [`FENSTER`] und Quelle). Ein Weg prüft und zählt nur
+/// seine eigene Tabelle: zehn erfundene Kopplungscodes sperren das Koppeln dieser Quelle, nicht
+/// die Passwort-Anmeldung der Wache hinter derselben NAT-Adresse und nicht die anderen Wege. Die
+/// Codes tragen 80 Bit und mehr; Durchprobieren bleibt mit einer Sperre je Weg aussichtslos.
+pub mod code {
+    use super::{Instant, IpAddr, LazyLock, Mutex, Tabelle};
+
+    /// Ein Weg ohne Konto mit eigenem Fehlversuchszähler.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Weg {
+        /// `POST /api/devices/pair` (Gerätekopplung).
+        GeraetKoppeln,
+        /// Einlösen einer Helfer-Einladung.
+        HelferEinladung,
+        /// `POST /api/instance/pair` (eine andere Instanz löst einen Kopplungscode ein).
+        InstanzKoppeln,
+        /// Einlösen des App-Codes der macOS-Hülle.
+        AppCode,
+        /// Abruf über einen Lagebild-Link (`/extern`).
+        LagebildLink,
+    }
+
+    impl Weg {
+        /// Alle Wege, in der Reihenfolge ihrer Tabellen.
+        pub const ALLE: [Weg; 5] = [
+            Weg::GeraetKoppeln,
+            Weg::HelferEinladung,
+            Weg::InstanzKoppeln,
+            Weg::AppCode,
+            Weg::LagebildLink,
+        ];
+    }
+
+    static FEHLVERSUCHE: LazyLock<[Mutex<Tabelle>; 5]> =
+        LazyLock::new(|| std::array::from_fn(|_| Mutex::new(Tabelle::default())));
+
+    fn tabelle(weg: Weg) -> std::sync::MutexGuard<'static, Tabelle> {
+        FEHLVERSUCHE[weg as usize]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Ist diese Quelle auf diesem Weg gesperrt?
+    pub fn ist_gesperrt(weg: Weg, ip: IpAddr) -> bool {
+        tabelle(weg).ist_gesperrt(ip, Instant::now())
+    }
+
+    /// Vermerkt einen Fehlversuch der Quelle auf diesem Weg.
+    pub fn fehlversuch(weg: Weg, ip: IpAddr) {
+        tabelle(weg).fehlversuch(ip, None, Instant::now());
+    }
+}
+
+/// Zähler für den Eingang gekoppelter Instanzen (LLH-2182, INST-05): eine eigene Tabelle mit
+/// denselben Regeln wie die Anmeldesperre, aber ohne Konto. Er zählt nur Ablehnungen, bevor eine
+/// gültige Signatur feststeht (ohne Token, unbekannte Kennung, Token unlesbar, Signatur falsch),
+/// nie eine falsche Uhr, einen falschen Pfad oder eine Wiederholung der echten Gegenstelle: Sonst
+/// sperrte eine Instanz mit falsch gehender Uhr ihre eigene Adresse aus. Er berührt die
+/// Anmeldesperre nicht und sie ihn nicht.
+pub mod instanz {
+    use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
+
+    static FEHLVERSUCHE: LazyLock<Mutex<Tabelle>> =
+        LazyLock::new(|| Mutex::new(Tabelle::default()));
+
+    fn tabelle() -> std::sync::MutexGuard<'static, Tabelle> {
+        FEHLVERSUCHE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Ist diese Quelle am Instanz-Eingang gesperrt? Mit Meldedrossel wie [`super::sperre`].
+    pub fn sperre(ip: IpAddr) -> Sperre {
+        tabelle().sperre(ip, Instant::now())
+    }
+
+    /// Vermerkt einen Fehlversuch der Quelle am Instanz-Eingang.
     pub fn fehlversuch(ip: IpAddr) {
         tabelle().fehlversuch(ip, None, Instant::now());
     }
@@ -349,6 +435,33 @@ mod tests {
             Sperre::Frei,
             "Maschinenwege bleiben frei"
         );
+    }
+
+    /// AUTH-12: jeder Weg ohne Konto hat seinen eigenen Zähler. Zehn falsche Codes auf einem Weg
+    /// sperren weder die Anmeldung noch die anderen Code-Wege, und zehn falsche Passwörter sperren
+    /// keinen Code-Weg. Mutationsprobe: teilen sich zwei Wege eine Tabelle, ist der zweite gesperrt.
+    #[test]
+    fn code_wege_und_anmeldesperre_sind_getrennt() {
+        let a = ip("198.51.100.73");
+        for _ in 0..MAX_FEHLVERSUCHE {
+            code::fehlversuch(code::Weg::GeraetKoppeln, a);
+        }
+        assert!(code::ist_gesperrt(code::Weg::GeraetKoppeln, a));
+        assert!(!ist_gesperrt(a), "Anmeldung derselben Quelle bleibt frei");
+        for weg in code::Weg::ALLE {
+            if weg != code::Weg::GeraetKoppeln {
+                assert!(!code::ist_gesperrt(weg, a), "{weg:?} bleibt frei");
+            }
+        }
+
+        let b = ip("198.51.100.74");
+        for _ in 0..MAX_FEHLVERSUCHE {
+            fehlversuch(b, Some("max"));
+        }
+        assert!(ist_gesperrt(b));
+        for weg in code::Weg::ALLE {
+            assert!(!code::ist_gesperrt(weg, b), "{weg:?} bleibt frei");
+        }
     }
 
     fn ip(s: &str) -> IpAddr {

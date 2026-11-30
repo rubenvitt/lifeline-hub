@@ -271,6 +271,26 @@ pub fn normalize_adresse(eingabe: &str) -> Result<String, AppError> {
 pub const ANDERER_STAND: &str = "Die andere Instanz kennt diesen Weg nicht, vermutlich hat sie \
      einen anderen Softwarestand. Beide Instanzen auf denselben Stand bringen.";
 
+/// Höchstlänge eines Fehlertexts der Gegenstelle (LLH-2182, INST-08): Er landet in
+/// `letzter_fehler`, und die Admin-Seite zeigt ihn jeder Org der Kopplung.
+pub const FEHLERTEXT_MAX: usize = 300;
+
+/// `error` aus dem Body einer Fehlerantwort, signiert oder nicht, auf [`FEHLERTEXT_MAX`] Zeichen
+/// gekürzt; ohne `error` leer. Unsignierte Fehler kommen weiter an (ältere Stände, ein Proxy davor),
+/// dürfen aber nicht beliebig viel Text hinterlassen.
+fn fehlertext(rumpf: &[u8]) -> String {
+    let text = serde_json::from_slice::<serde_json::Value>(rumpf)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+        .unwrap_or_default();
+    if text.chars().count() <= FEHLERTEXT_MAX {
+        return text;
+    }
+    let mut gekuerzt: String = text.chars().take(FEHLERTEXT_MAX - 1).collect();
+    gekuerzt.push('…');
+    gekuerzt
+}
+
 /// Deutet eine Antwort ohne Signatur auf `pfad`. Melden kennt jeder Stand, ein 404 dort heißt
 /// also: anderer Weg, anderer Stand ([`ANDERER_STAND`]); auf anderen Wegen kann ein 404 auch
 /// „nicht gefunden“ heißen und bleibt, wie es ist.
@@ -665,11 +685,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
         .await
         .map_err(|e| SendError::Netz(e.to_string()))?;
     let Some(antwort_token) = antwort_token else {
-        let text = serde_json::from_slice::<serde_json::Value>(&rumpf)
-            .ok()
-            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
-            .unwrap_or_default();
-        return Err(deute_unsigniert(pfad, status, text));
+        return Err(deute_unsigniert(pfad, status, fehlertext(&rumpf)));
     };
     let jetzt = Utc::now().timestamp();
     let claims = signatur::verify_antwort(
@@ -684,7 +700,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
     )
     .map_err(|e| SendError::AntwortUngueltig(e.to_string()))?;
     if !(200..300).contains(&status) {
-        return Err(SendError::Abgelehnt(status, String::new()));
+        return Err(SendError::Abgelehnt(status, fehlertext(&rumpf)));
     }
     let wert = serde_json::from_slice(&rumpf)
         .map_err(|e| SendError::AntwortUngueltig(format!("Body unlesbar: {e}")))?;
@@ -774,6 +790,16 @@ fn check_antwort(antwort: &MeldenAntwort) -> Result<(), String> {
     let schluessel: usize = listen.flatten().map(|b| b.schluessel.len()).sum();
     if schluessel > stammdaten_bestand::BESTAND_STAMMDATEN_MAX {
         return Err("zu viele Schlüssel im Bestand der Stammdaten".into());
+    }
+    // Jede Spalte einer Zeile wird in `stammdaten::uebernehmen` ins Objekt geschrieben; eine Zahl
+    // oder ein Text dort ließe das in Panik geraten (LLH-2184).
+    if antwort
+        .orgs
+        .iter()
+        .flat_map(|o| o.stammdaten.iter())
+        .any(|l| l.daten.as_ref().is_some_and(|d| !d.is_object()))
+    {
+        return Err("Stammdaten-Zeile ohne Objekt".into());
     }
     let unterlisten_zu_lang = antwort
         .orgs
@@ -992,12 +1018,8 @@ async fn melden_einmal_mit(
             {
                 start_aufloesen(pool, identitaet.clone(), kopplung.clone());
             }
-            let abstand = next_abstand(abstand_s(), kopplung.fehlversuche as u32 + 1);
-            let naechste = add_sekunden(&jetzt, abstand as i64).unwrap_or(jetzt);
             tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
-            let mut conn = pool.acquire().await?;
-            repo::save_meldeversuch(&mut conn, kopplung.id, Some(&f.to_string()), &naechste)
-                .await?;
+            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             return Ok(());
         }
     };
@@ -1463,29 +1485,84 @@ fn add_sekunden(zeit: &str, sekunden: i64) -> Option<String> {
         .map(|t| crate::zeit::formatiere(t + chrono::Duration::seconds(sekunden)))
 }
 
+/// Fehlertext an der Kopplung, wenn ihre Meldung in Panik geriet (LLH-2184).
+pub(crate) const MELDUNG_ABGEBROCHEN: &str = "Meldung abgebrochen (interner Fehler)";
+
+/// Hält einen gescheiterten Meldeversuch fest: Fehler an der Kopplung, Abstand verdoppelt.
+async fn save_fehlschlag(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    fehler: &str,
+) -> Result<(), AppError> {
+    let jetzt = crate::zeit::jetzt();
+    let abstand = next_abstand(abstand_s(), kopplung.fehlversuche as u32 + 1);
+    let naechste = add_sekunden(&jetzt, abstand as i64).unwrap_or(jetzt);
+    let mut conn = pool.acquire().await?;
+    repo::save_meldeversuch(&mut conn, kopplung.id, Some(fehler), &naechste).await
+}
+
 /// Ein Durchlauf des Hintergrund-Tasks: alle fälligen Meldungen, dann angebahnte Kopplungen
 /// verwerfen, die zu lange warten.
 pub async fn run_durchlauf(pool: &SqlitePool) -> Result<(), AppError> {
+    run_durchlauf_mit(
+        pool,
+        |pool, k| async move { melden_einmal(&pool, &k).await },
+    )
+    .await
+}
+
+/// Wie [`run_durchlauf`] mit der Meldung je Kopplung als Parameter (Tests). Jede Kopplung meldet
+/// sich in einem eigenen Task (LLH-2184, `src/AGENTS.md`, Instanzkopplung): Ein Fehler oder eine
+/// Panik wird ihr Fehlversuch mit Abstand, die übrigen melden sich weiter; den ersten Fehler gibt
+/// der Lauf danach zurück. Der Meldeversuch einer gelungenen Meldung bleibt in deren Transaktion
+/// (LLH-1674); geschrieben wird hier nur nach dem Zurückrollen. Gerät eine Meldung erst nach ihrem
+/// Commit in Panik (Folgen, Live), zählt sie trotzdem als Fehlversuch: ein Abstand zu viel, kein
+/// Verlust.
+async fn run_durchlauf_mit<F, Fut>(pool: &SqlitePool, melde: F) -> Result<(), AppError>
+where
+    F: Fn(SqlitePool, KopplungZeile) -> Fut,
+    Fut: std::future::Future<Output = Result<(), AppError>> + Send + 'static,
+{
     let jetzt = crate::zeit::jetzt();
+    let mut erster: Option<AppError> = None;
     for k in repo::list_faellige_meldungen(pool, &jetzt).await? {
-        melden_einmal(pool, &k).await?;
+        let (fehler, f) = match tokio::spawn(melde(pool.clone(), k.clone())).await {
+            Ok(Ok(())) => continue,
+            Ok(Err(e)) => {
+                tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Meldung gescheitert");
+                (e.to_string(), e)
+            }
+            Err(j) => {
+                tracing::error!(kopplung = k.id, error = %j, "Instanzkopplung: Meldung in Panik");
+                let text = MELDUNG_ABGEBROCHEN.to_string();
+                (text.clone(), AppError::Internal(text))
+            }
+        };
+        if let Err(e) = save_fehlschlag(pool, &k, &fehler).await {
+            tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Fehlversuch nicht gespeichert");
+        }
+        erster.get_or_insert(f);
     }
     if let Some(grenze) = crate::zeit::plus_minuten(&jetzt, -ANGEBAHNT_MINUTEN) {
         repo::discard_angebahnte(pool, &grenze).await?;
     }
-    Ok(())
+    erster.map_or(Ok(()), Err)
 }
 
-/// Startet den Hintergrund-Task: alle fünf Sekunden ein [`durchlauf`]. Ohne Kopplung baut er nie
-/// eine Verbindung auf.
+/// Startet den Hintergrund-Task: alle fünf Sekunden ein [`run_durchlauf`] in einem eigenen Task,
+/// damit eine Panik den Takt nicht beendet (LLH-2184). Ohne Kopplung baut er nie eine Verbindung
+/// auf.
 pub fn start(pool: SqlitePool) {
     tokio::spawn(async move {
         let mut takt = tokio::time::interval(Duration::from_secs(5));
         takt.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             takt.tick().await;
-            if let Err(e) = run_durchlauf(&pool).await {
-                tracing::warn!(error = %e, "Instanzkopplung: Durchlauf gescheitert");
+            let p = pool.clone();
+            match tokio::spawn(async move { run_durchlauf(&p).await }).await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => tracing::warn!(error = %e, "Instanzkopplung: Durchlauf gescheitert"),
+                Err(j) => tracing::error!(error = %j, "Instanzkopplung: Durchlauf in Panik"),
             }
         }
     });
@@ -1525,6 +1602,8 @@ pub async fn handle_meldung(
     let orgs = crate::write_retry!(pool, |conn| {
         vom_gegenueber.clear();
         fuehrung_folgen.clear();
+        fuehrung_ausgang = fuehrung_austausch::Ausgang::default();
+        fuehrung_bis = 0;
         repo::mark_gesehen(
             conn,
             kopplung.id,
@@ -1833,7 +1912,11 @@ pub async fn handle_meldung(
         if let Some(eigen) = &rueckschritt_hinweis {
             repo::set_hinweis(conn, kopplung.id, eigen).await?;
         }
-        if fuehrung_an {
+        // Melden bleibt nach dem Widerruf erlaubt, weil es Widerrufe überbringt; die Führung aber
+        // nur über eine aktive Kopplung mit gültiger Zuordnung (LLH-2182, INST-04). Sonst höbe
+        // die Quittung eines früheren Gegenübers den Zähler und stempelte die Akten jeder
+        // anderen Kopplung neu. Geprüft nach den Widerrufen dieser Meldung.
+        if fuehrung_an && repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await? {
             // Führung je Einsatz (LLH-1491, D3, D7): erst übernehmen (eine Anfrage wird dabei
             // erfüllt), dann die eigenen Akten über der Quittung der meldenden Seite. Davor ein
             // Rückschritt des eigenen Zählers (LLH-1708, D3), damit jeder Stand dieser Meldung
@@ -1985,6 +2068,31 @@ mod tests {
         );
     }
 
+    /// LLH-2182, INST-08: Den Fehlertext der Gegenstelle zeigt die Admin-Seite jeder Org der
+    /// Kopplung; er wird gekürzt, ob signiert oder nicht.
+    #[test]
+    fn fehlertext_der_gegenstelle_ist_gekuerzt() {
+        let lang = "x".repeat(5_000);
+        let rumpf = serde_json::to_vec(&serde_json::json!({ "error": lang })).unwrap();
+        let text = fehlertext(&rumpf);
+        assert_eq!(text.chars().count(), FEHLERTEXT_MAX);
+        assert!(text.ends_with('…'));
+        let SendError::Abgelehnt(_, unsigniert) = deute_unsigniert(MELDEN_PFAD, 500, text.clone())
+        else {
+            panic!("abgelehnt erwartet");
+        };
+        assert_eq!(unsigniert, text);
+        // Kurze Texte bleiben, wie sie sind; ohne `error` bleibt der Text leer.
+        assert_eq!(
+            fehlertext(br#"{"error":"Keine Berechtigung"}"#),
+            "Keine Berechtigung"
+        );
+        assert_eq!(fehlertext(b"<html>"), "");
+        // Mehrbytige Zeichen werden nicht zerteilt.
+        let umlaute = serde_json::to_vec(&serde_json::json!({ "error": "ä".repeat(400) })).unwrap();
+        assert_eq!(fehlertext(&umlaute).chars().count(), FEHLERTEXT_MAX);
+    }
+
     fn anfrage(orgs: &[&str], widerrufen: &[&str]) -> MeldenAnfrage {
         MeldenAnfrage {
             name: "ELW".into(),
@@ -2012,6 +2120,73 @@ mod tests {
             fuehrung_gesendet_bis: 0,
             rolle_mitarbeit: true,
         }
+    }
+
+    /// LLH-2182, INST-04: Melden bleibt nach dem Widerruf erlaubt (es überbringt Widerrufe), aber
+    /// die Quittung einer widerrufenen Kopplung hebt den Führungszähler nicht und stempelt keine
+    /// Akten anderer Kopplungen neu. Erst eine aktive Kopplung mit aktiver Zuordnung darf das.
+    #[tokio::test]
+    async fn widerrufene_kopplung_hebt_den_fuehrungszaehler_nicht() {
+        let pool = crate::db::test_pool().await;
+        let ich = identitaet::load_or_create(&pool).await.unwrap();
+        for sql in [
+            "UPDATE instanz_identitaet SET fuehrung_an = 1",
+            "INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Org')",
+            "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+             gegenueber_name, richtung, zustand) \
+             VALUES (1, 'gegen', 'x', 'Gegenstelle', 'wird_gemeldet', 'widerrufen')",
+            "INSERT INTO instanz_kopplung_org (id, kopplung_id, org_id, fremde_org_kennung, \
+             fremde_org_name, widerrufen_at) \
+             VALUES (1, 1, 1, 'gegen/1', 'Org', '2026-11-22 00:00:00')",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let stand = || async {
+            let mut conn = pool.acquire().await.unwrap();
+            fuehrung_repo::load_stand(&mut conn).await.unwrap()
+        };
+        let melden = |quittung: i64| {
+            let pool = pool.clone();
+            let ich = ich.clone();
+            async move {
+                let k = repo::load_kopplung(&pool, 1).await.unwrap();
+                let mut a = anfrage(&[], &[]);
+                a.fuehrung_bis = quittung;
+                handle_meldung(&pool, &ich, &k, &a, false, false, None)
+                    .await
+                    .unwrap();
+            }
+        };
+        let vorher = stand().await;
+        let quittung = vorher + 1_000_000;
+        assert!(quittung <= fuehrung_austausch::STAND_RAISE_MAX);
+
+        // Hier widerrufen: Kopplung und Zuordnung.
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "widerrufene Kopplung");
+
+        // Kopplung noch aktiv, aber keine Zuordnung mehr gültig.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "keine aktive Zuordnung");
+
+        // Gegenprobe: aktive Kopplung mit aktiver Zuordnung hebt.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE instanz_kopplung_org SET widerrufen_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, quittung, "aktive Kopplung");
     }
 
     #[test]
@@ -2615,5 +2790,112 @@ mod tests {
         assert!(normalize_adresse("ftp://hub.example.org").is_err());
         assert!(normalize_adresse("https://nutzer:pw@hub.example.org").is_err());
         assert!(normalize_adresse("hub.example.org").is_err());
+    }
+
+    /// Zwei meldende Kopplungen ohne Gegenüber im Netz; die Meldung ersetzt eine Attrappe.
+    async fn zwei_meldende() -> SqlitePool {
+        let pool = crate::db::test_pool().await;
+        for id in [1, 2] {
+            sqlx::query(
+                "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+                 gegenueber_name, richtung, zustand, gegenueber_adresse) \
+                 VALUES (?, ?, 'x', 'G', 'meldet_sich', 'aktiv', 'https://h')",
+            )
+            .bind(id)
+            .bind(format!("g{id}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        pool
+    }
+
+    async fn fehlversuch(pool: &SqlitePool, id: i64) -> (Option<String>, i64, Option<String>) {
+        sqlx::query_as(
+            "SELECT letzter_fehler, fehlversuche, naechste_meldung_at FROM instanz_kopplung \
+             WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// LLH-2184 (INST-06): Scheitert die Meldung einer Kopplung, meldet sich die nächste trotzdem;
+    /// die gescheiterte bekommt Fehler und Abstand, statt jeden Tick wieder vorn zu stehen.
+    #[tokio::test]
+    async fn eine_gescheiterte_kopplung_haelt_die_naechste_nicht_an() {
+        let pool = zwei_meldende().await;
+        let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g = gemeldet.clone();
+        let jetzt = crate::zeit::jetzt();
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
+            let g = g.clone();
+            async move {
+                if k.id == 1 {
+                    return Err(AppError::Internal("kaputt".into()));
+                }
+                g.lock().unwrap().push(k.id);
+                Ok(())
+            }
+        })
+        .await;
+        assert!(
+            r.is_err(),
+            "der Lauf meldet den Fehler nach allen Kopplungen (LLH-1674)"
+        );
+        assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
+        let (fehler, versuche, naechste) = fehlversuch(&pool, 1).await;
+        assert!(fehler.is_some_and(|f| f.contains("kaputt")));
+        assert_eq!(versuche, 1);
+        assert!(naechste.is_some_and(|n| n > jetzt), "Abstand gesetzt");
+        assert_eq!(fehlversuch(&pool, 2).await.1, 0);
+    }
+
+    /// LLH-2184 (INST-06): Eine Panik in der Meldung einer Kopplung beendet den Lauf nicht und
+    /// zählt wie ein Fehler.
+    #[tokio::test]
+    async fn eine_panik_in_einer_kopplung_haelt_die_naechste_nicht_an() {
+        let pool = zwei_meldende().await;
+        let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g = gemeldet.clone();
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
+            let g = g.clone();
+            async move {
+                assert_ne!(k.id, 1, "Attrappe: Panik in Kopplung 1");
+                g.lock().unwrap().push(k.id);
+                Ok(())
+            }
+        })
+        .await;
+        assert!(r.is_err(), "auch eine Panik meldet der Lauf am Ende");
+        assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
+        let (fehler, versuche, _) = fehlversuch(&pool, 1).await;
+        assert_eq!(fehler.as_deref(), Some(MELDUNG_ABGEBROCHEN));
+        assert_eq!(versuche, 1);
+    }
+
+    /// LLH-2184 (Audit R1): Stammdaten-`daten`, die kein Objekt sind, ließen `translate` beim
+    /// Schreiben einer Spalte in Panik geraten; die Antwort gilt als ungültig.
+    #[test]
+    fn stammdaten_ohne_objekt_lehnt_die_antwort_ab() {
+        let mit = |daten: Option<serde_json::Value>| {
+            let mut a = antwort(1, 0);
+            a.orgs[0].stammdaten = vec![StammdatenLieferung {
+                art: "einheit_typ".into(),
+                schluessel: "1".into(),
+                stand: 1,
+                geloescht: false,
+                daten,
+                geheimnis: None,
+                ursprung: None,
+            }];
+            a
+        };
+        assert!(check_antwort(&mit(Some(serde_json::json!(5)))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!("x")))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!([1])))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!({})))).is_ok());
+        assert!(check_antwort(&mit(None)).is_ok());
     }
 }

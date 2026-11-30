@@ -462,6 +462,10 @@ pub async fn aendern(
     })?;
     if let Some((einsatz_id, etb_id)) = etb {
         state.live.publiziere(einsatz_id, etb_id);
+        // Seine offenen Vorschläge sind damit verfallen (LLH-2180).
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::MeldungVorschlag);
     }
     if vorher != nachher {
         admin_audit::schreibe(
@@ -590,6 +594,10 @@ pub async fn widerrufen(
     })?;
     if let Some((einsatz_id, etb_id)) = etb {
         state.live.publiziere(einsatz_id, etb_id);
+        // Seine offenen Vorschläge sind damit verfallen (LLH-2180).
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::MeldungVorschlag);
     }
     if wirkung {
         admin_audit::schreibe(

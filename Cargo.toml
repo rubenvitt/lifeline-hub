@@ -207,6 +207,11 @@ matrix-sdk = { version = "=0.20.0", default-features = false, features = ["e2e-e
 matrix-sdk-crypto = { version = "=0.20.0", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
 
+[target.'cfg(unix)'.dependencies]
+# Nur für `umask` beim Start (LLH-2189, `src/owner_only.rs`): sicher aufrufbar, ohne `unsafe`
+# um `libc::umask`; dieselbe Hauptversion zieht `tempfile` ohnehin.
+rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
+
 [dev-dependencies]
 # "danger-credential-internals" schaltet `From<Credential> for Passkey` frei, damit Tests aus
 # einer synthetischen `Credential` einen ECHTEN `Passkey` bauen, ohne Authenticator-Zeremonie.

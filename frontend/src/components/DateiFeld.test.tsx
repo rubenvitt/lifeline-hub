@@ -40,6 +40,27 @@ describe('DateiFeld (LFH-21)', () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 
+  it('weist einen Dateinamen über 255 Zeichen vor dem Absenden ab (LLH-2188)', async () => {
+    const onFinish = vi.fn();
+    const { container } = renderMitProviders(<Formular onFinish={onFinish} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await userEvent.upload(input, new File(['x'], `${'a'.repeat(252)}.jpg`));
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    expect(
+      await screen.findByText('Dateiname darf höchstens 255 Zeichen lang sein'),
+    ).toBeInTheDocument();
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  it('lässt 255 Zeichen mit Umlauten durch (gezählt wie der Server)', async () => {
+    const onFinish = vi.fn();
+    const { container } = renderMitProviders(<Formular onFinish={onFinish} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await userEvent.upload(input, new File(['x'], `${'ü'.repeat(251)}.jpg`));
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+  });
+
   it('lässt genau 25 MiB durch (der Server prüft mit „>“)', async () => {
     const onFinish = vi.fn();
     const { container } = renderMitProviders(<Formular onFinish={onFinish} />);

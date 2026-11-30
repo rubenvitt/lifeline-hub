@@ -2812,6 +2812,7 @@ mod finalisierung_tests {
             ausgang_wecker: Default::default(),
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
+            speicher: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();
 

@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, type InputRef, type RefSelectProps } from 'ant
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { DOKUMENT_ACCEPT } from '../api/dokumente';
-import { UPLOAD_MAX_GROESSE } from '../api/upload';
+import { DATEINAME_ZU_LANG, istDateinameZuLang, UPLOAD_MAX_GROESSE } from '../api/upload';
 import { ApiError, AusgangUnbekannt, fehlerText, type UploadFortschritt } from '../api/client';
 import { ETB_ANHAENGE_MAX, ladeEtbAnhangHoch, type NeuerEintrag } from '../api/etb';
 import { formatGroesse } from '../karten/formatGroesse';
@@ -838,14 +838,17 @@ export default function Schnellerfassung({
   }
 
   /**
-   * Dateiwahl: über 25 MiB, über der Höchstzahl und doppelt Gewähltes wird schon hier
+   * Dateiwahl: Name über 255 Zeichen, über 25 MiB, über der Höchstzahl und doppelt Gewähltes wird schon hier
    * abgewiesen, jeweils mit Grund — nicht erst nach dem Upload.
    */
   function dateienGewaehlt(liste: FileList | null) {
     const neu = [...dateien];
     const gruende: string[] = [];
     for (const d of Array.from(liste ?? [])) {
-      if (d.size > UPLOAD_MAX_GROESSE) gruende.push(`${d.name} ${ANHANG_ZU_GROSS}`);
+      if (istDateinameZuLang(d.name))
+        // Der Name selbst ist das Problem: gekürzt, sonst sprengt er die Zeile.
+        gruende.push(`${[...d.name].slice(0, 40).join('')}…: ${DATEINAME_ZU_LANG}`);
+      else if (d.size > UPLOAD_MAX_GROESSE) gruende.push(`${d.name} ${ANHANG_ZU_GROSS}`);
       else if (neu.some((x) => gleicheDatei(x, d))) gruende.push(`${d.name} ist schon gewählt`);
       else if (neu.length >= ETB_ANHAENGE_MAX)
         gruende.push(`${d.name}: höchstens ${ETB_ANHAENGE_MAX} Anhänge je Eintrag`);
