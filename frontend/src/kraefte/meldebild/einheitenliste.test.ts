@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RasterZeile } from '../meldebildRaster';
+import { testZeile } from './testZeile';
 import type { Hinweis } from './hinweise';
 import {
   fahrzeugChips,
@@ -11,34 +12,7 @@ import {
   type SichtQuellen,
 } from './einheitenliste';
 
-function zeile(teil: Partial<RasterZeile> & Pick<RasterZeile, 'key' | 'art'>): RasterZeile {
-  return {
-    einheitId: null,
-    bezeichnung: teil.key,
-    zusatz: null,
-    abgestelltAus: null,
-    funkrufname: null,
-    abschnitt: null,
-    staerke: null,
-    verteilung: null,
-    status: null,
-    einheitStatus: null,
-    handStatus: false,
-    seit: null,
-    auftrag: null,
-    tz: null,
-    mittelId: null,
-    fahrzeugTz: null,
-    besatzung: null,
-    person: null,
-    gruppe: null,
-    materialAusfall: 0,
-    isNichtUebernommen: false,
-    kategorie: null,
-    ausfall: false,
-    ...teil,
-  };
-}
+const zeile = testZeile;
 
 const fahrzeug = (id: number, kategorie: RasterZeile['kategorie'] = 'gebunden') =>
   zeile({
@@ -53,7 +27,12 @@ const einheit = (id: number, kinder: RasterZeile[] = [], teil: Partial<RasterZei
   zeile({ key: `eh-${id}`, art: 'einheit', einheitId: id, children: kinder, ...teil });
 const ohneEinheit = zeile({ key: 'eh-ohne', art: 'einheit', children: [fahrzeug(9)] });
 
-const hinweis: Hinweis = { art: 'rueckmeldung_keine', rolle: 'alarm', text: 'Keine Rückmeldung', mittelKey: null };
+const hinweis: Hinweis = {
+  art: 'rueckmeldung_keine',
+  rolle: 'alarm',
+  text: 'Keine Rückmeldung',
+  mittelKey: null,
+};
 
 describe('funkrufKurz', () => {
   it('das letzte Wort', () => {
@@ -97,14 +76,24 @@ describe('fahrzeugChips', () => {
   });
 
   it('ab fünf Fahrzeugen vier Chips und der Rest als Zahl', () => {
-    const z = einheit(1, [1, 2, 3, 4, 5, 6].map((i) => fahrzeug(i)));
+    const z = einheit(
+      1,
+      [1, 2, 3, 4, 5, 6].map((i) => fahrzeug(i)),
+    );
     const { chips, mehr } = fahrzeugChips(z);
     expect(chips).toHaveLength(4);
     expect(mehr).toBe(2);
   });
 
   it('genau vier: alle', () => {
-    expect(fahrzeugChips(einheit(1, [1, 2, 3, 4].map((i) => fahrzeug(i)))).mehr).toBe(0);
+    expect(
+      fahrzeugChips(
+        einheit(
+          1,
+          [1, 2, 3, 4].map((i) => fahrzeug(i)),
+        ),
+      ).mehr,
+    ).toBe(0);
   });
 });
 

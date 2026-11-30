@@ -342,7 +342,10 @@ describe('Kategorie und Ausfall der Mittelzeilen (LLH-2241)', () => {
       }),
     );
     const zeilen = alleZeilen(raster);
-    expect(zeilen.find((z) => z.key === 'ef-1')).toMatchObject({ kategorie: 'gebunden', ausfall: false });
+    expect(zeilen.find((z) => z.key === 'ef-1')).toMatchObject({
+      kategorie: 'gebunden',
+      ausfall: false,
+    });
     expect(zeilen.find((z) => z.key === 'ef-2')).toMatchObject({
       kategorie: 'nicht_verfuegbar',
       ausfall: true,

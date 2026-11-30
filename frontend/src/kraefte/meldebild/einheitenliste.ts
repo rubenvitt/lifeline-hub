@@ -42,16 +42,14 @@ function eigeneFahrzeuge(z: RasterZeile): RasterZeile[] {
 }
 
 export function fahrzeugChips(z: RasterZeile): { chips: FahrzeugChip[]; mehr: number } {
-  const alle = eigeneFahrzeuge(z).map(
-    (f): FahrzeugChip => ({
-      key: f.key,
-      kurz: funkrufKurz(f.bezeichnung),
-      name: f.bezeichnung,
-      code: f.status?.code ?? null,
-      wort: f.status?.wort ?? 'ohne Status',
-      ton: f.status?.ton ?? 'neutral',
-    }),
-  );
+  const alle = eigeneFahrzeuge(z).map((f): FahrzeugChip => ({
+    key: f.key,
+    kurz: funkrufKurz(f.bezeichnung),
+    name: f.bezeichnung,
+    code: f.status?.code ?? null,
+    wort: f.status?.wort ?? 'ohne Status',
+    ton: f.status?.ton ?? 'neutral',
+  }));
   if (alle.length <= CHIPS_SICHTBAR) return { chips: alle, mehr: 0 };
   return { chips: alle.slice(0, CHIPS_SICHTBAR), mehr: alle.length - CHIPS_SICHTBAR };
 }
@@ -59,7 +57,12 @@ export function fahrzeugChips(z: RasterZeile): { chips: FahrzeugChip[]; mehr: nu
 /** Die Sichten der Werkzeugzeile (D4). */
 export type MeldebildSicht = 'alle' | 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
 
-export const SICHTEN: readonly MeldebildSicht[] = ['alle', 'aufmerksamkeit', 'ohne-auftrag', 'frei'];
+export const SICHTEN: readonly MeldebildSicht[] = [
+  'alle',
+  'aufmerksamkeit',
+  'ohne-auftrag',
+  'frei',
+];
 
 /** Frei: der Einheitenstatus ist „verfügbar“ oder eines ihrer EIGENEN Fahrzeuge ist es. */
 export function istFrei(z: RasterZeile): boolean {

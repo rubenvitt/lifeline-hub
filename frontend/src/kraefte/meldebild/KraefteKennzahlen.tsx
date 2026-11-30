@@ -129,7 +129,11 @@ export default function KraefteKennzahlen({
         )}
       </Kennzahlenband>
       {fehler && (
-        <Button type="link" onClick={onNeuladen} style={{ paddingInline: 0, marginTop: token.marginXS }}>
+        <Button
+          type="link"
+          onClick={onNeuladen}
+          style={{ paddingInline: 0, marginTop: token.marginXS }}
+        >
           {PANEEL_NEULADEN}
         </Button>
       )}

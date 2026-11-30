@@ -1,36 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RasterZeile } from '../meldebildRaster';
+import { testZeile } from './testZeile';
 import type { RueckmeldungAnzeige } from '../meldebildRaster';
 import { alleHinweise, hinweiseDerEinheit } from './hinweise';
 
-function zeile(teil: Partial<RasterZeile> & Pick<RasterZeile, 'key' | 'art'>): RasterZeile {
-  return {
-    einheitId: null,
-    bezeichnung: teil.key,
-    zusatz: null,
-    abgestelltAus: null,
-    funkrufname: null,
-    abschnitt: null,
-    staerke: null,
-    verteilung: null,
-    status: null,
-    einheitStatus: null,
-    handStatus: false,
-    seit: null,
-    auftrag: null,
-    tz: null,
-    mittelId: null,
-    fahrzeugTz: null,
-    besatzung: null,
-    person: null,
-    gruppe: null,
-    materialAusfall: 0,
-    isNichtUebernommen: false,
-    kategorie: null,
-    ausfall: false,
-    ...teil,
-  };
-}
+const zeile = testZeile;
 
 const ktw = zeile({
   key: 'ef-2',
@@ -81,8 +55,18 @@ describe('hinweiseDerEinheit', () => {
       children: [{ ...lena, key: 'ep-8', bezeichnung: 'Clara Muster' }],
     });
     expect(hinweiseDerEinheit(einheit(1, [fz, ofz]), null)).toEqual([
-      { art: 'ausfall_person', rolle: 'alarm', text: 'Lena Beispiel ausgefallen', mittelKey: 'ep-7' },
-      { art: 'ausfall_person', rolle: 'alarm', text: 'Clara Muster ausgefallen', mittelKey: 'ep-8' },
+      {
+        art: 'ausfall_person',
+        rolle: 'alarm',
+        text: 'Lena Beispiel ausgefallen',
+        mittelKey: 'ep-7',
+      },
+      {
+        art: 'ausfall_person',
+        rolle: 'alarm',
+        text: 'Clara Muster ausgefallen',
+        mittelKey: 'ep-8',
+      },
     ]);
   });
 
@@ -155,13 +139,28 @@ describe('alleHinweise', () => {
     const raster = [einheit(1, [gesund, einheit(2, [ktw], 'Sanitätsgruppe UHS')], 'Zug')];
     const r = new Map([['eh-1', ueberfaellig]]);
     expect(alleHinweise(raster, r)).toEqual([
-      expect.objectContaining({ einheitId: 1, einheitKey: 'eh-1', einheit: 'Zug', art: 'rueckmeldung_ueberfaellig' }),
-      expect.objectContaining({ einheitId: 2, einheitKey: 'eh-2', einheit: 'Sanitätsgruppe UHS', art: 'ausfall_fahrzeug' }),
+      expect.objectContaining({
+        einheitId: 1,
+        einheitKey: 'eh-1',
+        einheit: 'Zug',
+        art: 'rueckmeldung_ueberfaellig',
+      }),
+      expect.objectContaining({
+        einheitId: 2,
+        einheitKey: 'eh-2',
+        einheit: 'Sanitätsgruppe UHS',
+        art: 'ausfall_fahrzeug',
+      }),
     ]);
   });
 
   it('„Ohne Einheit“ trägt keine Hinweise', () => {
-    const ohne = zeile({ key: 'eh-ohne', art: 'einheit', bezeichnung: 'Ohne Einheit', children: [ktw] });
+    const ohne = zeile({
+      key: 'eh-ohne',
+      art: 'einheit',
+      bezeichnung: 'Ohne Einheit',
+      children: [ktw],
+    });
     expect(alleHinweise([ohne], new Map())).toEqual([]);
   });
 });

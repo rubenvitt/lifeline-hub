@@ -1,0 +1,377 @@
+import { Button, Drawer } from 'antd';
+import type { Dayjs } from 'dayjs';
+import { useEffect, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
+import { staerkeText } from '../../anzeige/staerke';
+import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { HERVORGEHOBEN } from '../../components/Datensicht';
+import {
+  Augenbraue,
+  Datenfeld,
+  Datenraster,
+  Status,
+  schriftStil,
+  useRollen,
+} from '../../components/instrument';
+import { statusFlaeche } from '../../components/instrument/statusFlaeche';
+import { ZeilenFehler } from '../../components/SpeicherHinweis';
+import type { ZeilenGrund } from '../../components/useZeilenFehler';
+import { useViewport } from '../../components/useViewport';
+import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
+import { MELDEWEG_WORT } from '../../meldungen/rueckmeldung';
+import { einheitDetailPfad } from '../../routing/deeplinks';
+import type { SchichtplanGrenzwerte } from '../../api/types';
+import DauerMitEinstufung from '../DauerMitEinstufung';
+import EinheitZeichen from '../EinheitZeichen';
+import KraeftebaumZelle, { type SprungGesperrt } from '../KraeftebaumZelle';
+import { besatzungText } from '../kraeftebaumKern';
+import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
+import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
+import { rueckmeldungText } from './einheitenSpalten';
+import type { Hinweis } from './hinweise';
+import { lagewort } from './lagewort';
+
+/**
+ * Seitenblick einer Einheit (LLH-2241, design.md D6): die ganze Einheit auf einen Blick, rechts
+ * als Drawer, am Handy als Vollbild. Nur ansehen (`frontend/AGENTS.md`, „Nur ansehen: Drawer“);
+ * einzige Bedienung ist der Handstatus einer Einheit ohne Fahrzeug, wie bisher in der Zeile.
+ * Der Fahrzeugstatus steht hier nur zum Lesen, gesetzt wird er in Fahrzeugen und im FMS-Tableau.
+ *
+ * Datenquelle ist die Einheitenzeile des UNGEFILTERTEN Rasters: auch wenn die Suche nur eine
+ * Person trifft, steht hier die ganze Einheit, und `markiert` hebt den Treffer hervor.
+ */
+export interface ImEinsatzEintrag {
+  dauer: LaufendeDauer;
+  einstufung: Einstufung | null;
+}
+
+interface EinheitSeitenblickProps {
+  einsatzId: number;
+  /** Die Einheitenzeile aus `rasterVoll`; `null` schließt. */
+  zeile: RasterZeile | null;
+  rueckmeldung: RueckmeldungAnzeige | null;
+  imEinsatz: ImEinsatzEintrag | null;
+  grenzwerte?: SchichtplanGrenzwerte;
+  hinweise: readonly Hinweis[];
+  /** Schlüssel einer Mittelzeile, die hervorgehoben und in den Blick gerollt wird. */
+  markiert: string | null;
+  jetzt: Dayjs;
+  /** Auslöser für den Handstatus; `null` ohne Schreibrecht. */
+  handStatus: ((z: RasterZeile) => ReactNode) | null;
+  handFehler: ZeilenGrund | null;
+  sprungGesperrt: SprungGesperrt;
+  onEinheit: (einheitId: number) => void;
+  onSchliessen: () => void;
+}
+
+export const SEITENBLICK_BREITE = 480;
+
+function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
+  const { token } = useRollen();
+  return (
+    <section
+      aria-label={titel}
+      style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}
+    >
+      <Augenbraue als="h3" style={{ margin: 0 }}>
+        {titel}
+      </Augenbraue>
+      {children}
+    </section>
+  );
+}
+
+function MittelZeile({
+  zeile: z,
+  einsatzId,
+  gesperrt,
+  markiert,
+  einzug = 0,
+  nebentext,
+}: {
+  zeile: RasterZeile;
+  einsatzId: number;
+  gesperrt: SprungGesperrt;
+  markiert: string | null;
+  einzug?: number;
+  nebentext?: string | null;
+}) {
+  const { token, rollen } = useRollen();
+  return (
+    <div
+      data-lfh="seitenblick-mittel"
+      data-key={z.key}
+      className={z.key === markiert ? HERVORGEHOBEN : undefined}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: token.marginXS,
+        paddingBlock: token.paddingXXS,
+        paddingInlineStart: einzug,
+        borderBlockEnd: `1px solid ${rollen.linie}`,
+      }}
+    >
+      <span style={{ minWidth: 0 }}>
+        <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
+        {nebentext && (
+          <span style={{ display: 'block', ...schriftStil('textKlein'), color: rollen.gedaempft }}>
+            {nebentext}
+          </span>
+        )}
+      </span>
+      {z.status && (
+        <Status
+          groesse="klein"
+          ton={z.status.ton}
+          code={z.status.code ?? undefined}
+          wort={z.status.wort}
+          trenner
+        />
+      )}
+    </div>
+  );
+}
+
+export default function EinheitSeitenblick({
+  einsatzId,
+  zeile: z,
+  rueckmeldung,
+  imEinsatz,
+  grenzwerte,
+  hinweise,
+  markiert,
+  jetzt,
+  handStatus,
+  handFehler,
+  sprungGesperrt,
+  onEinheit,
+  onSchliessen,
+}: EinheitSeitenblickProps) {
+  const { token, rollen } = useRollen();
+  const { istSchmal } = useViewport();
+  const navigate = useNavigate();
+  const { konventionen } = useAnzeigeKonventionen();
+  const zeit = (utc: string) => zeitKurz(utc, konventionen);
+
+  useEffect(() => {
+    if (!z || !markiert) return;
+    // Nach dem Öffnen des Drawers: erst dann steht die Zeile im DOM.
+    const t = window.setTimeout(() => {
+      document
+        .querySelector(`[data-lfh="seitenblick-mittel"][data-key="${markiert}"]`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [z, markiert]);
+
+  const kinder = z?.children ?? [];
+  const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
+  const ohneFahrzeug = kinder.flatMap((k) =>
+    k.art === 'person' ? [k] : k.art === 'ohne-fahrzeug' ? (k.children ?? []) : [],
+  );
+  const material = kinder
+    .filter((k) => k.art === 'material-gruppe')
+    .flatMap((k) => k.children ?? []);
+  const untereinheiten = kinder.filter((k) => k.art === 'einheit' && k.einheitId != null);
+  const einheitenGesperrt = sprungGesperrt('einheiten');
+  const l = z ? lagewort(z.einheitStatus) : null;
+  const letzte = rueckmeldung?.letzte ?? null;
+
+  return (
+    <Drawer
+      open={z != null}
+      onClose={onSchliessen}
+      size={istSchmal ? '100%' : SEITENBLICK_BREITE}
+      title={z?.bezeichnung}
+      destroyOnHidden
+      extra={
+        z?.einheitId != null && (
+          <Button
+            type="link"
+            disabled={einheitenGesperrt}
+            title={einheitenGesperrt ? KEINE_BERECHTIGUNG : undefined}
+            onClick={() => navigate(einheitDetailPfad(einsatzId, z.einheitId!))}
+          >
+            In Einheiten öffnen
+          </Button>
+        )
+      }
+    >
+      {z && l && (
+        <div
+          data-lfh="einheit-seitenblick"
+          style={{ display: 'flex', flexDirection: 'column', gap: token.marginLG }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: token.marginSM }}>
+            <EinheitZeichen tz={z.tz} />
+            <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
+              {[z.zusatz, z.abschnitt, z.abgestelltAus ? `aus ${z.abgestelltAus}` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+
+          <Datenraster spalten={2} beschriftung={`Lage ${z.bezeichnung}`}>
+            <Datenfeld label="Lage">
+              {l.wort}
+              {l.zusatz && (
+                <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
+                  {', '}
+                  {l.zusatz}
+                </span>
+              )}
+            </Datenfeld>
+            <Datenfeld label="Auftrag">
+              {z.auftrag
+                ? [z.auftrag.nr != null ? `Nr. ${z.auftrag.nr}` : null, z.auftrag.text]
+                    .filter(Boolean)
+                    .join(' ')
+                : 'kein Auftrag'}
+            </Datenfeld>
+            <Datenfeld
+              label={
+                <>
+                  Kräfte (<StaerkeSchreibweise />)
+                </>
+              }
+              mono
+            >
+              {z.staerke ? staerkeText(z.staerke) : '—'}
+            </Datenfeld>
+            <Datenfeld label="Rückmeldung">
+              {rueckmeldung ? (
+                <span
+                  style={{
+                    color: rueckmeldung.zustand !== 'aktuell' ? rollen.alarmText : undefined,
+                  }}
+                >
+                  {rueckmeldungText(rueckmeldung, jetzt)}
+                  {letzte && `, ${zeit(letzte.ereigniszeit)} · ${MELDEWEG_WORT[letzte.meldeweg]}`}
+                </span>
+              ) : (
+                '—'
+              )}
+            </Datenfeld>
+            {imEinsatz && (
+              <Datenfeld label="Im Einsatz">
+                <DauerMitEinstufung
+                  lfh="im-einsatz"
+                  minuten={imEinsatz.dauer.minuten}
+                  einstufung={imEinsatz.einstufung}
+                  grenzwerte={grenzwerte}
+                  zeit={zeit}
+                  zusatz={ankerText(imEinsatz.dauer.anker, zeit(imEinsatz.dauer.beginnAt))}
+                />
+              </Datenfeld>
+            )}
+            {z.handStatus && handStatus && (
+              <Datenfeld label="Status">
+                {handStatus(z)}
+                {handFehler && (
+                  <ZeilenFehler fehler={handFehler.fehler} fallback={handFehler.fallback} />
+                )}
+              </Datenfeld>
+            )}
+          </Datenraster>
+
+          {hinweise.length > 0 && (
+            <Abschnitt titel="Hinweise">
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {hinweise.map((h) => (
+                  <li
+                    key={`${h.art}-${h.mittelKey ?? ''}`}
+                    data-lfh="seitenblick-hinweis"
+                    data-ton={h.rolle}
+                    style={{
+                      color: statusFlaeche(rollen, h.rolle).text,
+                      boxShadow: `inset 3px 0 0 ${statusFlaeche(rollen, h.rolle).kante}`,
+                      paddingInlineStart: token.paddingSM,
+                      paddingBlock: token.paddingXXS,
+                    }}
+                  >
+                    {h.text}
+                  </li>
+                ))}
+              </ul>
+            </Abschnitt>
+          )}
+
+          {fahrzeuge.length > 0 && (
+            <Abschnitt titel={`Fahrzeuge · ${fahrzeuge.length}`}>
+              {fahrzeuge.map((f) => (
+                <div key={f.key}>
+                  <MittelZeile
+                    zeile={f}
+                    einsatzId={einsatzId}
+                    gesperrt={sprungGesperrt}
+                    markiert={markiert}
+                    nebentext={f.besatzung ? besatzungText(f.besatzung) : null}
+                  />
+                  {(f.children ?? [])
+                    .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))
+                    .map((k) => (
+                      <MittelZeile
+                        key={k.key}
+                        zeile={k}
+                        einsatzId={einsatzId}
+                        gesperrt={sprungGesperrt}
+                        markiert={markiert}
+                        einzug={token.paddingLG}
+                      />
+                    ))}
+                </div>
+              ))}
+            </Abschnitt>
+          )}
+
+          {ohneFahrzeug.length > 0 && (
+            <Abschnitt titel={`Ohne Fahrzeug · ${ohneFahrzeug.length}`}>
+              {ohneFahrzeug.map((p) => (
+                <MittelZeile
+                  key={p.key}
+                  zeile={p}
+                  einsatzId={einsatzId}
+                  gesperrt={sprungGesperrt}
+                  markiert={markiert}
+                />
+              ))}
+            </Abschnitt>
+          )}
+
+          {material.length > 0 && (
+            <Abschnitt titel={`Material · ${material.length}`}>
+              {material.map((m) => (
+                <MittelZeile
+                  key={m.key}
+                  zeile={m}
+                  einsatzId={einsatzId}
+                  gesperrt={sprungGesperrt}
+                  markiert={markiert}
+                />
+              ))}
+            </Abschnitt>
+          )}
+
+          {untereinheiten.length > 0 && (
+            <Abschnitt titel={`Untereinheiten · ${untereinheiten.length}`}>
+              {untereinheiten.map((u) => (
+                <Button
+                  key={u.key}
+                  type="link"
+                  style={{ justifyContent: 'flex-start', paddingInline: 0 }}
+                  onClick={() => onEinheit(u.einheitId!)}
+                >
+                  {u.bezeichnung}
+                </Button>
+              ))}
+            </Abschnitt>
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+}
