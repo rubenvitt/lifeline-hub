@@ -218,9 +218,34 @@ pub async fn upload_konto(
             .insert(header::RETRY_AFTER, HeaderValue::from(RETRY_AFTER_SEKUNDEN));
         return antwort;
     };
+    let einsatz_id = einsatz_im_pfad(&mut parts).await;
     let antwort = next.run(Request::from_parts(parts, body)).await;
     drop(platz);
+    // Speicherhinweis je Einsatz (LLH-2188) nur, wenn wirklich etwas dazukam. Abgewartet, nicht
+    // abgezweigt: die Antwort ist klein, und Tests sehen den Hinweis deterministisch.
+    if antwort.status().is_success() {
+        if let Some(einsatz_id) = einsatz_id {
+            crate::speicher::hinweis_pruefen(&waechter.app, einsatz_id).await;
+        }
+    }
     antwort
+}
+
+/// Kennung des Einsatzes einer Route unter `/api/incidents/{id}/…`; sonst `None` (Archiv
+/// einspielen hat keinen Einsatz im Pfad).
+async fn einsatz_im_pfad(parts: &mut axum::http::request::Parts) -> Option<i64> {
+    use axum::extract::{FromRequestParts, MatchedPath, Path};
+    let unter_einsatz = parts
+        .extensions
+        .get::<MatchedPath>()
+        .is_some_and(|p| p.as_str().starts_with("/api/incidents/{id}/"));
+    if !unter_einsatz {
+        return None;
+    }
+    let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, &())
+        .await
+        .ok()?;
+    params.get("id")?.parse().ok()
 }
 
 /// Middleware der Upload-Routen: holt einen Platz ohne zu warten und versieht den Request-Body

@@ -1886,6 +1886,7 @@ fn benachrichtigung_wire() {
         Vermisstenmeldung => "vermisstenmeldung",
         WiederVerfuegbar => "wieder_verfuegbar",
         ChatErwaehnung => "chat_erwaehnung",
+        SpeicherKontingent => "speicher_kontingent",
         EinsatzAufnahme => "einsatz_aufnahme",
         EinsatzNeu => "einsatz_neu",
         Unwetter => "unwetter",

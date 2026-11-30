@@ -9,6 +9,7 @@
 
 use crate::error::AppError;
 use axum::http::{header, HeaderMap};
+use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
 
 const MIB: u64 = 1024 * 1024;
@@ -109,6 +110,67 @@ pub fn pruefe_platz(grenzen: &Speichergrenzen, benoetigt: u64) -> Result<(), App
             grenzen.mindestplatz / MIB
         )));
     }
+    Ok(())
+}
+
+/// Bytes aller Dateien eines Einsatzes (LLH-2188): Anhänge, Kartenhintergründe, UHS-Pläne und
+/// die GeoJSON-Bytes der Fremdebenen (aktuelle Daten und Stände). Eine neue Tabelle mit
+/// Datei-Bytes eines Einsatzes gehört hierher (`src/AGENTS.md`, „Upload-Grenzen“).
+pub async fn einsatz_belegt(pool: &SqlitePool, einsatz_id: i64) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT \
+            (SELECT COALESCE(SUM(groesse), 0) FROM anhang WHERE einsatz_id = ?1) \
+          + (SELECT COALESCE(SUM(groesse), 0) FROM karte_hintergrundbild WHERE einsatz_id = ?1) \
+          + (SELECT COALESCE(SUM(groesse), 0) FROM uhs_plan WHERE einsatz_id = ?1) \
+          + (SELECT COALESCE(SUM(length(d.geojson)), 0) FROM karte_fremdebene_daten d \
+               JOIN karte_fremdebene e ON e.id = d.ebene_id WHERE e.einsatz_id = ?1) \
+          + (SELECT COALESCE(SUM(length(geojson)), 0) FROM karte_fremdebene_stand \
+               WHERE einsatz_id = ?1)",
+    )
+    .bind(einsatz_id)
+    .fetch_one(pool)
+    .await
+}
+
+/// Nach einem erfolgreichen Upload (LLH-2188): liegen die Dateien des Einsatzes auf oder über
+/// der Hinweisgrenze und gibt es noch keinen Hinweis `speicher_kontingent` am Einsatz, bekommt
+/// die Einsatzleitung einen. Ohne Auslöser, damit auch eine hochladende Einsatzleitung ihn
+/// sieht. Hinweise räumt `benachrichtigung::repo::aufraeumen` nach 24 h; liegt der Einsatz dann
+/// noch darüber, kommt er beim nächsten Upload erneut (gewollt, Entwurf Abschnitt 6). Fehler
+/// gehen ins Log und ändern die Antwort des Uploads nicht.
+pub async fn hinweis_pruefen(state: &crate::app::AppState, einsatz_id: i64) {
+    if let Err(fehler) = hinweis_pruefen_mit_fehler(state, einsatz_id).await {
+        tracing::warn!(einsatz_id, %fehler, "Speicherhinweis nicht geprüft");
+    }
+}
+
+async fn hinweis_pruefen_mit_fehler(
+    state: &crate::app::AppState,
+    einsatz_id: i64,
+) -> Result<(), sqlx::Error> {
+    use crate::benachrichtigung::{
+        self, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
+    if einsatz_belegt(&state.pool, einsatz_id).await? < state.speicher.einsatz_hinweis_ab as i64 {
+        return Ok(());
+    }
+    let schon: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM benachrichtigung WHERE einsatz_id = ? AND art = ?)",
+    )
+    .bind(einsatz_id)
+    .bind(BenachrichtigungArt::SpeicherKontingent.as_str())
+    .fetch_one(&state.pool)
+    .await?;
+    if schon {
+        return Ok(());
+    }
+    let anlass = Anlass::neu(
+        einsatz_id,
+        BenachrichtigungArt::SpeicherKontingent,
+        Bezug::neu(BenachrichtigungBezugTyp::Einsatz, einsatz_id),
+    )
+    .an(Adressat::Einsatzleitung);
+    benachrichtigung::melden(&state.pool, &state.live, anlass).await;
     Ok(())
 }
 

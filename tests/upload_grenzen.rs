@@ -498,3 +498,182 @@ async fn mit_genug_platz_wird_gespeichert() {
     assert_eq!(status, StatusCode::CREATED, "{text}");
     assert_eq!(anhang_anzahl(&pool).await, 1);
 }
+
+// ---------- Speicherhinweis je Einsatz (DATEI-07) ----------
+
+async fn uhs_mit_plan(app: &axum::Router, cookie: &str, einsatz: i64) {
+    let (s, uhs) = common::anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/uhs"),
+        cookie,
+        Some(r#"{"typ":"behandlungsplatz","bezeichnung":"UHS Bühne"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{uhs}");
+    let uhs = uhs["id"].as_i64().unwrap();
+    let (s, v) = common::plan_hochladen(
+        app,
+        einsatz,
+        uhs,
+        cookie,
+        "plan.png",
+        &common::png_bytes(80, 60),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Eine Fremdebene mit Daten und Stand, direkt in der Datenbank (der Abruf braucht ein Ziel).
+async fn fremdebene_anlegen(pool: &sqlx::SqlitePool, einsatz: i64, geojson: &[u8]) {
+    let ebene: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_fremdebene \
+            (einsatz_id, name, quelle, farbe, angelegt_von, erstellt_at, geaendert_at) \
+         VALUES (?, 'Ebene', 'datei', '#ff0000', \
+            (SELECT id FROM benutzer WHERE benutzername = 'admin'), \
+            '2026-11-30T12:00:00Z', '2026-11-30T12:00:00Z') RETURNING id",
+    )
+    .bind(einsatz)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO karte_fremdebene_daten (ebene_id, geojson, sha256, objekte, verworfen) \
+         VALUES (?, ?, 'abc', 1, 0)",
+    )
+    .bind(ebene)
+    .bind(geojson)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO karte_fremdebene_stand (einsatz_id, sha256, geojson, objekte, verworfen) \
+         VALUES (?, 'abc', ?, 1, 0)",
+    )
+    .bind(einsatz)
+    .bind(geojson)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Gezählt werden alle Tabellen mit Datei-Bytes des Einsatzes, nichts eines anderen Einsatzes.
+#[tokio::test]
+async fn einsatz_belegt_zaehlt_alle_datei_tabellen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let anderer = einsatz_anlegen(&app, &admin).await;
+
+    let (s, t) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        "foto.jpg",
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    let (s, v) = kartenbild_hochladen(&app, &admin, einsatz, "plan.png", ECKEN_NORMAL, None).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    uhs_mit_plan(&app, &admin, einsatz).await;
+    let geojson = br#"{"type":"FeatureCollection","features":[]}"#;
+    fremdebene_anlegen(&pool, einsatz, geojson).await;
+    // Eine Datei eines anderen Einsatzes zählt nicht mit.
+    let (s, t) = hochladen(
+        &app,
+        &format!("/api/incidents/{anderer}/attachments"),
+        &admin,
+        "foto.jpg",
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+
+    let plan: i64 = sqlx::query_scalar("SELECT groesse FROM uhs_plan WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let erwartet =
+        MINI_JPEG.len() as i64 + v["groesse"].as_i64().unwrap() + plan + 2 * geojson.len() as i64;
+    assert_eq!(
+        lifeline_hub::speicher::einsatz_belegt(&pool, einsatz)
+            .await
+            .unwrap(),
+        erwartet
+    );
+}
+
+async fn speicherhinweise(pool: &sqlx::SqlitePool, benutzername: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM benachrichtigung WHERE art = 'speicher_kontingent' \
+         AND benutzer_id = (SELECT id FROM benutzer WHERE benutzername = ?)",
+    )
+    .bind(benutzername)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Über der Hinweisgrenze bekommt die Einsatzleitung genau einen Hinweis, auch wenn sie selbst
+/// hochlädt; eine Mitarbeit bekommt keinen, ein zweiter Upload keinen weiteren.
+#[tokio::test]
+async fn speicherhinweis_einmal_an_die_einsatzleitung() {
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher.einsatz_hinweis_ab = 1;
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let zweite = common::benutzer_anlegen(&app, &admin, "zweite", "keine").await;
+    common::rolle_setzen(&app, &admin, einsatz, zweite, "mitarbeit").await;
+    let uri = format!("/api/incidents/{einsatz}/attachments");
+    for _ in 0..2 {
+        let (s, t) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+        assert_eq!(s, StatusCode::CREATED, "{t}");
+    }
+    assert_eq!(speicherhinweise(&pool, "admin").await, 1);
+    assert_eq!(speicherhinweise(&pool, "zweite").await, 0);
+}
+
+#[tokio::test]
+async fn unter_der_hinweisgrenze_kein_hinweis() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, t) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        "foto.jpg",
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    assert_eq!(speicherhinweise(&pool, "admin").await, 0);
+}
+
+/// Ein abgelehnter Upload prüft die Grenze nicht: es kam nichts dazu.
+#[tokio::test]
+async fn ein_abgelehnter_upload_prueft_nicht() {
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher.einsatz_hinweis_ab = 1;
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    // Bestand über der Grenze, ohne Upload eingebracht.
+    fremdebene_anlegen(&pool, einsatz, b"{}").await;
+    let name = format!("{}.jpg", "a".repeat(252));
+    let (s, t) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        &name,
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{t}");
+    assert_eq!(speicherhinweise(&pool, "admin").await, 0);
+}
