@@ -358,7 +358,7 @@ async fn sichere_bruchstelle(
     if zeilen.is_empty() {
         return Ok(0);
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     let jetzt = crate::zeit::jetzt();
     for (art, schluessel, stand) in &zeilen {
         let daten = match schema.tabelle(art) {
@@ -541,7 +541,7 @@ async fn uebernimm_bruch_antwort(
             None => Vec::new(),
         }
     };
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     let mut uebrig: Vec<(String, String)> = Vec::new();
     {
         sqlx::query("INSERT OR IGNORE INTO spiegel_uebernahme (id) VALUES (1)")

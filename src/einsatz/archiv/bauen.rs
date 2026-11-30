@@ -355,16 +355,103 @@ pub async fn zwischendateien_aufraeumen(pool: &SqlitePool) {
 
 /// Ein Pool mit genau einer Verbindung auf einer Zwischendatei, die `Zwischendatei::anlegen` angelegt
 /// hat.
+///
+/// Jede Verbindung ist gehärtet (LLH-2186), denn die Datei kann aus einem Block stammen, den
+/// jemand anderes gebaut hat: `trusted_schema = OFF` (Views und Trigger der Datei rufen keine
+/// Funktionen mit Nebenwirkung), `cell_size_check = ON` (eine beschädigte Seite ist ein Fehler,
+/// kein Lesen daneben) und der Defensive-Modus (kein `writable_schema`, keine Schreibzugriffe
+/// am Schema vorbei).
 pub(super) async fn oeffnen(pfad: &Path, fremdschluessel: bool) -> Result<SqlitePool, AppError> {
+    oeffnen_mit(pfad, fremdschluessel, None).await
+}
+
+/// Wie [`oeffnen`], für eine Datei aus einem gelieferten Block: Jede Anweisung bricht ab, sobald
+/// die [`Frist`] verstrichen ist. Eine View oder ein Trigger der Datei, der nicht endet, hält so
+/// weder die Schreibsperre der Hauptdatenbank noch einen Thread auf Dauer (LLH-2186).
+pub(super) async fn oeffnen_fremd(pfad: &Path, frist: &Frist) -> Result<SqlitePool, AppError> {
+    oeffnen_mit(pfad, false, Some(frist.clone())).await
+}
+
+async fn oeffnen_mit(
+    pfad: &Path,
+    fremdschluessel: bool,
+    frist: Option<Frist>,
+) -> Result<SqlitePool, AppError> {
     let optionen = SqliteConnectOptions::new()
         .filename(pfad)
         .create_if_missing(false)
         .journal_mode(SqliteJournalMode::Delete)
-        .foreign_keys(fremdschluessel);
+        .foreign_keys(fremdschluessel)
+        .pragma("trusted_schema", "OFF")
+        .pragma("cell_size_check", "ON");
     Ok(SqlitePoolOptions::new()
         .max_connections(1)
+        .after_connect(move |conn, _| {
+            let frist = frist.clone();
+            Box::pin(async move {
+                let mut handle = conn.lock_handle().await?;
+                defensiv(&mut handle)?;
+                if let Some(frist) = frist {
+                    handle.set_progress_handler(FRIST_PRUEFEN_ALLE, move || !frist.abgelaufen());
+                }
+                Ok(())
+            })
+        })
         .connect_with(optionen)
         .await?)
+}
+
+/// Schaltet den Defensive-Modus der Verbindung ein (`SQLITE_DBCONFIG_DEFENSIVE`).
+fn defensiv(handle: &mut sqlx::sqlite::LockedSqliteHandle<'_>) -> Result<(), sqlx::Error> {
+    // SAFETY: `handle` hält die Verbindung gesperrt und den Zeiger gültig. Die Option erwartet
+    // nach dem Wert einen `int*` für die Rückmeldung oder NULL; NULL ist erlaubt.
+    let rc = unsafe {
+        libsqlite3_sys::sqlite3_db_config(
+            handle.as_raw_handle().as_ptr(),
+            libsqlite3_sys::SQLITE_DBCONFIG_DEFENSIVE,
+            1 as std::ffi::c_int,
+            std::ptr::null_mut::<std::ffi::c_int>(),
+        )
+    };
+    if rc == libsqlite3_sys::SQLITE_OK {
+        Ok(())
+    } else {
+        Err(sqlx::Error::Protocol(format!(
+            "Archivdatei: Defensive-Modus nicht einschaltbar ({rc})"
+        )))
+    }
+}
+
+/// Wie viele Schritte der SQLite-Maschine zwischen zwei Blicken auf die [`Frist`] liegen.
+const FRIST_PRUEFEN_ALLE: i32 = 10_000;
+
+/// Bis wann Anweisungen auf einer Archivdatei laufen dürfen (LLH-2186). Verschiebbar: das
+/// Einspielen gibt dem ganzen Block eine lange Frist und der Übernahme, die die Schreibsperre der
+/// Hauptdatenbank hält, eine kurze.
+#[derive(Clone, Debug)]
+pub struct Frist(std::sync::Arc<std::sync::Mutex<std::time::Instant>>);
+
+impl Frist {
+    /// Eine Frist, die in `dauer` endet.
+    pub fn ab_jetzt(dauer: std::time::Duration) -> Self {
+        Frist(std::sync::Arc::new(std::sync::Mutex::new(
+            std::time::Instant::now() + dauer,
+        )))
+    }
+
+    /// Setzt das Ende auf `bis`.
+    pub fn bis(&self, bis: std::time::Instant) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = bis;
+    }
+
+    /// Das gesetzte Ende.
+    pub fn ende(&self) -> std::time::Instant {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn abgelaufen(&self) -> bool {
+        std::time::Instant::now() >= self.ende()
+    }
 }
 
 /// Ein Wert beliebigen Typs aus einer Zeile.

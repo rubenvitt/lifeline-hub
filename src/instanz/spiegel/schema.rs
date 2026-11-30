@@ -6,6 +6,7 @@
 //! `jede_id_spalte_ist_eingeordnet` findet jede Spalte, die wie ein Verweis heißt und weder das
 //! eine noch das andere hat.
 
+pub use super::art::angefuehrt;
 use super::art::{self, Schluessel};
 use super::SpiegelKategorie;
 use crate::einsatz::schwaerzung_registry::Scoping;
@@ -250,16 +251,65 @@ impl Schema {
     }
 }
 
-static SCHEMA: tokio::sync::OnceCell<Schema> = tokio::sync::OnceCell::const_new();
+/// Was der Prozess einmal aus [`crate::db::referenz_pool`] liest.
+struct Referenz {
+    schema: Schema,
+    master: Vec<MasterEintrag>,
+}
 
-/// Die Beschreibung, beim ersten Aufruf aus dem Schema gelesen. Alle Datenbanken eines Prozesses
-/// haben dasselbe Schema (dieselben Migrationen).
-pub async fn schema(conn: &mut SqliteConnection) -> Result<&'static Schema, sqlx::Error> {
-    if let Some(s) = SCHEMA.get() {
-        return Ok(s);
+/// Ein Eintrag aus `sqlite_master`: Art, Name, Tabelle und SQL.
+type MasterEintrag = (String, String, String, Option<String>);
+
+static REFERENZ: tokio::sync::OnceCell<Referenz> = tokio::sync::OnceCell::const_new();
+
+async fn referenz() -> Result<&'static Referenz, sqlx::Error> {
+    REFERENZ
+        .get_or_try_init(|| async {
+            let pool = crate::db::referenz_pool().await?;
+            let mut conn = pool.acquire().await?;
+            let referenz = Referenz {
+                schema: lies_schema(&mut conn).await?,
+                master: lies_master(&mut conn).await?,
+            };
+            drop(conn);
+            pool.close().await;
+            Ok(referenz)
+        })
+        .await
+}
+
+/// Die Beschreibung, beim ersten Aufruf aus dem Schema der eingebetteten Migrationen gelesen
+/// ([`crate::db::referenz_pool`]), nie aus einer Verbindung des Aufrufers: Liefert die Datei
+/// eines Archivblocks oder ein Gegenüber das erste Schema, setzte die Übernahme dessen Namen in
+/// SQL gegen die Hauptdatenbank ein (LLH-2186).
+pub async fn schema() -> Result<&'static Schema, sqlx::Error> {
+    Ok(&referenz().await?.schema)
+}
+
+/// Ob das Schema der Datenbank an `conn` von dem dieser Version abweicht: dieselben Tabellen,
+/// Indizes, Views und Trigger mit demselben SQL, nichts dazu (LLH-2186). Liefert die erste
+/// Abweichung als Text.
+///
+/// Verglichen wird `sqlite_master` vollständig, auch Einträge mit `sqlite_`-Namen: eine Datei
+/// kann ihr Schema an SQLite vorbei schreiben, ein reservierter Name schützt also nichts.
+pub async fn abweichung(conn: &mut SqliteConnection) -> Result<Option<String>, sqlx::Error> {
+    let eigen = &referenz().await?.master;
+    let fremd = lies_master(conn).await?;
+    if let Some((art, name, ..)) = fremd.iter().find(|e| !eigen.contains(e)) {
+        return Ok(Some(format!(
+            "{art} {name} gibt es so in dieser Version nicht"
+        )));
     }
-    let s = lies_schema(conn).await?;
-    Ok(SCHEMA.get_or_init(|| async { s }).await)
+    if let Some((art, name, ..)) = eigen.iter().find(|e| !fremd.contains(e)) {
+        return Ok(Some(format!("{art} {name} fehlt")));
+    }
+    Ok(None)
+}
+
+async fn lies_master(conn: &mut SqliteConnection) -> Result<Vec<MasterEintrag>, sqlx::Error> {
+    sqlx::query_as("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name")
+        .fetch_all(conn)
+        .await
 }
 
 /// Ordnet einen Fremdschlüssel auf `ziel_tabelle` ein; `None` = unbekannt (Wächter).
@@ -309,6 +359,7 @@ async fn lies_schema(conn: &mut SqliteConnection) -> Result<Schema, sqlx::Error>
         let mut spalten = Vec::new();
         let mut blob = None;
         for (name, typ, notnull, vorgabe) in info {
+            art::pruefe_bezeichner(t, &name)?;
             if LOKALE_SPALTEN.contains(&(t, name.as_str())) {
                 continue;
             }
@@ -347,6 +398,64 @@ async fn lies_schema(conn: &mut SqliteConnection) -> Result<Schema, sqlx::Error>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// LLH-2186: Der Cache ist das Schema der Migrationen, Tabelle für Tabelle so, wie
+    /// `lies_schema` es aus einer migrierten Datenbank liest.
+    #[tokio::test]
+    async fn der_cache_ist_das_schema_der_migrationen() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        let gelesen = lies_schema(&mut conn).await.unwrap();
+        let cache = schema().await.unwrap();
+        assert_eq!(cache.tabellen.len(), gelesen.tabellen.len());
+        for (name, t) in &gelesen.tabellen {
+            let c = cache.tabelle(name).unwrap();
+            let namen = |t: &Tabelle| t.spalten.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+            assert_eq!(namen(c), namen(t), "{name}");
+            assert_eq!(c.blob, t.blob, "{name}");
+            assert_eq!(c.schluessel, t.schluessel, "{name}");
+        }
+        assert_eq!(abweichung(&mut conn).await.unwrap(), None);
+    }
+
+    /// LLH-2186: Eine Spalte, deren Name kein Bezeichner ist, macht das Schema unlesbar, statt
+    /// in SQL zu landen.
+    #[tokio::test]
+    async fn eine_spalte_mit_fremdem_namen_ist_ein_fehler() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(
+            "ALTER TABLE etb_eintrag RENAME COLUMN veranlassung TO \"veranlassung\"\" = 1, \"\"x\"",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        let fehler = lies_schema(&mut conn).await.unwrap_err().to_string();
+        assert!(fehler.contains("etb_eintrag"), "{fehler}");
+    }
+
+    /// LLH-2186: Jede Abweichung von `sqlite_master` zählt, auch eine View, ein Trigger oder ein
+    /// Objekt mit `sqlite_`-Namen.
+    #[tokio::test]
+    async fn jede_abweichung_im_schema_wird_erkannt() {
+        for (fall, sql) in [
+            ("View", "CREATE VIEW v AS SELECT 1"),
+            (
+                "Trigger",
+                "CREATE TRIGGER t AFTER INSERT ON einsatz_aenderung BEGIN SELECT 1; END",
+            ),
+            ("Index", "CREATE INDEX i ON etb_eintrag (inhalt)"),
+            ("fehlender Trigger", "DROP TRIGGER etb_eintrag_spiegellog_i"),
+        ] {
+            let pool = crate::db::test_pool().await;
+            let mut conn = pool.acquire().await.unwrap();
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+            assert!(abweichung(&mut conn).await.unwrap().is_some(), "{fall}");
+        }
+    }
 
     /// Jeder Fremdschlüssel einer gespiegelten Tabelle zeigt auf ein Ziel, das die Abbildung kennt
     /// (D5); sonst zeigte der Spiegel still auf eine falsche Zeile.

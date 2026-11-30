@@ -733,3 +733,94 @@ async fn ein_zu_grosser_block_ist_413() {
     assert!(zwischendateien(u.dir.path()).is_empty());
     assert_eq!(eingespielt(&u.pool).await, 0);
 }
+
+/// Zahl der Zeilen in Tabellen, die ein Einspielen ändern würde: Einsätze, Konten,
+/// Mitgliedschaften, ETB.
+async fn bestand(pool: &SqlitePool) -> Vec<i64> {
+    let mut zahlen = Vec::new();
+    for t in [
+        "einsatz",
+        "benutzer",
+        "einsatz_mitgliedschaft",
+        "etb_eintrag",
+    ] {
+        zahlen.push(
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {t}")))
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+        );
+    }
+    zahlen
+}
+
+/// LLH-2186 (QUER-01, DATEI-03): Ein Block, dessen Schema nicht genau das dieser Version ist,
+/// wird abgelehnt, bevor etwas aus ihm gelesen wird, und die Hauptdatenbank bleibt, wie sie war.
+/// Die präparierte Spalte verließ vorher ihre Anführung im SQL der Übernahme; eine View statt
+/// `einsatz` oder ein fremder Trigger liefen bei jedem Zugriff mit.
+#[tokio::test]
+async fn ein_block_mit_fremdem_schema_wird_abgelehnt_und_aendert_nichts() {
+    let u = umgebung().await;
+    let schluessel = u.schluessel_text();
+    let faelle = [
+        (
+            "präparierte Spalte",
+            "ALTER TABLE etb_eintrag RENAME COLUMN veranlassung TO \
+             \"veranlassung\"\" = (SELECT passwort_hash FROM benutzer LIMIT 1), \"\"x\"",
+        ),
+        (
+            "View statt Tabelle einsatz",
+            "ALTER TABLE einsatz RENAME TO einsatz_echt; \
+             CREATE VIEW einsatz AS SELECT * FROM einsatz_echt",
+        ),
+        (
+            "fremder Trigger",
+            "CREATE TRIGGER fremd AFTER INSERT ON stammdaten_herkunft \
+             BEGIN DELETE FROM einsatz_aenderung; END",
+        ),
+        ("fremde Tabelle", "CREATE TABLE beifang (x INTEGER)"),
+    ];
+    let vorher = bestand(&u.pool).await;
+    for (fall, sql) in faelle {
+        let block = block_umschreiben(&u, sql).await;
+        let (s, v) = hochladen(
+            &u.app,
+            &u.admin,
+            &[
+                ("schluessel", None, schluessel.as_bytes()),
+                ("block", Some("b"), &block),
+            ],
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{fall}: {v}");
+        assert!(
+            v["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("kein Archivblock dieser Version"),
+            "{fall}: {v}"
+        );
+        assert_eq!(bestand(&u.pool).await, vorher, "{fall}");
+        assert_eq!(eingespielt(&u.pool).await, 0, "{fall}");
+    }
+    assert!(zwischendateien(u.dir.path()).is_empty());
+
+    // Der Cache hält danach das Schema der Hauptdatenbank, nicht das eines Blocks.
+    let schema = lifeline_hub::instanz::spiegel::schema::schema()
+        .await
+        .unwrap();
+    for (name, t) in &schema.tabellen {
+        let mut spalten: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{name}') ORDER BY cid"
+        )))
+        .fetch_all(&u.pool)
+        .await
+        .unwrap();
+        spalten.retain(|s| {
+            !lifeline_hub::instanz::spiegel::schema::LOKALE_SPALTEN.contains(&(*name, s.as_str()))
+                && Some(s) != t.blob.as_ref()
+        });
+        let im_cache: Vec<&str> = t.spalten.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(im_cache, spalten, "{name}");
+    }
+}

@@ -129,7 +129,7 @@ fn select_sql(t: &Tabelle) -> String {
     let teile: Vec<String> = t
         .spalten
         .iter()
-        .map(|s| format!("'{0}', \"{0}\"", s.name))
+        .map(|s| format!("'{}', {}", s.name, schema::angefuehrt(&s.name)))
         .collect();
     format!(
         "SELECT json_object({}) FROM {} WHERE {}",
@@ -167,7 +167,8 @@ pub(super) async fn load_zeile(
         Some(spalte) => match daten.get("sha256").and_then(Value::as_str) {
             Some(sha256) if !sha256.is_empty() => {
                 let groesse: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                    "SELECT length(\"{spalte}\") FROM {} WHERE {}",
+                    "SELECT length({}) FROM {} WHERE {}",
+                    schema::angefuehrt(spalte),
                     t.name,
                     t.schluessel.gleich(t.name)
                 )))
@@ -181,7 +182,8 @@ pub(super) async fn load_zeile(
             }
             _ => {
                 let bytes: Option<Vec<u8>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                    "SELECT \"{spalte}\" FROM {} WHERE {}",
+                    "SELECT {} FROM {} WHERE {}",
+                    schema::angefuehrt(spalte),
                     t.name,
                     t.schluessel.gleich(t.name)
                 )))
@@ -388,7 +390,7 @@ pub async fn resend_mitarbeit(
     kopplung_id: i64,
 ) -> Result<(), AppError> {
     let tabelle = "einsatz_mitgliedschaft";
-    let Some(t) = schema::schema(conn).await?.tabelle(tabelle) else {
+    let Some(t) = schema::schema().await?.tabelle(tabelle) else {
         return Ok(());
     };
     let auswahl = format!(
@@ -553,7 +555,7 @@ pub async fn liefere_einsatz(
     if budget.zeilen == 0 || budget.bytes == 0 {
         return Ok(None);
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     // Liegt der genannte Stand über allem, was das Log dieses Einsatzes kennt, ist die führende
     // Seite aus einer Sicherung zurückgekehrt: ab 0 neu liefern, der Spiegel übernimmt den Stand.
     let hoechster: Option<i64> =

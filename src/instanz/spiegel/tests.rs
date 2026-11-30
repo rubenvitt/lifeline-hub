@@ -2418,7 +2418,7 @@ async fn strip_funktion_liest_die_schwaerzung_am_lokalen_einsatz() {
         .execute(&mut *conn)
         .await
         .unwrap();
-    let t = super::schema::schema(&mut conn)
+    let t = super::schema::schema()
         .await
         .unwrap()
         .tabelle("einsatz_mitgliedschaft")
