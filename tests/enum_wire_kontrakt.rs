@@ -1796,6 +1796,7 @@ fn live_event_wire() {
         Auftrag => "auftrag",
         Nachforderung => "nachforderung",
         Meldung => "meldung",
+        MeldungVorschlag => "meldung_vorschlag",
         Bereitstellungsraum => "bereitstellungsraum",
         KarteBild => "karte_bild",
         KarteFremdebene => "karte_fremdebene",

@@ -6241,6 +6241,32 @@
           "ausser_dienst"
         ]
       },
+      "DiscardReportSuggestions": {
+        "type": "object",
+        "description": "Alle offenen Vorschläge eines Zugangs verwerfen (`POST …/report-suggestions/discard`).",
+        "required": [
+          "access_id"
+        ],
+        "properties": {
+          "access_id": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscardedReportSuggestions": {
+        "type": "object",
+        "description": "Wie viele Vorschläge das Sammelverwerfen verworfen hat (0, wenn keine offen waren).",
+        "required": [
+          "discarded"
+        ],
+        "properties": {
+          "discarded": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "DokumentAnlageAnzeige": {
         "type": "object",
         "description": "Eine Anlage auf dem Wire. `id` ist die **Linker-id**; die Datei ist nur über die Route des\nDokuments ladbar. `nummer` ist die Anlagen-Nummer (1, 2, …) in der Reihenfolge des Dokuments.",
@@ -15886,6 +15912,7 @@
           "auftrag",
           "nachforderung",
           "meldung",
+          "meldung_vorschlag",
           "bereitstellungsraum",
           "karte_bild",
           "karte_fremdebene",
@@ -20982,6 +21009,17 @@
           "received_at"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReportSuggestionAccess",
+                "description": "Der Maschinenzugang, der ihn eingereicht hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -21002,6 +21040,72 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionAccess": {
+        "type": "object",
+        "description": "Ein Maschinenzugang, von dem Vorschläge stammen.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionAccessCount": {
+        "type": "object",
+        "description": "Offene Vorschläge eines Zugangs am Einsatz (für das Sammelverwerfen).",
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionList": {
+        "type": "object",
+        "description": "Die offenen Vorschläge eines Einsatzes (LLH-2180): höchstens 200, älteste zuerst.",
+        "required": [
+          "items",
+          "more",
+          "by_access"
+        ],
+        "properties": {
+          "by_access": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSuggestionAccessCount"
+            },
+            "description": "Je Zugang mit offenen Vorschlägen dessen Zahl, die meisten zuerst."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSuggestion"
+            }
+          },
+          "more": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offene, nicht abgelaufene Vorschläge über `items` hinaus."
           }
         }
       },

@@ -390,12 +390,9 @@ export const EINSATZ_STREAM_EVENTS = {
   // Der Modulzähler zählt die offenen Nachforderungen je Stufe (LLH-1078).
   // Erwartete Kräfte eines Raums lesen Status, Zusage und Verweise (LLH-1387).
   nachforderung: [EINSATZ_KEYS.nachforderungen, EINSATZ_KEYS.brErwartet, EINSATZ_KEYS.modulZaehler],
-  meldung: [
-    EINSATZ_KEYS.meldungen,
-    EINSATZ_KEYS.lagemeldungen,
-    EINSATZ_KEYS.modulZaehler,
-    EINSATZ_KEYS.meldungVorschlaege,
-  ],
+  meldung: [EINSATZ_KEYS.meldungen, EINSATZ_KEYS.lagemeldungen, EINSATZ_KEYS.modulZaehler],
+  // Offene Vorschläge von Fremdsystemen (LLH-2180): neue kommen gebündelt, höchstens zwei je 5 s.
+  meldung_vorschlag: [EINSATZ_KEYS.meldungVorschlaege, EINSATZ_KEYS.modulZaehler],
   // Liste + Detail + Verlauf (Prefix-Match: ['einsatz-br-detail', einsatzId] trifft alle brIds).
   bereitstellungsraum: [
     EINSATZ_KEYS.br,

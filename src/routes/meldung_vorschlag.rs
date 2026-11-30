@@ -24,7 +24,7 @@ use crate::zeit::jetzt;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 /// Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`).
@@ -38,6 +38,46 @@ pub struct ReportSuggestion {
     pub sent_at: Option<String>,
     /// Empfangszeitpunkt am Server (UTC).
     pub received_at: String,
+    /// Der Maschinenzugang, der ihn eingereicht hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<ReportSuggestionAccess>,
+}
+
+/// Ein Maschinenzugang, von dem Vorschläge stammen.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ReportSuggestionAccess {
+    pub id: String,
+    pub name: String,
+}
+
+/// Offene Vorschläge eines Zugangs am Einsatz (für das Sammelverwerfen).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ReportSuggestionAccessCount {
+    pub id: String,
+    pub name: String,
+    pub count: i64,
+}
+
+/// Die offenen Vorschläge eines Einsatzes (LLH-2180): höchstens 200, älteste zuerst.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ReportSuggestionList {
+    pub items: Vec<ReportSuggestion>,
+    /// Offene, nicht abgelaufene Vorschläge über `items` hinaus.
+    pub more: i64,
+    /// Je Zugang mit offenen Vorschlägen dessen Zahl, die meisten zuerst.
+    pub by_access: Vec<ReportSuggestionAccessCount>,
+}
+
+/// Alle offenen Vorschläge eines Zugangs verwerfen (`POST …/report-suggestions/discard`).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct DiscardReportSuggestions {
+    pub access_id: String,
+}
+
+/// Wie viele Vorschläge das Sammelverwerfen verworfen hat (0, wenn keine offen waren).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct DiscardedReportSuggestions {
+    pub discarded: u64,
 }
 
 /// Wer einen Vorschlag geschickt hat.
@@ -64,6 +104,10 @@ impl ReportSuggestion {
             },
             sent_at: v.gesendet_at,
             received_at: v.empfangen_at,
+            access: v.zugang.map(|z| ReportSuggestionAccess {
+                id: z.id,
+                name: z.name,
+            }),
         }
     }
 }
@@ -88,16 +132,29 @@ fn kein_spiegel(ctx: &EinsatzKontext) -> Result<(), AppError> {
 }
 
 /// GET /api/incidents/{id}/report-suggestions — offene, nicht abgelaufene Vorschläge, älteste
-/// zuerst.
+/// zuerst, höchstens [`vorschlag::LISTE_MAX`], dazu der Rest und die Zahl je Zugang (LLH-2180).
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Meldungen>,
-) -> Result<Json<Vec<ReportSuggestion>>, AppError> {
+) -> Result<Json<ReportSuggestionList>, AppError> {
     kein_geraet(&ctx)?;
-    let offene = vorschlag::offene(&state.pool, ctx.einsatz.id, &jetzt()).await?;
-    Ok(Json(
-        offene.into_iter().map(ReportSuggestion::aus).collect(),
-    ))
+    let jetzt = jetzt();
+    let einsatz_id = ctx.einsatz.id;
+    let offene = vorschlag::offene(&state.pool, einsatz_id, &jetzt).await?;
+    let gesamt = vorschlag::zaehle_offene(&state.pool, einsatz_id, &jetzt).await?;
+    let je_zugang = vorschlag::offene_je_zugang(&state.pool, einsatz_id, &jetzt).await?;
+    Ok(Json(ReportSuggestionList {
+        more: (gesamt - offene.len() as i64).max(0),
+        items: offene.into_iter().map(ReportSuggestion::aus).collect(),
+        by_access: je_zugang
+            .into_iter()
+            .map(|(z, count)| ReportSuggestionAccessCount {
+                id: z.id,
+                name: z.name,
+                count,
+            })
+            .collect(),
+    }))
 }
 
 /// Die Meldung zu einer schon vergebenen `client_id`, wenn sie die Übernahme genau dieses
@@ -171,6 +228,9 @@ pub async fn accept(
     state
         .live
         .publiziere_einsatz(einsatz_id, LiveEvent::Meldung);
+    state
+        .live
+        .publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
     Ok((StatusCode::CREATED, Json(m)))
 }
 
@@ -192,6 +252,36 @@ pub async fn discard(
     })?;
     state
         .live
-        .publiziere_einsatz(einsatz_id, LiveEvent::Meldung);
+        .publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// POST /api/incidents/{id}/report-suggestions/discard — alle offenen, nicht abgelaufenen
+/// Vorschläge eines Zugangs am Einsatz verwerfen (LLH-2180). Recht wie beim einzelnen
+/// Verwerfen; ein unbekannter Zugang verwirft nichts (`discarded: 0`).
+pub async fn discard_je_zugang(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Meldungen>,
+    JsonBody(req): JsonBody<DiscardReportSuggestions>,
+) -> Result<Json<DiscardedReportSuggestions>, AppError> {
+    kein_geraet(&ctx)?;
+    kein_spiegel(&ctx)?;
+    let einsatz_id = ctx.einsatz.id;
+    let benutzer_id = ctx.benutzer.id;
+    let n = crate::write_retry!(&state.pool, |conn| {
+        vorschlag::verwerfen_je_zugang_tx(
+            &mut *conn,
+            einsatz_id,
+            &req.access_id,
+            benutzer_id,
+            &jetzt(),
+        )
+        .await
+    })?;
+    if n > 0 {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
+    }
+    Ok(Json(DiscardedReportSuggestions { discarded: n }))
 }

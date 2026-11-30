@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 28.11.2026 (Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 30.11.2026 (Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -807,17 +807,24 @@ sequenceDiagram
   participant UI as Meldungseingang
   F->>PA: POST /api/v1/report-suggestions (signiert)
   PA->>PA: Einsatz allein aus der Freigabe, sonst 409 incident_not_released
-  PA->>M: Vorschlag ablegen (meldung_vorschlag), Live meldung
-  M-->>UI: Abschnitt Vorschläge, Modulzähler
+  PA->>PA: Wiederholung? sonst Deckel je Zugang, sonst 429 rate_limited
+  PA->>M: Vorschlag ablegen (meldung_vorschlag), Live meldung_vorschlag (gebündelt)
+  M-->>UI: Abschnitt Vorschläge (höchstens 200, Rest und Zahl je Zugang), Modulzähler
   UI->>M: accept (Schreibrecht für Meldungen): Meldung, Text wird geleert
 ```
 
 - Dieselbe `external_id` am selben Zugang ergibt 200 mit dem bestehenden Vorschlag, sonst 201.
   Der Einsatz kommt allein aus `public_api::freigabe`; führt die Instanz ihn nicht
   (`einsatz_spiegel`), antwortet die Route mit 409 `fuehrung_elsewhere`.
-- Ein offener Vorschlag gilt nach 12 Stunden, mit dem Ende des Einsatzes und mit dem Verlust der
-  Führung als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen. Gelöscht
-  wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
+- Ein offener Vorschlag gilt nach 12 Stunden, mit dem Ende des Einsatzes, mit dem Verlust der
+  Führung und sobald sein Zugang den Einsatz nicht mehr freigegeben hat oder widerrufen bzw.
+  abgelaufen ist als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen.
+  Gelöscht wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
+- Deckel je Zugang (LLH-2180, [ADR-0118](entscheidungen/ADR-0118-meldungsvorschlaege-eines-maschinenzugangs-sind-je-zugang-gedeckelt-und-verfallen-mit-seiner-freigabe.md)):
+  200 offene am Einsatz und 1 000 neue in 24 Stunden, darüber 429 mit `Retry-After` 300 bzw.
+  3600; eine Wiederholung bleibt 200. Neue Vorschläge melden `meldung_vorschlag` je Einsatz
+  höchstens einmal sofort und einmal am Ende von 5 Sekunden (`LiveHub::publiziere_meldung_vorschlag`).
+  `POST …/report-suggestions/discard` verwirft alle offenen eines Zugangs.
 - Die Übernahme legt die Meldung mit der Herkunft `maschinen_herkunft` an und schreibt den
   ETB-Eintrag nur, wo die Regel „Auto-ETB“ des Einsatzes es verlangt. Einen Sofortalarm gibt es
   für einen Vorschlag nicht.
