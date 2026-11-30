@@ -33,9 +33,7 @@ async fn umgebung() -> Umgebung {
 /// dann wirklich vorbereitet.
 async fn umgebung_mit(mit_schluessel: bool) -> Umgebung {
     let pool = lifeline_hub::db::test_pool().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let mut state = common::test_state(&pool, &LiveHub::new());
     if mit_schluessel {
         use lifeline_hub::adapter::art::Verzeichnis;

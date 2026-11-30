@@ -302,8 +302,9 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_ADMIN_USER", default_value = "admin")]
     pub admin_user: String,
 
-    /// Passwort des initialen Admin-Kontos. Fehlt es, wird beim ersten Start
-    /// ein Zufalls-Passwort erzeugt und ins Log geschrieben.
+    /// Startpasswort des initialen Admin-Kontos (8–128 Zeichen). Fehlt es, wird beim ersten
+    /// Start ein Zufalls-Passwort erzeugt und ins Log geschrieben. Bei der ersten Anmeldung legt
+    /// der Admin ein eigenes fest.
     #[arg(long, env = "LIFELINE_ADMIN_PASSWORD")]
     pub admin_password: Option<GeheimesPasswort>,
 
@@ -1055,7 +1056,7 @@ pub enum Command {
     /// Den Lizenztext ausgeben (LLH-1446, Quelle: `LICENSE`).
     Lizenz,
     /// Notfall: einem System-Admin, der seinen Passkey verloren hat, wieder Zugang geben
-    /// (LLH-1493, ADR-0016).
+    /// (LLH-1493, ADR-0116).
     ///
     /// Entfernt seine Anmelde-Passkeys, setzt ein Einmalpasswort mit Wechselpflicht und beendet
     /// seine Sitzungen; die Admin-Spur hält es fest. Für den Fall, dass kein anderer Admin ihm in

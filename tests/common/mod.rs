@@ -48,6 +48,19 @@ pub async fn zwang_aufheben(benutzername: &str) {
     );
 }
 
+/// Legt Organisation und Admin (`admin`/`startpw12`) wie beim ersten Start an und hebt den
+/// Änderungszwang des Startpassworts auf (AUTH-09), damit die Tests den Admin direkt anmelden.
+/// Den Zwang selbst prüft `tests/auth.rs`, `erster_login_des_start_admins_fuehrt_ueber_festlegen`.
+pub async fn start_admin(pool: &sqlx::SqlitePool) {
+    bootstrap_admin(pool, "Test-Orga", "admin", Some("startpw12"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE benutzer SET passwort_wechsel_pflicht = 0 WHERE benutzername = 'admin'")
+        .execute(pool)
+        .await
+        .expect("Änderungszwang des Start-Admins aufheben");
+}
+
 pub async fn setup() -> axum::Router {
     setup_mit_pool().await.0
 }
@@ -64,9 +77,7 @@ pub async fn setup_mit_pool() -> (axum::Router, sqlx::SqlitePool) {
 /// post-commit SSE-Publikationen bereit.
 pub async fn setup_mit_pool_und_live() -> (axum::Router, sqlx::SqlitePool, LiveHub) {
     let pool = db::test_pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    start_admin(&pool).await;
     pool_merken(&pool);
     let live = LiveHub::new();
     let router = build_router(test_state(&pool, &live));
@@ -79,9 +90,7 @@ pub async fn setup_mit_stromgrenzen(
     grenzen: lifeline_hub::live::strom::StromGrenzen,
 ) -> (axum::Router, sqlx::SqlitePool, LiveHub) {
     let pool = db::test_pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    start_admin(&pool).await;
     pool_merken(&pool);
     let live = LiveHub::mit_stromgrenzen(grenzen);
     let router = build_router(test_state(&pool, &live));
@@ -94,9 +103,7 @@ pub async fn setup_mit_state(
     anpassen: impl FnOnce(&mut AppState),
 ) -> (axum::Router, sqlx::SqlitePool) {
     let pool = db::test_pool().await;
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    start_admin(&pool).await;
     pool_merken(&pool);
     let mut state = test_state(&pool, &LiveHub::new());
     anpassen(&mut state);
@@ -131,9 +138,7 @@ pub async fn setup_mit_optionen_auf(
     pool: sqlx::SqlitePool,
     opt: RouterOptionen,
 ) -> (axum::Router, sqlx::SqlitePool, LiveHub) {
-    bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    start_admin(&pool).await;
     pool_merken(&pool);
     let live = LiveHub::new();
     let router = build_router_mit(test_state(&pool, &live), opt);

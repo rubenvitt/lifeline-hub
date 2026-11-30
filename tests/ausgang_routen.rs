@@ -58,9 +58,7 @@ async fn stelle_mit(
 
 async fn welt_mit(anbindung: bool) -> Welt {
     let pool = lifeline_hub::db::test_pool().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     common::pool_merken(&pool);
     let live = LiveHub::new();
     let (rahmen, _smtp, _fax) = adapter_testart::rahmen_ausgang();
