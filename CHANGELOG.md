@@ -1,3 +1,22 @@
+## [1.0.0-alpha.206](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.205...v1.0.0-alpha.206) (2026-11-30)
+
+### Helfer-App
+
+- **Auftragsort öffnet die Karten-App:** Hat ein Auftrag einen Ortstext und eine Koordinate, kann man den Ort in der Auftragsansicht antippen. Unter iOS zeigt Apple Karten den Punkt mit dem Ortstext als Bezeichnung, unter Android öffnet sich die eingestellte Karten-App. Die App zeigt nur den Punkt und startet keine Navigation. Eine Route bietet die Karten-App selbst an. Hat ein Auftrag keine Koordinate, bleibt der Ort wie bisher reiner Text.
+
+### Lagekarte und Ortung
+
+- **Gekoppelte Instanzen löschen Personenpositionen:** Schaltet der Hub „Auch Personen orten“ oder „Ortung im Einsatz“ aus, löscht jetzt auch die gekoppelte Instanz die Positionen der Helfer. Bisher übernahm sie nur die Schalter, und die Positionen blieben auf ihrer Karte sichtbar. Ein Abgleich, der an der Ortung nichts ändert, löscht nichts. Die Vorlage für die Datenschutz-Folgenabschätzung nennt diese Löschung jetzt auch für gekoppelte Instanzen.
+
+### Datenschutz
+
+- **Vollständigere Schwärzung bei Aufträgen:** Beim Schwärzen werden jetzt auch der Ablehnungsgrund und die Rückmeldung eines Auftragsempfängers geleert. Das gilt auch, wenn die personenbezogenen Daten einer externen Kraft entfernt werden.
+
+### Betrieb und Installation
+
+- **Sicherheitsupdate:** Eine Kryptografie-Bibliothek hatte im AVX-512-Teil einen Rechenfehler (RUSTSEC-2026-0620). Sie ist jetzt auf die korrigierte Fassung gehoben. Zwei Abhängigkeiten setzen noch die ältere Fassung ein, für die es keine Korrektur gibt. Dort wird der fehlerhafte Teil nur mit einem Nightly-Compiler gewählt, und alle Auslieferungen werden mit dem stabilen Compiler gebaut.
+- Abhängigkeiten aktualisiert, unter anderem die Bibliotheken für PDF- und Excel-Ausgabe.
+
 ## [1.0.0-alpha.205](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.204...v1.0.0-alpha.205) (2026-11-29)
 
 ### Wichtige Änderungen
