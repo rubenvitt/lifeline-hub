@@ -133,7 +133,7 @@ describe('PasskeyListe (LLH-2174)', () => {
       http.delete('/api/auth/passkeys/:id', () =>
         HttpResponse.json(
           {
-            error: 'Der letzte Passkey bleibt. Lege erst einen neuen Passkey an.',
+            error: 'Der letzte Passkey bleibt. Zuerst einen neuen Passkey anlegen.',
             grund: 'letzter_passkey_unter_pflicht',
           },
           { status: 422 },
@@ -150,7 +150,7 @@ describe('PasskeyListe (LLH-2174)', () => {
 
     expect(
       await within(dialog).findByText(
-        'Der letzte Passkey bleibt. Lege erst einen neuen Passkey an.',
+        'Der letzte Passkey bleibt. Zuerst einen neuen Passkey anlegen.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();

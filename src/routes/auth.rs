@@ -1512,7 +1512,8 @@ pub async fn webauthn_register_start(
     };
     if !bestaetigt {
         return Err(AppError::UnprocessableGrund {
-            meldung: "Bitte bestätige dich erneut, bevor du einen Passkey anlegst.".to_string(),
+            meldung: "Vor dem Anlegen eines Passkeys ist eine erneute Bestätigung nötig."
+                .to_string(),
             grund: GRUND_BESTAETIGUNG_NOETIG,
         });
     }

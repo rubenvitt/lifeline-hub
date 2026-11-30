@@ -2278,7 +2278,7 @@ async fn letzter_passkey_unter_pflicht_bleibt() {
     assert!(v["error"]
         .as_str()
         .unwrap()
-        .contains("Lege erst einen neuen Passkey an"));
+        .contains("Zuerst einen neuen Passkey anlegen"));
     // Admin, einzeln und alle.
     for (uri, nach) in [
         (format!("/api/users/{anna}/passkeys/{passkey}"), "einzeln"),
@@ -2293,7 +2293,7 @@ async fn letzter_passkey_unter_pflicht_bleibt() {
         assert!(v["error"]
             .as_str()
             .unwrap()
-            .contains("Vergib ein Einmalpasswort"));
+            .contains("ein Einmalpasswort vergeben"));
     }
     assert_eq!(passkeys_von(&hub, anna).await, 1, "Zeile bleibt");
     assert_eq!(

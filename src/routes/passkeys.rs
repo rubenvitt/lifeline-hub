@@ -24,9 +24,9 @@ use utoipa::ToSchema;
 pub const GRUND_LETZTER_PASSKEY: &str = "letzter_passkey_unter_pflicht";
 
 const MELDUNG_EIGEN: &str = "Unter der Passkey-Pflicht bleibt mindestens ein Passkey. \
-                             Lege erst einen neuen Passkey an.";
+                             Zuerst einen neuen Passkey anlegen.";
 const MELDUNG_ADMIN: &str = "Unter der Passkey-Pflicht bleibt mindestens ein Passkey. \
-                             Vergib ein Einmalpasswort; es entfernt die Passkeys und ersetzt das Passwort.";
+                             Stattdessen ein Einmalpasswort vergeben; es entfernt die Passkeys und ersetzt das Passwort.";
 
 /// Ein Passkey in der Liste: ohne Schlüsseldaten.
 #[derive(Debug, Serialize, ToSchema)]
