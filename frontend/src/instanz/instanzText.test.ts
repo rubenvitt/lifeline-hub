@@ -322,7 +322,7 @@ describe('Direktkopplung vor Ort (LLH-1497)', () => {
     );
   });
 
-  it('beschreibt eine gefundene Instanz mit Fingerabdruck, Adresse und Kopplung', () => {
+  it('beschreibt eine gefundene Instanz mit Fingerabdruck, Protokoll und Kopplung', () => {
     const g = {
       kennung: 'k-1',
       name: 'ELW 1',
@@ -332,7 +332,8 @@ describe('Direktkopplung vor Ort (LLH-1497)', () => {
       gekoppelt: false,
       mehrfach: false,
     };
-    expect(gefundenZeile(g)).toBe('AB12 · https://10.0.0.2:8443 · Protokoll 3');
+    // Die Adressen stehen je mit eigenem Knopf darunter (LLH-2181).
+    expect(gefundenZeile(g)).toBe('AB12 · Protokoll 3');
     expect(gefundenZeile({ ...g, adressen: [], gekoppelt: true })).toBe(
       'AB12 · ohne Adresse · Protokoll 3 · schon gekoppelt',
     );
