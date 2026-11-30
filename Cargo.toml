@@ -100,7 +100,7 @@ quick-xml = { version = "0.42", default-features = false }
 # Schichtplan als Excel-Mappe (LLH-1557, `src/abloesung/schichtplan/ausgabe/mappe.rs`): schreibt
 # XLSX, reines Rust (MIT oder Apache-2.0), ohne Vorgabe-Features; Zeiten stehen als Text, darum
 # ohne `chrono`.
-rust_xlsxwriter = { version = "0.103", default-features = false }
+rust_xlsxwriter = { version = "0.104", default-features = false }
 # Vorschaubilder der Anhänge (LFH-759, `src/anhang/vorschau/`): nur die Decoder für JPEG, PNG,
 # GIF, WebP und TIFF plus den JPEG-Encoder. Alle reines Rust (zune-jpeg, png, gif, image-webp,
 # tiff), kein `-sys`-Crate, damit das Single-Binary ohne C-Bibliothek bleibt; ohne `rayon`, die
