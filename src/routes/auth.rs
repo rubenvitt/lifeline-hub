@@ -1078,6 +1078,13 @@ fn oidc_fehler_redirect() -> Redirect {
     Redirect::to("/login?fehler=oidc")
 }
 
+/// Redirect für ein bekanntes, inaktives SSO-Konto (LLH-2177): neu angelegt und noch nicht
+/// freigeschaltet, oder später deaktiviert. Die Person hat sich beim IdP ausgewiesen; die
+/// Anmeldeseite sagt ihr, dass ein Admin das Konto freischalten muss.
+fn oidc_freischaltung_redirect() -> Redirect {
+    Redirect::to("/login?fehler=oidc-freischaltung")
+}
+
 /// GET /api/auth/oidc/callback — Token-Tausch, `id_token`-Validierung, JIT-Provisioning,
 /// Session. **Security-kritisch**, die Reihenfolge ist bewusst:
 ///
@@ -1092,15 +1099,16 @@ fn oidc_fehler_redirect() -> Redirect {
 /// 5. Token-Tausch.
 /// 6. `id_token`-Validierung (Signatur/JWKS, `nonce`, `iss`, `aud`, `exp`).
 /// 7. JIT-Provisioning (Match nur über `(issuer, sub)`).
-/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein deaktiviertes Konto wird HIER
-///    abgewiesen.
+/// 8. `finde_oder_provisioniere` ignoriert `benutzer.aktiv` — ein inaktives Konto wird HIER
+///    abgewiesen. Neue SSO-Konten sind inaktiv, bis ein Admin sie freischaltet (LLH-2177); sie
+///    und deaktivierte Konten bekommen [`oidc_freischaltung_redirect`].
 /// 9. Session, Cookie, Redirect auf den bereits geprüften `ziel_pfad`.
 ///
 /// Der Erfolg und jede Abweisung eines Anmeldeversuchs hinterlassen genau einen Eintrag im
 /// Auth-Audit ([`audit_anmeldung`], LFH-792); eine Abweisung ohne laufende Zeremonie, ein
 /// abgeschalteter Provider und Serverfehler keinen.
 ///
-/// Jeder Fehler ab Schritt 2 endet im selben generischen Redirect; nur Datenbankfehler
+/// Jeder Fehler ab Schritt 2 außer Punkt 8 endet im selben generischen Redirect; nur Datenbankfehler
 /// propagieren als `AppError` (generisches 500, ohne IdP-Details).
 pub async fn oidc_callback(
     State(state): State<AppState>,
@@ -1142,6 +1150,12 @@ pub async fn oidc_callback(
             let jar = jar.add(session_cookie(token, secure));
             Ok((jar, Redirect::to(&ziel_pfad)))
         }
+        // Nur Punkt 8 weist ein Konto ab, das der Server selbst festgestellt hat.
+        Err(Abgewiesen {
+            fehler: AppError::Unauthorized,
+            benutzer: Some(_),
+            ..
+        }) => Ok((jar, oidc_freischaltung_redirect())),
         Err(Abgewiesen {
             fehler: AppError::Unauthorized,
             ..

@@ -21,15 +21,15 @@
 //!    PocketID-Testkonto einloggen, das noch KEINE `(issuer, subject)`-Bindung in
 //!    `lifeline-hub` hat.
 //! 5. Erwartung nach dem Callback (`GET /api/auth/oidc/callback`):
-//!    - Redirect zurück in die App, eingeloggt (Session-Cookie gesetzt).
+//!    - Redirect auf `/login?fehler=oidc-freischaltung`, KEIN Session-Cookie; die Seite
+//!      sagt, dass das Konto auf Freischaltung wartet (LLH-2177).
 //!    - In der `benutzer`-Tabelle wurde GENAU EIN neues Konto angelegt, matched über
-//!      `(oidc_issuer, oidc_subject)` — least-privilege: `system_rolle = keiner`,
-//!      `org_rolle = keine`, `passwort_hash = PASSWORT_HASH_SSO_ONLY` (kein lokales
-//!      Passwort möglich). KEIN automatisches Verlinken an ein bestehendes lokales
+//!      `(oidc_issuer, oidc_subject)` — least-privilege und inaktiv: `system_rolle = keiner`,
+//!      `org_rolle = keine`, `aktiv = 0`, `passwort_hash = PASSWORT_HASH_SSO_ONLY` (kein
+//!      lokales Passwort möglich). KEIN automatisches Verlinken an ein bestehendes lokales
 //!      Konto gleichen Namens (siehe `src/auth/oidc/provisioning.rs`).
-//!    - Ein Admin muss das neue Konto anschließend manuell hochstufen (Rolle setzen),
-//!      bevor es fachlich etwas sehen/tun kann.
-//! 6. Erneuter Login mit demselben PocketID-Konto → derselbe `benutzer`-Datensatz wird
+//! 6. Als Admin unter Benutzer das Konto „Freischalten“, bei Bedarf eine Rolle setzen.
+//! 7. Erneuter Login mit demselben PocketID-Konto → derselbe `benutzer`-Datensatz wird
 //!    wiedergefunden (kein Doppel-Insert), Session wird wie gewohnt aufgebaut.
 //!
 //! Manuell/Build-Host: `cargo test --test oidc_smoke -- --ignored` (Server + PocketID +

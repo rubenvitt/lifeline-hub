@@ -92,7 +92,10 @@ sequenceDiagram
   nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `session_cookie`; Lebensdauer
   `SITZUNG_TAGE` = 7 (`src/auth/session.rs`).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
-  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad. Der
+  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
+  Ein neues SSO-Konto entsteht inaktiv (`src/auth/oidc/provisioning.rs`): Der Callback legt dann
+  keine Sitzung an, sondern leitet auf `/login?fehler=oidc-freischaltung`, bis ein Admin das Konto
+  freischaltet (LLH-2177). Der
   Service Worker beantwortet Seitenwechsel auf `/api/` deshalb nie mit der App-Hülle
   (`navigateFallbackDenylist`, `frontend/vite.config.ts`). **Passkey:** `src/auth/webauthn`, gelistet nur bei gültigem
   `rp_id`/`rp_origin` beim Start (`src/main.rs`).
