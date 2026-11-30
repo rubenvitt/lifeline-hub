@@ -227,9 +227,10 @@ where
 
     async fn from_request(req: Request, state: &S) -> Result<Option<Self>, Self::Rejection> {
         // Über `Bytes` statt `to_bytes(…, usize::MAX)`: so gilt das `DefaultBodyLimit` der Route
-        // weiter (413, LFH-1074).
+        // weiter (413, LFH-1074). Das zweite Lesen bekommt eine Kopie der Parts (Methode, URI,
+        // Kopfzeilen, Extensions): ohne die Extension der Route gälte dort axums Vorgabe 2 MiB.
         let (parts, body) = req.into_parts();
-        let headers = parts.headers.clone();
+        let kopie = parts.clone();
         let req_bytes = Request::from_parts(parts, body);
         let bytes = match axum::body::Bytes::from_request(req_bytes, state).await {
             Ok(bytes) => bytes,
@@ -241,8 +242,7 @@ where
         if bytes.is_empty() {
             return Ok(None);
         }
-        let mut req = Request::new(axum::body::Body::from(bytes));
-        *req.headers_mut() = headers;
+        let req = Request::from_parts(kopie, axum::body::Body::from(bytes));
         <JsonBody<T> as FromRequest<S>>::from_request(req, state)
             .await
             .map(Some)
@@ -452,6 +452,61 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
         let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
         let json: Value = serde_json::from_slice(&bytes).expect("Body ist JSON");
+        assert_eq!(json["error"], "Anfrage ist zu groß.");
+    }
+
+    /// Router mit optionalem Body: leer → `leer`, sonst die Länge des gelesenen Texts.
+    fn optional_router(grenze: usize) -> Router {
+        Router::new()
+            .route(
+                "/t",
+                post(|body: Option<JsonBody<String>>| async move {
+                    match body {
+                        None => "leer".to_string(),
+                        Some(JsonBody(text)) => text.len().to_string(),
+                    }
+                }),
+            )
+            .layer(axum::extract::DefaultBodyLimit::max(grenze))
+    }
+
+    async fn sende_optional(app: Router, body: String) -> (StatusCode, String) {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/t")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let resp = app.oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8_lossy(&bytes).to_string())
+    }
+
+    #[tokio::test]
+    async fn optionaler_body_leer_ist_none() {
+        let (status, body) = sende_optional(optional_router(1024), String::new()).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, "leer");
+    }
+
+    /// Die Grenze der Route gilt auch beim zweiten Lesen: eine Route, die mehr als axums Vorgabe
+    /// (2 MiB) erlaubt, nimmt einen Body zwischen beiden an.
+    #[tokio::test]
+    async fn optionaler_body_haelt_eine_grenze_ueber_der_vorgabe() {
+        let text = "a".repeat(2_500_000);
+        let (status, body) =
+            sende_optional(optional_router(3 * 1024 * 1024), format!("\"{text}\"")).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body, "2500000");
+    }
+
+    #[tokio::test]
+    async fn optionaler_body_ueber_der_grenze_ist_413() {
+        let (status, body) =
+            sende_optional(optional_router(16), "\"zu lang für sechzehn\"".into()).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        let json: Value = serde_json::from_str(&body).expect("Body ist JSON");
         assert_eq!(json["error"], "Anfrage ist zu groß.");
     }
 
