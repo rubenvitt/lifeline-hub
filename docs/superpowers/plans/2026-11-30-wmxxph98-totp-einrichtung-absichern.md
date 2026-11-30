@@ -1,6 +1,6 @@
 # TOTP-Einrichtung absichern — Umsetzungsplan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** `enroll/finish` begrenzt Fehlversuche und Frist einer offenen TOTP-Einrichtung, und
 Aktivierung wie abgewiesene Einrichtung stehen im Zugangsprotokoll.
@@ -60,20 +60,20 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
   `Ereignis::ZweitfaktorEinrichtungAbgewiesen` („zweitfaktor_einrichtung_abgewiesen“); Spalte
   `benutzer.totp_einrichtung_seit TEXT NULL`.
 
-- [ ] **Step 1: Failing test** `migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema`
+- [x] **Step 1: Failing test** `migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema`
   in `src/db/tests.rs`: Minimal-Pool, 0091 + 0143 + 0169, dann der `auth_audit`-Teil von 0191
   von Hand (`ADD COLUMN org_id`, `idx_auth_audit_org`), Zeilen mit `org_id` einfügen, eine
   löschen. Nach 0400: Zeilen samt `org_id` gleich, `schema_von` gleich, nächste id = gelöschte
   id + 1, CHECK nimmt beide neuen Werte und lehnt `'foo'` ab, keine Reste von `auth_audit_neu`,
   `benutzer` hat Spalte `totp_einrichtung_seit`; Datei beginnt **nicht** mit `-- no-transaction`.
-- [ ] **Step 2:** `cargo test --lib migration_0400` → FAIL (Datei fehlt).
-- [ ] **Step 3:** Migration schreiben (Muster 0169, Schema aus 0169 + `org_id INTEGER`, alle drei
+- [x] **Step 2:** `cargo test --lib migration_0400` → FAIL (Datei fehlt).
+- [x] **Step 3:** Migration schreiben (Muster 0169, Schema aus 0169 + `org_id INTEGER`, alle drei
   Indizes), Enum-Varianten mit Doku-Kommentar, `EREIGNIS_TEXT`: „Zweitfaktor aktiviert“,
   „Zweitfaktor-Einrichtung abgewiesen“; Codegen.
-- [ ] **Step 4:** `cargo test --lib migration_0400 jede_variante_passiert_den_db_check` und
+- [x] **Step 4:** `cargo test --lib migration_0400 jede_variante_passiert_den_db_check` und
   `cargo test --test enum_wire_kontrakt`, `scripts/check-typ-codegen.sh`,
   `scripts/check-migrationen.sh` → grün.
-- [ ] **Step 5:** Commit `feat(auth): Ereignisse für die TOTP-Einrichtung im Zugangsprotokoll`.
+- [x] **Step 5:** Commit `feat(auth): Ereignisse für die TOTP-Einrichtung im Zugangsprotokoll`.
 
 ### Task 2: `enroll/start` — Zeitstempel, Zähler räumen, Audit
 
@@ -90,7 +90,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
 - Testhelfer in `tests/totp_einrichtung.rs`: `async fn audit_ereignisse(pool, benutzername) -> Vec<(String, String)>`
   (ereignis, provider; nach id).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `start_setzt_den_zeitstempel_der_einrichtung` — nach 200 ist `totp_einrichtung_seit` gesetzt
     und höchstens eine Minute alt.
   - `start_raeumt_zaehler_und_sperre` — `totp_fehlversuche = 3`, `totp_gesperrt_bis` in der
@@ -100,12 +100,12 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
   - `falsches_passwort_schreibt_einrichtung_abgewiesen` — Audit genau
     `[("zweitfaktor_einrichtung_abgewiesen", "passwort")]`.
   - `leeres_passwort_schreibt_kein_audit` — 400, keine Zeile.
-- [ ] **Step 2:** `cargo test --test totp_einrichtung` → die neuen FAIL.
-- [ ] **Step 3:** Umsetzen: Audit im `Falsch`-Zweig (Muster `passwort_aendern`), das bedingte
+- [x] **Step 2:** `cargo test --test totp_einrichtung` → die neuen FAIL.
+- [x] **Step 3:** Umsetzen: Audit im `Falsch`-Zweig (Muster `passwort_aendern`), das bedingte
   `UPDATE` setzt `totp_einrichtung_seit = zeit::jetzt()`, `totp_fehlversuche = 0`,
   `totp_gesperrt_bis = NULL`.
-- [ ] **Step 4:** `cargo test --test totp_einrichtung` und `cargo test --lib totp::schutz` → grün.
-- [ ] **Step 5:** Commit `fix(auth): TOTP-Einrichtung beginnt mit Frist und leerem Zähler`.
+- [x] **Step 4:** `cargo test --test totp_einrichtung` und `cargo test --lib totp::schutz` → grün.
+- [x] **Step 5:** Commit `fix(auth): TOTP-Einrichtung beginnt mit Frist und leerem Zähler`.
 
 ### Task 3: `enroll/finish` — Fehlversuche, Frist, Audit
 
@@ -128,7 +128,7 @@ verwerfen und „Keine offene Einrichtung …“, sonst „Code ungültig“ →
 mit `UPDATE … WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?`, `rows_affected != 1` → 422
 „Keine offene Einrichtung …“; Codes speichern; danach `erfolg`, Audit `zweitfaktor_aktiviert`.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `fuenf_falsche_codes_verwerfen_die_einrichtung` — Antworten 1–4: 422 „Code ungültig“;
     5.: 422 „Keine offene Einrichtung. Bitte neu beginnen.“; Secret NULL; danach richtiger Code
     422, `totp_aktiviert = 0`.
@@ -146,11 +146,11 @@ mit `UPDATE … WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?`, `rows_
   - `aktivierung_und_fehlcode_stehen_im_zugangsprotokoll` — ein Fehlcode, dann richtig:
     `[("zweitfaktor_einrichtung_abgewiesen","totp"), ("zweitfaktor_aktiviert","totp")]` mit
     `benutzer_id`.
-- [ ] **Step 2:** `cargo test --test totp_einrichtung` → die neuen FAIL.
-- [ ] **Step 3:** Handler umbauen (Ablauf oben). Bestehende Aufrufer, die „Kein
+- [x] **Step 2:** `cargo test --test totp_einrichtung` → die neuen FAIL.
+- [x] **Step 3:** Handler umbauen (Ablauf oben). Bestehende Aufrufer, die „Kein
   TOTP-Enrollment gestartet“ erwarten, nachziehen (`rg "Kein TOTP-Enrollment"`).
-- [ ] **Step 4:** `cargo test --test totp_einrichtung --test anmelde_audit --test auth --test benutzer --test einmalpasswort` → grün.
-- [ ] **Step 5:** Commit `fix(auth): TOTP-Einrichtung zählt Fehlversuche und verfällt (AUTH-04)`.
+- [x] **Step 4:** `cargo test --test totp_einrichtung --test anmelde_audit --test auth --test benutzer --test einmalpasswort` → grün.
+- [x] **Step 5:** Commit `fix(auth): TOTP-Einrichtung zählt Fehlversuche und verfällt (AUTH-04)`.
 
 ### Task 4: Profilseite „Neu beginnen“
 
@@ -158,15 +158,15 @@ mit `UPDATE … WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?`, `rows_
 - Modify: `frontend/src/pages/ProfilPage.tsx`, `frontend/src/api/totp.ts` (Doku-Kommentar)
 - Test: `frontend/src/pages/ProfilPage.test.tsx`
 
-- [ ] **Step 1: Failing test** `„Neu beginnen“ verlässt die QR-Ansicht und öffnet wieder die
+- [x] **Step 1: Failing test** `„Neu beginnen“ verlässt die QR-Ansicht und öffnet wieder die
   Passwortabfrage` — Einrichtung starten (`einrichtungMitPasswort`), `enroll/finish` antwortet
   422 „Keine offene Einrichtung. Bitte neu beginnen.“, Meldung sichtbar; Klick „Neu beginnen“ →
   kein QR-Code, keine Meldung, Dialog mit „Aktuelles Passwort“ offen.
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend vitest run src/pages/ProfilPage.test.tsx` → FAIL.
-- [ ] **Step 3:** Knopf neben „Bestätigen“ (`Button`, nicht primär); setzt `totpEnrollment`,
+- [x] **Step 2:** `mise exec -- pnpm -C frontend vitest run src/pages/ProfilPage.test.tsx` → FAIL.
+- [x] **Step 3:** Knopf neben „Bestätigen“ (`Button`, nicht primär); setzt `totpEnrollment`,
   `totpFehler` zurück, `totpForm.resetFields()`, `setTotpDialogOffen(true)`.
-- [ ] **Step 4:** Test grün, `mise exec -- pnpm -C frontend lint` und `typecheck` grün.
-- [ ] **Step 5:** Commit `feat(profil): Einrichtung des zweiten Faktors neu beginnen`.
+- [x] **Step 4:** Test grün, `mise exec -- pnpm -C frontend lint` und `typecheck` grün.
+- [x] **Step 5:** Commit `feat(profil): Einrichtung des zweiten Faktors neu beginnen`.
 
 ### Task 5: Doku und Bilder
 
@@ -176,14 +176,14 @@ mit `UPDATE … WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?`, `rows_
 - Modify: `docs/anwender/kapitel/profil-sicherheit.md` („Den zweiten Faktor einrichten“)
 - Modify: `docs/anwender/bilder/profil-sicherheit/*.png` (neu erzeugt)
 
-- [ ] **Step 1:** Texte nach der Spec, Kapitelform nach `docs/anwender/AGENTS.md`.
-- [ ] **Step 2:** `cargo build`, dann in `frontend/`:
+- [x] **Step 1:** Texte nach der Spec, Kapitelform nach `docs/anwender/AGENTS.md`.
+- [x] **Step 2:** `cargo build`, dann in `frontend/`:
   `mise exec -- pnpm doku:bilder --grep profil-sicherheit`; Bilder ansehen.
-- [ ] **Step 3:** Doku-Wächter laut `docs/anwender/AGENTS.md` grün.
-- [ ] **Step 4:** Commit `docs: TOTP-Einrichtung mit Frist, Fehlversuchen und neuen Ereignissen`.
+- [x] **Step 3:** Doku-Wächter laut `docs/anwender/AGENTS.md` grün.
+- [x] **Step 4:** Commit `docs: TOTP-Einrichtung mit Frist, Fehlversuchen und neuen Ereignissen`.
 
 ### Task 6: Abschluss
 
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
-- [ ] Review nach Ermessen (Anlass: Anmeldung, Migration) mit `references/review-pruefliste.md`.
-- [ ] Bilder der Änderung für PR und Meldung.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
+- [x] Review nach Ermessen (Anlass: Anmeldung, Migration) mit `references/review-pruefliste.md`.
+- [x] Bilder der Änderung für PR und Meldung.
