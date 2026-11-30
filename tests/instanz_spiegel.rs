@@ -534,9 +534,14 @@ async fn ein_verfaelschtes_stueck_beginnt_neu_und_ein_geaenderter_anhang_auch() 
         ab: 0,
         daten: base64::engine::general_purpose::STANDARD.encode(vec![0u8; 1000]),
     };
-    lifeline_hub::instanz::spiegel::anhang::uebernehme_teile(&mut conn, kopplung, &[falsch])
-        .await
-        .unwrap();
+    lifeline_hub::instanz::spiegel::anhang::uebernehme_teile(
+        &mut conn,
+        kopplung,
+        &[falsch],
+        i64::MAX,
+    )
+    .await
+    .unwrap();
     drop(conn);
     let (empfangen, fertig): (i64, Option<String>) =
         sqlx::query_as("SELECT empfangen, fertig_at FROM spiegel_anhang")
@@ -676,9 +681,10 @@ async fn ein_zu_grosser_inhalt_wird_nicht_geholt() {
     assert!(angefordert.is_none(), "nicht angefordert");
     let kopplung: i64 = eine(&hub.pool, "SELECT id FROM instanz_kopplung").await;
     let mut conn = hub.pool.acquire().await.unwrap();
-    let abrufe = lifeline_hub::instanz::spiegel::anhang::offene_abrufe(&mut conn, kopplung)
-        .await
-        .unwrap();
+    let abrufe =
+        lifeline_hub::instanz::spiegel::anhang::offene_abrufe(&mut conn, kopplung, i64::MAX)
+            .await
+            .unwrap();
     assert!(abrufe.is_empty(), "kein Abruf: {abrufe:?}");
 }
 
@@ -1307,6 +1313,7 @@ async fn eine_fremde_kopplung_erreicht_weder_anhaenge_noch_quittungen_noch_spieg
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        kontingent: lifeline_hub::instanz::spiegel::kontingent::Kontingent::default(),
     };
     let mut conn = hub.pool.acquire().await.unwrap();
     let erg = uebernehmen::uebernehmen(&mut conn, &empf, &l)

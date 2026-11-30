@@ -99,7 +99,9 @@ pub const NUR_PASSKEY: &str = "Admins melden sich hier per Passkey an.";
 
 /// Passkey-Pflicht (D7): ein System-Admin mit Anmelde-Passkey meldet sich an einer Instanz, die
 /// die Geheimnisse seiner Org verteilt, nicht per Passwort an. Ohne Passkey gehen seine
-/// Geheimnisse nicht hinaus, also bleibt ihm das Passwort.
+/// Geheimnisse nicht hinaus, also bleibt ihm das Passwort. Ist der Passkey-Weg nicht gebaut
+/// (etwa nach einem Hostnamenwechsel) oder abgeschaltet, gilt die Pflicht nicht: sonst käme der
+/// Admin auf keinem Weg hinein (AUTH-06, ADR-0120). Abschalten lässt ihn die Registry dann nicht.
 pub async fn check_passkey_pflicht(
     pool: &SqlitePool,
     benutzer: &crate::auth::Benutzer,
@@ -110,7 +112,11 @@ pub async fn check_passkey_pflicht(
     .bind(benutzer.id)
     .fetch_one(pool)
     .await?;
-    if hat_passkey && is_passkey_pflichtig(pool, benutzer).await? {
+    if hat_passkey
+        && is_passkey_pflichtig(pool, benutzer).await?
+        && crate::auth::provider::registry::is_aktiviert(pool, crate::auth::provider::ID_WEBAUTHN)
+            .await?
+    {
         return Err(AppError::ForbiddenMit(NUR_PASSKEY.into()));
     }
     Ok(())

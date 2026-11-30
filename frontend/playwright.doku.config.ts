@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { KONTEXTE } from './e2e/doku-bilder/kontexte';
-import { ADMIN_PW } from './e2e/rollen-kern';
+import { ADMIN_START_PW } from './e2e/rollen-kern';
 import {
   backendBinaer,
   fallbackChromiumPath,
@@ -113,7 +113,7 @@ export default defineConfig({
       name: 'Backend',
       // `--demo-daten` schaltet `/api/demo-data` frei (src/AGENTS.md, Demo-Daten);
       // `--kritis-extrakt false` wie im e2e-Lauf (kein Deutschland-Extrakt je Lauf).
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_PW} --kritis-extrakt false --demo-daten --lizenz-akzeptiert`,
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --demo-daten --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

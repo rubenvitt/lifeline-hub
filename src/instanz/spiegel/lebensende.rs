@@ -177,21 +177,36 @@ pub async fn geloeschte_akten_uebernehmen(
     Ok(geloescht)
 }
 
-/// Der Spiegel dieser Kopplung mit der Kennung, samt Stand.
+/// Ein Spiegel dieser Kopplung mit der Kennung, samt Stand.
+struct SpiegelDerKopplung {
+    einsatz_id: i64,
+    stand: i64,
+    /// Zuordnung gültig und Spiegel nicht beendet (LLH-2182, INST-04). Sonst bleibt der Spiegel
+    /// lesbar (D14), aber der frühere Führer bestimmt nicht mehr über sein Ende.
+    gilt: bool,
+}
+
+/// Der Spiegel dieser Kopplung mit der Kennung.
 async fn spiegel_der_kopplung(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     kennung: &str,
-) -> Result<Option<(i64, i64)>, AppError> {
-    Ok(sqlx::query_as(
-        "SELECT s.einsatz_id, s.stand FROM einsatz_spiegel s \
+) -> Result<Option<SpiegelDerKopplung>, AppError> {
+    let zeile: Option<(i64, i64, bool)> = sqlx::query_as(
+        "SELECT s.einsatz_id, s.stand, \
+         (o.widerrufen_at IS NULL AND s.beendet_at IS NULL) FROM einsatz_spiegel s \
          JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
          WHERE s.fremde_kennung = ? AND o.kopplung_id = ?",
     )
     .bind(kennung)
     .bind(kopplung_id)
     .fetch_optional(&mut *conn)
-    .await?)
+    .await?;
+    Ok(zeile.map(|(einsatz_id, stand, gilt)| SpiegelDerKopplung {
+        einsatz_id,
+        stand,
+        gilt,
+    }))
 }
 
 /// Merkt die Spiegel dieser Kopplung zum Abräumen vor, deren Führer `geloescht` meldet (LLH-1852,
@@ -208,7 +223,12 @@ pub async fn geloescht_uebernehmen(
         if l.art != LEBENSENDE_GELOESCHT {
             continue;
         }
-        let Some((id, _)) = spiegel_der_kopplung(conn, kopplung.id, &l.kennung).await? else {
+        let Some(SpiegelDerKopplung {
+            einsatz_id: id,
+            gilt: true,
+            ..
+        }) = spiegel_der_kopplung(conn, kopplung.id, &l.kennung).await?
+        else {
             continue;
         };
         if super::fuehrung::is_fuehrer_des_spiegels(conn, &l.kennung, &kopplung.gegenueber_kennung)
@@ -360,12 +380,23 @@ pub async fn verwahrung_annehmen(
             _ => (angenommen(conn, &l.kennung, eigen_id).await?, None),
         }));
     }
-    let Some((id, stand)) = spiegel_der_kopplung(conn, kopplung.id, &l.kennung).await? else {
+    let Some(SpiegelDerKopplung {
+        einsatz_id: id,
+        stand,
+        gilt,
+    }) = spiegel_der_kopplung(conn, kopplung.id, &l.kennung).await?
+    else {
         return Ok(Some((
             wartet(&l.kennung, "Noch nicht gespiegelt".into()),
             None,
         )));
     };
+    if !gilt {
+        return Ok(Some((
+            wartet(&l.kennung, "Zuordnung widerrufen".into()),
+            None,
+        )));
+    }
     if stand != l.stand {
         return Ok(Some((
             wartet(&l.kennung, format!("Stand {stand} von {}", l.stand)),

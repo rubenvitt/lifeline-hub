@@ -47,7 +47,8 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   `ASWebAuthenticationSession` (`aswas.rs`), PKCE-`verifier` bleibt in der Hülle, Rücksprung nur
   aus der Sitzung (`anmeldung::folge`); eingelöst per `eval` im startenden Fenster mit doppelter
   Origin-Prüfung, Server `POST /api/auth/app-code[/redeem]` (einheitlich 401, Audit
-  `systembrowser`). Ein `lifeline://anmeldung` von außen bleibt wirkungslos.
+  `systembrowser`; die eingelöste Sitzung endet mit der ausstellenden, LLH-2176). Ein
+  `lifeline://anmeldung` von außen bleibt wirkungslos.
 - Adresse, Deeplink (`lifeline://verbinden?server=`, Vertrag für LFH-38) und Speicherung sind
   reine, getestete Funktionen (`adresse.rs`, `deeplink.rs`, `verbindung.rs`). `verbindung.json`
   trägt neben `server` die Liste `bekannt` (LLH-1282, neuester zuerst, höchstens

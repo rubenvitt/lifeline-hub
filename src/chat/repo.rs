@@ -375,8 +375,9 @@ pub async fn anlegen_mit_erwaehnungen(
         .collect();
     let nutzer_json = serde_json::to_string(&nutzer).expect("ID-Liste serialisierbar");
     let funktionen_json = serde_json::to_string(&funktionen).expect("Codeliste serialisierbar");
+    let anhaenge_json = serde_json::to_string(anhang_ids).expect("ID-Liste serialisierbar");
     let id = crate::write_retry!(pool, |conn| {
-        for &aid in anhang_ids {
+        if !anhang_ids.is_empty() {
             // Modulgebundene Anhänge (Dokument LFH-632, ETB LFH-117, Schaden LFH-21) sind nicht
             // verknüpfbar: sie gehören ihrem Modul, ein zweiter Linker würde deren Lösch-/
             // Rechte-Semantik aushebeln („eine Datei, ein Lebenszyklus"). Die Bedingung kommt
@@ -389,29 +390,37 @@ pub async fn anlegen_mit_erwaehnungen(
             // Tombstone (LFH-116) gesperrte Datei an die eigene Nachricht und lüde sie dort,
             // bis ins ETB heraufgestuft. Alles andere klingt wie eine unbekannte ID, auch vor
             // der Typ-Prüfung, damit sich keine IDs abtasten lassen.
-            let mime: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                "SELECT a.mime FROM anhang a WHERE a.id = ? AND a.einsatz_id = ? AND NOT {} \
+            //
+            // Eine Abfrage für die ganze Liste (LLH-2195, `src/AGENTS.md`, „Eingabegrenzen“); die
+            // Zeilen kommen in der Reihenfolge der Liste, die Prüfung läuft wie zuvor je ID.
+            let gefunden: Vec<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT a.mime FROM json_each(?) j \
+                   LEFT JOIN anhang a ON a.id = j.value AND a.einsatz_id = ? AND NOT {} \
                    AND (EXISTS (SELECT 1 FROM chat_nachricht_anhang c \
                                   JOIN chat_nachricht n ON n.id = c.nachricht_id \
                                  WHERE c.anhang_id = a.id AND n.geloescht_at IS NULL) \
                         OR (a.hochgeladen_von = ? AND NOT EXISTS \
-                              (SELECT 1 FROM chat_nachricht_anhang c WHERE c.anhang_id = a.id)))",
+                              (SELECT 1 FROM chat_nachricht_anhang c WHERE c.anhang_id = a.id))) \
+                 ORDER BY j.key",
                 crate::anhang::repo::modul_gebunden_sql("a")
             )))
-            .bind(aid)
+            .bind(&anhaenge_json)
             .bind(einsatz_id)
             .bind(autor_id)
-            .fetch_optional(&mut *conn)
+            .fetch_all(&mut *conn)
             .await?;
-            let Some(mime) = mime else {
-                return Err(AppError::Validation(
-                    "Unbekannter oder fremder Anhang".into(),
-                ));
-            };
-            // LFH-745: Ein ungebundener Upload eines anderen Moduls (ETB nimmt die Dokument-
-            // Allowlist, also auch HEIC/TIFF) fällt durch die Kreuzsperre. Der Chat prüft deshalb
-            // beim Verknüpfen selbst gegen seine Allowlist, mit dem Wortlaut seines Uploads.
-            crate::anhang::pruefe_mime(&mime, crate::anhang::ERLAUBTE_MIME)?;
+            for mime in gefunden {
+                let Some(mime) = mime else {
+                    return Err(AppError::Validation(
+                        "Unbekannter oder fremder Anhang".into(),
+                    ));
+                };
+                // LFH-745: Ein ungebundener Upload eines anderen Moduls (ETB nimmt die Dokument-
+                // Allowlist, also auch HEIC/TIFF) fällt durch die Kreuzsperre. Der Chat prüft
+                // deshalb beim Verknüpfen selbst gegen seine Allowlist, mit dem Wortlaut seines
+                // Uploads.
+                crate::anhang::pruefe_mime(&mime, crate::anhang::ERLAUBTE_MIME)?;
+            }
         }
 
         // Nach den Anhängen: ihr 400 geht dem 422 des Zusammenhangs vor.
@@ -443,12 +452,13 @@ pub async fn anlegen_mit_erwaehnungen(
         .fetch_one(&mut *conn)
         .await?;
 
-        for &aid in anhang_ids {
+        if !anhang_ids.is_empty() {
             sqlx::query(
-                "INSERT INTO chat_nachricht_anhang (nachricht_id, anhang_id) VALUES (?, ?)",
+                "INSERT INTO chat_nachricht_anhang (nachricht_id, anhang_id) \
+                 SELECT ?, value FROM json_each(?)",
             )
             .bind(id)
-            .bind(aid)
+            .bind(&anhaenge_json)
             .execute(&mut *conn)
             .await?;
         }

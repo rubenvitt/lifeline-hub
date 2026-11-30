@@ -27,6 +27,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::parse();
+    // Netz unter den ausdrücklichen Rechten (LLH-2189, `owner_only`): Was der Server sonst anlegt,
+    // bekommt nur Besitzerrechte. Vor dem ersten Thread, der Dateien schreibt.
+    lifeline_hub::owner_only::restrict_umask();
     // Kennung ausgehender Abrufe (LLH-1547): vor dem ersten HTTP-Client setzen.
     lifeline_hub::ausgehend::set_betreiber_kontakt(config.betreiber_kontakt()?);
 
@@ -139,6 +142,19 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     for warnung in warnungen {
         tracing::warn!("{warnung}");
     }
+    // Rechte einer vorhandenen Datenbank setzt der Betreiber; der Start sagt nur, wenn sie offen
+    // sind (LLH-2189). Vor `connect`, das `-wal`/`-shm` mit denselben Rechten anlegt.
+    for pfad in [
+        config.db_path.clone(),
+        format!("{}-wal", config.db_path),
+        format!("{}-shm", config.db_path),
+    ] {
+        if let Some(warnung) =
+            lifeline_hub::owner_only::open_mode_warning(Path::new(&pfad), "Datenbank")
+        {
+            tracing::warn!("{warnung}");
+        }
+    }
     let pool = db::connect(&config.db_path).await?;
     db::migrate(&pool).await?;
     // Zähler des Stammdaten-Logs auf die Uhr (LLH-1853, D3): Nach dem Zurückspielen einer
@@ -190,7 +206,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         #[cfg(not(feature = "dev-seeds"))]
         if let Some(pw) = &ergebnis.generiertes_passwort {
             tracing::warn!(
-                "Initiales Admin-Passwort (bitte sicher notieren und nach Login ändern): {pw}"
+                "Initiales Admin-Passwort (gilt nur für die erste Anmeldung, danach ein eigenes festlegen): {pw}"
             );
         }
     }
@@ -316,8 +332,19 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     lifeline_hub::instanz::melden::set_abstand(config.instanz_melden_sekunden);
     lifeline_hub::instanz::melden::start(pool.clone());
+    // Das Referenzschema des Spiegels einmal vorab lesen (LLH-2186): es migriert eine eigene
+    // In-Memory-Datenbank, und das soll nicht der erste Abgleich in seiner Schreibtransaktion tun.
+    tokio::spawn(async {
+        if let Err(e) = lifeline_hub::instanz::spiegel::schema::schema().await {
+            tracing::error!("Spiegel: Referenzschema nicht lesbar: {e}");
+        }
+    });
     // Spiegel (LLH-1492): Abgleich der Einsätze mit gekoppelten Instanzen, eigener Takt.
     lifeline_hub::instanz::spiegel::takt::set_abstand(config.instanz_spiegel_sekunden);
+    lifeline_hub::instanz::spiegel::kontingent::set(
+        config.instanz_spiegel_einsaetze_max,
+        config.instanz_spiegel_inhalt_gib_max,
+    );
     // Der Takt startet, sobald der Router steht (er führt Anträge darüber aus, D11).
     // Purge-Scheduler (Soft-Delete + PII-Schwärzung).
     lifeline_hub::einsatz::purge_scheduler::starte_purge_scheduler(pool.clone(), live.clone());
@@ -509,13 +536,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
 
     // AV-Scan-Konfiguration prozessweit setzen (nicht in `AppState`, wegen der
     // Test-Konstruktionen).
-    if config.clamav_addr.is_some() && !cfg!(feature = "clamav") {
-        tracing::warn!(
-            "LIFELINE_CLAMAV_ADDR ist gesetzt, aber die Binary wurde mit `--no-default-features` \
-             OHNE das (default-aktive) `clamav`-Feature gebaut — Uploads werden NICHT gescannt und \
-             je nach --clamav-fail-open abgelehnt (fail-closed, Default) oder ungeprüft \
-             durchgelassen. Für echtes Scannen den Default-Build verwenden (clamav ist an)."
-        );
+    for meldung in config.clamav_startup_messages() {
+        match meldung {
+            lifeline_hub::config::StartupMessage::Warning(text) => tracing::warn!("{text}"),
+            lifeline_hub::config::StartupMessage::Info(text) => tracing::info!("{text}"),
+        }
     }
     lifeline_hub::anhang::init_scan_config(lifeline_hub::anhang::ScanConfig {
         clamd_addr: config.clamav_addr.clone(),
@@ -629,6 +654,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     lifeline_hub::extract::init_cdn_proxys(cdn.to_vec());
 
+    // HSTS (LLH-2191) wirkt nur unter `--tls`; ohne steht der Schalter wirkungslos herum.
+    if config.hsts && !config.tls {
+        tracing::warn!(
+            "--hsts (LIFELINE_HSTS) wirkt nur unter --tls; der Server sendet kein \
+             Strict-Transport-Security."
+        );
+    }
     // Einwurf ohne TLS (ADR-0023): der Schalter nimmt Schlüssel und Alarmtext im Klartext an und
     // steht deshalb im Log. Unter `--tls` kommt ohnehin nichts unverschlüsselt an.
     if config.einwurf_allow_http && !config.tls {
@@ -711,6 +743,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         ausgang_wecker: ausgang_wecker.clone(),
         fremdebene_abrufer: Default::default(),
         drohne,
+        speicher: lifeline_hub::speicher::Speichergrenzen::aus_config(
+            &config.db_path,
+            config.upload_mindestplatz_mib,
+            config.einsatz_speicher_hinweis_mib,
+        ),
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());
@@ -723,6 +760,8 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            upload_durchsatz: None,
+            hsts: config.hsts_aktiv(),
         },
     );
     lifeline_hub::instanz::spiegel::takt::start(spiegel_pool, app.clone());

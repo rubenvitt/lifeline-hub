@@ -1,5 +1,5 @@
 import { expect, request, type FullConfig } from '@playwright/test';
-import { ADMIN, ADMIN_PW } from './rollen-kern';
+import { startAdminAnmelden } from './rollen-kern';
 import { GEOCODER_LOOPBACK, setGeocoderUrl } from './geocoder-kern';
 
 /**
@@ -12,17 +12,15 @@ import { GEOCODER_LOOPBACK, setGeocoderUrl } from './geocoder-kern';
 export const E2E_STANDARD_RUFNAME = { von: 'ELW 1', an: 'ELW 1' };
 
 /**
- * Läuft nach dem Start der Webserver, vor der ersten Spec. Jeder Shard der CI hat sein eigenes
+ * Legt das Passwort des Start-Admins fest (AUTH-09, `startAdminAnmelden`). Läuft nach dem Start
+ * der Webserver, vor der ersten Spec. Jeder Shard der CI hat sein eigenes
  * Backend und läuft deshalb hier durch.
  */
 export default async function globaleVorbereitung(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL;
   const api = await request.newContext({ baseURL });
   try {
-    const login = await api.post('/api/auth/login', {
-      data: { benutzername: ADMIN, passwort: ADMIN_PW },
-    });
-    expect(login.ok(), `Admin-Anmeldung: ${login.status()} ${await login.text()}`).toBe(true);
+    await startAdminAnmelden(api);
     const gesetzt = await api.put('/api/user-settings/etb_standard_rufname', {
       data: { wert: JSON.stringify(E2E_STANDARD_RUFNAME) },
     });

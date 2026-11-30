@@ -7,7 +7,7 @@
 //! - Die Gültigkeit begrenzt nur, wie lange man sich anmelden kann, nicht wie lange eine Anmeldung
 //!   gilt. Vorgabe [`VORGABE_MINUTEN`], höchstens [`HOECHSTENS_MINUTEN`]. Ein geplantes Ende kennt
 //!   der Einsatz nicht; mit seinem Abschluss endet die Einladung über die Prüfung „Einsatz aktiv“
-//!   in [`einladung_einloesen`].
+//!   in [`einladung_einloesen`], und das Wiederöffnen widerruft sie ([`widerrufe_offene`]).
 
 use crate::error::AppError;
 use crate::geraet::code;
@@ -128,6 +128,23 @@ pub async fn widerrufen(
          WHERE id = ? AND widerrufen_at IS NULL",
     )
     .bind(einladung_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Widerruft jede noch nicht abgelaufene Einladung des Einsatzes. Wiederöffnen und Spiegel rufen
+/// das (LLH-2197, GER-04): der Abschluss beendet eine Einladung nur über die Prüfung „Einsatz
+/// aktiv“, und mit dem Rückweg nach `aktiv` nähme der alte QR sonst wieder Anmeldungen an.
+pub async fn widerrufe_offene(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE helfer_einladung SET widerrufen_at = datetime('now') \
+         WHERE einsatz_id = ? AND widerrufen_at IS NULL AND laeuft_ab_at > datetime('now')",
+    )
+    .bind(einsatz_id)
     .execute(&mut *conn)
     .await?;
     Ok(())

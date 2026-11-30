@@ -599,7 +599,7 @@ async fn is_im_einsatz(
     tabelle: &str,
     lokal: &str,
 ) -> Result<bool, AppError> {
-    let schema = super::schema::schema(&mut *conn).await?;
+    let schema = super::schema::schema().await?;
     let Some(t) = schema.tabelle(tabelle) else {
         return Ok(false);
     };

@@ -76,6 +76,10 @@ pub async fn bootstrap_admin(
         ));
     }
 
+    // AUTH-09: dieselben Grenzen wie jedes andere neue Passwort (8–128 Zeichen).
+    if let Some(p) = admin_passwort {
+        crate::routes::benutzer::pruefe_passwort_laenge(p)?;
+    }
     let (passwort, generiert) = match admin_passwort {
         Some(p) => (p.to_string(), None),
         None => {
@@ -94,9 +98,12 @@ pub async fn bootstrap_admin(
     .fetch_one(&mut *tx)
     .await?;
 
+    // AUTH-09: das Startpasswort steht im Log oder in der Umgebung; es gilt nur für die erste
+    // Anmeldung, die über `POST /api/auth/password/set` ein eigenes festlegt (wie LFH-1121).
     sqlx::query(
-        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle) \
-         VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO benutzer \
+            (org_id, anzeigename, benutzername, passwort_hash, system_rolle, passwort_wechsel_pflicht) \
+         VALUES (?, ?, ?, ?, ?, 1)",
     )
     .bind(org_id)
     .bind("Administrator")
@@ -273,6 +280,42 @@ mod tests {
                 .unwrap_err();
             assert!(matches!(err, AppError::Validation(_)), "{err:?}");
         }
+    }
+
+    /// AUTH-09: das Startpasswort, erzeugt (steht im Log) oder vorgegeben (steht in der
+    /// Umgebung), gilt nur für die erste Anmeldung. Mutationsprobe: ohne die Spalte im `INSERT`
+    /// steht der Zwang auf 0.
+    #[tokio::test]
+    async fn start_admin_steht_unter_aenderungszwang() {
+        for vorgabe in [None, Some("startpw12")] {
+            let pool = crate::db::test_pool().await;
+            bootstrap_admin(&pool, "Orga", "admin", vorgabe)
+                .await
+                .unwrap();
+            let zwang: bool = sqlx::query_scalar(
+                "SELECT passwort_wechsel_pflicht FROM benutzer WHERE benutzername = 'admin'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert!(zwang, "Vorgabe {vorgabe:?}");
+        }
+    }
+
+    /// AUTH-09: ein vorgegebenes Startpasswort braucht dieselbe Länge wie jedes andere (8–128
+    /// Zeichen); sonst bricht der erste Start ab, statt ein schwaches Konto anzulegen.
+    #[tokio::test]
+    async fn vorgegebenes_startpasswort_braucht_die_mindestlaenge() {
+        let pool = crate::db::test_pool().await;
+        let err = bootstrap_admin(&pool, "Orga", "admin", Some("kurz"))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, AppError::Validation(_)), "{err:?}");
+        let benutzer: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benutzer")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(benutzer, 0);
     }
 
     #[tokio::test]
@@ -532,10 +575,12 @@ mod tests {
     #[tokio::test]
     async fn ist_idempotent_bei_vorhandenen_benutzern() {
         let pool = crate::db::test_pool().await;
-        bootstrap_admin(&pool, "Orga", "admin", Some("pw"))
+        bootstrap_admin(&pool, "Orga", "admin", Some("startpw12"))
             .await
             .unwrap();
 
+        // Zu kurz, aber kein erster Start: eine bestehende Installation mit kurzem
+        // `LIFELINE_ADMIN_PASSWORD` startet weiter (AUTH-09 prüft nur beim Anlegen).
         let erg2 = bootstrap_admin(&pool, "Orga", "admin2", Some("pw2"))
             .await
             .unwrap();

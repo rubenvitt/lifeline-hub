@@ -4784,6 +4784,7 @@ dependencies = [
  "reqwest",
  "rust-embed",
  "rust_xlsxwriter",
+ "rustix 1.1.6",
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",

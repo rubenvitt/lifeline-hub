@@ -70,9 +70,7 @@ async fn live_feed_sendet_sein_erstes_byte_sofort() {
 /// Router mit eigenen Stromgrenzen, dazu Pool und Hub.
 async fn setup_mit_grenzen(grenzen: StromGrenzen) -> (axum::Router, sqlx::SqlitePool, LiveHub) {
     let pool = lifeline_hub::db::test_pool().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let live = LiveHub::mit_stromgrenzen(grenzen);
     let router = lifeline_hub::app::build_router(test_state(&pool, &live));
     (router, pool, live)

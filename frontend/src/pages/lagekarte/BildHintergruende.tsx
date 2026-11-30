@@ -11,6 +11,7 @@ import type { Hintergrundbild } from '../../api/kartenbilder';
 import AnsichtZuordnung from './AnsichtZuordnung';
 import { FehlerSlot, leistenZeileStil, namensteilStil } from './leistenTeile';
 import type { SidebarProps } from './Sidebar';
+import { KARTE_BILD_NAME_MAX } from '../../api/eingabegrenzen';
 
 /**
  * Das Bild, dessen Entfernen bestätigt werden soll — oder `null`, wenn es keins (mehr) gibt. Nicht
@@ -113,6 +114,9 @@ export default function BildHintergruende(
                     darfSchreiben
                       ? {
                           tooltip: 'Umbenennen',
+                          // Grenze des Servers (LLH-2188), `frontend/AGENTS.md`, „Freitext nie
+                          // länger als der Server erlaubt“.
+                          maxLength: KARTE_BILD_NAME_MAX,
                           onChange: (val) => {
                             const t = val.trim();
                             if (t && t !== b.name) props.onBildUmbenennen(b.id, t);

@@ -1438,7 +1438,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_sicherung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1509,7 +1509,8 @@
           "ortung_personen_ausgeschaltet",
           "aufbewahrung_frist_geaendert",
           "skelett_frist_geaendert",
-          "nachbereitung_frist_geaendert"
+          "nachbereitung_frist_geaendert",
+          "sicherung_heruntergeladen"
         ]
       },
       "AdressatKategorie": {
@@ -4267,7 +4268,7 @@
       },
       "BenachrichtigungArt": {
         "type": "string",
-        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0398_benachrichtigung_auftrag_abgelehnt.sql`)\nspiegelt `ALLE`.",
+        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)\nspiegelt `ALLE`.",
         "enum": [
           "sofortmeldung",
           "sofortmeldung_eskaliert",
@@ -4293,6 +4294,7 @@
           "vermisstenmeldung",
           "wieder_verfuegbar",
           "chat_erwaehnung",
+          "speicher_kontingent",
           "einsatz_aufnahme",
           "einsatz_neu",
           "unwetter",
@@ -6239,6 +6241,32 @@
           "in_dienst",
           "ausser_dienst"
         ]
+      },
+      "DiscardReportSuggestions": {
+        "type": "object",
+        "description": "Alle offenen Vorschläge eines Zugangs verwerfen (`POST …/report-suggestions/discard`).",
+        "required": [
+          "access_id"
+        ],
+        "properties": {
+          "access_id": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscardedReportSuggestions": {
+        "type": "object",
+        "description": "Wie viele Vorschläge das Sammelverwerfen verworfen hat (0, wenn keine offen waren).",
+        "required": [
+          "discarded"
+        ],
+        "properties": {
+          "discarded": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "DokumentAnlageAnzeige": {
         "type": "object",
@@ -9359,14 +9387,16 @@
       },
       "Ereignis": {
         "type": "string",
-        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und\n`0169_auth_audit_sitzung_beendet.sql` — beide Seiten müssen zusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
+        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen\nzusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
         "enum": [
           "login_ok",
           "login_fehlgeschlagen",
           "logout",
           "passwort_geaendert",
           "passwort_wechsel_abgewiesen",
-          "sitzung_beendet"
+          "sitzung_beendet",
+          "zweitfaktor_aktiviert",
+          "zweitfaktor_einrichtung_abgewiesen"
         ]
       },
       "Erhebung": {
@@ -14989,7 +15019,7 @@
           "oeffnungen": {
             "type": "integer",
             "format": "int64",
-            "description": "Alle Öffnungen der Seite über diesen Link."
+            "description": "Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,\nsteht nur in der Sammelzeile und zählt hier nicht."
           },
           "protokoll": {
             "type": "array",
@@ -15883,6 +15913,7 @@
           "auftrag",
           "nachforderung",
           "meldung",
+          "meldung_vorschlag",
           "bereitstellungsraum",
           "karte_bild",
           "karte_fremdebene",
@@ -20979,6 +21010,17 @@
           "received_at"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReportSuggestionAccess",
+                "description": "Der Maschinenzugang, der ihn eingereicht hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -20999,6 +21041,72 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionAccess": {
+        "type": "object",
+        "description": "Ein Maschinenzugang, von dem Vorschläge stammen.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionAccessCount": {
+        "type": "object",
+        "description": "Offene Vorschläge eines Zugangs am Einsatz (für das Sammelverwerfen).",
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportSuggestionList": {
+        "type": "object",
+        "description": "Die offenen Vorschläge eines Einsatzes (LLH-2180): höchstens 200, älteste zuerst.",
+        "required": [
+          "items",
+          "more",
+          "by_access"
+        ],
+        "properties": {
+          "by_access": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSuggestionAccessCount"
+            },
+            "description": "Je Zugang mit offenen Vorschlägen dessen Zahl, die meisten zuerst."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSuggestion"
+            }
+          },
+          "more": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offene, nicht abgelaufene Vorschläge über `items` hinaus."
           }
         }
       },
@@ -21190,7 +21298,8 @@
           "zugang_wartet",
           "zugang_widerrufen",
           "zugang_abgelaufen",
-          "ohne_events_read"
+          "ohne_events_read",
+          "instanz_gekoppelt"
         ]
       },
       "Sachgebiet": {

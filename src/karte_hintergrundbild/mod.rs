@@ -85,8 +85,20 @@ pub fn pruefe_bereinigbar(daten: &[u8], mime: &str) -> Result<(), AppError> {
         })
 }
 
-/// Validiert `ecken_json`: exakt 4 [lng,lat]-Paare.
-pub fn pruefe_ecken(ecken_json: &str) -> Result<(), AppError> {
+/// Längster Name eines Kartenhintergrunds in Zeichen (LLH-2188). Ein getippter Name darüber ist
+/// 400; ein Name aus dem Dateinamen wird gekürzt (`src/AGENTS.md`, „Eingabegrenzen“). Spiegel
+/// `KARTE_BILD_NAME_MAX` in `frontend/src/api/eingabegrenzen.ts`.
+pub const NAME_MAX: usize = 200;
+
+/// Längster Rohtext der Ecken in Bytes (LLH-2188): vier Paare brauchen weit unter 200 Bytes.
+pub const ECKEN_JSON_MAX: usize = 2048;
+
+/// Prüft `ecken_json` (höchstens [`ECKEN_JSON_MAX`] Bytes, genau vier endliche [lng,lat]-Paare)
+/// und liefert die Normalform zum Speichern (LLH-2188): gespeichert wird nie der Rohtext.
+pub fn normalisiere_ecken(ecken_json: &str) -> Result<String, AppError> {
+    if ecken_json.len() > ECKEN_JSON_MAX {
+        return Err(AppError::Validation("Ecken sind zu lang".into()));
+    }
     let ecken: Vec<[f64; 2]> = serde_json::from_str(ecken_json)
         .map_err(|_| AppError::Validation("Ecken sind kein gültiges JSON".into()))?;
     if ecken.len() != 4 {
@@ -94,7 +106,17 @@ pub fn pruefe_ecken(ecken_json: &str) -> Result<(), AppError> {
             "Genau 4 Eckpunkte erforderlich".into(),
         ));
     }
-    Ok(())
+    if ecken.iter().flatten().any(|z| !z.is_finite()) {
+        return Err(AppError::Validation(
+            "Ecken sind keine endlichen Zahlen".into(),
+        ));
+    }
+    serde_json::to_string(&ecken).map_err(|e| AppError::Internal(format!("Ecken: {e}")))
+}
+
+/// Name aus dem Dateinamen der Datei: niemand hat ihn getippt, also gekürzt auf [`NAME_MAX`].
+pub fn name_aus_dateiname(dateiname: &str) -> String {
+    dateiname.chars().take(NAME_MAX).collect()
 }
 
 pub fn pruefe_opazitaet(o: i64) -> Result<(), AppError> {
@@ -108,6 +130,33 @@ pub fn pruefe_opazitaet(o: i64) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // LLH-2188: Ecken werden normalisiert gespeichert, nicht als Rohtext.
+    #[test]
+    fn normalisiert_ecken_ohne_leerraum() {
+        let roh = " [ [1, 2],[3.5,4],[5,6] ,[7,8]] ";
+        assert_eq!(
+            normalisiere_ecken(roh).unwrap(),
+            "[[1.0,2.0],[3.5,4.0],[5.0,6.0],[7.0,8.0]]"
+        );
+    }
+
+    #[test]
+    fn ecken_ueber_2048_bytes_sind_400() {
+        let roh = format!("[[1,2],[3,4],[5,6],[7,8]]{}", " ".repeat(ECKEN_JSON_MAX));
+        assert!(matches!(
+            normalisiere_ecken(&roh),
+            Err(AppError::Validation(m)) if m == "Ecken sind zu lang"
+        ));
+    }
+
+    #[test]
+    fn drei_ecken_sind_400() {
+        assert!(matches!(
+            normalisiere_ecken("[[1,2],[3,4],[5,6]]"),
+            Err(AppError::Validation(_))
+        ));
+    }
 
     // PNG-Magic: 89 50 4E 47 0D 0A 1A 0A ; JPEG: FF D8 FF
     #[test]
@@ -134,9 +183,9 @@ mod tests {
     #[test]
     fn ecken_genau_vier_paare() {
         let ok = "[[9.0,50.0],[9.1,50.0],[9.1,49.9],[9.0,49.9]]";
-        assert!(pruefe_ecken(ok).is_ok());
-        assert!(pruefe_ecken("[[9.0,50.0],[9.1,50.0]]").is_err()); // nur 2
-        assert!(pruefe_ecken("kein json").is_err());
+        assert!(normalisiere_ecken(ok).is_ok());
+        assert!(normalisiere_ecken("[[9.0,50.0],[9.1,50.0]]").is_err()); // nur 2
+        assert!(normalisiere_ecken("kein json").is_err());
     }
     #[test]
     fn opazitaet_bereich() {

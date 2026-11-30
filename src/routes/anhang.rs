@@ -1,6 +1,7 @@
 use crate::anhang::{self, AnhangAnzeige};
 use crate::app::AppState;
-use crate::einsatz::kontext::{EinsatzErfassungszugriff, EinsatzLesezugriff};
+use crate::einsatz::kontext::{EinsatzErfassungszugriff, EinsatzKontext, EinsatzLesezugriff};
+use crate::einsatz::modul::Chat;
 use crate::error::AppError;
 use crate::extract::PfadParam;
 use axum::extract::{Multipart, State};
@@ -9,6 +10,20 @@ use axum::response::Response;
 use axum::Json;
 
 use super::support::{anhang_antwort, original_freigeben, Fassung, FassungParam};
+
+/// Eine Datei an einer Chat-Nachricht gehört dem Chat: die modul-lose generische Route
+/// verlangt dann dessen Freigabe (LLH-2195, DATEI-02). Ungebundene und modulgebundene Dateien
+/// regeln die übrigen Prüfungen.
+async fn fordere_chat_bei_chat_datei(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    linker: &anhang::repo::LinkerStand,
+) -> Result<(), AppError> {
+    if linker.ist_chat_gebunden() {
+        ctx.fordere_zielmodul::<Chat>(&state.pool).await?;
+    }
+    Ok(())
+}
 
 /// Ein UNGEBUNDENER Anhang gehört vorerst der Person, die ihn hochgeladen hat: wem er gehören
 /// wird (Chat oder ein modulgebundener Linker aus `anhang::repo::MODUL_LINKER`), steht erst mit
@@ -78,6 +93,9 @@ pub async fn hochladen(
 /// Ausblendung; hängt er an einem modulgebundenen Linker (`anhang::repo::MODUL_LINKER`), ist er
 /// nur über die gegatete Route seines Moduls ladbar (404). An einer lebenden Nachricht bleibt er
 /// ladbar (n:m); ein ungebundener nur für die hochladende Person.
+///
+/// Eine Chat-Datei verlangt die Freigabe des Moduls Chat (LLH-2195, 403), vor dem Tombstone:
+/// die Route ist modul-los, ohne diese Prüfung lüde sie, wem der Chat gesperrt ist.
 pub async fn herunterladen(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
@@ -93,6 +111,10 @@ pub async fn herunterladen(
     // Aggregation über alle Linker (modulgebunden → nur über die Modul-Route; nur noch
     // soft-gelöschte Chat-Nachrichten → Tombstone).
     let linker = anhang::repo::linker_stand(&state.pool, anhang_id).await?;
+    if linker.ist_modul_gebunden() {
+        return Err(AppError::NotFound);
+    }
+    fordere_chat_bei_chat_datei(&state, &ctx, &linker).await?;
     if linker.generischer_download_gesperrt() {
         return Err(AppError::NotFound);
     }
@@ -115,7 +137,8 @@ pub async fn herunterladen(
 /// Einsatz; ein fremder Anhang ist 404. CASCADE räumt die `chat_nachricht_anhang`-Verknüpfungen.
 /// Modulgebundene Anhänge werden mit 422 abgewiesen (Wortlaut aus dem Linker-Register) — sie
 /// entfernt ihr Modul, ETB-Anhänge nur die Schwärzung. Einen ungebundenen Anhang verwirft nur,
-/// wer ihn hochgeladen hat (sonst 404).
+/// wer ihn hochgeladen hat (sonst 404). Eine Chat-Datei löscht nur, wer den Chat sehen darf
+/// (LLH-2195, 403).
 pub async fn loeschen(
     State(state): State<AppState>,
     ctx: EinsatzErfassungszugriff,
@@ -125,10 +148,11 @@ pub async fn loeschen(
     if !anhang::repo::gehoert_anhang_zu_einsatz(&state.pool, anhang_id, einsatz_id).await? {
         return Err(AppError::NotFound);
     }
+    let linker = anhang::repo::linker_stand(&state.pool, anhang_id).await?;
+    fordere_chat_bei_chat_datei(&state, &ctx, &linker).await?;
     fordere_hochladende_bei_mitarbeit(&state.pool, ctx.rolle, anhang_id, ctx.benutzer.id).await?;
     // Ein modulgebundener Anhang wird in seinem Modul entfernt (Soft-Delete mit ETB-Nachweis) oder
     // gar nicht (ETB: nur per Schwärzung). Der generische Hard-Delete umginge das → 422.
-    let linker = anhang::repo::linker_stand(&state.pool, anhang_id).await?;
     if let Some(modul) = linker.modul {
         return Err(AppError::UnprocessableEntity(modul.loesch_meldung.into()));
     }

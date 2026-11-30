@@ -36,6 +36,10 @@ wire_enum! {
         Auftrag => "auftrag",
         Nachforderung => "nachforderung",
         Meldung => "meldung",
+        /// Offene Meldungsvorschläge von Fremdsystemen (LLH-2180): neue gebündelt
+        /// ([`LiveHub::publiziere_meldung_vorschlag`]), Verwerfen, Übernehmen und Änderungen an
+        /// der Freigabe sofort. Lädt nur Vorschlagsliste und Modulzähler neu.
+        MeldungVorschlag => "meldung_vorschlag",
         Bereitstellungsraum => "bereitstellungsraum",
         KarteBild => "karte_bild",
         /// Liste oder Daten einer Fremdebene der Lagekarte (LLH-2099).
@@ -148,6 +152,9 @@ impl LiveEvent {
             // Dual: `lage/meldungen` (EinsatzLesezugriff<Lagemeldungen>) liefert die
             // Lageobjekte derselben Meldungen — die Existenz ist dort ohnehin sichtbar.
             LiveEvent::Meldung => &["meldungen", "lagemeldungen"],
+            // Die Vorschläge liegen hinter `EinsatzLesezugriff<Meldungen>`; die Lagemeldungen
+            // zeigen sie nicht.
+            LiveEvent::MeldungVorschlag => &["meldungen"],
             LiveEvent::Bereitstellungsraum => &["bereitstellungsraeume"],
             LiveEvent::KarteBild => &["lagekarte"],
             LiveEvent::KarteFremdebene => &["lagekarte"],
@@ -297,6 +304,30 @@ pub const REPLAY_KARENZ: Duration = Duration::from_secs(10 * 60);
 /// verschwindet damit zwischen `REPLAY_KARENZ` und `REPLAY_KARENZ + KANAL_SWEEP_TAKT` nach dem
 /// Moment, in dem sein letzter Empfänger wegfiel.
 const KANAL_SWEEP_TAKT: Duration = Duration::from_secs(5 * 60);
+
+/// Fenster, in dem neue Meldungsvorschläge eines Einsatzes gebündelt gemeldet werden
+/// ([`LiveHub::publiziere_meldung_vorschlag`], LLH-2180): höchstens ein Ereignis sofort und eins
+/// am Ende des Fensters.
+pub const VORSCHLAG_BUENDEL: Duration = Duration::from_secs(5);
+
+/// Was ein neuer Meldungsvorschlag am Live-Kanal auslöst ([`LiveHub::vorschlag_buendel`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuendelSchritt {
+    /// Jetzt senden; das Fenster beginnt.
+    Sofort,
+    /// Nach dieser Wartezeit einmal senden; im Fenster kam schon eins.
+    Nachlauf(Duration),
+    /// Ein Nachlauf ist schon geplant.
+    Nichts,
+}
+
+/// Stand der Bündelung eines Einsatzes.
+#[derive(Debug, Clone, Copy)]
+struct BuendelStand {
+    /// Zuletzt gesendet (sofort oder als Nachlauf).
+    zuletzt: tokio::time::Instant,
+    nachlauf_geplant: bool,
+}
 
 /// Abstand, in dem eine neue Position eines Helfers der Leitung höchstens gemeldet wird
 /// ([`LiveHub::publiziere_helfer_position`]); der Takt der App ist 30 s.
@@ -476,6 +507,9 @@ pub struct LiveHub {
     /// Wann je Helfer-Kopplung zuletzt eine Position als `helfer` gemeldet wurde
     /// ([`Self::publiziere_helfer_position`]); nur im Speicher.
     helfer_drossel: Arc<std::sync::Mutex<HashMap<i64, Instant>>>,
+    /// Bündelung neuer Meldungsvorschläge je Einsatz ([`Self::publiziere_meldung_vorschlag`]);
+    /// nur im Speicher. `tokio::time::Instant`, damit Tests die Uhr anhalten können.
+    vorschlag_buendel: Arc<std::sync::Mutex<HashMap<i64, BuendelStand>>>,
 }
 
 impl Default for LiveHub {
@@ -558,6 +592,7 @@ impl LiveHub {
             praesenz: Arc::new(praesenz::PraesenzSpeicher::mit_melden(praesenz_tx.clone())),
             praesenz_tx,
             helfer_drossel: Arc::default(),
+            vorschlag_buendel: Arc::default(),
         }
     }
 
@@ -891,6 +926,87 @@ impl LiveHub {
         self.publiziere_helfer(einsatz_id, kopplung_id);
     }
 
+    /// Entscheidet für einen neuen Meldungsvorschlag am Einsatz, ob jetzt, als Nachlauf oder gar
+    /// nicht gesendet wird, und vermerkt die Entscheidung. Räumt Einsätze ohne geplanten Nachlauf
+    /// auf, deren Fenster vorbei ist.
+    pub fn vorschlag_buendel(
+        &self,
+        einsatz_id: i64,
+        jetzt: tokio::time::Instant,
+    ) -> BuendelSchritt {
+        let mut buendel = self
+            .vorschlag_buendel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        buendel.retain(|_, b| {
+            b.nachlauf_geplant || jetzt.saturating_duration_since(b.zuletzt) < VORSCHLAG_BUENDEL
+        });
+        match buendel.get_mut(&einsatz_id) {
+            None => {
+                buendel.insert(
+                    einsatz_id,
+                    BuendelStand {
+                        zuletzt: jetzt,
+                        nachlauf_geplant: false,
+                    },
+                );
+                BuendelSchritt::Sofort
+            }
+            Some(b) if b.nachlauf_geplant => BuendelSchritt::Nichts,
+            Some(b) => {
+                let vergangen = jetzt.saturating_duration_since(b.zuletzt);
+                if vergangen >= VORSCHLAG_BUENDEL {
+                    b.zuletzt = jetzt;
+                    BuendelSchritt::Sofort
+                } else {
+                    b.nachlauf_geplant = true;
+                    BuendelSchritt::Nachlauf(VORSCHLAG_BUENDEL - vergangen)
+                }
+            }
+        }
+    }
+
+    /// Ein neuer Meldungsvorschlag eines Fremdsystems (LLH-2180): `meldung_vorschlag`, gebündelt
+    /// je Einsatz auf eins sofort und höchstens eins am Ende von [`VORSCHLAG_BUENDEL`]. Der
+    /// Nachlauf trägt den letzten Stand; ohne Tokio-Laufzeit wird sofort gesendet.
+    pub fn publiziere_meldung_vorschlag(&self, einsatz_id: i64) {
+        match self.vorschlag_buendel(einsatz_id, tokio::time::Instant::now()) {
+            BuendelSchritt::Sofort => {
+                self.publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag)
+            }
+            BuendelSchritt::Nichts => {}
+            BuendelSchritt::Nachlauf(warten) => {
+                let Ok(laufzeit) = tokio::runtime::Handle::try_current() else {
+                    self.nachlauf_senden(einsatz_id);
+                    return;
+                };
+                let hub = self.clone();
+                laufzeit.spawn(async move {
+                    tokio::time::sleep(warten).await;
+                    hub.nachlauf_senden(einsatz_id);
+                });
+            }
+        }
+    }
+
+    /// Sendet den geplanten Nachlauf und beginnt damit ein neues Fenster.
+    fn nachlauf_senden(&self, einsatz_id: i64) {
+        {
+            let mut buendel = self
+                .vorschlag_buendel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            buendel.insert(
+                einsatz_id,
+                BuendelStand {
+                    zuletzt: tokio::time::Instant::now(),
+                    nachlauf_geplant: false,
+                },
+            );
+        }
+        self.publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
+    }
+
     /// Modul-Ereignis ohne Objekt-Kennung: Payload `{"einsatz_id": …}` (Listen-Refresh).
     pub fn publiziere_einsatz(&self, einsatz_id: i64, event: LiveEvent) {
         self.publiziere_event(
@@ -1076,6 +1192,59 @@ mod tests {
             .fuer_verbindung(7, &HashSet::new(), false, true)
             .expect("Leitung bekommt das Ereignis");
         assert_eq!(an_leitung.data, r#"{"einsatz_id":1,"helfer_id":3}"#);
+    }
+
+    #[test]
+    fn erster_vorschlag_sendet_sofort_weitere_planen_genau_einen_nachlauf() {
+        let hub = LiveHub::new();
+        let t0 = tokio::time::Instant::now();
+        assert_eq!(hub.vorschlag_buendel(1, t0), BuendelSchritt::Sofort);
+        assert_eq!(
+            hub.vorschlag_buendel(1, t0 + Duration::from_secs(2)),
+            BuendelSchritt::Nachlauf(Duration::from_secs(3))
+        );
+        assert_eq!(
+            hub.vorschlag_buendel(1, t0 + Duration::from_secs(3)),
+            BuendelSchritt::Nichts
+        );
+        // Ein anderer Einsatz hat sein eigenes Fenster.
+        assert_eq!(
+            hub.vorschlag_buendel(2, t0 + Duration::from_secs(3)),
+            BuendelSchritt::Sofort
+        );
+    }
+
+    #[test]
+    fn nach_dem_fenster_sendet_ein_vorschlag_wieder_sofort() {
+        let hub = LiveHub::new();
+        let t0 = tokio::time::Instant::now();
+        assert_eq!(hub.vorschlag_buendel(1, t0), BuendelSchritt::Sofort);
+        assert_eq!(
+            hub.vorschlag_buendel(1, t0 + VORSCHLAG_BUENDEL),
+            BuendelSchritt::Sofort
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gebuendelte_vorschlaege_verlieren_den_letzten_stand_nicht() {
+        let hub = LiveHub::new();
+        let mut rx = hub.abonniere(1);
+        hub.publiziere_meldung_vorschlag(1);
+        hub.publiziere_meldung_vorschlag(1);
+        hub.publiziere_meldung_vorschlag(1);
+        let erst = rx.try_recv().unwrap();
+        assert_eq!(erst.event, LiveEvent::MeldungVorschlag);
+        assert!(rx.try_recv().is_err(), "im Fenster kein zweites sofort");
+        tokio::time::sleep(VORSCHLAG_BUENDEL + Duration::from_millis(10)).await;
+        let nach = rx.try_recv().unwrap();
+        assert_eq!(nach.event, LiveEvent::MeldungVorschlag);
+        assert_eq!(nach.data, r#"{"einsatz_id":1}"#);
+        assert!(rx.try_recv().is_err(), "genau ein Nachlauf");
+        // Der Nachlauf öffnet ein neues Fenster: der nächste wird wieder gebündelt.
+        hub.publiziere_meldung_vorschlag(1);
+        assert!(rx.try_recv().is_err());
+        tokio::time::sleep(VORSCHLAG_BUENDEL + Duration::from_millis(10)).await;
+        assert!(rx.try_recv().is_ok());
     }
 
     #[test]
@@ -1310,6 +1479,7 @@ mod tests {
             (LiveEvent::Auftrag, &["auftraege"]),
             (LiveEvent::Nachforderung, &["nachforderungen"]),
             (LiveEvent::Meldung, &["meldungen", "lagemeldungen"]),
+            (LiveEvent::MeldungVorschlag, &["meldungen"]),
             (LiveEvent::Bereitstellungsraum, &["bereitstellungsraeume"]),
             (LiveEvent::KarteBild, &["lagekarte"]),
             (LiveEvent::KarteFremdebene, &["lagekarte"]),

@@ -145,6 +145,9 @@ pub struct WebhookClaims {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignaturError {
     Form,
+    /// Die Signatur gilt, aber die Claims passen nicht zum erwarteten Typ (LLH-2182): kommt von
+    /// der Gegenstelle selbst, etwa aus einem anderen Protokollstand.
+    Claims,
     Algorithmus,
     Signatur,
     Ziel,
@@ -160,6 +163,7 @@ impl std::fmt::Display for SignaturError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let text = match self {
             SignaturError::Form => "Token unlesbar",
+            SignaturError::Claims => "Claims unlesbar",
             SignaturError::Algorithmus => "Algorithmus oder Typ nicht erlaubt",
             SignaturError::Signatur => "Signatur ungültig",
             SignaturError::Ziel => "Token gilt einer anderen Instanz",
@@ -230,7 +234,7 @@ pub(crate) fn verify<C: DeserializeOwned>(
         .map_err(|_| SignaturError::Signatur)?;
     parse_b64(claims_t)
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .ok_or(SignaturError::Form)
+        .ok_or(SignaturError::Claims)
 }
 
 /// Rechnet ohne Überlauf: die Zeitstempel kommen signiert, aber von der Gegenstelle.
@@ -286,6 +290,33 @@ pub fn verify_anfrage(
     body: &[u8],
     jetzt: i64,
 ) -> Result<Anfrage, SignaturError> {
+    let c = verify_anfrage_ohne_body(
+        token,
+        schluessel,
+        absender_kennung,
+        eigene_kennung,
+        methode,
+        pfad,
+        jetzt,
+    )?;
+    check_body(&c, body)?;
+    Ok(c)
+}
+
+/// Prüft Signatur, Absender, Ziel, Methode, Pfad und Zeit einer Anfrage, ohne ihren Body
+/// (LLH-2182, INST-05): Die Signatur deckt Kopf und Claims, nicht den Body. So liest der Empfänger
+/// den Body erst, wenn die Anfrage von der Gegenstelle stammt; den Hash prüft danach
+/// [`check_body`].
+#[allow(clippy::too_many_arguments)]
+pub fn verify_anfrage_ohne_body(
+    token: &str,
+    schluessel: &VerifyingKey,
+    absender_kennung: &str,
+    eigene_kennung: &str,
+    methode: &str,
+    pfad: &str,
+    jetzt: i64,
+) -> Result<Anfrage, SignaturError> {
     let c: Anfrage = verify(token, TYP_ANFRAGE, schluessel)?;
     check_bindung(
         &Bindung {
@@ -302,11 +333,20 @@ pub fn verify_anfrage(
             eigene: eigene_kennung,
             methode,
             pfad,
-            body,
+            body: None,
             jetzt,
         },
     )?;
     Ok(c)
+}
+
+/// Prüft den Body gegen den signierten Hash einer schon geprüften Anfrage
+/// ([`verify_anfrage_ohne_body`]).
+pub fn check_body(claims: &Anfrage, body: &[u8]) -> Result<(), SignaturError> {
+    if claims.bh != sha256_b64(body) {
+        return Err(SignaturError::Body);
+    }
+    Ok(())
 }
 
 /// Die Teile einer Anfrage, die an Absender, Ziel, Methode, Pfad, Body und Zeit binden.
@@ -320,13 +360,14 @@ struct Bindung<'a> {
     bh: &'a str,
 }
 
-/// Was beim Empfänger ankam.
+/// Was beim Empfänger ankam. `body: None`: der Body ist noch nicht gelesen, sein Hash wird danach
+/// geprüft.
 struct Erwartung<'a> {
     absender: &'a str,
     eigene: &'a str,
     methode: &'a str,
     pfad: &'a str,
-    body: &'a [u8],
+    body: Option<&'a [u8]>,
     jetzt: i64,
 }
 
@@ -341,7 +382,7 @@ fn check_bindung(b: &Bindung<'_>, e: &Erwartung<'_>) -> Result<(), SignaturError
     if b.htu != e.pfad {
         return Err(SignaturError::Pfad);
     }
-    if b.bh != sha256_b64(e.body) {
+    if e.body.is_some_and(|body| b.bh != sha256_b64(body)) {
         return Err(SignaturError::Body);
     }
     if !is_zeit_valid(b.iat, b.exp, e.jetzt) {
@@ -393,7 +434,7 @@ pub fn verify_machine_anfrage(
             eigene: eigene_kennung,
             methode,
             pfad,
-            body,
+            body: Some(body),
             jetzt,
         },
     )
@@ -547,6 +588,24 @@ mod tests {
     }
     fn pk(i: &Identitaet) -> VerifyingKey {
         parse_oeffentlich(&i.oeffentlich_b64()).unwrap()
+    }
+
+    /// LLH-2182: Gilt die Signatur, passen aber die Claims nicht (etwa ein künftiger
+    /// Protokollstand), ist das kein Formfehler: Der Instanz-Eingang zählt nur Formfehler als
+    /// Fehlversuch einer Quelle, und die echte Gegenstelle soll sich so nicht aussperren.
+    #[test]
+    fn unlesbare_claims_bei_gueltiger_signatur_sind_kein_formfehler() {
+        let i = elw();
+        let t = sign(&i, TYP_ANFRAGE, &serde_json::json!({ "iss": "elw" }));
+        assert_eq!(
+            verify::<Anfrage>(&t, TYP_ANFRAGE, &pk(&i)).unwrap_err(),
+            SignaturError::Claims
+        );
+        let fremd = Identitaet::from_parts("elw", [9u8; 32]);
+        assert_eq!(
+            verify::<Anfrage>(&t, TYP_ANFRAGE, &pk(&fremd)).unwrap_err(),
+            SignaturError::Signatur
+        );
     }
     fn entwurf<'a>(body: &'a [u8]) -> AnfrageDraft<'a> {
         AnfrageDraft {
