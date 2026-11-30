@@ -162,7 +162,7 @@ Regel in `src/AGENTS.md` sagt das ausdrücklich (meine Entscheidung). Den Abstan
   und in der Rustdoc von `src/zulassung.rs` (Intra-Doc-Link) genannt; die Verweise ziehen mit.
 - Das Frontend bricht eigene Uploads heute schon nach 120 s ab (`UPLOAD_TIMEOUT_MS` in
   `frontend/src/api/upload.ts`). Das ist strenger als der neue Mindestdurchsatz und gehört nicht zu
-  dieser Aufgabe; es wird eine eigene Aufgabe.
+  dieser Aufgabe; Nachzug LLH-2221.
 
 ### 5 Mindestplatz (DATEI-07, hart)
 
@@ -200,13 +200,18 @@ Regel in `src/AGENTS.md` sagt das ausdrücklich (meine Entscheidung). Den Abstan
   `BenachrichtigungBezugTyp::Einsatz` (Kennung des Einsatzes), **ohne Auslöser** (auch die
   hochladende Einsatzleitung soll ihn bekommen) und Adressat `Adressat::Einsatzleitung`. Hat der
   Einsatz gerade keine Einsatzleitung, entsteht keine Zeile, und der nächste Upload prüft erneut.
+- **Wiederholung (abgestimmt am 30.11.2026):** `benachrichtigung::repo::aufraeumen` löscht
+  Zeilen nach 24 h. Liegt der Einsatz weiter über der Grenze und wird weiter hochgeladen, kommt der
+  Hinweis deshalb höchstens etwa einmal am Tag erneut. Das ist gewollt (Erinnerung); eine
+  dauerhafte Marke am Einsatz gibt es nicht.
 - Zwei Uploads, die die Grenze im selben Augenblick überschreiten, können zwei Hinweise erzeugen;
   das nehme ich hin (meine Entscheidung), statt eine Sperre zu bauen.
 - Ein Fehler der Prüfung oder des Meldens geht ins Log und ändert die Antwort des Uploads nicht.
 - **Neue Art** nach `src/AGENTS.md`, „Benachrichtigungen“: Variante `SpeicherKontingent` =>
   `"speicher_kontingent"`, Stufe `Hinweis` (damit am Einsatz still stellbar), keine Org-Art, Titel
   „Viel Speicher belegt“, Detailzeile ohne Zahl (nur Retain-Spalten): „Die Dateien des Einsatzes
-  belegen mehr als die Hinweisgrenze.“ Sprungpfad: der Einsatz. Migration für den CHECK der Tabelle
+  belegen mehr als die Hinweisgrenze.“ Sprungpfad: der Einsatz. In der Bediensicht heißt „einmal“
+  daher „einmal, bei weiteren Uploads höchstens täglich erneut“. Migration für den CHECK der Tabelle
   (Muster `0398_benachrichtigung_auftrag_abgelehnt.sql`, Nummer nach `migrations/AGENTS.md`),
   Eintrag in den Spiegel-Listen (`src/instanz/spiegel/schema.rs`, soweit dort die Arten stehen),
   Codegen, Frontend-Katalog `frontend/src/alarm/benachrichtigungKatalog.ts`.
