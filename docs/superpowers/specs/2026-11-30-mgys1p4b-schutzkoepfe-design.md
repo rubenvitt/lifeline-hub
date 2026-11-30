@@ -112,7 +112,7 @@ ein Zertifikat aus mkcert oder einer eigenen CA, und `beschaffe_cert` prüft das
 eigenes Zertifikat ist also kein Beleg für ein öffentlich gültiges.
 
 - **a) Eigener Schalter `--hsts` (`LIFELINE_HSTS`), Vorgabe aus, wirkt nur unter `--tls`
-  (Empfehlung, wartet auf Bestätigung).** Dann
+  (gewählt, bestätigt 30.11.2026).** Dann
   `Strict-Transport-Security: max-age=31536000`, ohne `includeSubDomains` und `preload`. Der
   Betreiber entscheidet, ob jedes Gerät dem Zertifikat traut. Hinter einem Reverse-Proxy ist
   HSTS dessen Sache; Browser ignorieren HSTS ohnehin bei IP-Adressen.
