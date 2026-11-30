@@ -1343,14 +1343,17 @@ async fn heraufstufen_mit_elf_dateien_ist_400_doppelte_zaehlen_einmal() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
     let kid = default_kanal(&app, einsatz, &admin).await;
+    // Eine Nachricht trägt höchstens zehn (LLH-2195); die elfte ID ist eine weitere Datei. Die
+    // Grenze des Heraufstufens greift vor der Frage, ob jede ID an der Nachricht hängt.
     let mut ids = Vec::new();
     for i in 0..11 {
         ids.push(hochgeladen(&app, einsatz, &admin, &format!("f{i}.jpg")).await);
     }
-    let mid = nachricht_senden(&app, einsatz, kid, &admin, &ids).await;
+    let mid = nachricht_senden(&app, einsatz, kid, &admin, &ids[..10]).await;
 
-    let (s, _) = heraufstufen(&app, einsatz, mid, &admin, &ids).await;
+    let (s, v) = heraufstufen(&app, einsatz, mid, &admin, &ids).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "elf verschiedene Dateien");
+    assert_eq!(v["error"], "Höchstens 10 Anhänge je Eintrag");
 
     let doppelt = [ids[0], ids[0]];
     let (s, hoch) = heraufstufen(&app, einsatz, mid, &admin, &doppelt).await;
@@ -1812,4 +1815,89 @@ async fn datei_nur_an_geloeschten_nachrichten_laesst_sich_nicht_neu_verknuepfen(
     assert_eq!(nachrichten(&pool, einsatz).await, 1, "Rollback");
     let (s, _, _) = download(&app, einsatz, aid, &admin).await;
     assert_eq!(s, StatusCode::NOT_FOUND, "bleibt gesperrt");
+}
+
+// --- LLH-2195 (DATEI-02/EINS-01): Chat-Dateien nur mit Chat-Recht ---
+
+/// Beschränkt das Modul Chat des Einsatzes auf System-Admins (Override, LFH-132).
+async fn chat_nur_fuer_admins(app: &axum::Router, admin: &str, einsatz: i64) {
+    let (s, v) = anfrage(
+        app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/module-overrides/chat"),
+        admin,
+        Some(r#"{"sichtbar":true,"benoetigte_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Wer den Chat nicht sehen darf, lädt dessen Dateien auch nicht über die generische Route,
+/// in keiner Fassung, und löscht sie nicht.
+#[tokio::test]
+async fn chat_datei_ohne_chat_recht_ist_403() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let kid = default_kanal(&app, einsatz, &admin).await;
+    let fid = benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+
+    let (_, up) = upload(&app, einsatz, &admin, "lage.jpg", "image/jpeg", MINI_JPEG).await;
+    let aid = up[0]["id"].as_i64().unwrap();
+    nachricht_senden(&app, einsatz, kid, &admin, &[aid]).await;
+    let (s, _, _) = download(&app, einsatz, aid, &frieda).await;
+    assert_eq!(s, StatusCode::OK, "mit Chat-Recht ladbar");
+
+    chat_nur_fuer_admins(&app, &admin, einsatz).await;
+
+    let (s, _, _) = download(&app, einsatz, aid, &frieda).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Original ohne Chat-Recht");
+    for fassung in ["vorschau", "grossansicht"] {
+        let (s, _) = anfrage(
+            &app,
+            "GET",
+            &format!("/api/incidents/{einsatz}/attachments/{aid}?fassung={fassung}"),
+            &frieda,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{fassung} ohne Chat-Recht");
+    }
+    assert_eq!(
+        delete_anhang(&app, einsatz, aid, &frieda).await,
+        StatusCode::FORBIDDEN,
+        "Löschen ohne Chat-Recht"
+    );
+    let (s, _, _) = download(&app, einsatz, aid, &admin).await;
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "die Datei ist noch da, der Admin lädt sie"
+    );
+}
+
+/// Die Chat-Sperre geht dem Tombstone vor (403 vor 404), und eine fremde oder unbekannte ID
+/// bleibt 404: aus der Antwort folgt nur, dass die ID eine Chat-Datei dieses Einsatzes ist.
+#[tokio::test]
+async fn chat_sperre_geht_dem_tombstone_vor() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let kid = default_kanal(&app, einsatz, &admin).await;
+    let fid = benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+
+    let (_, up) = upload(&app, einsatz, &admin, "a.pdf", "application/pdf", b"%PDF").await;
+    let aid = up[0]["id"].as_i64().unwrap();
+    let mid = nachricht_senden(&app, einsatz, kid, &admin, &[aid]).await;
+    nachricht_loeschen(&app, einsatz, mid, &admin).await;
+    chat_nur_fuer_admins(&app, &admin, einsatz).await;
+
+    let (s, _, _) = download(&app, einsatz, aid, &frieda).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Tombstone-Datei ohne Chat-Recht");
+    let (s, _, _) = download(&app, einsatz, aid + 1000, &frieda).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "unbekannte ID");
 }

@@ -152,6 +152,10 @@ export const VERBINDUNG_TEXT_MAX = 200;
 export const ABSCHNITT_RUFNAME_MAX = 200;
 /** Erwähnungen je Chat-Nachricht im Request (LLH-1220, vor dem Entdoppeln). */
 export const ERWAEHNUNGEN_MAX = 20;
+/** Name eines Chat-Kanals (LLH-2195). */
+export const CHAT_KANAL_NAME_MAX = 100;
+/** Beschreibung eines Chat-Kanals (LLH-2195). */
+export const CHAT_KANAL_BESCHREIBUNG_MAX = 2_000;
 /** Bezeichnung eines Verpflegungszeitfensters (LLH-1040). */
 export const VERPFLEGUNG_ZEITFENSTER_BEZEICHNUNG_MAX = 200;
 /** Bezeichnung einer Verpflegungsstelle. */

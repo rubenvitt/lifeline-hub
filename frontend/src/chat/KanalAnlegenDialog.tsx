@@ -2,6 +2,8 @@ import { Form, Input } from 'antd';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Feld } from '../components/instrument';
 import { pflicht } from '../components/pflichtRegel';
+import { CHAT_KANAL_BESCHREIBUNG_MAX, CHAT_KANAL_NAME_MAX } from '../api/eingabegrenzen';
+import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 
 interface KanalFormWerte {
   name: string;
@@ -48,10 +50,14 @@ export default function KanalAnlegenDialog({
       onAbbrechen={onSchliessen}
     >
       <Feld label="Name" name="name" rules={[pflicht('Name', { whitespace: true })]}>
-        <Input placeholder="z. B. S2/S3 oder Abschnitt Nord" />
+        <Input placeholder="z. B. S2/S3 oder Abschnitt Nord" maxLength={CHAT_KANAL_NAME_MAX} />
       </Feld>
-      <Feld label="Beschreibung (optional)" name="beschreibung">
-        <Input placeholder="Kurzbeschreibung" />
+      <Feld
+        label="Beschreibung (optional)"
+        name="beschreibung"
+        rules={[zeichenRegel(CHAT_KANAL_BESCHREIBUNG_MAX, 'Beschreibung')]}
+      >
+        <Input placeholder="Kurzbeschreibung" count={zeichenGrenze(CHAT_KANAL_BESCHREIBUNG_MAX)} />
       </Feld>
     </ErfassungsModal>
   );

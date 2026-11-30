@@ -111,7 +111,7 @@ export interface NeuerEintrag {
 /**
  * Höchstzahl der Anhänge je Eintrag, Spiegel von `MAX_ANHAENGE_JE_EINTRAG` in
  * `src/routes/etb.rs`. Die Erfassung prüft sie schon bei der Wahl, sonst scheiterte das
- * Erfassen erst nach allen Uploads mit 400.
+ * Erfassen erst nach allen Uploads mit 400. Dieselbe Grenze gilt je Chat-Nachricht (LLH-2195).
  */
 export const ETB_ANHAENGE_MAX = 10;
 
