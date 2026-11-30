@@ -105,8 +105,10 @@ verloren ist:
 1. Unter „Gekoppelte Instanzen“ im Menü der Zeile des ELW „ELW verloren …“ wählen.
 2. Die Rückfrage nennt, wie viele Konten betroffen sind. Mit „Als verloren melden“ bestätigen.
 3. Die Kopplung ist widerrufen. Die Konten, deren Passwort auf dem ELW lag, haben kein gültiges
-   Passwort und keinen zweiten Faktor mehr, ihre Sitzungen sind beendet. Für jede Person in der
-   Benutzerverwaltung ein Einmalpasswort vergeben, sofern sie keinen Passkey hat.
+   Passwort und keinen zweiten Faktor mehr, ihre Sitzungen sind beendet, und ihre Passkeys sind
+   entfernt (nur der eigene Passkey des handelnden System-Admins bleibt). Für jede Person in der
+   Benutzerverwaltung ein Einmalpasswort vergeben; ein neuer Passkey entsteht erst danach, im Profil
+   nach einer Bestätigung.
 
 Das geht auch, wenn die Kopplung schon vorher widerrufen wurde: Die Passwörter, die dorthin
 gingen, liegen dann noch auf dem ELW. Ist der ELW einmal als verloren gemeldet, fehlt der Eintrag

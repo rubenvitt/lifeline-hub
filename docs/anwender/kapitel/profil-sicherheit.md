@@ -2,7 +2,7 @@
 titel: Profil und Sicherheit
 gruppen: [alle]
 reihenfolge: 60
-quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/api/auth.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/sitzung.rs, src/routes/benutzer.rs, src/auth/session.rs, src/auth/totp/, src/auth/geraet_bezeichnung.rs]
+quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/auth/PasskeyListe.tsx, frontend/src/auth/PasskeyHinzufuegenDialog.tsx, frontend/src/api/auth.ts, frontend/src/api/passkeys.ts, frontend/src/api/bestaetigung.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/sitzung.rs, src/auth/bestaetigung.rs, src/routes/benutzer.rs, src/auth/session.rs, src/auth/totp/, src/auth/geraet_bezeichnung.rs]
 ---
 
 ## Überblick
@@ -70,6 +70,42 @@ Vorher eine Authenticator-App auf dem Telefon bereitlegen.
 Danach steht dort „Zweiter Faktor aktiv“, und jede Anmeldung mit Passwort fragt nach dem Code
 (siehe [Anmelden und Abmelden](anmelden-abmelden.md)).
 
+### Einen Passkey hinzufügen
+
+Der Abschnitt „Passkey“ erscheint nur, wenn der Betrieb Passkeys freigeschaltet hat (siehe
+Hintergrund).
+
+1. Im Profil unter „Sicherheit“, „Passkey“ „Passkey hinzufügen“ wählen.
+2. Liegt die Anmeldung mehr als zehn Minuten zurück, verlangt der Dialog zuerst eine Bestätigung
+   („Vor dem Anlegen eines Passkeys die Anmeldung bestätigen.“). Je nach Konto:
+   - „Aktuelles Passwort“ eingeben, bei aktivem zweitem Faktor dazu den „Code aus der
+     Authenticator-App“, und „Bestätigen“ wählen;
+   - „Mit vorhandenem Passkey bestätigen“ wählen und den Passkey am Gerät freigeben;
+   - „Bei der Organisation neu anmelden“ wählen. Die Seite wechselt zum Anmeldedienst der
+     Organisation und kehrt nach der Eingabe zum Profil zurück; der Dialog steht dann beim
+     zweiten Schritt.
+3. Im zweiten Schritt die „Bezeichnung“ prüfen oder ändern (Vorgabe „Passkey vom 30.11.2026“,
+   höchstens 80 Zeichen) und „Passkey anlegen“ wählen. Das Gerät fragt nach Fingerabdruck,
+   Gesichtserkennung oder PIN. Die App meldet „Passkey angelegt“.
+
+Bestätigen und Anlegen sind zwei getrennte Schritte, weil Browser eine Passkey-Abfrage nur nach
+einem frischen Klick zulassen. Ist die Bestätigung während des Dialogs abgelaufen, springt er auf
+den ersten Schritt zurück.
+
+### Einen Passkey entfernen
+
+1. Im Profil unter „Passkey“ in der Liste bei dem Passkey „Entfernen“ wählen. Jede Zeile nennt die
+   Bezeichnung, wann der Passkey angelegt und wann er zuletzt benutzt wurde („noch nie benutzt“,
+   wenn mit ihm noch niemand angemeldet war).
+2. In der Rückfrage entscheiden, ob „Auch alle anderen Anmeldungen beenden“ gelten soll. Das
+   Häkchen ist vorab gesetzt: Alle anderen Anmeldungen der Person enden, die eigene bleibt.
+3. Mit „Entfernen“ bestätigen. Die App meldet „Passkey entfernt“, bei gesetztem Häkchen „Passkey
+   entfernt. Andere Anmeldungen sind beendet.“
+
+Der Passkey lässt sich danach nicht wiederherstellen; ein neuer braucht wieder eine bestätigte
+Anmeldung. Das Entfernen selbst verlangt keine Bestätigung. Ab zwei Passkeys steht zusätzlich
+„Alle entfernen“ unter der Liste.
+
 ### Anmeldungen auf anderen Geräten beenden
 
 1. Im Profil den Abschnitt „Anmeldungen“ ansehen. Jede Zeile nennt das Gerät (Browser und
@@ -92,11 +128,10 @@ neu an.
   anbietet und das Konto ein eigenes Passwort hat. Wer sich nur über die Organisation (SSO)
   anmeldet, hat beides nicht.
 - **Passkey** erscheint nur, wenn der Betrieb Passkeys freigeschaltet hat und die Verbindung
-  verschlüsselt ist (`https`). „Passkey registrieren“ legt dann einen Passkey des Geräts an, den
-  das Gerät etwa mit Fingerabdruck, Gesichtserkennung oder seiner PIN bestätigt; die App meldet
-  „Passkey registriert“. Danach meldet „Mit Passkey anmelden“ auf der Anmeldeseite ohne Passwort
-  an. In der Mac-App lässt sich kein Passkey einrichten; dort steht „Nur im Browser einrichtbar;
-  Anmeldung über „Im Browser anmelden““.
+  verschlüsselt ist (`https`). Danach meldet „Mit Passkey anmelden“ auf der Anmeldeseite ohne
+  Passwort an. In der Mac-App lässt sich kein Passkey einrichten; dort steht „Nur im Browser
+  einrichtbar; Anmeldung über „Im Browser anmelden““. Die Liste der vorhandenen Passkeys steht
+  auch dort, wo keiner angelegt werden kann.
 - **Anmeldungen** sieht jede Person.
 
 Anzeigename und Rollen ändert nur die Administration; Benutzername und Organisation bleiben
@@ -125,6 +160,32 @@ Organisation fragen ihn nicht ab.
   System-Admin in der Benutzerverwaltung (siehe [Gerät verloren](geraet-verloren.md)); dabei
   enden alle Anmeldungen der Person, und die alten Wiederherstellungscodes verfallen. Danach
   richtet die Person ihn hier neu ein.
+
+### Passkey und Bestätigung
+
+Ein Passkey ist ein dauerhafter Zugang: Er meldet ohne Passwort und ohne zweiten Faktor an und
+überlebt einen Passwortwechsel. Deshalb legt ihn nur an, wer sich kurz zuvor ausgewiesen hat; wer
+ein unbeaufsichtigtes Gerät mit offener Anmeldung findet, kommt so nicht zu einem eigenen Passkey.
+
+- **Das Bestätigungsfenster** dauert zehn Minuten und hängt an der einzelnen Anmeldung. Eine frische
+  Anmeldung mit Passwort (mit Code, falls ein zweiter Faktor aktiv ist), mit Passkey oder über die
+  Organisation gilt schon als Bestätigung. Anmeldungen der Mac- oder iOS-App über den Browser und
+  gekoppelte Geräte gelten beim Anmelden nie als bestätigt.
+- **Wiederherstellungscodes** bestätigen nicht; es braucht den aktuellen Code der Authenticator-App.
+- **Konten ohne Passwort** (nur Passkey oder nur Organisation) bestätigen sich mit dem vorhandenen
+  Passkey bzw. durch eine Neuanmeldung bei der Organisation. Der Anmeldedienst der Organisation muss
+  dafür die Zeit der Anmeldung mitliefern (siehe `docs/betrieb-oidc.md`); sonst scheitert die
+  Bestätigung und kein Passkey lässt sich anlegen.
+- **Administration unter Passkey-Pflicht** bestätigt sich nie mit dem Passwort, nur mit einem
+  Passkey oder über die Organisation.
+- **Zu viele Fehlversuche** (Passwort oder Code) sperren die Bestätigung wie die Anmeldung für
+  kurze Zeit.
+- **Der letzte Passkey** eines Kontos unter Passkey-Pflicht lässt sich nicht entfernen („Unter
+  der Passkey-Pflicht bleibt mindestens ein Passkey. Zuerst einen neuen Passkey anlegen.“); sonst
+  stünde dem Passwort-Login wieder offen, was die Pflicht verhindern soll.
+- Anlegen und Entfernen stehen im Zugangsprotokoll (siehe [Zugangsprotokoll](zugangsprotokoll.md)).
+  Die Administration sieht die Passkeys jedes Kontos in der Benutzerverwaltung und entfernt sie dort
+  (siehe [Benutzer](benutzer.md)).
 
 ### Anmeldungen
 

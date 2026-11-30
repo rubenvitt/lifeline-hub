@@ -2,7 +2,7 @@
 titel: Zugangsprotokoll
 gruppen: [administration]
 reihenfolge: 680
-quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs]
+quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs]
 ---
 
 ## Überblick
@@ -106,6 +106,11 @@ abgewiesene Aktion hinterlässt nichts.
   ELW, mit derselben Aktion wie oben. Unter „Admin“ steht der Name des Hubs, „Detail“ nennt die
   Tage, die Organisation dort und den Fingerabdruck des Hubs, etwa „3650 → 365 Tage · Org dort:
   …“. Siehe [Instanzkopplung](instanzkopplung.md).
+- **„Passkeys entfernt“**: unter „Benutzer“ mit „Passkeys …“ ein oder alle Passkeys eines Kontos
+  entfernt. „Ziel“ ist das Konto, „Detail“ nennt die Zahl, etwa „2 Passkeys entfernt“, bei gesetztem
+  Häkchen dazu die beendeten Anmeldungen. „ELW als verloren gemeldet“ schreibt keine eigene Zeile je
+  Passkey; die entfernten Passkeys stehen im „Detail“ jener Zeile (siehe
+  [Instanzkopplung](instanzkopplung.md)).
 - **„Zweitfaktor zurückgesetzt“**: steht in der Auswahl; die Oberfläche der Verwaltung bietet
   das Zurücksetzen derzeit nicht an.
 
@@ -131,6 +136,15 @@ Wie die Aktionen selbst gehen, beschreiben [Benutzer](benutzer.md) und
   Passwort gewechselt bzw. dabei das bisherige Passwort falsch eingegeben, siehe
   [Profil und Sicherheit](profil-sicherheit.md). Gelingt der Wechsel, enden ihre anderen
   Anmeldungen ohne eigene Zeile.
+- **„Passkey registriert“** und **„Passkey entfernt“**: die Person hat im Profil einen Passkey
+  angelegt bzw. entfernt, siehe [Profil und Sicherheit](profil-sicherheit.md). Eine Zeile je Passkey;
+  beim Entfernen durch die Administration steht stattdessen „Passkeys entfernt“ unter
+  „Zugangsänderungen“.
+- **„Bestätigung abgewiesen“**: die Bestätigung vor dem Anlegen eines Passkeys ist gescheitert, etwa
+  durch ein falsches Passwort oder einen falschen Code, einen fremden Passkey oder eine Neuanmeldung
+  bei der Organisation, die nicht frisch genug oder nicht zum Konto gehörte. Viele solcher Zeilen
+  hintereinander deuten auf jemanden hin, der mit einer fremden offenen Anmeldung Passkeys anlegen
+  will.
 - **„Sitzung beendet“**: die Person hat im Profil unter „Anmeldungen“ ein anderes Gerät
   abgemeldet, eine Zeile je Gerät. Beendet ein Admin, steht es unter „Zugangsänderungen“.
 
