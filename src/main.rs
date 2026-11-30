@@ -631,6 +631,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
 
     // Einwurf ohne TLS (ADR-0023): der Schalter nimmt Schlüssel und Alarmtext im Klartext an und
     // steht deshalb im Log. Unter `--tls` kommt ohnehin nichts unverschlüsselt an.
+    // HSTS (LLH-2191) wirkt nur unter `--tls`; ohne steht der Schalter wirkungslos herum.
+    if config.hsts && !config.tls {
+        tracing::warn!(
+            "--hsts (LIFELINE_HSTS) wirkt nur unter --tls; der Server sendet kein \
+             Strict-Transport-Security."
+        );
+    }
     if config.einwurf_allow_http && !config.tls {
         tracing::warn!(
             "Einwürfe werden auch ohne TLS angenommen: --einwurf-allow-http \
@@ -723,6 +730,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            hsts: config.hsts_aktiv(),
         },
     );
     lifeline_hub::instanz::spiegel::takt::start(spiegel_pool, app.clone());

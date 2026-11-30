@@ -14,6 +14,10 @@ pub const FRAME_ANCESTORS_CSP: &str = "frame-ancestors 'none'";
 /// bekommen ihn (deshalb nicht `same-origin`).
 pub const REFERRER_POLICY: &str = "strict-origin-when-cross-origin";
 
+/// `Strict-Transport-Security`, nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`). Ein Jahr,
+/// ohne `includeSubDomains` und `preload`: der Server kennt seine Nachbarn nicht.
+pub const HSTS: &str = "max-age=31536000";
+
 /// `Cache-Control: no-store` für jede Antwort unter `/api/`, die keinen eigenen Cache-Kopf setzt
 /// (LLH-2191): JSON und CSV-Exporte mit Personendaten sollen nicht im Plattencache geteilter
 /// Geräte liegen. Eine Route mit eigenem Kopf (Kacheln, Logo, Anhänge) behält ihn.

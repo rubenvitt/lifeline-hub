@@ -12,8 +12,10 @@ use tower::ServiceExt;
 
 use crate::common;
 use common::{
-    einsatz_anlegen, login_cookie, person_anlegen, schaden_anhang, setup, setup_mit_pool,
+    einsatz_anlegen, login_cookie, person_anlegen, schaden_anhang, setup, setup_mit_optionen,
+    setup_mit_pool,
 };
+use lifeline_hub::app::RouterOptionen;
 
 async fn kopf(app: &axum::Router, uri: &str, cookie: Option<&str>) -> (StatusCode, HeaderMap) {
     let mut req = Request::builder().method("GET").uri(uri);
@@ -224,4 +226,27 @@ async fn frontend_fallback_ohne_no_store() {
         "{:?}",
         cache_control(&h)
     );
+}
+
+// ── HSTS nur mit `--hsts` unter `--tls` (LLH-2191) ──────────────────────────────────────
+
+#[tokio::test]
+async fn ohne_hsts_kein_kopf() {
+    let app = setup().await;
+    let (_, h) = kopf(&app, "/api/auth/me", None).await;
+    assert!(h.get(header::STRICT_TRANSPORT_SECURITY).is_none());
+}
+
+#[tokio::test]
+async fn mit_hsts_genau_der_wert() {
+    let (app, _pool) = setup_mit_optionen(RouterOptionen {
+        hsts: true,
+        ..Default::default()
+    })
+    .await;
+    for pfad in ["/api/auth/me", "/"] {
+        let (_, h) = kopf(&app, pfad, None).await;
+        let werte: Vec<_> = h.get_all(header::STRICT_TRANSPORT_SECURITY).iter().collect();
+        assert_eq!(werte, ["max-age=31536000"], "[{pfad}] HSTS: {werte:?}");
+    }
 }

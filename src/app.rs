@@ -80,6 +80,9 @@ pub struct RouterOptionen {
     /// Einwürfe auch ohne TLS annehmen (`--einwurf-allow-http`), für ein Netz, das selbst
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
+    /// `Strict-Transport-Security` an jeder Antwort (`--hsts` unter `--tls`,
+    /// `Config::hsts_aktiv`, LLH-2191).
+    pub hsts: bool,
 }
 
 /// Baut den Axum-Router mit allen Routen und dem geteilten Zustand, mit Vorgabe-Optionen (ohne
@@ -135,6 +138,9 @@ pub const CLIENT_FEHLER_BODY_MAX: usize = 8 * 1024;
 
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
+    let hsts_wert = opt
+        .hsts
+        .then(|| axum::http::HeaderValue::from_static(crate::schutzkoepfe::HSTS));
     // Grenzen der großen Transfers (LFH-938, `src/transfer.rs`): EINE Upload-Grenze für alle
     // Upload-Routen, je Download-Route eine eigene Grenze, deren Platz im Response-Body reist.
     // Beide Routenarten stehen in `zulassung::OHNE_ZULASSUNGSGRENZE`; `tests/zulassung_guard.rs`
@@ -3192,6 +3198,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             tower_http::set_header::SetResponseHeaderLayer::if_not_present(
                 axum::http::header::REFERRER_POLICY,
                 axum::http::HeaderValue::from_static(crate::schutzkoepfe::REFERRER_POLICY),
+            ),
+        )
+        // HSTS nur mit `--hsts` unter `--tls` (LLH-2191): ohne Option liefert der Wertgeber
+        // nichts, und die Schicht setzt keinen Kopf.
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::STRICT_TRANSPORT_SECURITY,
+                move |_: &axum::response::Response| hsts_wert.clone(),
             ),
         )
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
