@@ -11,13 +11,14 @@ use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::{self, AdminUser, AktuelleSitzung, Auswahl, CurrentUser};
 use crate::auth::webauthn::storage::{self, PasskeyZeile};
-use crate::auth::Benutzer;
+use crate::auth::{Benutzer, PASSWORT_HASH_KEIN_LOKALES, PASSWORT_HASH_SSO_ONLY};
 use crate::error::AppError;
 use crate::extract::{PeerIp, PfadParam};
 use crate::write_retry;
 use axum::extract::{Query, State};
 use axum::Json;
 use serde::{Deserialize, Serialize};
+use sqlx::SqliteConnection;
 use utoipa::ToSchema;
 
 /// `grund` des 422, wenn unter der Passkey-Pflicht der letzte Passkey bliebe.
@@ -66,9 +67,29 @@ pub struct EntfernenParams {
     end_sessions: bool,
 }
 
-/// 422, wenn das Konto unter der Pflicht steht und nach dem Löschen kein Passkey bliebe.
-fn pruefe_pflicht(pflichtig: bool, verbleibend: i64, meldung: &str) -> Result<(), AppError> {
-    if pflichtig && verbleibend == 0 {
+/// 422, wenn das Konto unter der Pflicht steht und nach dem Löschen kein Passkey bliebe. Läuft
+/// nach dem Löschen in derselben Transaktion.
+///
+/// Die Pflicht hält den Passwort-Login mit dem gelieferten Hash zu (ADR-0016). Ein Konto ohne
+/// nutzbares lokales Passwort (`PASSWORT_HASH_SSO_ONLY`, `PASSWORT_HASH_KEIN_LOKALES`) hat keinen
+/// solchen Hash; dort darf auch der letzte Passkey gehen.
+async fn pruefe_pflicht(
+    conn: &mut SqliteConnection,
+    benutzer_id: i64,
+    pflichtig: bool,
+    meldung: &str,
+) -> Result<(), AppError> {
+    if !pflichtig {
+        return Ok(());
+    }
+    let hash: String = sqlx::query_scalar("SELECT passwort_hash FROM benutzer WHERE id = ?")
+        .bind(benutzer_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if hash == PASSWORT_HASH_SSO_ONLY || hash == PASSWORT_HASH_KEIN_LOKALES {
+        return Ok(());
+    }
+    if storage::anzahl(&mut *conn, benutzer_id).await? == 0 {
         return Err(AppError::UnprocessableGrund {
             meldung: meldung.into(),
             grund: GRUND_LETZTER_PASSKEY,
@@ -110,8 +131,7 @@ pub async fn eigener_entfernen(
         if !storage::entferne(conn, benutzer.id, passkey_id).await? {
             return Err(AppError::NotFound);
         }
-        let verbleibend = storage::anzahl(&mut *conn, benutzer.id).await?;
-        pruefe_pflicht(pflichtig, verbleibend, MELDUNG_EIGEN)?;
+        pruefe_pflicht(conn, benutzer.id, pflichtig, MELDUNG_EIGEN).await?;
         Ok(())
     })?;
     crate::auth::audit::schreibe(
@@ -218,8 +238,7 @@ async fn entfernen_als_admin(
         if entfernt == 0 {
             return Ok((0, Vec::new()));
         }
-        let verbleibend = storage::anzahl(&mut *conn, ziel.id).await?;
-        pruefe_pflicht(pflichtig, verbleibend, MELDUNG_ADMIN)?;
+        pruefe_pflicht(conn, ziel.id, pflichtig, MELDUNG_ADMIN).await?;
         let beendet = if end_sessions {
             session::alle_loeschen(conn, ziel.id).await?
         } else {

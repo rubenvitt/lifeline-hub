@@ -2317,6 +2317,65 @@ async fn letzter_passkey_unter_pflicht_bleibt() {
 }
 
 #[tokio::test]
+async fn ohne_nutzbares_passwort_geht_auch_der_letzte_passkey_unter_pflicht() {
+    // Die Pflicht schützt davor, dass sich mit dem gelieferten Hash der Passwort-Login öffnet.
+    // Ein Konto ohne nutzbares lokales Passwort (SSO oder nach „ELW verloren“) hat keinen solchen
+    // Hash; der Admin entfernt den letzten Passkey, das Profil ebenso.
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    for (name, hash) in [
+        ("annaadmin", lifeline_hub::auth::PASSWORT_HASH_SSO_ONLY),
+        ("bertaadmin", lifeline_hub::auth::PASSWORT_HASH_KEIN_LOKALES),
+    ] {
+        let id = admin_mit_passkey(&hub, name).await;
+        exec(
+            &hub.pool,
+            &format!("UPDATE benutzer SET passwort_hash = '{hash}' WHERE id = {id}"),
+        )
+        .await;
+        let (s, v) = common::anfrage(
+            &hub.app,
+            "DELETE",
+            &format!("/api/users/{id}/passkeys"),
+            &hub.admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{name}: {v}");
+        assert_eq!(v["passkeys_removed"], 1, "{name}: {v}");
+        assert_eq!(passkeys_von(&hub, id).await, 0, "{name}");
+    }
+    // Profilweg: Carla ohne lokales Passwort entfernt ihren letzten Passkey selbst.
+    let carla = admin_mit_passkey(&hub, "carlaadmin").await;
+    let passkey: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM webauthn_credential WHERE benutzer_id = {carla}"),
+    )
+    .await;
+    let token = "carlas-sitzung-token";
+    let hash = lifeline_hub::auth::session::hash_token(token);
+    exec(
+        &hub.pool,
+        &format!(
+            "UPDATE benutzer SET passwort_hash = '{}' WHERE id = {carla};
+             INSERT INTO session (token_hash, benutzer_id, kennung, expires_at) \
+             VALUES ('{hash}', {carla}, 'k-carla', datetime('now', '+1 day'))",
+            lifeline_hub::auth::PASSWORT_HASH_SSO_ONLY
+        ),
+    )
+    .await;
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{passkey}"),
+        &format!("lifeline_sid={token}"),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(passkeys_von(&hub, carla).await, 0);
+}
+
+#[tokio::test]
 async fn unter_pflicht_geht_der_erste_von_zweien() {
     let (hub, _elw) = gekoppelt_mit_platte(true).await;
     let anna = admin_mit_passkey(&hub, "annaadmin").await;
