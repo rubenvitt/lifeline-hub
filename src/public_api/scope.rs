@@ -88,7 +88,7 @@ impl AblehnungGrund {
     pub fn aus_signatur(fehler: &crate::instanz::signatur::SignaturError) -> Self {
         use crate::instanz::signatur::SignaturError as E;
         match fehler {
-            E::Form | E::Algorithmus | E::Bezug | E::Status => AblehnungGrund::Form,
+            E::Form | E::Claims | E::Algorithmus | E::Bezug | E::Status => AblehnungGrund::Form,
             E::Signatur => AblehnungGrund::Signatur,
             E::Ziel => AblehnungGrund::Ziel,
             E::Methode => AblehnungGrund::Methode,

@@ -17,7 +17,10 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::response::{IntoResponse, Response};
 use chrono::{TimeZone, Utc};
+use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::{LazyLock, Mutex};
+use std::time::Instant;
 
 /// Größter Body einer Anfrage zwischen Instanzen, soweit der Pfad keine eigene Grenze hat
 /// ([`body_max`]).
@@ -58,14 +61,38 @@ pub struct GekoppelteInstanz {
     pub identitaet: Identitaet,
 }
 
-fn reject(grund: &str, kennung: Option<&str>) -> AppError {
-    tracing::warn!(kennung = ?kennung, grund, "Anfrage einer Instanz abgelehnt");
+/// Ablehnung nach gefundener Kopplung, die nicht als Fehlversuch zählt. Die Logzeile kommt
+/// höchstens einmal je [`rate_limit::MELDE_ABSTAND`] und Kennung, mit der Zahl der still
+/// abgewiesenen (LLH-2182): Wer ein mitgeschnittenes Token wiederholt, flutet sonst das Log. Die
+/// Tabelle hat höchstens so viele Einträge, wie es Kopplungen gibt.
+fn reject(grund: &str, kennung: &str) -> AppError {
+    static ZULETZT: LazyLock<Mutex<HashMap<String, (Option<Instant>, u64)>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    let jetzt = Instant::now();
+    let still = {
+        let mut tabelle = ZULETZT.lock().unwrap_or_else(|e| e.into_inner());
+        let eintrag = tabelle.entry(kennung.to_string()).or_insert((None, 0));
+        if eintrag.0.is_none_or(|zuletzt| {
+            jetzt.saturating_duration_since(zuletzt) >= rate_limit::MELDE_ABSTAND
+        }) {
+            let still = eintrag.1;
+            *eintrag = (Some(jetzt), 0);
+            Some(still)
+        } else {
+            eintrag.1 += 1;
+            None
+        }
+    };
+    if let Some(still) = still {
+        tracing::warn!(kennung, grund, still, "Anfrage einer Instanz abgelehnt");
+    }
     AppError::Unauthorized
 }
 
 /// Ablehnung, bevor eine gültige Signatur feststeht (LLH-2182, INST-05): zählt als Fehlversuch der
-/// Quelle ([`rate_limit::instanz`]). Die Logzeile drosselt damit die Sperre: höchstens
-/// [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster und Quelle, danach eine je Minute.
+/// Quelle ([`rate_limit::instanz`]). Die Logzeile drosselt damit die Sperre: etwa
+/// [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster und Quelle (gleichzeitige Anfragen kommen alle an der
+/// Sperrprüfung vorbei, wie bei der Anmeldung), danach eine je Minute.
 fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, kennung: Option<&str>) -> AppError {
     if let Some(ip) = peer_ip {
         rate_limit::instanz::fehlversuch(ip);
@@ -74,13 +101,17 @@ fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, kennung: Option<&str>) 
     AppError::Unauthorized
 }
 
-/// Fehler, die zeigen, dass die Anfrage nicht vom Schlüssel der Kopplung stammt. Alles andere
-/// (Ziel, Methode, Pfad, Body, Zeit) setzt eine gültige Signatur voraus, kommt also von der
-/// Gegenstelle selbst und zählt nicht.
+/// Fehler, die zeigen, dass die Anfrage nicht vom Schlüssel der Kopplung stammt oder nicht für
+/// diese Instanz gilt: Die echte Gegenstelle schickt nie ein fremdes Ziel. Alles andere (Claims,
+/// Methode, Pfad, Body, Zeit) kommt mit gültiger Signatur von der Gegenstelle selbst und zählt
+/// nicht; sonst sperrte etwa eine falsch gehende Uhr ihre eigene Adresse aus.
 fn is_vor_signatur(e: &SignaturError) -> bool {
     matches!(
         e,
-        SignaturError::Form | SignaturError::Algorithmus | SignaturError::Signatur
+        SignaturError::Form
+            | SignaturError::Algorithmus
+            | SignaturError::Signatur
+            | SignaturError::Ziel
     )
 }
 
@@ -121,9 +152,9 @@ impl FromRequest<AppState> for GekoppelteInstanz {
 }
 
 /// Reihenfolge (LLH-2182, INST-05): Sperre der Quelle, Kopf, Kopplung, Signatur mit Ziel, Methode,
-/// Pfad und Zeit; erst dann der Body und sein Hash, danach Wiederholschutz, Protokoll und Zustand.
-/// Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so weder Speicher für den Body noch
-/// mehr als einen Lesezugriff je Versuch.
+/// Pfad und Zeit, Wiederholschutz; erst dann der Body und sein Hash, danach Protokoll und Zustand.
+/// Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so keinen Speicher für den Body und
+/// je Versuch nur die Lesezugriffe für Kopplung und eigene Identität, bis seine Quelle gesperrt ist.
 async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ablehnung> {
     let (mut parts, body) = req.into_parts();
     let PeerIp(peer_ip) = match PeerIp::from_request_parts(&mut parts, state).await {
@@ -157,7 +188,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
     }
     .ok_or_else(|| reject_gezaehlt(peer_ip, "unbekannte Instanz", Some(&kopf.kid)))?;
     let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
-        .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", Some(&kopf.kid)))?;
+        .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", &kopf.kid))?;
     let identitaet = identitaet::load_or_create(&state.pool)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
@@ -182,11 +213,22 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         if is_vor_signatur(&e) {
             reject_gezaehlt(peer_ip, &e.to_string(), Some(&kopf.kid))
         } else {
-            reject(&e.to_string(), Some(&kopf.kid))
+            reject(&e.to_string(), &kopf.kid)
         }
     })?;
     if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
-        return Err(reject("Kopplung vom Gegenüber widerrufen", Some(&kopf.kid)).into());
+        return Err(reject("Kopplung vom Gegenüber widerrufen", &kopf.kid).into());
+    }
+    // Wiederholschutz vor dem Body: Ein mitgeschnittenes Token, erneut geschickt, belegt keinen
+    // Speicher für seinen Body (LLH-2182). Die `jti` verbraucht auch eine Anfrage, die danach am
+    // Body scheitert; der Absender schickt ohnehin jede Anfrage mit neuer `jti`.
+    let bis = Utc
+        .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
+        .single()
+        .map(crate::zeit::formatiere_utc)
+        .ok_or_else(|| reject("Ablauf unlesbar", &kopf.kid))?;
+    if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
+        return Err(reject("Wiederholung", &kopf.kid).into());
     }
     // Ab hier gilt die Signatur: Fehler gehen signiert an den Absender (INST-08).
     let signiert = |fehler: AppError| Ablehnung::Signiert {
@@ -203,15 +245,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
             )))
         }
     };
-    signatur::check_body(&claims, &body).map_err(|e| reject(&e.to_string(), Some(&kopf.kid)))?;
-    let bis = Utc
-        .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
-        .single()
-        .map(crate::zeit::formatiere_utc)
-        .ok_or_else(|| reject("Ablauf unlesbar", Some(&kopf.kid)))?;
-    if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
-        return Err(reject("Wiederholung", Some(&kopf.kid)).into());
-    }
+    signatur::check_body(&claims, &body).map_err(|e| reject(&e.to_string(), &kopf.kid))?;
     if let Err(fehler) = check_protokoll(parts.uri.path(), claims.pv) {
         return Err(signiert(fehler));
     }
@@ -221,7 +255,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         && parts.uri.path() != super::melden::ZERTIFIKAT_PFAD
         && kopplung.zustand() != Some(super::InstanzKopplungZustand::Aktiv)
     {
-        return Err(reject("Kopplung nicht aktiv", Some(&kopf.kid)).into());
+        return Err(reject("Kopplung nicht aktiv", &kopf.kid).into());
     }
     Ok(GekoppelteInstanz {
         kopplung,

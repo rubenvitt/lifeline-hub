@@ -867,6 +867,85 @@ async fn falsche_uhr_der_echten_instanz_sperrt_ihre_quelle_nicht() {
     assert_eq!(status, StatusCode::OK, "eine falsche Uhr ist kein Angriff");
 }
 
+/// Schickt eine Meldung mit fertigem Token und beobachtetem Body von `quelle`.
+async fn melden_mit_token_von(
+    hub: &Instanz,
+    token: Option<&str>,
+    body: Vec<u8>,
+    quelle: std::net::IpAddr,
+) -> (StatusCode, bool) {
+    let (rumpf, gelesen) = beobachteter_body(body);
+    let mut anfrage = Request::builder()
+        .method("POST")
+        .uri("/api/instance/check-in")
+        .extension(axum::extract::ConnectInfo(SocketAddr::new(quelle, 4711)));
+    if let Some(t) = token {
+        anfrage = anfrage.header(header::AUTHORIZATION, format!("Instanz {t}"));
+    }
+    let status = hub
+        .app
+        .clone()
+        .oneshot(anfrage.body(rumpf).unwrap())
+        .await
+        .unwrap()
+        .status();
+    (status, gelesen.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// Jede Art Ablehnung vor einer gültigen Signatur zählt (LLH-2182): ohne Token, unbekannte
+/// Kennung, fremdes Ziel. Je ein Drittel; fiele eine Art aus der Zählung, käme die Quelle nicht
+/// auf die Grenze.
+#[tokio::test]
+async fn ohne_token_unbekannte_kennung_und_fremdes_ziel_zaehlen() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    let fremd = Identitaet::from_parts("unbekannt", [79u8; 32]);
+    let quelle: std::net::IpAddr = "198.51.100.185".parse().unwrap();
+    let max = lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE;
+    for i in 0..max {
+        let body = meldung(1);
+        let status = match i % 3 {
+            0 => melden_mit_token_von(&hub, None, body, quelle).await.0,
+            1 => melden_von(&hub, &fremd, &hub_k, quelle).await.0,
+            _ => melden_von(&hub, &elw_i, "andere-instanz", quelle).await.0,
+        };
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "Versuch {i}");
+    }
+    let (status, _) = melden_von(&hub, &elw_i, &hub_k, quelle).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Was nur die echte Gegenstelle mit gültiger Signatur auslösen kann, zählt nicht: falscher Pfad
+/// und Wiederholung. Eine Wiederholung liest den Body nicht mehr (LLH-2182): Ein mitgeschnittenes
+/// Token belegt so keinen Speicher.
+#[tokio::test]
+async fn pfad_und_wiederholung_zaehlen_nicht_und_eine_wiederholung_liest_keinen_body() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    let quelle: std::net::IpAddr = "198.51.100.186".parse().unwrap();
+    let max = lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE;
+    let body = meldung(1);
+    let (falscher_pfad, _) = token_fuer(&elw_i, &hub_k, "/api/instance/other", &body);
+    for _ in 0..=max {
+        let (status, _) =
+            melden_mit_token_von(&hub, Some(&falscher_pfad), body.clone(), quelle).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let (token, _) = token_fuer(&elw_i, &hub_k, "/api/instance/check-in", &body);
+    let (status, _) = melden_mit_token_von(&hub, Some(&token), body.clone(), quelle).await;
+    assert_eq!(status, StatusCode::OK);
+    for _ in 0..=max {
+        let (status, gelesen) =
+            melden_mit_token_von(&hub, Some(&token), body.clone(), quelle).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(!gelesen, "eine Wiederholung liest keinen Body");
+    }
+    let (status, _) = melden_von(&hub, &elw_i, &hub_k, quelle).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
 #[tokio::test]
 async fn zu_alter_stand_zeigt_update_noetig() {
     let (hub, elw) = gekoppelt().await;
@@ -1016,6 +1095,12 @@ async fn fehlerantworten_nach_gepruefter_anfrage_sind_signiert() {
         StatusCode::UPGRADE_REQUIRED,
     )
     .await;
+
+    // 413: gültig signiert, aber über der Grenze des Wegs.
+    let body = vec![b' '; lifeline_hub::instanz::extractor::BODY_MAX + 1];
+    let (token, jti) = token_fuer(&elw_i, &hub_k, "/api/instance/certificate", &body);
+    let antwort = senden_mit_token(&hub, "/api/instance/certificate", &token, body).await;
+    signierter_fehler(&hub, &elw, &jti, antwort, StatusCode::PAYLOAD_TOO_LARGE).await;
 }
 
 #[tokio::test]

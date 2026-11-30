@@ -145,6 +145,9 @@ pub struct WebhookClaims {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignaturError {
     Form,
+    /// Die Signatur gilt, aber die Claims passen nicht zum erwarteten Typ (LLH-2182): kommt von
+    /// der Gegenstelle selbst, etwa aus einem anderen Protokollstand.
+    Claims,
     Algorithmus,
     Signatur,
     Ziel,
@@ -160,6 +163,7 @@ impl std::fmt::Display for SignaturError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let text = match self {
             SignaturError::Form => "Token unlesbar",
+            SignaturError::Claims => "Claims unlesbar",
             SignaturError::Algorithmus => "Algorithmus oder Typ nicht erlaubt",
             SignaturError::Signatur => "Signatur ungültig",
             SignaturError::Ziel => "Token gilt einer anderen Instanz",
@@ -230,7 +234,7 @@ pub(crate) fn verify<C: DeserializeOwned>(
         .map_err(|_| SignaturError::Signatur)?;
     parse_b64(claims_t)
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .ok_or(SignaturError::Form)
+        .ok_or(SignaturError::Claims)
 }
 
 /// Rechnet ohne Überlauf: die Zeitstempel kommen signiert, aber von der Gegenstelle.
@@ -584,6 +588,24 @@ mod tests {
     }
     fn pk(i: &Identitaet) -> VerifyingKey {
         parse_oeffentlich(&i.oeffentlich_b64()).unwrap()
+    }
+
+    /// LLH-2182: Gilt die Signatur, passen aber die Claims nicht (etwa ein künftiger
+    /// Protokollstand), ist das kein Formfehler: Der Instanz-Eingang zählt nur Formfehler als
+    /// Fehlversuch einer Quelle, und die echte Gegenstelle soll sich so nicht aussperren.
+    #[test]
+    fn unlesbare_claims_bei_gueltiger_signatur_sind_kein_formfehler() {
+        let i = elw();
+        let t = sign(&i, TYP_ANFRAGE, &serde_json::json!({ "iss": "elw" }));
+        assert_eq!(
+            verify::<Anfrage>(&t, TYP_ANFRAGE, &pk(&i)).unwrap_err(),
+            SignaturError::Claims
+        );
+        let fremd = Identitaet::from_parts("elw", [9u8; 32]);
+        assert_eq!(
+            verify::<Anfrage>(&t, TYP_ANFRAGE, &pk(&fremd)).unwrap_err(),
+            SignaturError::Signatur
+        );
     }
     fn entwurf<'a>(body: &'a [u8]) -> AnfrageDraft<'a> {
         AnfrageDraft {
