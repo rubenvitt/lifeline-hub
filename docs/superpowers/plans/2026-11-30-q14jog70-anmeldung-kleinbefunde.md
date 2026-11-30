@@ -50,13 +50,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/q14jog701obfl4nei7dcjl05
 - Produces: `pruefe_passwort_laenge(&str) -> Result<(), AppError>` unverändert in der Signatur
   (Task 4 ruft sie).
 
-- [ ] **Step 1: Failing test** `mindestlaenge_zaehlt_zeichen_nicht_bytes` im Testmodul von
+- [x] **Step 1: Failing test** `mindestlaenge_zaehlt_zeichen_nicht_bytes` im Testmodul von
   `src/routes/benutzer.rs`: `"Müller1"` und `"ääää"` → `Err(AppError::Validation(_))`,
   `"Müllerin"` → `Ok(())`.
-- [ ] **Step 2:** `cargo test --lib routes::benutzer::tests::mindestlaenge_zaehlt_zeichen_nicht_bytes` → FAIL.
-- [ ] **Step 3:** Untergrenze mit `passwort.chars().count()`; Doc-Kommentar „Zeichen“.
-- [ ] **Step 4:** Test → PASS.
-- [ ] **Step 5:** Commit `fix: Mindestlänge des Passworts zählt Zeichen statt Bytes (AUTH-08)`.
+- [x] **Step 2:** `cargo test --lib routes::benutzer::tests::mindestlaenge_zaehlt_zeichen_nicht_bytes` → FAIL.
+- [x] **Step 3:** Untergrenze mit `passwort.chars().count()`; Doc-Kommentar „Zeichen“.
+- [x] **Step 4:** Test → PASS.
+- [x] **Step 5:** Commit `fix: Mindestlänge des Passworts zählt Zeichen statt Bytes (AUTH-08)`.
 
 ### Task 2: AUTH-12 — eigener Zähler je Code-Weg
 
@@ -78,28 +78,28 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/q14jog701obfl4nei7dcjl05
   - `pub fn fehlversuch(weg: Weg, ip: IpAddr)`
   - je Weg eine `Tabelle::default()` hinter eigenem `LazyLock<Mutex<…>>` (Muster `maschine`)
 
-- [ ] **Step 1: Failing unit test** `code_wege_und_anmeldesperre_sind_getrennt` in
+- [x] **Step 1: Failing unit test** `code_wege_und_anmeldesperre_sind_getrennt` in
   `rate_limit::tests` (eigene Adresse `198.51.100.73`): 10× `code::fehlversuch(Weg::GeraetKoppeln, a)`
   → `code::ist_gesperrt(Weg::GeraetKoppeln, a)`; `!ist_gesperrt(a)`; für jeden anderen `Weg`
   `!code::ist_gesperrt(w, a)`; Gegenrichtung mit `198.51.100.74`: 10× `fehlversuch(b, Some("max"))`
   → alle `code::ist_gesperrt(w, b)` false.
-- [ ] **Step 2: Failing integration test** `falsche_kopplungscodes_sperren_die_passwort_anmeldung_nicht`
+- [x] **Step 2: Failing integration test** `falsche_kopplungscodes_sperren_die_passwort_anmeldung_nicht`
   in `tests/geraet_kopplung.rs`: Peer `203.0.113.94:40000`, 10× `koppeln(&app, "ZZZZZZZZ", Some(peer))`
   → 401; danach `POST /api/auth/login` (admin/`startpw12`) mit `ConnectInfo(peer)` → 200
   (heute 429). Ein Test-lokaler Login-Helfer mit `ConnectInfo` wie in `tests/login_sperre_proxy.rs`.
-- [ ] **Step 3:** beide Tests → FAIL (Kompilierfehler bzw. 429).
-- [ ] **Step 4:** Modul `code` anlegen; die fünf Aufrufstellen prüfen und zählen nur noch ihren
+- [x] **Step 3:** beide Tests → FAIL (Kompilierfehler bzw. 429).
+- [x] **Step 4:** Modul `code` anlegen; die fünf Aufrufstellen prüfen und zählen nur noch ihren
   `Weg` (keine Prüfung der Anmeldesperre mehr). 429-Texte bleiben. Die bestehenden Tests
   `zu_viele_fehlversuche_sperren_die_adresse`, `durchprobieren_sperrt_die_quelle`,
   `gesperrte_adresse_bekommt_429_nach_fehlversuchen` (App-Code) bleiben grün; Tests, die die
   Sperre über `rate_limit::fehlversuch` vorbefüllen und dann einen Code-Weg erwarten, auf
   `code::fehlversuch` umstellen.
-- [ ] **Step 5:** `cargo test --lib auth::rate_limit` und `cargo test --test geraet_kopplung`
+- [x] **Step 5:** `cargo test --lib auth::rate_limit` und `cargo test --test geraet_kopplung`
   (bzw. das Bündel, das die Datei trägt) → PASS; `grep -rn "rate_limit::ist_gesperrt\|rate_limit::fehlversuch" src`
   zeigt nur noch Passwort-Login, Passwortprüfung in der Sitzung, Passkey und TOTP.
-- [ ] **Step 6:** Modulkopf (neuer Absatz „Wege ohne Konto“), Kapitel 08, R23 und ggf.
+- [x] **Step 6:** Modulkopf (neuer Absatz „Wege ohne Konto“), Kapitel 08, R23 und ggf.
   `src/AGENTS.md` nachziehen.
-- [ ] **Step 7:** Commit `fix: Codes und Links zählen Fehlversuche je Weg, nicht in der Anmeldesperre (AUTH-12)`.
+- [x] **Step 7:** Commit `fix: Codes und Links zählen Fehlversuche je Weg, nicht in der Anmeldesperre (AUTH-12)`.
 
 ### Task 3: AUTH-06 — Passkey-Pflicht nur mit lebendem Passkey-Weg
 
@@ -113,7 +113,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/q14jog701obfl4nei7dcjl05
   — true, wenn `id` in `liste()` steht (also konfiguriert) und `aktiviert` ist.
 - Consumes: `geheimnis::is_passkey_pflichtig(pool, &Benutzer)`.
 
-- [ ] **Step 1: Failing tests** in `tests/instanz_stammdaten.rs`; Helfer, der
+- [x] **Step 1: Failing tests** in `tests/instanz_stammdaten.rs`; Helfer, der
   `registry::set_webauthn_konfiguriert(true)` ruft, in jedem Pflicht-Test (auch dem bestehenden
   `passkey_pflicht_bleibt_nach_dem_widerruf_wenn_der_hash_geliefert_wurde` und den übrigen
   403-Erwartungen der Datei):
@@ -125,16 +125,16 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/q14jog701obfl4nei7dcjl05
     `src/app.rs` ~Z. 175 sie nimmt) mit `aktiviert: false` → 409.
   - `webauthn_laesst_sich_ohne_pflichtigen_admin_abschalten`: Hub ohne Kopplung/Credential →
     Erfolg.
-- [ ] **Step 2:** `cargo test --test instanz_stammdaten passkey webauthn` → die zwei neuen
+- [x] **Step 2:** `cargo test --test instanz_stammdaten passkey webauthn` → die zwei neuen
   Pflicht-Tests FAIL (403 bzw. Erfolg statt 409).
-- [ ] **Step 3:** `check_passkey_pflicht` weist nur ab, wenn zusätzlich
+- [x] **Step 3:** `check_passkey_pflicht` weist nur ab, wenn zusätzlich
   `registry::is_aktiviert(pool, ProviderId::Webauthn)`. `darf_deaktivieren`: für `webauthn`
   `false`, sobald ein aktiver System-Admin mit Zeile in `webauthn_credential` existiert, für den
   `is_passkey_pflichtig` gilt; `schalten` meldet dann
   `"Passkeys können nicht abgeschaltet werden, solange sich ein Admin hier nur per Passkey anmelden darf"`.
   Die bestehende Meldung für den letzten admin-tauglichen Weg bleibt.
-- [ ] **Step 4:** Tests → PASS; `cargo test --lib auth::provider::registry` → PASS.
-- [ ] **Step 5:** Commit `fix: Passkey-Pflicht nur bei aktivem Passkey-Weg, Abschalten gesperrt (AUTH-06)`.
+- [x] **Step 4:** Tests → PASS; `cargo test --lib auth::provider::registry` → PASS.
+- [x] **Step 5:** Commit `fix: Passkey-Pflicht nur bei aktivem Passkey-Weg, Abschalten gesperrt (AUTH-06)`.
 
 Der Fall „nicht konfiguriert“ läuft über denselben Zweig (`liste()` führt den Provider dann
 nicht); ein eigener Test ist in keinem Binary verlässlich, weil `WEBAUTHN_KONFIGURIERT` ein
@@ -160,7 +160,7 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
 - Produces: `bootstrap_admin` unveränderte Signatur; legt den Admin mit
   `passwort_wechsel_pflicht = 1` an; `Some(p)` mit ungültiger Länge → `AppError::Validation`.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `start_admin_steht_unter_aenderungszwang` (Testmodul `bootstrap.rs`): nach
     `bootstrap_admin(&pool, "Org", "admin", None)` liefert
     `SELECT passwort_wechsel_pflicht FROM benutzer WHERE benutzername = 'admin'` → 1; dasselbe
@@ -171,20 +171,20 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
     mit `bootstrap_admin` **ohne** Helfer): `POST /api/auth/login` admin/`startpw12` →
     `{"passwort_wechsel_erforderlich": true}`, kein Session-Cookie; `POST /api/auth/password/set`
     mit dem Wechsel-Cookie und `neues_passwort: "neuespw123"` → 200 mit Session-Cookie.
-- [ ] **Step 2:** die drei Tests → FAIL.
-- [ ] **Step 3:** `bootstrap_admin` prüft `Some(p)` mit `pruefe_passwort_laenge` vor dem Hashen
+- [x] **Step 2:** die drei Tests → FAIL.
+- [x] **Step 3:** `bootstrap_admin` prüft `Some(p)` mit `pruefe_passwort_laenge` vor dem Hashen
   und schreibt `passwort_wechsel_pflicht = 1`. WARN-Zeile: „Initiales Admin-Passwort (gilt nur
   für die erste Anmeldung, danach ein eigenes festlegen): {pw}“. Hilfetext `--admin-password`:
   „Startpasswort des initialen Admin-Kontos (8–128 Zeichen); bei der ersten Anmeldung wird ein
   eigenes festgelegt.“ `dev_seed` hebt den Zwang im Upsert auf.
-- [ ] **Step 4:** `tests/common/mod.rs`: Helfer `start_admin` (bootstrap + `UPDATE benutzer SET passwort_wechsel_pflicht = 0`)
+- [x] **Step 4:** `tests/common/mod.rs`: Helfer `start_admin` (bootstrap + `UPDATE benutzer SET passwort_wechsel_pflicht = 0`)
   mit Doc-Kommentar (Tests melden den Admin direkt an; den Zwang prüft
   `erster_login_des_start_admins_fuehrt_ueber_festlegen`). Danach die drei neuen Tests → PASS.
-- [ ] **Step 5:** `cargo test` (ganz, Lib und Integration, mit Rücksicht auf das Plattenkontingent
+- [x] **Step 5:** `cargo test` (ganz, Lib und Integration, mit Rücksicht auf das Plattenkontingent
   in Portionen in einem Aufruf) und `cargo test --features dev-seeds --lib dev::seed`; jeden roten
   Aufrufer von `bootstrap_admin` auf den Helfer bzw. ein `UPDATE … = 0` umstellen, bis grün.
-- [ ] **Step 6:** Doku `packaging.md` und `06-laufzeitsicht.md`.
-- [ ] **Step 7:** Commit `fix: Start-Admin legt sein Passwort bei der ersten Anmeldung fest (AUTH-09)`.
+- [x] **Step 6:** Doku `packaging.md` und `06-laufzeitsicht.md`.
+- [x] **Step 7:** Commit `fix: Start-Admin legt sein Passwort bei der ersten Anmeldung fest (AUTH-09)`.
 
 ### Task 5: AUTH-09 — e2e- und Doku-Harness
 
@@ -202,15 +202,15 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
     `POST /api/auth/password/set` mit `neues_passwort: ADMIN_PW`, erwartet ok; der Kontext ist
     danach angemeldet.
 
-- [ ] **Step 1:** Backend-Kommandos starten mit `--admin-password ${ADMIN_START_PW}`; beide
+- [x] **Step 1:** Backend-Kommandos starten mit `--admin-password ${ADMIN_START_PW}`; beide
   Vorbereitungen rufen `startAdminAnmelden(api)` statt des Logins.
-- [ ] **Step 2:** `cargo build` (Wurzel), dann in `frontend/`:
+- [x] **Step 2:** `cargo build` (Wurzel), dann in `frontend/`:
   `mise exec -- pnpm exec playwright test e2e/neuigkeiten.spec.ts --project chromium --trace off`
   → PASS (Spec meldet sich mit `ADMIN_PW` an); und
   `VERIFY_PFADE='/admin' mise exec -- pnpm verify` → grün (Bildlauf-Vorbereitung).
-- [ ] **Step 3:** `mise exec -- pnpm -C frontend exec prettier --check e2e playwright*.ts` und
+- [x] **Step 3:** `mise exec -- pnpm -C frontend exec prettier --check e2e playwright*.ts` und
   `pnpm lint` für die Dateien → sauber.
-- [ ] **Step 4:** Commit `test: e2e und Bildlauf legen das Passwort des Start-Admins fest (AUTH-09)`.
+- [x] **Step 4:** Commit `test: e2e und Bildlauf legen das Passwort des Start-Admins fest (AUTH-09)`.
 
 ### Task 6: ADR-0116 ersetzt ADR-0016
 
@@ -236,15 +236,15 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
   `verlange 'passwort_wechsel_pflicht' src/auth/bootstrap.rs`.
 - Unter 80 Zeilen.
 
-- [ ] **Step 1:** Nummer prüfen: `git fetch origin alpha`, `scripts/adr-fuer.sh --alle`, offene PRs.
-- [ ] **Step 2:** ADR schreiben, ADR-0016 umstellen, Verweise nachziehen.
-- [ ] **Step 3:** `./scripts/check-all.sh --nur <ADR-Schritt>` bzw. der ADR-Wächter aus dem
+- [x] **Step 1:** Nummer prüfen: `git fetch origin alpha`, `scripts/adr-fuer.sh --alle`, offene PRs.
+- [x] **Step 2:** ADR schreiben, ADR-0016 umstellen, Verweise nachziehen.
+- [x] **Step 3:** `./scripts/check-all.sh --nur <ADR-Schritt>` bzw. der ADR-Wächter aus dem
   Skriptkopf → grün.
-- [ ] **Step 4:** Commit `docs: ADR-0116 ersetzt ADR-0016 (LLH-2178)`.
+- [x] **Step 4:** Commit `docs: ADR-0116 ersetzt ADR-0016 (LLH-2178)`.
 
 ### Task 7: Abschluss
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün.
-- [ ] **Step 2:** Review (ein Agent, `references/review-pruefliste.md`, Anlass: Anmeldung);
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün.
+- [x] **Step 2:** Review (ein Agent, `references/review-pruefliste.md`, Anlass: Anmeldung);
   bestätigte Befunde beheben.
-- [ ] **Step 3:** Plan abgehakt, Push, PR gegen `alpha`.
+- [x] **Step 3:** Plan abgehakt, Push, PR gegen `alpha`.
