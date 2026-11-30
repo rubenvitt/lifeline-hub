@@ -16,7 +16,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// Mindestlänge für Passwörter (siehe Plan-Design-Entscheidungen). Gilt beim Anlegen durch den
+/// Mindestlänge für Passwörter in Zeichen (AUTH-08: nicht in Bytes). Gilt beim Anlegen durch den
 /// Admin und beim Self-Service-Wechsel (LFH-471) — beide prüfen über [`pruefe_passwort_laenge`].
 const PASSWORT_MIN_LEN: usize = 8;
 
@@ -30,7 +30,7 @@ const PASSWORT_MAX_LEN: usize = 128;
 /// [`PASSWORT_MAX_LEN`] Zeichen ist. Eine Stelle für die Grenzen und ihre Meldungen, damit
 /// Anlegen und Wechsel nicht auseinanderlaufen.
 pub(crate) fn pruefe_passwort_laenge(passwort: &str) -> Result<(), AppError> {
-    if passwort.len() < PASSWORT_MIN_LEN {
+    if passwort.chars().count() < PASSWORT_MIN_LEN {
         return Err(AppError::Validation(format!(
             "Passwort muss mindestens {PASSWORT_MIN_LEN} Zeichen haben"
         )));
@@ -636,4 +636,25 @@ pub async fn einmalpasswort(
         [(header::CACHE_CONTROL, "no-store")],
         Json(Einmalpasswort { einmalpasswort }),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// AUTH-08: die Untergrenze zählt Zeichen, nicht UTF-8-Bytes. Mutationsprobe: mit
+    /// `passwort.len()` gehen „Müller1“ (8 Byte) und „ääää“ (8 Byte) durch.
+    #[test]
+    fn mindestlaenge_zaehlt_zeichen_nicht_bytes() {
+        for zu_kurz in ["Müller1", "ääää"] {
+            assert!(
+                matches!(
+                    pruefe_passwort_laenge(zu_kurz),
+                    Err(AppError::Validation(_))
+                ),
+                "{zu_kurz} hat weniger als {PASSWORT_MIN_LEN} Zeichen"
+            );
+        }
+        assert!(pruefe_passwort_laenge("Müllerin").is_ok());
+    }
 }
