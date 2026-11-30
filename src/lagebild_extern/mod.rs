@@ -9,7 +9,10 @@
 //!   `GET /api/external/v1/situation-picture` (`routes::lagebild_extern`) und, neben der Sitzung, den
 //!   Karten-Proxy ([`KartenZugriff`]); jede andere Route verlangt weiter `CurrentUser` (D3).
 //! - Gültig ist eine Freigabe, solange sie nicht widerrufen und nicht abgelaufen ist und ihr
-//!   Einsatz aktiv ist. Der Abschluss beendet sie so, ohne das Protokoll zu löschen (D2).
+//!   Einsatz aktiv ist. Der Abschluss beendet sie so, ohne das Protokoll zu löschen (D2); das
+//!   Wiederöffnen widerruft sie, damit sie nicht wieder aufleben ([`widerrufe_offene_tx`]).
+//! - Das Protokoll hat je Freigabe höchstens [`OEFFNUNGEN_MAX`] Öffnungszeilen und eine
+//!   Sammelzeile; ein Link trägt höchstens [`ABRUFE_JE_MINUTE`] Abrufe je Minute ([`drossel`]).
 //! - Freigabe und Protokoll gelten nur an dieser Instanz und werden nicht gespiegelt (D8).
 
 use crate::app::AppState;
@@ -33,6 +36,19 @@ pub const OEFFNUNG_MAX: usize = 64;
 
 /// So viele Öffnungen zeigt die Liste je Freigabe, die jüngsten zuerst.
 pub const PROTOKOLL_ANZEIGE_MAX: i64 = 20;
+
+/// So viele Öffnungen bekommen je Freigabe eine eigene Zeile im Protokoll (LLH-2197, GER-06);
+/// jede weitere zählt in die Sammelzeile [`OEFFNUNG_WEITERE`].
+pub const OEFFNUNGEN_MAX: i64 = 500;
+
+/// So viele Abrufe trägt ein Link je Minute (LLH-2197, GER-06).
+pub const ABRUFE_JE_MINUTE: u32 = 120;
+
+/// Kennung der Sammelzeile über [`OEFFNUNGEN_MAX`]. Der Unterstrich kommt in keiner Kennung aus dem
+/// Kopf vor ([`oeffnung_aus`]), ein Client kann sie also nicht wählen.
+pub const OEFFNUNG_WEITERE: &str = "_weitere";
+
+pub mod drossel;
 
 wire_enum! {
     /// Was ein Link zeigt (design.md D4). `oeffentlich` ist eine Teilmenge von `lagebild`.
@@ -118,7 +134,8 @@ pub struct LagebildFreigabeAnzeige {
     pub widerrufen_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub widerrufen_von_name: Option<String>,
-    /// Alle Öffnungen der Seite über diesen Link.
+    /// Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,
+    /// steht nur in der Sammelzeile und zählt hier nicht.
     pub oeffnungen: i64,
     /// Letzter Abruf über diesen Link; fehlt, solange ihn niemand geöffnet hat.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,7 +168,8 @@ pub async fn liste(
         "SELECT f.id, f.empfaenger, f.stufe, f.gueltig_bis, ({GUELTIG}) AS gueltig, \
                 f.angelegt_at, a.anzeigename AS angelegt_von_name, f.widerrufen_at, \
                 w.anzeigename AS widerrufen_von_name, \
-                (SELECT COUNT(*) FROM lagebild_abruf r WHERE r.freigabe_id = f.id) AS oeffnungen, \
+                (SELECT COUNT(*) FROM lagebild_abruf r \
+                 WHERE r.freigabe_id = f.id AND r.oeffnung <> ?) AS oeffnungen, \
                 (SELECT MAX(r.zuletzt_at) FROM lagebild_abruf r WHERE r.freigabe_id = f.id) \
                     AS zuletzt_abgerufen_at \
          FROM lagebild_freigabe f \
@@ -162,6 +180,7 @@ pub async fn liste(
          ORDER BY gueltig DESC, f.angelegt_at DESC, f.id DESC"
     );
     let zeilen: Vec<FreigabeZeile> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(OEFFNUNG_WEITERE)
         .bind(einsatz_id)
         .fetch_all(pool)
         .await?;
@@ -169,9 +188,10 @@ pub async fn liste(
     for z in zeilen {
         let protokoll: Vec<LagebildOeffnung> = sqlx::query_as(
             "SELECT begonnen_at, zuletzt_at, abrufe FROM lagebild_abruf \
-             WHERE freigabe_id = ? ORDER BY zuletzt_at DESC, id DESC LIMIT ?",
+             WHERE freigabe_id = ? AND oeffnung <> ? ORDER BY zuletzt_at DESC, id DESC LIMIT ?",
         )
         .bind(z.id)
+        .bind(OEFFNUNG_WEITERE)
         .bind(PROTOKOLL_ANZEIGE_MAX)
         .fetch_all(pool)
         .await?;
@@ -262,21 +282,82 @@ pub async fn widerrufen_tx(
     Ok(wirkung.then_some(empfaenger))
 }
 
+/// Widerruft jede Freigabe des Einsatzes, die noch wirken könnte (nicht widerrufen, nicht
+/// abgelaufen), und liefert ihre Empfänger. Wiederöffnen und Spiegel rufen das (LLH-2197, GER-04):
+/// der Abschluss beendet einen Link nur über den Status, und mit dem Rückweg nach `aktiv` lebte er
+/// sonst wieder auf (Anwenderdoku `lagebild-extern`, „Gültigkeit“; wie die Gerätekopplung, Spec
+/// `einsatz-abschluss`, „Kopplung bleibt beendet“). `von` fehlt am Spiegel, wo der Abgleich
+/// widerruft.
+pub async fn widerrufe_offene_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    von: Option<i64>,
+) -> Result<Vec<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "UPDATE lagebild_freigabe SET widerrufen_at = datetime('now'), widerrufen_von = ? \
+         WHERE einsatz_id = ? AND widerrufen_at IS NULL \
+           AND (gueltig_bis IS NULL OR gueltig_bis > datetime('now')) \
+         RETURNING empfaenger",
+    )
+    .bind(von)
+    .bind(einsatz_id)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
 /// Vermerkt einen Abruf im Protokoll (design.md D6): die erste einer Öffnung legt die Zeile an,
-/// jede weitere schiebt sie. Ein Fehler hier lässt den Abruf nicht scheitern.
+/// jede weitere schiebt sie. Ab [`OEFFNUNGEN_MAX`] Öffnungszeilen der Freigabe zählt eine neue
+/// Öffnung in die Sammelzeile [`OEFFNUNG_WEITERE`] (LLH-2197, GER-06): sonst füllte ein
+/// Link-Inhaber mit frei gewählten Kennungen die Datenbank. Ein Fehler hier lässt den Abruf nicht
+/// scheitern.
 pub async fn abruf_vermerken(pool: &SqlitePool, freigabe_id: i64, oeffnung: &str) {
-    if let Err(e) = sqlx::query(
-        "INSERT INTO lagebild_abruf (freigabe_id, oeffnung) VALUES (?, ?) \
-         ON CONFLICT (freigabe_id, oeffnung) DO UPDATE \
-         SET zuletzt_at = datetime('now'), abrufe = abrufe + 1",
+    if let Err(e) = vermerken(pool, freigabe_id, oeffnung).await {
+        tracing::warn!(freigabe_id, "Abruf des Lagebilds nicht vermerkt: {e}");
+    }
+}
+
+async fn vermerken(pool: &SqlitePool, freigabe_id: i64, oeffnung: &str) -> Result<(), sqlx::Error> {
+    const SCHIEBEN: &str = "ON CONFLICT (freigabe_id, oeffnung) DO UPDATE \
+                            SET zuletzt_at = datetime('now'), abrufe = abrufe + 1";
+    let bekannt = sqlx::query(
+        "UPDATE lagebild_abruf SET zuletzt_at = datetime('now'), abrufe = abrufe + 1 \
+         WHERE freigabe_id = ? AND oeffnung = ?",
     )
     .bind(freigabe_id)
     .bind(oeffnung)
     .execute(pool)
-    .await
-    {
-        tracing::warn!(freigabe_id, "Abruf des Lagebilds nicht vermerkt: {e}");
+    .await?
+    .rows_affected()
+        > 0;
+    if bekannt {
+        return Ok(());
     }
+    // Zählen und Anlegen in einem Befehl: auch gleichzeitige neue Öffnungen bleiben unter der
+    // Grenze. Liegt eine Freigabe an der Grenze, legt der Befehl nichts an.
+    let angelegt = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO lagebild_abruf (freigabe_id, oeffnung) SELECT ?, ? \
+         WHERE (SELECT COUNT(*) FROM lagebild_abruf \
+                WHERE freigabe_id = ? AND oeffnung <> ?) < ? {SCHIEBEN}"
+    )))
+    .bind(freigabe_id)
+    .bind(oeffnung)
+    .bind(freigabe_id)
+    .bind(OEFFNUNG_WEITERE)
+    .bind(OEFFNUNGEN_MAX)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        > 0;
+    if !angelegt {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO lagebild_abruf (freigabe_id, oeffnung) VALUES (?, ?) {SCHIEBEN}"
+        )))
+        .bind(freigabe_id)
+        .bind(OEFFNUNG_WEITERE)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
 }
 
 /// Die Kennung einer Öffnung aus dem Kopf `X-Lagebild-Oeffnung`: nur Buchstaben, Ziffern und
@@ -377,6 +458,13 @@ impl FromRequestParts<AppState> for LagebildZugriff {
         let schluessel = schluessel_aus(parts);
         if let Some(s) = schluessel {
             if let Some(z) = gueltige_freigabe(&state.pool, s).await? {
+                // LLH-2197 (GER-06): je Link höchstens ABRUFE_JE_MINUTE; kein Fehlversuch der
+                // Adresse, denn der Schlüssel ist gültig.
+                if !drossel::abruf_erlaubt(&hash(s)) {
+                    return Err(AppError::TooManyRequests(
+                        "Zu viele Abrufe über diesen Link. Bitte kurz warten.".to_string(),
+                    ));
+                }
                 return Ok(z);
             }
         }

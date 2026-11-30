@@ -1135,7 +1135,8 @@ type WiedereroeffnenKopf = (
 ///    mit dem vor dem `UPDATE` gelesenen `abgeschlossen_at` — je mit ETB-Eintrag, zuletzt der
 ///    Eintrag „Einsatz wieder geöffnet“ mit Grund, Abschlusszeitpunkt und abschließender Person.
 ///
-/// Freigabe der öffentlichen API und Gerätekopplungen bleiben beendet.
+/// Freigabe der öffentlichen API, Gerätekopplungen, Lagebild-Links und Helfer-Einladung bleiben
+/// beendet.
 pub async fn wiedereroeffnen(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -1237,6 +1238,34 @@ pub async fn wiedereroeffnen(
         }
 
         let mut ids = Vec::new();
+        // Ebenso Lagebild-Links und Helfer-Einladung (LLH-2197, GER-04): beide gelten nur über
+        // den Status als beendet. Jeder widerrufene Link steht im ETB wie ein Widerruf von Hand.
+        crate::helfer::einladung::widerrufe_offene(&mut *conn, einsatz_id).await?;
+        let empfaenger = crate::lagebild_extern::widerrufe_offene_tx(
+            &mut *conn,
+            einsatz_id,
+            Some(von_benutzer_id),
+        )
+        .await?;
+        if !empfaenger.is_empty() {
+            let name: String = sqlx::query_scalar("SELECT anzeigename FROM benutzer WHERE id = ?")
+                .bind(von_benutzer_id)
+                .fetch_one(&mut *conn)
+                .await?;
+            for an in &empfaenger {
+                let inhalt = format!("Lagebild für Externe an „{an}“ widerrufen von {name}.");
+                ids.push(
+                    system_eintrag_tx(
+                        &mut *conn,
+                        einsatz_id,
+                        von_benutzer_id,
+                        etb_startwert,
+                        &inhalt,
+                    )
+                    .await?,
+                );
+            }
+        }
         if frist_automatisch {
             sqlx::query(
                 "UPDATE einsatz SET retention_bis = NULL, retention_gesetzt_at = NULL WHERE id = ?",

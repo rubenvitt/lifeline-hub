@@ -280,4 +280,5 @@ export const RUHT_TEXT: Record<RuhtGrund, string> = {
   zugang_widerrufen: 'Anbindung widerrufen',
   zugang_abgelaufen: 'Anbindung abgelaufen',
   ohne_events_read: `Recht „${SCOPE_TEXT['events:read']}“ fehlt`,
+  instanz_gekoppelt: 'Instanz meldet sich bei einem Hub',
 };

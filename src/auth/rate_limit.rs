@@ -273,7 +273,7 @@ pub fn erfolg(ip: IpAddr, benutzername: &str) {
 /// wie die Anmeldesperre, aber ohne Konto. Er zählt nur unbekannte Zugänge und gescheiterte
 /// Einlösungen, nie eine falsche Uhr oder Signatur eines bekannten Zugangs. Sonst sperrte ein Gerät
 /// mit falscher Uhr die ganze Wache hinter derselben NAT-Adresse aus. Er berührt die
-/// Anmeldesperre nicht und sie ihn nicht (ADR-0116: die Sperre gehört den Anmeldewegen).
+/// Anmeldesperre nicht und sie ihn nicht (ADR-0117: die Sperre gehört den Anmeldewegen).
 pub mod maschine {
     use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
 
@@ -347,6 +347,33 @@ pub mod code {
     /// Vermerkt einen Fehlversuch der Quelle auf diesem Weg.
     pub fn fehlversuch(weg: Weg, ip: IpAddr) {
         tabelle(weg).fehlversuch(ip, None, Instant::now());
+    }
+}
+
+/// Zähler für den Eingang gekoppelter Instanzen (LLH-2182, INST-05): eine eigene Tabelle mit
+/// denselben Regeln wie die Anmeldesperre, aber ohne Konto. Er zählt nur Ablehnungen, bevor eine
+/// gültige Signatur feststeht (ohne Token, unbekannte Kennung, Token unlesbar, Signatur falsch),
+/// nie eine falsche Uhr, einen falschen Pfad oder eine Wiederholung der echten Gegenstelle: Sonst
+/// sperrte eine Instanz mit falsch gehender Uhr ihre eigene Adresse aus. Er berührt die
+/// Anmeldesperre nicht und sie ihn nicht.
+pub mod instanz {
+    use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
+
+    static FEHLVERSUCHE: LazyLock<Mutex<Tabelle>> =
+        LazyLock::new(|| Mutex::new(Tabelle::default()));
+
+    fn tabelle() -> std::sync::MutexGuard<'static, Tabelle> {
+        FEHLVERSUCHE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Ist diese Quelle am Instanz-Eingang gesperrt? Mit Meldedrossel wie [`super::sperre`].
+    pub fn sperre(ip: IpAddr) -> Sperre {
+        tabelle().sperre(ip, Instant::now())
+    }
+
+    /// Vermerkt einen Fehlversuch der Quelle am Instanz-Eingang.
+    pub fn fehlversuch(ip: IpAddr) {
+        tabelle().fehlversuch(ip, None, Instant::now());
     }
 }
 

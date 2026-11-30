@@ -154,7 +154,7 @@ async fn load_geheimnis(
         return Ok(None);
     };
     // Ein Admin-Hash ohne Passkey bliebe am Hub ein Weg hinein (D7); ohne aktiven Passkey-Weg
-    // ruht dort die Pflicht, der Hash gälte also auch (AUTH-06, ADR-0116).
+    // ruht dort die Pflicht, der Hash gälte also auch (AUTH-06, ADR-0117).
     if system_rolle == crate::auth::ROLLE_ADMIN
         && !(hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv(conn).await?)
     {

@@ -1,4 +1,4 @@
-//! Notfallbefehl `admin-zugang-zuruecksetzen` (LLH-1493, ADR-0116): rettet einen System-Admin,
+//! Notfallbefehl `admin-zugang-zuruecksetzen` (LLH-1493, ADR-0117): rettet einen System-Admin,
 //! der seinen Passkey verloren hat, an einer Instanz mit Passkey-Pflicht, auch den letzten.
 //! Läuft nur mit Zugang zur Maschine (Startbefehl gegen die Datenbank), nie über HTTP.
 

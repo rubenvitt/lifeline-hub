@@ -2,7 +2,7 @@
 titel: Einsatz abschließen und Einsatzbericht
 gruppen: [fuehrung]
 reihenfolge: 610
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs, src/lagebild_extern/mod.rs, src/helfer/einladung.rs]
 ---
 
 ## Überblick
@@ -144,6 +144,10 @@ Nur Aufbewahrungsfrist und Nachbereitung lassen sich danach noch ändern; das Ka
 - Gekoppelte Geräte und Maschinenzugänge bleiben getrennt: Geräte werden neu gekoppelt, die
   Freigabe einer Anbindung neu erteilt. Das gilt auch für Kopplungen an einer Installation, die
   den Einsatz nur spiegelt.
+- Links des [Lagebilds für Externe](lagebild-extern.md) und die Einladung für
+  [Helfer](helfer-anmelden.md) bleiben beendet: das Wiederöffnen widerruft sie. Jeder widerrufene
+  Link steht mit seinem Empfänger im Einsatztagebuch; wer das Lagebild weiter braucht, bekommt
+  einen neuen Link, und Helfer melden sich über eine neue Einladung an.
 
 ### Wann sich ein Einsatz nicht wieder öffnen lässt
 

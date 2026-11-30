@@ -107,16 +107,30 @@ wire_enum! {
         ZugangAbgelaufen => "zugang_abgelaufen",
         /// Dem Zugang fehlt das Recht `events:read`.
         OhneEventsRead => "ohne_events_read",
+        /// Die Instanz meldet sich für die Org bei einem Hub; dort gilt der Zugang nicht
+        /// (ADR-0113, LLH-2185).
+        InstanzGekoppelt => "instanz_gekoppelt",
     }
 }
 
 /// Darf der Zugang beliefert werden? `None` heißt ja, sonst der Grund, warum der Webhook ruht.
-pub fn ruht_grund(zugang: &super::zugang::Zugang, jetzt: &str) -> Option<RuhtGrund> {
+///
+/// `org_am_hub`: meldet sich die Instanz für die Org des Zugangs bei einem Hub
+/// (`freigabe::is_org_am_hub`)? Dann gilt der Zugang dort nur als reiner Meldungszugang, wie im
+/// Extractor (ADR-0113); jeder andere ruht, auch mit seinem Webhook.
+pub fn ruht_grund(
+    zugang: &super::zugang::Zugang,
+    jetzt: &str,
+    org_am_hub: bool,
+) -> Option<RuhtGrund> {
     use super::scope::{Scope, ZugangZustand};
     match zugang.zustand {
         ZugangZustand::Wartet => Some(RuhtGrund::ZugangWartet),
         ZugangZustand::Widerrufen => Some(RuhtGrund::ZugangWiderrufen),
         ZugangZustand::Aktiv if zugang.is_abgelaufen(jetzt) => Some(RuhtGrund::ZugangAbgelaufen),
+        ZugangZustand::Aktiv if org_am_hub && !super::freigabe::is_am_hub_erlaubt(zugang) => {
+            Some(RuhtGrund::InstanzGekoppelt)
+        }
         ZugangZustand::Aktiv if !zugang.has_scope(Scope::EventsRead) => {
             Some(RuhtGrund::OhneEventsRead)
         }

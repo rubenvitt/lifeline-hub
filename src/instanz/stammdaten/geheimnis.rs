@@ -101,7 +101,7 @@ pub const NUR_PASSKEY: &str = "Admins melden sich hier per Passkey an.";
 /// die Geheimnisse seiner Org verteilt, nicht per Passwort an. Ohne Passkey gehen seine
 /// Geheimnisse nicht hinaus, also bleibt ihm das Passwort. Ist der Passkey-Weg nicht gebaut
 /// (etwa nach einem Hostnamenwechsel) oder abgeschaltet, gilt die Pflicht nicht: sonst käme der
-/// Admin auf keinem Weg hinein (AUTH-06, ADR-0116). Abschalten lässt ihn die Registry dann nicht.
+/// Admin auf keinem Weg hinein (AUTH-06, ADR-0117). Abschalten lässt ihn die Registry dann nicht.
 pub async fn check_passkey_pflicht(
     pool: &SqlitePool,
     benutzer: &crate::auth::Benutzer,

@@ -230,3 +230,38 @@ async fn zaehlt_nur_den_eigenen_einsatz() {
     .await;
     assert_eq!(json["anzahl"], 3);
 }
+
+/// LLH-2196 (QUER-02): `q` über 200 Zeichen ist 400, an Liste, Zählung und Typzählung; genau
+/// 200 geht. Gezählt wird in Zeichen, nicht in Bytes: 200 × „ä“ (400 Bytes) ist erlaubt.
+#[tokio::test]
+async fn suche_ueber_200_zeichen_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_mit_eintraegen(&app, &admin, BESTAND).await;
+
+    let erlaubt_ascii = "a".repeat(200);
+    let erlaubt_umlaut = "%C3%A4".repeat(200);
+    let zu_lang = "a".repeat(201);
+    for pfad in ["etb", "etb/count", "etb/counts"] {
+        for q in [&erlaubt_ascii, &erlaubt_umlaut] {
+            let (status, _) = anfrage(
+                &app,
+                &admin,
+                "GET",
+                &format!("/api/incidents/{e}/{pfad}?q={q}"),
+                None,
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{pfad} mit 200 Zeichen");
+        }
+        let (status, _) = anfrage(
+            &app,
+            &admin,
+            "GET",
+            &format!("/api/incidents/{e}/{pfad}?q={zu_lang}"),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{pfad} mit 201 Zeichen");
+    }
+}

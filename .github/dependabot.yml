@@ -32,7 +32,7 @@ updates:
     groups:
       frontend-minor-und-patch:
         update-types: [minor, patch]
-    # Karenzzeit (LLH-1884): pnpm 11 lehnt Pakete ab, die jünger als 24 Stunden sind
+    # Karenzzeit (LLH-1884): pnpm (ab 11) lehnt Pakete ab, die jünger als 24 Stunden sind
     # (`minimumReleaseAge` in der pnpm-workspace.yaml, geprüft in Schritt 6 von check-all.sh).
     # Ein früherer Vorschlag wäre nur ein PR, der einen Tag lang rot steht. Sicherheits-Updates
     # umgehen den cooldown; für sie meldet Schritt 6, ab wann der Lauf grün wird.

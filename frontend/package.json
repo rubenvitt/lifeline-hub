@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0-alpha.206",
   "type": "module",
-  "packageManager": "pnpm@11.29.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": "26.13.1"
   },

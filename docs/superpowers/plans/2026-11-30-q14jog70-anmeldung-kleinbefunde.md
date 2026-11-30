@@ -6,7 +6,7 @@
 
 **Architecture:** Vier unabhängige, kleine Backend-Änderungen in `src/auth/`, `src/routes/` und
 `src/instanz/stammdaten/`, dazu die Anpassung des e2e-/Doku-Harness an den Änderungszwang des
-Start-Admins und eine neue ADR-0116, die ADR-0016 ersetzt.
+Start-Admins und eine neue ADR-0117, die ADR-0016 ersetzt.
 
 **Tech Stack:** Rust (axum, sqlx/SQLite, tokio-Tests), Playwright (TypeScript) für das Harness.
 
@@ -212,13 +212,13 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
   `pnpm lint` für die Dateien → sauber.
 - [x] **Step 4:** Commit `test: e2e und Bildlauf legen das Passwort des Start-Admins fest (AUTH-09)`.
 
-### Task 6: ADR-0116 ersetzt ADR-0016
+### Task 6: ADR-0117 ersetzt ADR-0016
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0116-<slug>.md` (Vorlage `VORLAGE.md`)
+- Create: `docs/architektur/entscheidungen/ADR-0117-<slug>.md` (Vorlage `VORLAGE.md`)
 - Modify: `docs/architektur/entscheidungen/ADR-0016-…md` (Kopf: `status: ersetzt`,
-  `ersetzt_durch: ADR-0116`)
-- Modify: Verweise auf ADR-0016 im Code (`grep -rn "ADR-0016" src docs --include=*`) auf ADR-0116,
+  `ersetzt_durch: ADR-0117`)
+- Modify: Verweise auf ADR-0016 im Code (`grep -rn "ADR-0016" src docs --include=*`) auf ADR-0117,
   wo sie die Regel meinen
 
 **Interfaces:**
@@ -240,7 +240,7 @@ prozessweiter `OnceLock` ist, den die Lib-Tests auf `true` setzen.
 - [x] **Step 2:** ADR schreiben, ADR-0016 umstellen, Verweise nachziehen.
 - [x] **Step 3:** `./scripts/check-all.sh --nur <ADR-Schritt>` bzw. der ADR-Wächter aus dem
   Skriptkopf → grün.
-- [x] **Step 4:** Commit `docs: ADR-0116 ersetzt ADR-0016 (LLH-2178)`.
+- [x] **Step 4:** Commit `docs: ADR-0117 ersetzt ADR-0016 (LLH-2178)`.
 
 ### Task 7: Abschluss
 

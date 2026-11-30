@@ -21,6 +21,8 @@ export const EREIGNIS_TEXT: Record<AnmeldeEreignis, string> = {
   passwort_geaendert: 'Passwort geändert',
   passwort_wechsel_abgewiesen: 'Passwortwechsel abgewiesen',
   sitzung_beendet: 'Sitzung beendet',
+  zweitfaktor_aktiviert: 'Zweitfaktor aktiviert',
+  zweitfaktor_einrichtung_abgewiesen: 'Zweitfaktor-Einrichtung abgewiesen',
 };
 
 export const AKTION_TEXT: Record<AdminAktion, string> = {
@@ -94,6 +96,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   aufbewahrung_frist_geaendert: 'Aufbewahrungs-Dauer geändert',
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
+  sicherung_heruntergeladen: 'Sicherung heruntergeladen',
 };
 
 /**
@@ -101,7 +104,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Bezeichnung), Instanzkopplung und Unterschriftsschlüssel (LLH-1490, Instanz bzw. Inhaber),
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
- * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name).
+ * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (
@@ -113,7 +116,8 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('archiv_') ||
     aktion.startsWith('maschinenzugang_') ||
     aktion.startsWith('einwurf_zugang_') ||
-    aktion.startsWith('adapter_')
+    aktion.startsWith('adapter_') ||
+    aktion === 'sicherung_heruntergeladen'
   );
 }
 

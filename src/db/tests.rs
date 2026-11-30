@@ -4795,6 +4795,110 @@ async fn migration_0169_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
 }
 
+const MIGRATION_0400: &str = include_str!("../../migrations/0400_totp_einrichtung.sql");
+
+/// LLH-2175: Der Umbau von `auth_audit` für die Ereignisse der TOTP-Einrichtung erhält Zeilen samt
+/// `org_id` (0191), Sequenz, Spalten, FKs und Indizes, und `benutzer` bekommt den Zeitstempel der
+/// Einrichtung. Ein Blatt-Umbau, deshalb ohne `-- no-transaction` (`migrations/AGENTS.md`).
+#[tokio::test]
+async fn migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
+    let pool = minimal_pool_mit_benutzer().await;
+    sqlx::raw_sql(include_str!("../../migrations/0091_auth_audit.sql"))
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(MIGRATION_0143).execute(&pool).await.unwrap();
+    sqlx::raw_sql(MIGRATION_0169).execute(&pool).await.unwrap();
+    // Der `auth_audit`-Teil von 0191 (der übrige setzt `admin_audit` voraus).
+    sqlx::raw_sql(
+        "ALTER TABLE auth_audit ADD COLUMN org_id INTEGER; \
+         CREATE INDEX idx_auth_audit_org ON auth_audit (org_id, id);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO auth_audit (zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id) \
+         VALUES ('2026-11-02 10:00:00', 'login_ok', 'admin', 1, '10.0.0.1', 'passwort', 7), \
+                ('2026-11-02 10:01:00', 'login_fehlgeschlagen', 'niemand', NULL, '10.0.0.2', 'passwort', NULL), \
+                ('2026-11-02 10:02:00', 'logout', 'admin', 1, NULL, 'passwort', 7)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM auth_audit WHERE id = 3")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let schema_vorher = schema_von(&pool, "auth_audit").await;
+    type Zeile = (
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<i64>,
+        Option<String>,
+        String,
+        Option<i64>,
+    );
+    let alle =
+        "SELECT id, zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id \
+                FROM auth_audit ORDER BY id";
+    let zeilen_vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+
+    assert!(
+        !MIGRATION_0400.starts_with("-- no-transaction"),
+        "Blatt-Umbau: läuft in der Transaktion von sqlx"
+    );
+    sqlx::raw_sql(MIGRATION_0400).execute(&pool).await.unwrap();
+
+    let zeilen_nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        zeilen_nachher, zeilen_vorher,
+        "Zeilen samt org_id verlustfrei"
+    );
+    assert_eq!(
+        schema_von(&pool, "auth_audit").await,
+        schema_vorher,
+        "Spalten, FKs und Indizes unverändert"
+    );
+    for (erwartet, ereignis) in [
+        (4, "zweitfaktor_aktiviert"),
+        (5, "zweitfaktor_einrichtung_abgewiesen"),
+    ] {
+        let neue_id: i64 = sqlx::query_scalar(
+            "INSERT INTO auth_audit (ereignis, benutzername, benutzer_id, provider) \
+             VALUES (?, 'admin', 1, 'totp') RETURNING id",
+        )
+        .bind(ereignis)
+        .fetch_one(&pool)
+        .await
+        .expect("der neue CHECK nimmt die Ereignisse der Einrichtung");
+        assert_eq!(neue_id, erwartet, "AUTOINCREMENT-Sequenz bleibt erhalten");
+    }
+    assert!(
+        sqlx::query("INSERT INTO auth_audit (ereignis, provider) VALUES ('foo', 'passwort')")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "der CHECK lehnt unbekannte Ereignisse weiter ab"
+    );
+    let reste: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE name = 'auth_audit_neu') \
+              + (SELECT COUNT(*) FROM sqlite_sequence WHERE name = 'auth_audit_neu')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    let seit: Option<String> =
+        sqlx::query_scalar("SELECT totp_einrichtung_seit FROM benutzer WHERE id = 1")
+            .fetch_one(&pool)
+            .await
+            .expect("benutzer hat die Spalte totp_einrichtung_seit");
+    assert_eq!(seit, None, "Bestand beginnt ohne offene Einrichtung");
+}
+
 #[tokio::test]
 async fn migration_0170_admin_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     let pool = minimal_pool_mit_benutzer().await;
@@ -15778,4 +15882,46 @@ async fn migration_0380_stammdaten_schnappschuss() {
         .await
         .unwrap();
     assert_eq!(rest, 0, "Löschen des Adapters kaskadiert");
+}
+
+/// Modus einer Datei ohne Typbits (Unix).
+#[cfg(unix)]
+fn dateimodus(pfad: &std::path::Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(pfad).unwrap().permissions().mode() & 0o777
+}
+
+/// LLH-2189 (QUER-06): Eine neue Datenbank trägt Passwort-Hashes, TOTP-Secrets und
+/// Gesundheitsdaten; Hauptdatei und WAL darf nur das Konto des Servers lesen, gleich welche
+/// umask der Prozess hat.
+#[cfg(unix)]
+#[tokio::test]
+async fn connect_legt_eine_neue_datenbank_nur_fuer_den_besitzer_an() {
+    let dir = tempfile::tempdir().unwrap();
+    let pfad = dir.path().join("neu.db");
+    let pool = connect(pfad.to_str().unwrap()).await.unwrap();
+    sqlx::query("CREATE TABLE t (x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(dateimodus(&pfad), 0o600, "Hauptdatei");
+    assert_eq!(dateimodus(&dir.path().join("neu.db-wal")), 0o600, "WAL");
+}
+
+/// LLH-2189: Die Rechte einer vorhandenen Datenbank bleiben, wie der Betreiber sie gesetzt hat;
+/// offene Rechte meldet der Start (`owner_only::open_mode_warning`), er ändert sie nicht.
+#[cfg(unix)]
+#[tokio::test]
+async fn connect_aendert_die_rechte_einer_vorhandenen_datenbank_nicht() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let pfad = dir.path().join("alt.db");
+    drop(connect(pfad.to_str().unwrap()).await.unwrap());
+    std::fs::set_permissions(&pfad, std::fs::Permissions::from_mode(0o640)).unwrap();
+
+    let pool = connect(pfad.to_str().unwrap()).await.unwrap();
+    sqlx::query("SELECT 1").execute(&pool).await.unwrap();
+
+    assert_eq!(dateimodus(&pfad), 0o640);
 }

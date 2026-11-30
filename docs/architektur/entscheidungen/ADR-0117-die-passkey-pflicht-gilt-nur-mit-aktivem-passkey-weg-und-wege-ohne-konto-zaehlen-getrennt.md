@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0117
 titel: Die Passkey-Pflicht gilt nur mit aktivem Passkey-Weg, und Wege ohne Konto zählen getrennt
 status: akzeptiert
 ersetzt: ADR-0016
@@ -19,7 +19,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-q14jog70-anmeldung-kleinbefunde-design.md
 ---
 
-# ADR-0116: Die Passkey-Pflicht gilt nur mit aktivem Passkey-Weg, und Wege ohne Konto zählen getrennt
+# ADR-0117: Die Passkey-Pflicht gilt nur mit aktivem Passkey-Weg, und Wege ohne Konto zählen getrennt
 
 ## Regeln
 

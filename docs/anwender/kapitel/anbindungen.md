@@ -520,8 +520,10 @@ Der Zustand im Kopf des Paneels „Webhook“:
   ist es gelöscht: Die Zustellung beginnt beim aktuellen Stand, und „Ereignisse verloren“ sagt,
   dass das Fremdsystem den Stand neu lesen muss.
 - **„Webhook ruht“**: Die Anbindung darf gerade nichts bekommen, mit Grund: „Code noch nicht
-  eingelöst“, „Anbindung widerrufen“, „Anbindung abgelaufen“ oder das fehlende Recht. Ereignisse
-  gehen dabei nicht verloren, solange sie nicht älter als sieben Tage werden.
+  eingelöst“, „Anbindung widerrufen“, „Anbindung abgelaufen“, das fehlende Recht oder „Instanz
+  meldet sich bei einem Hub“. Ereignisse gehen dabei nicht verloren, solange sie nicht älter als
+  sieben Tage werden. Meldet sich die Instanz bei einem Hub, lässt sich der Webhook nur noch
+  entfernen; er liefert wieder, sobald die Kopplung endet.
 
 Als zugestellt gilt ein Ereignis, wenn das Fremdsystem es bestätigt. Antwortet es zu spät, kommt
 dasselbe Ereignis noch einmal; das Fremdsystem erkennt das an der Nummer.
@@ -864,7 +866,8 @@ anlegen“ bietet am ELW nur das Recht „Meldungen einreichen“ an, die übrig
 Grund gesperrt; „Neuer Code“ gibt es dort nur für eine Anbindung, die allein dieses Recht trägt. Bestehende
 Anbindungen bleiben stehen und gelten wieder, sobald die Kopplung mit dem Hub endet; solange nennt
 ihre Zeile keinen Einsatz. Eine Freigabe aus der Zeit davor ruht (siehe
-[Externe Lagemonitore](externe-lagemonitore.md)). Bestehende Einwurf-Zugänge lassen sich weiter
+[Externe Lagemonitore](externe-lagemonitore.md)), ebenso ein Webhook: er stellt nichts zu und
+lässt sich nur entfernen. Bestehende Einwurf-Zugänge lassen sich weiter
 widerrufen, ihre Einwürfe werden abgelehnt. Adapter ruft eine solche Instanz nicht ab; die Seite
 zeigt sie mit „Am Hub anbinden“, und alle Aktionen sind gesperrt. Ihre Geheimnisse gehen nicht an
 den Hub: ein Adapter wird am Hub neu angelegt.

@@ -164,8 +164,9 @@ fn mkcert_erzeugen(
     Ok(())
 }
 
-/// Erzeugt ein rcgen-self-signed-Cert, schreibt cert+key in den Cache und
-/// setzt den Key auf 0600 (Unix) — der Private Key darf nicht world-readable sein.
+/// Erzeugt ein rcgen-self-signed-Cert und schreibt cert+key in den Cache. Der private Schlüssel
+/// steht nie in einer Datei, die andere lesen dürfen (LLH-2189): er entsteht in einer
+/// Zwischendatei mit 0600 (Unix), die die alte Datei ersetzt.
 fn erzeuge_und_cache_rcgen(
     cache_cert: &Path,
     cache_key: &Path,
@@ -173,13 +174,8 @@ fn erzeuge_und_cache_rcgen(
 ) -> Result<(), AppError> {
     let (c, k) = rcgen_pem(sans)?;
     std::fs::write(cache_cert, c).map_err(|e| AppError::Internal(e.to_string()))?;
-    std::fs::write(cache_key, &k).map_err(|e| AppError::Internal(e.to_string()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(cache_key, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-    }
+    crate::owner_only::replace(cache_key, k.as_bytes())
+        .map_err(|e| AppError::Internal(e.to_string()))?;
     schreibe_sans_sidecar(cache_cert, sans)?;
     Ok(())
 }
@@ -221,6 +217,10 @@ pub async fn beschaffe_cert(
                 return Err(AppError::Internal(format!(
                     "BYO-Cert/Key nicht lesbar: {cert} / {key}"
                 )));
+            }
+            // Eigener Schlüssel: Rechte setzt der Betreiber, der Start sagt es nur (LLH-2189).
+            if let Some(warnung) = crate::owner_only::open_mode_warning(&kp, "TLS-Schlüssel") {
+                tracing::warn!("{warnung}");
             }
             Ok((cp, kp))
         }
@@ -424,5 +424,36 @@ mod tests {
             "rustls sollte das rcgen-PEM-Paar laden können: {:?}",
             result.err()
         );
+    }
+
+    /// LLH-2189 (AUSG-06): Der neue Schlüssel landet nie in einer Datei, die andere lesen
+    /// dürfen. Wer die alte, offene Cache-Datei noch geöffnet hält (geöffnet, solange sie lesbar
+    /// war), liest danach den alten Inhalt, nicht den neuen Schlüssel; die Datei unter dem Pfad
+    /// hat 0600.
+    #[cfg(unix)]
+    #[test]
+    fn rcgen_schluessel_ist_nie_fuer_andere_lesbar() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let cert = dir.path().join("lifeline-tls-cert.pem");
+        let key = dir.path().join("lifeline-tls-key.pem");
+        std::fs::write(&key, "alt").unwrap();
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let mut offen_gehalten = std::fs::File::open(&key).unwrap();
+
+        erzeuge_und_cache_rcgen(&cert, &key, &sans()).unwrap();
+
+        let mut gesehen = String::new();
+        offen_gehalten.read_to_string(&mut gesehen).unwrap();
+        assert_eq!(
+            gesehen, "alt",
+            "der neue Schlüssel stand in der offenen Datei"
+        );
+        let modus = std::fs::metadata(&key).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modus, 0o600);
+        assert!(std::fs::read_to_string(&key)
+            .unwrap()
+            .contains("PRIVATE KEY"));
     }
 }

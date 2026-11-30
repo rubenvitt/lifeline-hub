@@ -2,7 +2,7 @@
 id: ADR-0016
 titel: Anmeldewege sind schaltbare Provider; Admins einer verteilenden Instanz melden sich per Passkey an
 status: ersetzt
-ersetzt_durch: ADR-0116
+ersetzt_durch: ADR-0117
 datum: 2026-11-09
 ersetzt: ADR-0011
 gilt_fuer:

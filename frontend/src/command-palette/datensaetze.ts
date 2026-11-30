@@ -8,6 +8,8 @@ import {
 } from '../chat/bezug';
 import { istModulFreigegeben, modulRegistry } from '../einsatz/modulRegistry';
 import { gefahrengebietName } from '../api/gefahren';
+import { ETB_SUCHE_MAX } from '../api/eingabegrenzen';
+import { istZuLang } from '../components/zeichenGrenze';
 import { kettenKoepfe } from '../lageberichte/ketten';
 import {
   auftraegePfad,
@@ -635,8 +637,12 @@ function modulKeyAusId(befehlId: string): string | null {
  *
  * `\p{Alphabetic}` + `\p{N}` spiegeln Rusts `char::is_alphanumeric`; eine engere Kopie hielte
  * Anfragen zurück, die der Server beantwortet hätte.
+ *
+ * Über `ETB_SUCHE_MAX` Zeichen lehnt der Server die Suche mit 400 ab (LLH-2196); dann fragt die
+ * Palette das ETB gar nicht erst, die übrigen Quellen bleiben unberührt.
  */
 export function etbVolltextMoeglich(suche: string): boolean {
+  if (istZuLang(suche, ETB_SUCHE_MAX)) return false;
   return suche.split(/\s+/).some((t) => /[\p{Alphabetic}\p{N}]/u.test(t));
 }
 

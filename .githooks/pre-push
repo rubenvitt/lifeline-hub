@@ -19,7 +19,7 @@ cd "$ROOT"
 echo "==> pre-push: schnelle Gates (voll: ./scripts/check-all.sh)"
 
 "$ROOT/scripts/check-fmt.sh"
-mise exec pnpm@11.10.0 -- pnpm -C "$ROOT/frontend" lint
+mise exec -- pnpm -C "$ROOT/frontend" lint
 "$ROOT/scripts/check-typ-codegen.sh"
 
 echo "==> pre-push OK. Die vollen Suiten laufen NICHT in diesem Hook —"

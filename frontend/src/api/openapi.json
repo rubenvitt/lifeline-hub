@@ -1438,7 +1438,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_sicherung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1509,7 +1509,8 @@
           "ortung_personen_ausgeschaltet",
           "aufbewahrung_frist_geaendert",
           "skelett_frist_geaendert",
-          "nachbereitung_frist_geaendert"
+          "nachbereitung_frist_geaendert",
+          "sicherung_heruntergeladen"
         ]
       },
       "AdressatKategorie": {
@@ -9359,14 +9360,16 @@
       },
       "Ereignis": {
         "type": "string",
-        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und\n`0169_auth_audit_sitzung_beendet.sql` — beide Seiten müssen zusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
+        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen\nzusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
         "enum": [
           "login_ok",
           "login_fehlgeschlagen",
           "logout",
           "passwort_geaendert",
           "passwort_wechsel_abgewiesen",
-          "sitzung_beendet"
+          "sitzung_beendet",
+          "zweitfaktor_aktiviert",
+          "zweitfaktor_einrichtung_abgewiesen"
         ]
       },
       "Erhebung": {
@@ -14989,7 +14992,7 @@
           "oeffnungen": {
             "type": "integer",
             "format": "int64",
-            "description": "Alle Öffnungen der Seite über diesen Link."
+            "description": "Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,\nsteht nur in der Sammelzeile und zählt hier nicht."
           },
           "protokoll": {
             "type": "array",
@@ -21190,7 +21193,8 @@
           "zugang_wartet",
           "zugang_widerrufen",
           "zugang_abgelaufen",
-          "ohne_events_read"
+          "ohne_events_read",
+          "instanz_gekoppelt"
         ]
       },
       "Sachgebiet": {

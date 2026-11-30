@@ -5,6 +5,7 @@ import {
   Datenfeld,
   Datenraster,
   Feld,
+  Knopfreihe,
   Paneel,
   monoStil,
   Stapel,
@@ -148,6 +149,16 @@ export default function ProfilPage() {
   function totpGestartet(start: TotpEnrollStart) {
     setTotpFehler(null);
     setTotpEnrollment({ otpauthUrl: start.otpauth_url, secretBase32: start.secret_base32 });
+  }
+
+  // Zurück zur Passwortabfrage (LLH-2175): nach 15 Minuten oder fünf falschen Codes hat der Server
+  // die Einrichtung verworfen, und auch sonst soll niemand nur durch Neuladen aus der QR-Ansicht
+  // kommen. Der neue Start ersetzt das alte Secret serverseitig.
+  function totpNeuBeginnen() {
+    setTotpEnrollment(null);
+    setTotpFehler(null);
+    totpForm.resetFields();
+    setTotpDialogOffen(true);
   }
 
   async function totpBestaetigen(werte: TotpCodeWerte) {
@@ -388,9 +399,12 @@ export default function ProfilPage() {
                           Längengrenze, Ziffern-Optik). */}
                         <OtpEingabe autoFocus onVoll={() => totpForm.submit()} />
                       </Feld>
-                      <Button type="primary" htmlType="submit" loading={totpLaedt}>
-                        Bestätigen
-                      </Button>
+                      <Knopfreihe>
+                        <Button type="primary" htmlType="submit" loading={totpLaedt}>
+                          Bestätigen
+                        </Button>
+                        <Button onClick={totpNeuBeginnen}>Neu beginnen</Button>
+                      </Knopfreihe>
                     </Form>
                   </div>
                 ) : (
