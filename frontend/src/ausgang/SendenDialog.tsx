@@ -11,6 +11,7 @@ import {
   anbindungTexte,
   ausgangKanal,
   useSendeVersaende,
+  useVersaende,
   versandFehler,
   type AusgangKanal,
   type QuelleFilter,
@@ -40,6 +41,11 @@ function groesse(bytes: number): string {
     : `${Math.max(1, Math.round(bytes / 1024))} kB`;
 }
 
+/** Schlüssel einer Adresse, wie der Server den Doppelversand vergleicht: Kanal und Adresse. */
+function adresseSchluessel(kanal: KanalArt, adresse: string): string {
+  return `${kanal}\u0000${adresse}`;
+}
+
 /**
  * Die Adressen je Stelle, Stellen nach Namen, in einer Stelle nach Kanal: Gesendet wird an eine
  * Stelle, und ihre Mail-, Fax- und Matrix-Adresse stehen so beieinander statt verstreut.
@@ -66,6 +72,11 @@ function nachStelle(kanaele: readonly KanalMitStelle[]): KanalMitStelle[][] {
  * je Stelle rückt für eine gesperrte Adresse die nächste freie nach (Matrix, Threema, Mail); eine
  * Faxnummer wählt man bewusst, sie rückt nie nach und für sie rückt nichts nach. Nur online; ein
  * Versand wird nie vorgemerkt.
+ *
+ * Adressen, an die diese Quelle schon ging, sind nicht vorbelegt und als „gesendet“ markiert
+ * (LLH-2201, ADR-0122): bei Lagebericht und Befehl ist die Quelle die Fassung, die Adresse ist
+ * gesperrt; bei der Nachforderung bleibt sie wählbar, denn ein geänderter Text ist eine neue
+ * Fassung, und der Server antwortet bei gleichem Text 409 `doppelt`.
  */
 export default function SendenDialog({
   offen,
@@ -98,6 +109,17 @@ export default function SendenDialog({
   const kanaeleQuery = useKanaeleSammlung();
   const sende = useSendeVersaende(einsatzId, quelle);
   const kanaele = kanaeleQuery.data;
+  const versaendeQuery = useVersaende(einsatzId, quelle);
+  const versaende = versaendeQuery.data;
+  const versaendeGeladen = versaende !== undefined || versaendeQuery.isError;
+  const schonGesendet = useMemo(
+    () => new Set((versaende ?? []).map((v) => adresseSchluessel(v.channel, v.address))),
+    [versaende],
+  );
+  const istGesendet = (k: KanalMitStelle) =>
+    schonGesendet.has(adresseSchluessel(k.channel.channel, k.channel.address));
+  /** Bei Lagebericht und Befehl ist die Quelle die Fassung: an eine gesendete Adresse nicht noch einmal. */
+  const gesendetSperrt = quelle.kind !== 'nachforderung';
   /** Grund je Kanal, warum seine Adressen gesperrt sind, nachdem der Server die Anbindung ablehnte. */
   const [sperren, setSperren] = useState<Partial<Record<AusgangKanal, string>>>({});
   /** Kanäle der zuletzt gesendeten Adressen: nach ihnen richtet sich der Wortlaut einer Ablehnung. */
@@ -112,11 +134,14 @@ export default function SendenDialog({
   // überschreibt keine Auswahl der Person.
   const vorbelegtFuer = useRef<string | null>(null);
   useEffect(() => {
-    if (!offen || !kanaele || vorbelegtFuer.current === clientId) return;
+    if (!offen || !kanaele || !versaendeGeladen || vorbelegtFuer.current === clientId) return;
     vorbelegtFuer.current = clientId;
     setSperren({});
-    form.setFieldValue('kanaele', [...empfaengerVorschlag(kanaele, vorschlagNamen)]);
-  }, [offen, kanaele, clientId, form, vorschlagNamen]);
+    const offenFuer = kanaele.filter(
+      (k) => !schonGesendet.has(adresseSchluessel(k.channel.channel, k.channel.address)),
+    );
+    form.setFieldValue('kanaele', [...empfaengerVorschlag(offenFuer, vorschlagNamen)]);
+  }, [offen, kanaele, versaendeGeladen, schonGesendet, clientId, form, vorschlagNamen]);
 
   const keineAdresse = kanaele !== undefined && kanaele.length === 0;
   const grund = !online
@@ -160,7 +185,13 @@ export default function SendenDialog({
     );
     for (const stelleId of betroffen) {
       const ersatz = (kanaele ?? [])
-        .filter((k) => k.agency_id === stelleId && k.channel.channel !== 'fax' && !gesperrt(k))
+        .filter(
+          (k) =>
+            k.agency_id === stelleId &&
+            k.channel.channel !== 'fax' &&
+            !gesperrt(k) &&
+            !istGesendet(k),
+        )
         .sort(
           (a, b) => RUECKFALL.indexOf(a.channel.channel) - RUECKFALL.indexOf(b.channel.channel),
         );
@@ -237,11 +268,12 @@ export default function SendenDialog({
                 </Textstufe>
                 {gruppe.map((k) => {
                   const sperrgrund = sperren[ausgangKanal(k.channel.channel)];
+                  const gesendetSchon = istGesendet(k);
                   return (
                     <Checkbox
                       key={k.channel.id}
                       value={k.channel.id}
-                      disabled={sperrgrund !== undefined}
+                      disabled={sperrgrund !== undefined || (gesendetSperrt && gesendetSchon)}
                       aria-label={`${kanalKurz(k.channel.channel)} ${k.agency_name} · ${k.channel.address}`}
                     >
                       <Textstufe stufe="textKlein" ton="gedaempft">
@@ -249,11 +281,18 @@ export default function SendenDialog({
                       </Textstufe>{' '}
                       {k.channel.address}
                       {k.channel.label ? ` (${k.channel.label})` : ''}
-                      {sperrgrund !== undefined && (
+                      {sperrgrund !== undefined ? (
                         <Typography.Text type="danger" style={schriftStil('textKlein')}>
                           {' '}
                           · {sperrgrund}
                         </Typography.Text>
+                      ) : (
+                        gesendetSchon && (
+                          <Typography.Text type="secondary" style={schriftStil('textKlein')}>
+                            {' '}
+                            · gesendet
+                          </Typography.Text>
+                        )
                       )}
                     </Checkbox>
                   );
