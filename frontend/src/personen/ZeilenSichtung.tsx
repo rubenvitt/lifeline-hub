@@ -26,6 +26,12 @@ export interface ZeilenRueckmeldung {
   hold: (quelle: string, offen: boolean) => void;
 }
 
+/**
+ * Mindestbreite des Sichtungsknopfs: Farbfeld, „SK III“ und Pfeil passen hinein, so stehen
+ * SK I bis SK IV und „tot“ gleich breit untereinander (LLH-2243). Nur „unverletzt“ ist länger.
+ */
+const SICHTUNGSKNOPF_MINDESTBREITE = '6.5em';
+
 interface ZeilenSichtungProps {
   p: Person;
   einsatzId: number;
@@ -155,8 +161,11 @@ export default function ZeilenSichtung({
         destroyOnHidden
         content={inhalt}
       >
-        {/* Rahmen heißt bedienbar (LLH-1780, Change `eon26eat-status-und-bedienung`, D6): das
-            BBK-Feld bleibt Anzeige, der Knopfrahmen mit Pfeil legt sich außen darum. */}
+        {/* Rahmen heißt bedienbar (LLH-1780, D6): der Knopf trägt den EINEN Rahmen mit Pfeil.
+            Das BBK-Feld steht darin in der kompakten Form, ohne eigenen Kasten (LLH-2243: zwei
+            Rahmen ineinander lasen sich als Kasten im Kasten). Der Rand des Farbfelds hält Gelb
+            und Schwarz auf beiden Gründen sichtbar. Alle Kategorien gleich breit, damit die
+            Spalte ruhig steht. */}
         <Button
           ref={ausloeser}
           type={gezeigt ? 'default' : 'link'}
@@ -170,7 +179,9 @@ export default function ZeilenSichtung({
               ? {
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: token.marginXXS,
+                  justifyContent: 'space-between',
+                  gap: token.marginXS,
+                  minWidth: SICHTUNGSKNOPF_MINDESTBREITE,
                   paddingInline: token.paddingXS,
                   borderRadius: 0,
                   borderColor: rollen.steuerRahmen,
@@ -179,16 +190,16 @@ export default function ZeilenSichtung({
               : { paddingInline: token.paddingXS }
           }
         >
-          {gezeigt ? (
-            <>
-              <SichtungsTag kategorie={gezeigt} />
-              <span aria-hidden="true" data-lfh="status-pfeil">
-                ▾
-              </span>
-            </>
-          ) : (
-            'Sichten'
-          )}
+          {/* Als Liste, nicht als Fragment: antd legt ein Fragment in einen eigenen `span`, und
+              Feld und Pfeil stünden dann nicht mehr einzeln im Flex des Knopfs. */}
+          {gezeigt
+            ? [
+                <SichtungsTag key="feld" form="kompakt" kategorie={gezeigt} />,
+                <span key="pfeil" aria-hidden="true" data-lfh="status-pfeil">
+                  ▾
+                </span>,
+              ]
+            : 'Sichten'}
         </Button>
       </Popover>
       {vorgemerkt && (
