@@ -883,6 +883,141 @@ async fn zu_alter_stand_zeigt_update_noetig() {
     );
 }
 
+/// Schickt eine signierte Anfrage mit fertigem Token an den Hub; liefert Status, Kopf der
+/// Antwortsignatur und Body.
+async fn senden_mit_token(
+    hub: &Instanz,
+    pfad: &str,
+    token: &str,
+    body: Vec<u8>,
+) -> (StatusCode, Option<String>, Vec<u8>) {
+    let resp = hub
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(pfad)
+                .header(header::AUTHORIZATION, format!("Instanz {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = resp.status();
+    let kopf = resp
+        .headers()
+        .get(signatur::ANTWORT_KOPF)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let rumpf = axum::body::to_bytes(resp.into_body(), 1 << 20)
+        .await
+        .unwrap()
+        .to_vec();
+    (status, kopf, rumpf)
+}
+
+/// Prüft, dass die Fehlerantwort des Hubs signiert und an die Anfrage `jti` gebunden ist, und
+/// liefert ihren Text.
+async fn signierter_fehler(
+    hub: &Instanz,
+    elw: &Instanz,
+    jti: &str,
+    (status, kopf, rumpf): (StatusCode, Option<String>, Vec<u8>),
+    erwartet: StatusCode,
+) -> String {
+    assert_eq!(status, erwartet);
+    let kopf = kopf.unwrap_or_else(|| panic!("{erwartet} ohne Signatur"));
+    let hub_i = identitaet_von(hub).await;
+    let elw_i = identitaet_von(elw).await;
+    let schluessel = identitaet::parse_oeffentlich(&hub_i.oeffentlich_b64()).unwrap();
+    signatur::verify_antwort(
+        &kopf,
+        &schluessel,
+        &hub_i.kennung,
+        &elw_i.kennung,
+        jti,
+        status.as_u16(),
+        &rumpf,
+        chrono::Utc::now().timestamp(),
+    )
+    .unwrap();
+    let v: Value = serde_json::from_slice(&rumpf).unwrap();
+    v["error"].as_str().unwrap().to_string()
+}
+
+fn token_fuer(elw: &Identitaet, ziel: &str, pfad: &str, body: &[u8]) -> (String, String) {
+    signatur::sign_anfrage(
+        elw,
+        &AnfrageDraft {
+            ziel_kennung: ziel,
+            methode: "POST",
+            pfad,
+            body,
+        },
+        chrono::Utc::now().timestamp(),
+    )
+}
+
+/// LLH-2182, INST-08: Scheitert der Instanz-Eingang nach geprüfter Anfrage, geht die
+/// Fehlerantwort signiert hinaus (ADR-0034), im bekannten `{error}`-Format.
+#[tokio::test]
+async fn fehlerantworten_nach_gepruefter_anfrage_sind_signiert() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+
+    // 400: Body unlesbar.
+    let body = b"{".to_vec();
+    let (token, jti) = token_fuer(&elw_i, &hub_k, "/api/instance/check-in", &body);
+    let antwort = senden_mit_token(&hub, "/api/instance/check-in", &token, body).await;
+    let text = signierter_fehler(&hub, &elw, &jti, antwort, StatusCode::BAD_REQUEST).await;
+    assert!(text.starts_with("Body unlesbar"), "{text}");
+
+    // 403: Aussage über das Zertifikat gibt es nur über eine Direktkopplung.
+    let body = b"{}".to_vec();
+    let (token, jti) = token_fuer(&elw_i, &hub_k, "/api/instance/certificate", &body);
+    let antwort = senden_mit_token(&hub, "/api/instance/certificate", &token, body).await;
+    signierter_fehler(&hub, &elw, &jti, antwort, StatusCode::FORBIDDEN).await;
+
+    // 426: Protokoll außerhalb des Fensters, auf einem anderen Weg als Melden.
+    let body = b"{}".to_vec();
+    let jetzt = chrono::Utc::now().timestamp();
+    let claims = signatur::Anfrage {
+        iss: elw_i.kennung.clone(),
+        aud: hub_k.clone(),
+        iat: jetzt,
+        exp: jetzt + 30,
+        jti: signatur::new_jti(),
+        htm: "POST".into(),
+        htu: "/api/instance/mirror".into(),
+        bh: lifeline_hub::instanz::basis32::sha256_b64(&body),
+        pv: lifeline_hub::instanz::PROTOKOLL + 2,
+    };
+    let b64 = lifeline_hub::instanz::basis32::b64;
+    let eingabe = format!(
+        "{}.{}",
+        b64(&serde_json::to_vec(&json!({
+            "alg": "EdDSA",
+            "typ": signatur::TYP_ANFRAGE,
+            "kid": elw_i.kennung
+        }))
+        .unwrap()),
+        b64(&serde_json::to_vec(&claims).unwrap())
+    );
+    let token = format!("{eingabe}.{}", b64(&elw_i.sign(eingabe.as_bytes())));
+    let antwort = senden_mit_token(&hub, "/api/instance/mirror", &token, body).await;
+    signierter_fehler(
+        &hub,
+        &elw,
+        &claims.jti,
+        antwort,
+        StatusCode::UPGRADE_REQUIRED,
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn meldung_ueber_der_listengrenze_ist_400() {
     let (hub, elw) = gekoppelt().await;
@@ -1011,6 +1146,29 @@ async fn widerruf_ohne_netz_wird_nachgestellt() {
             .await
             .unwrap();
     assert!(faellig.is_empty(), "nach der Quittung keine Meldung mehr");
+}
+
+/// LLH-2182, INST-08: Lehnt die erreichte Seite signiert ab, steht ihr Grund an der Kopplung.
+#[tokio::test]
+async fn signierte_ablehnung_nennt_ihren_grund() {
+    let (hub, elw) = gekoppelt().await;
+    // Am Hub meldet sich diese Kopplung nicht mehr: Melden ist dort 403.
+    sqlx::query(
+        "UPDATE instanz_kopplung SET richtung = 'meldet_sich', \
+         gegenueber_adresse = 'http://127.0.0.1:9'",
+    )
+    .execute(&hub.pool)
+    .await
+    .unwrap();
+    elw_meldet(&elw).await;
+    let fehler: Option<String> = sqlx::query_scalar("SELECT letzter_fehler FROM instanz_kopplung")
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        fehler.as_deref(),
+        Some("abgelehnt (403): Keine Berechtigung")
+    );
 }
 
 #[tokio::test]

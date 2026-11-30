@@ -763,8 +763,11 @@ Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
 - **Eine Route, die eine andere Instanz ruft, nimmt `instanz::extractor::GekoppelteInstanz`**
-  und antwortet über dessen `antwort` (signiert); nie `CurrentUser`, nie ein eigener
-  Token-Vergleich. Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401).
+  und antwortet über dessen `antwort` (signiert), auch mit einem Fehler: der Handler gibt sein
+  `Result` über `signiert` zurück (LLH-2182). Nie `CurrentUser`, nie ein eigener Token-Vergleich.
+  Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401); den signierten
+  Eingang schützt der eigene Fehlversuchszähler `rate_limit::instanz`, der Body wird erst nach
+  der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste

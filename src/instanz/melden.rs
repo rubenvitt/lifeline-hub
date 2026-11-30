@@ -271,6 +271,26 @@ pub fn normalize_adresse(eingabe: &str) -> Result<String, AppError> {
 pub const ANDERER_STAND: &str = "Die andere Instanz kennt diesen Weg nicht, vermutlich hat sie \
      einen anderen Softwarestand. Beide Instanzen auf denselben Stand bringen.";
 
+/// Höchstlänge eines Fehlertexts der Gegenstelle (LLH-2182, INST-08): Er landet in
+/// `letzter_fehler`, und die Admin-Seite zeigt ihn jeder Org der Kopplung.
+pub const FEHLERTEXT_MAX: usize = 300;
+
+/// `error` aus dem Body einer Fehlerantwort, signiert oder nicht, auf [`FEHLERTEXT_MAX`] Zeichen
+/// gekürzt; ohne `error` leer. Unsignierte Fehler kommen weiter an (ältere Stände, ein Proxy davor),
+/// dürfen aber nicht beliebig viel Text hinterlassen.
+fn fehlertext(rumpf: &[u8]) -> String {
+    let text = serde_json::from_slice::<serde_json::Value>(rumpf)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+        .unwrap_or_default();
+    if text.chars().count() <= FEHLERTEXT_MAX {
+        return text;
+    }
+    let mut gekuerzt: String = text.chars().take(FEHLERTEXT_MAX - 1).collect();
+    gekuerzt.push('…');
+    gekuerzt
+}
+
 /// Deutet eine Antwort ohne Signatur auf `pfad`. Melden kennt jeder Stand, ein 404 dort heißt
 /// also: anderer Weg, anderer Stand ([`ANDERER_STAND`]); auf anderen Wegen kann ein 404 auch
 /// „nicht gefunden“ heißen und bleibt, wie es ist.
@@ -576,11 +596,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
         .await
         .map_err(|e| SendError::Netz(e.to_string()))?;
     let Some(antwort_token) = antwort_token else {
-        let text = serde_json::from_slice::<serde_json::Value>(&rumpf)
-            .ok()
-            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
-            .unwrap_or_default();
-        return Err(deute_unsigniert(pfad, status, text));
+        return Err(deute_unsigniert(pfad, status, fehlertext(&rumpf)));
     };
     let jetzt = Utc::now().timestamp();
     let claims = signatur::verify_antwort(
@@ -595,7 +611,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
     )
     .map_err(|e| SendError::AntwortUngueltig(e.to_string()))?;
     if !(200..300).contains(&status) {
-        return Err(SendError::Abgelehnt(status, String::new()));
+        return Err(SendError::Abgelehnt(status, fehlertext(&rumpf)));
     }
     let wert = serde_json::from_slice(&rumpf)
         .map_err(|e| SendError::AntwortUngueltig(format!("Body unlesbar: {e}")))?;
@@ -1906,6 +1922,31 @@ mod tests {
             deute_unsigniert(MELDEN_PFAD, 200, String::new()),
             SendError::AntwortUngueltig("ohne Signatur".into())
         );
+    }
+
+    /// LLH-2182, INST-08: Den Fehlertext der Gegenstelle zeigt die Admin-Seite jeder Org der
+    /// Kopplung; er wird gekürzt, ob signiert oder nicht.
+    #[test]
+    fn fehlertext_der_gegenstelle_ist_gekuerzt() {
+        let lang = "x".repeat(5_000);
+        let rumpf = serde_json::to_vec(&serde_json::json!({ "error": lang })).unwrap();
+        let text = fehlertext(&rumpf);
+        assert_eq!(text.chars().count(), FEHLERTEXT_MAX);
+        assert!(text.ends_with('…'));
+        let SendError::Abgelehnt(_, unsigniert) = deute_unsigniert(MELDEN_PFAD, 500, text.clone())
+        else {
+            panic!("abgelehnt erwartet");
+        };
+        assert_eq!(unsigniert, text);
+        // Kurze Texte bleiben, wie sie sind; ohne `error` bleibt der Text leer.
+        assert_eq!(
+            fehlertext(br#"{"error":"Keine Berechtigung"}"#),
+            "Keine Berechtigung"
+        );
+        assert_eq!(fehlertext(b"<html>"), "");
+        // Mehrbytige Zeichen werden nicht zerteilt.
+        let umlaute = serde_json::to_vec(&serde_json::json!({ "error": "ä".repeat(400) })).unwrap();
+        assert_eq!(fehlertext(&umlaute).chars().count(), FEHLERTEXT_MAX);
     }
 
     fn anfrage(orgs: &[&str], widerrufen: &[&str]) -> MeldenAnfrage {

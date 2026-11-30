@@ -15,6 +15,7 @@ use crate::extract::PeerIp;
 use axum::body::Bytes;
 use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
+use axum::response::{IntoResponse, Response};
 use chrono::{TimeZone, Utc};
 use std::net::IpAddr;
 
@@ -83,106 +84,151 @@ fn is_vor_signatur(e: &SignaturError) -> bool {
     )
 }
 
-impl FromRequest<AppState> for GekoppelteInstanz {
-    type Rejection = AppError;
+/// Ablehnung durch den Extractor (LLH-2182, INST-08): bis die Signatur gilt unsigniert (meist 401
+/// ohne Grund), danach signiert an den Absender, so wie jede Antwort an eine gekoppelte Instanz
+/// (ADR-0034).
+enum Ablehnung {
+    Unsigniert(AppError),
+    Signiert {
+        identitaet: Identitaet,
+        ziel_kennung: String,
+        bezug: String,
+        fehler: AppError,
+    },
+}
 
-    /// Reihenfolge (LLH-2182, INST-05): Sperre der Quelle, Kopf, Kopplung, Signatur mit Ziel,
-    /// Methode, Pfad und Zeit; erst dann der Body und sein Hash, danach Wiederholschutz,
-    /// Protokoll und Zustand. Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so
-    /// weder Speicher für den Body noch mehr als einen Lesezugriff je Versuch.
-    async fn from_request(req: Request, state: &AppState) -> Result<Self, Self::Rejection> {
-        let (mut parts, body) = req.into_parts();
-        let PeerIp(peer_ip) = match PeerIp::from_request_parts(&mut parts, state).await {
-            Ok(p) => p,
-            Err(never) => match never {},
-        };
-        if let Some(ip) = peer_ip {
-            if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::instanz::sperre(ip) {
-                if let Some(still) = zeile {
-                    tracing::warn!(%ip, still, "Instanz-Eingang für diese Quelle gesperrt");
-                }
-                return Err(AppError::TooManyRequests(
-                    "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
-                ));
-            }
-        }
-        let token = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix(SCHEMA))
-            .and_then(|v| v.strip_prefix(' '))
-            .ok_or_else(|| reject_gezaehlt(peer_ip, "ohne Token", None))?
-            .to_string();
-        let kopf = signatur::parse_kopf(&token, TYP_ANFRAGE)
-            .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), None))?;
-        let kopplung = {
-            let mut conn = state.pool.acquire().await?;
-            repo::find_kopplung(&mut conn, &kopf.kid).await?
-        }
-        .ok_or_else(|| reject_gezaehlt(peer_ip, "unbekannte Instanz", Some(&kopf.kid)))?;
-        let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
-            .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", Some(&kopf.kid)))?;
-        let identitaet = identitaet::load_or_create(&state.pool)
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-        // Der Absender signiert den API-Pfad ohne den Pfad seiner Basisadresse; ein Proxy vor
-        // dieser Instanz darf ein Präfix abschneiden, die Prüfung sieht denselben Pfad.
-        let pfad = parts
-            .uri
-            .path_and_query()
-            .map(|p| p.as_str())
-            .unwrap_or_else(|| parts.uri.path());
-        let jetzt = Utc::now().timestamp();
-        let claims = signatur::verify_anfrage_ohne_body(
-            &token,
-            &schluessel,
-            &kopplung.gegenueber_kennung,
-            &identitaet.kennung,
-            parts.method.as_str(),
-            pfad,
-            jetzt,
-        )
-        .map_err(|e| {
-            if is_vor_signatur(&e) {
-                reject_gezaehlt(peer_ip, &e.to_string(), Some(&kopf.kid))
-            } else {
-                reject(&e.to_string(), Some(&kopf.kid))
-            }
-        })?;
-        if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
-            return Err(reject("Kopplung vom Gegenüber widerrufen", Some(&kopf.kid)));
-        }
-        let body = axum::body::to_bytes(body, body_max(parts.uri.path()))
-            .await
-            .map_err(|_| AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))?;
-        signatur::check_body(&claims, &body)
-            .map_err(|e| reject(&e.to_string(), Some(&kopf.kid)))?;
-        let bis = Utc
-            .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
-            .single()
-            .map(crate::zeit::formatiere_utc)
-            .ok_or_else(|| reject("Ablauf unlesbar", Some(&kopf.kid)))?;
-        if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await?
-        {
-            return Err(reject("Wiederholung", Some(&kopf.kid)));
-        }
-        check_protokoll(parts.uri.path(), claims.pv)?;
-        // Außer Melden (das Widerrufe überbringt) und der Aussage über das Zertifikat (die vor der
-        // ersten Meldung nötig sein kann, LLH-1497) nur bei aktiver Kopplung.
-        if parts.uri.path() != MELDEN_PFAD
-            && parts.uri.path() != super::melden::ZERTIFIKAT_PFAD
-            && kopplung.zustand() != Some(super::InstanzKopplungZustand::Aktiv)
-        {
-            return Err(reject("Kopplung nicht aktiv", Some(&kopf.kid)));
-        }
-        Ok(GekoppelteInstanz {
-            kopplung,
-            claims,
-            body,
-            identitaet,
-        })
+impl From<AppError> for Ablehnung {
+    fn from(fehler: AppError) -> Self {
+        Ablehnung::Unsigniert(fehler)
     }
+}
+
+impl FromRequest<AppState> for GekoppelteInstanz {
+    type Rejection = Response;
+
+    async fn from_request(req: Request, state: &AppState) -> Result<Self, Self::Rejection> {
+        match pruefen(req, state).await {
+            Ok(instanz) => Ok(instanz),
+            Err(Ablehnung::Unsigniert(fehler)) => Err(fehler.into_response()),
+            Err(Ablehnung::Signiert {
+                identitaet,
+                ziel_kennung,
+                bezug,
+                fehler,
+            }) => Err(signed_fehler(&identitaet, &ziel_kennung, &bezug, fehler).await),
+        }
+    }
+}
+
+/// Reihenfolge (LLH-2182, INST-05): Sperre der Quelle, Kopf, Kopplung, Signatur mit Ziel, Methode,
+/// Pfad und Zeit; erst dann der Body und sein Hash, danach Wiederholschutz, Protokoll und Zustand.
+/// Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so weder Speicher für den Body noch
+/// mehr als einen Lesezugriff je Versuch.
+async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ablehnung> {
+    let (mut parts, body) = req.into_parts();
+    let PeerIp(peer_ip) = match PeerIp::from_request_parts(&mut parts, state).await {
+        Ok(p) => p,
+        Err(never) => match never {},
+    };
+    if let Some(ip) = peer_ip {
+        if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::instanz::sperre(ip) {
+            if let Some(still) = zeile {
+                tracing::warn!(%ip, still, "Instanz-Eingang für diese Quelle gesperrt");
+            }
+            return Err(AppError::TooManyRequests(
+                "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
+            )
+            .into());
+        }
+    }
+    let token = parts
+        .headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix(SCHEMA))
+        .and_then(|v| v.strip_prefix(' '))
+        .ok_or_else(|| reject_gezaehlt(peer_ip, "ohne Token", None))?
+        .to_string();
+    let kopf = signatur::parse_kopf(&token, TYP_ANFRAGE)
+        .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), None))?;
+    let kopplung = {
+        let mut conn = state.pool.acquire().await.map_err(AppError::from)?;
+        repo::find_kopplung(&mut conn, &kopf.kid).await?
+    }
+    .ok_or_else(|| reject_gezaehlt(peer_ip, "unbekannte Instanz", Some(&kopf.kid)))?;
+    let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
+        .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", Some(&kopf.kid)))?;
+    let identitaet = identitaet::load_or_create(&state.pool)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    // Der Absender signiert den API-Pfad ohne den Pfad seiner Basisadresse; ein Proxy vor
+    // dieser Instanz darf ein Präfix abschneiden, die Prüfung sieht denselben Pfad.
+    let pfad = parts
+        .uri
+        .path_and_query()
+        .map(|p| p.as_str())
+        .unwrap_or_else(|| parts.uri.path());
+    let jetzt = Utc::now().timestamp();
+    let claims = signatur::verify_anfrage_ohne_body(
+        &token,
+        &schluessel,
+        &kopplung.gegenueber_kennung,
+        &identitaet.kennung,
+        parts.method.as_str(),
+        pfad,
+        jetzt,
+    )
+    .map_err(|e| {
+        if is_vor_signatur(&e) {
+            reject_gezaehlt(peer_ip, &e.to_string(), Some(&kopf.kid))
+        } else {
+            reject(&e.to_string(), Some(&kopf.kid))
+        }
+    })?;
+    if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
+        return Err(reject("Kopplung vom Gegenüber widerrufen", Some(&kopf.kid)).into());
+    }
+    // Ab hier gilt die Signatur: Fehler gehen signiert an den Absender (INST-08).
+    let signiert = |fehler: AppError| Ablehnung::Signiert {
+        identitaet: identitaet.clone(),
+        ziel_kennung: kopplung.gegenueber_kennung.clone(),
+        bezug: claims.jti.clone(),
+        fehler,
+    };
+    let body = match axum::body::to_bytes(body, body_max(parts.uri.path())).await {
+        Ok(b) => b,
+        Err(_) => {
+            return Err(signiert(AppError::PayloadTooLarge(
+                "Anfrage ist zu groß.".into(),
+            )))
+        }
+    };
+    signatur::check_body(&claims, &body).map_err(|e| reject(&e.to_string(), Some(&kopf.kid)))?;
+    let bis = Utc
+        .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
+        .single()
+        .map(crate::zeit::formatiere_utc)
+        .ok_or_else(|| reject("Ablauf unlesbar", Some(&kopf.kid)))?;
+    if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
+        return Err(reject("Wiederholung", Some(&kopf.kid)).into());
+    }
+    if let Err(fehler) = check_protokoll(parts.uri.path(), claims.pv) {
+        return Err(signiert(fehler));
+    }
+    // Außer Melden (das Widerrufe überbringt) und der Aussage über das Zertifikat (die vor der
+    // ersten Meldung nötig sein kann, LLH-1497) nur bei aktiver Kopplung.
+    if parts.uri.path() != MELDEN_PFAD
+        && parts.uri.path() != super::melden::ZERTIFIKAT_PFAD
+        && kopplung.zustand() != Some(super::InstanzKopplungZustand::Aktiv)
+    {
+        return Err(reject("Kopplung nicht aktiv", Some(&kopf.kid)).into());
+    }
+    Ok(GekoppelteInstanz {
+        kopplung,
+        claims,
+        body,
+        identitaet,
+    })
 }
 
 /// Protokollfenster (design.md D5): Melden geht immer, alles andere nur bei höchstens einem Stand
@@ -201,6 +247,27 @@ impl GekoppelteInstanz {
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> Result<T, AppError> {
         serde_json::from_slice(&self.body)
             .map_err(|e| AppError::Validation(format!("Body unlesbar: {e}")))
+    }
+
+    /// Ein Fehler als signierte Antwort an den Absender, im `{error}`-Format von [`AppError`]
+    /// (LLH-2182, INST-08).
+    pub async fn fehler(&self, fehler: AppError) -> Response {
+        signed_fehler(
+            &self.identitaet,
+            &self.kopplung.gegenueber_kennung,
+            &self.claims.jti,
+            fehler,
+        )
+        .await
+    }
+
+    /// Das Ergebnis eines Handlers: Erfolg wie geliefert (schon über [`Self::antwort`] signiert),
+    /// ein Fehler über [`Self::fehler`]. Jeder Handler des Instanz-Eingangs antwortet so.
+    pub async fn signiert(&self, ergebnis: Result<Response, AppError>) -> Response {
+        match ergebnis {
+            Ok(antwort) => antwort,
+            Err(fehler) => self.fehler(fehler).await,
+        }
     }
 
     /// Eine signierte JSON-Antwort an den Absender (design.md D3).
@@ -227,8 +294,34 @@ pub fn signed_antwort<T: serde::Serialize>(
     status: axum::http::StatusCode,
     wert: &T,
 ) -> axum::response::Response {
-    use axum::response::IntoResponse;
     let body = serde_json::to_vec(wert).expect("Antwort ist serialisierbar");
+    signed_body(identitaet, ziel_kennung, bezug, status, body)
+}
+
+/// Ein Fehler als signierte Antwort: Status und Body wie [`AppError`] ihn nach außen gibt.
+pub async fn signed_fehler(
+    identitaet: &Identitaet,
+    ziel_kennung: &str,
+    bezug: &str,
+    fehler: AppError,
+) -> Response {
+    let unsigniert = fehler.into_response();
+    let status = unsigniert.status();
+    let body = axum::body::to_bytes(unsigniert.into_body(), BODY_MAX)
+        .await
+        .map(|b| b.to_vec())
+        .unwrap_or_else(|_| b"{}".to_vec());
+    signed_body(identitaet, ziel_kennung, bezug, status, body)
+}
+
+/// Fertiger JSON-Body mit Signatur im Kopf [`signatur::ANTWORT_KOPF`].
+fn signed_body(
+    identitaet: &Identitaet,
+    ziel_kennung: &str,
+    bezug: &str,
+    status: axum::http::StatusCode,
+    body: Vec<u8>,
+) -> Response {
     let token = signatur::sign_antwort(
         identitaet,
         ziel_kennung,
