@@ -742,7 +742,9 @@ Spec `passwort-anmeldung`, Herleitung
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.
-  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Eine neue Aktion braucht eine
+  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Zweite Ausnahme „Sicherung heruntergeladen“
+  (LLH-2187, ADR-0116): `GET /api/backup` schreibt per `schreibe_tx` nach der Kopie und vor dem
+  ersten Byte; scheitert der Eintrag, gibt es 500 und keinen Download. Eine neue Aktion braucht eine
   Variante in `AdminAktion` und eine Migration für den CHECK; Nachweis `tests/admin_audit.rs`.
 - Frist 365 Tage (`admin_audit::AUFBEWAHRUNG_TAGE`), Purge-Lauf Phase C.
 - **Gelesen werden Anmelde- und Admin-Spur nur über `routes::zugangsprotokoll`** (LFH-1097,

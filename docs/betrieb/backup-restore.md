@@ -17,7 +17,9 @@ Als Admin angemeldet die Backup-URL im Browser eintippen, z.B.
 `http://192.168.1.10:8080/api/backup` (Server-Adresse entsprechend anpassen). Der Abruf muss
 eingetippt sein (oder aus Lifeline Hub selbst kommen): Ein Link von einer anderen Seite oder
 einem anderen Port desselben Rechners wird abgelehnt (403), damit niemand die Sicherung per Link
-auslösen kann (LLH-2187). `curl` mit Sitzungscookie geht weiter.
+auslösen kann (LLH-2187). `curl` mit Sitzungscookie geht weiter. Ein Link in einer Mail oder
+einem Messenger, den das System im Browser öffnet, zählt für den Browser als eingetippt und geht
+durch; die Datei landet dann im Download-Ordner des Admins selbst, nicht beim Absender.
 Jeder Abruf steht im Zugangsprotokoll unter „Sicherung heruntergeladen“, mit Dateiname; lässt
 sich der Eintrag nicht schreiben, liefert der Server nichts aus.
 **Trägt die Instanz mehrere Organisationen**, gibt es über die Weboberfläche nur die

@@ -25,9 +25,10 @@ herleitung:
   ab zwei Orgs keinen Klartext aus; mit `--backup-empfaenger` liefert sie verschlüsselt.
 - MUST: `GET /api/backup` schreibt den Eintrag `sicherung_heruntergeladen` in die Admin-Spur,
   bevor das erste Byte geht; scheitert er, geht nichts hinaus.
-- MUST: Eine GET-Route mit Wirkung (Kopie in Datenbankgröße, Eintrag in einer Spur, belegter
-  Bauplatz) zieht `SameOriginRequest` (`src/extract.rs`), bis LLH-2190 eine allgemeine
-  Herkunftsprüfung bringt.
+- MUST: `GET /api/backup` und jede neue GET-Route mit Wirkung (Kopie in Datenbankgröße, Eintrag
+  in einer Spur, belegter Bauplatz) ziehen `SameOriginRequest` (`src/extract.rs`). Die
+  bestehenden GET-Routen mit Wirkung (Einsatzakte-ZIP, Archiv-Download, Lese-Audits) sichert
+  LLH-2190 mit einer allgemeinen Herkunftsprüfung.
 - SHOULD: Die übrigen instanzweiten Routen (Kontext) bekommen ihre Regel für mehrere Orgs mit der
   Betreiberrolle (LLH-2222); bis dahin ist eine Instanz mit mehreren Orgs ohne Betreiberrolle
   nicht vorgesehen.
