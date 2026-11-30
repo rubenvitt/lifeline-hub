@@ -2626,6 +2626,17 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("quittiert_von_id", G_FK),
             // Helfer-App Stufe 2 (0389): an wie viele Helfer-Apps die Zeile ging.
             retain("helfer_gesendet", G_ZAEHLER),
+            // Annehmen, Ablehnen, Erledigt je Zeile (LLH-2154, 0397): Zeit und Person bleiben wie
+            // bei der Quittung; Grund und Rückmeldung sind Helfer-Freitext wie
+            // `auftrag.aufhebungsgrund`.
+            retain("angenommen_at", G_ZEIT),
+            retain("angenommen_von_id", G_FK),
+            retain("abgelehnt_at", G_ZEIT),
+            retain("abgelehnt_von_id", G_FK),
+            scrub("ablehnungsgrund", Strategie::NullSetzen, Z_EINSATZ),
+            retain("erledigt_at", G_ZEIT),
+            retain("erledigt_von_id", G_FK),
+            scrub("rueckmeldung", Strategie::NullSetzen, Z_EINSATZ),
         ],
     },
     TabellenRegel {

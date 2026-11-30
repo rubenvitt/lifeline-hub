@@ -113,7 +113,10 @@ jobs:
         # Platte und Speicher jede Minute ins Log, dazu die drei größten Prozesse. Ein Wächter
         # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Knapper Speicher
         # zählt auch bei freier Auslagerung: Wer dann weiter auslagert, lässt den Runner
-        # verhungern. Der Runner selbst ist vom OOM-Killer ausgenommen.
+        # verhungern. Der Runner selbst ist vom OOM-Killer ausgenommen. Schwelle 1000 MB
+        # (LLH-2164): Unter 400 MB griff der Wächter nicht mehr rechtzeitig, der Runner starb im
+        # ersten Versuch von #1754 ohne Treffer. Seit Bibliothek und Unit-Tests nacheinander bauen,
+        # bleiben auch kalt rund 4 GB frei; unter 1 GB stimmt also etwas nicht.
         # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
@@ -121,6 +124,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          # Ohne `pipefail` zählte nur der Exit von `tee` (unten): Seit LLH-2153 (27.11.) war der
+          # Job grün, auch wenn check-all.sh „ROT“ meldete (LLH-2164). `run:` ohne `shell:` läuft
+          # als `bash -e`, ohne `-o pipefail`.
+          set -o pipefail
           for pid in $(pgrep -f 'Runner\.(Listener|Worker)|provjobd' || true); do
             echo -1000 | sudo tee "/proc/$pid/oom_score_adj" > /dev/null || true
           done
@@ -140,7 +147,7 @@ jobs:
                 letzte="$(sed 's/\x1b\[[0-9;]*m//g' "$ausgabe" | grep -v '^\s*$' | tail -1 | tr -s ' ')"
                 melden pending "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
               fi
-              if [ "$speicher" -lt 400 ]; then knapp=$((knapp + 1)); else knapp=0; fi
+              if [ "$speicher" -lt 1000 ]; then knapp=$((knapp + 1)); else knapp=0; fi
               if [ "$platte" -lt 5 ] || [ "$knapp" -ge 2 ]; then
                 echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
                 melden pending "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB"

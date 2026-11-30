@@ -334,6 +334,10 @@ name = "instanz_mitarbeit_nachtrag"
 path = "tests/instanz_mitarbeit_nachtrag.rs"
 
 [[test]]
+name = "instanz_ortung_live"
+path = "tests/instanz_ortung_live.rs"
+
+[[test]]
 name = "instanz_spiegel"
 path = "tests/instanz_spiegel.rs"
 

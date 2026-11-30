@@ -1,5 +1,9 @@
 package dev.rubeen.lifeline.helfer.seiten
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -148,9 +153,13 @@ fun AuftragSeite(modell: HelferModell, a: HelperTask) {
         a.recipients.forEach { zeile -> Schrittzeile(modell, a, zeile, zone) }
         // „Auftrag“ steht oben als Titel; die übrigen Angaben in der Reihenfolge des Kerns.
         val angaben = Auftraege.angaben(a, zone).filter { it.art != Angabe.Art.AUFTRAG }
+        // Der Ort mit Koordinate öffnet die Karten-App am Punkt (LLH-2163); ohne bleibt er Text.
+        val kontext = LocalContext.current
+        val karte = Auftraege.kartenlink(a)
         Karte(modifier = Modifier.testTag("angaben")) {
             angaben.forEach { angabe ->
-                Angabezeile(angabe)
+                val link = karte?.takeIf { angabe.art == Angabe.Art.ORT }
+                Angabezeile(angabe, onKarte = link?.let { { oeffneKarte(kontext, it) } })
             }
         }
         Nebenknopf("Zurück zu den Aufträgen", onClick = { modell.zeigeAuftrag(null) }, modifier = Modifier.testTag("zurueck"))
@@ -158,12 +167,23 @@ fun AuftragSeite(modell: HelferModell, a: HelperTask) {
     modell.rueckfrage?.takeIf { it.auftragId == a.id }?.let { frage -> Rueckfragedialog(modell, frage.schritt) }
 }
 
-/** Eine Angabe: kleine Bezeichnung über dem Wert. */
+/**
+ * Eine Angabe: kleine Bezeichnung über dem Wert. Mit [onKarte] (nur der Ort mit Koordinate,
+ * LLH-2163) ist die Zeile ein Knopf: Wert in Bedienfarbe mit Kartenzeichen, Tippen öffnet die
+ * Karten-App am Punkt.
+ */
 @Composable
-private fun Angabezeile(angabe: Angabe) {
+private fun Angabezeile(angabe: Angabe, onKarte: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onKarte != null) {
+                    Modifier.clickable(role = Role.Button, onClickLabel = "In Karten öffnen", onClick = onKarte)
+                } else {
+                    Modifier
+                },
+            )
             .semantics(mergeDescendants = true) {}
             .testTag("angabe-${angabe.art.name.lowercase()}"),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -174,11 +194,31 @@ private fun Angabezeile(angabe: Angabe) {
             }
             Text(angabe.bezeichnung, style = Stil.klein, color = farbe.gedaempft)
         }
-        Text(
-            angabe.wert,
-            style = if (angabe.art == Angabe.Art.FRIST || angabe.art == Angabe.Art.ERTEILT) Stil.wert else Stil.text,
-            color = farbe.text,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
+            Text(
+                angabe.wert,
+                modifier = Modifier.weight(1f),
+                style = if (angabe.art == Angabe.Art.FRIST || angabe.art == Angabe.Art.ERTEILT) Stil.wert else Stil.text,
+                color = if (onKarte != null) farbe.bedienText else farbe.text,
+            )
+            if (onKarte != null) {
+                Icon(
+                    painterResource(R.drawable.symbol_karte),
+                    contentDescription = null,
+                    tint = farbe.bedienText,
+                    modifier = Modifier.size(20.dp).testTag("karte"),
+                )
+            }
+        }
+    }
+}
+
+/** Öffnet [link] (`geo:`) in der Karten-App; ohne passende App geschieht nichts, der Ort bleibt Text. */
+private fun oeffneKarte(kontext: Context, link: String) {
+    try {
+        kontext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+    } catch (_: ActivityNotFoundException) {
+        // Keine Karten-App: der Ortstext steht ohnehin da.
     }
 }
 

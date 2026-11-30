@@ -410,12 +410,13 @@ async fn lan_ziel_nur_mit_org_schalter() {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     assert_eq!(v["grund"], "ziel_intern");
     assert_eq!(u.doppel.anzahl(), 0);
-    // Loopback bleibt auch mit Schalter gesperrt.
-    let schalter = |an: bool| json!({ "fremdebenen_lan_erlaubt": an });
+    // Loopback bleibt auch mit Schalter gesperrt. Den Schalter schreibt nur sein eigener
+    // Endpunkt (LLH-2131); `PUT /api/org-settings` lässt ihn stehen.
+    let schalter = |an: bool| json!({ "allowed": an });
     let (s, _) = anfrage_json(
         &u.app,
         "PUT",
-        "/api/org-settings",
+        "/api/org-settings/foreign-layers/lan",
         &u.admin,
         Some(&schalter(true)),
     )
@@ -447,7 +448,7 @@ async fn lan_ziel_nur_mit_org_schalter() {
     let (s, _) = anfrage_json(
         &u.app,
         "PUT",
-        "/api/org-settings",
+        "/api/org-settings/foreign-layers/lan",
         &u.admin,
         Some(&schalter(false)),
     )
