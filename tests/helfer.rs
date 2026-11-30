@@ -766,8 +766,178 @@ async fn leitung(l: &Lage, pfad: &str, body: Option<Value>) -> (StatusCode, Valu
     .await
 }
 
-async fn bestaetigen(l: &Lage, gid: i64, body: Value) -> (StatusCode, Value) {
+/// Bestätigt wie der Dialog der Leitung: ohne `target` und `expected_target` im Body schickt er das
+/// Ziel mit, das gerade gespeichert ist (was der Dialog beim Öffnen zeigt).
+async fn bestaetigen(l: &Lage, gid: i64, mut body: Value) -> (StatusCode, Value) {
+    if body.get("target").is_none() && body.get("expected_target").is_none() {
+        if let Some(ziel) = gespeichertes_ziel(&l.pool, gid).await {
+            body["expected_target"] = ziel;
+        }
+    }
+    bestaetigen_roh(l, gid, body).await
+}
+
+/// Bestätigt mit genau diesem Body.
+async fn bestaetigen_roh(l: &Lage, gid: i64, body: Value) -> (StatusCode, Value) {
     leitung(l, &format!("/{gid}/confirm"), Some(body)).await
+}
+
+/// Das gespeicherte Ziel einer Kopplung als `{kind, id}`; `None` ohne Kopplung oder Ziel.
+async fn gespeichertes_ziel(pool: &sqlx::SqlitePool, gid: i64) -> Option<Value> {
+    let zeile: Option<(Option<i64>, Option<i64>)> =
+        sqlx::query_as("SELECT einheit_id, fahrzeug_id FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_optional(pool)
+            .await
+            .unwrap();
+    match zeile? {
+        (Some(id), _) => Some(json!({"kind": "unit", "id": id})),
+        (None, Some(id)) => Some(json!({"kind": "vehicle", "id": id})),
+        (None, None) => None,
+    }
+}
+
+async fn helfer_zustand(pool: &sqlx::SqlitePool, gid: i64) -> String {
+    sqlx::query_scalar("SELECT helfer_zustand FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn bestaetigt_eintraege(pool: &sqlx::SqlitePool, gid: i64) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM geraet_kopplung_ereignis WHERE kopplung_id = ? AND ereignis = 'bestaetigt'",
+    )
+    .bind(gid)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Der Helfer wechselt sein Ziel, während der Dialog der Leitung offen ist (LLH-2194, GER-03):
+/// die Bestätigung nennt das gesehene Ziel, der Server lehnt mit 409 ab und schreibt nichts.
+#[tokio::test]
+async fn zieltausch_zwischen_oeffnen_und_bestaetigen_ist_409_und_nichts_bestaetigt() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let gesehen = json!({"kind": "unit", "id": l.einheit});
+
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "vehicle", "id": l.fahrzeug}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": true, "expected_target": gesehen.clone()}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "target_changed", "{v}");
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
+    assert_eq!(bestaetigt_eintraege(&l.pool, gid).await, 0);
+    assert!(!ist_ortungsgeraet(&l.pool, gid).await);
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    assert!(!etb.iter().any(|t| t.contains("bestätigt von")), "{etb:?}");
+
+    // Auch ein ausdrücklich gewähltes Ziel gilt nur für den Stand, den die Leitung gesehen hat.
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({
+            "is_tracker": false,
+            "target": {"kind": "unit", "id": l.einheit},
+            "expected_target": gesehen,
+        }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
+
+    // Mit dem neuen Stand gelingt es.
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": true, "expected_target": {"kind": "vehicle", "id": l.fahrzeug}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "aktiv", "{v}");
+    assert_eq!(v["target"]["kind"], "vehicle", "{v}");
+    assert_eq!(v["target"]["id"], l.fahrzeug, "{v}");
+}
+
+/// Ein abgelehnter Helfer bleibt abgelehnt: das 409 nennt den Lebenszyklus, nicht einen Zieltausch.
+#[tokio::test]
+async fn abgelehnter_helfer_meldet_keinen_zieltausch() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = leitung(&l, &format!("/{gid}/reject"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": false, "expected_target": {"kind": "vehicle", "id": l.fahrzeug}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_ne!(v["reason"], "target_changed", "{v}");
+}
+
+/// Das erste Bestätigen bindet sich an ein Ziel: ohne `target` und `expected_target` ist es 422.
+#[tokio::test]
+async fn erstes_bestaetigen_ohne_gesehenes_ziel_ist_422() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+
+    let (s, v) = bestaetigen_roh(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
+    assert_eq!(bestaetigt_eintraege(&l.pool, gid).await, 0);
+
+    // Ein ausdrücklich gewähltes Ziel genügt.
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": false, "target": {"kind": "vehicle", "id": l.fahrzeug}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["target"]["id"], l.fahrzeug, "{v}");
+}
+
+/// Am aktiven Helfer ist `expected_target` freiwillig; mitgeschickt wird es geprüft.
+#[tokio::test]
+async fn aendern_eines_aktiven_prueft_ein_mitgeschicktes_ziel() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({
+            "is_tracker": true,
+            "expected_target": {"kind": "vehicle", "id": l.fahrzeug},
+        }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "target_changed", "{v}");
+    assert!(!ist_ortungsgeraet(&l.pool, gid).await);
+
+    let (s, v) = bestaetigen_roh(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["is_tracker"], true, "{v}");
 }
 
 async fn ist_ortungsgeraet(pool: &sqlx::SqlitePool, gid: i64) -> bool {
