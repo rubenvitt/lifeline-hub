@@ -220,11 +220,13 @@ where
 }
 
 /// Text jeder formal ungültigen JSON-Anfrage (400), für Anwender lesbar (LLH-1830, Regel:
-/// `frontend/AGENTS.md`, „Anrede“). Was axum oder serde genau bemängelt, steht nur im Log.
+/// `frontend/AGENTS.md`, „Anrede“). Feld und Position stehen nur im Log, serdes Wortlaut nirgends
+/// (er zitiert den Wert, LLH-2192).
 pub const EINGABE_FORMAT_TEXT: &str = "Die Eingabe hat ein unerwartetes Format und wurde nicht \
 gespeichert. Seite neu laden; tritt es wieder auf, bitte über Rückmeldung melden.";
 
-/// Text einer Adresse, deren Kennung nicht passt (400, LLH-1830); serdes Wortlaut nur im Log.
+/// Text einer Adresse, deren Kennung nicht passt (400, LLH-1830); Stelle und erwarteter Typ nur im
+/// Log, der Wert nirgends (LLH-2192).
 pub const PFAD_FORMAT_TEXT: &str = "Die Adresse ist ungültig. Den Eintrag aus der Liste öffnen.";
 
 // ── Ablehnungen im Log (LLH-2192) ──
@@ -259,25 +261,89 @@ fn gekuerzt(text: &str) -> String {
     }
 }
 
-/// Feldpfad und Position einer serde-Ablehnung, ohne serdes Meldung (die den Wert zitiert).
-fn json_fundstelle(rejection: &JsonRejection) -> (String, Option<(usize, usize)>) {
+/// Ein Pfadabschnitt, der wie ein Feldname des eigenen Typs aussieht (`[a-z0-9_]`, höchstens 64
+/// Zeichen). `serde_path_to_error` führt Schlüssel so, wie sie im Body stehen, auch frei gewählte
+/// (Maps, `Value`, unbekannte Felder); alles andere erscheint als `*`.
+fn ist_feldname(text: &str) -> bool {
+    (1..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Der Feldpfad (`a.b[0]`) mit `*` an jedem Abschnitt, der kein Feldname ist.
+fn feldpfad(pfad: &serde_path_to_error::Path) -> String {
+    use serde_path_to_error::Segment;
+    let mut text = String::new();
+    for abschnitt in pfad.iter() {
+        match abschnitt {
+            Segment::Seq { index } => text.push_str(&format!("[{index}]")),
+            Segment::Map { key: name } | Segment::Enum { variant: name } => {
+                if !text.is_empty() {
+                    text.push('.');
+                }
+                text.push_str(if ist_feldname(name) { name } else { "*" });
+            }
+            Segment::Unknown => {
+                if !text.is_empty() {
+                    text.push('.');
+                }
+                text.push('?');
+            }
+        }
+    }
+    text
+}
+
+/// Das fehlende Pflichtfeld aus serdes Meldung „missing field `x`“. Der Name kommt aus dem
+/// eigenen Typ (`&'static str`), nicht aus der Anfrage; geprüft wird er trotzdem.
+fn fehlendes_feld(meldung: &str) -> Option<&str> {
+    let name = meldung.strip_prefix("missing field `")?.split('`').next()?;
+    ist_feldname(name).then_some(name)
+}
+
+/// Fundstelle einer serde-Ablehnung, ohne serdes Meldung (die den Wert zitiert): Feldpfad (nur
+/// bei Datenfehlern, s. [`feldpfad`]), fehlendes Pflichtfeld und Position.
+#[derive(Default)]
+struct JsonFundstelle {
+    feld: String,
+    fehlt: String,
+    zeile: usize,
+    spalte: usize,
+}
+
+fn json_fundstelle(rejection: &JsonRejection) -> JsonFundstelle {
     let mut quelle: Option<&(dyn std::error::Error + 'static)> =
         std::error::Error::source(rejection);
     while let Some(fehler) = quelle {
         if let Some(e) = fehler.downcast_ref::<serde_path_to_error::Error<serde_json::Error>>() {
-            let feld = e.path().to_string();
-            let feld = if feld == "." { String::new() } else { feld };
-            return (
-                gekuerzt(&feld),
-                Some((e.inner().line(), e.inner().column())),
-            );
+            let inner = e.inner();
+            // Bei Syntaxfehlern ist der Pfad nur der zuletzt gelesene Schlüssel; Zeile und Spalte
+            // reichen dort.
+            let daten = inner.classify() == serde_json::error::Category::Data;
+            return JsonFundstelle {
+                feld: if daten {
+                    feldpfad(e.path())
+                } else {
+                    String::new()
+                },
+                fehlt: fehlendes_feld(&inner.to_string())
+                    .unwrap_or_default()
+                    .to_string(),
+                zeile: inner.line(),
+                spalte: inner.column(),
+            };
         }
         if let Some(e) = fehler.downcast_ref::<serde_json::Error>() {
-            return (String::new(), Some((e.line(), e.column())));
+            return JsonFundstelle {
+                zeile: e.line(),
+                spalte: e.column(),
+                ..JsonFundstelle::default()
+            };
         }
         quelle = fehler.source();
     }
-    (String::new(), None)
+    JsonFundstelle::default()
 }
 
 /// Schreibt die Zeile zu einer JSON-Ablehnung, wenn sie für das Routenmuster fällig ist.
@@ -285,14 +351,14 @@ fn json_ablehnung_melden(route: &str, art: &str, rejection: &JsonRejection) {
     let Some(faellig) = JSON_ABGELEHNT.zaehlen(route) else {
         return;
     };
-    let (feld, position) = json_fundstelle(rejection);
-    let (zeile, spalte) = position.unwrap_or_default();
+    let fund = json_fundstelle(rejection);
     tracing::warn!(
         route = ?route,
         art,
-        feld = ?feld,
-        zeile,
-        spalte,
+        feld = ?fund.feld,
+        fehlt = ?fund.fehlt,
+        zeile = fund.zeile,
+        spalte = fund.spalte,
         anzahl = faellig.anzahl,
         seit_s = faellig.seit_s,
         "JSON-Body abgelehnt (Sammelzeile, höchstens eine je Minute und Route)"
@@ -336,7 +402,7 @@ fn pfad_ablehnung_melden(route: &str, art: &ErrorKind) {
 
 /// Bildet eine `JsonRejection` auf einen `AppError` ab. Ein Body über dem `DefaultBodyLimit`
 /// der Route ist 413 (LFH-1074, `src/AGENTS.md`, Eingabegrenzen), alle übrigen Arme landen auf
-/// 400 (formal ungültig) mit [`EINGABE_FORMAT_TEXT`]; was genau nicht passt, steht im Log.
+/// 400 (formal ungültig) mit [`EINGABE_FORMAT_TEXT`]; wo es nicht passt, steht im Log.
 ///
 /// Bewusste Ungenauigkeit: `MissingJsonContentType` wäre HTTP-korrekt 415. `AppError` trägt den
 /// Code nicht; der Envelope zählt hier mehr als die Code-Nuance.
@@ -601,7 +667,51 @@ mod tests {
         assert_eq!(zeilen(&log, "JSON-Body abgelehnt"), 1, "{log}");
         assert!(!log.contains("98765432"), "Wert im Log: {log}");
         assert!(log.contains("passwort"), "Feld fehlt: {log}");
-        assert!(log.contains("spalte="), "Position fehlt: {log}");
+        assert!(log.contains("spalte=43"), "Position fehlt: {log}");
+    }
+
+    /// Ein frei gewählter Schlüssel im Body ist kein Feldname: er steht nicht als `feld` im Log
+    /// (Review LLH-2192). Mutationsprobe: mit `e.path().to_string()` stünde er drin.
+    #[tokio::test]
+    async fn frei_gewaehlter_schluessel_steht_nicht_im_log() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let app = Router::new().route(
+            "/schluessel-probe",
+            post(|JsonBody(_): JsonBody<std::collections::HashMap<String, u32>>| async {}),
+        );
+        for body in [
+            r#"{"Geheim-4711":"x"}"#,
+            r#"{"geheim_4711_aber_viel_zu_lang_fuer_einen_feldnamen_aus_dem_eigenen_typ_xxxxxxxxx":"x"}"#,
+        ] {
+            assert_eq!(
+                sende_an(&app, "/schluessel-probe", body).await,
+                StatusCode::BAD_REQUEST
+            );
+        }
+        let app = login_probe("/syntax-login");
+        let status = sende_an(
+            &app,
+            "/syntax-login",
+            r#"{"benutzername":"a","Geheim-0815":x}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let log = puffer.text();
+        assert_eq!(zeilen(&log, "JSON-Body abgelehnt"), 2, "{log}");
+        assert!(!log.contains("Geheim-4711"), "Schlüssel im Log: {log}");
+        assert!(!log.contains("geheim_4711"), "Schlüssel im Log: {log}");
+        assert!(!log.contains("Geheim-0815"), "Schlüssel im Log: {log}");
+    }
+
+    /// Ein fehlendes Pflichtfeld steht mit Namen im Log; der Name kommt aus dem eigenen Typ.
+    #[tokio::test]
+    async fn fehlendes_pflichtfeld_steht_mit_namen_im_log() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let app = login_probe("/fehlt-login");
+        let status = sende_an(&app, "/fehlt-login", r#"{"benutzername":"a"}"#).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let log = puffer.text();
+        assert!(log.contains(r#"fehlt="passwort""#), "{log}");
     }
 
     /// Ein Wert mit `%0A` in einem Pfad-Parameter fälscht keine Logzeile und steht nicht im Log;
