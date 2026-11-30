@@ -209,8 +209,8 @@ Regel in `src/AGENTS.md` sagt das ausdrücklich (meine Entscheidung). Den Abstan
 - Ein Fehler der Prüfung oder des Meldens geht ins Log und ändert die Antwort des Uploads nicht.
 - **Neue Art** nach `src/AGENTS.md`, „Benachrichtigungen“: Variante `SpeicherKontingent` =>
   `"speicher_kontingent"`, Stufe `Hinweis` (damit am Einsatz still stellbar), keine Org-Art, Titel
-  „Viel Speicher belegt“, Detailzeile ohne Zahl (nur Retain-Spalten): „Die Dateien des Einsatzes
-  belegen mehr als die Hinweisgrenze.“ Sprungpfad: der Einsatz. In der Bediensicht heißt „einmal“
+  „Viel Speicher belegt“, Detailzeile die des Bezugs `Einsatz` (Einsatzbezeichnung, nur
+  Retain-Spalten, ohne Zahl; beim Planen festgelegt). Sprungpfad: der Einsatz. In der Bediensicht heißt „einmal“
   daher „einmal, bei weiteren Uploads höchstens täglich erneut“. Migration für den CHECK der Tabelle
   (Muster `0398_benachrichtigung_auftrag_abgelehnt.sql`, Nummer nach `migrations/AGENTS.md`),
   Eintrag in den Spiegel-Listen (`src/instanz/spiegel/schema.rs`, soweit dort die Arten stehen),
