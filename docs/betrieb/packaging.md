@@ -387,7 +387,8 @@ die Karte läuft im **Blind-Modus**, bis ein Admin Quellen hinzufügt:
     `https://karten.rubeen.dev/offline-katalog-manifest.json`; das ist der einkompilierte
     Vorgabe-Katalog (`OFFLINE_KATALOG_MANIFEST_URL`, LLH-1546). Eine frische Installation zeigt
     ohne weiteren Schalter die dort gebauten Regionen. Ein eigener karten-service wird mit
-    `--offline-katalog-manifest-url` eingetragen. **Kein Laufzeit-Docker / kein externer
+    `--offline-katalog-manifest-url` eingetragen, sein öffentlicher Schlüssel mit
+    `--offline-katalog-schluessel` (signiertes Manifest, LLH-2203, ADR-0121). **Kein Laufzeit-Docker / kein externer
     Tile-Service** — die App serviert die MBTiles selbst (LFH-178-Eckpunkt „alles in-App").
   - **Laden/Aktualisieren über die Admin-UI:** der Offline-Karten-Manager lädt das Bundle per
     verifiziertem Download (SHA256-Pin, SSRF-Guard) und aktiviert es; „Aktualisieren" = neue

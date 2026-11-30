@@ -13,7 +13,7 @@
 use super::peilung::haversine_m;
 use super::suche::{Ausschnitt, OrtTreffer};
 use karten_katalog::adressindex::{normieren, ADRESSINDEX_ENDUNG, ADRESSINDEX_FORMAT};
-use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
+use sqlx::sqlite::SqliteConnection;
 use sqlx::{ConnectOptions, Connection, Row};
 use std::path::{Path, PathBuf};
 
@@ -132,10 +132,8 @@ fn fts_ausdruck(q: &str) -> Option<String> {
 /// Öffnet eine Indexdatei schreibgeschützt und prüft das Format. Eine neue Verbindung je Suche:
 /// ein getauschter Index wirkt sofort, und gesucht wird von Hand, nicht im Takt.
 async fn oeffne(pfad: &Path) -> Option<SqliteConnection> {
-    let mut c = match SqliteConnectOptions::new()
-        .filename(pfad)
-        .read_only(true)
-        .immutable(true)
+    // Gehärtet wie die Karten (LLH-2203): `trusted_schema = OFF`, `cell_size_check = ON`.
+    let mut c = match crate::karte::mbtiles::optionen_fremde_datei(pfad)
         .connect()
         .await
     {
@@ -431,6 +429,21 @@ mod tests {
             Some("\"a\"* AND \"or\"* AND \"b\"*")
         );
         assert_eq!(fts_ausdruck(" ,.- "), None);
+    }
+
+    /// LLH-2203: der Index wird gehärtet geöffnet; FTS5 und R*-Baum laufen damit weiter (die
+    /// Suchtests hier).
+    #[tokio::test]
+    async fn index_wird_gehaertet_geoeffnet() {
+        let dir = verzeichnis_mit_fixture();
+        let mut c = oeffne(&dir.path().join("testgebiet.adressen.sqlite"))
+            .await
+            .expect("Index lesbar");
+        let trusted: i64 = sqlx::query_scalar("PRAGMA trusted_schema")
+            .fetch_one(&mut c)
+            .await
+            .unwrap();
+        assert_eq!(trusted, 0);
     }
 
     #[tokio::test]

@@ -2,6 +2,7 @@ use crate::build::{fahre_build, BuildRunner};
 use crate::jobs::{JobStatus, Registry};
 use crate::manifest::PublishedVersion;
 use crate::{regions, storage::Storage};
+use karten_katalog::signatur::Signierer;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,6 +12,8 @@ pub struct WorkerState {
     pub runner: Arc<dyn BuildRunner>,
     pub storage: Arc<dyn Storage>,
     pub bestand: Arc<Mutex<Vec<PublishedVersion>>>,
+    /// Signiert das Manifest (LLH-2203); `None` ohne `KS_MANIFEST_SCHLUESSEL`.
+    pub signierer: Option<Arc<Signierer>>,
 }
 
 /// Nimmt — wenn der Build-Slot frei ist — genau den ältesten queued Job und fährt ihn zu Ende.
@@ -31,6 +34,7 @@ pub async fn tick(st: &WorkerState) -> bool {
                 st.runner.clone(),
                 st.storage.clone(),
                 st.bestand.clone(),
+                st.signierer.clone(),
             )
             .await
         }
@@ -91,6 +95,7 @@ mod tests {
             runner: Arc::new(HaengtRunner),
             storage: Arc::new(FakeStorage::neu("https://cdn.example/maps")),
             bestand: Arc::new(Mutex::new(Vec::<PublishedVersion>::new())),
+            signierer: None,
         };
         let a = reg.enqueue("bayern").unwrap();
         let b = reg.enqueue("bremen").unwrap();
@@ -113,6 +118,7 @@ mod tests {
             runner: Arc::new(OkRunner(f.path().into())),
             storage: Arc::new(FakeStorage::neu("https://cdn.example/maps")),
             bestand: Arc::new(Mutex::new(Vec::<PublishedVersion>::new())),
+            signierer: None,
         };
         let id = reg.enqueue("bayern").unwrap();
         assert!(tick(&st).await, "hat gearbeitet");

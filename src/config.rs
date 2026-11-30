@@ -552,6 +552,17 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_OFFLINE_KATALOG_MANIFEST_URL")]
     pub offline_katalog_manifest_url: Option<String>,
 
+    /// Zusätzliche öffentliche Schlüssel (Base64url, kommagetrennt), denen der Hub beim signierten
+    /// Manifest des Offline-Katalogs vertraut (LLH-2203, ADR-0121), etwa für einen eigenen
+    /// karten-service. Die Schlüssel des Projekts sind einkompiliert. Vertraut der Hub einem
+    /// Schlüssel, gilt nur noch ein signiertes Manifest.
+    #[arg(
+        long,
+        env = "LIFELINE_OFFLINE_KATALOG_SCHLUESSEL",
+        value_delimiter = ','
+    )]
+    pub offline_katalog_schluessel: Vec<String>,
+
     /// Austauschverzeichnis für den HEIC-Decoder (LFH-1000). Liegt darin `libheif.js` oder
     /// `libheif.wasm`, liefert der Server diese Datei unter `/bibliotheken/libheif/` statt der
     /// eingebetteten aus; eine fehlende Datei bleibt die eingebettete. So lässt sich die
