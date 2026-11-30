@@ -8471,7 +8471,7 @@ export interface components {
          * @description Warum ein Webhook ruht: sein Zugang darf gerade nicht beliefert werden.
          * @enum {string}
          */
-        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read";
+        RuhtGrund: "zugang_wartet" | "zugang_widerrufen" | "zugang_abgelaufen" | "ohne_events_read" | "instanz_gekoppelt";
         /**
          * @description Sachgebiet der Führungsorganisation (FwDV 100 Anlage 2). Wire == `as_str()`.
          *

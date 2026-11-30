@@ -21190,7 +21190,8 @@
           "zugang_wartet",
           "zugang_widerrufen",
           "zugang_abgelaufen",
-          "ohne_events_read"
+          "ohne_events_read",
+          "instanz_gekoppelt"
         ]
       },
       "Sachgebiet": {
