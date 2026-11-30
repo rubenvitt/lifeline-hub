@@ -668,7 +668,10 @@ async fn wiederoeffnen_belebt_keinen_link() {
     let (_, stab) = freigabe(&app, &admin, einsatz, "Krisenstab", "lagebild", "24h").await;
     let (v, alt) = freigabe(&app, &admin, einsatz, "Nachbar-OV", "lagebild", "24h").await;
     let alt_id = v["freigabe"]["id"].as_i64().unwrap();
-    assert_eq!(widerrufen(&app, &admin, einsatz, alt_id).await, StatusCode::OK);
+    assert_eq!(
+        widerrufen(&app, &admin, einsatz, alt_id).await,
+        StatusCode::OK
+    );
 
     let (s, v) = anfrage(
         &app,
@@ -743,11 +746,12 @@ async fn das_protokoll_hat_eine_obergrenze_je_link() {
     }
     abruf_vermerken(&pool, fid, "erste").await;
 
-    let zeilen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lagebild_abruf WHERE freigabe_id = ?")
-        .bind(fid)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let zeilen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM lagebild_abruf WHERE freigabe_id = ?")
+            .bind(fid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(zeilen, OEFFNUNGEN_MAX + 1, "Grenze und eine Sammelzeile");
     let erste: i64 = sqlx::query_scalar(
         "SELECT abrufe FROM lagebild_abruf WHERE freigabe_id = ? AND oeffnung = 'erste'",
@@ -756,7 +760,10 @@ async fn das_protokoll_hat_eine_obergrenze_je_link() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(erste, 2, "eine bekannte Öffnung zählt über der Grenze weiter");
+    assert_eq!(
+        erste, 2,
+        "eine bekannte Öffnung zählt über der Grenze weiter"
+    );
     let gesamt: i64 =
         sqlx::query_scalar("SELECT SUM(abrufe) FROM lagebild_abruf WHERE freigabe_id = ?")
             .bind(fid)
@@ -794,11 +801,12 @@ async fn abrufe_je_link_sind_gedrosselt() {
     }
     let (s, _) = abruf_mit(&app, EXTERN, Some(&schluessel), Some("eine")).await;
     assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
-    let abrufe: i64 = sqlx::query_scalar("SELECT SUM(abrufe) FROM lagebild_abruf WHERE freigabe_id = ?")
-        .bind(fid)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let abrufe: i64 =
+        sqlx::query_scalar("SELECT SUM(abrufe) FROM lagebild_abruf WHERE freigabe_id = ?")
+            .bind(fid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(abrufe, i64::from(ABRUFE_JE_MINUTE));
     lagebild(&app, &anderer).await;
 }
@@ -811,7 +819,27 @@ async fn am_spiegel_belebt_das_wiederoeffnen_keinen_link() {
 
     let (hub, elw) = gekoppelt().await;
     melden(&elw).await;
+    // Ein Konto, das der Hub an den ELW verteilt; am ELW leitet es den Einsatz.
+    let (st, v) = anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/users",
+        &hub.admin,
+        Some(&json!({"anzeigename": "Erika", "benutzername": "erika",
+                     "passwort": "erikapw12345"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    exec(
+        &hub.pool,
+        "UPDATE benutzer SET passwort_wechsel_pflicht = 0",
+    )
+    .await;
+    let erika = login_cookie(&hub.app, "erika", "erikapw12345").await;
+    melden(&elw).await;
+    let erika_elw = lokale_id(&elw, "benutzer", "benutzername", "erika").await;
     let e = einsatz_anlegen_mit(&elw.app, &elw.admin, "Deichbruch").await;
+    rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "einsatzleitung").await;
     let abgleichen = || async {
         lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
             .await
@@ -819,15 +847,8 @@ async fn am_spiegel_belebt_das_wiederoeffnen_keinen_link() {
     };
     abgleichen().await;
     let s: i64 = eine(&hub.pool, "SELECT einsatz_id FROM einsatz_spiegel").await;
-    let (_, schluessel) = freigabe(
-        &hub.app,
-        &hub.admin,
-        s,
-        "Presse",
-        "oeffentlich",
-        "einsatzende",
-    )
-    .await;
+    let (_, schluessel) =
+        freigabe(&hub.app, &erika, s, "Presse", "oeffentlich", "einsatzende").await;
     lagebild(&hub.app, &schluessel).await;
 
     let (st, v) = anfrage(
@@ -854,7 +875,11 @@ async fn am_spiegel_belebt_das_wiederoeffnen_keinen_link() {
     for _ in 0..2 {
         abgleichen().await;
     }
-    let status: String = eine(&hub.pool, &format!("SELECT status FROM einsatz WHERE id = {s}")).await;
+    let status: String = eine(
+        &hub.pool,
+        &format!("SELECT status FROM einsatz WHERE id = {s}"),
+    )
+    .await;
     assert_eq!(status, "aktiv", "der Rückweg kommt am Spiegel an");
     assert_eq!(
         abruf(&hub.app, EXTERN, Some(&schluessel)).await.0,
