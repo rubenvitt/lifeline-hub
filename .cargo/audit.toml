@@ -54,4 +54,24 @@ ignore = [
     # Schlüssel signiert oder entschlüsselt (etwa private_key_jwt beim IdP, eigene JWTs,
     # ECDH), (c) das age-Feature `plugin` eingeschaltet wird.
     "RUSTSEC-2026-0387",
+
+    # RUSTSEC-2026-0620 (LLH-2215, 30.11.2026) — Rechenfehler der Skalarmultiplikation im
+    # AVX-512-Backend von `curve25519-dalek` 1.1.0–5.0.0 (gefixt ab 5.1.0). Die 5er-Linie
+    # (ed25519-dalek, x25519-dalek 3, vodozemac, openidconnect) ist auf 5.1.0 gehoben; offen
+    # bleibt nur 4.1.3.
+    #
+    # Kein Upgrade möglich: curve25519-dalek 4.1.3 ← x25519-dalek 2.0.1 ← age 0.12.1 (neueste
+    # age-Version) und ← crypto_box 0.9.1 (neueste stabile; 0.10 gibt es nur als pre.0) ←
+    # lifeline-hub. Beide verlangen ^4, eine gefixte 4.x gibt es nicht.
+    #
+    # Warum das Risiko hier nicht trägt: 4.0.0–4.1.3 wählt das AVX-512-Backend laut Advisory
+    # nur mit einem nightly-`rustc`. Alle Bauten (CI, Release, Desktop, Dockerfile) nutzen
+    # `stable`, ohne `--cfg curve25519_dalek_backend` und ohne `target-cpu=native`. Zudem
+    # rechnen age (Backup-Verschlüsselung) und crypto_box (Threema, `src/adapter/threema/`)
+    # X25519 x-only, laut Advisory auch auf AVX-512 nicht betroffen.
+    #
+    # Streichen, sobald age und crypto_box auf curve25519-dalek >= 5.1 gehen (beim wöchentlichen
+    # Dependabot-Bündel prüfen). Neu bewerten, wenn ein Bau auf nightly,
+    # `--cfg curve25519_dalek_backend` oder `target-cpu=native` umgestellt wird.
+    "RUSTSEC-2026-0620",
 ]
