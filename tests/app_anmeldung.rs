@@ -268,6 +268,27 @@ async fn abgemeldete_ausstellende_sitzung_ergibt_keine_sitzung() {
     assert!(a.set_cookie.is_none());
 }
 
+/// LLH-2176: Ist die ausstellende Sitzung beim Einlösen abgelaufen, ergibt der Code keine
+/// Sitzung, auch keine sofort tote mit negativem `Max-Age`.
+#[tokio::test]
+async fn abgelaufene_ausstellende_sitzung_ergibt_keine_sitzung() {
+    let (_reihe, app, pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+    let token = browser.strip_prefix("lifeline_sid=").unwrap();
+    sqlx::query(
+        "UPDATE session SET expires_at = datetime('now', '-1 minute') WHERE token_hash = ?",
+    )
+    .bind(hash_token(token))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let a = einloesen(&app, &code, VERIFIER).await;
+    assert_eq!(a.status, StatusCode::UNAUTHORIZED);
+    assert!(a.set_cookie.is_none());
+}
+
 /// Die Sitzung der Mac-App merkt sich ihren Weg: ihre Abmeldung nennt `systembrowser`, nicht
 /// `passwort` (LFH-1152).
 #[tokio::test]
