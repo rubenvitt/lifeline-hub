@@ -4,8 +4,9 @@
 //! aus dem JSON-Body (`frontend/src/api/client.ts`) und zeigte sonst nur „Serverfehler
 //! (status)“. [`JsonBody`] delegiert deshalb an `axum::Json` und ersetzt nur die Rejection.
 
+use axum::extract::path::ErrorKind;
 use axum::extract::rejection::{JsonRejection, PathRejection};
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, MatchedPath, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use ipnet::IpNet;
@@ -15,6 +16,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::OnceLock;
 
 use crate::error::AppError;
+use crate::log_drossel::SammelzeileJe;
 
 /// Quell-IP des Aufrufers, sofern ermittelbar.
 ///
@@ -209,9 +211,10 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let route = routenmuster(req.extensions().get::<MatchedPath>());
         match axum::Json::<T>::from_request(req, state).await {
             Ok(axum::Json(wert)) => Ok(JsonBody(wert)),
-            Err(rejection) => Err(rejection_zu_app_error(rejection)),
+            Err(rejection) => Err(rejection_zu_app_error(&route, rejection)),
         }
     }
 }
@@ -224,13 +227,120 @@ gespeichert. Seite neu laden; tritt es wieder auf, bitte über Rückmeldung meld
 /// Text einer Adresse, deren Kennung nicht passt (400, LLH-1830); serdes Wortlaut nur im Log.
 pub const PFAD_FORMAT_TEXT: &str = "Die Adresse ist ungültig. Den Eintrag aus der Liste öffnen.";
 
+// ── Ablehnungen im Log (LLH-2192) ──
+//
+// Beide Ablehnungen entstehen im Extraktor, an öffentlichen Routen also vor jeder Anmeldung und
+// vor der Sperre der Quelle. Deshalb gilt zweierlei (`docs/betrieb/observability.md`, „Schutz vor
+// Log-Flut“): höchstens eine Zeile je Minute und Routenmuster, und kein Wert aus der Anfrage. Die
+// Meldungen von serde und axum zitieren den abgelehnten Wert (ein doppelt kodierter Login-Body
+// brachte so das Passwort ins Log, ein `%0A` im Pfad eine gefälschte Zeile); geloggt werden
+// stattdessen Feld, Position und erwarteter Typ.
+
+/// Zeilen „JSON-Body abgelehnt“, je Routenmuster.
+static JSON_ABGELEHNT: SammelzeileJe = SammelzeileJe::neu();
+/// Zeilen „Pfad-Parameter abgelehnt“, je Routenmuster.
+static PFAD_ABGELEHNT: SammelzeileJe = SammelzeileJe::neu();
+
+/// So viele Zeichen eines Feldpfads oder Parameternamens gehen höchstens ins Log.
+const LOG_FELD_MAX: usize = 200;
+
+/// Das Routenmuster der Anfrage (`/api/auth/login`, `/api/incidents/{id}/…`): der Schlüssel der
+/// Drossel. Es kommt aus dem Router, nicht vom Client, die Menge ist also endlich.
+fn routenmuster(pfad: Option<&MatchedPath>) -> String {
+    pfad.map_or_else(|| "(ohne Route)".to_string(), |p| p.as_str().to_string())
+}
+
+/// Kürzt einen Text für ein Log-Feld auf [`LOG_FELD_MAX`] Zeichen. Geschrieben wird er per `?`,
+/// damit Zeilenumbrüche maskiert erscheinen.
+fn gekuerzt(text: &str) -> String {
+    match text.char_indices().nth(LOG_FELD_MAX) {
+        None => text.to_string(),
+        Some((ende, _)) => format!("{}…", &text[..ende]),
+    }
+}
+
+/// Feldpfad und Position einer serde-Ablehnung, ohne serdes Meldung (die den Wert zitiert).
+fn json_fundstelle(rejection: &JsonRejection) -> (String, Option<(usize, usize)>) {
+    let mut quelle: Option<&(dyn std::error::Error + 'static)> =
+        std::error::Error::source(rejection);
+    while let Some(fehler) = quelle {
+        if let Some(e) = fehler.downcast_ref::<serde_path_to_error::Error<serde_json::Error>>() {
+            let feld = e.path().to_string();
+            let feld = if feld == "." { String::new() } else { feld };
+            return (
+                gekuerzt(&feld),
+                Some((e.inner().line(), e.inner().column())),
+            );
+        }
+        if let Some(e) = fehler.downcast_ref::<serde_json::Error>() {
+            return (String::new(), Some((e.line(), e.column())));
+        }
+        quelle = fehler.source();
+    }
+    (String::new(), None)
+}
+
+/// Schreibt die Zeile zu einer JSON-Ablehnung, wenn sie für das Routenmuster fällig ist.
+fn json_ablehnung_melden(route: &str, art: &str, rejection: &JsonRejection) {
+    let Some(faellig) = JSON_ABGELEHNT.zaehlen(route) else {
+        return;
+    };
+    let (feld, position) = json_fundstelle(rejection);
+    let (zeile, spalte) = position.unwrap_or_default();
+    tracing::warn!(
+        route = ?route,
+        art,
+        feld = ?feld,
+        zeile,
+        spalte,
+        anzahl = faellig.anzahl,
+        seit_s = faellig.seit_s,
+        "JSON-Body abgelehnt (Sammelzeile, höchstens eine je Minute und Route)"
+    );
+}
+
+/// Schreibt die Zeile zu einer Pfad-Ablehnung, wenn sie für das Routenmuster fällig ist: Art,
+/// Stelle (Name oder Index des Parameters) und erwarteter Typ, nie der Wert.
+fn pfad_ablehnung_melden(route: &str, art: &ErrorKind) {
+    let Some(faellig) = PFAD_ABGELEHNT.zaehlen(route) else {
+        return;
+    };
+    let (art, stelle, erwartet): (&str, String, &str) = match art {
+        ErrorKind::ParseErrorAtKey {
+            key, expected_type, ..
+        } => ("nicht lesbar", key.clone(), expected_type),
+        ErrorKind::ParseErrorAtIndex {
+            index,
+            expected_type,
+            ..
+        } => ("nicht lesbar", index.to_string(), expected_type),
+        ErrorKind::ParseError { expected_type, .. } => {
+            ("nicht lesbar", String::new(), expected_type)
+        }
+        ErrorKind::InvalidUtf8InPathParam { key } => ("kein UTF-8", key.clone(), ""),
+        ErrorKind::DeserializeError { key, .. } => ("nicht lesbar", key.clone(), ""),
+        ErrorKind::WrongNumberOfParameters { .. } => ("falsche Anzahl", String::new(), ""),
+        ErrorKind::UnsupportedType { name } => ("Typ nicht unterstützt", String::new(), name),
+        _ => ("andere", String::new(), ""),
+    };
+    tracing::warn!(
+        route = ?route,
+        art,
+        stelle = ?gekuerzt(&stelle),
+        erwartet,
+        anzahl = faellig.anzahl,
+        seit_s = faellig.seit_s,
+        "Pfad-Parameter abgelehnt (Sammelzeile, höchstens eine je Minute und Route)"
+    );
+}
+
 /// Bildet eine `JsonRejection` auf einen `AppError` ab. Ein Body über dem `DefaultBodyLimit`
 /// der Route ist 413 (LFH-1074, `src/AGENTS.md`, Eingabegrenzen), alle übrigen Arme landen auf
 /// 400 (formal ungültig) mit [`EINGABE_FORMAT_TEXT`]; was genau nicht passt, steht im Log.
 ///
 /// Bewusste Ungenauigkeit: `MissingJsonContentType` wäre HTTP-korrekt 415. `AppError` trägt den
 /// Code nicht; der Envelope zählt hier mehr als die Code-Nuance.
-fn rejection_zu_app_error(rejection: JsonRejection) -> AppError {
+fn rejection_zu_app_error(route: &str, rejection: JsonRejection) -> AppError {
     // axum meldet die Längengrenze beim Puffern als `BytesRejection` mit Status 413; andere
     // Lesefehler tragen einen anderen Status.
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
@@ -248,8 +358,8 @@ fn rejection_zu_app_error(rejection: JsonRejection) -> AppError {
             return AppError::Internal(format!("Unbehandelte Json-Rejection: {andere}"));
         }
     };
-    // Die Einzelheiten (serde-Pfad und -Meldung) nur ins Log, nie zum Anwender (LLH-1830).
-    tracing::warn!(art, detail = %rejection, "JSON-Body abgelehnt");
+    // Feld und Position nur ins Log, nie zum Anwender (LLH-1830); der Wert nirgends (LLH-2192).
+    json_ablehnung_melden(route, art, &rejection);
     AppError::Validation(EINGABE_FORMAT_TEXT.into())
 }
 
@@ -276,17 +386,20 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         match axum::extract::Path::<T>::from_request_parts(parts, state).await {
             Ok(axum::extract::Path(wert)) => Ok(PfadParam(wert)),
-            Err(rejection) => Err(pfad_rejection_zu_app_error(rejection)),
+            Err(rejection) => {
+                let route = routenmuster(parts.extensions.get::<MatchedPath>());
+                Err(pfad_rejection_zu_app_error(&route, rejection))
+            }
         }
     }
 }
 
 /// Bildet eine `PathRejection` auf einen `AppError` ab; der Deserialisierungsfehler landet auf
 /// 400.
-fn pfad_rejection_zu_app_error(rejection: PathRejection) -> AppError {
+fn pfad_rejection_zu_app_error(route: &str, rejection: PathRejection) -> AppError {
     match rejection {
         PathRejection::FailedToDeserializePathParams(e) => {
-            tracing::warn!(detail = %e, "Pfad-Parameter abgelehnt");
+            pfad_ablehnung_melden(route, e.kind());
             AppError::Validation(PFAD_FORMAT_TEXT.into())
         }
         // `MissingPathParams`: der Handler verlangt mehr Segmente als die Route trägt — ein
@@ -420,6 +533,99 @@ mod tests {
         let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
         let json: Value = serde_json::from_slice(&bytes).expect("Body ist JSON");
         assert_eq!(json["error"], "Anfrage ist zu groß.");
+    }
+
+    // ── Ablehnungen im Log (LLH-2192) ──
+
+    #[derive(Debug, Deserialize)]
+    #[allow(dead_code)]
+    struct LoginProbe {
+        benutzername: String,
+        passwort: String,
+    }
+
+    /// Router mit eigenem Routenmuster je Test: die Drossel zählt je Muster und ist prozessweit.
+    fn login_probe(route: &'static str) -> Router {
+        Router::new().route(route, post(|JsonBody(_): JsonBody<LoginProbe>| async {}))
+    }
+
+    async fn sende_an(app: &Router, uri: &str, body: &str) -> StatusCode {
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        app.clone().oneshot(req).await.unwrap().status()
+    }
+
+    fn zeilen(log: &str, meldung: &str) -> usize {
+        log.lines().filter(|z| z.contains(meldung)).count()
+    }
+
+    /// Akzeptanzkriterium: 1000 kaputte Login-Bodies ergeben höchstens eine Zeile je Minute, und
+    /// keine enthält einen Wert aus dem Body. Mutationsproben: ohne Drossel 1000 Zeilen, mit der
+    /// serde-Meldung im Feld stünde das doppelt kodierte Passwort im Log.
+    #[tokio::test]
+    async fn tausend_kaputte_login_bodies_ergeben_eine_zeile_ohne_wert() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let app = login_probe("/flut-login");
+        let doppelt_kodiert =
+            serde_json::to_string(r#"{"benutzername":"admin","passwort":"Geheim-4711"}"#).unwrap();
+        for _ in 0..1000 {
+            assert_eq!(
+                sende_an(&app, "/flut-login", &doppelt_kodiert).await,
+                StatusCode::BAD_REQUEST
+            );
+        }
+        let log = puffer.text();
+        assert_eq!(zeilen(&log, "JSON-Body abgelehnt"), 1, "{log}");
+        assert!(!log.contains("Geheim-4711"), "Passwort im Log: {log}");
+        assert!(log.contains("/flut-login"), "Routenmuster fehlt: {log}");
+    }
+
+    /// Ein falsch getypter Wert (TOTP-Code als Zahl, Passwort als Zahl) steht nicht im Log; Feld
+    /// und Position schon.
+    #[tokio::test]
+    async fn falsch_getypter_wert_steht_nicht_im_log_feld_und_position_schon() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let app = login_probe("/typ-login");
+        let status = sende_an(
+            &app,
+            "/typ-login",
+            r#"{"benutzername":"admin","passwort":98765432}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let log = puffer.text();
+        assert_eq!(zeilen(&log, "JSON-Body abgelehnt"), 1, "{log}");
+        assert!(!log.contains("98765432"), "Wert im Log: {log}");
+        assert!(log.contains("passwort"), "Feld fehlt: {log}");
+        assert!(log.contains("spalte="), "Position fehlt: {log}");
+    }
+
+    /// Ein Wert mit `%0A` in einem Pfad-Parameter fälscht keine Logzeile und steht nicht im Log;
+    /// 100 solche Anfragen ergeben eine Zeile.
+    #[tokio::test]
+    async fn pfad_ablehnung_nennt_keinen_wert_und_ist_gedrosselt() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let app = Router::new().route(
+            "/kachel-probe/{z}/{x}/{y}",
+            axum::routing::get(|PfadParam(_): PfadParam<(u32, u32, u32)>| async {}),
+        );
+        for _ in 0..100 {
+            let req = Request::builder()
+                .uri("/kachel-probe/1/2/x%0A2026-11-29T10:00:00Z%20WARN%20gefaelscht")
+                .body(Body::empty())
+                .unwrap();
+            let resp = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        }
+        let log = puffer.text();
+        assert_eq!(zeilen(&log, "Pfad-Parameter abgelehnt"), 1, "{log}");
+        assert!(!log.contains("gefaelscht"), "Wert im Log: {log}");
+        assert!(log.contains("/kachel-probe/{z}/{x}/{y}"), "{log}");
+        assert!(log.contains("u32"), "erwarteter Typ fehlt: {log}");
     }
 
     // ── CDN vor dem Proxy (LLH-2080) ──
