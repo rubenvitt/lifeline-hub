@@ -15,6 +15,6 @@
   },
   "dependencies": {
     "astro": "7.4.13",
-    "mermaid": "12.3.0"
+    "mermaid": "12.4.0"
   }
 }
