@@ -1143,6 +1143,85 @@ async fn schwaerzung_nimmt_die_kopien_und_laesst_offene_zeilen_weiter_fragen() {
     assert_eq!(eine::<i64>(&pool, &offen).await, 0);
 }
 
+/// LLH-2182, INST-04: Die Antwort eines früheren Führers klärt die Bruchstelle eines Spiegels
+/// nicht mehr, sobald die Zuordnung widerrufen oder der Spiegel beendet ist.
+#[tokio::test]
+async fn bruch_antwort_nach_dem_widerruf_aendert_nichts() {
+    let (_, pool) = zwei_seiten().await;
+    let mut ids = Vec::new();
+    for kennung in ["k/1", "k/2"] {
+        let e: i64 = eine(
+            &pool,
+            &format!(
+                "INSERT INTO einsatz (org_id, bezeichnung, kennung) VALUES (1, 'Spiegel', \
+                 '{kennung}') RETURNING id"
+            ),
+        )
+        .await;
+        crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e).await;
+        exec(
+            &pool,
+            &format!(
+                "UPDATE einsatz_spiegel SET bruch_offen = 1, kopplung_org_id = 1, \
+                 fremde_kennung = '{kennung}' WHERE einsatz_id = {e}"
+            ),
+        )
+        .await;
+        exec(
+            &pool,
+            &format!(
+                "INSERT INTO einsatz_bruchstelle (einsatz_id, art, schluessel, stand, daten, \
+                 entfernt, geklaert, gesichert_at) VALUES ({e}, 'einsatz_person', '3', 1, \
+                 '{{\"name\":\"Muster\"}}', 0, 0, '2026-11-11 12:00:00')"
+            ),
+        )
+        .await;
+        ids.push(e);
+    }
+    let antwort = |kennung: &str| super::paket::BruchAntwort {
+        kennung: kennung.into(),
+        kennt: true,
+        unbekannt: vec![["einsatz_person".into(), "3".into()]],
+        bis: Some(["einsatz_person".into(), "3".into()]),
+    };
+    let offen = |e: i64| format!("SELECT bruch_offen FROM einsatz_spiegel WHERE einsatz_id = {e}");
+    let geklaert =
+        |e: i64| format!("SELECT geklaert FROM einsatz_bruchstelle WHERE einsatz_id = {e}");
+
+    // Beendeter Spiegel bei gültiger Zuordnung.
+    exec(
+        &pool,
+        &format!(
+            "UPDATE einsatz_spiegel SET beendet_at = '2026-11-22 00:00:00' WHERE einsatz_id = {}",
+            ids[0]
+        ),
+    )
+    .await;
+    let mut conn = pool.acquire().await.unwrap();
+    let ergebnis = super::fuehrung::uebernimm_bruch_antworten(&mut conn, 1, &[antwort("k/1")])
+        .await
+        .unwrap();
+    drop(conn);
+    assert!(ergebnis.is_empty(), "beendeter Spiegel");
+    assert_eq!(eine::<i64>(&pool, &offen(ids[0])).await, 1);
+    assert_eq!(eine::<i64>(&pool, &geklaert(ids[0])).await, 0);
+
+    // Laufender Spiegel einer widerrufenen Zuordnung.
+    exec(
+        &pool,
+        "UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-22 00:00:00'",
+    )
+    .await;
+    let mut conn = pool.acquire().await.unwrap();
+    let ergebnis = super::fuehrung::uebernimm_bruch_antworten(&mut conn, 1, &[antwort("k/2")])
+        .await
+        .unwrap();
+    drop(conn);
+    assert!(ergebnis.is_empty(), "widerrufene Zuordnung");
+    assert_eq!(eine::<i64>(&pool, &offen(ids[1])).await, 1);
+    assert_eq!(eine::<i64>(&pool, &geklaert(ids[1])).await, 0);
+}
+
 // ── Ursprungskennung (LLH-1497, design.md D5) ───────────────────────────────────────────────
 
 #[tokio::test]
