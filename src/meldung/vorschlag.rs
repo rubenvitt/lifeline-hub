@@ -5,9 +5,11 @@
 //! `docs/superpowers/specs/2026-11-28-jd4jgna4-maschinen-eingang-meldungen-design.md`).
 //!
 //! **Abgelaufen** ist kein gespeicherter Zustand: ein offener Vorschlag gilt als abgelaufen, wenn
-//! er älter als [`ABLAUF_STUNDEN`] Stunden ist, sein Einsatz nicht aktiv ist oder die Instanz den
-//! Einsatz nicht mehr führt (Zeile in `einsatz_spiegel`). Alle Lesewege teilen das Prädikat
-//! [`ist_abgelaufen_sql`]; `?1` ist dort immer `jetzt`.
+//! er älter als [`ABLAUF_STUNDEN`] Stunden ist, sein Einsatz nicht aktiv ist, die Instanz den
+//! Einsatz nicht mehr führt (Zeile in `einsatz_spiegel`), sein Zugang den Einsatz nicht mehr
+//! freigegeben hat (Widerruf, Ende oder Umstellen der Freigabe, Entzug des Rechts, gelöschter
+//! Zugang) oder der Zugang widerrufen bzw. abgelaufen ist (LLH-2180). Alle Lesewege teilen das
+//! Prädikat [`ist_abgelaufen_sql`]; `?1` ist dort immer `jetzt`.
 
 use crate::error::AppError;
 use sqlx::{Row, SqliteConnection, SqlitePool};
@@ -26,7 +28,12 @@ macro_rules! ist_abgelaufen_sql {
         concat!(
             "(v.empfangen_at < datetime(?1, '-12 hours') \
              OR EXISTS (SELECT 1 FROM einsatz e WHERE e.id = v.einsatz_id AND e.status != 'aktiv') \
-             OR EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = v.einsatz_id))"
+             OR EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = v.einsatz_id) \
+             OR NOT EXISTS (SELECT 1 FROM maschinenzugang_freigabe f \
+                            WHERE f.zugang_id = v.zugang_id AND f.einsatz_id = v.einsatz_id) \
+             OR EXISTS (SELECT 1 FROM maschinenzugang z WHERE z.id = v.zugang_id \
+                        AND (z.zustand = 'widerrufen' \
+                             OR (z.gueltig_bis IS NOT NULL AND z.gueltig_bis <= ?1))))"
         )
     };
 }
