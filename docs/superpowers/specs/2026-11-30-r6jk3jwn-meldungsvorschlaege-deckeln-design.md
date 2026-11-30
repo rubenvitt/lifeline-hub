@@ -189,6 +189,19 @@ heute die Freigabe ändern; Fundstellen ermittelt der Builder).
   Ende, nach dem Fenster wieder sofort.
 - Frontend: Komponententest für Titelzahl, „und N weitere“ und den Sammelknopf mit Rückfrage.
 
+## Nach dem Review entschieden
+
+**Ruhende Freigabe am Hub** (30.11.2026, von Ruben an Claude übertragen): Meldet sich die Instanz
+für die Org bei einem Hub, ruht die Freigabe eines Zugangs mit mehr als `meldungen:write`
+(ADR-0113). Sie gilt im Ablaufprädikat trotzdem als wirksam; die offenen Vorschläge des Zugangs
+bleiben bis zum 12-Stunden-Ablauf stehen.
+
+- Ruhen ist vorübergehend und endet mit der Kopplung von selbst; reine Meldungszugänge ruhen nie.
+- Neue Vorschläge lehnt der Extractor während der Kopplung ab; der Bestand ist auf 200 gedeckelt
+  und mit einem Handgriff verwerfbar. Eine Flut entsteht so nicht.
+- Sie verfallen zu lassen hieße, Hub-Kopplung und Scopes in das Ablaufprädikat zu ziehen, und
+  versteckte Meldungen, die vor der Kopplung rechtmäßig eingingen.
+
 ## Dem Builder überlassen
 
 - Namen der Rust-Typen, Konstanten und Funktionen.

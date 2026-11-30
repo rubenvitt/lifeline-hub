@@ -55,11 +55,5 @@ die Tagesgrenze offen gelassen.
 Ein einzelner Zugang kann Platte und Meldungsseite nicht mehr fluten; eine legitime Brücke liegt
 weit unter den Deckeln. Die Liste ist ein Objekt statt eines Arrays (nur das eigene Frontend liest
 sie). Wird eine Freigabe binnen 12 Stunden wieder erteilt, sind die alten Vorschläge wieder offen.
-
-Eine ruhende Freigabe (ein Zugang mit mehr als `meldungen:write`, während sich die Instanz für die
-Org bei einem Hub meldet, ADR-0113) gilt hier als wirksam: ihre offenen Vorschläge bleiben bis zum
-12-Stunden-Ablauf stehen. Ruhen ist vorübergehend und endet mit der Kopplung von selbst; neue
-Vorschläge lehnt der Extractor ohnehin ab, die alten sind auf 200 gedeckelt und lassen sich mit
-einem Handgriff verwerfen. Sie verfallen zu lassen hieße, die Hub-Kopplung und die Scopes in das
-Ablaufprädikat zu ziehen, und versteckte Meldungen, die vor der Kopplung rechtmäßig eingingen
-(Entscheidung LLH-2180, 30.11.2026).
+Eine ruhende Freigabe am Hub (ADR-0113) gilt als wirksam: ihre Vorschläge bleiben bis zum Ablauf
+stehen (Begründung im Design-Doc, „Nach dem Review entschieden“).
