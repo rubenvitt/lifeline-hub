@@ -111,7 +111,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Deckel-Tests ausgehender Abrufe (LFH-923, `src/http_begrenzt.rs`); entpackt auch die KML einer
 # KMZ (`src/karte_fremdebene/einlesen/kmz.rs`), gedeckelt beim Lesen.
 flate2 = "1"
-weezl = "0.1"
+weezl = "0.2"
 # fontstack-/Pfadsegment-Encoding für den Style-/Tile-Proxy.
 percent-encoding = "2"
 rust-embed = "8"
