@@ -584,6 +584,14 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   macht das Absenden idempotent (`UNIQUE(org_id, client_id)`); vorhandene Versände einer
   wiederholten Anfrage kommen **vor** den Zustandsprüfungen zurück, geprüft wird nur, was neu
   angelegt wird.
+- **Mengen- und Ratengrenze** (LLH-2201,
+  [ADR-0122](../docs/architektur/entscheidungen/ADR-0122-der-ausgangskorb-sendet-eine-fassung-je-adresse-einmal-und-begrenzt-je-stunde.md),
+  `ausgang::grenze`): dieselbe Fassung an dieselbe Kanal-Adresse noch einmal ist 409 `doppelt`
+  (`AppError::ConflictGrund`), der Weg ist „Erneut senden“; je Einsatz, Person und Kanal höchstens
+  60 Versände je Stunde, Fax 20, darüber 429 `sendegrenze` mit `Retry-After`
+  (`AppError::TooManyRequestsGrund`). Beide Prüfungen laufen vor dem Fax-PDF und maßgeblich in der
+  Schreibtransaktion (`routes::ausgang::pruefe_grenzen`); die Wiederholung derselben `client_id`
+  kommt vorher zurück.
 - **Lauf ohne Datenbankverbindung während SMTP:** fällige Zeile lesen, Verbindung zurückgeben,
   zustellen; Ergebnis und ETB-Eintrag in **einer** Transaktion (`write_retry!`),
   `live.publiziere` und Einsatz-Ereignis erst **nach** dem Commit.

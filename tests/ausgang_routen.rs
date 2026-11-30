@@ -1190,3 +1190,241 @@ async fn eine_lange_mail_ist_nicht_begrenzt() {
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(w.anzahl().await, 1);
 }
+
+// ---- Mengen- und Ratengrenze (LLH-2201, ADR-0122) ----
+
+impl Welt {
+    async fn nf_senden(&self, nid: i64, client_id: &str, kanaele: &[i64]) -> (StatusCode, Value) {
+        anfrage(
+            &self.app,
+            "POST",
+            &format!(
+                "/api/incidents/{}/resource-requests/{nid}/deliveries",
+                self.einsatz
+            ),
+            &self.admin,
+            Some(&self.senden_body(client_id, kanaele)),
+        )
+        .await
+    }
+
+    async fn admin_id(&self) -> i64 {
+        sqlx::query_scalar("SELECT id FROM benutzer WHERE benutzername = 'admin'")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// Legt `n` vorhandene Versände von `benutzer` an, `vor_minuten` Minuten alt, ohne Route.
+    async fn versaende_von(&self, benutzer: i64, kanal: &str, n: usize, vor_minuten: i64) {
+        for i in 0..n {
+            sqlx::query(
+                "INSERT INTO ausgang (id, org_id, einsatz_id, client_id, quelle_art, quelle_id, \
+                     kanal, stelle_bezeichnung, adresse, betreff, inhalt, zustand, \
+                     erstellt_von_id, erstellt_at) \
+                 VALUES (?, ?, ?, ?, 'nachforderung', 999, ?, 'Alt', ?, 'Alt', 'Alt', \
+                     'uebergeben', ?, strftime('%Y-%m-%d %H:%M:%S', 'now', ?))",
+            )
+            .bind(uuid::Uuid::new_v4().to_string())
+            .bind(self.org_id)
+            .bind(self.einsatz)
+            .bind(format!("alt-{kanal}-{vor_minuten}-{i}"))
+            .bind(kanal)
+            .bind(format!("alt-{i}@example.org"))
+            .bind(benutzer)
+            .bind(format!("-{vor_minuten} minutes"))
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    /// POST an den Lagebericht und die rohe Antwort (für `Retry-After`).
+    async fn lb_senden_roh(
+        &self,
+        lid: i64,
+        client_id: &str,
+        kanaele: &[i64],
+    ) -> axum::response::Response {
+        use tower::ServiceExt;
+        let req = axum::http::Request::builder()
+            .method("POST")
+            .uri(self.lb(&format!("/{lid}/deliveries")))
+            .header(axum::http::header::COOKIE, self.admin.clone())
+            .header(axum::http::header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(self.senden_body(client_id, kanaele)))
+            .unwrap();
+        self.app.clone().oneshot(req).await.unwrap()
+    }
+}
+
+#[tokio::test]
+async fn dieselbe_fassung_mit_neuer_client_id_ist_409_doppelt() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let (s, v) = w.lb_senden(lid, "erst", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    let (s, v) = w.lb_senden(lid, "nochmal", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "doppelt");
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap()
+            .contains("nord@leitstelle.example"),
+        "{v}"
+    );
+    assert_eq!(w.anzahl().await, 1);
+
+    // Die ganze Anfrage wird abgelehnt, auch der neue Empfänger daneben.
+    let (s, v) = w.lb_senden(lid, "mit-neuem", &w.kanaele).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(w.anzahl().await, 1);
+
+    // Allein geht der neue Empfänger.
+    let (s, v) = w.lb_senden(lid, "nur-neu", &w.kanaele[1..]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(w.anzahl().await, 2);
+}
+
+#[tokio::test]
+async fn fehlgeschlagener_versand_geht_nur_ueber_erneut_senden() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let (_, v) = w.lb_senden(lid, "f-1", &w.kanaele[..1]).await;
+    let id = v[0]["id"].as_str().unwrap().to_string();
+    w.setze_fehlgeschlagen(&id).await;
+
+    let (s, v) = w.lb_senden(lid, "f-2", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "doppelt");
+
+    let url = format!("/api/incidents/{}/deliveries/{id}/retry", w.einsatz);
+    let (s, v) = anfrage(&w.app, "POST", &url, &w.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(w.anzahl().await, 1);
+}
+
+#[tokio::test]
+async fn neue_freigabe_darf_wieder_an_dieselbe_adresse() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let (s, _) = w.lb_senden(lid, "v1", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let neu = w.fortschreiben_und_freigeben(lid).await;
+    let (s, v) = w.lb_senden(neu, "v2", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(w.anzahl().await, 2);
+}
+
+#[tokio::test]
+async fn dieselbe_adresse_an_zwei_stellen_ist_doppelt() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let k3 = stelle_mit_kanal(
+        &w.pool,
+        w.org_id,
+        "Leitstelle Nord Zweit",
+        "nord@leitstelle.example",
+    )
+    .await;
+
+    let (s, v) = w.lb_senden(lid, "zwei", &[w.kanaele[0], k3]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "doppelt");
+    assert_eq!(w.anzahl().await, 0);
+
+    let (s, _) = w.lb_senden(lid, "eins", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, v) = w.lb_senden(lid, "ueber-k3", &[k3]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(w.anzahl().await, 1);
+}
+
+#[tokio::test]
+async fn nachforderung_gleicher_text_ist_doppelt_geaenderter_nicht() {
+    let w = welt().await;
+    let nid = w.nachforderung().await;
+    let (s, v) = w.nf_senden(nid, "nf-1", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    // Fuß mit neuer Sendezeit, Text gleich: doppelt.
+    let (s, v) = w.nf_senden(nid, "nf-2", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "doppelt");
+
+    // Geänderte Nachforderung: neue Fassung.
+    sqlx::query(
+        "UPDATE nachforderung SET begruendung = 'Zweiter Abschnitt braucht Kräfte' WHERE id = ?",
+    )
+    .bind(nid)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let (s, v) = w.nf_senden(nid, "nf-3", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(w.anzahl().await, 2);
+}
+
+#[tokio::test]
+async fn ueber_der_stundengrenze_ist_429_mit_retry_after() {
+    let w = welt().await;
+    let admin = w.admin_id().await;
+    let lid = w.lagebericht(true).await;
+    // 59 E-Mails in der letzten Stunde, die älteste vor 50 Minuten; ältere zählen nicht.
+    w.versaende_von(admin, "email", 1, 50).await;
+    w.versaende_von(admin, "email", 58, 5).await;
+    w.versaende_von(admin, "email", 30, 90).await;
+    // Faxe zählen für sich.
+    w.versaende_von(admin, "fax", 20, 5).await;
+
+    let resp = w.lb_senden_roh(lid, "rate-1", &w.kanaele).await;
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    let warte: u64 = resp
+        .headers()
+        .get(axum::http::header::RETRY_AFTER)
+        .expect("Retry-After")
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    // Die älteste fällt in rund 10 Minuten aus dem Fenster.
+    assert!((540..=600).contains(&warte), "{warte}");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["grund"], "sendegrenze");
+    assert!(v["error"].as_str().unwrap().contains("60 E-Mails"), "{v}");
+    assert_eq!(w.anzahl().await, 59 + 30 + 20);
+
+    // Einer passt noch.
+    let (s, v) = w.lb_senden(lid, "rate-2", &w.kanaele[..1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = w.lb_senden(lid, "rate-3", &w.kanaele[1..]).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
+}
+
+#[tokio::test]
+async fn stundengrenze_gilt_je_person() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let andere = benutzer_anlegen(&w.app, &w.admin, "kollegin", "keine").await;
+    w.versaende_von(andere, "email", 60, 5).await;
+    let (s, v) = w.lb_senden(lid, "je-person", &w.kanaele).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+#[tokio::test]
+async fn fax_ueber_der_stundengrenze_ist_429() {
+    let w = welt().await;
+    w.fax_anbindung().await;
+    let fax = w.faxkanal().await;
+    let admin = w.admin_id().await;
+    let lid = w.lagebericht(true).await;
+    w.versaende_von(admin, "fax", 20, 5).await;
+    let (s, v) = w.lb_senden(lid, "fax-rate", &[fax]).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
+    assert!(v["error"].as_str().unwrap().contains("20 Faxe"), "{v}");
+}

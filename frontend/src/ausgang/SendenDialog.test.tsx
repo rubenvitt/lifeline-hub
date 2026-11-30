@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
-import type { KanalMitStelle } from '../api/types';
+import type { KanalMitStelle, Versand } from '../api/types';
 import SendenDialog from './SendenDialog';
 
 const kanal = (
@@ -39,6 +39,31 @@ function zeige(over: Partial<React.ComponentProps<typeof SendenDialog>> = {}) {
   );
 }
 
+const versand = (over: Partial<Versand>): Versand => ({
+  id: 'v1',
+  address: 'ils@example.org',
+  agency_id: 11,
+  agency_name: 'ILS Nord',
+  attempts: 0,
+  channel: 'email',
+  created_at: '2026-11-30 14:00:00',
+  created_by_id: 1,
+  error: null,
+  handed_over_at: null,
+  smtp_status: null,
+  source_id: 5,
+  source_kind: 'lagebericht',
+  state: 'uebergeben',
+  subject: 'Lagebericht',
+  without_pdf: false,
+  ...over,
+});
+
+function versaende(liste: Versand[]) {
+  server.use(http.get('/api/incidents/1/deliveries', () => HttpResponse.json(liste)));
+}
+
+beforeEach(() => versaende([]));
 afterEach(() => setzeOnline(true));
 
 describe('SendenDialog (LLH-2093)', () => {
@@ -423,5 +448,51 @@ describe('SendenDialog (LLH-2093)', () => {
     expect(screen.getByRole('checkbox', { name: /ils@example\.org/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /kreis@example\.org/ })).toBeChecked();
     expect(screen.getAllByText(/Kein Threema-Gateway eingerichtet/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('SendenDialog: schon gesendete Adressen (LLH-2201)', () => {
+  it('belegt eine gesendete Adresse des Verteilers nicht vor und sperrt sie beim Lagebericht', async () => {
+    kanaele(KANAELE);
+    versaende([versand({ address: 'ils@example.org' })]);
+    zeige({ vorschlagNamen: ['ILS Nord', 'THW OV'] });
+    const thw = await screen.findByRole('checkbox', { name: /THW OV/ });
+    await waitFor(() => expect(thw).toBeChecked());
+    const ils = screen.getByRole('checkbox', { name: /ILS Nord/ });
+    expect(ils).not.toBeChecked();
+    expect(ils).toBeDisabled();
+    expect(screen.getByText(/· gesendet/)).toBeInTheDocument();
+  });
+
+  it('lässt eine gesendete Adresse bei der Nachforderung wählbar', async () => {
+    kanaele(KANAELE);
+    versaende([
+      versand({ address: 'ils@example.org', source_kind: 'nachforderung', source_id: 7 }),
+    ]);
+    zeige({ quelle: { kind: 'nachforderung', id: 7 }, vorschlagNamen: ['ILS Nord'] });
+    const ils = await screen.findByRole('checkbox', { name: /ILS Nord/ });
+    await screen.findByText(/· gesendet/);
+    expect(ils).not.toBeChecked();
+    expect(ils).toBeEnabled();
+  });
+
+  it('zeigt den Text des Servers bei 429 sendegrenze', async () => {
+    kanaele(KANAELE);
+    server.use(
+      http.post('/api/incidents/1/situation-reports/5/deliveries', () =>
+        HttpResponse.json(
+          {
+            error: 'Sendegrenze erreicht. Höchstens 60 E-Mails je Stunde; wieder möglich in 12 min',
+            grund: 'sendegrenze',
+          },
+          { status: 429, headers: { 'Retry-After': '700' } },
+        ),
+      ),
+    );
+    zeige();
+    const ils = await screen.findByRole('checkbox', { name: /ILS Nord/ });
+    await waitFor(() => expect(ils).toBeChecked());
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    expect(await screen.findByText(/wieder möglich in 12 min/)).toBeInTheDocument();
   });
 });

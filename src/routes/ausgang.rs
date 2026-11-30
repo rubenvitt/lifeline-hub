@@ -5,10 +5,11 @@
 //! Die drei Anlege-Handler liegen bei ihrem Modul (`routes::lagebericht`, `routes::befehl`,
 //! `routes::nachforderung`) und rufen [`anlegen`]; hier stehen der gemeinsame Ablauf, die Liste
 //! und das Wiederholen. Rechte wie Schreiben bzw. Lesen im Modul der Quelle; 422 trägt den
-//! [`AusgangFehler`]-Code als `grund` (`AppError::UnprocessableGrund`).
+//! [`AusgangFehler`]-Code als `grund` (`AppError::UnprocessableGrund`), 409 `doppelt` und 429
+//! `sendegrenze` mit `Retry-After` kommen aus `ausgang::grenze` (LLH-2201, ADR-0122).
 
 use crate::app::AppState;
-use crate::ausgang::{self, nachricht, repo, AusgangFehler, QuelleArt, Versand};
+use crate::ausgang::{self, grenze, nachricht, repo, AusgangFehler, QuelleArt, Versand};
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::Einsatz;
 use crate::error::AppError;
@@ -267,10 +268,25 @@ async fn lade_nachforderung_schnappschuss(
     Ok(schnappschuss)
 }
 
+/// Doppelversand, dann Stundengrenze der neuen Ziele (`ausgang::grenze`).
+async fn pruefe_grenzen(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    quelle: QuelleArt,
+    quelle_id: i64,
+    schnappschuss: &nachricht::Schnappschuss,
+    ziele: &[grenze::Ziel<'_>],
+) -> Result<(), AppError> {
+    grenze::pruefe_doppelt(conn, einsatz_id, quelle, quelle_id, schnappschuss, ziele).await?;
+    grenze::pruefe_rate(conn, einsatz_id, benutzer_id, ziele, chrono::Utc::now()).await
+}
+
 /// Gemeinsamer Ablauf des Anlegens nach Recht und aktivem Einsatz: Body (400), dann die
 /// Wiederholung derselben Anfrage (Replay), dann für die noch fehlenden Empfänger die
 /// Prüfreihenfolge der Spec (Spiegel, Kanaladressen, Anbindung, Schnappschuss, Anhänge), dann
-/// alle neuen Zeilen in einer Transaktion, danach Wecker und Live-Ereignis.
+/// Doppelversand und Stundengrenze (LLH-2201), dann alle neuen Zeilen in einer Transaktion, die
+/// beide Grenzen noch einmal prüft, danach Wecker und Live-Ereignis.
 ///
 /// Replay: gibt es zu einer abgeleiteten `client_id` schon einen Versand, kommt er unverändert
 /// zurück, ohne die Umstände erneut zu prüfen (die Mail ist angelegt und geht hinaus, auch wenn
@@ -390,6 +406,26 @@ async fn anlegen(
     };
     let schnappschuss = &geladen;
 
+    // Doppelversand (409 `doppelt`) und Stundengrenze (429 `sendegrenze`, LLH-2201, ADR-0122):
+    // einmal hier, vor dem Fax-PDF, und maßgeblich in der Schreibtransaktion unten.
+    let ziele: Vec<grenze::Ziel<'_>> = adressen
+        .iter()
+        .map(|(_, k, _)| (k.channel, k.address.as_str()))
+        .collect();
+    {
+        let mut conn = state.pool.acquire().await?;
+        pruefe_grenzen(
+            &mut conn,
+            einsatz.id,
+            benutzer_id,
+            quelle,
+            quelle_id,
+            schnappschuss,
+            &ziele,
+        )
+        .await?;
+    }
+
     // Ein Fax darf höchstens 30 Seiten und 10 MiB haben (nur Fax, Spec Abschnitt 6): geprüft,
     // bevor irgendetwas angelegt wird, auch für die Mail-Empfänger derselben Anfrage.
     let faxe: Vec<_> = adressen
@@ -401,6 +437,16 @@ async fn anlegen(
     }
 
     let neu = crate::write_retry!(&state.pool, |conn| {
+        pruefe_grenzen(
+            conn,
+            einsatz.id,
+            benutzer_id,
+            quelle,
+            quelle_id,
+            schnappschuss,
+            &ziele,
+        )
+        .await?;
         let mut out = Vec::with_capacity(adressen.len());
         for (stelle, kanal, client_id) in &adressen {
             let v = repo::create_tx(
