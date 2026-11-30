@@ -169,6 +169,10 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
 
 ### Task 5: Gesamtprüfung
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ggf. im
-  Hintergrund) → grün.
-- [ ] **Step 2:** Plan vollständig abhaken, committen, pushen, PR gegen `alpha`.
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ggf. im
+  Hintergrund) → grün. *Erledigt 30.11.2026:* alle Schritte außer 4 grün; Schritt 4 im ersten
+  Lauf mit SIGKILL (Speicher) abgebrochen, mit `CARGO_BUILD_JOBS=2 --nur rust` wiederholt:
+  Server-Workspace grün (Lib 5261, alle Bündel), nur `cargo test -p lifeline-desktop` rot, weil
+  dem Container die GTK-Bibliotheken fehlen (`gdk-sys`); die Hülle hängt nicht vom Server-Crate ab
+  und ist vom Diff unberührt.
+- [x] **Step 2:** Plan vollständig abhaken, committen, pushen, PR gegen `alpha`.
