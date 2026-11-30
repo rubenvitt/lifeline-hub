@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Aufträge an die Helfer-App (ADR-0111) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie push-nutzlast.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). sse: Rohtext des Live-Stroms und die Ereignisse, die ein Leser daraus macht (ein Rahmen endet mit einer Leerzeile; nur event helfer_auftrag mit data {task_id} ist ein Auftrag, heartbeat ein Lebenszeichen, alles andere unbekannt; Kommentar- und retry-Rahmen ohne event erzeugen nichts). ordnung: Liste aus GET /api/devices/me/tasks → Reihenfolge der IDs. mitteilung: ob ein Auftrag eine Mitteilung bekommt (offen, nicht aufgehoben, noch nicht gemeldet, issued_at höchstens 10 Minuten vor jetzt; Zeiten UTC). quittungsstand: Stand einer Empfängerzeile (erste Zeile des Auftrags). quittungstext: ob eine quittierte Empfängerzeile die eigene ist (acknowledged_by leer oder gleich dem eigenen Anzeigenamen, beide ohne Rand verglichen) und der Text dazu in UTC; offen: nicht eigen, kein Text. erinnerung (LLH-2157): solange ein Auftrag offen ist, erinnert der Pager nach_s Sekunden nach issued_at erneut (Stufe 1, 2, …; Server per iOS-Push mit w = Stufe im Klartext, Android im Dienst); eine Stufe kommt nur einmal (gemeldete_stufe), erwartet ist die neue Stufe oder null; der Titel einer Erinnerung ist praefix + Titel. schritt (LLH-2154): Stand der eigenen Zeile (erste Zeile des Auftrags) und die Knöpfe dazu. stand: neu (nicht quittiert), quittiert (nur quittiert, älterer Weg), angenommen, abgelehnt, erledigt; aufgehoben schlägt jeden anderen, auftrag_erledigt (execution done oder approved, eigene Zeile nicht erledigt und nicht abgelehnt) folgt danach. knoepfe: neu und quittiert → annehmen, ablehnen; angenommen → erledigt; sonst keine. Die Reihenfolge der Liste (ordnung) stellt angenommene und nur quittierte Aufträge direkt hinter die offenen.",
+  "zweck": "Gemeinsame Fälle der Aufträge an die Helfer-App (ADR-0111) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie push-nutzlast.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). sse: Rohtext des Live-Stroms und die Ereignisse, die ein Leser daraus macht (ein Rahmen endet mit einer Leerzeile; nur event helfer_auftrag mit data {task_id} ist ein Auftrag, heartbeat ein Lebenszeichen, alles andere unbekannt; Kommentar- und retry-Rahmen ohne event erzeugen nichts). ordnung: Liste aus GET /api/devices/me/tasks → Reihenfolge der IDs. mitteilung: ob ein Auftrag eine Mitteilung bekommt (offen, nicht aufgehoben, noch nicht gemeldet, issued_at höchstens 10 Minuten vor jetzt; Zeiten UTC). quittungsstand: Stand einer Empfängerzeile (erste Zeile des Auftrags). quittungstext: ob eine quittierte Empfängerzeile die eigene ist (acknowledged_by leer oder gleich dem eigenen Anzeigenamen, beide ohne Rand verglichen) und der Text dazu in UTC; offen: nicht eigen, kein Text. erinnerung (LLH-2157): solange ein Auftrag offen ist, erinnert der Pager nach_s Sekunden nach issued_at erneut (Stufe 1, 2, …; Server per iOS-Push mit w = Stufe im Klartext, Android im Dienst); eine Stufe kommt nur einmal (gemeldete_stufe), erwartet ist die neue Stufe oder null; der Titel einer Erinnerung ist praefix + Titel. schritt (LLH-2154): Stand der eigenen Zeile (erste Zeile des Auftrags) und die Knöpfe dazu. stand: neu (nicht quittiert), quittiert (nur quittiert, älterer Weg), angenommen, abgelehnt, erledigt; aufgehoben schlägt jeden anderen, auftrag_erledigt (execution done oder approved, eigene Zeile nicht erledigt und nicht abgelehnt) folgt danach. knoepfe: neu und quittiert → annehmen, ablehnen; angenommen → erledigt; sonst keine. Die Reihenfolge der Liste (ordnung) stellt angenommene und nur quittierte Aufträge direkt hinter die offenen. karte (LLH-2163): Kartensprung vom Ort im Detail, nur mit Ortstext und beiden Koordinaten im gültigen Bereich (Breite −90 bis 90, Länge −180 bis 180), sonst null. Koordinate mit sechs Nachkommastellen, Ortstext ohne Rand prozentkodiert in UTF-8 (nur A–Z a–z 0–9 - . _ ~ bleiben). apple: Apple-Karten (iOS), geo: geo-Link (Android); beide zeigen nur den Punkt, keine Navigation.",
   "nutzlast": [
     {
       "beschreibung": "Auftrag an eine Einheit",
@@ -1424,6 +1424,441 @@
         "stand": "aufgehoben",
         "knoepfe": []
       }
+    }
+  ],
+  "karte": [
+    {
+      "beschreibung": "Ort mit Koordinate: Punkt mit Ortstext",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Bereitstellungsraum Nord",
+        "location_lat": 50.1109,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "apple": "https://maps.apple.com/?ll=50.110900,8.682100&q=Bereitstellungsraum%20Nord",
+        "geo": "geo:50.110900,8.682100?q=50.110900,8.682100(Bereitstellungsraum%20Nord)"
+      }
+    },
+    {
+      "beschreibung": "Umlaute und Klammern werden prozentkodiert",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Zelt 3 (Süd) & Ausgang",
+        "location_lat": 50.1109,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "apple": "https://maps.apple.com/?ll=50.110900,8.682100&q=Zelt%203%20%28S%C3%BCd%29%20%26%20Ausgang",
+        "geo": "geo:50.110900,8.682100?q=50.110900,8.682100(Zelt%203%20%28S%C3%BCd%29%20%26%20Ausgang)"
+      }
+    },
+    {
+      "beschreibung": "Rand um den Ortstext zählt nicht",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "  Zelt 3\n",
+        "location_lat": 50.1109,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "apple": "https://maps.apple.com/?ll=50.110900,8.682100&q=Zelt%203",
+        "geo": "geo:50.110900,8.682100?q=50.110900,8.682100(Zelt%203)"
+      }
+    },
+    {
+      "beschreibung": "sechs Nachkommastellen",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Zelt 3",
+        "location_lat": 50.11094449,
+        "location_lon": 8.68213149,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "apple": "https://maps.apple.com/?ll=50.110944,8.682131&q=Zelt%203",
+        "geo": "geo:50.110944,8.682131?q=50.110944,8.682131(Zelt%203)"
+      }
+    },
+    {
+      "beschreibung": "Süd- und Westhalbkugel mit Vorzeichen",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Sammelpunkt",
+        "location_lat": -33.8688,
+        "location_lon": -151.2093,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": {
+        "apple": "https://maps.apple.com/?ll=-33.868800,-151.209300&q=Sammelpunkt",
+        "geo": "geo:-33.868800,-151.209300?q=-33.868800,-151.209300(Sammelpunkt)"
+      }
+    },
+    {
+      "beschreibung": "ohne Koordinate kein Link",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Bereitstellungsraum Nord",
+        "location_lat": null,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
+    },
+    {
+      "beschreibung": "nur die Breite reicht nicht",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Bereitstellungsraum Nord",
+        "location_lat": 50.1109,
+        "location_lon": null,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
+    },
+    {
+      "beschreibung": "ohne Ortstext kein Link",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": null,
+        "location_lat": 50.1109,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
+    },
+    {
+      "beschreibung": "leerer Ortstext zählt als keiner",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "   ",
+        "location_lat": 50.1109,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Breite außerhalb des Bereichs",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Zelt 3",
+        "location_lat": 90.5,
+        "location_lon": 8.6821,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Länge außerhalb des Bereichs",
+      "auftrag": {
+        "id": 1,
+        "number": 1,
+        "text": "Auftrag 1",
+        "situation": null,
+        "intent": null,
+        "location": "Zelt 3",
+        "location_lat": 50.1109,
+        "location_lon": 180.5,
+        "route": null,
+        "time": null,
+        "means": null,
+        "communication": null,
+        "safety": null,
+        "priority": "normal",
+        "deadline_at": null,
+        "issued_at": "2026-11-25 10:00:00",
+        "cancelled_at": null,
+        "execution": "open",
+        "recipients": [
+          {
+            "id": 101,
+            "kind": "unit",
+            "label": "San-Trupp 2",
+            "acknowledged_at": null,
+            "acknowledged_by": null,
+            "accepted_at": null,
+            "declined_at": null,
+            "decline_reason": null,
+            "done_at": null,
+            "report": null
+          }
+        ]
+      },
+      "erwartet": null
     }
   ]
 }

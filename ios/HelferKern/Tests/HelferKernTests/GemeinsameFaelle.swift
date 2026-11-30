@@ -184,6 +184,19 @@ final class HelferAuftragFaelleTests: XCTestCase {
         let quittungstext: [QuittungstextFall]
         let erinnerung: Erinnerung
         let schritt: [SchrittFall]
+        let karte: [KarteFall]
+    }
+
+    /// Abschnitt `karte` (LLH-2163): Kartensprung vom Ort; iOS prüft `apple`.
+    struct KarteFall: Decodable {
+        struct Erwartet: Decodable {
+            let apple: String
+            let geo: String
+        }
+
+        let beschreibung: String
+        let auftrag: HelferAuftrag
+        let erwartet: Erwartet?
     }
 
     /// Abschnitt `schritt` (LLH-2154): Stand der eigenen Zeile und die Knöpfe dazu.
@@ -393,5 +406,15 @@ final class HelferAuftragFaelleTests: XCTestCase {
     func testDieSchrittfaelleDeckenJedenStand() throws {
         let genannt = Set(try datei().schritt.map(\.erwartet.stand))
         XCTAssertEqual(genannt, Set(Schrittstand.allCases.map(\.rawValue)))
+    }
+
+    func testJederGemeinsameFallVonKarteGilt() throws {
+        let faelle = try datei().karte
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        for fall in faelle {
+            XCTAssertEqual(
+                AuftragAnzeige.kartenlink(fall.auftrag)?.absoluteString, fall.erwartet?.apple,
+                fall.beschreibung)
+        }
     }
 }

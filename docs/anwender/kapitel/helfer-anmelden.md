@@ -125,7 +125,9 @@ Für Helfende:
    dem Entsperren.
 2. Die Mitteilung antippen. Der Auftrag öffnet sich mit allen Angaben, die die Einsatzleitung
    gemacht hat: Auftrag, Lage, Absicht, Ort, Weg, Zeit, Mittel, Verbindung, Sicherheit, Frist und
-   Priorität.
+   Priorität. Hat die Einsatzleitung das Ziel verortet, steht der Ort mit Kartenzeichen da: Ein
+   Tipp darauf öffnet die Karten-App an diesem Punkt (unter iOS Apple-Karten), die Route bietet sie
+   selbst an.
 3. „Annehmen“ wählen. Das quittiert den Auftrag zugleich. Wer nicht kann, wählt „Ablehnen“ und
    gibt auf Wunsch einen Grund an.
 4. Ist der Auftrag erledigt, „Erledigt“ wählen und auf Wunsch eine Rückmeldung schreiben. Damit

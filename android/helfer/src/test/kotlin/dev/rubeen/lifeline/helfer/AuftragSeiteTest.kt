@@ -1,5 +1,8 @@
 package dev.rubeen.lifeline.helfer
 
+import android.content.Intent
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +22,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -149,6 +154,27 @@ class AuftragSeiteTest {
         compose.onNodeWithTag("angabe-ort").assertExists()
         compose.onNodeWithTag("angabe-lage").assertDoesNotExist()
         compose.onNodeWithTag("angabe-sicherheit").assertDoesNotExist()
+    }
+
+    @Test
+    fun `der Ort mit Koordinate oeffnet die Karten-App am Punkt`() {
+        zeige(Testzustand.AUFTRAG_OFFEN)
+        compose.onNodeWithTag("karte", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("angabe-ort").assertHasClickAction().performScrollTo().performClick()
+        compose.waitForIdle()
+        val intent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(
+            "geo:50.110900,8.682100?q=50.110900,8.682100(Bereitstellungsraum%20Nord%2C%20Zufahrt%20Tor%202)",
+            intent.dataString,
+        )
+    }
+
+    @Test
+    fun `der Ort ohne Koordinate bleibt Text`() {
+        zeige(Testzustand.AUFTRAG_ANGENOMMEN)
+        compose.onNodeWithTag("angabe-ort").assertHasNoClickAction()
+        compose.onNodeWithTag("karte", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

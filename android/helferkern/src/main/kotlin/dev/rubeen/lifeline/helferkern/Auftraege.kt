@@ -3,6 +3,7 @@ package dev.rubeen.lifeline.helferkern
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Stand einer eigenen Empfängerzeile, wie die App ihn zeigt. */
 sealed interface Quittungsstand {
@@ -221,6 +222,32 @@ object Auftraege {
             Angabe.Art.ERTEILT to zeit(a.issuedAt),
             Angabe.Art.PRIORITAET to prioritaet(a.priority),
         ).mapNotNull { (art, wert) -> wert?.trim()?.takeIf { it.isNotEmpty() }?.let { Angabe(art, it) } }
+    }
+
+    /**
+     * Kartensprung vom Ort im Detail (LLH-2163, gemeinsame Fälle `karte`): `geo:`-Link, mit dem die
+     * Karten-App den Punkt mit dem Ortstext als Bezeichnung zeigt, ohne Navigation zu starten (die
+     * Route bietet sie selbst an). `null` ohne Ortstext, ohne beide Koordinaten oder außerhalb des
+     * gültigen Bereichs; dann bleibt der Ort reiner Text. Koordinate mit sechs Nachkommastellen,
+     * der Ortstext ohne Rand prozentkodiert in UTF-8 (nur `A–Z a–z 0–9 - . _ ~` bleiben), gleich
+     * wie `AuftragAnzeige.kartenlink` in `ios/HelferKern`.
+     */
+    fun kartenlink(a: HelperTask): String? {
+        val ort = a.location?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val lat = a.locationLat ?: return null
+        val lon = a.locationLon ?: return null
+        if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+        val punkt = String.format(Locale.ROOT, "%.6f,%.6f", lat, lon)
+        return "geo:$punkt?q=$punkt(${prozentkodiert(ort)})"
+    }
+
+    private fun prozentkodiert(text: String): String = buildString {
+        for (b in text.toByteArray(Charsets.UTF_8)) {
+            val c = b.toInt() and 0xff
+            val frei = c in 'A'.code..'Z'.code || c in 'a'.code..'z'.code || c in '0'.code..'9'.code ||
+                c == '-'.code || c == '.'.code || c == '_'.code || c == '~'.code
+            if (frei) append(c.toChar()) else append('%').append(String.format(Locale.ROOT, "%02X", c))
+        }
     }
 
     /** Kopfzeile eines Auftrags in der Liste: Nummer, Priorität (außer normal), Frist. */

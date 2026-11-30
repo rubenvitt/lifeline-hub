@@ -33,7 +33,8 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   (`aps-environment`), entschlüsselt im Mitteilungsdienst `ios/Helfer/Dienst`
   (`dev.rubeen.lifeline.helfer.dienst`). Ordnung der Liste, Stand und Knöpfe der eigenen Zeile
   (LLH-2154: Annehmen mit einem Tipp, Ablehnen und Erledigt mit Rückfrage; `Schrittstand`,
-  `Zeilenschritt`, `Zeilenlage`), Angaben der Detailseite, Nutzlast und „Mitteilung ja/nein“
+  `Zeilenschritt`, `Zeilenlage`), Angaben der Detailseite, der Kartensprung vom Ort (LLH-2163:
+  `AuftragAnzeige.kartenlink`, Apple-Karten mit Punkt und Ortstext, keine Navigation), Nutzlast und „Mitteilung ja/nein“
   entscheidet `HelferKern` (`Auftraege`, `AuftragAnzeige`, `PagerNutzlast`) mit den Fällen
   `src-tauri/faelle/helfer-auftrag.json`. Die ältere Quittung (`…/acknowledge`) bietet die App
   nicht mehr an. Pager (LLH-2157): Ton `Helfer/App/Pagerton.caf` (nur aus
