@@ -1790,6 +1790,41 @@ async fn ausgefuehrter_antrag_haelt_seine_herkunft_fest() {
     assert!(!zeit.is_empty());
 }
 
+#[tokio::test]
+async fn ein_von_der_route_abgelehnter_antrag_hinterlaesst_keine_herkunft() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    // Mitglied, aber ohne Erfassungsrecht: der Antrag geht zum Router und scheitert dort.
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "beobachter").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(7, &k, "beobachter", konto(79, Some(bert_hub), None));
+    let q = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    let n: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM spiegel_antrag_herkunft").await;
+    assert_eq!(n, 0, "nur ein übernommener Antrag hinterlässt eine Spur");
+}
+
+#[tokio::test]
+async fn gleichzeitige_zustellung_hinterlaesst_eine_herkunft() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "fuehrungspersonal").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(8, &k, "doppelt", konto(80, Some(bert_hub), None));
+    let (q1, q2) = tokio::join!(
+        antrag_ausfuehren(&hub, "standard", false, &a),
+        antrag_ausfuehren(&hub, "standard", false, &a)
+    );
+    assert_eq!(
+        (q1.ergebnis.as_str(), q2.ergebnis.as_str()),
+        ("uebernommen", "uebernommen")
+    );
+    let n: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM spiegel_antrag_herkunft").await;
+    assert_eq!(n, 1, "eine Zustellung, eine Spur");
+}
+
 // ── Neuzuordnung an eine andere Org (LLH-1851) ───────────────────────────────────────────────
 
 /// Legt am Hub eine zweite Org mit einem Admin (samt Unterschriftsschlüssel, damit er Codes

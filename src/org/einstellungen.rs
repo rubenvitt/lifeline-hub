@@ -665,8 +665,6 @@ mod tests {
     use crate::db;
     use sqlx::SqlitePool;
 
-    /// Org(1) + Benutzer; liefert die benutzer_id. `org_einstellungen` ist 1:1 je Org, ein Einsatz
-    /// ist nicht nötig.
     /// Wächter (LLH-2183): jede verteilte Spalte der Org-Einstellungen hat einen Prüfer. Eine neue
     /// Spalte in `instanz::stammdaten::art` ohne Eintrag in `is_gueltiger_verteilter_wert` fällt
     /// hier auf; die Übernahme verwürfe sonst jeden ihrer Werte.
@@ -745,6 +743,8 @@ mod tests {
         ));
     }
 
+    /// Org(1) + Benutzer; liefert die benutzer_id. `org_einstellungen` ist 1:1 je Org, ein Einsatz
+    /// ist nicht nötig.
     async fn fixture(pool: &SqlitePool) -> i64 {
         sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
             .execute(pool)
