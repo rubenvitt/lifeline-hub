@@ -785,6 +785,21 @@ pub async fn save_meldeversuch(
     Ok(())
 }
 
+/// Grund eines gescheiterten Neuauflösens (LLH-2181): nur der Text, Fehlversuche und nächste
+/// Meldung hat der Meldelauf schon gesetzt.
+pub async fn save_letzter_fehler(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    fehler: &str,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE instanz_kopplung SET letzter_fehler = ? WHERE id = ?")
+        .bind(fehler)
+        .bind(kopplung_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
 /// Meldende Seite: die Kopplungen, die sich jetzt melden sollen. Das sind die aktiven und die,
 /// deren eigener Widerruf noch nicht zugestellt ist (design.md D9): Ihre Meldung trägt nur noch
 /// den Widerruf und wird nachgestellt, bis die Gegenseite sie signiert quittiert.

@@ -501,6 +501,70 @@ async fn neu_aufloesen(
     Ok(Err(letzter))
 }
 
+/// Höchstdauer eines Neuauflösens samt Suche und aller Proben (LLH-2181).
+pub const AUFLOESEN_MAX: Duration = Duration::from_secs(10);
+
+/// Laufende Neuauflösungen je (eigene Kennung, Kopplung): höchstens eine je Kopplung. Die eigene
+/// Kennung gehört dazu, weil Tests mehrere Instanzen in einem Prozess fahren.
+fn laufende_aufloesungen() -> &'static std::sync::Mutex<std::collections::HashSet<(String, i64)>> {
+    static L: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<(String, i64)>>> =
+        std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Gibt den Platz einer Neuauflösung frei, wenn ihr Job endet (auch bei Abbruch).
+struct AufloesenPlatz((String, i64));
+
+impl Drop for AufloesenPlatz {
+    fn drop(&mut self) {
+        if let Ok(mut l) = laufende_aufloesungen().lock() {
+            l.remove(&self.0);
+        }
+    }
+}
+
+/// Startet [`neu_aufloesen`] als eigenen Job, wenn für die Kopplung keiner läuft; höchstens
+/// [`AUFLOESEN_MAX`]. Gefunden und signiert bestätigt, meldet er sich gleich dort; antwortet eine
+/// Adresse ungültig, steht ihr Grund an der Kopplung. Den Fehlversuch hat der Meldelauf schon
+/// vermerkt.
+fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: KopplungZeile) {
+    let schluessel = (identitaet.kennung.clone(), kopplung.id);
+    let frei = laufende_aufloesungen()
+        .lock()
+        .map(|mut l| l.insert(schluessel.clone()))
+        .unwrap_or(false);
+    if !frei {
+        return;
+    }
+    let platz = AufloesenPlatz(schluessel);
+    let pool = pool.clone();
+    tokio::spawn(async move {
+        let _platz = platz;
+        match tokio::time::timeout(AUFLOESEN_MAX, neu_aufloesen(&pool, &identitaet, &kopplung))
+            .await
+        {
+            Ok(Ok(Ok(neu))) => {
+                if let Err(e) = Box::pin(melden_einmal_mit(&pool, &neu, false)).await {
+                    tracing::warn!(kopplung = kopplung.id, fehler = %e, "Meldung nach Neuauflösen gescheitert");
+                }
+            }
+            Ok(Ok(Err(Some(probe)))) => {
+                if let Ok(mut conn) = pool.acquire().await {
+                    let _ =
+                        repo::save_letzter_fehler(&mut conn, kopplung.id, &probe.to_string()).await;
+                }
+            }
+            Ok(Ok(Err(None))) => {}
+            Ok(Err(e)) => {
+                tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neuauflösen gescheitert");
+            }
+            Err(_) => {
+                tracing::info!(kopplung = kopplung.id, "Neuauflösen nach Frist beendet");
+            }
+        }
+    });
+}
+
 async fn send_signed_einmal<A: Serialize, T: DeserializeOwned>(
     identitaet: &Identitaet,
     kopplung: &KopplungZeile,
@@ -895,20 +959,14 @@ async fn melden_einmal_mit(
         Ok(a) => a,
         Err(f) => {
             // Direktkopplung nicht erreichbar: die Gegenstelle im LAN unter ihrer Kennung suchen
-            // (LLH-1497, Spec `instanz-entdeckung`). Gefunden und signiert bestätigt, gleich dort
-            // melden; das Neuauflösen findet die dann gespeicherte Adresse nicht noch einmal.
-            let f = if aufloesen
+            // (LLH-1497, Spec `instanz-entdeckung`), in einem eigenen Job, damit der Meldelauf die
+            // übrigen Kopplungen nicht warten lässt (LLH-2181).
+            if aufloesen
                 && matches!(f, SendError::Netz(_))
                 && kopplung.art() == super::InstanzKopplungArt::VorOrt
             {
-                match neu_aufloesen(pool, &identitaet, kopplung).await? {
-                    Ok(neu) => return Box::pin(melden_einmal_mit(pool, &neu, false)).await,
-                    Err(Some(probe)) => probe,
-                    Err(None) => f,
-                }
-            } else {
-                f
-            };
+                start_aufloesen(pool, identitaet.clone(), kopplung.clone());
+            }
             let abstand = next_abstand(abstand_s(), kopplung.fehlversuche as u32 + 1);
             let naechste = add_sekunden(&jetzt, abstand as i64).unwrap_or(jetzt);
             tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
