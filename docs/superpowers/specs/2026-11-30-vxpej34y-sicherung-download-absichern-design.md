@@ -82,13 +82,40 @@ Link von einer fremden Seite auslösen (Lax-Cookie bei Top-Level-Navigation). Se
   nach `scripts/check-typ-codegen.sh` mitcommitten.
 
 **ADR** (`docs/architektur/entscheidungen/ADR-<nächste>-…md`, `status: akzeptiert`):
-Instanzweite Admin-Routen. Regeln: eine `AdminUser`-Route, die Daten oder Einstellungen aller
-Orgs berührt, sagt, was sie bei mehr als einer Org tut (ablehnen oder einschränken), und steht
-in der Liste im Kontext; die Sicherung gibt ab zwei Orgs keinen Klartext über HTTP aus; eine
-GET-Route mit Wirkung prüft die Herkunft (`SameOriginRequest`). Kontext nennt die Bestandsaufnahme
-der heute instanzweiten Routen. Prüfung per `verlange` auf `SameOriginRequest` und die
-Org-Zahl-Prüfung in `src/routes/backup.rs`. `gilt_fuer`: `src/routes/backup.rs`,
-`src/extract.rs`, `src/auth/session.rs`.
+Instanzweite Admin-Routen.
+
+Bestandsaufnahme 30.11.2026 (rund 150 `AdminUser`-Handler gelesen): **19 Routen** wirken
+instanzweit, keine prüft die Org-Zahl. Alle übrigen schneiden auf `admin.org_id`.
+
+- Sicherung: `GET /api/backup`.
+- Server: `GET /api/system/storage` (Datenträger).
+- Anmeldewege: `PUT /api/auth/providers/{id}` (`auth_provider` ohne `org_id`).
+- Karten, 16 Routen unter `/api/map/online-sources…` und `/api/map/offline-maps…`: globale
+  Tabellen `karte_online_quelle`, `karte_offline_karte`, `karte_auto_aktualisierung`, Dateien in
+  `karten_dir`, karten-service des Betreibers.
+
+Regeln:
+
+- MUST: Eine neue `AdminUser`-Route, die Daten oder Einstellungen aller Orgs berührt, legt fest,
+  was sie bei mehr als einer Org tut (ablehnen oder einschränken), und kommt in die Liste der
+  ADR-Herleitung bzw. eine Folge-ADR.
+- MUST: `GET /api/backup` gibt ab zwei Orgs keinen Klartext aus.
+- MUST: Eine GET-Route mit Wirkung (Kopie, Spur, Bauplatz) zieht `SameOriginRequest`, bis
+  LLH-2190 eine allgemeine Schicht bringt.
+- SHOULD: Bestandsrouten bekommen ihre Mehr-Org-Regel mit der Betreiberrolle (Folgeaufgabe);
+  bis dahin gilt: Eine Instanz mit mehreren Orgs ist ohne Betreiberrolle nicht vorgesehen.
+
+Die Bestandsrouten außer der Sicherung werden **hier nicht** umgebaut: Eine Regel, die sie
+sofort bricht, wäre ein rot geborenes Gate (Wurzel-`AGENTS.md`, Qualitäts-Gates). Prüfung per
+`verlange` auf `SameOriginRequest` und die Org-Zahl-Prüfung in `src/routes/backup.rs`.
+`gilt_fuer`: `src/routes/backup.rs`, `src/routes/system.rs`, `src/routes/karte.rs`,
+`src/routes/auth.rs`, `src/extract.rs`.
+
+**Grenzfälle der Bestandsaufnahme, nicht Teil dieses Tasks** (als Aufgaben aufs Board):
+Org-Routen vergeben die instanzweite `system_rolle=admin` ohne Mehr-Org-Prüfung
+(`routes/benutzer.rs`); `GET /api/map/online-sources` zeigt Upstream-URLs samt API-Key jeder
+Führungskraft; `GET /api/auth/providers/admin` und `…/auto-update` lesen instanzweite Daten mit
+`darf_admin_bereich`.
 
 **Doku:** `docs/betrieb/backup-restore.md` Variante A: verschlüsselt ab zweiter Org, Herkunft,
 Admin-Spur; der nie gebaute „Backup herunterladen“-Link fliegt raus.
