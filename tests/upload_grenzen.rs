@@ -274,3 +274,162 @@ async fn gedrosselter_upload_ueber_dem_mindestdurchsatz_geht_durch() {
     let (status, text) = status_und_text(antwort).await;
     assert_eq!(status, StatusCode::CREATED, "{text}");
 }
+
+// ---------- Plätze je Konto (DATEI-07) ----------
+
+/// Ein Body, der den Kopf des Datei-Felds liefert und dann offen bleibt, solange der Sender
+/// lebt; sobald der Handler den Kopf liest, meldet er das über `liest` (Muster
+/// `tests/transfer_grenzen.rs`).
+fn haengend(
+    liest: tokio::sync::mpsc::UnboundedSender<()>,
+) -> (tokio::sync::mpsc::Sender<axum::body::Bytes>, Body) {
+    let (tx, rx) = tokio::sync::mpsc::channel::<axum::body::Bytes>(1);
+    let kopf = axum::body::Bytes::from(format!(
+        "--{GRENZE}\r\nContent-Disposition: form-data; name=\"datei\"; \
+         filename=\"foto.jpg\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    ));
+    let strom = futures::StreamExt::chain(
+        futures::stream::once(async move {
+            let _ = liest.send(());
+            Ok::<_, std::io::Error>(kopf)
+        }),
+        futures::stream::unfold(
+            rx,
+            |mut rx| async move { rx.recv().await.map(|b| (Ok(b), rx)) },
+        ),
+    );
+    (tx, Body::from_stream(strom))
+}
+
+const KONTO_VOLL: &str = "Du lädst bereits zwei Dateien hoch – bitte warten, bis eine fertig ist.";
+
+/// Akzeptanz DATEI-07: fünf parallele langsame Uploads einer Person sperren die Uploads
+/// anderer nicht. Zwei halten ihren Platz, drei bekommen sofort 429; ein anderes Konto lädt
+/// währenddessen hoch.
+#[tokio::test]
+async fn fuenf_langsame_uploads_eines_kontos_sperren_andere_nicht() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let zweite = common::benutzer_anlegen(&app, &admin, "zweite", "keine").await;
+    common::rolle_setzen(&app, &admin, einsatz, zweite, "mitarbeit").await;
+    let langsam = login_cookie(&app, "zweite", "zweitepw1").await;
+    let uri = format!("/api/incidents/{einsatz}/attachments");
+
+    let (liest_tx, mut liest) = tokio::sync::mpsc::unbounded_channel();
+    let mut halten = Vec::new();
+    let mut laufend = Vec::new();
+    for _ in 0..5 {
+        let (tx, body) = haengend(liest_tx.clone());
+        halten.push(tx);
+        laufend.push(tokio::spawn(
+            app.clone().oneshot(post(&uri, &langsam, body)),
+        ));
+    }
+    // Zwei Uploads erreichen ihren Handler und halten ihren Platz.
+    for _ in 0..2 {
+        tokio::time::timeout(std::time::Duration::from_secs(10), liest.recv())
+            .await
+            .expect("zwei Uploads erreichen ihren Handler")
+            .unwrap();
+    }
+    // Die drei übrigen enden sofort mit 429.
+    let mut abgewiesen = 0;
+    let frist = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while abgewiesen < 3 {
+        assert!(
+            tokio::time::Instant::now() < frist,
+            "drei Uploads bekommen 429"
+        );
+        let mut i = 0;
+        while i < laufend.len() {
+            if laufend[i].is_finished() {
+                let antwort = laufend.remove(i).await.unwrap().unwrap();
+                assert_eq!(
+                    antwort
+                        .headers()
+                        .get(header::RETRY_AFTER)
+                        .map(|v| v.to_str().unwrap().to_string()),
+                    Some("5".into())
+                );
+                let (status, text) = status_und_text(antwort).await;
+                assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{text}");
+                assert!(text.contains(KONTO_VOLL), "{text}");
+                abgewiesen += 1;
+            } else {
+                i += 1;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(laufend.len(), 2, "zwei Uploads hängen weiter im Lesen");
+
+    // Ein anderes Konto lädt währenddessen hoch.
+    let (status, text) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+    assert_eq!(status, StatusCode::CREATED, "{text}");
+
+    for aufgabe in laufend {
+        aufgabe.abort();
+    }
+    drop(halten);
+}
+
+/// Ein abgebrochener Upload gibt den Platz seines Kontos zurück; sonst wäre das Konto nach
+/// zwei Abbrüchen dauerhaft gesperrt.
+#[tokio::test]
+async fn abgebrochene_uploads_geben_den_kontoplatz_zurueck() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/attachments");
+
+    let (liest_tx, mut liest) = tokio::sync::mpsc::unbounded_channel();
+    let mut halten = Vec::new();
+    let mut laufend = Vec::new();
+    for _ in 0..2 {
+        let (tx, body) = haengend(liest_tx.clone());
+        halten.push(tx);
+        laufend.push(tokio::spawn(app.clone().oneshot(post(&uri, &admin, body))));
+    }
+    for _ in 0..2 {
+        tokio::time::timeout(std::time::Duration::from_secs(10), liest.recv())
+            .await
+            .expect("beide Uploads erreichen ihren Handler")
+            .unwrap();
+    }
+    let (status, text) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{text}");
+
+    for aufgabe in laufend {
+        aufgabe.abort();
+    }
+    drop(halten);
+    let frist = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let (status, text) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+        if status == StatusCode::CREATED {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < frist,
+            "nach dem Abbruch ist der Kontoplatz wieder frei: {status} {text}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn upload_ohne_sitzung_ist_401() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (status, text) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        "",
+        "foto.jpg",
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{text}");
+}

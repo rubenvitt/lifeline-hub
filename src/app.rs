@@ -148,14 +148,22 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         crate::transfer::DURCHSATZ_FENSTER,
         crate::transfer::MINDEST_BYTES_JE_FENSTER,
     ));
-    let upload_grenze = axum::middleware::from_fn_with_state(
-        crate::transfer::UploadGrenze::neu(
-            crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
-            fenster,
-            mindest_bytes,
-        ),
-        crate::transfer::upload_grenze,
-    );
+    // Außen die Konto-Schicht (Konto, Plätze je Konto, LLH-2188), innen der gemeinsame Platz und
+    // der Mindestdurchsatz. Ein Stapel unter einem Namen: `tests/zulassung_guard.rs` sucht
+    // `upload_grenze` an jeder großen Upload-Route.
+    let upload_grenze = tower::ServiceBuilder::new()
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadWaechter::neu(state.clone()),
+            crate::transfer::upload_konto,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadGrenze::neu(
+                crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
+                fenster,
+                mindest_bytes,
+            ),
+            crate::transfer::upload_grenze,
+        ));
     let download_grenze = || {
         axum::middleware::from_fn_with_state(
             crate::transfer::DownloadGrenze::default(),

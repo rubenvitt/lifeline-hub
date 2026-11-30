@@ -29,6 +29,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use http_body::{Body as HttpBody, Frame, SizeHint};
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,6 +55,12 @@ pub const ARCHIV_BLOCK_BODY_MAX: usize = 256 * 1024 * 1024 + 128 * 1024;
 /// Datei im Speicher (Multipart-Puffer, Prüfung, sqlx- und SQLite-Kopie beim Binden), bei vier
 /// Plätzen also höchstens rund 400 MiB.
 pub const MAX_GLEICHZEITIGE_UPLOADS: usize = 4;
+
+/// Plätze eines Kontos in der Upload-Grenze (LLH-2188, DATEI-07): ein Konto mit zwei laufenden
+/// Uploads belegt keinen weiteren gemeinsamen Platz, langsame Uploads einer Person sperren so
+/// nicht die Uploads aller anderen. Zwei statt einem, damit ein zweiter Tab oder die
+/// Offline-Nachsendung neben einer Erfassung durchgeht.
+pub const MAX_UPLOADS_JE_KONTO: usize = 2;
 
 /// Plätze je Download-Route. Ein Platz hält einen ganzen BLOB (bis 25 MiB) im Speicher, bis der
 /// Client ihn abgenommen hat.
@@ -81,6 +88,9 @@ const RETRY_AFTER_SEKUNDEN: u32 = 5;
 /// sind.
 const UPLOADS_AUSGELASTET: &str =
     "Gerade laufen zu viele Uploads — bitte in einigen Sekunden erneut versuchen.";
+
+/// Meldung zum 429, wenn das Konto seine Upload-Plätze schon belegt.
+const KONTO_VOLL: &str = "Du lädst bereits zwei Dateien hoch – bitte warten, bis eine fertig ist.";
 
 /// Meldung zum 408 unter dem Mindestdurchsatz.
 const UPLOAD_ZU_LANGSAM: &str =
@@ -113,6 +123,96 @@ impl Default for UploadGrenze {
             MINDEST_BYTES_JE_FENSTER,
         )
     }
+}
+
+/// Zustand der Konto-Schicht vor der Upload-Grenze (LLH-2188): die `AppState`, um das Konto zu
+/// bestimmen, und die belegten Plätze je Konto. `Clone` teilt die Zähler.
+#[derive(Clone)]
+pub struct UploadWaechter {
+    app: crate::app::AppState,
+    je_konto: Arc<Mutex<HashMap<i64, usize>>>,
+    max_je_konto: usize,
+}
+
+impl UploadWaechter {
+    pub fn neu(app: crate::app::AppState) -> Self {
+        Self {
+            app,
+            je_konto: Arc::default(),
+            max_je_konto: MAX_UPLOADS_JE_KONTO,
+        }
+    }
+
+    /// Belegt einen Platz des Kontos ohne zu warten; `None`, wenn alle belegt sind.
+    fn platz_holen(&self, konto: i64) -> Option<KontoPlatz> {
+        let mut belegt = self.je_konto.lock().unwrap_or_else(|e| e.into_inner());
+        let zahl = belegt.entry(konto).or_insert(0);
+        if *zahl >= self.max_je_konto {
+            return None;
+        }
+        *zahl += 1;
+        Some(KontoPlatz {
+            je_konto: self.je_konto.clone(),
+            konto,
+        })
+    }
+}
+
+/// Ein belegter Platz eines Kontos; `Drop` gibt ihn zurück, auch wenn die Anfrage abbricht,
+/// und entfernt das Konto bei null, damit die Tabelle nicht wächst.
+struct KontoPlatz {
+    je_konto: Arc<Mutex<HashMap<i64, usize>>>,
+    konto: i64,
+}
+
+impl Drop for KontoPlatz {
+    fn drop(&mut self) {
+        let mut belegt = self.je_konto.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(zahl) = belegt.get_mut(&self.konto) {
+            *zahl = zahl.saturating_sub(1);
+            if *zahl == 0 {
+                belegt.remove(&self.konto);
+            }
+        }
+    }
+}
+
+/// Konto-Schicht der Upload-Routen (LLH-2188), außen vor [`upload_grenze`]: bestimmt das Konto
+/// über denselben Extractor wie die Handler (ohne Sitzung dessen 401, ohne einen Platz zu
+/// belegen) und belegt einen der [`MAX_UPLOADS_JE_KONTO`] Plätze des Kontos, sonst sofort 429
+/// mit `Retry-After`. Erst danach kommt der gemeinsame Platz, damit ein Konto am Limit keinen
+/// gemeinsamen Platz belegt. Der Platz lebt bis zur Antwort.
+pub async fn upload_konto(
+    State(waechter): State<UploadWaechter>,
+    req: Request,
+    next: Next,
+) -> Response {
+    use axum::extract::FromRequestParts;
+    let (mut parts, body) = req.into_parts();
+    let benutzer = match crate::auth::session::CurrentUser::from_request_parts(
+        &mut parts,
+        &waechter.app,
+    )
+    .await
+    {
+        Ok(crate::auth::session::CurrentUser(b)) => b,
+        Err(fehler) => return fehler.into_response(),
+    };
+    let Some(platz) = waechter.platz_holen(benutzer.id) else {
+        tracing::info!(
+            benutzer_id = benutzer.id,
+            "Upload abgewiesen: das Konto lädt schon {} Dateien hoch (429)",
+            waechter.max_je_konto
+        );
+        let mut antwort = AppError::TooManyRequests(KONTO_VOLL.to_string()).into_response();
+        antwort
+            .headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(RETRY_AFTER_SEKUNDEN));
+        return antwort;
+    };
+    let antwort = next.run(Request::from_parts(parts, body)).await;
+    drop(platz);
+    antwort
 }
 
 /// Middleware der Upload-Routen: holt einen Platz ohne zu warten und versieht den Request-Body
