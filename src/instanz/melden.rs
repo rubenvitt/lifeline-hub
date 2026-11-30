@@ -1414,35 +1414,40 @@ pub async fn run_durchlauf(pool: &SqlitePool) -> Result<(), AppError> {
 
 /// Wie [`run_durchlauf`] mit der Meldung je Kopplung als Parameter (Tests). Jede Kopplung meldet
 /// sich in einem eigenen Task (LLH-2184, `src/AGENTS.md`, Instanzkopplung): Ein Fehler oder eine
-/// Panik wird ihr Fehlversuch mit Abstand, die übrigen melden sich weiter. Der Meldeversuch einer
-/// gelungenen Meldung bleibt in deren Transaktion (LLH-1674); geschrieben wird hier nur nach dem
-/// Zurückrollen.
+/// Panik wird ihr Fehlversuch mit Abstand, die übrigen melden sich weiter; den ersten Fehler gibt
+/// der Lauf danach zurück. Der Meldeversuch einer gelungenen Meldung bleibt in deren Transaktion
+/// (LLH-1674); geschrieben wird hier nur nach dem Zurückrollen. Gerät eine Meldung erst nach ihrem
+/// Commit in Panik (Folgen, Live), zählt sie trotzdem als Fehlversuch: ein Abstand zu viel, kein
+/// Verlust.
 async fn run_durchlauf_mit<F, Fut>(pool: &SqlitePool, melde: F) -> Result<(), AppError>
 where
     F: Fn(SqlitePool, KopplungZeile) -> Fut,
     Fut: std::future::Future<Output = Result<(), AppError>> + Send + 'static,
 {
     let jetzt = crate::zeit::jetzt();
+    let mut erster: Option<AppError> = None;
     for k in repo::list_faellige_meldungen(pool, &jetzt).await? {
-        let fehler = match tokio::spawn(melde(pool.clone(), k.clone())).await {
+        let (fehler, f) = match tokio::spawn(melde(pool.clone(), k.clone())).await {
             Ok(Ok(())) => continue,
             Ok(Err(e)) => {
                 tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Meldung gescheitert");
-                e.to_string()
+                (e.to_string(), e)
             }
             Err(j) => {
                 tracing::error!(kopplung = k.id, error = %j, "Instanzkopplung: Meldung in Panik");
-                MELDUNG_ABGEBROCHEN.to_string()
+                let text = MELDUNG_ABGEBROCHEN.to_string();
+                (text.clone(), AppError::Internal(text))
             }
         };
         if let Err(e) = save_fehlschlag(pool, &k, &fehler).await {
             tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Fehlversuch nicht gespeichert");
         }
+        erster.get_or_insert(f);
     }
     if let Some(grenze) = crate::zeit::plus_minuten(&jetzt, -ANGEBAHNT_MINUTEN) {
         repo::discard_angebahnte(pool, &grenze).await?;
     }
-    Ok(())
+    erster.map_or(Ok(()), Err)
 }
 
 /// Startet den Hintergrund-Task: alle fünf Sekunden ein [`run_durchlauf`] in einem eigenen Task,
@@ -2625,7 +2630,7 @@ mod tests {
         let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let g = gemeldet.clone();
         let jetzt = crate::zeit::jetzt();
-        run_durchlauf_mit(&pool, move |_pool, k| {
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
             let g = g.clone();
             async move {
                 if k.id == 1 {
@@ -2635,8 +2640,11 @@ mod tests {
                 Ok(())
             }
         })
-        .await
-        .unwrap();
+        .await;
+        assert!(
+            r.is_err(),
+            "der Lauf meldet den Fehler nach allen Kopplungen (LLH-1674)"
+        );
         assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
         let (fehler, versuche, naechste) = fehlversuch(&pool, 1).await;
         assert!(fehler.is_some_and(|f| f.contains("kaputt")));
@@ -2652,7 +2660,7 @@ mod tests {
         let pool = zwei_meldende().await;
         let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let g = gemeldet.clone();
-        run_durchlauf_mit(&pool, move |_pool, k| {
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
             let g = g.clone();
             async move {
                 assert_ne!(k.id, 1, "Attrappe: Panik in Kopplung 1");
@@ -2660,8 +2668,8 @@ mod tests {
                 Ok(())
             }
         })
-        .await
-        .unwrap();
+        .await;
+        assert!(r.is_err(), "auch eine Panik meldet der Lauf am Ende");
         assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
         let (fehler, versuche, _) = fehlversuch(&pool, 1).await;
         assert_eq!(fehler.as_deref(), Some(MELDUNG_ABGEBROCHEN));
