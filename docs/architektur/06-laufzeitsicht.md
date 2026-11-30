@@ -804,7 +804,7 @@ sequenceDiagram
   Führung und sobald sein Zugang den Einsatz nicht mehr freigegeben hat oder widerrufen bzw.
   abgelaufen ist als abgelaufen (beim Lesen bestimmt) und lässt sich dann nicht mehr übernehmen.
   Gelöscht wird er 7 Tage nach der Erledigung, ein offener 7 Tage nach dem Eingang.
-- Deckel je Zugang (LLH-2180, [ADR-0116](entscheidungen/ADR-0116-meldungsvorschlaege-eines-maschinenzugangs-sind-je-zugang-gedeckelt-und-verfallen-mit-seiner-freigabe.md)):
+- Deckel je Zugang (LLH-2180, [ADR-0118](entscheidungen/ADR-0118-meldungsvorschlaege-eines-maschinenzugangs-sind-je-zugang-gedeckelt-und-verfallen-mit-seiner-freigabe.md)):
   200 offene am Einsatz und 1 000 neue in 24 Stunden, darüber 429 mit `Retry-After` 300 bzw.
   3600; eine Wiederholung bleibt 200. Neue Vorschläge melden `meldung_vorschlag` je Einsatz
   höchstens einmal sofort und einmal am Ende von 5 Sekunden (`LiveHub::publiziere_meldung_vorschlag`).

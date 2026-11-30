@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0118
 titel: Meldungsvorschläge eines Maschinenzugangs sind je Zugang gedeckelt und verfallen mit seiner Freigabe
 status: akzeptiert
 datum: 2026-11-30
@@ -11,7 +11,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-r6jk3jwn-meldungsvorschlaege-deckeln-design.md
 ---
 
-# ADR-0116: Meldungsvorschläge eines Maschinenzugangs sind je Zugang gedeckelt und verfallen mit seiner Freigabe
+# ADR-0118: Meldungsvorschläge eines Maschinenzugangs sind je Zugang gedeckelt und verfallen mit seiner Freigabe
 
 ## Regeln
 
