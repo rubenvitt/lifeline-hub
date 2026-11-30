@@ -9,6 +9,9 @@ gilt_fuer:
   - src/static_files.rs
   - src/routes/support.rs
   - frontend/index.html
+  - frontend/vite.config.ts
+  - frontend/src/vorlauf/**
+  - frontend/scripts/vorlauf-einsetzen.mjs
 herleitung:
   - docs/superpowers/specs/2026-11-30-mgys1p4b-schutzkoepfe-design.md
 ---
@@ -17,17 +20,15 @@ herleitung:
 
 ## Regeln
 
-- MUST: Jede Antwort trägt `Content-Security-Policy` mit `frame-ancestors 'none'` und
-  `Referrer-Policy: strict-origin-when-cross-origin` (äußerste Schichten in `app.rs`,
-  `if_not_present`). Eine Route mit eigener CSP nimmt `frame-ancestors 'none'` darin auf.
-- MUST: Jede Antwort unter `/api/` ohne eigenes `Cache-Control` trägt `no-store`; die Schicht
-  liegt außerhalb der Antwortkompression.
-- MUST: Das eingebettete Frontend trägt die scharfe Mindest-CSP `FRONTEND_CSP` und die volle
-  App-CSP `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`
-  (`src/schutzkoepfe.rs`), bis eine eigene Entscheidung sie scharf schaltet.
-- MUST: `Strict-Transport-Security` nur mit `--hsts` unter `--tls`, nie an ein Zertifikat
-  gekoppelt.
-- MUST NOT: `frontend/index.html` enthält ein Inline-Skript.
+Die Regeln stehen in `src/AGENTS.md`, „Backend — Schutzköpfe“, und `frontend/AGENTS.md`,
+„Frontend — Browserspeicher“ (Inline-Skript); hier nur die Entscheidung:
+
+- MUST: Rahmenschutz und Referrer-Policy an jeder Antwort, `no-store` unter `/api/` ohne eigenen
+  Kopf (`src/AGENTS.md`, „Schutzköpfe“).
+- MUST: Die volle App-CSP gilt nur als Report-Only, bis eine neue ADR sie scharf schaltet.
+- MUST: HSTS nur mit `--hsts` unter `--tls`, nie an ein Zertifikat gekoppelt.
+- MUST: Kein Inline-Skript in `frontend/index.html`; das Vorlauf-Skript liegt gehasht unter
+  `assets/` (`frontend/AGENTS.md`).
 
 ## Prüfung
 
@@ -38,6 +39,7 @@ verlange "REFERRER_POLICY: &str = \"strict-origin-when-cross-origin\"" 'src/schu
 verlange "ANHANG_CSP: &str = .*frame-ancestors 'none'" 'src/routes/support.rs'
 verlange 'schutzkoepfe::api_no_store' 'src/app.rs'
 verlange 'CONTENT_SECURITY_POLICY_REPORT_ONLY' 'src/static_files.rs'
+verlange 'assets/vorlauf-' 'frontend/scripts/vorlauf-einsetzen.mjs'
 ```
 
 ## Kontext

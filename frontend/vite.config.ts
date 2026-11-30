@@ -8,6 +8,7 @@ import { defineConfig, loadEnv, searchForWorkspaceRoot, type Plugin } from 'vite
 import react from '@vitejs/plugin-react';
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 import { zerlegeChangelog } from './scripts/changelog-zerlegen.mjs';
+import { vorlaufAssetPfad, vorlaufEinsetzen } from './scripts/vorlauf-einsetzen.mjs';
 
 const frontendVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -106,8 +107,7 @@ const VORLAUF_DEV_PFAD = '/assets/vorlauf.js';
 const vorlaufSkript = (): Plugin => {
   let istBuild = false;
   const inhalt = () => readFileSync(VORLAUF_QUELLE, 'utf8');
-  const buildDatei = () =>
-    `assets/vorlauf-${createHash('sha256').update(inhalt()).digest('hex').slice(0, 8)}.js`;
+  const buildDatei = () => vorlaufAssetPfad(createHash('sha256').update(inhalt()).digest('hex'));
   return {
     name: 'lifeline-vorlauf-skript',
     configResolved(config) {
@@ -122,9 +122,11 @@ const vorlaufSkript = (): Plugin => {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: buildDatei(), source: inhalt() });
     },
-    transformIndexHtml() {
-      const src = istBuild ? `/${buildDatei()}` : VORLAUF_DEV_PFAD;
-      return [{ tag: 'script', attrs: { src }, injectTo: 'head' }];
+    transformIndexHtml: {
+      // `pre`: vor Vites eigenen Einfügungen, damit das Skript vor Stylesheets und Modul-Einstieg
+      // steht (direkt hinter `</title>`).
+      order: 'pre',
+      handler: (html) => vorlaufEinsetzen(html, istBuild ? `/${buildDatei()}` : VORLAUF_DEV_PFAD),
     },
   };
 };
