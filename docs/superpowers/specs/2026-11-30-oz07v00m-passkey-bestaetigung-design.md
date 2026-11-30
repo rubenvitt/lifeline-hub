@@ -52,7 +52,9 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
 1. Bestätigung als **Fenster von zehn Minuten an der Sitzung**. Eine frische interaktive
    Anmeldung zählt als Bestätigung; sonst bestätigt man sich mit Passwort (plus Code bei aktivem
    zweiten Faktor), mit einem vorhandenen Passkey oder über SSO. App-Code- und Gerätesitzungen
-   gelten nie als bestätigt.
+   gelten bei ihrer Entstehung nie als bestätigt; bestätigen kann man sie danach wie jede andere
+   Sitzung (Gerätekonten haben kein Profil, in der macOS-Hülle sperrt `huelleSperrtPasskey()`
+   das Anlegen schon heute).
 2. **SSO-only-Konten** bestätigen sich durch eine Neuanmeldung beim IdP mit erzwungener Eingabe;
    der Server prüft `auth_time` im ID-Token.
 3. **Eigene Passkeys entfernen** geht ohne Bestätigung.
@@ -103,7 +105,11 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
   Fehlversuchssperre). Erfolg: `bestaetigen` der aktuellen Sitzung, 204. Falsches Passwort oder
   falscher Code: 422 und `auth_audit` `bestaetigung_abgewiesen`. Fehlt der Code bei aktivem
   Faktor: 422 mit `grund: "code_noetig"`. SSO-only- und „kein lokales“-Konten: 422.
-  Abgeschalteter Passwort-Provider: 403 wie beim Passwortwechsel.
+  Abgeschalteter Passwort-Provider: 403 wie beim Passwortwechsel. **Unter Passkey-Pflicht**
+  (ADR-0016) ruft die Route nach der Passwortprüfung `check_passkey_pflicht` wie der Login
+  (403 „Admins melden sich hier per Passkey an.“): Passwort-Hash und TOTP-Geheimnis dieser
+  Admins liegen auf einem ELW, sie bestätigen sich nur per Passkey oder SSO. `methods` nennt
+  `password` für sie nicht (meine Wahl, folgt aus dem Anti-Ziel).
 - **Passkeyweg** `POST /api/auth/confirm/passkey/start` und `…/finish`: eine
   benutzergebundene Assertion über die eigenen Passkeys (`start_passkey_authentication`).
   Der Zustand liegt als neue Variante `CeremonyZustand::Bestaetigung` im Zeremonie-Speicher,
