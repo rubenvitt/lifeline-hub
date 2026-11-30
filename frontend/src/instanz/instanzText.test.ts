@@ -330,6 +330,7 @@ describe('Direktkopplung vor Ort (LLH-1497)', () => {
       protokoll: 3,
       adressen: ['https://10.0.0.2:8443', 'https://[2001:db8::5]:8443'],
       gekoppelt: false,
+      mehrfach: false,
     };
     expect(gefundenZeile(g)).toBe('AB12 · https://10.0.0.2:8443 · Protokoll 3');
     expect(gefundenZeile({ ...g, adressen: [], gekoppelt: true })).toBe(

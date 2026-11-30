@@ -66,6 +66,13 @@ pub struct InstanzGefunden {
     pub adressen: Vec<String>,
     /// Mit dieser Instanz besteht schon eine Kopplung.
     pub gekoppelt: bool,
+    /// Dieselbe Kennung mit demselben Fingerabdruck kam auch aus einer anderen Quelle: eine davon
+    /// kann gefälscht sein (LLH-2181, INST-03). Die Adresse vor dem Übernehmen prüfen.
+    pub mehrfach: bool,
+    /// Woher die Ankündigung kam (mDNS-Dienstname und Host); nur zum Trennen, nicht auf dem Wire.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub quelle: String,
 }
 
 /// Warum die Entdeckung nicht startet.
@@ -172,10 +179,12 @@ pub async fn is_an(pool: &SqlitePool) -> Result<bool, AppError> {
     )
 }
 
-/// Führt Ankündigungen zusammen (LLH-1497, Review): gleiche Kennung UND gleicher Fingerabdruck
-/// ergeben einen Eintrag mit allen Adressen; eine Ankündigung mit fremdem Fingerabdruck unter
-/// derselben Kennung bleibt ein eigener Eintrag und verdrängt die echte nicht. Ohne die eigene
-/// Instanz, mit Obergrenzen.
+/// Führt Ankündigungen zusammen (LLH-1497, Review): gleiche Kennung, gleicher Fingerabdruck UND
+/// gleiche Quelle ergeben einen Eintrag mit allen Adressen. Eine Ankündigung mit fremdem
+/// Fingerabdruck unter derselben Kennung bleibt ein eigener Eintrag und verdrängt die echte nicht;
+/// eine mit gleichem Fingerabdruck aus anderer Quelle auch, und beide tragen dann `mehrfach`
+/// (LLH-2181: Kennung und Fingerabdruck stehen offen in der Ankündigung). Ohne die eigene Instanz,
+/// mit Obergrenzen.
 pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
     let mut aus: Vec<InstanzGefunden> = Vec::new();
     for mut g in roh {
@@ -187,9 +196,9 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
             continue;
         }
         g.name = g.name.chars().take(TEXT_MAX).collect();
-        let gleich = aus
-            .iter()
-            .position(|a| a.kennung == g.kennung && a.fingerabdruck == g.fingerabdruck);
+        let gleich = aus.iter().position(|a| {
+            a.kennung == g.kennung && a.fingerabdruck == g.fingerabdruck && a.quelle == g.quelle
+        });
         match gleich {
             Some(i) => {
                 for adresse in g.adressen {
@@ -202,9 +211,18 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
             None => {}
         }
     }
+    let schluessel: Vec<(String, String)> = aus
+        .iter()
+        .map(|a| (a.kennung.clone(), a.fingerabdruck.clone()))
+        .collect();
     for a in &mut aus {
         a.adressen.sort();
         a.adressen.truncate(ADRESSEN_MAX);
+        a.mehrfach = schluessel
+            .iter()
+            .filter(|(k, f)| *k == a.kennung && *f == a.fingerabdruck)
+            .count()
+            > 1;
     }
     aus.sort_by(|a, b| a.name.cmp(&b.name).then(a.kennung.cmp(&b.kennung)));
     aus
@@ -312,6 +330,8 @@ impl Sucher for MdnsSucher {
                         protokoll: wert("pv").and_then(|p| p.parse().ok()).unwrap_or(0),
                         adressen: adressen(&ips, s.get_port()),
                         gekoppelt: false,
+                        mehrfach: false,
+                        quelle: format!("{}|{}", s.get_fullname(), s.get_hostname()),
                     });
                 }
                 Ok(_) => {}
@@ -427,16 +447,55 @@ mod tests {
         );
     }
 
-    #[test]
-    fn zusammenfuehren_haelt_eine_faelschung_neben_der_echten_und_begrenzt() {
-        let g = |kennung: &str, fp: &str, adresse: &str| InstanzGefunden {
+    fn roh(kennung: &str, fp: &str, quelle: &str, adresse: &str) -> InstanzGefunden {
+        InstanzGefunden {
             kennung: kennung.into(),
             name: "ELW 1".into(),
             fingerabdruck: fp.into(),
             protokoll: 3,
             adressen: vec![adresse.into()],
             gekoppelt: false,
-        };
+            mehrfach: false,
+            quelle: quelle.into(),
+        }
+    }
+
+    #[test]
+    fn eine_faelschung_aus_anderer_quelle_ist_ein_eigener_eintrag() {
+        let aus = zusammenfuehren(
+            vec![
+                roh("k-1", "ECHT", "echt", "https://10.0.0.2:8443"),
+                roh("k-1", "ECHT", "falsch", "https://10.0.0.66:8443"),
+            ],
+            "ich",
+        );
+        assert_eq!(aus.len(), 2, "{aus:?}");
+        assert!(aus.iter().all(|a| a.mehrfach), "{aus:?}");
+        let adressen: Vec<&[String]> = aus.iter().map(|a| a.adressen.as_slice()).collect();
+        assert!(adressen.contains(&&["https://10.0.0.2:8443".to_string()][..]));
+        assert!(adressen.contains(&&["https://10.0.0.66:8443".to_string()][..]));
+    }
+
+    #[test]
+    fn eine_quelle_bleibt_ein_eintrag_ohne_mehrfach() {
+        let aus = zusammenfuehren(
+            vec![
+                roh("k-1", "ECHT", "echt", "https://10.0.0.2:8443"),
+                roh("k-1", "ECHT", "echt", "https://[2001:db8::5]:8443"),
+            ],
+            "ich",
+        );
+        assert_eq!(aus.len(), 1, "{aus:?}");
+        assert!(!aus[0].mehrfach);
+        assert_eq!(
+            aus[0].adressen,
+            ["https://10.0.0.2:8443", "https://[2001:db8::5]:8443"]
+        );
+    }
+
+    #[test]
+    fn zusammenfuehren_haelt_eine_faelschung_neben_der_echten_und_begrenzt() {
+        let g = |kennung: &str, fp: &str, adresse: &str| roh(kennung, fp, "q", adresse);
         let roh = vec![
             g("k-1", "ECHT", "https://10.0.0.2:8443"),
             g("k-1", "FALSCH", "https://10.0.0.66:8443"),
@@ -451,6 +510,8 @@ mod tests {
             ["https://10.0.0.2:8443", "https://10.0.1.2:8443"]
         );
         assert!(aus.iter().any(|a| a.fingerabdruck == "FALSCH"));
+        // Ein fremder Fingerabdruck ist keine Mehrfach-Ankündigung derselben Instanz.
+        assert!(aus.iter().all(|a| !a.mehrfach), "{aus:?}");
         let viele: Vec<InstanzGefunden> = (0..100)
             .map(|i| g(&format!("k-{i}"), "F", &format!("https://10.0.0.{i}:1")))
             .collect();

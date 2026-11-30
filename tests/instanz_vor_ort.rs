@@ -1564,6 +1564,8 @@ async fn gefunden(
         protokoll: lifeline_hub::instanz::PROTOKOLL,
         adressen: vec![adresse.to_string()],
         gekoppelt: false,
+        mehrfach: false,
+        quelle: ident.kennung.clone(),
     }
 }
 

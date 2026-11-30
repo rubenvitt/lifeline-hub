@@ -12878,7 +12878,8 @@
           "fingerabdruck",
           "protokoll",
           "adressen",
-          "gekoppelt"
+          "gekoppelt",
+          "mehrfach"
         ],
         "properties": {
           "adressen": {
@@ -12897,6 +12898,10 @@
           },
           "kennung": {
             "type": "string"
+          },
+          "mehrfach": {
+            "type": "boolean",
+            "description": "Dieselbe Kennung mit demselben Fingerabdruck kam auch aus einer anderen Quelle: eine davon\nkann gefälscht sein (LLH-2181, INST-03). Die Adresse vor dem Übernehmen prüfen."
           },
           "name": {
             "type": "string"

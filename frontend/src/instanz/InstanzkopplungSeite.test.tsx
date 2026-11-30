@@ -463,6 +463,7 @@ describe('InstanzkopplungSeite', () => {
             protokoll: 3,
             adressen: ['https://10.0.0.2:8443'],
             gekoppelt: false,
+            mehrfach: false,
           },
         ],
       });
