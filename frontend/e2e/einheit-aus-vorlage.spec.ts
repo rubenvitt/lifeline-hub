@@ -5,8 +5,8 @@ import { seedeVorlage, seedeVorlagenMaterial } from './vorlage-kern';
 
 /**
  * Einheit aus Vorlage bilden (LLH-1049), der ganze Weg über die Oberfläche: Dialog „Einheit
- * bilden“ mit Vorlage → Seite mit dem Baum der Vorlage → zwei Personen anhaken → bilden → das
- * Meldebild zeigt den Zug markiert, Staffel und Fahrzeuge aufgeklappt.
+ * bilden“ mit Vorlage → Seite mit dem Baum der Vorlage → zwei Personen anhaken → bilden → die
+ * Kräfteübersicht zeigt den Zug markiert und seinen Seitenblick, von dort die Staffel.
  *
  * Abweichung von der Aufgabe: das e2e-Backend läuft ohne Demo-Daten, die Vorlage sät
  * `vorlage-kern.ts` nach dem Muster des Demo-„Sanitätszug Musterstadt“.
@@ -50,21 +50,28 @@ test('Einheit aus Vorlage bilden: Dialog → Vorschau → Meldebild (LLH-1049)',
   await expect(main.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge, 2 Kräfte')).toBeVisible();
   await main.getByRole('button', { name: 'Einheit bilden' }).click();
 
-  // Das Meldebild räumt `?einheit=` nach dem Anwenden.
+  // Die Kräfteübersicht räumt `?einheit=` nach dem Anwenden und öffnet den Seitenblick des Zugs.
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/kraefteuebersicht$`));
-  const meldebild = page.getByRole('region', { name: 'Kräfteübersicht' });
-  const markiert = meldebild.locator('tr.zeile-hervorgehoben');
+  const liste = page.locator('[data-lfh="kraefte-liste"]');
+  const markiert = liste.locator('tr.zeile-hervorgehoben');
   await expect(markiert).toHaveCount(1);
   await expect(markiert).toContainText(v.zug);
-  // Staffel und Fahrzeuge stehen offen; Dirk steht in der Gruppe „Ohne Fahrzeug“ der Staffel.
-  await expect(meldebild.getByText(v.staffel, { exact: true })).toBeVisible();
-  for (const f of Object.values(v.fahrzeuge)) {
-    await expect(meldebild.getByText(f, { exact: true })).toBeVisible();
+  // Die Staffel steht als Untereinheit in der Liste.
+  await expect(liste.getByText(v.staffel, { exact: true })).toBeVisible();
+
+  const titel = page.locator('.ant-drawer-open .ant-drawer-title');
+  const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
+  await expect(titel).toContainText(v.zug);
+  await expect(blick.getByText(v.fahrzeuge.elw, { exact: true })).toBeVisible();
+  // Von dort zur Staffel: ihre RTW mit Anna auf RTW 1, Dirk „Ohne Fahrzeug“.
+  await blick.getByRole('button', { name: v.staffel }).click();
+  await expect(titel).toContainText(v.staffel);
+  for (const f of [v.fahrzeuge.rtw1, v.fahrzeuge.rtw2]) {
+    await expect(blick.getByText(f, { exact: true })).toBeVisible();
   }
-  await expect(meldebild.getByRole('row', { name: /Ohne Fahrzeug · 1 Kraft/ })).toBeVisible();
-  // Fahrzeuge und Gruppen bleiben zu: Anna (auf RTW 1) und Dirk sind nicht zu sehen.
-  await expect(meldebild.getByText(v.personen.anna, { exact: true })).toHaveCount(0);
-  await expect(meldebild.getByText(v.personen.dirk, { exact: true })).toHaveCount(0);
+  await expect(blick.getByText(v.personen.anna, { exact: true })).toBeVisible();
+  const ohneFahrzeug = blick.getByRole('region', { name: 'Ohne Fahrzeug · 1' });
+  await expect(ohneFahrzeug.getByText(v.personen.dirk, { exact: true })).toBeVisible();
 });
 
 /**

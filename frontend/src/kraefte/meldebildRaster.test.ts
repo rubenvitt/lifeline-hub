@@ -2,9 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   aufklappbareSchluessel,
   baueMeldebildRaster,
-  einheitBand,
   einheitFunkrufname,
-  einheitZeilen,
   einheitStatusAnzeige,
   fahrzeugStatus,
   fmsWort,
@@ -13,10 +11,8 @@ import {
   einheitenTreffer,
   grundWort,
   istRueckmeldungProblem,
-  keineRueckmeldungZelle,
   offeneAuftraegeJeEinheit,
   rueckmeldungDerZeile,
-  personalBand,
   OHNE_EINHEIT_SCHLUESSEL,
   type RasterEingabe,
   type RasterZeile,
@@ -333,6 +329,44 @@ describe('baueMeldebildRaster', () => {
 
 // ── Kräftebaum (LLH-1025) ───────────────────────────────────────────────────
 
+describe('Kategorie und Ausfall der Mittelzeilen (LLH-2241)', () => {
+  it('Fahrzeug: Kategorie aus dem Katalog, Ausfall bei „nicht verfügbar“', () => {
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        fahrzeuge: [fz(1, 1, 104), fz(2, 1, 106, 'gebunden')],
+      }),
+    );
+    const zeilen = alleZeilen(raster);
+    expect(zeilen.find((z) => z.key === 'ef-1')).toMatchObject({
+      kategorie: 'gebunden',
+      ausfall: false,
+    });
+    expect(zeilen.find((z) => z.key === 'ef-2')).toMatchObject({
+      kategorie: 'nicht_verfuegbar',
+      ausfall: true,
+    });
+  });
+
+  it('Person und Material: Ausfall; Einheit selbst nie', () => {
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        personal: [p(1, 1, 'nicht_verfuegbar'), p(2, 1)],
+        material: [mt(1, 1)],
+      }),
+    );
+    const zeilen = alleZeilen(raster);
+    expect(zeilen.find((z) => z.key === 'ep-1')).toMatchObject({
+      kategorie: 'nicht_verfuegbar',
+      ausfall: true,
+    });
+    expect(zeilen.find((z) => z.key === 'ep-2')?.ausfall).toBe(false);
+    expect(zeilen.find((z) => z.key === 'em-1')?.ausfall).toBe(true);
+    expect(zeilen.find((z) => z.key === 'eh-1')).toMatchObject({ kategorie: null, ausfall: false });
+  });
+});
+
 describe('Kennzeichen „nicht übernommen“ (LLH-1075, design.md D14)', () => {
   it('eine Einheit mit offener Übernahme trägt es, eine übernommene nicht', () => {
     const raster = baueMeldebildRaster(
@@ -558,14 +592,6 @@ describe('Raster als Kräftebaum', () => {
     // Material an der UHS steht nicht im Baum.
     expect(alleZeilen([zug]).some((z) => z.key === 'em-4')).toBe(false);
   });
-
-  it('die Kachel „keine Rückmeldung“ zählt auch Untereinheiten', () => {
-    const raster = baueMeldebildRaster(eingabe({ einheiten: [eh(1, null), eh(2, null, 1)] }));
-    expect(einheitZeilen(raster).map((z) => z.key)).toEqual(['eh-1', 'eh-2']);
-    expect(
-      keineRueckmeldungZelle(raster, { frist_min: 60, einheiten: [], abschnitte: [] })?.wert,
-    ).toBe(2);
-  });
 });
 
 // ── Status der Mittel ────────────────────────────────────────────────────────
@@ -653,7 +679,7 @@ const wert = (k: FahrzeugStatus) => ({
   fms_anker: k.fms_anker ?? undefined,
   sortier: k.sortier,
 });
-const [S2, S3, S4, S6, WERKSTATT] = KATALOG;
+const [S2, S3, S4, S6] = KATALOG;
 const st = {
   fahrzeuge: (k: FahrzeugStatus, seit = '2026-09-22 09:12:00'): EinheitStatus => ({
     quelle: 'fahrzeuge',
@@ -738,50 +764,6 @@ describe('Raster trägt den Einheitenstatus', () => {
     const [z] = baueMeldebildRaster(eingabe({ einheiten: [e] }));
     expect(z.status).toMatchObject({ code: 'S4' });
     expect(z.handStatus).toBe(false);
-  });
-});
-
-describe('einheitBand', () => {
-  it('zählt Einheiten je Status in Katalogfolge, Hand und Fahrzeug gleich, gemischt und ohne hinten', () => {
-    const band = einheitBand([
-      eh(1, null, null, { status: st.fahrzeuge(S4) } as Partial<Einheit>),
-      eh(2, null, null, { status: st.hand(S4) } as Partial<Einheit>),
-      eh(3, null, null, { status: st.hand(S2) } as Partial<Einheit>),
-      eh(4, null, null, { status: st.fahrzeuge(WERKSTATT) } as Partial<Einheit>),
-      eh(5, null, null, { status: st.gemischt('gebunden') } as Partial<Einheit>),
-      eh(6, null, null, { status: st.ohne() } as Partial<Einheit>),
-      eh(7, null, null, { status: st.fahrzeuge(S6) } as Partial<Einheit>),
-    ]);
-    expect(band.map((z) => [z.code, z.wert, z.wort, z.ton])).toEqual([
-      [null, 1, 'Werkstatt', 'alarm'],
-      ['S2', 1, 'Frei auf Wache', 'normal'],
-      ['S4', 2, 'Am Einsatzort', 'neutral'],
-      ['S6', 1, 'Nicht einsatzbereit', 'alarm'],
-      [null, 1, 'gemischt', 'neutral'],
-      [null, 1, 'ohne Status', 'neutral'],
-    ]);
-    // Jede Einheit genau einmal — das Band summiert sich auf die Einheitenzahl.
-    expect(band.reduce((s, z) => s + z.wert, 0)).toBe(7);
-  });
-
-  it('keine Einheiten — kein Band', () => {
-    expect(einheitBand([])).toEqual([]);
-  });
-});
-
-describe('personalBand', () => {
-  it('vier Eimer in fester Folge, nur belegte, Ton aus dem Vertrag', () => {
-    const band = personalBand([
-      p(1, null, null),
-      p(2, null, 'nicht_verfuegbar'),
-      p(3, null, 'verfuegbar'),
-      p(4, null, 'verfuegbar'),
-    ]);
-    expect(band.map((z) => [z.wort, z.wert, z.ton])).toEqual([
-      ['verfügbar', 2, 'normal'],
-      ['nicht verfügbar', 1, 'alarm'],
-      ['ohne Status', 1, 'neutral'],
-    ]);
   });
 });
 
@@ -993,29 +975,6 @@ describe('Rückmeldung je Rasterzeile', () => {
     expect(grundWort({ art: 'ausfall', anzahl: 2 })).toBe('2 Ausfall');
     expect(grundWort({ art: 'ausfall_material', anzahl: 1 })).toBe('1 Ausfall Material');
   });
-
-  it('die Kachel zählt NUR nie zurückgemeldete Einheiten — überfällige nicht', () => {
-    expect(keineRueckmeldungZelle(raster, DATEN)).toEqual({
-      schluessel: 'rueckmeldung-keine',
-      code: null,
-      wert: 1,
-      wort: 'keine Rückmeldung',
-      ton: 'alarm',
-    });
-  });
-
-  it('die synthetische Zeile „Ohne Einheit" zählt nicht mit', () => {
-    // Alle drei Einheiten haben zurückgemeldet — übrig bliebe nur „Ohne Einheit".
-    const alle: Rueckmeldungen = {
-      ...DATEN,
-      einheiten: [1, 2, 3].map((id) => rm(id, '2026-09-22 13:00:00')),
-    };
-    expect(keineRueckmeldungZelle(raster, alle)).toBeNull();
-  });
-
-  it('zählt über die übergebenen (gefilterten) Zeilen, nicht über den ganzen Einsatz', () => {
-    expect(keineRueckmeldungZelle([zeile('eh-1'), zeile('eh-2')], DATEN)).toBeNull();
-  });
 });
 
 // ── Einheiten-Filter (LLH-1792) ───────────────────────────────────────────────
@@ -1093,14 +1052,5 @@ describe('einheitenTreffer', () => {
     expect(
       treffer({ ohneAuftrag: true, rueckmeldungFehlt: true }, { rueckmeldungen: null }),
     ).toEqual([2, 3]);
-  });
-});
-
-describe('keineRueckmeldungZelle mit Einheiten-Filter (LLH-1792)', () => {
-  it('zählt nur die Treffer, nicht die Rahmen-Obereinheit', () => {
-    const raster = baueMeldebildRaster(eingabe({ einheiten: [eh(1, null), eh(2, null, 1)] }));
-    const daten: Rueckmeldungen = { frist_min: 60, einheiten: [], abschnitte: [] };
-    expect(keineRueckmeldungZelle(raster, daten)?.wert).toBe(2);
-    expect(keineRueckmeldungZelle(raster, daten, new Set([2]))?.wert).toBe(1);
   });
 });

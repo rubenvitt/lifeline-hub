@@ -131,7 +131,9 @@ const NUR_TABELLE: string[] = [
   // Der Kommunikationsplan (LFH-848): „welche Nummer hat …?“ ist ein Vergleich, Tabelle in jeder
   // Breite.
   '/src/pages/KommunikationsplanPage.tsx',
-  '/src/pages/KraefteuebersichtPage.tsx',
+  // Das Meldeblatt der Kräfteübersicht (LLH-2241 D9): der Baum steht nur auf Papier, und Papier
+  // kennt keine Karte. Die Einheitenliste am Schirm ist seitdem Karte am Handy.
+  '/src/kraefte/meldebild/MeldeblattDruck.tsx',
 ];
 
 /**
@@ -149,6 +151,8 @@ const VOLLMENGE_PFLICHT: string[] = [
   // kumulierte Ist-Stärke über ihre Untereinheiten, die Folge ist die des Kräftebaum-Kerns.
   '/src/pages/EinheitenPage.tsx',
   '/src/pages/KraefteuebersichtPage.tsx',
+  // Das Meldeblatt (LLH-2241) trägt den Kräftebaum der Kräfteübersicht mit denselben Aggregaten.
+  '/src/kraefte/meldebild/MeldeblattDruck.tsx',
 ];
 
 /**
@@ -178,6 +182,8 @@ const KONSUMENTEN = [
   '/src/geraet/GeraetBetroffenePage.tsx',
   // Die Patientenliste eines UHS-Geräts (LFH-892): Register der eigenen UHS plus Spalte „Ort“.
   '/src/geraet/GeraetPatientenPage.tsx',
+  // Das Meldeblatt der Kräfteübersicht (LLH-2241): der Kräftebaum nur auf Papier.
+  '/src/kraefte/meldebild/MeldeblattDruck.tsx',
   // Die Dokumentenablage: Titel als nativer Download-Anker aus dem Spalten-`render` (kein
   // `titel.ziel`, das wäre eine Client-Navigation).
   '/src/pages/DokumentePage.tsx',
@@ -714,9 +720,9 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     // einzutragen, an der Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
     expect(NUR_TABELLE).toHaveLength(6);
-    // Zwei PFLICHTEN, dateibezogen: Meldebild und Einheiten-Gliederung (beide kumulieren über den
-    // Kräftebaum). Ein weiterer Eintrag braucht dieselbe Herleitung.
-    expect(VOLLMENGE_PFLICHT).toHaveLength(2);
+    // Drei PFLICHTEN, dateibezogen: Kräfteübersicht, ihr Meldeblatt und die Einheiten-Gliederung
+    // (alle kumulieren über den Kräftebaum). Ein weiterer Eintrag braucht dieselbe Herleitung.
+    expect(VOLLMENGE_PFLICHT).toHaveLength(3);
     // Eine SCHULD, auf 0 geschrumpft. Ein Eintrag wäre eine zweite Seite mit demselben Fehler.
     expect(REITERSCHLUESSEL_OFFEN).toHaveLength(0);
   });

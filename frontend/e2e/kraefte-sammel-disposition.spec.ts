@@ -1,12 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { offeneAuswahl, waehleStehend } from './auswahl-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
+import { oeffneSeitenblick } from './meldebild-kern';
 
 /**
  * Kräfte gesammelt disponieren (LLH-1100, Spec `kraefte-disposition`), Durchstich im Browser:
  * eine Gruppe Stamm-Personen in einem Absenden in Einheit und Fahrzeug, zwei Stamm-Fahrzeuge in
- * eine Einheit. Belegt wird es auf der Seite und im Meldebild (Kräftebaum, LLH-1025): die
- * Personen stehen als Besatzung unter dem Fahrzeug, die Fahrzeuge unter der Einheit.
+ * eine Einheit. Belegt wird es auf der Seite und im Seitenblick der Kräfteübersicht (LLH-2241): die
+ * Personen stehen als Besatzung beim Fahrzeug, die Fahrzeuge bei der Einheit.
  * Gewartet wird auf Inhaltsanker, nie auf `networkidle` (LFH-385).
  */
 
@@ -74,22 +75,20 @@ test('Personal disponieren: drei Personen in einem Absenden in Einheit und auf F
   const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
   for (const name of namen) await expect(region.getByText(name)).toBeVisible();
 
-  // Im Meldebild sitzen alle drei unter dem Fahrzeug, das Fahrzeug unter der Einheit.
+  // Im Seitenblick der Einheit sitzen alle drei auf dem Fahrzeug, keiner „Ohne Fahrzeug“.
   const eps = (await (await page.request.get(`${basis}/personnel`)).json()) as {
     id: number;
     name: string;
   }[];
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-  const zeile = (key: string) => bereich.locator(`tr[data-row-key="${key}"]`);
-  await expect(zeile(`eh-${einheitId}`)).toBeVisible();
-  await page.getByRole('radio', { name: 'alles', exact: true }).click();
-  await expect(zeile(`ef-${efId}`)).toHaveClass(/ant-table-row-level-1/);
+  const blick = await oeffneSeitenblick(page, `eh-${einheitId}`);
+  const fahrzeuge = blick.getByRole('region', { name: 'Fahrzeuge · 1' });
+  await expect(fahrzeuge.locator(`[data-key="ef-${efId}"]`)).toBeVisible();
   for (const ep of eps.filter((e) => namen.includes(e.name))) {
-    await expect(zeile(`ep-${ep.id}`)).toHaveClass(/ant-table-row-level-2/);
+    await expect(fahrzeuge.locator(`[data-key="ep-${ep.id}"]`)).toBeVisible();
   }
   expect(eps.filter((e) => namen.includes(e.name))).toHaveLength(3);
-  await expect(bereich.locator('tr[data-row-key^="ofz-"]')).toHaveCount(0);
+  await expect(blick.getByRole('region', { name: /^Ohne Fahrzeug/ })).toHaveCount(0);
 });
 
 test('Fahrzeuge disponieren: zwei Fahrzeuge in einem Absenden in eine Einheit', async ({
@@ -123,13 +122,10 @@ test('Fahrzeuge disponieren: zwei Fahrzeuge in einem Absenden in eine Einheit', 
   }[];
   expect(efs).toHaveLength(2);
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-  await expect(bereich.locator(`tr[data-row-key="eh-${einheitId}"]`)).toBeVisible();
-  await page.getByRole('radio', { name: 'alles', exact: true }).click();
+  const blick = await oeffneSeitenblick(page, `eh-${einheitId}`);
+  const fahrzeuge = blick.getByRole('region', { name: 'Fahrzeuge · 2' });
   for (const ef of efs) {
     expect(ef.einheit_id).toBe(einheitId);
-    await expect(bereich.locator(`tr[data-row-key="ef-${ef.id}"]`)).toHaveClass(
-      /ant-table-row-level-1/,
-    );
+    await expect(fahrzeuge.locator(`[data-key="ef-${ef.id}"]`)).toBeVisible();
   }
 });

@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
 import { waehleStehend } from './auswahl-kern';
+import { oeffneSeitenblick } from './meldebild-kern';
 
 /**
  * Eine Person einteilen (LLH-1060, Spec `personal-ansicht`), Durchstich im Browser: in der Zeile
  * der Personalliste Einheit und Fahrzeug setzen (wählen, dann „Speichern“), über den Namen die
- * Personenansicht öffnen, die Fahrzeugseite nennt die Besatzung, und das Meldebild zeigt die
+ * Personenansicht öffnen, die Fahrzeugseite nennt die Besatzung, und die Kräfteübersicht zeigt die
  * Person unter dem Fahrzeug ihrer Einheit. Gewartet wird auf Inhaltsanker, nie auf
  * `networkidle` (LFH-385).
  */
@@ -103,16 +104,14 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await fzZeile.getByRole('button', { name: /^Details zu / }).click();
   await expect(fahrzeuge.getByText(NAME)).toBeVisible();
 
-  // ── Das Meldebild zeigt die Person unter dem Fahrzeug (Stufe „mit Fahrzeugen“) ──
+  // ── Die Kräfteübersicht zeigt die Person beim Fahrzeug, im Seitenblick der Einheit ──
   await page.goto(`/einsaetze/${s.einsatzId}/kraefteuebersicht`);
-  const meldebild = page.getByRole('region', { name: 'Kräfteübersicht' });
-  await page.getByRole('radio', { name: 'mit Fahrzeugen', exact: true }).click();
-  const fzKnoten = meldebild.locator(`tr[data-row-key="ef-${s.fahrzeugId}"]`);
-  await expect(fzKnoten).toBeVisible();
-  await fzKnoten.locator('.ant-table-row-expand-icon').click();
-  const person = meldebild.locator(`tr[data-row-key="ep-${s.epId}"]`);
+  const blick = await oeffneSeitenblick(page, `eh-${s.einheitId}`);
+  const blickFahrzeuge = blick.getByRole('region', { name: /^Fahrzeuge · / });
+  await expect(blickFahrzeuge.locator(`[data-key="ef-${s.fahrzeugId}"]`)).toBeVisible();
+  const person = blickFahrzeuge.locator(`[data-key="ep-${s.epId}"]`);
   await expect(person).toBeVisible();
   await expect(person).toContainText(NAME);
-  // Die Person hängt unter dem Fahrzeug, nicht unter „Ohne Fahrzeug“.
-  await expect(meldebild.locator('tr[data-row-key^="ofz-"]')).toHaveCount(0);
+  // Die Person sitzt auf dem Fahrzeug, nicht unter „Ohne Fahrzeug“.
+  await expect(blick.getByRole('region', { name: /^Ohne Fahrzeug/ })).toHaveCount(0);
 });

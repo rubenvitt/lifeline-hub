@@ -1154,19 +1154,19 @@ test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-
 
     // (1) Umschalter: jedes Segment der Leiste (`role="radio"`) hält den Boden selbst.
     const leiste = page.locator('[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"]');
-    // Drei Stufen des Kräftebaums (LLH-1025): Einheiten · mit Fahrzeugen · alles.
+    // Die vier Sichten (LLH-2241 D4): Alle · Aufmerksamkeit · Ohne Auftrag · Frei.
     const segmente = leiste.locator('button');
-    await expect(segmente).toHaveCount(3);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 3);
+    await expect(segmente).toHaveCount(4);
+    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 4);
 
     // (2) Suchfeld der Filterleiste, an der sichtbaren Feldhülle gemessen.
     const suchfeld = page.locator('.ant-input-affix-wrapper');
     const feld = await haeltStufe(suchfeld, soll, `Filter-Suchfeld (${dichte})`);
-    // Der Knopf „Filter“ vor Träger und Status (LLH-1025, D9).
+    // Die Auswahl „Abschnitt“ neben der Suche (LLH-2241 D4).
     const filterKnopf = await haeltStufe(
-      page.getByRole('button', { name: 'Filter', exact: true }),
+      page.locator('[data-lfh="meldebild-werkzeuge"] .ant-select').first(),
       soll,
-      `„Filter“ (${dichte})`,
+      `„Abschnitt“ (${dichte})`,
     );
 
     // (3) Filter setzen — der Suchfilter kommt als einziger ohne Stammdaten aus.
@@ -1186,7 +1186,7 @@ test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-
 
     gemessen.push(
       `${dichte} (Soll ≥ ${soll}): Umschalter-Segment ${segment}, ` +
-        `Suchfeld ${feld}, Filter ${filterKnopf}, Zurücksetzen ${knopf} | ` +
+        `Suchfeld ${feld}, Abschnitt ${filterKnopf}, Zurücksetzen ${knopf} | ` +
         `dichteblind: Marke ${markenKasten.height}, ` +
         `Schließkreuz ${kreuz.height}×${kreuz.width}`,
     );
@@ -1220,14 +1220,11 @@ test('Kräfteübersicht (Beobachter): Umschalter, Suchfeld und „Filter zurück
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/kraefteuebersicht`, dichte);
 
-    // Datenanker: die Seite steht UND die gesäten Kräfte sind angekommen (das Paneel „Personal
-    // nach Status“ zählt sie als Personen, LLH-1830) — erst danach sagt eine Abwesenheit etwas.
-    // Ohne Filter steht in der Werkzeugzeile keine Auswahlzahl mehr (LLH-1744).
+    // Datenanker: die Seite steht UND die gesäten Kräfte sind angekommen (die freie Kraft steht
+    // unter „Ohne Einheit“) — erst danach sagt eine Abwesenheit etwas.
     await expect(page.getByRole('region', { name: 'Kräfteübersicht' })).toHaveCount(1);
     await expect(
-      page
-        .getByRole('region', { name: 'Personal nach Status' })
-        .getByText(/^[1-9]\d* (Person|Personen)$/),
+      page.locator('[data-lfh="kraefte-liste"]').getByText('Ohne Einheit', { exact: true }),
     ).toBeVisible();
 
     // ── VORBEDINGUNGEN: die Schreibziele fehlen.
@@ -1245,8 +1242,8 @@ test('Kräfteübersicht (Beobachter): Umschalter, Suchfeld und „Filter zurück
     const segmente = page.locator(
       '[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"] button',
     );
-    await expect(segmente).toHaveCount(3);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 3);
+    await expect(segmente).toHaveCount(4);
+    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 4);
     const feld = await haeltStufe(
       page.locator('.ant-input-affix-wrapper'),
       soll,
@@ -1898,13 +1895,12 @@ const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as cons
 const BAUMTABELLEN = [
   // 1. Zug über der 1. Gruppe; Abschnitt und Fahrzeug stehen in der Gliederung als Spalten.
   { modul: 'einheiten', bereich: 'Gliederung', knoepfe: 1, vergleich: 'inhalt' },
-  // 1. Zug (Fahrzeug, 1. Gruppe) und „Ohne Einheit“ mit der freien Kraft, beide auf der Wurzel.
-  { modul: 'kraefteuebersicht', bereich: 'Kräfteübersicht', knoepfe: 2, vergleich: 'inhalt' },
+  // Die Kräfteübersicht ist seit LLH-2241 eine flache Liste; ihr Baum steht nur auf Papier.
   // Abschnitt Nord und 1. Zug.
   { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
 ] as const;
 
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten, Meldebild und Funkplan', async ({
+test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten und Funkplan', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -1920,8 +1916,6 @@ test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten, Melde
     { name: '1. Gruppe', ueber_einheit_id: einheit },
     'Untereinheit',
   );
-  // Eine freie Kraft: das Meldebild trägt dann die Sammelzeile „Ohne Einheit“ als nackten Text.
-  await anlegen(page, einsatzId, 'personnel', { adhoc: { name: 'Messkraft Baum' } }, 'Personal');
 
   const gemessen: string[] = [];
   for (const { modul, bereich, knoepfe, vergleich } of BAUMTABELLEN) {

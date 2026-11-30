@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
 
 /**
@@ -18,6 +18,28 @@ export async function anmelden(page: Page, optionen?: { startseite?: boolean }) 
 }
 
 export { einsatzAnlegen } from './einsatz-kern';
+
+/** Der offene Seitenblick der Kräfteübersicht (LLH-2241 D6). */
+export function seitenblick(page: Page): Locator {
+  return page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
+}
+
+/**
+ * Öffnet den Seitenblick einer Einheit über ihre Zeile in der Einheitenliste und gibt ihn zurück.
+ * Geklickt wird in die Zelle „Kräfte“: Name und Zeichen der Einheit tragen eigene Ziele.
+ */
+export async function oeffneSeitenblick(page: Page, einheitKey: string): Promise<Locator> {
+  const zeile = page.locator(`[data-lfh="kraefte-liste"] tr[data-row-key="${einheitKey}"]`);
+  await zeile.locator('[data-lfh="einheit-kraefte"]').click();
+  const blick = seitenblick(page);
+  await expect(blick).toBeVisible();
+  return blick;
+}
+
+/** Eine Mittelzeile (Fahrzeug, Person, Material) im offenen Seitenblick. */
+export function blickMittel(page: Page, key: string): Locator {
+  return seitenblick(page).locator(`[data-lfh="seitenblick-mittel"][data-key="${key}"]`);
+}
 
 /**
  * Ad-hoc-Kräfte ohne Einheit erzeugen die Sammelzeile „Ohne Einheit" mit n Kindern — eine

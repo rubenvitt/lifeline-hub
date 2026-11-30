@@ -248,8 +248,14 @@ export function ueberblickPfad(einsatzId: number): string {
  * (apply-then-clean, LLH-1049, Spec `kraeftebaum`, „Sprung auf eine Einheit“): Ahnen und
  * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben.
  */
-export function kraefteuebersichtPfad(einsatzId: number, opts: { einheit?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), { einheit: opts.einheit });
+export function kraefteuebersichtPfad(
+  einsatzId: number,
+  opts: { einheit?: number; sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei' } = {},
+): string {
+  return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
+    einheit: opts.einheit,
+    sicht: opts.sicht,
+  });
 }
 
 /** Tier-Liste; `?neu=1` öffnet „Tier erfassen“ (`TierePage`). */
