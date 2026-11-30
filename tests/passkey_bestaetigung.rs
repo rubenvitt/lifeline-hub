@@ -321,7 +321,9 @@ async fn zu_lange_bezeichnung_ist_400() {
 }
 
 #[tokio::test]
-async fn register_finish_mit_cookie_einer_anderen_person_ist_400() {
+async fn register_finish_mit_cookie_einer_anderen_person_ist_422() {
+    // Fremder, verbrauchter, unbekannter oder fehlender Eintrag ist ein Zustand, kein Feldfehler
+    // (`src/AGENTS.md`, Statuscode-Konvention), wie bei der Bestätigung per Passkey.
     webauthn_aktivieren();
     let (app, pool, cookie_a) = nutzerin().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
@@ -337,7 +339,7 @@ async fn register_finish_mit_cookie_einer_anderen_person_ist_400() {
     })
     .to_string();
     let (s, v, _) = senden(&app, REG_FINISH, &format!("{admin}; {reg}"), Some(&finish)).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert_eq!(v["error"], "Registrierung abgelaufen oder unbekannt");
 
     // Der Eintrag ist verbraucht, auch für die Besitzerin.
@@ -348,8 +350,21 @@ async fn register_finish_mit_cookie_einer_anderen_person_ist_400() {
         Some(&finish),
     )
     .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert_eq!(v["error"], "Registrierung abgelaufen oder unbekannt");
+
+    // Unbekannter Schlüssel und gar kein Cookie.
+    let (s, v, _) = senden(
+        &app,
+        REG_FINISH,
+        &format!("{cookie_a}; webauthn_reg=unbekannt"),
+        Some(&finish),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (s, v, _) = senden(&app, REG_FINISH, &cookie_a, Some(&finish)).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Keine laufende Registrierung");
 }
 
 // --- Bestätigung per Passkey (`/api/auth/confirm/passkey/start|finish`) ---

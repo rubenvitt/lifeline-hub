@@ -1570,8 +1570,9 @@ pub async fn webauthn_register_start(
 /// POST /api/auth/webauthn/register/finish — schließt die Passkey-Registrierung ab; 404, wenn
 /// `webauthn` nicht aktiv ist.
 ///
-/// `entnehme` läuft synchron vor jedem `.await` (!Send). Ein unbekannter, verbrauchter oder auf
-/// eine andere Zeremonie-Art zeigender Key endet im selben generischen 400. Eine doppelte
+/// `entnehme` läuft synchron vor jedem `.await` (!Send). Ein fehlendes Cookie und ein
+/// unbekannter, verbrauchter, fremder oder auf eine andere Zeremonie-Art zeigender Key sind ein
+/// Zustand und enden im selben generischen 422 (`src/AGENTS.md`, Statuscode-Konvention). Eine doppelte
 /// `credential_id` liefert `speichere_passkey` bereits als 409.
 pub async fn webauthn_register_finish(
     State(state): State<AppState>,
@@ -1588,7 +1589,7 @@ pub async fn webauthn_register_finish(
     let key = jar
         .get(WEBAUTHN_REG_COOKIE)
         .map(|c| c.value().to_string())
-        .ok_or_else(|| AppError::Validation("Keine laufende Registrierung".to_string()))?;
+        .ok_or_else(|| AppError::UnprocessableEntity("Keine laufende Registrierung".to_string()))?;
 
     // Synchron, Guard vor jedem folgenden `.await` freigegeben.
     let (reg, label) = match crate::auth::webauthn::state::entnehme(&key) {
@@ -1598,7 +1599,7 @@ pub async fn webauthn_register_finish(
             label,
         }) if benutzer_id == benutzer.id => (reg, label),
         _ => {
-            return Err(AppError::Validation(
+            return Err(AppError::UnprocessableEntity(
                 "Registrierung abgelaufen oder unbekannt".to_string(),
             ))
         }
