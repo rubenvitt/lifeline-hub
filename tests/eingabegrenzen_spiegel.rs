@@ -193,6 +193,12 @@ fn backend() -> BTreeMap<&'static str, usize> {
             einsatz::verbindungen::ABSCHNITT_RUFNAME_MAX,
         ),
         ("ERWAEHNUNGEN_MAX", chat::erwaehnung::ERWAEHNUNGEN_MAX),
+        ("CHAT_KANAL_NAME_MAX", chat::KANAL_NAME_MAX),
+        ("CHAT_KANAL_BESCHREIBUNG_MAX", chat::KANAL_BESCHREIBUNG_MAX),
+        (
+            "ETB_ANHAENGE_MAX",
+            lifeline_hub::routes::etb::MAX_ANHAENGE_JE_EINTRAG,
+        ),
         (
             "VERPFLEGUNG_ZEITFENSTER_BEZEICHNUNG_MAX",
             verpflegung::ZEITFENSTER_BEZEICHNUNG_MAX,

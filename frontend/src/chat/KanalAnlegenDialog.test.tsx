@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { renderMitProviders } from '../test/utils';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { CHAT_KANAL_BESCHREIBUNG_MAX, CHAT_KANAL_NAME_MAX } from '../api/eingabegrenzen';
 import KanalAnlegenDialog from './KanalAnlegenDialog';
 
 /** Hält den Offen-Zustand wie die Aufrufer (`KanalListe`, schmale Leiste in `ChatPage`). */
@@ -28,6 +29,38 @@ function Rahmen({
 }
 
 describe('KanalAnlegenDialog', () => {
+  /**
+   * LLH-2195 (GER-08): der Name trägt die Grenze des Servers als `maxLength`, die Beschreibung den
+   * Zähler. Mutationsprobe: ohne `maxLength` fällt die erste Prüfung, ohne `zeichenRegel` die zweite.
+   */
+  it('Grenzen: der Name trägt maxLength wie der Server', async () => {
+    renderMitProviders(<Rahmen onKanalAnlegen={vi.fn(() => Promise.resolve())} />);
+    expect(await screen.findByLabelText('Name')).toHaveAttribute(
+      'maxlength',
+      String(CHAT_KANAL_NAME_MAX),
+    );
+  });
+
+  it('Grenzen: eine zu lange Beschreibung nennt die Überlänge, kürzt nicht und sendet nichts', async () => {
+    const user = userEvent.setup();
+    const onKanalAnlegen = vi.fn(() => Promise.resolve());
+    const zuLang = 'x'.repeat(CHAT_KANAL_BESCHREIBUNG_MAX + 1);
+    renderMitProviders(<Rahmen onKanalAnlegen={onKanalAnlegen} />);
+
+    await user.type(await screen.findByLabelText('Name'), 'Abschnitt Nord');
+    const beschreibung = screen.getByLabelText('Beschreibung (optional)');
+    await user.click(beschreibung);
+    await user.paste(zuLang);
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+    expect(
+      await screen.findByText('Beschreibung darf höchstens 2.000 Zeichen lang sein'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2\.001 \/ 2\.000 · zu lang/)).toBeInTheDocument();
+    expect(beschreibung).toHaveValue(zuLang);
+    expect(onKanalAnlegen).not.toHaveBeenCalled();
+  });
+
   it('sendet per Enter im Namensfeld, getrimmt und ohne leere Beschreibung', async () => {
     const user = userEvent.setup();
     const onKanalAnlegen = vi.fn(() => Promise.resolve());

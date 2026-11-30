@@ -2,7 +2,9 @@ use axum::http::StatusCode;
 use serde_json::Value;
 
 use crate::common;
-use common::{anfrage, benutzer_anlegen, einsatz_anlegen, login_cookie, rolle_setzen, setup};
+use common::{
+    anfrage, benutzer_anlegen, einsatz_anlegen, login_cookie, person_anlegen, rolle_setzen, setup,
+};
 
 /// GET kanaele legt den Default-Kanal an und gibt ihn zurück.
 async fn default_kanal(app: &axum::Router, einsatz: i64, cookie: &str) -> i64 {
@@ -914,4 +916,154 @@ async fn seite_ueber_dem_cursor_und_beide_cursor_zugleich() {
     )
     .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+// ---- LLH-2195 (GER-07): Sachbezug nur mit Leserecht am Zielmodul ----
+
+/// Ohne Recht am Modul Personen ist ein Bezug auf eine Person 403, ob es sie gibt oder nicht:
+/// der Bezug darf nicht verraten, welche IDs existieren.
+#[tokio::test]
+async fn bezug_ohne_recht_am_zielmodul_ist_403_ob_das_ziel_existiert_oder_nicht() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let frieda = fuehrungsperson(&app, &admin, einsatz).await;
+    let pid = person_anlegen(&app, &admin, einsatz, r#"{"name":"Mustermann"}"#).await;
+    let (_, mid) = nachricht(&app, einsatz, &frieda, "Patient am Deich").await;
+
+    let setzen = |ziel: i64| {
+        let app = app.clone();
+        let frieda = frieda.clone();
+        async move {
+            anfrage(
+                &app,
+                "PUT",
+                &format!("/api/incidents/{einsatz}/chat/messages/{mid}/reference"),
+                &frieda,
+                Some(&format!(r#"{{"typ":"person","ziel_id":{ziel}}}"#)),
+            )
+            .await
+            .0
+        }
+    };
+    assert_eq!(
+        setzen(pid).await,
+        StatusCode::OK,
+        "mit Recht am Modul Personen"
+    );
+
+    nur_fuer_admins(&app, &admin, einsatz, "personen").await;
+    assert_eq!(
+        setzen(pid).await,
+        StatusCode::FORBIDDEN,
+        "vorhandene Person"
+    );
+    assert_eq!(
+        setzen(pid + 1000).await,
+        StatusCode::FORBIDDEN,
+        "unbekannte Person"
+    );
+}
+
+// ---- LLH-2195 (GER-08): Grenzen für Kanäle und Anhanglisten ----
+
+async fn kanal_anlegen(
+    app: &axum::Router,
+    einsatz: i64,
+    cookie: &str,
+    body: &str,
+) -> (StatusCode, Value) {
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/chat/channels"),
+        cookie,
+        Some(body),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn kanalname_ueber_der_grenze_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let max = lifeline_hub::chat::KANAL_NAME_MAX;
+
+    let genau = "k".repeat(max);
+    let (s, v) = kanal_anlegen(&app, einsatz, &admin, &format!(r#"{{"name":"{genau}"}}"#)).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let zu_lang = "k".repeat(max + 1);
+    let (s, v) = kanal_anlegen(&app, einsatz, &admin, &format!(r#"{{"name":"{zu_lang}"}}"#)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(
+        v["error"],
+        format!("Kanalname darf höchstens {max} Zeichen lang sein")
+    );
+}
+
+#[tokio::test]
+async fn kanalbeschreibung_ueber_der_grenze_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let max = lifeline_hub::chat::KANAL_BESCHREIBUNG_MAX;
+
+    let genau = "b".repeat(max);
+    let (s, v) = kanal_anlegen(
+        &app,
+        einsatz,
+        &admin,
+        &format!(r#"{{"name":"Abschnitt Nord","beschreibung":"{genau}"}}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let zu_lang = "b".repeat(max + 1);
+    let (s, v) = kanal_anlegen(
+        &app,
+        einsatz,
+        &admin,
+        &format!(r#"{{"name":"Abschnitt Süd","beschreibung":"{zu_lang}"}}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(
+        v["error"],
+        format!("Kanalbeschreibung darf höchstens {max} Zeichen lang sein")
+    );
+}
+
+/// Mehr Anhänge als ein ETB-Eintrag tragen kann, sind 400, bevor eine ID geprüft wird; doppelte
+/// IDs zählen als eine.
+#[tokio::test]
+async fn zu_viele_anhaenge_an_einer_nachricht_sind_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let kid = default_kanal(&app, einsatz, &admin).await;
+    let max = lifeline_hub::routes::etb::MAX_ANHAENGE_JE_EINTRAG as i64;
+
+    let senden = |ids: Vec<i64>| {
+        let app = app.clone();
+        let admin = admin.clone();
+        async move {
+            let ids = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+            anfrage(
+                &app,
+                "POST",
+                &format!("/api/incidents/{einsatz}/chat/channels/{kid}/messages"),
+                &admin,
+                Some(&format!(r#"{{"inhalt":"m","anhang_ids":[{ids}]}}"#)),
+            )
+            .await
+        }
+    };
+    let (s, v) = senden((1..=max + 1).collect()).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"], format!("Höchstens {max} Anhänge je Nachricht"));
+
+    // Doppelte zählen einfach: elf Nennungen derselben unbekannten ID scheitern an der ID.
+    let (s, v) = senden(vec![999_999; (max + 1) as usize]).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"], "Unbekannter oder fremder Anhang");
 }
