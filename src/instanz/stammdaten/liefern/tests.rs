@@ -377,6 +377,8 @@ async fn geheimnis_nur_verschluesselt_mit_empfaenger_und_bestaetigter_platte() {
 
 #[tokio::test]
 async fn admin_geheimnis_nur_mit_anmelde_passkey() {
+    // Prozessweit wie in `registry::tests`; kein Lib-Test behauptet webauthn-Absenz.
+    crate::auth::provider::registry::set_webauthn_konfiguriert(true);
     let pool = pool_mit_org().await;
     konto_mit_hash(&pool, 9, "admin").await;
     let age = age::x25519::Identity::generate();
@@ -393,6 +395,13 @@ async fn admin_geheimnis_nur_mit_anmelde_passkey() {
     )
     .await;
     assert!(geheimnis_von(&pool, &mit, 9).await.is_some());
+    // AUTH-06: ohne aktiven Passkey-Weg ruht am Hub die Pflicht; der Hash bleibt hier.
+    exec(
+        &pool,
+        "INSERT INTO auth_provider (id, aktiviert) VALUES ('webauthn', 0)",
+    )
+    .await;
+    assert!(geheimnis_von(&pool, &mit, 9).await.is_none());
 }
 
 #[tokio::test]

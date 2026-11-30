@@ -178,12 +178,20 @@ fn fordere_einloesung_frei(peer_ip: Option<IpAddr>) -> Result<(), AppError> {
     }
 }
 
-/// 429, solange die Adresse nach Fehlversuchen gesperrt ist (wie `/api/devices/pair`).
+/// 429, solange die Adresse auf dem Weg der Helfer-Einladung gesperrt ist (eigener Zähler,
+/// `rate_limit::code`, AUTH-12).
 fn fordere_nicht_gesperrt(peer_ip: Option<IpAddr>) -> Result<(), AppError> {
     match peer_ip {
-        Some(ip) if crate::auth::rate_limit::ist_gesperrt(ip) => Err(AppError::TooManyRequests(
-            "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".to_string(),
-        )),
+        Some(ip)
+            if crate::auth::rate_limit::code::ist_gesperrt(
+                crate::auth::rate_limit::code::Weg::HelferEinladung,
+                ip,
+            ) =>
+        {
+            Err(AppError::TooManyRequests(
+                "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".to_string(),
+            ))
+        }
         _ => Ok(()),
     }
 }
@@ -191,7 +199,10 @@ fn fordere_nicht_gesperrt(peer_ip: Option<IpAddr>) -> Result<(), AppError> {
 /// Zählt einen Fehlversuch mit ungültigem Code und schreibt ihn ins Anmelde-Audit.
 async fn fehlversuch(state: &AppState, peer_ip: Option<IpAddr>) {
     if let Some(ip) = peer_ip {
-        crate::auth::rate_limit::fehlversuch(ip, None);
+        crate::auth::rate_limit::code::fehlversuch(
+            crate::auth::rate_limit::code::Weg::HelferEinladung,
+            ip,
+        );
     }
     tracing::warn!(peer_ip = ?peer_ip, "Helfer-Einladung abgewiesen");
     crate::auth::audit::schreibe(

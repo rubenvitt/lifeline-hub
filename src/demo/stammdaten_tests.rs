@@ -878,9 +878,10 @@ async fn status_lookup_ueber_fms_anker_und_kategorie() {
 #[tokio::test]
 async fn frisch_gebootstrappte_org_hat_den_ganzen_katalogbedarf() {
     let pool = crate::db::test_pool().await;
-    let boot = crate::auth::bootstrap::bootstrap_admin(&pool, "Musterstadt", "admin", Some("pw12"))
-        .await
-        .unwrap();
+    let boot =
+        crate::auth::bootstrap::bootstrap_admin(&pool, "Musterstadt", "admin", Some("startpw12"))
+            .await
+            .unwrap();
     assert!(boot.admin_angelegt);
     let (org_id, admin_id): (i64, i64) =
         sqlx::query_as("SELECT org_id, id FROM benutzer WHERE benutzername = 'admin'")

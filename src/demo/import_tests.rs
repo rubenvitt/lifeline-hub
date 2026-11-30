@@ -1519,7 +1519,7 @@ async fn admin_einer_fremden_org_ist_internal_und_schreibt_nichts() {
 #[tokio::test]
 async fn import_in_frisch_gebootstrappter_org() {
     let pool = crate::db::test_pool().await;
-    crate::auth::bootstrap::bootstrap_admin(&pool, "Musterstadt", "admin", Some("pw12"))
+    crate::auth::bootstrap::bootstrap_admin(&pool, "Musterstadt", "admin", Some("startpw12"))
         .await
         .unwrap();
     let (org, admin): (i64, i64) =

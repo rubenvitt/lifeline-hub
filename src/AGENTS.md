@@ -184,7 +184,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
     die Laufreihenfolge, welchen Wert alle sehen. Die Liste der Setzer führt der Wächter; ein
     neuer Setzer kommt dorthin.
   - Sie startet echte Instanzen über `instanz_hilfen` oder erzeugt sonst über eine echte
-    Verbindung von 127.0.0.1 Fehlversuche. Die Sperre in `auth::rate_limit` (10 je 300 s) gilt
+    Verbindung von 127.0.0.1 Fehlversuche. Die Sperren in `auth::rate_limit` (10 je 300 s) gelten
     je Quelle und Prozess. Die 13 Kopplungsdateien sperrten sich im Bündel gegenseitig aus,
     abhängig von der Reihenfolge (gemessen: 48 Fehler).
   - Sie setzt einen globalen `tracing`-Subscriber.
@@ -874,7 +874,7 @@ Herleitung in
   - **Kontogeheimnisse nur über `stammdaten::geheimnis`** (age an den Empfänger aus der
     Meldung, nur bei bestätigter Platte, Admins nur mit Anmelde-Passkey, keine Gerätekonten).
     Ob die Passkey-Pflicht gilt, sagt allein `geheimnis::is_passkey_pflichtig` (Login,
-    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0016](../docs/architektur/entscheidungen/ADR-0016-admins-einer-verteilenden-instanz-melden-sich-per-passkey-an.md).
+    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0120](../docs/architektur/entscheidungen/ADR-0120-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md).
   - **Systemrolle `admin` vom Hub nur an einer Instanz mit einer Org** (`uebernehmen`); sonst
     `keiner` mit Hinweis an der Kopplung.
   - **Der Bestand ist, was die Lieferung als Zeile baut** (LLH-1871): Was in

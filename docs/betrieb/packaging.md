@@ -137,14 +137,17 @@ Konfiguration per CLI-Flag oder ENV (Auszug):
 | `--bind` | `LIFELINE_BIND` | `127.0.0.1:8080` | Lausch-Adresse |
 | `--org-name` | `LIFELINE_ORG_NAME` | `Meine Organisation` | Org-Name beim ersten Start |
 | `--admin-user` | `LIFELINE_ADMIN_USER` | `admin` | Initialer Admin (erster Start) |
-| `--admin-password` | `LIFELINE_ADMIN_PASSWORD` | *(generiert)* | Fehlt es, wird beim ersten Start ein Zufallspasswort ins Log geschrieben |
+| `--admin-password` | `LIFELINE_ADMIN_PASSWORD` | *(generiert)* | Startpasswort, 8–128 Zeichen; fehlt es, wird beim ersten Start ein Zufallspasswort ins Log geschrieben |
 | `--lizenz-akzeptiert` | `LIFELINE_LIZENZ_AKZEPTIERT` | `false` | Nimmt die Lizenz an; ohne bricht der erste Start ab (nur `true`/`false`) |
 
 > **Erstes Admin-Passwort:** Wurde kein `--admin-password` gesetzt, schreibt die
 > Binary beim ersten Start ein Zufallspasswort als Warnung ins Log. Mit systemd:
 > `journalctl -u lifeline-hub | grep -i passwort`. Beim direkten Start:
-> in der Konsolenausgabe nach „Initiales Admin-Passwort" suchen. Danach umgehend
-> über die Weboberfläche ändern.
+> in der Konsolenausgabe nach „Initiales Admin-Passwort" suchen. Ein vorgegebenes
+> Passwort braucht 8 bis 128 Zeichen, sonst bricht der erste Start ab. Das
+> Startpasswort gilt in beiden Fällen nur für die erste Anmeldung: Danach fragt
+> die Weboberfläche nach einem eigenen Passwort, und erst damit beginnt die
+> Sitzung. Log-Zeile und Umgebungsvariable sind danach wertlos.
 
 Beim ersten Start legt die Binary die DB-Datei an, spielt die Migrationen ein
 und bootstrappt das Admin-Konto.
@@ -163,7 +166,7 @@ und bootstrappt das Admin-Konto.
 ### Notfall: Admin ohne Passkey (LLH-1493)
 
 Ein System-Admin mit Passkey meldet sich an einer Installation, die Stammdaten an einen ELW
-verteilt, nicht per Passwort an (ADR-0016). Verliert er seinen Passkey, gibt ihm ein anderer Admin
+verteilt, nicht per Passwort an (ADR-0120). Verliert er seinen Passkey, gibt ihm ein anderer Admin
 in der Benutzerverwaltung ein Einmalpasswort; das entfernt dabei seine Passkeys. Gibt es keinen
 anderen Admin, hilft der Startbefehl am Server:
 

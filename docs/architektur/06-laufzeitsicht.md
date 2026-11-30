@@ -50,7 +50,9 @@ sequenceDiagram
 
 - Die Reihenfolge steht in `run_server` (`src/main.rs`). `bootstrap_admin` läuft vor den
   Dev-Seeds, weil es nur auf leerer Datenbank Kataloge anlegt; ohne `--admin-password` schreibt
-  es ein erzeugtes Passwort ins Log.
+  es ein erzeugtes Passwort ins Log. Das Startpasswort gilt nur für die erste Anmeldung: der
+  Admin steht unter Änderungszwang und legt über `POST /api/auth/password/set` ein eigenes fest
+  (AUTH-09); die Dev-Seeds heben den Zwang wieder auf.
 - `db::connect` (`src/db.rs`): WAL, `busy_timeout` 5 s, `secure_delete`, höchstens 5
   Verbindungen. Neue Migrationen: [`migrations/AGENTS.md`](../../migrations/AGENTS.md), „Migrationsvergabe“.
 - Hintergrund-Tasks aus `run_server`: Kanal-Sweep des `LiveHub` (alle 5 min,

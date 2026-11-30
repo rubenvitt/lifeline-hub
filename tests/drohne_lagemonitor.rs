@@ -31,9 +31,7 @@ struct Umgebung {
 
 async fn umgebung() -> Umgebung {
     let pool = lifeline_hub::db::test_pool().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let state = common::test_state(&pool, &LiveHub::new());
     let drohne = state.drohne.clone();
     let app = build_router(state);

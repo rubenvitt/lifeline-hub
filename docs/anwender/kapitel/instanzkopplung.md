@@ -473,6 +473,11 @@ aber ohne Passwort am ELW an, und die Benutzerverwaltung zeigt „Für die Anmel
 einen Passkey einrichten“. Das gilt weiter, wenn die Kopplung später widerrufen wird, denn das
 Passwort liegt dann noch auf dem ELW.
 
+All das gilt nur, solange das Anmeldeverfahren „Passkey“ auf dem Hub eingerichtet und
+eingeschaltet ist. Ist es aus, meldet sich auch ein Admin mit Passkey am Hub per Passwort an, und
+sein Passwort geht nicht an den ELW. Abschalten lässt sich „Passkey“ nur, solange kein Admin am
+Hub auf ihn angewiesen ist (siehe [Verwaltung](verwaltung.md)).
+
 Verliert ein Admin seinen einzigen Passkey, vergibt ein anderer Admin ein Einmalpasswort. Dabei
 fallen seine Passkeys weg, und das Zugangsprotokoll zeigt „1 Passkey entfernt“. Nach der Anmeldung
 legt er ein eigenes Passwort fest und richtet einen neuen Passkey ein. Gibt es keinen anderen

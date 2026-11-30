@@ -206,7 +206,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         #[cfg(not(feature = "dev-seeds"))]
         if let Some(pw) = &ergebnis.generiertes_passwort {
             tracing::warn!(
-                "Initiales Admin-Passwort (bitte sicher notieren und nach Login ändern): {pw}"
+                "Initiales Admin-Passwort (gilt nur für die erste Anmeldung, danach ein eigenes festlegen): {pw}"
             );
         }
     }
