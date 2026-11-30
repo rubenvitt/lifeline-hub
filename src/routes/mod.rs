@@ -15,6 +15,7 @@ pub mod befehl;
 pub mod benachrichtigung;
 pub mod benutzer;
 pub mod benutzer_einstellungen;
+pub mod bestaetigung;
 pub mod betreuung;
 pub mod betreuung_registrierung;
 pub mod chat;

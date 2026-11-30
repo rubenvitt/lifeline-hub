@@ -271,6 +271,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::auth::totp_finish).layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
         )
         .route("/api/auth/password", post(routes::auth::passwort_aendern))
+        // LLH-2174: die eigene Sitzung bestätigen (Passwortweg) und das Fenster lesen. Body wie
+        // der Login: Passwort höchstens 128 Zeichen plus Code.
+        .route(
+            "/api/auth/confirm",
+            get(routes::bestaetigung::status)
+                .post(routes::bestaetigung::bestaetigen)
+                .layer(DefaultBodyLimit::max(AUTH_START_BODY_MAX)),
+        )
         // LFH-1121: der Schritt nach einem Login mit Einmalpasswort (öffentlich, trägt das
         // Wechsel-Cookie statt einer Sitzung). Body-Grenze wie der Login: ein neues Passwort hat
         // höchstens 128 Zeichen.

@@ -2370,6 +2370,20 @@ export interface components {
             /** Format: int64 */
             ungelesen: number;
         };
+        /**
+         * @description Weg, auf dem sich eine Person in ihrer Sitzung bestätigen kann.
+         * @enum {string}
+         */
+        ConfirmMethod: "password" | "passkey" | "sso";
+        /** @description Antwort von `GET /api/auth/confirm`. */
+        ConfirmStatus: {
+            /** @description Ob der Passwortweg einen Code des zweiten Faktors verlangt. */
+            code_required: boolean;
+            /** @description Ende des Fensters (UTC), `null` wenn die Sitzung gerade nicht bestätigt ist. */
+            confirmed_until?: string | null;
+            /** @description Wege, auf denen dieses Konto sich bestätigen kann. */
+            methods: components["schemas"]["ConfirmMethod"][];
+        };
         /** @description Body von `POST …/deliveries` am Dokument bzw. an der Nachforderung. */
         CreateDeliveriesBody: {
             /**

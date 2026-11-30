@@ -639,6 +639,13 @@ fn serde_wire_gleich_as_str() {
         Keine
     });
 
+    // Bestätigung der Sitzung (LLH-2174): nur Wire (`ConfirmStatus.methods`), keine Spalte.
+    enum_wire_as_str!(lifeline_hub::routes::bestaetigung::ConfirmMethod {
+        Password,
+        Passkey,
+        Sso,
+    });
+
     // auth-provider
     enum_wire_as_str!(lifeline_hub::auth::provider::AuthProviderTyp {
         Passwort,

@@ -36,6 +36,8 @@ mod org_scope_guard;
 mod organisation_logo;
 #[path = "../organisation_tz.rs"]
 mod organisation_tz;
+#[path = "../passkey_bestaetigung.rs"]
+mod passkey_bestaetigung;
 #[path = "../passwort_aendern.rs"]
 mod passwort_aendern;
 #[path = "../replay_lesesperre.rs"]

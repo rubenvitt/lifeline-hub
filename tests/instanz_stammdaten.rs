@@ -659,6 +659,41 @@ async fn admin_mit_passkey_meldet_sich_am_verteilenden_hub_nicht_per_passwort_an
 }
 
 #[tokio::test]
+async fn admin_unter_pflicht_bestaetigt_nicht_per_passwort() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    // Der Admin hat eine laufende Sitzung (`hub.admin`) und legt dann einen Passkey an: ab jetzt
+    // liegt sein Passwort-Hash auf einem ELW und taugt hier nicht mehr als Nachweis.
+    exec(
+        &hub.pool,
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) VALUES (1, x'0102', x'0304')",
+    )
+    .await;
+    exec(&hub.pool, "UPDATE session SET bestaetigt_at = NULL").await;
+    let body = json!({"password": "startpw12", "code": null});
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/auth/confirm",
+        &hub.admin,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["error"], "Admins melden sich hier per Passkey an.");
+    let (s, v) = common::anfrage(&hub.app, "GET", "/api/auth/confirm", &hub.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["confirmed_until"], Value::Null, "nichts bestätigt");
+    assert!(
+        !v["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m == "password"),
+        "{v}"
+    );
+}
+
+#[tokio::test]
 async fn elw_verloren_macht_die_verteilten_geheimnisse_wertlos() {
     let (hub, elw) = gekoppelt_mit_platte(true).await;
     let max = konto_bereit(&hub, "maxmuster").await;

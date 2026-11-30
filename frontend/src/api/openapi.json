@@ -5902,6 +5902,43 @@
           }
         }
       },
+      "ConfirmMethod": {
+        "type": "string",
+        "description": "Weg, auf dem sich eine Person in ihrer Sitzung bestätigen kann.",
+        "enum": [
+          "password",
+          "passkey",
+          "sso"
+        ]
+      },
+      "ConfirmStatus": {
+        "type": "object",
+        "description": "Antwort von `GET /api/auth/confirm`.",
+        "required": [
+          "methods",
+          "code_required"
+        ],
+        "properties": {
+          "code_required": {
+            "type": "boolean",
+            "description": "Ob der Passwortweg einen Code des zweiten Faktors verlangt."
+          },
+          "confirmed_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ende des Fensters (UTC), `null` wenn die Sitzung gerade nicht bestätigt ist."
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmMethod"
+            },
+            "description": "Wege, auf denen dieses Konto sich bestätigen kann."
+          }
+        }
+      },
       "CreateDeliveriesBody": {
         "type": "object",
         "description": "Body von `POST …/deliveries` am Dokument bzw. an der Nachforderung.",

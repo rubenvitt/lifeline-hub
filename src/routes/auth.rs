@@ -552,7 +552,7 @@ pub(crate) async fn passwort_provider_aktiv(pool: &SqlitePool) -> Result<(), App
 
 /// Ausgang von [`pruefe_eigenes_passwort`]. `Falsch` trennt der Aufrufer ab, weil Meldung, Spur und
 /// Audit je Endpunkt verschieden sind.
-enum PasswortPruefung {
+pub(crate) enum PasswortPruefung {
     Falsch,
     Fehler(AppError),
 }
@@ -563,7 +563,7 @@ enum PasswortPruefung {
 /// bekommt 429 vor der Prüfung, ein Fehlversuch zählt in dieselbe Sperre je Quelle, ein Erfolg
 /// räumt sie. Sonst wäre jeder dieser Endpunkte ein ungebremster Rateweg für jeden, der ein
 /// Cookie hat. Ein SSO-only-Konto (Sentinel-Hash) ist hier `Falsch`.
-async fn pruefe_eigenes_passwort(
+pub(crate) async fn pruefe_eigenes_passwort(
     pool: &SqlitePool,
     benutzer: &Benutzer,
     peer_ip: Option<std::net::IpAddr>,
@@ -1801,7 +1801,7 @@ pub struct TotpEnrollFinish {
 
 /// Aktueller Unix-Zeitstempel für TOTP. Tests erzeugen ihren Vergleichscode mit eigenem
 /// `SystemTime::now()`; der ±1-Schritt-Skew deckt die Differenz ab.
-fn jetzt_unix() -> u64 {
+pub(crate) fn jetzt_unix() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
