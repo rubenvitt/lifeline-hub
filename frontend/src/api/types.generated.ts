@@ -5940,7 +5940,8 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description Alle Öffnungen der Seite über diesen Link.
+             * @description Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,
+             *     steht nur in der Sammelzeile und zählt hier nicht.
              */
             oeffnungen: number;
             /** @description Die jüngsten Öffnungen (höchstens [`PROTOKOLL_ANZEIGE_MAX`]). */
