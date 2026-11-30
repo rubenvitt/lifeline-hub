@@ -61,7 +61,7 @@ Weitere Entscheidungen (abgestimmt am 30.11.2026):
 
 ### Backend
 
-- **Migration `0400_totp_einrichtung.sql`** (nächste freie Nummer bei der Umsetzung):
+- **Migration `0401_totp_einrichtung.sql`** (nächste freie Nummer bei der Umsetzung):
   - `ALTER TABLE benutzer ADD COLUMN totp_einrichtung_seit TEXT` — UTC im Format `zeit::FORMAT`
     (ADR-0012), gesetzt von `enroll/start`, NULL ohne offene Einrichtung.
   - Umbau von `auth_audit` mit erweitertem `ereignis`-CHECK um `zweitfaktor_aktiviert` und

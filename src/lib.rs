@@ -82,6 +82,7 @@ pub mod routes;
 pub mod schaden;
 pub mod schichtmodell;
 pub mod schutzkoepfe;
+pub mod speicher;
 pub mod sprechgruppe;
 pub mod staerke;
 pub mod stammdaten_eingang;

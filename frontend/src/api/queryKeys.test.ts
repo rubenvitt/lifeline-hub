@@ -218,12 +218,16 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
       EINSATZ_KEYS.gefahrengebiete,
       EINSATZ_KEYS.lagemonitor,
     ]);
-    // Vorschläge aus dem Maschinen-Eingang (LLH-2112) gleicht dasselbe Ereignis ab.
     expect(EINSATZ_STREAM_EVENTS.meldung).toEqual([
       EINSATZ_KEYS.meldungen,
       EINSATZ_KEYS.lagemeldungen,
       EINSATZ_KEYS.modulZaehler,
+    ]);
+    // Vorschläge aus dem Maschinen-Eingang haben ein eigenes, gebündeltes Ereignis (LLH-2180):
+    // eine Flut lädt nicht mehr Meldungen und Lagemeldungen neu.
+    expect(EINSATZ_STREAM_EVENTS.meldung_vorschlag).toEqual([
       EINSATZ_KEYS.meldungVorschlaege,
+      EINSATZ_KEYS.modulZaehler,
     ]);
     expect(EINSATZ_STREAM_EVENTS.bereitstellungsraum).toEqual([
       EINSATZ_KEYS.br,

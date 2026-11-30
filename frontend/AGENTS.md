@@ -713,8 +713,9 @@ Erfassungsmodule teilen den Block `components/erfassungsAnhaenge/ErfassungsAnhae
   man bedienen kann. `Status` und `Marke` sind randlos; der bedienbare Status ist der
   `StatusKnopf` (Fläche der Rolle, Rahmen in ihrer Kante, Pfeil ▾, 14 px, sichtbar so hoch wie
   die Dichtehöhe 30/48/72), eine entfernbare Marke trägt Rahmen und ✕. Die Sichtung bleibt das
-  umrandete BBK-Feld; wo sie bedienbar ist, legt sich der Knopfrahmen außen darum. Nachweis
-  `theme/statusKnopfKontrast.test.ts`.
+  umrandete BBK-Feld; wo sie bedienbar ist, trägt der Knopf den einzigen Rahmen mit Pfeil, und
+  das Feld steht darin kompakt ohne eigenen Kasten (`SichtungsTag form="kompakt"`, LLH-2243: kein
+  Kasten im Kasten). Nachweis `theme/statusKnopfKontrast.test.ts`.
   Übergabe, Geschädigt-Bezug, UHS-Verortung tragen `bedien`. Personenstatus und Sichtung sind
   unabhängig.
 - **Blauer Bedien-TEXT nimmt `rollen.bedienText`**; antds `colorLink` (Ruhe, Zeiger, gedrückt)
@@ -2058,7 +2059,7 @@ ADR-0106).
   lässt die Seite weiß. Einzige Ausnahme ist das Vorlauf-Skript `vorlauf/vorlauf.js` (LLH-2191):
   klassisches Skript vor dem React-Mount, ohne Module; es kapselt jeden Zugriff selbst in
   `try`/`catch`.
-- **Kein Inline-Skript in `index.html`** (LLH-2191, ADR-0116): die App-CSP erlaubt Skripte nur
+- **Kein Inline-Skript in `index.html`** (LLH-2191, ADR-0117): die App-CSP erlaubt Skripte nur
   vom eigenen Server. Was vor dem Mount laufen muss, gehört in `vorlauf/vorlauf.js`; das Plugin
   `vorlaufSkript()` gibt es gehasht unter `assets/` aus und setzt es hinter `</title>`. Liegt es
   nicht unter `assets/`, fehlt es in `/api/shell`, und die iOS-Hülle hängt beim Start ohne

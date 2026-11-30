@@ -1,5 +1,5 @@
 /*
- * Vorlauf-Skript (LLH-2191, ADR-0116): läuft synchron im <head>, vor dem React-Mount, damit
+ * Vorlauf-Skript (LLH-2191, ADR-0117): läuft synchron im <head>, vor dem React-Mount, damit
  * Farbschema und Helligkeit schon beim ersten Bild stimmen. Früher Inline in `index.html`; die
  * App-CSP erlaubt Skripte nur vom eigenen Server. Das Vite-Plugin `vorlaufSkript()` gibt die
  * Datei gehasht unter `assets/` aus (Vorrat von Service Worker und iOS-Hülle, ADR-0082).

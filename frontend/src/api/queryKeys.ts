@@ -390,12 +390,9 @@ export const EINSATZ_STREAM_EVENTS = {
   // Der Modulzähler zählt die offenen Nachforderungen je Stufe (LLH-1078).
   // Erwartete Kräfte eines Raums lesen Status, Zusage und Verweise (LLH-1387).
   nachforderung: [EINSATZ_KEYS.nachforderungen, EINSATZ_KEYS.brErwartet, EINSATZ_KEYS.modulZaehler],
-  meldung: [
-    EINSATZ_KEYS.meldungen,
-    EINSATZ_KEYS.lagemeldungen,
-    EINSATZ_KEYS.modulZaehler,
-    EINSATZ_KEYS.meldungVorschlaege,
-  ],
+  meldung: [EINSATZ_KEYS.meldungen, EINSATZ_KEYS.lagemeldungen, EINSATZ_KEYS.modulZaehler],
+  // Offene Vorschläge von Fremdsystemen (LLH-2180): neue kommen gebündelt, höchstens zwei je 5 s.
+  meldung_vorschlag: [EINSATZ_KEYS.meldungVorschlaege, EINSATZ_KEYS.modulZaehler],
   // Liste + Detail + Verlauf (Prefix-Match: ['einsatz-br-detail', einsatzId] trifft alle brIds).
   bereitstellungsraum: [
     EINSATZ_KEYS.br,
@@ -1330,6 +1327,8 @@ export const globalKeys = {
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
+  /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
+  lagebildExternKarteConfig: () => [GLOBAL_KEYS.lagebildExtern, 'karte-config'] as const,
   instanzkopplung: () => [GLOBAL_KEYS.instanzkopplung] as const,
   stammdatenHerkunft: () => [GLOBAL_KEYS.stammdatenHerkunft] as const,
   /** Offene Schnappschüsse des Stammdaten-Abrufs (LLH-1194), Hinweis über dem Personal. */

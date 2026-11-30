@@ -390,3 +390,42 @@ async fn kennungen_werden_getrimmt_und_ohne_steuerzeichen_angenommen() {
             .unwrap();
     assert_eq!(kennung, "unit-7");
 }
+
+/// Legt `anzahl` offene Vorschläge des Zugangs am Einsatz an, an der Route vorbei (die Drossel
+/// ließe nur 60 am Stück durch).
+async fn offene_anlegen(pool: &sqlx::SqlitePool, cred: &Credentials, einsatz: i64, anzahl: i64) {
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
+         INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
+         absender_kennung, signiert, empfangen_at) \
+         SELECT ?2, ?3, 'vorab-' || i, 'x', 'funk-gateway', 'unit-7', 1, \
+         strftime('%Y-%m-%d %H:%M:%S', 'now') FROM n",
+    )
+    .bind(anzahl)
+    .bind(einsatz)
+    .bind(&cred.zugang_id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn der_201_offene_vorschlag_bekommt_429_mit_retry_after() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen_mit(&app, &admin, "Stadtfest").await;
+    let cred = angebunden(&app, &admin, json!(["meldungen:write"]), &schluessel(1), IP).await;
+    freigeben(&pool, &cred, einsatz).await;
+    offene_anlegen(&pool, &cred, einsatz, 200).await;
+
+    let (s, kopf, v) = einreichen(&app, &cred, &koerper("b-201")).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
+    assert_eq!(v["code"], "rate_limited");
+    assert_eq!(kopf.get("retry-after").unwrap(), "300");
+    assert_eq!(zaehle(&pool, "meldung_vorschlag", einsatz).await, 200);
+
+    // Eine Wiederholung am Deckel bleibt 200 mit dem Bestand.
+    let (s, _, v) = einreichen(&app, &cred, &koerper("vorab-7")).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "offen");
+}

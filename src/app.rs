@@ -54,6 +54,9 @@ pub struct AppState {
     /// Zuschaltungen der Drohnenquellen und ihr letzter Stand (LLH-2105): Abbild von
     /// `adapter_einsatz`, nur im Arbeitsspeicher.
     pub drohne: std::sync::Arc<crate::drohne::Store>,
+    /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
+    /// keine Schranke.
+    pub speicher: crate::speicher::Speichergrenzen,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -80,6 +83,10 @@ pub struct RouterOptionen {
     /// Einwürfe auch ohne TLS annehmen (`--einwurf-allow-http`), für ein Netz, das selbst
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
+    /// Fenster und Mindestbytes des Upload-Durchsatzes (LLH-2188). `None` = Vorgabe
+    /// [`crate::transfer::DURCHSATZ_FENSTER`] und [`crate::transfer::MINDEST_BYTES_JE_FENSTER`];
+    /// Tests setzen ein kurzes Fenster, statt eine Minute zu warten.
+    pub upload_durchsatz: Option<(Duration, usize)>,
     /// `Strict-Transport-Security` an jeder Antwort (`--hsts` unter `--tls`,
     /// `Config::hsts_aktiv`, LLH-2191).
     pub hsts: bool,
@@ -146,10 +153,26 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
     // Beide Routenarten stehen in `zulassung::OHNE_ZULASSUNGSGRENZE`; `tests/zulassung_guard.rs`
     // verlangt das eine mit dem anderen. Als `route_layer`: die 405-Antwort des Fallbacks belegt
     // keinen Platz.
-    let upload_grenze = axum::middleware::from_fn_with_state(
-        crate::transfer::UploadGrenze::default(),
-        crate::transfer::upload_grenze,
-    );
+    let (fenster, mindest_bytes) = opt.upload_durchsatz.unwrap_or((
+        crate::transfer::DURCHSATZ_FENSTER,
+        crate::transfer::MINDEST_BYTES_JE_FENSTER,
+    ));
+    // Außen die Konto-Schicht (Konto, Plätze je Konto, LLH-2188), innen der gemeinsame Platz und
+    // der Mindestdurchsatz. Ein Stapel unter einem Namen: `tests/zulassung_guard.rs` sucht
+    // `upload_grenze` an jeder großen Upload-Route.
+    let upload_grenze = tower::ServiceBuilder::new()
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadWaechter::neu(state.clone()),
+            crate::transfer::upload_konto,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadGrenze::neu(
+                crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
+                fenster,
+                mindest_bytes,
+            ),
+            crate::transfer::upload_grenze,
+        ));
     let download_grenze = || {
         axum::middleware::from_fn_with_state(
             crate::transfer::DownloadGrenze::default(),
@@ -1078,10 +1101,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/reports/{mid}/task",
             post(routes::meldung::auftrag_erteilen),
         )
-        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen.
+        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
+        // Sammelverwerfen je Zugang (LLH-2180).
         .route(
             "/api/incidents/{id}/report-suggestions",
             get(routes::meldung_vorschlag::liste),
+        )
+        .route(
+            "/api/incidents/{id}/report-suggestions/discard",
+            post(routes::meldung_vorschlag::discard_je_zugang),
         )
         .route(
             "/api/incidents/{id}/report-suggestions/{vid}/accept",
@@ -3185,7 +3213,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 axum::http::HeaderValue::from_static("nosniff"),
             ),
         )
-        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0116), ebenso ganz
+        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0117), ebenso ganz
         // außen und `if_not_present`: eine Route mit eigener CSP (Anhang) behält sie und trägt
         // `frame-ancestors 'none'` darin selbst.
         .layer(
@@ -3501,6 +3529,7 @@ mod tests {
             ausgang_wecker: Default::default(),
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
+            speicher: Default::default(),
         }
     }
 

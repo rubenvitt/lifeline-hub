@@ -69,6 +69,16 @@ fn mit_fuss(inhalt: &str, einsatz: &str, absender: &Absenderzeile, zeit: &str) -
     format!("{}\n{}", inhalt.trim_end(), fuss(einsatz, absender, zeit))
 }
 
+/// Der Text eines Schnappschusses ohne den Fuß aus [`mit_fuss`] (Absender und Sendezeit): die
+/// Fassung, die der Doppelversand vergleicht (`ausgang::grenze`, LLH-2201). Ohne Fuß bleibt der
+/// Text, wie er ist.
+pub fn ohne_fuss(inhalt: &str) -> &str {
+    match inhalt.rfind("\n\n-- \n") {
+        Some(i) => &inhalt[..i],
+        None => inhalt,
+    }
+}
+
 /// Schnappschuss eines Lageberichts oder Befehls. 422, wenn die Fassung nicht freigegeben oder
 /// nicht die jüngste freigegebene ihrer Kette ist (Spec Abschnitt 3, „Quelle im richtigen
 /// Zustand“); `NotFound`, wenn sie nicht zum Einsatz gehört. Der Text wird aus der Fassung neu
@@ -452,6 +462,26 @@ mod tests {
             einsatz_id,
             benutzer_id,
         }
+    }
+
+    #[test]
+    fn ohne_fuss_trennt_absender_und_sendezeit_ab() {
+        let a = mit_fuss(
+            "Pegel steigt\n-- \nnicht der Fuß",
+            "Hochwasser",
+            &absender(),
+            "12:00",
+        );
+        let b = mit_fuss(
+            "Pegel steigt\n-- \nnicht der Fuß",
+            "Hochwasser",
+            &absender(),
+            "12:05",
+        );
+        assert_ne!(a, b);
+        assert_eq!(ohne_fuss(&a), ohne_fuss(&b));
+        assert_eq!(ohne_fuss(&a), "Pegel steigt\n-- \nnicht der Fuß");
+        assert_eq!(ohne_fuss("ohne Fuß"), "ohne Fuß");
     }
 
     fn absender() -> Absenderzeile {

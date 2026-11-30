@@ -702,6 +702,16 @@ fn check_antwort(antwort: &MeldenAntwort) -> Result<(), String> {
     if schluessel > stammdaten_bestand::BESTAND_STAMMDATEN_MAX {
         return Err("zu viele Schlüssel im Bestand der Stammdaten".into());
     }
+    // Jede Spalte einer Zeile wird in `stammdaten::uebernehmen` ins Objekt geschrieben; eine Zahl
+    // oder ein Text dort ließe das in Panik geraten (LLH-2184).
+    if antwort
+        .orgs
+        .iter()
+        .flat_map(|o| o.stammdaten.iter())
+        .any(|l| l.daten.as_ref().is_some_and(|d| !d.is_object()))
+    {
+        return Err("Stammdaten-Zeile ohne Objekt".into());
+    }
     let unterlisten_zu_lang = antwort
         .orgs
         .iter()
@@ -925,12 +935,8 @@ async fn melden_einmal_mit(
             } else {
                 f
             };
-            let abstand = next_abstand(abstand_s(), kopplung.fehlversuche as u32 + 1);
-            let naechste = add_sekunden(&jetzt, abstand as i64).unwrap_or(jetzt);
             tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
-            let mut conn = pool.acquire().await?;
-            repo::save_meldeversuch(&mut conn, kopplung.id, Some(&f.to_string()), &naechste)
-                .await?;
+            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             return Ok(());
         }
     };
@@ -1396,29 +1402,84 @@ fn add_sekunden(zeit: &str, sekunden: i64) -> Option<String> {
         .map(|t| crate::zeit::formatiere(t + chrono::Duration::seconds(sekunden)))
 }
 
+/// Fehlertext an der Kopplung, wenn ihre Meldung in Panik geriet (LLH-2184).
+pub(crate) const MELDUNG_ABGEBROCHEN: &str = "Meldung abgebrochen (interner Fehler)";
+
+/// Hält einen gescheiterten Meldeversuch fest: Fehler an der Kopplung, Abstand verdoppelt.
+async fn save_fehlschlag(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    fehler: &str,
+) -> Result<(), AppError> {
+    let jetzt = crate::zeit::jetzt();
+    let abstand = next_abstand(abstand_s(), kopplung.fehlversuche as u32 + 1);
+    let naechste = add_sekunden(&jetzt, abstand as i64).unwrap_or(jetzt);
+    let mut conn = pool.acquire().await?;
+    repo::save_meldeversuch(&mut conn, kopplung.id, Some(fehler), &naechste).await
+}
+
 /// Ein Durchlauf des Hintergrund-Tasks: alle fälligen Meldungen, dann angebahnte Kopplungen
 /// verwerfen, die zu lange warten.
 pub async fn run_durchlauf(pool: &SqlitePool) -> Result<(), AppError> {
+    run_durchlauf_mit(
+        pool,
+        |pool, k| async move { melden_einmal(&pool, &k).await },
+    )
+    .await
+}
+
+/// Wie [`run_durchlauf`] mit der Meldung je Kopplung als Parameter (Tests). Jede Kopplung meldet
+/// sich in einem eigenen Task (LLH-2184, `src/AGENTS.md`, Instanzkopplung): Ein Fehler oder eine
+/// Panik wird ihr Fehlversuch mit Abstand, die übrigen melden sich weiter; den ersten Fehler gibt
+/// der Lauf danach zurück. Der Meldeversuch einer gelungenen Meldung bleibt in deren Transaktion
+/// (LLH-1674); geschrieben wird hier nur nach dem Zurückrollen. Gerät eine Meldung erst nach ihrem
+/// Commit in Panik (Folgen, Live), zählt sie trotzdem als Fehlversuch: ein Abstand zu viel, kein
+/// Verlust.
+async fn run_durchlauf_mit<F, Fut>(pool: &SqlitePool, melde: F) -> Result<(), AppError>
+where
+    F: Fn(SqlitePool, KopplungZeile) -> Fut,
+    Fut: std::future::Future<Output = Result<(), AppError>> + Send + 'static,
+{
     let jetzt = crate::zeit::jetzt();
+    let mut erster: Option<AppError> = None;
     for k in repo::list_faellige_meldungen(pool, &jetzt).await? {
-        melden_einmal(pool, &k).await?;
+        let (fehler, f) = match tokio::spawn(melde(pool.clone(), k.clone())).await {
+            Ok(Ok(())) => continue,
+            Ok(Err(e)) => {
+                tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Meldung gescheitert");
+                (e.to_string(), e)
+            }
+            Err(j) => {
+                tracing::error!(kopplung = k.id, error = %j, "Instanzkopplung: Meldung in Panik");
+                let text = MELDUNG_ABGEBROCHEN.to_string();
+                (text.clone(), AppError::Internal(text))
+            }
+        };
+        if let Err(e) = save_fehlschlag(pool, &k, &fehler).await {
+            tracing::warn!(kopplung = k.id, error = %e, "Instanzkopplung: Fehlversuch nicht gespeichert");
+        }
+        erster.get_or_insert(f);
     }
     if let Some(grenze) = crate::zeit::plus_minuten(&jetzt, -ANGEBAHNT_MINUTEN) {
         repo::discard_angebahnte(pool, &grenze).await?;
     }
-    Ok(())
+    erster.map_or(Ok(()), Err)
 }
 
-/// Startet den Hintergrund-Task: alle fünf Sekunden ein [`durchlauf`]. Ohne Kopplung baut er nie
-/// eine Verbindung auf.
+/// Startet den Hintergrund-Task: alle fünf Sekunden ein [`run_durchlauf`] in einem eigenen Task,
+/// damit eine Panik den Takt nicht beendet (LLH-2184). Ohne Kopplung baut er nie eine Verbindung
+/// auf.
 pub fn start(pool: SqlitePool) {
     tokio::spawn(async move {
         let mut takt = tokio::time::interval(Duration::from_secs(5));
         takt.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             takt.tick().await;
-            if let Err(e) = run_durchlauf(&pool).await {
-                tracing::warn!(error = %e, "Instanzkopplung: Durchlauf gescheitert");
+            let p = pool.clone();
+            match tokio::spawn(async move { run_durchlauf(&p).await }).await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => tracing::warn!(error = %e, "Instanzkopplung: Durchlauf gescheitert"),
+                Err(j) => tracing::error!(error = %j, "Instanzkopplung: Durchlauf in Panik"),
             }
         }
     });
@@ -2644,5 +2705,112 @@ mod tests {
         assert!(normalize_adresse("ftp://hub.example.org").is_err());
         assert!(normalize_adresse("https://nutzer:pw@hub.example.org").is_err());
         assert!(normalize_adresse("hub.example.org").is_err());
+    }
+
+    /// Zwei meldende Kopplungen ohne Gegenüber im Netz; die Meldung ersetzt eine Attrappe.
+    async fn zwei_meldende() -> SqlitePool {
+        let pool = crate::db::test_pool().await;
+        for id in [1, 2] {
+            sqlx::query(
+                "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+                 gegenueber_name, richtung, zustand, gegenueber_adresse) \
+                 VALUES (?, ?, 'x', 'G', 'meldet_sich', 'aktiv', 'https://h')",
+            )
+            .bind(id)
+            .bind(format!("g{id}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        pool
+    }
+
+    async fn fehlversuch(pool: &SqlitePool, id: i64) -> (Option<String>, i64, Option<String>) {
+        sqlx::query_as(
+            "SELECT letzter_fehler, fehlversuche, naechste_meldung_at FROM instanz_kopplung \
+             WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// LLH-2184 (INST-06): Scheitert die Meldung einer Kopplung, meldet sich die nächste trotzdem;
+    /// die gescheiterte bekommt Fehler und Abstand, statt jeden Tick wieder vorn zu stehen.
+    #[tokio::test]
+    async fn eine_gescheiterte_kopplung_haelt_die_naechste_nicht_an() {
+        let pool = zwei_meldende().await;
+        let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g = gemeldet.clone();
+        let jetzt = crate::zeit::jetzt();
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
+            let g = g.clone();
+            async move {
+                if k.id == 1 {
+                    return Err(AppError::Internal("kaputt".into()));
+                }
+                g.lock().unwrap().push(k.id);
+                Ok(())
+            }
+        })
+        .await;
+        assert!(
+            r.is_err(),
+            "der Lauf meldet den Fehler nach allen Kopplungen (LLH-1674)"
+        );
+        assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
+        let (fehler, versuche, naechste) = fehlversuch(&pool, 1).await;
+        assert!(fehler.is_some_and(|f| f.contains("kaputt")));
+        assert_eq!(versuche, 1);
+        assert!(naechste.is_some_and(|n| n > jetzt), "Abstand gesetzt");
+        assert_eq!(fehlversuch(&pool, 2).await.1, 0);
+    }
+
+    /// LLH-2184 (INST-06): Eine Panik in der Meldung einer Kopplung beendet den Lauf nicht und
+    /// zählt wie ein Fehler.
+    #[tokio::test]
+    async fn eine_panik_in_einer_kopplung_haelt_die_naechste_nicht_an() {
+        let pool = zwei_meldende().await;
+        let gemeldet = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g = gemeldet.clone();
+        let r = run_durchlauf_mit(&pool, move |_pool, k| {
+            let g = g.clone();
+            async move {
+                assert_ne!(k.id, 1, "Attrappe: Panik in Kopplung 1");
+                g.lock().unwrap().push(k.id);
+                Ok(())
+            }
+        })
+        .await;
+        assert!(r.is_err(), "auch eine Panik meldet der Lauf am Ende");
+        assert_eq!(*gemeldet.lock().unwrap(), vec![2]);
+        let (fehler, versuche, _) = fehlversuch(&pool, 1).await;
+        assert_eq!(fehler.as_deref(), Some(MELDUNG_ABGEBROCHEN));
+        assert_eq!(versuche, 1);
+    }
+
+    /// LLH-2184 (Audit R1): Stammdaten-`daten`, die kein Objekt sind, ließen `translate` beim
+    /// Schreiben einer Spalte in Panik geraten; die Antwort gilt als ungültig.
+    #[test]
+    fn stammdaten_ohne_objekt_lehnt_die_antwort_ab() {
+        let mit = |daten: Option<serde_json::Value>| {
+            let mut a = antwort(1, 0);
+            a.orgs[0].stammdaten = vec![StammdatenLieferung {
+                art: "einheit_typ".into(),
+                schluessel: "1".into(),
+                stand: 1,
+                geloescht: false,
+                daten,
+                geheimnis: None,
+                ursprung: None,
+            }];
+            a
+        };
+        assert!(check_antwort(&mit(Some(serde_json::json!(5)))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!("x")))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!([1])))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!({})))).is_ok());
+        assert!(check_antwort(&mit(None)).is_ok());
     }
 }

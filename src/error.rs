@@ -48,9 +48,10 @@ pub enum AppError {
     /// Der Dienst kann die Anfrage vorübergehend nicht bedienen (503), z. B. weil der Virenscanner
     /// fail-closed nicht erreichbar ist. Signalisiert „später erneut versuchen“.
     ServiceUnavailable(String),
-    /// Zu viele Anfragen (429), heute nur die Anmelde-Bremsen: je Quelle (`auth::rate_limit`) und
-    /// je Konto am zweiten Faktor (`auth::totp::schutz`). Anders als 503: dieser eine Aufrufer
-    /// darf gerade nicht, vorübergehend und selbstheilend.
+    /// Zu viele Anfragen (429): die Anmelde-Bremsen je Quelle (`auth::rate_limit`) und je Konto am
+    /// zweiten Faktor (`auth::totp::schutz`) sowie die Upload-Plätze je Konto
+    /// (`transfer::upload_konto`, LLH-2188). Anders als 503: dieser eine Aufrufer darf gerade
+    /// nicht, vorübergehend und selbstheilend.
     TooManyRequests(String),
     /// Body über dem Limit der Route (413, LFH-1074): abgewiesen beim Lesen, vor dem Handler
     /// (`crate::extract::JsonBody`).
@@ -72,6 +73,19 @@ pub enum AppError {
     UnprocessableGrund {
         meldung: String,
         grund: &'static str,
+    },
+    /// 409 mit maschinenlesbarem Grund (LLH-2201): `{error, grund}` wie
+    /// [`AppError::UnprocessableGrund`]; heute nur der Doppelversand im Ausgangskorb (`doppelt`).
+    ConflictGrund {
+        meldung: String,
+        grund: &'static str,
+    },
+    /// 429 mit maschinenlesbarem Grund und `Retry-After` in Sekunden (LLH-2201): `{error, grund}`;
+    /// heute nur die Sendegrenze des Ausgangskorbs (`sendegrenze`, ADR-0122).
+    TooManyRequestsGrund {
+        meldung: String,
+        grund: &'static str,
+        retry_after_s: u64,
     },
     /// Die Person steht in keiner Liste dieser Sitzung (404, LLH-1682, Change
     /// `l3vfnpdz-personen-zeilenabgleich` D4): `{error, grund: "nicht_in_liste"}`. Additiv zum
@@ -171,7 +185,9 @@ impl std::fmt::Display for AppError {
                 "Der Datensatz wurde zwischenzeitlich geändert. Bitte neu laden."
             ),
             AppError::UnprocessableEntity(m) => write!(f, "{m}"),
-            AppError::UnprocessableGrund { meldung, .. } => write!(f, "{meldung}"),
+            AppError::UnprocessableGrund { meldung, .. }
+            | AppError::ConflictGrund { meldung, .. }
+            | AppError::TooManyRequestsGrund { meldung, .. } => write!(f, "{meldung}"),
             AppError::Database(e) => write!(f, "Datenbankfehler: {e}"),
             AppError::Internal(m) => write!(f, "{m}"),
             AppError::NotImplemented(m) => write!(f, "{m}"),
@@ -212,7 +228,9 @@ impl AppError {
             }
             AppError::NotFound | AppError::NichtInListe => StatusCode::NOT_FOUND,
             AppError::Validation(_) => StatusCode::BAD_REQUEST,
-            AppError::Conflict(_) | AppError::Veraltet => StatusCode::CONFLICT,
+            AppError::Conflict(_) | AppError::Veraltet | AppError::ConflictGrund { .. } => {
+                StatusCode::CONFLICT
+            }
             AppError::UnprocessableEntity(_) | AppError::UnprocessableGrund { .. } => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
@@ -234,7 +252,9 @@ impl AppError {
             AppError::NotImplemented(_) => StatusCode::NOT_IMPLEMENTED,
             AppError::BadGateway(_) => StatusCode::BAD_GATEWAY,
             AppError::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-            AppError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
+            AppError::TooManyRequests(_) | AppError::TooManyRequestsGrund { .. } => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             AppError::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             AppError::UpgradeRequired(_) => StatusCode::UPGRADE_REQUIRED,
             AppError::Zeilen { .. } => StatusCode::UNPROCESSABLE_ENTITY,
@@ -367,8 +387,23 @@ impl IntoResponse for AppError {
             )
                 .into_response();
         }
-        if let AppError::UnprocessableGrund { meldung, grund } = self {
+        if let AppError::UnprocessableGrund { meldung, grund }
+        | AppError::ConflictGrund { meldung, grund } = self
+        {
             return (status, Json(json!({ "error": meldung, "grund": grund }))).into_response();
+        }
+        if let AppError::TooManyRequestsGrund {
+            meldung,
+            grund,
+            retry_after_s,
+        } = self
+        {
+            return (
+                status,
+                [(axum::http::header::RETRY_AFTER, retry_after_s.to_string())],
+                Json(json!({ "error": meldung, "grund": grund })),
+            )
+                .into_response();
         }
         if let AppError::Veraltet = self {
             let message = self.public_message();
@@ -482,6 +517,38 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["error"], "Kein Mailserver eingerichtet");
         assert_eq!(json["grund"], "anbindung_fehlt");
+    }
+
+    #[tokio::test]
+    async fn conflict_grund_ist_409_mit_grund() {
+        let resp = AppError::ConflictGrund {
+            meldung: "Schon gesendet".into(),
+            grund: "doppelt",
+        }
+        .into_response();
+        assert_eq!(resp.status(), StatusCode::CONFLICT);
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["error"], "Schon gesendet");
+        assert_eq!(json["grund"], "doppelt");
+    }
+
+    #[tokio::test]
+    async fn too_many_requests_grund_ist_429_mit_retry_after() {
+        let resp = AppError::TooManyRequestsGrund {
+            meldung: "Sendegrenze erreicht".into(),
+            grund: "sendegrenze",
+            retry_after_s: 125,
+        }
+        .into_response();
+        assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            resp.headers().get(axum::http::header::RETRY_AFTER).unwrap(),
+            "125"
+        );
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["grund"], "sendegrenze");
     }
 
     #[tokio::test]

@@ -186,8 +186,8 @@ Für Einsatzleitung und Führungspersonal, nur mit Verbindung:
 2. Den Inhalt schreiben; ein Eintrag nur aus Dateien geht nicht.
 3. „Erfassen“ wählen. Erst jetzt werden die Dateien hochgeladen und mit dem Eintrag verbunden.
 
-Ein Eintrag trägt höchstens zehn Dateien zu je höchstens 25 MiB. Ohne Netz steht neben „Anhang“
-„offline“. Scheitert das Hochladen einer Datei, wird der Eintrag nicht erfasst, und die Leiste
+Ein Eintrag trägt höchstens zehn Dateien zu je höchstens 25 MiB, der Dateiname höchstens
+255 Zeichen. Ohne Netz steht neben „Anhang“ „offline“. Scheitert das Hochladen einer Datei, wird der Eintrag nicht erfasst, und die Leiste
 nennt den Grund.
 
 ### Mit mehreren Entwürfen arbeiten

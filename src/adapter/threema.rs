@@ -12,7 +12,7 @@
 
 pub mod krypto;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use age::secrecy::{ExposeSecret, SecretString};
@@ -21,8 +21,7 @@ use self::krypto::{
     oeffentlicher_schluessel, parse_oeffentlich_hex, PrivaterSchluessel, Verschluesselt,
 };
 use super::zustand::AdapterFehler;
-use crate::ausgehend::{client_builder, Zweck};
-use crate::public_api::webhook::ziel::{fehler_art, WebhookResolver};
+use crate::public_api::webhook::ziel::fehler_art;
 use crate::public_api::webhook::WebhookFehler;
 
 /// Basis der API.
@@ -130,14 +129,11 @@ impl Ziel {
     }
 }
 
+/// Der Client über den Bauplan des Rahmens (`ziel::client_builder_mit_zielschutz`, ADR-0077),
+/// mit eigenem Gesamtzeitlimit je Zweck. Die feste [`API`] besteht den Zielschutz (Test).
 fn build_client(lan_erlaubt: bool, zeitlimit: Duration) -> reqwest::Client {
-    client_builder(Zweck::Adapter)
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .https_only(true)
-        .connect_timeout(super::ziel::VERBINDUNG_ZEITLIMIT)
+    super::ziel::client_builder_mit_zielschutz(lan_erlaubt)
         .timeout(zeitlimit)
-        .dns_resolver(Arc::new(WebhookResolver { lan_erlaubt }))
         .build()
         .expect("Threema-Client baubar")
 }
@@ -320,7 +316,13 @@ mod tests {
     use axum::routing::{get, post};
     use axum::Router;
     use std::collections::HashMap;
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
+
+    /// LLH-2202: Die feste Basis besteht den Zielschutz des Rahmens (ADR-0077).
+    #[test]
+    fn feste_basis_besteht_den_zielschutz() {
+        crate::public_api::webhook::ziel::check_url(API, false).unwrap();
+    }
 
     const SECRET: &str = "geheim-1234";
 

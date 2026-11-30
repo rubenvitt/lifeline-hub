@@ -123,6 +123,22 @@ Spec `eingabegrenzen`, Herleitung
   `tests/eingabegrenzen_spiegel.rs` vergleicht Name für Name. Neue Grenze → beide Seiten und
   die Tabelle im Test.
 
+## Backend — Upload-Grenzen (LLH-2188)
+
+ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
+- **Dateiname nur über `anhang::ermittle_mime_aus`** (`DATEINAME_MAX`, 400, nie gekürzt). Ein
+  Name, den niemand getippt hat (Kartenbild aus dem Dateinamen), wird wie unter
+  „Eingabegrenzen“ gekürzt.
+- **Eine neue Upload-Route bekommt alles über den Stapel `upload_grenze`** in `src/app.rs`: Konto
+  (401), Mindestplatz (503 mit Grund, `speicher::pruefe_platz`), zwei Plätze je Konto (429),
+  gemeinsamer Platz (503), Mindestdurchsatz (408) und nach 2xx den Speicherhinweis. Kein Handler
+  prüft davon etwas selbst. Gemeint sind Routen mit Body-Grenze über 4 MiB
+  (`tests/zulassung_guard.rs`); Organisationslogo und kleine Importe bleiben bewusst ohne.
+- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`.**
+- **Grenzen reisen in `AppState::speicher` und `RouterOptionen::upload_durchsatz`**, nie in einem
+  prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
+  `setup_mit_optionen`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →
@@ -184,7 +200,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
     die Laufreihenfolge, welchen Wert alle sehen. Die Liste der Setzer führt der Wächter; ein
     neuer Setzer kommt dorthin.
   - Sie startet echte Instanzen über `instanz_hilfen` oder erzeugt sonst über eine echte
-    Verbindung von 127.0.0.1 Fehlversuche. Die Sperre in `auth::rate_limit` (10 je 300 s) gilt
+    Verbindung von 127.0.0.1 Fehlversuche. Die Sperren in `auth::rate_limit` (10 je 300 s) gelten
     je Quelle und Prozess. Die 13 Kopplungsdateien sperrten sich im Bündel gegenseitig aus,
     abhängig von der Reihenfolge (gemessen: 48 Fehler).
   - Sie setzt einen globalen `tracing`-Subscriber.
@@ -568,6 +584,14 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   macht das Absenden idempotent (`UNIQUE(org_id, client_id)`); vorhandene Versände einer
   wiederholten Anfrage kommen **vor** den Zustandsprüfungen zurück, geprüft wird nur, was neu
   angelegt wird.
+- **Mengen- und Ratengrenze** (LLH-2201,
+  [ADR-0122](../docs/architektur/entscheidungen/ADR-0122-der-ausgangskorb-sendet-eine-fassung-je-adresse-einmal-und-begrenzt-je-stunde.md),
+  `ausgang::grenze`): dieselbe Fassung an dieselbe Kanal-Adresse noch einmal ist 409 `doppelt`
+  (`AppError::ConflictGrund`), der Weg ist „Erneut senden“; je Einsatz, Person und Kanal höchstens
+  60 Versände je Stunde, Fax 20, darüber 429 `sendegrenze` mit `Retry-After`
+  (`AppError::TooManyRequestsGrund`). Beide Prüfungen laufen vor dem Fax-PDF und maßgeblich in der
+  Schreibtransaktion (`routes::ausgang::pruefe_grenzen`); die Wiederholung derselben `client_id`
+  kommt vorher zurück.
 - **Lauf ohne Datenbankverbindung während SMTP:** fällige Zeile lesen, Verbindung zurückgeben,
   zustellen; Ergebnis und ETB-Eintrag in **einer** Transaktion (`write_retry!`),
   `live.publiziere` und Einsatz-Ereignis erst **nach** dem Commit.
@@ -668,7 +692,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
 
 ## Backend — Schutzköpfe (LFH-797, LLH-2191)
 
-Entscheidung: ADR-0116; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
@@ -874,7 +898,7 @@ Herleitung in
   - **Kontogeheimnisse nur über `stammdaten::geheimnis`** (age an den Empfänger aus der
     Meldung, nur bei bestätigter Platte, Admins nur mit Anmelde-Passkey, keine Gerätekonten).
     Ob die Passkey-Pflicht gilt, sagt allein `geheimnis::is_passkey_pflichtig` (Login,
-    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0016](../docs/architektur/entscheidungen/ADR-0016-admins-einer-verteilenden-instanz-melden-sich-per-passkey-an.md).
+    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0120](../docs/architektur/entscheidungen/ADR-0120-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md).
   - **Systemrolle `admin` vom Hub nur an einer Instanz mit einer Org** (`uebernehmen`); sonst
     `keiner` mit Hinweis an der Kopplung.
   - **Der Bestand ist, was die Lieferung als Zeile baut** (LLH-1871): Was in
@@ -907,6 +931,21 @@ Herleitung in
     Ein Inhalt über `anhang::INHALT_MAX` wird nicht geholt (`anhang::ZU_GROSS`). Trägt die Zeile
     eine Spalte `sha256`, liefert der Führer die Prüfsumme daraus, ohne den Inhalt zu lesen, und
     zieht sie beim ersten Stück nach, wenn sie nicht stimmt.
+  - **Kontingent je Kopplung (LLH-2184)** (`spiegel::kontingent`, Startoptionen
+    `--instanz-spiegel-einsaetze-max`, Vorgabe 2000, und `--instanz-spiegel-inhalt-gib-max`,
+    Vorgabe 20): Über der Grenze legt `spiegel::uebernehmen` keinen neuen Spiegel an (Stand 0,
+    bestehende gleichen weiter ab), und `spiegel::anhang` beginnt keinen neuen Spiegel-Inhalt
+    (`offene_abrufe`, erstes Stück in `uebernehme_teile`, 409 `KONTINGENT` beim Anfordern).
+    Es zählen alle Spiegel der Kopplung und die Größe fertiger und begonnener Inhalte; Inhalte
+    eigener Einsätze und ein eingespieltes Archiv nicht. Der Hinweis entsteht zur Lesezeit
+    (`repo::load_spiegel_stand`). Ein neuer Weg, der Spiegel oder Inhalte anlegt, fragt das
+    Kontingent. Herleitung:
+    `docs/superpowers/specs/2026-11-30-bpadlblp-abgleich-robust-gegenstelle-design.md`.
+  - **Ein Hintergrundlauf der Instanzkopplung trennt die Kopplungen** (LLH-2184): jede in einem
+    eigenen `tokio::spawn` (`melden::run_durchlauf`, `spiegel::takt::durchlauf`); ein Fehler
+    oder eine Panik wird ihr Fehlversuch mit Abstand, nie der Abbruch des Laufs, und `start`
+    spawnt jeden Durchlauf. Daten der Gegenstelle prüft die Annahme (`check_antwort`,
+    `SpiegelPaket::check`), bevor ein Index, ein `expect` oder eine Rechnung sie trifft.
   - **Ein Verweis ohne Fremdschlüssel** in einer gespiegelten Tabelle (polymorpher Bezug,
     Kennung in Text oder JSON) steht in `spiegel::schema::VERWEISE_OHNE_FK` samt Auflösung; ein
     Fremdschlüssel zeigt auf eine gespiegelte Tabelle, auf Stammdaten, `benutzer` oder

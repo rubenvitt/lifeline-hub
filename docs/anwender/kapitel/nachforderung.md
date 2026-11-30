@@ -304,7 +304,9 @@ Für Einsatzleitung und Führungspersonal:
    Nachforderung mit einer Adresse, wenn er eine hat: sein erster Matrix-Raum, sonst seine erste
    Mailadresse.
 3. „Senden“ wählen. An der Karte zeigt der Abschnitt „Versand“ je Adresse den Stand und
-   „Erneut senden“.
+   „Erneut senden“. Eine Adresse, an die die Nachforderung schon ging, steht im Dialog mit
+   „gesendet“; mit unverändertem Text lehnt die App einen zweiten Versand dorthin ab, nach einer
+   Änderung geht er. Grenzen je Stunde wie beim Lagebericht.
 
 ## Hintergrund
 

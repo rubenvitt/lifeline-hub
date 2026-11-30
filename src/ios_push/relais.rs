@@ -19,8 +19,9 @@ pub enum Stufe {
     Hinweis,
 }
 
-/// Eine Nachricht an ein Gerät. `nutzlast` ist der verschlüsselte Teil, Base64url.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+/// Eine Nachricht an ein Gerät. `nutzlast` ist der verschlüsselte Teil, Base64url. `Debug` ohne
+/// Token und Nutzlast (LLH-2202).
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RelaisNachricht {
     pub token: String,
     pub umgebung: Umgebung,
@@ -31,6 +32,19 @@ pub struct RelaisNachricht {
     /// Bundle-ID der Ziel-App (ADR-0111); ohne gilt die Lifeline-App des Relais.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thema: Option<String>,
+}
+
+impl std::fmt::Debug for RelaisNachricht {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RelaisNachricht")
+            .field("token", &"…")
+            .field("umgebung", &self.umgebung)
+            .field("stufe", &self.stufe)
+            .field("kollaps", &self.kollaps)
+            .field("nutzlast_laenge", &self.nutzlast.len())
+            .field("thema", &self.thema)
+            .finish()
+    }
 }
 
 /// Ergebnis je Nachricht.

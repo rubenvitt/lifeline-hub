@@ -236,14 +236,7 @@ export function useKartenbilder({
       const ecken: Ecken =
         kartenRef.current?.initialeEckenFuerBild(ar) ?? eckenAusBounds(9, 49.95, 9.1, 50);
       return fortschritt.begleite((onFortschritt) =>
-        ladeHintergrundbildHoch(
-          einsatzId,
-          datei,
-          ecken,
-          datei.name,
-          aktiveAnsichtId ?? null,
-          onFortschritt,
-        ),
+        ladeHintergrundbildHoch(einsatzId, datei, ecken, aktiveAnsichtId ?? null, onFortschritt),
       );
     },
     // Auch nach einem unklaren Ausgang: die Liste zeigt, ob das Bild angekommen ist.

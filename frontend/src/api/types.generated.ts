@@ -1654,11 +1654,11 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0398_benachrichtigung_auftrag_abgelehnt.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
@@ -2514,6 +2514,15 @@ export interface components {
          * @enum {string}
          */
         Dienststatus: "in_dienst" | "ausser_dienst";
+        /** @description Alle offenen Vorschläge eines Zugangs verwerfen (`POST …/report-suggestions/discard`). */
+        DiscardReportSuggestions: {
+            access_id: string;
+        };
+        /** @description Wie viele Vorschläge das Sammelverwerfen verworfen hat (0, wenn keine offen waren). */
+        DiscardedReportSuggestions: {
+            /** Format: int64 */
+            discarded: number;
+        };
         /**
          * @description Eine Anlage auf dem Wire. `id` ist die **Linker-id**; die Datei ist nur über die Route des
          *     Dokuments ladbar. `nummer` ist die Anlagen-Nummer (1, 2, …) in der Reihenfolge des Dokuments.
@@ -3724,7 +3733,7 @@ export interface components {
         /**
          * @description Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
          *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
-         *     `0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen
+         *     `0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen
          *     zusammenpassen (Test
          *     `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
          *     [`AnmeldeEintragAnzeige`] (LFH-120).
@@ -6347,7 +6356,7 @@ export interface components {
          *     die Emitter routen über `as_str()`, das Frontend filtert exakt auf diese Wire-Tags.
          * @enum {string}
          */
-        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
+        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
         /**
          * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
          *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
@@ -8381,6 +8390,7 @@ export interface components {
         };
         /** @description Ein offener Meldungsvorschlag eines Fremdsystems (`GET …/report-suggestions`). */
         ReportSuggestion: {
+            access?: components["schemas"]["ReportSuggestionAccess"] | null;
             /** Format: int64 */
             id: number;
             /** @description Empfangszeitpunkt am Server (UTC). */
@@ -8389,6 +8399,29 @@ export interface components {
             sent_at?: string | null;
             source: components["schemas"]["ReportSuggestionSource"];
             text: string;
+        };
+        /** @description Ein Maschinenzugang, von dem Vorschläge stammen. */
+        ReportSuggestionAccess: {
+            id: string;
+            name: string;
+        };
+        /** @description Offene Vorschläge eines Zugangs am Einsatz (für das Sammelverwerfen). */
+        ReportSuggestionAccessCount: {
+            /** Format: int64 */
+            count: number;
+            id: string;
+            name: string;
+        };
+        /** @description Die offenen Vorschläge eines Einsatzes (LLH-2180): höchstens 200, älteste zuerst. */
+        ReportSuggestionList: {
+            /** @description Je Zugang mit offenen Vorschlägen dessen Zahl, die meisten zuerst. */
+            by_access: components["schemas"]["ReportSuggestionAccessCount"][];
+            items: components["schemas"]["ReportSuggestion"][];
+            /**
+             * Format: int64
+             * @description Offene, nicht abgelaufene Vorschläge über `items` hinaus.
+             */
+            more: number;
         };
         /** @description Wer einen Vorschlag geschickt hat. */
         ReportSuggestionSource: {

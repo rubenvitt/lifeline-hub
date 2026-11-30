@@ -302,8 +302,9 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_ADMIN_USER", default_value = "admin")]
     pub admin_user: String,
 
-    /// Passwort des initialen Admin-Kontos. Fehlt es, wird beim ersten Start
-    /// ein Zufalls-Passwort erzeugt und ins Log geschrieben.
+    /// Startpasswort des initialen Admin-Kontos (8–128 Zeichen). Fehlt es, wird beim ersten
+    /// Start ein Zufalls-Passwort erzeugt und ins Log geschrieben. Bei der ersten Anmeldung legt
+    /// der Admin ein eigenes fest.
     #[arg(long, env = "LIFELINE_ADMIN_PASSWORD")]
     pub admin_password: Option<GeheimesPasswort>,
 
@@ -341,6 +342,17 @@ pub struct Config {
     /// nicht unbegrenzt blockiert.
     #[arg(long, env = "LIFELINE_CLAMAV_TIMEOUT_SECS", default_value_t = 30)]
     pub clamav_timeout_secs: u64,
+
+    /// So viel Platz (MiB) muss im Verzeichnis der Datenbank nach einem Upload frei bleiben
+    /// (LLH-2188). Darunter nimmt der Server keinen Upload an (503 mit Grund): ein voller
+    /// Datenträger stoppte sonst jeden Schreiber, auch die Datenbank selbst.
+    #[arg(long, env = "LIFELINE_UPLOAD_MINDESTPLATZ_MIB", default_value_t = crate::speicher::MINDESTPLATZ_MIB_VORGABE)]
+    pub upload_mindestplatz_mib: u64,
+
+    /// Ab so vielen MiB Dateien je Einsatz bekommt die Einsatzleitung einen Hinweis „Viel
+    /// Speicher belegt“ (LLH-2188). Uploads gehen weiter.
+    #[arg(long, env = "LIFELINE_EINSATZ_SPEICHER_HINWEIS_MIB", default_value_t = crate::speicher::EINSATZ_HINWEIS_MIB_VORGABE)]
+    pub einsatz_speicher_hinweis_mib: u64,
 
     /// **Dev-Escape, schwächt den SSRF-Schutz:** erlaubt Karten-Downloads von
     /// Loopback-Adressen (lokaler Dev-Object-Store, auch über http). Default AUS.
@@ -540,6 +552,17 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_OFFLINE_KATALOG_MANIFEST_URL")]
     pub offline_katalog_manifest_url: Option<String>,
 
+    /// Zusätzliche öffentliche Schlüssel (Base64url, kommagetrennt), denen der Hub beim signierten
+    /// Manifest des Offline-Katalogs vertraut (LLH-2203, ADR-0121), etwa für einen eigenen
+    /// karten-service. Die Schlüssel des Projekts sind einkompiliert. Vertraut der Hub einem
+    /// Schlüssel, gilt nur noch ein signiertes Manifest.
+    #[arg(
+        long,
+        env = "LIFELINE_OFFLINE_KATALOG_SCHLUESSEL",
+        value_delimiter = ','
+    )]
+    pub offline_katalog_schluessel: Vec<String>,
+
     /// Austauschverzeichnis für den HEIC-Decoder (LFH-1000). Liegt darin `libheif.js` oder
     /// `libheif.wasm`, liefert der Server diese Datei unter `/bibliotheken/libheif/` statt der
     /// eingebetteten aus; eine fehlende Datei bleibt die eingebettete. So lässt sich die
@@ -555,7 +578,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
-    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0116). **Default aus**, wirkt nur unter
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0117). **Default aus**, wirkt nur unter
     /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
     /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
     /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
@@ -682,6 +705,26 @@ pub struct Config {
         value_parser = clap::value_parser!(u64).range(2..=600)
     )]
     pub instanz_spiegel_sekunden: u64,
+
+    /// Höchstzahl Spiegel-Einsätze je Kopplung (LLH-2184): Darüber legt der Abgleich keinen neuen
+    /// Spiegel an, bestehende gleichen weiter ab, und die Kopplung zeigt einen Hinweis.
+    #[arg(
+        long,
+        env = "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+        default_value_t = crate::instanz::spiegel::kontingent::EINSAETZE_VORGABE,
+        value_parser = clap::value_parser!(u64).range(1..=1_000_000)
+    )]
+    pub instanz_spiegel_einsaetze_max: u64,
+
+    /// Höchstens so viele GiB Inhalte (Anhänge, Pläne, Karten) holt der Abgleich je Kopplung
+    /// (LLH-2184); begonnene laufen zu Ende, die Kopplung zeigt einen Hinweis.
+    #[arg(
+        long,
+        env = "LIFELINE_INSTANZ_SPIEGEL_INHALT_GIB_MAX",
+        default_value_t = crate::instanz::spiegel::kontingent::GIB_VORGABE,
+        value_parser = clap::value_parser!(u64).range(1..=100_000)
+    )]
+    pub instanz_spiegel_inhalt_gib_max: u64,
 
     /// BYO-Zertifikat (PEM). Nur zusammen mit `--tls-key`. Gesetzt → höchste Präzedenz;
     /// fehlend/ungültig → fail-fast (kein stiller Fallback bei explizitem BYO).
@@ -1111,7 +1154,7 @@ pub enum Command {
     /// Den Lizenztext ausgeben (LLH-1446, Quelle: `LICENSE`).
     Lizenz,
     /// Notfall: einem System-Admin, der seinen Passkey verloren hat, wieder Zugang geben
-    /// (LLH-1493, ADR-0016).
+    /// (LLH-1493, ADR-0120).
     ///
     /// Entfernt seine Anmelde-Passkeys, setzt ein Einmalpasswort mit Wechselpflicht und beendet
     /// seine Sitzungen; die Admin-Spur hält es fest. Für den Fall, dass kein anderer Admin ihm in
@@ -1374,6 +1417,36 @@ mod tests {
         let c =
             try_parse_mit_env("LIFELINE_INSTANZ_SPIEGEL_SEKUNDEN", "2", &["lifeline-hub"]).unwrap();
         assert_eq!(c.instanz_spiegel_sekunden, 2);
+    }
+
+    /// Kontingent je Kopplung (LLH-2184): Vorgaben 2000 Spiegel-Einsätze und 20 GiB Inhalte,
+    /// 0 ist kein gültiger Wert.
+    #[test]
+    fn instanz_spiegel_kontingent_vorgabe_und_grenzen() {
+        let c = parse_hermetisch(["lifeline-hub"]);
+        assert_eq!(c.instanz_spiegel_einsaetze_max, 2000);
+        assert_eq!(c.instanz_spiegel_inhalt_gib_max, 20);
+        assert!(try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+            "0",
+            &["lifeline-hub"]
+        )
+        .is_err());
+        assert!(try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_INHALT_GIB_MAX",
+            "0",
+            &["lifeline-hub"]
+        )
+        .is_err());
+        let c = try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+            "5000",
+            &["lifeline-hub"],
+        )
+        .unwrap();
+        assert_eq!(c.instanz_spiegel_einsaetze_max, 5000);
+        let c = parse_hermetisch(["lifeline-hub", "--instanz-spiegel-inhalt-gib-max", "50"]);
+        assert_eq!(c.instanz_spiegel_inhalt_gib_max, 50);
     }
 
     /// Web Push ist per Vorgabe aus (LLH-1223); mit Schalter ist der Kontakt Pflicht und muss
@@ -1697,7 +1770,7 @@ mod tests {
         );
     }
 
-    /// HSTS nur auf Wunsch (LLH-2191, ADR-0116): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0117): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
     #[test]
     fn hsts_aktiv_nur_mit_tls() {
         assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());

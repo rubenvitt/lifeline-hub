@@ -56,8 +56,8 @@ pub fn ist_absolute_http_url(s: &str) -> bool {
 pub const MAX_KACHEL_ZOOM: i64 = 24;
 
 /// Ob `z/x/y` eine existierende XYZ-Kachel bezeichnet: `0 <= z <= 24` und `0 <= x, y < 2^z`. Die
-/// Werte kommen roh aus dem Pfad einer anmeldefreien Route (LFH-930); alles andere ist keine
-/// Kachel und darf weder den Upstream noch den Kachel-Cache erreichen.
+/// Werte kommen roh aus dem Pfad (LFH-930; Sitzung oder Lagebild-Link genügen, LFH-1072); alles
+/// andere ist keine Kachel und darf weder den Upstream noch den Kachel-Cache erreichen.
 pub fn kachel_koordinate_gueltig(z: i64, x: i64, y: i64) -> bool {
     if !(0..=MAX_KACHEL_ZOOM).contains(&z) {
         return false;
@@ -517,8 +517,8 @@ pub fn proxy_client() -> &'static reqwest::Client {
 }
 
 /// Obergrenze gleichzeitiger Upstream-Abrufe aller Proxy-Routen zusammen (LFH-930). Die Routen
-/// sind anmeldefrei, und jeder hängende Abruf hielte bis zum 30-s-Timeout von [`proxy_client`]
-/// einen globalen Zulassungsplatz (`zulassung::MAX_GLEICHZEITIGE_REQUESTS`). Darüber wird sofort
+/// stehen auch jedem Lagebild-Link offen (LFH-1072), und jeder hängende Abruf hielte bis zum
+/// 30-s-Timeout von [`proxy_client`] einen globalen Zulassungsplatz (`zulassung::MAX_GLEICHZEITIGE_REQUESTS`). Darüber wird sofort
 /// abgewiesen ([`ProxyFehler::Ueberlast`] → 503), nicht gestaut: ein wartender Abruf hielte den
 /// globalen Platz genauso. Cache-Hits und Wartende auf einen gebündelten Abruf belegen keinen
 /// Platz (`tile_cache::hole_asset_cached`).
@@ -543,13 +543,45 @@ pub fn abruf_platz(grenze: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, Prox
 /// vertraut — beim Streamen hart gekappt.
 pub const ASSET_BYTE_CAP: usize = 8 * 1024 * 1024;
 
+/// Typen, die der Kartenproxy unverändert ausliefert (LLH-2199, AUSG-01): Vektor-Kacheln und
+/// Glyphen, Rasterbilder und JSON (Sprite-Index, TileJSON, GeoJSON). Keiner davon führt beim
+/// direkten Aufruf Skript aus. Eine Liste für alle Slot-Arten, weil MapLibre die Bytes nach
+/// Slot-Art deutet und nicht nach dem Typ; eine engere Liste je Art bräche nur Quellen, die etwa
+/// Kacheln als `application/octet-stream` liefern.
+const ERLAUBTE_ASSET_TYPEN: &[&str] = &[
+    "application/x-protobuf",
+    "application/vnd.mapbox-vector-tile",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "application/json",
+    "application/geo+json",
+    "application/octet-stream",
+];
+
+/// Klemmt den `Content-Type` eines geproxyten Assets auf [`ERLAUBTE_ASSET_TYPEN`] (LLH-2199,
+/// AUSG-01). Parameter (`; charset=…`) fallen weg, Groß-/Kleinschreibung zählt nicht; alles
+/// andere, auch `image/svg+xml`, `application/xhtml+xml` und `text/*`, wird
+/// `application/octet-stream`. Gilt beim Abruf und noch einmal beim Ausliefern, damit auch
+/// Einträge aus dem Kachel-Cache von vor der Klemme geklemmt ankommen.
+pub fn sicherer_asset_typ(roh: Option<&str>) -> String {
+    let essenz = roh
+        .and_then(|ct| ct.split(';').next())
+        .map(|ct| ct.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    match ERLAUBTE_ASSET_TYPEN.iter().find(|t| **t == essenz) {
+        Some(t) => (*t).to_string(),
+        None => "application/octet-stream".to_string(),
+    }
+}
+
 /// Ergebnis eines geproxyten Assets: Bytes + hygienisierte, durchgereichte Header. `Clone`, weil
 /// ein gebündelter Abruf sein Ergebnis an jeden Wartenden ausgibt (`tile_cache`).
 #[derive(Debug, Clone)]
 pub struct AssetAntwort {
     pub bytes: Vec<u8>,
-    /// Content-Type — `text/*` ist auf `application/octet-stream` geklemmt (Anti-XSS; Handler
-    /// setzt zusätzlich `X-Content-Type-Options: nosniff`).
+    /// Content-Type, auf [`ERLAUBTE_ASSET_TYPEN`] geklemmt ([`sicherer_asset_typ`]; Handler setzt
+    /// zusätzlich `nosniff` und eine `sandbox`-CSP).
     pub content_type: String,
     /// Verbatim durchgereicht (kein serverseitiges Dekomprimieren — `proxy_client` läuft mit
     /// `.no_gzip()`).
@@ -593,7 +625,7 @@ fn kopf(h: &reqwest::header::HeaderMap, name: reqwest::header::HeaderName) -> Op
 }
 
 /// Verarbeitet eine erfolgreiche Upstream-Antwort: Status-Check, Header-Allowlist (Content-Type
-/// `text/*` geklemmt, Content-Encoding/Cache-Control/ETag durchgereicht — alle anderen, insb.
+/// auf eine Positivliste geklemmt, Content-Encoding/Cache-Control/ETag durchgereicht — alle anderen, insb.
 /// `Location`/`Set-Cookie`, fallen weg) und Byte-Cap-Streaming. Geteilt von `hole_asset` +
 /// `hole_asset_revalidiert`.
 async fn verarbeite_antwort(
@@ -609,14 +641,7 @@ async fn verarbeite_antwort(
     let content_encoding = kopf(h, CONTENT_ENCODING);
     let cache_control = kopf(h, CACHE_CONTROL);
     let etag = kopf(h, ETAG);
-    // Gefährliche Typen klemmen (verhindert XSS, falls ein Upstream HTML zurückgibt).
-    let content_type = match roh_ct {
-        Some(ct) if ct.trim_start().to_ascii_lowercase().starts_with("text/") => {
-            "application/octet-stream".to_string()
-        }
-        Some(ct) => ct,
-        None => "application/octet-stream".to_string(),
-    };
+    let content_type = sicherer_asset_typ(roh_ct.as_deref());
 
     let mut bytes: Vec<u8> = Vec::new();
     while let Some(chunk) = resp
@@ -1473,6 +1498,53 @@ mod service_tests {
             .await
             .unwrap();
         assert_eq!(a.content_type, "application/octet-stream", "Anti-XSS clamp");
+    }
+
+    /// LLH-2199 (AUSG-01): SVG, XHTML und XML führen beim direkten Aufruf Skript aus und dürfen
+    /// nicht mit ihrem Typ durch.
+    #[tokio::test]
+    async fn hole_asset_klemmt_skriptfaehige_typen() {
+        for ct in [
+            "image/svg+xml",
+            "application/xhtml+xml",
+            "application/xml",
+            "IMAGE/SVG+XML; charset=utf-8",
+        ] {
+            let url = spawn_response(
+                StatusCode::OK,
+                vec![("content-type", ct.into())],
+                b"<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>".to_vec(),
+            )
+            .await;
+            let a = hole_asset(&plain(), Url::parse(&url).unwrap(), 1024)
+                .await
+                .unwrap();
+            assert_eq!(a.content_type, "application/octet-stream", "{ct}");
+        }
+    }
+
+    #[test]
+    fn sicherer_asset_typ_laesst_kartentypen_durch() {
+        for (roh, erwartet) in [
+            (Some("application/x-protobuf"), "application/x-protobuf"),
+            (
+                Some("application/vnd.mapbox-vector-tile"),
+                "application/vnd.mapbox-vector-tile",
+            ),
+            (Some("image/png"), "image/png"),
+            (Some("Image/JPEG"), "image/jpeg"),
+            (Some("image/webp"), "image/webp"),
+            (Some("application/json; charset=utf-8"), "application/json"),
+            (Some("application/geo+json"), "application/geo+json"),
+            (Some("application/octet-stream"), "application/octet-stream"),
+            (Some("image/svg+xml"), "application/octet-stream"),
+            (Some("text/html"), "application/octet-stream"),
+            (Some("application/javascript"), "application/octet-stream"),
+            (Some(""), "application/octet-stream"),
+            (None, "application/octet-stream"),
+        ] {
+            assert_eq!(sicherer_asset_typ(roh), erwartet, "{roh:?}");
+        }
     }
 
     #[tokio::test]

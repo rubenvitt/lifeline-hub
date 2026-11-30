@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0117
 titel: Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als Report-Only
 status: akzeptiert
 datum: 2026-11-30
@@ -16,7 +16,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-mgys1p4b-schutzkoepfe-design.md
 ---
 
-# ADR-0116: Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als Report-Only
+# ADR-0117: Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als Report-Only
 
 ## Regeln
 

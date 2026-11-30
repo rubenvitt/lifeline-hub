@@ -26,8 +26,8 @@
 //! ungeschützt da, sondern unter eigenen Grenzen (LFH-938, [`crate::transfer`]):
 //!
 //! * Uploads teilen EINE Upload-Grenze (`transfer::MAX_GLEICHZEITIGE_UPLOADS` Plätze, ein
-//!   überzähliger bekommt sofort 503) und enden, wenn der Body [`transfer::LEERLAUF_FRIST`]
-//!   lang keine Daten liefert.
+//!   überzähliger bekommt sofort 503) und enden, wenn der Body je
+//!   [`transfer::DURCHSATZ_FENSTER`] weniger als den Mindestdurchsatz liefert (LLH-2188).
 //! * Voll-BLOB-Downloads haben je Route eine Download-Grenze
 //!   (`transfer::MAX_GLEICHZEITIGE_DOWNLOADS`, wartet auf einen Platz). Der Platz reist im
 //!   Response-Body und wird erst frei, wenn der Body gesendet oder verworfen ist; ein Client, der
@@ -39,7 +39,7 @@
 //! * Die CSV-Exporte sind die einzigen Ausnahmen ohne eigene Grenze;
 //!   `tests/zulassung_guard.rs` führt sie namentlich.
 //!
-//! [`transfer::LEERLAUF_FRIST`]: crate::transfer::LEERLAUF_FRIST
+//! [`transfer::DURCHSATZ_FENSTER`]: crate::transfer::DURCHSATZ_FENSTER
 
 use crate::error::AppError;
 use crate::log_drossel::Sammelzeile;
@@ -58,10 +58,12 @@ use tokio::sync::Semaphore;
 /// 15 s, Fachebenen 8 s, Geocoding 1,5 s) und feuern immer zuerst. Diese Schranke ist das
 /// Sicherheitsnetz gegen den hängenden Handler.
 ///
-/// Die anmeldefreien Karten-Proxy-Routen bleiben geregelt (ihr Transfer ist kurz), begrenzen ihre
-/// Upstream-Abrufe aber zusätzlich selbst auf `karte::proxy::MAX_GLEICHZEITIGE_PROXY_ABRUFE` und
-/// weisen darüber sofort mit 503 ab (LFH-930): ein hängender Kartenanbieter bindet so höchstens
-/// diese Zahl globaler Plätze bis zu seinem 30-s-Timeout.
+/// Die Karten-Proxy-Routen (Sitzung oder Lagebild-Link, LFH-1072) bleiben geregelt (ihr Transfer
+/// ist kurz), begrenzen ihre Upstream-Abrufe aber zusätzlich selbst auf
+/// `karte::proxy::MAX_GLEICHZEITIGE_PROXY_ABRUFE` und weisen darüber sofort mit 503 ab (LFH-930):
+/// ein hängender Kartenanbieter bindet so höchstens diese Zahl globaler Plätze bis zu seinem
+/// 30-s-Timeout. Die Fachebenen begrenzen ihre Abrufe je Ausschnitt ebenso
+/// (`karte::MAX_GLEICHZEITIGE_BBOX_ABRUFE`, LLH-2200).
 pub const REQUEST_BUDGET: Duration = Duration::from_secs(60);
 
 /// Obergrenze gleichzeitig laufender geregelter Requests. Im Normalbetrieb greift sie nie; sie

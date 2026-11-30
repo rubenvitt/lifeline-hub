@@ -49,6 +49,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::Vermisstenmeldung => "Vermisstenmeldung",
         BenachrichtigungArt::WiederVerfuegbar => "Wieder verfügbar",
         BenachrichtigungArt::ChatErwaehnung => "Erwähnt im Chat",
+        BenachrichtigungArt::SpeicherKontingent => "Viel Speicher belegt",
         BenachrichtigungArt::EinsatzAufnahme => "Aufgenommen in einen Einsatz",
         BenachrichtigungArt::EinsatzNeu => "Neuer Einsatz",
         BenachrichtigungArt::FuehrungUngueltig => "Ungültige Übernahme der Führung",

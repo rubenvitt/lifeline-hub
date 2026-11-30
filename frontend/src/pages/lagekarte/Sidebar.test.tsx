@@ -27,6 +27,7 @@ import { dichten, fachebeneFarbenHell } from '../../theme/tokens';
 import { hochwasserKlasse } from '../../theme/statusFarben';
 import { FACHEBENEN, fachebeneKeys } from './fachebenen';
 import { hochwasserRadius } from './hochwasserStil';
+import { KARTE_BILD_NAME_MAX } from '../../api/eingabegrenzen';
 
 const basisProps: SidebarProps = {
   einsatzId: 1,
@@ -206,6 +207,18 @@ describe('Sidebar Bild-Hintergründe', () => {
     const sw = screen.getByRole('switch', { name: /Lageplan/i });
     fireEvent.click(sw);
     expect(onBildToggle).toHaveBeenCalledWith(1, false);
+  });
+
+  // Der Server lehnt einen Namen über KARTE_BILD_NAME_MAX mit 400 ab (LLH-2188); das Feld lässt
+  // keinen längeren tippen. Mutationsprobe: ohne `maxLength` am Umbenennen fällt die Prüfung.
+  it('begrenzt den neuen Namen eines Bilds wie der Server (LLH-2188)', async () => {
+    renderMitProviders(
+      <Sidebar {...ebenenProps} darfSchreiben bilder={[bildLageplan]} bildPlatzierenId={null} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Umbenennen' }));
+    // antd bearbeitet den Namen in einer TextArea; die übrigen Treffer sind Auswahlfelder.
+    const feld = screen.getAllByDisplayValue('Lageplan').find((el) => el.tagName === 'TEXTAREA');
+    expect(feld).toHaveAttribute('maxlength', String(KARTE_BILD_NAME_MAX));
   });
 
   it('zeigt den Upload-Fortschritt und sperrt den Knopf, solange er läuft (LFH-1021)', () => {

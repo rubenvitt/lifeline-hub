@@ -28,19 +28,21 @@ export function listeHintergrundbilder(einsatzId: number): Promise<Hintergrundbi
   return apiGet<Hintergrundbild[]>(basis(einsatzId));
 }
 
-/** Lädt hoch und meldet den Stand der Übertragung (bis 25 MiB, `MAX_GROESSE` des Servers). */
+/**
+ * Lädt hoch und meldet den Stand der Übertragung (bis 25 MiB, `MAX_GROESSE` des Servers). Den
+ * Namen leitet der Server aus dem Dateinamen ab und kürzt ihn (LLH-2188); ein mitgeschickter
+ * `name` gälte als getippt und wäre über `KARTE_BILD_NAME_MAX` ein 400.
+ */
 export function ladeHintergrundbildHoch(
   einsatzId: number,
   datei: File,
   ecken: Ecken,
-  name?: string,
   ansichtId?: number | null,
   onFortschritt?: (stand: UploadFortschritt) => void,
 ): Promise<Hintergrundbild> {
   const fd = new FormData();
   fd.append('datei', datei);
   fd.append('ecken', JSON.stringify(ecken));
-  if (name !== undefined) fd.append('name', name);
   // Ansichts-Zugehörigkeit (LFH-320) als Multipart-Feld — es gibt keinen JSON-Body.
   if (ansichtId != null) fd.append('ansicht_id', String(ansichtId));
   return apiUploadMitFortschritt<Hintergrundbild>(basis(einsatzId), fd, {

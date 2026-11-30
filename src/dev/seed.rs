@@ -117,8 +117,8 @@ async fn organisation_bestimmen(
 }
 
 /// Seedet `SEED_BENUTZER` per Upsert über `benutzername`. Ein vorhandenes Konto — auch der
-/// Admin aus `bootstrap_admin` — wird inklusive Passwort-Hash auf den Dev-Stand gesetzt, damit
-/// der Login-Picker funktioniert. Argon2 läuft dadurch bei jedem Start (im Dev-Build
+/// Admin aus `bootstrap_admin` — wird inklusive Passwort-Hash auf den Dev-Stand gesetzt und vom
+/// Änderungszwang des Startpassworts befreit (AUTH-09), damit der Login-Picker funktioniert. Argon2 läuft dadurch bei jedem Start (im Dev-Build
 /// akzeptabel).
 async fn benutzer_seeden(pool: &SqlitePool, org_id: i64) -> Result<(), AppError> {
     for b in SEED_BENUTZER {
@@ -130,7 +130,8 @@ async fn benutzer_seeden(pool: &SqlitePool, org_id: i64) -> Result<(), AppError>
              ON CONFLICT(benutzername) DO UPDATE SET \
                 org_id = excluded.org_id, anzeigename = excluded.anzeigename, \
                 passwort_hash = excluded.passwort_hash, system_rolle = excluded.system_rolle, \
-                org_rolle = excluded.org_rolle, aktiv = excluded.aktiv",
+                org_rolle = excluded.org_rolle, aktiv = excluded.aktiv, \
+                passwort_wechsel_pflicht = 0",
         )
         .bind(org_id)
         .bind(b.anzeigename)
@@ -496,7 +497,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .unwrap();
-        crate::auth::bootstrap::bootstrap_admin(&pool, "Eigene", "chef", Some("pw"))
+        crate::auth::bootstrap::bootstrap_admin(&pool, "Eigene", "chef", Some("startpw12"))
             .await
             .unwrap();
         let eigene: i64 =
@@ -531,7 +532,7 @@ mod tests {
     #[tokio::test]
     async fn seed_einsaetze_tragen_nummer_und_achten_die_demo_sperre() {
         let pool = crate::db::test_pool().await;
-        crate::auth::bootstrap::bootstrap_admin(&pool, "Org", "admin", Some("pw"))
+        crate::auth::bootstrap::bootstrap_admin(&pool, "Org", "admin", Some("startpw12"))
             .await
             .unwrap();
         sqlx::query(

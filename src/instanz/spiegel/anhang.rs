@@ -20,6 +20,11 @@ pub const WIRD_GEHOLT: &str = "Der Anhang wird von der führenden Instanz geholt
 pub const ZU_GROSS: &str =
     "Der Anhang ist zu groß für den Abgleich; er liegt nur an der führenden Instanz.";
 
+/// Antwort (409), wenn ein Inhalt nicht mehr ins Kontingent der Kopplung passt (LLH-2184): der
+/// Spiegel holt ihn nicht. Kein Vertrag mit dem Frontend (es zeigt ihn wie [`ZU_GROSS`]).
+pub const KONTINGENT: &str = "Das Kontingent der Kopplung für Anhänge ist erschöpft; der Anhang \
+     liegt nur an der führenden Instanz.";
+
 /// Höchstzahl Abrufe je Paket, die nur vorab laden (ohne Anforderung).
 const VORAB_MAX: i64 = 4;
 
@@ -132,26 +137,58 @@ pub async fn offene_angabe(
     Ok(zeile.map(|(groesse, sha256)| BlobAngabe { groesse, sha256 }))
 }
 
+/// Passt ein noch nicht begonnener Inhalt der Größe `groesse` ins Kontingent der Kopplung
+/// (LLH-2184)? Begonnene laufen zu Ende; Inhalte eigener Einsätze zählen nicht.
+async fn is_im_kontingent(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    groesse: i64,
+    bytes_max: i64,
+) -> Result<bool, AppError> {
+    let belegt = super::kontingent::load_bytes_belegt(conn, kopplung_id).await?;
+    Ok(belegt.saturating_add(groesse) <= bytes_max)
+}
+
 /// Prüft vor einer Auslieferung, ob der Inhalt am Spiegel schon da ist. Fehlt er, wird er
-/// angefordert, der Abgleich geweckt, und die Antwort ist 409 [`WIRD_GEHOLT`].
+/// angefordert, der Abgleich geweckt, und die Antwort ist 409 [`WIRD_GEHOLT`]; passt er nicht
+/// mehr ins Kontingent der Kopplung, 409 [`KONTINGENT`].
 pub async fn pruefe_vorhanden(
     pool: &SqlitePool,
     art: &str,
     lokaler_schluessel: &str,
 ) -> Result<(), AppError> {
-    let offen: Option<(Option<String>, i64)> = sqlx::query_as(
-        "SELECT angefordert_at, groesse FROM spiegel_anhang \
-         WHERE art = ? AND lokaler_schluessel = ? AND fertig_at IS NULL",
+    let bytes_max = super::kontingent::aktuell().bytes;
+    pruefe_vorhanden_mit(pool, art, lokaler_schluessel, bytes_max).await
+}
+
+/// Wie [`pruefe_vorhanden`] mit der Grenze als Parameter (Tests).
+pub(crate) async fn pruefe_vorhanden_mit(
+    pool: &SqlitePool,
+    art: &str,
+    lokaler_schluessel: &str,
+    bytes_max: i64,
+) -> Result<(), AppError> {
+    let offen: Option<(Option<String>, i64, i64, Option<i64>)> = sqlx::query_as(
+        "SELECT a.angefordert_at, a.groesse, a.empfangen, o.kopplung_id FROM spiegel_anhang a \
+         LEFT JOIN einsatz_spiegel s ON s.einsatz_id = a.einsatz_id \
+         LEFT JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
+         WHERE a.art = ? AND a.lokaler_schluessel = ? AND a.fertig_at IS NULL",
     )
     .bind(art)
     .bind(lokaler_schluessel)
     .fetch_optional(pool)
     .await?;
-    let Some((angefordert, groesse)) = offen else {
+    let Some((angefordert, groesse, empfangen, kopplung)) = offen else {
         return Ok(());
     };
     if groesse > INHALT_MAX {
         return Err(AppError::Conflict(ZU_GROSS.into()));
+    }
+    if let (0, Some(k)) = (empfangen, kopplung) {
+        let mut conn = pool.acquire().await?;
+        if !is_im_kontingent(&mut conn, k, groesse, bytes_max).await? {
+            return Err(AppError::Conflict(KONTINGENT.into()));
+        }
     }
     if angefordert.is_none() {
         sqlx::query(
@@ -169,14 +206,28 @@ pub async fn pruefe_vorhanden(
 }
 
 /// Was der Spiegel bei einer Kopplung holen will: angeforderte Inhalte zuerst, dann wenige zum
-/// Vorabladen. Dazu Inhalte, die ein neuer Führer vom alten noch holt (LLH-1641, E7).
+/// Vorabladen. Dazu Inhalte, die ein neuer Führer vom alten noch holt (LLH-1641, E7). Einen
+/// noch nicht begonnenen Inhalt eines Spiegels nur, solange er ins Kontingent passt (LLH-2184).
 pub async fn offene_abrufe(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
+    bytes_max: i64,
 ) -> Result<Vec<AnhangAbruf>, AppError> {
-    let zeilen: Vec<(String, String, String, String, i64, Option<String>)> = sqlx::query_as(
+    #[allow(clippy::type_complexity)]
+    let zeilen: Vec<(
+        String,
+        String,
+        String,
+        String,
+        i64,
+        Option<String>,
+        i64,
+        bool,
+        String,
+    )> = sqlx::query_as(
         "SELECT e.kennung, a.art, a.fremder_schluessel, a.sha256, a.empfangen, \
-         a.angefordert_at FROM spiegel_anhang a JOIN einsatz e ON e.id = a.einsatz_id \
+         a.angefordert_at, a.groesse, e.spiegel = 1, a.lokaler_schluessel \
+         FROM spiegel_anhang a JOIN einsatz e ON e.id = a.einsatz_id \
          WHERE a.fertig_at IS NULL AND a.groesse <= ? AND e.kennung IS NOT NULL AND ( \
            EXISTS (SELECT 1 FROM einsatz_spiegel s \
                    JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
@@ -192,9 +243,29 @@ pub async fn offene_abrufe(
     .bind(ANHAENGE_MAX as i64)
     .fetch_all(&mut *conn)
     .await?;
+    let mut belegt = super::kontingent::load_bytes_belegt(conn, kopplung_id).await?;
     let mut vorab = 0;
     let mut abrufe = Vec::new();
-    for (kennung, art, schluessel, sha256, ab, angefordert) in zeilen {
+    for (kennung, art, schluessel, sha256, ab, angefordert, groesse, is_spiegel, lokal) in zeilen {
+        if is_spiegel && ab == 0 {
+            if belegt.saturating_add(groesse) > bytes_max {
+                // Eine Anforderung, die nicht mehr passt, verfällt: sonst hielte sie die Kopplung
+                // für immer im kurzen Takt (`takt::ist_aktiv`). Erneutes Anfordern antwortet
+                // `KONTINGENT`.
+                if angefordert.is_some() {
+                    sqlx::query(
+                        "UPDATE spiegel_anhang SET angefordert_at = NULL \
+                         WHERE art = ? AND lokaler_schluessel = ?",
+                    )
+                    .bind(&art)
+                    .bind(&lokal)
+                    .execute(&mut *conn)
+                    .await?;
+                }
+                continue;
+            }
+            belegt = belegt.saturating_add(groesse);
+        }
         if angefordert.is_none() {
             vorab += 1;
             if vorab > VORAB_MAX {
@@ -273,7 +344,7 @@ pub async fn liefere_teile(
             t.name,
             zeile_im_einsatz(t)
         )))
-        .bind(a.ab + 1)
+        .bind(a.ab.saturating_add(1))
         .bind(TEIL_GROESSE as i64)
         .bind(&a.schluessel)
         .bind(einsatz_id)
@@ -413,6 +484,7 @@ pub async fn uebernehme_teile(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     teile: &[AnhangTeil],
+    bytes_max: i64,
 ) -> Result<Vec<i64>, AppError> {
     let schema = schema::schema().await?;
     let mut fertig = Vec::new();
@@ -420,8 +492,8 @@ pub async fn uebernehme_teile(
         let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&t.daten) else {
             continue;
         };
-        let offen: Option<(i64, String, i64, i64)> = sqlx::query_as(
-            "SELECT a.einsatz_id, a.lokaler_schluessel, a.groesse, a.empfangen \
+        let offen: Option<(i64, String, i64, i64, bool)> = sqlx::query_as(
+            "SELECT a.einsatz_id, a.lokaler_schluessel, a.groesse, a.empfangen, e.spiegel = 1 \
              FROM spiegel_anhang a JOIN einsatz e ON e.id = a.einsatz_id \
              WHERE e.kennung = ? AND a.art = ? AND a.fremder_schluessel = ? AND a.sha256 = ? \
              AND a.fertig_at IS NULL AND ( \
@@ -439,9 +511,17 @@ pub async fn uebernehme_teile(
         .bind(kopplung_id)
         .fetch_optional(&mut *conn)
         .await?;
-        let Some((einsatz_id, lokal, groesse, empfangen)) = offen else {
+        let Some((einsatz_id, lokal, groesse, empfangen, is_spiegel)) = offen else {
             continue;
         };
+        // Das erste Stück eines Spiegel-Inhalts nur, solange er ins Kontingent passt (LLH-2184),
+        // auch wenn die Gegenstelle es ungefragt schickt.
+        if is_spiegel
+            && empfangen == 0
+            && !is_im_kontingent(conn, kopplung_id, groesse, bytes_max).await?
+        {
+            continue;
+        }
         if groesse > INHALT_MAX
             || t.ab != empfangen
             || bytes.is_empty()
@@ -571,6 +651,123 @@ mod tests {
         assert!(
             ts.contains(&format!("'{}'", super::WIRD_GEHOLT)),
             "ANHANG_WIRD_GEHOLT_TEXT weicht von anhang::WIRD_GEHOLT ab"
+        );
+    }
+
+    // ── Kontingent je Kopplung (LLH-2184) ─────────────────────────────────────────────────────
+
+    use super::super::kontingent::testhilfe::{exec, inhalt, spiegel, zwei_kopplungen};
+    use super::super::paket::AnhangTeil;
+    use super::{offene_abrufe, pruefe_vorhanden_mit, uebernehme_teile, KONTINGENT, WIRD_GEHOLT};
+    use crate::error::AppError;
+    use base64::Engine;
+
+    /// Spiegel an Kopplung 1 mit einem fertigen Inhalt (90 Byte) und einem angeforderten, nicht
+    /// begonnenen (Schlüssel 2, 20 Byte).
+    async fn fast_voll() -> (sqlx::SqlitePool, i64) {
+        let pool = zwei_kopplungen().await;
+        let a = spiegel(&pool, 11).await;
+        inhalt(&pool, a, 1, 90, "fertig").await;
+        inhalt(&pool, a, 2, 20, "offen").await;
+        exec(
+            &pool,
+            "UPDATE spiegel_anhang SET angefordert_at = '2026-11-30 12:00:00' \
+             WHERE lokaler_schluessel = '2'",
+        )
+        .await;
+        (pool, a)
+    }
+
+    #[tokio::test]
+    async fn ueber_dem_kontingent_wird_kein_neuer_inhalt_abgerufen() {
+        let (pool, _) = fast_voll().await;
+        let mut conn = pool.acquire().await.unwrap();
+        assert!(offene_abrufe(&mut conn, 1, 100).await.unwrap().is_empty());
+        // Die Anforderung verfällt, sonst hielte sie die Kopplung für immer im kurzen Takt
+        // (`takt::ist_aktiv`); erneutes Anfordern antwortet `KONTINGENT`.
+        let angefordert: Option<String> = sqlx::query_scalar(
+            "SELECT angefordert_at FROM spiegel_anhang WHERE lokaler_schluessel = '2'",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(angefordert, None);
+        let abrufe = offene_abrufe(&mut conn, 1, 110).await.unwrap();
+        assert_eq!(abrufe.len(), 1);
+        assert_eq!(abrufe[0].schluessel, "2");
+    }
+
+    #[tokio::test]
+    async fn ein_begonnener_inhalt_laeuft_zu_ende() {
+        let pool = zwei_kopplungen().await;
+        let a = spiegel(&pool, 11).await;
+        inhalt(&pool, a, 1, 200, "fertig").await;
+        inhalt(&pool, a, 2, 50, "begonnen").await;
+        let mut conn = pool.acquire().await.unwrap();
+        let abrufe = offene_abrufe(&mut conn, 1, 100).await.unwrap();
+        assert_eq!(abrufe.len(), 1);
+        assert_eq!((abrufe[0].schluessel.as_str(), abrufe[0].ab), ("2", 1));
+    }
+
+    #[tokio::test]
+    async fn das_erste_stueck_ueber_dem_kontingent_wird_verworfen() {
+        let (pool, a) = fast_voll().await;
+        let teil = AnhangTeil {
+            kennung: format!("g/{a}"),
+            art: "anhang".into(),
+            schluessel: "2".into(),
+            sha256: "x".into(),
+            ab: 0,
+            daten: base64::engine::general_purpose::STANDARD.encode(b"abc"),
+        };
+        let empfangen = |pool: sqlx::SqlitePool| async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT empfangen FROM spiegel_anhang WHERE lokaler_schluessel = '2'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        uebernehme_teile(&mut conn, 1, std::slice::from_ref(&teil), 100)
+            .await
+            .unwrap();
+        drop(conn);
+        assert_eq!(empfangen(pool.clone()).await, 0);
+        let mut conn = pool.acquire().await.unwrap();
+        uebernehme_teile(&mut conn, 1, std::slice::from_ref(&teil), 110)
+            .await
+            .unwrap();
+        drop(conn);
+        assert_eq!(empfangen(pool.clone()).await, 3);
+    }
+
+    #[tokio::test]
+    async fn anfordern_ueber_dem_kontingent_gibt_409_ohne_anforderung() {
+        let pool = zwei_kopplungen().await;
+        let a = spiegel(&pool, 11).await;
+        inhalt(&pool, a, 1, 90, "fertig").await;
+        inhalt(&pool, a, 2, 20, "offen").await;
+        let e = pruefe_vorhanden_mit(&pool, "anhang", "2", 100)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(e, AppError::Conflict(ref t) if t == KONTINGENT),
+            "{e:?}"
+        );
+        let angefordert: Option<String> = sqlx::query_scalar(
+            "SELECT angefordert_at FROM spiegel_anhang WHERE lokaler_schluessel = '2'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(angefordert, None);
+        let e = pruefe_vorhanden_mit(&pool, "anhang", "2", 110)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(e, AppError::Conflict(ref t) if t == WIRD_GEHOLT),
+            "{e:?}"
         );
     }
 }

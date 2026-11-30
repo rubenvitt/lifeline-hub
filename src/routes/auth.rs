@@ -2325,7 +2325,10 @@ pub async fn app_code_einloesen(
         ));
     }
     if let Some(ip) = peer_ip {
-        if crate::auth::rate_limit::ist_gesperrt(ip) {
+        if crate::auth::rate_limit::code::ist_gesperrt(
+            crate::auth::rate_limit::code::Weg::AppCode,
+            ip,
+        ) {
             return Err(AppError::TooManyRequests(
                 "Zu viele fehlgeschlagene Anmeldeversuche. Bitte kurz warten.".to_string(),
             ));
@@ -2357,8 +2360,11 @@ pub async fn app_code_einloesen(
     };
     let Some((benutzer, ende)) = angemeldet else {
         if let Some(ip) = peer_ip {
-            // Ziel unbekannt: diesen Versuch räumt kein Erfolg, er läuft nur aus.
-            crate::auth::rate_limit::fehlversuch(ip, None);
+            // Eigener Zähler des App-Codes (AUTH-12): er sperrt nicht die Passwort-Anmeldung.
+            crate::auth::rate_limit::code::fehlversuch(
+                crate::auth::rate_limit::code::Weg::AppCode,
+                ip,
+            );
         }
         tracing::warn!(peer_ip = ?peer_ip, "Anmeldung aus dem Browser abgewiesen");
         crate::auth::audit::schreibe(

@@ -534,6 +534,37 @@ mod relais_client {
         assert_eq!(e, [crate::ios_push::relais::RelaisErgebnis::TokenUngueltig]);
     }
 
+    /// LLH-2202: Eine übergroße Antwort des Relais (Registrierung wie Versand) endet am Deckel,
+    /// statt bis zur Frist in den Speicher zu wachsen.
+    #[tokio::test]
+    async fn uebergrosse_relais_antwort_wird_abgewiesen() {
+        use crate::http_begrenzt::{fixture, DECKEL_RELAIS};
+        let gross = 4 * DECKEL_RELAIS;
+        for pfad_gross in ["/v1/server", "/v1/senden"] {
+            let app = axum::Router::new().fallback(move |req: Request<Body>| async move {
+                if req.uri().path() == pfad_gross {
+                    return fixture::strom_antwort(gross);
+                }
+                if req.uri().path() == "/v1/server" {
+                    return axum::Json(json!({ "server_id": "s1", "geheimnis": "g1" }))
+                        .into_response();
+                }
+                axum::Json(json!({ "ergebnisse": ["zugestellt"] })).into_response()
+            });
+            let basis = fixture::bediene(app).await;
+            let pool = crate::db::test_pool().await;
+            let ios = IosPush::einrichten_fuer_test(pool, basis.parse().unwrap()).unwrap();
+            let f = ios.senden(&[nachricht()]).await.unwrap_err();
+            match f {
+                RelaisFehler::Antwort(text) => assert!(
+                    text.contains(&format!("größer als {DECKEL_RELAIS}")),
+                    "{pfad_gross}: {text}"
+                ),
+                anders => panic!("{pfad_gross}: {anders:?}"),
+            }
+        }
+    }
+
     /// Ein gespeicherter Zugang, den das Relais vor `stunden` Stunden gesperrt hat.
     async fn gesperrt_vor(pool: &sqlx::SqlitePool, stunden: i64) {
         repo::relais_zugang_speichern(
@@ -784,4 +815,43 @@ fn klartext_passt_zu_den_gemeinsamen_faellen() {
             fall["beschreibung"]
         );
     }
+}
+
+/// LLH-2202: `Debug` der Geheimnis-Typen verrät weder Token noch Schlüssel noch Geheimnis.
+#[test]
+fn debug_zeigt_keine_geheimnisse() {
+    use crate::ios_push::relais::{RelaisNachricht, Stufe, Umgebung};
+    use crate::ios_push::repo::{Anmeldung, RelaisZugang};
+    let anmeldung = Anmeldung {
+        id: 1,
+        kennung: "geraet-1".into(),
+        benutzer_id: 2,
+        token: "APNS-TOKEN-WERT".into(),
+        umgebung: "sandbox".into(),
+        schluessel: "SCHLUESSEL-WERT".into(),
+        inhalt: true,
+        stumm: sqlx::types::Json(vec![]),
+    };
+    let zugang = RelaisZugang {
+        server_id: "s1".into(),
+        geheimnis: "RELAIS-WERT".into(),
+        gesperrt: false,
+        sperre_abgelaufen: false,
+    };
+    let nachricht = RelaisNachricht {
+        token: "APNS-TOKEN-WERT".into(),
+        umgebung: Umgebung::Sandbox,
+        stufe: Stufe::Alarm,
+        kollaps: None,
+        nutzlast: "NUTZLAST-WERT".into(),
+        thema: None,
+    };
+    for text in [
+        format!("{anmeldung:?}"),
+        format!("{zugang:?}"),
+        format!("{nachricht:?}"),
+    ] {
+        assert!(!text.contains("-WERT"), "{text}");
+    }
+    assert!(format!("{zugang:?}").contains("s1"));
 }

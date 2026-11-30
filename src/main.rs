@@ -206,7 +206,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         #[cfg(not(feature = "dev-seeds"))]
         if let Some(pw) = &ergebnis.generiertes_passwort {
             tracing::warn!(
-                "Initiales Admin-Passwort (bitte sicher notieren und nach Login ändern): {pw}"
+                "Initiales Admin-Passwort (gilt nur für die erste Anmeldung, danach ein eigenes festlegen): {pw}"
             );
         }
     }
@@ -341,6 +341,10 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     });
     // Spiegel (LLH-1492): Abgleich der Einsätze mit gekoppelten Instanzen, eigener Takt.
     lifeline_hub::instanz::spiegel::takt::set_abstand(config.instanz_spiegel_sekunden);
+    lifeline_hub::instanz::spiegel::kontingent::set(
+        config.instanz_spiegel_einsaetze_max,
+        config.instanz_spiegel_inhalt_gib_max,
+    );
     // Der Takt startet, sobald der Router steht (er führt Anträge darüber aus, D11).
     // Purge-Scheduler (Soft-Delete + PII-Schwärzung).
     lifeline_hub::einsatz::purge_scheduler::starte_purge_scheduler(pool.clone(), live.clone());
@@ -561,9 +565,22 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
              einkompilierten Pins. Diese URL bestimmt, welchen Kartendaten das System vertraut."
         );
     }
+    // LLH-2203: ein unlesbarer Schlüssel hält den Start an, statt still weniger zu vertrauen.
+    let offline_katalog_schluessel = karten_katalog::signatur::schluesselliste_lesen(
+        &config.offline_katalog_schluessel.join(","),
+    )
+    .map_err(|e| anyhow::anyhow!("--offline-katalog-schluessel: {e}"))?;
+    if !offline_katalog_schluessel.is_empty() {
+        tracing::warn!(
+            "Offline-Katalog vertraut zusätzlich {} konfigurierten Schlüssel(n) \
+             (--offline-katalog-schluessel). Sie bestimmen, welchen Kartendaten das System vertraut.",
+            offline_katalog_schluessel.len()
+        );
+    }
     lifeline_hub::karte::init_karte_config(lifeline_hub::karte::KarteConfig {
         download_allow_loopback: config.download_allow_loopback,
         offline_katalog_manifest_url: config.offline_katalog_manifest_url.clone(),
+        offline_katalog_schluessel,
     });
 
     // KRITIS-Import; nach `init_karte_config`, weil die URL-Prüfung den Loopback-Schalter von dort
@@ -739,6 +756,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         ausgang_wecker: ausgang_wecker.clone(),
         fremdebene_abrufer: Default::default(),
         drohne,
+        speicher: lifeline_hub::speicher::Speichergrenzen::aus_config(
+            &config.db_path,
+            config.upload_mindestplatz_mib,
+            config.einsatz_speicher_hinweis_mib,
+        ),
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());
@@ -751,6 +773,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            upload_durchsatz: None,
             hsts: config.hsts_aktiv(),
         },
     );

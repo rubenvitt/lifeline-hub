@@ -25,7 +25,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
   (`auth::totp::PROVIDER`, alles in `enroll/finish`).
 - `totp_einrichtung_seit` ist UTC-Text im Format `zeit::FORMAT` (ADR-0012).
 - Statuscodes nach `src/AGENTS.md`: Zustand 422; 400/403/429 schreiben kein Audit.
-- Migration: nächste freie Nummer (Stand jetzt `0400`), Blatt-Umbau ohne `-- no-transaction`,
+- Migration: nächste freie Nummer (Stand jetzt `0400`, nach Kollision mit LLH-2187 `0401`), Blatt-Umbau ohne `-- no-transaction`,
   `org_id` und `idx_auth_audit_org` aus 0191 mitnehmen.
 - Nach der Enum-Änderung `scripts/check-typ-codegen.sh`, beide generierten Dateien committen.
 - Prosa, Kommentare, Testnamen deutsch; neue Bezeichner nach „Bezeichner-Sprache“.
@@ -48,7 +48,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
 ### Task 1: Migration und Ereignisse
 
 **Files:**
-- Create: `migrations/0400_totp_einrichtung.sql`
+- Create: `migrations/0401_totp_einrichtung.sql`
 - Modify: `src/auth/audit.rs` (Enum `Ereignis`, Doku-Kommentar mit Migrationsliste)
 - Modify: `src/db/tests.rs` (Migrationstest)
 - Modify: `frontend/src/api/openapi.json`, `frontend/src/api/types.generated.ts` (generiert)
@@ -60,17 +60,17 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/wmxxph98zv0uy3ekpk5lzd2r
   `Ereignis::ZweitfaktorEinrichtungAbgewiesen` („zweitfaktor_einrichtung_abgewiesen“); Spalte
   `benutzer.totp_einrichtung_seit TEXT NULL`.
 
-- [x] **Step 1: Failing test** `migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema`
+- [x] **Step 1: Failing test** `migration_0401_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema`
   in `src/db/tests.rs`: Minimal-Pool, 0091 + 0143 + 0169, dann der `auth_audit`-Teil von 0191
   von Hand (`ADD COLUMN org_id`, `idx_auth_audit_org`), Zeilen mit `org_id` einfügen, eine
-  löschen. Nach 0400: Zeilen samt `org_id` gleich, `schema_von` gleich, nächste id = gelöschte
+  löschen. Nach 0401: Zeilen samt `org_id` gleich, `schema_von` gleich, nächste id = gelöschte
   id + 1, CHECK nimmt beide neuen Werte und lehnt `'foo'` ab, keine Reste von `auth_audit_neu`,
   `benutzer` hat Spalte `totp_einrichtung_seit`; Datei beginnt **nicht** mit `-- no-transaction`.
-- [x] **Step 2:** `cargo test --lib migration_0400` → FAIL (Datei fehlt).
+- [x] **Step 2:** `cargo test --lib migration_0401` → FAIL (Datei fehlt).
 - [x] **Step 3:** Migration schreiben (Muster 0169, Schema aus 0169 + `org_id INTEGER`, alle drei
   Indizes), Enum-Varianten mit Doku-Kommentar, `EREIGNIS_TEXT`: „Zweitfaktor aktiviert“,
   „Zweitfaktor-Einrichtung abgewiesen“; Codegen.
-- [x] **Step 4:** `cargo test --lib migration_0400 jede_variante_passiert_den_db_check` und
+- [x] **Step 4:** `cargo test --lib migration_0401 jede_variante_passiert_den_db_check` und
   `cargo test --test enum_wire_kontrakt`, `scripts/check-typ-codegen.sh`,
   `scripts/check-migrationen.sh` → grün.
 - [x] **Step 5:** Commit `feat(auth): Ereignisse für die TOTP-Einrichtung im Zugangsprotokoll`.

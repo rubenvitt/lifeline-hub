@@ -249,6 +249,33 @@ async fn ohne_gueltigen_schluessel_ist_401_und_der_schluessel_oeffnet_nichts_and
         abruf(&app, kachel, Some(&schluessel)).await.0,
         StatusCode::NOT_FOUND
     );
+
+    // LLH-2200: Kartenkonfiguration und Fachebenen wie der Proxy. Die Seite `/extern` holt die
+    // Konfiguration mit dem Schlüssel; die unbekannte Ebene (400) zeigt, dass der Link durchkam.
+    for (uri, mit_link) in [
+        ("/api/map/config", StatusCode::OK),
+        ("/api/map/overlays/gibtsnicht", StatusCode::BAD_REQUEST),
+        (
+            "/api/map/overlays/copernicus/images",
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(
+            abruf(&app, uri, None).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
+        assert_eq!(
+            abruf(&app, uri, Some("llh_lb_falsch")).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
+        assert_eq!(
+            abruf(&app, uri, Some(&schluessel)).await.0,
+            mit_link,
+            "{uri}"
+        );
+    }
 }
 
 #[tokio::test]

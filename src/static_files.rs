@@ -387,7 +387,7 @@ mod tests {
         );
     }
 
-    /// Beide CSP-Köpfe des Frontends (LLH-2191, ADR-0116), je genau einmal.
+    /// Beide CSP-Köpfe des Frontends (LLH-2191, ADR-0117), je genau einmal.
     fn hat_frontend_csp(resp: &Response) {
         let scharf: Vec<_> = resp
             .headers()

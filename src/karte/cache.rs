@@ -19,6 +19,27 @@ const MAX_ALTER_SEKUNDEN: i64 = 2 * 24 * 3600;
 /// Sperrklinken-Gedächtnis weg, obwohl er weiterverwendet werden soll. Ein Eintrag, ~100 KB.
 const DAUERHAFT: &str = crate::karte::odl_grundpegel::CACHE_SCHLUESSEL;
 
+/// Mengengrenze der Ausschnitt-Einträge (LLH-2200): höchstens so viele Schlüssel der Form
+/// `<praefix>:w,s,o,n` ([`crate::karte::typen::Bbox::cache_key_mit`]). Jeder Kartenausschnitt
+/// ergibt einen eigenen Schlüssel; ohne Grenze wüchse der Cache in zwei Tagen beliebig.
+pub(crate) const MAX_AUSSCHNITT_EINTRAEGE: i64 = 1_000;
+
+/// Bytegrenze der Ausschnitt-Einträge zusammen (LLH-2200). Eine Copernicus-Antwort darf bis
+/// 16 MiB groß sein, die Zahl allein begrenzt die Platte also nicht.
+pub(crate) const MAX_AUSSCHNITT_BYTES: i64 = 256 * 1024 * 1024;
+
+/// SQL-Muster eines Ausschnitt-Schlüssels: Präfix, Doppelpunkt, vier Zahlen mit drei Kommas. Feste
+/// Schlüssel (`dwd`, `energie:mastr`, `odl:grundpegel`, `pegel:<uuid>`,
+/// `wetter-aktuell:1:53.08,8.80`) passen nicht und fallen nie der Mengengrenze zum Opfer.
+const AUSSCHNITT_GLOB: &str = "*:*,*,*,*";
+
+/// Ob `schluessel` ein Ausschnitt-Schlüssel ist, dieselbe Regel wie [`AUSSCHNITT_GLOB`].
+fn ist_ausschnitt(schluessel: &str) -> bool {
+    schluessel
+        .rsplit_once(':')
+        .is_some_and(|(_, bbox)| bbox.matches(',').count() >= 3)
+}
+
 /// Liest einen Umschlag. Fehlt `abgerufen` (Eintrag von vor LFH-591), gilt der Speicherzeitpunkt:
 /// geschrieben wird unmittelbar nach dem Abruf. Ein vorhandener Wert bleibt.
 fn deserialisiere(json: &str, gespeichert_at: i64) -> Option<FachebeneAntwort> {
@@ -141,7 +162,36 @@ pub async fn setze_wert<T: Serialize + ?Sized>(
     {
         tracing::warn!("Fachebenen-Cache: Prune fehlgeschlagen: {e}");
     }
+    if ist_ausschnitt(schluessel) {
+        begrenze_ausschnitte(pool, MAX_AUSSCHNITT_EINTRAEGE, MAX_AUSSCHNITT_BYTES).await;
+    }
     true
+}
+
+/// Räumt die ältesten Ausschnitt-Einträge, bis höchstens `max_eintraege` mit zusammen höchstens
+/// `max_bytes` bleiben (LLH-2200). Der jüngste Eintrag bleibt immer, auch wenn er allein über
+/// `max_bytes` liegt: er ist die Antwort, die gerade geschrieben wurde. `octet_length` liest nur
+/// die Länge, nicht den Inhalt.
+async fn begrenze_ausschnitte(pool: &SqlitePool, max_eintraege: i64, max_bytes: i64) {
+    if let Err(e) = sqlx::query(
+        "DELETE FROM fachebenen_cache WHERE schluessel IN ( \
+             SELECT schluessel FROM ( \
+                 SELECT schluessel, \
+                        ROW_NUMBER() OVER w AS nr, \
+                        SUM(octet_length(antwort_json)) OVER w AS summe \
+                 FROM fachebenen_cache WHERE schluessel GLOB ? \
+                 WINDOW w AS (ORDER BY gespeichert_at DESC, rowid DESC \
+                              ROWS UNBOUNDED PRECEDING)) \
+             WHERE nr > 1 AND (nr > ? OR summe > ?))",
+    )
+    .bind(AUSSCHNITT_GLOB)
+    .bind(max_eintraege)
+    .bind(max_bytes)
+    .execute(pool)
+    .await
+    {
+        tracing::warn!("Fachebenen-Cache: Mengengrenze nicht durchgesetzt: {e}");
+    }
 }
 
 /// Wie [`eintrag`], aber für jeden deserialisierbaren Wert. Ein Eintrag, der sich nicht als
@@ -175,6 +225,124 @@ pub async fn eintrag_wert<T: DeserializeOwned>(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn ausschnitt_schluessel_erkannt_feste_nicht() {
+        assert!(ist_ausschnitt("energie:osm:6.90,51.45,7.30,51.65"));
+        assert!(ist_ausschnitt("copernicus:9.10,48.70,9.40,48.90"));
+        assert!(ist_ausschnitt(
+            "copernicus-bilder-archiv:-1.00,-2.00,3.00,4.00"
+        ));
+        for fest in [
+            "dwd",
+            "energie:mastr",
+            "odl:grundpegel",
+            "pegel:abc-def",
+            "wetter-aktuell:1:53.08,8.80",
+        ] {
+            assert!(!ist_ausschnitt(fest), "{fest}");
+        }
+    }
+
+    async fn anzahl(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM fachebenen_cache")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    async fn da(pool: &SqlitePool, schluessel: &str) -> bool {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM fachebenen_cache WHERE schluessel = ?")
+            .bind(schluessel)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+            == 1
+    }
+
+    /// Schreibt einen Eintrag mit festem Zeitpunkt, damit die Reihenfolge nicht an der Uhr hängt.
+    async fn eintrag_bei(pool: &SqlitePool, schluessel: &str, zeit: i64, json: &str) {
+        sqlx::query(
+            "INSERT INTO fachebenen_cache (schluessel, gespeichert_at, antwort_json) \
+             VALUES (?, unixepoch() - ?, ?)",
+        )
+        .bind(schluessel)
+        .bind(zeit)
+        .bind(json)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn mengengrenze_raeumt_die_aeltesten_ausschnitte_und_laesst_feste_schluessel() {
+        let pool = crate::db::test_pool().await;
+        eintrag_bei(&pool, "dwd", 100, "{}").await;
+        eintrag_bei(&pool, "energie:mastr", 100, "{}").await;
+        for i in 0..5 {
+            // i = 0 ist der älteste.
+            eintrag_bei(
+                &pool,
+                &format!("energie:osm:{i}.00,1.00,2.00,3.00"),
+                50 - i,
+                "{}",
+            )
+            .await;
+        }
+        begrenze_ausschnitte(&pool, 3, i64::MAX).await;
+        assert_eq!(anzahl(&pool).await, 2 + 3);
+        for i in 0..2 {
+            let k = format!("energie:osm:{i}.00,1.00,2.00,3.00");
+            assert!(!da(&pool, &k).await, "{k} ist geräumt");
+        }
+        assert!(da(&pool, "energie:osm:4.00,1.00,2.00,3.00").await);
+        assert!(da(&pool, "dwd").await);
+        assert!(da(&pool, "energie:mastr").await);
+    }
+
+    #[tokio::test]
+    async fn bytegrenze_raeumt_nach_groesse_der_juengste_bleibt() {
+        let pool = crate::db::test_pool().await;
+        let gross = format!("\"{}\"", "x".repeat(1_000));
+        eintrag_bei(&pool, "copernicus:1.00,1.00,2.00,2.00", 30, &gross).await;
+        eintrag_bei(&pool, "copernicus:2.00,1.00,2.00,2.00", 20, &gross).await;
+        eintrag_bei(&pool, "copernicus:3.00,1.00,2.00,2.00", 10, &gross).await;
+        // Platz für zwei Einträge: der älteste fällt.
+        begrenze_ausschnitte(&pool, 100, 2_100).await;
+        assert_eq!(anzahl(&pool).await, 2);
+        assert!(
+            eintrag_wert::<String>(&pool, "copernicus:1.00,1.00,2.00,2.00")
+                .await
+                .is_none()
+        );
+        // Kleiner als ein Eintrag: nur der jüngste bleibt.
+        begrenze_ausschnitte(&pool, 100, 10).await;
+        assert_eq!(anzahl(&pool).await, 1);
+        assert!(
+            eintrag_wert::<String>(&pool, "copernicus:3.00,1.00,2.00,2.00")
+                .await
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn setze_eines_ausschnitts_setzt_die_grenze_durch() {
+        let pool = crate::db::test_pool().await;
+        for i in 0..MAX_AUSSCHNITT_EINTRAEGE {
+            eintrag_bei(
+                &pool,
+                &format!("energie:osm:{i}.00,1.00,2.00,3.00"),
+                60,
+                "{}",
+            )
+            .await;
+        }
+        setze(&pool, "energie:osm:9999.00,1.00,2.00,3.00", &antwort()).await;
+        assert_eq!(anzahl(&pool).await, MAX_AUSSCHNITT_EINTRAEGE);
+        assert!(eintrag(&pool, "energie:osm:9999.00,1.00,2.00,3.00")
+            .await
+            .is_some());
+    }
 
     fn antwort() -> FachebeneAntwort {
         let fc = json!({ "type": "FeatureCollection", "features": [{ "type": "Feature" }] });

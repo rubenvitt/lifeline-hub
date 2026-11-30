@@ -139,6 +139,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     einstellbar: true,
   },
   chat_erwaehnung: { name: 'Erwähnung im Chat', stufe: 'hinweis', org: false, einstellbar: true },
+  // Die Dateien des Einsatzes überschreiten die Hinweisgrenze (LLH-2188); Uploads gehen weiter.
+  speicher_kontingent: {
+    name: 'Viel Speicher belegt',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
   einsatz_aufnahme: {
     name: 'Aufnahme in einen Einsatz',
     stufe: 'hinweis',
