@@ -1921,16 +1921,16 @@ const TOTP_KEINE_EINRICHTUNG: &str = "Keine offene Einrichtung. Bitte neu beginn
 /// **Frist und Fehlversuche (LLH-2175, AUTH-04).** Das Passwort hat `enroll/start` geprüft; hier
 /// schützt nur, dass das Secret geheim ist. Das trägt nur, solange Raten nicht lohnt, denn wer eine
 /// fremde Sitzung hält, schickt beliebig viele Codes. Deshalb:
-/// 1. Kein Secret, oder `totp_einrichtung_seit` fehlt oder liegt mehr als
-///    [`crate::auth::totp::schutz::EINRICHTUNG_FRIST_SEKUNDEN`] zurück → Secret verwerfen, 422
-///    [`TOTP_KEINE_EINRICHTUNG`]. Ohne Audit: kein Code geprüft.
+/// 1. Kein Secret → 422 [`TOTP_KEINE_EINRICHTUNG`]. Fehlt `totp_einrichtung_seit` oder liegt er
+///    mehr als [`crate::auth::totp::schutz::EINRICHTUNG_FRIST_SEKUNDEN`] zurück → das gelesene
+///    Secret verwerfen, 422 wie zuvor. Ohne Audit: kein Code geprüft.
 /// 2. Der Versuch zählt vorab im Zähler aus `totp::schutz`, atomar gegen gleichzeitige Anfragen.
 ///    Läuft die Sperre schon, wird das Secret verworfen (422 wie in 1).
 /// 3. Falscher Code → `auth_audit` `zweitfaktor_einrichtung_abgewiesen` (Anmeldeweg `totp`). Hat er
 ///    die Schwelle erreicht, ist das Secret verworfen (422 wie in 1), sonst 422 „Code ungültig“.
 /// 4. Richtiger Code → Aktivieren und Codes speichern in EINER Transaktion (LFH-794), nur wenn das
 ///    gelesene Secret noch gilt: ein gleichzeitig verworfenes oder neu begonnenes aktiviert nichts.
-///    Danach Zähler räumen und `zweitfaktor_aktiviert` schreiben.
+///    Dasselbe `UPDATE` räumt den Zähler; danach `zweitfaktor_aktiviert`.
 pub async fn totp_enroll_finish(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
@@ -1957,10 +1957,13 @@ pub async fn totp_enroll_finish(
             TOTP_BEREITS_AKTIV.to_string(),
         ));
     }
-    let Some(secret) = secret.filter(|_| in_frist) else {
-        schutz::einrichtung_verwerfen(&state.pool, benutzer.id).await?;
+    let Some(secret) = secret else {
         return Err(keine_einrichtung());
     };
+    if !in_frist {
+        schutz::einrichtung_verwerfen(&state.pool, benutzer.id, &secret).await?;
+        return Err(keine_einrichtung());
+    }
 
     if !schutz::versuch_beginnen(&state.pool, benutzer.id, jetzt_i64).await? {
         tracing::warn!(
@@ -1968,7 +1971,7 @@ pub async fn totp_enroll_finish(
             peer_ip = ?peer_ip,
             "TOTP-Einrichtung verworfen: zu viele falsche Codes"
         );
-        schutz::einrichtung_verwerfen(&state.pool, benutzer.id).await?;
+        schutz::einrichtung_verwerfen(&state.pool, benutzer.id, &secret).await?;
         return Err(keine_einrichtung());
     }
 
@@ -2002,10 +2005,12 @@ pub async fn totp_enroll_finish(
     let codes = crate::auth::totp::neue_recovery_codes();
     crate::write_retry!(&state.pool, |conn| {
         // Auch der Enrollment-Code gilt genau einmal (LFH-791): wer ihn beim Einrichten
-        // mitliest, kommt damit nicht durch den Login (`totp::schutz`, Replay-Schutz).
+        // mitliest, kommt damit nicht durch den Login (`totp::schutz`, Replay-Schutz). Zähler und
+        // Sperre räumt dasselbe `UPDATE` (wie `schutz::erfolg`): ein Schritt nach dem Commit, der
+        // scheitert, ließe TOTP aktiv, aber die Recovery-Codes nie beim Nutzer ankommen.
         let aktiviert = sqlx::query(
             "UPDATE benutzer SET totp_aktiviert = 1, totp_letzter_schritt = ?, \
-                    totp_einrichtung_seit = NULL \
+                    totp_einrichtung_seit = NULL, totp_fehlversuche = 0, totp_gesperrt_bis = NULL \
              WHERE id = ? AND totp_aktiviert = 0 AND totp_secret = ?",
         )
         .bind(schritt)
@@ -2021,7 +2026,6 @@ pub async fn totp_enroll_finish(
         Ok(())
     })?;
 
-    schutz::erfolg(&state.pool, benutzer.id).await?;
     crate::auth::audit::schreibe(
         &state.pool,
         audit(crate::auth::audit::Ereignis::ZweitfaktorAktiviert),

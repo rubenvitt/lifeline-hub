@@ -82,6 +82,7 @@ pub const STAMM: &[(&str, &[(&str, Stammspalte)])] = &[
             ("totp_fehlversuche", Stammspalte::Zahl(0)),
             ("totp_gesperrt_bis", L),
             ("passwort_wechsel_pflicht", Stammspalte::Zahl(0)),
+            ("totp_einrichtung_seit", L),
         ],
     ),
     (

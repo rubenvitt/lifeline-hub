@@ -118,6 +118,11 @@ async fn falsche_passwoerter_sperren_die_quelle() {
         "die gesperrte Quelle kommt auch mit dem richtigen Passwort nicht durch"
     );
     assert_eq!(secret_von(&pool, "nutzerin").await, None);
+    assert_eq!(
+        audit_ereignisse(&pool).await.len(),
+        lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE as usize,
+        "je falsches Passwort eine Zeile, die 429 schreibt keine (LLH-2175)"
+    );
 }
 
 /// Ein SSO-only-Konto hat kein lokales Passwort und kann keines nennen. TOTP schützt nur den
@@ -158,6 +163,11 @@ async fn deaktivierter_passwort_provider_ist_403_und_speichert_kein_secret() {
     let (status, _) = anfrage(&app, "POST", PFAD, &cookie, Some(&body("nutzerinpw1"))).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(secret_von(&pool, "nutzerin").await, None);
+    assert_eq!(
+        audit_ereignisse(&pool).await,
+        vec![],
+        "403 prüft kein Passwort"
+    );
 }
 
 // ===== Frist, Fehlversuche und Zugangsprotokoll (LLH-2175) =====
