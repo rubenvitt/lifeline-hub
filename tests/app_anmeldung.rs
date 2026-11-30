@@ -457,3 +457,28 @@ async fn ueber_der_obergrenze_ist_429_ausser_fuer_den_ersatz() {
     );
     assert_eq!(ersatz.status, StatusCode::OK, "{:?}", ersatz.body);
 }
+
+/// Die Sitzung der Mac-App ist nicht bestätigt (LLH-2174): das Bestätigungsfenster gilt nur
+/// für die Sitzung, in der die Person Passwort oder Passkey gerade eingegeben hat.
+#[tokio::test]
+async fn eingeloeste_app_sitzung_ist_nicht_bestaetigt() {
+    let (_reihe, app, pool) = aufbau().await;
+    let browser = login_cookie(&app, "admin", "startpw12").await;
+    let code = code_ausstellen(&app, &browser, CHALLENGE).await;
+    let a = einloesen(&app, &code, VERIFIER).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT);
+
+    let zeilen: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT anmeldeweg, bestaetigt_at IS NOT NULL FROM session ORDER BY anmeldeweg",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zeilen,
+        vec![
+            ("passwort".to_string(), true),
+            ("systembrowser".to_string(), false)
+        ]
+    );
+}

@@ -70,6 +70,16 @@ wire_enum! {
 }
 
 impl Anmeldeweg {
+    /// Ob eine Sitzung dieses Wegs mit offenem Bestätigungsfenster beginnt (LLH-2174): nur wenn
+    /// die Person sich dabei selbst ausgewiesen hat. Die Einlösung aus dem Systembrowser, SSO und
+    /// Gerätecodes tun das nicht.
+    pub fn bestaetigt_beim_anlegen(&self) -> bool {
+        matches!(
+            self,
+            Anmeldeweg::Passwort | Anmeldeweg::Totp | Anmeldeweg::Webauthn | Anmeldeweg::Dev
+        )
+    }
+
     /// Liest einen gespeicherten Anmeldeweg; fehlt er oder ist er fremd, [`Anmeldeweg::Unbekannt`].
     pub fn aus_gespeichert(wert: Option<&str>) -> Anmeldeweg {
         wert.and_then(Anmeldeweg::parse)

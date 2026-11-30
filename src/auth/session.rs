@@ -108,14 +108,34 @@ pub async fn anlegen(
     geraet: Option<&str>,
     anmeldeweg: Anmeldeweg,
 ) -> Result<String, AppError> {
+    anlegen_mit(
+        pool,
+        benutzer_id,
+        geraet,
+        anmeldeweg,
+        anmeldeweg.bestaetigt_beim_anlegen(),
+    )
+    .await
+}
+
+/// Wie [`anlegen`], mit ausdrücklicher Wahl, ob die Sitzung schon mit offenem
+/// Bestätigungsfenster beginnt (`bestaetigt_at`, [`crate::auth::bestaetigung`], LLH-2174).
+pub async fn anlegen_mit(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    geraet: Option<&str>,
+    anmeldeweg: Anmeldeweg,
+    bestaetigt: bool,
+) -> Result<String, AppError> {
     if crate::geraet::repo::ist_geraetekonto(pool, benutzer_id).await? {
         return Err(AppError::Unauthorized);
     }
     let token = neuer_token();
     sqlx::query(
         "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung, zuletzt_gesehen_at, geraet, \
-                              anmeldeweg) \
-         VALUES (?, ?, datetime('now', ?), ?, datetime('now'), ?, ?)",
+                              anmeldeweg, bestaetigt_at) \
+         VALUES (?, ?, datetime('now', ?), ?, datetime('now'), ?, ?, \
+                 CASE WHEN ? THEN datetime('now') END)",
     )
     .bind(hash_token(&token))
     .bind(benutzer_id)
@@ -123,6 +143,7 @@ pub async fn anlegen(
     .bind(neue_kennung())
     .bind(geraet)
     .bind(anmeldeweg.as_str())
+    .bind(bestaetigt)
     .execute(pool)
     .await?;
     Ok(token)

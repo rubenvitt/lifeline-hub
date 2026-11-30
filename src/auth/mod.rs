@@ -2,6 +2,7 @@ pub mod ablauf_speicher;
 pub mod admin_audit;
 pub mod audit;
 pub mod benutzername;
+pub mod bestaetigung;
 pub mod bootstrap;
 pub mod geraet_bezeichnung;
 pub mod huelle;
