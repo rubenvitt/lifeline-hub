@@ -272,7 +272,10 @@ export default function BenutzerPage() {
         // Öffnet nur die Liste; ein deaktiviertes Konto hat keine Anmeldungen.
         ...(b.aktiv ? [{ key: 'anmeldungen' as const, label: 'Anmeldungen' }] : []),
         // Auch bei einem deaktivierten Konto: ein verlorener Passkey gehört entfernt (LLH-2174).
-        ...(b.passkey_anzahl > 0 ? [{ key: 'passkeys' as const, label: 'Passkeys …' }] : []),
+        // Nicht auf der eigenen Zeile: die eigenen verwaltet das Profil, der Server lehnt hier ab.
+        ...(b.passkey_anzahl > 0 && b.id !== angemeldeterBenutzer?.id
+          ? [{ key: 'passkeys' as const, label: 'Passkeys …' }]
+          : []),
         ...(b.aktiv
           ? []
           : kontoVomHub(b)
@@ -702,6 +705,8 @@ export default function BenutzerPage() {
             entferneAlle={(endSessions) =>
               entferneAllePasskeysVon(passkeysVon.id, endSessions).finally(anzahlNeuLaden)
             }
+            // Der Server beendet hier jede Anmeldung der Person.
+            beendenText="Auch alle Anmeldungen dieses Kontos beenden"
           />
         )}
       </Modal>

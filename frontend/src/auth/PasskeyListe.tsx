@@ -4,18 +4,32 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { PaneelZustand, Stapel, Textstufe, monoStil, useRollen } from '../components/instrument';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { anzahl } from '../anzeige/anzahl';
 import { globalKeys } from '../api/queryKeys';
-import type { PasskeyAnzeige } from '../api/types';
+import type { PasskeyAnzeige, PasskeysEntfernt } from '../api/types';
 
 interface PasskeyListeProps {
   /** Benennt den Ladezustand für Vorlesende. Vorgabe „Passkeys“. */
   titel?: string;
   queryKey: QueryKey;
   laden: () => Promise<PasskeyAnzeige[]>;
-  /** Entfernt einen Passkey; `endSessions` beendet dabei alle anderen Anmeldungen. */
-  entferne: (id: number, endSessions: boolean) => Promise<unknown>;
+  /** Entfernt einen Passkey; `endSessions` beendet dabei Anmeldungen (welche, sagt `beendenText`). */
+  entferne: (id: number, endSessions: boolean) => Promise<PasskeysEntfernt>;
   /** Entfernt alle Passkeys des Kontos (Admin); „Alle entfernen“ steht ab zwei Passkeys. */
-  entferneAlle?: (endSessions: boolean) => Promise<unknown>;
+  entferneAlle?: (endSessions: boolean) => Promise<PasskeysEntfernt>;
+  /**
+   * Aufschrift des Häkchens. Vorgabe „Auch alle anderen Anmeldungen beenden“ (Profil: die eigene
+   * bleibt); der Admin beendet alle Anmeldungen der Person und sagt das.
+   */
+  beendenText?: string;
+}
+
+/** „2 Passkeys entfernt · 3 Anmeldungen beendet“; ohne beendete Anmeldung nur der erste Teil. */
+function entferntText({ passkeys_removed, sessions_ended }: PasskeysEntfernt): string {
+  const entfernt = `${anzahl(passkeys_removed, 'Passkey', 'Passkeys')} entfernt`;
+  return sessions_ended > 0
+    ? `${entfernt} · ${anzahl(sessions_ended, 'Anmeldung', 'Anmeldungen')} beendet`
+    : entfernt;
 }
 
 /** Was die Rückfrage entfernen soll. */
@@ -27,9 +41,11 @@ type Ziel = { art: 'eine'; id: number; name: string } | { art: 'alle' };
  *
  * Anders als bei den Sitzungen **fragt das Entfernen nach**: ein entfernter Passkey ist
  * unumkehrbar, der Rückweg ist ein neuer Passkey mit bestätigter Anmeldung. Die Rückfrage trägt
- * das vorab gesetzte Häkchen „Auch alle anderen Anmeldungen beenden“, Muster des TOTP-Reset-Dialogs
- * (`BenutzerPage`): Abbrechen, Kreuz und Maske sind gesperrt, solange die Anfrage läuft, eine
- * Ablehnung (etwa `letzter_passkey_unter_pflicht`) steht im Dialog, der offen bleibt.
+ * das vorab gesetzte Häkchen „Auch alle anderen Anmeldungen beenden“ (Aufschrift über
+ * `beendenText`), Muster des TOTP-Reset-Dialogs (`BenutzerPage`): Abbrechen, Kreuz und Escape sind
+ * gesperrt, solange die Anfrage läuft, die Maske schließt nie; eine Ablehnung (etwa
+ * `letzter_passkey_unter_pflicht`) steht im Dialog, der offen bleibt. Die Meldung danach nennt,
+ * was die Antwort zählt.
  */
 export default function PasskeyListe({
   titel = 'Passkeys',
@@ -37,6 +53,7 @@ export default function PasskeyListe({
   laden,
   entferne,
   entferneAlle,
+  beendenText = 'Auch alle anderen Anmeldungen beenden',
 }: PasskeyListeProps) {
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -50,10 +67,8 @@ export default function PasskeyListe({
   const entfernen = useMutation({
     mutationFn: ({ ziel: z, beenden }: { ziel: Ziel; beenden: boolean }) =>
       z.art === 'eine' ? entferne(z.id, beenden) : entferneAlle!(beenden),
-    onSuccess: (_antwort, { beenden }) => {
-      message.success(
-        beenden ? 'Passkey entfernt. Andere Anmeldungen sind beendet.' : 'Passkey entfernt.',
-      );
+    onSuccess: (antwort) => {
+      message.success(entferntText(antwort));
       setZiel(null);
     },
     onSettled: (_antwort, _fehler, { beenden }) => {
@@ -168,7 +183,7 @@ export default function PasskeyListe({
             disabled={entfernen.isPending}
             onChange={(e) => setEndSessions(e.target.checked)}
           >
-            Auch alle anderen Anmeldungen beenden
+            {beendenText}
           </Checkbox>
           <SpeicherFehler fehler={entfernen.error} titel="Nicht entfernt" />
         </Stapel>

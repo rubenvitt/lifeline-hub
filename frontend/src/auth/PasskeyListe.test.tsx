@@ -72,7 +72,10 @@ describe('PasskeyListe (LLH-2174)', () => {
     await waitFor(() => expect(anfrage).not.toBeNull());
     expect(anfrage!.pathname).toBe('/api/auth/passkeys/1');
     expect(anfrage!.searchParams.get('end_sessions')).toBe('true');
-    expect(await screen.findByText(/Andere Anmeldungen sind beendet/)).toBeInTheDocument();
+    // Der Text kommt aus der Antwort.
+    expect(
+      await screen.findByText('1 Passkey entfernt · 2 Anmeldungen beendet'),
+    ).toBeInTheDocument();
     // Beendete Anmeldungen gehören auch aus der Sitzungsliste.
     await waitFor(() => expect(spion()).toContainEqual(['sitzungen']));
     expect(spion()).toContainEqual(['passkeys']);
@@ -101,6 +104,8 @@ describe('PasskeyListe (LLH-2174)', () => {
 
     await waitFor(() => expect(anfrage).not.toBeNull());
     expect(anfrage!.searchParams.get('end_sessions')).toBe('false');
+    // Ohne beendete Anmeldung kein Sitzungsteil.
+    expect(await screen.findByText('1 Passkey entfernt')).toBeInTheDocument();
     await waitFor(() => expect(spion()).toContainEqual(['passkeys']));
     expect(spion()).not.toContainEqual(['sitzungen']);
   });
@@ -171,6 +176,7 @@ describe('PasskeyListe (LLH-2174)', () => {
     liste({
       entferneAlle: async (beenden) => {
         wahl = beenden;
+        return { passkeys_removed: 2, sessions_ended: 1 };
       },
     });
 
@@ -179,6 +185,22 @@ describe('PasskeyListe (LLH-2174)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
 
     await waitFor(() => expect(wahl).toBe(true));
+    expect(
+      await screen.findByText('2 Passkeys entfernt · 1 Anmeldung beendet'),
+    ).toBeInTheDocument();
+  });
+
+  it('trägt am Häkchen die Aufschrift des Aufrufers', async () => {
+    server.use(http.get('/api/auth/passkeys', () => HttpResponse.json(PASSKEYS)));
+    liste({ beendenText: 'Auch alle Anmeldungen dieses Kontos beenden' });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Passkey Büro-Laptop entfernen' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'Auch alle Anmeldungen dieses Kontos beenden' }),
+    ).toBeChecked();
   });
 
   it('zeigt den Leerzustand', async () => {

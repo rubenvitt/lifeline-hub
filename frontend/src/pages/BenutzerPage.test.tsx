@@ -610,8 +610,15 @@ describe('BenutzerPage', () => {
       within(dialog).getByRole('button', { name: 'Passkey Büro-Laptop entfernen' }),
     );
     const frage = await screen.findByRole('dialog', { name: 'Passkey „Büro-Laptop“ entfernen?' });
+    // Beim Admin enden ALLE Anmeldungen der Person, nicht nur „andere“.
+    expect(
+      within(frage).getByRole('checkbox', { name: 'Auch alle Anmeldungen dieses Kontos beenden' }),
+    ).toBeChecked();
     await userEvent.click(within(frage).getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(abfragen).toEqual(['7?end_sessions=true']));
+    expect(
+      await screen.findByText('1 Passkey entfernt · 2 Anmeldungen beendet'),
+    ).toBeInTheDocument();
     // Die Liste und die Anzahl in der Zeile ziehen nach.
     await waitFor(() => expect(within(dialog).queryByText('Büro-Laptop')).toBeNull());
     expect(await screen.findByText('1 Passkey')).toBeInTheDocument();
@@ -656,6 +663,33 @@ describe('BenutzerPage', () => {
     await waitFor(() => expect(query).toBe('?end_sessions=true'));
     expect(await within(dialog).findByText('Noch kein Passkey angelegt')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/^\d Passkeys?$/)).toBeNull());
+  });
+
+  it('bietet „Passkeys …“ auf der eigenen Zeile nicht an: die eigenen verwaltet das Profil (LLH-2174)', async () => {
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer({ passkey_anzahl: 2 }),
+          benutzer({
+            id: 2,
+            anzeigename: 'Eva',
+            benutzername: 'eva',
+            system_rolle: 'keiner',
+            passkey_anzahl: 1,
+          }),
+        ]),
+      ),
+    );
+    renderMitProviders(<BenutzerPage />);
+    await screen.findByText('@eva');
+    // Die Anzahl steht auch auf der eigenen Zeile, der Eintrag nicht.
+    expect(screen.getByText('2 Passkeys')).toBeInTheDocument();
+    const eigenes = await oeffneMenue('Admin');
+    expect(within(eigenes).queryByRole('menuitem', { name: 'Passkeys …' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    const fremdes = await oeffneMenue('Eva');
+    expect(within(fremdes).getByRole('menuitem', { name: 'Passkeys …' })).toBeInTheDocument();
   });
 
   it('bietet „Passkeys …“ nur bei vorhandenen Passkeys an (LLH-2174)', async () => {

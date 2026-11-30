@@ -113,6 +113,9 @@ ADR-0116 (Server-Regeln stehen dort, hier nur der Client).
 - **Der SSO-Weg verlässt die Seite:** Rückkehr auf `PASSKEY_NEU_PFAD` mit `bestaetigt=1` bzw.
   `bestaetigung=fehlgeschlagen`; `ProfilPage` öffnet den Dialog danach und räumt die Parameter.
 - **Passkeys entfernen** (`PasskeyListe`: Profil und Benutzerverwaltung) fragt nicht nach einer
-  Bestätigung, aber mit vorab gesetztem Häkchen „Auch alle anderen Anmeldungen beenden“.
+  Bestätigung, aber mit vorab gesetztem Häkchen; die Aufschrift sagt, welche Anmeldungen enden
+  (Profil „Auch alle anderen Anmeldungen beenden“, Benutzerverwaltung „Auch alle Anmeldungen
+  dieses Kontos beenden“). Die eigene Zeile des Admins trägt „Passkeys …“ nicht: die eigenen
+  verwaltet das Profil (der Server lehnt mit 422 ab). Die Meldung danach zählt aus der Antwort.
   `letzter_passkey_unter_pflicht` steht als Text im Dialog, der offen bleibt. Die Query-Keys
   `passkeysEigene` und `passkeysVon(id)` sind nicht live.
