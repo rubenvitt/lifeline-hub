@@ -721,13 +721,14 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
 Spec `passwort-anmeldung`, Herleitung
 `openspec/changes/archive/2026-10-05-lfh-921-981-anmeldung-benutzername/design.md`.
 - **Ein Name von außen geht durch `auth::benutzername::normalisiere`** (Trim, höchstens 128
-  Zeichen, sonst 400) — als erster Schritt, vor Sperre, Audit und Log. Login, Passkey-Start,
+  Zeichen, keine Steuerzeichen, sonst 400; LLH-2192) — als erster Schritt, vor Sperre, Audit und
+  Log. Login, Passkey-Start,
   Anlage und `bootstrap_admin` tun das; ein neuer Eingang auch.
 - **Ein Name von außen wird mit `benutzername = ? COLLATE NOCASE` gesucht**; eindeutig ist er ohne
   Groß-/Kleinschreibung (Index aus `0151`, Verstoß → 409). `NOCASE` faltet nur A–Z; wer Namen
   vergleicht (SSO-Kollision, `rate_limit::konto`), faltet ebenso mit `to_ascii_lowercase`.
 - Namen in `auth_audit` kürzt `audit::schreibe` selbst; Log-Felder der Anmeldung nehmen
-  `benutzername::fuer_protokoll`. Die 429-Zeile nennt keinen Namen.
+  `benutzername::fuer_protokoll` (kürzt, ersetzt Steuerzeichen). Die 429-Zeile nennt keinen Namen.
 - **Nur ein 401 ist ein Fehlversuch** (`rate_limit::fehlversuch`, `login_fehlgeschlagen`); ein 503
   aus dem KDF-Gate geht unverändert durch.
 - **Argon2 im Handler nur über `provider::password::hash_gedrosselt`** (KDF-Gate, Andrang,

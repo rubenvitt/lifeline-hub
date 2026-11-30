@@ -417,7 +417,7 @@ async fn passwort_pruefen(
                 crate::auth::rate_limit::fehlversuch(ip, Some(benutzername));
             }
             tracing::warn!(
-                benutzername = %crate::auth::benutzername::fuer_protokoll(benutzername),
+                benutzername = ?crate::auth::benutzername::fuer_protokoll(benutzername),
                 peer_ip = ?peer_ip,
                 "Anmeldung fehlgeschlagen"
             );

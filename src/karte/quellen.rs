@@ -527,8 +527,27 @@ const OVERPASS_URLS: [&str; 2] = [
     "https://overpass.kumi.systems/api/interpreter",
 ];
 
+/// Eine Zeile je Minute, wenn Overpass ganz ausfällt: der Abruf folgt dem Abruf einer Fachebene,
+/// auch ohne Anmeldung, und schriebe sonst je Anfrage eine Zeile (`log_drossel`, LLH-2192).
+static OVERPASS_AUSFALL: crate::log_drossel::Sammelzeile = crate::log_drossel::Sammelzeile::neu();
+
+/// Zählt einen Ausfall und schreibt die Zeile, wenn sie fällig ist. `true`, wenn geschrieben.
+fn overpass_ausfall_melden(drossel: &crate::log_drossel::Sammelzeile, ebene: &str) -> bool {
+    let Some(faellig) = drossel.zaehlen() else {
+        return false;
+    };
+    tracing::warn!(
+        ebene,
+        anzahl = faellig.anzahl,
+        seit_s = faellig.seit_s,
+        "Overpass nicht erreichbar (alle Endpunkte), Ebene aus Cache/leer \
+         (Sammelzeile, höchstens eine je Minute)"
+    );
+    true
+}
+
 /// Overpass-Abruf über [`OVERPASS_URLS`] der Reihe nach. Einzelfehler nur `debug`, erst wenn
-/// alle scheitern `warn`.
+/// alle scheitern `warn`, gedrosselt über [`OVERPASS_AUSFALL`].
 async fn hole_overpass(client: &reqwest::Client, query: &str, ebene: &str) -> Option<Value> {
     for url in OVERPASS_URLS {
         let resp = client
@@ -548,7 +567,7 @@ async fn hole_overpass(client: &reqwest::Client, query: &str, ebene: &str) -> Op
             Err(e) => tracing::debug!("Overpass-Fetch ({url}) fehlgeschlagen: {e}"),
         }
     }
-    tracing::warn!("Overpass nicht erreichbar (alle Endpunkte) — {ebene} aus Cache/leer");
+    overpass_ausfall_melden(&OVERPASS_AUSFALL, ebene);
     None
 }
 
@@ -2579,6 +2598,32 @@ mod swr_tests {
         assert_eq!(a.quelle, "alt");
         let marke_frei = warte_bis(|| infl.lock().unwrap().is_empty()).await;
         assert!(marke_frei, "Hintergrund-Marke frei");
+    }
+}
+
+#[cfg(test)]
+mod overpass_tests {
+    use super::*;
+
+    /// Ein Ausfall von Overpass zeigt sich bei jedem Abruf einer Fachebene, auch ohne Anmeldung;
+    /// 20 Ausfälle ergeben eine Zeile (LLH-2192). Mutationsprobe: ohne Drossel 20 Zeilen.
+    #[test]
+    fn ausfall_ist_eine_sammelzeile() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = crate::log_drossel::Sammelzeile::neu();
+        let geschrieben = (0..20)
+            .filter(|_| overpass_ausfall_melden(&drossel, "Energie"))
+            .count();
+        assert_eq!(geschrieben, 1);
+        let log = puffer.text();
+        assert_eq!(
+            log.lines()
+                .filter(|z| z.contains("Overpass nicht erreichbar"))
+                .count(),
+            1,
+            "{log}"
+        );
+        assert!(log.contains("Energie"), "{log}");
     }
 }
 

@@ -48,13 +48,26 @@ Dienstes, auch Backup-, Purge- und DB-Fehler.
   ihn an `POST /api/client-errors` (`src/routes/client_fehler.rs`). Im Log steht höchstens eine
   WARN-Zeile je Minute („Absturz im Client gemeldet“) mit Routenmuster ohne Kennungen, Version,
   Meldung, Stack-Anfang, `anzahl` und `seit_s`; Benutzer und Organisation stehen nicht darin.
+- **Abgelehnte Anfragen ohne Wert (LLH-2192):** Ein formal ungültiger JSON-Body („JSON-Body
+  abgelehnt“) und ein unlesbarer Pfad-Parameter („Pfad-Parameter abgelehnt“) schreiben höchstens
+  eine WARN-Zeile je Minute und Routenmuster (`route`), mit `anzahl` und `seit_s`. Ihre Felder
+  nennen nur Feldpfad, fehlendes Pflichtfeld, Zeile und Spalte bzw. Parameter und erwarteten Typ,
+  nie den Wert: serdes Meldung zitierte ihn, ein doppelt kodierter Login-Body brachte so das
+  Passwort ins Log, ein `%0A` im Pfad eine gefälschte Zeile. Ein Schlüssel aus dem Body, der nicht
+  wie ein Feldname aussieht (`[a-z0-9_]`, höchstens 64 Zeichen), erscheint im Feldpfad als `*`.
+  Der Span der Anfrage trägt weiter den Pfad wie oben (prozentkodiert, gekürzt, maskiert). Ebenso gedrosselt: „Health-Check: DB-Abfrage fehlgeschlagen“, „Overpass nicht
+  erreichbar“ und „Anfrage eines Fremdsystems abgelehnt“ (je Zugang).
+- **Benutzername ohne Steuerzeichen:** Ein Name mit Zeilenumbruch oder anderem Steuerzeichen endet
+  am Login mit 400, bevor Sperre, Audit oder Log ihn sehen. Log-Felder nehmen ihn über
+  `benutzername::fuer_protokoll`, das Steuerzeichen durch „�“ ersetzt.
 - **503 ist kein ERROR mehr:** der `TraceLayer` schreibt einen 503 als WARN-Sammelzeile; jeder
   andere 5xx bleibt eine ERROR-Zeile („response failed“).
 - **Nicht blockierend:** ein eigener Thread schreibt das Log auf stdout. Staut journald, fallen
   Zeilen aus dem Puffer (16 Ki Zeilen) weg, statt dass ein Tokio-Worker hängt.
 
 Wer eine neue Logzeile auf einem Weg ohne Anmeldung einführt, die je Anfrage entstehen kann,
-drosselt sie mit `log_drossel::Sammelzeile`.
+drosselt sie mit `log_drossel::Sammelzeile` und schreibt Werte von außen per `?` (Debug), gekürzt
+oder gar nicht.
 
 Log-Level steuern (Standard `info`):
 
