@@ -118,7 +118,7 @@ async fn liste(state: &AppState, benutzer_id: i64) -> Result<Vec<PasskeyAnzeige>
 
 /// DELETE /api/auth/passkeys/{passkey_id}?end_sessions=bool — einen eigenen Passkey entfernen.
 /// Fremde oder unbekannte ID 404; unter der Passkey-Pflicht der letzte 422. Mit `end_sessions`
-/// enden danach alle anderen Sitzungen der Person (wie „Alle anderen beenden“).
+/// enden in derselben Transaktion alle anderen Sitzungen der Person (wie „Alle anderen beenden“).
 pub async fn eigener_entfernen(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -129,12 +129,19 @@ pub async fn eigener_entfernen(
 ) -> Result<Json<PasskeysEntfernt>, AppError> {
     let pflichtig =
         crate::instanz::stammdaten::geheimnis::is_passkey_pflichtig(&state.pool, &benutzer).await?;
-    write_retry!(&state.pool, |conn| {
+    let aktuell = aktuell.map(|k| k.0);
+    // Passkey und andere Sitzungen in einer Transaktion (Spec): scheitert das Beenden, bleibt der
+    // Passkey, und die Person kann es wiederholen.
+    let beendet = write_retry!(&state.pool, |conn| {
         if !storage::entferne(conn, benutzer.id, passkey_id).await? {
             return Err(AppError::NotFound);
         }
         pruefe_pflicht(conn, benutzer.id, pflichtig, MELDUNG_EIGEN).await?;
-        Ok(())
+        if params.end_sessions {
+            session::beenden_tx(conn, benutzer.id, Auswahl::AlleAusser(aktuell.as_deref())).await
+        } else {
+            Ok(Vec::new())
+        }
     })?;
     crate::auth::audit::schreibe(
         &state.pool,
@@ -147,22 +154,12 @@ pub async fn eigener_entfernen(
         },
     )
     .await;
-    let sessions_ended = if params.end_sessions {
-        let aktuell = aktuell.map(|k| k.0);
-        let beendet = session::beenden(
-            &state.pool,
-            benutzer.id,
-            Auswahl::AlleAusser(aktuell.as_deref()),
-        )
-        .await?;
-        i64::from(
-            crate::routes::sitzung::nach_dem_beenden(&state, &benutzer, None, peer_ip, beendet)
-                .await
-                .beendet,
-        )
-    } else {
-        0
-    };
+    // Live-Ende und Spur je Sitzung wie „Alle anderen beenden“, nach dem Commit.
+    let sessions_ended = i64::from(
+        crate::routes::sitzung::nach_dem_beenden(&state, &benutzer, None, peer_ip, beendet)
+            .await
+            .beendet,
+    );
     Ok(Json(PasskeysEntfernt {
         passkeys_removed: 1,
         sessions_ended,

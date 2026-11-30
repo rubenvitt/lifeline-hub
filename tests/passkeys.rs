@@ -130,6 +130,42 @@ async fn entfernen_mit_end_sessions_beendet_andere_sitzungen() {
 }
 
 #[tokio::test]
+async fn entfernen_mit_end_sessions_ist_eine_transaktion() {
+    // Scheitert das Beenden der Sitzungen, bleibt auch der Passkey (Spec: „in derselben
+    // Transaktion“). Sonst wäre er weg, die Sitzungen liefen weiter, und ein Wiederholen gäbe 404.
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let max = benutzer_anlegen(&app, &admin, "maxmuster", "keine").await;
+    let id = passkey(&pool, max, 1, None).await;
+    let eigene = login_cookie(&app, "maxmuster", "maxmusterpw1").await;
+    let andere = login_cookie(&app, "maxmuster", "maxmusterpw1").await;
+    sqlx::query(
+        "CREATE TRIGGER sitzungsende_scheitert BEFORE DELETE ON session \
+         BEGIN SELECT RAISE(ABORT, 'Sitzungsende im Test gesperrt'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{id}?end_sessions=true"),
+        &eigene,
+        None,
+    )
+    .await;
+    assert_ne!(s, StatusCode::OK, "{v}");
+    assert_eq!(anzahl(&pool, max).await, 1, "Passkey bleibt");
+    assert_eq!(me_status(&app, &andere).await, StatusCode::OK);
+    let spur: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM auth_audit WHERE ereignis = 'passkey_entfernt'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(spur, 0, "keine Spur ohne Wirkung");
+}
+
+#[tokio::test]
 async fn entfernen_ohne_end_sessions_laesst_sitzungen() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
