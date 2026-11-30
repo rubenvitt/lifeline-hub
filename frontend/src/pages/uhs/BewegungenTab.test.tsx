@@ -51,7 +51,9 @@ describe('BewegungenTab (LFH-25)', () => {
   // LLH-2198: Ohne Recht am Modul Personen liefert der Server die Belegung ohne `person_id`.
   it('zeigt ohne person_id einen Strich statt einer Kennung', async () => {
     server.use(
-      http.get('/api/incidents/1/persons', () => HttpResponse.json({ error: 'x' }, { status: 403 })),
+      http.get('/api/incidents/1/persons', () =>
+        HttpResponse.json({ error: 'x' }, { status: 403 }),
+      ),
     );
     const ohnePerson = {
       ...uhs,

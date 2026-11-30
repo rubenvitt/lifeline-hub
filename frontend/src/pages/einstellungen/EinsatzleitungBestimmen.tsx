@@ -1,0 +1,73 @@
+import { Alert, Button } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { listeBenutzer } from '../../api/benutzer';
+import { bestimmeEinsatzleitung } from '../../api/einsaetze';
+import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import { Select } from '../../components/Select';
+import { SpeicherFehler } from '../../components/SpeicherHinweis';
+import { Stapel } from '../../components/instrument';
+
+interface Props {
+  einsatzId: number;
+}
+
+/**
+ * Rückweg für einen Einsatz ohne aktive Einsatzleitung (LLH-2198, Entwurf D3): der System-Admin
+ * der Einsatz-Org bestimmt eine. Sichtbar nur, wenn `darfEinsatzleitungBestimmen` gilt und die
+ * Mitgliederliste keine aktive Einsatzleitung zeigt (`EinsatzZugriff`). Die Auswahl kommt aus der
+ * Benutzerverwaltung: die Auswahl des Einsatzes (`…/members/selection`) ist der Einsatzleitung
+ * vorbehalten. Ein ETB-Systemeintrag hält den Eingriff fest (Server).
+ */
+export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
+  const qc = useQueryClient();
+  const [ziel, setZiel] = useState<number>();
+  const benutzerQuery = useQuery({ queryKey: globalKeys.benutzer(), queryFn: listeBenutzer });
+  const optionen = (benutzerQuery.data ?? [])
+    .filter((b) => b.aktiv)
+    .map((b) => ({ value: b.id, label: b.anzeigename }));
+  const bestimmen = useMutation({
+    mutationFn: (benutzerId: number) => bestimmeEinsatzleitung(einsatzId, benutzerId),
+    onSuccess: (liste) => {
+      qc.setQueryData(einsatzKeys.mitglieder(einsatzId), liste);
+      setZiel(undefined);
+    },
+  });
+
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      message="Dieser Einsatz hat keine aktive Einsatzleitung"
+      description={
+        <Stapel abstand="xs" ausrichten="start">
+          <span>
+            Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Als Admin der
+            Organisation bestimmen Sie eine neue; das ETB hält es fest.
+          </span>
+          <Select
+            aria-label="Neue Einsatzleitung"
+            placeholder="Person wählen"
+            style={{ minWidth: 'var(--lfh-feld-schmal)' }}
+            loading={benutzerQuery.isLoading}
+            options={optionen}
+            value={ziel}
+            onChange={(wert: number) => {
+              bestimmen.reset();
+              setZiel(wert);
+            }}
+          />
+          <Button
+            type="primary"
+            disabled={ziel === undefined}
+            loading={bestimmen.isPending}
+            onClick={() => ziel !== undefined && bestimmen.mutate(ziel)}
+          >
+            Einsatzleitung bestimmen
+          </Button>
+          <SpeicherFehler fehler={bestimmen.error} titel="Einsatzleitung nicht bestimmt" />
+        </Stapel>
+      }
+    />
+  );
+}

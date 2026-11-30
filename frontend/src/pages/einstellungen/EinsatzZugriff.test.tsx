@@ -2,8 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
-import { server } from '../../test/server';
+import { meHandler, server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
+import { benutzerFixture } from '../../test/fixtures';
+import { waehle as waehleOption } from '../../test/auswahlListe';
+import userEvent from '@testing-library/user-event';
 import EinsatzEinstellungenPage from '../EinsatzEinstellungenPage';
 import EinsatzZugriff from './EinsatzZugriff';
 
@@ -11,6 +14,7 @@ import EinsatzZugriff from './EinsatzZugriff';
 
 const einsatz = (meine_rolle: string | null, status = 'aktiv', spiegel: unknown = null) => ({
   id: 1,
+  org_id: 1,
   bezeichnung: 'Hochwasser Weser',
   status,
   meine_rolle,
@@ -31,6 +35,7 @@ function setupServer(rolle: string | null, status = 'aktiv', spiegel: unknown = 
           benutzername: 'eva',
           einsatz_rolle: 'fuehrungspersonal',
           zugewiesen_at: '2026-05-23 10:00:00',
+          aktiv: true,
         },
       ]),
     ),
@@ -132,6 +137,94 @@ describe('EinsatzZugriff', () => {
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
     expect(screen.queryByText('nur Einsatzleitung')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
+  });
+
+  // LLH-2198: der Rückweg für einen Einsatz ohne aktive Einsatzleitung.
+  describe('Einsatzleitung bestimmen (LLH-2198)', () => {
+    function ohneAktiveLeitung(gesendet: string[]) {
+      server.use(
+        meHandler(benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' })),
+        http.get('/api/incidents/1/members', () =>
+          HttpResponse.json([
+            {
+              benutzer_id: 2,
+              anzeigename: 'Eva Einsatz',
+              benutzername: 'eva',
+              einsatz_rolle: 'einsatzleitung',
+              zugewiesen_at: '2026-05-23 10:00:00',
+              aktiv: false,
+            },
+          ]),
+        ),
+        http.get('/api/users', () =>
+          HttpResponse.json([
+            benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' }),
+            benutzerFixture({ id: 4, anzeigename: 'Paul Probe', benutzername: 'paul' }),
+            benutzerFixture({ id: 2, anzeigename: 'Eva Einsatz', aktiv: false }),
+          ]),
+        ),
+        http.post('/api/incidents/1/members/:bid/appoint-lead', ({ params }) => {
+          gesendet.push(String(params.bid));
+          return HttpResponse.json([]);
+        }),
+      );
+    }
+
+    it('Admin der Org: Hinweis und Bestimmen, wenn keine aktive Einsatzleitung da ist', async () => {
+      const gesendet: string[] = [];
+      setupServer(null);
+      ohneAktiveLeitung(gesendet);
+      renderZugriff();
+      expect(
+        await screen.findByText('Dieser Einsatz hat keine aktive Einsatzleitung'),
+      ).toBeInTheDocument();
+      await waehleOption('Neue Einsatzleitung', 'Paul Probe');
+      await userEvent.click(screen.getByRole('button', { name: 'Einsatzleitung bestimmen' }));
+      await waitFor(() => expect(gesendet).toEqual(['4']));
+    });
+
+    it('mit aktiver Einsatzleitung kein Hinweis, auch für den Admin', async () => {
+      setupServer(null);
+      server.use(
+        meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
+        http.get('/api/incidents/1/members', () =>
+          HttpResponse.json([
+            {
+              benutzer_id: 2,
+              anzeigename: 'Eva Einsatz',
+              benutzername: 'eva',
+              einsatz_rolle: 'einsatzleitung',
+              zugewiesen_at: '2026-05-23 10:00:00',
+              aktiv: true,
+            },
+          ]),
+        ),
+      );
+      renderZugriff();
+      expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
+      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzleitung')).toBeNull();
+    });
+
+    it('ohne Adminrolle kein Hinweis', async () => {
+      setupServer('fuehrungspersonal');
+      server.use(
+        http.get('/api/incidents/1/members', () =>
+          HttpResponse.json([
+            {
+              benutzer_id: 2,
+              anzeigename: 'Eva Einsatz',
+              benutzername: 'eva',
+              einsatz_rolle: 'einsatzleitung',
+              zugewiesen_at: '2026-05-23 10:00:00',
+              aktiv: false,
+            },
+          ]),
+        ),
+      );
+      renderZugriff();
+      expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
+      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzleitung')).toBeNull();
+    });
   });
 
   describe('Schnellaktion „Mitglied aufnehmen“ (LFH-1170)', () => {

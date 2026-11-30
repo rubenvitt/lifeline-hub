@@ -17,8 +17,15 @@ export function legeBenutzerAn(b: NeuerBenutzer): Promise<BenutzerAnzeige> {
   return apiSend<BenutzerAnzeige>('/api/users', 'POST', b);
 }
 
-export function deaktiviereBenutzer(id: number): Promise<BenutzerAnzeige> {
-  return apiSend<BenutzerAnzeige>(`/api/users/${id}/deactivate`, 'POST');
+/**
+ * Deaktivieren. Ist das Konto die letzte aktive Einsatzleitung laufender Einsätze, antwortet der
+ * Server 409 `letzte_einsatzleitung` mit den Einsätzen; `bestaetigt` sendet erneut mit
+ * `confirmed: true` (LLH-2198).
+ */
+export function deaktiviereBenutzer(id: number, bestaetigt = false): Promise<BenutzerAnzeige> {
+  return bestaetigt
+    ? apiSend<BenutzerAnzeige>(`/api/users/${id}/deactivate`, 'POST', { confirmed: true })
+    : apiSend<BenutzerAnzeige>(`/api/users/${id}/deactivate`, 'POST');
 }
 
 /**

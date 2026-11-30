@@ -85,6 +85,18 @@ export function darfEinsatzLeiten(einsatz?: EinsatzSchreibkontext): boolean {
   return einsatz?.status === 'aktiv' && !istSpiegel(einsatz) && istEinsatzLeitung(einsatz);
 }
 
+/** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
+    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob der Einsatz wirklich
+    keine aktive Einsatzleitung hat, prüft der Aufrufer an der Mitgliederliste; der Server prüft es
+    in seiner Transaktion noch einmal. */
+export function darfEinsatzleitungBestimmen(
+  einsatz: EinsatzOrgKontext,
+  benutzer: BenutzerOrgKontext,
+): boolean {
+  if (!einsatz || einsatz.status !== 'aktiv' || istSpiegel(einsatz)) return false;
+  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+}
+
 /** Führung je Einsatz bedienen (LLH-1491): Einsatzleitung ODER System-Admin der Einsatz-Org,
     unabhängig von Status und Führung — wie der Server (`EinsatzFuehrungszugriff`): übergeben wird
     auch ein abgeschlossener Einsatz, bestätigt oder widersprochen, wenn eine andere Instanz führt. */
