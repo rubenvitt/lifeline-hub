@@ -155,7 +155,9 @@ gesperrt. Eine Vorlage für die Datenschutz-Folgenabschätzung liegt im Reposito
 
 ### Fristen
 
-- Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden.
+- Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden, und endet mit dem
+  Abschluss des Einsatzes. Wird er wieder geöffnet, bleibt sie beendet; der alte QR-Code nimmt
+  nichts mehr an, die Einsatzleitung legt eine neue Einladung an.
 - Eine Anmeldung, die niemand bestätigt, verfällt nach **2 Stunden**.
 - Eine bestätigte Kopplung gilt bis zum Einsatzende, höchstens **72 Stunden** ab der Bestätigung;
   30 Minuten vor dem Ablauf warnt die App.

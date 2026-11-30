@@ -14989,7 +14989,7 @@
           "oeffnungen": {
             "type": "integer",
             "format": "int64",
-            "description": "Alle Öffnungen der Seite über diesen Link."
+            "description": "Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,\nsteht nur in der Sammelzeile und zählt hier nicht."
           },
           "protokoll": {
             "type": "array",

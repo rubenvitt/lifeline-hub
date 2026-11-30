@@ -638,8 +638,8 @@ async fn status_wechsel(
     })
 }
 
-/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge und Zuschaltungen von
-/// Drohnenquellen (LLH-1814, LLH-2105, Spec
+/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge, Zuschaltungen von
+/// Drohnenquellen, Lagebild-Links und Helfer-Einladungen (LLH-1814, LLH-2105, LLH-2197, Spec
 /// `einsatz-abschluss`: beide MUST nach dem Abschluss beendet bleiben). Beide Tabellen werden
 /// nicht gespiegelt ([`super::art`]); was eine Führungsübergabe am abgebenden Ende stehen ließ,
 /// galt bisher nur über den Status als beendet und lebte mit dem Wiederöffnen beim Führer wieder
@@ -653,6 +653,11 @@ async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), App
     // LLH-2105: auch die Zuschaltung einer Drohnenquelle endet; den Merker im Store gleicht der
     // nächste Lauf der Art ab (`drohne::art`, `uebernehmen`).
     crate::drohne::repo::delete_for_einsatz(conn, id).await?;
+    // LLH-2197: Lagebild-Links und Helfer-Einladungen gelten nur an dieser Instanz und nur über den
+    // Status als beendet; ohne Widerruf lebten sie mit dem Wiederöffnen beim Führer auf. Am Spiegel
+    // widerruft der Abgleich, nicht eine Person, und das ETB des Führers bleibt unberührt.
+    crate::lagebild_extern::widerrufe_offene_tx(conn, id, None).await?;
+    crate::helfer::einladung::widerrufe_offene(conn, id).await?;
     Ok(())
 }
 
