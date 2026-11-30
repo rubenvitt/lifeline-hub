@@ -3723,13 +3723,14 @@ export interface components {
         };
         /**
          * @description Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
-         *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und
-         *     `0169_auth_audit_sitzung_beendet.sql` — beide Seiten müssen zusammenpassen (Test
+         *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
+         *     `0169_auth_audit_sitzung_beendet.sql` und `0400_totp_einrichtung.sql` — beide Seiten müssen
+         *     zusammenpassen (Test
          *     `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
          *     [`AnmeldeEintragAnzeige`] (LFH-120).
          * @enum {string}
          */
-        Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet";
+        Ereignis: "login_ok" | "login_fehlgeschlagen" | "logout" | "passwort_geaendert" | "passwort_wechsel_abgewiesen" | "sitzung_beendet" | "zweitfaktor_aktiviert" | "zweitfaktor_einrichtung_abgewiesen";
         /**
          * @description Erhebungsart einer Zahl (Plangröße oder Stand). Wire == `as_str()`.
          * @enum {string}

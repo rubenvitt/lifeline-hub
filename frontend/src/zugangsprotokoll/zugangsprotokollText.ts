@@ -21,6 +21,8 @@ export const EREIGNIS_TEXT: Record<AnmeldeEreignis, string> = {
   passwort_geaendert: 'Passwort geändert',
   passwort_wechsel_abgewiesen: 'Passwortwechsel abgewiesen',
   sitzung_beendet: 'Sitzung beendet',
+  zweitfaktor_aktiviert: 'Zweitfaktor aktiviert',
+  zweitfaktor_einrichtung_abgewiesen: 'Zweitfaktor-Einrichtung abgewiesen',
 };
 
 export const AKTION_TEXT: Record<AdminAktion, string> = {
