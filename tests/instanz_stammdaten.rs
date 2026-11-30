@@ -2133,3 +2133,125 @@ async fn vom_hub_entfernte_einstellungen_leeren_die_frist_am_elw_mit_spur() {
         nachbereitung[1].3
     );
 }
+
+// ── Geocoder je Instanz (LLH-2183, AUSG-02) ──────────────────────────────────────────────────
+
+/// Gibt der Übernahme am ELW eine Lieferung der Org-Einstellungen, wie ein (auch älterer) Hub sie
+/// schickt, und liefert ihre Hinweise.
+async fn org_einstellungen_liefern(elw: &Instanz, daten: Value) -> Vec<String> {
+    let kopplung: i64 = eine(&elw.pool, "SELECT id FROM instanz_kopplung").await;
+    let mut conn = elw.pool.acquire().await.unwrap();
+    let orgs = lifeline_hub::instanz::repo::list_orgs_aktiv(&mut conn, kopplung)
+        .await
+        .unwrap();
+    let l = lifeline_hub::instanz::stammdaten::StammdatenLieferung {
+        art: "org_einstellungen".into(),
+        schluessel: String::new(),
+        stand: 1_000_000,
+        geloescht: false,
+        daten: Some(daten),
+        geheimnis: None,
+        ursprung: None,
+    };
+    let erg = lifeline_hub::instanz::stammdaten::uebernehmen::uebernehmen(
+        &mut conn,
+        &orgs[0],
+        &[l],
+        None,
+    )
+    .await
+    .unwrap();
+    erg.hinweise
+}
+
+async fn put_geocoder(i: &Instanz, url: Value) -> (StatusCode, Value) {
+    common::anfrage_json(
+        &i.app,
+        "PUT",
+        "/api/org-settings/geocoder",
+        &i.admin,
+        Some(&json!({ "url": url })),
+    )
+    .await
+}
+
+async fn geocoder_von(i: &Instanz) -> Option<String> {
+    eine(
+        &i.pool,
+        "SELECT geocoder_url FROM org_einstellungen WHERE org_id = 1",
+    )
+    .await
+}
+
+#[tokio::test]
+async fn geocoder_url_vom_hub_aendert_den_elw_nicht() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone, geocoder_url) \
+         VALUES (1, 'UTC', 'http://10.0.0.5:8080')",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT zeitzone FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        "UTC"
+    );
+    assert_eq!(
+        geocoder_von(&elw).await,
+        None,
+        "die Adresse des Hubs kommt nicht an"
+    );
+
+    // Der Admin des ELW trägt seinen eigenen Geocoder ein, auch unter Hub-Einstellungen.
+    let (s, v) = put_geocoder(&elw, json!("http://192.168.1.2:8080")).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["geocoder_url"], "http://192.168.1.2:8080");
+
+    // Der Hub ändert Zeitzone und Geocoder: die Zeitzone kommt an, der Geocoder bleibt.
+    exec(
+        &hub.pool,
+        "UPDATE org_einstellungen SET zeitzone = 'Europe/Berlin', \
+         geocoder_url = 'http://10.9.9.9' WHERE org_id = 1",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT zeitzone FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        "Europe/Berlin"
+    );
+    assert_eq!(
+        geocoder_von(&elw).await.as_deref(),
+        Some("http://192.168.1.2:8080")
+    );
+}
+
+#[tokio::test]
+async fn aelterer_hub_mit_geocoder_url_wird_ignoriert() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone) VALUES (1, 'UTC')",
+    )
+    .await;
+    melden(&elw).await;
+    let (s, v) = put_geocoder(&elw, json!("http://192.168.1.2:8080")).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    org_einstellungen_liefern(
+        &elw,
+        json!({ "zeitzone": "UTC", "geocoder_url": "http://10.0.0.5:8080/x?x=" }),
+    )
+    .await;
+    assert_eq!(
+        geocoder_von(&elw).await.as_deref(),
+        Some("http://192.168.1.2:8080")
+    );
+}

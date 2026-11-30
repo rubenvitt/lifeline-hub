@@ -367,43 +367,6 @@ async fn modul_get_als_keine_liefert_403() {
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
 
-/// PUT mit gültiger geocoder_url → 200, GET zeigt die URL; PUT mit ftp:// → 400.
-#[tokio::test]
-async fn put_geocoder_url_gueltig_und_ungueltig() {
-    let app = setup().await;
-    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
-
-    // Gültige URL: PUT → 200, GET zeigt den Wert.
-    let (status, resp_body) = put_einstellungen(
-        &app,
-        &admin_cookie,
-        serde_json::json!({"geocoder_url": "https://nominatim.example.org"}),
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "PUT mit gültiger geocoder_url muss 200 liefern; body={resp_body}"
-    );
-
-    let (get_status, get_body) = get_einstellungen(&app, Some(&admin_cookie)).await;
-    assert_eq!(get_status, StatusCode::OK);
-    assert_eq!(get_body["geocoder_url"], "https://nominatim.example.org");
-
-    // Ungültige URL (ftp://): PUT → 400.
-    let (status_bad, _body_bad) = put_einstellungen(
-        &app,
-        &admin_cookie,
-        serde_json::json!({"geocoder_url": "ftp://x"}),
-    )
-    .await;
-    assert_eq!(
-        status_bad,
-        StatusCode::BAD_REQUEST,
-        "PUT mit ftp:// muss 400 liefern"
-    );
-}
-
 /// PUT mit modul_key aus NICHT_AUSBLENDBAR → 200 (Rollen-Default ≠ Sichtbarkeit, kein Sonderfall).
 #[tokio::test]
 async fn modul_put_nicht_ausblendbar_key_ist_erlaubt() {
@@ -1312,4 +1275,68 @@ async fn fristen_als_fuehrungskraft_schreiben_keine_spur() {
         put_einstellungen(&app, &fk, serde_json::json!({"retention_dauer_tage": 365})).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(fristen_spur(&pool).await.is_empty());
+}
+
+// ── Geocoder je Instanz (LLH-2183) ───────────────────────────────────────────────────────────
+
+async fn put_geocoder(app: &axum::Router, cookie: &str, url: Value) -> (StatusCode, Value) {
+    common::anfrage_json(
+        app,
+        "PUT",
+        "/api/org-settings/geocoder",
+        cookie,
+        Some(&serde_json::json!({ "url": url })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn geocoder_route_prueft_die_url() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+
+    let (status, body) = put_geocoder(&app, &admin, Value::from("ftp://x.example.org")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+
+    let (status, body) =
+        put_geocoder(&app, &admin, Value::from("  https://geo.example.org  ")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["geocoder_url"], "https://geo.example.org");
+
+    let (status, body) = put_geocoder(&app, &admin, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["geocoder_url"].is_null());
+    let gespeichert: Option<String> =
+        sqlx::query_scalar("SELECT geocoder_url FROM org_einstellungen WHERE org_id = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(gespeichert, None);
+}
+
+#[tokio::test]
+async fn geocoder_route_nur_fuer_admins() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin, "fk", "fkpw1234", "fuehrungskraft").await;
+    let fk = login_cookie(&app, "fk", "fkpw1234").await;
+    let (status, body) = put_geocoder(&app, &fk, Value::from("https://geo.example.org")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+}
+
+#[tokio::test]
+async fn allgemeiner_put_aendert_den_geocoder_nicht() {
+    let (app, _pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (status, body) = put_geocoder(&app, &admin, Value::from("https://geo.example.org")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // Ein älterer Client schickt das Feld noch mit: es wird überlesen.
+    let (status, body) = put_einstellungen(
+        &app,
+        &admin,
+        serde_json::json!({"zeitzone": "UTC", "geocoder_url": "https://anders.example.org"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["geocoder_url"], "https://geo.example.org");
 }

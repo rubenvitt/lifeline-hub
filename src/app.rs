@@ -2482,6 +2482,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/org-settings/foreign-layers/lan",
             put(routes::org_einstellungen::set_fremdebenen_lan),
         )
+        // Geocoder-URL je Instanz (LLH-2183), auch unter Hub-Einstellungen.
+        .route(
+            "/api/org-settings/geocoder",
+            put(routes::org_einstellungen::set_geocoder),
+        )
         // Archiv-Schlüssel der Org (LLH-1494): nur System-Admins, Admin-Spur.
         .route(
             "/api/org-archive-keys",

@@ -353,7 +353,6 @@ pub struct OrgEinstellungenDaten<'a> {
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
-    pub geocoder_url: Option<&'a str>,
     /// „Ortung im Einsatz“: `None` lässt den gespeicherten Wert stehen. Geht der Schalter von aus
     /// auf an, hält `speichern` den Erfasser als Bestätigenden fest.
     pub ortung_im_einsatz: Option<bool>,
@@ -411,8 +410,9 @@ pub async fn speichern(
 ) -> Result<Gespeichert, AppError> {
     let im = daten.ortung_im_einsatz.map(i64::from);
     let personen = daten.ortung_personen.map(i64::from);
-    // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`]: er gilt
-    // je Instanz und bleibt hier unberührt (LLH-2131).
+    // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`], die
+    // Geocoder-URL nur [`save_geocoder`]: beide gelten je Instanz und bleiben hier unberührt
+    // (LLH-2131, LLH-2183).
     // `BEGIN IMMEDIATE`: die Ortungs-Schalter vor dem Speichern werden in derselben Transaktion
     // unter Schreibsperre gelesen. Zwei Admins, die gleichzeitig schalten, sehen je den Stand des
     // anderen, und der Eintrag der Admin-Spur folgt dem echten Wechsel (LLH-2099, LLH-2120);
@@ -440,10 +440,10 @@ pub async fn speichern(
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             auto_etb_eintraege, geocoder_url, ortung_im_einsatz, \
+             auto_etb_eintraege, ortung_im_einsatz, \
              ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
              geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -463,7 +463,6 @@ pub async fn speichern(
              auftrag_quittierung_frist_min = excluded.auftrag_quittierung_frist_min, \
              rueckmeldung_frist_min = excluded.rueckmeldung_frist_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
-             geocoder_url = excluded.geocoder_url, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
              ortung_bestaetigt_von = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 THEN ? \
@@ -489,7 +488,6 @@ pub async fn speichern(
     .bind(daten.auftrag_quittierung_frist_min)
     .bind(daten.rueckmeldung_frist_min)
     .bind(daten.auto_etb_eintraege)
-    .bind(daten.geocoder_url)
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
     .bind(im)
@@ -594,6 +592,36 @@ pub async fn save_fremdebenen_lan(
     })
 }
 
+/// Setzt nur die Geocoder-URL (LLH-2183). Sie gilt je Instanz und wird nie verteilt
+/// (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`): eine Adresse im Netz dieser Instanz.
+/// Deshalb geht das auch an einer Zeile vom Hub; der Schutz-Trigger lässt lokale Spalten durch.
+/// Fehlt die Zeile, entsteht sie mit Standardwerten. `url` ist bereits geprüft
+/// (`einsatz::einstellungen::ist_gueltige_geocoder_url`); `None` heißt: die Vorgabe gilt.
+pub async fn save_geocoder(
+    pool: &SqlitePool,
+    org_id: i64,
+    erfasser_id: i64,
+    url: Option<&str>,
+) -> Result<OrgEinstellungen, AppError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    sqlx::query(
+        "INSERT INTO org_einstellungen (org_id, geocoder_url, geaendert_at, geaendert_von) \
+         VALUES (?, ?, datetime('now'), ?) \
+         ON CONFLICT(org_id) DO UPDATE SET \
+             geocoder_url = excluded.geocoder_url, \
+             geaendert_at = excluded.geaendert_at, \
+             geaendert_von = excluded.geaendert_von",
+    )
+    .bind(org_id)
+    .bind(url)
+    .bind(erfasser_id)
+    .execute(&mut *tx)
+    .await?;
+    let einstellungen = laden_oder_default(&mut *tx, org_id).await?;
+    tx.commit().await?;
+    Ok(einstellungen)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -671,7 +699,6 @@ mod tests {
                 auftrag_quittierung_frist_min: Some(45),
                 rueckmeldung_frist_min: Some(90),
                 auto_etb_eintraege: Some(0),
-                geocoder_url: Some("https://nominatim.example.org"),
                 ortung_im_einsatz: Some(true),
                 ortung_personen: Some(true),
                 aufbewahrung_kategorien: Some(&vorgaben),
@@ -707,8 +734,8 @@ mod tests {
             "speichern setzt den LAN-Schalter nie"
         );
         assert_eq!(
-            g.geocoder_url.as_deref(),
-            Some("https://nominatim.example.org")
+            g.geocoder_url, None,
+            "speichern setzt den Geocoder nie (LLH-2183)"
         );
         assert!(g.geaendert_at.is_some());
         assert_eq!(g.geaendert_von, Some(bid));
@@ -721,10 +748,6 @@ mod tests {
         assert_eq!(a.org_id, 1);
         assert_eq!(a.retention_dauer_tage, Some(365));
         assert_eq!(a.auto_etb_eintraege, Some(0));
-        assert_eq!(
-            a.geocoder_url.as_deref(),
-            Some("https://nominatim.example.org")
-        );
 
         // Upsert: zweites Speichern überschreibt dieselbe Zeile (Vollersatz).
         let zweite = speichern(

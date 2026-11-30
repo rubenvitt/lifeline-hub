@@ -4,6 +4,8 @@
 //! PUT  /api/org-settings — Schreiben: nur system_rolle=admin (sonst 403).
 //! PUT  /api/org-settings/foreign-layers/lan — nur der LAN-Schalter der Fremdebenen, je Instanz
 //!      (LLH-2131): nur system_rolle=admin, auch wenn der Hub die übrigen Einstellungen liefert.
+//! PUT  /api/org-settings/geocoder — nur die Geocoder-URL, je Instanz (LLH-2183): nur
+//!      system_rolle=admin, auch wenn der Hub die übrigen Einstellungen liefert.
 //!
 //! GET  /api/org-module-settings — Lesen: admin ODER fuehrungskraft.
 //! PUT  /api/org-module-settings/:modul_key — Schreiben: nur system_rolle=admin (sonst 403).
@@ -66,8 +68,6 @@ pub struct OrgEinstellungenUpdate {
     /// Auto-ETB: `false` schaltet ab (gespeichert als 0), `true`/fehlend = an. Wie
     /// `EinstellungenUpdate.auto_etb_eintraege`: bool auf dem Draht, i64 intern.
     pub auto_etb_eintraege: Option<bool>,
-    /// Geocoder-Basis-URL (nur http/https) für die Ort-Vorschau.
-    pub geocoder_url: Option<String>,
     /// „Ortung im Einsatz“ (Helfer-App). Fehlt das Feld, bleibt der Schalter, wie er ist: ein
     /// älterer Client schaltet die Ortung nicht still ab. Der Wechsel von aus auf an gilt als
     /// Bestätigung von Einwilligung bzw. Betriebsvereinbarung (der Dialog im Client).
@@ -208,16 +208,6 @@ pub async fn setzen(
         .map(aufbewahrung_kategorie::pruefe)
         .transpose()?;
 
-    // Geocoder-URL validieren (400): nur http/https zulässig.
-    let geocoder_url = bereinige(req.geocoder_url);
-    if let Some(u) = geocoder_url.as_deref() {
-        if !ist_gueltige_geocoder_url(u) {
-            return Err(AppError::Validation(
-                "Ungültige Geocoder-URL (nur http/https)".into(),
-            ));
-        }
-    }
-
     // Ortung (Helfer-App): „Personen orten“ ohne „Ortung im Einsatz“ ist ein Zusammenhang,
     // kein kaputtes Feld (422, `src/AGENTS.md`, Statuscode-Konvention).
     let (ortung_im_einsatz, ortung_personen) =
@@ -259,7 +249,6 @@ pub async fn setzen(
             rueckmeldung_frist_min: req.rueckmeldung_frist_min,
             // bool → 0/1; None bleibt None (= Default an).
             auto_etb_eintraege: req.auto_etb_eintraege.map(i64::from),
-            geocoder_url: geocoder_url.as_deref(),
             ortung_im_einsatz,
             ortung_personen,
             aufbewahrung_kategorien: kategorien.as_deref(),
@@ -297,6 +286,37 @@ pub async fn setzen(
     }
     let kategorien = aufbewahrung_kategorie::laden(&state.pool, benutzer.org_id).await?;
     Ok(Json(gespeichert.einstellungen.anzeige(kategorien)))
+}
+
+/// PUT-Body für die Geocoder-URL (LLH-2183).
+#[derive(Debug, Deserialize)]
+pub struct GeocoderUpdate {
+    /// Basis-URL des Geocoders (nur http/https); leer oder `null` = die Vorgabe gilt.
+    pub url: Option<String>,
+}
+
+/// PUT /api/org-settings/geocoder — Geocoder-URL für Ortssuche und Ort-Vorschau (LLH-2183). Sie
+/// gilt je Instanz und wird nie verteilt, deshalb geht das auch auf einer Instanz, deren übrige
+/// Org-Einstellungen ein Hub liefert. Berechtigung: nur system_rolle=admin.
+pub async fn set_geocoder(
+    State(state): State<AppState>,
+    AdminUser(benutzer): AdminUser,
+    JsonBody(req): JsonBody<GeocoderUpdate>,
+) -> Result<Json<OrgEinstellungenAnzeige>, AppError> {
+    // 400: nur http/https zulässig.
+    let url = bereinige(req.url);
+    if let Some(u) = url.as_deref() {
+        if !ist_gueltige_geocoder_url(u) {
+            return Err(AppError::Validation(
+                "Ungültige Geocoder-URL (nur http/https)".into(),
+            ));
+        }
+    }
+    let einst =
+        einstellungen::save_geocoder(&state.pool, benutzer.org_id, benutzer.id, url.as_deref())
+            .await?;
+    let kategorien = aufbewahrung_kategorie::laden(&state.pool, benutzer.org_id).await?;
+    Ok(Json(einst.anzeige(kategorien)))
 }
 
 /// PUT-Body für den LAN-Schalter der Fremdebenen (LLH-2131).
