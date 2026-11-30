@@ -39,8 +39,10 @@ async fn schluessel_laden(pool: &SqlitePool) -> anyhow::Result<Option<Schluessel
     Ok(Some(Schluessel::aus_pkcs8(&der)?))
 }
 
-/// Ein Abo, wie der Versand es braucht.
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+/// Ein Abo, wie der Versand es braucht. `Debug` zeigt vom Endpunkt nur den Host, von den
+/// Schlüsseln nichts (LLH-2202): Der Pfad des Endpunkts ist die Adresse des Geräts beim
+/// Push-Dienst.
+#[derive(Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct Abo {
     pub id: i64,
     pub benutzer_id: i64,
@@ -53,6 +55,23 @@ pub struct Abo {
     /// Die Eingangsarten, die auf dem Gerät dieses Abos stumm sind (LLH-1482), als Wire-Werte.
     /// Gelesen über [`Abo::ist_stumm`]; ein Wert, den dieser Server nicht kennt, zählt nicht.
     pub stumm: Json<Vec<String>>,
+}
+
+impl std::fmt::Debug for Abo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let host = reqwest::Url::parse(&self.endpoint)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned));
+        f.debug_struct("Abo")
+            .field("id", &self.id)
+            .field("benutzer_id", &self.benutzer_id)
+            .field("endpoint_host", &host)
+            .field("p256dh", &"…")
+            .field("auth", &"…")
+            .field("inhalt", &self.inhalt)
+            .field("stumm", &self.stumm)
+            .finish()
+    }
 }
 
 impl Abo {
@@ -176,4 +195,26 @@ pub async fn erloschen(pool: &SqlitePool, id: i64, endpoint: &str) -> Result<(),
         .execute(pool)
         .await?;
     Ok(())
+}
+
+/// LLH-2202: `Debug` eines Abos verrät weder Endpunktpfad noch Schlüssel.
+#[cfg(test)]
+mod debug_tests {
+    use super::*;
+
+    #[test]
+    fn debug_zeigt_keine_geheimnisse() {
+        let abo = Abo {
+            id: 1,
+            benutzer_id: 2,
+            endpoint: "https://push.example/geraet-pfad-geheim".into(),
+            p256dh: "p256dh-geheim".into(),
+            auth: "auth-geheim".into(),
+            inhalt: false,
+            stumm: Json(vec![]),
+        };
+        let text = format!("{abo:?}");
+        assert!(!text.contains("geheim"), "{text}");
+        assert!(text.contains("push.example"), "{text}");
+    }
 }

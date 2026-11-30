@@ -1226,6 +1226,15 @@ pub async fn offline_liste(
                 &katalog,
             );
             let aktualisierbar = ist_gemanagt(&k) && k.quell_url.is_some();
+            // LLH-2202: Führungskräfte sehen die Quell-URL ohne Query (Token einer signierten
+            // Bucket-URL), Fragment und Anmeldedaten; der Pfad trägt den Datenstand.
+            let mut k = k;
+            if !benutzer.ist_admin() {
+                k.quell_url = k
+                    .quell_url
+                    .as_deref()
+                    .and_then(download::quell_url_ohne_geheimnis);
+            }
             OfflineKarteAntwort {
                 aktualisierbar,
                 karte: k,
@@ -1630,7 +1639,10 @@ pub(crate) async fn starte_in_place_reload(
     let neue_quell_url = url.to_string();
     tokio::spawn(async move {
         let part = karten_dir.join(format!("karte-{id}.mbtiles.part"));
-        tracing::info!("Offline-Karte {id}: In-Place-Reload startet von {url}");
+        tracing::info!(
+            "Offline-Karte {id}: In-Place-Reload startet von {}",
+            download::host_fuer_log(&url)
+        );
         let ergebnis = download::lade_datei(
             &client,
             url,
@@ -1729,7 +1741,10 @@ pub async fn offline_download(
     tokio::spawn(async move {
         let dateiname = format!("karte-{id}.mbtiles");
         let part = karten_dir.join(format!("{dateiname}.part"));
-        tracing::info!("Offline-Karte {id}: Download startet von {url}");
+        tracing::info!(
+            "Offline-Karte {id}: Download startet von {}",
+            download::host_fuer_log(&url)
+        );
         let ergebnis = download::lade_datei(
             &client,
             url,
@@ -1834,6 +1849,15 @@ static KARTEN_SERVICE_CLIENT: std::sync::LazyLock<reqwest::Client> =
             .expect("karten-service-Client baubar")
     });
 
+/// Liest eine Antwort des karten-service gedeckelt (LLH-2202): Der Client entpackt gzip, eine
+/// gepackte Bombe endet am Deckel statt im OOM-Kill des Servers.
+async fn service_antwort<T: serde::de::DeserializeOwned>(
+    resp: reqwest::Response,
+) -> Result<T, crate::http_begrenzt::LeseFehler> {
+    crate::http_begrenzt::lies_json_begrenzt(resp, crate::http_begrenzt::DECKEL_KARTEN_SERVICE)
+        .await
+}
+
 /// POST /api/map/offline-maps/build — stößt einen Region-Build beim zentralen karten-service
 /// an (Admin, LFH-203). Das Bearer-Token bleibt server-side: der Browser ruft NUR lifeline-hub,
 /// lifeline-hub reicht den Trigger mit Token an `POST {url}/builds` weiter und gibt die
@@ -1860,9 +1884,11 @@ pub async fn offline_bauen(
         .json(&serde_json::json!({ "slug": slug }))
         .send()
         .await
-        .map_err(|e| AppError::BadGateway(format!("karten-service unerreichbar: {e}")))?;
+        .map_err(|e| {
+            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+        })?;
     let status = resp.status();
-    let antwort: serde_json::Value = resp.json().await.unwrap_or(serde_json::json!({}));
+    let antwort: serde_json::Value = service_antwort(resp).await.unwrap_or(serde_json::json!({}));
     if !status.is_success() {
         return Err(AppError::BadGateway(format!(
             "karten-service {status}: {antwort}"
@@ -1899,14 +1925,16 @@ pub(crate) async fn service_get_liste<T: serde::de::DeserializeOwned>(
         .bearer_auth(token)
         .send()
         .await
-        .map_err(|e| AppError::BadGateway(format!("karten-service unerreichbar: {e}")))?;
+        .map_err(|e| {
+            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+        })?;
     if !resp.status().is_success() {
         return Err(AppError::BadGateway(format!(
             "karten-service {}",
             resp.status()
         )));
     }
-    resp.json::<Vec<T>>()
+    service_antwort::<Vec<T>>(resp)
         .await
         .map_err(|e| AppError::BadGateway(format!("karten-service-Antwort: {e}")))
 }
@@ -2027,14 +2055,17 @@ async fn service_get_kurz<T: serde::de::DeserializeOwned>(
         .timeout(std::time::Duration::from_secs(3))
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.without_url().to_string())?;
     if resp.status() == StatusCode::NOT_FOUND {
         return Ok(None);
     }
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
-    resp.json::<T>().await.map(Some).map_err(|e| e.to_string())
+    service_antwort::<T>(resp)
+        .await
+        .map(Some)
+        .map_err(|e| e.to_string())
 }
 
 /// Stößt beim karten-service einen Bau an und gibt die Job-ID zurück (`502` bei Fehlern).
@@ -2045,9 +2076,11 @@ async fn bau_anstossen(url: &str, token: &str, slug: &str) -> Result<u64, AppErr
         .json(&serde_json::json!({ "slug": slug }))
         .send()
         .await
-        .map_err(|e| AppError::BadGateway(format!("karten-service unerreichbar: {e}")))?;
+        .map_err(|e| {
+            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+        })?;
     let status = resp.status();
-    let antwort: serde_json::Value = resp.json().await.unwrap_or(serde_json::json!({}));
+    let antwort: serde_json::Value = service_antwort(resp).await.unwrap_or(serde_json::json!({}));
     if !status.is_success() {
         return Err(AppError::BadGateway(format!(
             "karten-service {status}: {antwort}"
@@ -2880,5 +2913,57 @@ mod finalisierung_tests {
         );
         f.gesamt.store(1000, Ordering::Relaxed);
         assert_eq!(fortschritt_werte(&f), (500, Some(1000)));
+    }
+}
+
+/// LLH-2202: Antworten des karten-service liest der Hub gedeckelt; der Client entpackt gzip.
+#[cfg(test)]
+mod karten_service_deckel_tests {
+    use super::*;
+    use crate::http_begrenzt::{fixture, DECKEL_KARTEN_SERVICE};
+    use axum::routing::{get, post};
+
+    /// Gültiges JSON von vierfacher Deckelgröße, als gzip-Strom ohne Content-Length.
+    fn bombe() -> axum::response::Response {
+        let rumpf = fixture::aufgeblaehtes_json("[", 4 * DECKEL_KARTEN_SERVICE, "]");
+        fixture::gzip_antwort(fixture::gzip(&rumpf))
+    }
+
+    #[tokio::test]
+    async fn uebergrosse_liste_endet_am_deckel() {
+        let basis =
+            fixture::bediene(axum::Router::new().route("/builds", get(|| async { bombe() }))).await;
+        let fehler = service_get_kurz::<Vec<BuildJob>>(&basis, "t", "/builds")
+            .await
+            .unwrap_err();
+        assert!(
+            fehler.contains(&format!("größer als {DECKEL_KARTEN_SERVICE}")),
+            "{fehler}"
+        );
+    }
+
+    #[tokio::test]
+    async fn uebergrosser_bau_auftrag_endet_am_deckel() {
+        let basis =
+            fixture::bediene(axum::Router::new().route("/builds", post(|| async { bombe() })))
+                .await;
+        let fehler = bau_anstossen(&basis, "t", "bayern").await.unwrap_err();
+        assert!(
+            matches!(&fehler, AppError::BadGateway(t) if t.contains("ohne job_id")),
+            "{fehler:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn liste_unter_dem_deckel_geht_durch() {
+        let basis = fixture::bediene(axum::Router::new().route(
+            "/builds",
+            get(|| async { axum::Json(serde_json::json!([])) }),
+        ))
+        .await;
+        let jobs = service_get_kurz::<Vec<BuildJob>>(&basis, "t", "/builds")
+            .await
+            .unwrap();
+        assert_eq!(jobs.map(|j| j.len()), Some(0));
     }
 }

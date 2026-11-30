@@ -8,7 +8,7 @@
 //! ohne Weiterleitung, über den Zielschutz des Adapter-Rahmens. Nie Token, PDF oder Antworttext
 //! in Log oder Fehler.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use age::secrecy::{ExposeSecret, SecretString};
@@ -17,8 +17,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::zustand::AdapterFehler;
-use crate::ausgehend::{client_builder, Zweck};
-use crate::public_api::webhook::ziel::{fehler_art, WebhookResolver};
+use crate::public_api::webhook::ziel::fehler_art;
 use crate::public_api::webhook::WebhookFehler;
 
 /// Basis der REST-API.
@@ -121,14 +120,11 @@ pub fn fax_body(a: &FaxAuftrag<'_>) -> Value {
     })
 }
 
+/// Der Client über den Bauplan des Rahmens (`ziel::client_builder_mit_zielschutz`, ADR-0077),
+/// mit eigenem Gesamtzeitlimit je Zweck. Die feste [`API`] besteht den Zielschutz (Test).
 fn build_client(lan_erlaubt: bool, zeitlimit: Duration) -> reqwest::Client {
-    client_builder(Zweck::Adapter)
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .https_only(true)
-        .connect_timeout(super::ziel::VERBINDUNG_ZEITLIMIT)
+    super::ziel::client_builder_mit_zielschutz(lan_erlaubt)
         .timeout(zeitlimit)
-        .dns_resolver(Arc::new(WebhookResolver { lan_erlaubt }))
         .build()
         .expect("sipgate-Client baubar")
 }
@@ -261,6 +257,12 @@ pub async fn pruefe(z: &SipgateZugang<'_>, faxline_id: &str) -> Result<(), Sipga
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// LLH-2202: Die feste Basis besteht den Zielschutz des Rahmens (ADR-0077).
+    #[test]
+    fn feste_basis_besteht_den_zielschutz() {
+        crate::public_api::webhook::ziel::check_url(API, false).unwrap();
+    }
 
     #[test]
     fn fax_status_werte_werden_eingeordnet() {
