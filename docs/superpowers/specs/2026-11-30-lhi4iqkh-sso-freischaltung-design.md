@@ -41,7 +41,7 @@ Stellen vom Code ab.
    Wiederkehrende Logins finden das Konto wie bisher; inaktiv bleibt inaktiv.
 2. **Meldung bei der Anmeldung:** Weist der Callback ein *bekanntes, inaktives* Konto ab
    (`Abgewiesen::fuer`), leitet er auf `/login?fehler=oidc-freischaltung` statt auf
-   `/login?fehler=oidc`. Die Anmeldeseite zeigt sachlich: „Dein Konto ist angelegt und wartet
+   `/login?fehler=oidc`. Die Anmeldeseite zeigt sachlich: „Das Konto ist angelegt und wartet
    auf Freischaltung durch einen Admin.“ Auch ein später deaktiviertes SSO-Konto sieht diesen
    Satz; die Person hat sich beim IdP bereits ausgewiesen. Alle übrigen Fehlschläge bleiben beim
    generischen Redirect. Der Audit-Eintrag `login_fehlgeschlagen` bleibt unverändert.
