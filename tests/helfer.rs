@@ -2299,6 +2299,9 @@ async fn anzeigename_mit_steuer_oder_formatzeichen_ist_400() {
         "A\u{202E}B",
         "A\u{200B}B",
         "A\u{FEFF}B",
+        "\u{3164}",
+        "\u{2800}\u{2800}",
+        "A\u{E0041}B",
     ] {
         let mut body = anmeldung(&l.code, "unit", l.einheit);
         body["display_name"] = json!(name);
@@ -2355,7 +2358,12 @@ async fn pausieren_erst_ab_aktiv_und_nur_bei_aenderung() {
     let (s, v) = senden(&l, &cookie, json!({"paused": true})).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(ereignisse(&mut rx, "helfer").len(), 1, "Pause gemeldet");
-    // Eine zweite Pause ändert nichts und meldet nichts.
+    // Eine zweite Pause ändert nichts und meldet nichts, auch nach dem Fenster der Drossel (sonst
+    // ginge die Meldung dort als Nachzügler unter und der Test sähe sie nicht).
+    tokio::time::sleep(
+        lifeline_hub::live::HELFER_MELDUNG_DROSSEL + std::time::Duration::from_millis(200),
+    )
+    .await;
     let (s, v) = senden(&l, &cookie, json!({"paused": true})).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert!(ereignisse(&mut rx, "helfer").is_empty(), "zweite Pause");

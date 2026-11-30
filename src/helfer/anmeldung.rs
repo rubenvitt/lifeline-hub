@@ -125,23 +125,47 @@ pub fn pruefe_anzeigename(name: &str) -> Result<String, AppError> {
 }
 
 /// Zeichen, die im Anzeigenamen nichts zu suchen haben (LLH-2193, GER-02): Steuerzeichen samt
-/// Zeilenumbruch und Tabulator, Zeilen- und Absatztrenner und die unsichtbaren Formatzeichen
-/// (Richtungswechsel, Nullbreiten, Bytereihenfolge). Der Name steht in Übersicht, Karte und ETB;
-/// mit diesen Zeichen ließe er sich als zweite Zeile oder umgedrehter Text ausgeben.
-/// Anführungszeichen und Apostroph bleiben erlaubt.
+/// Zeilenumbruch und Tabulator, Zeilen- und Absatztrenner, die unsichtbaren Formatzeichen
+/// (Unicode-Kategorie Cf: Richtungswechsel, Nullbreiten, Bytereihenfolge, Tags), Variantenwähler
+/// und die Füllzeichen, die wie Leerraum aussehen, aber keiner sind. Der Name steht in
+/// Übersicht, Karte und ETB; mit diesen Zeichen ließe er sich als zweite Zeile, umgedrehter oder
+/// leer wirkender Text ausgeben. Anführungszeichen und Apostroph bleiben erlaubt.
 fn is_unzulaessig(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
+            // Formatzeichen (Cf)
             '\u{00AD}'
+                | '\u{0600}'..='\u{0605}'
                 | '\u{061C}'
+                | '\u{06DD}'
+                | '\u{070F}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08E2}'
                 | '\u{180E}'
                 | '\u{200B}'..='\u{200F}'
                 | '\u{2028}'..='\u{202E}'
                 | '\u{2060}'..='\u{206F}'
                 | '\u{FEFF}'
                 | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{110BD}'
+                | '\u{110CD}'
+                | '\u{13430}'..='\u{1343F}'
+                | '\u{1BCA0}'..='\u{1BCA3}'
+                | '\u{1D173}'..='\u{1D17A}'
                 | '\u{E0000}'..='\u{E007F}'
+                // Kombinierendes Graphem-Verbindungszeichen und Variantenwähler
+                | '\u{034F}'
+                | '\u{180B}'..='\u{180D}'
+                | '\u{180F}'
+                | '\u{FE00}'..='\u{FE0F}'
+                | '\u{E0100}'..='\u{E01EF}'
+                // Füllzeichen, die leer aussehen
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{2800}'
+                | '\u{3164}'
+                | '\u{FFA0}'
         )
 }
 
