@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/routes/lagemonitor.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs]
 ---
 
 ## Überblick
@@ -79,7 +79,8 @@ Ein Link gilt 2, 12 oder 24 Stunden oder bis zum Einsatzende. Mit dem Abschluss 
 endet jeder Link, auch einer mit längerer Dauer. Wird der Einsatz wieder geöffnet, bleiben die
 Links beendet: das Wiederöffnen widerruft sie, und das Einsatztagebuch nennt jeden Widerruf. Wer
 das Lagebild weiter braucht, bekommt einen neuen Link. Ein Link gilt nur an der Instanz, die ihn
-ausgegeben hat; er wird nicht gespiegelt.
+ausgegeben hat; er wird nicht gespiegelt. An einem Spiegel widerruft schon der Abschluss den Link,
+ohne Eintrag und ohne Namen: die Zeile zeigt dann „widerrufen von —“.
 
 ### Schlüssel und Protokoll
 
@@ -87,8 +88,9 @@ Der Link enthält einen Schlüssel. Der Server speichert ihn nicht, nur einen Pr
 Link verloren, ihn widerrufen und einen neuen ausgeben. Die Zeile eines Links nennt, wie oft er
 geöffnet wurde und wann zuletzt; darunter stehen die jüngsten Öffnungen mit Beginn, Ende und Zahl
 der Abrufe. Eine Öffnung ist ein Aufruf der Seite bis zum Schließen. IP-Adressen werden nicht
-festgehalten. Einzeln gezählt werden höchstens 500 Öffnungen je Link; spätestens dann ist der Link
-weitergegeben, und weitere Abrufe zählen nur noch in einer Summe. Ein Link trägt höchstens 120
+festgehalten. Gezählt werden höchstens 500 Öffnungen je Link: steht die Zahl bei 500, ist der Link
+weitergegeben und gehört widerrufen. Danach kommen neue Öffnungen nicht mehr in die Liste, nur
+„zuletzt“ läuft weiter. Ein Link trägt höchstens 120
 Abrufe je Minute, genug für rund 60 gleichzeitig offene Seiten; darüber bekommt eine Seite
 vorübergehend keinen neuen Stand und fragt beim nächsten Mal wieder nach.
 

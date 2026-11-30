@@ -134,7 +134,8 @@ pub struct LagebildFreigabeAnzeige {
     pub widerrufen_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub widerrufen_von_name: Option<String>,
-    /// Alle Öffnungen der Seite über diesen Link.
+    /// Öffnungen der Seite über diesen Link, höchstens [`OEFFNUNGEN_MAX`]; was darüber liegt,
+    /// steht nur in der Sammelzeile und zählt hier nicht.
     pub oeffnungen: i64,
     /// Letzter Abruf über diesen Link; fehlt, solange ihn niemand geöffnet hat.
     #[serde(skip_serializing_if = "Option::is_none")]
