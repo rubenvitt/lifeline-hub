@@ -316,6 +316,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     lifeline_hub::instanz::melden::set_abstand(config.instanz_melden_sekunden);
     lifeline_hub::instanz::melden::start(pool.clone());
+    // Das Referenzschema des Spiegels einmal vorab lesen (LLH-2186): es migriert eine eigene
+    // In-Memory-Datenbank, und das soll nicht der erste Abgleich in seiner Schreibtransaktion tun.
+    tokio::spawn(async {
+        if let Err(e) = lifeline_hub::instanz::spiegel::schema::schema().await {
+            tracing::error!("Spiegel: Referenzschema nicht lesbar: {e}");
+        }
+    });
     // Spiegel (LLH-1492): Abgleich der Einsätze mit gekoppelten Instanzen, eigener Takt.
     lifeline_hub::instanz::spiegel::takt::set_abstand(config.instanz_spiegel_sekunden);
     // Der Takt startet, sobald der Router steht (er führt Anträge darüber aus, D11).

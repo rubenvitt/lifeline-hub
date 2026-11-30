@@ -294,16 +294,58 @@ pub async fn schema() -> Result<&'static Schema, sqlx::Error> {
 /// kann ihr Schema an SQLite vorbei schreiben, ein reservierter Name schützt also nichts.
 pub async fn abweichung(conn: &mut SqliteConnection) -> Result<Option<String>, sqlx::Error> {
     let eigen = &referenz().await?.master;
+    let virtuell = virtuelle_tabellen(eigen);
     let fremd = lies_master(conn).await?;
-    if let Some((art, name, ..)) = fremd.iter().find(|e| !eigen.contains(e)) {
+    let gleich = |a: &MasterEintrag, b: &MasterEintrag| {
+        a.0 == b.0 && a.1 == b.1 && a.2 == b.2 && (a.3 == b.3 || sql_von_aussen(&virtuell, b))
+    };
+    // Die Namen stammen aus der Datei: gekürzt und maskiert, damit weder Antwort noch Log sie
+    // ungeprüft tragen.
+    let nennen = |(art, name, ..): &MasterEintrag| {
+        let kurz = |s: &str| s.chars().take(80).collect::<String>();
+        format!("{:?} {:?}", kurz(art), kurz(name))
+    };
+    if let Some(e) = fremd.iter().find(|f| !eigen.iter().any(|e| gleich(f, e))) {
         return Ok(Some(format!(
-            "{art} {name} gibt es so in dieser Version nicht"
+            "{} gibt es so in dieser Version nicht",
+            nennen(e)
         )));
     }
-    if let Some((art, name, ..)) = eigen.iter().find(|e| !fremd.contains(e)) {
-        return Ok(Some(format!("{art} {name} fehlt")));
+    if let Some(e) = eigen.iter().find(|e| !fremd.iter().any(|f| gleich(f, e))) {
+        return Ok(Some(format!("{} fehlt", nennen(e))));
     }
     Ok(None)
+}
+
+/// Namen der virtuellen Tabellen (FTS5) eines Schemas.
+fn virtuelle_tabellen(master: &[MasterEintrag]) -> Vec<&str> {
+    master
+        .iter()
+        .filter(|(art, _, _, sql)| {
+            art == "table"
+                && sql
+                    .as_deref()
+                    .is_some_and(|s| s.starts_with("CREATE VIRTUAL TABLE"))
+        })
+        .map(|(_, name, ..)| name.as_str())
+        .collect()
+}
+
+/// Tabellen, deren SQL nicht aus den Migrationen stammt, sondern von sqlx (`_sqlx_migrations`)
+/// oder von FTS5 (Schattentabellen einer virtuellen Tabelle des eigenen Schemas). Ihr Text kann
+/// sich mit einer neuen Version von sqlx oder SQLite ändern; ein Block lebt Jahre und darf daran
+/// nicht scheitern. Für sie zählen Art und Name, nicht der Text. Views, Trigger und die
+/// virtuelle Tabelle selbst vergleicht [`abweichung`] immer samt Text.
+fn sql_von_aussen(virtuell: &[&str], (art, name, tabelle, _): &MasterEintrag) -> bool {
+    const SCHATTEN: [&str; 5] = ["data", "idx", "content", "docsize", "config"];
+    art == "table"
+        && name == tabelle
+        && (name == "_sqlx_migrations"
+            || virtuell.iter().any(|v| {
+                name.strip_prefix(v)
+                    .and_then(|rest| rest.strip_prefix('_'))
+                    .is_some_and(|rest| SCHATTEN.contains(&rest))
+            }))
 }
 
 async fn lies_master(conn: &mut SqliteConnection) -> Result<Vec<MasterEintrag>, sqlx::Error> {
@@ -434,6 +476,25 @@ mod tests {
         assert!(fehler.contains("etb_eintrag"), "{fehler}");
     }
 
+    /// LLH-2186 (Review): Den Text von `_sqlx_migrations` schreibt sqlx, nicht eine Migration;
+    /// ändert ihn eine neue Version von sqlx, spielt ein alter Block trotzdem ein. Art und Name
+    /// zählen weiter.
+    #[tokio::test]
+    async fn der_text_von_sqlx_zaehlt_nicht() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("ALTER TABLE _sqlx_migrations ADD COLUMN neu TEXT")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(abweichung(&mut conn).await.unwrap(), None);
+        sqlx::query("ALTER TABLE etb_eintrag ADD COLUMN neu TEXT")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        assert!(abweichung(&mut conn).await.unwrap().is_some());
+    }
+
     /// LLH-2186: Jede Abweichung von `sqlite_master` zählt, auch eine View, ein Trigger oder ein
     /// Objekt mit `sqlite_`-Namen.
     #[tokio::test]
@@ -532,9 +593,7 @@ mod tests {
 
     #[tokio::test]
     async fn schema_kennt_jede_gespiegelte_tabelle_und_die_spalten_auf_abruf() {
-        let pool = crate::db::test_pool().await;
-        let mut conn = pool.acquire().await.unwrap();
-        let s = schema(&mut conn).await.unwrap();
+        let s = schema().await.unwrap();
         assert_eq!(s.tabellen.len(), art::GESPIEGELT.len());
         assert_eq!(s.tabelle("anhang").unwrap().blob.as_deref(), Some("daten"));
         assert!(s.tabelle("einsatz").unwrap().spalte("spiegel").is_none());

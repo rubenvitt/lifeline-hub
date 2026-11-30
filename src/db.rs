@@ -125,7 +125,9 @@ pub async fn stand_abweichung(pool: &SqlitePool) -> Result<Option<String>, sqlx:
 /// Wer eine Migration selbst prüfen will, nimmt [`migrate`] auf einem eigenen Pool: hier läuft
 /// die Migrationskette nur beim ersten Aufruf.
 pub async fn test_pool() -> SqlitePool {
-    let vorlage = TEST_VORLAGE
+    static VORLAGE: tokio::sync::OnceCell<Vec<u8>> = tokio::sync::OnceCell::const_new();
+
+    let vorlage = VORLAGE
         .get_or_init(|| async {
             let datei = vorlagen_datei();
             if let Ok(abbild) = std::fs::read(&datei) {
@@ -153,15 +155,12 @@ pub async fn test_pool() -> SqlitePool {
     pool
 }
 
-/// Das Abbild, das [`test_pool`] je Prozess einmal anlegt oder liest.
-static TEST_VORLAGE: tokio::sync::OnceCell<Vec<u8>> = tokio::sync::OnceCell::const_new();
-
 /// Eine eigene `:memory:`-Datenbank mit allen eingebetteten Migrationen: das Schema dieser
 /// Version, unabhängig von jeder Datei, die der Prozess öffnet (LLH-2186). Wer ein Schema als
 /// Maßstab braucht, liest es hier, nie aus einer gelieferten Datei.
 ///
-/// Hat der Prozess schon die Vorlage von [`test_pool`] (nur Tests), wird sie eingespielt, statt
-/// die Kette erneut zu migrieren; sonst wird migriert.
+/// Immer frisch migriert, auch in Tests: die Vorlage von [`test_pool`] liegt in einem für alle
+/// beschreibbaren Verzeichnis und taugt nicht als Maßstab.
 pub async fn referenz_pool() -> Result<SqlitePool, sqlx::Error> {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
@@ -171,16 +170,9 @@ pub async fn referenz_pool() -> Result<SqlitePool, sqlx::Error> {
                 .foreign_keys(true),
         )
         .await?;
-    match TEST_VORLAGE.get() {
-        Some(vorlage) => {
-            let mut conn = pool.acquire().await?;
-            let abbild = sqlx::sqlite::SqliteOwnedBuf::try_from(vorlage.as_slice())?;
-            conn.deserialize(None, abbild, false).await?;
-        }
-        None => migrate(&pool)
-            .await
-            .map_err(|e| sqlx::Error::Migrate(Box::new(e)))?,
-    }
+    migrate(&pool)
+        .await
+        .map_err(|e| sqlx::Error::Migrate(Box::new(e)))?;
     Ok(pool)
 }
 

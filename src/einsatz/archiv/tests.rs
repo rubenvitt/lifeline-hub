@@ -698,6 +698,7 @@ async fn eine_verstrichene_frist_bricht_jede_anweisung_ab() {
         .fetch_one(&pool)
         .await
         .is_err());
+    assert!(frist.hat_abgebrochen());
     frist.bis(std::time::Instant::now() + std::time::Duration::from_secs(60));
     let x: String = sqlx::query_scalar("SELECT x FROM t")
         .fetch_one(&pool)
@@ -733,4 +734,37 @@ async fn eine_beschaedigte_datei_ist_kein_archivblock() {
     let fehler = einspielen::migrieren(&archiv).await.unwrap_err();
     assert!(fehler.to_string().contains("kein Archivblock"), "{fehler}");
     archiv.close().await;
+}
+
+/// LLH-2186 (Review): Ein Trigger einer fremden Datei, der beim Migrieren läuft, belegt weder
+/// beliebig Speicher (Länge eines Werts) noch beliebig Platte (Seitenzahl der Datei).
+#[tokio::test]
+async fn eine_fremde_datei_waechst_nicht_ohne_grenze() {
+    let dir = tempfile::tempdir().unwrap();
+    let frist = bauen::Frist::ab_jetzt(std::time::Duration::from_secs(60));
+    let pool = bauen::oeffnen_fremd(&kleine_datei(dir.path()).await, &frist)
+        .await
+        .unwrap();
+    let zu_lang = format!("SELECT length(zeroblob({}))", bauen::LAENGE_MAX + 1);
+    assert!(sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(zu_lang))
+        .fetch_one(&pool)
+        .await
+        .is_err());
+    // Bis 64 MiB darf die kleine Datei wachsen, darüber nicht.
+    let mut fehler = None;
+    for _ in 0..12 {
+        if let Err(e) = sqlx::query("INSERT INTO t VALUES (zeroblob(8 * 1024 * 1024))")
+            .execute(&pool)
+            .await
+        {
+            fehler = Some(e.to_string());
+            break;
+        }
+    }
+    assert!(
+        fehler.is_some_and(|f| f.contains("full")),
+        "Datei wuchs ohne Grenze"
+    );
+    assert!(!frist.hat_abgebrochen());
+    pool.close().await;
 }

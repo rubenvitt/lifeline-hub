@@ -237,7 +237,7 @@ pub async fn einspielen(
     drop(zwischen);
     // Eine Anweisung, die die Frist abbrach, endet als SQLite-Fehler; gemeint ist der Block.
     ergebnis.map_err(|e| {
-        if frist.abgelaufen() {
+        if frist.hat_abgebrochen() {
             AppError::Validation(
                 "Archivblock: Die Verarbeitung der Datei überschritt ihre Frist; er wird nicht \
                  eingespielt."
