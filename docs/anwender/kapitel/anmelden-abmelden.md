@@ -121,6 +121,10 @@ kann den zweiten Faktor nur die Administration.
 Eine Anmeldung gilt **sieben Tage ab dem Anmelden**, auch über Neustarts des Geräts hinweg. Sie
 verlängert sich nicht durch Benutzung.
 
+Die Anmeldung einer App über den Browser (Mac, iPhone, Android) gilt nur so lange wie die
+Browser-Anmeldung, aus der sie kam: Wer sich im Browser vor fünf Tagen angemeldet hat, ist in der
+App nach zwei Tagen wieder abgemeldet. Abmelden im Browser beendet die App-Anmeldung nicht.
+
 Eine Anmeldung endet außerdem, wenn
 
 - die Administration die Person deaktiviert: sofort, auf allen Geräten;
