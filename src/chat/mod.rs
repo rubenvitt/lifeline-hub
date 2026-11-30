@@ -36,7 +36,7 @@ impl BezugTyp {
     /// Das Modul, dem das Ziel des Bezugs gehört (LLH-2195, GER-07): wer einen Bezug setzt,
     /// braucht dessen Lesefreigabe, sonst verriete die Prüfung „Ziel existiert“ die IDs eines
     /// Moduls, das er nicht sehen darf. Lageberichte haben keinen Marker (`DEFERRED_MODULE`),
-    /// deshalb steht der Schlüssel hier als Text; der Test unten gleicht alle gegen `MODUL_KEYS` ab.
+    /// ihr Schlüssel kommt aus ihrem Route-Modul.
     pub fn modul_key(self) -> &'static str {
         use crate::einsatz::modul::{
             Auftraege, Meldungen, ModulMarker, Personen, Schaeden, Unfallhilfsstellen,
@@ -45,7 +45,7 @@ impl BezugTyp {
             BezugTyp::Schaden => Schaeden::KEY,
             BezugTyp::Uhs => Unfallhilfsstellen::KEY,
             BezugTyp::Person => Personen::KEY,
-            BezugTyp::Lagebericht => Some("lageberichte"),
+            BezugTyp::Lagebericht => Some(crate::routes::lagebericht::MODUL_KEY),
             BezugTyp::Meldung => Meldungen::KEY,
             BezugTyp::Auftrag => Auftraege::KEY,
         };
@@ -113,7 +113,21 @@ mod tests {
                 typ.modul_key()
             );
         }
-        assert_eq!(BezugTyp::Person.modul_key(), "personen");
-        assert_eq!(BezugTyp::Lagebericht.modul_key(), "lageberichte");
+        let erwartet = [
+            (BezugTyp::Schaden, "schaeden"),
+            (BezugTyp::Uhs, "unfallhilfsstellen"),
+            (BezugTyp::Person, "personen"),
+            (BezugTyp::Lagebericht, "lageberichte"),
+            (BezugTyp::Meldung, "meldungen"),
+            (BezugTyp::Auftrag, "auftraege"),
+        ];
+        assert_eq!(
+            erwartet.len(),
+            BezugTyp::ALLE.len(),
+            "jeder Typ ist gepinnt"
+        );
+        for (typ, key) in erwartet {
+            assert_eq!(typ.modul_key(), key, "{}", typ.as_str());
+        }
     }
 }

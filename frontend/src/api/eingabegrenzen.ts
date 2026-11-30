@@ -156,6 +156,11 @@ export const ERWAEHNUNGEN_MAX = 20;
 export const CHAT_KANAL_NAME_MAX = 100;
 /** Beschreibung eines Chat-Kanals (LLH-2195). */
 export const CHAT_KANAL_BESCHREIBUNG_MAX = 2_000;
+/**
+ * Anhänge je ETB-Eintrag und je Chat-Nachricht (`MAX_ANHAENGE_JE_EINTRAG` in
+ * `src/routes/etb.rs`; LLH-2195).
+ */
+export const ETB_ANHAENGE_MAX = 10;
 /** Bezeichnung eines Verpflegungszeitfensters (LLH-1040). */
 export const VERPFLEGUNG_ZEITFENSTER_BEZEICHNUNG_MAX = 200;
 /** Bezeichnung einer Verpflegungsstelle. */

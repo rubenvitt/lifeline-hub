@@ -1901,3 +1901,27 @@ async fn chat_sperre_geht_dem_tombstone_vor() {
     let (s, _, _) = download(&app, einsatz, aid + 1000, &frieda).await;
     assert_eq!(s, StatusCode::NOT_FOUND, "unbekannte ID");
 }
+
+/// Gegenprobe: ein noch nicht gesendeter Upload gehört der hochladenden Person, auch ohne
+/// Chat-Recht (die Sperre gilt nur für Dateien an einer Nachricht).
+#[tokio::test]
+async fn ungebundener_upload_bleibt_ohne_chat_recht_fuer_die_hochladende() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let fid = benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+    chat_nur_fuer_admins(&app, &admin, einsatz).await;
+
+    let (s, up) = upload(&app, einsatz, &frieda, "a.pdf", "application/pdf", b"%PDF").await;
+    assert_eq!(s, StatusCode::CREATED, "{up}");
+    let aid = up[0]["id"].as_i64().unwrap();
+    let (s, _, bytes) = download(&app, einsatz, aid, &frieda).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(bytes, b"%PDF");
+    assert_eq!(
+        delete_anhang(&app, einsatz, aid, &frieda).await,
+        StatusCode::NO_CONTENT
+    );
+}
