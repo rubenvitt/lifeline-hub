@@ -29,6 +29,8 @@ const MELDUNG_EIGEN: &str = "Unter der Passkey-Pflicht bleibt mindestens ein Pas
 const MELDUNG_ADMIN: &str = "Unter der Passkey-Pflicht bleibt mindestens ein Passkey. \
                              Stattdessen ein Einmalpasswort vergeben; es entfernt die Passkeys und ersetzt das Passwort.";
 
+const MELDUNG_EIGENES_KONTO: &str = "Die eigenen Passkeys werden im Profil verwaltet.";
+
 /// Ein Passkey in der Liste: ohne Schlüsseldaten.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct PasskeyAnzeige {
@@ -167,13 +169,24 @@ pub async fn eigener_entfernen(
     }))
 }
 
+/// Das Ziel einer Admin-Route: Person der eigenen Org (sonst 404), nie das eigene Konto (422,
+/// wie beim Einmalpasswort). Die eigenen Passkeys verwaltet der Admin im Profil, mit dessen
+/// Meldungen und ohne die eigene Sitzung zu beenden.
+async fn admin_ziel(state: &AppState, admin: &Benutzer, id: i64) -> Result<Benutzer, AppError> {
+    let ziel = crate::routes::benutzer::ziel_laden(&state.pool, admin, id).await?;
+    if ziel.id == admin.id {
+        return Err(AppError::UnprocessableEntity(MELDUNG_EIGENES_KONTO.into()));
+    }
+    Ok(ziel)
+}
+
 /// GET /api/users/{id}/passkeys — die Passkeys einer Person. Admin-only.
 pub async fn admin_liste(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<Json<Vec<PasskeyAnzeige>>, AppError> {
-    let ziel = crate::routes::benutzer::ziel_laden(&state.pool, &admin, id).await?;
+    let ziel = admin_ziel(&state, &admin, id).await?;
     Ok(Json(liste(&state, ziel.id).await?))
 }
 
@@ -185,7 +198,7 @@ pub async fn admin_entfernen(
     PfadParam((id, passkey_id)): PfadParam<(i64, i64)>,
     Query(params): Query<EntfernenParams>,
 ) -> Result<Json<PasskeysEntfernt>, AppError> {
-    let ziel = crate::routes::benutzer::ziel_laden(&state.pool, &admin, id).await?;
+    let ziel = admin_ziel(&state, &admin, id).await?;
     entfernen_als_admin(
         &state,
         &admin,
@@ -199,7 +212,8 @@ pub async fn admin_entfernen(
 }
 
 /// DELETE /api/users/{id}/passkeys?end_sessions=bool — alle Passkeys einer Person. Ohne Passkeys
-/// 200 mit 0, ohne Spur.
+/// 200 mit 0; `end_sessions` beendet die Sitzungen trotzdem. Ein Spureintrag nur, wenn sich etwas
+/// geändert hat.
 pub async fn admin_alle_entfernen(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -207,7 +221,7 @@ pub async fn admin_alle_entfernen(
     PfadParam(id): PfadParam<i64>,
     Query(params): Query<EntfernenParams>,
 ) -> Result<Json<PasskeysEntfernt>, AppError> {
-    let ziel = crate::routes::benutzer::ziel_laden(&state.pool, &admin, id).await?;
+    let ziel = admin_ziel(&state, &admin, id).await?;
     entfernen_als_admin(&state, &admin, &ziel, peer_ip, None, params.end_sessions)
         .await
         .map(Json)
@@ -235,10 +249,9 @@ async fn entfernen_als_admin(
             }
             None => storage::entferne_alle(conn, ziel.id).await?,
         };
-        if entfernt == 0 {
-            return Ok((0, Vec::new()));
+        if entfernt > 0 {
+            pruefe_pflicht(conn, ziel.id, pflichtig, MELDUNG_ADMIN).await?;
         }
-        pruefe_pflicht(conn, ziel.id, pflichtig, MELDUNG_ADMIN).await?;
         let beendet = if end_sessions {
             session::alle_loeschen(conn, ziel.id).await?
         } else {
@@ -246,13 +259,13 @@ async fn entfernen_als_admin(
         };
         Ok((entfernt, beendet))
     })?;
-    if entfernt == 0 {
+    let sessions_ended = beendet.len() as i64;
+    if entfernt == 0 && sessions_ended == 0 {
         return Ok(PasskeysEntfernt {
             passkeys_removed: 0,
             sessions_ended: 0,
         });
     }
-    let sessions_ended = beendet.len() as i64;
     state.live.melde_sitzung_ende(beendet);
     admin_audit::schreibe(
         &state.pool,
@@ -264,7 +277,8 @@ async fn entfernen_als_admin(
                 benutzername: &ziel.benutzername,
             },
             angaben: Some(ZugangsAngaben {
-                passkeys_entfernt: Some(entfernt),
+                // Ohne Passkeys (nur Sitzungen beendet) fehlt die Angabe statt einer 0.
+                passkeys_entfernt: (entfernt > 0).then_some(entfernt),
                 sitzungen_beendet: Some(sessions_ended),
                 ..ZugangsAngaben::default()
             }),

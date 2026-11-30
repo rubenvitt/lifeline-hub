@@ -273,6 +273,70 @@ async fn admin_entfernt_alle_und_admin_spur() {
 }
 
 #[tokio::test]
+async fn admin_alle_entfernen_ohne_passkeys_beendet_trotzdem_die_sitzungen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let max = benutzer_anlegen(&app, &admin, "maxmuster", "keine").await;
+    let maxs = login_cookie(&app, "maxmuster", "maxmusterpw1").await;
+    let (s, v) = anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/users/{max}/passkeys?end_sessions=true"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["passkeys_removed"], 0);
+    assert_eq!(v["sessions_ended"], 1);
+    assert_eq!(me_status(&app, &maxs).await, StatusCode::UNAUTHORIZED);
+    let details: Vec<String> = sqlx::query_scalar(
+        "SELECT detail FROM admin_audit WHERE aktion = 'passkeys_entfernt' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(details, vec![r#"{"sitzungen_beendet":1}"#.to_string()]);
+}
+
+#[tokio::test]
+async fn admin_routen_am_eigenen_konto_sind_422() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ich: i64 = sqlx::query_scalar("SELECT id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let id = passkey(&pool, ich, 1, None).await;
+    for (methode, uri) in [
+        ("GET", format!("/api/users/{ich}/passkeys")),
+        (
+            "DELETE",
+            format!("/api/users/{ich}/passkeys/{id}?end_sessions=true"),
+        ),
+        (
+            "DELETE",
+            format!("/api/users/{ich}/passkeys?end_sessions=true"),
+        ),
+    ] {
+        let (s, v) = anfrage(&app, methode, &uri, &admin, None).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{methode} {uri}: {v}");
+        assert_eq!(
+            v["error"], "Die eigenen Passkeys werden im Profil verwaltet.",
+            "{methode} {uri}"
+        );
+    }
+    assert_eq!(anzahl(&pool, ich).await, 1);
+    assert_eq!(me_status(&app, &admin).await, StatusCode::OK);
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit WHERE aktion = 'passkeys_entfernt'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
 async fn admin_fremde_org_ist_404() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
