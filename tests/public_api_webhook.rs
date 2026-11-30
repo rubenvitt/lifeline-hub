@@ -572,7 +572,10 @@ async fn am_gekoppelten_elw_ruht_der_webhook_und_liefert_nach_der_kopplung_nach(
         .await
         .unwrap();
     durchgang(&o.pool, &auf, Utc::now()).await.unwrap();
-    assert!(auf.anzahl() > 0, "nach der Kopplung liefert der Webhook nach");
+    assert!(
+        auf.anzahl() > 0,
+        "nach der Kopplung liefert der Webhook nach"
+    );
 }
 
 #[tokio::test]
