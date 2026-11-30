@@ -1442,6 +1442,8 @@ pub async fn handle_meldung(
     let orgs = crate::write_retry!(pool, |conn| {
         vom_gegenueber.clear();
         fuehrung_folgen.clear();
+        fuehrung_ausgang = fuehrung_austausch::Ausgang::default();
+        fuehrung_bis = 0;
         repo::mark_gesehen(
             conn,
             kopplung.id,
@@ -1750,7 +1752,11 @@ pub async fn handle_meldung(
         if let Some(eigen) = &rueckschritt_hinweis {
             repo::set_hinweis(conn, kopplung.id, eigen).await?;
         }
-        if fuehrung_an {
+        // Melden bleibt nach dem Widerruf erlaubt, weil es Widerrufe überbringt; die Führung aber
+        // nur über eine aktive Kopplung mit gültiger Zuordnung (LLH-2182, INST-04). Sonst höbe
+        // die Quittung eines früheren Gegenübers den Zähler und stempelte die Akten jeder
+        // anderen Kopplung neu. Geprüft nach den Widerrufen dieser Meldung.
+        if fuehrung_an && repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await? {
             // Führung je Einsatz (LLH-1491, D3, D7): erst übernehmen (eine Anfrage wird dabei
             // erfüllt), dann die eigenen Akten über der Quittung der meldenden Seite. Davor ein
             // Rückschritt des eigenen Zählers (LLH-1708, D3), damit jeder Stand dieser Meldung
@@ -1929,6 +1935,73 @@ mod tests {
             fuehrung_gesendet_bis: 0,
             rolle_mitarbeit: true,
         }
+    }
+
+    /// LLH-2182, INST-04: Melden bleibt nach dem Widerruf erlaubt (es überbringt Widerrufe), aber
+    /// die Quittung einer widerrufenen Kopplung hebt den Führungszähler nicht und stempelt keine
+    /// Akten anderer Kopplungen neu. Erst eine aktive Kopplung mit aktiver Zuordnung darf das.
+    #[tokio::test]
+    async fn widerrufene_kopplung_hebt_den_fuehrungszaehler_nicht() {
+        let pool = crate::db::test_pool().await;
+        let ich = identitaet::load_or_create(&pool).await.unwrap();
+        for sql in [
+            "UPDATE instanz_identitaet SET fuehrung_an = 1",
+            "INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Org')",
+            "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+             gegenueber_name, richtung, zustand) \
+             VALUES (1, 'gegen', 'x', 'Gegenstelle', 'wird_gemeldet', 'widerrufen')",
+            "INSERT INTO instanz_kopplung_org (id, kopplung_id, org_id, fremde_org_kennung, \
+             fremde_org_name, widerrufen_at) \
+             VALUES (1, 1, 1, 'gegen/1', 'Org', '2026-11-22 00:00:00')",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let stand = || async {
+            let mut conn = pool.acquire().await.unwrap();
+            fuehrung_repo::load_stand(&mut conn).await.unwrap()
+        };
+        let melden = |quittung: i64| {
+            let pool = pool.clone();
+            let ich = ich.clone();
+            async move {
+                let k = repo::load_kopplung(&pool, 1).await.unwrap();
+                let mut a = anfrage(&[], &[]);
+                a.fuehrung_bis = quittung;
+                handle_meldung(&pool, &ich, &k, &a, false, false, None)
+                    .await
+                    .unwrap();
+            }
+        };
+        let vorher = stand().await;
+        let quittung = vorher + 1_000_000;
+        assert!(quittung <= fuehrung_austausch::STAND_RAISE_MAX);
+
+        // Hier widerrufen: Kopplung und Zuordnung.
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "widerrufene Kopplung");
+
+        // Kopplung noch aktiv, aber keine Zuordnung mehr gültig.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "keine aktive Zuordnung");
+
+        // Gegenprobe: aktive Kopplung mit aktiver Zuordnung hebt.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE instanz_kopplung_org SET widerrufen_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, quittung, "aktive Kopplung");
     }
 
     #[test]
