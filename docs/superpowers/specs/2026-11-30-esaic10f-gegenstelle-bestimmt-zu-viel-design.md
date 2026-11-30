@@ -11,11 +11,14 @@ Vertrauensstufe der Kopplung hergibt:
 
 - **INST-09 · Antragskonto.** `spiegel::antrag::ausfuehren_innen` nimmt `a.konto.gegen_id` in jeder
   Richtung und Kopplungsart an. Geprüft wird nur: Konto aktiv, Org des Einsatzes, kein
-  Stellvertreter. Der Antrag läuft dann als dieses Konto durch den Router (`AntragAkteur`). Eine
-  Gegenstelle kann so als jedes aktive Konto der Org Erfassungen anlegen. Ehrlich sendet `gegen_id`
-  nur die meldende Seite einer Standardkopplung (`antrag.rs`, Sammeln der Anträge:
-  `stammdaten_fremd` nur bei `meldend`, sonst `stellvertreter_fremd`, das am Führer ohnehin
-  abgelehnt wird).
+  Stellvertreter. Der Antrag läuft dann als dieses Konto durch den Router (`AntragAkteur`). Die
+  Route verlangt danach die Einsatzrolle (`EinsatzKontext`, nur aus `einsatz_mitgliedschaft`); eine
+  Gegenstelle kann so als jedes **Mitglied** mit passender Rolle Erfassungen anlegen, etwa als
+  Einsatzleitung. Ehrlich sendet `gegen_id` nur die meldende Seite einer Standardkopplung
+  (`antrag.rs`, Sammeln der Anträge: `stammdaten_fremd` nur bei `meldend`). Sonst sendet der
+  Absender `stellvertreter_fremd`, also die echte Konto-ID beim Gegenüber, die ein eigener
+  Stellvertreter abbildet. Das kommt praktisch nie vor, weil ein Stellvertreter sich nicht anmeldet
+  und keinen Antrag stellt.
 - **AUSG-02 · Geocoder-Adresse vom Hub.** `geocoder_url` ist eine verteilte Spalte der Art
   `OrgEinstellungen` (`instanz/stammdaten/art.rs`). Der ELW übernimmt sie ohne
   `ist_gueltige_geocoder_url`, und sein Admin darf sie wegen des Schutz-Triggers nicht ändern. Eine
@@ -93,6 +96,12 @@ Quittung `abgelehnt` mit „Konto ist am Führer nicht Mitglied des Einsatzes.�
 behält „Konto am Führer unbekannt.“ Die Prüfung gilt für Standard- und Direktkopplung. Ob die Rolle
 für die Art reicht, entscheidet weiter die Route.
 
+Einordnung: Ein Nicht-Mitglied scheitert schon heute an der Route (403 → `abgelehnt`, nichts
+angelegt). Die Prüfung ist eine zweite Schranke vor dem Router, die nicht davon abhängt, dass jede
+künftige beantragbare Route die Rolle verlangt, und sie gibt einen klaren Grund. Der Test hält
+deshalb den neuen Grund fest, nicht nur „abgelehnt“; nur so ist er vor der Änderung rot. Die
+eigentliche Verengung von INST-09 leistet Entscheidung 1.
+
 ### 3. Herkunft eines Antrags
 
 Neue Tabelle (Migration, nächste freie Nummer nach `migrations/AGENTS.md`), Name
@@ -149,10 +158,13 @@ für Konten): jedes verteilte Feld läuft durch denselben Prüfer wie in
 `…_frist_min` für die drei Fristen, `…_retention_dauer` für Aufbewahrung und Nachbereitung,
 `…_skelett_dauer`; `auto_etb_eintraege`, `ortung_im_einsatz`, `ortung_personen` nur 0/1,
 `ortung_personen = 1` nur mit `ortung_im_einsatz = 1`; `ortung_bestaetigt_at` ein Zeitpunkt nach
-`zeit::FORMAT` oder leer). `null` ist gültig, wo die API `None` annimmt. Ein ungültiger Wert wird
-durch den bisherigen lokalen Wert ersetzt (ohne Zeile: `null`), und `ergebnis.hinweise` bekommt
-„Org-Einstellung „<feld>“ vom Hub nicht übernommen: ungültiger Wert.“ Die übrigen Felder gehen
-durch. Die Prüfer kommen an eine Stelle, die API und Übernahme beide rufen, damit sie nicht
+`zeit::FORMAT` oder leer). `null` ist gültig, wo die API `None` annimmt und die Spalte `NULL`
+erlaubt. Ein ungültiger Wert wird durch den bisherigen lokalen Wert ersetzt, ohne Zeile durch den
+Standard der Spalte (`ortung_im_einsatz`, `ortung_personen`: 0, beide `NOT NULL`; sonst `null`), und
+`ergebnis.hinweise` bekommt „Org-Einstellung „<feld>“ vom Hub nicht übernommen: ungültiger Wert.“
+Ein Feld, das der Hub gar nicht sendet (älterer Stand), behält ebenso den lokalen Wert bzw. den
+Standard, ohne Hinweis. Heute bräche eine solche Lieferung an `NOT NULL` und verwürfe die ganze
+Zeile. Die übrigen Felder gehen durch. Die Prüfer kommen an eine Stelle, die API und Übernahme beide rufen, damit sie nicht
 auseinanderlaufen (eine Funktion je Feld oder eine Tabelle Feld → Prüfer).
 
 ### 6. Regeln
@@ -175,12 +187,16 @@ Anwenderdoku `docs/anwender/kapitel/verwaltung.md` (Ort-Vorschau) entsprechend.
 ## Tests (Akzeptanzkriterien)
 
 - Antrag über `vor_ort` mit `gegen_id` eines aktiven Kontos der Org, das nicht Mitglied ist →
-  `abgelehnt`, nichts angelegt.
+  `abgelehnt` mit dem neuen Grund (bzw. ohne Ursprungskennung „Konto am Führer unbekannt.“),
+  nichts angelegt.
+- Antrag der meldenden Seite einer Standardkopplung mit `gegen_id` eines Nicht-Mitglieds →
+  `abgelehnt` mit „Konto ist am Führer nicht Mitglied des Einsatzes.“
 - Antrag über `vor_ort` mit `gegen_id` eines Mitglieds, aber ohne Ursprungskennung → `gegen_id`
   ignoriert → „Konto am Führer unbekannt.“
 - Antrag der meldenden Seite einer Standardkopplung mit `gegen_id` eines Mitglieds → ausgeführt,
   Zeile in `spiegel_antrag_herkunft` mit Gegenstelle und Konto; zweite Zustellung ohne zweite Zeile.
-- Antrag eines Nicht-Mitglieds über eine Standardkopplung → abgelehnt.
+- Übernahme ohne lokale Zeile, Hub sendet die Ortungs-Schalter nicht → Zeile entsteht mit 0,
+  übrige Felder übernommen.
 - Übernahme einer Org-Einstellung vom Hub mit `geocoder_url` → lokaler Wert unverändert; neue Route
   setzt ihn trotz Hub-Zeile; ungültige URL → 400; allgemeiner PUT ändert ihn nicht.
 - Übernahme mit ungültiger `retention_dauer_tage` (0) und gültiger `zeitzone` → Aufbewahrung bleibt,
@@ -203,3 +219,7 @@ Anwenderdoku `docs/anwender/kapitel/verwaltung.md` (Ort-Vorschau) entsprechend.
   der nächsten Lieferung auf leer (öffentliche Vorgabe). Hingenommen in der Alpha; nach dem Update
   trägt der Admin des ELW sie selbst ein.
 - `geocoder_url` verlässt den allgemeinen PUT, damit es genau einen Schreibweg gibt (wie LLH-2131).
+- Fehlt ein Feld in der Lieferung oder ist es ungültig, gilt der lokale Wert, ohne Zeile der
+  Standard der Spalte (nach Gegenlesen: `NOT NULL` der Ortungs-Schalter).
+- Die Mitgliedsprüfung (Entscheidung 2) wird als zweite Schranke mit eigenem Grund getestet, weil
+  die Route ein Nicht-Mitglied schon heute ablehnt.
