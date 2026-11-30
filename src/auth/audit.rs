@@ -34,7 +34,7 @@ pub const AUFBEWAHRUNG_TAGE: i64 = 90;
 wire_enum! {
     /// Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
     /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql` und
-    /// `0169_auth_audit_sitzung_beendet.sql` (zuletzt neu gefasst in `0400_passkey_bestaetigung.sql`) — beide Seiten müssen zusammenpassen (Test
+    /// `0169_auth_audit_sitzung_beendet.sql` (zuletzt neu gefasst in `0403_passkey_bestaetigung.sql`) — beide Seiten müssen zusammenpassen (Test
     /// `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
     /// [`AnmeldeEintragAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

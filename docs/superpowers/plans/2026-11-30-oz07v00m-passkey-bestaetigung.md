@@ -57,7 +57,7 @@ Benutzerverwaltung.
 ### Task 1: Migration, Speicher und Audit-Werte
 
 **Files:**
-- Create: `migrations/0400_passkey_bestaetigung.sql`
+- Create: `migrations/0403_passkey_bestaetigung.sql`
 - Modify: `src/auth/webauthn/storage.rs`, `src/auth/audit.rs`, `src/auth/admin_audit.rs`
 - Test: Unit-Tests in `src/auth/webauthn/storage.rs`; vorhandene Wächter
   `jede_variante_passiert_den_db_check` (audit) und `jede_aktion_passiert_den_db_check`
