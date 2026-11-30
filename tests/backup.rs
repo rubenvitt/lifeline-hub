@@ -399,6 +399,20 @@ async fn backup_download_mit_empfaenger_ist_verschluesselt() {
 async fn app_mit_datei(
     empfaenger: Option<age::x25519::Recipient>,
 ) -> (tempfile::TempDir, sqlx::SqlitePool, axum::Router) {
+    let (db_dir, pool, app, _sperre) = app_mit_datei_und_sperre(empfaenger).await;
+    (db_dir, pool, app)
+}
+
+/// Wie `app_mit_datei`, gibt zusätzlich die Download-Sperre des Routers heraus. Wer sie hält,
+/// sieht an 403 statt 503, dass eine Ablehnung vor `belegen()` und damit vor der Kopie fällt.
+async fn app_mit_datei_und_sperre(
+    empfaenger: Option<age::x25519::Recipient>,
+) -> (
+    tempfile::TempDir,
+    sqlx::SqlitePool,
+    axum::Router,
+    lifeline_hub::backup::DownloadSperre,
+) {
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
     lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
         .await
@@ -407,7 +421,8 @@ async fn app_mit_datei(
         backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(empfaenger.into_iter().collect()),
         ..common::test_state(&pool, &lifeline_hub::live::LiveHub::new())
     };
-    (db_dir, pool, lifeline_hub::app::build_router(state))
+    let sperre = state.backup_download.clone();
+    (db_dir, pool, lifeline_hub::app::build_router(state), sperre)
 }
 
 /// Ruft `GET /api/backup` ab, auf Wunsch mit `Sec-Fetch-Site`.
@@ -459,9 +474,11 @@ async fn spur_zeilen(pool: &sqlx::SqlitePool) -> i64 {
 /// bevor eine Kopie entsteht.
 #[tokio::test]
 async fn backup_mit_zweiter_org_ohne_empfaenger_ist_403() {
-    let (db_dir, pool, app) = app_mit_datei(None).await;
+    let (db_dir, pool, app, sperre) = app_mit_datei_und_sperre(None).await;
     zweite_org_anlegen(&pool).await;
     let cookie = login_cookie(&app, "admin", "startpw12").await;
+    // Die Sperre halten: läge die Prüfung hinter `belegen()`, käme 503 statt 403.
+    let _belegt = sperre.belegen().unwrap();
 
     let resp = backup_abrufen_mit(&app, &cookie, None).await;
 
@@ -495,8 +512,10 @@ async fn backup_mit_zweiter_org_und_empfaenger_ist_verschluesselt() {
 /// Lax-Cookie, darf aber keine Vollkopie auslösen.
 #[tokio::test]
 async fn backup_von_fremder_seite_erzeugt_keine_kopie() {
-    let (db_dir, pool, app) = app_mit_datei(None).await;
+    let (db_dir, pool, app, sperre) = app_mit_datei_und_sperre(None).await;
     let cookie = login_cookie(&app, "admin", "startpw12").await;
+    // Die Sperre halten: läge die Prüfung hinter `belegen()`, käme 503 statt 403.
+    let _belegt = sperre.belegen().unwrap();
 
     for herkunft in ["cross-site", "same-site"] {
         let resp = backup_abrufen_mit(&app, &cookie, Some(herkunft)).await;
