@@ -51,8 +51,14 @@ export function alarmZiel(
     case 'kritisch':
       return einsatzabschnittePfad(einsatzId, { abschnitt: einzeln(e.bezug) });
     case 'rueckmeldung':
-    case 'ausfall':
-      return kraefteuebersichtPfad(einsatzId, { einheit: einzeln(e.bezug) });
+    case 'ausfall': {
+      // Eine Einheit: ihr Seitenblick; mehrere: die Sicht „Aufmerksamkeit“ (LLH-2241).
+      const einheit = einzeln(e.bezug);
+      return kraefteuebersichtPfad(
+        einsatzId,
+        einheit != null ? { einheit } : { sicht: 'aufmerksamkeit' },
+      );
+    }
     case 'auftrag':
       return auftraegePfad(einsatzId);
     case 'erinnerung':

@@ -43,13 +43,20 @@ describe('funkrufKurz', () => {
 });
 
 describe('listenZeilen', () => {
-  it('behält Untereinheiten und wirft Mittel ab', () => {
-    const raster = [einheit(1, [fahrzeug(1), person(1), einheit(2, [fahrzeug(2)])]), ohneEinheit];
+  it('nur Einheiten, flach in Baumfolge, Untereinheiten mit Tiefe', () => {
+    const raster = [
+      einheit(1, [fahrzeug(1), person(1), einheit(2, [fahrzeug(2), einheit(3)])]),
+      ohneEinheit,
+    ];
     const liste = listenZeilen(raster);
-    expect(liste.map((z) => z.key)).toEqual(['eh-1', 'eh-ohne']);
-    expect(liste[0].children?.map((z) => z.key)).toEqual(['eh-2']);
-    expect(liste[0].children?.[0].children).toBeUndefined();
-    expect(liste[1].children).toBeUndefined();
+    expect(liste.map((l) => [l.key, l.tiefe])).toEqual([
+      ['eh-1', 0],
+      ['eh-2', 1],
+      ['eh-3', 2],
+      ['eh-ohne', 0],
+    ]);
+    // Die Zeile behält ihre Mittel: Fahrzeugchips und Stärke lesen sie.
+    expect(liste[0].zeile.children).toHaveLength(3);
   });
 
   it('lässt das Raster unverändert', () => {

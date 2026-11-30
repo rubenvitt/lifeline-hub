@@ -3,7 +3,6 @@ import dayjs from 'dayjs';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { dauer, relativ } from '../../anzeige/dauer';
 import { staerkeText } from '../../anzeige/staerke';
-import { spaltenFuer } from '../../components/Datensicht';
 import { KennungsLink } from '../../components/kennungsLink';
 import { MODUL_AUFTRAEGE_GESPERRT } from '../../components/nurAnsicht';
 import { monoStil, schriftStil, Status, useRollen } from '../../components/instrument';
@@ -11,13 +10,14 @@ import { statusFlaeche } from '../../components/instrument/statusFlaeche';
 import { auftraegePfad } from '../../routing/deeplinks';
 import KraeftebaumZelle, { type SprungGesperrt } from '../KraeftebaumZelle';
 import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
-import { fahrzeugChips } from './einheitenliste';
+import { fahrzeugChips, type ListenZeile } from './einheitenliste';
 import type { Hinweis } from './hinweise';
 import { lagewort } from './lagewort';
 
 /**
- * Die fünf Spalten der Einheitenliste (LLH-2241, design.md D5): Einheit · Lage · Fahrzeuge ·
- * Kräfte · Rückmeldung. Zeilen sind nur Einheiten (`listenZeilen`); Mittel stehen im Seitenblick.
+ * Die Zellen der fünf Spalten der Einheitenliste (LLH-2241, design.md D5): Einheit · Lage ·
+ * Fahrzeuge · Kräfte · Rückmeldung; die Spaltenliste selbst steht in `KraefteuebersichtPage`. Zeilen sind nur Einheiten, flach mit Einzug (`listenZeilen`); Mittel
+ * stehen im Seitenblick.
  * Keine Sortierung, kein Spaltenfilter im Primitiv: gefiltert wird über die Rohlisten
  * (`VOLLMENGE_PFLICHT`).
  */
@@ -48,14 +48,30 @@ function Klein({ children, farbe }: { children: React.ReactNode; farbe?: string 
   );
 }
 
-function EinheitZelle({ zeile: z, ctx }: { zeile: RasterZeile; ctx: EinheitenSpaltenKontext }) {
+/** Einzug je Ebene der Untereinheiten in px. */
+const EINZUG_PX = 16;
+
+export function EinheitZelle({
+  zeile: l,
+  ctx,
+}: {
+  zeile: ListenZeile;
+  ctx: EinheitenSpaltenKontext;
+}) {
+  const z = l.zeile;
   const zusatz = [z.zusatz, z.abschnitt].filter(Boolean).join(' · ') || null;
   return (
-    <KraeftebaumZelle
-      zeile={{ ...z, zusatz }}
-      einsatzId={ctx.einsatzId}
-      gesperrt={ctx.sprungGesperrt}
-    />
+    <span
+      data-lfh="einheit-zelle"
+      data-tiefe={l.tiefe}
+      style={{ display: 'block', paddingInlineStart: l.tiefe * EINZUG_PX }}
+    >
+      <KraeftebaumZelle
+        zeile={{ ...z, zusatz }}
+        einsatzId={ctx.einsatzId}
+        gesperrt={ctx.sprungGesperrt}
+      />
+    </span>
   );
 }
 
@@ -204,40 +220,4 @@ export function RueckmeldungKurz({
       {rueckmeldungText(r, ctx.jetzt)}
     </span>
   );
-}
-
-export function einheitenSpalten(ctx: EinheitenSpaltenKontext) {
-  return spaltenFuer<RasterZeile>()([
-    {
-      title: 'Einheit',
-      key: 'einheit',
-      immerSichtbar: true,
-      mindestBreite: 200,
-      render: (_t, z) => <EinheitZelle zeile={z} ctx={ctx} />,
-    },
-    {
-      title: 'Lage',
-      key: 'lage',
-      width: 260,
-      render: (_t, z) => <LageZelle zeile={z} ctx={ctx} />,
-    },
-    {
-      title: 'Fahrzeuge',
-      key: 'fahrzeuge',
-      width: 230,
-      render: (_t, z) => <FahrzeugChips zeile={z} />,
-    },
-    {
-      title: 'Kräfte',
-      key: 'kraefte',
-      width: 110,
-      render: (_t, z) => <KraefteZelle zeile={z} personalBekannt={ctx.personalBekannt} />,
-    },
-    {
-      title: 'Rückmeldung',
-      key: 'rueckmeldung',
-      width: 140,
-      render: (_t, z) => <RueckmeldungKurz zeile={z} ctx={ctx} />,
-    },
-  ]);
 }

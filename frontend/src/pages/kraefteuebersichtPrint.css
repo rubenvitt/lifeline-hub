@@ -11,6 +11,45 @@
   background-color: var(--lfh-problem-zeile);
 }
 
+/* Linke Kante der Einheitenliste (LLH-2241, design.md D5): eine Einheit mit Hinweis trägt die
+   Rollenfarbe ihres ersten Hinweises als 3-px-Kante an der ersten Zelle bzw. an der Karte. Der
+   zweite Kanal ist der Hinweistext in der Spalte „Lage“. Zusammen mit der Deeplink-Hervorhebung
+   (`index.css`) bleiben beide Schatten stehen. */
+[data-lfh='kraefte-liste'] .ant-table-tbody > tr.kraefte-kante-alarm > td:first-child,
+[data-lfh='kraefte-liste'] [data-lfh='datensicht-karte'].kraefte-kante-alarm {
+  box-shadow: inset 3px 0 0 var(--lfh-alarm);
+}
+[data-lfh='kraefte-liste'] .ant-table-tbody > tr.kraefte-kante-achtung > td:first-child,
+[data-lfh='kraefte-liste'] [data-lfh='datensicht-karte'].kraefte-kante-achtung {
+  box-shadow: inset 3px 0 0 var(--lfh-achtung);
+}
+[data-lfh='kraefte-liste']
+  .ant-table-tbody
+  > tr.kraefte-kante-alarm.zeile-hervorgehoben
+  > td:first-child,
+[data-lfh='kraefte-liste'] [data-lfh='datensicht-karte'].kraefte-kante-alarm.zeile-hervorgehoben {
+  box-shadow:
+    inset 3px 0 0 var(--lfh-alarm),
+    inset 0 2px 0 var(--lfh-bedien),
+    inset 0 -2px 0 var(--lfh-bedien);
+}
+[data-lfh='kraefte-liste']
+  .ant-table-tbody
+  > tr.kraefte-kante-achtung.zeile-hervorgehoben
+  > td:first-child,
+[data-lfh='kraefte-liste'] [data-lfh='datensicht-karte'].kraefte-kante-achtung.zeile-hervorgehoben {
+  box-shadow:
+    inset 3px 0 0 var(--lfh-achtung),
+    inset 0 2px 0 var(--lfh-bedien),
+    inset 0 -2px 0 var(--lfh-bedien);
+}
+
+/* Das Meldeblatt (`MeldeblattDruck`): der Baum mit allen Spalten steht nur auf Papier, am
+   Schirm zeigt die Seite die Einheitenliste (LLH-2241). */
+.kraefte-nur-druck {
+  display: none;
+}
+
 /* Ausblenden des App-Rahmens, Druck im normalen Fluss, Papierfarben, Umbruchregeln und die
    Wiederholung des Tabellenkopfs je Blatt liegen seit LFH-71 für alle Druckstücke in
    `druck/druck.css`; `.kraefte-print-root` trägt dafür `data-lfh="druckwurzel"`. Hier
@@ -18,6 +57,9 @@
 @media print {
   .kraefte-no-print {
     display: none !important;
+  }
+  .kraefte-nur-druck {
+    display: block !important;
   }
 
   /* Der Seitenkopf (`EinsatzSeite`) ist Bedienung — Titel, Meta, Datenstand, Aktionen. Er

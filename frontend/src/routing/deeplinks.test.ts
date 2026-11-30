@@ -295,6 +295,12 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(kraefteuebersichtPfad(E, {})).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
+  it('kraefteuebersichtPfad mit ?sicht= stellt die Sicht (LLH-2241)', () => {
+    expect(kraefteuebersichtPfad(E, { sicht: 'aufmerksamkeit' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
+    );
+  });
+
   it('ueberblickPfad — Startseite des Einsatzes (Neuentwurf)', () => {
     expect(ueberblickPfad(E)).toBe('/einsaetze/5/ueberblick');
   });

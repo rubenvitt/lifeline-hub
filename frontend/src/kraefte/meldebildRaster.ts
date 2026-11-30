@@ -16,8 +16,6 @@ import type {
 } from '../api/types';
 import type { Dayjs } from 'dayjs';
 import {
-  RUECKMELDUNG_WORT,
-  ohneRueckmeldung,
   rueckmeldungUeberfaelligSeit,
   rueckmeldungZustand,
   type RueckmeldungZustand,
@@ -38,7 +36,7 @@ import {
   type MittelQuelle,
   type PersonImBaum,
 } from './kraeftebaumKern';
-import { KATEGORIE_REIHENFOLGE, OHNE_STATUS, type KategorieOderOhne } from './statusAchse';
+import { OHNE_STATUS } from './statusAchse';
 import { funktionText } from './einsatzfunktionKern';
 
 /**
@@ -685,21 +683,6 @@ export function aufklappbareSchluessel(zeilen: readonly RasterZeile[]): string[]
   return schluesselBisStufe(zeilen, 'alles');
 }
 
-// ── Statusband ────────────────────────────────────────────────────────────────
-
-export interface BandZelle {
-  schluessel: string;
-  /**
-   * FMS-Code („S4"), sonst `null` — dann steht im Statusband das Wort (keine erfundene Ziffer,
-   * kein Kürzel „Einh."/„Pers.", das nur die Gruppe wiederholt).
-   */
-  code: string | null;
-  wert: number;
-  /** Beschriftung unter der Zahl — der zweite Kanal. */
-  wort: string;
-  ton: StatusTon;
-}
-
 // ── Rückmeldung je Einheit ────────────────────────────────────────────────────
 
 /** Rückmeldung einer Einheitenzeile: der Zustand und — falls vorhanden — die letzte Meldung. */
@@ -802,102 +785,4 @@ export function toenungsGruende(
     gruende.push({ art: 'rueckmeldung_keine' });
   }
   return gruende;
-}
-
-/**
- * Die Kachel „keine Rückmeldung": Einheiten, von denen NIE eine Rückmeldung kam; überfällige
- * zählen nicht (das zeigt ihre Zeile). Gezählt über die GEFILTERTEN Zeilen wie die übrigen
- * Bandzellen, rekursiv samt Untereinheiten (D12). Bei 0 entfällt die Kachel — eine rote Null meldete das Gegenteil.
- * `nur`: die Treffer eines Einheiten-Filters (LLH-1792); Rahmen-Obereinheiten zählen nicht.
- */
-export function keineRueckmeldungZelle(
-  zeilen: readonly RasterZeile[],
-  daten: Rueckmeldungen,
-  nur: ReadonlySet<number> | null = null,
-): BandZelle | null {
-  const ids = einheitZeilen(zeilen)
-    .filter(istEchteEinheit)
-    .map((z) => z.einheitId)
-    .filter((id) => !nur || nur.has(id));
-  const anzahl = ohneRueckmeldung(ids, daten);
-  if (anzahl === 0) return null;
-  return {
-    schluessel: 'rueckmeldung-keine',
-    code: null,
-    wert: anzahl,
-    wort: RUECKMELDUNG_WORT.keine,
-    ton: 'alarm',
-  };
-}
-
-/**
- * Einheiten je Status — eine Zelle je Katalogstatus mit mindestens einer Einheit, in
- * `sortier`-Folge; Fahrzeug- und Handstatus zählen gleich. Danach „gemischt“ und „ohne
- * Status“, wenn belegt — jede Einheit genau einmal, damit das Band sich auf die Einheitenzahl
- * summiert. „ohne Status“ ist echte Datenlage und NICHT die Kachel „keine Rückmeldung“
- * (eigene Gruppe, sonst stünde sie doppelt).
- */
-export function einheitBand(einheiten: readonly Einheit[]): BandZelle[] {
-  const je = new Map<number, { wert: StatusWert; anzahl: number }>();
-  let gemischt = 0;
-  let ohne = 0;
-  for (const e of einheiten) {
-    const s = e.status;
-    if (s && (s.quelle === 'fahrzeuge' || s.quelle === 'hand') && s.status) {
-      const bisher = je.get(s.status.status_id);
-      if (bisher) bisher.anzahl += 1;
-      else je.set(s.status.status_id, { wert: s.status, anzahl: 1 });
-    } else if (s?.quelle === 'gemischt') {
-      gemischt += 1;
-    } else {
-      ohne += 1;
-    }
-  }
-  const zellen: BandZelle[] = [...je.values()]
-    .sort((a, b) => a.wert.sortier - b.wert.sortier || a.wert.status_id - b.wert.status_id)
-    .map(({ wert, anzahl }) => {
-      const a = statusWertAnzeige(wert);
-      return {
-        schluessel: `eh-${wert.status_id}`,
-        code: a.code,
-        wert: anzahl,
-        wort: a.wort,
-        ton: a.ton,
-      };
-    });
-  if (gemischt > 0) {
-    zellen.push({
-      schluessel: 'eh-gemischt',
-      code: null,
-      wert: gemischt,
-      wort: 'gemischt',
-      ton: 'neutral',
-    });
-  }
-  if (ohne > 0) {
-    zellen.push({
-      schluessel: 'eh-ohne',
-      code: null,
-      wert: ohne,
-      wort: OHNE_STATUS.label,
-      ton: 'neutral',
-    });
-  }
-  return zellen;
-}
-
-/** Personal je Statuskategorie — vier Eimer in fester Folge, nur die belegten. */
-export function personalBand(personal: readonly EinsatzPersonal[]): BandZelle[] {
-  const zaehler = new Map<KategorieOderOhne, number>();
-  for (const ep of personal) {
-    const k: KategorieOderOhne = ep.status_kategorie ?? 'ohne';
-    zaehler.set(k, (zaehler.get(k) ?? 0) + 1);
-  }
-  return KATEGORIE_REIHENFOLGE.filter((k) => (zaehler.get(k) ?? 0) > 0).map((k) => ({
-    schluessel: `pers-${k}`,
-    code: null,
-    wert: zaehler.get(k)!,
-    wort: k === 'ohne' ? OHNE_STATUS.label : statusKategorie[k].label,
-    ton: k === 'ohne' ? 'neutral' : tonAusKategorie(k),
-  }));
 }

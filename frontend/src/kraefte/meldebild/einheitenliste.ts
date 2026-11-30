@@ -13,14 +13,26 @@ export function funkrufKurz(name: string): string {
   return teile[teile.length - 1] || name;
 }
 
-/** Die Zeilen der Liste: nur Einheiten, Untereinheiten bleiben Kinder, Mittel fallen weg. */
-export function listenZeilen(raster: readonly RasterZeile[]): RasterZeile[] {
+/**
+ * Eine Zeile der Einheitenliste: die Einheit aus dem Raster (mit ihren Mitteln als Kindern) und
+ * ihre Tiefe unter übergeordneten Einheiten. Die Liste ist flach, damit ein Klick auf die Zeile
+ * den Seitenblick öffnet (im Baummodus klappt die `Datensicht` mit dem Zeilenklick auf); den
+ * Einzug zeichnet die Einheitenzelle.
+ */
+export interface ListenZeile {
+  key: string;
+  tiefe: number;
+  zeile: RasterZeile;
+}
+
+/** Die Zeilen der Liste: nur Einheiten, in Baumfolge, Untereinheiten mit Tiefe. */
+export function listenZeilen(raster: readonly RasterZeile[], tiefe = 0): ListenZeile[] {
   return raster
     .filter((z) => z.art === 'einheit')
-    .map((z) => {
-      const kinder = listenZeilen(z.children ?? []);
-      return { ...z, children: kinder.length > 0 ? kinder : undefined };
-    });
+    .flatMap((z) => [
+      { key: z.key, tiefe, zeile: z },
+      ...listenZeilen(z.children ?? [], tiefe + 1),
+    ]);
 }
 
 export interface FahrzeugChip {
