@@ -17,9 +17,14 @@ export default function LoginPage() {
   const zielPfad = zustand?.von ?? '/einsaetze';
   // Über das Sitzungsende hierher gekommen (Frist oder „Abmelden“ im Dialog, LLH-1770).
   const sitzungBeendet = zustand?.grund === 'sitzung-beendet' || beendetImProvider;
+  const ssoFehler = new URLSearchParams(location.search).get('fehler');
   const anfangsFehler =
-    new URLSearchParams(location.search).get('fehler') === 'oidc'
-      ? 'Die Anmeldung über Single Sign-On ist fehlgeschlagen'
+    ssoFehler === 'oidc' ? 'Die Anmeldung über Single Sign-On ist fehlgeschlagen' : null;
+  // Neues oder deaktiviertes SSO-Konto (LLH-2177): kein Fehler der Person, sondern ein Schritt
+  // beim Admin, deshalb ohne Fehlerfarbe.
+  const anfangsHinweis =
+    ssoFehler === 'oidc-freischaltung'
+      ? 'Dein Konto ist angelegt und wartet auf Freischaltung durch einen Admin.'
       : null;
 
   // Anmeldung aus einem anderen Tab (LFH-387): der AuthProvider übernimmt sie, die Seite zieht
@@ -59,6 +64,7 @@ export default function LoginPage() {
           onAngemeldet={() => navigate(zielPfad, { replace: true })}
           mitDevBenutzern
           anfangsFehler={anfangsFehler}
+          anfangsHinweis={anfangsHinweis}
         />
         {/* Hilfe (LFH-1096): das Kapitel zum Anmelden, ohne Sitzung lesbar. */}
         <Button

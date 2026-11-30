@@ -277,6 +277,24 @@ describe('LoginPage', () => {
       ).toBeInTheDocument();
     });
 
+    it('zeigt den Freischaltungs-Hinweis, wenn der OIDC-Callback auf fehler=oidc-freischaltung zurückleitet', async () => {
+      server.use(
+        http.get('/api/auth/me', () => HttpResponse.json({ error: 'x' }, { status: 401 })),
+      );
+      server.use(http.get('/api/dev/users', () => HttpResponse.json([])));
+      server.use(http.get('/api/auth/providers', () => HttpResponse.json([])));
+      renderMitProviders(<LoginPage />, { route: '/login?fehler=oidc-freischaltung' });
+
+      expect(
+        await screen.findByText(
+          'Dein Konto ist angelegt und wartet auf Freischaltung durch einen Admin.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Die Anmeldung über Single Sign-On ist fehlgeschlagen'),
+      ).not.toBeInTheDocument();
+    });
+
     it('zeigt keinen Redirect-Button, wenn der oidc-Provider deaktiviert ist', async () => {
       server.use(
         http.get('/api/auth/me', () => HttpResponse.json({ error: 'x' }, { status: 401 })),
