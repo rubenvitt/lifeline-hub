@@ -154,7 +154,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
 (BBK). Umgekehrte Altregeln tragen „Neuentwurf 22.09.2026".
 
 - **Nachtbetrieb ist Vorgabe:** `MODUS_DEFAULT = 'dark'` in `theme/ThemeModeProvider.tsx`,
-  **gespiegelt im Bootstrap-Skript von `index.html`** — immer beide ändern. Hellpalette aus der
+  **gespiegelt im Vorlauf-Skript `vorlauf/vorlauf.js`** — immer beide ändern. Hellpalette aus der
   Nachtpalette abgeleitet.
 - **Vier Flächenstufen**:
   `grund`, `paneel`, `kopf`, `flaeche`, `flaeche2`, `flaeche3` belegen je Modus höchstens vier
@@ -492,7 +492,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Disponieren gruppieren sie nur über `stammdaten/demoAuswahl.tsx` hinter die echten Einträge.
 - **Helligkeit: ein Regler, eine Sperre** (Kriterium 8): dritte Achse im
   `ThemeModeProvider` (`useHelligkeit`, Stufen 100/80/60/40/20, `lifeline-hub.helligkeit`,
-  **gespiegelt in `index.html`**), wirkt nur über die Deckschicht `html::after` in `rollen.css`
+  **gespiegelt in `vorlauf/vorlauf.js`**), wirkt nur über die Deckschicht `html::after` in `rollen.css`
   (`--lfh-abdunkelung`, `@media screen`), nie über Paletten. Bei aktiver Warnung
   (`einsatz/aktiveWarnung.ts`: Warnstufe mit Rolle `alarm`, `meldungen.bestaetigung_ueberfaellig` oder eine jetzt geltende DWD-Warnung mit Rolle `alarm`
   aus `dwdWarnstufe`, nur mit Freigabe `wetter-pegel` und ohne eigenen Abruf) gilt
