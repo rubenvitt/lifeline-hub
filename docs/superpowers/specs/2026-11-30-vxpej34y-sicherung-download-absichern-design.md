@@ -21,7 +21,7 @@ Link von einer fremden Seite auslösen (Lax-Cookie bei Top-Level-Navigation). Se
 
 ## Nicht-Ziele
 
-- Keine Betreiberrolle (eigene Folgeaufgabe auf dem Board).
+- Keine Betreiberrolle (Folgeaufgabe LLH-2222).
 - Keine allgemeine Herkunftsschicht für alle Routen (LLH-2190); der Helfer hier ist so
   geschnitten, dass LLH-2190 ihn übernehmen oder ersetzen kann.
 - Kein Knopf in der Oberfläche.
@@ -111,7 +111,7 @@ sofort bricht, wäre ein rot geborenes Gate (Wurzel-`AGENTS.md`, Qualitäts-Gate
 `gilt_fuer`: `src/routes/backup.rs`, `src/routes/system.rs`, `src/routes/karte.rs`,
 `src/routes/auth.rs`, `src/extract.rs`.
 
-**Grenzfälle der Bestandsaufnahme, nicht Teil dieses Tasks** (als Aufgaben aufs Board):
+**Grenzfälle der Bestandsaufnahme, nicht Teil dieses Tasks** (LLH-2223, LLH-2224, LLH-2225):
 Org-Routen vergeben die instanzweite `system_rolle=admin` ohne Mehr-Org-Prüfung
 (`routes/benutzer.rs`); `GET /api/map/online-sources` zeigt Upstream-URLs samt API-Key jeder
 Führungskraft; `GET /api/auth/providers/admin` und `…/auto-update` lesen instanzweite Daten mit

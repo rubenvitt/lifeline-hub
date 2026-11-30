@@ -13,9 +13,16 @@ sie verschlüsselt** — siehe [Verschlüsselte Sicherungen](#verschlüsselte-si
 auch während aktiv ins Tagebuch geschrieben wird.
 
 **Variante A — per Weboberfläche (empfohlen, funktioniert lokal & Cloud):**
-Als Admin angemeldet die Backup-URL im Browser öffnen, z.B.
-`http://192.168.1.10:8080/api/backup` (Server-Adresse entsprechend anpassen) bzw.
-einen entsprechenden „Backup herunterladen"-Link der Oberfläche nutzen.
+Als Admin angemeldet die Backup-URL im Browser eintippen, z.B.
+`http://192.168.1.10:8080/api/backup` (Server-Adresse entsprechend anpassen). Der Abruf muss
+eingetippt sein (oder aus Lifeline Hub selbst kommen): Ein Link von einer anderen Seite oder
+einem anderen Port desselben Rechners wird abgelehnt (403), damit niemand die Sicherung per Link
+auslösen kann (LLH-2187). `curl` mit Sitzungscookie geht weiter.
+Jeder Abruf steht im Zugangsprotokoll unter „Sicherung heruntergeladen“, mit Dateiname; lässt
+sich der Eintrag nicht schreiben, liefert der Server nichts aus.
+**Trägt die Instanz mehrere Organisationen**, gibt es über die Weboberfläche nur die
+verschlüsselte Sicherung (`--backup-empfaenger`); ohne Empfänger lehnt der Server ab, dann
+Variante B oder C ([ADR-0116](../architektur/entscheidungen/ADR-0116-instanzweite-admin-routen-legen-ihr-verhalten-bei-mehreren-orgs-fest.md)).
 Die heruntergeladene Datei `lifeline-backup-<zeitstempel>.sqlite` (verschlüsselt
 `…sqlite.age`) z.B. auf einen USB-Stick speichern. Ohne Empfänger ist die Sicherung
 **Klartext** mit allen Einsatzdaten: Der Stick muss verschlüsselt sein (BitLocker To Go,
