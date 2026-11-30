@@ -1,7 +1,7 @@
-//! Schutzköpfe an jeder Antwort (LFH-797, Spec `http-schutzkoepfe`).
+//! Schutzköpfe an jeder Antwort (LFH-797, Spec `http-schutzkoepfe`; LLH-2191, ADR-0116).
 //!
-//! Die Schicht in `app.rs` setzt `X-Content-Type-Options: nosniff`, wo die Route ihn nicht schon
-//! setzt. Geprüft wird an Antworten, die heute keine Route selbst versieht (JSON, 401, 404 unter
+//! Die Schichten in `app.rs` setzen `X-Content-Type-Options: nosniff`, die Rahmenschutz-CSP
+//! `frame-ancestors 'none'` und `Referrer-Policy`, wo die Route sie nicht schon setzt. Geprüft wird an Antworten, die heute keine Route selbst versieht (JSON, 401, 404 unter
 //! `/api/`, 405, Frontend-Fallback), und an einem Anhang-Download, dessen Route den Kopf selbst
 //! setzt: dort steht er genau einmal. Der Download des Karten-Hintergrundbilds steht in
 //! `tests/karte_hintergrundbild.rs` (eigener Upload-Harness).
@@ -35,44 +35,76 @@ fn nosniff_genau_einmal(headers: &HeaderMap) {
     assert_eq!(werte, ["nosniff"], "X-Content-Type-Options: {werte:?}");
 }
 
+/// Genau eine `Content-Security-Policy`, und sie verbietet jeden Rahmen.
+fn rahmenschutz_genau_einmal(headers: &HeaderMap) -> String {
+    let werte: Vec<_> = headers
+        .get_all(header::CONTENT_SECURITY_POLICY)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_string())
+        .collect();
+    assert_eq!(werte.len(), 1, "Content-Security-Policy: {werte:?}");
+    assert!(
+        werte[0].contains("frame-ancestors 'none'"),
+        "kein Rahmenschutz: {werte:?}"
+    );
+    werte[0].clone()
+}
+
+/// Genau eine `Referrer-Policy`, und zwar `strict-origin-when-cross-origin`.
+fn referrer_genau_einmal(headers: &HeaderMap) {
+    let werte: Vec<_> = headers.get_all(header::REFERRER_POLICY).iter().collect();
+    assert_eq!(
+        werte,
+        ["strict-origin-when-cross-origin"],
+        "Referrer-Policy: {werte:?}"
+    );
+}
+
+/// Alle Köpfe, die jede Antwort trägt.
+fn schutzkoepfe(headers: &HeaderMap) {
+    nosniff_genau_einmal(headers);
+    rahmenschutz_genau_einmal(headers);
+    referrer_genau_einmal(headers);
+}
+
 #[tokio::test]
-async fn json_antwort_traegt_nosniff() {
+async fn json_antwort_traegt_schutzkoepfe() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (s, h) = kopf(&app, "/api/auth/me", Some(&admin)).await;
     assert_eq!(s, StatusCode::OK);
-    nosniff_genau_einmal(&h);
+    schutzkoepfe(&h);
 }
 
 #[tokio::test]
-async fn fehlerantwort_ohne_anmeldung_traegt_nosniff() {
+async fn fehlerantwort_ohne_anmeldung_traegt_schutzkoepfe() {
     let app = setup().await;
     let (s, h) = kopf(&app, "/api/auth/me", None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
-    nosniff_genau_einmal(&h);
+    schutzkoepfe(&h);
 }
 
 #[tokio::test]
-async fn unbekannte_api_route_traegt_nosniff() {
+async fn unbekannte_api_route_traegt_schutzkoepfe() {
     let app = setup().await;
     let (s, h) = kopf(&app, "/api/gibt-es-nicht", None).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
-    nosniff_genau_einmal(&h);
+    schutzkoepfe(&h);
 }
 
 /// Der Frontend-Fallback (`static_files::serve`). Im Test ist `frontend/dist` leer, die Antwort
 /// ist also seine 404 — der Kopf hängt an jeder Antwort des Fallbacks. Den passenden
 /// Content-Type je Endung sichern die Unit-Tests in `src/static_files.rs`.
 #[tokio::test]
-async fn frontend_fallback_traegt_nosniff() {
+async fn frontend_fallback_traegt_schutzkoepfe() {
     let app = setup().await;
     let (_, h) = kopf(&app, "/", None).await;
-    nosniff_genau_einmal(&h);
+    schutzkoepfe(&h);
 }
 
 /// Der 405-Fallback (`methode_nicht_erlaubt`) liegt innerhalb der Schicht.
 #[tokio::test]
-async fn methode_nicht_erlaubt_traegt_nosniff() {
+async fn methode_nicht_erlaubt_traegt_schutzkoepfe() {
     let app = setup().await;
     let resp = app
         .clone()
@@ -86,12 +118,12 @@ async fn methode_nicht_erlaubt_traegt_nosniff() {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
-    nosniff_genau_einmal(resp.headers());
+    schutzkoepfe(resp.headers());
 }
 
-/// `anhang_antwort` setzt `nosniff` selbst; die Schicht darf ihn nicht verdoppeln.
+/// `anhang_antwort` setzt `nosniff` und `ANHANG_CSP` selbst; die Schichten verdoppeln sie nicht.
 #[tokio::test]
-async fn anhang_download_traegt_nosniff_genau_einmal() {
+async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
@@ -118,4 +150,9 @@ async fn anhang_download_traegt_nosniff_genau_einmal() {
     .await;
     assert_eq!(s, StatusCode::OK);
     nosniff_genau_einmal(&h);
+    // Die Route setzt `ANHANG_CSP` selbst; die Schicht lässt ihn stehen, also muss er den
+    // Rahmenschutz selbst tragen (ADR-0116).
+    let csp = rahmenschutz_genau_einmal(&h);
+    assert!(csp.contains("sandbox"), "ANHANG_CSP: {csp}");
+    referrer_genau_einmal(&h);
 }

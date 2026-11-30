@@ -3175,6 +3175,21 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 axum::http::HeaderValue::from_static("nosniff"),
             ),
         )
+        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0116), ebenso ganz
+        // außen und `if_not_present`: eine Route mit eigener CSP (Anhang) behält sie und trägt
+        // `frame-ancestors 'none'` darin selbst.
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::CONTENT_SECURITY_POLICY,
+                axum::http::HeaderValue::from_static(crate::schutzkoepfe::FRAME_ANCESTORS_CSP),
+            ),
+        )
+        .layer(
+            tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+                axum::http::header::REFERRER_POLICY,
+                axum::http::HeaderValue::from_static(crate::schutzkoepfe::REFERRER_POLICY),
+            ),
+        )
         // Platz für den fertigen Router (LLH-1492, D11): der Führer führt Anträge darüber aus.
         .layer(axum::Extension(router_platz.clone()))
         .with_state(state);
