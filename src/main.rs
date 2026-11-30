@@ -318,6 +318,10 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     lifeline_hub::instanz::melden::start(pool.clone());
     // Spiegel (LLH-1492): Abgleich der Einsätze mit gekoppelten Instanzen, eigener Takt.
     lifeline_hub::instanz::spiegel::takt::set_abstand(config.instanz_spiegel_sekunden);
+    lifeline_hub::instanz::spiegel::kontingent::set(
+        config.instanz_spiegel_einsaetze_max,
+        config.instanz_spiegel_inhalt_gib_max,
+    );
     // Der Takt startet, sobald der Router steht (er führt Anträge darüber aus, D11).
     // Purge-Scheduler (Soft-Delete + PII-Schwärzung).
     lifeline_hub::einsatz::purge_scheduler::starte_purge_scheduler(pool.clone(), live.clone());
