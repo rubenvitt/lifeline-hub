@@ -74,9 +74,26 @@ Material ohne Ort; ein Fahrzeug ohne Einheit bringt seine Beladung mit. Material
 in einem Bereitstellungsraum steht nicht in der Kräfteübersicht; es zählt im Modul
 [Material](material.md).
 
+### Die Einheiten nach Abschnitten ansehen
+
+1. In der Werkzeugzeile unter „Darstellung“ „Abschnitte“ wählen. Die App merkt sich die Wahl auf
+   diesem Gerät; „Liste“ führt zurück.
+2. Je Einsatzabschnitt steht ein Feld mit seinem Namen, seinem Lagezustand und „n Einheiten · n
+   Kräfte · n Fahrzeuge“, in der Reihenfolge der Abschnitte. Darin steht je Einheit eine Karte mit
+   denselben Angaben wie in der Liste. Eine Untereinheit steht als eigene Karte mit „unter …“ und
+   dem Namen ihrer Obereinheit; ist sie in einen anderen Abschnitt abgestellt, steht sie dort.
+   Einheiten ohne Abschnitt und „Ohne Einheit“ stehen am Ende unter „Ohne Abschnitt“.
+
+   ![Kräfteübersicht nach Abschnitten mit je einem Feld pro Einsatzabschnitt und den Einheiten als Karten](../bilder/meldebild/meldebild-abschnitte.png)
+
+3. Sicht, Suche und Filter wirken wie in der Liste; ein Abschnitt ohne Treffer entfällt dann.
+   Ohne Filter steht ein Abschnitt ohne Einheit mit „keine Einheit“ da.
+4. Eine Karte oder den Namen der Einheit anklicken, um ihren Seitenblick zu öffnen.
+
 ### Eine Einheit im Seitenblick ansehen
 
-1. In der Liste die Zeile der Einheit anklicken, auf dem Handy „Ansehen“ auf ihrer Karte. Der
+1. In der Liste die Zeile der Einheit anklicken, auf dem Handy „Ansehen“ auf ihrer Karte; nach
+   Abschnitten ihre Karte. Der
    Seitenblick öffnet sich rechts, auf dem Handy über die ganze Breite. Ein Eintrag unter „Braucht
    Aufmerksamkeit“ öffnet ihn ebenso.
 2. Oben „Lage“, „Auftrag“, „Kräfte“, „Rückmeldung“ mit Zeit und Meldeweg der letzten und „Im
