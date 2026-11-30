@@ -171,6 +171,9 @@ pub async fn accept(
     state
         .live
         .publiziere_einsatz(einsatz_id, LiveEvent::Meldung);
+    state
+        .live
+        .publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
     Ok((StatusCode::CREATED, Json(m)))
 }
 
@@ -192,6 +195,6 @@ pub async fn discard(
     })?;
     state
         .live
-        .publiziere_einsatz(einsatz_id, LiveEvent::Meldung);
+        .publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag);
     Ok(StatusCode::NO_CONTENT)
 }

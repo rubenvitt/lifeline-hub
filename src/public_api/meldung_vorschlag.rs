@@ -327,10 +327,9 @@ pub async fn einreichen(
         }
     };
     if neu {
-        // Nach dem Commit; ein Fehler beim Verteilen wirkt nicht auf die Antwort.
-        state
-            .live
-            .publiziere_einsatz(v.einsatz_id, crate::live::LiveEvent::Meldung);
+        // Nach dem Commit, gebündelt je Einsatz (LLH-2180); ein Fehler beim Verteilen wirkt nicht
+        // auf die Antwort.
+        state.live.publiziere_meldung_vorschlag(v.einsatz_id);
     }
     let antwort = ReportSuggestionResponse {
         id: v.id,
