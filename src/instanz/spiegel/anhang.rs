@@ -41,14 +41,15 @@ pub async fn merke_inhalte(
     einsatz_id: i64,
     inhalte: &[OffenerInhalt],
 ) -> Result<(), AppError> {
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     for i in inhalte {
         if let Some((t, b)) = schema
             .tabelle(&i.art)
             .and_then(|t| t.blob.as_deref().map(|b| (t, b)))
         {
             let lokal: Option<Option<Vec<u8>>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                "SELECT \"{b}\" FROM {} WHERE {}",
+                "SELECT {} FROM {} WHERE {}",
+                schema::angefuehrt(b),
                 t.name,
                 t.schluessel.gleich(t.name)
             )))
@@ -221,7 +222,7 @@ pub async fn liefere_teile(
     abrufe: &[AnhangAbruf],
     mut bytes: usize,
 ) -> Result<Vec<AnhangTeil>, AppError> {
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     let mut teile = Vec::new();
     for a in abrufe.iter().take(ANHAENGE_MAX) {
         // Base64 braucht vier Zeichen je drei Bytes.
@@ -267,7 +268,8 @@ pub async fn liefere_teile(
             continue;
         }
         let stueck: Option<Vec<u8>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT substr(\"{spalte}\", ?, ?) FROM {} WHERE {}",
+            "SELECT substr({}, ?, ?) FROM {} WHERE {}",
+            schema::angefuehrt(spalte),
             t.name,
             zeile_im_einsatz(t)
         )))
@@ -356,7 +358,8 @@ async fn pruefsumme_stimmt(
     let eigene_spalte = t.spalten.iter().any(|s| s.name == "sha256");
     let zeile: Option<(Option<Vec<u8>>, Option<String>)> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT \"{spalte}\", {} FROM {} WHERE {}",
+            "SELECT {}, {} FROM {} WHERE {}",
+            schema::angefuehrt(spalte),
             if eigene_spalte { "sha256" } else { "NULL" },
             t.name,
             zeile_im_einsatz(t)
@@ -411,7 +414,7 @@ pub async fn uebernehme_teile(
     kopplung_id: i64,
     teile: &[AnhangTeil],
 ) -> Result<Vec<i64>, AppError> {
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     let mut fertig = Vec::new();
     for t in teile.iter().take(ANHAENGE_MAX) {
         let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&t.daten) else {
@@ -532,8 +535,9 @@ pub async fn inhalt_einsetzen(
         .execute(&mut *conn)
         .await?;
     let geschrieben = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE {} SET \"{spalte}\" = ? WHERE {}",
+        "UPDATE {} SET {} = ? WHERE {}",
         tab.name,
+        schema::angefuehrt(spalte),
         tab.schluessel.gleich(tab.name)
     )))
     .bind(inhalt)
