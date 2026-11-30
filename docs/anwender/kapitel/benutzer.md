@@ -69,7 +69,11 @@ Hat eine Person ihr Passwort vergessen:
 
    ![Liste der Benutzer mit dem offenen Aktionsmenü bei Kim Beispiel: „Bearbeiten“, „Anmeldungen“ und, rot hinter einem Trenner, „Deaktivieren“](../bilder/benutzer/benutzerliste.png)
 
-2. Soll die Person wieder arbeiten, im selben Menü „Reaktivieren“ wählen.
+2. Ist die Person die letzte aktive Einsatzleitung eines laufenden Einsatzes, fragt die App
+   „… ist die letzte aktive Einsatzleitung“ und nennt die Einsätze. „Trotzdem deaktivieren“
+   deaktiviert; danach eine neue Einsatzleitung bestimmen (siehe
+   [Rechte im Einsatz](rechte-im-einsatz.md)).
+3. Soll die Person wieder arbeiten, im selben Menü „Reaktivieren“ wählen.
 
 ### Den zweiten Faktor zurücksetzen
 
@@ -114,7 +118,10 @@ sehen noch ändern.
 
 ### Deaktivieren
 
-„Deaktivieren“ fragt nicht nach und beendet sofort jede Anmeldung der Person. Das Konto bleibt
+„Deaktivieren“ fragt nur nach, wenn die Person die letzte aktive Einsatzleitung eines laufenden
+Einsatzes ist: ohne sie dürfte dort niemand mehr abschließen, Mitglieder aufnehmen oder Geräte
+koppeln, bis ein System-Admin eine neue Einsatzleitung bestimmt. Sonst wirkt es sofort und beendet
+jede Anmeldung der Person. Das Konto bleibt
 mit allen Einträgen erhalten; „Reaktivieren“ lässt Passwort und zweiten Faktor unverändert. Wie
 das bei einem verlorenen Gerät hilft, beschreibt [Gerät verloren](geraet-verloren.md).
 

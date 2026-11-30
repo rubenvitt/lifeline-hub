@@ -2,7 +2,7 @@
 titel: Rechte im Einsatz
 gruppen: [fuehrung, administration]
 reihenfolge: 40
-quellen: [src/einsatz/berechtigung.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
+quellen: [src/einsatz/berechtigung.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
 ---
 
 ## Überblick
@@ -42,6 +42,19 @@ Recht, den Zugriff des Einsatzes zu verwalten.
 Trägt die Person eine Führungsfunktion und bekommt die Rolle „Mitarbeit“ oder „Beobachter“, fragt
 die App vorher „Führungsfunktion beenden?“; „Rolle ändern“ bestätigt. Die Funktion endet, ihre
 Angabe bleibt als Bezeichnung stehen, etwa „S4“ oder „Fachberater: THW“.
+
+### Eine neue Einsatzleitung bestimmen
+
+Für System-Admins der Organisation des Einsatzes, wenn ein laufender Einsatz keine aktive
+Einsatzleitung mehr hat (etwa weil ihr Konto deaktiviert wurde):
+
+1. Im Reiter „Zugriff“ der Einstellungen steht „Dieser Einsatz hat keine aktive Einsatzleitung“.
+   Unter „Person wählen“ eine aktive Person der Organisation wählen.
+
+   ![Reiter „Zugriff“ ohne aktive Einsatzleitung: der Hinweis mit Auswahl und Knopf „Einsatzleitung bestimmen“, darunter Kim Leitung als Einsatzleitung mit „inaktiv“](../bilder/rechte-im-einsatz/einsatzleitung-bestimmen.png)
+
+2. „Einsatzleitung bestimmen“ wählen. Die Person ist danach Einsatzleitung, der Hinweis
+   verschwindet.
 
 ### Die Führungsstelle eines Mitglieds festlegen
 
@@ -102,8 +115,14 @@ Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat un
   „Mitglied aufnehmen“ und der Sprung „Zugriff verwalten“ fehlen ihnen. Am Spiegel nennt der Grund
   die führende Installation, auch der Einsatzleitung (siehe [Instanzkopplung](instanzkopplung.md)).
 
-Die letzte Einsatzleitung eines Einsatzes lässt sich nicht entfernen („Gesperrt: letzte
-Einsatzleitung“).
+Die letzte aktive Einsatzleitung eines Einsatzes lässt sich weder entfernen noch herabstufen
+(„Gesperrt: letzte Einsatzleitung“). Ein deaktiviertes Konto zählt dabei nicht; es steht in der
+Liste mit „inaktiv“ neben dem Namen.
+
+Fehlt einem laufenden Einsatz die aktive Einsatzleitung, bestimmt ein System-Admin der
+Organisation eine neue, aber nur dann und nur eine aktive Person der Organisation. Das
+Einsatztagebuch hält es fest („Einsatzleitung durch Administration bestimmt: …“), ebenso das
+Protokoll der Administration.
 
 Aufnehmen kann die Einsatzleitung jede aktive Person der Organisation des Einsatzes, auch ohne
 Rolle in der Administration. Die Auswahl „Benutzer …“ zeigt nur diese Personen, mit ihrem

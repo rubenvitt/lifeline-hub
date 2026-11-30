@@ -271,6 +271,12 @@ Führungspersonal eines laufenden Einsatzes ([Rechte im Einsatz](rechte-im-einsa
 Bedienung an gekoppelten Tablets und Laptops einer Unfallhilfsstelle beschreibt
 [UHS-Tablet und UHS-Laptop](geraet-uhs.md).
 
+Wer das Modul Personen nicht öffnen darf, sieht an der Unfallhilfsstelle keine Personen: in
+„Bewegungen“ steht in der Spalte „Person“ „—“, Notizen zu Bewegungen und die Person einer
+Reservierung fehlen. Patienten zuweisen, verlegen oder entlassen und einen Platz für eine Person
+reservieren gehen nur mit der Freigabe des Moduls Personen. Plätze, Status und Material bleiben
+sichtbar.
+
 ### Ohne Netz
 
 Die Unfallhilfsstellen bleiben ohne Netz lesbar, und Patienten lassen sich über „Patient
