@@ -339,6 +339,11 @@ fn backend() -> BTreeMap<&'static str, usize> {
             "ARCHIV_PASSPHRASE_MAX",
             lifeline_hub::routes::archiv_einspielen::PASSPHRASE_MAX,
         ),
+        // Bezeichnung eines Passkeys (LLH-2174).
+        (
+            "PASSKEY_LABEL_MAX",
+            lifeline_hub::routes::auth::PASSKEY_LABEL_MAX,
+        ),
     ])
 }
 

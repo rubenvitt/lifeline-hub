@@ -1477,8 +1477,9 @@ pub(crate) async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> 
 /// (LLH-2174); das Frontend öffnet daraufhin den Bestätigungsdialog.
 pub const GRUND_BESTAETIGUNG_NOETIG: &str = "bestaetigung_noetig";
 
-/// Längste Bezeichnung eines Passkeys in Zeichen.
-const PASSKEY_LABEL_MAX: usize = 80;
+/// Längste Bezeichnung eines Passkeys in Zeichen; Spiegel in `frontend/src/api/eingabegrenzen.ts`
+/// (`src/AGENTS.md`, „Eingabegrenzen“).
+pub const PASSKEY_LABEL_MAX: usize = 80;
 
 /// Body von `POST /api/auth/webauthn/register/start`; fehlt er, bleibt die Bezeichnung leer.
 #[derive(Debug, Default, Deserialize)]
