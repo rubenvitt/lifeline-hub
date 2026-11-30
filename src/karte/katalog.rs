@@ -6,6 +6,9 @@
 use crate::config::{
     default_offline_katalog, eintrag_ist_lieferbar, merge_offline_katalog, OfflineKatalogEintrag,
 };
+use ed25519_dalek::VerifyingKey;
+use karten_katalog::signatur::{einkompilierte_schluessel, huellen_url, SignierterKatalog};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -112,18 +115,72 @@ fn resolve_manifest_url(override_env: Option<String>) -> String {
     }
 }
 
-async fn hole_manifest(client: &reqwest::Client) -> Option<Vec<OfflineKatalogEintrag>> {
-    hole_manifest_von(client, &manifest_url()).await
+/// Schlüssel, denen der Katalog vertraut: einkompiliert plus `--offline-katalog-schluessel`.
+fn vertraute_schluessel() -> Vec<VerifyingKey> {
+    let mut v = einkompilierte_schluessel();
+    v.extend(
+        crate::karte::karte_config()
+            .offline_katalog_schluessel
+            .iter()
+            .copied(),
+    );
+    v
 }
 
-/// Holt und parst ein Manifest. Der Größen-Guard greift zweimal: vorab über `Content-Length`
-/// und beim Lesen, damit auch eine Antwort ohne Längenangabe (chunked) nie mehr als
-/// `MAX_MANIFEST_BYTES` in den Speicher bringt (LLH-1546: seit der echten Vorgabe-URL ruft
-/// jede Installation ohne Override das Manifest ab).
+async fn hole_manifest(client: &reqwest::Client) -> Option<Vec<OfflineKatalogEintrag>> {
+    hole_manifest_von(client, &manifest_url(), &vertraute_schluessel()).await
+}
+
+/// Übergang ohne Schlüssel nur einmal je Prozess melden, nicht bei jedem Abruf.
+static UEBERGANG_GEMELDET: AtomicBool = AtomicBool::new(false);
+
+/// Holt das Manifest (LLH-2203, ADR-0121).
+///
+/// - Vertraut der Hub mindestens einem Schlüssel, zählt nur die signierte Hülle neben `url`
+///   ([`huellen_url`]); fehlt sie oder ist die Signatur nicht von einem vertrauten Schlüssel, gibt
+///   es kein Manifest, und es bleibt beim letzten geprüften Stand. Auf das alte Manifest fällt der
+///   Hub dann nicht zurück, das kann jeder schreiben, der in den Bucket schreibt.
+/// - Ohne Schlüssel (Übergang, bis einer hinterlegt ist) gilt wie vor LLH-2203 das alte Manifest
+///   unter `url`, ungeprüft.
 async fn hole_manifest_von(
     client: &reqwest::Client,
     url: &str,
+    vertraut: &[VerifyingKey],
 ) -> Option<Vec<OfflineKatalogEintrag>> {
+    if vertraut.is_empty() {
+        if !UEBERGANG_GEMELDET.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                "Offline-Katalog: kein Schlüssel für das signierte Manifest hinterlegt, das \
+                 Manifest wird ungeprüft angenommen (Übergang, ADR-0121)"
+            );
+        }
+        return serde_json::from_slice(&lade_begrenzt(client, url).await?).ok();
+    }
+    let huelle_url = huellen_url(url)?;
+    let Some(body) = lade_begrenzt(client, &huelle_url).await else {
+        tracing::warn!(url = %huelle_url, "Offline-Katalog: signiertes Manifest nicht abrufbar");
+        return None;
+    };
+    let ergebnis = serde_json::from_slice::<SignierterKatalog>(&body)
+        .map_err(|e| e.to_string())
+        .and_then(|h| h.pruefe(vertraut).map_err(|e| e.to_string()));
+    match ergebnis {
+        Ok(eintraege) => Some(eintraege),
+        Err(grund) => {
+            tracing::warn!(
+                url = %huelle_url,
+                "Offline-Katalog: signiertes Manifest verworfen: {grund}"
+            );
+            None
+        }
+    }
+}
+
+/// Holt einen Körper bis [`MAX_MANIFEST_BYTES`]. Der Größen-Guard greift zweimal: vorab über
+/// `Content-Length` und beim Lesen, damit auch eine Antwort ohne Längenangabe (chunked) nie mehr
+/// als `MAX_MANIFEST_BYTES` in den Speicher bringt (LLH-1546: seit der echten Vorgabe-URL ruft
+/// jede Installation ohne Override das Manifest ab).
+async fn lade_begrenzt(client: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
     let mut resp = client.get(url).send().await.ok()?;
     if !resp.status().is_success() {
         return None;
@@ -141,7 +198,7 @@ async fn hole_manifest_von(
         }
         body.extend_from_slice(&stueck);
     }
-    serde_json::from_slice(&body).ok()
+    Some(body)
 }
 
 #[cfg(test)]
@@ -222,7 +279,7 @@ mod tests {
         teile.extend((0..32).map(|_| vec![b' '; 64 * 1024]));
         let url = streamender_server(teile).await;
         let client = reqwest::Client::new();
-        assert!(hole_manifest_von(&client, &url).await.is_none());
+        assert!(hole_manifest_von(&client, &url, &[]).await.is_none());
     }
 
     #[tokio::test]
@@ -231,7 +288,7 @@ mod tests {
         let url = streamender_server(vec![b"[".to_vec(), vec![b' '; 4096], b"]".to_vec()]).await;
         let client = reqwest::Client::new();
         assert_eq!(
-            hole_manifest_von(&client, &url).await.map(|v| v.len()),
+            hole_manifest_von(&client, &url, &[]).await.map(|v| v.len()),
             Some(0)
         );
     }
@@ -281,5 +338,101 @@ mod tests {
             dach.url, "https://mirror.example/dach.mbtiles",
             "Cache-Remote gemerged"
         );
+    }
+
+    /// Lokaler Server mit festen Antworten je Pfad; unbekannte Pfade antworten 404.
+    async fn server_mit(antworten: Vec<(&'static str, Vec<u8>)>) -> String {
+        use axum::{routing::get, Router};
+        let mut app = Router::new();
+        for (pfad, inhalt) in antworten {
+            app = app.route(pfad, get(move || async move { inhalt.clone() }));
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        format!("http://127.0.0.1:{}", addr.port())
+    }
+
+    fn manifest_text() -> String {
+        serde_json::to_string(&vec![OfflineKatalogEintrag {
+            name: "Bremen".into(),
+            url: "https://karten.example/bremen.20261101.shortbread.mbtiles".into(),
+            region: "DE-HB".into(),
+            groesse: 1,
+            lizenz: "ODbL".into(),
+            kachel_schema: "shortbread".into(),
+            quelle: "q".into(),
+            sha256: Some("a".repeat(64)),
+            gruppe: None,
+            adressindex: None,
+        }])
+        .unwrap()
+    }
+
+    fn signierer() -> karten_katalog::signatur::Signierer {
+        karten_katalog::signatur::Signierer::aus_bytes([5; 32])
+    }
+
+    /// LLH-2203: mit vertrautem Schlüssel gilt die signierte Hülle neben dem Manifest.
+    #[tokio::test]
+    async fn signiertes_manifest_wird_mit_schluessel_angenommen() {
+        let s = signierer();
+        let huelle = serde_json::to_vec(&s.signiere(manifest_text())).unwrap();
+        let basis = server_mit(vec![("/m.signiert.json", huelle)]).await;
+        let client = reqwest::Client::new();
+        let e = hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.oeffentlich()])
+            .await
+            .expect("geprüftes Manifest");
+        assert_eq!(e[0].name, "Bremen");
+    }
+
+    /// Mit Schlüssel zählt das alte, unsignierte Manifest nicht, auch wenn es daliegt.
+    #[tokio::test]
+    async fn mit_schluessel_ohne_huelle_kein_manifest() {
+        let basis = server_mit(vec![("/m.json", manifest_text().into_bytes())]).await;
+        let client = reqwest::Client::new();
+        let url = format!("{basis}/m.json");
+        assert!(
+            hole_manifest_von(&client, &url, &[signierer().oeffentlich()])
+                .await
+                .is_none()
+        );
+        // Ohne Schlüssel (Übergang) wird dasselbe Manifest angenommen.
+        assert_eq!(
+            hole_manifest_von(&client, &url, &[]).await.map(|v| v.len()),
+            Some(1)
+        );
+    }
+
+    /// Eine Hülle mit geänderter Prüfsumme oder fremdem Schlüssel wird verworfen, und das alte
+    /// Manifest daneben springt nicht ein.
+    #[tokio::test]
+    async fn manipulierte_huelle_wird_verworfen() {
+        let s = signierer();
+        let mut geaendert = s.signiere(manifest_text());
+        geaendert.manifest = geaendert.manifest.replace(&"a".repeat(64), &"b".repeat(64));
+        let fremd =
+            karten_katalog::signatur::Signierer::aus_bytes([6; 32]).signiere(manifest_text());
+        let client = reqwest::Client::new();
+        for huelle in [geaendert, fremd] {
+            let basis = server_mit(vec![
+                ("/m.signiert.json", serde_json::to_vec(&huelle).unwrap()),
+                ("/m.json", manifest_text().into_bytes()),
+            ])
+            .await;
+            assert!(
+                hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.oeffentlich()])
+                    .await
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn ohne_konfiguration_gelten_die_einkompilierten_schluessel() {
+        // Ohne init_karte_config (Testprozess) bleiben nur die einkompilierten.
+        assert_eq!(vertraute_schluessel(), einkompilierte_schluessel());
     }
 }

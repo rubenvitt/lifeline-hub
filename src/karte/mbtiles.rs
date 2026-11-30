@@ -11,15 +11,25 @@ use tokio::sync::OnceCell;
 /// OS-Thread; bei mehreren Regionen zählt das je Datei (LFH-934).
 const VERBINDUNGEN_JE_DATEI: u32 = 2;
 
-/// Öffnet eine `.mbtiles`-Datei als read-only-Pool (immutable: keine Sperren, kein WAL-Write).
-/// `.filename(pfad)` statt einer `sqlite://`-URI, sonst müssten Sonderzeichen im Pfad escaped
-/// werden.
-pub async fn oeffne_readonly(pfad: &Path) -> Result<sqlx::SqlitePool, sqlx::Error> {
-    use sqlx::sqlite::SqliteConnectOptions;
-    let opts = SqliteConnectOptions::new()
+/// Verbindungsoptionen für eine heruntergeladene SQLite-Datei (MBTiles, Adressindex): schreibgeschützt
+/// und `immutable` (keine Sperren, kein WAL-Write), dazu gehärtet wie das Archiv (LLH-2203,
+/// LLH-2186): `trusted_schema = OFF` (Views und Trigger der Datei rufen keine Funktionen mit
+/// Nebenwirkung) und `cell_size_check = ON` (eine beschädigte Seite ist ein Fehler, kein Lesen
+/// daneben). Den Inhalt bestimmt, wer das Manifest schreibt; Pin und Signatur schützen ihn,
+/// das hier ist die zweite Linie. `.filename(pfad)` statt einer `sqlite://`-URI, sonst müssten
+/// Sonderzeichen im Pfad escaped werden.
+pub fn optionen_fremde_datei(pfad: &Path) -> sqlx::sqlite::SqliteConnectOptions {
+    sqlx::sqlite::SqliteConnectOptions::new()
         .filename(pfad)
         .read_only(true)
-        .immutable(true);
+        .immutable(true)
+        .pragma("trusted_schema", "OFF")
+        .pragma("cell_size_check", "ON")
+}
+
+/// Öffnet eine `.mbtiles`-Datei als read-only-Pool, gehärtet ([`optionen_fremde_datei`]).
+pub async fn oeffne_readonly(pfad: &Path) -> Result<sqlx::SqlitePool, sqlx::Error> {
+    let opts = optionen_fremde_datei(pfad);
     sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(VERBINDUNGEN_JE_DATEI)
         .connect_with(opts)
@@ -195,6 +205,25 @@ mod tests {
             .await
             .unwrap();
         pool
+    }
+
+    /// LLH-2203: eine heruntergeladene Karte wird gehärtet geöffnet und bleibt lesbar.
+    #[tokio::test]
+    async fn karte_wird_gehaertet_geoeffnet() {
+        let dir = tempfile::tempdir().unwrap();
+        let pfad = dir.path().join("k.mbtiles");
+        schreibe_datei_fixture(&pfad, &[1, 2]).await;
+        let pool = oeffne_readonly(&pfad).await.unwrap();
+        let trusted: i64 = sqlx::query_scalar("PRAGMA trusted_schema")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let zellen: i64 = sqlx::query_scalar("PRAGMA cell_size_check")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!((trusted, zellen), (0, 1));
+        assert_eq!(lies_tile(&pool, 1, 0, 0).await.unwrap(), Some(vec![1, 2]));
     }
 
     #[tokio::test]

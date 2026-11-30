@@ -2,12 +2,13 @@ pub mod make_runner;
 pub mod validate;
 use crate::jobs::{JobStatus, Registry};
 use crate::manifest::{
-    adressindex_key, baue_manifest, datei_key, published_aus_eintrag, PublishedVersion,
+    adressindex_key, datei_key, published_aus_eintrag, veroeffentliche, PublishedVersion,
 };
 use crate::regions::Region;
 use crate::storage::Storage;
 use async_trait::async_trait;
 use chrono::NaiveDate;
+use karten_katalog::signatur::{Signierer, SignierterKatalog, HUELLE_DATEI, MANIFEST_DATEI};
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -155,6 +156,7 @@ pub(crate) fn beilage(datei: &Path, endung: &str) -> PathBuf {
 /// Fährt einen kompletten Build-Job: Status-FSM Building→Publishing→Done/Failed. Der geteilte
 /// `bestand` (alle publizierten Regionen) wird erst NACH erfolgreichem Manifest-Upload
 /// aktualisiert — bei jedem Fehlerzweig bleibt der Vorbestand unangetastet (atomarer Publish).
+/// Mit `signierer` liegt neben dem Manifest die signierte Hülle (LLH-2203).
 pub async fn fahre_build(
     reg: &Region,
     job_id: u64,
@@ -162,6 +164,7 @@ pub async fn fahre_build(
     runner: Arc<dyn BuildRunner>,
     storage: Arc<dyn Storage>,
     bestand: Arc<Mutex<Vec<PublishedVersion>>>,
+    signierer: Option<Arc<Signierer>>,
 ) {
     registry.set_status(job_id, JobStatus::Building);
     let heute = chrono::Utc::now().date_naive();
@@ -175,19 +178,12 @@ pub async fn fahre_build(
     match gebaut {
         Ok(neu) => {
             registry.set_status(job_id, JobStatus::Publishing);
-            match serde_json::to_vec(&baue_manifest(&neu)) {
-                Ok(js) => match storage.put_bytes("offline-katalog-manifest.json", js).await {
-                    Ok(()) => {
-                        *bestand.lock().unwrap() = neu;
-                        registry.set_status(job_id, JobStatus::Done);
-                    }
-                    Err(e) => registry
-                        .set_status(job_id, JobStatus::Failed(format!("Manifest-Upload: {e}"))),
-                },
-                Err(e) => registry.set_status(
-                    job_id,
-                    JobStatus::Failed(format!("Manifest-Serialisierung: {e}")),
-                ),
+            match veroeffentliche(storage.as_ref(), &neu, signierer.as_deref()).await {
+                Ok(()) => {
+                    *bestand.lock().unwrap() = neu;
+                    registry.set_status(job_id, JobStatus::Done);
+                }
+                Err(e) => registry.set_status(job_id, JobStatus::Failed(format!("{e:#}"))),
             }
         }
         Err(e) => registry.set_status(job_id, JobStatus::Failed(e.to_string())),
@@ -200,8 +196,49 @@ pub async fn fahre_build(
 /// oder ein korruptes Manifest wird propagiert statt still als "kein Manifest" behandelt zu
 /// werden, sonst würde ein transienter Lesefehler den nächsten Build dazu bringen, alle
 /// anderen Regionen aus dem publizierten Manifest zu werfen.
-pub async fn seed_bestand(storage: &dyn Storage) -> anyhow::Result<Vec<PublishedVersion>> {
-    let js = match storage.get_bytes("offline-katalog-manifest.json").await {
+///
+/// Mit `signierer` (LLH-2203, ADR-0121) gilt die signierte Hülle: ihr Bestand, geprüft gegen den
+/// eigenen Schlüssel. Sonst signierte der nächste Bau, was ein Schreiber des Buckets ins alte
+/// Manifest gelegt hat. Eine Hülle mit anderem Schlüssel oder falscher Signatur bricht den Start
+/// ab (Schlüsselwechsel: Hülle im Bucket löschen, Runbook). Fehlt die Hülle, ist das der erste
+/// Start mit Schlüssel: der Bestand kommt einmalig aus dem alten Manifest, und die Hülle wird
+/// sofort geschrieben.
+pub async fn seed_bestand(
+    storage: &dyn Storage,
+    signierer: Option<&Signierer>,
+) -> anyhow::Result<Vec<PublishedVersion>> {
+    let Some(s) = signierer else {
+        return seed_aus_altem_manifest(storage).await;
+    };
+    match storage.get_bytes(HUELLE_DATEI).await {
+        Ok(Some(js)) => {
+            let huelle: SignierterKatalog = serde_json::from_slice(&js)
+                .map_err(|e| anyhow::anyhow!("Signierte Hülle nicht lesbar: {e}"))?;
+            let eintraege = huelle.pruefe(&[s.oeffentlich()]).map_err(|e| {
+                anyhow::anyhow!(
+                    "Signierte Hülle {HUELLE_DATEI} nicht mit dem eigenen Schlüssel geprüft ({e}). \
+                     Nach einem Schlüsselwechsel die Hülle im Bucket löschen."
+                )
+            })?;
+            Ok(eintraege.iter().filter_map(published_aus_eintrag).collect())
+        }
+        Ok(None) => {
+            let bestand = seed_aus_altem_manifest(storage).await?;
+            if !bestand.is_empty() {
+                veroeffentliche(storage, &bestand, Some(s)).await?;
+                tracing::info!(
+                    regionen = bestand.len(),
+                    "Signierte Hülle erstmals aus dem bestehenden Manifest geschrieben"
+                );
+            }
+            Ok(bestand)
+        }
+        Err(e) => Err(e.context("Lesefehler der signierten Hülle beim Seed des Bestands")),
+    }
+}
+
+async fn seed_aus_altem_manifest(storage: &dyn Storage) -> anyhow::Result<Vec<PublishedVersion>> {
+    let js = match storage.get_bytes(MANIFEST_DATEI).await {
         Ok(Some(js)) => js,
         Ok(None) => return Ok(vec![]),
         Err(e) => return Err(e.context("Manifest-Lesefehler beim Seed des Bestands")),
@@ -449,6 +486,7 @@ mod fahrt_tests {
                 Arc::new(OkRunner(f.path().into())),
                 s.clone(),
                 bestand.clone(),
+                None,
             )
             .await;
             assert!(matches!(
@@ -464,7 +502,112 @@ mod fahrt_tests {
         assert!(m.iter().any(|e| e.name == "Deutschland (Shortbread)"));
         assert!(m.iter().any(|e| e.name == "Bayern"));
         // seed_bestand liest das Manifest zurück (2 Einträge)
-        assert_eq!(seed_bestand(s.as_ref()).await.unwrap().len(), 2);
+        assert_eq!(seed_bestand(s.as_ref(), None).await.unwrap().len(), 2);
+        // Ohne Schlüssel keine Hülle.
+        assert!(s.inhalt(HUELLE_DATEI).is_none());
+    }
+
+    fn signierer() -> Arc<Signierer> {
+        Arc::new(Signierer::aus_bytes([9; 32]))
+    }
+
+    /// LLH-2203: mit Schlüssel schreibt ein Bau die Hülle neben das alte Manifest, und beide
+    /// tragen denselben Stand.
+    #[tokio::test]
+    async fn fahrt_mit_schluessel_schreibt_signierte_huelle() {
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        f.write_all(&[7; 5]).unwrap();
+        let s = Arc::new(FakeStorage::neu("https://cdn.example/maps"));
+        let bestand = Arc::new(Mutex::new(Vec::<PublishedVersion>::new()));
+        let sig = signierer();
+        let r = Registry::neu(4);
+        let id = r.enqueue("bayern").unwrap();
+        fahre_build(
+            regions::finde("bayern").unwrap(),
+            id,
+            &r,
+            Arc::new(OkRunner(f.path().into())),
+            s.clone(),
+            bestand.clone(),
+            Some(sig.clone()),
+        )
+        .await;
+        assert!(matches!(r.get(id).unwrap().status, JobStatus::Done));
+        let huelle: SignierterKatalog =
+            serde_json::from_slice(&s.inhalt(HUELLE_DATEI).unwrap()).unwrap();
+        let geprueft = huelle.pruefe(&[sig.oeffentlich()]).unwrap();
+        assert_eq!(geprueft.len(), 1);
+        assert_eq!(
+            huelle.manifest.as_bytes(),
+            s.inhalt(MANIFEST_DATEI).unwrap().as_slice(),
+            "Hülle und altes Manifest tragen dieselben Bytes"
+        );
+        // Der nächste Start liest den Bestand aus der Hülle.
+        assert_eq!(seed_bestand(s.as_ref(), Some(&sig)).await.unwrap().len(), 1);
+    }
+
+    fn version(slug: &str, sha: char) -> PublishedVersion {
+        PublishedVersion {
+            slug: slug.into(),
+            url: format!("https://cdn.example/maps/{slug}.20260101.shortbread.mbtiles"),
+            groesse: 3,
+            sha256: sha.to_string().repeat(64),
+            adressindex: None,
+        }
+    }
+
+    /// Erster Start mit Schlüssel: Bestand aus dem alten Manifest, Hülle sofort geschrieben.
+    #[tokio::test]
+    async fn erster_start_mit_schluessel_schreibt_die_huelle() {
+        let s = FakeStorage::neu("https://cdn.example/maps");
+        veroeffentliche(&s, &[version("germany", 'd')], None)
+            .await
+            .unwrap();
+        let sig = signierer();
+        assert_eq!(seed_bestand(&s, Some(&sig)).await.unwrap().len(), 1);
+        let huelle: SignierterKatalog =
+            serde_json::from_slice(&s.inhalt(HUELLE_DATEI).unwrap()).unwrap();
+        assert_eq!(huelle.pruefe(&[sig.oeffentlich()]).unwrap().len(), 1);
+    }
+
+    /// Liegt eine Hülle vor, zählt ein danach verändertes altes Manifest nicht: der Bestand kommt
+    /// aus der Hülle, der nächste Bau signiert die fremde Region also nicht mit.
+    #[tokio::test]
+    async fn seed_mit_schluessel_ignoriert_ein_veraendertes_altes_manifest() {
+        let s = FakeStorage::neu("https://cdn.example/maps");
+        let sig = signierer();
+        veroeffentliche(&s, &[version("germany", 'd')], Some(&sig))
+            .await
+            .unwrap();
+        // Ein Schreiber des Buckets ändert das alte Manifest.
+        let boese = serde_json::to_vec(&crate::manifest::baue_manifest(&[
+            version("germany", 'e'),
+            version("bayern", 'f'),
+        ]))
+        .unwrap();
+        s.put_bytes(MANIFEST_DATEI, boese).await.unwrap();
+        let bestand = seed_bestand(&s, Some(&sig)).await.unwrap();
+        assert_eq!(bestand.len(), 1);
+        assert_eq!(bestand[0].sha256, "d".repeat(64));
+    }
+
+    /// Eine Hülle mit fremdem Schlüssel hält den Start an, statt still aufs alte Manifest
+    /// zurückzufallen.
+    #[tokio::test]
+    async fn seed_mit_fremder_huelle_scheitert() {
+        let s = FakeStorage::neu("https://cdn.example/maps");
+        let fremd = Signierer::aus_bytes([1; 32]);
+        veroeffentliche(&s, &[version("germany", 'd')], Some(&fremd))
+            .await
+            .unwrap();
+        let fehler = seed_bestand(&s, Some(&signierer()))
+            .await
+            .err()
+            .expect("Start scheitert");
+        assert!(
+            format!("{fehler:#}").contains("Schlüsselwechsel"),
+            "{fehler:#}"
+        );
     }
 
     /// Bau, der nie fertig wird (hängender Download, hängender Docker-Daemon).
@@ -500,6 +643,7 @@ mod fahrt_tests {
                 runner.clone(),
                 s.clone(),
                 bestand.clone(),
+                None,
             ),
         )
         .await
@@ -524,7 +668,13 @@ mod fahrt_tests {
         // Erststart: Storage kennt "offline-katalog-manifest.json" nicht (Ok(None)) — das ist
         // ein legitimer Zustand, kein Fehler, also Ok(vec![]) statt Err.
         let s = FakeStorage::neu("https://cdn.example/maps");
-        assert!(seed_bestand(&s).await.unwrap().is_empty());
+        assert!(seed_bestand(&s, None).await.unwrap().is_empty());
+        // Auch mit Schlüssel: ohne Manifest keine Hülle.
+        assert!(seed_bestand(&s, Some(&signierer()))
+            .await
+            .unwrap()
+            .is_empty());
+        assert!(s.inhalt(HUELLE_DATEI).is_none());
     }
 
     #[tokio::test]
@@ -536,6 +686,6 @@ mod fahrt_tests {
         s.put_bytes("offline-katalog-manifest.json", b"{ not json".to_vec())
             .await
             .unwrap();
-        assert!(seed_bestand(&s).await.is_err());
+        assert!(seed_bestand(&s, None).await.is_err());
     }
 }
