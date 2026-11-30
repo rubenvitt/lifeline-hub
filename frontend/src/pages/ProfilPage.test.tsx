@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beendeHuelle, starteMacHuelle } from '../test/huelle';
 import { server } from '../test/server';
+import { useLocation } from 'react-router';
 import { renderMitProviders } from '../test/utils';
 import ProfilPage from './ProfilPage';
 
@@ -55,7 +56,19 @@ function setup(
     // Eigene Passkeys (LLH-2174): ohne Angabe keine.
     http.get('/api/auth/passkeys', () => HttpResponse.json(passkeys)),
   );
-  return renderMitProviders(<ProfilPage />, { route });
+  return renderMitProviders(
+    <>
+      <ProfilPage />
+      <Adresse />
+    </>,
+    { route },
+  );
+}
+
+/** Die aktuelle Adresse der Seite, für die Prüfung, dass Anlass-Parameter geräumt werden. */
+function Adresse() {
+  const ort = useLocation();
+  return <output data-testid="adresse">{`${ort.pathname}${ort.search}`}</output>;
 }
 
 /** Startet die TOTP-Einrichtung über den Passwortschritt (LFH-1013): Knopf, aktuelles Passwort,
@@ -312,6 +325,28 @@ describe('ProfilPage — Passkey hinzufügen und entfernen (LFH-275, LLH-2174)',
       const dialog = await screen.findByRole('dialog');
       expect(await within(dialog).findByLabelText('Bezeichnung')).toBeInTheDocument();
       expect(within(dialog).getByRole('button', { name: 'Passkey anlegen' })).toBeInTheDocument();
+      // Die Adresse ist geräumt: ein Neuladen öffnet den Dialog nicht noch einmal.
+      await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/profil$/));
+    });
+
+    it('nennt im SSO-Knopf den Anmeldedienst aus der Provider-Liste', async () => {
+      setzeSecureContext(true);
+      setup(
+        false,
+        [
+          ...webauthnProvider,
+          { id: 'oidc', typ: 'oidc', anzeigename: 'DRK-Login', aktiviert: true },
+        ],
+        true,
+        { route: '/profil?passkey=neu&bestaetigung=fehlgeschlagen' },
+      );
+      server.use(bestaetigungsStand(false, ['sso']));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByRole('button', { name: 'Bei DRK-Login neu anmelden' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/profil$/));
     });
 
     it('öffnet mit bestaetigung=fehlgeschlagen den ersten Schritt samt Fehler', async () => {

@@ -130,6 +130,8 @@ export default function ProfilPage() {
   }, []);
 
   const webauthnAktiv = provider.some((p) => p.typ === 'webauthn' && p.aktiviert);
+  // Der SSO-Weg der Bestätigung nennt den Anmeldedienst wie die Anmeldeseite (LLH-2174).
+  const ssoAnbieter = provider.find((p) => p.typ === 'oidc' && p.aktiviert)?.anzeigename;
   // Ohne Passwort-Anmeldung kein Passwortwechsel (LFH-471); der Server lehnt ihn dann ohnehin mit
   // 403 ab. Anders als die LoginPage kein Rückfall auf „aktiv" bei leerer Liste: dort sperrte er
   // sonst jeden aus, hier bliebe nur ein Knopf, der nicht wirken kann.
@@ -287,6 +289,7 @@ export default function ProfilPage() {
                       onSchliessen={() => setPasskeyDialogOffen(false)}
                       startSchritt={passkeyStart?.schritt}
                       startFehler={passkeyStart?.fehler}
+                      ssoAnbieter={ssoAnbieter}
                     />
                   </>
                 )}
