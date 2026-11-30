@@ -135,7 +135,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(within(dialog).getByRole('checkbox')).toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0]).toEqual({ pfad: 'bestaetigen/2', body: { is_tracker: true } });
+    expect(aufrufe[0]).toEqual({
+      pfad: 'bestaetigen/2',
+      body: { is_tracker: true, expected_target: { kind: 'vehicle', id: 7 } },
+    });
   });
 
   it('nennt den Halter bei belegtem Ziel und ersetzt auf Wunsch', async () => {
@@ -160,7 +163,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ersetzen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
-    expect(aufrufe[1].body).toEqual({ is_tracker: true, replace: true });
+    expect(aufrufe[1].body).toEqual({
+      is_tracker: true,
+      replace: true,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('ordnet eine Person zu und schlägt sie nach dem Namen vor', async () => {
@@ -175,7 +182,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(await within(dialog).findByTitle('Kraft 2')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: true, person_id: 32 });
+    expect(aufrufe[0].body).toEqual({
+      is_tracker: true,
+      person_id: 32,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('blendet die Personenzuordnung aus, wenn die Organisation keine Personenortung erlaubt', async () => {
@@ -200,7 +211,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(within(dialog).queryByText('Person')).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: true });
+    expect(aufrufe[0].body).toEqual({
+      is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('nennt den Grund, wenn der Server die Person ohne Wunsch der Kraft ablehnt', async () => {
@@ -304,6 +318,46 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(aufrufe[0].body).toEqual({
       target: { kind: 'unit', id: 4 },
       is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
+  });
+
+  it('zeigt nach einem Zieltausch des Helfers den neuen Stand und bestätigt ihn erst danach', async () => {
+    // Der Helfer wechselt auf das Fahrzeug 8, während der Dialog offen ist (LLH-2194).
+    const neu = helfer(2, 'unbestaetigt', {
+      target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+    });
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt')],
+      bestaetigen: (body) => {
+        const gesehen = body.expected_target as { id: number } | undefined;
+        if (gesehen?.id === 8) return undefined;
+        aufbau.helpers = [neu];
+        return HttpResponse.json(
+          { error: 'Der Helfer hat sein Ziel inzwischen geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Kraft 2 hat das Ziel geändert: jetzt Fahrzeug Rotkreuz 1/83-2 (vorher Fahrzeug Rotkreuz 1/83-1). Bitte prüfen und erneut bestätigen.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTitle('Fahrzeug Rotkreuz 1/83-2')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(2));
+    expect(aufrufe[1].body).toEqual({
+      is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 8 },
     });
   });
 

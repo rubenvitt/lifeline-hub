@@ -38,6 +38,7 @@ import {
   createHelferEinladung,
   extendHelfer,
   GRUND_PERSON_NOT_REQUESTED,
+  GRUND_TARGET_CHANGED,
   GRUND_TRACKER_TAKEN,
   loadHelfer,
   rejectHelfer,
@@ -110,6 +111,17 @@ function istTrackerTaken(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TRACKER_TAKEN;
 }
 
+/** Der Helfer hat sein Ziel geändert, seit der Dialog offen ist; `vorher` ist das gezeigte Ziel. */
+interface ZielGeaendert {
+  helferId: number;
+  vorher: HelferZiel | null;
+}
+
+/** 409 `target_changed`: das gespeicherte Ziel ist nicht mehr das gezeigte (LLH-2194). */
+function istZielGeaendert(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TARGET_CHANGED;
+}
+
 function istPersonNichtGewuenscht(e: unknown): boolean {
   return e instanceof ApiError && e.status === 422 && e.grund === GRUND_PERSON_NOT_REQUESTED;
 }
@@ -156,6 +168,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const [neueEinladung, setNeueEinladung] = useState<HelferEinladungAnzeige | null>(null);
   const [bestaetigenFuer, setBestaetigenFuer] = useState<HelferAnzeige | null>(null);
   const [belegt, setBelegt] = useState<Belegt | null>(null);
+  const [zielGeaendert, setZielGeaendert] = useState<ZielGeaendert | null>(null);
   const [entfernenFuer, setEntfernenFuer] = useState<HelferAnzeige | null>(null);
   const [verlaengernFuer, setVerlaengernFuer] = useState<HelferAnzeige | null>(null);
   const [alleAbmelden, setAlleAbmelden] = useState(false);
@@ -283,6 +296,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const oeffneBestaetigen = (h: HelferAnzeige) => {
     bestaetigen.reset();
     setBelegt(null);
+    setZielGeaendert(null);
     setBestaetigenFuer(h);
   };
 
@@ -451,7 +465,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
     : undefined;
   const personNichtGewuenscht = istPersonNichtGewuenscht(bestaetigen.error);
   const bestaetigenFehler =
-    istTrackerTaken(bestaetigen.error) || personNichtGewuenscht ? null : bestaetigen.error;
+    istTrackerTaken(bestaetigen.error) ||
+    istZielGeaendert(bestaetigen.error) ||
+    personNichtGewuenscht
+      ? null
+      : bestaetigen.error;
 
   const sendeBestaetigung = async (
     h: HelferAnzeige,
@@ -463,6 +481,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       ...(ziel && !gleichesZiel(ziel, h.target)
         ? { target: { kind: ziel.kind, id: ziel.id } }
         : {}),
+      // Bindet die Bestätigung an das Ziel, das der Dialog zeigt (LLH-2194): hat der Helfer es
+      // seither geändert, lehnt der Server mit 409 `target_changed` ab.
+      ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
       is_tracker: aktion === 'nur-person' ? false : w.is_tracker,
       ...(personFeld && w.person_id != null ? { person_id: w.person_id } : {}),
       ...(aktion === 'ersetzen' ? { replace: true } : {}),
@@ -477,6 +498,15 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
           findTracker(liste, h.target, h.id)?.display_name ??
           'anderer Helfer';
         setBelegt({ helferId: h.id, halterName: name });
+      }
+      if (istZielGeaendert(e)) {
+        // Neuen Stand zeigen; bestätigt wird erst, wenn die Leitung ihn gesehen hat.
+        const frisch = (await helferQ.refetch()).data?.helpers.find((x) => x.id === h.id);
+        if (frisch) {
+          setBestaetigenFuer(frisch);
+          bestaetigenForm.setFieldsValue({ ziel: zielSchluessel(frisch.target) });
+        }
+        setZielGeaendert({ helferId: h.id, vorher: h.target ?? null });
       }
       throw e;
     }
@@ -698,11 +728,13 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         onFertig={() => {
           setBestaetigenFuer(null);
           setBelegt(null);
+          setZielGeaendert(null);
         }}
         onAbbrechen={() => {
           bestaetigen.reset();
           setBestaetigenFuer(null);
           setBelegt(null);
+          setZielGeaendert(null);
         }}
       >
         {bestaetigenFuer && (
@@ -755,6 +787,14 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
               ) : (
                 <Textstufe ton="gedaempft">Kräfte werden geladen …</Textstufe>
               ))}
+            {zielGeaendert && zielGeaendert.helferId === bestaetigenFuer.id && (
+              <Alert
+                type="warning"
+                showIcon
+                data-lfh="helfer-ziel-geaendert"
+                title={`${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`}
+              />
+            )}
             {personNichtGewuenscht && (
               <Alert
                 type="error"
