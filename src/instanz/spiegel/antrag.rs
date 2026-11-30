@@ -1008,6 +1008,9 @@ pub async fn quittungen_uebernehmen(
 
 // ── Beim Führer ──────────────────────────────────────────────────────────────────────────────
 
+/// Grund einer Ablehnung, wenn das Konto am Führer kein Mitglied des Einsatzes ist (LLH-2183).
+pub const NICHT_MITGLIED: &str = "Konto ist am Führer nicht Mitglied des Einsatzes.";
+
 fn abgelehnt(id: i64, grund: &str) -> AntragQuittung {
     AntragQuittung {
         id,
@@ -1145,7 +1148,13 @@ async fn ausfuehren_innen(
         return Ok(Some(abgelehnt(a.id, "Führung liegt nicht hier.")));
     };
     let mut conn = pool.acquire().await?;
-    let konto = match a.konto.gegen_id {
+    // Die Kennung beim Führer zählt nur von der meldenden Seite einer Standardkopplung: nur sie
+    // kennt sie ehrlich über die Herkunft der Stammdaten (LLH-2183, INST-09).
+    let gegen_id = a
+        .konto
+        .gegen_id
+        .filter(|_| super::abgleich::is_gegenueber_meldend(kopplung));
+    let konto = match gegen_id {
         Some(g) => Some(g),
         None if meldend => {
             abbildung::stammdaten_lokal(
@@ -1182,6 +1191,19 @@ async fn ausfuehren_innen(
     let Some(konto) = konto else {
         return Ok(Some(abgelehnt(a.id, "Konto am Führer unbekannt.")));
     };
+    // Zweite Schranke vor dem Router: ein Antrag wirkt nur als Mitglied des Einsatzes, auch wenn
+    // eine künftige beantragbare Route die Einsatzrolle nicht verlangte (LLH-2183).
+    let mitglied: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft \
+         WHERE einsatz_id = ? AND benutzer_id = ?)",
+    )
+    .bind(einsatz_id)
+    .bind(konto)
+    .fetch_one(&mut *conn)
+    .await?;
+    if !mitglied {
+        return Ok(Some(abgelehnt(a.id, NICHT_MITGLIED)));
+    }
     let mut daten = a.daten.clone();
     // Direktkopplung (LLH-1497): Stammdaten kommen mit den Kennungen des Antragstellers, allein
     // die Ursprungskennung zählt.

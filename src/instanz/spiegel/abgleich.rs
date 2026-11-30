@@ -250,6 +250,14 @@ pub fn uebersetzt(kopplung: &KopplungZeile) -> bool {
         && kopplung.art() == crate::instanz::InstanzKopplungArt::Standard
 }
 
+/// Das Gegenstück zu [`uebersetzt`] aus Sicht der erreichten Seite: Das Gegenüber ist die meldende
+/// Seite einer Standardkopplung und kennt unsere Kennungen über die Herkunft der Stammdaten. Nur
+/// dann zählt eine Kennung, die es für uns nennt (`KontoAngabe::gegen_id`, LLH-2183).
+pub fn is_gegenueber_meldend(kopplung: &KopplungZeile) -> bool {
+    kopplung.richtung() == Some(InstanzKopplungRichtung::WirdGemeldet)
+        && kopplung.art() == crate::instanz::InstanzKopplungArt::Standard
+}
+
 /// Übernimmt die Lieferungen eines Pakets; liefert die neuen Stände und was sich geändert hat.
 async fn uebernehme_alle(
     conn: &mut SqliteConnection,
