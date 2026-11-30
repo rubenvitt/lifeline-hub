@@ -16,6 +16,7 @@ pub mod bruchstelle;
 pub mod fuehrung;
 pub mod hinweis;
 pub mod katalog;
+pub mod kontingent;
 pub mod lebensende;
 pub mod liefern;
 pub mod nachtrag;
