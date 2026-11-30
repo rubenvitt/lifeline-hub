@@ -2656,7 +2656,11 @@ async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
     )
     .await;
     exec(&f, &format!("DELETE FROM sprechgruppe WHERE id = {alt}")).await;
-    exec(&f, "INSERT INTO organisation (id, name) VALUES (2, 'Andere')").await;
+    exec(
+        &f,
+        "INSERT INTO organisation (id, name) VALUES (2, 'Andere')",
+    )
+    .await;
     let neu: i64 = eine(
         &f,
         "INSERT INTO sprechgruppe (org_id, bezeichnung, betriebsart) \
@@ -2691,4 +2695,82 @@ async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
         .find(|z| z.art == "sprechgruppe" && z.schluessel == alt.to_string())
         .expect("die Löschung der Sprechgruppe ist dabei");
     assert!(z.geloescht && z.daten.is_none(), "{z:?}");
+}
+
+/// LLH-2179 (Review): Liefert der alte Führer, jetzt Spiegel, Stücke an den neuen (E7) und stimmt
+/// die Spalte `sha256` eines Altbestands nicht, korrigiert er sie nicht: Am Spiegel bräche der
+/// Schutz-Trigger das Schreiben und mit ihm den ganzen Abgleich ab. Das Stück geht nicht hinaus.
+#[tokio::test]
+async fn am_spiegel_bleibt_eine_falsche_pruefsumme_ohne_korrektur_und_ohne_abbruch() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let e: i64 = eine(
+        &f,
+        "INSERT INTO einsatz (org_id, bezeichnung, kennung) VALUES (1, 'Spiegel', 'hub/7') \
+         RETURNING id",
+    )
+    .await;
+    let id = anhang_in(&f, e, erika, b"Foto vom Hub").await;
+    let falsch = sha_hex(b"Altbestand");
+    exec(
+        &f,
+        &format!("UPDATE anhang SET sha256 = '{falsch}' WHERE id = {id}"),
+    )
+    .await;
+    crate::einsatz::spiegel_filter::als_spiegel_markieren(&f, e).await;
+    exec(
+        &f,
+        &format!("UPDATE einsatz_spiegel SET kopplung_org_id = 1 WHERE einsatz_id = {e}"),
+    )
+    .await;
+    assert!(
+        teile(&f, "hub/7", "anhang", id, &falsch, 0)
+            .await
+            .is_empty(),
+        "kein Stück zur falschen Prüfsumme"
+    );
+    let spalte: String = eine(&f, &format!("SELECT sha256 FROM anhang WHERE id = {id}")).await;
+    assert_eq!(spalte, falsch, "am Spiegel unverändert");
+}
+
+/// LLH-2179 (Review): Stimmt die Prüfsumme am Kartenbild nicht zum Inhalt, gehen die Stücke zur
+/// echten Prüfsumme trotzdem hinaus: ab dem zweiten wird nachgerechnet.
+#[tokio::test]
+async fn ein_kartenbild_mit_falscher_pruefsumme_am_bild_bleibt_nicht_haengen() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"PNG-Bytes";
+    let bild: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_hintergrundbild (einsatz_id, name, mime, groesse, sha256, ecken_json, \
+         hochgeladen_von) VALUES (?, 'Plan', 'image/png', ?, 'falsch', '[]', ?) RETURNING id",
+    )
+    .bind(a)
+    .bind(daten.len() as i64)
+    .bind(erika)
+    .fetch_one(&f)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+        .bind(bild)
+        .bind(&daten[..])
+        .execute(&f)
+        .await
+        .unwrap();
+    for ab in [0, 1] {
+        assert_eq!(
+            teile(
+                &f,
+                &k,
+                "karte_hintergrundbild_daten",
+                bild,
+                &sha_hex(daten),
+                ab
+            )
+            .await
+            .len(),
+            1,
+            "ab {ab}"
+        );
+    }
 }

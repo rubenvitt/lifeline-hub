@@ -373,10 +373,16 @@ async fn pruefsumme_stimmt(
         return Ok(true);
     }
     // Nur eine falsche Spalte korrigieren; hat sich die Zeile seit der Meldung geändert, kommt
-    // die neue Angabe ohnehin mit dem Log.
-    if gespeichert
-        .as_deref()
-        .is_some_and(|g| g.eq_ignore_ascii_case(gemeldet))
+    // die neue Angabe ohnehin mit dem Log. Am Spiegel (alter Führer, E7) schreibt nur die
+    // Übernahme; der Schutz-Trigger bräche sonst den ganzen Abgleich ab.
+    let spiegel: bool = sqlx::query_scalar("SELECT spiegel FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if !spiegel
+        && gespeichert
+            .as_deref()
+            .is_some_and(|g| g.eq_ignore_ascii_case(gemeldet))
     {
         tracing::warn!(
             tabelle = t.name,
