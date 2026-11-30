@@ -99,12 +99,40 @@ pub struct HelferZielliste {
     pub person_tracking_allowed: bool,
 }
 
-/// Prüft den Anzeigenamen (422 leer oder länger als [`ANZEIGENAME_MAX`]) und liefert ihn
-/// getrimmt.
+/// Prüft den Anzeigenamen (400 leer, länger als [`ANZEIGENAME_MAX`] oder mit einem Zeichen nach
+/// [`is_unzulaessig`]) und liefert ihn getrimmt.
 pub fn pruefe_anzeigename(name: &str) -> Result<String, AppError> {
     // Das Feld für sich: leer oder zu lang ist 400 (`src/AGENTS.md`, Statuscode-Konvention und
     // Eingabegrenzen).
-    crate::routes::support::pflicht_max(name, "Der Name", ANZEIGENAME_MAX)
+    let name = crate::routes::support::pflicht_max(name, "Der Name", ANZEIGENAME_MAX)?;
+    if name.chars().any(is_unzulaessig) {
+        return Err(AppError::Validation(
+            "Der Name darf keine Zeilenumbrüche, Steuer- oder unsichtbaren Zeichen enthalten"
+                .into(),
+        ));
+    }
+    Ok(name)
+}
+
+/// Zeichen, die im Anzeigenamen nichts zu suchen haben (LLH-2193, GER-02): Steuerzeichen samt
+/// Zeilenumbruch und Tabulator, Zeilen- und Absatztrenner und die unsichtbaren Formatzeichen
+/// (Richtungswechsel, Nullbreiten, Bytereihenfolge). Der Name steht in Übersicht, Karte und ETB;
+/// mit diesen Zeichen ließe er sich als zweite Zeile oder umgedrehter Text ausgeben.
+/// Anführungszeichen und Apostroph bleiben erlaubt.
+fn is_unzulaessig(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{00AD}'
+                | '\u{061C}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{E0000}'..='\u{E007F}'
+        )
 }
 
 /// Prüft ein Ziel gegen den Einsatz: eine nicht aufgelöste Einheit oder ein nicht beendetes
