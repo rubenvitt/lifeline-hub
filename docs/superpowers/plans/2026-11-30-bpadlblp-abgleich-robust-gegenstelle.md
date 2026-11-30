@@ -136,5 +136,5 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/bpadlblpe22z5v97fxv0temc
 - Modify: `src/AGENTS.md` (Instanzkopplung, Spiegel und Anträge, nach „Paket- und Inhaltsgrenzen“)
 
 - [x] **Step 1:** Punkt „Kontingent je Kopplung (LLH-2184)“ (was zählt, wo geprüft, Startoptionen, Hinweis zur Lesezeit) und Punkt „Ein Hintergrundlauf der Instanzkopplung trennt Kopplungen per Spawn …“ mit Verweis auf das Design-Doc.
-- [ ] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün.
+- [x] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün.
 - [x] **Step 3: Commit** `docs(agents): Kontingent und Trennung je Kopplung (LLH-2184)`.
