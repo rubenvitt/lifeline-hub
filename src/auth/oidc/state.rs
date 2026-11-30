@@ -46,6 +46,9 @@ pub struct StateEintrag {
     pub ziel_pfad: String,
     /// Gesetzt, wenn der Flow eine bestehende Sitzung bestätigt statt anzumelden (LLH-2174).
     pub bestaetigung: Option<SsoBestaetigung>,
+    /// Start des Flows; eine `auth_time` davor ist keine neue Anmeldung
+    /// (`oidc::bestaetigung::auth_time_frisch`, LLH-2174).
+    pub gestartet_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// Speichert `eintrag` unter `state_key` mit Ablauf `TTL`; ein vorhandener Eintrag wird
@@ -89,6 +92,7 @@ mod tests {
             pkce_verifier: "test-pkce-verifier".to_string(),
             ziel_pfad: ziel.to_string(),
             bestaetigung: None,
+            gestartet_at: chrono::Utc::now(),
         }
     }
 

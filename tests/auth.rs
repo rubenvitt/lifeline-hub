@@ -447,6 +447,7 @@ async fn oidc_callback_einer_bestaetigung_mit_idp_fehler_leitet_mit_fehlschlag_z
                 benutzer_id,
                 kennung: kennung.clone(),
             }),
+            gestartet_at: chrono::Utc::now(),
         },
     )
     .unwrap();
@@ -972,6 +973,7 @@ async fn oidc_callback_mit_falschem_state_cookie_redirect_ohne_session() {
             pkce_verifier: "v".to_string(),
             ziel_pfad: "/einsaetze".to_string(),
             bestaetigung: None,
+            gestartet_at: chrono::Utc::now(),
         },
     )
     .unwrap();

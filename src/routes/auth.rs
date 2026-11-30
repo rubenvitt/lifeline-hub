@@ -1068,6 +1068,7 @@ async fn oidc_autorisieren(
             pkce_verifier: pkce_verifier.secret().clone(),
             ziel_pfad,
             bestaetigung,
+            gestartet_at: chrono::Utc::now(),
         },
     )
     .map_err(anmeldungen_voll);
@@ -1324,10 +1325,16 @@ async fn oidc_anmelden(
     let geprueft = oidc_idp_pruefen(code, eintrag.pkce_verifier, eintrag.nonce).await;
 
     if let Some(bestaetigung) = eintrag.bestaetigung {
-        return oidc_bestaetigung_abschliessen(pool, &bestaetigung, geprueft, eintrag.ziel_pfad)
-            .await
-            .map(OidcAusgang::Bestaetigung)
-            .map_err(Into::into);
+        return oidc_bestaetigung_abschliessen(
+            pool,
+            &bestaetigung,
+            geprueft,
+            eintrag.gestartet_at,
+            eintrag.ziel_pfad,
+        )
+        .await
+        .map(OidcAusgang::Bestaetigung)
+        .map_err(Into::into);
     }
     let (oidc_claims, auth_time) = geprueft?;
 
@@ -1339,7 +1346,13 @@ async fn oidc_anmelden(
         return Err(Abgewiesen::fuer(benutzer));
     }
 
-    let frisch = crate::auth::oidc::bestaetigung::auth_time_frisch(auth_time, chrono::Utc::now());
+    // Bestätigt ist die neue Sitzung nur, wenn sich die Person nach dem Start beim IdP angemeldet
+    // hat; eine stille Wiederanmeldung (ohne oder mit alter `auth_time`) bestätigt nichts.
+    let frisch = crate::auth::oidc::bestaetigung::auth_time_frisch(
+        auth_time,
+        eintrag.gestartet_at,
+        chrono::Utc::now(),
+    );
     let token = session::anlegen_mit(pool, benutzer.id, geraet, Anmeldeweg::Oidc, frisch).await?;
     Ok(OidcAusgang::Anmeldung((benutzer, token, eintrag.ziel_pfad)))
 }
@@ -1401,8 +1414,8 @@ async fn oidc_idp_pruefen(
 }
 
 /// Schließt eine Bestätigung ab (LLH-2174): das Konto wird nur über `(issuer, subject)` gesucht,
-/// nie provisioniert; passt es zur Sitzung und ist `auth_time` frisch, gilt die Sitzung als
-/// bestätigt. Eine Abweisung der Person steht im Audit, ein gestörter IdP nicht.
+/// nie provisioniert; passt es zur Sitzung und liegt `auth_time` nach dem Start des Flows, gilt
+/// die Sitzung als bestätigt. Eine Abweisung der Person steht im Audit, ein gestörter IdP nicht.
 async fn oidc_bestaetigung_abschliessen(
     pool: &SqlitePool,
     bestaetigung: &crate::auth::oidc::bestaetigung::SsoBestaetigung,
@@ -1413,6 +1426,7 @@ async fn oidc_bestaetigung_abschliessen(
         ),
         Abgewiesen,
     >,
+    gestartet_at: chrono::DateTime<chrono::Utc>,
     ziel_pfad: String,
 ) -> Result<BestaetigungsAusgang, AppError> {
     let abgewiesen = |ziel_pfad: String, mit_spur: bool| BestaetigungsAusgang {
@@ -1436,6 +1450,7 @@ async fn oidc_bestaetigung_abschliessen(
         bestaetigung,
         gefunden,
         auth_time,
+        gestartet_at,
         chrono::Utc::now(),
     ) {
         Ok(()) => {
