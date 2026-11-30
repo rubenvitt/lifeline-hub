@@ -22,7 +22,8 @@ Entscheidung. Diese Änderung trifft sie und hält sie als ADR fest.
 - Jede Antwort trägt eine **scharfe** CSP mit `frame-ancestors 'none'` und
   `Referrer-Policy: strict-origin-when-cross-origin`, ohne dass eine Route daran denken muss.
 - Jede Antwort unter `/api/` ohne eigenes `Cache-Control` trägt `Cache-Control: no-store`.
-- HSTS nur dort, wo es nicht schaden kann: `--tls` mit eigenem Zertifikat (`--tls-cert`).
+- HSTS nur dort, wo es nicht schaden kann: auf ausdrücklichen Wunsch des Betreibers
+  (`--hsts`), und nur unter `--tls`.
 - Die volle App-CSP liegt als `Content-Security-Policy-Report-Only` am eingebetteten Frontend.
   Verstöße erscheinen in der Konsole, nichts bricht. Scharf geschaltet wird sie erst in einer
   Folgeaufgabe.
@@ -85,8 +86,8 @@ Entscheidung. Diese Änderung trifft sie und hält sie als ADR fest.
 
 ### Fremde Hosts der Karte und Webcams (gewählt: a)
 
-Direkte Kartenquellen (`proxy=false`, laut `docs/betrieb/packaging.md` für OSM vorgeschrieben,
-Vorgabe der Spalte bei Altbeständen) und die Webcam-Standbilder der Autobahn-API lädt der
+Direkte Kartenquellen (`proxy=false`: manche Anbieter wie die OSM-Standard-Kacheln verbieten
+Proxy und Cache, `default_proxy` in `src/routes/karte.rs`; Vorgabe der Spalte bei Altbeständen) und die Webcam-Standbilder der Autobahn-API lädt der
 Browser von fremden Hosts. Die Hosts im fremden Style-JSON kennt die Registry nicht.
 
 - **a) `https:` in `img-src` und `connect-src` (gewählt).** Der Kern einer CSP bleibt voll
@@ -103,14 +104,21 @@ Browser von fremden Hosts. Die Hosts im fremden Style-JSON kennt die Registry ni
   nie Pfad oder Einsatz-ID. OSM verlangt einen Referer und bekommt ihn.
 - b) `same-origin` wie im Ticket. Verworfen: bricht OSM-Kacheln im Direktmodus.
 
-### HSTS (gewählt: a)
+### HSTS (gewählt: a, nach Builder-Check geändert)
 
-- **a) Nur bei `--tls` mit `--tls-cert`/`--tls-key` (eigenes Zertifikat):
-  `Strict-Transport-Security: max-age=31536000`, ohne `includeSubDomains` und `preload`
-  (gewählt).** Hinter einem Reverse-Proxy ist HSTS dessen Sache; Browser ignorieren HSTS
-  ohnehin bei IP-Adressen.
-- b) Nie, immer dem Betreiber überlassen. Verworfen: wer ein eigenes Zertifikat einspielt, hat
-  ein gültiges, und dann schützt HSTS vor dem Herabstufen auf http.
+Ursprünglich abgestimmt war „HSTS bei `--tls` mit `--tls-cert`“. Der Builder-Check hat gezeigt:
+`docs/betrieb/ios-app.md` („CA-Profil für das Einsatz-LAN“) empfiehlt genau für `--tls-cert`
+ein Zertifikat aus mkcert oder einer eigenen CA, und `beschaffe_cert` prüft das Paar nicht. Ein
+eigenes Zertifikat ist also kein Beleg für ein öffentlich gültiges.
+
+- **a) Eigener Schalter `--hsts` (`LIFELINE_HSTS`), Vorgabe aus, wirkt nur unter `--tls`
+  (Empfehlung, wartet auf Bestätigung).** Dann
+  `Strict-Transport-Security: max-age=31536000`, ohne `includeSubDomains` und `preload`. Der
+  Betreiber entscheidet, ob jedes Gerät dem Zertifikat traut. Hinter einem Reverse-Proxy ist
+  HSTS dessen Sache; Browser ignorieren HSTS ohnehin bei IP-Adressen.
+- b) Bei `--tls` mit `--tls-cert`. Verworfen: trifft genau das Anti-Ziel bei mkcert/eigener CA.
+- c) Gar nicht. Verworfen: wer ein öffentliches Zertifikat direkt am Server hat, verliert den
+  Schutz vor dem Herabstufen auf http.
 
 ### Inline-Skripte in `index.html` (gewählt: a)
 
@@ -135,13 +143,15 @@ In `build_router_mit` neben `nosniff`, je mit `SetResponseHeaderLayer::if_not_pr
 |---|---|---|
 | `Content-Security-Policy` | `frame-ancestors 'none'` | immer |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | immer |
-| `Strict-Transport-Security` | `max-age=31536000` | nur `RouterOptionen::hsts` |
+| `Strict-Transport-Security` | `max-age=31536000` | nur `RouterOptionen::hsts` (`--hsts` und `--tls`) |
 
 Die Werte stehen als Konstanten an einer Stelle (Vorschlag: neues Modul `src/schutzkoepfe.rs`,
 das auch D2 und D3 trägt), damit Tests und `static_files` dieselben benutzen.
 
-`RouterOptionen` bekommt `hsts: bool`. `main.rs` setzt es auf `config.tls &&
-config.tls_cert.is_some()`. Die Konstante für den HSTS-Wert ist `pub`, damit der Test sie
+`RouterOptionen` bekommt `hsts: bool`. `Config` bekommt den Schalter `hsts` (`--hsts`,
+`LIFELINE_HSTS`, Vorgabe aus) und `Config::hsts_aktiv()` = `tls && hsts`; `main.rs` reicht das
+durch. Setzt der Betreiber `--hsts` ohne `--tls`, schreibt der Server beim Start eine Warnzeile
+(der Schalter wirkt dann nicht). Der neue Schalter kommt in `docs/betrieb/env-registry.md`. Die Konstante für den HSTS-Wert ist `pub`, damit der Test sie
 vergleicht.
 
 ### D2 — `no-store` unter `/api/`
@@ -160,7 +170,8 @@ künftig selbst (der Plan prüft die Routen unter `/api/map/` einzeln).
 
 ### D3 — CSP des eingebetteten Frontends (`static_files::baue_antwort`)
 
-Jede Antwort aus `baue_antwort` (HTML, Assets, Worker, Service Worker, libheif) trägt:
+Jede Antwort aus `baue_antwort` (HTML, Assets, Worker, Service Worker) **und** aus
+`libheif_antwort` (eigener Weg mit ETag/304 für `/bibliotheken/libheif/*`) trägt:
 
 - **scharf** `Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri
   'none'; form-action 'self'`. Weil die Route ihn selbst setzt, lässt die Schicht aus D1 ihn
@@ -198,22 +209,31 @@ Die 404-Antworten von `serve` (Datei fehlt, Frontend nicht eingebettet) brauchen
 `ANHANG_CSP` wird `default-src 'none'; sandbox; frame-ancestors 'none'`. Damit trägt auch der
 Anhang-Download den Rahmenschutz, obwohl seine Route den Kopf selbst setzt.
 
-### D5 — Inline-Skripte auslagern
+### D5 — Inline-Skripte auslagern, gehasht unter `assets/`
 
 Die beiden Skripte aus `frontend/index.html` (Theme, Helligkeit) wandern unverändert in eine
-Datei unter `frontend/public/` (Vorschlag `vorlauf.js`, beide Funktionen nacheinander) und
-werden im `<head>` als klassisches, synchrones `<script src="/vorlauf.js"></script>` geladen,
-an derselben Stelle. Kein `type="module"`, kein `defer`/`async`: das Skript muss vor dem ersten
-Bild laufen.
+Quelldatei (Vorschlag `frontend/src/vorlauf/vorlauf.js`, beide Funktionen nacheinander). Ein
+kleines Vite-Plugin gibt sie beim Build als Asset mit Hash unter `assets/` aus
+(`this.emitFile`) und setzt im `<head>` an derselben Stelle ein klassisches, synchrones
+`<script src="/assets/vorlauf-<hash>.js"></script>` ein. Kein `type="module"`, kein
+`defer`/`async`: das Skript muss vor dem ersten Bild laufen. Im Dev-Server liefert dasselbe
+Plugin die Datei unter einem festen Pfad aus.
+
+**Warum unter `assets/` und nicht in `public/`** (Builder-Check): Der Start der iOS-Hülle ohne
+Server (LLH-1980, ADR-0082) wärmt nur die Liste aus `/api/shell` vor, und die enthält nur
+Pfade unter `assets/` (`static_files::filter_offline_assets`; der iOS-Kern verwirft die ganze
+Liste, sobald ein Pfad außerhalb liegt, `Vorrat.swift`, `isAssetPfad`). Eine Datei in
+`public/` würde nie vorgewärmt; das synchrone Skript im `<head>` hinge beim Start ohne Server
+am Verbindungs-Timeout, länger als die Startprüfung wartet (10 s). Unter `assets/` landet sie
+von selbst in der Liste, im Vorrat des Service Workers und bekommt `immutable`. Rust und iOS
+ändern sich dafür nicht.
 
 - Die Spiegel-Tests (`theme/helligkeit.test.ts`, „Bootstrap-Spiegel in index.html“) lesen
-  künftig `public/vorlauf.js` statt `index.html`. Ein Test für den Theme-Spiegel, falls einer
+  künftig die Quelldatei statt `index.html`. Ein Test für den Theme-Spiegel, falls einer
   `index.html` liest, ebenso.
 - Ein Wächter (Vitest, neben `zoomFrei.guard.test.ts`) verbietet ein `<script>` ohne `src` in
-  `index.html`, außer dem Modul-Einstieg von Vite (`<script type="module" src=…>`).
-- Der Service Worker muss die Datei vorhalten, damit die App ohne Netz nicht ohne Theme startet.
-  Der Plan prüft, ob die Workbox-Vorgabe (`globPatterns`) die Datei im Wurzelordner von `dist`
-  schon erfasst; sonst kommt sie in `includeAssets`.
+  `index.html`. Ein zweiter Test prüft am Plugin, dass das gebaute HTML das Skript vor dem
+  Modul-Einstieg und mit einem Pfad unter `/assets/` lädt.
 - Kommentare im HTML, die auf die Skripte zeigen (FOUC, LFH-397), wandern mit.
 
 ### D6 — ADR, Regeln, Doku
@@ -221,9 +241,9 @@ Bild laufen.
 - **ADR-0116** (nächste freie Nummer, vor dem PR gegen `origin/alpha` prüfen):
   „Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als
   Report-Only“. Regeln (MUST): Köpfe aus D1 an jeder Antwort; `no-store` unter `/api/` ohne
-  eigenen Kopf; HSTS nur mit eigenem Zertifikat; kein Inline-Skript in `index.html`; jede
-  Route-eigene CSP enthält `frame-ancestors 'none'`. Prüfung: `verbiete` Inline-Skripte in
-  `frontend/index.html` und `verlange` die Konstanten in `src/schutzkoepfe.rs`, nach den Hilfen
+  eigenen Kopf; kein Inline-Skript in `index.html`; jede Route-eigene CSP enthält
+  `frame-ancestors 'none'`; HSTS nur mit `--hsts` unter `--tls`. Prüfung: `verbiete`
+  Inline-Skripte in `frontend/index.html` und `verlange` die Konstanten in `src/schutzkoepfe.rs`, nach den Hilfen
   in `docs/architektur/AGENTS.md`. `gilt_fuer`: `src/app.rs`, `src/schutzkoepfe.rs`,
   `src/static_files.rs`, `src/routes/support.rs`, `frontend/index.html`.
 - `src/AGENTS.md`, „Backend — Schutzköpfe“: die neuen Köpfe, die Lage der `no-store`-Schicht
@@ -231,8 +251,9 @@ Bild laufen.
   'none'`“, und dass die App-CSP Report-Only ist bis zur Folgeaufgabe. Der Satz „Weitere Köpfe
   … sind eine eigene Entscheidung“ fällt weg. Im Abschnitt „Anhänge“ (Satz „Eine künftige
   App-CSP muss …“) auf die Policy in `src/schutzkoepfe.rs` verweisen statt sie zu beschreiben.
-- `docs/betrieb-tls.md`: ein Absatz zu HSTS (nur mit eigenem Zertifikat; hinter einem Proxy
-  setzt der Proxy ihn).
+- `docs/betrieb-tls.md`: ein Absatz zu HSTS (`--hsts` nur, wenn jedes Gerät dem Zertifikat
+  traut, weil es öffentlich gültig ist; nicht mit mkcert oder eigener CA im Einsatz-LAN; hinter
+  einem Proxy setzt der Proxy ihn). `docs/betrieb/env-registry.md`: `LIFELINE_HSTS`.
 - Architekturdoku (arc42): ob ein Kapitel zur Sicherheit die Köpfe nennt, prüft der Plan nach
   der Mitänderungsregel in `docs/architektur/AGENTS.md`.
 
@@ -252,16 +273,16 @@ Rust, `tests/schutzkoepfe.rs` (bestehender Aufbau mit `kopf()`):
   genau der Wert der Konstante.
 
 Unit-Tests in `src/static_files.rs`: `baue_antwort` setzt die scharfe CSP und die Report-Only-
-CSP für HTML und für ein Asset. Ein Test in `src/config.rs` oder `main.rs`, dass `hsts` nur bei
-`tls && tls_cert` wahr ist, wenn die Ableitung als Funktion herausgezogen wird (Vorschlag:
-`Config::hsts()` neben `cookies_secure()`).
+CSP für HTML, für ein Asset und an `libheif_antwort`. In `src/config.rs`: `--hsts` ist per
+Vorgabe aus, wird geparst, und `hsts_aktiv()` ist nur bei `tls && hsts` wahr.
 
 Frontend: der Wächter aus D5 und die umgezogenen Spiegel-Tests.
 
 ### D8 — Prüflauf gegen den eingebetteten Build
 
 Einmal vor dem PR: Frontend bauen, Backend mit eingebettetem Bundle bauen und mit Demo-Daten
-starten, die Hauptseiten direkt über den Backend-Port öffnen (Anmeldung, Einsatzübersicht,
+starten, die Hauptseiten direkt über den Backend-Port öffnen (Anmeldung, Theme und Helligkeit
+nach Neuladen, Einsatzübersicht,
 Lagekarte mit Offline-Karte, ETB, ein Druck, Einstellungen) und die Konsole nach
 „Content Security Policy“ durchsuchen. Das Ergebnis (welche Report-Only-Verstöße, welche
 nicht) steht im PR und in der Folgeaufgabe. Das Skript bleibt **nicht** im Repo; einen
