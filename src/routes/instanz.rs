@@ -1226,9 +1226,10 @@ pub struct ElwVerlorenAntwort {
 /// POST /api/admin/instance/pairings/{id}/lost — „ELW verloren“ an der erreichten Seite
 /// (LLH-1493, design.md D8): widerruft die Org-Zuordnung des Admins, macht Passwort und zweiten
 /// Faktor jedes Kontos ungültig, dessen Geheimnisse dorthin gingen, und beendet dessen Sitzungen.
-/// Wieder hinein geht es per Passkey oder Einmalpasswort. 422 an der meldenden Seite.
-/// Die Passkeys dieser Konten werden mit entfernt, nur die des handelnden Admins bleiben
-/// (LLH-2174); ihre Zahl steht als `passkeys_entfernt` im Audit.
+/// 422 an der meldenden Seite. Die Passkeys dieser Konten werden mit entfernt, nur die des
+/// handelnden Admins bleiben (LLH-2174); ihre Zahl steht als `passkeys_entfernt` im Audit.
+/// Wieder hinein geht es deshalb nur per Einmalpasswort; der handelnde Admin behält seinen
+/// Passkey.
 pub async fn elw_verloren(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,

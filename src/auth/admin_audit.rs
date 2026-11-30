@@ -197,9 +197,10 @@ wire_enum! {
         SkelettFristGeaendert => "skelett_frist_geaendert",
         /// Nachbereitung der Org geändert; Ziel `nachbereitung_frist`.
         NachbereitungFristGeaendert => "nachbereitung_frist_geaendert",
-        /// Ein Admin hat alle Passkeys eines Kontos entfernt (LLH-2174); die Angaben nennen die
-        /// Zahl der entfernten Passkeys (`passkeys_entfernt`) und der beendeten Sitzungen
-        /// (`sitzungen_beendet`).
+        /// Ein Admin hat einen oder alle Passkeys eines Kontos entfernt oder mit „Alle
+        /// entfernen“ nur Sitzungen beendet (LLH-2174); die Angaben nennen die Zahl der
+        /// entfernten Passkeys (`passkeys_entfernt`, fehlt bei keinem) und der beendeten
+        /// Sitzungen (`sitzungen_beendet`).
         PasskeysEntfernt => "passkeys_entfernt",
     }
 }
