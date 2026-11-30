@@ -108,12 +108,8 @@ export interface NeuerEintrag {
   in_meldungseingang?: boolean;
 }
 
-/**
- * Höchstzahl der Anhänge je Eintrag, Spiegel von `MAX_ANHAENGE_JE_EINTRAG` in
- * `src/routes/etb.rs`. Die Erfassung prüft sie schon bei der Wahl, sonst scheiterte das
- * Erfassen erst nach allen Uploads mit 400.
- */
-export const ETB_ANHAENGE_MAX = 10;
+/** Höchstzahl der Anhänge je Eintrag; der Wert steht im Spiegel `eingabegrenzen.ts`. */
+export { ETB_ANHAENGE_MAX } from './eingabegrenzen';
 
 /**
  * Lädt EINE Datei für einen ETB-Eintrag hoch (LFH-117). Eine Datei je Anfrage: das Body-Limit

@@ -21,6 +21,7 @@ const AN: RouterOptionen = RouterOptionen {
     tls: false,
     einwurf_allow_http: false,
     upload_durchsatz: None,
+    hsts: false,
 };
 
 async fn admin(app: &axum::Router) -> String {

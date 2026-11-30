@@ -28,7 +28,7 @@ use crate::error::AppError;
 use crate::instanz::identitaet::{self, Identitaet};
 use crate::instanz::signatur::{new_jti, sign_webhook};
 use crate::public_api::events::{self, Naechstes};
-use crate::public_api::zugang;
+use crate::public_api::{freigabe, zugang};
 use crate::zeit;
 
 /// Webhooks, die gerade beliefert werden; ein Durchgang lässt sie aus.
@@ -137,8 +137,8 @@ async fn takt<Z: Zusteller>(
 
 /// Beliefert einen Webhook der Reihe nach, bis nichts mehr fällig ist, ein Versuch scheitert oder
 /// [`MAX_JE_TAKT`] erreicht ist. Webhook und Zugang werden vor jedem Versuch neu gelesen: Ein
-/// Widerruf, ein entzogenes Recht, ein neues Ziel oder das Entfernen wirken ab dem nächsten
-/// Ereignis. `beginn` ist die Zeit des Durchgangs, `gestartet` der Augenblick dazu; jeder Versuch
+/// Widerruf, ein entzogenes Recht, eine Kopplung mit einem Hub, ein neues Ziel oder das Entfernen
+/// wirken ab dem nächsten Ereignis. `beginn` ist die Zeit des Durchgangs, `gestartet` der Augenblick dazu; jeder Versuch
 /// rechnet mit der Zeit, zu der er geschieht, Wartezeit auf einen Platz eingeschlossen.
 async fn beliefern<Z: Zusteller>(
     pool: &SqlitePool,
@@ -150,7 +150,7 @@ async fn beliefern<Z: Zusteller>(
 ) -> Result<(), AppError> {
     let jetzt = || beginn + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default();
     for _ in 0..MAX_JE_TAKT {
-        let (webhook, zugang) = {
+        let (webhook, zugang, org_am_hub) = {
             let mut conn = pool.acquire().await?;
             let Some(webhook) = repo::load(&mut conn, webhook_id).await? else {
                 return Ok(());
@@ -158,13 +158,14 @@ async fn beliefern<Z: Zusteller>(
             let Some(zugang) = zugang::laden(&mut conn, &webhook.zugang_id).await? else {
                 return Ok(());
             };
-            (webhook, zugang)
+            let org_am_hub = freigabe::is_org_am_hub(&mut conn, zugang.org_id).await?;
+            (webhook, zugang, org_am_hub)
         };
         if webhook.is_angehalten() {
             return Ok(());
         }
         let jetzt_s = zeit::formatiere_utc(jetzt());
-        let ruht = ruht_grund(&zugang, &jetzt_s).is_some();
+        let ruht = ruht_grund(&zugang, &jetzt_s, org_am_hub).is_some();
         let sichtbar = events::sichtbare_arten(&zugang.scopes);
         let arten: Vec<_> = webhook
             .arten()

@@ -523,10 +523,11 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Eine künftige App-CSP muss `img-src blob:`, `worker-src 'self'` und `'wasm-unsafe-eval'`
-  erlauben (HEIC-Decoder, `frontend/src/heic/`).
-  Das Drohnen-Livebild (LLH-2107, hls.js) braucht zusätzlich `media-src 'self' blob:` und
-  `worker-src 'self' blob:`; der Spieler hängt die Segmente über MSE als `blob:` ein.
+  Die App-CSP (`FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  dafür `img-src blob:`, `worker-src 'self' blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder,
+  `frontend/src/heic/`) sowie `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107,
+  hls.js hängt die Segmente über MSE als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie
+  dort mit Begründung.
 - **Fremde, nicht gespeicherte Bilder** (Drohnenfoto-Vorschau, LLH-2108,
   `GET …/drone/photos/{key}/thumb`) gehen **nicht über `anhang_antwort`**, sondern bereinigt
   (`drohne::foto::clean_thumb` → `anhang::metadaten::bereinigen`, Fehler 422) mit `ANHANG_CSP`,
@@ -681,17 +682,31 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   vorübergehend. Endstand `uebergeben`; Empfangsbestätigungen sind abbestellt (LLH-2159). Das
   Guthaben ist die Anzahl der Prüfung (`letzte_anzahl`).
 
-## Backend — Schutzköpfe (LFH-797)
+## Backend — Schutzköpfe (LFH-797, LLH-2191)
 
-- **Jede Antwort trägt `X-Content-Type-Options: nosniff`** über die äußerste Schicht in
-  `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec `http-schutzkoepfe`), auch Panik-500,
-  Lastabwurf, 405 und der Frontend-Fallback. Eine neue Route braucht dafür nichts.
-- Eine Route darf den Kopf zusätzlich selbst setzen (Anhang, Logo, Karten-Assets: dort sichern
-  ihn Handler-Tests ohne Router); `if_not_present` hält ihn einfach. Nachweis
-  `tests/schutzkoepfe.rs`.
+Entscheidung: ADR-0116; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+
+- **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+  frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
+  äußersten Schichten in `app.rs` (`SetResponseHeaderLayer::if_not_present`, Spec
+  `http-schutzkoepfe`), auch Panik-500, Lastabwurf, 405 und der Frontend-Fallback. Eine neue
+  Route braucht dafür nichts.
+- Eine Route darf einen Kopf selbst setzen (Anhang, Logo, Karten-Assets); `if_not_present` hält
+  ihn, er steht nie doppelt. **Eine Route mit eigener CSP nimmt `frame-ancestors 'none'` darin
+  auf** (`ANHANG_CSP`), sonst fehlt ihr der Rahmenschutz. Nachweis `tests/schutzkoepfe.rs`.
+- **`no-store` unter `/api/`:** jede Antwort ohne eigenes `Cache-Control` bekommt
+  `no-store` (`schutzkoepfe::api_no_store`), auch CSV-Exporte mit Personendaten. Die Schicht
+  liegt **außerhalb** der Antwortkompression, weil `nur_json_ab` nichts mit `Cache-Control`
+  packt. Wer im Browser cachen lassen will (Kacheln, Logo), setzt seinen Kopf selbst.
+- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): scharf `FRONTEND_CSP`
+  (Rahmen, `object-src`, `base-uri`, `form-action`), dazu die volle App-CSP
+  `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`, bis eine eigene
+  Entscheidung sie scharf schaltet. Kein Inline-Skript in `frontend/index.html` (Wächter
+  `frontend/src/vorlauf/vorlauf.guard.test.ts`). Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **HSTS** nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`), nie an ein Zertifikat gekoppelt:
+  mkcert oder eine eigene CA im Einsatz-LAN sperrten Geräte ohne Root-CA ein Jahr lang aus.
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
-  `static_files::content_type` braucht ihren richtigen MIME-Typ. Weitere Köpfe (App-CSP, HSTS
-  …) sind eine eigene Entscheidung, s. „Anhänge“ zur CSP.
+  `static_files::content_type` braucht ihren richtigen MIME-Typ.
 
 ## Backend — Antwortkompression und Phasenlisten (LFH-940)
 
@@ -727,20 +742,24 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   wie die Kennzahlen. Ohne `limit` bleibt die Vollliste (Druck, Bericht, Snapshot).
 - **Suche einer geblätterten Liste: `q` getrimmt, leer = keine Suche, über 200 Zeichen 400**,
   Muster nur aus `db::suche::like_muster`. Die Auftragsliste trägt sie wie die Schadenliste
-  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger).
+  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger). Das ETB trägt die
+  Grenze an Liste, `count` und `counts` (`etb::SUCHE_MAX`, LLH-2196); seine Volltextsuche nimmt
+  höchstens zehn Wörter und kappt den Rest still (`etb::repo::fts_query`), weil jedes
+  Präfix-Wort den Index aller Einsätze durchläuft.
 
 ## Backend — Benutzername und KDF (LFH-921, LFH-981)
 
 Spec `passwort-anmeldung`, Herleitung
 `openspec/changes/archive/2026-10-05-lfh-921-981-anmeldung-benutzername/design.md`.
 - **Ein Name von außen geht durch `auth::benutzername::normalisiere`** (Trim, höchstens 128
-  Zeichen, sonst 400) — als erster Schritt, vor Sperre, Audit und Log. Login, Passkey-Start,
+  Zeichen, keine Steuerzeichen, sonst 400; LLH-2192) — als erster Schritt, vor Sperre, Audit und
+  Log. Login, Passkey-Start,
   Anlage und `bootstrap_admin` tun das; ein neuer Eingang auch.
 - **Ein Name von außen wird mit `benutzername = ? COLLATE NOCASE` gesucht**; eindeutig ist er ohne
   Groß-/Kleinschreibung (Index aus `0151`, Verstoß → 409). `NOCASE` faltet nur A–Z; wer Namen
   vergleicht (SSO-Kollision, `rate_limit::konto`), faltet ebenso mit `to_ascii_lowercase`.
 - Namen in `auth_audit` kürzt `audit::schreibe` selbst; Log-Felder der Anmeldung nehmen
-  `benutzername::fuer_protokoll`. Die 429-Zeile nennt keinen Namen.
+  `benutzername::fuer_protokoll` (kürzt, ersetzt Steuerzeichen). Die 429-Zeile nennt keinen Namen.
 - **Nur ein 401 ist ein Fehlversuch** (`rate_limit::fehlversuch`, `login_fehlgeschlagen`); ein 503
   aus dem KDF-Gate geht unverändert durch.
 - **Argon2 im Handler nur über `provider::password::hash_gedrosselt`** (KDF-Gate, Andrang,
@@ -758,7 +777,9 @@ Spec `passwort-anmeldung`, Herleitung
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.
-  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Eine neue Aktion braucht eine
+  Die Log-Zeile kommt nach dem Commit vom Aufrufer. Zweite Ausnahme „Sicherung heruntergeladen“
+  (LLH-2187, ADR-0116): `GET /api/backup` schreibt per `schreibe_tx` nach der Kopie und vor dem
+  ersten Byte; scheitert der Eintrag, gibt es 500 und keinen Download. Eine neue Aktion braucht eine
   Variante in `AdminAktion` und eine Migration für den CHECK; Nachweis `tests/admin_audit.rs`.
 - Frist 365 Tage (`admin_audit::AUFBEWAHRUNG_TAGE`), Purge-Lauf Phase C.
 - **Gelesen werden Anmelde- und Admin-Spur nur über `routes::zugangsprotokoll`** (LFH-1097,
@@ -779,8 +800,11 @@ Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
 - **Eine Route, die eine andere Instanz ruft, nimmt `instanz::extractor::GekoppelteInstanz`**
-  und antwortet über dessen `antwort` (signiert); nie `CurrentUser`, nie ein eigener
-  Token-Vergleich. Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401).
+  und antwortet über dessen `antwort` (signiert), auch mit einem Fehler: der Handler gibt sein
+  `Result` über `signiert` zurück (LLH-2182). Nie `CurrentUser`, nie ein eigener Token-Vergleich.
+  Nur `POST /api/instance/pair` ist öffentlich (IP-Sperre, einheitlich 401); den signierten
+  Eingang schützt der eigene Fehlversuchszähler `rate_limit::instanz`, der Body wird erst nach
+  der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste

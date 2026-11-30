@@ -6,6 +6,12 @@ body {
   padding: 0;
 }
 
+/* Schrift der App auch außerhalb von `.ant-app`: Portale an `document.body` ohne antd-Wurzel
+   (Eingangsband, eigene Flächen) fielen sonst auf die Serifenschrift des Browsers zurück. */
+body {
+  font-family: var(--lfh-schrift-text);
+}
+
 /* Zoom frei (LLH-2043, `frontend/AGENTS.md`, Bedien-Leitlinie): der Viewport in `index.html`
    sperrt nicht mehr. `manipulation` sperrt nur den Doppeltipp-Zoom (und den Klickverzug); der
    Pinch-Zoom bleibt, Rollen bleibt, und Karte und Ziehgriffe mit eigenem `touch-action` behalten

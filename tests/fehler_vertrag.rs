@@ -420,7 +420,9 @@ async fn v1_fehler_mit_accept_encoding_traegt_code() {
     assert_v1_error(resp, "v1-Fehler mit Accept-Encoding", "not_found").await;
 }
 
-/// Außerhalb von `/api/v1/` bleibt die Fehlerform `{error}`, ohne `code` und ohne `no-store`.
+/// Außerhalb von `/api/v1/` bleibt die Fehlerform `{error}`, ohne `code`. `no-store` tragen sie
+/// seit LLH-2191 trotzdem, aus der allgemeinen Schicht für `/api/` (`schutzkoepfe::api_no_store`,
+/// Nachweis `tests/schutzkoepfe.rs`), nicht aus dem v1-Vertrag.
 #[tokio::test]
 async fn interne_fehler_bleiben_ohne_code() {
     let app = common::setup().await;
@@ -430,10 +432,6 @@ async fn interne_fehler_bleiben_ohne_code() {
             .oneshot(empty_request("GET", path))
             .await
             .unwrap();
-        assert!(
-            resp.headers().get(header::CACHE_CONTROL).is_none(),
-            "[{path}] interne Route mit no-store"
-        );
         let json = assert_fehler_envelope(resp, path).await;
         assert!(
             !json.as_object().unwrap().contains_key("code"),

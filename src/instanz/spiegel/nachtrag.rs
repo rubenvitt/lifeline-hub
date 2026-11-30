@@ -50,7 +50,7 @@ pub async fn queue_nachtraege(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
 ) -> Result<(), AppError> {
-    let Some(t) = schema::schema(conn).await?.tabelle(TABELLE) else {
+    let Some(t) = schema::schema().await?.tabelle(TABELLE) else {
         return Ok(());
     };
     let sql = format!(

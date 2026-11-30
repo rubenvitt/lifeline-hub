@@ -19,6 +19,8 @@ export const KARTE_BILD_NAME_MAX = 200;
 export const ETB_INHALT_MAX = 20_000;
 /** ETB von/an/veranlassung, Meldung absender/empfaenger, Nachforderung adressat/begründung. */
 export const ETB_PARTEI_MAX = 500;
+/** Volltextsuche im ETB (`q` an Liste und Zählungen, LLH-2196); darüber 400. */
+export const ETB_SUCHE_MAX = 200;
 /** Auftragstext. */
 export const AUFTRAG_TEXT_MAX = 10_000;
 /** Jedes Feld des Befehlsschemas (absicht, lage, ort, zeit, mittel, verbindung, sicherheit, weg). */
@@ -158,6 +160,15 @@ export const VERBINDUNG_TEXT_MAX = 200;
 export const ABSCHNITT_RUFNAME_MAX = 200;
 /** Erwähnungen je Chat-Nachricht im Request (LLH-1220, vor dem Entdoppeln). */
 export const ERWAEHNUNGEN_MAX = 20;
+/** Name eines Chat-Kanals (LLH-2195). */
+export const CHAT_KANAL_NAME_MAX = 100;
+/** Beschreibung eines Chat-Kanals (LLH-2195). */
+export const CHAT_KANAL_BESCHREIBUNG_MAX = 2_000;
+/**
+ * Anhänge je ETB-Eintrag und je Chat-Nachricht (`MAX_ANHAENGE_JE_EINTRAG` in
+ * `src/routes/etb.rs`; LLH-2195).
+ */
+export const ETB_ANHAENGE_MAX = 10;
 /** Bezeichnung eines Verpflegungszeitfensters (LLH-1040). */
 export const VERPFLEGUNG_ZEITFENSTER_BEZEICHNUNG_MAX = 200;
 /** Bezeichnung einer Verpflegungsstelle. */

@@ -41,6 +41,7 @@ async fn instanz() -> Instanz {
         tls: false,
         einwurf_allow_http: true,
         upload_durchsatz: None,
+        hsts: false,
     };
     let (app, pool, _live) = common::setup_mit_optionen_und_live(opt).await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;

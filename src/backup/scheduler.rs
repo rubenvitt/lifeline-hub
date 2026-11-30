@@ -74,7 +74,7 @@ pub async fn tick_einmal_mit(
     zeitstempel: &str,
     empfaenger: &crate::backup::Empfaenger,
 ) -> Result<PathBuf, AppError> {
-    std::fs::create_dir_all(verzeichnis).map_err(|e| {
+    crate::owner_only::create_dir_all(verzeichnis).map_err(|e| {
         AppError::Internal(format!(
             "Backup-Verzeichnis {} nicht anlegbar: {e}",
             verzeichnis.display()
@@ -537,5 +537,49 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(anzahl, 0, "die Sicherung darf keine Sessions enthalten");
+    }
+
+    #[cfg(unix)]
+    fn modus(pfad: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(pfad).unwrap().permissions().mode() & 0o777
+    }
+
+    /// LLH-2189 (DATEI-06): Ohne `--backup-empfaenger` ist die Sicherung Klartext. Das
+    /// Verzeichnis, das der Lauf anlegt, und die Sicherung darin liest nur das Konto des Servers.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn automatische_sicherung_ist_nur_fuer_den_besitzer_lesbar() {
+        let pool = crate::db::test_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        let verzeichnis = dir.path().join("neu").join("sicherungen");
+
+        let datei = tick_einmal(&pool, &verzeichnis, 2, "20260101T000000Z")
+            .await
+            .unwrap();
+
+        assert_eq!(modus(&datei), 0o600, "Sicherung");
+        assert_eq!(modus(&verzeichnis), 0o700, "Sicherungsverzeichnis");
+        assert_eq!(
+            modus(&dir.path().join("neu")),
+            0o700,
+            "angelegte Zwischenebene"
+        );
+    }
+
+    /// LLH-2189: Auch die verschlüsselte Sicherung bekommt nur Besitzerrechte.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn verschluesselte_automatische_sicherung_ist_nur_fuer_den_besitzer_lesbar() {
+        let pool = crate::db::test_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        let empfaenger =
+            crate::backup::Empfaenger::neu(vec![age::x25519::Identity::generate().to_public()]);
+
+        let datei = tick_einmal_mit(&pool, dir.path(), 2, "20260101T000000Z", &empfaenger)
+            .await
+            .unwrap();
+
+        assert_eq!(modus(&datei), 0o600);
     }
 }

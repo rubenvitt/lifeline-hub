@@ -634,3 +634,137 @@ async fn abgelaufener_block_verteilt_seinen_etb_eintrag() {
         nachricht.data
     );
 }
+
+/// Eine kleine SQLite-Datei unter `dir`, wie sie `bauen::oeffnen` erwartet (es legt nichts an).
+async fn kleine_datei(dir: &std::path::Path) -> std::path::PathBuf {
+    let pfad = dir.join("block.sqlite");
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(&pfad)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE t (x TEXT); INSERT INTO t VALUES ('a')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    pfad
+}
+
+/// LLH-2186 (DATEI-03): Eine Archivdatei öffnet gehärtet: kein vertrautes Schema, Prüfung der
+/// Zellgrößen, Defensive-Modus (`writable_schema` lässt sich nicht einschalten).
+#[tokio::test]
+async fn eine_archivdatei_oeffnet_gehaertet() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = bauen::oeffnen(&kleine_datei(dir.path()).await, false)
+        .await
+        .unwrap();
+    let wert = |pragma: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(pragma)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(wert("PRAGMA trusted_schema").await, 0);
+    assert_eq!(wert("PRAGMA cell_size_check").await, 1);
+    sqlx::query("PRAGMA writable_schema = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(wert("PRAGMA writable_schema").await, 0);
+    pool.close().await;
+}
+
+/// LLH-2186 (DATEI-03): Ist die Frist einer fremden Archivdatei verstrichen, bricht jede
+/// Anweisung ab, auch eine, die nie endet; mit neuer Frist geht es weiter.
+#[tokio::test]
+async fn eine_verstrichene_frist_bricht_jede_anweisung_ab() {
+    let dir = tempfile::tempdir().unwrap();
+    let frist = bauen::Frist::ab_jetzt(std::time::Duration::from_secs(60));
+    let pool = bauen::oeffnen_fremd(&kleine_datei(dir.path()).await, &frist)
+        .await
+        .unwrap();
+    frist.bis(std::time::Instant::now());
+    let endlos = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) \
+                  SELECT COUNT(*) FROM n";
+    assert!(sqlx::query_scalar::<_, i64>(endlos)
+        .fetch_one(&pool)
+        .await
+        .is_err());
+    assert!(frist.hat_abgebrochen());
+    frist.bis(std::time::Instant::now() + std::time::Duration::from_secs(60));
+    let x: String = sqlx::query_scalar("SELECT x FROM t")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(x, "a");
+    pool.close().await;
+}
+
+/// LLH-2186 (DATEI-03): Eine beschädigte Datei ist kein Archivblock; das sagt die Prüfung der
+/// Seiten, bevor eine Migration auf ihr läuft.
+#[tokio::test]
+async fn eine_beschaedigte_datei_ist_kein_archivblock() {
+    let dir = tempfile::tempdir().unwrap();
+    let pfad = dir.path().join("block.sqlite");
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(&pfad)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    crate::db::migrate(&pool).await.unwrap();
+    pool.close().await;
+    // Seite 2 (eine Tabelle der Migrationen) mit Unsinn überschreiben.
+    let mut bytes = std::fs::read(&pfad).unwrap();
+    let seite: usize = u16::from_be_bytes([bytes[16], bytes[17]]).into();
+    bytes[seite..seite + 64].fill(0xA5);
+    std::fs::write(&pfad, bytes).unwrap();
+    let archiv = bauen::oeffnen(&pfad, false).await.unwrap();
+    let fehler = einspielen::migrieren(&archiv).await.unwrap_err();
+    assert!(fehler.to_string().contains("kein Archivblock"), "{fehler}");
+    archiv.close().await;
+}
+
+/// LLH-2186 (Review): Ein Trigger einer fremden Datei, der beim Migrieren läuft, belegt weder
+/// beliebig Speicher (Länge eines Werts) noch beliebig Platte (Seitenzahl der Datei).
+#[tokio::test]
+async fn eine_fremde_datei_waechst_nicht_ohne_grenze() {
+    let dir = tempfile::tempdir().unwrap();
+    let frist = bauen::Frist::ab_jetzt(std::time::Duration::from_secs(60));
+    let pool = bauen::oeffnen_fremd(&kleine_datei(dir.path()).await, &frist)
+        .await
+        .unwrap();
+    let zu_lang = format!("SELECT length(zeroblob({}))", bauen::LAENGE_MAX + 1);
+    assert!(sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(zu_lang))
+        .fetch_one(&pool)
+        .await
+        .is_err());
+    // Bis 64 MiB darf die kleine Datei wachsen, darüber nicht.
+    let mut fehler = None;
+    for _ in 0..12 {
+        if let Err(e) = sqlx::query("INSERT INTO t VALUES (zeroblob(8 * 1024 * 1024))")
+            .execute(&pool)
+            .await
+        {
+            fehler = Some(e.to_string());
+            break;
+        }
+    }
+    assert!(
+        fehler.is_some_and(|f| f.contains("full")),
+        "Datei wuchs ohne Grenze"
+    );
+    assert!(!frist.hat_abgebrochen());
+    pool.close().await;
+}

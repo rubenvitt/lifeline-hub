@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
     /// `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
     /// `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten
+    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_sicherung.sql`) — beide Seiten
     /// müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
     /// Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -197,6 +197,9 @@ wire_enum! {
         SkelettFristGeaendert => "skelett_frist_geaendert",
         /// Nachbereitung der Org geändert; Ziel `nachbereitung_frist`.
         NachbereitungFristGeaendert => "nachbereitung_frist_geaendert",
+        /// Sicherung der ganzen Datenbank über `GET /api/backup` abgerufen (LLH-2187). Ziel ist
+        /// der Dateiname; die Endung `.sqlite.age` zeigt, dass die Sicherung verschlüsselt war.
+        SicherungHeruntergeladen => "sicherung_heruntergeladen",
     }
 }
 
@@ -221,6 +224,8 @@ pub enum Ziel<'a> {
     Adapter(&'a str),
     /// Eine org-weite Einstellung, mit ihrem Schlüssel (LLH-2099).
     Org(&'a str),
+    /// Eine Sicherung der Datenbank, mit ihrem Dateinamen (LLH-2187).
+    Sicherung(&'a str),
 }
 
 /// Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in
@@ -364,7 +369,8 @@ pub async fn schreibe(pool: &SqlitePool, eintrag: AdminEintrag<'_>) {
         | Ziel::Maschinenzugang(id)
         | Ziel::EinwurfZugang(id)
         | Ziel::Adapter(id)
-        | Ziel::Org(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
+        | Ziel::Org(id)
+        | Ziel::Sicherung(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
     };
     let akteur_name = crate::auth::benutzername::fuer_protokoll(&eintrag.akteur.benutzername);
     let peer_ip = eintrag.peer_ip.map(|ip| ip.to_string());
@@ -489,7 +495,8 @@ fn ziel_teile(ziel: Ziel<'_>) -> (Option<i64>, &str) {
         | Ziel::Maschinenzugang(t)
         | Ziel::EinwurfZugang(t)
         | Ziel::Adapter(t)
-        | Ziel::Org(t) => (None, t),
+        | Ziel::Org(t)
+        | Ziel::Sicherung(t) => (None, t),
     }
 }
 

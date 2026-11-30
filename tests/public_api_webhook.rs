@@ -531,6 +531,53 @@ async fn ruhender_zugang_bekommt_nichts_und_der_cursor_bleibt() {
     }
 }
 
+/// Meldet sich die Instanz für die Org bei einem Hub (aktive Standardkopplung, meldende Seite).
+async fn bei_hub_melden(o: &Org) {
+    let kopplung: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
+         richtung, gegenueber_adresse, zustand) VALUES ('hub-1', 'X', 'Hub Kreis', 'meldet_sich', \
+         'https://hub.example', 'aktiv') RETURNING id",
+    )
+    .fetch_one(&o.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org (kopplung_id, org_id, fremde_org_kennung, fremde_org_name) \
+         VALUES (?, ?, 'hub-1/1', 'Kreis')",
+    )
+    .bind(kopplung)
+    .bind(o.id)
+    .execute(&o.pool)
+    .await
+    .unwrap();
+}
+
+/// LLH-2185 (ADR-0113): Am gekoppelten ELW lehnt der Extractor den Zugang ab; der Webhook ruht
+/// genauso, bis die Kopplung endet, und liefert dann nach.
+#[tokio::test]
+async fn am_gekoppelten_elw_ruht_der_webhook_und_liefert_nach_der_kopplung_nach() {
+    let o = org().await;
+    let z = zugang_mit(&o, "A", ALLE_LESE_SCOPES).await;
+    let w = webhook_anlegen(&o, &z, &EventType::ALLE).await;
+    let e = einsatz_freigeben(&o, &z).await;
+    bei_hub_melden(&o).await;
+    kopf_aendern(&o, e, 1).await;
+    let auf = Aufzeichner::neu(true);
+    durchgang(&o.pool, &auf, Utc::now()).await.unwrap();
+    assert_eq!(auf.anzahl(), 0, "am gekoppelten ELW geht nichts hinaus");
+    assert_eq!(webhook(&o, &z).await.cursor, w.cursor);
+
+    sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
+        .execute(&o.pool)
+        .await
+        .unwrap();
+    durchgang(&o.pool, &auf, Utc::now()).await.unwrap();
+    assert!(
+        auf.anzahl() > 0,
+        "nach der Kopplung liefert der Webhook nach"
+    );
+}
+
 #[tokio::test]
 async fn grosser_rueckstand_teilt_sich_auf_und_laesst_andere_dran() {
     let o = org().await;

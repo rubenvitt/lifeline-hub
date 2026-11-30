@@ -354,6 +354,7 @@ async fn demo_import_meldet_keinen_neuen_einsatz() {
         tls: false,
         einwurf_allow_http: false,
         upload_durchsatz: None,
+        hsts: false,
     })
     .await;
     let admin = login_cookie(&app, "admin", "startpw12").await;

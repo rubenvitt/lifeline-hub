@@ -6044,7 +6044,7 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
         .await
         .unwrap();
     let mut conn = hub.pool.acquire().await.unwrap();
-    let schema = lifeline_hub::instanz::spiegel::schema::schema(&mut conn)
+    let schema = lifeline_hub::instanz::spiegel::schema::schema()
         .await
         .unwrap();
     let t = schema.tabelle("freies_zeichen").unwrap();
