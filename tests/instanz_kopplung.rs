@@ -732,6 +732,141 @@ async fn melden_nur_signiert_einmalig_und_unveraendert() {
     assert_eq!(senden().await.unwrap().status(), StatusCode::UNAUTHORIZED);
 }
 
+/// Ein Body, der sich merkt, ob ihn jemand gelesen hat (LLH-2182, INST-05).
+fn beobachteter_body(inhalt: Vec<u8>) -> (Body, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    let gelesen = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let merker = gelesen.clone();
+    let strom = futures::stream::once(async move {
+        merker.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok::<_, std::io::Error>(axum::body::Bytes::from(inhalt))
+    });
+    (Body::from_stream(strom), gelesen)
+}
+
+/// Eine signierte Meldung an den Hub mit beobachtetem Body und gesetzter Gegenstelle.
+async fn melden_von(
+    hub: &Instanz,
+    absender: &Identitaet,
+    ziel: &str,
+    quelle: std::net::IpAddr,
+) -> (StatusCode, bool) {
+    let body = meldung(1);
+    let (token, _) = signatur::sign_anfrage(
+        absender,
+        &AnfrageDraft {
+            ziel_kennung: ziel,
+            methode: "POST",
+            pfad: "/api/instance/check-in",
+            body: &body,
+        },
+        chrono::Utc::now().timestamp(),
+    );
+    let (rumpf, gelesen) = beobachteter_body(body);
+    let status = hub
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/instance/check-in")
+                .header(header::AUTHORIZATION, format!("Instanz {token}"))
+                .extension(axum::extract::ConnectInfo(SocketAddr::new(quelle, 4711)))
+                .body(rumpf)
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status();
+    (status, gelesen.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+#[tokio::test]
+async fn falsche_signatur_einer_bekannten_instanz_liest_keinen_body() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_k = identitaet_von(&elw).await.kennung;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    // Bekannte Kennung, aber nicht ihr Schlüssel.
+    let faelscher = Identitaet::from_parts(&elw_k, [77u8; 32]);
+    let (status, gelesen) =
+        melden_von(&hub, &faelscher, &hub_k, "198.51.100.181".parse().unwrap()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(
+        !gelesen,
+        "der Body darf vor der Signaturprüfung nicht gelesen werden"
+    );
+    // Falsches Ziel bei gültiger Signatur: ebenso ohne Body.
+    let echt = identitaet_von(&elw).await;
+    let (status, gelesen) = melden_von(
+        &hub,
+        &echt,
+        "andere-instanz",
+        "198.51.100.181".parse().unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(!gelesen, "Ziel und Zeit stehen vor dem Body fest");
+}
+
+#[tokio::test]
+async fn gefaelschte_anfragen_sperren_die_quelle_nicht_die_echte_instanz() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    let faelscher = Identitaet::from_parts(&elw_i.kennung, [78u8; 32]);
+    let fremd: std::net::IpAddr = "198.51.100.182".parse().unwrap();
+    for _ in 0..lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE {
+        let (status, _) = melden_von(&hub, &faelscher, &hub_k, fremd).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let (status, gelesen) = melden_von(&hub, &elw_i, &hub_k, fremd).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(!gelesen, "eine gesperrte Quelle liest keinen Body");
+    // Die echte Instanz von ihrer eigenen Adresse kommt weiter durch, ebenso die Anmeldung von
+    // Menschen an der gesperrten Quelle.
+    let (status, _) = melden_von(&hub, &elw_i, &hub_k, "198.51.100.183".parse().unwrap()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!lifeline_hub::auth::rate_limit::ist_gesperrt(fremd));
+}
+
+#[tokio::test]
+async fn falsche_uhr_der_echten_instanz_sperrt_ihre_quelle_nicht() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    let quelle: std::net::IpAddr = "198.51.100.184".parse().unwrap();
+    let body = meldung(1);
+    for _ in 0..=lifeline_hub::auth::rate_limit::MAX_FEHLVERSUCHE {
+        let (token, _) = signatur::sign_anfrage(
+            &elw_i,
+            &AnfrageDraft {
+                ziel_kennung: &hub_k,
+                methode: "POST",
+                pfad: "/api/instance/check-in",
+                body: &body,
+            },
+            chrono::Utc::now().timestamp() - 3_600,
+        );
+        let status = hub
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/instance/check-in")
+                    .header(header::AUTHORIZATION, format!("Instanz {token}"))
+                    .extension(axum::extract::ConnectInfo(SocketAddr::new(quelle, 4711)))
+                    .body(Body::from(body.clone()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let (status, _) = melden_von(&hub, &elw_i, &hub_k, quelle).await;
+    assert_eq!(status, StatusCode::OK, "eine falsche Uhr ist kein Angriff");
+}
+
 #[tokio::test]
 async fn zu_alter_stand_zeigt_update_noetig() {
     let (hub, elw) = gekoppelt().await;

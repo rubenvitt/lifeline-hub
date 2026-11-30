@@ -1,18 +1,22 @@
 //! Extractor für signierte Anfragen gekoppelter Instanzen (design.md D3, Muster ADR-0005):
 //! Signatur, Ziel, Methode, Pfad, Body-Hash, Zeitfenster, Wiederholschutz und Protokollfenster
 //! sind geprüft, bevor ein Handler läuft. Jede Ablehnung ist 401 ohne Grund nach außen; der Grund
-//! steht im Log.
+//! steht im Log. Der Body wird erst nach der Signatur gelesen, und Fehlversuche vor einer gültigen
+//! Signatur sperren die Quelle (429, LLH-2182).
 
 use super::identitaet::{self, parse_oeffentlich, Identitaet};
 use super::repo::{self, KopplungZeile};
-use super::signatur::{self, Anfrage, SCHEMA, TYP_ANFRAGE, UHR_TOLERANZ_S};
+use super::signatur::{self, Anfrage, SignaturError, SCHEMA, TYP_ANFRAGE, UHR_TOLERANZ_S};
 use super::{protokollfenster, Protokollfenster, PROTOKOLL};
 use crate::app::AppState;
+use crate::auth::rate_limit;
 use crate::error::AppError;
+use crate::extract::PeerIp;
 use axum::body::Bytes;
-use axum::extract::{FromRequest, Request};
+use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use chrono::{TimeZone, Utc};
+use std::net::IpAddr;
 
 /// Größter Body einer Anfrage zwischen Instanzen, soweit der Pfad keine eigene Grenze hat
 /// ([`body_max`]).
@@ -58,34 +62,67 @@ fn reject(grund: &str, kennung: Option<&str>) -> AppError {
     AppError::Unauthorized
 }
 
+/// Ablehnung, bevor eine gültige Signatur feststeht (LLH-2182, INST-05): zählt als Fehlversuch der
+/// Quelle ([`rate_limit::instanz`]). Die Logzeile drosselt damit die Sperre: höchstens
+/// [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster und Quelle, danach eine je Minute.
+fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, kennung: Option<&str>) -> AppError {
+    if let Some(ip) = peer_ip {
+        rate_limit::instanz::fehlversuch(ip);
+    }
+    tracing::warn!(kennung = ?kennung, peer_ip = ?peer_ip, grund, "Anfrage einer Instanz abgelehnt");
+    AppError::Unauthorized
+}
+
+/// Fehler, die zeigen, dass die Anfrage nicht vom Schlüssel der Kopplung stammt. Alles andere
+/// (Ziel, Methode, Pfad, Body, Zeit) setzt eine gültige Signatur voraus, kommt also von der
+/// Gegenstelle selbst und zählt nicht.
+fn is_vor_signatur(e: &SignaturError) -> bool {
+    matches!(
+        e,
+        SignaturError::Form | SignaturError::Algorithmus | SignaturError::Signatur
+    )
+}
+
 impl FromRequest<AppState> for GekoppelteInstanz {
     type Rejection = AppError;
 
+    /// Reihenfolge (LLH-2182, INST-05): Sperre der Quelle, Kopf, Kopplung, Signatur mit Ziel,
+    /// Methode, Pfad und Zeit; erst dann der Body und sein Hash, danach Wiederholschutz,
+    /// Protokoll und Zustand. Ein Fremder mit der Kennung einer gekoppelten Instanz belegt so
+    /// weder Speicher für den Body noch mehr als einen Lesezugriff je Versuch.
     async fn from_request(req: Request, state: &AppState) -> Result<Self, Self::Rejection> {
-        let (parts, body) = req.into_parts();
+        let (mut parts, body) = req.into_parts();
+        let PeerIp(peer_ip) = match PeerIp::from_request_parts(&mut parts, state).await {
+            Ok(p) => p,
+            Err(never) => match never {},
+        };
+        if let Some(ip) = peer_ip {
+            if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::instanz::sperre(ip) {
+                if let Some(still) = zeile {
+                    tracing::warn!(%ip, still, "Instanz-Eingang für diese Quelle gesperrt");
+                }
+                return Err(AppError::TooManyRequests(
+                    "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
+                ));
+            }
+        }
         let token = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix(SCHEMA))
             .and_then(|v| v.strip_prefix(' '))
-            .ok_or_else(|| reject("ohne Token", None))?
+            .ok_or_else(|| reject_gezaehlt(peer_ip, "ohne Token", None))?
             .to_string();
-        let kopf =
-            signatur::parse_kopf(&token, TYP_ANFRAGE).map_err(|e| reject(&e.to_string(), None))?;
+        let kopf = signatur::parse_kopf(&token, TYP_ANFRAGE)
+            .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), None))?;
         let kopplung = {
             let mut conn = state.pool.acquire().await?;
             repo::find_kopplung(&mut conn, &kopf.kid).await?
         }
-        .ok_or_else(|| reject("unbekannte Instanz", Some(&kopf.kid)))?;
-        if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
-            return Err(reject("Kopplung vom Gegenüber widerrufen", Some(&kopf.kid)));
-        }
+        .ok_or_else(|| reject_gezaehlt(peer_ip, "unbekannte Instanz", Some(&kopf.kid)))?;
         let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
             .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", Some(&kopf.kid)))?;
-        let body = axum::body::to_bytes(body, body_max(parts.uri.path()))
-            .await
-            .map_err(|_| AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))?;
         let identitaet = identitaet::load_or_create(&state.pool)
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
@@ -97,17 +134,30 @@ impl FromRequest<AppState> for GekoppelteInstanz {
             .map(|p| p.as_str())
             .unwrap_or_else(|| parts.uri.path());
         let jetzt = Utc::now().timestamp();
-        let claims = signatur::verify_anfrage(
+        let claims = signatur::verify_anfrage_ohne_body(
             &token,
             &schluessel,
             &kopplung.gegenueber_kennung,
             &identitaet.kennung,
             parts.method.as_str(),
             pfad,
-            &body,
             jetzt,
         )
-        .map_err(|e| reject(&e.to_string(), Some(&kopf.kid)))?;
+        .map_err(|e| {
+            if is_vor_signatur(&e) {
+                reject_gezaehlt(peer_ip, &e.to_string(), Some(&kopf.kid))
+            } else {
+                reject(&e.to_string(), Some(&kopf.kid))
+            }
+        })?;
+        if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
+            return Err(reject("Kopplung vom Gegenüber widerrufen", Some(&kopf.kid)));
+        }
+        let body = axum::body::to_bytes(body, body_max(parts.uri.path()))
+            .await
+            .map_err(|_| AppError::PayloadTooLarge("Anfrage ist zu groß.".into()))?;
+        signatur::check_body(&claims, &body)
+            .map_err(|e| reject(&e.to_string(), Some(&kopf.kid)))?;
         let bis = Utc
             .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
             .single()
