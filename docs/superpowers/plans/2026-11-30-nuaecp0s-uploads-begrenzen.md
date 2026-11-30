@@ -75,7 +75,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   `export const DATEINAME_MAX = 255;` in `eingabegrenzen.ts`; Testdatei `tests/upload_grenzen.rs`
   mit lokalem Helfer `multipart(dateiname, daten) -> Vec<u8>` (Muster `tests/transfer_grenzen.rs`).
 
-- [ ] **Step 1: Failing Tests schreiben**
+- [x] **Step 1: Failing Tests schreiben**
   - Unit (`src/anhang/mod.rs`): `dateiname_mit_255_zeichen_ist_erlaubt` (`"ü".repeat(251) + ".jpg"`
     → `Ok`), `dateiname_mit_256_zeichen_ist_400` (`"a".repeat(252) + ".jpg"` → `Validation` mit
     genau der Meldung), `ermittle_mime_aus_prueft_den_namen_zuerst` (256 Zeichen mit `.exe` →
@@ -87,15 +87,15 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   - Spiegel: `("DATEINAME_MAX", anhang::DATEINAME_MAX)` in `backend()`.
   - Frontend: `DateiFeld.test.tsx` „lehnt einen Dateinamen über 255 Zeichen vorab ab“ (Meldung
     sichtbar); Schnellerfassung-Test „weist eine Datei mit zu langem Namen bei der Wahl ab“.
-- [ ] **Step 2: Tests laufen lassen, alle rot.**
-- [ ] **Step 3: Umsetzen.** `pruefe_dateiname` zählt `chars().count()` ohne Trimmen; erster Aufruf
+- [x] **Step 2: Tests laufen lassen, alle rot.**
+- [x] **Step 3: Umsetzen.** `pruefe_dateiname` zählt `chars().count()` ohne Trimmen; erster Aufruf
   in `ermittle_mime_aus`. Frontend zählt `[...name].length` (Unicode-Skalare wie der Server);
   `DateiFeld` bekommt eine zweite Regel mit der Server-Meldung, Schnellerfassung einen weiteren
   Grund „{gekürzter Name …}: Dateiname darf höchstens 255 Zeichen lang sein“ (den Namen in der
   Meldung auf 40 Zeichen + „…“ kürzen, sonst sprengt er die Zeile).
-- [ ] **Step 4: Tests grün** (`cargo test --lib anhang::`, `cargo test --test buendel_lage upload_grenzen::`,
+- [x] **Step 4: Tests grün** (`cargo test --lib anhang::`, `cargo test --test buendel_lage upload_grenzen::`,
   `cargo test --test buendel_personen eingabegrenzen_spiegel::`, Vitest beider Dateien).
-- [ ] **Step 5: Commit** `fix: Dateiname von Anhängen auf 255 Zeichen begrenzen (LLH-2188)`.
+- [x] **Step 5: Commit** `fix: Dateiname von Anhängen auf 255 Zeichen begrenzen (LLH-2188)`.
 
 ### Task 2: Kartenhintergrund: Name und Ecken
 
@@ -113,7 +113,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   `pub fn karte_hintergrundbild::normalisiere_ecken(ecken_json: &str) -> Result<String, AppError>`;
   TS `KARTE_BILD_NAME_MAX = 200`.
 
-- [ ] **Step 1: Failing Tests**
+- [x] **Step 1: Failing Tests**
   - Unit: `normalisiert_ecken_ohne_leerraum` (`" [ [1, 2],[3.5,4],[5,6] ,[7,8]] "` →
     `"[[1.0,2.0],[3.5,4.0],[5.0,6.0],[7.0,8.0]]"`), `ecken_ueber_2048_bytes_sind_400`,
     `drei_ecken_sind_400` (bisheriges Verhalten).
@@ -123,14 +123,14 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
     mit Leerraum → `ecken_json` aus der Liste in Normalform); dasselbe für `PATCH` mit Name 201 → 400
     und Ecken mit Leerraum → Normalform.
   - Spiegel: `("KARTE_BILD_NAME_MAX", karte_hintergrundbild::NAME_MAX)`.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** Getippter `name` über `routes::support::optional_max`/`hoechstens`
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** Getippter `name` über `routes::support::optional_max`/`hoechstens`
   (getrimmt, 400, Feldname „Name“); Name aus `file_name()` mit `chars().take(NAME_MAX)` wie
   `routes::karte_fremdebene`. `normalisiere_ecken`: Längenprüfung auf Bytes vor dem Parsen, dann
   `Vec<[f64; 2]>`, genau vier, jede Zahl `is_finite`, Rückgabe `serde_json::to_string`. Beide
   Schreibwege speichern den Rückgabewert statt des Rohtexts.
-- [ ] **Step 4: grün.**
-- [ ] **Step 5: Commit** `fix: Name und Ecken des Kartenhintergrunds begrenzen (LLH-2188)`.
+- [x] **Step 4: grün.**
+- [x] **Step 5: Commit** `fix: Name und Ecken des Kartenhintergrunds begrenzen (LLH-2188)`.
 
 ### Task 3: Mindestdurchsatz statt Leerlauf-Frist für Uploads
 
@@ -148,7 +148,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   `RouterOptionen::upload_durchsatz: Option<(Duration, usize)>` (Test-Hebel, `None` = Vorgabe).
   `LEERLAUF_FRIST` bleibt nur für `DownloadGrenze`.
 
-- [ ] **Step 1: Failing Unit-Tests** (pausierte Tokio-Uhr, Muster der bestehenden Leerlauf-Tests in
+- [x] **Step 1: Failing Unit-Tests** (pausierte Tokio-Uhr, Muster der bestehenden Leerlauf-Tests in
   `src/transfer.rs`): `ohne_daten_bricht_nach_dem_fenster_ab`,
   `troepfeln_unter_dem_mindestdurchsatz_bricht_ab` (1 Byte alle 59 s),
   `genug_daten_je_fenster_laeuft_weiter` (64 KiB je 50 s über 5 Fenster),
@@ -157,8 +157,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   Integration `upload_unter_mindestdurchsatz_ist_408`: Router mit
   `upload_durchsatz: Some((300 ms, 1024))`, Body liefert 10 Bytes und hängt dann → 408 mit der
   Meldung; `gedrosselter_upload_ueber_dem_mindestdurchsatz_geht_durch` mit derselben Option.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** `DurchsatzBody` hält `fenster_start: Instant`, `bytes_im_fenster: usize`,
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** `DurchsatzBody` hält `fenster_start: Instant`, `bytes_im_fenster: usize`,
   `zuletzt_ready: Option<Instant>` und den Wecker auf `fenster_start + fenster`. Regeln:
   - Beim Eintritt in `poll_frame`: Wenn `zuletzt_ready` gesetzt ist, die Zeit seitdem auf
     `fenster_start` aufschlagen, Wecker neu stellen, `zuletzt_ready = None`.
@@ -170,8 +170,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   Meldung der Middleware wird die neue 408-Meldung. `build_router_mit` baut die `UploadGrenze` aus
   `opt.upload_durchsatz.unwrap_or((DURCHSATZ_FENSTER, MINDEST_BYTES_JE_FENSTER))`.
   Verweise: `zulassung.rs` nennt `DURCHSATZ_FENSTER`, `archivEinspielen.ts` den Mindestdurchsatz.
-- [ ] **Step 4: grün** (`cargo test --lib transfer::`, `cargo test --test buendel_lage upload_grenzen:: transfer_grenzen::`).
-- [ ] **Step 5: Commit** `fix: Uploads brauchen 64 KiB je Minute statt nur Lebenszeichen (LLH-2188)`.
+- [x] **Step 4: grün** (`cargo test --lib transfer::`, `cargo test --test buendel_lage upload_grenzen:: transfer_grenzen::`).
+- [x] **Step 5: Commit** `fix: Uploads brauchen 64 KiB je Minute statt nur Lebenszeichen (LLH-2188)`.
 
 ### Task 4: Höchstens zwei Uploads je Konto
 
@@ -188,7 +188,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   `#[derive(Clone)] pub struct transfer::UploadWaechter { pub app: AppState, pub grenze: UploadGrenze }`;
   `pub async fn transfer::upload_grenze(State(w): State<UploadWaechter>, req: Request, next: Next) -> Response`.
 
-- [ ] **Step 1: Failing Tests**
+- [x] **Step 1: Failing Tests**
   - `fuenf_langsame_uploads_eines_kontos_sperren_andere_nicht` (Akzeptanz): Konto `zweite`
     (`common::benutzer_anlegen`, in den Einsatz mit `common::rolle_setzen(…, "mitarbeit")`)
     startet fünf hängende Uploads (Helfer `haengend` wie in `tests/transfer_grenzen.rs`); genau
@@ -199,15 +199,15 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
     bestehenden Test).
   - `ohne_sitzung_401_ohne_platz`: Upload ohne Cookie → 401.
   - Bestehenden Test auf zwei Konten umstellen (je zwei Routen), Erwartung 503 bleibt.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** Middleware: `req.into_parts()`, `CurrentUser::from_request_parts(&mut
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** Middleware: `req.into_parts()`, `CurrentUser::from_request_parts(&mut
   parts, &w.app)` (Fehler direkt als Antwort), Konto-Platz (Zähler in
   `Arc<Mutex<HashMap<i64, usize>>>`, Wächterobjekt mit `Drop` zählt herunter und entfernt bei 0),
   dann gemeinsamer Platz, dann `Request::from_parts` mit `DurchsatzBody`. Beide Wächter leben bis
   nach `next.run`. Task 5 schiebt die Platzprüfung zwischen Konto bestimmen und Konto-Platz.
-- [ ] **Step 4: grün** (beide Testdateien, `cargo test --test buendel_… zulassung_guard::` laut
+- [x] **Step 4: grün** (beide Testdateien, `cargo test --test buendel_… zulassung_guard::` laut
   `tests/buendel_*/main.rs`).
-- [ ] **Step 5: Commit** `fix: höchstens zwei gleichzeitige Uploads je Konto (LLH-2188)`.
+- [x] **Step 5: Commit** `fix: höchstens zwei gleichzeitige Uploads je Konto (LLH-2188)`.
 
 ### Task 5: Mindestplatz als harte Schranke
 
@@ -234,7 +234,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   - `pub fn speicher::pruefe_platz(grenzen: &Speichergrenzen, benoetigt: u64) -> Result<(), AppError>`.
   - `AppState { …, pub speicher: speicher::Speichergrenzen }`.
 
-- [ ] **Step 1: Failing Tests**
+- [x] **Step 1: Failing Tests**
   - Unit: `benoetigt_nimmt_content_length`, `benoetigt_ohne_angabe_ist_upload_body_max`,
     `zu_wenig_platz_ist_503_mit_zahlen` (Fest(100 MiB), Mindest 1024 MiB → Meldung mit „100 MiB
     frei“ und „mindestens 1024 MiB“), `genug_platz_ist_ok`,
@@ -244,13 +244,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   - Integration `unter_mindestplatz_wird_nichts_gespeichert` (Akzeptanz, `common::setup_mit_state`
     mit `Fest(100 MiB)`/1024 MiB): 503, Meldung mit beiden Zahlen, kein `Retry-After`,
     `SELECT COUNT(*) FROM anhang` bleibt 0.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** Platzprüfung in der Middleware direkt nach dem Konto, vor dem
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** Platzprüfung in der Middleware direkt nach dem Konto, vor dem
   Konto-Platz. Messfehler: `tracing::warn!` und durchlassen. Config-Felder
   `upload_mindestplatz_mib: u64` (1024) und `einsatz_speicher_hinweis_mib: u64` (2048) mit
   deutschem Doc-Kommentar wie die ClamAV-Optionen.
-- [ ] **Step 4: grün** (`cargo test --lib speicher::`, `upload_grenzen::`, `cargo build`).
-- [ ] **Step 5: Commit** `fix: Uploads unter dem Mindestplatz abweisen (LLH-2188)`.
+- [x] **Step 4: grün** (`cargo test --lib speicher::`, `upload_grenzen::`, `cargo build`).
+- [x] **Step 5: Commit** `fix: Uploads unter dem Mindestplatz abweisen (LLH-2188)`.
 
 ### Task 6: Speicherhinweis an die Einsatzleitung
 
@@ -273,7 +273,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   Result<i64, sqlx::Error>`; `pub async fn speicher::hinweis_pruefen(state: &AppState, einsatz_id: i64)`
   (loggt Fehler, gibt nichts zurück).
 
-- [ ] **Step 1: Failing Tests**
+- [x] **Step 1: Failing Tests**
   - `einsatz_belegt_zaehlt_alle_datei_tabellen`: je eine Zeile in `anhang`, `karte_hintergrundbild`,
     `uhs_plan`, `karte_fremdebene_daten` und `karte_fremdebene_stand` des Einsatzes plus eine Datei
     eines **anderen** Einsatzes → Summe nur der eigenen.
@@ -283,8 +283,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
     `mitarbeit` → keine Zeile.
   - `unter_der_hinweisgrenze_kein_hinweis` (Vorgabe 2 GiB) → keine Zeile.
   - `ein_fehlgeschlagener_upload_prueft_nicht` (400 wegen Dateiname, Grenze 1) → keine Zeile.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.**
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.**
   - Art nach `src/AGENTS.md`, „Benachrichtigungen“: Variante, Stufe `Hinweis`, Titel „Viel Speicher
     belegt“, Migration, Frontend-Katalog `{ name: 'Viel Speicher belegt', stufe: 'hinweis',
     org: false, einstellbar: true }`, Codegen.
@@ -298,9 +298,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
   - Middleware: nach `next.run`, wenn Status 2xx und der Pfadparameter `id` einer
     `/api/incidents/{id}/…`-Route als `i64` lesbar ist (aus `parts` vor dem Weiterreichen
     gelesen), `hinweis_pruefen` abwarten (nicht `spawn`, damit Tests deterministisch sind).
-- [ ] **Step 4: grün** (`upload_grenzen::`, `cargo test --lib benachrichtigung::`,
+- [x] **Step 4: grün** (`upload_grenzen::`, `cargo test --lib benachrichtigung::`,
   `cargo test --lib db::` für die CHECK-Liste, `scripts/check-typ-codegen.sh`, Vitest des Katalogs).
-- [ ] **Step 5: Commit** `feat: Speicherhinweis an die Einsatzleitung je Einsatz (LLH-2188)`.
+- [x] **Step 5: Commit** `feat: Speicherhinweis an die Einsatzleitung je Einsatz (LLH-2188)`.
 
 ### Task 7: Regeln und Doku
 
@@ -311,19 +311,19 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/nuaecp0s3w3pfa03tar75qns
 - Prüfen: `docs/architektur/AGENTS.md` (Mitänderungsregel), `docs/anwender/AGENTS.md` (zählt ein
   Kapitel Hinweisarten oder Upload-Fehler auf? `grep -rn "Auftrag abgelehnt\|zu groß" docs/anwender`)
 
-- [ ] **Step 1: Abschnitt in `src/AGENTS.md`** mit genau diesen Regeln: Dateiname nur über
+- [x] **Step 1: Abschnitt in `src/AGENTS.md`** mit genau diesen Regeln: Dateiname nur über
   `anhang::ermittle_mime_aus`; Plätze, Durchsatz, Platzschranke und Speicherhinweis einer neuen
   Upload-Route allein über `transfer::upload_grenze` (Routen mit Body-Grenze über 4 MiB, Wächter
   `tests/zulassung_guard.rs`; Logo und kleine Importe bewusst ohne); eine neue Tabelle mit
   Datei-Bytes eines Einsatzes kommt in `speicher::einsatz_belegt`; Grenzwerte als Konstanten in
   `transfer` bzw. Startoptionen in `speicher`; Verweis auf das Design-Doc.
-- [ ] **Step 2: Bausteinsicht** nachziehen; Anwenderdoku nur, wenn Step-Prüfung einen Treffer hat.
-- [ ] **Step 3: Prettier/Format** für berührte Frontend-Dateien (`scripts/check-fmt.sh`).
-- [ ] **Step 4: Commit** `docs: Upload-Grenzen in Regeln und Bausteinsicht (LLH-2188)`.
+- [x] **Step 2: Bausteinsicht** nachziehen; Anwenderdoku nur, wenn Step-Prüfung einen Treffer hat.
+- [x] **Step 3: Prettier/Format** für berührte Frontend-Dateien (`scripts/check-fmt.sh`).
+- [x] **Step 4: Commit** `docs: Upload-Grenzen in Regeln und Bausteinsicht (LLH-2188)`.
 
 ### Task 8: Gates
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ohne `| tail`),
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ohne `| tail`),
   Ergebnis festhalten.
-- [ ] **Step 2:** Rote Gates nach „Drei Runden, dann der Mensch“ beheben, je Fix ein Commit.
-- [ ] **Step 3:** Plan vollständig abhaken.
+- [x] **Step 2:** Rote Gates nach „Drei Runden, dann der Mensch“ beheben, je Fix ein Commit.
+- [x] **Step 3:** Plan vollständig abhaken.
