@@ -754,10 +754,15 @@ async fn bestand(pool: &SqlitePool) -> Vec<i64> {
     zahlen
 }
 
+/// Macht einen Block zu einem fremder Installation: dort hat der Einsatz eine andere Nummer, hier
+/// steht also kein Skelett, das ihn als „nicht mehr im Archiv“ abwiese.
+const FREMD: &str = "UPDATE einsatz SET einsatznummer_intern = 'FREMD-1'; ";
+
 /// LLH-2186 (QUER-01, DATEI-03): Ein Block, dessen Schema nicht genau das dieser Version ist,
 /// wird abgelehnt, bevor etwas aus ihm gelesen wird, und die Hauptdatenbank bleibt, wie sie war.
 /// Die präparierte Spalte verließ vorher ihre Anführung im SQL der Übernahme; eine View statt
-/// `einsatz` oder ein fremder Trigger liefen bei jedem Zugriff mit.
+/// `einsatz` oder ein fremder Trigger liefen bei jedem Zugriff mit. Ein gutartiger Block einer
+/// fremden Installation spielt weiter ein.
 #[tokio::test]
 async fn ein_block_mit_fremdem_schema_wird_abgelehnt_und_aendert_nichts() {
     let u = umgebung().await;
@@ -782,7 +787,7 @@ async fn ein_block_mit_fremdem_schema_wird_abgelehnt_und_aendert_nichts() {
     ];
     let vorher = bestand(&u.pool).await;
     for (fall, sql) in faelle {
-        let block = block_umschreiben(&u, sql).await;
+        let block = block_umschreiben(&u, &format!("{FREMD}{sql}")).await;
         let (s, v) = hochladen(
             &u.app,
             &u.admin,
@@ -823,4 +828,17 @@ async fn ein_block_mit_fremdem_schema_wird_abgelehnt_und_aendert_nichts() {
         let im_cache: Vec<&str> = t.spalten.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(im_cache, spalten, "{name}");
     }
+
+    let gutartig = block_umschreiben(&u, FREMD).await;
+    let (s, v) = hochladen(
+        &u.app,
+        &u.admin,
+        &[
+            ("schluessel", None, schluessel.as_bytes()),
+            ("block", Some("b"), &gutartig),
+        ],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(eingespielt(&u.pool).await, 1);
 }
