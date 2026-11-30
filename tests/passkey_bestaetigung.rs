@@ -7,7 +7,7 @@
 use axum::http::StatusCode;
 use serde_json::{json, Value};
 
-use crate::common;
+mod common;
 use common::{anfrage, anfrage_json, benutzer_anlegen, login_cookie, setup_mit_pool};
 
 const PFAD: &str = "/api/auth/confirm";
