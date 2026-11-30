@@ -502,6 +502,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/members/{benutzer_id}",
             delete(routes::einsatz::mitglied_entfernen),
         )
+        .route(
+            "/api/incidents/{id}/members/{benutzer_id}/appoint-lead",
+            post(routes::einsatz::einsatzleitung_bestimmen),
+        )
         .route("/api/incidents/{id}/etb", post(routes::etb::erfassen))
         // Kanonischer Live-Feed des Einsatzes; die Modul-Berechtigung wirkt als Filter je Event
         // statt

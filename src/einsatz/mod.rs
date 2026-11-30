@@ -484,6 +484,9 @@ pub struct MitgliedAnzeige {
     #[sqlx(try_from = "String")]
     pub einsatz_rolle: EinsatzRolle,
     pub zugewiesen_at: String,
+    /// Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines
+    /// gespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung.
+    pub aktiv: bool,
     /// Führungsstelle als Freitext — oder, bei `fuehrungsfunktion` Führungshilfspersonal/
     /// Fachberater, deren Bezeichnung (Doppelrolle, LFH-549).
     #[serde(skip_serializing_if = "Option::is_none")]

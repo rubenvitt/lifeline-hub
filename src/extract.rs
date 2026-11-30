@@ -216,6 +216,26 @@ where
     }
 }
 
+/// `Option<JsonBody<T>>` (LLH-2198): ohne `Content-Type` `None`, sonst wie [`JsonBody`]. Für
+/// Routen, die bisher keinen Body hatten und einen optionalen bekommen; ein Body mit falschem
+/// Content-Type bleibt 400.
+impl<T, S> axum::extract::OptionalFromRequest<S> for JsonBody<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Option<Self>, Self::Rejection> {
+        match <axum::Json<T> as axum::extract::OptionalFromRequest<S>>::from_request(req, state)
+            .await
+        {
+            Ok(wert) => Ok(wert.map(|axum::Json(w)| JsonBody(w))),
+            Err(rejection) => Err(rejection_zu_app_error(rejection)),
+        }
+    }
+}
+
 /// Text jeder formal ungültigen JSON-Anfrage (400), für Anwender lesbar (LLH-1830, Regel:
 /// `frontend/AGENTS.md`, „Anrede“). Was axum oder serde genau bemängelt, steht nur im Log.
 pub const EINGABE_FORMAT_TEXT: &str = "Die Eingabe hat ein unerwartetes Format und wurde nicht \

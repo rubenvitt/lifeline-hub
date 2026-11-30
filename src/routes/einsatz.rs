@@ -6,8 +6,8 @@ use crate::benachrichtigung::{
 use crate::einsatz::aufbewahrung_kategorie::KategorieAufbewahrungAnzeige;
 use crate::einsatz::berechtigung::ist_fristverkuerzung;
 use crate::einsatz::kontext::{
-    EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzVerwaltungszugriff,
-    EinsatzWiedereroeffnungszugriff,
+    EinsatzAdminzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
+    EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
 use crate::einsatz::{
     einstellungen, modul, modul_override, repo, EinsatzAnzeige, EinsatzRolle, Einsatzart,
@@ -1242,18 +1242,8 @@ pub async fn mitglied_setzen(
         Some(true) => {}
     }
 
-    // Letzte Einsatzleitung nicht herabstufen.
-    if neue_rolle != EinsatzRolle::Einsatzleitung {
-        let aktuelle = repo::rolle_von(&state.pool, id, ziel_id).await?;
-        if aktuelle == Some(EinsatzRolle::Einsatzleitung)
-            && repo::zaehle_einsatzleitung(&state.pool, id).await? <= 1
-        {
-            return Err(AppError::Conflict(
-                "Die letzte Einsatzleitung kann nicht herabgestuft werden".into(),
-            ));
-        }
-    }
-
+    // Die letzte aktive Einsatzleitung schützt `setze_mitgliedschaft` in seiner Transaktion
+    // (LLH-2198).
     let aufgenommen = repo::setze_mitgliedschaft(
         &state.pool,
         id,
@@ -1296,21 +1286,53 @@ pub async fn mitglied_entfernen(
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
 
-    let ziel_rolle = repo::rolle_von(&state.pool, id, ziel_id)
-        .await?
-        .ok_or(AppError::NotFound)?;
-    if ziel_rolle == EinsatzRolle::Einsatzleitung
-        && repo::zaehle_einsatzleitung(&state.pool, id).await? <= 1
-    {
-        return Err(AppError::Conflict(
-            "Die letzte Einsatzleitung kann nicht entfernt werden".into(),
-        ));
-    }
-
+    // 404 ohne Mitgliedschaft, 409 bei der letzten aktiven Einsatzleitung (LLH-2198).
     repo::entferne(&state.pool, id, ziel_id).await?;
     // Die entfernte Person ist kein Mitglied mehr, ihre Liste verliert den Einsatz trotzdem;
     // ihr offener Kopf verliert das Schreibrecht (LFH-854).
     mitglieder_geaendert(&state, id, ziel_id).await;
+    Ok(Json(repo::mitglieder(&state.pool, id).await?))
+}
+
+/// POST /api/incidents/{id}/members/{benutzer_id}/appoint-lead — Rückweg (LLH-2198, Entwurf D3):
+/// der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung, wenn der Einsatz keine aktive
+/// mehr hat (sonst 409). Schreibt einen ETB-Systemeintrag; Folgen wie `mitglied_setzen`.
+pub async fn einsatzleitung_bestimmen(
+    State(state): State<AppState>,
+    ctx: EinsatzAdminzugriff,
+    PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
+    let id = ctx.einsatz.id;
+    let name: Option<String> = sqlx::query_scalar(
+        "SELECT anzeigename FROM benutzer b JOIN einsatz e ON e.id = ? \
+         WHERE b.id = ? AND b.org_id = e.org_id",
+    )
+    .bind(id)
+    .bind(ziel_id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some(name) = name else {
+        return Err(AppError::NotFound);
+    };
+    let text = format!("Einsatzleitung durch Administration bestimmt: {name}");
+    let (aufgenommen, etb_id) =
+        repo::bestimme_einsatzleitung(&state.pool, id, ziel_id, ctx.benutzer.id, &text).await?;
+    etb_eintraege_melden(&state, id, &[etb_id]);
+    mitglieder_geaendert(&state, id, ziel_id).await;
+    if aufgenommen {
+        benachrichtigung::melden(
+            &state.pool,
+            &state.live,
+            Anlass::neu(
+                id,
+                BenachrichtigungArt::EinsatzAufnahme,
+                Bezug::neu(BenachrichtigungBezugTyp::Einsatz, id),
+            )
+            .von(ctx.benutzer.id)
+            .an(Adressat::Nutzer(ziel_id)),
+        )
+        .await;
+    }
     Ok(Json(repo::mitglieder(&state.pool, id).await?))
 }
 

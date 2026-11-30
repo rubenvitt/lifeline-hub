@@ -83,6 +83,10 @@ pub enum AppError {
     /// übrigen 409 (Lebenszyklus, doppelte Bezeichnung) trennt und nur hier „Zwischenzeitlich
     /// geändert“ fragt (`src/AGENTS.md`, Statuscode-Konvention).
     Veraltet,
+    /// Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze (409, LLH-2198):
+    /// `{error, grund: "letzte_einsatzleitung", incidents: [{id, name}]}`. Deaktivieren geht erst
+    /// mit Bestätigung; der Client nennt die Einsätze in der Rückfrage.
+    LetzteEinsatzleitung(Vec<BetroffenerEinsatz>),
     /// Eine Fremdebene der Lagekarte ist abgelehnt (LLH-2099): `{error, grund}` mit dem Code aus
     /// [`FremdebeneFehler`], 413 bei `zu_gross`, sonst 400. Der Client zeigt den Text zum Code.
     Fremdebene(FremdebeneFehler),
@@ -91,6 +95,17 @@ pub enum AppError {
 /// Wert von `grund` im Umschlag von [`AppError::NichtInListe`]; der Client vergleicht ihn
 /// (`frontend/src/api/client.ts`, `GRUND_NICHT_IN_LISTE`).
 pub const GRUND_NICHT_IN_LISTE: &str = "nicht_in_liste";
+
+/// Ein Einsatz im Umschlag von [`AppError::LetzteEinsatzleitung`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, sqlx::FromRow)]
+pub struct BetroffenerEinsatz {
+    pub id: i64,
+    pub name: String,
+}
+
+/// Wert von `grund` im Umschlag von [`AppError::LetzteEinsatzleitung`]; der Client vergleicht
+/// ihn (`frontend/src/api/client.ts`, `GRUND_LETZTE_EINSATZLEITUNG`).
+pub const GRUND_LETZTE_EINSATZLEITUNG: &str = "letzte_einsatzleitung";
 
 /// Wert von `grund` im Umschlag von [`AppError::Veraltet`]; der Client vergleicht ihn
 /// (`frontend/src/api/client.ts`, `GRUND_VERALTET`).
@@ -182,6 +197,10 @@ impl std::fmt::Display for AppError {
             AppError::UpgradeRequired(m) => write!(f, "{m}"),
             AppError::Zeilen { meldung, .. } => write!(f, "{meldung}"),
             AppError::Fremdebene(fehler) => write!(f, "{}", fehler.meldung()),
+            AppError::LetzteEinsatzleitung(_) => write!(
+                f,
+                "Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze"
+            ),
         }
     }
 }
@@ -212,7 +231,9 @@ impl AppError {
             }
             AppError::NotFound | AppError::NichtInListe => StatusCode::NOT_FOUND,
             AppError::Validation(_) => StatusCode::BAD_REQUEST,
-            AppError::Conflict(_) | AppError::Veraltet => StatusCode::CONFLICT,
+            AppError::Conflict(_) | AppError::Veraltet | AppError::LetzteEinsatzleitung(_) => {
+                StatusCode::CONFLICT
+            }
             AppError::UnprocessableEntity(_) | AppError::UnprocessableGrund { .. } => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
@@ -375,6 +396,18 @@ impl IntoResponse for AppError {
             return (
                 status,
                 Json(json!({ "error": message, "grund": GRUND_VERALTET })),
+            )
+                .into_response();
+        }
+        if let AppError::LetzteEinsatzleitung(einsaetze) = &self {
+            let message = self.public_message();
+            return (
+                status,
+                Json(json!({
+                    "error": message,
+                    "grund": GRUND_LETZTE_EINSATZLEITUNG,
+                    "incidents": einsaetze,
+                })),
             )
                 .into_response();
         }

@@ -2224,7 +2224,7 @@ pub async fn mitglieder(
 ) -> Result<Vec<MitgliedAnzeige>, AppError> {
     let mut liste = sqlx::query_as::<_, MitgliedAnzeige>(
         "SELECT m.benutzer_id, b.anzeigename, b.benutzername, m.einsatz_rolle, m.zugewiesen_at, \
-                m.fuehrungsstelle, m.fuehrungsfunktion \
+                b.aktiv, m.fuehrungsstelle, m.fuehrungsfunktion \
          FROM einsatz_mitgliedschaft m \
          JOIN benutzer b ON b.id = m.benutzer_id \
          WHERE m.einsatz_id = ? \
@@ -2294,6 +2294,15 @@ pub async fn setze_mitgliedschaft(
     // sie per `Funktionsangabe::as_freitext` und schreibt im selben Zug. `BEGIN IMMEDIATE` hält
     // ein paralleles Setzen der Funktion dazwischen heraus.
     crate::write_retry!(pool, |conn| {
+        // Letzte aktive Einsatzleitung nicht herabstufen (LLH-2198): gezählt unter dem Schreib-Lock,
+        // damit zwei gleichzeitige Herabstufungen nicht beide die Zahl 2 sehen.
+        if rolle != EinsatzRolle::Einsatzleitung
+            && ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await?
+        {
+            return Err(AppError::Conflict(
+                "Die letzte Einsatzleitung kann nicht herabgestuft werden".into(),
+            ));
+        }
         let eingefuegt = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO einsatz_mitgliedschaft \
                 (einsatz_id, benutzer_id, einsatz_rolle, fuehrungsstelle, fuehrungsfunktion) \
@@ -2375,31 +2384,165 @@ async fn gewichene_funktion(
     }))
 }
 
-/// Entfernt eine Mitgliedschaft (idempotent).
+/// Entfernt eine Mitgliedschaft. 404 ohne Mitgliedschaft, 409, wenn sie die letzte aktive
+/// Einsatzleitung ist (LLH-2198); Prüfen und Löschen in einer Schreibtransaktion.
 pub async fn entferne(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?")
+    crate::write_retry!(pool, |conn| {
+        let besteht: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+        )
         .bind(einsatz_id)
         .bind(benutzer_id)
-        .execute(pool)
+        .fetch_optional(&mut *conn)
         .await?;
-    Ok(())
+        if besteht.is_none() {
+            return Err(AppError::NotFound);
+        }
+        if ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await? {
+            return Err(AppError::Conflict(
+                "Die letzte Einsatzleitung kann nicht entfernt werden".into(),
+            ));
+        }
+        sqlx::query("DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?")
+            .bind(einsatz_id)
+            .bind(benutzer_id)
+            .execute(&mut *conn)
+            .await?;
+        Ok(())
+    })
 }
 
-/// Anzahl der Einsatzleitungen in einem Einsatz (für den „letzte Leitung"-Schutz).
-pub async fn zaehle_einsatzleitung(pool: &SqlitePool, einsatz_id: i64) -> Result<i64, AppError> {
+/// Rückweg (LLH-2198, Entwurf D3): `benutzer_id` wird Einsatzleitung, aber nur, wenn der Einsatz
+/// keine aktive Einsatzleitung hat (sonst 409). Das Ziel muss ein aktives Konto der Einsatz-Org
+/// sein, kein Gerätekonto, kein Stellvertreter (404 bzw. 409 wie `mitglied_setzen`). Prüfen,
+/// Schreiben und der ETB-Eintrag `etb_text` in einer Schreibtransaktion. Liefert, ob die Person
+/// neu aufgenommen wurde, und die id des ETB-Eintrags.
+pub async fn bestimme_einsatzleitung(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    von_benutzer_id: i64,
+    etb_text: &str,
+) -> Result<(bool, i64), AppError> {
+    let einstellungen = super::einstellungen::laden_oder_default(pool, einsatz_id).await?;
+    crate::write_retry!(pool, |conn| {
+        let ziel_aktiv: Option<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT b.aktiv FROM benutzer b JOIN einsatz e ON e.id = ? \
+             WHERE b.id = ? AND b.org_id = e.org_id AND {} AND {}",
+            crate::geraet::repo::OHNE_GERAETEKONTEN,
+            crate::instanz::spiegel::OHNE_STELLVERTRETER
+        )))
+        .bind(einsatz_id)
+        .bind(benutzer_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        match ziel_aktiv {
+            None => return Err(AppError::NotFound),
+            Some(false) => return Err(AppError::Conflict("Benutzer ist deaktiviert".into())),
+            Some(true) => {}
+        }
+        if zaehle_aktive_einsatzleitung_tx(&mut *conn, einsatz_id).await? > 0 {
+            return Err(AppError::Conflict(
+                "Der Einsatz hat eine aktive Einsatzleitung".into(),
+            ));
+        }
+        let bestand: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+        )
+        .bind(einsatz_id)
+        .bind(benutzer_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        sqlx::query(
+            "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+             VALUES (?1, ?2, ?3) \
+             ON CONFLICT(einsatz_id, benutzer_id) DO UPDATE SET einsatz_rolle = excluded.einsatz_rolle",
+        )
+        .bind(einsatz_id)
+        .bind(benutzer_id)
+        .bind(EINSATZ_ROLLE_LEITUNG)
+        .execute(&mut *conn)
+        .await?;
+        let neu = bestand.is_none();
+        let etb_id = crate::etb::system_audit_tx(
+            &mut *conn,
+            einsatz_id,
+            von_benutzer_id,
+            einstellungen.etb_startwert(),
+            etb_text,
+        )
+        .await?;
+        Ok((neu, etb_id))
+    })
+}
+
+/// Die laufenden Einsätze, deren einzige aktive Einsatzleitung `benutzer_id` ist (LLH-2198):
+/// Status aktiv, nicht gelöscht, kein Spiegel (dessen Leitung führt die andere Instanz). Leer,
+/// wenn das Konto selbst nicht aktiv ist. Innerhalb der Schreibtransaktion des Deaktivierens.
+pub async fn einsaetze_mit_letzter_aktiver_leitung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    benutzer_id: i64,
+) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
+    sqlx::query_as(
+        "SELECT e.id, e.bezeichnung AS name FROM einsatz e \
+         JOIN einsatz_mitgliedschaft m ON m.einsatz_id = e.id \
+         JOIN benutzer b ON b.id = m.benutzer_id \
+         WHERE m.benutzer_id = ?1 AND m.einsatz_rolle = ?2 AND b.aktiv = 1 \
+           AND e.status = ?3 AND e.geloescht_at IS NULL \
+           AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = e.id) \
+           AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m2 \
+                           JOIN benutzer b2 ON b2.id = m2.benutzer_id \
+                           WHERE m2.einsatz_id = e.id AND m2.einsatz_rolle = ?2 \
+                             AND b2.aktiv = 1 AND m2.benutzer_id <> ?1) \
+         ORDER BY e.id",
+    )
+    .bind(benutzer_id)
+    .bind(EINSATZ_ROLLE_LEITUNG)
+    .bind(EinsatzStatus::Aktiv.as_str())
+    .fetch_all(conn)
+    .await
+    .map_err(Into::into)
+}
+
+/// Anzahl der aktiven Einsatzleitungen eines Einsatzes (LLH-2198): Mitgliedschaften mit Rolle
+/// Einsatzleitung, deren Konto aktiv ist. Ein deaktiviertes Konto und ein Stellvertreter
+/// (`aktiv = 0`) zählen nicht. Innerhalb einer Schreibtransaktion aufrufen.
+pub async fn zaehle_aktive_einsatzleitung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+) -> Result<i64, AppError> {
     sqlx::query_scalar(
-        "SELECT COUNT(*) FROM einsatz_mitgliedschaft \
-         WHERE einsatz_id = ? AND einsatz_rolle = ?",
+        "SELECT COUNT(*) FROM einsatz_mitgliedschaft m JOIN benutzer b ON b.id = m.benutzer_id \
+         WHERE m.einsatz_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1",
     )
     .bind(einsatz_id)
     .bind(EINSATZ_ROLLE_LEITUNG)
-    .fetch_one(pool)
+    .fetch_one(conn)
     .await
     .map_err(Into::into)
+}
+
+/// Ob `benutzer_id` aktive Einsatzleitung ist und keine weitere aktive neben sich hat.
+async fn ist_letzte_aktive_einsatzleitung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+) -> Result<bool, AppError> {
+    let ist_aktive_leitung: Option<i64> = sqlx::query_scalar(
+        "SELECT 1 FROM einsatz_mitgliedschaft m JOIN benutzer b ON b.id = m.benutzer_id \
+         WHERE m.einsatz_id = ? AND m.benutzer_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1",
+    )
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .bind(EINSATZ_ROLLE_LEITUNG)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(ist_aktive_leitung.is_some()
+        && zaehle_aktive_einsatzleitung_tx(conn, einsatz_id).await? <= 1)
 }
 
 /// Riegel gegen den Lebenszyklus INNERHALB einer Schreibtransaktion.

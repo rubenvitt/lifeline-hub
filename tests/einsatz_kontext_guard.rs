@@ -45,6 +45,8 @@ const SANKTIONIERTE_GATES: &[&str] = &[
     // LLH-1817: Erfassen ohne Schreibrecht (Mitarbeit), nur an der Positivliste.
     "EinsatzErfassungszugriff",
     "EinsatzErfassungsfreigabe",
+    // LLH-2198: Einsatzleitung bestimmen, System-Admin der Einsatz-Org, aktiver Einsatz.
+    "EinsatzAdminzugriff",
 ];
 
 /// Handler, die BEWUSST nur den Org-Floor (`EinsatzKontext`) ziehen, ohne Read-/Write-
