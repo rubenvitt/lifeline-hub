@@ -34,6 +34,13 @@ pub const OEFFNUNG_MAX: usize = 64;
 /// So viele Öffnungen zeigt die Liste je Freigabe, die jüngsten zuerst.
 pub const PROTOKOLL_ANZEIGE_MAX: i64 = 20;
 
+/// So viele Öffnungen bekommen je Freigabe eine eigene Zeile im Protokoll (LLH-2197, GER-06);
+/// jede weitere zählt in die Sammelzeile [`OEFFNUNG_WEITERE`].
+pub const OEFFNUNGEN_MAX: i64 = 500;
+
+/// So viele Abrufe trägt ein Link je Minute (LLH-2197, GER-06).
+pub const ABRUFE_JE_MINUTE: u32 = 120;
+
 wire_enum! {
     /// Was ein Link zeigt (design.md D4). `oeffentlich` ist eine Teilmenge von `lagebild`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
