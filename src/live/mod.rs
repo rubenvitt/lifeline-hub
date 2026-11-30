@@ -929,7 +929,11 @@ impl LiveHub {
     /// Entscheidet für einen neuen Meldungsvorschlag am Einsatz, ob jetzt, als Nachlauf oder gar
     /// nicht gesendet wird, und vermerkt die Entscheidung. Räumt Einsätze ohne geplanten Nachlauf
     /// auf, deren Fenster vorbei ist.
-    pub fn vorschlag_buendel(&self, einsatz_id: i64, jetzt: tokio::time::Instant) -> BuendelSchritt {
+    pub fn vorschlag_buendel(
+        &self,
+        einsatz_id: i64,
+        jetzt: tokio::time::Instant,
+    ) -> BuendelSchritt {
         let mut buendel = self
             .vorschlag_buendel
             .lock()
@@ -967,7 +971,9 @@ impl LiveHub {
     /// Nachlauf trägt den letzten Stand; ohne Tokio-Laufzeit wird sofort gesendet.
     pub fn publiziere_meldung_vorschlag(&self, einsatz_id: i64) {
         match self.vorschlag_buendel(einsatz_id, tokio::time::Instant::now()) {
-            BuendelSchritt::Sofort => self.publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag),
+            BuendelSchritt::Sofort => {
+                self.publiziere_einsatz(einsatz_id, LiveEvent::MeldungVorschlag)
+            }
             BuendelSchritt::Nichts => {}
             BuendelSchritt::Nachlauf(warten) => {
                 let Ok(laufzeit) = tokio::runtime::Handle::try_current() else {

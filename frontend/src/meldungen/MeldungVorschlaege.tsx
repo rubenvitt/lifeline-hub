@@ -177,10 +177,13 @@ export default function MeldungVorschlaege({
     },
   });
 
-  // Sammelverwerfen je Zugang (LLH-2180): räumt eine Flut mit einem Handgriff ab.
+  // Sammelverwerfen je Zugang (LLH-2180): räumt eine Flut mit einem Handgriff ab. Der Grund einer
+  // Ablehnung steht unter den Knöpfen (LFH-1077), nicht im Toast.
+  const sammelFehler = useZeilenFehler<string>();
   const sammel = useMutation({
     mutationFn: (v: { einsatzId: number; zugang: ReportSuggestionAccessCount }) =>
       verwirfMeldungVorschlaegeVonZugang(v.einsatzId, v.zugang.id),
+    onMutate: (v) => sammelFehler.beginne(v.zugang.id),
     onSuccess: (antwort, v) => {
       void neuAbfragen(v.einsatzId);
       void qc.invalidateQueries({ queryKey: einsatzKeys.modulZaehler(v.einsatzId) });
@@ -191,7 +194,7 @@ export default function MeldungVorschlaege({
       );
     },
     onError: (e, v) => {
-      message.error(fehlerText(e) || 'Verwerfen fehlgeschlagen');
+      if (v.einsatzId === einsatzId) sammelFehler.melde(v.zugang.id, e, 'Verwerfen fehlgeschlagen');
       if (e instanceof ApiError && e.status === 409) void neuAbfragen(v.einsatzId);
     },
   });
@@ -222,26 +225,41 @@ export default function MeldungVorschlaege({
         >
           {darfSchreiben && jeZugang.length > 0 && (
             <PaneelZeile>
-              <Knopfreihe aria-label="Vorschläge je Zugang verwerfen">
-                {jeZugang.map((z) => (
-                  <Popconfirm
-                    key={z.id}
-                    title={`Alle ${z.count} Vorschläge von „${z.name}“ verwerfen?`}
-                    description="Sie lassen sich danach nicht mehr übernehmen."
-                    okText="Vorschläge verwerfen"
-                    cancelText="Abbrechen"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={() => sammel.mutate({ einsatzId, zugang: z })}
-                  >
-                    <Button
-                      danger
-                      loading={sammel.isPending && sammel.variables?.zugang.id === z.id}
+              <Stapel abstand="xs">
+                <Knopfreihe aria-label="Vorschläge je Zugang verwerfen">
+                  {jeZugang.map((z) => (
+                    <Popconfirm
+                      key={z.id}
+                      title={`Alle ${z.count} Vorschläge von „${z.name}“ verwerfen?`}
+                      description="Die Vorschläge lassen sich danach nicht mehr übernehmen."
+                      okText="Vorschläge verwerfen"
+                      cancelText="Abbrechen"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() => sammel.mutate({ einsatzId, zugang: z })}
                     >
-                      {`Alle ${z.count} von „${z.name}“ verwerfen`}
-                    </Button>
-                  </Popconfirm>
-                ))}
-              </Knopfreihe>
+                      <Button
+                        danger
+                        loading={sammel.isPending && sammel.variables?.zugang.id === z.id}
+                      >
+                        {`Alle ${z.count} von „${z.name}“ verwerfen`}
+                      </Button>
+                    </Popconfirm>
+                  ))}
+                </Knopfreihe>
+                {jeZugang.map((z) => {
+                  const grund = sammelFehler.grund(z.id);
+                  return (
+                    grund && (
+                      <ZeilenFehler
+                        key={z.id}
+                        kennung={z.name}
+                        fehler={grund.fehler}
+                        fallback={grund.fallback}
+                      />
+                    )
+                  );
+                })}
+              </Stapel>
             </PaneelZeile>
           )}
           {vorschlaege.map((v) => {

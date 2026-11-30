@@ -613,7 +613,16 @@ mod tests {
         empfangen_at: &str,
         jetzt: &str,
     ) -> (Vorschlag, bool) {
-        match einreichung(pool, einsatz_id, zugang_id, external_id, empfangen_at, jetzt).await {
+        match einreichung(
+            pool,
+            einsatz_id,
+            zugang_id,
+            external_id,
+            empfangen_at,
+            jetzt,
+        )
+        .await
+        {
             Einreichung::Neu(v) => (v, true),
             Einreichung::Wiederholung(v) => (v, false),
             andere => panic!("unerwartet an einer Grenze: {andere:?}"),
@@ -905,7 +914,15 @@ mod tests {
     async fn abgelaufene_belegen_den_deckel_nicht() {
         let pool = db::test_pool().await;
         let (e, z, _) = grundlage(&pool).await;
-        massen(&pool, e, &z, OFFENE_JE_ZUGANG, "2026-11-27 20:00:00", "offen").await;
+        massen(
+            &pool,
+            e,
+            &z,
+            OFFENE_JE_ZUGANG,
+            "2026-11-27 20:00:00",
+            "offen",
+        )
+        .await;
         assert!(matches!(
             einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
             Einreichung::Neu(_)
@@ -916,7 +933,15 @@ mod tests {
     async fn der_tausendunderste_am_tag_ist_zu_viel() {
         let pool = db::test_pool().await;
         let (e, z, _) = grundlage(&pool).await;
-        massen(&pool, e, &z, NEUE_JE_TAG, "2026-11-27 10:00:01", "verworfen").await;
+        massen(
+            &pool,
+            e,
+            &z,
+            NEUE_JE_TAG,
+            "2026-11-27 10:00:01",
+            "verworfen",
+        )
+        .await;
         assert!(matches!(
             einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
             Einreichung::Tagesgrenze
@@ -948,7 +973,10 @@ mod tests {
         massen(&pool, e, &z, LISTE_MAX + 5, JETZT, "offen").await;
         let liste = offene(&pool, e, JETZT).await.unwrap();
         assert_eq!(liste.len() as i64, LISTE_MAX);
-        assert!(liste.windows(2).all(|w| w[0].id < w[1].id), "älteste zuerst");
+        assert!(
+            liste.windows(2).all(|w| w[0].id < w[1].id),
+            "älteste zuerst"
+        );
         assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), LISTE_MAX + 5);
         let kopf = liste[0].zugang.as_ref().unwrap();
         assert_eq!((kopf.id.as_str(), kopf.name.as_str()), (z.as_str(), "Z1"));
@@ -993,8 +1021,18 @@ mod tests {
         massen(&pool, e, &z2, 2, JETZT, "offen").await;
 
         let mut c = pool.acquire().await.unwrap();
-        assert_eq!(verwerfen_je_zugang_tx(&mut c, e + 99, &z1, b, JETZT).await.unwrap(), 0);
-        assert_eq!(verwerfen_je_zugang_tx(&mut c, e, &z1, b, JETZT).await.unwrap(), 3);
+        assert_eq!(
+            verwerfen_je_zugang_tx(&mut c, e + 99, &z1, b, JETZT)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            verwerfen_je_zugang_tx(&mut c, e, &z1, b, JETZT)
+                .await
+                .unwrap(),
+            3
+        );
         drop(c);
         assert_eq!(zaehle_offene(&pool, e, JETZT).await.unwrap(), 2);
         let je_status: Vec<(String, i64)> = sqlx::query_as(

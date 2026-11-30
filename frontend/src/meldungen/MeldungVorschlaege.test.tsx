@@ -214,4 +214,19 @@ describe('Vorschläge im Meldungseingang (LLH-2112)', () => {
     await waitFor(() => expect(verwirfMeldungVorschlaegeVonZugang).toHaveBeenCalledWith(7, 'z-1'));
     expect(await screen.findByText('5 Vorschläge verworfen')).toBeInTheDocument();
   });
+
+  it('zeigt den Grund eines abgelehnten Sammelverwerfens am Knopf, ohne Toast (LLH-2180)', async () => {
+    listeMeldungVorschlaege.mockResolvedValue(liste([NORD, BRUECKE], 3));
+    verwirfMeldungVorschlaegeVonZugang.mockRejectedValue(
+      new ApiError(403, 'Keine Berechtigung für diesen Einsatz'),
+    );
+    renderMitProviders(<MeldungVorschlaege einsatzId={7} darfSchreiben />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Alle 5 von „Mesh-Brücke ELW“ verwerfen' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorschläge verwerfen' }));
+    const grund = await screen.findByRole('alert');
+    expect(grund).toHaveTextContent('Keine Berechtigung für diesen Einsatz');
+    expect(document.querySelector('.ant-message-notice')).toBeNull();
+  });
 });
