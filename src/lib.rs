@@ -80,6 +80,7 @@ pub mod public_api;
 pub mod routes;
 pub mod schaden;
 pub mod schichtmodell;
+pub mod speicher;
 pub mod sprechgruppe;
 pub mod staerke;
 pub mod stammdaten_eingang;

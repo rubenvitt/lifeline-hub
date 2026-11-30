@@ -54,6 +54,9 @@ pub struct AppState {
     /// Zuschaltungen der Drohnenquellen und ihr letzter Stand (LLH-2105): Abbild von
     /// `adapter_einsatz`, nur im Arbeitsspeicher.
     pub drohne: std::sync::Arc<crate::drohne::Store>,
+    /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
+    /// keine Schranke.
+    pub speicher: crate::speicher::Speichergrenzen,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -3487,6 +3490,7 @@ mod tests {
             ausgang_wecker: Default::default(),
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
+            speicher: Default::default(),
         }
     }
 

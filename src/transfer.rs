@@ -179,7 +179,8 @@ impl Drop for KontoPlatz {
 
 /// Konto-Schicht der Upload-Routen (LLH-2188), außen vor [`upload_grenze`]: bestimmt das Konto
 /// über denselben Extractor wie die Handler (ohne Sitzung dessen 401, ohne einen Platz zu
-/// belegen) und belegt einen der [`MAX_UPLOADS_JE_KONTO`] Plätze des Kontos, sonst sofort 429
+/// belegen), prüft den Mindestplatz (`speicher::pruefe_platz`, 503) und belegt einen der
+/// [`MAX_UPLOADS_JE_KONTO`] Plätze des Kontos, sonst sofort 429
 /// mit `Retry-After`. Erst danach kommt der gemeinsame Platz, damit ein Konto am Limit keinen
 /// gemeinsamen Platz belegt. Der Platz lebt bis zur Antwort.
 pub async fn upload_konto(
@@ -198,6 +199,13 @@ pub async fn upload_konto(
         Ok(crate::auth::session::CurrentUser(b)) => b,
         Err(fehler) => return fehler.into_response(),
     };
+    // Mindestplatz vor dem ersten gelesenen Byte (LLH-2188, `speicher`).
+    if let Err(fehler) = crate::speicher::pruefe_platz(
+        &waechter.app.speicher,
+        crate::speicher::benoetigt(&parts.headers),
+    ) {
+        return fehler.into_response();
+    }
     let Some(platz) = waechter.platz_holen(benutzer.id) else {
         tracing::info!(
             benutzer_id = benutzer.id,

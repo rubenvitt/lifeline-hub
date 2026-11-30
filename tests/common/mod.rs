@@ -164,6 +164,7 @@ pub fn test_state(pool: &sqlx::SqlitePool, live: &LiveHub) -> AppState {
         ausgang_wecker: Default::default(),
         fremdebene_abrufer: Default::default(),
         drohne: Default::default(),
+        speicher: Default::default(),
     }
 }
 

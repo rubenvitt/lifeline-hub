@@ -433,3 +433,68 @@ async fn upload_ohne_sitzung_ist_401() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{text}");
 }
+
+// ---------- Mindestplatz (DATEI-07) ----------
+
+const MIB: u64 = 1024 * 1024;
+
+/// Akzeptanz DATEI-07: unter dem Mindestplatz wird kein Upload gespeichert, und die Antwort sagt
+/// warum. Die Platzquelle ist fest (100 MiB frei), der Mindestplatz 1024 MiB.
+#[tokio::test]
+async fn unter_mindestplatz_wird_nichts_gespeichert() {
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher = lifeline_hub::speicher::Speichergrenzen {
+            platz: lifeline_hub::speicher::Platzquelle::Fest(100 * MIB),
+            mindestplatz: 1024 * MIB,
+            ..Default::default()
+        };
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let antwort = app
+        .clone()
+        .oneshot(post(
+            &format!("/api/incidents/{einsatz}/attachments"),
+            &admin,
+            Body::from(multipart("foto.jpg", MINI_JPEG)),
+        ))
+        .await
+        .unwrap();
+    assert!(
+        antwort.headers().get(header::RETRY_AFTER).is_none(),
+        "Warten hilft nicht"
+    );
+    let (status, text) = status_und_text(antwort).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{text}");
+    assert!(
+        text.contains("Auf dem Server ist zu wenig Speicherplatz frei (100 MiB frei, mindestens"),
+        "{text}"
+    );
+    assert!(text.contains("Bitte die Verwaltung informieren."), "{text}");
+    assert_eq!(anhang_anzahl(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn mit_genug_platz_wird_gespeichert() {
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher = lifeline_hub::speicher::Speichergrenzen {
+            platz: lifeline_hub::speicher::Platzquelle::Fest(2048 * MIB),
+            mindestplatz: 1024 * MIB,
+            ..Default::default()
+        };
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (status, text) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        "foto.jpg",
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{text}");
+    assert_eq!(anhang_anzahl(&pool).await, 1);
+}
