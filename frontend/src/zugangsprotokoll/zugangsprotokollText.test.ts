@@ -82,6 +82,18 @@ describe('instanzText (LLH-1490)', () => {
     expect(instanzText({ passkeys_entfernt: 1 })).toBe('1 Passkey entfernt');
     expect(instanzText({ passkeys_entfernt: 3 })).toBe('3 Passkeys entfernt');
   });
+
+  it('nennt zu entfernten Passkeys die beendeten Anmeldungen (LLH-2174)', () => {
+    expect(instanzText({ passkeys_entfernt: 2, sitzungen_beendet: 3 })).toBe(
+      '2 Passkeys entfernt · 3 Anmeldungen beendet',
+    );
+    expect(instanzText({ passkeys_entfernt: 1, sitzungen_beendet: 1 })).toBe(
+      '1 Passkey entfernt · 1 Anmeldung beendet',
+    );
+    // Ohne beendete Anmeldungen bleibt es beim Passkey-Teil.
+    expect(instanzText({ passkeys_entfernt: 1, sitzungen_beendet: 0 })).toBe('1 Passkey entfernt');
+    expect(AKTION_TEXT.passkeys_entfernt).toBe('Passkeys entfernt');
+  });
 });
 
 describe('Bestätigung nachgelieferter Schlüssel (LLH-1605)', () => {

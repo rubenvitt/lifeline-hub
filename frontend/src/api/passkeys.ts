@@ -22,3 +22,34 @@ export function entferneEigenenPasskey(
     'DELETE',
   );
 }
+
+/** Passkeys einer Person für den Admin (LLH-2174). Die Liste trägt keine Schlüsseldaten. */
+export function ladePasskeysVon(benutzerId: number): Promise<PasskeyAnzeige[]> {
+  return apiGet<PasskeyAnzeige[]>(`/api/users/${benutzerId}/passkeys`);
+}
+
+/**
+ * Entfernt einen Passkey der Person. `end_sessions` beendet dabei alle Anmeldungen des Kontos.
+ * Unter Passkey-Pflicht lehnt der Server den letzten ab (422, `grund` {@link GRUND_LETZTER_PASSKEY}).
+ */
+export function entfernePasskeyVon(
+  benutzerId: number,
+  id: number,
+  endSessions: boolean,
+): Promise<PasskeysEntfernt> {
+  return apiSend<PasskeysEntfernt>(
+    `/api/users/${benutzerId}/passkeys/${id}?end_sessions=${endSessions ? 'true' : 'false'}`,
+    'DELETE',
+  );
+}
+
+/** Entfernt alle Passkeys der Person; sonst wie {@link entfernePasskeyVon}. */
+export function entferneAllePasskeysVon(
+  benutzerId: number,
+  endSessions: boolean,
+): Promise<PasskeysEntfernt> {
+  return apiSend<PasskeysEntfernt>(
+    `/api/users/${benutzerId}/passkeys?end_sessions=${endSessions ? 'true' : 'false'}`,
+    'DELETE',
+  );
+}

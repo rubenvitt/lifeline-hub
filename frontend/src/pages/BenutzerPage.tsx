@@ -32,6 +32,8 @@ import { useAuth } from '../auth/AuthContext';
 import SitzungsListe from '../auth/SitzungsListe';
 import EinmalpasswortVergeben from '../auth/EinmalpasswortVergeben';
 import { beendeAlleSitzungenVon, beendeSitzungVon, ladeSitzungenVon } from '../api/sitzungen';
+import PasskeyListe from '../auth/PasskeyListe';
+import { entferneAllePasskeysVon, entfernePasskeyVon, ladePasskeysVon } from '../api/passkeys';
 import { globalKeys } from '../api/queryKeys';
 import { loadLetzteSchluessel } from '../api/instanz';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
@@ -67,7 +69,7 @@ const anzeigenameRegel = zeichenRegel(ANZEIGENAME_MAX, 'Anzeigename');
 /** Rollen in Verwaltung und Organisation samt Darf-Zeile (Rollen-Vokabular, LLH-1818). */
 const SYSTEM_ROLLEN = rollenOptionen(SYSTEM_ROLLE);
 /** Die Einträge des Aktionsmenüs einer Zeile. */
-type ZeilenAktion = 'bearbeiten' | 'anmeldungen' | 'zweitfaktor' | 'aktiv';
+type ZeilenAktion = 'bearbeiten' | 'anmeldungen' | 'passkeys' | 'zweitfaktor' | 'aktiv';
 
 /** Nur der Menüauslöser: Steuerhöhe plus Zellpolster. */
 const AKTIONEN_BREITE = 80;
@@ -109,6 +111,8 @@ export default function BenutzerPage() {
   const [editForm] = Form.useForm<BearbeitenWerte>();
   // Die Anmeldungen einer Person (LFH-1092), im Dialog außerhalb der Zeilen.
   const [anmeldungenVon, setAnmeldungenVon] = useState<BenutzerAnzeige | null>(null);
+  // Die Passkeys einer Person (LLH-2174), ebenfalls im Dialog außerhalb der Zeilen.
+  const [passkeysVon, setPasskeysVon] = useState<BenutzerAnzeige | null>(null);
   // Die offene Rückfrage vor dem Zurücksetzen des zweiten Faktors (LFH-1122).
   const [zweitfaktorVon, setZweitfaktorVon] = useState<BenutzerAnzeige | null>(null);
   // Die Rückfrage vor dem Deaktivieren des letzten Schlüsselhalters (LLH-1605).
@@ -250,6 +254,10 @@ export default function BenutzerPage() {
     return <Navigate to="/einsaetze" replace />;
   }
 
+  // Die Passkey-Liste lädt sich selbst nach; die Anzahl in der Namensspalte kommt aus der
+  // Benutzerliste (LLH-2174).
+  const anzahlNeuLaden = () => void qc.invalidateQueries({ queryKey: globalKeys.benutzer() });
+
   /**
    * Aktionen einer Zeile, EINE Quelle für ⋮ und Kontextmenü (LLH-1599, `KatalogTabelle.zeilenMenue`).
    * Umkehrbares zuerst, Unumkehrbares und Entfernendes rot hinter dem Trenner (Spec
@@ -263,6 +271,8 @@ export default function BenutzerPage() {
         { key: 'bearbeiten', label: 'Bearbeiten' },
         // Öffnet nur die Liste; ein deaktiviertes Konto hat keine Anmeldungen.
         ...(b.aktiv ? [{ key: 'anmeldungen' as const, label: 'Anmeldungen' }] : []),
+        // Auch bei einem deaktivierten Konto: ein verlorener Passkey gehört entfernt (LLH-2174).
+        ...(b.passkey_anzahl > 0 ? [{ key: 'passkeys' as const, label: 'Passkeys …' }] : []),
         ...(b.aktiv
           ? []
           : kontoVomHub(b)
@@ -319,6 +329,7 @@ export default function BenutzerPage() {
         einmalpasswort.reset();
         setZuBearbeiten(b);
       } else if (aktion === 'anmeldungen') setAnmeldungenVon(b);
+      else if (aktion === 'passkeys') setPasskeysVon(b);
       else if (aktion === 'zweitfaktor') {
         zweitfaktor.reset();
         setZweitfaktorVon(b);
@@ -362,6 +373,11 @@ export default function BenutzerPage() {
           {herkunft.ohnePasskey(b.id) && (
             <Typography.Text type="warning" data-lfh="benutzer-passkey-fuer-elw">
               {PASSKEY_FUER_ELW_TEXT}
+            </Typography.Text>
+          )}
+          {b.passkey_anzahl > 0 && (
+            <Typography.Text type="secondary" data-lfh="benutzer-passkey-anzahl">
+              {b.passkey_anzahl} {b.passkey_anzahl === 1 ? 'Passkey' : 'Passkeys'}
             </Typography.Text>
           )}
         </Stapel>
@@ -663,6 +679,28 @@ export default function BenutzerPage() {
               anmeldungenVon.id === angemeldeterBenutzer?.id
                 ? 'Alle anderen beenden'
                 : 'Alle beenden'
+            }
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={passkeysVon !== null}
+        title={passkeysVon ? `Passkeys · ${passkeysVon.anzeigename}` : 'Passkeys'}
+        onCancel={() => setPasskeysVon(null)}
+        footer={<Button onClick={() => setPasskeysVon(null)}>Schließen</Button>}
+        destroyOnHidden
+      >
+        {passkeysVon && (
+          <PasskeyListe
+            titel={`Passkeys von ${passkeysVon.anzeigename}`}
+            queryKey={globalKeys.passkeysVon(passkeysVon.id)}
+            laden={() => ladePasskeysVon(passkeysVon.id)}
+            entferne={(id, endSessions) =>
+              entfernePasskeyVon(passkeysVon.id, id, endSessions).finally(anzahlNeuLaden)
+            }
+            entferneAlle={(endSessions) =>
+              entferneAllePasskeysVon(passkeysVon.id, endSessions).finally(anzahlNeuLaden)
             }
           />
         )}
