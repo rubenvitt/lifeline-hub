@@ -22,6 +22,7 @@ use sqlx::SqliteConnection;
 
 use crate::app::AppState;
 use crate::error::AppError;
+use crate::live::{LiveEvent, LiveHub};
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -159,17 +160,19 @@ pub async fn loesche_position(
 /// Live-Ereignis der Lagekarte für das Ziel, dasselbe wie an den Handwegen. Nach dem Commit
 /// rufen.
 pub fn publiziere(state: &AppState, einsatz_id: i64, ziel: Ortungsziel) {
-    match ziel {
-        Ortungsziel::Einheit(id) => {
-            crate::routes::einsatz_einheit::sse_einheit(state, einsatz_id, id)
-        }
-        Ortungsziel::Fahrzeug(id) => {
-            crate::routes::einsatz_fahrzeug::sse_fahrzeug(state, einsatz_id, id)
-        }
-        Ortungsziel::Person(id) => {
-            crate::routes::einsatz_personal::sse_personal(state, einsatz_id, id)
-        }
-    }
+    publiziere_live(&state.live, einsatz_id, ziel);
+}
+
+/// Wie [`publiziere`], für Wege ohne `AppState`, etwa den Stammdaten-Abgleich am Spiegel
+/// (LLH-2162, `instanz::melden`). Dieselben Ereignisse wie `sse_einheit`, `sse_fahrzeug` und
+/// `sse_personal` an den Handwegen.
+pub fn publiziere_live(live: &LiveHub, einsatz_id: i64, ziel: Ortungsziel) {
+    let (ereignis, feld) = match ziel {
+        Ortungsziel::Einheit(_) => (LiveEvent::Einheit, "einheit_id"),
+        Ortungsziel::Fahrzeug(_) => (LiveEvent::Fahrzeug, "fahrzeug_id"),
+        Ortungsziel::Person(_) => (LiveEvent::Personal, "personal_id"),
+    };
+    live.publiziere_objekt(einsatz_id, ereignis, feld, ziel.id());
 }
 
 pub mod fern;
