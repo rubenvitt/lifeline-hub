@@ -44,6 +44,36 @@ impl<S: Send + Sync> FromRequestParts<S> for PeerIp {
     }
 }
 
+/// Extractor für eine GET-Route mit Wirkung (LLH-2187, ADR-0116): Die Anfrage kommt aus Lifeline
+/// Hub selbst oder ist eingetippt, nicht über einen Link von einer anderen Seite.
+///
+/// Eine Top-Level-Navigation trägt das `SameSite=Lax`-Sitzungscookie, auch von einer fremden
+/// Seite oder einem Nachbar-Port desselben Hosts. Der Browser sagt im Kopf `Sec-Fetch-Site`, woher
+/// sie kommt: `same-origin` (eigene Oberfläche) und `none` (eingetippt, Lesezeichen) gehen durch,
+/// jeder andere Wert ergibt 403. Fehlt der Kopf, geht die Anfrage durch: Skripte und `curl`
+/// senden ihn nicht, und ohne Browser gibt es kein Auslösen durch eine fremde Seite.
+///
+/// Die allgemeine Herkunftsprüfung für alle Routen ist LLH-2190; sie kann diesen Extractor
+/// übernehmen oder ersetzen.
+#[derive(Debug, Clone, Copy)]
+pub struct SameOriginRequest;
+
+impl<S: Send + Sync> FromRequestParts<S> for SameOriginRequest {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        match parts.headers.get("sec-fetch-site") {
+            None => Ok(SameOriginRequest),
+            Some(wert) if wert == "same-origin" || wert == "none" => Ok(SameOriginRequest),
+            Some(_) => Err(AppError::ForbiddenMit(
+                "Diese Adresse lässt sich nur aus Lifeline Hub selbst oder eingetippt abrufen, \
+                 nicht über einen Link von einer anderen Seite."
+                    .into(),
+            )),
+        }
+    }
+}
+
 /// Netze der vertrauenswürdigen Reverse-Proxys (`--trusted-proxies`). Prozessweit statt in
 /// `AppState`, damit die Test-Konstruktionen unberührt bleiben; ungesetzt heißt: keinem Proxy
 /// trauen.
@@ -313,6 +343,58 @@ mod tests {
     use serde::Deserialize;
     use serde_json::Value;
     use tower::ServiceExt;
+
+    /// LLH-2187: Prüft `SameOriginRequest` an einer Anfrage mit dem gegebenen
+    /// `Sec-Fetch-Site` (oder ohne den Kopf).
+    async fn herkunft(sec_fetch_site: Option<&str>) -> Result<SameOriginRequest, AppError> {
+        let mut req = Request::builder().uri("/api/backup");
+        if let Some(wert) = sec_fetch_site {
+            req = req.header("sec-fetch-site", wert);
+        }
+        let (mut parts, _) = req.body(Body::empty()).unwrap().into_parts();
+        SameOriginRequest::from_request_parts(&mut parts, &()).await
+    }
+
+    #[tokio::test]
+    async fn anfrage_ohne_sec_fetch_site_geht_durch() {
+        assert!(herkunft(None).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn anfrage_aus_der_eigenen_oberflaeche_geht_durch() {
+        assert!(herkunft(Some("same-origin")).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn eingetippte_adresse_geht_durch() {
+        assert!(herkunft(Some("none")).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn link_von_fremder_seite_wird_abgelehnt() {
+        assert!(matches!(
+            herkunft(Some("cross-site")).await,
+            Err(AppError::ForbiddenMit(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn link_vom_nachbar_port_wird_abgelehnt() {
+        assert!(matches!(
+            herkunft(Some("same-site")).await,
+            Err(AppError::ForbiddenMit(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn unbekannter_wert_wird_abgelehnt() {
+        for wert in ["Cross-Site", "Same-Origin", "foo", ""] {
+            assert!(
+                matches!(herkunft(Some(wert)).await, Err(AppError::ForbiddenMit(_))),
+                "{wert:?} muss abgelehnt werden"
+            );
+        }
+    }
 
     #[derive(Debug, Deserialize, PartialEq)]
     enum Farbe {
