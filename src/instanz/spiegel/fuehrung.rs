@@ -362,7 +362,7 @@ async fn sichere_bruchstelle(
     let jetzt = crate::zeit::jetzt();
     for (art, schluessel, stand) in &zeilen {
         let daten = match schema.tabelle(art) {
-            Some(t) => super::liefern::load_zeile(conn, t, schluessel)
+            Some(t) => super::liefern::load_zeile(conn, t, einsatz_id, schluessel)
                 .await?
                 .map(|(d, _)| serde_json::Value::Object(d).to_string()),
             None => None,

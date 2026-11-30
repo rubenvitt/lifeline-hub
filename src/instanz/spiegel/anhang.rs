@@ -2,6 +2,7 @@
 //! Prüfsumme an. Seinen Inhalt holt der Spiegel in Stücken: angeforderte zuerst, dann im Leerlauf
 //! die übrigen. Erst bei voller Länge und passender Prüfsumme gilt der Inhalt.
 
+use super::liefern::zeile_im_einsatz;
 use super::paket::{AnhangAbruf, AnhangTeil, BlobAngabe, ANHAENGE_MAX, TEIL_GROESSE};
 use super::schema;
 use super::uebernehmen::OffenerInhalt;
@@ -259,20 +260,21 @@ pub async fn liefere_teile(
         if !besitzt || a.ab < 0 || offene_angabe(conn, &a.art, &a.schluessel).await?.is_some() {
             continue;
         }
-        if a.ab == 0
-            && t.spalten.iter().any(|s| s.name == "sha256")
-            && !pruefsumme_stimmt(conn, t, spalte, &a.schluessel, &a.sha256).await?
-        {
+        // Jedes Stück nur aus der Zeile dieses Einsatzes und nur zur gemeldeten Prüfsumme
+        // (LLH-2179): Unter einer alten Löschung im Log kann SQLite die ID in einem anderen
+        // Einsatz neu vergeben haben.
+        if !inhalt_passt(conn, t, spalte, einsatz_id, &a.schluessel, &a.sha256, a.ab).await? {
             continue;
         }
         let stueck: Option<Vec<u8>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT substr(\"{spalte}\", ?, ?) FROM {} WHERE {}",
             t.name,
-            t.schluessel.gleich(t.name)
+            zeile_im_einsatz(t)
         )))
         .bind(a.ab + 1)
         .bind(TEIL_GROESSE as i64)
         .bind(&a.schluessel)
+        .bind(einsatz_id)
         .fetch_optional(&mut *conn)
         .await?
         .flatten();
@@ -291,28 +293,80 @@ pub async fn liefere_teile(
     Ok(teile)
 }
 
-/// Vor dem ersten Stück eines Inhalts, dessen Prüfsumme aus der Spalte `sha256` geliefert wurde
-/// (LLH-1630): stimmt sie nicht zum Inhalt (Altbestand), schreibt der Führer die richtige nach.
-/// Das Änderungslog liefert sie mit dem nächsten Abgleich, und der Spiegel holt neu, statt den
-/// Inhalt bei jedem Abruf zu verwerfen. Liefert `false`, wenn jetzt nichts gesendet wird.
+/// Wo die Zeile ihre Prüfsumme speichert (LLH-2179): die eigene Spalte `sha256` (`anhang`,
+/// `uhs_plan`) oder die des Kartenbilds, dessen Bytes sie trägt.
+fn gespeicherte_pruefsumme(t: &schema::Tabelle) -> Option<String> {
+    if t.spalten.iter().any(|s| s.name == "sha256") {
+        return Some(format!("{}.sha256", t.name));
+    }
+    (t.name == "karte_hintergrundbild_daten").then(|| {
+        "(SELECT sha256 FROM karte_hintergrundbild \
+         WHERE id = karte_hintergrundbild_daten.bild_id)"
+            .to_string()
+    })
+}
+
+/// Ob der Inhalt der Zeile im Einsatz die gemeldete Prüfsumme hat (LLH-2179). Ab dem zweiten
+/// Stück genügt die gespeicherte Prüfsumme; das erste Stück und jede Abweichung rechnen sie aus
+/// dem Inhalt nach, sonst hashte ein großer Inhalt sich je Stück ganz.
+async fn inhalt_passt(
+    conn: &mut SqliteConnection,
+    t: &schema::Tabelle,
+    spalte: &str,
+    einsatz_id: i64,
+    schluessel: &str,
+    gemeldet: &str,
+    ab: i64,
+) -> Result<bool, AppError> {
+    if ab > 0 {
+        if let Some(ausdruck) = gespeicherte_pruefsumme(t) {
+            let gespeichert: Option<Option<String>> =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                    "SELECT {ausdruck} FROM {} WHERE {}",
+                    t.name,
+                    zeile_im_einsatz(t)
+                )))
+                .bind(schluessel)
+                .bind(einsatz_id)
+                .fetch_optional(&mut *conn)
+                .await?;
+            match gespeichert {
+                None => return Ok(false),
+                Some(Some(g)) if g.eq_ignore_ascii_case(gemeldet) => return Ok(true),
+                Some(_) => {}
+            }
+        }
+    }
+    pruefsumme_stimmt(conn, t, spalte, einsatz_id, schluessel, gemeldet).await
+}
+
+/// Rechnet die Prüfsumme aus dem Inhalt der Zeile im Einsatz nach. Wurde sie aus der Spalte
+/// `sha256` geliefert (LLH-1630) und stimmt nicht zum Inhalt (Altbestand), schreibt der Führer die
+/// richtige nach. Das Änderungslog liefert sie mit dem nächsten Abgleich, und der Spiegel holt
+/// neu, statt den Inhalt bei jedem Abruf zu verwerfen. Liefert `false`, wenn jetzt nichts
+/// gesendet wird.
 async fn pruefsumme_stimmt(
     conn: &mut SqliteConnection,
     t: &schema::Tabelle,
     spalte: &str,
+    einsatz_id: i64,
     schluessel: &str,
     gemeldet: &str,
 ) -> Result<bool, AppError> {
+    let eigene_spalte = t.spalten.iter().any(|s| s.name == "sha256");
     let zeile: Option<(Option<Vec<u8>>, Option<String>)> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT \"{spalte}\", sha256 FROM {} WHERE {}",
+            "SELECT \"{spalte}\", {} FROM {} WHERE {}",
+            if eigene_spalte { "sha256" } else { "NULL" },
             t.name,
-            t.schluessel.gleich(t.name)
+            zeile_im_einsatz(t)
         )))
         .bind(schluessel)
+        .bind(einsatz_id)
         .fetch_optional(&mut *conn)
         .await?;
     let Some((Some(inhalt), gespeichert)) = zeile else {
-        return Ok(true);
+        return Ok(false);
     };
     let echt = hex(&Sha256::digest(&inhalt));
     if echt == gemeldet {
@@ -332,10 +386,11 @@ async fn pruefsumme_stimmt(
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE {} SET sha256 = ? WHERE {}",
             t.name,
-            t.schluessel.gleich(t.name)
+            zeile_im_einsatz(t)
         )))
         .bind(&echt)
         .bind(schluessel)
+        .bind(einsatz_id)
         .execute(&mut *conn)
         .await?;
     }
