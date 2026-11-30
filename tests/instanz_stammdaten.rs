@@ -974,9 +974,37 @@ async fn passkey_pflicht_greift_nicht_bei_abgeschaltetem_webauthn() {
     assert_eq!(s, StatusCode::OK, "{v}");
 }
 
+/// AUTH-06, Review: Bei abgeschaltetem Passkey-Weg darf kein Admin-Hash hinausgehen; am Hub ruht
+/// dann die Pflicht, ein gelieferter Hash gälte dort stillschweigend. Mutationsprobe: ohne die
+/// Prüfung des Passkey-Wegs in `load_geheimnis` steht eine Lieferung für den Admin im Hub.
+#[tokio::test]
+async fn bei_abgeschaltetem_webauthn_geht_kein_admin_hash_hinaus() {
+    let (hub, elw) = gekoppelt_mit_platte(true).await;
+    exec(
+        &hub.pool,
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) VALUES (1, x'0102', x'0304')",
+    )
+    .await;
+    exec(
+        &hub.pool,
+        "INSERT INTO auth_provider (id, aktiviert) VALUES ('webauthn', 0)",
+    )
+    .await;
+    let max = konto_bereit(&hub, "maxmuster").await;
+    melden(&elw).await;
+    let geliefert = |id: i64| {
+        format!("SELECT COUNT(*) FROM instanz_geheimnis_lieferung WHERE benutzer_id = {id}")
+    };
+    assert!(
+        eine::<i64>(&hub.pool, &geliefert(max)).await > 0,
+        "Gegenprobe: Konten ohne Admin-Rolle gehen hinaus"
+    );
+    assert_eq!(eine::<i64>(&hub.pool, &geliefert(1)).await, 0);
+}
+
 /// AUTH-06: Die Oberfläche darf den Passkey-Weg nicht abschalten, solange ein Admin sich hier nur
 /// per Passkey anmelden darf; sonst gälte sein ausgelieferter Hash am Hub stillschweigend wieder.
-/// Mutationsprobe: ohne die Sperre in `darf_deaktivieren` antwortet die Route mit 200.
+/// Mutationsprobe: ohne die Sperre in `registry::schalten` antwortet die Route mit 200.
 #[tokio::test]
 async fn webauthn_laesst_sich_unter_passkey_pflicht_nicht_abschalten() {
     let (hub, _elw) = hub_mit_pflichtigem_admin().await;

@@ -153,8 +153,11 @@ async fn load_geheimnis(
     else {
         return Ok(None);
     };
-    // Ein Admin-Hash ohne Passkey bliebe am Hub ein Weg hinein (D7).
-    if system_rolle == crate::auth::ROLLE_ADMIN && !hat_passkey {
+    // Ein Admin-Hash ohne Passkey bliebe am Hub ein Weg hinein (D7); ohne aktiven Passkey-Weg
+    // ruht dort die Pflicht, der Hash gälte also auch (AUTH-06, ADR-0116).
+    if system_rolle == crate::auth::ROLLE_ADMIN
+        && !(hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv(conn).await?)
+    {
         return Ok(None);
     }
     let g = Geheimnis {

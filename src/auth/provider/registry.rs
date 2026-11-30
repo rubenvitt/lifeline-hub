@@ -133,6 +133,21 @@ pub async fn is_aktiviert(pool: &SqlitePool, id: &str) -> Result<bool, AppError>
     Ok(liste(pool).await?.iter().any(|p| p.id == id && p.aktiviert))
 }
 
+/// Ob sich hier jemand per Passkey anmelden kann: `webauthn` konfiguriert und nicht
+/// abgeschaltet (AUTH-06). Wie [`is_aktiviert`], aber auf einer Verbindung, für Abfragen in
+/// einer laufenden Transaktion.
+pub async fn is_passkey_weg_aktiv(conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
+    if !webauthn_konfiguriert() {
+        return Ok(false);
+    }
+    let aktiviert: Option<bool> =
+        sqlx::query_scalar("SELECT aktiviert FROM auth_provider WHERE id = ?")
+            .bind(ID_WEBAUTHN)
+            .fetch_optional(conn)
+            .await?;
+    Ok(aktiviert.unwrap_or(true))
+}
+
 /// Meldung, wenn `webauthn` abgeschaltet werden soll, während ein Admin unter der Passkey-Pflicht
 /// steht (AUTH-06).
 pub const PASSKEY_PFLICHT_HAELT_WEBAUTHN: &str =
