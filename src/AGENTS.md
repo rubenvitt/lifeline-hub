@@ -853,6 +853,12 @@ Herleitung in
     Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0016](../docs/architektur/entscheidungen/ADR-0016-admins-einer-verteilenden-instanz-melden-sich-per-passkey-an.md).
   - **Systemrolle `admin` vom Hub nur an einer Instanz mit einer Org** (`uebernehmen`); sonst
     `keiner` mit Hinweis an der Kopplung.
+  - **Eine Org-Einstellung, die eine Adresse oder das Netz der Instanz betrifft, gilt je Instanz**
+    (`art::ORG_EINSTELLUNGEN_LOKAL`: LAN-Schalter der Fremdebenen, Geocoder-URL; LLH-2131,
+    LLH-2183) und hat einen eigenen Schreibweg, der auch unter Hub-Einstellungen geht. **Verteilte
+    Org-Einstellungen prüft die Übernahme feldweise mit den Prüfern der API**
+    (`org::einstellungen::is_gueltiger_verteilter_wert`): ein ungültiger oder fehlender Wert lässt
+    den lokalen stehen. Wächter `org::einstellungen::tests::jede_verteilte_spalte_hat_einen_pruefer`.
   - **Der Bestand ist, was die Lieferung als Zeile baut** (LLH-1871): Was in
     `stammdaten::bestand::load` fehlt, räumt die meldende Seite ab. Eine neue Sonderregel in
     `liefern::build_lieferung` oder `load_daten` gehört auch dorthin; Guard
@@ -975,6 +981,11 @@ Herleitung in
     Standardkopplung), nicht `richtung == MeldetSich`. Ein neuer Verweis auf Stammdaten in einer
     gespiegelten Zeile oder einem Antrag trägt seine Ursprungskennung (`abbildung::ursprung`,
     `nach_ursprung`).
+  - **Ein Antrag läuft beim Führer nur als Mitglied des Einsatzes** (LLH-2183, sonst
+    `antrag::NICHT_MITGLIED`); **`KontoAngabe::gegen_id` zählt im Antrag nur von der meldenden
+    Seite einer Standardkopplung** (`abgleich::is_gegenueber_meldend`), sonst Herkunft und
+    Ursprungskennung. Jeder ausgeführte Antrag steht in `spiegel_antrag_herkunft` (Instanz,
+    Konto, Ergebnis). Nachweis: `tests/instanz_spiegel.rs`, `tests/instanz_vor_ort.rs`.
   - Nachweis: `tests/instanz_vor_ort.rs` (TLS mit rcgen-Zertifikat auf Loopback, Attrappe des
     Suchers statt Multicast).
 - **Fähigkeit `rolle_mitarbeit` (LLH-1817)** steht im Melden beider Seiten

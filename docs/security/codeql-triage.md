@@ -115,8 +115,18 @@ SSRF-Abwehr — `src/karte/download.rs` nutzt `ssrf_redirect_policy()` plus den 
 `proxy::SichererResolver` gegen DNS-Rebinding. Die beiden Pfade sind unterschiedlich bewertet,
 nicht unterschiedlich sorgfältig.
 
+**Zweiter Schreibweg, seit LLH-2183 geschlossen.** Bis zum 30.11.2026 kam `geocoder_url` auch über
+die Stammdaten-Übernahme vom Hub, ungeprüft und für den Admin des ELW unveränderlich. Eine
+LAN-Adresse des Hubs zeigt im Netz des ELW auf einen anderen Rechner, und ein böswilliger Hub
+hätte den ELW auf beliebige interne GET-Ziele richten können (Security-Review 29.11.2026,
+AUSG-02). Seither gilt die URL je Instanz (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`,
+Migration 0401): der Hub verteilt sie nicht, und gesetzt wird sie nur über
+`PUT /api/org-settings/geocoder` durch die Administration der eigenen Instanz, mit derselben
+Prüfung. Der allgemeine PUT schreibt sie nicht mehr.
+
 **Was diesen Eintrag ungültig machen würde:** wenn `geocoder_url` je aus einer Einsatz- oder
-Benutzer-Ebene statt aus der Org-Administration gesetzt werden kann.
+Benutzer-Ebene statt aus der Org-Administration gesetzt werden kann, oder wieder über die
+Stammdaten-Verteilung von einer anderen Instanz.
 
 ### #4–#8 · `rust/path-injection` (5 Alerts)
 

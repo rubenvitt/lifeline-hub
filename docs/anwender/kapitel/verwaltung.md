@@ -26,7 +26,8 @@ Nachschlagen.
 2. Unter „Darstellung“ „Zeitzone“, „Zeitdarstellung“, „Einheiten“ und „Koordinatenformat“ wählen.
    „Zeitdarstellung“ ist „Taktisch“ (101430okt26, die Vorgabe) oder „Datum und Uhrzeit“
    (10.10.26 14:30).
-3. Unter „Ort-Vorschau“ bei Bedarf eine eigene „Geocoder-URL“ eintragen.
+3. Unter „Ort-Vorschau“ bei Bedarf eine eigene „Geocoder-URL“ eintragen. Sie gilt nur für diese
+   Installation.
 
    ![Seite „Anzeige-Konventionen“ mit Darstellung und Ort-Vorschau, alle Felder auf der Vorgabe](../bilder/verwaltung/anzeige.png)
 
@@ -101,7 +102,10 @@ mit einem eigenen Wert ersetzen.
 Die Ort-Vorschau nennt zu einer eingegebenen Koordinate den nächsten Ortsnamen, damit
 Zahlendreher auffallen. Dafür schickt der Server die Koordinate an den Dienst unter
 „Geocoder-URL“, ohne eigenen Eintrag an `https://nominatim.openstreetmap.org`. Wer keine
-Koordinaten an einen fremden Dienst geben will, trägt einen eigenen ein.
+Koordinaten an einen fremden Dienst geben will, trägt einen eigenen ein. Die Adresse gilt nur für
+diese Installation und wird nicht übertragen: Ein Einsatzleitwagen, dessen übrige
+Organisations-Einstellungen ein Hub liefert, trägt seinen Ortsdienst selbst ein, etwa einen
+Nominatim im eigenen Netz. Das Feld bleibt dort bedienbar.
 
 ### Fremdebenen im eigenen Netz
 
@@ -114,8 +118,8 @@ jedem Abruf neu gelesen, ein Entzug wirkt also beim nächsten Abruf. Wer ihn ein
 jedem Schreibenden im Einsatz, den Server eine Adresse im lokalen Netz ansprechen zu lassen. Beide
 Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Der Schalter gilt nur für diese
 Installation. Auf einer Instanz, deren Organisations-Einstellungen ein Hub liefert, steht oben
-„Wird am Hub gepflegt · außer Fremdebenen“: die übrigen Felder sind gesperrt, der Schalter bleibt
-bedienbar, und „Speichern“ speichert nur ihn. Er wird nicht übertragen, ein Einsatzleitwagen gibt
+„Wird am Hub gepflegt · außer Geocoder und Fremdebenen“: die übrigen Felder sind gesperrt, Schalter
+und „Geocoder-URL“ bleiben bedienbar, und „Speichern“ speichert nur sie. Er wird nicht übertragen, ein Einsatzleitwagen gibt
 also nur sein eigenes Netz frei.
 
 ### Anmeldeverfahren
