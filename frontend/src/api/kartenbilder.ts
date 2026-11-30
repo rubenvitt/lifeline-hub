@@ -1,5 +1,6 @@
 import { apiGet, apiSend, apiUploadMitFortschritt, type UploadFortschritt } from './client';
 import type { components } from './types.generated';
+import { KARTE_BILD_NAME_MAX } from './eingabegrenzen';
 import { UPLOAD_TIMEOUT_MS } from './upload';
 import { throwIfWirdGeholt } from './anhangAbruf';
 
@@ -28,6 +29,15 @@ export function listeHintergrundbilder(einsatzId: number): Promise<Hintergrundbi
   return apiGet<Hintergrundbild[]>(basis(einsatzId));
 }
 
+/**
+ * Name eines neuen Kartenbilds aus dem Dateinamen (LLH-2188): auf {@link KARTE_BILD_NAME_MAX}
+ * Zeichen gekürzt. Der Server lehnt einen längeren `name` mit 400 ab; den Dateinamen hat aber
+ * niemand als Namen getippt, also wird er gekürzt statt abgewiesen.
+ */
+export function kartenbildName(dateiname: string): string {
+  return [...dateiname].slice(0, KARTE_BILD_NAME_MAX).join('');
+}
+
 /** Lädt hoch und meldet den Stand der Übertragung (bis 25 MiB, `MAX_GROESSE` des Servers). */
 export function ladeHintergrundbildHoch(
   einsatzId: number,
@@ -40,7 +50,8 @@ export function ladeHintergrundbildHoch(
   const fd = new FormData();
   fd.append('datei', datei);
   fd.append('ecken', JSON.stringify(ecken));
-  if (name !== undefined) fd.append('name', name);
+  // Der Name stammt aus dem Dateinamen: gekürzt statt vom Server abgelehnt (LLH-2188).
+  if (name !== undefined) fd.append('name', kartenbildName(name));
   // Ansichts-Zugehörigkeit (LFH-320) als Multipart-Feld — es gibt keinen JSON-Body.
   if (ansichtId != null) fd.append('ansicht_id', String(ansichtId));
   return apiUploadMitFortschritt<Hintergrundbild>(basis(einsatzId), fd, {

@@ -125,6 +125,17 @@ describe('Schnellerfassung – Anhang wählen (LFH-117)', () => {
     expect(within(liste()).getByText('b.jpg · 3 B')).toBeInTheDocument();
   });
 
+  it('weist eine Datei mit zu langem Namen schon beim Wählen ab (LLH-2188)', async () => {
+    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
+    const lang = `${'n'.repeat(252)}.jpg`;
+    await waehle(container, datei(lang), datei('klein.jpg'));
+    expect(
+      screen.getByText(/n{40}…: Dateiname darf höchstens 255 Zeichen lang sein/),
+    ).toBeInTheDocument();
+    expect(within(liste()).queryByText(/nnnn/)).toBeNull();
+    expect(within(liste()).getByText('klein.jpg · 3 B')).toBeInTheDocument();
+  });
+
   it('weist eine Datei über 25 MiB schon beim Wählen mit Begründung ab', async () => {
     const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
     await waehle(container, datei('riesig.jpg', 25 * 1024 * 1024 + 1), datei('klein.jpg'));

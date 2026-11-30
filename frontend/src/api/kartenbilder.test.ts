@@ -1,8 +1,10 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { installiereXhrAttrappe } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, type UploadFortschritt } from './client';
+import { KARTE_BILD_NAME_MAX } from './eingabegrenzen';
 import {
   bildDownloadPfad,
+  kartenbildName,
   ladeBildBlobUrl,
   ladeHintergrundbildHoch,
   listeHintergrundbilder,
@@ -147,5 +149,16 @@ describe('kartenbilder API', () => {
     anfragen[0].uebertragen();
     anfragen[0].zeitlimit();
     await expect(ergebnis).rejects.toBeInstanceOf(AusgangUnbekannt);
+  });
+});
+
+describe('kartenbildName (LLH-2188)', () => {
+  it('übernimmt einen kurzen Dateinamen unverändert', () => {
+    expect(kartenbildName('lageplan.png')).toBe('lageplan.png');
+  });
+
+  it('kürzt einen langen Dateinamen auf KARTE_BILD_NAME_MAX Zeichen', () => {
+    const name = kartenbildName(`${'ü'.repeat(250)}.png`);
+    expect([...name]).toHaveLength(KARTE_BILD_NAME_MAX);
   });
 });

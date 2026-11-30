@@ -1,0 +1,199 @@
+//! LLH-2188: Grenzen an Uploads über die echten Routen — Dateiname, Kartenhintergrund,
+//! Mindestdurchsatz, Plätze je Konto, Mindestplatz und Speicherhinweis je Einsatz.
+//!
+//! Entwurf: `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
+
+use axum::body::{to_bytes, Body};
+use axum::http::{header, Request, StatusCode};
+use tower::ServiceExt;
+
+use crate::common;
+use common::{einsatz_anlegen, login_cookie, setup_mit_pool, MINI_JPEG};
+
+const GRENZE: &str = "LLHUPLOADGRENZE";
+
+/// Ein vollständiger Multipart-Body mit einer Datei im Feld `datei`.
+fn multipart(dateiname: &str, daten: &[u8]) -> Vec<u8> {
+    let mut body = format!(
+        "--{GRENZE}\r\nContent-Disposition: form-data; name=\"datei\"; \
+         filename=\"{dateiname}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(daten);
+    body.extend_from_slice(format!("\r\n--{GRENZE}--\r\n").as_bytes());
+    body
+}
+
+fn post(uri: &str, cookie: &str, body: Body) -> Request<Body> {
+    Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::COOKIE, cookie)
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={GRENZE}"),
+        )
+        .body(body)
+        .unwrap()
+}
+
+async fn status_und_text(antwort: axum::response::Response) -> (StatusCode, String) {
+    let status = antwort.status();
+    let bytes = to_bytes(antwort.into_body(), usize::MAX).await.unwrap();
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+async fn hochladen(
+    app: &axum::Router,
+    uri: &str,
+    cookie: &str,
+    dateiname: &str,
+    daten: &[u8],
+) -> (StatusCode, String) {
+    let antwort = app
+        .clone()
+        .oneshot(post(uri, cookie, Body::from(multipart(dateiname, daten))))
+        .await
+        .unwrap();
+    status_und_text(antwort).await
+}
+
+async fn anhang_anzahl(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM anhang")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn schaden_anlegen(app: &axum::Router, cookie: &str, einsatz: i64) -> i64 {
+    let (s, v) = common::anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/damages"),
+        cookie,
+        Some(r#"{"typ":"sachschaden","ausmass":"gering","ort":"Hauptstr. 1"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Schaden anlegen: {v}");
+    v["id"].as_i64().unwrap()
+}
+
+const NAME_ZU_LANG: &str = "Dateiname darf höchstens 255 Zeichen lang sein";
+
+/// Akzeptanz DATEI-04: ein Dateiname über 255 Zeichen ist 400, am generischen Upload und an
+/// einer Erfassungs-Ablage; gespeichert wird nichts.
+#[tokio::test]
+async fn zu_langer_dateiname_ist_400() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let schaden = schaden_anlegen(&app, &admin, einsatz).await;
+    let name = format!("{}.jpg", "a".repeat(252));
+
+    for uri in [
+        format!("/api/incidents/{einsatz}/attachments"),
+        format!("/api/incidents/{einsatz}/damages/{schaden}/attachments"),
+    ] {
+        let (status, text) = hochladen(&app, &uri, &admin, &name, MINI_JPEG).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}: {text}");
+        assert!(text.contains(NAME_ZU_LANG), "{uri}: {text}");
+    }
+    assert_eq!(anhang_anzahl(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn dateiname_an_der_grenze_wird_angenommen() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let name = format!("{}.jpg", "ä".repeat(251));
+    let (status, text) = hochladen(
+        &app,
+        &format!("/api/incidents/{einsatz}/attachments"),
+        &admin,
+        &name,
+        MINI_JPEG,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{text}");
+}
+
+// ---------- Kartenhintergrund (DATEI-04) ----------
+
+/// Upload eines Kartenbilds mit `ecken` und optional getipptem `name`.
+async fn kartenbild_hochladen(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    dateiname: &str,
+    ecken: &str,
+    name: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let mut felder = vec![("ecken", ecken)];
+    if let Some(n) = name {
+        felder.push(("name", n));
+    }
+    let png = common::png_bytes(2, 2);
+    common::multipart_post(
+        app,
+        &format!("/api/incidents/{einsatz}/map/background-images"),
+        cookie,
+        Some((dateiname, &png)),
+        &felder,
+    )
+    .await
+}
+
+const ECKEN_ROH: &str = " [ [9, 50],[9.1,50] , [9.1,49.9],[9,49.9]] ";
+const ECKEN_NORMAL: &str = "[[9.0,50.0],[9.1,50.0],[9.1,49.9],[9.0,49.9]]";
+
+#[tokio::test]
+async fn kartenbild_name_ueber_200_zeichen_ist_400() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let name = "n".repeat(201);
+    let (status, v) =
+        kartenbild_hochladen(&app, &admin, einsatz, "plan.png", ECKEN_NORMAL, Some(&name)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v.to_string().contains("Name darf höchstens 200 Zeichen lang sein"),
+        "{v}"
+    );
+}
+
+/// Einen Namen aus dem Dateinamen hat niemand getippt: er wird gekürzt, nicht abgelehnt.
+#[tokio::test]
+async fn kartenbild_name_aus_dateiname_wird_gekuerzt() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let dateiname = format!("{}.png", "d".repeat(250));
+    let (status, v) =
+        kartenbild_hochladen(&app, &admin, einsatz, &dateiname, ECKEN_NORMAL, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(v["name"].as_str().unwrap().chars().count(), 200);
+}
+
+#[tokio::test]
+async fn ecken_werden_normalisiert_gespeichert() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (status, v) =
+        kartenbild_hochladen(&app, &admin, einsatz, "plan.png", ECKEN_ROH, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(v["ecken_json"].as_str(), Some(ECKEN_NORMAL));
+
+    // Derselbe Schreibweg über PATCH: Ecken normalisiert, Name begrenzt.
+    let bild = v["id"].as_i64().unwrap();
+    let uri = format!("/api/incidents/{einsatz}/map/background-images/{bild}");
+    let body = serde_json::json!({ "ecken_json": ECKEN_ROH }).to_string();
+    let (status, v) = common::anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["ecken_json"].as_str(), Some(ECKEN_NORMAL));
+
+    let body = serde_json::json!({ "name": "n".repeat(201) }).to_string();
+    let (status, v) = common::anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+}

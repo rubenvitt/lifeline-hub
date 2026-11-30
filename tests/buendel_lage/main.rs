@@ -58,6 +58,8 @@ mod pegel;
 mod rechner_api;
 #[path = "../transfer_grenzen.rs"]
 mod transfer_grenzen;
+#[path = "../upload_grenzen.rs"]
+mod upload_grenzen;
 #[path = "../verdichtung_fixture.rs"]
 mod verdichtung_fixture;
 #[path = "../wetter.rs"]

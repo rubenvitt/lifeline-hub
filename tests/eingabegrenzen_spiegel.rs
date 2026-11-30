@@ -18,6 +18,11 @@ fn backend() -> BTreeMap<&'static str, usize> {
     BTreeMap::from([
         ("ANZEIGENAME_MAX", auth::ANZEIGENAME_MAX),
         ("ETB_INHALT_MAX", etb::INHALT_MAX),
+        ("DATEINAME_MAX", lifeline_hub::anhang::DATEINAME_MAX),
+        (
+            "KARTE_BILD_NAME_MAX",
+            lifeline_hub::karte_hintergrundbild::NAME_MAX,
+        ),
         (
             "BETREUUNG_STELLE_BEZEICHNUNG_MAX",
             betreuung::STELLE_BEZEICHNUNG_MAX,
