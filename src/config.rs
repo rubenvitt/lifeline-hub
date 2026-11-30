@@ -566,7 +566,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
-    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0116). **Default aus**, wirkt nur unter
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0117). **Default aus**, wirkt nur unter
     /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
     /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
     /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
@@ -693,6 +693,26 @@ pub struct Config {
         value_parser = clap::value_parser!(u64).range(2..=600)
     )]
     pub instanz_spiegel_sekunden: u64,
+
+    /// Höchstzahl Spiegel-Einsätze je Kopplung (LLH-2184): Darüber legt der Abgleich keinen neuen
+    /// Spiegel an, bestehende gleichen weiter ab, und die Kopplung zeigt einen Hinweis.
+    #[arg(
+        long,
+        env = "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+        default_value_t = crate::instanz::spiegel::kontingent::EINSAETZE_VORGABE,
+        value_parser = clap::value_parser!(u64).range(1..=1_000_000)
+    )]
+    pub instanz_spiegel_einsaetze_max: u64,
+
+    /// Höchstens so viele GiB Inhalte (Anhänge, Pläne, Karten) holt der Abgleich je Kopplung
+    /// (LLH-2184); begonnene laufen zu Ende, die Kopplung zeigt einen Hinweis.
+    #[arg(
+        long,
+        env = "LIFELINE_INSTANZ_SPIEGEL_INHALT_GIB_MAX",
+        default_value_t = crate::instanz::spiegel::kontingent::GIB_VORGABE,
+        value_parser = clap::value_parser!(u64).range(1..=100_000)
+    )]
+    pub instanz_spiegel_inhalt_gib_max: u64,
 
     /// BYO-Zertifikat (PEM). Nur zusammen mit `--tls-key`. Gesetzt → höchste Präzedenz;
     /// fehlend/ungültig → fail-fast (kein stiller Fallback bei explizitem BYO).
@@ -1387,6 +1407,36 @@ mod tests {
         assert_eq!(c.instanz_spiegel_sekunden, 2);
     }
 
+    /// Kontingent je Kopplung (LLH-2184): Vorgaben 2000 Spiegel-Einsätze und 20 GiB Inhalte,
+    /// 0 ist kein gültiger Wert.
+    #[test]
+    fn instanz_spiegel_kontingent_vorgabe_und_grenzen() {
+        let c = parse_hermetisch(["lifeline-hub"]);
+        assert_eq!(c.instanz_spiegel_einsaetze_max, 2000);
+        assert_eq!(c.instanz_spiegel_inhalt_gib_max, 20);
+        assert!(try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+            "0",
+            &["lifeline-hub"]
+        )
+        .is_err());
+        assert!(try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_INHALT_GIB_MAX",
+            "0",
+            &["lifeline-hub"]
+        )
+        .is_err());
+        let c = try_parse_mit_env(
+            "LIFELINE_INSTANZ_SPIEGEL_EINSAETZE_MAX",
+            "5000",
+            &["lifeline-hub"],
+        )
+        .unwrap();
+        assert_eq!(c.instanz_spiegel_einsaetze_max, 5000);
+        let c = parse_hermetisch(["lifeline-hub", "--instanz-spiegel-inhalt-gib-max", "50"]);
+        assert_eq!(c.instanz_spiegel_inhalt_gib_max, 50);
+    }
+
     /// Web Push ist per Vorgabe aus (LLH-1223); mit Schalter ist der Kontakt Pflicht und muss
     /// `mailto:` oder `https://` sein.
     #[test]
@@ -1708,7 +1758,7 @@ mod tests {
         );
     }
 
-    /// HSTS nur auf Wunsch (LLH-2191, ADR-0116): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0117): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
     #[test]
     fn hsts_aktiv_nur_mit_tls() {
         assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());

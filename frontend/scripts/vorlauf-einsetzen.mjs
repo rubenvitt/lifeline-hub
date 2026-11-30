@@ -1,5 +1,5 @@
 /**
- * Pfad und Tag des Vorlauf-Skripts (LLH-2191, ADR-0116) für das Vite-Plugin `vorlaufSkript()` in
+ * Pfad und Tag des Vorlauf-Skripts (LLH-2191, ADR-0117) für das Vite-Plugin `vorlaufSkript()` in
  * `vite.config.ts`. Liegt außerhalb von `src/`, damit `tsc -b` neben `vite.config.ts` nichts in
  * `src/` schreibt; geprüft in `src/vorlauf/vorlaufEinsetzen.test.ts`.
  */

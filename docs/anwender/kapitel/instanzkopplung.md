@@ -557,6 +557,14 @@ Takt stellt der Betrieb der Installation ein, die sich meldet (`--instanz-spiege
 der letzte Stand jeder Zeile, nicht jede Zwischenfassung. Bringt ein Abgleich etwas Neues, laden
 offene Seiten des Spiegels neu.
 
+Jede Kopplung hat ein Kontingent: höchstens 2000 gespiegelte Einsätze und 20 GiB Anhänge. Ist es
+erreicht, steht an der Kopplung „Kontingent erreicht: …“; neue Einsätze der Gegenstelle kommen
+dann nicht mehr an, bestehende Spiegel gleichen weiter ab. Anhänge, die nicht mehr passen, holt
+der Spiegel nicht; ihr Abruf endet mit „Das Kontingent der Kopplung für Anhänge ist erschöpft;
+der Anhang liegt nur an der führenden Instanz.“ Sobald Platz frei wird, etwa weil ein Einsatz
+verwahrt ist, kommt der Rest von selbst. Die Grenzen stellt der Betrieb ein
+(`--instanz-spiegel-einsaetze-max`, `--instanz-spiegel-inhalt-gib-max`).
+
 ### Was am Spiegel geht
 
 Jede Bedienung, die etwas ändert, ist am Spiegel gesperrt wie für Beobachter. Ein direkter

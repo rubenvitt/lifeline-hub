@@ -2058,7 +2058,7 @@ ADR-0106).
   lässt die Seite weiß. Einzige Ausnahme ist das Vorlauf-Skript `vorlauf/vorlauf.js` (LLH-2191):
   klassisches Skript vor dem React-Mount, ohne Module; es kapselt jeden Zugriff selbst in
   `try`/`catch`.
-- **Kein Inline-Skript in `index.html`** (LLH-2191, ADR-0116): die App-CSP erlaubt Skripte nur
+- **Kein Inline-Skript in `index.html`** (LLH-2191, ADR-0117): die App-CSP erlaubt Skripte nur
   vom eigenen Server. Was vor dem Mount laufen muss, gehört in `vorlauf/vorlauf.js`; das Plugin
   `vorlaufSkript()` gibt es gehasht unter `assets/` aus und setzt es hinter `</title>`. Liegt es
   nicht unter `assets/`, fehlt es in `/api/shell`, und die iOS-Hülle hängt beim Start ohne
