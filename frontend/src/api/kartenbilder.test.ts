@@ -1,10 +1,8 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { installiereXhrAttrappe } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, type UploadFortschritt } from './client';
-import { KARTE_BILD_NAME_MAX } from './eingabegrenzen';
 import {
   bildDownloadPfad,
-  kartenbildName,
   ladeBildBlobUrl,
   ladeHintergrundbildHoch,
   listeHintergrundbilder,
@@ -113,14 +111,16 @@ describe('kartenbilder API', () => {
   it('upload hängt datei + ecken als FormData an', async () => {
     const anfragen = installiereXhrAttrappe();
     const datei = new File([new Uint8Array([0x89])], 'plan.png', { type: 'image/png' });
-    const ergebnis = ladeHintergrundbildHoch(7, datei, ECKEN, 'Plan', 4);
+    const ergebnis = ladeHintergrundbildHoch(7, datei, ECKEN, 4);
     const [xhr] = anfragen;
     expect(xhr.methode).toBe('POST');
     expect(xhr.url).toBe('/api/incidents/7/map/background-images');
     const fd = xhr.body as FormData;
     expect(fd.get('datei')).toBe(datei);
     expect(fd.get('ecken')).toBe('[[9,50],[9.1,50],[9.1,49.9],[9,49.9]]');
-    expect(fd.get('name')).toBe('Plan');
+    // Den Namen leitet der Server aus dem Dateinamen ab und kürzt ihn (LLH-2188); ein
+    // mitgeschickter `name` gälte als getippt und wäre über der Grenze 400.
+    expect(fd.get('name')).toBeNull();
     expect(fd.get('ansicht_id')).toBe('4');
     xhr.antworten(201, { id: 1 });
     await expect(ergebnis).resolves.toEqual({ id: 1 });
@@ -135,7 +135,7 @@ describe('kartenbilder API', () => {
   it('upload meldet den Fortschritt an den Aufrufer (LFH-1021)', () => {
     const anfragen = installiereXhrAttrappe();
     const meldungen: UploadFortschritt[] = [];
-    void ladeHintergrundbildHoch(7, new File(['x'], 'plan.png'), ECKEN, undefined, null, (f) =>
+    void ladeHintergrundbildHoch(7, new File(['x'], 'plan.png'), ECKEN, null, (f) =>
       meldungen.push(f),
     );
     anfragen[0].fortschritt(1, 4);
@@ -149,16 +149,5 @@ describe('kartenbilder API', () => {
     anfragen[0].uebertragen();
     anfragen[0].zeitlimit();
     await expect(ergebnis).rejects.toBeInstanceOf(AusgangUnbekannt);
-  });
-});
-
-describe('kartenbildName (LLH-2188)', () => {
-  it('übernimmt einen kurzen Dateinamen unverändert', () => {
-    expect(kartenbildName('lageplan.png')).toBe('lageplan.png');
-  });
-
-  it('kürzt einen langen Dateinamen auf KARTE_BILD_NAME_MAX Zeichen', () => {
-    const name = kartenbildName(`${'ü'.repeat(250)}.png`);
-    expect([...name]).toHaveLength(KARTE_BILD_NAME_MAX);
   });
 });
