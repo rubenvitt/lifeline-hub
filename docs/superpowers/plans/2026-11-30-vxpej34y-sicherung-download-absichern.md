@@ -58,25 +58,25 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
 - Produces: `AdminAktion::SicherungHeruntergeladen`, `Ziel::Sicherung(&'a str)` (Name-Ziel ohne
   Benutzer, wie `Ziel::Archiv`).
 
-- [ ] **Step 1:** Variante `SicherungHeruntergeladen => "sicherung_heruntergeladen"` mit
+- [x] **Step 1:** Variante `SicherungHeruntergeladen => "sicherung_heruntergeladen"` mit
   Doc-Kommentar (LLH-2187, Ziel ist der Dateiname, Endung zeigt Verschlüsselung) ans Ende von
   `AdminAktion`; `Ziel::Sicherung(&'a str)` in `Ziel`, in beiden `match`es von `schreibe` und
   `ziel_teile`. Eintrag in `tests/enum_wire_kontrakt.rs` neben `ArchivHeruntergeladen`.
-- [ ] **Step 2:** `cargo test --lib admin_audit::tests::jede_aktion_passiert_den_db_check`
+- [x] **Step 2:** `cargo test --lib admin_audit::tests::jede_aktion_passiert_den_db_check`
   → FAIL (CHECK constraint).
-- [ ] **Step 3:** `migrations/0400_admin_audit_sicherung.sql`: Kopf-Kommentar (LLH-2187,
+- [x] **Step 3:** `migrations/0400_admin_audit_sicherung.sql`: Kopf-Kommentar (LLH-2187,
   Rebuild nach Muster 0392, Liste übernimmt alles bis 0392), Inhalt = 0392 mit
   `'sicherung_heruntergeladen'` am Ende der CHECK-Liste. Doc-Kommentar des Enums nennt
   „zuletzt neu gefasst in `0400_admin_audit_sicherung.sql`“.
-- [ ] **Step 4:** Step-2-Test und `cargo test --test enum_wire_kontrakt` → PASS.
-- [ ] **Step 5:** `scripts/check-typ-codegen.sh` laufen lassen, generierte Dateien übernehmen.
-- [ ] **Step 6:** Frontend-Test zuerst: in `zugangsprotokollText.test.ts`
+- [x] **Step 4:** Step-2-Test und `cargo test --test enum_wire_kontrakt` → PASS.
+- [x] **Step 5:** `scripts/check-typ-codegen.sh` laufen lassen, generierte Dateien übernehmen.
+- [x] **Step 6:** Frontend-Test zuerst: in `zugangsprotokollText.test.ts`
   `expect(AKTION_TEXT.sicherung_heruntergeladen).toBe('Sicherung heruntergeladen')` und
   `expect(hasNamensziel('sicherung_heruntergeladen')).toBe(true)`; dann Eintrag in
   `AKTION_TEXT` und `hasNamensziel` (`aktion === 'sicherung_heruntergeladen'`, Doc-Kommentar um
   „Sicherung (LLH-2187, Dateiname)“ ergänzen). In `frontend/`:
   `mise exec -- pnpm exec vitest run src/zugangsprotokoll` → PASS.
-- [ ] **Step 7:** Commit `feat: Admin-Spur kennt den Sicherungs-Download (LLH-2187)`.
+- [x] **Step 7:** Commit `feat: Admin-Spur kennt den Sicherungs-Download (LLH-2187)`.
 
 ### Task 2: Extractor `SameOriginRequest`
 
@@ -89,17 +89,17 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
   `AppError::ForbiddenMit("Diese Adresse lässt sich nur aus Lifeline Hub selbst oder eingetippt
   abrufen, nicht über einen Link von einer anderen Seite.")`
 
-- [ ] **Step 1: Failing tests** (`#[tokio::test]` mit `Request::builder()…into_parts()`):
+- [x] **Step 1: Failing tests** (`#[tokio::test]` mit `Request::builder()…into_parts()`):
   `ohne_sec_fetch_site_durch`, `same_origin_durch`, `none_durch`, `cross_site_abgelehnt`,
   `same_site_abgelehnt`, `unbekannter_wert_abgelehnt` (`"Cross-Site"`, `"foo"`) — jeweils
   `is_ok()` bzw. `matches!(…, Err(AppError::ForbiddenMit(_)))`.
-- [ ] **Step 2:** `cargo test --lib extract::tests` → FAIL (Typ fehlt).
-- [ ] **Step 3:** Implementieren: Kopf fehlt → `Ok`; Wert (exakter Vergleich, keine
+- [x] **Step 2:** `cargo test --lib extract::tests` → FAIL (Typ fehlt).
+- [x] **Step 3:** Implementieren: Kopf fehlt → `Ok`; Wert (exakter Vergleich, keine
   Großschreibungs-Toleranz) ∈ {`same-origin`, `none`} → `Ok`; sonst Ablehnung. Doc-Kommentar:
   Zweck (Lax-Cookie bei Top-Level-Navigation), warum fehlender Kopf durchgeht (Skripte, keine
   Browser-Herkunft), Verweis auf LLH-2190 und ADR.
-- [ ] **Step 4:** Step-2-Test → PASS.
-- [ ] **Step 5:** Commit `feat: Extractor prüft die Herkunft von Browseranfragen (LLH-2187)`.
+- [x] **Step 4:** Step-2-Test → PASS.
+- [x] **Step 5:** Commit `feat: Extractor prüft die Herkunft von Browseranfragen (LLH-2187)`.
 
 ### Task 3: Download-Handler absichern
 
@@ -114,7 +114,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
 - Produces: `async fn has_mehrere_orgs(pool: &SqlitePool) -> Result<bool, AppError>` (privat in
   `src/routes/backup.rs`).
 
-- [ ] **Step 1: Failing tests** in `tests/backup.rs` (Hilfe `backup_abrufen_mit(app, cookie,
+- [x] **Step 1: Failing tests** in `tests/backup.rs` (Hilfe `backup_abrufen_mit(app, cookie,
   sec_fetch_site: Option<&str>)`; zweite Org per
   `INSERT INTO organisation (name, tz_organisation) VALUES ('Fremd', 'hilfsorganisation')`;
   Pool per `test_pool_datei` + `test_state` wie im Empfänger-Test):
@@ -133,9 +133,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
     `CREATE TRIGGER spur_klemmt BEFORE INSERT ON admin_audit BEGIN SELECT RAISE(ABORT, 'klemmt'); END`
     → 500; Trigger entfernen; nächster Abruf 200 (Sperre frei).
   - `backup_download_wird_nicht_zwischengespeichert`: `Cache-Control` = `no-store`.
-- [ ] **Step 2:** `cargo test --test backup` (bzw. das Integrations-Target, in dem
+- [x] **Step 2:** `cargo test --test backup` (bzw. das Integrations-Target, in dem
   `tests/backup.rs` hängt) → die neuen Tests FAIL.
-- [ ] **Step 3:** Handler: Extractor-Reihenfolge `State`, `SameOriginRequest`,
+- [x] **Step 3:** Handler: Extractor-Reihenfolge `State`, `SameOriginRequest`,
   `AdminUser(benutzer)`, `PeerIp(peer_ip)`. Vor `belegen()`: `has_mehrere_orgs` und
   `state.backup_empfaenger.ist_leer()` → `AppError::ForbiddenMit` mit dem Wortlaut aus dem
   Design-Doc. Dateiname einmal vor der Kopie bilden. Nach der Kopie:
@@ -144,9 +144,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
   (sqlx-Fehler → `AppError`); danach `tracing::info!(akteur_id, dateiname, verschluesselt,
   "Sicherung heruntergeladen")`. Header `CACHE_CONTROL: no-store`. Doc-Kommentar des Handlers
   um Herkunft, Mehr-Org-Regel, Spur ergänzen, ADR nennen.
-- [ ] **Step 4:** `cargo test --test …backup` und `cargo test --lib routes::backup` → PASS,
+- [x] **Step 4:** `cargo test --test …backup` und `cargo test --lib routes::backup` → PASS,
   bestehende Backup-Tests bleiben grün.
-- [ ] **Step 5:** Commit `fix: Sicherungs-Download prüft Herkunft und Org-Zahl und schreibt die Admin-Spur (LLH-2187)`.
+- [x] **Step 5:** Commit `fix: Sicherungs-Download prüft Herkunft und Org-Zahl und schreibt die Admin-Spur (LLH-2187)`.
 
 ### Task 4: ADR und Betriebsdoku
 
@@ -156,16 +156,16 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/vxpej34y7q8z9oldsiipxcd8
 - Modify: `docs/betrieb/backup-restore.md` (Variante A)
 - Modify: Design-Doc: Folgeaufgaben mit Kennungen LLH-2222 bis LLH-2225 statt „Folgeaufgabe“
 
-- [ ] **Step 1:** ADR nach `docs/architektur/entscheidungen/VORLAGE.md`, `status: akzeptiert`,
+- [x] **Step 1:** ADR nach `docs/architektur/entscheidungen/VORLAGE.md`, `status: akzeptiert`,
   `gilt_fuer` und Regeln wie im Design-Doc (Betreiberrolle = LLH-2222), Kontext mit der
   Bestandsaufnahme (19 Routen, Gruppen), Prüfung:
   `verlange 'SameOriginRequest' 'src/routes/backup.rs'` und
   `verlange 'COUNT\(\*\) > 1 FROM organisation' 'src/routes/backup.rs'`. Unter 80 Zeilen.
-- [ ] **Step 2:** `backup-restore.md`: Hinweis auf nie gebauten Link entfernen; Absatz: ab
+- [x] **Step 2:** `backup-restore.md`: Hinweis auf nie gebauten Link entfernen; Absatz: ab
   zweiter Org nur verschlüsselt, Abruf nur eingetippt/aus der Oberfläche, jeder Abruf steht im
   Zugangsprotokoll unter „Sicherung heruntergeladen“.
-- [ ] **Step 3:** `scripts/check-architektur.sh` → grün.
-- [ ] **Step 4:** Commit `docs: ADR zu instanzweiten Admin-Routen, Betriebsdoku Sicherung (LLH-2187)`.
+- [x] **Step 3:** `scripts/check-architektur.sh` → grün.
+- [x] **Step 4:** Commit `docs: ADR zu instanzweiten Admin-Routen, Betriebsdoku Sicherung (LLH-2187)`.
 
 ### Task 5: Gesamtprüfung
 
