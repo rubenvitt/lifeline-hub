@@ -1722,6 +1722,74 @@ async fn gegen_id_vom_nicht_meldenden_hub_zaehlt_nicht() {
     drop(hub);
 }
 
+#[tokio::test]
+async fn ausgefuehrter_antrag_haelt_seine_herkunft_fest() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "fuehrungspersonal").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(5, &k, "mit-herkunft", konto(77, Some(bert_hub), None));
+    let q = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(q.ergebnis, "uebernommen", "{:?}", q.grund);
+    // Zweite Zustellung desselben Antrags: dieselbe Quittung, keine zweite Spur.
+    let wieder = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(wieder, q);
+    // Ein abgelehnter Antrag hinterlässt keine Spur.
+    let fremd = etb_antrag(6, &k, "ohne-herkunft", konto(78, None, None));
+    assert_eq!(
+        antrag_ausfuehren(&hub, "standard", false, &fremd)
+            .await
+            .ergebnis,
+        "abgelehnt"
+    );
+    let zeilen: Vec<(
+        i64,
+        String,
+        Option<String>,
+        Option<i64>,
+        String,
+        String,
+        String,
+        i64,
+    )> = sqlx::query_as(
+        "SELECT einsatz_id, art, ergebnis_schluessel, benutzer_id, gegenueber_kennung, \
+             gegenueber_name, kopplung_art, fremde_antrag_id FROM spiegel_antrag_herkunft",
+    )
+    .fetch_all(&hub.pool)
+    .await
+    .unwrap();
+    let (gegenueber, name): (String, String) =
+        sqlx::query_as("SELECT gegenueber_kennung, gegenueber_name FROM instanz_kopplung")
+            .fetch_one(&hub.pool)
+            .await
+            .unwrap();
+    let eintrag: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'mit-herkunft'"),
+    )
+    .await;
+    assert_eq!(
+        zeilen,
+        vec![(
+            e,
+            "etb".to_string(),
+            Some(eintrag.to_string()),
+            Some(bert_hub),
+            gegenueber,
+            name,
+            "standard".to_string(),
+            5
+        )]
+    );
+    let zeit: String = eine(
+        &hub.pool,
+        "SELECT ausgefuehrt_at FROM spiegel_antrag_herkunft",
+    )
+    .await;
+    assert!(!zeit.is_empty());
+}
+
 // ── Neuzuordnung an eine andere Org (LLH-1851) ───────────────────────────────────────────────
 
 /// Legt am Hub eine zweite Org mit einem Admin (samt Unterschriftsschlüssel, damit er Codes

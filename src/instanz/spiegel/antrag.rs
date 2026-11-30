@@ -1049,10 +1049,12 @@ pub async fn ausfuehren(
             return Ok(serde_json::from_str(q).ok());
         }
     }
-    let quittung = match ausfuehren_innen(pool, router, kopplung, meldend, a).await? {
-        Some(q) => q,
-        None => return Ok(None),
-    };
+    let mut ausgefuehrt = None;
+    let quittung =
+        match ausfuehren_innen(pool, router, kopplung, meldend, a, &mut ausgefuehrt).await? {
+            Some(q) => q,
+            None => return Ok(None),
+        };
     crate::write_retry!(pool, |conn| {
         // Eine andere Erfassung unter derselben Nummer (Spiegel wiederhergestellt) ersetzt den
         // alten Eingang.
@@ -1071,6 +1073,28 @@ pub async fn ausfuehren(
         .bind(crate::zeit::jetzt())
         .execute(&mut *conn)
         .await?;
+        // Prüfspur beim Führer (LLH-2183): welche Instanz beantragt hat, als welches Konto.
+        if let (Some((einsatz_id, konto)), true) = (ausgefuehrt, quittung.ergebnis == "uebernommen")
+        {
+            sqlx::query(
+                "INSERT INTO spiegel_antrag_herkunft (einsatz_id, art, ergebnis_art, \
+                 ergebnis_schluessel, benutzer_id, gegenueber_kennung, gegenueber_name, \
+                 kopplung_art, fremde_antrag_id, ausgefuehrt_at) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(einsatz_id)
+            .bind(&a.art)
+            .bind(&quittung.ergebnis_art)
+            .bind(&quittung.ergebnis_schluessel)
+            .bind(konto)
+            .bind(&kopplung.gegenueber_kennung)
+            .bind(&kopplung.gegenueber_name)
+            .bind(kopplung.art().as_str())
+            .bind(a.id)
+            .bind(crate::zeit::jetzt())
+            .execute(&mut *conn)
+            .await?;
+        }
         Ok(())
     })?;
     Ok(Some(quittung))
@@ -1116,6 +1140,8 @@ async fn ausfuehren_innen(
     kopplung: &KopplungZeile,
     meldend: bool,
     a: &Antrag,
+    // Einsatz und Konto, sobald der Antrag zum Router geht (für die Prüfspur, LLH-2183).
+    ausgefuehrt: &mut Option<(i64, i64)>,
 ) -> Result<Option<AntragQuittung>, AppError> {
     let Some(b) = BEANTRAGBAR
         .iter()
@@ -1262,6 +1288,7 @@ async fn ausfuehren_innen(
     anfrage
         .extensions_mut()
         .insert(AntragAkteur { benutzer_id: konto });
+    *ausgefuehrt = Some((einsatz_id, konto));
     let antwort = router
         .clone()
         .oneshot(anfrage)
