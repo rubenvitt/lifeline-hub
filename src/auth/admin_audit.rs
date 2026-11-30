@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
     /// `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
     /// `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten
+    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_passkey_bestaetigung.sql`) — beide Seiten
     /// müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
     /// Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -197,6 +197,10 @@ wire_enum! {
         SkelettFristGeaendert => "skelett_frist_geaendert",
         /// Nachbereitung der Org geändert; Ziel `nachbereitung_frist`.
         NachbereitungFristGeaendert => "nachbereitung_frist_geaendert",
+        /// Ein Admin hat alle Passkeys eines Kontos entfernt (LLH-2174); die Angaben nennen die
+        /// Zahl der entfernten Passkeys (`passkeys_entfernt`) und der beendeten Sitzungen
+        /// (`sitzungen_beendet`).
+        PasskeysEntfernt => "passkeys_entfernt",
     }
 }
 
@@ -247,6 +251,7 @@ pub enum Ziel<'a> {
 /// - `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.
 /// - `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei
 ///   einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.
+/// - `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.
 /// - `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt
 ///   „keine Frist“ (vorher keine gesetzt bzw. geleert).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -287,6 +292,9 @@ pub struct ZugangsAngaben {
     /// Anmelde-Passkeys; ebenso beim Notfallbefehl `admin-zugang-zuruecksetzen`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passkeys_entfernt: Option<i64>,
+    /// Passkey-Entfernung durch einen Admin (LLH-2174): Zahl der beendeten Sitzungen des Kontos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sitzungen_beendet: Option<i64>,
     /// Archiv (LLH-1494): Nummer des heruntergeladenen Blocks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block: Option<i64>,

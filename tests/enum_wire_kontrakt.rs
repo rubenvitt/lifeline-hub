@@ -665,6 +665,9 @@ fn serde_wire_gleich_as_str() {
         PasswortGeaendert,
         PasswortWechselAbgewiesen,
         SitzungBeendet,
+        PasskeyRegistriert,
+        PasskeyEntfernt,
+        BestaetigungAbgewiesen,
     });
     enum_wire_as_str!(lifeline_hub::auth::admin_audit::AdminAktion {
         BenutzerAngelegt,
@@ -737,6 +740,7 @@ fn serde_wire_gleich_as_str() {
         AufbewahrungFristGeaendert,
         SkelettFristGeaendert,
         NachbereitungFristGeaendert,
+        PasskeysEntfernt,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {

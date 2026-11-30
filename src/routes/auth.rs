@@ -1349,7 +1349,8 @@ pub async fn webauthn_register_finish(
         .finish_passkey_registration(&body, &reg)
         .map_err(|e| AppError::Validation(format!("WebAuthn-Registrierung fehlgeschlagen: {e}")))?;
 
-    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey).await?;
+    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey, "")
+        .await?;
 
     let jar = jar.remove(
         Cookie::build((WEBAUTHN_REG_COOKIE, ""))

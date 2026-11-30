@@ -502,7 +502,7 @@ async fn passkey_zeremonie(
 ) -> (TestPasskey, String, String) {
     let passkey = TestPasskey::neu(cred_id);
     let id = benutzer_id(pool, "admin").await;
-    lifeline_hub::auth::webauthn::storage::speichere_passkey(pool, id, &passkey.als_passkey())
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(pool, id, &passkey.als_passkey(), "")
         .await
         .unwrap();
 
@@ -679,7 +679,7 @@ async fn discoverable_zeremonie(
 ) -> (TestPasskey, Vec<u8>, String, String) {
     let passkey = TestPasskey::neu(cred_id);
     let id = benutzer_id(pool, "admin").await;
-    lifeline_hub::auth::webauthn::storage::speichere_passkey(pool, id, &passkey.als_passkey())
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(pool, id, &passkey.als_passkey(), "")
         .await
         .unwrap();
     let handle = lifeline_hub::auth::webauthn::user_handle(pool, id)
