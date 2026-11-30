@@ -435,7 +435,7 @@ async fn uebernehme_zeilen(
     // der Stand gilt, wie er kommt. Ebenso, wenn eine Zeile nicht übernommen wurde, auch wenn er
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
     // sie wiederkommt. Sonst rückt er nur vor.
-    let bis = nachholen_ab.map_or(l.bis, |n| (n - 1).clamp(l.seit, l.bis));
+    let bis = stand_bis(nachholen_ab, l.seit, l.bis);
     sqlx::query(
         "UPDATE einsatz_spiegel SET stand = CASE WHEN ? = 0 OR ? THEN ? ELSE MAX(stand, ?) END, \
          letzter_abgleich_at = ?, freigabestufe = ? WHERE einsatz_id = ?",
@@ -600,6 +600,13 @@ async fn kopf_uebernehmen(
     super::fuehrung::verknuepfe_akte(conn, id, &l.kennung).await?;
     merke_schwaerzung_marke(conn, id).await?;
     Ok(id)
+}
+
+/// Stand nach einer Übernahme: `bis`, oder knapp vor der ersten nicht übernommenen Zeile
+/// `nachholen_ab`, nie außerhalb `seit..=bis`. Der Stand der Zeile kommt von der Gegenstelle
+/// (`seit <= bis` prüft `SpiegelPaket::check`); `i64::MIN` darf nicht überlaufen (LLH-2184).
+fn stand_bis(nachholen_ab: Option<i64>, seit: i64, bis: i64) -> i64 {
+    nachholen_ab.map_or(bis, |n| n.saturating_sub(1).clamp(seit, bis))
 }
 
 /// Wie sich der Status eines vorhandenen Spiegels mit dem gelieferten Kopf ändert.
@@ -1361,6 +1368,15 @@ pub(super) fn zu_gross_hinweis(art: &str, schluessel: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// LLH-2184 (Audit): ein Zeilenstand `i64::MIN` der Gegenstelle läuft nicht über.
+    #[test]
+    fn stand_bis_bleibt_im_bereich_auch_bei_extremem_zeilenstand() {
+        assert_eq!(super::stand_bis(None, 3, 9), 9);
+        assert_eq!(super::stand_bis(Some(6), 3, 9), 5);
+        assert_eq!(super::stand_bis(Some(i64::MIN), 3, 9), 3);
+        assert_eq!(super::stand_bis(Some(i64::MAX), 3, 9), 9);
+    }
+
     use super::*;
 
     #[tokio::test]

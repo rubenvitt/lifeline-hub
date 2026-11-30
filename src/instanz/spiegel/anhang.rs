@@ -270,7 +270,7 @@ pub async fn liefere_teile(
             t.name,
             t.schluessel.gleich(t.name)
         )))
-        .bind(a.ab + 1)
+        .bind(a.ab.saturating_add(1))
         .bind(TEIL_GROESSE as i64)
         .bind(&a.schluessel)
         .fetch_optional(&mut *conn)

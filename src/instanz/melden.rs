@@ -686,6 +686,16 @@ fn check_antwort(antwort: &MeldenAntwort) -> Result<(), String> {
     if schluessel > stammdaten_bestand::BESTAND_STAMMDATEN_MAX {
         return Err("zu viele Schlüssel im Bestand der Stammdaten".into());
     }
+    // Jede Spalte einer Zeile wird in `stammdaten::uebernehmen` ins Objekt geschrieben; eine Zahl
+    // oder ein Text dort ließe das in Panik geraten (LLH-2184).
+    if antwort
+        .orgs
+        .iter()
+        .flat_map(|o| o.stammdaten.iter())
+        .any(|l| l.daten.as_ref().is_some_and(|d| !d.is_object()))
+    {
+        return Err("Stammdaten-Zeile ohne Objekt".into());
+    }
     let unterlisten_zu_lang = antwort
         .orgs
         .iter()
@@ -2656,5 +2666,29 @@ mod tests {
         let (fehler, versuche, _) = fehlversuch(&pool, 1).await;
         assert_eq!(fehler.as_deref(), Some(MELDUNG_ABGEBROCHEN));
         assert_eq!(versuche, 1);
+    }
+
+    /// LLH-2184 (Audit R1): Stammdaten-`daten`, die kein Objekt sind, ließen `translate` beim
+    /// Schreiben einer Spalte in Panik geraten; die Antwort gilt als ungültig.
+    #[test]
+    fn stammdaten_ohne_objekt_lehnt_die_antwort_ab() {
+        let mit = |daten: Option<serde_json::Value>| {
+            let mut a = antwort(1, 0);
+            a.orgs[0].stammdaten = vec![StammdatenLieferung {
+                art: "einheit_typ".into(),
+                schluessel: "1".into(),
+                stand: 1,
+                geloescht: false,
+                daten,
+                geheimnis: None,
+                ursprung: None,
+            }];
+            a
+        };
+        assert!(check_antwort(&mit(Some(serde_json::json!(5)))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!("x")))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!([1])))).is_err());
+        assert!(check_antwort(&mit(Some(serde_json::json!({})))).is_ok());
+        assert!(check_antwort(&mit(None)).is_ok());
     }
 }
