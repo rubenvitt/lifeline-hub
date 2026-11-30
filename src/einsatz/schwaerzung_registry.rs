@@ -3499,6 +3499,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
                 "Anmeldeweg der Sitzung, Wire-Wert von auth::provider::Anmeldeweg (technisch, \
                  kein Personenbezug)",
             ),
+            retain("bestaetigt_at", G_ZEIT),
         ],
     },
     // ---------- Web Push (LLH-1223, migrations/0203, design.md D3) ----------
