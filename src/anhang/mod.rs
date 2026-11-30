@@ -19,6 +19,11 @@ use utoipa::ToSchema;
 /// entspricht dem clamd-`StreamMaxLength` (Default 25M).
 pub const MAX_GROESSE: usize = 25 * 1024 * 1024;
 
+/// Längster Dateiname eines Uploads in Zeichen (LLH-2188, DATEI-04). Der Name steht in jeder
+/// ETB-Seite und im `Content-Disposition` des Downloads; ohne Grenze deckelte ihn nur die
+/// Body-Grenze. Spiegel `DATEINAME_MAX` in `frontend/src/api/eingabegrenzen.ts`.
+pub const DATEINAME_MAX: usize = 255;
+
 /// Erlaubte MIME-Typen (Allowlist): Bilder, PDF, einfache Texte/CSV und Office-Open-XML — die
 /// typischen BOS-Dokumente, ohne ausführbare Inhalte. Geprüft wird der aus der Dateiendung
 /// abgeleitete Typ.
@@ -107,11 +112,25 @@ pub fn ermittle_mime(dateiname: &str) -> Result<String, AppError> {
 /// Wie [`ermittle_mime`], gegen eine übergebene Allowlist. `mime_guess` kennt
 /// `.heic`/`.heif`/`.tif`/`.tiff` selbst (der Unit-Test pinnt das).
 pub fn ermittle_mime_aus(dateiname: &str, erlaubt: &[&str]) -> Result<String, AppError> {
+    pruefe_dateiname(dateiname)?;
     let mime = mime_guess::from_path(dateiname)
         .first_raw()
         .ok_or_else(|| AppError::Validation("Dateityp nicht erkennbar".into()))?;
     pruefe_mime(mime, erlaubt)?;
     Ok(mime.to_string())
+}
+
+/// Prüft die Länge des Dateinamens gegen [`DATEINAME_MAX`]: Zeichen, nicht Bytes, und ohne
+/// Trimmen (der Name ist kein Freitext, Leerzeichen am Rand gehören zu ihm). Zu lang → 400 im
+/// Wortlaut von `routes::support::pflicht_max`. Läuft als erstes in [`ermittle_mime_aus`] und
+/// gilt damit auf jedem Upload-Weg, der die Endung prüft.
+pub fn pruefe_dateiname(dateiname: &str) -> Result<(), AppError> {
+    if dateiname.chars().count() > DATEINAME_MAX {
+        return Err(AppError::Validation(format!(
+            "Dateiname darf höchstens {DATEINAME_MAX} Zeichen lang sein"
+        )));
+    }
+    Ok(())
 }
 
 /// Prüft einen bereits ermittelten MIME-Typ gegen `erlaubt` — die Ablehnung beim Upload und
@@ -159,7 +178,11 @@ pub async fn hochladen_multipart(
     multipart: &mut axum::extract::Multipart,
     erlaubt: &[&str],
 ) -> Result<Vec<AnhangAnzeige>, AppError> {
-    let mut angelegt = Vec::new();
+    // Erst alle Felder lesen, dann prüfen und speichern (Review LLH-2188): so liest der Handler
+    // durchgehend, und die Prüfung einer Datei (Virenscan) zählt nicht gegen den
+    // Mindestdurchsatz der übrigen (`transfer::DurchsatzBody`). Bricht der Upload ab, liegt keine
+    // halbe Ablage im ETB; und erst wenn jede Datei die Prüfung besteht, wird eine gespeichert.
+    let mut dateien = Vec::new();
     while let Some(feld) = multipart
         .next_field()
         .await
@@ -170,17 +193,25 @@ pub async fn hochladen_multipart(
             continue;
         };
         // Frühe Endungsprüfung VOR dem Lesen der Bytes, damit ein verbotener Typ ohne Lesen
-        // abgewiesen
-        // wird. `pruefe_vor_persist` prüft sie danach noch einmal, damit die Kette an einer Stelle
-        // bleibt.
+        // abgewiesen wird. `pruefe_vor_persist` prüft sie danach noch einmal, damit die Kette an
+        // einer Stelle bleibt.
         ermittle_mime_aus(&dateiname, erlaubt)?;
         let daten = feld
             .bytes()
             .await
             .map_err(|e| AppError::Validation(format!("Datei lesen fehlgeschlagen: {e}")))?;
+        dateien.push((dateiname, daten));
+    }
+    let mut gepruefte = Vec::with_capacity(dateien.len());
+    for (dateiname, daten) in dateien {
         let mime = pruefe_vor_persist(&dateiname, &daten, erlaubt).await?;
-        let a = repo::anlegen(pool, einsatz_id, hochgeladen_von, &dateiname, &mime, &daten).await?;
-        angelegt.push(a);
+        gepruefte.push((dateiname, mime, daten));
+    }
+    let mut angelegt = Vec::with_capacity(gepruefte.len());
+    for (dateiname, mime, daten) in gepruefte {
+        angelegt.push(
+            repo::anlegen(pool, einsatz_id, hochgeladen_von, &dateiname, &mime, &daten).await?,
+        );
     }
     if angelegt.is_empty() {
         return Err(AppError::Validation("Keine Datei im Upload".into()));
@@ -432,6 +463,36 @@ fn klassifiziere_antwort(antwort: &[u8]) -> ScanErgebnis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// LLH-2188: gezählt werden Zeichen, nicht Bytes — 255 Umlaute (510 Bytes) sind erlaubt.
+    #[test]
+    fn dateiname_mit_255_zeichen_ist_erlaubt() {
+        let name = format!("{}.jpg", "ü".repeat(251));
+        assert_eq!(name.chars().count(), 255);
+        assert!(pruefe_dateiname(&name).is_ok());
+    }
+
+    #[test]
+    fn dateiname_mit_256_zeichen_ist_400() {
+        let name = format!("{}.jpg", "a".repeat(252));
+        match pruefe_dateiname(&name) {
+            Err(AppError::Validation(m)) => {
+                assert_eq!(m, "Dateiname darf höchstens 255 Zeichen lang sein")
+            }
+            andere => panic!("erwartet 400, war {andere:?}"),
+        }
+    }
+
+    /// Der Name wird vor dem Typ geprüft: auch ein überlanger Name mit verbotener Endung nennt
+    /// die Länge.
+    #[test]
+    fn ermittle_mime_aus_prueft_den_namen_zuerst() {
+        let name = format!("{}.exe", "a".repeat(252));
+        match ermittle_mime_aus(&name, ERLAUBTE_MIME) {
+            Err(AppError::Validation(m)) => assert!(m.contains("Dateiname"), "{m}"),
+            andere => panic!("erwartet 400 zum Namen, war {andere:?}"),
+        }
+    }
 
     /// Die Dokumenten-Allowlist erkennt HEIC/HEIF/TIFF, die Chat-Allowlist lehnt sie ab.
     #[test]

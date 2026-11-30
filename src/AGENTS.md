@@ -123,6 +123,22 @@ Spec `eingabegrenzen`, Herleitung
   `tests/eingabegrenzen_spiegel.rs` vergleicht Name für Name. Neue Grenze → beide Seiten und
   die Tabelle im Test.
 
+## Backend — Upload-Grenzen (LLH-2188)
+
+ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenzen-design.md`.
+- **Dateiname nur über `anhang::ermittle_mime_aus`** (`DATEINAME_MAX`, 400, nie gekürzt). Ein
+  Name, den niemand getippt hat (Kartenbild aus dem Dateinamen), wird wie unter
+  „Eingabegrenzen“ gekürzt.
+- **Eine neue Upload-Route bekommt alles über den Stapel `upload_grenze`** in `src/app.rs`: Konto
+  (401), Mindestplatz (503 mit Grund, `speicher::pruefe_platz`), zwei Plätze je Konto (429),
+  gemeinsamer Platz (503), Mindestdurchsatz (408) und nach 2xx den Speicherhinweis. Kein Handler
+  prüft davon etwas selbst. Gemeint sind Routen mit Body-Grenze über 4 MiB
+  (`tests/zulassung_guard.rs`); Organisationslogo und kleine Importe bleiben bewusst ohne.
+- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`.**
+- **Grenzen reisen in `AppState::speicher` und `RouterOptionen::upload_durchsatz`**, nie in einem
+  prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
+  `setup_mit_optionen`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →

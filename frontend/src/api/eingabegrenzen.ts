@@ -9,6 +9,12 @@
  * Herleitung: design.md der Change `lfh-937-eingabegrenzen` (D6, D8).
  */
 
+/**
+ * Dateiname eines Uploads (LLH-2188, `anhang::DATEINAME_MAX`); gezählt in Zeichen ohne Trimmen.
+ */
+export const DATEINAME_MAX = 255;
+/** Name eines Kartenhintergrunds (LLH-2188, `karte_hintergrundbild::NAME_MAX`). */
+export const KARTE_BILD_NAME_MAX = 200;
 /** ETB-Inhalt; ebenso Chat-Nachricht, Heraufstufen, Meldungsinhalt und Vollzugsmeldung. */
 export const ETB_INHALT_MAX = 20_000;
 /** ETB von/an/veranlassung, Meldung absender/empfaenger, Nachforderung adressat/begründung. */

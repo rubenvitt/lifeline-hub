@@ -343,6 +343,17 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_CLAMAV_TIMEOUT_SECS", default_value_t = 30)]
     pub clamav_timeout_secs: u64,
 
+    /// So viel Platz (MiB) muss im Verzeichnis der Datenbank nach einem Upload frei bleiben
+    /// (LLH-2188). Darunter nimmt der Server keinen Upload an (503 mit Grund): ein voller
+    /// Datenträger stoppte sonst jeden Schreiber, auch die Datenbank selbst.
+    #[arg(long, env = "LIFELINE_UPLOAD_MINDESTPLATZ_MIB", default_value_t = crate::speicher::MINDESTPLATZ_MIB_VORGABE)]
+    pub upload_mindestplatz_mib: u64,
+
+    /// Ab so vielen MiB Dateien je Einsatz bekommt die Einsatzleitung einen Hinweis „Viel
+    /// Speicher belegt“ (LLH-2188). Uploads gehen weiter.
+    #[arg(long, env = "LIFELINE_EINSATZ_SPEICHER_HINWEIS_MIB", default_value_t = crate::speicher::EINSATZ_HINWEIS_MIB_VORGABE)]
+    pub einsatz_speicher_hinweis_mib: u64,
+
     /// **Dev-Escape, schwächt den SSRF-Schutz:** erlaubt Karten-Downloads von
     /// Loopback-Adressen (lokaler Dev-Object-Store, auch über http). Default AUS.
     /// Gilt für den gesamten Download-Pfad einschließlich des öffentlichen Style-/

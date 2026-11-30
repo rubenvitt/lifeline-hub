@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0398_benachrichtigung_auftrag_abgelehnt.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -97,6 +97,9 @@ wire_enum! {
         Vermisstenmeldung => "vermisstenmeldung",
         WiederVerfuegbar => "wieder_verfuegbar",
         ChatErwaehnung => "chat_erwaehnung",
+        /// Die Dateien eines Einsatzes überschreiten die Hinweisgrenze (LLH-2188,
+        /// `speicher::hinweis_pruefen`): an die Einsatzleitung, ohne Auslöser.
+        SpeicherKontingent => "speicher_kontingent",
         /// Org-Art: erreicht den Aufgenommenen auch außerhalb eines Einsatzes.
         EinsatzAufnahme => "einsatz_aufnahme",
         /// Org-Art: erreicht Führungskräfte, die den neuen Einsatz lesen dürfen.
@@ -156,6 +159,7 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::SichtungEins
             | BenachrichtigungArt::WiederVerfuegbar
             | BenachrichtigungArt::ChatErwaehnung
+            | BenachrichtigungArt::SpeicherKontingent
             | BenachrichtigungArt::EinsatzAufnahme
             | BenachrichtigungArt::EinsatzNeu
             | BenachrichtigungArt::FuehrungUebernommen

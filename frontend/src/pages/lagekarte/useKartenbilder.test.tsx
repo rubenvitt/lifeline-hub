@@ -51,7 +51,6 @@ vi.mock('../../api/kartenbilder', () => ({
       _einsatzId: number,
       _datei: File,
       _ecken: unknown,
-      _name?: string,
       _ansichtId?: number | null,
       onFortschritt?: (stand: UploadFortschritt) => void,
     ) =>

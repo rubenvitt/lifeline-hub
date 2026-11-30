@@ -26,8 +26,8 @@
 //! ungeschützt da, sondern unter eigenen Grenzen (LFH-938, [`crate::transfer`]):
 //!
 //! * Uploads teilen EINE Upload-Grenze (`transfer::MAX_GLEICHZEITIGE_UPLOADS` Plätze, ein
-//!   überzähliger bekommt sofort 503) und enden, wenn der Body [`transfer::LEERLAUF_FRIST`]
-//!   lang keine Daten liefert.
+//!   überzähliger bekommt sofort 503) und enden, wenn der Body je
+//!   [`transfer::DURCHSATZ_FENSTER`] weniger als den Mindestdurchsatz liefert (LLH-2188).
 //! * Voll-BLOB-Downloads haben je Route eine Download-Grenze
 //!   (`transfer::MAX_GLEICHZEITIGE_DOWNLOADS`, wartet auf einen Platz). Der Platz reist im
 //!   Response-Body und wird erst frei, wenn der Body gesendet oder verworfen ist; ein Client, der
@@ -39,7 +39,7 @@
 //! * Die CSV-Exporte sind die einzigen Ausnahmen ohne eigene Grenze;
 //!   `tests/zulassung_guard.rs` führt sie namentlich.
 //!
-//! [`transfer::LEERLAUF_FRIST`]: crate::transfer::LEERLAUF_FRIST
+//! [`transfer::DURCHSATZ_FENSTER`]: crate::transfer::DURCHSATZ_FENSTER
 
 use crate::error::AppError;
 use crate::log_drossel::Sammelzeile;

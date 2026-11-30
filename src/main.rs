@@ -743,6 +743,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         ausgang_wecker: ausgang_wecker.clone(),
         fremdebene_abrufer: Default::default(),
         drohne,
+        speicher: lifeline_hub::speicher::Speichergrenzen::aus_config(
+            &config.db_path,
+            config.upload_mindestplatz_mib,
+            config.einsatz_speicher_hinweis_mib,
+        ),
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());
@@ -755,6 +760,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            upload_durchsatz: None,
             hsts: config.hsts_aktiv(),
         },
     );

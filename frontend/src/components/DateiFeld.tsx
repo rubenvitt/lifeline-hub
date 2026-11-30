@@ -1,6 +1,6 @@
 import { IconHochladen } from '../icons';
 import { Button, Upload, type UploadFile } from 'antd';
-import { UPLOAD_MAX_GROESSE } from '../api/upload';
+import { DATEINAME_ZU_LANG, istDateinameZuLang, UPLOAD_MAX_GROESSE } from '../api/upload';
 import Feld from './instrument/Feld';
 import { pflicht } from './pflichtRegel';
 
@@ -56,6 +56,13 @@ export default function DateiFeld({
             const groesse = liste?.[0]?.originFileObj?.size ?? liste?.[0]?.size ?? 0;
             return groesse > maxBytes ? Promise.reject(new Error(zuGrossText)) : Promise.resolve();
           },
+        },
+        {
+          // Der Server lehnt einen Namen über 255 Zeichen ab (LLH-2188); vorab, nicht nach dem Upload.
+          validator: (_, liste?: UploadFile[]) =>
+            istDateinameZuLang(liste?.[0]?.name ?? '')
+              ? Promise.reject(new Error(DATEINAME_ZU_LANG))
+              : Promise.resolve(),
         },
       ]}
     >
