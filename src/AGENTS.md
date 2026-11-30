@@ -711,7 +711,10 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   wie die Kennzahlen. Ohne `limit` bleibt die Vollliste (Druck, Bericht, Snapshot).
 - **Suche einer geblätterten Liste: `q` getrimmt, leer = keine Suche, über 200 Zeichen 400**,
   Muster nur aus `db::suche::like_muster`. Die Auftragsliste trägt sie wie die Schadenliste
-  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger).
+  (`…/tasks?q=` und `…/tasks/metrics?q=`: Kennung `#n`, Text, Empfänger). Das ETB trägt die
+  Grenze an Liste, `count` und `counts` (`etb::SUCHE_MAX`, LLH-2196); seine Volltextsuche nimmt
+  höchstens zehn Wörter und kappt den Rest still (`etb::repo::fts_query`), weil jedes
+  Präfix-Wort den Index aller Einsätze durchläuft.
 
 ## Backend — Benutzername und KDF (LFH-921, LFH-981)
 

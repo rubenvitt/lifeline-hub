@@ -231,9 +231,11 @@ Ereigniszeit aber davor liegt („+1 Nachtrag vor 1330 erfasst“); „anzeigen�
 um sie.
 
 Die Volltextsuche findet Wortanfänge in Inhalt, „Von“, „An“ und „Veranlassung“, ohne auf Groß-
-und Kleinschreibung zu achten; bei mehreren Wörtern müssen alle vorkommen. Der Filter steht in der
-Adresse der Seite und lässt sich als Link weitergeben; ein gewählter Zeitraum steht dort mit
-festen Uhrzeiten, ein Link zeigt also beim Empfänger dieselben Einträge, auch im Druck.
+und Kleinschreibung zu achten; bei mehreren Wörtern müssen alle vorkommen. Das Suchfeld nimmt
+höchstens 200 Zeichen, und die Suche berücksichtigt die ersten zehn Wörter; weitere Wörter grenzen
+nicht weiter ein. Der Filter steht in der Adresse der Seite und lässt sich als Link weitergeben;
+ein gewählter Zeitraum steht dort mit festen Uhrzeiten, ein Link zeigt also beim Empfänger
+dieselben Einträge, auch im Druck.
 Eingeblendete Systemeinträge stehen dort als „system=an“. Ein älterer Link ohne diese Angabe, der
 früher die Systemeinträge mitzeigte, zeigt sie nicht mehr; ein Link auf einen einzelnen
 Systemeintrag blendet sie selbst ein und meldet „Systemeinträge eingeblendet, um den Eintrag zu

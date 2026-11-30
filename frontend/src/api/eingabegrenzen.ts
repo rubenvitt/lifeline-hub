@@ -13,6 +13,8 @@
 export const ETB_INHALT_MAX = 20_000;
 /** ETB von/an/veranlassung, Meldung absender/empfaenger, Nachforderung adressat/begründung. */
 export const ETB_PARTEI_MAX = 500;
+/** Volltextsuche im ETB (`q` an Liste und Zählungen, LLH-2196); darüber 400. */
+export const ETB_SUCHE_MAX = 200;
 /** Auftragstext. */
 export const AUFTRAG_TEXT_MAX = 10_000;
 /** Jedes Feld des Befehlsschemas (absicht, lage, ort, zeit, mittel, verbindung, sicherheit, weg). */
