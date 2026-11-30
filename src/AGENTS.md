@@ -668,7 +668,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
 
 ## Backend — Schutzköpfe (LFH-797, LLH-2191)
 
-Entscheidung: ADR-0116; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die

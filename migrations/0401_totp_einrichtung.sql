@@ -9,7 +9,7 @@
 -- (Wire-Werte von `auth::audit::Ereignis`). Umbau nach Muster 0169, dazu Spalte `org_id` und Index
 -- `idx_auth_audit_org` aus 0191. auth_audit ist ein Blatt (keine Tabelle verweist darauf), also ohne
 -- `-- no-transaction` (`migrations/AGENTS.md`, Tabellenumbau). AUTOINCREMENT → die Sequenz wird
--- umgehängt. Abgesichert von db::tests::migration_0400_*.
+-- umgehängt. Abgesichert von db::tests::migration_0401_*.
 
 ALTER TABLE benutzer ADD COLUMN totp_einrichtung_seit TEXT;
 
