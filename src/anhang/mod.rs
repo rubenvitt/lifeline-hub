@@ -178,7 +178,11 @@ pub async fn hochladen_multipart(
     multipart: &mut axum::extract::Multipart,
     erlaubt: &[&str],
 ) -> Result<Vec<AnhangAnzeige>, AppError> {
-    let mut angelegt = Vec::new();
+    // Erst alle Felder lesen, dann prüfen und speichern (Review LLH-2188): so liest der Handler
+    // durchgehend, und die Prüfung einer Datei (Virenscan) zählt nicht gegen den
+    // Mindestdurchsatz der übrigen (`transfer::DurchsatzBody`). Bricht der Upload ab, liegt keine
+    // halbe Ablage im ETB; und erst wenn jede Datei die Prüfung besteht, wird eine gespeichert.
+    let mut dateien = Vec::new();
     while let Some(feld) = multipart
         .next_field()
         .await
@@ -189,17 +193,25 @@ pub async fn hochladen_multipart(
             continue;
         };
         // Frühe Endungsprüfung VOR dem Lesen der Bytes, damit ein verbotener Typ ohne Lesen
-        // abgewiesen
-        // wird. `pruefe_vor_persist` prüft sie danach noch einmal, damit die Kette an einer Stelle
-        // bleibt.
+        // abgewiesen wird. `pruefe_vor_persist` prüft sie danach noch einmal, damit die Kette an
+        // einer Stelle bleibt.
         ermittle_mime_aus(&dateiname, erlaubt)?;
         let daten = feld
             .bytes()
             .await
             .map_err(|e| AppError::Validation(format!("Datei lesen fehlgeschlagen: {e}")))?;
+        dateien.push((dateiname, daten));
+    }
+    let mut gepruefte = Vec::with_capacity(dateien.len());
+    for (dateiname, daten) in dateien {
         let mime = pruefe_vor_persist(&dateiname, &daten, erlaubt).await?;
-        let a = repo::anlegen(pool, einsatz_id, hochgeladen_von, &dateiname, &mime, &daten).await?;
-        angelegt.push(a);
+        gepruefte.push((dateiname, mime, daten));
+    }
+    let mut angelegt = Vec::with_capacity(gepruefte.len());
+    for (dateiname, mime, daten) in gepruefte {
+        angelegt.push(
+            repo::anlegen(pool, einsatz_id, hochgeladen_von, &dateiname, &mime, &daten).await?,
+        );
     }
     if angelegt.is_empty() {
         return Err(AppError::Validation("Keine Datei im Upload".into()));
