@@ -204,11 +204,18 @@ async fn confirm_ohne_sitzung_ist_401() {
 const REG_START: &str = "/api/auth/webauthn/register/start";
 const REG_FINISH: &str = "/api/auth/webauthn/register/finish";
 
-fn webauthn_aktivieren() {
+/// Der Zeremonie-Speicher ist prozessweit und hält höchstens einen Eintrag je Person
+/// (`speichere_je_person`). `nutzerin` hat in jeder Test-Datenbank dieselbe ID: parallel liefen
+/// die Tests einander die Einträge weg. Wer eine Zeremonie startet, läuft deshalb nacheinander.
+static NACHEINANDER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn webauthn_aktivieren() -> tokio::sync::MutexGuard<'static, ()> {
+    let reihe = NACHEINANDER.lock().await;
     lifeline_hub::auth::provider::registry::set_webauthn_konfiguriert(true);
     lifeline_hub::auth::webauthn::set_webauthn(
         lifeline_hub::auth::webauthn::baue("localhost", "https://localhost").unwrap(),
     );
+    reihe
 }
 
 /// Sendet `methode uri` mit Sitzungs-Cookie (und weiteren Cookies) und optionalem JSON-Body;
@@ -262,7 +269,7 @@ fn reg_cookie(gesetzt: &[String]) -> String {
 
 #[tokio::test]
 async fn register_start_ohne_bestaetigung_ist_422_bestaetigung_noetig() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     fenster_leeren(&pool).await;
     let (s, v, gesetzt) = senden(&app, REG_START, &cookie, None).await;
@@ -273,7 +280,7 @@ async fn register_start_ohne_bestaetigung_ist_422_bestaetigung_noetig() {
 
 #[tokio::test]
 async fn register_start_nach_bestaetigung_liefert_ccr() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     fenster_leeren(&pool).await;
     let (s, v) = anfrage_json(
@@ -293,7 +300,7 @@ async fn register_start_nach_bestaetigung_liefert_ccr() {
 
 #[tokio::test]
 async fn register_start_nimmt_bezeichnung_im_body() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, _pool, cookie) = nutzerin().await;
     let (s, v, _) = senden(
         &app,
@@ -309,7 +316,7 @@ async fn register_start_nimmt_bezeichnung_im_body() {
 
 #[tokio::test]
 async fn zu_lange_bezeichnung_ist_400() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, _pool, cookie) = nutzerin().await;
     let zu_lang = json!({"label": "ä".repeat(81)}).to_string();
     let (s, v, gesetzt) = senden(&app, REG_START, &cookie, Some(&zu_lang)).await;
@@ -324,7 +331,7 @@ async fn zu_lange_bezeichnung_ist_400() {
 async fn register_finish_mit_cookie_einer_anderen_person_ist_422() {
     // Fremder, verbrauchter, unbekannter oder fehlender Eintrag ist ein Zustand, kein Feldfehler
     // (`src/AGENTS.md`, Statuscode-Konvention), wie bei der Bestätigung per Passkey.
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie_a) = nutzerin().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let _ = pool;
@@ -434,7 +441,7 @@ fn best_cookie(gesetzt: &[String]) -> String {
 
 #[tokio::test]
 async fn passkey_start_ohne_passkeys_ist_422() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let (s, v, gesetzt) = senden(&app, BEST_START, &cookie, None).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
@@ -445,7 +452,7 @@ async fn passkey_start_ohne_passkeys_ist_422() {
 
 #[tokio::test]
 async fn passkey_start_mit_passkey_liefert_challenge_und_cookie() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let id = benutzer_id(&pool, "nutzerin").await;
     lifeline_hub::auth::webauthn::storage::speichere_passkey(
@@ -469,7 +476,7 @@ async fn passkey_start_mit_passkey_liefert_challenge_und_cookie() {
 
 #[tokio::test]
 async fn passkey_start_ohne_sitzung_ist_401() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, _pool, _cookie) = nutzerin().await;
     let (s, _, _) = senden(&app, BEST_START, "", None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
@@ -477,7 +484,7 @@ async fn passkey_start_ohne_sitzung_ist_401() {
 
 #[tokio::test]
 async fn passkey_finish_ohne_cookie_ist_422() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let (s, v, _) = senden(&app, BEST_FINISH, &cookie, Some(&assertion_body())).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
@@ -491,7 +498,7 @@ async fn passkey_finish_ohne_cookie_ist_422() {
 
 #[tokio::test]
 async fn passkey_finish_mit_unbekanntem_cookie_ist_422_ohne_eintrag() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let (s, v, _) = senden(
         &app,
@@ -508,7 +515,7 @@ async fn passkey_finish_mit_unbekanntem_cookie_ist_422_ohne_eintrag() {
 #[tokio::test]
 async fn passkey_finish_mit_fremdem_cookie_ist_422_und_steht_im_protokoll() {
     use lifeline_hub::auth::webauthn::state::{speichere_je_person, CeremonyZustand};
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let eigene = benutzer_id(&pool, "nutzerin").await;
     let fremde = benutzer_id(&pool, "admin").await;
@@ -541,7 +548,7 @@ async fn passkey_finish_mit_fremdem_cookie_ist_422_und_steht_im_protokoll() {
 
 #[tokio::test]
 async fn passkey_finish_mit_ungueltiger_assertion_ist_422_und_steht_im_protokoll() {
-    webauthn_aktivieren();
+    let _reihe = webauthn_aktivieren().await;
     let (app, pool, cookie) = nutzerin().await;
     let id = benutzer_id(&pool, "nutzerin").await;
     lifeline_hub::auth::webauthn::storage::speichere_passkey(
