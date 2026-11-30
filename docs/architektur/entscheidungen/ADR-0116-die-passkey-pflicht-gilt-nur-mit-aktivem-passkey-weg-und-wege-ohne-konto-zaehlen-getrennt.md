@@ -8,6 +8,11 @@ gilt_fuer:
   - src/auth/**
   - src/routes/auth.rs
   - src/instanz/stammdaten/geheimnis.rs
+  - src/instanz/stammdaten/liefern.rs
+  - src/routes/geraet.rs
+  - src/routes/helfer.rs
+  - src/routes/instanz.rs
+  - src/lagebild_extern/mod.rs
 herleitung:
   - docs/superpowers/specs/2026-07-14-auth-provider-system-design.md
   - openspec/changes/archive/2026-11-09-ca8v0psv-stammdaten-verteilung/design.md
@@ -31,11 +36,11 @@ herleitung:
   seiner Org verteilt, nicht per Passwort an: `routes::auth::login` ruft nach der Passwortprüfung
   `instanz::stammdaten::geheimnis::check_passkey_pflicht` (403, kein Fehlversuch). Ob die Pflicht
   gilt, sagt allein `geheimnis::is_passkey_pflichtig`; sie bleibt nach einem Widerruf, solange ein
-  an einen ELW gelieferter Hash dort gilt. Ein Admin ohne Passkey behält den Passwortweg; seine
-  Geheimnisse gehen dann nicht hinaus (`liefern::load_geheimnis`).
-- MUST: Die Pflicht wirkt nur, solange `webauthn` konfiguriert und aktiviert ist
-  (`registry::is_aktiviert`). Abschalten lässt die Registry `webauthn` nicht (409), solange ein
-  aktiver Admin mit Anmelde-Passkey unter der Pflicht steht.
+  an einen ELW gelieferter Hash dort gilt, und wirkt nur bei konfiguriertem und aktivem `webauthn`
+  (`registry::is_aktiviert`), das die Registry dann nicht abschalten lässt (409).
+- MUST: Ein Admin-Hash geht nur hinaus, wenn der Admin einen Anmelde-Passkey hat und der
+  Passkey-Weg aktiv ist (`liefern::load_geheimnis`, `registry::is_passkey_weg_aktiv`); sonst
+  behält er am Hub den Passwortweg.
 - MUST: Unter der Pflicht entfernt ein Einmalpasswort (`routes::benutzer::einmalpasswort`) die
   Anmelde-Passkeys des Ziels. Für den letzten Admin gibt es den Startbefehl
   `admin-zugang-zuruecksetzen` (`src/auth/notfall.rs`), nie eine HTTP-Route.
@@ -55,7 +60,7 @@ verbiete 'INSERT INTO session' 'src/routes/**'
 verlange 'matches!\(self, ProviderId::Passwort\)' src/auth/provider/registry.rs
 verlange '^pub const ID_(PASSWORT|OIDC|WEBAUTHN): &str' src/auth/provider/mod.rs
 verlange 'check_passkey_pflicht\(&state\.pool, &benutzer\)' src/routes/auth.rs
-verlange 'system_rolle == crate::auth::ROLLE_ADMIN && !hat_passkey' src/instanz/stammdaten/liefern.rs
+verlange 'hat_passkey && crate::auth::provider::registry::is_passkey_weg_aktiv\(conn\)' src/instanz/stammdaten/liefern.rs
 verlange 'is_passkey_pflichtig\(&state\.pool, &ziel\)' src/routes/benutzer.rs
 verlange 'DELETE FROM webauthn_credential WHERE benutzer_id' src/auth/notfall.rs
 verlange 'registry::is_aktiviert\(pool, crate::auth::provider::ID_WEBAUTHN\)' src/instanz/stammdaten/geheimnis.rs
@@ -66,14 +71,10 @@ verlange 'system_rolle, passwort_wechsel_pflicht\)' src/auth/bootstrap.rs
 
 ## Kontext
 
-ADR-0016 machte Admins einer verteilenden Instanz zu Passkey-Nutzern, weil ihr Passwort-Hash auf
-ELW im Fahrzeug liegt. Das Security-Review vom 29.11.2026 (LLH-2165) fand dazu und um die
-Anmeldung herum Lücken: Ohne Passkey-Weg sperrte die Pflicht Admins ganz aus, erfundene Codes
-füllten die Anmeldesperre ganzer Wachen, und das Startpasswort galt dauerhaft.
+ADR-0016 machte Admins einer verteilenden Instanz zu Passkey-Nutzern. Das Security-Review vom
+29.11.2026 (LLH-2165) fand Lücken an dieser Pflicht, der Anmeldesperre und dem Startpasswort.
 
 ## Konsequenzen
 
-Ein Hostnamenwechsel oder ein abgeschalteter Passkey-Weg sperrt niemanden mehr aus; abschalten
-lässt sich der Weg nur, wenn kein Admin auf ihn angewiesen ist. Durchprobieren kostet je Weg zehn
-Versuche je fünf Minuten statt zehn für alle zusammen, bei Codes ab 80 Bit ohne Belang. Der erste
-Login nach der Installation führt über „Neues Passwort festlegen“.
+Ein abgeschalteter Passkey-Weg sperrt niemanden aus; dann geht kein Admin-Hash hinaus. Je Code-Weg
+gelten zehn Versuche je fünf Minuten. Der erste Login nach der Installation legt ein Passwort fest.

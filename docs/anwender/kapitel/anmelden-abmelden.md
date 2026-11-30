@@ -98,7 +98,8 @@ Wer sich zum ersten Mal über SSO anmeldet, bekommt ein Konto mit den geringsten
 Rechte vergibt die Administration.
 
 Ein Konto, das die Administration anlegt, startet mit dem Passwort aus der Anlage. Es gilt nur für
-die erste Anmeldung: Danach legt die Person ein eigenes fest.
+die erste Anmeldung: Danach legt die Person ein eigenes fest. Das gilt auch für das erste
+Admin-Konto nach der Installation.
 
 Ein vergessenes Passwort lässt sich nicht selbst zurücksetzen. Die Administration vergibt dann
 ein **Einmalpasswort** (siehe [Benutzer](benutzer.md)). Damit meldet sich die Person an und legt
