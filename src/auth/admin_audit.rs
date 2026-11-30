@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
     /// `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
     /// `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0392_admin_audit_fristen.sql`) — beide Seiten
+    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_einsatzleitung.sql`) — beide Seiten
     /// müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
     /// Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -197,6 +197,10 @@ wire_enum! {
         SkelettFristGeaendert => "skelett_frist_geaendert",
         /// Nachbereitung der Org geändert; Ziel `nachbereitung_frist`.
         NachbereitungFristGeaendert => "nachbereitung_frist_geaendert",
+        /// Der System-Admin der Einsatz-Org hat einem Einsatz ohne aktive Einsatzleitung eine
+        /// bestimmt (LLH-2198, Migration 0400). Ziel ist das bestimmte Konto, ohne Angaben; den
+        /// Einsatz nennt sein ETB-Systemeintrag.
+        EinsatzleitungBestimmt => "einsatzleitung_bestimmt",
     }
 }
 

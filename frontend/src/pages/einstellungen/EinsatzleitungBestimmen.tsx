@@ -32,18 +32,21 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
       qc.setQueryData(einsatzKeys.mitglieder(einsatzId), liste);
       setZiel(undefined);
     },
+    // Ein 409 heißt meist: ein anderer Admin war schneller. Die Liste neu holen, damit der
+    // Hinweis verschwindet, wenn es wieder eine aktive Einsatzleitung gibt.
+    onError: () => void qc.invalidateQueries({ queryKey: einsatzKeys.mitglieder(einsatzId) }),
   });
 
   return (
     <Alert
       type="warning"
       showIcon
-      message="Dieser Einsatz hat keine aktive Einsatzleitung"
+      title="Dieser Einsatz hat keine aktive Einsatzleitung"
       description={
         <Stapel abstand="xs" ausrichten="start">
           <span>
-            Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Als Admin der
-            Organisation bestimmen Sie eine neue; das ETB hält es fest.
+            Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Ein Admin der
+            Organisation bestimmt eine neue; das ETB hält es fest.
           </span>
           <Select
             aria-label="Neue Einsatzleitung"
@@ -65,6 +68,7 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
           >
             Einsatzleitung bestimmen
           </Button>
+          <SpeicherFehler fehler={benutzerQuery.error} titel="Personen nicht ladbar" />
           <SpeicherFehler fehler={bestimmen.error} titel="Einsatzleitung nicht bestimmt" />
         </Stapel>
       }

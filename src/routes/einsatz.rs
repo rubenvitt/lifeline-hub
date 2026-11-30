@@ -1300,6 +1300,7 @@ pub async fn mitglied_entfernen(
 pub async fn einsatzleitung_bestimmen(
     State(state): State<AppState>,
     ctx: EinsatzAdminzugriff,
+    crate::extract::PeerIp(peer_ip): crate::extract::PeerIp,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
@@ -1317,6 +1318,26 @@ pub async fn einsatzleitung_bestimmen(
     let text = format!("Einsatzleitung durch Administration bestimmt: {name}");
     let (aufgenommen, etb_id) =
         repo::bestimme_einsatzleitung(&state.pool, id, ziel_id, ctx.benutzer.id, &text).await?;
+    // Eine Admin-Aktion, die den Zugang ändert: genau ein Eintrag der Admin-Spur nach dem Commit
+    // (`src/AGENTS.md`, „Admin-Spur“).
+    let benutzername: String = sqlx::query_scalar("SELECT benutzername FROM benutzer WHERE id = ?")
+        .bind(ziel_id)
+        .fetch_one(&state.pool)
+        .await?;
+    crate::auth::admin_audit::schreibe(
+        &state.pool,
+        crate::auth::admin_audit::AdminEintrag {
+            aktion: crate::auth::admin_audit::AdminAktion::EinsatzleitungBestimmt,
+            akteur: &ctx.benutzer,
+            ziel: crate::auth::admin_audit::Ziel::Benutzer {
+                id: ziel_id,
+                benutzername: &benutzername,
+            },
+            angaben: None,
+            peer_ip,
+        },
+    )
+    .await;
     etb_eintraege_melden(&state, id, &[etb_id]);
     mitglieder_geaendert(&state, id, ziel_id).await;
     if aufgenommen {

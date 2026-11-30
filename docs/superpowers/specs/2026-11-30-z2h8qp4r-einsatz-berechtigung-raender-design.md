@@ -265,6 +265,21 @@ live“). Den Wegfall von `material` nur an der UHS (D4, „Ohne `material`“) 
 30.11.2026 verworfen (Variante a): **`material` bleibt im UHS-Detail Pflichtfeld wie bisher**,
 beim UHS-Tablet leer wie bisher. Ohne Freigabe `personen` fällt weiter nur der Personenbezug weg.
 
+## Weitere Abweichungen beim Bauen (30.11.2026)
+
+- **Admin-Spur beim bestätigten Deaktivieren (D2):** Der Eintrag `benutzer_deaktiviert` nennt die
+  betroffenen Einsätze nicht. `ZugangsAngaben` hat kein freies Feld dafür; ein neues Feld wäre
+  eine Änderung der Wire-Form der Zugangsspur. Die Einsätze zeigen danach eine inaktive
+  Einsatzleitung, und der Rückweg D3 schreibt seinen eigenen Eintrag. Offen als Folgeaufgabe, falls
+  gewünscht.
+- **Admin-Spur für „Einsatzleitung bestimmen“ (D3):** wie entworfen, als neue Aktion
+  `einsatzleitung_bestimmt` (Migration 0400, Ziel ist das bestimmte Konto, ohne Angaben).
+- **Regeln im Wächter (D5):** ADR-0005 und ADR-0072 sind akzeptiert und damit unveränderlich
+  (`docs/architektur/AGENTS.md`); die Regeln zu `ERFASSUNGS_HANDLER` und `LESE_GATE_SCHREIBT` stehen
+  in `src/AGENTS.md`, Abschnitt „Erfassungs-Gate“.
+- **409-Umschlag beim Deaktivieren (D2):** `incidents: [{id, name}]` statt `{id, bezeichnung}`,
+  weil eine neue Antwortform englische Wire-Felder hat.
+
 ## Tests (Akzeptanz)
 
 - Zwei gleichzeitige Herabstufungen bei zwei aktiven Einsatzleitungen: genau eine gelingt, die

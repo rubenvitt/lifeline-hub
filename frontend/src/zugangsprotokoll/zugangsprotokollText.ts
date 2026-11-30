@@ -94,6 +94,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   aufbewahrung_frist_geaendert: 'Aufbewahrungs-Dauer geändert',
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
+  einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
 };
 
 /**

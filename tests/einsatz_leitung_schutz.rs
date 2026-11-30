@@ -191,6 +191,23 @@ async fn admin_bestimmt_leitung_wenn_keine_aktive_da_ist() {
     );
 }
 
+/// Eine Admin-Aktion, die den Zugang ändert, schreibt genau einen Eintrag der Admin-Spur
+/// (`src/AGENTS.md`, „Admin-Spur“); Ziel ist das bestimmte Konto.
+#[tokio::test]
+async fn bestimmen_schreibt_einen_eintrag_der_admin_spur() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, e) = einsatz_ohne_aktive_leitung(&app).await;
+    let (s, _) = bestimmen(&app, &admin, e, ADMIN_ID).await;
+    assert_eq!(s, StatusCode::OK);
+    let eintraege: Vec<(Option<i64>, Option<i64>)> = sqlx::query_as(
+        "SELECT akteur_id, ziel_benutzer_id FROM admin_audit WHERE aktion = 'einsatzleitung_bestimmt'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(eintraege, vec![(Some(ADMIN_ID), Some(ADMIN_ID))]);
+}
+
 #[tokio::test]
 async fn bestimmen_bei_aktiver_leitung_ist_409() {
     let app = setup().await;
