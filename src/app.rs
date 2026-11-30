@@ -1072,10 +1072,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/reports/{mid}/task",
             post(routes::meldung::auftrag_erteilen),
         )
-        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen.
+        // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
+        // Sammelverwerfen je Zugang (LLH-2180).
         .route(
             "/api/incidents/{id}/report-suggestions",
             get(routes::meldung_vorschlag::liste),
+        )
+        .route(
+            "/api/incidents/{id}/report-suggestions/discard",
+            post(routes::meldung_vorschlag::discard_je_zugang),
         )
         .route(
             "/api/incidents/{id}/report-suggestions/{vid}/accept",
