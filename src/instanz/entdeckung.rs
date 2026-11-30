@@ -136,6 +136,55 @@ pub fn adressen(ips: &[IpAddr], port: u16) -> Vec<String> {
 /// `dauer`.
 pub trait Sucher: Send + Sync {
     fn suche(&self, dauer: Duration) -> Vec<InstanzGefunden>;
+    /// Die Netze, in denen eine Direktkopplung ihre Gegenstelle neu suchen darf (LLH-2181): im
+    /// Betrieb die der eigenen Schnittstellen ohne Loopback und Link-Local.
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet>;
+}
+
+/// Ob das Neuauflösen eine angekündigte Adresse anfragen darf (LLH-2181, INST-03): nur eine IP in
+/// einem der `netze`, nie Link-Local, Multicast oder unbestimmt, nie ein Hostname.
+pub fn is_erlaubt(adresse: &str, netze: &[ipnet::IpNet]) -> bool {
+    let Ok(url) = reqwest::Url::parse(adresse) else {
+        return false;
+    };
+    let Some(Ok(ip)) = url.host_str().map(|h| {
+        h.trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<IpAddr>()
+    }) else {
+        return false;
+    };
+    let link_local = match ip {
+        IpAddr::V4(a) => a.is_link_local(),
+        IpAddr::V6(a) => (a.segments()[0] & 0xffc0) == 0xfe80,
+    };
+    !link_local
+        && !ip.is_multicast()
+        && !ip.is_unspecified()
+        && netze.iter().any(|n| n.contains(&ip))
+}
+
+/// Netze der eigenen Schnittstellen ohne Loopback und Link-Local.
+fn netze_der_schnittstellen() -> Vec<ipnet::IpNet> {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !i.is_loopback())
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(a) if !a.ip.is_link_local() => {
+                ipnet::Ipv4Net::new(a.ip, a.prefixlen)
+                    .ok()
+                    .map(ipnet::IpNet::V4)
+            }
+            if_addrs::IfAddr::V6(a) if (a.ip.segments()[0] & 0xffc0) != 0xfe80 => {
+                ipnet::Ipv6Net::new(a.ip, a.prefixlen)
+                    .ok()
+                    .map(ipnet::IpNet::V6)
+            }
+            _ => None,
+        })
+        .map(|n| n.trunc())
+        .collect()
 }
 
 /// Sucher je Instanz (Kennung), weil Tests mehrere Instanzen in einem Prozess betreiben.
@@ -228,6 +277,17 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
     aus
 }
 
+/// Der Sucher dieser Instanz, falls einer registriert ist.
+async fn registrierter_sucher(pool: &SqlitePool) -> Result<Option<Arc<dyn Sucher>>, AppError> {
+    let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
+        .fetch_one(pool)
+        .await?;
+    Ok(sucher_registry()
+        .read()
+        .ok()
+        .and_then(|r| r.get(&ich).cloned()))
+}
+
 /// Sucht `dauer` lang und liefert die gefundenen Instanzen ohne die eigene. „Schon gekoppelt“
 /// gilt nur für eine Kopplung mit gültiger Zuordnung der Org `org_id` (die anderer Orgs sieht ihr
 /// Admin nicht). Leer, wenn die Entdeckung hier nicht läuft.
@@ -242,11 +302,7 @@ pub async fn suche(
     let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
         .fetch_one(pool)
         .await?;
-    let Some(sucher) = sucher_registry()
-        .read()
-        .ok()
-        .and_then(|r| r.get(&ich).cloned())
-    else {
+    let Some(sucher) = registrierter_sucher(pool).await? else {
         return Ok(Vec::new());
     };
     let roh = tokio::task::spawn_blocking(move || sucher.suche(dauer))
@@ -272,18 +328,25 @@ pub async fn suche(
 
 /// Adressen, unter denen die Instanz mit dieser Kennung und diesem Fingerabdruck gerade
 /// angekündigt ist (Neuauflösen einer Direktkopplung, Spec „Eine Direktkopplung findet ihre
-/// Gegenstelle neu“).
+/// Gegenstelle neu“), nur die in den eigenen Netzen ([`is_erlaubt`], LLH-2181).
 pub async fn suche_kennung(
     pool: &SqlitePool,
     kennung: &str,
     fingerabdruck: &str,
     dauer: Duration,
 ) -> Result<Vec<String>, AppError> {
+    let netze = match registrierter_sucher(pool).await? {
+        Some(s) => tokio::task::spawn_blocking(move || s.eigene_netze())
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?,
+        None => return Ok(Vec::new()),
+    };
     Ok(suche(pool, dauer, None)
         .await?
         .into_iter()
         .filter(|g| g.kennung == kennung && g.fingerabdruck == fingerabdruck)
         .flat_map(|g| g.adressen)
+        .filter(|a| is_erlaubt(a, &netze))
         .collect())
 }
 
@@ -340,6 +403,10 @@ impl Sucher for MdnsSucher {
         }
         let _ = self.daemon.stop_browse(DIENST);
         aus
+    }
+
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet> {
+        netze_der_schnittstellen()
     }
 }
 
@@ -523,6 +590,29 @@ mod tests {
             zusammenfuehren(adressen, "ich")[0].adressen.len(),
             ADRESSEN_MAX
         );
+    }
+
+    #[test]
+    fn nur_adressen_in_eigenen_netzen_sind_erlaubt() {
+        let netze: Vec<ipnet::IpNet> = ["10.0.0.0/24", "2001:db8::/64", "169.254.0.0/16"]
+            .iter()
+            .map(|n| n.parse().unwrap())
+            .collect();
+        for gut in ["https://10.0.0.2:8443", "https://[2001:db8::5]:1"] {
+            assert!(is_erlaubt(gut, &netze), "{gut}");
+        }
+        for schlecht in [
+            "https://10.0.1.2:8443",
+            // Link-Local nie, auch wenn ein eigenes Netz es enthielte.
+            "https://169.254.1.1:8443",
+            "https://[fe80::1]:8443",
+            "https://224.0.0.251:5353",
+            "https://0.0.0.0:1",
+            "https://elw.local:8443",
+            "kaputt",
+        ] {
+            assert!(!is_erlaubt(schlecht, &netze), "{schlecht}");
+        }
     }
 
     #[test]

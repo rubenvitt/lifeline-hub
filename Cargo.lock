@@ -4760,6 +4760,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper-util",
+ "if-addrs",
  "image",
  "ipnet",
  "karten-katalog",

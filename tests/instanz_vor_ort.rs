@@ -1538,7 +1538,8 @@ async fn ein_antrag_vom_elw_vor_ort_laeuft_im_namen_desselben_kontos() {
 
 // ── Entdeckung im LAN (D6) ───────────────────────────────────────────────────────────────────
 
-/// Ein Sucher, der immer dieselben Instanzen „findet“.
+/// Ein Sucher, der immer dieselben Instanzen „findet“; eigene Netze nur Loopback, weil die Tests
+/// über `127.0.0.1` laufen.
 struct Attrappe(Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>);
 
 impl lifeline_hub::instanz::entdeckung::Sucher for Attrappe {
@@ -1547,6 +1548,10 @@ impl lifeline_hub::instanz::entdeckung::Sucher for Attrappe {
         _dauer: std::time::Duration,
     ) -> Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden> {
         self.0.clone()
+    }
+
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet> {
+        vec!["127.0.0.0/8".parse().unwrap()]
     }
 }
 
