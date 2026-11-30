@@ -2448,3 +2448,329 @@ async fn strip_funktion_liest_die_schwaerzung_am_lokalen_einsatz() {
         );
     }
 }
+
+/// Zwei geführte Einsätze A und B (LLH-2179); A hat seine Kennung.
+async fn zwei_einsaetze(f: &SqlitePool) -> (i64, i64, String) {
+    let a: i64 = eine(
+        f,
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'A') RETURNING id",
+    )
+    .await;
+    let b: i64 = eine(
+        f,
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'B') RETURNING id",
+    )
+    .await;
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let k = liefern::ensure_kennung(&mut fc, "elw", &e).await.unwrap();
+    fc.commit().await.unwrap();
+    (a, b, k)
+}
+
+async fn anhang_in(f: &SqlitePool, einsatz: i64, konto: i64, daten: &[u8]) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO anhang (einsatz_id, dateiname, mime, groesse, sha256, daten, \
+         hochgeladen_von) VALUES (?, 'foto.jpg', 'image/jpeg', ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(einsatz)
+    .bind(daten.len() as i64)
+    .bind(sha_hex(daten))
+    .bind(daten)
+    .bind(konto)
+    .fetch_one(f)
+    .await
+    .unwrap()
+}
+
+fn sha_hex(daten: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(daten)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+async fn teile(
+    f: &SqlitePool,
+    kennung: &str,
+    art: &str,
+    schluessel: i64,
+    sha256: &str,
+    ab: i64,
+) -> Vec<super::paket::AnhangTeil> {
+    let mut conn = f.acquire().await.unwrap();
+    super::anhang::liefere_teile(
+        &mut conn,
+        1,
+        &[super::paket::AnhangAbruf {
+            kennung: kennung.into(),
+            art: art.into(),
+            schluessel: schluessel.to_string(),
+            sha256: sha256.into(),
+            ab,
+        }],
+        1 << 20,
+    )
+    .await
+    .unwrap()
+}
+
+/// Akzeptanz LLH-2179: Ein Anhang in A wird gelöscht, SQLite vergibt seine ID in B neu. Die
+/// Lieferung von A nennt die Löschung und enthält weder die Zeile noch die Bytes von B.
+#[tokio::test]
+async fn eine_in_anderem_einsatz_neu_vergebene_id_geht_als_loeschung_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, b, k) = zwei_einsaetze(&f).await;
+    let alt = anhang_in(&f, a, erika, b"Foto aus A").await;
+    exec(&f, &format!("DELETE FROM anhang WHERE id = {alt}")).await;
+    let geheim = b"Foto aus B, geheim";
+    let neu = anhang_in(&f, b, erika, geheim).await;
+    assert_eq!(neu, alt, "SQLite vergibt die ID in B neu");
+
+    let a_abs = Absender {
+        kennung: "elw",
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        meldend: true,
+        gegenueber_mitarbeit: true,
+    };
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let mut budget = Budget::neu(1024 * 1024);
+    let l = liefern::liefere_einsatz(&mut fc, &a_abs, &e, &k, "hub/1", 0, &mut budget)
+        .await
+        .unwrap()
+        .expect("Lieferung von A");
+    fc.commit().await.unwrap();
+    let z = l
+        .zeilen
+        .iter()
+        .find(|z| z.art == "anhang" && z.schluessel == alt.to_string())
+        .expect("die Löschung des Anhangs ist dabei");
+    assert!(z.geloescht, "{z:?}");
+    assert!(z.daten.is_none() && z.blob.is_none(), "{z:?}");
+
+    // Auch die Bytes von B gehen unter der Kennung von A nicht hinaus, mit keinem Startpunkt.
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "anhang", alt, &sha_hex(geheim), ab)
+                .await
+                .is_empty(),
+            "keine Bytes von B ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Jedes Stück eines Inhalts setzt die passende Prüfsumme voraus, nicht nur das erste.
+#[tokio::test]
+async fn jedes_stueck_braucht_die_passende_pruefsumme() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"Foto aus A";
+    let id = anhang_in(&f, a, erika, daten).await;
+    let echt = sha_hex(daten);
+    let falsch = sha_hex(b"anderes");
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "anhang", id, &falsch, ab).await.is_empty(),
+            "falsche Prüfsumme ab {ab}"
+        );
+        assert_eq!(
+            teile(&f, &k, "anhang", id, &echt, ab).await.len(),
+            1,
+            "passende Prüfsumme ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Die Bytes eines Kartenbilds tragen keine eigene Prüfsumme; geprüft wird trotzdem,
+/// gegen den Inhalt und die Prüfsumme des Bilds.
+#[tokio::test]
+async fn ein_kartenbild_geht_nur_mit_passender_pruefsumme_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"PNG-Bytes";
+    let echt = sha_hex(daten);
+    let bild: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_hintergrundbild (einsatz_id, name, mime, groesse, sha256, ecken_json, \
+         hochgeladen_von) VALUES (?, 'Plan', 'image/png', ?, ?, '[]', ?) RETURNING id",
+    )
+    .bind(a)
+    .bind(daten.len() as i64)
+    .bind(&echt)
+    .bind(erika)
+    .fetch_one(&f)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+        .bind(bild)
+        .bind(&daten[..])
+        .execute(&f)
+        .await
+        .unwrap();
+    let falsch = sha_hex(b"anderes");
+    for ab in [0, 1] {
+        assert!(
+            teile(&f, &k, "karte_hintergrundbild_daten", bild, &falsch, ab)
+                .await
+                .is_empty(),
+            "falsche Prüfsumme ab {ab}"
+        );
+        assert_eq!(
+            teile(&f, &k, "karte_hintergrundbild_daten", bild, &echt, ab)
+                .await
+                .len(),
+            1,
+            "passende Prüfsumme ab {ab}"
+        );
+    }
+}
+
+/// LLH-2179: Eine Katalog-Sprechgruppe (`einsatz_id IS NULL`) geht mit dem Einsatz hinaus, aber
+/// nur aus seiner Org. Unter einer alten Löschung in A vergibt SQLite die ID im Katalog einer
+/// anderen Org neu: Sie geht als Löschung hinaus.
+#[tokio::test]
+async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
+    let (f, _s) = zwei_seiten().await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let alt: i64 = eine(
+        &f,
+        &format!(
+            "INSERT INTO sprechgruppe (org_id, einsatz_id, bezeichnung, betriebsart) \
+             VALUES (1, {a}, 'Kanal A', 'DMO') RETURNING id"
+        ),
+    )
+    .await;
+    exec(&f, &format!("DELETE FROM sprechgruppe WHERE id = {alt}")).await;
+    exec(
+        &f,
+        "INSERT INTO organisation (id, name) VALUES (2, 'Andere')",
+    )
+    .await;
+    let neu: i64 = eine(
+        &f,
+        "INSERT INTO sprechgruppe (org_id, bezeichnung, betriebsart) \
+         VALUES (2, 'Kanal fremd', 'DMO') RETURNING id",
+    )
+    .await;
+    assert_eq!(neu, alt, "SQLite vergibt die ID im fremden Katalog neu");
+
+    let abs = Absender {
+        kennung: "elw",
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        meldend: true,
+        gegenueber_mitarbeit: true,
+    };
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == a)
+        .unwrap();
+    let mut budget = Budget::neu(1024 * 1024);
+    let l = liefern::liefere_einsatz(&mut fc, &abs, &e, &k, "hub/1", 0, &mut budget)
+        .await
+        .unwrap()
+        .expect("Lieferung von A");
+    fc.commit().await.unwrap();
+    let z = l
+        .zeilen
+        .iter()
+        .find(|z| z.art == "sprechgruppe" && z.schluessel == alt.to_string())
+        .expect("die Löschung der Sprechgruppe ist dabei");
+    assert!(z.geloescht && z.daten.is_none(), "{z:?}");
+}
+
+/// LLH-2179 (Review): Liefert der alte Führer, jetzt Spiegel, Stücke an den neuen (E7) und stimmt
+/// die Spalte `sha256` eines Altbestands nicht, korrigiert er sie nicht: Am Spiegel bräche der
+/// Schutz-Trigger das Schreiben und mit ihm den ganzen Abgleich ab. Das Stück geht nicht hinaus.
+#[tokio::test]
+async fn am_spiegel_bleibt_eine_falsche_pruefsumme_ohne_korrektur_und_ohne_abbruch() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let e: i64 = eine(
+        &f,
+        "INSERT INTO einsatz (org_id, bezeichnung, kennung) VALUES (1, 'Spiegel', 'hub/7') \
+         RETURNING id",
+    )
+    .await;
+    let id = anhang_in(&f, e, erika, b"Foto vom Hub").await;
+    let falsch = sha_hex(b"Altbestand");
+    exec(
+        &f,
+        &format!("UPDATE anhang SET sha256 = '{falsch}' WHERE id = {id}"),
+    )
+    .await;
+    crate::einsatz::spiegel_filter::als_spiegel_markieren(&f, e).await;
+    exec(
+        &f,
+        &format!("UPDATE einsatz_spiegel SET kopplung_org_id = 1 WHERE einsatz_id = {e}"),
+    )
+    .await;
+    assert!(
+        teile(&f, "hub/7", "anhang", id, &falsch, 0)
+            .await
+            .is_empty(),
+        "kein Stück zur falschen Prüfsumme"
+    );
+    let spalte: String = eine(&f, &format!("SELECT sha256 FROM anhang WHERE id = {id}")).await;
+    assert_eq!(spalte, falsch, "am Spiegel unverändert");
+}
+
+/// LLH-2179 (Review): Stimmt die Prüfsumme am Kartenbild nicht zum Inhalt, gehen die Stücke zur
+/// echten Prüfsumme trotzdem hinaus: ab dem zweiten wird nachgerechnet.
+#[tokio::test]
+async fn ein_kartenbild_mit_falscher_pruefsumme_am_bild_bleibt_nicht_haengen() {
+    let (f, _s) = zwei_seiten().await;
+    let erika = konto(&f, "Erika").await;
+    let (a, _b, k) = zwei_einsaetze(&f).await;
+    let daten = b"PNG-Bytes";
+    let bild: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_hintergrundbild (einsatz_id, name, mime, groesse, sha256, ecken_json, \
+         hochgeladen_von) VALUES (?, 'Plan', 'image/png', ?, 'falsch', '[]', ?) RETURNING id",
+    )
+    .bind(a)
+    .bind(daten.len() as i64)
+    .bind(erika)
+    .fetch_one(&f)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+        .bind(bild)
+        .bind(&daten[..])
+        .execute(&f)
+        .await
+        .unwrap();
+    for ab in [0, 1] {
+        assert_eq!(
+            teile(
+                &f,
+                &k,
+                "karte_hintergrundbild_daten",
+                bild,
+                &sha_hex(daten),
+                ab
+            )
+            .await
+            .len(),
+            1,
+            "ab {ab}"
+        );
+    }
+}
