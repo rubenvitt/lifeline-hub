@@ -2417,10 +2417,20 @@ fn json_proxy_antwort(json: String) -> Response {
 /// Binär-Asset-Antwort (Tiles/Sprite/Glyphs): hygienisierte Header + nosniff durchreichen,
 /// `Cache-Control` privat.
 fn asset_antwort(a: crate::karte::proxy::AssetAntwort) -> Response {
+    // LLH-2199 (AUSG-01): Typ noch einmal klemmen (Cache-Einträge von vor der Klemme) und eine
+    // `sandbox`-CSP wie bei Anhängen. MapLibre lädt per `fetch`, dort gilt die CSP der Antwort
+    // nicht; wer die Adresse direkt öffnet, bekommt ein Dokument, das nichts ausführt.
     let mut b = Response::builder()
         .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, a.content_type)
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+        .header(
+            header::CONTENT_TYPE,
+            proxy::sicherer_asset_typ(Some(&a.content_type)),
+        )
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            crate::routes::support::ANHANG_CSP,
+        );
     if let Some(ce) = a.content_encoding {
         b = b.header(header::CONTENT_ENCODING, ce);
     }
@@ -2602,6 +2612,35 @@ mod proxy_antwort_tests {
         assert_eq!(h.get(header::CONTENT_ENCODING).unwrap(), "gzip");
         assert_eq!(h.get(header::CACHE_CONTROL).unwrap(), "private, max-age=60");
         assert_eq!(h.get(header::ETAG).unwrap(), "\"abc\"");
+        assert_eq!(
+            h.get(header::CONTENT_SECURITY_POLICY).unwrap(),
+            crate::routes::support::ANHANG_CSP
+        );
+    }
+
+    /// LLH-2199 (AUSG-01): ein SVG aus dem Kachel-Cache (Eintrag von vor der Klemme) geht als
+    /// `application/octet-stream` mit `sandbox`-CSP hinaus.
+    #[test]
+    fn asset_antwort_klemmt_svg_und_setzt_sandbox_csp() {
+        let r = asset_antwort(proxy::AssetAntwort {
+            bytes: b"<svg><script>1</script></svg>".to_vec(),
+            content_type: "image/svg+xml".into(),
+            content_encoding: None,
+            cache_control: None,
+            etag: None,
+        });
+        let h = r.headers();
+        assert_eq!(
+            h.get(header::CONTENT_TYPE).unwrap(),
+            "application/octet-stream"
+        );
+        let csp = h
+            .get(header::CONTENT_SECURITY_POLICY)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(csp.contains("sandbox"), "{csp}");
+        assert!(csp.contains("default-src 'none'"), "{csp}");
     }
 
     /// LFH-1072: nur Angemeldete bekommen Proxy-Antworten, also darf sie kein geteilter

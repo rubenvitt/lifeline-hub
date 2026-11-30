@@ -55,3 +55,5 @@ die Tagesgrenze offen gelassen.
 Ein einzelner Zugang kann Platte und Meldungsseite nicht mehr fluten; eine legitime Brücke liegt
 weit unter den Deckeln. Die Liste ist ein Objekt statt eines Arrays (nur das eigene Frontend liest
 sie). Wird eine Freigabe binnen 12 Stunden wieder erteilt, sind die alten Vorschläge wieder offen.
+Eine ruhende Freigabe am Hub (ADR-0113) gilt als wirksam: ihre Vorschläge bleiben bis zum Ablauf
+stehen (Begründung im Design-Doc, „Nach dem Review entschieden“).

@@ -1,4 +1,5 @@
 use clap::Parser;
+use karten_katalog::signatur::{self, Signierer};
 use karten_service::{
     api, build,
     config::{Command, ServiceConfig},
@@ -23,6 +24,17 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!(adressen = n, ziel = %out.display(), "Adressindex gebaut");
         return Ok(());
     }
+    match &cfg.command {
+        Command::SchluesselErzeugen => {
+            schluessel_erzeugen();
+            return Ok(());
+        }
+        Command::ManifestPruefen { datei, schluessel } => {
+            return manifest_pruefen(datei, schluessel.as_deref());
+        }
+        _ => {}
+    }
+    let signierer = signierer_aus(&cfg.manifest_schluessel)?;
 
     let storage: Arc<dyn Storage> = Arc::new(S3Storage::neu(&cfg.storage_bucket, &cfg.base_url)?);
     let runner: Arc<dyn build::BuildRunner> = Arc::new(build::make_runner::MakeRunner {
@@ -33,7 +45,9 @@ async fn main() -> anyhow::Result<()> {
     // Vorbestand der übrigen Regionen im Manifest nicht durch einen leeren Bestand ersetzen.
     // Ein Storage-Lesefehler oder korruptes Manifest propagiert per `?` und bricht ab, statt
     // (durch einen fälschlich leeren Bestand) den Katalog beim nächsten Build zu wipen.
-    let bestand = Arc::new(Mutex::new(build::seed_bestand(storage.as_ref()).await?));
+    let bestand = Arc::new(Mutex::new(
+        build::seed_bestand(storage.as_ref(), signierer.as_deref()).await?,
+    ));
 
     match cfg.command.clone() {
         Command::Serve => {
@@ -43,6 +57,7 @@ async fn main() -> anyhow::Result<()> {
                 runner: runner.clone(),
                 storage: storage.clone(),
                 bestand: bestand.clone(),
+                signierer: signierer.clone(),
             };
             tokio::spawn(worker::run(ws));
 
@@ -71,9 +86,11 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Command::Build { slug, all } => {
-            build_lokal(slug, all, &registry, runner, storage, bestand).await
+            build_lokal(slug, all, &registry, runner, storage, bestand, signierer).await
         }
-        Command::Adressindex { .. } => unreachable!("oben behandelt"),
+        Command::Adressindex { .. }
+        | Command::SchluesselErzeugen
+        | Command::ManifestPruefen { .. } => unreachable!("oben behandelt"),
     }
 }
 
@@ -86,6 +103,7 @@ async fn build_lokal(
     runner: Arc<dyn build::BuildRunner>,
     storage: Arc<dyn Storage>,
     bestand: Arc<Mutex<Vec<karten_service::manifest::PublishedVersion>>>,
+    signierer: Option<Arc<Signierer>>,
 ) -> anyhow::Result<()> {
     let slugs = regions::fuer_build(slug.as_deref(), all)?;
 
@@ -102,6 +120,7 @@ async fn build_lokal(
             runner.clone(),
             storage.clone(),
             bestand.clone(),
+            signierer.clone(),
         )
         .await;
         match registry.get(id).map(|j| j.status) {
@@ -116,5 +135,59 @@ async fn build_lokal(
     if !fehlgeschlagen.is_empty() {
         anyhow::bail!("Builds fehlgeschlagen:\n{}", fehlgeschlagen.join("\n"));
     }
+    Ok(())
+}
+
+/// `KS_MANIFEST_SCHLUESSEL` lesen (LLH-2203). Leer: kein Signieren, mit Warnung; unlesbar: Abbruch,
+/// damit ein Tippfehler nicht still ein unsigniertes Manifest veröffentlicht.
+fn signierer_aus(text: &str) -> anyhow::Result<Option<Arc<Signierer>>> {
+    if text.trim().is_empty() {
+        tracing::warn!(
+            "KS_MANIFEST_SCHLUESSEL fehlt: das Manifest wird nicht signiert (ADR-0121, Runbook)"
+        );
+        return Ok(None);
+    }
+    let s =
+        Signierer::aus_text(text).map_err(|e| anyhow::anyhow!("KS_MANIFEST_SCHLUESSEL: {e}"))?;
+    tracing::info!(
+        schluessel = %signatur::schluessel_text(&s.oeffentlich()),
+        "Manifest wird signiert"
+    );
+    Ok(Some(Arc::new(s)))
+}
+
+/// `schluessel-erzeugen`: neues Schlüsselpaar aus dem Zufall des Systems.
+fn schluessel_erzeugen() {
+    let mut geheim = [0u8; 32];
+    getrandom::fill(&mut geheim).expect("Zufallsquelle des Systems");
+    let s = Signierer::aus_bytes(geheim);
+    println!(
+        "Privater Schlüssel (nur in die Umgebung des karten-service, KS_MANIFEST_SCHLUESSEL):"
+    );
+    println!("{}", s.geheim_text());
+    println!();
+    println!(
+        "Öffentlicher Schlüssel (in crates/karten-katalog/manifest-schluessel.pub eintragen):"
+    );
+    println!("{}", signatur::schluessel_text(&s.oeffentlich()));
+}
+
+/// `manifest-pruefen`: eine Hülle gegen einen Schlüssel prüfen.
+fn manifest_pruefen(datei: &std::path::Path, schluessel: Option<&str>) -> anyhow::Result<()> {
+    let vertraut = match schluessel {
+        Some(t) => vec![signatur::oeffentlichen_schluessel_lesen(t).map_err(anyhow::Error::msg)?],
+        None => signatur::einkompilierte_schluessel(),
+    };
+    if vertraut.is_empty() {
+        anyhow::bail!("kein Schlüssel: --schluessel angeben oder manifest-schluessel.pub füllen");
+    }
+    let js = std::fs::read(datei)?;
+    let huelle: signatur::SignierterKatalog = serde_json::from_slice(&js)?;
+    let eintraege = huelle.pruefe(&vertraut)?;
+    println!(
+        "Signatur gültig (Schlüssel {}), {} Einträge",
+        huelle.schluessel,
+        eintraege.len()
+    );
     Ok(())
 }

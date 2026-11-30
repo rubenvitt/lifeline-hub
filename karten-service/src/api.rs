@@ -38,12 +38,18 @@ struct BuildReq {
     slug: String,
 }
 
+/// Bearer-Prüfung. Zeitkonstant über `subtle::ConstantTimeEq` wie im Push-Relais (LLH-2203,
+/// QUER-08): die Dauer verrät nicht, wie viele Zeichen am Anfang stimmen. Die Länge des Tokens
+/// darf sie verraten. Ein leeres Token sperrt alles.
 fn auth(h: &HeaderMap, token: &str) -> bool {
-    !token.is_empty()
-        && h.get("authorization")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
-            == Some(token)
+    use subtle::ConstantTimeEq as _;
+    if token.is_empty() {
+        return false;
+    }
+    h.get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .is_some_and(|gegeben| bool::from(gegeben.as_bytes().ct_eq(token.as_bytes())))
 }
 
 pub fn router(state: AppState) -> Router {
@@ -167,6 +173,26 @@ mod tests {
         http::{Request, StatusCode},
     };
     use tower::ServiceExt;
+
+    /// LLH-2203 (QUER-08): dieselben Antworten wie der frühere Zeichenkettenvergleich, auch bei
+    /// gleichem Anfang und anderer Länge.
+    #[test]
+    fn auth_vergleicht_das_ganze_token() {
+        fn mit(wert: &str) -> axum::http::HeaderMap {
+            let mut h = axum::http::HeaderMap::new();
+            h.insert("authorization", wert.parse().unwrap());
+            h
+        }
+        assert!(super::auth(&mit("Bearer geheim"), "geheim"));
+        assert!(!super::auth(&mit("Bearer geheiM"), "geheim"));
+        assert!(!super::auth(&mit("Bearer gehei"), "geheim"));
+        assert!(!super::auth(&mit("Bearer geheimer"), "geheim"));
+        assert!(!super::auth(&mit("geheim"), "geheim"));
+        assert!(!super::auth(&axum::http::HeaderMap::new(), "geheim"));
+        // Leeres Token sperrt alles, auch ein leeres Bearer.
+        assert!(!super::auth(&mit("Bearer "), ""));
+    }
+
     #[tokio::test]
     async fn healthz_ok() {
         let app = super::router(super::test_state());
