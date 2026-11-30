@@ -2255,3 +2255,80 @@ async fn aelterer_hub_mit_geocoder_url_wird_ignoriert() {
         Some("http://192.168.1.2:8080")
     );
 }
+
+// ── Feldweise Prüfung der Org-Einstellungen (LLH-2183) ──────────────────────────────────────────
+
+#[tokio::test]
+async fn ungueltiges_feld_behaelt_den_lokalen_wert() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone, retention_dauer_tage) \
+         VALUES (1, 'Europe/Berlin', 30)",
+    )
+    .await;
+    melden(&elw).await;
+    let hinweise = org_einstellungen_liefern(
+        &elw,
+        json!({ "zeitzone": "UTC", "retention_dauer_tage": 0, "ortung_im_einsatz": 0,
+                "ortung_personen": 0 }),
+    )
+    .await;
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT retention_dauer_tage FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        30
+    );
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT zeitzone FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        "UTC"
+    );
+    assert!(
+        hinweise.contains(
+            &"Org-Einstellung „retention_dauer_tage“ vom Hub nicht übernommen: ungültiger Wert."
+                .to_string()
+        ),
+        "{hinweise:?}"
+    );
+}
+
+#[tokio::test]
+async fn fehlende_ortungs_schalter_ohne_lokale_zeile() {
+    let (_hub, elw) = gekoppelt().await;
+    let hinweise = org_einstellungen_liefern(&elw, json!({ "zeitzone": "UTC" })).await;
+    assert!(hinweise.is_empty(), "{hinweise:?}");
+    let (zone, im, personen): (String, i64, i64) = sqlx::query_as(
+        "SELECT zeitzone, ortung_im_einsatz, ortung_personen FROM org_einstellungen \
+         WHERE org_id = 1",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!((zone.as_str(), im, personen), ("UTC", 0, 0));
+}
+
+#[tokio::test]
+async fn personen_orten_ohne_ortung_im_einsatz_wird_nicht_uebernommen() {
+    let (_hub, elw) = gekoppelt().await;
+    let hinweise = org_einstellungen_liefern(
+        &elw,
+        json!({ "zeitzone": "UTC", "ortung_im_einsatz": 0, "ortung_personen": 1 }),
+    )
+    .await;
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT ortung_personen FROM org_einstellungen WHERE org_id = 1"
+        )
+        .await,
+        0
+    );
+    assert_eq!(hinweise.len(), 1, "{hinweise:?}");
+}

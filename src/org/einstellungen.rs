@@ -592,6 +592,43 @@ pub async fn save_fremdebenen_lan(
     })
 }
 
+/// Ob `wert` für die verteilte Spalte `spalte` der Org-Einstellungen gültig ist, mit denselben
+/// Prüfern wie `PUT /api/org-settings` (LLH-2183, Entscheidung 5 des Entwurfs
+/// `2026-11-30-esaic10f-gegenstelle-bestimmt-zu-viel-design.md`). Die Stammdaten-Übernahme ruft
+/// das für jede gelieferte Spalte; `null` gilt, wo die API `None` annimmt und die Spalte `NULL`
+/// erlaubt. Eine unbekannte Spalte ist nie gültig. Wächter:
+/// `tests::jede_verteilte_spalte_hat_einen_pruefer`.
+pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> bool {
+    use crate::einsatz::einstellungen as e;
+    let text = |pruefer: fn(&str) -> bool| wert.is_null() || wert.as_str().is_some_and(pruefer);
+    let zahl = |pruefer: fn(i64) -> bool| wert.is_null() || wert.as_i64().is_some_and(pruefer);
+    let schalter = || matches!(wert.as_i64(), Some(0 | 1));
+    match spalte {
+        "zeitzone" => text(e::ist_gueltige_zeitzone),
+        "zeitdarstellung" => text(e::ist_gueltige_zeitdarstellung),
+        "einheiten" => text(e::ist_gueltiges_einheiten_system),
+        "koordinatenformat" => text(e::ist_gueltiges_koordinatenformat),
+        "etb_nummer_praefix"
+        | "meldung_nummer_praefix"
+        | "auftrag_nummer_praefix"
+        | "einsatz_nummer_praefix" => text(e::ist_gueltiges_nummer_praefix),
+        "meldung_bestaetigung_frist_min"
+        | "auftrag_quittierung_frist_min"
+        | "rueckmeldung_frist_min" => zahl(e::ist_gueltige_frist_min),
+        "retention_dauer_tage" | "nachbereitung_tage" => zahl(e::ist_gueltige_retention_dauer),
+        "skelett_dauer_tage" => zahl(e::ist_gueltige_skelett_dauer),
+        "auto_etb_eintraege" => wert.is_null() || schalter(),
+        "ortung_im_einsatz" | "ortung_personen" => schalter(),
+        "ortung_bestaetigt_at" => {
+            wert.is_null()
+                || wert
+                    .as_str()
+                    .is_some_and(|s| crate::zeit::parse(s).is_some())
+        }
+        _ => false,
+    }
+}
+
 /// Setzt nur die Geocoder-URL (LLH-2183). Sie gilt je Instanz und wird nie verteilt
 /// (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`): eine Adresse im Netz dieser Instanz.
 /// Deshalb geht das auch an einer Zeile vom Hub; der Schutz-Trigger lässt lokale Spalten durch.
@@ -630,6 +667,84 @@ mod tests {
 
     /// Org(1) + Benutzer; liefert die benutzer_id. `org_einstellungen` ist 1:1 je Org, ein Einsatz
     /// ist nicht nötig.
+    /// Wächter (LLH-2183): jede verteilte Spalte der Org-Einstellungen hat einen Prüfer. Eine neue
+    /// Spalte in `instanz::stammdaten::art` ohne Eintrag in `is_gueltiger_verteilter_wert` fällt
+    /// hier auf; die Übernahme verwürfe sonst jeden ihrer Werte.
+    #[test]
+    fn jede_verteilte_spalte_hat_einen_pruefer() {
+        use serde_json::json;
+        let beispiel = |spalte: &str| match spalte {
+            "zeitzone" => json!("Europe/Berlin"),
+            "zeitdarstellung" => json!("taktisch"),
+            "einheiten" => json!("metrisch"),
+            "koordinatenformat" => json!("mgrs"),
+            "retention_dauer_tage" | "nachbereitung_tage" => json!(30),
+            "skelett_dauer_tage" => json!(3650),
+            "etb_nummer_praefix"
+            | "meldung_nummer_praefix"
+            | "auftrag_nummer_praefix"
+            | "einsatz_nummer_praefix" => json!("EB-"),
+            "meldung_bestaetigung_frist_min"
+            | "auftrag_quittierung_frist_min"
+            | "rueckmeldung_frist_min" => json!(30),
+            "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" => json!(1),
+            "ortung_bestaetigt_at" => json!("2026-11-30 10:00:00"),
+            andere => panic!("Spalte {andere} ohne Beispiel im Wächter"),
+        };
+        let b = crate::instanz::stammdaten::art::beschreibung(
+            crate::instanz::stammdaten::StammdatenArt::OrgEinstellungen,
+        );
+        for s in b.spalten {
+            assert!(
+                is_gueltiger_verteilter_wert(s, &beispiel(s)),
+                "{s} hat keinen Prüfer"
+            );
+        }
+    }
+
+    #[test]
+    fn pruefer_wie_die_api() {
+        use serde_json::json;
+        assert!(!is_gueltiger_verteilter_wert(
+            "retention_dauer_tage",
+            &json!(0)
+        ));
+        assert!(is_gueltiger_verteilter_wert(
+            "retention_dauer_tage",
+            &json!(null)
+        ));
+        assert!(is_gueltiger_verteilter_wert(
+            "zeitzone",
+            &json!("Europe/Berlin")
+        ));
+        // Wie die API: eine Zeitzone muss nur gesetzt sein (`ist_gueltige_zeitzone`).
+        assert!(!is_gueltiger_verteilter_wert("zeitzone", &json!("  ")));
+        assert!(!is_gueltiger_verteilter_wert(
+            "etb_nummer_praefix",
+            &json!("ABCDEFGHIJ")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "auto_etb_eintraege",
+            &json!(2)
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "ortung_im_einsatz",
+            &json!(null)
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "ortung_bestaetigt_at",
+            &json!("gestern")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "meldung_bestaetigung_frist_min",
+            &json!("30")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "geocoder_url",
+            &json!("http://x.example.org")
+        ));
+    }
+
     async fn fixture(pool: &SqlitePool) -> i64 {
         sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
             .execute(pool)
