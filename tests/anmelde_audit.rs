@@ -940,6 +940,7 @@ async fn oidc_callback(app: &axum::Router, state_key: &str, code: &str) -> Antwo
             nonce: NONCE.to_string(),
             pkce_verifier: "v".repeat(43),
             ziel_pfad: "/einsaetze".to_string(),
+            bestaetigung: None,
         },
     )
     .unwrap();
@@ -1013,6 +1014,7 @@ async fn oidc_abbruch_beim_idp_hinterlaesst_genau_einen_fehlschlag() {
             nonce: NONCE.to_string(),
             pkce_verifier: "v".repeat(43),
             ziel_pfad: "/einsaetze".to_string(),
+            bestaetigung: None,
         },
     )
     .unwrap();

@@ -231,6 +231,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         .route("/api/auth/oidc/start", get(routes::auth::oidc_start))
         .route("/api/auth/oidc/callback", get(routes::auth::oidc_callback))
+        .route("/api/auth/oidc/confirm", get(routes::auth::oidc_confirm))
         .route(
             "/api/auth/webauthn/register/start",
             post(routes::auth::webauthn_register_start),

@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::Redirect;
 use axum::Json;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use openidconnect::core::CoreAuthenticationFlow;
+use openidconnect::core::{CoreAuthPrompt, CoreAuthenticationFlow};
 use openidconnect::{CsrfToken, Nonce, PkceCodeChallenge, Scope, TokenResponse};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -1017,16 +1017,29 @@ pub async fn oidc_start(
         return Ok((jar, oidc_fehler_redirect()));
     }
 
-    let client = match crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await {
-        Ok(client) => client,
-        // Noch kein `state` gespeichert, also kein Binding-Cookie.
-        Err(_) => return Ok((jar, oidc_fehler_redirect())),
+    let ziel_pfad = ziel_pfad_aus_query(query.von);
+    Ok(oidc_autorisieren(jar, secure, ziel_pfad, None, oidc_fehler_redirect()).await)
+}
+
+/// Gemeinsamer Bau des Authorization-Redirects für [`oidc_start`] und [`oidc_confirm`]: Client,
+/// PKCE, State-Eintrag und Binding-Cookie. Mit `bestaetigung` fordert er den IdP zur erneuten
+/// Anmeldung auf (`prompt=login`, `max_age=0`). Jeder Fehler (IdP, voller State-Speicher) endet
+/// in `bei_fehler`, ohne Binding-Cookie.
+async fn oidc_autorisieren(
+    jar: CookieJar,
+    secure: bool,
+    ziel_pfad: String,
+    bestaetigung: Option<crate::auth::oidc::bestaetigung::SsoBestaetigung>,
+    bei_fehler: Redirect,
+) -> (CookieJar, Redirect) {
+    let Ok(client) = crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await
+    else {
+        return (jar, bei_fehler);
     };
 
-    let ziel_pfad = ziel_pfad_aus_query(query.von);
-
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let (auth_url, csrf, nonce) = client
+    let erneut = bestaetigung.is_some();
+    let mut anfrage = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
             CsrfToken::new_random,
@@ -1034,8 +1047,13 @@ pub async fn oidc_start(
         )
         .add_scope(Scope::new("openid".to_string()))
         .add_scope(Scope::new("profile".to_string()))
-        .set_pkce_challenge(pkce_challenge)
-        .url();
+        .set_pkce_challenge(pkce_challenge);
+    if erneut {
+        anfrage = anfrage
+            .add_prompt(CoreAuthPrompt::Login)
+            .set_max_age(std::time::Duration::ZERO);
+    }
+    let (auth_url, csrf, nonce) = anfrage.url();
 
     // Synchron, kein Guard über ein `.await`. Voll: noch kein Binding-Cookie.
     let gespeichert = crate::auth::oidc::state::speichere(
@@ -1044,16 +1062,72 @@ pub async fn oidc_start(
             nonce: nonce.secret().clone(),
             pkce_verifier: pkce_verifier.secret().clone(),
             ziel_pfad,
+            bestaetigung,
         },
     )
     .map_err(anmeldungen_voll);
     if gespeichert.is_err() {
-        return Ok((jar, oidc_fehler_redirect()));
+        return (jar, bei_fehler);
     }
 
     // Binding-Cookie, s. `baue_oidc_state_cookie`.
     let jar = jar.add(baue_oidc_state_cookie(csrf.secret().clone(), secure));
-    Ok((jar, Redirect::to(auth_url.as_str())))
+    (jar, Redirect::to(auth_url.as_str()))
+}
+
+/// Hängt `parameter` (`name=wert`) an den App-Pfad, mit `?` oder `&` je nachdem, ob er schon
+/// eine Query trägt.
+fn mit_query_parameter(pfad: &str, parameter: &str) -> String {
+    let trenner = if pfad.contains('?') { '&' } else { '?' };
+    format!("{pfad}{trenner}{parameter}")
+}
+
+/// Ausgang einer Bestätigung für die Rückkehr in die App.
+fn bestaetigung_ziel(ziel_pfad: &str, erfolg: bool) -> Redirect {
+    let parameter = if erfolg {
+        "bestaetigt=1"
+    } else {
+        "bestaetigung=fehlgeschlagen"
+    };
+    Redirect::to(&mit_query_parameter(ziel_pfad, parameter))
+}
+
+/// GET /api/auth/oidc/confirm?von=<pfad> — bestätigt die aktuelle Sitzung über den IdP: Redirect
+/// zum IdP mit `prompt=login` und `max_age=0`. Ist `oidc` nicht aktiv → 404; ohne Sitzung → 401
+/// (Extractor). Ohne Sitzungskennung oder bei IdP-Störung geht es mit
+/// `bestaetigung=fehlgeschlagen` zurück zu `von`. Der Callback ([`oidc_callback`]) schließt die
+/// Bestätigung ab.
+pub async fn oidc_confirm(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
+    SichererTransport(secure): SichererTransport,
+    jar: CookieJar,
+    Query(query): Query<OidcStartQuery>,
+) -> Result<(CookieJar, Redirect), AppError> {
+    let liste = crate::auth::provider::registry::liste(&state.pool).await?;
+    let oidc_aktiv = liste
+        .iter()
+        .any(|p| p.id == crate::auth::provider::ID_OIDC && p.aktiviert);
+    if !oidc_aktiv {
+        return Err(AppError::NotFound);
+    }
+    let von = ziel_pfad_aus_query(query.von);
+    let Some(sitzung) = sitzung else {
+        return Ok((jar, bestaetigung_ziel(&von, false)));
+    };
+    let fehler = bestaetigung_ziel(&von, false);
+    Ok(oidc_autorisieren(
+        jar,
+        secure,
+        von,
+        Some(crate::auth::oidc::bestaetigung::SsoBestaetigung {
+            benutzer_id: benutzer.id,
+            kennung: sitzung.0,
+        }),
+        fehler,
+    )
+    .await)
 }
 
 /// Alle Felder optional: der IdP kann statt `code`/`state` ein `error` liefern (RFC 6749
@@ -1117,13 +1191,25 @@ pub async fn oidc_callback(
     let cookie_state = jar.get(OIDC_STATE_COOKIE).map(|c| c.value().to_string());
     let jar = jar.remove(raeume_oidc_state_cookie());
 
-    let ergebnis = oidc_anmelden(
+    let ausgang = oidc_anmelden(
         &state.pool,
         query,
         cookie_state.as_deref(),
         geraet.as_deref(),
     )
     .await;
+    // Eine Bestätigung ist keine Anmeldung: kein Login-Audit, keine neue Sitzung, das
+    // Sitzungs-Cookie bleibt unberührt (nur der Binding-Cookie ist oben schon geräumt).
+    let ergebnis = match ausgang {
+        Ok(OidcAusgang::Bestaetigung(b)) => {
+            if let Some(benutzer_id) = b.abgewiesen_fuer {
+                audit_sso_bestaetigung_abgewiesen(&state.pool, benutzer_id, peer_ip).await;
+            }
+            return Ok((jar, bestaetigung_ziel(&b.ziel_pfad, b.erfolg)));
+        }
+        Ok(OidcAusgang::Anmeldung(angemeldet)) => Ok(angemeldet),
+        Err(abgewiesen) => Err(abgewiesen),
+    };
     audit_anmeldung(
         &state.pool,
         crate::auth::provider::ID_OIDC,
@@ -1144,30 +1230,78 @@ pub async fn oidc_callback(
     }
 }
 
-/// Schritte 2–9 von [`oidc_callback`]: liefert Benutzer, Session-Token und Zielpfad. Jede
-/// Abweisung ist ein 401, den der Aufrufer in den generischen Redirect übersetzt.
+/// Ausgang des Callbacks: eine Anmeldung (Benutzer, Sitzungs-Token, Ziel-Pfad) oder das Ende einer
+/// Bestätigung (LLH-2174).
+enum OidcAusgang {
+    Anmeldung((Benutzer, String, String)),
+    Bestaetigung(BestaetigungsAusgang),
+}
+
+struct BestaetigungsAusgang {
+    ziel_pfad: String,
+    erfolg: bool,
+    /// Der Benutzer, dessen Bestätigung abgewiesen wurde und dafür einen Audit-Eintrag
+    /// bekommt; `None` bei Erfolg und bei einem gestörten IdP (kein Versuch der Person).
+    abgewiesen_fuer: Option<i64>,
+}
+
+/// `bestaetigung_abgewiesen` mit Provider `oidc` für den erwarteten Benutzer.
+async fn audit_sso_bestaetigung_abgewiesen(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    peer_ip: Option<std::net::IpAddr>,
+) {
+    let benutzername: Option<String> =
+        sqlx::query_scalar("SELECT benutzername FROM benutzer WHERE id = ?")
+            .bind(benutzer_id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+    crate::auth::audit::schreibe(
+        pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::BestaetigungAbgewiesen,
+            benutzername: benutzername.as_deref(),
+            benutzer_id: Some(benutzer_id),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: crate::auth::provider::ID_OIDC,
+        },
+    )
+    .await;
+}
+
+/// Schritte 2–9 von [`oidc_callback`]: liefert Benutzer, Session-Token und Zielpfad, oder das Ende
+/// einer Bestätigung. Jede Abweisung einer Anmeldung ist ein 401, den der Aufrufer in den
+/// generischen Redirect übersetzt.
 async fn oidc_anmelden(
     pool: &SqlitePool,
     query: OidcCallbackQuery,
     cookie_state: Option<&str>,
     geraet: Option<&str>,
-) -> Result<(Benutzer, String, String), Abgewiesen> {
+) -> Result<OidcAusgang, Abgewiesen> {
     // IdP-Error-Callback oder Query ohne `code`/`state`. Ein gespeicherter State-Eintrag wird
     // konsumiert, damit er nicht bis zum TTL-Ablauf in der Map hängt.
     let (Some(code), Some(state_key), None) = (query.code, query.state.clone(), query.error) else {
         // Antwortet der IdP auf eine laufende Anmeldung (Abbruch, verweigerte Zustimmung), ist das
         // ein gescheiterter Versuch. Ohne gespeicherten State lief keiner: ein solcher Aufruf
         // lässt sich von jeder fremden Seite aus dem Browser eines Besuchers auslösen.
-        let lief = query
+        let eintrag = query
             .state
             .as_deref()
-            .and_then(crate::auth::oidc::state::entnehme)
-            .is_some();
-        return Err(if lief {
-            Abgewiesen::anonym()
-        } else {
-            Abgewiesen::ohne_spur()
-        });
+            .and_then(crate::auth::oidc::state::entnehme);
+        if let Some(eintrag) = eintrag {
+            // Eine abgebrochene Bestätigung führt zurück in die App, ohne Login-Audit.
+            if eintrag.bestaetigung.is_some() {
+                return Ok(OidcAusgang::Bestaetigung(BestaetigungsAusgang {
+                    ziel_pfad: eintrag.ziel_pfad,
+                    erfolg: false,
+                    abgewiesen_fuer: None,
+                }));
+            }
+            return Err(Abgewiesen::anonym());
+        }
+        return Err(Abgewiesen::ohne_spur());
     };
 
     if !oidc_state_binding_ok(cookie_state, &state_key) {
@@ -1178,23 +1312,60 @@ async fn oidc_anmelden(
 
     // Synchron und VOR Token-Tausch/Discovery: ein unbekannter oder abgelaufener `state` muss vor
     // jedem Netzzugriff kurzschließen. Kein Test pinnt diese Reihenfolge.
-    //
-    // Die `let … else`-Arme bis zum Aktiv-Check verwerfen den Fehlerinhalt bewusst. Ein `?`
-    // reichte Token-/IdP-Details über `AppError::ServiceUnavailable` in die Antwort durch.
     let Some(eintrag) = crate::auth::oidc::state::entnehme(&state_key) else {
         return Err(Abgewiesen::ohne_spur());
     };
 
-    // Discovery, Token-Tausch und eine Antwort ohne `id_token` scheitern am IdP oder an der
-    // Konfiguration, nicht am Anmeldenden: kein Eintrag, sonst erschiene ein IdP-Ausfall als
-    // Welle gescheiterter Anmeldungen. Das `warn!` steht in `auth::oidc`.
+    let geprueft = oidc_idp_pruefen(code, eintrag.pkce_verifier, eintrag.nonce).await;
+
+    if let Some(bestaetigung) = eintrag.bestaetigung {
+        return oidc_bestaetigung_abschliessen(pool, &bestaetigung, geprueft, eintrag.ziel_pfad)
+            .await
+            .map(OidcAusgang::Bestaetigung)
+            .map_err(Into::into);
+    }
+    let (oidc_claims, auth_time) = geprueft?;
+
+    let benutzer =
+        crate::auth::oidc::provisioning::finde_oder_provisioniere(pool, &oidc_claims).await?;
+
+    // Punkt 8 oben.
+    if !benutzer.aktiv {
+        return Err(Abgewiesen::fuer(benutzer));
+    }
+
+    let frisch = crate::auth::oidc::bestaetigung::auth_time_frisch(auth_time, chrono::Utc::now());
+    let token = session::anlegen_mit(pool, benutzer.id, geraet, Anmeldeweg::Oidc, frisch).await?;
+    Ok(OidcAusgang::Anmeldung((benutzer, token, eintrag.ziel_pfad)))
+}
+
+/// Discovery, Token-Tausch und `id_token`-Validierung (Punkte 5 und 6 von [`oidc_callback`]);
+/// liefert die Claims und die `auth_time` des IdP.
+///
+/// Die `let … else`-Arme verwerfen den Fehlerinhalt bewusst. Ein `?` reichte Token-/IdP-Details
+/// über `AppError::ServiceUnavailable` in die Antwort durch. Discovery, Token-Tausch und eine
+/// Antwort ohne `id_token` scheitern am IdP oder an der Konfiguration, nicht am Anmeldenden: kein
+/// Eintrag, sonst erschiene ein IdP-Ausfall als Welle gescheiterter Anmeldungen. Das `warn!`
+/// steht in `auth::oidc`. Ein ungültiges Token ist ein gescheiterter Versuch und schreibt einen
+/// Eintrag.
+async fn oidc_idp_pruefen(
+    code: String,
+    pkce_verifier: String,
+    nonce: String,
+) -> Result<
+    (
+        crate::auth::oidc::provisioning::OidcClaims,
+        Option<chrono::DateTime<chrono::Utc>>,
+    ),
+    Abgewiesen,
+> {
     let Ok(client) = crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await
     else {
         return Err(Abgewiesen::ohne_spur());
     };
 
     let Ok(token_response) =
-        crate::auth::oidc::tausche_code_gegen_token(&client, code, eintrag.pkce_verifier).await
+        crate::auth::oidc::tausche_code_gegen_token(&client, code, pkce_verifier).await
     else {
         return Err(Abgewiesen::ohne_spur());
     };
@@ -1203,10 +1374,8 @@ async fn oidc_anmelden(
         return Err(Abgewiesen::ohne_spur());
     };
 
-    // Signatur (JWKS), `nonce`, `iss`, `aud`, `exp` — s. Punkt 6. Ein ungültiges Token ist ein
-    // gescheiterter Versuch und schreibt einen Eintrag.
-    let Ok(claims) = id_token.claims(&client.id_token_verifier(), &Nonce::new(eintrag.nonce))
-    else {
+    // Signatur (JWKS), `nonce`, `iss`, `aud`, `exp` — s. Punkt 6.
+    let Ok(claims) = id_token.claims(&client.id_token_verifier(), &Nonce::new(nonce)) else {
         return Err(Abgewiesen::anonym());
     };
 
@@ -1223,17 +1392,57 @@ async fn oidc_anmelden(
         preferred_username: claims.preferred_username().map(|u| u.as_str().to_string()),
         name: name.map(|n| n.as_str().to_string()),
     };
+    Ok((oidc_claims, claims.auth_time()))
+}
 
-    let benutzer =
-        crate::auth::oidc::provisioning::finde_oder_provisioniere(pool, &oidc_claims).await?;
-
-    // Punkt 8 oben.
-    if !benutzer.aktiv {
-        return Err(Abgewiesen::fuer(benutzer));
+/// Schließt eine Bestätigung ab (LLH-2174): das Konto wird nur über `(issuer, subject)` gesucht,
+/// nie provisioniert; passt es zur Sitzung und ist `auth_time` frisch, gilt die Sitzung als
+/// bestätigt. Eine Abweisung der Person steht im Audit, ein gestörter IdP nicht.
+async fn oidc_bestaetigung_abschliessen(
+    pool: &SqlitePool,
+    bestaetigung: &crate::auth::oidc::bestaetigung::SsoBestaetigung,
+    geprueft: Result<
+        (
+            crate::auth::oidc::provisioning::OidcClaims,
+            Option<chrono::DateTime<chrono::Utc>>,
+        ),
+        Abgewiesen,
+    >,
+    ziel_pfad: String,
+) -> Result<BestaetigungsAusgang, AppError> {
+    let abgewiesen = |ziel_pfad: String, mit_spur: bool| BestaetigungsAusgang {
+        ziel_pfad,
+        erfolg: false,
+        abgewiesen_fuer: mit_spur.then_some(bestaetigung.benutzer_id),
+    };
+    let (claims, auth_time) = match geprueft {
+        Ok(ok) => ok,
+        Err(Abgewiesen {
+            fehler: AppError::Unauthorized,
+            spur,
+            ..
+        }) => return Ok(abgewiesen(ziel_pfad, spur)),
+        Err(andere) => return Err(andere.fehler),
+    };
+    let gefunden =
+        crate::auth::oidc::provisioning::finde_benutzer_id(pool, &claims.issuer, &claims.subject)
+            .await?;
+    match crate::auth::oidc::bestaetigung::pruefe_sso_bestaetigung(
+        bestaetigung,
+        gefunden,
+        auth_time,
+        chrono::Utc::now(),
+    ) {
+        Ok(()) => {
+            crate::auth::bestaetigung::bestaetigen(pool, &bestaetigung.kennung).await?;
+            Ok(BestaetigungsAusgang {
+                ziel_pfad,
+                erfolg: true,
+                abgewiesen_fuer: None,
+            })
+        }
+        Err(_) => Ok(abgewiesen(ziel_pfad, true)),
     }
-
-    let token = session::anlegen(pool, benutzer.id, geraet, Anmeldeweg::Oidc).await?;
-    Ok((benutzer, token, eintrag.ziel_pfad))
 }
 
 /// Cookie für den Registrierungs-State-Key. Trägt nur den Schlüssel in `auth::webauthn::state`,
@@ -2355,6 +2564,15 @@ mod tests {
         assert_eq!(
             session_cookie("t".into(), false).max_age(),
             Some(time::Duration::days(7))
+        );
+    }
+
+    #[test]
+    fn mit_query_parameter_waehlt_trenner_nach_vorhandener_query() {
+        assert_eq!(mit_query_parameter("/a", "bestaetigt=1"), "/a?bestaetigt=1");
+        assert_eq!(
+            mit_query_parameter("/a?x=1", "bestaetigt=1"),
+            "/a?x=1&bestaetigt=1"
         );
     }
 

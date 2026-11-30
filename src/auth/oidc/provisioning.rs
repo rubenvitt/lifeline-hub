@@ -188,6 +188,20 @@ pub async fn finde_oder_provisioniere(
     }
 }
 
+/// Die Id des Kontos zu `(issuer, subject)`; legt nie eines an (Bestätigung der Sitzung über SSO,
+/// LLH-2174).
+pub async fn finde_benutzer_id(
+    pool: &SqlitePool,
+    issuer: &str,
+    subject: &str,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM benutzer WHERE oidc_issuer = ? AND oidc_subject = ?")
+        .bind(issuer)
+        .bind(subject)
+        .fetch_optional(pool)
+        .await
+}
+
 /// Lädt den Benutzer per (issuer, subject). `last_insert_rowid` lieferte nach einem geschluckten
 /// Konflikt eine fremde rowid.
 async fn select_by_oidc(

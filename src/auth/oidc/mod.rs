@@ -14,6 +14,7 @@
 //! [`DISCOVERY_WARTEN_MAX`] fest und wird [`DISCOVERY_NEGATIV_FENSTER`] lang ohne Netz
 //! beantwortet. Designvorgabe: ein IdP-Ausfall darf die lokale Anmeldung nicht lahmlegen
 //! (`docs/superpowers/specs/2026-07-14-auth-provider-system-design.md`, Offline-Resilienz).
+pub mod bestaetigung;
 pub mod provisioning;
 pub mod state;
 
