@@ -114,6 +114,16 @@ struct Inner {
     registrierung: tokio::sync::Mutex<()>,
 }
 
+/// Liest eine Antwort des Relais gedeckelt (LLH-2202): Ein übergroßer Rumpf endet am Deckel,
+/// statt bis zur Frist von 30 s in den Speicher zu wachsen.
+async fn relais_antwort<T: serde::de::DeserializeOwned>(
+    antwort: reqwest::Response,
+) -> Result<T, RelaisFehler> {
+    crate::http_begrenzt::lies_json_begrenzt(antwort, crate::http_begrenzt::DECKEL_RELAIS)
+        .await
+        .map_err(|e| RelaisFehler::Antwort(e.to_string()))
+}
+
 impl IosPush {
     /// Richtet den Client ein (nur `https`). `kontakt` ist der Betreiberkontakt für das Relais.
     pub fn einrichten(
@@ -321,10 +331,7 @@ impl IosPush {
                 antwort.status()
             )));
         }
-        let a: RegistrierungAntwort = antwort
-            .json()
-            .await
-            .map_err(|e| RelaisFehler::Antwort(e.without_url().to_string()))?;
+        let a: RegistrierungAntwort = relais_antwort(antwort).await?;
         let zugang = RelaisZugang {
             server_id: a.server_id,
             geheimnis: a.geheimnis,
@@ -393,10 +400,7 @@ impl IosPush {
                 .map_err(|e| RelaisFehler::Netz(e.without_url().to_string()))?;
             match antwort.status() {
                 s if s.is_success() => {
-                    let a: SendenAntwort = antwort
-                        .json()
-                        .await
-                        .map_err(|e| RelaisFehler::Antwort(e.without_url().to_string()))?;
+                    let a: SendenAntwort = relais_antwort(antwort).await?;
                     if a.ergebnisse.len() != nachrichten.len() {
                         return Err(RelaisFehler::Antwort("falsche Anzahl Ergebnisse".into()));
                     }

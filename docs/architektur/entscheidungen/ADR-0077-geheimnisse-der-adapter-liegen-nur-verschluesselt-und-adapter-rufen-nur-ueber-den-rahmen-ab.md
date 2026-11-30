@@ -1,7 +1,7 @@
 ---
 id: ADR-0077
 titel: Geheimnisse der Adapter liegen nur verschlüsselt, Adapter rufen nur über den Rahmen ab
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-21
 gilt_fuer:
   - src/adapter/**
