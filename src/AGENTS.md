@@ -883,6 +883,21 @@ Herleitung in
     Ein Inhalt über `anhang::INHALT_MAX` wird nicht geholt (`anhang::ZU_GROSS`). Trägt die Zeile
     eine Spalte `sha256`, liefert der Führer die Prüfsumme daraus, ohne den Inhalt zu lesen, und
     zieht sie beim ersten Stück nach, wenn sie nicht stimmt.
+  - **Kontingent je Kopplung (LLH-2184)** (`spiegel::kontingent`, Startoptionen
+    `--instanz-spiegel-einsaetze-max`, Vorgabe 2000, und `--instanz-spiegel-inhalt-gib-max`,
+    Vorgabe 20): Über der Grenze legt `spiegel::uebernehmen` keinen neuen Spiegel an (Stand 0,
+    bestehende gleichen weiter ab), und `spiegel::anhang` beginnt keinen neuen Spiegel-Inhalt
+    (`offene_abrufe`, erstes Stück in `uebernehme_teile`, 409 `KONTINGENT` beim Anfordern).
+    Es zählen alle Spiegel der Kopplung und die Größe fertiger und begonnener Inhalte; Inhalte
+    eigener Einsätze und ein eingespieltes Archiv nicht. Der Hinweis entsteht zur Lesezeit
+    (`repo::load_spiegel_stand`). Ein neuer Weg, der Spiegel oder Inhalte anlegt, fragt das
+    Kontingent. Herleitung:
+    `docs/superpowers/specs/2026-11-30-bpadlblp-abgleich-robust-gegenstelle-design.md`.
+  - **Ein Hintergrundlauf der Instanzkopplung trennt die Kopplungen** (LLH-2184): jede in einem
+    eigenen `tokio::spawn` (`melden::run_durchlauf`, `spiegel::takt::durchlauf`); ein Fehler
+    oder eine Panik wird ihr Fehlversuch mit Abstand, nie der Abbruch des Laufs, und `start`
+    spawnt jeden Durchlauf. Daten der Gegenstelle prüft die Annahme (`check_antwort`,
+    `SpiegelPaket::check`), bevor ein Index, ein `expect` oder eine Rechnung sie trifft.
   - **Ein Verweis ohne Fremdschlüssel** in einer gespiegelten Tabelle (polymorpher Bezug,
     Kennung in Text oder JSON) steht in `spiegel::schema::VERWEISE_OHNE_FK` samt Auflösung; ein
     Fremdschlüssel zeigt auf eine gespiegelte Tabelle, auf Stammdaten, `benutzer` oder
