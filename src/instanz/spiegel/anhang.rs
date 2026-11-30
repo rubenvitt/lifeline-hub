@@ -137,7 +137,7 @@ pub async fn offene_angabe(
 
 /// Passt ein noch nicht begonnener Inhalt der Größe `groesse` ins Kontingent der Kopplung
 /// (LLH-2184)? Begonnene laufen zu Ende; Inhalte eigener Einsätze zählen nicht.
-async fn passt_ins_kontingent(
+async fn is_im_kontingent(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     groesse: i64,
@@ -184,7 +184,7 @@ pub(crate) async fn pruefe_vorhanden_mit(
     }
     if let (0, Some(k)) = (empfangen, kopplung) {
         let mut conn = pool.acquire().await?;
-        if !passt_ins_kontingent(&mut conn, k, groesse, bytes_max).await? {
+        if !is_im_kontingent(&mut conn, k, groesse, bytes_max).await? {
             return Err(AppError::Conflict(KONTINGENT.into()));
         }
     }
@@ -244,8 +244,8 @@ pub async fn offene_abrufe(
     let mut belegt = super::kontingent::load_bytes_belegt(conn, kopplung_id).await?;
     let mut vorab = 0;
     let mut abrufe = Vec::new();
-    for (kennung, art, schluessel, sha256, ab, angefordert, groesse, ist_spiegel, lokal) in zeilen {
-        if ist_spiegel && ab == 0 {
+    for (kennung, art, schluessel, sha256, ab, angefordert, groesse, is_spiegel, lokal) in zeilen {
+        if is_spiegel && ab == 0 {
             if belegt.saturating_add(groesse) > bytes_max {
                 // Eine Anforderung, die nicht mehr passt, verfällt: sonst hielte sie die Kopplung
                 // für immer im kurzen Takt (`takt::ist_aktiv`). Erneutes Anfordern antwortet
@@ -447,14 +447,14 @@ pub async fn uebernehme_teile(
         .bind(kopplung_id)
         .fetch_optional(&mut *conn)
         .await?;
-        let Some((einsatz_id, lokal, groesse, empfangen, ist_spiegel)) = offen else {
+        let Some((einsatz_id, lokal, groesse, empfangen, is_spiegel)) = offen else {
             continue;
         };
         // Das erste Stück eines Spiegel-Inhalts nur, solange er ins Kontingent passt (LLH-2184),
         // auch wenn die Gegenstelle es ungefragt schickt.
-        if ist_spiegel
+        if is_spiegel
             && empfangen == 0
-            && !passt_ins_kontingent(conn, kopplung_id, groesse, bytes_max).await?
+            && !is_im_kontingent(conn, kopplung_id, groesse, bytes_max).await?
         {
             continue;
         }
