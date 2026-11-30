@@ -21,6 +21,7 @@ use crate::auth::Benutzer;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::public_api::events::EventType;
+use crate::public_api::freigabe;
 use crate::public_api::scope::ZugangZustand;
 use crate::public_api::webhook::lauf::testereignis;
 use crate::public_api::webhook::repo::{self, Eingabe, Versuch, Webhook};
@@ -81,8 +82,10 @@ pub struct WebhookAnzeige {
 
 impl WebhookAnzeige {
     /// `mit_url`: die ganze URL nur für den System-Admin (Entscheidung Ruben 13.11.2026).
-    pub fn aus(w: &Webhook, z: &Zugang, jetzt: &str, mit_url: bool) -> Self {
-        let ruht = ruht_grund(z, jetzt);
+    /// `org_am_hub`: wie in [`ruht_grund`]; die schreibenden Routen geben `false`, weil
+    /// `zugang_fuer_schreiben` am gekoppelten ELW schon mit 409 abbricht.
+    pub fn aus(w: &Webhook, z: &Zugang, jetzt: &str, mit_url: bool, org_am_hub: bool) -> Self {
+        let ruht = ruht_grund(z, jetzt, org_am_hub);
         let zustand = if w.is_angehalten() {
             WebhookZustand::Angehalten
         } else if ruht.is_some() {
@@ -128,9 +131,11 @@ impl WebhookAnzeige {
         jetzt: &str,
         mit_url: bool,
     ) -> Result<Option<Self>, AppError> {
-        Ok(repo::load_by_zugang(conn, &z.id)
-            .await?
-            .map(|w| Self::aus(&w, z, jetzt, mit_url)))
+        let Some(w) = repo::load_by_zugang(&mut *conn, &z.id).await? else {
+            return Ok(None);
+        };
+        let org_am_hub = freigabe::is_org_am_hub(conn, z.org_id).await?;
+        Ok(Some(Self::aus(&w, z, jetzt, mit_url, org_am_hub)))
     }
 }
 
@@ -391,7 +396,7 @@ pub async fn create(
     .await;
     Ok((
         StatusCode::CREATED,
-        Json(WebhookAnzeige::aus(&w, &z, &jetzt, true)),
+        Json(WebhookAnzeige::aus(&w, &z, &jetzt, true, false)),
     ))
 }
 
@@ -477,11 +482,12 @@ pub async fn update(
         peer_ip,
     )
     .await;
-    Ok(Json(WebhookAnzeige::aus(&nachher, &z, &jetzt, true)))
+    Ok(Json(WebhookAnzeige::aus(&nachher, &z, &jetzt, true, false)))
 }
 
 /// DELETE /api/admin/integrations/{id}/webhook — entfernt den Webhook samt Verlauf (204).
-/// Admin-Spur `maschinenzugang_webhook_entfernt`.
+/// Admin-Spur `maschinenzugang_webhook_entfernt`. Geht auch am gekoppelten ELW, wie der Widerruf
+/// (LLH-2185): dort ruht der Webhook, und Entfernen ist der Weg, ihn ganz loszuwerden.
 pub async fn delete(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
@@ -490,9 +496,6 @@ pub async fn delete(
 ) -> Result<StatusCode, AppError> {
     let org_id = admin.org_id;
     let (z, w) = crate::write_retry!(&state.pool, |conn| {
-        if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
-            return Err(AppError::Conflict(grund));
-        }
         let z = zugang::laden_in_org(&mut *conn, org_id, &id)
             .await?
             .ok_or(AppError::NotFound)?;
@@ -539,7 +542,7 @@ pub async fn wieder_aufnehmen(
         peer_ip,
     )
     .await;
-    Ok(Json(WebhookAnzeige::aus(&w, &z, &jetzt, true)))
+    Ok(Json(WebhookAnzeige::aus(&w, &z, &jetzt, true, false)))
 }
 
 /// POST /api/admin/integrations/{id}/webhook/test — sendet ein signiertes `ping` und wartet auf

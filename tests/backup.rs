@@ -393,3 +393,219 @@ async fn backup_download_mit_empfaenger_ist_verschluesselt() {
             .unwrap();
     assert_eq!(admin_da, 1);
 }
+
+/// LLH-2187: Router auf einer Datenbank in einem eigenen Verzeichnis, damit sich prüfen lässt, ob
+/// neben ihr eine Kopie entstanden ist. Mit `empfaenger` verschlüsselt der Download.
+async fn app_mit_datei(
+    empfaenger: Option<age::x25519::Recipient>,
+) -> (tempfile::TempDir, sqlx::SqlitePool, axum::Router) {
+    let (db_dir, pool, app, _sperre) = app_mit_datei_und_sperre(empfaenger).await;
+    (db_dir, pool, app)
+}
+
+/// Wie `app_mit_datei`, gibt zusätzlich die Download-Sperre des Routers heraus. Wer sie hält,
+/// sieht an 403 statt 503, dass eine Ablehnung vor `belegen()` und damit vor der Kopie fällt.
+async fn app_mit_datei_und_sperre(
+    empfaenger: Option<age::x25519::Recipient>,
+) -> (
+    tempfile::TempDir,
+    sqlx::SqlitePool,
+    axum::Router,
+    lifeline_hub::backup::DownloadSperre,
+) {
+    let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
+    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
+        .await
+        .unwrap();
+    let state = lifeline_hub::app::AppState {
+        backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(empfaenger.into_iter().collect()),
+        ..common::test_state(&pool, &lifeline_hub::live::LiveHub::new())
+    };
+    let sperre = state.backup_download.clone();
+    (db_dir, pool, lifeline_hub::app::build_router(state), sperre)
+}
+
+/// Ruft `GET /api/backup` ab, auf Wunsch mit `Sec-Fetch-Site`.
+async fn backup_abrufen_mit(
+    app: &axum::Router,
+    cookie: &str,
+    sec_fetch_site: Option<&str>,
+) -> axum::response::Response {
+    let mut req = Request::builder()
+        .uri("/api/backup")
+        .header(header::COOKIE, cookie);
+    if let Some(wert) = sec_fetch_site {
+        req = req.header("sec-fetch-site", wert);
+    }
+    app.clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn zweite_org_anlegen(pool: &sqlx::SqlitePool) {
+    sqlx::query(
+        "INSERT INTO organisation (name, tz_organisation) VALUES ('Fremd', 'hilfsorganisation')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Verzeichnisse neben der Datenbank: jede Download-Kopie liegt in einem eigenen.
+fn kopien_neben_der_db(db_dir: &tempfile::TempDir) -> usize {
+    std::fs::read_dir(db_dir.path())
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().is_dir())
+        .count()
+}
+
+async fn spur_zeilen(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'sicherung_heruntergeladen'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// LLH-2187: Trägt die Instanz mehrere Orgs, gibt es über HTTP keinen Klartext. Abgelehnt wird,
+/// bevor eine Kopie entsteht.
+#[tokio::test]
+async fn backup_mit_zweiter_org_ohne_empfaenger_ist_403() {
+    let (db_dir, pool, app, sperre) = app_mit_datei_und_sperre(None).await;
+    zweite_org_anlegen(&pool).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    // Die Sperre halten: läge die Prüfung hinter `belegen()`, käme 503 statt 403.
+    let _belegt = sperre.belegen().unwrap();
+
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert!(
+        String::from_utf8_lossy(&body).contains("mehrere Organisationen"),
+        "die Meldung nennt den Grund: {}",
+        String::from_utf8_lossy(&body)
+    );
+    assert_eq!(kopien_neben_der_db(&db_dir), 0, "keine Kopie angelegt");
+    assert_eq!(spur_zeilen(&pool).await, 0);
+}
+
+/// LLH-2187: Mit Empfänger bleibt der Download an einer Mehr-Org-Instanz möglich, verschlüsselt.
+#[tokio::test]
+async fn backup_mit_zweiter_org_und_empfaenger_ist_verschluesselt() {
+    let identitaet = age::x25519::Identity::generate();
+    let (_db_dir, pool, app) = app_mit_datei(Some(identitaet.to_public())).await;
+    zweite_org_anlegen(&pool).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert!(bytes.starts_with(b"age-encryption.org/v1\n"));
+}
+
+/// LLH-2187 (DATEI-05): Ein Link von einer fremden Seite oder vom Nachbar-Port trägt das
+/// Lax-Cookie, darf aber keine Vollkopie auslösen.
+#[tokio::test]
+async fn backup_von_fremder_seite_erzeugt_keine_kopie() {
+    let (db_dir, pool, app, sperre) = app_mit_datei_und_sperre(None).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    // Die Sperre halten: läge die Prüfung hinter `belegen()`, käme 503 statt 403.
+    let _belegt = sperre.belegen().unwrap();
+
+    for herkunft in ["cross-site", "same-site"] {
+        let resp = backup_abrufen_mit(&app, &cookie, Some(herkunft)).await;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{herkunft}");
+    }
+    assert_eq!(kopien_neben_der_db(&db_dir), 0, "keine Kopie angelegt");
+    assert_eq!(spur_zeilen(&pool).await, 0, "kein Spur-Eintrag");
+}
+
+/// LLH-2187: Aus der eigenen Oberfläche und per eingetippter Adresse geht der Download wie bisher.
+#[tokio::test]
+async fn backup_aus_der_eigenen_oberflaeche_geht() {
+    let (_db_dir, _pool, app) = app_mit_datei(None).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    for herkunft in ["same-origin", "none"] {
+        let resp = backup_abrufen_mit(&app, &cookie, Some(herkunft)).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{herkunft}");
+        to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    }
+}
+
+/// LLH-2187: Jeder Download steht in der Admin-Spur der Org des Admins, mit dem Dateinamen.
+#[tokio::test]
+async fn backup_download_steht_in_der_admin_spur() {
+    let (_db_dir, pool, app) = app_mit_datei(None).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+
+    let (org_id, akteur, ziel): (Option<i64>, Option<String>, String) = sqlx::query_as(
+        "SELECT org_id, akteur_name, ziel FROM admin_audit \
+         WHERE aktion = 'sicherung_heruntergeladen'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let admin_org: i64 =
+        sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(org_id, Some(admin_org));
+    assert_eq!(akteur.as_deref(), Some("admin"));
+    assert!(
+        ziel.starts_with("lifeline-backup-") && ziel.ends_with(".sqlite"),
+        "Ziel ist der Dateiname: {ziel}"
+    );
+}
+
+/// LLH-2187: Lässt sich der Spur-Eintrag nicht schreiben, geht kein Byte hinaus; die Sperre ist
+/// danach wieder frei.
+#[tokio::test]
+async fn backup_ohne_spur_eintrag_liefert_nichts() {
+    let (_db_dir, pool, app) = app_mit_datei(None).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    sqlx::query(
+        "CREATE TRIGGER spur_klemmt BEFORE INSERT ON admin_audit \
+         BEGIN SELECT RAISE(ABORT, 'klemmt'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+    assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let body = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert!(!body.starts_with(b"SQLite format 3"));
+
+    sqlx::query("DROP TRIGGER spur_klemmt")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+    assert_eq!(resp.status(), StatusCode::OK, "die Sperre ist wieder frei");
+}
+
+/// LLH-2187: Die Sicherung landet in keinem Zwischenspeicher.
+#[tokio::test]
+async fn backup_download_wird_nicht_zwischengespeichert() {
+    let (_db_dir, _pool, app) = app_mit_datei(None).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let resp = backup_abrufen_mit(&app, &cookie, None).await;
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers().get(header::CACHE_CONTROL).unwrap(),
+        "no-store"
+    );
+}

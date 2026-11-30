@@ -549,6 +549,22 @@ pub async fn update_zustand_nach_orgs(
     Ok(())
 }
 
+/// Ist die Kopplung aktiv und gilt noch mindestens eine ihrer Org-Zuordnungen? Davon hängt ab, ob
+/// eine Meldung die Führung austauscht (LLH-2182, INST-04).
+pub async fn is_aktiv_mit_zuordnung(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM instanz_kopplung k \
+         JOIN instanz_kopplung_org o ON o.kopplung_id = k.id \
+         WHERE k.id = ? AND k.zustand = 'aktiv' AND o.widerrufen_at IS NULL)",
+    )
+    .bind(kopplung_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
 /// Widerruft eine Org-Zuordnung (`von = None`: durch das Gegenüber). `None`, wenn sie schon
 /// widerrufen war; sonst die Einsätze, deren Führung der Widerruf geändert hat (LLH-1491). Ihren
 /// Kopf meldet der Aufrufer nach dem Commit.

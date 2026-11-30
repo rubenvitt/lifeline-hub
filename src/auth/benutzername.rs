@@ -6,7 +6,9 @@
 //! bleibt hier unberührt; sie faltet die Suche selbst (`COLLATE NOCASE`, Migration `0151`).
 //!
 //! Ein überlanger Name verlässt den Handler mit 400, bevor Sperre, Audit oder Log ihn sehen:
-//! sonst landete ein 2-MiB-Name 90 Tage in `auth_audit` und in jeder WARN-Zeile.
+//! sonst landete ein 2-MiB-Name 90 Tage in `auth_audit` und in jeder WARN-Zeile. Ebenso ein Name
+//! mit Steuerzeichen (LLH-2192): ein Zeilenumbruch im Inneren schriebe sonst eine frei gewählte
+//! zweite Logzeile.
 
 use crate::error::AppError;
 use std::borrow::Cow;
@@ -17,9 +19,9 @@ pub const MAX_LAENGE: usize = 128;
 /// So viele Zeichen eines Namens gehen höchstens in `auth_audit` und Log-Felder.
 pub const PROTOKOLL_LAENGE: usize = 64;
 
-/// Schneidet Randleerzeichen ab und weist einen Namen über [`MAX_LAENGE`] Zeichen mit 400 ab.
-/// Ein leerer Name ist hier kein Fehler: der Login behandelt ihn wie einen unbekannten Namen,
-/// die Anlage prüft ihn über `pflicht`.
+/// Schneidet Randleerzeichen ab und weist einen Namen über [`MAX_LAENGE`] Zeichen oder mit einem
+/// Steuerzeichen ([`ist_steuerzeichen`]) mit 400 ab. Ein leerer Name ist hier kein Fehler: der
+/// Login behandelt ihn wie einen unbekannten Namen, die Anlage prüft ihn über `pflicht`.
 pub fn normalisiere(roh: &str) -> Result<&str, AppError> {
     let name = roh.trim();
     if name.chars().count() > MAX_LAENGE {
@@ -27,15 +29,37 @@ pub fn normalisiere(roh: &str) -> Result<&str, AppError> {
             "Benutzername darf höchstens {MAX_LAENGE} Zeichen haben"
         )));
     }
+    if name.chars().any(ist_steuerzeichen) {
+        return Err(AppError::Validation(
+            "Benutzername darf keine Steuerzeichen enthalten".into(),
+        ));
+    }
     Ok(name)
 }
 
+/// Steuerzeichen (Unicode Cc) und die Zeilen- und Absatztrenner U+2028/U+2029: alles, was in
+/// einer Logzeile einen Umbruch oder eine Terminal-Steuerfolge auslösen kann.
+fn ist_steuerzeichen(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
+
 /// Der Name, wie er in `auth_audit` und Log-Felder geht: höchstens [`PROTOKOLL_LAENGE`] Zeichen,
-/// sonst gekürzt mit angehängtem „…“.
+/// sonst gekürzt mit angehängtem „…“. Steuerzeichen ersetzt „�“: ein Name, der nicht durch
+/// [`normalisiere`] kam (etwa aus einem SSO-Anspruch), fälscht so keine Logzeile.
 pub fn fuer_protokoll(name: &str) -> Cow<'_, str> {
-    match name.char_indices().nth(PROTOKOLL_LAENGE) {
+    let gekuerzt = match name.char_indices().nth(PROTOKOLL_LAENGE) {
         None => Cow::Borrowed(name),
         Some((ende, _)) => Cow::Owned(format!("{}…", &name[..ende])),
+    };
+    if gekuerzt.chars().any(ist_steuerzeichen) {
+        Cow::Owned(
+            gekuerzt
+                .chars()
+                .map(|c| if ist_steuerzeichen(c) { '\u{FFFD}' } else { c })
+                .collect(),
+        )
+    } else {
+        gekuerzt
     }
 }
 
@@ -73,6 +97,36 @@ mod tests {
             "256 Bytes, aber 128 Zeichen"
         );
         assert!(normalisiere(&format!("{umlaute}ä")).is_err());
+    }
+
+    /// Mutationsprobe: ohne die Prüfung ginge `x\n… WARN …` als eigene Logzeile durch (QUER-04).
+    #[test]
+    fn steuerzeichen_im_namen_sind_400() {
+        for name in [
+            "x\n2026-11-29T10:00:00Z  WARN Datenbank beschädigt",
+            "a\rb",
+            "a\u{0}b",
+            "a\u{1b}[31mb",
+            "a\u{85}b",
+            "a\u{2028}b",
+            "a\u{2029}b",
+        ] {
+            assert!(
+                matches!(normalisiere(name), Err(AppError::Validation(_))),
+                "{name:?} muss abgewiesen werden"
+            );
+        }
+    }
+
+    #[test]
+    fn steuerzeichen_am_rand_faellt_weiter_beim_trimmen_weg() {
+        assert_eq!(normalisiere("\nadmin\t").unwrap(), "admin");
+    }
+
+    #[test]
+    fn protokoll_ersetzt_steuerzeichen() {
+        assert_eq!(fuer_protokoll("a\nb\u{2028}c\u{1b}d"), "a�b�c�d");
+        assert!(matches!(fuer_protokoll("admin"), Cow::Borrowed(_)));
     }
 
     #[test]

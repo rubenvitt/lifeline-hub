@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs]
+quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs]
 ---
 
 ## Überblick
@@ -94,8 +94,10 @@ Am Gerät, das gekoppelt wird:
 
 ### Erste Anmeldung und vergessenes Passwort
 
-Wer sich zum ersten Mal über SSO anmeldet, bekommt ein Konto mit den geringsten Rechten; weitere
-Rechte vergibt die Administration.
+Wer sich zum ersten Mal über SSO anmeldet, bekommt ein Konto mit den geringsten Rechten, das
+erst die Administration freischaltet. Bis dahin endet die Anmeldung mit dem Hinweis „Das Konto
+ist angelegt und wartet auf Freischaltung durch einen Admin.“; danach geht sie wie gewohnt.
+Weitere Rechte vergibt die Administration.
 
 Ein Konto, das die Administration anlegt, startet mit dem Passwort aus der Anlage. Es gilt nur für
 die erste Anmeldung: Danach legt die Person ein eigenes fest.
@@ -120,6 +122,10 @@ kann den zweiten Faktor nur die Administration.
 
 Eine Anmeldung gilt **sieben Tage ab dem Anmelden**, auch über Neustarts des Geräts hinweg. Sie
 verlängert sich nicht durch Benutzung.
+
+Die Anmeldung einer App über den Browser (Mac, iPhone, Android) gilt nur so lange wie die
+Browser-Anmeldung, aus der sie kam: Wer sich im Browser vor fünf Tagen angemeldet hat, ist in der
+App nach zwei Tagen wieder abgemeldet. Abmelden im Browser beendet die App-Anmeldung nicht.
 
 Eine Anmeldung endet außerdem, wenn
 

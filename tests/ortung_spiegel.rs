@@ -40,6 +40,7 @@ async fn instanz() -> Instanz {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: true,
+        hsts: false,
     };
     let (app, pool, _live) = common::setup_mit_optionen_und_live(opt).await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;

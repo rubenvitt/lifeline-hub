@@ -834,6 +834,10 @@ pub async fn position_senden(
 /// nennt dessen Kopplung (Spec Helfer-App, „Ein Ortungsgerät je Ziel“).
 pub const GRUND_ORTUNGSGERAET_BELEGT: &str = "tracker_taken";
 
+/// Wert von `reason` im 409 des Bestätigens, wenn das gespeicherte Ziel nicht mehr das ist, das die
+/// Leitung gesehen hat (`expected_target`, LLH-2194): der Helfer hat es inzwischen geändert.
+pub const GRUND_ZIEL_GEAENDERT: &str = "target_changed";
+
 /// Wert von `reason` im 422 des Bestätigens mit Person, wenn die Kraft „Mich als Person orten“
 /// nicht gewählt hat (Spec Helfer-App, „Bestätigen“: die Einwilligung der Kraft gilt).
 pub const GRUND_PERSON_NICHT_GEWUENSCHT: &str = "person_not_requested";
@@ -842,6 +846,7 @@ pub const GRUND_PERSON_NICHT_GEWUENSCHT: &str = "person_not_requested";
 enum NichtBestaetigt {
     Belegt(i64),
     PersonNichtGewuenscht,
+    ZielGeaendert,
 }
 
 #[derive(Debug, Deserialize)]
@@ -849,6 +854,10 @@ pub struct BestaetigenBody {
     /// Korrigiertes Ziel; fehlt es, bleibt das gewählte.
     #[serde(default)]
     pub target: Option<ZielEingabe>,
+    /// Das Ziel, das die Leitung gesehen hat; weicht das gespeicherte ab, ist es 409
+    /// `target_changed` (LLH-2194). Beim ersten Bestätigen Pflicht, wenn `target` fehlt.
+    #[serde(default)]
+    pub expected_target: Option<ZielEingabe>,
     /// Kraft in `einsatz_personal`; nur mit „Auch Personen orten“ der Organisation.
     #[serde(default)]
     pub person_id: Option<i64>,
@@ -861,10 +870,14 @@ pub struct BestaetigenBody {
 /// POST /api/incidents/{id}/helpers/{gid}/confirm — bestätigt einen wartenden Helfer (`aktiv`,
 /// 72 h ab jetzt) oder ändert Ziel, Person und Ortungsrolle eines aktiven. ETB-Eintrag.
 ///
-/// 404 fremd; 409 abgelehnt oder beendet, oder `{reason: "tracker_taken", holder}`, wenn das Ziel
-/// schon ein Ortungsgerät hat und `replace` fehlt; 422 Ziel oder Person fremd, Person ohne
-/// Personenortung der Organisation, `{reason: "person_not_requested"}` Person, obwohl die Kraft
-/// keine Personenortung gewählt hat.
+/// Die Bestätigung gilt nur für das Ziel, das die Leitung gesehen hat (`expected_target`,
+/// LLH-2194): ein unbestätigter Helfer darf sein Ziel bis dahin selbst ändern.
+///
+/// 404 fremd; 409 abgelehnt oder beendet, `{reason: "target_changed"}`, wenn das gespeicherte Ziel
+/// nicht `expected_target` ist, oder `{reason: "tracker_taken", holder}`, wenn das Ziel schon ein
+/// Ortungsgerät hat und `replace` fehlt; 422 Ziel oder Person fremd, erstes Bestätigen ohne
+/// `target` und `expected_target`, Person ohne Personenortung der Organisation,
+/// `{reason: "person_not_requested"}` Person, obwohl die Kraft keine Personenortung gewählt hat.
 pub async fn bestaetigen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
@@ -881,6 +894,19 @@ pub async fn bestaetigen(
     let leitung = &ctx.benutzer.anzeigename;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
+        // Nur an einem offenen Helfer; einen abgelehnten oder beendeten meldet `bestaetigen` (409).
+        let offen = stand.ist_unbestaetigt() || stand.ist_aktiv();
+        match body.expected_target {
+            Some(gesehen) if offen && stand.ziel() != Some(gesehen.spalte()) => {
+                return Ok(Err(NichtBestaetigt::ZielGeaendert));
+            }
+            None if body.target.is_none() && stand.ist_unbestaetigt() => {
+                return Err(AppError::UnprocessableEntity(
+                    "Bitte das angezeigte Ziel mitschicken".into(),
+                ));
+            }
+            _ => {}
+        }
         let ziel = match body.target {
             Some(t) => anmeldung::pruefe_ziel(conn, einsatz_id, Some(t)).await?,
             None => stand.ziel().ok_or_else(|| {
@@ -938,6 +964,13 @@ pub async fn bestaetigen(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "Die Kraft hat keine Ortung als Person gewählt",
                 GRUND_PERSON_NICHT_GEWUENSCHT,
+            ))
+        }
+        Err(NichtBestaetigt::ZielGeaendert) => {
+            return Ok(abgewiesen(
+                StatusCode::CONFLICT,
+                "Der Helfer hat sein Ziel inzwischen geändert",
+                GRUND_ZIEL_GEAENDERT,
             ))
         }
     };

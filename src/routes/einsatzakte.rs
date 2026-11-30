@@ -138,9 +138,7 @@ pub async fn anlagen_zip(
     let basis = crate::backup::db_verzeichnis(&state.pool)
         .await?
         .unwrap_or_else(std::env::temp_dir);
-    let dir = tempfile::Builder::new()
-        .prefix(crate::backup::DOWNLOAD_PRAEFIX)
-        .tempdir_in(&basis)
+    let dir = crate::owner_only::tempdir_in(&basis, crate::backup::DOWNLOAD_PRAEFIX)
         .map_err(|e| AppError::Internal(format!("Tempverzeichnis fehlgeschlagen: {e}")))?;
     let pfad = dir.path().join("einsatzakte.zip");
 
@@ -199,7 +197,7 @@ async fn baue_zip(
     tabellen: Vec<(&'static str, &'static str, String)>,
     dateien: Vec<AkteDatei>,
 ) -> Result<(), AppError> {
-    let datei = std::fs::File::create(ziel)
+    let datei = crate::owner_only::open_new(ziel)
         .map_err(|e| AppError::Internal(format!("ZIP anlegen fehlgeschlagen: {e}")))?;
     let mut bau = ZipBau::neu(std::io::BufWriter::new(datei));
     bau = blockierend(move || {
@@ -334,5 +332,23 @@ mod tests {
             .map(|(_, s)| s)
             .collect();
         assert_eq!(im_client, einsatzakte::AKTE_MODULE.to_vec());
+    }
+
+    /// LLH-2189 (DATEI-06): Das ZIP der Einsatzakte trägt Personen- und Gesundheitsdaten und
+    /// liegt neben der Datenbank; nur das Konto des Servers liest es.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zip_der_akte_ist_nur_fuer_den_besitzer_lesbar() {
+        use std::os::unix::fs::PermissionsExt;
+        let pool = crate::db::test_pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        let ziel = dir.path().join("einsatzakte.zip");
+
+        baue_zip(&pool, &ziel, Vec::new(), Vec::new())
+            .await
+            .unwrap();
+
+        let modus = std::fs::metadata(&ziel).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modus, 0o600);
     }
 }

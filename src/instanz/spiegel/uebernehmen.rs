@@ -192,7 +192,7 @@ pub async fn uebernehmen(
             return Ok(ergebnis);
         }
     }
-    let schema = schema::schema(conn).await?;
+    let schema = schema::schema().await?;
     sqlx::query("SAVEPOINT spiegel_lieferung")
         .execute(&mut *conn)
         .await?;
@@ -432,9 +432,9 @@ async fn uebernehme_zeilen(
         };
         let t = schema.tabelle(o.tabelle).expect("Tabelle aus dem Schema");
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "UPDATE {} SET \"{}\" = ? WHERE {}",
+            "UPDATE {} SET {} = ? WHERE {}",
             t.name,
-            o.spalte,
+            art::angefuehrt(&o.spalte),
             t.schluessel.gleich(t.name)
         )))
         .bind(lokal_ziel)
@@ -657,8 +657,8 @@ async fn status_wechsel(
     })
 }
 
-/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge und Zuschaltungen von
-/// Drohnenquellen (LLH-1814, LLH-2105, Spec
+/// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge, Zuschaltungen von
+/// Drohnenquellen, Lagebild-Links und Helfer-Einladungen (LLH-1814, LLH-2105, LLH-2197, Spec
 /// `einsatz-abschluss`: beide MUST nach dem Abschluss beendet bleiben). Beide Tabellen werden
 /// nicht gespiegelt ([`super::art`]); was eine Führungsübergabe am abgebenden Ende stehen ließ,
 /// galt bisher nur über den Status als beendet und lebte mit dem Wiederöffnen beim Führer wieder
@@ -672,6 +672,11 @@ async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), App
     // LLH-2105: auch die Zuschaltung einer Drohnenquelle endet; den Merker im Store gleicht der
     // nächste Lauf der Art ab (`drohne::art`, `uebernehmen`).
     crate::drohne::repo::delete_for_einsatz(conn, id).await?;
+    // LLH-2197: Lagebild-Links und Helfer-Einladungen gelten nur an dieser Instanz und nur über den
+    // Status als beendet; ohne Widerruf lebten sie mit dem Wiederöffnen beim Führer auf. Am Spiegel
+    // widerruft der Abgleich, nicht eine Person, und das ETB des Führers bleibt unberührt.
+    crate::lagebild_extern::widerrufe_offene_tx(conn, id, None).await?;
+    crate::helfer::einladung::widerrufe_offene(conn, id).await?;
     Ok(())
 }
 
@@ -1210,7 +1215,7 @@ async fn insert(
     tabelle: &str,
     werte: &[(String, Value)],
 ) -> Result<i64, AppError> {
-    let spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
+    let spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
     let platz = vec!["?"; werte.len()].join(", ");
     let sql = if werte.is_empty() {
         format!("INSERT INTO {tabelle} DEFAULT VALUES")
@@ -1248,8 +1253,8 @@ async fn insert_leer_blob(
     werte: &[(String, Value)],
     blob: &str,
 ) -> Result<i64, AppError> {
-    let mut spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
-    spalten.push(format!("\"{blob}\""));
+    let mut spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
+    spalten.push(art::angefuehrt(blob));
     let mut platz = vec!["?"; werte.len()];
     platz.push("X''");
     let sql = format!(
@@ -1285,7 +1290,10 @@ async fn update(
         }
         return Ok(q.fetch_one(&mut *conn).await? as u64);
     }
-    let setzen: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\" = ?")).collect();
+    let setzen: Vec<String> = werte
+        .iter()
+        .map(|(s, _)| format!("{} = ?", art::angefuehrt(s)))
+        .collect();
     let sql = format!("UPDATE {tabelle} SET {} WHERE {wo}", setzen.join(", "));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
     for (_, w) in werte {
@@ -1305,21 +1313,21 @@ async fn upsert(
     werte: &[(String, Value)],
     pk: &[String],
 ) -> Result<String, AppError> {
-    let spalten: Vec<String> = werte.iter().map(|(s, _)| format!("\"{s}\"")).collect();
+    let spalten: Vec<String> = werte.iter().map(|(s, _)| art::angefuehrt(s)).collect();
     let mut platz: Vec<&str> = vec!["?"; werte.len()];
     let mut alle = spalten.clone();
     if let Some(blob) = &t.blob {
-        alle.push(format!("\"{blob}\""));
+        alle.push(art::angefuehrt(blob));
         platz.push("X''");
     }
     let andere: Vec<String> = werte
         .iter()
         .filter(|(s, _)| !pk.contains(s))
-        .map(|(s, _)| format!("\"{s}\" = excluded.\"{s}\""))
+        .map(|(s, _)| format!("{0} = excluded.{0}", art::angefuehrt(s)))
         .collect();
     let konflikt = pk
         .iter()
-        .map(|s| format!("\"{s}\""))
+        .map(|s| art::angefuehrt(s))
         .collect::<Vec<_>>()
         .join(", ");
     let tun = if andere.is_empty() {
@@ -1343,7 +1351,7 @@ async fn upsert(
         "SELECT {} FROM (SELECT {}) AS z",
         t.schluessel.ausdruck("z"),
         pk.iter()
-            .map(|s| format!("? AS \"{s}\""))
+            .map(|s| format!("? AS {}", art::angefuehrt(s)))
             .collect::<Vec<_>>()
             .join(", ")
     );

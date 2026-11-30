@@ -37,19 +37,30 @@ interface Aufbau {
   tracking_enabled?: boolean;
   person_tracking_allowed?: boolean;
   bestaetigen?: (body: Record<string, unknown>) => Response | undefined;
+  /** Der Abruf der Übersicht scheitert (500). */
+  abrufFehler?: boolean;
+  /** Der Abruf der Übersicht wartet auf dieses Versprechen. */
+  abrufWarten?: Promise<void>;
+  /** Meldet den Beginn eines Abrufs, der auf `abrufWarten` wartet. */
+  beimWarten?: () => void;
 }
 
 function stelleBereit(a: Aufbau = {}) {
   const aufrufe: { pfad: string; body: unknown }[] = [];
   server.use(
-    http.get('/api/incidents/1/helpers', () =>
-      HttpResponse.json({
+    http.get('/api/incidents/1/helpers', async () => {
+      if (a.abrufWarten) {
+        a.beimWarten?.();
+        await a.abrufWarten;
+      }
+      if (a.abrufFehler) return HttpResponse.json({ error: 'Kaputt' }, { status: 500 });
+      return HttpResponse.json({
         helpers: a.helpers ?? [],
         invitation: a.invitation ?? null,
         tracking_enabled: a.tracking_enabled ?? true,
         person_tracking_allowed: a.person_tracking_allowed ?? false,
-      }),
-    ),
+      });
+    }),
     http.get('/api/incidents/1/units', () => HttpResponse.json([{ id: 4, name: 'Zug 1' }])),
     http.get('/api/incidents/1/vehicles', () =>
       HttpResponse.json([
@@ -82,6 +93,16 @@ function stelleBereit(a: Aufbau = {}) {
     }),
   );
   return { aufrufe };
+}
+
+/**
+ * Ist jeder Dialog zu? jsdom kennt kein `transitionend`: antd beginnt das Ausblenden
+ * (`ant-zoom-leave`), beendet es aber nie (wie `stammdaten/verwaltungstabellen.test.tsx`).
+ */
+function dialogeZu(): boolean {
+  return [...document.querySelectorAll('.ant-modal')].every((m) =>
+    m.classList.contains('ant-zoom-leave'),
+  );
 }
 
 function rendern(darf = true) {
@@ -135,7 +156,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(within(dialog).getByRole('checkbox')).toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0]).toEqual({ pfad: 'bestaetigen/2', body: { is_tracker: true } });
+    expect(aufrufe[0]).toEqual({
+      pfad: 'bestaetigen/2',
+      body: { is_tracker: true, expected_target: { kind: 'vehicle', id: 7 } },
+    });
   });
 
   it('nennt den Halter bei belegtem Ziel und ersetzt auf Wunsch', async () => {
@@ -160,7 +184,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ersetzen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
-    expect(aufrufe[1].body).toEqual({ is_tracker: true, replace: true });
+    expect(aufrufe[1].body).toEqual({
+      is_tracker: true,
+      replace: true,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('ordnet eine Person zu und schlägt sie nach dem Namen vor', async () => {
@@ -175,7 +203,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(await within(dialog).findByTitle('Kraft 2')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: true, person_id: 32 });
+    expect(aufrufe[0].body).toEqual({
+      is_tracker: true,
+      person_id: 32,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('blendet die Personenzuordnung aus, wenn die Organisation keine Personenortung erlaubt', async () => {
@@ -200,7 +232,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(within(dialog).queryByText('Person')).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: true });
+    expect(aufrufe[0].body).toEqual({
+      is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
   });
 
   it('nennt den Grund, wenn der Server die Person ohne Wunsch der Kraft ablehnt', async () => {
@@ -304,7 +339,173 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(aufrufe[0].body).toEqual({
       target: { kind: 'unit', id: 4 },
       is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 7 },
     });
+  });
+
+  it('zeigt nach einem Zieltausch des Helfers den neuen Stand und bestätigt ihn erst danach', async () => {
+    // Der Helfer wechselt auf das Fahrzeug 8, während der Dialog offen ist (LLH-2194).
+    const neu = helfer(2, 'unbestaetigt', {
+      target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+    });
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt')],
+      bestaetigen: (body) => {
+        const gesehen = body.expected_target as { id: number } | undefined;
+        if (gesehen?.id === 8) return undefined;
+        aufbau.helpers = [neu];
+        return HttpResponse.json(
+          { error: 'Der Helfer hat sein Ziel inzwischen geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Kraft 2 hat das Ziel geändert: jetzt Fahrzeug Rotkreuz 1/83-2 (vorher Fahrzeug Rotkreuz 1/83-1). Bitte prüfen und erneut bestätigen.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTitle('Fahrzeug Rotkreuz 1/83-2')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(2));
+    expect(aufrufe[1].body).toEqual({
+      is_tracker: true,
+      expected_target: { kind: 'vehicle', id: 8 },
+    });
+  });
+
+  it('verwirft den Ortungsgerät-Konflikt des alten Ziels nach einem Zieltausch', async () => {
+    const neu = helfer(2, 'unbestaetigt', {
+      target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+    });
+    const alt = helfer(5, 'aktiv', { display_name: 'Jan Alt' });
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt'), alt],
+      bestaetigen: (body) => {
+        if (!body.replace) {
+          return HttpResponse.json(
+            { error: 'Belegt', reason: 'tracker_taken', holder: 5 },
+            { status: 409 },
+          );
+        }
+        aufbau.helpers = [neu, alt];
+        return HttpResponse.json(
+          { error: 'Ziel geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Ersetzen' }));
+
+    await within(dialog).findByText(/hat das Ziel geändert/);
+    expect(within(dialog).queryByRole('button', { name: 'Ersetzen' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/hat schon ein Ortungsgerät/)).not.toBeInTheDocument();
+  });
+
+  it('setzt „Ortungsgerät“ nach einem Zieltausch auf die Vorgabe des neuen Ziels', async () => {
+    // Das alte Ziel hat schon ein Ortungsgerät, das neue nicht.
+    const neu = helfer(2, 'unbestaetigt', {
+      target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+    });
+    const halter = helfer(5, 'aktiv', { display_name: 'Jan Alt', is_tracker: true });
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt'), halter],
+      bestaetigen: () => {
+        aufbau.helpers = [neu, halter];
+        return HttpResponse.json(
+          { error: 'Ziel geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('checkbox')).not.toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+
+    await within(dialog).findByText(/hat das Ziel geändert/);
+    expect(within(dialog).getByRole('checkbox')).toBeChecked();
+  });
+
+  it('sagt es, wenn der neue Stand nach einem Zieltausch nicht zu laden ist', async () => {
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt')],
+      bestaetigen: () => {
+        aufbau.abrufFehler = true;
+        return HttpResponse.json(
+          { error: 'Ziel geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Kraft 2 hat das Ziel geändert, der neue Stand ließ sich nicht laden. Bitte den Dialog schließen und neu öffnen.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('öffnet den Dialog nicht wieder, wenn die Leitung während des Neuabrufs abbricht', async () => {
+    let weiter = () => {};
+    let wartet = false;
+    const neu = helfer(2, 'unbestaetigt', {
+      target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+    });
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt')],
+      bestaetigen: () => {
+        aufbau.helpers = [neu];
+        aufbau.abrufWarten = new Promise<void>((fertig) => {
+          weiter = fertig;
+        });
+        aufbau.beimWarten = () => {
+          wartet = true;
+        };
+        return HttpResponse.json(
+          { error: 'Ziel geändert', reason: 'target_changed' },
+          { status: 409 },
+        );
+      },
+    };
+    stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    // Die Bestätigung ist abgelehnt, der Neuabruf hängt.
+    await waitFor(() => expect(wartet).toBe(true));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeEnabled(),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    weiter();
+
+    await waitFor(() => expect(dialogeZu()).toBe(true));
+    // Der späte Neuabruf öffnet ihn nicht wieder.
+    await new Promise((fertig) => setTimeout(fertig, 300));
+    expect(dialogeZu()).toBe(true);
+    expect(screen.queryByText(/hat das Ziel geändert/)).not.toBeInTheDocument();
   });
 
   it('zeigt ohne Recht keine Handlungen', async () => {

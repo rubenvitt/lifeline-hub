@@ -118,8 +118,9 @@ Code entsteht“; Tasks nur auf `trivial` brauchen sie nicht.
 Mensch am Checkpoint zu, legt `decompose_task` die Subtasks in einem Schritt an (alles oder
 nichts).
 
-**Status:** `in_progress`, Route in `plan`; am Checkpoint `blocked`, erst mit der Zustimmung zurück
-auf `in_progress` (`dev-zunder-ausfuehren`, „Board-Status mitführen“).
+**Status:** `in_progress`, Route in `plan`; am Checkpoint `feedback` (die Map samt Fragen vorher
+als Kommentar an den Parent), erst mit der Zustimmung zurück auf `in_progress`
+(`dev-zunder-ausfuehren`, „Board-Status mitführen“).
 
 ## Phase 2 — Entwurf (Main-Loop mit `brainstorming`)
 
@@ -169,10 +170,10 @@ einem Task auf `entwurf` ist die Freigabe in `brainstorming` dieser Checkpoint.
 
 **Checkpoint — Pflicht (LFH-588).** Nach den Design-Docs hältst du an und legst **alle
 Design-Docs des Laufs gesammelt** vor, samt offenen Optionen und Empfehlung. Die Tasks stehen
-dabei auf `blocked`. Erst die Freigabe des Menschen führt zurück auf `in_progress`, und erst
+dabei auf `feedback`, je mit einem Kommentar, welcher Entwurf zur Freigabe liegt. Erst die Freigabe des Menschen führt zurück auf `in_progress`, und erst
 danach beginnt Phase 3 mit `writing-plans`. Kein Workflow darf diesen Halt ersetzen.
 
-**Status:** Route `entwurf` → `blocked` am Checkpoint → nach Freigabe `in_progress`.
+**Status:** Route `entwurf` → `feedback` am Checkpoint → nach Freigabe `in_progress`.
 
 ## Phase 3 — Dev / umsetzen (Moduswahl)
 
@@ -185,7 +186,7 @@ danach beginnt Phase 3 mit `writing-plans`. Kein Workflow darf diesen Halt erset
   pro Subtask mit. Die Route aus
   Phase 1 gilt dabei weiter, sie wird nicht neu geschätzt. Die einzige Ausnahme ist der
   Wechsel `bug-unklar` → `entwurf`, wenn die gefundene Ursache auf E1 oder E2 führt. Dann folgt
-  `brainstorming` im Main-Loop und ein eigener Halt vor `writing-plans` (Status `blocked` bis
+  `brainstorming` im Main-Loop und ein eigener Halt vor `writing-plans` (Status `feedback` bis
   zur Freigabe). Ein Subtask auf `entwurf`, dessen Design-Doc in Phase 2 freigegeben wurde,
   steigt direkt bei `writing-plans` ein und bekommt **kein zweites** `brainstorming`. Ein in
   Phase 1 geklärter `unklar`-Task bekommt kein zweites Klärgespräch. Wähle das,
@@ -227,8 +228,12 @@ wartest du ab wie in „Warten ohne Wecken“ dort.
   stehenden Wahl „Push + PR gegen `alpha`"** (Festlegung des Users, 22.09.2026; Details in
   `dev-zunder-ausfuehren`). Worktree/Branch dem Harness überlassen (nicht manuell removen).
 - Pro (Sub)Task Board-Status vorwärts: PR offen → `review` samt `pr_url`, nach Merge `done`.
-  Parent erst auf `done`, wenn alle Subtasks es sind (`progress` aus `get_task`). Danach
-  `release_task` für jede reservierte Aufgabe.
+  Den Parent führt Zunder selbst nach: Er geht mit dem ersten Subtask in Arbeit auf
+  `in_progress` und mit dem letzten geschlossenen (mindestens einer `done`) auf `done`
+  (`dev-zunder-ausfuehren`, „Board-Status mitführen“). Nur wenn er auf `review` steht (eigener
+  PR am Parent), `blocked` oder `feedback`, setzt du ihn selbst, und erst auf `done`, wenn alle
+  Subtasks es sind (`progress` aus `get_task`). Danach `release_task` für jede reservierte
+  Aufgabe.
 - Commit-Body und PR-Beschreibung tragen je (Sub)Task die Zeile
   `Zunder: https://zunder.rubeen.dev/#/aufgabe/<id>`.
 - **Bilder der Änderung** je Subtask in PR und Meldung (Regel und Technik:
