@@ -99,6 +99,16 @@ Die Einsatz-Autorisierung hält, aber an drei Rändern hängt sie an Disziplin s
 - Bestätigt: deaktivieren wie heute. Das Admin-Audit (`admin_audit::schreibe`) vermerkt, dass das
   Konto letzte Einsatzleitung der genannten Einsätze war (Feld oder Text, Builder).
 - Der Schutz des letzten Admins (`verweigere_admin_lockout`) bleibt davor und unverändert.
+- **Zweiter Weg zum Deaktivieren:** `PATCH /api/users/{id}` mit `aktiv: false`
+  (`benutzer::bearbeiten`) läuft durch dieselbe Prüfung (geteilte Funktion neben
+  `verweigere_admin_lockout`) und antwortet im Treffer mit demselben 409; eine Bestätigung gibt es
+  dort nicht, bestätigt wird nur über `/deactivate`. Die Oberfläche nutzt den PATCH heute nur zum
+  Reaktivieren (`aktiv: true`) und ist nicht betroffen.
+- **Ausnahme Stammdaten-Übernahme** (*Eigene Festlegung*): Die Instanzkopplung setzt `aktiv = 0`
+  für Konten, die an ihrer Quelle gelöscht wurden (`instanz/stammdaten/uebernehmen.rs`). Dort
+  bestätigt kein Mensch, und das Konto ist an seiner Heimat schon weg; sie bleibt unverändert.
+  Fällt dadurch die letzte aktive Einsatzleitung weg, greift der Rückweg D3. Ziel 1 gilt damit
+  für die Wege, die ein Mensch an dieser Instanz auslöst.
 
 ### D3 Rückweg: Admin der Einsatz-Org bestimmt eine Einsatzleitung
 
@@ -121,10 +131,14 @@ Die Einsatz-Autorisierung hält, aber an drei Rändern hängt sie an Disziplin s
   Einsatzes) und ein Admin-Audit-Eintrag (*Eigene Festlegung*: beides, weil es ein Eingriff in die
   Führung ist).
 - Der Admin darf sich selbst bestimmen.
-- **`MitgliedAnzeige` bekommt `aktiv: bool`** (Konto aktiv; Feldsprache des bestehenden Typs),
-  Codegen läuft mit. Der Client zählt in `istLetzteLeitung` (`pages/MitgliederAbschnitt.tsx`) dann
-  nur aktive Einsatzleitungen, gleich wie der Server, und zeigt ein deaktiviertes Mitglied als
-  solches (Etikett „deaktiviert“).
+- **`MitgliedAnzeige` bekommt `aktiv: bool`** (= `benutzer.aktiv`; Feldsprache des bestehenden
+  Typs), Codegen läuft mit. Der Client zählt in `istLetzteLeitung` (`pages/MitgliederAbschnitt.tsx`)
+  dann nur aktive Einsatzleitungen, gleich wie der Server, und zeigt ein Mitglied mit
+  `aktiv: false` mit dem Etikett „inaktiv“ (*Eigene Festlegung*: neutral, weil auch die
+  Stellvertreter-Konten gespiegelter Einsätze `aktiv = 0` tragen, `instanz/spiegel/abbildung.rs`).
+  Am Spiegel gibt es weder Hinweis noch Rückweg (Bedingung „kein Spiegel“; Schreiben sperrt dort
+  ohnehin der Trigger). Nach einer Rückholung (ADR-0043) kann ein Einsatz nur Stellvertreter als
+  Leitung haben; dann greifen Hinweis und Rückweg bewusst: genau dafür ist er da.
 - **Oberfläche Rückweg:** `pages/einstellungen/EinsatzZugriff.tsx` zeigt heute Nicht-Leitungen den
   `RechteHinweis` „nur Leitung“. Neu: Ist der Nutzer Admin der Einsatz-Org
   (`istAdmin(benutzer)` aus `einsatz/schreibrecht.ts`, Org gleich), der Einsatz aktiv und kein
@@ -165,6 +179,12 @@ Die Einsatz-Autorisierung hält, aber an drei Rändern hängt sie an Disziplin s
   (`geraet/GeraetPatientenPage.tsx`). `kraefte` bleibt Pflichtfeld, beim Tablet wie heute leer.
 - **`kraefte` bleibt unter dem UHS-Modul** (Abweichung von Punkt 5 der Abstimmung, siehe
   „Abweichung“ unten).
+- **Platz-Routen:** Die Reservierung `POST …/uhs/{uid}/seats/{pid}/availability`
+  (`platz_verfuegbarkeit`) verlangt `personen`, sobald sie eine Person einträgt
+  (`reserviert_fuer_person_id` gesetzt), vor dem Laden der Person; ohne Person (frei, gesperrt,
+  Reservierung lösen) bleibt es beim UHS-Schreibrecht. Die Antworten von `platz_anlegen`,
+  `platz_aktualisieren` und `platz_verfuegbarkeit` lassen `reserviert_fuer_person_id` ohne
+  `personen` weg wie das Detail (gemeinsamer Helfer).
 - **Belegungsroute** `POST …/persons/{pid}/uhs-occupancy` (und die Rücknahme
   `…/uhs-occupancy/{belegung_id}/undo`): zusätzlich `ctx.fordere_zielmodul::<Personen>()` vor dem
   ersten Lesen der Person (403 ohne Recht). Für Geräte bleibt es bei der Scope-Matrix; UHS-Tablet
@@ -251,7 +271,8 @@ ausnehmen (zwei Regeln für ein Feld).
 - UHS-Detail ohne `personen`: keine `person_id`, keine `notiz`, kein `reserviert_fuer_person_id`
   (Presence per `contains_key`); ohne `material`: kein `material`; mit beiden Rechten wie heute.
   UHS-Laptop und -Tablet unverändert.
-- Belegung ohne `personen` → 403.
+- Belegung ohne `personen` → 403; Reservierung mit Person ohne `personen` → 403, ohne Person → 200.
+- `PATCH /api/users/{id}` mit `aktiv: false` an der letzten aktiven Einsatzleitung → 409.
 - Wächter: Selbsttest-Fälle der neuen Regeln an konstruierten Quelltextschnipseln (Muster der
   bestehenden Hilfsfunktionen), dazu der Lauf über den echten Bestand.
 - Frontend: vitest für die Rückfrage beim Deaktivieren und den Hinweis „keine aktive
