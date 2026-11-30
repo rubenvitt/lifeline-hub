@@ -11,7 +11,9 @@ use axum::http::{header, HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 use crate::common;
-use common::{einsatz_anlegen, login_cookie, schaden_anhang, setup, setup_mit_pool};
+use common::{
+    einsatz_anlegen, login_cookie, person_anlegen, schaden_anhang, setup, setup_mit_pool,
+};
 
 async fn kopf(app: &axum::Router, uri: &str, cookie: Option<&str>) -> (StatusCode, HeaderMap) {
     let mut req = Request::builder().method("GET").uri(uri);
@@ -121,9 +123,8 @@ async fn methode_nicht_erlaubt_traegt_schutzkoepfe() {
     schutzkoepfe(resp.headers());
 }
 
-/// `anhang_antwort` setzt `nosniff` und `ANHANG_CSP` selbst; die Schichten verdoppeln sie nicht.
-#[tokio::test]
-async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
+/// Lädt einen Schadens-Anhang (`text/plain`, bereinigte Fassung) und liefert Status und Köpfe.
+async fn anhang_download() -> (StatusCode, HeaderMap) {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
@@ -142,12 +143,18 @@ async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
             .await
             .unwrap();
 
-    let (s, h) = kopf(
+    kopf(
         &app,
         &format!("/api/incidents/{einsatz}/damages/{sid}/attachments/{aid}/file"),
         Some(&admin),
     )
-    .await;
+    .await
+}
+
+/// `anhang_antwort` setzt `nosniff` und `ANHANG_CSP` selbst; die Schichten verdoppeln sie nicht.
+#[tokio::test]
+async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
+    let (s, h) = anhang_download().await;
     assert_eq!(s, StatusCode::OK);
     nosniff_genau_einmal(&h);
     // Die Route setzt `ANHANG_CSP` selbst; die Schicht lässt ihn stehen, also muss er den
@@ -155,4 +162,66 @@ async fn anhang_download_traegt_eine_csp_mit_rahmenschutz() {
     let csp = rahmenschutz_genau_einmal(&h);
     assert!(csp.contains("sandbox"), "ANHANG_CSP: {csp}");
     referrer_genau_einmal(&h);
+}
+
+// ── no-store unter /api/ (LLH-2191) ─────────────────────────────────────────────────────
+
+fn cache_control(headers: &HeaderMap) -> Vec<String> {
+    headers
+        .get_all(header::CACHE_CONTROL)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn api_json_ohne_eigenen_kopf_traegt_no_store() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (s, h) = kopf(&app, "/api/auth/me", Some(&admin)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(cache_control(&h), ["no-store"]);
+}
+
+#[tokio::test]
+async fn api_fehler_traegt_no_store() {
+    let app = setup().await;
+    let (s, h) = kopf(&app, "/api/auth/me", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert_eq!(cache_control(&h), ["no-store"]);
+    let (s, h) = kopf(&app, "/api/gibt-es-nicht", None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(cache_control(&h), ["no-store"]);
+}
+
+/// Die CSV-Exporte tragen Personendaten und setzen selbst keinen Cache-Kopf.
+#[tokio::test]
+async fn csv_export_traegt_no_store() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    person_anlegen(&app, &admin, e, r#"{"name":"Muster","vorname":"Erika"}"#).await;
+    let (s, h) = kopf(&app, &format!("/api/incidents/{e}/persons/export"), Some(&admin)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(cache_control(&h), ["no-store"]);
+}
+
+/// Die bereinigte Fassung eines Anhangs setzt `private, no-cache` selbst; der bleibt allein.
+#[tokio::test]
+async fn eigener_cache_kopf_bleibt_genau_einmal() {
+    let (s, h) = anhang_download().await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(cache_control(&h), ["private, no-cache"]);
+}
+
+/// Außerhalb von `/api/` setzt die Schicht nichts (der Fallback ist im Test die 404 ohne Frontend).
+#[tokio::test]
+async fn frontend_fallback_ohne_no_store() {
+    let app = setup().await;
+    let (_, h) = kopf(&app, "/", None).await;
+    assert!(
+        !cache_control(&h).iter().any(|v| v.contains("no-store")),
+        "{:?}",
+        cache_control(&h)
+    );
 }

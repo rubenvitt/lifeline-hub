@@ -13,3 +13,24 @@ pub const FRAME_ANCESTORS_CSP: &str = "frame-ancestors 'none'";
 /// bekommen nur die Origin, nie Pfad oder Einsatz-ID; OSM-Kacheln verlangen einen Referer und
 /// bekommen ihn (deshalb nicht `same-origin`).
 pub const REFERRER_POLICY: &str = "strict-origin-when-cross-origin";
+
+/// `Cache-Control: no-store` für jede Antwort unter `/api/`, die keinen eigenen Cache-Kopf setzt
+/// (LLH-2191): JSON und CSV-Exporte mit Personendaten sollen nicht im Plattencache geteilter
+/// Geräte liegen. Eine Route mit eigenem Kopf (Kacheln, Logo, Anhänge) behält ihn.
+///
+/// Liegt in `app.rs` **außerhalb** der Antwortkompression: deren Prädikat lässt Antworten mit
+/// `Cache-Control` ungepackt.
+pub async fn api_no_store(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let is_api = req.uri().path().starts_with("/api/");
+    let mut resp = next.run(req).await;
+    if is_api && !resp.headers().contains_key(axum::http::header::CACHE_CONTROL) {
+        resp.headers_mut().insert(
+            axum::http::header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("no-store"),
+        );
+    }
+    resp
+}

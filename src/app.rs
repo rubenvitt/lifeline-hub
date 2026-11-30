@@ -3142,6 +3142,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // unter `/api/v1/` und `Cache-Control: no-store`. Außerhalb der Zulassung und von
         // CatchPanic, damit auch Lastabwurf-503 und Panik-500 einen Code bekommen.
         .layer(axum::middleware::from_fn(crate::public_api::contract_layer))
+        // `no-store` unter `/api/`, wo die Route keinen Cache-Kopf setzt (LLH-2191,
+        // `src/AGENTS.md`, „Schutzköpfe“). Außerhalb der Kompression, sonst bliebe JSON roh
+        // (`nur_json_ab` packt nichts mit `Cache-Control`); `/api/v1/` hat ihn schon.
+        .layer(axum::middleware::from_fn(crate::schutzkoepfe::api_no_store))
         // Request-Instrumentierung. `.layer()` hängt nach außen, der Trace-Layer liegt also
         // außerhalb
         // von CatchPanic UND Zulassung und sieht Panik-500er wie Lastabwürfe. Jeder Handler läuft
@@ -3207,7 +3211,8 @@ const ANTWORT_KOMPRESSION_STUFE: i32 = 4;
 
 /// Prädikat der Antwortkompression: `application/json`, mindestens `ab` Bytes, ohne `ETag`
 /// (ein starker ETag gälte sonst für zwei Darstellungen) und ohne `Cache-Control` (das tragen
-/// die eingebetteten Frontend-Dateien und Assets, nie eine Liste der API).
+/// die eingebetteten Frontend-Dateien und Assets; das `no-store` der API kommt erst außerhalb
+/// dazu, `schutzkoepfe::api_no_store`).
 fn nur_json_ab(ab: u64) -> impl tower_http::compression::Predicate {
     use tower_http::compression::predicate::{Predicate, SizeAbove};
     SizeAbove::new(ab).and(
