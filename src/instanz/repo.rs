@@ -354,7 +354,7 @@ pub async fn create_or_renew_kopplung(
                 .iter()
                 .any(|o| Some(o.org_id) != org_id)
         {
-            return Err(AppError::Conflict(format!(
+            return Err(AppError::UnprocessableEntity(format!(
                 "Diese Instanz ist hier schon unter {} gekoppelt. Die Adresse ändert sich nur, \
                  solange keine andere Organisation die Kopplung nutzt.",
                 alt.gegenueber_adresse.as_deref().unwrap_or("ohne Adresse")

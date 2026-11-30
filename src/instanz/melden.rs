@@ -440,13 +440,14 @@ pub async fn save_neues_zertifikat(
 
 /// Sucht die Gegenstelle einer Direktkopplung im LAN unter neuer Adresse (LLH-1497, design.md
 /// D6). Eine Adresse gilt erst, wenn dort die signierte Aussage über das Zertifikat kommt; dann
-/// werden Adresse (und ein neuer Pin) gespeichert und in die Admin-Spur geschrieben.
+/// liefert sie Adresse und beglaubigten Fingerabdruck. Gespeichert wird erst in
+/// [`uebernimm_adresse`], außerhalb der Frist (LLH-2181).
 /// `Err(Some(fehler))`: eine Adresse antwortete, aber nicht gültig; `Err(None)`: nichts gefunden.
-async fn neu_aufloesen(
+async fn finde_neue_adresse(
     pool: &SqlitePool,
     identitaet: &Identitaet,
     kopplung: &KopplungZeile,
-) -> Result<Result<KopplungZeile, Option<SendError>>, AppError> {
+) -> Result<Result<(String, String), Option<SendError>>, AppError> {
     if !super::entdeckung::is_an(pool).await? {
         return Ok(Err(None));
     }
@@ -473,35 +474,48 @@ async fn neu_aufloesen(
         let mut k = kopplung.clone();
         k.gegenueber_adresse = Some(adresse.clone());
         match bestaetige_zertifikat(identitaet, &k).await {
-            Ok(fp) => {
-                let orgs = {
-                    let mut conn = pool.acquire().await?;
-                    repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
-                    repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
-                };
-                save_neues_zertifikat(pool, kopplung, &fp).await?;
-                for o in orgs {
-                    admin_audit::schreibe_ohne_akteur(
-                        pool,
-                        AdminAktion::InstanzAdresseGeaendert,
-                        o.org_id,
-                        &kopplung.gegenueber_name,
-                        Ziel::Instanz(&kopplung.gegenueber_name),
-                        Some(build_angaben_gegenstelle(&k, &o.fremde_org_name)),
-                        None,
-                    )
-                    .await;
-                }
-                k.tls_zertifikat = Some(fp);
-                return Ok(Ok(k));
-            }
+            Ok(fp) => return Ok(Ok((adresse, fp))),
             Err(e) => letzter = Some(e),
         }
     }
     Ok(Err(letzter))
 }
 
-/// Höchstdauer eines Neuauflösens samt Suche und aller Proben (LLH-2181).
+/// Speichert die per [`finde_neue_adresse`] signiert bestätigte Adresse samt Pin und schreibt sie in
+/// die Spur jeder aktiven Org. Läuft nicht unter der Frist des Neuauflösens, damit ein Abbruch nie
+/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181).
+async fn uebernimm_adresse(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    adresse: String,
+    fp: String,
+) -> Result<KopplungZeile, AppError> {
+    let mut k = kopplung.clone();
+    k.gegenueber_adresse = Some(adresse.clone());
+    let orgs = {
+        let mut conn = pool.acquire().await?;
+        repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
+        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
+    };
+    save_neues_zertifikat(pool, kopplung, &fp).await?;
+    for o in orgs {
+        admin_audit::schreibe_ohne_akteur(
+            pool,
+            AdminAktion::InstanzAdresseGeaendert,
+            o.org_id,
+            &kopplung.gegenueber_name,
+            Ziel::Instanz(&kopplung.gegenueber_name),
+            Some(build_angaben_gegenstelle(&k, &o.fremde_org_name)),
+            None,
+        )
+        .await;
+    }
+    k.tls_zertifikat = Some(fp);
+    Ok(k)
+}
+
+/// Höchstdauer von Suche und Proben eines Neuauflösens (LLH-2181); das Speichern danach zählt
+/// nicht mit.
 pub const AUFLOESEN_MAX: Duration = Duration::from_secs(10);
 
 /// Laufende Neuauflösungen je (eigene Kennung, Kopplung): höchstens eine je Kopplung. Die eigene
@@ -517,13 +531,14 @@ struct AufloesenPlatz((String, i64));
 
 impl Drop for AufloesenPlatz {
     fn drop(&mut self) {
-        if let Ok(mut l) = laufende_aufloesungen().lock() {
-            l.remove(&self.0);
-        }
+        laufende_aufloesungen()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.0);
     }
 }
 
-/// Startet [`neu_aufloesen`] als eigenen Job, wenn für die Kopplung keiner läuft; höchstens
+/// Startet [`finde_neue_adresse`] als eigenen Job, wenn für die Kopplung keiner läuft; höchstens
 /// [`AUFLOESEN_MAX`]. Gefunden und signiert bestätigt, meldet er sich gleich dort; antwortet eine
 /// Adresse ungültig, steht ihr Grund an der Kopplung. Den Fehlversuch hat der Meldelauf schon
 /// vermerkt.
@@ -531,8 +546,8 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
     let schluessel = (identitaet.kennung.clone(), kopplung.id);
     let frei = laufende_aufloesungen()
         .lock()
-        .map(|mut l| l.insert(schluessel.clone()))
-        .unwrap_or(false);
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(schluessel.clone());
     if !frei {
         return;
     }
@@ -540,10 +555,20 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
     let pool = pool.clone();
     tokio::spawn(async move {
         let _platz = platz;
-        match tokio::time::timeout(AUFLOESEN_MAX, neu_aufloesen(&pool, &identitaet, &kopplung))
-            .await
-        {
-            Ok(Ok(Ok(neu))) => {
+        let gefunden = tokio::time::timeout(
+            AUFLOESEN_MAX,
+            finde_neue_adresse(&pool, &identitaet, &kopplung),
+        )
+        .await;
+        match gefunden {
+            Ok(Ok(Ok((adresse, fp)))) => {
+                let neu = match uebernimm_adresse(&pool, &kopplung, adresse, fp).await {
+                    Ok(neu) => neu,
+                    Err(e) => {
+                        tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neue Adresse nicht gespeichert");
+                        return;
+                    }
+                };
                 if let Err(e) = Box::pin(melden_einmal_mit(&pool, &neu, false)).await {
                     tracing::warn!(kopplung = kopplung.id, fehler = %e, "Meldung nach Neuauflösen gescheitert");
                 }

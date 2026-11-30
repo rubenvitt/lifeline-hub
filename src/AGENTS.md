@@ -829,12 +829,9 @@ Herleitung in
     `openspec/changes/archive/2026-11-12-xi5ugyt8-fuehrung-stand-nach-restore/design.md`.
 - Admin-Spur: vom Gegenüber ausgelöste Einträge über `admin_audit::schreibe_ohne_akteur`
   (`akteur_id` NULL, Name der Gegenstelle).
-- **Die Adresse einer Kopplung ist nicht signiert** (LLH-2181): Ein neuer Code ändert sie nur,
-  solange keine andere Org die Kopplung aktiv nutzt (`repo::create_or_renew_kopplung`, sonst
-  409), und jede Änderung steht in der Spur jeder aktiven Org (`instanz_adresse_geaendert`). Das
-  Neuauflösen einer Direktkopplung fragt nur Adressen in `Sucher::eigene_netze` an
-  (`entdeckung::is_erlaubt`) und läuft als eigener Job (`melden::start_aufloesen`), nie im
-  Meldelauf.
+- **Die Adresse einer Kopplung ist nicht signiert** (LLH-2181): wann sie sich ändern darf, wie die
+  LAN-Liste Ankündigungen trennt und wo das Neuauflösen suchen darf, regelt
+  [ADR-0116](../docs/architektur/entscheidungen/ADR-0116-die-adresse-einer-kopplung-aendert-sich-nie-still.md).
 - **Stammdaten-Verteilung (LLH-1493)**, Spec `stammdaten-verteilung`, Herleitung
   `openspec/changes/archive/2026-11-09-ca8v0psv-stammdaten-verteilung/design.md`:
   - **Eine verteilte Art hat einen Eintrag in `instanz::stammdaten::art::BESCHREIBUNGEN` und ihre

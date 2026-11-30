@@ -559,7 +559,8 @@ async fn eine_zweite_org_lenkt_die_kopplung_nicht_um() {
     let (hub, elw) = gekoppelt().await;
     let c = code_zweite_org(&hub).await;
     let (s, v) = einloesen_zweite_org(&elw, &umgelenkt(&hub.adresse), &c).await;
-    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    // Ein Zustand, kein Wettlauf: 422 (`src/AGENTS.md`, Statuscode-Konvention).
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert!(v["error"].as_str().unwrap().contains("schon unter"), "{v}");
     assert_eq!(adresse_am_elw(&elw).await, hub.adresse);
     assert!(!aktionen(&elw.pool)

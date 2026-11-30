@@ -468,7 +468,7 @@ describe('InstanzkopplungSeite', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Im Netz suchen' }));
-      expect(await within(dialog).findByText('AB12 · Protokoll 3')).toBeInTheDocument();
+      expect(await within(dialog).findAllByText('AB12 · Protokoll 3')).toHaveLength(liste.length);
       return dialog;
     }
 
@@ -491,6 +491,17 @@ describe('InstanzkopplungSeite', () => {
       ).toBeInTheDocument();
     });
 
+    it('zwei gleiche Ankündigungen aus verschiedenen Quellen stehen beide da', async () => {
+      const fehler = vi.spyOn(console, 'error');
+      const dialog = await imNetzSuchen([
+        { ...gefunden, mehrfach: true },
+        { ...gefunden, mehrfach: true },
+      ]);
+      expect(within(dialog).getAllByText(/Mehrfach angekündigt/)).toHaveLength(2);
+      expect(fehler.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+      fehler.mockRestore();
+    });
+
     it('ohne Adresse gibt es nichts zu übernehmen', async () => {
       vi.mocked(searchInstanzenImNetz).mockResolvedValue({
         aus: false,
@@ -503,7 +514,9 @@ describe('InstanzkopplungSeite', () => {
       expect(
         await within(dialog).findByText('AB12 · ohne Adresse · Protokoll 3'),
       ).toBeInTheDocument();
-      expect(within(dialog).queryByRole('button', { name: /übernehmen$/ })).not.toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('button', { name: /übernehmen$/i }),
+      ).not.toBeInTheDocument();
     });
 
     it('ohne LAN-Entdeckung sagt die Liste, dass sie aus ist', async () => {

@@ -939,9 +939,9 @@ function ImNetzGefunden({
           bordered
           style={{ marginBlockStart: token.marginSM }}
           dataSource={antwort.gefunden}
-          // Eine Ankündigung derselben Instanz aus einer anderen Quelle ist ein eigener Eintrag
-          // (LLH-2181), deshalb gehören die Adressen zum Schlüssel.
-          rowKey={(g) => `${g.kennung}-${g.fingerabdruck}-${g.adressen.join(',')}`}
+          // Eine Ankündigung derselben Instanz aus einer anderen Quelle ist ein eigener Eintrag,
+          // auch mit gleichen Adressen (LLH-2181): Schlüssel ist die Stelle in der Antwort.
+          rowKey={(g) => String(antwort.gefunden.indexOf(g))}
           emptyText="Nichts gefunden"
           renderItem={(g) => (
             <ListenEintrag>
@@ -981,11 +981,8 @@ function ImNetzGefunden({
                         }}
                       >
                         <span
-                          style={{
-                            ...schriftStil('textKlein'),
-                            fontVariantNumeric: 'tabular-nums',
-                            overflowWrap: 'anywhere',
-                          }}
+                          style={{ ...monoStil('monoKlein'), overflowWrap: 'anywhere' }}
+                          data-schrift="kennung"
                         >
                           {adresse}
                         </span>

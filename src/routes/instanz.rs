@@ -571,7 +571,7 @@ pub async fn einloesen(
     }
 
     let jetzt = crate::zeit::jetzt();
-    let (kopplung_id, adresse_vorher, abgelehnt) = crate::write_retry!(&state.pool, |conn| {
+    let (kopplung_id, spur_orgs, abgelehnt) = crate::write_retry!(&state.pool, |conn| {
         let erneuert = repo::create_or_renew_kopplung(
             conn,
             &Gegenueber {
@@ -610,7 +610,13 @@ pub async fn einloesen(
         let abgelehnt =
             unterschrift::accept_lieferungen(conn, &ziel, &antwort.unterschrift, true, &jetzt)
                 .await?;
-        Ok((kopplung_id, erneuert.adresse_vorher, abgelehnt))
+        // Die Orgs für die Spur einer neuen Adresse in derselben Transaktion: nach dem Commit
+        // fehlte die Spur sonst, wenn das Lesen scheitert (LLH-2181).
+        let spur_orgs = match &erneuert.adresse_vorher {
+            Some(v) if *v != adresse => repo::list_orgs_aktiv(conn, kopplung_id).await?,
+            _ => Vec::new(),
+        };
+        Ok((kopplung_id, spur_orgs, abgelehnt))
     })?;
     if !abgelehnt.is_empty() {
         tracing::warn!(
@@ -633,9 +639,7 @@ pub async fn einloesen(
         },
     )
     .await;
-    if adresse_vorher.is_some_and(|v| v != adresse) {
-        spur_adresse_geaendert(&state.pool, &kopplung, &admin, peer_ip).await?;
-    }
+    spur_adresse_geaendert(&state.pool, &kopplung, &spur_orgs, &admin, peer_ip).await;
     // Die erste Meldung macht die Kopplung beim Aussteller aktiv.
     melden::melden_einmal(&state.pool, &kopplung).await?;
     Ok((
@@ -649,13 +653,10 @@ pub async fn einloesen(
 async fn spur_adresse_geaendert(
     pool: &sqlx::SqlitePool,
     kopplung: &repo::KopplungZeile,
+    orgs: &[repo::OrgZeile],
     admin: &crate::auth::Benutzer,
     peer_ip: Option<std::net::IpAddr>,
-) -> Result<(), AppError> {
-    let orgs = {
-        let mut conn = pool.acquire().await?;
-        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
-    };
+) {
     for o in orgs {
         let angaben = melden::build_angaben_gegenstelle(kopplung, &o.fremde_org_name);
         if o.org_id == admin.org_id {
@@ -683,7 +684,6 @@ async fn spur_adresse_geaendert(
             .await;
         }
     }
-    Ok(())
 }
 
 /// Schickt die Einlöse-Anfrage und prüft die Antwort: Prüfwert des Ausstellers (bindet dessen

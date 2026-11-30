@@ -1777,10 +1777,24 @@ async fn eine_adresse_ausserhalb_der_netze_wird_nie_angefragt() {
         &format!("UPDATE instanz_kopplung SET gegenueber_adresse = '{alt}'"),
     )
     .await;
-    // ELW 1 ist unter seiner echten Adresse angekündigt, aber die liegt nicht in den eigenen Netzen.
+    // ELW 1 ist unter seiner echten Adresse und einer zählenden Gegenstelle angekündigt, beide
+    // nicht in den eigenen Netzen.
+    let verbindungen = Arc::new(Mutex::new(0usize));
+    let zaehler = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let zaehler_adresse = format!("https://{}", zaehler.local_addr().unwrap());
+    {
+        let verbindungen = verbindungen.clone();
+        tokio::spawn(async move {
+            while let Ok((_verbindung, _)) = zaehler.accept().await {
+                *verbindungen.lock().unwrap() += 1;
+            }
+        });
+    }
+    let mut eintrag = gefunden(&elw1, &elw1.adresse).await;
+    eintrag.adressen.push(zaehler_adresse);
     let suchen = attrappe_mit(
         &elw2,
-        vec![gefunden(&elw1, &elw1.adresse).await],
+        vec![eintrag],
         "10.0.0.0/8",
         std::time::Duration::ZERO,
     )
@@ -1788,6 +1802,11 @@ async fn eine_adresse_ausserhalb_der_netze_wird_nie_angefragt() {
     melden(&elw2).await;
     warte_bis("gesucht", || async { *suchen.lock().unwrap() == 1 }).await;
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert_eq!(
+        *verbindungen.lock().unwrap(),
+        0,
+        "keine Anfrage außerhalb der Netze"
+    );
     assert_eq!(adresse_von(&elw2).await, alt);
     assert!(!aktionen(&elw2)
         .await
