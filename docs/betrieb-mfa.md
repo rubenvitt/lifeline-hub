@@ -85,13 +85,13 @@ Benutzername/Passwort ein.
   Verschlüsselungsschicht) — anders als ein Passwort muss das Secret bei
   jeder Code-Prüfung wieder lesbar sein, es kann nicht wie ein Passwort
   gehasht werden.
-- **Innerhalb-des-Zeitfensters-Replay eines TOTP-Codes** (~90 s, durch die
-  Toleranz des Prüf-Algorithmus) wird nicht zusätzlich verhindert — ein
-  einmal beobachteter gültiger Code könnte innerhalb dieses kurzen Fensters
-  ein zweites Mal funktionieren.
+Das ist bewusst akzeptiert und konsistent mit dem Vertrauensmodell der
+Anwendung (Betrieb im geschützten Einsatz-LAN, kein Internet-exponierter
+Login). App-seitige Verschlüsselung des Secrets at-rest ist als Folgearbeit
+vorgemerkt (LFH-277).
 
-Beide Punkte sind bewusst akzeptiert und konsistent mit dem
-Vertrauensmodell der Anwendung (Betrieb im geschützten Einsatz-LAN, kein
-Internet-exponierter Login). App-seitige Verschlüsselung des Secrets
-at-rest sowie ein Replay-Schutz über Zeitschritt-Tracking sind als
-Folgearbeit vorgemerkt (LFH-277).
+**Kein Replay eines TOTP-Codes** (seit LFH-791): Der Server merkt sich je
+Konto den zuletzt angenommenen Zeitschritt und nimmt nur spätere an
+(`totp::schutz::schritt_annehmen`, RFC 6238 §5.2). Ein mitgelesener Code gilt
+damit genau einmal, auch innerhalb der Toleranz von ±1 Zeitschritt und bei
+zwei gleichzeitigen Anfragen.

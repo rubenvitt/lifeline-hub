@@ -94,8 +94,10 @@ Am Gerät, das gekoppelt wird:
 
 ### Erste Anmeldung und vergessenes Passwort
 
-Wer sich zum ersten Mal über SSO anmeldet, bekommt ein Konto mit den geringsten Rechten; weitere
-Rechte vergibt die Administration.
+Wer sich zum ersten Mal über SSO anmeldet, bekommt ein Konto mit den geringsten Rechten, das
+erst die Administration freischaltet. Bis dahin endet die Anmeldung mit dem Hinweis „Dein Konto
+ist angelegt und wartet auf Freischaltung durch einen Admin.“; danach geht sie wie gewohnt.
+Weitere Rechte vergibt die Administration.
 
 Ein Konto, das die Administration anlegt, startet mit dem Passwort aus der Anlage. Es gilt nur für
 die erste Anmeldung: Danach legt die Person ein eigenes fest.

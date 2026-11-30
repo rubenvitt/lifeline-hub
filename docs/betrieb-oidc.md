@@ -49,20 +49,37 @@ Button auf der Login-Seite erscheint also nur, wenn der Login-Flow auch
 tatsächlich abgeschlossen werden kann — eine unvollständige Konfiguration
 fällt so beim Setup auf (Button fehlt), nicht erst beim Klick.
 
-## Verhalten: JIT-Provisionierung, least privilege
+## Verhalten: JIT-Provisionierung, Freischaltung, least privilege
 
 Der **erste** erfolgreiche SSO-Login über PocketID legt automatisch ein
-**neues, rechtearmes** Konto an (Just-in-Time-Provisionierung):
+**neues, rechtearmes und inaktives** Konto an (Just-in-Time-Provisionierung):
 
 - Matching ausschließlich über `(issuer, subject)` aus dem `id_token` — es gibt
   **kein** automatisches Verlinken an ein bestehendes lokales Konto, auch nicht
   bei identischem Benutzer-/Anzeigenamen. Kollidiert der abgeleitete
   Benutzername mit einem bereits vergebenen, wird er gesuffixt (`max-2`, `max-3`, …).
+- **Das Konto wartet auf Freischaltung** (LLH-2177): Es entsteht mit
+  `aktiv = 0` und bekommt keine Sitzung. Die Anmeldeseite zeigt „Dein Konto ist
+  angelegt und wartet auf Freischaltung durch einen Admin.“ Ein Admin schaltet
+  es unter **Benutzer** über den Menüpunkt **Freischalten** frei; das steht als
+  `benutzer_reaktiviert` in der Admin-Spur. Danach meldet sich die Person mit
+  demselben SSO-Konto an. Ein später deaktiviertes SSO-Konto sieht beim Anmelden
+  denselben Hinweis.
+- Jede Person mit einem Konto beim IdP kann so ein wartendes Konto anlegen,
+  aber ohne Freischaltung nichts lesen. Wer nur bestimmte Personen zulassen
+  will, schaltet nur diese frei; die übrigen bleiben inaktiv stehen.
 - Es gibt (in diesem Increment) **kein** Claims→Rollen-Mapping. Das neue Konto
   bekommt keine System- und keine Org-Rolle (`system_rolle = keiner`,
-  `org_rolle = keine`) — es kann sich zwar einloggen, sieht aber fachlich
-  nichts. **Ein Admin muss das Konto anschließend manuell hochstufen**
-  (Rolle setzen), bevor es nutzbar ist.
+  `org_rolle = keine`).
+- **Was ein freigeschaltetes Konto ohne Rolle liest:** die Stammdaten der
+  Organisation, die jedes angemeldete Konto liest, darunter die Personalliste
+  (Name, Personalnummer, Telefon, Bemerkung, Qualifikationen) und den
+  Fahrzeugbestand. Die Einsatzliste bleibt leer, bis das Konto in einem Einsatz
+  eine Rolle hat oder eine Org- bzw. System-Rolle bekommt. Freischalten heißt
+  also: diese Person darf die Stammdaten sehen.
+- **Bestand vor LLH-2177:** SSO-Konten, die vorher entstanden sind, sind aktiv
+  geblieben. Admins sollten die Benutzerliste einmal durchsehen und SSO-Konten,
+  die niemand freigegeben hat, deaktivieren.
 - SSO-Konten haben **kein lokales Passwort**: der Passworthash ist ein
   Sentinel-Wert, der bei jeder Passwort-Prüfung fehlschlägt — Login geht für
   diese Konten ausschließlich über PocketID.
@@ -82,11 +99,24 @@ Die Durchsetzung passiert **serverseitig**: `GET /api/auth/oidc/start` und
 ist, und lehnen andernfalls ab — ein deaktivierter Provider ist nicht nur im
 Frontend ausgeblendet, sondern am Endpunkt selbst gesperrt.
 
-`oidc` ist **nicht admin-tauglich**: der Aussperr-Guard, der das Deaktivieren
-des letzten Login-Wegs für aktive Admins verhindert, lässt `passwort` deshalb
-unabhängig vom OIDC-Zustand niemals aussperren — SSO-Konten sind in diesem
-Increment grundsätzlich least-privilege und können keine Admin-Session
-bereitstellen.
+Der Aussperr-Guard, der das Deaktivieren des letzten Login-Wegs für aktive
+Admins verhindert, lässt `passwort` unabhängig vom OIDC-Zustand niemals
+aussperren: über `oidc` allein soll der Admin-Bereich nicht erreichbar bleiben
+müssen.
+
+## SSO-Konten als Admin
+
+Seit LFH-286 kann ein Admin ein SSO-Konto zum Admin machen. Das bleibt so
+(Entscheidung 30.11.2026, LLH-2177). Ein SSO-Admin meldet sich **nur über den
+IdP** an: Der Hub verlangt von ihm weder TOTP noch einen Passkey. **Den zweiten
+Faktor muss deshalb der IdP erzwingen** (etwa Passkey-Pflicht in PocketID).
+Wer das nicht sicherstellen kann, macht keine SSO-Konten zu Admins und
+verwaltet mit einem lokalen Admin-Konto mit TOTP oder Passkey.
+
+Grenze des Aussperr-Schutzes: Er zählt aktive Admins nach Rolle, nicht nach
+Login-Weg. Ein reiner SSO-Admin zählt mit; ist der IdP nicht erreichbar oder
+`oidc` abgeschaltet, kommt er nicht hinein (LFH-287). Halte deshalb immer
+mindestens einen lokalen Admin.
 
 ## Manueller Smoke-Test
 
