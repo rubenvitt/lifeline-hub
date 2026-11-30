@@ -21,6 +21,9 @@ export const EREIGNIS_TEXT: Record<AnmeldeEreignis, string> = {
   passwort_geaendert: 'Passwort geändert',
   passwort_wechsel_abgewiesen: 'Passwortwechsel abgewiesen',
   sitzung_beendet: 'Sitzung beendet',
+  passkey_registriert: 'Passkey registriert',
+  passkey_entfernt: 'Passkey entfernt',
+  bestaetigung_abgewiesen: 'Bestätigung abgewiesen',
 };
 
 export const AKTION_TEXT: Record<AdminAktion, string> = {
@@ -94,6 +97,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   aufbewahrung_frist_geaendert: 'Aufbewahrungs-Dauer geändert',
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
+  passkeys_entfernt: 'Passkeys entfernt',
 };
 
 /**
