@@ -1,6 +1,6 @@
 # Kräfteübersicht verständlich: Einheitenliste, Abschnittssicht, Seitenblick
 
-Zunder: LLH-2241 (`c51heg4ubg6flxenndbol50b`) · Stand 30.11.2026 · Status: Entwurf, wartet auf Freigabe
+Zunder: LLH-2241 (`c51heg4ubg6flxenndbol50b`) · Stand 30.11.2026 · Status: freigegeben (Ruben, 30.11.2026)
 
 Befund mit Bildern und die drei Ausgangsentwürfe: `/mnt/project-files/LLH-2241/` (`befund.md`,
 `entwurf.md`, `ist/`), Canvas https://claude.ai/artifact/7GX8Hm53PusuBg2svUWJ1g.
@@ -193,7 +193,8 @@ Zwei PRs nacheinander im selben Branch-Strang:
   gelöscht werden; jede bisherige Zusicherung zu Sperre, Rückmeldung, Zulauf, Druck bleibt.
 - Kartenform der Liste am Handy aus `Datensicht form="karte"` oder eigene Karte wie in Sicht B.
 
-## Offene Punkte für Ruben
+## Entschieden bei der Freigabe
 
-- Darf „Personal nach Status“ entfallen (D2)? Vorschlag: ja.
-- Sicht Abschnitte als eigener PR nach der Liste (Schnitt)? Vorschlag: ja.
+- „Personal nach Status“ entfällt (D2).
+- Sicht Abschnitte kommt als eigener PR nach der Liste (Schnitt).
+- Beim Planen: Fahrzeugstatus im Seitenblick in PR 1 nur lesend; Statuswahl dort als Folgeaufgabe.
