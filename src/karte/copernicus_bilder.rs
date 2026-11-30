@@ -332,7 +332,8 @@ pub async fn fetch_copernicus_bilder(
         &key,
         COPERNICUS_TTL,
         tokio::time::Instant::now() + COPERNICUS_WARTE,
-        move || async move {
+        // Je Ausschnitt ein Schlüssel: zählt zur Grenze der Abrufe je Ausschnitt (LLH-2200).
+        quellen::mit_abruf_platz(s.bbox_abrufe.clone(), move || async move {
             let fetch = move |url: String| {
                 let c = client.clone();
                 async move { quellen::hole_json(&c, &url).await }
@@ -353,7 +354,7 @@ pub async fn fetch_copernicus_bilder(
                 cache::setze(&p, &k, &gebaut.antwort).await;
             }
             Some(gebaut.antwort)
-        },
+        }),
     )
     .await;
     match antwort {

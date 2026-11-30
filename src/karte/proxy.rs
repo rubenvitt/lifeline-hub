@@ -56,8 +56,8 @@ pub fn ist_absolute_http_url(s: &str) -> bool {
 pub const MAX_KACHEL_ZOOM: i64 = 24;
 
 /// Ob `z/x/y` eine existierende XYZ-Kachel bezeichnet: `0 <= z <= 24` und `0 <= x, y < 2^z`. Die
-/// Werte kommen roh aus dem Pfad einer anmeldefreien Route (LFH-930); alles andere ist keine
-/// Kachel und darf weder den Upstream noch den Kachel-Cache erreichen.
+/// Werte kommen roh aus dem Pfad (LFH-930; Sitzung oder Lagebild-Link genügen, LFH-1072); alles
+/// andere ist keine Kachel und darf weder den Upstream noch den Kachel-Cache erreichen.
 pub fn kachel_koordinate_gueltig(z: i64, x: i64, y: i64) -> bool {
     if !(0..=MAX_KACHEL_ZOOM).contains(&z) {
         return false;
@@ -517,8 +517,8 @@ pub fn proxy_client() -> &'static reqwest::Client {
 }
 
 /// Obergrenze gleichzeitiger Upstream-Abrufe aller Proxy-Routen zusammen (LFH-930). Die Routen
-/// sind anmeldefrei, und jeder hängende Abruf hielte bis zum 30-s-Timeout von [`proxy_client`]
-/// einen globalen Zulassungsplatz (`zulassung::MAX_GLEICHZEITIGE_REQUESTS`). Darüber wird sofort
+/// stehen auch jedem Lagebild-Link offen (LFH-1072), und jeder hängende Abruf hielte bis zum
+/// 30-s-Timeout von [`proxy_client`] einen globalen Zulassungsplatz (`zulassung::MAX_GLEICHZEITIGE_REQUESTS`). Darüber wird sofort
 /// abgewiesen ([`ProxyFehler::Ueberlast`] → 503), nicht gestaut: ein wartender Abruf hielte den
 /// globalen Platz genauso. Cache-Hits und Wartende auf einen gebündelten Abruf belegen keinen
 /// Platz (`tile_cache::hole_asset_cached`).

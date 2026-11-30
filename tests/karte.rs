@@ -43,6 +43,35 @@ fn app_mit(pool: sqlx::SqlitePool, karten_dir: std::path::PathBuf) -> axum::Rout
     })
 }
 
+/// Sitzung des Start-Admins direkt im Pool, als Cookie (LLH-2200): Kartenkonfiguration und
+/// Fachebenen verlangen Sitzung oder Lagebild-Link. Legt den Start-Admin an, falls er fehlt.
+async fn sitzung(pool: &sqlx::SqlitePool) -> String {
+    let admin: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM benutzer WHERE benutzername = 'admin'")
+            .fetch_optional(pool)
+            .await
+            .unwrap();
+    let admin = match admin {
+        Some(id) => id,
+        None => {
+            common::start_admin(pool).await;
+            sqlx::query_scalar("SELECT id FROM benutzer WHERE benutzername = 'admin'")
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        }
+    };
+    let token = lifeline_hub::auth::session::anlegen(
+        pool,
+        admin,
+        None,
+        lifeline_hub::auth::provider::Anmeldeweg::Passwort,
+    )
+    .await
+    .unwrap();
+    format!("{}={token}", lifeline_hub::auth::session::SESSION_COOKIE)
+}
+
 /// Bootstrappt eine Org + Admin und liefert (Router, Admin-Session-Cookie).
 async fn admin_app() -> (axum::Router, String) {
     katalog_ohne_netz();
@@ -183,6 +212,7 @@ async fn offline_tiles_raster_liefert_png_ohne_gzip_und_config_meldet_raster() {
     schreibe_fixture_mbtiles(&dir.path().join(dateiname), png).await;
     registriere_und_aktiviere(&pool, dateiname, "png").await;
 
+    let cookie = sitzung(&pool).await;
     let app = app_mit(pool, dir.path().to_path_buf());
 
     // Raster-Kachel: image/png, KEIN gzip, Blob round-trippt.
@@ -206,6 +236,7 @@ async fn offline_tiles_raster_liefert_png_ohne_gzip_und_config_meldet_raster() {
     // /config meldet offline_format='raster'.
     let req = Request::builder()
         .uri("/api/map/config")
+        .header(header::COOKIE, &cookie)
         .body(Body::empty())
         .unwrap();
     let cfg = app.oneshot(req).await.unwrap();
@@ -267,9 +298,11 @@ async fn config_endpoint_meldet_verfuegbarkeit() {
     .await
     .unwrap();
 
+    let cookie = sitzung(&pool).await;
     let app = app_mit_pool(pool);
     let req = Request::builder()
         .uri("/api/map/config")
+        .header(header::COOKIE, &cookie)
         .body(Body::empty())
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
@@ -308,7 +341,8 @@ async fn config_endpoint_meldet_verfuegbarkeit() {
 /// Ohne eingebettetes/extrahiertes Asset liefert der Handler `204` (Datei fehlt), NICHT `400`.
 #[tokio::test]
 async fn welt_tiles_route_greift_und_ist_204_ohne_asset() {
-    let app = app_mit_pool(pool().await);
+    let pool = pool().await;
+    let app = app_mit_pool(pool);
     let req = Request::builder()
         .uri("/api/map/offline/world/tiles/2/1/1")
         .body(Body::empty())
@@ -324,9 +358,11 @@ async fn welt_tiles_route_greift_und_ist_204_ohne_asset() {
 #[tokio::test]
 async fn config_endpoint_blind_modus_ohne_konfiguration() {
     let pool = pool().await; // leere Registry → Karte startet blind
+    let cookie = sitzung(&pool).await;
     let app = app_mit_pool(pool);
     let req = Request::builder()
         .uri("/api/map/config")
+        .header(header::COOKIE, &cookie)
         .body(Body::empty())
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
@@ -352,9 +388,11 @@ fn app_mit_pool_und_karten_service(pool: sqlx::SqlitePool) -> axum::Router {
 #[tokio::test]
 async fn config_endpoint_meldet_karten_bau_verfuegbar_mit_service_konfiguration() {
     let pool = pool().await;
+    let cookie = sitzung(&pool).await;
     let app = app_mit_pool_und_karten_service(pool);
     let req = Request::builder()
         .uri("/api/map/config")
+        .header(header::COOKIE, &cookie)
         .body(Body::empty())
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
@@ -366,9 +404,11 @@ async fn config_endpoint_meldet_karten_bau_verfuegbar_mit_service_konfiguration(
 #[tokio::test]
 async fn config_endpoint_meldet_karten_bau_nicht_verfuegbar_ohne_service_konfiguration() {
     let pool = pool().await;
+    let cookie = sitzung(&pool).await;
     let app = app_mit_pool(pool); // Standard-Helfer: karten_service_url/-token beide None
     let req = Request::builder()
         .uri("/api/map/config")
+        .header(header::COOKIE, &cookie)
         .body(Body::empty())
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
@@ -435,8 +475,17 @@ async fn offline_tiles_lehnt_absoluten_pfad_in_db_ab() {
 
 #[tokio::test]
 async fn fachebenen_unbekannte_quelle_ist_400() {
-    let app = app_mit_pool(pool().await);
-    let res = anfrage(&app, "GET", "/api/map/overlays/gibtsnicht", None, None).await;
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/gibtsnicht",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 }
 
@@ -462,8 +511,19 @@ async fn fachebenen_autobahn_liefert_gecachte_antwort() {
     );
     lifeline_hub::karte::cache::setze(&cache, "autobahn", &gecacht).await;
 
-    let app = app_mit(pool().await, dir);
-    let res = anfrage(&app, "GET", "/api/map/overlays/autobahn", None, None).await;
+    let pool = pool().await;
+
+    let cookie = sitzung(&pool).await;
+
+    let app = app_mit(pool, dir);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/autobahn",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     let v: serde_json::Value =
         serde_json::from_slice(&to_bytes(res.into_body(), usize::MAX).await.unwrap()).unwrap();
@@ -481,12 +541,13 @@ async fn fachebenen_autobahn_liefert_gecachte_antwort() {
 
 /// GET mit `If-None-Match` — der Browser schickt ihn selbst, sobald er eine Antwort mit ETag
 /// im HTTP-Cache hält.
-async fn anfrage_bedingt(app: &axum::Router, uri: &str, etag: &str) -> Response {
+async fn anfrage_bedingt(app: &axum::Router, cookie: &str, uri: &str, etag: &str) -> Response {
     app.clone()
         .oneshot(
             Request::builder()
                 .method("GET")
                 .uri(uri)
+                .header(header::COOKIE, cookie)
                 .header(header::IF_NONE_MATCH, etag)
                 .body(Body::empty())
                 .unwrap(),
@@ -524,9 +585,18 @@ async fn fachebenen_zweiter_abruf_ohne_neuen_stand_ist_304_ohne_body() {
     let dir = lifeline_hub::db::test_karten_dir();
     let cache = lifeline_hub::cache_db::cache_pool(&dir).await.unwrap();
     assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn", &autobahn_stand("A1")).await);
-    let app = app_mit(pool().await, dir);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, dir);
 
-    let erst = anfrage(&app, "GET", "/api/map/overlays/autobahn", None, None).await;
+    let erst = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/autobahn",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(erst.status(), StatusCode::OK);
     let etag = etag_aus(&erst);
     // Der Browser darf speichern, muss aber jedes Mal fragen — sonst sähe ein Poll den neuen
@@ -536,7 +606,7 @@ async fn fachebenen_zweiter_abruf_ohne_neuen_stand_ist_304_ohne_body() {
         "private, no-cache"
     );
 
-    let zweit = anfrage_bedingt(&app, "/api/map/overlays/autobahn", &etag).await;
+    let zweit = anfrage_bedingt(&app, &cookie, "/api/map/overlays/autobahn", &etag).await;
     assert_eq!(zweit.status(), StatusCode::NOT_MODIFIED);
     assert_eq!(etag_aus(&zweit), etag, "304 wiederholt den gültigen ETag");
     let rumpf = to_bytes(zweit.into_body(), usize::MAX).await.unwrap();
@@ -550,12 +620,23 @@ async fn fachebenen_neuer_stand_aendert_etag_und_liefert_200() {
     let dir = lifeline_hub::db::test_karten_dir();
     let cache = lifeline_hub::cache_db::cache_pool(&dir).await.unwrap();
     assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn", &autobahn_stand("A1")).await);
-    let app = app_mit(pool().await, dir);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, dir);
 
-    let alt = etag_aus(&anfrage(&app, "GET", "/api/map/overlays/autobahn", None, None).await);
+    let alt = etag_aus(
+        &anfrage(
+            &app,
+            "GET",
+            "/api/map/overlays/autobahn",
+            Some(&cookie),
+            None,
+        )
+        .await,
+    );
     assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn", &autobahn_stand("A3")).await);
 
-    let res = anfrage_bedingt(&app, "/api/map/overlays/autobahn", &alt).await;
+    let res = anfrage_bedingt(&app, &cookie, "/api/map/overlays/autobahn", &alt).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_ne!(etag_aus(&res), alt, "neuer Stand, neuer ETag");
     let v = json(res).await;
@@ -570,10 +651,27 @@ async fn fachebenen_304_auch_bei_schwachem_etag_des_vorschaltservers() {
     let dir = lifeline_hub::db::test_karten_dir();
     let cache = lifeline_hub::cache_db::cache_pool(&dir).await.unwrap();
     assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn", &autobahn_stand("A1")).await);
-    let app = app_mit(pool().await, dir);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, dir);
 
-    let etag = etag_aus(&anfrage(&app, "GET", "/api/map/overlays/autobahn", None, None).await);
-    let res = anfrage_bedingt(&app, "/api/map/overlays/autobahn", &format!("W/{etag}")).await;
+    let etag = etag_aus(
+        &anfrage(
+            &app,
+            "GET",
+            "/api/map/overlays/autobahn",
+            Some(&cookie),
+            None,
+        )
+        .await,
+    );
+    let res = anfrage_bedingt(
+        &app,
+        &cookie,
+        "/api/map/overlays/autobahn",
+        &format!("W/{etag}"),
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::NOT_MODIFIED);
 }
 
@@ -582,31 +680,35 @@ async fn fachebenen_304_auch_bei_schwachem_etag_des_vorschaltservers() {
 /// Quelle versehentlich in den bbox-Zweig geriete.
 #[tokio::test]
 async fn fachebenen_kritis_ohne_bbox_ist_400() {
-    let app = app_mit_pool(pool().await);
-    let res = anfrage(&app, "GET", "/api/map/overlays/kritis", None, None).await;
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
+    let res = anfrage(&app, "GET", "/api/map/overlays/kritis", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 }
 
 /// KRITIS (LFH-83) antwortet aus dem Extrakt-Bestand in der Cache-DB. Router und Cache-Pool
 /// teilen sich ein Karten-Verzeichnis, damit der Test den Bestand vorher setzen kann.
-async fn kritis_app() -> (axum::Router, sqlx::SqlitePool) {
+async fn kritis_app() -> (axum::Router, sqlx::SqlitePool, String) {
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
-    (app, cache)
+    (app, cache, cookie)
 }
 
 /// Ganz Deutschland war bis LFH-83 ein 400 („bbox zu groß") — jetzt eine Antwort.
 #[tokio::test]
 async fn fachebenen_kritis_deutschland_ist_kein_400() {
-    let (app, _) = kritis_app().await;
+    let (app, _, cookie) = kritis_app().await;
     let res = anfrage(
         &app,
         "GET",
         "/api/map/overlays/kritis?bbox=5.8,47.2,15.1,55.1",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -615,13 +717,13 @@ async fn fachebenen_kritis_deutschland_ist_kein_400() {
 
 #[tokio::test]
 async fn fachebenen_kritis_kaputte_bbox_ist_400() {
-    let (app, _) = kritis_app().await;
+    let (app, _, cookie) = kritis_app().await;
     for bbox in ["1,2,3", "7,50,6,51", "a,b,c,d", "0,-95,1,1"] {
         let res = anfrage(
             &app,
             "GET",
             &format!("/api/map/overlays/kritis?bbox={bbox}"),
-            None,
+            Some(&cookie),
             None,
         )
         .await;
@@ -633,12 +735,12 @@ async fn fachebenen_kritis_kaputte_bbox_ist_400() {
 /// und zwar ohne Netzzugriff: früher hätte derselbe Aufruf Overpass gefragt.
 #[tokio::test]
 async fn fachebenen_kritis_ohne_bestand_offline() {
-    let (app, _) = kritis_app().await;
+    let (app, _, cookie) = kritis_app().await;
     let res = anfrage(
         &app,
         "GET",
         "/api/map/overlays/kritis?bbox=6.9,50.9,7.0,51.0",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -653,7 +755,7 @@ async fn fachebenen_kritis_ohne_bestand_offline() {
 #[tokio::test]
 async fn fachebenen_kritis_aus_dem_bestand() {
     use lifeline_hub::karte::kritis::{bestand, extrakt::KritisObjekt};
-    let (app, cache) = kritis_app().await;
+    let (app, cache, cookie) = kritis_app().await;
     let objekt = KritisObjekt {
         osm_typ: "node",
         osm_id: 1,
@@ -678,7 +780,7 @@ async fn fachebenen_kritis_aus_dem_bestand() {
         &app,
         "GET",
         "/api/map/overlays/kritis?bbox=6.9,50.9,7.0,51.0",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -719,8 +821,19 @@ async fn fachebenen_gecachter_stand_nennt_seinen_abrufzeitpunkt() {
     };
     lifeline_hub::karte::cache::setze(&cache, "autobahn", &gecacht).await;
 
-    let app = app_mit(pool().await, dir);
-    let res = anfrage(&app, "GET", "/api/map/overlays/autobahn", None, None).await;
+    let pool = pool().await;
+
+    let cookie = sitzung(&pool).await;
+
+    let app = app_mit(pool, dir);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/autobahn",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     let v = json(res).await;
     assert_eq!(v["status"], "ok");
@@ -738,7 +851,9 @@ async fn fachebenen_gecachter_stand_nennt_seinen_abrufzeitpunkt() {
 async fn fachebenen_hochwasser_wird_bedient() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -757,7 +872,14 @@ async fn fachebenen_hochwasser_wird_bedient() {
     );
     lifeline_hub::karte::cache::setze(&cache_pool, "hochwasser", &gesetzt).await;
 
-    let res = anfrage(&app, "GET", "/api/map/overlays/hochwasser", None, None).await;
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/hochwasser",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     let v = json(res).await;
     assert_eq!(v["quelle"], "hochwasser");
@@ -772,7 +894,9 @@ async fn fachebenen_hochwasser_wird_bedient() {
 async fn fachebenen_luftqualitaet_wird_bedient() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -792,7 +916,14 @@ async fn fachebenen_luftqualitaet_wird_bedient() {
     lifeline_hub::karte::cache::setze(&cache_pool, "luftqualitaet", &gesetzt).await;
 
     // Ohne `bbox` — die Ebene ist nicht bbox-abhängig, anders als kritis (Gegenprobe oben).
-    let res = anfrage(&app, "GET", "/api/map/overlays/luftqualitaet", None, None).await;
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/luftqualitaet",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     let v = json(res).await;
     assert_eq!(v["quelle"], "luftqualitaet");
@@ -810,7 +941,9 @@ async fn fachebenen_luftqualitaet_wird_bedient() {
 async fn fachebenen_odl_wird_bedient() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -833,7 +966,7 @@ async fn fachebenen_odl_wird_bedient() {
     let leer = lifeline_hub::karte::odl_grundpegel::GrundpegelKarte::new();
     lifeline_hub::karte::cache::setze_wert(&cache_pool, "odl:grundpegel", &leer).await;
 
-    let res = anfrage(&app, "GET", "/api/map/overlays/odl", None, None).await;
+    let res = anfrage(&app, "GET", "/api/map/overlays/odl", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::OK);
     let v = json(res).await;
     assert_eq!(v["quelle"], "odl");
@@ -854,7 +987,9 @@ async fn fachebenen_odl_bewertet_gegen_den_grundpegel() {
     use lifeline_hub::karte::odl_grundpegel::{Grundpegel, GrundpegelKarte};
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -884,7 +1019,7 @@ async fn fachebenen_odl_bewertet_gegen_den_grundpegel() {
     )]);
     lifeline_hub::karte::cache::setze_wert(&cache_pool, "odl:grundpegel", &karte).await;
 
-    let res = anfrage(&app, "GET", "/api/map/overlays/odl", None, None).await;
+    let res = anfrage(&app, "GET", "/api/map/overlays/odl", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::OK);
     let v = json(res).await;
     let mit = &v["features"]["features"][0]["properties"];
@@ -902,8 +1037,17 @@ async fn fachebenen_odl_bewertet_gegen_den_grundpegel() {
 /// Energie (LFH-81) ist wie KRITIS bbox-pflichtig: ohne bbox 400 mit `{error}`-Rumpf.
 #[tokio::test]
 async fn fachebenen_energie_ohne_bbox_ist_400() {
-    let app = app_mit_pool(pool().await);
-    let res = anfrage(&app, "GET", "/api/map/overlays/energie", None, None).await;
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/energie",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     // Der Grund muss die bbox sein — ein 400 „Unbekannte Quelle" sähe sonst genauso aus.
     let fehler = json(res).await["error"].as_str().unwrap().to_string();
@@ -912,10 +1056,12 @@ async fn fachebenen_energie_ohne_bbox_ist_400() {
 
 #[tokio::test]
 async fn fachebenen_energie_kaputte_bbox_ist_400() {
-    let app = app_mit_pool(pool().await);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
     for bbox in ["1,2,3", "7.3,51.45,6.9,51.65", "a,b,c,d"] {
         let uri = format!("/api/map/overlays/energie?bbox={bbox}");
-        let res = anfrage(&app, "GET", &uri, None, None).await;
+        let res = anfrage(&app, "GET", &uri, Some(&cookie), None).await;
         assert_eq!(res.status(), StatusCode::BAD_REQUEST, "bbox {bbox}");
         let fehler = json(res).await["error"].as_str().unwrap().to_string();
         assert!(fehler.contains("bbox"), "{bbox}: {fehler}");
@@ -929,7 +1075,9 @@ async fn fachebenen_energie_kaputte_bbox_ist_400() {
 async fn fachebenen_energie_wird_aus_beiden_teilen_bedient() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -973,7 +1121,7 @@ async fn fachebenen_energie_wird_aus_beiden_teilen_bedient() {
         &app,
         "GET",
         "/api/map/overlays/energie?bbox=6.9,51.45,7.3,51.65",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -1605,7 +1753,8 @@ async fn offline_katalog_zeigt_nur_lieferbare() {
 
 #[tokio::test]
 async fn offline_katalog_ohne_session_ist_401() {
-    let app = app_mit_pool(pool().await);
+    let pool = pool().await;
+    let app = app_mit_pool(pool);
     let res = anfrage(&app, "GET", "/api/map/offline-maps/catalog", None, None).await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
@@ -1745,7 +1894,8 @@ async fn offline_liste_kein_update_bei_aktueller_katalog_quelle() {
 
 #[tokio::test]
 async fn online_quellen_ohne_session_ist_401() {
-    let app = app_mit_pool(pool().await);
+    let pool = pool().await;
+    let app = app_mit_pool(pool);
     let res = anfrage(&app, "GET", "/api/map/online-sources", None, None).await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
@@ -1891,8 +2041,9 @@ async fn config_proxy_quelle_gibt_relative_url_und_verbirgt_key() {
         .bind("OFM").bind("https://tiles.example/liberty").bind("vektor").bind("© OSM").bind(2).bind(1).bind(0)
         .execute(&pool).await.unwrap();
 
+    let cookie = sitzung(&pool).await;
     let app = app_mit_pool(pool);
-    let res = anfrage(&app, "GET", "/api/map/config", None, None).await;
+    let res = anfrage(&app, "GET", "/api/map/config", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::OK);
     let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
     let roh = String::from_utf8(bytes.to_vec()).unwrap();
@@ -1991,6 +2142,42 @@ async fn proxy_app(pool: sqlx::SqlitePool) -> (axum::Router, String) {
     let app = app_mit_pool(pool);
     let cookie = login_cookie(&app, "admin", "startpw12").await;
     (app, cookie)
+}
+
+/// LLH-2200 (VERW-01, AUSG-04): Ohne Sitzung und ohne Lagebild-Link sind Fachebenen,
+/// Copernicus-Bilderliste und Kartenkonfiguration 401, bevor Cache oder Quelle gefragt werden. Der
+/// vorgelegte Cache-Eintrag zeigt das: erreichte die Anfrage den Handler, käme er als 200 zurück.
+#[tokio::test]
+async fn fachebenen_und_config_ohne_sitzung_sind_401() {
+    let dir = lifeline_hub::db::test_karten_dir();
+    let cache = lifeline_hub::cache_db::cache_pool(&dir).await.unwrap();
+    assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn", &autobahn_stand("A1")).await);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, dir);
+    for uri in [
+        "/api/map/overlays/energie?bbox=6.9,51.45,7.3,51.65",
+        "/api/map/overlays/copernicus?bbox=9.1,48.7,9.4,48.9",
+        "/api/map/overlays/copernicus/images?bbox=12.5,48.8,12.8,49.0",
+        "/api/map/overlays/autobahn",
+        "/api/map/overlays/gibtsnicht",
+        "/api/map/config",
+    ] {
+        let res = anfrage(&app, "GET", uri, None, None).await;
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{uri}");
+        let res = anfrage(&app, "GET", uri, Some("lifeline_sid=falsch"), None).await;
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{uri}");
+    }
+    // Gegenprobe: mit Sitzung kommt der Cache-Eintrag.
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/autobahn",
+        Some(&cookie),
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
 }
 
 /// LFH-1072: ohne Sitzung endet jede Proxy-Route mit 401, bevor Quelle, Slot oder Koordinate
@@ -2873,14 +3060,23 @@ async fn loeschen_verwirft_den_reader_der_karte() {
 /// Copernicus (LLH-1200) ist bbox-pflichtig wie Energie, mit derselben Spannengrenze von 3°.
 #[tokio::test]
 async fn fachebenen_copernicus_ohne_oder_mit_zu_grosser_bbox_ist_400() {
-    let app = app_mit_pool(pool().await);
-    let res = anfrage(&app, "GET", "/api/map/overlays/copernicus", None, None).await;
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/copernicus",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     let fehler = json(res).await["error"].as_str().unwrap().to_string();
     assert!(fehler.contains("bbox"), "{fehler}");
     for bbox in ["1,2,3", "9.4,48.7,9.1,48.9", "6.0,47.0,10.0,49.0"] {
         let uri = format!("/api/map/overlays/copernicus?bbox={bbox}");
-        let res = anfrage(&app, "GET", &uri, None, None).await;
+        let res = anfrage(&app, "GET", &uri, Some(&cookie), None).await;
         assert_eq!(res.status(), StatusCode::BAD_REQUEST, "bbox {bbox}");
         let fehler = json(res).await["error"].as_str().unwrap().to_string();
         assert!(fehler.contains("bbox"), "{bbox}: {fehler}");
@@ -2893,7 +3089,9 @@ async fn fachebenen_copernicus_ohne_oder_mit_zu_grosser_bbox_ist_400() {
 async fn fachebenen_copernicus_trennt_archiv_im_cache() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -2928,7 +3126,7 @@ async fn fachebenen_copernicus_trennt_archiv_im_cache() {
         &app,
         "GET",
         "/api/map/overlays/copernicus?bbox=9.1,48.7,9.4,48.9",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -2939,7 +3137,7 @@ async fn fachebenen_copernicus_trennt_archiv_im_cache() {
         &app,
         "GET",
         "/api/map/overlays/copernicus?bbox=9.1,48.7,9.4,48.9&archiv=1",
-        None,
+        Some(&cookie),
         None,
     )
     .await;
@@ -2955,12 +3153,14 @@ async fn fachebenen_copernicus_trennt_archiv_im_cache() {
 /// Bilderliste der Copernicus-Satellitenbilder (LLH-2021): bbox-pflichtig wie die Vektorebene.
 #[tokio::test]
 async fn copernicus_bilder_ohne_oder_mit_zu_grosser_bbox_ist_400() {
-    let app = app_mit_pool(pool().await);
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit_pool(pool);
     for uri in [
         "/api/map/overlays/copernicus/images".to_string(),
         "/api/map/overlays/copernicus/images?bbox=6.0,47.0,10.0,49.0".to_string(),
     ] {
-        let res = anfrage(&app, "GET", &uri, None, None).await;
+        let res = anfrage(&app, "GET", &uri, Some(&cookie), None).await;
         assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{uri}");
         let fehler = json(res).await["error"].as_str().unwrap().to_string();
         assert!(fehler.contains("bbox"), "{uri}: {fehler}");
@@ -2972,7 +3172,9 @@ async fn copernicus_bilder_ohne_oder_mit_zu_grosser_bbox_ist_400() {
 async fn copernicus_bilder_trennt_archiv_im_cache() {
     use lifeline_hub::karte::typen::FachebeneAntwort;
     let karten_dir = lifeline_hub::db::test_karten_dir();
-    let app = app_mit(pool().await, karten_dir.clone());
+    let pool = pool().await;
+    let cookie = sitzung(&pool).await;
+    let app = app_mit(pool, karten_dir.clone());
     let cache_pool = lifeline_hub::cache_db::cache_pool(&karten_dir)
         .await
         .unwrap();
@@ -3001,14 +3203,21 @@ async fn copernicus_bilder_trennt_archiv_im_cache() {
     )
     .await;
     let basis = "/api/map/overlays/copernicus/images?bbox=12.5,48.8,12.8,49.0";
-    let res = anfrage(&app, "GET", basis, None, None).await;
+    let res = anfrage(&app, "GET", basis, Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::OK);
     let a = json(res).await;
     assert_eq!(
         (a["quelle"].as_str(), a["status"].as_str()),
         (Some("copernicus_bilder"), Some("leer"))
     );
-    let res = anfrage(&app, "GET", &format!("{basis}&archiv=1"), None, None).await;
+    let res = anfrage(
+        &app,
+        "GET",
+        &format!("{basis}&archiv=1"),
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(json(res).await["status"], "ok");
 }
 
@@ -3090,14 +3299,16 @@ async fn nina_attrappe() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsi
 }
 
 /// Router mit eigenem Karten-Verzeichnis und einem `FachebenenState` nach Wahl.
-async fn nina_app(fachebenen: lifeline_hub::karte::FachebenenState) -> axum::Router {
+async fn nina_app(fachebenen: lifeline_hub::karte::FachebenenState) -> (axum::Router, String) {
     katalog_ohne_netz();
     let pool = pool().await;
-    build_router(AppState {
+    let cookie = sitzung(&pool).await;
+    let app = build_router(AppState {
         karten_dir: lifeline_hub::db::test_karten_dir(),
         fachebenen,
         ..common::test_state(&pool, &LiveHub::new())
-    })
+    });
+    (app, cookie)
 }
 
 /// Gegenprobe zu den Abschalt-Tests: eingeschaltet fragt die Ebene die Quelle wirklich ab,
@@ -3105,9 +3316,9 @@ async fn nina_app(fachebenen: lifeline_hub::karte::FachebenenState) -> axum::Rou
 #[tokio::test]
 async fn nina_eingeschaltet_fragt_die_quelle_ab() {
     let (basis, zaehler) = nina_attrappe().await;
-    let app =
+    let (app, cookie) =
         nina_app(lifeline_hub::karte::FachebenenState::neu().mit_nina_basis_url(&basis)).await;
-    let res = anfrage(&app, "GET", "/api/map/overlays/nina", None, None).await;
+    let res = anfrage(&app, "GET", "/api/map/overlays/nina", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert!(zaehler.load(std::sync::atomic::Ordering::SeqCst) >= 1);
 }
@@ -3117,13 +3328,13 @@ async fn nina_eingeschaltet_fragt_die_quelle_ab() {
 #[tokio::test]
 async fn abgeschaltete_nina_ist_404_ohne_abruf() {
     let (basis, zaehler) = nina_attrappe().await;
-    let app = nina_app(
+    let (app, cookie) = nina_app(
         lifeline_hub::karte::FachebenenState::neu()
             .mit_nina_basis_url(&basis)
             .mit_abgeschaltet(&["nina"]),
     )
     .await;
-    let res = anfrage(&app, "GET", "/api/map/overlays/nina", None, None).await;
+    let res = anfrage(&app, "GET", "/api/map/overlays/nina", Some(&cookie), None).await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(zaehler.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
@@ -3132,13 +3343,13 @@ async fn abgeschaltete_nina_ist_404_ohne_abruf() {
 #[tokio::test]
 async fn abgeschaltete_nina_ist_auch_bedingt_404() {
     let (basis, zaehler) = nina_attrappe().await;
-    let app = nina_app(
+    let (app, cookie) = nina_app(
         lifeline_hub::karte::FachebenenState::neu()
             .mit_nina_basis_url(&basis)
             .mit_abgeschaltet(&["nina"]),
     )
     .await;
-    let res = anfrage_bedingt(&app, "/api/map/overlays/nina", "\"x\"").await;
+    let res = anfrage_bedingt(&app, &cookie, "/api/map/overlays/nina", "\"x\"").await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(zaehler.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
@@ -3146,21 +3357,28 @@ async fn abgeschaltete_nina_ist_auch_bedingt_404() {
 /// Die Abschaltung betrifft nur die genannte Ebene; eine unbekannte Quelle bleibt 400.
 #[tokio::test]
 async fn abschaltung_laesst_unbekannte_quelle_bei_400() {
-    let app =
+    let (app, cookie) =
         nina_app(lifeline_hub::karte::FachebenenState::neu().mit_abgeschaltet(&["nina"])).await;
-    let res = anfrage(&app, "GET", "/api/map/overlays/gibtsnicht", None, None).await;
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/gibtsnicht",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 async fn config_meldet_abgeschaltete_fachebenen() {
-    let app =
+    let (app, cookie) =
         nina_app(lifeline_hub::karte::FachebenenState::neu().mit_abgeschaltet(&["nina"])).await;
-    let v = json(anfrage(&app, "GET", "/api/map/config", None, None).await).await;
+    let v = json(anfrage(&app, "GET", "/api/map/config", Some(&cookie), None).await).await;
     assert_eq!(v["fachebenen_abgeschaltet"], serde_json::json!(["nina"]));
 
-    let app = nina_app(lifeline_hub::karte::FachebenenState::neu()).await;
-    let v = json(anfrage(&app, "GET", "/api/map/config", None, None).await).await;
+    let (app, cookie) = nina_app(lifeline_hub::karte::FachebenenState::neu()).await;
+    let v = json(anfrage(&app, "GET", "/api/map/config", Some(&cookie), None).await).await;
     assert_eq!(v["fachebenen_abgeschaltet"], serde_json::json!([]));
 }
 
@@ -3184,8 +3402,19 @@ async fn fachebenen_autobahn_parken_liefert_gecachte_antwort() {
     );
     assert!(lifeline_hub::karte::cache::setze(&cache, "autobahn_parken", &gecacht).await);
 
-    let app = app_mit(pool().await, dir);
-    let res = anfrage(&app, "GET", "/api/map/overlays/autobahn_parken", None, None).await;
+    let pool = pool().await;
+
+    let cookie = sitzung(&pool).await;
+
+    let app = app_mit(pool, dir);
+    let res = anfrage(
+        &app,
+        "GET",
+        "/api/map/overlays/autobahn_parken",
+        Some(&cookie),
+        None,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     let v: serde_json::Value =
         serde_json::from_slice(&to_bytes(res.into_body(), usize::MAX).await.unwrap()).unwrap();

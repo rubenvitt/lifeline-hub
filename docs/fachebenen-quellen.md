@@ -5,6 +5,18 @@ Die Lagekarte holt externe Lagedaten über den Backend-Aggregator
 normalisiert sie zu einer GeoJSON-`FeatureCollection` und liefert einen einheitlichen
 Umschlag `{ quelle, status, attribution, stand, abgerufen, features }`.
 
+**Zugang und Grenzen (LLH-2200).** Die Route verlangt wie der Karten-Proxy (LFH-1072) eine
+Sitzung oder einen wirksamen Lagebild-Link (`KartenZugriff`), sonst **401**, bevor Cache oder
+Quelle gefragt werden; dasselbe gilt für `GET /api/map/overlays/copernicus/images` und
+`GET /api/map/config`. Abrufe je Ausschnitt (Energie-OSM, Copernicus, Copernicus-Bilderliste)
+laufen prozessweit höchstens zu **vier** gleichzeitig (`MAX_GLEICHZEITIGE_BBOX_ABRUFE` in
+`src/karte/mod.rs`); ist kein Platz frei, startet kein Abruf und die Ebene antwortet kalt sofort
+`offline`, warm mit dem alten Stand. Der Cache hält höchstens **1 000** Ausschnitt-Einträge mit
+zusammen **256 MiB** (`MAX_AUSSCHNITT_*` in `src/karte/cache.rs`), die ältesten fallen zuerst;
+feste Schlüssel zählen nicht mit. Der Client der Fachebenen (auch Pegel, Wetter und
+Katalog-Manifest) folgt **keiner Weiterleitung**: ein 30x gilt wie jeder andere Fehlschlag.
+Eine neue Quelle, die umleitet, wird mit ihrer Ziel-URL eingetragen.
+
 **`stand` und `abgerufen` sind zwei Aussagen (LFH-591).** `stand` ist der Datenstand der
 **Quelle**, wo sie einen liefert: KRITIS das Extrakt-Datum, Energie den MaStR-Abzug,
 Luftqualität den jüngsten Messzeitpunkt. `abgerufen` ist der Zeitpunkt (RFC 3339, UTC), zu dem

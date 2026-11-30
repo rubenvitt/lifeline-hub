@@ -1327,6 +1327,8 @@ export const globalKeys = {
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
+  /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
+  lagebildExternKarteConfig: () => [GLOBAL_KEYS.lagebildExtern, 'karte-config'] as const,
   instanzkopplung: () => [GLOBAL_KEYS.instanzkopplung] as const,
   stammdatenHerkunft: () => [GLOBAL_KEYS.stammdatenHerkunft] as const,
   /** Offene Schnappschüsse des Stammdaten-Abrufs (LLH-1194), Hinweis über dem Personal. */

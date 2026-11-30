@@ -82,10 +82,16 @@ const REGION_MAXZOOM: u32 = 14;
 const WELT_MAXZOOM: u32 = 6;
 
 /// GET /api/map/config — Basemap-Verfügbarkeit fürs Frontend, frisch aus der DB-Registry.
-pub async fn config(State(state): State<AppState>) -> Result<Json<KarteConfigAntwort>, AppError> {
+pub async fn config(
+    // LLH-2200: nur mit Sitzung oder Lagebild-Link, wie der Karten-Proxy (LFH-1072). Die Antwort
+    // nennt die URL direkter Quellen samt eingetragenem Anbieter-Schlüssel; die Seite `/extern`
+    // fragt mit dem Schlüssel ihres Links.
+    _zugriff: KartenZugriff,
+    State(state): State<AppState>,
+) -> Result<Json<KarteConfigAntwort>, AppError> {
     // Proxied Quellen (proxy=1) bekommen relative /api/map/proxy/...-URLs; die Upstream-`url`
-    // (inkl. Key) verlässt den Server NIE über diesen öffentlichen Endpunkt. Direkte Quellen
-    // (proxy=0) werden unverändert ausgeliefert (Browser lädt sie selbst).
+    // (inkl. Key) verlässt den Server NIE über diesen Endpunkt. Direkte Quellen (proxy=0) werden
+    // unverändert ausgeliefert (Browser lädt sie selbst).
     let online_styles: Vec<OnlineStyle> = repo::aktive_online_quellen_fuer_config(&state.pool)
         .await?
         .into_iter()
@@ -580,6 +586,10 @@ pub(crate) fn fachebene_antwort(
 /// GET /api/map/overlays/{quelle} — externe Lagedaten als GeoJSON-Umschlag, bedingt
 /// abrufbar über `ETag`/`If-None-Match` (LFH-594, s. [`fachebene_antwort`]).
 pub async fn fachebenen(
+    // LLH-2200: erstes Argument wie bei den Proxy-Routen, ohne Sitzung oder Lagebild-Link 401,
+    // bevor Cache oder Quelle gefragt werden: Fremde lösten sonst je Ausschnitt einen Abruf bei
+    // Overpass oder Copernicus aus.
+    _zugriff: KartenZugriff,
     State(state): State<AppState>,
     headers: HeaderMap,
     PfadParam(quelle): PfadParam<String>,
@@ -636,6 +646,8 @@ pub async fn fachebenen(
 /// GET /api/map/overlays/copernicus/images?bbox=…[&archiv=1] — Satellitenbilder der gezeigten
 /// Copernicus-Produkte (LLH-2021), im Umschlag der Fachebenen und bedingt abrufbar wie sie.
 pub async fn copernicus_bilder(
+    // LLH-2200: wie [`fachebenen`].
+    _zugriff: KartenZugriff,
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,

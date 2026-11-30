@@ -87,7 +87,18 @@ pub struct FachebenenState {
     /// `--nina false`). Die Route antwortet für sie 404, bevor ein Cache oder eine Quelle
     /// gefragt wird; `GET /api/map/config` meldet sie, damit die Lagekarte sie ausblendet.
     pub abgeschaltet: Arc<[&'static str]>,
+    /// Plätze für kalte Abrufe je Ausschnitt (bbox-Schlüssel: Energie-OSM, Copernicus,
+    /// Copernicus-Bilderliste), über alle Schlüssel zusammen (LLH-2200). Der Platz gehört der
+    /// abgelösten Task, gilt also auch nach dem Ende des Handlers. Ist keiner frei, startet kein
+    /// Abruf (`quellen::liefere_geloest`). Je `AppState`, damit Tests eine enge Grenze setzen.
+    pub bbox_abrufe: Arc<tokio::sync::Semaphore>,
 }
+
+/// Obergrenze gleichzeitiger Abrufe je Ausschnitt, nach dem Muster
+/// [`proxy::MAX_GLEICHZEITIGE_PROXY_ABRUFE`] (LLH-2200). Overpass gibt je Adresse ohnehin nur
+/// zwei Plätze, Copernicus fragt je Schlüssel mehrere Dateien; mehr Gleichzeitigkeit nützt keiner
+/// Führungsstelle, der Aufwärmtakt der Lagekarte holt die Ebene beim nächsten Poll.
+pub const MAX_GLEICHZEITIGE_BBOX_ABRUFE: usize = 4;
 
 /// Produktive Basis-URL der PEGELONLINE-REST-API v2.
 pub const PEGELONLINE_BASIS_URL: &str = "https://www.pegelonline.wsv.de/webservices/rest-api/v2";
@@ -105,6 +116,11 @@ impl FachebenenState {
             // Die 8 s gelten der ganzen Anfrage: ungepackt bräuchte ODL bei ~1 Mbit/s rund 7 s
             // (LFH-599). Ausdrücklich, obwohl Vorgabe — Proxy und Download schalten es ab.
             .gzip(true)
+            // Keinen Weiterleitungen folgen (LLH-2200, AUSG-03): sonst holte der Server ein Ziel,
+            // das eine Quelle per 30x nennt, auch http, Loopback oder LAN. Keine der festen
+            // Quellen leitet um (geprüft 30.11.2026); ein 30x gilt wie jeder Nicht-Erfolg. Der
+            // Client trägt auch Pegel, Wetter und das Katalog-Manifest.
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("reqwest-Client baubar");
         FachebenenState {
@@ -116,7 +132,14 @@ impl FachebenenState {
             wetter_fehlschlag: Arc::new(Mutex::new(HashMap::new())),
             nina_basis_url: Arc::from(NINA_BASIS_URL),
             abgeschaltet: Arc::from([]),
+            bbox_abrufe: Arc::new(tokio::sync::Semaphore::new(MAX_GLEICHZEITIGE_BBOX_ABRUFE)),
         }
+    }
+
+    /// Setzt die Grenze gleichzeitiger Abrufe je Ausschnitt (Tests).
+    pub fn mit_bbox_abruf_grenze(mut self, plaetze: usize) -> Self {
+        self.bbox_abrufe = Arc::new(tokio::sync::Semaphore::new(plaetze));
+        self
     }
 
     /// Lenkt die PEGELONLINE-Zeitreihenabrufe auf eine andere Basis-URL (Tests).
@@ -250,6 +273,46 @@ mod tests {
         assert!(
             angeboten.contains("gzip"),
             "Accept-Encoding bietet gzip an, war {angeboten:?}"
+        );
+    }
+
+    /// LLH-2200 (AUSG-03): Ein 30x einer Fachebenen-Quelle wird nicht verfolgt. Das Ziel bekommt
+    /// keine Anfrage, und der Abruf scheitert wie jeder andere Nicht-Erfolg. Derselbe Client holt
+    /// Pegel, Wetter und das Katalog-Manifest.
+    #[tokio::test]
+    async fn fachebenen_client_folgt_keiner_weiterleitung() {
+        use axum::{http::StatusCode, response::IntoResponse, routing::get, Router};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let ziel_erreicht = Arc::new(AtomicBool::new(false));
+        let z = ziel_erreicht.clone();
+        let app = Router::new()
+            .route(
+                "/quelle",
+                get(|| async {
+                    (StatusCode::FOUND, [("location", "/ziel")], "umgeleitet").into_response()
+                }),
+            )
+            .route(
+                "/ziel",
+                get(move || {
+                    z.store(true, Ordering::SeqCst);
+                    async { r#"{"type":"FeatureCollection","features":[]}"# }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let url = format!("http://{addr}/quelle");
+        let fe = FachebenenState::neu();
+        let antwort = fe.client.get(&url).send().await.unwrap();
+        assert_eq!(antwort.status(), reqwest::StatusCode::FOUND);
+        let fehler = quellen::hole_json(&fe.client, &url).await.unwrap_err();
+        assert!(fehler.contains("302"), "{fehler}");
+        assert!(
+            !ziel_erreicht.load(Ordering::SeqCst),
+            "das Ziel der Weiterleitung wurde abgerufen"
         );
     }
 

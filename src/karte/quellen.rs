@@ -1306,7 +1306,10 @@ pub async fn fetch_energie(
         &s.inflight,
         bbox,
         ENERGIE_WARTE,
-        move || erneuere_energie_osm(c1, p1, bbox, key),
+        // Nur der Ausschnitt zählt zur Grenze (LLH-2200); MaStR ist ein fester Schlüssel.
+        mit_abruf_platz(s.bbox_abrufe.clone(), move || {
+            erneuere_energie_osm(c1, p1, bbox, key)
+        }),
         move || {
             erneuere_energie_mastr(p2, MastrRiegel::prozess(), move || async move {
                 hole_mastr(&c2).await
@@ -1410,6 +1413,44 @@ where
         let _freigabe = freigabe;
         abruf.await
     }))
+}
+
+/// Eine Zeile je Minute, wenn die Grenze der Abrufe je Ausschnitt greift (LLH-2200): wer viele
+/// Ausschnitte auf einmal fragt, schriebe sonst je Anfrage eine Zeile.
+static BBOX_GRENZE_ERREICHT: crate::log_drossel::Sammelzeile =
+    crate::log_drossel::Sammelzeile::neu();
+
+/// Bindet einen Abruf je Ausschnitt an einen Platz aus `grenze` (LLH-2200,
+/// [`crate::karte::MAX_GLEICHZEITIGE_BBOX_ABRUFE`]). Den Platz belegt erst der Start des Abrufs
+/// (also nur, wenn [`loese_ab`] den Schlüssel bekommt), und er bleibt bis zu dessen Ende belegt,
+/// auch wenn die Anfrage längst geantwortet hat. Ist keiner frei, startet kein Abruf und das
+/// Ergebnis ist `None`: kalt antwortet die Ebene sofort `offline`, warm mit dem alten Stand.
+/// Darüber wird nicht gestaut: ein wartender Handler hielte seinen Platz der Zulassung genauso.
+pub(crate) fn mit_abruf_platz<Fut>(
+    grenze: Arc<tokio::sync::Semaphore>,
+    erneuere: impl FnOnce() -> Fut,
+) -> impl FnOnce() -> std::pin::Pin<Box<dyn Future<Output = Option<FachebeneAntwort>> + Send>>
+where
+    Fut: Future<Output = Option<FachebeneAntwort>> + Send + 'static,
+{
+    move || {
+        let Ok(platz) = grenze.try_acquire_owned() else {
+            if let Some(faellig) = BBOX_GRENZE_ERREICHT.zaehlen() {
+                tracing::warn!(
+                    anzahl = faellig.anzahl,
+                    seit_s = faellig.seit_s,
+                    "Fachebenen: Grenze gleichzeitiger Abrufe je Ausschnitt erreicht, Ebene \
+                     ohne neuen Abruf (Sammelzeile, höchstens eine je Minute)"
+                );
+            }
+            return Box::pin(async { None });
+        };
+        let abruf = erneuere();
+        Box::pin(async move {
+            let _platz = platz;
+            abruf.await
+        })
+    }
 }
 
 struct InflightFreigabe {
@@ -1916,6 +1957,97 @@ mod energie_tests {
             cache::frisch(&pool, ENERGIE_MASTR_KEY, 60).await.is_some(),
             "der Abruf hat seinen Stand nicht in den Cache gelegt"
         );
+    }
+
+    /// LLH-2200: Mehr kalte Ausschnitte als Plätze starten nicht mehr Abrufe als Plätze. Wer
+    /// keinen Platz bekommt, antwortet sofort `offline` und ruft nichts ab; ein Platz wird erst
+    /// mit dem Ende des Abrufs frei, nicht mit dem Ende der Anfrage.
+    #[tokio::test]
+    async fn kalte_ausschnitte_ueber_der_grenze_starten_keinen_abruf() {
+        let pool = crate::db::test_pool().await;
+        let infl = inflight();
+        let grenze = Arc::new(tokio::sync::Semaphore::new(2));
+        let abrufe = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tor = Arc::new(tokio::sync::Semaphore::new(0));
+        let abruf = || {
+            let (z, t) = (abrufe.clone(), tor.clone());
+            mit_abruf_platz(grenze.clone(), move || {
+                z.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                async move {
+                    let _ = t.acquire().await;
+                    Some(osm_teil())
+                }
+            })
+        };
+        let bboxen = [
+            "6.90,51.45,7.30,51.65",
+            "7.90,51.45,8.30,51.65",
+            "8.90,51.45,9.30,51.65",
+            "9.90,51.45,10.30,51.65",
+        ]
+        .map(|b| Bbox::parse(b).unwrap());
+        let antworten = tokio::time::timeout(HALT, async {
+            let mut alle = Vec::new();
+            for bbox in bboxen {
+                alle.push(
+                    energie_kern(&pool, &infl, bbox, FRIST, abruf(), || async { None }).await,
+                );
+            }
+            alle
+        })
+        .await
+        .expect("jede Antwort nach höchstens der Wartefrist");
+        assert_eq!(
+            abrufe.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "nur zwei Abrufe bei zwei Plätzen"
+        );
+        assert!(antworten
+            .iter()
+            .all(|a| a.status == FachebeneStatus::Offline));
+        assert_eq!(grenze.available_permits(), 0, "beide Abrufe laufen noch");
+        // Die Abrufe enden, die Plätze werden frei.
+        tor.add_permits(2);
+        tokio::time::timeout(HALT, async {
+            while grenze.available_permits() < 2 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("die Plätze werden mit dem Ende der Abrufe frei");
+    }
+
+    /// Ohne freien Platz bleibt auch der Hintergrund-Refresh aus; der alte Stand geht hinaus.
+    #[tokio::test]
+    async fn ohne_platz_liefert_ein_veralteter_ausschnitt_seinen_stand() {
+        let pool = crate::db::test_pool().await;
+        let bbox = Bbox::parse(BBOX).unwrap();
+        cache::setze(&pool, &bbox.cache_key_mit(ENERGIE_OSM_PRAEFIX), &osm_teil()).await;
+        sqlx::query("UPDATE fachebenen_cache SET gespeichert_at = gespeichert_at - 86400")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let grenze = Arc::new(tokio::sync::Semaphore::new(0));
+        let gestartet = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let g = gestartet.clone();
+        let a = energie_kern(
+            &pool,
+            &inflight(),
+            bbox,
+            FRIST,
+            mit_abruf_platz(grenze, move || {
+                g.store(true, std::sync::atomic::Ordering::SeqCst);
+                async { None }
+            }),
+            || async { None },
+        )
+        .await;
+        assert_ne!(
+            a.status,
+            FachebeneStatus::Offline,
+            "der alte Stand geht hinaus"
+        );
+        assert!(!gestartet.load(std::sync::atomic::Ordering::SeqCst));
     }
 
     /// Zwei gleichzeitige Anfragen bei kaltem Cache starten EINEN Abruf, nicht zwei.

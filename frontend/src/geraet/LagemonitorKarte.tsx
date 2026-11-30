@@ -4,7 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../pages/lagekarte/maplibreWorker';
 import { KarteNichtDarstellbar } from '../anzeige/Kartenausschnitt';
-import { ladeKarteConfig } from '../api/karte';
+import { ladeKarteConfig, type KarteServerConfig } from '../api/karte';
 import { globalKeys } from '../api/queryKeys';
 import type { LagemonitorAbschnitt, LagemonitorUhs, LagemonitorZone } from '../api/types';
 import { useRollen } from '../components/instrument';
@@ -101,6 +101,17 @@ function placeOnMap(map: maplibregl.Map, einsatzort: KartenMarke | null, marken:
   marken.forEach((m, i) => m.marker.setOffset([versatz[i].dx, versatz[i].dy]));
 }
 
+/** Abfrage der Kartenkonfiguration, die {@link LagemonitorKarte} stellt. */
+export interface KarteConfigAbfrage {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<KarteServerConfig>;
+}
+
+const CONFIG_MIT_SITZUNG: KarteConfigAbfrage = {
+  queryKey: globalKeys.karteConfig(),
+  queryFn: ladeKarteConfig,
+};
+
 /**
  * Karte des Lagemonitors (Spec `lagemonitor`, „Feste Kachelung ohne Bedienung“): Einsatzgebiet
  * mit Einsatzort, den UHS samt Belegung, den Gefahrenzonen und den Flächen der Einsatzabschnitte
@@ -123,6 +134,7 @@ export default function LagemonitorKarte({
   bedienbar = false,
   zonenBeschriften = true,
   anfrage = absolutiereProxyAnfrage,
+  configAbfrage = CONFIG_MIT_SITZUNG,
 }: {
   einsatzort: MonitorPunkt | null;
   uhs: readonly LagemonitorUhs[];
@@ -140,6 +152,11 @@ export default function LagemonitorKarte({
   zonenBeschriften?: boolean;
   /** `transformRequest` der Karte; die Vorgabe absolutiert die Proxy-Adressen. */
   anfrage?: (url: string) => maplibregl.RequestParameters;
+  /**
+   * Woher die Kartenkonfiguration kommt. Vorgabe ist die Sitzung; die Seite `/extern` holt sie
+   * mit dem Schlüssel ihres Links unter eigenem Key (LLH-2200).
+   */
+  configAbfrage?: KarteConfigAbfrage;
 }) {
   const { rollen, dunkel, token } = useRollen();
   const container = useRef<HTMLDivElement>(null);
@@ -147,7 +164,10 @@ export default function LagemonitorKarte({
   const marker = useRef<maplibregl.Marker[]>([]);
   // Ein Gerät ohne Kartengrafik bekommt sie nicht nachträglich: der Zustand bleibt.
   const [darstellbar, setDarstellbar] = useState(true);
-  const configQuery = useQuery({ queryKey: globalKeys.karteConfig(), queryFn: ladeKarteConfig });
+  const configQuery = useQuery({
+    queryKey: configAbfrage.queryKey,
+    queryFn: configAbfrage.queryFn,
+  });
   const config = configQuery.data;
 
   const verortet = uhs.filter((u) => u.lat != null && u.lon != null);
