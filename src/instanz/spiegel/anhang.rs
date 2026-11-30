@@ -221,9 +221,10 @@ pub async fn offene_abrufe(
         Option<String>,
         i64,
         bool,
+        String,
     )> = sqlx::query_as(
         "SELECT e.kennung, a.art, a.fremder_schluessel, a.sha256, a.empfangen, \
-         a.angefordert_at, a.groesse, e.spiegel = 1 \
+         a.angefordert_at, a.groesse, e.spiegel = 1, a.lokaler_schluessel \
          FROM spiegel_anhang a JOIN einsatz e ON e.id = a.einsatz_id \
          WHERE a.fertig_at IS NULL AND a.groesse <= ? AND e.kennung IS NOT NULL AND ( \
            EXISTS (SELECT 1 FROM einsatz_spiegel s \
@@ -243,9 +244,22 @@ pub async fn offene_abrufe(
     let mut belegt = super::kontingent::load_bytes_belegt(conn, kopplung_id).await?;
     let mut vorab = 0;
     let mut abrufe = Vec::new();
-    for (kennung, art, schluessel, sha256, ab, angefordert, groesse, ist_spiegel) in zeilen {
+    for (kennung, art, schluessel, sha256, ab, angefordert, groesse, ist_spiegel, lokal) in zeilen {
         if ist_spiegel && ab == 0 {
             if belegt.saturating_add(groesse) > bytes_max {
+                // Eine Anforderung, die nicht mehr passt, verfällt: sonst hielte sie die Kopplung
+                // für immer im kurzen Takt (`takt::ist_aktiv`). Erneutes Anfordern antwortet
+                // `KONTINGENT`.
+                if angefordert.is_some() {
+                    sqlx::query(
+                        "UPDATE spiegel_anhang SET angefordert_at = NULL \
+                         WHERE art = ? AND lokaler_schluessel = ?",
+                    )
+                    .bind(&art)
+                    .bind(&lokal)
+                    .execute(&mut *conn)
+                    .await?;
+                }
                 continue;
             }
             belegt = belegt.saturating_add(groesse);
@@ -604,6 +618,15 @@ mod tests {
         let (pool, _) = fast_voll().await;
         let mut conn = pool.acquire().await.unwrap();
         assert!(offene_abrufe(&mut conn, 1, 100).await.unwrap().is_empty());
+        // Die Anforderung verfällt, sonst hielte sie die Kopplung für immer im kurzen Takt
+        // (`takt::ist_aktiv`); erneutes Anfordern antwortet `KONTINGENT`.
+        let angefordert: Option<String> = sqlx::query_scalar(
+            "SELECT angefordert_at FROM spiegel_anhang WHERE lokaler_schluessel = '2'",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(angefordert, None);
         let abrufe = offene_abrufe(&mut conn, 1, 110).await.unwrap();
         assert_eq!(abrufe.len(), 1);
         assert_eq!(abrufe[0].schluessel, "2");
