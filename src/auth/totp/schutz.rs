@@ -17,6 +17,14 @@
 //!
 //! Beides steht in `benutzer` (Migration `0144_totp_schutz.sql`), nicht im Prozess: die Sperre
 //! übersteht einen Neustart, und Testläufe mit eigener Datenbank stören sich nicht.
+//!
+//! **Einrichtung (LLH-2175):** Derselbe Zähler gilt in `enroll/finish`, solange TOTP noch nicht
+//! aktiv ist; dort wirkt er an keiner anderen Stelle, denn die Anmeldung fragt erst nach der
+//! Aktivierung nach dem Code. Erreicht er die Schwelle, verwirft `enroll/finish` das Secret, und
+//! nach [`EINRICHTUNG_FRIST_SEKUNDEN`] gilt es ohnehin nicht mehr. Ein neuer `enroll/start` mit
+//! richtigem Passwort räumt Zähler und Sperre. Sonst rät, wer eine fremde Sitzung hält, den Code
+//! einer begonnenen Einrichtung: drei gültige Codes je Zeitpunkt treffen im Mittel nach rund
+//! 330.000 Anfragen.
 
 use sqlx::SqlitePool;
 
@@ -27,6 +35,10 @@ pub const MAX_FEHLVERSUCHE: u32 = 5;
 
 /// Dauer der Sperre in Sekunden.
 pub const SPERRE_SEKUNDEN: i64 = 15 * 60;
+
+/// Frist einer begonnenen, noch nicht bestätigten Einrichtung in Sekunden (LLH-2175): so lange
+/// nimmt `enroll/finish` das Secret an, gemessen ab `benutzer.totp_einrichtung_seit`.
+pub const EINRICHTUNG_FRIST_SEKUNDEN: i64 = 15 * 60;
 
 /// Beginnt einen Versuch am zweiten Faktor: `false` heißt gesperrt (429), die Codeprüfung
 /// unterbleibt. Sonst zählt der Versuch **vorab** als Fehlversuch, und [`erfolg`] nimmt ihn

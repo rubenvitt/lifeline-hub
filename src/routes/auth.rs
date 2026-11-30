@@ -1825,10 +1825,17 @@ const TOTP_BEREITS_AKTIV: &str =
 /// Session auf einem Konto OHNE TOTP ihren eigenen Authenticator ein: der Eigentümer wäre bis zum
 /// Admin-Reset ausgesperrt, und die Recovery-Codes lägen beim Angreifer. Geprüft wird wie beim
 /// Passwortwechsel ([`pruefe_eigenes_passwort`]), erst danach entsteht ein Secret; `enroll/finish`
-/// braucht dieses Secret und prüft deshalb nicht noch einmal. Statuscodes wie dort: Provider aus
+/// braucht dieses Secret und prüft deshalb nicht noch einmal das Passwort, begrenzt aber Frist und
+/// Versuche (LLH-2175). Statuscodes wie dort: Provider aus
 /// 403, leer 400, gesperrte Quelle 429, falsch 422 (nicht 401, die Sitzung ist gültig). Ein
 /// SSO-only-Konto kann kein Passwort nennen und landet bei 422; TOTP schützt ohnehin nur den
 /// Passwort-Login.
+///
+/// **Frist und Audit (LLH-2175):** Der Start setzt `totp_einrichtung_seit` und räumt Zähler und
+/// Sperre aus `totp::schutz`; `enroll/finish` nimmt das Secret nur in der Frist und für wenige
+/// Versuche an. Ein falsches Passwort schreibt `zweitfaktor_einrichtung_abgewiesen` in
+/// `auth_audit` (Anmeldeweg `passwort`); 400, 403 und 429 haben kein Passwort geprüft und schreiben
+/// nichts, wie beim Passwortwechsel.
 pub async fn totp_enroll_start(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
@@ -1850,6 +1857,17 @@ pub async fn totp_enroll_start(
                 peer_ip = ?peer_ip,
                 "TOTP-Einrichtung abgewiesen: Passwort falsch"
             );
+            crate::auth::audit::schreibe(
+                &state.pool,
+                crate::auth::audit::AuditEintrag {
+                    ereignis: crate::auth::audit::Ereignis::ZweitfaktorEinrichtungAbgewiesen,
+                    benutzername: Some(&benutzer.benutzername),
+                    benutzer_id: Some(benutzer.id),
+                    peer_ip: peer_ip.map(|ip| ip.to_string()),
+                    provider: crate::auth::provider::ID_PASSWORT,
+                },
+            )
+            .await;
             return Err(AppError::UnprocessableEntity(
                 "Das Passwort stimmt nicht.".to_string(),
             ));
@@ -1859,12 +1877,17 @@ pub async fn totp_enroll_start(
 
     let secret = crate::auth::totp::neues_secret();
 
-    // Ein neues Secret beginnt ohne verbrauchten Zeitschritt (LFH-791).
+    // Ein neues Secret beginnt ohne verbrauchten Zeitschritt (LFH-791), mit frischer Frist und
+    // leerem Zähler (LLH-2175): wer das Passwort genannt hat, wartet nicht auf eine Sperre aus
+    // verworfenen Versuchen. Nur bei `totp_aktiviert = 0`; bei aktivem TOTP gehören Zähler und
+    // Sperre der Anmeldung.
     let geschrieben = sqlx::query(
-        "UPDATE benutzer SET totp_secret = ?, totp_letzter_schritt = NULL \
+        "UPDATE benutzer SET totp_secret = ?, totp_letzter_schritt = NULL, \
+                totp_einrichtung_seit = ?, totp_fehlversuche = 0, totp_gesperrt_bis = NULL \
          WHERE id = ? AND totp_aktiviert = 0",
     )
     .bind(&secret)
+    .bind(crate::zeit::jetzt())
     .bind(benutzer.id)
     .execute(&state.pool)
     .await?
