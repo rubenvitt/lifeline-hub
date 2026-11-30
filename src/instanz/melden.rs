@@ -2116,11 +2116,13 @@ mod tests {
             },
             super::super::InstanzKopplungRichtung::MeldetSich,
             Some("https://hub.example.org"),
+            None,
             InstanzKopplungZustand::Aktiv,
             "2026-11-13 12:00:00",
         )
         .await
-        .unwrap();
+        .unwrap()
+        .id;
         let ko =
             repo::create_org_zuordnung(&mut conn, k, 1, "hub-kennung/1", "Hub-Org", Some(1), true)
                 .await

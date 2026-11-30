@@ -434,10 +434,12 @@ async fn check_koppeln(
             },
             InstanzKopplungRichtung::WirdGemeldet,
             None,
+            None,
             InstanzKopplungZustand::Angebahnt,
             &jetzt,
         )
-        .await?;
+        .await?
+        .id;
         let ko = repo::create_org_zuordnung(
             conn,
             kopplung_id,
@@ -569,8 +571,8 @@ pub async fn einloesen(
     }
 
     let jetzt = crate::zeit::jetzt();
-    let (kopplung_id, abgelehnt) = crate::write_retry!(&state.pool, |conn| {
-        let kopplung_id = repo::create_or_renew_kopplung(
+    let (kopplung_id, adresse_vorher, abgelehnt) = crate::write_retry!(&state.pool, |conn| {
+        let erneuert = repo::create_or_renew_kopplung(
             conn,
             &Gegenueber {
                 kennung: &antwort.kennung,
@@ -582,10 +584,12 @@ pub async fn einloesen(
             },
             InstanzKopplungRichtung::MeldetSich,
             Some(&adresse),
+            Some(admin.org_id),
             InstanzKopplungZustand::Aktiv,
             &jetzt,
         )
         .await?;
+        let kopplung_id = erneuert.id;
         repo::save_tls_zertifikat(conn, kopplung_id, pin.as_deref()).await?;
         let org_zeile = repo::create_org_zuordnung(
             conn,
@@ -606,7 +610,7 @@ pub async fn einloesen(
         let abgelehnt =
             unterschrift::accept_lieferungen(conn, &ziel, &antwort.unterschrift, true, &jetzt)
                 .await?;
-        Ok((kopplung_id, abgelehnt))
+        Ok((kopplung_id, erneuert.adresse_vorher, abgelehnt))
     })?;
     if !abgelehnt.is_empty() {
         tracing::warn!(
@@ -629,12 +633,57 @@ pub async fn einloesen(
         },
     )
     .await;
+    if adresse_vorher.is_some_and(|v| v != adresse) {
+        spur_adresse_geaendert(&state.pool, &kopplung, &admin, peer_ip).await?;
+    }
     // Die erste Meldung macht die Kopplung beim Aussteller aktiv.
     melden::melden_einmal(&state.pool, &kopplung).await?;
     Ok((
         StatusCode::CREATED,
         Json(repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?),
     ))
+}
+
+/// Eine neue Adresse nach dem Erneuern in die Spur jeder aktiven Org der Kopplung (LLH-2181):
+/// die eigene mit dem Admin, andere ohne Akteur.
+async fn spur_adresse_geaendert(
+    pool: &sqlx::SqlitePool,
+    kopplung: &repo::KopplungZeile,
+    admin: &crate::auth::Benutzer,
+    peer_ip: Option<std::net::IpAddr>,
+) -> Result<(), AppError> {
+    let orgs = {
+        let mut conn = pool.acquire().await?;
+        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
+    };
+    for o in orgs {
+        let angaben = melden::build_angaben_gegenstelle(kopplung, &o.fremde_org_name);
+        if o.org_id == admin.org_id {
+            admin_audit::schreibe(
+                pool,
+                AdminEintrag {
+                    aktion: AdminAktion::InstanzAdresseGeaendert,
+                    akteur: admin,
+                    ziel: Ziel::Instanz(&kopplung.gegenueber_name),
+                    angaben: Some(angaben),
+                    peer_ip,
+                },
+            )
+            .await;
+        } else {
+            admin_audit::schreibe_ohne_akteur(
+                pool,
+                AdminAktion::InstanzAdresseGeaendert,
+                o.org_id,
+                &kopplung.gegenueber_name,
+                Ziel::Instanz(&kopplung.gegenueber_name),
+                Some(angaben),
+                None,
+            )
+            .await;
+        }
+    }
+    Ok(())
 }
 
 /// Schickt die Einlöse-Anfrage und prüft die Antwort: Prüfwert des Ausstellers (bindet dessen
