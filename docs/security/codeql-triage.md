@@ -101,8 +101,9 @@ werden zu echten Funden.
 ### #9 · `rust/request-forgery` (critical) · `src/geocoding/mod.rs:116`
 
 **Der konfigurierbare Geocoder ist das Feature, nicht der Fehler.** Die Basis-URL kommt aus
-`organisation_einstellungen.geocoder_url`, gesetzt über `PUT /api/org/einstellungen` und dort
-gegen `ist_gueltige_geocoder_url` geprüft (nur `http://`/`https://`). `lat`/`lon` sind `f64`
+`org_einstellungen.geocoder_url`, gesetzt über `PUT /api/org-settings/geocoder` (seit LLH-2183;
+vorher über den allgemeinen `PUT /api/org-settings`) und dort gegen `ist_gueltige_geocoder_url`
+geprüft (nur `http://`/`https://`). `lat`/`lon` sind `f64`
 und können nichts injizieren — variabel ist allein der Admin-gepflegte Präfix.
 
 Eine SSRF-Abwehr im üblichen Sinn (interne Adressen sperren) wäre hier **gegen** die Anforderung

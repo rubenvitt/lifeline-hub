@@ -153,7 +153,8 @@ export default function AnzeigeEinstellungen() {
       <VerlassenRueckfrage ungespeichert={schutz.ungespeichert} />
       {/* Der Speichern-Knopf liegt im `<form>` (sticky Leiste unten, `htmlType="submit"`), nicht
           im Kopf-Slot: nur im `<form>` sendet Enter ab. Ohne Recht steht er gesperrt da, mit
-          Grund. Die verteilten Felder sperrt `darf` je Feld, den Schalter nur `istAdmin`. */}
+          Grund. Die verteilten Felder sperrt `darf` je Feld, Schalter und Geocoder-URL (je Instanz)
+          nur `istAdmin`. */}
       <Form<FormWerteAnzeige>
         form={form}
         aria-label="Anzeige-Konventionen"
@@ -206,6 +207,16 @@ export default function AnzeigeEinstellungen() {
             <Feld
               label="Geocoder-URL"
               name="geocoder_url"
+              // Dieselbe Regel wie am Server (`ist_gueltige_geocoder_url`): sonst speicherte
+              // „Speichern“ die übrigen Felder und scheiterte erst danach an der URL (LLH-2183).
+              rules={[
+                {
+                  validator: (_, wert?: string) =>
+                    !wert?.trim() || /^https?:\/\/.{3,}/.test(wert.trim())
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('Nur http:// oder https://')),
+                },
+              ]}
               // Datenschutz-Hinweis sichtbar am Feld, nicht im Tooltip (Touch, LFH-1078). Was leer
               // gilt, nennt der Platzhalter.
               extra="Die Einsatz-Koordinate wird an diesen Dienst gesendet. Gilt nur für diese Instanz."

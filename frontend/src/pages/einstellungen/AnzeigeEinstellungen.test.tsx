@@ -203,6 +203,19 @@ describe('AnzeigeEinstellungen', () => {
     expect(setzeFremdebenenLan).not.toHaveBeenCalled();
   });
 
+  it('prüft die Geocoder-URL vor dem Speichern und schickt dann nichts (LLH-2183)', async () => {
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    fireEvent.change(await screen.findByLabelText(/Geocoder-URL/i), {
+      target: { value: 'ftp://geo.example.org' },
+    });
+    fireEvent.click(await knopf());
+
+    expect(await screen.findByText('Nur http:// oder https://')).toBeInTheDocument();
+    expect(speichereOrgEinstellungen).not.toHaveBeenCalled();
+    expect(setzeGeocoder).not.toHaveBeenCalled();
+  });
+
   it('schickt die Geocoder-URL nicht, wenn sie unverändert bleibt (LLH-2183)', async () => {
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 

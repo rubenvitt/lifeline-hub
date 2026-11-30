@@ -13,8 +13,9 @@ export const GEOCODER_LOOPBACK = 'http://127.0.0.1:9';
 export type OrgEinstellungen = Record<string, unknown>;
 
 /**
- * Setzt die Geocoder-URL der Organisation und liefert die vorherigen Einstellungen. Der PUT ist ein
- * Vollersatz (`org::einstellungen::speichern`), also gehen alle Felder mit (`writeOrgEinstellungen`).
+ * Setzt die Geocoder-URL der Instanz und liefert die vorherigen Einstellungen. Die URL hat einen
+ * eigenen Schreibweg (`PUT /api/org-settings/geocoder`, LLH-2183); der allgemeine PUT überliest sie.
+ * Zurück geht es mit demselben Aufruf und `vorher.geocoder_url`.
  */
 export async function setGeocoderUrl(
   request: APIRequestContext,
@@ -23,21 +24,8 @@ export async function setGeocoderUrl(
   const alt = await request.get('/api/org-settings');
   expect(alt.ok(), await alt.text()).toBeTruthy();
   const vorher = (await alt.json()) as OrgEinstellungen;
-  await writeOrgEinstellungen(request, { ...vorher, geocoder_url: url });
-  return vorher;
-}
-
-/**
- * Schreibt die Org-Einstellungen zurück, wie `GET /api/org-settings` sie liefert:
- * `auto_etb_eintraege` liest sich als Zahl und schreibt sich als Wahrheitswert, die
- * Kategorie-Vorgaben bleiben weg (fehlend = unverändert).
- */
-export async function writeOrgEinstellungen(request: APIRequestContext, e: OrgEinstellungen) {
-  const body: OrgEinstellungen = { ...e };
-  for (const feld of ['org_id', 'aufbewahrung_kategorien', 'geaendert_at', 'geaendert_von']) {
-    delete body[feld];
-  }
-  body.auto_etb_eintraege = e.auto_etb_eintraege == null ? null : e.auto_etb_eintraege !== 0;
-  const antwort = await request.put('/api/org-settings', { data: body });
+  const antwort = await request.put('/api/org-settings/geocoder', { data: { url } });
   expect(antwort.ok(), await antwort.text()).toBeTruthy();
+  expect(((await antwort.json()) as OrgEinstellungen).geocoder_url ?? null).toBe(url);
+  return vorher;
 }

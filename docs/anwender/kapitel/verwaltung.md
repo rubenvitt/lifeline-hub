@@ -119,8 +119,8 @@ jedem Schreibenden im Einsatz, den Server eine Adresse im lokalen Netz anspreche
 Änderungen stehen im [Zugangsprotokoll](zugangsprotokoll.md). Der Schalter gilt nur für diese
 Installation. Auf einer Instanz, deren Organisations-Einstellungen ein Hub liefert, steht oben
 „Wird am Hub gepflegt · außer Geocoder und Fremdebenen“: die übrigen Felder sind gesperrt, Schalter
-und „Geocoder-URL“ bleiben bedienbar, und „Speichern“ speichert nur sie. Er wird nicht übertragen, ein Einsatzleitwagen gibt
-also nur sein eigenes Netz frei.
+und „Geocoder-URL“ bleiben bedienbar, und „Speichern“ speichert nur sie. Der Schalter wird nicht
+übertragen, ein Einsatzleitwagen gibt also nur sein eigenes Netz frei.
 
 ### Anmeldeverfahren
 
