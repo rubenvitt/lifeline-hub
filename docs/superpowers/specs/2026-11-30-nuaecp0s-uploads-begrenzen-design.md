@@ -83,9 +83,11 @@ Je Punkt am Checkpoint am 30.11.2026 mit Ruben abgestimmt; jeweils der erste gew
 Dazu meine Entscheidung (nicht abgestimmt, vom Builder zu prüfen): **Platzschranke und Kontingent
 in der Middleware** statt in `anhang::pruefe_vor_persist`. Neun Handler und das Archiv-Einspielen
 persistieren auf eigenen Wegen; nicht alle rufen `pruefe_vor_persist` (Kartenhintergrund,
-Fremdebene, UHS-Plan, Organisationslogo, Archiv). Die Middleware sitzt schon auf jeder
-Upload-Route (`tests/zulassung_guard.rs` erzwingt das) und prüft den Platz, bevor ein Byte gelesen
-wird. Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige Uploads zu je
+Fremdebene, UHS-Plan, Archiv). Die Middleware sitzt schon auf jeder Route mit einer Body-Grenze
+über 4 MiB (`tests/zulassung_guard.rs` erzwingt das) und prüft den Platz, bevor ein Byte gelesen
+wird. Routen mit kleiner Body-Grenze (Organisationslogo bis gut 1 MiB, nur Admin; Importe von
+Schichtplan und Stammdaten) bleiben bewusst draußen: sie füllen keinen Datenträger, und die neue
+Regel in `src/AGENTS.md` sagt das ausdrücklich (meine Entscheidung). Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige Uploads zu je
 26 MiB) trägt die Reserve von 1 GiB.
 
 ## Entwurf
@@ -110,8 +112,10 @@ wird. Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige
 
 - `karte_hintergrundbild::NAME_MAX: usize = 200`, geprüft über `routes::support::optional_max`
   bzw. `hoechstens` (getrimmt, 400) für das Feld `name`. Kommt der Name aus dem Dateinamen der
-  Datei (kein Feld `name`), gilt zuerst `DATEINAME_MAX` (400) und dann `NAME_MAX` (400). Spiegel
-  `KARTE_BILD_NAME_MAX`.
+  Datei (kein Feld `name`), hat ihn niemand getippt: er wird wie bei der Fremdebene
+  (`routes::karte_fremdebene`, `chars().take(NAME_MAX)`) still auf `NAME_MAX` gekürzt, nach
+  `src/AGENTS.md`, „Eingabegrenzen“ (meine Entscheidung; der Dateiname wird hier nicht als
+  Dateiname gespeichert). Spiegel `KARTE_BILD_NAME_MAX`.
 - `ecken`: höchstens `ECKEN_JSON_MAX = 2048` Bytes Rohtext (400 „Ecken sind zu lang“), dann wie
   heute genau vier Paare `[f64; 2]`, zusätzlich jede Zahl endlich (400). Gespeichert wird **nicht
   mehr der Rohtext**, sondern `serde_json::to_string(&Vec<[f64; 2]>)`. `pruefe_ecken` wird dafür zu
@@ -154,8 +158,11 @@ wird. Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige
   schon da), es beginnt nur ein neues, sobald genug angekommen ist.
 - Die Download-Seite (`GebundenerBody`) bleibt unverändert bei ihrer Leerlauf-Frist; sie bekommt
   eine eigene Konstante, wenn `LEERLAUF_FRIST` dort noch gebraucht wird.
-- `frontend/src/api/archivEinspielen.ts` nennt im Kommentar `transfer::LEERLAUF_FRIST`; der
-  Verweis zieht mit.
+- `transfer::LEERLAUF_FRIST` wird außerdem in `frontend/src/api/archivEinspielen.ts` (Kommentar)
+  und in der Rustdoc von `src/zulassung.rs` (Intra-Doc-Link) genannt; die Verweise ziehen mit.
+- Das Frontend bricht eigene Uploads heute schon nach 120 s ab (`UPLOAD_TIMEOUT_MS` in
+  `frontend/src/api/upload.ts`). Das ist strenger als der neue Mindestdurchsatz und gehört nicht zu
+  dieser Aufgabe; es wird eine eigene Aufgabe.
 
 ### 5 Mindestplatz (DATEI-07, hart)
 
@@ -182,8 +189,10 @@ wird. Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige
   Pfad (`/api/incidents/{id}/…`; den Parameter liest sie aus den Pfadparametern). Das
   Archiv-Einspielen hat keinen Einsatz im Pfad und zählt nicht.
 - **Was:** Summe der Bytes des Einsatzes über alle Tabellen mit Datei-Bytes:
-  `anhang.groesse`, `karte_hintergrundbild.groesse`, `uhs_plan.groesse` (über die UHS des Einsatzes),
-  `length(karte_fremdebene_daten.geojson)` (über die Ebenen des Einsatzes). Eine Funktion
+  `anhang.groesse`, `karte_hintergrundbild.groesse`, `uhs_plan.groesse` (eigene `einsatz_id`),
+  `length(karte_fremdebene_daten.geojson)` und die GeoJSON-Bytes in `karte_fremdebene_stand` (über
+  die Ebenen des Einsatzes). Nicht gezählt wird `einsatz_archiv`: das Archiv entsteht beim
+  Abschluss, nicht durch Uploads (meine Entscheidung). Eine Funktion
   `transfer::einsatz_belegt(pool, einsatz_id)` bzw. im passenden Modul.
 - **Einmal je Einsatz:** Liegt die Summe auf oder über der Grenze und gibt es für den Einsatz noch
   keine Zeile `benachrichtigung` der Art `speicher_kontingent`, meldet sie über
@@ -221,9 +230,12 @@ wird. Den Abstand zwischen Prüfung und Speichern (höchstens vier gleichzeitige
   Normalform; Ecken > 2048 Bytes → 400; gleiches über `PATCH`.
 - **Plätze je Konto (Akzeptanz):** Konto A startet fünf Uploads, deren Body nie endet (Stream über
   einen Kanal); zwei laufen, drei bekommen 429. Konto B lädt währenddessen erfolgreich hoch (201).
+- **Bestehender Test anpassen:** `eine_upload_grenze_ueber_alle_upload_routen`
+  (`tests/transfer_grenzen.rs`) füllt die vier gemeinsamen Plätze mit einem Konto; künftig mit
+  zwei Konten zu je zwei Uploads.
 - **Durchsatz:** Unit-Tests mit pausierter Tokio-Uhr: 0 Bytes in 60 s → Fehler; 64 KiB je Minute
-  → kein Fehler; eine Pause des Lesers von 5 min zählt nicht. Ein Integrationstest für 408 wie
-  bisher für die Leerlauf-Frist.
+  → kein Fehler; eine Pause des Lesers von 5 min zählt nicht. Neu ein Integrationstest für 408
+  (bisher gibt es nur den Unit-Test).
 - **Platz (Akzeptanz):** `Platzquelle::Fest(100 MiB)`, Mindestplatz 1024 MiB → 503, Meldung nennt
   beide Zahlen, die Zahl der `anhang`-Zeilen ist unverändert.
 - **Kontingent:** Hinweisgrenze 1 KiB; erster Upload über der Grenze → genau eine Benachrichtigung
