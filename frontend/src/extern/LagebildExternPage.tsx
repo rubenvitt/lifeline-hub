@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type * as maplibregl from 'maplibre-gl';
 import { Alert, Typography } from 'antd';
 import { ApiError } from '../api/client';
-import { ladeLagebildExtern } from '../api/lagebildExtern';
+import { ladeKarteConfigExtern, ladeLagebildExtern } from '../api/lagebildExtern';
 import { globalKeys } from '../api/queryKeys';
 import type { LagebildEinsatz, LagebildExtern } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -139,6 +139,15 @@ export default function LagebildExternPage() {
     [schluessel],
   );
 
+  // LLH-2200: Die Kartenkonfiguration verlangt Sitzung oder Link; die Seite hat nur den Link.
+  const configAbfrage = useMemo(
+    () => ({
+      queryKey: globalKeys.lagebildExternKarteConfig(),
+      queryFn: () => ladeKarteConfigExtern(schluessel),
+    }),
+    [schluessel],
+  );
+
   const daten = abfrage.data;
   const karte = useMemo(() => lagebildKartenDaten(daten?.karte), [daten?.karte]);
 
@@ -269,6 +278,7 @@ export default function LagebildExternPage() {
             bedienbar
             zonenBeschriften={false}
             anfrage={anfrage}
+            configAbfrage={configAbfrage}
           />
         </div>
       ) : (

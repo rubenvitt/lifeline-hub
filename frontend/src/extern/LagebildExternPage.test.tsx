@@ -143,6 +143,26 @@ describe('LagebildExternPage', () => {
     expect(window.location.hash).toBe('#llh_lb_GEHEIM');
   });
 
+  it('holt die Kartenkonfiguration mit dem Schlüssel des Links, ohne Cookie (LLH-2200)', async () => {
+    bereit(antwort());
+    let auth: string | null = null;
+    server.use(
+      http.get('/api/map/config', ({ request }) => {
+        auth = request.headers.get('authorization');
+        return HttpResponse.json({ online_styles: [], offline_regionen: [] });
+      }),
+    );
+    oeffne('#llh_lb_GEHEIM');
+    expect(await screen.findByText('Hochwasser Ilmenau')).toBeInTheDocument();
+    const abfrage = karteProps[karteProps.length - 1]?.configAbfrage as {
+      queryKey: readonly unknown[];
+      queryFn: () => Promise<unknown>;
+    };
+    expect(abfrage.queryKey).toEqual(['lagebild-extern', 'karte-config']);
+    await abfrage.queryFn();
+    expect(auth).toBe('Bearer llh_lb_GEHEIM');
+  });
+
   it('zeigt in der Stufe öffentlich nur die Gesamtzahlen', async () => {
     const e = antwort().einsatz;
     bereit(
