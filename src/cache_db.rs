@@ -93,7 +93,9 @@ pub async fn cache_pool(daten_dir: &Path) -> sqlx::Result<SqlitePool> {
             return Ok(p.clone());
         }
     }
-    let _ = std::fs::create_dir_all(daten_dir);
+    let _ = crate::owner_only::create_dir_all(daten_dir);
+    // Liegt neben der Datenbank und bekommt dieselben Rechte (LLH-2189).
+    let _ = crate::owner_only::create_file(&pfad);
     let pool = SqlitePoolOptions::new()
         .connect_with(
             SqliteConnectOptions::new()
@@ -133,5 +135,21 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 1, "memoisierter Pool sieht denselben Zustand");
+    }
+
+    /// LLH-2189 (QUER-06): Auch die Cache-Datei liegt neben der Datenbank im Daten-Verzeichnis
+    /// und bekommt dieselben Rechte wie sie.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cache_pool_legt_die_datei_nur_fuer_den_besitzer_an() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        cache_pool(dir.path()).await.unwrap();
+        let modus = std::fs::metadata(dir.path().join("nachschlage-cache.db"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(modus, 0o600);
     }
 }

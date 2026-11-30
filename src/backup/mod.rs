@@ -142,6 +142,11 @@ pub(crate) async fn vacuum_into(pool: &SqlitePool, ziel: &Path) -> Result<u64, A
     let ziel_str = ziel
         .to_str()
         .ok_or_else(|| AppError::Internal("Sicherungspfad ist kein gültiges UTF-8".into()))?;
+    // `VACUUM INTO` legt das Ziel sonst mit 0644 abzüglich umask an; in eine leere Datei schreibt
+    // es auch und behält deren Rechte (LLH-2189). `open_new` hält zugleich fest, dass `ziel`
+    // noch nicht existiert.
+    crate::owner_only::open_new(ziel)
+        .map_err(|e| AppError::Internal(format!("Sicherungsdatei nicht anlegbar: {e}")))?;
     let sql = format!("VACUUM INTO '{}'", escape_sql_string(ziel_str));
     sqlx::query(sqlx::AssertSqlSafe(&*sql))
         .execute(pool)
@@ -269,10 +274,7 @@ pub async fn erzeuge_sicherung_mit(
         return erzeuge_sicherung(pool, ziel).await;
     }
     erzeuge_verschluesselt(pool, ziel, empfaenger, |teil| {
-        let datei = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(teil)?;
+        let datei = crate::owner_only::open_new(teil)?;
         Ok(Box::new(datei) as Box<dyn verschluesselung::Ausgabe>)
     })
     .await
@@ -307,9 +309,7 @@ where
     let basis = db_verzeichnis(pool)
         .await?
         .unwrap_or_else(std::env::temp_dir);
-    let zwischen = tempfile::Builder::new()
-        .prefix(ZWISCHEN_PRAEFIX)
-        .tempdir_in(&basis)
+    let zwischen = crate::owner_only::tempdir_in(&basis, ZWISCHEN_PRAEFIX)
         .map_err(|e| AppError::Internal(format!("Zwischenverzeichnis fehlgeschlagen: {e}")))?;
     let klartext = zwischen.path().join("sicherung.sqlite");
     erzeuge_sicherung(pool, &klartext).await?;

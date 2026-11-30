@@ -102,12 +102,10 @@ pub async fn restore_aus_datei_mit(
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        let verzeichnis = tempfile::Builder::new()
-            .prefix(ENTSCHLUESSELT_PRAEFIX)
-            .tempdir_in(basis)
+        let verzeichnis = crate::owner_only::tempdir_in(basis, ENTSCHLUESSELT_PRAEFIX)
             .map_err(|e| AppError::Internal(format!("Entschlüsseln nicht möglich: {e}")))?;
         let klartext = verzeichnis.path().join("sicherung.sqlite");
-        let datei = std::fs::File::create_new(&klartext)
+        let datei = crate::owner_only::open_new(&klartext)
             .map_err(|e| AppError::Internal(format!("Entschlüsseln nicht möglich: {e}")))?;
         schluessel
             .entschluessele_datei(quelle, datei)?

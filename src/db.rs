@@ -27,7 +27,14 @@ pub const WAL_GRENZE_BYTES: i64 = 64 * 1024 * 1024;
 /// WAL-Datei nach einem großen Upload oder Sweep ihren Höchststand bis zum nächsten Kürzen;
 /// mit ihr stutzt SQLite sie nach jedem Checkpoint, der den WAL zurücksetzt, auf
 /// [`WAL_GRENZE_BYTES`].
+///
+/// Eine neue Datei legt [`crate::owner_only::create_file`] vorher mit 0600 an (LLH-2189); SQLite
+/// gibt `-wal` und `-shm` dieselben Rechte. Eine vorhandene Datei behält ihre Rechte.
 pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
+    if !db_path.starts_with(':') && !db_path.starts_with("file:") {
+        // Scheitert das (etwa ein fehlendes Verzeichnis), meldet SQLite den Fehler gleich selbst.
+        let _ = crate::owner_only::create_file(std::path::Path::new(db_path));
+    }
     let options = SqliteConnectOptions::new()
         .filename(db_path)
         .create_if_missing(true)
