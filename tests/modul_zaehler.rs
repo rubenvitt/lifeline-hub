@@ -8,7 +8,7 @@
 //!   `contains_key` — `v["x"] == Null` unterscheidet „fehlt" nicht von `null`.
 
 use axum::http::StatusCode;
-use lifeline_hub::meldung::vorschlag::{einreichen_tx, Herkunft, NeuerVorschlag};
+use lifeline_hub::meldung::vorschlag::{einreichen_tx, Einreichung, Herkunft, NeuerVorschlag};
 use lifeline_hub::public_api::scope::Scope;
 use lifeline_hub::public_api::zugang;
 use serde_json::{json, Value};
@@ -1098,6 +1098,13 @@ async fn offene_vorschlaege_zaehlen_im_meldungszaehler() {
     )
     .await
     .unwrap();
+    // Ohne Freigabe gälte jeder Vorschlag sofort als abgelaufen (LLH-2180).
+    sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+        .bind(&zugang_id)
+        .bind(einsatz)
+        .execute(&mut *c)
+        .await
+        .unwrap();
     let herkunft = Herkunft {
         adapter: "funk-gateway".into(),
         kennung: "unit-7".into(),
@@ -1106,7 +1113,7 @@ async fn offene_vorschlaege_zaehlen_im_meldungszaehler() {
     };
     let mut ids = vec![];
     for ext in ["a", "b", "c", "d"] {
-        let (v, neu) = einreichen_tx(
+        let ergebnis = einreichen_tx(
             &mut c,
             &NeuerVorschlag {
                 einsatz_id: einsatz,
@@ -1121,7 +1128,9 @@ async fn offene_vorschlaege_zaehlen_im_meldungszaehler() {
         )
         .await
         .unwrap();
-        assert!(neu);
+        let Einreichung::Neu(v) = ergebnis else {
+            panic!("erwartet einen neuen Vorschlag, war {ergebnis:?}");
+        };
         ids.push(v.id);
     }
     drop(c);

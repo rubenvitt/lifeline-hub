@@ -5,7 +5,7 @@
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
-use lifeline_hub::meldung::vorschlag::{einreichen_tx, Herkunft, NeuerVorschlag};
+use lifeline_hub::meldung::vorschlag::{einreichen_tx, Einreichung, Herkunft, NeuerVorschlag};
 use lifeline_hub::public_api::scope::Scope;
 use lifeline_hub::public_api::zugang;
 use serde_json::{json, Value};
@@ -62,7 +62,7 @@ async fn vorschlag(
     };
     let jetzt = lifeline_hub::zeit::jetzt();
     let mut c = pool.acquire().await.unwrap();
-    let (v, neu) = einreichen_tx(
+    let ergebnis = einreichen_tx(
         &mut c,
         &NeuerVorschlag {
             einsatz_id: einsatz,
@@ -77,8 +77,10 @@ async fn vorschlag(
     )
     .await
     .unwrap();
-    assert!(neu);
-    v.id
+    match ergebnis {
+        Einreichung::Neu(v) => v.id,
+        andere => panic!("erwartet einen neuen Vorschlag, war {andere:?}"),
+    }
 }
 
 fn meldung_koerper(inhalt: &str, client_id: Option<&str>) -> Value {

@@ -18,6 +18,12 @@ use sqlx::{Row, SqliteConnection, SqlitePool};
 pub const ABLAUF_STUNDEN: i64 = 12;
 /// Erledigte Vorschläge (und offene ab Empfang) werden nach so vielen Tagen gelöscht.
 pub const AUFBEWAHRUNG_TAGE: i64 = 7;
+/// So viele offene, nicht abgelaufene Vorschläge hält ein Zugang an einem Einsatz höchstens
+/// (LLH-2180); darüber antwortet die Route 429.
+pub const OFFENE_JE_ZUGANG: i64 = 200;
+/// So viele neue Vorschläge legt ein Zugang in 24 Stunden höchstens ab, gleich welcher Status
+/// (LLH-2180); darüber antwortet die Route 429.
+pub const NEUE_JE_TAG: i64 = 1_000;
 
 /// Prädikat „Vorschlag (Alias `v`) ist abgelaufen“, nur sinnvoll zusammen mit `v.status = 'offen'`.
 /// Die Stunden stehen als Literal (`concat!`) und müssen [`ABLAUF_STUNDEN`] gleichen; ein Test
@@ -123,29 +129,77 @@ async fn lade_je_external_id(
     zugang_id: &str,
     external_id: &str,
     jetzt: &str,
-) -> Result<Vorschlag, AppError> {
+) -> Result<Option<Vorschlag>, AppError> {
     let sql = format!(
         "SELECT {SPALTEN}, {status} AS status_ber FROM meldung_vorschlag v \
          WHERE v.zugang_id = ?2 AND v.external_id = ?3",
         status = status_sql!()
     );
-    let r = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let Some(r) = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(jetzt)
         .bind(zugang_id)
         .bind(external_id)
-        .fetch_one(&mut *conn)
-        .await?;
+        .fetch_optional(&mut *conn)
+        .await?
+    else {
+        return Ok(None);
+    };
     let status: String = r.try_get("status_ber")?;
-    aus_zeile(&r, &status)
+    aus_zeile(&r, &status).map(Some)
 }
 
-/// Legt einen Vorschlag an. Gibt es `(zugang_id, external_id)` schon, kommt der Bestand mit seinem
-/// bestimmten Status zurück, und das Flag ist `false` (Dopplung, jeder Status).
+/// Was das Einreichen ergab ([`einreichen_tx`]).
+#[derive(Debug)]
+pub enum Einreichung {
+    /// Neu abgelegt.
+    Neu(Vorschlag),
+    /// `(zugang_id, external_id)` gab es schon; der Bestand mit seinem bestimmten Status.
+    Wiederholung(Vorschlag),
+    /// Der Zugang hat [`NEUE_JE_TAG`] neue Vorschläge in 24 Stunden erreicht; nichts abgelegt.
+    Tagesgrenze,
+    /// Der Zugang hält am Einsatz schon [`OFFENE_JE_ZUGANG`] offene Vorschläge; nichts abgelegt.
+    ZuVieleOffene,
+}
+
+/// Legt einen Vorschlag an (LLH-2112, Deckel LLH-2180). Reihenfolge: Gibt es
+/// `(zugang_id, external_id)` schon, kommt der Bestand als [`Einreichung::Wiederholung`] zurück,
+/// auch an einer Grenze, sonst hielte die Brücke einen angekommenen Vorschlag für verloren. Erst
+/// danach greifen [`NEUE_JE_TAG`] und [`OFFENE_JE_ZUGANG`]. Läuft in der Transaktion des
+/// Aufrufers; Zählen und Einfügen sehen denselben Stand.
 pub async fn einreichen_tx(
     conn: &mut SqliteConnection,
     neu: &NeuerVorschlag<'_>,
     jetzt: &str,
-) -> Result<(Vorschlag, bool), AppError> {
+) -> Result<Einreichung, AppError> {
+    if let Some(v) = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt).await? {
+        return Ok(Einreichung::Wiederholung(v));
+    }
+    let heute: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM meldung_vorschlag \
+         WHERE zugang_id = ?2 AND empfangen_at > datetime(?1, '-24 hours')",
+    )
+    .bind(jetzt)
+    .bind(neu.zugang_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if heute >= NEUE_JE_TAG {
+        return Ok(Einreichung::Tagesgrenze);
+    }
+    let sql = format!(
+        "SELECT COUNT(*) FROM meldung_vorschlag v \
+         WHERE v.zugang_id = ?2 AND v.einsatz_id = ?3 AND v.status = 'offen' \
+         AND NOT {abgelaufen}",
+        abgelaufen = ist_abgelaufen_sql!()
+    );
+    let offen: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
+        .bind(neu.zugang_id)
+        .bind(neu.einsatz_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if offen >= OFFENE_JE_ZUGANG {
+        return Ok(Einreichung::ZuVieleOffene);
+    }
     let eingefuegt = sqlx::query(
         "INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
          absender_kennung, absender_name, signiert, gesendet_at, empfangen_at) \
@@ -165,8 +219,14 @@ pub async fn einreichen_tx(
     .await?
     .rows_affected()
         == 1;
-    let v = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt).await?;
-    Ok((v, eingefuegt))
+    let v = lade_je_external_id(conn, neu.zugang_id, neu.external_id, jetzt)
+        .await?
+        .ok_or_else(|| AppError::Internal("Vorschlag nach dem Einfügen nicht lesbar".into()))?;
+    Ok(if eingefuegt {
+        Einreichung::Neu(v)
+    } else {
+        Einreichung::Wiederholung(v)
+    })
 }
 
 /// Die offenen, nicht abgelaufenen Vorschläge eines Einsatzes, älteste zuerst.
@@ -442,14 +502,14 @@ mod tests {
         }
     }
 
-    async fn reiche(
+    async fn einreichung(
         pool: &SqlitePool,
         einsatz_id: i64,
         zugang_id: &str,
         external_id: &str,
         empfangen_at: &str,
         jetzt: &str,
-    ) -> (Vorschlag, bool) {
+    ) -> Einreichung {
         let h = herkunft();
         let mut c = pool.acquire().await.unwrap();
         einreichen_tx(
@@ -467,6 +527,47 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    /// Reicht ein und erwartet `Neu` (`true`) oder `Wiederholung` (`false`), keine Grenze.
+    async fn reiche(
+        pool: &SqlitePool,
+        einsatz_id: i64,
+        zugang_id: &str,
+        external_id: &str,
+        empfangen_at: &str,
+        jetzt: &str,
+    ) -> (Vorschlag, bool) {
+        match einreichung(pool, einsatz_id, zugang_id, external_id, empfangen_at, jetzt).await {
+            Einreichung::Neu(v) => (v, true),
+            Einreichung::Wiederholung(v) => (v, false),
+            andere => panic!("unerwartet an einer Grenze: {andere:?}"),
+        }
+    }
+
+    /// Legt `anzahl` Vorschläge des Zugangs am Einsatz in einer Anweisung an.
+    async fn massen(
+        pool: &SqlitePool,
+        einsatz_id: i64,
+        zugang_id: &str,
+        anzahl: i64,
+        empfangen_at: &str,
+        status: &str,
+    ) {
+        sqlx::query(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) \
+             INSERT INTO meldung_vorschlag (einsatz_id, zugang_id, external_id, text, adapter, \
+             absender_kennung, signiert, empfangen_at, status) \
+             SELECT ?2, ?3, 'massen-' || ?5 || '-' || i, 'x', 'a', 'k', 0, ?4, ?5 FROM n",
+        )
+        .bind(anzahl)
+        .bind(einsatz_id)
+        .bind(zugang_id)
+        .bind(empfangen_at)
+        .bind(status)
+        .execute(pool)
+        .await
+        .unwrap();
     }
 
     async fn meldung(pool: &SqlitePool, einsatz_id: i64, benutzer: i64) -> i64 {
@@ -703,6 +804,66 @@ mod tests {
         .await
         .unwrap();
         assert!(offene(&pool, e, JETZT).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn der_zweihundertunderste_offene_vorschlag_ist_zu_viel() {
+        let pool = db::test_pool().await;
+        let (e, z, b) = grundlage(&pool).await;
+        massen(&pool, e, &z, OFFENE_JE_ZUGANG - 1, JETZT, "offen").await;
+        let (letzter, neu) = reiche(&pool, e, &z, "letzter", JETZT, JETZT).await;
+        assert!(neu);
+        assert!(matches!(
+            einreichung(&pool, e, &z, "zu-viel", JETZT, JETZT).await,
+            Einreichung::ZuVieleOffene
+        ));
+        let mut c = pool.acquire().await.unwrap();
+        verwerfen_tx(&mut c, e, letzter.id, b, JETZT).await.unwrap();
+        drop(c);
+        assert!(matches!(
+            einreichung(&pool, e, &z, "zu-viel", JETZT, JETZT).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn abgelaufene_belegen_den_deckel_nicht() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        massen(&pool, e, &z, OFFENE_JE_ZUGANG, "2026-11-27 20:00:00", "offen").await;
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn der_tausendunderste_am_tag_ist_zu_viel() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        massen(&pool, e, &z, NEUE_JE_TAG, "2026-11-27 10:00:01", "verworfen").await;
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", JETZT, JETZT).await,
+            Einreichung::Tagesgrenze
+        ));
+        // Eine Sekunde später liegt der älteste außerhalb der 24 Stunden.
+        let spaeter = "2026-11-28 10:00:02";
+        assert!(matches!(
+            einreichung(&pool, e, &z, "neu", spaeter, spaeter).await,
+            Einreichung::Neu(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn eine_wiederholung_am_deckel_bleibt_eine_wiederholung() {
+        let pool = db::test_pool().await;
+        let (e, z, _) = grundlage(&pool).await;
+        let (v, _) = reiche(&pool, e, &z, "ext-1", JETZT, JETZT).await;
+        massen(&pool, e, &z, NEUE_JE_TAG, JETZT, "offen").await;
+        match einreichung(&pool, e, &z, "ext-1", JETZT, JETZT).await {
+            Einreichung::Wiederholung(w) => assert_eq!(w.id, v.id),
+            andere => panic!("erwartet Wiederholung, war {andere:?}"),
+        }
     }
 
     #[tokio::test]
