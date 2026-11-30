@@ -203,7 +203,12 @@ async fn csv_export_traegt_no_store() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_anlegen(&app, &admin).await;
     person_anlegen(&app, &admin, e, r#"{"name":"Muster","vorname":"Erika"}"#).await;
-    let (s, h) = kopf(&app, &format!("/api/incidents/{e}/persons/export"), Some(&admin)).await;
+    let (s, h) = kopf(
+        &app,
+        &format!("/api/incidents/{e}/persons/export"),
+        Some(&admin),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(cache_control(&h), ["no-store"]);
 }
@@ -246,7 +251,10 @@ async fn mit_hsts_genau_der_wert() {
     .await;
     for pfad in ["/api/auth/me", "/"] {
         let (_, h) = kopf(&app, pfad, None).await;
-        let werte: Vec<_> = h.get_all(header::STRICT_TRANSPORT_SECURITY).iter().collect();
+        let werte: Vec<_> = h
+            .get_all(header::STRICT_TRANSPORT_SECURITY)
+            .iter()
+            .collect();
         assert_eq!(werte, ["max-age=31536000"], "[{pfad}] HSTS: {werte:?}");
     }
 }
