@@ -3960,7 +3960,6 @@
         "required": [
           "id",
           "einsatz_id",
-          "person_id",
           "uhs_id",
           "art",
           "zeitpunkt_at",
@@ -3989,8 +3988,12 @@
             ]
           },
           "person_id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Immer gesetzt, nur ohne Freigabe `personen` weggelassen (LLH-2198,\n[`BelegungAnzeige::ohne_personenbezug`])."
           },
           "platz_id": {
             "type": [
@@ -16669,9 +16672,14 @@
           "anzeigename",
           "benutzername",
           "einsatz_rolle",
-          "zugewiesen_at"
+          "zugewiesen_at",
+          "aktiv"
         ],
         "properties": {
+          "aktiv": {
+            "type": "boolean",
+            "description": "Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines\ngespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung."
+          },
           "anzeigename": {
             "type": "string"
           },
@@ -20394,7 +20402,8 @@
               "integer",
               "null"
             ],
-            "format": "int64"
+            "format": "int64",
+            "description": "Fehlt ohne Freigabe `personen` (LLH-2198, [`PlatzAnzeige::ohne_personenbezug`])."
           },
           "storniert_at": {
             "type": [
@@ -23886,7 +23895,6 @@
             "required": [
               "plaetze",
               "belegungen",
-              "material",
               "kraefte"
             ],
             "properties": {
@@ -23904,10 +23912,14 @@
                 "description": "Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix)."
               },
               "material": {
-                "type": "array",
+                "type": [
+                  "array",
+                  "null"
+                ],
                 "items": {
                   "$ref": "#/components/schemas/EinsatzMaterialAnzeige"
-                }
+                },
+                "description": "Fehlt ohne Freigabe `material` (LLH-2198), auch beim UHS-Tablet."
               },
               "plaetze": {
                 "type": "array",

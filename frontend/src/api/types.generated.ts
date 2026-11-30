@@ -1520,8 +1520,12 @@ export interface components {
             /** Format: int64 */
             id: number;
             notiz?: string | null;
-            /** Format: int64 */
-            person_id: number;
+            /**
+             * Format: int64
+             * @description Immer gesetzt, nur ohne Freigabe `personen` weggelassen (LLH-2198,
+             *     [`BelegungAnzeige::ohne_personenbezug`]).
+             */
+            person_id?: number | null;
             /** Format: int64 */
             platz_id?: number | null;
             /**
@@ -6688,6 +6692,11 @@ export interface components {
         };
         /** @description Mitglied eines Einsatzes für API-Antworten (mit Benutzer-Klartext, ohne Hash). */
         MitgliedAnzeige: {
+            /**
+             * @description Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines
+             *     gespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung.
+             */
+            aktiv: boolean;
             anzeigename: string;
             /** Format: int64 */
             benutzer_id: number;
@@ -8161,7 +8170,10 @@ export interface components {
             pos_x?: number | null;
             /** Format: double */
             pos_y?: number | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Fehlt ohne Freigabe `personen` (LLH-2198, [`PlatzAnzeige::ohne_personenbezug`]).
+             */
             reserviert_fuer_person_id?: number | null;
             storniert_at?: string | null;
             typ: components["schemas"]["PlatzTyp"];
@@ -9506,7 +9518,8 @@ export interface components {
             belegungen: components["schemas"]["BelegungAnzeige"][];
             /** @description Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix). */
             kraefte: components["schemas"]["UhsKraft"][];
-            material: components["schemas"]["EinsatzMaterialAnzeige"][];
+            /** @description Fehlt ohne Freigabe `material` (LLH-2198), auch beim UHS-Tablet. */
+            material?: components["schemas"]["EinsatzMaterialAnzeige"][] | null;
             plaetze: components["schemas"]["PlatzAnzeige"][];
             plan?: components["schemas"]["UhsPlanAnzeige"] | null;
         };

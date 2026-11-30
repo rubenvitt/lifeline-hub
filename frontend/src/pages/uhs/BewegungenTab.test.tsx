@@ -48,6 +48,23 @@ describe('BewegungenTab (LFH-25)', () => {
     expect(screen.queryByRole('link', { name: /R-\d{3}/ })).not.toBeInTheDocument();
   });
 
+  // LLH-2198: Ohne Recht am Modul Personen liefert der Server die Belegung ohne `person_id`.
+  it('zeigt ohne person_id einen Strich statt einer Kennung', async () => {
+    server.use(
+      http.get('/api/incidents/1/persons', () => HttpResponse.json({ error: 'x' }, { status: 403 })),
+    );
+    const ohnePerson = {
+      ...uhs,
+      belegungen: [{ id: 1, art: 'eintritt', platz_id: null, zeitpunkt_at: '2026-06-23 10:00:00' }],
+    } as unknown as UhsDetail;
+    renderMitProviders(<BewegungenTab uhs={ohnePerson} />, {
+      route: '/einsaetze/1/unfallhilfsstellen/3',
+    });
+    await screen.findByText(/jun26$/);
+    expect(screen.queryByText(/#undefined/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /#/ })).not.toBeInTheDocument();
+  });
+
   // Zeiten laufen Mono mit `tabular-nums`; umhüllt wird an der Aufrufstelle, weil `ZeitAnzeige` ein
   // Fragment rendert.
   it('setzt die Zeit in die Zahlenschrift', async () => {

@@ -90,3 +90,5 @@ mod einsatzrolle_mitarbeit;
 mod loeschersuchen;
 #[path = "../nachbereitung.rs"]
 mod nachbereitung;
+#[path = "../uhs_modulrecht.rs"]
+mod uhs_modulrecht;

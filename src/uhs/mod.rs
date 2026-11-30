@@ -179,8 +179,19 @@ pub struct PlatzAnzeige {
     pub pos_y: Option<f64>,
     #[sqlx(try_from = "String")]
     pub verfuegbarkeit: Verfuegbarkeit,
+    /// Fehlt ohne Freigabe `personen` (LLH-2198, [`PlatzAnzeige::ohne_personenbezug`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reserviert_fuer_person_id: Option<i64>,
     pub storniert_at: Option<String>,
+}
+
+impl PlatzAnzeige {
+    /// Ohne Freigabe `personen` (LLH-2198): der Platz nennt nicht, für wen er reserviert ist; die
+    /// Verfügbarkeit `reserviert` bleibt.
+    pub fn ohne_personenbezug(mut self) -> Self {
+        self.reserviert_fuer_person_id = None;
+        self
+    }
 }
 
 /// Belegungs-Verlaufseintrag (1:1 zu `person_uhs_belegung`).
@@ -188,11 +199,15 @@ pub struct PlatzAnzeige {
 pub struct BelegungAnzeige {
     pub id: i64,
     pub einsatz_id: i64,
-    pub person_id: i64,
+    /// Immer gesetzt, nur ohne Freigabe `personen` weggelassen (LLH-2198,
+    /// [`BelegungAnzeige::ohne_personenbezug`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person_id: Option<i64>,
     pub uhs_id: i64,
     pub platz_id: Option<i64>,
     #[sqlx(try_from = "String")]
     pub art: BelegungsArt,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub notiz: Option<String>,
     pub zeitpunkt_at: String,
     pub erfasst_von: i64,
@@ -200,6 +215,16 @@ pub struct BelegungAnzeige {
     /// zurücknimmt. Wartezeit und Aufenthalt übergehen das Paar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ruecknahme_von: Option<i64>,
+}
+
+impl BelegungAnzeige {
+    /// Ohne Freigabe `personen` (LLH-2198): Platz, Art und Zeit bleiben, Person und Freitext
+    /// fallen weg.
+    pub fn ohne_personenbezug(mut self) -> Self {
+        self.person_id = None;
+        self.notiz = None;
+        self
+    }
 }
 
 /// Antwort auf die Rücknahme eines Austritts (LLH-1924, design.md D3): das neue Ereignis und ob
