@@ -226,7 +226,11 @@ async fn start_setzt_den_zeitstempel_der_einrichtung() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert!(frisch, "der Zeitstempel ist gesetzt und aktuell: {:?}", zaehler_von(&pool).await);
+    assert!(
+        frisch,
+        "der Zeitstempel ist gesetzt und aktuell: {:?}",
+        zaehler_von(&pool).await
+    );
 }
 
 /// Wer mit richtigem Passwort neu beginnt, hat sich ausgewiesen und soll nicht auf eine Sperre
@@ -286,4 +290,233 @@ async fn leeres_passwort_schreibt_kein_audit() {
     let (status, _) = anfrage(&app, "POST", PFAD, &cookie, Some(&body(""))).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(audit_ereignisse(&pool).await, vec![]);
+}
+
+const FINISH: &str = "/api/auth/totp/enroll/finish";
+const NEU_BEGINNEN: &str = "Keine offene Einrichtung. Bitte neu beginnen.";
+
+fn jetzt_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+/// Beginnt die Einrichtung der Nutzerin und liefert das Secret.
+async fn einrichtung_beginnen(app: &axum::Router, cookie: &str) -> String {
+    let (status, json) = anfrage(app, "POST", PFAD, cookie, Some(&body("nutzerinpw1"))).await;
+    assert_eq!(status, StatusCode::OK);
+    json["secret_base32"].as_str().unwrap().to_string()
+}
+
+async fn bestaetigen(
+    app: &axum::Router,
+    cookie: &str,
+    code: &str,
+) -> (StatusCode, serde_json::Value) {
+    anfrage(
+        app,
+        "POST",
+        FINISH,
+        cookie,
+        Some(&format!(r#"{{"code":"{code}"}}"#)),
+    )
+    .await
+}
+
+fn richtiger_code(secret: &str) -> String {
+    lifeline_hub::auth::totp::generiere_code(secret, jetzt_unix()).unwrap()
+}
+
+/// Ein Code, der in keinem Zeitschritt um jetzt gilt (±2, damit auch ein Schrittwechsel zwischen
+/// Test und Server ihn nicht gültig macht).
+fn falscher_code(secret: &str) -> String {
+    let jetzt = jetzt_unix();
+    let gueltig: Vec<String> = (0..5)
+        .map(|i| lifeline_hub::auth::totp::generiere_code(secret, jetzt + i * 30 - 60).unwrap())
+        .collect();
+    (0..10)
+        .map(|i| format!("{i}{i}{i}{i}{i}{i}"))
+        .find(|c| !gueltig.contains(c))
+        .unwrap()
+}
+
+async fn totp_aktiv(pool: &sqlx::SqlitePool) -> bool {
+    sqlx::query_scalar("SELECT totp_aktiviert FROM benutzer WHERE benutzername = 'nutzerin'")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn fehlermeldung(json: &serde_json::Value) -> &str {
+    json["error"].as_str().unwrap_or_default()
+}
+
+#[tokio::test]
+async fn fuenf_falsche_codes_verwerfen_die_einrichtung() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    let falsch = falscher_code(&secret);
+
+    for i in 1..schutz::MAX_FEHLVERSUCHE {
+        let (status, json) = bestaetigen(&app, &cookie, &falsch).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "Versuch {i}");
+        assert_eq!(fehlermeldung(&json), "Code ungültig", "Versuch {i}");
+    }
+    let (status, json) = bestaetigen(&app, &cookie, &falsch).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        fehlermeldung(&json),
+        NEU_BEGINNEN,
+        "der letzte freie Versuch verwirft"
+    );
+    assert_eq!(secret_von(&pool, "nutzerin").await, None);
+
+    let (status, json) = bestaetigen(&app, &cookie, &richtiger_code(&secret)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fehlermeldung(&json), NEU_BEGINNEN);
+    assert!(
+        !totp_aktiv(&pool).await,
+        "ein danach richtiger Code aktiviert nichts"
+    );
+}
+
+#[tokio::test]
+async fn vier_falsche_codes_dann_der_richtige_aktivieren() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    let falsch = falscher_code(&secret);
+    for _ in 1..schutz::MAX_FEHLVERSUCHE {
+        bestaetigen(&app, &cookie, &falsch).await;
+    }
+
+    let (status, json) = bestaetigen(&app, &cookie, &richtiger_code(&secret)).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["recovery_codes"].as_array().unwrap().len(), 10);
+    assert!(totp_aktiv(&pool).await);
+    let (fehlversuche, gesperrt_bis, seit) = zaehler_von(&pool).await;
+    assert_eq!((fehlversuche, gesperrt_bis, seit), (0, None, None));
+}
+
+#[tokio::test]
+async fn abgelaufene_einrichtung_laesst_sich_nicht_aktivieren() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    sqlx::query(
+        "UPDATE benutzer SET totp_einrichtung_seit = datetime('now', '-16 minutes') \
+         WHERE benutzername = 'nutzerin'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (status, json) = bestaetigen(&app, &cookie, &richtiger_code(&secret)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fehlermeldung(&json), NEU_BEGINNEN);
+    assert_eq!(secret_von(&pool, "nutzerin").await, None);
+    assert!(!totp_aktiv(&pool).await);
+}
+
+/// Ein Secret aus der Zeit vor der Frist (Spalte leer) gilt als abgelaufen.
+#[tokio::test]
+async fn einrichtung_ohne_zeitstempel_gilt_als_abgelaufen() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    sqlx::query("UPDATE benutzer SET totp_einrichtung_seit = NULL WHERE benutzername = 'nutzerin'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (status, json) = bestaetigen(&app, &cookie, &richtiger_code(&secret)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fehlermeldung(&json), NEU_BEGINNEN);
+    assert_eq!(secret_von(&pool, "nutzerin").await, None);
+}
+
+#[tokio::test]
+async fn ohne_begonnene_einrichtung_meldet_neu_beginnen() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+
+    let (status, json) = bestaetigen(&app, &cookie, "123456").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fehlermeldung(&json), NEU_BEGINNEN);
+    assert_eq!(
+        audit_ereignisse(&pool).await,
+        vec![],
+        "kein Code geprüft, keine Zeile"
+    );
+}
+
+#[tokio::test]
+async fn nach_dem_verwerfen_fuehrt_ein_neustart_zum_ziel() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    let falsch = falscher_code(&secret);
+    for _ in 0..schutz::MAX_FEHLVERSUCHE {
+        bestaetigen(&app, &cookie, &falsch).await;
+    }
+    assert_eq!(secret_von(&pool, "nutzerin").await, None);
+
+    let neu = einrichtung_beginnen(&app, &cookie).await;
+    let (status, json) = bestaetigen(&app, &cookie, &richtiger_code(&neu)).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert!(totp_aktiv(&pool).await);
+}
+
+/// Gleichzeitige Fehlcodes: höchstens die Schwelle kommt zur Codeprüfung, danach ist das Secret
+/// weg. Sonst schickte eine fremde Sitzung ihre Rateversuche einfach auf einmal.
+#[tokio::test]
+async fn gleichzeitige_falsche_codes_pruefen_hoechstens_fuenf() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+    let falsch = falscher_code(&secret);
+
+    let laeufe: Vec<_> = (0..40)
+        .map(|_| {
+            let app = app.clone();
+            let cookie = cookie.clone();
+            let falsch = falsch.clone();
+            tokio::spawn(async move { bestaetigen(&app, &cookie, &falsch).await.0 })
+        })
+        .collect();
+    for lauf in laeufe {
+        assert_eq!(lauf.await.unwrap(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    let geprueft = audit_ereignisse(&pool)
+        .await
+        .into_iter()
+        .filter(|(e, _)| e == "zweitfaktor_einrichtung_abgewiesen")
+        .count();
+    assert!(
+        geprueft <= schutz::MAX_FEHLVERSUCHE as usize,
+        "{geprueft} Codes geprüft"
+    );
+    assert_eq!(secret_von(&pool, "nutzerin").await, None);
+    assert!(!totp_aktiv(&pool).await);
+}
+
+#[tokio::test]
+async fn aktivierung_und_fehlcode_stehen_im_zugangsprotokoll() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = nutzerin(&app).await;
+    let secret = einrichtung_beginnen(&app, &cookie).await;
+
+    bestaetigen(&app, &cookie, &falscher_code(&secret)).await;
+    let (status, _) = bestaetigen(&app, &cookie, &richtiger_code(&secret)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        audit_ereignisse(&pool).await,
+        vec![
+            paar("zweitfaktor_einrichtung_abgewiesen", "totp"),
+            paar("zweitfaktor_aktiviert", "totp"),
+        ]
+    );
 }

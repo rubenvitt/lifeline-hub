@@ -82,6 +82,37 @@ pub async fn erfolg(pool: &SqlitePool, benutzer_id: i64) -> Result<(), AppError>
     Ok(())
 }
 
+/// Verwirft eine begonnene, noch nicht aktive Einrichtung: Secret und Zeitstempel fallen weg.
+/// Bei aktivem TOTP ändert sich nichts.
+pub async fn einrichtung_verwerfen(pool: &SqlitePool, benutzer_id: i64) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE benutzer SET totp_secret = NULL, totp_einrichtung_seit = NULL \
+         WHERE id = ? AND totp_aktiviert = 0",
+    )
+    .bind(benutzer_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Verwirft die Einrichtung wie [`einrichtung_verwerfen`], aber nur, wenn die Sperre läuft: nach
+/// einem Fehlversuch, der die Schwelle erreicht hat. `true` heißt verworfen.
+pub async fn einrichtung_verwerfen_wenn_gesperrt(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    jetzt_unix: i64,
+) -> Result<bool, AppError> {
+    let ergebnis = sqlx::query(
+        "UPDATE benutzer SET totp_secret = NULL, totp_einrichtung_seit = NULL \
+         WHERE id = ? AND totp_aktiviert = 0 AND totp_gesperrt_bis > ?",
+    )
+    .bind(benutzer_id)
+    .bind(jetzt_unix)
+    .execute(pool)
+    .await?;
+    Ok(ergebnis.rows_affected() == 1)
+}
+
 /// Nimmt den Zeitschritt `schritt` eines gültigen Codes an, wenn er nach dem zuletzt
 /// angenommenen liegt, und merkt ihn sich. `false` heißt: dieser oder ein späterer Schritt galt
 /// schon, der Code ist verbraucht.

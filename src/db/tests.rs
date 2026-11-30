@@ -4841,7 +4841,8 @@ async fn migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
         String,
         Option<i64>,
     );
-    let alle = "SELECT id, zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id \
+    let alle =
+        "SELECT id, zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id \
                 FROM auth_audit ORDER BY id";
     let zeilen_vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
 
@@ -4852,7 +4853,10 @@ async fn migration_0400_auth_audit_rebuild_erhaelt_zeilen_sequenz_und_schema() {
     sqlx::raw_sql(MIGRATION_0400).execute(&pool).await.unwrap();
 
     let zeilen_nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
-    assert_eq!(zeilen_nachher, zeilen_vorher, "Zeilen samt org_id verlustfrei");
+    assert_eq!(
+        zeilen_nachher, zeilen_vorher,
+        "Zeilen samt org_id verlustfrei"
+    );
     assert_eq!(
         schema_von(&pool, "auth_audit").await,
         schema_vorher,
