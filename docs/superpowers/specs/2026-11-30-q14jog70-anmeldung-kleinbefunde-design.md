@@ -90,7 +90,7 @@ AUTH-08 hatte keine Alternative.
 ### ADR
 
 ADR-0016 ist `akzeptiert` und damit unveränderlich (`docs/architektur/AGENTS.md`). Die neue
-**ADR-0117** ersetzt sie (`ersetzt: ADR-0016`, dort `status: ersetzt`, `ersetzt_durch`), übernimmt
+**ADR-0120** ersetzt sie (`ersetzt: ADR-0016`, dort `status: ersetzt`, `ersetzt_durch`), übernimmt
 deren Regeln und Prüfungen und ergänzt:
 
 - MUST: Die Passkey-Pflicht wirkt nur, solange `webauthn` konfiguriert und aktiviert ist; das

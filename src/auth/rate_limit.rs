@@ -273,7 +273,7 @@ pub fn erfolg(ip: IpAddr, benutzername: &str) {
 /// wie die Anmeldesperre, aber ohne Konto. Er zählt nur unbekannte Zugänge und gescheiterte
 /// Einlösungen, nie eine falsche Uhr oder Signatur eines bekannten Zugangs. Sonst sperrte ein Gerät
 /// mit falscher Uhr die ganze Wache hinter derselben NAT-Adresse aus. Er berührt die
-/// Anmeldesperre nicht und sie ihn nicht (ADR-0117: die Sperre gehört den Anmeldewegen).
+/// Anmeldesperre nicht und sie ihn nicht (ADR-0120: die Sperre gehört den Anmeldewegen).
 pub mod maschine {
     use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
 

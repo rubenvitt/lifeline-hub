@@ -153,7 +153,7 @@ pub async fn is_passkey_weg_aktiv(conn: &mut sqlx::SqliteConnection) -> Result<b
 pub const PASSKEY_PFLICHT_HAELT_WEBAUTHN: &str =
     "Passkeys können nicht abgeschaltet werden, solange sich ein Admin hier nur per Passkey anmelden darf";
 
-/// Ob ein aktiver System-Admin mit Anmelde-Passkey unter der Passkey-Pflicht steht (ADR-0117).
+/// Ob ein aktiver System-Admin mit Anmelde-Passkey unter der Passkey-Pflicht steht (ADR-0120).
 /// Solange einer das tut, ist der Passkey sein einziger Weg hinein; ohne `webauthn` gälte sein
 /// ausgelieferter Passwort-Hash hier stillschweigend wieder.
 async fn has_passkey_pflichtigen_admin(pool: &SqlitePool) -> Result<bool, AppError> {

@@ -874,7 +874,7 @@ Herleitung in
   - **Kontogeheimnisse nur über `stammdaten::geheimnis`** (age an den Empfänger aus der
     Meldung, nur bei bestätigter Platte, Admins nur mit Anmelde-Passkey, keine Gerätekonten).
     Ob die Passkey-Pflicht gilt, sagt allein `geheimnis::is_passkey_pflichtig` (Login,
-    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0117](../docs/architektur/entscheidungen/ADR-0117-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md).
+    Einmalpasswort, Notfallbefehl `auth::notfall`); die Pflicht am Login regelt [ADR-0120](../docs/architektur/entscheidungen/ADR-0120-die-passkey-pflicht-gilt-nur-mit-aktivem-passkey-weg-und-wege-ohne-konto-zaehlen-getrennt.md).
   - **Systemrolle `admin` vom Hub nur an einer Instanz mit einer Org** (`uebernehmen`); sonst
     `keiner` mit Hinweis an der Kopplung.
   - **Der Bestand ist, was die Lieferung als Zeile baut** (LLH-1871): Was in

@@ -589,7 +589,7 @@ pub async fn einmalpasswort(
     let einmalpasswort = crate::auth::passwort_wechsel::erzeuge_einmalpasswort();
     let hash = crate::auth::provider::password::hash_gedrosselt(&einmalpasswort).await?;
 
-    // Rettungsweg bei verlorenem Passkey (LLH-1493, ADR-0117): wo für das Ziel die
+    // Rettungsweg bei verlorenem Passkey (LLH-1493, ADR-0120): wo für das Ziel die
     // Passkey-Pflicht gilt, wäre das Einmalpasswort sonst wertlos. Seine Anmelde-Passkeys fallen
     // mit; den neuen legt er nach der Anmeldung selbst an.
     let passkeys_entfernen =

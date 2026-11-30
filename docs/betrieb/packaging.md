@@ -166,7 +166,7 @@ und bootstrappt das Admin-Konto.
 ### Notfall: Admin ohne Passkey (LLH-1493)
 
 Ein System-Admin mit Passkey meldet sich an einer Installation, die Stammdaten an einen ELW
-verteilt, nicht per Passwort an (ADR-0117). Verliert er seinen Passkey, gibt ihm ein anderer Admin
+verteilt, nicht per Passwort an (ADR-0120). Verliert er seinen Passkey, gibt ihm ein anderer Admin
 in der Benutzerverwaltung ein Einmalpasswort; das entfernt dabei seine Passkeys. Gibt es keinen
 anderen Admin, hilft der Startbefehl am Server:
 

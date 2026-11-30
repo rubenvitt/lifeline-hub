@@ -1112,7 +1112,7 @@ pub enum Command {
     /// Den Lizenztext ausgeben (LLH-1446, Quelle: `LICENSE`).
     Lizenz,
     /// Notfall: einem System-Admin, der seinen Passkey verloren hat, wieder Zugang geben
-    /// (LLH-1493, ADR-0117).
+    /// (LLH-1493, ADR-0120).
     ///
     /// Entfernt seine Anmelde-Passkeys, setzt ein Einmalpasswort mit Wechselpflicht und beendet
     /// seine Sitzungen; die Admin-Spur hält es fest. Für den Fall, dass kein anderer Admin ihm in
