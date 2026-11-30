@@ -126,12 +126,14 @@ test('Fahrzeug: Stromerzeuger laden – Block „Beladung“ und Meldebild „Be
   await expect(zeile(page, 'Stromerzeuger')).toBeVisible();
   await expect(block).toContainText('1 Posten');
 
+  // Die Gruppe „Beladung“ steht im Meldeblatt, dem Kräftebaum auf Papier (LLH-2241); im DOM
+  // steht es immer ganz aufgeklappt.
   await page.goto(`/einsaetze/${s.einsatzId}/kraefteuebersicht`);
-  await page.getByRole('radio', { name: 'alles', exact: true }).click();
-  const beladung = page.locator('main tr').filter({ hasText: /^Beladung/ });
+  const blatt = page.locator('[data-lfh="meldeblatt-druck"] tr');
+  const beladung = blatt.filter({ hasText: /^Beladung/ });
   await expect(beladung).toHaveCount(1);
   await expect(beladung).toContainText(/Beladung\s*· 1 Posten/);
-  await expect(page.locator('main tr').filter({ hasText: 'Stromerzeuger' })).toHaveCount(1);
+  await expect(blatt.filter({ hasText: 'Stromerzeuger' })).toHaveCount(1);
 });
 
 test('Bereitstellungsraum: im geplanten Raum zuordnen und lösen (LLH-1225)', async ({ page }) => {

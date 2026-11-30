@@ -23,7 +23,21 @@ import { nebenwegWaehlen } from './nebenweg-kern';
  *
  * Seeding per `page.request`: ein Meldebild ohne Zeilen hat keinen Baum und keinen
  * Bildlaufweg, jede Messung wäre grün durch Nichtstun.
+ *
+ * Seit LLH-2241 steht am Bildschirm die Einheitenliste; der Baum steht nur noch auf Papier, im
+ * Meldeblatt (`[data-lfh="meldeblatt-druck"]`, am Schirm `display: none`, immer ganz aufgeklappt).
+ * Gemessen wird deshalb im Meldeblatt; die Gegenprobe am Bildschirm blendet es per Stilregel ein.
  */
+
+const BLATT = '[data-lfh="meldeblatt-druck"]';
+
+/** Blendet das Meldeblatt am Bildschirm ein (nur für die Gegenprobe); gibt das Entfernen zurück. */
+async function blattAmSchirm(page: Page) {
+  const regel = await page.addStyleTag({
+    content: `${BLATT} { display: block !important; }`,
+  });
+  return () => regel.evaluate((el) => (el as Element).remove());
+}
 
 /**
  * Computed-Style- und Geometriewerte des Meldebilds im aktuellen Medium, per `evaluate` —
@@ -31,15 +45,16 @@ import { nebenwegWaehlen } from './nebenweg-kern';
  * innerhalb der Druckwurzel.
  */
 async function druckLage(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((blattSel) => {
     const wurzel = document.querySelector('.kraefte-print-root')!;
-    const koerper = document.querySelector('.ant-table-body')!;
-    const halter = document.querySelector('.ant-table-sticky-holder');
-    const werkzeuge = document.querySelector('[data-lfh="datensicht-werkzeuge"]')!;
-    const fixZelle = document.querySelector('tr.ant-table-row td.ant-table-cell-fix-start')!;
+    const blatt = document.querySelector(blattSel)!;
+    const koerper = blatt.querySelector('.ant-table-body')!;
+    const halter = blatt.querySelector('.ant-table-sticky-holder');
+    const werkzeuge = blatt.querySelector('[data-lfh="datensicht-werkzeuge"]')!;
+    const fixZelle = blatt.querySelector('tr.ant-table-row td.ant-table-cell-fix-start')!;
     // Die erste DATENZEILE: antd schiebt bei `scroll.x` eine `ant-table-measure-row` voran.
     const zellen = Array.from(
-      document.querySelector('tr.ant-table-row')!.querySelectorAll(':scope > td'),
+      blatt.querySelector('tr.ant-table-row')!.querySelectorAll(':scope > td'),
     ) as HTMLElement[];
     const letzte = zellen[zellen.length - 1];
     const w = wurzel.getBoundingClientRect();
@@ -54,7 +69,7 @@ async function druckLage(page: Page) {
       fixPosition: getComputedStyle(fixZelle).position,
       werkzeugeDisplay: getComputedStyle(werkzeuge).display,
     };
-  });
+  }, BLATT);
 }
 
 /**
@@ -77,18 +92,15 @@ test('Druckpfad des Meldebilds: die Neutralisierer WIRKEN, und keine Spalte ragt
 
   await page.setViewportSize({ width: A4_DRUCKBREITE, height: 800 });
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  await expect(page.getByText('Ohne Einheit', { exact: true })).toHaveCount(1);
-
-  // Aufklappen über das Symbol: erst die Mittelzeilen erzeugen mit ihren langen Namen den Überhang.
-  const zeilen = page.locator('tr.ant-table-row');
-  const symbolIn = (index: number) =>
-    zeilen.nth(index).locator('td.ant-table-cell-fix-start .ant-table-row-expand-icon');
-  await expect(zeilen).toHaveCount(1);
-  await symbolIn(0).click();
+  // Das Blatt ist immer aufgeklappt: die Mittelzeilen erzeugen mit ihren langen Namen den Überhang.
+  const zeilen = page.locator(BLATT).locator('tr.ant-table-row');
   await expect(zeilen).toHaveCount(9);
+  await expect(page.locator(BLATT).getByText('Ohne Einheit', { exact: true })).toHaveCount(1);
 
   // ── GEGENPROBE `screen`: die Enge ist echt, der Container schneidet wirklich ab.
+  const ausblenden = await blattAmSchirm(page);
   const bildschirm = await druckLage(page);
+  await ausblenden();
   expect(
     bildschirm.koerperUeberhang,
     `Vorbedingung: am Bildschirm muss der Bildlaufcontainer echten Überhang tragen (gemessen ${bildschirm.koerperUeberhang}px)`,
@@ -130,7 +142,7 @@ test('Druckpfad des Meldebilds: die Neutralisierer WIRKEN, und keine Spalte ragt
   // (c) Hängender Einzug im Druck (LFH-977): die Kräfte stehen rechts von „Ohne Einheit“, und
   //     kein Text ragt aus seiner Zelle. Die Einheitenspalte hat keine Breite; eine Hülle neben
   //     antds Floats behielt hier ~12 px, weil Floats nicht zur Mindestbreite der Zelle zählen.
-  const einzug = await baumLage(page, '.kraefte-print-root');
+  const einzug = await baumLage(page, BLATT);
   expect(einzug.filter((z) => z.ebene === 1)).toHaveLength(8);
   pruefeHaengendenEinzug(einzug, `Meldebild-Druck ${A4_DRUCKBREITE} px`, 'inhalt');
 
@@ -150,9 +162,10 @@ test('Druckpfad des Meldebilds: die Neutralisierer WIRKEN, und keine Spalte ragt
  * Die Wiederholung auf dem PDF-Blatt selbst ist nicht belegt (PDF-Text komprimiert).
  */
 async function kopfLage(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((blattSel) => {
     const wurzel = document.querySelector('[data-lfh="druckwurzel"]')!;
-    const mitZeilen = Array.from(wurzel.querySelectorAll('table')).filter(
+    const blatt = wurzel.querySelector(blattSel)!;
+    const mitZeilen = Array.from(blatt.querySelectorAll('table')).filter(
       (t) => t.querySelector('tbody tr.ant-table-row') !== null,
     );
     const kopf = mitZeilen[0]?.querySelector('thead');
@@ -162,12 +175,12 @@ async function kopfLage(page: Page) {
       tabellenMitZeilen: mitZeilen.length,
       koerperHatKopf: kopf != null,
       kopfDisplay: kopf ? getComputedStyle(kopf).display : 'kein thead',
-      halter: wurzel.querySelector('.ant-table-sticky-holder') != null,
+      halter: blatt.querySelector('.ant-table-sticky-holder') != null,
       seitenkopf: seitenkopf ? getComputedStyle(seitenkopf).display : 'fehlt',
       druckkopf: druckkopf ? getComputedStyle(druckkopf).display : 'fehlt',
-      zeilen: wurzel.querySelectorAll('tr.ant-table-row').length,
+      zeilen: blatt.querySelectorAll('tr.ant-table-row').length,
     };
-  });
+  }, BLATT);
 }
 
 test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf — über den Knopf und über Strg+P', async ({
@@ -178,7 +191,7 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
   await seedeKraefte(page, einsatzId, 8);
   await page.setViewportSize({ width: A4_DRUCKBREITE, height: 800 });
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  await expect(page.locator('tr.ant-table-row')).toHaveCount(1);
+  await expect(page.locator(BLATT).locator('tr.ant-table-row')).toHaveCount(9);
 
   // Vorbedingung am Bildschirm: Kopf im Halter, Körper ohne `thead`.
   const schirm = await kopfLage(page);
@@ -194,12 +207,14 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
     window.print = () => {
       window.dispatchEvent(new Event('beforeprint'));
       w.halterBeimDruck.push(
-        document.querySelector('[data-lfh="druckwurzel"] .ant-table-sticky-holder') != null,
+        document.querySelector(
+          '[data-lfh="druckwurzel"] [data-lfh="meldeblatt-druck"] .ant-table-sticky-holder',
+        ) != null,
       );
       w.gedruckt += 1;
     };
   });
-  await nebenwegWaehlen(page, 'Weitere Aktionen zum Meldebild', 'Drucken / als PDF');
+  await nebenwegWaehlen(page, 'Weitere Aktionen zur Kräfteübersicht', 'Drucken / als PDF');
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { gedruckt: number }).gedruckt))
     .toBe(1);
@@ -215,7 +230,7 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
   expect(knopf.tabellenMitZeilen, 'Knopf: genau eine Tabelle mit Datenzeilen').toBe(1);
   expect(knopf.koerperHatKopf, 'Knopf: Körpertabelle trägt ihren Kopf').toBe(true);
   expect(knopf.kopfDisplay, 'Knopf: Kopf wiederholt sich je Blatt').toBe('table-header-group');
-  expect(knopf.zeilen, 'Knopf: „vorbereiten" hat die Mittel aufgeklappt').toBe(9);
+  expect(knopf.zeilen, 'Knopf: alle Mittel stehen auf dem Blatt').toBe(9);
   expect(knopf.seitenkopf, 'Seitenkopf im Druck ausgeblendet').toBe('none');
   expect(knopf.druckkopf, 'Druckkopf steht auf Papier').not.toBe('none');
 
@@ -251,9 +266,9 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
  *   (d) nur Chromium: das PDF hat höchstens {@link MAX_SEITEN} Seiten, jede mit Tabellenkopf, und
  *       keine Kraft fehlt.
  *
- * Gedruckt wird über den Knopf (Stub für `window.print`, wie NACHWEIS 2b): `vorbereiten` klappt
- * alle Mittel auf, `beforeprint` nimmt die stehende Kopfzeile weg — derselbe Stand wie beim
- * echten Druck.
+ * Gedruckt wird über den Knopf (Stub für `window.print`, wie NACHWEIS 2b): `beforeprint` nimmt
+ * die stehende Kopfzeile weg — derselbe Stand wie beim echten Druck. Aufgeklappt ist das Blatt
+ * immer (LLH-2241).
  *
  * Eine Einheit mit langem Auftrag wirbt um Breite; ohne sie verteilte die Tabelle die Breite schon
  * nach Inhalt passabel, und der Anteil der ersten Spalte bliebe unbelegt.
@@ -268,9 +283,9 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
  * Kürzel schrumpfen würde. Personen tragen seit LLH-1025 kein Kürzel mehr, sondern eine
  * Positionsmarke mit Mindestbreite.
  *
- * Zweiter Fall mit eingeblendeten Zusatzspalten (LFH-1109): so druckte Safari, und mit zehn Spalten
- * blieben der ersten 112 px. Mutationsprobe: in `KraefteuebersichtPage.tsx` den Filter über
- * `NUR_AM_SCHIRM` streichen → (a) rot in Chromium, Firefox und WebKit (123 px).
+ * Funkrufname und „Fahrzeuge und Personal“ stehen nie auf dem Blatt (LFH-1109, (b2)); seit
+ * LLH-2241 hat die Seite keine Spaltenwahl mehr, die sie einblenden könnte. Mutationsprobe: in
+ * `kraefte/meldebild/MeldeblattDruck.tsx` den Filter über `NUR_AM_SCHIRM` streichen → (a)/(b2) rot.
  */
 const KRAEFTE_LESBAR = 40;
 /** Mindestbreite der ersten Spalte auf A4 hoch, in CSS-Pixeln (gut ein Drittel der Nutzbreite). */
@@ -282,8 +297,8 @@ const MAX_SEITEN = 4;
 const EINHEIT_LESBAR = 'Einsatzeinheit Musterstadt-Nordwest 2';
 
 async function lesbarkeit(page: Page) {
-  return page.evaluate(() => {
-    const wurzel = document.querySelector('.kraefte-print-root')!;
+  return page.evaluate((blattSel) => {
+    const wurzel = document.querySelector(blattSel)!;
     /** Anzahl verschiedener Zeilenoberkanten eines Textknotens. */
     const zeilenVon = (knoten: Node) => {
       const r = document.createRange();
@@ -332,14 +347,10 @@ async function lesbarkeit(page: Page) {
       reihen,
       koepfe,
     };
-  });
+  }, BLATT);
 }
 
-/**
- * Gemeinsamer Ablauf beider Lesbarkeitsfälle. `zusatz`: Funkrufname und „Fahrzeuge und Personal“
- * stehen am Schirm, wie ab `xxl` oder per Handwahl (LFH-1109).
- */
-async function pruefeLesbarkeit(page: Page, browserName: string, zusatz: boolean) {
+async function pruefeLesbarkeit(page: Page, browserName: string) {
   test.setTimeout(120_000);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Meldebild lesbar ${Date.now()}`);
@@ -376,30 +387,18 @@ async function pruefeLesbarkeit(page: Page, browserName: string, zusatz: boolean
   expect(auftrag.ok(), `Seeding Auftrag: ${auftrag.status()} ${await auftrag.text()}`).toBeTruthy();
   await page.setViewportSize({ width: A4_DRUCKBREITE, height: 800 });
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  const zeilen = page.locator('tr.ant-table-row');
-  await expect(zeilen).toHaveCount(2);
-  await expect(page.getByText('Verletztenablage', { exact: false })).toHaveCount(1);
-  if (zusatz) {
-    for (const [knopf, spalte] of [
-      // Erst ohne Zähler (Vorgabe), nach der ersten eigenen Wahl mit (LLH-1790).
-      [/^Spalten — /, 'Funkrufname'],
-      [/^Spalten · 1 ausgeblendet/, 'Fahrzeuge und Personal'],
-    ] as const) {
-      await page.getByRole('button', { name: knopf }).click();
-      await page.getByRole('menuitem', { name: spalte }).click();
-      await page.keyboard.press('Escape');
-    }
-    await expect(page.getByRole('columnheader', { name: 'Funkrufname' })).toHaveCount(1);
-  }
+  // Kräfte, „Ohne Einheit“, die Einheit, ihre Materialgruppe und der Posten: alle aufgeklappt.
+  const zeilen = page.locator(BLATT).locator('tr.ant-table-row');
+  await expect(zeilen).toHaveCount(KRAEFTE_LESBAR + 4);
+  await expect(page.locator(BLATT).getByText('Verletztenablage', { exact: false })).toHaveCount(1);
 
   await page.evaluate(() => {
     window.print = () => {
       window.dispatchEvent(new Event('beforeprint'));
     };
   });
-  await nebenwegWaehlen(page, 'Weitere Aktionen zum Meldebild', 'Drucken / als PDF');
-  // Kräfte, „Ohne Einheit“, die Einheit, ihre Materialgruppe und der Posten.
-  await expect(zeilen, '„vorbereiten“ klappt alle Kräfte auf').toHaveCount(KRAEFTE_LESBAR + 4);
+  await nebenwegWaehlen(page, 'Weitere Aktionen zur Kräfteübersicht', 'Drucken / als PDF');
+  await expect(zeilen).toHaveCount(KRAEFTE_LESBAR + 4);
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => document.fonts.ready);
 
@@ -456,22 +455,11 @@ async function pruefeLesbarkeit(page: Page, browserName: string, zusatz: boolean
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await page.emulateMedia({ media: null });
-  if (zusatz) {
-    // Am Bildschirm stehen sie nach dem Druck wieder.
-    await expect(page.getByRole('columnheader', { name: 'Funkrufname' })).toHaveCount(1);
-  }
 }
 
 test(`Lesbarkeit auf A4: ${KRAEFTE_LESBAR} Kräfte, Name höchstens zwei Zeilen, kein Kopf bricht im Wort, höchstens ${MAX_SEITEN} Seiten`, async ({
   page,
   browserName,
 }) => {
-  await pruefeLesbarkeit(page, browserName, false);
-});
-
-test('Lesbarkeit auf A4 mit eingeblendeten Zusatzspalten: das Blatt bleibt bei den Grundspalten', async ({
-  page,
-  browserName,
-}) => {
-  await pruefeLesbarkeit(page, browserName, true);
+  await pruefeLesbarkeit(page, browserName);
 });

@@ -13,12 +13,13 @@ import {
 } from './kern';
 
 /**
- * Bilder des Kapitels „Meldebild und Kräfte-Zeitachse“ (`docs/anwender/kapitel/meldebild.md`).
+ * Bilder des Kapitels „Kräfteübersicht und Kräfte-Zeitachse“ (`docs/anwender/kapitel/meldebild.md`).
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep meldebild`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
- *                             frontend/src/kraefte/Statusband.tsx,
+ *                             frontend/src/kraefte/meldebild/ (Kennzahlen, Hinweise, Liste)
+ *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
  *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (in EinheitDetailPage.tsx)
  *   zeitachse-nachtragen.png  frontend/src/kraefte/KraftZeitachse.tsx (Dialog „Nachtragen“)
@@ -26,10 +27,10 @@ import {
  *
  * Demo-Lücke (D3): die Demo-Daten tragen keine Ereignisse der Kräfte-Zeitachse. Die Spec trägt
  * für zwei Einheiten Alarmierung und Eintreffen nach und berichtigt ein falsches Eintreffen, damit
- * Spalte „Im Einsatz“ und die Zeitachse etwas zeigen.
+ * „Im Einsatz“ im Seitenblick und die Zeitachse etwas zeigen.
  *
- * Den Kräftebaum (Untereinheiten unter dem Sanitätszug, Besatzung, „Ohne Fahrzeug“, Material mit
- * Ausfall) tragen die Demo-Daten selbst (LLH-1230).
+ * Untereinheiten unter dem Sanitätszug, Besatzung, „Ohne Fahrzeug“ und Material mit Ausfall tragen
+ * die Demo-Daten selbst (LLH-1230).
  */
 
 const KAPITEL = 'meldebild';
@@ -102,21 +103,25 @@ test.describe(KAPITEL, () => {
     }
   });
 
-  test('Meldebild mit Statusband und Kräftebaum', async ({ page }) => {
+  test('Kräfteübersicht mit Kennzahlen, Hinweisen und Einheitenliste', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
-    const raster = page.getByRole('table');
-    // Stufe „Einheiten“: die Staffel steht als Untereinheit unter dem Zug.
-    await expect(raster.getByText('Rettungsstaffel')).toBeVisible();
-    await expect(page.locator('[data-lfh="im-einsatz"]').first()).toBeVisible();
-    // Das Fahrzeug des Zugs aufklappen: seine Besatzung zeigt sich.
-    const fahrzeug = raster.locator('tr[data-row-key^="ef-"]').first();
-    await fahrzeug.locator('.ant-table-row-expand-icon').click();
-    await expect(raster.locator('tr[data-row-key^="ep-"]').first()).toBeVisible();
+    const liste = page.locator('[data-lfh="kraefte-liste"]');
+    // Die Staffel steht eingerückt unter dem Zug.
+    await expect(liste.getByText('Rettungsstaffel')).toBeVisible();
+    await expect(page.locator('[data-lfh="kraefte-aufmerksamkeit"]')).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'meldebild');
+
+    // Ein Klick auf die Zeile des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung.
+    await liste.locator('tr.ant-table-row').filter({ hasText: 'Sanitätszug Musterstadt' }).click();
+    const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
+    await expect(blick.locator('[data-lfh="seitenblick-mittel"]').first()).toBeVisible();
+    await expect(blick.locator('[data-lfh="im-einsatz"]')).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'meldebild-seitenblick');
   });
 
   test('Zeitachse einer Einheit', async ({ page }) => {

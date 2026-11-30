@@ -64,14 +64,19 @@ const SEITEN = [
   {
     name: 'Kräfteübersicht',
     pfad: (id: string) => `/einsaetze/${id}/kraefteuebersicht`,
-    zeichen: (page: Page) => page.locator('[data-lfh="einheit-zeichen"] svg'),
-    // Beide Einheiten; der Abschnitt trägt im Meldebild kein Zeichen.
+    zeichen: (page: Page) =>
+      page.locator('[data-lfh="kraefte-liste"] [data-lfh="einheit-zeichen"] svg'),
+    // Auf Papier steht das Meldeblatt (LLH-2241), am Schirm die Liste.
+    druck: (page: Page) =>
+      page.locator('[data-lfh="meldeblatt-druck"] [data-lfh="einheit-zeichen"] svg'),
+    // Beide Einheiten; der Abschnitt trägt in der Kräfteübersicht kein Zeichen.
     anzahl: 2,
   },
   {
     name: 'Organigramm',
     pfad: (id: string) => `/einsaetze/${id}/einsatzabschnitte?ansicht=organigramm`,
     zeichen: (page: Page) => page.locator('[data-lfh="org-zeichen"] svg'),
+    druck: (page: Page) => page.locator('[data-lfh="org-zeichen"] svg'),
     // Abschnitt und beide Einheiten.
     anzahl: 3,
   },
@@ -114,7 +119,11 @@ for (const modus of ['dark', 'light'] as const) {
       ).toEqual([]);
       expect(unterDrei(werte), `${seite.name}: unter 3 : 1 (${modus})`).toEqual([]);
 
-      const druck = await imDruck(page, zeichen);
+      const druckZeichen = seite.druck(page);
+      const druck = await imDruck(page, druckZeichen);
+      expect(await druckZeichen.count(), `${seite.name}: Zeichen im Druck`).toBeGreaterThanOrEqual(
+        seite.anzahl,
+      );
       expect(druck.hinterlegt, `${seite.name}: Zeichen mit Theme im Druck`).toBe(0);
       expect(
         druck.hintergruende.filter((f) => f !== 'rgba(0, 0, 0, 0)'),

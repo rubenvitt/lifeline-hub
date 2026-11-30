@@ -306,7 +306,7 @@ const BEOBACHTER_ROUTEN: {
     vorbedingung: async (page) => {
       // Drucken ist ein Nebenweg des Kopfs (LLH-1786), bei 390 px hinter „Weitere“.
       await expect(
-        page.getByRole('button', { name: 'Weitere Aktionen zum Meldebild' }),
+        page.getByRole('button', { name: 'Weitere Aktionen zur Kräfteübersicht' }),
         'Vorbedingung: der Auslöser der Nebenwege steht — Drucken bleibt erreichbar',
       ).toBeVisible();
       await expect(

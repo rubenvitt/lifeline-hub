@@ -58,6 +58,7 @@ import { useZeilenFehler } from '../components/useZeilenFehler';
 import StatusWahl from '../components/StatusWahl';
 import { kategorieDarstellung } from '../theme/statusFarben';
 import Datensicht, { HERVORGEHOBEN, spaltenFuer } from '../components/Datensicht';
+import { useSpaltenSchalterZustand } from '../components/SpaltenSchalter';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenFehler } from '../components/SeitenZustand';
 import EinsatzSeite, { type Nebenweg } from '../components/EinsatzSeite';
@@ -637,6 +638,10 @@ export default function KraefteuebersichtPage() {
       personalBekannt,
     ],
   );
+  // Keine Spaltenwahl (D5): der Zustand steht bei der Seite, die keinen Schalter zeichnet. So
+  // zeichnet auch die Sicht keinen, und ihr Sammelbanner schwebt über dem Kopf statt eine leere
+  // Werkzeugzeile zu halten (LLH-1479).
+  const keineSpaltenwahl = useSpaltenSchalterZustand<(typeof spalten)[number]['key']>();
 
   // Der Druck klappt nichts mehr auf: das Meldeblatt steht immer ganz im DOM (D9).
   const druckNebenwege = useDruckNebenwege({ vorbereiten: async () => true });
@@ -1077,6 +1082,7 @@ export default function KraefteuebersichtPage() {
             zeilenSchluessel="key"
             ladend={ladend}
             leerText={leerText}
+            spaltenSchalterAussen={keineSpaltenwahl}
             onZeileKlick={(l) => oeffne(l.key)}
             zeilenKlasse={(l) => {
               const h = hinweiseJeKey.get(l.key);

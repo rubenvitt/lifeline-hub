@@ -121,7 +121,7 @@ export interface SperrSzenario {
 
 const main = (page: Page) => page.getByRole('main');
 
-/** Umschalter und Suchfeld des Meldebilds, dazu „In Lagebericht übernehmen“ (schreibend). */
+/** Sichten und Suchfeld der Kräfteübersicht, dazu „In Lagebericht übernehmen“ (schreibend). */
 function meldebildZiele(berichtGesperrt: boolean) {
   return (page: Page, rolle: SperrRolle): SperrZiel[] => {
     const werkzeuge = page.locator('[data-lfh="meldebild-werkzeuge"]');
@@ -199,9 +199,8 @@ export const SPERR_SZENARIEN: SperrSzenario[] = [
     seiten: [
       meldebild(
         (page) =>
-          page
-            .getByRole('region', { name: 'Einheiten nach FMS-Status' })
-            .getByText('Modul Einheiten gesperrt'),
+          // Die Kennzahl „Einheiten“ steht auf „—“ und nennt den Grund (LLH-2241 D2).
+          page.locator('[data-lfh="kennzahl-notiz"]', { hasText: 'Modul Einheiten gesperrt' }),
         true,
       ),
       {
@@ -291,7 +290,15 @@ export const SPERR_SZENARIEN: SperrSzenario[] = [
     name: 'Aufträge',
     module: ['auftraege'],
     seiten: [
-      meldebild((page) => page.locator('[data-lfh="meldebild-auftrag-sperre"]').first(), false),
+      meldebild(
+        // Je Einheit unter „Lage“ statt des Auftrags (LLH-2241).
+        (page) =>
+          page
+            .locator('[data-lfh="kraefte-liste"]')
+            .getByText('Modul Aufträge gesperrt', { exact: true })
+            .first(),
+        false,
+      ),
     ],
   },
 ];
