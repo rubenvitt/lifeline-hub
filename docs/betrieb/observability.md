@@ -79,10 +79,16 @@ sie revisionssicher, im Backup enthalten und auswertbar (in der Verwaltung, sieh
 | `logout` | Abmeldung | — (nur `benutzer_id`) |
 | `passwort_geaendert` | Passwort selbst gewechselt (`POST /api/auth/password`), nach dem Speichern | der angemeldete Benutzer (mit `benutzer_id`) |
 | `passwort_wechsel_abgewiesen` | Passwortwechsel mit falschem Alt-Passwort | der angemeldete Benutzer (mit `benutzer_id`) |
+| `sitzung_beendet` | eine andere eigene Sitzung über die Sitzungsliste beendet, eine Zeile je Sitzung | der angemeldete Benutzer (mit `benutzer_id`) |
+| `zweitfaktor_aktiviert` | TOTP im Profil eingerichtet und bestätigt (`POST /api/auth/totp/enroll/finish`), Anmeldeweg `totp` | der angemeldete Benutzer (mit `benutzer_id`) |
+| `zweitfaktor_einrichtung_abgewiesen` | TOTP-Einrichtung mit falschem Passwort (`enroll/start`, Anmeldeweg `passwort`) oder falschem Code (`enroll/finish`, Anmeldeweg `totp`) | der angemeldete Benutzer (mit `benutzer_id`) |
 
 Beim Passwortwechsel schreibt nur die Prüfung des Alt-Passworts eine Zeile. Formfehler (`400`),
 ein abgeschalteter Passwort-Provider (`403`) und eine gesperrte Quelle (`429`) protokollieren
-nichts: dort wurde kein Passwort geprüft (LFH-827).
+nichts: dort wurde kein Passwort geprüft (LFH-827). Dasselbe gilt für die TOTP-Einrichtung
+(LLH-2175); dort schreibt auch eine abgelaufene oder verworfene Einrichtung nichts, denn es wurde
+kein Code geprüft. Eine begonnene Einrichtung gilt 15 Minuten und für höchstens fünf Codes
+(`auth::totp::schutz`).
 
 Bei aktivem TOTP gibt es **kein** `login_ok` nach dem Passwort-Schritt: solange der
 Zweitfaktor aussteht, ist niemand angemeldet.

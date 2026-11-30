@@ -63,7 +63,9 @@ Vorher eine Authenticator-App auf dem Telefon bereitlegen.
    ![Abschnitt „Sicherheit“ während der Einrichtung: QR-Code, Schlüssel zur manuellen Eingabe und das Feld für den Code aus der Authenticator-App](../bilder/profil-sicherheit/zweiter-faktor.png)
 
 4. Den sechsstelligen Code aus der App eingeben. Mit der sechsten Ziffer bestätigt die Seite
-   selbst; sonst „Bestätigen“ wählen.
+   selbst; sonst „Bestätigen“ wählen. Meldet die Seite „Keine offene Einrichtung. Bitte neu
+   beginnen.“, „Neu beginnen“ wählen und bei Schritt 2 weitermachen; den alten Eintrag in der
+   Authenticator-App löschen.
 5. Unter „Wiederherstellungscodes jetzt sichern“ die zehn Codes sichern, etwa mit „Codes
    kopieren“, und an einem sicheren Ort außerhalb des Telefons ablegen.
 
@@ -115,6 +117,10 @@ niemand hinein, auch mit dem richtigen Passwort nicht. Anmeldungen mit Passkey o
 Organisation fragen ihn nicht ab.
 
 - Jeder Code gilt nur einmal; ein mitgelesener Code öffnet keine zweite Anmeldung.
+- Eine begonnene Einrichtung gilt **15 Minuten** und für höchstens **fünf** Codes. Danach ist sie
+  verworfen, und es geht nur mit „Neu beginnen“ und dem aktuellen Passwort weiter. So kann
+  niemand, der an einem fremden, angemeldeten Gerät sitzt, den Code einer liegen gebliebenen
+  Einrichtung erraten.
 - Nach **fünf falschen Codes** in Folge ist der zweite Faktor des Kontos **15 Minuten** gesperrt.
   Wiederherstellungscodes gehen auch während der Sperre.
 - Die **Wiederherstellungscodes** zeigt die App nur einmal, direkt nach der Einrichtung. Jeder

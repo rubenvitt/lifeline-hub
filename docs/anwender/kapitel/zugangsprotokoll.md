@@ -133,6 +133,11 @@ Wie die Aktionen selbst gehen, beschreiben [Benutzer](benutzer.md) und
   Anmeldungen ohne eigene Zeile.
 - **„Sitzung beendet“**: die Person hat im Profil unter „Anmeldungen“ ein anderes Gerät
   abgemeldet, eine Zeile je Gerät. Beendet ein Admin, steht es unter „Zugangsänderungen“.
+- **„Zweitfaktor aktiviert“** und **„Zweitfaktor-Einrichtung abgewiesen“**: die Person hat im
+  Profil den zweiten Faktor eingerichtet bzw. dabei das Passwort (Anmeldeweg „Passwort“) oder den
+  Code (Anmeldeweg „Zweiter Faktor“) falsch eingegeben, siehe
+  [Profil und Sicherheit](profil-sicherheit.md). Mehrere Abweisungen in Folge, ohne dass die
+  Person selbst einrichtet, deuten auf jemanden an einem fremden, angemeldeten Gerät.
 
 Was nichts schreibt: das Deaktivieren eines Kontos beendet dessen Anmeldungen ohne eigene Zeile
 in dieser Spur, und eine Anmeldung, die nur abläuft, endet still.
