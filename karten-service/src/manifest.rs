@@ -1,5 +1,8 @@
 use crate::regions;
+use crate::storage::Storage;
+use anyhow::Context as _;
 use chrono::NaiveDate;
+use karten_katalog::signatur::{Signierer, HUELLE_DATEI, MANIFEST_DATEI};
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 
 #[derive(Clone)]
@@ -45,6 +48,30 @@ pub fn baue_manifest(versionen: &[PublishedVersion]) -> Vec<OfflineKatalogEintra
             })
         })
         .collect()
+}
+
+/// Veröffentlicht das Manifest der `versionen` (LLH-2203, ADR-0121). Mit Schlüssel zuerst die
+/// signierte Hülle, dann das alte Manifest für Hubs vor LLH-2203; ohne Schlüssel nur das alte. So
+/// liegt nie ein neueres altes Manifest neben einer älteren Hülle, ohne dass der Upload gescheitert
+/// ist.
+pub async fn veroeffentliche(
+    storage: &dyn Storage,
+    versionen: &[PublishedVersion],
+    signierer: Option<&Signierer>,
+) -> anyhow::Result<()> {
+    let js = serde_json::to_string(&baue_manifest(versionen)).context("Manifest-Serialisierung")?;
+    if let Some(s) = signierer {
+        let huelle = serde_json::to_vec(&s.signiere(js.clone()))
+            .context("Serialisierung der signierten Hülle")?;
+        storage
+            .put_bytes(HUELLE_DATEI, huelle)
+            .await
+            .context("Upload der signierten Hülle")?;
+    }
+    storage
+        .put_bytes(MANIFEST_DATEI, js.into_bytes())
+        .await
+        .context("Manifest-Upload")
 }
 
 /// Rekonstruiert eine PublishedVersion aus einem Manifest-Eintrag (Slug per

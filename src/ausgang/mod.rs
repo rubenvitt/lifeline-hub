@@ -3,6 +3,7 @@
 //! Der Lauf ([`lauf`]) stellt zu und schreibt das Ergebnis ins ETB; die Routen stehen in
 //! `src/routes/ausgang.rs`. Regeln: `src/AGENTS.md`, Ausgang an Menschen.
 
+pub mod grenze;
 pub mod lauf;
 pub mod nachricht;
 pub mod pdf;

@@ -4516,6 +4516,8 @@ dependencies = [
 name = "karten-katalog"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek",
  "serde",
  "serde_json",
  "url",
@@ -4532,6 +4534,7 @@ dependencies = [
  "bytes",
  "chrono",
  "clap",
+ "getrandom 0.4.3",
  "karten-katalog",
  "object_store",
  "osmpbf",
@@ -4539,6 +4542,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.2",
  "sqlx",
+ "subtle",
  "tempfile",
  "tokio",
  "tokio-cron-scheduler",
