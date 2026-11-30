@@ -66,6 +66,17 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
 6. **Bezeichnung** optional beim Anlegen, Vorgabe „Passkey vom <Datum>“; **zuletzt benutzt**
    wird bei jeder Anmeldung mit dem Passkey geschrieben.
 
+Nach dem Gegenlesen (30.11.2026):
+
+7. **Letzter Passkey unter Passkey-Pflicht** lässt sich weder im Profil noch durch einen Admin
+   entfernen (einzeln oder „alle“), sonst öffnete sich der Passwort-Login mit dem Hash, der auf
+   einem ELW liegt. Das Profil sagt „Lege erst einen neuen Passkey an“, die Benutzerverwaltung
+   verweist auf „Einmalpasswort vergeben“ (entfernt die Passkeys und ersetzt das Passwort in
+   einem Schritt, wie heute).
+8. **Anmeldungen beim Entfernen:** Der Dialog trägt ein vorab gesetztes Häkchen „Auch alle
+   anderen Anmeldungen beenden“. Im Profil enden alle anderen Sitzungen der Person (die eigene
+   bleibt), beim Admin alle Sitzungen des Kontos.
+
 ## Ansätze
 
 1. **Bestätigungsfenster an der Sitzung (gewählt).** Die Sitzung trägt `bestaetigt_at`. Eine
@@ -155,11 +166,19 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
 
 - `GET /api/auth/passkeys` → `[{ id, label, created_at, last_used_at }]` (neuer Typ
   `PasskeyAnzeige`, englische Wire-Felder).
-- `DELETE /api/auth/passkeys/{passkey_id}` → 204, ohne Bestätigung. Fremde oder unbekannte ID:
-  404. Schreibt `auth_audit` `passkey_entfernt`.
+- `DELETE /api/auth/passkeys/{passkey_id}?end_sessions=true|false` → 200 mit der Zahl beendeter
+  Sitzungen, ohne Bestätigung. Fremde oder unbekannte ID: 404. Mit `end_sessions` enden in
+  derselben Transaktion alle anderen Sitzungen der Person (`session::beenden` wie „Alle anderen
+  beenden“, Meldung an `live.melde_sitzung_ende`). Schreibt `auth_audit` `passkey_entfernt`.
 - Admin: `GET /api/users/{id}/passkeys`, `DELETE /api/users/{id}/passkeys/{passkey_id}` und
-  `DELETE /api/users/{id}/passkeys` (alle). `AdminUser`, Org-Grenze über `ziel_laden`. Schreibt
-  `admin_audit` `passkeys_entfernt` mit `passkeys_entfernt: n`.
+  `DELETE /api/users/{id}/passkeys` (alle), je mit `end_sessions` (dann alle Sitzungen des
+  Kontos, `session::alle_loeschen`). `AdminUser`, Org-Grenze über `ziel_laden`. Schreibt
+  `admin_audit` `passkeys_entfernt` mit `passkeys_entfernt: n` und der Zahl beendeter Sitzungen.
+- **Passkey-Pflicht:** Gilt für das Konto `is_passkey_pflichtig` und bliebe nach dem Löschen kein
+  Passkey übrig, antworten beide Wege 422 mit `grund: "letzter_passkey_unter_pflicht"` und
+  ändern nichts (Prüfung und Löschen in einer Transaktion). Der Text nennt den Ausweg:
+  im Profil „Lege erst einen neuen Passkey an.“, beim Admin „Vergib ein Einmalpasswort; es
+  entfernt die Passkeys und ersetzt das Passwort.“
 - `BenutzerAnzeige` bekommt `passkey_anzahl` (deutsches Wire-Feld, folgt dem Typ).
 - `zuletzt_benutzt_at` schreiben alle drei Assertion-Wege: benutzergebundene Anmeldung,
   discoverable Anmeldung, Bestätigung per Passkey (in `storage::aktualisiere_counter`).
@@ -176,7 +195,9 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
 - **Profil, Abschnitt „Passkey“** (`pages/ProfilPage.tsx`): eine Liste der eigenen Passkeys nach
   dem Muster `auth/SitzungsListe.tsx` (Bezeichnung, „angelegt am“, „zuletzt benutzt“ oder
   „noch nie benutzt“), je Zeile „Entfernen“ mit Rückfrage (unumkehrbar, Muster des
-  TOTP-Reset-Dialogs). Darunter „Passkey hinzufügen“.
+  TOTP-Reset-Dialogs) samt vorab gesetztem Häkchen „Auch alle anderen Anmeldungen beenden“.
+  Darunter „Passkey hinzufügen“. Den Grund `letzter_passkey_unter_pflicht` zeigt der Dialog als
+  Text, ohne zu schließen.
 - **„Passkey hinzufügen“** öffnet einen Dialog in zwei Schritten:
   1. *Bestätigen*, nur wenn `confirmed_until` fehlt oder abgelaufen ist: je nach `methods`
      Passwort (und Code), „Mit vorhandenem Passkey bestätigen“ oder „Bei <Anbieter> neu
@@ -222,6 +243,11 @@ Anmeldungen antworten dann 503, unter Passkey-Pflicht (ADR-0016) kommen Admins n
   OIDC-Tests).
 - Passkey erscheint in der Liste, lässt sich entfernen, danach scheitert die Anmeldung mit ihm;
   fremde ID: 404. Admin entfernt einzeln und alle, Admin-Spur-Eintrag, Org-Grenze (404).
+- Mit `end_sessions` enden die anderen Sitzungen (Profil) bzw. alle Sitzungen (Admin), ohne
+  bleiben sie.
+- Unter Passkey-Pflicht: letzten Passkey entfernen scheitert mit 422 (Profil und Admin, einzeln
+  und alle), der Passkey bleibt; mit einem zweiten Passkey geht das Entfernen des ersten.
+- Bestätigung per Passwort unter Passkey-Pflicht: 403.
 - „ELW verloren“: Passkeys der betroffenen Konten weg, der des handelnden Admins bleibt.
 - AUTH-07: Viele Starts derselben Person belegen einen Speicherplatz; eine Anmeldezeremonie
   einer anderen Person startet danach.
