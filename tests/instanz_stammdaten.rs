@@ -767,6 +767,65 @@ async fn elw_verloren_macht_die_verteilten_geheimnisse_wertlos() {
 }
 
 #[tokio::test]
+async fn elw_verloren_entfernt_passkeys_ausser_dem_des_handelnden_admins() {
+    let (hub, elw) = gekoppelt_mit_platte(true).await;
+    let max = konto_bereit(&hub, "maxmuster").await;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+             VALUES (1, x'0102', x'0304'), ({max}, x'0506', x'0708')"
+        ),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM instanz_geheimnis_lieferung WHERE benutzer_id = 1"
+        )
+        .await,
+        1,
+        "auch das Konto des Admins ist betroffen"
+    );
+    let (_, v) = common::anfrage(&hub.app, "GET", "/api/admin/instance", &hub.admin, None).await;
+    let k = v["kopplungen"][0]["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        &format!("/api/admin/instance/pairings/{k}/lost"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            &format!("SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = {max}")
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = 1"
+        )
+        .await,
+        1,
+        "der Passkey des handelnden Admins bleibt"
+    );
+    let detail = eine::<String>(
+        &hub.pool,
+        "SELECT detail FROM admin_audit WHERE aktion = 'instanz_elw_verloren' \
+         ORDER BY id DESC LIMIT 1",
+    )
+    .await;
+    assert!(detail.contains(r#""passkeys_entfernt":1"#), "{detail}");
+}
+
+#[tokio::test]
 async fn sso_konto_bekommt_am_elw_ein_einmalpasswort() {
     let (hub, elw) = gekoppelt_mit_platte(true).await;
     let sina = konto_bereit(&hub, "sinasso").await;
