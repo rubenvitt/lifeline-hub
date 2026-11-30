@@ -14,7 +14,9 @@ import { IconKreuz } from '../icons';
  * trägt `useEingangshinweis.tsx`.
  *
  * Als Portal an `document.body`: der Kopf, in dem die Zentrale montiert ist, vererbte sonst seine
- * Zeilenhöhe und Farben.
+ * Zeilenhöhe und Farben. Damit steht es aber auch außerhalb von `.ant-app`, die Schrift und
+ * Grundgröße der App setzt: beides trägt das Band selbst, sonst fiel sein Text auf die
+ * Serifenschrift des Browsers in 16 px zurück (nur die antd-Knöpfe hatten ihre eigene).
  *
  * **Es weicht unteren Leisten aus** (LLH-1424): schnitte es eine angemeldete Fußleiste
  * (ETB-Erfassung, Aktionsleiste des Befehlsentwurfs, Speicherleiste …), steht es über deren
@@ -59,6 +61,8 @@ export default function Eingangsband({
         zIndex: token.zIndexPopupBase - 1,
         background: token.colorBgElevated,
         color: token.colorText,
+        fontFamily: token.fontFamily,
+        fontSize: token.fontSize,
         border: `1px solid ${token.colorBorderSecondary}`,
         borderInlineStart: `4px solid ${token.colorInfo}`,
         borderRadius: token.borderRadiusLG,
