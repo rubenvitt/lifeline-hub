@@ -68,6 +68,72 @@ const ORG_FLOOR_AUSNAHME: &[(&str, &str)] = &[
     ("einsatz", "modul_override_setzen"),
 ];
 
+/// Schreibende Einsatz-Routen (POST/PUT/PATCH/DELETE), die BEWUSST nur das Lese-Gate
+/// `EinsatzLesezugriff` ziehen (LLH-2198, ADR-0005). Jeder Eintrag braucht eine Begründung; eine
+/// neue schreibende Route mit Lese-Gate ohne Eintrag bricht den Test, ebenso ein Eintrag, der
+/// keine solche Route mehr trifft.
+const LESE_GATE_SCHREIBT: &[(&str, &str, &str)] = &[
+    (
+        "benachrichtigung",
+        "gelesen",
+        "eigener Lesestand des Kontos, ändert keine Einsatzdaten",
+    ),
+    (
+        "etb",
+        "lesemarke_setzen",
+        "eigene Lesemarke des Kontos, ändert keine Einsatzdaten",
+    ),
+    (
+        "chat",
+        "kanal_gelesen_markieren",
+        "eigener Lesestand des Kontos, ändert keine Einsatzdaten",
+    ),
+    (
+        "einsatz_anbindungen",
+        "freigeben",
+        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+    ),
+    (
+        "einsatz_anbindungen",
+        "freigabe_beenden",
+        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+    ),
+    (
+        "lagebild_extern",
+        "anlegen",
+        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+    ),
+    (
+        "lagebild_extern",
+        "widerrufen",
+        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+    ),
+    (
+        "instanz",
+        "antrag_verwerfen",
+        "Buchführung dieser Instanz über eigene Anträge, keine Einsatzdaten",
+    ),
+];
+
+/// Die Positivliste des Erfassungs-Gates (ADR-0072, LLH-1817): die einzigen Handler, die
+/// `EinsatzErfassungszugriff` oder `EinsatzErfassungsfreigabe` ziehen dürfen. Herleitung:
+/// `docs/superpowers/specs/2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit-design.md`, D3. Wer hier
+/// einen Handler hinzufügt, öffnet ihn der Mitarbeit (LLH-2198).
+const ERFASSUNGS_HANDLER: &[(&str, &str)] = &[
+    ("meldung", "anlegen"),
+    ("meldung_korrektur", "korrigieren"),
+    ("chat", "nachricht_erfassen"),
+    ("chat", "nachricht_bearbeiten"),
+    ("chat", "nachricht_loeschen"),
+    ("etb", "erfassen"),
+    ("etb", "anhang_hochladen"),
+    ("anhang", "hochladen"),
+    ("anhang", "loeschen"),
+];
+
+/// Die Gate-Typen des Erfassens; nur an [`ERFASSUNGS_HANDLER`].
+const ERFASSUNGS_GATES: &[&str] = &["EinsatzErfassungszugriff", "EinsatzErfassungsfreigabe"];
+
 /// Der erste doppelt-gequotete String in einem `.route(`-Segment = der Pfad.
 fn erster_string(seg: &str) -> Option<&str> {
     let start = seg.find('"')?;
@@ -87,17 +153,44 @@ fn ident_bei(s: &str, i: usize) -> (String, usize) {
     (s[start..j].to_string(), j)
 }
 
-/// Alle `routes::MODUL::HANDLER`-Referenzen in einem `.route(...)`-Segment.
-fn handler_refs(seg: &str) -> Vec<(String, String)> {
+/// Die HTTP-Methode, unter der die Handler-Referenz an Position `pos` registriert ist: der
+/// nächste Methoden-Aufruf (`get(`, `post(` …) davor im Segment. `None`, wenn keiner davor steht.
+fn methode_vor(seg: &str, pos: usize) -> Option<&'static str> {
+    const METHODEN: &[(&str, &str)] = &[
+        ("get(", "GET"),
+        ("post(", "POST"),
+        ("put(", "PUT"),
+        ("patch(", "PATCH"),
+        ("delete(", "DELETE"),
+    ];
+    let davor = &seg[..pos];
+    METHODEN
+        .iter()
+        .filter_map(|(nadel, name)| {
+            davor.rmatch_indices(nadel).find_map(|(i, _)| {
+                // Nur ganze Bezeichner: `get(`, nicht `target(`.
+                let vorher = davor[..i].chars().next_back();
+                let ganz = vorher.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+                ganz.then_some((i, *name))
+            })
+        })
+        .max_by_key(|(i, _)| *i)
+        .map(|(_, name)| name)
+}
+
+/// Alle `routes::MODUL::HANDLER`-Referenzen in einem `.route(...)`-Segment, mit der HTTP-Methode
+/// davor (LLH-2198); `"?"`, wenn keine erkennbar ist.
+fn handler_refs(seg: &str) -> Vec<(&'static str, String, String)> {
     let mut refs = Vec::new();
     let mut pos = 0;
     while let Some(rel) = seg[pos..].find("routes::") {
-        let p = pos + rel + "routes::".len();
+        let start = pos + rel;
+        let p = start + "routes::".len();
         let (modul, p2) = ident_bei(seg, p);
         if seg[p2..].starts_with("::") {
             let (handler, p3) = ident_bei(seg, p2 + 2);
             if !modul.is_empty() && !handler.is_empty() {
-                refs.push((modul, handler));
+                refs.push((methode_vor(seg, start).unwrap_or("?"), modul, handler));
             }
             pos = p3;
         } else {
@@ -111,11 +204,30 @@ fn handler_refs(seg: &str) -> Vec<(String, String)> {
 enum GateAnalyse {
     /// Genau ein sanktionierter Gate-Typ mit diesem Marker-Typnamen (`OhneModul`,
     /// wenn kein `<…>` geschrieben wurde — der Default-Typparameter).
-    Gate { marker: String },
+    Gate { gate: String, marker: String },
     /// Nur bare `EinsatzKontext` (Org-Floor-only).
     BareKontext,
     /// Kein Extractor / mehrere Gate-Typen / nicht interpretierbar.
     Fehlt(String),
+}
+
+/// Die Argumentliste ab der öffnenden Klammer `open` bis zur passenden schließenden, beide
+/// eingeschlossen.
+fn argumente_ab(quelle: &str, open: usize) -> &str {
+    let mut tiefe = 0i32;
+    for (offset, b) in quelle.as_bytes()[open..].iter().enumerate() {
+        match b {
+            b'(' => tiefe += 1,
+            b')' => {
+                tiefe -= 1;
+                if tiefe == 0 {
+                    return &quelle[open..=open + offset];
+                }
+            }
+            _ => {}
+        }
+    }
+    &quelle[open..]
 }
 
 /// Liest die Argumentliste von `fn {handler}(` in `src/routes/{modul}.rs` und
@@ -127,24 +239,7 @@ fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
     let pos = quelle
         .find(&nadel)
         .unwrap_or_else(|| panic!("Handler {modul}::{handler} nicht in src/routes/{modul}.rs"));
-    let open = pos + nadel.len() - 1;
-    let bytes = quelle.as_bytes();
-    let mut tiefe = 0i32;
-    let mut ende = open;
-    for (offset, &b) in bytes[open..].iter().enumerate() {
-        match b {
-            b'(' => tiefe += 1,
-            b')' => {
-                tiefe -= 1;
-                if tiefe == 0 {
-                    ende = open + offset;
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    let args = &quelle[open..=ende];
+    let args = argumente_ab(&quelle, pos + nadel.len() - 1);
 
     let treffer: Vec<&&str> = SANKTIONIERTE_GATES
         .iter()
@@ -162,7 +257,10 @@ fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
         } else {
             "OhneModul".to_string()
         };
-        return GateAnalyse::Gate { marker };
+        return GateAnalyse::Gate {
+            gate: gate.to_string(),
+            marker,
+        };
     }
     if args.contains("EinsatzKontext") {
         return GateAnalyse::BareKontext;
@@ -190,7 +288,7 @@ fn jede_einsatz_route_traegt_ein_gate_mit_korrektem_key() {
         if !pfad.starts_with("/api/incidents/{id}") {
             continue;
         }
-        for (modul, handler) in handler_refs(seg) {
+        for (_methode, modul, handler) in handler_refs(seg) {
             if DEFERRED_MODULE.contains(&modul.as_str()) {
                 continue;
             }
@@ -206,7 +304,7 @@ fn jede_einsatz_route_traegt_ein_gate_mit_korrektem_key() {
                 GateAnalyse::Fehlt(grund) => {
                     verstoesse.push(format!("{modul}::{handler} ({pfad}): {grund}"));
                 }
-                GateAnalyse::Gate { marker } => {
+                GateAnalyse::Gate { marker, .. } => {
                     let Some(marker_key) = key_von_marker(&marker) else {
                         verstoesse.push(format!(
                             "{modul}::{handler} ({pfad}): Marker <{marker}> unbekannt (nicht in MARKER_KEYS)"
@@ -233,5 +331,146 @@ fn jede_einsatz_route_traegt_ein_gate_mit_korrektem_key() {
          Erwartet: genau ein SANKTIONIERTE_GATES-Typ mit dem PFAD_KEY-korrekten Marker \
          (oder ORG_FLOOR_AUSNAHME-Eintrag / DEFERRED_MODULE):\n{}",
         verstoesse.join("\n")
+    );
+}
+
+/// Alle (Methode, Modul, Handler, Pfad) unter `/api/incidents/{id}` aus `src/app.rs`.
+fn einsatz_routen() -> Vec<(&'static str, String, String, String)> {
+    let app = fs::read_to_string("src/app.rs").expect("src/app.rs lesbar");
+    let mut routen = Vec::new();
+    for seg in app.split(".route(").skip(1) {
+        let Some(pfad) = erster_string(seg) else {
+            continue;
+        };
+        if !pfad.starts_with("/api/incidents/{id}") {
+            continue;
+        }
+        for (methode, modul, handler) in handler_refs(seg) {
+            routen.push((methode, modul, handler, pfad.to_string()));
+        }
+    }
+    routen
+}
+
+#[test]
+fn methode_wird_je_handler_im_routensegment_erkannt() {
+    let seg = r#""/api/incidents/{id}/x", post(routes::a::b).get(routes::a::c)
+            .route_layer(target(routes::z::nicht)))"#;
+    let refs: Vec<_> = handler_refs(seg)
+        .into_iter()
+        .map(|(m, modul, h)| (m, format!("{modul}::{h}")))
+        .collect();
+    assert_eq!(
+        refs,
+        vec![
+            ("POST", "a::b".to_string()),
+            ("GET", "a::c".to_string()),
+            // `target(` ist keine Methode: es gilt das `get(` davor.
+            ("GET", "z::nicht".to_string()),
+        ]
+    );
+}
+
+#[test]
+fn jede_schreibende_einsatz_route_mit_lese_gate_steht_in_der_ausnahmeliste() {
+    let mut verstoesse = Vec::new();
+    let mut getroffen: Vec<(String, String)> = Vec::new();
+    for (methode, modul, handler, pfad) in einsatz_routen() {
+        if methode == "GET" || DEFERRED_MODULE.contains(&modul.as_str()) {
+            continue;
+        }
+        let GateAnalyse::Gate { gate, .. } = gate_analyse(&modul, &handler) else {
+            continue;
+        };
+        if gate != "EinsatzLesezugriff" {
+            continue;
+        }
+        if LESE_GATE_SCHREIBT
+            .iter()
+            .any(|(m, h, _)| *m == modul && *h == handler)
+        {
+            getroffen.push((modul, handler));
+        } else {
+            verstoesse.push(format!(
+                "{methode} {pfad} → {modul}::{handler} schreibt mit EinsatzLesezugriff, steht aber \
+                 nicht in LESE_GATE_SCHREIBT"
+            ));
+        }
+    }
+    for (m, h, grund) in LESE_GATE_SCHREIBT {
+        assert!(!grund.trim().is_empty(), "{m}::{h} ohne Begründung");
+        if !getroffen.iter().any(|(gm, gh)| gm == m && gh == h) {
+            verstoesse.push(format!(
+                "LESE_GATE_SCHREIBT-Eintrag {m}::{h} trifft keine schreibende Route mit Lese-Gate \
+                 mehr — streichen"
+            ));
+        }
+    }
+    assert!(
+        verstoesse.is_empty(),
+        "Schreibende Einsatz-Routen brauchen ein Schreib-Gate oder einen begründeten Eintrag \
+         (LLH-2198, ADR-0005):\n{}",
+        verstoesse.join("\n")
+    );
+}
+
+/// Alle Handler unter `src/routes/`, deren Signatur einen der `gates` zieht, als (Modul, Handler);
+/// das Modul ist der Dateipfad unter `src/routes/` ohne `.rs`, Unterordner mit `::`.
+fn handler_mit_gate(gates: &[&str]) -> Vec<(String, String)> {
+    fn dateien(dir: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) {
+        for e in fs::read_dir(dir).expect("Verzeichnis lesbar") {
+            let p = e.expect("Eintrag").path();
+            if p.is_dir() {
+                dateien(&p, aus);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                aus.push(p);
+            }
+        }
+    }
+    let wurzel = std::path::Path::new("src/routes");
+    let mut pfade = Vec::new();
+    dateien(wurzel, &mut pfade);
+    let mut treffer = Vec::new();
+    for pfad in pfade {
+        let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
+        let modul = pfad
+            .strip_prefix(wurzel)
+            .unwrap()
+            .with_extension("")
+            .to_string_lossy()
+            .replace('/', "::");
+        let mut pos = 0;
+        while let Some(rel) = quelle[pos..].find("fn ") {
+            let start = pos + rel + 3;
+            let (name, nach) = ident_bei(&quelle, start);
+            pos = nach.max(start);
+            if name.is_empty() || !quelle[nach..].starts_with('(') {
+                continue;
+            }
+            let args = argumente_ab(&quelle, nach);
+            if gates.iter().any(|g| args.contains(g)) {
+                treffer.push((modul.clone(), name));
+            }
+        }
+    }
+    treffer.sort();
+    treffer
+}
+
+#[test]
+fn erfassungs_gates_nur_an_der_positivliste() {
+    let ist = handler_mit_gate(ERFASSUNGS_GATES);
+    let mut soll: Vec<(String, String)> = ERFASSUNGS_HANDLER
+        .iter()
+        .map(|(m, h)| (m.to_string(), h.to_string()))
+        .collect();
+    soll.sort();
+    let zu_viel: Vec<_> = ist.iter().filter(|x| !soll.contains(x)).collect();
+    let fehlt: Vec<_> = soll.iter().filter(|x| !ist.contains(x)).collect();
+    assert!(
+        zu_viel.is_empty() && fehlt.is_empty(),
+        "Erfassungs-Gate außerhalb der Positivliste (ADR-0072, LLH-2198).\n\
+         Zieht das Gate, steht aber nicht in ERFASSUNGS_HANDLER: {zu_viel:?}\n\
+         Steht in ERFASSUNGS_HANDLER, zieht das Gate nicht: {fehlt:?}"
     );
 }
