@@ -271,6 +271,26 @@ pub fn normalize_adresse(eingabe: &str) -> Result<String, AppError> {
 pub const ANDERER_STAND: &str = "Die andere Instanz kennt diesen Weg nicht, vermutlich hat sie \
      einen anderen Softwarestand. Beide Instanzen auf denselben Stand bringen.";
 
+/// Höchstlänge eines Fehlertexts der Gegenstelle (LLH-2182, INST-08): Er landet in
+/// `letzter_fehler`, und die Admin-Seite zeigt ihn jeder Org der Kopplung.
+pub const FEHLERTEXT_MAX: usize = 300;
+
+/// `error` aus dem Body einer Fehlerantwort, signiert oder nicht, auf [`FEHLERTEXT_MAX`] Zeichen
+/// gekürzt; ohne `error` leer. Unsignierte Fehler kommen weiter an (ältere Stände, ein Proxy davor),
+/// dürfen aber nicht beliebig viel Text hinterlassen.
+fn fehlertext(rumpf: &[u8]) -> String {
+    let text = serde_json::from_slice::<serde_json::Value>(rumpf)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+        .unwrap_or_default();
+    if text.chars().count() <= FEHLERTEXT_MAX {
+        return text;
+    }
+    let mut gekuerzt: String = text.chars().take(FEHLERTEXT_MAX - 1).collect();
+    gekuerzt.push('…');
+    gekuerzt
+}
+
 /// Deutet eine Antwort ohne Signatur auf `pfad`. Melden kennt jeder Stand, ein 404 dort heißt
 /// also: anderer Weg, anderer Stand ([`ANDERER_STAND`]); auf anderen Wegen kann ein 404 auch
 /// „nicht gefunden“ heißen und bleibt, wie es ist.
@@ -576,11 +596,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
         .await
         .map_err(|e| SendError::Netz(e.to_string()))?;
     let Some(antwort_token) = antwort_token else {
-        let text = serde_json::from_slice::<serde_json::Value>(&rumpf)
-            .ok()
-            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
-            .unwrap_or_default();
-        return Err(deute_unsigniert(pfad, status, text));
+        return Err(deute_unsigniert(pfad, status, fehlertext(&rumpf)));
     };
     let jetzt = Utc::now().timestamp();
     let claims = signatur::verify_antwort(
@@ -595,7 +611,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
     )
     .map_err(|e| SendError::AntwortUngueltig(e.to_string()))?;
     if !(200..300).contains(&status) {
-        return Err(SendError::Abgelehnt(status, String::new()));
+        return Err(SendError::Abgelehnt(status, fehlertext(&rumpf)));
     }
     let wert = serde_json::from_slice(&rumpf)
         .map_err(|e| SendError::AntwortUngueltig(format!("Body unlesbar: {e}")))?;
@@ -1442,6 +1458,8 @@ pub async fn handle_meldung(
     let orgs = crate::write_retry!(pool, |conn| {
         vom_gegenueber.clear();
         fuehrung_folgen.clear();
+        fuehrung_ausgang = fuehrung_austausch::Ausgang::default();
+        fuehrung_bis = 0;
         repo::mark_gesehen(
             conn,
             kopplung.id,
@@ -1750,7 +1768,11 @@ pub async fn handle_meldung(
         if let Some(eigen) = &rueckschritt_hinweis {
             repo::set_hinweis(conn, kopplung.id, eigen).await?;
         }
-        if fuehrung_an {
+        // Melden bleibt nach dem Widerruf erlaubt, weil es Widerrufe überbringt; die Führung aber
+        // nur über eine aktive Kopplung mit gültiger Zuordnung (LLH-2182, INST-04). Sonst höbe
+        // die Quittung eines früheren Gegenübers den Zähler und stempelte die Akten jeder
+        // anderen Kopplung neu. Geprüft nach den Widerrufen dieser Meldung.
+        if fuehrung_an && repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await? {
             // Führung je Einsatz (LLH-1491, D3, D7): erst übernehmen (eine Anfrage wird dabei
             // erfüllt), dann die eigenen Akten über der Quittung der meldenden Seite. Davor ein
             // Rückschritt des eigenen Zählers (LLH-1708, D3), damit jeder Stand dieser Meldung
@@ -1902,6 +1924,31 @@ mod tests {
         );
     }
 
+    /// LLH-2182, INST-08: Den Fehlertext der Gegenstelle zeigt die Admin-Seite jeder Org der
+    /// Kopplung; er wird gekürzt, ob signiert oder nicht.
+    #[test]
+    fn fehlertext_der_gegenstelle_ist_gekuerzt() {
+        let lang = "x".repeat(5_000);
+        let rumpf = serde_json::to_vec(&serde_json::json!({ "error": lang })).unwrap();
+        let text = fehlertext(&rumpf);
+        assert_eq!(text.chars().count(), FEHLERTEXT_MAX);
+        assert!(text.ends_with('…'));
+        let SendError::Abgelehnt(_, unsigniert) = deute_unsigniert(MELDEN_PFAD, 500, text.clone())
+        else {
+            panic!("abgelehnt erwartet");
+        };
+        assert_eq!(unsigniert, text);
+        // Kurze Texte bleiben, wie sie sind; ohne `error` bleibt der Text leer.
+        assert_eq!(
+            fehlertext(br#"{"error":"Keine Berechtigung"}"#),
+            "Keine Berechtigung"
+        );
+        assert_eq!(fehlertext(b"<html>"), "");
+        // Mehrbytige Zeichen werden nicht zerteilt.
+        let umlaute = serde_json::to_vec(&serde_json::json!({ "error": "ä".repeat(400) })).unwrap();
+        assert_eq!(fehlertext(&umlaute).chars().count(), FEHLERTEXT_MAX);
+    }
+
     fn anfrage(orgs: &[&str], widerrufen: &[&str]) -> MeldenAnfrage {
         MeldenAnfrage {
             name: "ELW".into(),
@@ -1929,6 +1976,73 @@ mod tests {
             fuehrung_gesendet_bis: 0,
             rolle_mitarbeit: true,
         }
+    }
+
+    /// LLH-2182, INST-04: Melden bleibt nach dem Widerruf erlaubt (es überbringt Widerrufe), aber
+    /// die Quittung einer widerrufenen Kopplung hebt den Führungszähler nicht und stempelt keine
+    /// Akten anderer Kopplungen neu. Erst eine aktive Kopplung mit aktiver Zuordnung darf das.
+    #[tokio::test]
+    async fn widerrufene_kopplung_hebt_den_fuehrungszaehler_nicht() {
+        let pool = crate::db::test_pool().await;
+        let ich = identitaet::load_or_create(&pool).await.unwrap();
+        for sql in [
+            "UPDATE instanz_identitaet SET fuehrung_an = 1",
+            "INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Org')",
+            "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+             gegenueber_name, richtung, zustand) \
+             VALUES (1, 'gegen', 'x', 'Gegenstelle', 'wird_gemeldet', 'widerrufen')",
+            "INSERT INTO instanz_kopplung_org (id, kopplung_id, org_id, fremde_org_kennung, \
+             fremde_org_name, widerrufen_at) \
+             VALUES (1, 1, 1, 'gegen/1', 'Org', '2026-11-22 00:00:00')",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let stand = || async {
+            let mut conn = pool.acquire().await.unwrap();
+            fuehrung_repo::load_stand(&mut conn).await.unwrap()
+        };
+        let melden = |quittung: i64| {
+            let pool = pool.clone();
+            let ich = ich.clone();
+            async move {
+                let k = repo::load_kopplung(&pool, 1).await.unwrap();
+                let mut a = anfrage(&[], &[]);
+                a.fuehrung_bis = quittung;
+                handle_meldung(&pool, &ich, &k, &a, false, false, None)
+                    .await
+                    .unwrap();
+            }
+        };
+        let vorher = stand().await;
+        let quittung = vorher + 1_000_000;
+        assert!(quittung <= fuehrung_austausch::STAND_RAISE_MAX);
+
+        // Hier widerrufen: Kopplung und Zuordnung.
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "widerrufene Kopplung");
+
+        // Kopplung noch aktiv, aber keine Zuordnung mehr gültig.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, vorher, "keine aktive Zuordnung");
+
+        // Gegenprobe: aktive Kopplung mit aktiver Zuordnung hebt.
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'aktiv'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE instanz_kopplung_org SET widerrufen_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        melden(quittung).await;
+        assert_eq!(stand().await, quittung, "aktive Kopplung");
     }
 
     #[test]

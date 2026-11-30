@@ -4,6 +4,7 @@
 //! Inhalte auf Abruf gehen nur als Größe und Prüfsumme hinaus (D8).
 
 use super::abbildung;
+use super::art;
 use super::katalog;
 use super::paket::{BlobAngabe, EinsatzLieferung, KontoAngabe, Zeile, ABHAENGIGE_MAX, ZEILE_MAX};
 use super::schema::{self, Schema, Tabelle, Ziel, SKIZZE_ELEMENTE};
@@ -124,7 +125,27 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `SELECT json_object(…) FROM <t> WHERE <schlüssel> = ?` über die gelieferten Spalten.
+/// `<schlüssel> = ? AND <einsatz> = ?`: die Zeile mit diesem Schlüssel, nur in diesem Einsatz.
+/// Das Log eines Einsatzes behält eine Löschung unter der alten ID; vergibt SQLite sie in einem
+/// anderen Einsatz neu, ist diese Zeile für ihn gelöscht (LLH-2179). Eine Katalogzeile
+/// (`einsatz_id IS NULL`, [`katalog`]) steht im Log jedes nutzenden Einsatzes und gilt für ihn,
+/// wenn sie zu seiner Org gehört.
+pub(super) fn zeile_im_einsatz(t: &Tabelle) -> String {
+    let einsatz = art::einsatz_ausdruck(t.scoping, t.name);
+    let schluessel = t.schluessel.gleich(t.name);
+    if katalog::ist_katalog_tabelle(t.name) {
+        format!(
+            "{schluessel} AND EXISTS (SELECT 1 FROM einsatz e WHERE e.id = ? AND ({einsatz} = e.id \
+             OR ({0}.einsatz_id IS NULL AND {0}.org_id = e.org_id)))",
+            t.name
+        )
+    } else {
+        format!("{schluessel} AND {einsatz} = ?")
+    }
+}
+
+/// `SELECT json_object(…) FROM <t> WHERE <schlüssel> = ? AND <einsatz> = ?` über die gelieferten
+/// Spalten.
 fn select_sql(t: &Tabelle) -> String {
     let teile: Vec<String> = t
         .spalten
@@ -135,18 +156,20 @@ fn select_sql(t: &Tabelle) -> String {
         "SELECT json_object({}) FROM {} WHERE {}",
         teile.join(", "),
         t.name,
-        t.schluessel.gleich(t.name)
+        zeile_im_einsatz(t)
     )
 }
 
-/// Lädt eine Zeile; `None`, wenn es sie nicht (mehr) gibt.
+/// Lädt eine Zeile des Einsatzes; `None`, wenn es sie dort nicht (mehr) gibt.
 pub(super) async fn load_zeile(
     conn: &mut SqliteConnection,
     t: &Tabelle,
+    einsatz_id: i64,
     schluessel: &str,
 ) -> Result<Option<(Map<String, Value>, Option<BlobAngabe>)>, AppError> {
     let text: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(select_sql(t)))
         .bind(schluessel)
+        .bind(einsatz_id)
         .fetch_optional(&mut *conn)
         .await?;
     let Some(text) = text else {
@@ -170,9 +193,10 @@ pub(super) async fn load_zeile(
                     "SELECT length({}) FROM {} WHERE {}",
                     schema::angefuehrt(spalte),
                     t.name,
-                    t.schluessel.gleich(t.name)
+                    zeile_im_einsatz(t)
                 )))
                 .bind(schluessel)
+                .bind(einsatz_id)
                 .fetch_one(&mut *conn)
                 .await?;
                 groesse.map(|groesse| BlobAngabe {
@@ -185,9 +209,10 @@ pub(super) async fn load_zeile(
                     "SELECT {} FROM {} WHERE {}",
                     schema::angefuehrt(spalte),
                     t.name,
-                    t.schluessel.gleich(t.name)
+                    zeile_im_einsatz(t)
                 )))
                 .bind(schluessel)
+                .bind(einsatz_id)
                 .fetch_one(&mut *conn)
                 .await?;
                 bytes.map(|b| BlobAngabe {
@@ -433,7 +458,7 @@ async fn baue_zeile(
     schluessel: &str,
     stand: i64,
 ) -> Result<Zeile, AppError> {
-    let geladen = load_zeile(conn, t, schluessel).await?;
+    let geladen = load_zeile(conn, t, einsatz_id, schluessel).await?;
     let mut gegen = None;
     let mut katalogzeile = false;
     let mut ursprung = std::collections::BTreeMap::new();

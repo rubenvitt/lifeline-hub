@@ -273,7 +273,14 @@ export default function BenutzerPage() {
                   gesperrt: true as const,
                 },
               ]
-            : [{ key: 'aktiv' as const, label: 'Reaktivieren' }]),
+            : // Ein reines SSO-Konto (kein lokales Passwort) entsteht inaktiv und wartet auf
+              // Freischaltung (LLH-2177); die Wirkung ist dieselbe wie „Reaktivieren“.
+              [
+                {
+                  key: 'aktiv' as const,
+                  label: b.passwort_gesetzt ? 'Reaktivieren' : 'Freischalten',
+                },
+              ]),
         // Nur bei aktivem zweiten Faktor: sonst gibt es nichts zurückzusetzen (LFH-1122).
         ...(b.totp_aktiviert
           ? [

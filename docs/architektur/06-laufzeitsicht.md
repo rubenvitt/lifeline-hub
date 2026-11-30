@@ -92,7 +92,10 @@ sequenceDiagram
   nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `session_cookie`; Lebensdauer
   `SITZUNG_TAGE` = 7 (`src/auth/session.rs`).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
-  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad. Der
+  `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
+  Ein neues SSO-Konto entsteht inaktiv (`src/auth/oidc/provisioning.rs`): Der Callback legt dann
+  keine Sitzung an, sondern leitet auf `/login?fehler=oidc-freischaltung`, bis ein Admin das Konto
+  freischaltet (LLH-2177). Der
   Service Worker beantwortet Seitenwechsel auf `/api/` deshalb nie mit der App-Hülle
   (`navigateFallbackDenylist`, `frontend/vite.config.ts`). **Passkey:** `src/auth/webauthn`, gelistet nur bei gültigem
   `rp_id`/`rp_origin` beim Start (`src/main.rs`).
@@ -100,7 +103,9 @@ sequenceDiagram
   (`src-tauri/src/aswas.rs`). Der Systembrowser holt mit seiner Sitzung über
   `POST /api/auth/app-code` einen Einmalcode (`TTL` 60 s, `src/auth/huelle/state.rs`) und springt
   mit `lifeline://anmeldung?code=…` zurück; die Hülle löst ihn mit dem PKCE-`verifier` im Webview
-  über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Regeln:
+  über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Die neue Sitzung erbt
+  das Ende der ausstellenden und entsteht nur, solange diese lebt (`session::anlegen_bis`,
+  LLH-2176). Regeln:
   [`src-tauri/AGENTS.md`](../../src-tauri/AGENTS.md).
 - Jede schreibende Anfrage trägt `X-Erwarteter-Benutzer-Id`; bei Abweichung antwortet
   `CurrentUser` mit 412 und der Client prüft per `/me`. Regeln und Abmeldewege:

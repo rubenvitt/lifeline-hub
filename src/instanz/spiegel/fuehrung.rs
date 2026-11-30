@@ -362,7 +362,7 @@ async fn sichere_bruchstelle(
     let jetzt = crate::zeit::jetzt();
     for (art, schluessel, stand) in &zeilen {
         let daten = match schema.tabelle(art) {
-            Some(t) => super::liefern::load_zeile(conn, t, schluessel)
+            Some(t) => super::liefern::load_zeile(conn, t, einsatz_id, schluessel)
                 .await?
                 .map(|(d, _)| serde_json::Value::Object(d).to_string()),
             None => None,
@@ -501,7 +501,8 @@ pub async fn uebernimm_bruch_antworten(
 /// Antwort klärt die Zeilen bis `bis`; geschlossen wird die Bruchstelle erst, wenn weder eine
 /// ungeklärte noch eine zurückgestellte Zeile übrig ist. Kennt der Führer den Einsatz nicht als
 /// Spiegel dieser Kopplung (`kennt: false`), kennt er keine Zeile in den Schlüsseln hier; welche
-/// er neu liefert, weiß dann nur der Spiegel selbst ([`nicht_vom_fuehrer`], LLH-1854).
+/// er neu liefert, weiß dann nur der Spiegel selbst ([`nicht_vom_fuehrer`], LLH-1854). Nach dem
+/// Widerruf der Zuordnung oder am beendeten Spiegel gilt keine Antwort mehr (LLH-2182, INST-04).
 async fn uebernimm_bruch_antwort(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
@@ -510,7 +511,7 @@ async fn uebernimm_bruch_antwort(
     let spiegel: Option<i64> = sqlx::query_scalar(
         "SELECT s.einsatz_id FROM einsatz_spiegel s JOIN instanz_kopplung_org o \
          ON o.id = s.kopplung_org_id WHERE s.fremde_kennung = ? AND o.kopplung_id = ? \
-         AND s.bruch_offen = 1",
+         AND s.bruch_offen = 1 AND o.widerrufen_at IS NULL AND s.beendet_at IS NULL",
     )
     .bind(&a.kennung)
     .bind(kopplung_id)
