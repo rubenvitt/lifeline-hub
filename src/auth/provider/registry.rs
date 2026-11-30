@@ -127,6 +127,37 @@ pub async fn liste(pool: &SqlitePool) -> Result<Vec<AuthProviderAnzeige>, AppErr
         .collect())
 }
 
+/// Ob `id` in diesem Build konfiguriert und aktiviert ist (AUTH-06). Ein nicht konfigurierter
+/// Provider steht nicht in [`liste`] und ist damit nie aktiviert.
+pub async fn is_aktiviert(pool: &SqlitePool, id: &str) -> Result<bool, AppError> {
+    Ok(liste(pool).await?.iter().any(|p| p.id == id && p.aktiviert))
+}
+
+/// Meldung, wenn `webauthn` abgeschaltet werden soll, während ein Admin unter der Passkey-Pflicht
+/// steht (AUTH-06).
+pub const PASSKEY_PFLICHT_HAELT_WEBAUTHN: &str =
+    "Passkeys können nicht abgeschaltet werden, solange sich ein Admin hier nur per Passkey anmelden darf";
+
+/// Ob ein aktiver System-Admin mit Anmelde-Passkey unter der Passkey-Pflicht steht (ADR-0116).
+/// Solange einer das tut, ist der Passkey sein einziger Weg hinein; ohne `webauthn` gälte sein
+/// ausgelieferter Passwort-Hash hier stillschweigend wieder.
+async fn has_passkey_pflichtigen_admin(pool: &SqlitePool) -> Result<bool, AppError> {
+    let admins: Vec<crate::auth::Benutzer> = sqlx::query_as(
+        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
+         aktiv, erstellt_at FROM benutzer b WHERE system_rolle = ? AND aktiv = 1 \
+         AND EXISTS (SELECT 1 FROM webauthn_credential w WHERE w.benutzer_id = b.id)",
+    )
+    .bind(crate::auth::ROLLE_ADMIN)
+    .fetch_all(pool)
+    .await?;
+    for admin in &admins {
+        if crate::instanz::stammdaten::geheimnis::is_passkey_pflichtig(pool, admin).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Ob `id` deaktiviert werden darf, ohne Admins auszusperren: erlaubt, wenn `id`
 /// nicht admin-tauglich ist, ODER kein aktiver Admin existiert, ODER nach dem
 /// Deaktivieren noch ein ANDERER aktivierter admin-tauglicher Provider bliebe.
@@ -161,6 +192,9 @@ async fn darf_deaktivieren(pool: &SqlitePool, id: &str) -> Result<bool, AppError
 pub async fn schalten(pool: &SqlitePool, id: &str, aktiviert: bool) -> Result<(), AppError> {
     if !konfiguriert().iter().any(|p| p.as_str() == id) {
         return Err(AppError::NotFound);
+    }
+    if !aktiviert && id == ID_WEBAUTHN && has_passkey_pflichtigen_admin(pool).await? {
+        return Err(AppError::Conflict(PASSKEY_PFLICHT_HAELT_WEBAUTHN.into()));
     }
     if !aktiviert && !darf_deaktivieren(pool, id).await? {
         return Err(AppError::Conflict(
