@@ -953,16 +953,107 @@ async fn oidc_callback(app: &axum::Router, state_key: &str, code: &str) -> Antwo
     .await
 }
 
+/// Erstes SSO-Login (legt das Konto wartend an), dann schaltet der Admin es frei wie in der
+/// Benutzerverwaltung (`PATCH /api/users/{id}` mit `aktiv: true`, LLH-2177). Leert danach die
+/// Spur, damit der Test nur den folgenden Callback sieht.
+async fn freigeschaltetes_sso_konto(app: &axum::Router, pool: &sqlx::SqlitePool) -> i64 {
+    let antwort = oidc_callback(app, "state-erstlogin", GUTER_CODE).await;
+    assert_eq!(
+        antwort.location.as_deref(),
+        Some("/login?fehler=oidc-freischaltung")
+    );
+    let id = benutzer_id(pool, "sso.nutzer").await;
+    let admin = login_cookie(app, "admin", "startpw12").await;
+    let (status, _) = anfrage(
+        app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin,
+        Some(r#"{"aktiv":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    spur_leeren(pool).await;
+    id
+}
+
+/// Hat die Antwort ein Sitzungs-Cookie gesetzt?
+fn setzt_sitzung(antwort: &Antwort) -> bool {
+    antwort
+        .cookies
+        .iter()
+        .any(|c| c.starts_with(&format!("{}=", lifeline_hub::auth::session::SESSION_COOKIE)))
+}
+
+#[tokio::test]
+async fn erstes_sso_login_wartet_auf_freischaltung() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+
+    let antwort = oidc_callback(&app, "state-wartet", GUTER_CODE).await;
+    assert_eq!(
+        antwort.location.as_deref(),
+        Some("/login?fehler=oidc-freischaltung")
+    );
+    // Ohne Sitzung erreicht das Konto weder Personal- noch Fahrzeugdaten (AUTH-02).
+    assert!(!setzt_sitzung(&antwort));
+
+    // Das Konto ist angelegt und erscheint als Fehlschlag mit Benutzer in der Spur.
+    let id = benutzer_id(&pool, "sso.nutzer").await;
+    assert_eq!(
+        spur(&pool).await,
+        vec![fehlschlag("oidc", Some(("sso.nutzer", id)))]
+    );
+}
+
+#[tokio::test]
+async fn zweiter_login_vor_freischaltung_bleibt_abgewiesen() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+
+    for state in ["state-eins", "state-zwei"] {
+        let antwort = oidc_callback(&app, state, GUTER_CODE).await;
+        assert_eq!(
+            antwort.location.as_deref(),
+            Some("/login?fehler=oidc-freischaltung")
+        );
+        assert!(!setzt_sitzung(&antwort));
+    }
+    let anzahl: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM benutzer WHERE oidc_subject = 'sub-1'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(anzahl, 1);
+}
+
+#[tokio::test]
+async fn nach_freischaltung_liest_sso_konto_personal_und_fahrzeuge() {
+    oidc_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    freigeschaltetes_sso_konto(&app, &pool).await;
+
+    let antwort = oidc_callback(&app, "state-frei", GUTER_CODE).await;
+    assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
+    let cookie = cookie_paar(
+        &antwort.cookies,
+        lifeline_hub::auth::session::SESSION_COOKIE,
+    );
+    for uri in ["/api/personnel", "/api/vehicles"] {
+        let (status, _) = anfrage(&app, "GET", uri, &cookie, None).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+    }
+}
+
 #[tokio::test]
 async fn oidc_anmeldung_hinterlaesst_genau_einen_login_ok() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
+    let id = freigeschaltetes_sso_konto(&app, &pool).await;
 
     let antwort = oidc_callback(&app, "state-erfolg", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
 
-    // Das Konto entsteht erst beim Callback (JIT-Provisioning).
-    let id = benutzer_id(&pool, "sso.nutzer").await;
     assert_eq!(spur(&pool).await, vec![erfolg("oidc", "sso.nutzer", id)]);
 }
 
@@ -970,6 +1061,7 @@ async fn oidc_anmeldung_hinterlaesst_genau_einen_login_ok() {
 async fn abmeldung_nach_sso_nennt_sso() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
+    freigeschaltetes_sso_konto(&app, &pool).await;
 
     let antwort = oidc_callback(&app, "state-abmeldung", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
@@ -1065,9 +1157,9 @@ async fn oidc_callback_ohne_laufende_anmeldung_hinterlaesst_keinen_eintrag() {
 async fn deaktiviertes_oidc_konto_hinterlaesst_einen_fehlschlag_mit_benutzer() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
+    let id = freigeschaltetes_sso_konto(&app, &pool).await;
     let antwort = oidc_callback(&app, "state-vorher", GUTER_CODE).await;
     assert_eq!(antwort.location.as_deref(), Some("/einsaetze"));
-    let id = benutzer_id(&pool, "sso.nutzer").await;
     sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
         .bind(id)
         .execute(&pool)
@@ -1076,7 +1168,12 @@ async fn deaktiviertes_oidc_konto_hinterlaesst_einen_fehlschlag_mit_benutzer() {
     spur_leeren(&pool).await;
 
     let antwort = oidc_callback(&app, "state-deaktiviert", GUTER_CODE).await;
-    assert_eq!(antwort.location.as_deref(), Some("/login?fehler=oidc"));
+    // Wie ein noch nicht freigeschaltetes Konto (LLH-2177): die Person hat sich beim IdP
+    // ausgewiesen, der Hinweis verrät ihr nichts Fremdes.
+    assert_eq!(
+        antwort.location.as_deref(),
+        Some("/login?fehler=oidc-freischaltung")
+    );
 
     // Signatur und Identität sind geprüft; abgewiesen wird ein bekanntes Konto, und das nennt
     // die Spur.
