@@ -30,6 +30,7 @@ const OHNE_TLS: RouterOptionen = RouterOptionen {
     heic_decoder_verzeichnis: None,
     tls: false,
     einwurf_allow_http: true,
+    upload_durchsatz: None,
 };
 
 async fn setup() -> (axum::Router, sqlx::SqlitePool, String) {

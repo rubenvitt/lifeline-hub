@@ -16,6 +16,7 @@ const AN: RouterOptionen = RouterOptionen {
     heic_decoder_verzeichnis: None,
     tls: false,
     einwurf_allow_http: false,
+    upload_durchsatz: None,
 };
 
 const CSV: &[u8] = include_bytes!("../frontend/public/beispiele/schichtplan-stadtfest.csv");

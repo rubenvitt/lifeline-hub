@@ -157,7 +157,8 @@ async fn kartenbild_name_ueber_200_zeichen_ist_400() {
         kartenbild_hochladen(&app, &admin, einsatz, "plan.png", ECKEN_NORMAL, Some(&name)).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
     assert!(
-        v.to_string().contains("Name darf höchstens 200 Zeichen lang sein"),
+        v.to_string()
+            .contains("Name darf höchstens 200 Zeichen lang sein"),
         "{v}"
     );
 }
@@ -196,4 +197,80 @@ async fn ecken_werden_normalisiert_gespeichert() {
     let body = serde_json::json!({ "name": "n".repeat(201) }).to_string();
     let (status, v) = common::anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
+}
+
+// ---------- Mindestdurchsatz (DATEI-07) ----------
+
+/// Router mit kurzem Fenster: 1 KiB je 300 ms. Die Vorgabe (64 KiB je Minute) dauerte im Test
+/// eine Minute.
+async fn mit_kurzem_fenster() -> (axum::Router, String, i64) {
+    let (app, _pool) = common::setup_mit_optionen(lifeline_hub::app::RouterOptionen {
+        upload_durchsatz: Some((std::time::Duration::from_millis(300), 1024)),
+        ..Default::default()
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    (app, admin, einsatz)
+}
+
+#[tokio::test]
+async fn upload_unter_mindestdurchsatz_ist_408() {
+    let (app, admin, einsatz) = mit_kurzem_fenster().await;
+    let (tx, rx) = tokio::sync::mpsc::channel::<axum::body::Bytes>(1);
+    let kopf = axum::body::Bytes::from(format!(
+        "--{GRENZE}\r\nContent-Disposition: form-data; name=\"datei\"; \
+         filename=\"notiz.txt\"\r\nContent-Type: text/plain\r\n\r\n0123456789"
+    ));
+    let strom = futures::StreamExt::chain(
+        futures::stream::once(async move { Ok::<_, std::io::Error>(kopf) }),
+        futures::stream::unfold(
+            rx,
+            |mut rx| async move { rx.recv().await.map(|b| (Ok(b), rx)) },
+        ),
+    );
+    let antwort = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        app.clone().oneshot(post(
+            &format!("/api/incidents/{einsatz}/attachments"),
+            &admin,
+            Body::from_stream(strom),
+        )),
+    )
+    .await
+    .expect("der zu langsame Upload muss enden")
+    .unwrap();
+    drop(tx);
+    let (status, text) = status_und_text(antwort).await;
+    assert_eq!(status, StatusCode::REQUEST_TIMEOUT, "{text}");
+    assert!(
+        text.contains("Upload abgebrochen: die Verbindung lieferte zu wenig Daten"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn gedrosselter_upload_ueber_dem_mindestdurchsatz_geht_durch() {
+    let (app, admin, einsatz) = mit_kurzem_fenster().await;
+    let daten = multipart("notiz.txt", &vec![b'a'; 16 * 1024]);
+    let teile: Vec<axum::body::Bytes> = daten
+        .chunks(daten.len().div_ceil(8))
+        .map(axum::body::Bytes::copy_from_slice)
+        .collect();
+    let strom = futures::stream::unfold(teile.into_iter(), |mut rest| async move {
+        let teil = rest.next()?;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        Some((Ok::<_, std::io::Error>(teil), rest))
+    });
+    let antwort = app
+        .clone()
+        .oneshot(post(
+            &format!("/api/incidents/{einsatz}/attachments"),
+            &admin,
+            Body::from_stream(strom),
+        ))
+        .await
+        .unwrap();
+    let (status, text) = status_und_text(antwort).await;
+    assert_eq!(status, StatusCode::CREATED, "{text}");
 }

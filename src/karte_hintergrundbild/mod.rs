@@ -107,7 +107,9 @@ pub fn normalisiere_ecken(ecken_json: &str) -> Result<String, AppError> {
         ));
     }
     if ecken.iter().flatten().any(|z| !z.is_finite()) {
-        return Err(AppError::Validation("Ecken sind keine endlichen Zahlen".into()));
+        return Err(AppError::Validation(
+            "Ecken sind keine endlichen Zahlen".into(),
+        ));
     }
     serde_json::to_string(&ecken).map_err(|e| AppError::Internal(format!("Ecken: {e}")))
 }

@@ -723,6 +723,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            upload_durchsatz: None,
         },
     );
     lifeline_hub::instanz::spiegel::takt::start(spiegel_pool, app.clone());

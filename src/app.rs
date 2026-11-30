@@ -80,6 +80,10 @@ pub struct RouterOptionen {
     /// Einwürfe auch ohne TLS annehmen (`--einwurf-allow-http`), für ein Netz, das selbst
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
+    /// Fenster und Mindestbytes des Upload-Durchsatzes (LLH-2188). `None` = Vorgabe
+    /// [`crate::transfer::DURCHSATZ_FENSTER`] und [`crate::transfer::MINDEST_BYTES_JE_FENSTER`];
+    /// Tests setzen ein kurzes Fenster, statt eine Minute zu warten.
+    pub upload_durchsatz: Option<(Duration, usize)>,
 }
 
 /// Baut den Axum-Router mit allen Routen und dem geteilten Zustand, mit Vorgabe-Optionen (ohne
@@ -140,8 +144,16 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
     // Beide Routenarten stehen in `zulassung::OHNE_ZULASSUNGSGRENZE`; `tests/zulassung_guard.rs`
     // verlangt das eine mit dem anderen. Als `route_layer`: die 405-Antwort des Fallbacks belegt
     // keinen Platz.
+    let (fenster, mindest_bytes) = opt.upload_durchsatz.unwrap_or((
+        crate::transfer::DURCHSATZ_FENSTER,
+        crate::transfer::MINDEST_BYTES_JE_FENSTER,
+    ));
     let upload_grenze = axum::middleware::from_fn_with_state(
-        crate::transfer::UploadGrenze::default(),
+        crate::transfer::UploadGrenze::neu(
+            crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
+            fenster,
+            mindest_bytes,
+        ),
         crate::transfer::upload_grenze,
     );
     let download_grenze = || {

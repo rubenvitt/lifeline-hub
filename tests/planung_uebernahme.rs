@@ -19,6 +19,7 @@ const AN: RouterOptionen = RouterOptionen {
     heic_decoder_verzeichnis: None,
     tls: false,
     einwurf_allow_http: false,
+    upload_durchsatz: None,
 };
 
 async fn admin(app: &axum::Router) -> String {

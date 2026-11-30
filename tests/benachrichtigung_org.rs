@@ -353,6 +353,7 @@ async fn demo_import_meldet_keinen_neuen_einsatz() {
         heic_decoder_verzeichnis: None,
         tls: false,
         einwurf_allow_http: false,
+        upload_durchsatz: None,
     })
     .await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
