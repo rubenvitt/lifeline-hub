@@ -13,12 +13,14 @@ vi.mock('../../api/orgEinstellungen', () => ({
   ladeOrgEinstellungen: vi.fn(),
   speichereOrgEinstellungen: vi.fn(),
   setzeFremdebenenLan: vi.fn(),
+  setzeGeocoder: vi.fn(),
 }));
 
 import { useAuth } from '../../auth/AuthContext';
 import {
   ladeOrgEinstellungen,
   setzeFremdebenenLan,
+  setzeGeocoder,
   speichereOrgEinstellungen,
 } from '../../api/orgEinstellungen';
 import { server } from '../../test/server';
@@ -77,6 +79,7 @@ describe('AnzeigeEinstellungen', () => {
       ...VOLL,
       fremdebenen_lan_erlaubt: true,
     } as never);
+    vi.mocked(setzeGeocoder).mockResolvedValue({ ...VOLL } as never);
   });
 
   it('sendet beim Speichern den VOLLEN Payload — Einsatz-Default-Felder bleiben erhalten (Vollersatz)', async () => {
@@ -107,10 +110,10 @@ describe('AnzeigeEinstellungen', () => {
         auftrag_quittierung_frist_min: 45,
         rueckmeldung_frist_min: 25,
         auto_etb_eintraege: false,
-        geocoder_url: 'https://geo.example.org',
-        // LLH-2131: der LAN-Schalter der Fremdebenen hat einen eigenen Schreibweg.
+        // LLH-2131, LLH-2183: LAN-Schalter und Geocoder-URL haben je einen eigenen Schreibweg.
       }),
     );
+    expect(setzeGeocoder).toHaveBeenCalledWith('https://geo.example.org');
   });
 
   it('hat eine Speichern-Leiste für die ganze Seite (LFH-979, LLH-2131)', async () => {
@@ -130,7 +133,9 @@ describe('AnzeigeEinstellungen', () => {
     expect(schalter).not.toBeChecked();
     // Die Folge steht am Feld, nicht im Tooltip.
     expect(screen.getByText(/Loopback und Link-Local bleiben gesperrt/)).toBeVisible();
-    expect(screen.getByText(/Gilt nur für diese Instanz/)).toBeVisible();
+    expect(
+      screen.getByText(/Loopback und Link-Local bleiben gesperrt.*Gilt nur für diese Instanz/),
+    ).toBeVisible();
 
     await userEvent.click(schalter);
     fireEvent.click(await knopf());
@@ -153,18 +158,21 @@ describe('AnzeigeEinstellungen', () => {
     expect(setzeFremdebenenLan).not.toHaveBeenCalled();
   });
 
-  it('lässt unter Hub-Einstellungen nur den Schalter bedienbar und schickt nur ihn (LLH-2131)', async () => {
+  it('lässt unter Hub-Einstellungen nur Schalter und Geocoder bedienbar und schickt nur sie (LLH-2131, LLH-2183)', async () => {
     server.use(herkunftHandler({ org_einstellungen: [''] }));
     renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
 
     const schalter = await screen.findByRole('switch', {
       name: /Fremdebenen dürfen das eigene Netz abrufen/i,
     });
-    await waitFor(() => expect(screen.getByLabelText(/Geocoder-URL/i)).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /Zeitdarstellung/i })).toBeDisabled(),
+    );
     expect(schalter).toBeEnabled();
+    expect(screen.getByLabelText(/Geocoder-URL/i)).toBeEnabled();
     // Marke mit Grund, kein Satz (LFH-1078): nicht die ganze Seite ist nur zu lesen.
     expect(screen.getByText('Wird am Hub gepflegt')).toBeInTheDocument();
-    expect(screen.getByText('außer Fremdebenen')).toBeInTheDocument();
+    expect(screen.getByText('außer Geocoder und Fremdebenen')).toBeInTheDocument();
     expect(screen.queryByText('Nur Ansicht')).not.toBeInTheDocument();
 
     // Ohne Änderung bleibt „Speichern“ gesperrt (LLH-1829).
@@ -173,6 +181,38 @@ describe('AnzeigeEinstellungen', () => {
     fireEvent.click(await knopf());
     await waitFor(() => expect(setzeFremdebenenLan).toHaveBeenCalledWith(true));
     expect(speichereOrgEinstellungen).not.toHaveBeenCalled();
+    expect(setzeGeocoder).not.toHaveBeenCalled();
+  });
+
+  it('speichert die Geocoder-URL unter Hub-Einstellungen über den eigenen Weg (LLH-2183)', async () => {
+    server.use(herkunftHandler({ org_einstellungen: [''] }));
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    const feld = await screen.findByLabelText(/Geocoder-URL/i);
+    await waitFor(() => expect(feld).toBeEnabled());
+    expect(
+      screen.getByText(
+        'Die Einsatz-Koordinate wird an diesen Dienst gesendet. Gilt nur für diese Instanz.',
+      ),
+    ).toBeVisible();
+    fireEvent.change(feld, { target: { value: '  http://192.168.1.2:8080  ' } });
+    fireEvent.click(await knopf());
+
+    await waitFor(() => expect(setzeGeocoder).toHaveBeenCalledWith('http://192.168.1.2:8080'));
+    expect(speichereOrgEinstellungen).not.toHaveBeenCalled();
+    expect(setzeFremdebenenLan).not.toHaveBeenCalled();
+  });
+
+  it('schickt die Geocoder-URL nicht, wenn sie unverändert bleibt (LLH-2183)', async () => {
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    await userEvent.click(
+      await screen.findByRole('switch', { name: /Fremdebenen dürfen das eigene Netz abrufen/i }),
+    );
+    fireEvent.click(await knopf());
+
+    await waitFor(() => expect(setzeFremdebenenLan).toHaveBeenCalledWith(true));
+    expect(setzeGeocoder).not.toHaveBeenCalled();
   });
 
   it('sperrt den Schalter für eine Führungskraft (LLH-2131)', async () => {
@@ -193,9 +233,11 @@ describe('AnzeigeEinstellungen', () => {
     fireEvent.click(await knopf());
 
     await waitFor(() =>
+      expect(setzeGeocoder).toHaveBeenCalledWith('https://nominatim.example.org'),
+    );
+    await waitFor(() =>
       expect(speichereOrgEinstellungen).toHaveBeenCalledWith(
         expect.objectContaining({
-          geocoder_url: 'https://nominatim.example.org',
           etb_nummer_praefix: 'EB-',
         }),
       ),
@@ -224,7 +266,9 @@ describe('AnzeigeEinstellungen', () => {
     expect(container.textContent).not.toMatch(/Leer = Vorgabe/);
     // Der Datenschutz-Hinweis steht sichtbar am Feld, nicht nur im Tooltip (Touch).
     expect(
-      screen.getByText('Die Einsatz-Koordinate wird an diesen Dienst gesendet.'),
+      screen.getByText(
+        'Die Einsatz-Koordinate wird an diesen Dienst gesendet. Gilt nur für diese Instanz.',
+      ),
     ).toBeVisible();
     const platzhalter = [...container.querySelectorAll('[placeholder]')].map((e) =>
       e.getAttribute('placeholder'),

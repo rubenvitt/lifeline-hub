@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ladeOrgEinstellungen,
   setzeFremdebenenLan,
+  setzeGeocoder,
   speichereOrgEinstellungen,
 } from '../../api/orgEinstellungen';
 import AdminPage from '../../components/AdminPage';
@@ -22,6 +23,7 @@ import { NUR_ADMIN } from '../../components/nurAnsicht';
 import { mitVorgabe } from '../../components/vorgabeText';
 import {
   type FormWerteAnzeige,
+  geocoderAusForm,
   initialAnzeige,
   normalisiereAnzeige,
   zuUpdate,
@@ -43,6 +45,8 @@ import type { OrgEinstellungenUpdate } from '../../api/types';
 interface Speichern {
   allgemein?: OrgEinstellungenUpdate;
   lan?: boolean;
+  /** Geocoder-URL, nur wenn geändert (`null` = Vorgabe); `undefined` = nicht schicken. */
+  geocoder?: string | null;
 }
 
 /**
@@ -51,9 +55,10 @@ interface Speichern {
  * geladenen Daten + eigenen Feldern gemerged.
  *
  * Eine Speichern-Leiste für die ganze Seite (`frontend/AGENTS.md` „Formularseiten“, LFH-979). Der
- * Schalter „Fremdebenen dürfen das eigene Netz abrufen“ hat einen eigenen Schreibweg (LLH-2131):
- * er gilt je Instanz und bleibt bedienbar, wenn der Hub die übrigen Einstellungen liefert. Dann
- * sind nur die übrigen Felder gesperrt, und „Speichern“ schickt nur den Schalter.
+ * Schalter „Fremdebenen dürfen das eigene Netz abrufen“ (LLH-2131) und die Geocoder-URL (LLH-2183)
+ * haben je einen eigenen Schreibweg: sie gelten je Instanz und bleiben bedienbar, wenn der Hub die
+ * übrigen Einstellungen liefert. Dann sind nur die übrigen Felder gesperrt, und „Speichern“
+ * schickt nur, was sich an diesen beiden geändert hat.
  */
 export default function AnzeigeEinstellungen() {
   const { benutzer } = useAuth();
@@ -76,10 +81,11 @@ export default function AnzeigeEinstellungen() {
   });
 
   const speichernMutation = useMutation({
-    // Erst die übrigen Einstellungen, dann der Schalter: dessen Antwort trägt den Endstand. Fehlt
-    // eines von beiden (Hub-Einstellungen, Schalter unverändert), fällt der Aufruf weg.
-    mutationFn: async ({ allgemein, lan }: Speichern) => {
+    // Erst die übrigen Einstellungen, dann die lokalen Werte. Fehlt ein Teil (Hub-Einstellungen,
+    // Wert unverändert), fällt sein Aufruf weg; danach wird ohnehin neu geladen.
+    mutationFn: async ({ allgemein, lan, geocoder }: Speichern) => {
       if (allgemein) await speichereOrgEinstellungen(allgemein);
+      if (geocoder !== undefined) await setzeGeocoder(geocoder);
       if (lan !== undefined) await setzeFremdebenenLan(lan);
     },
     // Kein `onError`-Toast: der Fehler steht als `<SeitenHinweise>` über dem Formular.
@@ -108,6 +114,8 @@ export default function AnzeigeEinstellungen() {
     const fassung = schutz.fassung();
     const lanGeaendert =
       werte.fremdebenen_lan_erlaubt !== (einstellungen.fremdebenen_lan_erlaubt === true);
+    const geocoder = geocoderAusForm(werte);
+    const geocoderGeaendert = geocoder !== (einstellungen.geocoder_url ?? null);
     speichernMutation.mutate(
       {
         // Vollersatz-PUT: Basis aus geladenen Daten, Anzeige-Felder überschreiben. Unter
@@ -116,6 +124,7 @@ export default function AnzeigeEinstellungen() {
           ? undefined
           : { ...zuUpdate(einstellungen), ...normalisiereAnzeige(werte) },
         lan: lanGeaendert ? werte.fremdebenen_lan_erlaubt : undefined,
+        geocoder: geocoderGeaendert ? geocoder : undefined,
       },
       {
         onSuccess: () => {
@@ -137,7 +146,7 @@ export default function AnzeigeEinstellungen() {
           // Unter Hub-Einstellungen ist nicht die ganze Seite zu lesen: der Schalter für
           // Fremdebenen gilt je Instanz (LLH-2131).
           rechteMarke={istAdmin && vomHub ? VOM_HUB_TEXT : undefined}
-          rechteText={!istAdmin ? NUR_ADMIN : vomHub ? 'außer Fremdebenen' : undefined}
+          rechteText={!istAdmin ? NUR_ADMIN : vomHub ? 'außer Geocoder und Fremdebenen' : undefined}
         />
       }
     >
@@ -199,10 +208,11 @@ export default function AnzeigeEinstellungen() {
               name="geocoder_url"
               // Datenschutz-Hinweis sichtbar am Feld, nicht im Tooltip (Touch, LFH-1078). Was leer
               // gilt, nennt der Platzhalter.
-              extra="Die Einsatz-Koordinate wird an diesen Dienst gesendet."
+              extra="Die Einsatz-Koordinate wird an diesen Dienst gesendet. Gilt nur für diese Instanz."
             >
               <Input
-                disabled={!darf}
+                // Gilt je Instanz (LLH-2183): auch unter Hub-Einstellungen bedienbar.
+                disabled={!istAdmin}
                 placeholder={mitVorgabe('https://nominatim.openstreetmap.org')}
                 allowClear
               />

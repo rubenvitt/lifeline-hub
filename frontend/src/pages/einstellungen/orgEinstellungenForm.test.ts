@@ -50,8 +50,9 @@ describe('zuUpdate', () => {
       auftrag_quittierung_frist_min: 45,
       rueckmeldung_frist_min: 25,
       auto_etb_eintraege: false,
-      geocoder_url: 'https://geo.example',
+      // Die Geocoder-URL hat einen eigenen Schreibweg und fehlt im PUT (LLH-2183).
     });
+    expect(zuUpdate(VOLL)).not.toHaveProperty('geocoder_url');
   });
 
   it('null-Felder bleiben null; auto_etb null → true (Default an)', () => {
@@ -73,7 +74,8 @@ describe('normalisiereAnzeige', () => {
     expect(
       normalisiereAnzeige({
         zeitzone: '  Europe/Berlin  ',
-        geocoder_url: '   ',
+        // Die Geocoder-URL hat einen eigenen Schreibweg und fehlt im PUT (LLH-2183).
+        geocoder_url: 'https://geo.example',
         // Der LAN-Schalter hat einen eigenen Schreibweg und fehlt im PUT (LLH-2131).
         fremdebenen_lan_erlaubt: true,
       }),
@@ -82,7 +84,6 @@ describe('normalisiereAnzeige', () => {
       zeitdarstellung: null,
       einheiten: null,
       koordinatenformat: null,
-      geocoder_url: null,
     });
   });
 });
