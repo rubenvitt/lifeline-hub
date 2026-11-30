@@ -1,5 +1,5 @@
 ---
-id: ADR-0116
+id: ADR-0121
 titel: Die Adresse einer Kopplung ändert sich nie still, und keine Ankündigung im LAN wählt sie
 status: akzeptiert
 datum: 2026-11-30
@@ -13,7 +13,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-z3uf9dwj-adresse-gegenstelle-design.md
 ---
 
-# ADR-0116: Die Adresse einer Kopplung ändert sich nie still, und keine Ankündigung im LAN wählt sie
+# ADR-0121: Die Adresse einer Kopplung ändert sich nie still, und keine Ankündigung im LAN wählt sie
 
 ## Regeln
 
