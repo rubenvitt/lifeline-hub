@@ -25,7 +25,7 @@ import {
 import { tonVonRolle, type StatusTon } from '../components/instrument/statusFlaeche';
 import { fahrzeugStatusRolle, statusKategorie, type BesatzungsUrteil } from '../theme/statusFarben';
 import { isAufgebraucht, materialDarstellung, mengeText } from './materialPosten';
-import { materialAusfall } from './materialVerdichtungKern';
+import { isMaterialAusfall, materialAusfall } from './materialVerdichtungKern';
 import { verdichte, type StaerkeSumme, type Rohdaten } from './kraeftebild';
 import {
   needsOhneFahrzeugKnoten,
@@ -184,6 +184,16 @@ export interface RasterZeile {
    * (LLH-1075, `NichtUebernommenMarke`).
    */
   isNichtUebernommen: boolean;
+  /**
+   * Nur Fahrzeug- und Personenzeilen: die Statuskategorie (LLH-2241, „Frei“ und Hinweise);
+   * sonst `null`.
+   */
+  kategorie: StatusKategorie | null;
+  /**
+   * Nur Mittelzeilen: das Mittel ist ausgefallen — Fahrzeug oder Person „nicht verfügbar“,
+   * Material im Topf Ausfall (LLH-2241, Hinweise der Einheit).
+   */
+  ausfall: boolean;
   children?: RasterZeile[];
 }
 
@@ -216,6 +226,15 @@ export function fmsWort(label: string, anker: number | null | undefined): string
  */
 export function fmsEtikett(label: string, anker: number | null | undefined): string {
   return anker != null ? `S${anker} · ${fmsWort(label, anker)}` : label;
+}
+
+/** Kategorie eines Fahrzeugstatus: der Katalog vor dem Wert am Fahrzeug, wie {@link fahrzeugStatus}. */
+function fahrzeugKategorie(
+  ef: EinsatzFahrzeug,
+  katalog: ReadonlyMap<number, FahrzeugStatus>,
+): StatusKategorie | null {
+  const eintrag = ef.status_id != null ? katalog.get(ef.status_id) : undefined;
+  return eintrag?.kategorie ?? ef.status_kategorie ?? null;
 }
 
 export function fahrzeugStatus(
@@ -430,6 +449,8 @@ const LEER: Omit<RasterZeile, 'key' | 'art' | 'bezeichnung' | 'zusatz' | 'status
   gruppe: null,
   materialAusfall: 0,
   isNichtUebernommen: false,
+  kategorie: null,
+  ausfall: false,
 };
 
 function personZeile(x: PersonImBaum): RasterZeile {
@@ -442,6 +463,8 @@ function personZeile(x: PersonImBaum): RasterZeile {
     bezeichnung: ep.name,
     zusatz: funktionText(ep),
     status: personStatus(ep),
+    kategorie: ep.status_kategorie ?? null,
+    ausfall: ep.status_kategorie === 'nicht_verfuegbar',
     person: {
       position: ep.staerke_position ?? null,
       isFuehrer: x.isFuehrer,
@@ -463,6 +486,7 @@ function mittelZeilen(
 ): RasterZeile[] {
   const zeilen: RasterZeile[] = m.fahrzeuge.map((f): RasterZeile => {
     const ef = f.fahrzeug;
+    const kategorie = fahrzeugKategorie(ef, katalog);
     // Nach der Besatzung die Beladung (LLH-1225 D14).
     const kinder = [
       ...f.besatzung.map(personZeile),
@@ -478,6 +502,8 @@ function mittelZeilen(
       bezeichnung: ef.funkrufname,
       zusatz: ef.fahrzeugtyp ?? null,
       status: fahrzeugStatus(ef, katalog),
+      kategorie,
+      ausfall: kategorie === 'nicht_verfuegbar',
       seit: ef.status_seit ?? null,
       fahrzeugTz: {
         fahrzeugtyp: ef.fahrzeugtyp ?? null,
@@ -537,6 +563,7 @@ function materialGruppe(
       bezeichnung: em.bezeichnung,
       zusatz: null,
       status: materialZustand(em),
+      ausfall: isMaterialAusfall(em),
     })),
   };
 }

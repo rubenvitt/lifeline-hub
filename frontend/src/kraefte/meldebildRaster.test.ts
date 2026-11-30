@@ -333,6 +333,41 @@ describe('baueMeldebildRaster', () => {
 
 // ── Kräftebaum (LLH-1025) ───────────────────────────────────────────────────
 
+describe('Kategorie und Ausfall der Mittelzeilen (LLH-2241)', () => {
+  it('Fahrzeug: Kategorie aus dem Katalog, Ausfall bei „nicht verfügbar“', () => {
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        fahrzeuge: [fz(1, 1, 104), fz(2, 1, 106, 'gebunden')],
+      }),
+    );
+    const zeilen = alleZeilen(raster);
+    expect(zeilen.find((z) => z.key === 'ef-1')).toMatchObject({ kategorie: 'gebunden', ausfall: false });
+    expect(zeilen.find((z) => z.key === 'ef-2')).toMatchObject({
+      kategorie: 'nicht_verfuegbar',
+      ausfall: true,
+    });
+  });
+
+  it('Person und Material: Ausfall; Einheit selbst nie', () => {
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        personal: [p(1, 1, 'nicht_verfuegbar'), p(2, 1)],
+        material: [mt(1, 1)],
+      }),
+    );
+    const zeilen = alleZeilen(raster);
+    expect(zeilen.find((z) => z.key === 'ep-1')).toMatchObject({
+      kategorie: 'nicht_verfuegbar',
+      ausfall: true,
+    });
+    expect(zeilen.find((z) => z.key === 'ep-2')?.ausfall).toBe(false);
+    expect(zeilen.find((z) => z.key === 'em-1')?.ausfall).toBe(true);
+    expect(zeilen.find((z) => z.key === 'eh-1')).toMatchObject({ kategorie: null, ausfall: false });
+  });
+});
+
 describe('Kennzeichen „nicht übernommen“ (LLH-1075, design.md D14)', () => {
   it('eine Einheit mit offener Übernahme trägt es, eine übernommene nicht', () => {
     const raster = baueMeldebildRaster(
