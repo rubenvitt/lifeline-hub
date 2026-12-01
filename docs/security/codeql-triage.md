@@ -24,6 +24,12 @@ nächste Sichtung nicht bei null anfängt.
 gedeckt: gedeckt ist die hier benannte Zeile mit der hier benannten Ursache. Wer eine neue
 Fundstelle einträgt, schreibt die Messung dazu, nicht den Verweis auf einen Nachbareintrag.
 
+**Alerts ohne Security-Tab lesen** (LLH-2348): Der Workflow „Sicherheitsmeldungen“
+(`.github/workflows/sicherheitsmeldungen.yml`, nur Handstart) legt alle Alerts mit Zustand,
+Regel, Ort und Dismiss-Grund als Artefakt `sicherheitsmeldungen` ab. So sichtet eine
+Claude-Sitzung, deren GitHub-Zugang die Code-Scanning-API nicht lesen darf, die Meldungen
+trotzdem; geschlossen wird weiter im Security-Tab.
+
 Stand: 03.10.2026 · Alerts #1–#25, dazu #20/#29/#33 aus PR #403 (LFH-792).
 
 ---

@@ -1,0 +1,79 @@
+# Sicherheitsmeldungen — legt die Code-Scanning-Alerts als Artefakt ab (LLH-2348).
+#
+# Die wöchentliche Sichtung der Security-Meldungen läuft in einer Claude-Sitzung. Deren
+# GitHub-Zugang liest Dependabot-Alerts, Code-Scanning-Alerts aber nicht (403 „Resource not
+# accessible by integration“). Das GITHUB_TOKEN dieses Laufs darf sie mit `security-events: read`
+# lesen; der Lauf legt sie als JSON-Artefakt ab, und die Sitzung liest das Artefakt über die
+# Actions-API. Entscheidung von Ruben am 01.12.2026 (statt einer Anmeldung im Browser auf seinem
+# Rechner, die den Wochenlauf an den eingeschalteten Rechner bände).
+#
+# Nur Handstart: die Sitzung stößt den Lauf an, wenn sie sichtet, und wartet auf das Artefakt.
+# Der Lauf liest nur und schreibt nichts: kein Dismiss, kein Kommentar. Geschlossen wird im
+# Security-Tab, begründet in `docs/security/codeql-triage.md`.
+#
+# Das Artefakt enthält alle Alerts (offen, geschlossen, behoben), damit die Sichtung frühere
+# Entscheidungen sieht, aber nur die Felder, die sie braucht. Es liegt 7 Tage.
+name: Sicherheitsmeldungen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sicherheitsmeldungen
+  cancel-in-progress: false
+
+jobs:
+  code-scanning:
+    name: Code-Scanning-Alerts ablegen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Alerts lesen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p sicherheitsmeldungen
+          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate \
+            "repos/$GH_REPO/code-scanning/alerts?per_page=100" > sicherheitsmeldungen/roh.json'
+          jq -s '[.[][] | {
+              nummer: .number,
+              zustand: .state,
+              regel: .rule.id,
+              schwere: (.rule.security_severity_level // .rule.severity),
+              beschreibung: .rule.description,
+              werkzeug: .tool.name,
+              kategorie: .most_recent_instance.category,
+              datei: .most_recent_instance.location.path,
+              zeile: .most_recent_instance.location.start_line,
+              meldung: .most_recent_instance.message.text,
+              angelegt: .created_at,
+              behoben: .fixed_at,
+              geschlossen_grund: .dismissed_reason,
+              geschlossen_kommentar: .dismissed_comment,
+              url: .html_url
+            }]' sicherheitsmeldungen/roh.json > sicherheitsmeldungen/code-scanning.json
+          rm sicherheitsmeldungen/roh.json
+          {
+            echo "### Code-Scanning-Alerts"
+            echo
+            jq -r 'group_by(.zustand)[] | "- \(.[0].zustand): \(length)"' sicherheitsmeldungen/code-scanning.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sicherheitsmeldungen
+          path: sicherheitsmeldungen/code-scanning.json
+          retention-days: 7
+          if-no-files-found: error
