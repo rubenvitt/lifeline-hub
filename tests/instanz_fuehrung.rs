@@ -5248,6 +5248,51 @@ async fn antwort_hebt_den_zaehler_des_elw_genau_bis_zur_grenze() {
         .contains("zurückgespielt"));
 }
 
+/// LLH-2231: Nach dem eigenen Widerruf meldet sich der ELW weiter, bis der Widerruf zugestellt ist
+/// (`repo::list_faellige_meldungen`), tauscht dabei aber keine Führung mehr aus: Die Quittung des
+/// Gegenübers hebt seinen Zähler nicht, und neue Akten gehen nicht hinaus. Der Hub hier kennt den
+/// Widerruf nicht (verstellte Kennung der Zuordnung), wie ein Gegenüber, das ihn übergeht.
+/// Gegenprobe: über die aktive Kopplung hebt dieselbe Quittung den Zähler, und die Akte kommt an.
+#[tokio::test]
+async fn widerrufene_kopplung_der_meldenden_seite_tauscht_keine_fuehrung() {
+    use lifeline_hub::instanz::fuehrung::austausch::STAND_RAISE_MAX;
+    for widerrufen in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        let quittung = jetzt_s() + 1_000_000;
+        assert!(quittung <= STAND_RAISE_MAX);
+        sqlx::query("UPDATE instanz_kopplung SET fuehrung_empfangen_bis = ?")
+            .bind(quittung)
+            .execute(&hub.pool)
+            .await
+            .unwrap();
+        if widerrufen {
+            sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
+                .execute(&elw.pool)
+                .await
+                .unwrap();
+            sqlx::query(
+                "UPDATE instanz_kopplung_org SET widerrufen_at = ?, \
+                 fremde_org_kennung = 'unbekannt/1'",
+            )
+            .bind(lifeline_hub::zeit::jetzt())
+            .execute(&elw.pool)
+            .await
+            .unwrap();
+        }
+        let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+        nur_melden(&elw).await;
+        assert_eq!(letzter_fehler(&elw).await, None, "die Meldung ging durch");
+        let (_, _, stand) = staende(&elw).await;
+        if widerrufen {
+            assert!(stand < quittung, "widerrufen: Zähler {stand} gehoben");
+            assert!(!has_akte(&hub, &elw, e).await, "widerrufen: Akte ging hinaus");
+        } else {
+            assert!(stand >= quittung, "aktiv: Zähler {stand} nicht gehoben");
+            assert!(has_akte(&hub, &elw, e).await, "aktiv: Akte fehlt am Hub");
+        }
+    }
+}
+
 #[tokio::test]
 async fn zurueckgespielt_hub_erkennt_den_rueckschritt_auch_nach_verlorener_antwort() {
     // Zweiter Review, Befund B-1: Erreicht die Antwort mit der alten Quittung den ELW nicht, muss
