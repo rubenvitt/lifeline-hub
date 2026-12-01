@@ -670,7 +670,7 @@ async fn status_wechsel(
 /// letzten Abgleich mindestens einmal abgeschlossen (LLH-2229). Ein Führer ohne die Spalte
 /// (älterer Stand) liefert keinen Zähler; dann bleibt es beim Vergleich des Status. Kennt der
 /// Spiegel den Zähler noch nicht (`einsatz_spiegel.abschluss_zaehler_bekannt`, ein Spiegel von vor
-/// Migration 0408), übernimmt er den gelieferten nur: Ob dazwischen ein Abschluss lag, weiß er
+/// Migration 0409), übernimmt er den gelieferten nur: Ob dazwischen ein Abschluss lag, weiß er
 /// nicht, und ein Zugang soll nicht ohne Abschluss enden.
 ///
 /// Bekannte Grenze (Entscheidung 01.12.2026): Der Zähler gilt über Führungswechsel hinweg. Schließt
