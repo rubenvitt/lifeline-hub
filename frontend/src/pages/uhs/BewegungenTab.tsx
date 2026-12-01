@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
-import { useQuery } from '@tanstack/react-query';
-import { listePersonen, registrierAnzeige } from '../../api/einsatzPerson';
-import { einsatzKeys } from '../../api/queryKeys';
+import { registrierAnzeige } from '../../api/einsatzPerson';
+import { useUhsPersonen } from './useUhsPersonen';
 import { useEinsatzPfade } from '../../routing/EinsatzPfade';
 import type { Person, UhsBelegung, UhsDetail, BelegungsArt } from '../../api/types';
 import Datensicht, { spaltenFuer } from '../../components/Datensicht';
@@ -16,9 +15,6 @@ interface Props {
   uhs: UhsDetail;
   dataUpdatedAt?: number;
 }
-
-/** Stabile Leermenge: `?? []` je Render gäbe `personenById` jedes Mal eine neue Identität. */
-const KEINE_PERSONEN: readonly Person[] = [];
 
 /**
  * Genau der Text, den die Personenzelle anzeigt — und damit der Suchtext. `render` und `suchText`
@@ -49,12 +45,8 @@ const ART_WERTE = (Object.keys(belegungsArt) as BelegungsArt[]).map((art) => ({
 export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
   // Gerätehülle oder Stab: die Person öffnet in der Oberfläche, aus der man kommt (LFH-892).
   const pfade = useEinsatzPfade();
-  const personenQuery = useQuery({
-    queryKey: einsatzKeys.personen(uhs.einsatz_id),
-    queryFn: () => listePersonen(uhs.einsatz_id),
-  });
-
-  const personen = personenQuery.data ?? KEINE_PERSONEN;
+  // Nur mit Freigabe Personen (LLH-2247); ohne sie bleibt die Kennung, falls der Server sie nennt.
+  const { personen, query: personenQuery } = useUhsPersonen(uhs.einsatz_id);
   const personenById = useMemo(() => new Map(personen.map((p) => [p.id, p])), [personen]);
   const plaetzeById = useMemo(() => new Map(uhs.plaetze.map((pl) => [pl.id, pl])), [uhs.plaetze]);
 

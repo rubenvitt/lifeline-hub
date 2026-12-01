@@ -49,7 +49,8 @@ import {
   stornierePlatz,
 } from '../../api/einsatzUhs';
 import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
-import { listePersonen, registrierAnzeige } from '../../api/einsatzPerson';
+import { registrierAnzeige } from '../../api/einsatzPerson';
+import { ZUSTAND_GRUND } from '../../api/abrufZustand';
 import VerbleibErfassung from '../../personen/VerbleibErfassung';
 import { UebergabeDialog } from '../../personen/UebergabeQuittieren';
 import { useNavigate } from 'react-router';
@@ -62,6 +63,7 @@ import type { Person, PlatzTyp, UhsDetail, UhsPlatz, Verfuegbarkeit } from '../.
 import { einsatzKeys } from '../../api/queryKeys';
 import { ladePlanBild, type UhsPlan } from '../../api/uhsPlan';
 import UhsPlanPaneel from './UhsPlanPaneel';
+import { useUhsPersonen } from './useUhsPersonen';
 import PersonDetailDrawer from '../../personen/PersonDetailDrawer';
 import { ErfassungsModal } from '../../components/Erfassung';
 import PrioritaetMarke from '../../personen/PrioritaetMarke';
@@ -1073,6 +1075,7 @@ function PersonenSpalte({
  */
 function UnterwegsSpalte({
   personen,
+  leerText,
   belegungen,
   schreibgeschuetzt,
   belegungLaeuft,
@@ -1081,6 +1084,8 @@ function UnterwegsSpalte({
   vorgemerkt,
 }: {
   personen: Person[];
+  /** Text der leeren Liste; ohne Freigabe Personen der Grund (LLH-2247). */
+  leerText: string;
   belegungen: UhsDetail['belegungen'];
   schreibgeschuetzt: boolean;
   belegungLaeuft: boolean;
@@ -1179,7 +1184,7 @@ function UnterwegsSpalte({
             </div>
           );
         })}
-        {personen.length === 0 && <Textstufe ton="gedaempft">niemand</Textstufe>}
+        {personen.length === 0 && <Textstufe ton="gedaempft">{leerText}</Textstufe>}
       </div>
     </Paneel>
   );
@@ -1449,11 +1454,10 @@ export default function Grundriss({
   // (`gehalteneFolge`, LLH-1135).
   const [zuweisenFolge, setZuweisenFolge] = useState<readonly number[] | null>(null);
 
-  const personenQuery = useQuery({
-    queryKey: einsatzKeys.personen(einsatzId),
-    queryFn: () => listePersonen(einsatzId),
-  });
-  const personen = personenQuery.data ?? [];
+  // Nur mit Freigabe Personen (LLH-2247): ohne sie stehen die Plätze ohne Patientenkarten, und die
+  // Listen nennen den Grund statt „leer“.
+  const { personen, zustand: personenZustand } = useUhsPersonen(einsatzId);
+  const personenGesperrt = personenZustand === 'gesperrt';
   const personenInUhs = personenInUhsVon(uhs, personen);
   // Beginn der Wartezeit je Person aus der Belegungsreihe (LLH-1135), einmal je Render.
   const beginnJe = new Map(personenInUhs.map((p) => [p.id, wartetSeit(p.id, uhs.belegungen)]));
@@ -1842,7 +1846,7 @@ export default function Grundriss({
         personen={nichtAufgenommen}
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}
-        leerText="keine"
+        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'keine'}
         onOeffnen={setDetailPersonId}
         onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
@@ -1855,7 +1859,7 @@ export default function Grundriss({
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}
         droppableId="drop-inbox"
-        leerText="leer"
+        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'leer'}
         onOeffnen={setDetailPersonId}
         onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
@@ -2043,6 +2047,7 @@ export default function Grundriss({
     <div style={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
       <UnterwegsSpalte
         personen={unterwegs}
+        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'niemand'}
         belegungen={uhs.belegungen}
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}

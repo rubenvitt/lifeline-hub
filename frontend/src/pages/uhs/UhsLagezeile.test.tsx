@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Person, UhsDetail } from '../../api/types';
 import { server } from '../../test/server';
+import { freigabenFixture } from '../../test/fixtures';
 import { renderMitProviders } from '../../test/utils';
 import UhsLagezeile from './UhsLagezeile';
 
@@ -135,6 +136,26 @@ describe('UhsLagezeile (LLH-1136)', () => {
     const zeile = screen.getByRole('group', { name: 'Lage der Stelle' });
     expect(await within(zeile).findAllByText('Stand unbekannt')).toHaveLength(4);
     expect(within(zeile).queryByText('0')).toBeNull();
+  });
+
+  // LLH-2247: ohne Freigabe Personen kein Abruf (kein 403) und keine erfundenen Nullen.
+  it('als Zeile ohne Freigabe Personen: kein Abruf, „nicht freigegeben“ statt Zahlen', async () => {
+    const abrufe: string[] = [];
+    server.use(
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ personen: { zugriff: false } })),
+      ),
+      http.get('/api/incidents/1/persons', () => {
+        abrufe.push('persons');
+        return HttpResponse.json(personen);
+      }),
+    );
+    renderMitProviders(<UhsLagezeile einsatzId={1} uhs={uhs} />);
+    const zeile = screen.getByRole('group', { name: 'Lage der Stelle' });
+    expect(await within(zeile).findByText('nicht freigegeben')).toBeInTheDocument();
+    expect(zeile.textContent).not.toMatch(/\d/);
+    expect(within(zeile).queryByText('Stand unbekannt')).toBeNull();
+    expect(abrufe).toEqual([]);
   });
 
   it('als Zeile meldet sie über einem Ladefehler „Stand unbekannt“ statt Nullen', async () => {
