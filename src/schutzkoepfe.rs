@@ -40,7 +40,10 @@ pub const REPORTING_ENDPOINTS: &str = "csp=\"/api/csp-reports\"";
 ///   weitere Hosts nennt) und Webcam-Standbilder; `blob:` für Anhang-Vorschau, Kartenbilder,
 ///   UHS-Plan, Skizze und maplibre-Bildquellen.
 /// - `ipc: http://ipc.localhost`: die Tauri-IPC der Desktop-Hülle.
-/// - `worker-src`/`media-src blob:`: MSE des Drohnen-Livebilds (hls.js).
+/// - `worker-src 'self'`: maplibre (`setWorkerUrl`), HEIC-Decoder und Service Worker sind Dateien
+///   vom eigenen Server; hls.js kommt als ESM ohne eingebetteten Worker und legt keinen `blob:`-
+///   Worker an (gemessen im Prüflauf, LLH-2234).
+/// - `media-src blob:`: MSE des Drohnen-Livebilds (hls.js hängt die Segmente als `blob:` ein).
 /// - `report-uri`/`report-to`: Verstöße gedrosselt ins Server-Log (`routes::csp_reports`).
 pub const FRONTEND_CSP: &str = concat!(
     "default-src 'self'; ",
@@ -49,7 +52,7 @@ pub const FRONTEND_CSP: &str = concat!(
     "img-src 'self' data: blob: https:; ",
     "connect-src 'self' blob: https: ipc: http://ipc.localhost; ",
     "font-src 'self'; ",
-    "worker-src 'self' blob:; ",
+    "worker-src 'self'; ",
     "media-src 'self' blob:; ",
     "manifest-src 'self'; ",
     "object-src 'none'; ",
@@ -179,7 +182,7 @@ mod tests {
             "script-src 'self' 'wasm-unsafe-eval'",
             "img-src 'self' data: blob: https:",
             "connect-src 'self' blob: https: ipc: http://ipc.localhost",
-            "worker-src 'self' blob:",
+            "worker-src 'self';",
             "media-src 'self' blob:",
             "frame-ancestors 'none'",
             "report-uri /api/csp-reports",
