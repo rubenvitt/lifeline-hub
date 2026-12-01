@@ -1962,6 +1962,142 @@ async fn ein_laufendes_neuaufloesen_startet_keinen_zweiten_job() {
     assert_eq!(*suchen.lock().unwrap(), 1);
 }
 
+// ── Störer im Netz (LLH-2235) ────────────────────────────────────────────────────────────────
+
+/// Eine angekündigte Adresse, die Verbindungen annimmt und nie antwortet, frisst die Frist des
+/// Neuauflösens nicht: die nächste Probe startet spätestens nach `PROBE_STAFFEL`.
+#[tokio::test]
+async fn eine_haengende_adresse_haelt_das_neuaufloesen_nicht_auf() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    // Zwei Störer vor der echten Ankündigung; jeder hält eine Probe bis zum Connect-Timeout (5 s)
+    // fest, nacheinander also über die Frist von 10 s hinaus.
+    let mut liste = Vec::new();
+    for i in 0..2 {
+        let haengt = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let haengt_adresse = format!("https://{}", haengt.local_addr().unwrap());
+        tokio::spawn(async move {
+            let mut offen = Vec::new();
+            while let Ok((verbindung, _)) = haengt.accept().await {
+                offen.push(verbindung);
+            }
+        });
+        let mut stoerer = gefunden(&elw1, &haengt_adresse).await;
+        stoerer.quelle = format!("haengt-{i}");
+        liste.push(stoerer);
+    }
+    liste.push(gefunden(&elw1, &elw1.adresse).await);
+    attrappe(&elw2, liste).await;
+    let start = std::time::Instant::now();
+    melden(&elw2).await;
+    warte_bis("neue Adresse", || async {
+        adresse_von(&elw2).await == elw1.adresse
+    })
+    .await;
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(3),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+/// Gleichzeitige Suchen einer Instanz teilen sich eine: höchstens ein Suchthread, egal wie viele
+/// Direktkopplungen gleichzeitig scheitern oder wie oft die Liste geöffnet wird.
+#[tokio::test]
+async fn gleichzeitige_suchen_teilen_sich_eine() {
+    let (elw1, elw2) = vor_ort().await;
+    let suchen = attrappe_mit(
+        &elw2,
+        vec![gefunden(&elw1, &elw1.adresse).await],
+        "127.0.0.0/8",
+        std::time::Duration::from_millis(500),
+    )
+    .await;
+    let alle = futures::future::join_all((0..5).map(|_| {
+        lifeline_hub::instanz::entdeckung::suche(
+            &elw2.pool,
+            lifeline_hub::instanz::entdeckung::SUCHDAUER,
+            None,
+        )
+    }))
+    .await;
+    assert_eq!(*suchen.lock().unwrap(), 1);
+    for liste in alle {
+        assert_eq!(liste.unwrap().len(), 1);
+    }
+}
+
+/// Ein Neuauflösen, das vor einem neuen Einlösen begann, überschreibt dessen Adresse nicht und
+/// hinterlässt keine Spur.
+#[tokio::test]
+async fn ein_veraltetes_neuaufloesen_ueberschreibt_die_neue_adresse_nicht() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    let suchen = attrappe_mit(
+        &elw2,
+        vec![gefunden(&elw1, &elw1.adresse).await],
+        "127.0.0.0/8",
+        std::time::Duration::from_secs(1),
+    )
+    .await;
+    melden(&elw2).await;
+    // Während der Job sucht, löst der Admin neu ein (hier: neue Adresse, Zähler zurück).
+    let neu = "https://127.0.0.1:7";
+    exec(
+        &elw2.pool,
+        &format!(
+            "UPDATE instanz_kopplung SET gegenueber_adresse = '{neu}', fehlversuche = 0, \
+             letzter_fehler = NULL"
+        ),
+    )
+    .await;
+    warte_bis("gesucht", || async { *suchen.lock().unwrap() == 1 }).await;
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    assert_eq!(adresse_von(&elw2).await, neu);
+    assert!(!aktionen(&elw2)
+        .await
+        .contains(&"instanz_adresse_geaendert".to_string()));
+}
+
+/// Der Grund eines gescheiterten Neuauflösens überschreibt nicht, was seither gelang.
+#[tokio::test]
+async fn ein_veralteter_fehler_des_neuaufloesens_bleibt_liegen() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    let (fremd, _) = vermittler_ohne_signatur().await;
+    let suchen = attrappe_mit(
+        &elw2,
+        vec![gefunden(&elw1, &fremd).await],
+        "127.0.0.0/8",
+        std::time::Duration::from_secs(1),
+    )
+    .await;
+    melden(&elw2).await;
+    // Während der Job sucht, kommt eine Meldung durch.
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET fehlversuche = 0, letzter_fehler = NULL",
+    )
+    .await;
+    warte_bis("gesucht", || async { *suchen.lock().unwrap() == 1 }).await;
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    let fehler: Option<String> =
+        eine(&elw2.pool, "SELECT letzter_fehler FROM instanz_kopplung").await;
+    assert_eq!(fehler, None);
+}
+
 /// Ein HTTPS-Gerät, das auf alles mit 200 und einem leeren JSON antwortet, ohne Signatur.
 async fn vermittler_ohne_signatur() -> (String, ()) {
     let (cert, key) =

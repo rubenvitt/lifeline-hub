@@ -443,6 +443,16 @@ pub async fn save_neues_zertifikat(
         repo::save_tls_zertifikat(&mut conn, kopplung.id, Some(neu)).await?;
         repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
     };
+    schreibe_zertifikat_spur(pool, kopplung, &orgs).await;
+    Ok(())
+}
+
+/// Spur „Zertifikat gewechselt“ in jeder aktiven Org der Kopplung.
+async fn schreibe_zertifikat_spur(
+    pool: &sqlx::SqlitePool,
+    kopplung: &KopplungZeile,
+    orgs: &[repo::OrgZeile],
+) {
     for o in orgs {
         crate::auth::admin_audit::schreibe_ohne_akteur(
             pool,
@@ -455,7 +465,6 @@ pub async fn save_neues_zertifikat(
         )
         .await;
     }
-    Ok(())
 }
 
 /// Sucht die Gegenstelle einer Direktkopplung im LAN unter neuer Adresse (LLH-1497, design.md
@@ -483,41 +492,74 @@ async fn finde_neue_adresse(
         super::entdeckung::SUCHDAUER,
     )
     .await?;
-    let mut letzter = None;
-    for adresse in gefunden {
-        let Ok(adresse) = normalize_adresse(&adresse) else {
-            continue;
-        };
-        if kopplung.gegenueber_adresse.as_deref() == Some(adresse.as_str()) {
-            continue;
-        }
+    let mut offen = gefunden
+        .iter()
+        .filter_map(|a| normalize_adresse(a).ok())
+        .filter(|a| kopplung.gegenueber_adresse.as_deref() != Some(a.as_str()))
+        .collect::<Vec<String>>()
+        .into_iter();
+    // Gestaffelt parallel (LLH-2235): die nächste Probe startet, sobald eine scheitert, spätestens
+    // nach `PROBE_STAFFEL`; die erste gültige gewinnt, die übrigen fallen mit `laufend` weg. Eine
+    // hängende Adresse hält so die übrigen nicht auf.
+    let probe = |adresse: String| {
         let mut k = kopplung.clone();
         k.gegenueber_adresse = Some(adresse.clone());
-        match bestaetige_zertifikat(identitaet, &k).await {
-            Ok(fp) => return Ok(Ok((adresse, fp))),
-            Err(e) => letzter = Some(e),
+        async move { (adresse, bestaetige_zertifikat(identitaet, &k).await) }
+    };
+    let mut laufend = futures::stream::FuturesUnordered::new();
+    laufend.extend(offen.next().map(probe));
+    let mut letzter = None;
+    while !laufend.is_empty() {
+        tokio::select! {
+            Some((adresse, ergebnis)) = futures::StreamExt::next(&mut laufend) => match ergebnis {
+                Ok(fp) => return Ok(Ok((adresse, fp))),
+                Err(e) => {
+                    letzter = Some(e);
+                    laufend.extend(offen.next().map(probe));
+                }
+            },
+            () = tokio::time::sleep(PROBE_STAFFEL), if offen.len() > 0 => {
+                laufend.extend(offen.next().map(probe));
+            }
         }
     }
     Ok(Err(letzter))
 }
 
+/// Abstand, nach dem das Neuauflösen die nächste Adresse probt, auch wenn die vorige noch nicht
+/// geantwortet hat (LLH-2235).
+pub const PROBE_STAFFEL: Duration = Duration::from_millis(250);
+
 /// Speichert die per [`finde_neue_adresse`] signiert bestätigte Adresse samt Pin und schreibt sie in
 /// die Spur jeder aktiven Org. Läuft nicht unter der Frist des Neuauflösens, damit ein Abbruch nie
-/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181).
+/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181). Adresse und Pin in einer Transaktion und
+/// nur, solange die Kopplung noch so steht wie beim Start des Jobs; sonst `None`, ohne Spur
+/// (LLH-2235).
 async fn uebernimm_adresse(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
     adresse: String,
     fp: String,
-) -> Result<KopplungZeile, AppError> {
+) -> Result<Option<KopplungZeile>, AppError> {
     let mut k = kopplung.clone();
     k.gegenueber_adresse = Some(adresse.clone());
+    let pin_neu = kopplung.tls_zertifikat.as_deref() != Some(fp.as_str());
+    // Die Verbindung vor der Spur zurückgeben: der Pool kann eine einzige sein.
     let orgs = {
-        let mut conn = pool.acquire().await?;
-        repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
-        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
+        let mut tx = pool.begin().await?;
+        if !repo::save_adresse(&mut tx, kopplung, &adresse).await? {
+            return Ok(None);
+        }
+        if pin_neu {
+            repo::save_tls_zertifikat(&mut tx, kopplung.id, Some(&fp)).await?;
+        }
+        let orgs = repo::list_orgs_aktiv(&mut tx, kopplung.id).await?;
+        tx.commit().await?;
+        orgs
     };
-    save_neues_zertifikat(pool, kopplung, &fp).await?;
+    if pin_neu {
+        schreibe_zertifikat_spur(pool, kopplung, &orgs).await;
+    }
     for o in orgs {
         admin_audit::schreibe_ohne_akteur(
             pool,
@@ -531,7 +573,7 @@ async fn uebernimm_adresse(
         .await;
     }
     k.tls_zertifikat = Some(fp);
-    Ok(k)
+    Ok(Some(k))
 }
 
 /// Höchstdauer von Suche und Proben eines Neuauflösens (LLH-2181); das Speichern danach zählt
@@ -583,7 +625,14 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
         match gefunden {
             Ok(Ok(Ok((adresse, fp)))) => {
                 let neu = match uebernimm_adresse(&pool, &kopplung, adresse, fp).await {
-                    Ok(neu) => neu,
+                    Ok(Some(neu)) => neu,
+                    Ok(None) => {
+                        tracing::info!(
+                            kopplung = kopplung.id,
+                            "Kopplung seit Beginn des Neuauflösens geändert; Adresse verworfen"
+                        );
+                        return;
+                    }
                     Err(e) => {
                         tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neue Adresse nicht gespeichert");
                         return;
@@ -596,7 +645,7 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
             Ok(Ok(Err(Some(probe)))) => {
                 if let Ok(mut conn) = pool.acquire().await {
                     let _ =
-                        repo::save_letzter_fehler(&mut conn, kopplung.id, &probe.to_string()).await;
+                        repo::save_letzter_fehler(&mut conn, &kopplung, &probe.to_string()).await;
                 }
             }
             Ok(Ok(Err(None))) => {}

@@ -233,8 +233,35 @@ pub async fn is_an(pool: &SqlitePool) -> Result<bool, AppError> {
 /// Fingerabdruck unter derselben Kennung bleibt ein eigener Eintrag und verdrängt die echte nicht;
 /// eine mit gleichem Fingerabdruck aus anderer Quelle auch, und beide tragen dann `mehrfach`
 /// (LLH-2181: Kennung und Fingerabdruck stehen offen in der Ankündigung). Ohne die eigene Instanz,
-/// mit Obergrenzen.
+/// mit Obergrenzen; `mehrfach` zählt auch Einträge hinter der Obergrenze (LLH-2235).
 pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
+    let mut aus = je_quelle(roh, ich);
+    let mut zaehler: HashMap<(String, String), usize> = HashMap::new();
+    for a in &aus {
+        *zaehler
+            .entry((a.kennung.clone(), a.fingerabdruck.clone()))
+            .or_default() += 1;
+    }
+    aus.truncate(INSTANZEN_MAX);
+    for a in &mut aus {
+        a.adressen.sort();
+        a.adressen.truncate(ADRESSEN_MAX);
+        a.mehrfach = zaehler
+            .get(&(a.kennung.clone(), a.fingerabdruck.clone()))
+            .is_some_and(|n| *n > 1);
+    }
+    aus.sort_by(|a, b| a.name.cmp(&b.name).then(a.kennung.cmp(&b.kennung)));
+    aus
+}
+
+/// Höchstens so viele Quellen und Adressen je Quelle merkt sich eine Suche, bevor sie kürzt;
+/// schützt den Speicher, nicht die Auswahl (LLH-2235).
+const QUELLEN_MAX: usize = 1024;
+
+/// Ankündigungen je Quelle in der Reihenfolge ihres Eintreffens: gleiche Kennung, gleicher
+/// Fingerabdruck UND gleiche Quelle ergeben einen Eintrag mit allen Adressen (ungekürzt). Ohne die
+/// eigene Instanz und ohne übergroße Texte.
+fn je_quelle(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
     let mut aus: Vec<InstanzGefunden> = Vec::new();
     for mut g in roh {
         if g.kennung == ich
@@ -251,41 +278,75 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
         match gleich {
             Some(i) => {
                 for adresse in g.adressen {
-                    if !aus[i].adressen.contains(&adresse) {
+                    if aus[i].adressen.len() < QUELLEN_MAX && !aus[i].adressen.contains(&adresse) {
                         aus[i].adressen.push(adresse);
                     }
                 }
             }
-            None if aus.len() < INSTANZEN_MAX => aus.push(g),
+            None if aus.len() < QUELLEN_MAX => aus.push(g),
             None => {}
         }
     }
-    let schluessel: Vec<(String, String)> = aus
-        .iter()
-        .map(|a| (a.kennung.clone(), a.fingerabdruck.clone()))
-        .collect();
-    for a in &mut aus {
-        a.adressen.sort();
-        a.adressen.truncate(ADRESSEN_MAX);
-        a.mehrfach = schluessel
-            .iter()
-            .filter(|(k, f)| *k == a.kennung && *f == a.fingerabdruck)
-            .count()
-            > 1;
-    }
-    aus.sort_by(|a, b| a.name.cmp(&b.name).then(a.kennung.cmp(&b.kennung)));
     aus
 }
 
-/// Der Sucher dieser Instanz, falls einer registriert ist.
-async fn registrierter_sucher(pool: &SqlitePool) -> Result<Option<Arc<dyn Sucher>>, AppError> {
+/// Höchstens so viele Adressen probt ein Neuauflösen (LLH-2235).
+pub const PROBEN_MAX: usize = 16;
+
+/// Adressen zum Neuauflösen der Instanz `kennung` mit `fingerabdruck` (LLH-2235): erst nach
+/// Kennung und Fingerabdruck filtern, dann je Quelle nur erlaubte Adressen ([`is_erlaubt`]) und
+/// davon höchstens [`ADRESSEN_MAX`]; die Quellen kommen in der Reihenfolge ihres Eintreffens
+/// abwechselnd dran, jede Adresse einmal, insgesamt höchstens [`PROBEN_MAX`]. So drängen weder
+/// Störer mit eigenen Kennungen noch fremde Adressen in einer Quelle die gesuchte hinaus.
+pub fn adressen_fuer(
+    roh: Vec<InstanzGefunden>,
+    kennung: &str,
+    fingerabdruck: &str,
+    netze: &[ipnet::IpNet],
+) -> Vec<String> {
+    let roh: Vec<InstanzGefunden> = roh
+        .into_iter()
+        .filter(|g| g.kennung == kennung && g.fingerabdruck == fingerabdruck)
+        .collect();
+    let quellen: Vec<Vec<String>> = je_quelle(roh, "")
+        .into_iter()
+        .map(|g| {
+            let mut erlaubt: Vec<String> = g
+                .adressen
+                .into_iter()
+                .filter(|a| is_erlaubt(a, &netze))
+                .collect();
+            erlaubt.sort();
+            erlaubt.truncate(ADRESSEN_MAX);
+            erlaubt
+        })
+        .collect();
+    let mut aus: Vec<String> = Vec::new();
+    for runde in 0..ADRESSEN_MAX {
+        for adresse in quellen.iter().filter_map(|q| q.get(runde)) {
+            if aus.len() == PROBEN_MAX {
+                return aus;
+            }
+            if !aus.contains(adresse) {
+                aus.push(adresse.clone());
+            }
+        }
+    }
+    aus
+}
+
+/// Die eigene Kennung und der Sucher dieser Instanz, falls einer registriert ist.
+async fn registrierter_sucher(
+    pool: &SqlitePool,
+) -> Result<Option<(String, Arc<dyn Sucher>)>, AppError> {
     let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
         .fetch_one(pool)
         .await?;
-    Ok(sucher_registry()
+    let sucher = sucher_registry()
         .read()
         .ok()
-        .and_then(|r| r.get(&ich).cloned()))
+        .and_then(|r| r.get(&ich).cloned());
+    Ok(sucher.map(|s| (ich, s)))
 }
 
 /// Sucht `dauer` lang und liefert die gefundenen Instanzen ohne die eigene. „Schon gekoppelt“
@@ -299,15 +360,10 @@ pub async fn suche(
     if !is_an(pool).await? {
         return Ok(Vec::new());
     }
-    let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
-        .fetch_one(pool)
-        .await?;
-    let Some(sucher) = registrierter_sucher(pool).await? else {
+    let Some((ich, sucher)) = registrierter_sucher(pool).await? else {
         return Ok(Vec::new());
     };
-    let roh = tokio::task::spawn_blocking(move || sucher.suche(dauer))
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let roh = suche_roh(&ich, sucher, dauer).await;
     let mut gefunden = zusammenfuehren(roh, &ich);
     if let Some(org_id) = org_id {
         for g in &mut gefunden {
@@ -328,26 +384,73 @@ pub async fn suche(
 
 /// Adressen, unter denen die Instanz mit dieser Kennung und diesem Fingerabdruck gerade
 /// angekündigt ist (Neuauflösen einer Direktkopplung, Spec „Eine Direktkopplung findet ihre
-/// Gegenstelle neu“), nur die in den eigenen Netzen ([`is_erlaubt`], LLH-2181).
+/// Gegenstelle neu“), nur die in den eigenen Netzen ([`is_erlaubt`], LLH-2181), ausgewählt nach
+/// [`adressen_fuer`] (LLH-2235).
 pub async fn suche_kennung(
     pool: &SqlitePool,
     kennung: &str,
     fingerabdruck: &str,
     dauer: Duration,
 ) -> Result<Vec<String>, AppError> {
-    let netze = match registrierter_sucher(pool).await? {
-        Some(s) => tokio::task::spawn_blocking(move || s.eigene_netze())
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))?,
-        None => return Ok(Vec::new()),
+    if !is_an(pool).await? {
+        return Ok(Vec::new());
+    }
+    let Some((ich, sucher)) = registrierter_sucher(pool).await? else {
+        return Ok(Vec::new());
     };
-    Ok(suche(pool, dauer, None)
-        .await?
-        .into_iter()
-        .filter(|g| g.kennung == kennung && g.fingerabdruck == fingerabdruck)
-        .flat_map(|g| g.adressen)
-        .filter(|a| is_erlaubt(a, &netze))
-        .collect())
+    let s = sucher.clone();
+    let netze = tokio::task::spawn_blocking(move || s.eigene_netze())
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let roh = suche_roh(&ich, sucher, dauer).await;
+    Ok(adressen_fuer(roh, kennung, fingerabdruck, &netze))
+}
+
+type GeteilteSuche =
+    futures::future::Shared<futures::future::BoxFuture<'static, Arc<Vec<InstanzGefunden>>>>;
+
+/// Laufende Suchen je Instanz (Kennung), weil Tests mehrere Instanzen in einem Prozess fahren.
+fn laufende_suchen() -> &'static std::sync::Mutex<HashMap<String, GeteilteSuche>> {
+    static L: OnceLock<std::sync::Mutex<HashMap<String, GeteilteSuche>>> = OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Die Rohliste einer Suche über `sucher` (LLH-2235): läuft für die Instanz `ich` schon eine,
+/// bekommt der Aufrufer deren Ergebnis, statt einen weiteren Blocking-Thread zu starten. Die Suche
+/// läuft als eigener Task zu Ende, auch wenn alle Wartenden aufgeben (etwa nach der Frist des
+/// Neuauflösens); höchstens ein Suchthread je Instanz.
+async fn suche_roh(ich: &str, sucher: Arc<dyn Sucher>, dauer: Duration) -> Vec<InstanzGefunden> {
+    use futures::FutureExt;
+    let suche = {
+        let mut laufend = laufende_suchen()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match laufend.get(ich) {
+            Some(s) => s.clone(),
+            None => {
+                let schluessel = ich.to_string();
+                let s = async move {
+                    let roh = tokio::task::spawn_blocking(move || sucher.suche(dauer))
+                        .await
+                        .unwrap_or_else(|e| {
+                            tracing::warn!(fehler = %e, "LAN-Suche abgebrochen");
+                            Vec::new()
+                        });
+                    laufende_suchen()
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .remove(&schluessel);
+                    Arc::new(roh)
+                }
+                .boxed()
+                .shared();
+                laufend.insert(ich.to_string(), s.clone());
+                tokio::spawn(s.clone());
+                s
+            }
+        }
+    };
+    suche.await.as_ref().clone()
 }
 
 /// Der echte Sucher über einen laufenden mDNS-Daemon. Eine Suche zur Zeit: ein zweites `browse`
@@ -589,6 +692,102 @@ mod tests {
         assert_eq!(
             zusammenfuehren(adressen, "ich")[0].adressen.len(),
             ADRESSEN_MAX
+        );
+    }
+
+    /// 40 Störer mit eigenen Kennungen vor der Ankündigung (LLH-2235): der Eintrag der echten
+    /// Instanz trägt `mehrfach`, auch wenn ihr Duplikat hinter der Obergrenze liegt.
+    #[test]
+    fn mehrfach_gilt_auch_wenn_das_duplikat_hinter_der_obergrenze_liegt() {
+        let mut liste = vec![roh("k-1", "ECHT", "echt", "https://10.0.0.2:8443")];
+        liste.extend((0..40).map(|i| {
+            roh(
+                &format!("stoer-{i}"),
+                "F",
+                &format!("q{i}"),
+                &format!("https://10.0.0.{i}:1"),
+            )
+        }));
+        liste.push(roh("k-1", "ECHT", "falsch", "https://10.0.0.66:8443"));
+        let aus = zusammenfuehren(liste, "ich");
+        assert_eq!(aus.len(), INSTANZEN_MAX);
+        let echt = aus
+            .iter()
+            .find(|a| a.quelle == "echt")
+            .expect("echt bleibt");
+        assert!(echt.mehrfach, "{echt:?}");
+    }
+
+    fn netz_10_0_9() -> Vec<ipnet::IpNet> {
+        vec!["10.0.9.0/24".parse().unwrap()]
+    }
+
+    /// Störer mit eigenen Kennungen drängen die gesuchte Instanz nicht aus dem Neuauflösen
+    /// (LLH-2235): erst nach Kennung und Fingerabdruck filtern, dann begrenzen.
+    #[test]
+    fn stoerer_mit_eigenen_kennungen_verdraengen_die_gesuchte_nicht() {
+        let mut liste: Vec<InstanzGefunden> = (0..40)
+            .map(|i| {
+                roh(
+                    &format!("stoer-{i}"),
+                    "F",
+                    &format!("q{i}"),
+                    &format!("https://10.0.9.{i}:1"),
+                )
+            })
+            .collect();
+        liste.push(roh("k-1", "FALSCH", "x", "https://10.0.9.77:8443"));
+        liste.push(roh("k-1", "ECHT", "echt", "https://10.0.9.200:8443"));
+        assert_eq!(
+            adressen_fuer(liste, "k-1", "ECHT", &netz_10_0_9()),
+            ["https://10.0.9.200:8443"]
+        );
+    }
+
+    /// Fremde Adressen in derselben Quelle drängen eine erlaubte nicht aus `ADRESSEN_MAX`.
+    #[test]
+    fn fremde_adressen_einer_quelle_verdraengen_die_erlaubte_nicht() {
+        let mut eintrag = roh("k-1", "ECHT", "echt", "https://10.0.9.5:8443");
+        eintrag.adressen = (0..20)
+            .map(|i| format!("https://10.0.1.{i}:8443"))
+            .chain(["https://10.0.9.5:8443".to_string()])
+            .collect();
+        assert_eq!(
+            adressen_fuer(vec![eintrag], "k-1", "ECHT", &netz_10_0_9()),
+            ["https://10.0.9.5:8443"]
+        );
+    }
+
+    /// Die Quellen kommen abwechselnd dran, doppelte Adressen einmal, höchstens `PROBEN_MAX`.
+    #[test]
+    fn adressen_fuer_wechselt_die_quellen_ab_und_begrenzt() {
+        let mut viel = roh("k-1", "ECHT", "a", "https://10.0.9.1:1");
+        viel.adressen = (1..=8).map(|i| format!("https://10.0.9.{i}:1")).collect();
+        let wenig = roh("k-1", "ECHT", "b", "https://10.0.9.100:1");
+        let doppelt = roh("k-1", "ECHT", "c", "https://10.0.9.1:1");
+        let aus = adressen_fuer(vec![viel, wenig, doppelt], "k-1", "ECHT", &netz_10_0_9());
+        assert_eq!(
+            aus[..3],
+            [
+                "https://10.0.9.1:1",
+                "https://10.0.9.100:1",
+                "https://10.0.9.2:1"
+            ]
+        );
+        assert_eq!(aus.len(), 9, "{aus:?}");
+        let quellen: Vec<InstanzGefunden> = (0..40)
+            .map(|i| {
+                roh(
+                    "k-1",
+                    "ECHT",
+                    &format!("q{i}"),
+                    &format!("https://10.0.9.{i}:1"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            adressen_fuer(quellen, "k-1", "ECHT", &netz_10_0_9()).len(),
+            PROBEN_MAX
         );
     }
 
