@@ -36,9 +36,24 @@ Dienstes, auch Backup-, Purge- und DB-Fehler.
   nichts“.
 - **Kopfgröße:** HTTP/1-Köpfe über 32 KiB weist der Server mit `431` ab, bevor ein Handler
   läuft (`verbindung::HTTP1_MAX_KOPF`). HTTP/2 begrenzt die Kopfliste ohnehin auf 16 KiB.
-- **Gesperrte Quelle bei der Anmeldung:** „Anmeldeversuch abgewiesen“ bzw. „Zweitfaktor
-  abgewiesen“ steht höchstens einmal je Quelle und Minute im Log; das Feld `ungemeldet`
-  nennt die seit der letzten Zeile still abgewiesenen. Jeder Versuch bleibt in `auth_audit`.
+- **Gesperrte Quelle (LLH-2320):** Fragt eine gesperrte Quelle weiter an, schreibt jeder Weg
+  höchstens eine WARN-Zeile je Minute, über alle Quellen zusammen. Die Zeile heißt:
+  - bei der Anmeldung „Anmeldeversuch abgewiesen“,
+  - beim zweiten Faktor „Zweitfaktor abgewiesen“,
+  - am Instanz-Eingang „Instanz-Eingang für gesperrte Quelle abgewiesen“,
+  - auf den Maschinenwegen (Signatur und Einwurf zusammen) „Maschinenweg für gesperrte Quelle
+    abgewiesen“.
+
+  Ihre Felder:
+  - `anzahl`: abgewiesene Anfragen seit der letzten Zeile
+  - `seit_s`
+  - `quellen`: gerade gesperrte Quellen des Wegs
+  - `peer_ip`: die Quelle der Anfrage, die die Zeile fällig gemacht hat
+
+  Eine Drossel je Quelle reichte nicht: Wer viele Adressen hat (ein IPv6-/48 sind 65 536 Quellen),
+  sperrt jede und schriebe dann je Quelle eine Zeile in der Minute. Die Sperre selbst gilt weiter
+  je Quelle (`auth::rate_limit`). Eine Sperre (`429`) schreibt nichts in `auth_audit`; die
+  Fehlversuche davor stehen dort vollständig.
 - **Überlast als Sammelzeile:** Lastabwurf („Zulassungsgrenze erreicht“), erschöpfter
   Verbindungspool, Schreibkonflikt und 503-Antworten im `TraceLayer` schreiben höchstens eine
   WARN-Zeile je Minute. Die erste kommt sofort, die nächste trägt `anzahl` (Ereignisse seit der

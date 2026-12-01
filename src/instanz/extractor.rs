@@ -101,6 +101,39 @@ fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, kennung: Option<&str>) 
     AppError::Unauthorized
 }
 
+/// 429 für eine am Instanz-Eingang gesperrte Quelle ([`rate_limit::instanz`]). Die Logzeile ist
+/// eine Sammelzeile über alle Quellen (LLH-2320): höchstens eine je Minute, mit der Zahl der
+/// seither abgewiesenen Anfragen und der gerade gesperrten Quellen. Mit einer Zeile je Quelle
+/// schriebe ein Fremder mit vielen Adressen (ein IPv6-/48) je Adresse eine.
+fn quelle_pruefen(
+    peer_ip: Option<IpAddr>,
+    drossel: &crate::log_drossel::Sammelzeile,
+) -> Result<(), AppError> {
+    let Some(ip) = peer_ip else {
+        return Ok(());
+    };
+    if !rate_limit::instanz::ist_gesperrt(ip) {
+        return Ok(());
+    }
+    if let Some(rate_limit::SperrMeldung {
+        anzahl,
+        seit_s,
+        quellen,
+    }) = rate_limit::instanz::sperre_melden(drossel)
+    {
+        tracing::warn!(
+            peer_ip = %ip,
+            anzahl,
+            seit_s,
+            quellen,
+            "Instanz-Eingang für gesperrte Quelle abgewiesen, Sammelzeile"
+        );
+    }
+    Err(AppError::TooManyRequests(
+        "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
+    ))
+}
+
 /// Fehler, die zeigen, dass die Anfrage nicht vom Schlüssel der Kopplung stammt oder nicht für
 /// diese Instanz gilt: Die echte Gegenstelle schickt nie ein fremdes Ziel. Alles andere (Claims,
 /// Methode, Pfad, Body, Zeit) kommt mit gültiger Signatur von der Gegenstelle selbst und zählt
@@ -161,16 +194,9 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         Ok(p) => p,
         Err(never) => match never {},
     };
-    if let Some(ip) = peer_ip {
-        if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::instanz::sperre(ip) {
-            if let Some(still) = zeile {
-                tracing::warn!(%ip, still, "Instanz-Eingang für diese Quelle gesperrt");
-            }
-            return Err(AppError::TooManyRequests(
-                "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
-            )
-            .into());
-        }
+    {
+        static GESPERRT: crate::log_drossel::Sammelzeile = crate::log_drossel::Sammelzeile::neu();
+        quelle_pruefen(peer_ip, &GESPERRT)?;
     }
     let token = parts
         .headers
@@ -384,6 +410,43 @@ fn signed_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Akzeptanzkriterium LLH-2320: 100 gesperrte Quellen (je ein IPv6-/64), die in derselben
+    /// Minute je zehnmal anfragen, schreiben genau eine WARN-Zeile mit der Zahl der gesperrten
+    /// Quellen. Mutationsprobe: mit einer Zeile je Quelle stehen 100 Zeilen da.
+    #[test]
+    fn gesperrte_quellen_schreiben_eine_sammelzeile() {
+        let quellen: Vec<IpAddr> = (0..100u128)
+            .map(|n| std::net::Ipv6Addr::from(0x2001_0db8_2321_u128 << 80 | n << 64 | 7).into())
+            .collect();
+        for ip in &quellen {
+            for _ in 0..rate_limit::MAX_FEHLVERSUCHE {
+                rate_limit::instanz::fehlversuch(*ip);
+            }
+        }
+
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = crate::log_drossel::Sammelzeile::neu();
+        for _ in 0..10 {
+            for ip in &quellen {
+                let err = quelle_pruefen(Some(*ip), &drossel).unwrap_err();
+                assert!(matches!(err, AppError::TooManyRequests(_)), "{err:?}");
+            }
+        }
+        assert!(quelle_pruefen(Some("192.0.2.99".parse().unwrap()), &drossel).is_ok());
+
+        let log = puffer.text();
+        let zeilen: Vec<&str> = log
+            .lines()
+            .filter(|z| z.contains("Instanz-Eingang für gesperrte Quelle abgewiesen"))
+            .collect();
+        assert_eq!(zeilen.len(), 1, "{log}");
+        assert!(zeilen[0].contains("WARN"), "{log}");
+        assert_eq!(crate::test_log::feld(zeilen[0], "anzahl"), Some(1), "{log}");
+        // Andere Tests dürfen parallel weitere Quellen in derselben Tabelle sperren.
+        let quellen_feld = crate::test_log::feld(zeilen[0], "quellen");
+        assert!(quellen_feld.is_some_and(|n| n >= 100), "{log}");
+    }
 
     #[test]
     fn melden_geht_immer_anderes_nur_im_fenster() {

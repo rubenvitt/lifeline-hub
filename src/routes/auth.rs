@@ -234,28 +234,55 @@ enum GesperrterWeg {
     Zweitfaktor,
 }
 
-/// 429 für eine gesperrte Quelle (`rate_limit`), mit gedrosselter Logzeile (LFH-925): höchstens
-/// eine je Quelle und Minute, mit der Zahl der seither still abgewiesenen. Ohne Drossel schriebe
-/// jede Anfrage einer gesperrten Quelle eine Zeile, und der Zweig ist für einen Fremden billig.
+/// 429 für eine gesperrte Quelle (`rate_limit`), mit gedrosselter Logzeile (LFH-925, LLH-2320):
+/// höchstens eine je Weg und Minute über alle Quellen, mit der Zahl der seither abgewiesenen
+/// Anfragen (`anzahl`) und der gerade gesperrten Quellen (`quellen`). Ohne Drossel schriebe jede
+/// Anfrage einer gesperrten Quelle eine Zeile, und der Zweig ist für einen Fremden billig; mit
+/// einer Drossel je Quelle schriebe jede seiner Quellen eine.
 fn quelle_pruefen(peer_ip: Option<std::net::IpAddr>, weg: GesperrterWeg) -> Result<(), AppError> {
-    use crate::auth::rate_limit::{sperre, Sperre};
+    use crate::log_drossel::Sammelzeile;
+    static ANMELDUNG: Sammelzeile = Sammelzeile::neu();
+    static ZWEITFAKTOR: Sammelzeile = Sammelzeile::neu();
+    let drossel = match weg {
+        GesperrterWeg::Anmeldung => &ANMELDUNG,
+        GesperrterWeg::Zweitfaktor => &ZWEITFAKTOR,
+    };
+    quelle_pruefen_mit(peer_ip, weg, drossel)
+}
+
+/// [`quelle_pruefen`] mit übergebener Drossel, damit ein Test seine eigene Zeile sieht.
+fn quelle_pruefen_mit(
+    peer_ip: Option<std::net::IpAddr>,
+    weg: GesperrterWeg,
+    drossel: &crate::log_drossel::Sammelzeile,
+) -> Result<(), AppError> {
+    use crate::auth::rate_limit::{ist_gesperrt, sperre_melden, SperrMeldung};
     let Some(ip) = peer_ip else {
         return Ok(());
     };
-    let Sperre::Gesperrt { zeile } = sperre(ip) else {
+    if !ist_gesperrt(ip) {
         return Ok(());
-    };
-    if let Some(ungemeldet) = zeile {
+    }
+    if let Some(SperrMeldung {
+        anzahl,
+        seit_s,
+        quellen,
+    }) = sperre_melden(drossel)
+    {
         match weg {
             GesperrterWeg::Anmeldung => tracing::warn!(
                 peer_ip = %ip,
-                ungemeldet,
-                "Anmeldeversuch abgewiesen: zu viele Fehlversuche aus dieser Quelle"
+                anzahl,
+                seit_s,
+                quellen,
+                "Anmeldeversuch abgewiesen: zu viele Fehlversuche aus dieser Quelle, Sammelzeile"
             ),
             GesperrterWeg::Zweitfaktor => tracing::warn!(
                 peer_ip = %ip,
-                ungemeldet,
-                "Zweitfaktor abgewiesen: zu viele Fehlversuche aus dieser Quelle"
+                anzahl,
+                seit_s,
+                quellen,
+                "Zweitfaktor abgewiesen: zu viele Fehlversuche aus dieser Quelle, Sammelzeile"
             ),
         }
     }
@@ -2942,23 +2969,48 @@ mod tests {
         assert_eq!(fehlgeschlagen_im_audit(&pool).await, 0);
     }
 
-    /// LFH-925: 1000 abgewiesene Anmeldungen einer gesperrten Quelle schreiben eine WARN-Zeile.
-    /// Mutationsprobe: mit `zeile` stets `Some` (ohne Drossel) stehen 1000 Zeilen im Log.
+    /// Akzeptanzkriterium LLH-2320: 100 gesperrte Quellen (je ein IPv6-/64), die in derselben
+    /// Minute je zehnmal anfragen, schreiben je Weg genau eine WARN-Zeile; sie nennt die Zahl
+    /// der gesperrten Quellen. Mutationsprobe: mit einer Zeile je Quelle stehen 100 Zeilen da,
+    /// mit einer Drossel für beide Wege fehlt die Zeile des Zweitfaktors.
     #[tokio::test]
-    async fn gesperrte_quelle_schreibt_hoechstens_eine_zeile() {
-        let ip: std::net::IpAddr = "198.51.100.23".parse().unwrap();
-        for _ in 0..crate::auth::rate_limit::MAX_FEHLVERSUCHE {
-            crate::auth::rate_limit::fehlversuch(ip, None);
+    async fn gesperrte_quellen_schreiben_je_weg_eine_sammelzeile() {
+        let quellen: Vec<std::net::IpAddr> = (0..100u128)
+            .map(|n| std::net::Ipv6Addr::from(0x2001_0db8_2320_u128 << 80 | n << 64 | 7).into())
+            .collect();
+        for ip in &quellen {
+            for _ in 0..crate::auth::rate_limit::MAX_FEHLVERSUCHE {
+                crate::auth::rate_limit::fehlversuch(*ip, None);
+            }
         }
 
         let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
-        for _ in 0..1000 {
-            let err = quelle_pruefen(Some(ip), GesperrterWeg::Anmeldung).unwrap_err();
-            assert!(matches!(err, AppError::TooManyRequests(_)), "{err:?}");
+        let anmeldung = crate::log_drossel::Sammelzeile::neu();
+        let zweitfaktor = crate::log_drossel::Sammelzeile::neu();
+        for _ in 0..10 {
+            for ip in &quellen {
+                for (weg, drossel) in [
+                    (GesperrterWeg::Anmeldung, &anmeldung),
+                    (GesperrterWeg::Zweitfaktor, &zweitfaktor),
+                ] {
+                    let err = quelle_pruefen_mit(Some(*ip), weg, drossel).unwrap_err();
+                    assert!(matches!(err, AppError::TooManyRequests(_)), "{err:?}");
+                }
+            }
         }
         let log = puffer.text();
-        assert_eq!(log.matches("Anmeldeversuch abgewiesen").count(), 1, "{log}");
-        assert!(log.contains("WARN"), "{log}");
+        for text in [
+            "Anmeldeversuch abgewiesen: zu viele Fehlversuche aus dieser Quelle",
+            "Zweitfaktor abgewiesen: zu viele Fehlversuche aus dieser Quelle",
+        ] {
+            let zeilen: Vec<&str> = log.lines().filter(|z| z.contains(text)).collect();
+            assert_eq!(zeilen.len(), 1, "{text}: {log}");
+            assert!(zeilen[0].contains("WARN"), "{log}");
+            assert_eq!(crate::test_log::feld(zeilen[0], "anzahl"), Some(1), "{log}");
+            // Andere Tests sperren parallel weitere Quellen in derselben Tabelle.
+            let quellen_feld = crate::test_log::feld(zeilen[0], "quellen");
+            assert!(quellen_feld.is_some_and(|n| n >= 100), "{log}");
+        }
     }
 
     /// Gegenprobe: ein falsches Passwort zählt weiter und steht im Audit.
