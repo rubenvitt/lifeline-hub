@@ -197,7 +197,11 @@ pub fn pruefe(bloecke: &[Block], g: &Grundlage<'_>) -> Ergebnis {
         }
 
         // Plan gegen Ist: nur im Fenster [von + 10 min, bis).
-        let ab = block.von + schwelle;
+        // Geprüft (LLH-2339): Am Rand des Datumsbereichs gilt der Rand.
+        let ab = block
+            .von
+            .checked_add_signed(schwelle)
+            .unwrap_or(DateTime::<Utc>::MAX_UTC);
         let im_fenster = g.mit_ist && ab <= g.jetzt && g.jetzt < block.bis;
         for t in [ab, block.bis] {
             if g.mit_ist && t > g.jetzt && ab < block.bis {
@@ -232,7 +236,8 @@ pub fn pruefe(bloecke: &[Block], g: &Grundlage<'_>) -> Ergebnis {
 fn dienststrecken(liste: &[&Block], grenzwerte: SchichtplanGrenzwerte) -> Vec<(Vec<i64>, i64)> {
     let mut dienst: Vec<&&Block> = liste.iter().filter(|b| b.posten != Posten::Pause).collect();
     dienst.sort_by_key(|b| (b.von, b.bis, b.id));
-    let ruhe = Duration::minutes(grenzwerte.min_ruhe_minuten);
+    // Geprüft (LLH-2339): Ein Wert über dem darstellbaren Bereich trennt nie.
+    let ruhe = Duration::try_minutes(grenzwerte.min_ruhe_minuten).unwrap_or(Duration::MAX);
     let mut strecken: Vec<(Vec<i64>, DateTime<Utc>, DateTime<Utc>)> = Vec::new();
     for b in dienst {
         match strecken.last_mut() {
@@ -640,5 +645,24 @@ mod tests {
             [PlanBefundArt::Doppelt]
         );
         assert_eq!(e.naechste_pruefung, None);
+    }
+
+    /// LLH-2339: Ein Block am Rand des Datumsbereichs und eine riesige Mindestruhe (etwa von einer
+    /// Gegenstelle) bringen die Prüfung nicht in Panik.
+    #[test]
+    fn pruefung_am_rand_geraet_nicht_in_panik() {
+        let mut w = Welt::neu();
+        w.grenzwerte.min_ruhe_minuten = i64::MAX;
+        let mut rand = block(
+            1,
+            Posten::Pause,
+            DateTime::<Utc>::MAX_UTC - chrono::Duration::minutes(5),
+            DateTime::<Utc>::MAX_UTC,
+        );
+        rand.posten = Posten::Einheit(10);
+        rand.personen = vec![PlanPerson::Stamm(1)];
+        let mut frueh = block(2, Posten::Einheit(10), t("08:00"), t("10:00"));
+        frueh.personen = vec![PlanPerson::Stamm(1)];
+        let _ = w.pruefe(&[frueh, rand]);
     }
 }
