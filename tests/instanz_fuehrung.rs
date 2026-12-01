@@ -6138,6 +6138,69 @@ async fn veraltete_herkunft_loescht_keine_zeile_eines_anderen_einsatzes() {
     assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
 }
 
+// ── Löschung nach Neuvergabe in anderem Einsatz (LLH-2228) ───────────────────────────────────
+
+/// Akzeptanz LLH-2228: Der Hub übernimmt per Notübernahme, löscht Z in A und vergibt dessen ID in
+/// seinem Einsatz B neu, bevor der ELW geliefert bekommt. Die Löschung in A trägt den Schlüssel
+/// des ELW als `gegen`, und der ELW entfernt sein Z, statt es still zu behalten.
+#[tokio::test]
+async fn loeschung_nach_neuvergabe_in_anderem_einsatz_traegt_den_gegenschluessel() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    let z_elw = zeichen_anlegen(&elw, e, "Z vom ELW").await;
+    elw_meldet(&elw).await;
+    hub_uebernimmt_mit_unterschrift(&hub, akte, "Probe").await;
+    let h = einsatz_der_akte(&hub, akte).await;
+    einsatzleitung_am_spiegel(&hub, h, 1).await;
+    let b = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    let z: i64 = sqlx::query_scalar("SELECT id FROM freies_zeichen WHERE einsatz_id = ?")
+        .bind(h)
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    zeichen_loeschen(&hub, h, z).await;
+    assert_eq!(
+        zeichen_anlegen(&hub, b, "N in B").await,
+        z,
+        "SQLite vergibt die ID in B neu"
+    );
+    let kopplung: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    let mut conn = hub.pool.acquire().await.unwrap();
+    let gegen = lifeline_hub::instanz::spiegel::fuehrung::gegen_hinaus(
+        &mut conn,
+        h,
+        kopplung,
+        "freies_zeichen",
+        &z.to_string(),
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(gegen, Some(z_elw.to_string()), "die Löschung in A trägt gegen");
+    elw_meldet(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/confirm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(ist_spiegel(&elw, e).await, "der ELW spiegelt");
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+        assert_eq!(meldefehler(&elw).await, None);
+    }
+    assert!(zeichen_labels(&hub, h).await.is_empty());
+    assert!(
+        zeichen_labels(&elw, e).await.is_empty(),
+        "der ELW entfernt sein Z"
+    );
+    assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
+}
+
 // ── Größe der Erklärung (LLH-1702) ───────────────────────────────────────────────────────────
 
 /// Größte Erklärung, die das Gegenüber an einer Akte annimmt (`austausch::ERKLAERUNG_MAX`, dort
