@@ -18,9 +18,9 @@ const arten = (r: ReturnType<typeof plaetzeImHalten>) => r.plaetze.map((p) => p.
 describe('aufmerksamkeitPlaetze (LLH-2246)', () => {
   it('der Schlüssel ist Einheit, Grund und Mittel', () => {
     expect(hinweisSchluessel(eintrag(1))).toBe('eh-1-ausfall_fahrzeug-ef-1');
-    expect(
-      hinweisSchluessel(eintrag(2, { art: 'rueckmeldung_keine', mittelKey: null })),
-    ).toBe('eh-2-rueckmeldung_keine-');
+    expect(hinweisSchluessel(eintrag(2, { art: 'rueckmeldung_keine', mittelKey: null }))).toBe(
+      'eh-2-rueckmeldung_keine-',
+    );
   });
 
   it('Inhalt frisch auf dem gemerkten Platz, in der gemerkten Folge', () => {

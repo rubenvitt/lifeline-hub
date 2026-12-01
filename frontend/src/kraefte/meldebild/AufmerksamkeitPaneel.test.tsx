@@ -77,7 +77,9 @@ describe('AufmerksamkeitPaneel im Halten (LLH-2246)', () => {
     [...document.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-eintrag"]')].map(
       (e) => e.textContent,
     );
-  const freie = () => [...document.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-frei"]')];
+  const freie = () => [
+    ...document.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-frei"]'),
+  ];
   const mit = (eintraege: HinweisEintrag[], halten: boolean) => (
     <AufmerksamkeitPaneel
       eintraege={eintraege}

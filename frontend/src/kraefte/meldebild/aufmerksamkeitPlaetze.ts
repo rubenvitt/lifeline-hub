@@ -23,7 +23,8 @@ export interface Halt {
   bekannt: ReadonlySet<string>;
 }
 
-export type Platz = { art: 'eintrag'; eintrag: HinweisEintrag } | { art: 'frei'; schluessel: string };
+export type Platz =
+  { art: 'eintrag'; eintrag: HinweisEintrag } | { art: 'frei'; schluessel: string };
 
 export function merkeHalt(eintraege: readonly HinweisEintrag[]): Halt {
   const alle = eintraege.map(hinweisSchluessel);
