@@ -152,3 +152,12 @@ gewählt, statt einer Funktion `ohne_frist(&mut conn)`, die ein Register von Ver
 - Name und Schnitt des Untermoduls, die Wahl von N für den Progress-Handler (Messung im Test darf
   ihn begründen), die Form der Startzeit (Atomic oder Mutex).
 - Ob `test_pool_datei` (falls vorhanden) die Frist mitbekommt; Empfehlung ja, mit Produktionswert.
+
+## Nachtrag aus der Umsetzung (01.12.2026)
+
+- Die Ausnahme per `sqlite3_stmt_readonly` und die Sonderbehandlung von Trigger-Unterprogrammen
+  entfallen. Eine Mutationsprobe zeigte, dass sie nichts tragen: Jede schreibende Anweisung öffnet
+  im ersten Schritt eine Schreibtransaktion (auch Autocommit-`INSERT`, Trigger und `VACUUM INTO`,
+  das in die angehängte Kopie schreibt), und die Prüfung auf `SQLITE_TXN_WRITE` deckt sie ab.
+- Der Archivbau setzt auf dem Pool der fremden Archivdatei einen eigenen Progress-Handler; das ist
+  nicht der Hauptpool. Die ADR verbietet einen zweiten Handler nur dort.
