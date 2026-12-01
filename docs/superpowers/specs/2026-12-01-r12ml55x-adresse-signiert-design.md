@@ -63,10 +63,10 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
   `art`, Bezeichner-Regel „neues Feld in bestehendem Typ folgt dessen Sprache“).
 - Art `standard`: `adresse` ist Pflicht und wird mit `melden::normalize_adresse` geprüft und
   normalisiert (dieselbe Funktion, mit der die einlösende Seite ihre Eingabe normalisiert, damit der
-  Vergleich Zeichen für Zeichen gilt). Fehlt sie oder ist sie ungültig: 422 mit Text („Bitte die
-  Adresse angeben, unter der die andere Instanz diese erreicht.“ bzw. der Text von
-  `normalize_adresse`). Ein leerer Body heißt weiter `standard` und scheitert damit am fehlenden
-  Feld.
+  Vergleich Zeichen für Zeichen gilt). Fehlt sie, ist sie leer oder ungültig: 400 (`Validation`,
+  Statuscode-Konvention in `src/AGENTS.md`: das Feld für sich) mit Text („Bitte die Adresse angeben,
+  unter der die andere Instanz diese erreicht.“ bzw. der Text von `normalize_adresse`). Ein leerer
+  Body heißt weiter `standard` und scheitert damit am fehlenden Feld.
 - Art `vor_ort`: `adresse` wird ignoriert und nicht gespeichert.
 - `repo::code_ausstellen` speichert die Adresse; `OffenerCode` trägt `adresse: Option<String>`.
 - `KopplungscodeAntwort` bekommt `adresse: Option<String>` (die gebundene, normalisierte Adresse;
@@ -80,11 +80,16 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
 - `KoppelnAnfrage` bekommt `adresse: Option<String>` (`#[serde(default, skip_serializing_if =
   "Option::is_none")]`), die Adresse, über die die einlösende Seite einlöst. Nicht im Transkript.
 - In `check_art` (klare Abweisungen nach gültigem Prüfwert, Code unverbraucht) eine weitere
-  Prüfung, nach den bestehenden: Trägt der Code eine Adresse **und** nennt die Anfrage eine, und
-  weicht die normalisierte Anfrage-Adresse ab (oder lässt sich nicht normalisieren), endet das
-  Einlösen mit 409: „Dieser Code gilt für die Adresse `<code.adresse>`, eingelöst wurde über
-  `<anfrage.adresse>`. Bitte mit der Adresse aus dem Code-Dialog einlösen.“ Der Code bleibt offen.
-  Fehlt die Adresse in der Anfrage (einlösende Seite auf älterem Stand), keine Prüfung hier.
+  Prüfung: nach den Prüfungen von Art und Org-Platz, aber **vor** der Abweisung `nur_vor_ort`
+  (Entscheidung beim Bauer-Check: Wer eine IP oder einen internen Namen eintippt, für den das
+  Zertifikat nicht gilt, landet im zweiten Versuch mit `nur_vor_ort`; er soll den Text mit der
+  richtigen Adresse sehen, nicht den Zertifikatstext). Trägt der Code eine Adresse **und** nennt die
+  Anfrage eine, und weicht die normalisierte Anfrage-Adresse ab (oder lässt sich nicht
+  normalisieren), endet das Einlösen mit 422 (`UnprocessableEntity`, ein Zusammenhang, nach der
+  Statuscode-Konvention; die übrigen Abweisungen in `check_art` behalten ihren Status): „Dieser Code
+  gilt für die Adresse `<code.adresse>`, eingelöst wurde über `<anfrage.adresse>`. Bitte mit der
+  Adresse aus dem Code-Dialog einlösen.“ Der Code bleibt offen. Fehlt die Adresse in der Anfrage
+  (einlösende Seite auf älterem Stand), keine Prüfung hier.
 - `KoppelnAntwort` bekommt `adresse: Option<String>` mit `#[serde(default, skip_serializing_if =
   "Option::is_none")]`: bei Art `standard` die Adresse des Codes, bei „vor Ort“ `None`. Die Antwort
   ist als Ganzes signiert (`signed_antwort`, Body-Hash in `verify_antwort`); das Feld ist damit Teil
@@ -93,7 +98,9 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
 ### Einlösende Seite — `send_einloesen_mit`
 
 - Die Anfrage setzt `adresse: Some(adresse)` (die normalisierte Eingabe des Admins).
-- Die 409 der ausstellenden Seite reicht wie heute durch (`meldung()`), der Text ist für den Admin.
+- `send_einloesen_mit` reicht eine 422 der ausstellenden Seite wie heute die 409 durch (als
+  `UnprocessableEntity(meldung())`); bisher wird daraus „Antwort 422“ (502, nicht erreichbar). Der
+  Text ist für den Admin.
 - Nach Prüfwert und Signatur, in der Auswertung der Art:
   - `standard` und `a.adresse == Some(adresse)` (die ausstellende Seite hat normalisiert, die
     einlösende auch; zusätzlich die empfangene Adresse mit `normalize_adresse` normalisieren, damit
@@ -102,7 +109,7 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
     (502, `tracing::warn!`), Text: „Die andere Instanz nennt sich erreichbar unter `<a.adresse>`,
     eingelöst wurde über `<adresse>`. Steht zwischen den Instanzen etwas, das die Verbindung
     umleitet? Der Code ist verbraucht: einen neuen ausstellen und über `<a.adresse>` einlösen.“
-  - `standard` ohne Adresse → 409 wie der bestehende Fall „Standard trotz `nur_vor_ort`“: „Die
+  - `standard` ohne Adresse → 422 (ein Zusammenhang, Statuscode-Konvention): „Die
     andere Instanz bestätigt ihre Adresse nicht; vermutlich hat sie einen älteren Softwarestand.
     Der Code ist verbraucht: die andere Instanz aktualisieren und einen neuen Code ausstellen.“
   - `vor_ort` → unverändert (Pin), `a.adresse` wird nicht ausgewertet.
@@ -145,19 +152,28 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
 
 ## Tests (Akzeptanzkriterien)
 
-- Ausstellen: `standard` ohne Adresse → 422; mit ungültiger Adresse → 422; mit Adresse → 201,
+- Ausstellen: `standard` ohne oder mit leerer Adresse → 400; mit ungültiger Adresse → 400; mit
+  Adresse → 201,
   Antwort nennt die normalisierte Adresse; `vor_ort` ohne Adresse → 201, `adresse` fehlt.
-- Einlösen über die gebundene Adresse → gekoppelt (alle bestehenden Kopplungstests laufen weiter,
-  ihre Helfer stellen den Code mit der Adresse des Ausstellers aus).
-- Einlösen über eine andere Adresse (Anfrage-Hinweis abweichend) → 409 mit der gebundenen Adresse
-  im Text, Code **nicht** verbraucht (danach mit der richtigen Adresse einlösbar).
-- Antwort mit abweichender `adresse` (Proxy hat den Hinweis umgeschrieben) → einlösende Seite
-  scheitert mit 502, keine Kopplung an der einlösenden Seite. Herstellen über einen Testaufbau, der
-  die Antwort der ausstellenden Seite unter einer zweiten Adresse durchreicht (etwa ein zweiter
-  Listener oder ein kleiner Weiterleiter im Test), oder über eine Einheit, die die Auswertung der
-  Antwort ohne Netz prüft — dem Bauenden überlassen, Hauptsache das Verhalten der echten
-  `send_einloesen_mit`-Auswertung ist abgedeckt.
-- Antwort ohne `adresse` bei Art `standard` (älterer Stand) → 409, keine Kopplung.
+- Einlösen über die gebundene Adresse → gekoppelt. Die Helfer, die Codes ausstellen
+  (`tests/instanz_hilfen/mod.rs`, `code(…)` in `tests/instanz_kopplung.rs` und die direkten Aufrufe
+  in den übrigen Testdateien), bekommen die Adresse, über die der Test einlöst. **Achtung:** Mehrere
+  Tests lösen absichtlich über eine andere Adresse als `hub.adresse` ein
+  (`eine_zweite_org_lenkt_die_kopplung_nicht_um`, `allein_aendert_ein_neuer_code_die_adresse_mit_spur`
+  und der Fall zweier Orgs dort mit `umgelenkt`; `angreifer_in_der_mitte_faellt_auf` über den Proxy
+  `mitte`). Ihr Code wird an genau diese Adresse gebunden, damit sie weiter prüfen, was sie prüfen
+  (ADR-0123, Prüfwert, Signatur), und nicht an der neuen Prüfung hängen bleiben.
+- Einlösen über eine andere Adresse (Anfrage-Hinweis abweichend) → 422 mit der gebundenen Adresse
+  im Text, Code **nicht** verbraucht (danach mit der richtigen Adresse einlösbar). Ein Fall über den
+  Proxy `mitte`, unverändert durchgereicht, Code an `hub.adresse` gebunden: genau der Angriff aus
+  „Warum“ mit ehrlichem Hinweis.
+- Antwort mit abweichender `adresse` (Proxy hat den Hinweis in der Anfrage auf die echte Adresse
+  umgeschrieben) → einlösende Seite scheitert mit 502, keine Kopplung an der einlösenden Seite.
+  Grundlage ist der Proxy `mitte` in `tests/instanz_kopplung.rs`, erweitert um das Umschreiben des
+  Felds `adresse` der Anfrage.
+- Antwort ohne `adresse` bei Art `standard` (älterer Stand) → 422, keine Kopplung (etwa per `mitte`,
+  der das Feld der Antwort entfernt: dann scheitert schon die Signatur; deshalb besser als Einheit der
+  Auswertung ohne Netz — dem Bauenden überlassen).
 - Direktkopplung vor Ort: unverändert grün (`tests/instanz_vor_ort.rs`).
 - Frontend: Ausstellen öffnet den Dialog mit vorbelegter Adresse und schickt sie mit; der
   Code-Dialog zeigt die gebundene Adresse; e2e `frontend/e2e/instanzkopplung.spec.ts` nachziehen.
