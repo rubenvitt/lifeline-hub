@@ -912,28 +912,29 @@ async fn melden_einmal_mit(
     // Über eine widerrufene Kopplung, die sich nur noch meldet, um den Widerruf zu überbringen,
     // gehen keine Akten (LLH-2231). Ihre Stände reisen unverändert mit: Ein Gegenüber, das den
     // Widerruf noch nicht kennt, sieht dann nichts Neues und setzt nichts zurück.
-    let (fuehrung_aktiv, fuehrung_ausgang, fuehrung_gesendet, fuehrung_empfangen) = if fuehrung_an {
-        crate::write_retry!(pool, |conn| {
-            fuehrung_repo::ensure_akten(conn).await?;
-            let (gesendet, empfangen) =
-                fuehrung_repo::load_kopplung_staende(conn, kopplung.id).await?;
-            let aktiv = repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await?;
-            let ausgang = if aktiv {
-                fuehrung_austausch::build_ausgang(
-                    conn,
-                    kopplung,
-                    gesendet,
-                    fuehrung_austausch::MELDUNG_BYTES,
-                )
-                .await?
-            } else {
-                fuehrung_austausch::Ausgang::default()
-            };
-            Ok((aktiv, ausgang, gesendet, empfangen))
-        })?
-    } else {
-        (false, fuehrung_austausch::Ausgang::default(), 0, 0)
-    };
+    let (is_fuehrung_aktiv, fuehrung_ausgang, fuehrung_gesendet, fuehrung_empfangen) =
+        if fuehrung_an {
+            crate::write_retry!(pool, |conn| {
+                fuehrung_repo::ensure_akten(conn).await?;
+                let (gesendet, empfangen) =
+                    fuehrung_repo::load_kopplung_staende(conn, kopplung.id).await?;
+                let is_aktiv = repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await?;
+                let ausgang = if is_aktiv {
+                    fuehrung_austausch::build_ausgang(
+                        conn,
+                        kopplung,
+                        gesendet,
+                        fuehrung_austausch::MELDUNG_BYTES,
+                    )
+                    .await?
+                } else {
+                    fuehrung_austausch::Ausgang::default()
+                };
+                Ok((is_aktiv, ausgang, gesendet, empfangen))
+            })?
+        } else {
+            (false, fuehrung_austausch::Ausgang::default(), 0, 0)
+        };
     // Höchster Stand, den diese Meldung abdeckt: Mehr darf das Gegenüber nicht quittieren
     // (LLH-1672); sonst fiele, was wegen `AKTEN_MAX` oder des Budgets hier blieb.
     let gesendet_hoechst = fuehrung_ausgang.bis.max(fuehrung_gesendet);
@@ -1038,14 +1039,15 @@ async fn melden_einmal_mit(
     // Quittung des Gegenübers, höchstens bis zum Stand, den diese Meldung abdeckte (LLH-1672).
     let quittung = a.fuehrung_bis.min(gesendet_hoechst);
     let fortschritt = quittung > fuehrung_gesendet;
-    // Nur über eine aktive Kopplung: Ein widerrufenes Gegenüber löste sonst mit `fuehrung_mehr`
-    // jede Meldung sofort aus (LLH-2231).
-    let naechste = if fuehrung_aktiv && ((fuehrung_ausgang.mehr && fortschritt) || a.fuehrung_mehr)
-    {
-        jetzt.clone()
-    } else {
-        add_sekunden(&jetzt, abstand_s() as i64).unwrap_or(jetzt.clone())
-    };
+    // Nur über eine aktive Kopplung (LLH-2231): Ein widerrufenes Gegenüber setzte sonst mit
+    // `fuehrung_mehr` die nächste Meldung sofort an. Wirksam wird das, solange Widerrufe offen
+    // bleiben (mehr als `ORGS_MAX`); danach ist die Kopplung nicht mehr fällig.
+    let naechste =
+        if is_fuehrung_aktiv && ((fuehrung_ausgang.mehr && fortschritt) || a.fuehrung_mehr) {
+            jetzt.clone()
+        } else {
+            add_sekunden(&jetzt, abstand_s() as i64).unwrap_or(jetzt.clone())
+        };
     // Sperre des Hubs am Push-Relais (LLH-2074): nur kanonisch gespeichert (ADR-0012).
     let ios_push_gesperrt_seit =
         sperrzeit_uebernehmen(kopplung, a.ios_push_gesperrt_seit.as_deref(), &jetzt);
