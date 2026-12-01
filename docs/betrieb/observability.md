@@ -57,6 +57,12 @@ Dienstes, auch Backup-, Purge- und DB-Fehler.
   wie ein Feldname aussieht (`[a-z0-9_]`, höchstens 64 Zeichen), erscheint im Feldpfad als `*`.
   Der Span der Anfrage trägt weiter den Pfad wie oben (prozentkodiert, gekürzt, maskiert). Ebenso gedrosselt: „Health-Check: DB-Abfrage fehlgeschlagen“, „Overpass nicht
   erreichbar“ und „Anfrage eines Fremdsystems abgelehnt“ (je Zugang).
+- **Abgelehnte Anfragen einer Instanz (LLH-2232):** „Anfrage einer Instanz abgelehnt“ steht
+  höchstens einmal je Minute im Log: vor der Signatur je Grund („ohne Token“, „unbekannte
+  Instanz“, „Signatur ungültig“ …), nach gefundener Kopplung je Kopplung, jeweils mit `anzahl`
+  und `seit_s`. Eine `kid` ohne Kopplung wählt der Absender frei; im Log stehen nur ihre ersten
+  acht Zeichen und ihre Länge. Die Sperre je Quelle nach zehn Fehlversuchen bleibt davon
+  unberührt.
 - **Benutzername ohne Steuerzeichen:** Ein Name mit Zeilenumbruch oder anderem Steuerzeichen endet
   am Login mit 400, bevor Sperre, Audit oder Log ihn sehen. Log-Felder nehmen ihn über
   `benutzername::fuer_protokoll`, das Steuerzeichen durch „�“ ersetzt.
