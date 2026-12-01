@@ -552,7 +552,12 @@ async fn kopiere(
     bind: &[i64],
     ersatz: Option<&[(&str, Stammspalte)]>,
 ) -> Result<usize, AppError> {
-    let sql = format!("SELECT * FROM {tabelle} WHERE {bedingung}");
+    // Ohne Lesefrist (LLH-2226, ADR-0125): der Stream schreibt je Zeile ins Archiv, und die
+    // Wanduhr der Anweisung zählte diese Schreibzeit mit.
+    let sql = format!(
+        "{} SELECT * FROM {tabelle} WHERE {bedingung}",
+        crate::db::OHNE_FRIST
+    );
     let mut abfrage = sqlx::query(sqlx::AssertSqlSafe(sql));
     for b in bind {
         abfrage = abfrage.bind(*b);
