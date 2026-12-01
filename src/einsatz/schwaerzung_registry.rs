@@ -227,6 +227,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("lagebesprechung_angekuendigt_faellig_at", G_ZEIT),
             retain("abgeschlossen_at", G_ZEIT),
             retain("abgeschlossen_von", G_FK),
+            // Zahl der Abschlüsse; ein Spiegel erkennt daran einen verpassten (LLH-2229).
+            retain("abschluss_zaehler", G_ZAEHLER),
             retain("einsatzart", G_ENUM),
             retain("einsatznummer_intern", G_ZAEHLER),
             retain("nummer_jahr", G_ZAEHLER),

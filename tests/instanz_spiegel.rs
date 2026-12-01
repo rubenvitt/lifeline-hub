@@ -2267,6 +2267,129 @@ async fn am_spiegel_bleiben_kopplung_und_freigabe_nach_dem_wiederoeffnen_beendet
     assert_eq!(freigaben().await, 0, "keine Freigabe lebt wieder auf");
 }
 
+/// Status des Abrufs `GET /api/external/v1/situation-picture` mit dem Schlüssel eines Links.
+async fn lagebild_abruf(i: &Instanz, schluessel: &str) -> StatusCode {
+    use axum::body::Body;
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+    i.app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/external/v1/situation-picture")
+                .header(header::AUTHORIZATION, format!("Bearer {schluessel}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}
+
+/// LLH-2229: Schließt der Führer ohne Netz ab und öffnet binnen 24 Stunden wieder, sieht der
+/// Spiegel beim nächsten Abgleich nur `aktiv` → `aktiv`. Den verpassten Abschluss erkennt er am
+/// Abschlusszähler des Kopfs: Ein Lagebild-Link „bis Einsatzende“, eine Gerätekopplung und eine
+/// Freigabe am Spiegel enden trotzdem (Spec `einsatz-abschluss`, „Kopplung bleibt beendet am
+/// Spiegel“).
+#[tokio::test]
+async fn am_spiegel_enden_zugaenge_auch_wenn_abschluss_und_wiederoeffnen_dazwischen_lagen() {
+    use lifeline_hub::lagebild_extern::{self, LagebildDauer, LagebildStufe};
+
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen_mit(&hub.app, &hub.admin, "Alarm Hub").await;
+    etb_eintrag(&hub, e, "Alarm eingegangen").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&elw).await;
+    let kopplung = kopplung_und_freigabe_am_spiegel(&elw, s, 1).await;
+    let admin: i64 = eine(
+        &elw.pool,
+        "SELECT id FROM benutzer WHERE benutzername = 'admin'",
+    )
+    .await;
+    let schluessel = lagebild_extern::neuer_schluessel();
+    let mut conn = elw.pool.acquire().await.unwrap();
+    lagebild_extern::anlegen_tx(
+        &mut conn,
+        s,
+        "Presse",
+        LagebildStufe::Oeffentlich,
+        LagebildDauer::Einsatzende,
+        &lagebild_extern::hash(&schluessel),
+        admin,
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        lagebild_abruf(&elw, &schluessel).await,
+        StatusCode::OK,
+        "vor dem Abschluss gilt der Link am Spiegel"
+    );
+
+    // Abschluss und Wiederöffnen am Führer, ohne dass der Spiegel dazwischen abgleicht.
+    let (st, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert!(st.is_success(), "{v}");
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{e}/reopen"),
+        &hub.admin,
+        Some(&json!({ "grund": "Versehen" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    let status: String = eine(
+        &elw.pool,
+        &format!("SELECT status FROM einsatz WHERE id = {s}"),
+    )
+    .await;
+    assert_eq!(status, "aktiv", "der Spiegel sah nie einen Abschluss");
+
+    assert_eq!(
+        lagebild_abruf(&elw, &schluessel).await,
+        StatusCode::UNAUTHORIZED,
+        "der Link „bis Einsatzende“ endet mit dem verpassten Abschluss"
+    );
+    let widerrufen: Option<String> = eine(
+        &elw.pool,
+        &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {kopplung}"),
+    )
+    .await;
+    assert!(
+        widerrufen.is_some(),
+        "die Kopplung am Spiegel ist widerrufen"
+    );
+    let freigaben: i64 = eine(
+        &elw.pool,
+        &format!("SELECT COUNT(*) FROM maschinenzugang_freigabe WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(freigaben, 0, "die Freigabe am Spiegel endet");
+
+    // Ein Abgleich ohne neuen Abschluss beendet nichts, was danach am Spiegel entstand.
+    let zweite = kopplung_und_freigabe_am_spiegel(&elw, s, 2).await;
+    etb_eintrag(&hub, e, "Lage ruhig").await;
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    let widerrufen: Option<String> = eine(
+        &elw.pool,
+        &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {zweite}"),
+    )
+    .await;
+    assert!(widerrufen.is_none(), "ohne neuen Abschluss bleibt sie");
+}
+
 /// Erika als Mitarbeit am Führer (ELW); der Hub spiegelt den Einsatz. Gibt Einsatz am ELW,
 /// Spiegel am Hub und Erikas Cookie am Hub zurück.
 async fn mitarbeit_am_spiegel(hub: &Instanz, elw: &Instanz) -> (i64, i64, String) {

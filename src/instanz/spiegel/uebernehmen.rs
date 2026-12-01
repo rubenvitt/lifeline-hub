@@ -566,7 +566,10 @@ async fn kopf_uebernehmen(
         // gesichert, und ein Wechsel auf NULL räumte sie grundlos (Review #1284).
         werte.retain(|(s, v)| !(s == "schwaerzung_marke" && v.is_null()));
         let wechsel = status_wechsel(conn, id, &werte).await?;
-        if wechsel == Some(StatusWechsel::Wiedereroeffnet) {
+        // LLH-2229: Abschluss und Wiederöffnen ohne Abgleich dazwischen sieht der Status nicht
+        // (`aktiv` → `aktiv`), wohl aber der Abschlusszähler des Führers.
+        let verpasst = wechsel.is_none() && abschluss_verpasst(conn, id, &werte).await?;
+        if wechsel == Some(StatusWechsel::Wiedereroeffnet) || verpasst {
             beende_zugaenge(conn, id).await?;
         }
         update(conn, t.name, &werte, "id", &id.to_string(), None).await?;
@@ -657,15 +660,39 @@ async fn status_wechsel(
     })
 }
 
+/// `true`, wenn der gelieferte Abschlusszähler über dem hiesigen liegt: Der Führer hat seit dem
+/// letzten Abgleich mindestens einmal abgeschlossen (LLH-2229). Ein Führer ohne die Spalte
+/// (älterer Stand) liefert keinen Zähler; dann bleibt es beim Vergleich des Status.
+async fn abschluss_verpasst(
+    conn: &mut SqliteConnection,
+    id: i64,
+    werte: &[(String, Value)],
+) -> Result<bool, AppError> {
+    let Some(geliefert) = werte
+        .iter()
+        .find(|(s, _)| s == "abschluss_zaehler")
+        .and_then(|(_, v)| v.as_i64())
+    else {
+        return Ok(false);
+    };
+    let hier: i64 = sqlx::query_scalar("SELECT abschluss_zaehler FROM einsatz WHERE id = ?")
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?;
+    Ok(geliefert > hier)
+}
+
 /// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge, Zuschaltungen von
 /// Drohnenquellen, Lagebild-Links und Helfer-Einladungen (LLH-1814, LLH-2105, LLH-2197, Spec
 /// `einsatz-abschluss`: beide MUST nach dem Abschluss beendet bleiben). Beide Tabellen werden
 /// nicht gespiegelt ([`super::art`]); was eine Führungsübergabe am abgebenden Ende stehen ließ,
 /// galt bisher nur über den Status als beendet und lebte mit dem Wiederöffnen beim Führer wieder
-/// auf. Der Aufrufer ruft dies, solange der Einsatz hier `abgeschlossen` steht: dann schreibt der
-/// Trigger der Freigabe kein Ereignis (Migration 0345, das Ende ist schon gemeldet). Beim
-/// Abschluss endet beides, beim Rückweg nach `aktiv` noch einmal, was ein älterer Stand am
-/// abgeschlossenen Spiegel stehen ließ.
+/// auf. Der Aufrufer ruft dies beim Abschluss und beim Rückweg nach `aktiv`, solange der Einsatz
+/// hier `abgeschlossen` steht: dann schreibt der Trigger der Freigabe kein Ereignis (Migration
+/// 0345, das Ende ist schon gemeldet). Beim Rückweg endet noch einmal, was ein älterer Stand am
+/// abgeschlossenen Spiegel stehen ließ. Hat der Spiegel den Abschluss verpasst (LLH-2229), steht
+/// er hier die ganze Zeit `aktiv`; dann meldet der Trigger das Ende (`einsatz.closed`), das an
+/// diesem Spiegel nie gemeldet wurde.
 async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), AppError> {
     crate::geraet::repo::widerrufe_am_spiegel(conn, id).await?;
     crate::public_api::freigabe::delete_fuer_einsatz_tx(conn, id).await?;
