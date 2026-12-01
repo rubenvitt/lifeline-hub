@@ -1,33 +1,105 @@
-# Sicherheitsmeldungen — legt die Code-Scanning-Alerts als Artefakt ab (LLH-2348).
+# Sicherheitsmeldungen — legt die Code-Scanning-Alerts als Artefakt ab und schließt auf Anstoß
+# freigegebene Fehlalarme (LLH-2348, LLH-2350).
 #
 # Die wöchentliche Sichtung der Security-Meldungen läuft in einer Claude-Sitzung. Deren
 # GitHub-Zugang liest Dependabot-Alerts, Code-Scanning-Alerts aber nicht (403 „Resource not
-# accessible by integration“). Das GITHUB_TOKEN dieses Laufs darf sie mit `security-events: read`
-# lesen; der Lauf legt sie als JSON-Artefakt ab, und die Sitzung liest das Artefakt über die
-# Actions-API. Entscheidung von Ruben am 01.12.2026 (statt einer Anmeldung im Browser auf seinem
-# Rechner, die den Wochenlauf an den eingeschalteten Rechner bände).
+# accessible by integration“). Das GITHUB_TOKEN dieses Laufs darf es; der Lauf legt die Alerts als
+# JSON-Artefakt ab, und die Sitzung liest das Artefakt über die Actions-API. Entscheidung von Ruben
+# am 01.12.2026 (statt einer Anmeldung im Browser auf seinem Rechner, die den Wochenlauf an den
+# eingeschalteten Rechner bände).
+#
+# SCHLIESSEN (Job `schliessen`, nur mit Eingabe `schliessen`): setzt die genannten Alerts auf
+# „dismissed“ mit Grund und Kommentar. Entscheidung von Ruben am 01.12.2026: die Sitzung stößt das
+# nur für Alerts an, die er in dieser Sichtung freigegeben hat; die Begründung je Alert steht in
+# `docs/security/codeql-triage.md`, der Kommentar verweist dorthin. Ohne Eingabe liest der Lauf
+# nur. Wiedereröffnen geht im Security-Tab.
 #
 # Nur Handstart: die Sitzung stößt den Lauf an, wenn sie sichtet, und wartet auf das Artefakt.
-# Der Lauf liest nur und schreibt nichts: kein Dismiss, kein Kommentar. Geschlossen wird im
-# Security-Tab, begründet in `docs/security/codeql-triage.md`.
-#
 # Das Artefakt enthält alle Alerts (offen, geschlossen, behoben), damit die Sichtung frühere
-# Entscheidungen sieht, aber nur die Felder, die sie braucht. Es liegt 7 Tage.
+# Entscheidungen sieht, aber nur die Felder, die sie braucht. Es liegt 7 Tage und zeigt den Stand
+# NACH dem Schließen.
 name: Sicherheitsmeldungen
 
 on:
   workflow_dispatch:
+    inputs:
+      schliessen:
+        description: 'Alert-Nummern zum Schließen, durch Leerzeichen oder Komma getrennt (leer: nur lesen)'
+        type: string
+        default: ''
+      grund:
+        description: 'Grund im Security-Tab'
+        type: choice
+        options:
+          - "won't fix"
+          - false positive
+          - used in tests
+        default: "won't fix"
+      kommentar:
+        description: 'Kommentar am Alert (höchstens 280 Zeichen), Verweis auf die Triage-Datei'
+        type: string
+        default: 'Begründung: docs/security/codeql-triage.md'
 
 permissions:
   contents: read
 
+# Ein Lauf zur Zeit. GitHub hält je Gruppe nur EINEN wartenden Lauf: wer mehrere Gruppen mit
+# verschiedenem Grund schließt, stößt den nächsten erst an, wenn der vorige fertig ist.
 concurrency:
   group: sicherheitsmeldungen
   cancel-in-progress: false
 
 jobs:
+  schliessen:
+    name: Freigegebene Alerts schließen
+    if: inputs.schliessen != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Alerts schließen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMMERN: ${{ inputs.schliessen }}
+          GRUND: ${{ inputs.grund }}
+          KOMMENTAR: ${{ inputs.kommentar }}
+        run: |
+          # Eingaben kommen nur über die Umgebung herein, nie in den Skripttext; kein Globbing.
+          set -f
+          liste="$(printf '%s' "$NUMMERN" | tr ',' ' ')"
+          for n in $liste; do
+            case "$n" in
+              ''|*[!0-9]*) echo "::error::Keine Alert-Nummer: $n"; exit 1 ;;
+            esac
+          done
+          if [ "${#KOMMENTAR}" -gt 280 ]; then
+            echo "::error::Kommentar länger als 280 Zeichen"; exit 1
+          fi
+          {
+            echo "### Geschlossen ($GRUND)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for n in $liste; do
+            export N="$n"
+            ./scripts/wiederholen.sh 3 60 -- sh -c 'gh api -X PATCH "repos/$GH_REPO/code-scanning/alerts/$N" \
+              -f state=dismissed -f dismissed_reason="$GRUND" -f dismissed_comment="$KOMMENTAR" > /dev/null'
+            echo "- #$n" >> "$GITHUB_STEP_SUMMARY"
+          done
+
   code-scanning:
     name: Code-Scanning-Alerts ablegen
+    needs: schliessen
+    # Läuft auch, wenn nichts zu schließen war (Job übersprungen); nach einem roten Schließen
+    # nicht, damit kein Artefakt einen halben Stand als fertig zeigt.
+    if: ${{ !cancelled() && needs.schliessen.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

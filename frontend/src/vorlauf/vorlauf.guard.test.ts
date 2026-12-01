@@ -14,9 +14,11 @@ describe('Vorlauf-Skript statt Inline-Skript (LLH-2191)', () => {
   const viteConfig = readFileSync(resolve(__dirname, '../../vite.config.ts'), 'utf8');
 
   it('index.html enthält kein Inline-Skript', () => {
-    const tags = html.match(/<script\b[^>]*>/g) ?? [];
+    // Groß und klein: HTML-Tags kennen keine Schreibweise, `<SCRIPT>` wäre genauso ein Skript
+    // (CodeQL js/bad-tag-filter, Alert #73, LLH-2350).
+    const tags = html.match(/<script\b[^>]*>/gi) ?? [];
     expect(tags.length).toBeGreaterThan(0);
-    for (const tag of tags) expect(tag).toMatch(/\bsrc=/);
+    for (const tag of tags) expect(tag).toMatch(/\bsrc=/i);
   });
 
   it('das Vorlauf-Skript setzt Theme und Helligkeit', () => {

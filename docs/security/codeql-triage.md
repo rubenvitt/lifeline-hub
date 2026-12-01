@@ -31,6 +31,10 @@ Claude-Sitzung, deren GitHub-Zugang die Code-Scanning-API nicht lesen darf, die 
 trotzdem; geschlossen wird weiter im Security-Tab.
 
 Stand: 03.10.2026 · Alerts #1–#25, dazu #20/#29/#33 aus PR #403 (LFH-792).
+Nachgetragen 01.12.2026 (LLH-2350): erste Sichtung über den Workflow, 35 offene Alerts. Ein Teil
+stand nur offen, weil im Security-Tab nie geschlossen wurde, ein Teil, weil verschobene Zeilen neue
+Nummern bekamen (Nummern unten ergänzt). Neu sind die Abschnitte zu
+`rust/hard-coded-cryptographic-value` und `rust/unsafe-deserialization`; #73 ist behoben.
 
 ---
 
@@ -40,6 +44,7 @@ Stand: 03.10.2026 · Alerts #1–#25, dazu #20/#29/#33 aus PR #403 (LFH-792).
 |---|---|---|---|
 | #24, #25 | `rust/cleartext-logging` | `src/auth/totp/mod.rs` | Das frisch erzeugte TOTP-Secret stand in zwei `assert!`-Meldungen und wäre bei einem Fehlschlag im CI-Log gelandet. Die Meldungen tragen es nicht mehr; `assert_eq!` nennt die Ist-Länge ohnehin selbst. |
 | #11 | `rust/uncontrolled-allocation-size` | `src/uhs/platz_repo.rs` | `Vec::with_capacity(menge)` — `menge` kam aus dem Request-Body. Die Grenze lag **nur** in der Route (`1..=50`), das Repo hatte sie als Annahme. Jetzt `platz_repo::MENGE_MAX` als eine Wahrheit: die Route validiert dagegen (422), das Repo klemmt die Schleife. Die Kapazitätsangabe ist **ganz entfallen** (siehe unten). |
+| #73 | `js/bad-tag-filter` | `frontend/src/vorlauf/vorlauf.guard.test.ts` | Der Wächter gegen Inline-Skripte suchte `<script` nur klein und hätte ein `<SCRIPT>` übersehen. Beide Muster tragen jetzt das Flag `i`; der Wächter ist damit strenger. |
 | #1 | `js/incomplete-sanitization` | `frontend/src/components/dichte.guard.test.ts` | Die Regex-Maskierung des Elementnamens kannte genau ein Metazeichen (den Punkt in `Space.Compact`). Ersetzt durch `regexMaskiert()` über die ganze Zeichenklasse. |
 
 Zu #11 im Einzelnen: die Klemme ist **kein** Ersatz für die Route-Validierung, sondern ihre
@@ -68,6 +73,11 @@ DB-Rundlauf), und das ist die Schranke, auf die es im Betrieb ankommt.
 ## Nicht behoben — begründet (`Won't fix`)
 
 ### #12–#23 · `rust/insecure-cookie` · `src/routes/auth.rs` (12 Alerts)
+
+Am 01.12.2026 offen unter dieser Begründung: #13–#21, #33, #41–#43 (`src/routes/auth.rs`,
+verschobene Zeilen derselben Setter und Removal-Cookies), #72 (`auth.rs`, `session_cookie_fuer`
+aus LLH-2176, `.secure(secure)` wie `session_cookie`) und #74/#75 (`src/routes/bestaetigung.rs`,
+`confirm_cookie(key, secure)` mit `.secure(secure)` und dessen Removal-Cookie).
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -106,6 +116,8 @@ werden zu echten Funden.
 
 ### #9 · `rust/request-forgery` (critical) · `src/geocoding/mod.rs:116`
 
+Seit dem Umbau steht dieselbe Zeile als **#38** (`src/geocoding/mod.rs:153`).
+
 **Der konfigurierbare Geocoder ist das Feature, nicht der Fehler.** Die Basis-URL kommt aus
 `org_einstellungen.geocoder_url`, gesetzt über `PUT /api/org-settings/geocoder` (seit LLH-2183;
 vorher über den allgemeinen `PUT /api/org-settings`) und dort gegen `ist_gueltige_geocoder_url`
@@ -136,6 +148,9 @@ Benutzer-Ebene statt aus der Org-Administration gesetzt werden kann, oder wieder
 Stammdaten-Verteilung von einer anderen Instanz.
 
 ### #4–#8 · `rust/path-injection` (5 Alerts)
+
+#46 (`src/karte/download.rs:271`) ist die `.part`-Zeile neben #4 in `entferne_download_dateien`,
+derselbe Aufbau aus `karten_dir` und `id: i64`.
 
 Kein Pfadsegment stammt aus einem Request.
 
@@ -170,3 +185,40 @@ durch bereits allokierten Speicher gedeckelt.
 Anders als bei #24/#25 wird hier **nichts geändert**: dort stand ein echtes Secret in der
 Meldung, hier steht der Fehlerwert, den der Test gerade diagnostizieren soll. Ihn zu entfernen
 nähme dem Test seine Diagnose, ohne irgendetwas zu schützen.
+
+### #54, #65, #66, #68, #69, #70, #71 · `rust/hard-coded-cryptographic-value` (7 Alerts)
+
+**Kein fester Schlüssel und keine wiederverwendete Nonce.** CodeQL wertet ein Null-Literal als
+festen Wert, auch wenn es nur der Puffer ist, den die nächste Zeile füllt.
+
+| Alert | Ort | Was da steht |
+|---|---|---|
+| #65, #66 | `src/ios_push/mod.rs:90`, `src/ios_push/helfer.rs:24` | `let mut nonce = [0u8; 12];`, direkt danach `openssl::rand::rand_bytes(&mut nonce)`. |
+| #68 | `src/adapter/threema/krypto.rs:158` | Nonce aus `getrandom::fill`, der Puffer ist nur das Ziel. |
+| #54 | `crates/lifeline-machine-client/src/lib.rs:138` | Ausgabepuffer `[0u8; 32]`, den `Hkdf::expand` füllt; ein abgeleiteter Schlüssel, kein fester. |
+| #71 | `src/adapter/threema/krypto.rs:29` | `DATEI_NONCE` `0x00…01`: die feste Nonce, die das Threema-Gateway-Protokoll für Datei-Blobs vorschreibt. `verschluessele_blob` zieht für jeden Blob einen frischen Zufallsschlüssel, ein Paar aus Schlüssel und Nonce kommt also nie zweimal vor. |
+| #69, #70 | `src/adapter/threema/krypto.rs:262`, `:351` | `[7; 24]` und `[3; 24]` in `#[cfg(test)]`, der feste Testvektor. Grund **„Used in tests"**. |
+
+**Was diesen Eintrag ungültig machen würde:** ein Puffer, der nicht gefüllt wird, bevor er in
+`encrypt` geht, oder ein fester Datei-Nonce mit einem Schlüssel, der nicht je Blob neu ist.
+
+### #58–#64, #67 · `rust/unsafe-deserialization` (8 Alerts)
+
+**serde_json in einen festen Rust-Typ baut keine beliebigen Objekte.** Die Regel zielt auf
+Formate, die den Typ im Datenstrom tragen (Objekt-Gadgets). Hier ist das Ziel überall ein
+Struct oder ein `Vec` davon; ein falsches Format endet als Fehler (400/422 bzw. 500 bei
+eigenen Spalten), nie als Code.
+
+| Alert | Ort | Woraus gelesen wird |
+|---|---|---|
+| #67 | `src/public_api/meldung_vorschlag.rs:114` | Request-Body in `ReportSuggestionRequest`, danach `pruefen`. |
+| #59 | `src/routes/instanz.rs:180` | Request-Body in `CodeAusstellenBody`. |
+| #58 | `src/instanz/extractor.rs:379` | `GekoppelteInstanz::json::<T>()`, `T` legt der Aufrufer fest. |
+| #61 | `src/benutzer_einstellungen/mod.rs:88` | Einstellungswert in `Vec<String>`, danach gegen den Katalog geprüft. |
+| #60, #62, #63, #64 | `vorlagendokument/verteiler.rs:111`, `meldung/mod.rs:254`, `nachforderung/mod.rs:253`, `:267` | eigene JSON-Spalten der Datenbank. |
+
+Die Größe der Request-Bodys begrenzt der Body-Limit-Layer, nicht diese Zeilen.
+
+**Was diesen Eintrag ungültig machen würde:** ein Format mit Typangabe im Strom (etwa ein
+selbstbeschreibendes Binärformat mit `typetag` o. ä.) oder `serde_json::Value`, das ungeprüft
+weiterverarbeitet wird.
