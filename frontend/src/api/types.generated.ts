@@ -1934,7 +1934,7 @@ export interface components {
          */
         Betriebsart: "TMO" | "DMO";
         /**
-         * @description Ein Einsatz im Umschlag von [`AppError::LetzteEinsatzleitung`] und in der Admin-Spur des
+         * @description Ein Einsatz im Umschlag von `AppError::LetzteEinsatzleitung` und in der Admin-Spur des
          *     bestätigten Deaktivierens (LLH-2247, `ZugangsAngaben::einsaetze`).
          */
         BetroffenerEinsatz: {

@@ -4858,7 +4858,7 @@
       },
       "BetroffenerEinsatz": {
         "type": "object",
-        "description": "Ein Einsatz im Umschlag von [`AppError::LetzteEinsatzleitung`] und in der Admin-Spur des\nbestätigten Deaktivierens (LLH-2247, `ZugangsAngaben::einsaetze`).",
+        "description": "Ein Einsatz im Umschlag von `AppError::LetzteEinsatzleitung` und in der Admin-Spur des\nbestätigten Deaktivierens (LLH-2247, `ZugangsAngaben::einsaetze`).",
         "required": [
           "id",
           "name"
