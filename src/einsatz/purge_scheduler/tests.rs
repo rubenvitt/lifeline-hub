@@ -4263,3 +4263,45 @@ async fn purge_laesst_spiegel_in_jeder_phase_aus() {
         "{log}"
     );
 }
+
+/// LLH-2220: Eine Vormerkung am Rand des darstellbaren Bereichs (etwa von einer Gegenstelle)
+/// ließ Phase K2 beim Rechnen der Karenz in Panik geraten. Der Tick läuft durch, schwärzt sie
+/// nicht und erledigt die übrigen Kategorien.
+#[tokio::test]
+async fn vormerkung_am_rand_haelt_den_tick_nicht_auf() {
+    let pool = crate::db::test_pool().await;
+    let e = abgeschlossen_mit_frist(&pool, "2099-01-01 00:00:00").await;
+    kategorie_mit_frist(&pool, e, "behandlung", "2026-01-01 00:00:00").await;
+    sqlx::query(
+        "UPDATE einsatz_aufbewahrung_kategorie SET vorgemerkt_at = '+262142-12-31 00:00:00' \
+         WHERE einsatz_id = ? AND kategorie = 'behandlung'",
+    )
+    .bind(e)
+    .execute(&pool)
+    .await
+    .unwrap();
+    kategorie_mit_frist(&pool, e, "personenauskunft", "2026-06-01 00:00:00").await;
+
+    tick_einmal(&pool, &LiveHub::new(), t("2026-07-01 00:00:00")).await;
+
+    assert_eq!(
+        kategorie_tombstones(&pool, e, "behandlung").await,
+        (Some("+262142-12-31 00:00:00".into()), None),
+        "nicht geschwärzt"
+    );
+    assert_eq!(
+        kategorie_tombstones(&pool, e, "personenauskunft")
+            .await
+            .0
+            .as_deref(),
+        Some("2026-07-01 00:00:00"),
+        "die übrige Kategorie wird vorgemerkt"
+    );
+}
+
+/// LLH-2220: Eine Panik in einem Takt des Dauerlaufs wird abgefangen; der nächste Takt läuft.
+#[tokio::test]
+async fn takt_faengt_eine_panik_ab() {
+    assert!(!takt(async { panic!("Probe") }).await);
+    assert!(takt(async {}).await);
+}

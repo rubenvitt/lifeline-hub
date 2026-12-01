@@ -6,7 +6,7 @@
 //! testbar sind (Muster wie `berechtigung::retention_abgelaufen`).
 
 use crate::wire_enum::wire_enum;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -27,19 +27,25 @@ pub fn antrag_faellig_at(beantragt: DateTime<Utc>) -> String {
     crate::zeit::formatiere_utc(beantragt + Duration::hours(ANTRAG_KARENZ_STUNDEN))
 }
 
+/// `t + tage`; `None`, wenn das Ergebnis den darstellbaren Bereich verlässt (LLH-2220: Werte
+/// einer Gegenstelle können am Rand liegen, und `t + Duration::days` panict dort; Muster
+/// `zeit::plus_minuten`).
+fn plus_tage(t: DateTime<Utc>, tage: i64) -> Option<DateTime<Utc>> {
+    t.checked_add_signed(TimeDelta::try_days(tage)?)
+}
+
 /// Berechnet den Aufbewahrungs-Zeitpunkt `retention_bis = abschluss + dauer_tage`.
-/// `None`, wenn `abschluss` unparsebar ist (defensiv — kein Auto-Fill auf Müll).
-/// Das Ergebnis ist im kanonischen DB-Format formatiert.
+/// `None`, wenn `abschluss` unparsebar ist (defensiv — kein Auto-Fill auf Müll) oder die Summe
+/// den darstellbaren Bereich verlässt. Das Ergebnis ist im kanonischen DB-Format formatiert.
 pub fn berechne_retention_bis(abschluss: &str, dauer_tage: i64) -> Option<String> {
     let start = crate::zeit::parse_utc(abschluss)?;
-    let bis = start + Duration::days(dauer_tage);
-    Some(crate::zeit::formatiere_utc(bis))
+    plus_tage(start, dauer_tage).map(crate::zeit::formatiere_utc)
 }
 
 /// Ob die Karenz nach einem Soft-Delete abgelaufen ist
 /// (`jetzt >= geloescht_at + KARENZ_TAGE`). `None` (nicht soft-gelöscht) oder ein
-/// unparsebarer Wert → `false`: erst nach gültigem, abgelaufenem Karenz-Tombstone
-/// darf geschwärzt werden.
+/// unparsebarer Wert oder einer, dessen Karenzende nicht darstellbar ist → `false`: erst nach
+/// gültigem, abgelaufenem Karenz-Tombstone darf geschwärzt werden.
 pub fn karenz_abgelaufen(geloescht_at: Option<&str>, jetzt: DateTime<Utc>) -> bool {
     let Some(s) = geloescht_at else {
         return false;
@@ -47,7 +53,7 @@ pub fn karenz_abgelaufen(geloescht_at: Option<&str>, jetzt: DateTime<Utc>) -> bo
     let Some(geloescht) = crate::zeit::parse_utc(s) else {
         return false;
     };
-    jetzt >= geloescht + Duration::days(KARENZ_TAGE)
+    plus_tage(geloescht, KARENZ_TAGE).is_some_and(|ende| jetzt >= ende)
 }
 
 wire_enum! {
@@ -151,7 +157,8 @@ pub fn zustand(
 /// Zeitpunkt der endgültigen Löschung des Skeletts (LFH-750, design.md D1): der spätere aus
 /// `abgeschlossen_at + skelett_dauer_tage` und `geschwaerzt_at` — gelöscht wird nie vor der
 /// Schwärzung. Ohne Schwärzung `abgeschlossen_at + skelett_dauer_tage` (Vorschau in der
-/// Übersicht). `None` ohne Skelett-Frist oder bei einem unparsebaren Zeitstempel.
+/// Übersicht). `None` ohne Skelett-Frist, bei einem unparsebaren Zeitstempel oder einer Summe außerhalb des
+/// darstellbaren Bereichs.
 pub fn skelett_loeschung_am(
     abgeschlossen_at: Option<&str>,
     geschwaerzt_at: Option<&str>,
@@ -183,18 +190,21 @@ fn parse_skelett_loeschung_am(
     geschwaerzt_at: Option<&str>,
     skelett_dauer_tage: Option<i64>,
 ) -> Option<DateTime<Utc>> {
-    let frist = crate::zeit::parse_utc(abgeschlossen_at?)? + Duration::days(skelett_dauer_tage?);
+    let frist = plus_tage(
+        crate::zeit::parse_utc(abgeschlossen_at?)?,
+        skelett_dauer_tage?,
+    )?;
     match geschwaerzt_at {
         None => Some(frist),
         Some(g) => Some(frist.max(crate::zeit::parse_utc(g)?)),
     }
 }
 
-/// Ende der Karenz (`geloescht_at + KARENZ_TAGE`) im DB-Format; `None` ohne oder bei
-/// unparsebarer Vormerkung.
+/// Ende der Karenz (`geloescht_at + KARENZ_TAGE`) im DB-Format; `None` ohne, bei unparsebarer
+/// oder bei einer Vormerkung, deren Karenzende nicht darstellbar ist.
 pub fn karenz_ende(geloescht_at: Option<&str>) -> Option<String> {
     let g = crate::zeit::parse_utc(geloescht_at?)?;
-    Some(crate::zeit::formatiere_utc(g + Duration::days(KARENZ_TAGE)))
+    plus_tage(g, KARENZ_TAGE).map(crate::zeit::formatiere_utc)
 }
 
 /// Frühester Vormerkungszeitpunkt, dessen Karenz zu `jetzt` NOCH läuft, im DB-Format:
@@ -228,6 +238,53 @@ mod tests {
     #[test]
     fn berechne_retention_bis_unparsebar_ist_none() {
         assert_eq!(berechne_retention_bis("kaputt", 30), None);
+    }
+
+    // ---------- LLH-2220: Werte der Gegenstelle am Rand des darstellbaren Bereichs ----------
+
+    /// Letzter Tag, den chrono darstellen kann; jede Addition von Tagen läuft darüber hinaus.
+    const RAND: &str = "+262142-12-31 00:00:00";
+
+    #[test]
+    fn der_rand_ist_lesbar() {
+        // Vorbedingung der Tests unten: der Wert erreicht die Rechnung überhaupt.
+        assert!(crate::zeit::parse_utc(RAND).is_some());
+    }
+
+    #[test]
+    fn berechne_retention_bis_meldet_ueberlauf_statt_panik() {
+        assert_eq!(berechne_retention_bis(RAND, 30), None);
+        assert_eq!(
+            berechne_retention_bis("2026-06-19 10:00:00", 1_000_000_000),
+            None
+        );
+        assert_eq!(
+            berechne_retention_bis("2026-06-19 10:00:00", i64::MAX),
+            None
+        );
+    }
+
+    #[test]
+    fn karenz_am_rand_gilt_als_nicht_abgelaufen() {
+        let jetzt = t("2026-06-30 12:00:00");
+        assert!(!karenz_abgelaufen(Some(RAND), jetzt));
+        assert_eq!(karenz_ende(Some(RAND)), None);
+    }
+
+    #[test]
+    fn skelett_loeschung_am_rand_bleibt_aus() {
+        let jetzt = t("2026-06-30 12:00:00");
+        assert_eq!(skelett_loeschung_am(Some(RAND), None, Some(1)), None);
+        assert_eq!(
+            skelett_loeschung_am(Some("2026-06-19 10:00:00"), None, Some(1_000_000_000)),
+            None
+        );
+        assert!(!skelett_loeschung_faellig(
+            Some("2026-06-19 10:00:00"),
+            Some("2026-06-20 10:00:00"),
+            Some(1_000_000_000),
+            jetzt
+        ));
     }
 
     #[test]

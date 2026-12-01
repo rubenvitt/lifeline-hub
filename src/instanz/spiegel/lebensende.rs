@@ -453,6 +453,25 @@ pub async fn verwahrung_annehmen(
     Ok(Some((angenommen(conn, &l.kennung, id).await?, Some(id))))
 }
 
+/// Ein Zeitpunkt einer Kategorie von der Gegenstelle, nur im kanonischen Format und mit einem
+/// Jahr aus [`crate::zeit::JAHRE`]; sonst `None` (LLH-2220). Leer heißt keine Frist, nicht
+/// vorgemerkt, nicht geschwärzt: früher gelöscht wird dadurch nichts, und die Aufbewahrung
+/// rechnet nie mit einem Wert am Rand des darstellbaren Bereichs.
+fn zeitpunkt<'a>(kennung: &str, feld: &str, wert: &'a Option<String>) -> Option<&'a str> {
+    let s = wert.as_deref()?;
+    let gueltig = crate::zeit::parse_streng(s)
+        .is_some_and(|t| crate::zeit::JAHRE.contains(&chrono::Datelike::year(&t)));
+    if !gueltig {
+        tracing::warn!(
+            kennung,
+            feld,
+            wert = s,
+            "Lebensende: Zeitpunkt der Gegenstelle verworfen"
+        );
+    }
+    gueltig.then_some(s)
+}
+
 /// Macht aus dem Spiegel einen eigenen, abgeschlossenen Einsatz dieser Instanz (D4).
 async fn umwandeln(
     conn: &mut SqliteConnection,
@@ -479,11 +498,15 @@ async fn umwandeln(
         )
         .bind(id)
         .bind(&k.kategorie)
-        .bind(&k.frist_bis)
+        .bind(zeitpunkt(&l.kennung, "frist_bis", &k.frist_bis))
         .bind(&k.rechtsgrundlage)
-        .bind(&k.vorgemerkt_at)
-        .bind(&k.geschwaerzt_at)
-        .bind(&k.frist_gesetzt_at)
+        .bind(zeitpunkt(&l.kennung, "vorgemerkt_at", &k.vorgemerkt_at))
+        .bind(zeitpunkt(&l.kennung, "geschwaerzt_at", &k.geschwaerzt_at))
+        .bind(zeitpunkt(
+            &l.kennung,
+            "frist_gesetzt_at",
+            &k.frist_gesetzt_at,
+        ))
         .execute(&mut *conn)
         .await?;
     }
