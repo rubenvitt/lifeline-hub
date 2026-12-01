@@ -164,16 +164,15 @@ Deshalb `Artifact` publish mit:
 
 Grenzen: ~135 Dateien, ~14 MB, unter den Limits eines Publish.
 
-## Bekannte Folgen eines neuen Digests
+## Haken nach einem neuen Lauf
 
-Die Seite hängt Haken an Kennungen. Bleiben sie gleich, bleibt der Fortschritt:
-
-- Kapitel: `g-<slug>`, `f-<slug>` (Fragen) und `u-<slug>-<index>` (Übung nach Position). Neue
-  oder umsortierte Übungen verschieben Haken auf andere Übungen.
-- Architektur: Ablauf- und Konzeptnummer, Datei des Betriebsdokuments, Risiko-Kennung,
-  Position in `erstbetrieb` (Regeln in `briefe/architektur-schemas.md`).
-- Auffälligkeiten werden über Slug und Wortlaut erkannt: Ein neu formulierter Fund ist ein neuer
-  Fund, sein Haken beginnt leer.
+Jeder abhakbare Punkt trägt eine Prüfsumme über seinen Inhalt (`seite/index.html`, `hid`). **Ändert
+ein neuer Digest einen Punkt, beginnt sein Haken leer**; ein unveränderter Punkt behält ihn, auch
+wenn er die Position wechselt. Das gilt für Übungen (`u-<slug>-…`), die Fragen eines Kapitels
+(`f-<slug>-…`), Abläufe, Konzepte, Betriebsdokumente, Risiken und Schritte des Erstbetriebs.
+Auffälligkeiten werden über Slug und Wortlaut erkannt. Nur „Kapitel gelesen“ (`g-<slug>`) hängt
+am Slug allein. Ein Agent formuliert beim Neuerzeugen fast jeden Punkt um: Nach einem Vollauf
+sind praktisch alle Haken außer „gelesen“ leer. In der Rückmeldung an Ruben sagen.
 
 ## Schnittstelle zum Schulungsprojekt
 

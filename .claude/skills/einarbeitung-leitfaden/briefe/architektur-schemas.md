@@ -9,17 +9,17 @@ Vorgabe. Wortangaben sind Obergrenzen.
 Bau ab. Ein umbenanntes Feld bricht die Seite still: sie zeigt dann leere Zellen. Erfinde keine
 Felder und lass keine weg. Wo nichts zu sagen ist: leerer String bzw. leere Liste.
 
-## Stabile Kennungen (Fortschritt hängt daran)
+## Kennungen (Fortschritt hängt daran)
 
-Die Seite speichert Haken und Notizen unter Kennungen, die aus diesen Feldern entstehen. Weichen
-sie ab, verliert der Besitzer seinen Fortschritt.
+Die Seite speichert Haken unter Kennungen aus diesen Feldern **plus einer Prüfsumme über den
+Inhalt** des Punkts: Ändert sich der Inhalt, beginnt der Haken leer (gewollt). Ein unveränderter
+Punkt behält seinen Haken nur, wenn auch der Schlüssel gleich bleibt.
 
 - `ablaeufe[].nr` und `konzepte[].nr`: genau die Abschnittsnummer der Doku (`6.3a`, `6.6e1`,
   `8.27`), als String, ohne Zusatz.
 - `betrieb[].datei`: repo-relativer Pfad der Datei.
 - `risiken[].id`: die Kennung aus Kapitel 11 (`R19`).
-- `erstbetrieb`: die Position in der Liste. Bestehende Schritte nicht umsortieren, wenn sie sich
-  nicht geändert haben.
+- `erstbetrieb`: der Wortlaut des Schritts (die Position zählt nicht).
 
 ## Pfadformen (werden in Links eingesetzt)
 

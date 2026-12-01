@@ -589,20 +589,20 @@ const uhrzeit = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toL
 function kapitelIds(slug) {
   const k = D.kapitel[slug];
   const ids = ['g-' + slug];
-  (k.uebungen || []).forEach((_, i) => ids.push('u-' + slug + '-' + i));
-  if ((k.fragen || []).length) ids.push('f-' + slug);
+  (k.uebungen || []).forEach((u) => ids.push(u.hid));
+  if ((k.fragen || []).length) ids.push(k.fragenHid);
   return ids;
 }
 function technikIds(nr) {
   const A = D.arch, ids = [];
   if (nr === 11) {
-    (A.ablaeufe || []).forEach((a) => { if (a.prioritaet === 'muss' || (!S.kern && a.prioritaet === 'sollte')) ids.push('a-' + nrId(a.nr)); });
-    (A.konzepte || []).forEach((c) => { if (c.prioritaet === 'muss') ids.push('c-' + nrId(c.nr)); });
+    (A.ablaeufe || []).forEach((a) => { if (a.prioritaet === 'muss' || (!S.kern && a.prioritaet === 'sollte')) ids.push(a.hid); });
+    (A.konzepte || []).forEach((c) => { if (c.prioritaet === 'muss') ids.push(c.hid); });
   } else {
-    (A.erstbetrieb || []).forEach((_, i) => ids.push('b-' + i));
-    (A.betrieb || []).forEach((d) => { if (d.prioritaet === 'muss') ids.push('d-' + nrId(d.datei)); });
+    (A.erstbetrieb || []).forEach((_, i) => ids.push(A.erstbetriebHids[i]));
+    (A.betrieb || []).forEach((d) => { if (d.prioritaet === 'muss') ids.push(d.hid); });
     ids.push('rel');
-    (A.risiken || []).forEach((r) => { if (r.beta_relevanz === 'hoch' || (!S.kern && r.beta_relevanz === 'mittel')) ids.push('r-' + nrId(r.id)); });
+    (A.risiken || []).forEach((r) => { if (r.beta_relevanz === 'hoch' || (!S.kern && r.beta_relevanz === 'mittel')) ids.push(r.hid); });
   }
   return ids;
 }
@@ -677,7 +677,7 @@ function kapitelKarte(k, nr, spaeter) {
   const ein = (D.rueck[slug] || []).filter((s) => !(k.verbindungen || []).some((v) => v.zu === s));
   const uebungen = (k.uebungen || []).map((u, i) => `
     <div class="uebung">
-      <div class="uebung-kopf">${haken('u-' + slug + '-' + i, `<span class="uebung-titel">${fmt(u.titel)}</span>`)}${lageMarke(u.lage)}</div>
+      <div class="uebung-kopf">${haken(u.hid, `<span class="uebung-titel">${fmt(u.titel)}</span>`)}${lageMarke(u.lage)}</div>
       <ol class="schritte">${(u.schritte || []).map((s) => `<li>${fmt(s)}</li>`).join('')}</ol>
       ${u.beobachten ? `<p class="beobachten"><span class="auge">Achte auf</span>${fmt(u.beobachten)}</p>` : ''}
     </div>`).join('');
@@ -703,7 +703,7 @@ function kapitelKarte(k, nr, spaeter) {
             <h4>2 · Ausprobieren</h4>
             ${uebungen || '<p class="leise">Für dieses Kapitel gibt es keine Übung.</p>'}
           </div>
-          ${fragen ? `<div class="block"><h4>3 · Erklären können</h4><div>${fragen}</div>${haken('f-' + slug, 'Alle Fragen ohne Nachsehen beantwortet')}</div>` : ''}
+          ${fragen ? `<div class="block"><h4>3 · Erklären können</h4><div>${fragen}</div>${haken(k.fragenHid, 'Alle Fragen ohne Nachsehen beantwortet')}</div>` : ''}
           ${(D.funde[slug] || []).length ? `<div class="block"><h4>4 · Gegenprüfen</h4><p class="leise">Beim Auswerten des Kapitels aufgefallen. Stimmt das an der App? Alle Funde stehen unter <a href="#funde">Auffälligkeiten</a>.</p>${D.funde[slug].map((a) => haken(a.id, fmt(a.was), 'fund')).join('')}</div>` : ''}
         </div>
         <div class="kap-neben">
@@ -782,7 +782,7 @@ function systembild() {
 }
 
 function eintragAblauf(a) {
-  const id = 'a-' + nrId(a.nr);
+  const id = a.hid;
   const zaehlt = a.prioritaet === 'muss' || a.prioritaet === 'sollte';
   return `<details class="eintrag" id="ablauf-${nrId(a.nr)}" data-prio="${esc(a.prioritaet)}">
     <summary><div class="eintrag-kopf"><span class="zahl">${esc(a.nr)}</span><h3>${esc(a.titel)}</h3><span class="marke ${a.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[a.prioritaet] || a.prioritaet)}</span></div><p>${fmt(a.warum_wichtig)}</p></summary>
@@ -797,7 +797,7 @@ function eintragKonzept(c) {
     <summary><div class="eintrag-kopf"><span class="zahl">${esc(c.nr)}</span><h3>${esc(c.titel)}</h3><span class="marke ${c.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[c.prioritaet] || c.prioritaet)}</span></div></summary>
     <p>${fmt(c.in_kurz)}</p>
     ${(c.anwenderkapitel || []).length ? `<div class="chips">${c.anwenderkapitel.map(chipKapitel).join('')}</div>` : ''}
-    ${c.prioritaet === 'muss' ? haken('c-' + nrId(c.nr), 'Verstanden') : ''}
+    ${c.prioritaet === 'muss' ? haken(c.hid, 'Verstanden') : ''}
   </details>`;
 }
 const prioFilter = () => `<div class="segment" role="group" aria-label="Nach Gewicht filtern">${[['alle', 'Alle'], ['muss', 'Nur Muss'], ['sollte', 'Muss und Sollte']].map(([k, t]) => `<button type="button" class="knopf" data-filter-ablauf="${k}" aria-pressed="${S.filter.ablauf === k}">${t}</button>`).join('')}</div>`;
@@ -840,10 +840,10 @@ function ansichtBetrieb(e) {
   const A = D.arch, V = A.verteilung || {}, R = V.release || {};
   const formen = (V.formen || []).map((f) => `<tr><td>${esc(f.name)}</td><td>${fmt(f.wozu)}</td><td>${fmt(f.start)}</td></tr>`).join('');
   const orte = (V.speicherorte || []).map((o) => `<tr><td>${esc(o.was)}</td><td>${fmt(o.wo)}</td><td>${fmt(o.merke)}</td></tr>`).join('');
-  const doku = (A.betrieb || []).map((d) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${aussen(GH + d.datei, esc(d.titel))}</h3><span class="marke ${d.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[d.prioritaet] || d.prioritaet)}</span><code>${esc(d.datei)}</code></div><p>${fmt(d.wozu)}</p>${punkte(d.merke)}${d.prioritaet === 'muss' ? haken('d-' + nrId(d.datei), 'Gelesen') : ''}</div>`).join('');
+  const doku = (A.betrieb || []).map((d) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${aussen(GH + d.datei, esc(d.titel))}</h3><span class="marke ${d.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[d.prioritaet] || d.prioritaet)}</span><code>${esc(d.datei)}</code></div><p>${fmt(d.wozu)}</p>${punkte(d.merke)}${d.prioritaet === 'muss' ? haken(d.hid, 'Gelesen') : ''}</div>`).join('');
   const kanaele = (R.kanaele || []).map((k) => `<tr><td><code>${esc(k.kanal)}</code></td><td>${fmt(k.bedeutung)}</td><td>${fmt(k.was_entsteht)}</td></tr>`).join('');
   const relKlasse = { hoch: 'hoch', mittel: 'mittel', gering: '' };
-  const risiken = (A.risiken || []).map((r) => `<div class="eintrag"><div class="eintrag-kopf"><span class="zahl">${esc(r.id)}</span><h3>${fmt(r.titel)}</h3><span class="marke ${relKlasse[r.beta_relevanz] || ''}">Beta: ${esc(r.beta_relevanz)}</span>${r.status === 'teilweise' ? '<span class="marke">teilweise behoben</span>' : ''}</div><p>${fmt(r.in_kurz)}</p><p class="leise">${fmt(r.warum)}</p>${r.beta_relevanz !== 'gering' ? haken('r-' + nrId(r.id), 'Bewertet: trage ich bewusst oder wird vor der Beta behoben') : ''}</div>`).join('');
+  const risiken = (A.risiken || []).map((r) => `<div class="eintrag"><div class="eintrag-kopf"><span class="zahl">${esc(r.id)}</span><h3>${fmt(r.titel)}</h3><span class="marke ${relKlasse[r.beta_relevanz] || ''}">Beta: ${esc(r.beta_relevanz)}</span>${r.status === 'teilweise' ? '<span class="marke">teilweise behoben</span>' : ''}</div><p>${fmt(r.in_kurz)}</p><p class="leise">${fmt(r.warum)}</p>${r.beta_relevanz !== 'gering' ? haken(r.hid, 'Bewertet: trage ich bewusst oder wird vor der Beta behoben') : ''}</div>`).join('');
   return `
     ${kopf('Etappe 12 · Betrieb', e.titel, e.lernziel, e)}
     ${paneel('Was wo läuft', `<div class="paneel-inhalt">${absatz(V.ueberblick)}${absatz(V.prozesse_ports)}</div><div class="tabelle-rahmen"><table><thead><tr><th>Form</th><th>Für wen</th><th>Start</th></tr></thead><tbody>${formen}</tbody></table></div>`)}
@@ -852,7 +852,7 @@ function ansichtBetrieb(e) {
       ${paneel('TLS', `<div class="paneel-inhalt">${absatz(V.tls)}</div>`)}
       ${paneel('Konfiguration und Beobachtung', `<div class="paneel-inhalt">${absatz(V.konfiguration)}${absatz(V.beobachtbarkeit)}</div>`)}
     </div>
-    ${paneel('Vom ersten Start zur einsatzbereiten Instanz', `<div class="paneel-inhalt">${(A.erstbetrieb || []).map((s, i) => haken('b-' + i, `<span class="zahl">${i + 1}</span> ${fmt(s)}`)).join('')}</div>`, 'einmal selbst durchspielen')}
+    ${paneel('Vom ersten Start zur einsatzbereiten Instanz', `<div class="paneel-inhalt">${(A.erstbetrieb || []).map((s, i) => haken(A.erstbetriebHids[i], `<span class="zahl">${i + 1}</span> ${fmt(s)}`)).join('')}</div>`, 'einmal selbst durchspielen')}
     <h2>Betriebsdokumente</h2>
     <div class="paneel">${doku}</div>
     <h2>Von Alpha zu Beta</h2>
@@ -1068,6 +1068,18 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', bil
     D.doku_funde = D.doku_funde || [];
     D.auffaelligkeiten.forEach((a) => { a.id = 'x-' + kurzHash(a.slug + a.was); (D.funde[a.slug] = D.funde[a.slug] || []).push(a); });
     D.doku_funde.forEach((a) => { a.id = 'x-' + kurzHash(a.wo + a.was); });
+    // Haken hängen am Inhalt: Ändert ein neuer Lauf eine Übung, Frage oder einen Architekturpunkt, beginnt sein Haken leer (LLH-2318).
+    const hid = (praefix, schluessel, inhalt) => praefix + '-' + schluessel + '-' + kurzHash(JSON.stringify(inhalt));
+    for (const k of Object.values(D.kapitel)) {
+      (k.uebungen || []).forEach((u) => { u.hid = hid('u', k.slug, [u.titel, u.lage, u.schritte, u.beobachten]); });
+      k.fragenHid = hid('f', k.slug, k.fragen || []);
+    }
+    const A = D.arch || {};
+    (A.ablaeufe || []).forEach((a) => { a.hid = hid('a', nrId(a.nr), [a.titel, a.in_kurz, a.warum_wichtig]); });
+    (A.konzepte || []).forEach((c) => { c.hid = hid('c', nrId(c.nr), [c.titel, c.in_kurz]); });
+    (A.betrieb || []).forEach((d) => { d.hid = hid('d', nrId(d.datei), [d.titel, d.wozu, d.merke]); });
+    (A.risiken || []).forEach((r) => { r.hid = hid('r', nrId(r.id), [r.titel, r.in_kurz, r.beta_relevanz, r.status]); });
+    A.erstbetriebHids = (A.erstbetrieb || []).map((s) => hid('b', 'schritt', s));
   } catch (e) {
     $('#speicher-stand').textContent = 'Die Inhalte der Etappen konnten nicht geladen werden. Seite neu laden.';
     return;
