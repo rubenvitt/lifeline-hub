@@ -802,17 +802,25 @@ pub async fn save_meldeversuch(
 }
 
 /// Grund eines gescheiterten Neuauflösens (LLH-2181): nur der Text, Fehlversuche und nächste
-/// Meldung hat der Meldelauf schon gesetzt.
+/// Meldung hat der Meldelauf schon gesetzt. Nur, solange die Kopplung noch so steht wie beim Start
+/// des Jobs (`kopplung`: Adresse und Schlüssel) und seither keine Meldung durchkam
+/// (`fehlversuche > 0`); sonst überschriebe ein veralteter Job ein neues Einlösen (LLH-2235).
 pub async fn save_letzter_fehler(
     conn: &mut SqliteConnection,
-    kopplung_id: i64,
+    kopplung: &KopplungZeile,
     fehler: &str,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE instanz_kopplung SET letzter_fehler = ? WHERE id = ?")
-        .bind(fehler)
-        .bind(kopplung_id)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "UPDATE instanz_kopplung SET letzter_fehler = ? \
+         WHERE id = ? AND fehlversuche > 0 AND gegenueber_adresse IS ? \
+         AND gegenueber_schluessel = ?",
+    )
+    .bind(fehler)
+    .bind(kopplung.id)
+    .bind(kopplung.gegenueber_adresse.as_deref())
+    .bind(&kopplung.gegenueber_schluessel)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -1664,19 +1672,25 @@ pub async fn save_tls_zertifikat_gemeldet(
 }
 
 /// Meldende Seite einer Direktkopplung: neue Adresse der Gegenstelle, im LAN gefunden und signiert
-/// bestätigt (LLH-1497, design.md D6).
+/// bestätigt (LLH-1497, design.md D6). Nur, solange Adresse und Schlüssel noch die von `kopplung`
+/// sind, mit der das Neuauflösen begann (LLH-2235); `false`, wenn sich die Kopplung seither
+/// geändert hat (etwa durch ein neues Einlösen).
 pub async fn save_adresse(
     conn: &mut SqliteConnection,
-    kopplung_id: i64,
+    kopplung: &KopplungZeile,
     adresse: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
+) -> Result<bool, sqlx::Error> {
+    let geaendert = sqlx::query(
         "UPDATE instanz_kopplung SET gegenueber_adresse = ? \
-         WHERE id = ? AND richtung = 'meldet_sich'",
+         WHERE id = ? AND richtung = 'meldet_sich' AND gegenueber_adresse IS ? \
+         AND gegenueber_schluessel = ?",
     )
     .bind(adresse)
-    .bind(kopplung_id)
+    .bind(kopplung.id)
+    .bind(kopplung.gegenueber_adresse.as_deref())
+    .bind(&kopplung.gegenueber_schluessel)
     .execute(&mut *conn)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected();
+    Ok(geaendert > 0)
 }

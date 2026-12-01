@@ -260,8 +260,9 @@ pub async fn zulassung(State(cfg): State<Zulassung>, req: Request, next: Next) -
 const UEBERLASTET: &str = "Dienst vorübergehend ausgelastet — bitte erneut versuchen.";
 
 /// Eigene Meldung, weil die Ursache eine andere ist: diese eine Anfrage hat zu lange gebraucht.
-/// Ein Retry hilft hier meist nicht.
-const ZEIT_UEBERSCHRITTEN: &str = "Die Anfrage hat das Zeitbudget des Servers überschritten.";
+/// Ein Retry hilft hier meist nicht. Dieselbe Meldung trägt eine Leseanweisung, die die Lesefrist
+/// abbricht (LLH-2226), darum steht sie in [`crate::error`].
+use crate::error::ZEIT_UEBERSCHRITTEN;
 
 #[cfg(test)]
 mod tests {

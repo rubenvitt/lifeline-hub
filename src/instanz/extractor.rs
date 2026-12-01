@@ -12,15 +12,13 @@ use crate::app::AppState;
 use crate::auth::rate_limit;
 use crate::error::AppError;
 use crate::extract::PeerIp;
+use crate::log_drossel::SammelzeileJe;
 use axum::body::Bytes;
 use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::response::{IntoResponse, Response};
 use chrono::{TimeZone, Utc};
-use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::{LazyLock, Mutex};
-use std::time::Instant;
 
 /// Größter Body einer Anfrage zwischen Instanzen, soweit der Pfad keine eigene Grenze hat
 /// ([`body_max`]).
@@ -61,43 +59,108 @@ pub struct GekoppelteInstanz {
     pub identitaet: Identitaet,
 }
 
-/// Ablehnung nach gefundener Kopplung, die nicht als Fehlversuch zählt. Die Logzeile kommt
-/// höchstens einmal je [`rate_limit::MELDE_ABSTAND`] und Kennung, mit der Zahl der still
-/// abgewiesenen (LLH-2182): Wer ein mitgeschnittenes Token wiederholt, flutet sonst das Log. Die
-/// Tabelle hat höchstens so viele Einträge, wie es Kopplungen gibt.
-fn reject(grund: &str, kennung: &str) -> AppError {
-    static ZULETZT: LazyLock<Mutex<HashMap<String, (Option<Instant>, u64)>>> =
-        LazyLock::new(|| Mutex::new(HashMap::new()));
-    let jetzt = Instant::now();
-    let still = {
-        let mut tabelle = ZULETZT.lock().unwrap_or_else(|e| e.into_inner());
-        let eintrag = tabelle.entry(kennung.to_string()).or_insert((None, 0));
-        if eintrag.0.is_none_or(|zuletzt| {
-            jetzt.saturating_duration_since(zuletzt) >= rate_limit::MELDE_ABSTAND
-        }) {
-            let still = eintrag.1;
-            *eintrag = (Some(jetzt), 0);
-            Some(still)
-        } else {
-            eintrag.1 += 1;
-            None
+/// So viele Zeichen einer frei gewählten `kid` stehen höchstens im Log (LLH-2232).
+const KID_IM_LOG: usize = 8;
+
+/// Drossel der Zeile „Anfrage einer Instanz abgelehnt“ vor der Signatur, je Grund, bei gefundener
+/// Kopplung je Grund und Kopplung (LLH-2232, [`reject_gezaehlt`]). Der Schlüssel ist nie die
+/// `kid`: Die wählt der Absender frei, und die Tabelle wüchse mit jeder Anfrage. Die Gründe sind
+/// eine feste Menge („ohne Token“, „unbekannte Instanz“, die Texte von [`SignaturError`]).
+static ABGELEHNT_VOR_SIGNATUR: SammelzeileJe = SammelzeileJe::neu();
+
+/// Drossel derselben Zeile nach gefundener Kopplung, je Kennung der Kopplung (LLH-2182): Wer ein
+/// mitgeschnittenes Token wiederholt, flutet sonst das Log. Höchstens so viele Schlüssel, wie es
+/// Kopplungen gibt.
+static ABGELEHNT_KOPPLUNG: SammelzeileJe = SammelzeileJe::neu();
+
+/// Von wem eine abgelehnte Anfrage kommt, so weit es im Log stehen darf.
+#[derive(Clone, Copy)]
+enum Absender<'a> {
+    /// Kein lesbarer Kopf.
+    Keiner,
+    /// `kid` aus dem Kopf, zu der es keine Kopplung gibt: frei gewählt und bis 32 KiB lang, im Log
+    /// nur ihre ersten [`KID_IM_LOG`] Zeichen.
+    Unbekannt(&'a str),
+    /// Kennung einer gefundenen Kopplung, aus der eigenen Tabelle.
+    Kopplung(&'a str),
+}
+
+impl std::fmt::Display for Absender<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Absender::Keiner => f.write_str("ohne Kennung"),
+            Absender::Unbekannt(kid) => {
+                let anfang: String = kid.chars().take(KID_IM_LOG).collect();
+                let gekuerzt = if anfang.len() < kid.len() { "…" } else { "" };
+                write!(
+                    f,
+                    "unbekannte kid {anfang:?}{gekuerzt} ({} Bytes)",
+                    kid.len()
+                )
+            }
+            Absender::Kopplung(kennung) => write!(f, "Kopplung {kennung:?}"),
         }
-    };
-    if let Some(still) = still {
-        tracing::warn!(kennung, grund, still, "Anfrage einer Instanz abgelehnt");
     }
+}
+
+/// Schreibt die Zeile „Anfrage einer Instanz abgelehnt“, höchstens eine je
+/// [`crate::log_drossel::SAMMEL_ABSTAND`] und `schluessel`, mit der Zahl der Ablehnungen seither
+/// (LLH-2232). `true`, wenn sie geschrieben wurde.
+fn ablehnung_melden(
+    drossel: &SammelzeileJe,
+    schluessel: &str,
+    grund: &str,
+    absender: Absender<'_>,
+    peer_ip: Option<IpAddr>,
+) -> bool {
+    let Some(faellig) = drossel.zaehlen(schluessel) else {
+        return false;
+    };
+    tracing::warn!(
+        grund,
+        absender = %absender,
+        peer_ip = ?peer_ip,
+        anzahl = faellig.anzahl,
+        seit_s = faellig.seit_s,
+        "Anfrage einer Instanz abgelehnt (Sammelzeile, höchstens eine je Minute und Grund bzw. Kopplung)"
+    );
+    true
+}
+
+/// Ablehnung nach gefundener Kopplung, die nicht als Fehlversuch zählt; Logzeile gedrosselt je
+/// Kennung der Kopplung ([`ABGELEHNT_KOPPLUNG`]).
+fn reject(grund: &str, kennung: &str) -> AppError {
+    ablehnung_melden(
+        &ABGELEHNT_KOPPLUNG,
+        kennung,
+        grund,
+        Absender::Kopplung(kennung),
+        None,
+    );
     AppError::Unauthorized
 }
 
 /// Ablehnung, bevor eine gültige Signatur feststeht (LLH-2182, INST-05): zählt als Fehlversuch der
-/// Quelle ([`rate_limit::instanz`]). Die Logzeile drosselt damit die Sperre: etwa
-/// [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster und Quelle (gleichzeitige Anfragen kommen alle an der
-/// Sperrprüfung vorbei, wie bei der Anmeldung), danach eine je Minute.
-fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, kennung: Option<&str>) -> AppError {
+/// Quelle ([`rate_limit::instanz`]), die nach [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster gesperrt
+/// wird. Die Logzeile drosselt zusätzlich [`ABGELEHNT_VOR_SIGNATUR`] je Grund (LLH-2232): Wer viele
+/// Adressen hat, käme sonst mit einer Zeile je Anfrage durch. Ist die Kopplung schon gefunden
+/// (Signatur ungültig, fremdes Ziel), je Grund und Kopplung: Eine Flut mit der Kennung von A
+/// verdeckt sonst die falsche Signatur von B. Beides ist eine endliche Menge, nie die `kid`.
+fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, absender: Absender<'_>) -> AppError {
     if let Some(ip) = peer_ip {
         rate_limit::instanz::fehlversuch(ip);
     }
-    tracing::warn!(kennung = ?kennung, peer_ip = ?peer_ip, grund, "Anfrage einer Instanz abgelehnt");
+    let schluessel = match absender {
+        Absender::Kopplung(kennung) => format!("{grund} {kennung}"),
+        Absender::Keiner | Absender::Unbekannt(_) => grund.to_string(),
+    };
+    ablehnung_melden(
+        &ABGELEHNT_VOR_SIGNATUR,
+        &schluessel,
+        grund,
+        absender,
+        peer_ip,
+    );
     AppError::Unauthorized
 }
 
@@ -178,17 +241,25 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix(SCHEMA))
         .and_then(|v| v.strip_prefix(' '))
-        .ok_or_else(|| reject_gezaehlt(peer_ip, "ohne Token", None))?
+        .ok_or_else(|| reject_gezaehlt(peer_ip, "ohne Token", Absender::Keiner))?
         .to_string();
     let kopf = signatur::parse_kopf(&token, TYP_ANFRAGE)
-        .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), None))?;
+        .map_err(|e| reject_gezaehlt(peer_ip, &e.to_string(), Absender::Keiner))?;
     let kopplung = {
         let mut conn = state.pool.acquire().await.map_err(AppError::from)?;
         repo::find_kopplung(&mut conn, &kopf.kid).await?
     }
-    .ok_or_else(|| reject_gezaehlt(peer_ip, "unbekannte Instanz", Some(&kopf.kid)))?;
+    .ok_or_else(|| {
+        reject_gezaehlt(
+            peer_ip,
+            "unbekannte Instanz",
+            Absender::Unbekannt(&kopf.kid),
+        )
+    })?;
+    // Ab hier steht im Log die Kennung aus der eigenen Tabelle, nicht die aus dem Kopf.
+    let kennung = kopplung.gegenueber_kennung.as_str();
     let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
-        .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", &kopf.kid))?;
+        .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", kennung))?;
     let identitaet = identitaet::load_or_create(&state.pool)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
@@ -211,13 +282,13 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
     )
     .map_err(|e| {
         if is_vor_signatur(&e) {
-            reject_gezaehlt(peer_ip, &e.to_string(), Some(&kopf.kid))
+            reject_gezaehlt(peer_ip, &e.to_string(), Absender::Kopplung(kennung))
         } else {
-            reject(&e.to_string(), &kopf.kid)
+            reject(&e.to_string(), kennung)
         }
     })?;
     if kopplung.zustand() == Some(super::InstanzKopplungZustand::VomGegenueberWiderrufen) {
-        return Err(reject("Kopplung vom Gegenüber widerrufen", &kopf.kid).into());
+        return Err(reject("Kopplung vom Gegenüber widerrufen", kennung).into());
     }
     // Wiederholschutz vor dem Body: Ein mitgeschnittenes Token, erneut geschickt, belegt keinen
     // Speicher für seinen Body (LLH-2182). Die `jti` verbraucht auch eine Anfrage, die danach am
@@ -226,9 +297,9 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         .timestamp_opt(claims.exp + UHR_TOLERANZ_S, 0)
         .single()
         .map(crate::zeit::formatiere_utc)
-        .ok_or_else(|| reject("Ablauf unlesbar", &kopf.kid))?;
+        .ok_or_else(|| reject("Ablauf unlesbar", kennung))?;
     if !repo::remember_jti(&state.pool, &kopplung.gegenueber_kennung, &claims.jti, &bis).await? {
-        return Err(reject("Wiederholung", &kopf.kid).into());
+        return Err(reject("Wiederholung", kennung).into());
     }
     // Ab hier gilt die Signatur: Fehler gehen signiert an den Absender (INST-08).
     let signiert = |fehler: AppError| Ablehnung::Signiert {
@@ -245,7 +316,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
             )))
         }
     };
-    signatur::check_body(&claims, &body).map_err(|e| reject(&e.to_string(), &kopf.kid))?;
+    signatur::check_body(&claims, &body).map_err(|e| reject(&e.to_string(), kennung))?;
     if let Err(fehler) = check_protokoll(parts.uri.path(), claims.pv) {
         return Err(signiert(fehler));
     }
@@ -255,7 +326,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         && parts.uri.path() != super::melden::ZERTIFIKAT_PFAD
         && kopplung.zustand() != Some(super::InstanzKopplungZustand::Aktiv)
     {
-        return Err(reject("Kopplung nicht aktiv", &kopf.kid).into());
+        return Err(reject("Kopplung nicht aktiv", kennung).into());
     }
     Ok(GekoppelteInstanz {
         kopplung,
@@ -402,5 +473,153 @@ mod tests {
         assert_eq!(body_max(MELDEN_PFAD), MELDEN_MAX);
         assert_eq!(body_max(super::super::melden::ZERTIFIKAT_PFAD), BODY_MAX);
         assert_eq!(body_max("/api/instance/something"), BODY_MAX);
+    }
+
+    fn zeilen(log: &str) -> Vec<&str> {
+        log.lines()
+            .filter(|z| z.contains("Anfrage einer Instanz abgelehnt"))
+            .collect()
+    }
+
+    /// Akzeptanzkriterium LLH-2232: 1000 Ablehnungen „ohne Token“ mit wechselnder Adresse ergeben
+    /// eine Zeile; die Drossel zählt je Grund, die Adresse teilt die Zählung nicht. Dass der
+    /// Eingang über diese Drossel läuft, belegt `erfundene_kennungen_fuellen_das_log_nicht`.
+    /// Mutationsprobe: ohne Drossel 1000 Zeilen.
+    #[test]
+    fn tausend_anfragen_ohne_token_sind_eine_zeile() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = SammelzeileJe::neu();
+        for i in 0..1000u32 {
+            let ip = IpAddr::from(std::net::Ipv6Addr::from(0x2001_0db8_u128 << 96 | i as u128));
+            ablehnung_melden(
+                &drossel,
+                "ohne Token",
+                "ohne Token",
+                Absender::Keiner,
+                Some(ip),
+            );
+        }
+
+        let log = puffer.text();
+        assert_eq!(zeilen(&log).len(), 1, "{log}");
+    }
+
+    /// Mutationsprobe: mit einer Zählung für alle Gründe schwiege „Signatur ungültig“.
+    #[test]
+    fn ein_lauter_grund_verdeckt_keinen_leisen() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = SammelzeileJe::neu();
+        for _ in 0..100 {
+            ablehnung_melden(&drossel, "ohne Token", "ohne Token", Absender::Keiner, None);
+        }
+        let signatur = SignaturError::Signatur.to_string();
+        ablehnung_melden(
+            &drossel,
+            &signatur,
+            &signatur,
+            Absender::Kopplung("hub-1"),
+            None,
+        );
+
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 2, "{log}");
+        assert!(zeilen[1].contains("Signatur ungültig") && zeilen[1].contains("hub-1"));
+    }
+
+    /// Akzeptanzkriterium LLH-2232: Die frei gewählte `kid` einer unbekannten Instanz steht nur
+    /// mit ihren ersten Zeichen im Log, auch bei 32 KiB. Mutationsprobe: die ganze `kid` loggen.
+    #[test]
+    fn unbekannte_kid_steht_nur_gekuerzt_im_log() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let kid = format!("abcdefgh{}", "X".repeat(32 * 1024));
+        ablehnung_melden(
+            &SammelzeileJe::neu(),
+            "unbekannte Instanz",
+            "unbekannte Instanz",
+            Absender::Unbekannt(&kid),
+            None,
+        );
+
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 1, "{log}");
+        assert!(zeilen[0].contains("abcdefgh"), "{log}");
+        assert!(!zeilen[0].contains("abcdefghX"), "{log}");
+        assert!(zeilen[0].len() < 1024, "{log}");
+    }
+
+    /// Ein Steuerzeichen in der `kid` bricht die Zeile nicht um (Debug-Schreibweise).
+    #[test]
+    fn kid_mit_zeilenumbruch_faelscht_keine_zeile() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        ablehnung_melden(
+            &SammelzeileJe::neu(),
+            "unbekannte Instanz",
+            "unbekannte Instanz",
+            Absender::Unbekannt("a\nINFO x"),
+            None,
+        );
+        let log = puffer.text();
+        assert_eq!(log.lines().count(), 1, "{log}");
+    }
+
+    /// Der Instanz-Eingang drosselt je Grund, nie je `kid`: 1000 erfundene Kennungen mit
+    /// demselben Grund ergeben eine Zeile. Mutationsprobe: `kid` als Schlüssel.
+    #[test]
+    fn erfundene_kennungen_fuellen_das_log_nicht() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        // Eigener Grund, damit kein anderer Test dieselbe Zählung der statischen Drossel trifft.
+        let grund = "Testgrund LLH-2232";
+        for i in 0..1000 {
+            let kid = format!("erfunden-{i}");
+            let _ = reject_gezaehlt(None, grund, Absender::Unbekannt(&kid));
+        }
+        let log = puffer.text();
+        assert_eq!(zeilen(&log).len(), 1, "{log}");
+    }
+
+    /// Vor der Signatur, aber mit gefundener Kopplung (Signatur ungültig, fremdes Ziel), zählt
+    /// jede Kopplung für sich: Wer mit der Kennung von A flutet, verdeckt nicht die falsche
+    /// Signatur von B nach einem Schlüsselwechsel. Mutationsprobe: Schlüssel nur der Grund.
+    #[test]
+    fn eine_geflutete_kopplung_verdeckt_keine_andere() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let grund = SignaturError::Signatur.to_string();
+        for _ in 0..100 {
+            let _ = reject_gezaehlt(None, &grund, Absender::Kopplung("test-llh-2232-a"));
+        }
+        let _ = reject_gezaehlt(None, &grund, Absender::Kopplung("test-llh-2232-b"));
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 2, "{log}");
+        assert!(zeilen[1].contains("test-llh-2232-b"), "{log}");
+    }
+
+    /// „…“ steht nur, wenn wirklich gekürzt wurde.
+    #[test]
+    fn kurze_kid_steht_ohne_auslassungszeichen() {
+        assert_eq!(
+            Absender::Unbekannt("abc").to_string(),
+            r#"unbekannte kid "abc" (3 Bytes)"#
+        );
+        assert_eq!(
+            Absender::Unbekannt("abcdefghi").to_string(),
+            r#"unbekannte kid "abcdefgh"… (9 Bytes)"#
+        );
+    }
+
+    /// Nach gefundener Kopplung je Kennung: eine laute Kopplung verdeckt keine leise.
+    #[test]
+    fn ablehnungen_nach_der_kopplung_je_kennung() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        for _ in 0..100 {
+            let _ = reject("Wiederholung", "test-llh-2232-laut");
+        }
+        let _ = reject("Wiederholung", "test-llh-2232-leise");
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 2, "{log}");
+        assert!(zeilen[1].contains("test-llh-2232-leise"), "{log}");
     }
 }
