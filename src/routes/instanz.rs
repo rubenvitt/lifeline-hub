@@ -147,14 +147,22 @@ pub struct KopplungscodeAntwort {
     pub fingerabdruck: String,
     /// Art der Kopplung, die der Code stiftet (LLH-1497).
     pub art: InstanzKopplungArt,
+    /// Normalisierte Adresse, an die ein Standardcode gebunden ist (LLH-2233); fehlt bei „vor
+    /// Ort“.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adresse: Option<String>,
 }
 
-/// Body von `POST /api/admin/instance/codes`; ohne Body eine Standardkopplung.
+/// Body von `POST /api/admin/instance/codes`; ohne `art` eine Standardkopplung.
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct CodeAusstellenBody {
     /// `vor_ort` für eine Direktkopplung zweier Instanzen im selben Netz (LLH-1497).
     #[serde(default)]
     pub art: Option<String>,
+    /// Adresse, unter der die andere Instanz diese erreicht und den Code einlöst; Pflicht für
+    /// einen Standardcode, bei „vor Ort“ ohne Wirkung (LLH-2233).
+    #[serde(default)]
+    pub adresse: Option<String>,
 }
 
 /// POST /api/admin/instance/codes — stellt einen Kopplungscode für die Org des Admins aus. Nur mit
@@ -204,6 +212,7 @@ pub async fn code_ausstellen(
         // nicht erst an der anderen Instanz.
         unterschrift::grundstock(&mut conn, admin.org_id, weiter_fuer(art, 0)).await?;
     }
+    let adresse = gebundene_adresse(art, body.adresse.as_deref())?;
     let i = identitaet::load_or_create(&state.pool)
         .await
         .map_err(identitaet_error)?;
@@ -218,6 +227,7 @@ pub async fn code_ausstellen(
         admin.id,
         &laeuft_ab_at,
         art,
+        adresse.as_deref(),
     )
     .await?;
     admin_audit::schreibe(
@@ -241,8 +251,27 @@ pub async fn code_ausstellen(
             laeuft_ab_at,
             fingerabdruck: i.fingerabdruck(),
             art,
+            adresse,
         }),
     ))
+}
+
+/// Die Adresse, an die ein Code gebunden wird (LLH-2233): bei einem Standardcode Pflicht und
+/// normalisiert wie die Eingabe der einlösenden Seite, damit beide Zeichen für Zeichen
+/// vergleichen; bei „vor Ort“ keine, dort trägt das gepinnte Zertifikat (ADR-0029).
+fn gebundene_adresse(
+    art: InstanzKopplungArt,
+    eingabe: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    match art {
+        InstanzKopplungArt::VorOrt => Ok(None),
+        InstanzKopplungArt::Standard => match eingabe.map(str::trim) {
+            None | Some("") => Err(AppError::Validation(
+                "Bitte die Adresse angeben, unter der die andere Instanz diese erreicht.".into(),
+            )),
+            Some(a) => melden::normalize_adresse(a).map(Some),
+        },
+    }
 }
 
 // ── Einlösen ─────────────────────────────────────────────────────────────────────────────────
@@ -271,6 +300,11 @@ pub struct KoppelnAnfrage {
     /// D3). Ein Code einer anderen Art wird dann nicht verbraucht.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nur_vor_ort: bool,
+    /// Adresse, über die die einlösende Seite einlöst (LLH-2233). Nur ein Hinweis, nicht im
+    /// Transkript: die ausstellende Seite weist damit einen ehrlichen Fehler ab, bevor der Code
+    /// verbraucht ist; die Sicherheit trägt die signierte `KoppelnAntwort::adresse`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adresse: Option<String>,
 }
 
 /// Antwort auf `POST /api/instance/pair`, zusätzlich signiert (Kopf [`ANTWORT_KOPF`]).
@@ -292,6 +326,11 @@ pub struct KoppelnAntwort {
     /// Signatur dieser Antwort beglaubigt (design.md D3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls_zertifikat: Option<String>,
+    /// Standardkopplung: die Adresse, an die der Code gebunden ist, durch die Signatur dieser
+    /// Antwort beglaubigt (LLH-2233). Die einlösende Seite koppelt nur, wenn sie genau diese
+    /// benutzt hat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adresse: Option<String>,
 }
 
 impl KoppelnAntwort {
@@ -458,9 +497,15 @@ async fn check_koppeln(
         .await?;
         let (lieferung, _) =
             unterschrift::grundstock(conn, code.org_id, weiter_fuer(code.art, ko)).await?;
-        Ok(Ok((code.org_id, lieferung, code.k_aussteller, code.art)))
+        Ok(Ok((
+            code.org_id,
+            lieferung,
+            code.k_aussteller,
+            code.art,
+            code.adresse,
+        )))
     })?;
-    let (org_id, unterschrift, k_aussteller, art) = match ergebnis {
+    let (org_id, unterschrift, k_aussteller, art, adresse) = match ergebnis {
         Ok(wert) => wert,
         Err(klar) => return Ok(Err(klar)),
     };
@@ -487,6 +532,10 @@ async fn check_koppeln(
             tls_zertifikat: match art {
                 InstanzKopplungArt::VorOrt => tls_eigen,
                 InstanzKopplungArt::Standard => None,
+            },
+            adresse: match art {
+                InstanzKopplungArt::Standard => adresse,
+                InstanzKopplungArt::VorOrt => None,
             },
         },
     )))
@@ -529,6 +578,18 @@ async fn check_art(
             if let Some(voll) = repo::check_org_platz(conn, alt.id).await? {
                 return Ok(Some(voll));
             }
+        }
+    }
+    // Vor `nur_vor_ort` (LLH-2233): Wer eine Adresse eintippt, für die das Zertifikat nicht gilt,
+    // kommt im zweiten Versuch mit `nur_vor_ort` an und soll die richtige Adresse lesen.
+    if let (Some(gebunden), Some(hinweis)) = (&code.adresse, &a.adresse) {
+        if melden::normalize_adresse(hinweis).ok().as_deref() != Some(gebunden.as_str()) {
+            return Ok(Some(AppError::UnprocessableEntity(format!(
+                "Dieser Code gilt für die Adresse {gebunden}, eingelöst wurde über {hinweis}. \
+                 Bitte über die Adresse aus dem Code-Dialog einlösen; ist die ausstellende \
+                 Instanz dort nicht erreichbar, einen neuen Code für die Adresse ausstellen \
+                 lassen, über die sie erreichbar ist."
+            ))));
         }
     }
     if a.nur_vor_ort && code.art != InstanzKopplungArt::VorOrt {
@@ -734,6 +795,26 @@ async fn send_einloesen(
     }
 }
 
+/// Warum die signierte Adresse einer Einlöse-Antwort nicht trägt (LLH-2233).
+#[derive(Debug, PartialEq, Eq)]
+enum AdresseError {
+    /// Die Antwort nennt keine: ältere Gegenstelle.
+    Fehlt,
+    /// Die Antwort nennt eine andere als die benutzte.
+    Abweichend(String),
+}
+
+/// Prüft die signierte Adresse einer Standardkopplung gegen die benutzte (normalisiert,
+/// [`melden::normalize_adresse`]); auch die genannte wird normalisiert, damit eine andere
+/// Schreibweise derselben Adresse trägt.
+fn check_adresse_antwort(genannt: Option<&str>, benutzt: &str) -> Result<(), AdresseError> {
+    let genannt = genannt.ok_or(AdresseError::Fehlt)?;
+    match melden::normalize_adresse(genannt) {
+        Ok(n) if n == benutzt => Ok(()),
+        _ => Err(AdresseError::Abweichend(genannt.to_string())),
+    }
+}
+
 enum EinloesenFehler {
     /// Das Betriebssystem vertraut dem Zertifikat nicht.
     Zertifikat(String),
@@ -782,6 +863,7 @@ async fn send_einloesen_mit(
         org: eigene_org.clone(),
         pruefwert: kcode::pruefwert(&ableitung.k_einloeser, &transkript_e),
         nur_vor_ort,
+        adresse: Some(adresse.to_string()),
     };
     let resp = client
         .post(format!("{adresse}/api/instance/pair"))
@@ -822,6 +904,8 @@ async fn send_einloesen_mit(
             .into())
         }
         409 => return Err(AppError::Conflict(meldung()).into()),
+        // Eine klare Abweisung der Gegenstelle mit Text, etwa eine andere Adresse (LLH-2233).
+        422 => return Err(AppError::UnprocessableEntity(meldung()).into()),
         426 => return Err(AppError::UpgradeRequired(meldung()).into()),
         429 => {
             return Err(AppError::TooManyRequests(
@@ -879,7 +963,32 @@ async fn send_einloesen_mit(
                 _ => return Err(nicht_vertrauenswuerdig("Zertifikat passt nicht")),
             }
         }
-        Some(InstanzKopplungArt::Standard) if !nur_vor_ort => None,
+        Some(InstanzKopplungArt::Standard) if !nur_vor_ort => {
+            match check_adresse_antwort(a.adresse.as_deref(), adresse) {
+                Ok(()) => None,
+                Err(AdresseError::Abweichend(genannt)) => {
+                    tracing::warn!(
+                        adresse,
+                        genannt = %genannt,
+                        "Gegenstelle nennt beim Einlösen eine andere Adresse"
+                    );
+                    return Err(EinloesenFehler::App(AppError::BadGateway(format!(
+                        "Die andere Instanz nennt sich erreichbar unter {genannt}, eingelöst \
+                         wurde über {adresse}. Steht zwischen den Instanzen etwas, das die \
+                         Verbindung umleitet? Der Code ist verbraucht: einen neuen ausstellen \
+                         und über {genannt} einlösen."
+                    ))));
+                }
+                Err(AdresseError::Fehlt) => {
+                    return Err(EinloesenFehler::App(AppError::UnprocessableEntity(
+                        "Die andere Instanz bestätigt ihre Adresse nicht; vermutlich hat sie \
+                         einen älteren Softwarestand. Der Code ist verbraucht: die andere \
+                         Instanz aktualisieren und einen neuen Code ausstellen."
+                            .into(),
+                    )))
+                }
+            }
+        }
         // Eine ausstellende Instanz mit Protokoll 2 kennt `nur_vor_ort` nicht und verbraucht
         // den Code trotzdem (Review LLH-1497): klar sagen, dass er neu ausgestellt werden muss.
         Some(InstanzKopplungArt::Standard) => {
@@ -1906,5 +2015,33 @@ fn weiter_fuer(art: InstanzKopplungArt, ko: i64) -> unterschrift::Weiter {
     match art {
         InstanzKopplungArt::VorOrt => unterschrift::Weiter::AusserZuordnung(ko),
         InstanzKopplungArt::Standard => unterschrift::Weiter::NurLokal,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// LLH-2233: Die einlösende Seite koppelt nur, wenn die signierte Antwort genau die benutzte
+    /// Adresse nennt, in jeder Schreibweise derselben Adresse.
+    #[test]
+    fn adresse_der_antwort() {
+        let benutzt = "https://hub.example.org";
+        assert_eq!(
+            check_adresse_antwort(Some("https://hub.example.org"), benutzt),
+            Ok(())
+        );
+        assert_eq!(
+            check_adresse_antwort(Some("https://HUB.example.org:443/"), benutzt),
+            Ok(())
+        );
+        assert_eq!(
+            check_adresse_antwort(Some("https://mitte.example"), benutzt),
+            Err(AdresseError::Abweichend("https://mitte.example".into()))
+        );
+        assert_eq!(
+            check_adresse_antwort(None, benutzt),
+            Err(AdresseError::Fehlt)
+        );
     }
 }

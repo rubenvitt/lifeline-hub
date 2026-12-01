@@ -89,12 +89,12 @@ async fn gekoppelt() -> (Instanz, Instanz) {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
