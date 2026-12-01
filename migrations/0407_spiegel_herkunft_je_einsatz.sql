@@ -6,7 +6,9 @@
 -- `INSERT OR REPLACE`. Die Löschung der alten Zeile ging danach ohne `gegen` hinaus
 -- (`instanz::spiegel::fuehrung::gegen_hinaus`), und das Gegenüber behielt seine Zeile still.
 -- Eine Zeile gehört genau einem Einsatz; je Einsatz eindeutig verliert also nichts. Eine Herkunft,
--- die so in einem anderen Einsatz stehen bleibt, trifft dort keine Zeile (LLH-2029).
+-- die so in A stehen bleibt, während die ID in B lebt, trifft die Zeile in B nicht: Ändern und
+-- Löschen gelten nur im Einsatz der Zeile (LLH-2029), ein Verweis bildet nur auf eine Zeile des
+-- Einsatzes ab (`instanz::spiegel::abbildung::liegt_im_einsatz`).
 --
 -- Reihenfolge: Die Insert-Log-Trigger der Tabellen mit Ersatzschlüssel `id` nennen
 -- `spiegel_herkunft`; sie fallen vor dem Umbau, damit das Umbenennen keinen Trigger auf eine

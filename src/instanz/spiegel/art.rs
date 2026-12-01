@@ -1031,6 +1031,88 @@ mod tests {
         assert_eq!(merker, 0, "in B und C stand die ID nie im Log");
     }
 
+    /// LLH-2228 (Review vor dem PR): Ordnet `uebernimm_gegen` in A eine Zeile unter einer ID zu, die
+    /// in X schon eine Herkunft trägt (die gelöschte Zeile von X, ID in A neu vergeben), bleibt die
+    /// Herkunft in X stehen; mit ihr trägt die Löschung in X den Schlüssel des Gegenübers.
+    #[tokio::test]
+    async fn uebernimm_gegen_raeumt_nur_im_eigenen_einsatz() {
+        let pool = crate::db::test_pool().await;
+        let (x, _, _) = einsatz_mit_uhs(&pool).await;
+        let (a, uhs_a, _) = einsatz_mit_uhs(&pool).await;
+        sqlx::query(
+            "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (?, 'uhs', 'f1', ?)",
+        )
+        .bind(x)
+        .bind(uhs_a.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let schema = crate::instanz::spiegel::schema::schema().await.unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        let zugeordnet = crate::instanz::spiegel::fuehrung::uebernimm_gegen(
+            &mut conn,
+            a,
+            schema.tabelle("uhs").unwrap(),
+            "f2",
+            &uhs_a.to_string(),
+        )
+        .await
+        .unwrap();
+        assert!(zugeordnet);
+        let herkunft: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT einsatz_id, fremder_schluessel FROM spiegel_herkunft WHERE art = 'uhs' \
+             AND lokaler_schluessel = ? ORDER BY einsatz_id",
+        )
+        .bind(uhs_a.to_string())
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(herkunft, [(x, "f1".to_string()), (a, "f2".to_string())]);
+    }
+
+    /// LLH-2228 (Review vor dem PR): Eine Herkunft, die in A stehen bleibt, während die lokale ID
+    /// in B neu vergeben ist, bildet einen Verweis in A nicht auf die Zeile in B ab.
+    #[tokio::test]
+    async fn herkunft_auf_eine_zeile_eines_anderen_einsatzes_bildet_nicht_ab() {
+        use crate::instanz::spiegel::abbildung::einsatz_lokal_hier;
+        let pool = crate::db::test_pool().await;
+        let (a, uhs_a, _) = einsatz_mit_uhs(&pool).await;
+        let (_, uhs_b, _) = einsatz_mit_uhs(&pool).await;
+        for (fremd, lokal) in [("f-a", uhs_a), ("f-b", uhs_b)] {
+            sqlx::query(
+                "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, \
+                 lokaler_schluessel) VALUES (?, 'uhs', ?, ?)",
+            )
+            .bind(a)
+            .bind(fremd)
+            .bind(lokal.to_string())
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let mut conn = pool.acquire().await.unwrap();
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "uhs", "f-a")
+                .await
+                .unwrap(),
+            Some(uhs_a.to_string())
+        );
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "uhs", "f-b")
+                .await
+                .unwrap(),
+            None,
+            "die Zeile liegt in B"
+        );
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "einsatz", "x")
+                .await
+                .unwrap(),
+            None
+        );
+    }
+
     #[tokio::test]
     async fn ein_spiegel_ist_nur_unter_dem_merker_schreibbar() {
         let pool = crate::db::test_pool().await;
