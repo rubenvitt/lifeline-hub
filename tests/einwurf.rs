@@ -32,6 +32,7 @@ const OHNE_TLS: RouterOptionen = RouterOptionen {
     einwurf_allow_http: true,
     upload_durchsatz: None,
     hsts: false,
+    csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
 };
 
 async fn setup() -> (axum::Router, sqlx::SqlitePool, String) {

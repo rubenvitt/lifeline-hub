@@ -568,7 +568,9 @@ pub struct Config {
     /// eingebetteten aus; eine fehlende Datei bleibt die eingebettete. So lässt sich die
     /// LGPL-Bibliothek ersetzen, ohne das Binary neu zu bauen (`frontend/src/heic/LIESMICH.md`).
     /// Ohne Angabe gilt die eingebettete Fassung. Ein Pfad, der kein Verzeichnis ist, bricht
-    /// den Start ab.
+    /// den Start ab. Unter der scharfen App-CSP (ADR-0127) muss ein Austausch-Decoder ohne
+    /// dynamische Codeerzeugung gebaut sein (Emscripten `-sDYNAMIC_EXECUTION=0`), sonst bricht die
+    /// HEIC-Vorschau; Ausweg ist `--csp-nur-bericht`.
     #[arg(long, env = "LIFELINE_HEIC_DECODER_VERZEICHNIS")]
     pub heic_decoder_verzeichnis: Option<std::path::PathBuf>,
 
@@ -578,13 +580,21 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
-    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0117). **Default aus**, wirkt nur unter
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0127). **Default aus**, wirkt nur unter
     /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
     /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
     /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
     /// der Proxy den Kopf. Die Env nimmt nur `true`/`false`.
     #[arg(long, env = "LIFELINE_HSTS", default_value_t = false)]
     pub hsts: bool,
+
+    /// Notausgang der App-CSP (LLH-2234, ADR-0127): die volle Policy nur als
+    /// `Content-Security-Policy-Report-Only` senden, scharf bleibt nur der Rahmenschutz. **Default
+    /// aus.** Nur setzen, wenn eine Hülle oder ein Browser unter der scharfen Policy bricht; die
+    /// Verstöße stehen im Log (`target=csp`). Installierte Service Worker holen die Seite danach
+    /// über den Hinweis „Aktualisierung verfügbar“ neu. Die Env nimmt nur `true`/`false`.
+    #[arg(long, env = "LIFELINE_CSP_NUR_BERICHT", default_value_t = false)]
+    pub csp_nur_bericht: bool,
 
     /// Sitzungs- und Anmelde-Cookies immer `Secure` markieren, obwohl die App selbst kein TLS
     /// bedient (LFH-603). Hinter einem TLS-Proxy, der `X-Forwarded-Proto: https` setzt (Traefik
@@ -1104,6 +1114,15 @@ impl Config {
     /// Ob Antworten `Strict-Transport-Security` tragen (LLH-2191): nur mit `--hsts` unter `--tls`.
     pub fn hsts_aktiv(&self) -> bool {
         self.tls && self.hsts
+    }
+
+    /// Wie das eingebettete Frontend die App-CSP trägt (`--csp-nur-bericht`, LLH-2234).
+    pub fn csp_mode(&self) -> crate::schutzkoepfe::CspMode {
+        if self.csp_nur_bericht {
+            crate::schutzkoepfe::CspMode::ReportOnly
+        } else {
+            crate::schutzkoepfe::CspMode::Enforce
+        }
     }
 }
 
@@ -1770,7 +1789,25 @@ mod tests {
         );
     }
 
-    /// HSTS nur auf Wunsch (LLH-2191, ADR-0117): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    /// Die App-CSP gilt scharf; `--csp-nur-bericht` ist der Notausgang (LLH-2234, ADR-0127).
+    #[test]
+    fn csp_nur_bericht_vorgabe_aus() {
+        use crate::schutzkoepfe::CspMode;
+        assert_eq!(
+            parse_hermetisch(["lifeline-hub"]).csp_mode(),
+            CspMode::Enforce
+        );
+        assert_eq!(
+            parse_hermetisch(["lifeline-hub", "--csp-nur-bericht"]).csp_mode(),
+            CspMode::ReportOnly
+        );
+        assert_eq!(
+            parse_mit_env("LIFELINE_CSP_NUR_BERICHT", "true", &["lifeline-hub"]).csp_mode(),
+            CspMode::ReportOnly
+        );
+    }
+
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0127): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
     #[test]
     fn hsts_aktiv_nur_mit_tls() {
         assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());

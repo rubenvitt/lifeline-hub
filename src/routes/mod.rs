@@ -20,6 +20,7 @@ pub mod betreuung;
 pub mod betreuung_registrierung;
 pub mod chat;
 pub mod client_fehler;
+pub mod csp_reports;
 pub mod demo_daten;
 #[cfg(feature = "dev-seeds")]
 pub mod dev;

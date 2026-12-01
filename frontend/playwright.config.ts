@@ -83,6 +83,11 @@ const KARTEN_DRUCK_SPECS = /\/(lagekarte-druck)\.spec\.ts$/;
  */
 const OHNE_WEBGL_SPECS =
   /\/(lagekarte-ohne-grafik|kartenausschnitt-ohne-grafik|geraet-lagemonitor-ohne-grafik)\.spec\.ts$/;
+/*
+ * Der CSP-Prüflauf gegen den Prod-Bundle (LLH-2234, Spec D4) fährt in allen drei Browsern: jede
+ * Engine setzt die Policy selbst durch. Seine Kartenschritte überspringt er in Firefox (kein WebGL2).
+ */
+const CSP_SPECS = /\/(csp-prod-bundle)\.spec\.ts$/;
 
 /*
  * ANTEILE NACH LAUFZEIT (LFH-1117): `PW_SHARD=k/n` wählt die Spec-Dateien des Anteils k, verteilt
@@ -101,8 +106,8 @@ if (anteil && !vorbelegt && process.argv.some((a) => a.startsWith('--shard'))) {
 }
 const projektMuster: Record<string, RegExp | undefined> = {
   chromium: undefined,
-  firefox: new RegExp(`${DRUCK_SPECS.source}|${OHNE_WEBGL_SPECS.source}`),
-  webkit: new RegExp(`${DRUCK_SPECS.source}|${KARTEN_DRUCK_SPECS.source}`),
+  firefox: new RegExp(`${DRUCK_SPECS.source}|${OHNE_WEBGL_SPECS.source}|${CSP_SPECS.source}`),
+  webkit: new RegExp(`${DRUCK_SPECS.source}|${KARTEN_DRUCK_SPECS.source}|${CSP_SPECS.source}`),
 };
 const anteilDateien: Record<string, string[]> | undefined = anteil
   ? (() => {

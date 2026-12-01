@@ -667,6 +667,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     lifeline_hub::extract::init_cdn_proxys(cdn.to_vec());
 
+    // Notausgang der App-CSP (LLH-2234): sichtbar im Log, damit er kein Dauerzustand wird.
+    if config.csp_nur_bericht {
+        tracing::warn!(
+            "--csp-nur-bericht (LIFELINE_CSP_NUR_BERICHT): die App-CSP gilt nur als Bericht. \
+             Notausgang, kein Dauerzustand; Verstöße stehen im Log unter target=csp."
+        );
+    }
     // HSTS (LLH-2191) wirkt nur unter `--tls`; ohne steht der Schalter wirkungslos herum.
     if config.hsts && !config.tls {
         tracing::warn!(
@@ -775,6 +782,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             einwurf_allow_http: config.einwurf_allow_http,
             upload_durchsatz: None,
             hsts: config.hsts_aktiv(),
+            csp_mode: config.csp_mode(),
         },
     );
     lifeline_hub::instanz::spiegel::takt::start(spiegel_pool, app.clone());

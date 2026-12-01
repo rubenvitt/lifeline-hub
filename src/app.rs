@@ -90,6 +90,9 @@ pub struct RouterOptionen {
     /// `Strict-Transport-Security` an jeder Antwort (`--hsts` unter `--tls`,
     /// `Config::hsts_aktiv`, LLH-2191).
     pub hsts: bool,
+    /// App-CSP des eingebetteten Frontends scharf oder nur als Bericht (`--csp-nur-bericht`,
+    /// `Config::csp_mode`, LLH-2234).
+    pub csp_mode: crate::schutzkoepfe::CspMode,
 }
 
 /// Baut den Axum-Router mit allen Routen und dem geteilten Zustand, mit Vorgabe-Optionen (ohne
@@ -143,6 +146,10 @@ const GEOMETRIE_BODY_MAX: usize = 256 * 1024 + 64 * 1024;
 /// `JSON_BODY_MAX`, weil jede Sitzung den Bericht je Anfrage schicken kann.
 pub const CLIENT_FEHLER_BODY_MAX: usize = 8 * 1024;
 
+/// Verstoßberichte der App-CSP (LLH-2234, `routes::csp_reports`): ein Bericht ist selten über
+/// 2 KiB, eine `reports+json`-Liste bündelt wenige. Eng, weil die Route ohne Anmeldung offen ist.
+pub const CSP_REPORTS_BODY_MAX: usize = 16 * 1024;
+
 /// Wie [`build_router`], mit ausdrücklichen [`RouterOptionen`].
 pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
     let hsts_wert = opt
@@ -185,6 +192,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route("/api/shell", get(routes::shell::load_shell))
         .route("/api/backup", get(routes::backup::download))
         .route("/api/system/storage", get(routes::system::datentraeger))
+        .route(
+            crate::schutzkoepfe::CSP_REPORTS_PFAD,
+            post(routes::csp_reports::receive).layer(DefaultBodyLimit::max(CSP_REPORTS_BODY_MAX)),
+        )
         .route(
             "/api/client-errors",
             post(routes::client_fehler::melde).layer(DefaultBodyLimit::max(CLIENT_FEHLER_BODY_MAX)),
@@ -3145,13 +3156,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         );
 
     let heic_decoder = opt.heic_decoder_verzeichnis.clone().map(Arc::new);
+    let csp_mode = opt.csp_mode;
     let router_platz = crate::instanz::spiegel::antrag::RouterPlatz::default();
     let router = router
         // Öffentliche API v1 (LLH-1653): Routen nur über `public_api::router()`, jede mit ihrem
         // Eintrag im Dokument; Body-Grenze und Fehlercode an den Routen bringt `mount` mit.
         .merge(crate::public_api::mount(crate::public_api::router()))
         .fallback(move |uri: axum::http::Uri, kopf: axum::http::HeaderMap| {
-            crate::static_files::serve(uri, kopf, heic_decoder.clone())
+            crate::static_files::serve(uri, kopf, heic_decoder.clone(), csp_mode)
         })
         // Axums Default-405 hat einen leeren Body und bräche den `{error}`-Vertrag. Der Fallback
         // greift
@@ -3254,7 +3266,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 axum::http::HeaderValue::from_static("nosniff"),
             ),
         )
-        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0117), ebenso ganz
+        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0127), ebenso ganz
         // außen und `if_not_present`: eine Route mit eigener CSP (Anhang) behält sie und trägt
         // `frame-ancestors 'none'` darin selbst.
         .layer(

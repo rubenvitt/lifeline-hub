@@ -22,6 +22,7 @@ const AN: RouterOptionen = RouterOptionen {
     einwurf_allow_http: false,
     upload_durchsatz: None,
     hsts: false,
+    csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
 };
 
 async fn admin(app: &axum::Router) -> String {

@@ -1,7 +1,8 @@
 ---
 id: ADR-0117
 titel: Jede Antwort trägt Rahmenschutz und Referrer-Policy; die App-CSP gilt zunächst nur als Report-Only
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0127
 datum: 2026-11-30
 gilt_fuer:
   - src/app.rs

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Kein Inline-Skript in `index.html` (LLH-2191, ADR-0117): die App-CSP erlaubt Skripte nur vom
+ * Kein Inline-Skript in `index.html` (LLH-2191, ADR-0127): die App-CSP erlaubt Skripte nur vom
  * eigenen Server (`script-src 'self'`). Theme und Helligkeit setzt deshalb das Vorlauf-Skript
  * `vorlauf.js`; das Vite-Plugin `vorlaufSkript()` gibt es gehasht unter `assets/` aus, damit es
  * im Vorrat von Service Worker und iOS-Hülle liegt (`/api/shell`, ADR-0082).

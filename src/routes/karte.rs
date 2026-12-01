@@ -893,14 +893,18 @@ fn validiere_online_patch(
         }
     };
 
-    // Das Gate hängt am EFFEKTIVEN Paar (url, proxy), nicht am Body allein.
+    // Das Gate hängt am EFFEKTIVEN Paar (url, proxy), nicht am Body allein. Die https-Pflicht
+    // direkter Quellen greift nur bei einem geänderten Paar: eine Altquelle mit `http://` lässt
+    // sich so weiter umbenennen oder abschalten (LLH-2234).
     let beruehrt_proxy_ziel = body.url.is_some() || body.proxy.is_some();
     if beruehrt_proxy_ziel {
         let url_effektiv = url.as_deref().unwrap_or(&bestand.url);
         let proxy_effektiv = body.proxy.unwrap_or(bestand.proxy);
-        // Direkte Quellen (proxy=0) lädt der Browser selbst — keine Server-seitige Prüfung.
         if proxy_effektiv {
             pruefe_proxy_url(url_effektiv)?;
+        } else if url_effektiv != bestand.url || proxy_effektiv != bestand.proxy {
+            // Das Formular schickt `url` und `proxy` immer mit; geprüft wird nur ein neues Paar.
+            pruefe_direkte_url(url_effektiv)?;
         }
     }
 
@@ -915,6 +919,27 @@ fn validiere_online_patch(
         dunkel: body.dunkel,
         beruehrt_proxy_ziel,
     })
+}
+
+/// `true`, wenn die URL mit `https://` beginnt (getrimmt, Groß/Klein egal).
+fn is_https(url: &str) -> bool {
+    url.trim()
+        .get(..8)
+        .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+}
+
+/// Direkte Quellen (proxy=0) lädt der Browser selbst, und die scharfe App-CSP lässt fremde Hosts
+/// nur über `https:` zu (LLH-2234, ADR-0127). Eine `http://`-Direktquelle lüde nie; der Proxy
+/// holt sie dagegen weiter. Form gültig, Lage verbietet: 422 (`src/AGENTS.md`, Statuscodes).
+fn pruefe_direkte_url(url: &str) -> Result<(), AppError> {
+    if is_https(url) {
+        Ok(())
+    } else {
+        Err(AppError::UnprocessableEntity(
+            "Direkte Kartenquellen brauchen https://. Für http-Quellen den Server-Proxy einschalten."
+                .into(),
+        ))
+    }
 }
 
 /// Validiert + normalisiert einen Online-Quelle-Body zum **Anlegen**.
@@ -940,6 +965,8 @@ fn validiere_online(body: OnlineQuelleBody) -> Result<OnlineQuelleEingabe, AppEr
     // Prüfung nötig.
     if proxy_effektiv {
         pruefe_proxy_url(&url)?;
+    } else {
+        pruefe_direkte_url(&url)?;
     }
     Ok(OnlineQuelleEingabe {
         name: name.to_string(),

@@ -7,7 +7,7 @@ use axum::response::Response;
 use rust_embed::Embed;
 use sha2::{Digest, Sha256};
 
-use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_REPORT_ONLY};
+use crate::schutzkoepfe::{set_frontend_csp, CspMode};
 
 /// Eingebettetes Frontend. Release-Build bettet `frontend/dist` ein,
 /// Debug-Build liest zur Laufzeit vom Dateisystem.
@@ -75,12 +75,17 @@ fn hat_dateiendung(pfad: &str) -> bool {
 ///
 /// `assets/` trägt hash-suffixierte Namen (Vite) → `immutable`. Alles andere (index.html,
 /// Service Worker, Manifest) → `no-cache`, damit nach einem Update kein altes Frontend hängt.
-fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Response {
+fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>, csp: CspMode) -> Response {
     let pfad = pfad.trim_start_matches('/');
     let pfad = if pfad.is_empty() { "index.html" } else { pfad };
 
     if let Some(daten) = get(pfad) {
-        return baue_antwort(pfad, daten);
+        let daten = if pfad == "sw.js" {
+            sw_fuer_modus(daten, csp)
+        } else {
+            daten
+        };
+        return baue_antwort(pfad, daten, csp);
     }
 
     if hat_dateiendung(pfad) {
@@ -92,7 +97,7 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Respo
 
     // SPA-Fallback.
     match get("index.html") {
-        Some(daten) => baue_antwort("index.html", daten),
+        Some(daten) => baue_antwort("index.html", daten, csp),
         None => Response::builder()
             .status(StatusCode::NOT_FOUND)
             .body(Body::from("Frontend nicht eingebettet"))
@@ -100,29 +105,53 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Respo
     }
 }
 
-fn baue_antwort(pfad: &str, daten: Vec<u8>) -> Response {
+/// Marke an der Revision von `index.html` im Precache-Manifest, solange `--csp-nur-bericht` gilt.
+const SW_BERICHT_MARKE: &str = "-csp-bericht";
+
+/// `sw.js` je CSP-Modus (LLH-2234, Spec D2). Der Service Worker liefert `index.html` aus seinem
+/// Precache mit den Köpfen vom Zeitpunkt des Speicherns. Damit der Notausgang auch installierte
+/// Worker erreicht, hängt der Modus `ReportOnly` eine Marke an die Revision von `index.html`
+/// (`{url:"index.html",revision:"…"}`, Format von `generateSW`): der Browser sieht einen neuen
+/// Worker, `onNeedRefresh` meldet die Aktualisierung, und der neue holt die Seite neu. Scharf
+/// bleibt die Datei byte-gleich. Findet sich die Revision nicht, bleibt sie ebenfalls
+/// unverändert; `sw_revision_steht_im_gebauten_manifest` hält das Format fest.
+fn sw_fuer_modus(daten: Vec<u8>, mode: CspMode) -> Vec<u8> {
+    const ANFANG: &[u8] = br#"url:"index.html",revision:""#;
+    if mode == CspMode::Enforce {
+        return daten;
+    }
+    let Some(start) = daten.windows(ANFANG.len()).position(|w| w == ANFANG) else {
+        return daten;
+    };
+    let wert = start + ANFANG.len();
+    let Some(laenge) = daten[wert..].iter().position(|&b| b == b'"') else {
+        return daten;
+    };
+    let ende = wert + laenge;
+    let mut neu = Vec::with_capacity(daten.len() + SW_BERICHT_MARKE.len());
+    neu.extend_from_slice(&daten[..ende]);
+    neu.extend_from_slice(SW_BERICHT_MARKE.as_bytes());
+    neu.extend_from_slice(&daten[ende..]);
+    neu
+}
+
+fn baue_antwort(pfad: &str, daten: Vec<u8>, csp: CspMode) -> Response {
     let cache = if pfad.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
     };
-    Response::builder()
+    let mut antwort = Response::builder()
         .status(StatusCode::OK)
         .header(
             header::CONTENT_TYPE,
             HeaderValue::from_static(content_type(pfad)),
         )
-        .header(header::CACHE_CONTROL, HeaderValue::from_static(cache))
-        .header(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(FRONTEND_CSP),
-        )
-        .header(
-            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
-        )
-        .body(Body::from(daten))
-        .unwrap()
+        .header(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    if let Some(h) = antwort.headers_mut() {
+        set_frontend_csp(h, csp);
+    }
+    antwort.body(Body::from(daten)).unwrap()
 }
 
 /// Ort des HEIC-Decoders (LFH-1000): Glue und WASM von libheif (LGPL 3.0), unverändert und
@@ -158,7 +187,12 @@ async fn libheif_lesen(
 
 /// Antwort für eine Datei des Decoders. Ohne Hash im Namen: `no-cache` mit ETag, damit ein
 /// Austausch beim nächsten Laden ankommt und sonst ein 304 genügt.
-fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Response {
+fn libheif_antwort(
+    datei: &str,
+    daten: Option<Vec<u8>>,
+    kopf: &HeaderMap,
+    csp: CspMode,
+) -> Response {
     let Some(daten) = daten else {
         return Response::builder()
             .status(StatusCode::NOT_FOUND)
@@ -172,17 +206,12 @@ fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Res
         .get(header::IF_NONE_MATCH)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.split(',').any(|t| t.trim() == etag));
-    let antwort = Response::builder()
+    let mut antwort = Response::builder()
         .header(header::ETAG, etag_wert)
-        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))
-        .header(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(FRONTEND_CSP),
-        )
-        .header(
-            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
-        );
+        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    if let Some(h) = antwort.headers_mut() {
+        set_frontend_csp(h, csp);
+    }
     if gleich {
         return antwort
             .status(StatusCode::NOT_MODIFIED)
@@ -206,8 +235,13 @@ fn hex_kurz(bytes: &[u8]) -> String {
 
 /// Axum-Fallback-Handler für die eingebetteten Frontend-Dateien. `Uri` statt `Path`, weil ein
 /// Fallback kein gematchtes Routenmuster hat. `heic_decoder` ist das Austauschverzeichnis des
-/// HEIC-Decoders (`--heic-decoder-verzeichnis`).
-pub async fn serve(uri: Uri, kopf: HeaderMap, heic_decoder: Option<Arc<PathBuf>>) -> Response {
+/// HEIC-Decoders (`--heic-decoder-verzeichnis`), `csp` der Modus der App-CSP (`--csp-nur-bericht`).
+pub async fn serve(
+    uri: Uri,
+    kopf: HeaderMap,
+    heic_decoder: Option<Arc<PathBuf>>,
+    csp: CspMode,
+) -> Response {
     // Unbekannte API-Routen fallen nicht auf index.html zurück — Clients erwarten dort JSON/404.
     if uri.path().starts_with("/api/") {
         return Response::builder()
@@ -227,9 +261,9 @@ pub async fn serve(uri: Uri, kopf: HeaderMap, heic_decoder: Option<Arc<PathBuf>>
             eingebettet,
         )
         .await;
-        return libheif_antwort(datei, daten, &kopf);
+        return libheif_antwort(datei, daten, &kopf, csp);
     }
-    statische_antwort(uri.path(), eingebettet)
+    statische_antwort(uri.path(), eingebettet, csp)
 }
 
 #[cfg(test)]
@@ -263,7 +297,7 @@ mod tests {
     #[test]
     fn liefert_vorhandenes_asset_mit_content_type_und_cache() {
         let get = getter(vec![("assets/index-abc123.js", b"console.log(1)")]);
-        let resp = statische_antwort("/assets/index-abc123.js", get);
+        let resp = statische_antwort("/assets/index-abc123.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -280,7 +314,7 @@ mod tests {
     #[test]
     fn webassembly_hat_seinen_typ() {
         let get = getter(vec![("assets/libheif-abc123.wasm", b"\0asm")]);
-        let resp = statische_antwort("/assets/libheif-abc123.wasm", get);
+        let resp = statische_antwort("/assets/libheif-abc123.wasm", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -291,7 +325,7 @@ mod tests {
     #[test]
     fn leerer_pfad_liefert_index_html_mit_no_cache() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/", get);
+        let resp = statische_antwort("/", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -306,7 +340,7 @@ mod tests {
     #[test]
     fn root_level_sw_js_bekommt_no_cache() {
         let get = getter(vec![("sw.js", b"self.skipWaiting()")]);
-        let resp = statische_antwort("/sw.js", get);
+        let resp = statische_antwort("/sw.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -321,7 +355,7 @@ mod tests {
     #[test]
     fn unbekannte_route_ohne_endung_faellt_auf_index_zurueck() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/einsaetze/42", get);
+        let resp = statische_antwort("/einsaetze/42", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -332,14 +366,14 @@ mod tests {
     #[test]
     fn fehlendes_asset_mit_endung_ist_404() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/assets/fehlt.js", get);
+        let resp = statische_antwort("/assets/fehlt.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]
     fn ohne_eingebettetes_index_html_ist_404() {
         let get = getter(vec![]);
-        let resp = statische_antwort("/", get);
+        let resp = statische_antwort("/", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
@@ -387,66 +421,67 @@ mod tests {
         );
     }
 
-    /// Beide CSP-Köpfe des Frontends (LLH-2191, ADR-0117), je genau einmal.
-    fn hat_frontend_csp(resp: &Response) {
-        let scharf: Vec<_> = resp
-            .headers()
-            .get_all(header::CONTENT_SECURITY_POLICY)
-            .iter()
-            .collect();
-        assert_eq!(scharf, [FRONTEND_CSP]);
-        let probe: Vec<_> = resp
-            .headers()
-            .get_all(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
-            .iter()
-            .collect();
-        assert_eq!(probe, [FRONTEND_CSP_REPORT_ONLY]);
+    /// Die CSP-Köpfe des Frontends je Modus (LLH-2234, ADR-0127), je genau einmal.
+    fn hat_frontend_csp(resp: &Response, mode: CspMode) {
+        use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_MINDEST};
+        let werte = |n: header::HeaderName| -> Vec<_> {
+            resp.headers().get_all(n).iter().cloned().collect()
+        };
+        let (scharf, bericht): (&str, &[&str]) = match mode {
+            CspMode::Enforce => (FRONTEND_CSP, &[]),
+            CspMode::ReportOnly => (FRONTEND_CSP_MINDEST, &[FRONTEND_CSP]),
+        };
+        assert_eq!(werte(header::CONTENT_SECURITY_POLICY), [scharf]);
+        assert_eq!(werte(header::CONTENT_SECURITY_POLICY_REPORT_ONLY), bericht);
+        assert!(werte(header::HeaderName::from_static("reporting-endpoints")).is_empty());
     }
 
     /// HTML und Assets tragen die scharfe Mindest-CSP und die volle als Report-Only; Assets auch,
     /// weil ein Worker die CSP seiner eigenen Antwort erbt.
     #[test]
     fn baue_antwort_traegt_frontend_csp() {
-        hat_frontend_csp(&baue_antwort("index.html", b"<!doctype html>".to_vec()));
-        hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec()));
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            hat_frontend_csp(
+                &baue_antwort("index.html", b"<!doctype html>".to_vec(), m),
+                m,
+            );
+            hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec(), m), m);
+        }
     }
 
     /// Der HEIC-Decoder hat einen eigenen Weg mit ETag; 200 und 304 tragen dieselben Köpfe.
     #[test]
     fn libheif_antwort_traegt_frontend_csp() {
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
-        hat_frontend_csp(&resp);
-        let mut kopf = HeaderMap::new();
-        kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
-        assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
-        hat_frontend_csp(&resp);
-    }
-
-    /// Die Report-Only-Policy erlaubt, was die App braucht, und kein allgemeines `'unsafe-eval'`.
-    #[test]
-    fn report_only_policy_ist_vollstaendig() {
-        let p = FRONTEND_CSP_REPORT_ONLY;
-        for teil in [
-            "script-src 'self' 'wasm-unsafe-eval'",
-            "img-src 'self' data: blob: https:",
-            "connect-src 'self' blob: https: ipc: http://ipc.localhost",
-            "worker-src 'self' blob:",
-            "media-src 'self' blob:",
-            "frame-ancestors 'none'",
-        ] {
-            assert!(p.contains(teil), "fehlt: {teil}");
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            let wasm = || Some(b"\0asm".to_vec());
+            let resp = libheif_antwort("libheif.wasm", wasm(), &HeaderMap::new(), m);
+            hat_frontend_csp(&resp, m);
+            let mut kopf = HeaderMap::new();
+            kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
+            let resp = libheif_antwort("libheif.wasm", wasm(), &kopf, m);
+            assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
+            hat_frontend_csp(&resp, m);
         }
-        assert!(!p
-            .replace("'wasm-unsafe-eval'", "")
-            .contains("'unsafe-eval'"));
-        assert!(!p.contains('\n'));
     }
 
-    /// LFH-1000: ohne Hash im Namen revalidiert der Browser; gleicher Inhalt → 304.
+    /// Der Modus reist vom Aufruf bis in die Antwort, auch über den SPA-Fallback (LLH-2234).
+    #[test]
+    fn statische_antwort_traegt_den_modus() {
+        let get = |p: &str| (p == "index.html").then(|| b"<!doctype html>".to_vec());
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            hat_frontend_csp(&statische_antwort("/", get, m), m);
+            hat_frontend_csp(&statische_antwort("/einsaetze/42", get, m), m);
+        }
+    }
+
     #[test]
     fn libheif_antwort_mit_etag_und_304() {
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm".to_vec()),
+            &HeaderMap::new(),
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -460,14 +495,24 @@ mod tests {
 
         let mut kopf = HeaderMap::new();
         kopf.insert(header::IF_NONE_MATCH, etag.clone());
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm".to_vec()),
+            &kopf,
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
 
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm-neu".to_vec()), &kopf);
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm-neu".to_vec()),
+            &kopf,
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_ne!(resp.headers().get(header::ETAG).unwrap(), &etag);
 
-        let resp = libheif_antwort("libheif.js", None, &HeaderMap::new());
+        let resp = libheif_antwort("libheif.js", None, &HeaderMap::new(), CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
@@ -482,6 +527,7 @@ mod tests {
             uri,
             HeaderMap::new(),
             Some(Arc::new(verzeichnis.path().to_path_buf())),
+            CspMode::Enforce,
         )
         .await;
         assert_eq!(resp.status(), StatusCode::OK);
@@ -497,11 +543,65 @@ mod tests {
     async fn unbekannte_api_route_faellt_nicht_auf_html_zurueck() {
         use axum::http::Uri;
         let uri: Uri = "/api/gibtsnicht".parse().unwrap();
-        let resp = serve(uri, HeaderMap::new(), None).await;
+        let resp = serve(uri, HeaderMap::new(), None, CspMode::Enforce).await;
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
             "application/json"
         );
+    }
+
+    /// Ein Ausschnitt im Format, das `vite-plugin-pwa` (`generateSW`) in `sw.js` schreibt.
+    const SW_BEISPIEL: &[u8] = br#"s.precacheAndRoute([{url:"index.html",revision:"f5b19c0f399178fa1aad88a876fe77d6"},{url:"alarm-sw.js",revision:"1"}],{})"#;
+
+    /// Scharf (Vorgabe) bleibt `sw.js` unverändert (LLH-2234).
+    #[test]
+    fn sw_scharf_bleibt_bytegleich() {
+        assert_eq!(
+            sw_fuer_modus(SW_BEISPIEL.to_vec(), CspMode::Enforce),
+            SW_BEISPIEL
+        );
+    }
+
+    /// Im Notausgang ändert sich nur die Revision von `index.html`: der Browser sieht einen neuen
+    /// Service Worker, der die Seite mit den Report-Only-Köpfen neu holt (Spec D2).
+    #[test]
+    fn sw_bericht_aendert_nur_index_revision() {
+        let neu =
+            String::from_utf8(sw_fuer_modus(SW_BEISPIEL.to_vec(), CspMode::ReportOnly)).unwrap();
+        assert!(neu.contains(
+            r#"{url:"index.html",revision:"f5b19c0f399178fa1aad88a876fe77d6-csp-bericht"}"#
+        ));
+        assert!(neu.contains(r#"{url:"alarm-sw.js",revision:"1"}"#));
+        assert_eq!(neu.len(), SW_BEISPIEL.len() + "-csp-bericht".len());
+    }
+
+    /// Der gebaute Service Worker trägt das erwartete Format; ändert ein Workbox-Update es, wird
+    /// dieser Test rot statt dass der Notausgang still nichts tut. Ohne `frontend/dist` prüft er
+    /// nichts und sagt das.
+    #[test]
+    fn sw_revision_steht_im_gebauten_manifest() {
+        let pfad = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("frontend/dist/sw.js");
+        let Ok(daten) = std::fs::read(&pfad) else {
+            eprintln!("frontend/dist/sw.js fehlt: Manifest-Format nicht geprüft");
+            return;
+        };
+        assert_ne!(sw_fuer_modus(daten.clone(), CspMode::ReportOnly), daten);
+    }
+
+    /// Der Fallback wendet die Umschreibung auf `sw.js` an, sonst auf nichts.
+    #[test]
+    fn statische_antwort_schreibt_nur_sw_um() {
+        use axum::body::to_bytes;
+        let get = |_: &str| Some(SW_BEISPIEL.to_vec());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let koerper = |pfad: &str| {
+            let resp = statische_antwort(pfad, get, CspMode::ReportOnly);
+            rt.block_on(to_bytes(resp.into_body(), usize::MAX)).unwrap()
+        };
+        assert!(String::from_utf8_lossy(&koerper("/sw.js")).contains("-csp-bericht"));
+        assert_eq!(&koerper("/assets/x.js")[..], SW_BEISPIEL);
     }
 }

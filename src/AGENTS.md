@@ -543,11 +543,10 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Die App-CSP (`FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
-  dafür `img-src blob:`, `worker-src 'self' blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder,
-  `frontend/src/heic/`) sowie `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107,
-  hls.js hängt die Segmente über MSE als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie
-  dort mit Begründung.
+  Die App-CSP (`FRONTEND_CSP` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  dafür `img-src blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder, `frontend/src/heic/`) sowie
+  `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107, hls.js hängt die Segmente über MSE
+  als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie dort mit Begründung.
 - **Fremde, nicht gespeicherte Bilder** (Drohnenfoto-Vorschau, LLH-2108,
   `GET …/drone/photos/{key}/thumb`) gehen **nicht über `anhang_antwort`**, sondern bereinigt
   (`drohne::foto::clean_thumb` → `anhang::metadaten::bereinigen`, Fehler 422) mit `ANHANG_CSP`,
@@ -710,9 +709,9 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   vorübergehend. Endstand `uebergeben`; Empfangsbestätigungen sind abbestellt (LLH-2159). Das
   Guthaben ist die Anzahl der Prüfung (`letzte_anzahl`).
 
-## Backend — Schutzköpfe (LFH-797, LLH-2191)
+## Backend — Schutzköpfe (LFH-797, LLH-2191, LLH-2234)
 
-Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
@@ -726,11 +725,23 @@ Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
   `no-store` (`schutzkoepfe::api_no_store`), auch CSV-Exporte mit Personendaten. Die Schicht
   liegt **außerhalb** der Antwortkompression, weil `nur_json_ab` nichts mit `Cache-Control`
   packt. Wer im Browser cachen lassen will (Kacheln, Logo), setzt seinen Kopf selbst.
-- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): scharf `FRONTEND_CSP`
-  (Rahmen, `object-src`, `base-uri`, `form-action`), dazu die volle App-CSP
-  `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`, bis eine eigene
-  Entscheidung sie scharf schaltet. Kein Inline-Skript in `frontend/index.html` (Wächter
-  `frontend/src/vorlauf/vorlauf.guard.test.ts`). Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): die volle App-CSP
+  `FRONTEND_CSP` **scharf**, gesetzt nur über `schutzkoepfe::set_frontend_csp` je `CspMode`.
+  Der Notausgang `--csp-nur-bericht` stellt auf `FRONTEND_CSP_MINDEST` scharf und die volle als
+  Report-Only zurück und hängt dafür eine Marke an die Revision von `index.html` in `sw.js`
+  (`static_files::sw_fuer_modus`), damit installierte Service Worker die Seite neu holen. Kein
+  Inline-Skript in `frontend/index.html` (Wächter `frontend/src/vorlauf/vorlauf.guard.test.ts`).
+  Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **Eine neue Quelle in der Policy** (Host, Schema, Worker-Art) bekommt ihre Begründung am Wert in
+  `schutzkoepfe.rs` und einen Schritt in `frontend/e2e/csp-prod-bundle.spec.ts`, dem Prüflauf
+  gegen den Prod-Bundle (Backend-Origin, nicht Vite). Kein `'unsafe-eval'`: ein Austausch-HEIC-
+  Decoder (`--heic-decoder-verzeichnis`) wird ohne dynamische Codeerzeugung gebaut.
+- **Verstöße** meldet der Browser an `POST /api/csp-reports` (`routes::csp_reports`, ohne
+  Anmeldung, 204). Ins Log (`target=csp`) kommen nur Direktive, Origin der blockierten Quelle,
+  Disposition und Seitenart, gedrosselt je Quelle und je Schlüssel (höchstens 256); nie
+  Dokument-URL, Referrer oder Ausschnitt.
+- **Direkte Kartenquellen** (`proxy=false`) speichert der Server nur mit `https://` (422,
+  `routes::karte::pruefe_direkte_url`), weil die Policy fremde Hosts nur über `https:` zulässt.
 - **HSTS** nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`), nie an ein Zertifikat gekoppelt:
   mkcert oder eine eigene CA im Einsatz-LAN sperrten Geräte ohne Root-CA ein Jahr lang aus.
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
