@@ -663,7 +663,14 @@ async fn status_wechsel(
 
 /// `true`, wenn der gelieferte Abschlusszähler über dem hiesigen liegt: Der Führer hat seit dem
 /// letzten Abgleich mindestens einmal abgeschlossen (LLH-2229). Ein Führer ohne die Spalte
-/// (älterer Stand) liefert keinen Zähler; dann bleibt es beim Vergleich des Status.
+/// (älterer Stand) liefert keinen Zähler; dann bleibt es beim Vergleich des Status. Kennt der
+/// Spiegel den Zähler noch nicht (`einsatz_spiegel.abschluss_zaehler_bekannt`, ein Spiegel von vor
+/// Migration 0407), übernimmt er den gelieferten nur: Ob dazwischen ein Abschluss lag, weiß er
+/// nicht, und ein Zugang soll nicht ohne Abschluss enden.
+///
+/// Bekannte Grenze (Entscheidung 01.12.2026): Der Zähler gilt über Führungswechsel hinweg. Schließt
+/// nach einer Notübernahme der neue Führer ab, dessen Zähler unter dem des alten lag, erkennt der
+/// alte als Spiegel diesen Abschluss erst, wenn der gelieferte Zähler seinen übersteigt.
 async fn abschluss_verpasst(
     conn: &mut SqliteConnection,
     id: i64,
@@ -676,10 +683,22 @@ async fn abschluss_verpasst(
     else {
         return Ok(false);
     };
-    let hier: i64 = sqlx::query_scalar("SELECT abschluss_zaehler FROM einsatz WHERE id = ?")
+    let (hier, bekannt): (i64, bool) = sqlx::query_as(
+        "SELECT e.abschluss_zaehler, s.abschluss_zaehler_bekannt FROM einsatz e \
+         JOIN einsatz_spiegel s ON s.einsatz_id = e.id WHERE e.id = ?",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if !bekannt {
+        sqlx::query(
+            "UPDATE einsatz_spiegel SET abschluss_zaehler_bekannt = 1 WHERE einsatz_id = ?",
+        )
         .bind(id)
-        .fetch_one(&mut *conn)
+        .execute(&mut *conn)
         .await?;
+        return Ok(false);
+    }
     Ok(geliefert > hier)
 }
 
