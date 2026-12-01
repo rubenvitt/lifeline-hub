@@ -619,9 +619,15 @@ async fn nach_dem_ruhen_haelt_eine_stoerung_von_davor_nicht_an() {
         .await;
         assert_eq!(auf.anzahl(), versuche, "{fall}: ruhend geht nichts hinaus");
         let ruhend = webhook(&o, &z).await;
-        assert_eq!(ruhend.fehler_seit, None, "{fall}: Ruhen beendet die Störung");
+        assert_eq!(
+            ruhend.fehler_seit, None,
+            "{fall}: Ruhen beendet die Störung"
+        );
         assert_eq!(ruhend.fehlversuche, 0, "{fall}");
-        assert!(ruhend.offen_id.is_some(), "{fall}: das Ereignis wartet weiter");
+        assert!(
+            ruhend.offen_id.is_some(),
+            "{fall}: das Ereignis wartet weiter"
+        );
         assert_eq!(
             ruhend.letzter_fehler(),
             Some(WebhookFehler::Verbindung),
@@ -645,9 +651,15 @@ async fn nach_dem_ruhen_haelt_eine_stoerung_von_davor_nicht_an() {
         }
         let t1 = t0 + Duration::hours(31);
         durchgang(&o.pool, &auf, t1).await.unwrap();
-        assert!(auf.anzahl() > versuche, "{fall}: nach dem Ruhen wird versucht");
+        assert!(
+            auf.anzahl() > versuche,
+            "{fall}: nach dem Ruhen wird versucht"
+        );
         let danach = webhook(&o, &z).await;
-        assert!(!danach.is_angehalten(), "{fall}: nicht wegen der alten Störung angehalten");
+        assert!(
+            !danach.is_angehalten(),
+            "{fall}: nicht wegen der alten Störung angehalten"
+        );
         assert_eq!(danach.fehlversuche, 1, "{fall}");
         // `zeit::FORMAT` sortiert als Text wie die Zeit.
         assert!(
