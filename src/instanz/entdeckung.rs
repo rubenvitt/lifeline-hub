@@ -66,6 +66,13 @@ pub struct InstanzGefunden {
     pub adressen: Vec<String>,
     /// Mit dieser Instanz besteht schon eine Kopplung.
     pub gekoppelt: bool,
+    /// Dieselbe Kennung mit demselben Fingerabdruck kam auch aus einer anderen Quelle: eine davon
+    /// kann gefälscht sein (LLH-2181, INST-03). Die Adresse vor dem Übernehmen prüfen.
+    pub mehrfach: bool,
+    /// Woher die Ankündigung kam (mDNS-Dienstname und Host); nur zum Trennen, nicht auf dem Wire.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub quelle: String,
 }
 
 /// Warum die Entdeckung nicht startet.
@@ -129,6 +136,55 @@ pub fn adressen(ips: &[IpAddr], port: u16) -> Vec<String> {
 /// `dauer`.
 pub trait Sucher: Send + Sync {
     fn suche(&self, dauer: Duration) -> Vec<InstanzGefunden>;
+    /// Die Netze, in denen eine Direktkopplung ihre Gegenstelle neu suchen darf (LLH-2181): im
+    /// Betrieb die der eigenen Schnittstellen ohne Loopback und Link-Local.
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet>;
+}
+
+/// Ob das Neuauflösen eine angekündigte Adresse anfragen darf (LLH-2181, INST-03): nur eine IP in
+/// einem der `netze`, nie Link-Local, Multicast oder unbestimmt, nie ein Hostname.
+pub fn is_erlaubt(adresse: &str, netze: &[ipnet::IpNet]) -> bool {
+    let Ok(url) = reqwest::Url::parse(adresse) else {
+        return false;
+    };
+    let Some(Ok(ip)) = url.host_str().map(|h| {
+        h.trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<IpAddr>()
+    }) else {
+        return false;
+    };
+    let link_local = match ip {
+        IpAddr::V4(a) => a.is_link_local(),
+        IpAddr::V6(a) => (a.segments()[0] & 0xffc0) == 0xfe80,
+    };
+    !link_local
+        && !ip.is_multicast()
+        && !ip.is_unspecified()
+        && netze.iter().any(|n| n.contains(&ip))
+}
+
+/// Netze der eigenen Schnittstellen ohne Loopback und Link-Local.
+fn netze_der_schnittstellen() -> Vec<ipnet::IpNet> {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !i.is_loopback())
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(a) if !a.ip.is_link_local() => {
+                ipnet::Ipv4Net::new(a.ip, a.prefixlen)
+                    .ok()
+                    .map(ipnet::IpNet::V4)
+            }
+            if_addrs::IfAddr::V6(a) if (a.ip.segments()[0] & 0xffc0) != 0xfe80 => {
+                ipnet::Ipv6Net::new(a.ip, a.prefixlen)
+                    .ok()
+                    .map(ipnet::IpNet::V6)
+            }
+            _ => None,
+        })
+        .map(|n| n.trunc())
+        .collect()
 }
 
 /// Sucher je Instanz (Kennung), weil Tests mehrere Instanzen in einem Prozess betreiben.
@@ -172,10 +228,12 @@ pub async fn is_an(pool: &SqlitePool) -> Result<bool, AppError> {
     )
 }
 
-/// Führt Ankündigungen zusammen (LLH-1497, Review): gleiche Kennung UND gleicher Fingerabdruck
-/// ergeben einen Eintrag mit allen Adressen; eine Ankündigung mit fremdem Fingerabdruck unter
-/// derselben Kennung bleibt ein eigener Eintrag und verdrängt die echte nicht. Ohne die eigene
-/// Instanz, mit Obergrenzen.
+/// Führt Ankündigungen zusammen (LLH-1497, Review): gleiche Kennung, gleicher Fingerabdruck UND
+/// gleiche Quelle ergeben einen Eintrag mit allen Adressen. Eine Ankündigung mit fremdem
+/// Fingerabdruck unter derselben Kennung bleibt ein eigener Eintrag und verdrängt die echte nicht;
+/// eine mit gleichem Fingerabdruck aus anderer Quelle auch, und beide tragen dann `mehrfach`
+/// (LLH-2181: Kennung und Fingerabdruck stehen offen in der Ankündigung). Ohne die eigene Instanz,
+/// mit Obergrenzen.
 pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
     let mut aus: Vec<InstanzGefunden> = Vec::new();
     for mut g in roh {
@@ -187,9 +245,9 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
             continue;
         }
         g.name = g.name.chars().take(TEXT_MAX).collect();
-        let gleich = aus
-            .iter()
-            .position(|a| a.kennung == g.kennung && a.fingerabdruck == g.fingerabdruck);
+        let gleich = aus.iter().position(|a| {
+            a.kennung == g.kennung && a.fingerabdruck == g.fingerabdruck && a.quelle == g.quelle
+        });
         match gleich {
             Some(i) => {
                 for adresse in g.adressen {
@@ -202,12 +260,32 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
             None => {}
         }
     }
+    let schluessel: Vec<(String, String)> = aus
+        .iter()
+        .map(|a| (a.kennung.clone(), a.fingerabdruck.clone()))
+        .collect();
     for a in &mut aus {
         a.adressen.sort();
         a.adressen.truncate(ADRESSEN_MAX);
+        a.mehrfach = schluessel
+            .iter()
+            .filter(|(k, f)| *k == a.kennung && *f == a.fingerabdruck)
+            .count()
+            > 1;
     }
     aus.sort_by(|a, b| a.name.cmp(&b.name).then(a.kennung.cmp(&b.kennung)));
     aus
+}
+
+/// Der Sucher dieser Instanz, falls einer registriert ist.
+async fn registrierter_sucher(pool: &SqlitePool) -> Result<Option<Arc<dyn Sucher>>, AppError> {
+    let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
+        .fetch_one(pool)
+        .await?;
+    Ok(sucher_registry()
+        .read()
+        .ok()
+        .and_then(|r| r.get(&ich).cloned()))
 }
 
 /// Sucht `dauer` lang und liefert die gefundenen Instanzen ohne die eigene. „Schon gekoppelt“
@@ -224,11 +302,7 @@ pub async fn suche(
     let ich: String = sqlx::query_scalar("SELECT kennung FROM instanz_identitaet")
         .fetch_one(pool)
         .await?;
-    let Some(sucher) = sucher_registry()
-        .read()
-        .ok()
-        .and_then(|r| r.get(&ich).cloned())
-    else {
+    let Some(sucher) = registrierter_sucher(pool).await? else {
         return Ok(Vec::new());
     };
     let roh = tokio::task::spawn_blocking(move || sucher.suche(dauer))
@@ -254,18 +328,25 @@ pub async fn suche(
 
 /// Adressen, unter denen die Instanz mit dieser Kennung und diesem Fingerabdruck gerade
 /// angekündigt ist (Neuauflösen einer Direktkopplung, Spec „Eine Direktkopplung findet ihre
-/// Gegenstelle neu“).
+/// Gegenstelle neu“), nur die in den eigenen Netzen ([`is_erlaubt`], LLH-2181).
 pub async fn suche_kennung(
     pool: &SqlitePool,
     kennung: &str,
     fingerabdruck: &str,
     dauer: Duration,
 ) -> Result<Vec<String>, AppError> {
+    let netze = match registrierter_sucher(pool).await? {
+        Some(s) => tokio::task::spawn_blocking(move || s.eigene_netze())
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?,
+        None => return Ok(Vec::new()),
+    };
     Ok(suche(pool, dauer, None)
         .await?
         .into_iter()
         .filter(|g| g.kennung == kennung && g.fingerabdruck == fingerabdruck)
         .flat_map(|g| g.adressen)
+        .filter(|a| is_erlaubt(a, &netze))
         .collect())
 }
 
@@ -312,6 +393,8 @@ impl Sucher for MdnsSucher {
                         protokoll: wert("pv").and_then(|p| p.parse().ok()).unwrap_or(0),
                         adressen: adressen(&ips, s.get_port()),
                         gekoppelt: false,
+                        mehrfach: false,
+                        quelle: format!("{}|{}", s.get_fullname(), s.get_hostname()),
                     });
                 }
                 Ok(_) => {}
@@ -320,6 +403,10 @@ impl Sucher for MdnsSucher {
         }
         let _ = self.daemon.stop_browse(DIENST);
         aus
+    }
+
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet> {
+        netze_der_schnittstellen()
     }
 }
 
@@ -427,16 +514,55 @@ mod tests {
         );
     }
 
-    #[test]
-    fn zusammenfuehren_haelt_eine_faelschung_neben_der_echten_und_begrenzt() {
-        let g = |kennung: &str, fp: &str, adresse: &str| InstanzGefunden {
+    fn roh(kennung: &str, fp: &str, quelle: &str, adresse: &str) -> InstanzGefunden {
+        InstanzGefunden {
             kennung: kennung.into(),
             name: "ELW 1".into(),
             fingerabdruck: fp.into(),
             protokoll: 3,
             adressen: vec![adresse.into()],
             gekoppelt: false,
-        };
+            mehrfach: false,
+            quelle: quelle.into(),
+        }
+    }
+
+    #[test]
+    fn eine_faelschung_aus_anderer_quelle_ist_ein_eigener_eintrag() {
+        let aus = zusammenfuehren(
+            vec![
+                roh("k-1", "ECHT", "echt", "https://10.0.0.2:8443"),
+                roh("k-1", "ECHT", "falsch", "https://10.0.0.66:8443"),
+            ],
+            "ich",
+        );
+        assert_eq!(aus.len(), 2, "{aus:?}");
+        assert!(aus.iter().all(|a| a.mehrfach), "{aus:?}");
+        let adressen: Vec<&[String]> = aus.iter().map(|a| a.adressen.as_slice()).collect();
+        assert!(adressen.contains(&&["https://10.0.0.2:8443".to_string()][..]));
+        assert!(adressen.contains(&&["https://10.0.0.66:8443".to_string()][..]));
+    }
+
+    #[test]
+    fn eine_quelle_bleibt_ein_eintrag_ohne_mehrfach() {
+        let aus = zusammenfuehren(
+            vec![
+                roh("k-1", "ECHT", "echt", "https://10.0.0.2:8443"),
+                roh("k-1", "ECHT", "echt", "https://[2001:db8::5]:8443"),
+            ],
+            "ich",
+        );
+        assert_eq!(aus.len(), 1, "{aus:?}");
+        assert!(!aus[0].mehrfach);
+        assert_eq!(
+            aus[0].adressen,
+            ["https://10.0.0.2:8443", "https://[2001:db8::5]:8443"]
+        );
+    }
+
+    #[test]
+    fn zusammenfuehren_haelt_eine_faelschung_neben_der_echten_und_begrenzt() {
+        let g = |kennung: &str, fp: &str, adresse: &str| roh(kennung, fp, "q", adresse);
         let roh = vec![
             g("k-1", "ECHT", "https://10.0.0.2:8443"),
             g("k-1", "FALSCH", "https://10.0.0.66:8443"),
@@ -451,6 +577,8 @@ mod tests {
             ["https://10.0.0.2:8443", "https://10.0.1.2:8443"]
         );
         assert!(aus.iter().any(|a| a.fingerabdruck == "FALSCH"));
+        // Ein fremder Fingerabdruck ist keine Mehrfach-Ankündigung derselben Instanz.
+        assert!(aus.iter().all(|a| !a.mehrfach), "{aus:?}");
         let viele: Vec<InstanzGefunden> = (0..100)
             .map(|i| g(&format!("k-{i}"), "F", &format!("https://10.0.0.{i}:1")))
             .collect();
@@ -462,6 +590,29 @@ mod tests {
             zusammenfuehren(adressen, "ich")[0].adressen.len(),
             ADRESSEN_MAX
         );
+    }
+
+    #[test]
+    fn nur_adressen_in_eigenen_netzen_sind_erlaubt() {
+        let netze: Vec<ipnet::IpNet> = ["10.0.0.0/24", "2001:db8::/64", "169.254.0.0/16"]
+            .iter()
+            .map(|n| n.parse().unwrap())
+            .collect();
+        for gut in ["https://10.0.0.2:8443", "https://[2001:db8::5]:1"] {
+            assert!(is_erlaubt(gut, &netze), "{gut}");
+        }
+        for schlecht in [
+            "https://10.0.1.2:8443",
+            // Link-Local nie, auch wenn ein eigenes Netz es enthielte.
+            "https://169.254.1.1:8443",
+            "https://[fe80::1]:8443",
+            "https://224.0.0.251:5353",
+            "https://0.0.0.0:1",
+            "https://elw.local:8443",
+            "kaputt",
+        ] {
+            assert!(!is_erlaubt(schlecht, &netze), "{schlecht}");
+        }
     }
 
     #[test]

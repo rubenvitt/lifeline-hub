@@ -48,6 +48,7 @@ import type {
 import { EinsaetzeBeimGegenueber } from './EinsaetzeBeimGegenueber';
 import {
   LAN_AUS,
+  MEHRFACH_ANGEKUENDIGT,
   VOR_ORT_CHIP,
   VOR_ORT_ERKLAERUNG,
   codeAusstellenSperre,
@@ -938,32 +939,17 @@ function ImNetzGefunden({
           bordered
           style={{ marginBlockStart: token.marginSM }}
           dataSource={antwort.gefunden}
-          // Kennung UND Fingerabdruck: eine fremde Ankündigung unter derselben Kennung ist ein
-          // eigener Eintrag (Review LLH-1497).
-          rowKey={(g) => `${g.kennung}-${g.fingerabdruck}`}
+          // Eine Ankündigung derselben Instanz aus einer anderen Quelle ist ein eigener Eintrag,
+          // auch mit gleichen Adressen (LLH-2181): Schlüssel ist die Stelle in der Antwort.
+          rowKey={(g) => String(antwort.gefunden.indexOf(g))}
           emptyText="Nichts gefunden"
-          renderItem={(g) => {
-            const adresse = g.adressen[0];
-            return (
-              <ListenEintrag
-                actions={
-                  adresse
-                    ? [
-                        <Button
-                          key="waehlen"
-                          onClick={() => onWahl(adresse)}
-                          data-lfh="instanz-im-netz-waehlen"
-                        >
-                          Übernehmen
-                        </Button>,
-                      ]
-                    : undefined
-                }
-              >
-                <ListenEintragMeta
-                  title={<span data-lfh="instanz-im-netz-name">{g.name || g.kennung}</span>}
-                  description={
-                    // Gemischt (Fingerabdruck, Adresse, „Protokoll 3“): Textschrift (ADR-0094).
+          renderItem={(g) => (
+            <ListenEintrag>
+              <ListenEintragMeta
+                title={<span data-lfh="instanz-im-netz-name">{g.name || g.kennung}</span>}
+                description={
+                  <>
+                    {/* Gemischt (Fingerabdruck, „Protokoll 3“): Textschrift (ADR-0094). */}
                     <span
                       style={{
                         ...schriftStil('textKlein'),
@@ -973,11 +959,47 @@ function ImNetzGefunden({
                     >
                       {gefundenZeile(g)}
                     </span>
-                  }
-                />
-              </ListenEintrag>
-            );
-          }}
+                    {g.mehrfach && (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        style={{ marginBlockStart: token.marginXS }}
+                        title={MEHRFACH_ANGEKUENDIGT}
+                        data-lfh="instanz-im-netz-mehrfach"
+                      />
+                    )}
+                    {/* Keine Adresse wird still gewählt: je Adresse ein Knopf (LLH-2181). */}
+                    {g.adressen.map((adresse) => (
+                      <div
+                        key={adresse}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: token.marginXS,
+                          marginBlockStart: token.marginXS,
+                        }}
+                      >
+                        <span
+                          style={{ ...monoStil('monoKlein'), overflowWrap: 'anywhere' }}
+                          data-schrift="kennung"
+                        >
+                          {adresse}
+                        </span>
+                        <Button
+                          onClick={() => onWahl(adresse)}
+                          aria-label={`${adresse} übernehmen`}
+                          data-lfh="instanz-im-netz-waehlen"
+                        >
+                          Übernehmen
+                        </Button>
+                      </div>
+                    ))}
+                  </>
+                }
+              />
+            </ListenEintrag>
+          )}
         />
       )}
     </div>

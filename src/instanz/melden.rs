@@ -460,13 +460,14 @@ pub async fn save_neues_zertifikat(
 
 /// Sucht die Gegenstelle einer Direktkopplung im LAN unter neuer Adresse (LLH-1497, design.md
 /// D6). Eine Adresse gilt erst, wenn dort die signierte Aussage über das Zertifikat kommt; dann
-/// werden Adresse (und ein neuer Pin) gespeichert und in die Admin-Spur geschrieben.
+/// liefert sie Adresse und beglaubigten Fingerabdruck. Gespeichert wird erst in
+/// [`uebernimm_adresse`], außerhalb der Frist (LLH-2181).
 /// `Err(Some(fehler))`: eine Adresse antwortete, aber nicht gültig; `Err(None)`: nichts gefunden.
-async fn neu_aufloesen(
+async fn finde_neue_adresse(
     pool: &SqlitePool,
     identitaet: &Identitaet,
     kopplung: &KopplungZeile,
-) -> Result<Result<KopplungZeile, Option<SendError>>, AppError> {
+) -> Result<Result<(String, String), Option<SendError>>, AppError> {
     if !super::entdeckung::is_an(pool).await? {
         return Ok(Err(None));
     }
@@ -493,32 +494,120 @@ async fn neu_aufloesen(
         let mut k = kopplung.clone();
         k.gegenueber_adresse = Some(adresse.clone());
         match bestaetige_zertifikat(identitaet, &k).await {
-            Ok(fp) => {
-                let orgs = {
-                    let mut conn = pool.acquire().await?;
-                    repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
-                    repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
-                };
-                save_neues_zertifikat(pool, kopplung, &fp).await?;
-                for o in orgs {
-                    admin_audit::schreibe_ohne_akteur(
-                        pool,
-                        AdminAktion::InstanzAdresseGeaendert,
-                        o.org_id,
-                        &kopplung.gegenueber_name,
-                        Ziel::Instanz(&kopplung.gegenueber_name),
-                        Some(build_angaben_gegenstelle(&k, &o.fremde_org_name)),
-                        None,
-                    )
-                    .await;
-                }
-                k.tls_zertifikat = Some(fp);
-                return Ok(Ok(k));
-            }
+            Ok(fp) => return Ok(Ok((adresse, fp))),
             Err(e) => letzter = Some(e),
         }
     }
     Ok(Err(letzter))
+}
+
+/// Speichert die per [`finde_neue_adresse`] signiert bestätigte Adresse samt Pin und schreibt sie in
+/// die Spur jeder aktiven Org. Läuft nicht unter der Frist des Neuauflösens, damit ein Abbruch nie
+/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181).
+async fn uebernimm_adresse(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    adresse: String,
+    fp: String,
+) -> Result<KopplungZeile, AppError> {
+    let mut k = kopplung.clone();
+    k.gegenueber_adresse = Some(adresse.clone());
+    let orgs = {
+        let mut conn = pool.acquire().await?;
+        repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
+        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
+    };
+    save_neues_zertifikat(pool, kopplung, &fp).await?;
+    for o in orgs {
+        admin_audit::schreibe_ohne_akteur(
+            pool,
+            AdminAktion::InstanzAdresseGeaendert,
+            o.org_id,
+            &kopplung.gegenueber_name,
+            Ziel::Instanz(&kopplung.gegenueber_name),
+            Some(build_angaben_gegenstelle(&k, &o.fremde_org_name)),
+            None,
+        )
+        .await;
+    }
+    k.tls_zertifikat = Some(fp);
+    Ok(k)
+}
+
+/// Höchstdauer von Suche und Proben eines Neuauflösens (LLH-2181); das Speichern danach zählt
+/// nicht mit.
+pub const AUFLOESEN_MAX: Duration = Duration::from_secs(10);
+
+/// Laufende Neuauflösungen je (eigene Kennung, Kopplung): höchstens eine je Kopplung. Die eigene
+/// Kennung gehört dazu, weil Tests mehrere Instanzen in einem Prozess fahren.
+fn laufende_aufloesungen() -> &'static std::sync::Mutex<std::collections::HashSet<(String, i64)>> {
+    static L: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<(String, i64)>>> =
+        std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Gibt den Platz einer Neuauflösung frei, wenn ihr Job endet (auch bei Abbruch).
+struct AufloesenPlatz((String, i64));
+
+impl Drop for AufloesenPlatz {
+    fn drop(&mut self) {
+        laufende_aufloesungen()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.0);
+    }
+}
+
+/// Startet [`finde_neue_adresse`] als eigenen Job, wenn für die Kopplung keiner läuft; höchstens
+/// [`AUFLOESEN_MAX`]. Gefunden und signiert bestätigt, meldet er sich gleich dort; antwortet eine
+/// Adresse ungültig, steht ihr Grund an der Kopplung. Den Fehlversuch hat der Meldelauf schon
+/// vermerkt.
+fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: KopplungZeile) {
+    let schluessel = (identitaet.kennung.clone(), kopplung.id);
+    let frei = laufende_aufloesungen()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(schluessel.clone());
+    if !frei {
+        return;
+    }
+    let platz = AufloesenPlatz(schluessel);
+    let pool = pool.clone();
+    tokio::spawn(async move {
+        let _platz = platz;
+        let gefunden = tokio::time::timeout(
+            AUFLOESEN_MAX,
+            finde_neue_adresse(&pool, &identitaet, &kopplung),
+        )
+        .await;
+        match gefunden {
+            Ok(Ok(Ok((adresse, fp)))) => {
+                let neu = match uebernimm_adresse(&pool, &kopplung, adresse, fp).await {
+                    Ok(neu) => neu,
+                    Err(e) => {
+                        tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neue Adresse nicht gespeichert");
+                        return;
+                    }
+                };
+                if let Err(e) = Box::pin(melden_einmal_mit(&pool, &neu, false)).await {
+                    tracing::warn!(kopplung = kopplung.id, fehler = %e, "Meldung nach Neuauflösen gescheitert");
+                }
+            }
+            Ok(Ok(Err(Some(probe)))) => {
+                if let Ok(mut conn) = pool.acquire().await {
+                    let _ =
+                        repo::save_letzter_fehler(&mut conn, kopplung.id, &probe.to_string()).await;
+                }
+            }
+            Ok(Ok(Err(None))) => {}
+            Ok(Err(e)) => {
+                tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neuauflösen gescheitert");
+            }
+            Err(_) => {
+                tracing::info!(kopplung = kopplung.id, "Neuauflösen nach Frist beendet");
+            }
+        }
+    });
 }
 
 async fn send_signed_einmal<A: Serialize, T: DeserializeOwned>(
@@ -921,20 +1010,14 @@ async fn melden_einmal_mit(
         Ok(a) => a,
         Err(f) => {
             // Direktkopplung nicht erreichbar: die Gegenstelle im LAN unter ihrer Kennung suchen
-            // (LLH-1497, Spec `instanz-entdeckung`). Gefunden und signiert bestätigt, gleich dort
-            // melden; das Neuauflösen findet die dann gespeicherte Adresse nicht noch einmal.
-            let f = if aufloesen
+            // (LLH-1497, Spec `instanz-entdeckung`), in einem eigenen Job, damit der Meldelauf die
+            // übrigen Kopplungen nicht warten lässt (LLH-2181).
+            if aufloesen
                 && matches!(f, SendError::Netz(_))
                 && kopplung.art() == super::InstanzKopplungArt::VorOrt
             {
-                match neu_aufloesen(pool, &identitaet, kopplung).await? {
-                    Ok(neu) => return Box::pin(melden_einmal_mit(pool, &neu, false)).await,
-                    Err(Some(probe)) => probe,
-                    Err(None) => f,
-                }
-            } else {
-                f
-            };
+                start_aufloesen(pool, identitaet.clone(), kopplung.clone());
+            }
             tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
             save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             return Ok(());
@@ -2291,11 +2374,13 @@ mod tests {
             },
             super::super::InstanzKopplungRichtung::MeldetSich,
             Some("https://hub.example.org"),
+            None,
             InstanzKopplungZustand::Aktiv,
             "2026-11-13 12:00:00",
         )
         .await
-        .unwrap();
+        .unwrap()
+        .id;
         let ko =
             repo::create_org_zuordnung(&mut conn, k, 1, "hub-kennung/1", "Hub-Org", Some(1), true)
                 .await

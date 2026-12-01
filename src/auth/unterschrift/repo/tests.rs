@@ -42,11 +42,13 @@ async fn kopplung_org_mit(
         },
         richtung,
         (richtung == InstanzKopplungRichtung::MeldetSich).then_some("https://hub.example.org"),
+        None,
         InstanzKopplungZustand::Aktiv,
         JETZT,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .id;
     kopplung::create_org_zuordnung(&mut conn, k, 1, FREMDE_ORG, "Hub-Org", Some(1), true)
         .await
         .unwrap()

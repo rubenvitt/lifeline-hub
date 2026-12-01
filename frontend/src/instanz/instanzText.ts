@@ -223,11 +223,17 @@ export const LAN_AUS =
   'LAN-Entdeckung ist aus. Der Betreiber schaltet sie mit --lan-entdeckung (und --tls) ein; die ' +
   'Adresse lässt sich immer von Hand eingeben.';
 
-/** Zeile einer im Netz gefundenen Instanz: Fingerabdruck, Adresse, Protokoll, schon gekoppelt. */
+/** Hinweis an einer Instanz, die aus mehr als einer Quelle angekündigt ist (LLH-2181). */
+export const MEHRFACH_ANGEKUENDIGT = 'Mehrfach angekündigt – Adresse vor dem Übernehmen prüfen.';
+
+/**
+ * Zeile einer im Netz gefundenen Instanz: Fingerabdruck, Protokoll, schon gekoppelt. Die Adressen
+ * stehen je mit eigenem Knopf darunter (LLH-2181); nur ohne Adresse sagt die Zeile das.
+ */
 export function gefundenZeile(g: InstanzGefunden): string {
   const teile: (string | null)[] = [
     g.fingerabdruck,
-    g.adressen[0] ?? 'ohne Adresse',
+    g.adressen.length === 0 ? 'ohne Adresse' : null,
     `Protokoll ${g.protokoll}`,
     g.gekoppelt ? 'schon gekoppelt' : null,
   ];

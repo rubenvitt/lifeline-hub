@@ -492,6 +492,117 @@ async fn zweite_org_erweitert_die_kopplung() {
     );
 }
 
+/// Code einer zweiten Org am Hub (mit eigenem Admin und Schlüssel).
+async fn code_zweite_org(hub: &Instanz) -> String {
+    let (org_hub2, id_sued) = org_admin(&hub.pool, "DRK KV Süd", "hubsued").await;
+    let hub_sued = common::login_cookie(&hub.app, "hubsued", "hubsuedpw1").await;
+    {
+        let p = SoftwarePasskey::new("sued", [3u8; 32]);
+        let oeff = p.oeffentlich();
+        let mut conn = hub.pool.acquire().await.unwrap();
+        unterschrift::create_lokal(
+            &mut conn,
+            &unterschrift::NeuerSchluessel {
+                org_id: org_hub2,
+                benutzer_id: id_sued,
+                benutzer_name: "Süd",
+                credential_id: "sued",
+                schluessel: &oeff,
+                rp_id: RP,
+                origin: ORIGIN,
+                bezeichnung: "Stick",
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &hub_sued,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["code"].as_str().unwrap().to_string()
+}
+
+/// Löst als Admin einer zweiten Org am ELW ein.
+async fn einloesen_zweite_org(elw: &Instanz, adresse: &str, code: &str) -> (StatusCode, Value) {
+    org_admin(&elw.pool, "DRK Süd", "elwsued").await;
+    let elw_sued = common::login_cookie(&elw.app, "elwsued", "elwsuedpw1").await;
+    common::anfrage_json(
+        &elw.app,
+        "POST",
+        "/api/admin/instance/redeem",
+        &elw_sued,
+        Some(&json!({"adresse": adresse, "code": code})),
+    )
+    .await
+}
+
+async fn adresse_am_elw(elw: &Instanz) -> String {
+    sqlx::query_scalar("SELECT gegenueber_adresse FROM instanz_kopplung")
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap()
+}
+
+/// Dieselbe Hub-Instanz, aber unter anderem Namen erreichbar (LLH-2181).
+fn umgelenkt(adresse: &str) -> String {
+    adresse.replace("127.0.0.1", "localhost")
+}
+
+#[tokio::test]
+async fn eine_zweite_org_lenkt_die_kopplung_nicht_um() {
+    let (hub, elw) = gekoppelt().await;
+    let c = code_zweite_org(&hub).await;
+    let (s, v) = einloesen_zweite_org(&elw, &umgelenkt(&hub.adresse), &c).await;
+    // Ein Zustand, kein Wettlauf: 422 (`src/AGENTS.md`, Statuscode-Konvention).
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"].as_str().unwrap().contains("schon unter"), "{v}");
+    assert_eq!(adresse_am_elw(&elw).await, hub.adresse);
+    assert!(!aktionen(&elw.pool)
+        .await
+        .contains(&"instanz_adresse_geaendert".to_string()));
+}
+
+#[tokio::test]
+async fn allein_aendert_ein_neuer_code_die_adresse_mit_spur() {
+    let (hub, elw) = gekoppelt().await;
+    widerrufen(&elw).await;
+    let c = code(&hub).await;
+    let neu = umgelenkt(&hub.adresse);
+    let (s, v) = einloesen(&elw, &neu, &c).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(adresse_am_elw(&elw).await, neu);
+    assert!(aktionen(&elw.pool)
+        .await
+        .contains(&"instanz_adresse_geaendert".to_string()));
+}
+
+#[tokio::test]
+async fn eine_widerrufene_fremde_org_haelt_die_adresse_nicht() {
+    let (hub, elw) = gekoppelt().await;
+    let c = code_zweite_org(&hub).await;
+    let (s, v) = einloesen_zweite_org(&elw, &hub.adresse, &c).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sqlx::query(
+        "UPDATE instanz_kopplung_org SET widerrufen_at = '2026-11-30 10:00:00' \
+         WHERE org_id <> 1",
+    )
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+    widerrufen(&elw).await;
+    let c = code(&hub).await;
+    let neu = umgelenkt(&hub.adresse);
+    let (s, v) = einloesen(&elw, &neu, &c).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(adresse_am_elw(&elw).await, neu);
+}
+
 /// Ein Proxy zwischen ELW und Hub, der den Schlüssel in der Anfrage oder der Antwort austauscht.
 async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

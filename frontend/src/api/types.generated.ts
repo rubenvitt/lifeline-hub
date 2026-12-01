@@ -5129,6 +5129,11 @@ export interface components {
             /** @description Mit dieser Instanz besteht schon eine Kopplung. */
             gekoppelt: boolean;
             kennung: string;
+            /**
+             * @description Dieselbe Kennung mit demselben Fingerabdruck kam auch aus einer anderen Quelle: eine davon
+             *     kann gefälscht sein (LLH-2181, INST-03). Die Adresse vor dem Übernehmen prüfen.
+             */
+            mehrfach: boolean;
             name: string;
             /** Format: int32 */
             protokoll: number;
