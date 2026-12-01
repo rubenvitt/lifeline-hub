@@ -157,6 +157,18 @@ Zeitspalten (ADR-0012).
 > eine Zeitrechnung geht, steht mit dem Prüfer der API in `ZAHLEN`. Wächter: die Tests in
 > `spiegel::werte`.
 
+## Nachtrag nach dem Review (01.12.2026)
+
+Eine Zeile mit verworfenen Werten kann danach an der Datenbank scheitern: an einer `CHECK`-Bedingung
+über die geleerte Spalte (etwa `einsatz_kraft_zeitachse`: `gestrichen_at` und `streichgrund` nur
+zusammen) oder an einem Upsert, dem die `NOT NULL`-Spalte fehlt (`einsatz_unterkunft_richtwert`,
+SQLite prüft `NOT NULL` vor dem Konflikt). Sie käme sonst in jedem Takt wieder. Sie wird behandelt
+wie eine neue Zeile ohne gültigen Pflicht-Zeitpunkt: Die bisherige Fassung bleibt, der Hinweis
+haftet, der Stand rückt vor. Der Kopf hat keine solche Bedingung.
+
+Offen als Folgeaufgabe: Zeilen, die auf eine so ausgelassene (oder „zu große“) Zeile verweisen,
+warten mit „Bezug fehlt“ und halten den Stand fest, bis der Führer die ausgelassene Zeile ändert.
+
 ## Dem Builder überlassen
 
 - Name und genaue Schnittstelle des Moduls, Wortlaut der Hinweise.

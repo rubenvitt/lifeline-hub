@@ -313,6 +313,8 @@ async fn uebernehme_zeilen(
         .collect();
     let mut offen: Vec<Offen> = Vec::new();
     let mut fehler: HashMap<(&str, &str), String> = HashMap::new();
+    // Zeilen mit verworfenen Werten der Gegenstelle und deren Spalten (LLH-2339).
+    let mut geprueft_verworfen: HashMap<(&str, &str), Vec<String>> = HashMap::new();
     loop {
         let vorher = wartend.len();
         let mut naechste = Vec::new();
@@ -356,9 +358,13 @@ async fn uebernehme_zeilen(
                     // Werte der Gegenstelle prüfen (LLH-2339). Eine neue Zeile ohne gültigen
                     // Pflicht-Zeitpunkt ohne Vorgabe lässt sich nicht anlegen: Sie fehlt wie eine
                     // Zeile „zu groß“ mit haftendem Hinweis, ohne den Stand festzuhalten.
-                    if let Some(spalte) =
-                        abweichungen.pruefe(t, &l.kennung, &z.schluessel, &mut werte)
-                    {
+                    let (pflicht, verworfen) =
+                        abweichungen.pruefe(t, &l.kennung, &z.schluessel, &mut werte);
+                    if !verworfen.is_empty() {
+                        geprueft_verworfen
+                            .insert((z.art.as_str(), z.schluessel.as_str()), verworfen);
+                    }
+                    if let Some(spalte) = pflicht {
                         if abbildung::einsatz_lokal(conn, einsatz_id, &z.art, &z.schluessel)
                             .await?
                             .is_none()
@@ -418,6 +424,21 @@ async fn uebernehme_zeilen(
     let mut nachholen_ab: Option<i64> = None;
     let mut katalog_ab: Option<i64> = None;
     for z in &wartend {
+        let schluessel = (z.art.as_str(), z.schluessel.as_str());
+        // Lehnt die Datenbank eine Zeile ab, deren Werte die Prüfung verändert hat (eine
+        // Bedingung über eine geleerte Spalte, ein Upsert ohne Pflichtspalte), käme sie sonst in
+        // jedem Takt wieder: Sie bleibt in der bisherigen Fassung, mit haftendem Hinweis, ohne
+        // den Stand festzuhalten (LLH-2339, Review).
+        if let (Some(_), Some(spalten)) =
+            (fehler.get(&schluessel), geprueft_verworfen.get(&schluessel))
+        {
+            ergebnis.hinweise.push(ungueltig_hinweis(
+                &z.art,
+                &z.schluessel,
+                &spalten.join(", "),
+            ));
+            continue;
+        }
         let grund = fehler
             .get(&(z.art.as_str(), z.schluessel.as_str()))
             .cloned()
@@ -579,7 +600,7 @@ async fn kopf_uebernehmen(
         return Err(AppError::Internal("Kopf nicht abbildbar".into()));
     };
     // `einsatz` hat keine Pflichtspalte ohne Vorgabe: Der Kopf kommt immer an (LLH-2339).
-    let pflicht = abweichungen.pruefe(t, &l.kennung, &kopf.schluessel, &mut werte);
+    let (pflicht, _) = abweichungen.pruefe(t, &l.kennung, &kopf.schluessel, &mut werte);
     debug_assert!(
         pflicht.is_none(),
         "Kopf mit Pflichtspalte ohne Vorgabe: {pflicht:?}"
@@ -1414,15 +1435,16 @@ struct Abweichungen(BTreeMap<(String, String, Umgang), BTreeSet<String>>);
 
 impl Abweichungen {
     /// Prüft die Werte einer Zeile ([`werte::pruefe`]), merkt und protokolliert die Abweichungen;
-    /// liefert eine entfernte Pflichtspalte ohne Vorgabe.
+    /// liefert eine entfernte Pflichtspalte ohne Vorgabe und die Spalten aller verworfenen Werte.
     fn pruefe(
         &mut self,
         t: &Tabelle,
         kennung: &str,
         schluessel: &str,
         werte: &mut Vec<(String, Value)>,
-    ) -> Option<String> {
+    ) -> (Option<String>, Vec<String>) {
         let g = werte::pruefe(t, werte);
+        let spalten = g.abweichungen.iter().map(|a| a.spalte.clone()).collect();
         for a in g.abweichungen {
             tracing::warn!(
                 kennung,
@@ -1436,7 +1458,7 @@ impl Abweichungen {
                 .or_default()
                 .insert(schluessel.to_owned());
         }
-        g.pflicht_ohne_vorgabe
+        (g.pflicht_ohne_vorgabe, spalten)
     }
 
     /// Ein Hinweis je Tabelle, Spalte und Umgang.

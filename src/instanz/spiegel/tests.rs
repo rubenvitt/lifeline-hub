@@ -3143,3 +3143,50 @@ async fn einstellungen_mit_zahlen_ausserhalb_der_grenzen_kommen_ohne_sie_an() {
         (None, Some(600), Some("Europe/Berlin"))
     );
 }
+
+/// Review LLH-2339: Lehnt die Datenbank eine Zeile nach der Prüfung ab (hier ein Upsert, dem die
+/// Pflichtspalte fehlt), behält der Spiegel die bisherige Fassung mit haftendem Hinweis und holt
+/// die Zeile nicht in jedem Takt neu.
+#[tokio::test]
+async fn abgelehnte_zeile_nach_der_pruefung_haelt_den_stand_nicht_fest() {
+    let (f, s) = zwei_seiten().await;
+    let (id, _) = fuehrer_mit_etb(&f).await;
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_unterkunft_richtwert (einsatz_id, schluessel, wert, geaendert_at) \
+             VALUES ({id}, 'qm', 3.5, '2026-11-10 00:00:00')"
+        ),
+    )
+    .await;
+    assert!(abgleichen_bis_ruhe(&f, &s).await.is_empty());
+    exec(
+        &f,
+        &format!(
+            "UPDATE einsatz_unterkunft_richtwert SET wert = 4.0, \
+             geaendert_at = '2026-11-11T00:00:00' WHERE einsatz_id = {id}"
+        ),
+    )
+    .await;
+    let (_, hinweise) = abgleichen_mit_hinweisen(&f, &s, 120).await;
+    assert!(
+        hinweise
+            .iter()
+            .any(|h| h.starts_with("Zeile einsatz_unterkunft_richtwert ")
+                && h.contains("hat einen ungültigen Zeitpunkt")),
+        "{hinweise:?}"
+    );
+    let stand_f: i64 = eine(&f, "SELECT MAX(stand) FROM einsatz_aenderung").await;
+    let stand_s: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    assert_eq!(
+        stand_s, stand_f,
+        "der Stand bleibt nicht vor der Zeile stehen"
+    );
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
+    let (wert, zeit): (f64, String) =
+        sqlx::query_as("SELECT wert, geaendert_at FROM einsatz_unterkunft_richtwert")
+            .fetch_one(&s)
+            .await
+            .unwrap();
+    assert_eq!((wert, zeit.as_str()), (3.5, "2026-11-10 00:00:00"));
+}

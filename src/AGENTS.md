@@ -957,9 +957,11 @@ Herleitung in
     `SpiegelPaket::check`), bevor ein Index, ein `expect` oder eine Rechnung sie trifft.
   - **Zeitpunkte und Zahlen der Gegenstelle prüft die Übernahme** (LLH-2339, `spiegel::werte`):
     Eine Zeitspalte nimmt nur `zeit::ist_gespeicherter_zeitpunkt` an (kanonisch, Jahr 0000–9999).
-    Ein ungültiger Wert wird in einer nullbaren Spalte leer und gilt in einer Pflichtspalte als
-    nicht geliefert; eine neue Zeile, der so eine Pflichtspalte ohne Vorgabe fehlt, kommt nicht an
-    und haftet als Hinweis am Spiegel wie „zu groß“. Eine neue Zeitspalte ohne Endung
+    Ein ungültiger Wert wird in einer nullbaren Spalte leer und gilt in einer `NOT NULL`-Spalte als
+    nicht geliefert. Eine neue Zeile, der so eine `NOT NULL`-Spalte ohne Vorgabe fehlt, und eine
+    Zeile mit verworfenen Werten, die die Datenbank danach ablehnt (`CHECK`, Upsert), kommen nicht
+    an: Die bisherige Fassung bleibt, ein Hinweis haftet am Spiegel wie „zu groß“, der Stand rückt
+    vor. Eine neue Zeitspalte ohne Endung
     `_at`/`_seit`/`_bis` steht in `werte::ZEITPUNKTE_OHNE_ENDUNG`, eine Spalte, die nur nach Zeit
     klingt, mit Grund in `werte::KEINE_ZEITPUNKTE`; eine Zahl, die in eine Zeitrechnung geht, mit
     dem Prüfer der API in `werte::ZAHLEN`. Wächter: die Tests in `spiegel::werte`, auch über die
