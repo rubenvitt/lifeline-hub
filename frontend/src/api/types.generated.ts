@@ -587,7 +587,7 @@ export interface components {
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0403_passkey_bestaetigung.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
@@ -3754,7 +3754,7 @@ export interface components {
          * @description Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
          *     `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
          *     `0169_auth_audit_sitzung_beendet.sql`, `0401_totp_einrichtung.sql` und
-         *     `0403_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test
+         *     `0405_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test
          *     `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
          *     [`AnmeldeEintragAnzeige`] (LFH-120).
          * @enum {string}
