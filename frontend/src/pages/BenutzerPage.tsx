@@ -33,6 +33,7 @@ import SitzungsListe from '../auth/SitzungsListe';
 import EinmalpasswortVergeben from '../auth/EinmalpasswortVergeben';
 import { beendeAlleSitzungenVon, beendeSitzungVon, ladeSitzungenVon } from '../api/sitzungen';
 import { globalKeys } from '../api/queryKeys';
+import { letzteEinsatzleitungVon, type BetroffenerEinsatz } from '../api/client';
 import { loadLetzteSchluessel } from '../api/instanz';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import {
@@ -113,6 +114,12 @@ export default function BenutzerPage() {
   const [zweitfaktorVon, setZweitfaktorVon] = useState<BenutzerAnzeige | null>(null);
   // Die Rückfrage vor dem Deaktivieren des letzten Schlüsselhalters (LLH-1605).
   const [deaktivierenVon, setDeaktivierenVon] = useState<BenutzerAnzeige | null>(null);
+  // Rückfrage, wenn das Konto die letzte aktive Einsatzleitung laufender Einsätze ist (LLH-2198):
+  // der Server nennt die Einsätze im 409, bestätigt wird mit einem zweiten Aufruf.
+  const [leitungRueckfrage, setLeitungRueckfrage] = useState<{
+    id: number;
+    einsaetze: BetroffenerEinsatz[];
+  } | null>(null);
   const { message } = App.useApp();
 
   const benutzerQuery = useQuery({
@@ -120,6 +127,8 @@ export default function BenutzerPage() {
     queryFn: listeBenutzer,
   });
   const benutzerListe = benutzerQuery.data ?? [];
+  const nameVon = (id: number) =>
+    benutzerListe.find((b) => b.id === id)?.anzeigename ?? 'Das Konto';
 
   /*
    * Halter des letzten Unterschriftsschlüssels (LLH-1605, Change zkvt2l8z, D5): Deaktivieren und
@@ -160,13 +169,29 @@ export default function BenutzerPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
   });
 
+  const nachDeaktivieren = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
+      qc.invalidateQueries({ queryKey: globalKeys.instanzkopplung() }),
+    ]);
   const deaktivieren = useMutation({
     mutationFn: (id: number) => deaktiviereBenutzer(id),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
-        qc.invalidateQueries({ queryKey: globalKeys.instanzkopplung() }),
-      ]),
+    onSuccess: nachDeaktivieren,
+    onError: (e, id) => {
+      const einsaetze = letzteEinsatzleitungVon(e);
+      if (einsaetze) {
+        setDeaktivierenVon(null);
+        setLeitungRueckfrage({ id, einsaetze });
+      }
+    },
+  });
+  const deaktivierenBestaetigt = useMutation({
+    mutationFn: (id: number) => deaktiviereBenutzer(id, true),
+    onSuccess: async () => {
+      setLeitungRueckfrage(null);
+      deaktivieren.reset();
+      await nachDeaktivieren();
+    },
   });
 
   // Der Bearbeiten-Dialog. Das Schließen macht `onFertig` an der Hülle, nicht dieser Erfolgszweig.
@@ -449,7 +474,9 @@ export default function BenutzerPage() {
       hinweis={
         <SeitenHinweise
           // Während der Rückfrage steht ein Fehler des Deaktivierens im Dialog, nicht doppelt hier.
-          fehler={deaktivierenVon ? null : (deaktivieren.error ?? reaktivieren.error)}
+          fehler={
+            deaktivierenVon || leitungRueckfrage ? null : (deaktivieren.error ?? reaktivieren.error)
+          }
           fehlerTitel={deaktivieren.isError ? 'Nicht deaktiviert' : 'Nicht reaktiviert'}
         />
       }
@@ -702,6 +729,47 @@ export default function BenutzerPage() {
       >
         {deaktivierenVon && <p>{warnText(deaktivierenVon)}</p>}
         <SpeicherFehler fehler={deaktivieren.error} titel="Nicht deaktiviert" />
+      </Modal>
+
+      {/* Letzte aktive Einsatzleitung (LLH-2198): der Server hat abgelehnt und die Einsätze
+          genannt; „Trotzdem deaktivieren“ sendet mit Bestätigung. Danach kann ein Admin dort eine
+          neue Einsatzleitung bestimmen (Einsatz → Einstellungen → Zugriff). */}
+      <Modal
+        open={leitungRueckfrage !== null}
+        title={
+          leitungRueckfrage
+            ? `${nameVon(leitungRueckfrage.id)} ist die letzte aktive Einsatzleitung`
+            : ''
+        }
+        okText="Trotzdem deaktivieren"
+        cancelText="Abbrechen"
+        okButtonProps={{ danger: true, loading: deaktivierenBestaetigt.isPending }}
+        cancelButtonProps={{ disabled: deaktivierenBestaetigt.isPending }}
+        closable={deaktivierenBestaetigt.isPending ? { disabled: true } : true}
+        mask={{ closable: !deaktivierenBestaetigt.isPending }}
+        keyboard={!deaktivierenBestaetigt.isPending}
+        onOk={() => leitungRueckfrage && deaktivierenBestaetigt.mutate(leitungRueckfrage.id)}
+        onCancel={() => {
+          if (deaktivierenBestaetigt.isPending) return;
+          deaktivierenBestaetigt.reset();
+          deaktivieren.reset();
+          setLeitungRueckfrage(null);
+        }}
+        destroyOnHidden
+      >
+        {leitungRueckfrage && (
+          <>
+            <p>
+              Laufende Einsätze ohne weitere aktive Einsatzleitung:{' '}
+              {leitungRueckfrage.einsaetze.map((e) => e.name).join(', ')}.
+            </p>
+            <p>
+              Danach hat dort niemand die Einsatzleitung. Ein Admin kann sie im Einsatz unter
+              Einstellungen → Zugriff neu bestimmen.
+            </p>
+          </>
+        )}
+        <SpeicherFehler fehler={deaktivierenBestaetigt.error} titel="Nicht deaktiviert" />
       </Modal>
 
       {/* Rückfrage im Dialog, nicht am Menüeintrag (Spec `datensatz-aktionsmenue`). Abbrechen ist

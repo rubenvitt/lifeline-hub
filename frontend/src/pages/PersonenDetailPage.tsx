@@ -339,7 +339,8 @@ export default function PersonenDetailPage() {
         austrittZurueckMutation.mutate({
           ...v,
           austrittId: antwort.id,
-          personId: antwort.person_id,
+          // Die Person dieser Seite; die Antwort nennt sie ohne Personen-Recht nicht (LLH-2198).
+          personId,
         }),
       );
     },

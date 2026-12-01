@@ -1,10 +1,15 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { ladeMitglieder } from '../../api/einsaetze';
+import { einsatzKeys } from '../../api/queryKeys';
+import { useAuth } from '../../auth/AuthContext';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import { NUR_LEITUNG } from '../../components/nurAnsicht';
 import { useRollen } from '../../components/instrument';
-import { darfEinsatzLeiten } from '../../einsatz/schreibrecht';
+import { darfEinsatzLeiten, darfEinsatzleitungBestimmen } from '../../einsatz/schreibrecht';
+import EinsatzleitungBestimmen from './EinsatzleitungBestimmen';
 import MitgliederAbschnitt from '../MitgliederAbschnitt';
 import { useEinstellungenAuftrag, useEinstellungenDaten } from '../EinsatzEinstellungenPage';
 
@@ -29,6 +34,16 @@ export default function EinsatzZugriff() {
   const daten = useEinstellungenDaten(einsatzId);
   const { mitgliedAufnehmen, clearAuftrag } = useEinstellungenAuftrag();
   const geladen = !daten.laedt && daten.einsatz != null;
+  const { benutzer } = useAuth();
+  // Derselbe Schlüssel wie die Liste in `MitgliederAbschnitt`: ein Abruf für beide.
+  const mitgliederQuery = useQuery({
+    queryKey: einsatzKeys.mitglieder(einsatzId),
+    queryFn: () => ladeMitglieder(einsatzId),
+  });
+  // LLH-2198: ohne aktive Einsatzleitung bestimmt der Admin der Einsatz-Org eine (Rückweg).
+  const ohneAktiveLeitung =
+    mitgliederQuery.isSuccess &&
+    !mitgliederQuery.data.some((m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv);
 
   // Erst räumen, wenn die Auswahl mit dem Auftrag eingehängt ist: vorher stünde die Sektion noch
   // im Laden, und der Auftrag wäre weg, bevor er wirkt.
@@ -41,9 +56,16 @@ export default function EinsatzZugriff() {
     return <SeitenFehler text="Zugriff nicht ladbar" onWiederholen={daten.neuLaden} />;
   }
   const darfVerwalten = darfEinsatzLeiten(daten.einsatz);
+  const zeigeBestimmen =
+    ohneAktiveLeitung && darfEinsatzleitungBestimmen(daten.einsatz, benutzer ?? null);
 
   return (
     <>
+      {zeigeBestimmen && (
+        <div style={{ marginBottom: token.margin }}>
+          <EinsatzleitungBestimmen einsatzId={einsatzId} />
+        </div>
+      )}
       {daten.istAktiv && !darfVerwalten && (
         <div style={{ marginBottom: token.margin }}>
           <RechteHinweis sichtbar text={daten.rechteGrund(NUR_LEITUNG)} />

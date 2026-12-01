@@ -9,7 +9,6 @@
 //! (404).
 
 use crate::app::AppState;
-use crate::auth::session::CurrentUser;
 use crate::befehl::repo::{BefehlAnzeige, BefehlKopf};
 use crate::befehl::{Abschnitt, Befehl};
 use crate::einsatz::kontext::{EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff};
@@ -96,40 +95,39 @@ pub async fn detail(
 /// POST /api/incidents/{id}/orders — Entwurf anlegen. Schreibrecht + aktiv.
 pub async fn anlegen(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam(einsatz_id): PfadParam<i64>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
     JsonBody(body): JsonBody<AnlegenBody<Abschnitt>>,
 ) -> Result<(StatusCode, Json<BefehlAnzeige>), AppError> {
-    kern::anlegen::<Befehl>(&state, &benutzer, einsatz_id, body).await
+    kern::anlegen::<Befehl>(&state, &ctx.benutzer, ctx.einsatz.id, body).await
 }
 
 /// PATCH /api/incidents/{id}/orders/{bid} — nur solange Entwurf (sonst 422).
 pub async fn aktualisieren(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<PatchBody<Abschnitt>>,
 ) -> Result<Json<BefehlAnzeige>, AppError> {
-    kern::aktualisieren::<Befehl>(&state, &benutzer, einsatz_id, bid, body).await
+    kern::aktualisieren::<Befehl>(&state, ctx.einsatz.id, bid, body).await
 }
 
 /// POST /api/incidents/{id}/orders/{bid}/release — rendert + snapshottet ins ETB.
 pub async fn freigeben(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<BefehlAnzeige>, AppError> {
-    kern::freigeben::<Befehl>(&state, &benutzer, einsatz_id, bid).await
+    kern::freigeben::<Befehl>(&state, &ctx.benutzer, ctx.einsatz.id, bid).await
 }
 
 /// POST /api/incidents/{id}/orders/{bid}/revise — neue Entwurfs-Version.
 pub async fn fortschreiben(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<FortschreibenBody>,
 ) -> Result<(StatusCode, Json<BefehlAnzeige>), AppError> {
-    kern::fortschreiben::<Befehl>(&state, &benutzer, einsatz_id, bid, body).await
+    kern::fortschreiben::<Befehl>(&state, &ctx.benutzer, ctx.einsatz.id, bid, body).await
 }
 
 /// Quittung oder Rücknahme. Ein Abschnittsgerät erreicht nur eigene Einträge eines Befehls, den
@@ -182,66 +180,56 @@ pub async fn quittung_zuruecknehmen(
 /// GET /api/incidents/{id}/orders/{bid}/enclosures — Bild-Anlagen (LFH-1028). Lesezugriff.
 pub async fn anlagen(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzLesezugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<DokumentAnlageAnzeige>>, AppError> {
-    kern::anlagen::<Befehl>(&state, &benutzer, einsatz_id, bid).await
+    kern::anlagen::<Befehl>(&state, ctx.einsatz.id, bid).await
 }
 
 /// POST /api/incidents/{id}/orders/{bid}/enclosures — Anlage anfügen (Multipart: `datei`,
 /// `art`, `titel`, `stand_at`), nur im Entwurf.
 pub async fn anlage_ablegen(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
     multipart: Multipart,
 ) -> Result<(StatusCode, Json<DokumentAnlageAnzeige>), AppError> {
-    kern::anlage_ablegen::<Befehl>(&state, &benutzer, einsatz_id, bid, multipart).await
+    kern::anlage_ablegen::<Befehl>(&state, &ctx.benutzer, ctx.einsatz.id, bid, multipart).await
 }
 
 /// GET /api/incidents/{id}/orders/{bid}/enclosures/{aid}/file — Download (`?fassung=`).
 pub async fn anlage_datei(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid, aid)): PfadParam<(i64, i64, i64)>,
+    ctx: EinsatzLesezugriff<Auftraege>,
+    PfadParam((_, bid, aid)): PfadParam<(i64, i64, i64)>,
     param: FassungParam,
     req_headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let fassung = param.fassung()?;
-    kern::anlage_datei::<Befehl>(
-        &state,
-        &benutzer,
-        einsatz_id,
-        bid,
-        aid,
-        fassung,
-        &req_headers,
-    )
-    .await
+    kern::anlage_datei::<Befehl>(&state, ctx.einsatz.id, bid, aid, fassung, &req_headers).await
 }
 
 /// DELETE /api/incidents/{id}/orders/{bid}/enclosures/{aid} — nur im Entwurf.
 pub async fn anlage_entfernen(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid, aid)): PfadParam<(i64, i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid, aid)): PfadParam<(i64, i64, i64)>,
 ) -> Result<StatusCode, AppError> {
-    kern::anlage_entfernen::<Befehl>(&state, &benutzer, einsatz_id, bid, aid).await
+    kern::anlage_entfernen::<Befehl>(&state, ctx.einsatz.id, bid, aid).await
 }
 
 /// POST /api/incidents/{id}/orders/{bid}/deliveries — die freigegebene Fassung per E-Mail
 /// senden (LLH-2093). Schreibrecht + aktiv.
 pub async fn create_deliveries(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
-    PfadParam((einsatz_id, bid)): PfadParam<(i64, i64)>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((_, bid)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<crate::routes::ausgang::CreateDeliveriesBody>,
 ) -> Result<(StatusCode, Json<Vec<crate::ausgang::Versand>>), AppError> {
-    let einsatz = kern::fordere_schreiben::<Befehl>(&state, &benutzer, einsatz_id).await?;
     crate::routes::ausgang::anlegen_dokument(
         &state,
-        benutzer.id,
-        &einsatz,
+        ctx.benutzer.id,
+        &ctx.einsatz,
         crate::ausgang::QuelleArt::Befehl,
         bid,
         body,

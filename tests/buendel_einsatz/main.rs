@@ -56,6 +56,8 @@ mod einsatz_kontext;
 mod einsatz_kontext_guard;
 #[path = "../einsatz_kopf_konflikt.rs"]
 mod einsatz_kopf_konflikt;
+#[path = "../einsatz_leitung_schutz.rs"]
+mod einsatz_leitung_schutz;
 #[path = "../einsatz_live.rs"]
 mod einsatz_live;
 #[path = "../einsatz_material.rs"]
@@ -88,3 +90,5 @@ mod einsatzrolle_mitarbeit;
 mod loeschersuchen;
 #[path = "../nachbereitung.rs"]
 mod nachbereitung;
+#[path = "../uhs_modulrecht.rs"]
+mod uhs_modulrecht;

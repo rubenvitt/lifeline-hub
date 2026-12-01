@@ -24,6 +24,7 @@ import {
   Feld,
   Paneel,
   Stapel,
+  Status,
   Textstufe,
   schriftStil,
   useRollen,
@@ -281,9 +282,13 @@ export default function MitgliederAbschnitt({
    * (`routes/einsatz.rs`). Statt einer Aktion, die nie gelingt, steht sie gesperrt mit Grund da.
    * Abgeleitet aus der Liste, die die Tabelle zeigt.
    */
-  const leitungen = mitglieder.filter((m) => m.einsatz_rolle === 'einsatzleitung').length;
+  // Nur aktive Konten zählen (LLH-2198, wie der Server): eine deaktivierte Einsatzleitung und
+  // ein Stellvertreter halten den Einsatz nicht.
+  const leitungen = mitglieder.filter(
+    (m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv,
+  ).length;
   const istLetzteLeitung = (m: MitgliedAnzeige) =>
-    m.einsatz_rolle === 'einsatzleitung' && leitungen <= 1;
+    m.einsatz_rolle === 'einsatzleitung' && m.aktiv && leitungen <= 1;
   const grundId = (m: MitgliedAnzeige) => `${grundPraefix}-leitung-${m.benutzer_id}`;
   /**
    * Die eigene Herabstufung fragt nach (LFH-966, Linie aus LFH-343): danach fehlt das Recht, die
@@ -411,6 +416,20 @@ export default function MitgliederAbschnitt({
     onFilter: (wert: Key | boolean, m: MitgliedAnzeige) => m.einsatz_rolle === wert,
   };
 
+  /**
+   * Der Name, bei einem inaktiven Konto mit Etikett (LLH-2198): deaktiviert oder Stellvertreter
+   * eines gespiegelten Einsatzes. „inaktiv“ statt „deaktiviert“, weil beides gemeint ist.
+   */
+  const name = (m: MitgliedAnzeige) =>
+    m.aktiv ? (
+      m.anzeigename
+    ) : (
+      <Space size={token.marginXXS} wrap>
+        {m.anzeigename}
+        <Status groesse="klein" ton="neutral" wort="inaktiv" />
+      </Space>
+    );
+
   const spalten: KatalogSpalte<MitgliedAnzeige>[] = istSchmal
     ? [
         {
@@ -420,7 +439,7 @@ export default function MitgliederAbschnitt({
           sorter: nameSortierung,
           render: (_, m) => (
             <div style={{ minWidth: 0, overflowWrap: 'break-word' }}>
-              <div>{m.anzeigename}</div>
+              <div>{name(m)}</div>
               <div
                 data-lfh="mitglied-fuehrungsstelle"
                 style={{ ...schriftStil('textKlein'), color: rollen.text2 }}
@@ -447,7 +466,13 @@ export default function MitgliederAbschnitt({
         },
       ]
     : [
-        { title: 'Name', dataIndex: 'anzeigename', key: 'name', sorter: nameSortierung },
+        {
+          title: 'Name',
+          dataIndex: 'anzeigename',
+          key: 'name',
+          sorter: nameSortierung,
+          render: (_, m) => name(m),
+        },
         {
           title: 'Führungsstelle',
           key: 'fuehrungsstelle',

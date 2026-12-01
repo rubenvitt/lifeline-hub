@@ -2397,7 +2397,7 @@ async fn entferne_loescht_mitgliedschaft() {
 }
 
 #[tokio::test]
-async fn zaehle_einsatzleitung_zaehlt_nur_leitungen() {
+async fn zaehle_aktive_einsatzleitung_zaehlt_nur_aktive_leitungen() {
     let pool = crate::db::test_pool().await;
     let leit = benutzer_anlegen(&pool, "leit").await;
     let erika = benutzer_anlegen(&pool, "erika").await;
@@ -2405,13 +2405,26 @@ async fn zaehle_einsatzleitung_zaehlt_nur_leitungen() {
     setze_rolle(&pool, einsatz.id, erika, EinsatzRolle::Beobachter)
         .await
         .unwrap();
-
-    assert_eq!(zaehle_einsatzleitung(&pool, einsatz.id).await.unwrap(), 1);
+    let zahl = || async {
+        let mut conn = pool.acquire().await.unwrap();
+        zaehle_aktive_einsatzleitung_tx(&mut conn, einsatz.id)
+            .await
+            .unwrap()
+    };
+    assert_eq!(zahl().await, 1);
 
     setze_rolle(&pool, einsatz.id, erika, EinsatzRolle::Einsatzleitung)
         .await
         .unwrap();
-    assert_eq!(zaehle_einsatzleitung(&pool, einsatz.id).await.unwrap(), 2);
+    assert_eq!(zahl().await, 2);
+
+    // LLH-2198: ein deaktiviertes Konto zählt nicht.
+    sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
+        .bind(erika)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl().await, 1);
 }
 
 /// Lädt den vollständigen `Benutzer`-Datensatz per id (für die Lese-Policy).

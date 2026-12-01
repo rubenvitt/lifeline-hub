@@ -160,6 +160,25 @@ impl EinsatzKontext {
         .await
     }
 
+    /// Ob dieser Kontext das Modul `modul_key` sehen darf, als Antwort statt Fehler (LLH-2198):
+    /// für Antworten, die ein Teil ohne Recht weglassen (UHS-Detail, Betreuungsübersicht). Ein
+    /// gekoppeltes Gerät zusätzlich nur, wenn seine Ansicht das Modul führt
+    /// (`Funktionsansicht::lese_module`). Ein 403 heißt `false`, jeder andere Fehler bleibt einer.
+    pub async fn darf_modul(&self, pool: &SqlitePool, modul_key: &str) -> Result<bool, AppError> {
+        if let Some(g) = &self.geraet {
+            if !g.ansicht.lese_module().contains(&modul_key) {
+                return Ok(false);
+            }
+        }
+        match self.fordere_modul_zugriff(pool, modul_key).await {
+            Ok(()) => Ok(true),
+            Err(AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_)) => {
+                Ok(false)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Modulfreigabe des Moduls, in das ein Weg aus einem anderen Modul heraus schreibt
     /// (Spec `modul-freigabe`; LFH-904 Chat, LFH-1051 ETB und Meldungen). Der Extractor prüft
     /// nur das Quellmodul; das Zielmodul kommt als Marker, damit kein Key als Literal driftet.
@@ -421,6 +440,44 @@ impl FromRequestParts<AppState> for EinsatzFuehrungszugriff {
 }
 
 impl Deref for EinsatzFuehrungszugriff {
+    type Target = EinsatzKontext;
+    fn deref(&self) -> &EinsatzKontext {
+        &self.0
+    }
+}
+
+/// Gate des Rückwegs „Einsatzleitung bestimmen“ (LLH-2198, Entwurf D3): Org-Floor → kein Gerät
+/// (403) → System-Admin der Einsatz-Org (sonst 403) → `fordere_aktiv`. Bewusst ohne
+/// Einsatzleitung: der Weg ist genau für den Einsatz da, der keine aktive mehr hat. Ob das so
+/// ist, prüft das Repo in seiner Schreibtransaktion (`repo::bestimme_einsatzleitung`).
+pub struct EinsatzAdminzugriff(pub EinsatzKontext);
+
+impl FromRequestParts<AppState> for EinsatzAdminzugriff {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
+        Self::check(&ctx)?;
+        Ok(Self(ctx))
+    }
+}
+
+impl EinsatzAdminzugriff {
+    /// Die Entscheidung des Gates auf einem schon extrahierten Kontext; eigene Funktion, damit
+    /// ein Test sie mit einem Gerät prüfen kann (über HTTP hält schon die Routenschranke der
+    /// Gerätesitzung jedes Gerät auf).
+    pub fn check(ctx: &EinsatzKontext) -> Result<(), AppError> {
+        if ctx.geraet.is_some() {
+            return Err(AppError::Forbidden);
+        }
+        if !(ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id) {
+            return Err(AppError::Forbidden);
+        }
+        ctx.fordere_aktiv()
+    }
+}
+
+impl Deref for EinsatzAdminzugriff {
     type Target = EinsatzKontext;
     fn deref(&self) -> &EinsatzKontext {
         &self.0

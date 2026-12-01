@@ -2,7 +2,7 @@ use super::einsatz_person::sse_person;
 use crate::app::AppState;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
-use crate::einsatz::modul::Unfallhilfsstellen;
+use crate::einsatz::modul::{Personen, Unfallhilfsstellen};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -36,12 +36,27 @@ pub struct UhsDetail {
     pub uhs: UhsAnzeige,
     pub plaetze: Vec<PlatzAnzeige>,
     pub belegungen: Vec<BelegungAnzeige>,
+    /// Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und
+    /// Bereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix).
     pub material: Vec<EinsatzMaterialAnzeige>,
     /// Kräfte an der UHS (LFH-1045); leer für das UHS-Tablet (Scope-Matrix).
     pub kraefte: Vec<crate::uhs::kraefte::UhsKraft>,
     /// Plan als Hintergrund des Platz-Layouts (LFH-999); fehlt ohne Plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<crate::uhs::plan::UhsPlanAnzeige>,
+}
+
+/// Ein Platz als Antwort: ohne Freigabe `personen` ohne Reservierungsziel (LLH-2198).
+async fn platz_antwort(
+    state: &AppState,
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+    platz: PlatzAnzeige,
+) -> Result<PlatzAnzeige, AppError> {
+    Ok(if ctx.darf_modul(&state.pool, "personen").await? {
+        platz
+    } else {
+        platz.ohne_personenbezug()
+    })
 }
 
 // ---------- ETB-/SSE-Helfer (lokales Muster wie in anderen Routen) ----------
@@ -142,39 +157,48 @@ pub async fn detail(
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_uhs(ctx.geraet.as_ref(), uhs_id)?;
     let uhs = uhs_repo::laden(&state.pool, einsatz_id, uhs_id).await?;
-    let plaetze = platz_repo::liste_je_uhs(&state.pool, uhs_id).await?;
-    let belegungen = belegung_repo::liste_je_uhs(&state.pool, uhs_id).await?;
+    let mut plaetze = platz_repo::liste_je_uhs(&state.pool, uhs_id).await?;
+    let mut belegungen = belegung_repo::liste_je_uhs(&state.pool, uhs_id).await?;
+    // Personenbezug nur mit Freigabe `personen` (LLH-2198, wie die Betreuungsübersicht); ein
+    // Gerät zusätzlich nur, wenn seine Ansicht das Modul führt.
+    if !ctx.darf_modul(&state.pool, "personen").await? {
+        plaetze = plaetze
+            .into_iter()
+            .map(PlatzAnzeige::ohne_personenbezug)
+            .collect();
+        belegungen = belegungen
+            .into_iter()
+            .map(BelegungAnzeige::ohne_personenbezug)
+            .collect();
+    }
     // Das Tablet liest weder Material noch Kräfte (Scope-Matrix); der Laptop die seiner UHS.
     let ist_tablet = ctx
         .geraet
         .as_ref()
         .is_some_and(|g| g.ansicht == crate::geraet::Funktionsansicht::UhsTablet);
-    let (material, kraefte) = if ist_tablet {
-        (Vec::new(), Vec::new())
+    // Material am Ort liest jeder Leser der UHS (LLH-1182); nur das Tablet nicht.
+    let material = if ist_tablet {
+        Vec::new()
     } else {
-        (
-            {
-                let mut material = material_repo::list_je_uhs(
-                    &state.pool,
-                    einsatz_id,
-                    uhs_id,
-                    ctx.einsatz.ist_aktiv(),
-                )
+        let mut material =
+            material_repo::list_je_uhs(&state.pool, einsatz_id, uhs_id, ctx.einsatz.ist_aktiv())
                 .await?;
-                // Der Laptop sieht nur seine UHS: Bestandsdoppel nur aus diesen Zeilen (LLH-1528).
-                if ctx.geraet.is_some() {
-                    crate::material::limit_bestandsdoppel_to_rows(&mut material);
-                }
-                material
-            },
-            crate::uhs::kraefte::liste(
-                &state.pool,
-                einsatz_id,
-                Some(uhs_id),
-                ctx.einsatz.ist_aktiv(),
-            )
-            .await?,
+        // Der Laptop sieht nur seine UHS: Bestandsdoppel nur aus diesen Zeilen (LLH-1528).
+        if ctx.geraet.is_some() {
+            crate::material::limit_bestandsdoppel_to_rows(&mut material);
+        }
+        material
+    };
+    let kraefte = if ist_tablet {
+        Vec::new()
+    } else {
+        crate::uhs::kraefte::liste(
+            &state.pool,
+            einsatz_id,
+            Some(uhs_id),
+            ctx.einsatz.ist_aktiv(),
         )
+        .await?
     };
     let plan = crate::uhs::plan::repo::laden_optional(&state.pool, einsatz_id, uhs_id).await?;
     Ok(Json(UhsDetail {
@@ -455,7 +479,10 @@ pub async fn platz_anlegen(
     )
     .await?;
     sse_uhs(&state, einsatz_id, uhs_id);
-    Ok((StatusCode::CREATED, Json(platz)))
+    Ok((
+        StatusCode::CREATED,
+        Json(platz_antwort(&state, &ctx, platz).await?),
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -495,6 +522,14 @@ pub async fn plaetze_bulk_anlegen(
     )
     .await?;
     sse_uhs(&state, einsatz_id, uhs_id);
+    let plaetze = if ctx.darf_modul(&state.pool, "personen").await? {
+        plaetze
+    } else {
+        plaetze
+            .into_iter()
+            .map(PlatzAnzeige::ohne_personenbezug)
+            .collect()
+    };
     Ok((StatusCode::CREATED, Json(plaetze)))
 }
 
@@ -532,7 +567,7 @@ pub async fn platz_aktualisieren(
     )
     .await?;
     sse_uhs(&state, einsatz_id, uhs_id);
-    Ok(Json(platz))
+    Ok(Json(platz_antwort(&state, &ctx, platz).await?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -558,11 +593,13 @@ pub async fn platz_verfuegbarkeit(
         &body.verfuegbarkeit,
         "Unbekannte Verfügbarkeit",
     )?;
-    // Bei Reservierung: Person muss zum Einsatz gehören (404 sonst).
+    // Bei Reservierung: Person muss zum Einsatz gehören (404 sonst). Wer für eine Person
+    // reserviert, braucht die Freigabe `personen` (LLH-2198), geprüft vor dem Laden der Person.
     if body.verfuegbarkeit == "reserviert" {
         let pid_ziel = body.reserviert_fuer_person_id.ok_or_else(|| {
             AppError::Validation("Reservierung erfordert eine Ziel-Person".into())
         })?;
+        ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
         stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), pid_ziel).await?;
         person_repo::laden(&state.pool, einsatz_id, pid_ziel).await?;
     }
@@ -575,7 +612,7 @@ pub async fn platz_verfuegbarkeit(
     )
     .await?;
     sse_uhs(&state, einsatz_id, uhs_id);
-    Ok(Json(platz))
+    Ok(Json(platz_antwort(&state, &ctx, platz).await?))
 }
 
 /// DELETE /api/incidents/{id}/uhs/{uid}/seats/{pid} — Platz-Soft-Delete.
@@ -616,6 +653,8 @@ pub async fn belegung(
     let einsatz_id = ctx.einsatz.id;
     let art = BelegungsArt::parse(&body.art)
         .ok_or_else(|| AppError::Validation("Unbekannte Belegungs-Art".into()))?;
+    // Belegen ändert den Aufenthalt einer Person: Freigabe `personen` dazu (LLH-2198).
+    ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
     let person = person_repo::laden(&state.pool, einsatz_id, person_id).await?;
     let notiz = trimme(body.notiz);
@@ -707,9 +746,11 @@ pub async fn belegung_zuruecknehmen(
     PfadParam((_eid, person_id, belegung_id)): PfadParam<(i64, i64, i64)>,
 ) -> Result<(StatusCode, Json<BelegungRuecknahme>), AppError> {
     let einsatz_id = ctx.einsatz.id;
+    // Wie das Belegen: Freigabe `personen` dazu (LLH-2198).
+    ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
     let austritt = belegung_repo::laden(&state.pool, einsatz_id, belegung_id).await?;
-    if austritt.person_id != person_id {
+    if austritt.person_id != Some(person_id) {
         return Err(AppError::NotFound);
     }
     stelle::fordere_ziel_uhs(ctx.geraet.as_ref(), Some(austritt.uhs_id))?;

@@ -15,6 +15,7 @@ function mitglied(id: number, name: string, funktion?: Fuehrungsfunktion): Mitgl
     benutzername: name.toLowerCase(),
     einsatz_rolle: 'fuehrungspersonal',
     zugewiesen_at: '2026-11-08 10:00:00',
+    aktiv: true,
     ...(funktion ? { fuehrungsfunktion: funktion } : {}),
   };
 }

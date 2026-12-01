@@ -144,6 +144,7 @@ modul_marker! {
     Etb => "etb",
     Erinnerungen => "erinnerungen",
     Nachforderungen => "nachforderungen",
+    Lageberichte => "lageberichte",
 }
 
 /// Pfad-Präfix (app.rs-Route) → erwarteter Modul-Key (LFH-230). `None` = modul-lose
@@ -152,6 +153,13 @@ modul_marker! {
 /// nicht-DEFERRED-Routen (die der Guard prüft) müssen eingetragen sein. Der Guard
 /// gleicht diese Tabelle gegen die Marker in den Handler-Signaturen ab.
 pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
+    // LLH-2198: Befehle und Lageberichte stehen seit der Umstellung auf die Gate-Extraktoren
+    // unter dem Wächter.
+    ("/api/incidents/{id}/orders", Some("auftraege")),
+    (
+        "/api/incidents/{id}/situation-reports",
+        Some("lageberichte"),
+    ),
     (
         "/api/incidents/{id}/situation/reports",
         Some("lagemeldungen"),

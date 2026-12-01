@@ -97,6 +97,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
   sicherung_heruntergeladen: 'Sicherung heruntergeladen',
+  einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
 };
 
 /**

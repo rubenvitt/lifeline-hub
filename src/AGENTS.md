@@ -1062,10 +1062,17 @@ sie stehen nur dort.
 
 - **Ein Handler trägt `EinsatzErfassungszugriff` oder `EinsatzErfassungsfreigabe`
   (`einsatz/kontext.rs`, `fordere_erfassungsrecht` in `einsatz/berechtigung.rs`) nur nach bewusster
-  Entscheidung.** Die Positivliste steht im Design-Doc
-  `docs/superpowers/specs/2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit-design.md` (D3); ein
-  Handler kommt erst dazu, wenn dieses Dokument es nennt. Ein bloßes Lockern am Handler ist keine
-  Entscheidung.
+  Entscheidung.** Die Positivliste steht als `ERFASSUNGS_HANDLER` in
+  `tests/einsatz_kontext_guard.rs` (LLH-2198); der Wächter bricht bei jedem Handler mit
+  Erfassungs-Gate außerhalb der Liste und bei jedem Eintrag ohne solchen Handler. Herleitung:
+  `docs/superpowers/specs/2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit-design.md` (D3). Ein bloßes
+  Lockern am Handler ist keine Entscheidung.
+- **`EinsatzRolle::darf_erfassen` ist eine Positivliste** (LLH-2198): eine neue Rolle erfasst
+  erst, wenn sie dort steht.
+- **Eine schreibende Einsatz-Route (POST/PUT/PATCH/DELETE) mit `EinsatzLesezugriff`** steht mit
+  Begründung in `LESE_GATE_SCHREIBT` desselben Wächters (LLH-2198): eigener Lesestand oder ein
+  Recht, das der Rumpf prüft, weil kein Gate-Typ es abbildet. Sonst zieht sie ein Schreib-,
+  Erfassungs- oder Leitungs-Gate.
 - **Weil `darf_schreiben()` für Mitarbeit falsch bleibt**, schließt jeder Weg, der Schreibrecht
   prüft (Benachrichtigungen, Zuweisungen, Auflösung von Funktionen), sie aus; nur das
   Erfassungs-Gate lässt sie ein.

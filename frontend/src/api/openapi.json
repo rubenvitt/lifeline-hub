@@ -1438,7 +1438,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0400_admin_audit_sicherung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0403_admin_audit_einsatzleitung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1510,7 +1510,8 @@
           "aufbewahrung_frist_geaendert",
           "skelett_frist_geaendert",
           "nachbereitung_frist_geaendert",
-          "sicherung_heruntergeladen"
+          "sicherung_heruntergeladen",
+          "einsatzleitung_bestimmt"
         ]
       },
       "AdressatKategorie": {
@@ -3961,7 +3962,6 @@
         "required": [
           "id",
           "einsatz_id",
-          "person_id",
           "uhs_id",
           "art",
           "zeitpunkt_at",
@@ -3990,8 +3990,12 @@
             ]
           },
           "person_id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Immer gesetzt, nur ohne Freigabe `personen` weggelassen (LLH-2198,\n[`BelegungAnzeige::ohne_personenbezug`])."
           },
           "platz_id": {
             "type": [
@@ -16705,9 +16709,14 @@
           "anzeigename",
           "benutzername",
           "einsatz_rolle",
-          "zugewiesen_at"
+          "zugewiesen_at",
+          "aktiv"
         ],
         "properties": {
+          "aktiv": {
+            "type": "boolean",
+            "description": "Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines\ngespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung."
+          },
           "anzeigename": {
             "type": "string"
           },
@@ -20430,7 +20439,8 @@
               "integer",
               "null"
             ],
-            "format": "int64"
+            "format": "int64",
+            "description": "Fehlt ohne Freigabe `personen` (LLH-2198, [`PlatzAnzeige::ohne_personenbezug`])."
           },
           "storniert_at": {
             "type": [
@@ -24021,7 +24031,8 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/EinsatzMaterialAnzeige"
-                }
+                },
+                "description": "Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und\nBereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix)."
               },
               "plaetze": {
                 "type": "array",

@@ -39,6 +39,7 @@ function mitglied(over: Partial<Record<string, unknown>> = {}) {
     benutzername: 'eva',
     einsatz_rolle: 'fuehrungspersonal',
     zugewiesen_at: '2026-05-23 10:00:00',
+    aktiv: true,
     ...over,
   };
 }
@@ -503,6 +504,26 @@ describe('MitgliederAbschnitt', () => {
       const eva = await zeile('Eva Einsatz');
       expect(within(eva).getByRole('button', { name: 'Entfernen' })).toBeEnabled();
       expect(within(eva).queryByText(LETZTE_EINSATZLEITUNG_TEXT)).toBeNull();
+    });
+
+    // LLH-2198: eine inaktive Einsatzleitung zählt nicht, wie am Server.
+    it('sperrt die letzte aktive Einsatzleitung, auch neben einer inaktiven', async () => {
+      server.use(
+        meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
+        http.get('/api/incidents/7/members', () =>
+          HttpResponse.json([leitung(1, 'Lea'), { ...leitung(3, 'Leo'), aktiv: false }]),
+        ),
+        http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+      );
+      renderMitProviders(
+        <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+      );
+      const lea = await zeile('Lea');
+      expect(within(lea).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+      const leo = await zeile('Leo');
+      expect(within(leo).getByText('inaktiv')).toBeInTheDocument();
+      expect(within(leo).getByRole('button', { name: 'Entfernen' })).toBeEnabled();
+      expect(within(lea).queryByText('inaktiv')).toBeNull();
     });
 
     it('mit zwei Einsatzleitungen ist keine gesperrt', async () => {

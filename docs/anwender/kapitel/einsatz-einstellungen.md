@@ -295,7 +295,8 @@ die Organisation selbst ausblendet, bleibt auch mit Vorlage ausgeblendet.
   Die Hinweise „Vorgabe der Organisation: …“ in „Module“ sieht jede Person, die im Einsatz
   mitarbeitet oder zur Organisation des Einsatzes gehört, auch ohne Rolle in der Organisation.
 - „Zugriff“ bedient nur die Einsatzleitung eines laufenden Einsatzes, auch ein System-Admin nur
-  mit dieser Rolle.
+  mit dieser Rolle. Hat der Einsatz keine aktive Einsatzleitung mehr, bestimmt ein System-Admin der
+  Organisation dort eine neue ([Rechte im Einsatz](rechte-im-einsatz.md)).
 - „Ablösung“ ändern die Einsatzleitung und das Führungspersonal eines laufenden Einsatzes, wie
   die Rhythmus-Vorgabe eines Abschnitts; ein System-Admin ohne Rolle im Einsatz sieht sie nur.
   Das gilt für das Schichtmodell wie für „Dienst und Ruhe“.

@@ -1,15 +1,12 @@
 //! Gemeinsame Handler-Logik der Vorlagen-Dokumente (`routes::befehl`, `routes::lagebericht`).
-//! Die Handler selbst stehen weiter in den beiden Route-Modulen und reichen nur durch; hier
-//! liegen Rechteprüfung, Validierung, Repo-Aufruf und Live-Ereignis, für beide Arten gleich.
+//! Die Handler selbst stehen weiter in den beiden Route-Modulen und ziehen die Gate-Extraktoren
+//! (ADR-0005, LLH-2198); hier liegen Validierung, Repo-Aufruf und Live-Ereignis, für beide Arten
+//! gleich. Rechte prüft hier nichts mehr.
 
 use crate::anhang;
 use crate::app::AppState;
 use crate::auftrag::eingabe::{validate_verteiler, EmpfaengerEingabeReq};
 use crate::auth::Benutzer;
-use crate::einsatz::berechtigung::{
-    fordere_aktiv, fordere_lesezugriff, fordere_modul_zugriff_laden, fordere_schreibrecht,
-};
-use crate::einsatz::repo as einsatz_repo;
 use crate::error::AppError;
 use crate::etb::normalisiere_zeit;
 use crate::live::LiveEvent;
@@ -59,60 +56,8 @@ fn sse_anlagen<T: DokumentRoute>(state: &AppState, einsatz_id: i64, id: i64) {
         .publiziere_objekt_mit(einsatz_id, T::LIVE, T::LIVE_ID, id, &["anlagen"]);
 }
 
-/// Lesezugriff (inkl. Beobachter) plus Modul-Freigabe.
-async fn fordere_lesen<T: DokumentRoute>(
-    state: &AppState,
-    benutzer: &Benutzer,
-    einsatz_id: i64,
-) -> Result<(), AppError> {
-    let einsatz = einsatz_repo::laden(&state.pool, einsatz_id).await?;
-    let rolle = einsatz_repo::rolle_von(&state.pool, einsatz_id, benutzer.id).await?;
-    fordere_lesezugriff(benutzer, &einsatz, rolle)?;
-    fordere_modul_zugriff_laden(
-        &state.pool,
-        einsatz_id,
-        einsatz.org_id,
-        T::MODUL_KEY,
-        benutzer,
-        rolle,
-    )
-    .await
-}
-
-/// Schreibrecht plus Modul-Freigabe, Einsatz aktiv. Liefert den geladenen Einsatz (der
-/// Ausgangskorb braucht seine Organisation, LLH-2093).
-pub(crate) async fn fordere_schreiben<T: DokumentRoute>(
-    state: &AppState,
-    benutzer: &Benutzer,
-    einsatz_id: i64,
-) -> Result<crate::einsatz::Einsatz, AppError> {
-    let einsatz = einsatz_repo::laden(&state.pool, einsatz_id).await?;
-    let rolle = einsatz_repo::rolle_von(&state.pool, einsatz_id, benutzer.id).await?;
-    fordere_schreibrecht(rolle)?;
-    fordere_modul_zugriff_laden(
-        &state.pool,
-        einsatz_id,
-        einsatz.org_id,
-        T::MODUL_KEY,
-        benutzer,
-        rolle,
-    )
-    .await?;
-    fordere_aktiv(&einsatz)?;
-    Ok(einsatz)
-}
-
-pub async fn liste<T: DokumentRoute>(
-    state: &AppState,
-    benutzer: &Benutzer,
-    einsatz_id: i64,
-) -> Result<Json<Vec<T::Kopf>>, AppError> {
-    fordere_lesen::<T>(state, benutzer, einsatz_id).await?;
-    Ok(Json(liste_geprueft::<T>(state, einsatz_id).await?))
-}
-
-/// Die Liste ohne eigene Rechteprüfung: der Aufrufer hat sie schon über den Einsatzkontext
-/// gezogen (`routes::befehl`, LLH-1190).
+/// Die Liste. Die Rechte prüft der Gate-Extraktor des Handlers (`EinsatzLesezugriff<M>`,
+/// LLH-2198); die Funktionen hier prüfen keine Rechte.
 pub async fn liste_geprueft<T: DokumentRoute>(
     state: &AppState,
     einsatz_id: i64,
@@ -121,17 +66,7 @@ pub async fn liste_geprueft<T: DokumentRoute>(
     Ok(alle.into_iter().map(Into::into).collect())
 }
 
-pub async fn detail<T: DokumentRoute>(
-    state: &AppState,
-    benutzer: &Benutzer,
-    einsatz_id: i64,
-    id: i64,
-) -> Result<Json<T::Anzeige>, AppError> {
-    fordere_lesen::<T>(state, benutzer, einsatz_id).await?;
-    Ok(Json(detail_geprueft::<T>(state, einsatz_id, id).await?))
-}
-
-/// Das Detail ohne eigene Rechteprüfung, wie [`liste_geprueft`].
+/// Das Detail, wie [`liste_geprueft`] ohne eigene Rechteprüfung.
 pub async fn detail_geprueft<T: DokumentRoute>(
     state: &AppState,
     einsatz_id: i64,
@@ -195,8 +130,6 @@ pub async fn anlegen<T: DokumentRoute>(
     einsatz_id: i64,
     mut body: AnlegenBody<T::Abschnitt>,
 ) -> Result<(StatusCode, Json<T::Anzeige>), AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
-
     let Some(v) = vorlage::<T>(&body.vorlage) else {
         return Err(AppError::Validation("Unbekannte Vorlage".into()));
     };
@@ -236,13 +169,10 @@ pub struct PatchBody<A> {
 /// Nur solange Entwurf (sonst 422).
 pub async fn aktualisieren<T: DokumentRoute>(
     state: &AppState,
-    benutzer: &Benutzer,
     einsatz_id: i64,
     id: i64,
     mut body: PatchBody<T::Abschnitt>,
 ) -> Result<Json<T::Anzeige>, AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
-
     // Der Verteiler (LLH-1172) als Feld für sich vor dem Zusammenhang (400 vor 422): Art ohne
     // Verteiler, Zahl, Typ und Textgrenzen vor der ersten Abfrage, dann Ziel im Einsatz.
     let verteiler = match &body.verteiler {
@@ -302,8 +232,6 @@ pub async fn freigeben<T: DokumentRoute>(
     einsatz_id: i64,
     id: i64,
 ) -> Result<Json<T::Anzeige>, AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
-
     // Laden, Status prüfen, validieren, rendern und schreiben in EINER Transaktion, auf
     // demselben Weg wie der Demo-Import (LFH-690).
     let dok = dok_repo::freigeben_gerendert::<T>(&state.pool, einsatz_id, id, benutzer.id).await?;
@@ -373,8 +301,6 @@ pub async fn fortschreiben<T: DokumentRoute>(
     id: i64,
     body: FortschreibenBody,
 ) -> Result<(StatusCode, Json<T::Anzeige>), AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
-
     let zeitstand = match body.zeitstand.as_deref() {
         Some(z) => normalisiere_zeit(z)?,
         None => jetzt(),
@@ -390,11 +316,9 @@ pub async fn fortschreiben<T: DokumentRoute>(
 /// Liste der lebenden Anlagen eines Dokuments. Lesezugriff wie das Detail.
 pub async fn anlagen<T: DokumentRoute>(
     state: &AppState,
-    benutzer: &Benutzer,
     einsatz_id: i64,
     id: i64,
 ) -> Result<Json<Vec<DokumentAnlageAnzeige>>, AppError> {
-    fordere_lesen::<T>(state, benutzer, einsatz_id).await?;
     Ok(Json(anlage::liste::<T>(&state.pool, einsatz_id, id).await?))
 }
 
@@ -484,7 +408,6 @@ pub async fn anlage_ablegen<T: DokumentRoute>(
     id: i64,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<DokumentAnlageAnzeige>), AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
     anlage::tabelle::<T>()?;
     let upload = lies_anlagen_upload(&mut multipart).await?;
     let mime =
@@ -512,14 +435,12 @@ pub async fn anlage_ablegen<T: DokumentRoute>(
 /// gibt es nicht: das PNG entsteht im Browser und trägt keine Gerätedaten (400).
 pub async fn anlage_datei<T: DokumentRoute>(
     state: &AppState,
-    benutzer: &Benutzer,
     einsatz_id: i64,
     id: i64,
     anlage_id: i64,
     fassung: Fassung,
     req_headers: &HeaderMap,
 ) -> Result<Response, AppError> {
-    fordere_lesen::<T>(state, benutzer, einsatz_id).await?;
     if fassung == Fassung::Original {
         return Err(AppError::Validation(
             "Für Anlagen gibt es keine Originalfassung".into(),
@@ -533,12 +454,10 @@ pub async fn anlage_datei<T: DokumentRoute>(
 /// Anlage entfernen, nur im Entwurf (422 sonst). Datei und Linker gehen hart.
 pub async fn anlage_entfernen<T: DokumentRoute>(
     state: &AppState,
-    benutzer: &Benutzer,
     einsatz_id: i64,
     id: i64,
     anlage_id: i64,
 ) -> Result<StatusCode, AppError> {
-    fordere_schreiben::<T>(state, benutzer, einsatz_id).await?;
     anlage::entfernen::<T>(&state.pool, einsatz_id, id, anlage_id).await?;
     sse_anlagen::<T>(state, einsatz_id, id);
     Ok(StatusCode::NO_CONTENT)

@@ -24,7 +24,12 @@ const KEINE_PERSONEN: readonly Person[] = [];
  * Genau der Text, den die Personenzelle anzeigt — und damit der Suchtext. `render` und `suchText`
  * dürfen nicht auseinanderlaufen.
  */
-function personEtikett(personId: number, personenById: ReadonlyMap<number, Person>): string {
+function personEtikett(
+  personId: number | null | undefined,
+  personenById: ReadonlyMap<number, Person>,
+): string {
+  // Ohne Recht am Modul Personen fehlt die Kennung (LLH-2198): keine Person nennen.
+  if (personId == null) return '—';
   const person = personenById.get(personId);
   if (!person) return `#${personId}`;
   return person.name
@@ -85,7 +90,7 @@ export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
           // Der Suchraum ist festgelegt: gesucht wird, was angezeigt wird; nur diese Spalte trägt
           // `suchText`.
           suchText: (b) => personEtikett(b.person_id, personenById),
-          render: (personId: number) => {
+          render: (personId: number | null | undefined) => {
             const etikett = personEtikett(personId, personenById);
             // Aufgelöste Person → Deeplink auf die Detailseite; unbekannte Person bleibt unverlinkt
             // (#id).
@@ -93,7 +98,7 @@ export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
             // Der Link bleibt hier und nicht in `karte.titel.ziel`: `ziel` verlinkte jede Zeile,
             // auch unbekannte Personen. Ohne `ziel` trägt `zelle()` diesen Knoten unverändert in
             // die Kartentitelzeile.
-            if (!personenById.has(personId)) return etikett;
+            if (personId == null || !personenById.has(personId)) return etikett;
             return (
               <KennungsLink to={pfade.personDetail(uhs.einsatz_id, personId)}>
                 {etikett}
