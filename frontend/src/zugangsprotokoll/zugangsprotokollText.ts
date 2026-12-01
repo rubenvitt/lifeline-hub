@@ -223,12 +223,23 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
 }
 
 /**
- * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel und die Gegenstelle
- * zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
- * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
+ * Bestätigtes Deaktivieren der letzten aktiven Einsatzleitung (LLH-2247): die Einsätze im Stand
+ * dieses Moments, „Letzte Einsatzleitung in: #12 Hochwasser“. `undefined` ohne Einsatz.
+ */
+export function einsatzleitungText(a: ZugangsAngaben): string | undefined {
+  if (!a.einsaetze?.length) return undefined;
+  return `Letzte Einsatzleitung in: ${a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ')}`;
+}
+
+/**
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Gegenstelle und die
+ * Einsätze ohne Leitung zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides
+ * (LLH-2161), etwa „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
  */
 export function aenderungText(a: ZugangsAngaben): string | undefined {
-  const teile = [fristText(a), instanzText(a)].filter((t): t is string => t != null);
+  const teile = [fristText(a), instanzText(a), einsatzleitungText(a)].filter(
+    (t): t is string => t != null,
+  );
   return teile.length > 0 ? teile.join(' · ') : undefined;
 }
 

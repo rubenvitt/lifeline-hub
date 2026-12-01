@@ -96,6 +96,20 @@ describe('instanzText (LLH-1490)', () => {
   });
 });
 
+describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
+  it('nennt die Einsätze, die ihre letzte aktive Einsatzleitung verloren haben', () => {
+    expect(
+      aenderungText({
+        einsaetze: [
+          { id: 12, name: 'Hochwasser' },
+          { id: 13, name: 'Sturm' },
+        ],
+      }),
+    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser, #13 Sturm');
+    expect(aenderungText({ einsaetze: [] })).toBeUndefined();
+  });
+});
+
 describe('Bestätigung nachgelieferter Schlüssel (LLH-1605)', () => {
   it('nennt Bestätigen und Zurückweisen und zeigt den Inhaber als Ziel', () => {
     expect(AKTION_TEXT.unterschrift_bestaetigt).toBe('Unterschriftsschlüssel bestätigt');

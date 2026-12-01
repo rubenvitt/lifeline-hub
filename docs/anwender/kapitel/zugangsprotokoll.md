@@ -69,7 +69,9 @@ abgewiesene Aktion hinterlässt nichts.
   „Detail“ nennt alte und neue Rolle, etwa „Rolle in der Organisation: Keine → Führungskraft der
   Organisation“. Eine reine
   Änderung des Anzeigenamens schreibt nichts.
-- **„Konto deaktiviert“** und **„Konto reaktiviert“**: unter „Benutzer“.
+- **„Konto deaktiviert“** und **„Konto reaktiviert“**: unter „Benutzer“. War die Person die letzte
+  aktive Einsatzleitung laufender Einsätze und wurde trotzdem deaktiviert, nennt „Detail“ diese
+  Einsätze, etwa „Letzte Einsatzleitung in: #12 Hochwasser“.
 - **„Sitzung beendet“**: eine Anmeldung der Person unter „Benutzer“, „Anmeldungen“ beendet, eine
   Zeile je Anmeldung. „Detail“ nennt das Gerät und den Zeitpunkt der Anmeldung, in derselben
   Form wie die Spalte „Zeitpunkt“.

@@ -297,19 +297,17 @@ pub struct DeactivateBody {
 /// Verweigert das Deaktivieren eines Kontos, das in laufenden Einsätzen die letzte aktive
 /// Einsatzleitung ist (LLH-2198), mit 409 und der Liste dieser Einsätze. Läuft in der
 /// Schreibtransaktion des Deaktivierens. Geteilt von `deaktivieren` (mit Bestätigung) und
-/// `bearbeiten` (ohne: bestätigt wird nur über `/deactivate`).
+/// `bearbeiten` (ohne: bestätigt wird nur über `/deactivate`). Bestätigt liefert es die Einsätze
+/// für die Admin-Spur (LLH-2247).
 async fn verweigere_leitung_lockout(
     conn: &mut sqlx::SqliteConnection,
     ziel_id: i64,
     bestaetigt: bool,
-) -> Result<(), AppError> {
-    if bestaetigt {
-        return Ok(());
-    }
+) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
     let einsaetze =
         crate::einsatz::repo::einsaetze_mit_letzter_aktiver_leitung_tx(conn, ziel_id).await?;
-    if einsaetze.is_empty() {
-        Ok(())
+    if bestaetigt || einsaetze.is_empty() {
+        Ok(einsaetze)
     } else {
         Err(AppError::LetzteEinsatzleitung(einsaetze))
     }
@@ -336,7 +334,7 @@ pub async fn deaktivieren(
     // `BEGIN IMMEDIATE`: die Prüfung der Einsatzleitung sieht denselben Stand, den das UPDATE
     // schreibt (LLH-2198).
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    verweigere_leitung_lockout(&mut tx, id, bestaetigt).await?;
+    let ohne_leitung = verweigere_leitung_lockout(&mut tx, id, bestaetigt).await?;
     sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -364,7 +362,11 @@ pub async fn deaktivieren(
                 id,
                 benutzername: &ziel.benutzername,
             },
-            angaben: None,
+            // Die Einsätze, die dabei ihre letzte aktive Einsatzleitung verloren (LLH-2247).
+            angaben: (!ohne_leitung.is_empty()).then(|| ZugangsAngaben {
+                einsaetze: Some(ohne_leitung),
+                ..Default::default()
+            }),
             peer_ip,
         },
     )
