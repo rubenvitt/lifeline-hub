@@ -44,7 +44,11 @@ pub const KEINE_ZEITPUNKTE: &[(&str, &str, &str)] = &[
     ("einsatz_einstellungen", "zeitzone", "Name einer Zeitzone"),
     ("etb_eintrag", "von", "Absender, Freitext"),
     ("auftrag", "zeit", "Freitext „Zeit/Wann“"),
-    ("gefahr_bewertung", "gemeldet_von", "Meldende Stelle, Freitext"),
+    (
+        "gefahr_bewertung",
+        "gemeldet_von",
+        "Meldende Stelle, Freitext",
+    ),
     (
         "fernmeldeskizze_verbindung",
         "von_art",
@@ -60,16 +64,12 @@ pub const ZAHLEN: &[(&str, &str, fn(i64) -> bool)] = &[
         "retention_dauer_tage",
         crate::einsatz::einstellungen::ist_gueltige_retention_dauer,
     ),
-    (
-        "einsatz_einstellungen",
-        "schichtplan_max_dienst_min",
-        |n| crate::abloesung::schichtplan::MAX_DIENST_BEREICH.contains(&n),
-    ),
-    (
-        "einsatz_einstellungen",
-        "schichtplan_min_ruhe_min",
-        |n| crate::abloesung::schichtplan::MIN_RUHE_BEREICH.contains(&n),
-    ),
+    ("einsatz_einstellungen", "schichtplan_max_dienst_min", |n| {
+        crate::abloesung::schichtplan::MAX_DIENST_BEREICH.contains(&n)
+    }),
+    ("einsatz_einstellungen", "schichtplan_min_ruhe_min", |n| {
+        crate::abloesung::schichtplan::MIN_RUHE_BEREICH.contains(&n)
+    }),
 ];
 
 /// Was mit einem ungültigen Wert geschieht.
@@ -291,7 +291,10 @@ mod tests {
         let g = pruefe(t, &mut w);
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(g.abweichungen.len(), 3);
-        assert!(g.abweichungen.iter().all(|a| a.umgang == Umgang::NichtGeliefert));
+        assert!(g
+            .abweichungen
+            .iter()
+            .all(|a| a.umgang == Umgang::NichtGeliefert));
         assert_eq!(g.pflicht_ohne_vorgabe, None);
 
         let vorher = werte(&[
@@ -321,11 +324,9 @@ mod tests {
         let mut alle = Vec::new();
         for g in art::GESPIEGELT {
             let t = g.tabelle;
-            let info: Vec<(String, String, Option<String>)> = sqlx::query_as(
-                sqlx::AssertSqlSafe(format!(
-                    "SELECT name, type, dflt_value FROM pragma_table_info('{t}')"
-                )),
-            )
+            let info: Vec<(String, String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(
+                format!("SELECT name, type, dflt_value FROM pragma_table_info('{t}')"),
+            ))
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -339,9 +340,11 @@ mod tests {
     }
 
     fn klingt_nach_zeit(name: &str) -> bool {
-        ["zeit", "datum", "seit", "bis", "von", "frist", "termin", "uhr"]
-            .iter()
-            .any(|w| name.contains(w))
+        [
+            "zeit", "datum", "seit", "bis", "von", "frist", "termin", "uhr",
+        ]
+        .iter()
+        .any(|w| name.contains(w))
             || name.ends_with("_ab")
             || name.ends_with("_at")
     }

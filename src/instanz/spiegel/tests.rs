@@ -2954,3 +2954,192 @@ async fn ein_kartenbild_mit_falscher_pruefsumme_am_bild_bleibt_nicht_haengen() {
         );
     }
 }
+
+// ── LLH-2339: Zeitpunkte und Zahlen der Gegenstelle ─────────────────────────────────────────
+
+/// Einsatz am Führer mit einem ETB-Eintrag; liefert (Einsatz, Konto).
+async fn fuehrer_mit_etb(f: &SqlitePool) -> (i64, i64) {
+    let erika = konto(f, "Erika").await;
+    let id: i64 = eine(
+        f,
+        "INSERT INTO einsatz (org_id, bezeichnung, nummer_jahr, nummer_lfd) \
+         VALUES (1, 'Hochwasser', 2026, 1) RETURNING id",
+    )
+    .await;
+    etb(f, id, 1, erika).await;
+    (id, erika)
+}
+
+/// Gleicht ab, bis nichts mehr kommt; liefert alle Hinweise.
+async fn abgleichen_bis_ruhe(f: &SqlitePool, s: &SqlitePool) -> Vec<String> {
+    let mut hinweise = Vec::new();
+    loop {
+        let (anzahl, h) = abgleichen_mit_hinweisen(f, s, 120).await;
+        hinweise.extend(h);
+        if anzahl == 0 {
+            return hinweise;
+        }
+    }
+}
+
+async fn spiegel_text(s: &SqlitePool, spalte: &str) -> Option<String> {
+    eine(
+        s,
+        &format!("SELECT e.{spalte} FROM einsatz e JOIN einsatz_spiegel s ON s.einsatz_id = e.id"),
+    )
+    .await
+}
+
+/// Akzeptanzkriterium: Ein Abschluss am Rand des Datumsbereichs und eine Frist im ISO-Format
+/// kommen leer an, mit Hinweis.
+#[tokio::test]
+async fn ein_einsatz_mit_abschluss_am_rand_kommt_mit_leerem_zeitpunkt_an() {
+    let (f, s) = zwei_seiten().await;
+    let (id, _) = fuehrer_mit_etb(&f).await;
+    exec(
+        &f,
+        &format!(
+            "UPDATE einsatz SET abgeschlossen_at = '+262142-12-31 00:00:00', \
+             retention_bis = '2026-11-01T00:00:00' WHERE id = {id}"
+        ),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    assert_eq!(spiegel_text(&s, "abgeschlossen_at").await, None);
+    assert_eq!(spiegel_text(&s, "retention_bis").await, None);
+    assert_eq!(
+        spiegel_text(&s, "bezeichnung").await.as_deref(),
+        Some("Hochwasser")
+    );
+    for spalte in ["einsatz.abgeschlossen_at", "einsatz.retention_bis"] {
+        assert!(
+            hinweise.iter().any(|h| h.contains(spalte)),
+            "{spalte}: {hinweise:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn ungueltige_frist_ersetzt_eine_gueltige_durch_leer() {
+    let (f, s) = zwei_seiten().await;
+    let (id, _) = fuehrer_mit_etb(&f).await;
+    exec(
+        &f,
+        &format!("UPDATE einsatz SET retention_bis = '2027-01-01 00:00:00' WHERE id = {id}"),
+    )
+    .await;
+    assert!(abgleichen_bis_ruhe(&f, &s).await.is_empty());
+    assert_eq!(
+        spiegel_text(&s, "retention_bis").await.as_deref(),
+        Some("2027-01-01 00:00:00")
+    );
+    exec(
+        &f,
+        &format!("UPDATE einsatz SET retention_bis = '+262142-12-31 00:00:00' WHERE id = {id}"),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    assert_eq!(spiegel_text(&s, "retention_bis").await, None);
+}
+
+/// Eine neue Zeile ohne gültigen Pflicht-Zeitpunkt kommt nicht an, hält den Stand aber nicht
+/// fest; sobald der Führer sie gültig liefert, ist sie da.
+#[tokio::test]
+async fn neuer_etb_eintrag_mit_ungueltiger_ereigniszeit_fehlt_mit_haftendem_hinweis() {
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let kaputt = etb(&f, id, 2, erika).await;
+    etb(&f, id, 3, erika).await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01T08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    let anfang = uebernehmen::ungueltig_anfang("etb_eintrag", &kaputt.to_string());
+    assert!(
+        hinweise.iter().any(|h| h.starts_with(&anfang)),
+        "{hinweise:?}"
+    );
+    let anzahl: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag").await;
+    assert_eq!(anzahl, 2);
+    let stand_f: i64 = eine(&f, "SELECT MAX(stand) FROM einsatz_aenderung").await;
+    let stand_s: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    assert_eq!(
+        stand_s, stand_f,
+        "der Stand bleibt nicht vor der Zeile stehen"
+    );
+    // Kein Nachholen: ohne Änderung kommt nichts mehr.
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
+
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01 08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    assert!(abgleichen_bis_ruhe(&f, &s).await.is_empty());
+    let anzahl: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag").await;
+    assert_eq!(anzahl, 3);
+}
+
+#[tokio::test]
+async fn vorhandener_etb_eintrag_behaelt_seine_ereigniszeit() {
+    let (f, s) = zwei_seiten().await;
+    let (id, _) = fuehrer_mit_etb(&f).await;
+    assert!(abgleichen_bis_ruhe(&f, &s).await.is_empty());
+    exec(
+        &f,
+        &format!(
+            "UPDATE etb_eintrag SET ereigniszeit = 'gestern', inhalt = 'Neu' \
+             WHERE einsatz_id = {id}"
+        ),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    assert!(
+        hinweise
+            .iter()
+            .any(|h| h.contains("etb_eintrag.ereigniszeit")),
+        "{hinweise:?}"
+    );
+    let (inhalt, zeit): (String, String) =
+        sqlx::query_as("SELECT inhalt, ereigniszeit FROM etb_eintrag")
+            .fetch_one(&s)
+            .await
+            .unwrap();
+    assert_eq!(
+        (inhalt.as_str(), zeit.as_str()),
+        ("Neu", "2026-11-10 00:00:00")
+    );
+}
+
+#[tokio::test]
+async fn einstellungen_mit_zahlen_ausserhalb_der_grenzen_kommen_ohne_sie_an() {
+    let (f, s) = zwei_seiten().await;
+    let (id, _) = fuehrer_mit_etb(&f).await;
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_einstellungen (einsatz_id, retention_dauer_tage, \
+             schichtplan_min_ruhe_min, zeitzone) VALUES ({id}, 1000000000, 600, 'Europe/Berlin')"
+        ),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    assert!(
+        hinweise
+            .iter()
+            .any(|h| h.contains("einsatz_einstellungen.retention_dauer_tage")),
+        "{hinweise:?}"
+    );
+    let (tage, ruhe, zone): (Option<i64>, Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT retention_dauer_tage, schichtplan_min_ruhe_min, zeitzone FROM einsatz_einstellungen",
+    )
+    .fetch_one(&s)
+    .await
+    .unwrap();
+    assert_eq!(
+        (tage, ruhe, zone.as_deref()),
+        (None, Some(600), Some("Europe/Berlin"))
+    );
+}
