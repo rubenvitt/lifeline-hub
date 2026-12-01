@@ -159,7 +159,7 @@ impl LiveEvent {
             LiveEvent::KarteBild => &["lagekarte"],
             LiveEvent::KarteFremdebene => &["lagekarte"],
             LiveEvent::Etb => &["etb"],
-            // Befehle sind Teil des Auftrags-Moduls (`routes::befehl::MODUL_KEY`).
+            // Befehle sind Teil des Auftrags-Moduls (Marker `Auftraege`).
             LiveEvent::Befehl => &["auftraege"],
             // Ein Versand gehört zu seiner Quelle: Lagebericht, Befehl (Modul `auftraege`) oder
             // Nachforderung; die Versandliste liegt hinter dem Lesen des jeweiligen Moduls

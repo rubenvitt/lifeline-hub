@@ -290,7 +290,7 @@ impl BenachrichtigungBezugTyp {
             BenachrichtigungBezugTyp::Einsatz => None,
             BenachrichtigungBezugTyp::Meldung => Some("meldungen"),
             BenachrichtigungBezugTyp::LageUebernahme => Some("lagemeldungen"),
-            // Befehle sind Teil des Auftrags-Moduls (`routes::befehl::MODUL_KEY`).
+            // Befehle sind Teil des Auftrags-Moduls (Marker `Auftraege`).
             BenachrichtigungBezugTyp::Auftrag
             | BenachrichtigungBezugTyp::AuftragEmpfaenger
             | BenachrichtigungBezugTyp::Befehl => Some("auftraege"),

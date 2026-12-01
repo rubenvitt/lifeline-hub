@@ -35,17 +35,17 @@ wire_enum! {
 impl BezugTyp {
     /// Das Modul, dem das Ziel des Bezugs gehört (LLH-2195, GER-07): wer einen Bezug setzt,
     /// braucht dessen Lesefreigabe, sonst verriete die Prüfung „Ziel existiert“ die IDs eines
-    /// Moduls, das er nicht sehen darf. Lageberichte haben keinen Marker (`DEFERRED_MODULE`),
-    /// ihr Schlüssel kommt aus ihrem Route-Modul.
+    /// Moduls, das er nicht sehen darf. Jeder Schlüssel kommt aus dem Modul-Marker.
     pub fn modul_key(self) -> &'static str {
         use crate::einsatz::modul::{
-            Auftraege, Meldungen, ModulMarker, Personen, Schaeden, Unfallhilfsstellen,
+            Auftraege, Lageberichte, Meldungen, ModulMarker, Personen, Schaeden,
+            Unfallhilfsstellen,
         };
         let key = match self {
             BezugTyp::Schaden => Schaeden::KEY,
             BezugTyp::Uhs => Unfallhilfsstellen::KEY,
             BezugTyp::Person => Personen::KEY,
-            BezugTyp::Lagebericht => Some(crate::routes::lagebericht::MODUL_KEY),
+            BezugTyp::Lagebericht => Lageberichte::KEY,
             BezugTyp::Meldung => Meldungen::KEY,
             BezugTyp::Auftrag => Auftraege::KEY,
         };
