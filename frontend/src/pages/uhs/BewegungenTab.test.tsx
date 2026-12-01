@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '../../test/server';
@@ -93,6 +93,21 @@ describe('BewegungenTab (LFH-25)', () => {
     expect(abrufe).toEqual([]);
     // Ohne Personen bleibt die Kennung der bewusste Rückfall `#id`, ohne Link.
     expect((await screen.findByText('#10')).closest('a')).toBeNull();
+  });
+
+  // LLH-2247 (Review): Solange die Freigaben laden, wartet auch die Personenliste; die Sicht lädt,
+  // statt Kennungen `#id` ohne Personen zu zeigen.
+  it('zeigt den Ladezustand, solange die Freigaben noch laden', async () => {
+    server.use(
+      http.get('/api/incidents/1/module-access', async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    const { container } = renderMitProviders(<BewegungenTab uhs={uhs} />, {
+      route: '/einsaetze/1/unfallhilfsstellen/3',
+    });
+    await waitFor(() => expect(container.querySelector('.ant-spin-spinning')).not.toBeNull());
   });
 
   // Zeiten laufen Mono mit `tabular-nums`; umhüllt wird an der Aufrufstelle, weil `ZeitAnzeige` ein

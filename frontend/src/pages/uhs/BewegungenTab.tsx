@@ -46,7 +46,7 @@ export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
   // Gerätehülle oder Stab: die Person öffnet in der Oberfläche, aus der man kommt (LFH-892).
   const pfade = useEinsatzPfade();
   // Nur mit Freigabe Personen (LLH-2247); ohne sie bleibt die Kennung, falls der Server sie nennt.
-  const { personen, query: personenQuery } = useUhsPersonen(uhs.einsatz_id);
+  const { personen, zustand, query: personenQuery } = useUhsPersonen(uhs.einsatz_id);
   const personenById = useMemo(() => new Map(personen.map((p) => [p.id, p])), [personen]);
   const plaetzeById = useMemo(() => new Map(uhs.plaetze.map((pl) => [pl.id, pl])), [uhs.plaetze]);
 
@@ -144,7 +144,8 @@ export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
         spalten={spalten}
         daten={uhs.belegungen}
         zeilenSchluessel="id"
-        ladend={personenQuery.isLoading}
+        // Auch solange die Freigaben laden: dann wartet die Personenliste (LLH-2247).
+        ladend={zustand === 'laden'}
         leerText="Keine Bewegungen erfasst"
         // Spiegelt die Backend-Ordnung, übersteht aber auch eine unsortiert gelieferte Menge.
         standardSortierung={{ spalte: 'zeitpunkt_at', richtung: 'ab' }}

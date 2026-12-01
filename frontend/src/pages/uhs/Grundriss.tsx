@@ -1457,7 +1457,9 @@ export default function Grundriss({
   // Nur mit Freigabe Personen (LLH-2247): ohne sie stehen die Plätze ohne Patientenkarten, und die
   // Listen nennen den Grund statt „leer“.
   const { personen, zustand: personenZustand } = useUhsPersonen(einsatzId);
-  const personenGesperrt = personenZustand === 'gesperrt';
+  // Ohne Daten (gesperrt, lädt, Fehler) nennen die Listen den Grund statt eines leeren Bestands.
+  const leerOder = (text: string) =>
+    personenZustand === 'daten' ? text : ZUSTAND_GRUND[personenZustand];
   const personenInUhs = personenInUhsVon(uhs, personen);
   // Beginn der Wartezeit je Person aus der Belegungsreihe (LLH-1135), einmal je Render.
   const beginnJe = new Map(personenInUhs.map((p) => [p.id, wartetSeit(p.id, uhs.belegungen)]));
@@ -1846,7 +1848,7 @@ export default function Grundriss({
         personen={nichtAufgenommen}
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}
-        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'keine'}
+        leerText={leerOder('keine')}
         onOeffnen={setDetailPersonId}
         onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
@@ -1859,7 +1861,7 @@ export default function Grundriss({
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}
         droppableId="drop-inbox"
-        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'leer'}
+        leerText={leerOder('leer')}
         onOeffnen={setDetailPersonId}
         onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
@@ -2047,7 +2049,7 @@ export default function Grundriss({
     <div style={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
       <UnterwegsSpalte
         personen={unterwegs}
-        leerText={personenGesperrt ? ZUSTAND_GRUND.gesperrt : 'niemand'}
+        leerText={leerOder('niemand')}
         belegungen={uhs.belegungen}
         schreibgeschuetzt={schreibgeschuetzt}
         belegungLaeuft={belegungLaeuft}
