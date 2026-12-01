@@ -308,13 +308,13 @@ sequenceDiagram
   participant A as Instanz A (src/routes/instanz.rs)
   participant E as Instanz E (src/instanz/melden.rs)
   participant AE as frontend Admin E
-  AA->>A: POST /api/admin/instance/codes (nur mit eigenem Unterschriftsschlüssel)
-  A-->>AA: Code (16 Zeichen, 15 min), Fingerabdruck A
+  AA->>A: POST /api/admin/instance/codes {adresse} (nur mit eigenem Unterschriftsschlüssel)
+  A-->>AA: Code (16 Zeichen, 15 min), gebundene Adresse, Fingerabdruck A
   AE->>E: POST /api/admin/instance/redeem {adresse, code}
-  E->>A: POST /api/instance/pair {suche, Schlüssel E, Prüfwert E}
-  A->>A: Prüfwert E, Code verbrauchen, Kopplung angebahnt
-  A-->>E: Schlüssel A, Org, Unterschriftsschlüssel, Prüfwert A (signiert)
-  E->>E: Prüfwert A und Signatur, Kopplung aktiv
+  E->>A: POST /api/instance/pair {suche, Schlüssel E, Prüfwert E, adresse}
+  A->>A: Prüfwert E, Adresse wie gebunden?, Code verbrauchen, Kopplung angebahnt
+  A-->>E: Schlüssel A, Org, Unterschriftsschlüssel, Prüfwert A, Adresse (signiert)
+  E->>E: Prüfwert A, Signatur, Adresse wie benutzt?, Kopplung aktiv
   loop alle 60 s (bei Fehlern verdoppelt bis 10 min)
     E->>A: POST /api/instance/check-in (Anfrage-JWT)
     A->>A: Extractor: Signatur, Ziel, Pfad, Body-Hash, Zeit, jti
@@ -324,7 +324,10 @@ sequenceDiagram
 
 - Der Code geht nie über die Leitung: HKDF leitet `suche` und die Schlüssel beider Prüfwerte ab
   (`src/instanz/code.rs`). Ein Angreifer in der Mitte, der einen Schlüssel tauscht, fällt am
-  Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`).
+  Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`). Ein Proxy,
+  der nur mitliest, fällt an der Adresse auf: A weist eine andere Adresse vor dem Verbrauch ab,
+  und E koppelt nur, wenn die signierte Antwort die benutzte nennt (LLH-2233,
+  [ADR-0126](entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)).
 - Eine angebahnte Kopplung ohne erste Meldung verfällt nach 15 Minuten; einen Widerruf der
   meldenden Seite trägt eine letzte Meldung, den der erreichten Seite die Antwort auf die nächste.
 - Neue Unterschriftsschlüssel nimmt E nur mit Gegenzeichnung eines bekannten an

@@ -107,6 +107,7 @@ async fn mit_freischaltung_anonym_401() {
         einwurf_allow_http: false,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     })
     .await;
     for (methode, pfad) in ENDPUNKTE {
@@ -127,6 +128,7 @@ async fn mit_freischaltung_fuehrungskraft_403() {
         einwurf_allow_http: false,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -151,6 +153,7 @@ async fn mit_freischaltung_admin_status_nicht_importiert() {
         einwurf_allow_http: false,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -184,6 +187,7 @@ async fn mit_freischaltung_schreibende_endpunkte_tragen_die_codes_aus_d3() {
         einwurf_allow_http: false,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     })
     .await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -443,6 +447,7 @@ const AN: RouterOptionen = RouterOptionen {
     einwurf_allow_http: false,
     upload_durchsatz: None,
     hsts: false,
+    csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
 };
 
 /// Einen Demo-Endpunkt aufrufen; liefert `(Status, Body)`. Ein Status (`{lagen}`) kommt als

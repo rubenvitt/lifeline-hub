@@ -76,6 +76,10 @@ die nächste Prüfung ansteht.
   Zugangsschlüssel in der URL bleibt so auf dem Server; ist der Schalter aus, warnt der Dialog:
   „Schlüssel in der URL ist im Browser sichtbar.“ Über den Proxy speichert der Server Kacheln
   zwischen.
+- Eine Quelle ohne „Über den Server abrufen“ braucht eine Adresse mit `https://`; eine mit
+  `http://` lehnt der Server beim Speichern ab, weil der Browser sie nicht laden darf. Eine ältere
+  direkte `http://`-Quelle trägt in der Liste das Zeichen „lädt nicht (http)“: Schalter einschalten
+  oder die Adresse auf `https://` umstellen.
 - Katalogquellen werden mit Proxy übernommen. Trägt ein Katalogeintrag einen Hinweis, etwa zu
   Nutzungsbedingungen, kommt die Quelle inaktiv an („Quelle übernommen — inaktiv, bitte Hinweis
   prüfen“); erst nach dem Prüfen „Aktiv“ einschalten.

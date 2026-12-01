@@ -30,6 +30,7 @@ import {
   redeemKopplungscode,
   registriereUnterschriftsschluessel,
   issueKopplungscode,
+  type KopplungscodeEingabe,
   gleicheStammdatenNeuAb,
   meldeElwVerloren,
   searchInstanzenImNetz,
@@ -75,6 +76,10 @@ interface EinloesenWerte {
   code?: string;
 }
 
+interface AusstellenWerte {
+  adresse?: string;
+}
+
 interface RegistrierenWerte {
   bezeichnung?: string;
 }
@@ -101,6 +106,8 @@ export default function InstanzkopplungSeite() {
   const { token, rollen } = useRollen();
   const { konventionen: konv } = useAnzeigeKonventionen();
   const [einloesenOffen, setEinloesenOffen] = useState(false);
+  // LLH-2233: Vor einem Standardcode fragt ein Dialog die Adresse, an die er gebunden wird.
+  const [ausstellenOffen, setAusstellenOffen] = useState(false);
   const [registrierenOffen, setRegistrierenOffen] = useState(false);
   const [neuerCode, setNeuerCode] = useState<KopplungscodeAntwort | null>(null);
   const [widerrufKopplung, setWiderrufKopplung] = useState<InstanzKopplungAnzeige | null>(null);
@@ -114,6 +121,7 @@ export default function InstanzkopplungSeite() {
     useState<UnterschriftSchluesselAnzeige | null>(null);
   const [bestaetigenForm] = Form.useForm<BestaetigenWerte>();
   const [einloesenForm] = Form.useForm<EinloesenWerte>();
+  const [ausstellenForm] = Form.useForm<AusstellenWerte>();
   const [registrierenForm] = Form.useForm<RegistrierenWerte>();
 
   const uebersichtQ = useQuery({
@@ -128,7 +136,7 @@ export default function InstanzkopplungSeite() {
   // pausieren — scheitern sie, sagt es der Fehler.
   const codeAusstellen = useMutation({
     networkMode: 'always',
-    mutationFn: (vorOrt: boolean) => issueKopplungscode(vorOrt),
+    mutationFn: (eingabe: KopplungscodeEingabe) => issueKopplungscode(eingabe),
     onSuccess: (c) => setNeuerCode(c),
   });
   // LAN-Entdeckung (LLH-1497): auf Knopfdruck, die Suche dauert einige Sekunden.
@@ -222,10 +230,9 @@ export default function InstanzkopplungSeite() {
                 disabled={
                   !u ||
                   sperre != null ||
-                  (codeAusstellen.isPending && codeAusstellen.variables === true)
+                  (codeAusstellen.isPending && codeAusstellen.variables?.art === 'vor_ort')
                 }
-                loading={codeAusstellen.isPending && codeAusstellen.variables === false}
-                onClick={() => codeAusstellen.mutate(false)}
+                onClick={() => setAusstellenOffen(true)}
                 data-lfh="instanz-code-ausstellen"
               >
                 Code ausstellen
@@ -236,10 +243,10 @@ export default function InstanzkopplungSeite() {
                 disabled={
                   !u ||
                   sperreVorOrt != null ||
-                  (codeAusstellen.isPending && codeAusstellen.variables === false)
+                  (codeAusstellen.isPending && codeAusstellen.variables?.art === 'standard')
                 }
-                loading={codeAusstellen.isPending && codeAusstellen.variables === true}
-                onClick={() => codeAusstellen.mutate(true)}
+                loading={codeAusstellen.isPending && codeAusstellen.variables?.art === 'vor_ort'}
+                onClick={() => codeAusstellen.mutate({ art: 'vor_ort' })}
                 data-lfh="instanz-code-vor-ort"
               >
                 Code vor Ort
@@ -278,7 +285,12 @@ export default function InstanzkopplungSeite() {
               data-lfh="instanz-ios-push-gesperrt"
             />
           )}
-          <SpeicherFehler fehler={codeAusstellen.error} titel="Kein Code ausgestellt" />
+          {/* Ein Standardcode zeigt seinen Fehler im Dialog „Kopplungscode ausstellen“ (LLH-2233);
+              hier nur der von „Code vor Ort“, der ohne Dialog ausgestellt wird. */}
+          <SpeicherFehler
+            fehler={codeAusstellen.variables?.art === 'vor_ort' ? codeAusstellen.error : null}
+            titel="Kein Code ausgestellt"
+          />
           <SpeicherFehler fehler={stammdatenNeu.error} titel="Nicht abgeglichen" />
 
           <Paneel titel="Diese Instanz" koerperPolster>
@@ -548,6 +560,31 @@ export default function InstanzkopplungSeite() {
         </>
       )}
 
+      <ErfassungsModal<AusstellenWerte>
+        offen={ausstellenOffen}
+        titel="Kopplungscode ausstellen"
+        form={ausstellenForm}
+        erfassenText="Ausstellen"
+        laeuft={codeAusstellen.isPending}
+        initialValues={{ adresse: window.location.origin }}
+        speicherung={codeAusstellen}
+        speicherFehlerTitel="Nicht ausgestellt"
+        onErfassen={(w) =>
+          codeAusstellen.mutateAsync({ art: 'standard', adresse: (w.adresse ?? '').trim() })
+        }
+        onFertig={() => setAusstellenOffen(false)}
+        onAbbrechen={() => setAusstellenOffen(false)}
+      >
+        <Feld
+          label="Adresse dieser Instanz"
+          name="adresse"
+          extra="Unter dieser Adresse löst die andere Instanz den Code ein. Ein Einlösen über eine andere Adresse scheitert."
+          rules={[pflicht('Adresse', { whitespace: true })]}
+        >
+          <Input placeholder="https://hub.example.org" inputMode="url" />
+        </Feld>
+      </ErfassungsModal>
+
       <ErfassungsModal<EinloesenWerte>
         offen={einloesenOffen}
         titel="Code einlösen"
@@ -751,9 +788,12 @@ export default function InstanzkopplungSeite() {
                 </span>
               </KopierbarerText>
             </div>
-            <KopierbarerText text={window.location.origin} bezeichnung="Adresse">
+            <KopierbarerText
+              text={neuerCode.adresse ?? window.location.origin}
+              bezeichnung="Adresse"
+            >
               <Typography.Text style={{ color: rollen.gedaempft, wordBreak: 'break-all' }}>
-                {window.location.origin}
+                {neuerCode.adresse ?? window.location.origin}
               </Typography.Text>
             </KopierbarerText>
             <p style={{ marginBlockStart: token.marginSM }}>

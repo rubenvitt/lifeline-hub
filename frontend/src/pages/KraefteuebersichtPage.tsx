@@ -33,6 +33,7 @@ import { abrufZustand, zustandNachFreigabe, type AbrufZustand } from '../api/abr
 import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
 import { useMeldebildFilter } from '../kraefte/useMeldebildFilter';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
+import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
 import { kraftDauern, stufeEin, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { staerkeText } from '../anzeige/staerke';
@@ -316,6 +317,11 @@ export default function KraefteuebersichtPage() {
   const [markiert, setMarkiert] = useState<string | null>(null);
   /** Liste oder Abschnitte (D4, D8), je Gerät gemerkt wie ein `KlappBand`. */
   const [darstellung, setDarstellung] = useState<Darstellung>(gemerkteDarstellung);
+  /**
+   * Hält die Einheitenliste ihren Zufluss, hält „Braucht Aufmerksamkeit“ darüber seine Höhe mit
+   * (LLH-2246, `frontend/AGENTS.md`, „Zufluss der `Datensicht`“). Die Sicht „Abschnitte“ hält nicht.
+   */
+  const [listeGehalten, setListeGehalten] = useState(false);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -664,6 +670,37 @@ export default function KraefteuebersichtPage() {
     };
     return HandStatusZelle;
   }, [darfSchreibenFrueh, statusOptionen, handLaeuft, handEid, handMutate]);
+
+  /**
+   * FMS-Status eines Fahrzeugs im Seitenblick (LLH-2245): derselbe Schreibweg wie Fahrzeugliste und
+   * FMS-Tableau (Sperre, optimistische Anzeige, Fehler je Zeile, Quittung). Ohne Schreibrecht oder
+   * Katalog bleibt der Status lesend; ohne Freigabe der Fahrzeuge fehlt die Zeile und damit auch
+   * der Auslöser.
+   */
+  const fahrzeugFehler = useZeilenFehler<number>();
+  const fahrzeugWechsel = useFahrzeugStatusWechsel(
+    einsatzId,
+    statusKatalogQuery.data,
+    fahrzeugFehler,
+  );
+  const fahrzeugJeId = useMemo(
+    () => new Map((fahrzeugeQuery.data ?? []).map((ef) => [ef.id, ef])),
+    [fahrzeugeQuery.data],
+  );
+  const fahrzeugStatus =
+    darfSchreibenFrueh && (statusKatalogQuery.data?.length ?? 0) > 0
+      ? (z: RasterZeile) => {
+          const ef = z.mittelId != null ? fahrzeugJeId.get(z.mittelId) : undefined;
+          if (!ef) return null;
+          return (
+            <StatusWahl<number>
+              darstellung={fahrzeugWechsel.darstellungVon(ef)}
+              {...fahrzeugWechsel.bedienungVon(ef)}
+              darfSchreiben
+            />
+          );
+        }
+      : null;
 
   const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
     () => ({
@@ -1044,6 +1081,7 @@ export default function KraefteuebersichtPage() {
             eintraege={aufmerksamkeit}
             onWahl={(eid, mittel) => oeffne(`eh-${eid}`, mittel)}
             onAlle={() => setFilter((f) => ({ ...f, sicht: 'aufmerksamkeit' }))}
+            halten={darstellung === 'liste' && listeGehalten}
           />
         </div>
 
@@ -1172,6 +1210,7 @@ export default function KraefteuebersichtPage() {
               ladend={ladend}
               leerText={leerText}
               spaltenSchalterAussen={keineSpaltenwahl}
+              onGehaltenAenderung={setListeGehalten}
               onZeileKlick={(l) => oeffne(l.key)}
               zeilenKlasse={(l) => {
                 const h = hinweiseJeKey.get(l.key);
@@ -1273,6 +1312,8 @@ export default function KraefteuebersichtPage() {
         jetzt={jetzt}
         handStatus={handStatus}
         handFehler={blickZeile?.einheitId != null ? handFehler.grund(blickZeile.einheitId) : null}
+        fahrzeugStatus={fahrzeugStatus}
+        fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         onSchliessen={() => {

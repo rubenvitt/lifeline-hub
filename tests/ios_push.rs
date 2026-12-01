@@ -587,6 +587,119 @@ async fn deaktivieren_loescht_die_anmeldungen() {
     assert_eq!(zahl(&pool).await, 0);
 }
 
+/// LLH-2321: „Zweiten Faktor zurücksetzen“ beendet jede Anmeldung der Person, also auch jeden
+/// iOS-Push; sonst zeigte das verlorene iPhone weiter Meldungen auf dem Sperrbildschirm.
+#[tokio::test]
+async fn zweitfaktor_zuruecksetzen_loescht_die_anmeldungen() {
+    let (app, pool) = mit_ios_push().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let marlene_id = benutzer_anlegen(&app, &admin, "marlene", "keine").await;
+    let marlene = login_cookie(&app, "marlene", "marlenepw1").await;
+    assert_eq!(
+        anmelden(&app, &marlene, KENNUNG, TOKEN).await,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{marlene_id}/totp/reset"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(zahl(&pool).await, 0);
+}
+
+/// LLH-2321: das Einmalpasswort beendet jede Anmeldung der Person samt iOS-Push, auch die
+/// Anmeldung eines Geräts, dessen Sitzung längst abgelaufen ist.
+#[tokio::test]
+async fn einmalpasswort_loescht_die_anmeldungen_auch_ohne_sitzung() {
+    let (app, pool) = mit_ios_push().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let marlene_id = benutzer_anlegen(&app, &admin, "marlene", "keine").await;
+    let marlene1 = login_cookie(&app, "marlene", "marlenepw1").await;
+    let marlene2 = login_cookie(&app, "marlene", "marlenepw1").await;
+    assert_eq!(
+        anmelden(&app, &marlene1, KENNUNG, TOKEN).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        anmelden(&app, &marlene2, KENNUNG_2, TOKEN_2).await,
+        StatusCode::NO_CONTENT
+    );
+    sqlx::query(
+        "DELETE FROM session WHERE token_hash = \
+         (SELECT session_token_hash FROM ios_push_anmeldung WHERE kennung = ?)",
+    )
+    .bind(KENNUNG_2)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{marlene_id}/one-time-password"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(zahl(&pool).await, 0);
+}
+
+/// LLH-2321: Wer sein Passwort ändert, beendet alle anderen Anmeldungen, und mit ihnen deren
+/// iOS-Push, auch den eines Geräts ohne Sitzung. Das Gerät, an dem geändert wurde, pusht weiter
+/// (wie „Alle anderen beenden“).
+#[tokio::test]
+async fn passwort_aendern_loescht_die_anmeldungen_der_anderen_geraete() {
+    let (app, pool) = mit_ios_push().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin, "marlene", "keine").await;
+    let marlene1 = login_cookie(&app, "marlene", "marlenepw1").await;
+    let marlene2 = login_cookie(&app, "marlene", "marlenepw1").await;
+    let marlene3 = login_cookie(&app, "marlene", "marlenepw1").await;
+    for (cookie, kennung, token) in [
+        (&marlene1, KENNUNG, TOKEN),
+        (&marlene2, KENNUNG_2, TOKEN_2),
+        (&marlene3, KENNUNG_3, TOKEN_3),
+    ] {
+        assert_eq!(
+            anmelden(&app, cookie, kennung, token).await,
+            StatusCode::NO_CONTENT
+        );
+    }
+    sqlx::query(
+        "DELETE FROM session WHERE token_hash = \
+         (SELECT session_token_hash FROM ios_push_anmeldung WHERE kennung = ?)",
+    )
+    .bind(KENNUNG_3)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        "/api/auth/password",
+        &marlene1,
+        Some(
+            &json!({ "altes_passwort": "marlenepw1", "neues_passwort": "marlenepw2-neu" })
+                .to_string(),
+        ),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    let kennungen: Vec<String> = sqlx::query_scalar("SELECT kennung FROM ios_push_anmeldung")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        kennungen,
+        vec![KENNUNG.to_string()],
+        "nur das eigene Gerät pusht weiter"
+    );
+}
+
 /// Review M1: Deaktivieren über `PATCH /api/users/{id}` mit `aktiv: false` nimmt die
 /// Anmeldungen mit wie `deaktivieren`; sonst pushte das alte Gerät nach einer Reaktivierung wieder.
 #[tokio::test]

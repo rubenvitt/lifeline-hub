@@ -120,11 +120,21 @@ for arch in amd64 arm64; do
   PATH="$ATTRAPPEN:$PATH" APT_ETC="$leer" APT_OS_RELEASE="$ARBEIT/os-release" APT_ARCH="$arch" \
     "$SKRIPTE/apt-pakete.sh" nasm > "$ARBEIT/aus" 2>&1 || rc=$?
   nachgetragen="$leer/sources.list.d/lifeline-ubuntu.sources"
+  spiegel_ok=1
   case "$arch" in
-    amd64) uri="URIs: http://archive.ubuntu.com/ubuntu" ;;
+    amd64)
+      uri="URIs: mirror+file:$leer/lifeline-ubuntu-haupt.spiegel"
+      # Rückfall (LLH-2347): Azure zuerst, Ubuntus eigene Spiegel danach.
+      [ "$(cat "$leer/lifeline-ubuntu-haupt.spiegel" 2> /dev/null)" = "$(printf '%s\n' \
+        http://azure.archive.ubuntu.com/ubuntu http://archive.ubuntu.com/ubuntu)" ] \
+        && [ "$(cat "$leer/lifeline-ubuntu-sicher.spiegel" 2> /dev/null)" = "$(printf '%s\n' \
+          http://azure.archive.ubuntu.com/ubuntu http://security.ubuntu.com/ubuntu)" ] \
+        && grep -qx "URIs: mirror+file:$leer/lifeline-ubuntu-sicher.spiegel" "$nachgetragen" \
+        || spiegel_ok=0
+      ;;
     *) uri="URIs: http://ports.ubuntu.com/ubuntu-ports" ;;
   esac
-  if [ "$rc" -eq 0 ] && grep -qx "$uri" "$nachgetragen" \
+  if [ "$rc" -eq 0 ] && [ "$spiegel_ok" -eq 1 ] && grep -qx "$uri" "$nachgetragen" \
     && grep -qx "Suites: resolute resolute-updates resolute-backports" "$nachgetragen" \
     && grep -qx "Suites: resolute-security" "$nachgetragen"; then
     ok "apt-pakete ($arch): fehlende Ubuntu-Quelle wird nachgetragen"

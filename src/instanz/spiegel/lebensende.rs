@@ -453,6 +453,29 @@ pub async fn verwahrung_annehmen(
     Ok(Some((angenommen(conn, &l.kennung, id).await?, Some(id))))
 }
 
+/// Ein Zeitpunkt einer Kategorie von der Gegenstelle, nur im kanonischen Format und mit einem
+/// Jahr aus [`crate::zeit::JAHRE`] (LLH-2220). `Some(wert)` wird übernommen (auch `Some(None)`:
+/// die Gegenstelle liefert keinen); `None` heißt verworfen: eine schon stehende Zeile behält
+/// ihren Wert, eine neue bleibt leer (keine Frist, nicht vorgemerkt, nicht geschwärzt). Früher
+/// gelöscht wird dadurch nichts, und die Aufbewahrung rechnet nie mit einem Wert am Rand des
+/// darstellbaren Bereichs.
+fn zeitpunkt<'a>(kennung: &str, feld: &str, wert: &'a Option<String>) -> Option<Option<&'a str>> {
+    let Some(s) = wert.as_deref() else {
+        return Some(None);
+    };
+    let gueltig = crate::zeit::parse_streng(s)
+        .is_some_and(|t| crate::zeit::JAHRE.contains(&chrono::Datelike::year(&t)));
+    if !gueltig {
+        tracing::warn!(
+            kennung,
+            feld,
+            wert = s,
+            "Lebensende: Zeitpunkt der Gegenstelle verworfen"
+        );
+    }
+    gueltig.then_some(Some(s))
+}
+
 /// Macht aus dem Spiegel einen eigenen, abgeschlossenen Einsatz dieser Instanz (D4).
 async fn umwandeln(
     conn: &mut SqliteConnection,
@@ -468,22 +491,35 @@ async fn umwandeln(
         if Datenkategorie::parse(&k.kategorie).is_none() {
             continue;
         }
+        let frist_bis = zeitpunkt(&l.kennung, "frist_bis", &k.frist_bis);
+        let vorgemerkt_at = zeitpunkt(&l.kennung, "vorgemerkt_at", &k.vorgemerkt_at);
+        let geschwaerzt_at = zeitpunkt(&l.kennung, "geschwaerzt_at", &k.geschwaerzt_at);
+        let frist_gesetzt_at = zeitpunkt(&l.kennung, "frist_gesetzt_at", &k.frist_gesetzt_at);
+        // ?8–?11: ob der Zeitpunkt verworfen ist; dann bleibt der Wert einer stehenden Zeile.
         sqlx::query(
             "INSERT INTO einsatz_aufbewahrung_kategorie (einsatz_id, kategorie, frist_bis, \
                 rechtsgrundlage, vorgemerkt_at, geschwaerzt_at, frist_gesetzt_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT (einsatz_id, kategorie) DO UPDATE SET frist_bis = excluded.frist_bis, \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+             ON CONFLICT (einsatz_id, kategorie) DO UPDATE SET \
+                frist_bis = CASE WHEN ?8 THEN frist_bis ELSE excluded.frist_bis END, \
                 rechtsgrundlage = excluded.rechtsgrundlage, \
-                vorgemerkt_at = excluded.vorgemerkt_at, geschwaerzt_at = excluded.geschwaerzt_at, \
-                frist_gesetzt_at = excluded.frist_gesetzt_at",
+                vorgemerkt_at = CASE WHEN ?9 THEN vorgemerkt_at ELSE excluded.vorgemerkt_at END, \
+                geschwaerzt_at = CASE WHEN ?10 THEN geschwaerzt_at \
+                    ELSE excluded.geschwaerzt_at END, \
+                frist_gesetzt_at = CASE WHEN ?11 THEN frist_gesetzt_at \
+                    ELSE excluded.frist_gesetzt_at END",
         )
         .bind(id)
         .bind(&k.kategorie)
-        .bind(&k.frist_bis)
+        .bind(frist_bis.flatten())
         .bind(&k.rechtsgrundlage)
-        .bind(&k.vorgemerkt_at)
-        .bind(&k.geschwaerzt_at)
-        .bind(&k.frist_gesetzt_at)
+        .bind(vorgemerkt_at.flatten())
+        .bind(geschwaerzt_at.flatten())
+        .bind(frist_gesetzt_at.flatten())
+        .bind(frist_bis.is_none())
+        .bind(vorgemerkt_at.is_none())
+        .bind(geschwaerzt_at.is_none())
+        .bind(frist_gesetzt_at.is_none())
         .execute(&mut *conn)
         .await?;
     }

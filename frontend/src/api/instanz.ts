@@ -22,12 +22,17 @@ export function loadInstanzUebersicht(): Promise<InstanzUebersicht> {
   return apiGet<InstanzUebersicht>('/api/admin/instance');
 }
 
-/** Stellt einen Kopplungscode aus; der Code steht nur in dieser Antwort. `vorOrt`: Code für eine
- *  Direktkopplung zweier Instanzen im selben Netz (LLH-1497). */
-export function issueKopplungscode(vorOrt = false): Promise<KopplungscodeAntwort> {
-  return vorOrt
-    ? apiSend<KopplungscodeAntwort>('/api/admin/instance/codes', 'POST', { art: 'vor_ort' })
-    : apiSend<KopplungscodeAntwort>('/api/admin/instance/codes', 'POST');
+/** Was einen Kopplungscode stiftet: eine Standardkopplung, gebunden an die Adresse, unter der die
+ *  andere Instanz diese erreicht (LLH-2233), oder eine Direktkopplung vor Ort (LLH-1497). */
+export type KopplungscodeEingabe = { art: 'standard'; adresse: string } | { art: 'vor_ort' };
+
+/** Stellt einen Kopplungscode aus; der Code steht nur in dieser Antwort. */
+export function issueKopplungscode(eingabe: KopplungscodeEingabe): Promise<KopplungscodeAntwort> {
+  return apiSend<KopplungscodeAntwort>(
+    '/api/admin/instance/codes',
+    'POST',
+    eingabe.art === 'vor_ort' ? { art: 'vor_ort' } : { adresse: eingabe.adresse },
+  );
 }
 
 /** Sucht einige Sekunden nach angekündigten Instanzen im lokalen Netz (LLH-1497). */

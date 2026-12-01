@@ -597,4 +597,33 @@ describe('OnlineQuellenVerwaltung · Spaltenschalter', () => {
       .map((k) => k.closest('li')?.textContent);
     expect(wahl).toEqual(['Typ', 'URL', 'Attribution', 'Sortierung', 'Aktiv']);
   });
+
+  describe('direkte http-Quelle (LLH-2234)', () => {
+    const httpDirekt: OnlineQuelle = {
+      ...quelle,
+      id: 2,
+      name: 'Alt-http',
+      url: 'http://alt.example/{z}/{x}/{y}.png',
+      proxy: false,
+    };
+    const httpProxy: OnlineQuelle = { ...httpDirekt, id: 3, name: 'Proxy-http', proxy: true };
+
+    it('markiert eine direkte http-Quelle als „lädt nicht (http)“', async () => {
+      mockBasis(admin, [httpDirekt]);
+      render();
+      const zeile = (await screen.findByText('Alt-http')).closest('tr')!;
+      const marke = within(zeile).getByText('lädt nicht (http)');
+      expect(marke.closest('[title]')).toHaveAttribute(
+        'title',
+        'Der Browser blockt direkte http-Quellen. Proxy einschalten oder auf https umstellen.',
+      );
+    });
+
+    it('markiert https- und Proxy-Quellen nicht', async () => {
+      mockBasis(admin, [quelle, httpProxy]);
+      render();
+      await screen.findByText('Proxy-http');
+      expect(screen.queryByText('lädt nicht (http)')).not.toBeInTheDocument();
+    });
+  });
 });

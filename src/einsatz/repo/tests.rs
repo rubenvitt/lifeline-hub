@@ -191,6 +191,40 @@ async fn abschliessen_setzt_status_und_von() {
     assert!(!abgeschlossen.ist_aktiv());
 }
 
+/// LLH-2229: Der Abschlusszähler steigt mit jedem wirksamen Abschluss, nicht mit einem
+/// wiederholten und nicht mit dem Wiederöffnen; an ihm erkennt ein Spiegel einen Abschluss, den
+/// er ohne Netz verpasst hat.
+#[tokio::test]
+async fn abschlusszaehler_steigt_nur_mit_dem_wirksamen_abschluss() {
+    let pool = crate::db::test_pool().await;
+    let leit = benutzer_anlegen(&pool, "leit").await;
+    let einsatz = test_anlegen(&pool, "Lage", None, leit).await.unwrap();
+    let zaehler = || async {
+        sqlx::query_scalar::<_, i64>("SELECT abschluss_zaehler FROM einsatz WHERE id = ?")
+            .bind(einsatz.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(zaehler().await, 0);
+
+    abschliessen(&pool, einsatz.id, leit).await.unwrap();
+    assert_eq!(zaehler().await, 1);
+    abschliessen(&pool, einsatz.id, leit).await.unwrap();
+    assert_eq!(zaehler().await, 1, "ein wiederholter Abschluss zählt nicht");
+
+    wiedereroeffnen(&pool, einsatz.id, leit, "Versehen", Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(
+        zaehler().await,
+        1,
+        "das Wiederöffnen lässt den Zähler stehen"
+    );
+    abschliessen(&pool, einsatz.id, leit).await.unwrap();
+    assert_eq!(zaehler().await, 2);
+}
+
 /// Setzt die Dauer-Politik direkt in der DB (umgeht die Route, reiner Repo-Test).
 async fn setze_dauer(pool: &SqlitePool, einsatz_id: i64, bid: i64, tage: i64) {
     super::super::einstellungen::speichern(

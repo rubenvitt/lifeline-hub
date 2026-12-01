@@ -646,7 +646,10 @@ AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten.
   Flächen ohne Bedienziel in den Zeilen. Ein offenes Popover, Menü oder Dialog einer Zeile hält
   wie Fokus, auch ohne ihn (Touch): die Seite meldet es über `halten`
   (`components/useHalteQuellen.ts`), `MenueAusloeser` über `onOffenAenderung`; Menüs des
-  Kartenfußs hält die Sicht selbst (LLH-1130).
+  Kartenfußs hält die Sicht selbst (LLH-1130). Wächst über der Sicht eine Fläche mit dem
+  Live-Strom, hält sie mit ihr über `onGehaltenAenderung` (LLH-2246, Vorbild
+  `kraefte/meldebild/AufmerksamkeitPaneel.tsx`): Erledigtes lässt seinen Platz frei, Neues wartet
+  mit Zahl im Kopf.
 - **Eine geblätterte Liste nimmt den Servermodus der `Datensicht`** (LFH-1075, Prop
   `serverseitig`): Suche (entprellt) und Spaltenfilter gehen an den Server, die Sortierung
   kontrolliert; die Sicht filtert und sortiert nicht noch einmal (auch nicht über den Kopffilter,

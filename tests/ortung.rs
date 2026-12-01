@@ -426,6 +426,7 @@ async fn fix_fuer_einwurf() -> (Fix, LiveHub) {
         einwurf_allow_http: true,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     };
     let (app, pool, live) = setup_mit_optionen_und_live(opt).await;
     (fix_auf(app, pool, true).await, live)

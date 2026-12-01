@@ -5595,6 +5595,11 @@ export interface components {
         };
         /** @description Ein frisch ausgestellter Kopplungscode. Der Code verlässt den Server nur hier, einmal. */
         KopplungscodeAntwort: {
+            /**
+             * @description Normalisierte Adresse, an die ein Standardcode gebunden ist (LLH-2233); fehlt bei „vor
+             *     Ort“.
+             */
+            adresse?: string | null;
             /** @description Art der Kopplung, die der Code stiftet (LLH-1497). */
             art: components["schemas"]["InstanzKopplungArt"];
             /** @description In Vierergruppen, z. B. `ABCD-EFGH-JKMN-PQRS`. */

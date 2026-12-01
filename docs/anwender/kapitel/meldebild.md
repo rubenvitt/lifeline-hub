@@ -2,7 +2,7 @@
 titel: Kräfteübersicht und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/zulauf.ts, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/zulauf.ts, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs]
 ---
 
 ## Überblick
@@ -40,6 +40,9 @@ setzen Status, tragen nach und streichen.
    („Material: Sanitätsrucksack, Desinfektion nötig“). Ein Klick auf einen Eintrag öffnet den
    Seitenblick der Einheit und hebt dort das betroffene Mittel hervor. Bei mehr als sechs Einträgen
    zeigt „alle n zeigen“ die Liste auf „Aufmerksamkeit“ eingegrenzt. Hakt nichts, fehlt das Paneel.
+   Solange der Mauszeiger auf der Einheitenliste steht, behält das Paneel seine Höhe, damit die
+   Liste nicht wegrutscht: ein neuer Eintrag wartet und steht als „1 neu“ neben der Zahl, ein
+   erledigter lässt seine Zeile leer. Sobald der Zeiger die Liste verlässt, steht alles da.
 
    ![Kräfteübersicht mit Kennzahlen, „Braucht Aufmerksamkeit“, Werkzeugzeile und Einheitenliste: Sanitätszug mit Rettungsstaffel und Sanitätsgruppe eingerückt darunter](../bilder/meldebild/meldebild.png)
 
@@ -108,6 +111,19 @@ in einem Bereitstellungsraum steht nicht in der Kräfteübersicht; es zählt im 
 4. Auf eine Untereinheit klicken, um zu ihrem Seitenblick zu wechseln; auf den Funkrufnamen eines
    Fahrzeugs oder den Namen einer Person, um ihn hervorgehoben in seiner Liste zu öffnen; auf „In
    Einheiten öffnen“, um die Einheit in ihrem Modul zu öffnen.
+
+### Den Status eines Fahrzeugs im Seitenblick setzen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. Den Seitenblick der Einheit öffnen.
+2. Unter „Fahrzeuge“ auf den Status des Fahrzeugs rechts in seiner Zeile klicken. Das Menü nennt
+   oben den Funkrufnamen.
+3. Den neuen Status wählen, etwa „S4 · Am Einsatzort“. Die Zeile zeigt ihn sofort, „Lage“ der
+   Einheit folgt.
+4. Unten erscheint kurz „85-1: S2 → S4 · Rückgängig“. „Rückgängig“ stellt den Status davor wieder
+   her, wie in der Fahrzeugliste (Kapitel [Fahrzeuge](fahrzeuge.md)). Lehnt der Server den Wechsel
+   ab, springt der Status zurück, und der Grund steht unter dem Fahrzeug.
 
 ### Die Kräfteübersicht in den Lagebericht übernehmen oder drucken
 
@@ -191,8 +207,10 @@ Hat eine Einheit Fahrzeuge, folgt ihr Status deren FMS-Status. Stehen die Fahrze
 nennt „Lage“ den häufigsten und zählt die übrigen dazu, etwa „Am Einsatzort, 1 Fz auf Anfahrt“;
 auf dem Meldeblatt steht „gemischt“ mit der Verteilung, etwa „1× S3 · 1× S4“. Nur eine Einheit ohne
 Fahrzeug bekommt einen Status von Hand: Einsatzleitung und Führungspersonal wählen ihn im
-Seitenblick unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Jeder Wechsel steht im
-Einsatztagebuch, und „Seit“ auf dem Meldeblatt zeigt, seit wann er gilt.
+Seitenblick unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Den Status eines
+Fahrzeugs setzen sie im Seitenblick an seiner Zeile, in der Fahrzeugliste oder im FMS-Tableau; alle
+drei gehen denselben Weg. Solange ein Wechsel läuft, nimmt der Seitenblick keinen zweiten an.
+Jeder Wechsel steht im Einsatztagebuch, und „Seit“ auf dem Meldeblatt zeigt, seit wann er gilt.
 
 ### Stärke und Besatzung
 

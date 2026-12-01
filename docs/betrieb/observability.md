@@ -36,9 +36,28 @@ Dienstes, auch Backup-, Purge- und DB-Fehler.
   nichts“.
 - **Kopfgröße:** HTTP/1-Köpfe über 32 KiB weist der Server mit `431` ab, bevor ein Handler
   läuft (`verbindung::HTTP1_MAX_KOPF`). HTTP/2 begrenzt die Kopfliste ohnehin auf 16 KiB.
-- **Gesperrte Quelle bei der Anmeldung:** „Anmeldeversuch abgewiesen“ bzw. „Zweitfaktor
-  abgewiesen“ steht höchstens einmal je Quelle und Minute im Log; das Feld `ungemeldet`
-  nennt die seit der letzten Zeile still abgewiesenen. Jeder Versuch bleibt in `auth_audit`.
+- **Gesperrte Quelle (LLH-2320):** Fragt eine gesperrte Quelle weiter an, schreibt jeder Weg
+  höchstens eine WARN-Zeile je Minute, über alle Quellen zusammen. Die Zeile heißt:
+  - bei der Anmeldung „Anmeldeversuch abgewiesen: zu viele Fehlversuche aus dieser Quelle“,
+  - beim zweiten Faktor „Zweitfaktor abgewiesen: zu viele Fehlversuche aus dieser Quelle“ (nicht
+    zu verwechseln mit „… zu viele falsche Codes für dieses Konto“, der Sperre eines Kontos),
+  - am Instanz-Eingang „Instanz-Eingang für gesperrte Quelle abgewiesen“,
+  - auf den Maschinenwegen (Signatur und Einwurf zusammen) „Maschinenweg für gesperrte Quelle
+    abgewiesen“.
+
+  Ihre Felder:
+  - `anzahl`: abgewiesene Anfragen seit der letzten Zeile
+  - `seit_s`
+  - `quellen`: gerade gesperrte Quellen der Sperrtabelle des Wegs. Anmeldung und Zweitfaktor
+    teilen sich die Tabelle aller Anmeldewege und nennen dieselbe Zahl; die der Maschinenwege
+    zählt auch Quellen, die beim Einlösen eines Codes gesperrt wurden.
+  - `peer_ip`: die Quelle der Anfrage, die die Zeile fällig gemacht hat
+
+  Eine Drossel je Quelle reichte nicht: Wer viele Adressen hat (ein IPv6-/48 sind 65 536 Quellen),
+  sperrt jede und schriebe dann je Quelle eine Zeile in der Minute. Die Sperre selbst gilt weiter
+  je Quelle (`auth::rate_limit`). Eine Sperre (`429`) schreibt nichts in `auth_audit`; bei
+  Anmeldung und Zweitfaktor stehen die Fehlversuche davor dort vollständig. Instanz-Eingang und
+  Maschinenwege schreiben keine Audit-Spur.
 - **Überlast als Sammelzeile:** Lastabwurf („Zulassungsgrenze erreicht“), erschöpfter
   Verbindungspool, Schreibkonflikt und 503-Antworten im `TraceLayer` schreiben höchstens eine
   WARN-Zeile je Minute. Die erste kommt sofort, die nächste trägt `anzahl` (Ereignisse seit der
@@ -94,7 +113,7 @@ sie revisionssicher, im Backup enthalten und auswertbar (in der Verwaltung, sieh
 | Ereignis | Wann | Benutzername |
 |---|---|---|
 | `login_ok` | erfolgreiche Anmeldung **mit Session** | der angemeldete Benutzer |
-| `login_fehlgeschlagen` | falsches Passwort, unbekannter Benutzer, gesperrte Quelle | der **versuchte** Name (muss keinem Benutzer entsprechen) |
+| `login_fehlgeschlagen` | falsches Passwort, unbekannter Benutzer (eine gesperrte Quelle schreibt nichts, s. „Schutz vor Log-Flut“) | der **versuchte** Name (muss keinem Benutzer entsprechen) |
 | `logout` | Abmeldung | — (nur `benutzer_id`) |
 | `passwort_geaendert` | Passwort selbst gewechselt (`POST /api/auth/password`), nach dem Speichern | der angemeldete Benutzer (mit `benutzer_id`) |
 | `passwort_wechsel_abgewiesen` | Passwortwechsel mit falschem Alt-Passwort | der angemeldete Benutzer (mit `benutzer_id`) |

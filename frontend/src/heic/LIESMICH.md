@@ -29,6 +29,12 @@ so (Beurteilung und verworfene Wege im Ticket; keine Rechtsberatung):
 | Quelle (GPL § 6 über LGPL § 1)       | Jedes Release trägt `…-drittanbieter.zip` mit den Archiven der gepinnten Stände (`scripts/release/drittanbieter-quellen.sh`, Liste `drittanbieter-quellen.txt` mit Commit).                                                                           |
 | Installationsinformationen (§ 4 e)   | entfallen: das Binary ist kein Verbrauchergerät („User Product“).                                                                                                                                                                                     |
 
+**Unter der scharfen App-CSP** (ADR-0127, `src/schutzkoepfe.rs`) erlaubt `script-src` nur
+`'wasm-unsafe-eval'`, kein `'unsafe-eval'`. Der mitgelieferte Glue erzeugt keinen Code. Ein
+Austausch-Decoder über `--heic-decoder-verzeichnis` muss ebenso ohne dynamische Codeerzeugung
+gebaut sein (Emscripten `-sDYNAMIC_EXECUTION=0`); sonst bricht nur die HEIC-Vorschau, der Verstoß
+steht im Server-Log (`target=csp`), und `--csp-nur-bericht` ist der Ausweg.
+
 Was das Ganze still brechen würde, hält ein Wächter fest: der Build bricht, sobald ein Chunk
 unter `assets/` den Glue enthält (`vite.config.ts`); `lizenz.test.ts` vergleicht Paketfassung,
 Quellenliste, Hinweis und die Versionsstrings in der WASM.

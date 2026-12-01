@@ -139,6 +139,19 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
   prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
   `setup_mit_optionen`.
 
+## Backend — Frist für Leseanweisungen (LLH-2226)
+
+ADR-0125, Herleitung `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
+- **Jede Verbindung des Hauptpools bricht eine Anweisung nach `db::LESE_FRIST` (5 s) ab**, außer
+  sie hält eine Schreibtransaktion (`src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
+  Zeitbudgets; im Log steht „Leseanweisung nach Frist abgebrochen“. Eine Leseabfrage, die dort
+  auftaucht, wird schneller (Index, Grenze), nicht ausgenommen.
+- **`db::OHNE_FRIST` am Anfang des SQL nimmt eine Leseanweisung aus**, nur für einen Lesestream,
+  dessen Verbraucher je Zeile schreibt oder wartet (die Wanduhr zählt das mit). Jede Datei mit
+  Marker steht mit Grund in `tests/lesefrist_guard.rs`.
+- Eigene Pools (`cache_db`, MBTiles, Archiv-Ziel) haben keine Frist; wer einen neuen Pool auf die
+  operative Datei öffnet, nimmt `db::connect`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →
@@ -530,11 +543,10 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Frontend: Bild-Anhänge zeigen `components/AnhangVorschau.tsx` (über `DownloadAnker` mit `mime`
   oder direkt), nie ein `<img>` auf die Download-Adresse und nie `fassung=original` zur Anzeige.
   In einer Überlagerung ohne Bedienelemente (Palettenvorschau) `grossansicht={false}`.
-  Die App-CSP (`FRONTEND_CSP_REPORT_ONLY` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
-  dafür `img-src blob:`, `worker-src 'self' blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder,
-  `frontend/src/heic/`) sowie `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107,
-  hls.js hängt die Segmente über MSE als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie
-  dort mit Begründung.
+  Die App-CSP (`FRONTEND_CSP` in `src/schutzkoepfe.rs`, s. „Schutzköpfe“) erlaubt
+  dafür `img-src blob:` und `'wasm-unsafe-eval'` (HEIC-Decoder, `frontend/src/heic/`) sowie
+  `media-src 'self' blob:` für das Drohnen-Livebild (LLH-2107, hls.js hängt die Segmente über MSE
+  als `blob:` ein). Wer eine neue Quelle braucht, ergänzt sie dort mit Begründung.
 - **Fremde, nicht gespeicherte Bilder** (Drohnenfoto-Vorschau, LLH-2108,
   `GET …/drone/photos/{key}/thumb`) gehen **nicht über `anhang_antwort`**, sondern bereinigt
   (`drohne::foto::clean_thumb` → `anhang::metadaten::bereinigen`, Fehler 422) mit `ANHANG_CSP`,
@@ -697,9 +709,9 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   vorübergehend. Endstand `uebergeben`; Empfangsbestätigungen sind abbestellt (LLH-2159). Das
   Guthaben ist die Anzahl der Prüfung (`letzte_anzahl`).
 
-## Backend — Schutzköpfe (LFH-797, LLH-2191)
+## Backend — Schutzköpfe (LFH-797, LLH-2191, LLH-2234)
 
-Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
+Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `src/schutzkoepfe.rs`.
 
 - **Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
   frame-ancestors 'none'` und `Referrer-Policy: strict-origin-when-cross-origin`** über die
@@ -713,11 +725,23 @@ Entscheidung: ADR-0117; Werte an einer Stelle in `src/schutzkoepfe.rs`.
   `no-store` (`schutzkoepfe::api_no_store`), auch CSV-Exporte mit Personendaten. Die Schicht
   liegt **außerhalb** der Antwortkompression, weil `nur_json_ab` nichts mit `Cache-Control`
   packt. Wer im Browser cachen lassen will (Kacheln, Logo), setzt seinen Kopf selbst.
-- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): scharf `FRONTEND_CSP`
-  (Rahmen, `object-src`, `base-uri`, `form-action`), dazu die volle App-CSP
-  `FRONTEND_CSP_REPORT_ONLY` als `Content-Security-Policy-Report-Only`, bis eine eigene
-  Entscheidung sie scharf schaltet. Kein Inline-Skript in `frontend/index.html` (Wächter
-  `frontend/src/vorlauf/vorlauf.guard.test.ts`). Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **Eingebettetes Frontend** (`static_files`, auch der HEIC-Decoder): die volle App-CSP
+  `FRONTEND_CSP` **scharf**, gesetzt nur über `schutzkoepfe::set_frontend_csp` je `CspMode`.
+  Der Notausgang `--csp-nur-bericht` stellt auf `FRONTEND_CSP_MINDEST` scharf und die volle als
+  Report-Only zurück und hängt dafür eine Marke an die Revision von `index.html` in `sw.js`
+  (`static_files::sw_fuer_modus`), damit installierte Service Worker die Seite neu holen. Kein
+  Inline-Skript in `frontend/index.html` (Wächter `frontend/src/vorlauf/vorlauf.guard.test.ts`).
+  Der Vite-Dev-Server sieht keinen dieser Köpfe.
+- **Eine neue Quelle in der Policy** (Host, Schema, Worker-Art) bekommt ihre Begründung am Wert in
+  `schutzkoepfe.rs` und einen Schritt in `frontend/e2e/csp-prod-bundle.spec.ts`, dem Prüflauf
+  gegen den Prod-Bundle (Backend-Origin, nicht Vite). Kein `'unsafe-eval'`: ein Austausch-HEIC-
+  Decoder (`--heic-decoder-verzeichnis`) wird ohne dynamische Codeerzeugung gebaut.
+- **Verstöße** meldet der Browser an `POST /api/csp-reports` (`routes::csp_reports`, ohne
+  Anmeldung, 204). Ins Log (`target=csp`) kommen nur Direktive, Origin der blockierten Quelle,
+  Disposition und Seitenart, gedrosselt je Quelle und je Schlüssel (höchstens 256); nie
+  Dokument-URL, Referrer oder Ausschnitt.
+- **Direkte Kartenquellen** (`proxy=false`) speichert der Server nur mit `https://` (422,
+  `routes::karte::pruefe_direkte_url`), weil die Policy fremde Hosts nur über `https:` zulässt.
 - **HSTS** nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`), nie an ein Zertifikat gekoppelt:
   mkcert oder eine eigene CA im Einsatz-LAN sperrten Geräte ohne Root-CA ein Jahr lang aus.
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
@@ -822,6 +846,9 @@ Herleitung in
   der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
+- **Ein Standardcode ist an eine Adresse gebunden** (LLH-2233,
+  [ADR-0126](../docs/architektur/entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)):
+  die signierte Einlöse-Antwort nennt sie, die einlösende Seite koppelt nur über genau diese.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste
   kommt; Melden geht über alle Versionen (`extractor::check_protokoll`) und sein Schema
   (`melden::MeldenAnfrage`, `MeldenAntwort`) wächst nur additiv. Einzige Ausnahme ist der Sprung
@@ -1345,14 +1372,17 @@ Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-lae
   durch `DELETE /api/ios-push/registration`, Logout (die Anmeldungen der Sitzung, in einer
   Transaktion mit der Sitzung, `session::abmelden`), „Sitzungen beenden“ (eine Sitzung: deren Anmeldungen; alle anderen: alle des Kontos
   außer denen der behaltenen Sitzung, auch die ohne Sitzung, `repo::loeschen_fuer_benutzer_ausser`;
-  ein Admin für eine andere Person: alle des Kontos), Deaktivieren (jeder Weg, der `aktiv` auf 0
-  setzt, über `session::konto_deaktiviert`) und Löschen des Kontos,
-  `POST /api/ios-push/unregister` der
-  App und `token_ungueltig`. Der Ablauf einer Sitzung und ein Passwortwechsel lassen sie stehen
-  (`session_token_hash` ist `ON DELETE SET NULL`); `GET /api/ios-push` nennt dann
-  `an_dieser_sitzung: false`, und der Client bindet sie per `PUT` an die neue Sitzung, damit ein
-  Logout sie wieder mitnimmt. Ein neuer Weg, der Konten sperrt oder alle
-  Sitzungen beendet, entscheidet über die Anmeldungen mit.
+  ein Admin für eine andere Person: alle des Kontos), jeder Weg über `session::alle_loeschen`
+  (alle des Kontos: Deaktivieren über `session::konto_deaktiviert`, Einmalpasswort,
+  Zweitfaktor-Reset, Notfall-Reset, Passkeys mit Sitzungsende, „ELW verloren“; LLH-2321), der
+  Passwortwechsel über `session::andere_loeschen` (alle außer denen der eigenen Sitzung, auch die
+  ohne Sitzung), Löschen des Kontos, `POST /api/ios-push/unregister` der App und
+  `token_ungueltig`. Nur der Ablauf einer Sitzung lässt sie stehen (`session_token_hash` ist
+  `ON DELETE SET NULL`); `GET /api/ios-push` nennt dann `an_dieser_sitzung: false`, und der
+  Client bindet sie per `PUT` an die neue Sitzung, damit ein Logout sie wieder mitnimmt. Wer
+  Sitzungen beendet, nimmt die Anmeldungen in `session::alle_loeschen`/`andere_loeschen` mit,
+  nie daneben; ein neuer Weg, der Konten sperrt, ohne die Sitzungen zu beenden, entscheidet
+  über die Anmeldungen selbst.
 - **Keine Sicherung trägt iOS-Push:** `backup::scrub_sessions` leert mit `session` auch
   `ios_push_anmeldung` und `ios_push_relais` (Token, Geräteschlüssel, Relais-Geheimnis). Eine neue
   Tabelle mit solchen Werten kommt dort dazu.

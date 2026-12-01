@@ -37,7 +37,7 @@ import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
 import type { EinsatzFahrzeug, EinsatzPersonal, EntlassungVorzustand, Staerke } from '../api/types';
 import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
-import StatusWahl, { type StatusOption } from '../components/StatusWahl';
+import StatusWahl from '../components/StatusWahl';
 import EinsatzSeite from '../components/EinsatzSeite';
 import {
   FELD_KLASSE,
@@ -90,15 +90,13 @@ import {
   kategorieEtikett,
   kategorieVon,
 } from '../kraefte/statusAchse';
-import { besatzungsUrteil, kategorieDarstellung } from '../theme/statusFarben';
+import { besatzungsUrteil } from '../theme/statusFarben';
 import { menueSpaltenBreite } from '../components/menueSpalte';
 import { useDichte } from '../theme/ThemeModeProvider';
 import { useViewport } from '../components/useViewport';
 import FilterKnopf from '../components/FilterKnopf';
 import DemoMarke from '../components/DemoMarke';
 import FahrzeugeDisponierenModal from '../kraefte/FahrzeugeDisponierenModal';
-import { fahrzeugStatusDarstellung } from '../kraefte/mittelStatus';
-import { fmsEtikett } from '../kraefte/meldebildRaster';
 import { SeitenHinweise, SpeicherFehler, ZeilenFehler } from '../components/SpeicherHinweis';
 import { useHoldGeloest } from '../components/useHoldGeloest';
 import { useZeilenFehler, type ZeilenGrund } from '../components/useZeilenFehler';
@@ -107,11 +105,7 @@ import {
   OffeneBearbeitungProvider,
   useWechselNachRueckfrage,
 } from '../components/offeneBearbeitung';
-import {
-  katalogStatusWechsel,
-  useOptimistischesZeilenUpdate,
-} from '../kraefte/useOptimistischesZeilenUpdate';
-import { useFahrzeugStatusQuittung } from '../kraefte/useStatusQuittung';
+import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
 import { modulName } from '../einsatz/modulRegistry';
 import {
   abschnittDerEinheit,
@@ -399,8 +393,8 @@ function BesatzungsBlock({
 
 /**
  * Zwei Ansichten derselben Menge (LFH-642): die Tabelle zum Pflegen und Vergleichen, das
- * FMS-Tableau als Überblicksfläche mit Statuswahl. Beide lesen dieselbe Query und bedienen dieselbe
- * `statusMutation` — das Tableau ist kein zweites Modul.
+ * FMS-Tableau als Überblicksfläche mit Statuswahl. Beide lesen dieselbe Query und bedienen denselben
+ * Statusweg (`kraefte/useFahrzeugStatusWechsel.ts`) — das Tableau ist kein zweites Modul.
  */
 /** Wahlfläche hinter „Filter (n)“ am Handschirm (`aria-controls`, LLH-1786). */
 const FILTERFLAECHE_ID = 'fahrzeuge-wahlen';
@@ -642,31 +636,9 @@ function FahrzeugeInhalt() {
     mutationFn: (daten: AdhocEingabe) => disponiereAdhoc(einsatzId, daten),
     onSuccess: invalidate,
   });
-  const quittiereStatus = useFahrzeugStatusQuittung(einsatzId, statusQuery.data);
-  const statusMutation = useOptimistischesZeilenUpdate<
-    EinsatzFahrzeug,
-    { efId: number; statusId: number }
-  >({
-    queryKey: einsatzKeys.fahrzeuge(einsatzId),
-    // Den Beleg merken, die Zeile ohne ihn in den Cache (Review vor dem PR): kein späterer
-    // Leser findet einen veralteten Beleg an der Zeile.
-    mutationFn: async (v) => {
-      const { status_ruecknahme, ...fahrzeug } = await updateDisposition(einsatzId, v.efId, {
-        status_id: v.statusId,
-      });
-      if (status_ruecknahme) quittiereStatus({ ...fahrzeug, status_ruecknahme });
-      return fahrzeug;
-    },
-    zeilenId: (v) => v.efId,
-    ...katalogStatusWechsel<EinsatzFahrzeug>(statusQuery.data),
-    // Der Einheitenstatus ist aus den Fahrzeugen abgeleitet — nicht auf das Live-Ereignis warten,
-    // das ohne Stream (offline, Proxy) nie käme. Danach die Quittung mit Rückweg (LLH-1781), auch
-    // nach einer Zifferntaste im Tableau: beide nehmen diese Mutation.
-    onErfolg: () => void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
-    onBeginn: (v) => zeilen.beginne(v.efId),
-    onFehler: (e, v) => zeilen.melde(v.efId, e, 'Status nicht geändert'),
-    onSettled: invalidate,
-  });
+  // Der eine Schreibweg des FMS-Status (LLH-2245), auch für Zifferntasten im Tableau und den
+  // Seitenblick der Kräfteübersicht: Sperre, optimistische Anzeige, Fehler je Zeile, Quittung.
+  const statusWechsel = useFahrzeugStatusWechsel(einsatzId, statusQuery.data, zeilen);
   // Der Grund einer Ablehnung kommt aus `saveBemerkung` an die Zeile: ein 409 mit Rückfrage
   // ist keiner (LLH-1945).
   const bemerkungMutation = useMutation({
@@ -975,51 +947,14 @@ function FahrzeugeInhalt() {
       : undefined;
   };
 
-  /**
-   * Der Katalog als Menüwerte — einmal gebaut, von beiden Zweigen gelesen. Der Fahrzeugkatalog ist
-   * mandantengepflegt (FMS 0–9 ist der Seed, nicht die Obergrenze), deshalb kommen Beschriftung,
-   * Kategorie und Farbe aus der Antwort. `fms_anker` bleibt Sortierachse und ist keine Bedienform:
-   * die Spalte ist nullable, ein Ziffernfeld darauf hätte Löcher.
-   */
+  /** Sortierachse der Statusspalte: der FMS-Anker, sonst das Label. */
   const ankerJeStatus = new Map(stati.map((s) => [s.id, s.fms_anker]));
-  const statusDarstellung = (ef: EinsatzFahrzeug) =>
-    fahrzeugStatusDarstellung(ef, ef.status_id != null ? ankerJeStatus.get(ef.status_id) : null);
-  const statusOptionen: StatusOption<number>[] = stati.map((s) => ({
-    wert: s.id,
-    // Ein FMS-Format überall, „S4 · Am Einsatzort“ (LFH-973), wie Meldebild und FMS-Tableau.
-    label: fmsEtikett(s.label, s.fms_anker),
-    darstellung: s.kategorie ? kategorieDarstellung(s.kategorie, s.fms_anker) : undefined,
-    farbe: s.farbe,
-  }));
-
   /**
    * Der gemeinsame Bedienweg für Tabellen- und Kartenzweig; zwei Formen für dieselbe Handlung
    * liefen beim Umstellen einer der Stellen auseinander.
-   *
-   * `aktuell` zeigt während der Mutation den angefragten Wert: der Zeilendatensatz trägt ihn durch
-   * das optimistische `setQueryData` schon, der Riegel hält die Anzeige aber auch stabil, wenn ein
-   * Refetch dazwischenfunkt.
    */
-  const statusBedienungVon = (ef: EinsatzFahrzeug) => {
-    const laeuft = statusMutation.isPending && statusMutation.variables?.efId === ef.id;
-    return {
-      optionen: statusOptionen,
-      aktuell: laeuft ? statusMutation.variables?.statusId : ef.status_id,
-      farbe: ef.status_farbe,
-      kennung: ef.funkrufname,
-      // Der Rufname als Kopf des Menüs (LLH-1781).
-      titel: ef.funkrufname,
-      laeuft,
-      // Sichtbar gesperrt, solange irgendwo eine Statusmutation läuft — der Riegel in `onWaehlen`
-      // wirkt ohnehin, aber ein Auslöser, der klickbar aussieht und nichts tut, ist schlechter als
-      // ein gesperrter.
-      gesperrt: statusMutation.isPending,
-      onWaehlen: (wert: string | number) => {
-        if (!statusMutation.isPending)
-          statusMutation.mutate({ efId: ef.id, statusId: Number(wert) });
-      },
-    };
-  };
+  const statusDarstellung = statusWechsel.darstellungVon;
+  const statusBedienungVon = statusWechsel.bedienungVon;
   const besatzungInhalt =
     nichtGefundenInhalt(personalQuery, {
       allgemein: 'Kräfte konnten nicht geladen werden',

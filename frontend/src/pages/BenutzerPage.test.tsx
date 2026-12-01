@@ -1313,7 +1313,36 @@ describe('BenutzerPage', () => {
       await waehle('Eva', 'Reaktivieren');
       const hinweis = await screen.findByText('Reaktivieren abgelehnt');
       expect(hinweis.closest('[role="dialog"]')).toBeNull();
+      expect(screen.getByText('Nicht reaktiviert')).toBeInTheDocument();
       keinToast();
+    });
+
+    it('ein abgelehntes Freischalten heißt „Nicht freigeschaltet“ (LLH-2237)', async () => {
+      // Ein SSO-Konto ohne lokales Passwort wird freigeschaltet, nicht reaktiviert (LLH-2177);
+      // der Titel nennt, was angeklickt wurde.
+      server.use(
+        meHandler(benutzer()),
+        http.get('/api/users', () =>
+          HttpResponse.json([
+            benutzer(),
+            benutzer({
+              id: 2,
+              anzeigename: 'Eva',
+              benutzername: 'eva',
+              aktiv: false,
+              passwort_gesetzt: false,
+            }),
+          ]),
+        ),
+        http.patch('/api/users/2', () =>
+          HttpResponse.json({ error: 'Freischalten abgelehnt' }, { status: 409 }),
+        ),
+      );
+      seite();
+      await waehle('Eva', 'Freischalten');
+      await screen.findByText('Freischalten abgelehnt');
+      expect(screen.getByText('Nicht freigeschaltet')).toBeInTheDocument();
+      expect(screen.queryByText('Nicht reaktiviert')).toBeNull();
     });
 
     it('eine abgelehnte Herabstufung steht im Bearbeiten-Dialog; Abbrechen räumt sie', async () => {
@@ -1781,6 +1810,50 @@ describe('BenutzerPage und Stammdaten-Verteilung (LLH-1493)', () => {
     const bearbeiten = await screen.findByRole('dialog', { name: 'Benutzer bearbeiten' });
     expect(within(bearbeiten).getByRole('button', { name: 'Speichern' })).toBeDisabled();
     expect(within(bearbeiten).getByRole('button', { name: /Einmalpasswort/ })).toBeEnabled();
+  });
+
+  it('Konto vom Hub, inaktiv: Reaktivieren gesperrt mit Grund, kein „Freischalten“ (LLH-2237)', async () => {
+    // Aktivität führt der Hub (LLH-1493); auch ein Hub-Konto ohne lokales Passwort wird hier nicht
+    // freigeschaltet (LLH-2177).
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer(),
+          benutzer({
+            id: 7,
+            anzeigename: 'Max',
+            benutzername: 'max',
+            aktiv: false,
+            passwort_gesetzt: false,
+          }),
+        ]),
+      ),
+      http.get('/api/instance/master-data/origin', () =>
+        HttpResponse.json({
+          quelle: 'Hub DRK Landesverband',
+          vom_hub: { konto: ['7'] },
+          admins_ohne_passkey: [],
+        }),
+      ),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+    expect(await screen.findByText('@max')).toBeInTheDocument();
+    const menue = await oeffneMenue('Max');
+    await waitFor(() =>
+      expect(
+        within(menue).getByRole('menuitem', {
+          name: 'Reaktivieren gesperrt: Wird am Hub gepflegt',
+        }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(within(menue).queryByRole('menuitem', { name: 'Freischalten' })).toBeNull();
+    expect(within(menue).queryByRole('menuitem', { name: 'Reaktivieren' })).toBeNull();
   });
 
   describe('Kontextmenü (LLH-1599)', () => {

@@ -841,6 +841,23 @@ describe('FachebenenInspector — Fläche (LFH-146)', () => {
     expect(screen.getByText('Standbild nicht abrufbar')).toBeInTheDocument();
   });
 
+  it('Autobahn/Webcam: ein Standbild nur über http erscheint als Link statt als Bild (LLH-2234)', () => {
+    // Die scharfe App-CSP lässt fremde Bilder nur über https zu; ein http-<img> bliebe leer.
+    render(
+      <FachebenenInspector
+        quelle="autobahn"
+        properties={{ titel: 'A1 | X', kategorie: 'webcam', bild: 'http://cam.example/a.jpg' }}
+        onSchliessen={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('img', { name: /Webcam-Standbild/ })).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Bild öffnen' });
+    expect(link).toHaveAttribute('href', 'http://cam.example/a.jpg');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('Standbild nur über http verfügbar')).toBeInTheDocument();
+  });
+
   it('Autobahn/Baustelle: Zeilen der Quelle bleiben getrennt, kein Webcam-Zubehör', () => {
     render(
       <FachebenenInspector
