@@ -139,7 +139,25 @@ overrides:
   # NACHGEZOGEN 2026-09-30: dieselben beiden Funde wie in der 2.x-Linie oben, hier
   # GHSA-6j4f-fj2g-mc7p (betrifft < 5.0.10) und GHSA-qhr7-859c-m2p7 (betrifft < 5.0.11).
   # Schwelle und Ziel stehen jetzt bei 5.0.11.
-  brace-expansion@>=5.0.0 <5.0.11: ^5.0.11
+  #
+  # ENTFALLEN 2026-12-01 (LLH-2348): Mit dem glob-Override unten kommt brace-expansion@5 über
+  # minimatch 11 herein, und das fordert selbst `brace-expansion ^5.0.12`. Der Override
+  # erzwänge nichts mehr (gleiche Lage wie bei nanoid unten). Kehrt der Fund zurück, wird er
+  # mit BEIDEN Grenzen neu gesetzt.
+
+  # GHSA-g3hv-75wg-m249 (medium): DoS in minimatch über vervielfachte Glob-Teile
+  # („globparts amplification“, betrifft >= 7.0.0 < 11.0.1; Dependabot-Alert #64).
+  # Kette: vite-plugin-pwa → workbox-build → glob 11 → minimatch@10. workbox-build 7.4.1 ist
+  # die neueste Version und fordert `glob ^11.0.1`; glob 11 bis 13 fordern `minimatch ^10`,
+  # und einen gepatchten 10.x-Backport gibt es nicht. minimatch allein auf 11 zu heben geht
+  # nicht: 11 ist ein Umbau ohne `makeRe` und ohne RegExp-Teile, auf die glob 11 baut.
+  # Der Override hebt deshalb glob, nur unter workbox-build, auf 15 (fordert minimatch ^11).
+  # BEWUSST EIN MAJOR-SPRUNG: workbox-build ruft nur `globSync(muster, { cwd, follow, ignore })`
+  # (`build/lib/get-file-details.js`), und diese Schnittstelle ist in glob 15 gleich. Reines
+  # Build-Zeit-Tooling (Precache-Liste des Service Workers), nichts davon im Bündel. Geprüft
+  # am 01.12.2026 (LLH-2348): der Produktionsbuild erzeugt dieselben 70 Precache-Einträge wie
+  # mit glob 11. Entfällt, sobald workbox-build selbst glob >= 14 fordert.
+  'workbox-build>glob': ^15.0.0
 
   # GHSA-2v37-7h3g-55p8 (high): custom-Generatoren von nanoid loopen unbegrenzt bei size 0.
   # Kette: postcss → nanoid, postcss selbst über vite (@vitejs/plugin-react,
