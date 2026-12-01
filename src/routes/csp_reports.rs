@@ -58,7 +58,8 @@ impl Seite {
         }
     }
 
-    fn as_str(self) -> &'static str {
+    /// Wort für die Logzeile (kein Wire-Wert, ADR-0006 betrifft es nicht).
+    fn log_wort(self) -> &'static str {
         match self {
             Seite::App => "app",
             Seite::HeicDecoder => "heic-decoder",
@@ -320,7 +321,7 @@ pub async fn receive(
                 direktive = %v.direktive,
                 quelle = %v.quelle,
                 disposition = %v.disposition,
-                seite = v.seite.as_str(),
+                seite = v.seite.log_wort(),
                 anzahl,
                 "CSP-Verstoß"
             );
