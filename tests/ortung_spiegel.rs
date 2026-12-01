@@ -42,6 +42,7 @@ async fn instanz() -> Instanz {
         einwurf_allow_http: true,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     };
     let (app, pool, _live) = common::setup_mit_optionen_und_live(opt).await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;

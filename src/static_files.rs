@@ -75,12 +75,12 @@ fn hat_dateiendung(pfad: &str) -> bool {
 ///
 /// `assets/` trägt hash-suffixierte Namen (Vite) → `immutable`. Alles andere (index.html,
 /// Service Worker, Manifest) → `no-cache`, damit nach einem Update kein altes Frontend hängt.
-fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Response {
+fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>, csp: CspMode) -> Response {
     let pfad = pfad.trim_start_matches('/');
     let pfad = if pfad.is_empty() { "index.html" } else { pfad };
 
     if let Some(daten) = get(pfad) {
-        return baue_antwort(pfad, daten);
+        return baue_antwort(pfad, daten, csp);
     }
 
     if hat_dateiendung(pfad) {
@@ -92,7 +92,7 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Respo
 
     // SPA-Fallback.
     match get("index.html") {
-        Some(daten) => baue_antwort("index.html", daten),
+        Some(daten) => baue_antwort("index.html", daten, csp),
         None => Response::builder()
             .status(StatusCode::NOT_FOUND)
             .body(Body::from("Frontend nicht eingebettet"))
@@ -100,7 +100,7 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>) -> Respo
     }
 }
 
-fn baue_antwort(pfad: &str, daten: Vec<u8>) -> Response {
+fn baue_antwort(pfad: &str, daten: Vec<u8>, csp: CspMode) -> Response {
     let cache = if pfad.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {
@@ -114,7 +114,7 @@ fn baue_antwort(pfad: &str, daten: Vec<u8>) -> Response {
         )
         .header(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     if let Some(h) = antwort.headers_mut() {
-        set_frontend_csp(h, CspMode::ReportOnly);
+        set_frontend_csp(h, csp);
     }
     antwort.body(Body::from(daten)).unwrap()
 }
@@ -152,7 +152,12 @@ async fn libheif_lesen(
 
 /// Antwort für eine Datei des Decoders. Ohne Hash im Namen: `no-cache` mit ETag, damit ein
 /// Austausch beim nächsten Laden ankommt und sonst ein 304 genügt.
-fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Response {
+fn libheif_antwort(
+    datei: &str,
+    daten: Option<Vec<u8>>,
+    kopf: &HeaderMap,
+    csp: CspMode,
+) -> Response {
     let Some(daten) = daten else {
         return Response::builder()
             .status(StatusCode::NOT_FOUND)
@@ -170,7 +175,7 @@ fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Res
         .header(header::ETAG, etag_wert)
         .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     if let Some(h) = antwort.headers_mut() {
-        set_frontend_csp(h, CspMode::ReportOnly);
+        set_frontend_csp(h, csp);
     }
     if gleich {
         return antwort
@@ -195,8 +200,13 @@ fn hex_kurz(bytes: &[u8]) -> String {
 
 /// Axum-Fallback-Handler für die eingebetteten Frontend-Dateien. `Uri` statt `Path`, weil ein
 /// Fallback kein gematchtes Routenmuster hat. `heic_decoder` ist das Austauschverzeichnis des
-/// HEIC-Decoders (`--heic-decoder-verzeichnis`).
-pub async fn serve(uri: Uri, kopf: HeaderMap, heic_decoder: Option<Arc<PathBuf>>) -> Response {
+/// HEIC-Decoders (`--heic-decoder-verzeichnis`), `csp` der Modus der App-CSP (`--csp-nur-bericht`).
+pub async fn serve(
+    uri: Uri,
+    kopf: HeaderMap,
+    heic_decoder: Option<Arc<PathBuf>>,
+    csp: CspMode,
+) -> Response {
     // Unbekannte API-Routen fallen nicht auf index.html zurück — Clients erwarten dort JSON/404.
     if uri.path().starts_with("/api/") {
         return Response::builder()
@@ -216,9 +226,9 @@ pub async fn serve(uri: Uri, kopf: HeaderMap, heic_decoder: Option<Arc<PathBuf>>
             eingebettet,
         )
         .await;
-        return libheif_antwort(datei, daten, &kopf);
+        return libheif_antwort(datei, daten, &kopf, csp);
     }
-    statische_antwort(uri.path(), eingebettet)
+    statische_antwort(uri.path(), eingebettet, csp)
 }
 
 #[cfg(test)]
@@ -252,7 +262,7 @@ mod tests {
     #[test]
     fn liefert_vorhandenes_asset_mit_content_type_und_cache() {
         let get = getter(vec![("assets/index-abc123.js", b"console.log(1)")]);
-        let resp = statische_antwort("/assets/index-abc123.js", get);
+        let resp = statische_antwort("/assets/index-abc123.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -269,7 +279,7 @@ mod tests {
     #[test]
     fn webassembly_hat_seinen_typ() {
         let get = getter(vec![("assets/libheif-abc123.wasm", b"\0asm")]);
-        let resp = statische_antwort("/assets/libheif-abc123.wasm", get);
+        let resp = statische_antwort("/assets/libheif-abc123.wasm", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -280,7 +290,7 @@ mod tests {
     #[test]
     fn leerer_pfad_liefert_index_html_mit_no_cache() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/", get);
+        let resp = statische_antwort("/", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -295,7 +305,7 @@ mod tests {
     #[test]
     fn root_level_sw_js_bekommt_no_cache() {
         let get = getter(vec![("sw.js", b"self.skipWaiting()")]);
-        let resp = statische_antwort("/sw.js", get);
+        let resp = statische_antwort("/sw.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -310,7 +320,7 @@ mod tests {
     #[test]
     fn unbekannte_route_ohne_endung_faellt_auf_index_zurueck() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/einsaetze/42", get);
+        let resp = statische_antwort("/einsaetze/42", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -321,14 +331,14 @@ mod tests {
     #[test]
     fn fehlendes_asset_mit_endung_ist_404() {
         let get = getter(vec![("index.html", b"<!doctype html>")]);
-        let resp = statische_antwort("/assets/fehlt.js", get);
+        let resp = statische_antwort("/assets/fehlt.js", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]
     fn ohne_eingebettetes_index_html_ist_404() {
         let get = getter(vec![]);
-        let resp = statische_antwort("/", get);
+        let resp = statische_antwort("/", get, CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
@@ -398,26 +408,48 @@ mod tests {
     /// weil ein Worker die CSP seiner eigenen Antwort erbt.
     #[test]
     fn baue_antwort_traegt_frontend_csp() {
-        let m = CspMode::ReportOnly;
-        hat_frontend_csp(&baue_antwort("index.html", b"<!doctype html>".to_vec()), m);
-        hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec()), m);
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            hat_frontend_csp(
+                &baue_antwort("index.html", b"<!doctype html>".to_vec(), m),
+                m,
+            );
+            hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec(), m), m);
+        }
     }
 
     /// Der HEIC-Decoder hat einen eigenen Weg mit ETag; 200 und 304 tragen dieselben Köpfe.
     #[test]
     fn libheif_antwort_traegt_frontend_csp() {
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
-        hat_frontend_csp(&resp, CspMode::ReportOnly);
-        let mut kopf = HeaderMap::new();
-        kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
-        assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
-        hat_frontend_csp(&resp, CspMode::ReportOnly);
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            let wasm = || Some(b"\0asm".to_vec());
+            let resp = libheif_antwort("libheif.wasm", wasm(), &HeaderMap::new(), m);
+            hat_frontend_csp(&resp, m);
+            let mut kopf = HeaderMap::new();
+            kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
+            let resp = libheif_antwort("libheif.wasm", wasm(), &kopf, m);
+            assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
+            hat_frontend_csp(&resp, m);
+        }
+    }
+
+    /// Der Modus reist vom Aufruf bis in die Antwort, auch über den SPA-Fallback (LLH-2234).
+    #[test]
+    fn statische_antwort_traegt_den_modus() {
+        let get = |p: &str| (p == "index.html").then(|| b"<!doctype html>".to_vec());
+        for m in [CspMode::Enforce, CspMode::ReportOnly] {
+            hat_frontend_csp(&statische_antwort("/", get, m), m);
+            hat_frontend_csp(&statische_antwort("/einsaetze/42", get, m), m);
+        }
     }
 
     #[test]
     fn libheif_antwort_mit_etag_und_304() {
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm".to_vec()),
+            &HeaderMap::new(),
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -431,14 +463,24 @@ mod tests {
 
         let mut kopf = HeaderMap::new();
         kopf.insert(header::IF_NONE_MATCH, etag.clone());
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm".to_vec()),
+            &kopf,
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
 
-        let resp = libheif_antwort("libheif.wasm", Some(b"\0asm-neu".to_vec()), &kopf);
+        let resp = libheif_antwort(
+            "libheif.wasm",
+            Some(b"\0asm-neu".to_vec()),
+            &kopf,
+            CspMode::Enforce,
+        );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_ne!(resp.headers().get(header::ETAG).unwrap(), &etag);
 
-        let resp = libheif_antwort("libheif.js", None, &HeaderMap::new());
+        let resp = libheif_antwort("libheif.js", None, &HeaderMap::new(), CspMode::Enforce);
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
@@ -453,6 +495,7 @@ mod tests {
             uri,
             HeaderMap::new(),
             Some(Arc::new(verzeichnis.path().to_path_buf())),
+            CspMode::Enforce,
         )
         .await;
         assert_eq!(resp.status(), StatusCode::OK);
@@ -468,7 +511,7 @@ mod tests {
     async fn unbekannte_api_route_faellt_nicht_auf_html_zurueck() {
         use axum::http::Uri;
         let uri: Uri = "/api/gibtsnicht".parse().unwrap();
-        let resp = serve(uri, HeaderMap::new(), None).await;
+        let resp = serve(uri, HeaderMap::new(), None, CspMode::Enforce).await;
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),

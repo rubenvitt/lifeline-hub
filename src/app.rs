@@ -90,6 +90,9 @@ pub struct RouterOptionen {
     /// `Strict-Transport-Security` an jeder Antwort (`--hsts` unter `--tls`,
     /// `Config::hsts_aktiv`, LLH-2191).
     pub hsts: bool,
+    /// App-CSP des eingebetteten Frontends scharf oder nur als Bericht (`--csp-nur-bericht`,
+    /// `Config::csp_mode`, LLH-2234).
+    pub csp_mode: crate::schutzkoepfe::CspMode,
 }
 
 /// Baut den Axum-Router mit allen Routen und dem geteilten Zustand, mit Vorgabe-Optionen (ohne
@@ -3145,13 +3148,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         );
 
     let heic_decoder = opt.heic_decoder_verzeichnis.clone().map(Arc::new);
+    let csp_mode = opt.csp_mode;
     let router_platz = crate::instanz::spiegel::antrag::RouterPlatz::default();
     let router = router
         // Öffentliche API v1 (LLH-1653): Routen nur über `public_api::router()`, jede mit ihrem
         // Eintrag im Dokument; Body-Grenze und Fehlercode an den Routen bringt `mount` mit.
         .merge(crate::public_api::mount(crate::public_api::router()))
         .fallback(move |uri: axum::http::Uri, kopf: axum::http::HeaderMap| {
-            crate::static_files::serve(uri, kopf, heic_decoder.clone())
+            crate::static_files::serve(uri, kopf, heic_decoder.clone(), csp_mode)
         })
         // Axums Default-405 hat einen leeren Body und bräche den `{error}`-Vertrag. Der Fallback
         // greift
