@@ -221,6 +221,82 @@ async fn loeschen_fuer_sitzungen_und_benutzer() {
     assert_eq!(anzahl(&pool).await, 0);
 }
 
+/// LLH-2321: Wer alle Sitzungen eines Kontos beendet (Einmalpasswort, Zweitfaktor-Reset,
+/// Notfall-Reset, Passkeys mit Sitzungsende, Geheimnislieferung), beendet auch jeden iOS-Push
+/// dieses Kontos, auch den einer Anmeldung ohne Sitzung. Fremde Konten bleiben.
+#[tokio::test]
+async fn alle_sitzungen_loeschen_nimmt_alle_anmeldungen_des_kontos_mit() {
+    let pool = crate::db::test_pool().await;
+    let b = benutzer(&pool, "a").await;
+    let fremd = benutzer(&pool, "f").await;
+    sitzung(&pool, b, "h1").await;
+    sitzung(&pool, b, "h2").await;
+    sitzung(&pool, fremd, "hf").await;
+    let wahl = Wahl::default();
+    for (konto, hash, k, t) in [
+        (b, "h1", "k-1", "t1"),
+        (b, "h2", "k-2", "t2"),
+        (fremd, "hf", "k-f", "tf"),
+    ] {
+        repo::anmelden(&pool, konto, hash, &eingabe(k, t, &wahl))
+            .await
+            .unwrap();
+    }
+    sqlx::query("DELETE FROM session WHERE token_hash = 'h2'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut conn = pool.acquire().await.unwrap();
+    crate::auth::session::alle_loeschen(&mut conn, b)
+        .await
+        .unwrap();
+    drop(conn);
+    let kennungen: Vec<String> = sqlx::query_scalar("SELECT kennung FROM ios_push_anmeldung")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kennungen, ["k-f"]);
+}
+
+/// LLH-2321: Der Passwortwechsel beendet die anderen Sitzungen und deren iOS-Push, auch den einer
+/// Anmeldung ohne Sitzung; die Anmeldung an der eigenen Sitzung bleibt.
+#[tokio::test]
+async fn andere_sitzungen_loeschen_laesst_nur_die_eigene_anmeldung() {
+    let pool = crate::db::test_pool().await;
+    let b = benutzer(&pool, "a").await;
+    let eigener = "eigener-token";
+    let eigener_hash = crate::auth::session::hash_token(eigener);
+    sitzung(&pool, b, &eigener_hash).await;
+    sitzung(&pool, b, "h2").await;
+    sitzung(&pool, b, "h3").await;
+    let wahl = Wahl::default();
+    for (hash, k, t) in [
+        (eigener_hash.as_str(), "k-1", "t1"),
+        ("h2", "k-2", "t2"),
+        ("h3", "k-3", "t3"),
+    ] {
+        repo::anmelden(&pool, b, hash, &eingabe(k, t, &wahl))
+            .await
+            .unwrap();
+    }
+    sqlx::query("DELETE FROM session WHERE token_hash = 'h3'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut conn = pool.acquire().await.unwrap();
+    crate::auth::session::andere_loeschen(&mut conn, b, eigener)
+        .await
+        .unwrap();
+    drop(conn);
+    let kennungen: Vec<String> = sqlx::query_scalar("SELECT kennung FROM ios_push_anmeldung")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kennungen, ["k-1"]);
+}
+
 #[tokio::test]
 async fn loeschen_fuer_benutzer_ausser_laesst_nur_die_behaltene_sitzung() {
     let pool = crate::db::test_pool().await;
