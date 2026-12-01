@@ -346,10 +346,16 @@ impl Schluessel {
     /// Spalte und die rowid vergleicht sie direkt, damit SQLite den Index nimmt (ein `CAST` liest
     /// die ganze Tabelle); der Text wird dabei nach der Affinität der Spalte gewandelt.
     pub fn gleich(&self, zeile: &str) -> String {
+        self.gleich_wie(zeile, "?")
+    }
+
+    /// Wie [`Self::gleich`], aber mit dem Schlüssel als Text aus `wert` (etwa einer Spalte einer
+    /// äußeren Abfrage) statt aus einem Parameter.
+    pub fn gleich_wie(&self, zeile: &str, wert: &str) -> String {
         match self {
-            Schluessel::Spalte(s) => format!("{zeile}.{s} = ?"),
-            Schluessel::Rowid => format!("{zeile}.rowid = ?"),
-            Schluessel::Spalten(_) => format!("{} = ?", self.ausdruck(zeile)),
+            Schluessel::Spalte(s) => format!("{zeile}.{s} = {wert}"),
+            Schluessel::Rowid => format!("{zeile}.rowid = {wert}"),
+            Schluessel::Spalten(_) => format!("{} = {wert}", self.ausdruck(zeile)),
         }
     }
 }
