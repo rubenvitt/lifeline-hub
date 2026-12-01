@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 30.11.2026 (Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 01.12.2026 (Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -510,10 +510,13 @@ sequenceDiagram
   ihr gespiegelt (Widerspruch gegen eine Notübernahme), antwortet er `kennt: false`; dann entfernt
   sie alles, was nicht über `spiegel_herkunft` vom Führer stammt (`fuehrung::nicht_vom_fuehrer`,
   LLH-1854). Vergibt SQLite die ID einer gelöschten Zeile neu, räumt der Log-Trigger ihre
-  Herkunft und merkt sich die Neuvergabe in `spiegel_neu_vergeben`: Die neue Zeile geht mit dem
-  `gegen` der gelöschten hinaus, und nach einem Rückfall gilt sie als dem Führer unbekannt
-  (`fuehrung::neu_vergeben`, [ADR-0081](entscheidungen/ADR-0081-eine-neu-vergebene-id-ist-am-spiegel-eine-neue-zeile.md),
-  LLH-1893). Zeilen, die aufeinander zeigen,
+  Herkunft im Einsatz der neuen Zeile und merkt sich die Neuvergabe in `spiegel_neu_vergeben`:
+  Die neue Zeile geht mit dem `gegen` der gelöschten hinaus, und nach einem Rückfall gilt sie als
+  dem Führer unbekannt (`fuehrung::neu_vergeben`, [ADR-0081](entscheidungen/ADR-0081-eine-neu-vergebene-id-ist-am-spiegel-eine-neue-zeile.md),
+  LLH-1893). Die Herkunft ist je Einsatz eindeutig (Migration 0407, LLH-2228): Liegt die neue
+  Zeile in einem anderen Einsatz, bleibt die Herkunft der gelöschten stehen, und ihre Löschung
+  trägt das `gegen`; ein Verweis bildet nur auf eine Zeile des eigenen Einsatzes ab
+  (`abbildung::liegt_im_einsatz`). Zeilen, die aufeinander zeigen,
   ordnet sie je Erfassung (`folge_von`); ETB-Einträge und Meldungen stellt sie auf Wunsch als
   Antrag mit der ursprünglichen `client_id` nach (`instanz::spiegel::bruchstelle`, LLH-1646), so
   kommen sie beim Führer genau einmal an. Eine Ablehnung öffnet die Erfassung wieder, eine

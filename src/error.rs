@@ -229,6 +229,12 @@ impl From<FremdebeneFehler> for AppError {
     }
 }
 
+/// Antwort, wenn eine Anfrage zu lange gebraucht hat: das Zeitbudget der Zulassung
+/// (`crate::zulassung`) oder die Lesefrist einer Datenbankanweisung (`crate::db::LESE_FRIST`,
+/// LLH-2226). Ein Retry hilft hier meist nicht.
+pub(crate) const ZEIT_UEBERSCHRITTEN: &str =
+    "Die Anfrage hat das Zeitbudget des Servers überschritten.";
+
 impl From<sqlx::Error> for AppError {
     fn from(err: sqlx::Error) -> Self {
         AppError::Database(err)
@@ -258,7 +264,11 @@ impl AppError {
             // fachlichen
             // Statuscode statt 500.
             AppError::Database(e) => {
-                if Self::ist_ueberlast(e) {
+                if crate::db::is_fristabbruch(e) {
+                    // Die Lesefrist hat die Anweisung abgebrochen (LLH-2226): wie das Zeitbudget
+                    // der Zulassung, nicht als Defekt.
+                    StatusCode::SERVICE_UNAVAILABLE
+                } else if Self::ist_ueberlast(e) {
                     // Überlast, kein Defekt → fachlich „später erneut versuchen" statt
                     // undurchsichtigem 500. Zwei Quellen, siehe [`AppError::ist_ueberlast`].
                     StatusCode::SERVICE_UNAVAILABLE
@@ -348,7 +358,19 @@ impl AppError {
     pub(crate) fn public_message(&self) -> String {
         match self {
             AppError::Database(e) => {
-                if Self::ist_ueberlast(e) {
+                if crate::db::is_fristabbruch(e) {
+                    // Gedrosselt wie die Überlast unten: eine teure Abfrage kann je Anfrage
+                    // wiederkommen. Häufen sich die Zeilen, gehört die Abfrage angesehen.
+                    static FRIST_ABBRUCH: Sammelzeile = Sammelzeile::neu();
+                    if let Some(f) = FRIST_ABBRUCH.zaehlen() {
+                        tracing::warn!(
+                            anzahl = f.anzahl,
+                            seit_s = f.seit_s,
+                            "Leseanweisung nach Frist abgebrochen (503), Sammelzeile: {e}"
+                        );
+                    }
+                    ZEIT_UEBERSCHRITTEN.to_string()
+                } else if Self::ist_ueberlast(e) {
                     // Transiente Überlast: 503, dieselbe Klassifikation wie in `status()`. Nur die
                     // Log-Zeile
                     // unterscheidet die zwei Quellen, weil sie verschiedene Gegenmaßnahmen
@@ -736,6 +758,50 @@ mod tests {
         let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["error"], "Interner Serverfehler");
+    }
+
+    /// Ein echter Abbruch durch die Lesefrist (LLH-2226): kurze Frist, Anweisung, die weit länger
+    /// rechnet.
+    async fn fristabbruch() -> sqlx::Error {
+        let dir = tempfile::tempdir().unwrap();
+        let pfad = dir.path().join("frist.db");
+        let pool = crate::db::connect_with_frist(
+            pfad.to_str().unwrap(),
+            std::time::Duration::from_millis(50),
+        )
+        .await
+        .unwrap();
+        sqlx::query_scalar::<_, i64>(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c \
+             WHERE x < 1000000000) SELECT count(*) FROM c",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn fristabbruch_ist_503_mit_zeitbudget_meldung() {
+        let app = AppError::from(fristabbruch().await);
+        assert_eq!(app.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(app.public_message(), ZEIT_UEBERSCHRITTEN);
+        assert_eq!(
+            ZEIT_UEBERSCHRITTEN,
+            "Die Anfrage hat das Zeitbudget des Servers überschritten."
+        );
+    }
+
+    #[tokio::test]
+    async fn anderer_datenbankfehler_bleibt_500() {
+        let pool = crate::db::test_pool().await;
+        let fehler = sqlx::query("SELECT * FROM gibt_es_nicht")
+            .execute(&pool)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            AppError::from(fehler).status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 
     #[tokio::test]

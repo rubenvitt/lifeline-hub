@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
 import dayjs from 'dayjs';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { renderMitProviders } from '../../test/utils';
@@ -52,6 +53,8 @@ const basis = {
   jetzt: dayjs(),
   handStatus: null,
   handFehler: null,
+  fahrzeugStatus: null,
+  fahrzeugFehler: () => null,
   sprungGesperrt: () => false,
   onEinheit: () => undefined,
   onSchliessen: () => undefined,
@@ -127,6 +130,44 @@ describe('EinheitSeitenblick', () => {
     await screen.findByRole('dialog');
     expect(document.querySelector('[data-key="ep-7"]')).toHaveClass('zeile-hervorgehoben');
     expect(document.querySelector('[data-key="ep-8"]')).not.toHaveClass('zeile-hervorgehoben');
+  });
+
+  it('Fahrzeugstatus mit Auslöser: steht statt des Chips an der Fahrzeugzeile (LLH-2245)', async () => {
+    const fahrzeugStatus = vi.fn((z) => <button type="button">Status von {z.bezeichnung}</button>);
+    renderMitProviders(
+      <EinheitSeitenblick {...basis} zeile={einheit} fahrzeugStatus={fahrzeugStatus} />,
+    );
+    await screen.findByRole('dialog');
+    const zeile = document.querySelector<HTMLElement>('[data-key="ef-2"]')!;
+    expect(
+      within(zeile).getByRole('button', { name: 'Status von Rotkreuz Musterstadt 85-2' }),
+    ).toBeInTheDocument();
+    expect(zeile).not.toHaveTextContent('Nicht einsatzbereit');
+    // Nur Fahrzeuge: Person und Material bleiben lesend.
+    expect(fahrzeugStatus).toHaveBeenCalled();
+    expect(fahrzeugStatus.mock.calls.every(([z]) => z.art === 'fahrzeug')).toBe(true);
+    expect(document.querySelector('[data-key="em-3"]')).toHaveTextContent('Desinfektion nötig');
+  });
+
+  it('ohne Auslöser bleibt der Fahrzeugstatus lesend (LLH-2245)', async () => {
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={einheit} />);
+    await screen.findByRole('dialog');
+    expect(document.querySelector('[data-key="ef-2"]')).toHaveTextContent('Nicht einsatzbereit');
+  });
+
+  it('der Grund einer Ablehnung steht unter genau dieser Fahrzeugzeile (LLH-2245)', async () => {
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={einheit}
+        fahrzeugFehler={(efId) =>
+          efId === 2 ? { fehler: new ApiError(409, 'Fahrzeug wurde entlassen') } : null
+        }
+      />,
+    );
+    const grund = await screen.findByText('Fahrzeug wurde entlassen');
+    expect(grund).toHaveAttribute('data-fehler');
+    expect(document.querySelector('[data-key="ef-2"]')?.parentElement).toContainElement(grund);
   });
 
   it('Hinweise in ihrer Rolle; Einheiten gesperrt: Sprung aus', async () => {

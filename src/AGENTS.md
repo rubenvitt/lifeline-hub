@@ -139,6 +139,19 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
   prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
   `setup_mit_optionen`.
 
+## Backend — Frist für Leseanweisungen (LLH-2226)
+
+ADR-0125, Herleitung `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
+- **Jede Verbindung des Hauptpools bricht eine Anweisung nach `db::LESE_FRIST` (5 s) ab**, außer
+  sie hält eine Schreibtransaktion (`src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
+  Zeitbudgets; im Log steht „Leseanweisung nach Frist abgebrochen“. Eine Leseabfrage, die dort
+  auftaucht, wird schneller (Index, Grenze), nicht ausgenommen.
+- **`db::OHNE_FRIST` am Anfang des SQL nimmt eine Leseanweisung aus**, nur für einen Lesestream,
+  dessen Verbraucher je Zeile schreibt oder wartet (die Wanduhr zählt das mit). Jede Datei mit
+  Marker steht mit Grund in `tests/lesefrist_guard.rs`.
+- Eigene Pools (`cache_db`, MBTiles, Archiv-Ziel) haben keine Frist; wer einen neuen Pool auf die
+  operative Datei öffnet, nimmt `db::connect`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →
@@ -302,6 +315,13 @@ Spec `webhook-zustellung`, Herleitung
   ein Client je `(lan, pin)` aus `ziel::client`, TLS nur über
   `instanz::zertifikat::tls_config`, das Abrufen vom Ziel nur über `ziel::hole_fingerabdruck`
   mit dem `Erfasser`. Ein geänderter Fingerabdruck zählt im Repo wie ein neues Ziel.
+- **Ruhen beendet eine Störung** (LLH-2240): Trifft der Lauf einen Webhook ruhend an
+  (`webhook::ruht_grund`, jeder Grund), setzt er `fehler_seit`, `fehlversuche` und
+  `naechster_versuch_at` zurück (`repo::mark_ruht`); nach dem Ruhen beginnt eine neue
+  24-h-Frist, `letzter_fehler_*` bleibt als Diagnose. Ein angehaltener Webhook bleibt auch beim
+  Ruhen angehalten. Am gekoppelten ELW antworten Wieder aufnehmen und Ändern mit 409
+  (`zugang_fuer_schreiben`), nur Entfernen geht; wieder aufgenommen wird nach dem Ende der
+  Kopplung.
 
 ## Backend — Adapter (LLH-2017)
 

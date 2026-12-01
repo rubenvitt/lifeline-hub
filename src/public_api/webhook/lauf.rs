@@ -210,9 +210,12 @@ async fn beliefern<Z: Zusteller>(
             }
             Naechstes::Ereignis(ereignis) => {
                 if ruht {
-                    if webhook.offen_id.is_none() {
+                    // Ruhen beendet eine Störung (LLH-2240, `src/AGENTS.md`, „Backend —
+                    // Webhooks“): nach dem Ruhen gilt eine neue Frist.
+                    if webhook.offen_id.is_none() || webhook.fehler_seit.is_some() {
                         crate::write_retry!(pool, |conn| {
-                            repo::mark_offen(conn, &webhook.id, ereignis.id).await?;
+                            repo::mark_ruht(conn, &webhook.id, &webhook.geaendert_at, ereignis.id)
+                                .await?;
                             Ok(())
                         })?;
                     }

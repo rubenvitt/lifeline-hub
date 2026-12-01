@@ -126,7 +126,8 @@ Die Zustellung beginnt beim nächsten Durchgang wieder, mit dem Ereignis, an dem
 ### Webhook entfernen
 
 1. Im Paneel „Zustellung“ das Menü „Weitere Aktionen zum Webhook“ öffnen und „Webhook
-   entfernen …“ wählen.
+   entfernen …“ wählen. Meldet sich die Instanz bei einem Hub oder ist die Anbindung widerrufen,
+   steht „Webhook entfernen …“ allein als Knopf im Paneel.
 2. Die Rückfrage mit „Entfernen“ bestätigen.
 
 Webhook und Verlauf sind danach gelöscht. Ein neuer Webhook beginnt beim aktuellen Stand.
@@ -523,7 +524,10 @@ Der Zustand im Kopf des Paneels „Webhook“:
   eingelöst“, „Anbindung widerrufen“, „Anbindung abgelaufen“, das fehlende Recht oder „Instanz
   meldet sich bei einem Hub“. Ereignisse gehen dabei nicht verloren, solange sie nicht älter als
   sieben Tage werden. Meldet sich die Instanz bei einem Hub, lässt sich der Webhook nur noch
-  entfernen; er liefert wieder, sobald die Kopplung endet.
+  entfernen; er liefert wieder, sobald die Kopplung endet. Das Ruhen beendet eine Störung: Danach
+  beginnen die 24 Stunden bis „angehalten“ neu. Ein schon angehaltener Webhook bleibt angehalten;
+  hat sich die Instanz bei einem Hub gemeldet, lässt er sich erst nach dem Ende der Kopplung
+  wieder aufnehmen.
 
 Als zugestellt gilt ein Ereignis, wenn das Fremdsystem es bestätigt. Antwortet es zu spät, kommt
 dasselbe Ereignis noch einmal; das Fremdsystem erkennt das an der Nummer.

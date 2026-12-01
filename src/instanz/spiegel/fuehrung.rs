@@ -254,6 +254,9 @@ async fn werde_spiegel(conn: &mut SqliteConnection, akte: &AkteZeile) -> Result<
     // kein Weg mehr an den Einsatz, und nichts über georteten Personen soll zum neuen Führer
     // gehen (Spec Helfer-App, „Personenposition“).
     crate::helfer::ende::beende_alle_im_einsatz(conn, einsatz_id).await?;
+    // Ebenso die Helfer-Einladung (LLH-2230): am Spiegel sperrt sie nur `e.spiegel = 0`, und mit
+    // der Rückholung der Führung (`werde_fuehrer`) nähme der alte QR sonst wieder Anmeldungen an.
+    crate::helfer::einladung::widerrufe_offene(conn, einsatz_id).await?;
     // Fahrzeug-Kopplungen enden still, ohne ETB-Eintrag: Ein Eintrag käme nach `bekannt_bis`, würde
     // zur Bruchstelle (`sichere_bruchstelle`) und ginge verloren, wenn der neue Führer den Spiegel
     // neu aufbaut (Entscheidung Ruben 25.11.2026, Spec „Führungswechsel“). `ortung_kopplung` hat
@@ -988,11 +991,12 @@ pub async fn uebernimm_gegen(
     }
     sqlx::query(
         "DELETE FROM spiegel_herkunft WHERE (einsatz_id = ? AND art = ? AND fremder_schluessel = ?) \
-         OR (art = ? AND lokaler_schluessel = ?)",
+         OR (einsatz_id = ? AND art = ? AND lokaler_schluessel = ?)",
     )
     .bind(einsatz_id)
     .bind(art)
     .bind(fremd)
+    .bind(einsatz_id)
     .bind(art)
     .bind(gegen)
     .execute(&mut *conn)
