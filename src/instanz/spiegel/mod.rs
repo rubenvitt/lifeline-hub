@@ -25,6 +25,7 @@ pub mod paket;
 pub mod schema;
 pub mod takt;
 pub mod uebernehmen;
+pub mod werte;
 
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
