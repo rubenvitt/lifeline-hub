@@ -4265,10 +4265,10 @@ async fn purge_laesst_spiegel_in_jeder_phase_aus() {
 }
 
 /// LLH-2220: Eine Vormerkung am Rand des darstellbaren Bereichs (etwa von einer Gegenstelle)
-/// ließ Phase K2 beim Rechnen der Karenz in Panik geraten. Der Tick läuft durch, schwärzt sie
-/// nicht und erledigt die übrigen Kategorien.
+/// ließ Phase K2 beim Rechnen der Karenz in Panik geraten. Der Tick panict nicht (sonst schlüge
+/// der Test fehl) und schwärzt sie nicht; die Kategorie daneben merkt Phase K1 wie sonst vor.
 #[tokio::test]
-async fn vormerkung_am_rand_haelt_den_tick_nicht_auf() {
+async fn vormerkung_am_rand_bringt_den_tick_nicht_in_panik() {
     let pool = crate::db::test_pool().await;
     let e = abgeschlossen_mit_frist(&pool, "2099-01-01 00:00:00").await;
     kategorie_mit_frist(&pool, e, "behandlung", "2026-01-01 00:00:00").await;

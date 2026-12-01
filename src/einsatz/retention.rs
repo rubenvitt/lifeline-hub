@@ -209,7 +209,9 @@ pub fn karenz_ende(geloescht_at: Option<&str>) -> Option<String> {
 
 /// Frühester Vormerkungszeitpunkt, dessen Karenz zu `jetzt` NOCH läuft, im DB-Format:
 /// `geloescht_at > karenz_grenze(jetzt)` ⇔ `!karenz_abgelaufen(geloescht_at, jetzt)`.
-/// Für bewachte UPDATEs (Wiederherstellen), die die Grenze in SQL prüfen müssen.
+/// Für bewachte UPDATEs (Wiederherstellen), die die Grenze in SQL prüfen müssen. Ausnahme: ein
+/// Wert außerhalb von `zeit::JAHRE` (etwa `+262142-…`) sortiert als Text anders; die SQL-Grenze
+/// sieht ihn als abgelaufen, `karenz_abgelaufen` nicht (LLH-2220, Nachzug LLH-2339).
 pub fn karenz_grenze(jetzt: DateTime<Utc>) -> String {
     crate::zeit::formatiere_utc(jetzt - Duration::days(KARENZ_TAGE))
 }
