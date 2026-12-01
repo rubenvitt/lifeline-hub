@@ -680,8 +680,22 @@ async fn eine_widerrufene_fremde_org_haelt_die_adresse_nicht() {
     assert_eq!(adresse_am_elw(&elw).await, neu);
 }
 
-/// Ein Proxy zwischen ELW und Hub, der den Schlüssel in der Anfrage oder der Antwort austauscht.
-async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
+/// Was der Proxy [`mitte`] an der Einlöse-Anfrage oder ihrer Antwort verändert.
+#[derive(Clone)]
+enum Eingriff {
+    /// Schlüssel des ELW in der Anfrage tauschen.
+    AnfrageSchluessel,
+    /// Schlüssel des Hubs in der Antwort tauschen.
+    AntwortSchluessel,
+    /// Nichts verändern: ein TLS-terminierender Proxy, der nur mitliest (LLH-2233).
+    Durchreichen,
+    /// Die Adresse in der Anfrage auf die gegebene umschreiben, damit der Hub nichts merkt
+    /// (LLH-2233).
+    AnfrageAdresse(String),
+}
+
+/// Ein Proxy zwischen ELW und Hub, der Anfrage oder Antwort nach `eingriff` verändert.
+async fn mitte(ziel: String, eingriff: Eingriff) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let adresse = format!("http://{}", listener.local_addr().unwrap());
     let fremd = Identitaet::from_parts("mitte", [42u8; 32]).oeffentlich_b64();
@@ -690,10 +704,13 @@ async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
         axum::routing::post(move |body: axum::body::Bytes| {
             let ziel = ziel.clone();
             let fremd = fremd.clone();
+            let eingriff = eingriff.clone();
             async move {
                 let mut v: Value = serde_json::from_slice(&body).unwrap();
-                if anfrage_tauschen {
-                    v["schluessel"] = json!(fremd);
+                match &eingriff {
+                    Eingriff::AnfrageSchluessel => v["schluessel"] = json!(fremd),
+                    Eingriff::AnfrageAdresse(a) => v["adresse"] = json!(a),
+                    Eingriff::AntwortSchluessel | Eingriff::Durchreichen => {}
                 }
                 let resp = reqwest::Client::new()
                     .post(format!("{ziel}/api/instance/pair"))
@@ -706,15 +723,18 @@ async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
                     .headers()
                     .get("lifeline-instanz-antwort")
                     .map(|h| h.to_str().unwrap().to_string());
-                let mut antwort: Value = resp.json().await.unwrap_or(Value::Null);
-                if !anfrage_tauschen && status == 200 {
+                // Die Bytes der Antwort unverändert, außer beim Tausch: ihre Signatur deckt sie.
+                let mut rumpf = resp.bytes().await.unwrap().to_vec();
+                if matches!(eingriff, Eingriff::AntwortSchluessel) && status == 200 {
+                    let mut antwort: Value = serde_json::from_slice(&rumpf).unwrap();
                     antwort["schluessel"] = json!(fremd);
+                    rumpf = antwort.to_string().into_bytes();
                 }
                 let mut r = axum::response::Response::builder().status(status);
                 if let Some(k) = kopf {
                     r = r.header("lifeline-instanz-antwort", k);
                 }
-                r.body(Body::from(antwort.to_string())).unwrap()
+                r.body(Body::from(rumpf)).unwrap()
             }
         }),
     );
@@ -729,7 +749,7 @@ async fn angreifer_in_der_mitte_faellt_auf() {
     schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
 
     // Schlüssel des ELW in der Anfrage getauscht: der Hub lehnt ab.
-    let proxy = mitte(hub.adresse.clone(), true).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::AnfrageSchluessel).await;
     let c = code(&hub, &proxy).await;
     let (s, v) = einloesen(&elw, &proxy, &c).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
@@ -740,7 +760,7 @@ async fn angreifer_in_der_mitte_faellt_auf() {
     assert_eq!(n, 0);
 
     // Schlüssel des Hubs in der Antwort getauscht: der ELW lehnt ab.
-    let proxy = mitte(hub.adresse.clone(), false).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::AntwortSchluessel).await;
     let c = code(&hub, &proxy).await;
     let (s, v) = einloesen(&elw, &proxy, &c).await;
     assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
@@ -766,6 +786,79 @@ async fn angreifer_in_der_mitte_faellt_auf() {
         .await
         .unwrap();
     assert_eq!(zustand, "widerrufen");
+}
+
+/// LLH-2233: Ein Proxy, der nur mitliest, fällt beim Hub auf, weil die Anfrage die benutzte
+/// Adresse nennt; der Code bleibt offen und ist über die richtige Adresse einlösbar.
+#[tokio::test]
+async fn einloesen_ueber_fremde_adresse_ist_422_und_verbraucht_den_code_nicht() {
+    let hub = instanz().await;
+    let elw = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::Durchreichen).await;
+    let (s, v) = einloesen(&elw, &proxy, &c).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let text = v["error"].as_str().unwrap();
+    assert!(text.contains(&hub.adresse), "{v}");
+    assert!(text.contains("Dieser Code gilt für die Adresse"), "{v}");
+    assert!(uebersicht(&elw).await["kopplungen"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+/// LLH-2233: Schreibt der Proxy die Adresse der Anfrage auf die echte um, merkt der Hub nichts;
+/// die signierte Antwort nennt aber die echte Adresse, und der ELW koppelt nicht.
+#[tokio::test]
+async fn proxy_der_den_hinweis_umschreibt_faellt_beim_einloesenden_auf() {
+    let hub = instanz().await;
+    let elw = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let proxy = mitte(
+        hub.adresse.clone(),
+        Eingriff::AnfrageAdresse(hub.adresse.clone()),
+    )
+    .await;
+    let (s, v) = einloesen(&elw, &proxy, &c).await;
+    assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
+    let text = v["error"].as_str().unwrap();
+    assert!(text.contains("nennt sich erreichbar unter"), "{v}");
+    assert!(text.contains(&hub.adresse), "{v}");
+    assert!(uebersicht(&elw).await["kopplungen"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+/// LLH-2233: Die Adressprüfung kommt vor der Abweisung `nur_vor_ort`, damit der zweite Versuch
+/// nach einem Zertifikatsfehler die richtige Adresse nennt; eine unlesbare Adresse ist ebenso 422.
+/// Beides verbraucht den Code nicht.
+#[tokio::test]
+async fn zweiter_versuch_nur_vor_ort_nennt_die_adresse() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let (s, v) = koppeln_roh_mit(
+        &hub,
+        &c,
+        json!({"adresse": "https://andere.example", "nur_vor_ort": true}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"].as_str().unwrap().contains(&hub.adresse), "{v}");
+    let (s, v) = koppeln_roh_mit(&hub, &c, json!({"adresse": "kein url"})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let offen: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM instanz_kopplungscode WHERE eingeloest_at IS NULL",
+    )
+    .fetch_one(&hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(offen, 1);
 }
 
 #[tokio::test]
@@ -2115,6 +2208,54 @@ async fn koppeln_roh(
         .await
         .unwrap()
         .status()
+}
+
+/// Löst `code` am Hub roh ein, als frische Instanz mit gültigem Prüfwert; `zusatz` ergänzt den
+/// Body (etwa `adresse`, `nur_vor_ort`). Liefert Status und Antwort.
+async fn koppeln_roh_mit(hub: &Instanz, code: &str, zusatz: Value) -> (StatusCode, Value) {
+    use lifeline_hub::instanz::code as kcode;
+    let ich = Identitaet::create();
+    let c = kcode::normalize(code).unwrap();
+    let a = kcode::derive(&c);
+    let schluessel = ich.oeffentlich_b64();
+    let t = kcode::transkript_einloeser(
+        &a.suche,
+        &ich.kennung,
+        &schluessel,
+        "roh/1",
+        "Roh",
+        "Roh",
+        "j-roh-mit",
+    );
+    let mut body = json!({
+        "suche": a.suche, "jti": "j-roh-mit", "protokoll": lifeline_hub::instanz::PROTOKOLL,
+        "kennung": ich.kennung, "schluessel": schluessel, "name": "Roh", "softwarestand": "1",
+        "org": {"kennung": "roh/1", "name": "Roh"}, "pruefwert": kcode::pruefwert(&a.k_einloeser, &t),
+    });
+    for (k, v) in zusatz.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    let resp = hub
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/instance/pair")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 /// Org Y am Hub mit eigenem Admin und Schlüssel; liefert einen Code dieser Org.
