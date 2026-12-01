@@ -599,6 +599,26 @@ function LuftqualitaetInhalt({ p }: { p: Record<string, unknown> }) {
 function WebcamStandbild({ bild, titel }: { bild: string; titel: string | null }) {
   const { token } = theme.useToken();
   const [fehler, setFehler] = useState(false);
+  // Die App-CSP lässt fremde Bilder nur über https zu (LLH-2234, ADR-0125); ein http-Bild bliebe
+  // leer. Dann ein Link, den der Browser als eigene Seite öffnet — Navigation prüft die CSP nicht.
+  if (/^http:\/\//i.test(bild)) {
+    return (
+      <div style={{ marginBottom: token.marginSM }}>
+        <Textstufe als="p" stufe="textKlein" ton="gedaempft">
+          Standbild nur über http verfügbar
+        </Textstufe>
+        <Button
+          type="link"
+          href={bild}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ paddingInline: 0 }}
+        >
+          Bild öffnen
+        </Button>
+      </div>
+    );
+  }
   if (fehler) {
     return (
       <div style={{ marginBottom: token.marginSM }}>
