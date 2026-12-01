@@ -1,0 +1,124 @@
+{
+  "kapitel": {
+    "einstieg": [
+      "einsatz-oberflaeche",
+      "zeiten-und-kuerzel",
+      "anmelden-abmelden",
+      "rechte-im-einsatz",
+      "ohne-netz",
+      "profil-sicherheit",
+      "geraet-verloren",
+      "neuigkeiten",
+      "rueckmeldung"
+    ],
+    "fuehrung": [
+      "einsatztagebuch",
+      "einsatzdaten",
+      "einsatzabschnitte",
+      "auftraege-befehle",
+      "lagebesprechung",
+      "ueberblick",
+      "dokumente",
+      "drucken-export"
+    ],
+    "kraefte-1": [
+      "meldebild",
+      "einheiten",
+      "personal",
+      "fahrzeuge",
+      "material"
+    ],
+    "kraefte-2": [
+      "bereitstellungsraeume",
+      "nachforderung",
+      "verpflegung",
+      "abloesung",
+      "vorplanung"
+    ],
+    "betroffene": [
+      "betroffene",
+      "unfallhilfsstellen",
+      "betreuung",
+      "evakuierung",
+      "tiere",
+      "schaeden"
+    ],
+    "lage": [
+      "lagekarte",
+      "gefahren",
+      "wetter-pegel",
+      "lagemeldungen",
+      "lagebild",
+      "lageberichte"
+    ],
+    "kommunikation": [
+      "meldungen",
+      "chat",
+      "erinnerungen",
+      "funkplan",
+      "infotelefon"
+    ],
+    "verwaltung": [
+      "demo-daten",
+      "stammdaten",
+      "benutzer",
+      "karten",
+      "verwaltung",
+      "einsatz-einstellungen",
+      "einsatzabschluss",
+      "aufbewahrung",
+      "zugangsprotokoll"
+    ],
+    "geraete": [
+      "geraete-koppeln",
+      "geraet-bedienen",
+      "geraet-uhs",
+      "geraet-betreuungsstelle",
+      "geraet-bereitstellungsraum",
+      "geraet-einsatzabschnitt",
+      "geraet-einheit",
+      "geraet-verpflegung",
+      "lagemonitor",
+      "helfer-anmelden"
+    ],
+    "vernetzung": [
+      "lagebild-extern",
+      "externe-lagemonitore",
+      "anbindungen",
+      "instanzkopplung"
+    ]
+  },
+  "architektur": {
+    "arch-bausteine": {
+      "quellen": [
+        "docs/architektur/01-*",
+        "docs/architektur/03-*",
+        "docs/architektur/04-*",
+        "docs/architektur/05-*",
+        "docs/architektur/06-*"
+      ],
+      "deckt": "Gesamtbild, Schichtung, Teile, Backend-Gruppen, Frontend, Abläufe (Kapitel 6 vollständig, jede Nummer)"
+    },
+    "arch-betrieb": {
+      "quellen": [
+        "docs/architektur/02-*",
+        "docs/architektur/07-*",
+        "docs/architektur/08-*",
+        "docs/architektur/12-*",
+        "docs/betrieb/*.md",
+        "docs/betrieb-*.md"
+      ],
+      "deckt": "Randbedingungen, Verteilung, querschnittliche Konzepte (Kapitel 8 vollständig, jede Nummer), Betriebsdokumente, Erstbetrieb, Glossar"
+    },
+    "arch-entscheidungen": {
+      "quellen": [
+        "docs/architektur/09-*",
+        "docs/architektur/10-*",
+        "docs/architektur/11-*",
+        "docs/architektur/entscheidungen/ADR-*.md",
+        "docs/konzepte/*.md"
+      ],
+      "deckt": "Entscheidungsweg, ADR-Zählung (aus den Status-Zeilen ALLER ADR-Dateien), etwa 40 für Einarbeitung und Beta wichtigste ADRs in rund 9 Themen, Qualitätsziele und -szenarien, Risiken (alle aus Kapitel 11), Konzeptpapiere"
+    }
+  }
+}
