@@ -580,7 +580,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
-    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0117). **Default aus**, wirkt nur unter
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0125). **Default aus**, wirkt nur unter
     /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
     /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
     /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
@@ -1807,7 +1807,7 @@ mod tests {
         );
     }
 
-    /// HSTS nur auf Wunsch (LLH-2191, ADR-0117): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0125): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
     #[test]
     fn hsts_aktiv_nur_mit_tls() {
         assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());

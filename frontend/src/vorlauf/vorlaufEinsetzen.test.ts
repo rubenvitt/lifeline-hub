@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { vorlaufAssetPfad, vorlaufEinsetzen } from '../../scripts/vorlauf-einsetzen.mjs';
 
 /**
- * Das Vite-Plugin `vorlaufSkript()` (LLH-2191, ADR-0117) baut Pfad und Tag mit diesen Funktionen.
+ * Das Vite-Plugin `vorlaufSkript()` (LLH-2191, ADR-0125) baut Pfad und Tag mit diesen Funktionen.
  * Liegt das Skript nicht unter `assets/`, fehlt es in `/api/shell`, und die iOS-Hülle hinge beim
  * Start ohne Server am synchronen Skript (ADR-0082, `Vorrat.swift`, `isAssetPfad`).
  */

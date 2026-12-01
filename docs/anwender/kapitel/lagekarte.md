@@ -309,7 +309,10 @@ Verkehrsmeldung nennt oben, was los ist, etwa „Stau · +17 min Reisezeitverlus
 (BAB)“ zeigt die Rastanlagen mit ihren Pkw- und Lkw-Stellplätzen und der Ausstattung, nützlich bei
 der Suche nach einem Bereitstellungsraum an der Autobahn. Wie voll eine Anlage gerade ist, weiß die
 Quelle nicht. Beide Ebenen holen ihre Daten nach dem Einschalten erst im Hintergrund und zeigen bis
-dahin „offline“, meist eine halbe Minute, sind beide zugleich an, bis zu einer Minute.
+dahin „offline“, meist eine halbe Minute, sind beide zugleich an, bis zu einer Minute. Eine
+Webcam zeigt ihr Standbild direkt vom Betreiber; bietet er es nur über `http://` an, steht statt
+des Bildes „Standbild nur über http verfügbar“ und der Knopf „Bild öffnen“, der es in einem eigenen
+Fenster zeigt.
 
 Eine Warnung der Ebene „Amtliche Warnungen (NINA)“ zeigt in ihren Details nur einen Auszug. Die vollständige
 Meldung mit Beschreibung und Handlungsanweisung öffnet „Vollmeldung bei warnung.bund.de“ in einem

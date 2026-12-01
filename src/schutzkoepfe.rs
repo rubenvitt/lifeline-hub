@@ -1,5 +1,5 @@
 //! Schutzköpfe der HTTP-Antworten (LFH-797, LLH-2191; Regeln: `src/AGENTS.md`, „Backend —
-//! Schutzköpfe“, und ADR-0117).
+//! Schutzköpfe“, und ADR-0125).
 //!
 //! Die Werte stehen hier an einer Stelle, damit die Schichten in `app.rs`, `static_files` und
 //! die Tests dieselben benutzen.
