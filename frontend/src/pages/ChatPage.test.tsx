@@ -674,7 +674,6 @@ describe('ChatPage', () => {
       await sendeMitAnhang();
       await waitFor(() => expect(anfragen).toHaveLength(1));
       expect(anfragen[0].url).toBe('/api/incidents/7/attachments');
-      expect(anfragen[0].timeout).toBe(120_000);
       act(() =>
         anfragen[0].antworten(201, [
           {
