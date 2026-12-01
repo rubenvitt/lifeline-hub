@@ -105,6 +105,9 @@ einer eigenen Datei, damit sie nicht um den Schreiber konkurrieren (`src/cache_d
 Schema wächst nur über Migrationen in `migrations/`, eingespielt beim Start
 (`sqlx::migrate!` in `src/db.rs`). Wie sie nummeriert werden und dass sie unveränderlich sind,
 regelt die [`migrations/AGENTS.md`](../../migrations/AGENTS.md), Abschnitt „Migrationsvergabe“.
+Eine nur lesende Anweisung rechnet höchstens fünf Sekunden (`src/db/lesefrist.rs`,
+[ADR-0125](entscheidungen/ADR-0125-eine-nur-lesende-datenbankanweisung-rechnet-hoechstens-fuenf-sekunden.md)):
+eine abgebrochene Anfrage gibt ihre Verbindung so sofort an den Pool zurück.
 
 Zwei Regeln sitzen als SQLite-Trigger in der Datenbank statt im Code, damit kein Schreibweg sie
 umgeht (LLH-1493, `migrations/0306_stammdaten_verteilung.sql`): Jede Änderung an einer

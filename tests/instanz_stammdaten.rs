@@ -2679,6 +2679,44 @@ async fn ungueltiges_feld_behaelt_den_lokalen_wert() {
     );
 }
 
+/// LLH-2220: Ein Tageswert weit über dem Bereich (10^9 Tage) ließe die Aufbewahrung später in
+/// Panik rechnen; er wird wie jeder ungültige Wert nicht übernommen.
+#[tokio::test]
+async fn riesiger_tageswert_vom_hub_bleibt_draussen() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_einstellungen (org_id, zeitzone, retention_dauer_tage, \
+         skelett_dauer_tage, nachbereitung_tage) VALUES (1, 'Europe/Berlin', 30, 3650, 7)",
+    )
+    .await;
+    melden(&elw).await;
+    let hinweise = org_einstellungen_liefern(
+        &elw,
+        json!({ "zeitzone": "UTC", "retention_dauer_tage": 1_000_000_000_i64,
+                "skelett_dauer_tage": 1_000_000_000_i64, "nachbereitung_tage": 1_000_000_000_i64,
+                "ortung_im_einsatz": 0, "ortung_personen": 0 }),
+    )
+    .await;
+    let werte: (i64, i64, i64) = sqlx::query_as(
+        "SELECT retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage \
+         FROM org_einstellungen WHERE org_id = 1",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(werte, (30, 3650, 7));
+    for spalte in [
+        "retention_dauer_tage",
+        "skelett_dauer_tage",
+        "nachbereitung_tage",
+    ] {
+        let hinweis =
+            format!("Org-Einstellung „{spalte}“ vom Hub nicht übernommen: ungültiger Wert.");
+        assert!(hinweise.contains(&hinweis), "{hinweise:?}");
+    }
+}
+
 #[tokio::test]
 async fn fehlende_ortungs_schalter_ohne_lokale_zeile() {
     let (_hub, elw) = gekoppelt().await;

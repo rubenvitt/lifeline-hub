@@ -1,3 +1,53 @@
+## [1.0.0-alpha.208](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.207...v1.0.0-alpha.208) (2026-12-01)
+
+### Wichtige Änderungen
+
+- **Datenbank-Migrationen:** Dieses Release erweitert das Datenmodell. Sitzungen speichern jetzt den Zeitpunkt der letzten Bestätigung, Passkeys den Zeitpunkt ihrer letzten Nutzung. Hinzu kommen neue Ereignisse im Anmelde- und Admin-Protokoll und eine neue Tabelle, die festhält, woher ausgeführte Anträge gekoppelter Instanzen stammen.
+- **Passkey nur nach Bestätigung:** Wer einen Passkey anlegen will, muss die laufende Sitzung zuvor neu bestätigen, per Passwort (mit Code bei aktivem zweitem Faktor), mit einem vorhandenen Passkey oder über SSO. Sonst lehnt der Server ab.
+- **Geocoder-URL gilt je Instanz:** Der Hub verteilt die Geocoder-URL nicht mehr. Sie wird an jeder Instanz eigens gepflegt und hat dafür einen eigenen Speicherweg. Die allgemeine Speicherung der Org-Einstellungen übernimmt sie nicht mehr. Ein bereits vom Hub übernommener Wert bleibt erhalten.
+- **Letzte Einsatzleitung geschützt:** Ein Konto, das in einem Einsatz die letzte aktive Einsatzleitung ist, lässt sich nur nach einer ausdrücklichen Rückfrage deaktivieren.
+- **Unfallhilfsstellen ohne Personenrecht:** Wer kein Recht am Modul Personen hat, sieht in der UHS-Ansicht und in den Antworten zur Platzbelegung keinen Personenbezug mehr.
+
+### Anmeldung und Sicherheit
+
+- **Bestätigungsfenster:** Eine bestätigte Sitzung bleibt 10 Minuten lang bestätigt. Sitzungen nach einer Anmeldung mit Passwort, Zweitfaktor oder Passkey beginnen bestätigt. Über den Systembrowser, per Gerätecode oder SSO entstandene Sitzungen beginnen unbestätigt.
+- **SSO-Bestätigung:** Eine Sitzung lässt sich über den Anmeldedienst neu bestätigen, ohne dass eine neue Sitzung entsteht. Der Knopf heißt „Bei ‹Anbieter› neu anmelden“. SSO gilt nur dann als frische Anmeldung, wenn sie nach dem Start des Vorgangs stattgefunden hat. Ein liegengelassenes Tablet lässt sich so nicht mehr ohne Eingabe bestätigen.
+- **Gesperrter Passwortweg:** Wiederholte falsche Passwörter bei der Bestätigung führen zu einer Sperre. Unter Passkey-Pflicht steht der Passwortweg nicht zur Verfügung.
+- **Protokolliert:** Abgewiesene Bestätigungen sowie angelegte und entfernte Passkeys erscheinen im Zugangsprotokoll.
+
+### Profil
+
+- **Eigene Passkeys:** Der Abschnitt „Passkey“ listet die eigenen Passkeys und erlaubt, sie zu entfernen. Vor dem Entfernen kommt eine Rückfrage. Das vorab gesetzte Häkchen „Auch alle anderen Anmeldungen beenden“ beendet die übrigen Anmeldungen im selben Schritt.
+- **„Passkey hinzufügen“:** Der Dialog führt in zwei Schritten durch Bestätigung und Anlegen. Die vorgeschlagene Bezeichnung trägt das Datum und lässt sich ändern. Eine eigene Bezeichnung bleibt auch nach dem Umweg über SSO erhalten.
+- **Letzter Passkey:** Unter Passkey-Pflicht bleibt immer mindestens ein Passkey bestehen, sofern das Konto ein nutzbares lokales Passwort hat.
+
+### Verwaltung
+
+- **Passkeys anderer Konten:** Die Benutzerverwaltung zeigt die Anzahl der Passkeys je Konto. Über das Zeilenmenü „Passkeys …“ lassen sich einzelne oder alle Passkeys entfernen, auf Wunsch zusammen mit allen Anmeldungen dieses Kontos. Die Meldung danach nennt, wie viele Passkeys entfernt und wie viele Anmeldungen beendet wurden. Die eigenen Passkeys verwaltet die Administration im Profil.
+- **„ELW verloren“:** Die Aktion entfernt jetzt auch die Passkeys der betroffenen Konten. Wieder hinein geht es nur per Einmalpasswort. Der handelnde Admin behält seinen Passkey.
+- **Deaktivieren mit Rückfrage:** Ist ein Konto die letzte aktive Einsatzleitung, nennt die Rückfrage die betroffenen Einsätze. „Trotzdem deaktivieren“ führt die Deaktivierung durch.
+
+### Führung
+
+- **Einsatzleitung bestimmen:** Hat ein Einsatz keine aktive Einsatzleitung mehr, sieht der Admin der Einsatz-Organisation im Reiter „Zugriff“ einen Hinweis und kann eine neue bestimmen. Das Einsatztagebuch hält das mit einem Systemeintrag fest, das Admin-Protokoll ebenfalls.
+- **Mitgliederliste:** Inaktive Konten sind als „inaktiv“ gekennzeichnet. Beim Herabstufen oder Entfernen zählen nur aktive Einsatzleitungen. Auch gleichzeitige Änderungen können die letzte aktive Einsatzleitung nicht mehr entfernen.
+
+### Betroffene
+
+- **Unfallhilfsstellen ohne Recht am Modul Personen:** Zugeordnete Personen und Notizen der Belegungen sind ausgeblendet, ebenso Reservierungen für eine Person. Das Bewegungsprotokoll zeigt stattdessen einen Strich. Belegen, Zurücknehmen und Reservieren für eine Person setzen dieses Recht voraus. Das Material am Ort bleibt sichtbar.
+
+### Instanzkopplung
+
+- **Keine stille Adressänderung:** Beim Erneuern übernimmt eine Kopplung eine neue Adresse nur, solange keine andere Organisation sie aktiv nutzt. Jede Adressänderung erscheint in der Spur jeder beteiligten Organisation.
+- **Liste „Im Netz gefunden“:** Jede gefundene Adresse hat einen eigenen Knopf „Übernehmen“. Kündigen mehrere Quellen dieselbe Instanz an, warnt die Liste.
+- **Neuauflösen einer Direktkopplung:** Ist eine Direktkopplung nicht erreichbar, sucht die Instanz sie nur in ihren eigenen Netzen neu. Die Suche läuft im Hintergrund, ist nach spätestens 10 Sekunden beendet und hält die übrigen Kopplungen nicht auf.
+- **Anträge der Gegenstelle:** Ein Antrag wirkt nur, wenn das antragstellende Konto Mitglied des Einsatzes ist. Die Gegenstelle kann nicht mehr selbst bestimmen, unter welchem Konto der Antrag ausgeführt wird. Für jeden ausgeführten Antrag hält die führende Instanz fest, von welcher Instanz und welchem Konto er stammt.
+- **Verteilte Org-Einstellungen:** Vom Hub verteilte Einstellungen werden Feld für Feld geprüft. Ein ungültiger Wert lässt den lokalen Wert stehen und erzeugt einen Hinweis. Ungültige Werte verwerfen nicht mehr die ganze Übernahme.
+
+### Einstellungen
+
+- **Geocoder-URL am ELW:** Admins können das Feld auch unter Hub-Einstellungen selbst bearbeiten. Der Hinweis „Gilt nur für diese Instanz.“ steht am Feld. Das Formular prüft die Adresse vor dem Speichern.
+
 ## [1.0.0-alpha.207](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.206...v1.0.0-alpha.207) (2026-12-01)
 
 ### Wichtige Änderungen

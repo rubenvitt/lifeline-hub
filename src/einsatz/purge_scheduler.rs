@@ -511,6 +511,25 @@ async fn tick_rumpf(
     anzahl
 }
 
+/// Führt einen Takt des Dauerlaufs aus und fängt eine Panik darin ab (LLH-2220, Muster
+/// `erinnerung::scheduler::isoliert`): sie erscheint als `tracing::error!`, und der Lauf geht
+/// mit dem nächsten Takt weiter, statt bis zum Neustart zu stehen. `false` nach einer Panik.
+async fn takt(lauf: impl std::future::Future<Output = ()>) -> bool {
+    use futures::FutureExt;
+    match std::panic::AssertUnwindSafe(lauf).catch_unwind().await {
+        Ok(()) => true,
+        Err(panik) => {
+            let grund = panik
+                .downcast_ref::<&str>()
+                .copied()
+                .or_else(|| panik.downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("unbekannt");
+            tracing::error!("Purge: Panik im Lauf, der nächste Takt versucht es erneut: {grund}");
+            false
+        }
+    }
+}
+
 /// Startet den Hintergrund-Purge-Scheduler (nur im Produktivlauf aus `main.rs`).
 /// Dünner Wrapper um `tick_einmal`; die Logik selbst ist oben testbar.
 pub fn starte_purge_scheduler(pool: SqlitePool, live: LiveHub) {
@@ -521,14 +540,21 @@ pub fn starte_purge_scheduler(pool: SqlitePool, live: LiveHub) {
         let mut rueckschrieb_ausstehend = true;
         loop {
             ticker.tick().await;
-            // Klartext-Zwischendateien eines abgebrochenen Archivbaus (LLH-1494): außer diesem
-            // Task baut niemand Archive, also gehört zwischen zwei Läufen jede vorhandene zu
-            // einem toten Bau; die eines Einspielens erst nach einigen Stunden.
-            super::archiv::zwischendateien_aufraeumen(&pool).await;
-            let (_, luecken) =
-                tick_mit_luecken(&pool, &live, Utc::now(), &mut rueckschrieb_ausstehend).await;
-            if !luecken.is_empty() {
-                tracing::error!("{}", crate::etb::nachlauf::melde(&luecken));
+            let durchgelaufen = takt(async {
+                // Klartext-Zwischendateien eines abgebrochenen Archivbaus (LLH-1494): außer
+                // diesem Task baut niemand Archive, also gehört zwischen zwei Läufen jede
+                // vorhandene zu einem toten Bau; die eines Einspielens erst nach einigen Stunden.
+                super::archiv::zwischendateien_aufraeumen(&pool).await;
+                let (_, luecken) =
+                    tick_mit_luecken(&pool, &live, Utc::now(), &mut rueckschrieb_ausstehend).await;
+                if !luecken.is_empty() {
+                    tracing::error!("{}", crate::etb::nachlauf::melde(&luecken));
+                }
+            })
+            .await;
+            // Die Panik kann zwischen einer Schwärzung und ihrem Rückschrieb gelegen haben.
+            if !durchgelaufen {
+                rueckschrieb_ausstehend = true;
             }
         }
     });
