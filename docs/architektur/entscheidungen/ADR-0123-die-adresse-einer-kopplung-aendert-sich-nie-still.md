@@ -60,4 +60,4 @@ ihre Zuordnung widerrufen haben. Die LAN-Liste kann dieselbe Instanz mehrmals ze
 gleicht die Adresse mit dem Code-Dialog ab. mDNS bleibt unbeglaubigt: Vertrauen entsteht weiter
 nur über Code, Prüfwert und signierte Aussage (ADR-0029). Die Adresse an eine signierte Aussage der
 Gegenstelle zu binden, regelt
-[ADR-0125](ADR-0125-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md).
+[ADR-0126](ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md).

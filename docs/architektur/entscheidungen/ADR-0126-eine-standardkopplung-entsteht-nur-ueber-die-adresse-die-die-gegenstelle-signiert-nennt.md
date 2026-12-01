@@ -1,5 +1,5 @@
 ---
-id: ADR-0125
+id: ADR-0126
 titel: Eine Standardkopplung entsteht nur über die Adresse, die die Gegenstelle signiert nennt
 status: akzeptiert
 datum: 2026-12-01
@@ -13,7 +13,7 @@ herleitung:
   - LLH-2233 (Lösungsweg mit Ruben am 01.12.2026 abgestimmt)
 ---
 
-# ADR-0125: Eine Standardkopplung entsteht nur über die Adresse, die die Gegenstelle signiert nennt
+# ADR-0126: Eine Standardkopplung entsteht nur über die Adresse, die die Gegenstelle signiert nennt
 
 ## Regeln
 

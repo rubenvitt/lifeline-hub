@@ -104,7 +104,7 @@
 ### Task 4: ADR, Regeln, Doku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0125-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md` (Nummer prüfen: `git fetch origin alpha`, `scripts/check-adr-nummern.sh`)
+- Create: `docs/architektur/entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md` (Nummer prüfen: `git fetch origin alpha`, `scripts/check-adr-nummern.sh`)
 - Modify: `docs/architektur/entscheidungen/ADR-0123-…md` (nur der Verweis „offen (LLH-2233)“ → neue ADR; Konsequenzen-Text, nicht Regeln/Prüfung)
 - Modify: `src/AGENTS.md`, „Instanzkopplung“ (eine Zeile mit Verweis auf die ADR)
 - Modify: `docs/anwender/kapitel/instanzkopplung.md` (Ausstellen mit Adresse, neue Fehlertexte); Bild nach `docs/anwender/AGENTS.md`, falls der Code-Dialog abgebildet ist

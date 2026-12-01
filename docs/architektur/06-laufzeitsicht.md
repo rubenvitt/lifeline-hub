@@ -327,7 +327,7 @@ sequenceDiagram
   Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`). Ein Proxy,
   der nur mitliest, fällt an der Adresse auf: A weist eine andere Adresse vor dem Verbrauch ab,
   und E koppelt nur, wenn die signierte Antwort die benutzte nennt (LLH-2233,
-  [ADR-0125](entscheidungen/ADR-0125-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)).
+  [ADR-0126](entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)).
 - Eine angebahnte Kopplung ohne erste Meldung verfällt nach 15 Minuten; einen Widerruf der
   meldenden Seite trägt eine letzte Meldung, den der erreichten Seite die Antwort auf die nächste.
 - Neue Unterschriftsschlüssel nimmt E nur mit Gegenzeichnung eines bekannten an
