@@ -27,6 +27,13 @@ export function setzeFremdebenenLan(allowed: boolean): Promise<OrgEinstellungen>
   return apiSend<OrgEinstellungen>('/api/org-settings/foreign-layers/lan', 'PUT', { allowed });
 }
 
+/** Geocoder-URL setzen (PUT /api/org-settings/geocoder, LLH-2183). Sie gilt je Instanz und wird
+ *  nie verteilt, deshalb auch setzbar, wenn ein Hub die übrigen Einstellungen liefert. `null` =
+ *  die Vorgabe gilt. Berechtigung: nur system_rolle=admin. */
+export function setzeGeocoder(url: string | null): Promise<OrgEinstellungen> {
+  return apiSend<OrgEinstellungen>('/api/org-settings/geocoder', 'PUT', { url });
+}
+
 /** Alle Modul-Vorgaben laden (GET /api/org-module-settings).
  *  Berechtigung: admin oder fuehrungskraft.
  *  Antwort: sparse Map — fehlt ein Key = keine Vorgabe (sichtbar, frei). */

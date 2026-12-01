@@ -72,6 +72,9 @@ pub struct ArtBeschreibung {
 pub const ORG_EINSTELLUNGEN_LOKAL: &[&str] = &[
     // Das LAN der Instanz ist ein anderes Netz als das des Hubs (ADR-0102).
     "fremdebenen_lan_erlaubt",
+    // Eine Adresse im Netz der Instanz (LLH-2183): die LAN-Adresse des Hubs zeigt im Netz des ELW
+    // auf einen anderen Rechner, und ein Hub bestimmte sonst Abrufziele im Netz des ELW.
+    "geocoder_url",
     // Lokale Benutzer-id, wie `geaendert_von`.
     "ortung_bestaetigt_von",
     "geaendert_at",
@@ -122,7 +125,6 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "meldung_bestaetigung_frist_min",
             "auftrag_quittierung_frist_min",
             "auto_etb_eintraege",
-            "geocoder_url",
             "rueckmeldung_frist_min",
             "einsatz_nummer_praefix",
             "skelett_dauer_tage",

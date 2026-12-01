@@ -9,6 +9,7 @@ mod instanz_hilfen;
 use axum::http::StatusCode;
 use instanz_hilfen::*;
 use lifeline_hub::auth::unterschrift::pruefen::test_authenticator::SoftwarePasskey;
+use lifeline_hub::instanz::spiegel::paket::KontoAngabe;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -1534,6 +1535,103 @@ async fn ein_antrag_vom_elw_vor_ort_laeuft_im_namen_desselben_kontos() {
     )
     .await;
     assert_eq!(im_spiegel, 1, "übernommen und zurückgespiegelt");
+}
+
+// ── Antragskonto über die Direktkopplung (LLH-2183, INST-09) ───────────────────────────────────
+
+/// ELW 1 führt einen Einsatz mit Anna als Führungspersonal; liefert (ELW 1, Einsatz, Kennung, Anna).
+async fn vor_ort_antrag_lage() -> (Instanz, Instanz, Instanz, i64, String, i64) {
+    let (hub, elw1, elw2) = hub_und_zwei_elw().await;
+    let e = common::einsatz_anlegen_mit(&elw1.app, &elw1.admin, "Hochwasser").await;
+    let anna1 = lokale_id(&elw1, "benutzer", "benutzername", "anna").await;
+    common::rolle_setzen(&elw1.app, &elw1.admin, e, anna1, "fuehrungspersonal").await;
+    exec(
+        &elw1.pool,
+        &format!("UPDATE einsatz SET kennung = 'test/{e}' WHERE id = {e} AND kennung IS NULL"),
+    )
+    .await;
+    let k: String = eine(
+        &elw1.pool,
+        &format!("SELECT kennung FROM einsatz WHERE id = {e}"),
+    )
+    .await;
+    (hub, elw1, elw2, e, k, anna1)
+}
+
+async fn konto_ursprung_von(i: &Instanz, konto: i64) -> String {
+    let mut conn = i.pool.acquire().await.unwrap();
+    lifeline_hub::instanz::spiegel::abbildung::konto_ursprung(&mut conn, konto)
+        .await
+        .unwrap()
+        .expect("Ursprung")
+}
+
+fn konto_angabe(gegen_id: Option<i64>, ursprung: Option<String>) -> KontoAngabe {
+    KontoAngabe {
+        id: 424_242,
+        anzeigename: "Gegenstelle".into(),
+        gegen_id,
+        ursprung,
+    }
+}
+
+#[tokio::test]
+async fn gegen_id_ueber_vor_ort_zaehlt_nicht() {
+    let (_hub, elw1, _elw2, _e, k, anna1) = vor_ort_antrag_lage().await;
+    let a = etb_antrag(1, &k, "vo-gegen-id", konto_angabe(Some(anna1), None));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(q.grund.as_deref(), Some("Konto am Führer unbekannt."));
+}
+
+#[tokio::test]
+async fn ursprung_eines_nicht_mitglieds_wird_abgelehnt() {
+    let (_hub, elw1, _elw2, e, k, _anna1) = vor_ort_antrag_lage().await;
+    let org: i64 = eine(
+        &elw1.pool,
+        &format!("SELECT org_id FROM einsatz WHERE id = {e}"),
+    )
+    .await;
+    let fremd = sqlx::query(
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
+         org_rolle) VALUES (?, 'Nicht dabei', 'nichtdabei', 'x', 'keiner', 'keine')",
+    )
+    .bind(org)
+    .execute(&elw1.pool)
+    .await
+    .unwrap()
+    .last_insert_rowid();
+    let u = konto_ursprung_von(&elw1, fremd).await;
+    let a = etb_antrag(2, &k, "vo-fremd", konto_angabe(None, Some(u)));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(
+        q.grund.as_deref(),
+        Some("Konto ist am Führer nicht Mitglied des Einsatzes.")
+    );
+    let n: i64 = eine(
+        &elw1.pool,
+        &format!("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'vo-fremd'"),
+    )
+    .await;
+    assert_eq!(n, 0, "nichts angelegt");
+}
+
+#[tokio::test]
+async fn ursprung_eines_mitglieds_wird_ausgefuehrt() {
+    let (_hub, elw1, _elw2, e, k, anna1) = vor_ort_antrag_lage().await;
+    let u = konto_ursprung_von(&elw1, anna1).await;
+    let a = etb_antrag(3, &k, "vo-anna", konto_angabe(None, Some(u)));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "uebernommen", "{:?}", q.grund);
+    let erfasser: i64 = eine(
+        &elw1.pool,
+        &format!(
+            "SELECT erfasser_id FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'vo-anna'"
+        ),
+    )
+    .await;
+    assert_eq!(erfasser, anna1);
 }
 
 // ── Entdeckung im LAN (D6) ───────────────────────────────────────────────────────────────────

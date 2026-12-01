@@ -276,6 +276,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Anträge gehen als Antrag zum Führer, nicht als Zeile",
     ),
     (
+        "spiegel_antrag_herkunft",
+        "Herkunft eines ausgeführten Antrags; bleibt beim Führer (LLH-2183)",
+    ),
+    (
         "spiegel_anhang_teil",
         "Inhalt auf dem Weg; gilt erst in seiner Zeile",
     ),

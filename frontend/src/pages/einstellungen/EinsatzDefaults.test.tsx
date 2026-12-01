@@ -86,7 +86,6 @@ describe('EinsatzDefaults', () => {
         zeitdarstellung: 'datum_uhrzeit',
         einheiten: 'imperial',
         koordinatenformat: 'mgrs',
-        geocoder_url: 'https://geo.example',
         retention_dauer_tage: 90,
         skelett_dauer_tage: null,
         nachbereitung_tage: 30,

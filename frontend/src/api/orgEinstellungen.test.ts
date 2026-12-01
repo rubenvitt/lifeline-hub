@@ -7,6 +7,7 @@ import {
   ladeOrgModulEinstellungen,
   setzeOrgModulEinstellung,
   setzeFremdebenenLan,
+  setzeGeocoder,
 } from './orgEinstellungen';
 import type { OrgEinstellungen, OrgEinstellungenUpdate } from './types';
 
@@ -87,7 +88,6 @@ describe('speichereOrgEinstellungen', () => {
       auftrag_quittierung_frist_min: null,
       rueckmeldung_frist_min: null,
       auto_etb_eintraege: null,
-      geocoder_url: null,
     };
     server.use(
       http.put('/api/org-settings', async ({ request }) => {
@@ -123,7 +123,6 @@ describe('speichereOrgEinstellungen', () => {
       auftrag_quittierung_frist_min: null,
       rueckmeldung_frist_min: null,
       auto_etb_eintraege: false,
-      geocoder_url: null,
     };
     server.use(
       http.put('/api/org-settings', async ({ request }) => {
@@ -209,5 +208,20 @@ describe('setzeFremdebenenLan', () => {
     const antwort = await setzeFremdebenenLan(true);
     expect(empfangen).toEqual({ allowed: true });
     expect(antwort.fremdebenen_lan_erlaubt).toBe(true);
+  });
+});
+
+describe('setzeGeocoder', () => {
+  it('sendet PUT an /api/org-settings/geocoder nur mit der URL (LLH-2183)', async () => {
+    let empfangen: unknown;
+    server.use(
+      http.put('/api/org-settings/geocoder', async ({ request }) => {
+        empfangen = await request.json();
+        return HttpResponse.json({ ...beispielAnzeige, geocoder_url: 'http://x.de' });
+      }),
+    );
+    const antwort = await setzeGeocoder('http://x.de');
+    expect(empfangen).toEqual({ url: 'http://x.de' });
+    expect(antwort.geocoder_url).toBe('http://x.de');
   });
 });
