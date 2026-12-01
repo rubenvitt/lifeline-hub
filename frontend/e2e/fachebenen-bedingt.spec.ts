@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { anmeldenPerApi } from './anmelde-kern';
 
 // LFH-594: bedingte Anfragen am Fachebenen-Endpunkt. Der Server liefert `ETag` +
 // `Cache-Control: private, no-cache`; den Rest macht der HTTP-Cache des Browsers: er schickt
@@ -13,14 +14,16 @@ import { expect, test } from '@playwright/test';
 //
 // Netzfrei: KRITIS kommt aus dem lokalen Bestand; ohne Bestand ist die Antwort ein stabiler
 // Offline-Umschlag, es läuft kein externer Abruf.
+//
+// Fachebenen verlangen seit LLH-2200 eine Sitzung oder einen Lagebild-Link; der Fall meldet
+// sich deshalb vorher über die API an.
 
 const PFAD = '/api/map/overlays/kritis?bbox=6.9,50.9,7.0,51.0';
 
 test('zweiter Abruf einer Fachebene ist 304 auf der Leitung und voll beim Aufrufer', async ({
   page,
 }) => {
-  await page.goto('/login');
-  await expect(page.getByLabel('Benutzername')).toBeVisible();
+  await anmeldenPerApi(page, 'admin', process.env.E2E_ADMIN_PW ?? 'e2e-admin-pw');
 
   // Playwrights `response.status()` meldet für eine revalidierte Antwort den zusammengeführten
   // Stand (200). Den Status auf der Leitung zeigt nur das Rohereignis von Chromium; dazu der
