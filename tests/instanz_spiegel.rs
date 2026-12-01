@@ -2376,12 +2376,27 @@ async fn am_spiegel_enden_zugaenge_auch_wenn_abschluss_und_wiederoeffnen_dazwisc
     .await;
     assert_eq!(freigaben, 0, "die Freigabe am Spiegel endet");
 
-    // Ein Abgleich ohne neuen Abschluss beendet nichts, was danach am Spiegel entstand.
+    // Ein Kopf ohne neuen Abschluss (gleicher Zähler) beendet nichts, was danach am Spiegel
+    // entstand.
     let zweite = kopplung_und_freigabe_am_spiegel(&elw, s, 2).await;
-    etb_eintrag(&hub, e, "Lage ruhig").await;
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "PATCH",
+        &format!("/api/incidents/{e}"),
+        &hub.admin,
+        Some(&json!({ "bezeichnung": "Alarm Hub, Lage ruhig" })),
+    )
+    .await;
+    assert!(st.is_success(), "{v}");
     for _ in 0..2 {
         abgleichen(&elw).await;
     }
+    let bezeichnung: String = eine(
+        &elw.pool,
+        &format!("SELECT bezeichnung FROM einsatz WHERE id = {s}"),
+    )
+    .await;
+    assert_eq!(bezeichnung, "Alarm Hub, Lage ruhig", "der Kopf kam an");
     let widerrufen: Option<String> = eine(
         &elw.pool,
         &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {zweite}"),

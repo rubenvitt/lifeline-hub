@@ -560,6 +560,7 @@ async fn kopf_uebernehmen(
     if let Some(hinweis) = limit_gelieferte_nummer(&mut werte) {
         hinweise.push(hinweis);
     }
+    limit_gelieferten_zaehler(&mut werte);
     if let Some(id) = vorhanden {
         // Ein Führer, der nie geschwärzt hat, überschreibt die eigene Marke nicht: Hat diese Seite
         // während einer Trennung selbst geschwärzt, ist ihre Bruchstelle schon geschwärzt
@@ -731,6 +732,17 @@ fn limit_gelieferte_nummer(werte: &mut Vec<(String, Value)>) -> Option<String> {
         "{NUMMER_HINWEIS} (Jahr {jahr}, laufende Nummer {lfd}); Jahr und laufende Nummer nicht \
          übernommen."
     ))
+}
+
+/// Den Abschlusszähler der Gegenstelle nimmt der Spiegel nur als Ganzzahl von 0 bis unter
+/// `i64::MAX` (LLH-2229, `src/AGENTS.md`, Instanzkopplung: Daten der Gegenstelle erst prüfen).
+/// Jeder andere Wert fällt weg, der hiesige bleibt: Als Text oder Kommazahl gespeichert, läse ihn
+/// [`abschluss_verpasst`] beim nächsten Kopf nicht, und jede Übernahme des Kopfs scheiterte; an
+/// der Grenze machte das Hochzählen nach einer Führungsübergabe eine Kommazahl daraus.
+fn limit_gelieferten_zaehler(werte: &mut Vec<(String, Value)>) {
+    werte.retain(|(s, v)| {
+        s != "abschluss_zaehler" || v.as_i64().is_some_and(|n| (0..i64::MAX).contains(&n))
+    });
 }
 
 /// Anfang des Hinweises zu einer Einsatznummer außerhalb der Grenzen; an ihm erkennt
@@ -1425,6 +1437,33 @@ mod tests {
     }
 
     use super::*;
+
+    /// LLH-2229: Ein Abschlusszähler der Gegenstelle, der keine Ganzzahl von 0 bis unter
+    /// `i64::MAX` ist, fällt weg; sonst läse der nächste Kopf ihn hier nicht als Zahl, und jede
+    /// Übernahme des Kopfs scheiterte.
+    #[test]
+    fn ein_ungueltiger_abschlusszaehler_faellt_weg() {
+        use serde_json::json;
+        let mit = |v: Value| vec![("abschluss_zaehler".to_string(), v)];
+        for gueltig in [json!(0), json!(7), json!(i64::MAX - 1)] {
+            let mut werte = mit(gueltig.clone());
+            limit_gelieferten_zaehler(&mut werte);
+            assert_eq!(werte, mit(gueltig));
+        }
+        for ungueltig in [
+            json!(-1),
+            json!(i64::MAX),
+            json!(u64::MAX),
+            json!(1.5),
+            json!("1"),
+            json!(null),
+            json!({ "n": 1 }),
+        ] {
+            let mut werte = mit(ungueltig.clone());
+            limit_gelieferten_zaehler(&mut werte);
+            assert!(werte.is_empty(), "{ungueltig} fällt weg");
+        }
+    }
 
     #[tokio::test]
     async fn stand_bildet_fremdebenen_ids_ab() {
