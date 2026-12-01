@@ -155,9 +155,13 @@ gewählt, statt einer Funktion `ohne_frist(&mut conn)`, die ein Register von Ver
 
 ## Nachtrag aus der Umsetzung (01.12.2026)
 
-- Die Ausnahme per `sqlite3_stmt_readonly` und die Sonderbehandlung von Trigger-Unterprogrammen
-  entfallen. Eine Mutationsprobe zeigte, dass sie nichts tragen: Jede schreibende Anweisung öffnet
-  im ersten Schritt eine Schreibtransaktion (auch Autocommit-`INSERT`, Trigger und `VACUUM INTO`,
-  das in die angehängte Kopie schreibt), und die Prüfung auf `SQLITE_TXN_WRITE` deckt sie ab.
+- Die Ausnahme per `sqlite3_stmt_readonly` entfällt. Eine Mutationsprobe zeigte, dass sie nichts
+  trägt: Jede schreibende Anweisung öffnet im ersten Schritt eine Schreibtransaktion (auch
+  Autocommit-`INSERT`, Trigger und `VACUUM INTO`, das in die angehängte Kopie schreibt), und die
+  Prüfung auf `SQLITE_TXN_WRITE` deckt sie ab.
+- Gezählt wird nur die oberste Anweisung. Verschachtelte Anweisungen (Trigger, und vor allem die
+  Anweisungen, die FTS5 beim Suchen selbst ausführt) melden eigenen Beginn und eigenes Ende; ohne
+  diese Unterscheidung griff die Frist bei einer FTS5-Suche nie (Befund des Reviews, Test
+  `verschachtelte_anweisungen_von_fts5_setzen_die_frist_nicht_zurueck`).
 - Der Archivbau setzt auf dem Pool der fremden Archivdatei einen eigenen Progress-Handler; das ist
   nicht der Hauptpool. Die ADR verbietet einen zweiten Handler nur dort.

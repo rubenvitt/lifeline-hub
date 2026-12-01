@@ -301,3 +301,57 @@ async fn anderer_datenbankfehler_ist_kein_fristabbruch() {
     assert!(!is_fristabbruch(&fehler));
     assert!(!is_fristabbruch(&sqlx::Error::PoolTimedOut));
 }
+
+/// Review LLH-2226: FTS5 führt beim Suchen eigene, verschachtelte Anweisungen aus und meldet deren
+/// Beginn und Ende. Sie dürfen die Frist der äußeren Leseanweisung nicht zurücksetzen.
+#[tokio::test]
+async fn verschachtelte_anweisungen_von_fts5_setzen_die_frist_nicht_zurueck() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE VIRTUAL TABLE f USING fts5(t)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO f(t) VALUES ('alpha'), ('alpha beta')")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let sql = "SELECT count(*) FROM f, (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+               SELECT x+1 FROM c WHERE x < 1000000000) SELECT x FROM c) WHERE f MATCH 'alpha'";
+    let fehler = mit_haengeschutz(sqlx::query_scalar::<_, i64>(sql).fetch_one(&pool))
+        .await
+        .expect_err("die Anweisung muss abbrechen");
+    assert!(is_fristabbruch(&fehler), "{fehler:?}");
+}
+
+/// Gegenrichtung: eine markierte Anweisung bleibt ausgenommen, auch wenn verschachtelte
+/// Anweisungen beginnen.
+#[tokio::test]
+async fn verschachtelte_anweisungen_heben_den_marker_nicht_auf() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE VIRTUAL TABLE f USING fts5(t)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO f(t) VALUES ('alpha')")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let sql = format!(
+        "{OHNE_FRIST} SELECT count(*) FROM f, (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+         SELECT x+1 FROM c WHERE x < {VIELE}) SELECT x FROM c) WHERE f MATCH 'alpha'"
+    );
+    let start = Instant::now();
+    let anzahl: i64 =
+        mit_haengeschutz(sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(&pool))
+            .await
+            .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    assert_eq!(anzahl, VIELE as i64);
+}
