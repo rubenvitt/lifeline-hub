@@ -6043,11 +6043,29 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
         .fetch_one(&hub.pool)
         .await
         .unwrap();
-    let mut conn = hub.pool.acquire().await.unwrap();
     let schema = lifeline_hub::instanz::spiegel::schema::schema()
         .await
         .unwrap();
     let t = schema.tabelle("freies_zeichen").unwrap();
+    // Die Herkunft je Einsatz.
+    let herkunft = |einsatz: i64| {
+        let pool = hub.pool.clone();
+        async move {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT fremder_schluessel, lokaler_schluessel FROM spiegel_herkunft \
+                 WHERE einsatz_id = ? AND art = 'freies_zeichen' ORDER BY 1, 2",
+            )
+            .bind(einsatz)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    // Seit LLH-2228 bleibt die Herkunft des gelöschten Z in A stehen: Mit ihr trägt seine
+    // Löschung den Schlüssel des ELW.
+    let vorher = herkunft(h).await;
+    assert_eq!(vorher, [(z_elw.to_string(), n.to_string())]);
+    let mut conn = hub.pool.acquire().await.unwrap();
     let zugeordnet = lifeline_hub::instanz::spiegel::fuehrung::uebernimm_gegen(
         &mut conn,
         h,
@@ -6057,17 +6075,13 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
     )
     .await
     .unwrap();
+    drop(conn);
     assert!(!zugeordnet);
-    let herkunft: Option<String> = sqlx::query_scalar(
-        "SELECT lokaler_schluessel FROM spiegel_herkunft WHERE einsatz_id = ? \
-         AND art = 'freies_zeichen' AND fremder_schluessel = ?",
-    )
-    .bind(h)
-    .bind(z_elw.to_string())
-    .fetch_optional(&mut *conn)
-    .await
-    .unwrap();
-    assert_ne!(herkunft, Some(n.to_string()));
+    assert_eq!(herkunft(h).await, vorher, "uebernimm_gegen ändert nichts");
+    assert!(
+        herkunft(b).await.is_empty(),
+        "die Zeile in B bleibt ohne Herkunft"
+    );
 }
 
 /// LLH-2029: Zeigt die Herkunft am Spiegel veraltet auf eine Zeile eines anderen Einsatzes, ändert
