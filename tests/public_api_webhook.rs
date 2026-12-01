@@ -578,6 +578,85 @@ async fn am_gekoppelten_elw_ruht_der_webhook_und_liefert_nach_der_kopplung_nach(
     );
 }
 
+/// LLH-2240: Eine Störung von vor dem Ruhen zählt danach nicht weiter. Ruht der Webhook länger
+/// als die 24-h-Frist und scheitert danach der erste Versuch, beginnt eine neue Störung, statt
+/// sofort anzuhalten. Geprüft für die Kopplung mit einem Hub und einen abgelaufenen, dann
+/// verlängerten Zugang (`src/AGENTS.md`, „Backend — Webhooks“).
+#[tokio::test]
+async fn nach_dem_ruhen_haelt_eine_stoerung_von_davor_nicht_an() {
+    for fall in ["gekoppelt", "abgelaufen"] {
+        let o = org().await;
+        let z = zugang_mit(&o, "A", ALLE_LESE_SCOPES).await;
+        webhook_anlegen(&o, &z, &EventType::ALLE).await;
+        let e = einsatz_freigeben(&o, &z).await;
+        kopf_aendern(&o, e, 1).await;
+        let auf = Aufzeichner::neu(false);
+        let t0 = Utc::now();
+        durchgang(&o.pool, &auf, t0).await.unwrap();
+        let gestoert = webhook(&o, &z).await;
+        assert!(gestoert.fehler_seit.is_some(), "{fall}");
+        let versuche = auf.anzahl();
+
+        match fall {
+            "gekoppelt" => bei_hub_melden(&o).await,
+            _ => {
+                sqlx::query(
+                    "UPDATE maschinenzugang SET gueltig_bis = '2000-01-01 00:00:00' WHERE id = ?",
+                )
+                .bind(&z)
+                .execute(&o.pool)
+                .await
+                .unwrap();
+            }
+        }
+        durchgaenge(
+            &o.pool,
+            &auf,
+            t0 + Duration::minutes(1),
+            t0 + Duration::hours(30),
+            Duration::hours(1),
+        )
+        .await;
+        assert_eq!(auf.anzahl(), versuche, "{fall}: ruhend geht nichts hinaus");
+        let ruhend = webhook(&o, &z).await;
+        assert_eq!(ruhend.fehler_seit, None, "{fall}: Ruhen beendet die Störung");
+        assert_eq!(ruhend.fehlversuche, 0, "{fall}");
+        assert!(ruhend.offen_id.is_some(), "{fall}: das Ereignis wartet weiter");
+        assert_eq!(
+            ruhend.letzter_fehler(),
+            Some(WebhookFehler::Verbindung),
+            "{fall}: der letzte Fehler bleibt zur Diagnose"
+        );
+
+        match fall {
+            "gekoppelt" => {
+                sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
+                    .execute(&o.pool)
+                    .await
+                    .unwrap();
+            }
+            _ => {
+                sqlx::query("UPDATE maschinenzugang SET gueltig_bis = NULL WHERE id = ?")
+                    .bind(&z)
+                    .execute(&o.pool)
+                    .await
+                    .unwrap();
+            }
+        }
+        let t1 = t0 + Duration::hours(31);
+        durchgang(&o.pool, &auf, t1).await.unwrap();
+        assert!(auf.anzahl() > versuche, "{fall}: nach dem Ruhen wird versucht");
+        let danach = webhook(&o, &z).await;
+        assert!(!danach.is_angehalten(), "{fall}: nicht wegen der alten Störung angehalten");
+        assert_eq!(danach.fehlversuche, 1, "{fall}");
+        // `zeit::FORMAT` sortiert als Text wie die Zeit.
+        assert!(
+            danach.fehler_seit.unwrap() >= lifeline_hub::zeit::formatiere_utc(t1),
+            "{fall}: die neue Störung beginnt nach dem Ruhen"
+        );
+    }
+}
+
 #[tokio::test]
 async fn grosser_rueckstand_teilt_sich_auf_und_laesst_andere_dran() {
     let o = org().await;
