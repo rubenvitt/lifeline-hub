@@ -165,10 +165,10 @@ jobs:
         if: matrix.sbom
         # Beide Versionen exakt gepinnt: ein Werkzeug unter einem `^`-Bereich bricht den Lauf
         # irgendwann an der teuersten Stelle. cdxgen statt cyclonedx-npm (Begründung in
-        # scripts/build-release.sh).
+        # scripts/build-release.sh). cdxgen ab 12: das pnpm-12-Lockfile ist zweiteilig (LLH-2347).
         run: |
           cargo install cargo-cyclonedx --locked --version 0.5.7
-          mise exec -- npm install -g @cyclonedx/cdxgen@11.11.0
+          mise exec -- npm install -g @cyclonedx/cdxgen@12.9.3
           # Der PATH-Eintrag ist Teil der Installation: `npm -g` legt die Binary unter mises
           # Node-Verzeichnis ab, und build-release.sh findet sie per `command -v cdxgen` —
           # sonst bräche der Lauf erst am SBOM_PFLICHT-Gate mit einer falschen Ursache. Ein
