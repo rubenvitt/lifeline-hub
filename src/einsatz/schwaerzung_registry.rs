@@ -3804,6 +3804,18 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("ausgefuehrt_at", G_ZEIT),
         ],
     },
+    // Merker des Speicherhinweises je Einsatz (LLH-2238): nur der Zeitpunkt des letzten
+    // Hinweises, keine Person; bleibt mit dem Skelett.
+    TabellenRegel {
+        tabelle: "einsatz_speicher_hinweis",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("einsatz_id", G_SCOPE),
+            retain("gemeldet_at", G_ZEIT),
+        ],
+    },
     // Ausgang der Hinweise an den Hub (LLH-1495, design.md D2): Kennungen und Anzeigenamen von
     // Einsatzkräften, nie Inhalte; mit dem Einsatz weg.
     TabellenRegel {
