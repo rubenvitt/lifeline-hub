@@ -199,6 +199,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Ausgang der Hinweise an den Hub; der Anlass reist im Paket (LLH-1495)",
     ),
     (
+        "einsatz_speicher_hinweis",
+        "Merker des Speicherhinweises der Instanz, die die Dateien hält (LLH-2238)",
+    ),
+    (
         "mitarbeit_nachtrag",
         "Ausgang der Mitarbeit-Nachträge an den Führer; der Nachtrag reist im Paket (LLH-2007)",
     ),
