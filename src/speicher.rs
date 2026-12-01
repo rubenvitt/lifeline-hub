@@ -136,12 +136,21 @@ pub async fn einsatz_belegt(pool: &SqlitePool, einsatz_id: i64) -> Result<i64, s
     .await
 }
 
+/// Abstand zwischen zwei Speicherhinweisen eines Einsatzes (LLH-2238).
+pub const HINWEIS_ABSTAND_STUNDEN: i64 = 24;
+
 /// Nach einem erfolgreichen Upload (LLH-2188): liegen die Dateien des Einsatzes auf oder über
-/// der Hinweisgrenze und gibt es noch keinen Hinweis `speicher_kontingent` am Einsatz, bekommt
-/// die Einsatzleitung einen. Ohne Auslöser, damit auch eine hochladende Einsatzleitung ihn
-/// sieht. Hinweise räumt `benachrichtigung::repo::aufraeumen` nach 24 h; liegt der Einsatz dann
-/// noch darüber, kommt er beim nächsten Upload erneut (gewollt, Entwurf Abschnitt 6). Fehler
-/// gehen ins Log und ändern die Antwort des Uploads nicht.
+/// der Hinweisgrenze, bekommt die Einsatzleitung einen Hinweis `speicher_kontingent`, höchstens
+/// einen je Einsatz in [`HINWEIS_ABSTAND_STUNDEN`]. Liegt der Einsatz danach noch darüber, kommt
+/// der nächste beim nächsten Upload (gewollt, Entwurf Abschnitt 6). Ohne Auslöser, damit auch
+/// eine hochladende Einsatzleitung ihn sieht. Fehler gehen ins Log und ändern die Antwort des
+/// Uploads nicht.
+///
+/// Die Sperre hängt am Merker `einsatz_speicher_hinweis`, nicht an der Benachrichtigungszeile
+/// (LLH-2238): ohne lokale Einsatzleitung reist der Hinweis nur zum Hub, und lokal entsteht keine
+/// Zeile. Der Merker wird gesetzt, bevor gemeldet wird, und nur wer ihn setzt, meldet; so ergeben
+/// auch gleichzeitige Uploads einen Hinweis. Scheitert das Melden danach, kommt der nächste erst
+/// nach Ablauf des Abstands.
 pub async fn hinweis_pruefen(state: &crate::app::AppState, einsatz_id: i64) {
     if let Err(fehler) = hinweis_pruefen_mit_fehler(state, einsatz_id).await {
         tracing::warn!(einsatz_id, %fehler, "Speicherhinweis nicht geprüft");
@@ -158,14 +167,7 @@ async fn hinweis_pruefen_mit_fehler(
     if einsatz_belegt(&state.pool, einsatz_id).await? < state.speicher.einsatz_hinweis_ab as i64 {
         return Ok(());
     }
-    let schon: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM benachrichtigung WHERE einsatz_id = ? AND art = ?)",
-    )
-    .bind(einsatz_id)
-    .bind(BenachrichtigungArt::SpeicherKontingent.as_str())
-    .fetch_one(&state.pool)
-    .await?;
-    if schon {
+    if !hinweis_merken(&state.pool, einsatz_id).await? {
         return Ok(());
     }
     let anlass = Anlass::neu(
@@ -176,6 +178,27 @@ async fn hinweis_pruefen_mit_fehler(
     .an(Adressat::Einsatzleitung);
     benachrichtigung::melden(&state.pool, &state.live, anlass).await;
     Ok(())
+}
+
+/// Setzt den Merker des Einsatzes auf jetzt, wenn er fehlt oder älter als
+/// [`HINWEIS_ABSTAND_STUNDEN`] ist (LLH-2238). `true`, wenn er gesetzt wurde: dann darf gemeldet
+/// werden. Eine Anweisung, also atomar gegen gleichzeitige Uploads.
+async fn hinweis_merken(pool: &SqlitePool, einsatz_id: i64) -> Result<bool, sqlx::Error> {
+    let jetzt = chrono::Utc::now();
+    let frist =
+        crate::zeit::formatiere_utc(jetzt - chrono::Duration::hours(HINWEIS_ABSTAND_STUNDEN));
+    let gesetzt = sqlx::query(
+        "INSERT INTO einsatz_speicher_hinweis (einsatz_id, gemeldet_at) VALUES (?, ?) \
+         ON CONFLICT (einsatz_id) DO UPDATE SET gemeldet_at = excluded.gemeldet_at \
+         WHERE einsatz_speicher_hinweis.gemeldet_at <= ?",
+    )
+    .bind(einsatz_id)
+    .bind(crate::zeit::formatiere_utc(jetzt))
+    .bind(frist)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(gesetzt == 1)
 }
 
 #[cfg(test)]
