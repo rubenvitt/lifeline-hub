@@ -255,28 +255,41 @@ pub async fn abmelden(pool: &SqlitePool, token: &str) -> Result<Option<String>, 
 
 /// Löscht alle Sessions eines Benutzers AUSSER der zum übergebenen Token (Passwortwechsel,
 /// LFH-471) und liefert ihre Kennungen. Läuft auf dem Executor des Aufrufers, damit der Wechsel
-/// mit dem neuen Hash in einer Transaktion steht.
+/// mit dem neuen Hash in einer Transaktion steht. Die iOS-Anmeldungen gehen mit, außer denen der
+/// eigenen Sitzung, auch die ohne Sitzung (LLH-2321, wie „Alle anderen beenden“): sonst pushte
+/// ein verlorenes Gerät weiter.
 pub async fn andere_loeschen(
     conn: &mut sqlx::SqliteConnection,
     benutzer_id: i64,
     eigener_token: &str,
 ) -> Result<Vec<String>, AppError> {
+    let eigener_hash = hash_token(eigener_token);
+    crate::ios_push::repo::loeschen_fuer_benutzer_ausser(
+        &mut *conn,
+        benutzer_id,
+        Some(eigener_hash.as_str()),
+    )
+    .await?;
     let kennungen: Vec<Option<String>> = sqlx::query_scalar(
         "DELETE FROM session WHERE benutzer_id = ? AND token_hash <> ? RETURNING kennung",
     )
     .bind(benutzer_id)
-    .bind(hash_token(eigener_token))
+    .bind(&eigener_hash)
     .fetch_all(conn)
     .await?;
     Ok(kennungen.into_iter().flatten().collect())
 }
 
-/// Löscht ALLE Sessions eines Benutzers (Deaktivieren, Zweitfaktor-Reset) und liefert ihre
-/// Kennungen für [`crate::live::LiveHub::melde_sitzung_ende`].
+/// Löscht ALLE Sessions eines Benutzers und alle seine iOS-Anmeldungen, auch die ohne Sitzung
+/// (LLH-2321: sonst pushte ein verlorenes iPhone nach Einmalpasswort oder Zweitfaktor-Reset
+/// weiter). Die eine Stelle für jeden Weg, der alle Sitzungen einer Person beendet; läuft auf dem
+/// Executor des Aufrufers, also in dessen Transaktion. Liefert die Kennungen der Sitzungen für
+/// [`crate::live::LiveHub::melde_sitzung_ende`].
 pub async fn alle_loeschen(
     conn: &mut sqlx::SqliteConnection,
     benutzer_id: i64,
 ) -> Result<Vec<String>, AppError> {
+    crate::ios_push::repo::loeschen_fuer_benutzer(&mut *conn, benutzer_id).await?;
     let kennungen: Vec<Option<String>> =
         sqlx::query_scalar("DELETE FROM session WHERE benutzer_id = ? RETURNING kennung")
             .bind(benutzer_id)
@@ -285,17 +298,15 @@ pub async fn alle_loeschen(
     Ok(kennungen.into_iter().flatten().collect())
 }
 
-/// Was ein deaktiviertes Konto nicht behalten darf: alle Sitzungen ([`alle_loeschen`]) und
-/// seine iOS-Anmeldungen (LLH-2040; sonst pushte das alte Gerät nach einer Reaktivierung
-/// wieder). Die eine Stelle für jeden Weg, der `aktiv` auf 0 setzt (`deaktivieren`, `bearbeiten`,
+/// Was ein deaktiviertes Konto nicht behalten darf: alle Sitzungen samt iOS-Anmeldungen
+/// ([`alle_loeschen`]; LLH-2040, sonst pushte das alte Gerät nach einer Reaktivierung wieder).
+/// Die eine Stelle für jeden Weg, der `aktiv` auf 0 setzt (`deaktivieren`, `bearbeiten`,
 /// Stammdaten vom Hub), in dessen Transaktion. Liefert die Kennungen der Sitzungen.
 pub async fn konto_deaktiviert(
     conn: &mut sqlx::SqliteConnection,
     benutzer_id: i64,
 ) -> Result<Vec<String>, AppError> {
-    let beendet = alle_loeschen(conn, benutzer_id).await?;
-    crate::ios_push::repo::loeschen_fuer_benutzer(conn, benutzer_id).await?;
-    Ok(beendet)
+    alle_loeschen(conn, benutzer_id).await
 }
 
 /// Eine Personensitzung in der Sitzungsliste (LFH-1092). Zeitpunkte als UTC-`datetime`.
