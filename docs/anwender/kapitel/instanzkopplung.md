@@ -48,9 +48,13 @@ Für den System-Admin der Installation, bei der sich die andere meldet (etwa der
 Server):
 
 1. Unter „Einstellungen“, „Instanzkopplung“ „Code ausstellen“ wählen.
-2. Der Dialog zeigt den Code in vier Vierergruppen, die Adresse dieser Installation und ihren
-   Fingerabdruck. Code und Adresse an den Admin der anderen Installation weitergeben.
-3. „Fertig“ wählen. Der Code gilt 15 Minuten und lässt sich genau einmal einlösen.
+2. Unter „Adresse dieser Instanz“ prüfen, unter welcher Adresse die andere Installation diese
+   erreicht. Vorbelegt ist die Adresse im Browser; erreicht die andere Installation sie unter
+   einer anderen, diese eintragen. „Ausstellen“ wählen.
+3. Der Dialog zeigt den Code in vier Vierergruppen, die Adresse, für die er gilt, und den
+   Fingerabdruck dieser Installation. Code und Adresse an den Admin der anderen Installation
+   weitergeben.
+4. „Fertig“ wählen. Der Code gilt 15 Minuten, nur über diese Adresse und genau einmal.
 
 ### Code einlösen
 
@@ -60,6 +64,14 @@ Für den System-Admin der anderen Installation (etwa im Einsatzleitwagen):
 2. „Adresse der anderen Instanz“ und „Kopplungscode“ eintragen und „Koppeln“ wählen.
 3. Die neue Zeile unter „Gekoppelte Instanzen“ nennt den Fingerabdruck der anderen
    Installation. Er muss mit dem übereinstimmen, den deren Dialog gezeigt hat.
+
+Steht „Dieser Code gilt für die Adresse …“ da, war die eingetragene Adresse eine andere als die
+im Dialog der anderen Installation. Der Code bleibt gültig: mit der genannten Adresse erneut
+einlösen. Steht „Die andere Instanz nennt sich erreichbar unter …“ da, hat die andere Installation
+über eine andere Adresse geantwortet, als eingetragen war; vermutlich lenkt etwas die Verbindung
+um. Der Code ist dann verbraucht: einen neuen ausstellen lassen und über die genannte Adresse
+einlösen. „Die andere Instanz bestätigt ihre Adresse nicht“ heißt, sie hat einen älteren Stand
+und muss zuerst aktualisiert werden.
 
 ### Zwei Installationen vor Ort direkt koppeln
 
@@ -323,7 +335,9 @@ Widerruf.
 Jede Installation hat ein eigenes Schlüsselpaar; der Fingerabdruck ist eine Kurzform davon. Alle
 Nachrichten zwischen gekoppelten Installationen sind damit signiert. Der Code selbst geht nie
 über die Leitung; wer sich zwischen beide Installationen schaltet, fällt beim Einlösen auf, und
-das Koppeln scheitert.
+das Koppeln scheitert. Das gilt auch für einen Vermittler, der nur mitliest: Die ausstellende
+Installation nennt die Adresse, für die der Code gilt, in ihrer signierten Antwort, und gekoppelt
+wird nur über genau diese.
 
 ### Direktkopplung vor Ort
 
