@@ -1,0 +1,1084 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lifeline Hub Einarbeitung</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: wie die App selbst. Dauerdunkle Kommandoleiste oben, links die Rail mit den Etappen,
+   der Inhalt als Paneele mit Haarlinien, Radius 0. Farbe ist Signal, nie Schmuck. */
+:root {
+  --grund: #e6e7e9; --flaeche: #ffffff; --flaeche2: #f2f3f5; --flaeche3: #dbdcde;
+  --linie: #d4d8dd; --linie-stark: #b9bfc6; --steuer: #747c85;
+  --text: #111418; --text2: #272d34; --gedaempft: #323941; --schwach: #3d454e;
+  --bedien: #154e84; --bedien-hover: #185895; --bedien-text: #114577; --auf-bedien: #ffffff;
+  --bedien-flaeche: #e4edf7; --auswahl: #dbe7f5;
+  --alarm: #b02318; --alarm-text: #88140d; --alarm-flaeche: #f9e3e3;
+  --achtung: #7a5200; --achtung-text: #604200; --achtung-flaeche: #f7efd5;
+  --normal: #1c6640; --normal-text: #155234; --normal-flaeche: #e3f1e8;
+  --rahmen: #0c0e11; --rahmen-aktiv: #16191d; --rahmen-feld: #14171b; --rahmen-linie: #22262b;
+  --rahmen-text: #e8ebee; --rahmen-gedaempft: #a0a8b1; --rahmen-bedien: #4d94d6;
+  --uebung: #6d28d9; --uebung-schraffur: #5b21b6; --uebung-text: #ffffff; --uebung-kante: #a78bfa;
+  --f-text: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-display: 'Archivo Narrow', 'Archivo', system-ui, sans-serif;
+  --f-zahl: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --kopf-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --grund: #08090b; --flaeche: #151719; --flaeche2: #1f2123; --flaeche3: #27292b;
+    --linie: #22262b; --linie-stark: #2e343a; --steuer: #6c747d;
+    --text: #e8ebee; --text2: #c6ccd2; --gedaempft: #9fa7b0; --schwach: #9199a2;
+    --bedien: #4d94d6; --bedien-hover: #7db3e8; --bedien-text: #8ec2f0; --auf-bedien: #08090b;
+    --bedien-flaeche: #0d1620; --auswahl: #08172b;
+    --alarm: #ff6b6b; --alarm-text: #ff6b6b; --alarm-flaeche: #1c0a0d;
+    --achtung: #e8cc3a; --achtung-text: #e8cc3a; --achtung-flaeche: #1c1705;
+    --normal: #52c41a; --normal-text: #7ddc4a; --normal-flaeche: #0d1a0a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --grund: #08090b; --flaeche: #151719; --flaeche2: #1f2123; --flaeche3: #27292b;
+  --linie: #22262b; --linie-stark: #2e343a; --steuer: #6c747d;
+  --text: #e8ebee; --text2: #c6ccd2; --gedaempft: #9fa7b0; --schwach: #9199a2;
+  --bedien: #4d94d6; --bedien-hover: #7db3e8; --bedien-text: #8ec2f0; --auf-bedien: #08090b;
+  --bedien-flaeche: #0d1620; --auswahl: #08172b;
+  --alarm: #ff6b6b; --alarm-text: #ff6b6b; --alarm-flaeche: #1c0a0d;
+  --achtung: #e8cc3a; --achtung-text: #e8cc3a; --achtung-flaeche: #1c1705;
+  --normal: #52c41a; --normal-text: #7ddc4a; --normal-flaeche: #0d1a0a;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { background: var(--grund); color: var(--text); font: 400 15px/1.5 var(--f-text); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--rahmen); }
+a { color: var(--bedien-text); text-underline-offset: 2px; }
+a:hover { color: var(--bedien-hover); }
+:focus-visible { outline: 2px solid var(--bedien); outline-offset: 2px; }
+h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+code, .zahl { font-family: var(--f-zahl); font-variant-numeric: tabular-nums; }
+code { font-size: 13px; background: var(--flaeche2); padding: 1px 4px; overflow-wrap: anywhere; }
+.ui { font-weight: 600; color: var(--text); }
+.auge { font: 600 11px/1.3 var(--f-text); letter-spacing: .08em; text-transform: uppercase; color: var(--schwach); }
+.sprung { position: absolute; left: -999px; }
+.sprung:focus { left: 16px; top: 8px; z-index: 50; background: var(--flaeche); padding: 8px 12px; }
+
+/* Kommandoleiste */
+.kopf { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--rahmen); color: var(--rahmen-text); border-bottom: 1px solid var(--rahmen-linie); }
+.kopf-innen { display: flex; align-items: center; gap: 16px; min-height: var(--kopf-h); padding-block: 6px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wortmarke { font: 600 18px/1 var(--f-display); letter-spacing: .01em; color: var(--rahmen-text); text-decoration: none; white-space: nowrap; }
+.wortmarke:hover { color: var(--rahmen-text); }
+.kopf-titel { color: var(--rahmen-gedaempft); font-size: 14px; white-space: nowrap; }
+.kopf-fuell { flex: 1 1 auto; min-width: 0; }
+.kopf-stand { display: flex; align-items: center; gap: 10px; color: var(--rahmen-gedaempft); font-size: 12px; }
+.kopf-stand .zahl { color: var(--rahmen-text); font-size: 13px; }
+.kopf-stand .balken { width: 96px; background: var(--rahmen-linie); }
+.kopf-stand .balken i { background: var(--rahmen-bedien); }
+.kopf button { font: 500 13px/1 var(--f-text); color: var(--rahmen-text); background: var(--rahmen-feld); border: 1px solid var(--rahmen-linie); min-height: 34px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
+.kopf button:hover { border-color: var(--rahmen-gedaempft); }
+.kopf button[aria-pressed="true"] { border-color: var(--rahmen-bedien); box-shadow: inset 0 -2px 0 var(--rahmen-bedien); }
+.kopf :focus-visible { outline-color: var(--rahmen-bedien); }
+#menue-knopf { display: none; }
+
+/* Hülle */
+.huelle { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--kopf-h) + 1px); max-height: calc(100dvh - var(--kopf-h) - 1px); overflow-y: auto; background: var(--rahmen); color: var(--rahmen-text); align-self: stretch; padding-block: 12px 24px; padding-left: max(0px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--rahmen-linie); }
+.rail .auge { color: var(--rahmen-gedaempft); padding: 12px 16px 6px; display: block; }
+.rail a { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 8px 16px; color: var(--rahmen-text); text-decoration: none; font-size: 14px; border-left: 2px solid transparent; }
+.rail a:hover { background: var(--rahmen-aktiv); color: var(--rahmen-text); }
+.rail a[aria-current="page"] { background: var(--rahmen-aktiv); border-left-color: var(--rahmen-bedien); }
+.rail a :focus-visible, .rail a:focus-visible { outline-color: var(--rahmen-bedien); outline-offset: -2px; }
+.rail-nr { font: 400 12px/1 var(--f-zahl); color: var(--rahmen-gedaempft); }
+.rail-zahl { font: 400 11px/1 var(--f-zahl); color: var(--rahmen-gedaempft); font-variant-numeric: tabular-nums; }
+.rail-zahl.fertig { color: #7ddc4a; }
+.rail-fuss { margin: 16px 16px 0; padding-top: 12px; border-top: 1px solid var(--rahmen-linie); color: var(--rahmen-gedaempft); font-size: 12px; line-height: 1.45; }
+main { min-width: 0; padding-block: 28px 72px; padding-left: 28px; padding-right: max(28px, env(safe-area-inset-right, 0px)); }
+.ansicht { max-width: 1080px; display: flex; flex-direction: column; gap: 20px; }
+.ansicht:focus { outline: none; }
+
+/* Seitenkopf */
+.seitenkopf { display: flex; flex-direction: column; gap: 8px; }
+h1 { font: 600 32px/1.15 var(--f-display); text-wrap: balance; letter-spacing: .005em; }
+h2 { font: 600 21px/1.2 var(--f-display); text-wrap: balance; }
+h3 { font: 600 15px/1.35 var(--f-text); }
+h4 { font: 600 11px/1.3 var(--f-text); letter-spacing: .08em; text-transform: uppercase; color: var(--schwach); }
+.lede { font-size: 16px; color: var(--text2); max-width: 68ch; }
+.prosa { max-width: 70ch; color: var(--text2); }
+.prosa + .prosa { margin-top: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--gedaempft); }
+.meta .zahl { color: var(--text); font-size: 13px; }
+.balken { height: 4px; background: var(--flaeche3); min-width: 80px; flex: 0 0 auto; }
+.balken i { display: block; height: 100%; width: 0; background: var(--bedien); transition: width .2s; }
+.balken.fertig i { background: var(--normal); }
+@media (prefers-reduced-motion: reduce) { .balken i { transition: none; } }
+
+/* Paneel */
+.paneel { background: var(--flaeche); border: 1px solid var(--linie); }
+.paneel > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--linie); background: var(--flaeche2); }
+.paneel > header .neben { font-size: 12px; color: var(--gedaempft); }
+.paneel-inhalt { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.paneel-inhalt > ul.punkte, ul.punkte { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; list-style: square; color: var(--text2); max-width: 78ch; }
+ul.punkte li::marker { color: var(--steuer); }
+ol.folge { display: flex; flex-direction: column; gap: 6px; padding-left: 26px; list-style: decimal; color: var(--text2); max-width: 78ch; }
+ol.folge li::marker { font: 500 13px var(--f-zahl); color: var(--gedaempft); }
+.raster2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+
+/* Umfang, nach Art der Stärkemeldung */
+.staerke { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 6px; }
+.staerke div { display: flex; flex-direction: column; gap: 2px; }
+.staerke b { font: 500 32px/1 var(--f-zahl); font-variant-numeric: tabular-nums; }
+.staerke span { font: 600 11px/1.2 var(--f-text); letter-spacing: .08em; text-transform: uppercase; color: var(--schwach); }
+.staerke i { font: 400 32px/1 var(--f-zahl); color: var(--steuer); font-style: normal; padding-bottom: 15px; }
+
+/* Etappenliste auf der Startseite */
+.etappenliste { display: flex; flex-direction: column; }
+.etappenliste a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 12px 16px; border-top: 1px solid var(--linie); text-decoration: none; color: var(--text); }
+.etappenliste li:first-child a { border-top: 0; }
+.etappenliste a:hover { background: var(--bedien-flaeche); }
+.etappenliste .nr { font: 500 14px var(--f-zahl); color: var(--gedaempft); }
+.etappenliste .titel { font-weight: 600; }
+.etappenliste .ziel { grid-column: 2; color: var(--gedaempft); font-size: 14px; max-width: 72ch; }
+.etappenliste .stand { font: 400 12px var(--f-zahl); color: var(--gedaempft); white-space: nowrap; text-align: right; }
+
+/* Bild im Kopf: Schachtelung */
+.schachtel { border: 1px solid var(--linie-stark); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--flaeche); }
+.schachtel > .auge { color: var(--gedaempft); }
+.schachtel .schachtel { background: var(--flaeche2); }
+.schachtel .schachtel .schachtel { background: var(--flaeche); border-color: var(--bedien); }
+.schachtel p { font-size: 13px; color: var(--text2); max-width: 64ch; }
+.kategorien { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--linie); border: 1px solid var(--linie); }
+.kategorien div { background: var(--flaeche); padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kategorien b { font-weight: 600; }
+.kategorien span { color: var(--gedaempft); font-size: 12px; }
+.seiten { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.seiten > div { border: 1px dashed var(--linie-stark); padding: 10px 12px; font-size: 13px; color: var(--text2); display: flex; flex-direction: column; gap: 4px; }
+
+/* Steuerelemente */
+button.knopf, .knopf { font: 500 13px/1 var(--f-text); color: var(--text); background: var(--flaeche); border: 1px solid var(--steuer); min-height: 36px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.knopf:hover { border-color: var(--bedien); color: var(--bedien-text); }
+.knopf[aria-pressed="true"] { background: var(--auswahl); border-color: var(--bedien); box-shadow: inset 0 -2px 0 var(--bedien); }
+.knopf.primaer { background: var(--bedien); color: var(--auf-bedien); border-color: var(--bedien); }
+.knopf.primaer:hover { background: var(--bedien-hover); color: var(--auf-bedien); }
+.segment { display: inline-flex; flex-wrap: wrap; gap: 0; }
+.segment .knopf + .knopf { margin-left: -1px; }
+input[type="search"], textarea { font: 400 14px/1.45 var(--f-text); color: var(--text); background: var(--flaeche); border: 1px solid var(--steuer); padding: 8px 10px; border-radius: 0; width: 100%; }
+textarea { min-height: 72px; resize: vertical; }
+input[type="checkbox"] { accent-color: var(--bedien); width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
+.haken { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; min-height: 32px; }
+.haken input { margin-top: 2px; }
+.haken span { min-width: 0; }
+.haken.fund { font-size: 14px; color: var(--text2); max-width: 86ch; }
+.werkzeug { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* Marken */
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.3; padding: 3px 8px; border: 1px solid var(--linie-stark); color: var(--text2); background: var(--flaeche); text-decoration: none; }
+a.chip:hover { border-color: var(--bedien); color: var(--bedien-text); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.marke { display: inline-block; font: 600 11px/1.4 var(--f-text); letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--linie-stark); color: var(--gedaempft); white-space: nowrap; }
+.marke.kern { border-color: var(--bedien); color: var(--bedien-text); background: var(--bedien-flaeche); }
+.marke.muss { border-color: var(--bedien); color: var(--bedien-text); background: var(--bedien-flaeche); }
+.marke.hoch { border-color: var(--alarm); color: var(--alarm-text); background: var(--alarm-flaeche); }
+.marke.mittel { border-color: var(--achtung); color: var(--achtung-text); background: var(--achtung-flaeche); }
+.marke.ok { border-color: var(--normal); color: var(--normal-text); background: var(--normal-flaeche); }
+.lage { display: inline-flex; align-items: center; font: 600 11px/1.4 var(--f-text); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.lage.uebungsmarke { color: var(--uebung-text); border: 1px solid var(--uebung-kante); background: repeating-linear-gradient(135deg, var(--uebung) 0 8px, var(--uebung-schraffur) 8px 16px); }
+.lage.uebungsmarke b { padding: 1px 6px; font-weight: 600; }
+.lage.uebungsmarke span { background: var(--uebung); padding: 1px 7px; border-left: 1px solid var(--uebung-kante); }
+.lage.frei { border: 1px solid var(--linie-stark); color: var(--gedaempft); padding: 1px 6px; }
+
+/* Kapitel */
+.kapitel-liste { display: flex; flex-direction: column; gap: 10px; }
+.kap { background: var(--flaeche); border: 1px solid var(--linie); }
+.kap[open] { border-color: var(--linie-stark); }
+.kap > summary { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 12px 16px; cursor: pointer; list-style: none; }
+.kap > summary::-webkit-details-marker { display: none; }
+.kap > summary:hover { background: var(--bedien-flaeche); }
+.kap[open] > summary { border-bottom: 1px solid var(--linie); background: var(--flaeche2); }
+.kap-nr { font: 500 13px var(--f-zahl); color: var(--gedaempft); }
+.kap-titel { font: 600 16px/1.3 var(--f-text); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kap-kern { grid-column: 2; color: var(--gedaempft); font-size: 14px; max-width: 76ch; }
+.kap-meta { display: flex; gap: 12px; font: 400 12px var(--f-zahl); color: var(--gedaempft); white-space: nowrap; }
+.kap-meta .fertig { color: var(--normal-text); }
+.kap.spaeter { opacity: .78; }
+.kap-inhalt { padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+.kap-spalten { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; }
+.kap-haupt, .kap-neben { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.block { display: flex; flex-direction: column; gap: 8px; }
+.block > p { color: var(--text2); font-size: 14px; }
+.lesen { font-size: 13px; color: var(--gedaempft); }
+.uebung { border: 1px solid var(--linie); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.uebung .haken { padding: 0; }
+.uebung-titel { font-weight: 600; }
+.uebung-kopf { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; }
+.schritte { padding-left: 30px; list-style: decimal; display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text2); }
+.schritte li::marker { font: 500 12px var(--f-zahl); color: var(--gedaempft); }
+.beobachten { font-size: 14px; color: var(--text2); padding: 6px 10px; background: var(--flaeche2); margin-left: 28px; }
+.beobachten .auge { margin-right: 6px; }
+.frage { border-top: 1px solid var(--linie); }
+.frage:first-of-type { border-top: 0; }
+.frage > summary { padding: 8px 0; cursor: pointer; font-size: 14px; font-weight: 500; }
+.frage > p { padding: 0 0 10px 16px; font-size: 14px; color: var(--text2); }
+.bild { border: 1px solid var(--linie); background: var(--flaeche2); padding: 0; cursor: zoom-in; display: block; width: 100%; }
+.bild img { display: block; width: 100%; height: auto; }
+.schulung { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 14px; }
+.schulung dt { font: 600 11px/1.9 var(--f-text); letter-spacing: .06em; text-transform: uppercase; color: var(--schwach); }
+.schulung dd { color: var(--text2); }
+.notiz { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--linie); padding-top: 14px; }
+.notiz-fuss { font-size: 12px; color: var(--gedaempft); min-height: 18px; }
+.eintrag { border-top: 1px solid var(--linie); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.eintrag:first-child { border-top: 0; }
+.eintrag-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.eintrag-kopf .zahl { font-size: 13px; color: var(--gedaempft); }
+.eintrag p { color: var(--text2); font-size: 14px; max-width: 80ch; }
+details.eintrag > summary { cursor: pointer; list-style: none; }
+details.eintrag > summary::-webkit-details-marker { display: none; }
+details.eintrag[open] > summary { margin-bottom: 4px; }
+.leise { color: var(--gedaempft); font-size: 13px; }
+.hinweis { border: 1px solid var(--achtung); background: var(--achtung-flaeche); color: var(--achtung-text); padding: 10px 14px; font-size: 14px; }
+.hinweis.bedien { border-color: var(--bedien); background: var(--bedien-flaeche); color: var(--text); }
+
+/* Tabellen */
+.tabelle-rahmen { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 560px; }
+th { text-align: left; font: 600 11px/1.3 var(--f-text); letter-spacing: .08em; text-transform: uppercase; color: var(--schwach); padding: 8px 12px; background: var(--flaeche2); border-bottom: 1px solid var(--linie); white-space: nowrap; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--linie); vertical-align: top; color: var(--text2); }
+td:first-child { color: var(--text); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+
+/* Befehl */
+.befehl { position: relative; background: var(--rahmen); color: var(--rahmen-text); border: 1px solid var(--rahmen-linie); }
+.befehl pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 400 13px/1.6 var(--f-zahl); }
+.befehl button { position: absolute; top: 8px; right: 8px; font: 500 12px/1 var(--f-text); color: var(--rahmen-text); background: var(--rahmen-feld); border: 1px solid var(--rahmen-linie); padding: 7px 10px; cursor: pointer; }
+.befehl button:hover { border-color: var(--rahmen-gedaempft); }
+
+/* Systembild */
+figure.bildfigur { display: flex; flex-direction: column; gap: 8px; }
+.svg-rahmen { overflow-x: auto; border: 1px solid var(--linie); background: var(--flaeche); }
+.svg-rahmen svg { display: block; width: 100%; min-width: 860px; height: auto; color: var(--text); }
+figcaption { font-size: 13px; color: var(--gedaempft); max-width: 80ch; }
+
+dialog#bildgross { border: 1px solid var(--linie-stark); padding: 0; background: var(--flaeche); color: var(--text); max-width: min(96vw, 1500px); max-height: 94vh; }
+dialog#bildgross::backdrop { background: rgba(8, 9, 11, .78); }
+dialog#bildgross img { display: block; max-width: 100%; max-height: 82vh; height: auto; }
+dialog#bildgross form { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--linie); font-size: 13px; color: var(--gedaempft); }
+
+@media (max-width: 900px) {
+  .huelle { grid-template-columns: minmax(0, 1fr); }
+  #menue-knopf { display: inline-flex; align-items: center; }
+  .rail { position: fixed; inset: calc(env(safe-area-inset-top, 0px) + var(--kopf-h) + 1px) 0 0 0; max-height: none; z-index: 15; border-right: 0; padding-right: max(0px, env(safe-area-inset-right, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .rail:not(.offen) { display: none; }
+  main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 56px; }
+  .kopf-titel, .kopf-stand .balken, .kopf-stand .auge { display: none; }
+  .kap-spalten { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 27px; }
+  .kap > summary { grid-template-columns: 38px minmax(0, 1fr); }
+  .kap-meta { grid-column: 2; }
+  .etappenliste a { grid-template-columns: 30px minmax(0, 1fr); }
+  .etappenliste .stand { grid-column: 2; text-align: left; }
+  .beobachten { margin-left: 0; }
+  .staerke b, .staerke i { font-size: 24px; }
+  .staerke i { padding-bottom: 14px; }
+}
+</style>
+
+<a class="sprung" href="#inhalt">Zum Inhalt</a>
+<header class="kopf">
+  <div class="kopf-innen">
+    <a class="wortmarke" href="#start">lifeline-hub</a>
+    <span class="kopf-titel">Einarbeitung</span>
+    <span class="kopf-fuell"></span>
+    <div class="kopf-stand" title="Erledigte Punkte über alle Etappen">
+      <span class="auge">Stand</span>
+      <span class="zahl" data-zaehler="gesamt">—</span>
+      <div class="balken" data-balken="gesamt"><i></i></div>
+    </div>
+    <button type="button" id="kern-knopf" aria-pressed="false" title="Nur die Kapitel und Abläufe zeigen, die das Kernversprechen tragen">Nur Kernpfad</button>
+    <button type="button" id="menue-knopf" aria-expanded="false" aria-controls="rail">Etappen</button>
+  </div>
+</header>
+
+<div class="huelle">
+  <nav class="rail" id="rail" aria-label="Etappen und Werkzeuge">
+    <span class="auge">Einarbeitung</span>
+    <a href="#start" data-ziel="start"><span class="rail-nr">00</span><span>Start</span><span></span></a>
+    <div id="rail-etappen">
+      <a href="#etappe-1" data-ziel="etappe-1"><span class="rail-nr">01</span><span>Ankommen</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-2" data-ziel="etappe-2"><span class="rail-nr">02</span><span>Führen</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-3" data-ziel="etappe-3"><span class="rail-nr">03</span><span>Kräfte und Mittel I</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-4" data-ziel="etappe-4"><span class="rail-nr">04</span><span>Kräfte und Mittel II</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-5" data-ziel="etappe-5"><span class="rail-nr">05</span><span>Betroffene und Schäden</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-6" data-ziel="etappe-6"><span class="rail-nr">06</span><span>Lage</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-7" data-ziel="etappe-7"><span class="rail-nr">07</span><span>Kommunikation</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-8" data-ziel="etappe-8"><span class="rail-nr">08</span><span>Im Feld</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-9" data-ziel="etappe-9"><span class="rail-nr">09</span><span>Lebenslauf und Verwaltung</span><span class="rail-zahl">—</span></a>
+      <a href="#etappe-10" data-ziel="etappe-10"><span class="rail-nr">10</span><span>Über die Instanz hinaus</span><span class="rail-zahl">—</span></a>
+      <a href="#architektur" data-ziel="architektur"><span class="rail-nr">11</span><span>Unter der Haube</span><span class="rail-zahl">—</span></a>
+      <a href="#betrieb" data-ziel="betrieb"><span class="rail-nr">12</span><span>Betrieb und Beta</span><span class="rail-zahl">—</span></a>
+    </div>
+    <span class="auge">Werkzeuge</span>
+    <a href="#schulen" data-ziel="schulen"><span class="rail-nr">S</span><span>Schulen</span><span></span></a>
+    <a href="#landkarte" data-ziel="landkarte"><span class="rail-nr">L</span><span>Funktionslandkarte</span><span></span></a>
+    <a href="#entscheidungen" data-ziel="entscheidungen"><span class="rail-nr">E</span><span>Entscheidungen</span><span></span></a>
+    <a href="#funde" data-ziel="funde"><span class="rail-nr">A</span><span>Auffälligkeiten</span><span class="rail-zahl" data-zaehler="funde"></span></a>
+    <a href="#glossar" data-ziel="glossar"><span class="rail-nr">G</span><span>Glossar</span><span></span></a>
+    <a href="#notizen" data-ziel="notizen"><span class="rail-nr">N</span><span>Notizen</span><span class="rail-zahl" data-zaehler="notizen"></span></a>
+    <p class="rail-fuss" id="speicher-stand">Fortschritt wird geladen …</p>
+  </nav>
+
+  <main id="inhalt">
+    <section class="ansicht" id="ansicht-start" tabindex="-1">
+      <div class="seitenkopf">
+        <span class="auge">Einarbeitung für den Besitzer · Stand <span class="zahl" data-wert="version">—</span> · <span class="zahl" data-wert="datum">—</span></span>
+        <h1>Lifeline Hub von innen kennen</h1>
+        <p class="lede">Die Anwendung ist fast vollständig von Agenten gebaut worden. Dieser Leitfaden führt dich in <span data-wert="etappen-wort">zwölf</span> Etappen einmal durch alles, was sie kann: erst bedienen, dann verstehen, dann erklären können. Er stützt sich auf die Anwender- und die Architekturdokumentation im Repo, die beide am Code belegt sind.</p>
+      </div>
+
+      <div class="paneel">
+        <header><h3>Umfang</h3><span class="neben">Etappen / Kapitel / Übungen // Stunden</span></header>
+        <div class="paneel-inhalt">
+          <div class="staerke" aria-label="Umfang des Leitfadens">
+            <div><b data-wert="etappen">12</b><span>Etappen</span></div><i>/</i>
+            <div><b data-wert="kapitel">67</b><span>Kapitel</span></div><i>/</i>
+            <div><b data-wert="uebungen">—</b><span>Übungen</span></div><i>//</i>
+            <div><b data-wert="stunden">—</b><span>Stunden</span></div>
+          </div>
+          <p class="prosa">Im Kernpfad sind es <span class="zahl" data-wert="kern-kapitel">—</span> Kapitel und rund <span class="zahl" data-wert="kern-stunden">—</span> Stunden. Der Knopf „Nur Kernpfad“ oben blendet den Rest aus, ohne ihn zu verstecken: Er steht dann unter jeder Etappe als „Nicht im Kernpfad“.</p>
+        </div>
+      </div>
+
+      <div class="raster2">
+        <div class="paneel">
+          <header><h3>So arbeitest du eine Etappe durch</h3></header>
+          <div class="paneel-inhalt">
+            <ol class="folge">
+              <li><b>Roten Faden lesen.</b> Er sagt in wenigen Sätzen, was der Bereich leistet und wie seine Kapitel zusammenhängen.</li>
+              <li><b>Kapitel lesen, dann üben.</b> In der App öffnet „?“ oder F1 die Hilfe zur Seite, auf der du stehst. Danach die Übungen an der Übungslage machen und abhaken.</li>
+              <li><b>Fragen ohne Nachsehen beantworten.</b> Was du nicht in zwei Sätzen erklären kannst, sitzt noch nicht.</li>
+              <li><b>Notieren, was dich stört oder überrascht.</b> Jedes Kapitel hat ein Notizfeld. Die Notizen bleiben an dieser Seite gespeichert, und Claude kann sie später auslesen und Aufgaben für Zunder daraus machen.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="paneel">
+          <header><h3>Wenn du nur eine Stunde hast</h3></header>
+          <div class="paneel-inhalt">
+            <p class="prosa">Folge einmal einer Information durch das System, an der Übungslage Starkregen:</p>
+            <ol class="folge">
+              <li><a href="#kapitel-ueberblick">Überblick</a>: lesen, was brennt und was offen ist.</li>
+              <li><a href="#kapitel-meldungen">Meldungen</a>: eine Meldung erfassen und ihren Weg verfolgen.</li>
+              <li><a href="#kapitel-auftraege-befehle">Aufträge und Befehle</a>: einen Auftrag erteilen.</li>
+              <li><a href="#kapitel-meldebild">Kräfteübersicht</a>: sehen, wer verfügbar ist.</li>
+              <li><a href="#kapitel-einsatztagebuch">Einsatztagebuch</a>: einen Eintrag schreiben und einmal berichtigen.</li>
+              <li><a href="#kapitel-lagebild">Lagebild</a>: nachsehen, was davon dort ankommt.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="paneel">
+        <header><h3>Übungsinstanz starten</h3><span class="neben">einmalig, etwa 10 Minuten</span></header>
+        <div class="paneel-inhalt">
+          <p class="prosa">Geübt wird an einer eigenen Instanz mit eingeschalteten Demo-Daten, getrennt von allem Echten. Der Server ist ein einzelner Container mit eingebetteter Oberfläche und Datenbank.</p>
+          <div class="befehl">
+            <pre id="befehl-start">docker run -d --name llh-uebung -p 8080:8080 -v llh-uebung:/data \
+  -e LIFELINE_LIZENZ_AKZEPTIERT=true \
+  -e LIFELINE_DEMO_DATEN=true \
+  ghcr.io/rubenvitt/lifeline-hub:1.0.0-alpha.204</pre>
+            <button type="button" data-kopiere="befehl-start">Kopieren</button>
+          </div>
+          <ol class="folge">
+            <li>Das erzeugte Passwort des Kontos <code>admin</code> steht im Log des ersten Starts: <code>docker logs llh-uebung</code>, dort nach „Initiales Admin-Passwort“ suchen.</li>
+            <li><code>http://localhost:8080</code> öffnen, anmelden, ein eigenes Passwort festlegen.</li>
+            <li>Oben „Verwaltung“ öffnen, „Demo-Daten“ wählen und beide Lagen importieren. Jede lässt sich dort jederzeit mit „Neu importieren“ auf den Anfangsstand zurücksetzen.</li>
+            <li>Für Etappe 8 ein zweites, privates Browserfenster bereithalten: Es spielt das gekoppelte Gerät. Ohne HTTPS nicht mehr als fünf Fenster derselben Instanz zugleich offen halten, sonst hängen weitere Anfragen.</li>
+            <li>Greift ein zweites Gerät über das Netz zu, braucht der Server HTTPS mit einem Zertifikat, dem das Gerät vertraut. Über Klartext-HTTP fehlen dort Service Worker, PWA, Passkeys und Einwurf. Wie das geht, steht in <a href="#betrieb">Etappe 12</a> unter „TLS“.</li>
+          </ol>
+          <div class="chips">
+            <span class="lage uebungsmarke"><b>Übung</b><span>Starkregen Musterstadt</span></span>
+            <span class="lage uebungsmarke"><b>Übung</b><span>Sanitätsdienst Stadtfest</span></span>
+          </div>
+          <p class="leise">Starkregen ist die große Lage mit Abschnitten, Kräften, Betroffenen, Meldungen, Aufträgen und Einsatztagebuch. Das Stadtfest ist ein Sanitätsdienst mit Unfallhilfsstelle und rund zwanzig Patientenkontakten. Jede Übung in diesem Leitfaden nennt ihre Lage.</p>
+        </div>
+      </div>
+
+      <div class="paneel">
+        <header><h3>Das Bild im Kopf</h3><span class="neben">So gliedert die App die Welt</span></header>
+        <div class="paneel-inhalt">
+          <div class="schachtel">
+            <span class="auge">Instanz · ein Serverprozess mit Oberfläche und Datenbank</span>
+            <div class="schachtel">
+              <span class="auge">Organisation · der Mandant</span>
+              <p>Ihr gehören Benutzer, Stammdaten (Fahrzeuge, Personal, Material, Vorlagen) und alle Einsätze.</p>
+              <div class="schachtel">
+                <span class="auge">Einsatz</span>
+                <p>Ein Einsatz hat Mitglieder mit je einer Rolle und zeigt die Module, die für ihn freigegeben sind. Die Rail der App ordnet sie in sechs Kategorien:</p>
+                <div class="kategorien">
+                  <div><b>Führung</b><span>Etappe 2</span></div>
+                  <div><b>Kräfte &amp; Mittel</b><span>Etappen 3 und 4</span></div>
+                  <div><b>Betroffene &amp; Schäden</b><span>Etappe 5</span></div>
+                  <div><b>Lage</b><span>Etappe 6</span></div>
+                  <div><b>Kommunikation</b><span>Etappe 7</span></div>
+                  <div><b>Einstellungen</b><span>Etappe 9</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="seiten">
+            <div><span class="auge">Menschen mit Konto</span>Einsatzleitung, Führungspersonal, Mitarbeit oder Beobachter, je Einsatz vergeben. Führungskräfte der Organisation und System-Admins lesen auch ohne Rolle mit.</div>
+            <div><span class="auge">Gekoppelte Geräte ohne Konto</span>Ein Tablet, Laptop oder Lagemonitor arbeitet für genau eine Stelle eines Einsatzes, etwa eine Unfallhilfsstelle.</div>
+            <div><span class="auge">Über die Instanz hinaus</span>Eine zweite Instanz, Fremdsysteme mit Maschinenzugang, Absender über den Einwurf und amtliche Datenquellen für die Karte.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="paneel">
+        <header><h3>Fünf Versprechen und wo du sie erlebst</h3></header>
+        <div class="tabelle-rahmen">
+          <table>
+            <thead><tr><th>Versprechen</th><th>Was es heißt</th><th>Erleben in</th></tr></thead>
+            <tbody>
+              <tr><td>Arbeitet weiter ohne Netz</td><td>Die Lage bleibt mit dem letzten Stand lesbar, neue Einträge werden vorgemerkt und gehen später von selbst hinaus.</td><td><a href="#etappe-8">Etappe 8</a></td></tr>
+              <tr><td>Folgt der Führungslogik</td><td>Das Einsatztagebuch lässt sich nicht ändern, nur berichtigen. Stärken stehen als F/UF/M//Ges. Fehlt ein Wert, steht „—“, nie 0.</td><td><a href="#etappe-2">Etappe 2</a>, <a href="#etappe-3">Etappe 3</a></td></tr>
+              <tr><td>Bedienbar unter Stress</td><td>Drei Dichtestufen bis zum Handschuhbetrieb, Nachtbetrieb als Vorgabe, Farbe nur als Signal.</td><td><a href="#etappe-1">Etappe 1</a></td></tr>
+              <tr><td>Datenschutz eingebaut</td><td>Rechte hängen an der Rolle im Einsatz. Nach der Aufbewahrungsfrist schwärzt der Server Personendaten, das Einsatztagebuch bleibt im Wortlaut.</td><td><a href="#etappe-9">Etappe 9</a></td></tr>
+              <tr><td>Einfach zu betreiben</td><td>Ein Container oder eine einzelne ausführbare Datei. Daneben laufen weder Datenbank noch Webserver.</td><td><a href="#betrieb">Etappe 12</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="paneel">
+        <header><h3>Die <span data-wert="etappen-wort">zwölf</span> Etappen</h3><span class="neben">Reihenfolge wie die Rail der App, danach Feld, Verwaltung, Vernetzung und Technik</span></header>
+        <ol class="etappenliste" id="start-etappen">
+          <li><a href="#etappe-1"><span class="nr">01</span><span class="titel">Ankommen</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-2"><span class="nr">02</span><span class="titel">Führen</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-3"><span class="nr">03</span><span class="titel">Kräfte und Mittel I</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-4"><span class="nr">04</span><span class="titel">Kräfte und Mittel II</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-5"><span class="nr">05</span><span class="titel">Betroffene und Schäden</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-6"><span class="nr">06</span><span class="titel">Lage</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-7"><span class="nr">07</span><span class="titel">Kommunikation</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-8"><span class="nr">08</span><span class="titel">Im Feld</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-9"><span class="nr">09</span><span class="titel">Einsatz-Lebenslauf und Verwaltung</span><span class="stand">—</span></a></li>
+          <li><a href="#etappe-10"><span class="nr">10</span><span class="titel">Über die Instanz hinaus</span><span class="stand">—</span></a></li>
+          <li><a href="#architektur"><span class="nr">11</span><span class="titel">Unter der Haube</span><span class="stand">—</span></a></li>
+          <li><a href="#betrieb"><span class="nr">12</span><span class="titel">Betrieb und Beta</span><span class="stand">—</span></a></li>
+        </ol>
+      </div>
+
+      <p class="leise">Quelle aller Inhalte: <code>docs/anwender/</code>, <code>docs/architektur/</code> und <code>docs/betrieb/</code> zum Stand <span class="zahl" data-wert="commit">—</span>. Wo diese Seite und die Dokumentation einander widersprechen, gilt die Dokumentation; dieselben Kapitel stehen in der App unter „Hilfe“ und auf <a href="https://lifeline-hub.de/doku/" target="_blank" rel="noopener">lifeline-hub.de/doku</a>.</p>
+    </section>
+
+    <section class="ansicht" id="ansicht" tabindex="-1" hidden></section>
+  </main>
+</div>
+
+<dialog id="bildgross" aria-label="Bild in voller Größe">
+  <img alt="" id="bildgross-img">
+  <form method="dialog"><span id="bildgross-text"></span><button class="knopf" type="submit">Schließen</button></form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Beschriftungen der Oberfläche stehen in „…“ und werden hervorgehoben, Kennungen in `…` als Code.
+const fmt = (s) => esc(s)
+  .replace(/„([^“”„]{1,90})[“”]/g, '„<span class="ui">$1</span>“')
+  .replace(/`([^`]{1,140})`/g, '<code>$1</code>');
+const DOKU = 'https://lifeline-hub.de/doku/';
+const ARCH = 'https://lifeline-hub.de/architektur/';
+const GH = 'https://github.com/rubenvitt/lifeline-hub/blob/alpha/';
+const aussen = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+const GRUPPEN = { alle: 'Alle', fuehrung: 'Führung', administration: 'Administration', geraete: 'Gekoppelte Geräte' };
+const PRIO = { muss: 'Muss', sollte: 'Sollte', kann: 'Kann' };
+const nrId = (nr) => String(nr).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+let D = null;
+const S = { haken: Object.create(null), notizen: Object.create(null), kern: false, db: null, speicher: 'laedt', filter: { ablauf: 'alle', gruppe: 'alle', paket: 0, suche: '', glossar: '' } };
+
+/* ---------- Speicher: Konto (db) wenn möglich, sonst dieser Browser ---------- */
+const LS = { h: 'llh-einarbeitung-haken', n: 'llh-einarbeitung-notizen', k: 'llh-einarbeitung-kern' };
+const lsLesen = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const lsSchreiben = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ohne Speicher weiter */ } };
+
+function speicherText() {
+  const el = $('#speicher-stand');
+  if (!el) return;
+  if (S.speicher === 'konto') el.textContent = 'Fortschritt und Notizen sind an dieser Seite gespeichert und auf jedem deiner Geräte gleich.';
+  else if (S.speicher === 'lokal') el.textContent = 'Fortschritt und Notizen liegen nur in diesem Browser.';
+  else if (S.speicher === 'fehler') el.textContent = 'Speichern ist gerade gescheitert. Die letzte Änderung liegt nur in diesem Browser.';
+  else el.textContent = 'Fortschritt wird geladen …';
+}
+
+async function speicherStarten() {
+  Object.assign(S.haken, lsLesen(LS.h) || {});
+  Object.assign(S.notizen, lsLesen(LS.n) || {});
+  S.kern = lsLesen(LS.k) === true;
+  let db = null;
+  try { db = window.claude && typeof window.claude.use === 'function' ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { S.speicher = 'lokal'; speicherText(); return; }
+  S.db = db;
+  const ref = db.doc('fortschritt/haken');
+  ref.onSnapshot((snap) => {
+    if (snap.exists) {
+      const erledigt = (snap.data() || {}).erledigt || {};
+      for (const k of Object.keys(S.haken)) delete S.haken[k];
+      Object.assign(S.haken, erledigt);
+      lsSchreiben(LS.h, S.haken);
+    } else if (!snap.metadata.fromCache && Object.keys(S.haken).length) {
+      ref.set({ erledigt: Object.assign({}, S.haken) }).catch(() => {});
+    }
+    if (S.speicher !== 'fehler') S.speicher = 'konto';
+    speicherText(); hakenZeigen();
+  }, () => { S.db = null; S.speicher = 'lokal'; speicherText(); });
+  let ersterStand = true;
+  db.collection('notizen').onSnapshot((q) => {
+    const da = new Set();
+    for (const d of q.docs) {
+      const v = d.data();
+      if (!v) continue;
+      da.add(d.id);
+      S.notizen[d.id] = { text: String(v.text || ''), zeit: String(v.zeit || ''), ort: String(v.ort || '') };
+    }
+    if (!q.metadata.fromCache) {
+      for (const k of Object.keys(S.notizen)) {
+        if (da.has(k)) continue;
+        if (ersterStand) db.collection('notizen').doc(k).set(S.notizen[k]).catch(() => {});
+        else delete S.notizen[k];
+      }
+      ersterStand = false;
+    }
+    lsSchreiben(LS.n, S.notizen);
+    notizenZeigen();
+  }, () => {});
+}
+
+function hakenSetzen(id, an) {
+  const wert = an ? new Date().toISOString() : false;
+  S.haken[id] = wert;
+  lsSchreiben(LS.h, S.haken);
+  if (S.db) {
+    const ref = S.db.doc('fortschritt/haken');
+    ref.update({ erledigt: { [id]: wert } })
+      .catch((e) => { if (e && e.code === 'invalid_argument') return ref.set({ erledigt: Object.assign({}, S.haken) }); throw e; })
+      .then(() => { if (S.speicher === 'fehler') { S.speicher = 'konto'; speicherText(); } })
+      .catch(() => { S.speicher = 'fehler'; speicherText(); });
+  }
+  zaehlerZeigen();
+}
+
+const notizTimer = Object.create(null);
+function notizSpeichern(key, text, ort) {
+  const leer = text.trim() === '';
+  if (leer) delete S.notizen[key];
+  else S.notizen[key] = { text, zeit: new Date().toISOString(), ort };
+  lsSchreiben(LS.n, S.notizen);
+  if (S.db) {
+    const ref = S.db.collection('notizen').doc(key);
+    (leer ? ref.delete() : ref.set(S.notizen[key]))
+      .then(() => { if (S.speicher === 'fehler') { S.speicher = 'konto'; speicherText(); } })
+      .catch(() => { S.speicher = 'fehler'; speicherText(); });
+  }
+  const fuss = $(`[data-notiz-fuss="${CSS.escape(key)}"]`);
+  if (fuss) fuss.textContent = leer ? '' : 'Gespeichert ' + uhrzeit(S.notizen[key].zeit);
+  zaehlerZeigen();
+}
+const uhrzeit = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+
+/* ---------- Zählung ---------- */
+function kapitelIds(slug) {
+  const k = D.kapitel[slug];
+  const ids = ['g-' + slug];
+  (k.uebungen || []).forEach((_, i) => ids.push('u-' + slug + '-' + i));
+  if ((k.fragen || []).length) ids.push('f-' + slug);
+  return ids;
+}
+function technikIds(nr) {
+  const A = D.arch, ids = [];
+  if (nr === 11) {
+    (A.ablaeufe || []).forEach((a) => { if (a.prioritaet === 'muss' || (!S.kern && a.prioritaet === 'sollte')) ids.push('a-' + nrId(a.nr)); });
+    (A.konzepte || []).forEach((c) => { if (c.prioritaet === 'muss') ids.push('c-' + nrId(c.nr)); });
+  } else {
+    (A.erstbetrieb || []).forEach((_, i) => ids.push('b-' + i));
+    (A.betrieb || []).forEach((d) => { if (d.prioritaet === 'muss') ids.push('d-' + nrId(d.datei)); });
+    ids.push('rel');
+    (A.risiken || []).forEach((r) => { if (r.beta_relevanz === 'hoch' || (!S.kern && r.beta_relevanz === 'mittel')) ids.push('r-' + nrId(r.id)); });
+  }
+  return ids;
+}
+function etappeIds(e) {
+  if (e.slugs) return e.slugs.filter((s) => !S.kern || D.kapitel[s].kernpfad).flatMap(kapitelIds);
+  return technikIds(e.nr);
+}
+const anteil = (ids) => ({ fertig: ids.filter((i) => S.haken[i]).length, alle: ids.length });
+const anteilText = (a) => (a.alle ? a.fertig + '/' + a.alle : '—');
+
+function zaehlerZeigen() {
+  if (!D) return;
+  const je = Object.create(null);
+  let ges = { fertig: 0, alle: 0 };
+  for (const e of D.etappen) { const a = anteil(etappeIds(e)); je['e-' + e.nr] = a; ges.fertig += a.fertig; ges.alle += a.alle; }
+  je.gesamt = ges;
+  $$('[data-zaehler]').forEach((el) => {
+    const key = el.dataset.zaehler;
+    if (key === 'notizen') { const n = Object.keys(S.notizen).length; el.textContent = n ? String(n) : ''; return; }
+    if (key === 'funde') { const alle = D.auffaelligkeiten.length + D.doku_funde.length; const f = D.auffaelligkeiten.concat(D.doku_funde).filter((a) => S.haken[a.id]).length; el.textContent = f + '/' + alle; return; }
+    const a = je[key] || (key.startsWith('k-') ? anteil(kapitelIds(key.slice(2))) : null);
+    if (!a) return;
+    el.textContent = anteilText(a);
+    el.classList.toggle('fertig', a.alle > 0 && a.fertig === a.alle);
+  });
+  $$('[data-balken]').forEach((el) => {
+    const a = je[el.dataset.balken];
+    if (!a) return;
+    el.firstElementChild.style.width = (a.alle ? Math.round((a.fertig / a.alle) * 100) : 0) + '%';
+    el.classList.toggle('fertig', a.alle > 0 && a.fertig === a.alle);
+  });
+}
+function hakenZeigen() {
+  $$('input[data-haken]').forEach((el) => { el.checked = !!S.haken[el.dataset.haken]; });
+  zaehlerZeigen();
+}
+function notizenZeigen() {
+  $$('textarea[data-notiz]').forEach((el) => {
+    if (document.activeElement === el) return;
+    const n = S.notizen[el.dataset.notiz];
+    el.value = n ? n.text : '';
+    const fuss = $(`[data-notiz-fuss="${CSS.escape(el.dataset.notiz)}"]`);
+    if (fuss) fuss.textContent = n && n.zeit ? 'Gespeichert ' + uhrzeit(n.zeit) : '';
+  });
+  if (aktuell === 'notizen') zeigen('notizen', true);
+  zaehlerZeigen();
+}
+
+/* ---------- Bausteine ---------- */
+const haken = (id, text, klasse) => `<label class="haken${klasse ? ' ' + klasse : ''}"><input type="checkbox" id="h-${esc(id)}" data-haken="${esc(id)}"${S.haken[id] ? ' checked' : ''}><span>${text}</span></label>`;
+const chipKapitel = (slug) => { const k = D.kapitel[slug]; return k ? `<a class="chip" href="#kapitel-${esc(slug)}">${esc(k.titel)}</a>` : ''; };
+const lageMarke = (lage) => {
+  if (lage === 'starkregen') return '<span class="lage uebungsmarke"><b>Übung</b><span>Starkregen</span></span>';
+  if (lage === 'stadtfest') return '<span class="lage uebungsmarke"><b>Übung</b><span>Stadtfest</span></span>';
+  if (lage === 'eigene') return '<span class="lage frei">eigener Einsatz</span>';
+  return '<span class="lage frei">ohne Einsatz</span>';
+};
+const paneel = (titel, inhalt, neben) => `<div class="paneel"><header><h3>${titel}</h3>${neben ? `<span class="neben">${neben}</span>` : ''}</header>${inhalt}</div>`;
+const punkte = (liste) => `<ul class="punkte">${(liste || []).map((p) => `<li>${fmt(p)}</li>`).join('')}</ul>`;
+const absatz = (t) => (t ? `<p class="prosa">${fmt(t)}</p>` : '');
+const notizFeld = (key, ort, text) => {
+  const n = S.notizen[key];
+  return `<div class="notiz"><label class="auge" for="n-${esc(key)}">${text || 'Notiz: was dich stört, überrascht oder fehlt'}</label><textarea id="n-${esc(key)}" data-notiz="${esc(key)}" data-ort="${esc(ort)}">${esc(n ? n.text : '')}</textarea><span class="notiz-fuss" data-notiz-fuss="${esc(key)}">${n && n.zeit ? 'Gespeichert ' + esc(uhrzeit(n.zeit)) : ''}</span></div>`;
+};
+const dunkel = () => { const t = document.documentElement.getAttribute('data-theme'); if (t === 'dark') return true; if (t === 'light') return false; return window.matchMedia('(prefers-color-scheme: dark)').matches; };
+const bildPfad = (slug) => 'bilder/' + slug + (dunkel() ? '.dunkel' : '') + '.png';
+function bilderAnpassen() { $$('img[data-bild]').forEach((i) => { const s = bildPfad(i.dataset.bild); if (i.getAttribute('src') !== s) i.setAttribute('src', s); }); }
+
+/* ---------- Kapitelkarte ---------- */
+function kapitelKarte(k, nr, spaeter) {
+  const slug = k.slug;
+  const ein = (D.rueck[slug] || []).filter((s) => !(k.verbindungen || []).some((v) => v.zu === s));
+  const uebungen = (k.uebungen || []).map((u, i) => `
+    <div class="uebung">
+      <div class="uebung-kopf">${haken('u-' + slug + '-' + i, `<span class="uebung-titel">${fmt(u.titel)}</span>`)}${lageMarke(u.lage)}</div>
+      <ol class="schritte">${(u.schritte || []).map((s) => `<li>${fmt(s)}</li>`).join('')}</ol>
+      ${u.beobachten ? `<p class="beobachten"><span class="auge">Achte auf</span>${fmt(u.beobachten)}</p>` : ''}
+    </div>`).join('');
+  const fragen = (k.fragen || []).map((f) => `<details class="frage"><summary>${fmt(f.frage)}</summary><p>${fmt(f.antwort)}</p></details>`).join('');
+  const sch = k.schulung || {};
+  return `
+  <details class="kap${spaeter ? ' spaeter' : ''}" id="kapitel-${esc(slug)}" data-slug="${esc(slug)}">
+    <summary>
+      <span class="kap-nr">${esc(nr)}</span>
+      <span class="kap-titel">${esc(k.titel)}${k.kernpfad ? ' <span class="marke kern">Kern</span>' : ''}</span>
+      <span class="kap-meta"><span data-zaehler="k-${esc(slug)}">—</span><span>${esc(k.minuten)} min</span></span>
+      <span class="kap-kern">${fmt(k.kern)}</span>
+    </summary>
+    <div class="kap-inhalt">
+      <div class="kap-spalten">
+        <div class="kap-haupt">
+          <div class="block">
+            <h4>1 · Lesen</h4>
+            ${haken('g-' + slug, 'Kapitel gelesen')}
+            <p class="lesen">In der App: Hilfe, Kapitel „${esc(k.titel)}“ (<code>/hilfe/${esc(slug)}</code>). ${aussen(DOKU + slug + '/', 'Auf der Website lesen')}. Lesergruppen: ${(k.gruppen || []).map((g) => esc(GRUPPEN[g] || g)).join(', ')}.</p>
+          </div>
+          <div class="block">
+            <h4>2 · Ausprobieren</h4>
+            ${uebungen || '<p class="leise">Für dieses Kapitel gibt es keine Übung.</p>'}
+          </div>
+          ${fragen ? `<div class="block"><h4>3 · Erklären können</h4><div>${fragen}</div>${haken('f-' + slug, 'Alle Fragen ohne Nachsehen beantwortet')}</div>` : ''}
+          ${(D.funde[slug] || []).length ? `<div class="block"><h4>4 · Gegenprüfen</h4><p class="leise">Beim Auswerten des Kapitels aufgefallen. Stimmt das an der App? Alle Funde stehen unter <a href="#funde">Auffälligkeiten</a>.</p>${D.funde[slug].map((a) => haken(a.id, fmt(a.was), 'fund')).join('')}</div>` : ''}
+        </div>
+        <div class="kap-neben">
+          ${k.bild ? `<button type="button" class="bild" data-gross="${esc(slug)}" aria-label="Bild vergrößern: ${esc(k.bild.alt)}"><img loading="lazy" data-bild="${esc(slug)}" src="${esc(bildPfad(slug))}" alt="${esc(k.bild.alt)}"></button>` : ''}
+          <div class="block"><h4>Was die Oberfläche nicht zeigt</h4>${punkte(k.wissen)}</div>
+          ${k.rechte ? `<div class="block"><h4>Rechte</h4><p>${fmt(k.rechte)}</p></div>` : ''}
+          ${(k.verbindungen || []).length || ein.length ? `<div class="block"><h4>Hängt zusammen mit</h4>
+            <ul class="punkte">${(k.verbindungen || []).map((v) => `<li><a href="#kapitel-${esc(v.zu)}">${esc((D.kapitel[v.zu] || {}).titel || v.zu)}</a>: ${fmt(v.wie)}</li>`).join('')}</ul>
+            ${ein.length ? `<p class="leise">Verweist hierher:</p><div class="chips">${ein.map(chipKapitel).join('')}</div>` : ''}</div>` : ''}
+          <div class="block"><h4>So schulst du es</h4>
+            <dl class="schulung">
+              ${sch.zielgruppe ? `<dt>Wem</dt><dd>${fmt(sch.zielgruppe)}</dd>` : ''}
+              ${sch.kernbotschaft ? `<dt>Kern</dt><dd>${fmt(sch.kernbotschaft)}</dd>` : ''}
+              ${sch.stolperstelle ? `<dt>Vorsicht</dt><dd>${fmt(sch.stolperstelle)}</dd>` : ''}
+            </dl>
+          </div>
+        </div>
+      </div>
+      ${notizFeld('k-' + slug, 'kapitel-' + slug)}
+    </div>
+  </details>`;
+}
+
+/* ---------- Ansichten ---------- */
+function kopf(auge, titel, ziel, e) {
+  return `<div class="seitenkopf"><span class="auge">${auge}</span><h1>${esc(titel)}</h1>${ziel ? `<p class="lede">${fmt(ziel)}</p>` : ''}
+    ${e ? `<div class="meta"><span><span class="zahl" data-zaehler="e-${e.nr}">—</span> Punkte erledigt</span><div class="balken" data-balken="e-${e.nr}"><i></i></div>${e.meta || ''}</div>` : ''}</div>`;
+}
+const naechste = (e) => {
+  const i = D.etappen.findIndex((x) => x.nr === e.nr);
+  const v = D.etappen[i - 1], n = D.etappen[i + 1];
+  return `<div class="werkzeug">${v ? `<a class="knopf" href="#${esc(v.ziel)}">Zurück: ${esc(v.titel)}</a>` : ''}${n ? `<a class="knopf primaer" href="#${esc(n.ziel)}">Weiter: ${esc(n.titel)}</a>` : `<a class="knopf primaer" href="#schulen">Weiter: Schulen</a>`}</div>`;
+};
+
+function ansichtEtappe(e) {
+  const alle = e.slugs.map((s) => D.kapitel[s]);
+  const sicht = S.kern ? alle.filter((k) => k.kernpfad) : alle;
+  const rest = S.kern ? alle.filter((k) => !k.kernpfad) : [];
+  const min = sicht.reduce((a, k) => a + (k.minuten || 0), 0);
+  const ueb = sicht.reduce((a, k) => a + (k.uebungen || []).length, 0);
+  e.meta = `<span><span class="zahl">${sicht.length}</span> Kapitel</span><span><span class="zahl">${ueb}</span> Übungen</span><span>etwa <span class="zahl">${Math.round(min / 6) / 10}</span> Stunden</span>`;
+  const nr = (k) => e.nr + '.' + (e.slugs.indexOf(k.slug) + 1);
+  const technik = [];
+  for (const n of (e.ablaeufe || [])) { const a = (D.arch.ablaeufe || []).find((x) => x.nr === n); if (a) technik.push(`<li><a href="#ablauf-${nrId(a.nr)}"><span class="zahl">${esc(a.nr)}</span> ${esc(a.titel)}</a>: ${fmt(a.warum_wichtig)}</li>`); }
+  for (const n of (e.konzepte || [])) { const c = (D.arch.konzepte || []).find((x) => x.nr === n); if (c) technik.push(`<li><a href="#konzept-${nrId(c.nr)}"><span class="zahl">${esc(c.nr)}</span> ${esc(c.titel)}</a></li>`); }
+  return `
+    ${kopf(`Etappe ${String(e.nr).padStart(2, '0')} · ${esc(e.untertitel)}`, e.titel, e.lernziel, e)}
+    ${paneel('Roter Faden', `<div class="paneel-inhalt">${absatz(e.faden)}${e.faden2 ? absatz(e.faden2) : ''}${e.reihenfolge_grund ? `<p class="leise">Reihenfolge: ${fmt(e.reihenfolge_grund)}</p>` : ''}</div>`)}
+    ${sicht.length ? `<div class="kapitel-liste">${sicht.map((k) => kapitelKarte(k, nr(k), false)).join('')}</div>` : '<div class="hinweis bedien">Aus dieser Etappe gehört kein Kapitel zum Kernpfad. Du kannst sie im ersten Durchgang überspringen.</div>'}
+    ${rest.length ? `<h2>Nicht im Kernpfad</h2><div class="kapitel-liste">${rest.map((k) => kapitelKarte(k, nr(k), true)).join('')}</div>` : ''}
+    ${technik.length ? paneel('Dazu unter der Haube', `<div class="paneel-inhalt"><ul class="punkte">${technik.join('')}</ul></div>`, 'Abläufe und Konzepte aus Etappe 11, die du hier erlebst') : ''}
+    ${paneel('Notiz zur Etappe', `<div class="paneel-inhalt">${notizFeld('e-' + e.nr, e.ziel, 'Was du nach dieser Etappe noch nicht erklären kannst oder ändern willst').replace('class="notiz"', 'class="notiz" style="border-top:0;padding-top:0"')}</div>`)}
+    ${naechste(e)}`;
+}
+
+function systembild() {
+  const links = [['Browser und PWA', 'REST + SSE'], ['Desktop-Hülle', 'Webview'], ['iOS- und Android-Hülle', 'Webview'], ['Gekoppeltes Gerät, Lagemonitor', 'REST + SSE'], ['Helfer-App', 'Position, Aufträge']];
+  const unten = [['Andere Instanz: ELW oder Hub', 'Kopplung'], ['Fremdsystem mit Maschinenzugang', '/api/v1, signiert'], ['Absender ohne Signatur', 'Einwurf']];
+  const rechts = [['Identitätsanbieter', 'OIDC'], ['Kartenquellen, Geocoder', 'Proxy, Abruf'], ['Fachquellen: NINA, DWD, Pegel', 'Abruf mit Cache'], ['Push-Dienste der Browser', 'Web Push'], ['Push-Relais, dann APNs', 'iOS-Push'], ['clamd', 'Virenscan'], ['karten-service und S3', 'Offline-Karten']];
+  const innen = ['Oberfläche, eingebettet', 'REST-API', 'Live-Kanal (SSE)', 'Öffentliche API /api/v1', 'SQLite, eingebettet', 'Offline-Karten', 'Sicherung'];
+  const kasten = (x, y, w, t) => `<rect x="${x}" y="${y}" width="${w}" height="40" fill="none" stroke="currentColor" stroke-width="1"/><text x="${x + 12}" y="${y + 25}" font-size="13" fill="currentColor">${esc(t)}</text>`;
+  const pfeil = (x1, x2, y, t) => `<line x1="${x1}" y1="${y}" x2="${x2 - 7}" y2="${y}" stroke="currentColor" stroke-width="1" marker-end="url(#spitze)"/><text x="${(x1 + x2) / 2}" y="${y - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".8">${esc(t)}</text>`;
+  let s = '';
+  links.forEach((l, i) => { const y = 44 + i * 52; s += kasten(16, y, 252, l[0]) + pfeil(268, 384, y + 20, l[1]); });
+  unten.forEach((l, i) => { const y = 320 + i * 52; s += kasten(16, y, 252, l[0]) + pfeil(268, 384, y + 20, l[1]); });
+  rechts.forEach((l, i) => { const y = 44 + i * 52; s += pfeil(632, 748, y + 20, l[1]) + kasten(748, y, 252, l[0]); });
+  s += `<rect x="384" y="44" width="248" height="420" fill="none" style="stroke:var(--bedien)" stroke-width="2"/><text x="400" y="74" font-size="16" font-weight="600" fill="currentColor">lifeline-hub</text><text x="400" y="94" font-size="11" fill="currentColor" opacity=".8">ein Prozess, eine Datei</text>`;
+  innen.forEach((t, i) => { const y = 134 + i * 46; s += `<line x1="400" y1="${y - 22}" x2="616" y2="${y - 22}" stroke="currentColor" stroke-width="1" opacity=".25"/><text x="400" y="${y}" font-size="13" fill="currentColor">${esc(t)}</text>`; });
+  return `<figure class="bildfigur"><div class="svg-rahmen"><svg viewBox="0 0 1016 484" role="img" aria-label="Geräte und Absender links bauen Verbindungen zum einen Serverprozess in der Mitte auf, der Server fragt die Fremdsysteme rechts selbst an.">
+    <defs><marker id="spitze" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker></defs>
+    <text x="16" y="24" font-size="11" font-weight="600" letter-spacing="1" fill="currentColor" opacity=".8">GERÄTE UND ABSENDER</text>
+    <text x="384" y="24" font-size="11" font-weight="600" letter-spacing="1" fill="currentColor" opacity=".8">DER SERVER</text>
+    <text x="748" y="24" font-size="11" font-weight="600" letter-spacing="1" fill="currentColor" opacity=".8">WAS DER SERVER SELBST ANFRAGT</text>
+    ${s}</svg></div>
+    <figcaption>Jeder Pfeil zeigt die Richtung des Verbindungsaufbaus. Links kommen Geräte und Absender zum Server, rechts fragt der Server selbst an. Fällt rechts etwas aus, läuft die Arbeit im lokalen Netz weiter. Zu gekoppelten Instanzen und bei Webhooks baut der Server auch selbst Verbindungen auf.</figcaption></figure>`;
+}
+
+function eintragAblauf(a) {
+  const id = 'a-' + nrId(a.nr);
+  const zaehlt = a.prioritaet === 'muss' || a.prioritaet === 'sollte';
+  return `<details class="eintrag" id="ablauf-${nrId(a.nr)}" data-prio="${esc(a.prioritaet)}">
+    <summary><div class="eintrag-kopf"><span class="zahl">${esc(a.nr)}</span><h3>${esc(a.titel)}</h3><span class="marke ${a.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[a.prioritaet] || a.prioritaet)}</span></div><p>${fmt(a.warum_wichtig)}</p></summary>
+    <ol class="folge">${(a.in_kurz || []).map((x) => `<li>${fmt(x)}</li>`).join('')}</ol>
+    ${a.selbst_erleben ? `<p class="beobachten" style="margin-left:0"><span class="auge">Selbst erleben</span>${fmt(a.selbst_erleben)}</p>` : ''}
+    ${(a.anwenderkapitel || []).length ? `<div class="chips">${a.anwenderkapitel.map(chipKapitel).join('')}</div>` : ''}
+    ${zaehlt ? haken(id, 'Kann ich an einem Blatt Papier erklären') : ''}
+  </details>`;
+}
+function eintragKonzept(c) {
+  return `<details class="eintrag" id="konzept-${nrId(c.nr)}" data-prio="${esc(c.prioritaet)}">
+    <summary><div class="eintrag-kopf"><span class="zahl">${esc(c.nr)}</span><h3>${esc(c.titel)}</h3><span class="marke ${c.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[c.prioritaet] || c.prioritaet)}</span></div></summary>
+    <p>${fmt(c.in_kurz)}</p>
+    ${(c.anwenderkapitel || []).length ? `<div class="chips">${c.anwenderkapitel.map(chipKapitel).join('')}</div>` : ''}
+    ${c.prioritaet === 'muss' ? haken('c-' + nrId(c.nr), 'Verstanden') : ''}
+  </details>`;
+}
+const prioFilter = () => `<div class="segment" role="group" aria-label="Nach Gewicht filtern">${[['alle', 'Alle'], ['muss', 'Nur Muss'], ['sollte', 'Muss und Sollte']].map(([k, t]) => `<button type="button" class="knopf" data-filter-ablauf="${k}" aria-pressed="${S.filter.ablauf === k}">${t}</button>`).join('')}</div>`;
+const prioSichtbar = (p) => S.filter.ablauf === 'alle' || p === 'muss' || (S.filter.ablauf === 'sollte' && p === 'sollte');
+
+function ansichtArchitektur(e) {
+  const A = D.arch;
+  const teile = (A.teile || []).map((t) => `<tr><td>${esc(t.name)}<br><code>${esc(t.pfad)}</code></td><td>${fmt(t.wozu)}</td><td>${fmt(t.merke)}</td></tr>`).join('');
+  const gruppen = (A.backend_gruppen || []).map((g) => `<tr><td>${esc(g.gruppe)}</td><td>${fmt(g.wozu)}</td><td><div class="chips">${(g.anwenderkapitel || []).map(chipKapitel).join('')}</div></td></tr>`).join('');
+  const ablaeufe = (A.ablaeufe || []).filter((a) => prioSichtbar(a.prioritaet)).map(eintragAblauf).join('');
+  const konzepte = (A.konzepte || []).filter((c) => prioSichtbar(c.prioritaet)).map(eintragKonzept).join('');
+  const Q = A.qualitaet || {};
+  const kapitel = [['01-einfuehrung-und-ziele', '1 Einführung und Ziele'], ['03-kontextabgrenzung', '3 Kontext'], ['04-loesungsstrategie', '4 Lösungsstrategie'], ['05-bausteinsicht', '5 Bausteine'], ['06-laufzeitsicht', '6 Abläufe'], ['07-verteilungssicht', '7 Verteilung'], ['08-querschnittliche-konzepte', '8 Konzepte'], ['10-qualitaetsanforderungen', '10 Qualität'], ['11-risiken-und-technische-schulden', '11 Risiken'], ['12-glossar', '12 Glossar']];
+  return `
+    ${kopf('Etappe 11 · Architektur', e.titel, e.lernziel, e)}
+    ${paneel('Das Gesamtbild', `<div class="paneel-inhalt">${absatz(A.gesamtbild)}${systembild()}</div>`)}
+    ${paneel('Die Teile', `<div class="tabelle-rahmen"><table><thead><tr><th>Teil</th><th>Wozu</th><th>Merke</th></tr></thead><tbody>${teile}</tbody></table></div>`, `${(A.teile || []).length} Teilprojekte in einem Repo`)}
+    <div class="raster2">
+      ${paneel('Eine Anfrage im Server', `<div class="paneel-inhalt">${absatz(A.schichtung)}</div>`)}
+      ${paneel('Die Oberfläche', `<div class="paneel-inhalt">${absatz((A.frontend || {}).aufbau)}</div>`)}
+    </div>
+    ${paneel('Das Backend nach Fachgruppen', `<div class="tabelle-rahmen"><table><thead><tr><th>Gruppe</th><th>Was sie trägt</th><th>Kapitel dazu</th></tr></thead><tbody>${gruppen}</tbody></table></div>`)}
+    <h2>Abläufe über mehrere Bausteine</h2>
+    <p class="prosa">Jeder Ablauf trägt ein Versprechen der Anwendung. Lies zuerst die mit „Muss“, öffne einen Ablauf und versuche danach, ihn ohne Blick auf die Seite zu erzählen.</p>
+    <div class="werkzeug">${prioFilter()}${aussen(ARCH + '06-laufzeitsicht/', 'Kapitel 6 im Original')}</div>
+    <div class="paneel">${ablaeufe}</div>
+    <h2>Konzepte, die überall gelten</h2>
+    <div class="werkzeug">${aussen(ARCH + '08-querschnittliche-konzepte/', 'Kapitel 8 im Original')}</div>
+    <div class="paneel">${konzepte}</div>
+    <h2>Qualitätsziele und woran man sie misst</h2>
+    ${paneel('Die fünf Ziele', `<div class="tabelle-rahmen"><table><thead><tr><th>Ziel</th><th>Bedeutung</th></tr></thead><tbody>${(Q.ziele || []).map((z) => `<tr><td><span class="zahl">${esc(z.nr)}</span> ${esc(z.titel)}</td><td>${fmt(z.in_kurz)}</td></tr>`).join('')}</tbody></table></div>`)}
+    ${paneel('Szenarien', `<div class="tabelle-rahmen"><table><thead><tr><th>Ziel</th><th>Szenario</th><th>Selbst prüfen</th></tr></thead><tbody>${(Q.szenarien || []).map((z) => `<tr><td><span class="zahl">${esc(z.ziel)}</span></td><td>${fmt(z.szenario)}</td><td>${z.pruefbar ? fmt(z.pruefbar) : '—'}</td></tr>`).join('')}</tbody></table></div>`, Q.abgrenzung ? '' : '')}
+    ${Q.abgrenzung ? `<p class="leise">${fmt(Q.abgrenzung)}</p>` : ''}
+    ${paneel('Im Original lesen', `<div class="paneel-inhalt"><div class="chips">${kapitel.map(([p, t]) => `<a class="chip" href="${ARCH + p}/" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div><p class="leise">Die Architekturdokumentation folgt arc42 und steht auf der Website. Die Entscheidungen dazu findest du unter <a href="#entscheidungen">Entscheidungen</a>.</p></div>`)}
+    ${paneel('Notiz zur Etappe', `<div class="paneel-inhalt">${notizFeld('e-11', 'architektur', 'Was dir am Aufbau unklar bleibt')}</div>`)}
+    ${naechste(e)}`;
+}
+
+function ansichtBetrieb(e) {
+  const A = D.arch, V = A.verteilung || {}, R = V.release || {};
+  const formen = (V.formen || []).map((f) => `<tr><td>${esc(f.name)}</td><td>${fmt(f.wozu)}</td><td>${fmt(f.start)}</td></tr>`).join('');
+  const orte = (V.speicherorte || []).map((o) => `<tr><td>${esc(o.was)}</td><td>${fmt(o.wo)}</td><td>${fmt(o.merke)}</td></tr>`).join('');
+  const doku = (A.betrieb || []).map((d) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${aussen(GH + d.datei, esc(d.titel))}</h3><span class="marke ${d.prioritaet === 'muss' ? 'muss' : ''}">${esc(PRIO[d.prioritaet] || d.prioritaet)}</span><code>${esc(d.datei)}</code></div><p>${fmt(d.wozu)}</p>${punkte(d.merke)}${d.prioritaet === 'muss' ? haken('d-' + nrId(d.datei), 'Gelesen') : ''}</div>`).join('');
+  const kanaele = (R.kanaele || []).map((k) => `<tr><td><code>${esc(k.kanal)}</code></td><td>${fmt(k.bedeutung)}</td><td>${fmt(k.was_entsteht)}</td></tr>`).join('');
+  const relKlasse = { hoch: 'hoch', mittel: 'mittel', gering: '' };
+  const risiken = (A.risiken || []).map((r) => `<div class="eintrag"><div class="eintrag-kopf"><span class="zahl">${esc(r.id)}</span><h3>${fmt(r.titel)}</h3><span class="marke ${relKlasse[r.beta_relevanz] || ''}">Beta: ${esc(r.beta_relevanz)}</span>${r.status === 'teilweise' ? '<span class="marke">teilweise behoben</span>' : ''}</div><p>${fmt(r.in_kurz)}</p><p class="leise">${fmt(r.warum)}</p>${r.beta_relevanz !== 'gering' ? haken('r-' + nrId(r.id), 'Bewertet: trage ich bewusst oder wird vor der Beta behoben') : ''}</div>`).join('');
+  return `
+    ${kopf('Etappe 12 · Betrieb', e.titel, e.lernziel, e)}
+    ${paneel('Was wo läuft', `<div class="paneel-inhalt">${absatz(V.ueberblick)}${absatz(V.prozesse_ports)}</div><div class="tabelle-rahmen"><table><thead><tr><th>Form</th><th>Für wen</th><th>Start</th></tr></thead><tbody>${formen}</tbody></table></div>`)}
+    ${paneel('Wo die Daten liegen', `<div class="tabelle-rahmen"><table><thead><tr><th>Was</th><th>Wo</th><th>Merke</th></tr></thead><tbody>${orte}</tbody></table></div>`)}
+    <div class="raster2">
+      ${paneel('TLS', `<div class="paneel-inhalt">${absatz(V.tls)}</div>`)}
+      ${paneel('Konfiguration und Beobachtung', `<div class="paneel-inhalt">${absatz(V.konfiguration)}${absatz(V.beobachtbarkeit)}</div>`)}
+    </div>
+    ${paneel('Vom ersten Start zur einsatzbereiten Instanz', `<div class="paneel-inhalt">${(A.erstbetrieb || []).map((s, i) => haken('b-' + i, `<span class="zahl">${i + 1}</span> ${fmt(s)}`)).join('')}</div>`, 'einmal selbst durchspielen')}
+    <h2>Betriebsdokumente</h2>
+    <div class="paneel">${doku}</div>
+    <h2>Von Alpha zu Beta</h2>
+    ${paneel('Release-Kanäle', `<div class="paneel-inhalt">${absatz(R.in_kurz)}</div><div class="tabelle-rahmen"><table><thead><tr><th>Kanal</th><th>Bedeutung</th><th>Was entsteht</th></tr></thead><tbody>${kanaele}</tbody></table></div><div class="paneel-inhalt"><div class="hinweis bedien"><span class="auge">Der Schritt in die Beta</span><p>${fmt(R.beta_schritt)}</p></div>${haken('rel', 'Ich weiß, was beim ersten Beta-Stand passiert und was ich vorher prüfe')}</div>`)}
+    <h2>Offene Risiken</h2>
+    ${A.risiken_fazit ? `<p class="prosa">${fmt(A.risiken_fazit)}</p>` : ''}
+    <p class="leise">Die Einstufung „Beta: hoch, mittel, gering“ ist eine Einschätzung aus der Auswertung von Kapitel 11, kein Urteil der Dokumentation. ${A.risiken_behoben_zahl ? `Als behoben führt das Kapitel <span class="zahl">${esc(A.risiken_behoben_zahl)}</span> Einträge.` : ''} ${aussen(ARCH + '11-risiken-und-technische-schulden/', 'Kapitel 11 im Original')}.</p>
+    <div class="paneel">${risiken}</div>
+    ${paneel('Beim Auswerten aufgefallen', `<div class="paneel-inhalt"><p class="prosa">Neben den Risiken aus Kapitel 11 sind beim Auswerten der Dokumentation <span class="zahl">${D.auffaelligkeiten.length + D.doku_funde.length}</span> Stellen aufgefallen: Widersprüche zwischen Kapiteln, Grenzen, die ein Kapitel selbst nennt, und Lücken. Sie sind Kandidaten für Aufgaben vor der Beta.</p><div class="werkzeug"><a class="knopf" href="#funde">Auffälligkeiten öffnen</a><span class="leise"><span class="zahl" data-zaehler="funde">—</span> geprüft</span></div></div>`)}
+    ${(A.randbedingungen || []).length ? paneel('Randbedingungen, die alles prägen', `<div class="paneel-inhalt">${punkte(A.randbedingungen)}</div>`) : ''}
+    ${paneel('Notiz zur Etappe', `<div class="paneel-inhalt">${notizFeld('e-12', 'betrieb', 'Was vor der Beta noch entschieden werden muss')}</div>`)}
+    ${naechste(e)}`;
+}
+
+function ansichtEntscheidungen() {
+  const A = D.arch, z = A.adr_zahl || {};
+  const themen = (A.adr_themen || []).map((t) => `
+    <h2>${esc(t.thema)}</h2><p class="prosa">${fmt(t.in_kurz)}</p>
+    <div class="paneel">${(t.adrs || []).map((a) => `<div class="eintrag"><div class="eintrag-kopf"><span class="zahl">${esc(a.id)}</span><h3>${aussen(ARCH + 'entscheidungen/' + String(a.datei || '').replace(/\.md$/, '') + '/', esc(a.titel))}</h3>${a.prioritaet === 'muss' ? '<span class="marke muss">Muss</span>' : ''}</div><p>${fmt(a.entschieden)}</p><p class="leise">Folge: ${fmt(a.folge)}</p></div>`).join('')}</div>`).join('');
+  const papiere = (A.konzeptpapiere || []).map((p) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${aussen(GH + p.datei, esc(p.titel))}</h3></div><p>${fmt(p.in_kurz)}</p></div>`).join('');
+  return `
+    ${kopf('Werkzeug', 'Entscheidungen', 'Warum die Anwendung so ist, wie sie ist. Jede Entscheidung steht als eigene Datei im Repo, mit Regeln und einer maschinellen Prüfung.')}
+    ${paneel('Wie Entscheidungen entstehen', `<div class="paneel-inhalt">${absatz(A.entscheidungsweg)}<div class="meta"><span><span class="zahl">${esc(z.gesamt || '—')}</span> Entscheidungen</span><span><span class="zahl">${esc(z.akzeptiert || '—')}</span> akzeptiert</span><span><span class="zahl">${esc(z.ersetzt || '—')}</span> ersetzt</span><span><span class="zahl">${esc(z.vorgeschlagen || '—')}</span> vorgeschlagen</span></div><p class="leise">Hier steht eine Auswahl nach Themen. Alle Entscheidungen: ${aussen(ARCH, 'lifeline-hub.de/architektur')}.</p></div>`)}
+    ${themen}
+    ${papiere ? `<h2>Konzeptpapiere</h2><div class="paneel">${papiere}</div>` : ''}`;
+}
+
+const PAKETE = [
+  { name: 'Mitarbeit', wer: 'Wer im Einsatz Meldungen, Chat und Einträge im Einsatztagebuch erfasst und sonst nichts ändert.', lage: 'starkregen', slugs: ['anmelden-abmelden', 'einsatz-oberflaeche', 'zeiten-und-kuerzel', 'meldungen', 'chat', 'einsatztagebuch', 'ohne-netz'] },
+  { name: 'Führungspersonal', wer: 'Wer in den Modulen schreibt, etwa als Sachgebiet oder Abschnittsleitung. Baut auf dem Paket Mitarbeit auf.', lage: 'starkregen', slugs: ['ueberblick', 'auftraege-befehle', 'meldebild', 'einheiten', 'bereitstellungsraeume', 'nachforderung', 'betroffene', 'lagebild', 'lagekarte', 'lagemeldungen', 'erinnerungen', 'lagebesprechung'] },
+  { name: 'Einsatzleitung', wer: 'Wer den Einsatz führt, Zugriff vergibt und Geräte koppelt. Baut auf Führungspersonal auf.', lage: 'starkregen', slugs: ['rechte-im-einsatz', 'einsatzdaten', 'einsatzabschnitte', 'einsatz-einstellungen', 'geraete-koppeln', 'drucken-export', 'einsatzabschluss'] },
+  { name: 'Am gekoppelten Gerät', wer: 'Einsatzkräfte an Unfallhilfsstelle, Betreuungsstelle, Bereitstellungsraum, Abschnitt, Einheit oder Verpflegung, ohne eigenes Konto. Geschult wird nur die Ansicht der eigenen Stelle.', lage: 'stadtfest', slugs: ['geraet-bedienen', 'geraet-uhs', 'geraet-betreuungsstelle', 'geraet-bereitstellungsraum', 'geraet-einsatzabschnitt', 'geraet-einheit', 'geraet-verpflegung', 'helfer-anmelden', 'lagemonitor'] },
+  { name: 'Administration', wer: 'Wer Benutzer, Organisation, Stammdaten, Karten und Geräte verwaltet.', lage: 'ohne', slugs: ['verwaltung', 'benutzer', 'stammdaten', 'karten', 'aufbewahrung', 'zugangsprotokoll', 'demo-daten', 'profil-sicherheit', 'geraet-verloren', 'anbindungen', 'instanzkopplung'] },
+  { name: 'Mitlesen', wer: 'Beobachter im Einsatz und Führungskräfte der Organisation, die nur lesen.', lage: 'starkregen', slugs: ['anmelden-abmelden', 'einsatz-oberflaeche', 'ueberblick', 'lagebild', 'lagekarte'] },
+];
+function ansichtSchulen() {
+  const p = PAKETE[S.filter.paket] || PAKETE[0];
+  const kaps = p.slugs.map((s) => D.kapitel[s]).filter(Boolean);
+  const min = kaps.reduce((a, k) => a + (k.minuten || 0), 0);
+  const zeilen = kaps.map((k) => { const sch = k.schulung || {}; const u = (k.uebungen || [])[0];
+    return `<div class="eintrag"><div class="eintrag-kopf"><h3><a href="#kapitel-${esc(k.slug)}">${esc(k.titel)}</a></h3><span class="zahl">${esc(k.minuten)} min</span></div>
+      <dl class="schulung">${sch.kernbotschaft ? `<dt>Kern</dt><dd>${fmt(sch.kernbotschaft)}</dd>` : ''}${u ? `<dt>Zeigen</dt><dd>${fmt(u.titel)} ${lageMarke(u.lage)}</dd>` : ''}${sch.stolperstelle ? `<dt>Vorsicht</dt><dd>${fmt(sch.stolperstelle)}</dd>` : ''}</dl></div>`; }).join('');
+  const gruppen = Object.keys(GRUPPEN).map((g) => { const n = Object.values(D.kapitel).filter((k) => (k.gruppen || []).includes(g)).length; return `<tr><td>${esc(GRUPPEN[g])}</td><td><span class="zahl">${n}</span> Kapitel</td><td><code>/hilfe?gruppe=${esc(g)}</code></td></tr>`; }).join('');
+  return `
+    ${kopf('Werkzeug', 'Schulen', 'Aus den Kapiteln lassen sich Schulungen je Rolle schneiden. Jedes Paket nennt die Kapitel, je Kapitel den einen Satz, der hängen bleiben muss, eine Übung zum Zeigen und die Stelle, an der Neulinge hängen.')}
+    <div class="werkzeug"><div class="segment" role="group" aria-label="Paket wählen">${PAKETE.map((x, i) => `<button type="button" class="knopf" data-paket="${i}" aria-pressed="${i === S.filter.paket}">${esc(x.name)}</button>`).join('')}</div></div>
+    ${paneel(esc(p.name), `<div class="paneel-inhalt"><p class="prosa">${fmt(p.wer)}</p><div class="meta"><span><span class="zahl">${kaps.length}</span> Kapitel</span><span>etwa <span class="zahl">${Math.round(min / 6) / 10}</span> Stunden mit Übungen</span><span>Übungslage ${lageMarke(p.lage)}</span></div></div>${zeilen}`, 'Vorschlag, kein Bestandteil der Dokumentation')}
+    <div class="raster2">
+      ${paneel('So läuft ein Schulungsblock', `<div class="paneel-inhalt"><ol class="folge"><li><b>Zeigen.</b> Den Ablauf einmal an der Übungslage vormachen, ohne Erklärung der Technik.</li><li><b>Machen lassen.</b> Die Übung des Kapitels selbst klicken lassen, jede Person an einem eigenen Gerät.</li><li><b>Die Stolperstelle ansprechen.</b> Bevor sie jemand im Einsatz findet.</li><li><b>Den Kernsatz wiederholen lassen.</b> In eigenen Worten.</li></ol><p class="leise">Vor jedem Durchgang die Übungslage unter „Verwaltung“, „Demo-Daten“ mit „Neu importieren“ zurücksetzen.</p></div>`)}
+      ${paneel('Unterlagen kommen aus der App', `<div class="paneel-inhalt"><p class="prosa">Die Hilfe der App zeigt dieselben Kapitel wie die Dokumentation, auch ohne Netz und ohne Anmeldung. Ohne gewähltes Kapitel zeigt sie die Mappe einer Lesergruppe: alle Kapitel der Gruppe am Stück, druckbar.</p></div><div class="tabelle-rahmen"><table><thead><tr><th>Lesergruppe</th><th>Umfang</th><th>Mappe</th></tr></thead><tbody>${gruppen}</tbody></table></div>`)}
+    </div>`;
+}
+
+function ansichtLandkarte() {
+  const q = S.filter.suche.trim().toLowerCase();
+  const g = S.filter.gruppe;
+  const passt = (k) => (g === 'alle' || (k.gruppen || []).includes(g)) && (!q || (k.titel + ' ' + k.kern + ' ' + (k.wissen || []).join(' ')).toLowerCase().includes(q));
+  let treffer = 0;
+  const bloecke = D.bereiche.map((b) => {
+    const kaps = b.slugs.map((s) => D.kapitel[s]).filter((k) => k && passt(k));
+    treffer += kaps.length;
+    if (!kaps.length) return '';
+    return `<h2>${esc(b.name)}</h2><div class="paneel">${kaps.map((k) => { const et = D.etappen.find((e) => e.slugs && e.slugs.includes(k.slug));
+      return `<div class="eintrag"><div class="eintrag-kopf"><h3><a href="#kapitel-${esc(k.slug)}">${esc(k.titel)}</a></h3>${k.kernpfad ? '<span class="marke kern">Kern</span>' : ''}${et ? `<span class="leise">Etappe <span class="zahl">${et.nr}</span></span>` : ''}<span class="leise">${(k.gruppen || []).map((x) => esc(GRUPPEN[x] || x)).join(', ')}</span></div><p>${fmt(k.kern)}</p>${(k.verbindungen || []).length ? `<div class="chips">${k.verbindungen.map((v) => chipKapitel(v.zu)).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
+  }).join('');
+  return `
+    ${kopf('Werkzeug', 'Funktionslandkarte', 'Alle Module und Kapitel auf einer Seite, gegliedert wie die Hilfe der App. Die Marken unter jedem Eintrag zeigen, womit das Modul zusammenhängt.')}
+    <div class="werkzeug"><input type="search" id="lk-suche" placeholder="Suchen, etwa Sichtung, Frist, Pegel" value="${esc(S.filter.suche)}" aria-label="Kapitel durchsuchen" style="max-width:340px">
+      <div class="segment" role="group" aria-label="Lesergruppe">${[['alle', 'Alle Kapitel'], ['fuehrung', 'Führung'], ['administration', 'Administration'], ['geraete', 'Gekoppelte Geräte']].map(([k, t]) => `<button type="button" class="knopf" data-gruppe="${k}" aria-pressed="${g === k}">${t}</button>`).join('')}</div>
+      <span class="leise"><span class="zahl">${treffer}</span> Kapitel</span></div>
+    ${bloecke || '<p class="prosa">Kein Kapitel passt. Die Suche prüft Titel, Kurzbeschreibung und die Wissenspunkte.</p>'}`;
+}
+
+function ansichtGlossar() {
+  const q = S.filter.glossar.trim().toLowerCase();
+  const liste = (D.arch.glossar || []).filter((x) => !q || (x.begriff + ' ' + x.bedeutung).toLowerCase().includes(q)).sort((a, b) => a.begriff.localeCompare(b.begriff, 'de'));
+  return `
+    ${kopf('Werkzeug', 'Glossar', 'Die Begriffe, die man zum Lesen der Dokumentation am dringendsten braucht. Das vollständige Glossar steht in Kapitel 12 der Architekturdokumentation.')}
+    <div class="werkzeug"><input type="search" id="gl-suche" placeholder="Begriff suchen" value="${esc(S.filter.glossar)}" aria-label="Glossar durchsuchen" style="max-width:340px">${aussen(ARCH + '12-glossar/', 'Kapitel 12 im Original')}</div>
+    <div class="paneel"><div class="tabelle-rahmen"><table><thead><tr><th>Begriff</th><th>Bedeutung</th><th>Art</th></tr></thead><tbody>${liste.map((x) => `<tr><td>${esc(x.begriff)}</td><td>${fmt(x.bedeutung)}</td><td>${x.art === 'fach' ? 'Fach' : 'Technik'}</td></tr>`).join('') || '<tr><td colspan="3">Kein Begriff passt.</td></tr>'}</tbody></table></div></div>`;
+}
+
+function ansichtNotizen() {
+  const keys = Object.keys(S.notizen).filter((k) => k !== 'allgemein').sort();
+  const ortText = (k) => { if (k.startsWith('k-') && D.kapitel[k.slice(2)]) return `<a href="#kapitel-${esc(k.slice(2))}">${esc(D.kapitel[k.slice(2)].titel)}</a>`; if (k.startsWith('e-')) { const e = D.etappen.find((x) => String(x.nr) === k.slice(2)); return e ? `<a href="#${esc(e.ziel)}">Etappe ${e.nr}: ${esc(e.titel)}</a>` : esc(k); } return esc(k); };
+  return `
+    ${kopf('Werkzeug', 'Notizen', 'Alles, was du unterwegs notiert hast, an einer Stelle. Bearbeitet wird am Kapitel selbst.')}
+    ${paneel('Allgemein', `<div class="paneel-inhalt">${notizFeld('allgemein', 'notizen', 'Notizen ohne festen Ort').replace('class="notiz"', 'class="notiz" style="border-top:0;padding-top:0"')}</div>`)}
+    ${keys.length ? `<div class="paneel">${keys.map((k) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${ortText(k)}</h3><span class="leise">${esc(uhrzeit(S.notizen[k].zeit))}</span></div><p style="white-space:pre-wrap">${esc(S.notizen[k].text)}</p></div>`).join('')}</div>` : '<p class="prosa">Noch keine Notiz an einem Kapitel oder einer Etappe.</p>'}
+    <p class="leise">Sag Claude in einer Sitzung „lies meine Notizen aus der Einarbeitung“, dann werden daraus Aufgaben für das Zunder-Board.</p>`;
+}
+
+function ansichtFunde() {
+  const eintrag = (a, kopf) => `<div class="eintrag"><div class="eintrag-kopf">${kopf}</div>${haken(a.id, fmt(a.was), 'fund')}</div>`;
+  const etappen = D.etappen.filter((e) => e.slugs).map((e) => {
+    const liste = e.slugs.flatMap((s) => D.funde[s] || []);
+    return liste.length ? `<h2>Etappe ${e.nr}: ${esc(e.titel)}</h2><div class="paneel">${liste.map((a) => eintrag(a, chipKapitel(a.slug))).join('')}</div>` : '';
+  }).join('');
+  const doku = D.doku_funde.map((a) => eintrag(a, `<span class="chip">${esc(a.wo)}</span>${a.geprueft ? '<span class="marke ok">am Repo nachgeprüft</span>' : ''}`)).join('');
+  return `
+    ${kopf('Werkzeug', 'Auffälligkeiten', 'Was beim Auswerten der Dokumentation aufgefallen ist: Widersprüche zwischen Kapiteln, Grenzen, die ein Kapitel selbst nennt, und Lücken. Es sind Beobachtungen an der Dokumentation, keine geprüften Fehler der App.')}
+    <div class="hinweis bedien">Jede Stelle ist ein Kandidat. Sieh an der App nach, hake sie ab und notiere am Kapitel, ob die Doku oder der Code zu ändern ist. <span class="zahl" data-zaehler="funde">—</span> geprüft.</div>
+    ${etappen}
+    ${doku ? `<h2>Architektur- und Betriebsdokumentation</h2><div class="paneel">${doku}</div>` : ''}`;
+}
+
+/* ---------- Routing ---------- */
+let aktuell = 'start';
+function zielAus(hash) {
+  const h = (hash || '').replace(/^#/, '');
+  if (!h || h === 'start') return { ansicht: 'start' };
+  if (!D) return { ansicht: 'start' };
+  if (/^etappe-\d+$/.test(h)) { const e = D.etappen.find((x) => x.ziel === h); if (e) return { ansicht: h, etappe: e }; }
+  if (h.startsWith('kapitel-')) { const slug = h.slice(8); const e = D.etappen.find((x) => x.slugs && x.slugs.includes(slug)); if (e) return { ansicht: e.ziel, etappe: e, anker: h }; }
+  if (h.startsWith('ablauf-') || h.startsWith('konzept-')) return { ansicht: 'architektur', anker: h };
+  if (['architektur', 'betrieb', 'schulen', 'landkarte', 'entscheidungen', 'glossar', 'notizen', 'funde'].includes(h)) return { ansicht: h };
+  return { ansicht: 'start' };
+}
+function zeigen(ansicht, leise) {
+  const start = $('#ansicht-start'), dyn = $('#ansicht');
+  if (ansicht === 'start' || !D) { start.hidden = false; dyn.hidden = true; return; }
+  const e = D.etappen.find((x) => x.ziel === ansicht);
+  let html = '';
+  if (e && e.slugs) html = ansichtEtappe(e);
+  else if (ansicht === 'architektur') html = ansichtArchitektur(e);
+  else if (ansicht === 'betrieb') html = ansichtBetrieb(e);
+  else if (ansicht === 'schulen') html = ansichtSchulen();
+  else if (ansicht === 'landkarte') html = ansichtLandkarte();
+  else if (ansicht === 'entscheidungen') html = ansichtEntscheidungen();
+  else if (ansicht === 'glossar') html = ansichtGlossar();
+  else if (ansicht === 'notizen') html = ansichtNotizen();
+  else if (ansicht === 'funde') html = ansichtFunde();
+  const offen = leise ? $$('details[open]', dyn).map((d) => d.id).filter(Boolean) : [];
+  dyn.innerHTML = html;
+  offen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
+  start.hidden = true; dyn.hidden = false;
+}
+function route() {
+  const z = zielAus(location.hash);
+  const wechsel = z.ansicht !== aktuell;
+  aktuell = z.ansicht;
+  zeigen(z.ansicht, false);
+  $$('.rail a').forEach((a) => { if (a.dataset.ziel === z.ansicht) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $('#rail').classList.remove('offen'); $('#menue-knopf').setAttribute('aria-expanded', 'false');
+  zaehlerZeigen();
+  if (z.anker) {
+    const el = document.getElementById(z.anker);
+    if (el) { if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -64); return; }
+  }
+  if (z.etappe && !z.anker) {
+    const erstes = $$('.kap:not(.spaeter)').find((d) => { const a = anteil(kapitelIds(d.dataset.slug)); return a.fertig < a.alle; });
+    if (erstes) erstes.open = true;
+  }
+  if (wechsel) window.scrollTo(0, 0);
+}
+
+/* ---------- Start befüllen ---------- */
+const ZAHLWORT = ['', '', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
+function startFuellen() {
+  const kaps = Object.values(D.kapitel);
+  const min = kaps.reduce((a, k) => a + (k.minuten || 0), 0);
+  const kern = kaps.filter((k) => k.kernpfad);
+  const werte = {
+    version: D.stand.version, etappen: D.etappen.length, kapitel: kaps.length,
+    uebungen: kaps.reduce((a, k) => a + (k.uebungen || []).length, 0),
+    stunden: Math.round((min + D.stand.technik_minuten) / 60),
+    'kern-kapitel': kern.length, 'kern-stunden': Math.round(kern.reduce((a, k) => a + (k.minuten || 0), 0) / 60),
+    commit: D.stand.commit, datum: String(D.stand.datum || '').split('-').reverse().join('.'),
+    'etappen-wort': ZAHLWORT[D.etappen.length] || D.etappen.length,
+  };
+  $$('[data-wert]').forEach((el) => { if (werte[el.dataset.wert] != null) el.textContent = String(werte[el.dataset.wert]); });
+  $('#start-etappen').innerHTML = D.etappen.map((e) => `<li><a href="#${esc(e.ziel)}"><span class="nr">${String(e.nr).padStart(2, '0')}</span><span class="titel">${esc(e.titel)}</span><span class="stand" data-zaehler="e-${e.nr}">—</span><span class="ziel">${fmt(e.lernziel)}</span></a></li>`).join('');
+  $('#rail-etappen').innerHTML = D.etappen.map((e) => `<a href="#${esc(e.ziel)}" data-ziel="${esc(e.ziel)}"><span class="rail-nr">${String(e.nr).padStart(2, '0')}</span><span>${esc(e.kurz)}</span><span class="rail-zahl" data-zaehler="e-${e.nr}">—</span></a>`).join('');
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('change', (ev) => { const t = ev.target; if (t.matches && t.matches('input[data-haken]')) hakenSetzen(t.dataset.haken, t.checked); });
+document.addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (t.matches && t.matches('textarea[data-notiz]')) { clearTimeout(notizTimer[t.dataset.notiz]); notizTimer[t.dataset.notiz] = setTimeout(() => notizSpeichern(t.dataset.notiz, t.value, t.dataset.ort || ''), 900); }
+  else if (t.id === 'lk-suche') { S.filter.suche = t.value; neuMitFokus('lk-suche'); }
+  else if (t.id === 'gl-suche') { S.filter.glossar = t.value; neuMitFokus('gl-suche'); }
+});
+document.addEventListener('focusout', (ev) => { const t = ev.target; if (t.matches && t.matches('textarea[data-notiz]')) { clearTimeout(notizTimer[t.dataset.notiz]); const n = S.notizen[t.dataset.notiz]; if ((n ? n.text : '') !== t.value) notizSpeichern(t.dataset.notiz, t.value, t.dataset.ort || ''); } });
+function neuMitFokus(id) { zeigen(aktuell, true); const el = document.getElementById(id); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { /* Suchfeld ohne Auswahl */ } } zaehlerZeigen(); }
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('button, a');
+  if (!t) return;
+  if (t.dataset.filterAblauf) { S.filter.ablauf = t.dataset.filterAblauf; zeigen(aktuell, true); zaehlerZeigen(); }
+  else if (t.dataset.gruppe) { S.filter.gruppe = t.dataset.gruppe; zeigen(aktuell, true); }
+  else if (t.dataset.paket) { S.filter.paket = Number(t.dataset.paket); zeigen(aktuell, true); }
+  else if (t.dataset.gross) { const k = D.kapitel[t.dataset.gross]; const dlg = $('#bildgross'); $('#bildgross-img').src = bildPfad(t.dataset.gross); $('#bildgross-img').alt = k.bild.alt; $('#bildgross-text').textContent = k.titel; if (dlg.showModal) dlg.showModal(); }
+  else if (t.dataset.kopiere) { const pre = document.getElementById(t.dataset.kopiere); const text = pre.textContent; const fertig = () => { t.textContent = 'Kopiert'; setTimeout(() => { t.textContent = 'Kopieren'; }, 1600); };
+    const markieren = () => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); t.textContent = 'Markiert, jetzt kopieren'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(fertig, markieren); else markieren(); }
+  else if (t.id === 'kern-knopf') { S.kern = !S.kern; lsSchreiben(LS.k, S.kern); t.setAttribute('aria-pressed', String(S.kern)); zeigen(aktuell, true); zaehlerZeigen(); }
+  else if (t.id === 'menue-knopf') { const offen = $('#rail').classList.toggle('offen'); t.setAttribute('aria-expanded', String(offen)); }
+});
+$('#bildgross').addEventListener('click', (ev) => { if (ev.target.id === 'bildgross') ev.target.close(); });
+window.addEventListener('hashchange', route);
+new MutationObserver(bilderAnpassen).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', bilderAnpassen);
+
+/* ---------- Los ---------- */
+(async () => {
+  const speicher = speicherStarten();
+  try {
+    const r = await fetch('daten.json');
+    if (!r.ok) throw new Error(String(r.status));
+    D = await r.json();
+    const kurzHash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); };
+    D.funde = Object.create(null);
+    D.doku_funde = D.doku_funde || [];
+    D.auffaelligkeiten.forEach((a) => { a.id = 'x-' + kurzHash(a.slug + a.was); (D.funde[a.slug] = D.funde[a.slug] || []).push(a); });
+    D.doku_funde.forEach((a) => { a.id = 'x-' + kurzHash(a.wo + a.was); });
+  } catch (e) {
+    $('#speicher-stand').textContent = 'Die Inhalte der Etappen konnten nicht geladen werden. Seite neu laden.';
+    return;
+  }
+  await Promise.race([speicher, new Promise((ok) => setTimeout(ok, 1500))]);
+  $('#kern-knopf').setAttribute('aria-pressed', String(S.kern));
+  startFuellen();
+  route();
+  speicherText();
+})();
+})();
+</script>
+
+</body></html>
