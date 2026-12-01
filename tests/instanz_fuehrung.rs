@@ -6193,7 +6193,11 @@ async fn loeschung_nach_neuvergabe_in_anderem_einsatz_traegt_den_gegenschluessel
     .await
     .unwrap();
     drop(conn);
-    assert_eq!(gegen, Some(z_elw.to_string()), "die Löschung in A trägt gegen");
+    assert_eq!(
+        gegen,
+        Some(z_elw.to_string()),
+        "die Löschung in A trägt gegen"
+    );
     elw_meldet(&elw).await;
     let (s, v) = post(
         &elw,
