@@ -70,3 +70,60 @@ describe('AufmerksamkeitPaneel', () => {
     expect(screen.queryByRole('button', { name: /alle \d+ zeigen/ })).toBeNull();
   });
 });
+
+describe('AufmerksamkeitPaneel im Halten (LLH-2246)', () => {
+  const paneel = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-aufmerksamkeit"]');
+  const zeilen = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-eintrag"]')].map(
+      (e) => e.textContent,
+    );
+  const freie = () => [
+    ...document.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-frei"]'),
+  ];
+  const mit = (eintraege: HinweisEintrag[], halten: boolean) => (
+    <AufmerksamkeitPaneel
+      eintraege={eintraege}
+      halten={halten}
+      onWahl={() => undefined}
+      onAlle={() => undefined}
+    />
+  );
+
+  it('ein neuer Eintrag wartet, der Kopf zählt ihn', () => {
+    const { rerender } = renderMitProviders(mit([eintrag(1), eintrag(2)], true));
+    rerender(mit([eintrag(1), eintrag(2), eintrag(3)], true));
+    expect(zeilen()).toHaveLength(2);
+    expect(paneel()).toHaveTextContent('3 · 1 neu');
+  });
+
+  it('Erledigtes hinterlässt eine leere Zeile', () => {
+    const { rerender } = renderMitProviders(mit([eintrag(1), eintrag(2)], true));
+    rerender(mit([eintrag(2)], true));
+    expect(zeilen()).toEqual(['Einheit 2KTW 85-2 nicht einsatzbereit']);
+    expect(freie()).toHaveLength(1);
+    expect(freie()[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(freie()[0].textContent?.trim()).toBe('');
+    expect(freie()[0].querySelector('button')).toBeNull();
+  });
+
+  it('alles erledigt: das Paneel bleibt stehen', () => {
+    const { rerender } = renderMitProviders(mit([eintrag(1)], true));
+    rerender(mit([], true));
+    expect(paneel()).not.toBeNull();
+    expect(freie()).toHaveLength(1);
+  });
+
+  it('war beim Halten nichts da, bleibt es weg', () => {
+    const { rerender } = renderMitProviders(mit([], true));
+    rerender(mit([eintrag(1)], true));
+    expect(paneel()).toBeNull();
+  });
+
+  it('die Freigabe zeigt den frischen Stand', () => {
+    const { rerender } = renderMitProviders(mit([eintrag(1), eintrag(2)], true));
+    rerender(mit([eintrag(1), eintrag(2), eintrag(3)], true));
+    rerender(mit([eintrag(1), eintrag(2), eintrag(3)], false));
+    expect(zeilen()).toHaveLength(3);
+    expect(paneel()).not.toHaveTextContent('neu');
+  });
+});

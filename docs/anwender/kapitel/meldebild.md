@@ -40,6 +40,9 @@ setzen Status, tragen nach und streichen.
    („Material: Sanitätsrucksack, Desinfektion nötig“). Ein Klick auf einen Eintrag öffnet den
    Seitenblick der Einheit und hebt dort das betroffene Mittel hervor. Bei mehr als sechs Einträgen
    zeigt „alle n zeigen“ die Liste auf „Aufmerksamkeit“ eingegrenzt. Hakt nichts, fehlt das Paneel.
+   Solange der Mauszeiger auf der Einheitenliste steht, behält das Paneel seine Höhe, damit die
+   Liste nicht wegrutscht: ein neuer Eintrag wartet und steht als „1 neu“ neben der Zahl, ein
+   erledigter lässt seine Zeile leer. Sobald der Zeiger die Liste verlässt, steht alles da.
 
    ![Kräfteübersicht mit Kennzahlen, „Braucht Aufmerksamkeit“, Werkzeugzeile und Einheitenliste: Sanitätszug mit Rettungsstaffel und Sanitätsgruppe eingerückt darunter](../bilder/meldebild/meldebild.png)
 
