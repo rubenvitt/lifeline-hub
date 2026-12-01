@@ -2301,8 +2301,9 @@ pub async fn setze_mitgliedschaft(
     // Angabe leert beide.
     fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
 ) -> Result<bool, AppError> {
-    // Org-Guard IM SQL (F05/LFH-232), nicht im Handler: dies ist einer von nur zwei
-    // produktiven INSERTs in `einsatz_mitgliedschaft` und damit ein Chokepoint der
+    // Org-Guard IM SQL (F05/LFH-232), nicht im Handler: dies ist einer der wenigen
+    // produktiven INSERTs in `einsatz_mitgliedschaft` (neben `bestimme_einsatzleitung`, das
+    // denselben Guard trägt, LLH-2247) und damit ein Chokepoint der
     // Mandanten-Grenze. Eine org-fremde Mitgliedschaft würde die Isolation aus LFH-115
     // vollständig aushebeln — `darf_lesen` prüft bei vorhandener Rolle die Org nicht mehr.
     // Als `WHERE EXISTS` kann kein künftiger Aufrufer den Check vergessen; er steht im INSERT
@@ -2323,6 +2324,9 @@ pub async fn setze_mitgliedschaft(
     // sie per `Funktionsangabe::as_freitext` und schreibt im selben Zug. `BEGIN IMMEDIATE` hält
     // ein paralleles Setzen der Funktion dazwischen heraus.
     crate::write_retry!(pool, |conn| {
+        // Nur am aktiven Einsatz, geprüft unter dem Schreib-Lock (LLH-2247): das Route-Gate liest
+        // den Stand von vor der Transaktion.
+        fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
         // Letzte aktive Einsatzleitung nicht herabstufen (LLH-2198): gezählt unter dem Schreib-Lock,
         // damit zwei gleichzeitige Herabstufungen nicht beide die Zahl 2 sehen.
         if rolle != EinsatzRolle::Einsatzleitung
@@ -2421,6 +2425,7 @@ pub async fn entferne(
     benutzer_id: i64,
 ) -> Result<(), AppError> {
     crate::write_retry!(pool, |conn| {
+        fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
         let besteht: Option<i64> = sqlx::query_scalar(
             "SELECT 1 FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
         )
@@ -2458,12 +2463,17 @@ pub async fn bestimme_einsatzleitung(
     etb_text: &str,
 ) -> Result<(bool, i64), AppError> {
     let einstellungen = super::einstellungen::laden_oder_default(pool, einsatz_id).await?;
+    // Org-Guard wie in `setze_mitgliedschaft` (LLH-2247): dieselbe Bedingung liest das Ziel und
+    // steht im INSERT, damit kein späterer Umbau der Vorabprüfung die Mandanten-Grenze öffnet.
+    let ziel_der_org = format!(
+        "b.id = ?2 AND b.org_id = e.org_id AND {} AND {}",
+        crate::geraet::repo::OHNE_GERAETEKONTEN,
+        crate::instanz::spiegel::OHNE_STELLVERTRETER
+    );
     crate::write_retry!(pool, |conn| {
+        fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
         let ziel_aktiv: Option<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT b.aktiv FROM benutzer b JOIN einsatz e ON e.id = ? \
-             WHERE b.id = ? AND b.org_id = e.org_id AND {} AND {}",
-            crate::geraet::repo::OHNE_GERAETEKONTEN,
-            crate::instanz::spiegel::OHNE_STELLVERTRETER
+            "SELECT b.aktiv FROM benutzer b JOIN einsatz e ON e.id = ?1 WHERE {ziel_der_org}"
         )))
         .bind(einsatz_id)
         .bind(benutzer_id)
@@ -2486,16 +2496,21 @@ pub async fn bestimme_einsatzleitung(
         .bind(benutzer_id)
         .fetch_optional(&mut *conn)
         .await?;
-        sqlx::query(
+        let geschrieben = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
-             VALUES (?1, ?2, ?3) \
-             ON CONFLICT(einsatz_id, benutzer_id) DO UPDATE SET einsatz_rolle = excluded.einsatz_rolle",
-        )
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
+                                             WHERE {ziel_der_org}) \
+             ON CONFLICT(einsatz_id, benutzer_id) DO UPDATE SET einsatz_rolle = excluded.einsatz_rolle"
+        )))
         .bind(einsatz_id)
         .bind(benutzer_id)
         .bind(EINSATZ_ROLLE_LEITUNG)
         .execute(&mut *conn)
-        .await?;
+        .await?
+        .rows_affected();
+        if geschrieben == 0 {
+            return Err(AppError::NotFound);
+        }
         let neu = bestand.is_none();
         let etb_id = crate::etb::system_audit_tx(
             &mut *conn,
