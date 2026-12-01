@@ -3638,6 +3638,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_at", G_ZEIT),
             retain("katalog_ab", G_SPIEGEL),
             retain("bruch_offen", G_SPIEGEL),
+            // Ob der Spiegel den Abschlusszähler des Führers kennt (LLH-2229).
+            retain("abschluss_zaehler_bekannt", G_SPIEGEL),
         ],
     },
     // Bruchstelle beim Führungswechsel (LLH-1641, E6): Inhalte eigener, nicht abgeglichener
