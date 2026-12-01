@@ -443,6 +443,16 @@ pub async fn save_neues_zertifikat(
         repo::save_tls_zertifikat(&mut conn, kopplung.id, Some(neu)).await?;
         repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
     };
+    schreibe_zertifikat_spur(pool, kopplung, &orgs).await;
+    Ok(())
+}
+
+/// Spur „Zertifikat gewechselt“ in jeder aktiven Org der Kopplung.
+async fn schreibe_zertifikat_spur(
+    pool: &sqlx::SqlitePool,
+    kopplung: &KopplungZeile,
+    orgs: &[repo::OrgZeile],
+) {
     for o in orgs {
         crate::auth::admin_audit::schreibe_ohne_akteur(
             pool,
@@ -455,7 +465,6 @@ pub async fn save_neues_zertifikat(
         )
         .await;
     }
-    Ok(())
 }
 
 /// Sucht die Gegenstelle einer Direktkopplung im LAN unter neuer Adresse (LLH-1497, design.md
@@ -468,6 +477,9 @@ async fn finde_neue_adresse(
     identitaet: &Identitaet,
     kopplung: &KopplungZeile,
 ) -> Result<Result<(String, String), Option<SendError>>, AppError> {
+    // Die Proben enden vor der Frist des Jobs, damit der Grund einer ungültigen Antwort nicht mit
+    // einer hängenden Adresse verfällt (LLH-2235).
+    let proben_ende = tokio::time::Instant::now() + AUFLOESEN_MAX - PROBEN_RESERVE;
     if !super::entdeckung::is_an(pool).await? {
         return Ok(Err(None));
     }
@@ -483,41 +495,87 @@ async fn finde_neue_adresse(
         super::entdeckung::SUCHDAUER,
     )
     .await?;
-    let mut letzter = None;
-    for adresse in gefunden {
-        let Ok(adresse) = normalize_adresse(&adresse) else {
-            continue;
-        };
-        if kopplung.gegenueber_adresse.as_deref() == Some(adresse.as_str()) {
-            continue;
-        }
+    let mut offen = gefunden
+        .iter()
+        .filter_map(|a| normalize_adresse(a).ok())
+        .filter(|a| kopplung.gegenueber_adresse.as_deref() != Some(a.as_str()))
+        .collect::<Vec<String>>()
+        .into_iter();
+    // Gestaffelt parallel (LLH-2235): die nächste Probe startet, sobald eine scheitert, spätestens
+    // nach `PROBE_STAFFEL`; die erste gültige gewinnt, die übrigen fallen mit `laufend` weg. Eine
+    // hängende Adresse hält so die übrigen nicht auf.
+    let probe = |adresse: String| {
         let mut k = kopplung.clone();
         k.gegenueber_adresse = Some(adresse.clone());
-        match bestaetige_zertifikat(identitaet, &k).await {
-            Ok(fp) => return Ok(Ok((adresse, fp))),
-            Err(e) => letzter = Some(e),
+        async move {
+            match bestaetige_zertifikat(identitaet, &k).await {
+                Ok(fp) => Ok((adresse, fp)),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    let mut laufend = futures::stream::FuturesUnordered::new();
+    laufend.extend(offen.next().map(probe));
+    let mut letzter = None;
+    while !laufend.is_empty() {
+        tokio::select! {
+            Some(ergebnis) = futures::StreamExt::next(&mut laufend) => match ergebnis {
+                Ok(gefunden) => return Ok(Ok(gefunden)),
+                Err(e) => {
+                    // Der Grund einer Adresse, die geantwortet hat, geht dem einer unerreichbaren
+                    // vor: eine hängende Adresse überdeckt ihn sonst (LLH-2235).
+                    if letzter.is_none() || !matches!(e, SendError::Netz(_)) {
+                        letzter = Some(e);
+                    }
+                    laufend.extend(offen.next().map(probe));
+                }
+            },
+            () = tokio::time::sleep(PROBE_STAFFEL), if offen.len() > 0 => {
+                laufend.extend(offen.next().map(probe));
+            }
+            () = tokio::time::sleep_until(proben_ende) => break,
         }
     }
     Ok(Err(letzter))
 }
 
+/// Abstand, nach dem das Neuauflösen die nächste Adresse probt, auch wenn die vorige noch nicht
+/// geantwortet hat (LLH-2235).
+pub const PROBE_STAFFEL: Duration = Duration::from_millis(250);
+
+/// So lange vor [`AUFLOESEN_MAX`] enden die Proben und geben den letzten Grund zurück (LLH-2235).
+const PROBEN_RESERVE: Duration = Duration::from_millis(500);
+
 /// Speichert die per [`finde_neue_adresse`] signiert bestätigte Adresse samt Pin und schreibt sie in
 /// die Spur jeder aktiven Org. Läuft nicht unter der Frist des Neuauflösens, damit ein Abbruch nie
-/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181).
+/// eine Adresse ohne Pin und Spur hinterlässt (LLH-2181). Adresse und Pin in einer Transaktion und
+/// nur, solange die Kopplung noch so steht wie beim Start des Jobs; sonst `None`, ohne Spur
+/// (LLH-2235).
 async fn uebernimm_adresse(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
     adresse: String,
     fp: String,
-) -> Result<KopplungZeile, AppError> {
+) -> Result<Option<KopplungZeile>, AppError> {
     let mut k = kopplung.clone();
     k.gegenueber_adresse = Some(adresse.clone());
+    let pin_neu = kopplung.tls_zertifikat.as_deref() != Some(fp.as_str());
+    // Die Verbindung vor der Spur zurückgeben: der Pool kann eine einzige sein.
     let orgs = {
-        let mut conn = pool.acquire().await?;
-        repo::save_adresse(&mut conn, kopplung.id, &adresse).await?;
-        repo::list_orgs_aktiv(&mut conn, kopplung.id).await?
+        let mut tx = pool.begin().await?;
+        if !repo::save_adresse(&mut tx, kopplung, &adresse).await? {
+            return Ok(None);
+        }
+        if pin_neu {
+            repo::save_tls_zertifikat(&mut tx, kopplung.id, Some(&fp)).await?;
+        }
+        let orgs = repo::list_orgs_aktiv(&mut tx, kopplung.id).await?;
+        tx.commit().await?;
+        orgs
     };
-    save_neues_zertifikat(pool, kopplung, &fp).await?;
+    if pin_neu {
+        schreibe_zertifikat_spur(pool, kopplung, &orgs).await;
+    }
     for o in orgs {
         admin_audit::schreibe_ohne_akteur(
             pool,
@@ -531,7 +589,7 @@ async fn uebernimm_adresse(
         .await;
     }
     k.tls_zertifikat = Some(fp);
-    Ok(k)
+    Ok(Some(k))
 }
 
 /// Höchstdauer von Suche und Proben eines Neuauflösens (LLH-2181); das Speichern danach zählt
@@ -583,7 +641,14 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
         match gefunden {
             Ok(Ok(Ok((adresse, fp)))) => {
                 let neu = match uebernimm_adresse(&pool, &kopplung, adresse, fp).await {
-                    Ok(neu) => neu,
+                    Ok(Some(neu)) => neu,
+                    Ok(None) => {
+                        tracing::info!(
+                            kopplung = kopplung.id,
+                            "Kopplung seit Beginn des Neuauflösens geändert; Adresse verworfen"
+                        );
+                        return;
+                    }
                     Err(e) => {
                         tracing::warn!(kopplung = kopplung.id, fehler = %e, "Neue Adresse nicht gespeichert");
                         return;
@@ -596,7 +661,7 @@ fn start_aufloesen(pool: &SqlitePool, identitaet: Identitaet, kopplung: Kopplung
             Ok(Ok(Err(Some(probe)))) => {
                 if let Ok(mut conn) = pool.acquire().await {
                     let _ =
-                        repo::save_letzter_fehler(&mut conn, kopplung.id, &probe.to_string()).await;
+                        repo::save_letzter_fehler(&mut conn, &kopplung, &probe.to_string()).await;
                 }
             }
             Ok(Ok(Err(None))) => {}
@@ -909,23 +974,32 @@ async fn melden_einmal_mit(
     };
     // Führung je Einsatz (LLH-1491, D3): Akten seit der letzten Quittung des Gegenübers.
     let fuehrung_an = super::fuehrung::is_enabled(pool).await?;
-    let (fuehrung_ausgang, fuehrung_gesendet, fuehrung_empfangen) = if fuehrung_an {
-        crate::write_retry!(pool, |conn| {
-            fuehrung_repo::ensure_akten(conn).await?;
-            let (gesendet, empfangen) =
-                fuehrung_repo::load_kopplung_staende(conn, kopplung.id).await?;
-            let ausgang = fuehrung_austausch::build_ausgang(
-                conn,
-                kopplung,
-                gesendet,
-                fuehrung_austausch::MELDUNG_BYTES,
-            )
-            .await?;
-            Ok((ausgang, gesendet, empfangen))
-        })?
-    } else {
-        (fuehrung_austausch::Ausgang::default(), 0, 0)
-    };
+    // Über eine widerrufene Kopplung, die sich nur noch meldet, um den Widerruf zu überbringen,
+    // gehen keine Akten (LLH-2231). Ihre Stände reisen unverändert mit: Ein Gegenüber, das den
+    // Widerruf noch nicht kennt, sieht dann nichts Neues und setzt nichts zurück.
+    let (is_fuehrung_aktiv, fuehrung_ausgang, fuehrung_gesendet, fuehrung_empfangen) =
+        if fuehrung_an {
+            crate::write_retry!(pool, |conn| {
+                fuehrung_repo::ensure_akten(conn).await?;
+                let (gesendet, empfangen) =
+                    fuehrung_repo::load_kopplung_staende(conn, kopplung.id).await?;
+                let is_aktiv = repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await?;
+                let ausgang = if is_aktiv {
+                    fuehrung_austausch::build_ausgang(
+                        conn,
+                        kopplung,
+                        gesendet,
+                        fuehrung_austausch::MELDUNG_BYTES,
+                    )
+                    .await?
+                } else {
+                    fuehrung_austausch::Ausgang::default()
+                };
+                Ok((is_aktiv, ausgang, gesendet, empfangen))
+            })?
+        } else {
+            (false, fuehrung_austausch::Ausgang::default(), 0, 0)
+        };
     // Höchster Stand, den diese Meldung abdeckt: Mehr darf das Gegenüber nicht quittieren
     // (LLH-1672); sonst fiele, was wegen `AKTEN_MAX` oder des Budgets hier blieb.
     let gesendet_hoechst = fuehrung_ausgang.bis.max(fuehrung_gesendet);
@@ -1011,15 +1085,17 @@ async fn melden_einmal_mit(
         Err(f) => {
             // Direktkopplung nicht erreichbar: die Gegenstelle im LAN unter ihrer Kennung suchen
             // (LLH-1497, Spec `instanz-entdeckung`), in einem eigenen Job, damit der Meldelauf die
-            // übrigen Kopplungen nicht warten lässt (LLH-2181).
+            // übrigen Kopplungen nicht warten lässt (LLH-2181). Erst den Fehlschlag speichern:
+            // der Job schreibt nur, solange `fehlversuche > 0` gilt, und sein Ergebnis darf der
+            // Meldelauf nicht überschreiben (LLH-2235).
+            tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
+            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             if aufloesen
                 && matches!(f, SendError::Netz(_))
                 && kopplung.art() == super::InstanzKopplungArt::VorOrt
             {
                 start_aufloesen(pool, identitaet.clone(), kopplung.clone());
             }
-            tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
-            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             return Ok(());
         }
     };
@@ -1030,11 +1106,15 @@ async fn melden_einmal_mit(
     // Quittung des Gegenübers, höchstens bis zum Stand, den diese Meldung abdeckte (LLH-1672).
     let quittung = a.fuehrung_bis.min(gesendet_hoechst);
     let fortschritt = quittung > fuehrung_gesendet;
-    let naechste = if fuehrung_an && ((fuehrung_ausgang.mehr && fortschritt) || a.fuehrung_mehr) {
-        jetzt.clone()
-    } else {
-        add_sekunden(&jetzt, abstand_s() as i64).unwrap_or(jetzt.clone())
-    };
+    // Nur über eine aktive Kopplung (LLH-2231): Ein widerrufenes Gegenüber setzte sonst mit
+    // `fuehrung_mehr` die nächste Meldung sofort an. Wirksam wird das, solange Widerrufe offen
+    // bleiben (mehr als `ORGS_MAX`); danach ist die Kopplung nicht mehr fällig.
+    let naechste =
+        if is_fuehrung_aktiv && ((fuehrung_ausgang.mehr && fortschritt) || a.fuehrung_mehr) {
+            jetzt.clone()
+        } else {
+            add_sekunden(&jetzt, abstand_s() as i64).unwrap_or(jetzt.clone())
+        };
     // Sperre des Hubs am Push-Relais (LLH-2074): nur kanonisch gespeichert (ADR-0012).
     let ios_push_gesperrt_seit =
         sperrzeit_uebernehmen(kopplung, a.ios_push_gesperrt_seit.as_deref(), &jetzt);
@@ -1222,7 +1302,12 @@ async fn melden_einmal_mit(
                     .await?;
             }
         }
-        if fuehrung_an {
+        // Die Führung nur über eine aktive Kopplung mit gültiger Zuordnung, wie in
+        // `handle_meldung` (LLH-2231, Gegenrichtung zu LLH-2182): Nach dem eigenen Widerruf meldet
+        // sich diese Seite weiter, bis er zugestellt ist, aber die Quittung des früheren
+        // Gegenübers höbe sonst den Zähler und stempelte die Akten jeder anderen Kopplung neu.
+        // Geprüft nach den Widerrufen dieser Antwort.
+        if fuehrung_an && repo::is_aktiv_mit_zuordnung(conn, kopplung.id).await? {
             // Bruchstelle (D11): die letzte erfolgreiche Meldung VOR dieser.
             let eingang = fuehrung_austausch::apply_eingang(
                 conn,

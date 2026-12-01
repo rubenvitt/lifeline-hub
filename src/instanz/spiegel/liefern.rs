@@ -478,7 +478,7 @@ async fn baue_zeile(
             // kommt aus dem Abruf, damit der Empfänger auf den richtigen Inhalt wartet (E7).
             let blob = match blob {
                 Some(b) if t.blob.is_some() => Some(
-                    super::anhang::offene_angabe(conn, t.name, schluessel)
+                    super::anhang::offene_angabe(conn, einsatz_id, t.name, schluessel)
                         .await?
                         .unwrap_or(b),
                 ),

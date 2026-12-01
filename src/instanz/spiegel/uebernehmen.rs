@@ -302,6 +302,9 @@ async fn uebernehme_zeilen(
             Err(f) => return Err(f),
         }
     }
+    // Vor dem Anlegen (LLH-2227): Eine neue Zeile kann die ID einer Zeile einnehmen, die eben per
+    // CASCADE ging; deren Eintrag gälte sonst für sie.
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Anlegen und Ändern, in Runden, bis keine wartende Zeile mehr vorankommt.
     let mut wartend: Vec<&Zeile> = l
         .zeilen
@@ -443,6 +446,8 @@ async fn uebernehme_zeilen(
         .await?;
     }
     super::anhang::merke_inhalte(conn, einsatz_id, &ergebnis.inhalte).await?;
+    // Was per CASCADE mit einer Elternzeile ging, hat `loeschen` nicht erreicht (LLH-2227).
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Ab 0 geliefert (neu, wieder angebunden oder der Führer nach einer Wiederherstellung):
     // der Stand gilt, wie er kommt. Ebenso, wenn eine Zeile nicht übernommen wurde, auch wenn er
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
@@ -509,7 +514,7 @@ async fn loeschen(
     .execute(&mut *conn)
     .await?;
     if t.blob.is_some() && geloescht.rows_affected() > 0 {
-        super::anhang::vergiss(conn, t.name, &lokal).await?;
+        super::anhang::vergiss(conn, einsatz_id, t.name, &lokal).await?;
     }
     sqlx::query(
         "DELETE FROM spiegel_herkunft WHERE einsatz_id = ? AND art = ? AND fremder_schluessel = ?",
@@ -915,7 +920,9 @@ pub(super) fn normalize_funktion(werte: &mut [(String, Value)], geschwaerzt: boo
     }
 }
 
-/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt).
+/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt). Nur eine
+/// Zeile dieses Einsatzes: Eine Herkunft kann auf eine ID zeigen, die diese Instanz in einem
+/// anderen Einsatz neu vergeben hat (LLH-2228); dann fehlt das Ziel noch.
 async fn ziel_lokal(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -925,7 +932,7 @@ async fn ziel_lokal(
     if ziel == "einsatz" {
         return Ok(Some(einsatz_id));
     }
-    let lokal = match abbildung::einsatz_lokal(conn, einsatz_id, ziel, fremd).await? {
+    let lokal = match abbildung::einsatz_lokal_hier(conn, einsatz_id, ziel, fremd).await? {
         Some(l) => Some(l),
         // Eine mitbenutzte Katalogzeile (LLH-1629).
         None => katalog::lokal(conn, einsatz_id, ziel, fremd).await?,
@@ -1497,6 +1504,24 @@ mod tests {
              RETURNING id",
         )
         .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        let b: i64 = sqlx::query_scalar(
+            "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+             VALUES (1, 'B', 'b-ebene', 'h') RETURNING id",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        // Die Ebene liegt im Einsatz; nur dann bildet die Herkunft ab (LLH-2228).
+        sqlx::query(
+            "INSERT INTO karte_fremdebene (id, einsatz_id, name, quelle, farbe, angelegt_von, \
+             erstellt_at, geaendert_at) VALUES (42, ?, 'A', 'datei', 'fremd-1', ?, \
+             '2026-11-25 10:00:00', '2026-11-25 10:00:00')",
+        )
+        .bind(e)
+        .bind(b)
+        .execute(&mut *conn)
         .await
         .unwrap();
         sqlx::query(

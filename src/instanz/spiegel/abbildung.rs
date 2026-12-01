@@ -70,6 +70,48 @@ pub async fn einsatz_lokal(
     .await
 }
 
+/// Bedingung in SQL: Die lokale Zeile, auf die die Herkunft `h` zeigt, liegt in deren Einsatz.
+/// Die Herkunft ist je Einsatz eindeutig (LLH-2228) und bleibt in A stehen, wenn diese Instanz
+/// die ID der gelöschten Zeile in B neu vergibt; mit ihr trägt die Löschung in A den Schlüssel des
+/// Gegenübers. Ein Verweis in A darf über sie aber nicht die Zeile in B treffen. Ein mehrspaltiger
+/// Schlüssel ist natürlich und wird nie neu vergeben.
+pub fn liegt_im_einsatz(t: &super::schema::Tabelle, h: &str) -> String {
+    use super::art::Schluessel;
+    let spalte = match &t.schluessel {
+        Schluessel::Spalte(s) => s.as_str(),
+        Schluessel::Rowid => "rowid",
+        Schluessel::Spalten(_) => return "1".into(),
+    };
+    format!(
+        "EXISTS (SELECT 1 FROM {} z WHERE z.{spalte} = {h}.lokaler_schluessel AND {} = {h}.einsatz_id)",
+        t.name,
+        super::art::einsatz_ausdruck(t.scoping, "z")
+    )
+}
+
+/// Wie [`einsatz_lokal`], aber nur, wenn die lokale Zeile im Einsatz liegt ([`liegt_im_einsatz`]):
+/// für Verweise, die eine bestehende Zeile treffen sollen.
+pub async fn einsatz_lokal_hier(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    art: &str,
+    fremd: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    let Some(t) = super::schema::schema().await?.tabelle(art) else {
+        return Ok(None);
+    };
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT h.lokaler_schluessel FROM spiegel_herkunft h \
+         WHERE h.einsatz_id = ? AND h.art = ? AND h.fremder_schluessel = ? AND {}",
+        liegt_im_einsatz(t, "h")
+    )))
+    .bind(einsatz_id)
+    .bind(art)
+    .bind(fremd)
+    .fetch_optional(&mut *conn)
+    .await
+}
+
 /// Ist das Konto ein Stellvertreter, dann seine Kennung beim Gegenüber dieser Kopplung.
 pub async fn stellvertreter_fremd(
     conn: &mut SqliteConnection,

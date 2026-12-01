@@ -317,13 +317,17 @@ export default function AnbindungAnsicht() {
         </Paneel>
         <AnbindungWebhook
           zugang={zugang}
-          darfSchreiben={istAdmin && !istWiderrufen && gesperrt == null}
+          // Am gekoppelten ELW lehnt der Server jedes Schreiben am Webhook ab, auch für einen
+          // reinen Meldungszugang; nur das Entfernen geht, dort wie am widerrufenen (LLH-2239).
+          darfSchreiben={istAdmin && !istWiderrufen && amHubGrund == null}
+          darfEntfernen={istAdmin}
+          amHubGrund={istWiderrufen ? null : amHubGrund}
           grund={
             !istAdmin
               ? NUR_ADMIN
               : istWiderrufen
                 ? 'widerrufen'
-                : gesperrt != null
+                : amHubGrund != null
                   ? 'am Hub anbinden'
                   : undefined
           }

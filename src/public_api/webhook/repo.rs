@@ -293,17 +293,28 @@ pub async fn faellige(pool: &SqlitePool, jetzt: &str) -> Result<Vec<Webhook>, sq
     .await
 }
 
-/// Hält fest, dass ein fälliges Ereignis wartet, falls noch keines vermerkt ist (D2).
-pub async fn mark_offen(
+/// Der Webhook ruht (`webhook::ruht_grund`), und ein Ereignis wartet: es vermerken (D2), falls
+/// noch keines vermerkt ist, und eine
+/// laufende Störung beenden (LLH-2240). Nach dem Ruhen beginnt eine neue 24-h-Frist; eine
+/// Störung von davor hält ihn nicht an. `letzter_fehler_*` bleibt als Diagnose. Nur auf dem
+/// Stand `basis` und nur aktiv: Ein angehaltener Webhook bleibt angehalten. Der Aufrufer ruft es
+/// nur, wenn sich etwas ändert; so schreibt ein ruhender Webhook höchstens einmal.
+pub async fn mark_ruht(
     conn: &mut SqliteConnection,
     webhook_id: &str,
+    basis: &str,
     ereignis_id: i64,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE maschine_webhook SET offen_id = ? WHERE id = ? AND offen_id IS NULL")
-        .bind(ereignis_id)
-        .bind(webhook_id)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "UPDATE maschine_webhook SET offen_id = COALESCE(offen_id, ?), fehler_seit = NULL, \
+             fehlversuche = 0, naechster_versuch_at = NULL \
+         WHERE id = ? AND geaendert_at = ? AND zustand = 'aktiv'",
+    )
+    .bind(ereignis_id)
+    .bind(webhook_id)
+    .bind(basis)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 

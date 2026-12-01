@@ -66,14 +66,17 @@ pub async fn merke_inhalte(
                     && lokal.len() as i64 == i.angabe.groesse
                     && hex(&Sha256::digest(&lokal)) == i.angabe.sha256
                 {
-                    vergiss(conn, &i.art, &i.lokaler_schluessel).await?;
+                    vergiss(conn, einsatz_id, &i.art, &i.lokaler_schluessel).await?;
                     continue;
                 }
             }
         }
+        // Nur ein Eintrag dieses Einsatzes gilt (LLH-2227); der eines anderen fällt unten weg.
         let bisher: Option<String> = sqlx::query_scalar(
-            "SELECT sha256 FROM spiegel_anhang WHERE art = ? AND lokaler_schluessel = ?",
+            "SELECT sha256 FROM spiegel_anhang \
+             WHERE einsatz_id = ? AND art = ? AND lokaler_schluessel = ?",
         )
+        .bind(einsatz_id)
         .bind(&i.art)
         .bind(&i.lokaler_schluessel)
         .fetch_optional(&mut *conn)
@@ -104,32 +107,77 @@ pub async fn merke_inhalte(
     Ok(())
 }
 
-/// Vergisst einen Inhalt, dessen Zeile am Spiegel gelöscht wurde.
+/// Vergisst einen Inhalt des Einsatzes, dessen Zeile am Spiegel gelöscht wurde. Nur den Eintrag
+/// dieses Einsatzes (LLH-2227): Unter dem Schlüssel kann inzwischen eine Zeile eines anderen
+/// Einsatzes liegen.
 pub async fn vergiss(
     conn: &mut SqliteConnection,
+    einsatz_id: i64,
     art: &str,
     lokaler_schluessel: &str,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM spiegel_anhang WHERE art = ? AND lokaler_schluessel = ?")
-        .bind(art)
-        .bind(lokaler_schluessel)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "DELETE FROM spiegel_anhang WHERE einsatz_id = ? AND art = ? AND lokaler_schluessel = ?",
+    )
+    .bind(einsatz_id)
+    .bind(art)
+    .bind(lokaler_schluessel)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
-/// Größe und Prüfsumme eines Inhalts, den diese Instanz selbst noch holt (LLH-1641, E7): Wer einen
-/// Einsatz übernommen hat, liefert die Angabe des alten Führers weiter, nicht die des leeren
-/// Platzhalters.
+/// Vergisst die Inhalte des Einsatzes, deren Zeile in ihm nicht mehr liegt (LLH-2227). Eine
+/// Löschung per CASCADE (das Kartenbild nimmt seine Bytes mit) erreicht [`vergiss`] nicht: Die
+/// Löschung der Bytes trifft danach keine Zeile mehr. Ein offener Eintrag hielte sonst die ID auf,
+/// sobald SQLite sie in einem anderen Einsatz neu vergibt, und ein fertiger belegte weiter das
+/// Kontingent der Kopplung (LLH-2184). Läuft bei jeder Übernahme, vor und nach dem Anlegen; so
+/// heilen auch alte Einträge.
+pub async fn vergiss_verwaiste(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<(), AppError> {
+    let schema = schema::schema().await?;
+    let arten: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT art FROM spiegel_anhang WHERE einsatz_id = ?")
+            .bind(einsatz_id)
+            .fetch_all(&mut *conn)
+            .await?;
+    for art in arten {
+        let Some(t) = schema.tabelle(&art).filter(|t| t.blob.is_some()) else {
+            continue;
+        };
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM spiegel_anhang WHERE einsatz_id = ?1 AND art = ?2 AND NOT EXISTS ( \
+             SELECT 1 FROM {} WHERE {} AND {} = ?1)",
+            t.name,
+            t.schluessel
+                .gleich_wie(t.name, "spiegel_anhang.lokaler_schluessel"),
+            super::art::einsatz_ausdruck(t.scoping, t.name)
+        )))
+        .bind(einsatz_id)
+        .bind(t.name)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Größe und Prüfsumme eines Inhalts, den diese Instanz für den Einsatz selbst noch holt
+/// (LLH-1641, E7): Wer einen Einsatz übernommen hat, liefert die Angabe des alten Führers weiter,
+/// nicht die des leeren Platzhalters. Ein Abruf eines anderen Einsatzes unter demselben Schlüssel
+/// zählt nicht (LLH-2227).
 pub async fn offene_angabe(
     conn: &mut SqliteConnection,
+    einsatz_id: i64,
     art: &str,
     lokaler_schluessel: &str,
 ) -> Result<Option<BlobAngabe>, AppError> {
     let zeile: Option<(i64, String)> = sqlx::query_as(
         "SELECT groesse, sha256 FROM spiegel_anhang \
-         WHERE art = ? AND lokaler_schluessel = ? AND fertig_at IS NULL",
+         WHERE einsatz_id = ? AND art = ? AND lokaler_schluessel = ? AND fertig_at IS NULL",
     )
+    .bind(einsatz_id)
     .bind(art)
     .bind(lokaler_schluessel)
     .fetch_optional(&mut *conn)
@@ -168,8 +216,9 @@ pub(crate) async fn pruefe_vorhanden_mit(
     lokaler_schluessel: &str,
     bytes_max: i64,
 ) -> Result<(), AppError> {
-    let offen: Option<(Option<String>, i64, i64, Option<i64>)> = sqlx::query_as(
-        "SELECT a.angefordert_at, a.groesse, a.empfangen, o.kopplung_id FROM spiegel_anhang a \
+    let offen: Option<(Option<String>, i64, i64, Option<i64>, i64)> = sqlx::query_as(
+        "SELECT a.angefordert_at, a.groesse, a.empfangen, o.kopplung_id, a.einsatz_id \
+         FROM spiegel_anhang a \
          LEFT JOIN einsatz_spiegel s ON s.einsatz_id = a.einsatz_id \
          LEFT JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
          WHERE a.art = ? AND a.lokaler_schluessel = ? AND a.fertig_at IS NULL",
@@ -178,9 +227,25 @@ pub(crate) async fn pruefe_vorhanden_mit(
     .bind(lokaler_schluessel)
     .fetch_optional(pool)
     .await?;
-    let Some((angefordert, groesse, empfangen, kopplung)) = offen else {
+    let Some((angefordert, groesse, empfangen, kopplung, einsatz_id)) = offen else {
         return Ok(());
     };
+    // Der Abruf gilt nur, wenn die Zeile unter dem Schlüssel in seinem Einsatz liegt (LLH-2227):
+    // Ein Abruf eines anderen Einsatzes hielte sonst eine neu vergebene ID als „wird geholt“ auf.
+    if let Some(t) = schema::schema().await?.tabelle(art) {
+        let im_einsatz: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT EXISTS (SELECT 1 FROM {} WHERE {})",
+            t.name,
+            zeile_im_einsatz(t)
+        )))
+        .bind(lokaler_schluessel)
+        .bind(einsatz_id)
+        .fetch_one(pool)
+        .await?;
+        if !im_einsatz {
+            return Ok(());
+        }
+    }
     if groesse > INHALT_MAX {
         return Err(AppError::Conflict(ZU_GROSS.into()));
     }
@@ -329,7 +394,12 @@ pub async fn liefere_teile(
         .bind(&a.schluessel)
         .fetch_one(&mut *conn)
         .await?;
-        if !besitzt || a.ab < 0 || offene_angabe(conn, &a.art, &a.schluessel).await?.is_some() {
+        if !besitzt
+            || a.ab < 0
+            || offene_angabe(conn, einsatz_id, &a.art, &a.schluessel)
+                .await?
+                .is_some()
+        {
             continue;
         }
         // Jedes Stück nur aus der Zeile dieses Einsatzes und nur zur gemeldeten Prüfsumme
@@ -591,17 +661,19 @@ pub async fn uebernehme_teile(
         if tab.blob.is_none() {
             continue;
         }
-        inhalt_einsetzen(conn, tab, &t.art, &lokal, &inhalt).await?;
+        inhalt_einsetzen(conn, einsatz_id, tab, &t.art, &lokal, &inhalt).await?;
         fertig.push(einsatz_id);
     }
     Ok(fertig)
 }
 
-/// Schreibt einen geprüften Inhalt unter dem Merker in seine Zeile und hakt ihn in
+/// Schreibt einen geprüften Inhalt unter dem Merker in seine Zeile im Einsatz und hakt ihn in
 /// `spiegel_anhang` ab, in der Transaktion des Aufrufers. Auch das Einspielen eines Archivblocks
-/// (LLH-1494) schreibt so. Liefert, ob es die Zeile gab; abgehakt wird in jedem Fall.
+/// (LLH-1494) schreibt so. Liefert, ob es die Zeile im Einsatz gab; abgehakt wird in jedem Fall.
+/// Nur im Einsatz (LLH-2227): Unter dem Schlüssel kann eine Zeile eines anderen Einsatzes liegen.
 pub async fn inhalt_einsetzen(
     conn: &mut SqliteConnection,
+    einsatz_id: i64,
     tab: &schema::Tabelle,
     art: &str,
     lokal: &str,
@@ -618,22 +690,27 @@ pub async fn inhalt_einsetzen(
         "UPDATE {} SET {} = ? WHERE {}",
         tab.name,
         schema::angefuehrt(spalte),
-        tab.schluessel.gleich(tab.name)
+        zeile_im_einsatz(tab)
     )))
     .bind(inhalt)
     .bind(lokal)
+    .bind(einsatz_id)
     .execute(&mut *conn)
     .await;
     sqlx::query("DELETE FROM spiegel_uebernahme")
         .execute(&mut *conn)
         .await?;
     let zeilen = geschrieben?.rows_affected();
-    sqlx::query("UPDATE spiegel_anhang SET fertig_at = ? WHERE art = ? AND lokaler_schluessel = ?")
-        .bind(crate::zeit::jetzt())
-        .bind(art)
-        .bind(lokal)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "UPDATE spiegel_anhang SET fertig_at = ? \
+         WHERE einsatz_id = ? AND art = ? AND lokaler_schluessel = ?",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(einsatz_id)
+    .bind(art)
+    .bind(lokal)
+    .execute(&mut *conn)
+    .await?;
     Ok(zeilen > 0)
 }
 
@@ -748,6 +825,20 @@ mod tests {
         let a = spiegel(&pool, 11).await;
         inhalt(&pool, a, 1, 90, "fertig").await;
         inhalt(&pool, a, 2, 20, "offen").await;
+        // Der Abruf gilt nur für eine Zeile im Einsatz (LLH-2227).
+        exec(
+            &pool,
+            &format!(
+                "INSERT INTO benutzer (id, org_id, anzeigename, benutzername, passwort_hash, \
+                 system_rolle, aktiv, erstellt_at, org_rolle) VALUES (7, 1, 'E', 'e', 'x', \
+                 'keiner', 1, '2026-11-30 00:00:00', 'keine'); \
+                 INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+                 INSERT INTO anhang (id, einsatz_id, dateiname, mime, groesse, sha256, \
+                 daten, hochgeladen_von) VALUES (2, {a}, 'f.jpg', 'image/jpeg', 20, 'x', x'', 7); \
+                 DELETE FROM spiegel_uebernahme"
+            ),
+        )
+        .await;
         let e = pruefe_vorhanden_mit(&pool, "anhang", "2", 100)
             .await
             .unwrap_err();

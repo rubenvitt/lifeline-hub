@@ -81,6 +81,12 @@ export const NEUER_SERVER =
   'Neuer Server: Der Fingerabdruck gilt dem alten und fällt beim Speichern weg. Neu holen oder ' +
   'leer lassen.';
 
+/**
+ * Zusatz zum Grund des Servers, wenn sich die Instanz bei einem Hub meldet und schon ein Webhook
+ * besteht (LLH-2239): dort lehnt der Server jedes Schreiben am Webhook ab, nur nicht das Entfernen.
+ */
+export const AM_HUB_WEBHOOK_RUHT = 'Der Webhook ruht hier; entfernen lässt er sich weiter.';
+
 /** Server einer URL, oder `null`, solange sie nicht lesbar ist. */
 function hostVon(url: string | undefined): string | null {
   try {
@@ -225,7 +231,18 @@ type ZustellungAktion = 'weiter' | 'test' | 'entfernen';
 
 interface Props {
   zugang: AnbindungAnzeige;
+  /** Einrichten, Bearbeiten, Testen und Wieder aufnehmen. */
   darfSchreiben: boolean;
+  /**
+   * Entfernen; der Server erlaubt es auch dort, wo er sonst jedes Schreiben ablehnt: am
+   * gekoppelten ELW und an einer widerrufenen Anbindung (LLH-2239). Dann steht nur dieser Knopf da.
+   */
+  darfEntfernen: boolean;
+  /**
+   * `gesperrt_grund` der Anbindungsliste: die Instanz meldet sich für die Org bei einem Hub. Steht
+   * als Hinweis im Paneel, warum nur noch das Entfernen geht (LLH-2239).
+   */
+  amHubGrund?: string | null;
   /** Kurzgrund ohne Schreibrecht. */
   grund?: string;
   /** Neu laden nach einem 409. */
@@ -237,7 +254,14 @@ interface Props {
  * „Webhook einrichten“. Mit Webhook: Ziel, Arten und LAN-Ausnahme zum Bearbeiten, Zustand der
  * Zustellung mit Aktionen und der Verlauf der letzten Versuche.
  */
-export default function AnbindungWebhook({ zugang, darfSchreiben, grund, onNeuLaden }: Props) {
+export default function AnbindungWebhook({
+  zugang,
+  darfSchreiben,
+  darfEntfernen,
+  amHubGrund,
+  grund,
+  onNeuLaden,
+}: Props) {
   const qc = useQueryClient();
   const { token, rollen } = useRollen();
   const { konventionen: konv } = useAnzeigeKonventionen();
@@ -252,6 +276,8 @@ export default function AnbindungWebhook({ zugang, darfSchreiben, grund, onNeuLa
   const ziel = webhook ? `${webhook.id}|${webhook.url ?? webhook.host}` : '';
   // Ohne Netz pausierten die Aufrufe und gingen später an ein womöglich anderes Ziel.
   const darfAendern = darfSchreiben && !ohneNetz;
+  // Der Grund geht nur den an, der sonst bedienen dürfte.
+  const hubGrund = darfEntfernen ? (amHubGrund ?? null) : null;
 
   const versucheNeu = () =>
     void qc.invalidateQueries({ queryKey: globalKeys.anbindungWebhookVersuche(zugang.id) });
@@ -312,6 +338,11 @@ export default function AnbindungWebhook({ zugang, darfSchreiben, grund, onNeuLa
         {darfSchreiben && ohneNetz && (
           <div style={{ marginBlockEnd: token.marginSM }}>
             <RechteHinweis sichtbar text={OHNE_VERBINDUNG_NICHT_AENDERBAR} />
+          </div>
+        )}
+        {hubGrund && (
+          <div data-lfh="webhook-am-hub" style={{ marginBlockEnd: token.marginSM }}>
+            <RechteHinweis sichtbar marke="Am Hub anbinden" text={hubGrund} />
           </div>
         )}
         <span style={{ color: rollen.gedaempft }} data-lfh="webhook-leer">
@@ -442,7 +473,7 @@ export default function AnbindungWebhook({ zugang, darfSchreiben, grund, onNeuLa
       <Paneel
         titel="Zustellung"
         aktion={
-          darfSchreiben && (
+          darfSchreiben ? (
             <span style={{ display: 'inline-flex', gap: token.marginXS, alignItems: 'center' }}>
               {/* Eine Hauptaktion, der Rest gebündelt (frontend/AGENTS.md, LFH-365). */}
               {webhook.zustand === 'angehalten' ? (
@@ -476,12 +507,31 @@ export default function AnbindungWebhook({ zugang, darfSchreiben, grund, onNeuLa
                 onWahl={aktionWaehlen}
               />
             </span>
+          ) : (
+            // Bleibt nur das Entfernen, steht es allein als Knopf statt eines Menüs mit einem
+            // Eintrag; die Rückfrage danach bleibt (LLH-2239).
+            darfEntfernen && (
+              <Button danger disabled={ohneNetz} onClick={() => aktionWaehlen('entfernen')}>
+                Webhook entfernen …
+              </Button>
+            )
           )
         }
       >
-        {darfSchreiben && ohneNetz && (
+        {darfEntfernen && ohneNetz && (
           <PaneelZeile>
             <RechteHinweis sichtbar text={OHNE_VERBINDUNG_NICHT_AENDERBAR} />
+          </PaneelZeile>
+        )}
+        {hubGrund && (
+          <PaneelZeile>
+            <div data-lfh="webhook-am-hub">
+              <RechteHinweis
+                sichtbar
+                marke="Am Hub anbinden"
+                text={`${hubGrund} ${AM_HUB_WEBHOOK_RUHT}`}
+              />
+            </div>
           </PaneelZeile>
         )}
         {weiter.error && (

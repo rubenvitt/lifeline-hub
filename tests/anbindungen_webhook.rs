@@ -487,6 +487,66 @@ async fn am_gekoppelten_elw_ruht_der_webhook_und_laesst_sich_entfernen() {
     );
 }
 
+/// LLH-2240: Ein Webhook, der schon vor der Kopplung angehalten war, bleibt am gekoppelten ELW
+/// angehalten; wieder aufnehmen geht erst nach dem Ende der Kopplung (`src/AGENTS.md`,
+/// „Backend — Webhooks“).
+#[tokio::test]
+async fn angehalten_vor_der_kopplung_wieder_aufnehmen_erst_nach_ihrem_ende() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = anbindung(&app, &admin).await;
+    einrichten(
+        &app,
+        &admin,
+        &id,
+        json!({ "url": "https://empfaenger.example/", "arten": ["einsatz.created"] }),
+    )
+    .await;
+    sqlx::query("UPDATE maschinenzugang SET zustand = 'aktiv' WHERE id = ?")
+        .bind(&id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    anhalten(&pool).await;
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let kopplung: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
+         richtung, gegenueber_adresse, zustand) VALUES ('hub-1', 'X', 'Hub Kreis', 'meldet_sich', \
+         'https://hub.example', 'aktiv') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org (kopplung_id, org_id, fremde_org_kennung, fremde_org_name) \
+         VALUES (?, ?, 'hub-1/1', 'Kreis')",
+    )
+    .bind(kopplung)
+    .bind(org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let weiter = format!("{}/resume", pfad(&id));
+
+    let (_, v) = anfrage_json(&app, "GET", &format!("{LISTE}/{id}"), &admin, None).await;
+    assert_eq!(v["webhook"]["zustand"], "angehalten", "{v}");
+    let (s, _) = anfrage_json(&app, "POST", &weiter, &admin, None).await;
+    assert_eq!(s, StatusCode::CONFLICT, "am gekoppelten ELW nicht");
+
+    sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen' WHERE id = ?")
+        .bind(kopplung)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, w) = anfrage_json(&app, "POST", &weiter, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{w}");
+    assert_ne!(w["zustand"], "angehalten");
+    assert!(w["fehler_seit"].is_null());
+}
+
 #[tokio::test]
 async fn aendern_ohne_basis_schreibt_ohne_vergleich() {
     let (app, _pool) = setup_mit_pool().await;
