@@ -65,6 +65,19 @@ pub fn parse_streng(s: &str) -> Option<NaiveDateTime> {
     parse(s).filter(|t| formatiere(*t) == s)
 }
 
+/// Jahre, die ein gespeicherter Zeitpunkt haben darf (LLH-2339): vierstellig, damit die
+/// Textsortierung der Zeitspalten stimmt. Weiter als [`JAHRE`], weil lokale Schreibwege Zeitpunkte
+/// ohne Jahresprüfung annehmen und ein Spiegel nichts verwerfen soll, was der Führer speichern
+/// durfte.
+pub const JAHRE_GESPEICHERT: std::ops::RangeInclusive<i32> = 0..=9999;
+
+/// Ob `s` ein Zeitpunkt ist, wie ihn eine Zeitspalte speichern darf: kanonisch mit Rundreise
+/// ([`parse_streng`]) und mit einem Jahr aus [`JAHRE_GESPEICHERT`]. Die Rundreise allein ließe
+/// `+262142-12-31 00:00:00` durch, weil chrono große Jahre mit Vorzeichen formatiert.
+pub fn ist_gespeicherter_zeitpunkt(s: &str) -> bool {
+    parse_streng(s).is_some_and(|t| JAHRE_GESPEICHERT.contains(&t.year()))
+}
+
 /// Normalisiert eine Formulareingabe (`T` oder Leerzeichen, mit oder ohne Sekunden) aufs
 /// kanonische Format; `None`, wenn keins davon passt.
 pub fn normalisiere_eingabe(roh: &str) -> Option<String> {
@@ -200,6 +213,32 @@ mod tests {
                     prop_assert_eq!(plus_minuten(&spaeter, -minuten), Some(s));
                 }
             }
+        }
+    }
+
+    /// LLH-2339: Ein gespeicherter Zeitpunkt hat das kanonische Format und ein vierstelliges
+    /// Jahr. `+262142` besteht die Rundreise von chrono, darf aber nicht durch.
+    #[test]
+    fn gespeicherter_zeitpunkt_verlangt_format_und_vierstelliges_jahr() {
+        for gut in [
+            "2026-12-01 10:00:00",
+            "1995-05-23 08:00:00",
+            "9999-12-31 23:59:59",
+            "0000-01-01 00:00:00",
+        ] {
+            assert!(ist_gespeicherter_zeitpunkt(gut), "{gut}");
+        }
+        for schlecht in [
+            "+262142-12-31 00:00:00",
+            "+10000-01-01 00:00:00",
+            "10000-01-01 00:00:00",
+            "-0001-01-01 00:00:00",
+            "2026-11-01T00:00:00",
+            "2026-9-3 1:02:03",
+            "2026-12-01",
+            "",
+        ] {
+            assert!(!ist_gespeicherter_zeitpunkt(schlecht), "{schlecht}");
         }
     }
 }
