@@ -2273,6 +2273,235 @@ async fn am_spiegel_bleiben_kopplung_und_freigabe_nach_dem_wiederoeffnen_beendet
     assert_eq!(freigaben().await, 0, "keine Freigabe lebt wieder auf");
 }
 
+/// Status des Abrufs `GET /api/external/v1/situation-picture` mit dem Schlüssel eines Links.
+async fn lagebild_abruf(i: &Instanz, schluessel: &str) -> StatusCode {
+    use axum::body::Body;
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+    i.app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/external/v1/situation-picture")
+                .header(header::AUTHORIZATION, format!("Bearer {schluessel}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}
+
+/// LLH-2229: Schließt der Führer ohne Netz ab und öffnet binnen 24 Stunden wieder, sieht der
+/// Spiegel beim nächsten Abgleich nur `aktiv` → `aktiv`. Den verpassten Abschluss erkennt er am
+/// Abschlusszähler des Kopfs: Ein Lagebild-Link „bis Einsatzende“, eine Gerätekopplung und eine
+/// Freigabe am Spiegel enden trotzdem (Spec `einsatz-abschluss`, „Kopplung bleibt beendet am
+/// Spiegel“).
+#[tokio::test]
+async fn am_spiegel_enden_zugaenge_auch_wenn_abschluss_und_wiederoeffnen_dazwischen_lagen() {
+    use lifeline_hub::lagebild_extern::{self, LagebildDauer, LagebildStufe};
+
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen_mit(&hub.app, &hub.admin, "Alarm Hub").await;
+    etb_eintrag(&hub, e, "Alarm eingegangen").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&elw).await;
+    let kopplung = kopplung_und_freigabe_am_spiegel(&elw, s, 1).await;
+    let admin: i64 = eine(
+        &elw.pool,
+        "SELECT id FROM benutzer WHERE benutzername = 'admin'",
+    )
+    .await;
+    let schluessel = lagebild_extern::neuer_schluessel();
+    let mut conn = elw.pool.acquire().await.unwrap();
+    lagebild_extern::anlegen_tx(
+        &mut conn,
+        s,
+        "Presse",
+        LagebildStufe::Oeffentlich,
+        LagebildDauer::Einsatzende,
+        &lagebild_extern::hash(&schluessel),
+        admin,
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        lagebild_abruf(&elw, &schluessel).await,
+        StatusCode::OK,
+        "vor dem Abschluss gilt der Link am Spiegel"
+    );
+
+    // Abschluss und Wiederöffnen am Führer, ohne dass der Spiegel dazwischen abgleicht.
+    let (st, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert!(st.is_success(), "{v}");
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{e}/reopen"),
+        &hub.admin,
+        Some(&json!({ "grund": "Versehen" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    let status: String = eine(
+        &elw.pool,
+        &format!("SELECT status FROM einsatz WHERE id = {s}"),
+    )
+    .await;
+    assert_eq!(status, "aktiv", "der Spiegel sah nie einen Abschluss");
+
+    assert_eq!(
+        lagebild_abruf(&elw, &schluessel).await,
+        StatusCode::UNAUTHORIZED,
+        "der Link „bis Einsatzende“ endet mit dem verpassten Abschluss"
+    );
+    let widerrufen: Option<String> = eine(
+        &elw.pool,
+        &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {kopplung}"),
+    )
+    .await;
+    assert!(
+        widerrufen.is_some(),
+        "die Kopplung am Spiegel ist widerrufen"
+    );
+    let freigaben: i64 = eine(
+        &elw.pool,
+        &format!("SELECT COUNT(*) FROM maschinenzugang_freigabe WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(freigaben, 0, "die Freigabe am Spiegel endet");
+
+    // Ein Kopf ohne neuen Abschluss (gleicher Zähler) beendet nichts, was danach am Spiegel
+    // entstand.
+    let zweite = kopplung_und_freigabe_am_spiegel(&elw, s, 2).await;
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "PATCH",
+        &format!("/api/incidents/{e}"),
+        &hub.admin,
+        Some(&json!({ "bezeichnung": "Alarm Hub, Lage ruhig" })),
+    )
+    .await;
+    assert!(st.is_success(), "{v}");
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    let bezeichnung: String = eine(
+        &elw.pool,
+        &format!("SELECT bezeichnung FROM einsatz WHERE id = {s}"),
+    )
+    .await;
+    assert_eq!(bezeichnung, "Alarm Hub, Lage ruhig", "der Kopf kam an");
+    let widerrufen: Option<String> = eine(
+        &elw.pool,
+        &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {zweite}"),
+    )
+    .await;
+    assert!(widerrufen.is_none(), "ohne neuen Abschluss bleibt sie");
+}
+
+/// LLH-2229: Ein Spiegel, der beim Abschluss des Führers noch keinen Zähler kannte (etwa weil er
+/// erst nach dem Führer auf diesen Stand kam), übernimmt den ersten gelieferten Zähler nur: Kein
+/// Zugang endet ohne Abschluss. Einen Abschluss danach erkennt er wieder.
+#[tokio::test]
+async fn ein_spiegel_ohne_zaehler_beendet_nichts_und_erkennt_den_naechsten_abschluss() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen_mit(&hub.app, &hub.admin, "Alarm Hub").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&elw).await;
+    let schliessen_und_oeffnen = || async {
+        let (st, v) = common::anfrage(
+            &hub.app,
+            "POST",
+            &format!("/api/incidents/{e}/close"),
+            &hub.admin,
+            None,
+        )
+        .await;
+        assert!(st.is_success(), "{v}");
+        let (st, v) = common::anfrage_json(
+            &hub.app,
+            "POST",
+            &format!("/api/incidents/{e}/reopen"),
+            &hub.admin,
+            Some(&json!({ "grund": "Versehen" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+    };
+    let zaehler = || async {
+        eine::<i64>(
+            &elw.pool,
+            &format!("SELECT abschluss_zaehler FROM einsatz WHERE id = {s}"),
+        )
+        .await
+    };
+    let widerrufen = |kopplung: i64| {
+        let pool = elw.pool.clone();
+        async move {
+            eine::<Option<String>>(
+                &pool,
+                &format!("SELECT widerrufen_at FROM geraet_kopplung WHERE id = {kopplung}"),
+            )
+            .await
+            .is_some()
+        }
+    };
+    assert_eq!(zaehler().await, 0);
+
+    // Der Führer schließt ab und öffnet wieder; der Spiegel kennt den Zähler danach nicht (wie
+    // ein Spiegel, der erst später auf diesen Stand kam).
+    schliessen_und_oeffnen().await;
+    abgleichen(&elw).await;
+    let mut tx = elw.pool.begin().await.unwrap();
+    for sql in [
+        "INSERT INTO spiegel_uebernahme (id) VALUES (1)".to_string(),
+        format!("UPDATE einsatz SET abschluss_zaehler = 0 WHERE id = {s}"),
+        format!("UPDATE einsatz_spiegel SET abschluss_zaehler_bekannt = 0 WHERE einsatz_id = {s}"),
+        "DELETE FROM spiegel_uebernahme".to_string(),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+
+    let erste = kopplung_und_freigabe_am_spiegel(&elw, s, 1).await;
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "PATCH",
+        &format!("/api/incidents/{e}"),
+        &hub.admin,
+        Some(&json!({ "bezeichnung": "Alarm Hub, Lage ruhig" })),
+    )
+    .await;
+    assert!(st.is_success(), "{v}");
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    assert_eq!(zaehler().await, 1, "der erste Zähler wird übernommen");
+    assert!(!widerrufen(erste).await, "ohne Abschluss endet nichts");
+
+    schliessen_und_oeffnen().await;
+    for _ in 0..2 {
+        abgleichen(&elw).await;
+    }
+    assert_eq!(zaehler().await, 2);
+    assert!(widerrufen(erste).await, "den nächsten Abschluss erkennt er");
+}
+
 /// Erika als Mitarbeit am Führer (ELW); der Hub spiegelt den Einsatz. Gibt Einsatz am ELW,
 /// Spiegel am Hub und Erikas Cookie am Hub zurück.
 async fn mitarbeit_am_spiegel(hub: &Instanz, elw: &Instanz) -> (i64, i64, String) {
