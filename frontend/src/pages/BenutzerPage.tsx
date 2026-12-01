@@ -218,9 +218,10 @@ export default function BenutzerPage() {
   });
 
   // „Reaktivieren" in der Zeile — eigene Mutation, damit sein Fehler an der Seite steht und
-  // nicht im Bearbeiten-Dialog (und umgekehrt).
+  // nicht im Bearbeiten-Dialog (und umgekehrt). Sie trägt das Konto, wie es beim Klick war: der
+  // Fehlertitel nennt dasselbe Wort wie der Menüeintrag („Freischalten“, LLH-2237).
   const reaktivieren = useMutation({
-    mutationFn: (id: number) => bearbeiteBenutzer(id, { aktiv: true }),
+    mutationFn: (b: BenutzerAnzeige) => bearbeiteBenutzer(b.id, { aktiv: true }),
     onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
   });
 
@@ -238,13 +239,13 @@ export default function BenutzerPage() {
   });
 
   /** Zeilenaktionen teilen EINEN Hinweis: die neue räumt den Fehler der anderen. */
-  const zeilenAktion = (aktion: 'deaktivieren' | 'reaktivieren', id: number) => {
+  const zeilenAktion = (aktion: 'deaktivieren' | 'reaktivieren', b: BenutzerAnzeige) => {
     if (aktion === 'deaktivieren') {
       reaktivieren.reset();
-      deaktivieren.mutate(id);
+      deaktivieren.mutate(b.id);
     } else {
       deaktivieren.reset();
-      reaktivieren.mutate(id);
+      reaktivieren.mutate(b);
     }
   };
 
@@ -356,7 +357,7 @@ export default function BenutzerPage() {
     // Zeilengescopte Ladeanzeige: ohne Rückmeldung lädt der Klick zum zweiten ein.
     laeuft: (b) =>
       (deaktivieren.isPending && deaktivieren.variables === b.id) ||
-      (reaktivieren.isPending && reaktivieren.variables === b.id),
+      (reaktivieren.isPending && reaktivieren.variables?.id === b.id),
     onWahl: (key, b) => {
       const aktion = key as ZeilenAktion;
       if (aktion === 'bearbeiten') {
@@ -372,8 +373,8 @@ export default function BenutzerPage() {
         deaktivieren.reset();
         reaktivieren.reset();
         setDeaktivierenVon(b);
-      } else if (b.aktiv) zeilenAktion('deaktivieren', b.id);
-      else zeilenAktion('reaktivieren', b.id);
+      } else if (b.aktiv) zeilenAktion('deaktivieren', b);
+      else zeilenAktion('reaktivieren', b);
     },
   };
 
@@ -496,7 +497,13 @@ export default function BenutzerPage() {
           fehler={
             deaktivierenVon || leitungRueckfrage ? null : (deaktivieren.error ?? reaktivieren.error)
           }
-          fehlerTitel={deaktivieren.isError ? 'Nicht deaktiviert' : 'Nicht reaktiviert'}
+          fehlerTitel={
+            deaktivieren.isError
+              ? 'Nicht deaktiviert'
+              : reaktivieren.variables?.passwort_gesetzt === false
+                ? 'Nicht freigeschaltet'
+                : 'Nicht reaktiviert'
+          }
         />
       }
     >

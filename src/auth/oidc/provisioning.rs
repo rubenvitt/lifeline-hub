@@ -480,11 +480,12 @@ mod tests {
         seed_org(&pool).await;
         let c = claims("https://idp.example", "sub-race", Some("racer"), None);
 
-        // Simuliert den Race-Gewinner: Konto existiert bereits mit (issuer, subject).
+        // Simuliert den Race-Gewinner: Konto existiert bereits mit (issuer, subject). Ein
+        // JIT-Konto entsteht inaktiv und wartet auf Freischaltung (LLH-2177), also auch dieses.
         sqlx::query(
             "INSERT INTO benutzer \
-             (org_id, anzeigename, benutzername, passwort_hash, oidc_issuer, oidc_subject) \
-             VALUES (1, 'Racer', 'racer', ?, 'https://idp.example', 'sub-race')",
+             (org_id, anzeigename, benutzername, passwort_hash, oidc_issuer, oidc_subject, aktiv) \
+             VALUES (1, 'Racer', 'racer', ?, 'https://idp.example', 'sub-race', 0)",
         )
         .bind(PASSWORT_HASH_SSO_ONLY)
         .execute(&pool)
@@ -493,6 +494,10 @@ mod tests {
 
         let benutzer = finde_oder_provisioniere(&pool, &c).await.unwrap();
         assert_eq!(benutzer.benutzername, "racer");
+        assert!(
+            !benutzer.aktiv,
+            "der Race-Verlierer übernimmt das Konto des Gewinners, ohne es freizuschalten"
+        );
 
         let anzahl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benutzer")
             .fetch_one(&pool)
