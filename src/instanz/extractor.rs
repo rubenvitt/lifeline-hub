@@ -62,10 +62,10 @@ pub struct GekoppelteInstanz {
 /// So viele Zeichen einer frei gewählten `kid` stehen höchstens im Log (LLH-2232).
 const KID_IM_LOG: usize = 8;
 
-/// Drossel der Zeile „Anfrage einer Instanz abgelehnt“ vor der Signatur, je Grund (LLH-2232). Der
-/// Schlüssel ist nie die `kid`: Die wählt der Absender frei, und die Tabelle wüchse mit jeder
-/// Anfrage. Die Gründe sind eine feste Menge („ohne Token“, „unbekannte Instanz“, die Texte von
-/// [`SignaturError`]).
+/// Drossel der Zeile „Anfrage einer Instanz abgelehnt“ vor der Signatur, je Grund, bei gefundener
+/// Kopplung je Grund und Kopplung (LLH-2232, [`reject_gezaehlt`]). Der Schlüssel ist nie die
+/// `kid`: Die wählt der Absender frei, und die Tabelle wüchse mit jeder Anfrage. Die Gründe sind
+/// eine feste Menge („ohne Token“, „unbekannte Instanz“, die Texte von [`SignaturError`]).
 static ABGELEHNT_VOR_SIGNATUR: SammelzeileJe = SammelzeileJe::neu();
 
 /// Drossel derselben Zeile nach gefundener Kopplung, je Kennung der Kopplung (LLH-2182): Wer ein
@@ -91,7 +91,12 @@ impl std::fmt::Display for Absender<'_> {
             Absender::Keiner => f.write_str("ohne Kennung"),
             Absender::Unbekannt(kid) => {
                 let anfang: String = kid.chars().take(KID_IM_LOG).collect();
-                write!(f, "unbekannte kid {anfang:?}… ({} Bytes)", kid.len())
+                let gekuerzt = if anfang.len() < kid.len() { "…" } else { "" };
+                write!(
+                    f,
+                    "unbekannte kid {anfang:?}{gekuerzt} ({} Bytes)",
+                    kid.len()
+                )
             }
             Absender::Kopplung(kennung) => write!(f, "Kopplung {kennung:?}"),
         }
@@ -138,12 +143,24 @@ fn reject(grund: &str, kennung: &str) -> AppError {
 /// Ablehnung, bevor eine gültige Signatur feststeht (LLH-2182, INST-05): zählt als Fehlversuch der
 /// Quelle ([`rate_limit::instanz`]), die nach [`rate_limit::MAX_FEHLVERSUCHE`] je Fenster gesperrt
 /// wird. Die Logzeile drosselt zusätzlich [`ABGELEHNT_VOR_SIGNATUR`] je Grund (LLH-2232): Wer viele
-/// Adressen hat, käme sonst mit einer Zeile je Anfrage durch.
+/// Adressen hat, käme sonst mit einer Zeile je Anfrage durch. Ist die Kopplung schon gefunden
+/// (Signatur ungültig, fremdes Ziel), je Grund und Kopplung: Eine Flut mit der Kennung von A
+/// verdeckt sonst die falsche Signatur von B. Beides ist eine endliche Menge, nie die `kid`.
 fn reject_gezaehlt(peer_ip: Option<IpAddr>, grund: &str, absender: Absender<'_>) -> AppError {
     if let Some(ip) = peer_ip {
         rate_limit::instanz::fehlversuch(ip);
     }
-    ablehnung_melden(&ABGELEHNT_VOR_SIGNATUR, grund, grund, absender, peer_ip);
+    let schluessel = match absender {
+        Absender::Kopplung(kennung) => format!("{grund} {kennung}"),
+        Absender::Keiner | Absender::Unbekannt(_) => grund.to_string(),
+    };
+    ablehnung_melden(
+        &ABGELEHNT_VOR_SIGNATUR,
+        &schluessel,
+        grund,
+        absender,
+        peer_ip,
+    );
     AppError::Unauthorized
 }
 
@@ -464,8 +481,9 @@ mod tests {
             .collect()
     }
 
-    /// Akzeptanzkriterium LLH-2232: 1000 Anfragen ohne Token von 1000 Quellen ergeben eine
-    /// Zeile; die Sperre je Quelle greift erst nach zehn Versuchen derselben Adresse.
+    /// Akzeptanzkriterium LLH-2232: 1000 Ablehnungen „ohne Token“ mit wechselnder Adresse ergeben
+    /// eine Zeile; die Drossel zählt je Grund, die Adresse teilt die Zählung nicht. Dass der
+    /// Eingang über diese Drossel läuft, belegt `erfundene_kennungen_fuellen_das_log_nicht`.
     /// Mutationsprobe: ohne Drossel 1000 Zeilen.
     #[test]
     fn tausend_anfragen_ohne_token_sind_eine_zeile() {
@@ -559,6 +577,36 @@ mod tests {
         }
         let log = puffer.text();
         assert_eq!(zeilen(&log).len(), 1, "{log}");
+    }
+
+    /// Vor der Signatur, aber mit gefundener Kopplung (Signatur ungültig, fremdes Ziel), zählt
+    /// jede Kopplung für sich: Wer mit der Kennung von A flutet, verdeckt nicht die falsche
+    /// Signatur von B nach einem Schlüsselwechsel. Mutationsprobe: Schlüssel nur der Grund.
+    #[test]
+    fn eine_geflutete_kopplung_verdeckt_keine_andere() {
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let grund = SignaturError::Signatur.to_string();
+        for _ in 0..100 {
+            let _ = reject_gezaehlt(None, &grund, Absender::Kopplung("test-llh-2232-a"));
+        }
+        let _ = reject_gezaehlt(None, &grund, Absender::Kopplung("test-llh-2232-b"));
+        let log = puffer.text();
+        let zeilen = zeilen(&log);
+        assert_eq!(zeilen.len(), 2, "{log}");
+        assert!(zeilen[1].contains("test-llh-2232-b"), "{log}");
+    }
+
+    /// „…“ steht nur, wenn wirklich gekürzt wurde.
+    #[test]
+    fn kurze_kid_steht_ohne_auslassungszeichen() {
+        assert_eq!(
+            Absender::Unbekannt("abc").to_string(),
+            r#"unbekannte kid "abc" (3 Bytes)"#
+        );
+        assert_eq!(
+            Absender::Unbekannt("abcdefghi").to_string(),
+            r#"unbekannte kid "abcdefgh"… (9 Bytes)"#
+        );
     }
 
     /// Nach gefundener Kopplung je Kennung: eine laute Kopplung verdeckt keine leise.
