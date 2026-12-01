@@ -443,6 +443,8 @@ async fn uebernehme_zeilen(
         .await?;
     }
     super::anhang::merke_inhalte(conn, einsatz_id, &ergebnis.inhalte).await?;
+    // Was per CASCADE mit einer Elternzeile ging, hat `loeschen` nicht erreicht (LLH-2227).
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Ab 0 geliefert (neu, wieder angebunden oder der Führer nach einer Wiederherstellung):
     // der Stand gilt, wie er kommt. Ebenso, wenn eine Zeile nicht übernommen wurde, auch wenn er
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
@@ -509,7 +511,7 @@ async fn loeschen(
     .execute(&mut *conn)
     .await?;
     if t.blob.is_some() && geloescht.rows_affected() > 0 {
-        super::anhang::vergiss(conn, t.name, &lokal).await?;
+        super::anhang::vergiss(conn, einsatz_id, t.name, &lokal).await?;
     }
     sqlx::query(
         "DELETE FROM spiegel_herkunft WHERE einsatz_id = ? AND art = ? AND fremder_schluessel = ?",
