@@ -204,7 +204,9 @@ fn gate_huellen(quelle: &str) -> Vec<String> {
                 continue;
             }
             if schluessel == "use " {
-                namen.extend(gate_umbenennungen(&ohne_kommentare(definition_ab(quelle, pos))));
+                namen.extend(gate_umbenennungen(&ohne_kommentare(definition_ab(
+                    quelle, pos,
+                ))));
                 continue;
             }
             let (name, nach) = ident_bei(quelle, pos);
@@ -621,7 +623,9 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
     );
     // Ein Umbenennen per `use … as` und eine `enum`-Hülle zählen ebenso (Review LLH-2247).
     assert_eq!(
-        gate_huellen("use crate::einsatz::kontext::EinsatzErfassungszugriff as EinsatzLesezugriff;"),
+        gate_huellen(
+            "use crate::einsatz::kontext::EinsatzErfassungszugriff as EinsatzLesezugriff;"
+        ),
         vec!["EinsatzLesezugriff"]
     );
     assert_eq!(
@@ -638,7 +642,9 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
     );
     // Ein Gate, das nur ein Kommentar im Rumpf nennt, ist keine Hülle.
     assert_eq!(
-        gate_huellen("pub struct Rechte {\n    /// wie `EinsatzVerwaltungszugriff`\n    pub a: bool,\n}"),
+        gate_huellen(
+            "pub struct Rechte {\n    /// wie `EinsatzVerwaltungszugriff`\n    pub a: bool,\n}"
+        ),
         Vec::<String>::new()
     );
     // Ein Gate in einer Funktionssignatur ist keine Hülle.

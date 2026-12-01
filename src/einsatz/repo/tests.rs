@@ -2409,7 +2409,8 @@ async fn mitgliedschaft_aendern_am_abgeschlossenen_einsatz_ist_409() {
         .unwrap();
     abschliessen(&pool, einsatz.id, leit).await.unwrap();
 
-    let gesperrt = |e: AppError| matches!(e, AppError::Conflict(ref m) if m.contains("abgeschlossen"));
+    let gesperrt =
+        |e: AppError| matches!(e, AppError::Conflict(ref m) if m.contains("abgeschlossen"));
     let e = setze_rolle(&pool, einsatz.id, erika, EinsatzRolle::Fuehrungspersonal)
         .await
         .unwrap_err();

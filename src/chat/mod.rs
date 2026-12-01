@@ -38,8 +38,7 @@ impl BezugTyp {
     /// Moduls, das er nicht sehen darf. Jeder Schlüssel kommt aus dem Modul-Marker.
     pub fn modul_key(self) -> &'static str {
         use crate::einsatz::modul::{
-            Auftraege, Lageberichte, Meldungen, ModulMarker, Personen, Schaeden,
-            Unfallhilfsstellen,
+            Auftraege, Lageberichte, Meldungen, ModulMarker, Personen, Schaeden, Unfallhilfsstellen,
         };
         let key = match self {
             BezugTyp::Schaden => Schaeden::KEY,
