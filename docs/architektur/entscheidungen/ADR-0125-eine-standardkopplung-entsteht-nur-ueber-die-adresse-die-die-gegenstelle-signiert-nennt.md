@@ -6,7 +6,7 @@ datum: 2026-12-01
 gilt_fuer:
   - src/routes/instanz.rs
   - src/instanz/repo.rs
-  - migrations/0407_instanz_kopplungscode_adresse.sql
+  - migrations/0408_instanz_kopplungscode_adresse.sql
   - frontend/src/instanz/InstanzkopplungSeite.tsx
 herleitung:
   - docs/superpowers/specs/2026-12-01-r12ml55x-adresse-signiert-design.md
@@ -38,7 +38,7 @@ verlange 'fn check_adresse_antwort' src/routes/instanz.rs
 verlange 'match check_adresse_antwort\(a\.adresse\.as_deref\(\), adresse\)' src/routes/instanz.rs
 verlange 'Dieser Code gilt für die Adresse' src/routes/instanz.rs
 verlange 'InstanzKopplungArt::VorOrt => Ok\(None\)' src/routes/instanz.rs
-verlange 'ADD COLUMN adresse' migrations/0407_instanz_kopplungscode_adresse.sql
+verlange 'ADD COLUMN adresse' migrations/0408_instanz_kopplungscode_adresse.sql
 verlange "art: 'standard', adresse" frontend/src/instanz/InstanzkopplungSeite.tsx
 ```
 
