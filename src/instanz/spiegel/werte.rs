@@ -6,6 +6,9 @@
 //! oder `_bis` endet oder die in [`ZEITPUNKTE_OHNE_ENDUNG`] steht, und die nicht in
 //! [`KEINE_ZEITPUNKTE`] steht. Die Tests dieses Moduls halten beide Listen vollständig.
 
+use super::schema::{Spalte, Tabelle};
+use serde_json::Value;
+
 /// Zeitspalten ohne Endung `_at`, `_seit` oder `_bis` (Tabelle, Spalte).
 pub const ZEITPUNKTE_OHNE_ENDUNG: &[(&str, &str)] = &[
     ("etb_eintrag", "ereigniszeit"),
@@ -49,6 +52,121 @@ pub const KEINE_ZEITPUNKTE: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// Zahlen der Gegenstelle, die in eine Zeitrechnung gehen, mit dem Prüfer der API
+/// (Tabelle, Spalte, Prüfer). Ein ungültiger Wert gilt als nicht geliefert.
+pub const ZAHLEN: &[(&str, &str, fn(i64) -> bool)] = &[
+    (
+        "einsatz_einstellungen",
+        "retention_dauer_tage",
+        crate::einsatz::einstellungen::ist_gueltige_retention_dauer,
+    ),
+    (
+        "einsatz_einstellungen",
+        "schichtplan_max_dienst_min",
+        |n| crate::abloesung::schichtplan::MAX_DIENST_BEREICH.contains(&n),
+    ),
+    (
+        "einsatz_einstellungen",
+        "schichtplan_min_ruhe_min",
+        |n| crate::abloesung::schichtplan::MIN_RUHE_BEREICH.contains(&n),
+    ),
+];
+
+/// Was mit einem ungültigen Wert geschieht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Umgang {
+    /// Die Spalte wird `NULL` (nullbare Zeitspalte).
+    Leer,
+    /// Die Spalte fällt aus den Werten: Eine vorhandene Zeile behält ihren Wert, eine neue bekommt
+    /// die Vorgabe (D7 der Spiegel-Change).
+    NichtGeliefert,
+}
+
+/// Ein verworfener Wert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Abweichung {
+    pub spalte: String,
+    pub umgang: Umgang,
+    /// Der Wert der Gegenstelle, gekürzt fürs Log.
+    pub wert: String,
+}
+
+/// Ergebnis von [`pruefe`].
+#[derive(Debug, Default)]
+pub struct Geprueft {
+    pub abweichungen: Vec<Abweichung>,
+    /// Eine entfernte Pflichtspalte ohne Vorgabe: Eine neue Zeile lässt sich ohne sie nicht
+    /// anlegen.
+    pub pflicht_ohne_vorgabe: Option<String>,
+}
+
+/// Prüft die abgebildeten Werte einer Zeile der Tabelle `t` und setzt ungültige Zeitpunkte und
+/// Zahlen nach [`Umgang`] um.
+pub fn pruefe(t: &Tabelle, werte: &mut Vec<(String, Value)>) -> Geprueft {
+    let mut g = Geprueft::default();
+    werte.retain_mut(|(name, wert)| {
+        let Some(spalte) = t.spalte(name) else {
+            return true;
+        };
+        let umgang = if spalte.zeitpunkt {
+            if ist_gueltiger_zeitpunkt(spalte, wert) {
+                return true;
+            }
+            if spalte.nullbar {
+                Umgang::Leer
+            } else {
+                Umgang::NichtGeliefert
+            }
+        } else if let Some((.., pruefer)) = ZAHLEN
+            .iter()
+            .find(|(tab, s, _)| *tab == t.name && *s == name.as_str())
+        {
+            if wert.is_null() || wert.as_i64().is_some_and(pruefer) {
+                return true;
+            }
+            Umgang::NichtGeliefert
+        } else {
+            return true;
+        };
+        g.abweichungen.push(Abweichung {
+            spalte: name.clone(),
+            umgang,
+            wert: kurz(wert),
+        });
+        match umgang {
+            Umgang::Leer => {
+                *wert = Value::Null;
+                true
+            }
+            Umgang::NichtGeliefert => {
+                if spalte.pflicht {
+                    g.pflicht_ohne_vorgabe = Some(name.clone());
+                }
+                false
+            }
+        }
+    });
+    g
+}
+
+fn ist_gueltiger_zeitpunkt(spalte: &Spalte, wert: &Value) -> bool {
+    match wert {
+        Value::Null => true,
+        Value::String(s) if s.is_empty() => spalte.vorgabe_leer,
+        Value::String(s) => crate::zeit::ist_gespeicherter_zeitpunkt(s),
+        _ => false,
+    }
+}
+
+/// Ein Wert für Hinweis und Log, höchstens 40 Zeichen.
+fn kurz(wert: &Value) -> String {
+    let text = match wert {
+        Value::String(s) => s.clone(),
+        andere => andere.to_string(),
+    };
+    text.chars().take(40).collect()
+}
+
 /// Ob die Spalte `spalte` der gespiegelten Tabelle `tabelle` mit SQL-Typ `typ` einen Zeitpunkt
 /// hält (Moduldoku).
 pub fn ist_zeitspalte(tabelle: &str, spalte: &str, typ: &str) -> bool {
@@ -67,6 +185,134 @@ mod tests {
     use super::*;
     use crate::instanz::spiegel::art;
     use crate::instanz::spiegel::schema::{self, LOKALE_SPALTEN};
+    use serde_json::json;
+
+    fn werte(paare: &[(&str, Value)]) -> Vec<(String, Value)> {
+        paare
+            .iter()
+            .map(|(s, v)| ((*s).to_owned(), v.clone()))
+            .collect()
+    }
+
+    async fn tabelle(name: &str) -> &'static schema::Tabelle {
+        schema::schema().await.unwrap().tabelle(name).unwrap()
+    }
+
+    fn wert<'a>(w: &'a [(String, Value)], spalte: &str) -> Option<&'a Value> {
+        w.iter().find(|(s, _)| s == spalte).map(|(_, v)| v)
+    }
+
+    #[tokio::test]
+    async fn ungueltiger_zeitpunkt_in_nullbarer_spalte_wird_leer() {
+        let t = tabelle("einsatz").await;
+        let mut w = werte(&[("abgeschlossen_at", json!("+262142-12-31 00:00:00"))]);
+        let g = pruefe(t, &mut w);
+        assert_eq!(wert(&w, "abgeschlossen_at"), Some(&Value::Null));
+        assert_eq!(g.abweichungen.len(), 1);
+        assert_eq!(g.abweichungen[0].spalte, "abgeschlossen_at");
+        assert_eq!(g.abweichungen[0].umgang, Umgang::Leer);
+        assert_eq!(g.pflicht_ohne_vorgabe, None);
+    }
+
+    #[tokio::test]
+    async fn iso_mit_t_ist_ungueltig() {
+        let t = tabelle("einsatz").await;
+        let mut w = werte(&[("retention_bis", json!("2026-11-01T00:00:00"))]);
+        let g = pruefe(t, &mut w);
+        assert_eq!(wert(&w, "retention_bis"), Some(&Value::Null));
+        assert_eq!(g.abweichungen[0].umgang, Umgang::Leer);
+    }
+
+    #[tokio::test]
+    async fn ungueltiger_zeitpunkt_in_pflichtspalte_mit_vorgabe_faellt_weg() {
+        let t = tabelle("einsatz").await;
+        let mut w = werte(&[
+            ("bezeichnung", json!("Hochwasser")),
+            ("begonnen_at", json!("kaputt")),
+        ]);
+        let g = pruefe(t, &mut w);
+        assert_eq!(wert(&w, "begonnen_at"), None);
+        assert_eq!(wert(&w, "bezeichnung"), Some(&json!("Hochwasser")));
+        assert_eq!(g.abweichungen[0].umgang, Umgang::NichtGeliefert);
+        assert_eq!(g.pflicht_ohne_vorgabe, None);
+    }
+
+    #[tokio::test]
+    async fn pflichtspalte_ohne_vorgabe_wird_gemeldet() {
+        let t = tabelle("etb_eintrag").await;
+        let mut w = werte(&[("ereigniszeit", json!("x"))]);
+        let g = pruefe(t, &mut w);
+        assert_eq!(wert(&w, "ereigniszeit"), None);
+        assert_eq!(g.pflicht_ohne_vorgabe.as_deref(), Some("ereigniszeit"));
+    }
+
+    #[tokio::test]
+    async fn leerer_text_nur_bei_vorgabe_leer() {
+        let t = tabelle("einsatz").await;
+        let mut w = werte(&[("angelegt_at", json!(""))]);
+        assert!(pruefe(t, &mut w).abweichungen.is_empty());
+        assert_eq!(wert(&w, "angelegt_at"), Some(&json!("")));
+        let mut w = werte(&[("abgeschlossen_at", json!(""))]);
+        assert_eq!(pruefe(t, &mut w).abweichungen[0].umgang, Umgang::Leer);
+    }
+
+    #[tokio::test]
+    async fn kein_text_ist_ungueltig() {
+        let t = tabelle("einsatz").await;
+        for v in [json!(20261201), json!(true), json!({"a": 1})] {
+            let mut w = werte(&[("abgeschlossen_at", v.clone())]);
+            assert_eq!(pruefe(t, &mut w).abweichungen.len(), 1, "{v}");
+            assert_eq!(wert(&w, "abgeschlossen_at"), Some(&Value::Null));
+        }
+    }
+
+    #[tokio::test]
+    async fn gueltige_werte_bleiben_unveraendert() {
+        let t = tabelle("einsatz").await;
+        let vorher = werte(&[
+            ("abgeschlossen_at", json!("2026-12-01 10:00:00")),
+            ("retention_bis", json!("1995-01-01 00:00:00")),
+            ("geloescht_at", Value::Null),
+            ("bezeichnung", json!("+262142-12-31 00:00:00")),
+        ]);
+        let mut w = vorher.clone();
+        assert!(pruefe(t, &mut w).abweichungen.is_empty());
+        assert_eq!(w, vorher);
+    }
+
+    #[tokio::test]
+    async fn zahlen_ausserhalb_der_api_grenzen_fallen_weg() {
+        let t = tabelle("einsatz_einstellungen").await;
+        let mut w = werte(&[
+            ("retention_dauer_tage", json!(1_000_000_000)),
+            ("schichtplan_min_ruhe_min", json!(i64::MAX)),
+            ("schichtplan_max_dienst_min", json!(59)),
+        ]);
+        let g = pruefe(t, &mut w);
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(g.abweichungen.len(), 3);
+        assert!(g.abweichungen.iter().all(|a| a.umgang == Umgang::NichtGeliefert));
+        assert_eq!(g.pflicht_ohne_vorgabe, None);
+
+        let vorher = werte(&[
+            ("retention_dauer_tage", json!(3650)),
+            ("schichtplan_min_ruhe_min", json!(0)),
+            ("schichtplan_max_dienst_min", Value::Null),
+        ]);
+        let mut w = vorher.clone();
+        assert!(pruefe(t, &mut w).abweichungen.is_empty());
+        assert_eq!(w, vorher);
+
+        let mut w = werte(&[("retention_dauer_tage", json!(1.5))]);
+        assert_eq!(pruefe(t, &mut w).abweichungen.len(), 1);
+        assert!(w.is_empty());
+    }
+
+    #[test]
+    fn der_wert_in_der_abweichung_ist_gekuerzt() {
+        assert_eq!(kurz(&json!("x".repeat(100))).chars().count(), 40);
+        assert_eq!(kurz(&json!(12)), "12");
+    }
 
     /// (Tabelle, Spalte, Typ, Vorgabe) aller gelieferten Spalten gespiegelter Tabellen, aus dem
     /// Schema der Migrationen.
