@@ -1361,14 +1361,17 @@ Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-lae
   durch `DELETE /api/ios-push/registration`, Logout (die Anmeldungen der Sitzung, in einer
   Transaktion mit der Sitzung, `session::abmelden`), „Sitzungen beenden“ (eine Sitzung: deren Anmeldungen; alle anderen: alle des Kontos
   außer denen der behaltenen Sitzung, auch die ohne Sitzung, `repo::loeschen_fuer_benutzer_ausser`;
-  ein Admin für eine andere Person: alle des Kontos), Deaktivieren (jeder Weg, der `aktiv` auf 0
-  setzt, über `session::konto_deaktiviert`) und Löschen des Kontos,
-  `POST /api/ios-push/unregister` der
-  App und `token_ungueltig`. Der Ablauf einer Sitzung und ein Passwortwechsel lassen sie stehen
-  (`session_token_hash` ist `ON DELETE SET NULL`); `GET /api/ios-push` nennt dann
-  `an_dieser_sitzung: false`, und der Client bindet sie per `PUT` an die neue Sitzung, damit ein
-  Logout sie wieder mitnimmt. Ein neuer Weg, der Konten sperrt oder alle
-  Sitzungen beendet, entscheidet über die Anmeldungen mit.
+  ein Admin für eine andere Person: alle des Kontos), jeder Weg über `session::alle_loeschen`
+  (alle des Kontos: Deaktivieren über `session::konto_deaktiviert`, Einmalpasswort,
+  Zweitfaktor-Reset, Notfall-Reset, Passkeys mit Sitzungsende, „ELW verloren“; LLH-2321), der
+  Passwortwechsel über `session::andere_loeschen` (alle außer denen der eigenen Sitzung, auch die
+  ohne Sitzung), Löschen des Kontos, `POST /api/ios-push/unregister` der App und
+  `token_ungueltig`. Nur der Ablauf einer Sitzung lässt sie stehen (`session_token_hash` ist
+  `ON DELETE SET NULL`); `GET /api/ios-push` nennt dann `an_dieser_sitzung: false`, und der
+  Client bindet sie per `PUT` an die neue Sitzung, damit ein Logout sie wieder mitnimmt. Wer
+  Sitzungen beendet, nimmt die Anmeldungen in `session::alle_loeschen`/`andere_loeschen` mit,
+  nie daneben; ein neuer Weg, der Konten sperrt, ohne die Sitzungen zu beenden, entscheidet
+  über die Anmeldungen selbst.
 - **Keine Sicherung trägt iOS-Push:** `backup::scrub_sessions` leert mit `session` auch
   `ios_push_anmeldung` und `ios_push_relais` (Token, Geräteschlüssel, Relais-Geheimnis). Eine neue
   Tabelle mit solchen Werten kommt dort dazu.

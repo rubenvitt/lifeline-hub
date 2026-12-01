@@ -311,7 +311,10 @@ die Meldung; war gerade ein anderer Server offen, wechselt die App dorthin. Ande
 wirkt der Schalter auch nach dem Ablauf der Anmeldung weiter. Die Meldungen enden mit dem
 Ausschalten, dem Abmelden in der App, „Beenden“ dieser Anmeldung oder „Alle anderen beenden“ von
 einem anderen Gerät aus (Profil → „Anmeldungen“; so auch für ein verlorenes iPhone, selbst wenn
-seine Anmeldung dort nicht mehr steht) und dem Entfernen des Servers aus der Serverliste der App;
+seine Anmeldung dort nicht mehr steht), „Passwort ändern“ (Profil → „Sicherheit“), wenn die
+Administration alle Anmeldungen der Person beendet, sie deaktiviert, ihren zweiten Faktor
+zurücksetzt oder ein Einmalpasswort vergibt (siehe [Gerät verloren](geraet-verloren.md)), und dem
+Entfernen des Servers aus der Serverliste der App;
 ohne Netz holt die App die Abmeldung beim nächsten Start nach. Alarme kommen
 auch durch einen Fokus, sofern das in den iOS-Einstellungen für „Lifeline“ nicht abgeschaltet ist;
 bei stummgeschaltetem iPhone bleiben sie leise.
