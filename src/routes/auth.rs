@@ -240,14 +240,19 @@ enum GesperrterWeg {
 /// Anfrage einer gesperrten Quelle eine Zeile, und der Zweig ist für einen Fremden billig; mit
 /// einer Drossel je Quelle schriebe jede seiner Quellen eine.
 fn quelle_pruefen(peer_ip: Option<std::net::IpAddr>, weg: GesperrterWeg) -> Result<(), AppError> {
+    quelle_pruefen_mit(peer_ip, weg, sperr_drossel(weg))
+}
+
+/// Die Sammelzeile des Wegs: je Weg eine eigene, sonst verschluckte die Zeile der Anmeldung die
+/// des Zweitfaktors.
+fn sperr_drossel(weg: GesperrterWeg) -> &'static crate::log_drossel::Sammelzeile {
     use crate::log_drossel::Sammelzeile;
     static ANMELDUNG: Sammelzeile = Sammelzeile::neu();
     static ZWEITFAKTOR: Sammelzeile = Sammelzeile::neu();
-    let drossel = match weg {
+    match weg {
         GesperrterWeg::Anmeldung => &ANMELDUNG,
         GesperrterWeg::Zweitfaktor => &ZWEITFAKTOR,
-    };
-    quelle_pruefen_mit(peer_ip, weg, drossel)
+    }
 }
 
 /// [`quelle_pruefen`] mit übergebener Drossel, damit ein Test seine eigene Zeile sieht.
@@ -2971,8 +2976,7 @@ mod tests {
 
     /// Akzeptanzkriterium LLH-2320: 100 gesperrte Quellen (je ein IPv6-/64), die in derselben
     /// Minute je zehnmal anfragen, schreiben je Weg genau eine WARN-Zeile; sie nennt die Zahl
-    /// der gesperrten Quellen. Mutationsprobe: mit einer Zeile je Quelle stehen 100 Zeilen da,
-    /// mit einer Drossel für beide Wege fehlt die Zeile des Zweitfaktors.
+    /// der gesperrten Quellen. Mutationsprobe: mit einer Zeile je Quelle stehen 100 Zeilen da.
     #[tokio::test]
     async fn gesperrte_quellen_schreiben_je_weg_eine_sammelzeile() {
         let quellen: Vec<std::net::IpAddr> = (0..100u128)
@@ -3011,6 +3015,16 @@ mod tests {
             let quellen_feld = crate::test_log::feld(zeilen[0], "quellen");
             assert!(quellen_feld.is_some_and(|n| n >= 100), "{log}");
         }
+    }
+
+    /// LLH-2320: Anmeldung und Zweitfaktor haben je eine eigene Sammelzeile. Mutationsprobe: zeigen
+    /// beide Wege auf dieselbe Drossel, verschluckt die Zeile der Anmeldung die des Zweitfaktors.
+    #[test]
+    fn anmeldung_und_zweitfaktor_haben_je_eine_drossel() {
+        assert!(!std::ptr::eq(
+            sperr_drossel(GesperrterWeg::Anmeldung),
+            sperr_drossel(GesperrterWeg::Zweitfaktor)
+        ));
     }
 
     /// Gegenprobe: ein falsches Passwort zählt weiter und steht im Audit.
