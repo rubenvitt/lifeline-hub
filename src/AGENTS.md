@@ -955,6 +955,16 @@ Herleitung in
     oder eine Panik wird ihr Fehlversuch mit Abstand, nie der Abbruch des Laufs, und `start`
     spawnt jeden Durchlauf. Daten der Gegenstelle prüft die Annahme (`check_antwort`,
     `SpiegelPaket::check`), bevor ein Index, ein `expect` oder eine Rechnung sie trifft.
+  - **Zeitpunkte und Zahlen der Gegenstelle prüft die Übernahme** (LLH-2339, `spiegel::werte`):
+    Eine Zeitspalte nimmt nur `zeit::ist_gespeicherter_zeitpunkt` an (kanonisch, Jahr 0000–9999).
+    Ein ungültiger Wert wird in einer nullbaren Spalte leer und gilt in einer Pflichtspalte als
+    nicht geliefert; eine neue Zeile, der so eine Pflichtspalte ohne Vorgabe fehlt, kommt nicht an
+    und haftet als Hinweis am Spiegel wie „zu groß“. Eine neue Zeitspalte ohne Endung
+    `_at`/`_seit`/`_bis` steht in `werte::ZEITPUNKTE_OHNE_ENDUNG`, eine Spalte, die nur nach Zeit
+    klingt, mit Grund in `werte::KEINE_ZEITPUNKTE`; eine Zahl, die in eine Zeitrechnung geht, mit
+    dem Prüfer der API in `werte::ZAHLEN`. Wächter: die Tests in `spiegel::werte`, auch über die
+    Demo-Daten aller Lagen. Herleitung:
+    `docs/superpowers/specs/2026-12-01-pujt97kp-spiegel-zeitspalten-pruefen-design.md`.
   - **Ein Verweis ohne Fremdschlüssel** in einer gespiegelten Tabelle (polymorpher Bezug,
     Kennung in Text oder JSON) steht in `spiegel::schema::VERWEISE_OHNE_FK` samt Auflösung; ein
     Fremdschlüssel zeigt auf eine gespiegelte Tabelle, auf Stammdaten, `benutzer` oder
