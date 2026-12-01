@@ -859,7 +859,7 @@ async fn inhalte_schreiben(
             )));
         }
         crate::write_retry!(pool, |conn| {
-            if anhang::inhalt_einsetzen(conn, t, &art, lokal, &inhalt).await? {
+            if anhang::inhalt_einsetzen(conn, einsatz_id, t, &art, lokal, &inhalt).await? {
                 Ok(())
             } else {
                 Err(AppError::Internal(format!(

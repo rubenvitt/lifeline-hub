@@ -302,6 +302,13 @@ Spec `webhook-zustellung`, Herleitung
   ein Client je `(lan, pin)` aus `ziel::client`, TLS nur über
   `instanz::zertifikat::tls_config`, das Abrufen vom Ziel nur über `ziel::hole_fingerabdruck`
   mit dem `Erfasser`. Ein geänderter Fingerabdruck zählt im Repo wie ein neues Ziel.
+- **Ruhen beendet eine Störung** (LLH-2240): Trifft der Lauf einen Webhook ruhend an
+  (`webhook::ruht_grund`, jeder Grund), setzt er `fehler_seit`, `fehlversuche` und
+  `naechster_versuch_at` zurück (`repo::mark_ruht`); nach dem Ruhen beginnt eine neue
+  24-h-Frist, `letzter_fehler_*` bleibt als Diagnose. Ein angehaltener Webhook bleibt auch beim
+  Ruhen angehalten. Am gekoppelten ELW antworten Wieder aufnehmen und Ändern mit 409
+  (`zugang_fuer_schreiben`), nur Entfernen geht; wieder aufgenommen wird nach dem Ende der
+  Kopplung.
 
 ## Backend — Adapter (LLH-2017)
 

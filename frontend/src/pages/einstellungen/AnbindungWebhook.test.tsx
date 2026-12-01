@@ -65,11 +65,15 @@ const zugang = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function stelleBereit(z: Record<string, unknown>, versuche: unknown[] = []) {
+function stelleBereit(
+  z: Record<string, unknown>,
+  versuche: unknown[] = [],
+  gesperrt: string | null = null,
+) {
   const aufrufe: { pfad: string; body: unknown }[] = [];
   server.use(
     http.get('/api/admin/integrations', () =>
-      HttpResponse.json({ zugaenge: [z], gesperrt_grund: null, instanz_fingerabdruck: 'ABCD' }),
+      HttpResponse.json({ zugaenge: [z], gesperrt_grund: gesperrt, instanz_fingerabdruck: 'ABCD' }),
     ),
     http.get('/api/admin/intake-credentials', () =>
       HttpResponse.json({ zugaenge: [], gesperrt_grund: null, transport: 'tls' }),
@@ -92,6 +96,10 @@ function stelleBereit(z: Record<string, unknown>, versuche: unknown[] = []) {
     http.post('/api/admin/integrations/a/webhook/test', () => {
       aufrufe.push({ pfad: 'test', body: null });
       return HttpResponse.json({ erfolg: false, status: 503, fehler_art: 'status', dauer_ms: 41 });
+    }),
+    http.delete('/api/admin/integrations/a/webhook', () => {
+      aufrufe.push({ pfad: 'entfernen', body: null });
+      return new HttpResponse(null, { status: 204 });
     }),
   );
   return aufrufe;
@@ -398,6 +406,110 @@ describe('Webhook · Befunde aus dem Review (LLH-1656)', () => {
     // Die Antwort steht sofort, und das alte Testergebnis gilt nicht mehr.
     expect(await screen.findByText('https://neu.example/')).toBeInTheDocument();
     expect(screen.queryByText(/^Testereignis:/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Webhook am gekoppelten ELW und widerrufen: nur Entfernen (LLH-2239)', () => {
+  const AM_HUB =
+    'Diese Instanz meldet sich für die Organisation bei Hub Kreis (hub.example). Anbindungen ' +
+    'von Fremdsystemen gehören dorthin.';
+
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+
+  /** Nur „Webhook entfernen …“ als Knopf, sonst keine Aktion; Bearbeiten gesperrt. */
+  async function erwarteNurEntfernen() {
+    const entfernen = await screen.findByRole('button', { name: 'Webhook entfernen …' });
+    expect(entfernen).toBeEnabled();
+    for (const name of ['Wieder aufnehmen', 'Testereignis senden', 'Webhook einrichten']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(
+      screen.queryByRole('button', { name: /Weitere Aktionen zum Webhook/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Webhook bearbeiten' })).toBeDisabled();
+    return entfernen;
+  }
+
+  it('normale Anbindung: nur Entfernen, mit Hinweis warum, und Entfernen geht', async () => {
+    const aufrufe = stelleBereit(
+      zugang({
+        webhook: webhook({
+          zustand: 'angehalten',
+          ruht_grund: 'instanz_gekoppelt',
+          angehalten_at: '2026-11-13 10:00:00',
+        }),
+      }),
+      [],
+      AM_HUB,
+    );
+    const user = userEvent.setup();
+    renderAnsicht();
+    const entfernen = await erwarteNurEntfernen();
+    const hinweis = document.querySelector('[data-lfh="webhook-am-hub"]')!;
+    expect(hinweis.textContent).toContain(AM_HUB);
+    expect(hinweis.textContent).toContain('entfernen lässt er sich weiter');
+
+    await user.click(entfernen);
+    const dialog = await screen.findByRole('dialog', { name: 'Webhook entfernen?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(aufrufe).toEqual([{ pfad: 'entfernen', body: null }]));
+  });
+
+  it('reiner Meldungszugang: auch dort nur Entfernen, weil der Server jedes Schreiben ablehnt', async () => {
+    stelleBereit(
+      zugang({
+        scopes: ['meldungen:write'],
+        am_hub_erlaubt: true,
+        webhook: webhook({ zustand: 'ruht', ruht_grund: 'ohne_events_read' }),
+      }),
+      [],
+      AM_HUB,
+    );
+    renderAnsicht();
+    await erwarteNurEntfernen();
+    expect(document.querySelector('[data-lfh="webhook-am-hub"]')!.textContent).toContain(AM_HUB);
+  });
+
+  it('ohne Webhook: kein „Webhook einrichten“, der Hinweis nennt den Grund', async () => {
+    stelleBereit(zugang({ scopes: ['meldungen:write'], am_hub_erlaubt: true }), [], AM_HUB);
+    renderAnsicht();
+    expect(await screen.findByText(/Ein Webhook stellt die Ereignisse/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Webhook einrichten' })).not.toBeInTheDocument();
+    const hinweis = document.querySelector('[data-lfh="webhook-am-hub"]')!;
+    expect(hinweis.textContent).toContain(AM_HUB);
+    expect(hinweis.textContent).not.toContain('entfernen');
+  });
+
+  it('widerrufene Anbindung: nur Entfernen, ohne Hinweis zum Hub', async () => {
+    const aufrufe = stelleBereit(
+      zugang({
+        zustand: 'widerrufen',
+        widerrufen_at: '2026-11-14 09:00:00',
+        webhook: webhook({ zustand: 'ruht', ruht_grund: 'zugang_widerrufen' }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderAnsicht();
+    await user.click(await erwarteNurEntfernen());
+    expect(document.querySelector('[data-lfh="webhook-am-hub"]')).toBeNull();
+    const dialog = await screen.findByRole('dialog', { name: 'Webhook entfernen?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(aufrufe).toEqual([{ pfad: 'entfernen', body: null }]));
+  });
+
+  it('ohne System-Admin bleibt es beim Lesen, auch am gekoppelten ELW', async () => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+    stelleBereit(
+      zugang({ webhook: webhook({ zustand: 'ruht', ruht_grund: 'instanz_gekoppelt' }) }),
+      [],
+      AM_HUB,
+    );
+    renderAnsicht();
+    expect(await screen.findByText('Webhook ruht')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Webhook entfernen …' })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="webhook-am-hub"]')).toBeNull();
   });
 });
 

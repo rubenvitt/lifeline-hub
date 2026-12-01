@@ -576,19 +576,24 @@ pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str
 }
 
 /// Lokale Kennungen gespiegelter Zeilen, fremd → lokal, in einer Abfrage (`src/AGENTS.md`,
-/// Eingabegrenzen: ID-Listen mit einer von N unabhängigen Zahl von Anweisungen).
+/// Eingabegrenzen: ID-Listen mit einer von N unabhängigen Zahl von Anweisungen). Nur Zeilen dieses
+/// Einsatzes (`abbildung::liegt_im_einsatz`, LLH-2228).
 async fn zeilen_lokal(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     tabelle: &str,
     fremd: &[i64],
 ) -> Result<std::collections::HashMap<i64, i64>, sqlx::Error> {
+    let Some(t) = super::schema::schema().await?.tabelle(tabelle) else {
+        return Ok(Default::default());
+    };
     let schluessel: Vec<String> = fremd.iter().map(i64::to_string).collect();
-    let zeilen: Vec<(String, String)> = sqlx::query_as(
-        "SELECT fremder_schluessel, lokaler_schluessel FROM spiegel_herkunft \
-         WHERE einsatz_id = ? AND art = ? \
-           AND fremder_schluessel IN (SELECT value FROM json_each(?))",
-    )
+    let zeilen: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT h.fremder_schluessel, h.lokaler_schluessel FROM spiegel_herkunft h \
+         WHERE h.einsatz_id = ? AND h.art = ? \
+           AND h.fremder_schluessel IN (SELECT value FROM json_each(?)) AND {}",
+        super::abbildung::liegt_im_einsatz(t, "h")
+    )))
     .bind(einsatz_id)
     .bind(tabelle)
     .bind(serde_json::to_string(&schluessel).expect("Schlüssel serialisierbar"))
@@ -600,7 +605,7 @@ async fn zeilen_lokal(
         .collect())
 }
 
-/// Lokale Kennung einer gespiegelten Zeile.
+/// Lokale Kennung einer gespiegelten Zeile dieses Einsatzes.
 async fn zeile_lokal(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -608,7 +613,7 @@ async fn zeile_lokal(
     fremd: i64,
 ) -> Result<Option<i64>, sqlx::Error> {
     Ok(
-        super::abbildung::einsatz_lokal(conn, einsatz_id, tabelle, &fremd.to_string())
+        super::abbildung::einsatz_lokal_hier(conn, einsatz_id, tabelle, &fremd.to_string())
             .await?
             .and_then(|l| l.parse().ok()),
     )
