@@ -175,18 +175,48 @@ describe('InstanzkopplungSeite', () => {
     expect(abschnitt).toHaveTextContent('keine');
   });
 
-  it('Code ausstellen zeigt den Code einmal', async () => {
+  it('Code ausstellen fragt die Adresse und zeigt den Code einmal mit der gebundenen Adresse', async () => {
     vi.mocked(issueKopplungscode).mockResolvedValue({
       code: 'ABCD-EFGH-JKMN-PQRS',
       laeuft_ab_at: '2026-11-08 12:15:00',
       fingerabdruck: 'AAAA',
       art: 'standard',
+      adresse: 'https://hub.example.org',
     });
     renderMitProviders(<InstanzkopplungSeite />);
     const knopf = await screen.findByRole('button', { name: /Code ausstellen/ });
     await waitFor(() => expect(knopf).not.toBeDisabled());
     await userEvent.click(knopf);
-    expect(await screen.findByText('ABCD-EFGH-JKMN-PQRS')).toBeInTheDocument();
+    // LLH-2233: Vor dem Ausstellen die Adresse, vorbelegt mit der des Browsers.
+    const ausstellen = await screen.findByRole('dialog', { name: 'Kopplungscode ausstellen' });
+    const feld = within(ausstellen).getByLabelText('Adresse dieser Instanz');
+    expect(feld).toHaveValue(window.location.origin);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'https://hub.example.org');
+    await userEvent.click(within(ausstellen).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() =>
+      expect(issueKopplungscode).toHaveBeenCalledWith({
+        art: 'standard',
+        adresse: 'https://hub.example.org',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Kopplungscode' });
+    expect(within(dialog).getByText('ABCD-EFGH-JKMN-PQRS')).toBeInTheDocument();
+    expect(within(dialog).getByText('https://hub.example.org')).toBeInTheDocument();
+  });
+
+  it('Code ausstellen ohne Adresse schickt nichts', async () => {
+    renderMitProviders(<InstanzkopplungSeite />);
+    const knopf = await screen.findByRole('button', { name: /Code ausstellen/ });
+    await waitFor(() => expect(knopf).not.toBeDisabled());
+    await userEvent.click(knopf);
+    const ausstellen = await screen.findByRole('dialog', { name: 'Kopplungscode ausstellen' });
+    await userEvent.clear(within(ausstellen).getByLabelText('Adresse dieser Instanz'));
+    await userEvent.click(within(ausstellen).getByRole('button', { name: 'Ausstellen' }));
+    expect(
+      await within(ausstellen).findByText(/Adresse/, { selector: '.ant-form-item-explain-error' }),
+    ).toBeInTheDocument();
+    expect(issueKopplungscode).not.toHaveBeenCalled();
   });
 
   it('ohne eigenen Schlüssel ist Code ausstellen gesperrt und sagt warum', async () => {
@@ -424,7 +454,7 @@ describe('InstanzkopplungSeite', () => {
       const knopf = await screen.findByRole('button', { name: /Code vor Ort/ });
       await waitFor(() => expect(knopf).not.toBeDisabled());
       await userEvent.click(knopf);
-      await waitFor(() => expect(issueKopplungscode).toHaveBeenCalledWith(true));
+      await waitFor(() => expect(issueKopplungscode).toHaveBeenCalledWith({ art: 'vor_ort' }));
       const dialog = await screen.findByRole('dialog', { name: 'Kopplungscode' });
       expect(within(dialog).getByText(/Direktkopplung vor Ort/)).toBeInTheDocument();
     });
