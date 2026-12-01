@@ -1117,3 +1117,58 @@ async fn elw_lehnt_ios_anmeldung_fuer_hub_konto_mit_422_ab_wenn_der_hub_ios_kann
     .await;
     assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
 }
+
+// ── Speicherhinweis über den Hub (LLH-2238) ─────────────────────────────────────────────────
+
+/// Ein am ELW geführter Einsatz ohne lokale Einsatzleitung: der Speicherhinweis reist nur zum
+/// Hub, lokal entsteht keine Benachrichtigung. Weitere Uploads über der Grenze lösen trotzdem
+/// keinen weiteren Hinweis aus.
+#[tokio::test]
+async fn speicherhinweis_ueber_den_hub_nur_einmal() {
+    let hub = instanz().await;
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher.einsatz_hinweis_ab = 1;
+    })
+    .await;
+    let elw = instanz_aus(app, pool).await;
+    schluessel(&hub).await;
+    koppeln(&hub, &elw).await;
+    melden(&elw).await;
+    let einsatz = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    // Die Einsatzleitung sitzt nur am Hub: am ELW hat niemand die Rolle.
+    sqlx::query(
+        "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = 'fuehrungspersonal' \
+         WHERE einsatz_id = ?",
+    )
+    .bind(einsatz)
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+
+    let uri = format!("/api/incidents/{einsatz}/attachments");
+    for _ in 0..3 {
+        let (s, v) = common::multipart_post(
+            &elw.app,
+            &uri,
+            &elw.admin,
+            Some(("foto.jpg", common::MINI_JPEG)),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+
+    let lokal: i64 = eine(
+        &elw.pool,
+        "SELECT COUNT(*) FROM benachrichtigung WHERE art = 'speicher_kontingent'",
+    )
+    .await;
+    assert_eq!(lokal, 0, "am ELW gibt es keine Einsatzleitung");
+    let zum_hub: i64 = eine(
+        &elw.pool,
+        "SELECT COUNT(*) FROM hinweis_ausgang \
+         WHERE json_extract(daten, '$.art') = 'speicher_kontingent'",
+    )
+    .await;
+    assert_eq!(zum_hub, 1, "genau ein Hinweis geht zum Hub");
+}
