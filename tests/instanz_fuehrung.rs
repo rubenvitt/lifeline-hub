@@ -5248,6 +5248,23 @@ async fn antwort_hebt_den_zaehler_des_elw_genau_bis_zur_grenze() {
         .contains("zurückgespielt"));
 }
 
+/// Der ELW widerruft seine Kopplung; der Widerruf ist noch nicht zugestellt, also meldet er sich
+/// weiter (`repo::list_faellige_meldungen`). Die verstellte Kennung der Zuordnung lässt den Hub
+/// den Widerruf übergehen, wie ein Gegenüber, das ihn nicht beachtet: Er tauscht weiter Führung aus.
+async fn widerruft_unbemerkt(elw: &Instanz) {
+    sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
+        .execute(&elw.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE instanz_kopplung_org SET widerrufen_at = ?, fremde_org_kennung = 'unbekannt/1'",
+    )
+    .bind(lifeline_hub::zeit::jetzt())
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+}
+
 /// LLH-2231: Nach dem eigenen Widerruf meldet sich der ELW weiter, bis der Widerruf zugestellt ist
 /// (`repo::list_faellige_meldungen`), tauscht dabei aber keine Führung mehr aus: Die Quittung des
 /// Gegenübers hebt seinen Zähler nicht, und neue Akten gehen nicht hinaus. Der Hub hier kennt den
@@ -5266,18 +5283,7 @@ async fn widerrufene_kopplung_der_meldenden_seite_tauscht_keine_fuehrung() {
             .await
             .unwrap();
         if widerrufen {
-            sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
-                .execute(&elw.pool)
-                .await
-                .unwrap();
-            sqlx::query(
-                "UPDATE instanz_kopplung_org SET widerrufen_at = ?, \
-                 fremde_org_kennung = 'unbekannt/1'",
-            )
-            .bind(lifeline_hub::zeit::jetzt())
-            .execute(&elw.pool)
-            .await
-            .unwrap();
+            widerruft_unbemerkt(&elw).await;
         }
         let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
         nur_melden(&elw).await;
@@ -5285,11 +5291,49 @@ async fn widerrufene_kopplung_der_meldenden_seite_tauscht_keine_fuehrung() {
         let (_, _, stand) = staende(&elw).await;
         if widerrufen {
             assert!(stand < quittung, "widerrufen: Zähler {stand} gehoben");
-            assert!(!has_akte(&hub, &elw, e).await, "widerrufen: Akte ging hinaus");
+            assert!(
+                !has_akte(&hub, &elw, e).await,
+                "widerrufen: Akte ging hinaus"
+            );
         } else {
             assert!(stand >= quittung, "aktiv: Zähler {stand} nicht gehoben");
             assert!(has_akte(&hub, &elw, e).await, "aktiv: Akte fehlt am Hub");
         }
+    }
+}
+
+/// LLH-2231: Bleibt beim Gegenüber mehr Führung, als in seine Antwort passte (`fuehrung_mehr`),
+/// meldet sich der ELW sofort wieder, aber nur über eine aktive Kopplung. Ein widerrufenes
+/// Gegenüber löst so keine Meldung im Takt der Durchläufe aus.
+#[tokio::test]
+async fn widerrufenes_gegenueber_loest_keine_sofortige_meldung_aus() {
+    for widerrufen in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        // Mehr Akten, als eine Antwort trägt (`AKTEN_MAX`).
+        for i in 0..60 {
+            sqlx::query("INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, ?)")
+                .bind(format!("Einsatz {i}"))
+                .execute(&hub.pool)
+                .await
+                .unwrap();
+        }
+        if widerrufen {
+            widerruft_unbemerkt(&elw).await;
+        }
+        nur_melden(&elw).await;
+        assert_eq!(letzter_fehler(&elw).await, None, "die Meldung ging durch");
+        let naechste: Option<String> =
+            sqlx::query_scalar("SELECT naechste_meldung_at FROM instanz_kopplung")
+                .fetch_one(&elw.pool)
+                .await
+                .unwrap();
+        let sofort = naechste
+            .as_deref()
+            .is_some_and(|n| n <= lifeline_hub::zeit::jetzt().as_str());
+        assert_eq!(
+            sofort, !widerrufen,
+            "widerrufen: {widerrufen}, {naechste:?}"
+        );
     }
 }
 
