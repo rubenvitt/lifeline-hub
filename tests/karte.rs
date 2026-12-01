@@ -3427,7 +3427,7 @@ async fn fachebenen_autobahn_parken_liefert_gecachte_antwort() {
     );
 }
 
-// ── Direkte Quellen nur mit https (LLH-2234, ADR-0126) ──────────────────────────────────────
+// ── Direkte Quellen nur mit https (LLH-2234, ADR-0127) ──────────────────────────────────────
 //
 // Der Browser lädt direkte Quellen selbst, und die scharfe App-CSP erlaubt fremde Hosts nur über
 // `https:`. Eine `http://`-Direktquelle lüde also nie; der Server lehnt sie beim Speichern ab

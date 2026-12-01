@@ -1,4 +1,4 @@
-//! Bericht-Endpunkt der App-CSP (LLH-2234, ADR-0126, `src/routes/csp_reports.rs`): ohne
+//! Bericht-Endpunkt der App-CSP (LLH-2234, ADR-0127, `src/routes/csp_reports.rs`): ohne
 //! Anmeldung, immer 204 außer bei falschem Typ (400) und zu großem Körper (413), beide im
 //! `{error}`-Vertrag (`tests/fehler_vertrag.rs`). Parser, Kürzung
 //! und Drosseln prüfen die Unit-Tests im Modul.

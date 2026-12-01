@@ -568,7 +568,7 @@ pub struct Config {
     /// eingebetteten aus; eine fehlende Datei bleibt die eingebettete. So lässt sich die
     /// LGPL-Bibliothek ersetzen, ohne das Binary neu zu bauen (`frontend/src/heic/LIESMICH.md`).
     /// Ohne Angabe gilt die eingebettete Fassung. Ein Pfad, der kein Verzeichnis ist, bricht
-    /// den Start ab. Unter der scharfen App-CSP (ADR-0126) muss ein Austausch-Decoder ohne
+    /// den Start ab. Unter der scharfen App-CSP (ADR-0127) muss ein Austausch-Decoder ohne
     /// dynamische Codeerzeugung gebaut sein (Emscripten `-sDYNAMIC_EXECUTION=0`), sonst bricht die
     /// HEIC-Vorschau; Ausweg ist `--csp-nur-bericht`.
     #[arg(long, env = "LIFELINE_HEIC_DECODER_VERZEICHNIS")]
@@ -580,7 +580,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_TLS", default_value_t = false)]
     pub tls: bool,
 
-    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0126). **Default aus**, wirkt nur unter
+    /// `Strict-Transport-Security` senden (LLH-2191, ADR-0127). **Default aus**, wirkt nur unter
     /// `--tls`. Nur setzen, wenn jedes Gerät dem Zertifikat traut, weil es öffentlich gültig ist:
     /// mit mkcert oder einer eigenen CA im Einsatz-LAN könnte ein Gerät ohne deren Root-CA den
     /// Zertifikatsfehler danach ein Jahr lang nicht mehr wegklicken. Hinter einem TLS-Proxy setzt
@@ -588,7 +588,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_HSTS", default_value_t = false)]
     pub hsts: bool,
 
-    /// Notausgang der App-CSP (LLH-2234, ADR-0126): die volle Policy nur als
+    /// Notausgang der App-CSP (LLH-2234, ADR-0127): die volle Policy nur als
     /// `Content-Security-Policy-Report-Only` senden, scharf bleibt nur der Rahmenschutz. **Default
     /// aus.** Nur setzen, wenn eine Hülle oder ein Browser unter der scharfen Policy bricht; die
     /// Verstöße stehen im Log (`target=csp`). Installierte Service Worker holen die Seite danach
@@ -1789,7 +1789,7 @@ mod tests {
         );
     }
 
-    /// Die App-CSP gilt scharf; `--csp-nur-bericht` ist der Notausgang (LLH-2234, ADR-0126).
+    /// Die App-CSP gilt scharf; `--csp-nur-bericht` ist der Notausgang (LLH-2234, ADR-0127).
     #[test]
     fn csp_nur_bericht_vorgabe_aus() {
         use crate::schutzkoepfe::CspMode;
@@ -1807,7 +1807,7 @@ mod tests {
         );
     }
 
-    /// HSTS nur auf Wunsch (LLH-2191, ADR-0126): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
+    /// HSTS nur auf Wunsch (LLH-2191, ADR-0127): `--hsts` wirkt nur unter `--tls`, Vorgabe aus.
     #[test]
     fn hsts_aktiv_nur_mit_tls() {
         assert!(!parse_hermetisch(["lifeline-hub"]).hsts_aktiv());

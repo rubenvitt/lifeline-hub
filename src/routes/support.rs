@@ -307,7 +307,7 @@ pub const KEINE_VORSCHAU_MELDUNG: &str = "Für diese Datei gibt es keine Vorscha
 /// CSP jeder Anhang-Antwort (LFH-759, Spec `anhang-vorschau`): wer eine Anhang-Adresse direkt
 /// öffnet, bekommt ein Dokument, das nichts ausführt und nichts nachlädt. Für ein `<img>` gilt
 /// die CSP der Bildantwort nicht, die Vorschau in der App wirkt also weiter. Den Rahmenschutz
-/// trägt sie selbst (LLH-2191, ADR-0126): die Schicht in `app.rs` lässt eine eigene CSP stehen.
+/// trägt sie selbst (LLH-2191, ADR-0127): die Schicht in `app.rs` lässt eine eigene CSP stehen.
 pub const ANHANG_CSP: &str = "default-src 'none'; sandbox; frame-ancestors 'none'";
 
 /// Liefert einen `anhang`-BLOB als Download-Antwort (LFH-258/LFH-632, Fassungen LFH-747,

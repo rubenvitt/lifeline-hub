@@ -929,7 +929,7 @@ fn is_https(url: &str) -> bool {
 }
 
 /// Direkte Quellen (proxy=0) lädt der Browser selbst, und die scharfe App-CSP lässt fremde Hosts
-/// nur über `https:` zu (LLH-2234, ADR-0126). Eine `http://`-Direktquelle lüde nie; der Proxy
+/// nur über `https:` zu (LLH-2234, ADR-0127). Eine `http://`-Direktquelle lüde nie; der Proxy
 /// holt sie dagegen weiter. Form gültig, Lage verbietet: 422 (`src/AGENTS.md`, Statuscodes).
 fn pruefe_direkte_url(url: &str) -> Result<(), AppError> {
     if is_https(url) {

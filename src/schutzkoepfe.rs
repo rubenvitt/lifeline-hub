@@ -1,5 +1,5 @@
 //! Schutzköpfe der HTTP-Antworten (LFH-797, LLH-2191; Regeln: `src/AGENTS.md`, „Backend —
-//! Schutzköpfe“, und ADR-0126).
+//! Schutzköpfe“, und ADR-0127).
 //!
 //! Die Werte stehen hier an einer Stelle, damit die Schichten in `app.rs`, `static_files` und
 //! die Tests dieselben benutzen.
@@ -28,7 +28,7 @@ pub const FRONTEND_CSP_MINDEST: &str =
 /// einen Bericht.
 pub const CSP_REPORTS_PFAD: &str = "/api/csp-reports";
 
-/// Volle App-CSP des eingebetteten Frontends, scharf seit LLH-2234 (ADR-0126). Geprüft gegen den
+/// Volle App-CSP des eingebetteten Frontends, scharf seit LLH-2234 (ADR-0127). Geprüft gegen den
 /// Prod-Bundle von `frontend/e2e/csp-prod-bundle.spec.ts`; wer eine neue Quelle braucht, ergänzt
 /// sie hier mit Begründung und einen Schritt dort.
 ///
@@ -61,7 +61,7 @@ pub const FRONTEND_CSP: &str = concat!(
     "report-uri /api/csp-reports"
 );
 
-/// Wie das eingebettete Frontend die volle App-CSP trägt (LLH-2234, ADR-0126).
+/// Wie das eingebettete Frontend die volle App-CSP trägt (LLH-2234, ADR-0127).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CspMode {
     /// Vorgabe: [`FRONTEND_CSP`] scharf.
@@ -137,7 +137,7 @@ mod tests {
             .collect()
     }
 
-    /// Vorgabe (LLH-2234, ADR-0126): die volle App-CSP scharf, kein Report-Only-Kopf.
+    /// Vorgabe (LLH-2234, ADR-0127): die volle App-CSP scharf, kein Report-Only-Kopf.
     #[test]
     fn enforce_setzt_volle_policy_scharf() {
         let mut h = HeaderMap::new();

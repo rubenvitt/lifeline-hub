@@ -261,7 +261,7 @@ async fn mit_hsts_genau_der_wert() {
 }
 
 /// Das eingebettete Frontend trägt die volle App-CSP scharf, der Notausgang `--csp-nur-bericht`
-/// stellt auf Report-Only zurück (LLH-2234, ADR-0126). Braucht `frontend/dist`; ohne Bundle liefert
+/// stellt auf Report-Only zurück (LLH-2234, ADR-0127). Braucht `frontend/dist`; ohne Bundle liefert
 /// der Fallback nur seine 404, dann prüft der Test nichts und sagt das. Die Köpfe je Modus sichern
 /// sonst die Unit-Tests in `src/static_files.rs`.
 #[tokio::test]

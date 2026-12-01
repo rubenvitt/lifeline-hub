@@ -1,5 +1,5 @@
 ---
-id: ADR-0126
+id: ADR-0127
 titel: Die App-CSP gilt scharf; Verstöße gehen gedrosselt ins Log, ein Schalter stellt auf Report-Only zurück
 status: akzeptiert
 datum: 2026-12-01
@@ -21,7 +21,7 @@ herleitung:
   - docs/superpowers/specs/2026-11-30-mgys1p4b-schutzkoepfe-design.md
 ---
 
-# ADR-0126: Die App-CSP gilt scharf; Verstöße gehen gedrosselt ins Log, ein Schalter stellt auf Report-Only zurück
+# ADR-0127: Die App-CSP gilt scharf; Verstöße gehen gedrosselt ins Log, ein Schalter stellt auf Report-Only zurück
 
 ## Regeln
 

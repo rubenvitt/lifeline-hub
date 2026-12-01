@@ -229,9 +229,9 @@ Schlüssel. Eine e2e-Spec läuft wie die Precache-Spec gegen den Backend-Origin.
 ### Task 9: ADR, Regeln und Doku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0126-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md`. Die Nummer vorher gegen `origin/alpha` und offene PRs prüfen.
+- Create: `docs/architektur/entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md`. Die Nummer vorher gegen `origin/alpha` und offene PRs prüfen.
 - Modify:
-  - `docs/architektur/entscheidungen/ADR-0117-…` (`status: ersetzt`, `ersetzt_durch: ADR-0126`)
+  - `docs/architektur/entscheidungen/ADR-0117-…` (`status: ersetzt`, `ersetzt_durch: ADR-0127`)
   - `src/AGENTS.md` („Backend — Schutzköpfe“ und der Absatz unter „Anhänge“)
   - `docs/architektur/05-bausteinsicht.md` (Zeilen `static_files.rs`/`schutzkoepfe.rs`, neues Modul `routes/csp_reports.rs`)
   - `docs/architektur/08-querschnittliche-konzepte.md` (Absatz CSP)
@@ -240,7 +240,7 @@ Schlüssel. Eine e2e-Spec läuft wie die Precache-Spec gegen den Backend-Origin.
   - `frontend/src/heic/LIESMICH.md` (Bedingung aus D8a)
   - `docs/superpowers/specs/2026-11-30-mgys1p4b-schutzkoepfe-design.md` bleibt unverändert (Herleitung)
 
-- [ ] **Step 1:** ADR-0126 nach `VORLAGE.md` schreiben (höchstens 80 Zeilen). `ersetzt: ADR-0117`, `gilt_fuer` wie ADR-0117 plus `src/routes/csp_reports.rs`, `src/routes/karte.rs` und `frontend/e2e/csp-prod-bundle.spec.ts`. Die Regeln aus Spec D8. `## Prüfung`:
+- [ ] **Step 1:** ADR-0127 nach `VORLAGE.md` schreiben (höchstens 80 Zeilen). `ersetzt: ADR-0117`, `gilt_fuer` wie ADR-0117 plus `src/routes/csp_reports.rs`, `src/routes/karte.rs` und `frontend/e2e/csp-prod-bundle.spec.ts`. Die Regeln aus Spec D8. `## Prüfung`:
   - `verlange 'pub const FRONTEND_CSP: &str' 'src/schutzkoepfe.rs'`
   - `verlange "report-uri /api/csp-reports" 'src/schutzkoepfe.rs'`
   - `verbiete 'FRONTEND_CSP_REPORT_ONLY' 'src/**/*.rs'`
@@ -248,9 +248,9 @@ Schlüssel. Eine e2e-Spec läuft wie die Precache-Spec gegen den Backend-Origin.
   - `verlange 'sw_fuer_modus' 'src/static_files.rs'`
   - `verbiete '<script>' 'frontend/index.html'`
   - die Rahmenschutz-, Referrer- und `no-store`-Zeilen aus ADR-0117
-- [ ] **Step 2:** Die übrigen Dateien nachziehen. Mit `grep -rn "FRONTEND_CSP_REPORT_ONLY\|ADR-0117" --include=*.md --include=*.rs --include=*.ts .` (ohne `node_modules`, `target`) die Verweise finden. Was die gültige Regel nennt, zeigt danach auf ADR-0126; Herleitungen bleiben.
+- [ ] **Step 2:** Die übrigen Dateien nachziehen. Mit `grep -rn "FRONTEND_CSP_REPORT_ONLY\|ADR-0117" --include=*.md --include=*.rs --include=*.ts .` (ohne `node_modules`, `target`) die Verweise finden. Was die gültige Regel nennt, zeigt danach auf ADR-0127; Herleitungen bleiben.
 - [ ] **Step 3:** `./scripts/check-all.sh --nur schnell` → grün (Architekturdoku, ADR-Prüfungen, ADR-Nummern, API-Routen, Formatierung)
-- [ ] **Step 4:** Commit `docs: ADR-0126 ersetzt ADR-0117, Regeln und Doku nachgezogen (LLH-2234)`
+- [ ] **Step 4:** Commit `docs: ADR-0127 ersetzt ADR-0117, Regeln und Doku nachgezogen (LLH-2234)`
 
 ### Task 10: Abschluss
 

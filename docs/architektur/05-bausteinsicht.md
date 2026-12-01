@@ -279,7 +279,7 @@ Regeln: [frontend/src/auth/AGENTS.md](../../frontend/src/auth/AGENTS.md) (Client
 | `src/live` | Broadcast je Einsatz mit Replay-Ring, Org-Kanal, Stromgrenzen | `LiveHub`, `LiveEvent`, `OrgLiveEvent` |
 | `src/api_doc.rs` | OpenAPI-Schemas als Quelle der Frontend-Typen | `frontend/src/api/types.generated.ts`, `scripts/check-typ-codegen.sh` |
 | `src/static_files.rs` | Eingebettetes Frontend, MIME, Cache-Header, App-CSP je Modus, `sw.js` im Notausgang, SPA-Fallback | Router-Fallback |
-| `src/schutzkoepfe.rs` | Werte der Schutzköpfe (Rahmenschutz, Referrer-Policy, HSTS, App-CSP und ihr Modus) und die Schicht `no-store` für `/api/` (LLH-2191, LLH-2234, [ADR-0126](entscheidungen/ADR-0126-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md)) | Schichten in `src/app.rs`, `src/static_files.rs` |
+| `src/schutzkoepfe.rs` | Werte der Schutzköpfe (Rahmenschutz, Referrer-Policy, HSTS, App-CSP und ihr Modus) und die Schicht `no-store` für `/api/` (LLH-2191, LLH-2234, [ADR-0127](entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md)) | Schichten in `src/app.rs`, `src/static_files.rs` |
 | `src/cache_db.rs` | Eigene SQLite-Datei für Nachschlage-Caches, getrennt vom operativen Writer | genutzt von `src/karte`, `src/routes/pegel.rs`, `wetter.rs`, `ort_vorschau.rs` |
 | `src/owner_only.rs` | Dateien und Verzeichnisse nur für das Konto des Servers (0600/0700), Warnung bei offenen Rechten, umask beim Start (LLH-2189) | Datenbank, Sicherungen, Akte-ZIP, TLS-Schlüssel |
 | `src/tls` | HTTPS-Zertifikat in Präzedenz BYO → Cache → mkcert → rcgen | Start in `src/main.rs` |
@@ -348,7 +348,7 @@ flowchart TB
 | `frontend/src/lib` | `sichererSpeicher`: einziger Zugang zu `localStorage` | — |
 | `frontend/src/components` | Geteilte Komponenten, Layout, Bausteine `instrument/`, Organigramm, Druckteile | — |
 | `frontend/src/theme` | Farb- und Formrollen, Hell/Dunkel, Dichte, Schriften, Statusfarben | — |
-| `frontend/src/vorlauf` | Vorlauf-Skript: setzt Farbschema und Helligkeit vor dem React-Mount, statt Inline-Skript in `index.html` (LLH-2191, ADR-0126); das Vite-Plugin `vorlaufSkript()` gibt es gehasht unter `assets/` aus | `frontend/src/theme` |
+| `frontend/src/vorlauf` | Vorlauf-Skript: setzt Farbschema und Helligkeit vor dem React-Mount, statt Inline-Skript in `index.html` (LLH-2191, ADR-0127); das Vite-Plugin `vorlaufSkript()` gibt es gehasht unter `assets/` aus | `frontend/src/theme` |
 | `frontend/src/icons` | Einziger Importort für Icons (generiert aus `scripts/icons/`) | — |
 | `frontend/src/anzeige` | Anzeige-Konventionen: Zeit, Koordinaten, Stärke, Ortsfelder, Zeitpunkteingabe | `src/zeit.rs`, `src/staerke.rs` |
 | `frontend/src/assets` | Schriftdateien (`fonts/`) | — |
