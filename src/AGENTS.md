@@ -1340,7 +1340,7 @@ Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-lae
   außer denen der behaltenen Sitzung, auch die ohne Sitzung, `repo::loeschen_fuer_benutzer_ausser`;
   ein Admin für eine andere Person: alle des Kontos), jeder Weg über `session::alle_loeschen`
   (alle des Kontos: Deaktivieren über `session::konto_deaktiviert`, Einmalpasswort,
-  Zweitfaktor-Reset, Notfall-Reset, Passkeys mit Sitzungsende, Geheimnislieferung; LLH-2321), der
+  Zweitfaktor-Reset, Notfall-Reset, Passkeys mit Sitzungsende, „ELW verloren“; LLH-2321), der
   Passwortwechsel über `session::andere_loeschen` (alle außer denen der eigenen Sitzung, auch die
   ohne Sitzung), Löschen des Kontos, `POST /api/ios-push/unregister` der App und
   `token_ungueltig`. Nur der Ablauf einer Sitzung lässt sie stehen (`session_token_hash` ist

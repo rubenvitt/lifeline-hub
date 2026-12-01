@@ -98,9 +98,11 @@ schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät 
   bleiben. Das Einsatztagebuch hält den Widerruf fest.
 
 **Push-Meldungen der iOS-App** hängen nicht an der Anmeldung allein: sie kommen auch nach deren
-Ablauf weiter. Jeder Weg oben außer dem Widerruf beendet sie mit den Anmeldungen, die er beendet,
-auch auf einem verlorenen iPhone, dessen Anmeldung längst nicht mehr in der Liste steht. „Passwort
-ändern“ und „Alle anderen beenden“ lassen nur die Meldungen des eigenen Geräts stehen.
+Ablauf weiter. „Anmeldung beenden“ beendet nur die Meldungen dieser einen Anmeldung; steht die des
+verlorenen iPhones nicht mehr in der Liste, reicht das nicht. Alle Wege, die alle Anmeldungen der
+Person beenden („Alle beenden“, Deaktivieren, Zweiten Faktor zurücksetzen, Einmalpasswort),
+beenden auch alle ihre Meldungen, auch die eines solchen iPhones. „Passwort ändern“ und „Alle
+anderen beenden“ lassen nur die Meldungen des eigenen Geräts stehen.
 
 ### Was danach auf dem verlorenen Gerät passiert
 
