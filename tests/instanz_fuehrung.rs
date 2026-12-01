@@ -539,6 +539,57 @@ async fn abgabe_beendet_helfer_und_loescht_personenpositionen() {
     assert_eq!((lat, lon), (None, None), "Personenposition lokal gelöscht");
 }
 
+/// LLH-2230: Die Abgabe widerruft die Helfer-Einladung. Am Spiegel sperrte sie sonst nur die
+/// Prüfung „kein Spiegel“, und mit der Rückholung der Führung nähme der alte QR wieder Anmeldungen
+/// an. Eine neue Einladung gilt danach.
+#[tokio::test]
+async fn nach_rueckholung_der_fuehrung_gilt_die_alte_helfer_einladung_nicht() {
+    use lifeline_hub::error::AppError;
+    use lifeline_hub::helfer::einladung::einladung_pruefen;
+
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings",
+        &elw.admin,
+        Some(&json!({"ortung_im_einsatz": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let einladung = format!("/api/incidents/{e}/helpers/invitations");
+    let (s, v) = post(&elw, &einladung, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let alt = v["code"].as_str().unwrap().to_string();
+    assert!(einladung_pruefen(&elw.pool, &alt).await.is_ok());
+
+    abgleichen(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let (s, v) = post(&elw, &format!("/api/incidents/{e}/command/request"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let f = fuehrung(&elw, e).await;
+    assert_eq!(f["fuehrend"], true, "der ELW führt wieder: {f}");
+
+    assert!(matches!(
+        einladung_pruefen(&elw.pool, &alt).await,
+        Err(AppError::Unauthorized)
+    ));
+    let (s, v) = post(&elw, &einladung, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(einladung_pruefen(&elw.pool, v["code"].as_str().unwrap())
+        .await
+        .is_ok());
+}
+
 #[tokio::test]
 async fn fuehrungspersonal_bedient_die_fuehrung_nicht() {
     let (hub, elw) = gekoppelt().await;
