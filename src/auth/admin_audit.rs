@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
     /// `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
     /// `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0403_passkey_bestaetigung.sql`) — beide Seiten
+    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten
     /// müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
     /// Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -200,6 +200,10 @@ wire_enum! {
         /// Sicherung der ganzen Datenbank über `GET /api/backup` abgerufen (LLH-2187). Ziel ist
         /// der Dateiname; die Endung `.sqlite.age` zeigt, dass die Sicherung verschlüsselt war.
         SicherungHeruntergeladen => "sicherung_heruntergeladen",
+        /// Der System-Admin der Einsatz-Org hat einem Einsatz ohne aktive Einsatzleitung eine
+        /// bestimmt (LLH-2198, Migration 0403). Ziel ist das bestimmte Konto, ohne Angaben; den
+        /// Einsatz nennt sein ETB-Systemeintrag.
+        EinsatzleitungBestimmt => "einsatzleitung_bestimmt",
         /// Ein Admin hat einen oder alle Passkeys eines Kontos entfernt oder mit „Alle
         /// entfernen“ nur Sitzungen beendet (LLH-2174); die Angaben nennen die Zahl der
         /// entfernten Passkeys (`passkeys_entfernt`, fehlt bei keinem) und der beendeten

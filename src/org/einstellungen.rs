@@ -353,7 +353,6 @@ pub struct OrgEinstellungenDaten<'a> {
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
-    pub geocoder_url: Option<&'a str>,
     /// „Ortung im Einsatz“: `None` lässt den gespeicherten Wert stehen. Geht der Schalter von aus
     /// auf an, hält `speichern` den Erfasser als Bestätigenden fest.
     pub ortung_im_einsatz: Option<bool>,
@@ -411,8 +410,9 @@ pub async fn speichern(
 ) -> Result<Gespeichert, AppError> {
     let im = daten.ortung_im_einsatz.map(i64::from);
     let personen = daten.ortung_personen.map(i64::from);
-    // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`]: er gilt
-    // je Instanz und bleibt hier unberührt (LLH-2131).
+    // Den Schalter für Fremdebenen im eigenen Netz schreibt nur [`save_fremdebenen_lan`], die
+    // Geocoder-URL nur [`save_geocoder`]: beide gelten je Instanz und bleiben hier unberührt
+    // (LLH-2131, LLH-2183).
     // `BEGIN IMMEDIATE`: die Ortungs-Schalter vor dem Speichern werden in derselben Transaktion
     // unter Schreibsperre gelesen. Zwei Admins, die gleichzeitig schalten, sehen je den Stand des
     // anderen, und der Eintrag der Admin-Spur folgt dem echten Wechsel (LLH-2099, LLH-2120);
@@ -440,10 +440,10 @@ pub async fn speichern(
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             auto_etb_eintraege, geocoder_url, ortung_im_einsatz, \
+             auto_etb_eintraege, ortung_im_einsatz, \
              ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
              geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -463,7 +463,6 @@ pub async fn speichern(
              auftrag_quittierung_frist_min = excluded.auftrag_quittierung_frist_min, \
              rueckmeldung_frist_min = excluded.rueckmeldung_frist_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
-             geocoder_url = excluded.geocoder_url, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
              ortung_bestaetigt_von = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 THEN ? \
@@ -489,7 +488,6 @@ pub async fn speichern(
     .bind(daten.auftrag_quittierung_frist_min)
     .bind(daten.rueckmeldung_frist_min)
     .bind(daten.auto_etb_eintraege)
-    .bind(daten.geocoder_url)
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
     .bind(im)
@@ -594,11 +592,156 @@ pub async fn save_fremdebenen_lan(
     })
 }
 
+/// Ob `wert` für die verteilte Spalte `spalte` der Org-Einstellungen gültig ist, mit denselben
+/// Prüfern wie `PUT /api/org-settings` (LLH-2183, Entscheidung 5 des Entwurfs
+/// `2026-11-30-esaic10f-gegenstelle-bestimmt-zu-viel-design.md`). Die Stammdaten-Übernahme ruft
+/// das für jede gelieferte Spalte; `null` gilt, wo die API `None` annimmt und die Spalte `NULL`
+/// erlaubt. Eine unbekannte Spalte ist nie gültig. Wächter:
+/// `tests::jede_verteilte_spalte_hat_einen_pruefer`.
+pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> bool {
+    use crate::einsatz::einstellungen as e;
+    let text = |pruefer: fn(&str) -> bool| wert.is_null() || wert.as_str().is_some_and(pruefer);
+    let zahl = |pruefer: fn(i64) -> bool| wert.is_null() || wert.as_i64().is_some_and(pruefer);
+    let schalter = || matches!(wert.as_i64(), Some(0 | 1));
+    match spalte {
+        "zeitzone" => text(e::ist_gueltige_zeitzone),
+        "zeitdarstellung" => text(e::ist_gueltige_zeitdarstellung),
+        "einheiten" => text(e::ist_gueltiges_einheiten_system),
+        "koordinatenformat" => text(e::ist_gueltiges_koordinatenformat),
+        "etb_nummer_praefix"
+        | "meldung_nummer_praefix"
+        | "auftrag_nummer_praefix"
+        | "einsatz_nummer_praefix" => text(e::ist_gueltiges_nummer_praefix),
+        "meldung_bestaetigung_frist_min"
+        | "auftrag_quittierung_frist_min"
+        | "rueckmeldung_frist_min" => zahl(e::ist_gueltige_frist_min),
+        "retention_dauer_tage" | "nachbereitung_tage" => zahl(e::ist_gueltige_retention_dauer),
+        "skelett_dauer_tage" => zahl(e::ist_gueltige_skelett_dauer),
+        "auto_etb_eintraege" => wert.is_null() || schalter(),
+        "ortung_im_einsatz" | "ortung_personen" => schalter(),
+        "ortung_bestaetigt_at" => {
+            wert.is_null()
+                || wert
+                    .as_str()
+                    .is_some_and(|s| crate::zeit::parse(s).is_some())
+        }
+        _ => false,
+    }
+}
+
+/// Setzt nur die Geocoder-URL (LLH-2183). Sie gilt je Instanz und wird nie verteilt
+/// (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`): eine Adresse im Netz dieser Instanz.
+/// Deshalb geht das auch an einer Zeile vom Hub; der Schutz-Trigger lässt lokale Spalten durch.
+/// Fehlt die Zeile, entsteht sie mit Standardwerten. `url` ist bereits geprüft
+/// (`einsatz::einstellungen::ist_gueltige_geocoder_url`); `None` heißt: die Vorgabe gilt.
+pub async fn save_geocoder(
+    pool: &SqlitePool,
+    org_id: i64,
+    erfasser_id: i64,
+    url: Option<&str>,
+) -> Result<OrgEinstellungen, AppError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    sqlx::query(
+        "INSERT INTO org_einstellungen (org_id, geocoder_url, geaendert_at, geaendert_von) \
+         VALUES (?, ?, datetime('now'), ?) \
+         ON CONFLICT(org_id) DO UPDATE SET \
+             geocoder_url = excluded.geocoder_url, \
+             geaendert_at = excluded.geaendert_at, \
+             geaendert_von = excluded.geaendert_von",
+    )
+    .bind(org_id)
+    .bind(url)
+    .bind(erfasser_id)
+    .execute(&mut *tx)
+    .await?;
+    let einstellungen = laden_oder_default(&mut *tx, org_id).await?;
+    tx.commit().await?;
+    Ok(einstellungen)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::db;
     use sqlx::SqlitePool;
+
+    /// Wächter (LLH-2183): jede verteilte Spalte der Org-Einstellungen hat einen Prüfer. Eine neue
+    /// Spalte in `instanz::stammdaten::art` ohne Eintrag in `is_gueltiger_verteilter_wert` fällt
+    /// hier auf; die Übernahme verwürfe sonst jeden ihrer Werte.
+    #[test]
+    fn jede_verteilte_spalte_hat_einen_pruefer() {
+        use serde_json::json;
+        let beispiel = |spalte: &str| match spalte {
+            "zeitzone" => json!("Europe/Berlin"),
+            "zeitdarstellung" => json!("taktisch"),
+            "einheiten" => json!("metrisch"),
+            "koordinatenformat" => json!("mgrs"),
+            "retention_dauer_tage" | "nachbereitung_tage" => json!(30),
+            "skelett_dauer_tage" => json!(3650),
+            "etb_nummer_praefix"
+            | "meldung_nummer_praefix"
+            | "auftrag_nummer_praefix"
+            | "einsatz_nummer_praefix" => json!("EB-"),
+            "meldung_bestaetigung_frist_min"
+            | "auftrag_quittierung_frist_min"
+            | "rueckmeldung_frist_min" => json!(30),
+            "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" => json!(1),
+            "ortung_bestaetigt_at" => json!("2026-11-30 10:00:00"),
+            andere => panic!("Spalte {andere} ohne Beispiel im Wächter"),
+        };
+        let b = crate::instanz::stammdaten::art::beschreibung(
+            crate::instanz::stammdaten::StammdatenArt::OrgEinstellungen,
+        );
+        for s in b.spalten {
+            assert!(
+                is_gueltiger_verteilter_wert(s, &beispiel(s)),
+                "{s} hat keinen Prüfer"
+            );
+        }
+    }
+
+    #[test]
+    fn pruefer_wie_die_api() {
+        use serde_json::json;
+        assert!(!is_gueltiger_verteilter_wert(
+            "retention_dauer_tage",
+            &json!(0)
+        ));
+        assert!(is_gueltiger_verteilter_wert(
+            "retention_dauer_tage",
+            &json!(null)
+        ));
+        assert!(is_gueltiger_verteilter_wert(
+            "zeitzone",
+            &json!("Europe/Berlin")
+        ));
+        // Wie die API: eine Zeitzone muss nur gesetzt sein (`ist_gueltige_zeitzone`).
+        assert!(!is_gueltiger_verteilter_wert("zeitzone", &json!("  ")));
+        assert!(!is_gueltiger_verteilter_wert(
+            "etb_nummer_praefix",
+            &json!("ABCDEFGHIJ")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "auto_etb_eintraege",
+            &json!(2)
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "ortung_im_einsatz",
+            &json!(null)
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "ortung_bestaetigt_at",
+            &json!("gestern")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "meldung_bestaetigung_frist_min",
+            &json!("30")
+        ));
+        assert!(!is_gueltiger_verteilter_wert(
+            "geocoder_url",
+            &json!("http://x.example.org")
+        ));
+    }
 
     /// Org(1) + Benutzer; liefert die benutzer_id. `org_einstellungen` ist 1:1 je Org, ein Einsatz
     /// ist nicht nötig.
@@ -671,7 +814,6 @@ mod tests {
                 auftrag_quittierung_frist_min: Some(45),
                 rueckmeldung_frist_min: Some(90),
                 auto_etb_eintraege: Some(0),
-                geocoder_url: Some("https://nominatim.example.org"),
                 ortung_im_einsatz: Some(true),
                 ortung_personen: Some(true),
                 aufbewahrung_kategorien: Some(&vorgaben),
@@ -707,8 +849,8 @@ mod tests {
             "speichern setzt den LAN-Schalter nie"
         );
         assert_eq!(
-            g.geocoder_url.as_deref(),
-            Some("https://nominatim.example.org")
+            g.geocoder_url, None,
+            "speichern setzt den Geocoder nie (LLH-2183)"
         );
         assert!(g.geaendert_at.is_some());
         assert_eq!(g.geaendert_von, Some(bid));
@@ -721,10 +863,6 @@ mod tests {
         assert_eq!(a.org_id, 1);
         assert_eq!(a.retention_dauer_tage, Some(365));
         assert_eq!(a.auto_etb_eintraege, Some(0));
-        assert_eq!(
-            a.geocoder_url.as_deref(),
-            Some("https://nominatim.example.org")
-        );
 
         // Upsert: zweites Speichern überschreibt dieselbe Zeile (Vollersatz).
         let zweite = speichern(

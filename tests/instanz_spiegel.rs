@@ -7,6 +7,7 @@ mod instanz_hilfen;
 
 use axum::http::StatusCode;
 use instanz_hilfen::*;
+use lifeline_hub::instanz::spiegel::paket::KontoAngabe;
 use serde_json::json;
 
 const SPIEGEL_409: &str =
@@ -1656,6 +1657,179 @@ async fn ein_antrag_ohne_gespeicherte_quittung_wird_nicht_doppelt_ausgefuehrt() 
         antraege(&hub, s, &erika).await.is_empty(),
         "der Antrag ist erledigt"
     );
+}
+
+// ── Antragskonto (LLH-2183, INST-09) ─────────────────────────────────────────────────────────
+
+/// Kennung eines lokal geführten Einsatzes; ohne Abgleich vergibt der Test sie selbst.
+async fn kennung_von_einsatz(i: &Instanz, e: i64) -> String {
+    exec(
+        &i.pool,
+        &format!("UPDATE einsatz SET kennung = 'test/{e}' WHERE id = {e} AND kennung IS NULL"),
+    )
+    .await;
+    eine(
+        &i.pool,
+        &format!("SELECT kennung FROM einsatz WHERE id = {e}"),
+    )
+    .await
+}
+
+fn konto(id: i64, gegen_id: Option<i64>, ursprung: Option<String>) -> KontoAngabe {
+    KontoAngabe {
+        id,
+        anzeigename: "Gegenstelle".into(),
+        gegen_id,
+        ursprung,
+    }
+}
+
+#[tokio::test]
+async fn gegen_id_eines_nicht_mitglieds_wird_mit_eigenem_grund_abgelehnt() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(1, &k, "nicht-mitglied", konto(77, Some(bert_hub), None));
+    // Der Hub ist die erreichte Seite; der ELW meldet sich und darf `gegen_id` senden.
+    let q = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(
+        q.grund.as_deref(),
+        Some("Konto ist am Führer nicht Mitglied des Einsatzes.")
+    );
+    let n: i64 = eine(
+        &hub.pool,
+        &format!(
+            "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'nicht-mitglied'"
+        ),
+    )
+    .await;
+    assert_eq!(n, 0, "nichts angelegt");
+}
+
+#[tokio::test]
+async fn gegen_id_vom_nicht_meldenden_hub_zaehlt_nicht() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let leitung: i64 = eine(
+        &elw.pool,
+        &format!(
+            "SELECT benutzer_id FROM einsatz_mitgliedschaft WHERE einsatz_id = {e} \
+             AND einsatz_rolle = 'einsatzleitung'"
+        ),
+    )
+    .await;
+    let k = kennung_von_einsatz(&elw, e).await;
+    // Ein Hub, der die Kennung eines Mitglieds am ELW nennt, ohne dass sie ihm zusteht.
+    let a = etb_antrag(1, &k, "vom-hub", konto(987_654, Some(leitung), None));
+    let q = antrag_ausfuehren(&elw, "standard", true, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(q.grund.as_deref(), Some("Konto am Führer unbekannt."));
+    drop(hub);
+}
+
+#[tokio::test]
+async fn ausgefuehrter_antrag_haelt_seine_herkunft_fest() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "fuehrungspersonal").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(5, &k, "mit-herkunft", konto(77, Some(bert_hub), None));
+    let q = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(q.ergebnis, "uebernommen", "{:?}", q.grund);
+    // Zweite Zustellung desselben Antrags: dieselbe Quittung, keine zweite Spur.
+    let wieder = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(wieder, q);
+    // Ein abgelehnter Antrag hinterlässt keine Spur.
+    let fremd = etb_antrag(6, &k, "ohne-herkunft", konto(78, None, None));
+    assert_eq!(
+        antrag_ausfuehren(&hub, "standard", false, &fremd)
+            .await
+            .ergebnis,
+        "abgelehnt"
+    );
+    let zeilen: Vec<(
+        i64,
+        String,
+        Option<String>,
+        Option<i64>,
+        String,
+        String,
+        String,
+        i64,
+    )> = sqlx::query_as(
+        "SELECT einsatz_id, art, ergebnis_schluessel, benutzer_id, gegenueber_kennung, \
+             gegenueber_name, kopplung_art, fremde_antrag_id FROM spiegel_antrag_herkunft",
+    )
+    .fetch_all(&hub.pool)
+    .await
+    .unwrap();
+    let (gegenueber, name): (String, String) =
+        sqlx::query_as("SELECT gegenueber_kennung, gegenueber_name FROM instanz_kopplung")
+            .fetch_one(&hub.pool)
+            .await
+            .unwrap();
+    let eintrag: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'mit-herkunft'"),
+    )
+    .await;
+    assert_eq!(
+        zeilen,
+        vec![(
+            e,
+            "etb".to_string(),
+            Some(eintrag.to_string()),
+            Some(bert_hub),
+            gegenueber,
+            name,
+            "standard".to_string(),
+            5
+        )]
+    );
+    let zeit: String = eine(
+        &hub.pool,
+        "SELECT ausgefuehrt_at FROM spiegel_antrag_herkunft",
+    )
+    .await;
+    assert!(!zeit.is_empty());
+}
+
+#[tokio::test]
+async fn ein_von_der_route_abgelehnter_antrag_hinterlaesst_keine_herkunft() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    // Mitglied, aber ohne Erfassungsrecht: der Antrag geht zum Router und scheitert dort.
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "beobachter").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(7, &k, "beobachter", konto(79, Some(bert_hub), None));
+    let q = antrag_ausfuehren(&hub, "standard", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    let n: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM spiegel_antrag_herkunft").await;
+    assert_eq!(n, 0, "nur ein übernommener Antrag hinterlässt eine Spur");
+}
+
+#[tokio::test]
+async fn gleichzeitige_zustellung_hinterlaesst_eine_herkunft() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (bert_hub, _, _) = gemeinsames_konto(&hub, &elw, "bert").await;
+    let e = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    common::rolle_setzen(&hub.app, &hub.admin, e, bert_hub, "fuehrungspersonal").await;
+    let k = kennung_von_einsatz(&hub, e).await;
+    let a = etb_antrag(8, &k, "doppelt", konto(80, Some(bert_hub), None));
+    let (q1, q2) = tokio::join!(
+        antrag_ausfuehren(&hub, "standard", false, &a),
+        antrag_ausfuehren(&hub, "standard", false, &a)
+    );
+    assert_eq!(
+        (q1.ergebnis.as_str(), q2.ergebnis.as_str()),
+        ("uebernommen", "uebernommen")
+    );
+    let n: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM spiegel_antrag_herkunft").await;
+    assert_eq!(n, 1, "eine Zustellung, eine Spur");
 }
 
 // ── Neuzuordnung an eine andere Org (LLH-1851) ───────────────────────────────────────────────

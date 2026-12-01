@@ -299,18 +299,31 @@ pub struct Gegenueber<'a> {
     pub art: InstanzKopplungArt,
 }
 
+/// Ergebnis von [`create_or_renew_kopplung`]: die Kopplung und ihre Adresse vor dem Erneuern
+/// (`None` bei einer neuen Kopplung).
+#[derive(Debug, Clone)]
+pub struct Erneuert {
+    pub id: i64,
+    pub adresse_vorher: Option<String>,
+}
+
 /// Legt die Kopplung an oder erneuert eine bestehende (neuer Code derselben Gegenstelle). Eine
 /// bestehende Kopplung in der anderen Richtung ist ein Konflikt: Orgs, die schon gekoppelt sind,
 /// verlören sonst ihre Richtung. `zustand_neu` gilt nur, wenn die Kopplung neu ist oder nicht
 /// mehr aktiv war.
+///
+/// Die Adresse ist nicht signiert (LLH-2181, INST-02): Eine andere Adresse nimmt das Erneuern nur
+/// an, solange keine andere Org als `org_id` (die einlösende) die Kopplung aktiv nutzt; sonst
+/// lenkte der Admin einer Org den Verkehr aller Orgs um.
 pub async fn create_or_renew_kopplung(
     conn: &mut SqliteConnection,
     g: &Gegenueber<'_>,
     richtung: InstanzKopplungRichtung,
     adresse: Option<&str>,
+    org_id: Option<i64>,
     zustand_neu: InstanzKopplungZustand,
     jetzt: &str,
-) -> Result<i64, AppError> {
+) -> Result<Erneuert, AppError> {
     let angebahnt = (zustand_neu == InstanzKopplungZustand::Angebahnt).then_some(jetzt);
     if let Some(alt) = find_kopplung(conn, g.kennung).await? {
         if alt.richtung() != Some(richtung) {
@@ -335,6 +348,18 @@ pub async fn create_or_renew_kopplung(
                     .into(),
             ));
         }
+        if alt.gegenueber_adresse.as_deref() != adresse
+            && list_orgs_aktiv(conn, alt.id)
+                .await?
+                .iter()
+                .any(|o| Some(o.org_id) != org_id)
+        {
+            return Err(AppError::UnprocessableEntity(format!(
+                "Diese Instanz ist hier schon unter {} gekoppelt. Die Adresse ändert sich nur, \
+                 solange keine andere Organisation die Kopplung nutzt.",
+                alt.gegenueber_adresse.as_deref().unwrap_or("ohne Adresse")
+            )));
+        }
         let aktiv = alt.zustand() == Some(InstanzKopplungZustand::Aktiv);
         sqlx::query(
             "UPDATE instanz_kopplung SET gegenueber_schluessel = ?, gegenueber_name = ?, \
@@ -357,7 +382,10 @@ pub async fn create_or_renew_kopplung(
         .bind(alt.id)
         .execute(&mut *conn)
         .await?;
-        return Ok(alt.id);
+        return Ok(Erneuert {
+            id: alt.id,
+            adresse_vorher: alt.gegenueber_adresse,
+        });
     }
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
@@ -376,7 +404,10 @@ pub async fn create_or_renew_kopplung(
     .bind(g.art.as_str())
     .fetch_one(&mut *conn)
     .await?;
-    Ok(id)
+    Ok(Erneuert {
+        id,
+        adresse_vorher: None,
+    })
 }
 
 /// Ob die Art einer Kopplung feststeht: eine gültige Org-Zuordnung oder dorthin gelieferte
@@ -767,6 +798,21 @@ pub async fn save_meldeversuch(
     .bind(kopplung_id)
     .execute(&mut *conn)
     .await?;
+    Ok(())
+}
+
+/// Grund eines gescheiterten Neuauflösens (LLH-2181): nur der Text, Fehlversuche und nächste
+/// Meldung hat der Meldelauf schon gesetzt.
+pub async fn save_letzter_fehler(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    fehler: &str,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE instanz_kopplung SET letzter_fehler = ? WHERE id = ?")
+        .bind(fehler)
+        .bind(kopplung_id)
+        .execute(&mut *conn)
+        .await?;
     Ok(())
 }
 

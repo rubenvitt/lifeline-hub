@@ -1094,6 +1094,40 @@ describe('KraefteuebersichtPage — Sichten (LLH-2241 D4)', () => {
   });
 });
 
+describe('KraefteuebersichtPage — Sicht nach Abschnitten (LLH-2241 D8)', () => {
+  afterEach(() => localStorage.removeItem('lfh:kraefte:darstellung'));
+  const abschnitte = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-abschnitte"]');
+
+  it('„Abschnitte“ zeigt je Abschnitt ein Paneel mit Karten, die Wahl bleibt am Gerät', async () => {
+    mitBaum();
+    const { unmount } = setup();
+    await warteAufZeile('eh-21');
+    fireEvent.click(screen.getByRole('radio', { name: 'Abschnitte' }));
+    const nord = await screen.findByRole('region', { name: 'Abschnitt Nord' });
+    expect(liste()).toBeNull();
+    expect(abschnitte()).toContainElement(nord);
+    // Die Gruppe erbt den Abschnitt ihres Zugs und steht dort als eigene Karte „unter“ ihm.
+    expect(within(nord).getByText('Gruppe · unter 1. Zug')).toBeInTheDocument();
+    expect(nord).toHaveTextContent(/2 Einheiten · \d+ Kräfte · 1 Fahrzeug/);
+    unmount();
+    setup();
+    expect(await screen.findByRole('region', { name: 'Abschnitt Nord' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Abschnitte' })).toBeChecked();
+  });
+
+  it('Suche und Sicht wirken gleich; ein Klick auf die Karte öffnet den Seitenblick', async () => {
+    mitBaum();
+    localStorage.setItem('lfh:kraefte:darstellung', 'abschnitte');
+    setup();
+    const nord = await screen.findByRole('region', { name: 'Abschnitt Nord' });
+    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'meier' } });
+    await waitFor(() => expect(nord.querySelector('[data-key="eh-21"]')).toBeNull());
+    expect(nord.querySelector('[data-key="eh-20"]')).not.toBeNull();
+    fireEvent.click(within(nord).getByRole('button', { name: EINHEIT_E10.name }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Meier');
+  });
+});
+
 describe('KraefteuebersichtPage — Werkzeugzeile', () => {
   it('Suche und Abschnitt tragen deutsche zugängliche Namen; ein Träger allein braucht keinen Filter', async () => {
     mitEinheit();

@@ -1,3 +1,133 @@
+## [1.0.0-alpha.207](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.206...v1.0.0-alpha.207) (2026-12-01)
+
+### Wichtige Änderungen
+
+- **Start-Admin:** Das beim ersten Start angelegte Admin-Konto muss sein Passwort bei der ersten Anmeldung neu festlegen, auch wenn es mit `--admin-password` vorgegeben wurde. Ein vorgegebenes Passwort muss 8 bis 128 Zeichen lang sein.
+- **SSO-Konten:** Neue Konten aus dem ersten OIDC-Login sind zunächst inaktiv. Ein Admin muss sie in der Benutzerverwaltung über „Freischalten“ freigeben.
+- **Neue Startoptionen:**
+  - `--hsts` (bzw. `LIFELINE_HSTS`) schaltet HSTS ein. Das wirkt nur zusammen mit `--tls`.
+  - `--upload-mindestplatz-mib` und `--einsatz-speicher-hinweis-mib` legen den freien Mindestplatz für Uploads und die Grenze für den Speicherhinweis je Einsatz fest.
+  - `--instanz-spiegel-einsaetze-max` (Vorgabe 2000) und `--instanz-spiegel-inhalt-gib-max` (Vorgabe 20 GiB) begrenzen, was eine Instanzkopplung spiegeln darf.
+  - `--offline-katalog-schluessel` gibt den Schlüssel an, dem der Hub beim signierten Offline-Kartenkatalog vertraut.
+- **Sicherungs-Download:** Liegen auf einer Instanz mehrere Organisationen, gibt es ohne `--backup-empfaenger` keine unverschlüsselte Sicherung mehr über HTTP.
+- **Kartenquellen:** Kartenquellen über `http` sind nur noch im Entwicklungsbau erlaubt. Fachebenen, Copernicus-Bilder und die Kartenkonfiguration brauchen eine Anmeldung oder einen Lagebild-Link.
+- **Schnittstellen:**
+  - Die Liste der Meldungsvorschläge enthält höchstens 200 Einträge und ist anders aufgebaut. Je Zugang gibt es neue Grenzen; wer sie überschreitet, bekommt 429.
+  - Bei der Helfer-Bestätigung muss das gesehene Ziel mitgeschickt werden.
+  - Die ETB-Volltextsuche lehnt Suchtexte über 200 Zeichen ab.
+- **Datenbank:** Neue Migrationen für die TOTP-Einrichtung und für die Protokollierung von Sicherungs-Downloads.
+- **Dateirechte:** Datenbank, Sicherungen, Akte-ZIPs und selbst erzeugte TLS-Schlüssel entstehen nur noch mit Rechten für den Eigentümer. Beim Start warnt der Server, wenn Datenbank oder TLS-Schlüssel für andere lesbar sind.
+
+### Kräfte und Mittel
+
+- **Neue Kräfteübersicht:** Die Seite zeigt Kennzahlen, einen Bereich „Braucht Aufmerksamkeit“ und eine Einheitenliste mit den Sichten Alle, Aufmerksamkeit, Ohne Auftrag und Frei.
+  - Ein Klick auf eine Einheit öffnet einen Seitenblick mit Fahrzeugen, Besatzung, Material und Untereinheiten.
+  - Statusband und „Personal nach Status“ fallen weg. Den Kräftebaum gibt es nur noch als gedrucktes Meldeblatt.
+- **Neue Darstellung „Abschnitte“:**
+  - Je Einsatzabschnitt gibt es ein Feld mit Kopfzahlen und Lagezustand.
+  - Jede Einheit erscheint als Karte, Untereinheiten stehen unter ihrer Obereinheit.
+  - Die gewählte Darstellung bleibt am Gerät gespeichert.
+- **Suche:** Die Suche zeigt nur Einheiten mit Treffer, der Seitenblick hebt den Treffer hervor.
+- **Lagewort:** Statt „gemischt“ steht bei einer Einheit ein eigenes Lagewort.
+- **Alte Links:** Links mit den Filtern „ohne Auftrag“ oder „Rückmeldung fehlt“ öffnen die passende Sicht. Ein Link auf eine aufgelöste Einheit zeigt einen Hinweis.
+
+### Einsatztagebuch
+
+- **Volltextsuche:** Das Suchfeld nimmt höchstens 200 Zeichen an, es zählen die ersten zehn Wörter. Lange Suchen bremsen den Server so nicht mehr aus.
+- **Mehrfach-Upload:** Mehrere Dateien werden erst alle gelesen und dann gespeichert. Ein Abbruch hinterlässt keine halbe Ablage mehr.
+
+### Lagekarte
+
+- **Kartenbilder:** Den Namen eines Kartenbilds kürzt jetzt der Server. Beim Umbenennen ist das Feld auf die zulässige Länge begrenzt.
+- **Kartenproxy:** Der Kartenproxy liefert nur noch Kacheln, Bilder und Geodaten aus, und zwar mit strengen Schutzköpfen. Eingeschleuste SVG- oder HTML-Inhalte laufen nicht mehr im Browser.
+- **Fachebenen:**
+  - Je Kartenausschnitt laufen höchstens 4 Abrufe gleichzeitig.
+  - Der Zwischenspeicher ist gedeckelt, auf 1.000 Einträge und 256 MiB.
+  - Weiterleitungen fremder Server werden nicht mehr befolgt.
+- **Offline-Kartenkatalog:** Der Katalog kann mit Ed25519 signiert werden. Vertraut der Hub einem Schlüssel, nimmt er nur noch gültig signierte Kataloge an.
+
+### Betroffene
+
+- **Sichtung:** Der Sichtungsknopf in der Betroffenenliste hat nur noch einen Rahmen. Alle Kategorien sind gleich breit.
+
+### Meldungen und Kommunikation
+
+- **Meldungsvorschläge von Fremdsystemen:** Die Vorschläge sind gedeckelt.
+  - Je Zugang sind höchstens 200 Vorschläge offen und höchstens 1.000 je Tag möglich.
+  - Ohne Freigabe oder bei einem widerrufenen Zugang verfallen Vorschläge.
+  - Die Liste nennt die Gesamtzahl und „und N weitere“.
+  - Je Zugang lassen sich alle offenen Vorschläge mit einem Knopf verwerfen.
+- **Ausgangskorb:**
+  - Dieselbe Fassung an dieselbe Adresse wird nicht doppelt versandt; dafür gibt es „Erneut senden“.
+  - Je Einsatz, Person und Kanal sind höchstens 60 Versände pro Stunde möglich, bei Fax 20.
+  - Der Senden-Dialog wählt bereits beschickte Adressen nicht mehr vor und markiert sie.
+- **Chat:**
+  - Für Anhänge und Sachbezüge braucht es die Freigabe des jeweiligen Moduls.
+  - Ein Kanalname hat höchstens 100 Zeichen, eine Kanalbeschreibung höchstens 2.000 Zeichen.
+  - Eine Nachricht trägt höchstens 10 Anhänge.
+- **Eingangsband:** Das Eingangsband erscheint wieder in der App-Schrift statt in Times.
+
+### Lagebild und Helfer
+
+- **Wiederöffnen eines Einsatzes:** Lagebild-Links und die Helfer-Einladung werden dabei widerrufen, mit einem ETB-Eintrag je Link. Sie leben also nicht wieder auf.
+- **Lagebild-Links:** Das Abrufprotokoll speichert je Link höchstens 500 Öffnungen. Mehr als 120 Abrufe pro Minute werden abgewiesen.
+- **Helfer bestätigen:**
+  - Die Bestätigung gilt nur für das Ziel, das die Leitung gesehen hat.
+  - Ändert der Helfer sein Ziel währenddessen, zeigt der Dialog den Wechsel an und verlangt eine neue Bestätigung.
+
+### Instanzkopplung
+
+- **Getrennte Kopplungen:** Jede Kopplung meldet und gleicht für sich ab. Fehler oder Abstürze einer Gegenstelle halten die übrigen Kopplungen nicht mehr an.
+- **Kontingent je Kopplung:**
+  - Über der Grenze entstehen keine neuen Spiegel und es werden keine neuen Inhalte geholt.
+  - Bestehende Spiegel gleichen weiter ab.
+  - Die Kopplung zeigt einen Hinweis.
+- **Instanz-Eingang:**
+  - Die Signatur wird geprüft, bevor der Inhalt gelesen wird.
+  - Fehlversuche sperren die Quelle.
+  - Fehlerantworten sind signiert, Fehlertexte gekürzt.
+- **Widerrufene Kopplungen:** Nach einem Widerruf räumen sie nichts mehr ab und verändern die Führungszähler nicht mehr.
+- **Lieferungen:** Lieferungen sind fest an ihren Einsatz gebunden. Jedes Teilstück wird über eine Prüfsumme kontrolliert.
+- **Webhooks am gekoppelten ELW:** Webhooks ruhen dort mit sichtbarem Grund und lassen sich entfernen.
+- **Archivdateien:** Sie werden beim Einspielen gehärtet geöffnet. Ein fremdes oder verändertes Datenbankschema wird abgelehnt.
+
+### Verwaltung und Anmeldung
+
+- **Passkey-Pflicht:** Die Pflicht greift nur, wenn der Passkey-Weg aktiv ist. Solange ein Admin darunter steht, lässt sich der Passkey-Weg nicht abschalten.
+- **Passwortlänge:** Die Mindestlänge zählt Zeichen statt Bytes.
+- **Fehlversuche bei Codes und Links:** Gerätekopplung, Helfer-Einladung, Instanzkopplung, App-Code und Lagebild-Link zählen ihre Fehlversuche getrennt. Sie sperren nicht mehr die Passwort-Anmeldung.
+- **Zweiter Faktor (TOTP):**
+  - Die Einrichtung verfällt nach 15 Minuten oder nach fünf falschen Codes.
+  - Mit „Neu beginnen“ lässt sie sich neu starten.
+  - Aktivierung und abgewiesene Versuche stehen im Zugangsprotokoll.
+- **App-Sitzungen:** Eine per App-Code eingelöste Sitzung endet zusammen mit der Sitzung, die den Code ausgestellt hat.
+- **Benutzernamen:** Namen mit Steuerzeichen werden abgewiesen.
+- **Sicherungs-Download:**
+  - Der Download lässt sich nicht mehr über Links fremder Seiten auslösen.
+  - Jeder Download steht als „Sicherung heruntergeladen“ im Zugangsprotokoll.
+
+### Betrieb und Installation
+
+- **Schutzköpfe:**
+  - Jede Antwort trägt Rahmenschutz und eine Referrer-Policy.
+  - Antworten unter `/api/` werden nicht zwischengespeichert, auch die CSV-Exporte.
+  - Die App-CSP läuft vorerst im Report-Only-Modus.
+- **Uploads:**
+  - Je Konto laufen höchstens zwei Uploads gleichzeitig.
+  - Uploads brauchen einen Mindestdurchsatz von 64 KiB pro Minute.
+  - Unter dem Mindestplatz werden Uploads mit Angabe des freien und nötigen Platzes abgewiesen.
+  - Je Einsatz gibt es einen Speicherhinweis.
+- **Logs:**
+  - Abgelehnte Anfragen, Health-Checks und Overpass-Ausfälle erscheinen gedrosselt als Sammelzeile.
+  - Eingaben wie Passwörter oder Zeilenumbrüche gelangen nicht mehr ins Log.
+  - Tokens, Schlüssel und Adressen mit Zugangsdaten werden nicht mehr protokolliert.
+- **Ausgehende Verbindungen:** Antworten von Push-Relais und Karten-Service sind in der Größe begrenzt. sipgate und Threema laufen über den Zielschutz.
+- **Karten-Service:**
+  - Das Token wird zeitkonstant geprüft.
+  - MBTiles-Dateien und der Adressindex werden gehärtet geöffnet.
+- **Zurückspielen einer Sicherung:** Die eingespielte Datenbank bekommt Rechte nur für den Eigentümer. Sicherungsziele der Form `file:` werden abgelehnt.
+- **ClamAV:** Beim Start meldet der Server den Zustand des Virenscanners.
+
 ## [1.0.0-alpha.206](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.205...v1.0.0-alpha.206) (2026-11-30)
 
 ### Helfer-App

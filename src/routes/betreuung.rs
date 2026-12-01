@@ -125,13 +125,8 @@ pub async fn uebersicht(
         uebersicht.stellen.retain(|s| sicht.sieht(s.id));
     }
     // Ein 403 heißt „keine Auskunft“; jeder andere Fehler (DB) bleibt ein Fehler, statt still
-    // als fehlendes Recht durchzugehen.
-    let personen_erlaubt = match ctx.fordere_modul_zugriff(&state.pool, "personen").await {
-        Ok(()) => true,
-        Err(AppError::Forbidden) => false,
-        Err(e) => return Err(e),
-    };
-    if personen_erlaubt {
+    // als fehlendes Recht durchzugehen (`EinsatzKontext::darf_modul`, LLH-2198).
+    if ctx.darf_modul(&state.pool, "personen").await? {
         uebersicht.namentlich = Some(
             crate::person::repo::namentlich_je_stelle(&state.pool, ctx.einsatz.id)
                 .await?

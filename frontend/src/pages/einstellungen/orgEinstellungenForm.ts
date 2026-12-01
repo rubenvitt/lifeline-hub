@@ -19,9 +19,10 @@ import { KATEGORIEN } from '../../aufbewahrung/kategorieText';
  * Sektion „Einsatz-Defaults“ schickt sie über {@link normalisiereEinsatz} mit. Ebenso die beiden
  * Ortungs-Schalter der Helfer-App (`ortung_im_einsatz`, `ortung_personen`): fehlen sie, bleiben sie.
  *
- * Den Schalter `fremdebenen_lan_erlaubt` schreibt dieser PUT nicht: er gilt je Instanz und hat
- * einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131). Die Sektion „Anzeige“ führt ihn im
- * selben Formular und schickt ihn bei Änderung über diesen Weg.
+ * Den Schalter `fremdebenen_lan_erlaubt` und die `geocoder_url` schreibt dieser PUT nicht: beide
+ * gelten je Instanz und haben je einen eigenen Schreibweg (`setzeFremdebenenLan`, LLH-2131;
+ * `setzeGeocoder`, LLH-2183). Die Sektion „Anzeige“ führt sie im selben Formular und schickt sie
+ * bei Änderung über diese Wege.
  */
 
 /** Anzeige-Sektion: Darstellungs-Defaults + Geocoder. */
@@ -30,6 +31,8 @@ export interface FormWerteAnzeige {
   zeitdarstellung?: Zeitdarstellung;
   einheiten?: EinheitenSystem;
   koordinatenformat?: Koordinatenformat;
+  /** Geocoder-URL (LLH-2183): eigener Schreibweg, {@link normalisiereAnzeige} lässt sie weg;
+   *  {@link geocoderAusForm} bereitet sie auf. */
   geocoder_url?: string;
   /** Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099). Eigener
    *  Schreibweg, {@link normalisiereAnzeige} lässt ihn weg (LLH-2131). */
@@ -83,7 +86,6 @@ export function zuUpdate(e: OrgEinstellungen): OrgEinstellungenUpdate {
     rueckmeldung_frist_min: e.rueckmeldung_frist_min ?? null,
     // 0 = aus; null/1 = an (Default an).
     auto_etb_eintraege: e.auto_etb_eintraege !== 0,
-    geocoder_url: e.geocoder_url ?? null,
   };
 }
 
@@ -92,15 +94,19 @@ export function normalisiereAnzeige(
   w: FormWerteAnzeige,
 ): Pick<
   OrgEinstellungenUpdate,
-  'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat' | 'geocoder_url'
+  'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat'
 > {
   return {
     zeitzone: w.zeitzone?.trim() || null,
     zeitdarstellung: w.zeitdarstellung ?? null,
     einheiten: w.einheiten ?? null,
     koordinatenformat: w.koordinatenformat ?? null,
-    geocoder_url: w.geocoder_url?.trim() || null,
   };
+}
+
+/** Geocoder-URL aus dem Formular für `setzeGeocoder` (LLH-2183): getrimmt, leer → null. */
+export function geocoderAusForm(w: Pick<FormWerteAnzeige, 'geocoder_url'>): string | null {
+  return w.geocoder_url?.trim() || null;
 }
 
 /** Einsatz-Default-Felder wire-korrekt normalisieren (Präfixe trimmen, leer → null). */

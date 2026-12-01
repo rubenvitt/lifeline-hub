@@ -314,3 +314,47 @@ pub async fn personen_lat(elw: &Instanz, person: i64) -> Option<f64> {
     )
     .await
 }
+
+/// Ein ETB-Antrag, wie ihn eine Gegenstelle schickt, mit frei gewähltem Konto (LLH-2183).
+pub fn etb_antrag(
+    id: i64,
+    kennung: &str,
+    client_id: &str,
+    konto: lifeline_hub::instanz::spiegel::paket::KontoAngabe,
+) -> lifeline_hub::instanz::spiegel::paket::Antrag {
+    lifeline_hub::instanz::spiegel::paket::Antrag {
+        id,
+        kennung: kennung.into(),
+        art: "etb".into(),
+        methode: "POST".into(),
+        pfad_vorlage: "/api/incidents/{id}/etb".into(),
+        pfad_parameter: Default::default(),
+        daten: json!({ "typ": "meldung", "inhalt": client_id, "von": "Stab", "an": "EL",
+                       "client_id": client_id }),
+        konto,
+        client_id: Some(client_id.into()),
+        erfasst_at: "2026-11-30T10:00:00Z".into(),
+        ursprung: Default::default(),
+    }
+}
+
+/// Führt einen Antrag an `i` über die Kopplung der Art `art` aus und liefert die Quittung.
+pub async fn antrag_ausfuehren(
+    i: &Instanz,
+    art: &str,
+    meldend: bool,
+    a: &lifeline_hub::instanz::spiegel::paket::Antrag,
+) -> lifeline_hub::instanz::spiegel::paket::AntragQuittung {
+    let id: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung WHERE art = ?")
+        .bind(art)
+        .fetch_one(&i.pool)
+        .await
+        .unwrap();
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&i.pool, id)
+        .await
+        .unwrap();
+    lifeline_hub::instanz::spiegel::antrag::ausfuehren(&i.pool, &i.app, &kopplung, meldend, a)
+        .await
+        .unwrap()
+        .expect("Quittung")
+}

@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
     /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
     /// `0169_auth_audit_sitzung_beendet.sql`, `0401_totp_einrichtung.sql` und
-    /// `0403_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test
+    /// `0405_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test
     /// `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
     /// [`AnmeldeEintragAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

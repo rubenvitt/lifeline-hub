@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zeigeLeistenAnsicht } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
-import { GEOCODER_LOOPBACK, setGeocoderUrl, writeOrgEinstellungen } from './geocoder-kern';
+import { GEOCODER_LOOPBACK, setGeocoderUrl } from './geocoder-kern';
 
 // Adresssuche ohne Internet aus der Offline-Karte (LLH-1119, Spec `lagekarte-ortssuche`,
 // „Adresssuche aus der Offline-Karte“): Mit dem Adressindex der Region „Testgebiet“ im
@@ -118,7 +118,7 @@ test('ohne Netz: Ortssuche findet „Hauptstraße 12, Musterstadt“ aus der Off
     );
     expect(seitenFehler.map((f) => f.message)).toEqual([]);
   } finally {
-    await writeOrgEinstellungen(page.request, vorher);
+    await setGeocoderUrl(page.request, (vorher.geocoder_url as string | null) ?? null);
     rmSync(index, { force: true });
   }
 });

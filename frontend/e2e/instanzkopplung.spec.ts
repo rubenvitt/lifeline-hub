@@ -62,6 +62,7 @@ test('Instanzkopplung vor Ort: Code gesperrt, Im Netz suchen übernimmt die Adre
             protokoll: 3,
             adressen: ['https://10.0.0.2:8443'],
             gekoppelt: false,
+            mehrfach: false,
           },
         ],
       },

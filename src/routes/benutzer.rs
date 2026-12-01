@@ -286,22 +286,57 @@ async fn verweigere_admin_lockout(
     Ok(())
 }
 
+/// Optionaler Body des Deaktivierens (LLH-2198). Ohne Body gilt `confirmed: false`.
+#[derive(Debug, Default, Deserialize)]
+pub struct DeactivateBody {
+    /// Die Rückfrage „letzte aktive Einsatzleitung“ ist bestätigt.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+/// Verweigert das Deaktivieren eines Kontos, das in laufenden Einsätzen die letzte aktive
+/// Einsatzleitung ist (LLH-2198), mit 409 und der Liste dieser Einsätze. Läuft in der
+/// Schreibtransaktion des Deaktivierens. Geteilt von `deaktivieren` (mit Bestätigung) und
+/// `bearbeiten` (ohne: bestätigt wird nur über `/deactivate`).
+async fn verweigere_leitung_lockout(
+    conn: &mut sqlx::SqliteConnection,
+    ziel_id: i64,
+    bestaetigt: bool,
+) -> Result<(), AppError> {
+    if bestaetigt {
+        return Ok(());
+    }
+    let einsaetze =
+        crate::einsatz::repo::einsaetze_mit_letzter_aktiver_leitung_tx(conn, ziel_id).await?;
+    if einsaetze.is_empty() {
+        Ok(())
+    } else {
+        Err(AppError::LetzteEinsatzleitung(einsaetze))
+    }
+}
+
 /// POST /api/users/{id}/deactivate — Benutzer deaktivieren + Sessions löschen.
-/// Verweigert die Deaktivierung des letzten aktiven Admins. Admin-only. Steht in der Admin-Spur
-/// (LFH-1005).
+/// Verweigert die Deaktivierung des letzten aktiven Admins. Ist das Konto die letzte aktive
+/// Einsatzleitung laufender Einsätze, 409 mit diesen Einsätzen, bis `confirmed: true` kommt
+/// (LLH-2198). Admin-only. Steht in der Admin-Spur (LFH-1005).
 pub async fn deaktivieren(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
     PeerIp(peer_ip): PeerIp,
     PfadParam(id): PfadParam<i64>,
+    body: Option<JsonBody<DeactivateBody>>,
 ) -> Result<Json<BenutzerAnzeige>, AppError> {
+    let bestaetigt = body.is_some_and(|JsonBody(b)| b.confirmed);
     let ziel = ziel_laden(&state.pool, &admin, id).await?;
 
     // Letzten aktiven Admin schützen: Deaktivieren setzt aktiv=0, der Nutzer bliebe also
     // kein aktiver Admin (geteilter Guard mit `bearbeiten`, LFH-286).
     verweigere_admin_lockout(&state.pool, &ziel, false).await?;
 
-    let mut tx = state.pool.begin().await?;
+    // `BEGIN IMMEDIATE`: die Prüfung der Einsatzleitung sieht denselben Stand, den das UPDATE
+    // schreibt (LLH-2198).
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    verweigere_leitung_lockout(&mut tx, id, bestaetigt).await?;
     sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -418,7 +453,11 @@ pub async fn bearbeiten(
     let bleibt_aktiver_admin = system_rolle == ROLLE_ADMIN && aktiv;
     verweigere_admin_lockout(&state.pool, &ziel, bleibt_aktiver_admin).await?;
 
-    let mut tx = state.pool.begin().await?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    // Deaktivieren über den PATCH prüft dieselbe Einsatzleitung, ohne Bestätigung (LLH-2198).
+    if ziel.aktiv && !aktiv {
+        verweigere_leitung_lockout(&mut tx, id, false).await?;
+    }
     sqlx::query(
         "UPDATE benutzer SET anzeigename = ?, system_rolle = ?, org_rolle = ?, aktiv = ? WHERE id = ?",
     )

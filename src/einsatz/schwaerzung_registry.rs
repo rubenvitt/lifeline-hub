@@ -3783,6 +3783,27 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("geaendert_at", Strategie::ZeileLoeschen, Z_EINSATZ),
         ],
     },
+    // Herkunft ausgeführter Anträge beim Führer (LLH-2183): Prüfspur, welche Instanz als welches
+    // Konto beantragt hat. Kein Inhalt der Erfassung, keine Betroffenen; bleibt mit dem Skelett.
+    TabellenRegel {
+        tabelle: "spiegel_antrag_herkunft",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("art", G_ENUM),
+            retain("ergebnis_art", G_ENUM),
+            retain("ergebnis_schluessel", G_FK),
+            retain("benutzer_id", G_AUDIT),
+            retain("gegenueber_kennung", G_FUEHRUNG),
+            retain("gegenueber_name", G_FUEHRUNG),
+            retain("kopplung_art", G_ENUM),
+            retain("fremde_antrag_id", G_SPIEGEL),
+            retain("ausgefuehrt_at", G_ZEIT),
+        ],
+    },
     // Ausgang der Hinweise an den Hub (LLH-1495, design.md D2): Kennungen und Anzeigenamen von
     // Einsatzkräften, nie Inhalte; mit dem Einsatz weg.
     TabellenRegel {

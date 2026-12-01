@@ -1623,6 +1623,7 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
         benutzername: 'clara',
         einsatz_rolle: 'fuehrungspersonal',
         zugewiesen_at: '2026-09-30T10:00:00',
+        aktiv: true,
         fuehrungsfunktion: 's2',
       },
     ]);

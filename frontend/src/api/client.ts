@@ -232,6 +232,35 @@ export const GRUND_NICHT_MEHR_LESBAR = 'nicht_mehr_lesbar';
 export const GRUND_VERALTET = 'veraltet';
 
 /**
+ * `grund` des 409 beim Deaktivieren eines Kontos, das letzte aktive Einsatzleitung laufender
+ * Einsätze ist (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198).
+ */
+export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
+
+/** Ein Einsatz im 409 `letzte_einsatzleitung` (`incidents`). */
+export interface BetroffenerEinsatz {
+  id: number;
+  name: string;
+}
+
+/**
+ * Die betroffenen Einsätze, wenn `e` der 409 `letzte_einsatzleitung` ist (LLH-2198), sonst
+ * `null`. Die Liste kommt roh aus dem Umschlag (`details.incidents`) und wird hier geprüft.
+ */
+export function letzteEinsatzleitungVon(e: unknown): BetroffenerEinsatz[] | null {
+  if (!istKonflikt(e) || e.grund !== GRUND_LETZTE_EINSATZLEITUNG) return null;
+  const roh = e.details.incidents;
+  if (!Array.isArray(roh)) return [];
+  return roh.filter(
+    (x): x is BetroffenerEinsatz =>
+      typeof x === 'object' &&
+      x !== null &&
+      typeof (x as BetroffenerEinsatz).id === 'number' &&
+      typeof (x as BetroffenerEinsatz).name === 'string',
+  );
+}
+
+/**
  * Der Sperrkonflikt einer Route, die ihn auszeichnet (409 mit `grund: "veraltet"`, LLH-1920): nur
  * er fragt „Zwischenzeitlich geändert“. Ein anderer 409 derselben Route (storniert, doppelte
  * Bezeichnung) ist ein Grund, keine Rückfrage. Routen ohne Auszeichnung trennt nur `istKonflikt`.

@@ -410,9 +410,7 @@ async fn app_mit_datei_und_sperre(
     lifeline_hub::backup::DownloadSperre,
 ) {
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
-    lifeline_hub::auth::bootstrap::bootstrap_admin(&pool, "Test-Orga", "admin", Some("startpw12"))
-        .await
-        .unwrap();
+    common::start_admin(&pool).await;
     let state = lifeline_hub::app::AppState {
         backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(empfaenger.into_iter().collect()),
         ..common::test_state(&pool, &lifeline_hub::live::LiveHub::new())

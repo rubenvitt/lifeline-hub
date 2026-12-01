@@ -638,6 +638,66 @@ fn ist_regelverstoss(e: &AppError) -> bool {
     matches!(e, AppError::Database(sqlx::Error::Database(_)))
 }
 
+/// Prüft eine gelieferte Zeile der Org-Einstellungen feldweise mit den Prüfern der API (LLH-2183,
+/// Entscheidung 5 des Entwurfs `2026-11-30-esaic10f-gegenstelle-bestimmt-zu-viel-design.md`). Ein
+/// ungültiger Wert wird durch den lokalen ersetzt, ohne lokale Zeile durch den Standard der Spalte
+/// (die Ortungs-Schalter 0, sonst `NULL`), und bekommt einen Hinweis. Ein fehlender Wert (älterer
+/// Hub) wird ebenso ersetzt, ohne Hinweis. „Personen orten“ gilt nur mit „Ortung im Einsatz“.
+async fn check_org_einstellungen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    daten: &mut Value,
+) -> Result<Vec<String>, AppError> {
+    let b = art::beschreibung(StammdatenArt::OrgEinstellungen);
+    let lokal: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT json_object({}) FROM org_einstellungen WHERE org_id = ?",
+        b.spalten
+            .iter()
+            .map(|s| format!("'{s}', {s}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )))
+    .bind(org_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let lokal: Value = lokal
+        .and_then(|j| serde_json::from_str(&j).ok())
+        .unwrap_or(Value::Null);
+    let ersatz = |spalte: &str| match lokal.get(spalte) {
+        Some(w) => w.clone(),
+        None if matches!(spalte, "ortung_im_einsatz" | "ortung_personen") => Value::from(0),
+        None => Value::Null,
+    };
+    let Some(objekt) = daten.as_object_mut() else {
+        return Ok(Vec::new());
+    };
+    let mut hinweise = Vec::new();
+    for spalte in b.spalten {
+        match objekt.get(*spalte) {
+            None => {
+                objekt.insert(spalte.to_string(), ersatz(spalte));
+            }
+            Some(w) if !crate::org::einstellungen::is_gueltiger_verteilter_wert(spalte, w) => {
+                objekt.insert(spalte.to_string(), ersatz(spalte));
+                hinweise.push(format!(
+                    "Org-Einstellung „{spalte}“ vom Hub nicht übernommen: ungültiger Wert."
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    if objekt.get("ortung_personen").and_then(Value::as_i64) == Some(1)
+        && objekt.get("ortung_im_einsatz").and_then(Value::as_i64) != Some(1)
+    {
+        // Ohne „Ortung im Einsatz“ ist „Personen orten“ immer aus, auch lokal.
+        objekt.insert("ortung_personen".into(), Value::from(0));
+        hinweise.push(
+            "Org-Einstellung „ortung_personen“ vom Hub nicht übernommen: ungültiger Wert.".into(),
+        );
+    }
+    Ok(hinweise)
+}
+
 /// Übernimmt eine Nachlieferung für eine Org-Zuordnung (D3–D6).
 pub async fn uebernehmen(
     conn: &mut SqliteConnection,
@@ -701,6 +761,12 @@ pub async fn uebernehmen(
                     uebersetzt["anzeigename"] = Value::from(kurz);
                 }
             }
+        }
+        // Verteilte Org-Einstellungen feldweise wie die API prüfen (LLH-2183): ein ungültiger oder
+        // fehlender Wert lässt den lokalen stehen, der Rest geht durch.
+        if *a == StammdatenArt::OrgEinstellungen {
+            let hinweise = check_org_einstellungen(conn, zuordnung.org_id, &mut uebersetzt).await?;
+            ergebnis.hinweise.extend(hinweise);
         }
         let vorher_aktiv: Option<bool> = if *a == StammdatenArt::Konto {
             match herkunft::find_lokal(conn, zuordnung.id, *a, &l.schluessel).await? {

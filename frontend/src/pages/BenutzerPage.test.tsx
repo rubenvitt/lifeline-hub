@@ -1342,6 +1342,76 @@ describe('BenutzerPage', () => {
     });
   });
 
+  // LLH-2198: Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze.
+  describe('LLH-2198: Rückfrage bei der letzten Einsatzleitung', () => {
+    const seite = () =>
+      renderMitProviders(
+        <Routes>
+          <Route path="/admin/benutzer" element={<BenutzerPage />} />
+        </Routes>,
+        { route: '/admin/benutzer' },
+      );
+    function letzteLeitungServer(gesendet: unknown[]) {
+      server.use(
+        meHandler(benutzer()),
+        http.get('/api/users', () =>
+          HttpResponse.json([
+            benutzer(),
+            benutzer({ id: 2, anzeigename: 'Eva', benutzername: 'eva', system_rolle: 'keiner' }),
+          ]),
+        ),
+        http.post('/api/users/:id/deactivate', async ({ request }) => {
+          const text = await request.text();
+          const body: unknown = text ? JSON.parse(text) : null;
+          gesendet.push(body);
+          if ((body as { confirmed?: boolean } | null)?.confirmed === true) {
+            return HttpResponse.json(benutzer({ id: 2, aktiv: false }));
+          }
+          return HttpResponse.json(
+            {
+              error: 'Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze',
+              grund: 'letzte_einsatzleitung',
+              incidents: [{ id: 5, name: 'Hochwasser Weser' }],
+            },
+            { status: 409 },
+          );
+        }),
+      );
+    }
+
+    it('nennt die Einsätze und deaktiviert erst mit Bestätigung', async () => {
+      const gesendet: unknown[] = [];
+      letzteLeitungServer(gesendet);
+      seite();
+      await waehle('Eva', 'Deaktivieren');
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Eva ist die letzte aktive Einsatzleitung',
+      });
+      expect(within(dialog).getByText(/Hochwasser Weser/)).toBeInTheDocument();
+      // Kein zweiter Hinweis über der Tabelle: die Rückfrage ist der Ort.
+      expect(screen.queryByText('Nicht deaktiviert')).toBeNull();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem deaktivieren' }));
+      await waitFor(() => expect(gesendet).toEqual([null, { confirmed: true }]));
+    });
+
+    it('Abbrechen deaktiviert nicht', async () => {
+      const gesendet: unknown[] = [];
+      letzteLeitungServer(gesendet);
+      seite();
+      await waehle('Eva', 'Deaktivieren');
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Eva ist die letzte aktive Einsatzleitung',
+      });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Eva ist die letzte aktive Einsatzleitung' }),
+        ).toBeNull(),
+      );
+      expect(gesendet).toEqual([null]);
+    });
+  });
+
   describe('LFH-1122: zweiten Faktor zurücksetzen', () => {
     const seite = () =>
       renderMitProviders(

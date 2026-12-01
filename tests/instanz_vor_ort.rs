@@ -9,6 +9,7 @@ mod instanz_hilfen;
 use axum::http::StatusCode;
 use instanz_hilfen::*;
 use lifeline_hub::auth::unterschrift::pruefen::test_authenticator::SoftwarePasskey;
+use lifeline_hub::instanz::spiegel::paket::KontoAngabe;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -1536,17 +1537,126 @@ async fn ein_antrag_vom_elw_vor_ort_laeuft_im_namen_desselben_kontos() {
     assert_eq!(im_spiegel, 1, "übernommen und zurückgespiegelt");
 }
 
+// ── Antragskonto über die Direktkopplung (LLH-2183, INST-09) ───────────────────────────────────
+
+/// ELW 1 führt einen Einsatz mit Anna als Führungspersonal; liefert (ELW 1, Einsatz, Kennung, Anna).
+async fn vor_ort_antrag_lage() -> (Instanz, Instanz, Instanz, i64, String, i64) {
+    let (hub, elw1, elw2) = hub_und_zwei_elw().await;
+    let e = common::einsatz_anlegen_mit(&elw1.app, &elw1.admin, "Hochwasser").await;
+    let anna1 = lokale_id(&elw1, "benutzer", "benutzername", "anna").await;
+    common::rolle_setzen(&elw1.app, &elw1.admin, e, anna1, "fuehrungspersonal").await;
+    exec(
+        &elw1.pool,
+        &format!("UPDATE einsatz SET kennung = 'test/{e}' WHERE id = {e} AND kennung IS NULL"),
+    )
+    .await;
+    let k: String = eine(
+        &elw1.pool,
+        &format!("SELECT kennung FROM einsatz WHERE id = {e}"),
+    )
+    .await;
+    (hub, elw1, elw2, e, k, anna1)
+}
+
+async fn konto_ursprung_von(i: &Instanz, konto: i64) -> String {
+    let mut conn = i.pool.acquire().await.unwrap();
+    lifeline_hub::instanz::spiegel::abbildung::konto_ursprung(&mut conn, konto)
+        .await
+        .unwrap()
+        .expect("Ursprung")
+}
+
+fn konto_angabe(gegen_id: Option<i64>, ursprung: Option<String>) -> KontoAngabe {
+    KontoAngabe {
+        id: 424_242,
+        anzeigename: "Gegenstelle".into(),
+        gegen_id,
+        ursprung,
+    }
+}
+
+#[tokio::test]
+async fn gegen_id_ueber_vor_ort_zaehlt_nicht() {
+    let (_hub, elw1, _elw2, _e, k, anna1) = vor_ort_antrag_lage().await;
+    let a = etb_antrag(1, &k, "vo-gegen-id", konto_angabe(Some(anna1), None));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(q.grund.as_deref(), Some("Konto am Führer unbekannt."));
+}
+
+#[tokio::test]
+async fn ursprung_eines_nicht_mitglieds_wird_abgelehnt() {
+    let (_hub, elw1, _elw2, e, k, _anna1) = vor_ort_antrag_lage().await;
+    let org: i64 = eine(
+        &elw1.pool,
+        &format!("SELECT org_id FROM einsatz WHERE id = {e}"),
+    )
+    .await;
+    let fremd = sqlx::query(
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
+         org_rolle) VALUES (?, 'Nicht dabei', 'nichtdabei', 'x', 'keiner', 'keine')",
+    )
+    .bind(org)
+    .execute(&elw1.pool)
+    .await
+    .unwrap()
+    .last_insert_rowid();
+    let u = konto_ursprung_von(&elw1, fremd).await;
+    let a = etb_antrag(2, &k, "vo-fremd", konto_angabe(None, Some(u)));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "abgelehnt");
+    assert_eq!(
+        q.grund.as_deref(),
+        Some("Konto ist am Führer nicht Mitglied des Einsatzes.")
+    );
+    let n: i64 = eine(
+        &elw1.pool,
+        &format!("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'vo-fremd'"),
+    )
+    .await;
+    assert_eq!(n, 0, "nichts angelegt");
+}
+
+#[tokio::test]
+async fn ursprung_eines_mitglieds_wird_ausgefuehrt() {
+    let (_hub, elw1, _elw2, e, k, anna1) = vor_ort_antrag_lage().await;
+    let u = konto_ursprung_von(&elw1, anna1).await;
+    let a = etb_antrag(3, &k, "vo-anna", konto_angabe(None, Some(u)));
+    let q = antrag_ausfuehren(&elw1, "vor_ort", false, &a).await;
+    assert_eq!(q.ergebnis, "uebernommen", "{:?}", q.grund);
+    let erfasser: i64 = eine(
+        &elw1.pool,
+        &format!(
+            "SELECT erfasser_id FROM etb_eintrag WHERE einsatz_id = {e} AND inhalt = 'vo-anna'"
+        ),
+    )
+    .await;
+    assert_eq!(erfasser, anna1);
+}
+
 // ── Entdeckung im LAN (D6) ───────────────────────────────────────────────────────────────────
 
-/// Ein Sucher, der immer dieselben Instanzen „findet“.
-struct Attrappe(Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>);
+/// Ein Sucher, der immer dieselben Instanzen „findet“, nach `dauer` und mit Zähler. Eigene Netze
+/// standardmäßig nur Loopback, weil die Tests über `127.0.0.1` laufen.
+struct Attrappe {
+    liste: Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>,
+    netze: Vec<ipnet::IpNet>,
+    dauer: std::time::Duration,
+    suchen: Arc<Mutex<usize>>,
+}
 
 impl lifeline_hub::instanz::entdeckung::Sucher for Attrappe {
     fn suche(
         &self,
         _dauer: std::time::Duration,
     ) -> Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden> {
-        self.0.clone()
+        *self.suchen.lock().unwrap() += 1;
+        std::thread::sleep(self.dauer);
+        self.liste.clone()
+    }
+
+    fn eigene_netze(&self) -> Vec<ipnet::IpNet> {
+        self.netze.clone()
     }
 }
 
@@ -1564,17 +1674,54 @@ async fn gefunden(
         protokoll: lifeline_hub::instanz::PROTOKOLL,
         adressen: vec![adresse.to_string()],
         gekoppelt: false,
+        mehrfach: false,
+        quelle: ident.kennung.clone(),
     }
 }
 
 async fn attrappe(i: &Instanz, liste: Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>) {
+    attrappe_mit(i, liste, "127.0.0.0/8", std::time::Duration::ZERO).await;
+}
+
+/// Wie [`attrappe`], mit eigenem Netz und Suchdauer; liefert den Zähler der Suchen.
+async fn attrappe_mit(
+    i: &Instanz,
+    liste: Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>,
+    netz: &str,
+    dauer: std::time::Duration,
+) -> Arc<Mutex<usize>> {
     let ich = lifeline_hub::instanz::identitaet::load_or_create(&i.pool)
         .await
         .unwrap()
         .kennung;
-    lifeline_hub::instanz::entdeckung::set_sucher(&i.pool, &ich, Arc::new(Attrappe(liste)))
+    let suchen = Arc::new(Mutex::new(0));
+    let a = Attrappe {
+        liste,
+        netze: vec![netz.parse().unwrap()],
+        dauer,
+        suchen: suchen.clone(),
+    };
+    lifeline_hub::instanz::entdeckung::set_sucher(&i.pool, &ich, Arc::new(a))
         .await
         .unwrap();
+    suchen
+}
+
+/// Wartet, bis `bedingung` gilt (das Neuauflösen läuft im Hintergrund, LLH-2181); höchstens 15 s.
+async fn warte_bis<F, Fut>(was: &str, mut bedingung: F)
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = bool>,
+{
+    let ende = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    while !bedingung().await {
+        assert!(std::time::Instant::now() < ende, "nach 15 s nicht: {was}");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+async fn adresse_von(i: &Instanz) -> String {
+    eine(&i.pool, "SELECT gegenueber_adresse FROM instanz_kopplung").await
 }
 
 #[tokio::test]
@@ -1678,17 +1825,17 @@ async fn eine_direktkopplung_findet_ihre_gegenstelle_unter_neuer_adresse() {
     .await;
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     melden(&elw2).await;
-    let adresse: String = eine(
-        &elw2.pool,
-        "SELECT gegenueber_adresse FROM instanz_kopplung",
-    )
+    warte_bis("neue Adresse", || async {
+        adresse_von(&elw2).await == elw1.adresse
+    })
     .await;
-    assert_eq!(adresse, elw1.adresse);
     assert!(aktionen(&elw2)
         .await
         .contains(&"instanz_adresse_geaendert".to_string()));
-    let k2 = &kopplungen(&elw2).await[0];
-    assert!(k2.get("letzter_fehler").is_none(), "{k2}");
+    warte_bis("gleich dort gemeldet", || async {
+        kopplungen(&elw2).await[0].get("letzter_fehler").is_none()
+    })
+    .await;
     let nachher: Option<String> = eine(
         &elw1.pool,
         "SELECT zuletzt_gesehen_at FROM instanz_kopplung",
@@ -1710,20 +1857,109 @@ async fn unter_der_neuen_adresse_ohne_signierte_antwort_bleibt_die_alte() {
     let (fremd, _) = vermittler_ohne_signatur().await;
     attrappe(&elw2, vec![gefunden(&elw1, &fremd).await]).await;
     melden(&elw2).await;
-    let adresse: String = eine(
+    warte_bis("Grund der Probe an der Kopplung", || async {
+        kopplungen(&elw2).await[0]["letzter_fehler"]
+            .as_str()
+            .is_some_and(|f| f.starts_with("Antwort ungültig"))
+    })
+    .await;
+    assert_eq!(adresse_von(&elw2).await, alt);
+}
+
+#[tokio::test]
+async fn eine_adresse_ausserhalb_der_netze_wird_nie_angefragt() {
+    let (elw1, elw2) = vor_ort().await;
+    let alt = "https://127.0.0.1:9";
+    exec(
         &elw2.pool,
-        "SELECT gegenueber_adresse FROM instanz_kopplung",
+        &format!("UPDATE instanz_kopplung SET gegenueber_adresse = '{alt}'"),
     )
     .await;
-    assert_eq!(adresse, alt);
-    let k2 = &kopplungen(&elw2).await[0];
-    assert!(
-        k2["letzter_fehler"]
-            .as_str()
-            .unwrap()
-            .starts_with("Antwort ungültig"),
-        "{k2}"
+    // ELW 1 ist unter seiner echten Adresse und einer zählenden Gegenstelle angekündigt, beide
+    // nicht in den eigenen Netzen.
+    let verbindungen = Arc::new(Mutex::new(0usize));
+    let zaehler = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let zaehler_adresse = format!("https://{}", zaehler.local_addr().unwrap());
+    {
+        let verbindungen = verbindungen.clone();
+        tokio::spawn(async move {
+            while let Ok((_verbindung, _)) = zaehler.accept().await {
+                *verbindungen.lock().unwrap() += 1;
+            }
+        });
+    }
+    let mut eintrag = gefunden(&elw1, &elw1.adresse).await;
+    eintrag.adressen.push(zaehler_adresse);
+    let suchen = attrappe_mit(
+        &elw2,
+        vec![eintrag],
+        "10.0.0.0/8",
+        std::time::Duration::ZERO,
+    )
+    .await;
+    melden(&elw2).await;
+    warte_bis("gesucht", || async { *suchen.lock().unwrap() == 1 }).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert_eq!(
+        *verbindungen.lock().unwrap(),
+        0,
+        "keine Anfrage außerhalb der Netze"
     );
+    assert_eq!(adresse_von(&elw2).await, alt);
+    assert!(!aktionen(&elw2)
+        .await
+        .contains(&"instanz_adresse_geaendert".to_string()));
+}
+
+#[tokio::test]
+async fn der_meldelauf_wartet_nicht_auf_das_neuaufloesen() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    attrappe_mit(
+        &elw2,
+        vec![gefunden(&elw1, &elw1.adresse).await],
+        "127.0.0.0/8",
+        std::time::Duration::from_secs(3),
+    )
+    .await;
+    let start = std::time::Instant::now();
+    melden(&elw2).await;
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(1),
+        "{:?}",
+        start.elapsed()
+    );
+    // Der Job findet ELW 1 danach trotzdem.
+    warte_bis("neue Adresse", || async {
+        adresse_von(&elw2).await == elw1.adresse
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn ein_laufendes_neuaufloesen_startet_keinen_zweiten_job() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    // Angekündigt nur unter einer Adresse ohne Gegenstelle: der Job findet nichts.
+    let suchen = attrappe_mit(
+        &elw2,
+        vec![gefunden(&elw1, "https://127.0.0.1:9").await],
+        "127.0.0.0/8",
+        std::time::Duration::from_secs(1),
+    )
+    .await;
+    melden(&elw2).await;
+    melden(&elw2).await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    assert_eq!(*suchen.lock().unwrap(), 1);
 }
 
 /// Ein HTTPS-Gerät, das auf alles mit 200 und einem leeren JSON antwortet, ohne Signatur.
@@ -1810,16 +2046,14 @@ async fn das_neuaufloesen_laeuft_je_meldung_hoechstens_einmal() {
     let mut eintrag = gefunden(&elw1, &adressen[0]).await;
     eintrag.adressen = adressen.clone();
     attrappe(&elw2, vec![eintrag]).await;
-    tokio::time::timeout(std::time::Duration::from_secs(60), melden(&elw2))
-        .await
-        .expect("das Neuauflösen endet");
-    assert_eq!(*rueckfragen.lock().unwrap(), 1, "eine Adresse, ein Versuch");
-    let adresse: String = eine(
-        &elw2.pool,
-        "SELECT gegenueber_adresse FROM instanz_kopplung",
-    )
+    melden(&elw2).await;
+    warte_bis("eine der angekündigten Adressen", || async {
+        adressen.contains(&adresse_von(&elw2).await)
+    })
     .await;
-    assert!(adressen.contains(&adresse), "{adresse}");
+    // Die Meldung dort bricht ab; danach löst niemand erneut auf.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(*rueckfragen.lock().unwrap(), 1, "eine Adresse, ein Versuch");
     let k2 = &kopplungen(&elw2).await[0];
     assert!(k2.get("letzter_fehler").is_some(), "{k2}");
 }

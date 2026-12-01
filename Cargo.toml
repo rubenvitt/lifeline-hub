@@ -39,6 +39,9 @@ rustls-pki-types = { version = "1", features = ["std"] }
 # flume, kein `log`); fest gepinnt. 0.22.0 war bei der Hebung (21.11.2026, LLH-1617) erst vier
 # Tage alt, auf ausdrücklichen Wunsch trotz der sonst geltenden Zwei-Wochen-Frist.
 mdns-sd = { version = "=0.22.0", default-features = false }
+# Eigene Netze der Schnittstellen, in denen allein eine Direktkopplung ihre Gegenstelle neu sucht
+# (LLH-2181, `entdeckung::eigene_netze`); kommt ohnehin über `mdns-sd`, deshalb dieselbe Version.
+if-addrs = "=0.15.0"
 # Nur zum Bauen und Prüfen von Mailnachrichten und -adressen (LLH-2093), ohne Transport: den SMTP-Weg
 # trägt `adapter::smtp` über tokio-rustls, damit der Crypto-Provider und die geprüfte IP gelten.
 lettre = { version = "0.11", default-features = false, features = ["builder"] }
@@ -433,7 +436,7 @@ clamav = ["dep:clamav-client"]
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
 # Versionsfelder drifteten beim Einmergen eines alpha-Releases auseinander.
 [workspace.package]
-version = "1.0.0-alpha.206"
+version = "1.0.0-alpha.207"
 
 [workspace]
 members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "karten-service", "push-relais", "src-tauri"]

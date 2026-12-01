@@ -1438,7 +1438,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0403_passkey_bestaetigung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1511,6 +1511,7 @@
           "skelett_frist_geaendert",
           "nachbereitung_frist_geaendert",
           "sicherung_heruntergeladen",
+          "einsatzleitung_bestimmt",
           "passkeys_entfernt"
         ]
       },
@@ -3962,7 +3963,6 @@
         "required": [
           "id",
           "einsatz_id",
-          "person_id",
           "uhs_id",
           "art",
           "zeitpunkt_at",
@@ -3991,8 +3991,12 @@
             ]
           },
           "person_id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Immer gesetzt, nur ohne Freigabe `personen` weggelassen (LLH-2198,\n[`BelegungAnzeige::ohne_personenbezug`])."
           },
           "platz_id": {
             "type": [
@@ -9431,7 +9435,7 @@
       },
       "Ereignis": {
         "type": "string",
-        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql`, `0401_totp_einrichtung.sql` und\n`0403_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
+        "description": "Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in\n`migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,\n`0169_auth_audit_sitzung_beendet.sql`, `0401_totp_einrichtung.sql` und\n`0405_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test\n`jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`AnmeldeEintragAnzeige`] (LFH-120).",
         "enum": [
           "login_ok",
           "login_fehlgeschlagen",
@@ -12955,7 +12959,8 @@
           "fingerabdruck",
           "protokoll",
           "adressen",
-          "gekoppelt"
+          "gekoppelt",
+          "mehrfach"
         ],
         "properties": {
           "adressen": {
@@ -12974,6 +12979,10 @@
           },
           "kennung": {
             "type": "string"
+          },
+          "mehrfach": {
+            "type": "boolean",
+            "description": "Dieselbe Kennung mit demselben Fingerabdruck kam auch aus einer anderen Quelle: eine davon\nkann gefälscht sein (LLH-2181, INST-03). Die Adresse vor dem Übernehmen prüfen."
           },
           "name": {
             "type": "string"
@@ -16747,9 +16756,14 @@
           "anzeigename",
           "benutzername",
           "einsatz_rolle",
-          "zugewiesen_at"
+          "zugewiesen_at",
+          "aktiv"
         ],
         "properties": {
+          "aktiv": {
+            "type": "boolean",
+            "description": "Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines\ngespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung."
+          },
           "anzeigename": {
             "type": "string"
           },
@@ -20523,7 +20537,8 @@
               "integer",
               "null"
             ],
-            "format": "int64"
+            "format": "int64",
+            "description": "Fehlt ohne Freigabe `personen` (LLH-2198, [`PlatzAnzeige::ohne_personenbezug`])."
           },
           "storniert_at": {
             "type": [
@@ -24114,7 +24129,8 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/EinsatzMaterialAnzeige"
-                }
+                },
+                "description": "Material am Ort: auch ohne Freigabe `material` (LLH-1182, wie an Einheit, Fahrzeug und\nBereitstellungsraum; Entscheidung LLH-2198); leer für das UHS-Tablet (Scope-Matrix)."
               },
               "plaetze": {
                 "type": "array",

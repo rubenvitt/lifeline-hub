@@ -489,7 +489,7 @@ async fn anlegen(
 }
 
 /// Senden an Lagebericht oder Befehl; der Aufrufer hat Schreibrecht, Modul und aktiven Einsatz
-/// schon über `routes::vorlagendokument::fordere_schreiben` geprüft.
+/// schon über den Gate-Extraktor des Handlers (`EinsatzSchreibzugriff`) geprüft.
 pub(crate) async fn anlegen_dokument(
     state: &AppState,
     benutzer_id: i64,

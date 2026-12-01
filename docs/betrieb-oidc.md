@@ -93,7 +93,7 @@ Iteration, LFH-41/LFH-275).
 ## Bestätigung: `auth_time` ist Pflicht (LLH-2174)
 
 Heikle Selbstbedienungs-Aktionen, derzeit das Anlegen eines Passkeys, verlangen eine frische
-Bestätigung der Sitzung (zehn Minuten Fenster, ADR-0123). Ein SSO-Konto ohne lokales Passwort
+Bestätigung der Sitzung (zehn Minuten Fenster, ADR-0124). Ein SSO-Konto ohne lokales Passwort
 bestätigt sich über eine **Neuanmeldung beim IdP**:
 
 - `GET /api/auth/oidc/confirm` startet dieselbe Autorisierung wie der Login, zusätzlich mit

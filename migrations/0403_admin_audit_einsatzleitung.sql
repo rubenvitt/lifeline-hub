@@ -1,61 +1,7 @@
--- LLH-2174 (Passkey nur nach Bestätigung): Spalten und Audit-Werte.
--- * session.bestaetigt_at: Zeitpunkt der letzten Bestätigung der Sitzung (Passwort oder Passkey),
---   NULL = nie bestätigt.
--- * webauthn_credential.zuletzt_benutzt_at: letzte erfolgreiche Anmeldung mit diesem Passkey.
--- * auth_audit.ereignis: 'passkey_registriert', 'passkey_entfernt', 'bestaetigung_abgewiesen'.
--- * admin_audit.aktion: 'passkeys_entfernt'.
--- Beide Umbauten sind Blatt-Umbauten (keine Tabelle verweist darauf) und laufen ohne Marker in der
--- Transaktion von sqlx, nach Muster 0169 bzw. 0392. auth_audit nimmt org_id (0191) und alle drei
--- Indizes mit. Die CHECK-Listen bauen auf dem letzten Stand auf: auth_audit auf 0401
--- ('zweitfaktor_aktiviert', 'zweitfaktor_einrichtung_abgewiesen'), admin_audit auf 0400
--- ('sicherung_heruntergeladen').
-
-ALTER TABLE session ADD COLUMN bestaetigt_at TEXT;
-ALTER TABLE webauthn_credential ADD COLUMN zuletzt_benutzt_at TEXT;
-
-CREATE TABLE auth_audit_neu (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    zeitpunkt     TEXT NOT NULL DEFAULT (datetime('now')),
-    -- Wire-Werte des Enums `auth::audit::Ereignis` — der CHECK ist die DB-seitige
-    -- Absicherung des Kontrakts (Guard: tests/enum_wire_kontrakt.rs, Test
-    -- `jede_variante_passiert_den_db_check`).
-    ereignis      TEXT NOT NULL CHECK (ereignis IN ('login_ok', 'login_fehlgeschlagen', 'logout', 'passwort_geaendert', 'passwort_wechsel_abgewiesen', 'sitzung_beendet', 'zweitfaktor_aktiviert', 'zweitfaktor_einrichtung_abgewiesen', 'passkey_registriert', 'passkey_entfernt', 'bestaetigung_abgewiesen')),
-    -- Bei Erfolg der angemeldete Benutzer; bei Fehlschlag der VERSUCHTE Name — der ist
-    -- der interessante Teil einer Brute-Force-Spur und existiert womöglich gar nicht als
-    -- Benutzer, deshalb reiner Text ohne FK.
-    benutzername  TEXT,
-    -- Bei Erfolg gesetzt, und bei einem Fehlschlag, dessen Benutzer der Server schon kennt.
-    -- ON DELETE SET NULL: das Löschen eines Benutzers darf die Audit-Spur nicht mitreißen,
-    -- aber auch nicht auf eine tote ID zeigen.
-    benutzer_id   INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
-    -- Socket-Adresse des Aufrufers. NULL, wenn sie nicht ermittelbar war.
-    peer_ip       TEXT,
-    -- Welcher Anmeldeweg: 'passwort', 'oidc', 'passkey', 'totp', …
-    provider      TEXT NOT NULL,
-    -- Org beim Schreiben (0191); NULL = serverweit. Ohne FK, wie dort begründet.
-    org_id        INTEGER
-);
-
-INSERT INTO auth_audit_neu (id, zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id)
-    SELECT id, zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id
-    FROM auth_audit;
-
-DELETE FROM sqlite_sequence
- WHERE name = 'auth_audit_neu'
-   AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'auth_audit');
-INSERT INTO sqlite_sequence (name, seq)
-    SELECT 'auth_audit_neu', seq FROM sqlite_sequence WHERE name = 'auth_audit';
-
-DROP TABLE auth_audit;
-
-ALTER TABLE auth_audit_neu RENAME TO auth_audit;
-
-UPDATE sqlite_sequence SET name = 'auth_audit' WHERE name = 'auth_audit_neu';
-
-CREATE INDEX idx_auth_audit_zeitpunkt ON auth_audit (zeitpunkt);
-CREATE INDEX idx_auth_audit_ip_zeit ON auth_audit (peer_ip, zeitpunkt);
-CREATE INDEX idx_auth_audit_org ON auth_audit (org_id, id);
-
+-- LLH-2198 (Rückweg „Einsatzleitung bestimmen“): Bestimmt der System-Admin der Einsatz-Org einem
+-- Einsatz ohne aktive Einsatzleitung eine neue, hinterlässt das eine Zeile in admin_audit (Ziel ist
+-- das bestimmte Konto). Dazu im aktion-CHECK 'einsatzleitung_bestimmt'. Rebuild nach Muster 0392
+-- (Blatt-Umbau in einer Transaktion); die Liste übernimmt alles bis 0400.
 CREATE TABLE admin_audit_neu (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     zeitpunkt        TEXT NOT NULL DEFAULT (datetime('now')),
@@ -99,7 +45,7 @@ CREATE TABLE admin_audit_neu (
                          'ortung_personen_ausgeschaltet',
                          'aufbewahrung_frist_geaendert', 'skelett_frist_geaendert',
                          'nachbereitung_frist_geaendert', 'sicherung_heruntergeladen',
-                         'passkeys_entfernt')),
+                         'einsatzleitung_bestimmt')),
     akteur_id        INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
     akteur_name      TEXT,
     ziel_benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,

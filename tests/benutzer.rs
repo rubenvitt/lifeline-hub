@@ -1022,3 +1022,129 @@ async fn letzter_admin_zaehlt_nur_in_der_eigenen_org() {
     let (status, _) = anfrage(&app, "POST", "/api/users/1/deactivate", &admin_cookie, None).await;
     assert_eq!(status, StatusCode::CONFLICT);
 }
+
+// ---------- LLH-2198: Deaktivieren der letzten aktiven Einsatzleitung ----------
+
+/// erika (Führungskraft) legt einen Einsatz an und ist dessen einzige Einsatzleitung.
+async fn erika_leitet(app: &axum::Router, admin: &str, bezeichnung: &str) -> (i64, i64, String) {
+    let erika_id = benutzer_anlegen(app, admin, "erika", "fuehrungskraft").await;
+    let erika = login_cookie(app, "erika", "erikapw1").await;
+    let e = common::einsatz_anlegen_mit(app, &erika, bezeichnung).await;
+    (erika_id, e, erika)
+}
+
+async fn ist_aktiv(app: &axum::Router, admin: &str, id: i64) -> bool {
+    let (s, j) = anfrage(app, "GET", "/api/users", admin, None).await;
+    assert_eq!(s, StatusCode::OK);
+    j.as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == id)
+        .unwrap()["aktiv"]
+        == true
+}
+
+#[tokio::test]
+async fn deaktivieren_der_letzten_einsatzleitung_ist_409_mit_einsaetzen() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika, e, _) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j}");
+    assert_eq!(j["grund"], "letzte_einsatzleitung");
+    assert_eq!(j["incidents"][0]["id"], e);
+    assert_eq!(j["incidents"][0]["name"], "Hochwasser");
+    assert!(ist_aktiv(&app, &admin, erika).await);
+}
+
+#[tokio::test]
+async fn deaktivieren_mit_bestaetigung_geht_durch() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika, _, _) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika}/deactivate"),
+        &admin,
+        Some(r#"{"confirmed":true}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert!(!ist_aktiv(&app, &admin, erika).await);
+}
+
+#[tokio::test]
+async fn deaktivieren_ohne_laufenden_einsatz_braucht_keine_bestaetigung() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika_id, e, erika) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &erika,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika_id}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+}
+
+#[tokio::test]
+async fn deaktivieren_neben_zweiter_aktiver_leitung_braucht_keine_bestaetigung() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika_id, e, erika) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{e}/members/1"),
+        &erika,
+        Some(r#"{"einsatz_rolle":"einsatzleitung"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika_id}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+}
+
+#[tokio::test]
+async fn patch_aktiv_false_an_letzter_einsatzleitung_ist_409() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika, _, _) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, j) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{erika}"),
+        &admin,
+        Some(r#"{"aktiv":false}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j}");
+    assert_eq!(j["grund"], "letzte_einsatzleitung");
+    assert!(ist_aktiv(&app, &admin, erika).await);
+}

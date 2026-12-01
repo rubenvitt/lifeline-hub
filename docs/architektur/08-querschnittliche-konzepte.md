@@ -253,7 +253,7 @@ vorerst als Report-Only ([ADR-0117](entscheidungen/ADR-0117-jede-antwort-traegt-
 
 Einen dauerhaften Zugang wie einen Passkey legt nur an, wer die Sitzung in den letzten zehn Minuten
 bestätigt hat (`src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
-[ADR-0123](entscheidungen/ADR-0123-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
+[ADR-0124](entscheidungen/ADR-0124-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
 
 Maschinen (gekoppelte Instanzen und Fremdsysteme) melden sich nicht mit einer
 Sitzung an, sondern weisen jede Anfrage mit einem eigenen Ed25519-Schlüssel aus: kompaktes JWS

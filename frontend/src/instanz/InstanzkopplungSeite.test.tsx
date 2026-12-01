@@ -452,31 +452,71 @@ describe('InstanzkopplungSeite', () => {
       expect(screen.queryByText('Stammdaten erneut abgleichen')).not.toBeInTheDocument();
     });
 
-    it('Im Netz suchen listet Instanzen, ein Klick übernimmt die Adresse', async () => {
+    const gefunden = {
+      kennung: 'k-1',
+      name: 'ELW 1',
+      fingerabdruck: 'AB12',
+      protokoll: 3,
+      adressen: ['https://10.0.0.2:8443', 'https://10.0.1.2:8443'],
+      gekoppelt: false,
+      mehrfach: false,
+    };
+
+    async function imNetzSuchen(liste: (typeof gefunden)[]) {
+      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: false, gefunden: liste });
+      renderMitProviders(<InstanzkopplungSeite />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Im Netz suchen' }));
+      expect(await within(dialog).findAllByText('AB12 · Protokoll 3')).toHaveLength(liste.length);
+      return dialog;
+    }
+
+    it('Im Netz suchen listet Instanzen, jede Adresse hat ihren eigenen Knopf', async () => {
+      const dialog = await imNetzSuchen([gefunden]);
+      expect(within(dialog).getAllByRole('button', { name: /übernehmen$/ })).toHaveLength(2);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'https://10.0.1.2:8443 übernehmen' }),
+      );
+      expect(within(dialog).getByLabelText('Adresse der anderen Instanz')).toHaveValue(
+        'https://10.0.1.2:8443',
+      );
+      expect(within(dialog).queryByText(/Mehrfach angekündigt/)).not.toBeInTheDocument();
+    });
+
+    it('warnt, wenn dieselbe Instanz mehrfach angekündigt ist', async () => {
+      const dialog = await imNetzSuchen([{ ...gefunden, mehrfach: true }]);
+      expect(
+        within(dialog).getByText('Mehrfach angekündigt – Adresse vor dem Übernehmen prüfen.'),
+      ).toBeInTheDocument();
+    });
+
+    it('zwei gleiche Ankündigungen aus verschiedenen Quellen stehen beide da', async () => {
+      const fehler = vi.spyOn(console, 'error');
+      const dialog = await imNetzSuchen([
+        { ...gefunden, mehrfach: true },
+        { ...gefunden, mehrfach: true },
+      ]);
+      expect(within(dialog).getAllByText(/Mehrfach angekündigt/)).toHaveLength(2);
+      expect(fehler.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+      fehler.mockRestore();
+    });
+
+    it('ohne Adresse gibt es nichts zu übernehmen', async () => {
       vi.mocked(searchInstanzenImNetz).mockResolvedValue({
         aus: false,
-        gefunden: [
-          {
-            kennung: 'k-1',
-            name: 'ELW 1',
-            fingerabdruck: 'AB12',
-            protokoll: 3,
-            adressen: ['https://10.0.0.2:8443'],
-            gekoppelt: false,
-          },
-        ],
+        gefunden: [{ ...gefunden, adressen: [] }],
       });
       renderMitProviders(<InstanzkopplungSeite />);
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Im Netz suchen' }));
       expect(
-        await within(dialog).findByText('AB12 · https://10.0.0.2:8443 · Protokoll 3'),
+        await within(dialog).findByText('AB12 · ohne Adresse · Protokoll 3'),
       ).toBeInTheDocument();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
-      expect(within(dialog).getByLabelText('Adresse der anderen Instanz')).toHaveValue(
-        'https://10.0.0.2:8443',
-      );
+      expect(
+        within(dialog).queryByRole('button', { name: /übernehmen$/i }),
+      ).not.toBeInTheDocument();
     });
 
     it('ohne LAN-Entdeckung sagt die Liste, dass sie aus ist', async () => {

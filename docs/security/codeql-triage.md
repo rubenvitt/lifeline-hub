@@ -101,8 +101,9 @@ werden zu echten Funden.
 ### #9 · `rust/request-forgery` (critical) · `src/geocoding/mod.rs:116`
 
 **Der konfigurierbare Geocoder ist das Feature, nicht der Fehler.** Die Basis-URL kommt aus
-`organisation_einstellungen.geocoder_url`, gesetzt über `PUT /api/org/einstellungen` und dort
-gegen `ist_gueltige_geocoder_url` geprüft (nur `http://`/`https://`). `lat`/`lon` sind `f64`
+`org_einstellungen.geocoder_url`, gesetzt über `PUT /api/org-settings/geocoder` (seit LLH-2183;
+vorher über den allgemeinen `PUT /api/org-settings`) und dort gegen `ist_gueltige_geocoder_url`
+geprüft (nur `http://`/`https://`). `lat`/`lon` sind `f64`
 und können nichts injizieren — variabel ist allein der Admin-gepflegte Präfix.
 
 Eine SSRF-Abwehr im üblichen Sinn (interne Adressen sperren) wäre hier **gegen** die Anforderung
@@ -115,8 +116,18 @@ SSRF-Abwehr — `src/karte/download.rs` nutzt `ssrf_redirect_policy()` plus den 
 `proxy::SichererResolver` gegen DNS-Rebinding. Die beiden Pfade sind unterschiedlich bewertet,
 nicht unterschiedlich sorgfältig.
 
+**Zweiter Schreibweg, seit LLH-2183 geschlossen.** Bis zum 30.11.2026 kam `geocoder_url` auch über
+die Stammdaten-Übernahme vom Hub, ungeprüft und für den Admin des ELW unveränderlich. Eine
+LAN-Adresse des Hubs zeigt im Netz des ELW auf einen anderen Rechner, und ein böswilliger Hub
+hätte den ELW auf beliebige interne GET-Ziele richten können (Security-Review 29.11.2026,
+AUSG-02). Seither gilt die URL je Instanz (`instanz::stammdaten::art::ORG_EINSTELLUNGEN_LOKAL`,
+Migration 0404): der Hub verteilt sie nicht, und gesetzt wird sie nur über
+`PUT /api/org-settings/geocoder` durch die Administration der eigenen Instanz, mit derselben
+Prüfung. Der allgemeine PUT schreibt sie nicht mehr.
+
 **Was diesen Eintrag ungültig machen würde:** wenn `geocoder_url` je aus einer Einsatz- oder
-Benutzer-Ebene statt aus der Org-Administration gesetzt werden kann.
+Benutzer-Ebene statt aus der Org-Administration gesetzt werden kann, oder wieder über die
+Stammdaten-Verteilung von einer anderen Instanz.
 
 ### #4–#8 · `rust/path-injection` (5 Alerts)
 

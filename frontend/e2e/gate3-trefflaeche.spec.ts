@@ -1154,10 +1154,11 @@ test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-
 
     // (1) Umschalter: jedes Segment der Leiste (`role="radio"`) hält den Boden selbst.
     const leiste = page.locator('[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"]');
-    // Die vier Sichten (LLH-2241 D4): Alle · Aufmerksamkeit · Ohne Auftrag · Frei.
+    // Darstellung (Liste · Abschnitte, LLH-2241 D8) und die vier Sichten (D4): Alle ·
+    // Aufmerksamkeit · Ohne Auftrag · Frei.
     const segmente = leiste.locator('button');
-    await expect(segmente).toHaveCount(4);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 4);
+    await expect(segmente).toHaveCount(6);
+    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 6);
 
     // (2) Suchfeld der Filterleiste, an der sichtbaren Feldhülle gemessen.
     const suchfeld = page.locator('.ant-input-affix-wrapper');
@@ -1242,8 +1243,9 @@ test('Kräfteübersicht (Beobachter): Umschalter, Suchfeld und „Filter zurück
     const segmente = page.locator(
       '[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"] button',
     );
-    await expect(segmente).toHaveCount(4);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 4);
+    // Darstellung (2) und Sichten (4), wie oben.
+    await expect(segmente).toHaveCount(6);
+    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 6);
     const feld = await haeltStufe(
       page.locator('.ant-input-affix-wrapper'),
       soll,

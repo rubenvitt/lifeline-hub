@@ -100,3 +100,5 @@ mod nachforderung_erwartet;
 mod nachforderung_person;
 #[path = "../nachforderung_ziel.rs"]
 mod nachforderung_ziel;
+#[path = "../vorlagendokument_rechte.rs"]
+mod vorlagendokument_rechte;

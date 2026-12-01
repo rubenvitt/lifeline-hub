@@ -20,6 +20,7 @@ annul	stornieren
 annul-takeover	Übernahme stornieren
 api	-
 app-code	-
+appoint-lead	Einsatzleitung bestimmen
 archive	Archiv
 area	Fläche
 areas	Bereiche
@@ -136,6 +137,7 @@ from-resource-request	aus Nachforderung
 from-template	aus Vorlage
 gauges	Pegel
 generate	erzeugen
+geocoder	-
 glyphs	-
 grant	Freigabe
 hand-over	übergeben

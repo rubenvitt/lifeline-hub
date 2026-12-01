@@ -108,6 +108,17 @@ export function setzeMitglied(
   });
 }
 
+/**
+ * Rückweg (LLH-2198): der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung, wenn der
+ * Einsatz keine aktive mehr hat (sonst 409). Liefert die neue Mitgliederliste.
+ */
+export function bestimmeEinsatzleitung(id: number, benutzerId: number): Promise<MitgliedAnzeige[]> {
+  return apiSend<MitgliedAnzeige[]>(
+    `/api/incidents/${id}/members/${benutzerId}/appoint-lead`,
+    'POST',
+  );
+}
+
 export function entferneMitglied(id: number, benutzerId: number): Promise<MitgliedAnzeige[]> {
   return apiSend<MitgliedAnzeige[]>(`/api/incidents/${id}/members/${benutzerId}`, 'DELETE');
 }

@@ -10,9 +10,14 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   zugriff.png          frontend/src/pages/MitgliederAbschnitt.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx
  *   mitglied-stelle.png  frontend/src/pages/MitgliederAbschnitt.tsx (FuehrungsstelleModal)
+ *   einsatzleitung-bestimmen.png
+ *                        frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx,
+ *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx,
+ *                        frontend/src/pages/MitgliederAbschnitt.tsx (Etikett „inaktiv“)
  *
  * Die aufgenommene Person wird am Ende wieder entfernt (über die Oberfläche, das ist der zweite
- * Ablauf des Kapitels): Spätere Bilder zeigen den Zugriff des Demo-Einsatzes unverändert.
+ * Ablauf des Kapitels): Spätere Bilder zeigen den Zugriff des Demo-Einsatzes unverändert. Ebenso
+ * stellt das Bild „Einsatzleitung bestimmen“ die bisherigen Einsatzleitungen wieder her.
  */
 
 const KAPITEL = 'rechte-im-einsatz';
@@ -76,5 +81,48 @@ test.describe(KAPITEL, () => {
     // Der Fokus stünde sonst im Feld (Fokusring und Cursor im Bild).
     await dialog.getByRole('combobox', { name: 'Führungsstelle' }).blur();
     await fotografiere(dialog, KAPITEL, 'mitglied-stelle');
+  });
+
+  test('Einsatz ohne aktive Einsatzleitung: „Einsatzleitung bestimmen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    const basis = `/api/incidents/${demo.id}/members`;
+    const kim = await fuelle<{ id: number }>(page, 'post', '/api/users', {
+      anzeigename: 'Kim Leitung',
+      benutzername: 'k.leitung',
+      passwort: 'doku-passwort-123',
+    });
+    await fuelle(page, 'put', `${basis}/${kim.id}`, { einsatz_rolle: 'einsatzleitung' });
+    // Die bisherigen Einsatzleitungen herabstufen; Kim ist danach die letzte aktive.
+    const vorher = (
+      (await (await page.request.get(basis)).json()) as {
+        benutzer_id: number;
+        einsatz_rolle: string;
+      }[]
+    ).filter((m) => m.einsatz_rolle === 'einsatzleitung' && m.benutzer_id !== kim.id);
+    expect(vorher.length, 'der Demo-Einsatz hat eine Einsatzleitung').toBeGreaterThan(0);
+    for (const m of vorher) {
+      await fuelle(page, 'put', `${basis}/${m.benutzer_id}`, { einsatz_rolle: 'mitarbeit' });
+    }
+    await fuelle(page, 'post', `/api/users/${kim.id}/deactivate`, { confirmed: true });
+
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
+    const hinweis = page.getByRole('alert').filter({
+      hasText: 'Dieser Einsatz hat keine aktive Einsatzleitung',
+    });
+    await expect(hinweis).toBeVisible();
+    await expect(page.getByText('inaktiv', { exact: true })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(hinweis.locator('xpath=../..'), KAPITEL, 'einsatzleitung-bestimmen');
+
+    // Zurück zum Stand der Demo-Daten: die erste bisherige Leitung bestimmen, die übrigen
+    // wieder als Einsatzleitung führen, Kim entfernen.
+    const [erste, ...weitere] = vorher;
+    await fuelle(page, 'post', `${basis}/${erste.benutzer_id}/appoint-lead`);
+    for (const m of weitere) {
+      await fuelle(page, 'put', `${basis}/${m.benutzer_id}`, { einsatz_rolle: 'einsatzleitung' });
+    }
+    await fuelle(page, 'delete', `${basis}/${kim.id}`);
   });
 });

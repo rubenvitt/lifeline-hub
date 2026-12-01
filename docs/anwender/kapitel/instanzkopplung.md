@@ -69,9 +69,13 @@ Schadensort ohne Internet:
 1. An der ersten Installation unter „Einstellungen“, „Instanzkopplung“ „Code vor Ort“ wählen. Der
    Dialog zeigt Code, Adresse und Fingerabdruck und nennt die Grenzen einer Direktkopplung.
 2. An der zweiten Installation „Code einlösen“ und darin „Im Netz suchen“ wählen. Nach einigen
-   Sekunden stehen die gefundenen Installationen mit Fingerabdruck und Adresse da.
-3. Bei der ersten Installation „Übernehmen“ wählen, „Kopplungscode“ eintragen und „Koppeln“
-   wählen. Ohne Treffer die Adresse von Hand eintragen.
+   Sekunden stehen die gefundenen Installationen mit Fingerabdruck da, darunter jede ihrer
+   Adressen.
+3. Bei der ersten Installation die Adresse aus ihrem Dialog suchen und daneben „Übernehmen“
+   wählen, dann „Kopplungscode“ eintragen und „Koppeln“ wählen. Ohne Treffer die Adresse von Hand
+   eintragen. Steht an einem Eintrag „Mehrfach angekündigt – Adresse vor dem Übernehmen prüfen.“,
+   hat sich noch ein anderes Gerät mit Name und Fingerabdruck der ersten Installation gemeldet:
+   nur die Adresse übernehmen, die der Dialog der ersten Installation zeigt.
 4. Beide Zeilen unter „Gekoppelte Instanzen“ tragen „vor Ort“ und „Zertifikat bestätigt“; der
    Fingerabdruck muss mit dem aus dem Dialog der ersten Installation übereinstimmen.
 
@@ -271,7 +275,10 @@ widerrufen.“
 ### Widerruf
 
 Der Widerruf wirkt hier sofort. Die andere Installation erfährt ihn, sobald eine Meldung
-durchgeht, und zeigt „vom Gegenüber widerrufen“. Ein neuer Code koppelt wieder.
+durchgeht, und zeigt „vom Gegenüber widerrufen“. Ein neuer Code koppelt wieder, auch unter einer
+neuen Adresse der anderen Installation; die Adressänderung steht dann in der Admin-Spur. Nutzt
+noch eine andere Organisation dieser Installation die Kopplung, bleibt die Adresse, und ein Code
+mit anderer Adresse wird abgelehnt: „Diese Instanz ist hier schon unter … gekoppelt.“
 
 Widerruft die Installation, die sich meldet, ohne Netz, steht an der Kopplung „Widerruf noch nicht
 beim Gegenüber, wird nachgereicht“. Sie versucht es weiter und schickt dabei nur noch den
@@ -368,8 +375,10 @@ dieser Instanz“, bis die nächste Meldung durch ist.
 `--tls`); hinter einem vorgeschalteten Proxy gibt es ihn nicht. „Im Netz suchen“ findet nur
 etwas, wenn der Betreiber die Suche im Netz eingeschaltet hat (`--lan-entdeckung`), sonst steht
 „LAN-Entdeckung ist aus“ da. Ändert sich die Adresse der ersten Installation, sucht die zweite
-sie im Netz neu und übernimmt die neue Adresse erst nach deren signierter Bestätigung. Eine
-Ankündigung im Netz allein koppelt nie: Ohne gültigen Code entsteht keine Kopplung.
+sie im Netz neu und übernimmt die neue Adresse erst nach deren signierter Bestätigung. Sie fragt
+dabei nur Adressen in ihren eigenen Netzen an und gibt nach zehn Sekunden auf; die Meldungen an
+andere Kopplungen laufen währenddessen weiter. Eine Ankündigung im Netz allein koppelt nie: Ohne
+gültigen Code entsteht keine Kopplung.
 
 ### Unterschriftsschlüssel
 

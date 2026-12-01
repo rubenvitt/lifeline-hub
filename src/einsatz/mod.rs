@@ -122,10 +122,15 @@ impl EinsatzRolle {
         )
     }
 
-    /// Ob diese Rolle Meldungen erfassen darf (LLH-1817): alle außer Beobachter, also
-    /// Einsatzleitung, Führungspersonal und Mitarbeit.
+    /// Ob diese Rolle Meldungen erfassen darf (LLH-1817): Einsatzleitung, Führungspersonal und
+    /// Mitarbeit. Als Positivliste (LLH-2198): eine neue Rolle erfasst erst, wenn sie hier steht.
     pub fn darf_erfassen(&self) -> bool {
-        !matches!(self, EinsatzRolle::Beobachter)
+        matches!(
+            self,
+            EinsatzRolle::Einsatzleitung
+                | EinsatzRolle::Fuehrungspersonal
+                | EinsatzRolle::Mitarbeit
+        )
     }
 
     /// Ob diese Rolle die Mitarbeit ist (erfasst, schreibt aber keinen ETB und führt nicht).
@@ -479,6 +484,9 @@ pub struct MitgliedAnzeige {
     #[sqlx(try_from = "String")]
     pub einsatz_rolle: EinsatzRolle,
     pub zugewiesen_at: String,
+    /// Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines
+    /// gespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung.
+    pub aktiv: bool,
     /// Führungsstelle als Freitext — oder, bei `fuehrungsfunktion` Führungshilfspersonal/
     /// Fachberater, deren Bezeichnung (Doppelrolle, LFH-549).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -538,6 +546,29 @@ mod tests {
         assert!(EinsatzRolle::Einsatzleitung.darf_erfassen());
         assert!(EinsatzRolle::Fuehrungspersonal.darf_erfassen());
         assert!(!EinsatzRolle::Beobachter.darf_erfassen());
+    }
+
+    /// LLH-2198: Das Erfassungsrecht ist eine Positivliste. Kommt eine Rolle hinzu, bricht die
+    /// Längenprüfung, und wer sie einträgt, entscheidet über ihr Erfassungsrecht bewusst.
+    #[test]
+    fn darf_erfassen_ist_eine_positivliste() {
+        let erfassen = [
+            EinsatzRolle::Einsatzleitung,
+            EinsatzRolle::Fuehrungspersonal,
+            EinsatzRolle::Mitarbeit,
+        ];
+        assert_eq!(
+            EinsatzRolle::ALLE.len(),
+            4,
+            "neue Rolle: Erfassungsrecht entscheiden"
+        );
+        for rolle in EinsatzRolle::ALLE {
+            assert_eq!(
+                rolle.darf_erfassen(),
+                erfassen.contains(&rolle),
+                "{rolle:?}"
+            );
+        }
     }
 
     #[test]

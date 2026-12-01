@@ -251,8 +251,9 @@ where
     }
 }
 
-/// Optionaler Body (`Option<JsonBody<T>>`): ein leerer Body ist `None`, jeder andere wird wie bei
-/// [`JsonBody`] gelesen. Für Routen, die ohne Angaben aufrufbar bleiben (LLH-2174).
+/// Optionaler Body (`Option<JsonBody<T>>`): ohne `Content-Type` (LLH-2198) oder mit leerem Body
+/// (LLH-2174) `None`, jeder andere wird wie bei [`JsonBody`] gelesen; ein Body mit falschem
+/// Content-Type bleibt 400. Für Routen, die ohne Angaben aufrufbar bleiben.
 impl<T, S> OptionalFromRequest<S> for JsonBody<T>
 where
     T: DeserializeOwned,
@@ -261,6 +262,9 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Option<Self>, Self::Rejection> {
+        if !req.headers().contains_key(axum::http::header::CONTENT_TYPE) {
+            return Ok(None);
+        }
         // Über `Bytes` statt `to_bytes(…, usize::MAX)`: so gilt das `DefaultBodyLimit` der Route
         // weiter (413, LFH-1074). Das zweite Lesen bekommt eine Kopie der Parts (Methode, URI,
         // Kopfzeilen, Extensions): ohne die Extension der Route gälte dort axums Vorgabe 2 MiB.
@@ -751,6 +755,20 @@ mod tests {
         let (status, body) = sende_optional(optional_router(1024), String::new()).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, "leer");
+    }
+
+    /// Ohne `Content-Type` bleibt ein Body ungelesen (LLH-2198): `None`.
+    #[tokio::test]
+    async fn optionaler_body_ohne_content_type_ist_none() {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/t")
+            .body(Body::from("\"x\""))
+            .unwrap();
+        let resp = optional_router(1024).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(&bytes[..], b"leer");
     }
 
     /// Die Grenze der Route gilt auch beim zweiten Lesen: eine Route, die mehr als axums Vorgabe

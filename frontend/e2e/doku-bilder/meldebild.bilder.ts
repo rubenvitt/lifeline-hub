@@ -19,6 +19,7 @@ import {
  * (`pnpm doku:bilder --grep meldebild`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
  *                             frontend/src/kraefte/meldebild/ (Kennzahlen, Hinweise, Liste)
+ *   meldebild-abschnitte.png  frontend/src/kraefte/meldebild/AbschnittSicht.tsx
  *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
  *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (in EinheitDetailPage.tsx)
@@ -130,6 +131,22 @@ test.describe(KAPITEL, () => {
       .getByRole('dialog')
       .filter({ has: page.locator('[data-lfh="einheit-seitenblick"]') });
     await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
+  });
+
+  test('Kräfteübersicht nach Abschnitten', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    await expect(
+      page.locator('[data-lfh="kraefte-liste"]').getByText('Rettungsstaffel'),
+    ).toBeVisible();
+    await page.getByRole('radio', { name: 'Abschnitte' }).click();
+    const sicht = page.locator('[data-lfh="kraefte-abschnitte"]');
+    await expect(sicht.locator('[data-lfh="abschnitt-karte"]').first()).toBeVisible();
+    await page.mouse.move(0, 0);
+    // Ausschnitt: die Abschnittsfelder, ohne Kennzahlen und Werkzeugzeile darüber.
+    await fotografiere(sicht, KAPITEL, 'meldebild-abschnitte');
   });
 
   test('Zeitachse einer Einheit', async ({ page }) => {

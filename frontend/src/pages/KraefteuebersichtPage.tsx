@@ -86,6 +86,10 @@ import { zeitKurz, zeitpunkt } from '../anzeige/zeitDarstellung';
 import { Marke } from '../components/instrument/Marke';
 import KraefteKennzahlen, { type KennzahlWert } from '../kraefte/meldebild/KraefteKennzahlen';
 import AufmerksamkeitPaneel from '../kraefte/meldebild/AufmerksamkeitPaneel';
+import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
+import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
+import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
+import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
 import EinheitSeitenblick from '../kraefte/meldebild/EinheitSeitenblick';
 import MeldeblattDruck, { type StatusKontext } from '../kraefte/meldebild/MeldeblattDruck';
 import {
@@ -171,6 +175,13 @@ export const SICHT_WORT: Record<MeldebildSicht, string> = {
   'ohne-auftrag': 'Ohne Auftrag',
   frei: 'Frei',
 };
+
+/** Darstellung der Einheiten: Liste (D5) oder Spalten je Abschnitt (D8). */
+type Darstellung = 'liste' | 'abschnitte';
+const DARSTELLUNG_SCHLUESSEL = 'lfh:kraefte:darstellung';
+function gemerkteDarstellung(): Darstellung {
+  return sicherLesen(DARSTELLUNG_SCHLUESSEL) === 'abschnitte' ? 'abschnitte' : 'liste';
+}
 
 /** Hinweise je Einheitenschlüssel über ein Raster; Einheiten ohne Hinweis fehlen. */
 function hinweiseJeEinheit(
@@ -303,6 +314,8 @@ export default function KraefteuebersichtPage() {
   const [blickKey, setBlickKey] = useState<string | null>(null);
   /** Hervorgehobenes Mittel im Seitenblick (Suchtreffer oder Hinweis). */
   const [markiert, setMarkiert] = useState<string | null>(null);
+  /** Liste oder Abschnitte (D4, D8), je Gerät gemerkt wie ein `KlappBand`. */
+  const [darstellung, setDarstellung] = useState<Darstellung>(gemerkteDarstellung);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -543,6 +556,11 @@ export default function KraefteuebersichtPage() {
     () => gesuchteListenZeilen(rasterSicht, raster, filter.suche),
     [rasterSicht, raster, filter.suche],
   );
+  /** Wirksamer Abschnitt je Einheit (eigener, sonst der der Obereinheit) für die Sicht D8. */
+  const abschnittJeEinheit = useMemo(
+    () => abschnittDerEinheit(rohVoll.einheiten),
+    [rohVoll.einheiten],
+  );
 
   const nachforderungenDaten =
     nachforderungenFrei && abrufZustand(nachforderungenQuery) === 'daten'
@@ -647,17 +665,16 @@ export default function KraefteuebersichtPage() {
     return HandStatusZelle;
   }, [darfSchreibenFrueh, statusOptionen, handLaeuft, handEid, handMutate]);
 
-  const spalten = useMemo(
-    () =>
-      einheitenSpalten({
-        einsatzId,
-        auftraege: auftraegeZustand,
-        rueckmeldung: { zustand: rueckmeldungZustand, jeZeile: rueckmeldungJeZeile },
-        hinweise: hinweiseJeKey,
-        jetzt,
-        sprungGesperrt,
-        personalBekannt,
-      }),
+  const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
+    () => ({
+      einsatzId,
+      auftraege: auftraegeZustand,
+      rueckmeldung: { zustand: rueckmeldungZustand, jeZeile: rueckmeldungJeZeile },
+      hinweise: hinweiseJeKey,
+      jetzt,
+      sprungGesperrt,
+      personalBekannt,
+    }),
     [
       einsatzId,
       auftraegeZustand,
@@ -669,6 +686,7 @@ export default function KraefteuebersichtPage() {
       personalBekannt,
     ],
   );
+  const spalten = useMemo(() => einheitenSpalten(spaltenKontext), [spaltenKontext]);
   // Keine Spaltenwahl (D5): der Zustand steht bei der Seite, die keinen Schalter zeichnet. So
   // zeichnet auch die Sicht keinen, und ihr Sammelbanner schwebt über dem Kopf statt eine leere
   // Werkzeugzeile zu halten (LLH-1479).
@@ -925,6 +943,16 @@ export default function KraefteuebersichtPage() {
     );
   const ladend =
     einheitenQuery.isLoading || (frei.einheiten === undefined && !freigabenGescheitert);
+  // Abschnitte (D8): Ladeplatz und Leerzustand trägt weiter die Liste.
+  const nachAbschnitten = darstellung === 'abschnitte' && !ladend && liste.length > 0;
+  const abschnittsSpalten = nachAbschnitten
+    ? abschnittSpalten(
+        liste,
+        abschnitteQuery.data ?? [],
+        (id) => abschnittJeEinheit.get(id)?.id ?? null,
+        !gefiltert,
+      )
+    : [];
 
   return (
     // `kraefte-print-root` bleibt die äußere Hülle: `kraefteuebersichtPrint.css` hängt daran.
@@ -1035,6 +1063,18 @@ export default function KraefteuebersichtPage() {
             marginBlockEnd: token.margin,
           }}
         >
+          <Segmentleiste<Darstellung>
+            beschriftung="Darstellung"
+            wert={darstellung}
+            onWechsel={(d) => {
+              setDarstellung(d);
+              sicherSchreiben(DARSTELLUNG_SCHLUESSEL, d);
+            }}
+            optionen={[
+              { wert: 'liste', label: 'Liste' },
+              { wert: 'abschnitte', label: 'Abschnitte' },
+            ]}
+          />
           <Segmentleiste<MeldebildSicht>
             beschriftung="Einheiten zeigen"
             wert={filter.sicht}
@@ -1113,40 +1153,51 @@ export default function KraefteuebersichtPage() {
             Baum, denn dort klappte der Zeilenklick auf. Ein Klick auf die Zeile öffnet den
             Seitenblick; „Ansehen“ ist das Ziel der Karte. Kein `suche`, kein Spaltenfilter im
             Primitiv (`VOLLMENGE_PFLICHT`). */}
-        <div className="kraefte-no-print" data-lfh="kraefte-liste">
-          <Datensicht
-            bezeichnung={modulName('kraefteuebersicht')}
-            spalten={spalten}
-            daten={liste}
-            zeilenSchluessel="key"
-            ladend={ladend}
-            leerText={leerText}
-            spaltenSchalterAussen={keineSpaltenwahl}
-            onZeileKlick={(l) => oeffne(l.key)}
-            zeilenKlasse={(l) => {
-              const h = hinweiseJeKey.get(l.key);
-              const kante = h
-                ? h.some((x) => x.rolle === 'alarm')
-                  ? 'kraefte-kante-alarm'
-                  : 'kraefte-kante-achtung'
-                : null;
-              return (
-                [kante, l.key === blickKey ? HERVORGEHOBEN : null].filter(Boolean).join(' ') ||
-                undefined
-              );
-            }}
-            karte={{
-              art: 'plan',
-              titel: { spalte: 'einheit' },
-              sekundaer: ['lage', 'fahrzeuge', 'rueckmeldung'],
-              aktion: {
-                etikett: 'Ansehen',
-                zugaenglicherName: (l) => `${l.zeile.bezeichnung} ansehen`,
-                onKlick: (l) => oeffne(l.key),
-              },
-            }}
-          />
-        </div>
+        {nachAbschnitten ? (
+          <div className="kraefte-no-print">
+            <AbschnittSicht
+              spalten={abschnittsSpalten}
+              ctx={spaltenKontext}
+              gewaehlt={blickKey}
+              onOeffne={(key) => oeffne(key)}
+            />
+          </div>
+        ) : (
+          <div className="kraefte-no-print" data-lfh="kraefte-liste">
+            <Datensicht
+              bezeichnung={modulName('kraefteuebersicht')}
+              spalten={spalten}
+              daten={liste}
+              zeilenSchluessel="key"
+              ladend={ladend}
+              leerText={leerText}
+              spaltenSchalterAussen={keineSpaltenwahl}
+              onZeileKlick={(l) => oeffne(l.key)}
+              zeilenKlasse={(l) => {
+                const h = hinweiseJeKey.get(l.key);
+                const kante = h
+                  ? h.some((x) => x.rolle === 'alarm')
+                    ? 'kraefte-kante-alarm'
+                    : 'kraefte-kante-achtung'
+                  : null;
+                return (
+                  [kante, l.key === blickKey ? HERVORGEHOBEN : null].filter(Boolean).join(' ') ||
+                  undefined
+                );
+              }}
+              karte={{
+                art: 'plan',
+                titel: { spalte: 'einheit' },
+                sekundaer: ['lage', 'fahrzeuge', 'rueckmeldung'],
+                aktion: {
+                  etikett: 'Ansehen',
+                  zugaenglicherName: (l) => `${l.zeile.bezeichnung} ansehen`,
+                  onKlick: (l) => oeffne(l.key),
+                },
+              }}
+            />
+          </div>
+        )}
 
         {/* Das Meldeblatt: der bisherige Baum, nur auf Papier (D9). */}
         <MeldeblattDruck
