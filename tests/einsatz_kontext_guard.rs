@@ -205,16 +205,25 @@ fn gate_huellen(quelle: &str) -> Vec<String> {
             if name.is_empty() {
                 continue;
             }
-            let rumpf = definition_ab(quelle, nach);
+            let rumpf = ohne_kommentare(definition_ab(quelle, nach));
             if SANKTIONIERTE_GATES
                 .iter()
-                .any(|g| enthaelt_bezeichner(rumpf, g))
+                .any(|g| enthaelt_bezeichner(&rumpf, g))
             {
                 namen.push(name);
             }
         }
     }
     namen
+}
+
+/// `text` ohne Zeilenkommentare (`//`, `///`, `//!` bis zum Zeilenende): ein Gate, das nur eine
+/// Doku nennt, macht keine Hülle.
+fn ohne_kommentare(text: &str) -> String {
+    text.lines()
+        .map(|z| z.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Der Text einer `type`/`struct`-Definition ab `start` (hinter dem Namen): bis zum ersten `;`
@@ -582,6 +591,11 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
     );
     assert_eq!(
         gate_huellen("struct Fremd { a: EinsatzLesezugriffX }\ntype B = Vec<u8>;"),
+        Vec::<String>::new()
+    );
+    // Ein Gate, das nur ein Kommentar im Rumpf nennt, ist keine Hülle.
+    assert_eq!(
+        gate_huellen("pub struct Rechte {\n    /// wie `EinsatzVerwaltungszugriff`\n    pub a: bool,\n}"),
         Vec::<String>::new()
     );
     // Ein Gate in einer Funktionssignatur ist keine Hülle.
