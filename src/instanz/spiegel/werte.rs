@@ -434,4 +434,63 @@ mod tests {
         assert!(!etb.spalte("von").unwrap().zeitpunkt);
         assert!(etb.spalte("ereigniszeit").unwrap().zeitpunkt);
     }
+
+    /// Wächter: Die Demo-Daten aller Lagen bestehen die Prüfung. So verwirft sie keine Werte,
+    /// die die eigenen Schreibwege erzeugen (falsch eingeordnete Spalte oder anderes Format).
+    #[tokio::test]
+    async fn demo_daten_aller_lagen_bestehen_die_pruefung() {
+        use crate::demo::test_hilfen::{admin_anlegen, kataloge_seeden, org_anlegen};
+        use crate::demo::{import::importieren_tx, DemoLage};
+        let pool = crate::db::test_pool().await;
+        org_anlegen(&pool, 1).await;
+        kataloge_seeden(&pool, 1).await;
+        let admin = admin_anlegen(&pool, 1).await;
+        let jetzt = crate::zeit::parse("2026-06-01 10:00:00").unwrap();
+        for lage in DemoLage::ALLE {
+            crate::write_retry!(&pool, |conn| {
+                importieren_tx(conn, 1, admin, lage, jetzt).await
+            })
+            .unwrap();
+        }
+        let schema = schema::schema().await.unwrap();
+        let mut geprueft = 0;
+        let mut fehler = Vec::new();
+        for t in schema.tabellen.values() {
+            let zu_pruefen = t.spalten.iter().filter(|s| {
+                s.zeitpunkt
+                    || ZAHLEN
+                        .iter()
+                        .any(|(tab, sp, _)| *tab == t.name && *sp == s.name)
+            });
+            for s in zu_pruefen {
+                let werte: Vec<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                    "SELECT CAST({} AS TEXT) FROM {}",
+                    schema::angefuehrt(&s.name),
+                    t.name
+                )))
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+                for w in werte {
+                    geprueft += 1;
+                    let wert = match (&w, s.zeitpunkt) {
+                        (None, _) => Value::Null,
+                        (Some(text), true) => Value::from(text.clone()),
+                        (Some(text), false) => text
+                            .parse::<i64>()
+                            .map_or(Value::from(text.clone()), Value::from),
+                    };
+                    let mut zeile = vec![(s.name.clone(), wert)];
+                    if !pruefe(t, &mut zeile).abweichungen.is_empty() {
+                        fehler.push(format!("{}.{} = {w:?}", t.name, s.name));
+                    }
+                }
+            }
+        }
+        assert!(
+            geprueft > 1000,
+            "Demo-Daten fehlen? {geprueft} Werte geprüft"
+        );
+        assert!(fehler.is_empty(), "{fehler:?}");
+    }
 }
