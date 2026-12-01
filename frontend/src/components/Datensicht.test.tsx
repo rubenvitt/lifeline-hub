@@ -2636,6 +2636,51 @@ describe('Datensicht · Zeiger schließt die Schleuse (LFH-1020)', () => {
 });
 
 /**
+ * Die Sicht meldet ihren Haltezustand (LLH-2246): eine Fläche über ihr („Braucht Aufmerksamkeit“)
+ * hält mit, statt die gehaltene Liste unter dem Zeiger zu verschieben. Nur der Wechsel zählt.
+ */
+describe('Datensicht · meldet ihren Haltezustand (LLH-2246)', () => {
+  const sicht = (daten: Fahrzeug[], onGehalten: (gehalten: boolean) => void) => (
+    <Datensicht<Fahrzeug, FahrzeugKey>
+      bezeichnung="Fahrzeuge im Einsatz"
+      spalten={spalten}
+      daten={daten}
+      zeilenSchluessel="id"
+      karte={karte}
+      onGehaltenAenderung={onGehalten}
+    />
+  );
+  const region = () => screen.getByRole('region', { name: 'Fahrzeuge im Einsatz' });
+
+  it('meldet das Halten einmal und das Loslassen', () => {
+    const onGehalten = vi.fn();
+    const { rerender } = renderMitProviders(sicht(DREI, onGehalten));
+    fireEvent.pointerMove(region(), { pointerType: 'mouse' });
+    expect(onGehalten.mock.calls).toEqual([[true]]);
+    rerender(sicht([...DREI, F(4, 'Florian 4')], onGehalten));
+    expect(onGehalten.mock.calls, 'ein neuer Datenstand meldet nicht erneut').toEqual([[true]]);
+    fireEvent.pointerLeave(region(), { pointerType: 'mouse' });
+    expect(onGehalten.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('Aushängen beim Halten meldet false', () => {
+    const onGehalten = vi.fn();
+    const { unmount } = renderMitProviders(sicht(DREI, onGehalten));
+    fireEvent.pointerMove(region(), { pointerType: 'mouse' });
+    unmount();
+    expect(onGehalten.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('ohne Halten meldet nichts, auch nicht bei Zufluss oder Aushängen', () => {
+    const onGehalten = vi.fn();
+    const { rerender, unmount } = renderMitProviders(sicht(DREI, onGehalten));
+    rerender(sicht([...DREI, F(4, 'Florian 4')], onGehalten));
+    unmount();
+    expect(onGehalten).not.toHaveBeenCalled();
+  });
+});
+
+/**
  * Kartenfuge neben dem Vorsprung des Wertknopfs (LLH-1271). Der gefüllte Wert einer `InlineAngabe`
  * rückt am Anfang um `paddingSM` in die Fuge vor; zwischen zwei Zielen nebeneinander bleibt also
  * `columnGap − Vorsprung`. Die Böden stehen als Literale (Kriterium 2: komfortabel ≥ 8, handschuh
