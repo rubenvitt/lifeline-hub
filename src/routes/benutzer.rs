@@ -96,7 +96,8 @@ fn pruefe_org_rolle(wert: &str) -> Result<(), AppError> {
 /// Literal neben der Konstante steht. Es steht vor jedem `?` der `WHERE`-Klausel, also wird der
 /// Sentinel zuerst gebunden.
 const ANZEIGE_SPALTEN: &str = "SELECT id, org_id, anzeigename, benutzername, system_rolle, \
-     org_rolle, aktiv, erstellt_at, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt \
+     org_rolle, aktiv, erstellt_at, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
+     (SELECT COUNT(*) FROM webauthn_credential w WHERE w.benutzer_id = b.id) AS passkey_anzahl \
      FROM benutzer b";
 
 /// Lädt die öffentliche Darstellung eines Benutzers nach einer Änderung durch den Admin.

@@ -97,3 +97,25 @@ Herleitung: `openspec/changes/archive/2026-10-10-lfh-1121-einmalpasswort/design.
   bleiben unberührt.
 - Das Einmalpasswort steht nur in der Antwort an den Admin (`no-store`), nie in Spur, Log oder
   Query-Cache.
+
+## Bestätigungsfenster (LLH-2174)
+
+Herleitung: `docs/superpowers/specs/2026-11-30-oz07v00m-passkey-bestaetigung-design.md`,
+ADR-0124 (Server-Regeln stehen dort, hier nur der Client).
+
+- **Ein Weg, der einen dauerhaften Zugang anlegt, läuft über das Bestätigungsfenster der Sitzung**
+  (heute „Passkey hinzufügen“), nie über einen eigenen Nachweis im Request. Der Client liest
+  `GET /api/auth/confirm` (`api/bestaetigung.ts`, Query-Key `bestaetigung`) und zeigt je `methods`
+  Passwort (mit Code, wenn `code_required`), vorhandenen Passkey oder die SSO-Neuanmeldung.
+- **Bestätigen und Anlegen sind zwei Klicks** (`PasskeyHinzufuegenDialog`): Browser lassen eine
+  WebAuthn-Zeremonie nur nach einer frischen Nutzergeste zu. Antwortet der Server mit
+  `grund: "bestaetigung_noetig"` (422), springt der Dialog auf den Bestätigungsschritt zurück.
+- **Der SSO-Weg verlässt die Seite:** Rückkehr auf `PASSKEY_NEU_PFAD` mit `bestaetigt=1` bzw.
+  `bestaetigung=fehlgeschlagen`; `ProfilPage` öffnet den Dialog danach und räumt die Parameter.
+- **Passkeys entfernen** (`PasskeyListe`: Profil und Benutzerverwaltung) fragt nicht nach einer
+  Bestätigung, aber mit vorab gesetztem Häkchen; die Aufschrift sagt, welche Anmeldungen enden
+  (Profil „Auch alle anderen Anmeldungen beenden“, Benutzerverwaltung „Auch alle Anmeldungen
+  dieses Kontos beenden“). Die eigene Zeile des Admins trägt „Passkeys …“ nicht: die eigenen
+  verwaltet das Profil (der Server lehnt mit 422 ab). Die Meldung danach zählt aus der Antwort.
+  `letzter_passkey_unter_pflicht` steht als Text im Dialog, der offen bleibt. Die Query-Keys
+  `passkeysEigene` und `passkeysVon(id)` sind nicht live.

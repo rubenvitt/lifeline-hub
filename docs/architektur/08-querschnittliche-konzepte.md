@@ -251,6 +251,10 @@ vorerst als Report-Only ([ADR-0117](entscheidungen/ADR-0117-jede-antwort-traegt-
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).
 
+Einen dauerhaften Zugang wie einen Passkey legt nur an, wer die Sitzung in den letzten zehn Minuten
+bestätigt hat (`src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
+[ADR-0124](entscheidungen/ADR-0124-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
+
 Maschinen (gekoppelte Instanzen und Fremdsysteme) melden sich nicht mit einer
 Sitzung an, sondern weisen jede Anfrage mit einem eigenen Ed25519-Schlüssel aus: kompaktes JWS
 mit Wiederholschutz in der DB, Antwort ebenso signiert, Einstieg per Einmal-Code eines Org-Admins

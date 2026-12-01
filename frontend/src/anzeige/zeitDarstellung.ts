@@ -151,6 +151,16 @@ export function datum(wert: Zeitwert, konv: AnzeigeKonventionen): string {
 }
 
 /**
+ * Kalendertag eines Zeitpunkts in der Anzeigezone als „TT.MM.JJJJ“, in jeder Darstellung gleich.
+ * Für vorgeschlagene Texte, die gespeichert werden und ohne Zusammenhang lesbar bleiben müssen
+ * („Passkey vom 30.11.2026“, LLH-2174); die Aufrufer reichen `konventionenOhneGeraet` herein.
+ */
+export function kalenderdatumLang(wert: Zeitwert, konv: AnzeigeKonventionen): string {
+  const d = wanduhr(wert, konv);
+  return d ? d.format('DD.MM.YYYY') : '';
+}
+
+/**
  * Ein Kalendertag `YYYY-MM-DD` (gespeichert ohne Uhrzeit und Zone, etwa ein Verpflegungstag) in
  * der Schreibweise von {@link datum}. Ohne Zonenrechnung: der Tag IST schon der Tag.
  */

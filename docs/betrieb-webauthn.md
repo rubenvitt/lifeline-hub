@@ -3,7 +3,7 @@
 `lifeline-hub` unterstützt app-eigene Passkeys (WebAuthn) als **zusätzlichen**,
 passwortlosen Login-Weg neben dem lokalen Passwort-Login und OIDC (LFH-275,
 Increment 4). Ein Passkey wird an ein **bestehendes** Konto gebunden — die
-Registrierung erfordert einen bereits eingeloggten Nutzer (Profil-Seite), es
+Registrierung erfordert einen bereits eingeloggten Nutzer mit frisch bestätigter Sitzung (Profil-Seite), es
 gibt **kein** Self-Signup über WebAuthn. Der lokale Passwort-Login und OIDC
 bleiben davon unberührt und funktionieren unverändert weiter.
 
@@ -48,24 +48,45 @@ trotzdem, aber **ohne** Passkey-Button (kein Fake-Button, der erst beim Klick
 als Fehlkonfiguration auffällt), und der bestehende Passwort-/OIDC-Login
 bleibt unverändert nutzbar.
 
-## Flow: Registrieren, dann passwortlos anmelden
+## Flow: Bestätigen, registrieren, dann passwortlos anmelden
 
-1. Mit einem bestehenden Konto einloggen (Passwort oder OIDC — Passkey-
-   Registrierung ist kein eigener Login-Weg).
-2. Zu "Profil" navigieren und "Passkey registrieren" klicken. Das löst
-   `navigator.credentials.create()` aus; der Browser fragt den Authenticator
-   ab (Plattform wie Touch ID/Windows Hello oder Roaming wie ein
-   Sicherheitsschlüssel).
-3. Ausloggen.
-4. Auf der Login-Seite den Benutzernamen eingeben und "Mit Passkey anmelden"
-   klicken. Das löst `navigator.credentials.get()` aus — ohne Passwort. Nach
-   erfolgreicher Authenticator-Bestätigung ist die Session wie gewohnt
-   aufgebaut.
+Einen Passkey legt nur an, wer die Sitzung **in den letzten zehn Minuten bestätigt** hat
+(LLH-2174, ADR-0124). Eine frische Anmeldung mit Passwort, Passwort und Code, Passkey oder SSO mit
+frischem `auth_time` gilt schon als Bestätigung. Sitzungen aus dem App-Code der Mac- oder iOS-App
+und gekoppelte Geräte gelten beim Anlegen nie als bestätigt. `register/start` antwortet sonst
+422 mit `grund: "bestaetigung_noetig"`.
+
+1. Mit einem bestehenden Konto einloggen (Passwort oder OIDC; Passkey-Registrierung ist kein
+   eigener Login-Weg).
+2. Im Profil unter „Sicherheit“, „Passkey“ „Passkey hinzufügen“ wählen. Ist die Sitzung nicht
+   bestätigt, fragt der Dialog zuerst nach der Bestätigung: Passwort (und Code bei aktivem zweitem
+   Faktor), „Mit vorhandenem Passkey bestätigen“ oder „Bei der Organisation neu anmelden“. Admins
+   unter Passkey-Pflicht (ADR-0016) bestätigen sich nie per Passwort.
+3. Im zweiten Schritt die „Bezeichnung“ prüfen (Vorgabe „Passkey vom <Datum>“) und „Passkey
+   anlegen“ wählen. Das löst `navigator.credentials.create()` aus; der Browser fragt den
+   Authenticator ab (Plattform wie Touch ID/Windows Hello oder Roaming wie ein Sicherheitsschlüssel).
+4. Ausloggen.
+5. Auf der Login-Seite den Benutzernamen eingeben und „Mit Passkey anmelden“ klicken. Das löst
+   `navigator.credentials.get()` aus, ohne Passwort. Die Anmeldung schreibt „zuletzt benutzt“.
+
+### Passkeys sehen und entfernen
+
+- Jede Person sieht ihre Passkeys im Profil (Bezeichnung, angelegt, zuletzt benutzt) und entfernt
+  sie dort ohne Bestätigung. Das vorab gesetzte Häkchen „Auch alle anderen Anmeldungen beenden“
+  beendet alle anderen Anmeldungen der Person.
+- Ein System-Admin sieht in der Benutzerverwaltung die Anzahl je Konto und entfernt über
+  „Passkeys …“ einzelne oder alle Passkeys; mit dem Häkchen enden alle Anmeldungen des Kontos.
+- Unter Passkey-Pflicht lässt sich der **letzte** Passkey nicht entfernen (422
+  `letzter_passkey_unter_pflicht`). Ausweg: im Profil erst einen neuen Passkey anlegen, in der
+  Benutzerverwaltung „Einmalpasswort vergeben“ (entfernt die Passkeys und ersetzt das Passwort).
+- „ELW verloren“ entfernt die Passkeys der betroffenen Konten, außer dem des handelnden Admins.
+- Das Zugangsprotokoll führt „Passkey registriert“, „Passkey entfernt“, „Bestätigung abgewiesen“
+  und bei Admins „Passkeys entfernt“.
 
 Damit dieser Flow auf weiteren Geräten (Tablets im Einsatz-LAN) funktioniert,
 muss deren Browser dem Server-Zertifikat vertrauen — den mkcert-Root-CA-Rollout
 aus `docs/betrieb-tls.md` durchführen, bevor dort Passkeys registriert/genutzt
-werden.
+werden. Für SSO-Konten gilt zusätzlich `docs/betrieb-oidc.md`, Abschnitt „Bestätigung“.
 
 ## Build-Hinweis: System-OpenSSL-Abhängigkeit
 
@@ -78,6 +99,6 @@ musl/Docker) stehen in `docs/betrieb/packaging.md`.
 
 Der End-to-End-Flow braucht einen laufenden HTTPS-Server unter einem
 Hostnamen, einen Browser und einen echten Authenticator und ist daher kein
-Teil der automatisierten Test-Suite. Der dokumentierte Ablauf (Registrierung,
-Logout, passwortloser Login, Counter/Clone-Check) liegt in
+Teil der automatisierten Test-Suite. Der dokumentierte Ablauf (Bestätigung,
+Registrierung, Logout, passwortloser Login, Counter/Clone-Check, Entfernen) liegt in
 `tests/webauthn_smoke.rs` (`#[ignore]`).

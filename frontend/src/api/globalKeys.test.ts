@@ -78,6 +78,11 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.sitzungen()).toEqual(['sitzungen']);
     expect(globalKeys.sitzungenEigene()).toEqual(['sitzungen', 'eigene']);
     expect(globalKeys.sitzungenVon(7)).toEqual(['sitzungen', 'benutzer', 7]);
+    // Passkeys (LLH-2174): eigene und fremde unter EINEM Prefix, dazu der Stand der Bestätigung.
+    expect(globalKeys.passkeys()).toEqual(['passkeys']);
+    expect(globalKeys.passkeysEigene()).toEqual(['passkeys', 'eigene']);
+    expect(globalKeys.passkeysVon(7)).toEqual(['passkeys', 'benutzer', 7]);
+    expect(globalKeys.bestaetigung()).toEqual(['bestaetigung']);
   });
 
   it('Stammdaten-Kataloge ohne Filter', () => {
@@ -185,10 +190,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 54 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 56 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(54);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(54);
+    expect(werte).toHaveLength(56);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(56);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

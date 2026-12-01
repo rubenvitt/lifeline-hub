@@ -141,6 +141,12 @@ export type BenutzerAnzeige = S['BenutzerAnzeige'];
 /** Eine laufende Sitzung in der Sitzungsliste (LFH-1092). */
 export type SitzungAnzeige = S['SitzungAnzeige'];
 export type SitzungenBeendet = S['SitzungenBeendet'];
+/** Ein Passkey in der Liste, ohne Schlüsseldaten (LLH-2174). */
+export type PasskeyAnzeige = S['PasskeyAnzeige'];
+export type PasskeysEntfernt = S['PasskeysEntfernt'];
+/** Stand der Sitzungsbestätigung und die Wege dazu (LLH-2174). */
+export type ConfirmStatus = S['ConfirmStatus'];
+export type ConfirmMethod = S['ConfirmMethod'];
 export type EinsatzStatus = S['EinsatzStatus'];
 export type EinsatzRolle = S['EinsatzRolle'];
 export type Einsatzart = S['Einsatzart'];

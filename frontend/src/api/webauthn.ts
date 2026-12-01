@@ -23,12 +23,22 @@ export interface WebauthnRequestChallenge {
 }
 
 /** POST /api/auth/webauthn/register/start — beginnt die Passkey-Registrierung für den
- *  angemeldeten Nutzer (`CurrentUser`-gegated serverseitig). Kein Body. Das Backend setzt dabei
- *  das kurzlebige, HttpOnly `webauthn_reg`-Cookie; der Browser schickt es bei
- *  `register/finish` automatisch mit (`credentials: 'same-origin'`, s. `client.ts`). */
-export function webauthnRegistrierungStarten(): Promise<WebauthnCreationChallenge> {
-  return apiSend<WebauthnCreationChallenge>('/api/auth/webauthn/register/start', 'POST');
+ *  angemeldeten Nutzer (`CurrentUser`-gegated serverseitig). Body optional `{ label }` (höchstens
+ *  80 Zeichen; die Vorgabe „Passkey vom <Datum>“ setzt der Client, LLH-2174). Ohne bestätigte
+ *  Sitzung antwortet der Server 422 mit `grund: "bestaetigung_noetig"`
+ *  ({@link GRUND_BESTAETIGUNG_NOETIG}). Das Backend setzt dabei das kurzlebige, HttpOnly
+ *  `webauthn_reg`-Cookie; der Browser schickt es bei `register/finish` automatisch mit
+ *  (`credentials: 'same-origin'`, s. `client.ts`). */
+export function webauthnRegistrierungStarten(label?: string): Promise<WebauthnCreationChallenge> {
+  return apiSend<WebauthnCreationChallenge>(
+    '/api/auth/webauthn/register/start',
+    'POST',
+    label === undefined ? undefined : { label },
+  );
 }
+
+/** `grund` des 422 von `register/start`: die Sitzung ist nicht im Bestätigungsfenster. */
+export const GRUND_BESTAETIGUNG_NOETIG = 'bestaetigung_noetig';
 
 /** POST /api/auth/webauthn/register/finish — Body ist das Ergebnis von
  *  `navigator.credentials.create` (hier: `startRegistration()` aus `@simplewebauthn/browser`).

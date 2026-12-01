@@ -95,10 +95,7 @@ fn sitzung_ohne_audit(quelle: &str) -> (Vec<String>, usize) {
     let alle = funktionen(quelle);
     let mut verstoesse = Vec::new();
     let mut anleger = 0;
-    for f in alle
-        .iter()
-        .filter(|f| f.rumpf.contains("session::anlegen("))
-    {
+    for f in alle.iter().filter(|f| legt_sitzung_an(&f.rumpf)) {
         anleger += 1;
         let direkt = f.rumpf.contains("audit::schreibe(") && schreibt_login_ok(&f.rumpf);
         let ueber_sammelpunkt = alle.iter().any(|aufrufer| {
@@ -111,6 +108,18 @@ fn sitzung_ohne_audit(quelle: &str) -> (Vec<String>, usize) {
         }
     }
     (verstoesse, anleger)
+}
+
+/// Ob ein Rumpf eine Sitzung anlegt: `session::anlegen(` oder eine seiner Varianten mit
+/// Bestätigungsfenster (`anlegen_mit`, LLH-2174) bzw. vorgegebenem Ende (`anlegen_bis`, LLH-2176).
+fn legt_sitzung_an(rumpf: &str) -> bool {
+    [
+        "session::anlegen(",
+        "session::anlegen_mit(",
+        "session::anlegen_bis(",
+    ]
+    .iter()
+    .any(|muster| rumpf.contains(muster))
 }
 
 fn rs_dateien(verzeichnis: &Path, ziel: &mut Vec<PathBuf>) {

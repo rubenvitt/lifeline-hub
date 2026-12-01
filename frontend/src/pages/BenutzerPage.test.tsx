@@ -614,6 +614,149 @@ describe('BenutzerPage', () => {
     expect(beendet).toBe(true);
   });
 
+  it('zeigt die Passkey-Anzahl und verwaltet die Passkeys einer Person im Dialog (LLH-2174)', async () => {
+    let passkeys = [
+      { id: 7, label: 'Büro-Laptop', created_at: '2026-10-09 08:00:00', last_used_at: null },
+      { id: 8, label: 'Handy', created_at: '2026-10-10 08:00:00', last_used_at: null },
+    ];
+    const abfragen: string[] = [];
+    const eva = benutzer({
+      id: 2,
+      anzeigename: 'Eva',
+      benutzername: 'eva',
+      system_rolle: 'keiner',
+    });
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([benutzer(), { ...eva, passkey_anzahl: passkeys.length }]),
+      ),
+      http.get('/api/users/2/passkeys', () => HttpResponse.json(passkeys)),
+      http.delete('/api/users/2/passkeys/:id', ({ request, params }) => {
+        abfragen.push(`${params.id}?${new URL(request.url).searchParams}`);
+        passkeys = passkeys.filter((p) => String(p.id) !== params.id);
+        return HttpResponse.json({ passkeys_removed: 1, sessions_ended: 2 });
+      }),
+      http.delete('/api/users/2/passkeys', ({ request }) => {
+        abfragen.push(`alle?${new URL(request.url).searchParams}`);
+        passkeys = [];
+        return HttpResponse.json({ passkeys_removed: 1, sessions_ended: 0 });
+      }),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+    expect(await screen.findByText('2 Passkeys')).toBeInTheDocument();
+    // Das eigene Konto hat keinen Passkey: keine Anzahl, kein Menüeintrag.
+    expect(screen.getAllByText(/Passkeys?$/)).toHaveLength(1);
+    await waehle('Eva', 'Passkeys …');
+    const dialog = await screen.findByRole('dialog', { name: 'Passkeys · Eva' });
+    expect(await within(dialog).findByText('Büro-Laptop')).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Passkey Büro-Laptop entfernen' }),
+    );
+    const frage = await screen.findByRole('dialog', { name: 'Passkey „Büro-Laptop“ entfernen?' });
+    // Beim Admin enden ALLE Anmeldungen der Person, nicht nur „andere“.
+    expect(
+      within(frage).getByRole('checkbox', { name: 'Auch alle Anmeldungen dieses Kontos beenden' }),
+    ).toBeChecked();
+    await userEvent.click(within(frage).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(abfragen).toEqual(['7?end_sessions=true']));
+    expect(
+      await screen.findByText('1 Passkey entfernt · 2 Anmeldungen beendet'),
+    ).toBeInTheDocument();
+    // Die Liste und die Anzahl in der Zeile ziehen nach.
+    await waitFor(() => expect(within(dialog).queryByText('Büro-Laptop')).toBeNull());
+    expect(await screen.findByText('1 Passkey')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Alle entfernen' })).toBeNull();
+  });
+
+  it('entfernt alle Passkeys einer Person auf einmal (LLH-2174)', async () => {
+    let passkeys = [
+      { id: 7, label: 'A', created_at: '2026-10-09 08:00:00', last_used_at: null },
+      { id: 8, label: 'B', created_at: '2026-10-10 08:00:00', last_used_at: null },
+    ];
+    let query = '';
+    const eva = benutzer({
+      id: 2,
+      anzeigename: 'Eva',
+      benutzername: 'eva',
+      system_rolle: 'keiner',
+    });
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([benutzer(), { ...eva, passkey_anzahl: passkeys.length }]),
+      ),
+      http.get('/api/users/2/passkeys', () => HttpResponse.json(passkeys)),
+      http.delete('/api/users/2/passkeys', ({ request }) => {
+        query = new URL(request.url).search;
+        passkeys = [];
+        return HttpResponse.json({ passkeys_removed: 2, sessions_ended: 1 });
+      }),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+    await waehle('Eva', 'Passkeys …');
+    const dialog = await screen.findByRole('dialog', { name: 'Passkeys · Eva' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Alle entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Alle Passkeys entfernen?' });
+    await userEvent.click(within(frage).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(query).toBe('?end_sessions=true'));
+    expect(await within(dialog).findByText('Noch kein Passkey angelegt')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/^\d Passkeys?$/)).toBeNull());
+  });
+
+  it('bietet „Passkeys …“ auf der eigenen Zeile nicht an: die eigenen verwaltet das Profil (LLH-2174)', async () => {
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer({ passkey_anzahl: 2 }),
+          benutzer({
+            id: 2,
+            anzeigename: 'Eva',
+            benutzername: 'eva',
+            system_rolle: 'keiner',
+            passkey_anzahl: 1,
+          }),
+        ]),
+      ),
+    );
+    renderMitProviders(<BenutzerPage />);
+    await screen.findByText('@eva');
+    // Die Anzahl steht auch auf der eigenen Zeile, der Eintrag nicht.
+    expect(screen.getByText('2 Passkeys')).toBeInTheDocument();
+    const eigenes = await oeffneMenue('Admin');
+    expect(within(eigenes).queryByRole('menuitem', { name: 'Passkeys …' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    const fremdes = await oeffneMenue('Eva');
+    expect(within(fremdes).getByRole('menuitem', { name: 'Passkeys …' })).toBeInTheDocument();
+  });
+
+  it('bietet „Passkeys …“ nur bei vorhandenen Passkeys an (LLH-2174)', async () => {
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer({ id: 2, anzeigename: 'Eva', benutzername: 'eva', system_rolle: 'keiner' }),
+        ]),
+      ),
+    );
+    renderMitProviders(<BenutzerPage />);
+    await screen.findByText('@eva');
+    const menue = await oeffneMenue('Eva');
+    expect(within(menue).queryByRole('menuitem', { name: 'Passkeys …' })).toBeNull();
+    expect(screen.queryByText(/Passkeys?$/)).toBeNull();
+  });
+
   it('leitet Nicht-Admins weg von der Benutzerverwaltung', async () => {
     server.use(
       meHandler(benutzer({ system_rolle: 'keiner' })),

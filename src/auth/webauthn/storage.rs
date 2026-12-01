@@ -12,19 +12,21 @@ use sqlx::SqlitePool;
 use webauthn_rs::prelude::Passkey;
 
 /// Speichert einen frisch registrierten Passkey. Eine schon vorhandene `credential_id` liefert
-/// `AppError::Conflict` (409) statt 500.
+/// `AppError::Conflict` (409) statt 500. Eine leere `label` wird als NULL gespeichert.
 pub async fn speichere_passkey(
     pool: &SqlitePool,
     benutzer_id: i64,
     passkey: &Passkey,
+    label: &str,
 ) -> Result<(), AppError> {
     let credential_id: &[u8] = passkey.cred_id().as_ref();
     let passkey_json = serde_json::to_string(passkey)
         .map_err(|e| AppError::Internal(format!("Passkey-Serialisierung fehlgeschlagen: {e}")))?;
 
     let ergebnis = sqlx::query(
-        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key, passkey_json) \
-         VALUES (?, ?, ?, ?)",
+        "INSERT INTO webauthn_credential \
+         (benutzer_id, credential_id, public_key, passkey_json, label) \
+         VALUES (?, ?, ?, ?, ?)",
     )
     .bind(benutzer_id)
     .bind(credential_id)
@@ -32,6 +34,7 @@ pub async fn speichere_passkey(
     // fällt auf `DEFAULT 0`.
     .bind(Vec::<u8>::new())
     .bind(&passkey_json)
+    .bind((!label.is_empty()).then_some(label))
     .execute(pool)
     .await;
 
@@ -100,17 +103,79 @@ pub async fn aktualisiere_counter(pool: &SqlitePool, passkey: &Passkey) -> Resul
     let passkey_json = serde_json::to_string(passkey)
         .map_err(|e| AppError::Internal(format!("Passkey-Serialisierung fehlgeschlagen: {e}")))?;
 
-    let ergebnis =
-        sqlx::query("UPDATE webauthn_credential SET passkey_json = ? WHERE credential_id = ?")
-            .bind(&passkey_json)
-            .bind(credential_id)
-            .execute(pool)
-            .await?;
+    let ergebnis = sqlx::query(
+        "UPDATE webauthn_credential \
+             SET passkey_json = ?, zuletzt_benutzt_at = datetime('now') WHERE credential_id = ?",
+    )
+    .bind(&passkey_json)
+    .bind(credential_id)
+    .execute(pool)
+    .await?;
 
     if ergebnis.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
     Ok(())
+}
+
+/// Ein Passkey für die Kontoseite: ohne Schlüsseldaten, nur Bezeichnung und Zeitpunkte.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct PasskeyZeile {
+    pub id: i64,
+    pub label: Option<String>,
+    pub erstellt_at: String,
+    pub zuletzt_benutzt_at: Option<String>,
+}
+
+/// Listet die Passkeys von `benutzer_id`, älteste zuerst.
+pub async fn liste(pool: &SqlitePool, benutzer_id: i64) -> Result<Vec<PasskeyZeile>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT id, label, erstellt_at, zuletzt_benutzt_at FROM webauthn_credential \
+         WHERE benutzer_id = ? ORDER BY erstellt_at, id",
+    )
+    .bind(benutzer_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Zahl der Passkeys von `benutzer_id`.
+pub async fn anzahl<'e, E>(executor: E, benutzer_id: i64) -> Result<i64, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    Ok(
+        sqlx::query_scalar("SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = ?")
+            .bind(benutzer_id)
+            .fetch_one(executor)
+            .await?,
+    )
+}
+
+/// Entfernt einen Passkey des Kontos. `false`, wenn `passkey_id` nicht zu `benutzer_id` gehört.
+/// Nimmt eine Verbindung, damit der Aufruf in einer Transaktion und in `write_retry!` läuft.
+pub async fn entferne(
+    conn: &mut sqlx::SqliteConnection,
+    benutzer_id: i64,
+    passkey_id: i64,
+) -> Result<bool, AppError> {
+    let ergebnis = sqlx::query("DELETE FROM webauthn_credential WHERE id = ? AND benutzer_id = ?")
+        .bind(passkey_id)
+        .bind(benutzer_id)
+        .execute(conn)
+        .await?;
+    Ok(ergebnis.rows_affected() > 0)
+}
+
+/// Entfernt alle Passkeys des Kontos und liefert ihre Zahl.
+pub async fn entferne_alle(
+    conn: &mut sqlx::SqliteConnection,
+    benutzer_id: i64,
+) -> Result<i64, AppError> {
+    let ergebnis = sqlx::query("DELETE FROM webauthn_credential WHERE benutzer_id = ?")
+        .bind(benutzer_id)
+        .execute(conn)
+        .await?;
+    Ok(ergebnis.rows_affected() as i64)
 }
 
 #[cfg(test)]
@@ -181,7 +246,7 @@ mod tests {
         let benutzer_id = benutzer(&pool, "erika").await;
         let passkey = test_passkey(b"cred-roundtrip", 0);
 
-        speichere_passkey(&pool, benutzer_id, &passkey)
+        speichere_passkey(&pool, benutzer_id, &passkey, "")
             .await
             .unwrap();
 
@@ -200,7 +265,7 @@ mod tests {
         let pool = pool_mit_org().await;
         let benutzer_id = benutzer(&pool, "erika").await;
         let passkey = test_passkey(b"cred-lookup", 0);
-        speichere_passkey(&pool, benutzer_id, &passkey)
+        speichere_passkey(&pool, benutzer_id, &passkey, "")
             .await
             .unwrap();
 
@@ -229,10 +294,10 @@ mod tests {
         let benutzer_id = benutzer(&pool, "erika").await;
         let passkey = test_passkey(b"cred-doppelt", 0);
 
-        speichere_passkey(&pool, benutzer_id, &passkey)
+        speichere_passkey(&pool, benutzer_id, &passkey, "")
             .await
             .unwrap();
-        let zweiter_versuch = speichere_passkey(&pool, benutzer_id, &passkey).await;
+        let zweiter_versuch = speichere_passkey(&pool, benutzer_id, &passkey, "").await;
 
         assert!(
             matches!(zweiter_versuch, Err(AppError::Conflict(_))),
@@ -245,7 +310,7 @@ mod tests {
         let pool = pool_mit_org().await;
         let benutzer_id = benutzer(&pool, "erika").await;
         let passkey = test_passkey(b"cred-counter", 0);
-        speichere_passkey(&pool, benutzer_id, &passkey)
+        speichere_passkey(&pool, benutzer_id, &passkey, "")
             .await
             .unwrap();
 
@@ -276,5 +341,98 @@ mod tests {
         let ergebnis = aktualisiere_counter(&pool, &passkey).await;
 
         assert!(matches!(ergebnis, Err(AppError::NotFound)));
+    }
+
+    #[tokio::test]
+    async fn liste_liefert_bezeichnung_und_zeitpunkte() {
+        let pool = pool_mit_org().await;
+        let benutzer_id = benutzer(&pool, "erika").await;
+        speichere_passkey(
+            &pool,
+            benutzer_id,
+            &test_passkey(b"cred-a", 0),
+            "Dienst-Laptop",
+        )
+        .await
+        .unwrap();
+        speichere_passkey(&pool, benutzer_id, &test_passkey(b"cred-b", 0), "")
+            .await
+            .unwrap();
+
+        let zeilen = liste(&pool, benutzer_id).await.unwrap();
+
+        assert_eq!(zeilen.len(), 2);
+        assert_eq!(zeilen[0].label.as_deref(), Some("Dienst-Laptop"));
+        assert_eq!(
+            zeilen[1].label, None,
+            "leere Bezeichnung wird als NULL gespeichert"
+        );
+        assert!(!zeilen[0].erstellt_at.is_empty());
+        assert_eq!(zeilen[0].zuletzt_benutzt_at, None);
+        assert!(zeilen[0].id < zeilen[1].id);
+    }
+
+    #[tokio::test]
+    async fn entferne_trifft_nur_eigene_zeile() {
+        let pool = pool_mit_org().await;
+        let erika = benutzer(&pool, "erika").await;
+        let max = benutzer(&pool, "max").await;
+        speichere_passkey(&pool, erika, &test_passkey(b"cred-e", 0), "")
+            .await
+            .unwrap();
+        let id = liste(&pool, erika).await.unwrap()[0].id;
+        assert!(!entferne(&mut *pool.acquire().await.unwrap(), max, id)
+            .await
+            .unwrap());
+        assert_eq!(
+            anzahl(&pool, erika).await.unwrap(),
+            1,
+            "fremde Zeile bleibt"
+        );
+        assert!(entferne(&mut *pool.acquire().await.unwrap(), erika, id)
+            .await
+            .unwrap());
+        assert_eq!(anzahl(&pool, erika).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn entferne_alle_zaehlt() {
+        let pool = pool_mit_org().await;
+        let erika = benutzer(&pool, "erika").await;
+        let max = benutzer(&pool, "max").await;
+        for id in [&b"c1"[..], b"c2"] {
+            speichere_passkey(&pool, erika, &test_passkey(id, 0), "")
+                .await
+                .unwrap();
+        }
+        speichere_passkey(&pool, max, &test_passkey(b"c3", 0), "")
+            .await
+            .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        assert_eq!(entferne_alle(&mut tx, erika).await.unwrap(), 2);
+        assert_eq!(entferne_alle(&mut tx, erika).await.unwrap(), 0);
+        tx.commit().await.unwrap();
+        assert_eq!(anzahl(&pool, max).await.unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn aktualisiere_counter_setzt_zuletzt_benutzt() {
+        let pool = pool_mit_org().await;
+        let erika = benutzer(&pool, "erika").await;
+        speichere_passkey(&pool, erika, &test_passkey(b"cred-z", 0), "")
+            .await
+            .unwrap();
+        assert_eq!(
+            liste(&pool, erika).await.unwrap()[0].zuletzt_benutzt_at,
+            None
+        );
+
+        aktualisiere_counter(&pool, &test_passkey(b"cred-z", 1))
+            .await
+            .unwrap();
+
+        assert!(liste(&pool, erika).await.unwrap()[0]
+            .zuletzt_benutzt_at
+            .is_some());
     }
 }

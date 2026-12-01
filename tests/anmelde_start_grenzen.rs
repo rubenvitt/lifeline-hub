@@ -273,3 +273,37 @@ async fn ueberlanges_von_wird_nicht_gespeichert() {
     let eintrag = lifeline_hub::auth::oidc::state::entnehme(state).expect("State gespeichert");
     assert_eq!(eintrag.ziel_pfad, "/einsaetze");
 }
+
+/// AUTH-07 (LLH-2174): Eine Person belegt mit beliebig vielen Registrierungs-Starts nur einen
+/// Platz im Zeremonie-Speicher; ein anderer Start (discoverable) bleibt möglich.
+#[tokio::test]
+async fn viele_starts_einer_person_belegen_einen_platz() {
+    let (_reihe, app) = aufbau().await;
+    let cookie = common::login_cookie(&app, "admin", "startpw12").await;
+    lifeline_hub::auth::webauthn::state::platz_fuer_tests(Some(2));
+    let mut status = Vec::new();
+    for _ in 0..3 {
+        let a = sende_mit_cookie(&app, "/api/auth/webauthn/register/start", &cookie).await;
+        status.push(a);
+    }
+    let danach = sende(&app, "POST", DISCOVERABLE, None, None).await.status;
+    lifeline_hub::auth::webauthn::state::platz_fuer_tests(None);
+
+    assert_eq!(status, [StatusCode::OK; 3]);
+    assert_eq!(danach, StatusCode::OK, "ein Platz blieb für die anderen");
+}
+
+async fn sende_mit_cookie(app: &axum::Router, uri: &str, cookie: &str) -> StatusCode {
+    app.clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(uri)
+                .header(header::COOKIE, cookie.to_string())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}

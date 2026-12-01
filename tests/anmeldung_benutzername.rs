@@ -299,7 +299,7 @@ async fn passkey_start_findet_den_namen_ohne_schreibweise() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    lifeline_hub::auth::webauthn::storage::speichere_passkey(&pool, admin_id, &test_passkey())
+    lifeline_hub::auth::webauthn::storage::speichere_passkey(&pool, admin_id, &test_passkey(), "")
         .await
         .unwrap();
 

@@ -639,6 +639,13 @@ fn serde_wire_gleich_as_str() {
         Keine
     });
 
+    // Bestätigung der Sitzung (LLH-2174): nur Wire (`ConfirmStatus.methods`), keine Spalte.
+    enum_wire_as_str!(lifeline_hub::routes::bestaetigung::ConfirmMethod {
+        Password,
+        Passkey,
+        Sso,
+    });
+
     // auth-provider
     enum_wire_as_str!(lifeline_hub::auth::provider::AuthProviderTyp {
         Passwort,
@@ -657,7 +664,7 @@ fn serde_wire_gleich_as_str() {
         Unbekannt,
     });
 
-    // Zugangsprotokoll (LFH-1097): Wire = DB-CHECK in 0091/0143/0169/0400 bzw. 0156/0170/0173.
+    // Zugangsprotokoll (LFH-1097): Wire = DB-CHECK in 0091/0143/0169/0401/0405 bzw. 0156/0170/0173.
     enum_wire_as_str!(lifeline_hub::auth::audit::Ereignis {
         LoginOk,
         LoginFehlgeschlagen,
@@ -667,6 +674,9 @@ fn serde_wire_gleich_as_str() {
         SitzungBeendet,
         ZweitfaktorAktiviert,
         ZweitfaktorEinrichtungAbgewiesen,
+        PasskeyRegistriert,
+        PasskeyEntfernt,
+        BestaetigungAbgewiesen,
     });
     enum_wire_as_str!(lifeline_hub::auth::admin_audit::AdminAktion {
         BenutzerAngelegt,
@@ -741,6 +751,7 @@ fn serde_wire_gleich_as_str() {
         NachbereitungFristGeaendert,
         SicherungHeruntergeladen,
         EinsatzleitungBestimmt,
+        PasskeysEntfernt,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {

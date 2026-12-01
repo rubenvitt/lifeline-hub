@@ -34,8 +34,8 @@ pub const AUFBEWAHRUNG_TAGE: i64 = 90;
 wire_enum! {
     /// Protokolliertes Anmelde-Ereignis. Die Wire-Werte stehen als CHECK in
     /// `migrations/0091_auth_audit.sql`, erweitert in `0143_auth_audit_passwortwechsel.sql`,
-    /// `0169_auth_audit_sitzung_beendet.sql` und `0401_totp_einrichtung.sql` — beide Seiten müssen
-    /// zusammenpassen (Test
+    /// `0169_auth_audit_sitzung_beendet.sql`, `0401_totp_einrichtung.sql` und
+    /// `0405_passkey_bestaetigung.sql` — beide Seiten müssen zusammenpassen (Test
     /// `jede_variante_passiert_den_db_check`). Zugleich Schema-Anker der Union in
     /// [`AnmeldeEintragAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -59,6 +59,12 @@ wire_enum! {
         /// gültigen Sitzung das Muster einer übernommenen Sitzung, die einen fremden
         /// Authenticator einrichten will.
         ZweitfaktorEinrichtungAbgewiesen => "zweitfaktor_einrichtung_abgewiesen",
+        /// Ein Passkey wurde im Konto registriert (LLH-2174).
+        PasskeyRegistriert => "passkey_registriert",
+        /// Ein Passkey wurde aus dem Konto entfernt (LLH-2174).
+        PasskeyEntfernt => "passkey_entfernt",
+        /// Eine Bestätigung der Sitzung wurde abgewiesen (LLH-2174), etwa mit falschem Passwort.
+        BestaetigungAbgewiesen => "bestaetigung_abgewiesen",
     }
 }
 

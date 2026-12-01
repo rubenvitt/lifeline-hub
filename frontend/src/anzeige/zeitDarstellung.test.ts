@@ -6,6 +6,7 @@ import {
   stunde,
   datum,
   kalendertag,
+  kalenderdatumLang,
   tagUndUhrzeit,
   leereUhrzeit,
   MONATE_DTG,
@@ -209,5 +210,23 @@ describe('stunde — Achse eines Stundenverlaufs (LLH-1574)', () => {
       }),
     ).toBe('05');
     expect(stunde(null, { zeitzone: 'Europe/Berlin' })).toBe('');
+  });
+});
+
+describe('kalenderdatumLang — gespeicherter Datumsvorschlag (LLH-2174)', () => {
+  mitProzessZone('UTC');
+
+  it('TT.MM.JJJJ in der Anzeigezone, in beiden Darstellungen gleich', () => {
+    // 30.11.2026 23:30 UTC ist in Berlin schon der 01.12.2026.
+    const spaet = dayjs.utc('2026-11-30 23:30:00');
+    expect(kalenderdatumLang(spaet, taktisch)).toBe('01.12.2026');
+    expect(kalenderdatumLang(spaet, datumUhrzeit)).toBe('01.12.2026');
+    expect(kalenderdatumLang('2026-11-30 22:59:00', taktisch)).toBe('30.11.2026');
+  });
+
+  it('ohne Zone in der Browserzone (hier UTC), leer und unlesbar bleiben leer', () => {
+    expect(kalenderdatumLang('2026-11-30 23:30:00', {})).toBe('30.11.2026');
+    expect(kalenderdatumLang(null, taktisch)).toBe('');
+    expect(kalenderdatumLang('Unsinn', taktisch)).toBe('');
   });
 });

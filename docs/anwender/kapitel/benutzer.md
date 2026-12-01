@@ -2,7 +2,7 @@
 titel: Benutzer
 gruppen: [administration]
 reihenfolge: 650
-quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/sitzung.rs, src/auth/session.rs, src/auth/mod.rs, src/auth/oidc/provisioning.rs, src/instanz/stammdaten/uebernehmen.rs]
+quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/passkeys.rs, frontend/src/auth/PasskeyListe.tsx, src/routes/sitzung.rs, src/auth/session.rs, src/auth/mod.rs, src/auth/oidc/provisioning.rs, src/instanz/stammdaten/uebernehmen.rs]
 ---
 
 ## Überblick
@@ -96,6 +96,25 @@ bleibt einfach deaktiviert.
 
 Wann das nötig ist und was danach zu tun ist, beschreibt [Gerät verloren](geraet-verloren.md).
 
+### Passkeys einer Person entfernen
+
+1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Passkeys …“ wählen. Der Eintrag steht nur,
+   wenn die Person Passkeys hat, und nie auf der eigenen Zeile; die Namensspalte nennt ihre Zahl
+   („2 Passkeys“).
+2. Im Dialog „Passkeys · Name der Person“ bei dem Passkey „Entfernen“ wählen, oder bei mehreren „Alle
+   entfernen“. Die Liste nennt Bezeichnung, Anlage und letzte Benutzung.
+3. In der Rückfrage entscheiden, ob „Auch alle Anmeldungen dieses Kontos beenden“ gelten soll. Das
+   Häkchen ist vorab gesetzt. Mit „Entfernen“ bestätigen; die App meldet, wie viele Passkeys
+   entfernt und wie viele Anmeldungen beendet sind.
+
+Steht das Konto unter der Passkey-Pflicht einer verteilenden Instanz (siehe
+[Instanzkopplung](instanzkopplung.md)), lässt sich der **letzte** Passkey nicht entfernen; die
+Rückfrage nennt den Ausweg: „Einmalpasswort vergeben“, das die Passkeys entfernt und das Passwort in
+einem Schritt ersetzt. Hat das Konto kein nutzbares Passwort (Anmeldung über die Organisation, oder
+nach „ELW verloren“), geht auch der letzte.
+
+Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
+
 ## Hintergrund
 
 ### Rollen
@@ -171,6 +190,20 @@ Anmeldung.
 Einen eingerichteten zweiten Faktor setzt die Verwaltung zurück (oben). Dabei enden alle
 Anmeldungen der Person, auch die eigene, wenn ein System-Admin das eigene Konto zurücksetzt, und
 alle Wiederherstellungscodes verfallen. Bis zur neuen Einrichtung im Profil genügt das Passwort.
+
+### Passkeys
+
+- Ein Passkey meldet ohne Passwort und ohne zweiten Faktor an und bleibt nach einem Einmalpasswort,
+  dem Zurücksetzen des zweiten Faktors und dem Beenden von Anmeldungen bestehen. Wer ihn loswerden
+  will, entfernt ihn hier; unter der Passkey-Pflicht entfernt das Einmalpasswort ihn selbst.
+- Die Person legt Passkeys nur selbst im Profil an, nach einer frischen Bestätigung (siehe
+  [Profil und Sicherheit](profil-sicherheit.md)); die Verwaltung legt keinen an.
+- Das Entfernen steht im Zugangsprotokoll als „Passkeys entfernt“, mit der Zahl der entfernten
+  Passkeys und der beendeten Anmeldungen (siehe [Zugangsprotokoll](zugangsprotokoll.md)).
+- Das Entfernen fragt die Person nicht und benachrichtigt sie nicht; offene Anmeldungen enden nur
+  mit dem Häkchen.
+- „ELW verloren“ nimmt den betroffenen Konten ebenfalls ihre Passkeys (siehe
+  [Instanzkopplung](instanzkopplung.md)).
 
 ### Anzeigename
 

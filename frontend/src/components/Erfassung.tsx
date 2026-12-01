@@ -218,6 +218,12 @@ interface ErfassungsFormularProps<T> {
    */
   gesperrt?: boolean;
   /**
+   * Kein Primär-Knopf: der Schritt sendet nur über eigene Knöpfe im Inhalt (Bestätigung mit
+   * vorhandenem Passkey oder über die Organisation, LLH-2174). Statt eines gesperrten Knopfs ohne
+   * Grund steht keiner da (LFH-370); das Kürzel ruht wie bei `gesperrt`.
+   */
+  ohneErfassenKnopf?: boolean;
+  /**
    * Serienmodus: zeigt „Speichern und nächste" und den Zähler. Für Masken, an
    * denen im Minutentakt erfasst wird.
    */
@@ -305,6 +311,7 @@ export function ErfassungsFormular<T extends object>({
   erfassenText = 'Erfassen',
   unumkehrbar = false,
   gesperrt = false,
+  ohneErfassenKnopf = false,
   serie = false,
   uebernahme,
   initialValues,
@@ -588,7 +595,7 @@ export function ErfassungsFormular<T extends object>({
     aktionen: {
       // Ein gesperrter Primär-Knopf sperrt auch sein Kürzel.
       speichern: () => {
-        if (!gesperrt) form.submit();
+        if (!gesperrt && !ohneErfassenKnopf) form.submit();
       },
       verwerfen: abbrechen,
     },
@@ -775,24 +782,26 @@ export function ErfassungsFormular<T extends object>({
                     {a.text}
                   </Button>
                 ))}
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  block={istSchmal}
-                  loading={laeuft}
-                  danger={unumkehrbar}
-                  disabled={gesperrt}
-                  aria-describedby={
-                    [
-                      zusammenfassung != null ? zusammenfassungId : undefined,
-                      pruefFehler.length > 0 ? pruefungId : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                >
-                  {erfassenText}
-                </Button>
+                {!ohneErfassenKnopf && (
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block={istSchmal}
+                    loading={laeuft}
+                    danger={unumkehrbar}
+                    disabled={gesperrt}
+                    aria-describedby={
+                      [
+                        zusammenfassung != null ? zusammenfassungId : undefined,
+                        pruefFehler.length > 0 ? pruefungId : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                  >
+                    {erfassenText}
+                  </Button>
+                )}
               </Knopfreihe>
             </ConfigProvider>
           </div>

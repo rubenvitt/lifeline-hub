@@ -17,9 +17,11 @@
 //! 2. Im Browser (mit installiertem/vertrautem Authenticator) `https://elw.local:8443/login`
 //!    öffnen und sich mit einem bestehenden lokalen Konto per Passwort einloggen (Passkeys
 //!    sind an ein BESTEHENDES Konto gebunden — kein Self-Signup über WebAuthn).
-//! 3. Zu "Profil" navigieren und auf "Passkey registrieren" klicken → das löst
-//!    `navigator.credentials.create()` aus (`POST /api/auth/webauthn/register/start` +
-//!    `/register/finish`). Erwartung: der Browser fragt den Authenticator ab (Touch ID/
+//! 3. Zu "Profil" navigieren und auf "Passkey hinzufügen" klicken. Liegt die Anmeldung mehr als
+//!    zehn Minuten zurück, zuerst bestätigen (Passwort, vorhandener Passkey oder SSO), dann
+//!    "Passkey anlegen" → das löst `navigator.credentials.create()` aus
+//!    (`POST /api/auth/webauthn/register/start` + `/register/finish`; ohne Bestätigung 422
+//!    `bestaetigung_noetig`, LLH-2174). Erwartung: der Browser fragt den Authenticator ab (Touch ID/
 //!    Windows Hello/Sicherheitsschlüssel-Tap), die Registrierung schließt ohne Fehler ab.
 //! 4. Ausloggen.
 //! 5. Auf der Login-Seite den Benutzernamen eingeben und "Mit Passkey anmelden" klicken →

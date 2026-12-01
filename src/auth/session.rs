@@ -108,11 +108,31 @@ pub async fn anlegen(
     geraet: Option<&str>,
     anmeldeweg: Anmeldeweg,
 ) -> Result<String, AppError> {
+    anlegen_mit(
+        pool,
+        benutzer_id,
+        geraet,
+        anmeldeweg,
+        anmeldeweg.bestaetigt_beim_anlegen(),
+    )
+    .await
+}
+
+/// Wie [`anlegen`], mit ausdrücklicher Wahl, ob die Sitzung schon mit offenem
+/// Bestätigungsfenster beginnt (`bestaetigt_at`, [`crate::auth::bestaetigung`], LLH-2174).
+pub async fn anlegen_mit(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    geraet: Option<&str>,
+    anmeldeweg: Anmeldeweg,
+    bestaetigt: bool,
+) -> Result<String, AppError> {
     einfuegen(
         pool,
         benutzer_id,
         geraet,
         anmeldeweg,
+        bestaetigt,
         "now",
         &format!("+{SITZUNG_TAGE} days"),
     )
@@ -121,7 +141,8 @@ pub async fn anlegen(
 
 /// Wie [`anlegen`], aber mit vorgegebenem Ende `expires_at` (Format der Spalte) statt
 /// [`SITZUNG_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und nicht länger
-/// leben darf als diese (Anmeldung im Systembrowser, LLH-2176).
+/// leben darf als diese (Anmeldung im Systembrowser, LLH-2176). Das Bestätigungsfenster folgt dem
+/// Anmeldeweg ([`Anmeldeweg::bestaetigt_beim_anlegen`], LLH-2174).
 pub async fn anlegen_bis(
     pool: &SqlitePool,
     benutzer_id: i64,
@@ -134,18 +155,20 @@ pub async fn anlegen_bis(
         benutzer_id,
         geraet,
         anmeldeweg,
+        anmeldeweg.bestaetigt_beim_anlegen(),
         expires_at,
         "+0 seconds",
     )
     .await
 }
 
-/// Gemeinsamer Teil von [`anlegen`] und [`anlegen_bis`]: Ende ist `datetime(basis, versatz)`.
+/// Gemeinsamer Teil von [`anlegen_mit`] und [`anlegen_bis`]: Ende ist `datetime(basis, versatz)`.
 async fn einfuegen(
     pool: &SqlitePool,
     benutzer_id: i64,
     geraet: Option<&str>,
     anmeldeweg: Anmeldeweg,
+    bestaetigt: bool,
     basis: &str,
     versatz: &str,
 ) -> Result<String, AppError> {
@@ -155,8 +178,9 @@ async fn einfuegen(
     let token = neuer_token();
     sqlx::query(
         "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung, zuletzt_gesehen_at, geraet, \
-                              anmeldeweg) \
-         VALUES (?, ?, datetime(?, ?), ?, datetime('now'), ?, ?)",
+                              anmeldeweg, bestaetigt_at) \
+         VALUES (?, ?, datetime(?, ?), ?, datetime('now'), ?, ?, \
+                 CASE WHEN ? THEN datetime('now') END)",
     )
     .bind(hash_token(&token))
     .bind(benutzer_id)
@@ -165,6 +189,7 @@ async fn einfuegen(
     .bind(neue_kennung())
     .bind(geraet)
     .bind(anmeldeweg.as_str())
+    .bind(bestaetigt)
     .execute(pool)
     .await?;
     Ok(token)
@@ -336,12 +361,25 @@ pub async fn beenden(
     benutzer_id: i64,
     auswahl: Auswahl<'_>,
 ) -> Result<Vec<BeendeteSitzung>, AppError> {
+    let mut tx = pool.begin().await?;
+    let beendet = beenden_tx(&mut tx, benutzer_id, auswahl).await?;
+    tx.commit().await?;
+    Ok(beendet)
+}
+
+/// [`beenden`] in der Transaktion des Aufrufers, für einen Weg, der mit dem Beenden noch etwas
+/// anderes ändert (Passkey entfernen, LLH-2174). Live-Ende und Spur nach dem Commit über
+/// `routes::sitzung::nach_dem_beenden`.
+pub async fn beenden_tx(
+    conn: &mut sqlx::SqliteConnection,
+    benutzer_id: i64,
+    auswahl: Auswahl<'_>,
+) -> Result<Vec<BeendeteSitzung>, AppError> {
     let bedingung = "benutzer_id = ? AND kopplung_id IS NULL AND kennung IS NOT NULL";
     let rueckgabe = "RETURNING kennung, erstellt_at AS angemeldet_at, geraet, anmeldeweg";
     // Die iOS-Anmeldungen gehen in derselben Transaktion mit (LLH-2040): ein beendetes Gerät soll
     // nicht weiter pushen. „Alle (anderen)“ trifft alle des Kontos außer der behaltenen Sitzung,
     // auch die ohne Sitzung: das verlorene Gerät hat oft keine gültige mehr.
-    let mut tx = pool.begin().await?;
     let beendet = match auswahl {
         Auswahl::Eine(kennung) => {
             let hashes: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -349,14 +387,14 @@ pub async fn beenden(
             )))
             .bind(benutzer_id)
             .bind(kennung)
-            .fetch_all(&mut *tx)
+            .fetch_all(&mut *conn)
             .await?;
-            crate::ios_push::repo::loeschen_fuer_sitzungen(&mut tx, &hashes).await?;
+            crate::ios_push::repo::loeschen_fuer_sitzungen(&mut *conn, &hashes).await?;
             let sql = format!("DELETE FROM session WHERE {bedingung} AND kennung = ? {rueckgabe}");
             sqlx::query_as::<_, BeendeteSitzung>(sqlx::AssertSqlSafe(sql))
                 .bind(benutzer_id)
                 .bind(kennung)
-                .fetch_all(&mut *tx)
+                .fetch_all(&mut *conn)
                 .await?
         }
         Auswahl::AlleAusser(ausser) => {
@@ -368,13 +406,13 @@ pub async fn beenden(
                     )))
                     .bind(benutzer_id)
                     .bind(kennung)
-                    .fetch_optional(&mut *tx)
+                    .fetch_optional(&mut *conn)
                     .await?
                 }
                 None => None,
             };
             crate::ios_push::repo::loeschen_fuer_benutzer_ausser(
-                &mut tx,
+                &mut *conn,
                 benutzer_id,
                 behalten.as_deref(),
             )
@@ -383,11 +421,10 @@ pub async fn beenden(
             sqlx::query_as::<_, BeendeteSitzung>(sqlx::AssertSqlSafe(sql))
                 .bind(benutzer_id)
                 .bind(ausser)
-                .fetch_all(&mut *tx)
+                .fetch_all(&mut *conn)
                 .await?
         }
     };
-    tx.commit().await?;
     Ok(beendet)
 }
 

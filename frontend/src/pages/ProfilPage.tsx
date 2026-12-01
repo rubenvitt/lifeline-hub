@@ -13,7 +13,7 @@ import {
 } from '../components/instrument';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { startRegistration } from '@simplewebauthn/browser';
+import { useSearchParams } from 'react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import KopierbarerText from '../components/KopierbarerText';
 import OtpEingabe from '../components/OtpEingabe';
@@ -22,10 +22,12 @@ import { providerListe } from '../api/auth';
 import { ladeOrganisation } from '../api/organisation';
 import { globalKeys } from '../api/queryKeys';
 import { enrollFinish } from '../api/totp';
-import { webauthnRegistrierungAbschliessen, webauthnRegistrierungStarten } from '../api/webauthn';
+import { entferneEigenenPasskey, ladeEigenePasskeys } from '../api/passkeys';
 import type { AuthProvider, OrgRolle, SystemRolle, TotpEnrollStart } from '../api/types';
 import { kontoRollenNamen } from '../einsatz/rollenVokabular';
 import { useAuth } from '../auth/AuthContext';
+import PasskeyHinzufuegenDialog, { type PasskeySchritt } from '../auth/PasskeyHinzufuegenDialog';
+import PasskeyListe from '../auth/PasskeyListe';
 import PasswortAendernDialog from '../auth/PasswortAendernDialog';
 import SitzungsListe from '../auth/SitzungsListe';
 import {
@@ -64,7 +66,7 @@ interface TotpEnrollment {
 
 export default function ProfilPage() {
   const { benutzer, aktualisiere } = useAuth();
-  // Kein vierter Alert-Zustand neben `fehler`/`erfolg`/`totpFehler`: das Kopieren ist eine
+  // Kein weiterer Alert-Zustand neben `totpFehler`: das Kopieren ist eine
   // flüchtige Aktion ohne Folgezustand. `<AntApp>` steht in main.tsx und test/utils.tsx.
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
@@ -76,9 +78,33 @@ export default function ProfilPage() {
     queryKey: globalKeys.organisation(),
     queryFn: ladeOrganisation,
   });
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [erfolg, setErfolg] = useState(false);
-  const [laedt, setLaedt] = useState(false);
+  // Rückkehr vom SSO-Weg der Bestätigung (LLH-2174): `?passkey=neu` mit `bestaetigt=1` öffnet den
+  // Dialog bei Schritt 2, mit `bestaetigung=fehlgeschlagen` bei Schritt 1 samt Fehler. Der Anlass
+  // wird einmal gelesen; die Adresse wird gleich bereinigt, damit ein Neuladen nichts wiederholt.
+  const [suchParameter, setSuchParameter] = useSearchParams();
+  const [passkeyStart] = useState<{ schritt: PasskeySchritt; fehler?: string } | null>(() => {
+    if (suchParameter.get('passkey') !== 'neu') return null;
+    if (suchParameter.get('bestaetigt') === '1') return { schritt: 'anlegen' };
+    if (suchParameter.get('bestaetigung') === 'fehlgeschlagen') {
+      return {
+        schritt: 'bestaetigen',
+        fehler: 'Die Bestätigung über die Organisation ist fehlgeschlagen.',
+      };
+    }
+    return null;
+  });
+  const [passkeyDialogOffen, setPasskeyDialogOffen] = useState(passkeyStart !== null);
+  useEffect(() => {
+    if (!suchParameter.has('passkey')) return;
+    setSuchParameter(
+      (alt) => {
+        const neu = new URLSearchParams(alt);
+        for (const name of ['passkey', 'bestaetigt', 'bestaetigung']) neu.delete(name);
+        return neu;
+      },
+      { replace: true },
+    );
+  }, [suchParameter, setSuchParameter]);
 
   // TOTP-Enroll.
   const [totpForm] = Form.useForm<TotpCodeWerte>();
@@ -105,6 +131,8 @@ export default function ProfilPage() {
   }, []);
 
   const webauthnAktiv = provider.some((p) => p.typ === 'webauthn' && p.aktiviert);
+  // Der SSO-Weg der Bestätigung nennt den Anmeldedienst wie die Anmeldeseite (LLH-2174).
+  const ssoAnbieter = provider.find((p) => p.typ === 'oidc' && p.aktiviert)?.anzeigename;
   // Ohne Passwort-Anmeldung kein Passwortwechsel (LFH-471); der Server lehnt ihn dann ohnehin mit
   // 403 ab. Anders als die LoginPage kein Rückfall auf „aktiv" bei leerer Liste: dort sperrte er
   // sonst jeden aus, hier bliebe nur ein Knopf, der nicht wirken kann.
@@ -122,26 +150,18 @@ export default function ProfilPage() {
   // Einrichtung steht dort ein Satz, wo es geht.
   const passkeyGesperrt = passkeyMoeglich && huelleSperrtPasskey();
   const passkeySichtbar = passkeyMoeglich && !passkeyGesperrt;
+  // Die Liste steht auch dort, wo kein Passkey angelegt werden kann (Hülle ohne Passkey, Provider
+  // aus), solange es welche gibt: Entfernen muss möglich bleiben (LLH-2174). Dieselbe Abfrage wie
+  // in der Liste (ein Abruf).
+  const passkeysAbfrage = useQuery({
+    queryKey: globalKeys.passkeysEigene(),
+    queryFn: ladeEigenePasskeys,
+  });
+  const hatPasskeys = (passkeysAbfrage.data?.length ?? 0) > 0;
   // Dieselbe Frage für die Zwischenablage: `navigator.clipboard` ist ein Secure-Context-Feature und
   // dort sonst gar nicht vorhanden. Die Fähigkeit wird gefragt, nicht geraten; ein Knopf, der
   // nichts tut, ist schlimmer als keiner.
   const kopierenMoeglich = typeof navigator.clipboard?.writeText === 'function';
-
-  async function passkeyRegistrieren() {
-    setFehler(null);
-    setErfolg(false);
-    setLaedt(true);
-    try {
-      const ccr = await webauthnRegistrierungStarten();
-      const cred = await startRegistration({ optionsJSON: ccr.publicKey });
-      await webauthnRegistrierungAbschliessen(cred);
-      setErfolg(true);
-    } catch (e) {
-      setFehler(fehlerText(e, 'Passkey-Registrierung fehlgeschlagen'));
-    } finally {
-      setLaedt(false);
-    }
-  }
 
   // Ein TOTP-Enrollment startet erst nach dem aktuellen Passwort (`TotpPasswortDialog`, LFH-1013).
   // Ein erneuter Start überschreibt serverseitig nur ein noch nicht bestätigtes Secret; bei aktivem
@@ -248,45 +268,42 @@ export default function ProfilPage() {
               </section>
             )}
 
-            {passkeyGesperrt && (
+            {(passkeyMoeglich || hatPasskeys) && (
               <section style={{ maxWidth: 480 }}>
                 <Augenbraue als="h3" style={{ marginBottom: token.marginXS }}>
                   Passkey
                 </Augenbraue>
                 {/* Den Weg in die Lifeline-App nur nennen, wenn die Hülle „Im Browser anmelden“
                     anbietet (LFH-818); sonst nichts versprechen (LFH-817). */}
-                <Typography.Paragraph type="secondary">
-                  {huelleAnmeldungImBrowser()
-                    ? 'Nur im Browser einrichtbar; Anmeldung über „Im Browser anmelden“.'
-                    : 'Nur im Browser verfügbar.'}
-                </Typography.Paragraph>
-              </section>
-            )}
-
-            {passkeySichtbar && (
-              <section style={{ maxWidth: 480 }}>
-                <Augenbraue als="h3" style={{ marginBottom: token.marginXS }}>
-                  Passkey
-                </Augenbraue>
-                {fehler && (
-                  <Alert
-                    type="error"
-                    title={fehler}
-                    showIcon
-                    style={{ marginBottom: token.margin }}
-                  />
+                {passkeyGesperrt && (
+                  <Typography.Paragraph type="secondary">
+                    {huelleAnmeldungImBrowser()
+                      ? 'Nur im Browser einrichtbar; Anmeldung über „Im Browser anmelden“.'
+                      : 'Nur im Browser verfügbar.'}
+                  </Typography.Paragraph>
                 )}
-                {erfolg && (
-                  <Alert
-                    type="success"
-                    title="Passkey registriert"
-                    showIcon
-                    style={{ marginBottom: token.margin }}
-                  />
+                {(passkeySichtbar || hatPasskeys) && (
+                  <div style={{ marginBottom: token.margin }}>
+                    <PasskeyListe
+                      titel="Passkeys"
+                      queryKey={globalKeys.passkeysEigene()}
+                      laden={ladeEigenePasskeys}
+                      entferne={entferneEigenenPasskey}
+                    />
+                  </div>
                 )}
-                <Button onClick={passkeyRegistrieren} loading={laedt}>
-                  Passkey registrieren
-                </Button>
+                {passkeySichtbar && (
+                  <>
+                    <Button onClick={() => setPasskeyDialogOffen(true)}>Passkey hinzufügen</Button>
+                    <PasskeyHinzufuegenDialog
+                      offen={passkeyDialogOffen}
+                      onSchliessen={() => setPasskeyDialogOffen(false)}
+                      startSchritt={passkeyStart?.schritt}
+                      startFehler={passkeyStart?.fehler}
+                      ssoAnbieter={ssoAnbieter}
+                    />
+                  </>
+                )}
               </section>
             )}
 

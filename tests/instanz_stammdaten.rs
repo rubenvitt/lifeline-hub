@@ -662,6 +662,41 @@ async fn admin_mit_passkey_meldet_sich_am_verteilenden_hub_nicht_per_passwort_an
 }
 
 #[tokio::test]
+async fn admin_unter_pflicht_bestaetigt_nicht_per_passwort() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    // Der Admin hat eine laufende Sitzung (`hub.admin`) und legt dann einen Passkey an: ab jetzt
+    // liegt sein Passwort-Hash auf einem ELW und taugt hier nicht mehr als Nachweis.
+    exec(
+        &hub.pool,
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) VALUES (1, x'0102', x'0304')",
+    )
+    .await;
+    exec(&hub.pool, "UPDATE session SET bestaetigt_at = NULL").await;
+    let body = json!({"password": "startpw12", "code": null});
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/auth/confirm",
+        &hub.admin,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["error"], "Admins melden sich hier per Passkey an.");
+    let (s, v) = common::anfrage(&hub.app, "GET", "/api/auth/confirm", &hub.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["confirmed_until"], Value::Null, "nichts bestätigt");
+    assert!(
+        !v["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m == "password"),
+        "{v}"
+    );
+}
+
+#[tokio::test]
 async fn elw_verloren_macht_die_verteilten_geheimnisse_wertlos() {
     let (hub, elw) = gekoppelt_mit_platte(true).await;
     let max = konto_bereit(&hub, "maxmuster").await;
@@ -732,6 +767,65 @@ async fn elw_verloren_macht_die_verteilten_geheimnisse_wertlos() {
     let (s, v) = login(&hub, "maxmuster", v["einmalpasswort"].as_str().unwrap()).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["passwort_wechsel_erforderlich"], true);
+}
+
+#[tokio::test]
+async fn elw_verloren_entfernt_passkeys_ausser_dem_des_handelnden_admins() {
+    let (hub, elw) = gekoppelt_mit_platte(true).await;
+    let max = konto_bereit(&hub, "maxmuster").await;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+             VALUES (1, x'0102', x'0304'), ({max}, x'0506', x'0708')"
+        ),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM instanz_geheimnis_lieferung WHERE benutzer_id = 1"
+        )
+        .await,
+        1,
+        "auch das Konto des Admins ist betroffen"
+    );
+    let (_, v) = common::anfrage(&hub.app, "GET", "/api/admin/instance", &hub.admin, None).await;
+    let k = v["kopplungen"][0]["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        &format!("/api/admin/instance/pairings/{k}/lost"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            &format!("SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = {max}")
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = 1"
+        )
+        .await,
+        1,
+        "der Passkey des handelnden Admins bleibt"
+    );
+    let detail = eine::<String>(
+        &hub.pool,
+        "SELECT detail FROM admin_audit WHERE aktion = 'instanz_elw_verloren' \
+         ORDER BY id DESC LIMIT 1",
+    )
+    .await;
+    assert!(detail.contains(r#""passkeys_entfernt":1"#), "{detail}");
 }
 
 #[tokio::test]
@@ -2231,6 +2325,193 @@ async fn vom_hub_entfernte_einstellungen_leeren_die_frist_am_elw_mit_spur() {
         "{:?}",
         nachbereitung[1].3
     );
+}
+
+/// Passkeys eines Kontos, hier am Hub.
+async fn passkeys_von(hub: &Instanz, id: i64) -> i64 {
+    eine::<i64>(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = {id}"),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn letzter_passkey_unter_pflicht_bleibt() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    let anna = admin_mit_passkey(&hub, "annaadmin").await;
+    let passkey: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM webauthn_credential WHERE benutzer_id = {anna}"),
+    )
+    .await;
+    let (s, _) = login(&hub, "annaadmin", "annaadmin-pw-123").await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Pflicht gilt");
+    // Anna ist Admin, ihre Sitzung entsteht über den Datenbankeintrag der Hilfe nicht; das
+    // Profil prüft sie deshalb mit einer eigenen Sitzung.
+    let cookie = {
+        let token = "annas-sitzung-token";
+        let hash = lifeline_hub::auth::session::hash_token(token);
+        exec(
+            &hub.pool,
+            &format!(
+                "INSERT INTO session (token_hash, benutzer_id, kennung, expires_at) \
+                 VALUES ('{hash}', {anna}, 'k1', datetime('now', '+1 day'))"
+            ),
+        )
+        .await;
+        format!("lifeline_sid={token}")
+    };
+    let grund = "letzter_passkey_unter_pflicht";
+    // Profil, einzeln.
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{passkey}"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["grund"], grund);
+    assert!(v["error"]
+        .as_str()
+        .unwrap()
+        .contains("Zuerst einen neuen Passkey anlegen"));
+    // Admin, einzeln und alle.
+    for (uri, nach) in [
+        (format!("/api/users/{anna}/passkeys/{passkey}"), "einzeln"),
+        (
+            format!("/api/users/{anna}/passkeys?end_sessions=true"),
+            "alle",
+        ),
+    ] {
+        let (s, v) = common::anfrage(&hub.app, "DELETE", &uri, &hub.admin, None).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{nach}: {v}");
+        assert_eq!(v["grund"], grund);
+        assert!(v["error"]
+            .as_str()
+            .unwrap()
+            .contains("ein Einmalpasswort vergeben"));
+    }
+    assert_eq!(passkeys_von(&hub, anna).await, 1, "Zeile bleibt");
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            &format!("SELECT COUNT(*) FROM session WHERE benutzer_id = {anna}")
+        )
+        .await,
+        1,
+        "Sitzungen bleiben"
+    );
+    assert_eq!(
+        eine::<i64>(
+            &hub.pool,
+            "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'passkeys_entfernt'"
+        )
+        .await,
+        0,
+        "keine Spur"
+    );
+}
+
+#[tokio::test]
+async fn ohne_nutzbares_passwort_geht_auch_der_letzte_passkey_unter_pflicht() {
+    // Die Pflicht schützt davor, dass sich mit dem gelieferten Hash der Passwort-Login öffnet.
+    // Ein Konto ohne nutzbares lokales Passwort (SSO oder nach „ELW verloren“) hat keinen solchen
+    // Hash; der Admin entfernt den letzten Passkey, das Profil ebenso.
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    for (name, hash) in [
+        ("annaadmin", lifeline_hub::auth::PASSWORT_HASH_SSO_ONLY),
+        ("bertaadmin", lifeline_hub::auth::PASSWORT_HASH_KEIN_LOKALES),
+    ] {
+        let id = admin_mit_passkey(&hub, name).await;
+        exec(
+            &hub.pool,
+            &format!("UPDATE benutzer SET passwort_hash = '{hash}' WHERE id = {id}"),
+        )
+        .await;
+        let (s, v) = common::anfrage(
+            &hub.app,
+            "DELETE",
+            &format!("/api/users/{id}/passkeys"),
+            &hub.admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{name}: {v}");
+        assert_eq!(v["passkeys_removed"], 1, "{name}: {v}");
+        assert_eq!(passkeys_von(&hub, id).await, 0, "{name}");
+    }
+    // Profilweg: Carla ohne lokales Passwort entfernt ihren letzten Passkey selbst.
+    let carla = admin_mit_passkey(&hub, "carlaadmin").await;
+    let passkey: i64 = eine(
+        &hub.pool,
+        &format!("SELECT id FROM webauthn_credential WHERE benutzer_id = {carla}"),
+    )
+    .await;
+    let token = "carlas-sitzung-token";
+    let hash = lifeline_hub::auth::session::hash_token(token);
+    exec(
+        &hub.pool,
+        &format!(
+            "UPDATE benutzer SET passwort_hash = '{}' WHERE id = {carla};
+             INSERT INTO session (token_hash, benutzer_id, kennung, expires_at) \
+             VALUES ('{hash}', {carla}, 'k-carla', datetime('now', '+1 day'))",
+            lifeline_hub::auth::PASSWORT_HASH_SSO_ONLY
+        ),
+    )
+    .await;
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{passkey}"),
+        &format!("lifeline_sid={token}"),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(passkeys_von(&hub, carla).await, 0);
+}
+
+#[tokio::test]
+async fn unter_pflicht_geht_der_erste_von_zweien() {
+    let (hub, _elw) = gekoppelt_mit_platte(true).await;
+    let anna = admin_mit_passkey(&hub, "annaadmin").await;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+             VALUES ({anna}, x'0c01', x'0d')"
+        ),
+    )
+    .await;
+    let erster: i64 = eine(
+        &hub.pool,
+        &format!("SELECT MIN(id) FROM webauthn_credential WHERE benutzer_id = {anna}"),
+    )
+    .await;
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/users/{anna}/passkeys/{erster}"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(passkeys_von(&hub, anna).await, 1);
+    // Alle würden den letzten nehmen: 422, der eine bleibt.
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "DELETE",
+        &format!("/api/users/{anna}/passkeys"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(passkeys_von(&hub, anna).await, 1);
 }
 
 // ── Geocoder je Instanz (LLH-2183, AUSG-02) ──────────────────────────────────────────────────

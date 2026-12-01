@@ -1303,7 +1303,10 @@ pub struct ElwVerlorenAntwort {
 /// POST /api/admin/instance/pairings/{id}/lost — „ELW verloren“ an der erreichten Seite
 /// (LLH-1493, design.md D8): widerruft die Org-Zuordnung des Admins, macht Passwort und zweiten
 /// Faktor jedes Kontos ungültig, dessen Geheimnisse dorthin gingen, und beendet dessen Sitzungen.
-/// Wieder hinein geht es per Passkey oder Einmalpasswort. 422 an der meldenden Seite.
+/// 422 an der meldenden Seite. Die Passkeys dieser Konten werden mit entfernt, nur die des
+/// handelnden Admins bleiben (LLH-2174); ihre Zahl steht als `passkeys_entfernt` im Audit.
+/// Wieder hinein geht es deshalb nur per Einmalpasswort; der handelnde Admin behält seinen
+/// Passkey.
 pub async fn elw_verloren(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
@@ -1334,7 +1337,7 @@ pub async fn elw_verloren(
     }
     let jetzt = crate::zeit::jetzt();
     let zuordnung_id = vorher.org.id;
-    let (konten, beendet, freigegeben) = crate::write_retry!(&state.pool, |conn| {
+    let (konten, beendet, freigegeben, passkeys) = crate::write_retry!(&state.pool, |conn| {
         let freigegeben = repo::org_widerrufen(conn, zuordnung_id, Some(admin.id), &jetzt, false)
             .await?
             .unwrap_or_default();
@@ -1354,6 +1357,7 @@ pub async fn elw_verloren(
         .fetch_all(&mut *conn)
         .await?;
         let mut beendet = Vec::new();
+        let mut passkeys = 0_i64;
         for id in &konten {
             sqlx::query(
                 "UPDATE benutzer SET passwort_hash = ?, totp_secret = NULL, totp_aktiviert = 0, \
@@ -1366,6 +1370,9 @@ pub async fn elw_verloren(
             .await?;
             crate::auth::totp::storage::loesche_recovery_codes(&mut *conn, *id).await?;
             beendet.extend(crate::auth::session::alle_loeschen(conn, *id).await?);
+            if *id != admin.id {
+                passkeys += crate::auth::webauthn::storage::entferne_alle(conn, *id).await?;
+            }
         }
         // Was dorthin ging, ist jetzt wertlos: die Spur fällt, damit die Aktion nicht erneut
         // greift und die Passkey-Pflicht nicht mehr an diesen Lieferungen hängt.
@@ -1377,7 +1384,7 @@ pub async fn elw_verloren(
         .bind(admin.org_id)
         .execute(&mut *conn)
         .await?;
-        Ok((konten.len() as i64, beendet, freigegeben))
+        Ok((konten.len() as i64, beendet, freigegeben, passkeys))
     })?;
     state.live.melde_sitzung_ende(beendet);
     for einsatz_id in freigegeben {
@@ -1385,6 +1392,7 @@ pub async fn elw_verloren(
     }
     let mut angaben = melden::build_angaben_gegenstelle(&kopplung, &vorher.org.fremde_org_name);
     angaben.anzahl = Some(konten);
+    angaben.passkeys_entfernt = (passkeys > 0).then_some(passkeys);
     admin_audit::schreibe(
         &state.pool,
         AdminEintrag {

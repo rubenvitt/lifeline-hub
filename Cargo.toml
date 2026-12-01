@@ -298,6 +298,10 @@ name = "auth"
 path = "tests/auth.rs"
 
 [[test]]
+name = "passkey_bestaetigung"
+path = "tests/passkey_bestaetigung.rs"
+
+[[test]]
 name = "dev_absent"
 path = "tests/dev_absent.rs"
 

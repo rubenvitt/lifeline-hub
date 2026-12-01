@@ -67,11 +67,13 @@ function Harness(props: {
   onErfasst?: (werte: Werte) => void | Promise<void>;
   zusammenfassung?: ReactNode;
   fussKlebt?: 'dialog' | 'seite';
+  ohneErfassenKnopf?: boolean;
 }) {
   const [form] = Form.useForm<Werte>();
   return (
     <ErfassungsFormular<Werte>
       form={form}
+      ohneErfassenKnopf={props.ohneErfassenKnopf}
       fussKlebt={props.fussKlebt}
       onErfassen={props.onErfassen}
       onFertig={props.onFertig ?? (() => {})}
@@ -346,6 +348,24 @@ describe('ErfassungsFormular — Wertübernahme', () => {
   it('zeigt „Werte behalten" nur, wenn es Übernahmefelder gibt', () => {
     renderMitProviders(<Harness onErfassen={vi.fn().mockResolvedValue(undefined)} serie />);
     expect(screen.queryByRole('checkbox', { name: 'Werte behalten' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ErfassungsFormular — ohne Primärknopf (LLH-2174)', () => {
+  it('zeigt keinen Primärknopf, und Strg/⌘ + S sendet nicht', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    renderMitProviders(<Harness onErfassen={onErfassen} onAbbrechen={vi.fn()} ohneErfassenKnopf />);
+
+    expect(screen.queryByRole('button', { name: 'Erfassen' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    const ort = screen.getByLabelText('Ort');
+    await waitFor(() => expect(document.activeElement).toBe(ort));
+    fireEvent(
+      ort,
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onErfassen).not.toHaveBeenCalled();
   });
 });
 

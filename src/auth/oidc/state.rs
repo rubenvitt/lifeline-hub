@@ -15,6 +15,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use crate::auth::ablauf_speicher::{BegrenzterAblaufSpeicher, Voll};
+use crate::auth::oidc::bestaetigung::SsoBestaetigung;
 
 /// Lebensdauer eines State-Eintrags. Abgelaufene Einträge liefert `entnehme` nicht mehr, auch
 /// wenn sie noch im Speicher stehen.
@@ -43,6 +44,11 @@ pub struct StateEintrag {
     pub nonce: String,
     pub pkce_verifier: String,
     pub ziel_pfad: String,
+    /// Gesetzt, wenn der Flow eine bestehende Sitzung bestätigt statt anzumelden (LLH-2174).
+    pub bestaetigung: Option<SsoBestaetigung>,
+    /// Start des Flows; eine `auth_time` davor ist keine neue Anmeldung
+    /// (`oidc::bestaetigung::auth_time_frisch`, LLH-2174).
+    pub gestartet_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// Speichert `eintrag` unter `state_key` mit Ablauf `TTL`; ein vorhandener Eintrag wird
@@ -85,6 +91,8 @@ mod tests {
             nonce: "test-nonce".to_string(),
             pkce_verifier: "test-pkce-verifier".to_string(),
             ziel_pfad: ziel.to_string(),
+            bestaetigung: None,
+            gestartet_at: chrono::Utc::now(),
         }
     }
 

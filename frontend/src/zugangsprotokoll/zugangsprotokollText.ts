@@ -23,6 +23,9 @@ export const EREIGNIS_TEXT: Record<AnmeldeEreignis, string> = {
   sitzung_beendet: 'Sitzung beendet',
   zweitfaktor_aktiviert: 'Zweitfaktor aktiviert',
   zweitfaktor_einrichtung_abgewiesen: 'Zweitfaktor-Einrichtung abgewiesen',
+  passkey_registriert: 'Passkey registriert',
+  passkey_entfernt: 'Passkey entfernt',
+  bestaetigung_abgewiesen: 'Bestätigung abgewiesen',
 };
 
 export const AKTION_TEXT: Record<AdminAktion, string> = {
@@ -98,6 +101,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
   sicherung_heruntergeladen: 'Sicherung heruntergeladen',
   einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
+  passkeys_entfernt: 'Passkeys entfernt',
 };
 
 /**
@@ -183,7 +187,7 @@ export function fristText(a: ZugangsAngaben): string | undefined {
  * Angaben der Instanzkopplung und der Unterschriftsschlüssel (LLH-1490): Gegenstelle mit Org,
  * Fingerabdruck, Adresse, bei `unterschrift_abgelehnt` der Grund, bei `instanz_elw_verloren` die
  * Zahl der Konten, beim Archiv-Abruf der Block und beim Einmalpasswort für einen Admin unter Passkey-Pflicht die entfernten
- * Passkeys. `undefined`, wenn keine dieser Angaben steht.
+ * Passkeys, dazu die dabei beendeten Anmeldungen. `undefined`, wenn keine dieser Angaben steht.
  */
 export function instanzText(a: ZugangsAngaben): string | undefined {
   const teile = [
@@ -209,6 +213,10 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
     // Einmalpasswort unter Passkey-Pflicht oder Notfallbefehl (LLH-1493).
     a.passkeys_entfernt != null
       ? `${a.passkeys_entfernt} ${a.passkeys_entfernt === 1 ? 'Passkey' : 'Passkeys'} entfernt`
+      : null,
+    // Passkeys eines Kontos entfernt (LLH-2174): die mit beendeten Anmeldungen, falls es welche gab.
+    a.sitzungen_beendet
+      ? `${a.sitzungen_beendet} ${a.sitzungen_beendet === 1 ? 'Anmeldung' : 'Anmeldungen'} beendet`
       : null,
   ].filter((t): t is string => t != null);
   return teile.length > 0 ? teile.join(' · ') : undefined;

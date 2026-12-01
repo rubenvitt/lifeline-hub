@@ -396,6 +396,94 @@ async fn oidc_callback_ohne_konfigurierten_provider_ist_404() {
 }
 
 #[tokio::test]
+async fn oidc_confirm_ohne_sitzung_ist_401() {
+    lifeline_hub::auth::provider::registry::set_oidc_konfiguriert(true);
+    let app = setup().await;
+    let (status, _) = anfrage(
+        &app,
+        "GET",
+        "/api/auth/oidc/confirm?von=/einstellungen",
+        "",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn oidc_confirm_ohne_provider_ist_404() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    oidc_deaktiviert_override(&pool).await;
+    let (status, json) = anfrage(&app, "GET", "/api/auth/oidc/confirm", &cookie, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(json["error"], "Nicht gefunden");
+}
+
+#[tokio::test]
+async fn oidc_callback_einer_bestaetigung_mit_idp_fehler_leitet_mit_fehlschlag_zurueck() {
+    // Eine Bestätigung, die der IdP abbricht, führt zurück in die App (mit Hinweis), ohne neue
+    // Sitzung, ohne Anmelde-Audit und ohne die bestehende Sitzung zu bestätigen.
+    lifeline_hub::auth::provider::registry::set_oidc_konfiguriert(true);
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    let (benutzer_id, kennung): (i64, String) =
+        sqlx::query_as("SELECT benutzer_id, kennung FROM session ORDER BY rowid DESC LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let sitzungen_vorher: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let state_key = "state-bestaetigung-idp-fehler".to_string();
+    lifeline_hub::auth::oidc::state::speichere(
+        state_key.clone(),
+        lifeline_hub::auth::oidc::state::StateEintrag {
+            nonce: "n".to_string(),
+            pkce_verifier: "v".to_string(),
+            ziel_pfad: "/einstellungen?tab=konto".to_string(),
+            bestaetigung: Some(lifeline_hub::auth::oidc::bestaetigung::SsoBestaetigung {
+                benutzer_id,
+                kennung: kennung.clone(),
+            }),
+            gestartet_at: chrono::Utc::now(),
+        },
+    )
+    .unwrap();
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/auth/oidc/callback?error=access_denied&state={state_key}"
+                ))
+                .header(header::COOKIE, format!("{cookie}; oidc_state={state_key}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        resp.headers().get(header::LOCATION).unwrap(),
+        "/einstellungen?tab=konto&bestaetigung=fehlgeschlagen"
+    );
+    let sitzungen_nachher: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sitzungen_nachher, sitzungen_vorher);
+    let audit: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auth_audit WHERE provider = 'oidc'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(audit, 0, "kein Anmelde-Audit für eine Bestätigung");
+}
+
+#[tokio::test]
 async fn oidc_callback_mit_unbekanntem_state_redirect_auf_login_fehler() {
     // Aktiviert "oidc" GLOBAL für diesen Testprozess (`OnceLock`, weitere Aufrufe sind No-ops).
     lifeline_hub::auth::provider::registry::set_oidc_konfiguriert(true);
@@ -884,6 +972,8 @@ async fn oidc_callback_mit_falschem_state_cookie_redirect_ohne_session() {
             nonce: "n".to_string(),
             pkce_verifier: "v".to_string(),
             ziel_pfad: "/einsaetze".to_string(),
+            bestaetigung: None,
+            gestartet_at: chrono::Utc::now(),
         },
     )
     .unwrap();
@@ -1958,6 +2048,42 @@ async fn eigener_login_raeumt_die_eigenen_fehlversuche() {
         let s = login_von(&app, quelle, "admin", "vertippt").await;
         assert_eq!(s, StatusCode::UNAUTHORIZED, "Versuch {i} nach dem Erfolg");
     }
+}
+
+#[tokio::test]
+async fn webauthn_auth_start_scheitert_nach_dem_entfernen_des_letzten_passkeys() {
+    // LLH-2174: Ein entfernter Passkey meldet nicht mehr an; ohne Passkey antwortet der Start wie
+    // bei einem unbekannten Konto.
+    webauthn_aktivieren();
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+         VALUES (1, x'0102', x'00') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (status, _) = anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/auth/passkeys/{id}"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, json) = anfrage(
+        &app,
+        "POST",
+        "/api/auth/webauthn/auth/start",
+        "",
+        Some(r#"{"benutzername":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(json["error"], "Nicht angemeldet");
 }
 
 /// AUTH-09: der erste Login des Start-Admins führt durch `POST /api/auth/password/set`, erst

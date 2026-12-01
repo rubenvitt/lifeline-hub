@@ -2,6 +2,7 @@ pub mod ablauf_speicher;
 pub mod admin_audit;
 pub mod audit;
 pub mod benutzername;
+pub mod bestaetigung;
 pub mod bootstrap;
 pub mod geraet_bezeichnung;
 pub mod huelle;
@@ -188,8 +189,9 @@ impl Benutzer {
     /// sqlx-09-sqlsafestr-query-as) und trägt bewusst KEINE `totp_*`-Spalten — ein neues Feld
     /// hier hätte alle diese SELECTs anfassen müssen (LFH-43 Task 6). Aufrufer, die den
     /// MFA-Status bereits kennen (z. B. `login`s Branch-Bool, `totp_finish`s Erfolgsfall) oder
-    /// ihn gezielt nachladen (`me`), reichen ihn hier durch.
-    pub fn anzeige(&self, totp_aktiviert: bool) -> BenutzerAnzeige {
+    /// ihn gezielt nachladen (`me`), reichen ihn hier durch. Ebenso `passkey_anzahl`
+    /// (`webauthn::storage::anzahl`), aus demselben Grund und mit Wert 0 für „keiner“.
+    pub fn anzeige(&self, totp_aktiviert: bool, passkey_anzahl: i64) -> BenutzerAnzeige {
         BenutzerAnzeige {
             id: self.id,
             org_id: self.org_id,
@@ -201,6 +203,7 @@ impl Benutzer {
             erstellt_at: self.erstellt_at.clone(),
             totp_aktiviert,
             passwort_gesetzt: self.passwort_hash != PASSWORT_HASH_SSO_ONLY,
+            passkey_anzahl,
         }
     }
 }
@@ -231,6 +234,9 @@ pub struct BenutzerAnzeige {
     /// Das Profil bietet den Passwortwechsel nur dann an. Hash und Sentinel verlassen den Server
     /// nie.
     pub passwort_gesetzt: bool,
+    /// Zahl der Passkeys des Kontos (LLH-2174): die Verwaltung zeigt sie je Konto, das Profil
+    /// kennt damit gleich den Zustand seiner Passkey-Liste.
+    pub passkey_anzahl: i64,
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::Redirect;
 use axum::Json;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use openidconnect::core::CoreAuthenticationFlow;
+use openidconnect::core::{CoreAuthPrompt, CoreAuthenticationFlow};
 use openidconnect::{CsrfToken, Nonce, PkceCodeChallenge, Scope, TokenResponse};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -384,9 +384,12 @@ pub async fn login(
         },
     )
     .await;
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
     Ok((
         jar,
-        Json(LoginAntwort::Angemeldet(benutzer.anzeige(totp_aktiviert))),
+        Json(LoginAntwort::Angemeldet(
+            benutzer.anzeige(totp_aktiviert, passkey_anzahl),
+        )),
     ))
 }
 
@@ -514,8 +517,9 @@ pub async fn me(
             ))
         }
     };
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
     Ok(Json(MeAntwort {
-        benutzer: benutzer.anzeige(totp_aktiviert),
+        benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
         sitzung: sitzung.map(|SitzungKennung(k)| k),
     }))
@@ -558,7 +562,7 @@ pub(crate) async fn passwort_provider_aktiv(pool: &SqlitePool) -> Result<(), App
 
 /// Ausgang von [`pruefe_eigenes_passwort`]. `Falsch` trennt der Aufrufer ab, weil Meldung, Spur und
 /// Audit je Endpunkt verschieden sind.
-enum PasswortPruefung {
+pub(crate) enum PasswortPruefung {
     Falsch,
     Fehler(AppError),
 }
@@ -569,7 +573,7 @@ enum PasswortPruefung {
 /// bekommt 429 vor der Prüfung, ein Fehlversuch zählt in dieselbe Sperre je Quelle, ein Erfolg
 /// räumt sie. Sonst wäre jeder dieser Endpunkte ein ungebremster Rateweg für jeden, der ein
 /// Cookie hat. Ein SSO-only-Konto (Sentinel-Hash) ist hier `Falsch`.
-async fn pruefe_eigenes_passwort(
+pub(crate) async fn pruefe_eigenes_passwort(
     pool: &SqlitePool,
     benutzer: &Benutzer,
     peer_ip: Option<std::net::IpAddr>,
@@ -839,7 +843,8 @@ pub async fn passwort_festlegen(
             .await?;
     let mut benutzer = benutzer;
     benutzer.passwort_hash = hash;
-    Ok((jar, Json(benutzer.anzeige(totp_aktiviert))))
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    Ok((jar, Json(benutzer.anzeige(totp_aktiviert, passkey_anzahl))))
 }
 
 /// Öffentliche Projektion der Provider-Liste: nur aktivierte (LFH-277). Dieselbe DTO wie der
@@ -943,7 +948,7 @@ fn ziel_pfad_aus_query(von: Option<String>) -> String {
 const ZIEL_PFAD_MAX: usize = 512;
 
 /// Der Zeremonie-Speicher ist voll (LFH-919): kein neuer Anmeldeablauf, bis Einträge ablaufen.
-fn anmeldungen_voll(_: crate::auth::ablauf_speicher::Voll) -> AppError {
+pub(crate) fn anmeldungen_voll(_: crate::auth::ablauf_speicher::Voll) -> AppError {
     tracing::warn!("Anmeldeablauf abgewiesen: Zeremonie-Speicher voll");
     AppError::ServiceUnavailable(
         "Gerade laufen zu viele Anmeldungen. Bitte kurz warten.".to_string(),
@@ -1023,16 +1028,29 @@ pub async fn oidc_start(
         return Ok((jar, oidc_fehler_redirect()));
     }
 
-    let client = match crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await {
-        Ok(client) => client,
-        // Noch kein `state` gespeichert, also kein Binding-Cookie.
-        Err(_) => return Ok((jar, oidc_fehler_redirect())),
+    let ziel_pfad = ziel_pfad_aus_query(query.von);
+    Ok(oidc_autorisieren(jar, secure, ziel_pfad, None, oidc_fehler_redirect()).await)
+}
+
+/// Gemeinsamer Bau des Authorization-Redirects für [`oidc_start`] und [`oidc_confirm`]: Client,
+/// PKCE, State-Eintrag und Binding-Cookie. Mit `bestaetigung` fordert er den IdP zur erneuten
+/// Anmeldung auf (`prompt=login`, `max_age=0`). Jeder Fehler (IdP, voller State-Speicher) endet
+/// in `bei_fehler`, ohne Binding-Cookie.
+async fn oidc_autorisieren(
+    jar: CookieJar,
+    secure: bool,
+    ziel_pfad: String,
+    bestaetigung: Option<crate::auth::oidc::bestaetigung::SsoBestaetigung>,
+    bei_fehler: Redirect,
+) -> (CookieJar, Redirect) {
+    let Ok(client) = crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await
+    else {
+        return (jar, bei_fehler);
     };
 
-    let ziel_pfad = ziel_pfad_aus_query(query.von);
-
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let (auth_url, csrf, nonce) = client
+    let erneut = bestaetigung.is_some();
+    let mut anfrage = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
             CsrfToken::new_random,
@@ -1040,8 +1058,13 @@ pub async fn oidc_start(
         )
         .add_scope(Scope::new("openid".to_string()))
         .add_scope(Scope::new("profile".to_string()))
-        .set_pkce_challenge(pkce_challenge)
-        .url();
+        .set_pkce_challenge(pkce_challenge);
+    if erneut {
+        anfrage = anfrage
+            .add_prompt(CoreAuthPrompt::Login)
+            .set_max_age(std::time::Duration::ZERO);
+    }
+    let (auth_url, csrf, nonce) = anfrage.url();
 
     // Synchron, kein Guard über ein `.await`. Voll: noch kein Binding-Cookie.
     let gespeichert = crate::auth::oidc::state::speichere(
@@ -1050,16 +1073,73 @@ pub async fn oidc_start(
             nonce: nonce.secret().clone(),
             pkce_verifier: pkce_verifier.secret().clone(),
             ziel_pfad,
+            bestaetigung,
+            gestartet_at: chrono::Utc::now(),
         },
     )
     .map_err(anmeldungen_voll);
     if gespeichert.is_err() {
-        return Ok((jar, oidc_fehler_redirect()));
+        return (jar, bei_fehler);
     }
 
     // Binding-Cookie, s. `baue_oidc_state_cookie`.
     let jar = jar.add(baue_oidc_state_cookie(csrf.secret().clone(), secure));
-    Ok((jar, Redirect::to(auth_url.as_str())))
+    (jar, Redirect::to(auth_url.as_str()))
+}
+
+/// Hängt `parameter` (`name=wert`) an den App-Pfad, mit `?` oder `&` je nachdem, ob er schon
+/// eine Query trägt.
+fn mit_query_parameter(pfad: &str, parameter: &str) -> String {
+    let trenner = if pfad.contains('?') { '&' } else { '?' };
+    format!("{pfad}{trenner}{parameter}")
+}
+
+/// Ausgang einer Bestätigung für die Rückkehr in die App.
+fn bestaetigung_ziel(ziel_pfad: &str, erfolg: bool) -> Redirect {
+    let parameter = if erfolg {
+        "bestaetigt=1"
+    } else {
+        "bestaetigung=fehlgeschlagen"
+    };
+    Redirect::to(&mit_query_parameter(ziel_pfad, parameter))
+}
+
+/// GET /api/auth/oidc/confirm?von=<pfad> — bestätigt die aktuelle Sitzung über den IdP: Redirect
+/// zum IdP mit `prompt=login` und `max_age=0`. Ist `oidc` nicht aktiv → 404; ohne Sitzung → 401
+/// (Extractor). Ohne Sitzungskennung oder bei IdP-Störung geht es mit
+/// `bestaetigung=fehlgeschlagen` zurück zu `von`. Der Callback ([`oidc_callback`]) schließt die
+/// Bestätigung ab.
+pub async fn oidc_confirm(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
+    SichererTransport(secure): SichererTransport,
+    jar: CookieJar,
+    Query(query): Query<OidcStartQuery>,
+) -> Result<(CookieJar, Redirect), AppError> {
+    let liste = crate::auth::provider::registry::liste(&state.pool).await?;
+    let oidc_aktiv = liste
+        .iter()
+        .any(|p| p.id == crate::auth::provider::ID_OIDC && p.aktiviert);
+    if !oidc_aktiv {
+        return Err(AppError::NotFound);
+    }
+    let von = ziel_pfad_aus_query(query.von);
+    let Some(sitzung) = sitzung else {
+        return Ok((jar, bestaetigung_ziel(&von, false)));
+    };
+    let fehler = bestaetigung_ziel(&von, false);
+    Ok(oidc_autorisieren(
+        jar,
+        secure,
+        von,
+        Some(crate::auth::oidc::bestaetigung::SsoBestaetigung {
+            benutzer_id: benutzer.id,
+            kennung: sitzung.0,
+        }),
+        fehler,
+    )
+    .await)
 }
 
 /// Alle Felder optional: der IdP kann statt `code`/`state` ein `error` liefern (RFC 6749
@@ -1131,13 +1211,25 @@ pub async fn oidc_callback(
     let cookie_state = jar.get(OIDC_STATE_COOKIE).map(|c| c.value().to_string());
     let jar = jar.remove(raeume_oidc_state_cookie());
 
-    let ergebnis = oidc_anmelden(
+    let ausgang = oidc_anmelden(
         &state.pool,
         query,
         cookie_state.as_deref(),
         geraet.as_deref(),
     )
     .await;
+    // Eine Bestätigung ist keine Anmeldung: kein Login-Audit, keine neue Sitzung, das
+    // Sitzungs-Cookie bleibt unberührt (nur der Binding-Cookie ist oben schon geräumt).
+    let ergebnis = match ausgang {
+        Ok(OidcAusgang::Bestaetigung(b)) => {
+            if let Some(benutzer_id) = b.abgewiesen_fuer {
+                audit_sso_bestaetigung_abgewiesen(&state.pool, benutzer_id, peer_ip).await;
+            }
+            return Ok((jar, bestaetigung_ziel(&b.ziel_pfad, b.erfolg)));
+        }
+        Ok(OidcAusgang::Anmeldung(angemeldet)) => Ok(angemeldet),
+        Err(abgewiesen) => Err(abgewiesen),
+    };
     audit_anmeldung(
         &state.pool,
         crate::auth::provider::ID_OIDC,
@@ -1164,30 +1256,78 @@ pub async fn oidc_callback(
     }
 }
 
-/// Schritte 2–9 von [`oidc_callback`]: liefert Benutzer, Session-Token und Zielpfad. Jede
-/// Abweisung ist ein 401, den der Aufrufer in den generischen Redirect übersetzt.
+/// Ausgang des Callbacks: eine Anmeldung (Benutzer, Sitzungs-Token, Ziel-Pfad) oder das Ende einer
+/// Bestätigung (LLH-2174).
+enum OidcAusgang {
+    Anmeldung((Benutzer, String, String)),
+    Bestaetigung(BestaetigungsAusgang),
+}
+
+struct BestaetigungsAusgang {
+    ziel_pfad: String,
+    erfolg: bool,
+    /// Der Benutzer, dessen Bestätigung abgewiesen wurde und dafür einen Audit-Eintrag
+    /// bekommt; `None` bei Erfolg und bei einem gestörten IdP (kein Versuch der Person).
+    abgewiesen_fuer: Option<i64>,
+}
+
+/// `bestaetigung_abgewiesen` mit Provider `oidc` für den erwarteten Benutzer.
+async fn audit_sso_bestaetigung_abgewiesen(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    peer_ip: Option<std::net::IpAddr>,
+) {
+    let benutzername: Option<String> =
+        sqlx::query_scalar("SELECT benutzername FROM benutzer WHERE id = ?")
+            .bind(benutzer_id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+    crate::auth::audit::schreibe(
+        pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::BestaetigungAbgewiesen,
+            benutzername: benutzername.as_deref(),
+            benutzer_id: Some(benutzer_id),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: crate::auth::provider::ID_OIDC,
+        },
+    )
+    .await;
+}
+
+/// Schritte 2–9 von [`oidc_callback`]: liefert Benutzer, Session-Token und Zielpfad, oder das Ende
+/// einer Bestätigung. Jede Abweisung einer Anmeldung ist ein 401, den der Aufrufer in den
+/// generischen Redirect übersetzt.
 async fn oidc_anmelden(
     pool: &SqlitePool,
     query: OidcCallbackQuery,
     cookie_state: Option<&str>,
     geraet: Option<&str>,
-) -> Result<(Benutzer, String, String), Abgewiesen> {
+) -> Result<OidcAusgang, Abgewiesen> {
     // IdP-Error-Callback oder Query ohne `code`/`state`. Ein gespeicherter State-Eintrag wird
     // konsumiert, damit er nicht bis zum TTL-Ablauf in der Map hängt.
     let (Some(code), Some(state_key), None) = (query.code, query.state.clone(), query.error) else {
         // Antwortet der IdP auf eine laufende Anmeldung (Abbruch, verweigerte Zustimmung), ist das
         // ein gescheiterter Versuch. Ohne gespeicherten State lief keiner: ein solcher Aufruf
         // lässt sich von jeder fremden Seite aus dem Browser eines Besuchers auslösen.
-        let lief = query
+        let eintrag = query
             .state
             .as_deref()
-            .and_then(crate::auth::oidc::state::entnehme)
-            .is_some();
-        return Err(if lief {
-            Abgewiesen::anonym()
-        } else {
-            Abgewiesen::ohne_spur()
-        });
+            .and_then(crate::auth::oidc::state::entnehme);
+        if let Some(eintrag) = eintrag {
+            // Eine abgebrochene Bestätigung führt zurück in die App, ohne Login-Audit.
+            if eintrag.bestaetigung.is_some() {
+                return Ok(OidcAusgang::Bestaetigung(BestaetigungsAusgang {
+                    ziel_pfad: eintrag.ziel_pfad,
+                    erfolg: false,
+                    abgewiesen_fuer: None,
+                }));
+            }
+            return Err(Abgewiesen::anonym());
+        }
+        return Err(Abgewiesen::ohne_spur());
     };
 
     if !oidc_state_binding_ok(cookie_state, &state_key) {
@@ -1198,23 +1338,72 @@ async fn oidc_anmelden(
 
     // Synchron und VOR Token-Tausch/Discovery: ein unbekannter oder abgelaufener `state` muss vor
     // jedem Netzzugriff kurzschließen. Kein Test pinnt diese Reihenfolge.
-    //
-    // Die `let … else`-Arme bis zum Aktiv-Check verwerfen den Fehlerinhalt bewusst. Ein `?`
-    // reichte Token-/IdP-Details über `AppError::ServiceUnavailable` in die Antwort durch.
     let Some(eintrag) = crate::auth::oidc::state::entnehme(&state_key) else {
         return Err(Abgewiesen::ohne_spur());
     };
 
-    // Discovery, Token-Tausch und eine Antwort ohne `id_token` scheitern am IdP oder an der
-    // Konfiguration, nicht am Anmeldenden: kein Eintrag, sonst erschiene ein IdP-Ausfall als
-    // Welle gescheiterter Anmeldungen. Das `warn!` steht in `auth::oidc`.
+    let geprueft = oidc_idp_pruefen(code, eintrag.pkce_verifier, eintrag.nonce).await;
+
+    if let Some(bestaetigung) = eintrag.bestaetigung {
+        return oidc_bestaetigung_abschliessen(
+            pool,
+            &bestaetigung,
+            geprueft,
+            eintrag.gestartet_at,
+            eintrag.ziel_pfad,
+        )
+        .await
+        .map(OidcAusgang::Bestaetigung)
+        .map_err(Into::into);
+    }
+    let (oidc_claims, auth_time) = geprueft?;
+
+    let benutzer =
+        crate::auth::oidc::provisioning::finde_oder_provisioniere(pool, &oidc_claims).await?;
+
+    // Punkt 8 oben.
+    if !benutzer.aktiv {
+        return Err(Abgewiesen::fuer(benutzer));
+    }
+
+    // Bestätigt ist die neue Sitzung nur, wenn sich die Person nach dem Start beim IdP angemeldet
+    // hat; eine stille Wiederanmeldung (ohne oder mit alter `auth_time`) bestätigt nichts.
+    let frisch = crate::auth::oidc::bestaetigung::auth_time_frisch(
+        auth_time,
+        eintrag.gestartet_at,
+        chrono::Utc::now(),
+    );
+    let token = session::anlegen_mit(pool, benutzer.id, geraet, Anmeldeweg::Oidc, frisch).await?;
+    Ok(OidcAusgang::Anmeldung((benutzer, token, eintrag.ziel_pfad)))
+}
+
+/// Discovery, Token-Tausch und `id_token`-Validierung (Punkte 5 und 6 von [`oidc_callback`]);
+/// liefert die Claims und die `auth_time` des IdP.
+///
+/// Die `let … else`-Arme verwerfen den Fehlerinhalt bewusst. Ein `?` reichte Token-/IdP-Details
+/// über `AppError::ServiceUnavailable` in die Antwort durch. Discovery, Token-Tausch und eine
+/// Antwort ohne `id_token` scheitern am IdP oder an der Konfiguration, nicht am Anmeldenden: kein
+/// Eintrag, sonst erschiene ein IdP-Ausfall als Welle gescheiterter Anmeldungen. Das `warn!`
+/// steht in `auth::oidc`. Ein ungültiges Token ist ein gescheiterter Versuch und schreibt einen
+/// Eintrag.
+async fn oidc_idp_pruefen(
+    code: String,
+    pkce_verifier: String,
+    nonce: String,
+) -> Result<
+    (
+        crate::auth::oidc::provisioning::OidcClaims,
+        Option<chrono::DateTime<chrono::Utc>>,
+    ),
+    Abgewiesen,
+> {
     let Ok(client) = crate::auth::oidc::oidc_client(crate::auth::oidc::oidc_settings()).await
     else {
         return Err(Abgewiesen::ohne_spur());
     };
 
     let Ok(token_response) =
-        crate::auth::oidc::tausche_code_gegen_token(&client, code, eintrag.pkce_verifier).await
+        crate::auth::oidc::tausche_code_gegen_token(&client, code, pkce_verifier).await
     else {
         return Err(Abgewiesen::ohne_spur());
     };
@@ -1223,10 +1412,8 @@ async fn oidc_anmelden(
         return Err(Abgewiesen::ohne_spur());
     };
 
-    // Signatur (JWKS), `nonce`, `iss`, `aud`, `exp` — s. Punkt 6. Ein ungültiges Token ist ein
-    // gescheiterter Versuch und schreibt einen Eintrag.
-    let Ok(claims) = id_token.claims(&client.id_token_verifier(), &Nonce::new(eintrag.nonce))
-    else {
+    // Signatur (JWKS), `nonce`, `iss`, `aud`, `exp` — s. Punkt 6.
+    let Ok(claims) = id_token.claims(&client.id_token_verifier(), &Nonce::new(nonce)) else {
         return Err(Abgewiesen::anonym());
     };
 
@@ -1243,17 +1430,59 @@ async fn oidc_anmelden(
         preferred_username: claims.preferred_username().map(|u| u.as_str().to_string()),
         name: name.map(|n| n.as_str().to_string()),
     };
+    Ok((oidc_claims, claims.auth_time()))
+}
 
-    let benutzer =
-        crate::auth::oidc::provisioning::finde_oder_provisioniere(pool, &oidc_claims).await?;
-
-    // Punkt 8 oben.
-    if !benutzer.aktiv {
-        return Err(Abgewiesen::fuer(benutzer));
+/// Schließt eine Bestätigung ab (LLH-2174): das Konto wird nur über `(issuer, subject)` gesucht,
+/// nie provisioniert; passt es zur Sitzung und liegt `auth_time` nach dem Start des Flows, gilt
+/// die Sitzung als bestätigt. Eine Abweisung der Person steht im Audit, ein gestörter IdP nicht.
+async fn oidc_bestaetigung_abschliessen(
+    pool: &SqlitePool,
+    bestaetigung: &crate::auth::oidc::bestaetigung::SsoBestaetigung,
+    geprueft: Result<
+        (
+            crate::auth::oidc::provisioning::OidcClaims,
+            Option<chrono::DateTime<chrono::Utc>>,
+        ),
+        Abgewiesen,
+    >,
+    gestartet_at: chrono::DateTime<chrono::Utc>,
+    ziel_pfad: String,
+) -> Result<BestaetigungsAusgang, AppError> {
+    let abgewiesen = |ziel_pfad: String, mit_spur: bool| BestaetigungsAusgang {
+        ziel_pfad,
+        erfolg: false,
+        abgewiesen_fuer: mit_spur.then_some(bestaetigung.benutzer_id),
+    };
+    let (claims, auth_time) = match geprueft {
+        Ok(ok) => ok,
+        Err(Abgewiesen {
+            fehler: AppError::Unauthorized,
+            spur,
+            ..
+        }) => return Ok(abgewiesen(ziel_pfad, spur)),
+        Err(andere) => return Err(andere.fehler),
+    };
+    let gefunden =
+        crate::auth::oidc::provisioning::finde_benutzer_id(pool, &claims.issuer, &claims.subject)
+            .await?;
+    match crate::auth::oidc::bestaetigung::pruefe_sso_bestaetigung(
+        bestaetigung,
+        gefunden,
+        auth_time,
+        gestartet_at,
+        chrono::Utc::now(),
+    ) {
+        Ok(()) => {
+            crate::auth::bestaetigung::bestaetigen(pool, &bestaetigung.kennung).await?;
+            Ok(BestaetigungsAusgang {
+                ziel_pfad,
+                erfolg: true,
+                abgewiesen_fuer: None,
+            })
+        }
+        Err(_) => Ok(abgewiesen(ziel_pfad, true)),
     }
-
-    let token = session::anlegen(pool, benutzer.id, geraet, Anmeldeweg::Oidc).await?;
-    Ok((benutzer, token, eintrag.ziel_pfad))
 }
 
 /// Cookie für den Registrierungs-State-Key. Trägt nur den Schlüssel in `auth::webauthn::state`,
@@ -1272,11 +1501,25 @@ fn webauthn_reg_cookie(key: String, secure: bool) -> Cookie<'static> {
 
 /// Ist der `webauthn`-Provider konfiguriert und nicht ausgeschaltet? Sonst liefern die
 /// Endpoints 404 statt eines Flows, der mitten in der Zeremonie scheitert.
-async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
+pub(crate) async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
     let liste = crate::auth::provider::registry::liste(pool).await?;
     Ok(liste
         .iter()
         .any(|p| p.id == crate::auth::provider::ID_WEBAUTHN && p.aktiviert))
+}
+
+/// `grund` des 422, wenn die Sitzung für das Anlegen eines Passkeys nicht bestätigt ist
+/// (LLH-2174); das Frontend öffnet daraufhin den Bestätigungsdialog.
+pub const GRUND_BESTAETIGUNG_NOETIG: &str = "bestaetigung_noetig";
+
+/// Längste Bezeichnung eines Passkeys in Zeichen; Spiegel in `frontend/src/api/eingabegrenzen.ts`
+/// (`src/AGENTS.md`, „Eingabegrenzen“).
+pub const PASSKEY_LABEL_MAX: usize = 80;
+
+/// Body von `POST /api/auth/webauthn/register/start`; fehlt er, bleibt die Bezeichnung leer.
+#[derive(Debug, Default, Deserialize)]
+pub struct RegisterStartRequest {
+    pub label: Option<String>,
 }
 
 /// POST /api/auth/webauthn/register/start — beginnt eine Passkey-Registrierung für den
@@ -1289,11 +1532,35 @@ async fn webauthn_aktiv(pool: &SqlitePool) -> Result<bool, AppError> {
 pub async fn webauthn_register_start(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    AktuelleSitzung(sitzung): AktuelleSitzung,
     SichererTransport(secure): SichererTransport,
     jar: CookieJar,
+    req: Option<JsonBody<RegisterStartRequest>>,
 ) -> Result<(CookieJar, Json<CreationChallengeResponse>), AppError> {
     if !webauthn_aktiv(&state.pool).await? {
         return Err(AppError::NotFound);
+    }
+    // AUTH-01: nur innerhalb des Bestätigungsfensters der Sitzung. Ohne Sitzungskennung gilt
+    // sie als nicht bestätigt.
+    let bestaetigt = match &sitzung {
+        Some(s) => crate::auth::bestaetigung::ist_bestaetigt(&state.pool, &s.0).await?,
+        None => false,
+    };
+    if !bestaetigt {
+        return Err(AppError::UnprocessableGrund {
+            meldung: "Vor dem Anlegen eines Passkeys ist eine erneute Bestätigung nötig."
+                .to_string(),
+            grund: GRUND_BESTAETIGUNG_NOETIG,
+        });
+    }
+    let label = req
+        .and_then(|JsonBody(r)| r.label)
+        .map(|l| l.trim().to_string())
+        .unwrap_or_default();
+    if label.chars().count() > PASSKEY_LABEL_MAX {
+        return Err(AppError::Validation(format!(
+            "Die Bezeichnung darf höchstens {PASSKEY_LABEL_MAX} Zeichen lang sein."
+        )));
     }
     let webauthn = crate::auth::webauthn::webauthn().ok_or(AppError::NotFound)?;
 
@@ -1321,9 +1588,14 @@ pub async fn webauthn_register_start(
         })?;
 
     let key = session::neuer_token();
-    crate::auth::webauthn::state::speichere(
+    crate::auth::webauthn::state::speichere_je_person(
+        benutzer.id,
         key.clone(),
-        crate::auth::webauthn::state::CeremonyZustand::Registrierung(reg),
+        crate::auth::webauthn::state::CeremonyZustand::Registrierung {
+            reg,
+            benutzer_id: benutzer.id,
+            label,
+        },
     )
     .map_err(anmeldungen_voll)?;
 
@@ -1334,12 +1606,14 @@ pub async fn webauthn_register_start(
 /// POST /api/auth/webauthn/register/finish — schließt die Passkey-Registrierung ab; 404, wenn
 /// `webauthn` nicht aktiv ist.
 ///
-/// `entnehme` läuft synchron vor jedem `.await` (!Send). Ein unbekannter, verbrauchter oder auf
-/// eine andere Zeremonie-Art zeigender Key endet im selben generischen 400. Eine doppelte
+/// `entnehme` läuft synchron vor jedem `.await` (!Send). Ein fehlendes Cookie und ein
+/// unbekannter, verbrauchter, fremder oder auf eine andere Zeremonie-Art zeigender Key sind ein
+/// Zustand und enden im selben generischen 422 (`src/AGENTS.md`, Statuscode-Konvention). Eine doppelte
 /// `credential_id` liefert `speichere_passkey` bereits als 409.
 pub async fn webauthn_register_finish(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
+    PeerIp(peer_ip): PeerIp,
     jar: CookieJar,
     JsonBody(body): JsonBody<RegisterPublicKeyCredential>,
 ) -> Result<(CookieJar, StatusCode), AppError> {
@@ -1351,13 +1625,17 @@ pub async fn webauthn_register_finish(
     let key = jar
         .get(WEBAUTHN_REG_COOKIE)
         .map(|c| c.value().to_string())
-        .ok_or_else(|| AppError::Validation("Keine laufende Registrierung".to_string()))?;
+        .ok_or_else(|| AppError::UnprocessableEntity("Keine laufende Registrierung".to_string()))?;
 
     // Synchron, Guard vor jedem folgenden `.await` freigegeben.
-    let reg = match crate::auth::webauthn::state::entnehme(&key) {
-        Some(crate::auth::webauthn::state::CeremonyZustand::Registrierung(reg)) => reg,
+    let (reg, label) = match crate::auth::webauthn::state::entnehme(&key) {
+        Some(crate::auth::webauthn::state::CeremonyZustand::Registrierung {
+            reg,
+            benutzer_id,
+            label,
+        }) if benutzer_id == benutzer.id => (reg, label),
         _ => {
-            return Err(AppError::Validation(
+            return Err(AppError::UnprocessableEntity(
                 "Registrierung abgelaufen oder unbekannt".to_string(),
             ))
         }
@@ -1369,7 +1647,19 @@ pub async fn webauthn_register_finish(
         .finish_passkey_registration(&body, &reg)
         .map_err(|e| AppError::Validation(format!("WebAuthn-Registrierung fehlgeschlagen: {e}")))?;
 
-    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey).await?;
+    crate::auth::webauthn::storage::speichere_passkey(&state.pool, benutzer.id, &passkey, &label)
+        .await?;
+    crate::auth::audit::schreibe(
+        &state.pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::PasskeyRegistriert,
+            benutzername: Some(&benutzer.benutzername),
+            benutzer_id: Some(benutzer.id),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: crate::auth::provider::ID_WEBAUTHN,
+        },
+    )
+    .await;
 
     let jar = jar.remove(
         Cookie::build((WEBAUTHN_REG_COOKIE, ""))
@@ -1820,7 +2110,7 @@ pub struct TotpEnrollFinish {
 
 /// Aktueller Unix-Zeitstempel für TOTP. Tests erzeugen ihren Vergleichscode mit eigenem
 /// `SystemTime::now()`; der ±1-Schritt-Skew deckt die Differenz ab.
-fn jetzt_unix() -> u64 {
+pub(crate) fn jetzt_unix() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -2121,7 +2411,13 @@ pub async fn totp_finish(
     };
     let jar = jar.add(session_cookie(token, secure));
     // Der Pending-State entsteht nur im TOTP-Zweig von `login`; der Status ist hier sicher `true`.
-    Ok((jar, Json(LoginAntwort::Angemeldet(benutzer.anzeige(true)))))
+    let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    Ok((
+        jar,
+        Json(LoginAntwort::Angemeldet(
+            benutzer.anzeige(true, passkey_anzahl),
+        )),
+    ))
 }
 
 /// Wie es nach bestandenem zweitem Faktor weitergeht.
@@ -2439,6 +2735,15 @@ mod tests {
         assert_eq!(
             session_cookie("t".into(), false).max_age(),
             Some(time::Duration::days(7))
+        );
+    }
+
+    #[test]
+    fn mit_query_parameter_waehlt_trenner_nach_vorhandener_query() {
+        assert_eq!(mit_query_parameter("/a", "bestaetigt=1"), "/a?bestaetigt=1");
+        assert_eq!(
+            mit_query_parameter("/a?x=1", "bestaetigt=1"),
+            "/a?x=1&bestaetigt=1"
         );
     }
 
