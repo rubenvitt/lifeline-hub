@@ -427,8 +427,10 @@ pub fn trigger_sql(tabelle: &str, sc: Scoping, k: &Schluessel, mit_schutz: bool)
     let mut sql = String::new();
     let frei = "NOT EXISTS (SELECT 1 FROM spiegel_uebernahme)";
     // Eine ID, die SQLite nach dem Löschen neu vergibt, ist eine neue Zeile (LLH-1893): Legt diese
-    // Instanz sie selbst an, fällt eine Herkunft unter dieser ID (in jedem Einsatz, wie das
-    // UNIQUE der Herkunft). Stand die ID in diesem Einsatz schon im Log, merkt sich
+    // Instanz sie selbst an, fällt eine Herkunft unter dieser ID in ihrem Einsatz. In einem
+    // anderen Einsatz bleibt sie (LLH-2228, die Herkunft ist je Einsatz eindeutig): Dort trägt
+    // die Löschung der alten Zeile mit ihr den Schlüssel des Gegenübers
+    // (`fuehrung::gegen_hinaus`). Stand die ID in diesem Einsatz schon im Log, merkt sich
     // `spiegel_neu_vergeben` die Neuvergabe samt dem fremden Schlüssel der alten Zeile: Ihre
     // Löschung hat die neue Zeile im Log verdrängt, und nur so ersetzt die neue sie beim
     // Gegenüber (`fuehrung::gegen_hinaus`). Eine weitere Neuvergabe behält ihn. Nur für den
@@ -441,7 +443,8 @@ pub fn trigger_sql(tabelle: &str, sc: Scoping, k: &Schluessel, mit_schutz: bool)
              (SELECT fremder_schluessel FROM spiegel_neu_vergeben WHERE einsatz_id = {en} AND art = '{t}' \
              AND lokaler_schluessel = {kn})) WHERE {frei} AND EXISTS (SELECT 1 FROM einsatz_aenderung \
              WHERE einsatz_id = {en} AND art = '{t}' AND schluessel = {kn});\n    \
-             DELETE FROM spiegel_herkunft WHERE {frei} AND art = '{t}' AND lokaler_schluessel = {kn};\n    "
+             DELETE FROM spiegel_herkunft WHERE {frei} AND einsatz_id = {en} AND art = '{t}' \
+             AND lokaler_schluessel = {kn};\n    "
         )
     } else {
         String::new()
@@ -944,6 +947,90 @@ mod tests {
         assert_eq!(merker, 0);
     }
 
+    /// LLH-2228: Vergibt diese Instanz die ID in einem anderen Einsatz neu, bleibt die Herkunft
+    /// der gelöschten Zeile in ihrem Einsatz stehen; nur mit ihr trägt deren Löschung dort den
+    /// Schlüssel des Gegenübers. Eine Zeile, die unter dem Merker in einem dritten Einsatz unter
+    /// derselben ID ankommt, bekommt ihre Herkunft daneben.
+    #[tokio::test]
+    async fn neuvergabe_in_anderem_einsatz_laesst_die_herkunft_stehen() {
+        let pool = crate::db::test_pool().await;
+        let (a, _, platz) = einsatz_mit_uhs(&pool).await;
+        let (b, uhs_b, _) = einsatz_mit_uhs(&pool).await;
+        let (c, uhs_c, _) = einsatz_mit_uhs(&pool).await;
+        sqlx::query(
+            "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (?, 'uhs_platz', '77', ?)",
+        )
+        .bind(a)
+        .bind(platz.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let herkunft = |pool: sqlx::SqlitePool| async move {
+            sqlx::query_as::<_, (i64, String)>(
+                "SELECT einsatz_id, fremder_schluessel FROM spiegel_herkunft \
+                 WHERE art = 'uhs_platz' AND lokaler_schluessel = ? ORDER BY einsatz_id",
+            )
+            .bind(platz.to_string())
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        };
+        for uhs in [uhs_b, uhs_c] {
+            sqlx::query("DELETE FROM uhs_platz WHERE id = ?")
+                .bind(platz)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let unter_merker = uhs == uhs_c;
+            let mut tx = pool.begin().await.unwrap();
+            if unter_merker {
+                sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            sqlx::query(
+                "INSERT INTO uhs_platz (id, uhs_id, typ, bezeichnung) VALUES (?, ?, 'bett', 'Neu')",
+            )
+            .bind(platz)
+            .bind(uhs)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+            if unter_merker {
+                // So legt die Übernahme die Herkunft einer neuen Zeile an (`uebernehmen`).
+                sqlx::query(
+                    "INSERT OR REPLACE INTO spiegel_herkunft (einsatz_id, art, \
+                     fremder_schluessel, lokaler_schluessel) VALUES (?, 'uhs_platz', '88', ?)",
+                )
+                .bind(c)
+                .bind(platz.to_string())
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+                sqlx::query("DELETE FROM spiegel_uebernahme")
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            tx.commit().await.unwrap();
+        }
+        assert_eq!(
+            herkunft(pool.clone()).await,
+            [(a, "77".to_string()), (c, "88".to_string())]
+        );
+        let merker: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM spiegel_neu_vergeben WHERE einsatz_id IN (?, ?)",
+        )
+        .bind(b)
+        .bind(c)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(merker, 0, "in B und C stand die ID nie im Log");
+    }
+
     #[tokio::test]
     async fn ein_spiegel_ist_nur_unter_dem_merker_schreibbar() {
         let pool = crate::db::test_pool().await;
@@ -1023,6 +1110,28 @@ mod tests {
         let pool = crate::db::test_pool().await;
         let mut conn = pool.acquire().await.unwrap();
         std::fs::write(pfad, migration_sql(&mut conn, true).await.unwrap()).unwrap();
+    }
+
+    /// WEGWERF LLH-2228: nur die Insert-Log-Trigger der Tabellen mit Ersatzschlüssel `id`.
+    #[tokio::test]
+    #[ignore]
+    async fn wegwerf_insert_trigger() {
+        let pfad = std::env::var("SPIEGEL_SQL").expect("SPIEGEL_SQL setzen");
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        let (mut drops, mut creates) = (String::new(), String::new());
+        for g in GESPIEGELT {
+            let k = schluessel(&mut conn, g.tabelle).await.unwrap();
+            let sc = scoping(g.tabelle);
+            if sc == Scoping::SelbstId || k != Schluessel::Spalte("id".into()) {
+                continue;
+            }
+            let sql = trigger_sql(g.tabelle, sc, &k, false);
+            let ende = sql.find("END;\n").unwrap() + 5;
+            drops.push_str(&format!("DROP TRIGGER {}_spiegellog_i;\n", g.tabelle));
+            creates.push_str(&sql[..ende]);
+        }
+        std::fs::write(pfad, format!("{drops}\n---\n{creates}")).unwrap();
     }
 
     /// Leerraum vereinheitlicht; `sqlite_master` speichert den Trigger ohne das letzte `;`.
