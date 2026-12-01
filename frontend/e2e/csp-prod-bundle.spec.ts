@@ -45,7 +45,19 @@ const backendUrl = lauf
   ? `http://127.0.0.1:${(JSON.parse(lauf) as { backendPort: number }).backendPort}`
   : '';
 
-test.use({ baseURL: backendUrl || undefined });
+/*
+ * WebKit ohne Service Worker (LLH-2347): Der Prod-Bundle registriert `sw.js`, und sobald er die
+ * Seite steuert, gehen ihre Abrufe in WebKit an `page.route` vorbei. Schritt 5 simuliert die
+ * Drohnenquelle per Route (`drohnenLageSimulieren`); ohne Abfangen kam die Quelle ohne Video an,
+ * der Knopf „Livebild“ erschien nie, und der Lauf auf alpha blieb im Test-Timeout stehen. Chromium
+ * und Firefox behalten den Service Worker, dort bleibt seine Registrierung unter der Policy geprüft.
+ */
+test.use({
+  baseURL: backendUrl || undefined,
+  serviceWorkers: async ({ browserName }, setzen) => {
+    await setzen(browserName === 'webkit' ? 'block' : 'allow');
+  },
+});
 
 const HEIC = readFileSync(join(process.cwd(), 'src/heic/__fixtures__/hochkant.heic'));
 const ORT = { lat: 50.9571, lon: 10.2525 };
