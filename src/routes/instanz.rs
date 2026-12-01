@@ -147,14 +147,22 @@ pub struct KopplungscodeAntwort {
     pub fingerabdruck: String,
     /// Art der Kopplung, die der Code stiftet (LLH-1497).
     pub art: InstanzKopplungArt,
+    /// Normalisierte Adresse, an die ein Standardcode gebunden ist (LLH-2233); fehlt bei „vor
+    /// Ort“.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adresse: Option<String>,
 }
 
-/// Body von `POST /api/admin/instance/codes`; ohne Body eine Standardkopplung.
+/// Body von `POST /api/admin/instance/codes`; ohne `art` eine Standardkopplung.
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct CodeAusstellenBody {
     /// `vor_ort` für eine Direktkopplung zweier Instanzen im selben Netz (LLH-1497).
     #[serde(default)]
     pub art: Option<String>,
+    /// Adresse, unter der die andere Instanz diese erreicht und den Code einlöst; Pflicht für
+    /// einen Standardcode, bei „vor Ort“ ohne Wirkung (LLH-2233).
+    #[serde(default)]
+    pub adresse: Option<String>,
 }
 
 /// POST /api/admin/instance/codes — stellt einen Kopplungscode für die Org des Admins aus. Nur mit
@@ -204,6 +212,7 @@ pub async fn code_ausstellen(
         // nicht erst an der anderen Instanz.
         unterschrift::grundstock(&mut conn, admin.org_id, weiter_fuer(art, 0)).await?;
     }
+    let adresse = gebundene_adresse(art, body.adresse.as_deref())?;
     let i = identitaet::load_or_create(&state.pool)
         .await
         .map_err(identitaet_error)?;
@@ -218,6 +227,7 @@ pub async fn code_ausstellen(
         admin.id,
         &laeuft_ab_at,
         art,
+        adresse.as_deref(),
     )
     .await?;
     admin_audit::schreibe(
@@ -241,8 +251,27 @@ pub async fn code_ausstellen(
             laeuft_ab_at,
             fingerabdruck: i.fingerabdruck(),
             art,
+            adresse,
         }),
     ))
+}
+
+/// Die Adresse, an die ein Code gebunden wird (LLH-2233): bei einem Standardcode Pflicht und
+/// normalisiert wie die Eingabe der einlösenden Seite, damit beide Zeichen für Zeichen
+/// vergleichen; bei „vor Ort“ keine, dort trägt das gepinnte Zertifikat (ADR-0029).
+fn gebundene_adresse(
+    art: InstanzKopplungArt,
+    eingabe: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    match art {
+        InstanzKopplungArt::VorOrt => Ok(None),
+        InstanzKopplungArt::Standard => match eingabe.map(str::trim) {
+            None | Some("") => Err(AppError::Validation(
+                "Bitte die Adresse angeben, unter der die andere Instanz diese erreicht.".into(),
+            )),
+            Some(a) => melden::normalize_adresse(a).map(Some),
+        },
+    }
 }
 
 // ── Einlösen ─────────────────────────────────────────────────────────────────────────────────
