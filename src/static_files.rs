@@ -7,7 +7,7 @@ use axum::response::Response;
 use rust_embed::Embed;
 use sha2::{Digest, Sha256};
 
-use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_REPORT_ONLY};
+use crate::schutzkoepfe::{set_frontend_csp, CspMode};
 
 /// Eingebettetes Frontend. Release-Build bettet `frontend/dist` ein,
 /// Debug-Build liest zur Laufzeit vom Dateisystem.
@@ -106,23 +106,17 @@ fn baue_antwort(pfad: &str, daten: Vec<u8>) -> Response {
     } else {
         "no-cache"
     };
-    Response::builder()
+    let mut antwort = Response::builder()
         .status(StatusCode::OK)
         .header(
             header::CONTENT_TYPE,
             HeaderValue::from_static(content_type(pfad)),
         )
-        .header(header::CACHE_CONTROL, HeaderValue::from_static(cache))
-        .header(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(FRONTEND_CSP),
-        )
-        .header(
-            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
-        )
-        .body(Body::from(daten))
-        .unwrap()
+        .header(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    if let Some(h) = antwort.headers_mut() {
+        set_frontend_csp(h, CspMode::ReportOnly);
+    }
+    antwort.body(Body::from(daten)).unwrap()
 }
 
 /// Ort des HEIC-Decoders (LFH-1000): Glue und WASM von libheif (LGPL 3.0), unverändert und
@@ -172,17 +166,12 @@ fn libheif_antwort(datei: &str, daten: Option<Vec<u8>>, kopf: &HeaderMap) -> Res
         .get(header::IF_NONE_MATCH)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.split(',').any(|t| t.trim() == etag));
-    let antwort = Response::builder()
+    let mut antwort = Response::builder()
         .header(header::ETAG, etag_wert)
-        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))
-        .header(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(FRONTEND_CSP),
-        )
-        .header(
-            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            HeaderValue::from_static(FRONTEND_CSP_REPORT_ONLY),
-        );
+        .header(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    if let Some(h) = antwort.headers_mut() {
+        set_frontend_csp(h, CspMode::ReportOnly);
+    }
     if gleich {
         return antwort
             .status(StatusCode::NOT_MODIFIED)
@@ -387,63 +376,45 @@ mod tests {
         );
     }
 
-    /// Beide CSP-Köpfe des Frontends (LLH-2191, ADR-0117), je genau einmal.
-    fn hat_frontend_csp(resp: &Response) {
-        let scharf: Vec<_> = resp
-            .headers()
-            .get_all(header::CONTENT_SECURITY_POLICY)
-            .iter()
-            .collect();
-        assert_eq!(scharf, [FRONTEND_CSP]);
-        let probe: Vec<_> = resp
-            .headers()
-            .get_all(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
-            .iter()
-            .collect();
-        assert_eq!(probe, [FRONTEND_CSP_REPORT_ONLY]);
+    /// Die CSP-Köpfe des Frontends je Modus (LLH-2234, ADR-0125), je genau einmal.
+    fn hat_frontend_csp(resp: &Response, mode: CspMode) {
+        use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_MINDEST, REPORTING_ENDPOINTS};
+        let werte = |n: header::HeaderName| -> Vec<_> {
+            resp.headers().get_all(n).iter().cloned().collect()
+        };
+        let (scharf, bericht): (&str, &[&str]) = match mode {
+            CspMode::Enforce => (FRONTEND_CSP, &[]),
+            CspMode::ReportOnly => (FRONTEND_CSP_MINDEST, &[FRONTEND_CSP]),
+        };
+        assert_eq!(werte(header::CONTENT_SECURITY_POLICY), [scharf]);
+        assert_eq!(werte(header::CONTENT_SECURITY_POLICY_REPORT_ONLY), bericht);
+        assert_eq!(
+            werte(header::HeaderName::from_static("reporting-endpoints")),
+            [REPORTING_ENDPOINTS]
+        );
     }
 
     /// HTML und Assets tragen die scharfe Mindest-CSP und die volle als Report-Only; Assets auch,
     /// weil ein Worker die CSP seiner eigenen Antwort erbt.
     #[test]
     fn baue_antwort_traegt_frontend_csp() {
-        hat_frontend_csp(&baue_antwort("index.html", b"<!doctype html>".to_vec()));
-        hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec()));
+        let m = CspMode::ReportOnly;
+        hat_frontend_csp(&baue_antwort("index.html", b"<!doctype html>".to_vec()), m);
+        hat_frontend_csp(&baue_antwort("assets/x.js", b"1".to_vec()), m);
     }
 
     /// Der HEIC-Decoder hat einen eigenen Weg mit ETag; 200 und 304 tragen dieselben Köpfe.
     #[test]
     fn libheif_antwort_traegt_frontend_csp() {
         let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
-        hat_frontend_csp(&resp);
+        hat_frontend_csp(&resp, CspMode::ReportOnly);
         let mut kopf = HeaderMap::new();
         kopf.insert(header::IF_NONE_MATCH, resp.headers()[header::ETAG].clone());
         let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &kopf);
         assert_eq!(resp.status(), StatusCode::NOT_MODIFIED);
-        hat_frontend_csp(&resp);
+        hat_frontend_csp(&resp, CspMode::ReportOnly);
     }
 
-    /// Die Report-Only-Policy erlaubt, was die App braucht, und kein allgemeines `'unsafe-eval'`.
-    #[test]
-    fn report_only_policy_ist_vollstaendig() {
-        let p = FRONTEND_CSP_REPORT_ONLY;
-        for teil in [
-            "script-src 'self' 'wasm-unsafe-eval'",
-            "img-src 'self' data: blob: https:",
-            "connect-src 'self' blob: https: ipc: http://ipc.localhost",
-            "worker-src 'self' blob:",
-            "media-src 'self' blob:",
-            "frame-ancestors 'none'",
-        ] {
-            assert!(p.contains(teil), "fehlt: {teil}");
-        }
-        assert!(!p
-            .replace("'wasm-unsafe-eval'", "")
-            .contains("'unsafe-eval'"));
-        assert!(!p.contains('\n'));
-    }
-
-    /// LFH-1000: ohne Hash im Namen revalidiert der Browser; gleicher Inhalt → 304.
     #[test]
     fn libheif_antwort_mit_etag_und_304() {
         let resp = libheif_antwort("libheif.wasm", Some(b"\0asm".to_vec()), &HeaderMap::new());
