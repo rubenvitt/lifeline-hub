@@ -1,0 +1,293 @@
+{
+  "_hinweis": "Redaktion des Leitfadens. Jedes Kapitel aus docs/anwender/kapitel/ muss in genau einer Etappe stehen, sonst bricht bauen.py ab. digest: dessen roter_faden und reihenfolge gelten für die Etappe. faden2: zweiter Absatz, wo eine Etappe Kapitel mehrerer Bereiche mischt.",
+  "etappen": [
+    {
+      "nr": 1,
+      "kurz": "Ankommen",
+      "titel": "Ankommen",
+      "untertitel": "Anmelden, Übungslagen, Oberfläche, Rollen",
+      "lernziel": "Du bewegst dich sicher durch Einsatzliste, Rail und Sprungpalette, hast beide Übungslagen importiert und weißt, was jede Rolle im Einsatz darf.",
+      "digest": "einstieg",
+      "slugs": [
+        "demo-daten",
+        "einsatz-oberflaeche",
+        "zeiten-und-kuerzel",
+        "anmelden-abmelden",
+        "rechte-im-einsatz",
+        "profil-sicherheit",
+        "neuigkeiten",
+        "rueckmeldung"
+      ],
+      "ablaeufe": [
+        "6.2"
+      ],
+      "konzepte": [
+        "8.1",
+        "8.2",
+        "8.17",
+        "8.22"
+      ],
+      "faden2": "In diesem Leitfaden steht das Kapitel „Demo-Daten“ am Anfang, weil alle Übungen die beiden Übungslagen brauchen. „Arbeiten ohne Netz“ und „Gerät verloren“ folgen in Etappe 8, zusammen mit den gekoppelten Geräten."
+    },
+    {
+      "nr": 2,
+      "kurz": "Führen",
+      "titel": "Führen",
+      "untertitel": "Überblick, Einsatztagebuch, Abschnitte, Aufträge",
+      "lernziel": "Du kannst einen Einsatz arbeitsfähig machen, das Einsatztagebuch führen und berichtigen, Aufträge erteilen und nachhalten und weißt, woraus der Überblick seine Zahlen nimmt.",
+      "digest": "fuehrung",
+      "slugs": [
+        "ueberblick",
+        "einsatzdaten",
+        "einsatzabschnitte",
+        "einsatztagebuch",
+        "auftraege-befehle",
+        "lagebesprechung",
+        "dokumente",
+        "drucken-export"
+      ],
+      "ablaeufe": [
+        "6.3",
+        "6.3a"
+      ],
+      "konzepte": [
+        "8.6",
+        "8.8",
+        "8.9",
+        "8.25"
+      ]
+    },
+    {
+      "nr": 3,
+      "kurz": "Kräfte und Mittel I",
+      "titel": "Kräfte und Mittel I",
+      "untertitel": "Kräfteübersicht, Einheiten, Personal, Fahrzeuge, Material",
+      "lernziel": "Du liest die Kräfteübersicht mit Stärke und Status, legst Einheiten an und weißt, wie Personal, Fahrzeuge und Material daran hängen.",
+      "digest": "kraefte-1",
+      "slugs": [
+        "meldebild",
+        "einheiten",
+        "personal",
+        "fahrzeuge",
+        "material"
+      ],
+      "ablaeufe": [
+        "6.6e1"
+      ],
+      "konzepte": [
+        "8.33"
+      ]
+    },
+    {
+      "nr": 4,
+      "kurz": "Kräfte und Mittel II",
+      "titel": "Kräfte und Mittel II",
+      "untertitel": "Nachforderung, Bereitstellungsraum, Ablösung, Verpflegung, Vorplanung",
+      "lernziel": "Du verfolgst eine Kraft von der Nachforderung über den Bereitstellungsraum bis zum Abruf, planst Ablösungen mit einem Schichtmodell und kennst Verpflegung und Vorplanung.",
+      "digest": "kraefte-2",
+      "slugs": [
+        "nachforderung",
+        "bereitstellungsraeume",
+        "abloesung",
+        "verpflegung",
+        "vorplanung"
+      ],
+      "ablaeufe": [],
+      "konzepte": []
+    },
+    {
+      "nr": 5,
+      "kurz": "Betroffene und Schäden",
+      "titel": "Betroffene und Schäden",
+      "untertitel": "Sichtung, Unfallhilfsstelle, Evakuierung, Betreuung, Tiere, Schäden",
+      "lernziel": "Du erfasst Betroffene mit Sichtung und Verbleib, führst eine Unfallhilfsstelle, kennst Evakuierung, Betreuung, Tiere und Schäden und weißt, wie die App mit Personendaten umgeht.",
+      "digest": "betroffene",
+      "slugs": [
+        "betroffene",
+        "unfallhilfsstellen",
+        "evakuierung",
+        "betreuung",
+        "tiere",
+        "schaeden"
+      ],
+      "ablaeufe": [],
+      "konzepte": [
+        "8.13",
+        "8.14",
+        "8.15"
+      ]
+    },
+    {
+      "nr": 6,
+      "kurz": "Lage",
+      "titel": "Lage",
+      "untertitel": "Lagebild, Lagekarte, Gefahren, Wetter und Pegel, Lageberichte",
+      "lernziel": "Du liest das Lagebild, arbeitest auf der Lagekarte mit Zeichen und Fachebenen und schreibst einen Lagebericht.",
+      "digest": "lage",
+      "slugs": [
+        "lagebild",
+        "lagekarte",
+        "gefahren",
+        "wetter-pegel",
+        "lagemeldungen",
+        "lageberichte"
+      ],
+      "ablaeufe": [
+        "6.7",
+        "6.6h"
+      ],
+      "konzepte": []
+    },
+    {
+      "nr": 7,
+      "kurz": "Kommunikation",
+      "titel": "Kommunikation",
+      "untertitel": "Meldungen, Chat, Erinnerungen, Fernmeldewesen, Informationstelefon",
+      "lernziel": "Du kennst den Weg einer Meldung vom Eingang bis in die Lage, nutzt Chat und Erinnerungen und liest Funkplan, Fernmeldeskizze und Kommunikationsplan.",
+      "digest": "kommunikation",
+      "slugs": [
+        "meldungen",
+        "chat",
+        "erinnerungen",
+        "funkplan",
+        "infotelefon"
+      ],
+      "ablaeufe": [
+        "6.8"
+      ],
+      "konzepte": [
+        "8.19",
+        "8.34"
+      ]
+    },
+    {
+      "nr": 8,
+      "kurz": "Im Feld",
+      "titel": "Im Feld",
+      "untertitel": "Ohne Netz, gekoppelte Geräte, Lagemonitor, Helfer",
+      "lernziel": "Du hast erlebt, was ohne Netz weitergeht, ein Gerät gekoppelt, jede Funktionsansicht einmal bedient und den Lagemonitor gesehen.",
+      "digest": "geraete",
+      "slugs": [
+        "ohne-netz",
+        "geraete-koppeln",
+        "geraet-bedienen",
+        "geraet-uhs",
+        "geraet-betreuungsstelle",
+        "geraet-bereitstellungsraum",
+        "geraet-einsatzabschnitt",
+        "geraet-einheit",
+        "geraet-verpflegung",
+        "helfer-anmelden",
+        "lagemonitor",
+        "geraet-verloren"
+      ],
+      "ablaeufe": [
+        "6.4",
+        "6.5",
+        "6.6",
+        "6.8c"
+      ],
+      "konzepte": [
+        "8.10",
+        "8.11",
+        "8.31"
+      ],
+      "faden2": "Dazu kommen hier zwei Kapitel aus dem Bereich „Einstieg“: „Arbeiten ohne Netz“ zuerst, weil es die Regel trägt, die jedes Gerät im Feld betrifft, und „Gerät verloren“ am Ende. Für die Übungen ohne Netz und für ein zweites Gerät im Netz braucht die Instanz HTTPS (Etappe 12)."
+    },
+    {
+      "nr": 9,
+      "kurz": "Lebenslauf und Verwaltung",
+      "titel": "Einsatz-Lebenslauf und Verwaltung",
+      "untertitel": "Module, Abschluss, Aufbewahrung, Stammdaten, Benutzer, Karten",
+      "lernziel": "Du steuerst die Module je Einsatz, schließt einen Einsatz ab, kennst Aufbewahrung und Schwärzung und richtest als System-Admin Organisation, Benutzer, Stammdaten und Karten ein.",
+      "digest": "verwaltung",
+      "slugs": [
+        "einsatz-einstellungen",
+        "einsatzabschluss",
+        "aufbewahrung",
+        "zugangsprotokoll",
+        "verwaltung",
+        "benutzer",
+        "stammdaten",
+        "karten"
+      ],
+      "ablaeufe": [
+        "6.1"
+      ],
+      "konzepte": [
+        "8.7",
+        "8.14",
+        "8.15",
+        "8.20",
+        "8.28"
+      ],
+      "faden2": "Die Reihenfolge folgt hier dem Lebenslauf eines Einsatzes: Module steuern, abschließen, aufbewahren und schwärzen. Danach kommt, was ein System-Admin einmal für die Organisation einrichtet. „Demo-Daten“ steht in Etappe 1."
+    },
+    {
+      "nr": 10,
+      "kurz": "Über die Instanz hinaus",
+      "titel": "Über die Instanz hinaus",
+      "untertitel": "Lagebild für Externe, Anbindungen, Instanzkopplung",
+      "lernziel": "Du kannst erklären, wie zwei Instanzen einen Einsatz teilen, wie Fremdsysteme angebunden werden und was Externe vom Lagebild sehen.",
+      "digest": "vernetzung",
+      "slugs": [
+        "lagebild-extern",
+        "externe-lagemonitore",
+        "anbindungen",
+        "instanzkopplung"
+      ],
+      "ablaeufe": [
+        "6.6a",
+        "6.6b",
+        "6.6c",
+        "6.6d",
+        "6.6e",
+        "6.6f",
+        "6.6g",
+        "6.6i"
+      ],
+      "konzepte": [
+        "8.32"
+      ],
+      "faden2": "Vieles hier braucht eine zweite Installation oder ein Fremdsystem. Die Übungen sagen jeweils, was allein geht und was du nur ansehen kannst. Demo-Einsätze werden nicht gespiegelt."
+    },
+    {
+      "nr": 11,
+      "kurz": "Unter der Haube",
+      "titel": "Unter der Haube",
+      "untertitel": "Architektur",
+      "ziel": "architektur",
+      "lernziel": "Du kannst das System an einem Blatt Papier erklären: welche Teile es gibt, was bei den wichtigen Abläufen passiert und welche Konzepte überall gelten."
+    },
+    {
+      "nr": 12,
+      "kurz": "Betrieb und Beta",
+      "titel": "Betrieb und Beta",
+      "untertitel": "Betrieb",
+      "ziel": "betrieb",
+      "lernziel": "Du kannst eine Instanz selbst aufsetzen, weißt, wo die Daten liegen, wie ein Stand in die Beta kommt und welche Risiken du dabei bewusst trägst."
+    }
+  ],
+  "kernpfad": [
+    "demo-daten",
+    "einsatz-oberflaeche",
+    "rechte-im-einsatz",
+    "ueberblick",
+    "einsatzabschnitte",
+    "einsatztagebuch",
+    "auftraege-befehle",
+    "meldebild",
+    "einheiten",
+    "betroffene",
+    "unfallhilfsstellen",
+    "lagebild",
+    "lagekarte",
+    "meldungen",
+    "ohne-netz",
+    "geraete-koppeln",
+    "lagemonitor",
+    "einsatz-einstellungen",
+    "einsatzabschluss",
+    "aufbewahrung"
+  ]
+}
