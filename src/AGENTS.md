@@ -139,6 +139,19 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
   prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
   `setup_mit_optionen`.
 
+## Backend — Frist für Leseanweisungen (LLH-2226)
+
+ADR-0125, Herleitung `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
+- **Jede Verbindung des Hauptpools bricht eine Anweisung nach `db::LESE_FRIST` (5 s) ab**, außer
+  sie hält eine Schreibtransaktion (`src/db/lesefrist.rs`). Ein Abbruch ist 503 mit der Meldung des
+  Zeitbudgets; im Log steht „Leseanweisung nach Frist abgebrochen“. Eine Leseabfrage, die dort
+  auftaucht, wird schneller (Index, Grenze), nicht ausgenommen.
+- **`db::OHNE_FRIST` am Anfang des SQL nimmt eine Leseanweisung aus**, nur für einen Lesestream,
+  dessen Verbraucher je Zeile schreibt oder wartet (die Wanduhr zählt das mit). Jede Datei mit
+  Marker steht mit Grund in `tests/lesefrist_guard.rs`.
+- Eigene Pools (`cache_db`, MBTiles, Archiv-Ziel) haben keine Frist; wer einen neuen Pool auf die
+  operative Datei öffnet, nimmt `db::connect`.
+
 ## Backend↔Frontend — Typ-Codegen (LFH-120)
 
 Response-Typen werden generiert: `#[derive(ToSchema)]` → `src/api_doc.rs` →
