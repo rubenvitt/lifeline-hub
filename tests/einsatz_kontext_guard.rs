@@ -182,13 +182,15 @@ fn rs_dateien(dir: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// Namen der `type`-Aliase und Strukturen in `quelle`, deren Definition einen sanktionierten
-/// Gate-Typ nennt (LLH-2247): `type X<M> = EinsatzLesezugriff<M>;`, `struct X(EinsatzLesezugriff);`
-/// oder ein Feld `ctx: EinsatzSchreibzugriff<M>` in `struct X { … }`. Gelesen wird je Definition
-/// bis zum `;` bzw. zur schließenden Klammer des Rumpfs; Funktionen zählen nicht.
+/// Namen der `type`-Aliase, Strukturen und Enums in `quelle`, deren Definition einen
+/// sanktionierten Gate-Typ nennt (LLH-2247): `type X<M> = EinsatzLesezugriff<M>;`,
+/// `struct X(EinsatzLesezugriff);`, ein Feld `ctx: EinsatzSchreibzugriff<M>` in `struct X { … }`
+/// oder eine Variante in `enum X { … }`. Dazu jedes Umbenennen per `use … as`, an dem ein Gate-Typ
+/// beteiligt ist. Gelesen wird je Definition bis zum `;` bzw. zur schließenden Klammer des Rumpfs;
+/// Funktionen zählen nicht.
 fn gate_huellen(quelle: &str) -> Vec<String> {
     let mut namen = Vec::new();
-    for schluessel in ["type ", "struct "] {
+    for schluessel in ["type ", "struct ", "enum ", "use "] {
         let mut pos = 0;
         while let Some(rel) = quelle[pos..].find(schluessel) {
             let i = pos + rel;
@@ -199,6 +201,10 @@ fn gate_huellen(quelle: &str) -> Vec<String> {
                 .next_back()
                 .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
             {
+                continue;
+            }
+            if schluessel == "use " {
+                namen.extend(gate_umbenennungen(&ohne_kommentare(definition_ab(quelle, pos))));
                 continue;
             }
             let (name, nach) = ident_bei(quelle, pos);
@@ -212,6 +218,26 @@ fn gate_huellen(quelle: &str) -> Vec<String> {
             {
                 namen.push(name);
             }
+        }
+    }
+    namen
+}
+
+/// Die neuen Namen aus `X as Y` in einer `use`-Anweisung, wenn `X` oder `Y` ein Gate-Typ ist.
+fn gate_umbenennungen(use_text: &str) -> Vec<String> {
+    let ist_gate = |n: &str| SANKTIONIERTE_GATES.contains(&n);
+    let mut namen = Vec::new();
+    let mut pos = 0;
+    while let Some(rel) = use_text[pos..].find(" as ") {
+        let i = pos + rel;
+        pos = i + 4;
+        let vorher = use_text[..i]
+            .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .next()
+            .unwrap_or("");
+        let (nachher, _) = ident_bei(use_text, pos);
+        if ist_gate(vorher) || ist_gate(&nachher) {
+            namen.push(nachher);
         }
     }
     namen
@@ -591,6 +617,23 @@ fn gate_bezeichner_und_huellen_werden_erkannt() {
     );
     assert_eq!(
         gate_huellen("struct Fremd { a: EinsatzLesezugriffX }\ntype B = Vec<u8>;"),
+        Vec::<String>::new()
+    );
+    // Ein Umbenennen per `use … as` und eine `enum`-Hülle zählen ebenso (Review LLH-2247).
+    assert_eq!(
+        gate_huellen("use crate::einsatz::kontext::EinsatzErfassungszugriff as EinsatzLesezugriff;"),
+        vec!["EinsatzLesezugriff"]
+    );
+    assert_eq!(
+        gate_huellen("use crate::einsatz::kontext::{EinsatzLesezugriff as Lesen, OhneModul};"),
+        vec!["Lesen"]
+    );
+    assert_eq!(
+        gate_huellen("enum Zugriff { Lesen(EinsatzLesezugriff), Keiner }"),
+        vec!["Zugriff"]
+    );
+    assert_eq!(
+        gate_huellen("use std::io::Result as IoResult;"),
         Vec::<String>::new()
     );
     // Ein Gate, das nur ein Kommentar im Rumpf nennt, ist keine Hülle.
