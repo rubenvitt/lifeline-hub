@@ -3426,3 +3426,128 @@ async fn fachebenen_autobahn_parken_liefert_gecachte_antwort() {
         "rastanlage"
     );
 }
+
+// ── Direkte Quellen nur mit https (LLH-2234, ADR-0125) ──────────────────────────────────────
+//
+// Der Browser lädt direkte Quellen selbst, und die scharfe App-CSP erlaubt fremde Hosts nur über
+// `https:`. Eine `http://`-Direktquelle lüde also nie; der Server lehnt sie beim Speichern ab
+// (422). Der Proxy holt `http://` weiter, die CSP sieht ihn nicht.
+
+async fn admin_app_mit_pool() -> (axum::Router, String, sqlx::SqlitePool) {
+    katalog_ohne_netz();
+    let (app, pool) =
+        common::setup_mit_state(|s| s.karten_dir = lifeline_hub::db::test_karten_dir()).await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    (app, cookie, pool)
+}
+
+const HTTPS_MELDUNG: &str =
+    "Direkte Kartenquellen brauchen https://. Für http-Quellen den Server-Proxy einschalten.";
+
+#[tokio::test]
+async fn anlegen_direkt_http_ergibt_422() {
+    let (app, cookie) = admin_app().await;
+    let res = anfrage(
+        &app,
+        "POST",
+        "/api/map/online-sources",
+        Some(&cookie),
+        Some(r#"{"name":"H","url":"http://tiles.example/{z}/{x}/{y}.png","typ":"raster","attribution":"© X","proxy":false}"#),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json(res).await["error"], HTTPS_MELDUNG);
+}
+
+#[tokio::test]
+async fn anlegen_direkt_https_grossgeschrieben_geht() {
+    let (app, cookie) = admin_app().await;
+    online_quelle_anlegen(
+        &app,
+        &cookie,
+        r#"{"name":"G","url":" HTTPS://a.example/{z}/{x}/{y}.png ","typ":"raster","attribution":"© X","proxy":false}"#,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn anlegen_proxy_http_geht() {
+    let (app, cookie) = admin_app().await;
+    let res = anfrage(
+        &app,
+        "POST",
+        "/api/map/online-sources",
+        Some(&cookie),
+        Some(r#"{"name":"P","url":"http://tiles.example/{z}/{x}/{y}.png","typ":"raster","attribution":"© X","proxy":true}"#),
+    )
+    .await;
+    assert_ne!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// Altbestand: eine `http://`-Direktquelle aus der Zeit vor der Regel, direkt in der DB.
+async fn http_bestand(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO karte_online_quelle (name,url,typ,attribution,sortier,aktiv,proxy) \
+         VALUES ('Alt','http://alt.example/{z}/{x}/{y}.png','raster','© X',0,1,0) RETURNING id",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+async fn patch(app: &axum::Router, cookie: &str, id: i64, body: &str) -> Response {
+    anfrage(
+        app,
+        "PATCH",
+        &format!("/api/map/online-sources/{id}"),
+        Some(cookie),
+        Some(body),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn patch_name_an_http_bestand_geht() {
+    let (app, cookie, pool) = admin_app_mit_pool().await;
+    let id = http_bestand(&pool).await;
+    assert_eq!(
+        patch(&app, &cookie, id, r#"{"name":"Alt2"}"#)
+            .await
+            .status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn patch_aktiv_an_http_bestand_geht() {
+    let (app, cookie, pool) = admin_app_mit_pool().await;
+    let id = http_bestand(&pool).await;
+    assert_eq!(
+        patch(&app, &cookie, id, r#"{"aktiv":false}"#)
+            .await
+            .status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn patch_proxy_false_mit_http_bestand_ergibt_422() {
+    let (app, cookie, pool) = admin_app_mit_pool().await;
+    let id = http_bestand(&pool).await;
+    let res = patch(&app, &cookie, id, r#"{"proxy":false}"#).await;
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json(res).await["error"], HTTPS_MELDUNG);
+}
+
+#[tokio::test]
+async fn patch_url_http_ohne_proxy_ergibt_422() {
+    let (app, cookie) = admin_app().await;
+    let id = online_quelle_anlegen(
+        &app,
+        &cookie,
+        r#"{"name":"D","url":"https://tiles.example/a","typ":"vektor","attribution":"© OSM","proxy":false}"#,
+    )
+    .await;
+    let res = patch(&app, &cookie, id, r#"{"url":"http://tiles.example/a"}"#).await;
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
