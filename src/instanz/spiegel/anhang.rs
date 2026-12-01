@@ -932,4 +932,21 @@ mod tests {
         let schluessel: Vec<&str> = abrufe.iter().map(|a| a.schluessel.as_str()).collect();
         assert_eq!(schluessel, ["15", "16"]);
     }
+
+    #[tokio::test]
+    async fn der_abruf_einer_anderen_kopplung_raeumt_nicht() {
+        let pool = uebernommen_mit_zwei_bildern().await;
+        exec(&pool, "DELETE FROM karte_hintergrundbild WHERE id = 5").await;
+        let mut conn = pool.acquire().await.unwrap();
+        // Den Einsatz führt diese Instanz nach einem Wechsel über Kopplung 1, nicht über 2.
+        assert!(offene_abrufe(&mut conn, 2, i64::MAX)
+            .await
+            .unwrap()
+            .is_empty());
+        let eintraege: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spiegel_anhang")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(eintraege, 2);
+    }
 }
