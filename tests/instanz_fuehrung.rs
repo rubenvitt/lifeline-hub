@@ -573,7 +573,12 @@ async fn nach_rueckholung_der_fuehrung_gilt_die_alte_helfer_einladung_nicht() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     elw_meldet(&elw).await;
-    let (s, v) = post(&elw, &format!("/api/incidents/{e}/command/request"), json!({})).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/request"),
+        json!({}),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     elw_meldet(&elw).await;
     let f = fuehrung(&elw, e).await;
