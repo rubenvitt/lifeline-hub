@@ -523,7 +523,10 @@ Der Zustand im Kopf des Paneels „Webhook“:
   eingelöst“, „Anbindung widerrufen“, „Anbindung abgelaufen“, das fehlende Recht oder „Instanz
   meldet sich bei einem Hub“. Ereignisse gehen dabei nicht verloren, solange sie nicht älter als
   sieben Tage werden. Meldet sich die Instanz bei einem Hub, lässt sich der Webhook nur noch
-  entfernen; er liefert wieder, sobald die Kopplung endet.
+  entfernen; er liefert wieder, sobald die Kopplung endet. Das Ruhen beendet eine Störung: Danach
+  beginnen die 24 Stunden bis „angehalten“ neu. Ein schon angehaltener Webhook bleibt angehalten;
+  hat sich die Instanz bei einem Hub gemeldet, lässt er sich erst nach dem Ende der Kopplung
+  wieder aufnehmen.
 
 Als zugestellt gilt ein Ereignis, wenn das Fremdsystem es bestätigt. Antwortet es zu spät, kommt
 dasselbe Ereignis noch einmal; das Fremdsystem erkennt das an der Nummer.
