@@ -165,6 +165,21 @@ Notausgang an ist.
 Die übrigen Antworten (API, Anhänge mit `ANHANG_CSP`, Fallback-Schicht `FRAME_ANCESTORS_CSP`)
 bleiben unverändert.
 
+**Der Notausgang erreicht auch installierte Service Worker** (Gegenlese, mit dem Menschen
+abgestimmt am 01.12.2026, „1a“). Der Service Worker (`generateSW`, `navigateFallback`) liefert
+`index.html` aus dem Precache, mit den Köpfen vom Zeitpunkt des Speicherns. Damit ein Neustart mit
+`--csp-nur-bericht` diese Geräte erreicht, ändert `static_files` im Modus `nur-bericht` beim
+Ausliefern von `sw.js` die Revision von `index.html` im eingebetteten Precache-Manifest (etwa ein
+angehängtes `-csp-bericht`). Der Browser sieht einen neuen Service Worker, `onNeedRefresh` zeigt den
+vorhandenen Hinweis „Aktualisierung verfügbar“, und der neue Worker holt `index.html` mit den
+Report-Only-Köpfen. Zurück auf scharf ändert die Revision wieder, derselbe Weg. Die Assets unter
+`assets/` (auch die Worker-Skripte) behalten ihre gespeicherte Policy; das betrifft nur die
+Worker-CSP von HEIC und maplibre, die den Notausgang nicht brauchen (beide laufen scharf ohne
+Verstoß, D4). Ein Rust-Test hält fest, dass `sw.js` je Modus eine andere Revision für `index.html`
+trägt und im scharfen Modus byte-gleich zur Datei ist. Findet `static_files` die Revision nicht
+(anderes Manifest-Format nach einem Workbox-Update), schlägt dieser Test fehl, statt still nichts zu
+tun.
+
 ### D3 — Bericht-Endpunkt `POST /api/csp-reports`
 
 - **Ohne Anmeldung.** Der Browser schickt keine Anmeldung mit, und ein Verstoß auf der
@@ -280,6 +295,15 @@ hält das fest. `https://` bleibt unverändert.
 - **Mitänderungen:** `docs/architektur/AGENTS.md` und `docs/anwender/AGENTS.md` nennen, welche
   Kapitel bei einer neuen ADR bzw. einem neuen Server-Schalter mitzuändern sind (etwa Kapitel 8
   oder 11 der Architekturdoku, Betriebshinweise zu Schaltern). Der Builder folgt diesen Regeln.
+
+### D8a — Austausch-HEIC-Decoder
+
+Abgestimmt am 01.12.2026 („2a“): Die Policy bleibt auch mit `--heic-decoder-verzeichnis` streng.
+Ein Austausch-Decoder (LGPL, LFH-1000) muss ohne dynamische Codeerzeugung gebaut sein (Emscripten
+`-sDYNAMIC_EXECUTION=0`, wie der mitgelieferte libheif-js 1.23.5). Sonst bricht nur die
+HEIC-Vorschau, der Verstoß (`script-src`, `eval`) steht im Log, und der Betreiber kann
+`--csp-nur-bericht` setzen. Die Bedingung steht in ADR-0125, in `frontend/src/heic/LIESMICH.md`
+und in der Hilfe des Schalters `--heic-decoder-verzeichnis`.
 
 ### D9 — Geräteprüfung vor dem Merge (Mensch)
 
