@@ -14093,6 +14093,13 @@
           "art"
         ],
         "properties": {
+          "adresse": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Normalisierte Adresse, an die ein Standardcode gebunden ist (LLH-2233); fehlt bei „vor\nOrt“."
+          },
           "art": {
             "$ref": "#/components/schemas/InstanzKopplungArt",
             "description": "Art der Kopplung, die der Code stiftet (LLH-1497)."

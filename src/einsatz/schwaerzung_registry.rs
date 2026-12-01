@@ -227,6 +227,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("lagebesprechung_angekuendigt_faellig_at", G_ZEIT),
             retain("abgeschlossen_at", G_ZEIT),
             retain("abgeschlossen_von", G_FK),
+            // Zahl der Abschlüsse; ein Spiegel erkennt daran einen verpassten (LLH-2229).
+            retain("abschluss_zaehler", G_ZAEHLER),
             retain("einsatzart", G_ENUM),
             retain("einsatznummer_intern", G_ZAEHLER),
             retain("nummer_jahr", G_ZAEHLER),
@@ -3636,6 +3638,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_at", G_ZEIT),
             retain("katalog_ab", G_SPIEGEL),
             retain("bruch_offen", G_SPIEGEL),
+            // Ob der Spiegel den Abschlusszähler des Führers kennt (LLH-2229).
+            retain("abschluss_zaehler_bekannt", G_SPIEGEL),
         ],
     },
     // Bruchstelle beim Führungswechsel (LLH-1641, E6): Inhalte eigener, nicht abgeglichener

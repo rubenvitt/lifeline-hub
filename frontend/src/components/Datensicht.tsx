@@ -631,6 +631,14 @@ interface DatensichtProps<T extends object, K extends string> {
    * (Touch, Portal). Die Menüs des Kartenfußs (`weitere`) melden sich selbst.
    */
   halten?: boolean;
+  /**
+   * Meldet den Wechsel des Haltezustands (LLH-2246, `frontend/AGENTS.md`, „Zufluss der
+   * `Datensicht`“): `true`, sobald die Schleuse Menge und Folge hält, `false`, wenn sie wieder offen
+   * ist, eine Benutzeraktion neu ordnet (danach gleich wieder `true`) oder die Sicht aushängt. Eine Fläche über der Sicht, die mit dem Live-Strom wächst, hält
+   * damit mit, statt die gehaltene Liste unter dem Zeiger zu verschieben. Gemeldet wird vor dem
+   * Bildaufbau (Layout-Effekt), nur der Wechsel.
+   */
+  onGehaltenAenderung?: (gehalten: boolean) => void;
 }
 
 // ── Konstanten ───────────────────────────────────────────────────────────────────────
@@ -1167,6 +1175,7 @@ export default function Datensicht<T extends object, const K extends string>(
     aufklappen,
     zeilenFehler,
     halten = false,
+    onGehaltenAenderung,
     gedaechtnis,
     mehrzahl,
   } = props;
@@ -1592,6 +1601,34 @@ export default function Datensicht<T extends object, const K extends string>(
     wurzel,
     halten: halten || kartenMenueOffen.size > 0 || kontext.offen || isBearbeitungOffen,
   });
+
+  /**
+   * Haltezustand nach außen (LLH-2246). Gehalten ist nur `gefroren`: der Auftrag `neu` folgt einer
+   * Benutzeraktion (Bannerklick, Sortierung, Suche, Filter), und die zeigt alles Wartende, auch das
+   * einer Fläche darüber. Er meldet also kurz `false`, das erneute Einfrieren gleich danach `true`;
+   * beides fällt in Layout-Effekte vor demselben Bildaufbau. Die Rückruf-Ref hält den jüngsten
+   * Rückruf, ohne den Effekt je Render neu zu starten; `gemeldet` sorgt dafür, dass nur der Wechsel
+   * ankommt und das Aushängen ein offenes `true` schließt.
+   */
+  const gehalten = schleuse.art === 'gefroren';
+  const onGehaltenRef = useRef(onGehaltenAenderung);
+  useLayoutEffect(() => {
+    onGehaltenRef.current = onGehaltenAenderung;
+  });
+  const gemeldet = useRef(false);
+  useLayoutEffect(() => {
+    if (gemeldet.current === gehalten) return;
+    gemeldet.current = gehalten;
+    onGehaltenRef.current?.(gehalten);
+  }, [gehalten]);
+  useLayoutEffect(
+    () => () => {
+      if (!gemeldet.current) return;
+      gemeldet.current = false;
+      onGehaltenRef.current?.(false);
+    },
+    [],
+  );
 
   // ── DEV-Diagnose ──────────────────────────────────────────────────────────────────
   /**

@@ -846,6 +846,9 @@ Herleitung in
   der Signatur gelesen.
 - **Das Protokoll kennt Richtung, nicht Hub und ELW** (`InstanzKopplungRichtung`): wer einlöst,
   meldet sich; die erreichte Seite baut nie eine Verbindung auf.
+- **Ein Standardcode ist an eine Adresse gebunden** (LLH-2233,
+  [ADR-0126](../docs/architektur/entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)):
+  die signierte Einlöse-Antwort nennt sie, die einlösende Seite koppelt nur über genau diese.
 - **`instanz::PROTOKOLL` erhöhen** heißt: die vorige Version bleibt im Code, bis die übernächste
   kommt; Melden geht über alle Versionen (`extractor::check_protokoll`) und sein Schema
   (`melden::MeldenAnfrage`, `MeldenAntwort`) wächst nur additiv. Einzige Ausnahme ist der Sprung

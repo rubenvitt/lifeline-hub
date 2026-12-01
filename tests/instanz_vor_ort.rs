@@ -191,12 +191,12 @@ async fn ein_standardcode_ueber_selbstsigniertes_zertifikat_scheitert_ohne_verbr
     let elw1 = instanz_tls().await;
     let elw2 = instanz().await;
     schluessel(&elw1).await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &elw1.app,
         "POST",
         "/api/admin/instance/codes",
         &elw1.admin,
-        None,
+        Some(&json!({"adresse": elw1.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -227,6 +227,30 @@ async fn ausstellen_vor_ort_ohne_eigenes_tls_endet_mit_409() {
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert!(v["error"].as_str().unwrap().contains("--tls"), "{v}");
+}
+
+/// LLH-2233: Ein Code „vor Ort“ bindet keine Adresse, auch wenn eine mitkommt; das gepinnte
+/// Zertifikat trägt die Kopplung (ADR-0029).
+#[tokio::test]
+async fn code_vor_ort_ignoriert_die_adresse() {
+    let elw1 = instanz_tls().await;
+    schluessel(&elw1).await;
+    let (s, v) = common::anfrage_json(
+        &elw1.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &elw1.admin,
+        Some(&json!({"art": "vor_ort", "adresse": "https://x.example"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(v["adresse"].is_null(), "{v}");
+    let gespeichert: Option<String> =
+        sqlx::query_scalar("SELECT adresse FROM instanz_kopplungscode")
+            .fetch_one(&elw1.pool)
+            .await
+            .unwrap();
+    assert_eq!(gespeichert, None);
 }
 
 #[tokio::test]
@@ -2324,12 +2348,12 @@ async fn die_art_bleibt_solange_gelieferte_geheimnisse_gelten() {
 #[tokio::test]
 async fn ein_standardcode_an_einer_direktkopplung_nennt_die_bestehende_art() {
     let (elw1, elw2) = vor_ort().await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &elw1.app,
         "POST",
         "/api/admin/instance/codes",
         &elw1.admin,
-        None,
+        Some(&json!({"adresse": elw1.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

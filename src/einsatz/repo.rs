@@ -861,7 +861,8 @@ pub const ABSCHLUSS_ETB: &str = "Einsatz abgeschlossen";
 /// Das `status = 'aktiv'`-Prädikat im WHERE schützt gegen Races; die fachliche
 /// 409-Prüfung erfolgt zusätzlich im Handler. Die ETB-Kennungen sind die des Eintrags
 /// „Einsatz abgeschlossen“ (zuerst), der automatischen Frist, der Nachbereitung und der
-/// Kategorie-Fristen; ein Re-Close-No-Op liefert keine.
+/// Kategorie-Fristen; ein Re-Close-No-Op liefert keine. Ein wirksamer Abschluss zählt
+/// `abschluss_zaehler` hoch, an dem ein Spiegel einen verpassten Abschluss erkennt (LLH-2229).
 pub async fn abschliessen(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -888,7 +889,8 @@ pub async fn abschliessen(
     let mut tx = pool.begin().await?;
     let ergebnis = sqlx::query(
         "UPDATE einsatz \
-         SET status = ?, abgeschlossen_at = datetime('now'), abgeschlossen_von = ? \
+         SET status = ?, abgeschlossen_at = datetime('now'), abgeschlossen_von = ?, \
+             abschluss_zaehler = abschluss_zaehler + 1 \
          WHERE id = ? AND status = 'aktiv'",
     )
     .bind(STATUS_ABGESCHLOSSEN)

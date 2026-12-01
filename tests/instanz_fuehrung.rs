@@ -79,12 +79,12 @@ async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -2065,12 +2065,12 @@ async fn der_zweite_code_traegt() {
 /// Eine weitere ELW derselben Hub-Org.
 async fn weiterer_elw(hub: &Instanz) -> Instanz {
     let elw = instanz(true).await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -2345,12 +2345,12 @@ async fn eine_kopplung_zur_fuehrenden_elw_macht_den_konflikt_nicht_zur_uebernahm
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &elw2.app,
         "POST",
         "/api/admin/instance/codes",
         &elw2.admin,
-        None,
+        Some(&json!({"adresse": elw2.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -2885,12 +2885,12 @@ async fn widerruf_raeumt_eine_offene_uebernahme() {
 /// Zweiter ELW derselben Hub-Org, am Hub gekoppelt.
 async fn zweiter_elw(hub: &Instanz) -> Instanz {
     let elw2 = instanz(true).await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -6946,12 +6946,12 @@ async fn nach_neuer_kopplung_stehen_die_akten_wieder_und_bleiben() {
         .await
         .unwrap();
     assert_eq!(zustand, "vom_gegenueber_widerrufen");
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

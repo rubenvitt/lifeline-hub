@@ -317,6 +317,11 @@ export default function KraefteuebersichtPage() {
   const [markiert, setMarkiert] = useState<string | null>(null);
   /** Liste oder Abschnitte (D4, D8), je Gerät gemerkt wie ein `KlappBand`. */
   const [darstellung, setDarstellung] = useState<Darstellung>(gemerkteDarstellung);
+  /**
+   * Hält die Einheitenliste ihren Zufluss, hält „Braucht Aufmerksamkeit“ darüber seine Höhe mit
+   * (LLH-2246, `frontend/AGENTS.md`, „Zufluss der `Datensicht`“). Die Sicht „Abschnitte“ hält nicht.
+   */
+  const [listeGehalten, setListeGehalten] = useState(false);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -1076,6 +1081,7 @@ export default function KraefteuebersichtPage() {
             eintraege={aufmerksamkeit}
             onWahl={(eid, mittel) => oeffne(`eh-${eid}`, mittel)}
             onAlle={() => setFilter((f) => ({ ...f, sicht: 'aufmerksamkeit' }))}
+            halten={darstellung === 'liste' && listeGehalten}
           />
         </div>
 
@@ -1204,6 +1210,7 @@ export default function KraefteuebersichtPage() {
               ladend={ladend}
               leerText={leerText}
               spaltenSchalterAussen={keineSpaltenwahl}
+              onGehaltenAenderung={setListeGehalten}
               onZeileKlick={(l) => oeffne(l.key)}
               zeilenKlasse={(l) => {
                 const h = hinweiseJeKey.get(l.key);

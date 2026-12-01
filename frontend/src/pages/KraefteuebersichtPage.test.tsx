@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -751,6 +751,37 @@ describe('KraefteuebersichtPage — Braucht Aufmerksamkeit (LLH-2241 D3)', () =>
     );
     expect(paneel()).toBeNull();
     expect(screen.queryByText(/Keine Rückmeldung/)).toBeNull();
+  });
+
+  it('hält die Liste, wartet ein neuer Ausfall im Paneel (LLH-2246)', async () => {
+    mitEinheit();
+    const client = neuerQueryClient();
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteuebersichtPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/kraefteuebersicht', client },
+    );
+    await waitFor(() => expect(eintraege()).toEqual([['1. ZugKeine Rückmeldung', 'alarm']]));
+    await warteAufZeile('eh-20');
+    const sicht = within(liste()!).getByRole('region');
+    fireEvent.pointerMove(sicht, { pointerType: 'mouse' });
+
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
+    ]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(1) }));
+    await waitFor(() => expect(paneel()).toHaveTextContent('2 · 1 neu'));
+    expect(eintraege(), 'der Ausfall wartet').toEqual([['1. ZugKeine Rückmeldung', 'alarm']]);
+
+    fireEvent.pointerLeave(sicht, { pointerType: 'mouse' });
+    await waitFor(() =>
+      expect(eintraege()).toEqual([
+        ['1. ZugHLF 20 1/44-1 nicht einsatzbereit', 'alarm'],
+        ['1. ZugKeine Rückmeldung', 'alarm'],
+      ]),
+    );
+    expect(paneel()).not.toHaveTextContent('neu');
   });
 });
 
