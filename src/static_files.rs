@@ -80,6 +80,11 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>, csp: Csp
     let pfad = if pfad.is_empty() { "index.html" } else { pfad };
 
     if let Some(daten) = get(pfad) {
+        let daten = if pfad == "sw.js" {
+            sw_fuer_modus(daten, csp)
+        } else {
+            daten
+        };
         return baue_antwort(pfad, daten, csp);
     }
 
@@ -98,6 +103,36 @@ fn statische_antwort(pfad: &str, get: impl Fn(&str) -> Option<Vec<u8>>, csp: Csp
             .body(Body::from("Frontend nicht eingebettet"))
             .unwrap(),
     }
+}
+
+/// Marke an der Revision von `index.html` im Precache-Manifest, solange `--csp-nur-bericht` gilt.
+const SW_BERICHT_MARKE: &str = "-csp-bericht";
+
+/// `sw.js` je CSP-Modus (LLH-2234, Spec D2). Der Service Worker liefert `index.html` aus seinem
+/// Precache mit den Köpfen vom Zeitpunkt des Speicherns. Damit der Notausgang auch installierte
+/// Worker erreicht, hängt der Modus `ReportOnly` eine Marke an die Revision von `index.html`
+/// (`{url:"index.html",revision:"…"}`, Format von `generateSW`): der Browser sieht einen neuen
+/// Worker, `onNeedRefresh` meldet die Aktualisierung, und der neue holt die Seite neu. Scharf
+/// bleibt die Datei byte-gleich. Findet sich die Revision nicht, bleibt sie ebenfalls
+/// unverändert; `sw_revision_steht_im_gebauten_manifest` hält das Format fest.
+fn sw_fuer_modus(daten: Vec<u8>, mode: CspMode) -> Vec<u8> {
+    const ANFANG: &[u8] = br#"url:"index.html",revision:""#;
+    if mode == CspMode::Enforce {
+        return daten;
+    }
+    let Some(start) = daten.windows(ANFANG.len()).position(|w| w == ANFANG) else {
+        return daten;
+    };
+    let wert = start + ANFANG.len();
+    let Some(laenge) = daten[wert..].iter().position(|&b| b == b'"') else {
+        return daten;
+    };
+    let ende = wert + laenge;
+    let mut neu = Vec::with_capacity(daten.len() + SW_BERICHT_MARKE.len());
+    neu.extend_from_slice(&daten[..ende]);
+    neu.extend_from_slice(SW_BERICHT_MARKE.as_bytes());
+    neu.extend_from_slice(&daten[ende..]);
+    neu
 }
 
 fn baue_antwort(pfad: &str, daten: Vec<u8>, csp: CspMode) -> Response {
@@ -517,5 +552,59 @@ mod tests {
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
             "application/json"
         );
+    }
+
+    /// Ein Ausschnitt im Format, das `vite-plugin-pwa` (`generateSW`) in `sw.js` schreibt.
+    const SW_BEISPIEL: &[u8] = br#"s.precacheAndRoute([{url:"index.html",revision:"f5b19c0f399178fa1aad88a876fe77d6"},{url:"alarm-sw.js",revision:"1"}],{})"#;
+
+    /// Scharf (Vorgabe) bleibt `sw.js` unverändert (LLH-2234).
+    #[test]
+    fn sw_scharf_bleibt_bytegleich() {
+        assert_eq!(
+            sw_fuer_modus(SW_BEISPIEL.to_vec(), CspMode::Enforce),
+            SW_BEISPIEL
+        );
+    }
+
+    /// Im Notausgang ändert sich nur die Revision von `index.html`: der Browser sieht einen neuen
+    /// Service Worker, der die Seite mit den Report-Only-Köpfen neu holt (Spec D2).
+    #[test]
+    fn sw_bericht_aendert_nur_index_revision() {
+        let neu =
+            String::from_utf8(sw_fuer_modus(SW_BEISPIEL.to_vec(), CspMode::ReportOnly)).unwrap();
+        assert!(neu.contains(
+            r#"{url:"index.html",revision:"f5b19c0f399178fa1aad88a876fe77d6-csp-bericht"}"#
+        ));
+        assert!(neu.contains(r#"{url:"alarm-sw.js",revision:"1"}"#));
+        assert_eq!(neu.len(), SW_BEISPIEL.len() + "-csp-bericht".len());
+    }
+
+    /// Der gebaute Service Worker trägt das erwartete Format; ändert ein Workbox-Update es, wird
+    /// dieser Test rot statt dass der Notausgang still nichts tut. Ohne `frontend/dist` prüft er
+    /// nichts und sagt das.
+    #[test]
+    fn sw_revision_steht_im_gebauten_manifest() {
+        let pfad = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("frontend/dist/sw.js");
+        let Ok(daten) = std::fs::read(&pfad) else {
+            eprintln!("frontend/dist/sw.js fehlt: Manifest-Format nicht geprüft");
+            return;
+        };
+        assert_ne!(sw_fuer_modus(daten.clone(), CspMode::ReportOnly), daten);
+    }
+
+    /// Der Fallback wendet die Umschreibung auf `sw.js` an, sonst auf nichts.
+    #[test]
+    fn statische_antwort_schreibt_nur_sw_um() {
+        use axum::body::to_bytes;
+        let get = |_: &str| Some(SW_BEISPIEL.to_vec());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let koerper = |pfad: &str| {
+            let resp = statische_antwort(pfad, get, CspMode::ReportOnly);
+            rt.block_on(to_bytes(resp.into_body(), usize::MAX)).unwrap()
+        };
+        assert!(String::from_utf8_lossy(&koerper("/sw.js")).contains("-csp-bericht"));
+        assert_eq!(&koerper("/assets/x.js")[..], SW_BEISPIEL);
     }
 }
