@@ -105,6 +105,9 @@ einer eigenen Datei, damit sie nicht um den Schreiber konkurrieren (`src/cache_d
 Schema wächst nur über Migrationen in `migrations/`, eingespielt beim Start
 (`sqlx::migrate!` in `src/db.rs`). Wie sie nummeriert werden und dass sie unveränderlich sind,
 regelt die [`migrations/AGENTS.md`](../../migrations/AGENTS.md), Abschnitt „Migrationsvergabe“.
+Eine nur lesende Anweisung rechnet höchstens fünf Sekunden (`src/db/lesefrist.rs`,
+[ADR-0125](entscheidungen/ADR-0125-eine-nur-lesende-datenbankanweisung-rechnet-hoechstens-fuenf-sekunden.md)):
+eine abgebrochene Anfrage gibt ihre Verbindung so sofort an den Pool zurück.
 
 Zwei Regeln sitzen als SQLite-Trigger in der Datenbank statt im Code, damit kein Schreibweg sie
 umgeht (LLH-1493, `migrations/0306_stammdaten_verteilung.sql`): Jede Änderung an einer
@@ -246,7 +249,8 @@ Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache
 selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmenschutz
 (`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
 `no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
-vorerst als Report-Only ([ADR-0117](entscheidungen/ADR-0117-jede-antwort-traegt-rahmenschutz-und-referrer-policy-die-app-csp-gilt-zunaechst-nur-als-report-only.md);
+scharf; Verstöße meldet der Browser gedrosselt ins Server-Log, `--csp-nur-bericht` ist der
+Notausgang ([ADR-0127](entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md);
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).

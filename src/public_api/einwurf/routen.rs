@@ -62,13 +62,8 @@ async fn check_einwurf(
         Ok(p) => p,
         Err(never) => match never {},
     };
-    if let Some(ip) = peer_ip {
-        if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::maschine::sperre(ip) {
-            if let Some(still) = zeile {
-                tracing::warn!(%ip, still, "Maschinenwege für diese Quelle gesperrt");
-            }
-            return Err(ApiError::rate_limited(60));
-        }
+    if crate::public_api::machine::quelle_gesperrt(peer_ip) {
+        return Err(ApiError::rate_limited(60));
     }
 
     let gefunden = {

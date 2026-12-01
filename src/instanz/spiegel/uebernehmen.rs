@@ -305,6 +305,9 @@ async fn uebernehme_zeilen(
             Err(f) => return Err(f),
         }
     }
+    // Vor dem Anlegen (LLH-2227): Eine neue Zeile kann die ID einer Zeile einnehmen, die eben per
+    // CASCADE ging; deren Eintrag gälte sonst für sie.
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Anlegen und Ändern, in Runden, bis keine wartende Zeile mehr vorankommt.
     let mut wartend: Vec<&Zeile> = l
         .zeilen
@@ -486,6 +489,8 @@ async fn uebernehme_zeilen(
     }
     ergebnis.hinweise.extend(abweichungen.hinweise());
     super::anhang::merke_inhalte(conn, einsatz_id, &ergebnis.inhalte).await?;
+    // Was per CASCADE mit einer Elternzeile ging, hat `loeschen` nicht erreicht (LLH-2227).
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Ab 0 geliefert (neu, wieder angebunden oder der Führer nach einer Wiederherstellung):
     // der Stand gilt, wie er kommt. Ebenso, wenn eine Zeile nicht übernommen wurde, auch wenn er
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
@@ -552,7 +557,7 @@ async fn loeschen(
     .execute(&mut *conn)
     .await?;
     if t.blob.is_some() && geloescht.rows_affected() > 0 {
-        super::anhang::vergiss(conn, t.name, &lokal).await?;
+        super::anhang::vergiss(conn, einsatz_id, t.name, &lokal).await?;
     }
     sqlx::query(
         "DELETE FROM spiegel_herkunft WHERE einsatz_id = ? AND art = ? AND fremder_schluessel = ?",
@@ -610,13 +615,17 @@ async fn kopf_uebernehmen(
     if let Some(hinweis) = limit_gelieferte_nummer(&mut werte) {
         hinweise.push(hinweis);
     }
+    limit_gelieferten_zaehler(&mut werte);
     if let Some(id) = vorhanden {
         // Ein Führer, der nie geschwärzt hat, überschreibt die eigene Marke nicht: Hat diese Seite
         // während einer Trennung selbst geschwärzt, ist ihre Bruchstelle schon geschwärzt
         // gesichert, und ein Wechsel auf NULL räumte sie grundlos (Review #1284).
         werte.retain(|(s, v)| !(s == "schwaerzung_marke" && v.is_null()));
         let wechsel = status_wechsel(conn, id, &werte).await?;
-        if wechsel == Some(StatusWechsel::Wiedereroeffnet) {
+        // LLH-2229: Abschluss und Wiederöffnen ohne Abgleich dazwischen sieht der Status nicht
+        // (`aktiv` → `aktiv`), wohl aber der Abschlusszähler des Führers.
+        let verpasst = wechsel.is_none() && abschluss_verpasst(conn, id, &werte).await?;
+        if wechsel == Some(StatusWechsel::Wiedereroeffnet) || verpasst {
             beende_zugaenge(conn, id).await?;
         }
         update(conn, t.name, &werte, "id", &id.to_string(), None).await?;
@@ -707,15 +716,58 @@ async fn status_wechsel(
     })
 }
 
+/// `true`, wenn der gelieferte Abschlusszähler über dem hiesigen liegt: Der Führer hat seit dem
+/// letzten Abgleich mindestens einmal abgeschlossen (LLH-2229). Ein Führer ohne die Spalte
+/// (älterer Stand) liefert keinen Zähler; dann bleibt es beim Vergleich des Status. Kennt der
+/// Spiegel den Zähler noch nicht (`einsatz_spiegel.abschluss_zaehler_bekannt`, ein Spiegel von vor
+/// Migration 0408), übernimmt er den gelieferten nur: Ob dazwischen ein Abschluss lag, weiß er
+/// nicht, und ein Zugang soll nicht ohne Abschluss enden.
+///
+/// Bekannte Grenze (Entscheidung 01.12.2026): Der Zähler gilt über Führungswechsel hinweg. Schließt
+/// nach einer Notübernahme der neue Führer ab, dessen Zähler unter dem des alten lag, erkennt der
+/// alte als Spiegel diesen Abschluss erst, wenn der gelieferte Zähler seinen übersteigt.
+async fn abschluss_verpasst(
+    conn: &mut SqliteConnection,
+    id: i64,
+    werte: &[(String, Value)],
+) -> Result<bool, AppError> {
+    let Some(geliefert) = werte
+        .iter()
+        .find(|(s, _)| s == "abschluss_zaehler")
+        .and_then(|(_, v)| v.as_i64())
+    else {
+        return Ok(false);
+    };
+    let (hier, bekannt): (i64, bool) = sqlx::query_as(
+        "SELECT e.abschluss_zaehler, s.abschluss_zaehler_bekannt FROM einsatz e \
+         JOIN einsatz_spiegel s ON s.einsatz_id = e.id WHERE e.id = ?",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if !bekannt {
+        sqlx::query(
+            "UPDATE einsatz_spiegel SET abschluss_zaehler_bekannt = 1 WHERE einsatz_id = ?",
+        )
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        return Ok(false);
+    }
+    Ok(geliefert > hier)
+}
+
 /// Beendet am Spiegel Gerätekopplungen, Freigaben für Maschinenzugänge, Zuschaltungen von
 /// Drohnenquellen, Lagebild-Links und Helfer-Einladungen (LLH-1814, LLH-2105, LLH-2197, Spec
 /// `einsatz-abschluss`: beide MUST nach dem Abschluss beendet bleiben). Beide Tabellen werden
 /// nicht gespiegelt ([`super::art`]); was eine Führungsübergabe am abgebenden Ende stehen ließ,
 /// galt bisher nur über den Status als beendet und lebte mit dem Wiederöffnen beim Führer wieder
-/// auf. Der Aufrufer ruft dies, solange der Einsatz hier `abgeschlossen` steht: dann schreibt der
-/// Trigger der Freigabe kein Ereignis (Migration 0345, das Ende ist schon gemeldet). Beim
-/// Abschluss endet beides, beim Rückweg nach `aktiv` noch einmal, was ein älterer Stand am
-/// abgeschlossenen Spiegel stehen ließ.
+/// auf. Der Aufrufer ruft dies beim Abschluss und beim Rückweg nach `aktiv`, solange der Einsatz
+/// hier `abgeschlossen` steht: dann schreibt der Trigger der Freigabe kein Ereignis (Migration
+/// 0345, das Ende ist schon gemeldet). Beim Rückweg endet noch einmal, was ein älterer Stand am
+/// abgeschlossenen Spiegel stehen ließ. Hat der Spiegel den Abschluss verpasst (LLH-2229), steht
+/// er hier die ganze Zeit `aktiv`; dann meldet der Trigger das Ende (`einsatz.closed`), das an
+/// diesem Spiegel nie gemeldet wurde.
 async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), AppError> {
     crate::geraet::repo::widerrufe_am_spiegel(conn, id).await?;
     crate::public_api::freigabe::delete_fuer_einsatz_tx(conn, id).await?;
@@ -754,6 +806,17 @@ fn limit_gelieferte_nummer(werte: &mut Vec<(String, Value)>) -> Option<String> {
         "{NUMMER_HINWEIS} (Jahr {jahr}, laufende Nummer {lfd}); Jahr und laufende Nummer nicht \
          übernommen."
     ))
+}
+
+/// Den Abschlusszähler der Gegenstelle nimmt der Spiegel nur als Ganzzahl von 0 bis unter
+/// `i64::MAX` (LLH-2229, `src/AGENTS.md`, Instanzkopplung: Daten der Gegenstelle erst prüfen).
+/// Jeder andere Wert fällt weg, der hiesige bleibt: Als Text oder Kommazahl gespeichert, läse ihn
+/// [`abschluss_verpasst`] beim nächsten Kopf nicht, und jede Übernahme des Kopfs scheiterte; an
+/// der Grenze machte das Hochzählen nach einer Führungsübergabe eine Kommazahl daraus.
+fn limit_gelieferten_zaehler(werte: &mut Vec<(String, Value)>) {
+    werte.retain(|(s, v)| {
+        s != "abschluss_zaehler" || v.as_i64().is_some_and(|n| (0..i64::MAX).contains(&n))
+    });
 }
 
 /// Anfang des Hinweises zu einer Einsatznummer außerhalb der Grenzen; an ihm erkennt
@@ -907,7 +970,9 @@ pub(super) fn normalize_funktion(werte: &mut [(String, Value)], geschwaerzt: boo
     }
 }
 
-/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt).
+/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt). Nur eine
+/// Zeile dieses Einsatzes: Eine Herkunft kann auf eine ID zeigen, die diese Instanz in einem
+/// anderen Einsatz neu vergeben hat (LLH-2228); dann fehlt das Ziel noch.
 async fn ziel_lokal(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -917,7 +982,7 @@ async fn ziel_lokal(
     if ziel == "einsatz" {
         return Ok(Some(einsatz_id));
     }
-    let lokal = match abbildung::einsatz_lokal(conn, einsatz_id, ziel, fremd).await? {
+    let lokal = match abbildung::einsatz_lokal_hier(conn, einsatz_id, ziel, fremd).await? {
         Some(l) => Some(l),
         // Eine mitbenutzte Katalogzeile (LLH-1629).
         None => katalog::lokal(conn, einsatz_id, ziel, fremd).await?,
@@ -1511,6 +1576,33 @@ mod tests {
 
     use super::*;
 
+    /// LLH-2229: Ein Abschlusszähler der Gegenstelle, der keine Ganzzahl von 0 bis unter
+    /// `i64::MAX` ist, fällt weg; sonst läse der nächste Kopf ihn hier nicht als Zahl, und jede
+    /// Übernahme des Kopfs scheiterte.
+    #[test]
+    fn ein_ungueltiger_abschlusszaehler_faellt_weg() {
+        use serde_json::json;
+        let mit = |v: Value| vec![("abschluss_zaehler".to_string(), v)];
+        for gueltig in [json!(0), json!(7), json!(i64::MAX - 1)] {
+            let mut werte = mit(gueltig.clone());
+            limit_gelieferten_zaehler(&mut werte);
+            assert_eq!(werte, mit(gueltig));
+        }
+        for ungueltig in [
+            json!(-1),
+            json!(i64::MAX),
+            json!(u64::MAX),
+            json!(1.5),
+            json!("1"),
+            json!(null),
+            json!({ "n": 1 }),
+        ] {
+            let mut werte = mit(ungueltig.clone());
+            limit_gelieferten_zaehler(&mut werte);
+            assert!(werte.is_empty(), "{ungueltig} fällt weg");
+        }
+    }
+
     #[tokio::test]
     async fn stand_bildet_fremdebenen_ids_ab() {
         let pool = crate::db::test_pool().await;
@@ -1524,6 +1616,24 @@ mod tests {
              RETURNING id",
         )
         .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        let b: i64 = sqlx::query_scalar(
+            "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+             VALUES (1, 'B', 'b-ebene', 'h') RETURNING id",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        // Die Ebene liegt im Einsatz; nur dann bildet die Herkunft ab (LLH-2228).
+        sqlx::query(
+            "INSERT INTO karte_fremdebene (id, einsatz_id, name, quelle, farbe, angelegt_von, \
+             erstellt_at, geaendert_at) VALUES (42, ?, 'A', 'datei', 'fremd-1', ?, \
+             '2026-11-25 10:00:00', '2026-11-25 10:00:00')",
+        )
+        .bind(e)
+        .bind(b)
+        .execute(&mut *conn)
         .await
         .unwrap();
         sqlx::query(

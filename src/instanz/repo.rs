@@ -169,10 +169,11 @@ pub async fn code_ausstellen(
     von: i64,
     laeuft_ab_at: &str,
     art: InstanzKopplungArt,
+    adresse: Option<&str>,
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO instanz_kopplungscode (suche, org_id, k_einloeser, k_aussteller, \
-         ausgestellt_von, laeuft_ab_at, art) VALUES (?, ?, ?, ?, ?, ?, ?)",
+         ausgestellt_von, laeuft_ab_at, art, adresse) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&ableitung.suche)
     .bind(org_id)
@@ -181,6 +182,7 @@ pub async fn code_ausstellen(
     .bind(von)
     .bind(laeuft_ab_at)
     .bind(art.as_str())
+    .bind(adresse)
     .execute(pool)
     .await?;
     Ok(())
@@ -195,6 +197,9 @@ pub struct OffenerCode {
     pub ausgestellt_von: Option<i64>,
     /// Art der Kopplung, die der Code stiftet (LLH-1497).
     pub art: InstanzKopplungArt,
+    /// Normalisierte Adresse, an die ein Standardcode gebunden ist (LLH-2233); `None` bei „vor
+    /// Ort“.
+    pub adresse: Option<String>,
 }
 
 /// Liest einen noch nicht eingelösten, nicht abgelaufenen Code.
@@ -203,15 +208,16 @@ pub async fn find_offener_code(
     suche: &str,
     jetzt: &str,
 ) -> Result<Option<OffenerCode>, AppError> {
-    let zeile: Option<(i64, String, String, Option<i64>, String)> = sqlx::query_as(
-        "SELECT org_id, k_einloeser, k_aussteller, ausgestellt_von, art FROM instanz_kopplungscode \
+    let zeile: Option<(i64, String, String, Option<i64>, String, Option<String>)> = sqlx::query_as(
+        "SELECT org_id, k_einloeser, k_aussteller, ausgestellt_von, art, adresse \
+         FROM instanz_kopplungscode \
          WHERE suche = ? AND eingeloest_at IS NULL AND laeuft_ab_at > ?",
     )
     .bind(suche)
     .bind(jetzt)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((org_id, ke, ka, von, art)) = zeile else {
+    let Some((org_id, ke, ka, von, art, adresse)) = zeile else {
         return Ok(None);
     };
     let lesen = |t: &str| -> Result<[u8; 32], AppError> {
@@ -226,6 +232,7 @@ pub async fn find_offener_code(
         ausgestellt_von: von,
         art: InstanzKopplungArt::parse(&art)
             .ok_or_else(|| AppError::Internal("Kopplungscode beschädigt".into()))?,
+        adresse,
     }))
 }
 
@@ -802,17 +809,25 @@ pub async fn save_meldeversuch(
 }
 
 /// Grund eines gescheiterten Neuauflösens (LLH-2181): nur der Text, Fehlversuche und nächste
-/// Meldung hat der Meldelauf schon gesetzt.
+/// Meldung hat der Meldelauf schon gesetzt. Nur, solange die Kopplung noch so steht wie beim Start
+/// des Jobs (`kopplung`: Adresse und Schlüssel) und seither keine Meldung durchkam
+/// (`fehlversuche > 0`); sonst überschriebe ein veralteter Job ein neues Einlösen (LLH-2235).
 pub async fn save_letzter_fehler(
     conn: &mut SqliteConnection,
-    kopplung_id: i64,
+    kopplung: &KopplungZeile,
     fehler: &str,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE instanz_kopplung SET letzter_fehler = ? WHERE id = ?")
-        .bind(fehler)
-        .bind(kopplung_id)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "UPDATE instanz_kopplung SET letzter_fehler = ? \
+         WHERE id = ? AND fehlversuche > 0 AND gegenueber_adresse IS ? \
+         AND gegenueber_schluessel = ?",
+    )
+    .bind(fehler)
+    .bind(kopplung.id)
+    .bind(kopplung.gegenueber_adresse.as_deref())
+    .bind(&kopplung.gegenueber_schluessel)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -1664,19 +1679,25 @@ pub async fn save_tls_zertifikat_gemeldet(
 }
 
 /// Meldende Seite einer Direktkopplung: neue Adresse der Gegenstelle, im LAN gefunden und signiert
-/// bestätigt (LLH-1497, design.md D6).
+/// bestätigt (LLH-1497, design.md D6). Nur, solange Adresse und Schlüssel noch die von `kopplung`
+/// sind, mit der das Neuauflösen begann (LLH-2235); `false`, wenn sich die Kopplung seither
+/// geändert hat (etwa durch ein neues Einlösen).
 pub async fn save_adresse(
     conn: &mut SqliteConnection,
-    kopplung_id: i64,
+    kopplung: &KopplungZeile,
     adresse: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
+) -> Result<bool, sqlx::Error> {
+    let geaendert = sqlx::query(
         "UPDATE instanz_kopplung SET gegenueber_adresse = ? \
-         WHERE id = ? AND richtung = 'meldet_sich'",
+         WHERE id = ? AND richtung = 'meldet_sich' AND gegenueber_adresse IS ? \
+         AND gegenueber_schluessel = ?",
     )
     .bind(adresse)
-    .bind(kopplung_id)
+    .bind(kopplung.id)
+    .bind(kopplung.gegenueber_adresse.as_deref())
+    .bind(&kopplung.gegenueber_schluessel)
     .execute(&mut *conn)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected();
+    Ok(geaendert > 0)
 }

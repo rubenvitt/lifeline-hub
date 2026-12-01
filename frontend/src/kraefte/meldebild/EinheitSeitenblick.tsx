@@ -38,8 +38,9 @@ import { lagewort } from './lagewort';
 /**
  * Seitenblick einer Einheit (LLH-2241, design.md D6): die ganze Einheit auf einen Blick, rechts
  * als Drawer, am Handy als Vollbild. Nur ansehen (`frontend/AGENTS.md`, „Nur ansehen: Drawer“);
- * einzige Bedienung ist der Handstatus einer Einheit ohne Fahrzeug, wie bisher in der Zeile.
- * Der Fahrzeugstatus steht hier nur zum Lesen, gesetzt wird er in Fahrzeugen und im FMS-Tableau.
+ * bedient wird allein der Status: der Handstatus einer Einheit ohne Fahrzeug und der FMS-Status
+ * jedes Fahrzeugs (LLH-2245), beide als Auslöser an der Statusanzeige. Personen und Material
+ * stehen nur zum Lesen.
  *
  * Datenquelle ist die Einheitenzeile des UNGEFILTERTEN Rasters: auch wenn die Suche nur eine
  * Person trifft, steht hier die ganze Einheit, und `markiert` hebt den Treffer hervor.
@@ -67,6 +68,14 @@ interface EinheitSeitenblickProps {
   /** Auslöser für den Handstatus; `null` ohne Schreibrecht. */
   handStatus: ((z: RasterZeile) => ReactNode) | null;
   handFehler: ZeilenGrund | null;
+  /**
+   * Auslöser für den FMS-Status einer Fahrzeugzeile (LLH-2245, Schreibweg
+   * `kraefte/useFahrzeugStatusWechsel.ts`); `null` ohne Schreibrecht oder Katalog, dann bleibt der
+   * Status lesend. Liefert er für eine Zeile `null`, ebenso.
+   */
+  fahrzeugStatus: ((z: RasterZeile) => ReactNode) | null;
+  /** Grund einer Ablehnung je Fahrzeug (`mittelId`), unter dessen Zeile. */
+  fahrzeugFehler: (efId: number) => ZeilenGrund | null;
   sprungGesperrt: SprungGesperrt;
   onEinheit: (einheitId: number) => void;
   onSchliessen: () => void;
@@ -106,6 +115,7 @@ function MittelZeile({
   markiert,
   einzug = 0,
   nebentext,
+  ausloeser,
 }: {
   zeile: RasterZeile;
   einsatzId: number;
@@ -113,6 +123,8 @@ function MittelZeile({
   markiert: string | null;
   einzug?: number;
   nebentext?: string | null;
+  /** Bedienbarer Status statt der Anzeige (`frontend/AGENTS.md`, „Statuswechsel in Kräfte-Listen“). */
+  ausloeser?: ReactNode;
 }) {
   const { token, rollen } = useRollen();
   return (
@@ -139,15 +151,16 @@ function MittelZeile({
           </span>
         )}
       </span>
-      {z.status && (
-        <Status
-          groesse="klein"
-          ton={z.status.ton}
-          code={z.status.code ?? undefined}
-          wort={z.status.wort}
-          trenner
-        />
-      )}
+      {ausloeser ??
+        (z.status && (
+          <Status
+            groesse="klein"
+            ton={z.status.ton}
+            code={z.status.code ?? undefined}
+            wort={z.status.wort}
+            trenner
+          />
+        ))}
     </div>
   );
 }
@@ -165,6 +178,8 @@ export default function EinheitSeitenblick({
   jetzt,
   handStatus,
   handFehler,
+  fahrzeugStatus,
+  fahrzeugFehler,
   sprungGesperrt,
   onEinheit,
   onSchliessen,
@@ -314,29 +329,34 @@ export default function EinheitSeitenblick({
 
           {fahrzeuge.length > 0 && (
             <Abschnitt titel={`Fahrzeuge · ${fahrzeuge.length}`}>
-              {fahrzeuge.map((f) => (
-                <div key={f.key}>
-                  <MittelZeile
-                    zeile={f}
-                    einsatzId={einsatzId}
-                    gesperrt={sprungGesperrt}
-                    markiert={markiert}
-                    nebentext={personalBekannt && f.besatzung ? besatzungText(f.besatzung) : null}
-                  />
-                  {(f.children ?? [])
-                    .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))
-                    .map((k) => (
-                      <MittelZeile
-                        key={k.key}
-                        zeile={k}
-                        einsatzId={einsatzId}
-                        gesperrt={sprungGesperrt}
-                        markiert={markiert}
-                        einzug={token.paddingLG}
-                      />
-                    ))}
-                </div>
-              ))}
+              {fahrzeuge.map((f) => {
+                const fehler = f.mittelId != null ? fahrzeugFehler(f.mittelId) : null;
+                return (
+                  <div key={f.key}>
+                    <MittelZeile
+                      zeile={f}
+                      einsatzId={einsatzId}
+                      gesperrt={sprungGesperrt}
+                      markiert={markiert}
+                      nebentext={personalBekannt && f.besatzung ? besatzungText(f.besatzung) : null}
+                      ausloeser={fahrzeugStatus?.(f)}
+                    />
+                    {fehler && <ZeilenFehler fehler={fehler.fehler} fallback={fehler.fallback} />}
+                    {(f.children ?? [])
+                      .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))
+                      .map((k) => (
+                        <MittelZeile
+                          key={k.key}
+                          zeile={k}
+                          einsatzId={einsatzId}
+                          gesperrt={sprungGesperrt}
+                          markiert={markiert}
+                          einzug={token.paddingLG}
+                        />
+                      ))}
+                  </div>
+                );
+              })}
             </Abschnitt>
           )}
 

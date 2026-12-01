@@ -90,13 +90,15 @@ async fn schluessel(i: &Instanz, p: &SoftwarePasskey, bezeichnung: &str) -> i64 
     .unwrap()
 }
 
-async fn code(hub: &Instanz) -> String {
-    let (s, v) = common::anfrage(
+/// Stellt am Hub einen Standardcode aus, gebunden an `adresse`, über die der Test einlöst
+/// (LLH-2233).
+async fn code(hub: &Instanz, adresse: &str) -> String {
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -137,7 +139,7 @@ async fn gekoppelt() -> (Instanz, Instanz) {
     let hub = instanz().await;
     let elw = instanz().await;
     schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick A").await;
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     (hub, elw)
@@ -203,12 +205,12 @@ async fn koppeln_tauscht_schluessel_und_meldet_sich() {
 #[tokio::test]
 async fn code_nur_fuer_admin_mit_unterschriftsschluessel() {
     let hub = instanz().await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
@@ -219,11 +221,86 @@ async fn code_nur_fuer_admin_mit_unterschriftsschluessel() {
 
     common::benutzer_anlegen(&hub.app, &hub.admin, "helfer", "keine").await;
     let helfer = common::login_cookie(&hub.app, "helfer", "helferpw1").await;
-    let (s, _) =
-        common::anfrage(&hub.app, "POST", "/api/admin/instance/codes", &helfer, None).await;
+    let (s, _) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &helfer,
+        Some(&json!({"adresse": hub.adresse})),
+    )
+    .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, _) = common::anfrage(&hub.app, "GET", "/api/admin/instance", &helfer, None).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+/// LLH-2233: Ein Standardcode wird an die Adresse gebunden, unter der die andere Instanz ihn
+/// einlöst; ohne sie gibt es keinen.
+#[tokio::test]
+async fn standardcode_ohne_adresse_ist_400() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let (s, v) = common::anfrage(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(v["error"].as_str().unwrap().contains("Adresse"), "{v}");
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &hub.admin,
+        Some(&json!({"adresse": "  "})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM instanz_kopplungscode")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn standardcode_mit_ungueltiger_adresse_ist_400() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &hub.admin,
+        Some(&json!({"adresse": "ftp://hub.example.org"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
+
+#[tokio::test]
+async fn standardcode_bindet_die_normalisierte_adresse() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &hub.admin,
+        Some(&json!({"adresse": "https://Hub.Example.org:443/"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["adresse"], "https://hub.example.org");
+    let gespeichert: Option<String> =
+        sqlx::query_scalar("SELECT adresse FROM instanz_kopplungscode")
+            .fetch_one(&hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(gespeichert.as_deref(), Some("https://hub.example.org"));
 }
 
 /// Die Nachlieferung teilt sich eine Grenze über alle Orgs der Antwort; was nicht passt, folgt
@@ -321,12 +398,12 @@ async fn code_nur_bis_zur_grenze_gueltiger_schluessel() {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
@@ -360,7 +437,7 @@ async fn grundstock_bis_zur_grenze_geht_ganz_durch_und_darueber_scheitert_das_ko
         let p = SoftwarePasskey::new(&format!("k{n}"), [n as u8 + 1; 32]);
         schluessel(&hub, &p, "Stick").await;
     }
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(gueltige_fremde(elw.pool.clone()).await, max as i64);
@@ -373,7 +450,7 @@ async fn grundstock_bis_zur_grenze_geht_ganz_durch_und_darueber_scheitert_das_ko
         let p = SoftwarePasskey::new(&format!("k{n}"), [n as u8 + 1; 32]);
         schluessel(&hub, &p, "Stick").await;
     }
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     schluessel(&hub, &SoftwarePasskey::new("zuviel", [250; 32]), "Stick").await;
     let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
     assert_ne!(s, StatusCode::CREATED, "{v}");
@@ -390,7 +467,7 @@ async fn code_gilt_einmal_und_nicht_abgelaufen() {
     let elw = instanz().await;
     let elw2 = instanz().await;
     schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     assert_eq!(
         einloesen(&elw, &hub.adresse, &c).await.0,
         StatusCode::CREATED
@@ -398,7 +475,7 @@ async fn code_gilt_einmal_und_nicht_abgelaufen() {
     let (s, v) = einloesen(&elw2, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
 
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     sqlx::query("UPDATE instanz_kopplungscode SET laeuft_ab_at = '2000-01-01 00:00:00' WHERE eingeloest_at IS NULL")
         .execute(&hub.pool)
         .await
@@ -450,12 +527,12 @@ async fn zweite_org_erweitert_die_kopplung() {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub_sued,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -493,7 +570,7 @@ async fn zweite_org_erweitert_die_kopplung() {
 }
 
 /// Code einer zweiten Org am Hub (mit eigenem Admin und Schlüssel).
-async fn code_zweite_org(hub: &Instanz) -> String {
+async fn code_zweite_org(hub: &Instanz, adresse: &str) -> String {
     let (org_hub2, id_sued) = org_admin(&hub.pool, "DRK KV Süd", "hubsued").await;
     let hub_sued = common::login_cookie(&hub.app, "hubsued", "hubsuedpw1").await;
     {
@@ -516,12 +593,12 @@ async fn code_zweite_org(hub: &Instanz) -> String {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub_sued,
-        None,
+        Some(&json!({"adresse": adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -557,7 +634,7 @@ fn umgelenkt(adresse: &str) -> String {
 #[tokio::test]
 async fn eine_zweite_org_lenkt_die_kopplung_nicht_um() {
     let (hub, elw) = gekoppelt().await;
-    let c = code_zweite_org(&hub).await;
+    let c = code_zweite_org(&hub, &umgelenkt(&hub.adresse)).await;
     let (s, v) = einloesen_zweite_org(&elw, &umgelenkt(&hub.adresse), &c).await;
     // Ein Zustand, kein Wettlauf: 422 (`src/AGENTS.md`, Statuscode-Konvention).
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
@@ -572,8 +649,8 @@ async fn eine_zweite_org_lenkt_die_kopplung_nicht_um() {
 async fn allein_aendert_ein_neuer_code_die_adresse_mit_spur() {
     let (hub, elw) = gekoppelt().await;
     widerrufen(&elw).await;
-    let c = code(&hub).await;
     let neu = umgelenkt(&hub.adresse);
+    let c = code(&hub, &neu).await;
     let (s, v) = einloesen(&elw, &neu, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(adresse_am_elw(&elw).await, neu);
@@ -585,7 +662,7 @@ async fn allein_aendert_ein_neuer_code_die_adresse_mit_spur() {
 #[tokio::test]
 async fn eine_widerrufene_fremde_org_haelt_die_adresse_nicht() {
     let (hub, elw) = gekoppelt().await;
-    let c = code_zweite_org(&hub).await;
+    let c = code_zweite_org(&hub, &hub.adresse).await;
     let (s, v) = einloesen_zweite_org(&elw, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     sqlx::query(
@@ -596,15 +673,29 @@ async fn eine_widerrufene_fremde_org_haelt_die_adresse_nicht() {
     .await
     .unwrap();
     widerrufen(&elw).await;
-    let c = code(&hub).await;
     let neu = umgelenkt(&hub.adresse);
+    let c = code(&hub, &neu).await;
     let (s, v) = einloesen(&elw, &neu, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(adresse_am_elw(&elw).await, neu);
 }
 
-/// Ein Proxy zwischen ELW und Hub, der den Schlüssel in der Anfrage oder der Antwort austauscht.
-async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
+/// Was der Proxy [`mitte`] an der Einlöse-Anfrage oder ihrer Antwort verändert.
+#[derive(Clone)]
+enum Eingriff {
+    /// Schlüssel des ELW in der Anfrage tauschen.
+    AnfrageSchluessel,
+    /// Schlüssel des Hubs in der Antwort tauschen.
+    AntwortSchluessel,
+    /// Nichts verändern: ein TLS-terminierender Proxy, der nur mitliest (LLH-2233).
+    Durchreichen,
+    /// Die Adresse in der Anfrage auf die gegebene umschreiben, damit der Hub nichts merkt
+    /// (LLH-2233).
+    AnfrageAdresse(String),
+}
+
+/// Ein Proxy zwischen ELW und Hub, der Anfrage oder Antwort nach `eingriff` verändert.
+async fn mitte(ziel: String, eingriff: Eingriff) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let adresse = format!("http://{}", listener.local_addr().unwrap());
     let fremd = Identitaet::from_parts("mitte", [42u8; 32]).oeffentlich_b64();
@@ -613,10 +704,13 @@ async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
         axum::routing::post(move |body: axum::body::Bytes| {
             let ziel = ziel.clone();
             let fremd = fremd.clone();
+            let eingriff = eingriff.clone();
             async move {
                 let mut v: Value = serde_json::from_slice(&body).unwrap();
-                if anfrage_tauschen {
-                    v["schluessel"] = json!(fremd);
+                match &eingriff {
+                    Eingriff::AnfrageSchluessel => v["schluessel"] = json!(fremd),
+                    Eingriff::AnfrageAdresse(a) => v["adresse"] = json!(a),
+                    Eingriff::AntwortSchluessel | Eingriff::Durchreichen => {}
                 }
                 let resp = reqwest::Client::new()
                     .post(format!("{ziel}/api/instance/pair"))
@@ -629,15 +723,18 @@ async fn mitte(ziel: String, anfrage_tauschen: bool) -> String {
                     .headers()
                     .get("lifeline-instanz-antwort")
                     .map(|h| h.to_str().unwrap().to_string());
-                let mut antwort: Value = resp.json().await.unwrap_or(Value::Null);
-                if !anfrage_tauschen && status == 200 {
+                // Die Bytes der Antwort unverändert, außer beim Tausch: ihre Signatur deckt sie.
+                let mut rumpf = resp.bytes().await.unwrap().to_vec();
+                if matches!(eingriff, Eingriff::AntwortSchluessel) && status == 200 {
+                    let mut antwort: Value = serde_json::from_slice(&rumpf).unwrap();
                     antwort["schluessel"] = json!(fremd);
+                    rumpf = antwort.to_string().into_bytes();
                 }
                 let mut r = axum::response::Response::builder().status(status);
                 if let Some(k) = kopf {
                     r = r.header("lifeline-instanz-antwort", k);
                 }
-                r.body(Body::from(antwort.to_string())).unwrap()
+                r.body(Body::from(rumpf)).unwrap()
             }
         }),
     );
@@ -652,8 +749,8 @@ async fn angreifer_in_der_mitte_faellt_auf() {
     schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
 
     // Schlüssel des ELW in der Anfrage getauscht: der Hub lehnt ab.
-    let c = code(&hub).await;
-    let proxy = mitte(hub.adresse.clone(), true).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::AnfrageSchluessel).await;
+    let c = code(&hub, &proxy).await;
     let (s, v) = einloesen(&elw, &proxy, &c).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM instanz_kopplung")
@@ -663,8 +760,8 @@ async fn angreifer_in_der_mitte_faellt_auf() {
     assert_eq!(n, 0);
 
     // Schlüssel des Hubs in der Antwort getauscht: der ELW lehnt ab.
-    let c = code(&hub).await;
-    let proxy = mitte(hub.adresse.clone(), false).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::AntwortSchluessel).await;
+    let c = code(&hub, &proxy).await;
     let (s, v) = einloesen(&elw, &proxy, &c).await;
     assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
     assert!(v["error"].as_str().unwrap().contains("Prüfwert"), "{v}");
@@ -691,6 +788,94 @@ async fn angreifer_in_der_mitte_faellt_auf() {
     assert_eq!(zustand, "widerrufen");
 }
 
+/// LLH-2233: Ein Proxy, der nur mitliest, fällt beim Hub auf, weil die Anfrage die benutzte
+/// Adresse nennt; der Code bleibt offen und ist über die richtige Adresse einlösbar.
+#[tokio::test]
+async fn einloesen_ueber_fremde_adresse_ist_422_und_verbraucht_den_code_nicht() {
+    let hub = instanz().await;
+    let elw = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let proxy = mitte(hub.adresse.clone(), Eingriff::Durchreichen).await;
+    let (s, v) = einloesen(&elw, &proxy, &c).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let text = v["error"].as_str().unwrap();
+    assert!(text.contains(&hub.adresse), "{v}");
+    assert!(text.contains("Dieser Code gilt für die Adresse"), "{v}");
+    // Hat die ausstellende Seite die falsche Adresse gebunden, hilft nur ein neuer Code.
+    assert!(text.contains("neuen Code"), "{v}");
+    assert!(uebersicht(&elw).await["kopplungen"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+/// LLH-2233: Schreibt der Proxy die Adresse der Anfrage auf die echte um, merkt der Hub nichts;
+/// die signierte Antwort nennt aber die echte Adresse, und der ELW koppelt nicht.
+#[tokio::test]
+async fn proxy_der_den_hinweis_umschreibt_faellt_beim_einloesenden_auf() {
+    let hub = instanz().await;
+    let elw = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let proxy = mitte(
+        hub.adresse.clone(),
+        Eingriff::AnfrageAdresse(hub.adresse.clone()),
+    )
+    .await;
+    let (s, v) = einloesen(&elw, &proxy, &c).await;
+    assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
+    let text = v["error"].as_str().unwrap();
+    assert!(text.contains("nennt sich erreichbar unter"), "{v}");
+    assert!(text.contains(&hub.adresse), "{v}");
+    assert!(uebersicht(&elw).await["kopplungen"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+/// LLH-2233: Die Adressprüfung kommt vor der Abweisung `nur_vor_ort`, damit der zweite Versuch
+/// nach einem Zertifikatsfehler die richtige Adresse nennt; eine unlesbare Adresse ist ebenso 422.
+/// Beides verbraucht den Code nicht.
+#[tokio::test]
+async fn zweiter_versuch_nur_vor_ort_nennt_die_adresse() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let (s, v) = koppeln_roh_mit(
+        &hub,
+        &c,
+        json!({"adresse": "https://andere.example", "nur_vor_ort": true}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"].as_str().unwrap().contains(&hub.adresse), "{v}");
+    let (s, v) = koppeln_roh_mit(&hub, &c, json!({"adresse": "kein url"})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let offen: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM instanz_kopplungscode WHERE eingeloest_at IS NULL",
+    )
+    .fetch_one(&hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(offen, 1);
+}
+
+/// LLH-2233: Eine andere Schreibweise derselben Adresse im Hinweis trifft; der Hub normalisiert
+/// ihn, bevor er vergleicht.
+#[tokio::test]
+async fn hinweis_in_anderer_schreibweise_trifft() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let laut = hub.adresse.replace("http://", "HTTP://") + "/";
+    let (s, v) = koppeln_roh_mit(&hub, &c, json!({ "adresse": laut })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["adresse"], hub.adresse.as_str());
+}
+
 #[tokio::test]
 async fn durchprobieren_sperrt_die_quelle() {
     let hub = instanz_mit(true).await;
@@ -700,7 +885,7 @@ async fn durchprobieren_sperrt_die_quelle() {
         let (s, _) = einloesen(&elw, &hub.adresse, "AAAA-AAAA-AAAA-AAAA").await;
         assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
 }
@@ -1437,7 +1622,7 @@ async fn einloesen_an_einem_anderen_stand_nennt_den_softwarestand() {
     let hub = instanz().await;
     let elw = instanz().await;
     schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick A").await;
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     let (s, v) = einloesen(&elw, &fremder_stand().await, &c).await;
     assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
     assert!(
@@ -2040,6 +2225,54 @@ async fn koppeln_roh(
         .status()
 }
 
+/// Löst `code` am Hub roh ein, als frische Instanz mit gültigem Prüfwert; `zusatz` ergänzt den
+/// Body (etwa `adresse`, `nur_vor_ort`). Liefert Status und Antwort.
+async fn koppeln_roh_mit(hub: &Instanz, code: &str, zusatz: Value) -> (StatusCode, Value) {
+    use lifeline_hub::instanz::code as kcode;
+    let ich = Identitaet::create();
+    let c = kcode::normalize(code).unwrap();
+    let a = kcode::derive(&c);
+    let schluessel = ich.oeffentlich_b64();
+    let t = kcode::transkript_einloeser(
+        &a.suche,
+        &ich.kennung,
+        &schluessel,
+        "roh/1",
+        "Roh",
+        "Roh",
+        "j-roh-mit",
+    );
+    let mut body = json!({
+        "suche": a.suche, "jti": "j-roh-mit", "protokoll": lifeline_hub::instanz::PROTOKOLL,
+        "kennung": ich.kennung, "schluessel": schluessel, "name": "Roh", "softwarestand": "1",
+        "org": {"kennung": "roh/1", "name": "Roh"}, "pruefwert": kcode::pruefwert(&a.k_einloeser, &t),
+    });
+    for (k, v) in zusatz.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    let resp = hub
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/instance/pair")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
 /// Org Y am Hub mit eigenem Admin und Schlüssel; liefert einen Code dieser Org.
 async fn code_org_y(hub: &Instanz) -> String {
     let (org_y, id_y) = org_admin(&hub.pool, "Org Y", "yadmin").await;
@@ -2064,7 +2297,14 @@ async fn code_org_y(hub: &Instanz) -> String {
         .unwrap();
     }
     let y = common::login_cookie(&hub.app, "yadmin", "yadminpw1").await;
-    let (s, v) = common::anfrage(&hub.app, "POST", "/api/admin/instance/codes", &y, None).await;
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/admin/instance/codes",
+        &y,
+        Some(&json!({"adresse": hub.adresse})),
+    )
+    .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     v["code"].as_str().unwrap().to_string()
 }
@@ -2127,7 +2367,7 @@ async fn alter_offener_widerruf_zerstoert_die_neue_kopplung_nicht() {
         .unwrap();
     // Der Hub-Admin widerruft ebenfalls, dann wird neu gekoppelt.
     widerrufen(&hub).await;
-    let c = code(&hub).await;
+    let c = code(&hub, &hub.adresse).await;
     let (s, v) = einloesen(&elw, &hub.adresse, &c).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(v["zustand"], "aktiv", "{v}");

@@ -20,6 +20,7 @@ const AN: RouterOptionen = RouterOptionen {
     einwurf_allow_http: false,
     upload_durchsatz: None,
     hsts: false,
+    csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
 };
 
 const CSV: &[u8] = include_bytes!("../frontend/public/beispiele/schichtplan-stadtfest.csv");

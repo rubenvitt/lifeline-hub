@@ -42,6 +42,7 @@ async fn instanz() -> Instanz {
         einwurf_allow_http: true,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     };
     let (app, pool, _live) = common::setup_mit_optionen_und_live(opt).await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
@@ -89,12 +90,12 @@ async fn gekoppelt() -> (Instanz, Instanz) {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

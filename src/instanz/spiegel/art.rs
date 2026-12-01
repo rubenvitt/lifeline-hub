@@ -346,10 +346,16 @@ impl Schluessel {
     /// Spalte und die rowid vergleicht sie direkt, damit SQLite den Index nimmt (ein `CAST` liest
     /// die ganze Tabelle); der Text wird dabei nach der Affinität der Spalte gewandelt.
     pub fn gleich(&self, zeile: &str) -> String {
+        self.gleich_wie(zeile, "?")
+    }
+
+    /// Wie [`Self::gleich`], aber mit dem Schlüssel als Text aus `wert` (etwa einer Spalte einer
+    /// äußeren Abfrage) statt aus einem Parameter.
+    pub fn gleich_wie(&self, zeile: &str, wert: &str) -> String {
         match self {
-            Schluessel::Spalte(s) => format!("{zeile}.{s} = ?"),
-            Schluessel::Rowid => format!("{zeile}.rowid = ?"),
-            Schluessel::Spalten(_) => format!("{} = ?", self.ausdruck(zeile)),
+            Schluessel::Spalte(s) => format!("{zeile}.{s} = {wert}"),
+            Schluessel::Rowid => format!("{zeile}.rowid = {wert}"),
+            Schluessel::Spalten(_) => format!("{} = {wert}", self.ausdruck(zeile)),
         }
     }
 }
@@ -427,8 +433,10 @@ pub fn trigger_sql(tabelle: &str, sc: Scoping, k: &Schluessel, mit_schutz: bool)
     let mut sql = String::new();
     let frei = "NOT EXISTS (SELECT 1 FROM spiegel_uebernahme)";
     // Eine ID, die SQLite nach dem Löschen neu vergibt, ist eine neue Zeile (LLH-1893): Legt diese
-    // Instanz sie selbst an, fällt eine Herkunft unter dieser ID (in jedem Einsatz, wie das
-    // UNIQUE der Herkunft). Stand die ID in diesem Einsatz schon im Log, merkt sich
+    // Instanz sie selbst an, fällt eine Herkunft unter dieser ID in ihrem Einsatz. In einem
+    // anderen Einsatz bleibt sie (LLH-2228, die Herkunft ist je Einsatz eindeutig): Dort trägt
+    // die Löschung der alten Zeile mit ihr den Schlüssel des Gegenübers
+    // (`fuehrung::gegen_hinaus`). Stand die ID in diesem Einsatz schon im Log, merkt sich
     // `spiegel_neu_vergeben` die Neuvergabe samt dem fremden Schlüssel der alten Zeile: Ihre
     // Löschung hat die neue Zeile im Log verdrängt, und nur so ersetzt die neue sie beim
     // Gegenüber (`fuehrung::gegen_hinaus`). Eine weitere Neuvergabe behält ihn. Nur für den
@@ -441,7 +449,8 @@ pub fn trigger_sql(tabelle: &str, sc: Scoping, k: &Schluessel, mit_schutz: bool)
              (SELECT fremder_schluessel FROM spiegel_neu_vergeben WHERE einsatz_id = {en} AND art = '{t}' \
              AND lokaler_schluessel = {kn})) WHERE {frei} AND EXISTS (SELECT 1 FROM einsatz_aenderung \
              WHERE einsatz_id = {en} AND art = '{t}' AND schluessel = {kn});\n    \
-             DELETE FROM spiegel_herkunft WHERE {frei} AND art = '{t}' AND lokaler_schluessel = {kn};\n    "
+             DELETE FROM spiegel_herkunft WHERE {frei} AND einsatz_id = {en} AND art = '{t}' \
+             AND lokaler_schluessel = {kn};\n    "
         )
     } else {
         String::new()
@@ -942,6 +951,172 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(merker, 0);
+    }
+
+    /// LLH-2228: Vergibt diese Instanz die ID in einem anderen Einsatz neu, bleibt die Herkunft
+    /// der gelöschten Zeile in ihrem Einsatz stehen; nur mit ihr trägt deren Löschung dort den
+    /// Schlüssel des Gegenübers. Eine Zeile, die unter dem Merker in einem dritten Einsatz unter
+    /// derselben ID ankommt, bekommt ihre Herkunft daneben.
+    #[tokio::test]
+    async fn neuvergabe_in_anderem_einsatz_laesst_die_herkunft_stehen() {
+        let pool = crate::db::test_pool().await;
+        let (a, _, platz) = einsatz_mit_uhs(&pool).await;
+        let (b, uhs_b, _) = einsatz_mit_uhs(&pool).await;
+        let (c, uhs_c, _) = einsatz_mit_uhs(&pool).await;
+        sqlx::query(
+            "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (?, 'uhs_platz', '77', ?)",
+        )
+        .bind(a)
+        .bind(platz.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let herkunft = |pool: sqlx::SqlitePool| async move {
+            sqlx::query_as::<_, (i64, String)>(
+                "SELECT einsatz_id, fremder_schluessel FROM spiegel_herkunft \
+                 WHERE art = 'uhs_platz' AND lokaler_schluessel = ? ORDER BY einsatz_id",
+            )
+            .bind(platz.to_string())
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        };
+        for uhs in [uhs_b, uhs_c] {
+            sqlx::query("DELETE FROM uhs_platz WHERE id = ?")
+                .bind(platz)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let unter_merker = uhs == uhs_c;
+            let mut tx = pool.begin().await.unwrap();
+            if unter_merker {
+                sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            sqlx::query(
+                "INSERT INTO uhs_platz (id, uhs_id, typ, bezeichnung) VALUES (?, ?, 'bett', 'Neu')",
+            )
+            .bind(platz)
+            .bind(uhs)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+            if unter_merker {
+                // So legt die Übernahme die Herkunft einer neuen Zeile an (`uebernehmen`).
+                sqlx::query(
+                    "INSERT OR REPLACE INTO spiegel_herkunft (einsatz_id, art, \
+                     fremder_schluessel, lokaler_schluessel) VALUES (?, 'uhs_platz', '88', ?)",
+                )
+                .bind(c)
+                .bind(platz.to_string())
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+                sqlx::query("DELETE FROM spiegel_uebernahme")
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            tx.commit().await.unwrap();
+        }
+        assert_eq!(
+            herkunft(pool.clone()).await,
+            [(a, "77".to_string()), (c, "88".to_string())]
+        );
+        let merker: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM spiegel_neu_vergeben WHERE einsatz_id IN (?, ?)",
+        )
+        .bind(b)
+        .bind(c)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(merker, 0, "in B und C stand die ID nie im Log");
+    }
+
+    /// LLH-2228 (Review vor dem PR): Ordnet `uebernimm_gegen` in A eine Zeile unter einer ID zu, die
+    /// in X schon eine Herkunft trägt (die gelöschte Zeile von X, ID in A neu vergeben), bleibt die
+    /// Herkunft in X stehen; mit ihr trägt die Löschung in X den Schlüssel des Gegenübers.
+    #[tokio::test]
+    async fn uebernimm_gegen_raeumt_nur_im_eigenen_einsatz() {
+        let pool = crate::db::test_pool().await;
+        let (x, _, _) = einsatz_mit_uhs(&pool).await;
+        let (a, uhs_a, _) = einsatz_mit_uhs(&pool).await;
+        sqlx::query(
+            "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (?, 'uhs', 'f1', ?)",
+        )
+        .bind(x)
+        .bind(uhs_a.to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let schema = crate::instanz::spiegel::schema::schema().await.unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        let zugeordnet = crate::instanz::spiegel::fuehrung::uebernimm_gegen(
+            &mut conn,
+            a,
+            schema.tabelle("uhs").unwrap(),
+            "f2",
+            &uhs_a.to_string(),
+        )
+        .await
+        .unwrap();
+        assert!(zugeordnet);
+        let herkunft: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT einsatz_id, fremder_schluessel FROM spiegel_herkunft WHERE art = 'uhs' \
+             AND lokaler_schluessel = ? ORDER BY einsatz_id",
+        )
+        .bind(uhs_a.to_string())
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(herkunft, [(x, "f1".to_string()), (a, "f2".to_string())]);
+    }
+
+    /// LLH-2228 (Review vor dem PR): Eine Herkunft, die in A stehen bleibt, während die lokale ID
+    /// in B neu vergeben ist, bildet einen Verweis in A nicht auf die Zeile in B ab.
+    #[tokio::test]
+    async fn herkunft_auf_eine_zeile_eines_anderen_einsatzes_bildet_nicht_ab() {
+        use crate::instanz::spiegel::abbildung::einsatz_lokal_hier;
+        let pool = crate::db::test_pool().await;
+        let (a, uhs_a, _) = einsatz_mit_uhs(&pool).await;
+        let (_, uhs_b, _) = einsatz_mit_uhs(&pool).await;
+        for (fremd, lokal) in [("f-a", uhs_a), ("f-b", uhs_b)] {
+            sqlx::query(
+                "INSERT INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, \
+                 lokaler_schluessel) VALUES (?, 'uhs', ?, ?)",
+            )
+            .bind(a)
+            .bind(fremd)
+            .bind(lokal.to_string())
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let mut conn = pool.acquire().await.unwrap();
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "uhs", "f-a")
+                .await
+                .unwrap(),
+            Some(uhs_a.to_string())
+        );
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "uhs", "f-b")
+                .await
+                .unwrap(),
+            None,
+            "die Zeile liegt in B"
+        );
+        assert_eq!(
+            einsatz_lokal_hier(&mut conn, a, "einsatz", "x")
+                .await
+                .unwrap(),
+            None
+        );
     }
 
     #[tokio::test]

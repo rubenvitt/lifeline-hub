@@ -355,6 +355,7 @@ async fn demo_import_meldet_keinen_neuen_einsatz() {
         einwurf_allow_http: false,
         upload_durchsatz: None,
         hsts: false,
+        csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
     })
     .await;
     let admin = login_cookie(&app, "admin", "startpw12").await;

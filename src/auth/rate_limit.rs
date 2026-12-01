@@ -35,10 +35,13 @@
 //! Quellen mit dem ältesten letzten Versuch auf [`NACH_VERDRAENGUNG`]. Sonst wüchse sie mit vielen
 //! einmaligen Quelladressen (IPv6, Botnetz) bis zum Neustart.
 //!
-//! **Die Sperre meldet sich höchstens einmal je [`MELDE_ABSTAND`] und Quelle** (LFH-925). Eine
-//! gesperrte Quelle kostet den Server kein Hashing, wohl aber eine Logzeile je Anfrage; ohne
-//! Drossel flutete ein Fremder damit das Journal. [`sperre`] sagt deshalb mit, ob die Zeile fällig
-//! ist, und zählt die übergangenen. Die Spur jedes Versuchs bleibt in `auth_audit`.
+//! **Die Sperre meldet sich als Sammelzeile je Weg, über alle Quellen zusammen** (LFH-925,
+//! LLH-2320). Eine gesperrte Quelle kostet den Server kein Hashing, wohl aber eine Logzeile je
+//! Anfrage; ohne Drossel flutete ein Fremder damit das Journal. Eine Drossel je Quelle reichte
+//! nicht: wer viele Quellen hat (ein IPv6-/48 sind 65 536), sperrt jede und schreibt dann je
+//! Quelle eine Zeile in der Minute. Der Weg zählt seine Abweisungen deshalb in einer
+//! [`Sammelzeile`] und holt sich mit [`sperre_melden`] (bzw. `maschine::`, `instanz::`) die fällige
+//! Zeile samt Zahl der gerade gesperrten Quellen. Die Sperre selbst bleibt je Quelle.
 
 use std::collections::hash_map::RandomState;
 use std::collections::HashMap;
@@ -47,13 +50,17 @@ use std::net::IpAddr;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::log_drossel::Sammelzeile;
+
 /// Erlaubte Fehlversuche je Quelle innerhalb von [`FENSTER`].
 pub const MAX_FEHLVERSUCHE: usize = 10;
 
 /// Beobachtungsfenster für Fehlversuche.
 pub const FENSTER: Duration = Duration::from_secs(300);
 
-/// Mindestabstand zweier Logzeilen über dieselbe gesperrte Quelle (LFH-925).
+/// Mindestabstand zweier gedrosselter Logzeilen je Kennung am Instanz-Eingang
+/// (`instanz::extractor::reject`). Die Sperre einer Quelle meldet sich über eine [`Sammelzeile`]
+/// (s. Modulkopf).
 pub const MELDE_ABSTAND: Duration = Duration::from_secs(60);
 
 /// Ab so vielen Quellen räumt ein neuer Eintrag die abgelaufenen weg.
@@ -96,25 +103,31 @@ pub(crate) fn quelle(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// Ein Eintrag der Tabelle: die Versuche einer Quelle und ihre Sperrmeldung.
+/// Ein Eintrag der Tabelle: die Versuche einer Quelle.
 #[derive(Default)]
 struct Eintrag {
     versuche: Vec<Versuch>,
-    /// Zeitpunkt der letzten Logzeile über die Sperre dieser Quelle.
-    letzte_meldung: Option<Instant>,
-    /// Abgewiesene Anfragen seit dieser Zeile, ohne eigene Zeile.
-    ungemeldet: u64,
 }
 
-/// Ergebnis der Sperrprüfung mit Meldedrossel, s. [`sperre`].
+/// Eine fällige Sammelzeile über die Abweisungen gesperrter Quellen eines Wegs (LLH-2320).
 #[derive(Debug, PartialEq, Eq)]
-pub enum Sperre {
-    Frei,
-    /// `zeile`: `Some(n)`, wenn diese Anfrage eine Logzeile schreiben soll; `n` sind die seit der
-    /// letzten Zeile still abgewiesenen. `None`: still abweisen.
-    Gesperrt {
-        zeile: Option<u64>,
-    },
+pub struct SperrMeldung {
+    /// Abgewiesene Anfragen seit der letzten Zeile, über alle Quellen, einschließlich dieser.
+    pub anzahl: u64,
+    /// Sekunden seit der letzten Zeile (`0` bei der ersten).
+    pub seit_s: u64,
+    /// Gerade gesperrte Quellen der Tabelle des Wegs.
+    pub quellen: usize,
+}
+
+/// Zählt eine Abweisung in `drossel`; ist die Zeile fällig, zählt `quellen` die gesperrten.
+fn melden(drossel: &Sammelzeile, quellen: impl FnOnce() -> usize) -> Option<SperrMeldung> {
+    let faellig = drossel.zaehlen()?;
+    Some(SperrMeldung {
+        anzahl: faellig.anzahl,
+        seit_s: faellig.seit_s,
+        quellen: quellen(),
+    })
 }
 
 fn laeuft(v: &Versuch, jetzt: Instant, fenster: Duration) -> bool {
@@ -163,25 +176,19 @@ impl Tabelle {
         eintrag.versuche.len() >= self.max
     }
 
-    fn sperre(&mut self, ip: IpAddr, jetzt: Instant) -> Sperre {
-        if !self.ist_gesperrt(ip, jetzt) {
-            return Sperre::Frei;
-        }
-        let Some(eintrag) = self.quellen.get_mut(&quelle(ip)) else {
-            return Sperre::Frei;
-        };
-        let faellig = eintrag
-            .letzte_meldung
-            .is_none_or(|t| jetzt.saturating_duration_since(t) >= MELDE_ABSTAND);
-        if faellig {
-            eintrag.letzte_meldung = Some(jetzt);
-            Sperre::Gesperrt {
-                zeile: Some(std::mem::take(&mut eintrag.ungemeldet)),
-            }
-        } else {
-            eintrag.ungemeldet += 1;
-            Sperre::Gesperrt { zeile: None }
-        }
+    /// Quellen, die gerade gesperrt sind. Geht über die ganze Tabelle (höchstens [`OBERGRENZE`]);
+    /// deshalb nur, wenn eine Sammelzeile fällig ist.
+    fn gesperrte_quellen(&self, jetzt: Instant) -> usize {
+        self.quellen
+            .values()
+            .filter(|e| {
+                e.versuche
+                    .iter()
+                    .filter(|v| laeuft(v, jetzt, self.fenster))
+                    .count()
+                    >= self.max
+            })
+            .count()
     }
 
     fn fehlversuch(&mut self, ip: IpAddr, konto: Option<Konto>, jetzt: Instant) {
@@ -250,11 +257,10 @@ pub fn ist_gesperrt(ip: IpAddr) -> bool {
     tabelle().ist_gesperrt(ip, Instant::now())
 }
 
-/// Wie [`ist_gesperrt`], sagt aber zusätzlich, ob die Abweisung eine Logzeile schreiben soll:
-/// höchstens eine je [`MELDE_ABSTAND`] und Quelle (s. Modulkopf). Für Wege, die eine gesperrte
-/// Quelle loggen.
-pub fn sperre(ip: IpAddr) -> Sperre {
-    tabelle().sperre(ip, Instant::now())
+/// Zählt die Abweisung einer gesperrten Quelle in der Sammelzeile des Wegs; `Some`, wenn der
+/// Aufrufer jetzt die Zeile schreiben soll (s. Modulkopf).
+pub fn sperre_melden(drossel: &Sammelzeile) -> Option<SperrMeldung> {
+    melden(drossel, || tabelle().gesperrte_quellen(Instant::now()))
 }
 
 /// Vermerkt einen Fehlversuch der Quelle gegen `benutzername`; `None`, wenn das Ziel unbekannt
@@ -275,7 +281,7 @@ pub fn erfolg(ip: IpAddr, benutzername: &str) {
 /// mit falscher Uhr die ganze Wache hinter derselben NAT-Adresse aus. Er berührt die
 /// Anmeldesperre nicht und sie ihn nicht (ADR-0120: die Sperre gehört den Anmeldewegen).
 pub mod maschine {
-    use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
+    use super::{melden, Instant, IpAddr, LazyLock, Mutex, Sammelzeile, SperrMeldung, Tabelle};
 
     static FEHLVERSUCHE: LazyLock<Mutex<Tabelle>> =
         LazyLock::new(|| Mutex::new(Tabelle::default()));
@@ -284,9 +290,14 @@ pub mod maschine {
         FEHLVERSUCHE.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Ist diese Quelle auf den Maschinenwegen gesperrt? Mit Meldedrossel wie [`super::sperre`].
-    pub fn sperre(ip: IpAddr) -> Sperre {
-        tabelle().sperre(ip, Instant::now())
+    /// Ist diese Quelle auf den Maschinenwegen gesperrt?
+    pub fn ist_gesperrt(ip: IpAddr) -> bool {
+        tabelle().ist_gesperrt(ip, Instant::now())
+    }
+
+    /// Wie [`super::sperre_melden`], mit den gesperrten Quellen der Maschinenwege.
+    pub fn sperre_melden(drossel: &Sammelzeile) -> Option<SperrMeldung> {
+        melden(drossel, || tabelle().gesperrte_quellen(Instant::now()))
     }
 
     /// Vermerkt einen Fehlversuch der Quelle auf einem Maschinenweg.
@@ -357,7 +368,7 @@ pub mod code {
 /// sperrte eine Instanz mit falsch gehender Uhr ihre eigene Adresse aus. Er berührt die
 /// Anmeldesperre nicht und sie ihn nicht.
 pub mod instanz {
-    use super::{Instant, IpAddr, LazyLock, Mutex, Sperre, Tabelle};
+    use super::{melden, Instant, IpAddr, LazyLock, Mutex, Sammelzeile, SperrMeldung, Tabelle};
 
     static FEHLVERSUCHE: LazyLock<Mutex<Tabelle>> =
         LazyLock::new(|| Mutex::new(Tabelle::default()));
@@ -366,9 +377,14 @@ pub mod instanz {
         FEHLVERSUCHE.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Ist diese Quelle am Instanz-Eingang gesperrt? Mit Meldedrossel wie [`super::sperre`].
-    pub fn sperre(ip: IpAddr) -> Sperre {
-        tabelle().sperre(ip, Instant::now())
+    /// Ist diese Quelle am Instanz-Eingang gesperrt?
+    pub fn ist_gesperrt(ip: IpAddr) -> bool {
+        tabelle().ist_gesperrt(ip, Instant::now())
+    }
+
+    /// Wie [`super::sperre_melden`], mit den gesperrten Quellen des Instanz-Eingangs.
+    pub fn sperre_melden(drossel: &Sammelzeile) -> Option<SperrMeldung> {
+        melden(drossel, || tabelle().gesperrte_quellen(Instant::now()))
     }
 
     /// Vermerkt einen Fehlversuch der Quelle am Instanz-Eingang.
@@ -422,7 +438,7 @@ mod tests {
         for _ in 0..MAX_FEHLVERSUCHE {
             maschine::fehlversuch(a);
         }
-        assert!(matches!(maschine::sperre(a), Sperre::Gesperrt { .. }));
+        assert!(maschine::ist_gesperrt(a));
         assert!(!ist_gesperrt(a), "Anmeldung derselben Quelle bleibt frei");
 
         let b = ip("198.51.100.72");
@@ -430,11 +446,7 @@ mod tests {
             fehlversuch(b, Some("max"));
         }
         assert!(ist_gesperrt(b));
-        assert_eq!(
-            maschine::sperre(b),
-            Sperre::Frei,
-            "Maschinenwege bleiben frei"
-        );
+        assert!(!maschine::ist_gesperrt(b), "Maschinenwege bleiben frei");
     }
 
     /// AUTH-12: jeder Weg ohne Konto hat seinen eigenen Zähler. Zehn falsche Codes auf einem Weg
@@ -475,52 +487,30 @@ mod tests {
         ))
     }
 
-    /// LFH-925: eine gesperrte Quelle schreibt höchstens eine Zeile je Minute, egal wie viele
-    /// Anfragen sie schickt. Mutationsprobe: ohne die Abstandsprüfung ist jede Anfrage fällig.
+    /// LLH-2320: die Sammelzeile nennt, wie viele Quellen gerade gesperrt sind. Es zählen nur
+    /// Quellen mit vollen Versuchen im Fenster. Mutationsprobe: zählte jede Quelle der Tabelle,
+    /// stünden 5 statt 3 da.
     #[test]
-    fn gesperrte_quelle_meldet_sich_hoechstens_einmal_je_minute() {
+    fn gesperrte_quellen_zaehlt_nur_laufende_sperren() {
         let mut t = Tabelle::default();
         let start = Instant::now();
-        let quelle = ip("192.0.2.20");
-        assert_eq!(t.sperre(quelle, start), Sperre::Frei);
         for _ in 0..MAX_FEHLVERSUCHE {
-            t.fehlversuch(quelle, None, start);
+            t.fehlversuch(ip("192.0.2.30"), None, start);
         }
-
-        let zeilen = (0..1000)
-            .map(|i| t.sperre(quelle, start + Duration::from_millis(i * 50)))
-            .filter(|s| matches!(s, Sperre::Gesperrt { zeile: Some(_) }))
-            .count();
-        assert_eq!(zeilen, 1, "1000 Anfragen in 50 s: genau eine Zeile");
-
-        assert_eq!(
-            t.sperre(quelle, start + MELDE_ABSTAND),
-            Sperre::Gesperrt { zeile: Some(999) },
-            "nach der Minute die nächste Zeile, mit den still abgewiesenen"
-        );
-        assert_eq!(
-            t.sperre(quelle, start + MELDE_ABSTAND),
-            Sperre::Gesperrt { zeile: None }
-        );
-    }
-
-    /// Die Drossel gilt je Quelle: eine zweite gesperrte Quelle meldet sich trotzdem.
-    #[test]
-    fn meldedrossel_gilt_je_quelle() {
-        let mut t = Tabelle::default();
-        let jetzt = Instant::now();
-        for q in ["192.0.2.21", "192.0.2.22"] {
+        let jetzt = start + FENSTER;
+        for n in 0..3 {
             for _ in 0..MAX_FEHLVERSUCHE {
-                t.fehlversuch(ip(q), None, jetzt);
+                t.fehlversuch(ip6(300 + n), None, jetzt);
             }
         }
+        for _ in 0..MAX_FEHLVERSUCHE - 1 {
+            t.fehlversuch(ip("192.0.2.31"), None, jetzt);
+        }
+        assert_eq!(t.quellen.len(), 5);
         assert_eq!(
-            t.sperre(ip("192.0.2.21"), jetzt),
-            Sperre::Gesperrt { zeile: Some(0) }
-        );
-        assert_eq!(
-            t.sperre(ip("192.0.2.22"), jetzt),
-            Sperre::Gesperrt { zeile: Some(0) }
+            t.gesperrte_quellen(jetzt),
+            3,
+            "abgelaufene und nicht volle Quellen zählen nicht"
         );
     }
 

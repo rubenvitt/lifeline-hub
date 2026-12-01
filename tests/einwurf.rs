@@ -32,6 +32,7 @@ const OHNE_TLS: RouterOptionen = RouterOptionen {
     einwurf_allow_http: true,
     upload_durchsatz: None,
     hsts: false,
+    csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,
 };
 
 async fn setup() -> (axum::Router, sqlx::SqlitePool, String) {
@@ -777,10 +778,9 @@ async fn ohne_tls_und_ohne_schalter_ist_jeder_einwurf_403() {
         .await;
         assert_eq!(antwort.status, StatusCode::FORBIDDEN);
     }
-    assert_eq!(
-        lifeline_hub::auth::rate_limit::maschine::sperre(quelle.ip()),
-        lifeline_hub::auth::rate_limit::Sperre::Frei
-    );
+    assert!(!lifeline_hub::auth::rate_limit::maschine::ist_gesperrt(
+        quelle.ip()
+    ));
     assert_eq!(anzahl(&pool, "alarmmeldung").await, 0);
 }
 
@@ -946,10 +946,7 @@ async fn abgeloeste_schluessel_zaehlen_nicht_im_maschinenzaehler() {
         "die Quelle ist nicht gesperrt"
     );
     let ip = quelle.parse::<SocketAddr>().unwrap().ip();
-    assert_eq!(
-        lifeline_hub::auth::rate_limit::maschine::sperre(ip),
-        lifeline_hub::auth::rate_limit::Sperre::Frei
-    );
+    assert!(!lifeline_hub::auth::rate_limit::maschine::ist_gesperrt(ip));
 }
 
 #[tokio::test]

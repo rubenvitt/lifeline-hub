@@ -79,12 +79,12 @@ async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -537,6 +537,62 @@ async fn abgabe_beendet_helfer_und_loescht_personenpositionen() {
             .await
             .unwrap();
     assert_eq!((lat, lon), (None, None), "Personenposition lokal gelöscht");
+}
+
+/// LLH-2230: Die Abgabe widerruft die Helfer-Einladung. Am Spiegel sperrte sie sonst nur die
+/// Prüfung „kein Spiegel“, und mit der Rückholung der Führung nähme der alte QR wieder Anmeldungen
+/// an. Eine neue Einladung gilt danach.
+#[tokio::test]
+async fn nach_rueckholung_der_fuehrung_gilt_die_alte_helfer_einladung_nicht() {
+    use lifeline_hub::error::AppError;
+    use lifeline_hub::helfer::einladung::einladung_pruefen;
+
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        "/api/org-settings",
+        &elw.admin,
+        Some(&json!({"ortung_im_einsatz": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let einladung = format!("/api/incidents/{e}/helpers/invitations");
+    let (s, v) = post(&elw, &einladung, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let alt = v["code"].as_str().unwrap().to_string();
+    assert!(einladung_pruefen(&elw.pool, &alt).await.is_ok());
+
+    abgleichen(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/request"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let f = fuehrung(&elw, e).await;
+    assert_eq!(f["fuehrend"], true, "der ELW führt wieder: {f}");
+
+    assert!(matches!(
+        einladung_pruefen(&elw.pool, &alt).await,
+        Err(AppError::Unauthorized)
+    ));
+    let (s, v) = post(&elw, &einladung, json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(einladung_pruefen(&elw.pool, v["code"].as_str().unwrap())
+        .await
+        .is_ok());
 }
 
 #[tokio::test]
@@ -2009,12 +2065,12 @@ async fn der_zweite_code_traegt() {
 /// Eine weitere ELW derselben Hub-Org.
 async fn weiterer_elw(hub: &Instanz) -> Instanz {
     let elw = instanz(true).await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -2289,12 +2345,12 @@ async fn eine_kopplung_zur_fuehrenden_elw_macht_den_konflikt_nicht_zur_uebernahm
         .await
         .unwrap();
     }
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &elw2.app,
         "POST",
         "/api/admin/instance/codes",
         &elw2.admin,
-        None,
+        Some(&json!({"adresse": elw2.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -2829,12 +2885,12 @@ async fn widerruf_raeumt_eine_offene_uebernahme() {
 /// Zweiter ELW derselben Hub-Org, am Hub gekoppelt.
 async fn zweiter_elw(hub: &Instanz) -> Instanz {
     let elw2 = instanz(true).await;
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -5248,6 +5304,115 @@ async fn antwort_hebt_den_zaehler_des_elw_genau_bis_zur_grenze() {
         .contains("zurückgespielt"));
 }
 
+/// Der ELW widerruft seine Kopplung; der Widerruf ist noch nicht zugestellt, also meldet er sich
+/// weiter (`repo::list_faellige_meldungen`). Die verstellte Kennung der Zuordnung lässt den Hub
+/// den Widerruf übergehen, wie ein Gegenüber, das ihn nicht beachtet: Er tauscht weiter Führung aus.
+async fn widerruft_unbemerkt(elw: &Instanz) {
+    sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen'")
+        .execute(&elw.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE instanz_kopplung_org SET widerrufen_at = ?, fremde_org_kennung = 'unbekannt/1'",
+    )
+    .bind(lifeline_hub::zeit::jetzt())
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+}
+
+/// LLH-2231: Nach dem eigenen Widerruf meldet sich der ELW weiter, bis der Widerruf zugestellt ist
+/// (`repo::list_faellige_meldungen`), tauscht dabei aber keine Führung mehr aus: Die Quittung des
+/// Gegenübers hebt seinen Zähler nicht, dessen Akten und Stände übernimmt er nicht, und neue Akten
+/// gehen nicht hinaus. Der Hub hier kennt den Widerruf nicht (verstellte Kennung der Zuordnung),
+/// wie ein Gegenüber, das ihn übergeht. Gegenprobe: über die aktive Kopplung hebt dieselbe
+/// Quittung den Zähler, und die Akten kommen in beide Richtungen an.
+#[tokio::test]
+async fn widerrufene_kopplung_der_meldenden_seite_tauscht_keine_fuehrung() {
+    use lifeline_hub::instanz::fuehrung::austausch::STAND_RAISE_MAX;
+    for widerrufen in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        let quittung = jetzt_s() + 1_000_000;
+        assert!(quittung <= STAND_RAISE_MAX);
+        sqlx::query("UPDATE instanz_kopplung SET fuehrung_empfangen_bis = ?")
+            .bind(quittung)
+            .execute(&hub.pool)
+            .await
+            .unwrap();
+        if widerrufen {
+            widerruft_unbemerkt(&elw).await;
+            // Gesendet über der Quittung: Ohne Schutz setzte die Antwort den Sendestand zurück.
+            sqlx::query("UPDATE instanz_kopplung SET fuehrung_gesendet_bis = ?")
+                .bind(quittung + 10)
+                .execute(&elw.pool)
+                .await
+                .unwrap();
+        }
+        let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+        let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+        let (gesendet_vorher, empfangen_vorher, _) = staende(&elw).await;
+        nur_melden(&elw).await;
+        assert_eq!(letzter_fehler(&elw).await, None, "die Meldung ging durch");
+        let (gesendet, empfangen, stand) = staende(&elw).await;
+        if widerrufen {
+            assert!(stand < quittung, "widerrufen: Zähler {stand} gehoben");
+            assert_eq!(
+                (gesendet, empfangen),
+                (gesendet_vorher, empfangen_vorher),
+                "widerrufen: Stände der Kopplung geändert"
+            );
+            assert!(
+                !has_akte(&hub, &elw, e).await,
+                "widerrufen: Akte ging hinaus"
+            );
+            assert!(
+                !has_akte(&elw, &hub, h).await,
+                "widerrufen: Akte des Hubs übernommen"
+            );
+        } else {
+            assert!(stand >= quittung, "aktiv: Zähler {stand} nicht gehoben");
+            assert!(has_akte(&hub, &elw, e).await, "aktiv: Akte fehlt am Hub");
+            assert!(has_akte(&elw, &hub, h).await, "aktiv: Akte des Hubs fehlt");
+        }
+    }
+}
+
+/// LLH-2231: Bleibt beim Gegenüber mehr Führung, als in seine Antwort passte (`fuehrung_mehr`),
+/// setzt der ELW die nächste Meldung sofort an, aber nur über eine aktive Kopplung. Bei einer
+/// widerrufenen wirkt der Zeitpunkt nur, solange Widerrufe offen bleiben; geprüft wird hier der
+/// gespeicherte Wert.
+#[tokio::test]
+async fn widerrufenes_gegenueber_loest_keine_sofortige_meldung_aus() {
+    for widerrufen in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        // Mehr Akten, als eine Antwort trägt (`AKTEN_MAX`).
+        for i in 0..60 {
+            sqlx::query("INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, ?)")
+                .bind(format!("Einsatz {i}"))
+                .execute(&hub.pool)
+                .await
+                .unwrap();
+        }
+        if widerrufen {
+            widerruft_unbemerkt(&elw).await;
+        }
+        nur_melden(&elw).await;
+        assert_eq!(letzter_fehler(&elw).await, None, "die Meldung ging durch");
+        let naechste: Option<String> =
+            sqlx::query_scalar("SELECT naechste_meldung_at FROM instanz_kopplung")
+                .fetch_one(&elw.pool)
+                .await
+                .unwrap();
+        let sofort = naechste
+            .as_deref()
+            .is_some_and(|n| n <= lifeline_hub::zeit::jetzt().as_str());
+        assert_eq!(
+            sofort, !widerrufen,
+            "widerrufen: {widerrufen}, {naechste:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn zurueckgespielt_hub_erkennt_den_rueckschritt_auch_nach_verlorener_antwort() {
     // Zweiter Review, Befund B-1: Erreicht die Antwort mit der alten Quittung den ELW nicht, muss
@@ -6043,11 +6208,29 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
         .fetch_one(&hub.pool)
         .await
         .unwrap();
-    let mut conn = hub.pool.acquire().await.unwrap();
     let schema = lifeline_hub::instanz::spiegel::schema::schema()
         .await
         .unwrap();
     let t = schema.tabelle("freies_zeichen").unwrap();
+    // Die Herkunft je Einsatz.
+    let herkunft = |einsatz: i64| {
+        let pool = hub.pool.clone();
+        async move {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT fremder_schluessel, lokaler_schluessel FROM spiegel_herkunft \
+                 WHERE einsatz_id = ? AND art = 'freies_zeichen' ORDER BY 1, 2",
+            )
+            .bind(einsatz)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    // Seit LLH-2228 bleibt die Herkunft des gelöschten Z in A stehen: Mit ihr trägt seine
+    // Löschung den Schlüssel des ELW.
+    let vorher = herkunft(h).await;
+    assert_eq!(vorher, [(z_elw.to_string(), n.to_string())]);
+    let mut conn = hub.pool.acquire().await.unwrap();
     let zugeordnet = lifeline_hub::instanz::spiegel::fuehrung::uebernimm_gegen(
         &mut conn,
         h,
@@ -6057,17 +6240,13 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
     )
     .await
     .unwrap();
+    drop(conn);
     assert!(!zugeordnet);
-    let herkunft: Option<String> = sqlx::query_scalar(
-        "SELECT lokaler_schluessel FROM spiegel_herkunft WHERE einsatz_id = ? \
-         AND art = 'freies_zeichen' AND fremder_schluessel = ?",
-    )
-    .bind(h)
-    .bind(z_elw.to_string())
-    .fetch_optional(&mut *conn)
-    .await
-    .unwrap();
-    assert_ne!(herkunft, Some(n.to_string()));
+    assert_eq!(herkunft(h).await, vorher, "uebernimm_gegen ändert nichts");
+    assert!(
+        herkunft(b).await.is_empty(),
+        "die Zeile in B bleibt ohne Herkunft"
+    );
 }
 
 /// LLH-2029: Zeigt die Herkunft am Spiegel veraltet auf eine Zeile eines anderen Einsatzes, ändert
@@ -6135,6 +6314,73 @@ async fn veraltete_herkunft_loescht_keine_zeile_eines_anderen_einsatzes() {
     zeichen_loeschen(&elw, e, z).await;
     elw_meldet(&elw).await;
     assert_eq!(meldefehler(&elw).await, None);
+    assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
+}
+
+// ── Löschung nach Neuvergabe in anderem Einsatz (LLH-2228) ───────────────────────────────────
+
+/// Akzeptanz LLH-2228: Der Hub übernimmt per Notübernahme, löscht Z in A und vergibt dessen ID in
+/// seinem Einsatz B neu, bevor der ELW geliefert bekommt. Die Löschung in A trägt den Schlüssel
+/// des ELW als `gegen`, und der ELW entfernt sein Z, statt es still zu behalten.
+#[tokio::test]
+async fn loeschung_nach_neuvergabe_in_anderem_einsatz_traegt_den_gegenschluessel() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    let z_elw = zeichen_anlegen(&elw, e, "Z vom ELW").await;
+    elw_meldet(&elw).await;
+    hub_uebernimmt_mit_unterschrift(&hub, akte, "Probe").await;
+    let h = einsatz_der_akte(&hub, akte).await;
+    einsatzleitung_am_spiegel(&hub, h, 1).await;
+    let b = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    let z: i64 = sqlx::query_scalar("SELECT id FROM freies_zeichen WHERE einsatz_id = ?")
+        .bind(h)
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    zeichen_loeschen(&hub, h, z).await;
+    assert_eq!(
+        zeichen_anlegen(&hub, b, "N in B").await,
+        z,
+        "SQLite vergibt die ID in B neu"
+    );
+    let kopplung: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    let mut conn = hub.pool.acquire().await.unwrap();
+    let gegen = lifeline_hub::instanz::spiegel::fuehrung::gegen_hinaus(
+        &mut conn,
+        h,
+        kopplung,
+        "freies_zeichen",
+        &z.to_string(),
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        gegen,
+        Some(z_elw.to_string()),
+        "die Löschung in A trägt gegen"
+    );
+    elw_meldet(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/confirm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(ist_spiegel(&elw, e).await, "der ELW spiegelt");
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+        assert_eq!(meldefehler(&elw).await, None);
+    }
+    assert!(zeichen_labels(&hub, h).await.is_empty());
+    assert!(
+        zeichen_labels(&elw, e).await.is_empty(),
+        "der ELW entfernt sein Z"
+    );
     assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
 }
 
@@ -6700,12 +6946,12 @@ async fn nach_neuer_kopplung_stehen_die_akten_wieder_und_bleiben() {
         .await
         .unwrap();
     assert_eq!(zustand, "vom_gegenueber_widerrufen");
-    let (s, v) = common::anfrage(
+    let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
         "/api/admin/instance/codes",
         &hub.admin,
-        None,
+        Some(&json!({"adresse": hub.adresse})),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

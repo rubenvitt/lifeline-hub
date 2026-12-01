@@ -134,10 +134,7 @@ pub async fn redeem(
         }
     };
     if let Some(ip) = peer_ip {
-        if matches!(
-            rate_limit::maschine::sperre(ip),
-            rate_limit::Sperre::Gesperrt { .. }
-        ) {
+        if rate_limit::maschine::ist_gesperrt(ip) {
             return Err(ApiError::rate_limited(60));
         }
     }

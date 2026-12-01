@@ -19,6 +19,15 @@ import { Knopfreihe, Stapel } from '../components/instrument';
 /** Schalter einer Quelle (LFH-1022: Statusrolle statt antd-Preset `green`). */
 const QUELLE_AKTIV: StatusDarstellung = { rolle: 'normal', label: 'aktiv' };
 const QUELLE_INAKTIV: StatusDarstellung = { rolle: 'neutral', label: 'inaktiv' };
+/** Direkte http-Quelle: die scharfe App-CSP lässt fremde Hosts nur über https zu (LLH-2234). */
+const QUELLE_HTTP_DIREKT: StatusDarstellung = { rolle: 'achtung', label: 'lädt nicht (http)' };
+const QUELLE_HTTP_DIREKT_GRUND =
+  'Der Browser blockt direkte http-Quellen. Proxy einschalten oder auf https umstellen.';
+
+/** Eine Quelle, die der Browser selbst über http laden müsste — das blockt die App-CSP. */
+function istHttpDirekt(q: OnlineQuelle): boolean {
+  return !q.proxy && /^http:\/\//i.test(q.url.trim());
+}
 
 /**
  * Verwaltungstabelle der Online-Basemap-Quellen. Lesen für alle Admin-Bereichs-Berechtigten;
@@ -134,7 +143,14 @@ export default function OnlineQuellenVerwaltung() {
         { text: 'inaktiv', value: false },
       ],
       onFilter: (wert, q) => q.aktiv === wert,
-      render: (_, q) => <Status darstellung={q.aktiv ? QUELLE_AKTIV : QUELLE_INAKTIV} />,
+      render: (_, q) => (
+        <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
+          <Status darstellung={q.aktiv ? QUELLE_AKTIV : QUELLE_INAKTIV} />
+          {istHttpDirekt(q) && (
+            <Status darstellung={QUELLE_HTTP_DIREKT} title={QUELLE_HTTP_DIREKT_GRUND} />
+          )}
+        </Stapel>
+      ),
     },
     ...(istAdmin
       ? ([

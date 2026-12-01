@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -16,7 +16,11 @@ import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { freigabenFixture } from '../test/fixtures';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
-import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
+import {
+  listeEinsatzFahrzeuge,
+  listEntlasseneFahrzeuge,
+  updateDisposition,
+} from '../api/einsatzFahrzeuge';
 import { listEinsatzMaterial, listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeOffeneAuftraege } from '../api/auftraege';
@@ -51,6 +55,8 @@ vi.mock('../api/einsatzPersonal', () => ({
 vi.mock('../api/einsatzFahrzeuge', () => ({
   listeEinsatzFahrzeuge: vi.fn(),
   listEntlasseneFahrzeuge: vi.fn(),
+  updateDisposition: vi.fn(),
+  nimmStatuswechselZurueck: vi.fn(),
 }));
 vi.mock('../api/einsatzMaterial', () => ({
   listEinsatzMaterial: vi.fn(),
@@ -746,6 +752,37 @@ describe('KraefteuebersichtPage — Braucht Aufmerksamkeit (LLH-2241 D3)', () =>
     expect(paneel()).toBeNull();
     expect(screen.queryByText(/Keine Rückmeldung/)).toBeNull();
   });
+
+  it('hält die Liste, wartet ein neuer Ausfall im Paneel (LLH-2246)', async () => {
+    mitEinheit();
+    const client = neuerQueryClient();
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteuebersichtPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/kraefteuebersicht', client },
+    );
+    await waitFor(() => expect(eintraege()).toEqual([['1. ZugKeine Rückmeldung', 'alarm']]));
+    await warteAufZeile('eh-20');
+    const sicht = within(liste()!).getByRole('region');
+    fireEvent.pointerMove(sicht, { pointerType: 'mouse' });
+
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
+    ]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(1) }));
+    await waitFor(() => expect(paneel()).toHaveTextContent('2 · 1 neu'));
+    expect(eintraege(), 'der Ausfall wartet').toEqual([['1. ZugKeine Rückmeldung', 'alarm']]);
+
+    fireEvent.pointerLeave(sicht, { pointerType: 'mouse' });
+    await waitFor(() =>
+      expect(eintraege()).toEqual([
+        ['1. ZugHLF 20 1/44-1 nicht einsatzbereit', 'alarm'],
+        ['1. ZugKeine Rückmeldung', 'alarm'],
+      ]),
+    );
+    expect(paneel()).not.toHaveTextContent('neu');
+  });
 });
 
 describe('KraefteuebersichtPage — Einheitenliste (LLH-2241 D5)', () => {
@@ -998,6 +1035,79 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
         'data-fehler',
       );
       expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+    });
+  });
+
+  describe('Fahrzeugstatus im Seitenblick (LLH-2245)', () => {
+    const ausloeser = (sb: HTMLElement) =>
+      within(sb).queryByRole('button', { name: 'Status von FW 1/44-1 ändern' });
+
+    async function waehleS2() {
+      const sb = await oeffneZeile('eh-20');
+      const knopf = await waitFor(() => {
+        const k = ausloeser(sb);
+        expect(k, 'Auslöser an der Fahrzeugzeile fehlt').not.toBeNull();
+        return k!;
+      });
+      fireEvent.click(knopf);
+      const menue = await waitFor(() => {
+        const m = document.querySelector(
+          '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+        ) as HTMLElement | null;
+        expect(m).not.toBeNull();
+        return m!;
+      });
+      fireEvent.click(within(menue).getByText(/S2 · Frei auf Wache/));
+      return sb;
+    }
+
+    it('mit Schreibrecht setzt der Auslöser an der Fahrzeugzeile den Status', async () => {
+      mitEinheit();
+      vi.mocked(updateDisposition).mockResolvedValue({
+        ...FAHRZEUG_F1,
+        status_id: 102,
+        status_kategorie: 'verfuegbar',
+      });
+      setup();
+      const sb = await waehleS2();
+      await waitFor(() =>
+        expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 102 }),
+      );
+      expect(blickMittel('ef-30')).toContainElement(ausloeser(sb));
+    });
+
+    it('ein abgelehnter Wechsel nennt den Grund unter der Fahrzeugzeile, kein Toast', async () => {
+      mitEinheit();
+      vi.mocked(updateDisposition).mockRejectedValue(
+        new ApiError(409, 'Fahrzeug wurde inzwischen entlassen'),
+      );
+      setup();
+      const sb = await waehleS2();
+      const grund = await within(sb).findByText('Fahrzeug wurde inzwischen entlassen');
+      expect(grund).toHaveAttribute('data-fehler');
+      expect(blickMittel('ef-30')?.parentElement).toContainElement(grund);
+      expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+    });
+
+    it('ohne Schreibrecht steht der Status nur zum Lesen', async () => {
+      mitEinheit();
+      vi.mocked(ladeEinsatz).mockResolvedValue({
+        ...EINSATZ,
+        meine_rolle: 'beobachter',
+      } as EinsatzAnzeige);
+      setup();
+      const sb = await oeffneZeile('eh-20');
+      expect(blickMittel('ef-30')).toHaveTextContent('Am Einsatzort');
+      expect(ausloeser(sb)).toBeNull();
+    });
+
+    it('ohne Statuskatalog kein Auslöser', async () => {
+      mitEinheit();
+      vi.mocked(listeFahrzeugStatus).mockRejectedValue(new ApiError(500, 'kaputt'));
+      setup();
+      const sb = await oeffneZeile('eh-20');
+      await waitFor(() => expect(blickMittel('ef-30')).not.toBeNull());
+      expect(ausloeser(sb)).toBeNull();
     });
   });
 });

@@ -362,7 +362,13 @@ describe('Anbindungen (LLH-1652)', () => {
     const user = userEvent.setup();
     renderSeiten('/admin/einstellungen/anbindungen/a');
     expect(await screen.findByRole('button', { name: 'Neuer Code' })).toBeEnabled();
-    expect(screen.queryByText(/bei Hub Kreis/)).toBeNull();
+    // Der Zugang selbst ist nicht gesperrt; den Hub nennt nur das Webhook-Paneel, denn dessen
+    // Schreibwege lehnt der Server am gekoppelten ELW für jeden Zugang ab (LLH-2239).
+    expect(
+      screen
+        .queryAllByText(/bei Hub Kreis/)
+        .filter((e) => !e.closest('[data-lfh="webhook-am-hub"]')),
+    ).toEqual([]);
     // Beim Bearbeiten bleibt nur „Meldungen einreichen“ wählbar.
     await user.click(screen.getByRole('button', { name: 'Zugang bearbeiten' }));
     expect(screen.getByRole('checkbox', { name: /Lage lesen/ })).toBeDisabled();

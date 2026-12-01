@@ -84,6 +84,9 @@ schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät 
   einem sicheren Gerät normal wieder an.
 - **Passwort ändern** beendet alle anderen Anmeldungen des Kontos; das Gerät, an dem geändert
   wurde, bleibt angemeldet.
+- **Einmalpasswort vergeben** (Verwaltung, im Bearbeiten-Dialog der Person) beendet sofort jede
+  Anmeldung der Person und ersetzt ihr Passwort; sie legt bei der nächsten Anmeldung ein eigenes
+  fest (siehe [Anmelden und Abmelden](anmelden-abmelden.md)).
 - **Person deaktivieren** beendet sofort jede Anmeldung der Person auf allen Geräten.
   „Reaktivieren“ lässt Passwort und zweiten Faktor unverändert.
 - **Zweiten Faktor zurücksetzen** beendet sofort jede Anmeldung der Person und löscht den
@@ -93,6 +96,13 @@ schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät 
   („Zugangsprotokoll“ der Verwaltung).
 - **Gekoppeltes Gerät widerrufen**: Das Gerät verliert sofort jeden Zugriff, seine Einträge
   bleiben. Das Einsatztagebuch hält den Widerruf fest.
+
+**Push-Meldungen der iOS-App** hängen nicht an der Anmeldung allein: sie kommen auch nach deren
+Ablauf weiter. „Anmeldung beenden“ beendet nur die Meldungen dieser einen Anmeldung; steht die des
+verlorenen iPhones nicht mehr in der Liste, reicht das nicht. Alle Wege, die alle Anmeldungen der
+Person beenden („Alle beenden“, Deaktivieren, Zweiten Faktor zurücksetzen, Einmalpasswort),
+beenden auch alle ihre Meldungen, auch die eines solchen iPhones. „Passwort ändern“ und „Alle
+anderen beenden“ lassen nur die Meldungen des eigenen Geräts stehen.
 
 ### Was danach auf dem verlorenen Gerät passiert
 

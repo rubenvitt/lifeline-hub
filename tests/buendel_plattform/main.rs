@@ -42,6 +42,8 @@ mod body_limit;
 mod client_fehler;
 #[path = "../cross_org.rs"]
 mod cross_org;
+#[path = "../csp_reports.rs"]
+mod csp_reports;
 #[path = "../enum_wire_kontrakt.rs"]
 mod enum_wire_kontrakt;
 #[path = "../env_config_guard.rs"]
@@ -58,6 +60,8 @@ mod geraet_routen_guard;
 mod health;
 #[path = "../json_extractor_guard.rs"]
 mod json_extractor_guard;
+#[path = "../lesefrist_guard.rs"]
+mod lesefrist_guard;
 #[path = "../live_feed.rs"]
 mod live_feed;
 #[path = "../path_extractor_guard.rs"]

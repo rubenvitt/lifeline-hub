@@ -118,6 +118,8 @@ fi
 
 # cdxgen, NICHT @cyclonedx/cyclonedx-npm: letzteres ermittelt den Baum über `npm ls` und
 # bricht in einem pnpm-Baum ab, ohne eine Datei zu schreiben. cdxgen liest `pnpm-lock.yaml`.
+# Ab pnpm 12 ist die Datei zweiteilig (`---` vor dem Paketmanager-Teil und vor dem Baum);
+# cdxgen 11 brach daran mit `YAMLParseError: MULTIPLE_DOCS` ab, erst 12.x liest beide (LLH-2347).
 #
 # Mit Pfadargument, ohne `cd`: jeder Pfad darunter hängt am `cd` im Kopf dieses Skripts.
 # `--no-recurse`: gefragt ist die Stückliste DIESES Pakets samt transitiver Abhängigkeiten,

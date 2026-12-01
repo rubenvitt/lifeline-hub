@@ -1377,3 +1377,117 @@ async fn abgelehnte_antraege_bleiben_nach_der_verwahrung_fuer_die_person_erreich
         .unwrap()
         .is_empty());
 }
+
+/// LLH-2220: Zeitpunkte einer Kategorie kommen von der Gegenstelle. Einer außerhalb von
+/// `zeit::JAHRE` oder nicht im kanonischen Format wird leer übernommen (keine Frist, nicht
+/// vorgemerkt, nicht geschwärzt); der Einsatz kommt trotzdem an, und weder der Purge-Lauf noch
+/// die Anzeige rechnen später mit dem Wert.
+#[tokio::test]
+async fn verwahrung_uebernimmt_zeitpunkte_der_gegenstelle_nur_im_jahresbereich() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    let k = kopplung(&pool, "wird_gemeldet").await;
+    let id = spiegel(&pool, leit, "gegen/5", 3).await;
+
+    let rand = "+262142-12-31 00:00:00";
+    let mut behandlung = frist("behandlung");
+    behandlung.frist_bis = Some(rand.into());
+    behandlung.vorgemerkt_at = Some(rand.into());
+    behandlung.geschwaerzt_at = Some("1999-12-31 23:59:59".into());
+    behandlung.frist_gesetzt_at = Some("2026-11-01T00:00:00".into());
+    let mut anhaenge = frist("anhaenge");
+    anhaenge.vorgemerkt_at = Some("2026-11-05 08:00:00".into());
+
+    let (q, umgewandelt) = annehmen(
+        &pool,
+        &k,
+        &verwahrt("gegen/5", 3, vec![behandlung, anhaenge]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(q.ergebnis, VERWAHRUNG_ANGENOMMEN);
+    assert_eq!(umgewandelt, Some(id));
+
+    type Zeile = (
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
+    let zeilen: Vec<Zeile> = sqlx::query_as(
+        "SELECT kategorie, frist_bis, vorgemerkt_at, geschwaerzt_at, frist_gesetzt_at \
+         FROM einsatz_aufbewahrung_kategorie WHERE einsatz_id = ? ORDER BY kategorie",
+    )
+    .bind(id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zeilen,
+        vec![
+            (
+                "anhaenge".into(),
+                Some("2027-01-01 00:00:00".into()),
+                Some("2026-11-05 08:00:00".into()),
+                None,
+                Some("2026-11-01 00:00:00".into()),
+            ),
+            ("behandlung".into(), None, None, None, None),
+        ],
+        "gültige Zeitpunkte bleiben, die übrigen werden leer"
+    );
+}
+
+/// LLH-2220, Review: Steht die Kategorie schon (Rückfall zum Spiegel, LLH-1647 E3), lässt ein
+/// verworfener Zeitpunkt der Gegenstelle den gültigen lokalen Wert stehen, wie bei verteilten
+/// Org-Einstellungen. Ein gültiger Wert oder ein geliefertes NULL ersetzt ihn weiter.
+#[tokio::test]
+async fn verworfener_zeitpunkt_laesst_den_lokalen_stehen() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    let k = kopplung(&pool, "wird_gemeldet").await;
+    let id = spiegel(&pool, leit, "gegen/5", 3).await;
+    unter_merker(
+        &pool,
+        "INSERT INTO einsatz_aufbewahrung_kategorie (einsatz_id, kategorie, frist_bis, \
+         rechtsgrundlage, vorgemerkt_at, geschwaerzt_at, frist_gesetzt_at) \
+         VALUES (?, 'behandlung', '2026-12-01 00:00:00', 'RG', '2026-12-01 00:00:00', \
+         '2026-12-31 00:00:00', '2026-10-01 00:00:00')",
+        &[&id.to_string()],
+    )
+    .await;
+
+    let mut behandlung = frist("behandlung");
+    behandlung.frist_bis = Some("+262142-12-31 00:00:00".into());
+    behandlung.vorgemerkt_at = None;
+    behandlung.geschwaerzt_at = Some("kaputt".into());
+    let (q, _) = annehmen(&pool, &k, &verwahrt("gegen/5", 3, vec![behandlung]))
+        .await
+        .unwrap();
+    assert_eq!(q.ergebnis, VERWAHRUNG_ANGENOMMEN);
+
+    let zeile: (
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT frist_bis, vorgemerkt_at, geschwaerzt_at, frist_gesetzt_at \
+             FROM einsatz_aufbewahrung_kategorie WHERE einsatz_id = ?",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zeile,
+        (
+            Some("2026-12-01 00:00:00".into()),
+            None,
+            Some("2026-12-31 00:00:00".into()),
+            Some("2026-11-01 00:00:00".into()),
+        ),
+        "verworfen: lokal bleibt; geliefertes NULL und gültiger Wert ersetzen"
+    );
+}

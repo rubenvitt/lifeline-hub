@@ -56,6 +56,9 @@ const ERLAUBT: readonly string[] = [
   'Ausgeben',
   // Helfer-App: gibt einen Einladungscode aus, wie „Koppeln“ beim Gerät.
   'Einladen',
+  // Instanzkopplung: stellt einen Kopplungscode für die genannte Adresse aus (LLH-2233), wie
+  // der Knopf „Code ausstellen“ der Seite.
+  'Ausstellen',
   'Sichern',
   'Nachtragen',
   'Schichten erzeugen',

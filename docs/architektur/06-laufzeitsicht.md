@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 30.11.2026 (Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 01.12.2026 (Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
 [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
@@ -308,13 +308,13 @@ sequenceDiagram
   participant A as Instanz A (src/routes/instanz.rs)
   participant E as Instanz E (src/instanz/melden.rs)
   participant AE as frontend Admin E
-  AA->>A: POST /api/admin/instance/codes (nur mit eigenem Unterschriftsschlüssel)
-  A-->>AA: Code (16 Zeichen, 15 min), Fingerabdruck A
+  AA->>A: POST /api/admin/instance/codes {adresse} (nur mit eigenem Unterschriftsschlüssel)
+  A-->>AA: Code (16 Zeichen, 15 min), gebundene Adresse, Fingerabdruck A
   AE->>E: POST /api/admin/instance/redeem {adresse, code}
-  E->>A: POST /api/instance/pair {suche, Schlüssel E, Prüfwert E}
-  A->>A: Prüfwert E, Code verbrauchen, Kopplung angebahnt
-  A-->>E: Schlüssel A, Org, Unterschriftsschlüssel, Prüfwert A (signiert)
-  E->>E: Prüfwert A und Signatur, Kopplung aktiv
+  E->>A: POST /api/instance/pair {suche, Schlüssel E, Prüfwert E, adresse}
+  A->>A: Prüfwert E, Adresse wie gebunden?, Code verbrauchen, Kopplung angebahnt
+  A-->>E: Schlüssel A, Org, Unterschriftsschlüssel, Prüfwert A, Adresse (signiert)
+  E->>E: Prüfwert A, Signatur, Adresse wie benutzt?, Kopplung aktiv
   loop alle 60 s (bei Fehlern verdoppelt bis 10 min)
     E->>A: POST /api/instance/check-in (Anfrage-JWT)
     A->>A: Extractor: Signatur, Ziel, Pfad, Body-Hash, Zeit, jti
@@ -324,7 +324,10 @@ sequenceDiagram
 
 - Der Code geht nie über die Leitung: HKDF leitet `suche` und die Schlüssel beider Prüfwerte ab
   (`src/instanz/code.rs`). Ein Angreifer in der Mitte, der einen Schlüssel tauscht, fällt am
-  Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`).
+  Prüfwert auf (`tests/instanz_kopplung.rs`, `angreifer_in_der_mitte_faellt_auf`). Ein Proxy,
+  der nur mitliest, fällt an der Adresse auf: A weist eine andere Adresse vor dem Verbrauch ab,
+  und E koppelt nur, wenn die signierte Antwort die benutzte nennt (LLH-2233,
+  [ADR-0126](entscheidungen/ADR-0126-eine-standardkopplung-entsteht-nur-ueber-die-adresse-die-die-gegenstelle-signiert-nennt.md)).
 - Eine angebahnte Kopplung ohne erste Meldung verfällt nach 15 Minuten; einen Widerruf der
   meldenden Seite trägt eine letzte Meldung, den der erreichten Seite die Antwort auf die nächste.
 - Neue Unterschriftsschlüssel nimmt E nur mit Gegenzeichnung eines bekannten an
@@ -507,10 +510,13 @@ sequenceDiagram
   ihr gespiegelt (Widerspruch gegen eine Notübernahme), antwortet er `kennt: false`; dann entfernt
   sie alles, was nicht über `spiegel_herkunft` vom Führer stammt (`fuehrung::nicht_vom_fuehrer`,
   LLH-1854). Vergibt SQLite die ID einer gelöschten Zeile neu, räumt der Log-Trigger ihre
-  Herkunft und merkt sich die Neuvergabe in `spiegel_neu_vergeben`: Die neue Zeile geht mit dem
-  `gegen` der gelöschten hinaus, und nach einem Rückfall gilt sie als dem Führer unbekannt
-  (`fuehrung::neu_vergeben`, [ADR-0081](entscheidungen/ADR-0081-eine-neu-vergebene-id-ist-am-spiegel-eine-neue-zeile.md),
-  LLH-1893). Zeilen, die aufeinander zeigen,
+  Herkunft im Einsatz der neuen Zeile und merkt sich die Neuvergabe in `spiegel_neu_vergeben`:
+  Die neue Zeile geht mit dem `gegen` der gelöschten hinaus, und nach einem Rückfall gilt sie als
+  dem Führer unbekannt (`fuehrung::neu_vergeben`, [ADR-0081](entscheidungen/ADR-0081-eine-neu-vergebene-id-ist-am-spiegel-eine-neue-zeile.md),
+  LLH-1893). Die Herkunft ist je Einsatz eindeutig (Migration 0407, LLH-2228): Liegt die neue
+  Zeile in einem anderen Einsatz, bleibt die Herkunft der gelöschten stehen, und ihre Löschung
+  trägt das `gegen`; ein Verweis bildet nur auf eine Zeile des eigenen Einsatzes ab
+  (`abbildung::liegt_im_einsatz`). Zeilen, die aufeinander zeigen,
   ordnet sie je Erfassung (`folge_von`); ETB-Einträge und Meldungen stellt sie auf Wunsch als
   Antrag mit der ursprünglichen `client_id` nach (`instanz::spiegel::bruchstelle`, LLH-1646), so
   kommen sie beim Führer genau einmal an. Eine Ablehnung öffnet die Erfassung wieder, eine

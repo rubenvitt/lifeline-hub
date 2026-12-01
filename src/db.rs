@@ -1,9 +1,11 @@
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 
+mod lesefrist;
 mod migrationslauf;
 mod physisch;
 pub mod suche;
+pub use lesefrist::{is_fristabbruch, LESE_FRIST, OHNE_FRIST};
 #[cfg(test)]
 pub(crate) use physisch::datei_oder_wal_enthaelt;
 pub use physisch::{bereinige_altbestand_einmalig, wal_zurueckschreiben};
@@ -30,7 +32,19 @@ pub const WAL_GRENZE_BYTES: i64 = 64 * 1024 * 1024;
 ///
 /// Eine neue Datei legt [`crate::owner_only::create_file`] vorher mit 0600 an (LLH-2189); SQLite
 /// gibt `-wal` und `-shm` dieselben Rechte. Eine vorhandene Datei behält ihre Rechte.
+///
+/// Lesefrist (LLH-2226, ADR-0125): jede Verbindung bricht eine nur lesende Anweisung nach
+/// [`LESE_FRIST`] ab, damit eine abgebrochene Anfrage ihren Platz im Pool sofort freigibt
+/// (`src/db/lesefrist.rs`).
 pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
+    connect_with_frist(db_path, LESE_FRIST).await
+}
+
+/// [`connect`] mit wählbarer Lesefrist; Tests nehmen eine kurze.
+pub(crate) async fn connect_with_frist(
+    db_path: &str,
+    frist: std::time::Duration,
+) -> Result<SqlitePool, sqlx::Error> {
     if !db_path.starts_with(':') && !db_path.starts_with("file:") {
         // Scheitert das (etwa ein fehlendes Verzeichnis), meldet SQLite den Fehler gleich selbst.
         let _ = crate::owner_only::create_file(std::path::Path::new(db_path));
@@ -63,6 +77,7 @@ pub async fn connect(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
         // nicht
         // ab — ein Leser soll dann 503 sehen.
         .acquire_timeout(std::time::Duration::from_secs(10))
+        .after_connect(move |conn, _| Box::pin(async move { lesefrist::setup(conn, frist).await }))
         .connect_with(options)
         .await
 }
@@ -230,6 +245,7 @@ async fn leerer_test_pool() -> SqlitePool {
 
     SqlitePoolOptions::new()
         .max_connections(1)
+        .after_connect(|conn, _| Box::pin(async move { lesefrist::setup(conn, LESE_FRIST).await }))
         .connect_with(options)
         .await
         .expect("In-Memory-Pool")
@@ -258,6 +274,7 @@ pub async fn test_pool_datei() -> (tempfile::TempDir, SqlitePool) {
 
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
+        .after_connect(|conn, _| Box::pin(async move { lesefrist::setup(conn, LESE_FRIST).await }))
         .connect_with(options)
         .await
         .expect("Datei-Pool");
