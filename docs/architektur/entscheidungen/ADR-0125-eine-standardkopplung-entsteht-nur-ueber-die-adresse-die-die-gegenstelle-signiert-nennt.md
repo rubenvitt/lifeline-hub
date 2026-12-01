@@ -56,7 +56,9 @@ Anfrage zu prüfen (`htu` mit Host) brächte nichts darüber hinaus und scheiter
 
 Der Admin der ausstellenden Seite bestätigt beim Ausstellen die Adresse, unter der die andere
 Installation ihn erreicht (vorbelegt mit der des Browsers). Ein Tippfehler verbraucht keinen Code;
-ein Proxy in der Mitte verbraucht ihn, ohne dass eine Kopplung entsteht. Eine Gegenstelle auf
-älterem Stand nennt keine Adresse und lässt sich erst nach ihrem Update koppeln. Gegen einen
+ein Proxy in der Mitte verbraucht ihn, ohne dass eine Kopplung entsteht. Eine ausstellende
+Gegenstelle auf älterem Stand nennt keine Adresse und lässt sich erst nach ihrem Update koppeln;
+eine einlösende auf älterem Stand prüft die Adresse nicht und koppelt weiter ohne diesen Schutz,
+was ohne Protokollsprung nicht zu schließen ist (`protokoll` steht nicht im Transkript). Gegen einen
 Angreifer unter der echten Adresse (DNS und Zertifikat übernommen) schützt das nicht; das bleibt
 die Grenze der Vertrauenskette des Betriebssystems.

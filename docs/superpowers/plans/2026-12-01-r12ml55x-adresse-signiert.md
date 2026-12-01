@@ -63,7 +63,7 @@
 
 **Interfaces:**
 - Consumes: `OffenerCode.adresse` (Task 1), Helfer `code(hub, adresse)`.
-- Produces: `KoppelnAnfrage.adresse: Option<String>`, `KoppelnAntwort.adresse: Option<String>`; `fn check_adresse_antwort(antwort: Option<&str>, benutzt: &str) -> Result<(), AdresseFehler>` (reine Funktion; `AdresseFehler` = `Fehlt` | `Abweichend(String)`), von `send_einloesen_mit` nur bei Art `standard` aufgerufen; Proxy-Helfer `mitte(ziel: String, eingriff: Eingriff) -> String` mit `enum Eingriff { AnfrageSchluessel, AntwortSchluessel, Durchreichen, AnfrageAdresse(String) }`.
+- Produces: `KoppelnAnfrage.adresse: Option<String>`, `KoppelnAntwort.adresse: Option<String>`; `fn check_adresse_antwort(antwort: Option<&str>, benutzt: &str) -> Result<(), AdresseError>` (reine Funktion; `AdresseError` = `Fehlt` | `Abweichend(String)`), von `send_einloesen_mit` nur bei Art `standard` aufgerufen; Proxy-Helfer `mitte(ziel: String, eingriff: Eingriff) -> String` mit `enum Eingriff { AnfrageSchluessel, AntwortSchluessel, Durchreichen, AnfrageAdresse(String) }`.
 
 - [ ] **Step 1: Tests schreiben:**
   - Einheit `adresse_der_antwort`: `check_adresse_antwort(Some("https://hub.example.org"), "https://hub.example.org")` → Ok; `Some("https://HUB.example.org/")` → Ok; `Some("https://mitte.example")` → `Abweichend("https://mitte.example")`; `None` → `Fehlt`.

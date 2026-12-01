@@ -67,7 +67,9 @@ Für den System-Admin der anderen Installation (etwa im Einsatzleitwagen):
 
 Steht „Dieser Code gilt für die Adresse …“ da, war die eingetragene Adresse eine andere als die
 im Dialog der anderen Installation. Der Code bleibt gültig: mit der genannten Adresse erneut
-einlösen. Steht „Die andere Instanz nennt sich erreichbar unter …“ da, hat die andere Installation
+einlösen. Ist die andere Installation unter der genannten Adresse nicht erreichbar, hat ihr Admin
+eine falsche gebunden; dann dort einen neuen Code für die Adresse ausstellen lassen, unter der sie
+erreichbar ist. Steht „Die andere Instanz nennt sich erreichbar unter …“ da, hat die andere Installation
 über eine andere Adresse geantwortet, als eingetragen war; vermutlich lenkt etwas die Verbindung
 um. Der Code ist dann verbraucht: einen neuen ausstellen lassen und über die genannte Adresse
 einlösen. „Die andere Instanz bestätigt ihre Adresse nicht“ heißt, sie hat einen älteren Stand

@@ -285,7 +285,12 @@ export default function InstanzkopplungSeite() {
               data-lfh="instanz-ios-push-gesperrt"
             />
           )}
-          <SpeicherFehler fehler={codeAusstellen.error} titel="Kein Code ausgestellt" />
+          {/* Ein Standardcode zeigt seinen Fehler im Dialog „Kopplungscode ausstellen“ (LLH-2233);
+              hier nur der von „Code vor Ort“, der ohne Dialog ausgestellt wird. */}
+          <SpeicherFehler
+            fehler={codeAusstellen.variables?.art === 'vor_ort' ? codeAusstellen.error : null}
+            titel="Kein Code ausgestellt"
+          />
           <SpeicherFehler fehler={stammdatenNeu.error} titel="Nicht abgeglichen" />
 
           <Paneel titel="Diese Instanz" koerperPolster>

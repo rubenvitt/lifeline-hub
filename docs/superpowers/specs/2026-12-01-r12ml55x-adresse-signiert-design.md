@@ -122,7 +122,8 @@ vergleicht. Ein Proxy, der ihn weglässt, ebenso. Die Sicherheit trägt allein d
 - „Code ausstellen“ öffnet einen kleinen Erfassungsdialog „Kopplungscode ausstellen“ mit einem Feld
   „Adresse dieser Instanz“, vorbelegt mit `window.location.origin`, Pflichtfeld, Hilfetext: „Unter
   dieser Adresse löst die andere Instanz den Code ein. Ein Einlösen über eine andere Adresse
-  scheitert.“ Bestätigen stellt den Code aus. Fehler aus dem Server zeigt der Dialog (422).
+  scheitert.“ Bestätigen stellt den Code aus. Fehler aus dem Server zeigt der Dialog (400),
+nicht zusätzlich die Seite.
 - „Code vor Ort“ bleibt ein Klick ohne Feld.
 - Der Code-Dialog zeigt als Adresse `neuerCode.adresse` (die gebundene) statt
   `window.location.origin`; bei „vor Ort“ wie heute `window.location.origin`.

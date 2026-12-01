@@ -586,7 +586,9 @@ async fn check_art(
         if melden::normalize_adresse(hinweis).ok().as_deref() != Some(gebunden.as_str()) {
             return Ok(Some(AppError::UnprocessableEntity(format!(
                 "Dieser Code gilt für die Adresse {gebunden}, eingelöst wurde über {hinweis}. \
-                 Bitte mit der Adresse aus dem Code-Dialog einlösen."
+                 Bitte über die Adresse aus dem Code-Dialog einlösen; ist die ausstellende \
+                 Instanz dort nicht erreichbar, einen neuen Code für die Adresse ausstellen \
+                 lassen, über die sie erreichbar ist."
             ))));
         }
     }
@@ -795,7 +797,7 @@ async fn send_einloesen(
 
 /// Warum die signierte Adresse einer Einlöse-Antwort nicht trägt (LLH-2233).
 #[derive(Debug, PartialEq, Eq)]
-enum AdresseFehler {
+enum AdresseError {
     /// Die Antwort nennt keine: ältere Gegenstelle.
     Fehlt,
     /// Die Antwort nennt eine andere als die benutzte.
@@ -805,11 +807,11 @@ enum AdresseFehler {
 /// Prüft die signierte Adresse einer Standardkopplung gegen die benutzte (normalisiert,
 /// [`melden::normalize_adresse`]); auch die genannte wird normalisiert, damit eine andere
 /// Schreibweise derselben Adresse trägt.
-fn check_adresse_antwort(genannt: Option<&str>, benutzt: &str) -> Result<(), AdresseFehler> {
-    let genannt = genannt.ok_or(AdresseFehler::Fehlt)?;
+fn check_adresse_antwort(genannt: Option<&str>, benutzt: &str) -> Result<(), AdresseError> {
+    let genannt = genannt.ok_or(AdresseError::Fehlt)?;
     match melden::normalize_adresse(genannt) {
         Ok(n) if n == benutzt => Ok(()),
-        _ => Err(AdresseFehler::Abweichend(genannt.to_string())),
+        _ => Err(AdresseError::Abweichend(genannt.to_string())),
     }
 }
 
@@ -964,7 +966,7 @@ async fn send_einloesen_mit(
         Some(InstanzKopplungArt::Standard) if !nur_vor_ort => {
             match check_adresse_antwort(a.adresse.as_deref(), adresse) {
                 Ok(()) => None,
-                Err(AdresseFehler::Abweichend(genannt)) => {
+                Err(AdresseError::Abweichend(genannt)) => {
                     tracing::warn!(
                         adresse,
                         genannt = %genannt,
@@ -977,7 +979,7 @@ async fn send_einloesen_mit(
                          und über {genannt} einlösen."
                     ))));
                 }
-                Err(AdresseFehler::Fehlt) => {
+                Err(AdresseError::Fehlt) => {
                     return Err(EinloesenFehler::App(AppError::UnprocessableEntity(
                         "Die andere Instanz bestätigt ihre Adresse nicht; vermutlich hat sie \
                          einen älteren Softwarestand. Der Code ist verbraucht: die andere \
@@ -2035,11 +2037,11 @@ mod tests {
         );
         assert_eq!(
             check_adresse_antwort(Some("https://mitte.example"), benutzt),
-            Err(AdresseFehler::Abweichend("https://mitte.example".into()))
+            Err(AdresseError::Abweichend("https://mitte.example".into()))
         );
         assert_eq!(
             check_adresse_antwort(None, benutzt),
-            Err(AdresseFehler::Fehlt)
+            Err(AdresseError::Fehlt)
         );
     }
 }

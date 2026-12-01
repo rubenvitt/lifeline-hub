@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../test/utils';
+import { ApiError } from '../api/client';
 import InstanzkopplungSeite from './InstanzkopplungSeite';
 import type { InstanzUebersicht } from '../api/types';
 
@@ -203,6 +204,22 @@ describe('InstanzkopplungSeite', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Kopplungscode' });
     expect(within(dialog).getByText('ABCD-EFGH-JKMN-PQRS')).toBeInTheDocument();
     expect(within(dialog).getByText('https://hub.example.org')).toBeInTheDocument();
+  });
+
+  it('ein gescheitertes Ausstellen zeigt den Grund nur im Dialog', async () => {
+    vi.mocked(issueKopplungscode).mockRejectedValue(
+      new ApiError(400, 'Adresse ist keine gültige URL.'),
+    );
+    renderMitProviders(<InstanzkopplungSeite />);
+    const knopf = await screen.findByRole('button', { name: /Code ausstellen/ });
+    await waitFor(() => expect(knopf).not.toBeDisabled());
+    await userEvent.click(knopf);
+    const ausstellen = await screen.findByRole('dialog', { name: 'Kopplungscode ausstellen' });
+    await userEvent.click(within(ausstellen).getByRole('button', { name: 'Ausstellen' }));
+    expect(
+      await within(ausstellen).findByText('Adresse ist keine gültige URL.'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Adresse ist keine gültige URL.')).toHaveLength(1);
   });
 
   it('Code ausstellen ohne Adresse schickt nichts', async () => {

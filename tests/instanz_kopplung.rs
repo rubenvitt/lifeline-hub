@@ -802,6 +802,8 @@ async fn einloesen_ueber_fremde_adresse_ist_422_und_verbraucht_den_code_nicht() 
     let text = v["error"].as_str().unwrap();
     assert!(text.contains(&hub.adresse), "{v}");
     assert!(text.contains("Dieser Code gilt für die Adresse"), "{v}");
+    // Hat die ausstellende Seite die falsche Adresse gebunden, hilft nur ein neuer Code.
+    assert!(text.contains("neuen Code"), "{v}");
     assert!(uebersicht(&elw).await["kopplungen"]
         .as_array()
         .unwrap()
@@ -859,6 +861,19 @@ async fn zweiter_versuch_nur_vor_ort_nennt_die_adresse() {
     .await
     .unwrap();
     assert_eq!(offen, 1);
+}
+
+/// LLH-2233: Eine andere Schreibweise derselben Adresse im Hinweis trifft; der Hub normalisiert
+/// ihn, bevor er vergleicht.
+#[tokio::test]
+async fn hinweis_in_anderer_schreibweise_trifft() {
+    let hub = instanz().await;
+    schluessel(&hub, &SoftwarePasskey::new("a", [1u8; 32]), "Stick").await;
+    let c = code(&hub, &hub.adresse).await;
+    let laut = hub.adresse.replace("http://", "HTTP://") + "/";
+    let (s, v) = koppeln_roh_mit(&hub, &c, json!({ "adresse": laut })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["adresse"], hub.adresse.as_str());
 }
 
 #[tokio::test]
