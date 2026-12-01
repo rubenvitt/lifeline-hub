@@ -250,7 +250,7 @@ selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmens
 (`frame-ancestors 'none'`) und `Referrer-Policy`; die API antwortet ohne eigenen Cache-Kopf mit
 `no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
 scharf; Verstöße meldet der Browser gedrosselt ins Server-Log, `--csp-nur-bericht` ist der
-Notausgang ([ADR-0125](entscheidungen/ADR-0125-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md);
+Notausgang ([ADR-0126](entscheidungen/ADR-0126-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md);
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).

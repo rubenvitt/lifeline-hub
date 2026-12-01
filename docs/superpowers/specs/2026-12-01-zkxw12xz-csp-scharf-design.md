@@ -29,7 +29,7 @@ und ein Notausgang ohne neues Release.
 - Direkte Kartenquellen mit `http://` lassen sich nicht mehr anlegen. Bestehende zeigt die
   Verwaltung als „lädt nicht“ an.
 - Eine Webcam mit `http://` zeigt den Link „Bild öffnen“ statt eines leeren Bildes.
-- ADR-0125 ersetzt ADR-0117 vollständig.
+- ADR-0126 ersetzt ADR-0117 vollständig.
 
 ## Nicht-Ziele
 
@@ -278,7 +278,7 @@ hält das fest. `https://` bleibt unverändert.
 
 ### D8 — ADR und Regeln
 
-- **ADR-0125** (Nummer beim Anlegen gegen `origin/alpha` und offene PRs prüfen,
+- **ADR-0126** (Nummer beim Anlegen gegen `origin/alpha` und offene PRs prüfen,
   `scripts/check-adr-nummern.sh`): „Die App-CSP gilt scharf; Verstöße gehen gedrosselt ins Log,
   ein Schalter stellt auf Report-Only zurück“. `ersetzt: ADR-0117`. Sie übernimmt alle Regeln von
   ADR-0117, die weiter gelten (Rahmenschutz und Referrer-Policy an jeder Antwort, `no-store`
@@ -286,7 +286,7 @@ hält das fest. `https://` bleibt unverändert.
   dazu kommen die scharfe Policy (D1), der Notausgang (D2), der Endpunkt ohne Personendaten (D3),
   der Prüflauf (D4) und `https://` für direkte Quellen (D5). Ihre `## Prüfung` verlangt die
   Konstanten und den Schalter und verbietet `FRONTEND_CSP_REPORT_ONLY`.
-- **ADR-0117:** `status: ersetzt`, `ersetzt_durch: ADR-0125`.
+- **ADR-0117:** `status: ersetzt`, `ersetzt_durch: ADR-0126`.
 - **`src/AGENTS.md`:** „Backend — Schutzköpfe“ nachziehen (scharfe Policy, Notausgang, Endpunkt,
   „wer eine neue Quelle braucht: Konstante in `schutzkoepfe.rs`, Begründung am Kommentar,
   Schritt in `csp-prod-bundle.spec.ts`“). Der Absatz unter „Anhänge“, der
@@ -302,7 +302,7 @@ Abgestimmt am 01.12.2026 („2a“): Die Policy bleibt auch mit `--heic-decoder-
 Ein Austausch-Decoder (LGPL, LFH-1000) muss ohne dynamische Codeerzeugung gebaut sein (Emscripten
 `-sDYNAMIC_EXECUTION=0`, wie der mitgelieferte libheif-js 1.23.5). Sonst bricht nur die
 HEIC-Vorschau, der Verstoß (`script-src`, `eval`) steht im Log, und der Betreiber kann
-`--csp-nur-bericht` setzen. Die Bedingung steht in ADR-0125, in `frontend/src/heic/LIESMICH.md`
+`--csp-nur-bericht` setzen. Die Bedingung steht in ADR-0126, in `frontend/src/heic/LIESMICH.md`
 und in der Hilfe des Schalters `--heic-decoder-verzeichnis`.
 
 ### D9 — Geräteprüfung vor dem Merge (Mensch)

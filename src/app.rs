@@ -3266,7 +3266,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 axum::http::HeaderValue::from_static("nosniff"),
             ),
         )
-        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0125), ebenso ganz
+        // Rahmenschutz und Referrer-Policy an jeder Antwort (LLH-2191, ADR-0126), ebenso ganz
         // außen und `if_not_present`: eine Route mit eigener CSP (Anhang) behält sie und trägt
         // `frame-ancestors 'none'` darin selbst.
         .layer(

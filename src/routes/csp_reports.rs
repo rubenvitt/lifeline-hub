@@ -1,4 +1,4 @@
-//! Bericht-Endpunkt der App-CSP (LLH-2234, ADR-0125, Spec
+//! Bericht-Endpunkt der App-CSP (LLH-2234, ADR-0126, Spec
 //! `docs/superpowers/specs/2026-12-01-zkxw12xz-csp-scharf-design.md`, D3).
 //!
 //! Der Browser meldet Verstöße gegen `schutzkoepfe::FRONTEND_CSP` hierher: über `report-uri` als

@@ -96,7 +96,7 @@ const libheifBibliothek = (): Plugin => {
   };
 };
 
-// Vorlauf-Skript (LLH-2191, ADR-0125): setzt Theme und Helligkeit synchron vor dem React-Mount.
+// Vorlauf-Skript (LLH-2191, ADR-0126): setzt Theme und Helligkeit synchron vor dem React-Mount.
 // Kein Inline-Skript mehr in `index.html`, weil die App-CSP Skripte nur vom eigenen Server
 // erlaubt. Im Build geht es gehasht unter `assets/` aus: nur dort liegt es im Vorrat des Service
 // Workers und in der Liste `/api/shell`, mit der die iOS-Hülle ohne Server startet (ADR-0082).
