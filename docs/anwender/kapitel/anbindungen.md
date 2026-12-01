@@ -126,7 +126,8 @@ Die Zustellung beginnt beim nächsten Durchgang wieder, mit dem Ereignis, an dem
 ### Webhook entfernen
 
 1. Im Paneel „Zustellung“ das Menü „Weitere Aktionen zum Webhook“ öffnen und „Webhook
-   entfernen …“ wählen.
+   entfernen …“ wählen. Meldet sich die Instanz bei einem Hub oder ist die Anbindung widerrufen,
+   steht „Webhook entfernen …“ allein als Knopf im Paneel.
 2. Die Rückfrage mit „Entfernen“ bestätigen.
 
 Webhook und Verlauf sind danach gelöscht. Ein neuer Webhook beginnt beim aktuellen Stand.
