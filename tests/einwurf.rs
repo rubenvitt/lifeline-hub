@@ -778,10 +778,9 @@ async fn ohne_tls_und_ohne_schalter_ist_jeder_einwurf_403() {
         .await;
         assert_eq!(antwort.status, StatusCode::FORBIDDEN);
     }
-    assert_eq!(
-        lifeline_hub::auth::rate_limit::maschine::sperre(quelle.ip()),
-        lifeline_hub::auth::rate_limit::Sperre::Frei
-    );
+    assert!(!lifeline_hub::auth::rate_limit::maschine::ist_gesperrt(
+        quelle.ip()
+    ));
     assert_eq!(anzahl(&pool, "alarmmeldung").await, 0);
 }
 
@@ -947,10 +946,7 @@ async fn abgeloeste_schluessel_zaehlen_nicht_im_maschinenzaehler() {
         "die Quelle ist nicht gesperrt"
     );
     let ip = quelle.parse::<SocketAddr>().unwrap().ip();
-    assert_eq!(
-        lifeline_hub::auth::rate_limit::maschine::sperre(ip),
-        lifeline_hub::auth::rate_limit::Sperre::Frei
-    );
+    assert!(!lifeline_hub::auth::rate_limit::maschine::ist_gesperrt(ip));
 }
 
 #[tokio::test]

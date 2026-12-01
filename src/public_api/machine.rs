@@ -91,6 +91,44 @@ fn unauthorized() -> Response {
     ApiError::new(ErrorCode::Unauthorized, "Anmeldung fehlgeschlagen").into_response()
 }
 
+/// Ist die Quelle auf den Maschinenwegen gesperrt ([`rate_limit::maschine`])? Für die Signatur
+/// hier und den Einwurf. Die Logzeile ist eine Sammelzeile über alle Quellen beider Wege
+/// (LLH-2320): höchstens eine je Minute, mit der Zahl der seither abgewiesenen Anfragen und der
+/// gerade gesperrten Quellen. Mit einer Zeile je Quelle schriebe ein Fremder mit vielen Adressen
+/// (ein IPv6-/48) je Adresse eine.
+pub(crate) fn quelle_gesperrt(peer_ip: Option<std::net::IpAddr>) -> bool {
+    static GESPERRT: crate::log_drossel::Sammelzeile = crate::log_drossel::Sammelzeile::neu();
+    quelle_gesperrt_mit(peer_ip, &GESPERRT)
+}
+
+/// [`quelle_gesperrt`] mit übergebener Drossel, damit ein Test seine eigene Zeile sieht.
+fn quelle_gesperrt_mit(
+    peer_ip: Option<std::net::IpAddr>,
+    drossel: &crate::log_drossel::Sammelzeile,
+) -> bool {
+    let Some(ip) = peer_ip else {
+        return false;
+    };
+    if !rate_limit::maschine::ist_gesperrt(ip) {
+        return false;
+    }
+    if let Some(rate_limit::SperrMeldung {
+        anzahl,
+        seit_s,
+        quellen,
+    }) = rate_limit::maschine::sperre_melden(drossel)
+    {
+        tracing::warn!(
+            peer_ip = %ip,
+            anzahl,
+            seit_s,
+            quellen,
+            "Maschinenweg für gesperrte Quelle abgewiesen, Sammelzeile"
+        );
+    }
+    true
+}
+
 fn rate_limited(retry_after_s: u64) -> Response {
     ApiError::rate_limited(retry_after_s).into_response()
 }
@@ -198,13 +236,8 @@ impl FromRequest<AppState> for MachineClient {
         };
 
         // 1. Quelle gesperrt (Zähler für Maschinen, nie die Anmeldesperre).
-        if let Some(ip) = peer_ip {
-            if let rate_limit::Sperre::Gesperrt { zeile } = rate_limit::maschine::sperre(ip) {
-                if let Some(still) = zeile {
-                    tracing::warn!(%ip, still, "Maschinenwege für diese Quelle gesperrt");
-                }
-                return Err(rate_limited(60));
-            }
+        if quelle_gesperrt(peer_ip) {
+            return Err(rate_limited(60));
         }
 
         // 2. Kopf und Token.
@@ -372,6 +405,46 @@ impl FromRequest<AppState> for MachineClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Akzeptanzkriterium LLH-2320: 100 gesperrte Quellen (je ein IPv6-/64), die in derselben
+    /// Minute je zehnmal anfragen, schreiben auf den Maschinenwegen genau eine WARN-Zeile mit der
+    /// Zahl der gesperrten Quellen. Mutationsprobe: mit einer Zeile je Quelle stehen 100 da.
+    #[test]
+    fn gesperrte_quellen_schreiben_eine_sammelzeile() {
+        let quellen: Vec<std::net::IpAddr> = (0..100u128)
+            .map(|n| std::net::Ipv6Addr::from(0x2001_0db8_2322_u128 << 80 | n << 64 | 7).into())
+            .collect();
+        for ip in &quellen {
+            for _ in 0..rate_limit::MAX_FEHLVERSUCHE {
+                rate_limit::maschine::fehlversuch(*ip);
+            }
+        }
+
+        let (puffer, _log) = crate::test_log::LogPuffer::einfangen();
+        let drossel = crate::log_drossel::Sammelzeile::neu();
+        for _ in 0..10 {
+            for ip in &quellen {
+                assert!(quelle_gesperrt_mit(Some(*ip), &drossel));
+            }
+        }
+        assert!(!quelle_gesperrt_mit(
+            Some("192.0.2.98".parse().unwrap()),
+            &drossel
+        ));
+        assert!(!quelle_gesperrt_mit(None, &drossel));
+
+        let log = puffer.text();
+        let zeilen: Vec<&str> = log
+            .lines()
+            .filter(|z| z.contains("Maschinenweg für gesperrte Quelle abgewiesen"))
+            .collect();
+        assert_eq!(zeilen.len(), 1, "{log}");
+        assert!(zeilen[0].contains("WARN"), "{log}");
+        assert_eq!(crate::test_log::feld(zeilen[0], "anzahl"), Some(1), "{log}");
+        // Andere Tests dürfen parallel weitere Quellen in derselben Tabelle sperren.
+        let quellen_feld = crate::test_log::feld(zeilen[0], "quellen");
+        assert!(quellen_feld.is_some_and(|n| n >= 100), "{log}");
+    }
 
     fn zeilen(log: &str) -> Vec<&str> {
         log.lines()

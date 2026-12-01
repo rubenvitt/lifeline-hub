@@ -52,6 +52,15 @@ impl LogPuffer {
     }
 }
 
+/// Wert eines Zahlenfelds `name=…` in einer eingefangenen Logzeile.
+pub(crate) fn feld(zeile: &str, name: &str) -> Option<u64> {
+    zeile
+        .split_whitespace()
+        .find_map(|teil| teil.strip_prefix(name)?.strip_prefix('='))?
+        .parse()
+        .ok()
+}
+
 /// Writer des globalen Test-Subscribers: schreibt in den Puffer des Threads oder verwirft.
 struct ThreadLog;
 
