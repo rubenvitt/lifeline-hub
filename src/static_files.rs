@@ -423,7 +423,7 @@ mod tests {
 
     /// Die CSP-Köpfe des Frontends je Modus (LLH-2234, ADR-0125), je genau einmal.
     fn hat_frontend_csp(resp: &Response, mode: CspMode) {
-        use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_MINDEST, REPORTING_ENDPOINTS};
+        use crate::schutzkoepfe::{FRONTEND_CSP, FRONTEND_CSP_MINDEST};
         let werte = |n: header::HeaderName| -> Vec<_> {
             resp.headers().get_all(n).iter().cloned().collect()
         };
@@ -433,10 +433,7 @@ mod tests {
         };
         assert_eq!(werte(header::CONTENT_SECURITY_POLICY), [scharf]);
         assert_eq!(werte(header::CONTENT_SECURITY_POLICY_REPORT_ONLY), bericht);
-        assert_eq!(
-            werte(header::HeaderName::from_static("reporting-endpoints")),
-            [REPORTING_ENDPOINTS]
-        );
+        assert!(werte(header::HeaderName::from_static("reporting-endpoints")).is_empty());
     }
 
     /// HTML und Assets tragen die scharfe Mindest-CSP und die volle als Report-Only; Assets auch,

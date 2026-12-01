@@ -400,5 +400,13 @@ test('Prod-Bundle unter scharfer CSP: keine Verstöße in Seiten, Karte, HEIC, L
     expect(status).toBe(204);
   });
 
+  await test.step('Notausgang: sw.js trägt die Revision von index.html im erwarteten Format', async () => {
+    // `static_files::sw_fuer_modus` hängt im Modus `--csp-nur-bericht` eine Marke an genau diese
+    // Revision. Ändert ein Workbox-Update das Format, erreichte der Notausgang installierte
+    // Service Worker still nicht mehr (LLH-2234, Spec D2).
+    const text = await (await page.request.get('/sw.js')).text();
+    expect(text).toMatch(/url:"index\.html",revision:"[^"]+"/);
+  });
+
   test.info().annotations.push({ type: 'worker', description: [...new Set(worker)].join(' | ') });
 });

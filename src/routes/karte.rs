@@ -893,16 +893,17 @@ fn validiere_online_patch(
         }
     };
 
-    // Das Gate hängt am EFFEKTIVEN Paar (url, proxy), nicht am Body allein. Nur wer `url` oder
-    // `proxy` sendet, wird geprüft: eine Altquelle mit `http://` lässt sich so weiter umbenennen
-    // oder abschalten (LLH-2234).
+    // Das Gate hängt am EFFEKTIVEN Paar (url, proxy), nicht am Body allein. Die https-Pflicht
+    // direkter Quellen greift nur bei einem geänderten Paar: eine Altquelle mit `http://` lässt
+    // sich so weiter umbenennen oder abschalten (LLH-2234).
     let beruehrt_proxy_ziel = body.url.is_some() || body.proxy.is_some();
     if beruehrt_proxy_ziel {
         let url_effektiv = url.as_deref().unwrap_or(&bestand.url);
         let proxy_effektiv = body.proxy.unwrap_or(bestand.proxy);
         if proxy_effektiv {
             pruefe_proxy_url(url_effektiv)?;
-        } else {
+        } else if url_effektiv != bestand.url || proxy_effektiv != bestand.proxy {
+            // Das Formular schickt `url` und `proxy` immer mit; geprüft wird nur ein neues Paar.
             pruefe_direkte_url(url_effektiv)?;
         }
     }

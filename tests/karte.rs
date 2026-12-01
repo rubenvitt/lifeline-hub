@@ -3533,7 +3533,14 @@ async fn patch_aktiv_an_http_bestand_geht() {
 #[tokio::test]
 async fn patch_proxy_false_mit_http_bestand_ergibt_422() {
     let (app, cookie, pool) = admin_app_mit_pool().await;
-    let id = http_bestand(&pool).await;
+    // Eine http-Quelle über den Proxy: auf direkt umschalten hieße, der Browser lädt `http://`.
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO karte_online_quelle (name,url,typ,attribution,sortier,aktiv,proxy) \
+         VALUES ('P','http://alt.example/{z}/{x}/{y}.png','raster','© X',0,1,1) RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     let res = patch(&app, &cookie, id, r#"{"proxy":false}"#).await;
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(json(res).await["error"], HTTPS_MELDUNG);
@@ -3550,4 +3557,18 @@ async fn patch_url_http_ohne_proxy_ergibt_422() {
     .await;
     let res = patch(&app, &cookie, id, r#"{"url":"http://tiles.example/a"}"#).await;
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// Das Formular der Verwaltung schickt immer den ganzen Körper, auch `url` und `proxy`. Eine
+/// Altquelle mit `http://` lässt sich darüber trotzdem umbenennen und abschalten, solange das
+/// Paar (url, proxy) gleich bleibt.
+#[tokio::test]
+async fn patch_vollstaendiger_body_an_http_bestand_geht() {
+    let (app, cookie, pool) = admin_app_mit_pool().await;
+    let id = http_bestand(&pool).await;
+    let body = r#"{"name":"Alt2","url":"http://alt.example/{z}/{x}/{y}.png","typ":"raster","attribution":"© X","sortier":0,"aktiv":false,"proxy":false,"dunkel":false}"#;
+    assert_eq!(
+        patch(&app, &cookie, id, body).await.status(),
+        StatusCode::OK
+    );
 }

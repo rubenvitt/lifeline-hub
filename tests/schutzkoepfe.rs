@@ -296,3 +296,37 @@ async fn frontend_traegt_app_csp_je_modus() {
         assert_eq!(probe, bericht.into_iter().collect::<Vec<_>>(), "{mode:?}");
     }
 }
+
+/// Der Modus reist vom Router bis in die Antwort, ohne `frontend/dist`: über den ausgetauschten
+/// HEIC-Decoder (`--heic-decoder-verzeichnis`), den `static_files::serve` mit denselben Köpfen
+/// ausliefert (LLH-2234). Fällt die Durchreichung in `app.rs` weg, wird der Notausgang-Fall rot.
+#[tokio::test]
+async fn heic_decoder_traegt_app_csp_je_modus() {
+    use lifeline_hub::schutzkoepfe::{CspMode, FRONTEND_CSP, FRONTEND_CSP_MINDEST};
+    let verzeichnis = tempfile::tempdir().unwrap();
+    std::fs::write(verzeichnis.path().join("libheif.js"), b"var libheif;").unwrap();
+    for (mode, scharf, bericht) in [
+        (CspMode::Enforce, FRONTEND_CSP, None),
+        (
+            CspMode::ReportOnly,
+            FRONTEND_CSP_MINDEST,
+            Some(FRONTEND_CSP),
+        ),
+    ] {
+        let (app, _pool) = setup_mit_optionen(RouterOptionen {
+            heic_decoder_verzeichnis: Some(verzeichnis.path().to_path_buf()),
+            csp_mode: mode,
+            ..RouterOptionen::default()
+        })
+        .await;
+        let (s, h) = kopf(&app, "/bibliotheken/libheif/libheif.js", None).await;
+        assert_eq!(s, StatusCode::OK, "{mode:?}");
+        assert_eq!(rahmenschutz_genau_einmal(&h), scharf, "{mode:?}");
+        let probe: Vec<_> = h
+            .get_all(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        assert_eq!(probe, bericht.into_iter().collect::<Vec<_>>(), "{mode:?}");
+    }
+}

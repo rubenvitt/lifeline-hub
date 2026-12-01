@@ -12,7 +12,8 @@
 //! Die Route ändert keinen Zustand und antwortet immer 204, außer bei falschem Typ (400) und zu
 //! großem Körper (413 über `app::CSP_REPORTS_BODY_MAX`), beide im `{error}`-Vertrag. Zwei Drosseln halten das
 //! Log klein: ein Bucket je Quelle ([`Drossel`]) und eine Zeile je Schlüssel und Minute mit
-//! harter Obergrenze der Schlüssel ([`Zaehlwerk`]).
+//! harter Obergrenze der Schlüssel und einem Zeilenvorrat über alle ([`Zaehlwerk`]). Direktive und
+//! Quelle sind auf Wort- und Hostzeichen beschränkt, damit kein Körper eine Logzeile vortäuscht.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -31,8 +32,8 @@ use crate::public_api::drossel::{Rate, TokenBucket};
 
 /// Höchstlänge von Direktive und Quelle im Log, in Zeichen.
 const FELD_MAX: usize = 64;
-/// Höchstzahl der Schlüssel (Direktive, Quelle, Disposition, Seite) mit eigener Zeile; weitere
-/// zählt eine gemeinsame Zeile. Erweiterungen und Angreifer wählen die Quelle frei.
+/// Höchstzahl der Schlüssel (Direktive, Quelle, Disposition, Seite) in der Tabelle; ein neuer
+/// verdrängt den am längsten stillen. Erweiterungen und Angreifer wählen die Quelle frei.
 pub(crate) const SCHLUESSEL_MAX: usize = 256;
 /// Höchstzahl der Quellen in der Drossel; darüber werden ruhende geräumt, dann alle.
 const QUELLEN_MAX: usize = 4096;
@@ -80,6 +81,20 @@ fn kuerzen(s: &str) -> String {
     s.chars().take(FELD_MAX).collect()
 }
 
+/// Ein Wort aus `[a-z0-9-]` (Direktive, Schlüsselwort, Schema), gekürzt; sonst `-`. So kommt kein
+/// Steuerzeichen und keine vorgetäuschte Logzeile aus einem fremden Körper ins Log.
+fn wort(s: &str) -> String {
+    let s = s.trim().to_ascii_lowercase();
+    if !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        kuerzen(&s)
+    } else {
+        "-".into()
+    }
+}
+
 /// Die Origin der blockierten Quelle (`schema://host[:port]`) ohne Zugangsdaten, Pfad und Query.
 /// Schlüsselwörter (`inline`, `eval`) bleiben stehen, andere Schemata (`data:`, `blob:`,
 /// `chrome-extension:`) nur als Name; leer wird `-`.
@@ -89,7 +104,7 @@ pub(crate) fn origin_of(blocked: &str) -> String {
         return "-".into();
     }
     let Some((schema, rest)) = b.split_once(':') else {
-        return kuerzen(&b.to_ascii_lowercase());
+        return wort(b);
     };
     let schema = schema.to_ascii_lowercase();
     let schema_gueltig = !schema.is_empty()
@@ -102,8 +117,21 @@ pub(crate) fn origin_of(blocked: &str) -> String {
     if matches!(schema.as_str(), "http" | "https" | "ws" | "wss") {
         if let Some(rest) = rest.strip_prefix("//") {
             let autoritaet = rest.split(['/', '?', '#']).next().unwrap_or("");
-            let host = autoritaet.rsplit('@').next().unwrap_or("");
-            return kuerzen(&format!("{schema}://{}", host.to_ascii_lowercase()));
+            let host = autoritaet
+                .rsplit('@')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let host_gueltig = !host.is_empty()
+                && host.chars().all(|c| {
+                    c.is_ascii_lowercase()
+                        || c.is_ascii_digit()
+                        || matches!(c, '.' | '-' | ':' | '[' | ']')
+                });
+            if !host_gueltig {
+                return "-".into();
+            }
+            return kuerzen(&format!("{schema}://{host}"));
         }
     }
     kuerzen(&schema)
@@ -122,7 +150,7 @@ fn verstoss_aus(o: &Value, direktive: &[&str], blockiert: &[&str], dokument: &[&
         _ => "enforce",
     };
     Verstoss {
-        direktive: kuerzen(text(o, direktive)),
+        direktive: wort(text(o, direktive)),
         quelle: origin_of(text(o, blockiert)),
         disposition: disposition.into(),
         seite: Seite::from_document(text(o, dokument)),
@@ -188,10 +216,10 @@ struct Stand {
 }
 
 impl Stand {
-    /// Zählt; `Some(anzahl)`, wenn die Zeile jetzt fällig ist (die erste sofort, dann höchstens
-    /// eine je [`SAMMEL_ABSTAND`]).
-    fn count_at(&mut self, jetzt: Instant) -> Option<u64> {
-        self.seither += 1;
+    /// Zählt `anzahl`; `Some(summe)`, wenn die Zeile jetzt fällig ist (die erste sofort, dann
+    /// höchstens eine je [`SAMMEL_ABSTAND`]).
+    fn count_at(&mut self, anzahl: u64, jetzt: Instant) -> Option<u64> {
+        self.seither += anzahl;
         let faellig = self
             .letzte
             .is_none_or(|t| jetzt.saturating_duration_since(t) >= SAMMEL_ABSTAND);
@@ -203,46 +231,78 @@ impl Stand {
     }
 }
 
-#[derive(Default)]
+/// Ein Schlüssel der Tabelle: seine Zeile und wann er zuletzt gemeldet wurde.
+struct Eintrag {
+    stand: Stand,
+    zuletzt: Instant,
+}
+
 struct Tabelle {
-    je_schluessel: HashMap<Verstoss, Stand>,
+    je_schluessel: HashMap<Verstoss, Eintrag>,
+    /// Vorrat an Zeilen über alle Schlüssel: viele Quellen mit erfundenen Schlüsseln fluten das
+    /// Journal sonst trotz Drossel je Quelle.
+    zeilen: TokenBucket,
     weitere: Stand,
     weitere_gesamt: u64,
 }
 
-/// Zählt Verstöße je Schlüssel mit harter Obergrenze ([`SCHLUESSEL_MAX`]).
+/// So viele Zeilen gehen über alle Schlüssel am Stück, eine je Sekunde nach.
+pub(crate) const ZEILEN_AM_STUECK: usize = 60;
+const ZEILEN: Rate = Rate {
+    kapazitaet: ZEILEN_AM_STUECK as f64,
+    je_sekunde: 1.0,
+};
+
+/// Zählt Verstöße je Schlüssel mit harter Obergrenze ([`SCHLUESSEL_MAX`]). Ist die Tabelle voll,
+/// verdrängt ein neuer Schlüssel den am längsten stillen: eine einmal geflutete Tabelle macht
+/// spätere echte Verstöße nicht unsichtbar.
 pub(crate) struct Zaehlwerk {
-    tabelle: Mutex<Tabelle>,
+    tabelle: Mutex<Option<Tabelle>>,
 }
 
 impl Zaehlwerk {
-    pub(crate) fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
-            tabelle: Mutex::new(Tabelle::default()),
+            tabelle: Mutex::new(None),
         }
     }
 
-    /// Zählt den Verstoß; `Some(anzahl)`, wenn seine Zeile fällig ist. Ist die Tabelle voll und
-    /// der Schlüssel neu, zählt er in der gemeinsamen Zeile „weitere“, die dieser Aufruf bei
+    /// Zählt den Verstoß; `Some(anzahl)`, wenn seine Zeile fällig ist und der Zeilenvorrat sie
+    /// zulässt. Sonst zählt die Anzahl in der gemeinsamen Zeile „weitere“, die dieser Aufruf bei
     /// Fälligkeit selbst schreibt; dann `None`.
     pub(crate) fn count_at(&self, v: &Verstoss, jetzt: Instant) -> Option<u64> {
-        let mut t = self.tabelle.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(stand) = t.je_schluessel.get_mut(v) {
-            return stand.count_at(jetzt);
+        let mut gesperrt = self.tabelle.lock().unwrap_or_else(|e| e.into_inner());
+        let t = gesperrt.get_or_insert_with(|| Tabelle {
+            je_schluessel: HashMap::new(),
+            zeilen: TokenBucket::new(ZEILEN, jetzt),
+            weitere: Stand::default(),
+            weitere_gesamt: 0,
+        });
+        if !t.je_schluessel.contains_key(v) && t.je_schluessel.len() >= SCHLUESSEL_MAX {
+            let aeltester = t
+                .je_schluessel
+                .iter()
+                .min_by_key(|(_, e)| e.zuletzt)
+                .map(|(k, _)| k.clone());
+            if let Some(k) = aeltester {
+                t.je_schluessel.remove(&k);
+            }
         }
-        if t.je_schluessel.len() < SCHLUESSEL_MAX {
-            let mut stand = Stand::default();
-            let faellig = stand.count_at(jetzt);
-            t.je_schluessel.insert(v.clone(), stand);
-            return faellig;
+        let eintrag = t.je_schluessel.entry(v.clone()).or_insert_with(|| Eintrag {
+            stand: Stand::default(),
+            zuletzt: jetzt,
+        });
+        eintrag.zuletzt = jetzt;
+        let anzahl = eintrag.stand.count_at(1, jetzt)?;
+        if t.zeilen.try_take(jetzt).is_ok() {
+            return Some(anzahl);
         }
-        t.weitere_gesamt += 1;
-        if let Some(anzahl) = t.weitere.count_at(jetzt) {
+        t.weitere_gesamt += anzahl;
+        if let Some(summe) = t.weitere.count_at(anzahl, jetzt) {
             tracing::warn!(
                 target: "csp",
-                anzahl,
-                schluessel_max = SCHLUESSEL_MAX,
-                "CSP-Verstöße mit weiteren Schlüsseln (Tabelle voll)"
+                anzahl = summe,
+                "CSP-Verstöße ohne eigene Zeile (Zeilenvorrat erschöpft)"
             );
         }
         None
@@ -250,12 +310,29 @@ impl Zaehlwerk {
 
     #[cfg(test)]
     fn len(&self) -> usize {
-        self.tabelle.lock().unwrap().je_schluessel.len()
+        self.tabelle
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or(0, |t| t.je_schluessel.len())
+    }
+
+    #[cfg(test)]
+    fn contains(&self, v: &Verstoss) -> bool {
+        self.tabelle
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|t| t.je_schluessel.contains_key(v))
     }
 
     #[cfg(test)]
     fn overflow_count(&self) -> u64 {
-        self.tabelle.lock().unwrap().weitere_gesamt
+        self.tabelle
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or(0, |t| t.weitere_gesamt)
     }
 }
 
@@ -436,16 +513,44 @@ mod tests {
     }
 
     #[test]
-    fn tabelle_bleibt_bei_256_schluesseln() {
+    fn tabelle_bleibt_bei_256_und_verdraengt_den_aeltesten() {
         let z = Zaehlwerk::new();
         let t0 = Instant::now();
-        for n in 0..300 {
-            z.count_at(&verstoss(n), t0);
+        for n in 0..SCHLUESSEL_MAX {
+            z.count_at(&verstoss(n), t0 + Duration::from_millis(n as u64));
         }
         assert_eq!(z.len(), SCHLUESSEL_MAX);
-        assert_eq!(z.overflow_count(), 300 - SCHLUESSEL_MAX as u64);
-        // Ein schon gezählter Schlüssel zählt weiter in seiner eigenen Zeile.
-        assert_eq!(z.overflow_count(), 44);
+        // Ein neuer Schlüssel bei voller Tabelle bekommt seine eigene Zeile und verdrängt den am
+        // längsten stillen (verstoss(0)); ein voller Tisch macht echte Verstöße nicht unsichtbar.
+        let spaeter = t0 + Duration::from_secs(600);
+        assert_eq!(z.count_at(&verstoss(9999), spaeter), Some(1));
+        assert_eq!(z.len(), SCHLUESSEL_MAX);
+        assert!(!z.contains(&verstoss(0)));
+        assert!(z.contains(&verstoss(1)));
+    }
+
+    #[test]
+    fn zeilen_sind_global_gedrosselt() {
+        let z = Zaehlwerk::new();
+        let t0 = Instant::now();
+        let zeilen = (0..300)
+            .filter(|&n| z.count_at(&verstoss(n), t0).is_some())
+            .count();
+        assert_eq!(zeilen, ZEILEN_AM_STUECK);
+        assert_eq!(z.overflow_count(), 300 - ZEILEN_AM_STUECK as u64);
+    }
+
+    #[test]
+    fn steuerzeichen_kommen_nie_ins_log() {
+        let body = br#"{"csp-report":{"effective-directive":"img-src\nINFO gefaelscht","blocked-uri":"https://h\r\nINFO.example/x"}}"#;
+        let v = parse_reports("application/csp-report", body).unwrap();
+        assert_eq!(v[0].direktive, "-");
+        assert!(
+            v[0].quelle.chars().all(|c| c.is_ascii_graphic()),
+            "{:?}",
+            v[0].quelle
+        );
+        assert_eq!(origin_of("img\u{1b}[31m"), "-");
     }
 
     #[test]

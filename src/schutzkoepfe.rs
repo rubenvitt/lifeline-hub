@@ -22,12 +22,11 @@ pub const FRONTEND_CSP_MINDEST: &str =
     "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'";
 
 /// Pfad des Bericht-Endpunkts (`routes::csp_reports`, LLH-2234). Relativ in der Policy, damit er
-/// auch hinter einem Proxy auf den eigenen Server zeigt.
+/// auch hinter einem Proxy auf den eigenen Server zeigt. Bewusst nur `report-uri`, kein
+/// `report-to`: die Reporting-API nimmt nur sichere Endpunkte an, und steht `report-to` in der
+/// Policy, ignoriert Chromium `report-uri`. Ein Server ohne TLS im Einsatz-LAN bekäme dann nie
+/// einen Bericht.
 pub const CSP_REPORTS_PFAD: &str = "/api/csp-reports";
-
-/// `Reporting-Endpoints` neben der Policy: Chromium meldet über `report-to csp` hierhin, Firefox
-/// nur über `report-uri`. Deshalb nennt die Policy beides.
-pub const REPORTING_ENDPOINTS: &str = "csp=\"/api/csp-reports\"";
 
 /// Volle App-CSP des eingebetteten Frontends, scharf seit LLH-2234 (ADR-0125). Geprüft gegen den
 /// Prod-Bundle von `frontend/e2e/csp-prod-bundle.spec.ts`; wer eine neue Quelle braucht, ergänzt
@@ -44,7 +43,7 @@ pub const REPORTING_ENDPOINTS: &str = "csp=\"/api/csp-reports\"";
 ///   vom eigenen Server; hls.js kommt als ESM ohne eingebetteten Worker und legt keinen `blob:`-
 ///   Worker an (gemessen im Prüflauf, LLH-2234).
 /// - `media-src blob:`: MSE des Drohnen-Livebilds (hls.js hängt die Segmente als `blob:` ein).
-/// - `report-uri`/`report-to`: Verstöße gedrosselt ins Server-Log (`routes::csp_reports`).
+/// - `report-uri`: Verstöße gedrosselt ins Server-Log (`routes::csp_reports`, s. [`CSP_REPORTS_PFAD`]).
 pub const FRONTEND_CSP: &str = concat!(
     "default-src 'self'; ",
     "script-src 'self' 'wasm-unsafe-eval'; ",
@@ -59,8 +58,7 @@ pub const FRONTEND_CSP: &str = concat!(
     "base-uri 'none'; ",
     "form-action 'self'; ",
     "frame-ancestors 'none'; ",
-    "report-uri /api/csp-reports; ",
-    "report-to csp"
+    "report-uri /api/csp-reports"
 );
 
 /// Wie das eingebettete Frontend die volle App-CSP trägt (LLH-2234, ADR-0125).
@@ -76,7 +74,7 @@ pub enum CspMode {
 
 /// Setzt die CSP-Köpfe einer Antwort des eingebetteten Frontends je Modus und ersetzt vorhandene.
 pub fn set_frontend_csp(headers: &mut axum::http::HeaderMap, mode: CspMode) {
-    use axum::http::{header, HeaderName, HeaderValue};
+    use axum::http::{header, HeaderValue};
     let (scharf, bericht) = match mode {
         CspMode::Enforce => (FRONTEND_CSP, None),
         CspMode::ReportOnly => (FRONTEND_CSP_MINDEST, Some(FRONTEND_CSP)),
@@ -96,10 +94,6 @@ pub fn set_frontend_csp(headers: &mut axum::http::HeaderMap, mode: CspMode) {
             headers.remove(header::CONTENT_SECURITY_POLICY_REPORT_ONLY);
         }
     }
-    headers.insert(
-        HeaderName::from_static("reporting-endpoints"),
-        HeaderValue::from_static(REPORTING_ENDPOINTS),
-    );
 }
 
 /// `Strict-Transport-Security`, nur mit `--hsts` unter `--tls` (`Config::hsts_aktiv`). Ein Jahr,
@@ -154,7 +148,7 @@ mod tests {
         set_frontend_csp(&mut h, CspMode::Enforce);
         assert_eq!(werte(&h, header::CONTENT_SECURITY_POLICY), [FRONTEND_CSP]);
         assert!(werte(&h, header::CONTENT_SECURITY_POLICY_REPORT_ONLY).is_empty());
-        assert_eq!(werte(&h, "reporting-endpoints"), [REPORTING_ENDPOINTS]);
+        assert!(werte(&h, "reporting-endpoints").is_empty());
     }
 
     /// Notausgang `--csp-nur-bericht`: Mindest-CSP scharf, die volle nur als Bericht.
@@ -170,7 +164,7 @@ mod tests {
             werte(&h, header::CONTENT_SECURITY_POLICY_REPORT_ONLY),
             [FRONTEND_CSP]
         );
-        assert_eq!(werte(&h, "reporting-endpoints"), [REPORTING_ENDPOINTS]);
+        assert!(werte(&h, "reporting-endpoints").is_empty());
     }
 
     /// Die volle Policy erlaubt, was die App braucht, meldet an den eigenen Endpunkt und kennt
@@ -186,7 +180,6 @@ mod tests {
             "media-src 'self' blob:",
             "frame-ancestors 'none'",
             "report-uri /api/csp-reports",
-            "report-to csp",
         ] {
             assert!(p.contains(teil), "fehlt: {teil}");
         }
@@ -195,6 +188,8 @@ mod tests {
             .contains("'unsafe-eval'"));
         assert!(!p.contains('\n'));
         assert_eq!(CSP_REPORTS_PFAD, "/api/csp-reports");
-        assert!(REPORTING_ENDPOINTS.contains(CSP_REPORTS_PFAD));
+        // `report-to` verlangt eine sichere Origin für den Endpunkt; Chromium ignorierte daneben
+        // `report-uri`, und ein Server ohne TLS im Einsatz-LAN bekäme nie einen Bericht.
+        assert!(!p.contains("report-to"));
     }
 }
