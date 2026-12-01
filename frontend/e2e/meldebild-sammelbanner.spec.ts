@@ -18,9 +18,10 @@ import { SUBPIXEL, anmelden, einsatzAnlegen, seedKraeftebaum } from './meldebild
  * Gehalten wird die Sicht über den Mauszeiger auf der Tabelle (Spec `datensicht-zufluss`); die
  * neue Einheit kommt per API und erreicht die Seite über den Live-Strom.
  *
- * Seit LLH-2241 steht über der Liste „Braucht Aufmerksamkeit“; eine neue Einheit ohne Rückmeldung
- * trüge dort einen Eintrag nach. Gemessen wird hier nur der Banner: die Rückmeldungen sind gesperrt
- * (403), die neue Einheit bringt so keinen Hinweis mit.
+ * Seit LLH-2241 steht über der Liste „Braucht Aufmerksamkeit“; die neue Einheit ohne Rückmeldung
+ * bringt dort einen Eintrag mit. Seit LLH-2246 hält das Paneel mit der Liste: der Eintrag wartet,
+ * der Kopf zählt ihn als „1 neu“, und nichts verschiebt sich. Erst wenn der Zeiger die Liste
+ * verlässt, steht er da.
  */
 
 /** Fükw-Hauptgerät, die engste Breite der Seitenzeile (LLH-1417). */
@@ -57,9 +58,6 @@ for (const viewport of BREITEN) {
     page,
   }) => {
     await beobachteShifts(page);
-    await page.route('**/reports/check-ins', (route) =>
-      route.fulfill({ status: 403, json: { fehler: 'keine Berechtigung' } }),
-    );
     await page.setViewportSize(viewport);
     await anmelden(page);
     const einsatzId = await einsatzAnlegen(page, `E2E Meldebild Banner ${Date.now()}`);
@@ -74,6 +72,11 @@ for (const viewport of BREITEN) {
     await strom;
     const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
     await expect(bereich.locator(`tr[data-row-key="eh-${b.zug}"]`)).toBeVisible();
+    // „Keine Rückmeldung“ je Einheit des Baums; die neue Einheit bringt einen weiteren mit.
+    const paneel = page.locator('[data-lfh="kraefte-aufmerksamkeit"]');
+    const eintraege = paneel.locator('[data-lfh="aufmerksamkeit-eintrag"]');
+    await expect(eintraege.first()).toBeVisible();
+    const eintraegeVorher = await eintraege.count();
 
     // ── 1. Keine Standzeile: der Anker hat keine Höhe, die Tabelle folgt dem Außenabstand.
     const vorher = await lage(page);
@@ -100,6 +103,9 @@ for (const viewport of BREITEN) {
     const banner = page.getByRole('button', { name: /1 neuer Eintrag/ });
     await expect(banner).toBeVisible();
     await expect(bereich.locator(`tr[data-row-key="eh-${neu}"]`)).toHaveCount(0);
+    // Das Paneel hält mit (LLH-2246): der Eintrag der neuen Einheit wartet, der Kopf zählt ihn.
+    await expect(paneel).toContainText('1 neu');
+    await expect(eintraege).toHaveCount(eintraegeVorher);
     const messung = await ruheShifts(page);
     expect(messung.summe, `der Banner verschiebt Inhalt: ${bericht(messung)}`).toBeLessThanOrEqual(
       0.001,
@@ -129,5 +135,10 @@ for (const viewport of BREITEN) {
     await banner.click();
     await expect(bereich.locator(`tr[data-row-key="eh-${neu}"]`)).toBeVisible();
     await expect(banner).toHaveCount(0);
+
+    // Der Zeiger verlässt die Liste: das Paneel zeigt den wartenden Eintrag.
+    await page.mouse.move(5, 5);
+    await expect(eintraege).toHaveCount(eintraegeVorher + 1);
+    await expect(paneel).not.toContainText('neu');
   });
 }
