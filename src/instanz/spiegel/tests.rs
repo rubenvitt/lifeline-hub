@@ -3031,13 +3031,46 @@ async fn kartenbild_am_spiegel(f: &SqlitePool, s: &SqlitePool) -> (i64, i64, Str
 /// Der Führer löscht das Bild (die Bytes gehen per CASCADE mit); am Spiegel kommt die Löschung
 /// des Bilds vor der seiner Bytes an. Dann nimmt die CASCADE am Spiegel die Bytes mit, und deren
 /// eigene Löschung trifft keine Zeile mehr (LLH-2227). Der Führer legt sie heute zuerst ins Log;
-/// jede andere Reihenfolge (Bruchstelle, ältere Gegenstelle) endet so.
-async fn bild_vor_den_bytes_loeschen(f: &SqlitePool, s: &SqlitePool, bild: i64) {
+/// jede andere Reihenfolge (Bruchstelle, ältere Gegenstelle) endet so. Mit `neu` legt der Führer
+/// in derselben Lieferung ein neues Bild mit diesen Bytes an.
+async fn bild_vor_den_bytes_loeschen(
+    f: &SqlitePool,
+    s: &SqlitePool,
+    bild: i64,
+    neu: Option<&[u8]>,
+) {
+    let (einsatz, konto): (i64, i64) = eine_zeile(
+        f,
+        &format!("SELECT einsatz_id, hochgeladen_von FROM karte_hintergrundbild WHERE id = {bild}"),
+    )
+    .await;
     exec(
         f,
         &format!("DELETE FROM karte_hintergrundbild WHERE id = {bild}"),
     )
     .await;
+    // Am Führer unter einer eigenen ID: Vergäbe er die alte neu, käme statt der Löschung eine
+    // Änderung an.
+    if let Some(daten) = neu {
+        sqlx::query(
+            "INSERT INTO karte_hintergrundbild (id, einsatz_id, name, mime, groesse, sha256, \
+             ecken_json, hochgeladen_von) VALUES (?, ?, 'Plan', 'image/png', ?, ?, '[]', ?)",
+        )
+        .bind(bild + 100)
+        .bind(einsatz)
+        .bind(daten.len() as i64)
+        .bind(sha_hex(daten))
+        .bind(konto)
+        .execute(f)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (?, ?)")
+            .bind(bild + 100)
+            .bind(daten)
+            .execute(f)
+            .await
+            .unwrap();
+    }
     let (kennung, seit): (String, i64) =
         eine_zeile(s, "SELECT fremde_kennung, stand FROM einsatz_spiegel").await;
     let a = Absender {
@@ -3099,7 +3132,7 @@ where
 async fn ein_geloeschtes_kartenbild_mit_offenem_inhalt_haelt_die_neu_vergebene_id_nicht_auf() {
     let (f, s) = zwei_seiten().await;
     let (bild, _x, lokal) = kartenbild_am_spiegel(&f, &s).await;
-    bild_vor_den_bytes_loeschen(&f, &s, bild).await;
+    bild_vor_den_bytes_loeschen(&f, &s, bild, None).await;
 
     let max = konto(&s, "Max").await;
     let y: i64 = eine(
@@ -3156,7 +3189,7 @@ async fn ein_per_cascade_geloeschter_fertiger_inhalt_belegt_kein_kontingent() {
         "UPDATE spiegel_anhang SET fertig_at = '2026-12-01 09:00:00', empfangen = groesse",
     )
     .await;
-    bild_vor_den_bytes_loeschen(&f, &s, bild).await;
+    bild_vor_den_bytes_loeschen(&f, &s, bild, None).await;
     let mut c = s.acquire().await.unwrap();
     let belegt = super::kontingent::load_bytes_belegt(&mut c, 1)
         .await
@@ -3267,4 +3300,65 @@ async fn einsetzen_schreibt_nur_in_die_zeile_des_eigenen_einsatzes() {
     )
     .await;
     assert_eq!(jetzt, daten);
+}
+
+/// LLH-2227 (Review): Kommt in derselben Lieferung ein neues Bild mit denselben Bytes, nimmt es
+/// am Spiegel die ID des gelöschten ein. Der fertige Eintrag des gelöschten zählt nicht für das
+/// neue: Dessen Inhalt wird geholt, statt leer zu bleiben.
+#[tokio::test]
+async fn ein_neues_bild_mit_denselben_bytes_unter_der_alten_id_wird_geholt() {
+    let (f, s) = zwei_seiten().await;
+    let (bild, _x, lokal) = kartenbild_am_spiegel(&f, &s).await;
+    exec(
+        &s,
+        "UPDATE spiegel_anhang SET fertig_at = '2026-12-01 09:00:00', empfangen = groesse",
+    )
+    .await;
+    bild_vor_den_bytes_loeschen(&f, &s, bild, Some(b"Plan des Fuehrers")).await;
+    let neu_lokal: i64 = eine(&s, "SELECT id FROM karte_hintergrundbild").await;
+    assert_eq!(neu_lokal.to_string(), lokal, "SQLite vergibt die ID neu");
+    let offen: Option<String> = eine(
+        &s,
+        &format!(
+            "SELECT fertig_at FROM spiegel_anhang \
+             WHERE art = 'karte_hintergrundbild_daten' AND lokaler_schluessel = '{lokal}'"
+        ),
+    )
+    .await;
+    assert_eq!(offen, None, "der Inhalt des neuen Bilds ist offen");
+}
+
+/// LLH-2227 (Review): Ein Eintrag eines anderen Einsatzes mit derselben Prüfsumme unter dem
+/// Schlüssel ersetzt nicht den Abruf dieses Einsatzes.
+#[tokio::test]
+async fn ein_eintrag_eines_anderen_einsatzes_mit_gleicher_pruefsumme_ersetzt_den_abruf_nicht() {
+    let (f, _s) = zwei_seiten().await;
+    let (a, b, _k, bild, _daten) = veralteter_eintrag(&f).await;
+    let mut c = f.begin().await.unwrap();
+    super::anhang::merke_inhalte(
+        &mut c,
+        a,
+        &[super::uebernehmen::OffenerInhalt {
+            art: "karte_hintergrundbild_daten".into(),
+            fremder_schluessel: "5".into(),
+            lokaler_schluessel: bild.to_string(),
+            angabe: super::paket::BlobAngabe {
+                groesse: 3,
+                sha256: "alt".into(),
+            },
+        }],
+    )
+    .await
+    .unwrap();
+    c.commit().await.unwrap();
+    let (einsatz, fremd): (i64, String) = eine_zeile(
+        &f,
+        "SELECT einsatz_id, fremder_schluessel FROM spiegel_anhang",
+    )
+    .await;
+    assert_eq!(
+        (einsatz, fremd.as_str()),
+        (a, "5"),
+        "nicht der Eintrag von {b}"
+    );
 }

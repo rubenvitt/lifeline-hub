@@ -302,6 +302,9 @@ async fn uebernehme_zeilen(
             Err(f) => return Err(f),
         }
     }
+    // Vor dem Anlegen (LLH-2227): Eine neue Zeile kann die ID einer Zeile einnehmen, die eben per
+    // CASCADE ging; deren Eintrag gälte sonst für sie.
+    super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
     // Anlegen und Ändern, in Runden, bis keine wartende Zeile mehr vorankommt.
     let mut wartend: Vec<&Zeile> = l
         .zeilen

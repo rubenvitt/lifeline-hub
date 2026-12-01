@@ -628,8 +628,6 @@ async fn uebernimm_bruch_antwort(
         sqlx::query("DELETE FROM spiegel_uebernahme")
             .execute(&mut *conn)
             .await?;
-        // Inhalte, deren Zeile per CASCADE mit einer entfernten ging (LLH-2227).
-        super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
         if let Some(f) = fehler {
             tracing::warn!(kennung = %a.kennung, fehler = %f, "Bruchstelle: Zeile bleibt vorerst");
         }

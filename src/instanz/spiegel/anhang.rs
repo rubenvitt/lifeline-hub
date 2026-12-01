@@ -71,9 +71,12 @@ pub async fn merke_inhalte(
                 }
             }
         }
+        // Nur ein Eintrag dieses Einsatzes gilt (LLH-2227); der eines anderen fällt unten weg.
         let bisher: Option<String> = sqlx::query_scalar(
-            "SELECT sha256 FROM spiegel_anhang WHERE art = ? AND lokaler_schluessel = ?",
+            "SELECT sha256 FROM spiegel_anhang \
+             WHERE einsatz_id = ? AND art = ? AND lokaler_schluessel = ?",
         )
+        .bind(einsatz_id)
         .bind(&i.art)
         .bind(&i.lokaler_schluessel)
         .fetch_optional(&mut *conn)
@@ -128,7 +131,8 @@ pub async fn vergiss(
 /// Löschung per CASCADE (das Kartenbild nimmt seine Bytes mit) erreicht [`vergiss`] nicht: Die
 /// Löschung der Bytes trifft danach keine Zeile mehr. Ein offener Eintrag hielte sonst die ID auf,
 /// sobald SQLite sie in einem anderen Einsatz neu vergibt, und ein fertiger belegte weiter das
-/// Kontingent der Kopplung (LLH-2184). Läuft nach jeder Übernahme; so heilen auch alte Einträge.
+/// Kontingent der Kopplung (LLH-2184). Läuft bei jeder Übernahme, vor und nach dem Anlegen; so
+/// heilen auch alte Einträge.
 pub async fn vergiss_verwaiste(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -212,31 +216,36 @@ pub(crate) async fn pruefe_vorhanden_mit(
     lokaler_schluessel: &str,
     bytes_max: i64,
 ) -> Result<(), AppError> {
+    let offen: Option<(Option<String>, i64, i64, Option<i64>, i64)> = sqlx::query_as(
+        "SELECT a.angefordert_at, a.groesse, a.empfangen, o.kopplung_id, a.einsatz_id \
+         FROM spiegel_anhang a \
+         LEFT JOIN einsatz_spiegel s ON s.einsatz_id = a.einsatz_id \
+         LEFT JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
+         WHERE a.art = ? AND a.lokaler_schluessel = ? AND a.fertig_at IS NULL",
+    )
+    .bind(art)
+    .bind(lokaler_schluessel)
+    .fetch_optional(pool)
+    .await?;
+    let Some((angefordert, groesse, empfangen, kopplung, einsatz_id)) = offen else {
+        return Ok(());
+    };
     // Der Abruf gilt nur, wenn die Zeile unter dem Schlüssel in seinem Einsatz liegt (LLH-2227):
     // Ein Abruf eines anderen Einsatzes hielte sonst eine neu vergebene ID als „wird geholt“ auf.
-    let Some(t) = schema::schema().await?.tabelle(art) else {
-        // Nicht gespiegelt: Ein Spiegel holt hier nichts.
-        return Ok(());
-    };
-    let offen: Option<(Option<String>, i64, i64, Option<i64>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT a.angefordert_at, a.groesse, a.empfangen, o.kopplung_id FROM spiegel_anhang a \
-             LEFT JOIN einsatz_spiegel s ON s.einsatz_id = a.einsatz_id \
-             LEFT JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
-             WHERE a.art = ? AND a.lokaler_schluessel = ? AND a.fertig_at IS NULL \
-             AND EXISTS (SELECT 1 FROM {} WHERE {} AND {} = a.einsatz_id)",
+    if let Some(t) = schema::schema().await?.tabelle(art) {
+        let im_einsatz: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT EXISTS (SELECT 1 FROM {} WHERE {})",
             t.name,
-            t.schluessel.gleich(t.name),
-            super::art::einsatz_ausdruck(t.scoping, t.name)
+            zeile_im_einsatz(t)
         )))
-        .bind(art)
         .bind(lokaler_schluessel)
-        .bind(lokaler_schluessel)
-        .fetch_optional(pool)
+        .bind(einsatz_id)
+        .fetch_one(pool)
         .await?;
-    let Some((angefordert, groesse, empfangen, kopplung)) = offen else {
-        return Ok(());
-    };
+        if !im_einsatz {
+            return Ok(());
+        }
+    }
     if groesse > INHALT_MAX {
         return Err(AppError::Conflict(ZU_GROSS.into()));
     }
