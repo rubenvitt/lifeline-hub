@@ -1,0 +1,303 @@
+//! Tests der Lesefrist (LLH-2226): eine nur lesende Anweisung bricht nach der Frist ab und gibt
+//! ihre Verbindung frei, alles Schreibende läuft durch.
+
+use super::*;
+use crate::db::connect_with_frist;
+use futures::TryStreamExt;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+use sqlx::SqlitePool;
+use std::time::{Duration, Instant};
+
+/// Kurze Frist, damit die Tests in Sekundenbruchteilen statt Sekunden laufen.
+const FRIST: Duration = Duration::from_millis(200);
+
+/// Schutz gegen einen hängenden Test, falls die Frist nicht greift: die teure Anweisung rechnete
+/// sonst minutenlang.
+const HAENGESCHUTZ: Duration = Duration::from_secs(60);
+
+/// Zählt bis eine Milliarde: rechnet weit länger als jede Frist und liefert erst am Ende eine
+/// Zeile.
+const ENDLOS: &str = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c \
+                      WHERE x < 1000000000) SELECT count(*) FROM c";
+
+/// Rechnet deutlich länger als [`FRIST`], endet aber in wenigen Sekunden.
+fn teuer(n: u64) -> String {
+    format!(
+        "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x < {n}) \
+         SELECT count(*) FROM c"
+    )
+}
+
+/// Zeilen, die das Rechnen über die Frist hinaus treiben (gemessen: ~1 s im Debug-Build).
+const VIELE: u64 = 3_000_000;
+
+async fn pool(dir: &tempfile::TempDir) -> SqlitePool {
+    let pfad = dir.path().join("frist.db");
+    connect_with_frist(pfad.to_str().unwrap(), FRIST)
+        .await
+        .unwrap()
+}
+
+/// Ein Pool mit genau einer Verbindung: dann zeigt `acquire`, wann sie wieder frei ist.
+async fn pool_mit_einer_verbindung(dir: &tempfile::TempDir) -> SqlitePool {
+    let options = SqliteConnectOptions::new()
+        .filename(dir.path().join("eins.db"))
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal);
+    SqlitePoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(HAENGESCHUTZ)
+        .after_connect(|conn, _| Box::pin(async move { setup(conn, FRIST).await }))
+        .connect_with(options)
+        .await
+        .unwrap()
+}
+
+async fn mit_haengeschutz<T>(f: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(HAENGESCHUTZ, f)
+        .await
+        .expect("Anweisung lief über den Hängeschutz: die Frist griff nicht")
+}
+
+#[test]
+fn lese_frist_ist_fuenf_sekunden() {
+    assert_eq!(LESE_FRIST, Duration::from_secs(5));
+}
+
+#[tokio::test]
+async fn teure_leseanweisung_bricht_nach_der_frist_ab() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+
+    let start = Instant::now();
+    let fehler = mit_haengeschutz(sqlx::query_scalar::<_, i64>(ENDLOS).fetch_one(&pool))
+        .await
+        .expect_err("die Anweisung muss abbrechen");
+
+    assert!(is_fristabbruch(&fehler), "{fehler:?}");
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn abgebrochene_anfrage_gibt_verbindung_nach_der_frist_frei() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool_mit_einer_verbindung(&dir).await;
+
+    let start = Instant::now();
+    let abgebrochen = tokio::time::timeout(
+        Duration::from_millis(50),
+        sqlx::query_scalar::<_, i64>(ENDLOS).fetch_one(&pool),
+    )
+    .await;
+    assert!(abgebrochen.is_err(), "die Anfrage sollte abgebrochen sein");
+
+    let mut conn = mit_haengeschutz(pool.acquire()).await.unwrap();
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
+    let eins: i64 = sqlx::query_scalar("SELECT 1")
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+    assert_eq!(eins, 1);
+}
+
+#[tokio::test]
+async fn schreibanweisung_laeuft_ueber_die_frist() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let start = Instant::now();
+    let sql = format!(
+        "INSERT INTO t SELECT x FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+         SELECT x+1 FROM c WHERE x < {VIELE}) SELECT x FROM c)"
+    );
+    mit_haengeschutz(sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool))
+        .await
+        .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+
+    let anzahl: i64 = sqlx::query_scalar("SELECT count(*) FROM t")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(anzahl, VIELE as i64);
+}
+
+#[tokio::test]
+async fn lesen_in_schreibtransaktion_laeuft_ueber_die_frist() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    let mut conn = pool.acquire().await.unwrap();
+
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let start = Instant::now();
+    let anzahl: i64 = mit_haengeschutz(
+        sqlx::query_scalar(sqlx::AssertSqlSafe(teuer(VIELE))).fetch_one(&mut *conn),
+    )
+    .await
+    .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    sqlx::query("COMMIT").execute(&mut *conn).await.unwrap();
+    assert_eq!(anzahl, VIELE as i64);
+}
+
+#[tokio::test]
+async fn vacuum_into_laeuft_ueber_die_frist() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let sql = format!(
+        "INSERT INTO t SELECT x FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+         SELECT x+1 FROM c WHERE x < {VIELE}) SELECT x FROM c)"
+    );
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let ziel = dir.path().join("kopie.db");
+    let start = Instant::now();
+    let sql = format!("VACUUM INTO '{}'", ziel.to_str().unwrap());
+    mit_haengeschutz(sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool))
+        .await
+        .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    assert!(ziel.exists());
+}
+
+#[tokio::test]
+async fn marker_nimmt_leseanweisung_aus() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+
+    let sql = format!("{OHNE_FRIST} {}", teuer(VIELE));
+    let start = Instant::now();
+    let anzahl: i64 =
+        mit_haengeschutz(sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(&pool))
+            .await
+            .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    assert_eq!(anzahl, VIELE as i64);
+}
+
+#[tokio::test]
+async fn trigger_unterprogramm_ueberschreibt_die_ausnahme_nicht() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE u(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let sql = format!(
+        "CREATE TRIGGER t_fuellt_u AFTER INSERT ON t BEGIN \
+         INSERT INTO u SELECT x FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+         SELECT x+1 FROM c WHERE x < {VIELE}) SELECT x FROM c); END"
+    );
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let start = Instant::now();
+    mit_haengeschutz(sqlx::query("INSERT INTO t VALUES (1)").execute(&pool))
+        .await
+        .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    let anzahl: i64 = sqlx::query_scalar("SELECT count(*) FROM u")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(anzahl, VIELE as i64);
+}
+
+#[tokio::test]
+async fn lesen_in_aufgeschobener_transaktion_bricht_ab_und_rollt_zurueck() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    {
+        let mut tx = pool.begin().await.unwrap();
+        let fehler = mit_haengeschutz(sqlx::query_scalar::<_, i64>(ENDLOS).fetch_one(&mut *tx))
+            .await
+            .expect_err("die Anweisung muss abbrechen");
+        assert!(is_fristabbruch(&fehler), "{fehler:?}");
+        // Der Aufrufer gibt mit dem Fehler auf; die Transaktion fällt und rollt zurück.
+    }
+
+    let anzahl: i64 = sqlx::query_scalar("SELECT count(*) FROM t")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(anzahl, 0);
+}
+
+#[tokio::test]
+async fn pool_schliesst_nach_fallen_gelassenem_stream() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+
+    {
+        let mut zeilen = sqlx::query_scalar::<_, i64>(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c \
+             WHERE x < 1000000000) SELECT x FROM c",
+        )
+        .fetch(&pool);
+        assert_eq!(zeilen.try_next().await.unwrap(), Some(1));
+        assert_eq!(zeilen.try_next().await.unwrap(), Some(2));
+    }
+
+    mit_haengeschutz(pool.close()).await;
+}
+
+#[tokio::test]
+async fn anderer_datenbankfehler_ist_kein_fristabbruch() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool(&dir).await;
+
+    let fehler = sqlx::query("SELECT * FROM gibt_es_nicht")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert!(!is_fristabbruch(&fehler));
+    assert!(!is_fristabbruch(&sqlx::Error::PoolTimedOut));
+}
