@@ -862,7 +862,9 @@ pub(super) fn normalize_funktion(werte: &mut [(String, Value)], geschwaerzt: boo
     }
 }
 
-/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt).
+/// Lokaler Schlüssel der Zeile `fremd` in `ziel` (der Einsatz selbst ist immer bekannt). Nur eine
+/// Zeile dieses Einsatzes: Eine Herkunft kann auf eine ID zeigen, die diese Instanz in einem
+/// anderen Einsatz neu vergeben hat (LLH-2228); dann fehlt das Ziel noch.
 async fn ziel_lokal(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -872,7 +874,7 @@ async fn ziel_lokal(
     if ziel == "einsatz" {
         return Ok(Some(einsatz_id));
     }
-    let lokal = match abbildung::einsatz_lokal(conn, einsatz_id, ziel, fremd).await? {
+    let lokal = match abbildung::einsatz_lokal_hier(conn, einsatz_id, ziel, fremd).await? {
         Some(l) => Some(l),
         // Eine mitbenutzte Katalogzeile (LLH-1629).
         None => katalog::lokal(conn, einsatz_id, ziel, fremd).await?,
@@ -1417,6 +1419,24 @@ mod tests {
              RETURNING id",
         )
         .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        let b: i64 = sqlx::query_scalar(
+            "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+             VALUES (1, 'B', 'b-ebene', 'h') RETURNING id",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        // Die Ebene liegt im Einsatz; nur dann bildet die Herkunft ab (LLH-2228).
+        sqlx::query(
+            "INSERT INTO karte_fremdebene (id, einsatz_id, name, quelle, farbe, angelegt_von, \
+             erstellt_at, geaendert_at) VALUES (42, ?, 'A', 'datei', 'fremd-1', ?, \
+             '2026-11-25 10:00:00', '2026-11-25 10:00:00')",
+        )
+        .bind(e)
+        .bind(b)
+        .execute(&mut *conn)
         .await
         .unwrap();
         sqlx::query(

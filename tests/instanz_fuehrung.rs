@@ -6043,11 +6043,29 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
         .fetch_one(&hub.pool)
         .await
         .unwrap();
-    let mut conn = hub.pool.acquire().await.unwrap();
     let schema = lifeline_hub::instanz::spiegel::schema::schema()
         .await
         .unwrap();
     let t = schema.tabelle("freies_zeichen").unwrap();
+    // Die Herkunft je Einsatz.
+    let herkunft = |einsatz: i64| {
+        let pool = hub.pool.clone();
+        async move {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT fremder_schluessel, lokaler_schluessel FROM spiegel_herkunft \
+                 WHERE einsatz_id = ? AND art = 'freies_zeichen' ORDER BY 1, 2",
+            )
+            .bind(einsatz)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    // Seit LLH-2228 bleibt die Herkunft des gelöschten Z in A stehen: Mit ihr trägt seine
+    // Löschung den Schlüssel des ELW.
+    let vorher = herkunft(h).await;
+    assert_eq!(vorher, [(z_elw.to_string(), n.to_string())]);
+    let mut conn = hub.pool.acquire().await.unwrap();
     let zugeordnet = lifeline_hub::instanz::spiegel::fuehrung::uebernimm_gegen(
         &mut conn,
         h,
@@ -6057,17 +6075,13 @@ async fn uebernimm_gegen_ordnet_keine_zeile_eines_anderen_einsatzes_zu() {
     )
     .await
     .unwrap();
+    drop(conn);
     assert!(!zugeordnet);
-    let herkunft: Option<String> = sqlx::query_scalar(
-        "SELECT lokaler_schluessel FROM spiegel_herkunft WHERE einsatz_id = ? \
-         AND art = 'freies_zeichen' AND fremder_schluessel = ?",
-    )
-    .bind(h)
-    .bind(z_elw.to_string())
-    .fetch_optional(&mut *conn)
-    .await
-    .unwrap();
-    assert_ne!(herkunft, Some(n.to_string()));
+    assert_eq!(herkunft(h).await, vorher, "uebernimm_gegen ändert nichts");
+    assert!(
+        herkunft(b).await.is_empty(),
+        "die Zeile in B bleibt ohne Herkunft"
+    );
 }
 
 /// LLH-2029: Zeigt die Herkunft am Spiegel veraltet auf eine Zeile eines anderen Einsatzes, ändert
@@ -6135,6 +6149,73 @@ async fn veraltete_herkunft_loescht_keine_zeile_eines_anderen_einsatzes() {
     zeichen_loeschen(&elw, e, z).await;
     elw_meldet(&elw).await;
     assert_eq!(meldefehler(&elw).await, None);
+    assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
+}
+
+// ── Löschung nach Neuvergabe in anderem Einsatz (LLH-2228) ───────────────────────────────────
+
+/// Akzeptanz LLH-2228: Der Hub übernimmt per Notübernahme, löscht Z in A und vergibt dessen ID in
+/// seinem Einsatz B neu, bevor der ELW geliefert bekommt. Die Löschung in A trägt den Schlüssel
+/// des ELW als `gegen`, und der ELW entfernt sein Z, statt es still zu behalten.
+#[tokio::test]
+async fn loeschung_nach_neuvergabe_in_anderem_einsatz_traegt_den_gegenschluessel() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    let z_elw = zeichen_anlegen(&elw, e, "Z vom ELW").await;
+    elw_meldet(&elw).await;
+    hub_uebernimmt_mit_unterschrift(&hub, akte, "Probe").await;
+    let h = einsatz_der_akte(&hub, akte).await;
+    einsatzleitung_am_spiegel(&hub, h, 1).await;
+    let b = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    let z: i64 = sqlx::query_scalar("SELECT id FROM freies_zeichen WHERE einsatz_id = ?")
+        .bind(h)
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    zeichen_loeschen(&hub, h, z).await;
+    assert_eq!(
+        zeichen_anlegen(&hub, b, "N in B").await,
+        z,
+        "SQLite vergibt die ID in B neu"
+    );
+    let kopplung: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    let mut conn = hub.pool.acquire().await.unwrap();
+    let gegen = lifeline_hub::instanz::spiegel::fuehrung::gegen_hinaus(
+        &mut conn,
+        h,
+        kopplung,
+        "freies_zeichen",
+        &z.to_string(),
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        gegen,
+        Some(z_elw.to_string()),
+        "die Löschung in A trägt gegen"
+    );
+    elw_meldet(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/confirm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(ist_spiegel(&elw, e).await, "der ELW spiegelt");
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+        assert_eq!(meldefehler(&elw).await, None);
+    }
+    assert!(zeichen_labels(&hub, h).await.is_empty());
+    assert!(
+        zeichen_labels(&elw, e).await.is_empty(),
+        "der ELW entfernt sein Z"
+    );
     assert_eq!(zeichen_labels(&hub, b).await, ["N in B"]);
 }
 

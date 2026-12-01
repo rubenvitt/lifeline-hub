@@ -988,11 +988,12 @@ pub async fn uebernimm_gegen(
     }
     sqlx::query(
         "DELETE FROM spiegel_herkunft WHERE (einsatz_id = ? AND art = ? AND fremder_schluessel = ?) \
-         OR (art = ? AND lokaler_schluessel = ?)",
+         OR (einsatz_id = ? AND art = ? AND lokaler_schluessel = ?)",
     )
     .bind(einsatz_id)
     .bind(art)
     .bind(fremd)
+    .bind(einsatz_id)
     .bind(art)
     .bind(gegen)
     .execute(&mut *conn)
