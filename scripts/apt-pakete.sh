@@ -37,8 +37,21 @@ if [ -r "$os_release" ] && grep -qx 'ID=ubuntu' "$os_release" \
   && ! grep -rqsE '^[^#]*https?://([a-z0-9.-]+\.)?(archive|ports|security)\.ubuntu\.com' \
     "$apt_etc/sources.list" "$apt_etc/sources.list.d"; then
   codename="$(sed -n 's/^VERSION_CODENAME=//p' "$os_release")"
+  #
+  # Auf amd64 über `mirror+file:` mit Rückfall (LLH-2347): am 01.12. 15:05–15:13 waren
+  # archive.ubuntu.com und security.ubuntu.com von den Runnern aus nicht erreichbar, jeder
+  # Job mit nasm lief nach drei Versuchen rot. Zuerst Azures Spiegel (dort laufen die Runner,
+  # ihn tragen die Abbilder sonst selbst ein), dann Ubuntus eigener; apt nimmt je Datei den
+  # nächsten Eintrag, wenn einer scheitert. Für arm64 gibt es nur ports.ubuntu.com.
   case "${APT_ARCH:-$(uname -m)}" in
-    x86_64 | amd64) haupt="http://archive.ubuntu.com/ubuntu" sicher="http://security.ubuntu.com/ubuntu" ;;
+    x86_64 | amd64)
+      printf '%s\n' http://azure.archive.ubuntu.com/ubuntu http://archive.ubuntu.com/ubuntu \
+        | sudo tee "$apt_etc/lifeline-ubuntu-haupt.spiegel" > /dev/null
+      printf '%s\n' http://azure.archive.ubuntu.com/ubuntu http://security.ubuntu.com/ubuntu \
+        | sudo tee "$apt_etc/lifeline-ubuntu-sicher.spiegel" > /dev/null
+      haupt="mirror+file:$apt_etc/lifeline-ubuntu-haupt.spiegel"
+      sicher="mirror+file:$apt_etc/lifeline-ubuntu-sicher.spiegel"
+      ;;
     *) haupt="http://ports.ubuntu.com/ubuntu-ports" sicher="$haupt" ;;
   esac
   echo "Keine Ubuntu-Paketquelle im Abbild: trage $haupt ($codename) nach." >&2
