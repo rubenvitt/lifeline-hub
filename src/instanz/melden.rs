@@ -477,6 +477,9 @@ async fn finde_neue_adresse(
     identitaet: &Identitaet,
     kopplung: &KopplungZeile,
 ) -> Result<Result<(String, String), Option<SendError>>, AppError> {
+    // Die Proben enden vor der Frist des Jobs, damit der Grund einer ungültigen Antwort nicht mit
+    // einer hängenden Adresse verfällt (LLH-2235).
+    let proben_ende = tokio::time::Instant::now() + AUFLOESEN_MAX - PROBEN_RESERVE;
     if !super::entdeckung::is_an(pool).await? {
         return Ok(Err(None));
     }
@@ -504,23 +507,33 @@ async fn finde_neue_adresse(
     let probe = |adresse: String| {
         let mut k = kopplung.clone();
         k.gegenueber_adresse = Some(adresse.clone());
-        async move { (adresse, bestaetige_zertifikat(identitaet, &k).await) }
+        async move {
+            match bestaetige_zertifikat(identitaet, &k).await {
+                Ok(fp) => Ok((adresse, fp)),
+                Err(e) => Err(e),
+            }
+        }
     };
     let mut laufend = futures::stream::FuturesUnordered::new();
     laufend.extend(offen.next().map(probe));
     let mut letzter = None;
     while !laufend.is_empty() {
         tokio::select! {
-            Some((adresse, ergebnis)) = futures::StreamExt::next(&mut laufend) => match ergebnis {
-                Ok(fp) => return Ok(Ok((adresse, fp))),
+            Some(ergebnis) = futures::StreamExt::next(&mut laufend) => match ergebnis {
+                Ok(gefunden) => return Ok(Ok(gefunden)),
                 Err(e) => {
-                    letzter = Some(e);
+                    // Der Grund einer Adresse, die geantwortet hat, geht dem einer unerreichbaren
+                    // vor: eine hängende Adresse überdeckt ihn sonst (LLH-2235).
+                    if letzter.is_none() || !matches!(e, SendError::Netz(_)) {
+                        letzter = Some(e);
+                    }
                     laufend.extend(offen.next().map(probe));
                 }
             },
             () = tokio::time::sleep(PROBE_STAFFEL), if offen.len() > 0 => {
                 laufend.extend(offen.next().map(probe));
             }
+            () = tokio::time::sleep_until(proben_ende) => break,
         }
     }
     Ok(Err(letzter))
@@ -529,6 +542,9 @@ async fn finde_neue_adresse(
 /// Abstand, nach dem das Neuauflösen die nächste Adresse probt, auch wenn die vorige noch nicht
 /// geantwortet hat (LLH-2235).
 pub const PROBE_STAFFEL: Duration = Duration::from_millis(250);
+
+/// So lange vor [`AUFLOESEN_MAX`] enden die Proben und geben den letzten Grund zurück (LLH-2235).
+const PROBEN_RESERVE: Duration = Duration::from_millis(500);
 
 /// Speichert die per [`finde_neue_adresse`] signiert bestätigte Adresse samt Pin und schreibt sie in
 /// die Spur jeder aktiven Org. Läuft nicht unter der Frist des Neuauflösens, damit ein Abbruch nie
@@ -1060,15 +1076,17 @@ async fn melden_einmal_mit(
         Err(f) => {
             // Direktkopplung nicht erreichbar: die Gegenstelle im LAN unter ihrer Kennung suchen
             // (LLH-1497, Spec `instanz-entdeckung`), in einem eigenen Job, damit der Meldelauf die
-            // übrigen Kopplungen nicht warten lässt (LLH-2181).
+            // übrigen Kopplungen nicht warten lässt (LLH-2181). Erst den Fehlschlag speichern:
+            // der Job schreibt nur, solange `fehlversuche > 0` gilt, und sein Ergebnis darf der
+            // Meldelauf nicht überschreiben (LLH-2235).
+            tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
+            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             if aufloesen
                 && matches!(f, SendError::Netz(_))
                 && kopplung.art() == super::InstanzKopplungArt::VorOrt
             {
                 start_aufloesen(pool, identitaet.clone(), kopplung.clone());
             }
-            tracing::warn!(kopplung = kopplung.id, fehler = %f, "Meldung bei gekoppelter Instanz gescheitert");
-            save_fehlschlag(pool, kopplung, &f.to_string()).await?;
             return Ok(());
         }
     };

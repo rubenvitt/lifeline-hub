@@ -255,12 +255,17 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefun
 }
 
 /// Höchstens so viele Quellen und Adressen je Quelle merkt sich eine Suche, bevor sie kürzt;
-/// schützt den Speicher, nicht die Auswahl (LLH-2235).
-const QUELLEN_MAX: usize = 1024;
+/// schützt Speicher und Rechenzeit (die Vergleiche laufen auf dem Laufzeit-Thread), nicht die
+/// Auswahl (LLH-2235).
+const QUELLEN_MAX: usize = 256;
+const ADRESSEN_ROH_MAX: usize = 64;
+/// Höchstens so viele Ankündigungen sammelt der echte Sucher je Suche.
+const ROH_MAX: usize = 1024;
 
 /// Ankündigungen je Quelle in der Reihenfolge ihres Eintreffens: gleiche Kennung, gleicher
-/// Fingerabdruck UND gleiche Quelle ergeben einen Eintrag mit allen Adressen (ungekürzt). Ohne die
-/// eigene Instanz und ohne übergroße Texte.
+/// Fingerabdruck UND gleiche Quelle ergeben einen Eintrag mit allen Adressen, jede einmal (bis
+/// [`ADRESSEN_ROH_MAX`], noch ohne [`ADRESSEN_MAX`]). Ohne die eigene Instanz und ohne übergroße
+/// Texte, höchstens [`QUELLEN_MAX`] Einträge.
 fn je_quelle(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
     let mut aus: Vec<InstanzGefunden> = Vec::new();
     for mut g in roh {
@@ -272,19 +277,22 @@ fn je_quelle(roh: Vec<InstanzGefunden>, ich: &str) -> Vec<InstanzGefunden> {
             continue;
         }
         g.name = g.name.chars().take(TEXT_MAX).collect();
+        let adressen = std::mem::take(&mut g.adressen);
         let gleich = aus.iter().position(|a| {
             a.kennung == g.kennung && a.fingerabdruck == g.fingerabdruck && a.quelle == g.quelle
         });
-        match gleich {
-            Some(i) => {
-                for adresse in g.adressen {
-                    if aus[i].adressen.len() < QUELLEN_MAX && !aus[i].adressen.contains(&adresse) {
-                        aus[i].adressen.push(adresse);
-                    }
-                }
+        let i = match gleich {
+            Some(i) => i,
+            None if aus.len() < QUELLEN_MAX => {
+                aus.push(g);
+                aus.len() - 1
             }
-            None if aus.len() < QUELLEN_MAX => aus.push(g),
-            None => {}
+            None => continue,
+        };
+        for adresse in adressen {
+            if aus[i].adressen.len() < ADRESSEN_ROH_MAX && !aus[i].adressen.contains(&adresse) {
+                aus[i].adressen.push(adresse);
+            }
         }
     }
     aus
@@ -484,6 +492,10 @@ impl Sucher for MdnsSucher {
             match empfang.recv_timeout(rest) {
                 Ok(mdns_sd::ServiceEvent::ServiceResolved(s)) => {
                     let wert = |k: &str| s.get_property_val_str(k).map(str::to_string);
+                    // Eine Flut weiter empfangen, aber nicht ohne Ende sammeln (LLH-2235).
+                    if aus.len() >= ROH_MAX {
+                        continue;
+                    }
                     let (Some(kennung), Some(fp)) = (wert("k"), wert("f")) else {
                         continue;
                     };
@@ -716,6 +728,23 @@ mod tests {
             .find(|a| a.quelle == "echt")
             .expect("echt bleibt");
         assert!(echt.mehrfach, "{echt:?}");
+    }
+
+    /// Eine Flut von Quellen oder Adressen bleibt beim Einsammeln begrenzt: die Vergleiche laufen
+    /// auf dem Laufzeit-Thread (LLH-2235, Review).
+    #[test]
+    fn je_quelle_begrenzt_quellen_und_adressen() {
+        let quellen: Vec<InstanzGefunden> = (0..1000)
+            .map(|i| roh("k-1", "F", &format!("q{i}"), "https://10.0.0.1:1"))
+            .collect();
+        assert_eq!(je_quelle(quellen, "ich").len(), QUELLEN_MAX);
+        let mut eine = roh("k-1", "F", "q", "https://10.0.0.1:1");
+        eine.adressen = (0..1000).map(|i| format!("https://10.0.{i}.1:1")).collect();
+        assert_eq!(
+            je_quelle(vec![eine], "ich")[0].adressen.len(),
+            ADRESSEN_ROH_MAX
+        );
+        assert!(QUELLEN_MAX <= 256 && ADRESSEN_ROH_MAX <= 64);
     }
 
     fn netz_10_0_9() -> Vec<ipnet::IpNet> {
