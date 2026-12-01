@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, type UploadFortschritt } from './client';
 import {
   bildDownloadPfad,
@@ -126,10 +126,11 @@ describe('kartenbilder API', () => {
     await expect(ergebnis).resolves.toEqual({ id: 1 });
   });
 
-  it('upload nutzt das 120-s-Upload-Timeout, nicht das 15-s-Standard-Timeout (LFH-1021)', () => {
-    const anfragen = installiereXhrAttrappe();
-    void ladeHintergrundbildHoch(7, new File(['x'], 'plan.png'), ECKEN);
-    expect(anfragen[0].timeout).toBe(120_000);
+  it('upload wartet nach dem letzten Byte 120 s auf die Antwort (LFH-1021, LLH-2221)', async () => {
+    const frist = await messeAntwortfrist(() =>
+      ladeHintergrundbildHoch(7, new File(['x'], 'plan.png'), ECKEN),
+    );
+    expect(frist).toBe(120_000);
   });
 
   it('upload meldet den Fortschritt an den Aufrufer (LFH-1021)', () => {

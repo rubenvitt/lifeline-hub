@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import { spieleArchivEin } from './archivEinspielen';
 
 afterEach(() => {
@@ -35,9 +35,11 @@ describe('archivEinspielen-API (LLH-1711)', () => {
     expect(fd.get('schluessel_datei')).toBe(datei);
   });
 
-  it('wartet 30 Minuten: das Zeitlimit umfasst Upload und Einspielen', () => {
-    const anfragen = installiereXhrAttrappe();
-    void spieleArchivEin({ block, schluessel: { art: 'text', text: 'k' } });
-    expect(anfragen[0].timeout).toBe(1_800_000);
+  it('wartet nach dem letzten Byte 30 Minuten auf das Einspielen', async () => {
+    expect(
+      await messeAntwortfrist(() =>
+        spieleArchivEin({ block, schluessel: { art: 'text', text: 'k' } }),
+      ),
+    ).toBe(1_800_000);
   });
 });

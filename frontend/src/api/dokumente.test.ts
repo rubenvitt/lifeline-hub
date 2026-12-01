@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import type { UploadFortschritt } from './client';
 import { dokumentDownloadPfad, legeDokumentAb } from './dokumente';
 
@@ -43,10 +43,11 @@ describe('dokumente-API', () => {
     expect(dokumentDownloadPfad(7, 42)).toBe('/api/incidents/7/documents/42/file');
   });
 
-  it('nutzt das 120-s-Upload-Timeout, nicht das 15-s-Standard-Timeout', () => {
-    const anfragen = installiereXhrAttrappe();
-    void legeDokumentAb(7, { datei: new File(['x'], 'a.pdf'), titel: 'A', kategorie: 'foto' });
-    expect(anfragen[0].timeout).toBe(120_000);
+  it('wartet nach dem letzten Byte 120 s auf die Antwort, nicht die Standard-15-s', async () => {
+    const frist = await messeAntwortfrist(() =>
+      legeDokumentAb(7, { datei: new File(['x'], 'a.pdf'), titel: 'A', kategorie: 'foto' }),
+    );
+    expect(frist).toBe(120_000);
   });
 
   it('reicht den Fortschritt an den Aufrufer durch (LFH-654)', () => {

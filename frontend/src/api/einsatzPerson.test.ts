@@ -19,7 +19,7 @@ import {
   comparePersonen,
 } from './einsatzPerson';
 import type { Person } from './types';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import type { UploadFortschritt } from './client';
 
 afterEach(() => {
@@ -117,7 +117,13 @@ describe('Personen-Anhänge-API', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/incidents/7/persons/3/attachments');
   });
 
-  it('legt EINE Datei im Feld `datei` ab, mit dem 120-s-Upload-Timeout', async () => {
+  it('wartet nach dem letzten Byte 120 s auf die Antwort', async () => {
+    expect(await messeAntwortfrist(() => legePersonAnhangAb(7, 3, new File(['x'], 'v.jpg')))).toBe(
+      120_000,
+    );
+  });
+
+  it('legt EINE Datei im Feld `datei` ab', async () => {
     const anfragen = installiereXhrAttrappe();
     const datei = new File(['x'], 'verletzung.jpg', { type: 'image/jpeg' });
     const ergebnis = legePersonAnhangAb(7, 3, datei);
@@ -127,7 +133,6 @@ describe('Personen-Anhänge-API', () => {
     const fd = xhr.body as FormData;
     expect(fd.get('datei')).toBe(datei);
     expect([...fd.keys()]).toEqual(['datei']);
-    expect(xhr.timeout).toBe(120_000);
     xhr.antworten(201, { id: 1 });
     await expect(ergebnis).resolves.toEqual({ id: 1 });
   });
