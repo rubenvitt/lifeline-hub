@@ -441,7 +441,11 @@ describe('OrganisationTab — Name und Logo (LFH-22)', () => {
       }),
     );
     renderTab();
-    await screen.findByRole('button', { name: 'Logo hochladen' });
+    // Gesperrt, bis `/api/auth/me` den Admin bestätigt; ein gesperrtes Feld nimmt keine Datei
+    // (LLH-2352: kam `me` später als die Organisation, ging die Datei ins Leere).
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Logo hochladen' })).toBeEnabled(),
+    );
     const gross = new File([new Uint8Array(2 * 1024 * 1024)], 'gross.png', { type: 'image/png' });
     await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, gross);
     const hinweis = await screen.findByText('Das Logo ist zu groß (höchstens 1 MiB).');
