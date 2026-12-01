@@ -63,7 +63,7 @@ Stammdaten-Übernahme bekommt für `OrgEinstellungen` eine feldweise Prüfung mi
 ### Task 2: Herkunft eines Antrags (Entscheidung 3)
 
 **Files:**
-- Create: `migrations/0403_spiegel_antrag_herkunft.sql`
+- Create: `migrations/0406_spiegel_antrag_herkunft.sql`
 - Modify: `src/instanz/spiegel/antrag.rs` (`ausfuehren`, `write_retry!`-Block Z. 1053ff.)
 - Modify: `src/instanz/spiegel/art.rs` (Liste nicht gespiegelter Tabellen), `src/einsatz/schwaerzung_registry.rs`, weitere Wächter, die rot werden
 - Test: `tests/instanz_spiegel.rs`
