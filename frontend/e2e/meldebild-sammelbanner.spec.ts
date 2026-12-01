@@ -20,8 +20,8 @@ import { SUBPIXEL, anmelden, einsatzAnlegen, seedKraeftebaum } from './meldebild
  *
  * Seit LLH-2241 steht über der Liste „Braucht Aufmerksamkeit“; die neue Einheit ohne Rückmeldung
  * bringt dort einen Eintrag mit. Seit LLH-2246 hält das Paneel mit der Liste: der Eintrag wartet,
- * der Kopf zählt ihn als „1 neu“, und nichts verschiebt sich. Erst wenn der Zeiger die Liste
- * verlässt, steht er da.
+ * der Kopf zählt ihn als „1 neu“, und nichts verschiebt sich. Der Klick auf den Banner zeigt ihn
+ * mit der neuen Zeile.
  */
 
 /** Fükw-Hauptgerät, die engste Breite der Seitenzeile (LLH-1417). */
@@ -135,9 +135,7 @@ for (const viewport of BREITEN) {
     await banner.click();
     await expect(bereich.locator(`tr[data-row-key="eh-${neu}"]`)).toBeVisible();
     await expect(banner).toHaveCount(0);
-
-    // Der Zeiger verlässt die Liste: das Paneel zeigt den wartenden Eintrag.
-    await page.mouse.move(5, 5);
+    // Der Klick zeigt auch das Wartende des Paneels (LLH-2246): eine Benutzeraktion, kein Zufluss.
     await expect(eintraege).toHaveCount(eintraegeVorher + 1);
     await expect(paneel).not.toContainText('neu');
   });

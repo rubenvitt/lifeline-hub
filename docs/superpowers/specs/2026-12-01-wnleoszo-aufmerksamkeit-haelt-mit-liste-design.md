@@ -33,7 +33,10 @@ Problem zeigt, oder eine dauerhaft reservierte Fläche ohne Eintrag.
 ### 1 · Die Sicht meldet ihren Haltezustand
 
 Neue Prop der `Datensicht`: `onGehaltenAenderung?: (gehalten: boolean) => void`. Gehalten heißt:
-die Schleuse steht nicht auf `offen` (`gefroren` oder der Auftrag `neu`). Gemeldet wird nur der
+die Schleuse steht auf `gefroren`. Der Auftrag `neu` (Bannerklick, Sortierung, Suche, Filter) meldet
+kurz `false`, das erneute Einfrieren gleich danach `true`: eine Benutzeraktion zeigt alles Wartende,
+auch das des Paneels (Nachtrag beim Bauen, 01.12.2026: sonst stand nach dem Bannerklick die neue
+Zeile in der Liste, ihr Eintrag im Paneel aber weiter als „1 neu“). Gemeldet wird nur der
 Wechsel, aus einem Layout-Effekt (vor dem Bildaufbau, damit kein Bild mit gewachsenem Paneel
 durchrutscht); beim Aushängen meldet die Sicht `false`, falls sie zuletzt `true` gemeldet hat.
 Eine Quelle: die Seite baut keine eigene Zeiger- oder Fokuslogik.

@@ -634,7 +634,7 @@ interface DatensichtProps<T extends object, K extends string> {
   /**
    * Meldet den Wechsel des Haltezustands (LLH-2246, `frontend/AGENTS.md`, „Zufluss der
    * `Datensicht`“): `true`, sobald die Schleuse Menge und Folge hält, `false`, wenn sie wieder offen
-   * ist oder die Sicht aushängt. Eine Fläche über der Sicht, die mit dem Live-Strom wächst, hält
+   * ist, eine Benutzeraktion neu ordnet (danach gleich wieder `true`) oder die Sicht aushängt. Eine Fläche über der Sicht, die mit dem Live-Strom wächst, hält
    * damit mit, statt die gehaltene Liste unter dem Zeiger zu verschieben. Gemeldet wird vor dem
    * Bildaufbau (Layout-Effekt), nur der Wechsel.
    */
@@ -1603,12 +1603,14 @@ export default function Datensicht<T extends object, const K extends string>(
   });
 
   /**
-   * Haltezustand nach außen (LLH-2246). Gehalten ist alles außer `offen`: der Auftrag `neu` liegt
-   * nur zwischen Benutzeraktion und erneutem Einfrieren, ein Wechsel dorthin ist kein Loslassen.
-   * Die Rückruf-Ref hält den jüngsten Rückruf, ohne den Effekt je Render neu zu starten; `gemeldet`
-   * sorgt dafür, dass nur der Wechsel ankommt und das Aushängen ein offenes `true` schließt.
+   * Haltezustand nach außen (LLH-2246). Gehalten ist nur `gefroren`: der Auftrag `neu` folgt einer
+   * Benutzeraktion (Bannerklick, Sortierung, Suche, Filter), und die zeigt alles Wartende, auch das
+   * einer Fläche darüber. Er meldet also kurz `false`, das erneute Einfrieren gleich danach `true`;
+   * beides fällt in Layout-Effekte vor demselben Bildaufbau. Die Rückruf-Ref hält den jüngsten
+   * Rückruf, ohne den Effekt je Render neu zu starten; `gemeldet` sorgt dafür, dass nur der Wechsel
+   * ankommt und das Aushängen ein offenes `true` schließt.
    */
-  const gehalten = schleuse.art !== 'offen';
+  const gehalten = schleuse.art === 'gefroren';
   const onGehaltenRef = useRef(onGehaltenAenderung);
   useLayoutEffect(() => {
     onGehaltenRef.current = onGehaltenAenderung;

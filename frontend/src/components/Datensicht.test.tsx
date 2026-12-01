@@ -2663,6 +2663,15 @@ describe('Datensicht · meldet ihren Haltezustand (LLH-2246)', () => {
     expect(onGehalten.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('der Klick auf den Sammelbanner gibt frei und hält neu: auch darüber Wartendes erscheint', () => {
+    const onGehalten = vi.fn();
+    const { rerender } = renderMitProviders(sicht(DREI, onGehalten));
+    fireEvent.pointerMove(region(), { pointerType: 'mouse' });
+    rerender(sicht([...DREI, F(4, 'Florian 4')], onGehalten));
+    fireEvent.click(screen.getByRole('button', { name: '1 neuer Eintrag — anzeigen' }));
+    expect(onGehalten.mock.calls).toEqual([[true], [false], [true]]);
+  });
+
   it('Aushängen beim Halten meldet false', () => {
     const onGehalten = vi.fn();
     const { unmount } = renderMitProviders(sicht(DREI, onGehalten));
