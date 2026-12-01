@@ -1112,28 +1112,6 @@ mod tests {
         std::fs::write(pfad, migration_sql(&mut conn, true).await.unwrap()).unwrap();
     }
 
-    /// WEGWERF LLH-2228: nur die Insert-Log-Trigger der Tabellen mit Ersatzschlüssel `id`.
-    #[tokio::test]
-    #[ignore]
-    async fn wegwerf_insert_trigger() {
-        let pfad = std::env::var("SPIEGEL_SQL").expect("SPIEGEL_SQL setzen");
-        let pool = crate::db::test_pool().await;
-        let mut conn = pool.acquire().await.unwrap();
-        let (mut drops, mut creates) = (String::new(), String::new());
-        for g in GESPIEGELT {
-            let k = schluessel(&mut conn, g.tabelle).await.unwrap();
-            let sc = scoping(g.tabelle);
-            if sc == Scoping::SelbstId || k != Schluessel::Spalte("id".into()) {
-                continue;
-            }
-            let sql = trigger_sql(g.tabelle, sc, &k, false);
-            let ende = sql.find("END;\n").unwrap() + 5;
-            drops.push_str(&format!("DROP TRIGGER {}_spiegellog_i;\n", g.tabelle));
-            creates.push_str(&sql[..ende]);
-        }
-        std::fs::write(pfad, format!("{drops}\n---\n{creates}")).unwrap();
-    }
-
     /// Leerraum vereinheitlicht; `sqlite_master` speichert den Trigger ohne das letzte `;`.
     fn normal(sql: &str) -> String {
         let s = sql.split_whitespace().collect::<Vec<_>>().join(" ");
