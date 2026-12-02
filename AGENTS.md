@@ -169,6 +169,10 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   Cloud-Sitzung) nach jedem Push einen PR verlangt.
 - Eigene Skills liegen nur unter `.claude/skills/`; Superpowers kommt als Plugin, nicht als
   Kopie. Codex ist entfernt (LFH-853).
+- **Plugins sind per Commit gepinnt** (LLH-2212): `.claude/settings.json` nennt jedes Plugin mit
+  vollem 40-stelligem `sha` in einem Marktplatz vom Typ `settings` (Wächter
+  `scripts/check-plugin-pins.mjs`, Schritt 13); gehoben wird wie eine Abhängigkeit, mit gelesenem
+  Plugin-Diff (besonders `hooks/`), 14 Tagen Karenz und im Montags-Sammel-PR (ADR-0069, Nachtrag).
 
 ## Qualitäts-Gates — ein Kommando (LFH-235/F17)
 
@@ -181,8 +185,9 @@ oder im PR mit Label `voll` (LLH-1889; Schritte und Bündel im Skriptkopf, Mecha
 - **Ein rot geborenes Gate wird abgeschaltet statt befolgt** — erst sweepen, dann scharf schalten
   (deshalb nicht im Gate: `cargo clippy -D warnings`).
 - **Kein `| tail` um Gate-Kommandos.** Testgüte belegen Mutationsproben, nicht Abdeckung.
-- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773); jeder
-  Checkout baut in sein eigenes `target/` (LFH-520). Einzelheiten: `scripts/AGENTS.md`.
+- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773), Rust nur aus
+  `rust-toolchain.toml` (LLH-2212); jeder Checkout baut in sein eigenes `target/` (LFH-520).
+  Einzelheiten: `scripts/AGENTS.md`.
 - Prettier prüft ganz `frontend/` und `website/`, auch die `AGENTS.md` dort; rustfmt das
   Backend (`scripts/check-fmt.sh`).
 - Nach jeder Response-DTO-/Enum-Änderung `scripts/check-typ-codegen.sh` und beide generierten

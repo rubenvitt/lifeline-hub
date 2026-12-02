@@ -192,8 +192,10 @@ fi
 ersetze_ueberall() { # <alt> <neu> — ersetzt den Text in allen versionierten Dateien
   local datei
   # `|| true`: ohne Fundstelle endet git grep mit 1, und pipefail beendete das Skript.
+  # `--` vor dem Pfad (CI-02, LLH-2210): die Namen kommen aus dem PR, und perl läse einen Namen
+  # wie `-e;BEGIN{…}` sonst als Programm. Selbsttest Fall 20.
   { git grep -l -F -z -e "$1" -- . || true; } | while IFS= read -r -d '' datei; do
-    ALT="$1" NEU="$2" perl -pi -e 's/\Q$ENV{ALT}\E/$ENV{NEU}/g' "$datei"
+    ALT="$1" NEU="$2" perl -pi -e 's/\Q$ENV{ALT}\E/$ENV{NEU}/g' -- "$datei"
   done
 }
 

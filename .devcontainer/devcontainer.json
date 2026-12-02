@@ -15,7 +15,16 @@
   // beim Kompilieren von openssl-sys — deshalb installiert post-create.sh libssl-dev.
   // Der frühere Satz „rustls statt OpenSSL → kein libssl nötig" stimmte vor LFH-275
   // und ist seit dem WebAuthn-Zugang falsch.
-  "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
+  //
+  // Abbild per Digest gepinnt (LLH-2212; scripts/check-toolversionen.sh prüft das): ein
+  // gleitender Tag wie `1-bookworm` bekäme bei jedem Neubau ein anderes Abbild. Der Tag davor
+  // ist nur Lesehilfe (Abbildversion 2.1.7, Rust 1, bookworm), es gilt der Digest (Index für
+  // amd64 und arm64). Das Rust des Abbilds (1.100.0) zählt nicht: rustup installiert in
+  // post-create.sh die Version aus rust-toolchain.toml. Heben: Digest des neuen Tags per
+  // Registry lesen (`curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json'
+  // https://mcr.microsoft.com/v2/devcontainers/rust/manifests/<tag>`, Kopf
+  // `docker-content-digest`).
+  "image": "mcr.microsoft.com/devcontainers/rust:2.1.7-1-bookworm@sha256:99196945fec17043ebd2d802b01c9700a68e51722a009612fbc3ab31c1cf325d",
 
   "features": {
     // Node exakt wie `[tools]` in mise.toml (LFH-773; scripts/check-toolversionen.sh prüft

@@ -9,6 +9,7 @@ gilt_fuer:
   - docs/superpowers/**
   - .claude/settings.json
   - scripts/check-openspec-eingefroren.sh
+  - scripts/check-plugin-pins.mjs
 herleitung:
   - docs/superpowers/specs/2026-11-18-superpowers-statt-openspec-design.md
 ---
@@ -38,6 +39,8 @@ test ! -e openspec/config.yaml
 test -x scripts/check-openspec-eingefroren.sh
 verlange 'check-openspec-eingefroren\.sh' scripts/check-all.sh
 verlange '"superpowers@superpowers-marketplace": true' .claude/settings.json
+verlange 'check-plugin-pins\.mjs' scripts/check-all.sh
+verlange '"sha": "[0-9a-f]{40}"' .claude/settings.json
 verbiete '/opsx:' '**/AGENTS.md' '.claude/**'
 ```
 
@@ -53,3 +56,14 @@ und unveränderliche Migrationen auf seine Herleitungen verweisen.
 Entwürfe und Pläne liegen wieder unter `docs/superpowers/`, ohne Archivschritt vor dem PR. Die
 Fähigkeits-Specs unter `openspec/specs/` werden nicht mehr fortgeschrieben und können veralten;
 was gilt, steht in `AGENTS.md`-Dateien und ADRs. Die Zunder-Skills führen durch `superpowers:*`.
+
+## Nachtrag 02.12.2026 (LLH-2212)
+
+- MUST: Superpowers ist per Commit gepinnt: `.claude/settings.json` trägt den Marktplatz
+  `superpowers-marketplace` als Quelle vom Typ `settings`, sein Eintrag `superpowers` zeigt auf
+  `obra/superpowers` mit vollem 40-stelligem `sha` (Stand: v7.0.2). Die Plugin-ID bleibt; jedes
+  weitere Plugin kommt genauso. Wächter: `scripts/check-plugin-pins.mjs`, Schritt 13.
+- MUST: Hebung wie eine Abhängigkeit: Diff des Plugins vom alten zum neuen `sha` lesen, besonders
+  `hooks/` (läuft in jeder Sitzung), Karenz 14 Tage ab dem Commit, im Montags-Sammel-PR.
+
+Ein Pin nur des Marktplatzes wirkte nicht: dessen Eintrag zeigt ohne `ref` aufs Plugin-Repo.

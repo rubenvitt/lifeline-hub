@@ -403,12 +403,34 @@ mod tests {
         let eintraege = ZEITPUNKTE_OHNE_ENDUNG
             .iter()
             .copied()
-            .chain(KEINE_ZEITPUNKTE.iter().map(|(t, s, _)| (*t, *s)));
+            .chain(KEINE_ZEITPUNKTE.iter().map(|(t, s, _)| (*t, *s)))
+            .chain(ZAHLEN.iter().map(|(t, s, _)| (*t, *s)));
         let veraltet: Vec<String> = eintraege
             .filter(|(t, s)| !gibt_es(t, s))
             .map(|(t, s)| format!("{t}.{s}"))
             .collect();
         assert!(veraltet.is_empty(), "{veraltet:?}");
+    }
+
+    /// Wächter: Der Kopf eines Spiegels kommt immer an (`uebernehmen::kopf_uebernehmen`). Eine
+    /// geprüfte Spalte (Zeitpunkt oder Zahl) in `einsatz`, die Pflicht ist und keine Vorgabe hat,
+    /// ließe ihn bei einem ungültigen Wert ausfallen (LLH-2339, LLH-2346).
+    #[tokio::test]
+    async fn einsatz_hat_keine_zeitspalte_ohne_vorgabe() {
+        let schema = schema::schema().await.unwrap();
+        let einsatz = schema.tabelle("einsatz").unwrap();
+        let pflicht: Vec<&str> = einsatz
+            .spalten
+            .iter()
+            .filter(|s| {
+                let zahl = ZAHLEN
+                    .iter()
+                    .any(|(t, n, _)| *t == "einsatz" && *n == s.name);
+                (s.zeitpunkt || zahl) && s.pflicht
+            })
+            .map(|s| s.name.as_str())
+            .collect();
+        assert!(pflicht.is_empty(), "{pflicht:?}");
     }
 
     #[tokio::test]

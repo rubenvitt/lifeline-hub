@@ -57,10 +57,9 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
 
-      - name: Rust-Toolchain (stable, Ziel ${{ matrix.target }})
+      - name: Rust-Toolchain (rust-toolchain.toml, Ziel ${{ matrix.target }})
         run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
+          rustup toolchain install --no-self-update
           rustup target add ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
