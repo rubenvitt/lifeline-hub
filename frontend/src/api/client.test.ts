@@ -22,6 +22,8 @@ import {
   setzeErwartetenBenutzer,
   GRUND_NICHT_IN_LISTE,
   UPLOAD_STALL_TIMEOUT_MS,
+  DOWNLOAD_STALL_TIMEOUT_MS,
+  ladeBlob,
 } from './client';
 import { UPLOAD_MAX_GROESSE, UPLOAD_TIMEOUT_MS } from './upload';
 
@@ -87,6 +89,43 @@ describe('apiGet', () => {
   });
 });
 
+/** Antwort, deren Rumpf der Test Portion für Portion liefert. */
+function stromAntwort(typ = 'application/octet-stream', status = 200) {
+  let strom!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      strom = c;
+    },
+  });
+  return {
+    res: new Response(body, { status, headers: { 'Content-Type': typ } }),
+    schick: (bytes: number) => strom.enqueue(new Uint8Array(bytes)),
+    ende: () => strom.close(),
+  };
+}
+
+/** `fetch`, dessen Antwort nie kommt; merkt sich das Signal und bricht mit ihm ab. */
+function haengendeAntwort() {
+  let gesehen: AbortSignal | undefined;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    (_pfad, init) =>
+      new Promise<Response>((_ok, fehler) => {
+        gesehen = init?.signal ?? undefined;
+        gesehen?.addEventListener('abort', () => fehler(gesehen!.reason));
+      }),
+  );
+  return { signal: () => gesehen };
+}
+
+function beobachte(p: Promise<unknown>): () => 'offen' | 'erfuellt' | 'abgelehnt' {
+  let stand: 'offen' | 'erfuellt' | 'abgelehnt' = 'offen';
+  p.then(
+    () => (stand = 'erfuellt'),
+    () => (stand = 'abgelehnt'),
+  );
+  return () => stand;
+}
+
 describe('apiDatei', () => {
   it('liefert den Rumpf als Blob mit dem Inhaltstyp des Servers', async () => {
     server.use(
@@ -122,11 +161,31 @@ describe('apiDatei', () => {
     expect(fetchSpy.mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
   });
 
-  it('nimmt ein eigenes Zeitlimit statt der 15 s', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
-    server.use(http.get('/api/export', () => new HttpResponse('x')));
-    await apiDatei('/api/export', { timeoutMs: 120_000 });
-    expect(timeout).toHaveBeenCalledWith(120_000);
+  it('gibt `timeoutMs` bis zur Antwort, danach eine Minute je Portion (LLH-2342)', async () => {
+    vi.useFakeTimers();
+    try {
+      const kopfLos = haengendeAntwort();
+      const ohneKopf = apiDatei('/api/export', { timeoutMs: 120_000 });
+      const ohneKopfStand = beobachte(ohneKopf);
+      await vi.advanceTimersByTimeAsync(119_999);
+      expect(ohneKopfStand()).toBe('offen');
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(ohneKopf).rejects.toBeInstanceOf(NetzFehler);
+      expect(kopfLos.signal()?.aborted).toBe(true);
+
+      const strom = stromAntwort('text/csv');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+      const stockt = apiDatei('/api/export', { timeoutMs: 120_000 });
+      const stocktStand = beobachte(stockt);
+      await vi.advanceTimersByTimeAsync(0);
+      strom.schick(10);
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_TIMEOUT_MS - 1);
+      expect(stocktStand()).toBe('offen');
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(stockt).rejects.toBeInstanceOf(NetzFehler);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ordnet einen Leitungsfehler als NetzFehler ein', async () => {
@@ -869,5 +928,124 @@ describe('AusgangUnbekannt (LFH-654)', () => {
     expect(fehlerText(new NetzFehler())).toBe(
       'Keine Verbindung — die Aktion wurde NICHT abgeschickt',
     );
+  });
+});
+
+/**
+ * LLH-2342: Ein Download hat keine feste Gesamtdauer. Bis zur Antwort gilt `kopfFristMs`, danach
+ * bricht er erst nach {@link DOWNLOAD_STALL_TIMEOUT_MS} ohne neue Portion ab — wie die
+ * Leerlauf-Frist des Servers (`LEERLAUF_FRIST` in `src/transfer.rs`).
+ */
+describe('ladeBlob: Frist nach Fortschritt (LLH-2342)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('wartet eine Minute ohne neue Portion, wie die Leerlauf-Frist des Servers', () => {
+    expect(DOWNLOAD_STALL_TIMEOUT_MS).toBe(60_000);
+  });
+
+  it('lädt 25 MiB mit stetig 200 kbit/s (gut 17 min) ohne Abbruch', async () => {
+    const strom = stromAntwort('image/png');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+    const laden = ladeBlob('/api/bild', { kopfFristMs: 15_000 });
+    const stand = beobachte(laden);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const jeSekunde = 200_000 / 8;
+    let geliefert = 0;
+    while (geliefert < UPLOAD_MAX_GROESSE) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      const portion = Math.min(jeSekunde, UPLOAD_MAX_GROESSE - geliefert);
+      strom.schick(portion);
+      geliefert += portion;
+    }
+    expect(Date.now()).toBeGreaterThan(17 * 60_000);
+    expect(stand()).toBe('offen');
+    strom.ende();
+
+    const { datei, res } = await laden;
+    expect(datei.size).toBe(UPLOAD_MAX_GROESSE);
+    expect(datei.type).toBe('image/png');
+    expect(res.status).toBe(200);
+    // Die Frist wirkt nach dem Ende nicht nach.
+    await vi.advanceTimersByTimeAsync(2 * DOWNLOAD_STALL_TIMEOUT_MS);
+    expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(false);
+  });
+
+  it('bricht nach einer Minute ohne neue Portion mit TimeoutError ab', async () => {
+    const strom = stromAntwort();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+    const laden = ladeBlob('/api/bild');
+    const stand = beobachte(laden);
+    await vi.advanceTimersByTimeAsync(0);
+    strom.schick(1_000);
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_TIMEOUT_MS - 1);
+    expect(stand()).toBe('offen');
+
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(laden).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+
+  it('zählt eine leere Portion nicht als Fortschritt', async () => {
+    const strom = stromAntwort();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+    const laden = ladeBlob('/api/bild');
+    const stand = beobachte(laden);
+    await vi.advanceTimersByTimeAsync(30_000);
+    strom.schick(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(stand()).toBe('abgelehnt');
+  });
+
+  it('bricht ab, wenn die Antwort nicht binnen `kopfFristMs` kommt', async () => {
+    const haengt = haengendeAntwort();
+    const laden = ladeBlob('/api/bild', { kopfFristMs: 15_000 });
+    const stand = beobachte(laden);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(stand()).toBe('offen');
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(laden).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(haengt.signal()?.aborted).toBe(true);
+  });
+
+  it('bricht mit dem Signal des Aufrufers jederzeit ab, auch mitten im Rumpf', async () => {
+    const strom = stromAntwort();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+    const query = new AbortController();
+    const laden = ladeBlob('/api/bild', { signal: query.signal });
+    await vi.advanceTimersByTimeAsync(0);
+    strom.schick(10);
+    query.abort();
+    await expect(laden).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('ein schon abgebrochenes Signal ruft gar nicht erst ab', async () => {
+    const strom = stromAntwort();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(strom.res);
+    const query = new AbortController();
+    query.abort();
+    await expect(ladeBlob('/api/bild', { signal: query.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect((fetchSpy.mock.calls[0]?.[1]?.signal as AbortSignal | undefined)?.aborted ?? true).toBe(
+      true,
+    );
+  });
+
+  it('`pruefe` wirft vor dem Lesen des Rumpfs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nein', { status: 404 }));
+    await expect(
+      ladeBlob('/api/bild', {
+        pruefe: (res) => {
+          if (!res.ok) throw new Error(`weg (${res.status})`);
+        },
+      }),
+    ).rejects.toThrow('weg (404)');
   });
 });
