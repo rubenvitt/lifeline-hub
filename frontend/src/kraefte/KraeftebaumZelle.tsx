@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from 'antd';
 import { POSITION_KUERZEL, POSITION_LABELS } from '../api/personal';
 import { kraefteText } from '../anzeige/staerke';
 import { KennungsLink } from '../components/kennungsLink';
@@ -30,6 +31,11 @@ import type { PersonAnzeige, RasterZeile } from './meldebildRaster';
  * Fehlt das Recht auf das Zielmodul, steht der Name als Text (`gesperrt`, aus `useSprungSperre`).
  * Ein Sprung ist keine Handlung (LFH-616); der Anker bedient den Klick allein (Riegel der
  * `Datensicht`). Abnehmer neben dem Meldebild: die Einheiten-Gliederung (LLH-1029).
+ *
+ * Mit `onName` ist der Name stattdessen ein Knopf in Link-Optik (LLH-2249): die Einheitenliste der
+ * Kräfteübersicht öffnet damit den Seitenblick, wie ihr Zeilenklick. Ohne ihn hätte die Zeile per
+ * Tastatur kein Ziel auf der Seite; nach Einheiten führt dort „In Einheiten öffnen“ im Seitenblick.
+ * Der Knopf steht auch ohne Recht auf das Zielmodul und bei „Ohne Einheit“.
  */
 
 /** Ein umrandetes Kurzwort (Positionsmarke, „EF“): Zeichen der Personenzeile, nie nur Farbe. */
@@ -101,9 +107,16 @@ interface KraeftebaumZelleProps {
   zeile: KraeftebaumZelleZeile;
   einsatzId: number;
   gesperrt: SprungGesperrt;
+  /** Der Name öffnet etwas auf der Seite statt in ein Modul zu springen (LLH-2249). */
+  onName?: () => void;
 }
 
-export default function KraeftebaumZelle({ zeile: z, einsatzId, gesperrt }: KraeftebaumZelleProps) {
+export default function KraeftebaumZelle({
+  zeile: z,
+  einsatzId,
+  gesperrt,
+  onName,
+}: KraeftebaumZelleProps) {
   const { token, rollen } = useRollen();
   // Umbrechend: die Einheitenspalte hat keine feste Breite, und ein nicht umbrechender Nebentext
   // höbe die Mindestbreite der ganzen Tabelle — im Druck auf A4 ragte sie aus dem Blatt
@@ -119,9 +132,29 @@ export default function KraeftebaumZelle({ zeile: z, einsatzId, gesperrt }: Krae
       </span>
     ) : null;
   };
-  /** Der Name als Sprung oder — ohne Recht oder ohne Ziel — als Text. */
+  /** Der Name als Knopf (`onName`), als Sprung oder — ohne Recht oder ohne Ziel — als Text. */
   const name = (inhalt: ReactNode, ziel: string | null) =>
-    ziel ? <KennungsLink to={ziel}>{inhalt}</KennungsLink> : inhalt;
+    onName ? (
+      <Button
+        type="link"
+        data-lfh="kraeftebaum-name"
+        onClick={onName}
+        // Wie der Name in der Abschnittssicht: Link-Optik im Fluss, umbrechend, ohne Knopfhöhe.
+        style={{
+          padding: 0,
+          height: 'auto',
+          whiteSpace: 'normal',
+          textAlign: 'start',
+          font: 'inherit',
+        }}
+      >
+        {inhalt}
+      </Button>
+    ) : ziel ? (
+      <KennungsLink to={ziel}>{inhalt}</KennungsLink>
+    ) : (
+      inhalt
+    );
   const huelle = (zeichen: ReactNode, text: ReactNode) => (
     <span
       data-lfh="kraeftebaum-zelle"

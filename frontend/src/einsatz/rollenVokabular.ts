@@ -58,6 +58,12 @@ export const SYSTEM_ROLLE: Record<SystemRolle, RollenBegriff> = {
 export const NUR_ADMIN = `nur ${SYSTEM_ROLLE.admin.name}`;
 
 /**
+ * Grund „Nur Ansicht“ für Flächen, die für den ganzen Server gelten (LLH-2222, ADR-0135): Karten-Registry,
+ * Anmeldewege. Der Betreiber wird beim Serverstart festgelegt, nicht in der Benutzerverwaltung.
+ */
+export const NUR_BETREIBER = 'nur Betreiber';
+
+/**
  * Stufe der Modulsperre, von offen nach eng; `frei` steht für „keine Stufe“ (Wire: `null`). Die
  * Darf-Zeile nennt, wer das Modul öffnet (Spec `modul-freigabe`, Archiv: „Führung im Einsatz“
  * zählt die Rolle im Einsatz mit, „Führungskraft der Organisation“ nur die Org-Rolle).

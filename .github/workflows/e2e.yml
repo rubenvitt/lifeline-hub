@@ -26,6 +26,9 @@ permissions:
   contents: read
 
 env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
   CARGO_TERM_COLOR: always
   # Parallelität nach den Kernen des Runners (LLH-1664; der Schritt „Runner-Größe“ nennt Kerne
   # und Speicher). Bei 4 Kernen: Playwright 3 statt 4 Worker, weil Vite-Server und Backend auf
@@ -44,6 +47,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Nur bei Bedarf aufräumen (s. Schnellprüfungen in ci.yml).
       - name: Plattenplatz schaffen (nur bei Bedarf)
         run: |
@@ -59,15 +64,15 @@ jobs:
       # zum Job-Timeout fest (LFH-1101).
       - name: System-Werkzeuge für die nativen Crates
         run: ./scripts/apt-pakete.sh nasm
-      - name: Rust-Toolchain (stable)
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - name: Rust-Toolchain (rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: rust-openssl-vendored
           save-if: false
           cache-on-failure: true
       - name: Debug-Binary bauen
-        run: cargo build --bin lifeline-hub
+        run: cargo build --locked --bin lifeline-hub
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lifeline-hub-debug
@@ -97,9 +102,11 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
       - name: pnpm-Store-Pfad ermitteln
         id: pnpm
@@ -224,9 +231,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
       - name: Frontend-Abhängigkeiten
         run: mise exec -- pnpm -C frontend install --frozen-lockfile

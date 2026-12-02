@@ -5240,6 +5240,8 @@ export interface components {
             /** @description Die LAN-Entdeckung läuft hier nicht (`--lan-entdeckung` mit `--tls`). */
             aus: boolean;
             gefunden: components["schemas"]["InstanzGefunden"][];
+            /** @description Es kamen mehr Instanzen, als die Liste zeigt (LLH-2341). */
+            gekuerzt: boolean;
         };
         InstanzOrgZuordnung: {
             angelegt_at: string;
@@ -6526,6 +6528,12 @@ export interface components {
          *     die Kopplung. Eine Person bekommt `geraet: null`.
          */
         MeAntwort: components["schemas"]["BenutzerAnzeige"] & {
+            /**
+             * @description Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den
+             *     ganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,
+             *     wenn nicht.
+             */
+            betreiber?: boolean;
             geraet?: components["schemas"]["GeraetAnzeige"] | null;
             /**
              * @description Öffentliche Kennung der Sitzung dieser Anfrage (LFH-1092, nie der Token-Hash). Ein Tab, der

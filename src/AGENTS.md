@@ -1089,6 +1089,10 @@ Herleitung in
   - **Über `vor_ort` gehen Nutzdaten nur über `zertifikat::client(pin)`**; ein Zertifikatswechsel
     läuft über `melden::send_signed_bis` (Bestätigung per `POST /api/instance/certificate`). Kein
     eigener Client für eine Direktkopplung.
+  - **Die LAN-Ankündigung ist signiert** (LLH-2341,
+    [ADR-0138](../docs/architektur/entscheidungen/ADR-0138-eine-instanz-signiert-ihre-adressen-in-der-lan-ankuendigung-das-neuaufloesen-probt-die-neueste-signierte-zuerst.md)):
+    Adressen zum Proben kommen aus `entdeckung::adressen_fuer`, nie direkt aus einer mDNS-Antwort;
+    ein neuer TXT-Schlüssel geht in `nachricht` oder bleibt unsigniert und begründet nichts.
   - **„Übersetzt über die Herkunft“ heißt `spiegel::abgleich::uebersetzt`** (meldende Seite einer
     Standardkopplung), nicht `richtung == MeldetSich`. Ein neuer Verweis auf Stammdaten in einer
     gespiegelten Zeile oder einem Antrag trägt seine Ursprungskennung (`abbildung::ursprung`,

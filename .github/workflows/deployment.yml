@@ -14,9 +14,17 @@
 #
 # Aufrufwege:
 #   - automatisch aus artefakte.yml, nachdem ein Alpha-Release freigegeben ist (Job `freigeben`:
-#     alle Plattformen gebaut, beide Abbilder gepusht, Release veröffentlicht);
+#     alle Plattformen gebaut, die drei Abbilder gepusht, Release veröffentlicht), mit den
+#     Abbildern aus dem Job `abbilder`;
 #   - von Hand (workflow_dispatch) für ein erneutes Ausrollen oder einen Rücksprung auf einen
 #     älteren Tag — dessen Abbilder müssen dann schon auf GHCR liegen.
+#
+# ABBILDER PER DIGEST (LLH-2214, ADR-0133): Der Payload trägt neben `version` das Objekt
+# `abbilder` (`{"hub": "ghcr.io/…@sha256:…", "karten": …, "relais": …}`, Vertrag mit dem
+# Pull-Agenten, LLH-2354): ein Tag allein sagt dem Server nicht, ob er die gebauten und
+# attestierten Bytes zieht. Ohne Eingabe liest der Workflow `abbilder.json` vom Release des Tags;
+# fehlt es dort (Release von vor LLH-2214), trägt der Payload wie bisher nur `version`. Eine
+# Eingabe oder Datei, die kein gültiges Objekt ist, bricht ab, bevor ein Deployment entsteht.
 name: Deployment
 
 on:
@@ -29,6 +37,10 @@ on:
         required: false
         type: string
         default: alpha
+      abbilder:
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       tag:
@@ -41,6 +53,11 @@ on:
         type: choice
         options: [alpha]
         default: alpha
+      abbilder:
+        description: 'Abbilder als JSON-Objekt (hub, karten, relais); leer: abbilder.json vom Release des Tags'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   deployments: write
@@ -55,6 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       deployments: write
     steps:
       # Derselbe Tag-Check wie in artefakte.yml und aus demselben Grund: bei workflow_dispatch
@@ -65,6 +83,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ROH_TAG: ${{ inputs.tag }}
+          ROH_ABBILDER: ${{ inputs.abbilder }}
           UMGEBUNG: ${{ inputs.umgebung }}
           LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -75,15 +94,55 @@ jobs:
           fi
           version="${ROH_TAG#v}"
 
+          # Abbilder per Digest: aus der Eingabe, sonst aus `abbilder.json` am Release. Kein
+          # `|| true` ums Lesen: ein Netzfehler hieße sonst „altes Release“ und das Deployment
+          # verlöre still die Digests.
+          abbilder="$ROH_ABBILDER"
+          herkunft="Eingabe"
+          if [ -z "$abbilder" ]; then
+            namen="$(gh release view "$ROH_TAG" --json assets --jq '.assets[].name')"
+            if grep -qxF abbilder.json <<< "$namen"; then
+              gh release download "$ROH_TAG" --pattern abbilder.json --dir "$RUNNER_TEMP/abbilder"
+              abbilder="$(cat "$RUNNER_TEMP/abbilder/abbilder.json")"
+              herkunft="abbilder.json am Release"
+            else
+              echo "::notice::$ROH_TAG hat kein abbilder.json (Release von vor LLH-2214); das Deployment nennt nur die Version."
+            fi
+          fi
+          # Gültig ist nur, was der Pull-Agent erwartet: genau EIN JSON-Wert (`-s`: bei zweien
+          # prüfte `jq -e` sonst nur den letzten), ein Objekt mit `hub` und höchstens `karten` und
+          # `relais`, jeder Wert genau das Abbild dieses Repos mit `@sha256:<64 hex>`. `\A…\z`
+          # statt `^…$`: `$` trifft in jq auch vor einem Zeilenumbruch am Ende des Werts.
+          if [ -n "$abbilder" ]; then
+            if ! jq -e -s --arg basis "ghcr.io/${GH_REPO,,}" '
+                  def abbild($k): $basis + ({hub: "", karten: "-karten-service", relais: "-push-relais"}[$k]) + "@sha256:";
+                  length == 1 and (.[0]
+                  | type == "object" and has("hub")
+                  and ((keys - ["hub", "karten", "relais"]) | length == 0)
+                  and (to_entries | all(. as $e
+                        | ($e.value | type == "string")
+                        and ($e.value | startswith(abbild($e.key)))
+                        and ($e.value | ltrimstr(abbild($e.key)) | test("\\A[0-9a-f]{64}\\z")))))' \
+                <<< "$abbilder" > /dev/null; then
+              echo "FEHLER: abbilder ($herkunft) ist kein Objekt {hub, karten, relais} mit <abbild>@sha256:<64 hex>; kein Deployment angelegt." >&2
+              exit 1
+            fi
+            abbilder="$(jq -c . <<< "$abbilder")"
+            echo "Abbilder ($herkunft): $abbilder"
+          fi
+
           # required_contexts leer: der Tag zeigt auf den Versions-Commit von semantic-release
           # ([skip ci]), an dem keine Prüfungen hängen. Mit der Vorgabe (alle Kontexte grün)
           # lehnte GitHub das Deployment ab oder wartete auf Prüfungen, die nie kommen. Das
           # Gate ist schon vorher gelaufen — sonst gäbe es kein Release.
+          # `abbilder` als Objekt per `--argjson`, nie als Zeichenkette; ohne Abbilder `null` und
+          # damit nur `version` im Payload.
           id="$(jq -n \
                   --arg ref "$ROH_TAG" --arg env "$UMGEBUNG" --arg version "$version" \
+                  --argjson abbilder "${abbilder:-null}" \
                   '{ref: $ref, environment: $env, auto_merge: false, required_contexts: [],
                     production_environment: false, description: ("lifeline-hub " + $version),
-                    payload: {version: $version}}' \
+                    payload: ({version: $version} + (if $abbilder == null then {} else {abbilder: $abbilder} end))}' \
                 | gh api "repos/$GH_REPO/deployments" --input - --jq .id)"
           gh api "repos/$GH_REPO/deployments/$id/statuses" \
             -f state=queued -f log_url="$LAUF_URL" \

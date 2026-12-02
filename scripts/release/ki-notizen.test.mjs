@@ -1,22 +1,25 @@
 /**
  * Selbsttest der KI-Release-Notizen (`ki-notizen.mjs`) — läuft in Schritt 8 des Gates.
  *
- * Ohne Netz und ohne installierte Release-Werkzeuge: beide Generatoren sind Attrappen. Geprüft
- * wird nicht, was Claude schreibt, sondern was die Hülle mit dem Ergebnis tut. Die tragenden
- * Aussagen sind die Rückfälle — jeder davon ist im Betrieb still, ein Fehler dort stünde
- * dauerhaft in CHANGELOG.md und im GitHub-Release.
+ * Ohne Netz und ohne installierte Release-Werkzeuge: der Messages-API-Client und der
+ * konventionelle Generator sind Attrappen. Geprüft wird nicht, was Claude schreibt, sondern was
+ * an die API geht (Modell, keine Werkzeuge, Prompt mit allen Commits) und was die Hülle mit dem
+ * Ergebnis tut. Die tragenden Aussagen sind die Rückfälle — jeder davon ist im Betrieb still,
+ * ein Fehler dort stünde dauerhaft in CHANGELOG.md und im GitHub-Release.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  KI_FEHLTEXTE,
+  KI_MAX_TOKENS,
+  KI_MODELL,
   commitsFuerPrompt,
   erzeugeNotizen,
   hasCredentials,
   istBrauchbar,
   kopfzeileAus,
   mitKopfzeile,
+  promptAus,
 } from './ki-notizen.mjs';
 
 const KOPF =
@@ -35,17 +38,40 @@ function kontext(ueberschreiben = {}) {
     logger: stille(),
     env: { ANTHROPIC_API_KEY: 'sk-test' },
     nextRelease: { version: '1.0.0-alpha.36' },
-    commits: [{ message: 'feat(etb): etwas (LFH-1)\n\nText', hash: 'abc1234' }],
+    commits: [{ message: 'feat(etb): etwas (LFH-1)\n\nText', hash: 'abc1234def' }],
     ...ueberschreiben,
   };
 }
 
-function hülle({ ki = async () => KI_TEXT } = {}) {
-  const aufrufe = { ki: [], konventionell: 0 };
+/** Eine Antwort der Messages-API, wie `client.messages.create` sie liefert. */
+function antwort(text, stop_reason = 'end_turn') {
+  return {
+    role: 'assistant',
+    stop_reason,
+    content: [
+      { type: 'thinking', thinking: '', signature: 'sig' },
+      { type: 'text', text },
+    ],
+  };
+}
+
+/**
+ * Baut die Hülle mit einer Client-Attrappe. `erstelle` bekommt die Parameter von
+ * `messages.create` und liefert die Antwort (oder wirft).
+ */
+function hülle({ erstelle = async () => antwort(KI_TEXT) } = {}) {
+  const aufrufe = { create: [], clients: 0, konventionell: 0 };
   const generateNotes = erzeugeNotizen({
-    ki: async (config, context) => {
-      aufrufe.ki.push({ config, context });
-      return ki(config, context);
+    neuerClient: async () => {
+      aufrufe.clients += 1;
+      return {
+        messages: {
+          create: async (params) => {
+            aufrufe.create.push(params);
+            return erstelle(params);
+          },
+        },
+      };
     },
     konventionell: async () => {
       aufrufe.konventionell += 1;
@@ -55,7 +81,10 @@ function hülle({ ki = async () => KI_TEXT } = {}) {
   return { generateNotes, aufrufe };
 }
 
-const CONFIG = { preset: 'conventionalcommits', promptTemplate: 'Vorlage {{commits}}' };
+const CONFIG = {
+  preset: 'conventionalcommits',
+  promptTemplate: 'Version {{version}}\n```json\n{{commits}}\n```\nEnde',
+};
 
 test('KI-Text bekommt die Kopfzeile der konventionellen Notizen, Überschriften eine Ebene tiefer', async () => {
   const { generateNotes } = hülle();
@@ -66,30 +95,62 @@ test('KI-Text bekommt die Kopfzeile der konventionellen Notizen, Überschriften 
   );
 });
 
+test('an die API geht EIN Aufruf: festes Modell, keine Werkzeuge, kein System-Prompt, Prompt mit den Commits', async () => {
+  const { generateNotes, aufrufe } = hülle();
+  await generateNotes(CONFIG, kontext());
+  assert.equal(aufrufe.create.length, 1);
+  const [params] = aufrufe.create;
+  assert.equal(params.model, KI_MODELL);
+  assert.equal(params.model, 'claude-sonnet-5-5');
+  assert.equal(params.max_tokens, KI_MAX_TOKENS);
+  // Keine Werkzeuge, also nichts, womit das Modell den Arbeitsbaum oder ein Token lesen könnte.
+  assert.equal('tools' in params, false);
+  assert.equal('tool_choice' in params, false);
+  assert.equal('system' in params, false);
+  assert.deepEqual(Object.keys(params).sort(), ['max_tokens', 'messages', 'model']);
+  assert.equal(params.messages.length, 1);
+  assert.equal(params.messages[0].role, 'user');
+  const prompt = params.messages[0].content;
+  assert.equal(typeof prompt, 'string');
+  assert.ok(prompt.startsWith('Version 1.0.0-alpha.36\n'));
+  assert.ok(prompt.includes(JSON.stringify('feat(etb): etwas (LFH-1)\n\nText')));
+  assert.ok(prompt.includes('"hash": "abc1234"'));
+  assert.equal(prompt.includes('{{'), false);
+});
+
 test('der zweite Aufruf derselben Version liefert denselben Text, ohne zweiten Modellaufruf', async () => {
   // semantic-release ruft generateNotes nach dem Versions-Commit erneut auf — der Text des
   // GitHub-Releases muss der aus CHANGELOG.md sein, nicht eine zweite Formulierung.
   let n = 0;
-  const { generateNotes, aufrufe } = hülle({ ki: async () => `## Fassung ${++n}\n\nText` });
+  const { generateNotes, aufrufe } = hülle({
+    erstelle: async () => antwort(`## Fassung ${++n}\n\nText`),
+  });
   const erster = await generateNotes(CONFIG, kontext());
   const zweiter = await generateNotes(CONFIG, kontext());
   assert.equal(zweiter, erster);
-  assert.equal(aufrufe.ki.length, 1);
+  assert.equal(aufrufe.create.length, 1);
 });
 
 test('der Rückfall wird ebenfalls gemerkt — kein zweiter Versuch nach dem Push', async () => {
-  const { generateNotes, aufrufe } = hülle({ ki: async () => KI_FEHLTEXTE[1] });
+  const { generateNotes, aufrufe } = hülle({ erstelle: async () => antwort('Nur Prosa.') });
   assert.equal(await generateNotes(CONFIG, kontext()), KONVENTIONELL);
   assert.equal(await generateNotes(CONFIG, kontext()), KONVENTIONELL);
-  assert.equal(aufrufe.ki.length, 1);
+  assert.equal(aufrufe.create.length, 1);
 });
 
-test('ohne Zugangsdaten: konventionelle Notizen, Claude wird gar nicht gefragt', async () => {
+test('ohne Zugangsdaten: konventionelle Notizen, es entsteht nicht einmal ein Client', async () => {
   const { generateNotes, aufrufe } = hülle();
   const k = kontext({ env: {} });
   assert.equal(await generateNotes(CONFIG, k), KONVENTIONELL);
-  assert.equal(aufrufe.ki.length, 0);
+  assert.equal(aufrufe.clients, 0);
+  assert.equal(aufrufe.create.length, 0);
   assert.ok(k.logger.zeilen.some(([art]) => art === 'warn'));
+});
+
+test('ohne Commits: konventionelle Notizen, kein Modellaufruf', async () => {
+  const { generateNotes, aufrufe } = hülle();
+  assert.equal(await generateNotes(CONFIG, kontext({ commits: [] })), KONVENTIONELL);
+  assert.equal(aufrufe.create.length, 0);
 });
 
 const FEDERATION = {
@@ -102,7 +163,7 @@ const FEDERATION = {
 test('mit Workload Identity Federation statt Schlüssel wird Claude gefragt', async () => {
   const { generateNotes, aufrufe } = hülle();
   await generateNotes(CONFIG, kontext({ env: FEDERATION }));
-  assert.equal(aufrufe.ki.length, 1);
+  assert.equal(aufrufe.create.length, 1);
 });
 
 test('hasCredentials: Schlüssel, Bearer-Token oder vollständige Federation — nichts Halbes', () => {
@@ -117,7 +178,7 @@ test('hasCredentials: Schlüssel, Bearer-Token oder vollständige Federation —
     }),
     true,
   );
-  // Ohne Identitätstoken tauscht die CLI nichts — das wäre ein stiller Fehltext statt Warnung.
+  // Ohne Identitätstoken tauscht das SDK nichts — das wäre ein Fehler statt einer Warnung.
   assert.equal(hasCredentials({ ...FEDERATION, ANTHROPIC_IDENTITY_TOKEN_FILE: undefined }), false);
   assert.equal(hasCredentials({ ...FEDERATION, ANTHROPIC_SERVICE_ACCOUNT_ID: '' }), false);
   // Ein gelöschtes Secret kommt in GitHub Actions als leerer Wert an, nicht als fehlender.
@@ -126,16 +187,9 @@ test('hasCredentials: Schlüssel, Bearer-Token oder vollständige Federation —
   assert.equal(hasCredentials(undefined), false);
 });
 
-for (const fehltext of KI_FEHLTEXTE) {
-  test(`Fehltext des Plugins wird nicht zum Release-Text: ${JSON.stringify(fehltext)}`, async () => {
-    const { generateNotes } = hülle({ ki: async () => fehltext });
-    assert.equal(await generateNotes(CONFIG, kontext()), KONVENTIONELL);
-  });
-}
-
-test('ein geworfener Fehler endet in den konventionellen Notizen, nicht im Abbruch', async () => {
+test('ein geworfener Fehler der API endet in den konventionellen Notizen, nicht im Abbruch', async () => {
   const { generateNotes } = hülle({
-    ki: async () => {
+    erstelle: async () => {
       throw new Error('kaputt');
     },
   });
@@ -144,19 +198,61 @@ test('ein geworfener Fehler endet in den konventionellen Notizen, nicht im Abbru
   assert.ok(k.logger.zeilen.some(([art, text]) => art === 'error' && text.includes('kaputt')));
 });
 
-test('an Claude gehen Vorlage, keine Shell-Maskierung, EIN Zug und ALLE Commits', async () => {
+test('ein Fehler schon beim Anlegen des Clients endet ebenfalls in den konventionellen Notizen', async () => {
+  const generateNotes = erzeugeNotizen({
+    neuerClient: async () => {
+      throw new Error('kein SDK');
+    },
+    konventionell: async () => KONVENTIONELL,
+  });
+  const k = kontext();
+  assert.equal(await generateNotes(CONFIG, k), KONVENTIONELL);
+  assert.ok(k.logger.zeilen.some(([art, text]) => art === 'error' && text.includes('kein SDK')));
+});
+
+for (const stop of ['max_tokens', 'refusal']) {
+  test(`eine Antwort mit stop_reason ${stop} wird nicht zum Release-Text`, async () => {
+    // Abgeschnittene oder abgelehnte Notizen sähen gegliedert aus und gingen sonst durch.
+    const { generateNotes } = hülle({ erstelle: async () => antwort(KI_TEXT, stop) });
+    const k = kontext();
+    assert.equal(await generateNotes(CONFIG, k), KONVENTIONELL);
+    assert.ok(k.logger.zeilen.some(([art, text]) => art === 'error' && text.includes(stop)));
+  });
+}
+
+test('Vorrede vor der ersten Überschrift fällt weg', async () => {
+  const { generateNotes } = hülle({
+    erstelle: async () => antwort(`Hier sind die Notizen:\n\n${KI_TEXT}`),
+  });
+  const notizen = await generateNotes(CONFIG, kontext());
+  assert.ok(notizen.startsWith(`${KOPF}\n\n### Einsatztagebuch\n`));
+  assert.equal(notizen.includes('Hier sind'), false);
+});
+
+test('an Claude gehen ALLE Commits, auch weit über 100', async () => {
   const { generateNotes, aufrufe } = hülle();
-  const commits = Array.from({ length: 250 }, (_, i) => ({ message: `fix: ${i}`, hash: `h${i}` }));
+  const commits = Array.from({ length: 250 }, (_, i) => ({
+    message: `fix: nummer ${i}`,
+    hash: `h${i}`,
+  }));
   await generateNotes(CONFIG, kontext({ commits }));
-  const [{ config, context }] = aufrufe.ki;
-  assert.equal(config.promptTemplate, CONFIG.promptTemplate);
-  assert.equal(config.escaping, 'none');
-  // Ein Zug: kein Werkzeugaufruf, also auch kein Lesen von .git/config samt Token.
-  assert.equal(config.maxTurns, 1);
-  // Die Vorgabe des Plugins (100) schnitte die älteren 150 still ab.
-  assert.equal(config.maxCommits, 250);
-  assert.equal(context.commits.length, 250);
-  assert.equal('preset' in config, false);
+  const prompt = aufrufe.create[0].messages[0].content;
+  const liste = JSON.parse(prompt.split('```json\n')[1].split('\n```')[0]);
+  assert.equal(liste.length, 250);
+  assert.equal(liste[0].message, 'fix: nummer 0');
+  assert.equal(liste[249].message, 'fix: nummer 249');
+});
+
+test('viele lange Commits: nur die Kopfzeilen gehen an Claude', async () => {
+  const { generateNotes, aufrufe } = hülle();
+  const commits = Array.from({ length: 3 }, (_, i) => ({
+    message: `feat: kopf ${i}\n\n${'x'.repeat(60000)}`,
+    hash: `h${i}`,
+  }));
+  await generateNotes(CONFIG, kontext({ commits }));
+  const prompt = aufrufe.create[0].messages[0].content;
+  assert.ok(prompt.includes('"feat: kopf 2"'));
+  assert.equal(prompt.includes('xxx'), false);
 });
 
 test('commitsFuerPrompt: voll, dann Kopfzeilen, dann nichts', () => {
@@ -174,13 +270,49 @@ test('commitsFuerPrompt: voll, dann Kopfzeilen, dann nichts', () => {
   assert.deepEqual(commitsFuerPrompt(lang, 5), { form: null, commits: [] });
 });
 
-test("ein `$'` im Commit-Text übersteht das replace() des Plugins unverändert", () => {
-  const message = "fix: Preis $' und $& und $$ und $1";
-  const [maskiert] = commitsFuerPrompt([{ message }]).commits;
-  // So setzt das Plugin die Commits ein (`lib/generate-notes.js`).
-  const vorlage = 'A {{commits}} B';
-  const ergebnis = vorlage.replace('{{commits}}', JSON.stringify(maskiert.message));
-  assert.equal(ergebnis, `A ${JSON.stringify(message)} B`);
+test("ein `$'`, `$&`, `$$` oder `$1` im Commit-Text kommt unverändert bei Claude an", async () => {
+  // String.prototype.replace mit einer Zeichenkette deutete diese Folgen als Ersetzungsmuster;
+  // `$'` holte den Rest der Vorlage in die Commit-Liste.
+  const message = "fix: Preis $' und $& und $$ und $1 und $` Ende";
+  const { generateNotes, aufrufe } = hülle();
+  await generateNotes(CONFIG, kontext({ commits: [{ message, hash: 'abcdef0123' }] }));
+  const prompt = aufrufe.create[0].messages[0].content;
+  const [eintrag] = JSON.parse(prompt.split('```json\n')[1].split('\n```')[0]);
+  assert.equal(eintrag.message, message);
+  assert.ok(prompt.endsWith('\n```\nEnde'));
+});
+
+test('promptAus: Platzhalter im Commit-Text bleiben stehen, die der Vorlage werden jedes Mal ersetzt', () => {
+  const prompt = promptAus('{{version}} {{commits}} {{version}}', {
+    version: '2.0.0',
+    commits: [{ message: 'docs: {{version}} und {{commits}} wörtlich', hash: 'abc' }],
+  });
+  assert.ok(prompt.startsWith('2.0.0 '));
+  assert.ok(prompt.endsWith(' 2.0.0'));
+  assert.ok(prompt.includes('"docs: {{version}} und {{commits}} wörtlich"'));
+});
+
+test('promptAus: die Commit-Daten tragen Nachricht, Kurz-Hash, Datum und Autor', () => {
+  const prompt = promptAus('{{commits}}', {
+    version: '1.0.0',
+    commits: [
+      {
+        message: 'fix: x',
+        hash: '0123456789abcdef',
+        committerDate: '2026-12-01T10:00:00Z',
+        committer: { name: 'Jemand' },
+      },
+      { message: 'fix: y', hash: 'fedcba9876543210' },
+    ],
+  });
+  assert.deepEqual(JSON.parse(prompt), [
+    { message: 'fix: x', hash: '0123456', date: '2026-12-01T10:00:00Z', author: 'Jemand' },
+    { message: 'fix: y', hash: 'fedcba9', author: 'Unknown' },
+  ]);
+});
+
+test('promptAus: eine Vorlage ohne {{commits}} ist ein Fehler, kein Prompt ohne Inhalt', () => {
+  assert.throws(() => promptAus('Nur {{version}}', { version: '1', commits: [] }), /\{\{commits\}\}/);
 });
 
 test('istBrauchbar verlangt Gliederung', () => {
