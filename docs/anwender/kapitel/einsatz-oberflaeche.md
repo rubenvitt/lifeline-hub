@@ -423,7 +423,8 @@ Einsatztagebuch und Abschnitte auf der Lagekarte sind violett.
 
 Zwei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
 
-- **„Aufgenommen in …“** mit dem Namen des Einsatzes geht an die Person, die die
+- **„Aufgenommen in …“** mit dem Namen des Einsatzes (unter „Benachrichtigungen“ die Art
+  „Aufnahme in einen Einsatz“) geht an die Person, die die
   Einsatzleitung in einen Einsatz aufnimmt oder die schon beim Anlegen gewählt wird. Ein Wechsel der Rolle oder der Funktion bei einem
   bestehenden Mitglied ist keine Aufnahme und bleibt still; wer entfernt und wieder aufgenommen
   wird, erhält den Hinweis erneut.
@@ -640,15 +641,20 @@ Betriebssystems, ein Alarm schon. Wer ohne Netz umschaltet, hat bei geschlossene
 nächsten Anmeldung noch den alten Stand.
 
 Die **Alarmzone** trägt nur Alarme (dazu, außerhalb eines Einsatzes, „Neuer Einsatz“ und
-„Aufnahme in einen Einsatz“ mit dem Wort „HINWEIS“ und blauer Kante). Sie steht direkt unter
+„Aufgenommen in …“ mit dem Wort „HINWEIS“ und blauer Kante). Sie steht direkt unter
 der Kopfzeile, unter einem Übungsband, und schiebt die Seite um ihre Zeile nach unten, statt
 etwas zu verdecken; beim Rollen bleibt sie unter der Kopfzeile stehen. Menüs, Dialoge und die
 Navigation liegen über ihr. Ohne Alarm steht sie nicht. Ein Alarm bleibt, bis er geöffnet, als
 gelesen markiert oder ausgeblendet wird. Ab zwei Alarmen steht der jüngste mit „+ n weitere“;
 aufgeklappt nennt die Zone ihre Zahl („3 Alarme“) und je Art die Zahl, etwa „2 × Auftrag
-überfällig · 1 × Bestätigung ausstehend“, darunter jeden Alarm mit eigenem „Öffnen“, „Gelesen“
+überfällig · 1 × Sofortmeldung unbestätigt“, darunter jeden Alarm mit eigenem „Öffnen“, „Gelesen“
 und ✕. Die Unwetterwarnung hat kein „Gelesen“; eine neuere ersetzt die ältere. Das Eingangsband
 steht nie in der Zone und liegt nie über ihr.
+
+Die Zählung und die Seite „Benachrichtigungen“ nennen die Art mit ihrem kurzen Namen, der einzelne
+Eintrag seinen eigenen Titel mit dem Gegenstand; beides kann voneinander abweichen. So steht die
+Art „Sofortmeldung unbestätigt“ als „Bestätigung ausstehend“ mit dem Absender da, die Art
+„Aufnahme in einen Einsatz“ als „Aufgenommen in …“ mit dem Namen des Einsatzes.
 
 Ist der Tab verdeckt und darf der Browser Benachrichtigungen zeigen (Tooltip „Benachrichtigung
 erlaubt“ in der Kopfzeile), erscheint zusätzlich eine Meldung des Betriebssystems. Sie schließt,
@@ -658,7 +664,7 @@ Geht eine Benachrichtigung unterwegs verloren, etwa während einer Störung der 
 eines Neustarts des Servers, holt die App sie nach, sobald die Verbindung wieder steht. Ebenso
 beim Öffnen eines Einsatzes: Was in den letzten zwölf Stunden kam und noch nicht quittiert ist,
 erscheint mit der Uhrzeit, zu der es kam, außer es wurde in diesem Tab ausgeblendet. Für alle nachgeholten zusammen klingt höchstens einmal
-der kurze Ton. „Neuer Einsatz“ und „Aufnahme in einen Einsatz“ erscheinen auch außerhalb eines
+der kurze Ton. „Neuer Einsatz“ und „Aufgenommen in …“ erscheinen auch außerhalb eines
 Einsatzes, in der Einsatzliste, im Profil und in der Verwaltung; „Öffnen“ führt in den Einsatz.
 
 Ist „Auch bei geschlossener App“ eingeschaltet, kommt eine Benachrichtigung auch ohne offenen
