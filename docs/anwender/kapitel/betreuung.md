@@ -93,7 +93,9 @@ stehen auch unter [Betroffene und Sichtung](betroffene.md).
 4. „Abmelden“ am Haushalt meldet alle Personen ab, die noch hier sind, „Abmelden“ an einer
    Person nur sie. Die Rückfrage nimmt ein „Ziel“ auf (etwa „zu Verwandten“); bestätigen.
 
-Abgemeldete Personen tragen den Verbleib „entlassen“ und stehen nicht mehr in der Liste.
+Abgemeldete Personen tragen den Verbleib „entlassen“ und stehen nicht mehr in der Liste. Ihr
+Status im Modul „Betroffene“ ändert sich dabei nicht; den Status „abgemeldet“ setzt nur das Modul
+„Betroffene“ selbst ([Betroffene und Sichtung](betroffene.md)).
 
 ### Haushalt einer Person ändern
 

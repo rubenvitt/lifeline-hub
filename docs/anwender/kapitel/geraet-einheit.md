@@ -2,7 +2,7 @@
 titel: Einheit am Gerät
 gruppen: [geraete]
 reihenfolge: 755
-quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/einsatz/modulRegistry.ts]
 ---
 
 ## Überblick
@@ -95,7 +95,7 @@ am Handy nicht, ebenso Aufträge erteilen oder abnehmen und Einheiten ändern. D
 entfernen kann nur die Führung.
 
 Ein Ziel unten erscheint nur, wenn das Modul dahinter im Einsatz freigegeben ist; „Kontakte“
-braucht das Modul Personen.
+braucht das Modul „Betroffene“.
 
 ### Kontakte und Personalien
 

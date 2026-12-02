@@ -2,7 +2,7 @@
 titel: Betreuungsstelle am Gerät
 gruppen: [geraete]
 reihenfolge: 730
-quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx]
+quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx, src/betreuung/registrierung.rs]
 ---
 
 ## Überblick
@@ -51,7 +51,8 @@ Bestätigung steht dort einige Sekunden oben.
 3. „Registrieren“ wählen. Der Haushalt steht danach in der Liste, das Band „Kostformen“ zählt
    ihn mit.
 4. Zum Abmelden den Haushalt aufklappen und „Abmelden“ am Haushalt oder an einer Person wählen,
-   ein „Ziel“ angeben und bestätigen.
+   ein „Ziel“ angeben und bestätigen. Die Person trägt danach den Verbleib „entlassen“; ihr
+   Status im Modul „Betroffene“ bleibt, wie er war.
 5. Bezugsperson und Haushalt einer Person ändern sich über das Menü „⋮“ an der Person: „Zur
    Bezugsperson machen“ oder „Haushalt ändern …“. Das geht nur mit Verbindung.
 
