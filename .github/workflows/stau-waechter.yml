@@ -100,6 +100,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAU_SCHREIBEN: ${{ steps.app-token.outputs.token != '' && '1' || '0' }}
+          # Für den Ruleset-Befund (`ruleset-pruefen.sh`, LLH-2210b): Quelle der Pflichtnummern.
+          PRUEF_APP_ID: ${{ vars.PRUEF_APP_ID }}
           NUR_ZEIGEN: ${{ inputs.nur_zeigen && '--nur-zeigen' || '' }}
           # Der Checkout hinterlegt den GITHUB_TOKEN als Header (auch für Arbeitsbäume). Er
           # schlüge die Push-URL, und der Push liefe als github-actions[bot] ins 403 (gemessen

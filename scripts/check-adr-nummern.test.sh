@@ -116,6 +116,32 @@ r="$(repo_neu vorlage)"
 datei "$r" feature "$ORDNER/NOTIZ.md"
 pruefe "8 andere Dateien zählen nicht" 0 "$(lauf "$r")"
 
+# 10 — Der Kopf ist nur Daten (LLH-2210b, ADR-0131): `pflichtnummern.yml` checkt den Ziel-Branch
+# aus und holt den Kopf des PRs nur als Objekte. Ein eigenes `scripts/check-adr-nummern.sh` im
+# Kopf, das eine Marke schreibt, läuft nie; geprüft wird über die Revision.
+r="$(repo_neu nur_objekte)"
+git -C "$r" checkout -q feature
+mkdir -p "$r/scripts"
+printf '#!/bin/sh\ntouch "%s/marke-kopf"\nexit 0\n' "$r" > "$r/scripts/check-adr-nummern.sh"
+chmod +x "$r/scripts/check-adr-nummern.sh"
+echo "# x" > "$r/$ORDNER/ADR-0004-x.md"
+git -C "$r" add -A && git -C "$r" commit -q -m boese
+git -C "$r" update-ref refs/pr/kopf feature
+git -C "$r" checkout -q alpha
+git -C "$r" branch -q -D feature
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" alpha refs/pr/kopf ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "10 Kopf nur als Objekte wird geprüft (Kollision)" 1 "$code"
+pruefe "10 nichts aus dem Kopf ausgeführt" "nein" "$([ -e "$r/marke-kopf" ] && echo ja || echo nein)"
+pruefe "10 Arbeitsbaum bleibt auf alpha" "alpha" "$(git -C "$r" rev-parse --abbrev-ref HEAD)"
+
+# 11 — Steuerzeichen im Namen (LLH-2210b): ein Pfad mit Zeilenumbruch käme gequotet zurück
+# (`…\n.md"`), passte nicht mehr auf das Muster und fiele still aus der Prüfung.
+r="$(repo_neu steuerzeichen)"
+datei "$r" feature "$ORDNER/ADR-0004-x"$'\n'".md"
+pruefe "11 Kollision mit Zeilenumbruch im Namen schlägt fehl" 1 "$(lauf "$r")"
+enthaelt "11 nennt die fremde Datei" "ADR-0004-d.md"
+
 # 9 — Unbekannte Basis ist ein Umgebungsfehler, kein Verstoß.
 r="$(repo_neu basisfehlt)"
 code=0

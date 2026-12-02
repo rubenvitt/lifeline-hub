@@ -1,6 +1,6 @@
 # 7. Verteilungssicht
 
-Stand: 02.12.2026 (Herkunftsnachweis der Server-Dateien und Abbilder, Abbilder per Digest im Deployment, unveränderliche Releases, ADR-0133; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
+Stand: 02.12.2026 (Pflichtnummern von der Prüf-App, ADR-0131; Herkunftsnachweis der Server-Dateien und Abbilder, Abbilder per Digest im Deployment, unveränderliche Releases, ADR-0133; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
 
 Lifeline Hub läuft als **ein Serverprozess** (`lifeline-hub`) mit eingebettetem Frontend und
 SQLite. Die Endgeräte greifen über Browser, installierte PWA, Desktop-App, iOS-App oder Android-App darauf zu. Einen
@@ -197,8 +197,12 @@ flowchart LR
 
 Jeder Workflow hört entweder auf einen PR oder auf einen Push, damit ein PR keine Jobs der
 Kanal-Branches als übersprungene Einträge trägt. Im PR prüft `pr.yml` jeden Push mit den
-Schnellprüfungen. Pflicht sind daneben nur `Migrationsnummern` und `ADR-Nummern`
-(`migrationen.yml`); die Liste steht in `scripts/ruleset-pruefen.sh`, und
+Schnellprüfungen. Pflicht sind daneben nur `Migrationsnummern` und `ADR-Nummern`, Check-Runs
+der Prüf-App aus `pflichtnummern.yml` (`pull_request_target` mit Code vom Ziel-Branch, Schlüssel
+im Environment `pruefung`; bis zur Umstellung noch Status aus `migrationen.yml`,
+[ADR-0131](entscheidungen/ADR-0131-die-pflichtnummern-setzt-nur-die-pruef-app-aus-einem-lauf-mit-code-vom-ziel-branch.md),
+[`docs/betrieb/pruef-app.md`](../betrieb/pruef-app.md)); die Liste steht in
+`scripts/ruleset-pruefen.sh`, und
 `ruleset.yml` prüft das Ruleset von `alpha` dagegen. Rust-, Frontend- und e2e-Suite
 (`suiten.yml`) fährt ein PR nur mit dem Label `voll`, ohne Pflicht. Auf `alpha`, `beta` und
 `main` läuft `ci.yml` bei jedem Push voll; gestartete Testjobs laufen zu Ende, je Job wartet
