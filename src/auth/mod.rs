@@ -1,5 +1,6 @@
 pub mod ablauf_speicher;
 pub mod admin_audit;
+pub mod admin_rolle;
 pub mod audit;
 pub mod benutzername;
 pub mod bestaetigung;

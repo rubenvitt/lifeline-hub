@@ -1191,6 +1191,24 @@ pub enum Command {
         /// Benutzername des Admins.
         benutzername: String,
     },
+    /// Ein aktives Konto zum System-Admin seiner Organisation machen (LLH-2358, ADR-0140).
+    ///
+    /// Auch an einer Instanz mit mehreren Organisationen, wo die Benutzerverwaltung die Rolle nicht
+    /// vergibt. Lieferungen vom Hub ändern die Rolle danach nicht mehr, bis ein Admin der
+    /// Organisation sie in der Benutzerverwaltung ändert; die Admin-Spur hält es fest.
+    AdminRolleVergeben {
+        /// Benutzername des Kontos.
+        benutzername: String,
+    },
+    /// Einem Konto die System-Rolle Admin nehmen, die `admin-rolle-vergeben` gesetzt hat
+    /// (LLH-2358, ADR-0140).
+    ///
+    /// Danach entscheidet wieder der Hub über die Rolle. Der letzte aktive Admin einer
+    /// Organisation bleibt; die Admin-Spur hält es fest.
+    AdminRolleEntziehen {
+        /// Benutzername des Kontos.
+        benutzername: String,
+    },
     /// Archiv eines Einsatzes (LLH-1494).
     Archiv {
         #[command(subcommand)]

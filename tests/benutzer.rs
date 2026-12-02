@@ -1421,3 +1421,55 @@ async fn patch_aktiv_false_an_letzter_einsatzleitung_ist_409() {
     assert_eq!(j["grund"], "letzte_einsatzleitung");
     assert!(ist_aktiv(&app, &admin, erika).await);
 }
+
+/// LLH-2358 (ADR-0140): Ändert die Benutzerverwaltung die System-Rolle, fällt die Markierung „am
+/// Server vergeben“, und der Hub entscheidet wieder über die Rolle. Andere Änderungen lassen sie.
+#[tokio::test]
+async fn rollenaenderung_in_der_verwaltung_hebt_die_vergabe_am_server_auf() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    let (status, angelegt) = anfrage(
+        &app,
+        "POST",
+        "/api/users",
+        &admin_cookie,
+        Some(r#"{"benutzername":"olga","anzeigename":"Olga","passwort":"olgapw123"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{angelegt}");
+    let id = angelegt["id"].as_i64().unwrap();
+    lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&pool, "olga")
+        .await
+        .unwrap();
+    let markiert = || async {
+        sqlx::query_scalar::<_, i64>("SELECT system_rolle_am_server FROM benutzer WHERE id = ?")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(markiert().await, 1);
+
+    let (status, v) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Olga O.","system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(markiert().await, 1, "Rolle unverändert: Markierung bleibt");
+
+    let (status, v) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin_cookie,
+        Some(r#"{"system_rolle":"keiner"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["system_rolle"], "keiner", "{v}");
+    assert_eq!(markiert().await, 0);
+}

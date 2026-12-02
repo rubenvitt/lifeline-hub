@@ -519,8 +519,14 @@ Den letzten aktiven Admin einer Organisation nimmt ihr eine Lieferung vom Hub ni
 herabgestuft, deaktiviert oder gelöscht, oder kommt eine zweite Organisation dazu, bleibt er am ELW
 aktiver Admin, und die Kopplung zeigt „Konto „…“ bleibt hier Admin: es ist der letzte aktive
 Admin dieser Organisation.“ Bei einem am Hub gelöschten Konto heißt es „ist am Hub gelöscht und
-bleibt hier Admin“; das Konto gehört dann dem ELW. Soll die Person nicht Admin bleiben, stuft ein
-anderer Admin der Organisation sie in der Benutzerverwaltung herab.
+bleibt hier Admin“; das Konto gehört dann dem ELW und lässt sich in der Benutzerverwaltung
+herabstufen, sobald die Organisation einen anderen Admin hat. Ein Konto, das weiter vom Hub kommt,
+ist am ELW nur lesbar; ihm nimmt der Betreiber die Rolle am Server
+(`docs/betrieb/packaging.md`, „Admin-Rolle am Server vergeben“).
+
+Braucht eine Organisation an einem ELW mit mehreren Organisationen einen Admin, vergibt ihn der
+Betreiber ebenfalls am Server, auch an ein Konto vom Hub. Name, Passwort, Sperre und Löschung
+kommen danach weiter vom Hub, die Admin-Rolle ändert eine Lieferung nicht mehr.
 
 ### iOS-Push über den Hub
 
