@@ -37,6 +37,7 @@
   | 409 | `relay_unsupported` | Einsatz ist Spiegel (bis LLH-2392) |
   | 422 | `tracking_not_allowed` | `track`/`track_person` gegen Org-Schalter |
   | 403 | `tracking_not_requested` | Position ohne `track` |
+  | 422 | `person_tracking_needs_tracking` | `track_person` ohne `track` |
   | 401 | (keiner) | Schlüssel unbekannt, gesperrt oder entfernt |
 
 - Gates vor dem Push: `./scripts/check-all.sh --geaendert --ohne-e2e`. Lange Läufe nach Projektregel auf Rubens Mac, sonst r-server, sonst Cloud.
