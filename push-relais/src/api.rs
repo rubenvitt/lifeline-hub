@@ -333,34 +333,35 @@ async fn server_registrieren(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(anfrage): Json<RegistrierungAnfrage>,
-) -> Result<Json<RegistrierungAntwort>, Response> {
+) -> Response {
     if !felder_gueltig(&anfrage) {
-        return Err(StatusCode::BAD_REQUEST.into_response());
+        return StatusCode::BAD_REQUEST.into_response();
     }
     let ip = client_ip(
         &state.client_ip,
         &headers,
         peer.map(|Extension(ConnectInfo(a))| a),
     );
-    state
-        .registrierung_zaehlen(ip)
-        .map_err(IntoResponse::into_response)?;
+    if let Err(abgewiesen) = state.registrierung_zaehlen(ip) {
+        return abgewiesen.into_response();
+    }
     // Verfall beim Zugriff (ADR-0130): best effort, die Registrierung hängt nicht daran.
     match speicher::verfallene_loeschen(&state.pool, &state.verfall).await {
         Ok(0) => {}
         Ok(verfallen) => tracing::info!(verfallen, "verfallene Zugänge gelöscht"),
         Err(e) => tracing::warn!(fehler = %e, "Löschen verfallener Zugänge fehlgeschlagen"),
     }
-    let zugang = speicher::registrieren(&state.pool, anfrage.kontakt.as_deref(), &anfrage.version)
-        .await
-        .map_err(|e| {
+    match speicher::registrieren(&state.pool, anfrage.kontakt.as_deref(), &anfrage.version).await {
+        Ok(zugang) => Json(RegistrierungAntwort {
+            server_id: zugang.server_id,
+            geheimnis: zugang.geheimnis,
+        })
+        .into_response(),
+        Err(e) => {
             tracing::error!(fehler = %e, "Registrierung fehlgeschlagen");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        })?;
-    Ok(Json(RegistrierungAntwort {
-        server_id: zugang.server_id,
-        geheimnis: zugang.geheimnis,
-    }))
+        }
+    }
 }
 
 async fn status() -> Json<serde_json::Value> {
