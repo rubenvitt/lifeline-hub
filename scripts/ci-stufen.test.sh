@@ -275,6 +275,11 @@ for ziel in linux-x86_64 linux-arm64; do
 done
 pruefe "artefakte.yml: Runner im Rust-Cache-Schlüssel" \
   enthaelt "$(job "$ART" bauen)" 'key: artefakt-${{ matrix.target }}-${{ matrix.runs-on }}'
+# nasm auf dem macOS-Runner in fester Version mit Prüfsumme (LLH-2212): Homebrew läge die jeweils
+# neueste Formel hin. Die Version steht nur im Skript.
+pruefe "artefakte.yml installiert nasm (macOS) nur über das Skript" \
+  enthaelt "$(job "$ART" bauen)" "run: ./scripts/nasm-installieren.sh"
+pruefe "artefakte.yml: kein brew install" fehlt "$(code_ohne_kommentar "$ART")" "brew install"
 # Helfer-App mit jedem Release (ADR-0101): per Handstart, damit die Build-Nummer der
 # Helfer-Workflows weiterzählt; nach der Freigabe, ohne sie aufzuhalten.
 h="$(job "$ART" helfer)"
