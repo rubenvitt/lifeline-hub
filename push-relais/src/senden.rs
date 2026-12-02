@@ -62,7 +62,22 @@ pub async fn senden(
         return fehler(StatusCode::UNAUTHORIZED, "unbekannt");
     };
     match speicher::pruefen(&state.pool, server_id, geheimnis).await {
-        Ok(Pruefung::Gueltig) => {}
+        // Ein verfallener Zugang (ADR-0130) ist unbekannt; der Server meldet sich neu an.
+        Ok(Pruefung::Gueltig) => {
+            match speicher::verfallenen_zugang_loeschen(&state.pool, server_id, &state.verfall)
+                .await
+            {
+                Ok(false) => {}
+                Ok(true) => {
+                    tracing::info!(server_id, "verfallener Zugang gelöscht");
+                    return fehler(StatusCode::UNAUTHORIZED, "unbekannt");
+                }
+                Err(e) => {
+                    tracing::error!(fehler = %e, "Prüfung des Verfalls fehlgeschlagen");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+            }
+        }
         Ok(Pruefung::Unbekannt) => return fehler(StatusCode::UNAUTHORIZED, "unbekannt"),
         Ok(Pruefung::Gesperrt) => return fehler(StatusCode::FORBIDDEN, "gesperrt"),
         Err(e) => {

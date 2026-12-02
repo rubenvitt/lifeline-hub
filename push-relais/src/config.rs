@@ -51,6 +51,20 @@ pub struct RelaisConfig {
         default_value_t = crate::api::SENDUNGEN_GESAMT
     )]
     pub limit_minute_gesamt: u32,
+    /// Ein Zugang ohne jede Sendung verfällt so viele Tage nach der Anlage (ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_VERFALL_OHNE_SENDUNG_TAGE",
+        default_value_t = 7
+    )]
+    pub verfall_ohne_sendung_tage: u32,
+    /// Ein Zugang verfällt so viele Tage nach seiner letzten Sendung (ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_VERFALL_NACH_LETZTER_SENDUNG_TAGE",
+        default_value_t = 365
+    )]
+    pub verfall_nach_letzter_sendung_tage: u32,
     /// Registrierungen je IP und Stunde.
     #[arg(long, env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE", default_value_t = 10)]
     pub registrierungen_stunde: u32,
@@ -106,6 +120,15 @@ pub struct RelaisConfig {
 }
 
 impl RelaisConfig {
+    /// Verfallsfristen aus den Tagen der Umgebung.
+    pub fn verfall_fristen(&self) -> crate::speicher::Fristen {
+        let tage = |n: u32| std::time::Duration::from_secs(u64::from(n) * 86_400);
+        crate::speicher::Fristen {
+            ohne_sendung: tage(self.verfall_ohne_sendung_tage),
+            nach_letzter_sendung: tage(self.verfall_nach_letzter_sendung_tage),
+        }
+    }
+
     /// Woher die Client-Adresse für die Registrierungsgrenze kommt. Schalter und Liste zugleich
     /// sind ein Fehler: welche Regel dann gälte, wäre nicht zu sehen.
     pub fn client_ip_source(&self) -> anyhow::Result<ClientIpSource> {
@@ -289,6 +312,7 @@ mod tests {
         let cfg = parse(&[]).unwrap();
         assert_eq!(cfg.registrierungen_stunde_gesamt, 60);
         assert_eq!(cfg.limit_minute_gesamt, 10_000);
+        assert_eq!(cfg.verfall_fristen(), crate::speicher::Fristen::default());
         let cfg = parse(&["--registrierungen-stunde-gesamt", "5"]).unwrap();
         assert_eq!(cfg.registrierungen_stunde_gesamt, 5);
     }

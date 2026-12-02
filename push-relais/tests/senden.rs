@@ -432,6 +432,109 @@ async fn abweisung_der_gesamtgrenze_verbraucht_kein_fenster_des_zugangs() {
     assert_eq!(d.erfasst.lock().unwrap().len(), 4);
 }
 
+/// LLH-2209 (HUEL-05): Ein verfallener Zugang ist beim Senden unbekannt (401), auch wenn noch
+/// keine Registrierung aufgeräumt hat; die Zeile wird dabei gelöscht. Ein gesammelter Zugang ist
+/// nach Ablauf so auch ohne neue Registrierungen wertlos.
+#[tokio::test]
+async fn verfallener_zugang_ist_beim_senden_unbekannt() {
+    let d = doppel(200, "").await;
+    let (app, pool, bearer) = aufbau(&d.basis, 600).await;
+    let id = bearer
+        .strip_prefix("Bearer ")
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap()
+        .to_string();
+    let alt = weiterer_zugang(&pool).await;
+    let alt_id = alt
+        .strip_prefix("Bearer ")
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap()
+        .to_string();
+    // Ohne Sendung seit 8 Tagen; der andere hat vor 366 Tagen zuletzt gesendet.
+    sqlx::query(
+        "UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now','-8 days') \
+         WHERE id = ?",
+    )
+    .bind(&id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now','-800 days'), \
+         zuletzt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now','-366 days') WHERE id = ?",
+    )
+    .bind(&alt_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let body = json!({ "nachrichten": [nachricht("alarm", "production")] });
+    for bearer in [&bearer, &alt] {
+        let a = app
+            .clone()
+            .oneshot(senden_anfrage(Some(bearer), body.clone()))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(json_antwort(a).await, json!({ "fehler": "unbekannt" }));
+    }
+    let zahl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM server")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl, 0, "beide Zeilen gelöscht");
+    assert!(d.erfasst.lock().unwrap().is_empty());
+}
+
+/// LLH-2209: Ein Zugang, der vor 6 Tagen angelegt wurde und nie gesendet hat, sendet weiter; ein
+/// gesperrter alter Zugang bleibt gesperrt (403) und wird nicht gelöscht.
+#[tokio::test]
+async fn junger_zugang_sendet_gesperrter_alter_bleibt_gesperrt() {
+    let d = doppel(200, "").await;
+    let (app, pool, bearer) = aufbau(&d.basis, 600).await;
+    let gesperrt = weiterer_zugang(&pool).await;
+    sqlx::query("UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now','-6 days')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let gesperrt_id = gesperrt
+        .strip_prefix("Bearer ")
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap()
+        .to_string();
+    sqlx::query(
+        "UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now','-400 days') \
+         WHERE id = ?",
+    )
+    .bind(&gesperrt_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    speicher::sperren(&pool, &gesperrt_id).await.unwrap();
+    let body = json!({ "nachrichten": [nachricht("alarm", "production")] });
+    let a = app
+        .clone()
+        .oneshot(senden_anfrage(Some(&bearer), body.clone()))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    let a = app
+        .oneshot(senden_anfrage(Some(&gesperrt), body))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::FORBIDDEN);
+    let zahl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM server")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl, 2);
+}
+
 #[derive(Clone, Default)]
 struct Puffer(Arc<Mutex<Vec<u8>>>);
 impl std::io::Write for Puffer {

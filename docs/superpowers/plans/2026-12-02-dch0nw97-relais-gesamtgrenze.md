@@ -54,9 +54,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/dch0nw97cxrrk6jgte2otfvk
 
 **Interfaces:** Produces `speicher::verfallene_loeschen(pool, fristen) -> Result<u64>` und eine Fälligkeitsprüfung, die `pruefen` (oder der Sendeaufruf) nutzt; fälliger Zugang → 401 wie unbekannt.
 
-- [ ] Tests: Zugang mit `erstellt_at` vor 8 Tagen ohne Sendung (per SQL gesetzt) wird beim nächsten Registrieren gelöscht und beim Senden mit 401 abgewiesen; vor 6 Tagen bleibt; letzte Sendung vor 366 Tagen verfällt; gesperrter alter Zugang bleibt.
-- [ ] Letzte Sendung = vorhandene Spalte `zuletzt_at` (NULL = nie gesendet). Prüfen, wo sie fortgeschrieben wird; wird sie bei einem Aufruf gesetzt, der keine Sendung ist, im Bericht nennen.
-- [ ] Umsetzen; Commit `fix(push-relais): ungenutzte Zugänge verfallen (LLH-2209)`.
+- [x] Tests: Zugang mit `erstellt_at` vor 8 Tagen ohne Sendung (per SQL gesetzt) wird beim nächsten Registrieren gelöscht und beim Senden mit 401 abgewiesen; vor 6 Tagen bleibt; letzte Sendung vor 366 Tagen verfällt; gesperrter alter Zugang bleibt.
+- [x] Letzte Sendung = vorhandene Spalte `zuletzt_at` (NULL = nie gesendet). Prüfen, wo sie fortgeschrieben wird; wird sie bei einem Aufruf gesetzt, der keine Sendung ist, im Bericht nennen.
+- [x] Umsetzen; Commit `fix(push-relais): ungenutzte Zugänge verfallen (LLH-2209)`.
 
 ### Task 4: Selbstsperre bei hohem Anteil ungültiger Token
 

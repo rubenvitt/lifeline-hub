@@ -424,6 +424,102 @@ async fn registrierung_begrenzt_koerper_und_felder() {
     );
 }
 
+/// Legt einen Zugang an und setzt Anlage, letzte Sendung und Sperre relativ zu jetzt
+/// (SQLite-Modifikator wie `-8 days`), im gespeicherten Format.
+async fn zugang_mit(
+    pool: &SqlitePool,
+    erstellt: &str,
+    zuletzt: Option<&str>,
+    gesperrt: bool,
+) -> String {
+    let z = speicher::registrieren(pool, None, "1.0.0").await.unwrap();
+    sqlx::query(
+        "UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now',?), \
+         zuletzt_at = CASE WHEN ? IS NULL THEN NULL \
+                      ELSE strftime('%Y-%m-%dT%H:%M:%SZ','now',?) END WHERE id = ?",
+    )
+    .bind(erstellt)
+    .bind(zuletzt)
+    .bind(zuletzt)
+    .bind(&z.server_id)
+    .execute(pool)
+    .await
+    .unwrap();
+    if gesperrt {
+        assert!(speicher::sperren(pool, &z.server_id).await.unwrap());
+    }
+    z.server_id
+}
+
+async fn gibt_es(pool: &SqlitePool, server_id: &str) -> bool {
+    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM server WHERE id = ?")
+        .bind(server_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+        == 1
+}
+
+/// LLH-2209 (HUEL-05): Ein Zugang ohne jede Sendung verfällt 7 Tage nach der Anlage, einer mit
+/// Sendung 365 Tage nach der letzten. Gesperrte verfallen nie, sonst meldete sich ein gesperrter
+/// Server nach dem Verfall einfach neu an. Aufgeräumt wird bei der nächsten Registrierung.
+#[tokio::test]
+async fn registrierung_raeumt_verfallene_zugaenge_auf() {
+    let (app, pool) = aufbau().await;
+    let ohne_8_tage = zugang_mit(&pool, "-8 days", None, false).await;
+    let ohne_7_tage_1_h = zugang_mit(&pool, "-169 hours", None, false).await;
+    let ohne_6_tage_23_h = zugang_mit(&pool, "-167 hours", None, false).await;
+    let ohne_6_tage = zugang_mit(&pool, "-6 days", None, false).await;
+    let zuletzt_366 = zugang_mit(&pool, "-800 days", Some("-366 days"), false).await;
+    let zuletzt_364 = zugang_mit(&pool, "-800 days", Some("-364 days"), false).await;
+    let zuletzt_gestern = zugang_mit(&pool, "-30 days", Some("-1 days"), false).await;
+    let gesperrt_ohne = zugang_mit(&pool, "-400 days", None, true).await;
+    let gesperrt_zuletzt = zugang_mit(&pool, "-800 days", Some("-400 days"), true).await;
+
+    let a = app.oneshot(registrierung("10.0.0.4")).await.unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+
+    for (id, bleibt, name) in [
+        (&ohne_8_tage, false, "ohne Sendung, 8 Tage"),
+        (&ohne_7_tage_1_h, false, "ohne Sendung, 7 Tage 1 Stunde"),
+        (&ohne_6_tage_23_h, true, "ohne Sendung, 6 Tage 23 Stunden"),
+        (&ohne_6_tage, true, "ohne Sendung, 6 Tage"),
+        (&zuletzt_366, false, "letzte Sendung vor 366 Tagen"),
+        (&zuletzt_364, true, "letzte Sendung vor 364 Tagen"),
+        (&zuletzt_gestern, true, "letzte Sendung gestern"),
+        (&gesperrt_ohne, true, "gesperrt, ohne Sendung"),
+        (
+            &gesperrt_zuletzt,
+            true,
+            "gesperrt, letzte Sendung vor 400 Tagen",
+        ),
+    ] {
+        assert_eq!(gibt_es(&pool, id).await, bleibt, "{name}");
+    }
+}
+
+/// LLH-2209: Die Fristen sind einstellbar; `verfallene_loeschen` nennt die Zahl der gelöschten.
+#[tokio::test]
+async fn verfall_mit_eigenen_fristen() {
+    let (_, pool) = aufbau().await;
+    let ohne_2_tage = zugang_mit(&pool, "-2 days", None, false).await;
+    let zuletzt_11_tage = zugang_mit(&pool, "-20 days", Some("-11 days"), false).await;
+    let zuletzt_9_tage = zugang_mit(&pool, "-20 days", Some("-9 days"), false).await;
+    let fristen = speicher::Fristen {
+        ohne_sendung: std::time::Duration::from_secs(86_400),
+        nach_letzter_sendung: std::time::Duration::from_secs(10 * 86_400),
+    };
+    assert_eq!(
+        speicher::verfallene_loeschen(&pool, &fristen)
+            .await
+            .unwrap(),
+        2
+    );
+    assert!(!gibt_es(&pool, &ohne_2_tage).await);
+    assert!(!gibt_es(&pool, &zuletzt_11_tage).await);
+    assert!(gibt_es(&pool, &zuletzt_9_tage).await);
+}
+
 #[tokio::test]
 async fn status_nennt_die_version() {
     let (app, _) = aufbau().await;

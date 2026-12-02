@@ -52,6 +52,8 @@ pub struct RelaisState {
     registrierungen_gesamt: Gesamtfenster,
     /// Gesamtfrist eines `senden`-Aufrufs ([`senden::GESAMTFRIST`]).
     pub(crate) gesamtfrist: Duration,
+    /// Wann ein Zugang verfällt (LLH-2209).
+    pub(crate) verfall: speicher::Fristen,
 }
 
 impl RelaisState {
@@ -73,7 +75,18 @@ impl RelaisState {
             registrierungen: Arc::default(),
             registrierungen_gesamt: Gesamtfenster::neu(REGISTRIERUNGEN_GESAMT, FENSTER),
             gesamtfrist: senden::GESAMTFRIST,
+            verfall: speicher::Fristen::default(),
         }
+    }
+
+    /// Andere Verfallsfristen (Vorgabe [`speicher::Fristen::default`]: 7 Tage ohne Sendung,
+    /// 365 Tage nach der letzten).
+    pub fn mit_verfall(mut self, ohne_sendung: Duration, nach_letzter_sendung: Duration) -> Self {
+        self.verfall = speicher::Fristen {
+            ohne_sendung,
+            nach_letzter_sendung,
+        };
+        self
     }
 
     /// Andere Gesamtgrenze der Registrierungen über alle Adressen (Vorgabe
@@ -244,6 +257,12 @@ async fn server_registrieren(
         peer.map(|Extension(ConnectInfo(a))| a),
     );
     state.registrierung_zaehlen(ip)?;
+    // Verfall beim Zugriff (ADR-0130): best effort, die Registrierung hängt nicht daran.
+    match speicher::verfallene_loeschen(&state.pool, &state.verfall).await {
+        Ok(0) => {}
+        Ok(verfallen) => tracing::info!(verfallen, "verfallene Zugänge gelöscht"),
+        Err(e) => tracing::warn!(fehler = %e, "Löschen verfallener Zugänge fehlgeschlagen"),
+    }
     let zugang = speicher::registrieren(&state.pool, anfrage.kontakt.as_deref(), &anfrage.version)
         .await
         .map_err(|e| {
