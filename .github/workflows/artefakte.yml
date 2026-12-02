@@ -473,6 +473,10 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
     # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
@@ -564,16 +568,18 @@ jobs:
       # Startet das Abbild überhaupt? Ein gepushtes, aber nicht startfähiges Abbild (etwa
       # glibc-Versatz, siehe Dockerfile) fiele sonst erst beim Ausrollen auf. Rot hier hält auch
       # das Deployment auf.
+      # Per Digest, nicht per Tag: geprüft wird genau das Abbild, das `abbilder.json` und das
+      # Deployment nennen (LLH-2214).
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          version="$(docker run --rm --platform linux/amd64 "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" sqlite-version)"
+          version="$(docker run --rm --platform linux/amd64 "$BILD" sqlite-version)"
           echo "eingebettetes SQLite: $version"
           [ -n "$version" ] || { echo "FEHLER: Abbild startet, liefert aber keine SQLite-Version." >&2; exit 1; }
           # Die Lizenz kommt aus dem Binary, nicht aus einer zweiten Kopie (LLH-1446).
-          docker run --rm --platform linux/amd64 "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" lizenz | cmp - LICENSE \
+          docker run --rm --platform linux/amd64 "$BILD" lizenz | cmp - LICENSE \
             || { echo "FEHLER: \`lizenz\` im Abbild weicht von LICENSE ab." >&2; exit 1; }
 
       # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
@@ -593,6 +599,10 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
     # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
@@ -682,12 +692,11 @@ jobs:
       # Wie beim Hauptabbild: startet es, und sind die Werkzeuge da, die der Runner aufruft?
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          bild="ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION"
-          docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
-          docker run --rm --platform linux/amd64 --entrypoint sh "$bild" -c 'docker --version && make --version > /dev/null && sqlite3 --version > /dev/null'
+          docker run --rm --platform linux/amd64 "$BILD" --help > /dev/null
+          docker run --rm --platform linux/amd64 --entrypoint sh "$BILD" -c 'docker --version && make --version > /dev/null && sqlite3 --version > /dev/null'
 
       # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
       # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
@@ -706,6 +715,10 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
     # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
@@ -795,11 +808,10 @@ jobs:
       # Wie beim Hauptabbild: startet es?
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          bild="ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION"
-          docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
+          docker run --rm --platform linux/amd64 "$BILD" --help > /dev/null
 
       # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
       # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
@@ -810,6 +822,59 @@ jobs:
           subject-digest: ${{ steps.abbild.outputs.digest }}
           push-to-registry: true
 
+  # ── Abbilder per Digest (LLH-2214, ADR-0133) ──────────────────────────────────────
+  # `abbilder.json` nennt die drei Abbilder dieses Release mit dem Index-Digest, den
+  # build-push-action gepusht und der Herkunftsnachweis unterschrieben hat. Vertrag mit dem
+  # Pull-Agenten (LLH-2354): ein Objekt mit `hub`, `karten`, `relais`, jeder Wert
+  # `ghcr.io/<repo>[-karten-service|-push-relais]@sha256:<64 hex>`, kleingeschrieben. Liegt vor der
+  # Freigabe am Entwurf (`freigeben` wartet darauf) und geht als Eingabe `abbilder` ans Deployment;
+  # ein Handstart von deployment.yml liest es vom Release. Ein Tag allein (`:<version>`) sagt dem
+  # Server nicht, ob er die geprüften Bytes zieht.
+  abbilder:
+    name: Abbilder per Digest ans Release
+    needs: [vorbereiten, docker, docker-karten, docker-relais]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      json: ${{ steps.liste.outputs.json }}
+    steps:
+      - name: Ablage-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - name: abbilder.json bauen und ablegen
+        id: liste
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          HUB: ${{ needs.docker.outputs.abbild }}
+          KARTEN: ${{ needs.docker-karten.outputs.abbild }}
+          RELAIS: ${{ needs.docker-relais.outputs.abbild }}
+        run: |
+          set -euo pipefail
+          basis="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # Jeder Wert genau `<abbild dieses Jobs>@sha256:<64 hex>`; ein leerer Output (Schritt
+          # ohne Digest) oder ein fremdes Abbild bricht hier, nicht erst am Server.
+          for paar in "hub|$basis|$HUB" "karten|$basis-karten-service|$KARTEN" "relais|$basis-push-relais|$RELAIS"; do
+            schluessel="${paar%%|*}"; rest="${paar#*|}"; abbild="${rest%%|*}"; wert="${rest#*|}"
+            if [ "${wert%@sha256:*}" != "$abbild" ] || ! [[ "${wert#"$abbild"@sha256:}" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "FEHLER: $schluessel ist nicht $abbild@sha256:<64 hex>: '$wert'." >&2
+              exit 1
+            fi
+          done
+          mkdir -p ablage
+          jq -n --arg hub "$HUB" --arg karten "$KARTEN" --arg relais "$RELAIS" \
+            '{hub: $hub, karten: $karten, relais: $relais}' > ablage/abbilder.json
+          cat ablage/abbilder.json
+          echo "json=$(jq -c . ablage/abbilder.json)" >> "$GITHUB_OUTPUT"
+          werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" ablage/abbilder.json
+
   # ── Freigabe (LFH-1054) ───────────────────────────────────────────────────────────
   # Der einzige Weg zu einem veröffentlichten Release. `!cancelled()` plus Einzelprüfung statt
   # der Vorgabe „alle needs grün“, weil `desktop` bei Vorabversionen `skipped` ist. `desktop`
@@ -819,7 +884,7 @@ jobs:
   # da — alles kein Fehler.
   freigeben:
     name: Release freigeben
-    needs: [vorbereiten, bauen, windows-smoke, veroeffentlichen, desktop, docker, docker-karten, docker-relais]
+    needs: [vorbereiten, bauen, windows-smoke, veroeffentlichen, desktop, docker, docker-karten, docker-relais, abbilder]
     if: >-
       ${{ !cancelled() && inputs.freigeben
       && needs.vorbereiten.result == 'success'
@@ -829,6 +894,7 @@ jobs:
       && needs.docker.result == 'success'
       && needs.docker-karten.result == 'success'
       && needs.docker-relais.result == 'success'
+      && needs.abbilder.result == 'success'
       && (needs.vorbereiten.outputs.desktop != 'true' || needs.desktop.result == 'success') }}
     runs-on: ubuntu-latest
     # Das erste stabile Release kommentiert die ganze Historie; die Kommentare laufen der Reihe
@@ -979,16 +1045,19 @@ jobs:
   # obwohl `freigeben` grün war (alpha.99 und alpha.100, LFH-1137).
   deployment:
     name: Deployment alpha anlegen
-    needs: [vorbereiten, freigeben]
+    needs: [vorbereiten, freigeben, abbilder]
     if: >-
       ${{ !cancelled() && inputs.freigeben
       && needs.freigeben.result == 'success'
       && contains(needs.vorbereiten.outputs.tag, '-alpha.') }}
+    # `contents: read`: deployment.yml liest `abbilder.json` vom Release, wenn die Eingabe fehlt.
     permissions:
+      contents: read
       deployments: write
     uses: ./.github/workflows/deployment.yml
     with:
       tag: ${{ needs.vorbereiten.outputs.tag }}
+      abbilder: ${{ needs.abbilder.outputs.json }}
 
   # ── Vorabkanäle der Desktop-Hülle (LLH-1280, LLH-1545) ──────────────────────────────
   # Alpha-Hüllen lesen `releases/download/desktop-alpha/latest.json`, Beta-Hüllen

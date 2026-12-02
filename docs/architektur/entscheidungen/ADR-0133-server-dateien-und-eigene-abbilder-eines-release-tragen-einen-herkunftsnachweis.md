@@ -5,6 +5,10 @@ status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
   - .github/workflows/artefakte.yml
+  - .github/workflows/deployment.yml
+  - .github/workflows/desktop.yml
+  - .github/workflows/android.yml
+  - scripts/release/assets-ablegen.sh
   - scripts/ci-stufen.test.sh
   - docs/betrieb/packaging.md
 herleitung:
@@ -26,6 +30,13 @@ herleitung:
 - MUST: Die Action ist per vollem Commit-SHA mit Versionskommentar gepinnt.
 - MUST NOT: Kein eigener Signierschlüssel für die Herkunft (kein minisign, nicht der
   Updater-Schlüssel der Desktop-App).
+- MUST: Assets eines Versions-Release legt nur `scripts/release/assets-ablegen.sh` ab: am
+  Entwurf ersetzt es, am veröffentlichten Release ergänzt es nur Fehlendes. `--clobber` steht nur
+  an Kanal-Releases, mit `# kanal-asset: ersetzt gewollt` in derselben Zeile.
+- MUST NOT: Ein Docker-Job pusht keine Version, deren Release schon veröffentlicht ist.
+- MUST: Das Deployment nennt die Abbilder per Digest als Objekt `payload.abbilder` (`hub`,
+  `karten`, `relais`); der Job `abbilder` hängt sie als `abbilder.json` ans Release. Ungültige
+  Abbilder brechen vor dem Anlegen ab; ein Release ohne `abbilder.json` meldet nur `version`.
 - SHOULD: GitHubs „Immutable Releases“ kommen als Ausbaustufe, sobald jeder Upload eines Release
   vor dessen Freigabe liegt (heute laden Desktop-Vorabkanal, Android und iOS danach, ADR-0019).
 - Prüfanleitung: `docs/betrieb/packaging.md`, „Herkunft prüfen“; Wächter:
@@ -41,6 +52,9 @@ verlange 'push-to-registry: true' '.github/workflows/artefakte.yml'
 verbiete 'actions/attest-build-provenance@v' '.github/workflows/*.yml'
 verlange 'Herkunftsnachweis \(LLH-2214, ADR-0133\)' 'scripts/ci-stufen.test.sh'
 verlange 'gh attestation verify' 'docs/betrieb/packaging.md'
+verlange 'assets-ablegen\.sh --streng "\$TAG" versand/\*' '.github/workflows/artefakte.yml'
+verlange '--argjson abbilder' '.github/workflows/deployment.yml'
+verlange 'ein veröffentlichtes Release ändert sich nicht' 'scripts/ci-stufen.test.sh'
 ```
 
 ## Kontext
@@ -49,7 +63,8 @@ Server-Binaries (Hub, karten-service, push-relais) lagen nur mit `.sha256` am Re
 Token mit `contents: write` erlangt, ersetzt Datei und Prüfsumme zusammen, und niemand merkt es
 (CI-09); bei den Abbildern war unprüfbar, ob ein Server das gebaute Abbild zieht (CI-08). Das Repo
 ist öffentlich, Attestationen über Sigstore gibt es damit auf jedem Plan, ohne Schlüssel, den
-jemand verwalten müsste.
+jemand verwalten müsste. Ein Nachweis hilft nur, wenn veröffentlichte Dateien und Tags danach
+nicht mehr wechseln und der Server genau den attestierten Digest zieht.
 
 ## Konsequenzen
 

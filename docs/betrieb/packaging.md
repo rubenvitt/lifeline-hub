@@ -166,7 +166,10 @@ gh attestation verify oci://ghcr.io/rubenvitt/lifeline-hub@sha256:<digest> --rep
 ```
 
 Für `karten-service` und `push-relais` dasselbe mit `ghcr.io/rubenvitt/lifeline-hub-karten-service`
-bzw. `ghcr.io/rubenvitt/lifeline-hub-push-relais`. Wer streng prüft, hängt
+bzw. `ghcr.io/rubenvitt/lifeline-hub-push-relais`. Die drei Digests stehen seit LLH-2214 auch in
+`abbilder.json` am Release (`{"hub": "…@sha256:…", "karten": …, "relais": …}`); dieselben nennt
+das Deployment im Payload (`payload.abbilder`). Die Datei selbst trägt keinen Nachweis: sie sagt,
+welches Abbild gemeint ist, belegt wird es erst mit `gh attestation verify`. Wer streng prüft, hängt
 `--deny-self-hosted-runners` an: alle Jobs laufen auf Runnern von GitHub
 ([ADR-0078](../architektur/entscheidungen/ADR-0078-alle-ci-jobs-laufen-auf-github.md)).
 

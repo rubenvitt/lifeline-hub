@@ -787,6 +787,45 @@ for id in docker docker-karten docker-relais; do
   pruefe "artefakte.yml: $id pusht nur bei „not found“, sonst rot" enthaelt "$n" "grep -qi 'not found'"
 done
 
+echo "==> ci-stufen: das Deployment nennt die Abbilder per Digest (LLH-2214, ADR-0133)"
+# Vertrag mit dem Pull-Agenten (LLH-2354): `payload.abbilder` ist ein Objekt mit `hub` (Pflicht),
+# `karten`, `relais`; jeder Wert `<abbild>@sha256:<64 hex>` mit genau dem Digest, den
+# build-push-action gepusht und den die Attestation unterschrieben hat. Dasselbe liegt als
+# `abbilder.json` am Release, vor der Freigabe.
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  pruefe "artefakte.yml: $id gibt <abbild>@<digest> als Output abbild aus" \
+    enthaelt "$d" "      abbild: \${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}"
+  pruefe "artefakte.yml: $id startet im Starttest genau diesen Digest" \
+    enthaelt "$(schritt "$ART" "$id" "Starttest (amd64)")" "BILD: \${{ steps.tags.outputs.name }}@\${{ steps.abbild.outputs.digest }}"
+done
+a="$(job "$ART" abbilder)"
+pruefe "artefakte.yml: abbilder wartet auf die drei Docker-Jobs" \
+  enthaelt "$a" "    needs: [vorbereiten, docker, docker-karten, docker-relais]"
+for paar in "HUB: \${{ needs.docker.outputs.abbild }}" "KARTEN: \${{ needs.docker-karten.outputs.abbild }}" \
+  "RELAIS: \${{ needs.docker-relais.outputs.abbild }}"; do
+  pruefe "artefakte.yml: abbilder liest ${paar%%:*}" enthaelt "$a" "$paar"
+done
+pruefe "artefakte.yml: abbilder.json als Objekt hub, karten, relais" \
+  enthaelt "$a" "'{hub: \$hub, karten: \$karten, relais: \$relais}'"
+pruefe "artefakte.yml: abbilder.json streng ans Release" \
+  enthaelt "$a" 'werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" ablage/abbilder.json'
+f="$(job "$ART" freigeben)"
+pruefe "artefakte.yml: freigeben wartet auf abbilder" enthaelt "$(grep -E '^    needs:' <<< "$f")" " abbilder"
+pruefe "artefakte.yml: freigeben nur mit abbilder.json" enthaelt "$(job_if "$ART" freigeben)" "needs.abbilder.result == 'success'"
+dp="$(job "$ART" deployment)"
+pruefe "artefakte.yml: deployment bekommt die Abbilder aus dem Job abbilder" \
+  enthaelt "$dp" "abbilder: \${{ needs.abbilder.outputs.json }}"
+pruefe "artefakte.yml: deployment darf das Release lesen" enthaelt "$dp" "      contents: read"
+pruefe "deployment.yml: Eingabe abbilder bei Aufruf und Handstart" \
+  test "$(kopf_code "$DEPLOY" | grep -cE '^      abbilder:')" = 2
+an="$(job "$DEPLOY" anlegen)"
+pruefe "deployment.yml: anlegen darf das Release lesen (abbilder.json)" enthaelt "$an" "      contents: read"
+pruefe "deployment.yml: abbilder als Objekt, nicht als Zeichenkette (--argjson)" enthaelt "$an" '--argjson abbilder'
+pruefe "deployment.yml: abbilder.json vom Release, wenn die Eingabe fehlt" enthaelt "$an" '--pattern abbilder.json'
+pruefe "deployment.yml: abbilder geprüft, bevor das Deployment entsteht" \
+  vor "$an" 'jq -e' 'gh api "repos/$GH_REPO/deployments" --input -'
+
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
 pruefe "ruleset.yml: nur auf alpha" enthaelt "$(kopf_code "$RULESET")" "branches: [alpha]"
