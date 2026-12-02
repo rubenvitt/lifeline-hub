@@ -24,6 +24,11 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `NSLocationAlways…`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund; sichtbar
   durch Standortanzeige und Live-Aktivität. Kein Verlauf, nur die letzte Position, nur im
   Speicher.
+- **Nur auf diesem Gerät** (HUEL-07): Sitzung (`Sitzungsablage`) und Push-Schlüssel
+  (`Schluesselbund`) liegen im Schlüsselbund mit `…ThisDeviceOnly`, beim Start zieht
+  `HelferModell` ältere Push-Schlüssel nach (Regel: `ios/AGENTS.md`, „Daten nur auf diesem
+  Gerät“). Dateien legt die App nicht ab; eine neue Ablage kommt in ein Verzeichnis, das wie
+  `Datenverzeichnis` der Hülle aus der Gerätesicherung genommen ist.
 - **Design-Tokens** nur aus dem Generator `scripts/design/tokens-nativ.mjs`, nie von Hand in
   `Tokens.swift`.
 - **Version** nur aus `scripts/ios/helfer-version.sh` (eigene Zählung, nicht `[workspace.package]`),

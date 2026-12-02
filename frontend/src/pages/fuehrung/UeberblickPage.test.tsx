@@ -10,7 +10,7 @@ import { QueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { meHandler, server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import type { ModulFreigabe } from '../../api/types';
 import { leseZuletztModule } from '../../einsatz/zuletztModule';
@@ -2107,6 +2107,57 @@ describe('UeberblickPage', () => {
  * Servers an. Gesperrt ist kein Ausfall und kein leerer Bestand — die Zahl fehlt mit Grund. Die
  * Tests zählen die Requests mit: „nichts gezeigt" allein belegte nicht, dass nichts geladen wurde.
  */
+describe('UeberblickPage ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  /** Kaltstart ohne Netz: vorbelegt ist nur, was das vorgehaltene Lagebild mitbringt. */
+  function rendernOhneNetz({ mitFreigaben }: { mitFreigaben: boolean }) {
+    stelleBereit(volleDaten);
+    const client = neuerQueryClient();
+    const vorbelegen = (key: readonly unknown[], daten: unknown) => {
+      client.setQueryDefaults(key, { staleTime: Infinity });
+      client.setQueryData(key, daten);
+    };
+    vorbelegen(einsatzKeys.einsatz(1), { ...einsatz, lagekennzahlen: ['pegel'] });
+    if (mitFreigaben) vorbelegen(einsatzKeys.modulFreigaben(1), freigabenFixture());
+    setzeOnline(false);
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/ueberblick" element={<UeberblickPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/ueberblick', client },
+    );
+  }
+
+  it('Paneele ohne Stand zeigen „Stand unbekannt“ statt ihres Leertexts, der Pegel im Kopf auch', async () => {
+    rendernOhneNetz({ mitFreigaben: true });
+    const abschnitte = await waitFor(() => paneel('Einsatzabschnitte'));
+    expect(await within(abschnitte).findByRole('alert')).toHaveTextContent('Stand unbekannt');
+    expect(screen.queryByText('Noch keine Abschnitte und keine Kräfte erfasst.')).toBeNull();
+    expect(within(paneel(/Entscheidungen/)).getByRole('alert')).toHaveTextContent(
+      'Stand unbekannt',
+    );
+    expect(screen.queryByText('Noch keine Entscheidung im Einsatztagebuch.')).toBeNull();
+    expect(within(paneel('Nächste Marken')).getByRole('alert')).toHaveTextContent(
+      'Stand unbekannt',
+    );
+    expect(screen.queryByText('Keine anstehenden Fristen.')).toBeNull();
+    // Der Pegel lädt nicht endlos: kein Platzhalter, sondern der Ausfall.
+    expect(document.querySelector('[data-lfh="kopf-pegel"]')).toHaveTextContent(
+      'Pegel: Stand unbekannt',
+    );
+    expect(document.querySelector('[data-lfh="kopf-pegel-platzhalter"]')).toBeNull();
+    expect(kopfLage()).not.toHaveTextContent('Warnstufe');
+  });
+
+  it('ohne Freigaben steht „Stand unbekannt“, nicht „wird abgerufen“', async () => {
+    rendernOhneNetz({ mitFreigaben: false });
+    const p = await waitFor(() => vorgaenge());
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Stand unbekannt');
+    expect(within(p).queryByText('wird abgerufen')).toBeNull();
+  });
+});
+
 describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
   const GEBUNDEN = [
     '/api/incidents/1/persons',

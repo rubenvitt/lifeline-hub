@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import { herkunftHandler } from '../test/stammdatenHerkunft';
 import { adminFixture } from '../test/fixtures';
 import {
@@ -293,5 +293,18 @@ describe('ExterneStellenTab mit Stammdaten vom Hub (kjezbk06 D6)', () => {
     await nutzer.click(within(dialog).getByLabelText('Art'));
     await nutzer.click(await screen.findByTitle('Leitstelle'));
     expect(await within(dialog).findByLabelText('Zuständige Leitstelle')).toBeDisabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render(admin);
+    expect(
+      await screen.findByText('Externe Stellen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine externen Stellen')).toBeNull();
   });
 });

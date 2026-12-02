@@ -6,6 +6,7 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import { useZeitEingabe } from '../../anzeige/ZeitpunktEingabe';
 import { zeitpunkt } from '../../anzeige/zeitDarstellung';
 import { heuteInZone } from '../../anzeige/zeitEingabe';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { loadRegistrierlisteDruck } from '../../api/betreuungRegistrierung';
 import { ApiError } from '../../api/client';
 import { ladeEinsatz } from '../../api/einsaetze';
@@ -95,9 +96,15 @@ export default function RegistrierlisteDruckSeite({
   }
   if (einsatzQuery.isLoading) return <SeitenSkeleton />;
   if (einsatzQuery.isError || !einsatzQuery.data) {
+    // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
+    // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
     return (
       <SeitenFehler
-        text="Einsatz nicht gefunden oder kein Zugriff"
+        text={
+          angehaltenOhneStand(einsatzQuery)
+            ? 'Einsatz konnte nicht geladen werden'
+            : 'Einsatz nicht gefunden oder kein Zugriff'
+        }
         onWiederholen={() => void einsatzQuery.refetch()}
       />
     );

@@ -10,6 +10,7 @@ import {
   personenDruckPfad,
 } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfBeantragen, darfImEinsatzSchreiben, istEinsatzLeitung } from '../einsatz/schreibrecht';
 import { useAuth } from '../auth/AuthContext';
@@ -894,7 +895,10 @@ export default function PersonenPage() {
    *
    * Der Ladezweig liegt am Primitiv (`ladend`), nicht an der Seite.
    */
-  const listeGescheitert = personenQuery.isError && alle.length === 0;
+  // Ohne Netz angehalten und ohne Stand ist die Liste nicht geladen, nicht leer (LLH-2376): Karte,
+  // Board, Liste und Seitenleiste zeigten sonst „Keine Personen in dieser Sicht“ und Nullen.
+  const listeGescheitert =
+    (personenQuery.isError || angehaltenOhneStand(personenQuery)) && alle.length === 0;
   const standVeraltet = personenQuery.isError && alle.length > 0;
   const zeilen = filterPersonen(alle, sicht, lueckeGeschlossen);
   /** Abgeschlossene der Statusmenge — die Zahl am Schalter „Abgeschlossene zeigen“ (LLH-1332). */

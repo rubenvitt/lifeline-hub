@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import PersonBezuege from './PersonBezuege';
 
 /**
@@ -132,6 +132,33 @@ describe('PersonBezuege (LLH-1129)', () => {
     expect(await screen.findByText('Bezüge 0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bezug hinzufügen' })).toBeVisible();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('ein Ladefehler ist nicht „Bezüge 0“: „—“ und der Ladefehler mit erneutem Abruf (LLH-2376)', async () => {
+    server.use(http.get('/api/incidents/1/damages', () => new HttpResponse(null, { status: 500 })));
+    zeige();
+    expect(await screen.findByText('Bezüge konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.getByText('Bezüge —')).toBeInTheDocument();
+    expect(screen.queryByText('Bezüge 0')).toBeNull();
+    expect(screen.queryByText('Bezüge 1')).toBeNull();
+    // Was geladen ist, bleibt stehen.
+    expect(
+      await screen.findByRole('link', { name: 'Halter von T-003 · Hund „Bello“' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('ohne Netz, ohne Stand: „Bezüge —“ und Ladefehler statt „Bezüge 0“', async () => {
+      setzeOnline(false);
+      zeige();
+      expect(await screen.findByText('Bezüge konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByText('Bezüge —')).toBeInTheDocument();
+      expect(screen.queryByText('Bezüge 0')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    });
   });
 
   it('löst einen Bezug am Tier (Halter leer)', async () => {

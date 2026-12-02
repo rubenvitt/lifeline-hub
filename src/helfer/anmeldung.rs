@@ -133,39 +133,67 @@ pub struct HelferZielliste {
     pub person_tracking_allowed: bool,
 }
 
-/// Zeichenregel der Namen und Profilfelder, die die Leitung liest (Anzeigename, Qualifikationen,
-/// Telefon, Name und Gerätename eines Helfergeräts; LLH-2193): keine Steuerzeichen (Unicode Cc,
-/// auch Zeilenumbruch und Tab), keine Zeilen- und Absatztrenner und keine unsichtbaren
-/// Formatzeichen (Richtungs- und Breitensteuerung, BOM, weiches Trennzeichen, Füllzeichen,
-/// Tag-Zeichen). Solche Zeichen täuschen die Leitung über das, was sie liest.
-pub fn hat_unzulaessige_zeichen(wert: &str) -> bool {
-    wert.chars().any(|c| {
-        c.is_control()
-            || matches!(c,
-                '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{0600}'..='\u{0605}' | '\u{06DD}'
-                | '\u{070F}' | '\u{0890}'..='\u{0891}' | '\u{08E2}' | '\u{115F}'..='\u{1160}'
-                | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}' | '\u{3164}' | '\u{FEFF}' | '\u{FFA0}'
-                | '\u{FFF9}'..='\u{FFFB}' | '\u{110BD}' | '\u{110CD}'
-                | '\u{13430}'..='\u{1343F}' | '\u{1BCA0}'..='\u{1BCA3}'
-                | '\u{1D173}'..='\u{1D17A}' | '\u{E0000}'..='\u{E007F}')
-    })
+/// Zeichen, die in Namen und Profilfeldern nichts zu suchen haben, die die Leitung liest
+/// (Anzeigename, Qualifikationen, Telefon, Name und Gerätename eines Helfergeräts; LLH-2193,
+/// GER-02): Steuerzeichen samt Zeilenumbruch und Tabulator, Zeilen- und Absatztrenner, die
+/// unsichtbaren Formatzeichen (Unicode-Kategorie Cf: Richtungswechsel, Nullbreiten,
+/// Bytereihenfolge, Tags), Variantenwähler und die Füllzeichen, die wie Leerraum aussehen, aber
+/// keiner sind. Der Name steht in Übersicht, Karte und ETB; mit diesen Zeichen ließe er sich als
+/// zweite Zeile, umgedrehter oder leer wirkender Text ausgeben. Anführungszeichen und Apostroph
+/// bleiben erlaubt. Die eine Regel für alle diese Felder: [`pruefe_text`] nutzt sie.
+pub fn is_unzulaessig(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            // Formatzeichen (Cf)
+            '\u{00AD}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061C}'
+                | '\u{06DD}'
+                | '\u{070F}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08E2}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{110BD}'
+                | '\u{110CD}'
+                | '\u{13430}'..='\u{1343F}'
+                | '\u{1BCA0}'..='\u{1BCA3}'
+                | '\u{1D173}'..='\u{1D17A}'
+                | '\u{E0000}'..='\u{E007F}'
+                // Kombinierendes Graphem-Verbindungszeichen und Variantenwähler
+                | '\u{034F}'
+                | '\u{180B}'..='\u{180D}'
+                | '\u{180F}'
+                | '\u{FE00}'..='\u{FE0F}'
+                | '\u{E0100}'..='\u{E01EF}'
+                // Füllzeichen, die leer aussehen
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{2800}'
+                | '\u{3164}'
+                | '\u{FFA0}'
+        )
 }
 
 /// Ein Pflicht-Textfeld: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Zeichen nach
-/// [`hat_unzulaessige_zeichen`] (je 400).
+/// [`is_unzulaessig`] (je 400).
 pub fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
     let w = crate::routes::support::pflicht_max(wert, feld, max)?;
-    if hat_unzulaessige_zeichen(&w) {
+    if w.chars().any(is_unzulaessig) {
         return Err(AppError::Validation(format!(
-            "{feld} darf keine Steuerzeichen und keinen Zeilenumbruch enthalten"
+            "{feld} darf keine Zeilenumbrüche, Steuer- oder unsichtbaren Zeichen enthalten"
         )));
     }
     Ok(w)
 }
 
-/// Prüft den Anzeigenamen (400 leer, länger als [`ANZEIGENAME_MAX`] oder mit Steuerzeichen) und
-/// liefert ihn getrimmt.
+/// Prüft den Anzeigenamen (400 leer, länger als [`ANZEIGENAME_MAX`] oder mit einem Zeichen nach
+/// [`is_unzulaessig`]) und liefert ihn getrimmt.
 pub fn pruefe_anzeigename(name: &str) -> Result<String, AppError> {
     // Das Feld für sich: leer oder zu lang ist 400 (`src/AGENTS.md`, Statuscode-Konvention und
     // Eingabegrenzen).
@@ -504,22 +532,21 @@ mod tests {
 
     #[test]
     fn unzulaessige_zeichen() {
-        assert!(!hat_unzulaessige_zeichen("Erika Müller, San-Trupp 2"));
-        assert!(!hat_unzulaessige_zeichen("Zoë Øre 李 👍"));
-        // Vertreter jeder Gruppe: Cc (C0, DEL, C1), Zl/Zp und die unsichtbaren Formatzeichen.
+        let hat = |w: &str| w.chars().any(is_unzulaessig);
+        assert!(!hat("Erika Müller, San-Trupp 2"));
+        assert!(!hat("Zoë Øre 李 👍 \"O'Neil\""));
+        // Vertreter jeder Gruppe: Cc (C0, DEL, C1), Zl/Zp, die unsichtbaren Formatzeichen,
+        // Variantenwähler und Füllzeichen (LLH-2193).
         let verboten = concat!(
             "\n\r\t\u{0007}\u{007F}\u{0085}\u{00AD}\u{034F}\u{061C}\u{0600}\u{0605}\u{06DD}",
             "\u{070F}\u{0890}\u{0891}\u{08E2}\u{115F}\u{1160}\u{180E}\u{200B}\u{200D}",
             "\u{200F}\u{2028}\u{2029}\u{202A}\u{202E}\u{2060}\u{2066}\u{206F}\u{3164}",
             "\u{FEFF}\u{FFA0}\u{FFF9}\u{FFFB}\u{110BD}\u{110CD}\u{13430}\u{1343F}\u{1BCA0}",
             "\u{1BCA3}\u{1D173}\u{1D17A}\u{E0001}\u{E0041}\u{E007F}",
+            "\u{180B}\u{180D}\u{180F}\u{FE00}\u{FE0F}\u{E0100}\u{E01EF}\u{2800}",
         );
         for c in verboten.chars() {
-            assert!(
-                hat_unzulaessige_zeichen(&format!("a{c}b")),
-                "U+{:04X}",
-                c as u32
-            );
+            assert!(hat(&format!("a{c}b")), "U+{:04X}", c as u32);
         }
     }
 

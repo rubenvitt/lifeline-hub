@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs]
 ---
 
 ## Überblick
@@ -492,6 +492,8 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
   Funk-Gateway im Mesh-Netz. Er landet als unverifizierter Vorschlag im Meldungseingang des
   freigegebenen Einsatzes, nie als Meldung (siehe [Meldungen](meldungen.md)). Eine Anbindung mit
   diesem Recht steht im Paneel „Anbindungen“ und braucht die Freigabe wie die lesenden Rechte.
+  Freigeben lässt sie sich nur für einen Einsatz, den die Instanz selbst führt; an einem Spiegel
+  ist ihr Schalter gesperrt, denn Vorschläge nimmt die führende Instanz an.
   Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
   Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
 
@@ -551,7 +553,7 @@ bekommt keine Anfrage.
 Unter „Zustellungen“ stehen die letzten 50 Versuche mit Zeit, Nummer des Ereignisses oder
 „Test“, Ergebnis und Dauer. Was das Fremdsystem geantwortet hat, speichert der Server nicht.
 
-### Lage und Einsätze lesen braucht die Freigabe der Einsatzleitung
+### Lesen und Einreichen braucht die Freigabe der Einsatzleitung
 
 Eine Anbindung mit „Lage lesen“, „Einsätze lesen“ oder „Meldungen einreichen“ sieht und
 beschickt nur den Einsatz, den die Einsatzleitung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
@@ -559,10 +561,10 @@ hat, und höchstens einen. Ohne Freigabe geht nichts hinaus, auch kein Ereignis.
 Ihre Zeile nennt „liest“ mit der Bezeichnung des Einsatzes oder „kein Einsatz freigegeben“,
 solange die Anbindung weder widerrufen noch abgelaufen ist. Die
 Freigabe endet mit dem Abschluss des Einsatzes (auch wenn er danach wieder geöffnet wird), mit dem
-Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen beiden Rechten, wenn eines
+Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen drei Rechten, wenn eines
 dazukommt wie wenn eines wegfällt. Die
-Einsatzleitung hat Lage oder Einsatzkopf in einem bestimmten Umfang freigegeben und entscheidet
-über einen anderen neu.
+Einsatzleitung hat Lage, Einsatzkopf oder Meldungseingang in einem bestimmten Umfang freigegeben
+und entscheidet über einen anderen neu.
 Auch ein verlängertes „Gültig bis“ braucht eine neue Freigabe.
 Abläufe und Inhalt des Lagebilds: [Externe Lagemonitore](externe-lagemonitore.md).
 
@@ -627,8 +629,8 @@ eigenen Organisation gehört. Die Liste zeigt keine Koordinaten.
   Kopplungen stehen, es kommt aber keine Position mehr am Fahrzeug an. Die App prüft die
   Einwilligung oder Vereinbarung nicht; sie verantwortet die Organisation.
 - **Einsatzbezug:** Gekoppelt wird nur in einem laufenden, nicht gespiegelten Einsatz. Die Kopplung
-  endet mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Ablehnen der Einheit und dem
-  Abschluss; jedes Ende und das
+  endet mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Abweisen einer unangemeldeten
+  Einheit und dem Abschluss; jedes Ende und das
   Koppeln stehen im Einsatztagebuch. Wird der Zugang widerrufen, bleibt die Kopplung stehen, es
   kommt aber keine Position mehr an.
 - **Marker:** Unter dem Namen steht „Ortung · vor 3 min“; liegt die Messung fünf Minuten oder

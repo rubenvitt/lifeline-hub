@@ -7,7 +7,7 @@ import type { VerpflegungVorlage } from '../api/types';
 import { VERPFLEGUNG_VORLAGE_BEZEICHNUNG_MAX } from '../api/eingabegrenzen';
 import { adminFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import {
   eintraegeVon,
   erwarteBrowsermenue,
@@ -268,5 +268,18 @@ describe('VerpflegungsplanTab mit Stammdaten vom Hub (kjezbk06 D6)', () => {
     expect(within(lokal).getByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
     expect(within(lokal).getByRole('button', { name: 'Deaktivieren' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Mahlzeit anlegen' })).toBeEnabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render(admin);
+    expect(
+      await screen.findByText('Verpflegungsplan konnte nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Mahlzeiten')).toBeNull();
   });
 });

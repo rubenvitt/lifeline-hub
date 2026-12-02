@@ -17,6 +17,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useViewport } from '../components/useViewport';
 import { useListenGedaechtnis } from '../components/listenGedaechtnis';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { loadEinheitVorlagen } from '../api/einheitVorlagen';
 import { globalKeys } from '../api/queryKeys';
 import type { EinheitVorlage } from '../api/types';
@@ -166,7 +167,8 @@ export default function EinheitVorlagenTab() {
       }
       hinweis={<SeitenHinweise rechteFehlt={!isAdmin} rechteText={STAMMDATEN_RECHTE_TEXT} />}
     >
-      {vorlagenQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {vorlagenQuery.isError || angehaltenOhneStand(vorlagenQuery) ? (
         <SeitenFehler
           text="Einheiten-Vorlagen konnten nicht geladen werden"
           ursache={vorlagenQuery.error}

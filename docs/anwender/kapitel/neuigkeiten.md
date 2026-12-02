@@ -22,6 +22,9 @@ braucht es dafür nicht.
    gab. Darunter steht das Archiv aller Versionen, neueste zuerst.
 4. Mit den Schaltflächen „Alle“, „Alpha“, „Beta“ oder „Stabil“ wird das Archiv auf einen Kanal
    beschränkt.
+
+   ![Seite „Neuigkeiten“ mit dem Paneel „Archiv“, den Schaltflächen „Alle“, „Alpha“, „Beta“ und „Stabil“ und den neuesten Versionen mit Kanal und Datum](../bilder/neuigkeiten/neuigkeiten.png)
+
 5. Ein langer stabiler Eintrag zeigt zuerst den Anfang. „Vollständig anzeigen“ blendet den Rest
    ein.
 

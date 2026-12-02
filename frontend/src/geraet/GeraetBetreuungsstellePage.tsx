@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { ladeBetreuung } from '../api/betreuung';
 import { ladeEinsatz } from '../api/einsaetze';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Betreuungsstelle, BelegungsmeldungEingabe } from '../api/types';
 import { BelegungMeldenDialog } from '../betreuung/BetreuungDialoge';
@@ -152,7 +153,9 @@ export default function GeraetBetreuungsstellePage() {
         )
       }
     >
-      {betreuungQuery.isError ? (
+      {/* Ohne Netz angehalten ist die Stelle nicht geladen, nicht „nicht mehr vorhanden“
+          (LLH-2376). */}
+      {betreuungQuery.isError || angehaltenOhneStand(betreuungQuery) ? (
         <Alert type="error" showIcon title="Stelle konnte nicht geladen werden" />
       ) : betreuungQuery.isLoading ? (
         <Spin />

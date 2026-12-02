@@ -1,24 +1,38 @@
 # 6. Laufzeitsicht
 
-Stand: 01.12.2026 (Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 02.12.2026 (Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
-Dieses Kapitel zeigt zehn Abläufe über mehrere Bausteine. Die Bausteine heißen wie in der
-[Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den Regelfall; Sonderfälle und Regeln
-stehen in den genannten Dateien und Bereichs-`AGENTS.md` und werden hier nicht wiederholt.
+Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
+Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
+Regelfall; Sonderfälle und Regeln stehen in den genannten Dateien und Bereichs-`AGENTS.md` und
+werden hier nicht wiederholt.
 
 | Nr. | Szenario | Tragende Bausteine |
 | --- | --- | --- |
 | 6.1 | Start des Servers | `src/main.rs`, `src/config.rs`, `src/db.rs` |
 | 6.2 | Anmeldung und Sitzung | `src/auth`, `frontend/src/auth`, `src-tauri` |
 | 6.3 | ETB-Eintrag schreiben, Live-Ereignis verteilen | `src/etb`, `src/live`, `frontend/src/live` |
+| 6.3a | Präsenz an einer Angabe | `src/routes` (`praesenz.rs`), `src/live` (`praesenz.rs`), `frontend/src/live` |
 | 6.4 | Schreiben ohne Netz und Nachsenden | `frontend/src/offline`, `src/routes` |
 | 6.5 | Lagebild ohne Netz lesen | `frontend/src/offline`, `frontend/src/auth`, Service Worker |
 | 6.6 | Gerät koppeln und Funktionsansicht | `src/geraet`, `frontend/src/geraet` |
 | 6.6a | Instanzen koppeln und melden | `src/instanz`, `src/routes` |
 | 6.6b | Einsatz spiegeln und am Spiegel beantragen | `src/instanz` (`spiegel`), `src/auth`, `src/live` |
+| 6.6c | Führung je Einsatz: Notübernahme gegen den ELW | `src/instanz` (`fuehrung`), `src/routes` (`fuehrung.rs`) |
+| 6.6d | Fremdsystem anbinden | `src/public_api`, `src/routes` (`anbindungen.rs`), `crates/lifeline-machine-client` |
+| 6.6e | Einwurf ohne Signatur | `src/public_api` (`einwurf`), `src/routes` (`einwurf_zugaenge.rs`) |
+| 6.6e1 | Fahrzeugortung: vom Einwurf bis zur Lagekarte | `src/ortung`, `src/public_api` (`einwurf`), `src/routes` (`ortung.rs`) |
+| 6.6e2 | Fahrzeugortung über den Hub: Positionen im Spiegelabgleich | `src/ortung` (`fern.rs`), `src/instanz` (`spiegel`) |
+| 6.6f | Ausgangsereignis: vom Schreiben bis zum Abruf | `src/public_api` (`events.rs`), SQLite-Trigger |
+| 6.6f1 | Meldungsvorschlag: vom Fremdsystem in den Meldungseingang | `src/public_api`, `src/meldung` |
+| 6.6g | Adapter ruft ab | `src/adapter`, `src/routes` (`adapter.rs`) |
 | 6.6h | Fremdebene aus URL beim Lesen nachholen | `src/karte_fremdebene`, `src/adapter` (`ziel.rs`), `frontend/src/pages/lagekarte` |
+| 6.6i | Versand an eine Externe Stelle | `src/ausgang`, `src/adapter`, `src/routes` (`ausgang.rs`) |
 | 6.7 | Kartenkacheln über Proxy, Cache und Offline-Karte | `src/karte`, `karten-service` |
-| 6.8 | Benachrichtigung, Web Push und iOS-Push | `src/benachrichtigung`, `src/web_push`, `src/ios_push`, `push-relais`, `ios`, `frontend/src/alarm` |
+| 6.8 | Benachrichtigung und Web Push | `src/benachrichtigung`, `src/web_push`, `frontend/src/alarm` |
+| 6.8a | Hinweis über den Hub | `src/instanz` (`spiegel`), `src/benachrichtigung` |
+| 6.8b | iOS-Push: anmelden, senden, tippen | `src/ios_push`, `push-relais`, `ios` |
+| 6.8c | Auftrag an die Helfer-App: zustellen und übernehmen | `src/auftrag`, `src/helfer`, `src/ios_push` (`helfer.rs`), `push-relais` |
 
 „Ohne Netz“ hat zwei Bedeutungen: In 6.4 und 6.5 erreicht das Endgerät den Server nicht. In 6.7
 erreicht der Server das Internet nicht, die Endgeräte erreichen ihn aber.
@@ -91,6 +105,10 @@ sequenceDiagram
   FE->>BE: GET /api/auth/me (Wahrheit über die Sitzung)
 ```
 
+- Vor jedem schreibenden Schritt, auch vor `login`, prüft die Schicht `origin_check`
+  (`src/origin_check.rs`) die Herkunft: schickt ein Browser die Anfrage im Auftrag einer anderen
+  Seite (`Sec-Fetch-Site` weder `same-origin` noch `none`, sonst fremder `Origin`), endet sie mit
+  403, bevor ein Handler läuft (Login-CSRF, [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)).
 - Passwortweg: `login` in `src/routes/auth.rs`. Bei Zweitfaktor entsteht noch keine Sitzung,
   nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `session_cookie`; Lebensdauer
   `SITZUNG_TAGE` = 7 (`src/auth/session.rs`).

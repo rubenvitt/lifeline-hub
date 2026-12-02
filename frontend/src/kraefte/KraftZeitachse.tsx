@@ -13,6 +13,7 @@ import {
   tragePeriodeNach,
   type KraftArt,
 } from '../api/kraefteZeitachse';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   Zeitachse,
@@ -287,13 +288,15 @@ export default function KraftZeitachse({
       ? abschliessendeEntlassungId(query.data?.perioden, query.data?.ereignisse)
       : null;
   const sperrGrundId = useId();
-  const zustand = query.isPending
-    ? 'laden'
-    : query.isError
+  // Ohne Netz angehalten lädt nichts: Fehler statt endlosem Laden (LLH-2376).
+  const zustand =
+    query.isError || angehaltenOhneStand(query)
       ? 'fehler'
-      : ereignisse.length === 0
-        ? 'leer'
-        : 'daten';
+      : query.isPending
+        ? 'laden'
+        : ereignisse.length === 0
+          ? 'leer'
+          : 'daten';
 
   const nachtragKnopf = (
     <Button

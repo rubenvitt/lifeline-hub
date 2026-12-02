@@ -77,6 +77,7 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { SeitenLeer } from '../components/SeitenZustand';
+import { angehaltenOhneStand, ohneStand as abrufOhneStand } from '../api/abrufZustand';
 import {
   Paneel,
   PaneelZeile,
@@ -774,6 +775,9 @@ export default function AbloesungPage() {
   const listenQuery = wirksam === 'laufend' ? laufendQuery : vergangenQuery;
   const liste =
     wirksam === 'laufend' ? sichtbar : wirksam === 'vergangen' ? (vergangenQuery.data ?? []) : [];
+  // Ohne Stand (gescheitert oder ohne Netz angehalten) steht der Ladefehler, kein Leerzustand
+  // (LLH-2376): „Keine laufenden …“ wäre eine Aussage über eine Lage, die niemand geladen hat.
+  const listeOhneStand = abrufOhneStand(listenQuery);
   const banner =
     wirksam === 'laufend'
       ? {
@@ -801,14 +805,12 @@ export default function AbloesungPage() {
   const ohneZahl = ohneSchicht?.length;
   // Jede Quelle kann scheitern, auch die Freigaben, an denen die Abrufe hängen (direkt über
   // `?ansicht=ohne-schicht` geöffnet); dann steht der Fehler statt eines ewigen Ladens.
-  const ohneFehler =
-    freigabenQuery.isError ||
-    einheitenQuery.isError ||
-    periodenQuery.isError ||
-    laufendQuery.isError;
+  // Ohne Netz angehalten gilt wie gescheitert, sonst drehte der Spinner bis zum nächsten Netz
+  // (LLH-2376).
+  const ohneQuellen = [freigabenQuery, einheitenQuery, periodenQuery, laufendQuery] as const;
+  const ohneFehler = ohneQuellen.some((q) => q.isError || angehaltenOhneStand(q));
   const ohneNeuAbrufen = () => {
-    for (const q of [freigabenQuery, einheitenQuery, periodenQuery, laufendQuery])
-      if (q.isError) void q.refetch();
+    for (const q of ohneQuellen) if (q.isError || angehaltenOhneStand(q)) void q.refetch();
   };
   // Auf dem Handschirm tragen die Segmente keine Zahl (Platz neben dem Banner, LLH-1128); der
   // Kopf nennt sie dort wie überall. Im Handschuh-Betrieb bricht „Ohne Schicht“ zudem in zwei
@@ -826,7 +828,14 @@ export default function AbloesungPage() {
   return (
     <EinsatzSeite
       titel="Ablösung"
-      meta={`${laufende.length} laufend · ${faellig} fällig${ohneZahl ? ` · ${ohneZahl} ohne Schicht` : ''}`}
+      // Zahlen nur mit Stand: ohne Netz angehalten hieße „0 laufend“ sonst „es gibt keine“
+      // (LLH-2376); bis dahin hält der Platzhalter die Breite.
+      meta={
+        laufendQuery.data != null
+          ? `${laufende.length} laufend · ${faellig} fällig${ohneZahl ? ` · ${ohneZahl} ohne Schicht` : ''}`
+          : undefined
+      }
+      metaPlatzhalter="0 laufend · 0 fällig"
       dataUpdatedAt={laufendQuery.dataUpdatedAt}
       weitere={
         wirksam === 'plan'
@@ -1022,7 +1031,7 @@ export default function AbloesungPage() {
         </>
       ) : (
         <>
-          {listenQuery.isError && (
+          {(listenQuery.isError || listeOhneStand) && (
             <Alert
               type="error"
               showIcon
@@ -1042,7 +1051,7 @@ export default function AbloesungPage() {
           )}
           {listenQuery.isLoading ? (
             <Spin />
-          ) : liste.length === 0 ? (
+          ) : listeOhneStand ? null : liste.length === 0 ? (
             <SeitenLeer titel={LEER[listenArt]} />
           ) : (
             <section aria-label={BEREICH[listenArt]}>

@@ -29,7 +29,12 @@ import { holeRueckmeldungen } from '../api/meldungen';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { zulaufBand } from '../kraefte/zulauf';
 import { rueckmeldungJeEinheit } from '../meldungen/rueckmeldung';
-import { abrufZustand, zustandNachFreigabe, type AbrufZustand } from '../api/abrufZustand';
+import {
+  abrufZustand,
+  angehaltenOhneStand,
+  zustandNachFreigabe,
+  type AbrufZustand,
+} from '../api/abrufZustand';
 import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
 import { useMeldebildFilter } from '../kraefte/useMeldebildFilter';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
@@ -847,13 +852,14 @@ export default function KraefteuebersichtPage() {
   /** Eine Kennzahl aus einer Liste: gesperrt vor Fehler vor Laden, nie 0 (LLH-1462). */
   const kennzahl = <T,>(
     modulFrei: boolean | undefined,
-    q: { data: unknown; isError: boolean },
+    q: Parameters<typeof angehaltenOhneStand>[0] & { data: unknown; isError: boolean },
     grund: string,
     wert: () => T,
   ): KennzahlWert<T> =>
     modulFrei === false
       ? { zustand: 'gesperrt', grund }
-      : listenFehler || q.isError
+      : // Ohne Netz angehalten lädt nichts: „Stand unbekannt“ statt endlosem Laden (LLH-2376).
+        listenFehler || q.isError || angehaltenOhneStand(q)
         ? { zustand: 'fehler' }
         : modulFrei === undefined || q.data === undefined
           ? { zustand: 'laden' }
@@ -969,7 +975,8 @@ export default function KraefteuebersichtPage() {
     // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
     frei.einheiten === false ? (
       <span>{MODUL_EINHEITEN_GESPERRT}</span>
-    ) : freigabenGescheitert || einheitenQuery.isError ? (
+    ) : // Ohne Netz angehalten ist der Bestand nicht geladen, nicht leer (LLH-2376).
+    freigabenGescheitert || einheitenQuery.isError || angehaltenOhneStand(einheitenQuery) ? (
       <span>{PANEEL_FEHLER_TITEL}</span>
     ) : gefiltert ? (
       <span>Keine Einheit in dieser Auswahl</span>

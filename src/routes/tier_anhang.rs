@@ -17,7 +17,7 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Tiere;
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{pruefe_herkunft, PfadParam};
 use crate::tier::anhang::{self as tier_anhang, TierAnhangAnzeige};
 use crate::tier::repo as tier_repo;
 
@@ -93,6 +93,8 @@ pub async fn datei(
     let anhang_id =
         tier_anhang::anhang_id_fuer_download(&state.pool, ctx.einsatz.id, tier_id, id).await?;
     if fassung == Fassung::Original {
+        // Herkunft vor dem Vermerk (LLH-2190, `src/AGENTS.md`, „Herkunftsprüfung“).
+        pruefe_herkunft(&req_headers, true)?;
         let tier = tier_repo::laden(&state.pool, ctx.einsatz.id, tier_id).await?;
         let ablage = tier_anhang::ablage_name(tier.registrier_nr);
         original_freigeben(&state, &ctx, anhang_id, &ablage).await?;

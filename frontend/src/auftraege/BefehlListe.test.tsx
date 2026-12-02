@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -8,6 +8,7 @@ import { App as AntApp } from 'antd';
 import BefehlListe from './BefehlListe';
 import * as befehleApi from '../api/befehle';
 import { setzeViewportBreite } from '../test/viewport';
+import { setzeOnline } from '../test/utils';
 import { http, HttpResponse } from 'msw';
 import { ApiError } from '../api/client';
 import { server } from '../test/server';
@@ -355,6 +356,20 @@ function renderMitZone() {
     </QueryClientProvider>,
   );
 }
+
+describe('BefehlListe — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt endlosem Skelett', async () => {
+    setzeOnline(false);
+    renderListe();
+    expect(await screen.findByText('Befehle konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(screen.queryByText('Noch keine Befehle')).toBeNull();
+    expect(befehleApi.listeBefehle).not.toHaveBeenCalled();
+  });
+});
 
 describe('BefehlListe — Zeitstand (LFH-350 · H60)', () => {
   it('zeigt den Zeitstand in der Anzeigezone, nicht roh', async () => {

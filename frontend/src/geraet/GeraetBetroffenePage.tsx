@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { IconPersonPlus } from '../icons';
 import { useAuth } from '../auth/AuthContext';
 import { listePersonen } from '../api/einsatzPerson';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Person } from '../api/types';
 import Datensicht, { spaltenFuer } from '../components/Datensicht';
@@ -83,7 +84,8 @@ export default function GeraetBetroffenePage() {
         </Button>
       }
     >
-      {personenQuery.isError ? (
+      {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
+      {personenQuery.isError || angehaltenOhneStand(personenQuery) ? (
         <Alert type="error" showIcon title="Betroffene konnten nicht geladen werden" />
       ) : (
         <Datensicht

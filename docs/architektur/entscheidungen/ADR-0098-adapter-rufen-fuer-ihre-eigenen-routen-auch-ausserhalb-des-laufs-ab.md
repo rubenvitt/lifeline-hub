@@ -1,7 +1,7 @@
 ---
 id: ADR-0098
 titel: Adapter rufen für ihre eigenen Routen auch außerhalb des Laufs ab, mit entschlüsseltem Zugang je Abruf
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-25
 gilt_fuer:
   - src/adapter/live.rs

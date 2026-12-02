@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import QualifikationenTab from './QualifikationenTab';
 import { adminFixture } from '../test/fixtures';
 import { offeneRueckfrage } from '../test/rueckfrage';
@@ -350,5 +350,18 @@ describe('QualifikationenTab mit Stammdaten vom Hub (LLH-1493)', () => {
     const lokal = screen.getByText('Gruppenführer').closest('tr')!;
     expect(within(lokal).getByText('nur hier')).toBeInTheDocument();
     expect(within(lokal).getByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render(admin);
+    expect(
+      await screen.findByText('Qualifikationen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Keine Qualifikationen')).toBeNull();
   });
 });

@@ -21,7 +21,7 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Unfallhilfsstellen;
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{pruefe_herkunft, PfadParam};
 use crate::geraet::stelle;
 use crate::uhs::anhang::{self as uhs_anhang, UhsAnhangAnzeige, UHS_ABLAGE};
 use crate::uhs::repo as uhs_repo;
@@ -115,6 +115,9 @@ pub async fn datei(
             return Err(AppError::UnprocessableEntity(KEINE_VORSCHAU_MELDUNG.into()));
         }
     };
+    // Herkunft vor Vermerk und Lese-Audit (LLH-2190): die bereinigte Fassung lädt die eigene
+    // Oberfläche als `<img>`, dort nur die Site; das Original nie eingebettet.
+    pruefe_herkunft(&req_headers, fassung == Fassung::Original)?;
     let ablage = uhs_anhang::ablage_name(&uhs.bezeichnung);
     if fassung == Fassung::Original {
         original_freigeben(&state, &ctx, anhang_id, &ablage).await?;

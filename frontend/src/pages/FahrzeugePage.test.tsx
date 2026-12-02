@@ -2,12 +2,12 @@ import { ganzerText } from '../test/kuerzel';
 import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import type { ReactNode } from 'react';
 import { AdresseSteht } from '../test/adresseSteht';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders, sortTarget } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import type { QueryClient } from '@tanstack/react-query';
 import { setzeViewportBreite } from '../test/viewport';
 import { einsatzKeys } from '../api/queryKeys';
@@ -1872,6 +1872,37 @@ describe('FahrzeugePage · Datenzustände', () => {
 
     await waitFor(() => expect(knopf).toHaveClass('ant-btn-loading'));
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    for (const [ansicht, route] of [
+      ['Liste', '/einsaetze/7/fahrzeuge'],
+      ['FMS-Tableau', '/einsaetze/7/fahrzeuge?ansicht=tableau'],
+    ] as const) {
+      it(`${ansicht}: Kaltstart ohne Netz zeigt den Ladefehler statt Leertext oder Skelett`, async () => {
+        setzeOnline(false);
+        server.use(...gruenerBoden());
+        // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Disposition nicht.
+        const client = neuerQueryClient();
+        client.setQueryData(einsatzKeys.einsatz(7), einsatz());
+        client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture());
+        renderMitProviders(
+          <Routes>
+            <Route path="/einsaetze/:id/fahrzeuge" element={<FahrzeugePage />} />
+          </Routes>,
+          { route, datenRouter: true, client },
+        );
+        const alarm = (
+          await screen.findByText('Disponierte Fahrzeuge konnten nicht geladen werden')
+        ).closest<HTMLElement>('[role="alert"]')!;
+        expect(within(alarm).getByRole('button', { name: /Erneut abrufen$/ })).toBeInTheDocument();
+        expect(screen.queryByText('Noch keine Fahrzeuge disponiert')).toBeNull();
+        expect(screen.queryByRole('region', { name: 'FMS-Tableau' })).toBeNull();
+        expect(document.querySelector('.ant-skeleton')).toBeNull();
+      });
+    }
   });
 
   it('leere Dispositionsliste: Leertext und KEIN Fehler', async () => {

@@ -2,7 +2,7 @@
 titel: Instanzkopplung
 gruppen: [alle, administration]
 reihenfolge: 690
-quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs]
+quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -62,6 +62,9 @@ Für den System-Admin der anderen Installation (etwa im Einsatzleitwagen):
 
 1. Unter „Einstellungen“, „Instanzkopplung“ „Code einlösen“ wählen.
 2. „Adresse der anderen Instanz“ und „Kopplungscode“ eintragen und „Koppeln“ wählen.
+
+   ![Dialog „Code einlösen“ mit Adresse der anderen Instanz und Kopplungscode in vier Vierergruppen](../bilder/instanzkopplung/code-einloesen.png)
+
 3. Die neue Zeile unter „Gekoppelte Instanzen“ nennt den Fingerabdruck der anderen
    Installation. Er muss mit dem übereinstimmen, den deren Dialog gezeigt hat.
 
@@ -145,7 +148,7 @@ Konto umbenannt wurde, dessen Name der Hub auch vergibt):
 ### Am Spiegel erfassen
 
 Am Spiegel lassen sich nur die Erfassungen machen, die auch ohne Netz vormerkbar sind (Liste
-unter „Was am Spiegel geht“).
+und die übrigen Ausnahmen unter „Was am Spiegel geht“).
 
 1. Den Spiegel öffnen. Oben steht das Hinweisband „Spiegel von …“ mit dem Namen der anderen
    Installation.
@@ -271,6 +274,8 @@ Installation nicht mehr gekoppelt ist (Widerruf bei ausgeschalteter Führung je 
 ## Hintergrund
 
 ### Wer sich bei wem meldet
+
+![Skizze: Der ELW meldet sich jede Minute beim Hub und baut als einziger die Verbindung auf; über sie gehen die Stammdaten vom Hub zum ELW und die Einsätze in beide Richtungen, an der anderen Seite als Spiegel. Gekoppelt wird in drei Schritten: „Code ausstellen“ am Hub, Code und Adresse weitergeben, „Code einlösen“ am ELW und den Fingerabdruck vergleichen.](../bilder/instanzkopplung/skizze-kopplung.png)
 
 Die Installation, die den Code eingelöst hat, meldet sich jede Minute bei der anderen; die
 Zeile zeigt „diese Instanz meldet sich dort“ bzw. „meldet sich hier“ und wann die andere
@@ -444,7 +449,7 @@ einlösen.
 Bezieht die Organisation ihre Stammdaten aus einer Kopplung, trägt jede Zeile in den
 Stammdaten (Fahrzeuge, Material, Personal, Qualifikationen, Status-Kataloge, Einheitstypen,
 Einheiten- und Einsatz-Vorlagen, Schichtmodelle, Stichworte, Verpflegungsplan, Sprechgruppen,
-ETB-Bausteine, Externe Stellen, Führungsfunktionen) und in der Benutzerverwaltung „vom Hub“ oder
+ETB-Schnellbausteine, Externe Stellen, Führungsfunktionen) und in der Benutzerverwaltung „vom Hub“ oder
 „nur hier“. Bei den Unterkunft-Richtwerten gilt das je Richtwert: einen, den der Hub nicht
 setzt, kann der ELW für sich setzen. Von den Sprechgruppen kommt nur der Katalog der
 Organisation; die Sprechgruppen eines Einsatzes bleiben in ihrem Einsatz. Was vom Hub kommt, ist am ELW nur lesbar und zeigt „Wird am Hub gepflegt“. Ebenso
@@ -546,6 +551,8 @@ offenen Seiten.
 
 ### Spiegel
 
+![Skizze: Die führende Installation schreibt den Einsatz und gleicht ihn alle 5 Sekunden mit dem Spiegel der anderen Installation ab. Am Spiegel mit dem Hinweisband „Spiegel von …“ wird gelesen, gedruckt und gesucht; 16 Erfassungen gehen als Antrag an die führende Installation. Ein Antrag steht ausstehend, bis er übernommen oder mit Grund abgelehnt ist.](../bilder/instanzkopplung/skizze-spiegel.png)
+
 Wer einen Einsatz anlegt, führt ihn: Die Installation, an der er angelegt wurde, liefert ihn an
 die gekoppelten Installationen ihrer Organisation. Das gilt in beide Richtungen, für Einsätze des
 ELW am Hub wie für Einsätze des Hubs am ELW. Demo-Einsätze werden nicht gespiegelt. Ein
@@ -633,6 +640,13 @@ Installation wendet dieselben Regeln an und kann einen Antrag ablehnen (siehe
 Anhänge lassen sich an einem Antrag nicht mitschicken. Eine Maßnahme aufheben geht am Spiegel
 nicht, weil das auch ohne Netz nicht vormerkbar ist.
 
+Ausgenommen sind außerdem zwei Freigaben der Einsatzleitung, die nur an der eigenen Instanz
+gelten und nicht gespiegelt werden: Links des [Lagebilds für Externe](lagebild-extern.md)
+ausgeben und widerrufen, und den Einsatz für eine Anbindung freigeben oder die Freigabe beenden
+(siehe [Externe Lagemonitore](externe-lagemonitore.md)). Sie wirken sofort an dieser Instanz;
+nur ihr Eintrag im Einsatztagebuch geht als Antrag an die führende. Eine Anbindung nur mit
+„Meldungen einreichen“ lässt sich am Spiegel nicht freigeben.
+
 ### Anträge
 
 Ein Antrag steht „ausstehend“, bis die Installation, die den Einsatz führt, ihn übernommen oder
@@ -698,6 +712,8 @@ erhalten, behält er ihn samt Führung, ohne Alarm. Der Hub hält ihn dann wiede
 die Verwahrung folgt mit einem späteren Abgleich.
 
 ### Führung je Einsatz
+
+![Skizze: Hub und ELW über die Zeit. In Epoche 1 führt der Hub, der ELW hat den Spiegel. Mit der Übergabe führt in Epoche 2 der ELW. Verliert er die Verbindung, ist seine letzte Meldung die Bruchstelle. Mit der Notübernahme führt in Epoche 3 der Hub; der ELW schreibt weiter, bis die Übernahme mit seiner nächsten Meldung ankommt und dort jemand „Übernahme bestätigen“ oder „Widersprechen“ wählt.](../bilder/instanzkopplung/skizze-fuehrung.png)
 
 Die Führung je Einsatz schaltet der Betrieb mit `LIFELINE_FUEHRUNG` an beiden Installationen
 ein; ohne sie bleibt jeder Einsatz an der Installation, an der er angelegt wurde, und das Paneel

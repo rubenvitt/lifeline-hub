@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setzeZeitdarstellung } from '../anzeige/zeitDarstellungStore';
 import { meHandler, server } from '../test/server';
 import { adminFixture } from '../test/fixtures';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { herkunftHandler } from '../test/stammdatenHerkunft';
 import { waehleMenueEintrag } from '../test/menue';
 import {
@@ -303,5 +303,19 @@ describe('SchichtmodelleTab mit Stammdaten vom Hub (kjezbk06 D6)', () => {
     // Die Vorgabe kommt vom Hub: „Als Vorgabe setzen“ höbe sie erst auf, und das lehnt der Server
     // ab (409). Die Vorgabe folgt dem Hub.
     expect(within(menue).queryByRole('menuitem', { name: 'Als Vorgabe setzen' })).toBeNull();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    stelleBereit();
+    renderMitProviders(<SchichtmodelleTab />);
+    expect(
+      await screen.findByText('Schichtmodelle konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Schichtmodelle')).toBeNull();
   });
 });

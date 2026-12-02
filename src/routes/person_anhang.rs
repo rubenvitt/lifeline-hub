@@ -21,7 +21,7 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Personen;
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{pruefe_herkunft, PfadParam};
 use crate::person::anhang::{self as person_anhang, Ablage, PersonAnhangAnzeige};
 use crate::person::{audit_repo, repo as person_repo};
 
@@ -94,6 +94,9 @@ pub async fn datei(
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let fassung = param.fassung()?;
+    // Herkunft vor Vermerk und Lese-Audit (LLH-2190): die Vorschau lädt die eigene Oberfläche
+    // als `<img>`, dort nur die Site; das Original nie eingebettet.
+    pruefe_herkunft(&req_headers, fassung == Fassung::Original)?;
     let anhang_id =
         person_anhang::anhang_id_fuer_download(&state.pool, einsatz_id, person_id, id).await?;
     if fassung == Fassung::Original {

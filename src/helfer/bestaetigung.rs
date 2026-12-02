@@ -63,6 +63,12 @@ impl HelferStand {
         self.offen && self.helfer_zustand == HelferStatus::Unbestaetigt.as_str()
     }
 
+    /// Im Zustand `unbestaetigt`, gleich ob die Kopplung noch offen ist: kein Mensch hat sie
+    /// bestätigt (LLH-2193).
+    pub fn has_unbestaetigt_zustand(&self) -> bool {
+        self.helfer_zustand == HelferStatus::Unbestaetigt.as_str()
+    }
+
     pub fn ist_aktiv(&self) -> bool {
         self.offen && self.helfer_zustand == HelferStatus::Aktiv.as_str()
     }

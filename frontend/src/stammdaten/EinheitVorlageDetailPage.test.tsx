@@ -2,9 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { adminFixture } from '../test/fixtures';
 import { EINHEIT_TYPEN, RETTUNGSSTAFFEL, SANITAETSZUG, VORLAGEN } from '../test/einheitVorlagen';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
@@ -570,5 +570,19 @@ describe('EinheitVorlageDetailPage', () => {
     expect(screen.queryByLabelText('Person wählen')).toBeNull();
     expect(within(panel('Material')).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Material wählen')).toBeNull();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt „nicht gefunden“', async () => {
+    setzeOnline(false);
+    handler();
+    renderDetail(SANITAETSZUG.id);
+    expect(
+      await screen.findByText('Einheiten-Vorlagen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Einheiten-Vorlage nicht gefunden')).toBeNull();
   });
 });

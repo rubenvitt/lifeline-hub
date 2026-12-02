@@ -917,3 +917,93 @@ async fn live_person_und_etb_ohne_dateinamen_person_nur_mit_modulrecht() {
         }
     }
 }
+
+// ---------- Herkunftsprüfung (LLH-2190, ADR-0141) ----------
+
+/// Download mit Browser-Köpfen; liefert den Status.
+async fn download_mit_koepfen(
+    app: &axum::Router,
+    uri: String,
+    cookie: &str,
+    koepfe: &[(&str, &str)],
+) -> StatusCode {
+    let mut req = Request::builder().uri(uri).header(header::COOKIE, cookie);
+    for (name, wert) in koepfe {
+        req = req.header(*name, *wert);
+    }
+    app.clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+        .status()
+}
+
+/// Jede Fassung schreibt ein Lese-Audit: von einer Nachbarseite eingebettet, läuft auch die
+/// bereinigte nicht.
+#[tokio::test]
+async fn personen_anhang_bereinigt_same_site_ergibt_403_ohne_audit() {
+    let (app, pool, admin, einsatz, person) = start().await;
+    let id = abgelegt(&app, einsatz, person, &admin, "verletzung.jpg").await;
+    let etb_vorher = etb_inhalte(&pool, einsatz).await.len();
+    for (fassung, site) in [
+        ("bereinigt", "same-site"),
+        ("bereinigt", "cross-site"),
+        ("original", "same-site"),
+    ] {
+        let s = download_mit_koepfen(
+            &app,
+            format!("{}/{id}/file?fassung={fassung}", pfad(einsatz, person)),
+            &admin,
+            &[("sec-fetch-site", site), ("sec-fetch-dest", "image")],
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{fassung} {site}");
+    }
+    assert_eq!(audit_anhang(&pool, person).await, 0);
+    assert_eq!(
+        etb_inhalte(&pool, einsatz).await.len(),
+        etb_vorher,
+        "kein Vermerk"
+    );
+}
+
+/// Die eigene Oberfläche lädt die bereinigte Fassung als `<img>`; das Original nur als Abruf
+/// oder Download, nie eingebettet.
+#[tokio::test]
+async fn personen_anhang_bereinigt_als_bild_same_origin_laeuft() {
+    let (app, pool, admin, einsatz, person) = start().await;
+    let id = abgelegt(&app, einsatz, person, &admin, "verletzung.jpg").await;
+    let bild = [
+        ("sec-fetch-site", "same-origin"),
+        ("sec-fetch-dest", "image"),
+    ];
+    let s = download_mit_koepfen(
+        &app,
+        format!("{}/{id}/file", pfad(einsatz, person)),
+        &admin,
+        &bild,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(audit_anhang(&pool, person).await, 1);
+
+    let etb_vorher = etb_inhalte(&pool, einsatz).await.len();
+    let original = format!("{}/{id}/file?fassung=original", pfad(einsatz, person));
+    let s = download_mit_koepfen(&app, original.clone(), &admin, &bild).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Original eingebettet");
+    assert_eq!(audit_anhang(&pool, person).await, 1);
+    assert_eq!(etb_inhalte(&pool, einsatz).await.len(), etb_vorher);
+
+    let s = download_mit_koepfen(
+        &app,
+        original,
+        &admin,
+        &[
+            ("sec-fetch-site", "same-origin"),
+            ("sec-fetch-dest", "document"),
+        ],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "Original per Download");
+    assert_eq!(audit_anhang(&pool, person).await, 2);
+}

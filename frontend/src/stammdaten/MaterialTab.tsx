@@ -14,6 +14,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { listeKategorien, listeMaterial, setzeDienststatus } from '../api/material';
 import type { Material, MaterialArt } from '../api/types';
 import MaterialFormModal from './MaterialFormModal';
@@ -173,7 +174,8 @@ export default function MaterialTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): `Datensicht` führt den Kartenzweig an
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          kein Material" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {materialQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {materialQuery.isError || angehaltenOhneStand(materialQuery) ? (
         <SeitenFehler
           text="Material konnte nicht geladen werden"
           ursache={materialQuery.error}

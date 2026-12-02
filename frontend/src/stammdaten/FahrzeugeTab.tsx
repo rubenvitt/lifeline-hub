@@ -15,6 +15,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeFahrzeugVorschlaege, listeFahrzeuge, setzeDienststatus } from '../api/fahrzeuge';
 import type { Fahrzeug } from '../api/types';
 import FahrzeugFormModal from './FahrzeugFormModal';
@@ -202,7 +203,8 @@ export default function FahrzeugeTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): `Datensicht` führt den Kartenzweig an
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          keine Fahrzeuge" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {fahrzeugeQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {fahrzeugeQuery.isError || angehaltenOhneStand(fahrzeugeQuery) ? (
         <SeitenFehler
           text="Fahrzeuge konnten nicht geladen werden"
           ursache={fahrzeugeQuery.error}

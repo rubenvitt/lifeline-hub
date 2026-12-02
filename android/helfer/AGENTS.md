@@ -39,6 +39,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   `lifeline.helfer.testzustand`, nur in Debug-Bauten) und ein Bild in
   `android/helfer/src/test/…/BilderTest.kt` (Roborazzi, hell und dunkel, nach
   `android/helfer/build/bilder/`); `android-pruefung.yml` lädt sie als `android-helfer-bilder` hoch.
+  Die Bilder der Anwenderdoku (Kapitel `helfer-anmelden`) macht `DokuBilderTest` über
+  `scripts/helfer/doku-bilder.sh`; im gewöhnlichen Testlauf überspringt er sich
+  (`docs/anwender/AGENTS.md`, „Bilder der Helfer-App“).
 - **Ausliefern:** derselbe Signierschlüssel wie die Lifeline-App (`android/AGENTS.md`,
   „Signierschlüssel wechselt nie“), aber nur am Release-Tag: `android-helfer.yml`, Job `tag`
   (Handstart am Tag, auch aus `artefakte.yml`), Environment `signatur` nach der Tag-Herkunft

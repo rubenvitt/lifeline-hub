@@ -10,6 +10,7 @@ import SchnellAnlegen from '../components/SchnellAnlegen';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { useAuth } from '../auth/AuthContext';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import type { StammdatenArt } from '../api/types';
 import { HerkunftAbzeichen, useStammdatenHerkunft, VomHubGesperrt } from '../instanz/herkunft';
 import Knopfreihe from '../components/instrument/Knopfreihe';
@@ -216,7 +217,8 @@ export default function KatalogVerwaltung<T extends KatalogEintrag, W extends ob
       />
       {/* Der Fehler tauscht die Tabelle aus: sonst behauptete der Leertext einen leeren
           Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {query.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {query.isError || angehaltenOhneStand(query) ? (
         <SeitenFehler
           text={ladefehlerText}
           ursache={query.error}

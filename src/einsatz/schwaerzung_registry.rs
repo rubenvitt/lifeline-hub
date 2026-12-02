@@ -3391,8 +3391,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("umgebung", G_ENUM),
             scrub("schluessel", Strategie::Platzhalter, Z_EINSATZ),
             retain("angelegt_at", G_ZEIT),
-            // Critical Alerts erlaubt (0412): Merker der App-Einstellung, kein Personenbezug.
-            retain("kritisch", G_KONFIG),
+            // LLH-2158 (0412): ob iOS der App Critical Alerts erlaubt; technischer Schalter.
+            retain(
+                "kritisch",
+                "Schalter: Gerät erlaubt Critical Alerts (technisch, kein Personenbezug)",
+            ),
         ],
     },
     TabellenRegel {

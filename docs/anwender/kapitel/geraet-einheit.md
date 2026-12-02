@@ -2,7 +2,7 @@
 titel: Einheit am Gerät
 gruppen: [geraete]
 reihenfolge: 755
-quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/einsatz/modulRegistry.ts]
 ---
 
 ## Überblick
@@ -35,6 +35,9 @@ Gekoppelt wird nur an eine Einheit, die noch nicht aufgelöst ist.
    zuerst.
 2. Bei „Quittung offen:“ neben der eigenen Einheit „Quittieren“ wählen und mit „Empfang
    quittieren“ bestätigen.
+
+   ![„Aufträge“ am Handy der Einheit: oben ein dringender Auftrag mit „Quittung offen:“ und „Quittieren“ neben der Einheit, darunter ein quittierter Auftrag „In Bearbeitung“ mit „Vollzug melden“; unten die Navigation mit „Aufträge“, „Status“, „Melden“ und „Kontakte“](../bilder/geraet-einheit/auftraege.png)
+
 3. „Bearbeitung beginnen“ wählen, sobald der Auftrag in Arbeit ist.
 4. Ist er erledigt, „Vollzug melden“ wählen, die Rückmeldung eintragen und „Vollzug melden“
    bestätigen. Die Abnahme liegt bei der Einsatzleitung.
@@ -44,6 +47,9 @@ Gekoppelt wird nur an eine Einheit, die noch nicht aufgelöst ist.
 1. Unten „Status“ wählen. Oben steht der aktuelle Status der Einheit mit „seit“.
 2. Darunter steht je Status des Statuskatalogs eine Fläche. Die passende antippen. Die
    Einsatzleitung sieht den neuen Status sofort, das Einsatztagebuch hält den Wechsel fest.
+
+   ![„Status“ am Handy der Einheit: oben die Einheit mit dem aktuellen Status „S2 · Frei auf Wache“ und „seit“, darunter je Status eine Fläche von S1 bis S0, die Fläche des aktuellen Status hervorgehoben](../bilder/geraet-einheit/status.png)
+
 3. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“. Daneben getippt? „Rückgängig“
    antippen: Die Einheit steht wieder auf dem Status davor. Das geht nur direkt danach (höchstens
    zehn Minuten) und nur mit dem Handy, das gewechselt hat.
@@ -95,7 +101,7 @@ am Handy nicht, ebenso Aufträge erteilen oder abnehmen und Einheiten ändern. D
 entfernen kann nur die Führung.
 
 Ein Ziel unten erscheint nur, wenn das Modul dahinter im Einsatz freigegeben ist; „Kontakte“
-braucht das Modul Personen.
+braucht das Modul „Betroffene“.
 
 ### Kontakte und Personalien
 

@@ -866,6 +866,79 @@ describe('AusgabeAnsicht — Gerät an einer Verpflegungsstelle (LLH-1048 Teil I
       }),
     );
   });
+
+  describe('die eigene Stelle ist aufgelöst (LLH-2374)', () => {
+    const aufgeloest = () => ({ ...kueche(), status: 'aufgeloest' as const });
+    const ZAEHLTASTEN = ['+1', '+5', '+10', 'Menge …', '−1'];
+
+    it('Zähltasten gesperrt mit „Stelle aufgelöst“, „Ausgabe nachtragen“ bleibt und trägt die Stelle', async () => {
+      liefert([mittagAnKueche()], [aufgeloest()]);
+      zeigeAmGeraet();
+      await geladen();
+      await waitFor(() => expect(grund()).toHaveTextContent('Stelle aufgelöst'));
+      for (const t of ZAEHLTASTEN) {
+        expect(taste(t)).toBeDisabled();
+        expect(beschreibung(taste(t))).toBe('Stelle aufgelöst');
+      }
+      expect(taste(/^vegetarisch/)).toBeDisabled();
+      expect(platz()).toHaveTextContent('Feldküche BR Sportplatz');
+      await userEvent.click(taste('Ausgabe nachtragen'));
+      const dialog = await screen.findByRole('dialog', { name: 'Ausgabe nachtragen: Mittag' });
+      await userEvent.type(within(dialog).getByLabelText('Menge (EP)'), '4');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Nachtragen' }));
+      await waitFor(() =>
+        expect(erfasseAusgabe.mock.calls[0][2]).toMatchObject({
+          menge: 4,
+          verpflegungsstelle_id: FELDKUECHE,
+        }),
+      );
+    });
+
+    it('„Stelle aufgelöst“ geht „Zeitfenster vorbei“ vor', async () => {
+      liefert([mittagAnKueche()], [aufgeloest()]);
+      uhr.wert = JETZT.add(2, 'hour');
+      zeigeAmGeraet();
+      await geladen();
+      await waitFor(() => expect(grund()).toHaveTextContent('Stelle aufgelöst'));
+    });
+
+    it('wird sie während einer Sammlung aufgelöst, geht die Sammlung sofort hinaus; die Ablehnung steht an den Tasten', async () => {
+      erfasseAusgabe.mockRejectedValue(
+        new ApiError(409, 'Verpflegungsstelle ‚Feldküche BR Sportplatz‘ ist aufgelöst'),
+      );
+      const { client } = zeigeAmGeraet();
+      await geladen();
+      await waitFor(() => expect(platz()).toHaveTextContent('Feldküche BR Sportplatz'));
+      await userEvent.click(taste('+5'));
+      liefert([mittagAnKueche()], [aufgeloest()]);
+      await client.invalidateQueries();
+      // Ohne „Buchen“ und vor Ablauf der Ruhe: das offene Bündel geht beim Auflösen hinaus.
+      await waitFor(() =>
+        expect(erfasseAusgabe.mock.calls[0][2]).toMatchObject({
+          menge: 5,
+          verpflegungsstelle_id: FELDKUECHE,
+        }),
+      );
+      const zeile = document.querySelector<HTMLElement>('[data-lfh="ausgabe-ablehnung"]')!;
+      expect(await within(zeile).findByRole('alert')).toHaveTextContent('Nicht gebucht: 5 EP');
+      expect(taste('+1')).toBeDisabled();
+      expect(grund()).toHaveTextContent('Stelle aufgelöst');
+    });
+
+    it('ohne Netz sperrt die bekannte Auflösung ebenso', async () => {
+      liefert([mittagAnKueche()], [aufgeloest()]);
+      zeigeAmGeraet();
+      await geladen();
+      setzeOnline(false);
+      await waitFor(() =>
+        expect(document.querySelector('[data-lfh="ausgabe-offline"]')).toHaveTextContent(
+          'Offline vorgemerkt',
+        ),
+      );
+      expect(taste('+1')).toBeDisabled();
+      expect(grund()).toHaveTextContent('Stelle aufgelöst');
+    });
+  });
 });
 
 describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {

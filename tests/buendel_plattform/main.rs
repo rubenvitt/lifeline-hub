@@ -58,6 +58,8 @@ mod fehler_vertrag;
 mod geraet_routen_guard;
 #[path = "../health.rs"]
 mod health;
+#[path = "../herkunft.rs"]
+mod herkunft;
 #[path = "../json_extractor_guard.rs"]
 mod json_extractor_guard;
 #[path = "../lesefrist_guard.rs"]

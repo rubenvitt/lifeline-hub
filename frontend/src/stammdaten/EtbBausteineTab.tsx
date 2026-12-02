@@ -9,6 +9,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { deaktiviereBaustein, listeBausteine } from '../api/etbBaustein';
 import type { EtbBaustein } from '../api/types';
 import { Knopfreihe, Stapel, monoStil, schriftStil } from '../components/instrument';
@@ -202,9 +203,10 @@ export default function EtbBausteineTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): `Datensicht` führt den Kartenzweig an
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Keine
          Bausteine" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {query.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {query.isError || angehaltenOhneStand(query) ? (
         <SeitenFehler
-          text="ETB-Bausteine konnten nicht geladen werden"
+          text="ETB-Schnellbausteine konnten nicht geladen werden"
           ursache={query.error}
           onWiederholen={() => void query.refetch()}
         />

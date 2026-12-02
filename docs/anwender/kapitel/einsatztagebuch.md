@@ -141,7 +141,8 @@ der Zeitachse erscheinen wird.
    Fußzeile nennt „Zeit liegt in der Zukunft“, das Feld hat den Cursor, Text und Felder bleiben.
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
-   Liste der Felder und darunter die Textbausteine der Organisation.
+   Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation
+   ([Stammdaten](stammdaten.md)).
 5. Wer mehrere Einträge vom selben Absender hintereinander erfasst, setzt das Häkchen „Werte
    behalten“: „Von“, „An“, „Weg“ und der Typ bleiben dann nach dem Erfassen stehen, eine Folge von
    Anordnungen bleibt also Anordnungen. Die Zeit bleibt nie stehen. Ohne Häkchen beginnt der nächste
@@ -242,7 +243,8 @@ dieselben Einträge, auch im Druck.
 Eingeblendete Systemeinträge stehen dort als „system=an“. Ein älterer Link ohne diese Angabe, der
 früher die Systemeinträge mitzeigte, zeigt sie nicht mehr; ein Link auf einen einzelnen
 Systemeintrag blendet sie selbst ein und meldet „Systemeinträge eingeblendet, um den Eintrag zu
-zeigen“. Auf schmalen Bildschirmen
+zeigen“. Für einen Link auf die Druckansicht gilt das Umgekehrte: ohne Angabe druckt sie alles
+([Drucken und Export](drucken-export.md)). Auf schmalen Bildschirmen
 rollt der Typ einzeilig im Kopf, die übrigen Filter liegen hinter dem Knopf „Filter“, der die Zahl
 gesetzter Filter trägt (eingeblendete Systemeinträge zählen mit); dort klebt nichts, der Sendestatus
 steht neben dem Typ.
@@ -374,8 +376,7 @@ gedämpfte Schrift, der Text ungekürzt.
 Systemeinträge innerhalb einer Stunde direkt aufeinander, fasst das ETB sie zu einer Zeile
 „3 Systemeinträge · 1301–1312 · anzeigen“ zusammen; „anzeigen“ klappt sie auf, „zuklappen“
 wieder zu. Ein Systemeintrag mit Berichtigung, Nachtrag, Anhang, Dokument oder Verweis steht immer
-einzeln. Unter dem Typfilter „System“, bei einer Volltextsuche und im Druck wird nichts
-zusammengefasst; ein Link auf einen zusammengefassten Eintrag klappt seine Zeile auf.
+einzeln. Bei einer Volltextsuche und im Druck wird nichts zusammengefasst; ein Link auf einen zusammengefassten Eintrag klappt seine Zeile auf.
 
 ### Entwürfe auf dem Gerät
 

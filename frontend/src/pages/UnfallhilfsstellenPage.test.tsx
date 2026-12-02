@@ -1,4 +1,4 @@
-import { sortTarget } from '../test/utils';
+import { setzeOnline, sortTarget } from '../test/utils';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,14 +58,18 @@ function renderPage(
   {
     adresseSteht = false,
     daneben = null,
+    vorbelegen,
   }: {
     /** Hält den Router-Commit an (LLH-1558); die Anzeige sieht die Adresse weiter. */
     adresseSteht?: boolean;
     /** Neben der Seite, etwa ein Link auf eine Adresse derselben Seite. */
     daneben?: ReactNode;
+    /** Cache vor dem Rendern belegen, etwa den Einsatz aus dem vorgehaltenen Lagebild. */
+    vorbelegen?: (qc: QueryClient) => void;
   } = {},
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vorbelegen?.(qc);
   const seite = (
     <Routes>
       <Route path="/einsaetze/:id/unfallhilfsstellen/liste" element={<UnfallhilfsstellenPage />} />
@@ -313,6 +317,23 @@ describe('UnfallhilfsstellenPage', () => {
     expect(
       screen.queryByText('Unfallhilfsstellen konnten nicht geladen werden'),
     ).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Unfallhilfsstellen erfasst“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Liste nicht.
+      renderPage(undefined, {
+        vorbelegen: (qc) => qc.setQueryData(einsatzKeys.einsatz(1), einsatzAntwort()),
+      });
+      expect(
+        await screen.findByText('Unfallhilfsstellen konnten nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Unfallhilfsstellen erfasst')).toBeNull();
+    });
   });
 
   it('zeigt bei leerer Liste den Leertext und KEINEN Fehler', async () => {

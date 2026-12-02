@@ -1,11 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { globalKeys } from '../api/queryKeys';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import FahrzeugDetailPage from './FahrzeugDetailPage';
 import FahrzeugeTab from './FahrzeugeTab';
 import { fahrzeugDetailPfad } from './stammdatenDetail';
@@ -339,5 +339,17 @@ describe('FahrzeugDetailPage — Demo-Marke', () => {
     renderRoute('/admin/stammdaten/fahrzeuge/7');
     const kopf = await screen.findByRole('heading', { level: 1, name: /Florian 1/ });
     expect(kopf.textContent?.includes('Demo')).toBe(istDemo);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt „nicht gefunden“', async () => {
+    setzeOnline(false);
+    handler();
+    renderRoute('/admin/stammdaten/fahrzeuge/7');
+    expect(await screen.findByText('Fahrzeuge konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Fahrzeug nicht gefunden')).toBeNull();
   });
 });

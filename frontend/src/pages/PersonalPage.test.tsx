@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders, sortTarget } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import type { QueryClient } from '@tanstack/react-query';
 import { setzeViewportBreite } from '../test/viewport';
 import { einsatzKeys } from '../api/queryKeys';
@@ -1197,6 +1197,29 @@ describe('PersonalPage · Datenzustände', () => {
     await oeffnePersonalAuswahl();
     expect(await screen.findByText('Keine freien Personen')).toBeInTheDocument();
     expect(screen.queryByText('Personalliste konnte nicht geladen werden')).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt Leertext', async () => {
+      setzeOnline(false);
+      server.use(...gruenerBoden());
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Disposition nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(7), einsatz());
+      client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture());
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        </Routes>,
+        { route: '/einsaetze/7/personal', client },
+      );
+      expect(
+        await screen.findByText('Disponiertes Personal konnte nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Noch kein Personal disponiert')).toBeNull();
+    });
   });
 });
 

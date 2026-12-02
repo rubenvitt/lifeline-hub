@@ -12,6 +12,7 @@ import { useZeilenFehler } from '../components/useZeilenFehler';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import {
   legeStichwortVorschlagAn,
   listeStichwortVorschlaege,
@@ -253,7 +254,8 @@ export default function StichworteTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): `Datensicht` führt den Kartenzweig an
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          keine Stichworte" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {vorschlaegeQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {vorschlaegeQuery.isError || angehaltenOhneStand(vorschlaegeQuery) ? (
         <SeitenFehler
           text="Stichworte konnten nicht geladen werden"
           ursache={vorschlaegeQuery.error}

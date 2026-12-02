@@ -8,6 +8,7 @@ import LagemeldungenPage from './LagemeldungenPage';
 import type { LageMeldung } from '../api/types';
 import { alsOrtszeit } from '../anzeige/zeitEingabe';
 import { setzeOnline } from '../test/utils';
+import { einsatzKeys } from '../api/queryKeys';
 import { freigabenFixture } from '../test/fixtures';
 import { waehle } from '../test/auswahlListe';
 import { queueLeerenFuerTests, schreibaktionEinreihen } from '../offline/queue';
@@ -469,6 +470,24 @@ describe('LagemeldungenPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
     expect(screen.queryByText('Noch keine lagerelevanten Meldungen übergeben')).toBeNull();
+  });
+
+  // LLH-2376: ohne Netz und ohne Stand ist die Liste nicht geladen, nicht leer.
+  it('ohne Netz und ohne Stand: Fehlermeldung, kein „Noch keine Lagemeldungen“ (LLH-2376)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild.
+    client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+    client.setQueryData(einsatzKeys.einsatz(1), einsatz('beobachter'));
+    client.setQueryDefaults(einsatzKeys.modulFreigaben(1), { staleTime: Infinity });
+    client.setQueryData(einsatzKeys.modulFreigaben(1), {});
+    setzeOnline(false);
+    renderPage(undefined, client);
+    expect(
+      await screen.findByText('Lagemeldungen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Lagemeldungen')).toBeNull();
+    expect(listeLageMeldungen).not.toHaveBeenCalled();
   });
 
   // LLH-1758: eine vorgemerkte Lagemeldung steht als „Nicht gesendet“ über der Zeitachse.

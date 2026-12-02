@@ -2,7 +2,7 @@
 titel: Rechte im Einsatz
 gruppen: [fuehrung, administration]
 reihenfolge: 40
-quellen: [src/einsatz/berechtigung.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
+quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
 ---
 
 ## Überblick
@@ -10,7 +10,8 @@ quellen: [src/einsatz/berechtigung.rs, frontend/src/einsatz/rollenVokabular.ts, 
 Was eine Person in einem Einsatz darf, hängt an ihrer Rolle in diesem Einsatz: **Einsatzleitung**,
 **Führungspersonal**, **Mitarbeit** oder **Beobachter**. Die Rollen vergibt die Einsatzleitung eines laufenden
 Einsatzes in den Einstellungen des Einsatzes, Reiter „Zugriff“. Ohne Rolle lesen Führungskräfte
-der Organisation und System-Admins mit; schreiben dürfen sie dort nur eingeschränkt.
+der Organisation und System-Admins jeden Einsatz der eigenen Organisation mit. Die Führungskraft
+schreibt dort nichts, der System-Admin nur die Verwaltungsangaben.
 
 ## Abläufe
 

@@ -98,6 +98,25 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
   Betreuung, Meldungen, Aufträge, Befehl, Lagebericht, Erinnerungen, ETB und Gefahrengebiete. Was fehlt,
   füllt die Bilder-Spec selbst über die API (`fuelle`, `demoEinsatz`); das Demo-Szenario wird
   dafür nicht erweitert. Kartenkacheln aus `e2e/kartenFixture.ts`.
+- **Skizzen** (LLH-2273, Entscheidung Ruben 02.12.2026): was keine Ansicht zeigt (wer sich bei
+  wem meldet, wer führt), erklärt eine Skizze. Quelle ist ein SVG von Hand unter
+  `skizzen/<kapitel>/<name>.svg`, gefärbt nur über die Rollen der App (`var(--lfh-…)`,
+  `currentColor`; kein fester Farbwert, kein Skript, kein eingebettetes Bild, keine fremde
+  Adresse), gezeichnet in der Instrumententafel: Radius 0, Haarlinien, Augenbraue in Versalien,
+  Zahlen in Mono, Blau für Verweise und Pfeile, Rot nur als Markenquadrat. Die Bilder-Spec des
+  Kapitels ruft `skizze(page, '<kapitel>', '<name>')` (`e2e/doku-bilder/kern.ts`): der Helfer
+  setzt das SVG in die laufende Hilfe und fotografiert es hell und dunkel als
+  `bilder/<kapitel>/skizze-<name>.png`. Eine Skizze steht nur unter `## Hintergrund`, direkt unter
+  dem `###`, den sie erklärt, höchstens eine je `###`; Fotos stehen in den Abläufen. Sie zeigt
+  nur, was der Text des Kapitels sagt, in kurzen Beschriftungen mit dessen Begriffen; der
+  Alt-Text sagt ihre ganze Aussage, denn sie trägt nie allein eine Aussage. Vorlage:
+  `skizzen/instanzkopplung/`.
+- **Bilder der Helfer-App** (LLH-2273): die native App fotografiert der Bildlauf nicht. Ihre
+  Bilder macht `DokuBilderTest` der Android-Helfer-App (Robolectric und Roborazzi, ohne Gerät,
+  ein Testzustand je Bild, 390 dp breit, Faktor 1, hell und dunkel über die Nachtqualifikation);
+  er schreibt nach `bilder/helfer-anmelden/` und läuft nur über
+  `scripts/helfer/doku-bilder.sh` (braucht das Android-SDK). Die Android-Ansicht steht für beide
+  Plattformen. Wer eine gezeigte Seite umbaut, fährt das Skript (Mitänderungsregel, Punkt 4).
 - **Kein Bildvergleich, kein Gate auf Pixel:** die Bilder sind Doku. Ihre Frische trägt die
   Mitänderungsregel.
 - **App:** `hilfe/bilder.ts` bindet die Dateien als Adressen ein (`?url`), `hilfe/HilfeBild.tsx`
@@ -114,7 +133,9 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
 `frontend/src/hilfe/anwenderdoku.guard.test.ts`: Kopf, Reihenfolge, Quellen existieren, Links
 treffen, nur GFM; die vier Abschnitte in Reihenfolge, je Ablauf nummerierte Schritte und
 höchstens ein Bild; Bilder nur `../bilder/<eigenes-kapitel>/<name>.png`, Alt-Text da, Datei und
-dunkle Fassung da, beide höchstens 300 KB; nichts unter `bilder/`, das kein Kapitel zeigt. Allein fahren:
+dunkle Fassung da, beide höchstens 300 KB; nichts unter `bilder/`, das kein Kapitel zeigt;
+Skizzen nur unter „Hintergrund“ (höchstens eine je `###`, dort keine Fotos), Quelle und Bild
+paarweise, Quellen nur mit Rollenfarben. Allein fahren:
 `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts` in
 `frontend/`. Er prüft nicht, ob ein Kapitel oder Bild noch stimmt; das trägt die
 Mitänderungsregel im Review.

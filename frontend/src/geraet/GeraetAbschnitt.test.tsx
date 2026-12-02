@@ -7,7 +7,7 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { appRouten } from '../App';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
 import type {
@@ -20,6 +20,7 @@ import type {
   GeraetAnzeige,
   LageZone,
 } from '../api/types';
+import { einsatzKeys } from '../api/queryKeys';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { ordneEinheiten } from './GeraetAbschnittPage';
 import { isEigenerEmpfaenger } from './GeraetAuftraegePage';
@@ -158,10 +159,10 @@ function stelleBereit(g: GeraetAnzeige = geraet()) {
   return { quittiert, gesendet };
 }
 
-function renderApp(route: string) {
+function renderApp(route: string, client = neuerQueryClient()) {
   const router = createMemoryRouter(appRouten, { initialEntries: [route] });
   render(
-    <QueryClientProvider client={neuerQueryClient()}>
+    <QueryClientProvider client={client}>
       <ThemeModeProvider>
         <ConfigProvider>
           <AntApp>
@@ -696,6 +697,47 @@ describe('Abschnittsgerät — Speicherfehler am Ort (LFH-1077)', () => {
     expect(feld).toHaveValue('Deich gehalten');
     expect(document.querySelectorAll('[data-fehler]')).toHaveLength(0);
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Abschnitt ohne Stand: „konnte nicht geladen werden“ statt „nicht mehr vorhanden“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/abschnitt');
+    expect(await screen.findByText('Abschnitt konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Abschnitt nicht mehr vorhanden')).toBeNull();
+  });
+
+  it('Einheiten ohne Stand: „konnten nicht geladen werden“ statt „Keine Einheiten“', async () => {
+    stelleBereit();
+    const client = neuerQueryClient();
+    // Die Seite steht erst nach der Sitzung; bis dahin räumte `gcTime: 0` den Eintrag weg.
+    client.setQueryDefaults(einsatzKeys.abschnitte(7), { gcTime: Infinity });
+    client.setQueryData(einsatzKeys.abschnitte(7), [NORD, NORD_OST]);
+    setzeOnline(false);
+    renderApp('/geraet/7/abschnitt', client);
+    expect(await screen.findByText('Einheiten konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Keine Einheiten')).toBeNull();
+    expect(screen.getAllByText('nicht geladen').length).toBeGreaterThan(0);
+  });
+
+  it('Aufträge ohne Stand: „konnten nicht geladen werden“ statt „Keine offenen Aufträge“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/auftraege');
+    expect(await screen.findByText('Aufträge konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Keine offenen Aufträge')).toBeNull();
+  });
+
+  it('eigene Meldungen ohne Stand: „konnten nicht geladen werden“ statt „Noch keine Meldungen“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/melden');
+    expect(await screen.findByText('Meldungen konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Meldungen von dieser Stelle')).toBeNull();
   });
 });
 

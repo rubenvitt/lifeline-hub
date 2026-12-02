@@ -48,17 +48,19 @@ impl<S: Send + Sync> FromRequestParts<S> for PeerIp {
     }
 }
 
-/// Extractor für eine GET-Route mit Wirkung (LLH-2187, ADR-0116): Die Anfrage kommt aus Lifeline
-/// Hub selbst oder ist eingetippt, nicht über einen Link von einer anderen Seite.
+/// Extractor für eine GET-Route mit Wirkung (LLH-2187, ADR-0116; LLH-2190, ADR-0141,
+/// `src/AGENTS.md`, „Herkunftsprüfung“): Die Anfrage kommt aus Lifeline Hub selbst oder ist
+/// eingetippt, nicht über einen Link oder eine Einbettung von einer anderen Seite.
 ///
 /// Eine Top-Level-Navigation trägt das `SameSite=Lax`-Sitzungscookie, auch von einer fremden
 /// Seite oder einem Nachbar-Port desselben Hosts. Der Browser sagt im Kopf `Sec-Fetch-Site`, woher
 /// sie kommt: `same-origin` (eigene Oberfläche) und `none` (eingetippt, Lesezeichen) gehen durch,
-/// jeder andere Wert ergibt 403. Fehlt der Kopf, geht die Anfrage durch: Skripte und `curl`
-/// senden ihn nicht, und ohne Browser gibt es kein Auslösen durch eine fremde Seite.
+/// jeder andere Wert ergibt 403. `Sec-Fetch-Dest` sagt, wofür: `empty` (`fetch`, Download) und
+/// `document` (Seitenaufruf) gehen durch, eine Einbettung (`image`, `script` …) ergibt 403. Fehlen
+/// die Köpfe, geht die Anfrage durch: Skripte und `curl` senden sie nicht, und ohne Browser gibt
+/// es kein Auslösen durch eine fremde Seite.
 ///
-/// Die allgemeine Herkunftsprüfung für alle Routen ist LLH-2190; sie kann diesen Extractor
-/// übernehmen oder ersetzen.
+/// Schreibende Methoden prüft davor schon die Schicht `origin_check` (LLH-2190) für alle Routen.
 #[derive(Debug, Clone, Copy)]
 pub struct SameOriginRequest;
 
@@ -66,16 +68,29 @@ impl<S: Send + Sync> FromRequestParts<S> for SameOriginRequest {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        match parts.headers.get("sec-fetch-site") {
-            None => Ok(SameOriginRequest),
-            Some(wert) if wert == "same-origin" || wert == "none" => Ok(SameOriginRequest),
-            Some(_) => Err(AppError::ForbiddenMit(
-                "Diese Adresse lässt sich nur aus Lifeline Hub selbst oder eingetippt abrufen, \
-                 nicht über einen Link von einer anderen Seite."
-                    .into(),
-            )),
-        }
+        pruefe_herkunft(&parts.headers, true).map(|()| SameOriginRequest)
     }
+}
+
+/// Die Prüfung von [`SameOriginRequest`] für einen Handler, der erst nach dem Lesen der Fassung
+/// weiß, ob er etwas bewirkt (Anhang-Downloads, LLH-2190). `ziel_pruefen = false` prüft nur
+/// `Sec-Fetch-Site`: für Fassungen, die die eigene Oberfläche als `<img>` lädt.
+pub fn pruefe_herkunft(headers: &HeaderMap, ziel_pruefen: bool) -> Result<(), AppError> {
+    let fremde_seite = headers
+        .get("sec-fetch-site")
+        .is_some_and(|wert| wert != "same-origin" && wert != "none");
+    let eingebettet = ziel_pruefen
+        && headers
+            .get("sec-fetch-dest")
+            .is_some_and(|wert| wert != "empty" && wert != "document");
+    if fremde_seite || eingebettet {
+        return Err(AppError::ForbiddenMit(
+            "Diese Adresse lässt sich nur aus Lifeline Hub selbst oder eingetippt abrufen, \
+             nicht über einen Link von einer anderen Seite."
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Netze der vertrauenswürdigen Reverse-Proxys (`--trusted-proxies`). Prozessweit statt in
@@ -576,6 +591,79 @@ mod tests {
     #[tokio::test]
     async fn anfrage_ohne_sec_fetch_site_geht_durch() {
         assert!(herkunft(None).await.is_ok());
+    }
+
+    /// LLH-2190: Kopfzeilen mit `Sec-Fetch-Site` und `Sec-Fetch-Dest` (je optional).
+    fn koepfe(site: Option<&'static str>, dest: Option<&'static str>) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        if let Some(wert) = site {
+            h.insert("sec-fetch-site", HeaderValue::from_static(wert));
+        }
+        if let Some(wert) = dest {
+            h.insert("sec-fetch-dest", HeaderValue::from_static(wert));
+        }
+        h
+    }
+
+    /// Prüft `SameOriginRequest` an einer Anfrage mit den gegebenen Köpfen.
+    async fn herkunft_mit(
+        site: Option<&'static str>,
+        dest: Option<&'static str>,
+    ) -> Result<SameOriginRequest, AppError> {
+        let mut req = Request::builder()
+            .uri("/api/backup")
+            .body(Body::empty())
+            .unwrap();
+        *req.headers_mut() = koepfe(site, dest);
+        let (mut parts, _) = req.into_parts();
+        SameOriginRequest::from_request_parts(&mut parts, &()).await
+    }
+
+    #[tokio::test]
+    async fn eingebettet_als_bild_oder_skript_wird_abgelehnt() {
+        for dest in ["image", "script", "style", "iframe", "object"] {
+            assert!(
+                matches!(
+                    herkunft_mit(Some("same-origin"), Some(dest)).await,
+                    Err(AppError::ForbiddenMit(_))
+                ),
+                "{dest:?} muss abgelehnt werden"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn abruf_aus_der_oberflaeche_und_seitenaufruf_gehen_durch() {
+        for dest in ["empty", "document"] {
+            assert!(
+                herkunft_mit(Some("same-origin"), Some(dest)).await.is_ok(),
+                "{dest:?}"
+            );
+        }
+        assert!(herkunft_mit(Some("none"), Some("document")).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn nur_sec_fetch_dest_ohne_site_wird_geprueft() {
+        assert!(herkunft_mit(None, Some("empty")).await.is_ok());
+        assert!(matches!(
+            herkunft_mit(None, Some("image")).await,
+            Err(AppError::ForbiddenMit(_))
+        ));
+    }
+
+    #[test]
+    fn nur_site_laesst_die_eigene_einbettung_zu() {
+        assert!(pruefe_herkunft(&koepfe(Some("same-origin"), Some("image")), false).is_ok());
+        assert!(pruefe_herkunft(&koepfe(None, None), false).is_ok());
+        assert!(matches!(
+            pruefe_herkunft(&koepfe(Some("same-site"), Some("image")), false),
+            Err(AppError::ForbiddenMit(_))
+        ));
+        assert!(matches!(
+            pruefe_herkunft(&koepfe(Some("same-origin"), Some("image")), true),
+            Err(AppError::ForbiddenMit(_))
+        ));
     }
 
     #[tokio::test]

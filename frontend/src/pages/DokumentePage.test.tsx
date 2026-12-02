@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import type { ReactNode } from 'react';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { dokumentDownloadPfad } from '../api/dokumente';
 import DokumentePage from './DokumentePage';
@@ -629,6 +629,27 @@ describe('DokumentePage', () => {
     expect(screen.queryByText('Noch keine Dokumente abgelegt.')).not.toBeInTheDocument();
     // Der Seitenrahmen steht trotzdem — der Fehler ersetzt nur die Liste.
     expect(screen.getByRole('heading', { level: 1, name: /Dokumente/ })).toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Dokumente abgelegt.“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Liste nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatzAktiv);
+      server.use(meHandler(nutzer));
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/dokumente" element={<DokumentePage />} />
+        </Routes>,
+        { route: '/einsaetze/1/dokumente', client },
+      );
+      expect(await screen.findByText('Dokumente konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Dokumente abgelegt.')).toBeNull();
+    });
   });
 
   it('zeigt einen Seitenfehler, wenn der Einsatz nicht lädt', async () => {

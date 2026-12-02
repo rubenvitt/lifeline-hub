@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs]
 ---
 
 ## Überblick
@@ -92,15 +92,15 @@ sie.
    „Stand der Übernahme“ mit ⧖ und „aus der Vorfassung“; eine neue Übernahme im Abschnitt bringt
    die aktuellen Zahlen.
 
-### Einen Lagebericht per E-Mail, Fax oder Matrix senden
+### Einen Lagebericht per E-Mail, Fax, Matrix oder Threema senden
 
 Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
 
 1. Einen freigegebenen Bericht öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen. Die Adressen stehen je Stelle unter
-   ihrem Namen, jede einzeln mit „Mail“, „Matrix“ oder „Fax“ davor. Vorbelegt ist je Stelle aus dem Verteiler des
-   Berichts genau eine Adresse: ihr erster Matrix-Raum, sonst ihre erste Mailadresse; eine
-   Faxnummer wird immer selbst angekreuzt. Soll dieselbe Stelle den Bericht auf mehreren Wegen
+   ihrem Namen, jede einzeln mit „Mail“, „Matrix“, „Fax“ oder „Threema“ davor. Vorbelegt ist je
+   Stelle aus dem Verteiler des Berichts genau eine Adresse: ihr erster Matrix-Raum, sonst ihre
+   erste Threema-ID, sonst ihre erste Mailadresse; eine Faxnummer wird immer selbst angekreuzt. Soll dieselbe Stelle den Bericht auf mehreren Wegen
    bekommen, die weitere Adresse dazu ankreuzen. Eine Adresse, an die diese Fassung schon ging,
    steht mit „gesendet“ da und ist nicht wählbar.
 
@@ -113,12 +113,11 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
    wählen.
 
 Hat keine Stelle eine Adresse, steht im Dialog „Keine Adresse hinterlegt“, für Admins mit dem Weg
-„Adressen bei den Externen Stellen eintragen“. Ist kein Mailserver eingerichtet, meldet der Dialog
-„Kein Mailserver eingerichtet“, fehlt der Faxzugang, „Kein Faxzugang eingerichtet“. Fehlt das
-Matrix-Konto oder ist es angehalten, lehnt der Server erst beim Senden ab, und es geht nichts
-hinaus: danach sind die Matrix-Räume mit „Kein Matrix-Konto eingerichtet“ bzw. „Das Matrix-Konto
-ist angehalten“ gesperrt, und je betroffener Stelle ist stattdessen ihre erste Mailadresse
-angekreuzt. Erneut „Senden“ wählen.
+„Adressen bei den Externen Stellen eintragen“. Ob die Anbindung eines Weges fehlt oder angehalten
+ist, prüft erst „Senden“: dann geht nichts hinaus, die Adressen dieses Weges sind mit dem Grund
+gesperrt, etwa „Kein Mailserver eingerichtet“, „Kein Faxzugang eingerichtet“ oder „Das
+Matrix-Konto ist angehalten“, und je betroffener Stelle ist die nächste freie Adresse angekreuzt.
+Für eine gesperrte Faxnummer rückt nichts nach. Erneut „Senden“ wählen.
 
 ## Hintergrund
 
@@ -185,6 +184,13 @@ beim freien Bericht aus dem „Bericht“; ist der Abschnitt leer, fehlen sie. �
 der aktuelle Bericht noch nicht fortgeschrieben ist; eine Fortschreibung in Arbeit steht unter
 „In Arbeit“.
 
+Die „Zusammenfassung“ des jüngsten freigegebenen Lagevortrags zur Information geht mit der Freigabe
+nach außen: an jeden Link des [Lagebilds für Externe](lagebild-extern.md) der Stufe „Lagebild“,
+dort unter der Überschrift „Lagemeldung“, und an die
+[externen Lagemonitore](externe-lagemonitore.md). Sie geht so hinaus, wie sie freigegeben ist;
+Namen gehören vor der Freigabe nicht hinein. Die anderen Abschnitte und Vorlagen bleiben im
+System.
+
 ### Verteiler
 
 Der Verteiler ist freiwillig und fasst höchstens 50 Einträge; Personen und Fahrzeuge gehören
@@ -212,8 +218,9 @@ Der Versand gilt nur für Stellen mit hinterlegter Mailadresse, hinterlegtem Mat
 hinterlegter Threema-ID (Kapitel [Stammdaten](stammdaten.md), „Externe Stellen“) und braucht für
 jeden Weg die passende Anbindung der Organisation: einen Mailserver, ein Matrix-Konto bzw. ein
 Threema-Gateway (Kapitel [Anbindungen](anbindungen.md)). Vorgewählt ist je Stelle eine Adresse:
-der Matrix-Raum, sonst die Threema-ID, sonst die Mailadresse. Fehlt eine Anbindung, sperrt der
-Dialog nach dem Senden die Adressen dieses Weges und wählt je Stelle die nächste vor. Ein Mensch löst jeden Versand aus; nichts geht von selbst hinaus.
+der Matrix-Raum, sonst die Threema-ID, sonst die Mailadresse. Fehlt eine Anbindung, lehnt der
+Server beim Senden ab; der Dialog sperrt danach die Adressen dieses Weges und wählt je Stelle die
+nächste vor. Ein Mensch löst jeden Versand aus; nichts geht von selbst hinaus.
 
 - **Nur freigegebene, jüngste Fassung.** Gesendet wird der Text der Freigabe mit den Anlagen als
   Bilder und einem Fuß mit Einsatz, Absender und Zeit. Wird inzwischen eine neuere Fassung
@@ -288,8 +295,10 @@ Sonst gilt alles wie beim Versand per E-Mail.
 ### Anlagen
 
 Im Entwurf lässt sich mit „Fernmeldeskizze anfügen“ die Fernmeldeskizze als Anlage anhängen; das
-geht nur mit Verbindung und für Personen, die das Fernmeldewesen sehen. Im Druck steht jede
-Anlage auf einem eigenen Blatt.
+geht nur mit Verbindung und für Personen, die das Fernmeldewesen sehen. Den Kartenausschnitt hängt
+die Lagekarte mit „Als Anlage an …“ als „Lageplan“ an einen offenen Entwurf oder an einen neuen
+Lagevortrag (Kapitel [Lagekarte](lagekarte.md)). Im Druck steht jede Anlage auf einem eigenen
+Blatt.
 
 ### Rechte und ohne Netz
 

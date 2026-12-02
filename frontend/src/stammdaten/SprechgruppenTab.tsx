@@ -16,6 +16,7 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import {
   deaktiviereSprechgruppe,
   listeSprechgruppen,
@@ -279,7 +280,8 @@ export default function SprechgruppenTab() {
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): `Datensicht` führt den Kartenzweig an
          `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete „Noch
          keine Sprechgruppen" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
-      {sprechgruppenQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {sprechgruppenQuery.isError || angehaltenOhneStand(sprechgruppenQuery) ? (
         <SeitenFehler
           text="Sprechgruppen konnten nicht geladen werden"
           ursache={sprechgruppenQuery.error}

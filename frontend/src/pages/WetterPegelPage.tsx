@@ -1,7 +1,8 @@
 import { Alert, Breadcrumb, Spin } from 'antd';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type FetchStatus } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import type { PegelAnzeige, PegelVerlauf } from '../api/types';
 import { pegelAbfrage, pegelVerlaufAbfrage } from '../api/pegel';
@@ -47,7 +48,14 @@ export function verlaufLuecke(
 }
 
 /** Datenzustand eines Paneels aus einer Abfrage (`leer` entscheidet der Aufrufer). */
-function paneelZustand(q: { isLoading: boolean; isError: boolean }): PaneelDatenzustand {
+function paneelZustand(q: {
+  isLoading: boolean;
+  isError: boolean;
+  isPending: boolean;
+  fetchStatus: FetchStatus;
+}): PaneelDatenzustand {
+  // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
+  if (angehaltenOhneStand(q)) return 'fehler';
   if (q.isLoading) return 'laden';
   if (q.isError) return 'fehler';
   return 'daten';

@@ -1925,3 +1925,130 @@ async fn ungebundener_upload_bleibt_ohne_chat_recht_fuer_die_hochladende() {
         StatusCode::NO_CONTENT
     );
 }
+
+// ---------- Herkunftsprüfung der Original-Fassung (LLH-2190, ADR-0141) ----------
+
+const ALS_BILD: [(&str, &str); 2] = [
+    ("sec-fetch-site", "same-origin"),
+    ("sec-fetch-dest", "image"),
+];
+const ALS_DOWNLOAD: [(&str, &str); 2] = [
+    ("sec-fetch-site", "same-origin"),
+    ("sec-fetch-dest", "document"),
+];
+
+async fn get_mit_koepfen(
+    app: &axum::Router,
+    cookie: &str,
+    uri: &str,
+    koepfe: &[(&str, &str)],
+) -> StatusCode {
+    let mut req = Request::builder().uri(uri).header(header::COOKIE, cookie);
+    for (name, wert) in koepfe {
+        req = req.header(*name, *wert);
+    }
+    app.clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+        .status()
+}
+
+async fn etb_anzahl(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Der Abruf des Originals schreibt einen ETB-Vermerk: eingebettet läuft er nicht. Die
+/// bereinigte Fassung bewirkt nichts und bleibt als `<img>` ladbar.
+#[tokio::test]
+async fn anhang_original_als_bild_ergibt_403_bereinigt_als_bild_laeuft() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let aid = hochgeladen(&app, einsatz, &admin, "lage.jpg").await;
+    let basis = format!("/api/incidents/{einsatz}/attachments/{aid}");
+    let etb_vorher = etb_anzahl(&pool, einsatz).await;
+
+    let s = get_mit_koepfen(
+        &app,
+        &admin,
+        &format!("{basis}?fassung=original"),
+        &ALS_BILD,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert_eq!(etb_anzahl(&pool, einsatz).await, etb_vorher, "kein Vermerk");
+
+    let s = get_mit_koepfen(
+        &app,
+        &admin,
+        &format!("{basis}?fassung=bereinigt"),
+        &ALS_BILD,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn anhang_original_per_download_laeuft() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let aid = hochgeladen(&app, einsatz, &admin, "lage.jpg").await;
+    let etb_vorher = etb_anzahl(&pool, einsatz).await;
+
+    let uri = format!("/api/incidents/{einsatz}/attachments/{aid}?fassung=original");
+    assert_eq!(
+        get_mit_koepfen(&app, &admin, &uri, &ALS_DOWNLOAD).await,
+        StatusCode::OK
+    );
+    assert_eq!(etb_anzahl(&pool, einsatz).await, etb_vorher + 1, "Vermerk");
+}
+
+/// Dasselbe an den Ablagen der Erfassungen (Tier, UHS, Schaden): das Original eingebettet ist
+/// 403 ohne Vermerk, per Download läuft es.
+#[tokio::test]
+async fn erfassungs_original_als_bild_ergibt_403_per_download_laeuft() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let mut pfade = Vec::new();
+    for art in Erfassung::ALLE {
+        let (_, besitzer, lid) =
+            erfassungs_datei(&pool, einsatz, art, "dach.jpg", "image/jpeg", MINI_JPEG).await;
+        pfade.push(format!(
+            "/api/incidents/{einsatz}/{}/{besitzer}/attachments/{lid}/file",
+            art.segment()
+        ));
+    }
+    let aid = schaden_anhang(&pool, einsatz).await;
+    let (lid, schaden): (i64, i64) =
+        sqlx::query_as("SELECT id, schaden_id FROM einsatz_schaden_anhang WHERE anhang_id = ?")
+            .bind(aid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    pfade.push(format!(
+        "/api/incidents/{einsatz}/damages/{schaden}/attachments/{lid}/file"
+    ));
+
+    for pfad in pfade {
+        let original = format!("{pfad}?fassung=original");
+        let etb_vorher = etb_anzahl(&pool, einsatz).await;
+        assert_eq!(
+            get_mit_koepfen(&app, &admin, &original, &ALS_BILD).await,
+            StatusCode::FORBIDDEN,
+            "{pfad}"
+        );
+        assert_eq!(etb_anzahl(&pool, einsatz).await, etb_vorher, "{pfad}");
+        assert_eq!(
+            get_mit_koepfen(&app, &admin, &original, &ALS_DOWNLOAD).await,
+            StatusCode::OK,
+            "{pfad}"
+        );
+    }
+}

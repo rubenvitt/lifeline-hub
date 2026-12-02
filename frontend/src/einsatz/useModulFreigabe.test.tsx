@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { ladeModulFreigaben } from '../api/einsaetze';
 import { ApiError } from '../api/client';
 import { modulFreigabeAnzeige, useModulFreigabe } from './useModulFreigabe';
@@ -48,5 +48,22 @@ describe('useModulFreigabe', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Inhalt der Seite')).toBeNull();
+  });
+
+  it('zeigt ohne Netz und ohne Stand denselben Fehler, nie endlos das Gerippe (LLH-2376)', async () => {
+    vi.mocked(ladeModulFreigaben).mockClear();
+    setzeOnline(false);
+    try {
+      renderMitProviders(<Probe />);
+      expect(
+        await screen.findByText(
+          'Freigabe des Moduls Fernmeldewesen nicht ermittelbar — der Kommunikationsplan bleibt verborgen',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Inhalt der Seite')).toBeNull();
+      expect(ladeModulFreigaben).not.toHaveBeenCalled();
+    } finally {
+      setzeOnline(true);
+    }
   });
 });

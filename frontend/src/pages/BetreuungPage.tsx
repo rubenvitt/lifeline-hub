@@ -8,6 +8,7 @@ import {
   nimmBelegungZurueck,
   storniereStelle,
 } from '../api/betreuung';
+import { ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { einsatzKeys } from '../api/queryKeys';
@@ -260,7 +261,9 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
 
   // Fehler ist nicht leer: ohne Daten tritt der Fehler an die Stelle der Blöcke, mit Daten bleiben
   // sie stehen und bekommen ein Banner.
-  const gescheitert = betreuungQuery.isError && betreuungQuery.data == null;
+  // Ohne Netz angehalten und ohne Stand zählt wie gescheitert (LLH-2376): sonst „Keine
+  // Betreuungsstellen“ für eine Liste, die nie geladen wurde.
+  const gescheitert = ohneStand(betreuungQuery);
   const veraltet = betreuungQuery.isError && betreuungQuery.data != null;
   const ladend = betreuungQuery.isLoading;
   // Kurzform für das eingeklappte Band (LLH-1786); beim Laden „…“, keine erfundene Null. Ohne

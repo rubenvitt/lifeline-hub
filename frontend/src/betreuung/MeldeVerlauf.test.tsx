@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { BelegungVerlaufEintrag, StandVerlaufEintrag } from '../api/types';
 import { server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import MeldeVerlauf from './MeldeVerlauf';
 
 /**
@@ -145,6 +145,22 @@ describe('MeldeVerlauf · Zustände', () => {
     renderMitProviders(<MeldeVerlauf einsatzId={7} art="stelle" objektId={9} darfZuruecknehmen />);
     expect(await screen.findByText('Noch keine Meldung.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('MeldeVerlauf · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt endlosem „Verlauf wird geladen …“', async () => {
+    setzeOnline(false);
+    const aufrufe = liefere('/districts/5/progress', STAENDE);
+    renderMitProviders(<MeldeVerlauf einsatzId={7} art="bezirk" objektId={5} darfZuruecknehmen />);
+    const alarm = await screen.findByRole('alert');
+    expect(alarm).toHaveTextContent('Verlauf konnte nicht geladen werden');
+    expect(within(alarm).getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(screen.queryByText('Verlauf wird geladen …')).toBeNull();
+    expect(screen.queryByText('Noch keine Meldung.')).toBeNull();
+    expect(aufrufe.n).toBe(0);
   });
 });
 

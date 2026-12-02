@@ -38,7 +38,7 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibfreigabe};
 use crate::einsatz::modul::Betreuung;
 use crate::error::AppError;
-use crate::extract::{JsonBody, PfadParam};
+use crate::extract::{JsonBody, PfadParam, SameOriginRequest};
 use crate::geraet::stelle;
 use crate::geraet::Bindungsart;
 use crate::live::LiveEvent;
@@ -284,6 +284,7 @@ pub struct DruckQuery {
 /// `registrierliste` in derselben Transaktion; erst danach die Daten.
 pub async fn druck(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff<Betreuung>,
     PfadParam((_eid, sid)): PfadParam<(i64, i64)>,
     Query(q): Query<DruckQuery>,

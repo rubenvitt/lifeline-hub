@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { setzeViewportBreite } from '../test/viewport';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { NetzFehler } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
@@ -1125,6 +1125,28 @@ describe('TierePage', () => {
 
     expect(await screen.findByText('Keine Tiere in dieser Sicht')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Keine Tiere in dieser Sicht“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Tiere nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatzAktiv);
+      server.use(meHandler(nutzer));
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/tiere" element={<TierePage />} />
+        </Routes>,
+        { route: '/einsaetze/1/tiere', client },
+      );
+
+      expect(await screen.findByText('Tiere konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Keine Tiere in dieser Sicht')).toBeNull();
+    });
   });
 
   /**

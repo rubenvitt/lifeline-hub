@@ -16,6 +16,7 @@ const daten = (data: ModulZaehler): ZaehlerAbfrage => ({
   error: null,
   isError: false,
   isPending: false,
+  fetchStatus: 'idle',
 });
 
 describe('Handlungsmengen aus dem Modulzähler (LFH-550)', () => {
@@ -64,13 +65,22 @@ describe('Handlungsmengen aus dem Modulzähler (LFH-550)', () => {
   });
 
   it('lädt oder scheitert der Zähler, gibt es keinen Wert', () => {
-    const laedt: ZaehlerAbfrage = { data: undefined, error: null, isError: false, isPending: true };
+    const laedt: ZaehlerAbfrage = {
+      data: undefined,
+      error: null,
+      isError: false,
+      isPending: true,
+      fetchStatus: 'fetching',
+    };
     expect(auftragsStand(laedt)).toEqual({ zustand: 'laden' });
+    // Ohne Netz angehalten lädt nichts: nicht geladen, keine Zahl (LLH-2376).
+    expect(auftragsStand({ ...laedt, fetchStatus: 'paused' })).toEqual({ zustand: 'fehler' });
     const kaputt: ZaehlerAbfrage = {
       data: undefined,
       error: new ApiError(500, 'x'),
       isError: true,
       isPending: false,
+      fetchStatus: 'idle',
     };
     expect(meldungsStand(kaputt)).toEqual({ zustand: 'fehler' });
   });
@@ -81,6 +91,7 @@ describe('Handlungsmengen aus dem Modulzähler (LFH-550)', () => {
       error: new ApiError(403, 'x'),
       isError: true,
       isPending: false,
+      fetchStatus: 'idle',
     };
     expect(auftragsStand(q)).toEqual({ zustand: 'gesperrt' });
   });

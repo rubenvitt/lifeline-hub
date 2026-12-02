@@ -2,7 +2,7 @@
 titel: Verpflegung am Gerät
 gruppen: [geraete]
 reihenfolge: 760
-quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/geraet/stellenName.ts, src/verpflegung/stellensicht.rs, src/geraet/stelle.rs, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/geraetSicht.ts, src/geraet/mod.rs, src/routes/verpflegung.rs]
+quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/geraet/stellenName.ts, src/verpflegung/stellensicht.rs, src/geraet/stelle.rs, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/geraetSicht.ts, src/geraet/mod.rs, src/routes/verpflegung.rs, src/verpflegung/repo.rs]
 ---
 
 ## Überblick
@@ -120,8 +120,13 @@ Karte nur ihre Zeile. Was anderswo an Einheiten ausgegeben wurde, kennt es nur a
 („anderswo verpflegt“), ohne Zeit und Stelle; so steht eine dort verpflegte Einheit nicht unter
 „Noch nicht verpflegt“. Ein Zeitfenster, das nur anderen Stellen zugeordnet ist, sieht das Tablet
 nicht. Benennt die Einsatzleitung die Stelle um, zeigt die Kopfzeile den neuen Namen ohne neue
-Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; neue Ausgaben
-lehnt der Server dann ab, vorher gezählte nimmt er an.
+Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; die Karte nennt
+die Stelle dann „aufgelöst“. Die Zähltasten sind gesperrt („Stelle aufgelöst“), auch ohne Netz,
+sobald das Tablet die Auflösung kennt. Eine gerade offene Sammlung geht sofort an den Server; da
+sie nach der Auflösung liegt, lehnt er sie ab, und unter den Zähltasten steht „Nicht gebucht: …
+EP“ mit „Verpflegungsstelle ‚…‘ ist aufgelöst“. „Ausgabe nachtragen“ bleibt bedienbar; der Server
+nimmt einen Nachtrag nur mit einem Zeitpunkt vor der Auflösung an. Wie es ohne Netz aussieht,
+steht unter „Ohne Netz“.
 
 ### Wie gezählt wird
 

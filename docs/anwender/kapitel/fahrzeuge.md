@@ -2,7 +2,7 @@
 titel: Fahrzeuge und FMS
 gruppen: [fuehrung]
 reihenfolge: 230
-quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
+quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
 ---
 
 ## Überblick
@@ -264,7 +264,8 @@ Fahrzeugs nicht mit.
 
 ### FMS-Status und Ziffern
 
-Die Statuswerte pflegt die Organisation im Statuskatalog der Stammdaten. Ein Wert mit „FMS-Anker“
+Die Statuswerte pflegt die Organisation unter „Stammdaten“, „Fahrzeug-Status“ (Kapitel
+[Stammdaten](stammdaten.md)). Ein Wert mit „FMS-Anker“
 trägt seine Ziffer als Code („S3 · Auf Anfahrt“); nur er lässt sich im Tableau per Ziffer setzen.
 Ist eine Ziffer keinem oder mehreren Statuswerten zugeordnet, meldet das Tableau das und ändert
 nichts. Mit Strg, ⌘ oder Alt ist eine Ziffer kein Statuswechsel.
@@ -272,12 +273,12 @@ nichts. Mit Strg, ⌘ oder Alt ist eine Ziffer kein Statuswechsel.
 ### Hinweis „Wieder verfügbar“
 
 Wechselt ein Fahrzeug aus einem gebundenen oder nicht verfügbaren Status in einen verfügbaren,
-etwa von „3 – Auf Anfahrt“ auf „2 – Frei auf Wache“, bekommen Einsatzleitung und S3 einen Hinweis
+etwa von „S3 · Auf Anfahrt“ auf „S2 · Frei auf Wache“, bekommen Einsatzleitung und S3 einen Hinweis
 „Wieder verfügbar“ mit dem Funkrufnamen, der zum Fahrzeug führt. Wer EL und S3 ist, ergibt die
 Funktion in der Mitgliedschaft (für EL zuerst der Einsatzleiter der Führungsstelle); der Hinweis
 erreicht nur, wer das Modul Fahrzeuge lesen darf. Ob ein Status verfügbar, gebunden oder nicht verfügbar ist, legt seine
-Kategorie im Statuskatalog fest. Still bleiben ein Wechsel innerhalb einer Kategorie (etwa von 3
-auf 4), von einem verfügbaren Status in einen anderen, der erste Status eines Fahrzeugs ohne
+„Kategorie“ unter „Fahrzeug-Status“ fest. Still bleiben ein Wechsel innerhalb einer Kategorie (etwa von S3
+auf S4), von einem verfügbaren Status in einen anderen, der erste Status eines Fahrzeugs ohne
 vorigen und der eigene Wechsel: wer ein Fahrzeug selbst freimeldet, bekommt keinen Hinweis.
 
 ### Besatzung und Einheit
@@ -356,15 +357,18 @@ die Eingabe offen. Der FMS-Status fragt nicht nach.
 ### Status der Einheit und Zeitachse
 
 Aus dem Status ihrer Fahrzeuge leitet sich der Status der Einheit in der Kräfteübersicht ab. Trägt ein
-Statuswert im Katalog eine Zeitachsen-Marke, schreibt der Wechsel auch die Kräfte-Zeitachse der
-Einheit (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+Statuswert unter „Fahrzeug-Status“ ein „Zeitachsen-Ereignis“, schreibt der Wechsel auch die
+Kräfte-Zeitachse der Einheit, sofern das Fahrzeug zu einer Einheit gehört (Kapitel
+[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Die mitgelieferten Fahrzeug-Status tragen
+keines, weil Organisationen etwa Status 3 und 4 verschieden nutzen; die Organisation setzt es
+selbst (Kapitel [Stammdaten](stammdaten.md)).
 
 ### Entlassen und Stornieren
 
 Entlassen ist der Normalweg: Das Fahrzeug verlässt seine Einheit, die Führungsstelle und einen
 Bereitstellungsraum; seine Besatzung bleibt als Personal im Einsatz, nur ohne Fahrzeug. Seine
 Beladung bleibt im Einsatz zurück, ohne Ort; das Einsatztagebuch nennt, wie viele Posten. Aufträge
-nennen es weiter als Empfänger. In Stärke, Statusband, Lagemonitor, Lagekarte und Auswahllisten
+nennen es weiter als Empfänger. In Stärke, Kennzahlen der Kräfteübersicht, Lagemonitor, Lagekarte und Auswahllisten
 zählt es nicht mehr; der Block „Entlassen“ unter der Liste führt es weiter, ebenso die Kräfteübersicht
 und ihre Übernahme in einen Lagebericht.
 
@@ -396,9 +400,9 @@ Kopplung oder ohne Freigabe ändert eine eingehende Position kein Fahrzeug. In e
 nicht, der Server lehnt mit 409 ab). Eine Kennung hängt an höchstens einem Fahrzeug; eine schon
 vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt die Kopplung.
 
-- **Wann die Kopplung endet:** mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Ablehnen
-  der Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem Entlassen stellt die
-  Kopplung wieder her, wenn die Ortung noch freigegeben, die Kennung noch frei ist und der Zugang
+- **Wann die Kopplung endet:** mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Abweisen
+  einer unangemeldeten Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem
+  Entlassen stellt die Kopplung wieder her, wenn die Ortung noch freigegeben, die Kennung noch frei ist und der Zugang
   noch gilt; sonst bleibt sie aus, und der Hinweis nennt es.
 - **Wessen Position gilt:** Die jüngere Position gewinnt. Setzt jemand das Fahrzeug von Hand auf
   der Karte, gilt das mit der Uhrzeit des Setzens, bis eine später gemessene Position des Geräts
@@ -445,7 +449,8 @@ Einheit, das Ändern der Angaben eines Ad-hoc-Fahrzeugs (ein Eintrag, der jede �
 und neuem Wert nennt), das Entlassen, seine Rücknahme („Entlassung zurückgenommen“, mit dem, was
 ausblieb), das erneute Disponieren und das Stornieren stehen im
 Einsatztagebuch. Ebenso das Koppeln der Ortung („Ortung gekoppelt: Funkrufname (Zugang / Kennung)“)
-und das Trennen („Ortung getrennt: Funkrufname“), auch wenn es Entlassen, Stornieren oder der Abschluss bewirken. Mehrere Fahrzeuge aus einem Absenden stehen dort als ein Eintrag mit Zahl,
+und das Trennen („Ortung getrennt: Funkrufname“), auch wenn es Entlassen, Stornieren oder der
+Abschluss bewirken; nur die Führungsabgabe trennt ohne Eintrag (Abschnitt „Ortung“). Mehrere Fahrzeuge aus einem Absenden stehen dort als ein Eintrag mit Zahl,
 Einheit und Funkrufnamen. Ebenso steht „Personal der Einheit übernehmen“ als ein Eintrag mit Zahl
 und Namen der Kräfte. Ein Fahrzeug als eigene Einheit zu führen schreibt drei Einträge: die
 gebildete Einheit, das zugeordnete Fahrzeug und, wenn Personen mitkommen, die mitgekommenen Kräfte.

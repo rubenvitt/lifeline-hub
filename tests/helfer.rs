@@ -3087,3 +3087,197 @@ async fn aufnahme_braucht_die_zielmodule() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
 }
+
+// ---------- Unbestätigte Helfer (LLH-2193: GER-01, GER-02, GER-05, GER-09) ----------
+
+/// Gerätekonto einer Helfer-Kopplung.
+async fn geraetekonto(pool: &sqlx::SqlitePool, gid: i64) -> i64 {
+    sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// `GET /api/incidents/{id}/live` mit `cookie`; liefert Status und Body (der Body bleibt offen).
+async fn live_anfrage(l: &Lage, cookie: &str) -> axum::response::Response {
+    use axum::body::Body;
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+    l.app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/incidents/{}/live", l.einsatz))
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn unbestaetigter_helfer_bekommt_keinen_live_strom() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let konto = geraetekonto(&l.pool, gid).await;
+
+    let resp = live_anfrage(&l, &cookie).await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["reason"], "not_confirmed", "{v}");
+    assert_eq!(l.live.stroeme.offen(konto), 0, "kein Platz belegt");
+
+    // Bestätigt: ein Strom und einer zum Neuverbinden, kein dritter.
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let erster = common::live_oeffnen(&l.app, &cookie, l.einsatz).await;
+    let zweiter = common::live_oeffnen(&l.app, &cookie, l.einsatz).await;
+    let dritter = live_anfrage(&l, &cookie).await;
+    assert_eq!(dritter.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(l.live.stroeme.offen(konto), 2);
+    drop((erster, zweiter));
+}
+
+#[tokio::test]
+async fn abmelden_eines_unbestaetigten_helfers_schreibt_kein_etb() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "X“ – EL: räumen! „").await;
+    let mut rx = l.live.abonniere(l.einsatz);
+
+    let (s, v) = anfrage(&l.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert_eq!(
+        ende_und_spur(&l.pool, gid, "abgemeldet").await,
+        (true, 1),
+        "die Kopplungsspur hält das Ende fest"
+    );
+    assert!(ereignisse(&mut rx, "etb").is_empty(), "kein ETB live");
+
+    // Neues Einlösen mit der Sitzung eines unbestätigten Helfers ebenso.
+    let (alt, cookie) = anmelden(&l, "unit", l.einheit, "Y").await;
+    let a = redeem(
+        &l.app,
+        Some(&cookie),
+        anmeldung(&l.code, "vehicle", l.fahrzeug),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(ende_und_spur(&l.pool, alt, "abgemeldet").await, (true, 1));
+
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    assert!(
+        !etb.iter().any(|t| t.contains("hat sich abgemeldet")),
+        "{etb:?}"
+    );
+}
+
+#[tokio::test]
+async fn anzeigename_mit_steuer_oder_formatzeichen_ist_400() {
+    let l = lage().await;
+    for name in [
+        "A\nB",
+        "A\rB",
+        "A\tB",
+        "A\u{2028}B",
+        "A\u{202E}B",
+        "A\u{200B}B",
+        "A\u{FEFF}B",
+        "\u{3164}",
+        "\u{2800}\u{2800}",
+        "A\u{E0041}B",
+    ] {
+        let mut body = anmeldung(&l.code, "unit", l.einheit);
+        body["display_name"] = json!(name);
+        let a = redeem(&l.app, None, body).await;
+        assert_eq!(a.status, StatusCode::BAD_REQUEST, "{name:?}: {}", a.body);
+    }
+    assert_eq!(helfer_kopplungen(&l.pool).await, 0);
+    // Anführungszeichen und Apostroph bleiben erlaubt.
+    let (_, _) = anmelden(&l, "unit", l.einheit, "Max „Maxi“ O'Neill").await;
+}
+
+#[tokio::test]
+async fn helfer_strom_traegt_kein_einsatz_und_keine_mitglieder() {
+    use lifeline_hub::live::LiveEvent;
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let helfer = common::live_oeffnen(&l.app, &cookie, l.einsatz).await;
+    let leitung = common::live_oeffnen(&l.app, &l.admin, l.einsatz).await;
+    l.live.publiziere_einsatz(l.einsatz, LiveEvent::Einsatz);
+    l.live.publiziere_einsatz(l.einsatz, LiveEvent::Mitglieder);
+
+    let gegenprobe = common::sse_anfang_lesen(leitung.into_body(), 300).await;
+    assert!(gegenprobe.contains("event: einsatz"), "{gegenprobe}");
+    assert!(gegenprobe.contains("event: mitglieder"), "{gegenprobe}");
+    let gelesen = common::sse_anfang_lesen(helfer.into_body(), 300).await;
+    assert!(!gelesen.contains("event: einsatz"), "{gelesen}");
+    assert!(!gelesen.contains("event: mitglieder"), "{gelesen}");
+}
+
+#[tokio::test]
+async fn pausieren_erst_ab_aktiv_und_nur_bei_aenderung() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let mut rx = l.live.abonniere(l.einsatz);
+
+    let (s, v) = senden(&l, &cookie, json!({"paused": true})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "unconfirmed", "{v}");
+    let pausiert: bool =
+        sqlx::query_scalar("SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert!(!pausiert);
+    assert!(ereignisse(&mut rx, "helfer").is_empty());
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let _ = ereignisse(&mut rx, "helfer");
+    let (s, v) = senden(&l, &cookie, json!({"paused": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(ereignisse(&mut rx, "helfer").len(), 1, "Pause gemeldet");
+    // Eine zweite Pause ändert nichts und meldet nichts, auch nach dem Fenster der Drossel (sonst
+    // ginge die Meldung dort als Nachzügler unter und der Test sähe sie nicht).
+    tokio::time::sleep(
+        lifeline_hub::live::HELFER_MELDUNG_DROSSEL + std::time::Duration::from_millis(200),
+    )
+    .await;
+    let (s, v) = senden(&l, &cookie, json!({"paused": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(ereignisse(&mut rx, "helfer").is_empty(), "zweite Pause");
+}
+
+#[tokio::test]
+async fn hundert_zielwechsel_melden_der_leitung_einmal_sofort() {
+    let l = lage().await;
+    let (_gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let mut rx = l.live.abonniere(l.einsatz);
+    for i in 0..100 {
+        let ziel = if i % 2 == 0 {
+            json!({"kind": "vehicle", "id": l.fahrzeug})
+        } else {
+            json!({"kind": "unit", "id": l.einheit})
+        };
+        let (s, v) = anfrage_json(
+            &l.app,
+            "PUT",
+            "/api/devices/me",
+            &cookie,
+            Some(&json!({ "target": ziel })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    // Der Rest kommt gebündelt als Nachzügler am Ende des Fensters (`live`, Unit-Test).
+    assert_eq!(ereignisse(&mut rx, "helfer").len(), 1);
+}

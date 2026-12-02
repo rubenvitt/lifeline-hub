@@ -68,7 +68,7 @@ import {
   alsEingabe as alsVerbindungsEingabe,
   bereinigeVerbindungen,
 } from '../components/verbindungen';
-import { abrufZustand } from '../api/abrufZustand';
+import { abrufZustand, angehaltenOhneStand } from '../api/abrufZustand';
 import {
   einheitenPfad,
   lagekartePfad,
@@ -714,7 +714,10 @@ export default function EinsatzabschnittePage() {
    *
    * Gemessen an der ungefilterten Menge (Muster aus `TierePage`/`SchaedenPage`).
    */
-  const listeGescheitert = abschnitteQuery.isError && abschnitte.length === 0;
+  const listeGescheitert =
+    (abschnitteQuery.isError && abschnitte.length === 0) ||
+    // Ohne Netz angehalten sind die Abschnitte nicht geladen, nicht leer (LLH-2376).
+    angehaltenOhneStand(abschnitteQuery);
   const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
   const wiederholeAbschnitte = () => void abschnitteQuery.refetch();
 

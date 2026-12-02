@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import PersonalDetailPage from './PersonalDetailPage';
 import PersonalTab from './PersonalTab';
 import { personalDetailPfad } from './stammdatenDetail';
@@ -228,5 +228,17 @@ describe('PersonalDetailPage — Demo-Marke', () => {
     renderRoute('/admin/stammdaten/personal/5');
     const kopf = await screen.findByRole('heading', { level: 1, name: /Thomas Müller/ });
     expect(kopf.textContent?.includes('Demo')).toBe(istDemo);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt „nicht gefunden“', async () => {
+    setzeOnline(false);
+    handler();
+    renderRoute('/admin/stammdaten/personal/5');
+    expect(await screen.findByText('Personal konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Person nicht gefunden')).toBeNull();
   });
 });

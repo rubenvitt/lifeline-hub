@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { merkeServerzeit, serveruhrVergessenFuerTests } from '../offline/serveruhr';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Zeitachse } from '../api/types';
@@ -647,6 +647,19 @@ describe('KraftZeitachse (LFH-552)', () => {
  * LFH-692 (Spec `zeiteingabe`, Szenario „Zukunftstag nach Kalender der Anzeigezone“): Browser auf
  * UTC, Organisation auf Europe/Berlin, 30.09. 23:30 UTC ist in Berlin schon der 01.10. 01:30.
  */
+describe('KraftZeitachse — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Ladefehler mit Neuladen statt endlosem Laden oder Leerzustand', async () => {
+    setzeOnline(false);
+    rendere();
+    expect(await screen.findByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(screen.queryByText('Noch keine Ereignisse')).toBeNull();
+  });
+});
+
 describe('KraftZeitachse — Nachtrag in der Anzeigezone (LFH-692)', () => {
   mitProzessZone('UTC');
   afterEach(() => {

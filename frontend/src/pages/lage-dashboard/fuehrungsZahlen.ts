@@ -1,3 +1,4 @@
+import type { FetchStatus } from '@tanstack/react-query';
 import { abrufZustand, type AbrufZustand } from '../../api/abrufZustand';
 import type { ModulZaehler } from '../../api/types';
 
@@ -26,6 +27,7 @@ export interface ZaehlerAbfrage {
   error: unknown;
   isError: boolean;
   isPending: boolean;
+  fetchStatus: FetchStatus;
 }
 
 export type Zaehlstand<T> =
