@@ -12,6 +12,7 @@ use super::kontingent::{self, Kontingent};
 use super::liefern::{quali_ersetzen, quali_ids};
 use super::paket::{BlobAngabe, EinsatzLieferung, KontoAngabe, Zeile};
 use super::schema::{self, Tabelle, Ziel, SKIZZE_ELEMENTE};
+use super::werte::{self, Umgang};
 use super::{Freigabestufe, SpiegelKategorie};
 use crate::einsatz::EinsatzRolle;
 use crate::error::AppError;
@@ -19,7 +20,7 @@ use crate::fuehrung::Fuehrungsfunktion;
 use crate::instanz::stammdaten::StammdatenArt;
 use serde_json::{Map, Value};
 use sqlx::SqliteConnection;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Wer übernimmt.
 #[derive(Debug, Clone, Copy)]
@@ -251,6 +252,7 @@ async fn uebernehme_zeilen(
             super::fuehrung::uebernimm_gegen(conn, id, t, &z.schluessel, gegen).await?;
         }
     }
+    let mut abweichungen = Abweichungen::default();
     let mut einsatz_id = vorhanden;
     // Der Kopf zuerst: an ihm hängen alle anderen Zeilen.
     if let Some(kopf) = l
@@ -268,6 +270,7 @@ async fn uebernehme_zeilen(
             einsatz_id,
             &konten,
             &mut ergebnis.hinweise,
+            &mut abweichungen,
         )
         .await?;
         einsatz_id = Some(id);
@@ -313,6 +316,8 @@ async fn uebernehme_zeilen(
         .collect();
     let mut offen: Vec<Offen> = Vec::new();
     let mut fehler: HashMap<(&str, &str), String> = HashMap::new();
+    // Zeilen mit verworfenen Werten der Gegenstelle und deren Spalten (LLH-2339).
+    let mut geprueft_verworfen: HashMap<(&str, &str), Vec<String>> = HashMap::new();
     loop {
         let vorher = wartend.len();
         let mut naechste = Vec::new();
@@ -353,6 +358,28 @@ async fn uebernehme_zeilen(
                         .push((z.art.clone(), z.schluessel.clone()));
                 }
                 Abgebildet::Fertig(mut werte, spaeter) => {
+                    // Werte der Gegenstelle prüfen (LLH-2339). Eine neue Zeile ohne gültigen
+                    // Pflicht-Zeitpunkt ohne Vorgabe lässt sich nicht anlegen: Sie fehlt wie eine
+                    // Zeile „zu groß“ mit haftendem Hinweis, ohne den Stand festzuhalten.
+                    let (pflicht, verworfen) =
+                        abweichungen.pruefe(t, &l.kennung, &z.schluessel, &mut werte);
+                    if !verworfen.is_empty() {
+                        geprueft_verworfen
+                            .insert((z.art.as_str(), z.schluessel.as_str()), verworfen);
+                    }
+                    if let Some(spalte) = pflicht {
+                        if abbildung::einsatz_lokal(conn, einsatz_id, &z.art, &z.schluessel)
+                            .await?
+                            .is_none()
+                        {
+                            ergebnis.hinweise.push(ungueltig_hinweis(
+                                &z.art,
+                                &z.schluessel,
+                                &spalte,
+                            ));
+                            continue;
+                        }
+                    }
                     keep_mitarbeit(conn, t, e, &mut werte).await?;
                     strip_funktion(conn, t, einsatz_id, &mut werte).await?;
                     match zeile_schreiben(conn, t, einsatz_id, &z.schluessel, &werte).await {
@@ -400,6 +427,21 @@ async fn uebernehme_zeilen(
     let mut nachholen_ab: Option<i64> = None;
     let mut katalog_ab: Option<i64> = None;
     for z in &wartend {
+        let schluessel = (z.art.as_str(), z.schluessel.as_str());
+        // Lehnt die Datenbank eine Zeile ab, deren Werte die Prüfung verändert hat (eine
+        // Bedingung über eine geleerte Spalte, ein Upsert ohne Pflichtspalte), käme sie sonst in
+        // jedem Takt wieder: Sie bleibt in der bisherigen Fassung, mit haftendem Hinweis, ohne
+        // den Stand festzuhalten (LLH-2339, Review).
+        if let (Some(_), Some(spalten)) =
+            (fehler.get(&schluessel), geprueft_verworfen.get(&schluessel))
+        {
+            ergebnis.hinweise.push(ungueltig_hinweis(
+                &z.art,
+                &z.schluessel,
+                &spalten.join(", "),
+            ));
+            continue;
+        }
         let grund = fehler
             .get(&(z.art.as_str(), z.schluessel.as_str()))
             .cloned()
@@ -445,6 +487,7 @@ async fn uebernehme_zeilen(
         .execute(&mut *conn)
         .await?;
     }
+    ergebnis.hinweise.extend(abweichungen.hinweise());
     super::anhang::merke_inhalte(conn, einsatz_id, &ergebnis.inhalte).await?;
     // Was per CASCADE mit einer Elternzeile ging, hat `loeschen` nicht erreicht (LLH-2227).
     super::anhang::vergiss_verwaiste(conn, einsatz_id).await?;
@@ -542,6 +585,7 @@ async fn kopf_uebernehmen(
     vorhanden: Option<i64>,
     konten: &HashMap<i64, &KontoAngabe>,
     hinweise: &mut Vec<String>,
+    abweichungen: &mut Abweichungen,
 ) -> Result<i64, AppError> {
     let Some(Value::Object(daten)) = &kopf.daten else {
         return Err(AppError::Internal("Kopf ohne Daten".into()));
@@ -560,6 +604,12 @@ async fn kopf_uebernehmen(
     else {
         return Err(AppError::Internal("Kopf nicht abbildbar".into()));
     };
+    // `einsatz` hat keine Pflichtspalte ohne Vorgabe: Der Kopf kommt immer an (LLH-2339).
+    let (pflicht, _) = abweichungen.pruefe(t, &l.kennung, &kopf.schluessel, &mut werte);
+    debug_assert!(
+        pflicht.is_none(),
+        "Kopf mit Pflichtspalte ohne Vorgabe: {pflicht:?}"
+    );
     werte.retain(|(s, _)| s != "id" && s != "kennung");
     werte.push(("kennung".into(), Value::from(l.kennung.clone())));
     if let Some(hinweis) = limit_gelieferte_nummer(&mut werte) {
@@ -1441,6 +1491,68 @@ async fn upsert(
 /// dieselbe Zeile mit Daten ankommt (LLH-1630, `abgleich::hinweise_fortschreiben`).
 pub(super) fn zu_gross_anfang(art: &str, schluessel: &str) -> String {
     format!("Zeile {art} {schluessel} ist zu groß")
+}
+
+/// Verworfene Werte einer Lieferung je Tabelle, Spalte und Umgang, mit den Schlüsseln der
+/// betroffenen Zeilen (LLH-2339). Eine Zeile, die in mehreren Runden geschrieben wird, zählt einmal.
+#[derive(Default)]
+struct Abweichungen(BTreeMap<(String, String, Umgang), BTreeSet<String>>);
+
+impl Abweichungen {
+    /// Prüft die Werte einer Zeile ([`werte::pruefe`]), merkt und protokolliert die Abweichungen;
+    /// liefert eine entfernte Pflichtspalte ohne Vorgabe und die Spalten aller verworfenen Werte.
+    fn pruefe(
+        &mut self,
+        t: &Tabelle,
+        kennung: &str,
+        schluessel: &str,
+        werte: &mut Vec<(String, Value)>,
+    ) -> (Option<String>, Vec<String>) {
+        let g = werte::pruefe(t, werte);
+        let spalten = g.abweichungen.iter().map(|a| a.spalte.clone()).collect();
+        for a in g.abweichungen {
+            tracing::warn!(
+                kennung,
+                art = t.name,
+                spalte = %a.spalte,
+                wert = %a.wert,
+                "Spiegel: Wert der Gegenstelle verworfen"
+            );
+            self.0
+                .entry((t.name.to_owned(), a.spalte, a.umgang))
+                .or_default()
+                .insert(schluessel.to_owned());
+        }
+        (g.pflicht_ohne_vorgabe, spalten)
+    }
+
+    /// Ein Hinweis je Tabelle, Spalte und Umgang.
+    fn hinweise(&self) -> impl Iterator<Item = String> + '_ {
+        self.0.iter().map(|((art, spalte, umgang), zeilen)| {
+            let wie = match umgang {
+                Umgang::Leer => "leer übernommen",
+                Umgang::NichtGeliefert => "nicht übernommen",
+            };
+            format!(
+                "Wert der Gegenstelle ungültig: {art}.{spalte} in {} Zeile(n), {wie}.",
+                zeilen.len()
+            )
+        })
+    }
+}
+
+/// Anfang des Hinweises zu einer neuen Zeile, die wegen eines ungültigen Zeitpunkts in einer
+/// Pflichtspalte ohne Vorgabe nicht angelegt wurde (LLH-2339); er haftet wie „zu groß“.
+pub(super) fn ungueltig_anfang(art: &str, schluessel: &str) -> String {
+    format!("Zeile {art} {schluessel} hat einen ungültigen Zeitpunkt")
+}
+
+/// Hinweis zu einer neuen Zeile, die wegen eines ungültigen Zeitpunkts in `spalte` fehlt.
+fn ungueltig_hinweis(art: &str, schluessel: &str, spalte: &str) -> String {
+    format!(
+        "{} ({spalte}) und liegt nur an der führenden Instanz.",
+        ungueltig_anfang(art, schluessel)
+    )
 }
 
 /// Hinweis zu einer Zeile, die ohne Daten kam (`Zeile::zu_gross`).

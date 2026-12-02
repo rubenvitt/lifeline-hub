@@ -3,7 +3,7 @@
 
 use sqlx::SqlitePool;
 
-pub(super) async fn org_anlegen(pool: &SqlitePool, id: i64) {
+pub(crate) async fn org_anlegen(pool: &SqlitePool, id: i64) {
     sqlx::query("INSERT INTO organisation (id, name) VALUES (?, ?)")
         .bind(id)
         .bind(format!("Org {id}"))
@@ -13,7 +13,7 @@ pub(super) async fn org_anlegen(pool: &SqlitePool, id: i64) {
 }
 
 /// Die Kataloge einer Org, wie `bootstrap_admin` sie für eine neue Org anlegt.
-pub(super) async fn kataloge_seeden(pool: &SqlitePool, org_id: i64) {
+pub(crate) async fn kataloge_seeden(pool: &SqlitePool, org_id: i64) {
     for (label, kategorie, fms_anker, sortier) in crate::fahrzeug::STATUS_STARTLISTE {
         sqlx::query(
             "INSERT INTO fahrzeug_status (org_id, label, kategorie, fms_anker, sortier) \
@@ -70,7 +70,7 @@ pub(super) async fn kataloge_seeden(pool: &SqlitePool, org_id: i64) {
 }
 
 /// Ein System-Admin der Organisation; liefert die Benutzer-ID.
-pub(super) async fn admin_anlegen(pool: &SqlitePool, org_id: i64) -> i64 {
+pub(crate) async fn admin_anlegen(pool: &SqlitePool, org_id: i64) -> i64 {
     sqlx::query_scalar(
         "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle) \
          VALUES (?, ?, ?, 'x', 'admin') RETURNING id",

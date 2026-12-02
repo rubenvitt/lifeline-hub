@@ -381,7 +381,12 @@ fn build_hinweis(
 ) -> Option<String> {
     let mut geliefert: Vec<String> = erledigt
         .iter()
-        .map(|(art, schluessel)| uebernehmen::zu_gross_anfang(art, schluessel))
+        .flat_map(|(art, schluessel)| {
+            [
+                uebernehmen::zu_gross_anfang(art, schluessel),
+                uebernehmen::ungueltig_anfang(art, schluessel),
+            ]
+        })
         .collect();
     if erledigt.iter().any(|(art, _)| art == "einsatz") {
         geliefert.push(uebernehmen::NUMMER_HINWEIS.to_owned());
@@ -392,7 +397,8 @@ fn build_hinweis(
 /// Der Hinweis am Spiegel nach einer Übernahme. „Zu groß“ steht je Zeile, bis dieselbe Zeile
 /// übernommen oder gelöscht ist (`Ergebnis::erledigt`): ihr Stand wird nicht neu geliefert, der
 /// Hinweis ginge sonst mit der nächsten Runde verloren, und er zählt nicht zur Grenze von 20
-/// (LLH-1630). Ebenso haftet der Hinweis zur Einsatznummer, bis der Kopf wieder übernommen ist
+/// (LLH-1630); ebenso eine neue Zeile mit ungültigem Zeitpunkt (LLH-2339). Ebenso haftet der
+/// Hinweis zur Einsatznummer, bis der Kopf wieder übernommen ist
 /// (LLH-1859). Andere Hinweise gelten nur für die letzte Übernahme, höchstens 20. Haftende
 /// Hinweise dieser Übernahme stehen auch dann, wenn ihre Zeile in derselben erledigt ist: Sie
 /// kam mit Daten, die wieder nicht übernommen wurden.
@@ -403,7 +409,9 @@ fn hinweise_fortschreiben(
 ) -> Option<String> {
     let is_erledigt = |zeile: &str| erledigt.iter().any(|g| zeile.starts_with(g.as_str()));
     let is_haftend = |zeile: &str| {
-        (zeile.starts_with("Zeile ") && zeile.contains(" ist zu groß"))
+        (zeile.starts_with("Zeile ")
+            && (zeile.contains(" ist zu groß")
+                || zeile.contains(" hat einen ungültigen Zeitpunkt")))
             || zeile.starts_with(uebernehmen::NUMMER_HINWEIS)
     };
     let alte: Vec<&str> = alt
@@ -1146,5 +1154,31 @@ mod reihum_tests {
         let auswahl = auswahl_staende(spiegel(3, 5), 7);
         let kennungen: Vec<_> = auswahl.iter().map(|s| s.kennung.as_str()).collect();
         assert_eq!(kennungen, ["l0", "l1", "l2", "a0", "a1", "a2", "a3", "a4"]);
+    }
+
+    /// LLH-2339: Der Hinweis zu einer Zeile mit ungültigem Zeitpunkt haftet, bis dieselbe Zeile
+    /// übernommen ist.
+    #[test]
+    fn ungueltiger_zeitpunkt_haftet_bis_die_zeile_erledigt_ist() {
+        let hinweis = format!(
+            "{} (ereigniszeit) und liegt nur an der führenden Instanz.",
+            uebernehmen::ungueltig_anfang("etb_eintrag", "7")
+        );
+        let h = build_hinweis(None, std::slice::from_ref(&hinweis), &[]);
+        let h = build_hinweis(h.as_deref(), &[], &[]);
+        assert_eq!(
+            h.as_deref(),
+            Some(hinweis.as_str()),
+            "haftet ohne Lieferung"
+        );
+        let andere = [("etb_eintrag".to_owned(), "8".to_owned())];
+        let h = build_hinweis(h.as_deref(), &[], &andere);
+        assert_eq!(
+            h.as_deref(),
+            Some(hinweis.as_str()),
+            "eine andere Zeile erledigt ihn nicht"
+        );
+        let dieselbe = [("etb_eintrag".to_owned(), "7".to_owned())];
+        assert_eq!(build_hinweis(h.as_deref(), &[], &dieselbe), None);
     }
 }

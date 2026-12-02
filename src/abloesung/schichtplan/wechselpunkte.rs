@@ -167,7 +167,13 @@ pub fn wechselpunkte(
         let folgeblock = |ende: DateTime<Utc>| {
             liste
                 .iter()
-                .find(|f| f.von >= ende && f.von <= ende + toleranz)
+                .find(|f| {
+                    // Geprüft (LLH-2339): Am Rand des Datumsbereichs gilt der Rand.
+                    let bis = ende
+                        .checked_add_signed(toleranz)
+                        .unwrap_or(DateTime::<Utc>::MAX_UTC);
+                    f.von >= ende && f.von <= bis
+                })
                 .copied()
         };
         let mut ist_folgeblock: HashSet<i64> = HashSet::new();
@@ -491,5 +497,26 @@ mod tests {
         assert!(
             wechselpunkte(&spaet, &Stand::default(), t("12:00") - Duration::hours(25)).is_empty()
         );
+    }
+
+    /// LLH-2339: Ein Block, der am Rand des Datumsbereichs endet, bringt die Suche nach dem
+    /// Folgeblock nicht in Panik.
+    #[test]
+    fn folgeblock_am_rand_geraet_nicht_in_panik() {
+        let bloecke = [
+            BlockGrenzen {
+                id: 1,
+                posten: Posten::Einheit(10),
+                von: t("08:00"),
+                bis: DateTime::<Utc>::MAX_UTC,
+            },
+            BlockGrenzen {
+                id: 2,
+                posten: Posten::Einheit(10),
+                von: DateTime::<Utc>::MAX_UTC,
+                bis: DateTime::<Utc>::MAX_UTC,
+            },
+        ];
+        let _ = wechselpunkte(&bloecke, &Stand::default(), t("09:00"));
     }
 }

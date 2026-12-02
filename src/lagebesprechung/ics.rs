@@ -32,9 +32,13 @@ pub fn build_dateiname(einsatz_id: i64, termin: DateTime<Utc>) -> String {
 /// Baut die ICS-Datei: CRLF-Zeilen, gefaltet bei 75 Oktetten.
 pub fn build_ics(eingabe: &IcsEingabe<'_>, jetzt: DateTime<Utc>) -> String {
     let beginn = eingabe.termin.format(ICS_ZEIT).to_string();
-    let ende = (eingabe.termin + Duration::minutes(30))
-        .format(ICS_ZEIT)
-        .to_string();
+    // Geprüft: Der Termin kann von einer Gegenstelle stammen (LLH-2339); am Rand endet er dort.
+    let ende = (eingabe
+        .termin
+        .checked_add_signed(Duration::minutes(30))
+        .unwrap_or(DateTime::<Utc>::MAX_UTC))
+    .format(ICS_ZEIT)
+    .to_string();
     let bezeichnung: String = eingabe.bezeichnung.chars().take(BEZEICHNUNG_MAX).collect();
     let zeilen = [
         "BEGIN:VCALENDAR".to_string(),
@@ -238,5 +242,28 @@ mod tests {
             build_dateiname(42, termin()),
             "lagebesprechung-einsatz-42-2026-11-24-1430.ics"
         );
+    }
+
+    /// LLH-2339: Ein Termin am Rand des Datumsbereichs (etwa von einer Gegenstelle) bringt die
+    /// Datei nicht in Panik; das Ende wird am Rand gekappt.
+    #[test]
+    fn ics_am_rand_des_datumsbereichs_geraet_nicht_in_panik() {
+        let ics = build_ics(
+            &IcsEingabe {
+                einsatz_id: 42,
+                bezeichnung: "Rand",
+                termin: DateTime::<Utc>::MAX_UTC,
+                instanz_kennung: "kennung-1",
+            },
+            jetzt(),
+        );
+        let zeile = |name: &str| {
+            entfaltet(&ics)
+                .lines()
+                .find(|z| z.starts_with(name))
+                .map(|z| z.split(':').next_back().unwrap().to_owned())
+                .unwrap()
+        };
+        assert_eq!(zeile("DTEND"), zeile("DTSTART"));
     }
 }

@@ -218,6 +218,12 @@ pub struct Spalte {
     /// `NOT NULL` ohne Vorgabewert: ohne Wert lässt sich die Zeile nicht anlegen.
     pub pflicht: bool,
     pub verweis: Option<Ziel>,
+    /// Hält einen Zeitpunkt ([`super::werte::ist_zeitspalte`], LLH-2339).
+    pub zeitpunkt: bool,
+    /// Darf `NULL` sein.
+    pub nullbar: bool,
+    /// Die Vorgabe ist `''` (Bestand vor der Spalte, etwa `einsatz.angelegt_at`).
+    pub vorgabe_leer: bool,
 }
 
 /// Eine gespiegelte Tabelle, wie Liefern und Übernehmen sie brauchen.
@@ -418,6 +424,9 @@ async fn lies_schema(conn: &mut SqliteConnection) -> Result<Schema, sqlx::Error>
             };
             spalten.push(Spalte {
                 pflicht: notnull != 0 && vorgabe.is_none(),
+                zeitpunkt: super::werte::ist_zeitspalte(t, &name, &typ),
+                nullbar: notnull == 0,
+                vorgabe_leer: vorgabe.as_deref() == Some("''"),
                 name,
                 verweis,
             });
