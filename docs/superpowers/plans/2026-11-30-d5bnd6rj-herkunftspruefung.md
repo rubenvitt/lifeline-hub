@@ -101,9 +101,9 @@
 - Create: `docs/architektur/entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md` (Aufbau wie ADR-0116: Frontmatter, Regeln MUST, Prüfung, Kontext, Konsequenzen; `herleitung` = Spec)
 - Modify: ADR-0116 (Satz „sichert LLH-2190 …“ → Verweis auf ADR-0141), `src/AGENTS.md` (neuer Abschnitt „Backend — Herkunftsprüfung (LLH-2190)“ nach „Backend — Schutzköpfe“), `docs/architektur/05-bausteinsicht.md` (Modul `origin_check`), `06-laufzeitsicht.md` (Anmeldeablauf ein Satz), `08-querschnittliche-konzepte.md` (8.16 Verweis), `11-risiken-und-technische-schulden.md` (AUTH-03, falls geführt)
 
-- [ ] **Step 1:** ADR-Prüfung: `verlange 'origin_check' 'src/app.rs'` und je Handler-Datei aus Task 3 `verlange 'SameOriginRequest\|pruefe_herkunft' '<datei>'`.
-- [ ] **Step 2:** ADR- und Doku-Wächter laufen lassen: `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen, Spec-/AGENTS-Wächter, `cargo fmt`, `clippy`).
-- [ ] **Step 3: Commit** `docs: ADR-0141 Herkunftsprüfung, Regel in src/AGENTS.md (LLH-2190)`.
+- [x] **Step 1:** ADR-Prüfung: `verlange 'origin_check' 'src/app.rs'` und je Handler-Datei aus Task 3 `verlange 'SameOriginRequest\|pruefe_herkunft' '<datei>'`.
+- [x] **Step 2:** ADR- und Doku-Wächter laufen lassen: `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen, Spec-/AGENTS-Wächter, `cargo fmt`, `clippy`).
+- [x] **Step 3: Commit** `docs: ADR-0141 Herkunftsprüfung, Regel in src/AGENTS.md (LLH-2190)`.
 
 ### Task 5: Probelauf und Nachweis
 

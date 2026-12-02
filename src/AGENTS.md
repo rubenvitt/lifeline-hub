@@ -747,6 +747,33 @@ Entscheidung: ADR-0127 (ersetzt ADR-0117); Werte an einer Stelle in `src/schutzk
 - Unter `nosniff` verwirft der Browser Skripte und Styles mit falschem Typ: jede neue Endung in
   `static_files::content_type` braucht ihren richtigen MIME-Typ.
 
+## Backend — Herkunftsprüfung (LLH-2190)
+
+Entscheidung: ADR-0141; Herleitung
+`docs/superpowers/specs/2026-11-30-d5bnd6rj-herkunftspruefung-design.md`.
+
+- **Schreibende Methoden** (POST, PUT, PATCH, DELETE) prüft die Schicht `origin_check`
+  (`src/origin_check.rs`) vor dem Routing, auch ohne Sitzung. Durch kommt `Sec-Fetch-Site`
+  `same-origin` oder `none`; ohne ihn ein `Origin`, dessen Host und Port dem `Host` gleichen
+  (Schema egal); eine Anfrage ohne beide Köpfe (Helfer-Apps, iOS-Hülle nativ, API v1, Skripte,
+  Tests). Sonst 403 „Anfrage einer fremden Seite abgelehnt.“. **Keine Route umgeht die
+  Schicht**, auch kein eigener Router-Zweig; ihr Platz in `app.rs` liegt außerhalb von
+  Zulassung und Spiegel-Anträgen, innerhalb von `no-store`, Request-ID und Schutzköpfen.
+- **Jede GET-Route mit Wirkung** (Eintrag im Zugriffsprotokoll, in der Admin-Spur oder im ETB,
+  belegter Bauplatz, Kopie in Datenbankgröße) zieht `SameOriginRequest` (`src/extract.rs`).
+  Er prüft `Sec-Fetch-Site` wie die Schicht und dazu `Sec-Fetch-Dest` (`empty` oder
+  `document`), damit kein `<img>` oder `<script>` einer anderen Seite die Wirkung auslöst.
+  Fehlen beide Köpfe, läuft die Anfrage (Android-Download, `curl`).
+- **Hängt die Wirkung an der Fassung** (Anhang-Downloads: ETB-Vermerk nur bei `original`),
+  prüft der Handler nach dem Lesen der Fassung mit `extract::pruefe_herkunft`, vor jeder
+  Wirkung. Lädt die eigene Oberfläche die Route als `<img>` (Vorschau von Personen- und
+  UHS-Anhängen mit Lese-Audit), prüft er dort nur die Site (`pruefe_herkunft(.., false)`).
+- Eine abgelehnte Anfrage loggt die Schicht als Sammelzeile ohne Wert aus der Anfrage
+  (`src/log_drossel.rs`); je Anfrage höchstens `debug`.
+- Nicht markiert sind die OIDC-Wege (`/api/auth/oidc/…`: Top-Level-GET von fremder Site, die
+  Rückleitung sichern `state`-Cookie und PKCE) und Routen ohne Cookie (Lagebild-Link per
+  `Bearer`).
+
 ## Backend — Antwortkompression und Phasenlisten (LFH-940)
 
 - **Gepackt wird nur JSON ab 1 KiB ohne `ETag`/`Cache-Control`** (`CompressionLayer` mit
