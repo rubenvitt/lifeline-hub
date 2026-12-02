@@ -114,6 +114,9 @@ Spec `eingabegrenzen`, Herleitung
   `app.rs`/`transfer.rs` (`tests/zulassung_guard.rs`):
   - Anmeldung, Zweitfaktor, Code-Einlösen, Koppeln (4 KiB), Passkey-Abschlüsse (16 KiB): enger,
     öffentlich.
+  - Helfer-Anmeldung mit Profil (`HELFER_ANMELDUNG_BODY_MAX`, 16 KiB): Einlösen einer
+    Helfer-Einladung und Beitreten über ein Helfergerät; zehn Qualifikationen mit Mehrbyte-Zeichen
+    passen nicht sicher in 4 KiB.
   - Uploads (`UPLOAD_BODY_MAX`), Logo (1 MiB + 64 KiB): Multipart mit Datei.
   - Zone anlegen, Abschnittsfläche setzen (`GEOMETRIE_BODY_MAX`, 320 KiB): Geometrie bis 256 KiB
     plus Rahmen, damit die Geometrieprüfung (400) die wirksame Grenze bleibt.

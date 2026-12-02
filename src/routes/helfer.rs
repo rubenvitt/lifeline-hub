@@ -302,8 +302,8 @@ async fn fehlversuch(state: &AppState, peer_ip: Option<IpAddr>) {
     .await;
 }
 
-/// Welche Sitzung das Cookie beim Einlösen trägt.
-enum AlteSitzung {
+/// Welche Sitzung das Cookie beim Einlösen (oder beim Beitreten über ein Helfergerät) trägt.
+pub(crate) enum AlteSitzung {
     /// Keine gültige, oder die eines anderen Geräts: sie bleibt, wie sie ist, das neue Cookie
     /// ersetzt sie im Gerät.
     Keine,
@@ -314,7 +314,10 @@ enum AlteSitzung {
     Helfer(GeraetKontext, i64),
 }
 
-async fn alte_sitzung(state: &AppState, jar: &CookieJar) -> Result<AlteSitzung, AppError> {
+pub(crate) async fn alte_sitzung(
+    state: &AppState,
+    jar: &CookieJar,
+) -> Result<AlteSitzung, AppError> {
     let Some(cookie) = jar.get(SESSION_COOKIE) else {
         return Ok(AlteSitzung::Keine);
     };
@@ -332,6 +335,19 @@ async fn alte_sitzung(state: &AppState, jar: &CookieJar) -> Result<AlteSitzung, 
         ),
         Err(e) => Err(e),
     }
+}
+
+/// 409 `{reason: "person_session"}`: das Cookie trägt ein Personenkonto
+/// ([`AlteSitzung::Person`]); Einlösen und Beitreten ersetzen es nicht.
+pub(crate) fn personensitzung_abgewiesen() -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({
+            "error": "Mit einem persönlichen Konto angemeldet. Bitte erst abmelden.",
+            "reason": GRUND_PERSONENSITZUNG,
+        })),
+    )
+        .into_response()
 }
 
 /// POST /api/devices/helpers/targets `{code}` — Einheiten und Fahrzeuge des Einsatzes der
@@ -385,14 +401,7 @@ pub async fn einloesen(
     fordere_einloesung_frei(peer_ip)?;
     let alt = alte_sitzung(&state, &jar).await?;
     if matches!(alt, AlteSitzung::Person) {
-        return Ok((
-            StatusCode::CONFLICT,
-            Json(serde_json::json!({
-                "error": "Mit einem persönlichen Konto angemeldet. Bitte erst abmelden.",
-                "reason": GRUND_PERSONENSITZUNG,
-            })),
-        )
-            .into_response());
+        return Ok(personensitzung_abgewiesen());
     }
     let profil = body.profil()?;
     let ip_text = peer_ip.map(|ip| ip.to_string());

@@ -325,6 +325,10 @@ pub struct HelferAngelegt {
 /// Schwärzung des Einsatzes leert (`einsatz::schwaerzung_registry`), ebenso Qualifikationen und
 /// Telefon. `bezeichnung` und das Gerätekonto, das die Schwärzung nicht erreicht (`benutzer` ist
 /// org-weit), heißen nur „Helfer“.
+///
+/// Das Ereignis heißt auch beim Beitreten über ein Helfergerät (LLH-2391, `einladung_id` leer)
+/// `eingeloest`, obwohl dort keine Einladung eingelöst wird: es markiert den Beginn der
+/// Kopplung; woher sie kommt, sagen `einladung_id` und `helfer_geraet_id`.
 pub async fn anlegen_helfer(
     conn: &mut SqliteConnection,
     neu: NeueHelferKopplung<'_>,

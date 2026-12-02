@@ -27,6 +27,7 @@ use crate::helfer::geraet::{
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
 use crate::personal::QualifikationRef;
+use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -429,10 +430,13 @@ enum NichtBeigetreten {
 /// Helfer-Einladung, nur ohne Einladung. 201 mit Set-Cookie und [`HelferZustand`].
 ///
 /// Eine offene Kopplung desselben Geräts endet in derselben Transaktion (`abgemeldet`; ein
-/// ETB-Eintrag nur, wenn sie schon bestätigt war). Sperren des Geräts beendet keine laufende
-/// Kopplung, nimmt aber dieses Beitreten (401).
+/// ETB-Eintrag nur, wenn sie schon bestätigt war). Dasselbe gilt für die Helfer-Kopplung im
+/// Cookie, etwa eine frühere Kopplung über den Einsatz-QR ohne Helfergerät: wie beim Einlösen
+/// ersetzt das neue Cookie sie nicht still. Sperren des Geräts beendet keine laufende Kopplung,
+/// nimmt aber dieses Beitreten (401).
 ///
 /// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation; 409
+/// `{reason: "person_session"}` mit einer Personensitzung im Cookie,
 /// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
 /// Spiegel (bis LLH-2392); 422 Ziel fremd.
 pub async fn beitreten(
@@ -444,6 +448,10 @@ pub async fn beitreten(
     PfadParam(einsatz_id): PfadParam<i64>,
     JsonBody(body): JsonBody<BeitretenBody>,
 ) -> Result<Response, AppError> {
+    let alt = crate::routes::helfer::alte_sitzung(&state, &jar).await?;
+    if matches!(alt, AlteSitzung::Person) {
+        return Ok(crate::routes::helfer::personensitzung_abgewiesen());
+    }
     let profil = anmeldung::pruefe_profil(body.profile)?;
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
     let ip_text = peer_ip.map(|ip| ip.to_string());
@@ -457,17 +465,33 @@ pub async fn beitreten(
         }
         let ziel = anmeldung::pruefe_ziel_optional(conn, einsatz_id, body.target).await?;
         let mut abgemeldet = Vec::new();
-        for alt in geraet::offene_kopplungen(conn, g.geraet_id).await? {
+        let mut beendet = Vec::new();
+        for offen in geraet::offene_kopplungen(conn, g.geraet_id).await? {
+            beendet.push(offen.kopplung_id);
             abgemeldet.extend(
                 crate::routes::helfer::abmelden_kopplung_tx(
                     conn,
-                    alt.einsatz_id,
-                    alt.kopplung_id,
-                    alt.benutzer_id,
-                    crate::routes::helfer::EtbBeimAbmelden::NurBestaetigt,
+                    offen.einsatz_id,
+                    offen.kopplung_id,
+                    offen.benutzer_id,
+                    EtbBeimAbmelden::NurBestaetigt,
                 )
                 .await?,
             );
+        }
+        if let AlteSitzung::Helfer(sitzung, konto) = &alt {
+            if !beendet.contains(&sitzung.kopplung_id) {
+                abgemeldet.extend(
+                    crate::routes::helfer::abmelden_kopplung_tx(
+                        conn,
+                        sitzung.einsatz_id,
+                        sitzung.kopplung_id,
+                        *konto,
+                        EtbBeimAbmelden::NurBestaetigt,
+                    )
+                    .await?,
+                );
+            }
         }
         let (neu, token) = anmeldung::anlegen_tx(
             conn,

@@ -202,7 +202,10 @@ pub fn pruefe_profil(p: ProfilEingabe) -> Result<Profil, AppError> {
                 "Eine Qualifikation darf kein Komma enthalten".into(),
             ));
         }
-        labels.push(label);
+        // Doppelte Labels einmal, in der Reihenfolge ihres ersten Auftretens.
+        if !labels.contains(&label) {
+            labels.push(label);
+        }
     }
     let qualifikationen =
         (!labels.is_empty()).then(|| labels.join(&QUALIFIKATIONEN_TRENNER.to_string()));

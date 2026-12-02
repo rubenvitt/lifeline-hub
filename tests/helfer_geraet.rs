@@ -1039,13 +1039,26 @@ struct Beitritt {
 
 /// `POST /api/helper-devices/me/incidents/{einsatz}/join` mit dem Geräteschlüssel.
 async fn beitreten(app: &axum::Router, key: &str, einsatz: i64, body: Value) -> Beitritt {
-    let req = Request::builder()
+    beitreten_mit_cookie(app, key, None, einsatz, body).await
+}
+
+/// Wie [`beitreten`], optional mit dem Cookie einer schon laufenden Sitzung.
+async fn beitreten_mit_cookie(
+    app: &axum::Router,
+    key: &str,
+    cookie: Option<&str>,
+    einsatz: i64,
+    body: Value,
+) -> Beitritt {
+    let mut req = Request::builder()
         .method("POST")
         .uri(format!("/api/helper-devices/me/incidents/{einsatz}/join"))
         .header(header::AUTHORIZATION, format!("Bearer {key}"))
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(body.to_string()))
-        .unwrap();
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(c) = cookie {
+        req = req.header(header::COOKIE, c);
+    }
+    let req = req.body(Body::from(body.to_string())).unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
     let cookie = resp
@@ -1395,4 +1408,164 @@ async fn gesperrt_nimmt_liste_nicht_laufende_kopplung() {
     assert_eq!(b.status, StatusCode::UNAUTHORIZED, "{}", b.body);
     assert_eq!(eigener_zustand(&app, &cookie).await, StatusCode::OK);
     assert_eq!(helfer_kopplungen(&pool).await, 1);
+}
+
+/// Erst über den Einsatz-QR gekoppelt (ohne Helfergerät), von der Leitung als Ortungsgerät
+/// bestätigt, dann aus der Liste beigetreten: die QR-Kopplung im Cookie endet wie bei einem neuen
+/// Scan, statt still neben der neuen weiterzulaufen.
+#[tokio::test]
+async fn join_beendet_die_kopplung_im_cookie() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        "/api/org-settings",
+        &admin,
+        Some(&json!({"ortung_im_einsatz": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/invitations"),
+        &admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let code = v["code"].as_str().unwrap().to_string();
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/devices/helpers/redeem")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "code": code,
+                "display_name": "Max M.",
+                "target": {"kind": "unit", "id": einheit},
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let resp = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let qr_cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string())
+        .unwrap();
+    let qr: i64 = sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' AND helfer_geraet_id IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/{qr}/confirm"),
+        &admin,
+        Some(&json!({
+            "expected_target": {"kind": "unit", "id": einheit},
+            "is_tracker": true,
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let b = beitreten_mit_cookie(
+        &app,
+        &key,
+        Some(&qr_cookie),
+        einsatz,
+        json!({ "profile": profil() }),
+    )
+    .await;
+    assert_eq!(b.status, StatusCode::CREATED, "{}", b.body);
+    let neu = b.cookie.unwrap();
+
+    let (beendet, abgemeldet): (bool, i64) = sqlx::query_as(
+        "SELECT gk.widerrufen_at IS NOT NULL, \
+                (SELECT COUNT(*) FROM geraet_kopplung_ereignis e \
+                 WHERE e.kopplung_id = gk.id AND e.ereignis = 'abgemeldet') \
+         FROM geraet_kopplung gk WHERE gk.id = ?",
+    )
+    .bind(qr)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((beendet, abgemeldet), (true, 1), "QR-Kopplung beendet");
+    assert_eq!(
+        eigener_zustand(&app, &qr_cookie).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(eigener_zustand(&app, &neu).await, StatusCode::OK);
+    let etb = common::system_etb_inhalte(&app, &admin, einsatz).await;
+    assert_eq!(
+        etb.iter()
+            .filter(|t| *t == "Helfer „Max M.“ hat sich abgemeldet.")
+            .count(),
+        1,
+        "bestätigt: ein ETB-Eintrag; {etb:?}"
+    );
+    let helfer = helfer_der_leitung(&app, &admin, einsatz).await;
+    let alt = helfer
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["id"] == qr)
+        .unwrap();
+    assert_eq!(alt["state"], "beendet", "{helfer}");
+}
+
+/// Mit dem Cookie eines Personenkontos beitreten: 409 wie beim Einlösen, nichts angelegt.
+#[tokio::test]
+async fn join_mit_personensitzung_409() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let b = beitreten_mit_cookie(
+        &app,
+        &key,
+        Some(&admin),
+        einsatz,
+        json!({ "profile": profil() }),
+    )
+    .await;
+    assert_eq!(b.status, StatusCode::CONFLICT, "{}", b.body);
+    assert_eq!(b.body["reason"], "person_session", "{}", b.body);
+    assert!(b.cookie.is_none());
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+    let (s, _) = common::anfrage(&app, "GET", "/api/auth/me", &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "Personensitzung bleibt");
+}
+
+/// Doppelte Qualifikationen stehen einmal an der Kopplung, in der Reihenfolge der Eingabe.
+#[tokio::test]
+async fn doppelte_qualifikationen_einmal() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let b = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({"profile": {"name": "Max M.", "qualifications": ["San", "Gruppenführer", " San "]}}),
+    )
+    .await;
+    assert_eq!(b.status, StatusCode::CREATED, "{}", b.body);
+    let gespeichert: String =
+        sqlx::query_scalar("SELECT qualifikationen FROM geraet_kopplung WHERE ansicht = 'helfer'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(gespeichert, "San,Gruppenführer");
 }
