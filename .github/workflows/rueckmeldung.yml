@@ -24,6 +24,11 @@ concurrency:
   group: rueckmeldung-${{ github.event.issue.number }}
   cancel-in-progress: false
 
+env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
+
 jobs:
   einwerfen:
     if: github.repository == 'rubenvitt/lifeline-hub'
