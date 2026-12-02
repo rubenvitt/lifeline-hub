@@ -172,7 +172,8 @@ Gespeichert wird nur die **letzte** Position, auf dem Server und im Speicher des
 Verlauf gibt es nicht. Beim Pausieren, Abmelden, Entfernen und mit dem Ende der Kopplung löscht
 der Server die Position der Person. Die Position an Einheit oder Fahrzeug bleibt als Lagestand
 stehen, bis eine neuere oder eine Handposition sie ersetzt. Anmelden, Bestätigen und Beenden
-stehen im Einsatztagebuch.
+stehen im Einsatztagebuch. Meldet sich ein Helfer ab, bevor die Einsatzleitung ihn bestätigt hat,
+steht das nicht im Einsatztagebuch, nur in der Übersicht der Helfer.
 
 ### Ein Ortungsgerät je Ziel
 
