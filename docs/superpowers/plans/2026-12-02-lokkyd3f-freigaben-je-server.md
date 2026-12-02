@@ -39,9 +39,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/lokkyd3f4sbkvjmcmxacuhnt
 
 **Interfaces:** Produces `enum Recht { kamera, standort, mitteilungen }`, `enum FreigabeZustand { erlaubt, abgelehnt }`, `enum FreigabeErgebnis { erlaubt, erlaubtFesthalten, abgelehnt, fragen }`, `func freigabe(zustand: FreigabeZustand?, anzahlServer: Int) -> FreigabeErgebnis` (Kotlin entsprechend).
 
-- [ ] Fälle schreiben (mind. alle 3 Zustände × {1, 2} Server, je Recht einmal) mit Feldern `{beschreibung, anzahl_server, zustand, recht, erwartet}`.
-- [ ] Tests in Swift und Kotlin, die alle Fälle laufen lassen; rot sehen; Regel umsetzen; grün.
-- [ ] `bash scripts/bereiche.test.sh`; Commit `feat(huellen): Kernregel Freigaben je Server mit gemeinsamen Fällen (LLH-2207)`.
+- [x] Fälle schreiben (mind. alle 3 Zustände × {1, 2} Server, je Recht einmal) mit Feldern `{beschreibung, anzahl_server, zustand, recht, erwartet}`.
+- [x] Tests in Swift und Kotlin, die alle Fälle laufen lassen; rot sehen; Regel umsetzen; grün.
+- [x] `bash scripts/bereiche.test.sh`; Commit `feat(huellen): Kernregel Freigaben je Server mit gemeinsamen Fällen (LLH-2207)`.
 
 ### Task 2: Speicher am ServerEintrag
 
