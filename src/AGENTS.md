@@ -770,6 +770,10 @@ Entscheidung: ADR-0141; Herleitung
   UHS-Anhängen mit Lese-Audit), prüft er dort nur die Site (`pruefe_herkunft(.., false)`).
 - Eine abgelehnte Anfrage loggt die Schicht als Sammelzeile ohne Wert aus der Anfrage
   (`src/log_drossel.rs`); je Anfrage höchstens `debug`.
+- Der `Origin`-Rückfall vergleicht mit dem `Host`-Kopf (`X-Forwarded-Host` bewusst nicht). Ein
+  Reverse-Proxy muss `Host` deshalb unverändert durchreichen (nginx: `proxy_set_header Host
+  $host`), sonst enden Schreibanfragen von Browsern ohne Fetch Metadata (HTTP im LAN, alte
+  Safari) mit 403.
 - Nicht markiert sind die OIDC-Wege (`/api/auth/oidc/…`: Top-Level-GET von fremder Site, die
   Rückleitung sichern `state`-Cookie und PKCE) und Routen ohne Cookie (Lagebild-Link per
   `Bearer`).

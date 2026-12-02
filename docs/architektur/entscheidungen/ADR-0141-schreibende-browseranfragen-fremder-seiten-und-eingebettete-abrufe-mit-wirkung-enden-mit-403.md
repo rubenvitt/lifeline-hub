@@ -39,8 +39,8 @@ herleitung:
   `Sec-Fetch-Site` und `Sec-Fetch-Dest` prüft. Hängt die Wirkung an der Fassung, prüft der
   Handler mit `extract::pruefe_herkunft`; lädt die eigene Oberfläche die Route als `<img>`, dort
   nur die Site (`pruefe_herkunft(.., false)`). Die Prüfung steht vor der Wirkung.
-- MUST NOT: Die Schicht schreibt je abgelehnter Anfrage eine Logzeile über `debug` oder einen
-  Wert aus der Anfrage ins Log; gezählt wird über `src/log_drossel.rs`.
+- MUST NOT: Die Schicht schreibt je abgelehnter Anfrage eine Logzeile oberhalb von `debug` oder
+  mit einem Wert aus der Anfrage; gezählt wird über `src/log_drossel.rs`.
 - SHOULD: Einzelheiten (Platz der Schicht, Variante nur Site): `src/AGENTS.md`, Abschnitt
   „Herkunftsprüfung“, befolgen.
 
