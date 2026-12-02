@@ -94,7 +94,7 @@ Aufbau des Blatts beschreibt [Aufträge und Befehle](auftraege-befehle.md).
    Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ unter „Weitere“.
 2. Die Datei wird heruntergeladen.
 
-Auch jeder CSV-Export der Betroffenen steht im Zugriffsprotokoll. Ohne Verbindung scheitert der
+Auch jeder CSV-Export der Betroffenen steht im Zugriffsprotokoll der Betroffenen. Ohne Verbindung scheitert der
 Export sofort und meldet das an der Seite.
 
 ### Die PASS-Liste exportieren oder drucken
@@ -184,7 +184,7 @@ einen gespeicherten Link, zeigt das vollständige Tagebuch samt Systemeinträgen
 
 Drucken und Exportieren ist Lesen: Wer eine Liste sehen darf, darf sie auch drucken und
 exportieren, ohne Schreibrecht. Das Zugriffsprotokoll der Betroffenen sieht nur die
-Einsatzleitung, unter „Listenzugriffe“ ([Betroffene und Sichtung](betroffene.md)). Das Öffnen der
+Einsatzleitung, unter „Listenzugriffe“ und „Zugriffs-Audit“ ([Betroffene und Sichtung](betroffene.md)). Das Öffnen der
 Druckansicht einer Person steht im „Zugriffs-Audit“ der Person als „Blatt gedruckt“; der Druck der
 Liste heißt dort und unter „Listenzugriffe“ „Liste gedruckt“.
 
