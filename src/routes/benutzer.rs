@@ -81,6 +81,26 @@ fn pruefe_system_rolle(wert: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Grund der 403, wenn die Verwaltung einer Org an einer Mehr-Org-Instanz jemanden zum System-Admin
+/// machen will (LLH-2223).
+pub(crate) const ADMIN_VERGABE_MEHRERE_ORGS: &str = "Diese Instanz trägt mehrere Organisationen. \
+     Die Rolle System-Admin gilt für alle; die Verwaltung einer Organisation vergibt sie hier nicht.";
+
+/// Verweigert mit 403, dass ein Konto über die Verwaltung einer Org System-Admin wird, sobald die
+/// Instanz mehrere Orgs trägt (LLH-2223, ADR-0134). Die Rolle gilt für die ganze Instanz, die
+/// Verwaltung ist auf eine Org geschnitten: Der Admin von Org A machte sonst ein Konto seiner Org
+/// zum Admin aller. `wird_admin` heißt: Das Konto ist danach System-Admin und war es vorher nicht.
+/// Herabstufen, Deaktivieren und Reaktivieren nehmen nichts hinzu und bleiben erlaubt.
+async fn verweigere_admin_vergabe(
+    pool: &sqlx::SqlitePool,
+    wird_admin: bool,
+) -> Result<(), AppError> {
+    if wird_admin && crate::org::has_mehrere_orgs(pool).await? {
+        return Err(AppError::ForbiddenMit(ADMIN_VERGABE_MEHRERE_ORGS.into()));
+    }
+    Ok(())
+}
+
 /// Validiert einen Org-Rollen-Wert (400 bei ungültig). Geteilt von `anlegen`/`bearbeiten`.
 fn pruefe_org_rolle(wert: &str) -> Result<(), AppError> {
     parse_enum(
@@ -137,6 +157,7 @@ pub async fn liste(
 ///
 /// Das Konto steht danach unter Änderungszwang (LFH-1121): Das Passwort aus der Anlage gilt wie
 /// ein Einmalpasswort, der erste Passwort-Login führt in den Schritt „Neues Passwort festlegen“.
+/// Trägt die Instanz mehrere Orgs, ist `system_rolle: "admin"` 403 (LLH-2223).
 pub async fn anlegen(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
@@ -153,6 +174,7 @@ pub async fn anlegen(
 
     let org_rolle = req.org_rolle.as_deref().unwrap_or(ORG_ROLLE_KEINE);
     pruefe_org_rolle(org_rolle)?;
+    verweigere_admin_vergabe(&state.pool, rolle == ROLLE_ADMIN).await?;
 
     // Unter dem KDF-Gate und auf dem Blocking-Pool, nicht auf dem Worker (LFH-921).
     let hash = crate::auth::provider::password::hash_gedrosselt(&req.passwort).await?;
@@ -270,7 +292,8 @@ async fn verweigere_admin_lockout(
         return Ok(());
     }
     // Gezählt wird in der Org des Ziels (LFH-1123): ein Admin einer fremden Org kann sie nicht
-    // verwalten und hält sie deshalb nicht offen.
+    // verwalten und hält sie deshalb nicht offen. An einer Mehr-Org-Instanz wächst ein verlorener
+    // Admin über die Verwaltung nicht nach (LLH-2223); der Schutz bleibt deshalb je Org.
     let aktive_admins: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM benutzer WHERE system_rolle = ? AND aktiv = 1 AND org_id = ?",
     )
@@ -407,7 +430,8 @@ async fn write_schluessel_widerruf_spur(
 /// Partielle Semantik: nur mitgeschickte Felder ändern sich (`None` = unverändert).
 /// `benutzername` (Login-Identität) und Passwort sind bewusst NICHT änderbar. Rollen werden
 /// wie in `anlegen` validiert (400 bei ungültig). Der letzte aktive Admin ist gegen
-/// Downgrade/Deaktivierung geschützt (409, geteilter Guard). Beim Deaktivieren (`aktiv=false`)
+/// Downgrade/Deaktivierung geschützt (409, geteilter Guard). Trägt die Instanz mehrere Orgs, macht
+/// er niemanden neu zum System-Admin (403, LLH-2223). Beim Deaktivieren (`aktiv=false`)
 /// werden die Sessions des Nutzers gelöscht (analog `deaktivieren`); Rollen-/Aktiv-Änderungen
 /// wirken für laufende Sessions ohnehin sofort, da der Session-Extractor Rolle+`aktiv` pro
 /// Request frisch aus der DB liest.
@@ -450,6 +474,14 @@ pub async fn bearbeiten(
     };
 
     let aktiv = req.aktiv.unwrap_or(ziel.aktiv);
+
+    // Nur die Erhöhung zählt: ein unverändert mitgeschicktes `admin` (der Dialog schickt die Rolle
+    // immer mit) ändert nichts (LLH-2223).
+    verweigere_admin_vergabe(
+        &state.pool,
+        system_rolle == ROLLE_ADMIN && !ziel.ist_admin(),
+    )
+    .await?;
 
     // Aussperr-Schutz: bliebe der Nutzer nach der Änderung ein aktiver Admin?
     let bleibt_aktiver_admin = system_rolle == ROLLE_ADMIN && aktiv;

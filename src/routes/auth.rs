@@ -550,10 +550,13 @@ pub async fn me(
         }
     };
     let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    let mut conn = state.pool.acquire().await?;
+    let betreiber = state.betreiber.ist_betreiber(&mut conn, &benutzer).await?;
     Ok(Json(MeAntwort {
         benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
         sitzung: sitzung.map(|SitzungKennung(k)| k),
+        betreiber,
     }))
 }
 
@@ -570,6 +573,12 @@ pub struct MeAntwort {
     /// bei Altsitzungen ohne Kennung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sitzung: Option<String>,
+    /// Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den
+    /// ganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,
+    /// wenn nicht.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schema(required = false)]
+    pub betreiber: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -914,13 +923,13 @@ pub struct ProviderSchaltenRequest {
     pub aktiviert: bool,
 }
 
-/// PUT /api/auth/providers/{id} — Provider an/aus. Admin-only. Guard gegen Aussperren.
+/// PUT /api/auth/providers/{id} — Provider an/aus. Nur für den Betreiber (LLH-2222). Guard gegen Aussperren.
 ///
 /// Jeder erfolgreiche Aufruf steht in der Admin-Spur (LFH-1005), auch wenn der Zustand schon
 /// stimmte: protokolliert wird die Handlung des Admins.
 pub async fn provider_schalten(
     State(state): State<AppState>,
-    crate::auth::session::AdminUser(admin): crate::auth::session::AdminUser,
+    crate::auth::session::BetreiberUser(admin): crate::auth::session::BetreiberUser,
     PeerIp(peer_ip): PeerIp,
     PfadParam(id): PfadParam<String>,
     JsonBody(req): JsonBody<ProviderSchaltenRequest>,

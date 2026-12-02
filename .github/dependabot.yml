@@ -28,6 +28,23 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
 
+  # Die Rust-Toolchain (LLH-2356): `rust-toolchain.toml` pinnt eine exakte Version (LLH-2212) und
+  # ist ihre einzige Quelle; Workflows, Devcontainer und lokale Läufe lesen die Datei über rustup.
+  # Dependabot hebt NUR diese Datei, darum darf die Zahl nirgends sonst stehen
+  # (scripts/check-toolversionen.sh). Ohne diesen Eintrag veraltete der Pin still.
+  # Karenzzeit wie bei cargo (der Wächter prüft die Gleichheit): ein neuer Compiler ist Teil der
+  # Rust-Lieferkette, und in 14 Tagen kommt nach einem Release meist schon der .1-Patch.
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: 'chore(deps)'
+
   - package-ecosystem: npm
     directory: /frontend
     schedule:

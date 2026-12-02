@@ -12,8 +12,8 @@ legt die Verwaltung unter „Karten“ fest: **Online-Quellen** sind Kartendiens
 **Offline-Karten** sind Kartenregionen, die der Server selbst vorhält und die deshalb auch ohne
 Internet zur Verfügung stehen.
 
-Einrichten dürfen nur System-Admins. Führungskräfte der Organisation sehen die Listen zum
-Nachschlagen.
+Einrichten darf nur der Betreiber des Servers, denn die Karten gelten für alle Organisationen
+auf dem Server. Führungskräfte der Organisation sehen die Listen zum Nachschlagen.
 
 ## Abläufe
 
@@ -114,5 +114,8 @@ die nächste Prüfung ansteht.
 
 ### Wer was darf
 
-Die Karten-Seiten erreichen System-Admins und Führungskräfte der Organisation. Ändern dürfen nur
-System-Admins; alle anderen sehen „Nur Ansicht · nur System-Admin“.
+Die Karten-Seiten erreichen System-Admins und Führungskräfte der Organisation. Ändern darf nur
+der Betreiber; alle anderen sehen „Nur Ansicht · nur Betreiber“. Auf einem Server mit einer
+Organisation ist jeder System-Admin Betreiber. Trägt der Server mehrere Organisationen, legt der
+Betreiber beim Start fest, welche Konten Betreiber sind; die Zugangsdaten einer Kartenquelle sieht
+dann nur er.

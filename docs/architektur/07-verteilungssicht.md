@@ -1,6 +1,6 @@
 # 7. Verteilungssicht
 
-Stand: 02.12.2026 (Pflichtnummern von der Prüf-App, ADR-0131; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
+Stand: 02.12.2026 (Pflichtnummern von der Prüf-App, ADR-0131; Herkunftsnachweis der Server-Dateien und Abbilder, Abbilder per Digest im Deployment, unveränderliche Releases, ADR-0133; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
 
 Lifeline Hub läuft als **ein Serverprozess** (`lifeline-hub`) mit eingebettetem Frontend und
 SQLite. Die Endgeräte greifen über Browser, installierte PWA, Desktop-App, iOS-App oder Android-App darauf zu. Einen
@@ -248,7 +248,23 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
   (`scripts/release/desktop-kanal.mjs`, `scripts/release/abbild-kanal.mjs`). Beta legt kein
   Deployment an.
 - `deployment.yml` rollt nichts aus: es legt ein GitHub-Deployment an, das ein Pull-Agent auf dem
-  Zielserver abholt. Der Agent liegt nicht in diesem Repo (Kopf von `deployment.yml`).
+  Zielserver abholt. Der Agent liegt nicht in diesem Repo (Kopf von `deployment.yml`). Der
+  Payload nennt neben `version` die Abbilder per Digest (`abbilder`, Objekt mit `hub`, `karten`,
+  `relais`, je `<abbild>@sha256:<64 hex>`); sie kommen aus dem Job `abbilder` von
+  `artefakte.yml`, der sie als `abbilder.json` ans Release hängt. Ein Handstart ohne Eingabe liest
+  diese Datei; ein Release von vor LLH-2214 hat keine, dann nennt der Payload nur `version`.
+- Ein veröffentlichtes Release ändert sich nicht (LLH-2214, ADR-0133): Assets legt
+  `scripts/release/assets-ablegen.sh` ab, das an einem Entwurf ersetzt, an einem veröffentlichten
+  Release nur Fehlendes ergänzt und eine abweichende vorhandene Datei rot (`--streng`) oder als
+  Warnung meldet; fehlende und abweichende zugleich sind rot. Ersetzt wird dort nur
+  `latest.json` der Desktop-Hülle, wenn das neue das alte enthält. `veroeffentlichen` prüft das
+  vor der Attestation (`--nur-pruefen`). `--clobber` steht nur noch an den markierten
+  Kanal-Releases. Die Docker-Jobs pushen keine Version neu, deren Release schon veröffentlicht ist.
+- Herkunftsnachweis ([ADR-0133](entscheidungen/ADR-0133-server-dateien-und-eigene-abbilder-eines-release-tragen-einen-herkunftsnachweis.md)):
+  jede Datei, die der Job `veroeffentlichen` ans Release hängt (außer `*.sha256`), und jedes
+  eigene Abbild über seinen Index-Digest trägt eine Attestation von `artefakte.yml`
+  (`actions/attest-build-provenance`, Sigstore ohne eigenen Schlüssel). Geprüft wird mit
+  `gh attestation verify` ([`packaging.md`](../betrieb/packaging.md), „Herkunft prüfen“).
 - Regeln für Release-Skripte: [`scripts/AGENTS.md`](../../scripts/AGENTS.md); Ablauf und
   Signaturschlüssel der Desktop-App: [`desktop-app.md`](../betrieb/desktop-app.md).
 - **Wo die CI läuft** ([ADR-0078](entscheidungen/ADR-0078-alle-ci-jobs-laufen-auf-github.md)):

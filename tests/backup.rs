@@ -411,8 +411,10 @@ async fn app_mit_datei_und_sperre(
 ) {
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
     common::start_admin(&pool).await;
+    // Der Start-Admin ist Betreiber (LLH-2222), auch nachdem ein Test eine zweite Org anlegt.
     let state = lifeline_hub::app::AppState {
         backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(empfaenger.into_iter().collect()),
+        betreiber: lifeline_hub::auth::betreiber::Betreiber::aus_namen(&["admin"]).unwrap(),
         ..common::test_state(&pool, &lifeline_hub::live::LiveHub::new())
     };
     let sperre = state.backup_download.clone();

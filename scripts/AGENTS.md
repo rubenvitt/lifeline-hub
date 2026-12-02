@@ -6,7 +6,7 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `release/assets-ablegen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
 `check-openspec-eingefroren.sh` + `check-plugin-pins.mjs` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
@@ -288,9 +288,10 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     holt nur der Job, der sie braucht (`rustup target add …`, `rustup component add …`). Kein
     Kanal und keine Zahl als Argument von rustup, kein `cargo +…`, keine Toolchain-Action. Lokal
     und im Devcontainer installiert rustup die Version beim ersten `cargo` selbst; `mise.toml`
-    verwaltet Rust nicht. **Heben** von Hand im montäglichen Sammel-PR (Cargo-Gruppe
-    `rust-minor-und-patch` von Dependabot), frühestens 14 Tage nach dem Erscheinen der Version,
-    Patch-Releases ebenso; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
+    verwaltet Rust nicht. **Heben:** Dependabot schlägt die neue Version vor (Ökosystem
+    `rust-toolchain` in `.github/dependabot.yml`, LLH-2356, `cooldown` 14 Tage wie bei cargo,
+    Patch-Releases ebenso; der Wächter verlangt den Eintrag und die gleiche Frist). Übernommen wird
+    sie im montäglichen Sammel-PR; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
     (rustfmt). Neue Warnungen oder Formatänderungen gehören in denselben PR.
   - **nasm** auf dem macOS-Runner (`artefakte.yml`, Job `bauen`) nur über
     `scripts/nasm-installieren.sh`: Version und SHA-256 stehen nur dort, gebaut wird aus dem
@@ -381,6 +382,20 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   startet keinen Workflow. Ein neuer Artefakt-Job, der zum Release gehört, gehört in die
   `needs` und die Bedingung von `freigeben`. Betrieb bei rotem Bau: `docs/betrieb/desktop-app.md`,
   „Release-Ablauf“.
+- **Ein veröffentlichtes Release ändert sich nicht** (LLH-2214, ADR-0133): Assets eines
+  Versions-Release legt nur `scripts/release/assets-ablegen.sh` ab (Selbsttest in Schritt 8), aus
+  einem Sparse-Checkout `werkzeug/` am Stand des Workflows. Am Entwurf ersetzt es, am
+  veröffentlichten Release lädt es nur Fehlendes hoch (Vergleich über `digest` der Release-API);
+  eine vorhandene Datei mit anderem Inhalt ist mit `--streng` rot, sonst eine Warnung; fehlende
+  und abweichende zugleich sind immer rot. Ausnahme ohne `--streng`: `latest.json` wird ersetzt,
+  wenn das neue jede Plattform des alten mit gleicher Signatur und URL enthält. `veroeffentlichen`
+  fährt vor der Attestation `--streng --nur-pruefen`. Asset-Namen nur aus `A-Z a-z 0-9 . _ + -`
+  (sonst Exit 2). `--clobber` direkt an `gh release upload` steht nur an Kanal-Releases und dort
+  mit der Marke `# kanal-asset: ersetzt gewollt` am Ende derselben Zeile; der Wächter in
+  `ci-stufen.test.sh` lässt sonst keins zu. Die Docker-Jobs pushen keine Version neu, deren
+  Release veröffentlicht ist; ihr Wächter ruft `wiederholen.sh` aus `werkzeug/`, nie aus dem
+  Checkout des Tags. Der Job `abbilder` hängt `abbilder.json` (Abbilder per Digest) ans Release
+  und gibt es an `deployment.yml` weiter, das es als Objekt `payload.abbilder` meldet.
 - **Drittanbieter-Quellen** (LFH-1000): `artefakte.yml` hängt an jedes Release den Hinweis und
   das Paket mit dem Quelltext der LGPL-Bibliotheken (`scripts/release/drittanbieter-quellen.sh`,
   Stände gepinnt mit Commit in `drittanbieter-quellen.txt`, Selbsttest in Schritt 8). Ein neuer
