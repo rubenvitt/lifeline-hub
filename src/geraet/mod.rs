@@ -293,7 +293,10 @@ impl Funktionsansicht {
 /// andere Ansicht erbt sie weder [`ALLE_GERAETE`] noch [`ALLE_ANSICHTEN`]: kein Einsatzkopf, keine
 /// Karte, kein Branding ([`darf_route`]). Die Zielliste vor dem Einlösen ist öffentlich und steht
 /// deshalb nicht hier. `PUT /api/devices/me/position` steht auch im Zustand `unbestaetigt` hier;
-/// der Handler antwortet dort 409 ohne zu speichern.
+/// der Handler antwortet dort 409 ohne zu speichern, auch beim Pausieren. Den Live-Kanal öffnet
+/// erst eine bestätigte Kopplung, höchstens zweimal; vorher antwortet er 403 `not_confirmed`
+/// (LLH-2193, `routes/live.rs`). Aus dem Ring trägt er ihr nur `lagged`
+/// (`live::ConnectionKind::Helfer`).
 const HELFER: &[(&str, &str)] = &[
     ("GET", "/api/devices/me"),
     ("PUT", "/api/devices/me"),

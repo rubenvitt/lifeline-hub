@@ -76,8 +76,10 @@ Für System-Admins:
 
 ### Archiv-Schlüssel einrichten
 
-Für System-Admins am Hub. Nötig ist das Werkzeug [age](https://age-encryption.org) auf dem
-Rechner, der den privaten Schlüssel verwahrt.
+Für System-Admins an der Installation, die die Einsätze nach der Nachbereitung verwahrt: am Hub,
+oder an einer Installation, die sich bei keiner anderen meldet, etwa einer Einzelinstallation.
+Nötig ist das Werkzeug [age](https://age-encryption.org) auf dem Rechner, der den privaten
+Schlüssel verwahrt.
 
 1. Dort einen Schlüssel erzeugen: `age-keygen -o archiv-schluessel.txt`. Die Datei enthält den
    privaten Schlüssel; die Zeile `# public key: age1…` nennt den öffentlichen.
@@ -264,14 +266,16 @@ stehen.
 
 ### Archiv nach der Nachbereitung
 
-Hat die Organisation am Hub mindestens einen geprüften Archiv-Schlüssel, archiviert der Server
-jeden ihrer Einsätze, sobald dessen Nachbereitung endet:
+Verwahrend ist jede Installation, deren Organisation sich bei keiner anderen meldet: der Hub,
+ebenso eine Einzelinstallation oder ein ELW ohne Kopplung. Hat die Organisation dort mindestens
+einen geprüften Archiv-Schlüssel, archiviert der Server jeden ihrer Einsätze, sobald dessen
+Nachbereitung endet:
 
 - Er legt eine Datei mit dem ganzen Einsatz an, mit Einträgen, Registern, Lagekarte und
   Anhängen, und verschlüsselt sie an alle geprüften Schlüssel der Organisation. Lesen kann das
   Archiv nur, wer einen der privaten Schlüssel hat, auch der Server selbst nicht.
-- Danach schwärzt er den Einsatz sofort, ohne Karenz. Am Hub bleiben das Skelett und die
-  Archivakte; das Einsatztagebuch nennt die Archivierung.
+- Danach schwärzt er den Einsatz sofort, ohne Karenz. An der Installation bleiben das Skelett
+  und die Archivakte; das Einsatztagebuch nennt die Archivierung.
 - **Fristen je Datenkategorie** gelten im Archiv weiter. Läuft eine Kategorie früher ab als der
   Einsatz, entstehen mehrere Blöcke: Block 1 mit allem gilt bis zur ersten Kategorie-Frist,
   Block 2 ohne diese Kategorie bis zur nächsten, und so fort; der letzte gilt bis zum Ende der
@@ -295,8 +299,10 @@ jeden ihrer Einsätze, sobald dessen Nachbereitung endet:
   Aufbewahrung abgelaufen ist, ein Schlüssel, der nicht passt, und ein Block, den diese
   Installation selbst schon gelöscht hat. Ist seit dem Download die Frist einer Datenkategorie
   abgelaufen, wird sie vor dem Einspielen geschwärzt; der Hinweis nennt sie.
-- **Nicht am Hub:** Meldet sich eine andere Installation bei dieser, fehlt „Archiv einspielen“;
-  eine Direktkopplung vor Ort zählt nicht. Der private Schlüssel gehört nicht an eine Installation, die aus dem Netz erreichbar ist.
+- **Nicht, wo sich andere melden:** Meldet sich eine andere Installation bei dieser, etwa an
+  einem Hub, fehlt „Archiv einspielen“; eine Direktkopplung vor Ort zählt nicht. Der private
+  Schlüssel gehört nicht an eine Installation, die aus dem Netz erreichbar ist. An einer
+  Einzelinstallation ohne Kopplung geht beides, Archivieren und Einspielen.
 - **Der Schlüssel wird nicht gespeichert.** Er liegt nur für das Einspielen im Speicher des
   Servers, nicht in der Datenbank, nicht auf der Platte und nicht im Zugangsprotokoll.
 - **Bis 256 MiB.** Einen größeren Block spielt der Betrieb per Befehl ein.
@@ -305,8 +311,8 @@ jeden ihrer Einsätze, sobald dessen Nachbereitung endet:
 
 ### Fristen je Datenkategorie
 
-- **Behandlung**: Zustand, PAT-Nummer, benötigte Fachrichtung und Anlass der Hilfeleistung der
-  Personen, Lage und Notiz ihrer Verletzungen, die Einsatznummer der Leitstelle am Transport sowie
+- **Behandlung**: Zustand, PAT-Nummer, benötigte Fachrichtung, Anlass der Hilfeleistung und
+  Unverträglichkeiten der Personen, Lage und Notiz ihrer Verletzungen, die Einsatznummer der Leitstelle am Transport sowie
   die Notizen zu Sichtung, Verlauf und UHS-Belegung.
 - **Personenauskunft**: Herkunftsadresse und Melderkontakt der Personen.
 - **Anhänge**: Datei-Anhänge und die Bilder der Lagekarte.

@@ -1,6 +1,6 @@
 # Maschinenzugang: Fremdsysteme an Lifeline Hub anbinden
 
-Stand: 12.11.2026 · LLH-1652, LLH-1638, LLH-1524 · Regeln: [ADR-0096](../architektur/entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+Stand: 02.12.2026 · LLH-1652, LLH-1638, LLH-1524, LLH-2112 · Regeln: [ADR-0096](../architektur/entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
 Spec `maschinenzugang`, Vertrag der API: [`public-v1.json`](public-v1.json).
 
 Ein Fremdsystem (Alarm-Adapter, Lagemonitor, Einsatzbuch, Rechner) meldet sich mit einem eigenen
@@ -41,9 +41,12 @@ Ohne das Binary: die Referenz-Clients unten tun dasselbe.
 | `alarmmeldungen:write` | Alarmmeldungen als Vorschlag einliefern       |
 | `positionen:write`     | Positionen einliefern                         |
 | `rechner:use`          | Rechner nutzen (`/api/v1/calculators/accommodation`) |
+| `meldungen:write`      | Meldungen einreichen (`POST /api/v1/report-suggestions`) |
 
-Lese-Scopes mit Einsatzbezug (`lage:read`, `einsaetze:read`) sehen nur den Einsatz, den die
-Einsatzleitung für den Zugang freigegeben hat; siehe „Lage lesen“ und „Einsätze lesen“. Dieselbe
+Scopes mit Einsatzbezug (`lage:read`, `einsaetze:read`, `meldungen:write`) wirken nur auf den
+Einsatz, den die Einsatzleitung für den Zugang freigegeben hat; siehe „Lage lesen“, „Einsätze
+lesen“ und „Meldungen einreichen“. Jede Änderung an diesen drei Scopes beendet die Freigabe,
+gleich ob einer dazukommt oder wegfällt. Dieselbe
 Freigabe öffnet `rechner:use` die Richtwerte dieses Einsatzes (siehe „Rechner Unterkunft und
 Zelte“). Geben oder Nehmen von `rechner:use` beendet eine Freigabe nicht: Ein Zugang, der einen
 Einsatz liest und `rechner:use` dazubekommt, rechnet ab da mit dessen Richtwerten.
@@ -157,8 +160,8 @@ vor. Gedacht ist die Route für Anzeigen wie den Lagemonitor im Führungskraftwa
 **Freigabe.** Welchen Einsatz ein Zugang liest, entscheidet die Einsatzleitung: im Einsatz unter
 „Einstellungen“, „Geräte“ im Paneel „Anbindungen“. Ein Zugang liest höchstens einen Einsatz.
 Schaltet die Einsatzleitung ihn an einem zweiten Einsatz ein, liest er ab dann diesen. Die
-Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zugangs und dem
-Entzug von `lage:read`.
+Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zugangs und jeder
+Änderung an den Scopes mit Einsatzbezug (siehe „Scopes“).
 
 **Ohne Freigabe** ist die Antwort kein Fehler:
 
@@ -272,6 +275,43 @@ für ein Einsatzbuch, das Stichwort, Ort und Nummern führt.
 - Sachverhalt, meldende Stelle, Zahl der Betroffenen, Personen und Mitglieder kommen nicht vor.
 - `GET /api/v1/incidents/{id}` liefert denselben Einsatz einzeln. Für jeden anderen Einsatz kommt
   `404 not_found`, gleich ob er nicht freigegeben, abgeschlossen, fremd oder unbekannt ist.
+
+## Meldungen einreichen
+
+Mit dem Scope `meldungen:write` reicht ein Fremdsystem, etwa ein Funk-Gateway im Mesh-Netz, einen
+kurzen Text als unbestätigten Vorschlag in den Meldungseingang des freigegebenen Einsatzes ein.
+Eine Meldung, einen Eintrag im Einsatztagebuch oder einen Alarm gibt es erst, wenn ein Mensch den
+Vorschlag übernimmt. Offen bleibt ein Vorschlag höchstens 12 Stunden.
+
+`POST /api/v1/report-suggestions`:
+
+```json
+{
+  "text": "Abschnitt Nord: Pegel steigt, Damm hält.",
+  "external_id": "gw1-000815",
+  "sent_at": "2026-11-28T09:41:12Z",
+  "source": { "adapter": "funk-gateway", "sender_id": "!a1b2c3d4", "sender_name": "Trupp 2", "signed": false }
+}
+```
+
+- Pflicht sind `text` (höchstens 20 000 Zeichen), `external_id` (höchstens 128 Zeichen),
+  `source.adapter` (`[a-z0-9_-]`, 1 bis 32 Zeichen), `source.sender_id` (höchstens 64 Zeichen) und
+  `source.signed` (ob das Fremdsystem den Absender selbst geprüft hat). `sent_at` ist optional.
+  Was fehlt oder nicht passt, ergibt `422 unprocessable` mit dem Feld im Text.
+- `201` legt den Vorschlag neu ab, `200` heißt: diese `external_id` kam an diesem Zugang schon an;
+  die Antwort nennt `id`, `status` (`offen`, `angenommen`, `verworfen`, `abgelaufen`) und
+  `received_at`. Eine Wiederholung ist also gefahrlos.
+- `409 incident_not_released`: Für den Zugang ist kein Einsatz freigegeben, oder das Modul
+  „Meldungen“ ist im freigegebenen Einsatz ausgeblendet. Den Vorschlag behalten und später neu
+  senden.
+- `409 fuehrung_elsewhere`: Eine andere Instanz führt den freigegebenen Einsatz. Vorschläge nimmt
+  nur die führende Instanz an; am Spiegel lässt sich ein reiner Meldungszugang gar nicht erst
+  freigeben.
+- `429 rate_limited` mit `Retry-After`: gedrosselt (60 am Stück, dann eine je Sekunde), 200 offene
+  Vorschläge des Zugangs im Einsatz oder 1 000 neue in 24 Stunden.
+
+**Freigabe** wie bei „Lage lesen“. Ein Zugang, der genau `meldungen:write` trägt und keinen
+weiteren Scope, gilt auch an einem ELW, der sich bei einem Hub meldet (siehe „Betrieb“).
 
 ## Ereignisse abrufen
 
@@ -548,7 +588,7 @@ Schlüssel, Bezeichnung, Einheit und Grenzen jedes Richtwerts und die Zelttypen 
 **Werte eines Einsatzes** (LLH-1856). Die Rechnung nimmt sie mit `"einsatz_id": <id>` im Body, die
 Auskunft mit `?einsatz_id=<id>`. Das geht nur für den Einsatz, den die Einsatzleitung für den
 Zugang freigegeben hat (wie bei „Lage lesen“), und nur, solange er läuft. Freigeben lässt sich ein
-Zugang mit `lage:read` oder `einsaetze:read`; für einen Rechner-Zugang empfiehlt sich
+Zugang mit einem Scope mit Einsatzbezug (siehe „Scopes“); für einen Rechner-Zugang empfiehlt sich
 `einsaetze:read`, denn `GET /api/v1/incidents` nennt die `id` des freigegebenen Einsatzes. Jeder
 andere Einsatz, ob nicht freigegeben, abgeschlossen, fremd oder unbekannt, ergibt stets dieselbe
 `404 not_found`. Ohne `einsatz_id` (oder mit `null`) bleibt der Einsatz außen vor.
@@ -612,7 +652,9 @@ OsmAnd), nimmt statt des Maschinenzugangs einen Einwurf-Zugang: [`einwurf.md`](e
 ## Betrieb
 
 - Am Hub öffentlich hinter TLS; am ELW, der sich bei einem Hub meldet, nimmt die Instanz keine
-  Fremdsysteme an. Anbindungen gehören dann an den Hub.
+  Fremdsysteme an. Anbindungen gehören dann an den Hub. Ausgenommen ist ein Zugang, der genau
+  `meldungen:write` trägt: Ihn legt das ELW selbst an und gibt ihn für einen Einsatz frei, den es
+  selbst führt, etwa für ein Funk-Gateway vor Ort.
 - Signierte Anfragen verraten ohne TLS kein wiederverwendbares Geheimnis, wohl aber ihren Inhalt:
   TLS, wo es geht.
 - Drosselung und Sperre liegen im Prozessspeicher; ein Neustart setzt sie zurück.

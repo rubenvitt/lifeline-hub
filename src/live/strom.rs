@@ -32,6 +32,12 @@ use tokio_stream::Stream;
 /// ([`crate::verbindung::HTTP2_MAX_STREAMS`]).
 pub const STROEME_JE_BENUTZER: usize = 16;
 
+/// Offene Live-Ströme einer bestätigten Helfer-Kopplung (LLH-2193, GER-01). Ihr Gerätekonto
+/// gehört genau einer Kopplung, die App hält einen Strom; der zweite Platz deckt das Neuverbinden
+/// im Funkloch, solange die alte Leitung noch nicht abgeräumt ist. Ein unbestätigter Helfer
+/// bekommt gar keinen (`routes/live.rs`).
+pub const STROEME_JE_HELFER: usize = 2;
+
 /// Offene Live-Ströme insgesamt. Unter HTTP/1.1 belegt jeder Strom eine Verbindung; die Hälfte
 /// der Verbindungsgrenze bleibt so für gewöhnliche Anfragen frei. Unter HTTP/2 deckelt sie, was
 /// die Verbindungsgrenze dort nicht deckelt.
@@ -111,9 +117,16 @@ impl StromZulassung {
     /// Belegt einen Platz für `benutzer_id`, ohne zu warten: je Benutzer voll → 429, insgesamt
     /// voll → 503. Der Platz fällt zurück, wenn der [`StromPlatz`] fällt.
     pub fn belegen(&self, benutzer_id: i64) -> Result<StromPlatz, AppError> {
+        self.belegen_bis(benutzer_id, self.grenzen.je_benutzer)
+    }
+
+    /// Wie [`Self::belegen`], mit einer engeren Grenze je Benutzer (etwa
+    /// [`STROEME_JE_HELFER`]); die Grenze aus [`StromGrenzen`] gilt dabei weiter.
+    pub fn belegen_bis(&self, benutzer_id: i64, grenze: usize) -> Result<StromPlatz, AppError> {
+        let grenze = grenze.min(self.grenzen.je_benutzer);
         let mut zaehler = self.je_benutzer.lock().expect("Strom-Zähler");
         let offen = zaehler.get(&benutzer_id).copied().unwrap_or(0);
-        if offen >= self.grenzen.je_benutzer {
+        if offen >= grenze {
             tracing::warn!(
                 benutzer_id,
                 offen,
