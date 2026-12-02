@@ -301,7 +301,7 @@ pub struct NeueHelferKopplung<'a> {
     /// Bestätigen, die Kraft vorher über `PUT /api/devices/me`.
     pub ziel: Option<HelferZielSpalte>,
     pub person_gewuenscht: bool,
-    /// Profil: Qualifikationen kommagetrennt (`helfer::anmeldung::pruefe_profil`).
+    /// Profil: Qualifikationen kommagetrennt (`helfer::anmeldung::check_profil`).
     pub qualifikationen: Option<&'a str>,
     pub telefon: Option<&'a str>,
     /// Das Helfergerät, von dem die Anmeldung kommt (Beitreten); `None` beim Einlösen.

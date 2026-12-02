@@ -23,7 +23,7 @@ use crate::app::AppState;
 use crate::auth::session::{hash_token, neuer_token};
 use crate::error::AppError;
 use crate::geraet::code;
-use crate::helfer::anmeldung::pruefe_text;
+use crate::helfer::anmeldung::check_text;
 use crate::wire_enum::wire_enum;
 use axum::extract::{FromRequestParts, MatchedPath};
 use axum::http::request::Parts;
@@ -107,10 +107,10 @@ pub fn neuer_schluessel() -> String {
 /// Prüft Name und Gerätename eines Antrags (400 leer, zu lang oder mit Steuerzeichen) und
 /// liefert beide getrimmt. Der Handler ruft das vor der Schreibtransaktion,
 /// [`antrag_anlegen`] noch einmal.
-pub fn pruefe_antrag(name: &str, geraetename: &str) -> Result<(String, String), AppError> {
+pub fn check_antrag(name: &str, geraetename: &str) -> Result<(String, String), AppError> {
     Ok((
-        pruefe_text(name, "Der Name", NAME_MAX)?,
-        pruefe_text(geraetename, "Der Gerätename", GERAETENAME_MAX)?,
+        check_text(name, "Der Name", NAME_MAX)?,
+        check_text(geraetename, "Der Gerätename", GERAETENAME_MAX)?,
     ))
 }
 
@@ -164,7 +164,7 @@ pub async fn antrag_anlegen(
     geraetename: &str,
     geteilt: bool,
 ) -> Result<(i64, String), AppError> {
-    let (name, geraetename) = pruefe_antrag(name, geraetename)?;
+    let (name, geraetename) = check_antrag(name, geraetename)?;
     let code = code::normalisiere(code).ok_or(AppError::Unauthorized)?;
     let org_id: i64 = sqlx::query_scalar(
         "UPDATE helfer_org_einladung SET einloesungen = einloesungen + 1 \
@@ -516,7 +516,7 @@ fn schluessel_aus(parts: &Parts) -> Option<&str> {
 }
 
 /// Ob `(methode, pfad)` in [`HELFERGERAET_ROUTEN`] steht.
-pub fn ist_helfergeraet_route(methode: &str, pfad: &str) -> bool {
+pub fn is_helfergeraet_route(methode: &str, pfad: &str) -> bool {
     HELFERGERAET_ROUTEN
         .iter()
         .any(|(m, p)| *m == methode && *p == pfad)
@@ -545,7 +545,7 @@ async fn geraet_zur_anfrage(parts: &Parts, pool: &SqlitePool) -> Result<Schluess
         .get::<MatchedPath>()
         .map(MatchedPath::as_str)
         .ok_or(AppError::Unauthorized)?;
-    if !ist_helfergeraet_route(parts.method.as_str(), route) {
+    if !is_helfergeraet_route(parts.method.as_str(), route) {
         return Err(AppError::Unauthorized);
     }
     let schluessel = schluessel_aus(parts).ok_or(AppError::Unauthorized)?;

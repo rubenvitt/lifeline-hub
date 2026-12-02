@@ -140,7 +140,7 @@ pub struct HelferZielliste {
 /// Bytereihenfolge, Tags), Variantenwähler und die Füllzeichen, die wie Leerraum aussehen, aber
 /// keiner sind. Der Name steht in Übersicht, Karte und ETB; mit diesen Zeichen ließe er sich als
 /// zweite Zeile, umgedrehter oder leer wirkender Text ausgeben. Anführungszeichen und Apostroph
-/// bleiben erlaubt. Die eine Regel für alle diese Felder: [`pruefe_text`] nutzt sie.
+/// bleiben erlaubt. Die eine Regel für alle diese Felder: [`check_text`] nutzt sie.
 pub fn is_unzulaessig(c: char) -> bool {
     c.is_control()
         || matches!(
@@ -182,7 +182,7 @@ pub fn is_unzulaessig(c: char) -> bool {
 
 /// Ein Pflicht-Textfeld: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Zeichen nach
 /// [`is_unzulaessig`] (je 400).
-pub fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
+pub fn check_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
     let w = crate::routes::support::pflicht_max(wert, feld, max)?;
     if w.chars().any(is_unzulaessig) {
         return Err(AppError::Validation(format!(
@@ -194,10 +194,10 @@ pub fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppErro
 
 /// Prüft den Anzeigenamen (400 leer, länger als [`ANZEIGENAME_MAX`] oder mit einem Zeichen nach
 /// [`is_unzulaessig`]) und liefert ihn getrimmt.
-pub fn pruefe_anzeigename(name: &str) -> Result<String, AppError> {
+pub fn check_anzeigename(name: &str) -> Result<String, AppError> {
     // Das Feld für sich: leer oder zu lang ist 400 (`src/AGENTS.md`, Statuscode-Konvention und
     // Eingabegrenzen).
-    pruefe_text(name, "Der Name", ANZEIGENAME_MAX)
+    check_text(name, "Der Name", ANZEIGENAME_MAX)
 }
 
 /// Profil, wie die App es beim Beitreten und beim Einlösen schickt. Es liegt nur auf dem Handy;
@@ -220,13 +220,13 @@ pub struct Profil {
     pub telefon: Option<String>,
 }
 
-/// Prüft ein Profil (je 400): Name wie [`pruefe_anzeigename`]; höchstens
+/// Prüft ein Profil (je 400): Name wie [`check_anzeigename`]; höchstens
 /// [`QUALIFIKATIONEN_MAX`] Qualifikationen, jede nicht leer, höchstens [`QUALIFIKATION_MAX`]
 /// Zeichen, ohne Komma und Steuerzeichen; Telefon optional (leer = keins), höchstens
 /// [`TELEFON_MAX`] Zeichen aus Ziffern, Leerzeichen, `+`, `/` und `-`, mit mindestens einer
 /// Ziffer.
-pub fn pruefe_profil(p: ProfilEingabe) -> Result<Profil, AppError> {
-    let name = pruefe_anzeigename(&p.name)?;
+pub fn check_profil(p: ProfilEingabe) -> Result<Profil, AppError> {
+    let name = check_anzeigename(&p.name)?;
     if p.qualifications.len() > QUALIFIKATIONEN_MAX {
         return Err(AppError::Validation(format!(
             "Höchstens {QUALIFIKATIONEN_MAX} Qualifikationen"
@@ -234,7 +234,7 @@ pub fn pruefe_profil(p: ProfilEingabe) -> Result<Profil, AppError> {
     }
     let mut labels = Vec::with_capacity(p.qualifications.len());
     for q in &p.qualifications {
-        let label = pruefe_text(q, "Eine Qualifikation", QUALIFIKATION_MAX)?;
+        let label = check_text(q, "Eine Qualifikation", QUALIFIKATION_MAX)?;
         if label.contains(QUALIFIKATIONEN_TRENNER) {
             return Err(AppError::Validation(
                 "Eine Qualifikation darf kein Komma enthalten".into(),
@@ -289,7 +289,7 @@ pub fn qualifikationen_liste(gespeichert: Option<&str>) -> Vec<String> {
 
 /// Prüft ein Ziel gegen den Einsatz: eine nicht aufgelöste Einheit oder ein nicht beendetes
 /// Fahrzeug dieses Einsatzes. Fehlt das Ziel → 400 (Pflichtfeld), gehört es nicht dazu → 422.
-pub async fn pruefe_ziel(
+pub async fn check_ziel(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     ziel: Option<ZielEingabe>,
@@ -322,16 +322,16 @@ pub async fn pruefe_ziel(
     }
 }
 
-/// Wie [`pruefe_ziel`], aber das Ziel ist freiwillig (Beitreten aus der Liste: „Teilt mir die
+/// Wie [`check_ziel`], aber das Ziel ist freiwillig (Beitreten aus der Liste: „Teilt mir die
 /// Einsatzleitung zu“). Ohne Ziel `None`; ein fremdes Ziel bleibt 422.
-pub async fn pruefe_ziel_optional(
+pub async fn check_ziel_optional(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     ziel: Option<ZielEingabe>,
 ) -> Result<Option<HelferZielSpalte>, AppError> {
     match ziel {
         None => Ok(None),
-        Some(z) => pruefe_ziel(conn, einsatz_id, Some(z)).await.map(Some),
+        Some(z) => check_ziel(conn, einsatz_id, Some(z)).await.map(Some),
     }
 }
 
@@ -514,18 +514,18 @@ mod tests {
 
     #[test]
     fn anzeigename_wird_getrimmt_und_begrenzt() {
-        assert_eq!(pruefe_anzeigename("  Max M. ").unwrap(), "Max M.");
+        assert_eq!(check_anzeigename("  Max M. ").unwrap(), "Max M.");
         assert!(matches!(
-            pruefe_anzeigename("   "),
+            check_anzeigename("   "),
             Err(AppError::Validation(_))
         ));
-        assert!(pruefe_anzeigename(&"ä".repeat(60)).is_ok());
+        assert!(check_anzeigename(&"ä".repeat(60)).is_ok());
         assert!(matches!(
-            pruefe_anzeigename(&"ä".repeat(61)),
+            check_anzeigename(&"ä".repeat(61)),
             Err(AppError::Validation(_))
         ));
         assert!(matches!(
-            pruefe_anzeigename("Max\nM."),
+            check_anzeigename("Max\nM."),
             Err(AppError::Validation(_))
         ));
     }
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn profil_wird_getrimmt_und_kommagetrennt() {
-        let p = pruefe_profil(eingabe(
+        let p = check_profil(eingabe(
             " Max ",
             &[" Sanitäter ", "Gruppenführer"],
             Some(" +49 151/123-45 "),
@@ -578,7 +578,7 @@ mod tests {
             qualifikationen_liste(p.qualifikationen.as_deref()),
             ["Sanitäter", "Gruppenführer"]
         );
-        let leer = pruefe_profil(eingabe("Max", &[], Some("  "))).unwrap();
+        let leer = check_profil(eingabe("Max", &[], Some("  "))).unwrap();
         assert_eq!((leer.qualifikationen, leer.telefon), (None, None));
         assert!(qualifikationen_liste(None).is_empty());
     }
@@ -588,7 +588,7 @@ mod tests {
         let elf: Vec<&str> = vec!["Q"; 11];
         let zehn: Vec<&str> = vec!["Q"; 10];
         let lang = "ä".repeat(61);
-        assert!(pruefe_profil(eingabe("Max", &zehn, None)).is_ok());
+        assert!(check_profil(eingabe("Max", &zehn, None)).is_ok());
         for e in [
             eingabe("Max", &elf, None),
             eingabe("Max", &[lang.as_str()], None),
@@ -601,11 +601,11 @@ mod tests {
             eingabe("A\nB", &[], None),
         ] {
             assert!(
-                matches!(pruefe_profil(e.clone()), Err(AppError::Validation(_))),
+                matches!(check_profil(e.clone()), Err(AppError::Validation(_))),
                 "{e:?}"
             );
         }
-        assert!(pruefe_profil(eingabe("Max", &[], Some(&"1".repeat(30)))).is_ok());
+        assert!(check_profil(eingabe("Max", &[], Some(&"1".repeat(30)))).is_ok());
     }
 
     #[test]

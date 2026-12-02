@@ -207,9 +207,9 @@ impl EinloesenBody {
     /// Das geprüfte Profil: `profile`, sonst `display_name` ohne Qualifikationen und Telefon.
     fn profil(&self) -> Result<Profil, AppError> {
         match &self.profile {
-            Some(p) => anmeldung::pruefe_profil(p.clone()),
+            Some(p) => anmeldung::check_profil(p.clone()),
             None => Ok(Profil {
-                name: anmeldung::pruefe_anzeigename(
+                name: anmeldung::check_anzeigename(
                     self.display_name.as_deref().unwrap_or_default(),
                 )?,
                 qualifikationen: None,
@@ -451,7 +451,7 @@ pub async fn einloesen(
         Ok(true) => crate::write_retry!(&state.pool, |conn| {
             let (einladung_id, einsatz_id, org_id) =
                 einladung::einladung_einloesen(conn, &body.code).await?;
-            let ziel = anmeldung::pruefe_ziel(conn, einsatz_id, body.target).await?;
+            let ziel = anmeldung::check_ziel(conn, einsatz_id, body.target).await?;
             let erstellt_von = einladung::ersteller(conn, einladung_id).await?;
             let (neu, token) = anmeldung::anlegen_tx(
                 conn,
@@ -555,7 +555,7 @@ pub async fn ziel_aendern(
     JsonBody(body): JsonBody<ZielAendernBody>,
 ) -> Result<Json<HelferZustand>, AppError> {
     crate::write_retry!(&state.pool, |conn| {
-        let ziel = anmeldung::pruefe_ziel(conn, g.einsatz_id, body.target).await?;
+        let ziel = anmeldung::check_ziel(conn, g.einsatz_id, body.target).await?;
         geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await
     })?;
     // Gedrosselt (LLH-2193, GER-09): das Ziel wechselt, wer den Code hat, so oft er will.
@@ -1183,7 +1183,7 @@ pub async fn bestaetigen(
             _ => {}
         }
         let ziel = match body.target {
-            Some(t) => Some(anmeldung::pruefe_ziel(conn, einsatz_id, Some(t)).await?),
+            Some(t) => Some(anmeldung::check_ziel(conn, einsatz_id, Some(t)).await?),
             None => stand.ziel(),
         };
         if let Some(geprueft) = &geprueft {

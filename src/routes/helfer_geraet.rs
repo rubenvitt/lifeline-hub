@@ -296,7 +296,7 @@ pub async fn beantragen(
             ));
         }
     }
-    geraet::pruefe_antrag(&body.name, &body.device_name)?;
+    geraet::check_antrag(&body.name, &body.device_name)?;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         geraet::antrag_anlegen(conn, &body.code, &body.name, &body.device_name, body.shared).await
     });
@@ -455,7 +455,7 @@ pub async fn beitreten(
     if matches!(alt, AlteSitzung::Person) {
         return Ok(crate::routes::helfer::personensitzung_abgewiesen());
     }
-    let profil = anmeldung::pruefe_profil(body.profile)?;
+    let profil = anmeldung::check_profil(body.profile)?;
     if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(body.track, body.track_person) {
         return Ok(abgewiesen);
     }
@@ -472,7 +472,7 @@ pub async fn beitreten(
             }
             SelbstanmeldungStand::Offen { vermittelt: false } => {}
         }
-        let ziel = anmeldung::pruefe_ziel_optional(conn, einsatz_id, body.target).await?;
+        let ziel = anmeldung::check_ziel_optional(conn, einsatz_id, body.target).await?;
         let mut abgemeldet = Vec::new();
         let mut beendet = Vec::new();
         for offen in geraet::offene_kopplungen(conn, g.geraet_id).await? {
