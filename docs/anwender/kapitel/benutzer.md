@@ -135,11 +135,12 @@ die Konten der eigenen Organisation; Konten anderer Organisationen kann ein Syst
 sehen noch ändern.
 
 Die Rolle „System-Admin“ gilt für die ganze Instanz. Trägt die Instanz mehrere Organisationen,
-vergibt die Benutzerverwaltung sie deshalb nicht: Anlegen oder Bearbeiten mit dieser Rolle endet
-mit „Diese Instanz trägt mehrere Organisationen. Die Rolle System-Admin gilt für alle; die
-Verwaltung einer Organisation vergibt sie hier nicht.“ Bestehende System-Admins lassen sich
-weiter bearbeiten, herabstufen und deaktivieren. Jede Organisation behält mindestens einen
-aktiven System-Admin.
+macht die Benutzerverwaltung deshalb niemanden neu zum System-Admin: Anlegen mit dieser Rolle
+oder Ändern einer anderen Rolle auf „System-Admin“ endet mit „Diese Instanz trägt mehrere
+Organisationen. Die Rolle System-Admin gilt für alle; die Verwaltung einer Organisation vergibt
+sie hier nicht.“ Bestehende System-Admins lassen sich weiter bearbeiten, herabstufen,
+deaktivieren und wieder aktivieren. Den letzten aktiven System-Admin einer Organisation kann die
+Benutzerverwaltung weder herabstufen noch deaktivieren.
 
 ### Anmeldungen beenden
 

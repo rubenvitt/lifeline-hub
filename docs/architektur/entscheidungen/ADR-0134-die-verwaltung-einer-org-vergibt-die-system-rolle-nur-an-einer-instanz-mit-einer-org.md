@@ -46,6 +46,7 @@ Produktiv legt heute nur der Erststart eine Org an; der Fehler war latent.
 
 An einer Mehr-Org-Instanz wächst über die Oberfläche kein System-Admin nach. Deshalb bleibt der
 Schutz „letzter Admin“ je Org: Zählte er instanzweit, könnte eine Org ihren letzten Admin
-verlieren, und kein anderer könnte ihre Konten verwalten. Die Betreiberrolle (LLH-2222) kann die
+verlieren, und kein anderer könnte ihre Konten verwalten. Die Übernahme vom Hub umgeht diesen
+Schutz noch (LLH-2357). Die Betreiberrolle (LLH-2222) kann die
 Vergabe für Betreiber wieder öffnen; die Leserechte bestehender Admins über Org-Grenzen regelt
 LLH-2353.
