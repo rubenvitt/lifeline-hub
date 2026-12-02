@@ -40,6 +40,13 @@
 # lokal mit `scripts/check-migrationen.sh --umnummerieren origin/<ziel>`. Bis LLH-2210 reparierte
 # auch dieser Lauf, mit dem Token der Release-App im selben Job wie der Checkout des PRs.
 #
+# PRÜF-APP (LLH-2210b, ADR-0131): Die Pflicht-Checks `Migrationsnummern` und `ADR-Nummern` setzt
+# künftig nur `pflichtnummern.yml` als Check-Run der Prüf-App; ein Status aus einem PR-Lauf ist
+# fälschbar (dieser Workflow kommt aus dem PR). Im ÜBERGANG setzt dieser Lauf die Status weiter,
+# solange die Repo-Variable `PRUEF_APP_CLIENT_ID` leer ist; ist sie gesetzt, prüft er nur noch
+# (Ergebnis im Job, Gate-Dateien, API-Routen). Nach der Umstellung des Rulesets entfallen das
+# Status-Setzen und `statuses: write` im Folge-PR (`docs/betrieb/pruef-app.md`).
+#
 # KEIN PR-CODE (LLH-2210): Jedes Skript, das hier läuft, kommt vom Ziel-Branch und liest den Baum
 # des PRs nur als Daten; der Checkout behält keine Zugangsdaten. Trägt der Ziel-Branch ein Skript
 # nicht, gilt nie die Fassung des PRs: der Pflicht-Status `Migrationsnummern` wird dann `error`
@@ -70,7 +77,8 @@ jobs:
     name: Migrationen prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Nur Status setzen; seit LLH-2210 schreibt dieser Lauf weder auf Branches noch Kommentare.
+    # Nur Status setzen, und nur im Übergang ohne Prüf-App (LLH-2210b, Kopf); seit LLH-2210 schreibt
+    # dieser Lauf weder auf Branches noch Kommentare.
     permissions:
       contents: read
       statuses: write
@@ -118,8 +126,8 @@ jobs:
           KOPF: ${{ github.event.pull_request.head.sha }}
           # Aus einem Fork hat der Token keine Schreibrechte; der Status kommt dann mit dem
           # nächsten Push auf den Ziel-Branch (`migrationen-kanal.yml`), bis dahin steht der PR auf
-          # „Expected".
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          # „Expected". Mit Prüf-App setzt `pflichtnummern.yml` den Check (Kopf, LLH-2210b).
+          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           skript="$RUNNER_TEMP/pruefung/check-migrationen.sh"
@@ -161,7 +169,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.event.pull_request.base.ref }}
           KOPF: ${{ github.event.pull_request.head.sha }}
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Trägt der Ziel-Branch die Regel nicht (älter als LLH-1660), gibt es nichts zu prüfen

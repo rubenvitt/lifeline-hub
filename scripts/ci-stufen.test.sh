@@ -21,6 +21,8 @@ SUITEN="$WF/suiten.yml"
 E2E="$WF/e2e.yml"
 MIG="$WF/migrationen.yml"
 MIGK="$WF/migrationen-kanal.yml"
+PFLICHT="$WF/pflichtnummern.yml"
+STAU="$WF/stau-waechter.yml"
 RULESET="$WF/ruleset.yml"
 IOS="$WF/ios-pruefung.yml"
 IOSREL="$WF/ios.yml"
@@ -39,7 +41,7 @@ pruefe() { # <name> <bedingung …>
   if "$@"; then ok "$name"; else fehl "$name"; fi
 }
 
-for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART"; do
+for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$PFLICHT" "$STAU" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART"; do
   [ -f "$datei" ] || { echo "FEHLER: $datei fehlt." >&2; fehler=$((fehler + 1)); }
 done
 [ "$fehler" = 0 ] || { echo "==> FEHLER: $fehler Datei(en) fehlen im Selbsttest ci-stufen." >&2; exit 1; }
@@ -495,11 +497,16 @@ pr_workflows() { # <ordner>
   for f in ${menge[@]+"${menge[@]}"}; do basename "$f"; done | sort
 }
 # (a) Workflows im PR-Kontext, die ein App-Token erzeugen oder den Schlüssel der App lesen.
+# Einzige Ausnahme (LLH-2210b, ADR-0131): `pflichtnummern.yml` erzeugt das Token der Prüf-App; was
+# dort gilt, prüft der Abschnitt „Pflichtnummern nur von der Prüf-App“ (Umgebung, Reihenfolge,
+# kein PR-Code). Die Release-App bleibt auch dort verboten.
+PRUEF_WORKFLOW=pflichtnummern.yml
 app_token_im_pr() { # <ordner>
-  local f
+  local f muster
   for f in $(pr_workflows "$1"); do
-    if code_ohne_kommentar "$1/$f" \
-      | grep -qE 'create-github-app-token|RELEASE_APP_|toJSON\([[:space:]]*secrets[[:space:]]*\)|secrets\['; then
+    muster='create-github-app-token|RELEASE_APP_|toJSON\([[:space:]]*secrets[[:space:]]*\)|secrets\['
+    [ "$f" != "$PRUEF_WORKFLOW" ] || muster='RELEASE_APP_|toJSON\([[:space:]]*secrets[[:space:]]*\)|secrets\['
+    if code_ohne_kommentar "$1/$f" | grep -qE "$muster"; then
       echo "$f"
     fi
   done
@@ -638,7 +645,8 @@ u="$(schritt "$MIGK" offene-prs "Rote PRs umnummerieren (ohne Token)")"
 pruefe "migrationen-kanal.yml: umnummeriert wird ohne Push" enthaelt "$u" "migrationen-autofix.sh --nur-vorbereiten"
 pruefe "migrationen-kanal.yml: Umnummerieren ohne jedes Token" fehlt "$u" "TOKEN"
 pu="$(schritt "$MIGK" offene-prs "Umnummerierte PRs pushen")"
-pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das App-Token" enthaelt "$pu" 'APP_TOKEN: ${{ steps.app-token.outputs.token }}'
+pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das App-Token" \
+  enthaelt "$pu" 'APP_TOKEN: ${{ steps.pruef-token.outputs.token || steps.app-token.outputs.token }}'
 pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migrationen-autofix.sh --nur-pushen"
 pruefe "migrationen-kanal.yml: das App-Token steht in genau einem Schritt" \
   test "$(code_ohne_kommentar "$MIGK" | grep -c 'steps.app-token.outputs.token }}')" = 1
@@ -647,6 +655,182 @@ pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/chec
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
 pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
   enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"
+
+echo "==> ci-stufen: Pflichtnummern nur von der Prüf-App (LLH-2210b, ADR-0131)"
+# Die Pflicht-Checks `Migrationsnummern` und `ADR-Nummern` setzt die Prüf-App aus einem
+# `pull_request_target`-Lauf mit Code vom Ziel-Branch. Was ihn sicher macht, steht nur in der Form
+# des Workflows; jede Lockerung wäre still: ein PR setzte sich die Pflicht-Checks wieder selbst.
+
+# Die Schritte eines Jobs, deren Block <text> enthält, je Zeile ihr Name (ohne Namen: `uses:` bzw.
+# `id:` des Schritts). Kommentare zählen nicht.
+schritte_mit() { # <datei> <job> <text>
+  job "$1" "$2" | grep -Ev '^[[:space:]]*#' | awk -v text="$3" '
+    function schluss() { if (offen && index(block, text)) print (name != "" ? name : alt); offen = 0 }
+    /^      - / { schluss(); offen = 1; block = ""; name = ""; alt = "" }
+    offen && /^      [- ] *name: / && name == "" { z = $0; sub(/^ *-? *name: */, "", z); name = z }
+    offen && /^      [- ] *(uses|id): / && alt == "" { z = $0; sub(/^ *-? */, "", z); alt = z }
+    offen { block = block "\n" $0 }
+    END { schluss() }
+  '
+}
+# Workflows mit Auslöser `pull_request_target`, je Zeile einer.
+mit_pr_target() { # <ordner>
+  local f
+  for f in "$1"/*.yml; do
+    if ausloeser "$f" | grep -qx pull_request_target || grep -qE '^on:.*pull_request_target' "$f"; then
+      basename "$f"
+    fi
+  done
+}
+# Jobs, die ein Token der Prüf-App erzeugen (ihr Schlüssel oder ihre Client-ID an `client-id:`),
+# ohne `environment: pruefung`; je Zeile „<datei>:<job>“. Im Kopf statt in einem Job:
+# „<datei>:(kopf)“. Die Variable allein abzufragen (`vars.PRUEF_APP_CLIENT_ID == ''`) zählt nicht.
+PRUEF_APP_ZUGANG='secrets\.PRUEF_APP_|client-id:[^#]*PRUEF_APP_CLIENT_ID'
+pruef_app_ohne_umgebung() { # <ordner>
+  local f id
+  for f in "$1"/*.yml; do
+    if kopf_code "$f" | grep -qE "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
+    for id in $(job_ids "$f"); do
+      if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | grep -qE "$PRUEF_APP_ZUGANG" \
+        && ! job "$f" "$id" | grep -qxE '    environment: pruefung[[:space:]]*'; then
+        echo "$(basename "$f"):$id"
+      fi
+    done
+  done
+}
+# Befunde gegen die Form von `pflichtnummern.yml`, je Zeile ein Stichwort; leer = in Ordnung.
+pflicht_befunde() { # <datei>
+  local f="$1" code id n_skript n_token
+  code="$(code_ohne_kommentar "$f")"
+  [ "$(ausloeser "$f" | tr '\n' ' ')" = "pull_request_target " ] || echo ausloeser
+  enthaelt "$(kopf_code "$f")" "types: [opened, synchronize, reopened, edited]" || echo ereignisse
+  enthaelt "$(kopf_code "$f")" 'group: pflichtnummern-${{ github.event.pull_request.number }}' || echo gruppe
+  enthaelt "$(kopf_code "$f")" "cancel-in-progress: true" || echo abbruch
+  # Jeder Checkout holt den Ziel-Branch; nie den Kopf oder den Merge-Ref des PRs.
+  if grep -E '^[[:space:]]*ref:' <<< "$code" \
+    | grep -vqxE '[[:space:]]*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}[[:space:]]*'; then
+    echo checkout-ref
+  fi
+  enthaelt "$code" 'ref: ${{ github.event.pull_request.base.ref }}' || echo checkout-ref
+  # Nichts aus dem Baum des PRs: kein Auschecken, kein Arbeitsbaum, kein Werkzeug, das Code lädt.
+  if grep -qE '(^|[^[:alnum:]_-])(git[[:space:]]+(checkout|switch|worktree|restore|reset|read-tree|checkout-index|archive|stash)|pnpm|npm|npx|yarn|cargo|node|python3?|make|source|uses:[[:space:]]*\./)([^[:alnum:]_-]|$)|\|[[:space:]]*(ba)?sh([^[:alnum:]_-]|$)|chmod' <<< "$code"; then
+    echo ausfuehrung
+  fi
+  # Schreibrechte nur über das App-Token (`permission-…`), nie für das GITHUB_TOKEN.
+  if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | grep -vqE '^[[:space:]]+permission-'; then
+    echo schreibrecht
+  fi
+  for id in $(job_ids "$f"); do
+    enthaelt "$(job_if "$f" "$id")" "github.event.pull_request.head.repo.full_name == github.repository" || echo "fork:$id"
+    job "$f" "$id" | grep -qxE '    environment: pruefung[[:space:]]*' || echo "umgebung:$id"
+    # Das Token entsteht erst nach den Prüfungen und steht nur im Schritt „Checks setzen“.
+    [ "$(schritte_mit "$f" "$id" '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Checks setzen|" ] \
+      || echo "token-schritt:$id"
+    n_skript="$(job "$f" "$id" | grep -nE '^[^#]*scripts/check-(migrationen|adr-nummern)\.sh' | tail -1 | cut -d: -f1)"
+    n_token="$(job "$f" "$id" | grep -nE '^[^#]*create-github-app-token' | head -1 | cut -d: -f1)"
+    if [ -z "$n_skript" ] || [ -z "$n_token" ] || [ "$n_token" -lt "$n_skript" ]; then echo "token-frueh:$id"; fi
+    enthaelt "$(job "$f" "$id")" "permission-checks: write" || echo "token-recht:$id"
+  done
+  return 0
+}
+
+pruefe "pull_request_target nur in pflichtnummern.yml" test "$(mit_pr_target "$WF" | tr '\n' ' ')" = "pflichtnummern.yml "
+pruefe "Schlüssel der Prüf-App nur in Jobs mit environment: pruefung" test -z "$(pruef_app_ohne_umgebung "$WF")"
+befunde="$(pflicht_befunde "$PFLICHT")"
+pruefe "pflichtnummern.yml: Form in Ordnung${befunde:+ (Befunde: $(tr '\n' ' ' <<< "$befunde"))}" test -z "$befunde"
+pruefe "pflichtnummern.yml: nur PRs gegen die drei Kanal-Branches" enthaelt "$(kopf_code "$PFLICHT")" "branches: [main, beta, alpha]"
+pruefe "pflichtnummern.yml: der Kopf kommt nur als Objekte" enthaelt "$(code_ohne_kommentar "$PFLICHT")" '+refs/pull/$NR/head:refs/pr/kopf'
+pruefe "pflichtnummern.yml: Checks als Check-Run (keine Status-API)" fehlt "$(code_ohne_kommentar "$PFLICHT")" "/statuses/"
+cs="$(schritt "$PFLICHT" pruefen "Checks setzen")"
+pruefe "pflichtnummern.yml: Checks setzen schreibt Check-Runs" enthaelt "$cs" '/check-runs"'
+pruefe "pflichtnummern.yml: Check-Run Migrationsnummern" enthaelt "$cs" "setzen Migrationsnummern"
+pruefe "pflichtnummern.yml: Check-Run ADR-Nummern" enthaelt "$cs" "setzen ADR-Nummern"
+pruefe "pflichtnummern.yml: ohne Variable nur eine Warnung" \
+  enthaelt "$(schritt "$PFLICHT" pruefen "Ohne Prüf-App")" "::warning::"
+pruefe "pflichtnummern.yml: Token nur mit Variable" \
+  enthaelt "$(code_ohne_kommentar "$PFLICHT")" "if: vars.PRUEF_APP_CLIENT_ID != ''"
+
+# Übergang (docs/betrieb/pruef-app.md): ohne Prüf-App setzt `migrationen.yml` die Status wie bisher,
+# mit ihr nichts mehr. Nach dem Folge-PR hat kein `pull_request`-Workflow mehr `statuses: write`.
+pruefe "migrationen.yml: Status nur ohne Prüf-App" \
+  test "$(code_ohne_kommentar "$MIG" | grep -E '^[[:space:]]+STATUS_SETZEN:' | grep -vc "vars.PRUEF_APP_CLIENT_ID == ''" || true)" = 0
+pruefe "migrationen.yml: beide Status-Schritte fragen nach der Prüf-App" \
+  test "$(code_ohne_kommentar "$MIG" | grep -cE "^[[:space:]]+STATUS_SETZEN:.*vars\.PRUEF_APP_CLIENT_ID == ''" || true)" = 2
+mk="$(job "$MIGK" offene-prs)"
+pruefe "migrationen-kanal.yml: Job im Environment pruefung" test -n "$(grep -xE '    environment: pruefung[[:space:]]*' <<< "$mk" || true)"
+pruefe "migrationen-kanal.yml: Prüf-App-Token mit Check-, Inhalts- und PR-Recht" \
+  enthaelt "$(grep -Ev '^[[:space:]]*#' <<< "$mk" | tr -d ' \n')" "client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:writepermission-contents:writepermission-pull-requests:write"
+pruefe "migrationen-kanal.yml: Release-App nur ohne Prüf-App" \
+  enthaelt "$mk" "if: vars.PRUEF_APP_CLIENT_ID == '' && steps.pruefen.outputs.reparieren != '0' && vars.RELEASE_APP_CLIENT_ID != ''"
+pruefe "migrationen-kanal.yml: das Prüf-App-Token nur im Push und beim Setzen" \
+  test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|Ergebnisse setzen|"
+pr_runde="$(schritt "$MIGK" offene-prs "Jeden offenen PR gegen diesen Branch prüfen")"
+pruefe "migrationen-kanal.yml: die Prüfrunde setzt keinen Status" fehlt "$pr_runde" "/statuses/"
+pruefe "migrationen-kanal.yml: die Prüfrunde setzt keinen Check" fehlt "$pr_runde" "/check-runs"
+pruefe "Gegenprobe: die Prüfrunde ist gelesen" enthaelt "$pr_runde" "scripts/check-adr-nummern.sh"
+es="$(schritt "$MIGK" offene-prs "Ergebnisse setzen")"
+pruefe "migrationen-kanal.yml: mit Prüf-App Check-Runs" enthaelt "$es" '/check-runs"'
+pruefe "migrationen-kanal.yml: ohne Prüf-App Status wie bisher" enthaelt "$es" '/statuses/'
+for datei in "$RULESET" "$STAU"; do
+  pruefe "$(basename "$datei"): reicht PRUEF_APP_ID an ruleset-pruefen.sh" \
+    enthaelt "$(code_ohne_kommentar "$datei")" 'PRUEF_APP_ID: ${{ vars.PRUEF_APP_ID }}'
+done
+
+# Gegenproben: jede Regel schlägt an einem kleinen Gegenbeispiel an.
+probe="$(mktemp -d)"
+cat > "$probe/pflichtnummern.yml" << 'PROBE'
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+permissions:
+  contents: write
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3
+        id: pruef-token
+        with:
+          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Prüfen
+        env:
+          GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
+        run: |
+          pnpm install
+          scripts/check-migrationen.sh origin/alpha HEAD
+      - name: Checks setzen
+        env:
+          GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
+        run: gh api repos/x/check-runs
+PROBE
+cat > "$probe/anderer.yml" << 'PROBE'
+on: [pull_request_target]
+jobs:
+  j:
+    steps:
+      - uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3
+        with:
+          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+PROBE
+pruefe "Gegenprobe: pull_request_target außerhalb von pflichtnummern.yml fällt auf" \
+  test "$(mit_pr_target "$probe" | tr '\n' ' ')" = "anderer.yml pflichtnummern.yml "
+pruefe "Gegenprobe: Prüf-App ohne environment fällt auf" \
+  test "$(pruef_app_ohne_umgebung "$probe" | tr '\n' ' ')" = "anderer.yml:j pflichtnummern.yml:pruefen "
+pruefe "Gegenprobe (a): Release-App fällt auch in pflichtnummern.yml auf, die Prüf-App dort nicht" \
+  test "$(app_token_im_pr "$probe" | tr '\n' ' ')" = "anderer.yml "
+pruefe "Gegenprobe: jede Formregel von pflichtnummern.yml schlägt an" \
+  test "$(pflicht_befunde "$probe/pflichtnummern.yml" | tr '\n' ' ')" \
+  = "ereignisse gruppe abbruch checkout-ref checkout-ref ausfuehrung schreibrecht fork:pruefen umgebung:pruefen token-schritt:pruefen token-frueh:pruefen token-recht:pruefen "
+pruefe "Gegenprobe: schritte_mit nennt Schritte mit und ohne Namen" \
+  test "$(schritte_mit "$probe/pflichtnummern.yml" pruefen 'secrets.PRUEF_APP' | tr '\n' '|')" \
+  = "uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3|"
+rm -rf "$probe"
 
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
