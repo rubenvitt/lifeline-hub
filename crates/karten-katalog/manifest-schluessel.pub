@@ -5,3 +5,5 @@
 # Solange hier kein Schlüssel steht, nimmt der Hub das Manifest ungeprüft an (Übergang). Mit dem
 # ersten Schlüssel gilt nur noch ein signiertes Manifest. Für einen Schlüsselwechsel den neuen
 # Schlüssel dazuschreiben, den karten-service umstellen und den alten erst danach streichen.
+# Ruben, 02.12.2026 (LLH-2244): Schlüssel des karten-service auf dem Alpha-Server.
+JdonCs_FPE_xywq8KJe8s1s8DaZZna7iThy2hsz64Es
