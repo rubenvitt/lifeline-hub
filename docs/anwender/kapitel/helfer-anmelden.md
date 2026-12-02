@@ -2,7 +2,7 @@
 titel: Helfer anmelden
 gruppen: [fuehrung, geraete]
 reihenfolge: 765
-quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/]
+quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, frontend/src/kraefte/meldebildRaster.ts]
 ---
 
 ## Überblick
@@ -109,7 +109,8 @@ Für die Einsatzleitung:
    haben den Auftrag bekommen.
 3. Nimmt ein Helfer den Auftrag an, steht dort „quittiert von Max M. (Helfer-App)“ und am
    Empfänger „angenommen“ mit Uhrzeit; der Auftrag steht auf „in Bearbeitung“, und der Status der
-   Kraft geht auf „gebunden“ (siehe unten, „Status folgt dem Auftrag“).
+   Kraft folgt: ein Fahrzeug steht etwa auf „S3 · Auf Anfahrt“, eine Person auf „im Einsatz“ (siehe
+   unten, „Status folgt dem Auftrag“).
 4. Lehnt ein Helfer ab, steht am Empfänger „abgelehnt“ und darunter der Grund, wenn er einen
    angegeben hat. Der Ersteller des Auftrags bekommt den Hinweis „Auftrag abgelehnt“, und im
    Einsatztagebuch steht eine Meldung. Den Auftrag dann neu vergeben oder aufheben.
@@ -204,9 +205,12 @@ ohne diese Anzeige.
   Empfänger mehr offen ist und mindestens einer erledigt gemeldet hat; vorher steht im
   Einsatztagebuch „Teil erledigt“. Abgelehnte Empfänger zählen dafür nicht. Lehnen alle ab, bleibt
   der Auftrag offen.
-- **Status folgt dem Auftrag:** Mit „Annehmen“ geht ein Fahrzeug auf Status 3, eine Einheit ohne
-  Fahrzeug ebenso (Handstatus), eine Einheit mit Fahrzeugen über alle ihre Fahrzeuge, eine Person
-  auf „im Einsatz“. Mit „Erledigt“ geht es zurück auf Status 1 bzw. „verfügbar“. Fehlt der
+- **Status folgt dem Auftrag:** Mit „Annehmen“ geht ein Fahrzeug auf den Status mit der FMS-Ziffer
+  3 im Statuskatalog der Organisation (im mitgelieferten Katalog „S3 · Auf Anfahrt“), eine Einheit
+  ohne Fahrzeug ebenso (Handstatus), eine Einheit mit Fahrzeugen über alle ihre Fahrzeuge, eine
+  Person auf „im Einsatz“ (fehlt der Eintrag, auf den letzten gebundenen Status des
+  Personal-Katalogs). Mit „Erledigt“ geht es zurück auf die FMS-Ziffer 1 („S1 · Frei auf Funk“)
+  bzw. den ersten verfügbaren Personalstatus, im mitgelieferten Katalog „verfügbar“. Fehlt der
   passende Eintrag im Statuskatalog der Organisation, bleibt der Status, wie er ist.
 - **Zustellung:** Unter iOS kommt der Auftrag als Mitteilung über den Apple-Dienst, auch bei
   beendeter App; der Inhalt ist verschlüsselt und nur auf dem Gerät lesbar. Unter Android hält die

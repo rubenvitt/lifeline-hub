@@ -273,12 +273,12 @@ nichts. Mit Strg, ⌘ oder Alt ist eine Ziffer kein Statuswechsel.
 ### Hinweis „Wieder verfügbar“
 
 Wechselt ein Fahrzeug aus einem gebundenen oder nicht verfügbaren Status in einen verfügbaren,
-etwa von „3 – Auf Anfahrt“ auf „2 – Frei auf Wache“, bekommen Einsatzleitung und S3 einen Hinweis
+etwa von „S3 · Auf Anfahrt“ auf „S2 · Frei auf Wache“, bekommen Einsatzleitung und S3 einen Hinweis
 „Wieder verfügbar“ mit dem Funkrufnamen, der zum Fahrzeug führt. Wer EL und S3 ist, ergibt die
 Funktion in der Mitgliedschaft (für EL zuerst der Einsatzleiter der Führungsstelle); der Hinweis
 erreicht nur, wer das Modul Fahrzeuge lesen darf. Ob ein Status verfügbar, gebunden oder nicht verfügbar ist, legt seine
-„Kategorie“ unter „Fahrzeug-Status“ fest. Still bleiben ein Wechsel innerhalb einer Kategorie (etwa von 3
-auf 4), von einem verfügbaren Status in einen anderen, der erste Status eines Fahrzeugs ohne
+„Kategorie“ unter „Fahrzeug-Status“ fest. Still bleiben ein Wechsel innerhalb einer Kategorie (etwa von S3
+auf S4), von einem verfügbaren Status in einen anderen, der erste Status eines Fahrzeugs ohne
 vorigen und der eigene Wechsel: wer ein Fahrzeug selbst freimeldet, bekommt keinen Hinweis.
 
 ### Besatzung und Einheit
@@ -400,8 +400,8 @@ Kopplung oder ohne Freigabe ändert eine eingehende Position kein Fahrzeug. In e
 nicht, der Server lehnt mit 409 ab). Eine Kennung hängt an höchstens einem Fahrzeug; eine schon
 vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt die Kopplung.
 
-- **Wann die Kopplung endet:** mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Ablehnen
-  der Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem Entlassen stellt die
+- **Wann die Kopplung endet:** mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Abweisen
+  einer unangemeldeten Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem Entlassen stellt die
   Kopplung wieder her, wenn die Ortung noch freigegeben, die Kennung noch frei ist und der Zugang
   noch gilt; sonst bleibt sie aus, und der Hinweis nennt es.
 - **Wessen Position gilt:** Die jüngere Position gewinnt. Setzt jemand das Fahrzeug von Hand auf

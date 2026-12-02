@@ -2,7 +2,7 @@
 titel: Bereitstellungsraum am Gerät
 gruppen: [geraete]
 reihenfolge: 740
-quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs]
+quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx]
 ---
 
 ## Überblick
@@ -70,13 +70,15 @@ Im Zustand „geplant“ nimmt der Raum noch keine Kräfte an: die Knöpfe zum Z
 
 1. Wie oben „Eintreffen buchen“ wählen und die Kraft buchen, aus der Suche oder mit „Nicht in der
    Liste“.
-2. Die Bestätigung lautet „Offline vorgemerkt: Eintreffen …“. Die Kraft steht unter
-   „Vorgemerkt“, unter den bereitgestellten Fahrzeugen, mit „vorgemerkt“ und der Uhrzeit der
-   Erfassung.
+2. Die Bestätigung lautet „Offline vorgemerkt: Eintreffen …“. Die Kraft, Einheit wie
+   Fahrzeug, steht unter „Vorgemerkt“, einem eigenen Abschnitt unter „Bereitgestellte Einheiten“
+   und „Bereitgestellte Fahrzeuge“, mit „vorgemerkt“ und der Uhrzeit der Erfassung.
 3. Nichts weiter tun: Sobald wieder Netz da ist, geht die Buchung hinaus. Die Kraft steht dann in
    der Belegung, „Vorgemerkt“ verschwindet.
 4. Meldet die Betriebszeile „abgelehnt – prüfen“, hat der Server die Buchung abgelehnt, etwa weil
-   der Raum inzwischen aufgelöst ist. Prüfen wie im Kapitel [Arbeiten ohne Netz](ohne-netz.md).
+   der Raum inzwischen aufgelöst ist. „abgelehnt – prüfen“ öffnet „Offline-Aktionen
+   wiederherstellen“ mit der Buchung und dem Grund; weiter wie im Kapitel
+   [Arbeiten ohne Netz](ohne-netz.md).
 
 ### Kräfte aus der Liste zuweisen
 
@@ -182,8 +184,8 @@ Eine vorgemerkte Kraft steht in der Suche mit „vorgemerkt …“ und lässt si
 buchen. „Schon vorgemerkt: …“ nennt eine vorgemerkte unangemeldete Kraft mit demselben
 Funkrufnamen; dann gibt es nur „Trotzdem neu anlegen“. Ob ein Funkrufname schon im Einsatz steht,
 prüft das Tablet mit den Kräften, die es zuletzt mit Netz geladen hat; was es nicht kennt, prüft
-der Server beim Senden. Lehnt er ab, steht die Buchung mit dem Grund unter „Offline-Aktionen
-wiederherstellen“.
+der Server beim Senden. Lehnt er ab, meldet die Betriebszeile „abgelehnt – prüfen“, und die Buchung steht
+mit dem Grund unter „Offline-Aktionen wiederherstellen“.
 
 Das Tablet hält den Raum nicht für die Arbeit ohne Netz vor: Buchen ohne Netz geht auf der Seite,
 die mit Netz geöffnet war. Vorgemerkte Buchungen bleiben auf dem Tablet, bis sie gesendet sind.
