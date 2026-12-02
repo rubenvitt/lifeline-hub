@@ -2,7 +2,7 @@
 titel: Einsatztagebuch
 gruppen: [alle, fuehrung]
 reihenfolge: 110
-quellen: [frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, src/nachforderung/repo.rs, src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts]
+quellen: [frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, src/nachforderung/repo.rs, src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, src/etb/repo.rs, src/einsatz/effektiv.rs, src/meldung/korrektur.rs, src/auftrag/zeile.rs, src/lagebericht/mod.rs, src/vorlagendokument/verteiler.rs, src/ausgang/lauf.rs, src/lagebesprechung/repo.rs, src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, src/betreuung/repo.rs, src/abloesung/repo/vorgabe.rs, src/dokument/repo.rs, src/routes/support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -17,9 +17,10 @@ Ein erfasster Eintrag lässt sich weder ändern noch löschen. Ein Fehler wird m
 entstehen von selbst, etwa aus Meldungen, Aufträgen, Befehlen und Nachforderungen oder als
 Systemeintrag (Typ „System“), wenn sich Abschnitte, Einheiten oder Gefahren ändern.
 
-Lesen dürfen alle mit Zugang zum Einsatz. Erfassen, Berichtigen und Wiedervorlagen anlegen dürfen
-Einsatzleitung und Führungspersonal, solange der Einsatz läuft (siehe
-[Rechte im Einsatz](rechte-im-einsatz.md)).
+Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Berichtigen dürfen Einsatzleitung,
+Führungspersonal und Mitarbeit, solange der Einsatz läuft; die Mitarbeit erfasst nur „Meldung“ und
+„Lage“ und berichtigt nur eigene Einträge. Wiedervorlagen und Aufträge aus einem Eintrag bleiben
+Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
 
@@ -73,7 +74,7 @@ Meldungen (Kapitel [Lagemeldungen](lagemeldungen.md)). Berichtigungen findet der
 
 ### Einen Eintrag erfassen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzleitung, Führungspersonal und Mitarbeit:
 
 1. In der Erfassungsleiste am Fuß der Seite die Felder über dem Inhalt prüfen. Sie stehen in der
    Reihenfolge des Papier-ETB: Typ, Zeit, Von, An und Weg.
@@ -82,6 +83,7 @@ Für Einsatzleitung und Führungspersonal:
 
 2. Den Typ wählen: „Meldung“, „Anordnung“, „Entscheidung“ oder „Lage“. Das gewählte Feld und die
    Leiste tragen die Farbe des Typs. Auf dem Handy steht der Typ als Knopf mit Pfeil vor dem Inhalt.
+   Die Mitarbeit wählt nur zwischen „Meldung“ und „Lage“.
    Schneller geht es mit einem Schrägstrich am Zeilenanfang, etwa „/anordnung“ oder „/lage“.
 3. „Von“ und „An“ prüfen. Der Typ belegt sie mit der eigenen Stelle vor (dem persönlichen
    Standard-Rufnamen):
@@ -176,18 +178,19 @@ Das steuert das Häkchen „Auch in den Meldungseingang“ links in der Fußzeil
 Die Wahl gilt für einen Eintrag; danach steht das Häkchen wieder auf der Vorgabe, auch mit „Werte
 behalten“. Ein Entwurf merkt sie sich bis zum Senden. Ist das Modul Meldungen für die Person
 gesperrt, ist das Häkchen aus und nicht änderbar, daneben steht „Modul Meldungen gesperrt“: dann
-wird nur protokolliert. Bei den anderen Typen und in einer Berichtigung fehlt das Häkchen.
+wird nur protokolliert. Bei den anderen Typen und in einer Berichtigung fehlt das Häkchen, für die
+Mitarbeit auch bei Typ „Lage“: eine Lagemeldung legt sie nicht an.
 
 ### Eine Datei anhängen
 
-Für Einsatzleitung und Führungspersonal, nur mit Verbindung:
+Für Einsatzleitung, Führungspersonal und Mitarbeit, nur mit Verbindung:
 
 1. In der Erfassungsleiste „Anhang“ wählen und eine oder mehrere Dateien aussuchen.
 2. Den Inhalt schreiben; ein Eintrag nur aus Dateien geht nicht.
 3. „Erfassen“ wählen. Erst jetzt werden die Dateien hochgeladen und mit dem Eintrag verbunden.
 
 Ein Eintrag trägt höchstens zehn Dateien zu je höchstens 25 MiB, der Dateiname höchstens
-255 Zeichen. Ohne Netz steht neben „Anhang“ „offline“. Scheitert das Hochladen einer Datei, wird der Eintrag nicht erfasst, und die Leiste
+255 Zeichen. Die Mitarbeit hängt nur Dateien an, die sie selbst hochgeladen hat. Ohne Netz steht neben „Anhang“ „offline“. Scheitert das Hochladen einer Datei, wird der Eintrag nicht erfasst, und die Leiste
 nennt den Grund.
 
 ### Mit mehreren Entwürfen arbeiten
@@ -246,7 +249,8 @@ steht neben dem Typ.
 
 ### Einen Eintrag berichtigen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzleitung und Führungspersonal, für die Mitarbeit nur an eigenen Einträgen, deren Meldung
+nicht in der Lage steht und keine Lagemeldung ist; an anderen Einträgen fehlt ihr „Berichtigen“:
 
 1. An dem Eintrag das Menü „Aktionen zu Eintrag …“ öffnen und „Berichtigen“ wählen.
 2. Die Erfassungsleiste zeigt „Berichtigung zu Nr. …“. Den richtigen Wortlaut schreiben.
@@ -307,20 +311,52 @@ erfasst als das Ereignis, steht der Tag dabei, etwa „Nachtrag · erfasst 11002
 
 ### Automatische Einträge
 
-Weitere Module schreiben selbst ins ETB:
+Neben den Handeinträgen schreiben die Module selbst ins ETB. Wer wissen will, woher ein Eintrag
+stammt, findet ihn hier; der Typ ist „System“, wo nichts anderes steht:
 
-- eine Meldung als „Meldung“ mit Absender und Empfänger,
-- ein erteilter Auftrag als „Anordnung“, sein Vollzug immer als „Meldung“,
-- ein freigegebener Befehl als „Anordnung“ mit dem Befehlstext,
-- eine Nachforderung immer als „Meldung“, jede ihrer Stufen als Systemeintrag,
-- eine Lagemeldung als „Lage“,
-- die erste Übernahme einer Meldung in die Lage als Systemeintrag „Meldung #12 in die Lage
-  übernommen“ (nicht bei einer Lagemeldung; ältere Einträge lauten „… an die Lage übergeben“).
+| Modul | Anlass | Typ |
+| --- | --- | --- |
+| Meldungen | neue Meldung mit Absender und Empfänger | „Meldung“, eine Lagemeldung „Lage“ |
+| Meldungen | erste Übernahme in die Lage („Meldung #12 in die Lage übernommen“, nicht bei einer Lagemeldung), Korrektur einer Meldung | System |
+| Aufträge | erteilter Auftrag, auch aus einem ETB-Eintrag, einer Meldung, dem Chat oder dem Abruf aus einem Bereitstellungsraum; Berichtigung und Aufheben | „Anordnung“ |
+| Aufträge | Vollzug; Ablehnung und „Teil erledigt“ eines Empfängers in der Helfer-App | „Meldung“ |
+| Befehle | Freigabe mit dem Befehlstext | „Anordnung“ |
+| Lageberichte | Freigabe mit dem Lagebericht | „Lage“ |
+| Befehle und Lageberichte | Empfang quittiert und Quittung zurückgenommen | System |
+| Versand | Befehl, Lagebericht oder Nachforderung per E-Mail, Matrix, Fax oder Threema übergeben oder gescheitert | System |
+| Nachforderung | Anlage | „Meldung“ |
+| Nachforderung | jede Stufe, Zusage, Ablehnung, Änderung, Rückzug; Eintreffen im Bereitstellungsraum und daraus gebildete Einheit | System |
+| Lagebesprechung | Abschluss mit Entschluss | „Entscheidung“ |
+| Einsatzdaten | Einsatzleitung übernommen, übergeben oder durch die Administration bestimmt; Sprechgruppe zugeordnet oder entfernt, auch an Abschnitt und Einheit | System |
+| Einsatzabschluss und Aufbewahrung | Abschluss, Wiederöffnen, Nachbereitung, Fristen, Löschvormerkung, Schwärzung, Löschersuchen | System |
+| Einsatzabschnitte | Abschnitt angelegt, Lage des Abschnitts geändert, aufgelöst | System |
+| Kräfte | Einheiten, Fahrzeuge, Personal und Material: bilden, disponieren, zuordnen, Status, Nachtrag oder Streichung eines Zeitpunkts, entlassen, stornieren, auflösen; Ortung gekoppelt oder getrennt | System |
+| Bereitstellungsraum | Status, Belegung, Eintreffen, Abruf | System |
+| Lagekarte und Gefahren | Zone eingerichtet, geändert oder aufgehoben; freies Zeichen; Gefahr bewertet oder beurteilt | System |
+| Betroffene, Unfallhilfsstellen, Schäden, Tiere | erfasst, gesichtet, Verbleib, Transport, Status, Foto oder Datei abgelegt oder entfernt | System |
+| Betreuung | Bezirk angelegt oder geändert | „Entscheidung“ |
+| Betreuung | Stand und Belegung gemeldet; ihre Rücknahme | „Meldung“, die Rücknahme „Berichtigung“ |
+| Verpflegung | Zeitfenster und Status einer Stelle | System |
+| Ablösung | Vorgabe | „Entscheidung“ |
+| Ablösung | Ablösung vollzogen; ihre Rücknahme | „Meldung“, die Rücknahme „Berichtigung“ |
+| Ablösung | Planung, Beginn, Schichtplan, Pausen | System |
+| Dokumente | Dokument abgelegt, geändert oder entfernt; Originaldatei mit Standort und Gerät abgerufen | System |
+| Geräte und Helfer-App | Gerät angelegt, gekoppelt, widerrufen; Helfer bestätigt, abgelehnt, abgemeldet; Ende der Anmeldung | System |
+| Drohne | Drohnenbild zugeschaltet, Livebild am Lagemonitor ein oder aus | System |
+| Anbindungen und Lagebild für Externe | Freigabe erteilt, umgestellt, beendet oder widerrufen | System |
+| Instanzkopplung | Einsatznummer beim Führungswechsel neu vergeben, Einsatz zur Verwahrung übernommen | System |
 
-Ob Meldungen und erteilte Aufträge einen Eintrag erzeugen, legt in den Einstellungen des
-Einsatzes unter „Verhalten & Automatik“ das Feld „Automatische ETB-Einträge“ fest; ohne Angabe gilt die Vorgabe
-der Organisation, sonst „An“ ([Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Ein
-automatischer Eintrag zeigt einen Verweis auf seinen Ursprung, etwa „Auftrag ↗“, „Befehl ↗“,
+Am Spiegel einer gekoppelten Instanz stehen die Einträge der führenden Instanz
+([Instanzkopplung](instanzkopplung.md)).
+
+Nur zwei dieser Anlässe lassen sich abschalten: Ob eine neue Meldung und ein erteilter Auftrag einen
+Eintrag erzeugen, legt in den Einstellungen des Einsatzes unter „Verhalten & Automatik“ das Feld
+„Automatische ETB-Einträge“ fest; ohne Angabe gilt die Vorgabe der Organisation, sonst „An“
+([Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Alle anderen schreiben
+immer, auch Vollzug, Nachforderung, Befehl und die Übernahme in die Lage. Ältere Einträge zur
+Übernahme in die Lage lauten „… an die Lage übergeben“.
+
+Ein automatischer Eintrag zeigt einen Verweis auf seinen Ursprung, etwa „Auftrag ↗“, „Befehl ↗“,
 „Meldung #12 ↗“ oder „Nachforderung ↗“. Der Verweis auf eine Meldung oder Nachforderung öffnet
 deren Seite mit der Karte hervorgehoben. Ein Auftrag und die Auflösung einer Einheit tragen je
 genannte Einheit „Einheit «Name» ↗“; er öffnet die Seite der Einheit, bei einer aufgelösten die

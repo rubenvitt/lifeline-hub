@@ -190,7 +190,7 @@ Klick öffnet die Meldung.
 
 ### Rechte und gesperrte Module
 
-Den Überblick lesen alle, die den Einsatz sehen. „Eintrag“ ist nur mit Schreibrecht wählbar, also
-für Einsatzleitung und Führungspersonal eines laufenden Einsatzes (Kapitel
-[Rechte im Einsatz](rechte-im-einsatz.md)). Ist ein Modul für die Person nicht freigegeben, steht
-seine Zahl als „—“ mit „nicht freigegeben“, nie als 0.
+Den Überblick lesen alle, die den Einsatz sehen. „Eintrag“ ist für alle wählbar, die im
+Einsatztagebuch erfassen: Einsatzleitung, Führungspersonal und Mitarbeit eines laufenden Einsatzes
+(Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Ist ein Modul für die Person nicht
+freigegeben, steht seine Zahl als „—“ mit „nicht freigegeben“, nie als 0.
