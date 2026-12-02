@@ -12,18 +12,30 @@
 #
 # Autofix (LFH-1014) und seine Grenzen: Kopf von `scripts/migrationen-autofix.sh`. Gepusht wird mit
 # einem App-Token, weil ein Push mit `GITHUB_TOKEN` keine CI auslöst; der alte Kopf bleibt rot, der
-# neue bekommt seine Checks aus seinem eigenen Lauf am PR.
+# neue bekommt seine Checks aus seinem eigenen Lauf am PR. Der Autofix-Commit trägt die Identität
+# `github-actions[bot]`: so braucht das Umnummerieren kein Token (die Identität der App kennte erst
+# ihr Token).
 # EIGENER WORKFLOW (LLH-1896): Stand der Job dort, trug jeder PR ihn als übersprungenen Eintrag.
 # Ob die beiden Checks im Ruleset Pflicht sind und welche Quelle sie tragen, prüft `ruleset.yml`.
 #
-# Das Skript kommt hier vom Ziel-Branch selbst, nicht aus dem PR; es führt keinen PR-Code aus.
+# Die Skripte kommen hier vom Ziel-Branch selbst, nicht aus dem PR; sie führen keinen PR-Code aus.
 #
 # NUR HIER WIRD REPARIERT (LLH-2210): Der PR-Lauf `migrationen.yml` repariert nicht; den
-# Autofix-Commit pusht allein dieser Lauf. Der Inhalt eines PRs ist hier Daten, und ein App-Token
-# sieht nur ein Schritt, der schreibt: geprüft und umnummeriert wird vorher ohne Token
-# (`migrationen-autofix.sh --nur-vorbereiten`), gepusht danach mit (`--nur-pushen`), die Ergebnisse
-# setzt der letzte Schritt. Der Checkout behält keine Zugangsdaten; Abrufe bekommen das
-# `GITHUB_TOKEN` nur in der Umgebung ihres Schritts.
+# Autofix-Commit pusht allein dieser Lauf. Der Inhalt eines PRs ist hier Daten. Ein App-Token
+# entsteht erst nach dem Umnummerieren und sieht nur den Schritt, der damit schreibt: geprüft und
+# umnummeriert wird ohne Token (`migrationen-autofix.sh --nur-vorbereiten`), gepusht mit einem
+# Token nur für Inhalt und Kommentar (`--nur-pushen`), die Ergebnisse setzt der letzte Schritt mit
+# einem eigenen Token nur für Check-Runs. Der Checkout behält keine Zugangsdaten; Abrufe bekommen
+# das `GITHUB_TOKEN` nur in der Umgebung ihres Schritts.
+#
+# GRENZE (Review B4, R59): Anders als in `pflichtnummern.yml` liegen hier der Schlüssel (Environment
+# des Jobs) und der Arbeitsbaum des Autofix im selben Job, weil der Push den vorbereiteten Commit
+# braucht. Vorher war es hier der Schlüssel der Release-App; schlechter wird es also nicht.
+#
+# Gegen welche Basis: den Commit von `refs/remotes/origin/<branch>`, nie den Kurznamen (ein Tag
+# `origin/alpha` ginge vor, Review B2). Steht ein Kopf zugleich in offenen PRs gegen andere
+# Kanal-Branches, wird gegen jeden geprüft und nur grün gesetzt, wenn alle grün sind (B3a), wie
+# am PR. Fork-PRs bekommen keinen Pflicht-Check (B5), wie am PR.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
 name: Migrationsnummern (Kanal)
@@ -50,7 +62,8 @@ jobs:
     permissions:
       contents: read
       # Nur im Übergang ohne Prüf-App (Kopf): Status und Autofix-Kommentar mit dem GITHUB_TOKEN.
-      # Ein Kommentar an einem PR braucht `pull-requests: write` (Issues-Recht reicht nicht, 403).
+      # Ein Kommentar an einem PR braucht `pull-requests: write` (Issues-Recht reicht nicht, 403);
+      # es deckt auch das Lesen der offenen PRs.
       statuses: write
       pull-requests: write
     steps:
@@ -64,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.ref_name }}
         run: |
-          # Das Skript kommt hier vom Ziel-Branch selbst, nicht aus dem PR. Zugangsdaten für die
+          # Die Skripte kommen hier vom Ziel-Branch selbst, nicht aus dem PR. Zugangsdaten für die
           # Abrufe nur in der Umgebung dieses Schritts (der Checkout behält keine, LLH-2210).
           # Geschrieben wird hier nichts: die Ergebnisse gehen nach `ergebnisse.tsv`.
           kopfzeile="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -74,42 +87,97 @@ jobs:
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $kopfzeile" git fetch --no-tags "$@"
           }
           holen origin "+refs/heads/$BASIS:refs/remotes/origin/$BASIS"
-          gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASIS" --state open --limit 200 \
-            --json number,headRefName,isCrossRepository \
-            --jq '.[] | "\(.number) \(.headRefName) \(.isCrossRepository)"' > prs.txt
+          # Die anderen Kanal-Branches frisch, für Köpfe in PRs gegen mehrere Ziel-Branches. Fehlt
+          # einer, ist die Prüfung gegen ihn „nicht möglich“ (rot), nicht grün.
+          for b in alpha beta main; do
+            [ "$b" = "$BASIS" ] || holen --quiet origin "+refs/heads/$b:refs/remotes/origin/$b" \
+              || echo "::warning::$b nicht abrufbar."
+          done
+          # Alle offenen PRs, auch gegen andere Ziel-Branches: ein Check-Run gilt für den Commit in
+          # jedem PR, der ihn als Kopf trägt. Branch-Namen enthalten keine Leerzeichen.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | "\(.number) \(.head.sha) \(.base.ref) \(.head.ref) \(.head.repo.full_name // "-")"' \
+            > offen.txt
+          awk -v b="$BASIS" '$3 == b' offen.txt > prs.txt
           echo "Offene PRs gegen $BASIS: $(wc -l < prs.txt)"
+          # Ziel-Branches eines Kopfs: dieser und jeder weitere Kanal-Branch eines offenen PRs mit
+          # demselben Kopf (auch aus einem Fork).
+          basen_von() { # <kopf>
+            local basen="$BASIS" nr sha basis rest
+            while read -r nr sha basis rest; do
+              [ "$sha" = "$1" ] || continue
+              case "$basis" in alpha | beta | main) ;; *) continue ;; esac
+              case " $basen " in *" $basis "*) ;; *) basen="$basen $basis" ;; esac
+            done < offen.txt
+            echo "$basen"
+          }
+          # Gesamtergebnis aus zwei Exit-Codes: ein Fehler schlägt einen Verstoß, ein Verstoß ein Grün.
+          zusammen() { # <code> <code>
+            if [ "$1" != 0 ] && [ "$1" != 1 ]; then echo "$1"
+            elif [ "$2" != 0 ] && [ "$2" != 1 ]; then echo "$2"
+            elif [ "$1" = 1 ] || [ "$2" = 1 ]; then echo 1
+            else echo 0; fi
+          }
+          sperre="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
           rot=0
           adr_rot=0
           : > reparieren.txt
           : > ergebnisse.tsv
-          while read -r nr branch fremd; do
+          while read -r nr _ _ branch repo; do
+            # Ein Fork-PR bekommt keinen Pflicht-Check, wie am PR (`pflichtnummern.yml`).
+            if [ "$repo" != "$GITHUB_REPOSITORY" ]; then
+              echo "::notice::PR #$nr kommt aus einem Fork: kein Pflicht-Check."
+              continue
+            fi
             # Ein PR, der zwischen Liste und Abruf geschlossen wurde, bricht die Runde nicht ab.
             holen --quiet origin "+refs/pull/$nr/head:refs/remotes/pr/$nr" || {
               echo "::warning::PR #$nr: Kopf nicht abrufbar, übersprungen"; continue; }
             kopf="$(git rev-parse "refs/remotes/pr/$nr")"
-            echo "::group::PR #$nr ($kopf)"
-            code=0
-            scripts/check-migrationen.sh "origin/$BASIS" "$kopf" || code=$?
+            basen="$(basen_von "$kopf")"
+            gegen="${basen// /, }"
+            echo "::group::PR #$nr ($kopf) gegen $gegen"
+            mig=0
+            adr=0
+            for b in $basen; do
+              c=0
+              d=0
+              basis_sha="$(git rev-parse --verify --quiet "refs/remotes/origin/$b^{commit}")" || basis_sha=""
+              if [ -z "$basis_sha" ]; then
+                echo "::warning::PR #$nr: $b nicht abrufbar"
+                c=2
+                d=2
+              else
+                # Die Ausgabe nennt Dateinamen aus dem PR: nie als Workflow-Befehl deuten lassen.
+                echo "::stop-commands::$sperre"
+                scripts/check-migrationen.sh "$basis_sha" "$kopf" || c=$?
+                # Zweite Prüfung, gleiche Runde (LLH-1660). Ohne Autofix.
+                scripts/check-adr-nummern.sh "$basis_sha" "$kopf" || d=$?
+                echo "::$sperre::"
+              fi
+              mig="$(zusammen "$mig" "$c")"
+              adr="$(zusammen "$adr" "$d")"
+            done
             echo "::endgroup::"
-            case "$code" in
-              0) state=success; text="Neue Migrationen liegen über $BASIS." ;;
-              1) state=failure; text="Migrationsnummer kollidiert oder ist eingeschoben (gegen $BASIS)."
-                 rot=$((rot + 1)); echo "::warning::PR #$nr: Migrationsnummer gegen $BASIS verletzt"
-                 # Nur PRs aus diesem Repository: in einen Fork kann der Autofix nicht pushen.
-                 [ "$fremd" = false ] && echo "$nr $branch $kopf" >> reparieren.txt ;;
+            case "$mig" in
+              0) state=success; text="Neue Migrationen liegen über $gegen." ;;
+              1) state=failure; text="Migrationsnummer kollidiert oder ist eingeschoben (gegen $gegen)."
+                 rot=$((rot + 1)); echo "::warning::PR #$nr: Migrationsnummer gegen $gegen verletzt"
+                 # Umnummeriert wird nur gegen eine Basis; ein Kopf in PRs gegen mehrere bleibt rot.
+                 if [ "$basen" = "$BASIS" ]; then
+                   echo "$nr $branch $kopf" >> reparieren.txt
+                 else
+                   echo "::notice::PR #$nr: Kopf steht in PRs gegen $gegen, kein Autofix."
+                 fi ;;
               *) state=error; text="Prüfung nicht möglich, siehe Lauf."
-                 rot=$((rot + 1)); echo "::warning::PR #$nr: Prüfung nicht möglich (Exit $code)" ;;
+                 rot=$((rot + 1)); echo "::warning::PR #$nr: Prüfung nicht möglich (Exit $mig)" ;;
             esac
             printf '%s\t%s\t%s\t%s\n' "$kopf" Migrationsnummern "$state" "$text" >> ergebnisse.tsv
-            # Zweite Prüfung, gleiche Runde (LLH-1660). Ohne Autofix.
-            code=0
-            scripts/check-adr-nummern.sh "origin/$BASIS" "$kopf" || code=$?
-            case "$code" in
-              0) state=success; text="Neue ADRs tragen freie Nummern (gegen $BASIS)." ;;
-              1) state=failure; text="ADR-Nummer ist auf $BASIS schon vergeben, bitte umnummerieren."
-                 adr_rot=$((adr_rot + 1)); echo "::warning::PR #$nr: ADR-Nummer gegen $BASIS vergeben" ;;
+            case "$adr" in
+              0) state=success; text="Neue ADRs tragen freie Nummern (gegen $gegen)." ;;
+              1) state=failure; text="ADR-Nummer ist auf $gegen schon vergeben, bitte umnummerieren."
+                 adr_rot=$((adr_rot + 1)); echo "::warning::PR #$nr: ADR-Nummer gegen $gegen vergeben" ;;
               *) state=error; text="Prüfung nicht möglich, siehe Lauf."
-                 adr_rot=$((adr_rot + 1)); echo "::warning::PR #$nr: ADR-Prüfung nicht möglich (Exit $code)" ;;
+                 adr_rot=$((adr_rot + 1)); echo "::warning::PR #$nr: ADR-Prüfung nicht möglich (Exit $adr)" ;;
             esac
             printf '%s\t%s\t%s\t%s\n' "$kopf" ADR-Nummern "$state" "$text" >> ergebnisse.tsv
           done < prs.txt
@@ -118,42 +186,13 @@ jobs:
           # in der Zusammenfassung, damit ein Blick auf den Push-Lauf reicht.
           echo "PRs mit rotem \`Migrationsnummern\`: $rot" >> "$GITHUB_STEP_SUMMARY"
           echo "reparieren=$(wc -l < reparieren.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
-      # Ein Token entsteht erst nach der Prüfrunde, und in die Umgebung bekommen es nur die
-      # Schritte, die schreiben („Umnummerierte PRs pushen“, „Ergebnisse setzen“). Er steht vor dem
-      # Umnummerieren, weil der Commit die Identität der App (`app-slug`) braucht. Die Grenzen des
-      # Pushs stehen in migrationen-autofix.sh und seinem Selbsttest.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: pruef-token
-        if: vars.PRUEF_APP_CLIENT_ID != ''
-        with:
-          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
-          permission-checks: write
-          permission-contents: write
-          permission-pull-requests: write
-      # Übergang ohne Prüf-App: die Release-App, nur wenn es etwas zu reparieren gibt, nur mit dem
-      # Recht für den Push. Sie hat Bypass-Rechte auf `alpha`. Entfällt im Folge-PR.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        if: vars.PRUEF_APP_CLIENT_ID == '' && steps.pruefen.outputs.reparieren != '0' && vars.RELEASE_APP_CLIENT_ID != ''
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-      - name: Ohne Prüf-App
-        if: vars.PRUEF_APP_CLIENT_ID == ''
-        run: |
-          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: Status mit dem GITHUB_TOKEN, Autofix mit der Release-App (Übergang, docs/betrieb/pruef-app.md)."
+      # Die Commits des Autofix tragen eine feste Identität; dafür braucht es keine App.
       - name: Bot-Identität
         id: bot
-        if: steps.pruefen.outputs.reparieren != '0' && (steps.pruef-token.outputs.app-slug != '' || steps.app-token.outputs.app-slug != '')
-        env:
-          APP_SLUG: ${{ steps.pruef-token.outputs.app-slug || steps.app-token.outputs.app-slug }}
-          GH_TOKEN: ${{ github.token }}
+        if: steps.pruefen.outputs.reparieren != '0' && (vars.PRUEF_APP_CLIENT_ID != '' || vars.RELEASE_APP_CLIENT_ID != '')
         run: |
-          id="$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)"
-          git config --global user.name "$APP_SLUG[bot]"
-          git config --global user.email "$id+$APP_SLUG[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       # Rechnet mit dem Inhalt der PRs: ohne jedes Token in der Umgebung und ohne Netz.
       - name: Rote PRs umnummerieren (ohne Token)
         id: umnummerieren
@@ -161,13 +200,18 @@ jobs:
         env:
           BASIS: ${{ github.ref_name }}
         run: |
+          # Basis als voller Ref-Name: eindeutig gegen einen Tag `origin/<branch>`, und das Skript
+          # nennt den Branch im Commit und im Kommentar.
+          sperre="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
           : > bereit.txt
           while read -r nr branch kopf; do
             echo "::group::Autofix PR #$nr ($branch) vorbereiten"
             code=0
+            echo "::stop-commands::$sperre"
             AUTOFIX_BERICHT="$RUNNER_TEMP/bericht-$nr.md" \
-              scripts/migrationen-autofix.sh --nur-vorbereiten "origin/$BASIS" "$branch" "$kopf" \
+              scripts/migrationen-autofix.sh --nur-vorbereiten "refs/remotes/origin/$BASIS" "$branch" "$kopf" \
               || code=$?
+            echo "::$sperre::"
             echo "::endgroup::"
             if [ "$code" = 0 ]; then
               echo "$nr $branch $kopf" >> bereit.txt
@@ -176,6 +220,25 @@ jobs:
             fi
           done < reparieren.txt
           echo "bereit=$(wc -l < bereit.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      # Erst jetzt ein Token, nur wenn es etwas zu pushen gibt, nur für Push und Kommentar. Die
+      # Grenzen des Pushs stehen in migrationen-autofix.sh und seinem Selbsttest.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: pruef-token
+        if: vars.PRUEF_APP_CLIENT_ID != '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0'
+        with:
+          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # Übergang ohne Prüf-App: die Release-App, nur mit dem Recht für den Push. Sie hat
+      # Bypass-Rechte auf `alpha`. Entfällt im Folge-PR.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: vars.PRUEF_APP_CLIENT_ID == '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0' && vars.RELEASE_APP_CLIENT_ID != ''
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Umnummerierte PRs pushen
         if: steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0'
         env:
@@ -190,11 +253,14 @@ jobs:
           echo "::add-mask::$kopfzeile"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $kopfzeile"
+          sperre="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
           : > umnummeriert.txt
           while read -r nr branch kopf; do
             echo "::group::Autofix PR #$nr ($branch) pushen"
             code=0
-            scripts/migrationen-autofix.sh --nur-pushen "origin/$BASIS" "$branch" "$kopf" || code=$?
+            echo "::stop-commands::$sperre"
+            scripts/migrationen-autofix.sh --nur-pushen "refs/remotes/origin/$BASIS" "$branch" "$kopf" || code=$?
+            echo "::$sperre::"
             echo "::endgroup::"
             if [ "$code" = 0 ]; then
               echo "$kopf" >> umnummeriert.txt
@@ -206,14 +272,26 @@ jobs:
             fi
           done < bereit.txt
           echo "Per Autofix umnummeriert: $(wc -l < umnummeriert.txt | tr -d ' ')" >> "$GITHUB_STEP_SUMMARY"
+      # Ein eigenes Token nur für Check-Runs, getrennt vom Push-Token.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: pruef-checks-token
+        if: ${{ !cancelled() && vars.PRUEF_APP_CLIENT_ID != '' && steps.pruefen.outcome == 'success' }}
+        with:
+          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
+          permission-checks: write
+      - name: Ohne Prüf-App
+        if: vars.PRUEF_APP_CLIENT_ID == ''
+        run: |
+          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: Status mit dem GITHUB_TOKEN, Autofix mit der Release-App (Übergang, docs/betrieb/pruef-app.md)."
       # Mit Prüf-App als Check-Run (die Quelle, die das Ruleset nach der Umstellung verlangt), im
       # Übergang als Commit-Status mit dem GITHUB_TOKEN. Fehlt das Token trotz Variable, setzt der
       # Lauf nichts und ist rot (der Schritt davor scheiterte).
       - name: Ergebnisse setzen
-        if: ${{ !cancelled() && steps.pruefen.outcome == 'success' && (vars.PRUEF_APP_CLIENT_ID == '' || steps.pruef-token.outputs.token != '') }}
+        if: ${{ !cancelled() && steps.pruefen.outcome == 'success' && (vars.PRUEF_APP_CLIENT_ID == '' || steps.pruef-checks-token.outputs.token != '') }}
         env:
-          GH_TOKEN: ${{ steps.pruef-token.outputs.token || github.token }}
-          MIT_PRUEF_APP: ${{ steps.pruef-token.outputs.token != '' }}
+          GH_TOKEN: ${{ steps.pruef-checks-token.outputs.token || github.token }}
+          MIT_PRUEF_APP: ${{ steps.pruef-checks-token.outputs.token != '' }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -f umnummeriert.txt ] || : > umnummeriert.txt

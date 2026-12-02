@@ -302,6 +302,29 @@ git -C "$r" add -A && git -C "$r" commit -q -m steuerzeichen
 pruefe "22 eingeschobene Nummer mit Zeilenumbruch im Namen ist rot" 1 "$(lauf "$r")"
 enthaelt "22 nennt die Nummer" "Nummer 0002 liegt nicht über 0002"
 
+# 23 — Die Basis ist per Tag nicht umlenkbar (LLH-2210b, Review B2). Git sucht `refs/tags/<name>`
+# vor `refs/remotes/<name>`: ein Tag `origin/alpha` auf einem alten Commit machte den Kurznamen
+# zur alten Basis, und eine kollidierende Nummer läge „darüber“. Die Workflows lösen die Basis
+# deshalb über `refs/remotes/origin/<branch>` zum Commit auf und geben den an das Skript
+# (`ci-stufen.test.sh` verbietet den Kurznamen dort). Hier: Kurzname kippt, Commit nicht.
+r="$(repo_neu tag_als_basis)"
+alt="$(git -C "$r" rev-parse alpha)"
+datei "$r" alpha migrations/0003_fremd.sql
+datei "$r" feature migrations/0003_eigen.sql
+git -C "$r" update-ref refs/remotes/origin/alpha alpha
+git -C "$r" tag origin/alpha "$alt"
+git -C "$r" checkout -q feature
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" origin/alpha feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 Gegenprobe: mit dem Kurznamen gewinnt der Tag (Kollision grün)" 0 "$code"
+basis="$(git -C "$r" rev-parse --verify "refs/remotes/origin/alpha^{commit}")"
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" "$basis" feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 mit dem aufgelösten Commit bleibt die Kollision rot" 1 "$code"
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" refs/remotes/origin/alpha feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 mit dem vollen Ref-Namen ebenso (Autofix im Kanal-Lauf)" 1 "$code"
+
 # 14 — Eine unbekannte Basis ist ein Aufruffehler, kein Befund.
 r="$(repo_neu basis_fehlt)"
 code=0

@@ -287,6 +287,28 @@ git -C "$ARBEIT/push_nicht_direkt.git" update-ref refs/heads/feature "$vorfahr"
 pruefe "pushen über zwei Commits Exit 2" 2 "$(haelfte "$r" --nur-pushen feature "$vorfahr")"
 pruefe "pushen über zwei Commits: Branch unverändert" "$vorfahr" "$(remote_kopf push_nicht_direkt feature)"
 
+# 14 — Die Basis als voller Ref-Name, wie im Kanal-Lauf (LLH-2210b, Review B2): ein Tag
+# `origin/alpha` auf dem alten Stand lenkt sie nicht um, und Commit und Bericht nennen `alpha`.
+r="$(repo_neu voller_ref)"
+alt="$(git -C "$r" rev-parse alpha)"
+datei "$r" feature migrations/0003_eigen.sql "CREATE TABLE eigen (id INTEGER);"
+datei "$r" alpha migrations/0003_fremd.sql
+git -C "$r" fetch -q origin
+git -C "$r" tag origin/alpha "$alt"
+vorher="$(remote_kopf voller_ref feature)"
+rm -f "$ARBEIT/bericht.md"
+code=0
+( cd "$r" && AUTOFIX_BERICHT="$ARBEIT/bericht.md" "$SKRIPT_UNTER_TEST" --nur-vorbereiten \
+    refs/remotes/origin/alpha feature "$vorher" ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "voller Ref-Name: vorbereitet (Exit 0)" 0 "$code"
+bereit="$(git -C "$r" rev-parse --verify --quiet refs/autofix/feature || echo keiner)"
+pruefe "voller Ref-Name: gegen das echte alpha umnummeriert (0004), nicht gegen den Tag" \
+  "CREATE TABLE eigen (id INTEGER);" \
+  "$(git -C "$r" show "$bereit:migrations/0004_eigen.sql" 2> /dev/null || echo fehlt)"
+pruefe "voller Ref-Name: Commit nennt alpha" "fix(migrationen): Nummern über alpha legen (LFH-1014)" \
+  "$(git -C "$r" log -1 --format=%s "$bereit" 2> /dev/null || echo keiner)"
+enthaelt "voller Ref-Name: Bericht nennt alpha" "$ARBEIT/bericht.md" 'Auf `alpha` ist inzwischen'
+
 # 9 — Ein Kopf-SHA, den es nicht gibt, ist ein Aufruffehler.
 r="$(repo_neu aufruf)"
 pruefe "unbekannter Kopf Exit 2" 2 "$(lauf "$r" feature 0123456789abcdef0123456789abcdef01234567)"

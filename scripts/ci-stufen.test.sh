@@ -661,17 +661,39 @@ echo "==> ci-stufen: Pflichtnummern nur von der Prüf-App (LLH-2210b, ADR-0131)"
 # `pull_request_target`-Lauf mit Code vom Ziel-Branch. Was ihn sicher macht, steht nur in der Form
 # des Workflows; jede Lockerung wäre still: ein PR setzte sich die Pflicht-Checks wieder selbst.
 
-# Die Schritte eines Jobs, deren Block <text> enthält, je Zeile ihr Name (ohne Namen: `uses:` bzw.
-# `id:` des Schritts). Kommentare zählen nicht.
-schritte_mit() { # <datei> <job> <text>
-  job "$1" "$2" | grep -Ev '^[[:space:]]*#' | awk -v text="$3" '
-    function schluss() { if (offen && index(block, text)) print (name != "" ? name : alt); offen = 0 }
+# Die Schritte eines Jobs, deren Block <text> enthält (und, falls angegeben, auch <text2>), je
+# Zeile ihr Name (ohne Namen: `uses:` bzw. `id:` des Schritts). Kommentare zählen nicht.
+schritte_mit() { # <datei> <job> <text> [<text2>]
+  job "$1" "$2" | grep -Ev '^[[:space:]]*#' | awk -v text="$3" -v text2="${4:-}" '
+    function schluss() {
+      if (offen && (text == "" || index(block, text)) && (text2 == "" || index(block, text2)))
+        print (name != "" ? name : alt)
+      offen = 0
+    }
     /^      - / { schluss(); offen = 1; block = ""; name = ""; alt = "" }
     offen && /^      [- ] *name: / && name == "" { z = $0; sub(/^ *-? *name: */, "", z); name = z }
     offen && /^      [- ] *(uses|id): / && alt == "" { z = $0; sub(/^ *-? */, "", z); alt = z }
     offen { block = block "\n" $0 }
     END { schluss() }
   '
+}
+# Name des letzten Schritts eines Jobs (ohne Namen: `uses:` bzw. `id:`).
+letzter_schritt() { # <datei> <job>
+  schritte_mit "$1" "$2" "" | tail -1
+}
+# Der Inhalt aller `run:`-Blöcke einer Datei, Zeile für Zeile. Kommentare im Skript bleiben drin:
+# GitHub ersetzt `${{ … }}` auch dort, bevor die Shell sie sieht.
+run_bloecke() { # <datei>
+  awk '
+    function einzug(z) { match(z, /^ */); return RLENGTH }
+    im && $0 !~ /^[[:space:]]*$/ && einzug($0) <= tiefe { im = 0 }
+    im { print; next }
+    /^[[:space:]]*(- )?run:/ {
+      z = $0; tiefe = einzug(z)
+      sub(/^[[:space:]]*(- )?run:[[:space:]]*/, "", z)
+      if (z ~ /^[|>][-+]?[[:space:]]*$/) im = 1; else print z
+    }
+  ' "$1"
 }
 # Workflows mit Auslöser `pull_request_target`, je Zeile einer.
 mit_pr_target() { # <ordner>
@@ -698,9 +720,62 @@ pruef_app_ohne_umgebung() { # <ordner>
     done
   done
 }
+# Das Job-`if` schließt Forks aus, und zwar so, dass nichts die Bedingung aufweicht: kein `||`,
+# keine Klammern, kein `${{`, und die Bedingung steht wörtlich als ein Glied einer `&&`-Kette.
+FORK_BEDINGUNG='github.event.pull_request.head.repo.full_name == github.repository'
+fork_if_exakt() { # <job-if>
+  local teil
+  case "$1" in *'||'* | *'('* | *')'* | *'${{'*) return 1 ;; esac
+  while IFS= read -r teil; do
+    teil="$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<< "$teil")"
+    [ "$teil" = "$FORK_BEDINGUNG" ] && return 0
+  done < <(sed 's/&&/\n/g' <<< "$1")
+  return 1
+}
+# Aufrufe der Prüfskripte (und das Ausgeben ihrer Ausgabe) außerhalb einer `stop-commands`-Klammer
+# mit Zufallstoken desselben Schritts, je Fund „<zeile>: <text>“. Die Ausgabe nennt Dateinamen aus
+# dem PR; ohne Klammer würde eine Zeile wie `::add-mask::…` darin ein Workflow-Befehl (B7).
+# Ein Aufruf steht am Anfang eines Befehls; als Argument oder in `[ -f … ]` zählt der Pfad nicht.
+SKRIPT_AUFRUF='(^[[:space:]]*|[;&|][[:space:]]*|(then|else|do)[[:space:]]+)(bash "\$skript"|scripts/(check-migrationen|check-adr-nummern|migrationen-autofix)\.sh|cat "\$roh")([[:space:]]|$)'
+ohne_sperre() { # <datei>
+  AUFRUF="$SKRIPT_AUFRUF" awk '
+    /^      - / { sperre = 0; an = 0 }
+    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*sperre="\$\(od -An -N16 -tx1 \/dev\/urandom \| tr -d / { sperre = 1; next }
+    sperre && /^[[:space:]]*echo "::stop-commands::\$sperre"[[:space:]]*$/ { an = 1; next }
+    /^[[:space:]]*echo "::\$sperre::"[[:space:]]*$/ { an = 0; next }
+    $0 ~ ENVIRON["AUFRUF"] && $0 !~ /^[[:space:]]*echo / && !an { print NR ": " $0 }
+  ' "$1"
+}
+# Aufrufe der Prüfskripte mit einem Kurznamen als Basis (`origin/<branch>`): ein Tag gleichen
+# Namens ginge in Git dem Remote-Branch vor (B2). Je Fund die Zeile.
+basis_kurzname() { # <datei>
+  code_ohne_kommentar "$1" | grep -E "$SKRIPT_AUFRUF" | grep -vE '^[[:space:]]*echo ' \
+    | grep -E '(^|[^/[:alnum:]_])origin/' || true
+}
+BASIS_EINDEUTIG='rev-parse --verify[^|]*"refs/remotes/origin/\$[a-z_]+\^\{commit\}"'
+# Schritte, die ein App-Token in der Umgebung haben und es über `$GITHUB_ENV`/`$GITHUB_PATH` an
+# spätere Schritte weiterreichen könnten; je Fund „<job>:<schritt>“.
+token_in_umgebungsdatei() { # <datei>
+  local id s
+  for id in $(job_ids "$1"); do
+    for s in GITHUB_ENV GITHUB_PATH; do
+      schritte_mit "$1" "$id" "-token.outputs.token" "$s" | sed "s/^/$id:/"
+    done
+  done
+}
+# Ausführung von etwas anderem als dem Prüfskript des Ziel-Branches: Auschecken, Arbeitsbaum,
+# Werkzeuge, die Code laden, Inhalte aus Git als Text (`git show`, `cat-file -p`), `eval`,
+# Punkt-Einbinden, Shell-Aufrufe außer `bash "$skript"`.
+AUSFUEHRUNG='(^|[^[:alnum:]_-])(git[[:space:]]+(checkout|switch|worktree|restore|reset|read-tree|checkout-index|archive|stash|show)|cat-file[[:space:]]+-p|eval|pnpm|npm|npx|yarn|cargo|node|python3?|make|source|uses:[[:space:]]*\./)([^[:alnum:]_-]|$)|\|[[:space:]]*(ba|da|z|k)?sh([^[:alnum:]_-]|$)|chmod|(^[[:space:]]*|[;&|][[:space:]]*)\.[[:space:]]+[^[:space:]]'
+shell_aufrufe() { # <code>
+  grep -oE '(^|[^[:alnum:]_.-])(ba|da|z|k)?sh[[:space:]]+[^[:space:]]+' <<< "$1" \
+    | sed -E 's/^[^[:alpha:]]//' | grep -vxF 'bash "$skript"' || true
+}
+
 # Befunde gegen die Form von `pflichtnummern.yml`, je Zeile ein Stichwort; leer = in Ordnung.
 pflicht_befunde() { # <datei>
-  local f="$1" code id n_skript n_token
+  local f="$1" code id p s
   code="$(code_ohne_kommentar "$f")"
   [ "$(ausloeser "$f" | tr '\n' ' ')" = "pull_request_target " ] || echo ausloeser
   enthaelt "$(kopf_code "$f")" "types: [opened, synchronize, reopened, edited]" || echo ereignisse
@@ -713,24 +788,38 @@ pflicht_befunde() { # <datei>
   fi
   enthaelt "$code" 'ref: ${{ github.event.pull_request.base.ref }}' || echo checkout-ref
   # Nichts aus dem Baum des PRs: kein Auschecken, kein Arbeitsbaum, kein Werkzeug, das Code lädt.
-  if grep -qE '(^|[^[:alnum:]_-])(git[[:space:]]+(checkout|switch|worktree|restore|reset|read-tree|checkout-index|archive|stash)|pnpm|npm|npx|yarn|cargo|node|python3?|make|source|uses:[[:space:]]*\./)([^[:alnum:]_-]|$)|\|[[:space:]]*(ba)?sh([^[:alnum:]_-]|$)|chmod' <<< "$code"; then
-    echo ausfuehrung
-  fi
+  grep -qE "$AUSFUEHRUNG" <<< "$code" && echo ausfuehrung
+  [ -z "$(shell_aufrufe "$code")" ] || echo shell-aufruf
+  # Ausdrücke nur über `env:`; in einem `run:` würde ein Titel oder Branch-Name zu Shell-Code.
+  run_bloecke "$f" | grep -qF '${{' && echo ausdruck-in-run
   # Schreibrechte nur über das App-Token (`permission-…`), nie für das GITHUB_TOKEN.
   if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | grep -vqE '^[[:space:]]+permission-'; then
     echo schreibrecht
   fi
+  [ -z "$(ohne_sperre "$f")" ] || echo sperre
+  [ -z "$(basis_kurzname "$f")" ] || echo basis-kurzname
+  grep -qE "$BASIS_EINDEUTIG" <<< "$code" || echo basis-kurzname
+  [ "$(job_ids "$f" | tr '\n' ' ')" = "pruefen setzen " ] || echo jobs
   for id in $(job_ids "$f"); do
-    enthaelt "$(job_if "$f" "$id")" "github.event.pull_request.head.repo.full_name == github.repository" || echo "fork:$id"
-    job "$f" "$id" | grep -qxE '    environment: pruefung[[:space:]]*' || echo "umgebung:$id"
-    # Das Token entsteht erst nach den Prüfungen und steht nur im Schritt „Checks setzen“.
-    [ "$(schritte_mit "$f" "$id" '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Checks setzen|" ] \
-      || echo "token-schritt:$id"
-    n_skript="$(job "$f" "$id" | grep -nE '^[^#]*scripts/check-(migrationen|adr-nummern)\.sh' | tail -1 | cut -d: -f1)"
-    n_token="$(job "$f" "$id" | grep -nE '^[^#]*create-github-app-token' | head -1 | cut -d: -f1)"
-    if [ -z "$n_skript" ] || [ -z "$n_token" ] || [ "$n_token" -lt "$n_skript" ]; then echo "token-frueh:$id"; fi
-    enthaelt "$(job "$f" "$id")" "permission-checks: write" || echo "token-recht:$id"
+    fork_if_exakt "$(job_if "$f" "$id")" || echo "fork:$id"
   done
+  [ -z "$(token_in_umgebungsdatei "$f")" ] || echo token-umgebung
+  # `pruefen` liest den PR und sieht den Schlüssel nie (B4).
+  p="$(job "$f" pruefen | grep -Ev '^[[:space:]]*#')"
+  grep -qE '^    environment:' <<< "$p" && echo umgebung:pruefen
+  grep -qE 'secrets\.|create-github-app-token' <<< "$p" && echo schluessel:pruefen
+  # Gleicher Kopf in PRs gegen mehrere Ziel-Branches: gegen jeden prüfen (B3a).
+  enthaelt "$p" '/pulls?state=open' || echo basen
+  # `setzen` hält den Schlüssel, holt nichts aus dem PR und setzt nur.
+  s="$(job "$f" setzen | grep -Ev '^[[:space:]]*#')"
+  grep -qxE '    environment: pruefung[[:space:]]*' <<< "$s" || echo umgebung:setzen
+  grep -qxE '    needs: pruefen[[:space:]]*' <<< "$s" || echo needs:setzen
+  grep -qE 'actions/checkout|git[[:space:]]+fetch|refs/pull/|refs/pr/' <<< "$s" && echo kopf:setzen
+  [ "$(schritte_mit "$f" setzen '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Checks setzen|" ] \
+    || echo token-schritt
+  [ "$(letzter_schritt "$f" setzen)" = "Checks setzen" ] || echo letzter-schritt
+  enthaelt "$s" "permission-checks: write" || echo token-recht
+  enthaelt "$s" 'success | failure) ;;' || echo ergebnis-ungeprueft
   return 0
 }
 
@@ -741,14 +830,19 @@ pruefe "pflichtnummern.yml: Form in Ordnung${befunde:+ (Befunde: $(tr '\n' ' ' <
 pruefe "pflichtnummern.yml: nur PRs gegen die drei Kanal-Branches" enthaelt "$(kopf_code "$PFLICHT")" "branches: [main, beta, alpha]"
 pruefe "pflichtnummern.yml: der Kopf kommt nur als Objekte" enthaelt "$(code_ohne_kommentar "$PFLICHT")" '+refs/pull/$NR/head:refs/pr/kopf'
 pruefe "pflichtnummern.yml: Checks als Check-Run (keine Status-API)" fehlt "$(code_ohne_kommentar "$PFLICHT")" "/statuses/"
-cs="$(schritt "$PFLICHT" pruefen "Checks setzen")"
+cs="$(schritt "$PFLICHT" setzen "Checks setzen")"
 pruefe "pflichtnummern.yml: Checks setzen schreibt Check-Runs" enthaelt "$cs" '/check-runs"'
 pruefe "pflichtnummern.yml: Check-Run Migrationsnummern" enthaelt "$cs" "setzen Migrationsnummern"
 pruefe "pflichtnummern.yml: Check-Run ADR-Nummern" enthaelt "$cs" "setzen ADR-Nummern"
+pruefe "pflichtnummern.yml: der Bericht ist gekappt" enthaelt "$cs" ':0:60000}'
+pp="$(schritt "$PFLICHT" pruefen "Pflichtnummern prüfen (ohne Token)")"
+pruefe "pflichtnummern.yml: Steuerzeichen im Bericht ersetzt (B6)" enthaelt "$pp" "LC_ALL=C sed 's/[[:cntrl:]]/?/g'"
+pruefe "pflichtnummern.yml: Bericht vor dem Einrücken und danach gekappt (B6)" \
+  test "$(grep -cE 'head -c [0-9]+' <<< "$pp")" -ge 2
 pruefe "pflichtnummern.yml: ohne Variable nur eine Warnung" \
   enthaelt "$(schritt "$PFLICHT" pruefen "Ohne Prüf-App")" "::warning::"
-pruefe "pflichtnummern.yml: Token nur mit Variable" \
-  enthaelt "$(code_ohne_kommentar "$PFLICHT")" "if: vars.PRUEF_APP_CLIENT_ID != ''"
+pruefe "pflichtnummern.yml: setzen nur mit Variable" \
+  enthaelt "$(job_if "$PFLICHT" setzen)" "vars.PRUEF_APP_CLIENT_ID != ''"
 
 # Übergang (docs/betrieb/pruef-app.md): ohne Prüf-App setzt `migrationen.yml` die Status wie bisher,
 # mit ihr nichts mehr. Nach dem Folge-PR hat kein `pull_request`-Workflow mehr `statuses: write`.
@@ -756,18 +850,49 @@ pruefe "migrationen.yml: Status nur ohne Prüf-App" \
   test "$(code_ohne_kommentar "$MIG" | grep -E '^[[:space:]]+STATUS_SETZEN:' | grep -vc "vars.PRUEF_APP_CLIENT_ID == ''" || true)" = 0
 pruefe "migrationen.yml: beide Status-Schritte fragen nach der Prüf-App" \
   test "$(code_ohne_kommentar "$MIG" | grep -cE "^[[:space:]]+STATUS_SETZEN:.*vars\.PRUEF_APP_CLIENT_ID == ''" || true)" = 2
+
+# Kanal-Lauf: der Schlüssel liegt hier im selben Job wie der Arbeitsbaum des Autofix (Rest-Risiko
+# R59). Begrenzt wird, was ein Token kann und wann es entsteht (B4), was die Ausgabe darf (B7),
+# gegen welche Basis geprüft wird (B2, B3a) und wer einen Check bekommt (B5).
 mk="$(job "$MIGK" offene-prs)"
+mkc="$(grep -Ev '^[[:space:]]*#' <<< "$mk")"
 pruefe "migrationen-kanal.yml: Job im Environment pruefung" test -n "$(grep -xE '    environment: pruefung[[:space:]]*' <<< "$mk" || true)"
-pruefe "migrationen-kanal.yml: Prüf-App-Token mit Check-, Inhalts- und PR-Recht" \
-  enthaelt "$(grep -Ev '^[[:space:]]*#' <<< "$mk" | tr -d ' \n')" "client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:writepermission-contents:writepermission-pull-requests:write"
-pruefe "migrationen-kanal.yml: Release-App nur ohne Prüf-App" \
-  enthaelt "$mk" "if: vars.PRUEF_APP_CLIENT_ID == '' && steps.pruefen.outputs.reparieren != '0' && vars.RELEASE_APP_CLIENT_ID != ''"
-pruefe "migrationen-kanal.yml: das Prüf-App-Token nur im Push und beim Setzen" \
-  test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|Ergebnisse setzen|"
+pruefe "migrationen-kanal.yml: Push-Token der Prüf-App nur mit Inhalts- und PR-Recht" \
+  enthaelt "$(tr -d ' \n' <<< "$mkc")" "id:pruef-tokenif:vars.PRUEF_APP_CLIENT_ID!=''&&steps.umnummerieren.outputs.bereit!=''&&steps.umnummerieren.outputs.bereit!='0'with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-contents:writepermission-pull-requests:write-"
+pruefe "migrationen-kanal.yml: Check-Token der Prüf-App nur mit checks: write" \
+  enthaelt "$(tr -d ' \n' <<< "$mkc")" "with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:write-name:OhnePrüf-App"
+pruefe "migrationen-kanal.yml: Release-App nur ohne Prüf-App und nach dem Umnummerieren" \
+  enthaelt "$mk" "if: vars.PRUEF_APP_CLIENT_ID == '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0' && vars.RELEASE_APP_CLIENT_ID != ''"
+pruefe "migrationen-kanal.yml: das Push-Token nur im Push" \
+  test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|"
+pruefe "migrationen-kanal.yml: das Check-Token nur beim Setzen" \
+  test "$(schritte_mit "$MIGK" offene-prs 'steps.pruef-checks-token.outputs.token' | tr '\n' '|')" = "Ergebnisse setzen|"
+# Jedes Token entsteht erst nach dem Umnummerieren; die Bot-Identität braucht keins.
+n_um="$(grep -nF -- '- name: Rote PRs umnummerieren (ohne Token)' <<< "$mk" | cut -d: -f1)"
+n_tok="$(grep -nE '^[^#]*create-github-app-token' <<< "$mk" | head -1 | cut -d: -f1)"
+pruefe "migrationen-kanal.yml: kein Token vor dem Umnummerieren (B4)" \
+  test -n "$n_um" -a -n "$n_tok" -a "${n_tok:-0}" -gt "${n_um:-0}"
+pruefe "migrationen-kanal.yml: Bot-Identität ohne Token" fehlt "$(schritt "$MIGK" offene-prs "Bot-Identität")" "token"
+pruefe "migrationen-kanal.yml: kein Token über GITHUB_ENV/GITHUB_PATH" test -z "$(token_in_umgebungsdatei "$MIGK")"
 pr_runde="$(schritt "$MIGK" offene-prs "Jeden offenen PR gegen diesen Branch prüfen")"
 pruefe "migrationen-kanal.yml: die Prüfrunde setzt keinen Status" fehlt "$pr_runde" "/statuses/"
 pruefe "migrationen-kanal.yml: die Prüfrunde setzt keinen Check" fehlt "$pr_runde" "/check-runs"
 pruefe "Gegenprobe: die Prüfrunde ist gelesen" enthaelt "$pr_runde" "scripts/check-adr-nummern.sh"
+pruefe "migrationen-kanal.yml: Basis eindeutig aufgelöst (B2)" \
+  test -n "$(grep -E "$BASIS_EINDEUTIG" <<< "$mkc" || true)" -a -z "$(basis_kurzname "$MIGK")"
+pruefe "migrationen-kanal.yml: Skriptausgabe in stop-commands (B7)" test -z "$(ohne_sperre "$MIGK")"
+pruefe "migrationen-kanal.yml: Kopf in PRs gegen mehrere Ziel-Branches (B3a)" enthaelt "$pr_runde" '/pulls?state=open'
+# Ein Fork-PR bekommt keinen Pflicht-Check, auch nicht nach einem Push (B5): übersprungen wird,
+# bevor sein Kopf geholt wird.
+kanal_fork_befund() { # <datei>
+  local r n_fork n_holen
+  r="$(schritt "$1" offene-prs "Jeden offenen PR gegen diesen Branch prüfen" | grep -Ev '^[[:space:]]*#')"
+  n_fork="$(grep -nF 'if [ "$repo" != "$GITHUB_REPOSITORY" ]; then' <<< "$r" | head -1 | cut -d: -f1)"
+  n_holen="$(grep -nF '"+refs/pull/$nr/head:' <<< "$r" | head -1 | cut -d: -f1)"
+  if [ -z "$n_fork" ] || [ -z "$n_holen" ] || [ "$n_fork" -gt "$n_holen" ]; then echo fork; return 0; fi
+  sed -n "$((n_fork + 1)),$((n_fork + 2))p" <<< "$r" | grep -q 'continue' || echo fork-weiter
+}
+pruefe "migrationen-kanal.yml: Fork-PRs übersprungen (B5)" test -z "$(kanal_fork_befund "$MIGK")"
 es="$(schritt "$MIGK" offene-prs "Ergebnisse setzen")"
 pruefe "migrationen-kanal.yml: mit Prüf-App Check-Runs" enthaelt "$es" '/check-runs"'
 pruefe "migrationen-kanal.yml: ohne Prüf-App Status wie bisher" enthaelt "$es" '/statuses/'
@@ -786,7 +911,9 @@ permissions:
   contents: write
 jobs:
   pruefen:
+    if: github.event.pull_request.head.repo.full_name == github.repository || true
     runs-on: ubuntu-latest
+    environment: pruefung
     steps:
       - uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3
         id: pruef-token
@@ -798,15 +925,30 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Prüfen
-        env:
-          GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
         run: |
-          pnpm install
-          scripts/check-migrationen.sh origin/alpha HEAD
+          echo "${{ github.event.pull_request.title }}"
+          git show refs/pr/kopf:x.sh > /tmp/x; bash /tmp/x
+          eval "$(cat /tmp/x)"
+          skript=scripts/check-migrationen.sh
+          bash "$skript" "origin/$BASIS" HEAD
+  setzen:
+    if: (github.event.pull_request.head.repo.full_name == github.repository)
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
       - name: Checks setzen
         env:
           GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
-        run: gh api repos/x/check-runs
+        run: |
+          echo "GH_TOKEN=$GH_TOKEN" >> "$GITHUB_ENV"
+          gh api repos/x/check-runs
+      - name: Danach
+        env:
+          T: ${{ steps.pruef-token.outputs.token }}
+        run: echo nach
+  drittens:
+    runs-on: ubuntu-latest
 PROBE
 cat > "$probe/anderer.yml" << 'PROBE'
 on: [pull_request_target]
@@ -821,15 +963,58 @@ PROBE
 pruefe "Gegenprobe: pull_request_target außerhalb von pflichtnummern.yml fällt auf" \
   test "$(mit_pr_target "$probe" | tr '\n' ' ')" = "anderer.yml pflichtnummern.yml "
 pruefe "Gegenprobe: Prüf-App ohne environment fällt auf" \
-  test "$(pruef_app_ohne_umgebung "$probe" | tr '\n' ' ')" = "anderer.yml:j pflichtnummern.yml:pruefen "
+  test "$(pruef_app_ohne_umgebung "$probe" | tr '\n' ' ')" = "anderer.yml:j "
 pruefe "Gegenprobe (a): Release-App fällt auch in pflichtnummern.yml auf, die Prüf-App dort nicht" \
   test "$(app_token_im_pr "$probe" | tr '\n' ' ')" = "anderer.yml "
 pruefe "Gegenprobe: jede Formregel von pflichtnummern.yml schlägt an" \
   test "$(pflicht_befunde "$probe/pflichtnummern.yml" | tr '\n' ' ')" \
-  = "ereignisse gruppe abbruch checkout-ref checkout-ref ausfuehrung schreibrecht fork:pruefen umgebung:pruefen token-schritt:pruefen token-frueh:pruefen token-recht:pruefen "
+  = "ereignisse gruppe abbruch checkout-ref ausfuehrung shell-aufruf ausdruck-in-run schreibrecht sperre basis-kurzname basis-kurzname jobs fork:pruefen fork:setzen fork:drittens token-umgebung umgebung:pruefen schluessel:pruefen basen umgebung:setzen needs:setzen kopf:setzen token-schritt letzter-schritt token-recht ergebnis-ungeprueft "
 pruefe "Gegenprobe: schritte_mit nennt Schritte mit und ohne Namen" \
   test "$(schritte_mit "$probe/pflichtnummern.yml" pruefen 'secrets.PRUEF_APP' | tr '\n' '|')" \
   = "uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3|"
+pruefe "Gegenprobe: run_bloecke liest ein- und mehrzeilige run:" \
+  test "$(run_bloecke "$probe/pflichtnummern.yml" | sed -n '1p;$p' | tr '\n' '|')" \
+  = '          echo "${{ github.event.pull_request.title }}"|echo nach|'
+for b in "$FORK_BEDINGUNG" "$FORK_BEDINGUNG && vars.X != ''" "vars.X != '' && $FORK_BEDINGUNG"; do
+  pruefe "Gegenprobe: Fork-if „$b“ gilt als exakt" fork_if_exakt "$b"
+done
+for b in "$FORK_BEDINGUNG || true" "$FORK_BEDINGUNG == false" "!$FORK_BEDINGUNG" "\${{ $FORK_BEDINGUNG }}" \
+  "always() && $FORK_BEDINGUNG" "vars.X != ''"; do
+  pruefe "Gegenprobe: Fork-if „$b“ fällt auf" test -n "$(fork_if_exakt "$b" || echo fehl)"
+done
+# Kanal-Lauf: Mutanten der echten Datei.
+sed '/if \[ "\$repo" != "\$GITHUB_REPOSITORY" \]; then/d' "$MIGK" > "$probe/kanal-fork.yml"
+pruefe "Gegenprobe: Kanal-Lauf ohne Fork-Ausschluss fällt auf (B5)" test -n "$(kanal_fork_befund "$probe/kanal-fork.yml")"
+sed '/echo "::stop-commands::\$sperre"/d' "$MIGK" > "$probe/kanal-sperre.yml"
+pruefe "Gegenprobe: Kanal-Lauf ohne stop-commands fällt auf (B7)" test -n "$(ohne_sperre "$probe/kanal-sperre.yml")"
+sed 's/^\([^#]*\)"\$basis_sha"/\1"origin\/$BASIS"/' "$MIGK" > "$probe/kanal-basis.yml"
+pruefe "Gegenprobe: Kanal-Lauf mit Kurznamen als Basis fällt auf (B2)" test -n "$(basis_kurzname "$probe/kanal-basis.yml")"
+sed 's/^\(          [^#]*\)echo "::endgroup::"$/\1echo "T=$APP_TOKEN" >> "$GITHUB_ENV"/' "$MIGK" > "$probe/kanal-env.yml"
+pruefe "Gegenprobe: Token über GITHUB_ENV fällt auf" \
+  enthaelt "$(token_in_umgebungsdatei "$probe/kanal-env.yml")" "offene-prs:Umnummerierte PRs pushen"
+# pflichtnummern.yml: Mutanten der echten Datei (die Lockerungen aus dem Review, B8). Je Zeile ein
+# sed-Programm und das Stichwort, das danach in den Befunden stehen muss.
+while IFS='%' read -r programm erwartet; do
+  sed "$programm" "$PFLICHT" > "$probe/pflicht-mutant.yml"
+  pruefe "Gegenprobe pflichtnummern.yml: $erwartet nach „$programm“" \
+    enthaelt " $(pflicht_befunde "$probe/pflicht-mutant.yml" | tr '\n' ' ')" " $erwartet "
+done << 'MUTANTEN'
+/^ *sperre="\$(od/a\          echo "${{ github.event.pull_request.title }}"%ausdruck-in-run
+/^ *sperre="\$(od/a\          git show refs/pr/kopf:x.sh > /tmp/x; bash /tmp/x%ausfuehrung
+/^ *sperre="\$(od/a\          bash /tmp/x%shell-aufruf
+/^ *sperre="\$(od/a\          eval "$(cat /tmp/x)"%ausfuehrung
+/echo "::stop-commands::\$sperre"/d%sperre
+s/bash "\$skript" "\$sha"/bash "$skript" "origin\/$BASIS"/%basis-kurzname
+s/^\(    if: github.event.pull_request.head.repo.full_name == github.repository\)$/\1 || true/%fork:pruefen
+s/^\(    if: github.event.pull_request.head.repo.full_name == github.repository\) &&/\1 || true \&\&/%fork:setzen
+/^    environment: pruefung/d%umgebung:setzen
+/^    timeout-minutes: 5/a\    environment: pruefung%umgebung:pruefen
+/^  setzen:/a\    steps:\n      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7\n        with:\n          ref: ${{ github.event.pull_request.base.ref }}\n          persist-credentials: false%kopf:setzen
+$a\      - name: Danach\n        run: echo nach%letzter-schritt
+/echo "\$1: \$ergebnis"/a\            echo "T=$GH_TOKEN" >> "$GITHUB_ENV"%token-umgebung
+/pulls?state=open/d%basen
+s/success | failure) ;;/success | failure | *) ;;/%ergebnis-ungeprueft
+MUTANTEN
 rm -rf "$probe"
 
 echo "==> ci-stufen: ruleset.yml"
