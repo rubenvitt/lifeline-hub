@@ -605,7 +605,9 @@ describe('Warteschlange an die Instanz gebunden (LLH-2205)', () => {
     await schreibaktionEinreihen(BENUTZER_A, 7, person('alt'));
     await schreibaktionEinreihen(BENUTZER_A, 7, person('fremd'), K2);
 
-    expect(await rebindQueueKonten([BENUTZER_A], BENUTZER_B, K1)).toBe(2);
+    expect(
+      await rebindQueueKonten([{ benutzer_id: BENUTZER_A, instanz: K1 }], BENUTZER_B, K1),
+    ).toBe(2);
 
     expect(
       (await schreibaktionenLaden(BENUTZER_B, 7, K1)).map((z) =>

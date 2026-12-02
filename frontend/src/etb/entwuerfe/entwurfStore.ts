@@ -234,10 +234,11 @@ export async function entwuerfeLaden(
 }
 
 /** Speichert den Entwurf; er trägt die Speicherkennung des Tabs, sobald sie bekannt ist
- *  (LLH-2205). */
+ *  (LLH-2205). Eine vorhandene Kennung bleibt: ein Tab, der die Kennung noch nicht kennt, zeigt
+ *  auch Entwürfe einer anderen Instanz, und Speichern bände sie sonst an die eigene. */
 export async function entwurfSpeichern(eingabe: EtbEntwurf): Promise<void> {
   const kennung = aktuelleSpeicherKennung();
-  const entwurf = kennung ? { ...eingabe, instanz: kennung } : eingabe;
+  const entwurf = kennung && !eingabe.instanz ? { ...eingabe, instanz: kennung } : eingabe;
   const stand = vormerken(entwurf.id, entwurf);
   const d = await db();
   await d.put('entwuerfe', entwurf);
@@ -310,6 +311,33 @@ export async function entwuerfeAufraeumen(
     cursor = await cursor.continue();
   }
   await tx.done;
+}
+
+/**
+ * Altbestand übernehmen (LLH-2205): bindet die Entwürfe von `benutzerId` **ohne** Kennung an
+ * `instanz` und löscht nichts, anders als {@link entwuerfeAufraeumen}. Nach jeder online
+ * bestätigten Sitzungsprüfung (`AuthProvider`), denn ein Tab mit altem Bundle daneben oder ein
+ * Tab ohne bekannte Kennung speichert weiter ohne sie. Idempotent; liefert die Zahl der
+ * übernommenen Entwürfe.
+ */
+export async function entwuerfeAltbestandUebernehmen(
+  benutzerId: number,
+  instanz: string,
+): Promise<number> {
+  const d = await db();
+  const tx = d.transaction('entwuerfe', 'readwrite');
+  let uebernommen = 0;
+  let cursor = await tx.store.openCursor();
+  while (cursor) {
+    const e = cursor.value;
+    if (e.benutzer_id === benutzerId && !e.instanz) {
+      await cursor.update({ ...e, instanz });
+      uebernommen += 1;
+    }
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+  return uebernommen;
 }
 
 /** Nur für Tests: leert den Store (fake-indexeddb persistiert sonst zwischen Tests). */

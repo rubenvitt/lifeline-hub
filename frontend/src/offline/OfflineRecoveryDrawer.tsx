@@ -288,6 +288,9 @@ export default function OfflineRecoveryDrawer({
   const [etb, setEtb] = useState<AbgelehnterEintrag[]>([]);
   const [schreibaktionen, setSchreibaktionen] = useState<AbgelehnteSchreibaktion[]>([]);
   const [nichtZugeordnet, setNichtZugeordnet] = useState(0);
+  /** Die Speicherkennung, unter der gezählt wurde (LLH-2205): Verwerfen nimmt dieselbe, damit nur
+   *  verschwindet, was die Zahl zeigte — lernt der Tab sie dazwischen, zählte sonst Fremdes mit. */
+  const gezaehltFuer = useRef<string | undefined>(undefined);
   const [laedt, setLaedt] = useState(false);
   const [aktionLaeuft, setAktionLaeuft] = useState<string | null>(null);
   const [geladenerScope, setGeladenerScope] = useState<string | null>(null);
@@ -329,16 +332,18 @@ export default function OfflineRecoveryDrawer({
       return;
     }
     setLaedt(true);
+    const kennung = aktuelleSpeicherKennung();
     try {
       const [etbEintraege, fachaktionen, legacy] = await Promise.all([
-        abgelehntLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()),
-        schreibaktionenAbgelehntLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()),
-        queueNichtZugeordnetZaehlen(aktuelleSpeicherKennung()),
+        abgelehntLaden(benutzerId, einsatzId, kennung),
+        schreibaktionenAbgelehntLaden(benutzerId, einsatzId, kennung),
+        queueNichtZugeordnetZaehlen(kennung),
       ]);
       if (ladeGeneration.current !== generation) return;
       setEtb(etbEintraege);
       setSchreibaktionen(fachaktionen);
       setNichtZugeordnet(legacy);
+      gezaehltFuer.current = kennung;
       setGeladenerScope(scopeKey);
     } catch (e) {
       if (ladeGeneration.current === generation) setLadeFehler(e);
@@ -578,7 +583,7 @@ export default function OfflineRecoveryDrawer({
                       legacyZeile,
                       'legacy:discard-all',
                       async () =>
-                        (await queueNichtZugeordnetAlleVerwerfen(aktuelleSpeicherKennung())) > 0,
+                        (await queueNichtZugeordnetAlleVerwerfen(gezaehltFuer.current)) > 0,
                       'Alte Offline-Daten ohne Zuordnung verworfen',
                     )
                   }

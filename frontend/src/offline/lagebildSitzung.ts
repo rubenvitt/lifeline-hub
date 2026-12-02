@@ -52,7 +52,8 @@ export interface SitzungsOptionen {
 const SITZUNGEN = new WeakMap<QueryClient, Sitzung>();
 
 /** Speichert schon eine Sitzung genau dieser Identität? Eine laufende ohne Kennung schreibt
- *  noch ohne sie und wird ersetzt, sobald die Kennung bekannt ist (LLH-2205). */
+ *  noch ohne sie; sie wird ersetzt, sobald eine Anmeldung oder `lagebildKennungNachtragen` die
+ *  Kennung bringt (LLH-2205). Von allein lernt sie sie nicht. */
 function laeuftFuer(qc: QueryClient, benutzer: LagebildBenutzer): boolean {
   const laufend = SITZUNGEN.get(qc);
   return (
@@ -302,39 +303,75 @@ export function lagebildAnmelden(
       await loeschen(qc);
       return;
     }
-    const jetzt = optionen.jetzt ?? Date.now();
-    const buster = __APP_VERSION__;
-    const laufend = SITZUNGEN.get(qc);
-    const satz = await lagebildLesen();
-    // Fremd ist auch dieselbe ID an einer anderen Instanz (LLH-2205).
-    const fremd =
-      (laufend !== undefined &&
-        !gleicheIdentitaet(
-          { id: laufend.benutzerId, speicher_kennung: laufend.instanz },
-          benutzer,
-        )) ||
-      (satz !== undefined && !gleicheIdentitaet(satz.benutzer, benutzer));
-    if (fremd) await loeschen(qc);
-    const bestand = fremd ? undefined : satz;
-    let vorrat: VorratEintrag[] = [];
-    try {
-      if (bestand && bestand.buster === buster) {
-        vorrat = zulaessigeEintraege(qc, bestand.client.clientState.queries);
-      }
-    } catch {
-      // Unlesbarer Stand: ohne Vorrat weiter, der Datensatz wird unten ersetzt.
-    }
-    await lagebildAnlegen({
-      benutzer,
-      bestaetigtAt: jetzt,
-      buster,
-      client: { ...leererClient(buster), clientState: { mutations: [], queries: vorrat } },
-    });
-    if (!laeuftFuer(qc, benutzer)) {
-      await beenden(qc);
-      abonnieren(qc, benutzer, buster, optionen, vorrat);
-    }
+    await neuAufsetzen(qc, benutzer, optionen);
   });
+}
+
+/**
+ * Der Tab hat die Speicherkennung erst nach dem Beginn der Sitzung erfahren (LLH-2205: die
+ * Nachfrage nach der Anmeldung scheiterte, `AuthProvider` lernt sie bei der nächsten Prüfung).
+ * Bis dahin schreiben Persister und Kopf ohne Kennung, und ein solcher Kopf gälte an jeder
+ * Instanz als eigen. Setzt die Sitzung derselben Person mit Kennung neu auf, wie eine Anmeldung:
+ * der Kopf bekommt die Kennung, der Stand auf der Platte bleibt als Vorrat. Sonst nichts.
+ */
+export function lagebildKennungNachtragen(
+  qc: QueryClient,
+  benutzer: SitzungsBenutzer,
+  optionen: SitzungsOptionen = {},
+): Promise<void> {
+  return reihe(qc, async () => {
+    const laufend = SITZUNGEN.get(qc);
+    if (
+      benutzer.geraet ||
+      !benutzer.speicher_kennung ||
+      laufend === undefined ||
+      laufend.benutzerId !== benutzer.id ||
+      laufend.instanz !== undefined
+    ) {
+      return;
+    }
+    await neuAufsetzen(qc, benutzer, optionen);
+  });
+}
+
+/** Legt den Datensatz für `benutzer` (neu) an und speichert für ihn; nur innerhalb von `reihe`.
+ *  Fremd ist auch dieselbe ID an einer anderen Instanz (LLH-2205): dann geht zuerst alles. */
+async function neuAufsetzen(
+  qc: QueryClient,
+  benutzer: SitzungsBenutzer,
+  optionen: SitzungsOptionen,
+): Promise<void> {
+  const jetzt = optionen.jetzt ?? Date.now();
+  const buster = __APP_VERSION__;
+  const laufend = SITZUNGEN.get(qc);
+  const satz = await lagebildLesen();
+  const fremd =
+    (laufend !== undefined &&
+      !gleicheIdentitaet(
+        { id: laufend.benutzerId, speicher_kennung: laufend.instanz },
+        benutzer,
+      )) ||
+    (satz !== undefined && !gleicheIdentitaet(satz.benutzer, benutzer));
+  if (fremd) await loeschen(qc);
+  const bestand = fremd ? undefined : satz;
+  let vorrat: VorratEintrag[] = [];
+  try {
+    if (bestand && bestand.buster === buster) {
+      vorrat = zulaessigeEintraege(qc, bestand.client.clientState.queries);
+    }
+  } catch {
+    // Unlesbarer Stand: ohne Vorrat weiter, der Datensatz wird unten ersetzt.
+  }
+  await lagebildAnlegen({
+    benutzer,
+    bestaetigtAt: jetzt,
+    buster,
+    client: { ...leererClient(buster), clientState: { mutations: [], queries: vorrat } },
+  });
+  if (!laeuftFuer(qc, benutzer)) {
+    await beenden(qc);
+    abonnieren(qc, benutzer, buster, optionen, vorrat);
+  }
 }
 
 /** Abmelden, Sitzungsablauf, Benutzerwechsel: Speicher UND Platte leeren (design.md D5). Die

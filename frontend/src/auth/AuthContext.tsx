@@ -36,12 +36,14 @@ import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import {
   lagebildAnmelden,
   lagebildBeenden,
+  lagebildKennungNachtragen,
   lagebildLoeschen,
   lagebildStarten,
   lagebildUnterbrechen,
 } from '../offline/lagebildSitzung';
 import type { MeErgebnis } from '../offline/lagebildStart';
 import { queueAltbestandUebernehmen } from '../offline/queue';
+import { entwuerfeAltbestandUebernehmen } from '../etb/entwuerfe/entwurfStore';
 import {
   geraetFuerBenutzerRaeumen,
   geraetPlatteRaeumen,
@@ -173,13 +175,22 @@ async function mitSpeicherKennung(antwort: BenutzerAnzeige): Promise<SitzungsBen
   }
 }
 
-/** Online bestätigt (LLH-2205): was dieser Benutzer vor dem Update ohne Speicherkennung
- *  vorgemerkt hat, gehört ab jetzt dieser Instanz und wird gesendet. Nie im Offline-Start — dort
- *  ist nicht bestätigt, an welcher Instanz die ID gilt. Wirft nie und wird nicht abgewartet. */
-function altbestandUebernehmen(b: SitzungsBenutzer): void {
+/** Online bestätigt (LLH-2205): was dieser Benutzer ohne Speicherkennung vorgemerkt oder als
+ *  Entwurf gespeichert hat, gehört ab jetzt dieser Instanz und wird gesendet. Nicht nur einmal:
+ *  ein Tab mit altem Bundle daneben und ein Tab, der offline aus einem Altkopf startete, schreiben
+ *  weiter ohne Kennung. Deshalb nach JEDER online bestätigten Prüfung (idempotent, ohne Zeilen
+ *  ohne Kennung nur ein Lesen); `routine` meldet der Warteschlange dann nur eine echte Übernahme,
+ *  sonst stieße jede Prüfung einen Abgleich an. Nie im Offline-Start — dort ist nicht bestätigt,
+ *  an welcher Instanz die ID gilt. Wirft nie und wird nicht abgewartet. */
+function altbestandUebernehmen(b: SitzungsBenutzer, routine = false): void {
   if (!b.speicher_kennung) return;
-  void queueAltbestandUebernehmen(b.id, b.speicher_kennung).catch((e: unknown) => {
+  void queueAltbestandUebernehmen(b.id, b.speicher_kennung, {
+    melden: routine ? 'bei_aenderung' : 'immer',
+  }).catch((e: unknown) => {
     console.error('Übernahme der Warteschlange fehlgeschlagen', e);
+  });
+  void entwuerfeAltbestandUebernehmen(b.id, b.speicher_kennung).catch((e: unknown) => {
+    console.error('Übernahme der ETB-Entwürfe fehlgeschlagen', e);
   });
 }
 
@@ -445,10 +456,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setKonflikt(null);
         // Kannte der Tab die Speicherkennung noch nicht (Anmeldung, deren Nachfrage scheiterte;
-        // Start ohne Netz aus einem Altkopf), lernt er sie jetzt.
+        // Start ohne Netz aus einem Altkopf), lernt er sie jetzt — und mit ihm die
+        // Lagebild-Vorhaltung, deren Kopf sonst ohne Kennung bliebe.
         if (!lokal.speicher_kennung && aufServer.speicher_kennung) {
           uebernimm(aufServer);
+          lagebildKennungNachtragen(queryClient, aufServer).catch((e: unknown) =>
+            console.error('Lagebild: Speicherkennung ließ sich nicht nachtragen', e),
+          );
           altbestandUebernehmen(aufServer);
+        } else {
+          altbestandUebernehmen(aufServer, true);
         }
       })().finally(() => {
         laufendePruefung.current = null;
@@ -462,6 +479,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [
       abmeldenLokal,
+      queryClient,
       setzeUnterbrechung,
       uebernimm,
       unterbrechen,

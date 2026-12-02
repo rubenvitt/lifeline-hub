@@ -858,12 +858,16 @@ export async function queueNichtZugeordnetAlleVerwerfen(instanz?: string): Promi
  * `instanz`, in EINER Transaktion über alle vier Stores und die Quittungen. Aufgerufen nach einer
  * online bestätigten Sitzung (`/me` erfolgreich), nie beim Start ohne Netz. Zeilen anderer
  * Benutzer bleiben ohne Kennung, bis ihr Benutzer sich anmeldet. Restrisiko: Meldet sich dieselbe
- * ID zuerst an einer fremden Instanz an, übernimmt diese sie (ADR-0128). Meldet immer eine
- * Queue-Änderung, damit Abgleich und Zähler mit der nun bekannten Kennung neu lesen.
+ * ID zuerst an einer fremden Instanz an, übernimmt diese sie (ADR-0128).
+ *
+ * `melden: 'immer'` (Anmeldung, Start, gelernte Kennung) meldet eine Queue-Änderung auch ohne
+ * Übernahme, damit Abgleich und Zähler mit der nun bekannten Kennung neu lesen; `'bei_aenderung'`
+ * (jede weitere Prüfung, `AuthProvider`) nur, wenn eine Zeile übernommen wurde.
  */
 export async function queueAltbestandUebernehmen(
   benutzerId: number,
   instanz: string,
+  { melden = 'immer' }: { melden?: 'immer' | 'bei_aenderung' } = {},
 ): Promise<number> {
   const d = await db();
   const stores = [...OFFLINE_STORE_NAMEN, 'personErfassungsQuittungen'] as const;
@@ -880,55 +884,89 @@ export async function queueAltbestandUebernehmen(
     }
   }
   await tx.done;
-  meldeQueueAenderung();
+  if (melden === 'immer' || uebernommen > 0) meldeQueueAenderung();
   return uebernommen;
 }
 
+/** Ein gemerktes Gerätekonto, wie die Warteschlange es sieht: Benutzer-ID und, seit LLH-2205,
+ *  die Speicherkennung seiner Instanz (fehlt bei Konten von vor dem Update). */
+export interface QueueKonto {
+  benutzer_id: number;
+  instanz?: string;
+}
+
+/** Je Benutzer-ID die Kennungen, deren Zeilen zu den Konten gehören (`undefined` = ohne
+ *  Kennung). Dieselbe ID kann an mehreren Instanzen ein Konto sein. */
+function kennungenJeKonto(
+  konten: readonly QueueKonto[],
+  kennungen: (konto: QueueKonto) => (string | undefined)[],
+): Map<number, Set<string | undefined>> {
+  const je = new Map<number, Set<string | undefined>>();
+  for (const konto of konten) {
+    const menge = je.get(konto.benutzer_id) ?? new Set<string | undefined>();
+    for (const k of kennungen(konto)) menge.add(k);
+    je.set(konto.benutzer_id, menge);
+  }
+  return je;
+}
+
+/** Zeilen eines Kontos zum Zählen und Verwerfen (LLH-2205): nur die seiner Kennung, beim Konto
+ *  ohne Kennung nur die ohne. Gleiche IDs gehören an einer anderen Instanz einer anderen Person. */
+const eigeneZeilen = (konto: QueueKonto) => [konto.instanz];
+
 /**
  * Zeilen früherer Gerätekonten dieses Browsers (LLH-1331, Change
- * `e8n4y8en-vorgemerktes-nach-kopplungsende`, D3/D4). Gezählt über den Index `by-benutzer`,
- * ohne Payload, über alle vier Stores (ausstehend und abgelehnt).
+ * `e8n4y8en-vorgemerktes-nach-kopplungsende`, D3/D4), ohne Payload herauszugeben, über alle vier
+ * Stores (ausstehend und abgelehnt). Je Konto nur Zeilen seiner Kennung (LLH-2205); weil
+ * `instanz` keinen Index hat, liest die Zählung die Zeilen über den Index `by-benutzer`.
  */
-export async function countQueueKonten(benutzerIds: readonly number[]): Promise<number> {
-  if (benutzerIds.length === 0) return 0;
+export async function countQueueKonten(konten: readonly QueueKonto[]): Promise<number> {
+  if (konten.length === 0) return 0;
+  const je = kennungenJeKonto(konten, eigeneZeilen);
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readonly');
-  const je = await Promise.all(
+  const zeilen = await Promise.all(
     OFFLINE_STORE_NAMEN.flatMap((name) =>
-      benutzerIds.map((id) => tx.objectStore(name).index('by-benutzer').count(id)),
+      [...je.keys()].map((id) => tx.objectStore(name).index('by-benutzer').getAll(id)),
     ),
   );
   await tx.done;
-  return je.reduce((summe, n) => summe + n, 0);
+  return zeilen.flat().filter((z) => je.get(z.benutzer_id)?.has(z.instanz) === true).length;
 }
 
 /**
- * Bindet alle Zeilen der Konten `von` in EINER Transaktion an `nach` (LLH-1331, D1/D3): das neue
+ * Bindet die Zeilen der Konten `von` in EINER Transaktion an `nach` (LLH-1331, D1/D3): das neue
  * Gerätekonto derselben Stelle übernimmt, was das alte vorgemerkt hat. Danach sendet der Abgleich
  * wie gewohnt; der Server prüft mit den Rechten des neuen Kontos. Schlüssel, `client_id` und
  * Erfassungszeit bleiben. Liefert die Zahl der umgebundenen Zeilen.
  *
- * Nur Zeilen der Instanz `instanz` und Altbestand ohne Kennung (LLH-2205): Gerätekonten melden
- * sich nie wieder an, ohne diese Regel blieben Altzeilen beendeter Kopplungen für immer liegen.
- * Zeilen einer anderen Instanz bleiben „nicht zugeordnet“.
+ * Instanz (LLH-2205): Ein Konto mit Kennung gibt seine Zeilen dieser Kennung und Altbestand ohne
+ * Kennung ab (Gerätekonten melden sich nie wieder an, ohne diese Regel blieben Altzeilen beendeter
+ * Kopplungen für immer liegen); ein Konto ohne Kennung nur Zeilen ohne Kennung, sonst bekäme das
+ * Gerät die Zeilen einer Person dieser Instanz mit derselben ID. Ein Konto einer anderen Instanz
+ * als `instanz` (oder mit Kennung, solange `instanz` unbekannt ist) gibt nichts ab; seine Zeilen
+ * bleiben „nicht zugeordnet“.
  */
 export async function rebindQueueKonten(
-  von: readonly number[],
+  von: readonly QueueKonto[],
   nach: number,
   instanz?: string,
 ): Promise<number> {
-  const quellen = von.filter((id) => id !== nach);
+  const quellen = von.filter(
+    (k) => k.benutzer_id !== nach && (!k.instanz || k.instanz === instanz),
+  );
   if (quellen.length === 0) return 0;
+  const je = kennungenJeKonto(quellen, (k) => (k.instanz ? [k.instanz, undefined] : [undefined]));
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readwrite');
   let umgebunden = 0;
   for (const name of OFFLINE_STORE_NAMEN) {
     const index = tx.objectStore(name).index('by-benutzer');
-    for (const id of quellen) {
+    for (const [id, kennungen] of je) {
       let cursor = await index.openCursor(id);
       while (cursor) {
         const zeile = cursor.value;
-        if (zeile.instanz === undefined || zeile.instanz === instanz) {
+        if (kennungen.has(zeile.instanz)) {
           await cursor.update({ ...zeile, benutzer_id: nach, ...mitInstanz(instanz) });
           umgebunden += 1;
         }
@@ -941,19 +979,24 @@ export async function rebindQueueKonten(
   return umgebunden;
 }
 
-/** Verwirft alle Zeilen der Konten in einer Transaktion (LLH-1331, D3: nur nach Rückfrage). */
-export async function deleteQueueKonten(benutzerIds: readonly number[]): Promise<number> {
-  if (benutzerIds.length === 0) return 0;
+/** Verwirft die Zeilen der Konten in einer Transaktion (LLH-1331, D3: nur nach Rückfrage). Je
+ *  Konto nur Zeilen seiner Kennung, beim Konto ohne Kennung nur die ohne (LLH-2205), wie
+ *  {@link countQueueKonten}. */
+export async function deleteQueueKonten(konten: readonly QueueKonto[]): Promise<number> {
+  if (konten.length === 0) return 0;
+  const je = kennungenJeKonto(konten, eigeneZeilen);
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readwrite');
   let geloescht = 0;
   for (const name of OFFLINE_STORE_NAMEN) {
     const index = tx.objectStore(name).index('by-benutzer');
-    for (const id of benutzerIds) {
+    for (const [id, kennungen] of je) {
       let cursor = await index.openCursor(id);
       while (cursor) {
-        await cursor.delete();
-        geloescht += 1;
+        if (kennungen.has(cursor.value.instanz)) {
+          await cursor.delete();
+          geloescht += 1;
+        }
         cursor = await cursor.continue();
       }
     }

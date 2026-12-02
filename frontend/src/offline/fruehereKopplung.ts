@@ -26,7 +26,7 @@ const SCHLUESSEL = 'lifeline-hub.geraet-konten';
 export interface GeraetKonto {
   benutzer_id: number;
   /** Speicherkennung der Instanz des Kontos (LLH-2205, ADR-0128). Fehlt bei Einträgen von vor
-   *  LLH-2205; sie gelten als Altbestand und sind übernehmbar. */
+   *  LLH-2205; sie gelten als Altbestand und geben beim Übernehmen nur Zeilen ohne Kennung ab. */
   instanz?: string;
   einsatz_id: number;
   ansicht: string;
@@ -77,11 +77,10 @@ function toKonto(benutzerId: number, geraet: GeraetAnzeige, instanz?: string): G
   };
 }
 
-/** Frühere Gerätekonten: alle gemerkten außer dem aktuellen (ohne Sitzung alle). */
-function fruehereIds(aktuell: number | null): number[] {
-  return loadGeraetKonten()
-    .map((k) => k.benutzer_id)
-    .filter((id) => id !== aktuell);
+/** Frühere Gerätekonten: alle gemerkten außer denen mit der ID des aktuellen (ohne Sitzung
+ *  alle). Je Konto zählen nur Zeilen seiner Kennung (LLH-2205, `countQueueKonten`). */
+function fruehereKonten(aktuell: number | null): GeraetKonto[] {
+  return loadGeraetKonten().filter((k) => k.benutzer_id !== aktuell);
 }
 
 /** Gehört das Konto zur Identität `(id, instanz)`? Altbestand ohne Kennung zählt über die ID. */
@@ -101,24 +100,21 @@ export async function adoptFruehereKopplung(
   aktuell: number,
   instanz: string | undefined = aktuelleSpeicherKennung(),
 ): Promise<number> {
-  const passende = passendeIds(aktuell, instanz);
+  const passende = passendeKonten(aktuell, instanz);
   return passende.length > 0 ? rebindQueueKonten(passende, aktuell, instanz) : 0;
 }
 
 /** Frühere Konten mit gleichem Einsatz, gleicher Ansicht und gleicher Stelle wie das aktuelle,
- *  an derselben Instanz oder ohne Kennung (Altbestand, LLH-2205). */
-function passendeIds(aktuell: number, instanz: string | undefined): number[] {
+ *  an derselben Instanz oder ohne Kennung (Altbestand, LLH-2205). Kennt der Tab die Kennung nicht,
+ *  nur Konten ohne Kennung. Welche ihrer Zeilen übergehen, entscheidet `rebindQueueKonten`. */
+function passendeKonten(aktuell: number, instanz: string | undefined): GeraetKonto[] {
   const konten = loadGeraetKonten();
   const eigenes = konten.find((k) => istKonto(k, aktuell, instanz));
   if (!eigenes) return [];
-  return konten
-    .filter(
-      (k) =>
-        k.benutzer_id !== aktuell &&
-        matches(k, eigenes) &&
-        (!k.instanz || !instanz || k.instanz === instanz),
-    )
-    .map((k) => k.benutzer_id);
+  return konten.filter(
+    (k) =>
+      k.benutzer_id !== aktuell && matches(k, eigenes) && (!k.instanz || k.instanz === instanz),
+  );
 }
 
 /**
@@ -141,19 +137,24 @@ export async function confirmGeraetKonto(
   }
 }
 
-/** Anzahl der Einträge früherer Gerätekonten (ausstehend und abgelehnt), ohne Payload. */
+/** Anzahl der Einträge früherer Gerätekonten (ausstehend und abgelehnt), ohne Payload; je
+ *  Konto nur Zeilen seiner Kennung (LLH-2205). */
 export function countFruehereKopplung(aktuell: number | null): Promise<number> {
-  return countQueueKonten(fruehereIds(aktuell));
+  return countQueueKonten(fruehereKonten(aktuell));
 }
 
 /** Verwirft die Einträge nicht passender früherer Gerätekonten (nur nach Rückfrage, D3).
  *  Passende übernimmt es und löscht sie nie, auch keinen Nachzügler zwischen beiden Schritten.
- *  Die Konten bleiben gemerkt, siehe {@link confirmGeraetKonto}. */
+ *  Je Konto nur Zeilen seiner Kennung, beim Konto ohne Kennung nur die ohne (LLH-2205): Zeilen
+ *  einer Person dieser Instanz mit derselben ID bleiben. Die Konten bleiben gemerkt, siehe
+ *  {@link confirmGeraetKonto}. */
 export async function discardFruehereKopplung(aktuell: number): Promise<number> {
   const instanz = aktuelleSpeicherKennung();
   await adoptFruehereKopplung(aktuell, instanz);
-  const passende = passendeIds(aktuell, instanz);
-  return deleteQueueKonten(fruehereIds(aktuell).filter((id) => !passende.includes(id)));
+  const passende = passendeKonten(aktuell, instanz);
+  const passt = (k: GeraetKonto) =>
+    passende.some((p) => p.benutzer_id === k.benutzer_id && p.instanz === k.instanz);
+  return deleteQueueKonten(fruehereKonten(aktuell).filter((k) => !passt(k)));
 }
 
 /**
