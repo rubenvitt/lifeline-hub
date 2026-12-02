@@ -302,6 +302,17 @@ async fn providers_admin_lesen_fuehrungskraft_ja_ohne_rolle_nein_schalten_nur_ad
         .unwrap()
         .iter()
         .any(|p| p["id"] == "passwort"));
+    // LLH-2225: Die Anmeldewege gelten für die ganze Instanz. Die Führungskraft sieht nur, welche
+    // es gibt und ob sie an sind, nie ihre Konfiguration (OIDC-Aussteller, Client, Geheimnis).
+    // Ein neues Feld muss hier bewusst dazukommen.
+    for p in json.as_array().unwrap() {
+        for feld in p.as_object().unwrap().keys() {
+            assert!(
+                ["id", "typ", "anzeigename", "aktiviert"].contains(&feld.as_str()),
+                "neues Feld `{feld}` in der Anmeldewege-Liste der Führungskraft: bewusst freigeben"
+            );
+        }
+    }
 
     let (status, _) = anfrage(&app, "GET", "/api/auth/providers/admin", &otto, None).await;
     assert_eq!(

@@ -6526,6 +6526,12 @@ export interface components {
          *     die Kopplung. Eine Person bekommt `geraet: null`.
          */
         MeAntwort: components["schemas"]["BenutzerAnzeige"] & {
+            /**
+             * @description Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den
+             *     ganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,
+             *     wenn nicht.
+             */
+            betreiber?: boolean;
             geraet?: components["schemas"]["GeraetAnzeige"] | null;
             /**
              * @description Öffentliche Kennung der Sitzung dieser Anfrage (LFH-1092, nie der Token-Hash). Ein Tab, der

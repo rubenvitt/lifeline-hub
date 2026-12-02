@@ -16,7 +16,9 @@ bleibt.
   `db::tests::migrationsnummern_sind_eindeutig`.
 - **Autofix nur auf dem PR-Branch** (LFH-1014): ein reiner Nummernkonflikt wird per Bot-Commit
   umgelegt (`scripts/migrationen-autofix.sh`), nie auf `alpha`. Danach vor dem nächsten Push
-  den Branch holen. Herleitung:
+  den Branch holen. Seit LLH-2210 nur aus dem Kanal-Lauf (`migrationen-kanal.yml`), also erst
+  beim nächsten Push auf den Ziel-Branch; der PR-Lauf meldet nur rot. Schneller geht es lokal mit
+  `--umnummerieren` (oben). Herleitung:
   `openspec/changes/archive/2026-10-03-lfh-1014-migrationsnummern-autofix/design.md`.
 - **Doppelte Nummer auf `alpha` reparieren** (Fenster LLH-2030, am 25.11.2026 zweimal 0381):
   die zuletzt gemergte Datei kommt auf die nächste freie Nummer, Verweise mit. Das ist die

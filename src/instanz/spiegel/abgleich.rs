@@ -402,14 +402,22 @@ fn build_hinweis(
 /// (LLH-1859). Andere Hinweise gelten nur für die letzte Übernahme, höchstens 20. Haftende
 /// Hinweise dieser Übernahme stehen auch dann, wenn ihre Zeile in derselben erledigt ist: Sie
 /// kam mit Daten, die wieder nicht übernommen wurden.
+///
+/// Art und Schlüssel einer Zeile nennt die Gegenstelle: Steuerzeichen darin werden ersetzt
+/// ([`einzeilig`]), sonst könnte ein Zeilenumbruch im Schlüssel einen haftenden Hinweis vortäuschen
+/// (LLH-2346). Haftend ist nur ein Hinweis mit dem Schluss der haftenden Hinweise, nicht etwa
+/// „Zeile … nicht übernommen“ zu einem Schlüssel, der „ist zu groß“ enthält.
 fn hinweise_fortschreiben(
     alt: Option<&str>,
     neu: &[String],
     erledigt: &[String],
 ) -> Option<String> {
+    let neu: Vec<String> = neu.iter().map(|h| einzeilig(h)).collect();
+    let erledigt: Vec<String> = erledigt.iter().map(|g| einzeilig(g)).collect();
     let is_erledigt = |zeile: &str| erledigt.iter().any(|g| zeile.starts_with(g.as_str()));
     let is_haftend = |zeile: &str| {
         (zeile.starts_with("Zeile ")
+            && zeile.ends_with(uebernehmen::HAFTEND_SCHLUSS)
             && (zeile.contains(" ist zu groß")
                 || zeile.contains(" hat einen ungültigen Zeitpunkt")))
             || zeile.starts_with(uebernehmen::NUMMER_HINWEIS)
@@ -458,6 +466,14 @@ pub async fn melde_live(pool: &SqlitePool, u: &Uebernommen) {
     for id in &u.neu {
         crate::live::org::einsatzliste_melden(pool, live, *id, &[]).await;
     }
+}
+
+/// Ersetzt Steuerzeichen (auch Zeilenumbrüche) durch „�“: Der Hinweis am Spiegel hält je Zeile
+/// einen Hinweis (LLH-2346).
+fn einzeilig(s: &str) -> String {
+    s.chars()
+        .map(|c| if c.is_control() { '\u{FFFD}' } else { c })
+        .collect()
 }
 
 // ── Erreichte Seite ──────────────────────────────────────────────────────────────────────────
@@ -1122,6 +1138,27 @@ mod reihum_tests {
             &[],
         );
         assert_eq!(h.as_deref(), Some("Lieferung nicht übernommen: y"));
+    }
+
+    /// LLH-2346: Ein Zeilenumbruch im Schlüssel der Gegenstelle täuscht keinen haftenden Hinweis
+    /// vor, und ein Schlüssel mit „ist zu groß“ macht „nicht übernommen“ nicht haftend.
+    #[test]
+    fn schluessel_der_gegenstelle_taeuscht_keinen_haftenden_hinweis_vor() {
+        let falsch = uebernehmen::zu_gross_hinweis("etb_eintrag", "99");
+        let schluessel = format!("1\n{falsch}\n");
+        let a = uebernehmen::zu_gross_hinweis("etb_eintrag", &schluessel);
+        let b = format!("Zeile meldung 2\n{falsch}\n nicht übernommen: Bezug fehlt.");
+        let c = format!("Zeile meldung {falsch} nicht übernommen: Bezug fehlt.");
+        let h = hinweise_fortschreiben(None, &[a, b, c], &[]).unwrap();
+        assert_eq!(h.lines().count(), 3, "{h}");
+        assert!(h.lines().all(|z| z != falsch), "{h}");
+        // Die nächste Übernahme ohne Hinweise behält nur den echten haftenden Hinweis, und die
+        // Zeile mit dem Umbruch im Schlüssel räumt ihn, sobald sie kommt.
+        let h = hinweise_fortschreiben(Some(&h), &[], &[]).unwrap();
+        assert_eq!(h.lines().count(), 1, "{h}");
+        assert!(h.starts_with("Zeile etb_eintrag 1\u{FFFD}"), "{h}");
+        let geliefert = [uebernehmen::zu_gross_anfang("etb_eintrag", &schluessel)];
+        assert_eq!(hinweise_fortschreiben(Some(&h), &[], &geliefert), None);
     }
 
     /// Der Hinweis zur Einsatznummer haftet, bis der Kopf das nächste Mal übernommen ist

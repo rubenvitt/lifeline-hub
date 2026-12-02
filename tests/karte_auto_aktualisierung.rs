@@ -449,6 +449,95 @@ async fn status_nennt_laufenden_download_und_fehler() {
     assert_eq!(karte(andere)["fehler"], "SHA256 stimmt nicht");
 }
 
+/// LLH-2225: Der Fehlertext je Karte trägt Einzelheiten von außen (Download-Meldung samt URL,
+/// Text des Kartenbau-Dienstes). Die Führungskraft liest den Status nur und kann nicht handeln:
+/// Sie sieht, dass eine Karte fehlschlug, aber nicht den technischen Text. Der Admin sieht ihn.
+#[tokio::test]
+async fn status_fehlertext_nur_fuer_admin() {
+    let a = aufbau().await;
+    let id = heruntergeladene_karte(&a.pool, "Bremen", "bremen").await;
+    let technisch = "error sending request for url (https://mirror.example/b.mbtiles?key=geheim)";
+    a.state
+        .auto_aktualisierung
+        .zustand()
+        .fehler
+        .insert(id, technisch.into());
+    let fk = nutzer(&a, "fuehrungskraft1", "fuehrungskraft").await;
+
+    let fehler_fuer = |v: &serde_json::Value| {
+        v["karten"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|k| k["karte_id"] == id)
+            .map(|k| k["fehler"].clone())
+            .unwrap()
+    };
+    let admin = json(anfrage(&a.app, "GET", STATUS_URI, Some(&a.admin), None).await).await;
+    assert_eq!(fehler_fuer(&admin), technisch);
+
+    let res = anfrage(&a.app, "GET", STATUS_URI, Some(&fk), None).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let roh = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8(roh.to_vec()).unwrap();
+    assert!(!text.contains("mirror.example"), "keine URL: {text}");
+    assert!(!text.contains("geheim"), "kein Schlüssel: {text}");
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(fehler_fuer(&v), "Aktualisierung fehlgeschlagen");
+}
+
+/// ADR-0135: Den technischen Fehlertext liest nur der Betreiber. Ein Admin, den `--betreiber`
+/// nicht nennt, sieht ihn wie die Führungskraft.
+#[tokio::test]
+async fn status_fehlertext_nicht_fuer_admin_ohne_betreiberrolle() {
+    let a = aufbau_mit(|s| {
+        s.betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&["technik"]).unwrap();
+    })
+    .await;
+    let id = heruntergeladene_karte(&a.pool, "Bremen", "bremen").await;
+    a.state.auto_aktualisierung.zustand().fehler.insert(
+        id,
+        "error sending request for url (https://mirror.example/b.mbtiles?key=geheim)".into(),
+    );
+
+    let res = anfrage(&a.app, "GET", STATUS_URI, Some(&a.admin), None).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let roh = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8(roh.to_vec()).unwrap();
+    assert!(!text.contains("geheim"), "kein Schlüssel: {text}");
+    assert!(text.contains("Aktualisierung fehlgeschlagen"), "{text}");
+}
+
+/// LLH-2225: Die Führungskraft bekommt genau die Felder, die die Statuszeile braucht. Ein neues
+/// Feld (etwa die Adresse des Kartenbau-Dienstes) muss hier bewusst dazukommen.
+#[tokio::test]
+async fn status_fuer_fuehrungskraft_ohne_dienstadresse() {
+    let d = Dienst::default();
+    let a = aufbau_mit_dienst(dienst_starten(&d, true).await).await;
+    let fk = nutzer(&a, "fuehrungskraft1", "fuehrungskraft").await;
+
+    let res = anfrage(&a.app, "GET", STATUS_URI, Some(&fk), None).await;
+    let roh = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8(roh.to_vec()).unwrap();
+    assert!(!text.contains("127.0.0.1"), "keine Dienstadresse: {text}");
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    const ERLAUBT: [&str; 7] = [
+        "automatisch",
+        "intervall_stunden",
+        "letzte_pruefung_at",
+        "naechste_pruefung_at",
+        "bau_dienst",
+        "naechster_bau_at",
+        "karten",
+    ];
+    for feld in v.as_object().unwrap().keys() {
+        assert!(
+            ERLAUBT.contains(&feld.as_str()),
+            "neues Feld `{feld}` im Status der Führungskraft: bewusst freigeben"
+        );
+    }
+}
+
 // ===== Task 5.3: PUT …/aktualisierung/einstellung =====
 
 #[tokio::test]

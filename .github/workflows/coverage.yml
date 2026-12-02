@@ -25,6 +25,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
   CARGO_TERM_COLOR: always
   # Die Debuginfo-Stufe (Zeilentabellen, keine für Abhängigkeiten) steht in Cargo.toml,
   # [profile.dev] (LFH-845), und gilt lokal wie hier.
@@ -84,10 +87,10 @@ jobs:
           df -h / /mnt 2> /dev/null || df -h /
           free -h
 
-      - name: Rust-Toolchain (stable + llvm-tools)
+      - name: Rust-Toolchain (rust-toolchain.toml + llvm-tools)
         run: |
-          rustup toolchain install stable --profile minimal --component llvm-tools-preview --no-self-update
-          rustup default stable
+          rustup toolchain install --no-self-update
+          rustup component add llvm-tools-preview
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -107,7 +110,7 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
 
       - name: Frontend-Abhängigkeiten

@@ -29,8 +29,10 @@ herleitung:
 - MUST: Ein Bump von `sqlx` prüft, dass `ConnectionState::drop` weiter erst die Anweisungen, dann
   den Progress-Handler abräumt (Modulkommentar `src/db/lesefrist.rs`); der Trace-Kontext lebt im
   Handler.
-- MUST NOT: Kein zweiter Progress-Handler oder `sqlite3_trace_v2` auf Verbindungen des
-  Hauptpools; einer ersetzte den anderen still, und der Trace-Kontext verlöre seinen Halter.
+- MUST NOT: Kein zweiter Progress-Handler oder Trace-Rückruf auf Verbindungen des Hauptpools,
+  und keiner wird dort entfernt: weder über `set_progress_handler`/`remove_progress_handler` noch
+  roh über `sqlite3_progress_handler`, `sqlite3_trace_v2` oder die Altformen `sqlite3_trace` und
+  `sqlite3_profile`. Einer ersetzte den anderen still, und der Trace-Kontext verlöre seinen Halter.
   Eigene Pools (Archivdatei in `src/einsatz/archiv/bauen.rs`) dürfen eigene setzen.
 
 ## Prüfung
@@ -41,7 +43,8 @@ verlange 'lesefrist::setup\(conn, LESE_FRIST\)' src/db.rs
 verlange 'SQLITE_TXN_WRITE' src/db/lesefrist.rs
 verlange 'is_fristabbruch\(e\)' src/error.rs
 # Der Archivbau setzt einen eigenen Handler auf dem Pool der fremden Archivdatei, nicht dem Hauptpool.
-verbiete 'set_progress_handler|sqlite3_trace_v2' 'src/**/*.rs' ':!src/db/lesefrist.rs' ':!src/einsatz/archiv/bauen.rs'
+# `sqlite3_trace` trifft auch `sqlite3_trace_v2`.
+verbiete '(set|remove)_progress_handler|sqlite3_progress_handler|sqlite3_trace|sqlite3_profile' 'src/**/*.rs' ':!src/db/lesefrist.rs' ':!src/einsatz/archiv/bauen.rs'
 ```
 
 ## Kontext

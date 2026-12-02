@@ -1,37 +1,48 @@
 /**
- * Release-Notizen durch Claude — mit den konventionellen Notizen als Rückfallebene. Das Plugin
- * `semantic-release-claude-changelog` hängt hinter dieser Hülle, weil es allein drei stille
- * Fehlerbilder trägt:
+ * Release-Notizen durch Claude — mit den konventionellen Notizen als Rückfallebene.
+ *
+ * EIN AUFRUF DER MESSAGES-API, KEIN AGENT (LLH-2212): `@anthropic-ai/sdk` schickt Vorlage und
+ * Commits als eine Nutzernachricht an ein festes Modell, ohne `tools` und ohne System-Prompt.
+ * Das Modell kann damit nichts lesen und nichts ausführen; es sieht genau den Prompt. Bis
+ * LLH-2212 lief hier das Plugin `semantic-release-claude-changelog`, also das Agent SDK mit den
+ * Werkzeugen und Einstellungen von Claude Code im Checkout — dort liegt der App-Token
+ * (`persist-credentials: true`), und `maxTurns: 1` begrenzte nur die Züge, nicht die Werkzeuge.
+ *
+ * Die Hülle fängt drei stille Fehlerbilder ab:
  *
  *  1. ZWEI VERSCHIEDENE TEXTE FÜR EINE VERSION: semantic-release erzeugt die Notizen nach dem
- *     Versions-Commit ein zweites Mal (`prepare.getNextInput`), und das Modell formuliert neu —
+ *     Versions-Commit ein zweites Mal (`prepare.getNextInput`), und das Modell formulierte neu —
  *     CHANGELOG und GitHub-Release wichen voneinander ab. Die Hülle merkt sich das Ergebnis je
  *     Version und liefert beim zweiten Aufruf denselben Text, ohne zweiten Modellaufruf.
- *  2. EIN FEHLER WIRD ZUM RELEASE-TEXT: scheitert der Aufruf, liefert das Plugin einen
- *     Fehltext als Notizen. Jeder unbrauchbare Text (und fehlende Zugangsdaten) fällt hier
- *     auf die konventionellen Notizen zurück, mit Warnung. Ein Release scheitert nie an Prosa.
+ *  2. EIN FEHLER WIRD ZUM RELEASE-TEXT: jeder geworfene Fehler, jede abgeschnittene
+ *     (`max_tokens`) oder abgelehnte (`refusal`) Antwort, jeder ungegliederte Text und fehlende
+ *     Zugangsdaten fallen auf die konventionellen Notizen zurück, mit Warnung. Ein Release
+ *     scheitert nie an Prosa.
  *  3. KEINE VERSIONSÜBERSCHRIFT: die Hülle setzt die Kopfzeile der konventionellen Notizen
  *     davor (byte-gleich zum bisherigen Format) und rückt die Überschriften eine Ebene tiefer.
  *
- * CLAUDE BEKOMMT GENAU EINEN ZUG (`maxTurns: 1`): das Plugin startet einen Agenten mit
- * Lesewerkzeugen im Arbeitsverzeichnis, und dort liegt der App-Token (`persist-credentials:
- * true`). Eine präparierte Commit-Nachricht könnte ihn sonst in die öffentlichen Notizen
- * holen. Mit einem Zug verbraucht ein Werkzeugaufruf den Zug, und es gelten die
- * konventionellen Notizen; die Commits stehen ohnehin vollständig im Prompt.
+ * DER UMFANG WIRD BEGRENZT, NICHT ABGESCHNITTEN: alle Commit-Texte gehen hinein, wenn sie ins
+ * Budget passen, sonst nur die Kopfzeilen, sonst gelten die konventionellen Notizen.
  *
- * DER UMFANG WIRD BEGRENZT, NICHT ABGESCHNITTEN: das Plugin kürzt per Vorgabe still auf 100
- * Commits. Hier gehen alle Commit-Texte hinein, wenn sie ins Budget passen, sonst nur die
- * Kopfzeilen, sonst gelten die konventionellen Notizen.
- *
- * Getestet wird `erzeugeNotizen` mit Attrappen (`ki-notizen.test.mjs`) — die echten
- * Generatoren werden deshalb erst beim Aufruf nachgeladen, nicht beim Import.
+ * Getestet wird `erzeugeNotizen` mit Attrappen (`ki-notizen.test.mjs`) — SDK und konventioneller
+ * Generator werden deshalb erst beim Aufruf nachgeladen, nicht beim Import.
  */
 
-/* Was das Plugin zurückgibt, wenn es selbst gescheitert ist (`lib/generate-notes.js`). */
-export const KI_FEHLTEXTE = [
-  'General fixes and updates',
-  '## Release Notes\n\nNo release notes generated due to an error.',
-];
+/* Fest, nicht konfigurierbar: ein Modellwechsel ist eine Änderung mit Review. */
+export const KI_MODELL = 'claude-sonnet-5-5';
+
+/*
+ * Obergrenze der Antwort samt Denken (das Modell denkt adaptiv). Übliche Notizen brauchen einen
+ * Bruchteil; reicht es nicht, endet die Antwort mit `max_tokens` und es gelten die
+ * konventionellen Notizen. 16 000 bleiben unter der Grenze, ab der das SDK Streaming verlangt.
+ */
+export const KI_MAX_TOKENS = 16000;
+
+/*
+ * Frist je Versuch. Das SDK wiederholt zweimal (429, 5xx, Netz); ein Hänger kostet so höchstens
+ * eine Viertelstunde des Release-Jobs statt drei mal zehn Minuten (Vorgabe des SDK).
+ */
+const KI_FRIST_MS = 5 * 60 * 1000;
 
 /*
  * 150 000 Zeichen Commit-Text sind rund 45 000 Token — genug Luft für Anweisung und Antwort;
@@ -39,29 +50,60 @@ export const KI_FEHLTEXTE = [
  */
 export const ZEICHEN_BUDGET = 150000;
 
-/**
- * Wählt aus, was vom Commit-Text ins Prompt geht: alles, nur die Kopfzeilen oder nichts.
- *
- * Jedes `$` wird verdoppelt. Das Plugin setzt die Commits per `String.prototype.replace` mit
- * einer Zeichenkette ein, und dort sind `$&`, `$'`, `` $` `` und `$$` Ersetzungsmuster —
- * ein Commit-Text mit `$'` holte sonst den Rest der Vorlage in die Commit-Liste. Das
- * Verdoppeln kehrt `replace` exakt wieder um.
- */
+/** Wählt aus, was vom Commit-Text ins Prompt geht: alles, nur die Kopfzeilen oder nichts. */
 export function commitsFuerPrompt(commits, budget = ZEICHEN_BUDGET) {
   const summe = (liste) => liste.reduce((n, c) => n + c.message.length, 0);
-  const maskiert = (liste) =>
-    liste.map((c) => ({ ...c, message: c.message.replaceAll('$', '$$$$') }));
 
-  if (summe(commits) <= budget) return { form: 'voll', commits: maskiert(commits) };
+  if (summe(commits) <= budget) return { form: 'voll', commits };
   const koepfe = commits.map((c) => ({ ...c, message: c.message.split('\n', 1)[0] }));
-  if (summe(koepfe) <= budget) return { form: 'kopfzeilen', commits: maskiert(koepfe) };
+  if (summe(koepfe) <= budget) return { form: 'kopfzeilen', commits: koepfe };
   return { form: null, commits: [] };
+}
+
+/**
+ * Setzt Version und Commits in die Vorlage (`KI_PROMPT` in `release.config.mjs`). Ein Durchgang
+ * mit Ersetzungsfunktion: eingesetzter Text wird nicht noch einmal nach Platzhaltern durchsucht,
+ * und `$'`, `$&` oder `$$` in einer Commit-Nachricht sind Text, keine Ersetzungsmuster. Die
+ * Commits gehen als JSON hinein, mit denselben Feldern wie bisher beim Plugin.
+ */
+export function promptAus(vorlage, { version, commits }) {
+  if (!vorlage?.includes('{{commits}}')) {
+    throw new Error('Die Vorlage der KI-Notizen enthält keinen Platzhalter {{commits}}.');
+  }
+  const daten = commits.map((c) => ({
+    message: c.message,
+    hash: String(c.hash ?? '').slice(0, 7),
+    date: c.committerDate,
+    author: c.committer?.name || 'Unknown',
+  }));
+  const werte = { version, commits: JSON.stringify(daten, null, 2) };
+  return vorlage.replace(/\{\{(version|commits)\}\}/g, (_, name) => werte[name]);
+}
+
+/**
+ * Ein Aufruf der Messages-API: nur `model`, `max_tokens` und die eine Nutzernachricht. Liefert
+ * den Text der Antwort; eine Antwort, die nicht regulär endet, ist ein Fehler.
+ */
+export async function schreibeNotizen(client, prompt) {
+  const antwort = await client.messages.create({
+    model: KI_MODELL,
+    max_tokens: KI_MAX_TOKENS,
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (antwort.stop_reason !== 'end_turn') {
+    throw new Error(`Antwort endet mit stop_reason ${antwort.stop_reason}`);
+  }
+  return antwort.content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n');
 }
 
 /**
  * Hat der Lauf Zugangsdaten für Claude? Ein Schlüssel, ein Bearer-Token oder eine vollständige
  * Workload Identity Federation (im Release-Job: das GitHub-OIDC-Token, `release.yml`). Leere
- * Werte zählen nicht — ein gelöschtes Secret kommt in GitHub Actions als `""` an.
+ * Werte zählen nicht — ein gelöschtes Secret kommt in GitHub Actions als `""` an. Dieselben
+ * Variablen liest `new Anthropic()` (`@anthropic-ai/sdk`, `core/credentials.mjs`).
  */
 export function hasCredentials(env) {
   const isSet = (name) => Boolean(env?.[name]);
@@ -74,10 +116,16 @@ export function hasCredentials(env) {
   );
 }
 
-/** Ein Modelltext ist brauchbar, wenn er kein Fehlertext des Plugins ist und gegliedert ist. */
+/** Ein Modelltext ist brauchbar, wenn er gegliedert ist. */
 export function istBrauchbar(text) {
-  if (!text || KI_FEHLTEXTE.includes(text.trim())) return false;
+  if (!text) return false;
   return /^##\s/m.test(text);
+}
+
+/** Schneidet eine Vorrede vor der ersten `##`-Überschrift ab. */
+function abErsterUeberschrift(text) {
+  const treffer = /^##\s/m.exec(text);
+  return treffer ? text.slice(treffer.index) : text;
 }
 
 /**
@@ -104,11 +152,12 @@ export function kopfzeileAus(konventionell, version) {
 }
 
 /**
- * Baut das `generateNotes` des Plugins aus zwei Generatoren — `ki` (Claude-Plugin) und
- * `konventionell` (`@semantic-release/release-notes-generator`). Getrennt, damit der Test
- * beide durch Attrappen ersetzen kann.
+ * Baut das `generateNotes` des Plugins aus `neuerClient` (liefert einen Messages-API-Client,
+ * im Betrieb `new Anthropic()`) und `konventionell` (`@semantic-release/release-notes-generator`).
+ * Getrennt, damit der Test beide durch Attrappen ersetzen kann. Der Client entsteht erst, wenn
+ * Zugangsdaten da sind und Commits vorliegen.
  */
-export function erzeugeNotizen({ ki, konventionell }) {
+export function erzeugeNotizen({ neuerClient, konventionell }) {
   const erledigt = new Map();
 
   return async function generateNotes(pluginConfig, context) {
@@ -135,7 +184,12 @@ export function erzeugeNotizen({ ki, konventionell }) {
       return merke(konventionelleNotizen);
     }
 
-    const auswahl = commitsFuerPrompt(context.commits ?? []);
+    const commits = context.commits ?? [];
+    if (commits.length === 0) {
+      logger.log('Keine Commits — konventionelle Release-Notizen.');
+      return merke(konventionelleNotizen);
+    }
+    const auswahl = commitsFuerPrompt(commits);
     if (!auswahl.form) {
       logger.warn('Commit-Text sprengt auch als Kopfzeilen das Budget — konventionelle Notizen.');
       return merke(konventionelleNotizen);
@@ -146,15 +200,12 @@ export function erzeugeNotizen({ ki, konventionell }) {
 
     let text;
     try {
-      text = await ki(
-        {
-          promptTemplate,
-          escaping: 'none',
-          maxCommits: auswahl.commits.length,
-          maxTurns: 1,
-        },
-        { ...context, commits: auswahl.commits },
-      );
+      const prompt = promptAus(promptTemplate, {
+        version: nextRelease.version,
+        commits: auswahl.commits,
+      });
+      logger.log(`KI-Notizen: ${auswahl.commits.length} Commits an ${KI_MODELL}, ohne Werkzeuge.`);
+      text = abErsterUeberschrift(await schreibeNotizen(await neuerClient(), prompt));
     } catch (fehler) {
       logger.error(`KI-Notizen gescheitert: ${fehler?.message ?? fehler}`);
     }
@@ -168,9 +219,15 @@ export function erzeugeNotizen({ ki, konventionell }) {
 }
 
 export const generateNotes = erzeugeNotizen({
-  ki: async (config, context) => {
-    const plugin = await import('semantic-release-claude-changelog');
-    return (plugin.generateNotes ?? plugin.default.generateNotes)(config, context);
+  /*
+   * Ohne Argumente: das SDK liest die Anmeldung aus der Umgebung (Schlüssel oder
+   * `ANTHROPIC_FEDERATION_RULE_ID`/`_ORGANIZATION_ID`/`_SERVICE_ACCOUNT_ID`/`_WORKSPACE_ID` und
+   * `ANTHROPIC_IDENTITY_TOKEN_FILE` aus dem Schritt „Claude-Anmeldung“) und tauscht das
+   * OIDC-Token beim ersten Aufruf. Es liest keine Datei aus dem Checkout.
+   */
+  neuerClient: async () => {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    return new Anthropic({ timeout: KI_FRIST_MS });
   },
   konventionell: async (config, context) => {
     const { generateNotes: erzeuge } = await import('@semantic-release/release-notes-generator');

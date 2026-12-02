@@ -9,9 +9,9 @@ import { renderMitProviders, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import type { BauJob, OfflineKarte, OfflineKatalogEintrag } from '../api/offlineKarten';
 import OfflineKartenVerwaltung from './OfflineKartenVerwaltung';
-import { adminFixture } from '../test/fixtures';
+import { adminFixture, betreiberFixture } from '../test/fixtures';
 
-const admin = adminFixture();
+const admin = betreiberFixture();
 const fuehrungskraft = adminFixture({
   id: 2,
   anzeigename: 'Eva',

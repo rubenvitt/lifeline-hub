@@ -29,7 +29,8 @@ set -euo pipefail
 #                    OpenSpec bleibt eingefrorenes Archiv,
 #                    Schreibweisen der Dateinamen, API-Routen englisch,
 #                    Architekturdoku und ihre Entscheidungen,
-#                    native Design-Tokens der Helfer-Apps (Sekunden bis ~1:30)
+#                    native Design-Tokens der Helfer-Apps,
+#                    Cargo.lock nachgezogen (Sekunden bis ~1:30)
 #   --nur rust       cargo test (Workspace, Hülle getrennt),
 #                    Dev-Seed mit Feature dev-seeds          (~19 min)
 #   --nur frontend   Vitest                                  (~16 min, shardbar)
@@ -115,7 +116,7 @@ FE="$ROOT/frontend"
 # Node und pnpm kommen aus `[tools]` in mise.toml (LFH-773) — dort steht auch, warum die
 # Nachbarn der gepinnten Node-Version ausfallen. Hier steht bewusst KEINE Zahl.
 PNPM="mise exec -- pnpm"
-SCHRITTE=21
+SCHRITTE=22
 
 # ZEITZONE FESTNAGELN: ohne sie hängt das Ergebnis der Suite an der Zone des Rechners
 # (`EtbFilterleiste` prüft einen UTC-Wire-String als Ortszeit mit festem Wert). Europe/Berlin
@@ -130,7 +131,7 @@ if [ -n "${geraeumt// /}" ]; then
   echo "==> Dev-Variablen werden für die Testläufe geräumt: $geraeumt"
 fi
 
-# ── Die einundzwanzig Schritte, je als Funktion ───────────────────────────────────────────
+# ── Die zweiundzwanzig Schritte, je als Funktion ──────────────────────────────────────────
 # Funktionen, damit die CI sie auf mehreren Runnern einzeln ansprechen kann. Die Nummer in
 # der Ausgabe ist die Position im GESAMTgate, nicht im laufenden Teilstück.
 
@@ -363,7 +364,7 @@ schritt_7() {
 }
 
 schritt_8() {
-  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle (Selbsttests)"
+  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle (Selbsttests)"
   # Im `schnell`-Bündel: prüft nicht das Release, sondern die Entscheidung, ob ein Lauf
   # releasen darf — die ist in beide Richtungen still.
   "$ROOT/scripts/release-ruhefenster.test.sh"
@@ -396,12 +397,22 @@ schritt_8() {
   # Hinweis und Quelltext der LGPL-Bibliotheken (LFH-1000): fehlt die Quelle am Release, ist die
   # Weitergabe des Binarys nicht mehr lizenzgerecht — und niemand merkt es. Ohne Netz.
   "$ROOT/scripts/release/drittanbieter-quellen.test.sh"
+  # Assets eines veröffentlichten Release (LLH-2214, ADR-0133): ein Nachbau ersetzte sonst eine
+  # Datei, die Betreiber schon geladen und geprüft haben, und ein Re-run am Entwurf bräche.
+  # `gh`-Attrappe, ohne Netz.
+  "$ROOT/scripts/release/assets-ablegen.test.sh"
   # Die Version der iOS-App aus [workspace.package] (LLH-1978): ein Vorab-Suffix in der
   # Marketing-Version oder eine nicht steigende Build-Nummer lehnt erst Apple beim Upload ab.
   "$ROOT/scripts/ios/version.test.sh"
   # Die gepinnte XcodeGen-Version (LLH-1978): ein Zip mit falscher Prüfsumme darf nie ins Projekt
   # der App gelangen. Ohne Netz.
   "$ROOT/scripts/ios/xcodegen-installieren.test.sh"
+  # Das gepinnte nasm des macOS-Bauschritts (LLH-2212): ein Archiv mit falscher Prüfsumme darf nie
+  # gebaut werden, sonst liefe fremder Code im Release-Bau. Ohne Netz.
+  "$ROOT/scripts/nasm-installieren.test.sh"
+  # Das gepinnte mise des Devcontainers (LLH-2355): ein Archiv mit falscher Prüfsumme darf nie
+  # installiert werden; danach installiert dieses mise Node und pnpm. Ohne Netz.
+  "$ROOT/scripts/mise-installieren.test.sh"
   # Upload zu TestFlight (LLH-1978): ein Alpha-Build in TestFlight, ein Build mit fremder Version
   # oder ein API-Schlüssel im Log fiele erst am Release auf. Attrappen statt Xcode, ohne Netz.
   "$ROOT/scripts/ios/testflight.test.sh"
@@ -508,19 +519,23 @@ schritt_11() {
 }
 
 schritt_12() {
-  echo "==> [12/$SCHRITTE] Node und pnpm aus einer Quelle: mise.toml [tools] (LFH-773)"
+  echo "==> [12/$SCHRITTE] Werkzeugversionen aus einer Quelle: mise.toml [tools], rust-toolchain.toml (LFH-773, LLH-2212)"
   # Erst der Selbsttest, dann die Prüfung: der Guard irrt in beide Richtungen still.
   "$ROOT/scripts/check-toolversionen.test.sh"
   "$ROOT/scripts/check-toolversionen.sh"
 }
 
 schritt_13() {
-  echo "==> [13/$SCHRITTE] OpenSpec bleibt eingefrorenes Archiv (LLH-1967)"
+  echo "==> [13/$SCHRITTE] OpenSpec bleibt eingefrorenes Archiv (LLH-1967), Plugins per sha gepinnt (LLH-2212)"
   # Erst der Selbsttest, dann die Prüfung: der Wächter irrt in beide Richtungen still (ließe er
   # eine neue Change durch, wüchse ein zweiter Planungsort neben docs/superpowers/; schlüge er auf
   # das Archiv an, würde er abgeschaltet).
   "$ROOT/scripts/check-openspec-eingefroren.test.sh"
   "$ROOT/scripts/check-openspec-eingefroren.sh"
+  # Jedes aktivierte Plugin in .claude/settings.json kommt von einem festen Commit (ADR-0069):
+  # ungepinnt zöge jede Sitzung den neuesten Plugin-Code samt Hooks.
+  mise exec -- node --test "$ROOT/scripts/check-plugin-pins.test.mjs"
+  mise exec -- node "$ROOT/scripts/check-plugin-pins.mjs" "$ROOT/.claude/settings.json"
 }
 
 schritt_14() {
@@ -603,8 +618,10 @@ schritt_17() {
   # 15, damit Cargo die Features von Server und Hülle nicht vereinigt. Nicht im vollen Lauf:
   # Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   bauziel_pruefen "$ROOT"
-  # Ohne `--locked` wie Schritt 4 und 15: sonst wäre ein PR mit nicht nachgezogener Cargo.lock
-  # hier rot und in der CI grün, mit einer Meldung, die einen fremden Merge verdächtigt.
+  # Ohne `--locked` wie Schritt 4 und 15: eine nicht nachgezogene Cargo.lock meldet Schritt 22
+  # (`cargo metadata --locked`, Bündel `schnell`) früh und mit eigenem Grund; hier bräche sie nur
+  # mit einer Meldung, die einen fremden Merge verdächtigt. Release und Bau übersetzen mit
+  # `--locked` (scripts/build-release.sh, artefakte.yml, desktop.yml, e2e.yml).
   ohne_dev_env cargo check --workspace --exclude lifeline-desktop --all-targets
   ohne_dev_env cargo check -p lifeline-desktop --all-targets
   ohne_dev_env cargo check --workspace --exclude lifeline-desktop --all-targets \
@@ -692,12 +709,22 @@ schritt_21() {
   "$ROOT/scripts/check-design-tokens-nativ.sh"
 }
 
+schritt_22() {
+  echo "==> [22/$SCHRITTE] Cargo.lock nachgezogen: cargo metadata --locked (LLH-2213)"
+  # Release und Bau übersetzen mit `--locked`, die Testschritte ohne (Schritt 17). Eine Cargo.lock,
+  # die nach einer Änderung an einem Cargo.toml nicht nachgezogen wurde, bräche sonst erst nach dem
+  # Merge im Release; hier wird sie an jedem PR in Sekunden rot, ohne zu bauen. Erst der Selbsttest
+  # (Wegwerf-Crates, ohne Netz), dann die Prüfung: der Wächter irrt in beide Richtungen still.
+  "$ROOT/scripts/check-cargo-lock.test.sh"
+  "$ROOT/scripts/check-cargo-lock.sh"
+}
+
 # ── Bündel für die parallele CI ─────────────────────────────────────────────────────
 # `schnell` trägt alles, was in Sekunden bis gut einer Minute fertig ist, und scheitert
 # deshalb früh; die drei teuren Suiten bekommen je einen eigenen Runner. Schritt 15 fährt
 # im Bündel `rust` mit: er nutzt die Abhängigkeiten, die Schritt 4 gerade gebaut hat. Schritt 19
 # auch: so fährt ihn `--geaendert` bei jeder Rust-Änderung und alpha in der Rust-Suite.
-BUENDEL_schnell="1 2 3 6 8 9 10 11 12 13 14 16 21"
+BUENDEL_schnell="1 2 3 6 8 9 10 11 12 13 14 16 21 22"
 BUENDEL_rust="4 15 19"
 BUENDEL_frontend="5"
 BUENDEL_e2e="7"
@@ -708,9 +735,9 @@ BUENDEL_ios="18"
 BUENDEL_android="20"
 # `binaer` ist ein Ausschnitt aus `rust` für den Pflicht-Check im PR und zählt unten nicht mit.
 BUENDEL_binaer="19"
-BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21"
+BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22"
 
-# SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die zwanzig Schritte von `alle`, jeden
+# SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die einundzwanzig Schritte von `alle`, jeden
 # einmal (`baut` und `binaer` zählen nicht mit) —
 # sonst fiele beim Umsortieren still ein Schritt aus der CI.
 _summe="$(printf '%s\n' $BUENDEL_schnell $BUENDEL_rust $BUENDEL_frontend $BUENDEL_e2e $BUENDEL_ios $BUENDEL_android | sort -n | tr '\n' ' ')"
