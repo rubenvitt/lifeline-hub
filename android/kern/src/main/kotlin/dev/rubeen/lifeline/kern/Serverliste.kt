@@ -27,6 +27,12 @@ data class ServerEintrag(
     val bestaetigterVertrag: Int? = null,
     /** Das Profil zeigte diesen Server schon einmal (Entscheidung über Vorab-Wärmen und Wiederherstellen). */
     val geladenImProfil: Boolean = false,
+    /**
+     * Entscheidungen je Recht für die Seiten dieses Servers (LLH-2207); ein fehlendes Recht ist
+     * offen. Sie verschwinden mit dem Eintrag. Eine ältere App liest die Datei mit diesem Feld nicht
+     * mehr und legt sie beiseite (`android/AGENTS.md`).
+     */
+    val freigaben: Map<Recht, FreigabeZustand> = emptyMap(),
 )
 
 enum class ListError {
@@ -82,6 +88,23 @@ data class Serverliste(
     /** Die Oberfläche wurde mit [vertrag] geladen. */
     fun markVerbunden(id: String, zeit: Long, vertrag: Int): Serverliste =
         change(id) { it.copy(zuletztVerbunden = zeit, bestaetigterVertrag = vertrag) }
+
+    /**
+     * Was eine Seite des Servers [id] mit [recht] bekommt ([Serverfreigabe], LLH-2207); ein
+     * unbekannter Eintrag bekommt nichts. Bei [FreigabeErgebnis.ERLAUBT_FESTHALTEN] setzt der Aufrufer
+     * [FreigabeZustand.ERLAUBT].
+     */
+    fun freigabe(recht: Recht, id: String): FreigabeErgebnis {
+        val eintrag = eintraege.firstOrNull { it.id == id } ?: return FreigabeErgebnis.ABGELEHNT
+        return Serverfreigabe.freigabe(eintrag.freigaben[recht], eintraege.size)
+    }
+
+    /** Hält die Entscheidung für [recht] am Eintrag fest. */
+    fun setFreigabe(id: String, recht: Recht, zustand: FreigabeZustand): Serverliste =
+        change(id) { it.copy(freigaben = it.freigaben + (recht to zustand)) }
+
+    /** „Freigaben zurücksetzen“: alle Rechte des Eintrags wieder offen. */
+    fun resetFreigaben(id: String): Serverliste = change(id) { it.copy(freigaben = emptyMap()) }
 
     /** Das Profil zeigte diesen Server schon. */
     fun markGeladen(id: String): Serverliste = change(id) { it.copy(geladenImProfil = true) }

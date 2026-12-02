@@ -35,6 +35,10 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   `Seitenzugriff.standort`, LLH-2071, ADR-0093: Recht fein oder grob, nur Vordergrund, der WebView
   merkt sich die Freigabe nie); die Dateiwahl (`<input type="file">`) geht
   über `web/HuellenChromeClient.kt` und `dienste/Activityzugriffe.kt`.
+- **Serverliste nur vorwärts:** `server.json` liest nur dieselbe oder eine neuere App
+  (`Serverablage`, ohne `ignoreUnknownKeys`). Ein neues Feld am `ServerEintrag` (zuletzt
+  `freigaben`, LLH-2207) lässt eine ältere App die Datei als `server.defekt.json` beiseitelegen;
+  sie beginnt dann mit leerer Liste. Diese Folge eines Downgrades nimmt die Hülle hin.
 - **Vertrauen wie das System:** System- und Nutzer-CAs (`res/xml/network_security_config.xml`),
   keine Ausnahme, kein Pinning, kein Klartext; `onReceivedSslError` bricht immer ab. Nur die
   Download-Hosts des Updaters (`Updateentscheidung.ERLAUBTE_HOSTS`) vertrauen allein den CAs des

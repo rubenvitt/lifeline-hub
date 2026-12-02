@@ -49,9 +49,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/lokkyd3f4sbkvjmcmxacuhnt
 
 **Interfaces:** Produces `ServerEintrag.freigaben: [Recht: FreigabeZustand]`; `Serverliste.setzeFreigabe(id, recht, zustand)`, `Serverliste.freigabenZuruecksetzen(id)`.
 
-- [ ] Tests: alte JSON-Datei ohne Feld → leere Freigaben; Setzen/Zurücksetzen/Entfernen des Eintrags; Rundreise.
-- [ ] Umsetzen; Android-Downgrade-Folge (`server.defekt.json`) in `android/AGENTS.md` nennen.
-- [ ] Commit `feat(huellen): Freigaben am Serverlisten-Eintrag (LLH-2207)`.
+- [x] Tests: alte JSON-Datei ohne Feld → leere Freigaben; Setzen/Zurücksetzen/Entfernen des Eintrags; Rundreise.
+- [x] Umsetzen; Android-Downgrade-Folge (`server.defekt.json`) in `android/AGENTS.md` nennen.
+- [x] Commit `feat(huellen): Freigaben am Serverlisten-Eintrag (LLH-2207)`.
 
 ### Task 3: Android – Kamera und Standort
 

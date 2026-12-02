@@ -10,6 +10,31 @@ public struct ServerEintrag: Codable, Equatable, Identifiable, Sendable {
     public var zuletztVerbunden: Date?
     /// Der `shell_contract`, mit dem die App zuletzt geladen hat; ohne Netz gilt er weiter.
     public var bestaetigterVertrag: Int?
+    /// Entscheidungen je Recht für die Seiten dieses Servers (LLH-2207); ein fehlendes Recht ist
+    /// offen. Sie verschwinden mit dem Eintrag.
+    public var freigaben: [Recht: FreigabeZustand] = [:]
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, adresse, zuletztVerbunden, bestaetigterVertrag, freigaben
+    }
+
+    /// Eine Datei von vor den Freigaben hat das Feld nicht: alle Rechte offen. Ein Recht oder
+    /// Zustand, den diese Version nicht kennt (aus einer späteren), fällt heraus.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        adresse = try c.decode(ServerAdresse.self, forKey: .adresse)
+        zuletztVerbunden = try c.decodeIfPresent(Date.self, forKey: .zuletztVerbunden)
+        bestaetigterVertrag = try c.decodeIfPresent(Int.self, forKey: .bestaetigterVertrag)
+        let roh = try c.decodeIfPresent([String: String].self, forKey: .freigaben) ?? [:]
+        freigaben = Dictionary(
+            uniqueKeysWithValues: roh.compactMap { recht, zustand in
+                guard let recht = Recht(rawValue: recht), let zustand = FreigabeZustand(rawValue: zustand)
+                else { return nil }
+                return (recht, zustand)
+            })
+    }
 }
 
 /// Die Server der App und welcher davon aktiv ist (Spec `ios-huelle`, „Mehrere Server lassen
@@ -59,6 +84,28 @@ public struct Serverliste: Codable, Equatable, Sendable {
         let index = try index(id)
         if id == aktiv?.id { throw .aktivNichtEntfernbar }
         eintraege.remove(at: index)
+    }
+
+    /// Was eine Seite des Servers `id` mit `recht` bekommt (`Serverfreigabe`, LLH-2207); ein
+    /// unbekannter Eintrag bekommt nichts. Bei `.erlaubtFesthalten` setzt der Aufrufer `.erlaubt`.
+    public func freigabe(_ recht: Recht, fuer id: UUID) -> FreigabeErgebnis {
+        guard let eintrag = eintrag(id: id) else { return .abgelehnt }
+        return Serverfreigabe.freigabe(
+            zustand: eintrag.freigaben[recht], anzahlServer: eintraege.count)
+    }
+
+    /// Hält die Entscheidung für `recht` am Eintrag fest.
+    public mutating func setFreigabe(_ id: UUID, _ recht: Recht, _ zustand: FreigabeZustand)
+        throws(ListError)
+    {
+        let index = try index(id)
+        eintraege[index].freigaben[recht] = zustand
+    }
+
+    /// „Freigaben zurücksetzen“: alle Rechte des Eintrags wieder offen.
+    public mutating func resetFreigaben(_ id: UUID) throws(ListError) {
+        let index = try index(id)
+        eintraege[index].freigaben = [:]
     }
 
     /// Die Oberfläche wurde mit `vertrag` geladen.
@@ -114,7 +161,8 @@ public struct Serverliste: Codable, Equatable, Sendable {
 
 extension ServerEintrag {
     init(id: UUID, name: String, adresse: ServerAdresse) {
-        self.init(
-            id: id, name: name, adresse: adresse, zuletztVerbunden: nil, bestaetigterVertrag: nil)
+        self.id = id
+        self.name = name
+        self.adresse = adresse
     }
 }
