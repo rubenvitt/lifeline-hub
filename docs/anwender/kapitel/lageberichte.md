@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, src/routes/lagemonitor.rs]
 ---
 
 ## Überblick
@@ -184,6 +184,13 @@ jüngsten Zeitstand, gleich welcher Vorlage. Die ersten Zeilen darunter stammen 
 beim freien Bericht aus dem „Bericht“; ist der Abschnitt leer, fehlen sie. „Fortschreiben“ steht in der Übersicht nur, solange
 der aktuelle Bericht noch nicht fortgeschrieben ist; eine Fortschreibung in Arbeit steht unter
 „In Arbeit“.
+
+Die „Zusammenfassung“ des jüngsten freigegebenen Lagevortrags zur Information geht mit der Freigabe
+nach außen: an jeden Link des [Lagebilds für Externe](lagebild-extern.md) der Stufe „Lagebild“,
+dort unter der Überschrift „Lagemeldung“, und an die
+[externen Lagemonitore](externe-lagemonitore.md). Sie geht so hinaus, wie sie freigegeben ist;
+Namen gehören vor der Freigabe nicht hinein. Die anderen Abschnitte und Vorlagen bleiben im
+System.
 
 ### Verteiler
 

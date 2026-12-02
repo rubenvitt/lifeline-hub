@@ -87,8 +87,9 @@ Der Monitor erhält Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes,
 Betroffenen und Kräften, die Belegung der Unfallhilfsstellen und die Zahl der offenen
 Sofortmeldungen, also dieselben Zahlen wie der [Lagemonitor](lagemonitor.md); in der Reihe
 „Sanitätsdienst“ auch die Hilfeleistungen (Kontakte, letzte Stunde, in Versorgung, Transporte).
-Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lageberichts (siehe
-[Lageberichte](lageberichte.md)); ein Entwurf geht nicht hinaus. Die Zusammenfassung geht so
+Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
+[Lageberichte](lageberichte.md)), im Lagebild für Externe unter der Überschrift „Lagemeldung“; ein
+Entwurf und die anderen Vorlagen gehen nicht hinaus, Lagemeldungen aus dem Modul ebenso wenig. Die Zusammenfassung geht so
 hinaus, wie sie freigegeben ist: Bei einem freigegebenen Einsatz gehören keine Namen hinein.
 
 Die Karte trägt den Einsatzort als Punkt ohne Adresse, die Gefahrenzonen, die Flächen der
