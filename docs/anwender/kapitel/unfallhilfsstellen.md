@@ -2,7 +2,7 @@
 titel: Unfallhilfsstellen
 gruppen: [alle, fuehrung]
 reihenfolge: 310
-quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/UnfallhilfsstellenPage.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/UnfallhilfsstellenDefault.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/uhsLage.ts, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/components/SichtungsTag.tsx, frontend/src/pages/uhs/UhsAnlegenModal.tsx, frontend/src/components/AnlegenModal.tsx, frontend/src/pages/uhs/UhsSwitcher.tsx, frontend/src/pages/uhs/UhsPlanPaneel.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, frontend/src/pages/uhs/BewegungenTab.tsx, frontend/src/pages/personen/AufnahmePage.tsx, src/routes/einsatz_uhs.rs, src/uhs/mod.rs, src/uhs/repo.rs, src/uhs/belegung_repo.rs, src/uhs/hooks.rs, frontend/src/personen/PrioritaetMarke.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/uhs/UhsAngaben.tsx, frontend/src/pages/uhs/uhsPatch.ts, src/routes/einsatz_person.rs, src/person/mod.rs]
+quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/UnfallhilfsstellenPage.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/UnfallhilfsstellenDefault.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/uhsLage.ts, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/components/SichtungsTag.tsx, frontend/src/pages/uhs/UhsAnlegenModal.tsx, frontend/src/components/AnlegenModal.tsx, frontend/src/pages/uhs/UhsSwitcher.tsx, frontend/src/pages/uhs/UhsPlanPaneel.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, frontend/src/pages/uhs/BewegungenTab.tsx, frontend/src/pages/personen/AufnahmePage.tsx, src/routes/einsatz_uhs.rs, src/uhs/mod.rs, src/uhs/repo.rs, src/uhs/belegung_repo.rs, src/uhs/hooks.rs, frontend/src/personen/PrioritaetMarke.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/uhs/UhsAngaben.tsx, frontend/src/pages/uhs/uhsPatch.ts, src/routes/einsatz_person.rs, src/person/mod.rs, frontend/src/einsatz/modulRegistry.ts]
 ---
 
 ## Überblick
@@ -273,12 +273,12 @@ Führungspersonal eines laufenden Einsatzes ([Rechte im Einsatz](rechte-im-einsa
 Bedienung an gekoppelten Tablets und Laptops einer Unfallhilfsstelle beschreibt
 [UHS-Tablet und UHS-Laptop](geraet-uhs.md).
 
-Wer das Modul Personen nicht öffnen darf, sieht an der Unfallhilfsstelle keine Personen: in
+Wer das Modul „Betroffene“ nicht öffnen darf, sieht an der Unfallhilfsstelle keine Personen: in
 „Bewegungen“ steht in der Spalte „Person“ „—“, Notizen zu Bewegungen und die Person einer
 Reservierung fehlen. Die Zahlen über dem Grundriss und die Listen „Wartebereich“, „Noch nicht
 aufgenommen“ und „Unterwegs“ zeigen „nicht freigegeben“, und „Auflösen“ ist nicht vorab
 gesperrt: ob noch jemand in der Stelle ist, prüft erst das Auflösen selbst. Patienten zuweisen, verlegen oder entlassen und einen Platz für eine Person
-reservieren gehen nur mit der Freigabe des Moduls Personen. Plätze, Status und Material bleiben
+reservieren gehen nur mit der Freigabe des Moduls „Betroffene“. Plätze, Status und Material bleiben
 sichtbar.
 
 ### Ohne Netz
