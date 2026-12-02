@@ -94,12 +94,13 @@ muss deren Browser dem Server-Zertifikat vertrauen — den mkcert-Root-CA-Rollou
 aus `docs/betrieb-tls.md` durchführen, bevor dort Passkeys registriert/genutzt
 werden. Für SSO-Konten gilt zusätzlich `docs/betrieb-oidc.md`, Abschnitt „Bestätigung“.
 
-## Build-Hinweis: System-OpenSSL-Abhängigkeit
+## Build-Hinweis: eingebackenes OpenSSL
 
-`webauthn-rs` bringt eine System-OpenSSL-Abhängigkeit mit (Build- **und**
-Laufzeit-Voraussetzung) — abweichend vom sonst pure-Rust/rustls-Ansatz des
-Projekts. Details (Build-Voraussetzungen, Laufzeit-Linking, Optionen für
-musl/Docker) stehen in `docs/betrieb/packaging.md`.
+`webauthn-rs` zieht OpenSSL in den Graphen, abweichend vom sonst pure-Rust/rustls-Ansatz des
+Projekts. Seit LFH-522 wird es aus Quelle mitkompiliert und statisch eingelinkt (`openssl` mit
+Feature `vendored` in `Cargo.toml`): Der Build braucht Perl und einen C-Compiler, der Zielrechner
+braucht kein OpenSSL. Eine Sicherheitslücke in OpenSSL schließt nur ein neuer Build. Details
+stehen in `docs/betrieb/packaging.md`, Abschnitt „Eingebackenes OpenSSL“.
 
 ## Manueller Smoke-Test
 

@@ -1,6 +1,6 @@
 # 12. Glossar
 
-Stand: 28.11.2026 (Meldungsvorschlag, LLH-2112; Zugestellt, LLH-2095; Ausgangskorb mit Matrix, LLH-2094; Ausgangskorb, LLH-2093; Ortung und Kopplung (Ortung), LLH-2091; Fremdebene, LLH-2099; Push-Relais und Kennung des iOS-Push, LLH-1981; Schlüsselwechsel, LLH-2025; Glossar der API-Routen, LLH-1979; Adapter und Geheimnisspeicher, LLH-2017; Einwurf-Zugang, LLH-1654).
+Stand: 02.12.2026 (vier Rollen im Einsatz, LLH-2272; Meldungsvorschlag, LLH-2112; Zugestellt, LLH-2095; Ausgangskorb mit Matrix, LLH-2094; Ausgangskorb, LLH-2093; Ortung und Kopplung (Ortung), LLH-2091; Fremdebene, LLH-2099; Push-Relais und Kennung des iOS-Push, LLH-1981; Schlüsselwechsel, LLH-2025; Glossar der API-Routen, LLH-1979; Adapter und Geheimnisspeicher, LLH-2017; Einwurf-Zugang, LLH-1654).
 
 Ein Begriff je Zeile. Wo eine Spec oder ein Design den Begriff festlegt, verweist die Zeile
 dorthin, statt ihn neu zu definieren. Begriffe der Oberfläche, die modulübergreifend gelten, legt
@@ -29,7 +29,7 @@ Die englischen Namen der Fachbegriffe in API-Routen stehen im Glossar
 | Einsatz | Die Lage, in der gearbeitet wird; gehört genau einer Organisation. | `Einsatz` in `src/einsatz/mod.rs` |
 | Einsatzabschnitt | Räumlich oder fachlich abgegrenzter Teil eines Einsatzes mit eigenen Einheiten. | `src/einsatzabschnitt/`, Spec [`einsatzabschnitt-bearbeitung`](../../openspec/specs/einsatzabschnitt-bearbeitung/spec.md) |
 | Einsatzbefehl | Freigegebenes Dokument mit Verteiler und Fassungen, dessen Empfang quittiert wird. | `src/befehl/`, Spec [`befehl-quittung`](../../openspec/specs/befehl-quittung/spec.md) |
-| Einsatzleitung, Führungspersonal, Beobachter | Die drei Rollen im Einsatz; nur die Einsatzleitung administriert ihn. | `EinsatzRolle` in `src/einsatz/mod.rs` |
+| Einsatzleitung, Führungspersonal, Mitarbeit, Beobachter | Die vier Rollen im Einsatz; nur die Einsatzleitung administriert ihn, die Mitarbeit erfasst Meldungen, Chat und ETB-Einträge und ändert sonst nichts. | `EinsatzRolle` in `src/einsatz/mod.rs` |
 | Einsatznummer | Vom System erzeugtes Aktenzeichen, je Organisation und Jahr fortlaufend; keine Bedienung ändert es. Eine neue Nummer bekommt ein Einsatz nur, wenn er vom Spiegel zum eigenen Einsatz wird und seine Nummer dort schon vergeben ist. | Spec [`einsatznummer`](../../openspec/specs/einsatznummer/spec.md) |
 | ETB (Einsatztagebuch) | Nachweis der Führung; Einträge werden nie geändert, nur berichtigt. | [`frontend/src/etb/AGENTS.md`](../../frontend/src/etb/AGENTS.md), Specs [`etb-vorgaenge`](../../openspec/specs/etb-vorgaenge/spec.md), [`etb-berichtigung`](../../openspec/specs/etb-berichtigung/spec.md) |
 | Evakuierung | Räumungsbezirke und ihr Stand evakuiert. | Modul „Evakuierung“ in `frontend/src/einsatz/modulRegistry.ts`, Spec [`betreuung-evakuierung`](../../openspec/specs/betreuung-evakuierung/spec.md) |

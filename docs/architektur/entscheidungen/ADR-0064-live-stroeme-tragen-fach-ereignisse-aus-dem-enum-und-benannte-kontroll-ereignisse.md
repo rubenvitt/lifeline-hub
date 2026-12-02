@@ -1,7 +1,7 @@
 ---
 id: ADR-0064
 titel: Live-Ströme tragen Fach-Ereignisse aus dem Enum und benannte Kontroll-Ereignisse
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-17
 ersetzt: ADR-0003
 gilt_fuer:
