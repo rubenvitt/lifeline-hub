@@ -248,9 +248,10 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     holt nur der Job, der sie braucht (`rustup target add …`, `rustup component add …`). Kein
     Kanal und keine Zahl als Argument von rustup, kein `cargo +…`, keine Toolchain-Action. Lokal
     und im Devcontainer installiert rustup die Version beim ersten `cargo` selbst; `mise.toml`
-    verwaltet Rust nicht. **Heben** von Hand im montäglichen Sammel-PR (Cargo-Gruppe
-    `rust-minor-und-patch` von Dependabot), frühestens 14 Tage nach dem Erscheinen der Version,
-    Patch-Releases ebenso; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
+    verwaltet Rust nicht. **Heben:** Dependabot schlägt die neue Version vor (Ökosystem
+    `rust-toolchain` in `.github/dependabot.yml`, LLH-2356, `cooldown` 14 Tage wie bei cargo,
+    Patch-Releases ebenso; der Wächter verlangt den Eintrag und die gleiche Frist). Übernommen wird
+    sie im montäglichen Sammel-PR; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
     (rustfmt). Neue Warnungen oder Formatänderungen gehören in denselben PR.
   - **nasm** auf dem macOS-Runner (`artefakte.yml`, Job `bauen`) nur über
     `scripts/nasm-installieren.sh`: Version und SHA-256 stehen nur dort, gebaut wird aus dem

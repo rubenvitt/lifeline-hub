@@ -23,6 +23,8 @@
 #     liest die Datei selbst. Kein Kanal und keine Zahl als Toolchain-Argument in den Suchorten
 #     oder im Devcontainer (`rustup toolchain install|default|run …`, `cargo +…`, fremde
 #     Toolchain-Actions, RUSTUP_TOOLCHAIN)
+#   - Rust-Hebung: .github/dependabot.yml hat einen Eintrag `rust-toolchain` mit derselben
+#     Karenzzeit (`cooldown: default-days`) wie `cargo` (LLH-2356); ohne ihn veraltete der Pin still
 #   - das Devcontainer-Abbild per Digest (`…@sha256:<64 hex>`)
 #   - jedes `cargo install`/`cargo binstall` in .github/ und .devcontainer/ mit Version
 #     (`--version …` oder `name@<version>`)
@@ -215,6 +217,42 @@ if [ -n "$rust_treffer" ]; then
   melde "Rust-Toolchain außerhalb von rust-toolchain.toml gewählt — stattdessen \`rustup toolchain install\`"
   echo "        ohne Argument (liest die Datei):" >&2
   printf '%s\n' "$rust_treffer" | sed "s|^$ROOT/|        - |" >&2
+fi
+
+# ── Rust-Hebung über Dependabot (LLH-2356) ──────────────────────────────────────────
+# Dependabot hebt nur rust-toolchain.toml; fehlt der Eintrag, bleibt der exakte Pin still stehen.
+# Die Karenzzeit ist die von cargo: wer eine der beiden ändert, zieht die andere mit. Ein Baum
+# ohne .github hat keine CI und kein Dependabot (Selbsttest „ohne Suchorte“).
+# Liest `default-days` aus dem Eintrag `package-ecosystem: <name>`; "-" heißt: Eintrag fehlt.
+dependabot_frist() { # <ökosystem>
+  awk -v oek="$1" '
+    /^[[:space:]]*-[[:space:]]*package-ecosystem:/ {
+      z = $0; sub(/^[^:]*:[[:space:]]*/, "", z); sub(/[[:space:]#].*$/, "", z); gsub(/["\047]/, "", z)
+      drin = (z == oek)
+      if (drin) gefunden = 1
+      next
+    }
+    drin && /^[[:space:]]*default-days:/ {
+      z = $0; sub(/^[^:]*:[[:space:]]*/, "", z); sub(/[[:space:]#].*$/, "", z)
+      tage = z
+    }
+    END { if (!gefunden) print "-"; else print tage }
+  ' "$ROOT/.github/dependabot.yml"
+}
+if [ -d "$ROOT/.github" ]; then
+  if [ ! -f "$ROOT/.github/dependabot.yml" ]; then
+    melde ".github/dependabot.yml fehlt; ohne Eintrag \`rust-toolchain\` hebt niemand die Rust-Version."
+  else
+    frist_rust="$(dependabot_frist rust-toolchain)"
+    frist_cargo="$(dependabot_frist cargo)"
+    if [ "$frist_rust" = "-" ]; then
+      melde ".github/dependabot.yml: kein Eintrag \`package-ecosystem: rust-toolchain\`; der Pin in rust-toolchain.toml veraltete still."
+    elif [ -z "$frist_rust" ] || [ "$frist_rust" != "$frist_cargo" ]; then
+      melde ".github/dependabot.yml: rust-toolchain wartet '${frist_rust:-<ohne cooldown>}' Tage, cargo '${frist_cargo:-<ohne cooldown>}'; beide brauchen dieselbe Karenzzeit (cooldown: default-days)."
+    else
+      echo "    ok   dependabot rust-toolchain, cooldown $frist_rust Tage wie cargo"
+    fi
+  fi
 fi
 
 # ── Devcontainer-Abbild und cargo-Werkzeuge (LLH-2212) ──────────────────────────────
