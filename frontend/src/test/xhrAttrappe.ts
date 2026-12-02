@@ -18,6 +18,7 @@ export class XhrAttrappe extends EventTarget {
   status = 0;
   responseText = '';
   gesendet = false;
+  abgebrochen = false;
 
   open(methode: string, url: string) {
     this.methode = methode;
@@ -31,6 +32,12 @@ export class XhrAttrappe extends EventTarget {
   send(body: unknown) {
     this.body = body;
     this.gesendet = true;
+  }
+
+  /** Wie im Browser: Abbruch meldet `abort` an der Anfrage. */
+  abort() {
+    this.abgebrochen = true;
+    this.dispatchEvent(new Event('abort'));
   }
 
   // ── Steuerung aus dem Test ──
@@ -72,4 +79,26 @@ export function installiereXhrAttrappe(): XhrAttrappe[] {
     },
   );
   return anfragen;
+}
+
+/**
+ * Misst, wie lange der Client nach dem letzten Byte auf die Antwort wartet (LLH-2221): startet
+ * den Upload unter gestellter Uhr, meldet das letzte Byte und lässt die nächste Frist ablaufen.
+ * Danach ist der Upload abgebrochen; seine Ablehnung fängt die Messung selbst.
+ */
+export async function messeAntwortfrist(starte: () => Promise<unknown>): Promise<number> {
+  vi.useFakeTimers();
+  try {
+    const anfragen = installiereXhrAttrappe();
+    const ergebnis = starte().catch(() => undefined);
+    const [xhr] = anfragen;
+    xhr.uebertragen();
+    const beginn = Date.now();
+    vi.advanceTimersToNextTimer();
+    await ergebnis;
+    if (!xhr.abgebrochen) throw new Error('Keine Antwortfrist: der Upload lief weiter');
+    return Date.now() - beginn;
+  } finally {
+    vi.useRealTimers();
+  }
 }

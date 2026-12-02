@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, NetzFehler, type UploadFortschritt } from './client';
 import { etbAnhangPfad, ladeEtbAnhangHoch, ladeEtbZaehler, listeEtb, zaehleEtb } from './etb';
 
@@ -24,10 +24,10 @@ describe('ETB-Anhänge (LFH-117)', () => {
     await expect(ergebnis).resolves.toEqual(anzeige);
   });
 
-  it('nutzt das 120-s-Upload-Timeout, nicht das 15-s-Standard-Timeout', () => {
-    const anfragen = installiereXhrAttrappe();
-    void ladeEtbAnhangHoch(7, new File(['x'], 'a.jpg'));
-    expect(anfragen[0].timeout).toBe(120_000);
+  it('wartet nach dem letzten Byte 120 s auf die Antwort, nicht die Standard-15-s', async () => {
+    expect(await messeAntwortfrist(() => ladeEtbAnhangHoch(7, new File(['x'], 'a.jpg')))).toBe(
+      120_000,
+    );
   });
 
   it('reicht den Fortschritt an den Aufrufer durch (LFH-878)', () => {

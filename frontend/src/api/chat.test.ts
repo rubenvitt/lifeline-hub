@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import { AusgangUnbekannt, NetzFehler, type UploadFortschritt } from './client';
 import { heraufstufenZuEtb, ladeAnhaengeHoch } from './chat';
 
@@ -62,10 +62,10 @@ describe('chat-API: Anhänge hochladen (LFH-1021)', () => {
     await expect(ergebnis).resolves.toEqual([{ id: 1 }, { id: 2 }]);
   });
 
-  it('nutzt das 120-s-Upload-Timeout, nicht das 15-s-Standard-Timeout', () => {
-    const anfragen = installiereXhrAttrappe();
-    void ladeAnhaengeHoch(7, [new File(['x'], 'a.jpg')]);
-    expect(anfragen[0].timeout).toBe(120_000);
+  it('wartet nach dem letzten Byte 120 s auf die Antwort, nicht die Standard-15-s', async () => {
+    expect(await messeAntwortfrist(() => ladeAnhaengeHoch(7, [new File(['x'], 'a.jpg')]))).toBe(
+      120_000,
+    );
   });
 
   it('meldet den Fortschritt an den Aufrufer', () => {

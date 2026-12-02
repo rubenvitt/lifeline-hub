@@ -21,7 +21,9 @@ import {
   istKonflikt,
   setzeErwartetenBenutzer,
   GRUND_NICHT_IN_LISTE,
+  UPLOAD_STALL_TIMEOUT_MS,
 } from './client';
+import { UPLOAD_MAX_GROESSE, UPLOAD_TIMEOUT_MS } from './upload';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -622,7 +624,7 @@ describe('Versatz zur Serveruhr aus dem Date-Header (LFH-705)', () => {
 
 /** LFH-654: Upload mit Byte-Fortschritt über `XMLHttpRequest`, Fehlerformat wie `apiUpload`. */
 describe('apiUploadMitFortschritt (LFH-654)', () => {
-  function starte(optionen: { timeoutMs?: number; methode?: 'POST' | 'PUT' } = {}) {
+  function starte(optionen: { methode?: 'POST' | 'PUT' } = {}) {
     const anfragen = installiereXhrAttrappe();
     const meldungen: UploadFortschritt[] = [];
     const fd = new FormData();
@@ -637,17 +639,13 @@ describe('apiUploadMitFortschritt (LFH-654)', () => {
     return { xhr, fd, meldungen, ergebnis };
   }
 
-  it('sendet POST mit Formular, Cookie und 15-s-Standardzeitlimit', () => {
+  it('sendet POST mit Formular und Cookie, ohne feste Gesamtdauer (LLH-2221)', () => {
     const { xhr, fd } = starte();
     expect(xhr.methode).toBe('POST');
     expect(xhr.url).toBe('/api/upload');
     expect(xhr.body).toBe(fd);
     expect(xhr.withCredentials).toBe(true);
-    expect(xhr.timeout).toBe(15_000);
-  });
-
-  it('übernimmt ein explizites Zeitlimit', () => {
-    expect(starte({ timeoutMs: 120_000 }).xhr.timeout).toBe(120_000);
+    expect(xhr.timeout).toBe(0);
   });
 
   it('sendet mit `methode: PUT` ein Ersetzen (LFH-999, UHS-Plan)', () => {
@@ -736,6 +734,126 @@ describe('apiUploadMitFortschritt (LFH-654)', () => {
       await expect(ergebnis).rejects.toBeInstanceOf(AusgangUnbekannt);
     },
   );
+});
+
+/**
+ * LLH-2221: Der Client bricht einen Upload nicht nach fester Gesamtdauer ab, sondern beim
+ * Senden erst nach {@link UPLOAD_STALL_TIMEOUT_MS} ohne neues Byte (wie das Durchsatzfenster
+ * des Servers, `src/transfer.rs`) und nach dem letzten Byte nach `timeoutMs` ohne Antwort.
+ */
+describe('apiUploadMitFortschritt: Fristen nach Fortschritt (LLH-2221)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function starte(timeoutMs?: number) {
+    const anfragen = installiereXhrAttrappe();
+    const ergebnis = apiUploadMitFortschritt<{ id: number }>('/api/upload', new FormData(), {
+      timeoutMs,
+    });
+    let stand: 'offen' | 'erfuellt' | 'abgelehnt' = 'offen';
+    let fehler: unknown;
+    ergebnis.then(
+      () => (stand = 'erfuellt'),
+      (e: unknown) => {
+        stand = 'abgelehnt';
+        fehler = e;
+      },
+    );
+    return {
+      xhr: anfragen[0],
+      ergebnis,
+      stand: () => stand,
+      fehler: () => fehler,
+    };
+  }
+
+  it('wartet beim Senden eine Minute ohne Fortschritt, wie das Fenster des Servers', () => {
+    expect(UPLOAD_STALL_TIMEOUT_MS).toBe(60_000);
+  });
+
+  it('läuft 25 MiB mit stetig 200 kbit/s (gut 17 min) ohne Abbruch durch', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    const gesamt = UPLOAD_MAX_GROESSE;
+    const jeSekunde = 200_000 / 8;
+    for (let gesendet = jeSekunde; gesendet < gesamt; gesendet += jeSekunde) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      lauf.xhr.fortschritt(gesendet, gesamt);
+    }
+    lauf.xhr.fortschritt(gesamt, gesamt);
+    expect(Date.now()).toBeGreaterThan(17 * 60_000);
+    expect(lauf.stand()).toBe('offen');
+    expect(lauf.xhr.abgebrochen).toBe(false);
+
+    lauf.xhr.uebertragen();
+    await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 1_000);
+    lauf.xhr.antworten(201, { id: 9 });
+    await expect(lauf.ergebnis).resolves.toEqual({ id: 9 });
+  });
+
+  it('bricht nach einer Minute ohne neues Byte als „NICHT abgeschickt“ ab', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    lauf.xhr.fortschritt(1_000, 20_000);
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS - 1);
+    expect(lauf.stand()).toBe('offen');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lauf.xhr.abgebrochen).toBe(true);
+    expect(lauf.stand()).toBe('abgelehnt');
+    expect(lauf.fehler()).toBeInstanceOf(NetzFehler);
+    expect(lauf.fehler()).not.toBeInstanceOf(AusgangUnbekannt);
+    expect(fehlerText(lauf.fehler())).toBe('Keine Verbindung — die Aktion wurde NICHT abgeschickt');
+  });
+
+  it('bricht ab, wenn schon das erste Byte eine Minute ausbleibt', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS);
+    expect(lauf.fehler()).toBeInstanceOf(NetzFehler);
+  });
+
+  it('zählt eine Meldung ohne neue Bytes nicht als Fortschritt', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    lauf.xhr.fortschritt(1_000, 20_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    lauf.xhr.fortschritt(1_000, 20_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lauf.stand()).toBe('abgelehnt');
+  });
+
+  it('gibt nach dem letzten Byte `timeoutMs` für die Antwort, dann AusgangUnbekannt', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    lauf.xhr.fortschritt(20_000, 20_000);
+    lauf.xhr.uebertragen();
+    // Der Stillstandswächter gilt nach dem letzten Byte nicht mehr.
+    await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 1);
+    expect(lauf.stand()).toBe('offen');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lauf.xhr.abgebrochen).toBe(true);
+    expect(lauf.fehler()).toBeInstanceOf(AusgangUnbekannt);
+  });
+
+  it('nimmt ohne `timeoutMs` 15 s für die Antwort', async () => {
+    const lauf = starte();
+    lauf.xhr.uebertragen();
+    await vi.advanceTimersByTimeAsync(15_000 - 1);
+    expect(lauf.stand()).toBe('offen');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lauf.fehler()).toBeInstanceOf(AusgangUnbekannt);
+  });
+
+  it('bricht nach der Antwort nichts mehr ab', async () => {
+    const lauf = starte(UPLOAD_TIMEOUT_MS);
+    lauf.xhr.uebertragen();
+    lauf.xhr.antworten(201, { id: 1 });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(lauf.xhr.abgebrochen).toBe(false);
+    expect(lauf.stand()).toBe('erfuellt');
+  });
 });
 
 describe('AusgangUnbekannt (LFH-654)', () => {

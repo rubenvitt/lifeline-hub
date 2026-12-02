@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import type { UploadFortschritt } from './client';
 import {
   entferneTierAnhang,
@@ -51,7 +51,11 @@ describe.each(faelle)(
       expect(fetchMock.mock.calls[0][0]).toBe(basis);
     });
 
-    it('legt EINE Datei im Feld `datei` ab, mit dem 120-s-Upload-Timeout', async () => {
+    it('wartet nach dem letzten Byte 120 s auf die Antwort', async () => {
+      expect(await messeAntwortfrist(() => ablegen(7, 3, new File(['x'], 'p.pdf')))).toBe(120_000);
+    });
+
+    it('legt EINE Datei im Feld `datei` ab', async () => {
       const anfragen = installiereXhrAttrappe();
       const datei = new File(['x'], 'plan.pdf', { type: 'application/pdf' });
       const ergebnis = ablegen(7, 3, datei);
@@ -61,7 +65,6 @@ describe.each(faelle)(
       const fd = xhr.body as FormData;
       expect(fd.get('datei')).toBe(datei);
       expect([...fd.keys()]).toEqual(['datei']);
-      expect(xhr.timeout).toBe(120_000);
       xhr.antworten(201, { id: 1 });
       await expect(ergebnis).resolves.toEqual({ id: 1 });
     });

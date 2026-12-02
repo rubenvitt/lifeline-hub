@@ -21,7 +21,11 @@ export function istDateinameZuLang(name: string): boolean {
   return [...name].length > DATEINAME_MAX;
 }
 
-/** 25 MiB + clamd-Scan über eine Mobilfunkstrecke: 15 s reichen nicht. */
+/**
+ * Frist für die Antwort nach dem letzten Byte eines Uploads: clamd-Scan und Speichern von
+ * 25 MiB, 15 s reichen nicht. Das Senden selbst hat keine feste Gesamtdauer, es bricht erst nach
+ * einer Minute ohne Fortschritt ab (`UPLOAD_STALL_TIMEOUT_MS` in `client.ts`, LLH-2221).
+ */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
 /**

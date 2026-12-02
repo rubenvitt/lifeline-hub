@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { installiereXhrAttrappe, messeAntwortfrist } from '../test/xhrAttrappe';
 import {
   aktualisiereFremdebene,
   FREMDEBENE_FEHLERTEXT,
@@ -42,6 +42,11 @@ describe('fremdebenen API (LLH-2099)', () => {
     expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE');
   });
 
+  it('anlegen aus Datei wartet nach dem letzten Byte 120 s auf die Antwort', async () => {
+    const datei = new File(['{}'], 'a.geojson');
+    expect(await messeAntwortfrist(() => legeFremdebeneAn(7, { name: 'S', datei }))).toBe(120_000);
+  });
+
   it('anlegen aus Datei trägt genau file (und name), nie url', () => {
     const anfragen = installiereXhrAttrappe();
     const datei = new File(['{}'], 'a.geojson');
@@ -49,7 +54,6 @@ describe('fremdebenen API (LLH-2099)', () => {
     const [xhr] = anfragen;
     expect(xhr.methode).toBe('POST');
     expect(xhr.url).toBe(BASIS);
-    expect(xhr.timeout).toBe(120_000);
     const fd = xhr.body as FormData;
     expect(fd.get('file')).toBe(datei);
     expect(fd.has('url')).toBe(false);

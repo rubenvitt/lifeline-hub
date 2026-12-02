@@ -463,8 +463,20 @@ export async function apiUpload<T>(
 export type UploadFortschritt = { phase: 'senden'; anteil: number | null } | { phase: 'pruefen' };
 
 export interface UploadMitFortschrittOptionen extends UploadOptionen {
+  /**
+   * Hier die Frist für die Antwort NACH dem letzten Byte (Virenscan, Speichern), nicht für den
+   * ganzen Upload (LLH-2221). Default 15 s.
+   */
+  timeoutMs?: number;
   onFortschritt?: (stand: UploadFortschritt) => void;
 }
+
+/**
+ * So lange darf ein Upload beim Senden ohne neues Byte bleiben (LLH-2221). Gleich dem
+ * Durchsatzfenster des Servers (`DURCHSATZ_FENSTER` in `src/transfer.rs`): der Client ist nie
+ * strenger als der Server, über den Mindestdurchsatz entscheidet allein der Server (408).
+ */
+export const UPLOAD_STALL_TIMEOUT_MS = 60_000;
 
 /** Status, deren `Response` keinen Body tragen darf. */
 const OHNE_BODY = new Set([204, 205, 304]);
@@ -477,7 +489,12 @@ const OHNE_BODY = new Set([204, 205, 304]);
  * UHS, Person; LFH-878), Kartenhintergründe und Chat-Anhänge (LFH-1021); `apiUpload` trägt nur
  * noch das kleine Organisationslogo.
  *
- * Bricht die Leitung ab oder läuft das Zeitlimit ab, entscheidet die Phase: vor dem letzten Byte
+ * Eine feste Gesamtdauer gibt es nicht (LLH-2221): Solange Bytes fließen, darf das Senden über
+ * eine schwache Funkstrecke beliebig lange dauern. Abgebrochen wird beim Senden nach
+ * {@link UPLOAD_STALL_TIMEOUT_MS} ohne neues Byte, nach dem letzten Byte nach `timeoutMs` ohne
+ * Antwort.
+ *
+ * Bricht die Leitung ab oder läuft eine Frist ab, entscheidet die Phase: vor dem letzten Byte
  * {@link NetzFehler} („nicht abgeschickt“), danach {@link AusgangUnbekannt}.
  */
 export function apiUploadMitFortschritt<T>(
@@ -488,25 +505,42 @@ export function apiUploadMitFortschritt<T>(
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let uebertragen = false;
+    let gesendetBytes = 0;
+    // Eine Frist statt `xhr.timeout`: dessen Uhr läuft ab dem Start, nicht ab dem letzten Byte.
+    // Läuft sie ab, meldet `abort` den Abbruch über denselben Weg wie ein Leitungsfehler.
+    let frist: ReturnType<typeof setTimeout> | undefined;
+    const setzeFrist = (ms: number) => {
+      clearTimeout(frist);
+      frist = setTimeout(() => xhr.abort(), ms);
+    };
     xhr.open(optionen.methode ?? 'POST', pfad);
     xhr.withCredentials = true;
-    xhr.timeout = optionen.timeoutMs ?? 15_000;
+    xhr.timeout = 0;
     for (const [name, wert] of Object.entries(schreibKoepfe())) xhr.setRequestHeader(name, wert);
 
     xhr.upload.addEventListener('progress', (e) => {
+      if (!uebertragen && e.loaded > gesendetBytes) {
+        gesendetBytes = e.loaded;
+        setzeFrist(UPLOAD_STALL_TIMEOUT_MS);
+      }
       const anteil = e.lengthComputable && e.total > 0 ? e.loaded / e.total : null;
       optionen.onFortschritt?.({ phase: 'senden', anteil });
     });
     xhr.upload.addEventListener('load', () => {
       uebertragen = true;
+      setzeFrist(optionen.timeoutMs ?? 15_000);
       optionen.onFortschritt?.({ phase: 'pruefen' });
     });
 
-    const leitungWeg = () => reject(uebertragen ? new AusgangUnbekannt() : new NetzFehler());
+    const leitungWeg = () => {
+      clearTimeout(frist);
+      reject(uebertragen ? new AusgangUnbekannt() : new NetzFehler());
+    };
     xhr.addEventListener('error', leitungWeg);
     xhr.addEventListener('timeout', leitungWeg);
     xhr.addEventListener('abort', leitungWeg);
     xhr.addEventListener('load', () => {
+      clearTimeout(frist);
       // Status 0 nach `load` gibt es nur ohne Antwort (z. B. CORS-Abbruch) — Leitung, nicht Server.
       if (xhr.status === 0) return leitungWeg();
       if (xhr.status >= 200 && xhr.status < 300) {
@@ -521,6 +555,7 @@ export function apiUploadMitFortschritt<T>(
       fehlerWerfen(new Response(body, { status: xhr.status }), false).catch(reject);
     });
 
+    setzeFrist(UPLOAD_STALL_TIMEOUT_MS);
     xhr.send(formData);
   });
 }

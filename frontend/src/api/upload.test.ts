@@ -7,7 +7,7 @@ describe('Upload-Konstanten', () => {
     expect(UPLOAD_MAX_GROESSE).toBe(26_214_400);
   });
 
-  it('gibt dem Upload 120 s (25 MiB samt Virenscan über Mobilfunk)', () => {
+  it('gibt der Antwort nach dem letzten Byte 120 s (Virenscan von 25 MiB)', () => {
     expect(UPLOAD_TIMEOUT_MS).toBe(120_000);
   });
 
