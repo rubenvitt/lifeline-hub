@@ -1,7 +1,7 @@
 ---
 id: ADR-0074
 titel: Präsenz läuft am Replay-Ring vorbei, mit Gate je Eintrag
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-19
 gilt_fuer:
   - src/live/praesenz.rs

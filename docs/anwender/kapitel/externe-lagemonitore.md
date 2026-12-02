@@ -2,7 +2,7 @@
 titel: Externe Lagemonitore
 gruppen: [fuehrung, administration]
 reihenfolge: 780
-quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, src/public_api/lage.rs, src/public_api/freigabe.rs, src/routes/lagemonitor.rs, src/routes/leitung_freigabe.rs, src/einsatz/repo.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, src/public_api/lage.rs, src/public_api/freigabe.rs, src/routes/lagemonitor.rs, src/routes/leitung_freigabe.rs, src/einsatz/repo.rs, src/public_api/scope.rs]
 ---
 
 ## Überblick
@@ -57,8 +57,10 @@ Für den System-Admin:
 Anbindungen anlegen, ändern und widerrufen darf nur der System-Admin. Einen Einsatz freigeben
 oder die Freigabe beenden darf nur die Einsatzleitung dieses Einsatzes, solange er aktiv ist.
 Auch ein System-Admin ohne Rolle im Einsatz gibt nicht frei. Das Paneel „Anbindungen“ zeigt nur
-Anbindungen mit dem Recht „Lage lesen“ oder „Einsätze lesen“, die weder widerrufen noch
-abgelaufen sind; ohne eine solche fehlt es.
+Anbindungen mit dem Recht „Lage lesen“, „Einsätze lesen“ oder „Meldungen einreichen“, die weder
+widerrufen noch abgelaufen sind; ohne eine solche fehlt es. Eine Anbindung nur mit „Meldungen
+einreichen“ ist kein Monitor, sondern etwa ein Funk-Gateway, das Vorschläge in den
+Meldungseingang reicht; sie wird hier genauso freigegeben (siehe [Anbindungen](anbindungen.md)).
 
 Lehnt der Server ein Umschalten ab, weil die Anbindung inzwischen widerrufen oder abgelaufen
 ist, verschwindet ihre Zeile. Der Grund bleibt im Paneel stehen, bis er geschlossen wird.
@@ -73,13 +75,13 @@ Die Freigabe endet
 
 - mit dem Abschluss des Einsatzes,
 - wenn der System-Admin die Anbindung widerruft oder ihr „Gültig bis“ verstreicht,
-- wenn der System-Admin ihre Rechte „Lage lesen“ oder „Einsätze lesen“ ändert, gleich ob er
-  eines nimmt oder dazugibt.
+- wenn der System-Admin eines ihrer Rechte „Lage lesen“, „Einsätze lesen“ oder „Meldungen
+  einreichen“ ändert, gleich ob er eines nimmt oder dazugibt.
 
 Danach, und auch nach einem verlängerten „Gültig bis“, liest sie erst nach einer neuen Freigabe.
 
-Die Seite „Anbindungen“ nennt an jeder Anbindung mit „Lage lesen“ oder „Einsätze lesen“, die
-weder widerrufen noch abgelaufen ist, welchen Einsatz sie gerade liest.
+Die Seite „Anbindungen“ nennt an jeder Anbindung mit „Lage lesen“, „Einsätze lesen“ oder
+„Meldungen einreichen“, die weder widerrufen noch abgelaufen ist, welchen Einsatz sie gerade liest.
 
 ### Was der Monitor erhält
 
@@ -87,8 +89,9 @@ Der Monitor erhält Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes,
 Betroffenen und Kräften, die Belegung der Unfallhilfsstellen und die Zahl der offenen
 Sofortmeldungen, also dieselben Zahlen wie der [Lagemonitor](lagemonitor.md); in der Reihe
 „Sanitätsdienst“ auch die Hilfeleistungen (Kontakte, letzte Stunde, in Versorgung, Transporte).
-Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lageberichts (siehe
-[Lageberichte](lageberichte.md)); ein Entwurf geht nicht hinaus. Die Zusammenfassung geht so
+Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
+[Lageberichte](lageberichte.md)), im Lagebild für Externe unter der Überschrift „Lagemeldung“; ein
+Entwurf und die anderen Vorlagen gehen nicht hinaus, Lagemeldungen aus dem Modul ebenso wenig. Die Zusammenfassung geht so
 hinaus, wie sie freigegeben ist: Bei einem freigegebenen Einsatz gehören keine Namen hinein.
 
 Die Karte trägt den Einsatzort als Punkt ohne Adresse, die Gefahrenzonen, die Flächen der
@@ -104,15 +107,22 @@ Einsatzleitung gibt ihn dort genauso frei. Der Monitor erhält dann die Zahlen d
 dem Zeitpunkt des letzten Abgleichs. Ist der Abgleich des Spiegels beendet, lässt sich der
 Einsatz nicht mehr neu freigeben; eine bestehende Freigabe lässt sich weiter beenden.
 
+Eine Anbindung nur mit „Meldungen einreichen“ gibt die Einsatzleitung an einem Spiegel nicht frei:
+Vorschläge nimmt nur die Instanz an, die den Einsatz führt. Ihr Schalter ist gesperrt, daneben
+steht „Der Einsatz wird an einer anderen Instanz geführt; dort werden Meldungen eingereicht.“
+
 ### Instanz, die sich selbst bei einem Hub meldet
 
-Meldet sich die Instanz für die Organisation bei einem Hub, nimmt sie keine Fremdsysteme an
-(siehe [Anbindungen](anbindungen.md)). Das Paneel „Anbindungen“ fehlt dort, und die Seite
-„Anbindungen“ nennt keinen gelesenen Einsatz.
+Meldet sich die Instanz für die Organisation bei einem Hub, nimmt sie keine Fremdsysteme an,
+außer Anbindungen nur mit „Meldungen einreichen“ (siehe [Anbindungen](anbindungen.md)). Das
+Paneel „Anbindungen“ zeigt dort nur solche Anbindungen und Monitore mit ruhender Freigabe (unten)
+und fehlt ohne beide; schalten lassen sich die Anbindungen nur in einem Einsatz, den die Instanz
+selbst führt. Auch die Seite „Anbindungen“ nennt nur an
+ihnen einen gelesenen Einsatz.
 
 Las ein Monitor den Einsatz schon vor der Kopplung, ruht seine Freigabe: Er erhält kein
-Lagebild, solange die Kopplung besteht, und liest danach wieder. Das Paneel zeigt dann nur
-diesen Monitor mit „Freigabe ruht: Instanz meldet sich bei einem Hub“. Die Einsatzleitung kann
+Lagebild, solange die Kopplung besteht, und liest danach wieder. Das Paneel zeigt diesen Monitor
+dann mit „Freigabe ruht: Instanz meldet sich bei einem Hub“. Die Einsatzleitung kann
 die Freigabe dort beenden; neu freigeben lässt sich an dieser Instanz erst wieder nach dem Ende
 der Kopplung.
 

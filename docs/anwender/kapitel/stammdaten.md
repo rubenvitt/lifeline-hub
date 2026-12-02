@@ -2,7 +2,7 @@
 titel: Stammdaten
 gruppen: [administration]
 reihenfolge: 620
-quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs]
+quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs, frontend/src/stammdaten/EtbBausteineTab.tsx, frontend/src/stammdaten/EtbBausteinFormModal.tsx, frontend/src/etb/bausteinEinsetzen.ts, src/routes/etb_baustein.rs, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs]
 ---
 
 ## Überblick
@@ -117,6 +117,18 @@ und Zugführer → Gruppenführer → Truppführer sind voreingestellt.
 
 Zur Wahl stehen nur Qualifikationen, die keinen Kreis bilden.
 
+### Einen Status einordnen
+
+1. Unter „Stammdaten“ „Fahrzeug-Status“ oder „Personal-Status“ öffnen und in der Zeile
+   „Bearbeiten“ wählen.
+2. Unter „Kategorie“ „verfügbar“, „gebunden“ oder „nicht verfügbar“ wählen.
+3. „Weitere Angaben“ aufklappen. Beim Fahrzeug-Status stehen dort „Farbe (Hex, optional)“,
+   „FMS-Anker (0–9, optional)“, „Sortierung“ und „Zeitachsen-Ereignis“; beim Personal-Status
+   „Zeitachsen-Ereignis“ und „Pause im Schichtplan“, Farbe und Sortierung stehen dort offen.
+4. Unter „Zeitachsen-Ereignis“ „Alarmierung“, „Eintreffen“ oder „Entlassung“ wählen, wenn der
+   Status dieses Ereignis bedeutet; leer bleibt es „keine“.
+5. „Speichern“ wählen.
+
 ### Den Status „Pause“ für den Schichtplan festlegen
 
 Der Schichtplan setzt zum Beginn einer Pause den Status, der dafür gekennzeichnet ist. In einer
@@ -176,6 +188,23 @@ von Lageberichten, Befehlen und Nachforderungen):
 
 Zum Entfernen in der Zeile „Deaktivieren“ wählen und mit „Stelle deaktivieren“ bestätigen. Eine
 deaktivierte Stelle lässt sich mit „Aktivieren“ zurückholen.
+
+### ETB-Schnellbausteine pflegen
+
+ETB-Schnellbausteine sind vorbereitete Einträge für das [Einsatztagebuch](einsatztagebuch.md),
+etwa „Lage unverändert“. In der Erfassung stehen sie hinter dem Schrägstrich unter „Bausteine“.
+
+1. Unter „Stammdaten“ „ETB-Schnellbausteine“ öffnen und „Baustein anlegen“ wählen.
+2. Unter „Label“ den Namen eintragen, unter dem der Baustein in der Erfassung erscheint, und den
+   „Typ“ wählen: Meldung, Anordnung, Lage oder Entscheidung.
+3. Unter „Inhalt“ den Text eintragen. Platzhalter stehen in geschweiften Klammern, etwa
+   „{einheit} an Einsatzstelle eingetroffen“; die automatischen nennt das Feld darunter.
+4. Nach Bedarf „Weitere Angaben“ aufklappen und „Meldeweg (optional)“, „Veranlassung (optional)“
+   und „Sortierung“ eintragen.
+5. „Anlegen“ wählen.
+
+Zum Ändern in der Zeile „Bearbeiten“ wählen, zum Entfernen „Deaktivieren“ und die Rückfrage
+„Baustein deaktivieren?“ mit „Baustein deaktivieren“ bestätigen.
 
 ### Eine Einsatz-Vorlage anlegen
 
@@ -341,6 +370,25 @@ Nur System-Admins legen an, ändern und deaktivieren. Führungskräfte der Organ
 Stammdaten-Seite mit dem Hinweis „Nur Ansicht · nur System-Admin“. Andere Personen erreichen die
 Verwaltung nicht.
 
+### Was die Angaben eines Status bewirken
+
+- **Kategorie:** Sie entscheidet, ob eine Kraft als verfügbar, gebunden oder nicht verfügbar zählt.
+  Der Wechsel eines Fahrzeugs aus gebunden oder nicht verfügbar in verfügbar löst den Hinweis
+  „Wieder verfügbar“ aus (Kapitel [Fahrzeuge und FMS](fahrzeuge.md)). Eine Person oder ein
+  Fahrzeug in einem Status „nicht verfügbar“ zählt in der Kräfteübersicht als Ausfall (Kapitel
+  [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+- **FMS-Anker:** die Ziffer, die der Status im FMS-Tableau trägt und als Code zeigt, etwa „S3 ·
+  Auf Anfahrt“. Ein Status mit 5 oder 0 ist als Sprechwunsch hervorgehoben, weil jemand antworten
+  muss.
+- **Zeitachsen-Ereignis:** Ein Wechsel in diesen Status schreibt das Ereignis in die
+  Kräfte-Zeitachse. Eine neue Organisation bringt es nur für Personal mit („alarmiert“,
+  „im Einsatz“, „abgemeldet“); die mitgelieferten Fahrzeug-Status tragen keines. Solange kein
+  Fahrzeug-Status eines trägt, steht über der Tabelle „Zeitachse: kein Status trägt ein Ereignis“.
+- **Farbe:** nur ein Punkt neben dem Status, nie die Fläche.
+- **Sortierung:** die Reihenfolge in jeder Statusauswahl. Der erste Status der Kategorie
+  „gebunden“ nach Sortierung ist der Anfangsstatus einer neuen Disposition. Ein Status aus
+  „Anlegen“ bekommt „gebunden“ und Sortierung 0, steht also vorn.
+
 ### Außer Dienst und deaktiviert
 
 - **Außer Dienst nehmen** fragt nicht nach, weil es umkehrbar ist. Ein Fahrzeug außer Dienst
@@ -394,6 +442,20 @@ etwa „2 Mail, 1 Matrix, 1 Fax“. Gesendet wird an die Adresse, wie sie beim A
 spätere Änderungen betreffen nur neue Versände. In einen Matrix-Raum sendet das Matrix-Konto der
 Organisation (Kapitel [Anbindungen](anbindungen.md)); es muss in den Raum eingeladen sein, wenn er
 nicht öffentlich ist.
+
+### ETB-Schnellbausteine
+
+- Beim Einsetzen übernimmt die Erfassung Typ, Inhalt und, falls gesetzt, Meldeweg und
+  Veranlassung des Bausteins. Den Eintrag sendet erst „Erfassen“; bis dahin lässt er sich ändern.
+- „{datum}“, „{uhrzeit}“, „{einsatzort}“ und „{stichwort}“ füllt die App selbst, Datum und Uhrzeit
+  nach der Uhr des Servers und in der Zeitdarstellung der Organisation. Jeden anderen Platzhalter,
+  und einen automatischen, für den der Einsatz keinen Wert hat, fragt sie im Dialog „Baustein
+  einsetzen“ ab. Ein Baustein ohne Platzhalter steht sofort im Feld.
+- „Sortierung“ bestimmt die Folge unter „Bausteine“, kleinere Zahlen zuerst.
+- Ein deaktivierter Baustein erscheint in keiner Erfassung mehr; Einträge, die mit ihm entstanden
+  sind, bleiben, wie sie sind.
+- Bezieht die Organisation ihre Stammdaten vom Hub, sind dessen Bausteine am ELW nur lesbar
+  (siehe [Instanzkopplung](instanzkopplung.md)).
 
 ### Einsatz-Vorlagen
 

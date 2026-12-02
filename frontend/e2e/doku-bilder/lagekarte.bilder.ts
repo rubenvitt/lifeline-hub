@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { stehendeAuswahl, waehleStehend } from '../auswahl-kern';
 import {
   DROHNEN_MISSION,
   drohnenFotoOrt,
@@ -43,6 +44,10 @@ import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
  *                          frontend/src/pages/lagekarte/fachebenenLayer.ts (Drohnenlage),
  *                          frontend/src/pages/lagekarte/drohnenSymbol.ts
  *   drohne-foto.png        frontend/src/pages/lagekarte/FachebenenInspector.tsx (Drohnenfoto)
+ *   kartenansicht.png      frontend/src/pages/lagekarte/AnsichtSwitcher.tsx,
+ *                          frontend/src/pages/lagekarte/Ebenenbaum.tsx (Paneel „Kartenansicht“)
+ *   lagestand.png          frontend/src/pages/lagekarte/HistorienBanner.tsx,
+ *                          frontend/src/pages/lagekarte/SnapshotLeiste.tsx
  *
  * Karte und Lage aus `lagekarte-kern.ts` (Fixture-Grundlage ohne Netz, Demo-Lage verortet). Die
  * Drohnenquelle ist eine echte, angehaltene Anbindung „Suchlage (Drohne)“, zugeschaltet über die
@@ -271,5 +276,61 @@ test.describe(KAPITEL, () => {
     await zeigeLeistenAnsicht(page, 'Ebenen');
     await gruppe.getByRole('button', { name: 'Abschalten' }).click();
     await expect(gruppe.getByText('Nicht zugeschaltet')).toBeVisible();
+  });
+  // Nach der Drohne: die zweite Kartenansicht und die gesicherten Stände stünden sonst in den
+  // Bildern davor (Auswahl „Ansicht“, Zeitachse statt des Knopfs „Stand sichern“).
+  test('Kartenansicht: Ebenen in der Ansicht speichern', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    // Erst die Liste abrufen: das legt die Standardansicht an, „Verkehrslage“ kommt danach.
+    expect((await page.request.get(`/api/incidents/${demo.id}/map-views`)).ok()).toBe(true);
+    await fuelle(page, 'post', `/api/incidents/${demo.id}/map-views`, { name: 'Verkehrslage' });
+    await oeffneKarte(page);
+    await zeigeLeistenAnsicht(page, 'Ebenen');
+    const paneel = page.locator('section[data-paneel="ansicht"]');
+    await paneel.getByRole('combobox', { name: 'Kartenansicht wählen' }).click();
+    // Die Optionen tragen ein Element als Beschriftung und damit keinen Titel.
+    const liste = await stehendeAuswahl(page);
+    await liste.locator('.ant-select-item-option', { hasText: 'Verkehrslage' }).click();
+    await expect(paneel.getByText('Verkehrslage')).toBeVisible();
+    // Eine Ebene schalten: die Ansicht gilt als geändert, „In dieser Ansicht speichern“ erscheint.
+    const zonen = page.getByRole('switch', { name: /^Zonen/ });
+    await zonen.click();
+    await expect(zonen).toHaveAttribute('aria-checked', 'false');
+    const speichern = paneel.getByRole('button', { name: 'In dieser Ansicht speichern' });
+    await expect(speichern).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(paneel, KAPITEL, 'kartenansicht');
+    // Ablauf weiter: speichern.
+    await speichern.click();
+    await expect(page.getByText('In der Ansicht gespeichert')).toBeVisible();
+    await expect(speichern).toHaveCount(0);
+  });
+
+  test('Gesicherter Lagestand', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await oeffneKarte(page);
+    // Den ersten Stand über die Oberfläche sichern, den zweiten über die API.
+    await page.getByRole('button', { name: 'Stand sichern' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Stand sichern' });
+    await dialog.getByRole('textbox', { name: 'Snapshot-Bezeichnung' }).fill('Lagebesprechung 1');
+    await dialog.getByRole('button', { name: 'Sichern' }).click();
+    await expect(page.getByText('Stand gesichert')).toBeVisible();
+    await fuelle(page, 'post', `/api/incidents/${demo.id}/situation-snapshots`, {
+      bezeichnung: 'Lagebesprechung 2',
+    });
+    const zeitachse = page.locator('[data-lfh="zeitachse"]');
+    await expect(zeitachse).toBeVisible();
+    const stand = zeitachse.getByRole('combobox', { name: 'Stand' });
+    await stand.click();
+    await waehleStehend(page, 'Lagebesprechung 1', { exact: false });
+    const banner = page.getByRole('alert').filter({ hasText: 'Historischer Stand' });
+    await expect(banner).toContainText('Lagebesprechung 1');
+    await page.mouse.move(0, 0);
+    await fotografiere(banner.locator('..'), KAPITEL, 'lagestand');
+    // Ablauf weiter: „Aktuell“ führt zur laufenden Lage zurück.
+    await banner.getByRole('button', { name: 'Aktuell' }).click();
+    await expect(banner).toHaveCount(0);
   });
 });

@@ -206,7 +206,7 @@ export default function EtbBausteineTab() {
       {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
       {query.isError || angehaltenOhneStand(query) ? (
         <SeitenFehler
-          text="ETB-Bausteine konnten nicht geladen werden"
+          text="ETB-Schnellbausteine konnten nicht geladen werden"
           ursache={query.error}
           onWiederholen={() => void query.refetch()}
         />

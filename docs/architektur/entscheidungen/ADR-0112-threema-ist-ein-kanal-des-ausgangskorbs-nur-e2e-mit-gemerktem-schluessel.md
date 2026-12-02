@@ -1,7 +1,7 @@
 ---
 id: ADR-0112
 titel: Threema ist ein Kanal des Ausgangskorbs, nur Ende-zu-Ende verschlüsselt und mit gemerktem Empfängerschlüssel
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-28
 gilt_fuer:
   - src/adapter/threema.rs

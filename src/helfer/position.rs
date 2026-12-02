@@ -143,18 +143,35 @@ pub async fn senden(
     Ok(Ok(ergebnis))
 }
 
-/// Pausiert oder setzt fort (ein Schritt der Transaktion). Pausieren löscht die Position der
-/// zugeordneten Person und liefert sie für das Live-Ereignis; ein zweites Pausieren behält den
-/// ersten Zeitpunkt.
+/// Ergebnis von [`pausieren`].
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Pausiert {
+    /// Der Zustand hat sich geändert; nur dann erfährt es die Leitung.
+    pub geaendert: bool,
+    /// Die Person, deren Position das Pausieren gelöscht hat (Live-Ereignis nach dem Commit).
+    pub person: Option<i64>,
+}
+
+/// Pausiert oder setzt fort (ein Schritt der Transaktion), erst ab `aktiv` (LLH-2193, GER-09):
+/// vorher gibt es keine Ortung, die pausieren könnte. Pausieren löscht die Position der
+/// zugeordneten Person. Steht die Kopplung schon so, ändert sich nichts außer dem letzten Zugriff;
+/// eine zweite Pause behält so den ersten Zeitpunkt.
 pub async fn pausieren(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     pausiert: bool,
-) -> Result<Option<i64>, AppError> {
+) -> Result<Result<Pausiert, Abweisung>, AppError> {
     let s = stand(conn, kopplung_id).await?;
+    if s.helfer_zustand.as_deref() != Some("aktiv") {
+        return Ok(Err(Abweisung::Unbestaetigt));
+    }
+    if s.pausiert == pausiert {
+        zugriff_vermerken(conn, kopplung_id).await?;
+        return Ok(Ok(Pausiert::default()));
+    }
     sqlx::query(
         "UPDATE geraet_kopplung \
-         SET pausiert_at = CASE WHEN ? THEN COALESCE(pausiert_at, datetime('now')) END, \
+         SET pausiert_at = CASE WHEN ? THEN datetime('now') END, \
              letzter_zugriff_at = datetime('now') \
          WHERE id = ?",
     )
@@ -162,13 +179,17 @@ pub async fn pausieren(
     .bind(kopplung_id)
     .execute(&mut *conn)
     .await?;
-    match (pausiert, s.person_id) {
+    let person = match (pausiert, s.person_id) {
         (true, Some(pid)) => {
             ortung::loesche_position(conn, Ortungsziel::Person(pid)).await?;
-            Ok(Some(pid))
+            Some(pid)
         }
-        _ => Ok(None),
-    }
+        _ => None,
+    };
+    Ok(Ok(Pausiert {
+        geaendert: true,
+        person,
+    }))
 }
 
 /// Löscht die Personenpositionen aller laufenden Helfer der Organisation (ein Schritt der

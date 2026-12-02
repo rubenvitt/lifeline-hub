@@ -52,6 +52,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Betroffene & Schäden | [Schäden](kapitel/schaeden.md) | Alle, Führung |
 | Lage | [Lagebild](kapitel/lagebild.md) | Alle, Führung |
 | Lage | [Lagekarte, Zeichnen und Messen](kapitel/lagekarte.md) | Alle, Führung |
+| Lage | [Fachebenen der Lagekarte](kapitel/fachebenen.md) | Alle, Führung |
 | Lage | [Lageberichte](kapitel/lageberichte.md) | Führung |
 | Lage | [Gefahren](kapitel/gefahren.md) | Führung |
 | Lage | [Wetter und Pegel](kapitel/wetter-pegel.md) | Führung |
