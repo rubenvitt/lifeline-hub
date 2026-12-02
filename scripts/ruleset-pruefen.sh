@@ -4,6 +4,13 @@
 #
 #   gh api repos/<repo>/rules/branches/alpha | PRUEF_APP_ID=<id> scripts/ruleset-pruefen.sh
 #   scripts/ruleset-pruefen.sh --liste      die Pflichtliste, je Zeile <name>\t<art>
+#   <rulesets als JSON-Liste> | scripts/ruleset-pruefen.sh --tags [--bypass]
+#                                           Tag-Ruleset (LLH-2211, ADR-0132; unten)
+#   <rulesets als JSON-Liste> | scripts/ruleset-pruefen.sh --tag-zweige [--bypass]
+#                                           Branch-Ruleset gegen refs/heads/v* (unten)
+#   scripts/ruleset-pruefen.sh --voll       alles mit Rubens gh-Anmeldung: Pflicht-Checks, Tag-
+#                                           und Branch-Ruleset samt Bypass, Environments,
+#                                           Repository-Secrets
 #
 # Exit 0: in Ordnung. Exit 1: Abweichung, je Zeile eine. Exit 2: Antwort (oder PRUEF_APP_ID) nicht
 # lesbar.
@@ -43,6 +50,237 @@ GITHUB_ACTIONS_APP=15368
 if [ "${1:-}" = --liste ]; then
   for p in "${PFLICHT[@]}"; do printf '%s\t%s\n' "${p%%|*}" "${p##*|}"; done
   exit 0
+fi
+
+# ── TAG-RULESET (LLH-2211, ADR-0132) ─────────────────────────────────────────────────────────
+# `--tags [--bypass]` liest über stdin eine Liste von Rulesets in voller Form (je eins aus
+# `GET repos/{repo}/rulesets/{id}`; `ruleset.yml` holt sie mit dem GITHUB_TOKEN). Verlangt ist ein
+# aktives Ruleset für Tags über alle Tags (`~ALL`) mit den Regeln creation, update und deletion;
+# ausgenommen höchstens die Kanal-Releases, die `GITHUB_TOKEN` beim ersten Release eines Kanals
+# anlegt (`KANAL_TAGS`). `--bypass` (nur mit Admin-Anmeldung lesbar, `--voll`): Bypass nur die
+# Release-App (sie legt die Release-Tags an) und die Rolle Admin, beide „always“.
+KANAL_TAGS=(refs/tags/desktop-alpha refs/tags/desktop-beta refs/tags/android-alpha refs/tags/android-beta refs/tags/android-stabil)
+RELEASE_APP=1018751
+# Rolle „Admin“ in `bypass_actors` (actor_type RepositoryRole).
+ADMIN_ROLLE=5
+if [ "${1:-}" = --tags ]; then
+  bypass=false
+  [ "${2:-}" != --bypass ] || bypass=true
+  antwort="$(cat)"
+  [ -n "$antwort" ] || { echo "Die Rulesets sind nicht lesbar: leere Antwort"; exit 2; }
+  # Je Zeile ein Befund; „OK“ allein heißt in Ordnung. Eine unerwartete Form ist „nicht lesbar“.
+  if ! befunde="$(jq -r --argjson kanaele "$(printf '%s\n' "${KANAL_TAGS[@]}" | jq -R . | jq -cs .)" \
+      --argjson app "$RELEASE_APP" --argjson admin "$ADMIN_ROLLE" --argjson bypass "$bypass" '
+    def liste: if type == "array" then . else error("keine Liste") end;
+    liste
+    | [.[] | if type != "object" then error("kein Ruleset") else . end | select(.target == "tag")]
+    | map(. as $r
+        | ($r.conditions.ref_name | if type != "object" then error("keine Bedingung") else . end) as $bed
+        | ($bed.include // [] | liste) as $inc
+        | ($bed.exclude // [] | liste) as $exc
+        | ([$r.rules // [] | liste | .[] | .type]) as $typen
+        | {name: ($r.name // "?"), aktiv: ($r.enforcement == "active"), r: $r,
+           fehler: (
+             (if ($inc | any(.[]; . == "~ALL")) | not then ["„\($r.name)“ erfasst nicht alle Tags (Bedingung ~ALL fehlt, steht: \($inc | join(", ")))."] else [] end)
+             + [$exc[] | select(. as $e | $kanaele | any(.[]; . == $e) | not) | "„\($r.name)“ nimmt \(.) aus; erlaubt sind nur die Kanal-Tags (\($kanaele | join(", ")))."]
+             + [("creation", "update", "deletion") | select(. as $t | $typen | any(.[]; . == $t) | not) | "„\($r.name)“ hat keine Regel \(.) (Restrict creations/updates/deletions)."])})
+    | (map(select(.aktiv))) as $aktiv
+    | ($aktiv | map(select(.fehler == []))) as $gut
+    | if length == 0 then
+        ["Kein Tag-Ruleset: jeder mit Push-Recht kann Tags anlegen, umsetzen und löschen. Anlegen nach docs/betrieb/environments.md (alle Tags, ~ALL)."]
+      elif ($aktiv | length) == 0 then
+        ["Das Tag-Ruleset ist nicht durchgesetzt (enforcement muss active sein): \(map(.name + " = " + (.r.enforcement // "?")) | join(", "))."]
+      elif ($gut | length) == 0 then
+        [$aktiv[] | .fehler[]]
+      elif $bypass then
+        [$gut[] | .r as $r | .name as $n
+          | if ($r | has("bypass_actors") | not) then error("Bypass-Liste nicht lesbar")
+            else
+              ([$r.bypass_actors[] | select(((.actor_type == "Integration" and .actor_id == $app) or (.actor_type == "RepositoryRole" and .actor_id == $admin)) | not)
+                | "„\($n)“: Bypass für \(.actor_type) \(.actor_id // "-"); erlaubt nur die Release-App \($app) und die Rolle Admin."]
+              + [$r.bypass_actors[] | select(.bypass_mode != "always") | "„\($n)“: Bypass von \(.actor_type) \(.actor_id // "-") nur \(.bypass_mode); erwartet always."]
+              + (if ([$r.bypass_actors[] | select(.actor_type == "Integration" and .actor_id == $app)] | length) == 0
+                 then ["„\($n)“: die Release-App \($app) fehlt in der Bypass-Liste; semantic-release könnte keinen Tag mehr anlegen."] else [] end))
+            end] | flatten
+        | if length == 0 then ["OK"] else . end
+      else ["OK"] end
+    | .[]' <<< "$antwort" 2> /dev/null)"; then
+    echo "Die Rulesets sind nicht lesbar (unerwartete Form oder Bypass-Liste ohne Admin-Anmeldung): ${antwort:0:200}"
+    exit 2
+  fi
+  if [ "$befunde" = OK ]; then
+    echo "Tag-Ruleset: alle Tags geschützt."
+    [ "$bypass" = false ] || echo "Tag-Ruleset: Bypass nur Release-App und Admin."
+    exit 0
+  fi
+  printf '%s\n' "$befunde"
+  exit 1
+fi
+
+# ── KEIN BRANCH MIT TAG-NAMEN (Review R2 von LLH-2211, ADR-0132) ─────────────────────────────
+# `--tag-zweige [--bypass]` liest dieselbe Liste wie `--tags`. Verlangt ist ein aktives Ruleset
+# für Branches über `refs/heads/v*` (oder `~ALL`) ohne Ausnahmen mit der Regel creation:
+# `actions/checkout` mit `ref: <tag>` nähme einen Branch gleichen Namens vor dem Tag, und
+# `tag-herkunft.sh` weist einen Tag mit so einem Branch ab. `--bypass` (`--voll`): Bypass nur
+# Release-App und Admin, beide „always“ (wie am Tag-Ruleset; die App muss hier nicht stehen).
+if [ "${1:-}" = --tag-zweige ]; then
+  bypass=false
+  [ "${2:-}" != --bypass ] || bypass=true
+  antwort="$(cat)"
+  [ -n "$antwort" ] || { echo "Die Rulesets sind nicht lesbar: leere Antwort"; exit 2; }
+  if ! befunde="$(jq -r --argjson app "$RELEASE_APP" --argjson admin "$ADMIN_ROLLE" --argjson bypass "$bypass" '
+    def liste: if type == "array" then . else error("keine Liste") end;
+    liste
+    | [.[] | if type != "object" then error("kein Ruleset") else . end | select(.target == "branch")]
+    | map(. as $r
+        | ($r.conditions.ref_name | if type != "object" then error("keine Bedingung") else . end) as $bed
+        | select(($bed.include // [] | liste) | any(.[]; . == "refs/heads/v*" or . == "~ALL"))
+        | ($bed.exclude // [] | liste) as $exc
+        | ([$r.rules // [] | liste | .[] | .type]) as $typen
+        | {name: ($r.name // "?"), aktiv: ($r.enforcement == "active"), r: $r,
+           fehler: (
+             [$exc[] | "„\($r.name)“ nimmt \(.) aus; ein Branch mit Tag-Namen bliebe möglich."]
+             + (if ($typen | any(.[]; . == "creation")) then [] else ["„\($r.name)“ hat keine Regel creation (Restrict creations)."] end))})
+    | (map(select(.aktiv))) as $aktiv
+    | ($aktiv | map(select(.fehler == []))) as $gut
+    | if length == 0 then
+        ["Kein Branch-Ruleset über refs/heads/v*: jeder mit Push-Recht kann einen Branch mit dem Namen eines Tags anlegen, den ein Checkout vor dem Tag nähme. Anlegen nach docs/betrieb/environments.md."]
+      elif ($aktiv | length) == 0 then
+        ["Das Branch-Ruleset über refs/heads/v* ist nicht durchgesetzt (enforcement muss active sein): \(map(.name + " = " + (.r.enforcement // "?")) | join(", "))."]
+      elif ($gut | length) == 0 then
+        [$aktiv[] | .fehler[]]
+      elif $bypass then
+        [$gut[] | .r as $r | .name as $n
+          | if ($r | has("bypass_actors") | not) then error("Bypass-Liste nicht lesbar")
+            else
+              [$r.bypass_actors[] | select(((.actor_type == "Integration" and .actor_id == $app) or (.actor_type == "RepositoryRole" and .actor_id == $admin)) | not)
+                | "„\($n)“: Bypass für \(.actor_type) \(.actor_id // "-"); erlaubt nur die Release-App \($app) und die Rolle Admin."]
+              + [$r.bypass_actors[] | select(.bypass_mode != "always") | "„\($n)“: Bypass von \(.actor_type) \(.actor_id // "-") nur \(.bypass_mode); erwartet always."]
+            end] | flatten
+        | if length == 0 then ["OK"] else . end
+      else ["OK"] end
+    | .[]' <<< "$antwort" 2> /dev/null)"; then
+    echo "Die Rulesets sind nicht lesbar (unerwartete Form oder Bypass-Liste ohne Admin-Anmeldung): ${antwort:0:200}"
+    exit 2
+  fi
+  if [ "$befunde" = OK ]; then
+    echo "Branch-Ruleset: kein Branch refs/heads/v* anlegbar."
+    [ "$bypass" = false ] || echo "Branch-Ruleset: Bypass nur Release-App und Admin."
+    exit 0
+  fi
+  printf '%s\n' "$befunde"
+  exit 1
+fi
+
+# ── --voll (LLH-2211): alles, was nur ein Admin lesen kann ───────────────────────────────────
+# Mit Rubens `gh`-Anmeldung im Repository (`gh api` setzt {owner}/{repo} aus dem Remote ein):
+# Pflicht-Checks von alpha (wie ruleset.yml, PRUEF_APP_ID aus der Repo-Variable), Tag-Ruleset und
+# Branch-Ruleset gegen refs/heads/v* samt Bypass, die vier Environments samt Ref-Regeln, Prüfern
+# und Secret-Namen, und dass keins der Signier- und Release-Geheimnisse mehr Repository-Secret ist.
+# Runbook: docs/betrieb/environments.md.
+if [ "${1:-}" = --voll ]; then
+  selbst="$0"
+  repo='repos/{owner}/{repo}'
+  holen() { # <pfad> → Antwort; bei Fehler „nicht lesbar“ und Exit 2
+    local a
+    a="$(gh api "$repo/$1" 2> /dev/null)" || { echo "Nicht lesbar: gh api $repo/$1 (angemeldet als Admin? gh auth status)" >&2; exit 2; }
+    printf '%s' "$a"
+  }
+  rc=0
+  befunde=()
+  # Signier- und Release-Geheimnisse je Environment (Tabelle in docs/betrieb/environments.md).
+  SIGNATUR="TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8 ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8"
+  ASC="APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8"
+  ALLE_GEHEIMNISSE="$SIGNATUR RELEASE_APP_PRIVATE_KEY PRUEF_APP_PRIVATE_KEY"
+  erwartete_geheimnisse() { # <env>
+    case "$1" in
+      signatur) echo "$SIGNATUR" ;;
+      release) echo RELEASE_APP_PRIVATE_KEY ;;
+      pruefung) echo PRUEF_APP_PRIVATE_KEY ;;
+      helfer-pr) echo "$ASC" ;;
+    esac
+  }
+
+  # 1. Pflicht-Checks von alpha.
+  pruef_app="${PRUEF_APP_ID-}"
+  if [ -z "${PRUEF_APP_ID+x}" ]; then
+    pruef_app="$(gh api "$repo/actions/variables/PRUEF_APP_ID" --jq .value 2> /dev/null || true)"
+  fi
+  code=0
+  ausgabe="$(holen rules/branches/alpha | PRUEF_APP_ID="$pruef_app" "$selbst")" || code=$?
+  echo "$ausgabe"
+  [ "$code" -le "$rc" ] || rc="$code"
+
+  # 2. Tag-Ruleset mit Bypass.
+  ids="$(holen rulesets | jq -r '.[] | .id' 2> /dev/null)" || { echo "Die Rulesets sind nicht lesbar."; exit 2; }
+  liste="[]"
+  for id in $ids; do
+    [[ "$id" =~ ^[0-9]+$ ]] || { echo "Ruleset-ID nicht lesbar: ${id:0:40}"; exit 2; }
+    liste="$(jq -c --argjson r "$(holen "rulesets/$id")" '. + [$r]' <<< "$liste")"
+  done
+  code=0
+  ausgabe="$(printf '%s' "$liste" | "$selbst" --tags --bypass)" || code=$?
+  echo "$ausgabe"
+  [ "$code" -le "$rc" ] || rc="$code"
+  # 2b. Kein Branch mit Tag-Namen (Branch-Ruleset über refs/heads/v*) samt Bypass.
+  code=0
+  ausgabe="$(printf '%s' "$liste" | "$selbst" --tag-zweige --bypass)" || code=$?
+  echo "$ausgabe"
+  [ "$code" -le "$rc" ] || rc="$code"
+
+  # 3. Environments: Ref-Regeln, keine Prüfer außer an helfer-pr, Secret-Namen.
+  umgebungen="$(holen environments)" || exit 2
+  for env in signatur release pruefung helfer-pr; do
+    e="$(jq -c --arg n "$env" '[.environments[]? | select(.name == $n)] | first // empty' <<< "$umgebungen" 2> /dev/null)" \
+      || { echo "Environments nicht lesbar."; exit 2; }
+    if [ -z "$e" ]; then
+      befunde+=("Environment $env fehlt (docs/betrieb/environments.md).")
+      continue
+    fi
+    pruefer="$(jq -r '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' <<< "$e")"
+    warten="$(jq -r '[.protection_rules[]? | select(.type == "wait_timer" and (.wait_timer // 0) > 0)] | length' <<< "$e")"
+    eigene="$(jq -r '(.deployment_branch_policy // {}) | .custom_branch_policies == true' <<< "$e")"
+    case "$env" in
+      helfer-pr)
+        [ "$pruefer" -gt 0 ] || befunde+=("Environment helfer-pr hat keinen Pflichtprüfer: jeder PR mit Label testflight-helfer bekäme den API-Schlüssel ohne Freigabe.")
+        [ "$(jq -r '.deployment_branch_policy == null' <<< "$e")" = true ] \
+          || befunde+=("Environment helfer-pr ist auf Branches beschränkt: PR-Läufe (refs/pull/…) erreichten es nicht. Deployment branches and tags: No restriction.")
+        ;;
+      *)
+        [ "$pruefer" = 0 ] || befunde+=("Environment $env hat Pflichtprüfer: Release, Stau-Wächter und Pflichtnummern warteten auf eine Freigabe. Entfernen.")
+        [ "$warten" = 0 ] || befunde+=("Environment $env hat eine Wartezeit. Entfernen.")
+        if [ "$eigene" != true ]; then
+          befunde+=("Environment $env ohne eigene Ref-Regeln (Deployment branches and tags: Selected): jeder Branch erreichte es.")
+        else
+          ist="$(holen "environments/$env/deployment-branch-policies" | jq -r '[.branch_policies[]? | "\(.type // "branch"):\(.name)"] | sort | join(" ")')"
+          if [ "$env" = signatur ]; then soll="tag:v*"; else soll="branch:alpha branch:beta branch:main"; fi
+          [ "$ist" = "$soll" ] || befunde+=("Environment $env: Ref-Regeln „$ist“, erwartet „$soll“.")
+        fi
+        ;;
+    esac
+    namen=" $(holen "environments/$env/secrets?per_page=100" | jq -r '[.secrets[]?.name] | join(" ")') "
+    for g in $(erwartete_geheimnisse "$env"); do
+      case "$namen" in *" $g "*) ;; *) befunde+=("Environment $env: Secret $g fehlt.") ;; esac
+    done
+    for g in $ALLE_GEHEIMNISSE; do
+      case " $(erwartete_geheimnisse "$env") " in *" $g "*) continue ;; esac
+      case "$namen" in *" $g "*) befunde+=("Environment $env hält $g; das gehört nicht dorthin (Tabelle in docs/betrieb/environments.md).") ;; esac
+    done
+  done
+
+  # 4. Kein Signier- oder Release-Geheimnis mehr als Repository-Secret.
+  namen=" $(holen "actions/secrets?per_page=100" | jq -r '[.secrets[]?.name] | join(" ")') "
+  for g in $ALLE_GEHEIMNISSE; do
+    case "$namen" in *" $g "*) befunde+=("$g ist noch Repository-Secret: jeder Workflow auf jedem Branch liest es. Löschen (gh secret delete $g), es liegt im Environment.") ;; esac
+  done
+
+  if [ "${#befunde[@]}" -gt 0 ]; then
+    printf '%s\n' "${befunde[@]}"
+    [ "$rc" -ge 1 ] || rc=1
+  else
+    echo "Environments und Repository-Secrets in Ordnung."
+  fi
+  exit "$rc"
 fi
 
 PRUEF_APP="${PRUEF_APP_ID:-}"

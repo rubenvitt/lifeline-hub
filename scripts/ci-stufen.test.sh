@@ -305,7 +305,7 @@ done
 # Seit LLH-1988 (ADR-0080) jeder Kanal: welche Gruppe ein Kanal bekommt, entscheidet erst
 # testflight-verteilen.mjs, nicht die Bedingung des Jobs.
 pruefe "artefakte.yml: ios für jeden Kanal" fehlt "$ios_if" "needs.vorbereiten.outputs.vorab"
-pruefe "ios.yml: verteilen nach dem Upload" enthaelt "$(job "$IOSREL" verteilen)" "needs: testflight"
+pruefe "ios.yml: verteilen nach dem Upload" enthaelt "$(job "$IOSREL" verteilen)" "needs: [herkunft, testflight]"
 pruefe "ios.yml: verteilen auf Ubuntu" enthaelt "$(job "$IOSREL" verteilen)" "runs-on: ubuntu-latest"
 pruefe "ios.yml: verteilen fährt testflight-verteilen.mjs" \
   enthaelt "$(job "$IOSREL" verteilen)" "node scripts/ios/testflight-verteilen.mjs"
@@ -318,53 +318,87 @@ pruefe "artefakte.yml: freigeben wartet nicht auf ios" \
 
 echo "==> ci-stufen: ios-helfer.yml (TestFlight der Helfer-App)"
 # Der Upload der Helfer-App (ADR-0101): nur mit dem Label `testflight-helfer` am PR oder per
-# Handstart. Ein Upload bei jedem PR kostete macOS-Minuten und füllte TestFlight.
+# Handstart am Tag. Ein Upload bei jedem PR kostete macOS-Minuten und füllte TestFlight. Seit
+# LLH-2211 (ADR-0132) zwei Jobs: `pr` nur mit Freigabe (Environment `helfer-pr`), `tag` nur am
+# geprüften Tag (Environment `signatur`, nach `herkunft`).
 pruefe "ios-helfer.yml: PR und Handstart" nur_ausloeser "$IOSHELFER" "pull_request workflow_dispatch "
 pruefe "ios-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$IOSHELFER")" "types: [labeled, synchronize]"
-helfer_if="$(job_if "$IOSHELFER" testflight)"
+pruefe "ios-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+helfer_if="$(job_if "$IOSHELFER" pr)"
 for teil in "github.event.label.name == 'testflight-helfer'" \
-  "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')" \
-  "github.event_name == 'workflow_dispatch'"; do
-  pruefe "ios-helfer.yml: Job testflight nur mit $teil" enthaelt "$helfer_if" "$teil"
+  "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')"; do
+  pruefe "ios-helfer.yml: Job pr nur mit $teil" enthaelt "$helfer_if" "$teil"
 done
+pruefe "ios-helfer.yml: Job pr nie beim Handstart" fehlt "$helfer_if" "workflow_dispatch"
+pruefe "ios-helfer.yml: Job tag nur beim Handstart" gleich "$(job_if "$IOSHELFER" tag)" "github.event_name == 'workflow_dispatch'"
 pruefe "ios-helfer.yml liest nur" test "$(code_ohne_kommentar "$IOSHELFER" | grep -cE ': write')" = 0
-pruefe "ios-helfer.yml fährt scripts/ios/testflight.sh --app helfer" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "./scripts/ios/testflight.sh --app helfer --build"
-pruefe "ios-helfer.yml: Build-Nummer aus der Laufnummer plus 1000" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "LAUFNUMMER + 1000"
-pruefe "ios-helfer.yml installiert XcodeGen nur über das Skript" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "run: ./scripts/ios/xcodegen-installieren.sh"
-for geheim in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
-  pruefe "ios-helfer.yml reicht $geheim an das Skript" \
-    enthaelt "$(job "$IOSHELFER" testflight)" "$geheim: \${{ secrets.$geheim }}"
+for id in pr tag; do
+  pruefe "ios-helfer.yml ($id) fährt scripts/ios/testflight.sh --app helfer" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "./scripts/ios/testflight.sh --app helfer --build"
+  pruefe "ios-helfer.yml ($id): Build-Nummer aus der Laufnummer plus 1000" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "LAUFNUMMER + 1000"
+  pruefe "ios-helfer.yml ($id) installiert XcodeGen nur über das Skript" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "run: ./scripts/ios/xcodegen-installieren.sh"
+  for geheim in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
+    pruefe "ios-helfer.yml ($id) reicht $geheim an das Skript" \
+      enthaelt "$(job "$IOSHELFER" "$id")" "$geheim: \${{ secrets.$geheim }}"
+  done
 done
 pruefe "ios-helfer.yml: kein pull_request_target" fehlt "$(code_ohne_kommentar "$IOSHELFER")" "pull_request_target"
 pruefe "simulator-pruefung.sh testet auch die Helfer-App" \
   enthaelt "$(code_ohne_kommentar "$SKRIPTE/ios/simulator-pruefung.sh")" "-scheme LifelineHelfer"
 
 echo "==> ci-stufen: android-helfer.yml (APK der Helfer-App)"
-# Die signierte APK der Helfer-App (ADR-0101): nur mit dem Label `apk-helfer` am PR oder per
-# Handstart, mit demselben Schlüssel wie die Lifeline-App, als Artefakt (noch kein Kanal).
+# Die APK der Helfer-App (ADR-0101): nur mit dem Label `apk-helfer` am PR oder per Handstart am
+# Tag, als Artefakt (noch kein Kanal). Seit LLH-2211 (ADR-0132): am PR das Test-Paket mit dem
+# eingecheckten Debug-Schlüssel und ohne jedes Geheimnis, am Tag derselbe Schlüssel wie die
+# Lifeline-App (Environment `signatur`, nach `herkunft`).
 pruefe "android-helfer.yml: PR und Handstart" nur_ausloeser "$ANDROIDHELFER" "pull_request workflow_dispatch "
 pruefe "android-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$ANDROIDHELFER")" "types: [labeled, synchronize]"
-apk_helfer_if="$(job_if "$ANDROIDHELFER" apk)"
+pruefe "android-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$ANDROIDHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+apk_helfer_if="$(job_if "$ANDROIDHELFER" pr)"
 for teil in "github.event.label.name == 'apk-helfer'" \
-  "contains(github.event.pull_request.labels.*.name, 'apk-helfer')" \
-  "github.event_name == 'workflow_dispatch'"; do
-  pruefe "android-helfer.yml: Job apk nur mit $teil" enthaelt "$apk_helfer_if" "$teil"
+  "contains(github.event.pull_request.labels.*.name, 'apk-helfer')"; do
+  pruefe "android-helfer.yml: Job pr nur mit $teil" enthaelt "$apk_helfer_if" "$teil"
 done
+pruefe "android-helfer.yml: Job pr nie beim Handstart" fehlt "$apk_helfer_if" "workflow_dispatch"
+pruefe "android-helfer.yml: Job tag nur beim Handstart" gleich "$(job_if "$ANDROIDHELFER" tag)" "github.event_name == 'workflow_dispatch'"
 pruefe "android-helfer.yml liest nur" test "$(code_ohne_kommentar "$ANDROIDHELFER" | grep -cE ': write')" = 0
-pruefe "android-helfer.yml baut :helfer:assembleRelease" enthaelt "$(job "$ANDROIDHELFER" apk)" ":helfer:assembleRelease"
+ap="$(job "$ANDROIDHELFER" pr | grep -Ev '^[[:space:]]*#')"
+pruefe "android-helfer.yml (pr) baut :helfer:assemblePr" enthaelt "$ap" ":helfer:assemblePr"
+pruefe "android-helfer.yml (pr) ohne jedes Geheimnis und ohne Environment" \
+  test -z "$(grep -E 'secrets\.|^    environment:' <<< "$ap" || true)"
+pruefe "android-helfer.yml (pr) prüft das Debug-Zertifikat" \
+  enthaelt "$ap" 'grep -qx "Signer #1 certificate SHA-256 digest: $PR_ZERTIFIKAT"'
+pruefe "android-helfer.yml (pr) prüft das Paket .pr" enthaelt "$ap" "name='dev.rubeen.lifeline.helfer.pr'"
+pruefe "android-helfer.yml (pr) lädt ein eigenes Artefakt" enthaelt "$ap" "name: android-helfer-pr-apk"
+# Der Fingerabdruck im Workflow gehört zum eingecheckten Schlüssel (sonst prüfte der Lauf gegen
+# einen anderen). Ohne keytool (Java) eine Lücke, kein Rot.
+if command -v keytool > /dev/null 2>&1; then
+  fp="$(keytool -exportcert -keystore "$SKRIPTE/../android/helfer/pr-debug.keystore" -storepass android \
+    -alias androiddebugkey 2> /dev/null | sha256sum | cut -d' ' -f1 || true)"
+  pruefe "android-helfer.yml (pr): Fingerabdruck passt zu android/helfer/pr-debug.keystore" \
+    enthaelt "$ap" "PR_ZERTIFIKAT: ${fp:-keiner}"
+else
+  echo "  --   android-helfer.yml (pr): Fingerabdruck ungeprüft (kein keytool)"
+fi
+pruefe "build.gradle.kts: Build-Typ pr mit Suffix .pr und Debug-Schlüssel" \
+  enthaelt "$(tr -d ' \n' < "$SKRIPTE/../android/helfer/build.gradle.kts")" \
+  'create("pr"){initWith(getByName("release"))applicationIdSuffix=".pr"versionNameSuffix="-pr"signingConfig=signingConfigs.getByName("prTest")'
+at="$(job "$ANDROIDHELFER" tag)"
+pruefe "android-helfer.yml (tag) baut :helfer:assembleRelease" enthaelt "$at" ":helfer:assembleRelease"
 for geheim in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-  pruefe "android-helfer.yml: derselbe Schlüssel ($geheim)" \
-    enthaelt "$(job "$ANDROIDHELFER" apk)" "$geheim: \${{ secrets.$geheim }}"
+  pruefe "android-helfer.yml (tag): derselbe Schlüssel ($geheim)" \
+    enthaelt "$at" "$geheim: \${{ secrets.$geheim }}"
 done
-pruefe "android-helfer.yml prüft die Signatur" enthaelt "$(job "$ANDROIDHELFER" apk)" "apksigner\" verify"
-pruefe "android-helfer.yml: versionCode aus der Laufnummer plus 1000" \
-  enthaelt "$(job "$ANDROIDHELFER" apk)" "LAUFNUMMER + 1000"
-pruefe "android-helfer.yml lädt die APK als Artefakt" enthaelt "$(job "$ANDROIDHELFER" apk)" "name: android-helfer-apk"
+for id in pr tag; do
+  pruefe "android-helfer.yml ($id) prüft die Signatur" enthaelt "$(job "$ANDROIDHELFER" "$id")" "apksigner\" verify"
+  pruefe "android-helfer.yml ($id): versionCode aus der Laufnummer plus 1000" \
+    enthaelt "$(job "$ANDROIDHELFER" "$id")" "LAUFNUMMER + 1000"
+done
+pruefe "android-helfer.yml (tag) lädt die APK als Artefakt" enthaelt "$at" "name: android-helfer-apk"
 pruefe "android-helfer.yml: kein pull_request_target" fehlt "$(code_ohne_kommentar "$ANDROIDHELFER")" "pull_request_target"
 
 echo "==> ci-stufen: android-pruefung.yml"
@@ -423,7 +457,7 @@ for geheim in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIA
 done
 pruefe "android.yml: Bau ohne Schreibrecht" fehlt "$(job "$ANDROIDREL" bauen)" "contents: write"
 pruefe "android.yml: Release-Bau ohne Cache" fehlt "$(code_ohne_kommentar "$ANDROIDREL")" "cache: gradle"
-pruefe "android.yml: ablegen nach dem Bau" enthaelt "$(job "$ANDROIDREL" ablegen)" "needs: bauen"
+pruefe "android.yml: ablegen nach dem Bau" enthaelt "$(job "$ANDROIDREL" ablegen)" "needs: [herkunft, bauen]"
 pruefe "android.yml: Manifest aus android-kanal.mjs" \
   enthaelt "$(job "$ANDROIDREL" ablegen)" "node scripts/release/android-kanal.mjs --manifest"
 pruefe "android.yml: Kanäle aus android-kanal.mjs" \
@@ -647,11 +681,12 @@ u="$(schritt "$MIGK" offene-prs "Rote PRs umnummerieren (ohne Token)")"
 pruefe "migrationen-kanal.yml: umnummeriert wird ohne Push" enthaelt "$u" "migrationen-autofix.sh --nur-vorbereiten"
 pruefe "migrationen-kanal.yml: Umnummerieren ohne jedes Token" fehlt "$u" "TOKEN"
 pu="$(schritt "$MIGK" offene-prs "Umnummerierte PRs pushen")"
-pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das App-Token" \
-  enthaelt "$pu" 'APP_TOKEN: ${{ steps.pruef-token.outputs.token || steps.app-token.outputs.token }}'
+pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das Token der Prüf-App" \
+  enthaelt "$pu" 'APP_TOKEN: ${{ steps.pruef-token.outputs.token }}'
 pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migrationen-autofix.sh --nur-pushen"
-pruefe "migrationen-kanal.yml: das App-Token steht in genau einem Schritt" \
-  test "$(code_ohne_kommentar "$MIGK" | grep -c 'steps.app-token.outputs.token }}')" = 1
+# Seit LLH-2211 (ADR-0132) liegt der Schlüssel der Release-App nur im Environment `release`; der
+# Kanal-Lauf (Environment `pruefung`) nennt ihn nicht mehr, auch nicht im Übergang.
+pruefe "migrationen-kanal.yml: keine Release-App mehr" fehlt "$(code_ohne_kommentar "$MIGK")" "RELEASE_APP_"
 r="$(schritt "$SUITEN" rust "Rust-Suite")"
 pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur rust"
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
@@ -868,8 +903,8 @@ pruefe "migrationen-kanal.yml: Push-Token der Prüf-App nur mit Inhalts- und PR-
   enthaelt "$(tr -d ' \n' <<< "$mkc")" "id:pruef-tokenif:vars.PRUEF_APP_CLIENT_ID!=''&&steps.umnummerieren.outputs.bereit!=''&&steps.umnummerieren.outputs.bereit!='0'with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-contents:writepermission-pull-requests:write-"
 pruefe "migrationen-kanal.yml: Check-Token der Prüf-App nur mit checks: write" \
   enthaelt "$(tr -d ' \n' <<< "$mkc")" "with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:write-name:OhnePrüf-App"
-pruefe "migrationen-kanal.yml: Release-App nur ohne Prüf-App und nach dem Umnummerieren" \
-  enthaelt "$mk" "if: vars.PRUEF_APP_CLIENT_ID == '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0' && vars.RELEASE_APP_CLIENT_ID != ''"
+pruefe "migrationen-kanal.yml: Autofix nur mit Prüf-App" \
+  enthaelt "$mk" "if: steps.pruefen.outputs.reparieren != '0' && vars.PRUEF_APP_CLIENT_ID != ''"
 pruefe "migrationen-kanal.yml: das Push-Token nur im Push" \
   test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|"
 pruefe "migrationen-kanal.yml: das Check-Token nur beim Setzen" \
@@ -1247,12 +1282,353 @@ for probe in \
   pruefe "deployment.yml-Probe: abgewiesen: $(cut -c1-60 <<< "${probe//$X/<hex>}")" test "$(abbilder_gueltig "$probe" && echo ja || echo nein)" = nein
 done
 
+echo "==> ci-stufen: Signier- und Release-Geheimnisse nur in Environments (LLH-2211, ADR-0132)"
+# Ein Repository-Secret liest jeder Workflow auf jedem Branch. Die Signier- und Release-Schlüssel
+# liegen deshalb nur in Environments mit Ref-Regeln (`docs/betrieb/environments.md`): `signatur`
+# (nur Tags `v*`), `release` und `pruefung` (nur `alpha`, `beta`, `main`), `helfer-pr` (mit
+# Pflichtprüfer, nur die Kopie des App-Store-Connect-Schlüssels). Ein Job, der so ein Geheimnis
+# nennt, ohne sein Environment, läse nach dem Löschen der Repo-Secrets nur Leere; vorher läse er
+# das Repo-Secret, und genau das soll kein neuer Workflow mehr können.
+SIGNATUR_GEHEIMNISSE=" TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8 ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 "
+UMGEBUNGEN=" signatur release helfer-pr pruefung "
+# Zulässige Environments für ein Geheimnis, leer für eines außerhalb der Tabelle.
+umgebungen_fuer() { # <name>
+  case "$1" in
+    RELEASE_APP_PRIVATE_KEY) echo " release " ;;
+    PRUEF_APP_PRIVATE_KEY) echo " pruefung " ;;
+    APP_STORE_CONNECT_*) echo " signatur helfer-pr " ;;
+    *) case "$SIGNATUR_GEHEIMNISSE" in *" $1 "*) echo " signatur " ;; esac ;;
+  esac
+}
+job_umgebung() { # <datei> <id>
+  job "$1" "$2" | sed -nE 's/^    environment:[[:space:]]*([^[:space:]#]+).*/\1/p' | head -1
+}
+# Je Verstoß „<datei>:<job>:<geheimnis>“: ein Geheimnis der Tabelle in einem Job ohne passendes
+# Environment, im Kopf (`(kopf)`) oder über einen dynamischen Zugriff (`secrets[…]`, `toJSON`).
+geheimnis_ohne_umgebung() { # <ordner>
+  local f d id name erlaubt umg
+  for f in "$1"/*.yml; do
+    d="$(basename "$f")"
+    for name in $(kopf_code "$f" | grep -oE 'secrets\.[A-Za-z0-9_]+' | sed 's/^secrets\.//' | sort -u); do
+      [ -z "$(umgebungen_fuer "$name")" ] || echo "$d:(kopf):$name"
+    done
+    if code_ohne_kommentar "$f" | grep -qE 'secrets\[|toJSON\([[:space:]]*secrets[[:space:]]*\)'; then
+      echo "$d:(dynamisch):secrets"
+    fi
+    for id in $(job_ids "$f"); do
+      umg="$(job_umgebung "$f" "$id")"
+      ziel="$(job "$f" "$id" | grep -Ev '^[[:space:]]*#' | sed -nE 's#^    uses:[[:space:]]*\./\.github/workflows/([^[:space:]@]+).*#\1#p' | head -1)"
+      for name in $(job "$f" "$id" | grep -Ev '^[[:space:]]*#' | grep -oE 'secrets\.[A-Za-z0-9_]+' | sed 's/^secrets\.//' | sort -u); do
+        erlaubt="$(umgebungen_fuer "$name")"
+        [ -n "$erlaubt" ] || continue
+        if [ -n "$ziel" ]; then
+          weitergabe_ok "$f" "$id" "$1/$ziel" "$name" "$erlaubt" || echo "$d:$id:$name"
+          continue
+        fi
+        case "$erlaubt" in *" ${umg:-ohne} "*) ;; *) echo "$d:$id:$name" ;; esac
+      done
+    done
+  done
+}
+# Ein Aufrufer (`uses: ./.github/workflows/<ziel>`) trägt kein Environment. Ein Environment-Secret
+# kommt im aufgerufenen Workflow nur an, wenn der Aufrufer es weiterreicht (sonst leer, GitHub-Doku
+# „Creating a reusable workflow“; Review R1 von LLH-2211): per `secrets: inherit` oder unter
+# seinem eigenen Namen (`NAME: ${{ secrets.NAME }}`, keine andere Nennung im Job), und nur an einen
+# Workflow, dessen Job es in seinem Environment liest. Dort prüft die Regel oben den Job.
+weitergabe_ok() { # <datei> <job> <ziel-datei> <name> <erlaubte environments>
+  local j umg
+  job "$1" "$2" | grep -Ev '^[[:space:]]*#' | grep -E "secrets\.$4([^A-Za-z0-9_]|\$)" \
+    | gq -vxE "      $4: \\\$\{\{ secrets\.$4 \}\}[[:space:]]*" && return 1
+  [ -f "$3" ] || return 1
+  for j in $(job_ids "$3"); do
+    umg="$(job_umgebung "$3" "$j")"
+    case "$5" in *" ${umg:-ohne} "*) ;; *) continue ;; esac
+    job "$3" "$j" | grep -Ev '^[[:space:]]*#' | gq -E "secrets\.$4([^A-Za-z0-9_]|\$)" && return 0
+  done
+  return 1
+}
+# Je Job-Environment außerhalb der vier „<datei>:<job>:<name>“.
+fremde_umgebung() { # <ordner>
+  local f id umg
+  for f in "$1"/*.yml; do
+    for id in $(job_ids "$f"); do
+      umg="$(job_umgebung "$f" "$id")"
+      [ -z "$umg" ] && continue
+      case "$UMGEBUNGEN" in *" $umg "*) ;; *) echo "$(basename "$f"):$id:$umg" ;; esac
+    done
+  done
+}
+# Signiert wird nur nach der Tag-Herkunft: jeder Job mit `signatur` wartet auf den Job `herkunft`
+# derselben Datei, der ohne Environment und ohne Geheimnis `tag-herkunft.sh --ref "$GITHUB_REF"`
+# mit voller Geschichte fährt. In einem Workflow mit PR-Auslöser läuft ein Job mit `signatur` oder
+# `release` nur beim Handstart. Je Befund „<datei>:<job>:<stichwort>“.
+signatur_befunde() { # <ordner>
+  local f d id umg h
+  for f in "$1"/*.yml; do
+    d="$(basename "$f")"
+    for id in $(job_ids "$f"); do
+      umg="$(job_umgebung "$f" "$id")"
+      if [ "$umg" = signatur ]; then
+        job "$f" "$id" | gq -E '^    needs: (herkunft|\[(.*, )?herkunft(, .*)?\])[[:space:]]*$' || echo "$d:$id:needs-herkunft"
+        h="$(job "$f" herkunft | grep -Ev '^[[:space:]]*#')"
+        if [ -z "$h" ]; then
+          echo "$d:$id:kein-herkunft-job"
+        else
+          gq -E '^    environment:' <<< "$h" && echo "$d:herkunft:umgebung"
+          gq -E 'secrets\.' <<< "$h" && echo "$d:herkunft:geheimnis"
+          gq -F 'scripts/release/tag-herkunft.sh --ref "$GITHUB_REF"' <<< "$h" || echo "$d:herkunft:skript"
+          gq -E '^          fetch-depth: 0[[:space:]]*$' <<< "$h" || echo "$d:herkunft:geschichte"
+        fi
+      fi
+      if [ "$umg" = signatur ] || [ "$umg" = release ]; then
+        if ausloeser "$f" | gq -E '^pull_request'; then
+          [ "$(job_if "$f" "$id" | sed 's/[[:space:]]*$//')" = "github.event_name == 'workflow_dispatch'" ] \
+            || echo "$d:$id:pr-ausloeser"
+        fi
+      fi
+    done
+  done
+  return 0
+}
+
+v="$(geheimnis_ohne_umgebung "$WF")"
+pruefe "jedes Signier- und Release-Geheimnis nur in einem Job mit seinem Environment${v:+ (Verstöße: $(tr '\n' ' ' <<< "$v"))}" test -z "$v"
+v="$(fremde_umgebung "$WF")"
+pruefe "nur die Environments signatur, release, helfer-pr, pruefung${v:+ (fremd: $(tr '\n' ' ' <<< "$v"))}" test -z "$v"
+v="$(signatur_befunde "$WF")"
+pruefe "signatur nur nach der Tag-Herkunft, nie am PR${v:+ (Befunde: $(tr '\n' ' ' <<< "$v"))}" test -z "$v"
+# Wo die Schlüssel tatsächlich gebraucht werden: an genau diesen Jobs, nicht weniger (ein
+# fehlendes Environment fiele sonst erst am Release auf, wenn die Repo-Secrets gelöscht sind).
+for erwartet in desktop.yml:desktop:signatur android.yml:bauen:signatur ios.yml:testflight:signatur \
+  ios.yml:verteilen:signatur android-helfer.yml:tag:signatur ios-helfer.yml:tag:signatur \
+  ios-helfer.yml:pr:helfer-pr release.yml:release:release kanal-nachziehen.yml:nachziehen:release \
+  stau-waechter.yml:waechter:release pflichtnummern.yml:setzen:pruefung migrationen-kanal.yml:offene-prs:pruefung; do
+  IFS=: read -r d id umg <<< "$erwartet"
+  pruefe "$d: Job $id im Environment $umg" test "$(job_umgebung "$WF/$d" "$id")" = "$umg"
+done
+pruefe "android-helfer.yml: der PR-Bau ohne Environment" test -z "$(job_umgebung "$ANDROIDHELFER" pr)"
+for d in "$PR" "$SUITEN" "$E2E" "$MIG"; do
+  pruefe "$(basename "$d"): kein Job mit Environment" test -z "$(grep -E '^    environment:' "$d" || true)"
+done
+# Kein PR-Lauf erreicht den Schlüssel der Release-App (Bypass auf `alpha`), auch nicht über einen
+# aufgerufenen Workflow.
+v=""
+for d in $(pr_workflows "$WF"); do
+  code_ohne_kommentar "$WF/$d" | gq -F 'RELEASE_APP_PRIVATE_KEY' && v+="$d "
+done
+pruefe "RELEASE_APP_PRIVATE_KEY in keinem Workflow im PR-Kontext${v:+ ($v)}" test -z "$v"
+# Ein Environment-Secret kommt in einem aufgerufenen Workflow nur an, wenn der Aufrufer es
+# weiterreicht (Review R1 von LLH-2211): ci.yml reicht genau RELEASE_APP_PRIVATE_KEY unter seinem
+# Namen an release.yml, nichts sonst und kein `secrets: inherit`; der Job dort trägt `release`. Der
+# Aufruf läuft nur bei Push (ci.yml hat keinen PR-Auslöser), also nie mit PR-Code.
+pruefe "ci.yml: release reicht genau RELEASE_APP_PRIVATE_KEY weiter" \
+  test "$(job "$CI" release | grep -Ev '^[[:space:]]*#' | awk '/^    secrets:/ { im = 1; print; next } im && /^      / { print; next } { im = 0 }' | sed 's/[[:space:]]*$//')" \
+  = "$(printf '    secrets:\n      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}')"
+pruefe "ci.yml: kein secrets: inherit" fehlt "$(code_ohne_kommentar "$CI")" "secrets: inherit"
+pruefe "ci.yml: release nur bei Push" test "$(job_if "$CI" release | sed 's/[[:space:]]*$//')" = "github.event_name == 'push'"
+pruefe "ci.yml: ohne PR-Auslöser" nur_ausloeser "$CI" "push "
+pruefe "release.yml: workflow_call nimmt RELEASE_APP_PRIVATE_KEY an, nicht Pflicht" \
+  test "$(kopf_code "$WF/release.yml" | awk '/^  workflow_call:/ { im = 1; next } im && /^([^ ]|  ?[^ ])/ { im = 0 } im' | tr -d ' \n')" \
+  = "secrets:RELEASE_APP_PRIVATE_KEY:required:false"
+# Herkunft vor allem anderen in artefakte.yml; ios.yml baut in beiden Jobs den geprüften Commit.
+pruefe "artefakte.yml: vorbereiten prüft zuerst die Tag-Herkunft" \
+  test "$(schritte_mit "$ART" vorbereiten "" | sed -n '2p')" = "Tag und Herkunft prüfen"
+pruefe "artefakte.yml: Herkunft mit dem Ref des Laufs" \
+  enthaelt "$(job "$ART" vorbereiten)" 'scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$ROH_TAG"'
+pruefe "artefakte.yml: helfer startet am Tag" enthaelt "$(job "$ART" helfer)" '--ref "$TAG"'
+pruefe "ios.yml: Stand nur über die Herkunft" enthaelt "$(job "$IOSREL" herkunft)" '${STAND:+--stand "$STAND"}'
+for id in testflight verteilen; do
+  pruefe "ios.yml: $id checkt den geprüften Commit aus" \
+    enthaelt "$(job "$IOSREL" "$id")" 'ref: ${{ needs.herkunft.outputs.commit }}'
+done
+pruefe "ios.yml: kein Checkout von inputs.stand" fehlt "$(code_ohne_kommentar "$IOSREL")" "ref: \${{ inputs.stand"
+# Ein Branch gleichen Namens wie der Tag ginge bei `ref: <tag>` vor (Review R2 von LLH-2211): wo am
+# Tag gebaut oder signiert wird, checkt jeder Job den Commit aus, den die Herkunft ausgibt.
+for d in "$DESKTOPREL" "$ANDROIDREL"; do
+  pruefe "$(basename "$d"): herkunft gibt den Commit aus" \
+    enthaelt "$(job "$d" herkunft)" 'commit: ${{ steps.herkunft.outputs.commit }}'
+done
+pruefe "artefakte.yml: vorbereiten gibt den Commit der Herkunft aus" \
+  enthaelt "$(job "$ART" vorbereiten)" 'commit: ${{ steps.herkunft.outputs.commit }}'
+for d in "$DESKTOPREL" "$ANDROIDREL"; do
+  n="$(code_ohne_kommentar "$d" | grep -cE '^[[:space:]]+ref:' || true)"
+  pruefe "$(basename "$d"): alle $n Checkouts am Commit der Herkunft" \
+    test "$(code_ohne_kommentar "$d" | grep -cxE '[[:space:]]+ref: \$\{\{ needs\.herkunft\.outputs\.commit \}\}' || true)" = "$n"
+done
+n="$(code_ohne_kommentar "$ART" | grep -cE '^[[:space:]]+ref:' || true)"
+pruefe "artefakte.yml: alle $n Checkouts am Commit aus vorbereiten" \
+  test "$(code_ohne_kommentar "$ART" | grep -cxE '[[:space:]]+ref: \$\{\{ needs\.vorbereiten\.outputs\.commit \}\}' || true)" = "$n"
+# Je Checkout-Ref in einem Workflow, der am Tag baut oder signiert (artefakte, desktop, android,
+# ios, jeder mit einem Job in `signatur` oder `release`), der keinen geprüften Commit nennt:
+# „<datei>:<ref>“. Erlaubt: `needs.<job>.outputs.commit`, `refs/tags/…` (voll qualifiziert) und
+# der Kopf eines PRs (PR-Jobs der Helfer-Workflows).
+tag_ref_befunde() { # <ordner>
+  local f d
+  for f in "$1"/*.yml; do
+    d="$(basename "$f")"
+    case " artefakte.yml desktop.yml android.yml ios.yml " in
+      *" $d "*) ;;
+      *) code_ohne_kommentar "$f" | gq -E '^    environment:[[:space:]]*(signatur|release)([[:space:]#]|$)' || continue ;;
+    esac
+    code_ohne_kommentar "$f" | sed -nE 's/^[[:space:]]+(- )?ref:[[:space:]]*(.*[^[:space:]])[[:space:]]*$/\2/p' \
+      | grep -vxE '\$\{\{ needs\.[A-Za-z0-9_-]+\.outputs\.commit \}\}|refs/tags/.+|\$\{\{ github\.event\.pull_request\.head\.sha \}\}' \
+      | sed "s|^|$d:|" || true
+  done
+}
+v="$(tag_ref_befunde "$WF")"
+pruefe "kein Checkout am unqualifizierten Tag-Namen${v:+ (Befunde: $(tr '\n' ' ' <<< "$v"))}" test -z "$v"
+
+# Gegenproben: jede Regel schlägt an einem kleinen Gegenbeispiel an.
+probe="$(mktemp -d)"
+cat > "$probe/boese.yml" << 'PROBE'
+on:
+  pull_request:
+  workflow_dispatch:
+env:
+  K: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+jobs:
+  ohne:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          A: ${{ secrets.ANDROID_KEY_ALIAS }}
+          # B: ${{ secrets.APPLE_API_KEY }}
+          C: ${{ secrets.CODECOV_TOKEN }}
+        run: echo
+  falsch:
+    runs-on: ubuntu-latest
+    environment: helfer-pr
+    steps:
+      - env:
+          A: ${{ secrets.APPLE_API_KEY_P8 }}
+          R: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          S: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: echo
+  signiert:
+    if: github.event_name == 'workflow_dispatch' || true
+    runs-on: ubuntu-latest
+    environment: signatur
+    steps:
+      - env:
+          A: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: echo
+  fremd:
+    runs-on: ubuntu-latest
+    environment: produktion
+    steps:
+      - run: echo
+  dynamisch:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ALLE: ${{ toJSON(secrets) }}
+        run: echo
+PROBE
+cat > "$probe/gut.yml" << 'PROBE'
+on:
+  workflow_dispatch:
+jobs:
+  herkunft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          fetch-depth: 0
+      - run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
+  bauen:
+    needs: [herkunft, anderes]
+    runs-on: ubuntu-latest
+    environment: signatur
+    steps:
+      - env:
+          A: ${{ secrets.ANDROID_KEY_ALIAS }}
+          C: ${{ secrets.CODECOV_TOKEN }}
+        run: echo
+PROBE
+sed -e 's/fetch-depth: 0/fetch-depth: 1/' -e 's/^  herkunft:/  herkunft:\n    environment: release/' \
+  -e 's/--ref "$GITHUB_REF" //' -e 's/needs: \[herkunft, anderes\]/needs: anderes/' \
+  "$probe/gut.yml" > "$probe/mutant.yml"
+printf '      - env:\n          R: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}\n        run: echo\n' >> "$probe/mutant.yml"
+pruefe "Gegenprobe: Geheimnisse ohne passendes Environment fallen auf (Kopf, Job, falsches Environment, dynamisch)" \
+  test "$(geheimnis_ohne_umgebung "$probe" | tr '\n' ' ')" \
+  = "boese.yml:(kopf):TAURI_SIGNING_PRIVATE_KEY boese.yml:(dynamisch):secrets boese.yml:ohne:ANDROID_KEY_ALIAS boese.yml:falsch:APPLE_API_KEY_P8 boese.yml:falsch:RELEASE_APP_PRIVATE_KEY mutant.yml:bauen:RELEASE_APP_PRIVATE_KEY "
+pruefe "Gegenprobe: fremdes Environment fällt auf" test "$(fremde_umgebung "$probe" | tr '\n' ' ')" = "boese.yml:fremd:produktion "
+pruefe "Gegenprobe: signatur ohne Herkunft, mit gelockerter Herkunft und am PR fällt auf" \
+  test "$(signatur_befunde "$probe" | tr '\n' ' ')" \
+  = "boese.yml:signiert:needs-herkunft boese.yml:signiert:kein-herkunft-job boese.yml:signiert:pr-ausloeser mutant.yml:bauen:needs-herkunft mutant.yml:herkunft:umgebung mutant.yml:herkunft:skript mutant.yml:herkunft:geschichte "
+cat > "$probe/aufruf.yml" << 'PROBE'
+on:
+  push:
+jobs:
+  durchgereicht:
+    uses: ./.github/workflows/gut.yml
+    secrets:
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  umbenannt:
+    uses: ./.github/workflows/gut.yml
+    secrets:
+      SCHLUESSEL: ${{ secrets.ANDROID_KEY_ALIAS }}
+  doppelt:
+    uses: ./.github/workflows/gut.yml
+    with:
+      x: ${{ secrets.ANDROID_KEY_ALIAS }}
+    secrets:
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  falsches-ziel:
+    uses: ./.github/workflows/gut.yml
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+  ins-leere:
+    uses: ./.github/workflows/fehlt.yml
+    secrets:
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  erbt:
+    uses: ./.github/workflows/gut.yml
+    secrets: inherit
+PROBE
+pruefe "Gegenprobe: Weitergabe an einen aufgerufenen Workflow nur unter eigenem Namen an einen Job mit Environment" \
+  test "$(geheimnis_ohne_umgebung "$probe" | grep '^aufruf\.yml:' | tr '\n' ' ')" \
+  = "aufruf.yml:umbenannt:ANDROID_KEY_ALIAS aufruf.yml:doppelt:ANDROID_KEY_ALIAS aufruf.yml:falsches-ziel:RELEASE_APP_PRIVATE_KEY aufruf.yml:ins-leere:ANDROID_KEY_ALIAS "
+rm -rf "$probe"
+probe="$(mktemp -d)"
+cat > "$probe/signiert.yml" << 'PROBE'
+on:
+  workflow_dispatch:
+jobs:
+  bauen:
+    environment: signatur
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: ${{ needs.vorbereiten.outputs.tag }}
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: v1.2.3
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: ${{ needs.herkunft.outputs.commit }}
+          # ref: ${{ inputs.tag }}
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+PROBE
+printf 'on:\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - with:\n          ref: ${{ github.ref_name }}\n' > "$probe/artefakte.yml"
+printf 'on:\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - with:\n          ref: ${{ inputs.tag }}\n' > "$probe/anderes.yml"
+pruefe "Gegenprobe: Checkout am Tag-Namen fällt auf (nur wo am Tag gebaut wird)" \
+  test "$(tag_ref_befunde "$probe" | tr '\n' ' ')" \
+  = 'artefakte.yml:${{ github.ref_name }} signiert.yml:${{ inputs.tag }} signiert.yml:${{ needs.vorbereiten.outputs.tag }} signiert.yml:v1.2.3 '
+rm -rf "$probe"
+
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
 pruefe "ruleset.yml: nur auf alpha" enthaelt "$(kopf_code "$RULESET")" "branches: [alpha]"
 pruefe "ruleset.yml liest nur" test "$(code_ohne_kommentar "$RULESET" | grep -cE ': write')" = 0
 pruefe "ruleset.yml prüft mit ruleset-pruefen.sh" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh"
 pruefe "ruleset.yml liest die Regeln von alpha" enthaelt "$(job "$RULESET" pruefen)" "rules/branches/alpha"
+pruefe "ruleset.yml prüft das Tag-Ruleset (LLH-2211)" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh --tags < rulesets.json"
 
 echo "==> ci-stufen: Basis-Abbilder per Digest"
 # CI-08 (LLH-2214): `artefakte.yml` baut die Abbilder aus diesen Dockerfiles. Ein Tag allein

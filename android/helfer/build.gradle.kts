@@ -50,6 +50,15 @@ android {
     }
 
     signingConfigs {
+        // PR-Bauten (LLH-2211, ADR-0132, Nachtrag ADR-0101): ein eingecheckter Debug-Schlüssel ohne
+        // Geheimnis (Passwort `android` wie jeder Android-Debug-Keystore). Eine PR-APK ist ein
+        // Test-Paket neben der echten App; der Produktionsschlüssel kommt nie an PR-Code.
+        create("prTest") {
+            storeFile = file("pr-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (isReleaseSigned) {
             create("release") {
                 storeFile = file(keystorePath!!)
@@ -67,6 +76,16 @@ android {
             if (isReleaseSigned) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // `:helfer:assemblePr` (android-helfer.yml, Job `pr`): wie Release, aber eigenes Paket
+        // (`….helfer.pr`, neben der echten App installierbar, nie als Update darüber), Name mit
+        // „PR“ (src/pr/res) und immer der Debug-Schlüssel oben, auch wenn ANDROID_KEY* gesetzt ist.
+        create("pr") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".pr"
+            versionNameSuffix = "-pr"
+            signingConfig = signingConfigs.getByName("prTest")
+            matchingFallbacks += listOf("release")
         }
     }
 

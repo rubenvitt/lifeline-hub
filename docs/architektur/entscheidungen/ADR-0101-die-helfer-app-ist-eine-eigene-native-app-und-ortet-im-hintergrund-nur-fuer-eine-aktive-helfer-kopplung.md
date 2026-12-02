@@ -61,3 +61,12 @@ Ergänzt durch [ADR-0111](ADR-0111-die-helfer-app-empfaengt-auftraege-nur-fuer-e
 Es gibt zwei eigene native Apps mit eigener Kennung, eigenem Kern und eigener Auslieferung; die
 Hüllen bleiben unverändert. Die Hintergrundortung ist auf die Dauer einer Kopplung begrenzt, für
 die Person sichtbar und ohne gespeicherten Verlauf. Dafür fällt jede Ortung ohne Kopplung weg.
+
+## Nachtrag
+
+02.12.2026, LLH-2211: PR-Bauten der Android-Helfer-App sind **Test-Pakete**. Der Job `pr` von
+`android-helfer.yml` baut ohne Geheimnis den Build-Typ `pr` (`applicationIdSuffix ".pr"`, Name
+„Lifeline Helfer PR“), signiert mit dem eingecheckten `android/helfer/pr-debug.keystore`; er
+installiert sich neben der echten App und nie als deren Update. Mit dem Produktionsschlüssel
+baut nur der Job `tag` am Release-Tag nach geprüfter Herkunft
+([ADR-0132](ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md)).
