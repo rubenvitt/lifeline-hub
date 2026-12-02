@@ -68,7 +68,7 @@ Die Maske und die Liste sind dieselben wie auf der Seite der Stelle ([Betreuung]
 3. „Drucken / als PDF“ wählen; „Zurück zur Stelle“ führt zurück.
 
 Das Gerät druckt nur die Liste seiner eigenen Stelle. Jedes Öffnen steht im Zugriffsprotokoll
-jeder Person auf dem Blatt, mit dem Gerät als Abrufer. Das Blatt ist dasselbe wie auf der Seite
+der Betroffenen, im „Zugriffs-Audit“ jeder Person auf dem Blatt, mit dem Gerät als Abrufer. Das Blatt ist dasselbe wie auf der Seite
 der Stelle ([Betreuung](betreuung.md)).
 
 ### Belegung melden

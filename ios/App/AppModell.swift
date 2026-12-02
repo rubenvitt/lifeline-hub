@@ -80,6 +80,18 @@ final class AppModell {
             vorrat = Vorratsdienst(
                 ablage: Vorratsablage(verzeichnis: verzeichnis.appendingPathComponent("Oberflaechen")))
             liste = ablage.loadOrRecover()
+            // Nur auf diesem Gerät (HUEL-07): das Verzeichnis nicht in die Sicherung, die Schlüssel
+            // aus Versionen davor auf `ThisDeviceOnly`. Scheitert eins, versucht es der nächste Start.
+            do {
+                try Datenverzeichnis.prepare(verzeichnis)
+            } catch {
+                protokoll.error("App-Daten nicht aus der Sicherung genommen")
+            }
+            do {
+                try Schluesselbund.schutzklasseNachziehen()
+            } catch let fehler as Schluesselbund.Fehler {
+                protokoll.error("Schutzklasse der Push-Schlüssel nicht umgestellt: \(fehler.status)")
+            } catch {}
             // Eine unlesbare push.json legte Push sonst für immer still (`recoverIfUnreadable`).
             if pushablage.recoverIfUnreadable() {
                 protokoll.error("Push-Anmeldungen unlesbar, beiseitegelegt")

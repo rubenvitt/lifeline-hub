@@ -135,6 +135,10 @@ final class HelferModell {
         self.umgebung = umgebung
         switch umgebung {
         case .echt:
+            // Der Push-Schlüssel aus Versionen vor HUEL-07 bleibt nur noch auf diesem Gerät
+            // (`ios/AGENTS.md`, „Daten nur auf diesem Gerät“); scheitert es, versucht es der
+            // nächste Start.
+            try? Schluesselbund.schutzklasseNachziehen()
             ortung = Ortungsdienst()
             aktivitaet = LiveAktivitaet()
             anzeigename = UserDefaults.standard.string(forKey: Self.anzeigenameSchluessel) ?? ""

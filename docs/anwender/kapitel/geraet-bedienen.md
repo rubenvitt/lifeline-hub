@@ -16,8 +16,8 @@ Den Code zum Koppeln stellt die Einsatzleitung aus (siehe [Geräte koppeln](gera
 Was die einzelnen Ansichten können, steht in [UHS-Tablet und UHS-Laptop](geraet-uhs.md),
 [Betreuungsstelle](geraet-betreuungsstelle.md),
 [Bereitstellungsraum](geraet-bereitstellungsraum.md),
-[Einsatzabschnitt](geraet-einsatzabschnitt.md), [Verpflegung](geraet-verpflegung.md) und
-[Lagemonitor](lagemonitor.md).
+[Einsatzabschnitt](geraet-einsatzabschnitt.md), [Einheit](geraet-einheit.md),
+[Verpflegung](geraet-verpflegung.md) und [Lagemonitor](lagemonitor.md).
 
 ## Abläufe
 
