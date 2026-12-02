@@ -56,6 +56,7 @@ import {
   antragEinsatzText,
   antragKopierText,
 } from '../einsatz/spiegel/spiegelText';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 interface OfflineRecoveryDrawerProps {
   open: boolean;
@@ -287,6 +288,9 @@ export default function OfflineRecoveryDrawer({
   const [etb, setEtb] = useState<AbgelehnterEintrag[]>([]);
   const [schreibaktionen, setSchreibaktionen] = useState<AbgelehnteSchreibaktion[]>([]);
   const [nichtZugeordnet, setNichtZugeordnet] = useState(0);
+  /** Die Speicherkennung, unter der gezählt wurde (LLH-2205): Verwerfen nimmt dieselbe, damit nur
+   *  verschwindet, was die Zahl zeigte — lernt der Tab sie dazwischen, zählte sonst Fremdes mit. */
+  const gezaehltFuer = useRef<string | undefined>(undefined);
   const [laedt, setLaedt] = useState(false);
   const [aktionLaeuft, setAktionLaeuft] = useState<string | null>(null);
   const [geladenerScope, setGeladenerScope] = useState<string | null>(null);
@@ -328,16 +332,18 @@ export default function OfflineRecoveryDrawer({
       return;
     }
     setLaedt(true);
+    const kennung = aktuelleSpeicherKennung();
     try {
       const [etbEintraege, fachaktionen, legacy] = await Promise.all([
-        abgelehntLaden(benutzerId, einsatzId),
-        schreibaktionenAbgelehntLaden(benutzerId, einsatzId),
-        queueNichtZugeordnetZaehlen(),
+        abgelehntLaden(benutzerId, einsatzId, kennung),
+        schreibaktionenAbgelehntLaden(benutzerId, einsatzId, kennung),
+        queueNichtZugeordnetZaehlen(kennung),
       ]);
       if (ladeGeneration.current !== generation) return;
       setEtb(etbEintraege);
       setSchreibaktionen(fachaktionen);
       setNichtZugeordnet(legacy);
+      gezaehltFuer.current = kennung;
       setGeladenerScope(scopeKey);
     } catch (e) {
       if (ladeGeneration.current === generation) setLadeFehler(e);
@@ -576,7 +582,8 @@ export default function OfflineRecoveryDrawer({
                     ausfuehren(
                       legacyZeile,
                       'legacy:discard-all',
-                      async () => (await queueNichtZugeordnetAlleVerwerfen()) > 0,
+                      async () =>
+                        (await queueNichtZugeordnetAlleVerwerfen(gezaehltFuer.current)) > 0,
                       'Alte Offline-Daten ohne Zuordnung verworfen',
                     )
                   }

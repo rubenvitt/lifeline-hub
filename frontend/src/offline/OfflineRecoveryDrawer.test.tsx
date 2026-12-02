@@ -2,11 +2,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { App } from 'antd';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ladeVerpflegung } from '../api/verpflegung';
 import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { FELDKUECHE, stelle, verpflegungMitStellen } from '../test/verpflegungDaten';
 import OfflineRecoveryDrawer from './OfflineRecoveryDrawer';
+import { setzeSpeicherKennung } from '../auth/identitaet';
 import { countFruehereKopplung, confirmGeraetKonto } from './fruehereKopplung';
 import {
   OFFLINE_QUEUE_EVENT,
@@ -91,6 +92,49 @@ describe('OfflineRecoveryDrawer: nicht attribuierbare Legacy-Daten', () => {
     );
 
     await waitFor(async () => expect(await queueNichtZugeordnetZaehlen()).toBe(0));
+  });
+});
+
+describe('OfflineRecoveryDrawer: nicht zugeordnet nach Instanz (LLH-2205)', () => {
+  afterEach(() => setzeSpeicherKennung(undefined));
+
+  it('verwirft mit derselben Kennung, mit der gezählt wurde', async () => {
+    await queueLegacyEinreihenFuerTests(73, {
+      typ: 'meldung',
+      inhalt: 'alt',
+      client_id: 'legacy-1',
+    });
+    await schreibaktionEinreihen(
+      11,
+      7,
+      {
+        art: 'notiz',
+        person_id: 10,
+        bezeichnung: 'R-012',
+        daten: { text: 'andere Instanz', client_id: 'k2-1' },
+      },
+      'k2',
+    );
+    const user = userEvent.setup();
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+    expect(
+      await screen.findByText('1 Offline-Aktion · Inhalt nicht einsehbar, nicht übernehmbar'),
+    ).toBeInTheDocument();
+
+    // Zwischen Zählen und Verwerfen lernt der Tab seine Kennung.
+    setzeSpeicherKennung('k1');
+    await user.click(screen.getByRole('button', { name: 'Alle alten Offline-Daten verwerfen' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Alle alten Offline-Daten endgültig verwerfen' }),
+    );
+
+    await waitFor(() => expect(queueNichtZugeordnetAlleVerwerfen).toHaveBeenCalledWith(undefined));
+    await waitFor(async () => expect(await queueNichtZugeordnetZaehlen()).toBe(0));
+    expect(await schreibaktionenLaden(11, 7, 'k2')).toHaveLength(1);
   });
 });
 

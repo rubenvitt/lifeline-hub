@@ -153,6 +153,26 @@ describe('erfassungsSitzungBinden (LFH-785)', () => {
     expect(liesErfassungsSitzungswert(1, 'person', 'antreff_ort')).toBe('Ort von B');
   });
 
+  it('gleiche ID, andere Instanz (LLH-2205): die Werte gehen nicht über', () => {
+    erfassungsSitzungBinden(A, 'instanz-a');
+    schreibeErfassungsSitzungswert(1, 'person', 'antreff_ort', 'Sammelstelle Süd');
+
+    erfassungsSitzungBinden(A, 'instanz-b');
+
+    expect(liesErfassungsSitzungswert(1, 'person', 'antreff_ort')).toBeUndefined();
+  });
+
+  it('ein Merker ohne Kennung (vor LLH-2205) bleibt bei derselben ID und lernt die Kennung', () => {
+    erfassungsSitzungBinden(A);
+    schreibeErfassungsSitzungswert(1, 'person', 'antreff_ort', 'Sammelstelle Süd');
+
+    erfassungsSitzungBinden(A, 'instanz-a');
+    expect(liesErfassungsSitzungswert(1, 'person', 'antreff_ort')).toBe('Sammelstelle Süd');
+
+    erfassungsSitzungBinden(A, 'instanz-b');
+    expect(liesErfassungsSitzungswert(1, 'person', 'antreff_ort')).toBeUndefined();
+  });
+
   it('wirft nicht ohne sessionStorage', () => {
     mitSessionStorage(undefined, () => {
       expect(() => erfassungsSitzungBinden(A)).not.toThrow();

@@ -15,9 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
 import { ERWARTETER_BENUTZER_HEADER, apiSend, setzeErwartetenBenutzer } from '../api/client';
 import { AuthProvider, useAuth } from './AuthContext';
+import { aktuelleSpeicherKennung, setzeSpeicherKennung } from './identitaet';
 import type { AuthWechsel } from './authKanal';
 import { merkeOffeneAbmeldung, vergissOffeneAbmeldung } from './abmeldungOffen';
 import { sicherLesen } from '../lib/sichererSpeicher';
+import { queueEinreihen, queueLaden, queueLeerenFuerTests } from '../offline/queue';
+import { entwuerfeLeerenFuerTests, entwurfSpeichern } from '../etb/entwuerfe/entwurfStore';
+import { rohLesen } from '../test/rohIdb';
 import {
   BENUTZER_PRUEFEN,
   SITZUNG_ABGELAUFEN,
@@ -71,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   sitzungsMeldungZuruecksetzen();
   setzeErwartetenBenutzer(null);
+  setzeSpeicherKennung(undefined);
   vi.restoreAllMocks();
 });
 
@@ -165,6 +170,97 @@ describe('AuthProvider prüft den Benutzer (LFH-387)', () => {
     expect(screen.getByTestId('name')).toHaveTextContent('Anna Admin');
     // Solange der Konflikt steht, schreibt der Tab weiter als Anna — der Server lehnt ab.
     expect(await kopfBeimSchreiben()).toBe('1');
+  });
+
+  it('gleiche ID an einer anderen Instanz: Konflikt wie bei einem anderen Benutzer (LLH-2205)', async () => {
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    await starte();
+    sitzung = { ...anna, speicher_kennung: 'instanz-b' } as typeof anna;
+    pruefenAnstossen();
+    await waitFor(() =>
+      expect(screen.getByTestId('konflikt')).toHaveTextContent('Anna Admin→Anna Admin'),
+    );
+    expect(await kopfBeimSchreiben()).toBe('1');
+  });
+
+  it('kennt der Tab die Speicherkennung nicht, lernt er sie bei der Prüfung (LLH-2205)', async () => {
+    await starte();
+    expect(aktuelleSpeicherKennung()).toBeUndefined();
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    pruefenAnstossen();
+    await waitFor(() => expect(aktuelleSpeicherKennung()).toBe('instanz-a'));
+    expect(screen.getByTestId('konflikt')).toHaveTextContent('—');
+  });
+
+  it('nach einer Anmeldung fragt der Tab die Speicherkennung bei /me nach (LLH-2205)', async () => {
+    sitzung = null;
+    await starte('anonym');
+    server.use(
+      http.post('/api/auth/login', () => {
+        sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+        return HttpResponse.json(anna);
+      }),
+    );
+    await userEvent.click(screen.getByText('login'));
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Anna Admin'));
+    expect(aktuelleSpeicherKennung()).toBe('instanz-a');
+  });
+
+  it('übernimmt bei jeder Prüfung Zeilen und Entwürfe ohne Kennung, auch wenn der Tab sie kennt (LLH-2205)', async () => {
+    await queueLeerenFuerTests();
+    await entwuerfeLeerenFuerTests();
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    await starte();
+    // Ein Tab mit altem Bundle daneben merkt ohne Kennung vor.
+    await queueEinreihen(anna.id, 7, { typ: 'meldung', inhalt: 'alter Tab', client_id: 'alt-1' });
+    // Wie der alte Tab: ohne Kennung gespeichert.
+    setzeSpeicherKennung(undefined);
+    await entwurfSpeichern({
+      id: 'alt-entwurf',
+      benutzer_id: anna.id,
+      einsatz_id: 7,
+      inhalt: 'X',
+      typ: 'meldung',
+      erstellt_at: '2026-06-22T10:00:00.000Z',
+      geaendert_at: '2026-06-22T10:00:00.000Z',
+    });
+    setzeSpeicherKennung('instanz-a');
+    expect(await queueLaden(anna.id, 7, 'instanz-a')).toEqual([]);
+
+    pruefenAnstossen();
+
+    await waitFor(async () => expect(await queueLaden(anna.id, 7, 'instanz-a')).toHaveLength(1));
+    await waitFor(async () =>
+      expect(
+        ((await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as { instanz?: string }[]).map(
+          (e) => e.instanz,
+        ),
+      ).toEqual(['instanz-a']),
+    );
+  });
+
+  it('lernt der Tab die Kennung bei der Prüfung, bekommt auch der Lagebild-Kopf sie (LLH-2205)', async () => {
+    sitzung = null;
+    await starte('anonym');
+    // Die Nachfrage nach der Anmeldung scheitert: Sitzung und Kopf ohne Kennung.
+    server.use(
+      http.post('/api/auth/login', () => {
+        sitzung = 'netz';
+        return HttpResponse.json(anna);
+      }),
+    );
+    await userEvent.click(screen.getByText('login'));
+    await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('Anna Admin'));
+    await waitFor(async () => expect((await lagebildLesen())?.benutzer.id).toBe(anna.id));
+    expect((await lagebildLesen())?.benutzer.speicher_kennung).toBeUndefined();
+
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    pruefenAnstossen();
+
+    await waitFor(() => expect(aktuelleSpeicherKennung()).toBe('instanz-a'));
+    await waitFor(async () =>
+      expect((await lagebildLesen())?.benutzer.speicher_kennung).toBe('instanz-a'),
+    );
   });
 
   it('Konflikt löst sich, wenn die Sitzung wieder dem bisherigen Benutzer gehört', async () => {

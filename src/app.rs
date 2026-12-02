@@ -57,6 +57,9 @@ pub struct AppState {
     /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
     /// keine Schranke.
     pub speicher: crate::speicher::Speichergrenzen,
+    /// Client, Token-Bucket und Such-Cache des Geocoders (LLH-2349): ein Zustand je Anwendung,
+    /// damit das Limit des Dienstes für alle Einstiege zusammen gilt.
+    pub geocoder: crate::geocoding::Geocoder,
     /// Wer Betreiber ist (`--betreiber`, LLH-2222, ADR-0135). Vorgabe: keine Angabe, also an
     /// einer Ein-Org-Instanz jeder System-Admin.
     pub betreiber: crate::auth::betreiber::Betreiber,
@@ -3592,6 +3595,7 @@ mod tests {
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
             speicher: Default::default(),
+            geocoder: Default::default(),
             betreiber: Default::default(),
         }
     }

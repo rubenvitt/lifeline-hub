@@ -252,7 +252,11 @@ Die App aktualisiert sich selbst, ohne Google Play und ohne MDM
   innerhalb der 7 Tage, die die Artefakte leben) darf die Kanäle noch fortschreiben. Ist eine
   APK am Release kaputt: sie samt `.sha256` am Release von Hand löschen, dann Handstart.
 - **Handstart** (etwa nach dem Anlegen der Geheimnisse oder einem roten Bau): Actions →
-  „Android-App (APK)“ → „Run workflow“ mit dem Tag, etwa `v1.0.0-alpha.196`.
+  „Android-App (APK)“ → „Run workflow“, unter „Use workflow from“ den **Tag** wählen (nicht
+  `alpha`) und denselben Tag eingeben, etwa `v1.0.0-alpha.196`; per Kommandozeile
+  `gh workflow run android.yml --ref v1.0.0-alpha.196 -f tag=v1.0.0-alpha.196`. Mit einem Branch
+  als Ref bricht der Job „Tag-Herkunft prüfen“ ab: der Schlüssel liegt im Environment
+  `signatur`, das nur Tags `v*` erreichen (LLH-2211).
 - **Übersprungener Kanal-Stand:** GitHub hält je Kanal nur einen wartenden Job; kommt ein dritter
   dazu, bricht es den wartenden ab (Kopf von `.github/workflows/android.yml`). Der Kanal bleibt
   dann bis zum nächsten Release seines Kanals auf dem vorigen Stand; „Re-run failed jobs“ am Lauf
@@ -275,10 +279,14 @@ keytool -genkeypair -v -keystore lifeline-android.jks -alias lifeline -keyalg RS
 ```
 
 `keytool` fragt Passwort des Keystores, Passwort des Schlüssels (Enter übernimmt das des
-Keystores) und den Namen; als Name genügt „Lifeline Hub“. Dann die vier Geheimnisse des
-Repositorys setzen, ohne dass ein Wert im Terminal erscheint:
+Keystores) und den Namen; als Name genügt „Lifeline Hub“. Dann die vier Geheimnisse im
+Environment `signatur` setzen, ohne dass ein Wert im Terminal erscheint. Die Signier-Secrets liegen seit LLH-2211 nur im
+Environment `signatur` (Deployment-Refs nur Tags `v*`), nie als Repository-Secret; signiert wird
+nur ein Tag der Release-App auf seinem Kanal
+([ADR-0132](../architektur/entscheidungen/ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md),
+Einrichtung: [environments.md](environments.md)).
 
-| Secret (GitHub, Repository) | Inhalt |
+| Secret (GitHub, Environment `signatur`) | Inhalt |
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | die Datei `lifeline-android.jks` als Base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | Passwort des Keystores |
@@ -286,10 +294,10 @@ Repositorys setzen, ohne dass ein Wert im Terminal erscheint:
 | `ANDROID_KEY_PASSWORD` | Passwort des Schlüssels |
 
 ```bash
-base64 < lifeline-android.jks | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64
-gh secret set ANDROID_KEYSTORE_PASSWORD
-gh secret set ANDROID_KEY_ALIAS --body lifeline
-gh secret set ANDROID_KEY_PASSWORD
+base64 < lifeline-android.jks | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 --env signatur
+gh secret set ANDROID_KEYSTORE_PASSWORD --env signatur
+gh secret set ANDROID_KEY_ALIAS --env signatur --body lifeline
+gh secret set ANDROID_KEY_PASSWORD --env signatur
 ```
 
 **Sicherung außerhalb von GitHub:** Keystore-Datei und beide Passwörter in 1Password, Tresor

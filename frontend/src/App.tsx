@@ -266,7 +266,10 @@ const EINSTELLUNGEN_ROUTEN = (
  */
 function BetriebsLayout() {
   const { benutzer, konflikt, unterbrechung } = useAuth();
-  useOfflineSync(abgleichFuer(benutzer, konflikt !== null || unterbrechung !== null));
+  useOfflineSync(
+    abgleichFuer(benutzer, konflikt !== null || unterbrechung !== null),
+    benutzer?.speicher_kennung,
+  );
   // Org-Strom außerhalb eines Einsatzes (LFH-734); im Einsatz ruht er von selbst.
   useOrgLiveStream(benutzer != null);
   return (

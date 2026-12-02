@@ -2946,6 +2946,7 @@ mod finalisierung_tests {
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
             speicher: Default::default(),
+            geocoder: Default::default(),
             betreiber: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();

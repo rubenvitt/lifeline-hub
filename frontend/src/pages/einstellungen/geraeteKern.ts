@@ -28,7 +28,7 @@ export const ANSICHT_LABEL: Record<Funktionsansicht, string> = {
 /** Was eine Ansicht kann, in wenigen Fachwörtern für die Auswahl (kein Satz, LFH-1078). */
 export const ANSICHT_ZWECK: Record<Funktionsansicht, string> = {
   'uhs-tablet': 'Aufnahme, Patienten, Grundriss einer UHS',
-  'uhs-laptop': 'Wie Tablet, dazu Plätze, Material, Meldungen',
+  'uhs-laptop': 'Wie Tablet, dazu Plätze, Kräfte, Meldungen, Dateien, Material lesen',
   lagemonitor: 'Verdichtetes Lagebild, ohne Personendaten',
   betreuungsstelle: 'Belegung, Betroffene, Meldungen einer Betreuungsstelle',
   bereitstellungsraum: 'Kräfte an- und abmelden in einem Bereitstellungsraum',

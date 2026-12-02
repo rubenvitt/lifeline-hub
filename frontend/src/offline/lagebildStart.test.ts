@@ -109,3 +109,36 @@ describe('startEntscheidung (design.md D2)', () => {
     );
   });
 });
+
+describe('startEntscheidung an die Instanz gebunden (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+  const aHier = { ...A, speicher_kennung: EIGEN };
+
+  it('verwirft den Stand derselben ID von einer anderen Instanz', () => {
+    expect(
+      startEntscheidung(
+        { art: 'ok', benutzer: aHier },
+        satz({ benutzer: { ...A, speicher_kennung: FREMD } }),
+        JETZT,
+        BUSTER,
+      ),
+    ).toEqual({ benutzer: aHier, wiederherstellen: false, loeschen: true });
+  });
+
+  it('ein Kopf ohne Kennung gilt einmalig als eigener', () => {
+    expect(startEntscheidung({ art: 'ok', benutzer: aHier }, satz(), JETZT, BUSTER)).toEqual({
+      benutzer: aHier,
+      wiederherstellen: true,
+      loeschen: false,
+    });
+  });
+
+  it('ohne Server bleibt ein Kopf ohne Kennung die Offline-Identität', () => {
+    expect(startEntscheidung({ art: 'netzfehler' }, satz(), JETZT, BUSTER)).toEqual({
+      benutzer: A,
+      wiederherstellen: true,
+      loeschen: false,
+    });
+  });
+});

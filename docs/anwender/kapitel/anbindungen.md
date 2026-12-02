@@ -492,6 +492,8 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
   Funk-Gateway im Mesh-Netz. Er landet als unverifizierter Vorschlag im Meldungseingang des
   freigegebenen Einsatzes, nie als Meldung (siehe [Meldungen](meldungen.md)). Eine Anbindung mit
   diesem Recht steht im Paneel „Anbindungen“ und braucht die Freigabe wie die lesenden Rechte.
+  Freigeben lässt sie sich nur für einen Einsatz, den die Instanz selbst führt; an einem Spiegel
+  ist ihr Schalter gesperrt, denn Vorschläge nimmt die führende Instanz an.
   Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
   Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
 
@@ -551,7 +553,7 @@ bekommt keine Anfrage.
 Unter „Zustellungen“ stehen die letzten 50 Versuche mit Zeit, Nummer des Ereignisses oder
 „Test“, Ergebnis und Dauer. Was das Fremdsystem geantwortet hat, speichert der Server nicht.
 
-### Lage und Einsätze lesen braucht die Freigabe der Einsatzleitung
+### Lesen und Einreichen braucht die Freigabe der Einsatzleitung
 
 Eine Anbindung mit „Lage lesen“, „Einsätze lesen“ oder „Meldungen einreichen“ sieht und
 beschickt nur den Einsatz, den die Einsatzleitung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
@@ -559,10 +561,10 @@ hat, und höchstens einen. Ohne Freigabe geht nichts hinaus, auch kein Ereignis.
 Ihre Zeile nennt „liest“ mit der Bezeichnung des Einsatzes oder „kein Einsatz freigegeben“,
 solange die Anbindung weder widerrufen noch abgelaufen ist. Die
 Freigabe endet mit dem Abschluss des Einsatzes (auch wenn er danach wieder geöffnet wird), mit dem
-Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen beiden Rechten, wenn eines
+Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen drei Rechten, wenn eines
 dazukommt wie wenn eines wegfällt. Die
-Einsatzleitung hat Lage oder Einsatzkopf in einem bestimmten Umfang freigegeben und entscheidet
-über einen anderen neu.
+Einsatzleitung hat Lage, Einsatzkopf oder Meldungseingang in einem bestimmten Umfang freigegeben
+und entscheidet über einen anderen neu.
 Auch ein verlängertes „Gültig bis“ braucht eine neue Freigabe.
 Abläufe und Inhalt des Lagebilds: [Externe Lagemonitore](externe-lagemonitore.md).
 

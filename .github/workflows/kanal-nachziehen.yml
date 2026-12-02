@@ -35,6 +35,10 @@ jobs:
     name: ${{ inputs.tag }} nach beta
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Der Schlüssel der Release-App liegt nur im Environment `release` (LLH-2211, ADR-0132):
+    # gestartet wird der Lauf deshalb von `alpha` aus (Vorgabe in „Run workflow“); ein anderer
+    # Branch erreicht das Environment nicht.
+    environment: release
     steps:
       - name: Ist die Release-App eingerichtet?
         env:

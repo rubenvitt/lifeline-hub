@@ -176,7 +176,8 @@ Einsatz beenden / Widerruf ────► Sitzung ungültig ──────�
 3. **Anmelden.**
    - Die App löst den Code ein (`POST /api/devices/helpers/redeem`, Wort `helpers` aus dem
      Glossar). Gefragt werden ein Anzeigename als Freitext (etwa „Max M., San-Trupp 2“) und das
-     Ziel.
+     Ziel. Der Name ist eine Zeile: Steuerzeichen, Zeilenumbrüche und unsichtbare Formatzeichen
+     sind 400 (LLH-2193).
    - Das Ziel wählt die Kraft aus der Liste der Einheiten und Fahrzeuge des Einsatzes, Name und
      Rufname. Dazu kommt ein Häkchen „Mich als Person orten“, Vorgabe aus.
    - Der Server legt eine Helfer-Kopplung im Zustand `wartet` an, dazu ein Gerätekonto und eine
@@ -241,7 +242,9 @@ Einsatz beenden / Widerruf ────► Sitzung ungültig ──────�
     aktiv“ hängen an `geraet_kopplung`, und Stufe 2 nutzt deren Auftragswege.
 - **Routenliste `helfer`:**
   - im Zustand `wartet`: eigener Zustand, Zielliste, Ziel ändern, Abmelden, die gemeinsamen
-    Routen `auth/me` und `live`;
+    Routen `auth/me` und `live`. `live` antwortet hier 403 `not_confirmed` und belegt keinen
+    Platz; eine bestätigte Kopplung hält höchstens zwei Ströme und bekommt aus dem Ring nur
+    `lagged` (LLH-2193);
   - im Zustand `aktiv` zusätzlich `PUT /api/devices/me/position`, aber nicht mehr „Ziel
     ändern“. Ein neues Ziel setzt dann nur die Leitung, mit ETB-Eintrag.
   - `PUT /api/devices/me/position` steht auch im Zustand `wartet` in der Liste, antwortet dort
@@ -389,7 +392,9 @@ einem Kern:
   Live-Aktivität): Der Dienst sendet einmal `PUT /api/devices/me/position` mit `paused: true`
   und ohne Koordinate und hört dann auf zu orten. Der Server löscht dann die Personenposition
   und zeigt der Leitung „pausiert“; die Position an Einheit oder Fahrzeug bleibt als letzter
-  Stand. „Fortsetzen“ geht nur in der geöffneten App.
+  Stand. „Fortsetzen“ geht nur in der geöffneten App. Pausieren geht erst ab `aktiv` (vorher 409),
+  und nur eine Änderung erreicht die Leitung; Pausieren und Zielwechsel meldet der Server ihr
+  höchstens alle 5 s, mit einem Nachzügler für den letzten Stand (LLH-2193).
 - **Takt:** Gesendet wird höchstens alle 30 s und nur bei einer Bewegung über 25 m. Ohne
   Bewegung kommt alle 5 min ein Lebenszeichen, damit die Karte nicht „veraltet“ zeigt. Die
   Genauigkeit ist hoch nur bei Bewegung. Die Werte schlägt die Umsetzung vor (siehe „Dem

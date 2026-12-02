@@ -303,7 +303,9 @@ Die Einheit trägt „nicht übernommen“, bis die Einsatzleitung sie übernimm
 
 Ob ein Funkrufname schon im Einsatz steht, vergleicht die App ohne Groß- und Kleinschreibung und
 ohne doppelte Leerzeichen, mit Namen und Funkrufnamen der Einheiten und den Funkrufnamen der
-Fahrzeuge. Kräfte aus den Stammdaten bietet der Dialog nicht an.
+Fahrzeuge. Die Einheiten-Vorlagen der Stammdaten zählen dabei nicht mit. Umgekehrt fehlt unter
+„Aus den Stammdaten“ jede Vorlage, deren Name oder Funkrufname schon eine Kraft des Einsatzes oder
+eine ohne Netz vorgemerkte unangemeldete Kraft trägt.
 
 ### Kräfte aus einer Nachforderung
 

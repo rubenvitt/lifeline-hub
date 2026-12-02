@@ -1060,6 +1060,16 @@ function FensterTabelle(props: TableHTMLAttributes<HTMLTableElement>) {
 
 const FENSTER_KOMPONENTEN = { table: FensterTabelle, body: { wrapper: FensterKoerper } };
 
+/**
+ * Im Baummodus zeichnet die erste Spalte Einzug und Aufklappsymbol selbst (LFH-977,
+ * `tabellenSpalten`); antds eigenes Symbol entfällt. antd 6 nimmt das als Komponente
+ * `components.ExpandIcon`; `expandable.expandIcon` ist veraltet und warnt (LLH-2366).
+ * Modulweit, damit `components` je Render dieselbe Identität behält.
+ */
+const KeinAufklappSymbol = () => null;
+const BAUM_KOMPONENTEN = { ExpandIcon: KeinAufklappSymbol };
+const FENSTER_BAUM_KOMPONENTEN = { ...FENSTER_KOMPONENTEN, ExpandIcon: KeinAufklappSymbol };
+
 // ── Gemerktes Rendern (LFH-949, D4/D5) ───────────────────────────────────────────────
 
 /**
@@ -2524,7 +2534,15 @@ export default function Datensicht<T extends object, const K extends string>(
           onBearbeitungOffen={setBearbeitungOffen}
           columns={gemerkteSpalten}
           dataSource={tabellenZeilen}
-          components={virtuell ? FENSTER_KOMPONENTEN : undefined}
+          components={
+            baum
+              ? virtuell
+                ? FENSTER_BAUM_KOMPONENTEN
+                : BAUM_KOMPONENTEN
+              : virtuell
+                ? FENSTER_KOMPONENTEN
+                : undefined
+          }
           rowKey={(zeile) => schluessel(zeile)}
           loading={ladend}
           locale={leerInhalt != null ? { emptyText: leerInhalt } : undefined}
@@ -2585,9 +2603,9 @@ export default function Datensicht<T extends object, const K extends string>(
               ? {
                   childrenColumnName: baum.kinder,
                   expandedRowKeys: [...baum.aufgeklappt],
-                  // Einzug und Symbol zeichnet die erste Spalte selbst (LFH-977, `tabellenSpalten`).
+                  // Einzug und Symbol zeichnet die erste Spalte selbst (LFH-977, `tabellenSpalten`);
+                  // antds Symbol schaltet `BAUM_KOMPONENTEN` ab (LLH-2366).
                   indentSize: 0,
-                  expandIcon: () => null,
                   onExpandedRowsChange: (schluessel) => baum.onAufgeklappt([...schluessel]),
                   // Die ganze Zeile ist das Trefferziel, nicht das ~16 px breite Symbol (antd zeichnet es in fester
                   // Größe). Im Primitiv, damit es für jeden Baum gilt; `onZeileKlick` ist im Baummodus gesperrt.

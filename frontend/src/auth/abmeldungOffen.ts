@@ -15,6 +15,7 @@
  * Benutzer-id und Sitzungskennung.
  */
 import type { MeAntwort } from '../api/types';
+import type { SitzungsBenutzer } from './identitaet';
 import { ApiError } from '../api/client';
 import * as authApi from '../api/auth';
 import { sicherEntfernen, sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
@@ -90,7 +91,7 @@ export function istAufgegebeneSitzung(aufServer: MeAntwort): boolean {
  * gelingt der Ruf (oder antwortet 412), fällt der Merker mit `vergissOffeneAbmeldung(vorgang)`.
  * Synchron, damit er steht, bevor das lokale Abmelden die anderen Tabs anstößt.
  */
-export function beginneAbmeldung(bisher: MeAntwort): string {
+export function beginneAbmeldung(bisher: SitzungsBenutzer): string {
   const vorgang = neuerVorgang();
   schreiben({ benutzer: bisher.id, sitzung: bisher.sitzung ?? null, vorgang });
   return vorgang;
@@ -101,7 +102,7 @@ export function beginneAbmeldung(bisher: MeAntwort): string {
  * angemeldet, die Login-Antwort trägt sie nicht), fragt er jetzt `/me` — ohne das Abmelden
  * aufzuhalten. Ist der Merker schon vergessen (Anmeldung in einem anderen Tab), bleibt es dabei.
  */
-export function abmeldungGescheitert(bisher: MeAntwort, vorgang: string): void {
+export function abmeldungGescheitert(bisher: SitzungsBenutzer, vorgang: string): void {
   const offen = lesen();
   if (offen?.vorgang !== vorgang || offen.sitzung !== null) return;
   void (async () => {
@@ -123,7 +124,7 @@ export function abmeldungGescheitert(bisher: MeAntwort, vorgang: string): void {
 }
 
 /** Merker und gescheiterter Serverruf in einem, für einen Ruf, der schon gescheitert ist. */
-export function merkeOffeneAbmeldung(bisher: MeAntwort): string {
+export function merkeOffeneAbmeldung(bisher: SitzungsBenutzer): string {
   const vorgang = beginneAbmeldung(bisher);
   abmeldungGescheitert(bisher, vorgang);
   return vorgang;

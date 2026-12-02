@@ -3,12 +3,12 @@ import type {
   BenutzerAnzeige,
   EinsatzAnzeige,
   InfotelefonZaehler,
-  MeAntwort,
   ModulFreigabe,
   ModulFreigaben,
 } from '../api/types';
 import { modulRegistry } from '../einsatz/modulRegistry';
 import type { useAuth } from '../auth/AuthContext';
+import type { SitzungsBenutzer } from '../auth/identitaet';
 
 /**
  * Geteilte Datenfabriken für Tests. Die Vorgaben sind ein neutraler, vollständiger
@@ -76,12 +76,12 @@ export function adminFixture(overrides: Partial<BenutzerAnzeige> = {}): Benutzer
  * Admin, der Betreiber ist (LLH-2222, ADR-0135): an einer Instanz mit einer Organisation jeder
  * System-Admin. Nur er sieht Datenträger, Anmeldeweg-Schalter und die Karten-Registry bedienbar.
  */
-export function betreiberFixture(overrides: Partial<MeAntwort> = {}): MeAntwort {
+export function betreiberFixture(overrides: Partial<SitzungsBenutzer> = {}): SitzungsBenutzer {
   return { ...adminFixture(), betreiber: true, ...overrides };
 }
 
 /** Rückgabe eines gemockten `useAuth` mit festem Benutzer und Stub-Aktionen. */
-export function authWertFixture(benutzer: MeAntwort | null): ReturnType<typeof useAuth> {
+export function authWertFixture(benutzer: SitzungsBenutzer | null): ReturnType<typeof useAuth> {
   return {
     benutzer,
     geraet: benutzer?.geraet ?? null,

@@ -246,9 +246,13 @@ der installierten Version (LLH-1280, LLH-1545):
 
 Die Update-Archive signiert der Release-Lauf (`.github/workflows/desktop.yml`,
 aus `artefakte.yml`) mit einem Ed25519-Schlüssel (minisign). Den öffentlichen Teil trägt jede
-installierte App.
+installierte App. Die Signier-Secrets liegen seit LLH-2211 nur im
+Environment `signatur` (Deployment-Refs nur Tags `v*`), nie als Repository-Secret; signiert wird
+nur ein Tag der Release-App auf seinem Kanal
+([ADR-0132](../architektur/entscheidungen/ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md),
+Einrichtung: [environments.md](environments.md)).
 
-| Secret (GitHub, Repository) | Inhalt |
+| Secret (GitHub, Environment `signatur`) | Inhalt |
 |---|---|
 | `TAURI_SIGNING_PRIVATE_KEY` | privater Schlüssel (Inhalt der Datei) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | sein Passwort |
@@ -260,11 +264,11 @@ Gedankenstrich im Eintragsnamen nicht an, die Befehle verweisen deshalb auf die 
 und Datei:
 
 ```bash
-op read "op://Dev/jz5254ilixliaoxnlqji5iet7y/fme2d472smc4bmgqywiemt7fte" | gh secret set TAURI_SIGNING_PRIVATE_KEY
+op read "op://Dev/jz5254ilixliaoxnlqji5iet7y/fme2d472smc4bmgqywiemt7fte" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env signatur
 ```
 
 ```bash
-op read --no-newline "op://Dev/jz5254ilixliaoxnlqji5iet7y/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+op read --no-newline "op://Dev/jz5254ilixliaoxnlqji5iet7y/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
 ```
 
 **Der 1Password-Eintrag ist die Sicherung.** Geht der private Schlüssel
@@ -282,7 +286,7 @@ Der Release-Lauf signiert die Mac-App mit dem Zertifikat „Developer ID Applica
 (`cargo tauri build`) bleiben ad hoc signiert, denn `tauri.conf.json` trägt weiter `"-"`. Die
 Identität setzt nur der Release-Lauf.
 
-| Secret (GitHub, Repository) | Inhalt |
+| Secret (GitHub, Environment `signatur`) | Inhalt |
 |---|---|
 | `APPLE_CERTIFICATE` | `.p12` (Zertifikat samt privatem Schlüssel) als base64, einzeilig |
 | `APPLE_CERTIFICATE_PASSWORD` | Passwort der `.p12` |
@@ -301,11 +305,11 @@ Binärdaten verfälscht. Der Block braucht `bash` oder `zsh` (in `fish` vorher `
 d=$(mktemp -d) && chmod 700 "$d" \
   && op read --out-file "$d/c.p12" "op://Dev/baldywovbwvjv3heixiujyb54y/developer-id-p12" > /dev/null \
   && op read --out-file "$d/k.p8" "op://Dev/aqf66xquxzvnanz7nz4tleiwua/sqfd237hljf5wnirpxhkhv4dri" > /dev/null \
-  && base64 -i "$d/c.p12" | tr -d '\n' | gh secret set APPLE_CERTIFICATE \
-  && op read --no-newline "op://Dev/baldywovbwvjv3heixiujyb54y/password" | gh secret set APPLE_CERTIFICATE_PASSWORD \
-  && op read --no-newline "op://Dev/aqf66xquxzvnanz7nz4tleiwua/Issuer-ID" | gh secret set APPLE_API_ISSUER \
-  && op read --no-newline "op://Dev/aqf66xquxzvnanz7nz4tleiwua/username" | gh secret set APPLE_API_KEY \
-  && gh secret set APPLE_API_KEY_P8 < "$d/k.p8"; rm -rf "$d"
+  && base64 -i "$d/c.p12" | tr -d '\n' | gh secret set APPLE_CERTIFICATE --env signatur \
+  && op read --no-newline "op://Dev/baldywovbwvjv3heixiujyb54y/password" | gh secret set APPLE_CERTIFICATE_PASSWORD --env signatur \
+  && op read --no-newline "op://Dev/aqf66xquxzvnanz7nz4tleiwua/Issuer-ID" | gh secret set APPLE_API_ISSUER --env signatur \
+  && op read --no-newline "op://Dev/aqf66xquxzvnanz7nz4tleiwua/username" | gh secret set APPLE_API_KEY --env signatur \
+  && gh secret set APPLE_API_KEY_P8 --env signatur < "$d/k.p8"; rm -rf "$d"
 ```
 
 Fehlt eines der fünf Secrets, bricht der macOS-Bau mit einer Meldung ab. Tauri selbst würde die
@@ -362,9 +366,10 @@ unberührt.
   Die Abbilder bekommen nach der Freigabe den gleitenden Tag `:beta` (Alpha `:alpha`, stabil
   `:latest`, jeweils nur vorwärts, `scripts/release/abbild-kanal.mjs`). Ein Deployment gibt es
   für Beta nicht.
-- **Nachbau eines Vorab-Releases** mit Desktop: „Run workflow“ mit dem Tag und `desktop: true`,
-  ohne `freigeben`. Ist das Release veröffentlicht und neuer als der Kanal, schreibt der Lauf
-  ihn auch fort.
+- **Nachbau eines Vorab-Releases** mit Desktop: „Run workflow“ mit dem Tag als Ref („Use workflow
+  from“ → Tags) und als Eingabe `tag`, dazu `desktop: true`, ohne `freigeben`. Ein anderer Ref
+  bricht im Schritt „Tag und Herkunft prüfen“ ab (`scripts/release/tag-herkunft.sh`, LLH-2211).
+  Ist das Release veröffentlicht und neuer als der Kanal, schreibt der Lauf ihn auch fort.
 - `latest.json` erzeugt `scripts/release/desktop-manifest.mjs` aus den tatsächlich gebauten
   Paketen. Scheitert eine Plattform, fehlt sie im Manifest, statt ins Leere zu zeigen.
 - **Ein Release erscheint erst, wenn alles gebaut ist** (LFH-1054). `semantic-release` legt es
@@ -390,7 +395,8 @@ unberührt.
   gelistete Plattform ab (ganzer Lauf neu gestartet), bleibt das alte `latest.json`. Ein Nachbau
   eines veröffentlichten Tags wird in den Server- und Abbild-Jobs rot (nichts wird ersetzt).
 - **Entwurf ohne Bau** (der Schritt „Artefakte starten“ in `release.yml` ist gescheitert):
-  „Run workflow“ auf `artefakte.yml` mit dem Tag und `freigeben: true`.
+  „Run workflow“ auf `artefakte.yml` mit dem Tag als Ref („Use workflow from“ → Tags), dem Tag
+  als Eingabe und `freigeben: true`. Ein Start am Branch wird rot (Tag-Herkunft, ADR-0132).
 
 ## Im Browser anmelden (macOS, LFH-818)
 

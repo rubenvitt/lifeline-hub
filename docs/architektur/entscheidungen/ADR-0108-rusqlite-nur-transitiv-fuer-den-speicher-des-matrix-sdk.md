@@ -1,7 +1,7 @@
 ---
 id: ADR-0108
 titel: rusqlite kommt nur transitiv über die gepatchte Kopie von matrix-sdk-sqlite in den Server, für den Speicher des Matrix-SDK, nie für Daten des Hubs
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-26
 gilt_fuer:
   - Cargo.toml

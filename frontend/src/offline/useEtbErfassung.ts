@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, fehlerText } from '../api/client';
+import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { erfasseEtb, type NeuerEintrag } from '../api/etb';
 import type { EtbEintragAnzeige } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { huelleHaptics } from '../huelle/faehigkeiten';
 import {
   OFFLINE_QUEUE_EVENT,
@@ -89,7 +90,7 @@ export function useEtbErfassung(einsatzId: number, benutzerId?: number) {
       setAusstehendStand({ scope: scopeKey, werte: [] });
       return;
     }
-    const geladen = await queueLaden(benutzerId, einsatzId);
+    const geladen = await queueLaden(benutzerId, einsatzId, aktuelleSpeicherKennung());
     if (
       montiert.current &&
       aktiverScope.current.key === scopeKey &&
@@ -107,7 +108,7 @@ export function useEtbErfassung(einsatzId: number, benutzerId?: number) {
       setAbgelehntStand({ scope: scopeKey, werte: [] });
       return;
     }
-    const geladen = await abgelehntLaden(benutzerId, einsatzId);
+    const geladen = await abgelehntLaden(benutzerId, einsatzId, aktuelleSpeicherKennung());
     if (
       montiert.current &&
       aktiverScope.current.key === scopeKey &&
@@ -141,16 +142,15 @@ export function useEtbErfassung(einsatzId: number, benutzerId?: number) {
       if (!darfFortsetzen()) return;
       // Erst innerhalb des Locks lesen: ein wartender Tab darf nicht mit einem
       // veralteten Snapshot weiterarbeiten.
-      const liste = await queueLaden(benutzerId, einsatzId);
+      const liste = await queueLaden(benutzerId, einsatzId, aktuelleSpeicherKennung());
       // Vor dem Senden: die Live-Meldung kann vor `ladeAusstehend` eintreffen (Review LLH-1833).
       rememberClientIds(liste.map((a) => a.eintrag.client_id));
       let transientOffen = false;
       for (const a of liste) {
         if (!darfFortsetzen()) break;
         try {
-          await erfasseEtb(einsatzId, a.eintrag, {
-            offlineQueueBenutzerId: benutzerId,
-          });
+          // Mit der Kennung der Zeile (LLH-2205): weicht die des Servers ab, bleibt sie liegen.
+          await erfasseEtb(einsatzId, a.eintrag, queueSendOptionen(benutzerId, a.instanz));
           if (!darfFortsetzen()) break;
           await queueEntfernen(benutzerId, a.id!);
         } catch (e) {
@@ -245,9 +245,7 @@ export function useEtbErfassung(einsatzId: number, benutzerId?: number) {
         const angenommen: EtbEintragAnzeige | AntragAngenommen = await erfasseEtb(
           einsatzId,
           mitId,
-          {
-            offlineQueueBenutzerId: benutzerId,
-          },
+          queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
         );
         // Haptik der Hülle (Spec `huellen-vertrag`): der Server hat angenommen — auch ein Antrag
         // am Spiegel ist angenommen, nur noch ohne Nummer.
@@ -262,7 +260,7 @@ export function useEtbErfassung(einsatzId: number, benutzerId?: number) {
       } catch (e) {
         if (istOfflineTransient(e)) {
           if (e instanceof ApiError && e.status === 401) meldeSitzungAbgelaufen();
-          await queueEinreihen(benutzerId, einsatzId, mitId);
+          await queueEinreihen(benutzerId, einsatzId, mitId, aktuelleSpeicherKennung());
           // Vorgemerkt, nicht angenommen: `tap` statt `success`, es gibt noch keine Nummer.
           huelleHaptics('tap');
           await ladeAusstehend();

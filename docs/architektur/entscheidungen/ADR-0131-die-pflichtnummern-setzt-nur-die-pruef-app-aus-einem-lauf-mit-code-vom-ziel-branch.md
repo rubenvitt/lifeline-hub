@@ -71,10 +71,9 @@ Workflow; bei Commit-Status griff eine Quellbindung am 14.11.2026 nicht.
 ## Konsequenzen
 
 Nach der Umstellung setzt ein PR die Pflichtnummern nicht mehr selbst: `pull_request_target`
-läuft in der Fassung von `alpha`, und das Ruleset nimmt nur die Prüf-App an. **Weder fälschen
-noch beeinflussen** kann er sie erst, wenn auch `RELEASE_APP_PRIVATE_KEY` nur in einem
-Environment liegt und Tags geschützt sind (LLH-2211); bis dahin Rest-Risiko R59. Der Release-Key
-wird für den Autofix nicht mehr gebraucht. Grenzen (Check-Run am Commit bei Basiswechsel,
-übersprungene ADR-Prüfung, Schlüssel neben dem Autofix im Kanal-Lauf, `Schnellprüfungen` und
-`Server-Binary` bleiben fälschbar): `docs/betrieb/pruef-app.md`, „Grenzen“. Präzisiert ADR-0048,
-ergänzt ADR-0049 (Nachtrag dort).
+läuft in der Fassung von `alpha`, und das Ruleset nimmt nur die Prüf-App an. Nachtrag LLH-2211:
+**weder fälschen noch beeinflussen** kann er sie, seit der Release-Key nur im Environment
+`release` liegt und Tags geschützt sind (ADR-0132, `docs/betrieb/environments.md`). Grenzen
+(Check-Run am Commit bei Basiswechsel, übersprungene ADR-Prüfung, Schlüssel neben dem Autofix im
+Kanal-Lauf, `Schnellprüfungen` und `Server-Binary` bleiben fälschbar):
+`docs/betrieb/pruef-app.md`, „Grenzen“. Präzisiert ADR-0048, ergänzt ADR-0049 (Nachtrag dort).

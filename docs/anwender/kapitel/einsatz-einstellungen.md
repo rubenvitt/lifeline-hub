@@ -2,7 +2,7 @@
 titel: Einstellungen des Einsatzes und Module
 gruppen: [fuehrung]
 reihenfolge: 600
-quellen: [frontend/src/pages/EinsatzEinstellungenPage.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAllgemein.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzModule.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzAbloesung.tsx, frontend/src/pages/einstellungen/EinsatzGrenzwerte.tsx, frontend/src/abloesung/GrenzwerteModal.tsx, frontend/src/abloesung/grenzwerte.ts, src/routes/abloesung_schichtplan.rs, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx, frontend/src/pages/einstellungen/EinsatzBenachrichtigungen.tsx, frontend/src/pages/einstellungen/EinsatzUnterkunft.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/routes/unterkunft_richtwerte.rs, src/benachrichtigung/vorgabe.rs, src/benachrichtigung/aufloesung.rs, src/routes/lagekennzahl_wahl.rs, frontend/src/abloesung/SchichtmodellModal.tsx, src/routes/abloesung.rs, frontend/src/pages/einstellungen/optionen.ts, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/aufbewahrung/fristModell.ts, src/einsatz/berechtigung.rs, src/einsatz/kontext.rs, src/einsatz/effektiv.rs, src/einsatz/modul_override.rs, src/einsatz/repo.rs, src/routes/einsatz.rs, src/meldung/repo.rs, src/auftrag/repo.rs]
+quellen: [frontend/src/pages/EinsatzEinstellungenPage.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAllgemein.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzModule.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzAbloesung.tsx, frontend/src/pages/einstellungen/EinsatzGrenzwerte.tsx, frontend/src/abloesung/GrenzwerteModal.tsx, frontend/src/abloesung/grenzwerte.ts, src/routes/abloesung_schichtplan.rs, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx, frontend/src/pages/einstellungen/EinsatzBenachrichtigungen.tsx, frontend/src/pages/einstellungen/EinsatzUnterkunft.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/routes/unterkunft_richtwerte.rs, src/benachrichtigung/vorgabe.rs, src/benachrichtigung/aufloesung.rs, src/routes/lagekennzahl_wahl.rs, frontend/src/abloesung/SchichtmodellModal.tsx, src/routes/abloesung.rs, frontend/src/pages/einstellungen/optionen.ts, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/aufbewahrung/fristModell.ts, src/einsatz/berechtigung.rs, src/einsatz/kontext.rs, src/einsatz/effektiv.rs, src/einsatz/modul_override.rs, src/einsatz/repo.rs, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/components/vorgabeText.ts, src/routes/einsatz.rs, src/meldung/repo.rs, src/auftrag/repo.rs]
 ---
 
 ## Überblick
@@ -73,11 +73,12 @@ Für Einsatzleitung und Führungspersonal:
 
 2. Um ein Schichtmodell der Organisation zu übernehmen, unter „Schichtmodell der Organisation“
    eines wählen und „Übernehmen“ wählen.
-3. Für eigene Werte „Werte ändern“ (ohne Vorgabe „Eigene Werte setzen“) wählen, „Bezeichnung“,
-   „Typ“ und Rhythmus bzw. „Wechselzeiten“ und „Mindestdauer“ eintragen, nach Bedarf unter
-   „Vorwarnung … · Planungsvorlauf …“ beide Werte, und „Speichern“ wählen.
-4. Ohne Vorgabe „Vorgabe entfernen“ wählen. War das ein Versehen, in der Meldung „Rückgängig“
+3. Für eigene Werte „Werte ändern“ wählen (hat der Einsatz noch kein Schichtmodell: „Eigene
+   Werte setzen“), „Bezeichnung“, „Typ“ und Rhythmus bzw. „Wechselzeiten“ und „Mindestdauer“
+   eintragen, nach Bedarf unter „Vorwarnung … · Planungsvorlauf …“ beide Werte, und „Speichern“
    wählen.
+4. Soll der Einsatz ohne Schichtmodell arbeiten, „Vorgabe entfernen“ wählen. War das ein
+   Versehen, in der Meldung „Rückgängig“ wählen.
 
 Jede Änderung gilt sofort, ohne Speichern-Leiste. Die App meldet „Vorgabe des Einsatzes
 gespeichert“.
@@ -185,9 +186,10 @@ Wer ein Formular mit ungespeicherten Eingaben verlassen will, bekommt die Rückf
 
 ### Schichtmodell des Einsatzes
 
-Beim Anlegen bekommt ein Einsatz eine Kopie des Schichtmodells, das die Organisation als Vorgabe
-führt; der Dialog „Neuen Einsatz anlegen“ nennt es in der Zeile „Schichtmodell: … (Vorgabe)“.
-Ohne Vorgabe der Organisation hat der Einsatz keine. „Übernehmen“ kopiert ein Modell der
+Beim Anlegen bekommt ein Einsatz eine Kopie des Schichtmodells seiner Einsatz-Vorlage, wenn sie
+eines vorgibt, sonst des Schichtmodells, das die Organisation als Vorgabe führt. Der Dialog „Neuen
+Einsatz anlegen“ nennt es in der Zeile „Schichtmodell: … (Vorgabe Vorlage)“ oder „Schichtmodell: …
+(Vorgabe)“. Hat weder die Vorlage noch die Organisation eines, hat der Einsatz keine Vorgabe. „Übernehmen“ kopiert ein Modell der
 Organisation; spätere Änderungen in den Stammdaten erreichen den Einsatz nicht. Ändert sich die
 Vorgabe, rechnen die laufenden Schichten neu, die ihr folgen. Entfernen lässt ihren Rhythmus
 stehen, die Vorwarnung fällt auf 30 Minuten. Jede Änderung steht im Einsatztagebuch als

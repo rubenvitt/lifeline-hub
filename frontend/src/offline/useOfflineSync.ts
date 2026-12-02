@@ -8,7 +8,7 @@ import {
   quittiereBenachrichtigung,
 } from '../api/benachrichtigungen';
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
-import { ApiError, fehlerText } from '../api/client';
+import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
 import { erfasseEtb } from '../api/etb';
 import { legePersonAn } from '../api/einsatzPerson';
@@ -49,31 +49,37 @@ export function abgleichFuer(benutzer: { id: number } | null, ruht: boolean): nu
   return ruht || !benutzer ? undefined : benutzer.id;
 }
 
-/** Globaler Queue-Flush für genau die aktuell angemeldete, datenbankweit
- * eindeutige Benutzer-ID. Fremde und unzugeordnete Legacy-Zeilen werden weder
- * geladen noch automatisch gesendet. */
-export function useOfflineSync(benutzerId?: number): void {
+/** Globaler Queue-Flush für genau die aktuell angemeldete Identität: Benutzer-ID und
+ * Speicherkennung der Instanz (LLH-2205, ADR-0128). Fremde Benutzer, Zeilen einer anderen
+ * Instanz und unzugeordnete Legacy-Zeilen werden weder geladen noch automatisch gesendet. Jede
+ * Zeile geht mit ihrer eigenen Kennung im Kopf `X-Offline-Queue-Instanz` hinaus; weicht die des
+ * Servers ab (Instanzwechsel während des Sendens), antwortet er 412, und die Zeile bleibt. Ohne
+ * bekannte Kennung (`instanz` `undefined`) gelten nur Zeilen ohne Kennung, wie vor dem Update. */
+export function useOfflineSync(benutzerId?: number, instanz?: string): void {
   const qc = useQueryClient();
   const flusht = useRef(false);
   const erneutAngefordert = useRef(false);
-  const aktiverBenutzer = useRef(benutzerId);
-  aktiverBenutzer.current = benutzerId;
+  // Benutzer und Kennung als ein Schlüssel: ändert sich eines, bricht ein laufender Durchlauf ab.
+  const identitaet = benutzerId == null ? undefined : `${benutzerId}@${instanz ?? ''}`;
+  const aktiverBenutzer = useRef(identitaet);
+  aktiverBenutzer.current = identitaet;
   const montiert = useRef(true);
   const backoffStufe = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => {});
 
   const verarbeiteEinsatz = useCallback(
-    async (aktuellerBenutzerId: number, elemente: QueueElement[]) => {
+    async (aktuellerBenutzerId: number, aktuelleIdentitaet: string, elemente: QueueElement[]) => {
       let transientOffen = false;
       for (const element of elemente) {
-        if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+        // Die Zeile geht mit ihrer eigenen Kennung hinaus (LLH-2205); Altzeilen ohne Kennung
+        // senden keinen Instanz-Kopf.
+        const optionen = queueSendOptionen(aktuellerBenutzerId, element.wert.instanz);
+        if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
         try {
           if (element.art === 'etb') {
-            await erfasseEtb(element.wert.einsatz_id, element.wert.eintrag, {
-              offlineQueueBenutzerId: aktuellerBenutzerId,
-            });
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            await erfasseEtb(element.wert.einsatz_id, element.wert.eintrag, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             await queueEntfernen(aktuellerBenutzerId, element.wert.id!);
             void qc.invalidateQueries({ queryKey: einsatzKeys.etb(element.wert.einsatz_id) });
             continue;
@@ -86,11 +92,9 @@ export function useOfflineSync(benutzerId?: number): void {
             const person: Person | AntragAngenommen = await legePersonAn(
               element.wert.einsatz_id,
               aktion.daten,
-              {
-                offlineQueueBenutzerId: aktuellerBenutzerId,
-              },
+              optionen,
             );
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Am Spiegel (LLH-1492) wird aus der Vormerkung ein Antrag: angenommen, noch ohne
             // Person; die Antragsliste zeigt ihn (`ANTRAG_EREIGNIS` aus `apiSend`).
             if (isAntragAngenommen(person)) {
@@ -140,11 +144,9 @@ export function useOfflineSync(benutzerId?: number): void {
             const meldung: Meldung | AntragAngenommen = await legeMeldungAn(
               element.wert.einsatz_id,
               aktion.daten,
-              {
-                offlineQueueBenutzerId: aktuellerBenutzerId,
-              },
+              optionen,
             );
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
             // Am Spiegel (LLH-1492): ein Antrag, noch keine Meldung, nichts zu melden.
             if (isAntragAngenommen(meldung)) continue;
@@ -164,7 +166,6 @@ export function useOfflineSync(benutzerId?: number): void {
             // Stand- und Belegungsmeldungen: die Seite lädt über dieselben Keys nach wie online.
             // Der Eintrag trägt keine URL, nur die Kennung: ein vor LLH-1034 eingereihter Stand
             // geht deshalb ebenfalls an `…/evacuation/districts/{id}/progress`.
-            const optionen = { offlineQueueBenutzerId: aktuellerBenutzerId };
             if (aktion.art === 'stand') {
               await meldeStand(element.wert.einsatz_id, aktion.bezirk_id, aktion.daten, optionen);
             } else {
@@ -175,7 +176,7 @@ export function useOfflineSync(benutzerId?: number): void {
                 optionen,
               );
             }
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
             void qc.invalidateQueries({
               queryKey:
@@ -190,13 +191,12 @@ export function useOfflineSync(benutzerId?: number): void {
             // auch nach dem Einsatzende. Ablehnungen (Stelle geschlossen 422, storniert 409,
             // Rechte 403) gehen unten in den Wiederherstellungsbereich.
             const einsatzId = element.wert.einsatz_id;
-            const optionen = { offlineQueueBenutzerId: aktuellerBenutzerId };
             if (aktion.art === 'registrierung') {
               await sendRegistrierung(einsatzId, aktion.stelle_id, aktion.daten, optionen);
             } else {
               await sendAbmeldung(einsatzId, aktion.stelle_id, aktion.daten, optionen);
             }
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Die Liste trägt den Haushalt, BEVOR „vorgemerkt“ verschwindet (wie beim Eintreffen).
             // Der Abruf wirft nicht.
             await qc.invalidateQueries({
@@ -215,9 +215,9 @@ export function useOfflineSync(benutzerId?: number): void {
               element.wert.einsatz_id,
               aktion.zeitfenster_id,
               aktion.daten,
-              { offlineQueueBenutzerId: aktuellerBenutzerId },
+              optionen,
             );
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Am Spiegel (LLH-1492): ein Antrag, noch keine Ausgabe und kein Zeitfenster-Stand.
             if (isAntragAngenommen(antwort)) {
               await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
@@ -251,10 +251,8 @@ export function useOfflineSync(benutzerId?: number): void {
             // Buchung schon (abgerissene Antwort), liefert er sie erneut, statt doppelt anzulegen.
             // Ablehnungen (Raum aufgelöst 422, Kraft schon in einem Raum 409, Rechte 403) gehen
             // unten in den Wiederherstellungsbereich.
-            await bucheEintreffen(element.wert.einsatz_id, aktion.br_id, aktion.daten, {
-              offlineQueueBenutzerId: aktuellerBenutzerId,
-            });
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            await bucheEintreffen(element.wert.einsatz_id, aktion.br_id, aktion.daten, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Die gebuchte Kraft steht im Raum, BEVOR „vorgemerkt“ verschwindet: sonst fehlte sie
             // einen Takt lang (wie die Ausgabe oben). Ohne Antwort bleibt nur der Takt; der Abruf
             // wirft nicht.
@@ -267,10 +265,8 @@ export function useOfflineSync(benutzerId?: number): void {
             // Ablehnung (Einsatz nicht mehr lesbar, 403/404) geht unten in den
             // Wiederherstellungsbereich.
             const einsatzId = element.wert.einsatz_id;
-            await markiereBenachrichtigungenGelesen(einsatzId, aktion.daten.bis_id, {
-              offlineQueueBenutzerId: aktuellerBenutzerId,
-            });
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            await markiereBenachrichtigungenGelesen(einsatzId, aktion.daten.bis_id, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Der Verlauf trägt den Serverstand, BEVOR die Zeile verschwindet: bis dahin legt
             // `useBenachrichtigungVerlauf` das Vorgemerkte über jeden Abruf. Der Abruf wirft nicht.
             await qc.invalidateQueries({
@@ -283,13 +279,11 @@ export function useOfflineSync(benutzerId?: number): void {
             // Zeile geht ohne Karte im Wiederherstellungsbereich.
             const einsatzId = element.wert.einsatz_id;
             try {
-              await quittiereBenachrichtigung(aktion.daten.benachrichtigung_id, {
-                offlineQueueBenutzerId: aktuellerBenutzerId,
-              });
+              await quittiereBenachrichtigung(aktion.daten.benachrichtigung_id, optionen);
             } catch (e) {
               if (!(e instanceof ApiError && e.status === 404)) throw e;
             }
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Wie oben: der Serverstand steht im Verlauf, BEVOR die Überlagerung wegfällt.
             await qc.invalidateQueries({
               queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId),
@@ -308,10 +302,8 @@ export function useOfflineSync(benutzerId?: number): void {
                     .getQueryData<Person[]>(einsatzKeys.personen(einsatzId))
                     ?.find((p) => p.id === aktion.person_id)?.aktuelle_uhs_id
                 : null;
-            await sendPersonEintrag(einsatzId, aktion, {
-              offlineQueueBenutzerId: aktuellerBenutzerId,
-            });
-            if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+            await sendPersonEintrag(einsatzId, aktion, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
             // Der Eintrag steht in Detail, Liste und Grundriss, BEVOR „Offline vorgemerkt“ dort
             // verschwindet (wie beim Eintreffen); sonst stünde die Person einen Takt lang ohne
             // Hinweis mit dem alten Stand da. Die Abrufe werfen nicht.
@@ -333,7 +325,7 @@ export function useOfflineSync(benutzerId?: number): void {
             throw new Error(`Unbekannte Offline-Schreibaktion ${JSON.stringify(nie)}`);
           }
         } catch (e) {
-          if (!montiert.current || aktiverBenutzer.current !== aktuellerBenutzerId) break;
+          if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
           if (istOfflineTransient(e)) {
             if (e instanceof ApiError && e.status === 401) meldeSitzungAbgelaufen();
             transientOffen = true;
@@ -365,7 +357,7 @@ export function useOfflineSync(benutzerId?: number): void {
   );
 
   const flush = useCallback(async () => {
-    if (!montiert.current || benutzerId == null || !navigator.onLine) return;
+    if (!montiert.current || benutzerId == null || identitaet == null || !navigator.onLine) return;
     if (flusht.current) {
       erneutAngefordert.current = true;
       return;
@@ -375,13 +367,13 @@ export function useOfflineSync(benutzerId?: number): void {
     try {
       do {
         erneutAngefordert.current = false;
-        if (aktiverBenutzer.current !== benutzerId || !navigator.onLine) break;
+        if (aktiverBenutzer.current !== identitaet || !navigator.onLine) break;
 
         // Diese erste Sicht bestimmt nur die Einsatz-IDs. Die eigentlichen
         // Elemente werden erst nach Erhalt des Cross-Tab-Locks neu geladen.
         const [etb, schreiben] = await Promise.all([
-          queueAlleLaden(benutzerId),
-          schreibaktionenLaden(benutzerId),
+          queueAlleLaden(benutzerId, instanz),
+          schreibaktionenLaden(benutzerId, undefined, instanz),
         ]);
         const einsatzIds = new Set([
           ...etb.map((wert) => wert.einsatz_id),
@@ -390,10 +382,10 @@ export function useOfflineSync(benutzerId?: number): void {
 
         for (const einsatzId of einsatzIds) {
           const durchlauf = async () => {
-            if (!montiert.current || aktiverBenutzer.current !== benutzerId) return false;
+            if (!montiert.current || aktiverBenutzer.current !== identitaet) return false;
             const [aktuelleEtb, aktuelleSchreibaktionen] = await Promise.all([
-              queueLaden(benutzerId, einsatzId),
-              schreibaktionenLaden(benutzerId, einsatzId),
+              queueLaden(benutzerId, einsatzId, instanz),
+              schreibaktionenLaden(benutzerId, einsatzId, instanz),
             ]);
             const elemente: QueueElement[] = [
               ...aktuelleEtb.map((wert): QueueElement => ({ art: 'etb', wert })),
@@ -404,7 +396,7 @@ export function useOfflineSync(benutzerId?: number): void {
                 a.wert.erstellt_at.localeCompare(b.wert.erstellt_at) ||
                 (a.wert.id ?? 0) - (b.wert.id ?? 0),
             );
-            return verarbeiteEinsatz(benutzerId, elemente);
+            return verarbeiteEinsatz(benutzerId, identitaet, elemente);
           };
 
           const locks: LockManager | undefined = navigator.locks;
@@ -418,7 +410,7 @@ export function useOfflineSync(benutzerId?: number): void {
       } while (
         erneutAngefordert.current &&
         montiert.current &&
-        aktiverBenutzer.current === benutzerId &&
+        aktiverBenutzer.current === identitaet &&
         navigator.onLine
       );
     } finally {
@@ -426,7 +418,7 @@ export function useOfflineSync(benutzerId?: number): void {
     }
 
     if (!montiert.current) return;
-    if (aktiverBenutzer.current !== benutzerId) {
+    if (aktiverBenutzer.current !== identitaet) {
       void flushRef.current();
       return;
     }
@@ -440,7 +432,7 @@ export function useOfflineSync(benutzerId?: number): void {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     }
-  }, [benutzerId, verarbeiteEinsatz]);
+  }, [benutzerId, identitaet, instanz, verarbeiteEinsatz]);
 
   useEffect(() => {
     flushRef.current = flush;

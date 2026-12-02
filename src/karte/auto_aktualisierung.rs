@@ -720,6 +720,7 @@ mod tests {
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
             speicher: Default::default(),
+            geocoder: Default::default(),
             betreiber: Default::default(),
         }
     }

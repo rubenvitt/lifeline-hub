@@ -54,9 +54,14 @@ export type OfflineSchreibaktion =
 
 export interface AusstehendeSchreibaktion {
   id?: number;
-  /** `benutzer.id` ist datenbankweit eindeutig; dadurch genügt diese eine
-   * Identität zur sicheren Trennung auch über Organisationsgrenzen hinweg. */
+  /** `benutzer.id` ist nur je Datenbank eindeutig (ADR-0018): sie trennt Benutzer derselben
+   * Instanz, auch über Organisationsgrenzen hinweg, aber nicht zwei Instanzen unter derselben
+   * Origin. Das leistet erst `instanz` (LLH-2205). */
   benutzer_id: number;
+  /** Speicherkennung der Instanz, unter der die Zeile entstand (LLH-2205, ADR-0128). Fehlt bei
+   * Zeilen von vor dem Update und aus Tabs mit altem Bundle; die erste serverbestätigte Sitzung
+   * ihres Benutzers übernimmt sie ({@link queueAltbestandUebernehmen}). */
+  instanz?: string;
   einsatz_id: number;
   aktion: OfflineSchreibaktion;
   erstellt_at: string;
@@ -77,6 +82,8 @@ export type PersonErfassungsSicht = Extract<Person['status'], 'erfasst' | 'vermi
  * Anzeige braucht nur Kennung und R-Nr. Name, Sichtung und Status bleiben vom Gerät fern. */
 export interface PersonErfassungsQuittung {
   benutzer_id: number;
+  /** Wie {@link AusstehendeSchreibaktion.instanz}. */
+  instanz?: string;
   einsatz_id: number;
   client_id: string;
   person_id: number;
@@ -88,14 +95,17 @@ export interface PersonErfassungsQuittung {
 export interface OfflineQueueZaehler {
   ausstehend: number;
   abgelehnt: number;
-  /** Vor v4 erfasste, keinem Benutzer sicher zuordenbare Zeilen. */
+  /** Vor v4 erfasste, keinem Benutzer sicher zuordenbare Zeilen und Zeilen einer anderen Instanz
+   *  (LLH-2205). */
   nicht_zugeordnet: number;
 }
 
 export interface AusstehenderEintrag {
   id?: number;
-  /** Globale Benutzer-ID desjenigen, der den Offline-Eintrag erfasst hat. */
+  /** Benutzer-ID desjenigen, der den Offline-Eintrag erfasst hat (je Instanz eindeutig). */
   benutzer_id: number;
+  /** Wie {@link AusstehendeSchreibaktion.instanz}. */
+  instanz?: string;
   einsatz_id: number;
   eintrag: NeuerEintrag;
   erstellt_at: string;
@@ -170,6 +180,10 @@ function db(): Promise<IDBPDatabase<OfflineDB>> {
     // Die Kürzung der Quittungen (LFH-941, design.md D6) und die Frist der Ablehnungen (LFH-1093)
     // laufen bewusst OHNE Versionssprung nach dem Öffnen: ein Tab mit altem Bundle hielte v5
     // offen, ein Upgrade hinge und mit ihm Queue, Abgleich und Anmeldung.
+    //
+    // Ebenso die Speicherkennung (LLH-2205): `instanz` ist ein Wert ohne Index, gefiltert wird im
+    // Code. Die App aktualisiert sich nur auf Nachfrage (`registerType: 'prompt'`), alte Tabs
+    // laufen weiter; ein Sprung auf v6 ließe sie mit `VersionError` nichts mehr vormerken.
     const offen: Promise<IDBPDatabase<OfflineDB>> = openDB<OfflineDB>('lifeline-offline', 5, {
       upgrade(d, oldVersion, _newVersion, tx) {
         if (oldVersion < 1) {
@@ -357,10 +371,22 @@ const benutzerEinsatz = (benutzerId: number, einsatzId: number): [number, number
   einsatzId,
 ];
 
+/** Nur die Zeilen der Instanz `instanz` (LLH-2205). `undefined` heißt: die Kennung des Tabs ist
+ *  (noch) unbekannt, dann gelten nur Zeilen ohne Kennung — wie vor dem Update. */
+function derInstanz<T extends { instanz?: string }>(zeilen: T[], instanz: string | undefined): T[] {
+  return zeilen.filter((z) => z.instanz === instanz);
+}
+
+/** Das Feld `instanz` nur, wenn die Kennung bekannt ist. */
+function mitInstanz(instanz: string | undefined): { instanz?: string } {
+  return instanz ? { instanz } : {};
+}
+
 export async function queueEinreihen(
   benutzerId: number,
   einsatzId: number,
   eintrag: NeuerEintrag,
+  instanz?: string,
 ): Promise<void> {
   const d = await db();
   // Idempotenzschlüssel: der Hook mintet ihn schon beim Online-Versuch, damit online und Flush
@@ -371,6 +397,7 @@ export async function queueEinreihen(
   };
   await d.add('ausstehend', {
     benutzer_id: benutzerId,
+    ...mitInstanz(instanz),
     einsatz_id: einsatzId,
     eintrag: mitId,
     erstellt_at: new Date().toISOString(),
@@ -382,6 +409,7 @@ export async function queueEinreihen(
 export async function queueLaden(
   benutzerId: number,
   einsatzId: number,
+  instanz?: string,
 ): Promise<AusstehenderEintrag[]> {
   const d = await db();
   const alle = await d.getAllFromIndex(
@@ -389,7 +417,7 @@ export async function queueLaden(
     'by-benutzer-einsatz',
     benutzerEinsatz(benutzerId, einsatzId),
   );
-  return alle.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  return derInstanz(alle, instanz).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 }
 
 export async function queueEntfernen(benutzerId: number, id: number): Promise<boolean> {
@@ -435,6 +463,7 @@ export async function queueAblehnen(
 export async function abgelehntLaden(
   benutzerId: number,
   einsatzId?: number,
+  instanz?: string,
 ): Promise<AbgelehnterEintrag[]> {
   const d = await db();
   const alle =
@@ -445,7 +474,7 @@ export async function abgelehntLaden(
           'by-benutzer-einsatz',
           benutzerEinsatz(benutzerId, einsatzId),
         );
-  return alle.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  return derInstanz(alle, instanz).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 }
 
 export async function abgelehntEntfernen(benutzerId: number, id: number): Promise<boolean> {
@@ -490,6 +519,7 @@ async function abgelehntZurueckreihen(
   }
   await tx.objectStore('ausstehend').add({
     benutzer_id: abgelehnt.benutzer_id,
+    ...mitInstanz(abgelehnt.instanz),
     einsatz_id: abgelehnt.einsatz_id,
     eintrag: anpassen(abgelehnt.eintrag),
     erstellt_at: abgelehnt.erstellt_at,
@@ -501,9 +531,12 @@ async function abgelehntZurueckreihen(
 }
 
 /** Alle ausstehenden ETB-Einträge, einsatzübergreifend. Für den globalen Flush. */
-export async function queueAlleLaden(benutzerId: number): Promise<AusstehenderEintrag[]> {
+export async function queueAlleLaden(
+  benutzerId: number,
+  instanz?: string,
+): Promise<AusstehenderEintrag[]> {
   const d = await db();
-  return (await d.getAllFromIndex('ausstehend', 'by-benutzer', benutzerId)).sort(
+  return derInstanz(await d.getAllFromIndex('ausstehend', 'by-benutzer', benutzerId), instanz).sort(
     (a, b) => a.erstellt_at.localeCompare(b.erstellt_at) || (a.id ?? 0) - (b.id ?? 0),
   );
 }
@@ -512,10 +545,12 @@ export async function schreibaktionEinreihen(
   benutzerId: number,
   einsatzId: number,
   aktion: OfflineSchreibaktion,
+  instanz?: string,
 ): Promise<void> {
   const d = await db();
   await d.add('schreibaktionen', {
     benutzer_id: benutzerId,
+    ...mitInstanz(instanz),
     einsatz_id: einsatzId,
     aktion,
     erstellt_at: new Date().toISOString(),
@@ -526,6 +561,7 @@ export async function schreibaktionEinreihen(
 export async function schreibaktionenLaden(
   benutzerId: number,
   einsatzId?: number,
+  instanz?: string,
 ): Promise<AusstehendeSchreibaktion[]> {
   const d = await db();
   const alle =
@@ -536,7 +572,7 @@ export async function schreibaktionenLaden(
           'by-benutzer-einsatz',
           benutzerEinsatz(benutzerId, einsatzId),
         );
-  return alle.sort(
+  return derInstanz(alle, instanz).sort(
     (a, b) => a.erstellt_at.localeCompare(b.erstellt_at) || (a.id ?? 0) - (b.id ?? 0),
   );
 }
@@ -579,6 +615,7 @@ export async function schreibaktionPersonAbschliessen(
     aktuell.aktion.daten.client_id ?? `legacy-person-${aktuell.id ?? eintrag.id}-${person.id}`;
   const quittung: PersonErfassungsQuittung = {
     benutzer_id: benutzerId,
+    ...mitInstanz(aktuell.instanz),
     einsatz_id: aktuell.einsatz_id,
     client_id: clientId,
     person_id: person.id,
@@ -598,6 +635,7 @@ export async function schreibaktionPersonAbschliessen(
 export async function personErfassungsQuittungenLaden(
   benutzerId: number,
   einsatzId: number,
+  instanz?: string,
 ): Promise<PersonErfassungsQuittung[]> {
   const d = await db();
   const alle = await d.getAllFromIndex(
@@ -606,7 +644,7 @@ export async function personErfassungsQuittungenLaden(
     benutzerEinsatz(benutzerId, einsatzId),
   );
   // Ein Tab mit altem Bundle kann bis zu seinem Neuladen noch volle Quittungen schreiben.
-  return alle
+  return derInstanz(alle, instanz)
     .map((q) => nurKennungen(q as PersonErfassungsQuittung | Bestandsquittung) ?? q)
     .sort(
       (a, b) =>
@@ -691,6 +729,7 @@ export async function schreibaktionAblehnen(
 export async function schreibaktionenAbgelehntLaden(
   benutzerId: number,
   einsatzId?: number,
+  instanz?: string,
 ): Promise<AbgelehnteSchreibaktion[]> {
   const d = await db();
   const alle =
@@ -701,7 +740,7 @@ export async function schreibaktionenAbgelehntLaden(
           'by-benutzer-einsatz',
           benutzerEinsatz(benutzerId, einsatzId),
         );
-  return alle.sort(
+  return derInstanz(alle, instanz).sort(
     (a, b) => a.abgelehnt_at.localeCompare(b.abgelehnt_at) || (a.id ?? 0) - (b.id ?? 0),
   );
 }
@@ -734,6 +773,7 @@ export async function schreibaktionAbgelehntWiederholen(
   }
   await tx.objectStore('schreibaktionen').add({
     benutzer_id: abgelehnt.benutzer_id,
+    ...mitInstanz(abgelehnt.instanz),
     einsatz_id: abgelehnt.einsatz_id,
     aktion: abgelehnt.aktion,
     erstellt_at: abgelehnt.erstellt_at,
@@ -757,35 +797,43 @@ const OFFLINE_STORE_NAMEN = [
   'schreibaktionenAbgelehnt',
 ] as const;
 
-/** Liefert ausschließlich eine globale Anzahl der v1-v3-Zeilen ohne sichere
- * Benutzerbindung. Weder Payload, Einsatz, Art noch Zeitstempel verlassen die
- * Queue-Schicht; eine spätere Sitzung darf daraus keine fremden Rohdaten lernen.
- *
- * Gezählt, nicht gelesen (LFH-939, design.md D5): Der Index `by-benutzer` enthält genau die
- * Zeilen mit `benutzer_id` (ein fehlendes oder `null`-Feld ist kein gültiger Schlüssel), der
- * Rest des Stores ist Altbestand. Der Zähler läuft bei jeder Queue-Änderung; ein `getAll`
- * deserialisierte dabei jede Payload aller Benutzer. */
-export async function queueNichtZugeordnetZaehlen(): Promise<number> {
-  const d = await db();
-  const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readonly');
-  const je = await Promise.all(
-    OFFLINE_STORE_NAMEN.map(async (name) => {
-      const store = tx.objectStore(name);
-      const [alle, gebunden] = await Promise.all([
-        store.count(),
-        store.index('by-benutzer').count(),
-      ]);
-      return alle - gebunden;
-    }),
-  );
-  await tx.done;
-  return je.reduce((summe, n) => summe + n, 0);
+/** Gehört die Zeile keinem Benutzer dieser Instanz? Ohne `benutzer_id` (vor v4) oder mit der
+ *  Kennung einer anderen Instanz (LLH-2205). Zeilen ohne Kennung, aber mit Benutzer, zählen nicht:
+ *  sie warten auf die Übernahme durch ihren Benutzer. Ohne bekannte Kennung des Tabs (`instanz`
+ *  `undefined`) bleibt es beim Altbestand vor v4. */
+function nichtZugeordnet(
+  zeile: { benutzer_id: number; instanz?: string },
+  instanz: string | undefined,
+): boolean {
+  if (ohneBenutzerbindung(zeile)) return true;
+  return instanz !== undefined && zeile.instanz !== undefined && zeile.instanz !== instanz;
 }
 
-/** Verwirft alle nicht attribuierbaren Alt-Daten in einer Transaktion. Eine
- * Übernahme in die aktuelle Sitzung ist absichtlich unmöglich. Zeilen mit bekannter
- * Benutzer-ID bleiben selbst bei einem gleichzeitig geöffneten fremden Tab erhalten. */
-export async function queueNichtZugeordnetAlleVerwerfen(): Promise<number> {
+/** Liefert ausschließlich eine globale Anzahl der Zeilen, die keinem Benutzer dieser Instanz
+ * gehören ({@link nichtZugeordnet}). Weder Payload, Einsatz, Art noch Zeitstempel verlassen die
+ * Queue-Schicht; eine spätere Sitzung darf daraus keine fremden Rohdaten lernen.
+ *
+ * Seit LLH-2205 liest die Zählung die Zeilen im Speicher, weil `instanz` keinen Index hat (kein
+ * Versionssprung, siehe `db()`); sie gibt davon nur die Zahl heraus. Die Mengen sind klein. */
+export async function queueNichtZugeordnetZaehlen(instanz?: string): Promise<number> {
+  const d = await db();
+  const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readonly');
+  // Alle Stores in einem Zug angefragt, wie zuvor die `count()`: die Transaktion bleibt aktiv,
+  // ohne dass ein Schritt auf den vorigen wartet.
+  const je = await Promise.all(OFFLINE_STORE_NAMEN.map((name) => tx.objectStore(name).getAll()));
+  await tx.done;
+  return je.reduce(
+    (summe, zeilen) => summe + zeilen.filter((z) => nichtZugeordnet(z, instanz)).length,
+    0,
+  );
+}
+
+/** Verwirft alle Zeilen, die {@link queueNichtZugeordnetZaehlen} zählt, in einer Transaktion.
+ * Eine Übernahme in die aktuelle Sitzung ist absichtlich unmöglich. Zeilen mit bekannter
+ * Benutzer-ID dieser Instanz bleiben selbst bei einem gleichzeitig geöffneten fremden Tab
+ * erhalten. Wer nicht verwirft, behält die Zeilen einer anderen Instanz: Kommt das Gerät dorthin
+ * zurück, sendet es sie dort. */
+export async function queueNichtZugeordnetAlleVerwerfen(instanz?: string): Promise<number> {
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readwrite');
   let geloescht = 0;
@@ -793,7 +841,7 @@ export async function queueNichtZugeordnetAlleVerwerfen(): Promise<number> {
     const store = tx.objectStore(storeName);
     let cursor = await store.openCursor();
     while (cursor) {
-      if (ohneBenutzerbindung(cursor.value)) {
+      if (nichtZugeordnet(cursor.value, instanz)) {
         await cursor.delete();
         geloescht += 1;
       }
@@ -806,42 +854,122 @@ export async function queueNichtZugeordnetAlleVerwerfen(): Promise<number> {
 }
 
 /**
- * Zeilen früherer Gerätekonten dieses Browsers (LLH-1331, Change
- * `e8n4y8en-vorgemerktes-nach-kopplungsende`, D3/D4). Gezählt über den Index `by-benutzer`,
- * ohne Payload, über alle vier Stores (ausstehend und abgelehnt).
+ * Altbestand übernehmen (LLH-2205): bindet die Zeilen von `benutzerId` **ohne** Kennung an
+ * `instanz`, in EINER Transaktion über alle vier Stores und die Quittungen. Aufgerufen nach einer
+ * online bestätigten Sitzung (`/me` erfolgreich), nie beim Start ohne Netz. Zeilen anderer
+ * Benutzer bleiben ohne Kennung, bis ihr Benutzer sich anmeldet. Restrisiko: Meldet sich dieselbe
+ * ID zuerst an einer fremden Instanz an, übernimmt diese sie (ADR-0128).
+ *
+ * `melden: 'immer'` (Anmeldung, Start, gelernte Kennung) meldet eine Queue-Änderung auch ohne
+ * Übernahme, damit Abgleich und Zähler mit der nun bekannten Kennung neu lesen; `'bei_aenderung'`
+ * (jede weitere Prüfung, `AuthProvider`) nur, wenn eine Zeile übernommen wurde.
  */
-export async function countQueueKonten(benutzerIds: readonly number[]): Promise<number> {
-  if (benutzerIds.length === 0) return 0;
+export async function queueAltbestandUebernehmen(
+  benutzerId: number,
+  instanz: string,
+  { melden = 'immer' }: { melden?: 'immer' | 'bei_aenderung' } = {},
+): Promise<number> {
+  const d = await db();
+  const stores = [...OFFLINE_STORE_NAMEN, 'personErfassungsQuittungen'] as const;
+  const tx = d.transaction(stores, 'readwrite');
+  let uebernommen = 0;
+  for (const name of stores) {
+    let cursor = await tx.objectStore(name).index('by-benutzer').openCursor(benutzerId);
+    while (cursor) {
+      if (cursor.value.instanz === undefined) {
+        await cursor.update({ ...cursor.value, instanz });
+        uebernommen += 1;
+      }
+      cursor = await cursor.continue();
+    }
+  }
+  await tx.done;
+  if (melden === 'immer' || uebernommen > 0) meldeQueueAenderung();
+  return uebernommen;
+}
+
+/** Ein gemerktes Gerätekonto, wie die Warteschlange es sieht: Benutzer-ID und, seit LLH-2205,
+ *  die Speicherkennung seiner Instanz (fehlt bei Konten von vor dem Update). */
+export interface QueueKonto {
+  benutzer_id: number;
+  instanz?: string;
+}
+
+/** Je Benutzer-ID die Kennungen, deren Zeilen zu den Konten gehören (`undefined` = ohne
+ *  Kennung). Dieselbe ID kann an mehreren Instanzen ein Konto sein. */
+function kennungenJeKonto(
+  konten: readonly QueueKonto[],
+  kennungen: (konto: QueueKonto) => (string | undefined)[],
+): Map<number, Set<string | undefined>> {
+  const je = new Map<number, Set<string | undefined>>();
+  for (const konto of konten) {
+    const menge = je.get(konto.benutzer_id) ?? new Set<string | undefined>();
+    for (const k of kennungen(konto)) menge.add(k);
+    je.set(konto.benutzer_id, menge);
+  }
+  return je;
+}
+
+/** Zeilen eines Kontos zum Zählen und Verwerfen (LLH-2205): nur die seiner Kennung, beim Konto
+ *  ohne Kennung nur die ohne. Gleiche IDs gehören an einer anderen Instanz einer anderen Person. */
+const eigeneZeilen = (konto: QueueKonto) => [konto.instanz];
+
+/**
+ * Zeilen früherer Gerätekonten dieses Browsers (LLH-1331, Change
+ * `e8n4y8en-vorgemerktes-nach-kopplungsende`, D3/D4), ohne Payload herauszugeben, über alle vier
+ * Stores (ausstehend und abgelehnt). Je Konto nur Zeilen seiner Kennung (LLH-2205); weil
+ * `instanz` keinen Index hat, liest die Zählung die Zeilen über den Index `by-benutzer`.
+ */
+export async function countQueueKonten(konten: readonly QueueKonto[]): Promise<number> {
+  if (konten.length === 0) return 0;
+  const je = kennungenJeKonto(konten, eigeneZeilen);
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readonly');
-  const je = await Promise.all(
+  const zeilen = await Promise.all(
     OFFLINE_STORE_NAMEN.flatMap((name) =>
-      benutzerIds.map((id) => tx.objectStore(name).index('by-benutzer').count(id)),
+      [...je.keys()].map((id) => tx.objectStore(name).index('by-benutzer').getAll(id)),
     ),
   );
   await tx.done;
-  return je.reduce((summe, n) => summe + n, 0);
+  return zeilen.flat().filter((z) => je.get(z.benutzer_id)?.has(z.instanz) === true).length;
 }
 
 /**
- * Bindet alle Zeilen der Konten `von` in EINER Transaktion an `nach` (LLH-1331, D1/D3): das neue
+ * Bindet die Zeilen der Konten `von` in EINER Transaktion an `nach` (LLH-1331, D1/D3): das neue
  * Gerätekonto derselben Stelle übernimmt, was das alte vorgemerkt hat. Danach sendet der Abgleich
  * wie gewohnt; der Server prüft mit den Rechten des neuen Kontos. Schlüssel, `client_id` und
  * Erfassungszeit bleiben. Liefert die Zahl der umgebundenen Zeilen.
+ *
+ * Instanz (LLH-2205): Ein Konto mit Kennung gibt seine Zeilen dieser Kennung und Altbestand ohne
+ * Kennung ab (Gerätekonten melden sich nie wieder an, ohne diese Regel blieben Altzeilen beendeter
+ * Kopplungen für immer liegen); ein Konto ohne Kennung nur Zeilen ohne Kennung, sonst bekäme das
+ * Gerät die Zeilen einer Person dieser Instanz mit derselben ID. Ein Konto einer anderen Instanz
+ * als `instanz` (oder mit Kennung, solange `instanz` unbekannt ist) gibt nichts ab; seine Zeilen
+ * bleiben „nicht zugeordnet“.
  */
-export async function rebindQueueKonten(von: readonly number[], nach: number): Promise<number> {
-  const quellen = von.filter((id) => id !== nach);
+export async function rebindQueueKonten(
+  von: readonly QueueKonto[],
+  nach: number,
+  instanz?: string,
+): Promise<number> {
+  const quellen = von.filter(
+    (k) => k.benutzer_id !== nach && (!k.instanz || k.instanz === instanz),
+  );
   if (quellen.length === 0) return 0;
+  const je = kennungenJeKonto(quellen, (k) => (k.instanz ? [k.instanz, undefined] : [undefined]));
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readwrite');
   let umgebunden = 0;
   for (const name of OFFLINE_STORE_NAMEN) {
     const index = tx.objectStore(name).index('by-benutzer');
-    for (const id of quellen) {
+    for (const [id, kennungen] of je) {
       let cursor = await index.openCursor(id);
       while (cursor) {
-        await cursor.update({ ...cursor.value, benutzer_id: nach });
-        umgebunden += 1;
+        const zeile = cursor.value;
+        if (kennungen.has(zeile.instanz)) {
+          await cursor.update({ ...zeile, benutzer_id: nach, ...mitInstanz(instanz) });
+          umgebunden += 1;
+        }
         cursor = await cursor.continue();
       }
     }
@@ -851,19 +979,24 @@ export async function rebindQueueKonten(von: readonly number[], nach: number): P
   return umgebunden;
 }
 
-/** Verwirft alle Zeilen der Konten in einer Transaktion (LLH-1331, D3: nur nach Rückfrage). */
-export async function deleteQueueKonten(benutzerIds: readonly number[]): Promise<number> {
-  if (benutzerIds.length === 0) return 0;
+/** Verwirft die Zeilen der Konten in einer Transaktion (LLH-1331, D3: nur nach Rückfrage). Je
+ *  Konto nur Zeilen seiner Kennung, beim Konto ohne Kennung nur die ohne (LLH-2205), wie
+ *  {@link countQueueKonten}. */
+export async function deleteQueueKonten(konten: readonly QueueKonto[]): Promise<number> {
+  if (konten.length === 0) return 0;
+  const je = kennungenJeKonto(konten, eigeneZeilen);
   const d = await db();
   const tx = d.transaction(OFFLINE_STORE_NAMEN, 'readwrite');
   let geloescht = 0;
   for (const name of OFFLINE_STORE_NAMEN) {
     const index = tx.objectStore(name).index('by-benutzer');
-    for (const id of benutzerIds) {
+    for (const [id, kennungen] of je) {
       let cursor = await index.openCursor(id);
       while (cursor) {
-        await cursor.delete();
-        geloescht += 1;
+        if (kennungen.has(cursor.value.instanz)) {
+          await cursor.delete();
+          geloescht += 1;
+        }
         cursor = await cursor.continue();
       }
     }
@@ -876,46 +1009,35 @@ export async function deleteQueueKonten(benutzerIds: readonly number[]): Promise
 export async function queueZaehlerLaden(
   benutzerId: number,
   einsatzId?: number,
+  instanz?: string,
 ): Promise<OfflineQueueZaehler> {
-  const d = await db();
-  const [etbOffen, etbAbgelehnt, aktionenOffen, aktionenAbgelehnt] =
-    einsatzId == null
-      ? await Promise.all([
-          d.getAllKeysFromIndex('ausstehend', 'by-benutzer', benutzerId),
-          d.getAllKeysFromIndex('abgelehnt', 'by-benutzer', benutzerId),
-          d.getAllKeysFromIndex('schreibaktionen', 'by-benutzer', benutzerId),
-          d.getAllKeysFromIndex('schreibaktionenAbgelehnt', 'by-benutzer', benutzerId),
-        ])
-      : await Promise.all([
-          d.getAllKeysFromIndex(
-            'ausstehend',
-            'by-benutzer-einsatz',
-            benutzerEinsatz(benutzerId, einsatzId),
-          ),
-          d.getAllKeysFromIndex(
-            'abgelehnt',
-            'by-benutzer-einsatz',
-            benutzerEinsatz(benutzerId, einsatzId),
-          ),
-          d.getAllKeysFromIndex(
-            'schreibaktionen',
-            'by-benutzer-einsatz',
-            benutzerEinsatz(benutzerId, einsatzId),
-          ),
-          d.getAllKeysFromIndex(
-            'schreibaktionenAbgelehnt',
-            'by-benutzer-einsatz',
-            benutzerEinsatz(benutzerId, einsatzId),
-          ),
-        ]);
-  // Der Legacy-Zähler ist absichtlich global. Eine einsatzbezogene Anzahl würde
+  // Seit LLH-2205 Zeilen statt Schlüssel: `instanz` hat keinen Index, gefiltert wird im Code.
+  const [etbOffen, etbAbgelehnt, aktionenOffen, aktionenAbgelehnt] = await Promise.all([
+    queueZeilen('ausstehend', benutzerId, einsatzId),
+    queueZeilen('abgelehnt', benutzerId, einsatzId),
+    queueZeilen('schreibaktionen', benutzerId, einsatzId),
+    queueZeilen('schreibaktionenAbgelehnt', benutzerId, einsatzId),
+  ]);
+  const anzahl = (zeilen: { instanz?: string }[]) => derInstanz(zeilen, instanz).length;
+  // Der Zähler „nicht zugeordnet“ ist absichtlich global. Eine einsatzbezogene Anzahl würde
   // bereits Metadaten einer nicht attribuierbaren früheren Sitzung offenlegen.
-  const nichtZugeordnet = await queueNichtZugeordnetZaehlen();
+  const nichtZugeordnet = await queueNichtZugeordnetZaehlen(instanz);
   return {
-    ausstehend: etbOffen.length + aktionenOffen.length,
-    abgelehnt: etbAbgelehnt.length + aktionenAbgelehnt.length,
+    ausstehend: anzahl(etbOffen) + anzahl(aktionenOffen),
+    abgelehnt: anzahl(etbAbgelehnt) + anzahl(aktionenAbgelehnt),
     nicht_zugeordnet: nichtZugeordnet,
   };
+}
+
+async function queueZeilen(
+  name: (typeof OFFLINE_STORE_NAMEN)[number],
+  benutzerId: number,
+  einsatzId?: number,
+): Promise<{ instanz?: string }[]> {
+  const d = await db();
+  return einsatzId == null
+    ? d.getAllFromIndex(name, 'by-benutzer', benutzerId)
+    : d.getAllFromIndex(name, 'by-benutzer-einsatz', benutzerEinsatz(benutzerId, einsatzId));
 }
 
 /** Nur für Tests: leert beide Stores (gleiche Verbindung, kein Reconnect nötig). */

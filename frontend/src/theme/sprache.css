@@ -154,6 +154,18 @@
   outline: 1px solid var(--lfh-linie);
 }
 
+/* Diagramm-Baukasten (LLH-2359, `components/instrument/diagramm/Diagramm.tsx`): das Bild ist ein
+   Tab-Stopp, sein Fokusring in `bedien` mit Abstand; die schwebende Ablesung druckt nicht. */
+.lfh-diagramm:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: 2px;
+}
+@media print {
+  .lfh-diagramm-ablesung {
+    display: none !important;
+  }
+}
+
 /* Kennzahl im Fugenraster: Grund hier, damit `:hover` ihn überschreiben kann. Mit Ziel steht
    der Link eingerückt in der Zelle (LFH-630, Einzug 0 / 4 / 8 px je Dichtestufe): Hover und
    Fokus liegen auf ihm, damit die Tönung die Trefffläche zeigt und nicht den stillen Rand. */

@@ -14,12 +14,25 @@ export type HttpMethode = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * einem Benutzerwechsel keine fremde lokale Queue unter der neuen Sitzung leeren. */
 export interface ApiSendOptionen {
   offlineQueueBenutzerId?: number;
+  /** Speicherkennung der Instanz, unter der die Queue-Zeile entstand (LLH-2205, ADR-0128). Der
+   *  Server lehnt eine fremde mit 412 ab; `benutzer.id` allein trennt zwei Instanzen unter
+   *  derselben Origin nicht. Fehlt sie (Altzeile, ältere Clients), geht kein Kopf. */
+  offlineQueueInstanz?: string;
   /** Zusätzliche Köpfe; sie gehen den Schreibköpfen vor (die nachgeholte Abmeldung, LLH-1535,
    *  nennt so Benutzer und Sitzung, die sie beenden will, während der Tab niemanden zeigt). */
   koepfe?: Record<string, string>;
 }
 
+/** Optionen einer Queue-Anfrage: Besitzer und, falls bekannt, die Speicherkennung der Instanz
+ *  (LLH-2205). Beim Abspielen die Kennung der Zeile, beim ersten Versuch die des Tabs. */
+export function queueSendOptionen(benutzerId: number, instanz?: string): ApiSendOptionen {
+  return instanz
+    ? { offlineQueueBenutzerId: benutzerId, offlineQueueInstanz: instanz }
+    : { offlineQueueBenutzerId: benutzerId };
+}
+
 export const OFFLINE_QUEUE_BENUTZER_HEADER = 'X-Offline-Queue-Benutzer-Id';
+export const OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz';
 
 /** Kopf, mit dem jede schreibende Anfrage den Benutzer nennt, den dieser Tab anzeigt (LFH-387).
  *  Das Session-Cookie gilt originweit; meldet sich in einem anderen Tab jemand anderes an,
@@ -681,6 +694,9 @@ export async function apiSend<T>(
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (optionen.offlineQueueBenutzerId != null) {
       headers[OFFLINE_QUEUE_BENUTZER_HEADER] = String(optionen.offlineQueueBenutzerId);
+    }
+    if (optionen.offlineQueueInstanz) {
+      headers[OFFLINE_QUEUE_INSTANZ_HEADER] = optionen.offlineQueueInstanz;
     }
     Object.assign(headers, optionen.koepfe);
     const res = await fetch(pfad, {

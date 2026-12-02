@@ -36,10 +36,17 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   `android/helfer/src/test/…/BilderTest.kt` (Roborazzi, hell und dunkel, nach
   `android/helfer/build/bilder/`); `android-pruefung.yml` lädt sie als `android-helfer-bilder` hoch.
 - **Ausliefern:** derselbe Signierschlüssel wie die Lifeline-App (`android/AGENTS.md`,
-  „Signierschlüssel wechselt nie“). `android-helfer.yml` baut die signierte APK per Handstart oder
-  mit dem Label `apk-helfer` am PR als Workflow-Artefakt; einen Update-Kanal hat die Helfer-App noch
-  nicht. Version: `HELFER_VERSION` in `scripts/ios/helfer-version.sh` (eine Zählung für beide
-  Plattformen), `versionCode` aus der Laufnummer.
+  „Signierschlüssel wechselt nie“), aber nur am Release-Tag: `android-helfer.yml`, Job `tag`
+  (Handstart am Tag, auch aus `artefakte.yml`), Environment `signatur` nach der Tag-Herkunft
+  (ADR-0132). Einen Update-Kanal hat die Helfer-App noch nicht. Version: `HELFER_VERSION` in
+  `scripts/ios/helfer-version.sh` (eine Zählung für beide Plattformen), `versionCode` aus der
+  Laufnummer.
+- **PR-APKs sind Test-Pakete** (LLH-2211, Nachtrag ADR-0101): mit dem Label `apk-helfer` baut der
+  Job `pr` den Build-Typ `pr` (`:helfer:assemblePr`): Paket `dev.rubeen.lifeline.helfer.pr`, Name
+  „Lifeline Helfer PR“ (`src/pr/res`), signiert mit dem eingecheckten Debug-Schlüssel
+  `pr-debug.keystore` (Passwort `android`, kein Geheimnis). Sie liegt neben der echten App und ist
+  nie ein Update für sie. Den Schlüssel nie gegen einen geheimen tauschen, nie den
+  Produktionsschlüssel an einen PR-Bau geben.
 - **Lokal bauen** (mit SDK): `LC_ALL=C.UTF-8 android/gradlew -p android :helfer:testDebugUnitTest
   :helfer:assembleDebug`; der Kern allein ohne SDK: `LC_ALL=C.UTF-8 android/gradlew -p
   android/helferkern test`.

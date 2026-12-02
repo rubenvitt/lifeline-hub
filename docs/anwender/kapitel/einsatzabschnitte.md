@@ -163,7 +163,7 @@ lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelhe
   Liste); ebenso das Umhängen (unten). Die Sprechgruppen und der „Lagezustand“ fragen nicht: jede
   Wahl im Lagezustand ist eine neue Beurteilung.
 - Die Lage eines Abschnitts trägt der Lagezustand, seinen Arbeitsstand zeigen die offenen
-  Aufträge des Abschnitts im Führungsüberblick.
+  Aufträge des Abschnitts im Überblick.
 - Jede Wahl in „Lagezustand“ gilt sofort, auch mit den Pfeiltasten, und jeder Wechsel steht im
   Einsatztagebuch. Wer mit den Pfeiltasten über eine Stufe hinweg wandert, erzeugt deshalb auch
   für die Zwischenstufe einen Eintrag; ein Klick auf die Zielstufe erzeugt nur einen.

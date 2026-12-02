@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 02.12.2026 (Herkunftsprüfung für Browseranfragen, LLH-2190; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 02.12.2026 (Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -114,7 +114,9 @@ umgeht (LLH-1493, `migrations/0306_stammdaten_verteilung.sql`): Jede Änderung a
 verteilten Stammdatentabelle schreibt ihren Stand ins Änderungslog `stammdaten_aenderung`, und
 an einer Instanz, die Stammdaten aus einer Kopplung übernimmt, bricht jeder Schreibversuch auf
 eine übernommene Zeile mit `stammdaten_vom_hub` ab (409 „Wird am Hub gepflegt.“, `src/error.rs`).
-Nur die Übernahme selbst setzt den Merker `stammdaten_uebernahme` für ihre Transaktion.
+Nur die Übernahme selbst und die Befehle am Server zur Admin-Rolle
+([ADR-0140](entscheidungen/ADR-0140-ein-befehl-am-server-vergibt-die-admin-rolle-und-haelt-sie-gegen-lieferungen-vom-hub.md))
+setzen den Merker `stammdaten_uebernahme`, jeweils für ihre eigene Transaktion.
 Wer eine solche Tabelle neu baut, legt ihre Trigger wieder an; ein Test vergleicht sie mit
 `src/instanz/stammdaten/art.rs` ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
 „Instanzkopplung“).
@@ -413,8 +415,9 @@ in der Groß-/Kleinschreibung unterscheiden, verbietet Schritt 14 des Sammel-Gat
 ## 8.27 Tests und Qualitäts-Gates
 
 `scripts/check-all.sh` ist die eine Durchsetzungsinstanz vor dem Merge; die CI ruft es
-unverändert. Es fährt 16 Schritte in vier Bündeln (`schnell`, `rust`, `frontend`, `e2e`) mit
-fester Zeitzone `Europe/Berlin`. Regeln: [Wurzel-`AGENTS.md`](../../AGENTS.md), Abschnitt
+unverändert. Es fährt seine Schritte in Bündeln (`schnell`, `rust`, `frontend`, `e2e`, `ios`,
+`android`, dazu `baut` und `binaer` für Teilläufe) mit fester Zeitzone `Europe/Berlin`; Zahl und
+Zuordnung stehen nur im Skript (`SCHRITTE` und `BUENDEL_*`). Regeln: [Wurzel-`AGENTS.md`](../../AGENTS.md), Abschnitt
 „Qualitäts-Gates“, und [`scripts/AGENTS.md`](../../scripts/AGENTS.md); e2e:
 [`frontend/e2e/AGENTS.md`](../../frontend/e2e/AGENTS.md). Viele Regeln dieses Kapitels sichert ein
 Wächter-Test, der den Code nach einem Muster durchsucht (Dateien `*.guard.test.ts` im Frontend,

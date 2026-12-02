@@ -11,10 +11,17 @@
 #   `alpha`, `beta` und `main`. Der Job steht in keinem `needs` von `freigeben`: ein roter Upload
 #   oder eine hängende Verarbeitung bei Apple hält weder Release noch Deployment auf, es fehlt nur
 #   der TestFlight-Build dieses Tags (wie `desktop-alpha`).
-# - `workflow_dispatch` als Handstart, etwa nach einer Störung bei Apple. Ein Tag von vor LLH-1988
-#   trägt noch das alte Skript, das Alpha abweist. Mit `stand` baut der Handstart statt des Tags
-#   einen Branch oder Commit (Vorab-Build, etwa solange `alpha` nicht released); der Tag gibt dann
-#   nur Kanal und Gruppen vor und muss zur Workspace-Version dieses Stands passen.
+# - `workflow_dispatch` als Handstart, etwa nach einer Störung bei Apple, NUR MIT DEM TAG ALS REF
+#   (Run workflow → Use workflow from → Tags → <tag>, oder `gh workflow run ios.yml --ref <tag>
+#   -f tag=<tag>`). Ein Tag von vor LLH-1988 trägt noch das alte Skript, das Alpha abweist. Mit
+#   `stand` (nur `alpha`, `beta` oder `main`) baut der Handstart statt des Tags den Kopf dieses
+#   Kanal-Branches (Vorab-Build, etwa solange `alpha` nicht released); der Tag gibt dann nur Kanal
+#   und Gruppen vor und muss zur Workspace-Version dieses Stands passen.
+#
+# SIGNIERT WIRD NUR AM TAG (LLH-2211, ADR-0132): der API-Schlüssel liegt nur im Environment
+# `signatur` (Deployment-Refs nur Tags `v*`). Der Job `herkunft` prüft vorher Ref, Tag und Stand
+# (`scripts/release/tag-herkunft.sh`: der Tag liegt auf seinem Kanal, der Stand ebenso) und gibt
+# den Commit vor, den beide Jobs auschecken; ein Branch dazwischen bewegt nichts mehr.
 #
 # Andere Vorabkanäle (`-rc.1`) weist das Skript ab. Signiert wird über den
 # App-Store-Connect-API-Schlüssel (APP_STORE_CONNECT_*); auf dem Runner liegt kein Zertifikat.
@@ -38,7 +45,7 @@ on:
         required: true
         type: string
       stand:
-        description: 'Optional: Branch oder Commit statt des Tags bauen (Vorab-Build); der Tag gibt dann Kanal und Gruppen vor'
+        description: 'Optional: alpha, beta oder main statt des Tags bauen (Vorab-Build); der Tag gibt dann Kanal und Gruppen vor'
         required: false
         default: ''
         type: string
@@ -53,9 +60,38 @@ env:
   MISE_LOCKED: 1
 
 jobs:
+  # TAG-HERKUNFT VOR JEDEM SIGNIERSCHRITT (LLH-2211, ADR-0132): der Lauf steht auf dem Tag, und
+  # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
+  # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
+  # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  # Mit `stand` (Handstart) prüft er auch den Stand und gibt dessen Commit aus.
+  herkunft:
+    name: Tag-Herkunft prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.herkunft.outputs.commit }}
+    steps:
+      # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/release/tag-herkunft.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Tag und Herkunft prüfen
+        id: herkunft
+        env:
+          TAG: ${{ inputs.tag }}
+          STAND: ${{ inputs.stand }}
+        run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" ${STAND:+--stand "$STAND"} "$TAG"
+
   testflight:
     name: TestFlight
+    needs: herkunft
     runs-on: macos-26
+    # Der API-Schlüssel nur hier und in `verteilen` (LLH-2211); docs/betrieb/environments.md.
+    environment: signatur
     # Archiv plus Upload; auf die Verarbeitung bei Apple wartet erst `verteilen` (auf Ubuntu).
     timeout-minutes: 60
     outputs:
@@ -68,24 +104,10 @@ jobs:
     env:
       XCODE_APP: /Applications/Xcode_26.6.app
     steps:
-      # Bei einem Handstart ist der Tag freie Eingabe: erst gegen das Muster prüfen, dann an
-      # `actions/checkout` geben. Den Kanal prüft danach das Skript.
-      - name: Tag prüfen
-        env:
-          ROH_TAG: ${{ inputs.tag }}
-          ROH_STAND: ${{ inputs.stand }}
-        run: |
-          if ! printf '%s' "$ROH_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "FEHLER: '$ROH_TAG' ist kein zulässiger Release-Tag (erwartet: vX.Y.Z[-vorab])." >&2
-            exit 1
-          fi
-          if [ -n "$ROH_STAND" ] && ! printf '%s' "$ROH_STAND" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]*$'; then
-            echo "FEHLER: '$ROH_STAND' ist kein zulässiger Branch- oder Commit-Name." >&2
-            exit 1
-          fi
+      # Tag und Stand hat `herkunft` geprüft; ausgecheckt wird genau der Commit, den er nennt.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.stand || inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - name: Xcode wählen
         run: |
@@ -145,16 +167,17 @@ jobs:
   # Connect. Hält wie der Upload nichts auf.
   verteilen:
     name: An TestFlight-Gruppen verteilen
-    needs: testflight
+    needs: [herkunft, testflight]
     runs-on: ubuntu-latest
+    environment: signatur
     timeout-minutes: 60
     permissions:
       contents: read
     steps:
-      # Tag und Stand hat der Job `testflight` schon gegen das Muster geprüft.
+      # Derselbe Commit wie im Upload (Job `herkunft`).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.stand || inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
