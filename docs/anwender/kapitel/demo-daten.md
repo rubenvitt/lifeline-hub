@@ -81,7 +81,8 @@ bleibt, wie sie ist.
   der Unfallhilfsstelle, beiden Streifen, einer Sanitätswache an der Bühne und dem KTW als Posten,
   dazu zwei Helfer, eine Einteilung, in der ein Mensch doppelt verplant ist, und der Ablauf mit
   Festbeginn, Einlass Bühne, Bühnenprogramm und Feuerwerk. Gibt es schon eine
-  Planung mit demselben Namen, bleibt sie unverändert.
+  Planung mit demselben Namen, die nicht aus dem Import stammt, bleibt sie unverändert und wird
+  mitbenutzt.
 - **Keine** Benutzerkonten. Kataloge wie Status, Einheitstypen und Qualifikationen benutzt der
   Import nur mit; fehlt ein benötigter Eintrag, bricht er mit einer Meldung ab.
 
@@ -108,6 +109,9 @@ Einsatzes. So bleibt erkennbar, was zur Übungslage gehört.
   „behalten“ stehen, mit ihren Fahrzeugen und ihrer Stammbesetzung.
 - **Neu importieren** entfernt und importiert in einem Zug. Scheitert der Import, bleibt der
   bisherige Demo-Stand erhalten.
+- Die Planung „Stadtfest Musterstadt“ fällt mit der Lage Stadtfest, auch wenn sie schon
+  übernommen ist. „Neu importieren“ legt sie wieder frisch und nicht übernommen an; so lässt sich
+  die Übernahme erneut üben (Kapitel [Vorplanung](vorplanung.md)).
 - Die Adresse eines entfernten Demo-Einsatzes führt nie zu einem anderen Einsatz: seine
   interne Kennung vergibt das System nicht wieder.
 

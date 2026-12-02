@@ -257,7 +257,7 @@ verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ z
 
 Der Zulauf zählt nicht in die Stärke, die Einheiten oder das Personal: zugesagte Kräfte sind
 angekündigt, nicht da. Angeforderte stehen nur im Text, nicht in der Zahl. Eingetroffene,
-abgelehnte und zurückgezogene Nachforderungen fallen heraus; eingetroffene Kräfte erscheinen im
+abgelehnte und zurückgezogene Nachforderungen fallen heraus; eingetroffene Kräfte erscheinen in
 der Liste, sobald sie als Einheit übernommen sind (Kapitel [Nachforderungen](nachforderung.md)).
 Ohne Anzahl zählt eine Nachforderung als 1. Ist das erwartete Eintreffen verstrichen, steht
 „überfällig“ dahinter, und die Kennzahl ist hervorgehoben, ohne Ton oder Meldung. Bei einem
