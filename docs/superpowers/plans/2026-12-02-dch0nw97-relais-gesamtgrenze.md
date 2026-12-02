@@ -45,8 +45,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/dch0nw97cxrrk6jgte2otfvk
 
 **Files:** `push-relais/src/api.rs`, `push-relais/src/senden.rs`; Test `push-relais/tests/senden.rs`
 
-- [ ] Test: bei kleiner Grenze (Builder im Test, z. B. 3/min) liefert der 4. Sendeaufruf über zwei Zugänge 429 mit `Retry-After`.
-- [ ] Umsetzen; Tests grün; Commit `fix(push-relais): Gesamtgrenze Sendungen (LLH-2209)`.
+- [x] Test: bei kleiner Grenze (Builder im Test, z. B. 3/min) liefert der 4. Sendeaufruf über zwei Zugänge 429 mit `Retry-After`.
+- [x] Umsetzen; Tests grün; Commit `fix(push-relais): Gesamtgrenze Sendungen (LLH-2209)`.
 
 ### Task 3: Verfall ungenutzter Zugänge
 

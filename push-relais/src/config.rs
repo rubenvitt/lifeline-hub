@@ -44,6 +44,13 @@ pub struct RelaisConfig {
     /// Nachrichten je Server und Minute.
     #[arg(long, env = "PUSH_RELAIS_LIMIT_MINUTE", default_value_t = 600)]
     pub limit_minute: u32,
+    /// Nachrichten über alle Server zusammen je Minute (LLH-2209, ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_LIMIT_MINUTE_GESAMT",
+        default_value_t = crate::api::SENDUNGEN_GESAMT
+    )]
+    pub limit_minute_gesamt: u32,
     /// Registrierungen je IP und Stunde.
     #[arg(long, env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE", default_value_t = 10)]
     pub registrierungen_stunde: u32,
@@ -281,6 +288,7 @@ mod tests {
     fn gesamtgrenzen_haben_vorgaben() {
         let cfg = parse(&[]).unwrap();
         assert_eq!(cfg.registrierungen_stunde_gesamt, 60);
+        assert_eq!(cfg.limit_minute_gesamt, 10_000);
         let cfg = parse(&["--registrierungen-stunde-gesamt", "5"]).unwrap();
         assert_eq!(cfg.registrierungen_stunde_gesamt, 5);
     }

@@ -22,6 +22,8 @@ use std::{
 const FENSTER: Duration = Duration::from_secs(3600);
 /// Registrierungen über alle Adressen je Stunde (LLH-2209, ADR-0130).
 pub const REGISTRIERUNGEN_GESAMT: u32 = 60;
+/// Nachrichten über alle Zugänge je Minute (LLH-2209, ADR-0130).
+pub const SENDUNGEN_GESAMT: u32 = 10_000;
 /// Körper von `POST /v1/server`: Version und Kontakt passen weit darunter. Mehr lehnt axum mit
 /// 413 ab, bevor etwas gelesen ist.
 const REGISTRIERUNG_KOERPER_MAX: usize = 4 * 1024;
@@ -42,6 +44,8 @@ pub struct RelaisState {
     pub limit_minute: u32,
     /// Nachrichten je Server: Beginn des Minutenfensters und Anzahl.
     minuten: Arc<Mutex<HashMap<String, (Instant, u32)>>>,
+    /// Nachrichten über alle Zugänge (LLH-2209).
+    sendungen_gesamt: Gesamtfenster,
     /// Registrierungen je IP: Beginn des Stundenfensters und Anzahl.
     registrierungen: Arc<Mutex<HashMap<IpAddr, (Instant, u32)>>>,
     /// Registrierungen über alle Adressen (LLH-2209).
@@ -65,6 +69,7 @@ impl RelaisState {
             apns: Arc::new(apns),
             limit_minute,
             minuten: Arc::default(),
+            sendungen_gesamt: Gesamtfenster::neu(SENDUNGEN_GESAMT, Duration::from_secs(60)),
             registrierungen: Arc::default(),
             registrierungen_gesamt: Gesamtfenster::neu(REGISTRIERUNGEN_GESAMT, FENSTER),
             gesamtfrist: senden::GESAMTFRIST,
@@ -84,18 +89,26 @@ impl RelaisState {
         self
     }
 
-    /// Zählt `anzahl` Nachrichten des Servers; `false`, wenn das Minutenlimit überschritten
-    /// würde (dann wird nichts gezählt).
-    pub(crate) fn minute_zaehlen(&self, server_id: &str, anzahl: u32) -> bool {
+    /// Andere Gesamtgrenze der Nachrichten über alle Zugänge (Vorgabe [`SENDUNGEN_GESAMT`] je
+    /// Minute).
+    pub fn mit_sendungen_gesamt(mut self, max: u32, fenster: Duration) -> Self {
+        self.sendungen_gesamt = Gesamtfenster::neu(max, fenster);
+        self
+    }
+
+    /// Zählt `anzahl` Nachrichten des Servers und in der Gesamtgrenze. Würde eine der beiden
+    /// überschritten, zählt keine, und die Antwort ist die 429.
+    pub(crate) fn minute_zaehlen(&self, server_id: &str, anzahl: u32) -> Result<(), Response> {
         let jetzt = Instant::now();
         let mut karte = self.minuten.lock().unwrap_or_else(|e| e.into_inner());
         karte.retain(|_, (start, _)| jetzt.duration_since(*start) < Duration::from_secs(60));
         let eintrag = karte.entry(server_id.to_string()).or_insert((jetzt, 0));
         if eintrag.1.saturating_add(anzahl) > self.limit_minute {
-            return false;
+            return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
         }
+        self.sendungen_gesamt.zaehlen(anzahl, jetzt)?;
         eintrag.1 += anzahl;
-        true
+        Ok(())
     }
 
     /// Zählt eine Registrierung der IP ([`zaehladresse`]) und in der Gesamtgrenze. Ist eine

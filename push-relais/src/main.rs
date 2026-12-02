@@ -31,7 +31,8 @@ async fn main() -> anyhow::Result<()> {
             .mit_registrierungen_gesamt(
                 cfg.registrierungen_stunde_gesamt,
                 Duration::from_secs(3600),
-            );
+            )
+            .mit_sendungen_gesamt(cfg.limit_minute_gesamt, Duration::from_secs(60));
             tracing::info!(bind = %cfg.bind, "push-relais läuft");
             axum::serve(
                 listener,

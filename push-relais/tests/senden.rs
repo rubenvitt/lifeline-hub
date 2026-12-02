@@ -345,6 +345,93 @@ async fn limit_je_server_429() {
     assert_eq!(d.erfasst.lock().unwrap().len(), 2);
 }
 
+/// Bearer eines weiteren Zugangs in derselben Datenbank.
+async fn weiterer_zugang(pool: &SqlitePool) -> String {
+    let zugang = speicher::registrieren(pool, None, "1.0.0").await.unwrap();
+    format!("Bearer {}.{}", zugang.server_id, zugang.geheimnis)
+}
+
+/// LLH-2209 (HUEL-05): Über alle Zugänge zusammen gilt eine Grenze je Minute; wer viele Zugänge
+/// sammelt, schickt nicht ein Vielfaches der Grenze je Zugang an Apple. Die 429 sagt mit
+/// `Retry-After`, wann das Fenster endet.
+#[tokio::test]
+async fn sendungen_sind_insgesamt_begrenzt() {
+    let d = doppel(200, "").await;
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let a = weiterer_zugang(&pool).await;
+    let b = weiterer_zugang(&pool).await;
+    let app = router(
+        RelaisState::neu(
+            pool,
+            10,
+            ClientIpSource::Peer,
+            gemeinsam::apns_client(&d.basis),
+            600,
+        )
+        .mit_sendungen_gesamt(3, std::time::Duration::from_secs(60)),
+    );
+    let eine = json!({ "nachrichten": [nachricht("alarm", "production")] });
+    for bearer in [&a, &b, &a] {
+        let antwort = app
+            .clone()
+            .oneshot(senden_anfrage(Some(bearer), eine.clone()))
+            .await
+            .unwrap();
+        assert_eq!(antwort.status(), StatusCode::OK);
+    }
+    let antwort = app.oneshot(senden_anfrage(Some(&b), eine)).await.unwrap();
+    assert_eq!(antwort.status(), StatusCode::TOO_MANY_REQUESTS);
+    let warten: u64 = antwort.headers()[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=60).contains(&warten), "Retry-After {warten}");
+    assert_eq!(d.erfasst.lock().unwrap().len(), 3);
+}
+
+/// LLH-2209: Eine Abweisung wegen der Gesamtgrenze verbraucht nichts vom Minutenfenster des
+/// Zugangs, und eine Abweisung des Zugangs nichts von der Gesamtgrenze.
+#[tokio::test]
+async fn abweisung_der_gesamtgrenze_verbraucht_kein_fenster_des_zugangs() {
+    let d = doppel(200, "").await;
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let a = weiterer_zugang(&pool).await;
+    let b = weiterer_zugang(&pool).await;
+    let app = router(
+        RelaisState::neu(
+            pool,
+            10,
+            ClientIpSource::Peer,
+            gemeinsam::apns_client(&d.basis),
+            2,
+        )
+        .mit_sendungen_gesamt(3, std::time::Duration::from_millis(300)),
+    );
+    let eine = json!({ "nachrichten": [nachricht("alarm", "production")] });
+    let status = |bearer: String| {
+        let app = app.clone();
+        let eine = eine.clone();
+        async move {
+            app.oneshot(senden_anfrage(Some(&bearer), eine))
+                .await
+                .unwrap()
+                .status()
+        }
+    };
+    assert_eq!(status(a.clone()).await, StatusCode::OK);
+    assert_eq!(status(a.clone()).await, StatusCode::OK);
+    // Grenze des Zugangs: zählt nicht in der Gesamtgrenze.
+    assert_eq!(status(a.clone()).await, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(status(b.clone()).await, StatusCode::OK);
+    // Gesamtgrenze: zählt nicht für b.
+    assert_eq!(status(b.clone()).await, StatusCode::TOO_MANY_REQUESTS);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert_eq!(status(b.clone()).await, StatusCode::OK);
+    assert_eq!(status(b).await, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(d.erfasst.lock().unwrap().len(), 4);
+}
+
 #[derive(Clone, Default)]
 struct Puffer(Arc<Mutex<Vec<u8>>>);
 impl std::io::Write for Puffer {
