@@ -15,7 +15,8 @@ Lücke, mit `IOS_SWIFT_PFLICHT=1` wie in der CI rot) →
 `cargo build --bin lifeline-hub` + `cargo check -p karten-service` (Schritt 19, Bündel `rust` und
 allein `binaer`, LLH-2033/LLH-2038) →
 `gradlew -p android/kern test` und `gradlew -p android/helferkern test` (Schritt 20, Bündel `android`, LLH-1989; ohne Java 17+ eine
-Lücke, mit `ANDROID_KERN_PFLICHT=1` rot).
+Lücke, mit `ANDROID_KERN_PFLICHT=1` rot) →
+`check-cargo-lock.test.sh` + `check-cargo-lock.sh` (Schritt 22, Bündel `schnell`, LLH-2213).
 Außerhalb des vollen Laufs: Schritt 17 (`--nur baut`, nur kompilieren) als schneller lokaler
 Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - **Native Design-Tokens** (Helfer-Apps, Schritt 21, Bündel `schnell`): `Tokens.swift`
@@ -25,6 +26,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Byte für Byte (rot bei Abweichung oder fehlender Datei). Nie von Hand ändern, nie einen Wert
   nativ erfinden: ein neuer Token kommt in `tokens.json`. `bereiche.sh` ordnet `tokens.json`, den
   Erzeuger und den Wächter dem Frontend (nur `tokens.json`), iOS und Android zu.
+- **Cargo.lock nachgezogen** (LLH-2213, Schritt 22, Bündel `schnell`): Release und Bau übersetzen
+  mit `--locked` (`scripts/build-release.sh`, `artefakte.yml`, `desktop.yml` als
+  `cargo tauri build … -- --locked`, `e2e.yml`); die Testschritte (3, 4, 15, 17, 19) ohne.
+  `scripts/check-cargo-lock.sh` fährt `cargo metadata --locked` (Sekunden, baut nichts, schreibt
+  die Lock nicht) und meldet „Cargo.lock nicht nachgezogen“; ein anderer Fehler bleibt rot, aber
+  ohne diesen Grund. Abhilfe: die Lock nachziehen und mitcommitten. Ein neuer Release- oder
+  Bau-Aufruf von Cargo bekommt `--locked`.
 - **Server-Binary ohne Dev-Abhängigkeiten** (LLH-2033): Jeder Rust-Schritt mit Testzielen, auch
   `--nur baut` (`--all-targets`), übersetzt mit den Features der Dev-Abhängigkeiten
   (`webauthn-rs/danger-credential-internals`, `tokio/test-util`, …). Was ein Feature nur über sie
