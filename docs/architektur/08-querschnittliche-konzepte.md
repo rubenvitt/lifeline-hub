@@ -444,9 +444,10 @@ unter jedem Rahmen und an der obersten Route (`frontend/src/App.tsx`, Regel und 
 `frontend/AGENTS.md`, Rahmen); der Router zeichnet sie im `<Outlet/>` des Rahmens und räumt sie beim
 nächsten Ortswechsel ab. Der Bericht geht über `meldeClientFehler` in
 `frontend/src/api/clientFehler.ts`: einmal je Fehlerobjekt, mit Routenmuster statt Pfad
-(`gemerktesRoutenMuster` in `frontend/src/rueckmeldung/adresse.ts`), App-Version, Meldung und Stack
-gekürzt, gesendet per `apiSendKeepalive` aus `frontend/src/api/client.ts` ohne Wiederholen und ohne
-Warteschlange; ein Fehler beim Senden wird verschluckt. Der Server (`src/routes/client_fehler.rs`,
+(`gemerktesRoutenMuster` in `frontend/src/rueckmeldung/adresse.ts`), App-Version, als Meldung nur
+die Fehlerart (nie der Text des Wurfs, er kann Personendaten tragen) und Stack ohne Meldungszeile,
+beide gekürzt (LLH-2206), gesendet per `apiSendKeepalive` aus `frontend/src/api/client.ts` ohne
+Wiederholen und ohne Warteschlange; ein Fehler beim Senden wird verschluckt. Der Server (`src/routes/client_fehler.rs`,
 `POST /api/client-errors`) nimmt nur mit Sitzung an, auch von einer Gerätesitzung
 (`geraet::ALLE_GERAETE`), begrenzt Body (`CLIENT_FEHLER_BODY_MAX` in `src/app.rs`) und Felder
 (`*_MAX`, Abschnitt 8.4), speichert nichts und schreibt höchstens eine Warnzeile je Minute über

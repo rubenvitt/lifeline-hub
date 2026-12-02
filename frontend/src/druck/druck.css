@@ -1,7 +1,9 @@
 /* Gemeinsame Druckmechanik (LFH-71/LFH-22).
    Ein Druckstück markiert seine Wurzel mit `data-lfh="druckwurzel"`. Alle Regeln greifen nur
-   unter `@media print` und nur mit Wurzel auf der Seite (`:has`) — bis auf `@page`, das an
-   keinem Selektor hängt (benannte Ausnahme, gepinnt in `druck.test.ts`).
+   unter `@media print` und nur mit Wurzel auf der Seite (`:has`) — bis auf zwei benannte
+   Ausnahmen, gepinnt in `druck.test.ts`: `@page`, das an keinem Selektor hängt, und die
+   Abdeckung „Sitzung beendet“ (`html[data-lfh-verdeckt]`, LLH-2206): solange der Dialog die
+   Seite verdeckt, druckt nur er, nie ein Seiteninhalt.
 
    `display: none` statt `visibility: hidden`: unsichtbare Knoten behielten ihren Platz, und
    Firefox/Safari schneiden einen absolut positionierten Druckbereich nach Seite 1 ab. Die
@@ -69,11 +71,29 @@
     }
   }
 
-  /* Alles, was weder Wurzel noch Vorfahr noch Nachfahr der Wurzel ist, belegt keinen Platz. */
-  body:has([data-lfh='druckwurzel'])
+  /* Alles, was weder Wurzel noch Vorfahr noch Nachfahr der Wurzel ist, belegt keinen Platz.
+     Ruht unter der Abdeckung (unten), sonst verschwände auch der Dialog „Sitzung beendet“. */
+  html:not([data-lfh-verdeckt])
+    body:has([data-lfh='druckwurzel'])
     *:not(:has([data-lfh='druckwurzel'])):not([data-lfh='druckwurzel']):not(
       [data-lfh='druckwurzel'] *
     ) {
+    display: none !important;
+  }
+
+  /* Abdeckung „Sitzung beendet“ (LLH-2206), zweite benannte Ausnahme neben `@page`: hängt am
+     Merkmal `data-lfh-verdeckt` an `<html>` (`useSeiteVerdeckt`), nicht an einer Wurzel. Die
+     undurchsichtige Maske ist ein Hintergrund und fehlt ohne „Hintergrundgrafiken“ im Druck;
+     ohne diese Regeln druckte eine Seite ohne Wurzel die ganze App, eine mit Wurzel ihr Blatt.
+     Es druckt nur der verdeckende Dialog (Portal unter `body`) als Hinweis. `#root` und die
+     Wurzel stehen eigens da, damit sie auch ohne `:has()` verschwinden; die Wurzel, weil sie im
+     Portal liegen kann (Einsatzhelfer). */
+  html[data-lfh-verdeckt] #root,
+  html[data-lfh-verdeckt] [data-lfh='druckwurzel'] {
+    display: none !important;
+  }
+
+  html[data-lfh-verdeckt] body > :not(:has(.lfh-sitzung-beendet-maske)) {
     display: none !important;
   }
 

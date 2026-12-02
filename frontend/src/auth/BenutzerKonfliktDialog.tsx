@@ -1,4 +1,5 @@
 import { Button, Flex, Modal } from 'antd';
+import { useLayoutEffect } from 'react';
 import { useAuth } from './AuthContext';
 import { Stapel } from '../components/instrument';
 import { seiteNeuLaden } from './seiteNeuLaden';
@@ -21,15 +22,40 @@ import { seiteNeuLaden } from './seiteNeuLaden';
  * Kein Erfassungsformular, deshalb nicht `components/Erfassung.tsx`. Gehört ins
  * Sitzungs-Layout neben die Sitzungswache (`App.tsx`), innerhalb von Router und QueryClient.
  */
-/** Undurchsichtige Abdeckung wie im `SitzungBeendetDialog` (LLH-1770). */
+/**
+ * Undurchsichtige Abdeckung wie im `SitzungBeendetDialog` (LLH-1770). Wer sie setzt, ruft auch
+ * `useSeiteVerdeckt`: die Maske allein verdeckt nur am Bildschirm.
+ */
 export const VERDECKT = {
   zIndex: 2100,
   classNames: { mask: 'lfh-sitzung-beendet-maske' },
   styles: { mask: { background: 'var(--lfh-grund)', opacity: 1, backdropFilter: 'none' } },
 } as const;
 
+/** Wie viele verdeckende Dialoge gerade stehen; das Merkmal fällt erst mit dem letzten. */
+let verdeckende = 0;
+
+/**
+ * Merkmal `data-lfh-verdeckt` an `<html>`, solange `aktiv` (LLH-2206). Die Maske aus `VERDECKT`
+ * ist ein Hintergrund und fehlt im Druck ohne „Hintergrundgrafiken“; am Merkmal blendet
+ * `druck/druck.css` im Druck jeden Seiteninhalt aus, nur der verdeckende Dialog bleibt stehen.
+ * Layout-Effekt: das Merkmal steht schon mit dem ersten Bild des Dialogs.
+ */
+export function useSeiteVerdeckt(aktiv: boolean) {
+  useLayoutEffect(() => {
+    if (!aktiv) return;
+    verdeckende += 1;
+    document.documentElement.setAttribute('data-lfh-verdeckt', '');
+    return () => {
+      verdeckende -= 1;
+      if (verdeckende === 0) document.documentElement.removeAttribute('data-lfh-verdeckt');
+    };
+  }, [aktiv]);
+}
+
 export default function BenutzerKonfliktDialog() {
   const { konflikt } = useAuth();
+  useSeiteVerdeckt(konflikt?.ausUnterbrechung === true);
 
   if (!konflikt) return null;
   const { bisher, jetzt } = konflikt;
