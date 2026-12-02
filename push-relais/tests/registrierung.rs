@@ -312,29 +312,99 @@ async fn hinter_cloudflare_zaehlt_die_adresse_des_clients() {
     assert_eq!(status(a), StatusCode::OK);
 }
 
-/// Review B-I2: IPv6 zählt je /64; jeder VPS hat eines und wechselte sonst einfach die Adresse.
+/// Review B-I2, LLH-2209: IPv6 zählt je /56. Ein /64 hat jeder Anschluss und jeder VPS, ein /56
+/// oft auch; je /64 gezählt, holte ein Anschluss sich mit 256 Netzen das 256-Fache.
 #[tokio::test]
-async fn ipv6_zaehlt_je_64er_netz() {
+async fn ipv6_zaehlt_je_56er_netz() {
     let (app, _) = aufbau().await;
-    for i in 1..=10 {
+    // Zwei /64 aus demselben /56 (2001:db8:1:200::/56) teilen sich die Grenze.
+    for i in 1..=5 {
         let a = app
             .clone()
-            .oneshot(registrierung(&format!("[2001:db8:1:2::{i:x}]")))
+            .oneshot(registrierung(&format!("[2001:db8:1:200::{i:x}]")))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::OK);
+        let a = app
+            .clone()
+            .oneshot(registrierung(&format!("[2001:db8:1:2ff::{i:x}]")))
             .await
             .unwrap();
         assert_eq!(a.status(), StatusCode::OK);
     }
     let a = app
         .clone()
-        .oneshot(registrierung("[2001:db8:1:2:ffff::1]"))
+        .oneshot(registrierung("[2001:db8:1:280:ffff::1]"))
         .await
         .unwrap();
     assert_eq!(a.status(), StatusCode::TOO_MANY_REQUESTS);
+    // Das benachbarte /56 ist unberührt.
     let a = app
-        .oneshot(registrierung("[2001:db8:1:3::1]"))
+        .oneshot(registrierung("[2001:db8:1:300::1]"))
         .await
         .unwrap();
     assert_eq!(a.status(), StatusCode::OK);
+}
+
+/// LLH-2209 (HUEL-05): Über alle Adressen zusammen gelten höchstens 60 Registrierungen je
+/// Stunde; wer über viele Netze Zugänge sammelt, stößt an diese Grenze. Die 429 sagt mit
+/// `Retry-After`, wann das Fenster endet.
+#[tokio::test]
+async fn registrierungen_sind_insgesamt_begrenzt() {
+    let (app, pool) = aufbau().await;
+    for i in 0..60 {
+        let a = app
+            .clone()
+            .oneshot(registrierung(&format!("10.1.{}.{}", i / 200, i % 200 + 1)))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::OK, "Registrierung {i}");
+    }
+    let a = app
+        .clone()
+        .oneshot(registrierung("10.2.0.1"))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::TOO_MANY_REQUESTS);
+    let warten: u64 = a.headers()[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=3600).contains(&warten), "Retry-After {warten}");
+    let zahl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM server")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl, 60);
+}
+
+/// LLH-2209: Die Gesamtgrenze ist einstellbar, ihr Fenster läuft ab, und eine Abweisung wegen
+/// der Gesamtgrenze verbraucht nichts von der Grenze der Adresse.
+#[tokio::test]
+async fn gesamtgrenze_der_registrierungen_ist_einstellbar_und_laeuft_ab() {
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let app = router(
+        RelaisState::neu(
+            pool,
+            2,
+            ClientIpSource::Peer,
+            gemeinsam::apns_client("http://127.0.0.1:9"),
+            600,
+        )
+        .mit_registrierungen_gesamt(2, std::time::Duration::from_millis(300)),
+    );
+    let status = |ip: &'static str| {
+        let app = app.clone();
+        async move { app.oneshot(registrierung(ip)).await.unwrap().status() }
+    };
+    assert_eq!(status("10.3.0.1").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.2").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.1").await, StatusCode::TOO_MANY_REQUESTS);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    // Die abgewiesene Registrierung zählte nicht für 10.3.0.1: eine weitere ist frei.
+    assert_eq!(status("10.3.0.1").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.1").await, StatusCode::TOO_MANY_REQUESTS);
 }
 
 fn registrierung_mit(body: String) -> Request<Body> {
@@ -390,6 +460,102 @@ async fn registrierung_begrenzt_koerper_und_felder() {
         status(serde_json::json!({ "version": "1".repeat(64), "kontakt": "x".repeat(200) })).await,
         StatusCode::OK
     );
+}
+
+/// Legt einen Zugang an und setzt Anlage, letzte Sendung und Sperre relativ zu jetzt
+/// (SQLite-Modifikator wie `-8 days`), im gespeicherten Format.
+async fn zugang_mit(
+    pool: &SqlitePool,
+    erstellt: &str,
+    zuletzt: Option<&str>,
+    gesperrt: bool,
+) -> String {
+    let z = speicher::registrieren(pool, None, "1.0.0").await.unwrap();
+    sqlx::query(
+        "UPDATE server SET erstellt_at = strftime('%Y-%m-%dT%H:%M:%SZ','now',?), \
+         zuletzt_at = CASE WHEN ? IS NULL THEN NULL \
+                      ELSE strftime('%Y-%m-%dT%H:%M:%SZ','now',?) END WHERE id = ?",
+    )
+    .bind(erstellt)
+    .bind(zuletzt)
+    .bind(zuletzt)
+    .bind(&z.server_id)
+    .execute(pool)
+    .await
+    .unwrap();
+    if gesperrt {
+        assert!(speicher::sperren(pool, &z.server_id).await.unwrap());
+    }
+    z.server_id
+}
+
+async fn gibt_es(pool: &SqlitePool, server_id: &str) -> bool {
+    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM server WHERE id = ?")
+        .bind(server_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+        == 1
+}
+
+/// LLH-2209 (HUEL-05): Ein Zugang ohne jede Sendung verfällt 7 Tage nach der Anlage, einer mit
+/// Sendung 365 Tage nach der letzten. Gesperrte verfallen nie, sonst meldete sich ein gesperrter
+/// Server nach dem Verfall einfach neu an. Aufgeräumt wird bei der nächsten Registrierung.
+#[tokio::test]
+async fn registrierung_raeumt_verfallene_zugaenge_auf() {
+    let (app, pool) = aufbau().await;
+    let ohne_8_tage = zugang_mit(&pool, "-8 days", None, false).await;
+    let ohne_7_tage_1_h = zugang_mit(&pool, "-169 hours", None, false).await;
+    let ohne_6_tage_23_h = zugang_mit(&pool, "-167 hours", None, false).await;
+    let ohne_6_tage = zugang_mit(&pool, "-6 days", None, false).await;
+    let zuletzt_366 = zugang_mit(&pool, "-800 days", Some("-366 days"), false).await;
+    let zuletzt_364 = zugang_mit(&pool, "-800 days", Some("-364 days"), false).await;
+    let zuletzt_gestern = zugang_mit(&pool, "-30 days", Some("-1 days"), false).await;
+    let gesperrt_ohne = zugang_mit(&pool, "-400 days", None, true).await;
+    let gesperrt_zuletzt = zugang_mit(&pool, "-800 days", Some("-400 days"), true).await;
+
+    let a = app.oneshot(registrierung("10.0.0.4")).await.unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+
+    for (id, bleibt, name) in [
+        (&ohne_8_tage, false, "ohne Sendung, 8 Tage"),
+        (&ohne_7_tage_1_h, false, "ohne Sendung, 7 Tage 1 Stunde"),
+        (&ohne_6_tage_23_h, true, "ohne Sendung, 6 Tage 23 Stunden"),
+        (&ohne_6_tage, true, "ohne Sendung, 6 Tage"),
+        (&zuletzt_366, false, "letzte Sendung vor 366 Tagen"),
+        (&zuletzt_364, true, "letzte Sendung vor 364 Tagen"),
+        (&zuletzt_gestern, true, "letzte Sendung gestern"),
+        (&gesperrt_ohne, true, "gesperrt, ohne Sendung"),
+        (
+            &gesperrt_zuletzt,
+            true,
+            "gesperrt, letzte Sendung vor 400 Tagen",
+        ),
+    ] {
+        assert_eq!(gibt_es(&pool, id).await, bleibt, "{name}");
+    }
+}
+
+/// LLH-2209: Die Fristen sind einstellbar; `verfallene_loeschen` nennt die Zahl der gelöschten.
+#[tokio::test]
+async fn verfall_mit_eigenen_fristen() {
+    let (_, pool) = aufbau().await;
+    let ohne_2_tage = zugang_mit(&pool, "-2 days", None, false).await;
+    let zuletzt_11_tage = zugang_mit(&pool, "-20 days", Some("-11 days"), false).await;
+    let zuletzt_9_tage = zugang_mit(&pool, "-20 days", Some("-9 days"), false).await;
+    let fristen = speicher::Fristen {
+        ohne_sendung: std::time::Duration::from_secs(86_400),
+        nach_letzter_sendung: std::time::Duration::from_secs(10 * 86_400),
+    };
+    assert_eq!(
+        speicher::verfallene_loeschen(&pool, &fristen)
+            .await
+            .unwrap(),
+        2
+    );
+    assert!(!gibt_es(&pool, &ohne_2_tage).await);
+    assert!(!gibt_es(&pool, &zuletzt_11_tage).await);
+    assert!(gibt_es(&pool, &zuletzt_9_tage).await);
 }
 
 #[tokio::test]
