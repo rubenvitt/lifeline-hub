@@ -61,7 +61,7 @@ impl Betreiber {
 
     fn nennt(&self, benutzername: &str) -> bool {
         let gesucht = vergleichsform(benutzername.trim());
-        self.0.iter().any(|n| *n == gesucht)
+        self.0.contains(&gesucht)
     }
 }
 
