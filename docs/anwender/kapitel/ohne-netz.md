@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts]
 ---
 
 ## Überblick
@@ -80,12 +80,18 @@ heißt es weiter „Offline vorgemerkt“.
 - Bereitstellungsräume als Liste mit Standort und Belegung; die Seite eines einzelnen Raums nicht
 - Lagekarte mit Zonen, Zeichen, Gefahrengebieten und Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je
   Einsatz, die kleinsten zuerst
-- Rückmeldungen und der Kommunikationsplan des Fernmeldewesens
+- Lagemeldungen
+- die letzte Rückmeldung je Einheit und Abschnitt (Spalte „Rückmeldung“ der Kräfteübersicht,
+  Überblick)
+- der Kommunikationsplan des Fernmeldewesens
 - „Eingänge“, der Verlauf der eigenen Benachrichtigungen
 
-Nicht vorgehalten werden unter anderem die übrigen Meldungen, die Mitglieder des Einsatzes samt
-ihrer Führungsfunktionen (der Kommunikationsplan nennt die Besetzung dann „nicht geladen“) und die
-Lagebesprechungen.
+Nicht vorgehalten werden unter anderem der Meldungseingang, die Erinnerungen, der Chat, das
+Informationstelefon, die Daten der Fernmeldeskizze, die Mitglieder des Einsatzes samt ihrer
+Führungsfunktionen (der Kommunikationsplan nennt die Besetzung dann „nicht geladen“) und die
+Lagebesprechungen. Eine Seite davon, die mit Netz geladen war und offen bleibt, zeigt ihren
+letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er, und die Seite nennt
+den Grund, etwa „Meldungen konnten nicht geladen werden“.
 
 **Grenze: 24 Stunden.** Ein vorgehaltener Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung zum Server. Startet die App ohne Netz mit einem älteren Stand, verwirft sie ihn. Nach
