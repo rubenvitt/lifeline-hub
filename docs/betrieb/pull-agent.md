@@ -79,8 +79,10 @@ verhindert Doppelläufe. Er setzt es auf `failure`, statt es zu wiederholen.
 
 Voraussetzungen am Server: Docker mit Compose, `jq`, `curl`, `flock`, ein aktuelles `gh` mit
 `gh attestation verify --source-ref`. `gh` meldet sich entweder selbst an oder nutzt ein
-Fine-grained-Token aus `TOKEN_DATEI`. Das Token braucht nur dieses Repo, „Deployments: Read and
-write“ und Lesezugriff auf Attestations.
+Fine-grained-Token aus `TOKEN_DATEI` (Datei mit Modus 600). Empfohlene Ausstattung des Tokens:
+nur dieses Repo, „Deployments: Read and write“, „Contents“, „Attestations“ und „Metadata“ jeweils
+„Read-only“, mit Ablaufdatum. Ist `TOKEN_DATEI` gesetzt, aber unlesbar oder leer, bricht
+der Agent ab (Exit 78), statt auf den `gh`-Login auszuweichen. `--pruefen` nennt die Quelle.
 
 1. **Compose-Dateien:** Die `image`-Zeilen müssen den Digest aus der `.env` vorziehen:
 
