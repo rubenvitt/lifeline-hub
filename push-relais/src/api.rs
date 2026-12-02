@@ -64,9 +64,38 @@ pub struct RelaisState {
     sperre_mindestmenge: u32,
     /// Selbstsperre: Anteil `token_ungueltig` in Prozent.
     sperre_anteil_prozent: u8,
-    /// Meldungen je Server: Beginn des 24-Stunden-Fensters, alle, davon `token_ungueltig`. Nur im
-    /// Speicher; ein Neustart beginnt neu (ADR-0130).
-    meldungen: Arc<Mutex<HashMap<String, (Instant, u32, u32)>>>,
+    /// Meldungen je Server im 24-Stunden-Fenster. Nur im Speicher; ein Neustart beginnt neu
+    /// (ADR-0130).
+    meldungen: Arc<Mutex<HashMap<String, Meldungen>>>,
+}
+
+/// Meldungen eines Servers für die Selbstsperre: Beginn des Fensters, alle, davon
+/// `token_ungueltig`.
+#[derive(Clone, Copy)]
+struct Meldungen {
+    start: Instant,
+    alle: u32,
+    ungueltig: u32,
+}
+
+/// Eine 429 einer Zählgrenze; die Gesamtgrenzen nennen die Sekunden bis zum Ende ihres Fensters
+/// (`Retry-After`).
+#[derive(Debug)]
+pub(crate) struct ZuViele {
+    retry_after: Option<u64>,
+}
+
+impl IntoResponse for ZuViele {
+    fn into_response(self) -> Response {
+        match self.retry_after {
+            Some(sekunden) => (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, sekunden.to_string())],
+            )
+                .into_response(),
+            None => StatusCode::TOO_MANY_REQUESTS.into_response(),
+        }
+    }
 }
 
 impl RelaisState {
@@ -117,11 +146,17 @@ impl RelaisState {
         }
         let jetzt = Instant::now();
         let mut karte = self.meldungen.lock().unwrap_or_else(|e| e.into_inner());
-        karte.retain(|_, (start, _, _)| jetzt.duration_since(*start) < SPERRE_FENSTER);
-        let eintrag = karte.entry(server_id.to_string()).or_insert((jetzt, 0, 0));
-        eintrag.1 = eintrag.1.saturating_add(alle);
-        eintrag.2 = eintrag.2.saturating_add(ungueltig);
-        let (_, alle, ungueltig) = *eintrag;
+        karte.retain(|_, m| jetzt.duration_since(m.start) < SPERRE_FENSTER);
+        let eintrag = karte.entry(server_id.to_string()).or_insert(Meldungen {
+            start: jetzt,
+            alle: 0,
+            ungueltig: 0,
+        });
+        eintrag.alle = eintrag.alle.saturating_add(alle);
+        eintrag.ungueltig = eintrag.ungueltig.saturating_add(ungueltig);
+        let Meldungen {
+            alle, ungueltig, ..
+        } = *eintrag;
         let erreicht = alle >= self.sperre_mindestmenge
             && u64::from(ungueltig) * 100
                 >= u64::from(self.sperre_anteil_prozent) * u64::from(alle);
@@ -164,13 +199,13 @@ impl RelaisState {
 
     /// Zählt `anzahl` Nachrichten des Servers und in der Gesamtgrenze. Würde eine der beiden
     /// überschritten, zählt keine, und die Antwort ist die 429.
-    pub(crate) fn minute_zaehlen(&self, server_id: &str, anzahl: u32) -> Result<(), Response> {
+    pub(crate) fn minute_zaehlen(&self, server_id: &str, anzahl: u32) -> Result<(), ZuViele> {
         let jetzt = Instant::now();
         let mut karte = self.minuten.lock().unwrap_or_else(|e| e.into_inner());
         karte.retain(|_, (start, _)| jetzt.duration_since(*start) < Duration::from_secs(60));
         let eintrag = karte.entry(server_id.to_string()).or_insert((jetzt, 0));
         if eintrag.1.saturating_add(anzahl) > self.limit_minute {
-            return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
+            return Err(ZuViele { retry_after: None });
         }
         self.sendungen_gesamt.zaehlen(anzahl, jetzt)?;
         eintrag.1 += anzahl;
@@ -179,7 +214,7 @@ impl RelaisState {
 
     /// Zählt eine Registrierung der IP ([`zaehladresse`]) und in der Gesamtgrenze. Ist eine
     /// der beiden erreicht, zählt keine, und die Antwort ist die 429.
-    fn registrierung_zaehlen(&self, ip: IpAddr) -> Result<(), Response> {
+    fn registrierung_zaehlen(&self, ip: IpAddr) -> Result<(), ZuViele> {
         let ip = zaehladresse(ip);
         let jetzt = Instant::now();
         let mut karte = self
@@ -190,7 +225,7 @@ impl RelaisState {
         karte.retain(|_, (start, _)| jetzt.duration_since(*start) < FENSTER);
         let eintrag = karte.entry(ip).or_insert((jetzt, 0));
         if eintrag.1 >= self.registrierungen_stunde {
-            return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
+            return Err(ZuViele { retry_after: None });
         }
         self.registrierungen_gesamt.zaehlen(1, jetzt)?;
         eintrag.1 += 1;
@@ -219,7 +254,7 @@ impl Gesamtfenster {
 
     /// Zählt `anzahl`; würde die Grenze überschritten, zählt nichts, und die Antwort ist eine
     /// 429 mit `Retry-After` bis zum Ende des Fensters.
-    fn zaehlen(&self, anzahl: u32, jetzt: Instant) -> Result<(), Response> {
+    fn zaehlen(&self, anzahl: u32, jetzt: Instant) -> Result<(), ZuViele> {
         let mut stand = self.stand.lock().unwrap_or_else(|e| e.into_inner());
         if jetzt.duration_since(stand.0) >= self.fenster {
             *stand = (jetzt, 0);
@@ -228,11 +263,9 @@ impl Gesamtfenster {
             let rest = self.fenster.saturating_sub(jetzt.duration_since(stand.0));
             // Aufgerundet und mindestens 1, damit niemand vor dem Ende des Fensters wiederkommt.
             let sekunden = rest.as_secs() + u64::from(rest.subsec_nanos() > 0);
-            return Err((
-                StatusCode::TOO_MANY_REQUESTS,
-                [(header::RETRY_AFTER, sekunden.max(1).to_string())],
-            )
-                .into_response());
+            return Err(ZuViele {
+                retry_after: Some(sekunden.max(1)),
+            });
         }
         stand.1 += anzahl;
         Ok(())
@@ -309,7 +342,9 @@ async fn server_registrieren(
         &headers,
         peer.map(|Extension(ConnectInfo(a))| a),
     );
-    state.registrierung_zaehlen(ip)?;
+    state
+        .registrierung_zaehlen(ip)
+        .map_err(IntoResponse::into_response)?;
     // Verfall beim Zugriff (ADR-0130): best effort, die Registrierung hängt nicht daran.
     match speicher::verfallene_loeschen(&state.pool, &state.verfall).await {
         Ok(0) => {}

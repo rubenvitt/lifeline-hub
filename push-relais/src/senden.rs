@@ -107,8 +107,8 @@ pub async fn senden(
     }) {
         return fehler(StatusCode::UNPROCESSABLE_ENTITY, "thema");
     }
-    if let Err(antwort) = state.minute_zaehlen(server_id, nachrichten.len() as u32) {
-        return antwort;
+    if let Err(zu_viele) = state.minute_zaehlen(server_id, nachrichten.len() as u32) {
+        return zu_viele.into_response();
     }
 
     // Nebenläufig, die Ergebnisse in Eingabe-Reihenfolge (`buffered`). Was nach der Gesamtfrist
