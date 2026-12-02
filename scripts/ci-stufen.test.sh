@@ -648,6 +648,95 @@ pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "
 pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
   enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"
 
+echo "==> ci-stufen: Herkunftsnachweis (LLH-2214, ADR-0133)"
+# CI-09: Wer ein Token mit `contents: write` erlangt, tauschte Binary und `.sha256` am Release
+# unbemerkt. Jede Datei, die `veroeffentlichen` ans Release hängt, und jedes eigene Abbild trägt
+# deshalb eine Attestation (Sigstore über GitHub), prüfbar mit `gh attestation verify`
+# (`docs/betrieb/packaging.md`, „Herkunft prüfen“). Das OIDC-Token, mit dem sie signiert wird,
+# bekommt nur ein Job, der attestiert.
+ATTEST_RE='uses: actions/attest-build-provenance@[0-9a-f]{40} # v[0-9]'
+attestiert() { grep -Ev '^[[:space:]]*#' <<< "$1" | grep -qE -- "$ATTEST_RE"; }
+# Steht <erstes> im Text vor <zweites> (beide vorhanden)?
+vor() { # <text> <erstes> <zweites>
+  local a b
+  a="$(grep -nF -- "$2" <<< "$1" | head -1 | cut -d: -f1)"
+  b="$(grep -nF -- "$3" <<< "$1" | head -1 | cut -d: -f1)"
+  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
+}
+# Jobs mit OIDC- oder Attestations-Recht, die nicht attestieren; `kopf`, wenn der Workflow-Kopf
+# eines der Rechte allen Jobs gibt.
+rechte_ohne_nachweis() { # <datei>
+  local id rumpf
+  if kopf_code "$1" | grep -qE '^[[:space:]]+(id-token|attestations):[[:space:]]*write'; then echo kopf; fi
+  for id in $(job_ids "$1"); do
+    rumpf="$(job "$1" "$id")"
+    if grep -Ev '^[[:space:]]*#' <<< "$rumpf" | grep -qE '^[[:space:]]+(id-token|attestations):[[:space:]]*write' \
+      && ! attestiert "$rumpf"; then
+      echo "$id"
+    fi
+  done
+}
+v="$(job "$ART" veroeffentlichen)"
+pruefe "artefakte.yml: veroeffentlichen attestiert (Action per SHA gepinnt)" attestiert "$v"
+pruefe "artefakte.yml: veroeffentlichen attestiert jede Datei in versand/" enthaelt "$v" "            versand/*"
+pruefe "artefakte.yml: … außer den Prüfsummen" enthaelt "$v" "            !versand/*.sha256"
+pruefe "artefakte.yml: veroeffentlichen attestiert vor dem Hochladen" \
+  vor "$v" "uses: actions/attest-build-provenance@" "- name: Hochladen"
+for id in veroeffentlichen docker docker-karten docker-relais; do
+  for recht in "id-token: write" "attestations: write"; do
+    pruefe "artefakte.yml: $id hat $recht" enthaelt "$(job "$ART" "$id")" "      $recht"
+  done
+done
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  pruefe "artefakte.yml: $id attestiert (Action per SHA gepinnt)" attestiert "$d"
+  # Genau der Index-Digest, den build-push-action gepusht hat (Vertrag mit LLH-2354: der Digest im
+  # Deployment ist der `subject-digest` der Attestation).
+  pruefe "artefakte.yml: $id baut mit der id abbild" \
+    enthaelt "$(grep -A1 -- '- id: abbild' <<< "$d")" "uses: docker/build-push-action@"
+  pruefe "artefakte.yml: $id attestiert den Digest der build-push-action" \
+    enthaelt "$d" 'subject-digest: ${{ steps.abbild.outputs.digest }}'
+  pruefe "artefakte.yml: $id nennt das Abbild aus dem Tag-Schritt" \
+    enthaelt "$d" 'subject-name: ${{ steps.tags.outputs.name }}'
+  pruefe "artefakte.yml: $id legt den Nachweis auch in die Registry" enthaelt "$d" "push-to-registry: true"
+  pruefe "artefakte.yml: $id attestiert nach dem Starttest" \
+    vor "$d" "- name: Starttest" "uses: actions/attest-build-provenance@"
+done
+pruefe "artefakte.yml: OIDC- und Attestations-Recht nur an Jobs, die attestieren" \
+  test -z "$(rechte_ohne_nachweis "$ART")"
+for datei in "$WF"/*.yml; do
+  [ "$datei" = "$ART" ] && continue
+  pruefe "$(basename "$datei"): kein Attestations-Recht" fehlt "$(code_ohne_kommentar "$datei")" "attestations: write"
+done
+probe="$(mktemp -d)"
+cat > "$probe/nachweis.yml" << 'EOF'
+permissions:
+  id-token: write
+jobs:
+  ohne:
+    permissions:
+      id-token: write
+    steps:
+      # - uses: actions/attest-build-provenance@0000000000000000000000000000000000000000 # v4
+      - run: echo ohne
+  mit:
+    permissions:
+      attestations: write
+    steps:
+      - uses: actions/attest-build-provenance@0000000000000000000000000000000000000000 # v4.2.2
+  ungepinnt:
+    permissions:
+      attestations: write
+    steps:
+      - uses: actions/attest-build-provenance@v4
+  lesend:
+    permissions:
+      contents: read
+EOF
+pruefe "Gegenprobe: Recht im Kopf, ohne Attestation und mit ungepinnter Action fällt auf" \
+  test "$(rechte_ohne_nachweis "$probe/nachweis.yml" | tr '\n' ' ')" = "kopf ohne ungepinnt "
+rm -rf "$probe"
+
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
 pruefe "ruleset.yml: nur auf alpha" enthaelt "$(kopf_code "$RULESET")" "branches: [alpha]"

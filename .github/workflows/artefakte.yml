@@ -274,8 +274,12 @@ jobs:
     needs: [vorbereiten, bauen, windows-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133): das
+    # OIDC-Token holt das kurzlebige Sigstore-Zertifikat, `attestations` legt den Nachweis ab.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -323,6 +327,19 @@ jobs:
           fi
           cp quelle/LICENSE "versand/lifeline-hub-$VERSION-LIZENZ.txt"
           ( cd versand && shasum -a 256 "lifeline-hub-$VERSION-LIZENZ.txt" > "lifeline-hub-$VERSION-LIZENZ.txt.sha256" )
+
+      # HERKUNFTSNACHWEIS (CI-09, LLH-2214, ADR-0133): eine Attestation über jede Datei, die gleich
+      # ans Release geht, außer den Prüfsummen. Eine `.sha256` belegt nur, dass die Datei heil
+      # ankam; wer das Release ersetzen darf, ersetzt beide. Die Attestation bindet den Digest an
+      # diesen Workflow, Commit und Tag, signiert über Sigstore ohne eigenen Schlüssel. Hier und
+      # nicht in `bauen`: hier liegt der ganze Satz, auch Hinweis, Quellen und Lizenz. Vor dem
+      # Hochladen, damit nichts ohne Nachweis am Release hängt. Prüfen: `gh attestation verify`
+      # (docs/betrieb/packaging.md, „Herkunft prüfen“).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            versand/*
+            !versand/*.sha256
 
       - name: Hochladen
         env:
@@ -443,9 +460,12 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -483,9 +503,12 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -509,6 +532,15 @@ jobs:
           docker run --rm --platform linux/amd64 "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" lizenz | cmp - LICENSE \
             || { echo "FEHLER: \`lizenz\` im Abbild weicht von LICENSE ab." >&2; exit 1; }
 
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
+
   # Zweites Abbild, selbes Muster wie `docker` oben: fertige Binaries, kein Build aus Quelle.
   # Eigener Job statt eines weiteren Schritts dort, damit ein Fehler hier das Hauptabbild
   # nicht mitreißt — ohne karten-service läuft lifeline-hub weiter, nur ohne Kartenbau.
@@ -517,9 +549,12 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -554,9 +589,12 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: karten-service/Dockerfile
@@ -576,6 +614,15 @@ jobs:
           docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
           docker run --rm --platform linux/amd64 --entrypoint sh "$bild" -c 'docker --version && make --version > /dev/null && sqlite3 --version > /dev/null'
 
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
+
   # Drittes Abbild, selbes Muster wie `docker` oben: fertige Binaries, kein Build aus Quelle.
   # Eigener Job statt eines weiteren Schritts dort, damit ein Fehler hier das Hauptabbild
   # nicht mitreißt — ohne push-relais läuft lifeline-hub weiter, nur ohne iOS-Push.
@@ -584,9 +631,12 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -621,9 +671,12 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: push-relais/Dockerfile
@@ -641,6 +694,15 @@ jobs:
           set -euo pipefail
           bild="ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION"
           docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
+
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
 
   # ── Freigabe (LFH-1054) ───────────────────────────────────────────────────────────
   # Der einzige Weg zu einem veröffentlichten Release. `!cancelled()` plus Einzelprüfung statt
