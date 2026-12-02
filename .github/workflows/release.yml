@@ -121,9 +121,12 @@ jobs:
         run: mise exec -- pnpm install --frozen-lockfile
 
       # DIE RELEASE-NOTIZEN SCHREIBT CLAUDE, angemeldet per Workload Identity Federation statt
-      # mit festem Schlüssel: GitHub stellt ein OIDC-Token aus, die Claude-CLI im Agent SDK
-      # tauscht es gegen ein kurzlebiges Anthropic-Token. Die Regel in der Claude Console lässt
-      # nur Pushes auf main/beta/alpha dieses Repos zu (Audience `https://api.anthropic.com`).
+      # mit festem Schlüssel: GitHub stellt ein OIDC-Token aus, `@anthropic-ai/sdk` liest die
+      # Variablen unten aus der Umgebung und tauscht es gegen ein kurzlebiges Anthropic-Token.
+      # Die Regel in der Claude Console lässt nur Pushes auf main/beta/alpha dieses Repos zu
+      # (Audience `https://api.anthropic.com`). Ein Aufruf der Messages-API ohne Werkzeuge
+      # (LLH-2212): das Modell sieht nur Vorlage und Commits, nicht den Checkout und nicht das
+      # App-Token des Schritts semantic-release.
       #
       # DIREKT VOR semantic-release, nicht früher: das GitHub-Token lebt rund fünf Minuten, das
       # Ruhefenster bis zu 30. Getauscht wird beim ersten Modellaufruf in `generateNotes`, und

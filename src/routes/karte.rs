@@ -2328,9 +2328,16 @@ async fn aktualisierungs_status(state: &AppState) -> Result<AktualisierungsStatu
     })
 }
 
+/// Fehlertext je Karte für alle außer dem Admin (LLH-2225).
+const FEHLER_OHNE_EINZELHEITEN: &str = "Aktualisierung fehlgeschlagen";
+
 /// GET /api/map/offline-maps/auto-update — Status der automatischen Aktualisierung (D7).
 /// Lesen: admin ODER Führungskraft, wie die Liste. Ein unerreichbarer karten-service ist
 /// `bau_dienst: unerreichbar`, kein Fehler der Seite.
+///
+/// Der Fehlertext je Karte kommt von außen (Download-Meldung samt URL, Text des
+/// Kartenbau-Dienstes) und gilt der ganzen Instanz. Nur der Admin, der darauf handeln kann, liest
+/// ihn; die Führungskraft sieht nur, dass die Aktualisierung fehlschlug (LLH-2225).
 pub async fn offline_aktualisierung_status(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
@@ -2338,7 +2345,15 @@ pub async fn offline_aktualisierung_status(
     if !benutzer.darf_admin_bereich() {
         return Err(AppError::Forbidden);
     }
-    Ok(Json(aktualisierungs_status(&state).await?))
+    let mut status = aktualisierungs_status(&state).await?;
+    if !benutzer.ist_admin() {
+        for karte in &mut status.karten {
+            if karte.fehler.is_some() {
+                karte.fehler = Some(FEHLER_OHNE_EINZELHEITEN.to_string());
+            }
+        }
+    }
+    Ok(Json(status))
 }
 
 /// PUT /api/map/offline-maps/auto-update/settings — Automatik an/aus und Prüfabstand

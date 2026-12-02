@@ -2,8 +2,19 @@
   "extraKnownMarketplaces": {
     "superpowers-marketplace": {
       "source": {
-        "source": "github",
-        "repo": "obra/superpowers-marketplace"
+        "source": "settings",
+        "name": "superpowers-marketplace",
+        "plugins": [
+          {
+            "name": "superpowers",
+            "source": {
+              "source": "github",
+              "repo": "obra/superpowers",
+              "sha": "22f0b463e7a5e579904dd6211a520321035526f7"
+            },
+            "description": "Superpowers v7.0.2, gepinnt per sha (LLH-2212, ADR-0069)"
+          }
+        ]
       }
     }
   },

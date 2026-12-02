@@ -247,6 +247,26 @@ git -C "$r" mv migrations/0002_b.sql migrations/0004_b.sql
 git -C "$r" commit -q -m fremd
 pruefe "einmalige Bestands-Migration umgelegt rot" 1 "$(lauf "$r")"
 
+# 20 — Ein Dateiname ist Daten, keine Option (CI-02, LLH-2210). `--umnummerieren` reicht jede
+# Datei mit dem alten Namen an `perl -pi` weiter; ohne `--` las perl einen Namen wie
+# `-e;BEGIN{…}` als Programm und führte Code aus dem PR aus, im Kanal-Lauf neben dem Token der
+# Release-App. Die Datei liegt in der Wurzel (dort kommt sie aus `git grep` ohne `./`), nennt den
+# alten Namen und muss trotzdem umgeschrieben werden.
+r="$(repo_neu dateiname_als_option)"
+datei "$r" feature migrations/0003_eigen.sql
+git -C "$r" checkout -q feature
+boese='-e;BEGIN{open(F,">ci02-marke")}'
+printf 'siehe migrations/0003_eigen.sql\n' > "$r/$boese"
+git -C "$r" add -A && git -C "$r" commit -q -m boese
+datei "$r" alpha migrations/0003_fremd.sql
+pruefe "umnummerieren mit Optionsnamen läuft durch" 0 "$(lauf "$r" --umnummerieren)"
+pruefe "kein Code aus dem Dateinamen ausgeführt" "nein" \
+  "$([ -e "$r/ci02-marke" ] && echo ja || echo nein)"
+pruefe "Verweis in der Datei mit Optionsnamen nachgezogen" "siehe migrations/0004_eigen.sql" \
+  "$(cat "$r/$boese" 2>/dev/null || echo fehlt)"
+pruefe "Migration liegt auf 0004" "ja" \
+  "$([ -f "$r/migrations/0004_eigen.sql" ] && echo ja || echo nein)"
+
 # 14 — Eine unbekannte Basis ist ein Aufruffehler, kein Befund.
 r="$(repo_neu basis_fehlt)"
 code=0
