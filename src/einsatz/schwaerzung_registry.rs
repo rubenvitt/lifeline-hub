@@ -3730,6 +3730,19 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("lokaler_schluessel", G_SPIEGEL),
         ],
     },
+    // Ausgelassene Zeilen eines Spiegels (LLH-2346): nur Schlüssel und Stand.
+    TabellenRegel {
+        tabelle: "spiegel_ausgelassen",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("einsatz_id", G_SCOPE),
+            retain("art", G_SPIEGEL),
+            retain("fremder_schluessel", G_SPIEGEL),
+            retain("nachholen_ab", G_SPIEGEL),
+        ],
+    },
     TabellenRegel {
         tabelle: "spiegel_anhang",
         scoping: Scoping::EinsatzId,
