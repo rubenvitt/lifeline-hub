@@ -426,7 +426,10 @@ pub async fn ziel_aendern(
         let ziel = anmeldung::pruefe_ziel(conn, g.einsatz_id, body.target).await?;
         geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await
     })?;
-    state.live.publiziere_helfer(g.einsatz_id, g.kopplung_id);
+    // Gedrosselt (LLH-2193, GER-09): das Ziel wechselt, wer den Code hat, so oft er will.
+    state
+        .live
+        .publiziere_helfer_selbst(g.einsatz_id, g.kopplung_id);
     Ok(Json(anmeldung::zustand(&state.pool, g.kopplung_id).await?))
 }
 
@@ -751,7 +754,8 @@ fn pruefe_position(body: &PositionBody) -> Result<(f64, f64, String), AppError> 
 /// - 200 `{stored, server_time}`; geschrieben wird an das Ziel nur als Ortungsgerät, an die
 ///   Person nur mit Zuordnung und „Auch Personen orten“ (Quelle `helfer`, Zeitpunkt geklemmt).
 /// - `{paused: true}` setzt `pausiert_at` und löscht die Personenposition, `{paused: false}`
-///   setzt fort.
+///   setzt fort; beides erst ab `aktiv`, und nur eine Änderung erreicht die Leitung, gedrosselt
+///   (LLH-2193).
 /// - 401 Sitzung ungültig (beendet, Einsatz beendet); 403 `{reason: "tracking_off"}` Ortung der
 ///   Organisation aus, `"no_role"` weder Ortungsgerät noch Person, `"target_removed"` Ziel
 ///   aufgelöst oder weg; 409 `{reason: "unconfirmed"}` noch nicht bestätigt, nichts gespeichert;
@@ -785,11 +789,23 @@ pub async fn position_senden(
     };
 
     if let Some(pausiert) = body.paused {
-        let person = crate::write_retry!(&state.pool, |conn| {
+        let ergebnis = crate::write_retry!(&state.pool, |conn| {
             position::pausieren(conn, kopplung_id, pausiert).await
         })?;
-        state.live.publiziere_helfer(einsatz_id, kopplung_id);
-        if let Some(pid) = person {
+        let p = match ergebnis {
+            Ok(p) => p,
+            Err(a) => {
+                return Ok(abgewiesen(
+                    StatusCode::CONFLICT,
+                    "Die Leitung hat die Anmeldung noch nicht bestätigt",
+                    a.grund(),
+                ))
+            }
+        };
+        if p.geaendert {
+            state.live.publiziere_helfer_selbst(einsatz_id, kopplung_id);
+        }
+        if let Some(pid) = p.person {
             ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
         }
         return Ok(antwort(false));
@@ -1068,9 +1084,10 @@ fn melde_geraeumt(state: &AppState, geraeumt: &[helfer::ende::Geraeumt]) {
     }
 }
 
-/// Ergebnis von [`abmelden_tx`]: ETB-Eintrag, Einsatz und Person der abgemeldeten Kopplung.
+/// Ergebnis von [`abmelden_tx`]: ETB-Eintrag (nur nach der Bestätigung), Einsatz und Person der
+/// abgemeldeten Kopplung.
 struct Abgemeldet {
-    etb_id: i64,
+    etb_id: Option<i64>,
     einsatz_id: i64,
     kopplung_id: i64,
     person_id: Option<i64>,
@@ -1079,6 +1096,10 @@ struct Abgemeldet {
 /// Die Kraft meldet sich ab (ein Schritt der Transaktion): Kopplung beendet wie ein Widerruf durch
 /// das Gerät selbst, Ereignis `abgemeldet`, Personenposition gelöscht, ETB-Eintrag unter dem
 /// Gerätekonto. `None`, wenn die Kopplung schon beendet war.
+///
+/// Ein unbestätigter Helfer schreibt nichts ins ETB (LLH-2193, GER-02): ihn hat noch kein Mensch
+/// gesehen, und Name und Häufigkeit stünden sonst in der Hand dessen, der den ausgehängten QR
+/// hat. Die Kopplungsspur hält das Ende trotzdem fest.
 async fn abmelden_tx(
     conn: &mut sqlx::SqliteConnection,
     g: &GeraetKontext,
@@ -1088,12 +1109,15 @@ async fn abmelden_tx(
     if !geraet_repo::abmelden(conn, g.kopplung_id, geraetekonto).await? {
         return Ok(None);
     }
-    let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, g.einsatz_id)
-        .await?
-        .etb_startwert();
-    let text = format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename);
-    let etb_id =
-        crate::etb::system_audit_tx(conn, g.einsatz_id, geraetekonto, startwert, &text).await?;
+    let etb_id = if stand.has_unbestaetigt_zustand() {
+        None
+    } else {
+        let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, g.einsatz_id)
+            .await?
+            .etb_startwert();
+        let text = format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename);
+        Some(crate::etb::system_audit_tx(conn, g.einsatz_id, geraetekonto, startwert, &text).await?)
+    };
     Ok(Some(Abgemeldet {
         etb_id,
         einsatz_id: g.einsatz_id,
@@ -1105,7 +1129,9 @@ async fn abmelden_tx(
 /// Live nach [`abmelden_tx`] (nach dem Commit).
 fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
     state.live.melde_kopplung_ende(a.kopplung_id);
-    state.live.publiziere(a.einsatz_id, a.etb_id);
+    if let Some(etb_id) = a.etb_id {
+        state.live.publiziere(a.einsatz_id, etb_id);
+    }
     state.live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
     if let Some(pid) = a.person_id {
         ortung::publiziere(state, a.einsatz_id, Ortungsziel::Person(pid));

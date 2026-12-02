@@ -13,8 +13,9 @@ Einsatzabschnitt zuordnen. Ihre Ist-Stärke ergibt sich aus dem zugeordneten Per
 Soll-Stärke trägt die Führung ein.
 
 Das Modul zeigt die Gliederung aller Einheiten; jede Einheit hat eine eigene Seite mit den
-Paneelen „Fahrzeuge und Besatzung“, „Kopfdaten“, „Zeitachse“, „Material“, „Funk und
-Kommunikation“ und „Taktisches Zeichen“, oben eine Leiste mit Sprüngen zu diesen Paneelen; für die Einsatzleitung „Gerät“ mit „Gerät koppeln“ für
+Paneelen „Fahrzeuge und Besatzung“, „Kopfdaten“, „Zeitachse“, „Material“, „Funk“, „Telefon und
+weitere Verbindungen“ und „Taktisches Zeichen“, oben eine Leiste mit Sprüngen zu diesen Paneelen
+(„Funk“ führt zu Funk und Telefon); für die Einsatzleitung „Gerät“ mit „Gerät koppeln“ für
 das Handy der Einheit (siehe [Einheit am Gerät](geraet-einheit.md)), zuletzt „Einheit auflösen oder stornieren“. „Fahrzeuge und Besatzung“
 zeigt je Fahrzeug, wer darauf sitzt, und darunter, wer ohne Fahrzeug zur Einheit gehört. Jede
 Angabe wird an ihrem Wert geändert. Eine stehende Einheit wie ein Sanitätszug lässt sich in einem Zug aus ihrer
@@ -200,11 +201,12 @@ Für Einsatzleitung und Führungspersonal, solange die Einheit noch keine Spur i
 3. Die Rückfrage „Einheit stornieren?“ mit „Einheit stornieren“ bestätigen. Die Einheit ist
    gelöscht, sie steht weder in der Gliederung noch im Block „Aufgelöst“. Unterstellte Einheiten
    rücken eine Ebene hoch, und gekoppelte Geräte der Einheit enden. Das Einsatztagebuch vermerkt
-   den Storno.
-4. Hat die Einheit schon eine Spur, etwa Mitglieder, eine Zeitachse, einen Auftrag, eine Meldung
-   oder einen Eintrag im Einsatztagebuch, der sie nennt, steht im Paneel „Nicht storniert“ mit dem
-   Grund, etwa „Der Einheit gehört Personal an; die Einheit lässt sich nur auflösen“. Dann bleibt
-   nur „Einheit auflösen“.
+   „Einheit «…» storniert (Fehlanlage)“; der Eintrag vom Bilden bleibt stehen.
+4. Hat die Einheit schon eine Spur, etwa Mitglieder, eine Zeitachse, einen Auftrag oder eine
+   Meldung, steht im Paneel „Nicht storniert“ mit dem Grund, etwa „Der Einheit gehört Personal an;
+   die Einheit lässt sich nur auflösen“. Dann bleibt nur „Einheit auflösen“. Die Einträge, die die
+   App selbst ins Einsatztagebuch schreibt (Bilden, Zuordnen, Lösen, Sprechgruppen), zählen nicht
+   als Spur.
 
 ### Eine aufgelöste Einheit nachlesen
 
@@ -219,9 +221,6 @@ Für alle, die das Modul Einheiten sehen:
    Zeitachse.
 3. Die Seite lässt sich nur lesen: kein Feld, kein Menü, kein Knopf. Namen von Personen und
    Fahrzeugen führen zu deren Seiten, wenn ihr Modul freigegeben ist.
-
-Für eine Einheit, die aufgelöst wurde, bevor die App die Besetzung festhielt, steht statt Besatzung
-und Material „Letzte Besetzung nicht festgehalten“.
 
 ### Eine unangemeldete Einheit übernehmen oder abweisen
 
@@ -246,8 +245,12 @@ Dieselben Knöpfe stehen auch an der Meldung „… unangemeldet im BR … einge
 ### Wer zu einer Einheit gehört
 
 Eine Person, ein Fahrzeug oder ein Materialposten gehört höchstens einer Einheit an. Die
-Auswahlfelder bieten aus dem Einsatz nur an, was noch keiner Einheit zugeordnet ist; wer in eine
-andere Einheit wechseln soll, wird dort zuerst gelöst. Aus dem Stamm stehen nur Kräfte im Dienst,
+Auswahlfelder bieten aus dem Einsatz nur an, was noch keiner Einheit zugeordnet ist. Eine Person
+aus einer anderen Einheit wird dort zuerst mit „Aus Einheit lösen“ gelöst und dann hier
+zugeordnet; das Einsatztagebuch hat dann zwei Einträge („… freigegeben“, „… zugeordnet“). In einem
+Schritt wechselt sie über die Spalte „Einheit“ im Modul [Personal](personal.md): die neue Einheit
+löst die bisherige ab, und das Einsatztagebuch nennt beide, etwa „Person «Anna Probe»: Einheit
+«Zug 1» → «Zug 2»“. Aus dem Stamm stehen nur Kräfte im Dienst,
 die weder im Einsatz stehen noch aus ihm entlassen wurden; eine entlassene Kraft kommt über
 die Module [Personal](personal.md) und [Fahrzeuge und FMS](fahrzeuge.md) zurück. Eine Stamm-Kraft
 wird mit der Wahl disponiert und zugeordnet, ganz oder gar nicht: ist sie inzwischen außer Dienst
@@ -363,15 +366,17 @@ Organisation: …“).
 
 ### Auflösen
 
-Eine aufgelöste Einheit verschwindet aus Gliederung, Stärke, Statusband, Lagemonitor, Karte und
+Eine aufgelöste Einheit verschwindet aus Gliederung, Stärke, Kräfteübersicht, Lagemonitor, Karte und
 Auswahllisten. Ihre Mitglieder bleiben im Einsatz, nur ohne Einheit; eine laufende Ablösung endet,
 ein Bereitstellungsraum trägt ihren Austritt ein, ein gekoppeltes Handy der Einheit endet wie bei
 einem Widerruf. Mit Zeitachse und Einsatztagebuch bleibt sie im
 Nachweis: im Block „Aufgelöst“, in „insgesamt eingesetzt“ und in der Anlage „Einheiten mit
 Einsatzzeiten“ des Einsatzberichts. Wer und was beim Auflösen zur Einheit gehörte, hält die App
 fest; die Seite der aufgelösten Einheit zeigt es nur lesend („Eine aufgelöste Einheit nachlesen“).
+Altbestand: Bei einer Einheit, die aufgelöst wurde, bevor die App die Besetzung festhielt, steht
+dort statt Besatzung und Material „Letzte Besetzung nicht festgehalten“.
 Eine Person, die danach als Fehldisposition storniert wird, fehlt dort. Eine Einheit ohne jede Spur (keine Mitglieder, keine
-Ereignisse, kein Eintrag im Tagebuch, keine Ablösung, kein Bereitstellungsraum, kein Auftrag, keine
+Ereignisse, kein Tagebucheintrag eines Auftrags an sie, keine Ablösung, kein Bereitstellungsraum, kein Auftrag, keine
 Meldung, kein versorgter Patient, kein Dokument, kein Verteiler, keine Verpflegungsausgabe) wird beim Auflösen ganz
 gelöscht. Eine Einheit, an die Verpflegung ausgegeben wurde, bleibt als aufgelöst stehen, auch wenn
 die Ausgabe zurückgenommen ist; die Ausgabe nennt sie weiter. An einer aufgelösten Einheit lässt
@@ -389,8 +394,10 @@ an die er geht), eine neue
 Abschnittszuordnung, einen Wechsel des Einheitsführers, einen Statuswechsel von Hand und jedes
 Zuordnen und Lösen von Personal, Fahrzeugen und Material. Eine Kraft aus dem Stamm bekommt einen
 Eintrag für Disposition und Einheit zusammen, wie im Modul Personal bzw. Fahrzeuge. Das Setzen
-auf ein Fahrzeug und das Lösen davon stehen als Eintrag des Fahrzeugs im Einsatztagebuch. Änderungen an Name, Typ, Unterstellung, Soll-Stärke, Funkangaben und
-taktischem Zeichen stehen nicht im Einsatztagebuch.
+auf ein Fahrzeug und das Lösen davon stehen als Eintrag des Fahrzeugs im Einsatztagebuch, ebenso
+jede Sprechgruppe, die einer Einheit zugeordnet oder entfernt wird. Änderungen an Name, Typ,
+Unterstellung, Soll-Stärke, Funkrufname, Telefon und weiteren Verbindungen und taktischem Zeichen
+stehen nicht im Einsatztagebuch.
 
 ### Aus einer Vorlage bilden
 
