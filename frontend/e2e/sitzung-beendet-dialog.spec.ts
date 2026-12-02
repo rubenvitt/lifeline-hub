@@ -28,6 +28,14 @@ async function sitzungEndetUeberMeldung(page: Page, baseURL: string | undefined)
   await formular.getByLabel('Absender').fill('Florian Nord 1');
   await formular.getByLabel('Inhalt / Wortlaut').fill(inhalt);
 
+  const dialog = await sitzungEndetAnDerAppVorbei(page, baseURL);
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/meldungen`));
+  await expect(dialog.getByLabel('Benutzername')).toHaveValue(ADMIN);
+  return { dialog, formular, inhalt, einsatzId };
+}
+
+/** Die Sitzung endet an der App vorbei; die offene Seite legt „Sitzung beendet“ darüber. */
+async function sitzungEndetAnDerAppVorbei(page: Page, baseURL: string | undefined) {
   const fremd = await request.newContext({
     baseURL,
     storageState: await page.context().storageState(),
@@ -41,9 +49,7 @@ async function sitzungEndetUeberMeldung(page: Page, baseURL: string | undefined)
   const dialog = page.getByRole('dialog', { name: 'Sitzung beendet' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('Eingaben auf dieser Seite bleiben erhalten.');
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/meldungen`));
-  await expect(dialog.getByLabel('Benutzername')).toHaveValue(ADMIN);
-  return { dialog, formular, inhalt, einsatzId };
+  return dialog;
 }
 
 test('die halb erfasste Meldung übersteht das Sitzungsende', async ({ page, baseURL }) => {
@@ -103,4 +109,44 @@ test('Tab hält den Fokus im Dialog „Sitzung beendet“', async ({ page, baseU
     ).toEqual([]);
     expect(orte.filter((o) => o === 'dialog').length, taste).toBeGreaterThan(8);
   }
+});
+
+/*
+ * LLH-2206 — Auch im Druck verdeckt: die undurchsichtige Maske ist ein Hintergrund und fehlt
+ * ohne „Hintergrundgrafiken“. Unter „Sitzung beendet“ druckt deshalb nichts von der Seite, weder
+ * die App ohne Druckwurzel noch ein Blatt mit Wurzel; der Dialog steht als Hinweis auf dem Blatt.
+ * Die Form der Regeln pinnt `druck/druck.test.ts`.
+ */
+test('unter „Sitzung beendet“ druckt die Seite nicht mit', async ({ page, baseURL }) => {
+  const { dialog, formular } = await sitzungEndetUeberMeldung(page, baseURL);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('#root')).toBeHidden();
+  await expect(formular).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Sitzung beendet');
+});
+
+test('unter „Sitzung beendet“ druckt auch eine Druckwurzel nicht', async ({ page, baseURL }) => {
+  await anmeldenOhneStartseite(page, ADMIN, ADMIN_PW);
+  const angelegt = await page.request.post('/api/incidents', {
+    data: { bezeichnung: `E2E Sitzung beendet Druck ${Date.now()}` },
+  });
+  expect(angelegt.ok(), `Einsatz anlegen: ${angelegt.status()}`).toBe(true);
+  const einsatzId = String(((await angelegt.json()) as { id: number }).id);
+
+  await page.goto(`/einsaetze/${einsatzId}/etb/druck`);
+  const wurzel = page.locator("[data-lfh='druckwurzel']");
+  await expect(page.getByRole('button', { name: 'Drucken / als PDF' })).toBeEnabled({
+    timeout: 30_000,
+  });
+  // Vorbedingung: ohne Abdeckung druckt die Wurzel.
+  await page.emulateMedia({ media: 'print' });
+  await expect(wurzel).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+
+  const dialog = await sitzungEndetAnDerAppVorbei(page, baseURL);
+  await page.emulateMedia({ media: 'print' });
+  await expect(wurzel).toBeHidden();
+  await expect(page.locator('#root')).toBeHidden();
+  await expect(dialog).toBeVisible();
 });
