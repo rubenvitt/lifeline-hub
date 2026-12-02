@@ -2,7 +2,7 @@
 titel: Stammdaten
 gruppen: [administration]
 reihenfolge: 620
-quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs]
+quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs]
 ---
 
 ## Überblick
@@ -116,6 +116,18 @@ und Zugführer → Gruppenführer → Truppführer sind voreingestellt.
 4. „Speichern“ wählen. Die Spalte „Schließt ein“ zeigt die Kette.
 
 Zur Wahl stehen nur Qualifikationen, die keinen Kreis bilden.
+
+### Einen Status einordnen
+
+1. Unter „Stammdaten“ „Fahrzeug-Status“ oder „Personal-Status“ öffnen und in der Zeile
+   „Bearbeiten“ wählen.
+2. Unter „Kategorie“ „verfügbar“, „gebunden“ oder „nicht verfügbar“ wählen.
+3. „Weitere Angaben“ aufklappen. Beim Fahrzeug-Status stehen dort „Farbe (Hex, optional)“,
+   „FMS-Anker (0–9, optional)“, „Sortierung“ und „Zeitachsen-Ereignis“; beim Personal-Status
+   „Zeitachsen-Ereignis“ und „Pause im Schichtplan“, Farbe und Sortierung stehen dort offen.
+4. Unter „Zeitachsen-Ereignis“ „Alarmierung“, „Eintreffen“ oder „Entlassung“ wählen, wenn der
+   Status dieses Ereignis bedeutet; leer bleibt es „keine“.
+5. „Speichern“ wählen.
 
 ### Den Status „Pause“ für den Schichtplan festlegen
 
@@ -340,6 +352,25 @@ Stammdaten dort eingelesen. Den Aufbau der Datei beschreibt `docs/schnittstellen
 Nur System-Admins legen an, ändern und deaktivieren. Führungskräfte der Organisation sehen jede
 Stammdaten-Seite mit dem Hinweis „Nur Ansicht · nur System-Admin“. Andere Personen erreichen die
 Verwaltung nicht.
+
+### Was die Angaben eines Status bewirken
+
+- **Kategorie:** Sie entscheidet, ob eine Kraft als verfügbar, gebunden oder nicht verfügbar zählt.
+  Der Wechsel eines Fahrzeugs aus gebunden oder nicht verfügbar in verfügbar löst den Hinweis
+  „Wieder verfügbar“ aus (Kapitel [Fahrzeuge und FMS](fahrzeuge.md)). Eine Person oder ein
+  Fahrzeug in einem Status „nicht verfügbar“ zählt in der Kräfteübersicht als Ausfall (Kapitel
+  [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+- **FMS-Anker:** die Ziffer, die der Status im FMS-Tableau trägt und als Code zeigt, etwa „S3 ·
+  Auf Anfahrt“. Ein Status mit 5 oder 0 ist als Sprechwunsch hervorgehoben, weil jemand antworten
+  muss.
+- **Zeitachsen-Ereignis:** Ein Wechsel in diesen Status schreibt das Ereignis in die
+  Kräfte-Zeitachse. Eine neue Organisation bringt es nur für Personal mit („alarmiert“,
+  „im Einsatz“, „abgemeldet“); die mitgelieferten Fahrzeug-Status tragen keines. Solange kein
+  Fahrzeug-Status eines trägt, steht über der Tabelle „Zeitachse: kein Status trägt ein Ereignis“.
+- **Farbe:** nur ein Punkt neben dem Status, nie die Fläche.
+- **Sortierung:** die Reihenfolge in jeder Statusauswahl. Der erste Status der Kategorie
+  „gebunden“ nach Sortierung ist der Anfangsstatus einer neuen Disposition. Ein Status aus
+  „Anlegen“ bekommt „gebunden“ und Sortierung 0, steht also vorn.
 
 ### Außer Dienst und deaktiviert
 
