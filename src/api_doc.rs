@@ -401,6 +401,8 @@ use utoipa::OpenApi;
         crate::routes::helfer_geraet::HelferGeraetEinladung,
         crate::routes::helfer_geraet::HelferGeraetAntrag,
         crate::routes::helfer_geraet::HelferGeraetSelbstAnzeige,
+        crate::routes::helfer_geraet::HelferGeraetZielliste,
+        crate::helfer::geraet::HelferGeraetEinsatz,
         crate::helfer::HelferAnzeige,
         crate::helfer::HelferZiel,
         crate::helfer::HelferPerson,

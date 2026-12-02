@@ -47,6 +47,9 @@ pub struct HelferUebersicht {
     pub tracking_enabled: bool,
     /// „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu.
     pub person_tracking_allowed: bool,
+    /// Selbstanmeldung aus der App (Helfergerät, ADR-0153): der Einsatz steht in der Liste der
+    /// freigeschalteten Geräte der Organisation.
+    pub enrollment_open: bool,
 }
 
 /// Baut die Übersicht eines Einsatzes samt Ortungsfreigabe der Organisation.
@@ -56,11 +59,17 @@ async fn baue_uebersicht(
     org_id: i64,
 ) -> Result<HelferUebersicht, AppError> {
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await?;
+    let enrollment_open: bool =
+        sqlx::query_scalar("SELECT helfer_selbstanmeldung <> 0 FROM einsatz WHERE id = ?")
+            .bind(einsatz_id)
+            .fetch_one(&state.pool)
+            .await?;
     Ok(HelferUebersicht {
         invitation: einladung::gueltige(&state.pool, einsatz_id).await?,
         helpers: helfer::liste(&state.pool, einsatz_id).await?,
         tracking_enabled: ortung.im_einsatz,
         person_tracking_allowed: ortung.personen,
+        enrollment_open,
     })
 }
 
@@ -109,6 +118,55 @@ pub async fn einladung_anlegen(
         einladung::anlegen(conn, einsatz_id, minuten, von).await
     })?;
     Ok((StatusCode::CREATED, Json(anzeige)))
+}
+
+/// Body von `PUT /api/incidents/{id}/helpers/enrollment`.
+#[derive(Debug, Deserialize)]
+pub struct SelbstanmeldungBody {
+    pub open: bool,
+}
+
+/// PUT /api/incidents/{id}/helpers/enrollment `{open}` — öffnet oder schließt die
+/// Selbstanmeldung aus der App (Helfergerät, ADR-0153). 204; eine wirksame Änderung schreibt
+/// „Selbstanmeldung aus der App geöffnet“ bzw. „… geschlossen“ ins ETB, eine ohne Änderung nichts.
+/// Laufende Helfer-Kopplungen betrifft das nicht. 409 an einem Spiegel (Schreibschutz).
+pub async fn selbstanmeldung_schalten(
+    State(state): State<AppState>,
+    ctx: EinsatzLeitungszugriff,
+    JsonBody(body): JsonBody<SelbstanmeldungBody>,
+) -> Result<StatusCode, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let von = ctx.benutzer.id;
+    let offen = body.open;
+    let etb_id = crate::write_retry!(&state.pool, |conn| {
+        let geaendert = sqlx::query(
+            "UPDATE einsatz SET helfer_selbstanmeldung = ? \
+             WHERE id = ? AND helfer_selbstanmeldung <> ?",
+        )
+        .bind(offen)
+        .bind(einsatz_id)
+        .bind(offen)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected()
+            > 0;
+        if !geaendert {
+            return Ok(None);
+        }
+        let text = if offen {
+            "Selbstanmeldung aus der App geöffnet"
+        } else {
+            "Selbstanmeldung aus der App geschlossen"
+        };
+        Ok(Some(
+            crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, text).await?,
+        ))
+    })?;
+    if let Some(etb_id) = etb_id {
+        state.live.publiziere(einsatz_id, etb_id);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// POST /api/incidents/{id}/helpers/invitations/{einladung_id}/revoke — Einladung widerrufen.
@@ -721,7 +779,7 @@ pub struct PositionAntwort {
 }
 
 /// Abweisung mit Grund (`{error, reason}`), wie `tracker_taken` beim Bestätigen.
-fn abgewiesen(status: StatusCode, meldung: &str, grund: &str) -> Response {
+pub(crate) fn abgewiesen(status: StatusCode, meldung: &str, grund: &str) -> Response {
     (
         status,
         Json(serde_json::json!({ "error": meldung, "reason": grund })),

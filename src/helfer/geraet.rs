@@ -49,7 +49,19 @@ pub const ZULETZT_GESEHEN_TAKT_MINUTEN: i64 = 1;
 /// Die Routen, die der Geräteschlüssel öffnet, als `(Methode, MatchedPath)` (ADR-0153). Eine neue
 /// Route für Helfergeräte steht hier und nirgends sonst; der Extractor lehnt jede andere mit 401
 /// ab.
-pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[("GET", "/api/helper-devices/me")];
+pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
+    ("GET", "/api/helper-devices/me"),
+    ("GET", "/api/helper-devices/me/qualifications"),
+    ("GET", "/api/helper-devices/me/incidents"),
+    ("GET", "/api/helper-devices/me/incidents/{id}/targets"),
+];
+
+/// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
+pub const GRUND_SELBSTANMELDUNG_GESCHLOSSEN: &str = "enrollment_closed";
+
+/// Ein Spiegel-Einsatz gilt als erreichbar, wenn sich die führende Instanz in dieser Frist
+/// gemeldet hat (`instanz_kopplung.zuletzt_gesehen_at`, Spec „Erreichbarkeit“: 3 min).
+pub const ERREICHBAR_SEKUNDEN: i64 = 180;
 
 wire_enum! {
     /// Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in
@@ -359,6 +371,115 @@ pub async fn entfernen(
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(AppError::NotFound)
+}
+
+// ---------- Liste und Ziele des Geräts ----------
+
+/// Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn
+/// und führende Stelle, kein weiterer Einsatzkopf.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct HelferGeraetEinsatz {
+    pub id: i64,
+    /// Einsatzstichwort; ohne Stichwort die Bezeichnung des Einsatzes.
+    pub keyword: String,
+    /// Einsatzort als Text; fehlt ohne Ort.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    /// Beginn (`begonnen_at`), UTC im SQLite-Format.
+    pub started_at: String,
+    /// Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der
+    /// gekoppelten Gegenstelle; fehlt bei einem Spiegel, dessen Kopplung nicht mehr besteht.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub led_by: Option<String>,
+    /// Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung.
+    pub relayed: bool,
+    /// Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem
+    /// eigenen Einsatz immer `true`.
+    pub reachable: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct EinsatzZeile {
+    id: i64,
+    keyword: String,
+    location: Option<String>,
+    started_at: String,
+    relayed: bool,
+    gegenstelle: Option<String>,
+    gegenstelle_erreichbar: bool,
+}
+
+/// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
+/// jüngster Beginn zuerst. Beendete, geschlossene und fremde fehlen.
+pub async fn einsaetze(
+    pool: &SqlitePool,
+    org_id: i64,
+) -> Result<Vec<HelferGeraetEinsatz>, AppError> {
+    let zeilen: Vec<EinsatzZeile> = sqlx::query_as(
+        "SELECT e.id, COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
+                NULLIF(TRIM(e.einsatzort), '') AS location, e.begonnen_at AS started_at, \
+                e.spiegel <> 0 AS relayed, ik.gegenueber_name AS gegenstelle, \
+                COALESCE(ik.zustand = 'aktiv' AND ik.zuletzt_gesehen_at > datetime('now', ?), 0) \
+                    AS gegenstelle_erreichbar \
+         FROM einsatz e \
+         LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
+         LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+         LEFT JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
+         WHERE e.org_id = ? AND e.status = 'aktiv' AND e.helfer_selbstanmeldung = 1 \
+         ORDER BY e.begonnen_at DESC, e.id DESC",
+    )
+    .bind(format!("-{ERREICHBAR_SEKUNDEN} seconds"))
+    .bind(org_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(zeilen
+        .into_iter()
+        .map(|z| HelferGeraetEinsatz {
+            id: z.id,
+            keyword: z.keyword,
+            location: z.location,
+            started_at: z.started_at,
+            led_by: if z.relayed {
+                z.gegenstelle
+            } else {
+                Some(crate::instanz::name().to_string())
+            },
+            reachable: !z.relayed || z.gegenstelle_erreichbar,
+            relayed: z.relayed,
+        })
+        .collect())
+}
+
+/// Wie der Einsatz für die Selbstanmeldung eines Geräts steht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelbstanmeldungStand {
+    /// Laufend, eigene Organisation, Selbstanmeldung an.
+    Offen,
+    /// Laufend, eigene Organisation, Selbstanmeldung aus (409 `enrollment_closed`).
+    Geschlossen,
+}
+
+/// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet oder einer
+/// anderen Organisation ist; die Antwort verrät nicht, welches davon.
+pub async fn selbstanmeldung_stand(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+) -> Result<SelbstanmeldungStand, AppError> {
+    let offen: bool = sqlx::query_scalar(
+        "SELECT helfer_selbstanmeldung <> 0 FROM einsatz \
+         WHERE id = ? AND org_id = ? AND status = 'aktiv'",
+    )
+    .bind(einsatz_id)
+    .bind(org_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(if offen {
+        SelbstanmeldungStand::Offen
+    } else {
+        SelbstanmeldungStand::Geschlossen
+    })
 }
 
 // ---------- Schlüssel an der Route ----------

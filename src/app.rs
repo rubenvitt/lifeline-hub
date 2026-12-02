@@ -267,6 +267,18 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         .route("/api/helper-devices/me", get(routes::helfer_geraet::selbst))
         .route(
+            "/api/helper-devices/me/qualifications",
+            get(routes::helfer_geraet::katalog),
+        )
+        .route(
+            "/api/helper-devices/me/incidents",
+            get(routes::helfer_geraet::einsaetze),
+        )
+        .route(
+            "/api/helper-devices/me/incidents/{id}/targets",
+            get(routes::helfer_geraet::ziele),
+        )
+        .route(
             "/api/helper-devices/{id}",
             delete(routes::helfer_geraet::entfernen),
         )
@@ -1804,6 +1816,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/helpers/revoke",
             post(routes::helfer::alle_entfernen),
+        )
+        .route(
+            "/api/incidents/{id}/helpers/enrollment",
+            put(routes::helfer::selbstanmeldung_schalten),
         )
         .route(
             "/api/incidents/{id}/helpers/{gid}/confirm",

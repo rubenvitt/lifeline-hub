@@ -4898,12 +4898,49 @@ export interface components {
              */
             url: string | null;
         };
+        /**
+         * @description Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn
+         *     und führende Stelle, kein weiterer Einsatzkopf.
+         */
+        HelferGeraetEinsatz: {
+            /** Format: int64 */
+            id: number;
+            /** @description Einsatzstichwort; ohne Stichwort die Bezeichnung des Einsatzes. */
+            keyword: string;
+            /**
+             * @description Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der
+             *     gekoppelten Gegenstelle; fehlt bei einem Spiegel, dessen Kopplung nicht mehr besteht.
+             */
+            led_by?: string | null;
+            /** @description Einsatzort als Text; fehlt ohne Ort. */
+            location?: string | null;
+            /**
+             * @description Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem
+             *     eigenen Einsatz immer `true`.
+             */
+            reachable: boolean;
+            /** @description Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung. */
+            relayed: boolean;
+            /** @description Beginn (`begonnen_at`), UTC im SQLite-Format. */
+            started_at: string;
+        };
         /** @description Antwort auf `GET /api/helper-devices/me`. */
         HelferGeraetSelbstAnzeige: {
             /** @description Name der Organisation, bei der das Gerät beantragt ist. */
             org_name: string;
             shared: boolean;
             state: components["schemas"]["GeraetZustand"];
+        };
+        /**
+         * @description Antwort von `GET /api/helper-devices/me/incidents/{id}/targets`: wie die Zielliste vor dem
+         *     Einlösen (`HelferZielliste`), dazu die Ortung der Organisation.
+         */
+        HelferGeraetZielliste: {
+            /** @description „Auch Personen orten“ der Organisation; ohne „Ortung im Einsatz“ immer `false`. */
+            person_tracking_allowed: boolean;
+            targets: components["schemas"]["HelferZielOption"][];
+            /** @description „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Ortung“ aus. */
+            tracking_allowed: boolean;
         };
         /** @description Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung. */
         HelferPerson: {
@@ -4920,6 +4957,11 @@ export interface components {
         HelferStatus: "unbestaetigt" | "aktiv" | "abgelehnt" | "beendet";
         /** @description Helfer-Übersicht der Leitung: die gültige Einladung (ohne Code) und alle Helfer-Kopplungen. */
         HelferUebersicht: {
+            /**
+             * @description Selbstanmeldung aus der App (Helfergerät, ADR-0153): der Einsatz steht in der Liste der
+             *     freigeschalteten Geräte der Organisation.
+             */
+            enrollment_open: boolean;
             helpers: components["schemas"]["HelferAnzeige"][];
             invitation?: components["schemas"]["HelferEinladungAnzeige"] | null;
             /** @description „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu. */

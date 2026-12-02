@@ -8,9 +8,10 @@
 //! - Antrag des Geräts (`POST /api/helper-devices/enroll`): öffentlich, gedrosselt wie das
 //!   Einlösen einer Helfer-Einladung (Fehlversuche über `rate_limit::code::Weg::HelferGeraet`,
 //!   gelungene Anträge über `rate_limit::helfer_einloesung`).
-//! - Routen mit dem Geräteschlüssel stehen in `helfer::geraet::HELFERGERAET_ROUTEN`; hier nur
+//! - Routen mit dem Geräteschlüssel stehen in `helfer::geraet::HELFERGERAET_ROUTEN`:
 //!   `GET /api/helper-devices/me`, das als einzige jeden Zustand beantwortet
-//!   ([`HelferGeraetSelbst`]).
+//!   ([`HelferGeraetSelbst`]); Katalog, Liste der laufenden Einsätze und Zielliste eines Einsatzes
+//!   nur für ein freigeschaltetes Gerät ([`HelferGeraetZugriff`]), immer in dessen Organisation.
 
 use crate::app::AppState;
 use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel};
@@ -18,11 +19,15 @@ use crate::auth::rate_limit::code::Weg;
 use crate::auth::session::AdminUser;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
+use crate::helfer::anmeldung::{self, HelferZielOption};
 use crate::helfer::geraet::{
-    self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetSelbst, Schaltung,
+    self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
+    HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
+use crate::personal::QualifikationRef;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
@@ -327,4 +332,70 @@ pub async fn selbst(
         org_name,
         shared: g.geteilt,
     }))
+}
+
+/// Antwort von `GET /api/helper-devices/me/incidents/{id}/targets`: wie die Zielliste vor dem
+/// Einlösen (`HelferZielliste`), dazu die Ortung der Organisation.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HelferGeraetZielliste {
+    pub targets: Vec<HelferZielOption>,
+    /// „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Ortung“ aus.
+    pub tracking_allowed: bool,
+    /// „Auch Personen orten“ der Organisation; ohne „Ortung im Einsatz“ immer `false`.
+    pub person_tracking_allowed: bool,
+}
+
+/// GET /api/helper-devices/me/qualifications — die aktiven Qualifikationen der Organisation des
+/// Geräts, nach `sortier`, dann `id`.
+pub async fn katalog(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<Json<Vec<QualifikationRef>>, AppError> {
+    let liste = crate::personal::qualifikation_repo::liste(&state.pool, g.org_id).await?;
+    Ok(Json(
+        liste
+            .into_iter()
+            .map(|q| QualifikationRef {
+                id: q.id,
+                label: q.label,
+            })
+            .collect(),
+    ))
+}
+
+/// GET /api/helper-devices/me/incidents — laufende Einsätze der Organisation des Geräts mit
+/// offener Selbstanmeldung (ADR-0153): Stichwort, Ort, Beginn, führende Stelle.
+pub async fn einsaetze(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<Json<Vec<HelferGeraetEinsatz>>, AppError> {
+    Ok(Json(geraet::einsaetze(&state.pool, g.org_id).await?))
+}
+
+/// GET /api/helper-devices/me/incidents/{id}/targets — Einheiten und Fahrzeuge des Einsatzes wie
+/// vor dem Einlösen, keine Personen. Auch ohne „Ortung im Einsatz“ der Organisation.
+///
+/// 404 Einsatz unbekannt, beendet oder einer anderen Organisation (ununterscheidbar); 409
+/// `{reason: "enrollment_closed"}`, wenn die Selbstanmeldung aus ist.
+pub async fn ziele(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    PfadParam(einsatz_id): PfadParam<i64>,
+) -> Result<Response, AppError> {
+    if geraet::selbstanmeldung_stand(&state.pool, g.org_id, einsatz_id).await?
+        == SelbstanmeldungStand::Geschlossen
+    {
+        return Ok(crate::routes::helfer::abgewiesen(
+            StatusCode::CONFLICT,
+            "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
+            geraet::GRUND_SELBSTANMELDUNG_GESCHLOSSEN,
+        ));
+    }
+    let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
+    Ok(Json(HelferGeraetZielliste {
+        targets: anmeldung::zielliste(&state.pool, einsatz_id).await?,
+        tracking_allowed: ortung.im_einsatz,
+        person_tracking_allowed: ortung.im_einsatz && ortung.personen,
+    })
+    .into_response())
 }
