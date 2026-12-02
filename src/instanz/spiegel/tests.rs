@@ -2970,16 +2970,18 @@ async fn fuehrer_mit_etb(f: &SqlitePool) -> (i64, i64) {
     (id, erika)
 }
 
-/// Gleicht ab, bis nichts mehr kommt; liefert alle Hinweise.
+/// Gleicht ab, bis nichts mehr kommt; liefert alle Hinweise. Kommt nach 20 Takten noch etwas,
+/// hält eine Zeile den Abgleich fest (LLH-2346).
 async fn abgleichen_bis_ruhe(f: &SqlitePool, s: &SqlitePool) -> Vec<String> {
     let mut hinweise = Vec::new();
-    loop {
+    for _ in 0..20 {
         let (anzahl, h) = abgleichen_mit_hinweisen(f, s, 120).await;
         hinweise.extend(h);
         if anzahl == 0 {
             return hinweise;
         }
     }
+    panic!("der Abgleich kommt nicht zur Ruhe: {hinweise:?}");
 }
 
 async fn spiegel_text(s: &SqlitePool, spalte: &str) -> Option<String> {
@@ -3189,6 +3191,203 @@ async fn abgelehnte_zeile_nach_der_pruefung_haelt_den_stand_nicht_fest() {
             .await
             .unwrap();
     assert_eq!((wert, zeit.as_str()), (3.5, "2026-11-10 00:00:00"));
+}
+
+// ── LLH-2346: Zeilen, die an einer ausgelassenen Zeile hängen ────────────────────────────────
+
+/// Akzeptanzkriterium: Ein neuer ETB-Eintrag mit ungültiger Ereigniszeit und einer zugeordneten
+/// Einheit hält den Stand nicht fest; ohne Änderung liefert der Abgleich nichts nach.
+#[tokio::test]
+async fn zuordnung_an_einem_ausgelassenen_eintrag_haelt_den_stand_nicht_fest() {
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let einheit: i64 = eine(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_einheit (einsatz_id, name) VALUES ({id}, 'Florian 1') \
+             RETURNING id"
+        ),
+    )
+    .await;
+    let kaputt = etb(&f, id, 2, erika).await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01T08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO etb_eintrag_einheit (eintrag_id, einheit_id) VALUES ({kaputt}, {einheit})"
+        ),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    let anfang = uebernehmen::ungueltig_anfang("etb_eintrag", &kaputt.to_string());
+    assert!(
+        hinweise.iter().any(|h| h.starts_with(&anfang)),
+        "{hinweise:?}"
+    );
+    let stand_f: i64 = eine(&f, "SELECT MAX(stand) FROM einsatz_aenderung").await;
+    let stand_s: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    assert_eq!(
+        stand_s, stand_f,
+        "der Stand bleibt nicht vor der Zuordnung stehen"
+    );
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
+    let zuordnungen: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag_einheit").await;
+    assert_eq!(zuordnungen, 0);
+
+    // Der Führer berichtigt die Ereigniszeit: Eintrag und Zuordnung kommen an.
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01 08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    let zuordnungen: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag_einheit").await;
+    assert_eq!(zuordnungen, 1);
+    let eintraege: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag").await;
+    assert_eq!(eintraege, 2);
+    assert_eq!(ausgelassen_am_spiegel(&s).await, 0);
+    let stand_f: i64 = eine(&f, "SELECT MAX(stand) FROM einsatz_aenderung").await;
+    let stand_s: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    assert_eq!(stand_s, stand_f);
+}
+
+async fn ausgelassen_am_spiegel(s: &SqlitePool) -> i64 {
+    eine(s, "SELECT COUNT(*) FROM spiegel_ausgelassen").await
+}
+
+/// Ein nullbarer Verweis auf eine ausgelassene Zeile bleibt leer und wird gesetzt, sobald sie
+/// gültig ankommt, auch in einer späteren Lieferung.
+#[tokio::test]
+async fn nullbarer_verweis_auf_eine_ausgelassene_zeile_zieht_nach() {
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let kaputt = etb(&f, id, 2, erika).await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01T08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    let berichtigung = etb(&f, id, 3, erika).await;
+    exec(
+        &f,
+        &format!(
+            "UPDATE etb_eintrag SET berichtigt_eintrag_id = {kaputt} WHERE id = {berichtigung}"
+        ),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    let verweis: Option<i64> = eine(
+        &s,
+        "SELECT berichtigt_eintrag_id FROM etb_eintrag WHERE lfd_nr = 3",
+    )
+    .await;
+    assert_eq!(verweis, None);
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
+
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01 08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    let (verweis, ziel): (Option<i64>, i64) = sqlx::query_as(
+        "SELECT b.berichtigt_eintrag_id, k.id FROM etb_eintrag b, etb_eintrag k \
+         WHERE b.lfd_nr = 3 AND k.lfd_nr = 2",
+    )
+    .fetch_one(&s)
+    .await
+    .unwrap();
+    assert_eq!(verweis, Some(ziel));
+    assert_eq!(ausgelassen_am_spiegel(&s).await, 0);
+}
+
+/// Dasselbe für eine Zeile „zu groß“ (LLH-1630): Die Zuordnung hält den Stand nicht fest und kommt
+/// an, sobald der Eintrag wieder passt.
+#[tokio::test]
+async fn zuordnung_an_einem_zu_grossen_eintrag_kommt_nach() {
+    use super::paket::ZEILE_MAX;
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let einheit: i64 = eine(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_einheit (einsatz_id, name) VALUES ({id}, 'Florian 1') \
+             RETURNING id"
+        ),
+    )
+    .await;
+    let gross = etb(&f, id, 2, erika).await;
+    sqlx::query("UPDATE etb_eintrag SET inhalt = ? WHERE id = ?")
+        .bind("x".repeat(ZEILE_MAX + 1))
+        .bind(gross)
+        .execute(&f)
+        .await
+        .unwrap();
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO etb_eintrag_einheit (eintrag_id, einheit_id) VALUES ({gross}, {einheit})"
+        ),
+    )
+    .await;
+    let hinweise = abgleichen_bis_ruhe(&f, &s).await;
+    assert!(
+        hinweise.iter().any(|h| h.contains("zu groß")),
+        "{hinweise:?}"
+    );
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET inhalt = 'kurz' WHERE id = {gross}"),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    let zuordnungen: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag_einheit").await;
+    assert_eq!(zuordnungen, 1);
+    assert_eq!(ausgelassen_am_spiegel(&s).await, 0);
+}
+
+/// Löscht der Führer die ausgelassene Zeile, fällt ihr Eintrag weg, ohne dass der Spiegel neu
+/// holt.
+#[tokio::test]
+async fn geloeschte_ausgelassene_zeile_holt_nichts_nach() {
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let einheit: i64 = eine(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_einheit (einsatz_id, name) VALUES ({id}, 'Florian 1') \
+             RETURNING id"
+        ),
+    )
+    .await;
+    let kaputt = etb(&f, id, 2, erika).await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01T08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO etb_eintrag_einheit (eintrag_id, einheit_id) VALUES ({kaputt}, {einheit})"
+        ),
+    )
+    .await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    assert!(ausgelassen_am_spiegel(&s).await > 0);
+    exec(&f, &format!("DELETE FROM etb_eintrag WHERE id = {kaputt}")).await;
+    let stand_vorher: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    abgleichen_bis_ruhe(&f, &s).await;
+    let stand_s: i64 = eine(&s, "SELECT stand FROM einsatz_spiegel").await;
+    let stand_f: i64 = eine(&f, "SELECT MAX(stand) FROM einsatz_aenderung").await;
+    assert!(stand_s > stand_vorher);
+    assert_eq!(stand_s, stand_f);
+    assert_eq!(abgleichen_mit_hinweisen(&f, &s, 120).await.0, 0);
 }
 
 // ── Inhalte an den Einsatz gebunden (LLH-2227) ────────────────────────────────────────────────

@@ -3,10 +3,12 @@
 //! angelegt oder geändert; Löschungen zuerst. Eine Zeile, deren Pflichtverweis noch fehlt,
 //! wartet auf die übrigen Zeilen der Lieferung; nullbare Verweise setzt ein zweiter Durchgang.
 //! Der Stand rückt höchstens bis `bis` vor und bleibt vor einer Zeile stehen, die nicht
-//! übernommen wurde; eine Lieferung ab 0 setzt ihn.
+//! übernommen wurde; eine Lieferung ab 0 setzt ihn. Hängt die Zeile an einer ausgelassenen Zeile,
+//! rückt er weiter, und sie kommt wieder, sobald jene gültig ankommt ([`ausgelassen`], LLH-2346).
 
 use super::abbildung;
 use super::art::{self, Schluessel};
+use super::ausgelassen;
 use super::katalog;
 use super::kontingent::{self, Kontingent};
 use super::liefern::{quali_ersetzen, quali_ids};
@@ -71,6 +73,8 @@ pub struct Ergebnis {
 
 /// Ein nullbarer Verweis, der erst nach allen Zeilen gesetzt wird.
 struct Offen {
+    /// Stand der Zeile mit dem Verweis.
+    stand: i64,
     tabelle: &'static str,
     lokal: String,
     spalte: String,
@@ -82,8 +86,9 @@ struct Offen {
 enum Abgebildet {
     /// Werte je Spalte (lokal), dazu Verweise für den zweiten Durchgang.
     Fertig(Vec<(String, Value)>, Vec<(String, &'static str, String)>),
-    /// Ein Pflichtverweis fehlt noch.
-    Wartet,
+    /// Ein Pflichtverweis fehlt noch; mit seinem Ziel (Tabelle, Schlüssel beim Führer), wenn es
+    /// eine Zeile des Einsatzes ist.
+    Wartet(Option<(&'static str, String)>),
 }
 
 /// Übernimmt eine Lieferung. Fehler einzelner Zeilen landen als Hinweis; der Rest der Lieferung
@@ -283,12 +288,30 @@ async fn uebernehme_zeilen(
         return Ok(());
     };
     ergebnis.einsatz_id = Some(einsatz_id);
+    // Ausgelassene Zeilen (LLH-2346): früherer Lieferungen und dieser.
+    let mut ausgelassene = ausgelassen::laden(conn, einsatz_id).await?;
+    let mut jetzt_ausgelassen: BTreeSet<(String, String)> = BTreeSet::new();
     // Zu groß für den Abgleich (LLH-1630): die Zeile kommt ohne Daten, die bisherige Fassung
-    // bleibt stehen. Kein Nachholen, sonst käme dieselbe Zeile in jedem Takt wieder.
+    // bleibt stehen. Kein Nachholen, sonst käme dieselbe Zeile in jedem Takt wieder. Eine neue
+    // Zeile gilt als ausgelassen.
     for z in l.zeilen.iter().filter(|z| z.zu_gross) {
         ergebnis
             .hinweise
             .push(zu_gross_hinweis(&z.art, &z.schluessel));
+        if schema.tabelle(&z.art).is_some()
+            && abbildung::einsatz_lokal(conn, einsatz_id, &z.art, &z.schluessel)
+                .await?
+                .is_none()
+        {
+            auslassen(
+                conn,
+                einsatz_id,
+                z,
+                &mut ausgelassene,
+                &mut jetzt_ausgelassen,
+            )
+            .await?;
+        }
     }
     // Löschungen zuerst: eine neue Zeile kann den Platz einer gelöschten einnehmen (Reihenfolge,
     // eindeutige Paare). Hängt an der Zeile noch ein Verweis, den erst eine geänderte Zeile dieser
@@ -318,6 +341,8 @@ async fn uebernehme_zeilen(
     let mut fehler: HashMap<(&str, &str), String> = HashMap::new();
     // Zeilen mit verworfenen Werten der Gegenstelle und deren Spalten (LLH-2339).
     let mut geprueft_verworfen: HashMap<(&str, &str), Vec<String>> = HashMap::new();
+    // Worauf eine wartende Zeile zuletzt wartete (LLH-2346).
+    let mut wartet_auf: HashMap<(&str, &str), (&'static str, String)> = HashMap::new();
     loop {
         let vorher = wartend.len();
         let mut naechste = Vec::new();
@@ -347,10 +372,18 @@ async fn uebernehme_zeilen(
                 daten
             };
             match abbilden(conn, t, e, l, einsatz_id, daten, &konten, &z.ursprung).await? {
-                Abgebildet::Wartet => naechste.push(z),
+                Abgebildet::Wartet(ziel) => {
+                    let schluessel = (z.art.as_str(), z.schluessel.as_str());
+                    match ziel {
+                        Some(ziel) => wartet_auf.insert(schluessel, ziel),
+                        None => wartet_auf.remove(&schluessel),
+                    };
+                    naechste.push(z);
+                }
                 Abgebildet::Fertig(werte, _)
                     if ist_mitgliedschaft_eines_stellvertreters(conn, t, &werte).await? =>
                 {
+                    wartet_auf.remove(&(z.art.as_str(), z.schluessel.as_str()));
                     // Ein Stellvertreter wird nie Mitglied (D5): die Zeile entfällt still.
                     let _ = werte;
                     ergebnis
@@ -358,6 +391,7 @@ async fn uebernehme_zeilen(
                         .push((z.art.clone(), z.schluessel.clone()));
                 }
                 Abgebildet::Fertig(mut werte, spaeter) => {
+                    wartet_auf.remove(&(z.art.as_str(), z.schluessel.as_str()));
                     // Werte der Gegenstelle prüfen (LLH-2339). Eine neue Zeile ohne gültigen
                     // Pflicht-Zeitpunkt ohne Vorgabe lässt sich nicht anlegen: Sie fehlt wie eine
                     // Zeile „zu groß“ mit haftendem Hinweis, ohne den Stand festzuhalten.
@@ -377,6 +411,14 @@ async fn uebernehme_zeilen(
                                 &z.schluessel,
                                 &spalte,
                             ));
+                            auslassen(
+                                conn,
+                                einsatz_id,
+                                z,
+                                &mut ausgelassene,
+                                &mut jetzt_ausgelassen,
+                            )
+                            .await?;
                             continue;
                         }
                     }
@@ -390,6 +432,7 @@ async fn uebernehme_zeilen(
                                 .push((z.art.clone(), z.schluessel.clone()));
                             for (spalte, ziel, fremd) in spaeter {
                                 offen.push(Offen {
+                                    stand: z.stand,
                                     tabelle: t.name,
                                     lokal: lokal.clone(),
                                     spalte,
@@ -426,12 +469,13 @@ async fn uebernehme_zeilen(
     // dem nächsten Abgleich wieder, statt dass sie still fehlt (D7).
     let mut nachholen_ab: Option<i64> = None;
     let mut katalog_ab: Option<i64> = None;
+    let mut uebrig: Vec<&Zeile> = Vec::new();
     for z in &wartend {
         let schluessel = (z.art.as_str(), z.schluessel.as_str());
         // Lehnt die Datenbank eine Zeile ab, deren Werte die Prüfung verändert hat (eine
         // Bedingung über eine geleerte Spalte, ein Upsert ohne Pflichtspalte), käme sie sonst in
         // jedem Takt wieder: Sie bleibt in der bisherigen Fassung, mit haftendem Hinweis, ohne
-        // den Stand festzuhalten (LLH-2339, Review).
+        // den Stand festzuhalten (LLH-2339, Review). Eine neue gilt als ausgelassen.
         if let (Some(_), Some(spalten)) =
             (fehler.get(&schluessel), geprueft_verworfen.get(&schluessel))
         {
@@ -440,8 +484,59 @@ async fn uebernehme_zeilen(
                 &z.schluessel,
                 &spalten.join(", "),
             ));
+            if abbildung::einsatz_lokal(conn, einsatz_id, &z.art, &z.schluessel)
+                .await?
+                .is_none()
+            {
+                auslassen(
+                    conn,
+                    einsatz_id,
+                    z,
+                    &mut ausgelassene,
+                    &mut jetzt_ausgelassen,
+                )
+                .await?;
+            }
             continue;
         }
+        uebrig.push(z);
+    }
+    // Wartet eine Zeile auf eine ausgelassene (auch über eine Kette), hält sie den Stand nicht
+    // fest: Sie kommt wieder, sobald jene gültig ankommt (LLH-2346), und gilt bis dahin selbst
+    // als ausgelassen.
+    loop {
+        let mut haengend = Vec::new();
+        uebrig.retain(|z| {
+            let Some(ziel) = wartet_auf.get(&(z.art.as_str(), z.schluessel.as_str())) else {
+                return true;
+            };
+            if !ausgelassene.contains(&(ziel.0.to_owned(), ziel.1.clone())) {
+                return true;
+            }
+            haengend.push((*z, ziel.clone()));
+            false
+        });
+        if haengend.is_empty() {
+            break;
+        }
+        for (z, (ziel_art, ziel_schluessel)) in haengend {
+            ausgelassen::nachholen_merken(conn, einsatz_id, ziel_art, &ziel_schluessel, z.stand)
+                .await?;
+            auslassen(
+                conn,
+                einsatz_id,
+                z,
+                &mut ausgelassene,
+                &mut jetzt_ausgelassen,
+            )
+            .await?;
+            ergebnis.hinweise.push(format!(
+                "Zeile {} {} nicht übernommen: Zeile {ziel_art} {ziel_schluessel} fehlt am Spiegel.",
+                z.art, z.schluessel
+            ));
+        }
+    }
+    for z in uebrig {
         let grund = fehler
             .get(&(z.art.as_str(), z.schluessel.as_str()))
             .cloned()
@@ -470,9 +565,13 @@ async fn uebernehme_zeilen(
             nachholen_ab = Some(nachholen_ab.map_or(z.stand, |n| n.min(z.stand)));
         }
     }
-    // Zweiter Durchgang: nullbare Verweise auf Zeilen, die erst später kamen.
+    // Zweiter Durchgang: nullbare Verweise auf Zeilen, die erst später kamen. Bleibt einer leer,
+    // weil sein Ziel ausgelassen ist, kommt die Zeile wieder, sobald es gültig ankommt (LLH-2346).
     for o in offen {
         let Some(lokal_ziel) = ziel_lokal(conn, einsatz_id, o.ziel, &o.fremd).await? else {
+            if ausgelassene.contains(&(o.ziel.to_owned(), o.fremd.clone())) {
+                ausgelassen::nachholen_merken(conn, einsatz_id, o.ziel, &o.fremd, o.stand).await?;
+            }
             continue;
         };
         let t = schema.tabelle(o.tabelle).expect("Tabelle aus dem Schema");
@@ -509,11 +608,45 @@ async fn uebernehme_zeilen(
     .bind(einsatz_id)
     .execute(&mut *conn)
     .await?;
+    // Kam eine ausgelassene Zeile gültig an, holt der Spiegel die Zeilen nach, die an ihr hängen
+    // (LLH-2346). Eine Zeile, die in dieser Lieferung wieder ausgelassen wurde, bleibt gemerkt.
+    let geloescht: Vec<(String, String)> = l
+        .zeilen
+        .iter()
+        .filter(|z| z.geloescht)
+        .map(|z| (z.art.clone(), z.schluessel.clone()))
+        .collect();
+    let geschrieben: Vec<(String, String)> = ergebnis
+        .erledigt
+        .iter()
+        .filter(|k| !geloescht.contains(k) && !jetzt_ausgelassen.contains(*k))
+        .cloned()
+        .collect();
+    if let Some(ab) =
+        ausgelassen::erledigen(conn, einsatz_id, &geschrieben, &geloescht, l.seit).await?
+    {
+        ausgelassen::stand_zuruecksetzen(conn, einsatz_id, ab).await?;
+    }
     katalog::nach_update_neu_holen(conn, einsatz_id, l, katalog_ab).await?;
     ergebnis.stand = sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
         .bind(einsatz_id)
         .fetch_one(&mut *conn)
         .await?;
+    Ok(())
+}
+
+/// Merkt eine Zeile dieser Lieferung als ausgelassen (LLH-2346).
+async fn auslassen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    z: &Zeile,
+    menge: &mut std::collections::HashSet<(String, String)>,
+    jetzt: &mut BTreeSet<(String, String)>,
+) -> Result<(), AppError> {
+    ausgelassen::merken(conn, einsatz_id, &z.art, &z.schluessel).await?;
+    let k = (z.art.clone(), z.schluessel.clone());
+    menge.insert(k.clone());
+    jetzt.insert(k);
     Ok(())
 }
 
@@ -604,12 +737,9 @@ async fn kopf_uebernehmen(
     else {
         return Err(AppError::Internal("Kopf nicht abbildbar".into()));
     };
-    // `einsatz` hat keine Pflichtspalte ohne Vorgabe: Der Kopf kommt immer an (LLH-2339).
-    let (pflicht, _) = abweichungen.pruefe(t, &l.kennung, &kopf.schluessel, &mut werte);
-    debug_assert!(
-        pflicht.is_none(),
-        "Kopf mit Pflichtspalte ohne Vorgabe: {pflicht:?}"
-    );
+    // `einsatz` hat keine Zeitspalte, die Pflicht ist und keine Vorgabe hat: Der Kopf kommt immer
+    // an (LLH-2339; Wächter `werte::tests::einsatz_hat_keine_zeitspalte_ohne_vorgabe`).
+    let _ = abweichungen.pruefe(t, &l.kennung, &kopf.schluessel, &mut werte);
     werte.retain(|(s, _)| s != "id" && s != "kennung");
     werte.push(("kennung".into(), Value::from(l.kennung.clone())));
     if let Some(hinweis) = limit_gelieferte_nummer(&mut werte) {
@@ -1018,13 +1148,13 @@ async fn abbilden(
                     Ziel1::Wert(w) => w,
                     Ziel1::Fehlt(ziel_t, fremd) => {
                         if s.pflicht {
-                            return Ok(Abgebildet::Wartet);
+                            return Ok(Abgebildet::Wartet(Some((ziel_t, fremd))));
                         }
                         spaeter.push((s.name.clone(), ziel_t, fremd));
                         Value::Null
                     }
                     Ziel1::Leer if s.pflicht => {
-                        return Ok(Abgebildet::Wartet);
+                        return Ok(Abgebildet::Wartet(None));
                     }
                     Ziel1::Leer => Value::Null,
                 }
@@ -1547,10 +1677,14 @@ pub(super) fn ungueltig_anfang(art: &str, schluessel: &str) -> String {
     format!("Zeile {art} {schluessel} hat einen ungültigen Zeitpunkt")
 }
 
+/// Schluss jedes haftenden Hinweises zu einer Zeile („zu groß“, „ungültiger Zeitpunkt“); nur mit
+/// ihm gilt ein Hinweis als haftend (`abgleich::hinweise_fortschreiben`, LLH-2346).
+pub(super) const HAFTEND_SCHLUSS: &str = " und liegt nur an der führenden Instanz.";
+
 /// Hinweis zu einer neuen Zeile, die wegen eines ungültigen Zeitpunkts in `spalte` fehlt.
 fn ungueltig_hinweis(art: &str, schluessel: &str, spalte: &str) -> String {
     format!(
-        "{} ({spalte}) und liegt nur an der führenden Instanz.",
+        "{} ({spalte}){HAFTEND_SCHLUSS}",
         ungueltig_anfang(art, schluessel)
     )
 }
@@ -1558,7 +1692,7 @@ fn ungueltig_hinweis(art: &str, schluessel: &str, spalte: &str) -> String {
 /// Hinweis zu einer Zeile, die ohne Daten kam (`Zeile::zu_gross`).
 pub(super) fn zu_gross_hinweis(art: &str, schluessel: &str) -> String {
     format!(
-        "{} für den Abgleich und liegt nur an der führenden Instanz.",
+        "{} für den Abgleich{HAFTEND_SCHLUSS}",
         zu_gross_anfang(art, schluessel)
     )
 }
