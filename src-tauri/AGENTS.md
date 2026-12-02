@@ -83,7 +83,12 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   jedem Aufruf frisch: eigene Origin → Nebenfenster (`neben-*`, gleicher Fensterbau
   `baue_fenster`, Druckfreigabe per Muster), `/api/` → Download, **außer `/api/auth/`** (OIDC
   läuft im Fenster), fremde `http(s)`/`mailto`/`tel` → System (`tauri_plugin_opener::open_url`,
-  Plugin nicht registriert). Fremde Navigation im Fenster bleibt erlaubt (Anbieter). Ein
+  Plugin nicht registriert). Fremde Navigation im Fenster bleibt erlaubt (Anbieter). Den
+  Download stößt ein Skript in der angezeigten Seite an; er läuft nur, wenn das Fenster eine
+  Seite des Servers zeigt (`darf_herunterladen`, wie iOS und Android, LLH-2208), sonst verworfen
+  und protokolliert. Ihre Fälle stehen im Abschnitt `download_aus_seite` von `faelle/links.json`,
+  den nur die Rust-Tests lesen (die Kerne von iOS und Android übergehen unbekannte Schlüssel:
+  `JSONDecoder`, `Json { ignoreUnknownKeys = true }`). Ein
   `blob:` mit `<a download>` (CSV-Export) geht in beiden Webviews ohne Hüllencode an
   `on_download` (LFH-914, `links.rs`); eine `blob:`-Navigation nicht verwerfen.
 - **Version: eine Quelle** in `[workspace.package]` der Wurzel, Server und Hülle erben
