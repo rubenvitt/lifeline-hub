@@ -169,6 +169,10 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   Cloud-Sitzung) nach jedem Push einen PR verlangt.
 - Eigene Skills liegen nur unter `.claude/skills/`; Superpowers kommt als Plugin, nicht als
   Kopie. Codex ist entfernt (LFH-853).
+- **Plugins sind per Commit gepinnt** (LLH-2212): `.claude/settings.json` nennt jedes Plugin mit
+  vollem 40-stelligem `sha` in einem Marktplatz vom Typ `settings` (Wächter
+  `scripts/check-plugin-pins.mjs`, Schritt 13); gehoben wird wie eine Abhängigkeit, mit gelesenem
+  Plugin-Diff (besonders `hooks/`), 14 Tagen Karenz und im Montags-Sammel-PR (ADR-0069, Nachtrag).
 
 ## Qualitäts-Gates — ein Kommando (LFH-235/F17)
 

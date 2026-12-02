@@ -515,12 +515,16 @@ schritt_12() {
 }
 
 schritt_13() {
-  echo "==> [13/$SCHRITTE] OpenSpec bleibt eingefrorenes Archiv (LLH-1967)"
+  echo "==> [13/$SCHRITTE] OpenSpec bleibt eingefrorenes Archiv (LLH-1967), Plugins per sha gepinnt (LLH-2212)"
   # Erst der Selbsttest, dann die Prüfung: der Wächter irrt in beide Richtungen still (ließe er
   # eine neue Change durch, wüchse ein zweiter Planungsort neben docs/superpowers/; schlüge er auf
   # das Archiv an, würde er abgeschaltet).
   "$ROOT/scripts/check-openspec-eingefroren.test.sh"
   "$ROOT/scripts/check-openspec-eingefroren.sh"
+  # Jedes aktivierte Plugin in .claude/settings.json kommt von einem festen Commit (ADR-0069):
+  # ungepinnt zöge jede Sitzung den neuesten Plugin-Code samt Hooks.
+  mise exec -- node --test "$ROOT/scripts/check-plugin-pins.test.mjs"
+  mise exec -- node "$ROOT/scripts/check-plugin-pins.mjs" "$ROOT/.claude/settings.json"
 }
 
 schritt_14() {
