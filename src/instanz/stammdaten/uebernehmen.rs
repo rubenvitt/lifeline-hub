@@ -793,9 +793,25 @@ pub async fn uebernehmen(
         } else {
             None
         };
+        // Eine am Server vergebene System-Rolle (`admin-rolle-vergeben`, ADR-0140) bleibt; der Rest
+        // der Zeile kommt wie sonst an.
+        let rolle_am_server: Option<String> =
+            match lokales_konto {
+                Some(id) => sqlx::query_scalar(
+                    "SELECT system_rolle FROM benutzer WHERE id = ? AND system_rolle_am_server = 1",
+                )
+                .bind(id)
+                .fetch_optional(&mut *conn)
+                .await?,
+                None => None,
+            };
+        if let Some(rolle) = &rolle_am_server {
+            uebersetzt["system_rolle"] = Value::from(rolle.as_str());
+        }
         let mut umgeschrieben = false;
         if *a == StammdatenArt::Konto
             && mehrere_orgs
+            && rolle_am_server.is_none()
             && uebersetzt["system_rolle"].as_str() == Some(crate::auth::ROLLE_ADMIN)
         {
             uebersetzt["system_rolle"] = Value::from(crate::auth::ROLLE_KEINER);

@@ -114,7 +114,9 @@ umgeht (LLH-1493, `migrations/0306_stammdaten_verteilung.sql`): Jede Änderung a
 verteilten Stammdatentabelle schreibt ihren Stand ins Änderungslog `stammdaten_aenderung`, und
 an einer Instanz, die Stammdaten aus einer Kopplung übernimmt, bricht jeder Schreibversuch auf
 eine übernommene Zeile mit `stammdaten_vom_hub` ab (409 „Wird am Hub gepflegt.“, `src/error.rs`).
-Nur die Übernahme selbst setzt den Merker `stammdaten_uebernahme` für ihre Transaktion.
+Nur die Übernahme selbst und die Befehle am Server zur Admin-Rolle
+([ADR-0140](entscheidungen/ADR-0140-ein-befehl-am-server-vergibt-die-admin-rolle-und-haelt-sie-gegen-lieferungen-vom-hub.md))
+setzen den Merker `stammdaten_uebernahme`, jeweils für ihre eigene Transaktion.
 Wer eine solche Tabelle neu baut, legt ihre Trigger wieder an; ein Test vergleicht sie mit
 `src/instanz/stammdaten/art.rs` ([`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt
 „Instanzkopplung“).

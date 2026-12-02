@@ -254,6 +254,30 @@ ein. Das Zugangsprotokoll hält den Vorgang mit „Notfallbefehl am Server“ fe
 für System-Admins und braucht Zugang zur Maschine; andere Konten setzt ein Admin in der
 Benutzerverwaltung zurück.
 
+### Admin-Rolle am Server vergeben (LLH-2358)
+
+Trägt eine Installation mehrere Organisationen, macht die Benutzerverwaltung niemanden zum
+System-Admin (ADR-0134), und Konten vom Hub kommen dort ohne Admin-Rolle an. Braucht eine
+Organisation einen Admin, vergibt ihn der Betreiber am Server:
+
+```bash
+./target/release/lifeline-hub --db-path /var/lib/lifeline/lifeline.db admin-rolle-vergeben anna
+```
+
+Das Konto muss aktiv sein und wird Admin seiner eigenen Organisation. Es darf vom Hub kommen:
+Name, Passwort, Sperre und Löschung liefert der Hub weiter, nur die Admin-Rolle hält der Server
+fest, bis ein Admin der Organisation sie in der Benutzerverwaltung ändert (bei lokalen Konten)
+oder der Gegenbefehl sie zurücknimmt:
+
+```bash
+./target/release/lifeline-hub --db-path /var/lib/lifeline/lifeline.db admin-rolle-entziehen anna
+```
+
+Danach entscheidet wieder der Hub über die Rolle. Den letzten aktiven Admin einer Organisation
+lässt der Gegenbefehl stehen. Das Zugangsprotokoll hält beide mit „Befehl am Server“ fest
+(ADR-0140). Der Gegenbefehl nimmt auch einem Admin vom Hub die Rolle, den eine Lieferung als
+letzten Admin seiner Organisation stehen ließ (ADR-0137), sobald die Organisation einen anderen hat.
+
 ## Lokaler Betrieb (ELW / Mini-PC)
 
 `--bind 0.0.0.0:8080` macht den Server im lokalen WLAN erreichbar. Eine Eingabe

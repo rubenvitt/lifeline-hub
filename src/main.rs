@@ -64,6 +64,12 @@ async fn main() -> anyhow::Result<()> {
         Some(Command::AdminZugangZuruecksetzen { benutzername }) => {
             cmd_admin_zugang_zuruecksetzen(&config.db_path, &benutzername).await
         }
+        Some(Command::AdminRolleVergeben { benutzername }) => {
+            cmd_admin_rolle(&config.db_path, &benutzername, true).await
+        }
+        Some(Command::AdminRolleEntziehen { benutzername }) => {
+            cmd_admin_rolle(&config.db_path, &benutzername, false).await
+        }
         Some(Command::Archiv {
             befehl:
                 ArchivBefehl::Einspielen {
@@ -978,6 +984,37 @@ async fn cmd_admin_zugang_zuruecksetzen(db_path: &str, benutzername: &str) -> an
         "Einmalpasswort (nach der Anmeldung zu ändern): {}",
         z.einmalpasswort
     );
+    Ok(())
+}
+
+/// Subkommandos `admin-rolle-vergeben` und `admin-rolle-entziehen` (LLH-2358, ADR-0140).
+async fn cmd_admin_rolle(db_path: &str, benutzername: &str, vergeben: bool) -> anyhow::Result<()> {
+    use lifeline_hub::auth::admin_rolle;
+    if !Path::new(db_path).exists() {
+        anyhow::bail!("Datenbank nicht gefunden: {db_path} — Server wurde noch nicht gestartet?");
+    }
+    let pool = db::connect(db_path).await?;
+    let ergebnis = if vergeben {
+        admin_rolle::admin_rolle_vergeben(&pool, benutzername).await
+    } else {
+        admin_rolle::admin_rolle_entziehen(&pool, benutzername).await
+    };
+    pool.close().await;
+    let e = ergebnis.map_err(|e| anyhow::anyhow!("{e}"))?;
+    let org = e.organisation;
+    match (vergeben, e.unveraendert) {
+        (true, false) => println!("„{benutzername}“ ist jetzt Admin der Organisation „{org}“."),
+        (true, true) => println!("„{benutzername}“ war schon Admin der Organisation „{org}“."),
+        (false, false) => {
+            println!("„{benutzername}“ ist nicht mehr Admin der Organisation „{org}“.")
+        }
+        (false, true) => println!("„{benutzername}“ war kein Admin der Organisation „{org}“."),
+    }
+    if vergeben {
+        println!("Lieferungen vom Hub ändern diese Rolle nicht mehr.");
+    } else {
+        println!("Über die Rolle entscheidet wieder der Hub, sofern das Konto von dort kommt.");
+    }
     Ok(())
 }
 
