@@ -11,6 +11,11 @@
 #
 # Nativ je Plattform: die NSIS-Bündelung und WebView2 laufen auf dem Windows-Runner, nicht
 # als Cross-Build wie die Server-Binary. Kein MSI: MSI nimmt keine Vorabversion an.
+#
+# SIGNIERT WIRD NUR AM TAG (LLH-2211, ADR-0132): die Schlüssel (TAURI_SIGNING_*, APPLE_*) liegen nur
+# im Environment `signatur` (Deployment-Refs nur Tags `v*`), und der Job `herkunft` prüft vorher,
+# dass der Lauf auf dem Tag steht und der Tag auf seinem Kanal liegt. artefakte.yml startet mit dem
+# Tag als Ref; dieser Aufruf erbt ihn.
 name: Desktop-Hülle
 
 on:
@@ -34,9 +39,33 @@ env:
   MISE_LOCKED: 1
 
 jobs:
+  # TAG-HERKUNFT VOR JEDEM SIGNIERSCHRITT (LLH-2211, ADR-0132): der Lauf steht auf dem Tag, und
+  # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
+  # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
+  # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  herkunft:
+    name: Tag-Herkunft prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/release/tag-herkunft.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Tag und Herkunft prüfen
+        env:
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
+
   desktop:
     name: ${{ matrix.name }}
+    needs: herkunft
     runs-on: ${{ matrix.runs-on }}
+    # Signier- und Notarisierungsschlüssel nur hier (LLH-2211); Einrichtung docs/betrieb/environments.md.
+    environment: signatur
     # Bau plus zwei Wartezeiten bei Apple (Notarisierung von App und .dmg, LFH-722).
     timeout-minutes: 90
     strategy:
@@ -280,8 +309,8 @@ jobs:
   # Schritt 8 von check-all.sh).
   desktop-veroeffentlichen:
     name: Desktop-Pakete und latest.json ans Release hängen
-    needs: desktop
-    if: ${{ !cancelled() }}
+    needs: [herkunft, desktop]
+    if: ${{ !cancelled() && needs.herkunft.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

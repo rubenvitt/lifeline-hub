@@ -35,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release-Tag, dessen Artefakte (neu) gebaut werden sollen, z. B. v0.2.0'
+        description: 'Release-Tag, dessen Artefakte (neu) gebaut werden sollen, z. B. v0.2.0; derselbe Tag als Ref (Use workflow from → Tags)'
         required: true
         type: string
       freigeben:
@@ -65,6 +65,11 @@ jobs:
   # Ein eigener Job nur fürs Prüfen und Zerlegen des Tags: er fließt unten in das `ref` von
   # `actions/checkout` und in Dateinamen, und bei workflow_dispatch ist er freie Eingabe. Erst
   # gegen ein festes Muster prüfen, dann verwenden — nie roh in ein `run:` interpolieren.
+  #
+  # TAG-HERKUNFT ZUERST (LLH-2211, ADR-0132): der Lauf steht auf dem Tag (`--ref <tag>`, so startet
+  # release.yml), und der Tag liegt auf seinem Kanal. Alles danach hängt an diesem Job; die
+  # signierenden Workflows (desktop, android, ios) prüfen vor ihrem Environment `signatur` noch
+  # einmal selbst.
   vorbereiten:
     name: Tag prüfen
     runs-on: ubuntu-latest
@@ -74,6 +79,17 @@ jobs:
       desktop: ${{ steps.pruefen.outputs.desktop }}
       vorab: ${{ steps.pruefen.outputs.vorab }}
     steps:
+      # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/release/tag-herkunft.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Tag und Herkunft prüfen
+        env:
+          ROH_TAG: ${{ inputs.tag }}
+        run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$ROH_TAG"
       - id: pruefen
         env:
           ROH_TAG: ${{ inputs.tag }}

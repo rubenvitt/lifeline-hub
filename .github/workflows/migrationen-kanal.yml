@@ -5,9 +5,10 @@
 # PRÜF-APP (LLH-2210b, ADR-0131): Mit der Repo-Variable `PRUEF_APP_CLIENT_ID` setzt dieser Lauf beide
 # als Check-Run der Prüf-App (wie `pflichtnummern.yml` am PR) und pusht den Autofix mit ihr; ihr
 # Schlüssel liegt nur im Environment `pruefung`. Die Prüf-App hat keinen Bypass auf die
-# Kanal-Branches, die Release-App wird hier dann nicht mehr gebraucht. ÜBERGANG: ohne die Variable
-# wie bisher Commit-Status mit dem `GITHUB_TOKEN` und Push mit der Release-App (ohne
-# `RELEASE_APP_CLIENT_ID` wird dann nur geprüft); das entfällt im Folge-PR
+# Kanal-Branches, die Release-App wird hier nicht gebraucht. ÜBERGANG: ohne die Variable wie bisher
+# Commit-Status mit dem `GITHUB_TOKEN`, aber kein Autofix-Push: der Schlüssel der Release-App liegt
+# seit LLH-2211 nur im Environment `release` (ADR-0132), das dieser Job nicht erreicht. Der Status
+# entfällt im Folge-PR
 # (`docs/betrieb/pruef-app.md`).
 #
 # Autofix (LFH-1014) und seine Grenzen: Kopf von `scripts/migrationen-autofix.sh`. Gepusht wird mit
@@ -61,11 +62,10 @@ jobs:
     environment: pruefung
     permissions:
       contents: read
-      # Nur im Übergang ohne Prüf-App (Kopf): Status und Autofix-Kommentar mit dem GITHUB_TOKEN.
-      # Ein Kommentar an einem PR braucht `pull-requests: write` (Issues-Recht reicht nicht, 403);
-      # es deckt auch das Lesen der offenen PRs.
+      # Nur im Übergang ohne Prüf-App (Kopf): Status mit dem GITHUB_TOKEN. Den Autofix-Kommentar
+      # schreibt seit LLH-2211 nur noch die Prüf-App; das GITHUB_TOKEN liest die offenen PRs.
       statuses: write
-      pull-requests: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -189,7 +189,7 @@ jobs:
       # Die Commits des Autofix tragen eine feste Identität; dafür braucht es keine App.
       - name: Bot-Identität
         id: bot
-        if: steps.pruefen.outputs.reparieren != '0' && (vars.PRUEF_APP_CLIENT_ID != '' || vars.RELEASE_APP_CLIENT_ID != '')
+        if: steps.pruefen.outputs.reparieren != '0' && vars.PRUEF_APP_CLIENT_ID != ''
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -230,21 +230,12 @@ jobs:
           private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      # Übergang ohne Prüf-App: die Release-App, nur mit dem Recht für den Push. Sie hat
-      # Bypass-Rechte auf `alpha`. Entfällt im Folge-PR.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        if: vars.PRUEF_APP_CLIENT_ID == '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0' && vars.RELEASE_APP_CLIENT_ID != ''
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
       - name: Umnummerierte PRs pushen
         if: steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0'
         env:
-          APP_TOKEN: ${{ steps.pruef-token.outputs.token || steps.app-token.outputs.token }}
-          # Der Kommentar: mit Prüf-App deren Token, im Übergang das GITHUB_TOKEN.
-          GH_TOKEN: ${{ steps.pruef-token.outputs.token || github.token }}
+          APP_TOKEN: ${{ steps.pruef-token.outputs.token }}
+          # Der Kommentar mit demselben Token (Recht `pull-requests: write`).
+          GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
           BASIS: ${{ github.ref_name }}
         run: |
           # Das Token der App nur als Kopfzeile in der Umgebung dieses Schritts, nichts auf der
@@ -283,7 +274,7 @@ jobs:
       - name: Ohne Prüf-App
         if: vars.PRUEF_APP_CLIENT_ID == ''
         run: |
-          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: Status mit dem GITHUB_TOKEN, Autofix mit der Release-App (Übergang, docs/betrieb/pruef-app.md)."
+          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: Status mit dem GITHUB_TOKEN, kein Autofix (Übergang, docs/betrieb/pruef-app.md)."
       # Mit Prüf-App als Check-Run (die Quelle, die das Ruleset nach der Umstellung verlangt), im
       # Übergang als Commit-Status mit dem GITHUB_TOKEN. Fehlt das Token trotz Variable, setzt der
       # Lauf nichts und ist rot (der Schritt davor scheiterte).

@@ -9,7 +9,10 @@
 #   `alpha`, `beta` und `main`. Der Job steht in keinem `needs` von `freigeben`: ein roter Bau
 #   oder fehlende Geheimnisse halten weder Release noch Deployment auf, es fehlt nur die APK
 #   dieses Tags (wie `ios`).
-# - `workflow_dispatch` als Handstart, etwa nachdem die Geheimnisse angelegt sind.
+# - `workflow_dispatch` als Handstart, etwa nachdem die Geheimnisse angelegt sind. NUR MIT DEM TAG
+#   ALS REF (Run workflow → Use workflow from → Tags → <tag>, oder `gh workflow run android.yml
+#   --ref <tag> -f tag=<tag>`): der Schlüssel liegt im Environment `signatur`, das nur Tags `v*`
+#   erreichen, und der Job `herkunft` bricht sonst mit klarer Meldung ab (LLH-2211, ADR-0132).
 #
 # Was wohin kommt (Entwurf D9):
 #
@@ -32,11 +35,14 @@
 #   Job, solange seine Artefakte leben (7 Tage); ein Handstart hilft nicht, sein neuer Bau hat eine
 #   andere sha256 und schreibt keinen Kanal. Ein Entwurf (Handstart vor der Freigabe) schreibt
 #   keinen Kanal: seine Download-URLs erreichten nur Berechtigte.
-# - Ein Tag außerhalb der drei Kanäle (etwa `-rc.1`) wird mit Hinweis übersprungen, nicht rot.
+# - Ein Tag außerhalb der drei Kanäle (etwa `-rc.1`) weist schon `herkunft` ab (semantic-release
+#   legt keinen an); `bauen` überspränge ihn sonst mit Hinweis.
 #
 # Signiert wird mit EINEM Schlüssel für immer (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD); fehlt eins, wird der Job rot, es entsteht nie eine
 # unsignierte APK am Release. Ohne Cache: der Release-Bau übernimmt nichts aus anderen Läufen.
+# Der Schlüssel liegt nur im Environment `signatur` (Deployment-Refs nur Tags `v*`); signiert wird
+# nur ein Tag der Release-App auf seinem Kanal (Job `herkunft`, LLH-2211, ADR-0132).
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
 name: Android-App (APK)
@@ -71,9 +77,33 @@ env:
   LC_ALL: C.UTF-8
 
 jobs:
+  # TAG-HERKUNFT VOR JEDEM SIGNIERSCHRITT (LLH-2211, ADR-0132): der Lauf steht auf dem Tag, und
+  # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
+  # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
+  # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  herkunft:
+    name: Tag-Herkunft prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/release/tag-herkunft.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Tag und Herkunft prüfen
+        env:
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
+
   bauen:
     name: APK bauen und signieren
+    needs: herkunft
     runs-on: ubuntu-latest
+    # Der Signierschlüssel nur hier (LLH-2211); Einrichtung docs/betrieb/environments.md.
+    environment: signatur
     timeout-minutes: 45
     outputs:
       bauen: ${{ steps.pruefen.outputs.bauen }}

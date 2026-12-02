@@ -303,7 +303,7 @@ done
 # Seit LLH-1988 (ADR-0080) jeder Kanal: welche Gruppe ein Kanal bekommt, entscheidet erst
 # testflight-verteilen.mjs, nicht die Bedingung des Jobs.
 pruefe "artefakte.yml: ios für jeden Kanal" fehlt "$ios_if" "needs.vorbereiten.outputs.vorab"
-pruefe "ios.yml: verteilen nach dem Upload" enthaelt "$(job "$IOSREL" verteilen)" "needs: testflight"
+pruefe "ios.yml: verteilen nach dem Upload" enthaelt "$(job "$IOSREL" verteilen)" "needs: [herkunft, testflight]"
 pruefe "ios.yml: verteilen auf Ubuntu" enthaelt "$(job "$IOSREL" verteilen)" "runs-on: ubuntu-latest"
 pruefe "ios.yml: verteilen fährt testflight-verteilen.mjs" \
   enthaelt "$(job "$IOSREL" verteilen)" "node scripts/ios/testflight-verteilen.mjs"
@@ -645,11 +645,12 @@ u="$(schritt "$MIGK" offene-prs "Rote PRs umnummerieren (ohne Token)")"
 pruefe "migrationen-kanal.yml: umnummeriert wird ohne Push" enthaelt "$u" "migrationen-autofix.sh --nur-vorbereiten"
 pruefe "migrationen-kanal.yml: Umnummerieren ohne jedes Token" fehlt "$u" "TOKEN"
 pu="$(schritt "$MIGK" offene-prs "Umnummerierte PRs pushen")"
-pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das App-Token" \
-  enthaelt "$pu" 'APP_TOKEN: ${{ steps.pruef-token.outputs.token || steps.app-token.outputs.token }}'
+pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das Token der Prüf-App" \
+  enthaelt "$pu" 'APP_TOKEN: ${{ steps.pruef-token.outputs.token }}'
 pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migrationen-autofix.sh --nur-pushen"
-pruefe "migrationen-kanal.yml: das App-Token steht in genau einem Schritt" \
-  test "$(code_ohne_kommentar "$MIGK" | grep -c 'steps.app-token.outputs.token }}')" = 1
+# Seit LLH-2211 (ADR-0132) liegt der Schlüssel der Release-App nur im Environment `release`; der
+# Kanal-Lauf (Environment `pruefung`) nennt ihn nicht mehr, auch nicht im Übergang.
+pruefe "migrationen-kanal.yml: keine Release-App mehr" fehlt "$(code_ohne_kommentar "$MIGK")" "RELEASE_APP_"
 r="$(schritt "$SUITEN" rust "Rust-Suite")"
 pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur rust"
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
@@ -861,8 +862,8 @@ pruefe "migrationen-kanal.yml: Push-Token der Prüf-App nur mit Inhalts- und PR-
   enthaelt "$(tr -d ' \n' <<< "$mkc")" "id:pruef-tokenif:vars.PRUEF_APP_CLIENT_ID!=''&&steps.umnummerieren.outputs.bereit!=''&&steps.umnummerieren.outputs.bereit!='0'with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-contents:writepermission-pull-requests:write-"
 pruefe "migrationen-kanal.yml: Check-Token der Prüf-App nur mit checks: write" \
   enthaelt "$(tr -d ' \n' <<< "$mkc")" "with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:write-name:OhnePrüf-App"
-pruefe "migrationen-kanal.yml: Release-App nur ohne Prüf-App und nach dem Umnummerieren" \
-  enthaelt "$mk" "if: vars.PRUEF_APP_CLIENT_ID == '' && steps.umnummerieren.outputs.bereit != '' && steps.umnummerieren.outputs.bereit != '0' && vars.RELEASE_APP_CLIENT_ID != ''"
+pruefe "migrationen-kanal.yml: Autofix nur mit Prüf-App" \
+  enthaelt "$mk" "if: steps.pruefen.outputs.reparieren != '0' && vars.PRUEF_APP_CLIENT_ID != ''"
 pruefe "migrationen-kanal.yml: das Push-Token nur im Push" \
   test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|"
 pruefe "migrationen-kanal.yml: das Check-Token nur beim Setzen" \

@@ -182,9 +182,12 @@ jobs:
     uses: ./.github/workflows/release.yml
     # `actions: write`: release.yml startet artefakte.yml per workflow_dispatch (LFH-1054).
     # `id-token: write`: Claude meldet sich für die Release-Notizen per GitHub-OIDC an.
+    #
+    # KEIN `secrets:` (LLH-2211, ADR-0132): `RELEASE_APP_PRIVATE_KEY` liegt nur im Environment
+    # `release` (Deployment-Branches `alpha`, `beta`, `main`), das der Job in release.yml selbst
+    # nennt. Ein Aufrufer darf kein `environment:` tragen, und ein durchgereichtes Repo-Secret
+    # hielte den Schlüssel in jedem Workflow lesbar, der ihn so nennt.
     permissions:
       contents: read
       actions: write
       id-token: write
-    secrets:
-      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

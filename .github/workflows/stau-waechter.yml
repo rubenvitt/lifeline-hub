@@ -60,6 +60,11 @@ jobs:
     name: Offene PRs bewerten
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Der Schlüssel der Release-App liegt nur im Environment `release` (LLH-2211, ADR-0132),
+    # Deployment-Branches `alpha`, `beta`, `main`, ohne Prüfer: Zeitplan und `workflow_run` laufen
+    # auf dem Standard-Branch `alpha`, ein Push auf seinem Kanal-Branch. Keiner wartet auf eine
+    # Freigabe.
+    environment: release
     permissions:
       contents: read
       # Hinweise am PR: ein Kommentar an einem PR braucht `pull-requests: write` (Issues-Recht
