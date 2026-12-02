@@ -28,6 +28,12 @@ braucht deshalb zwingend:
    `docs/betrieb-tls.md`, Abschnitt "LAN-Tablets/weitere Geräte") — sonst
    bekommt der Browser eine Zertifikatswarnung und WebAuthn bleibt gesperrt.
 
+**Mehrere Instanzen unter demselben Hostnamen** (etwa jedes ELW als `elw.local`): Der
+Authenticator ordnet Passkeys dem Hostnamen (`rp_id`) zu, nicht der Instanz. Gelten kann ein
+Passkey trotzdem nur an der Instanz, an der er angelegt wurde; an jeder weiteren legt die Person
+einen eigenen an. Der übrige Browserspeicher der App ist an die Instanz gebunden (LLH-2205,
+[ADR-0128](architektur/entscheidungen/ADR-0128-browserspeicher-ist-an-die-instanz-gebunden.md)).
+
 Fehlt eine dieser drei Voraussetzungen, ist der Provider entweder gar nicht
 gelistet (siehe unten) oder der Browser verweigert `navigator.credentials`.
 

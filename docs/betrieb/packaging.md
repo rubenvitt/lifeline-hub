@@ -225,6 +225,13 @@ der das Gerät die Seite geöffnet hat. Wer erst über die IP und später über 
 arbeitet, hat zwei getrennte Stände, und was offline in der Warteschlange lag, erscheint
 unter der neuen Adresse nicht.
 
+Umgekehrt dürfen **mehrere ELW dieselbe Adresse** tragen (etwa jedes Fahrzeug `elw.local`): Der
+Browser hält dann einen gemeinsamen Speicher, aber jeder Eintrag darin ist an die Instanz
+gebunden, die ihn erzeugt hat (LLH-2205,
+[ADR-0128](../architektur/entscheidungen/ADR-0128-browserspeicher-ist-an-die-instanz-gebunden.md)).
+Vorgemerktes eines anderen ELW geht nicht an diesen, auch nicht bei gleicher Benutzer-ID; es
+erscheint als „nicht zugeordnet“ und wird gesendet, sobald das Gerät wieder am richtigen ELW ist.
+
 > **Hinweis:** Die Binary wird auf einem Entwickler-/Build-Rechner mit Node.js und
 > Rust gebaut und dann als fertige Datei auf den ELW-Rechner kopiert. Auf dem
 > ELW-Rechner selbst werden weder Node.js noch eine Internetverbindung benötigt.

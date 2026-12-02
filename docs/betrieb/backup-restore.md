@@ -309,6 +309,17 @@ arbeitet. Vorher sicherstellen, dass der Dienst beendet ist (`systemctl status �
 Das Entfernen der `-wal`/`-shm`-Dateien ist wichtig: Eine alte WAL-Datei würde
 sonst mit der zurückgespielten DB vermischt.
 
+**Vorgemerktes auf den Geräten** (LLH-2205,
+[ADR-0128](../architektur/entscheidungen/ADR-0128-browserspeicher-ist-an-die-instanz-gebunden.md)):
+Die Sicherung enthält die Identität der Instanz (`instanz_identitaet`), und an ihr hängt die
+Speicherkennung, mit der Browser ihre Warteschlange, Entwürfe und das Lagebild binden. Nach dem
+Zurückspielen derselben Instanz bleibt die Kennung gleich: Tablets senden, was sie offline
+vorgemerkt haben, wie gewohnt nach. Eine **Kopie, die als zweite Instanz** neben dem Original
+läuft, trägt dagegen dieselbe Kennung (und dieselbe Kopplungsidentität) wie das Original;
+Geräte, die beide unter derselben Adresse öffnen, könnten Vorgemerktes an die falsche senden. Eine
+solche Kopie braucht eine neue Instanzidentität; einen Befehl dafür gibt es noch nicht, sie ist
+deshalb nicht vorgesehen.
+
 ### Gekoppelte Instanz zurückspielen (LLH-1708)
 
 Ist die Instanz mit einer anderen gekoppelt (ELW und Hub), gleichen beide die Führungsakten nach

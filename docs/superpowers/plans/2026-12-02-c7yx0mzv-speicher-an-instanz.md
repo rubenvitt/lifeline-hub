@@ -109,7 +109,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c7yx0mzvekxgo5hr211cb4uj
 - Create: `docs/architektur/entscheidungen/ADR-0128-browserspeicher-ist-an-die-instanz-gebunden.md` (Aufbau wie ADR-0127; Index in `09-architekturentscheidungen.md` nachziehen, falls dort gelistet)
 - Modify: `frontend/src/offline/AGENTS.md`, `frontend/src/etb/AGENTS.md`, `docs/betrieb/backup-restore.md`, `docs/betrieb-webauthn.md`, `docs/betrieb/packaging.md:~188`
 
-- [ ] ADR: Kennung, Ableitung, Wiederherstellung (Kennung bleibt → Nachsenden), Klon (Identität neu erzeugen), Altbestand-Übernahme, Restrisiko ID-Neuvergabe → Folgeaufgabe UUID je Konto; Verweis ADR-0018 (bleibt unverändert).
-- [ ] AGENTS-Regeln: neue Browserspeicher tragen die Kennung; keine IndexedDB-Versionssprünge dafür.
-- [ ] Betriebsdoku: Restore behält Kennung, Klon muss `instanz_identitaet` neu erzeugen (Befehl/Vorgehen aus dem Code ablesen); Passkey-Hinweis; mehrere ELW unter gleicher Origin abgesichert.
-- [ ] `./scripts/check-all.sh --nur schnell` (ADR-/Doku-Wächter) grün; Commit `docs(offline): ADR-0128 Browserspeicher an die Instanz gebunden (LLH-2205)`.
+- [x] ADR: Kennung, Ableitung, Wiederherstellung (Kennung bleibt → Nachsenden), Klon (Identität neu erzeugen), Altbestand-Übernahme, Restrisiko ID-Neuvergabe → Folgeaufgabe UUID je Konto; Verweis ADR-0018 (bleibt unverändert).
+- [x] AGENTS-Regeln: neue Browserspeicher tragen die Kennung; keine IndexedDB-Versionssprünge dafür.
+- [x] Betriebsdoku: Restore behält Kennung, Klon muss `instanz_identitaet` neu erzeugen (Befehl/Vorgehen aus dem Code ablesen); Passkey-Hinweis; mehrere ELW unter gleicher Origin abgesichert.
+- [x] `./scripts/check-all.sh --nur schnell` (ADR-/Doku-Wächter) grün; Commit `docs(offline): ADR-0128 Browserspeicher an die Instanz gebunden (LLH-2205)`.
