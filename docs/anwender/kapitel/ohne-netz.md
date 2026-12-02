@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx]
 ---
 
 ## Überblick
@@ -100,12 +100,14 @@ ist.
 
 ### Was sich ohne Netz erfassen lässt
 
-- Personen (Betroffene, Patienten), auch über die Aufnahme
-- an einer schon geöffneten Person Sichtung, Verbleib, Verlaufsnotiz, Transport, Maßnahme und
-  Verletzung, aus der Liste der Betroffenen Sichtung und Verbleib; am Ort steht dann „Offline
+- Personen (Betroffene, Patienten, Vermisste), auch über die Aufnahme und „Versorgt und
+  entlassen“
+- an einer schon geöffneten Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme
+  und Verletzung, aus der Liste der Betroffenen Sichtung und Verbleib; am Ort steht dann „Offline
   vorgemerkt“
 - Meldungen
-- Stand- und Belegungsmeldungen der Betreuung
+- Standmeldungen der Evakuierung
+- Belegungsmeldungen, Registrierungen und Abmeldungen der Betreuung
 - Ausgaben der Verpflegung
 - Eintreffen am Bereitstellungsraum, auf einer mit Netz geöffneten Seite des Raums; die Kraft
   steht dort bis zum Senden unter „Vorgemerkt“

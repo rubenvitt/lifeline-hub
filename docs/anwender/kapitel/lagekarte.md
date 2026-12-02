@@ -2,7 +2,7 @@
 titel: Lagekarte, Zeichnen und Messen
 gruppen: [alle, fuehrung]
 reihenfolge: 410
-quellen: [frontend/src/pages/LagekartePage.tsx, frontend/src/pages/lagekarte/Sidebar.tsx, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/objektsuche.ts, frontend/src/pages/lagekarte/Ebenenbaum.tsx, frontend/src/pages/lagekarte/ModusBand.tsx, frontend/src/pages/lagekarte/BildHintergruende.tsx, frontend/src/pages/lagekarte/leistenWahl.ts, frontend/src/pages/lagekarte/kamera.ts, frontend/src/pages/lagekarte/KartenUeberlagerung.tsx, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx, frontend/src/pages/lagekarte/zeichnenEsc.ts, frontend/src/pages/lagekarte/FreiesZeichenPicker.tsx, frontend/src/pages/lagekarte/Werkzeugmenue.tsx, frontend/src/pages/lagekarte/werkzeugZeilen.ts, frontend/src/pages/lagekarte/ZeichenWahlDialog.tsx, frontend/src/pages/lagekarte/PlatzierSteuerung.tsx, frontend/src/pages/lagekarte/useKartenInteraktion.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/pages/lagekarte/klickziel.ts, frontend/src/pages/lagekarte/kontextmenue.ts, frontend/src/pages/lagekarte/zeichenWahl.ts, frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx, frontend/src/zeichen/freiesZeichen.ts, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/pages/lagekarte/tierEbene.ts, frontend/src/pages/lagekarte/tierMarker.ts, frontend/src/pages/lagekarte/sammelstelleMarker.ts, frontend/src/pages/lagekarte/geplantRing.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/lagekarte/basemapStil.ts, frontend/src/pages/lagekarte/useLageplan.ts, frontend/src/pages/lagekarte/kartenGrafik.ts, frontend/src/pages/lagekarte/Kartenflaeche.tsx, frontend/src/pages/lagekarte/lageplan.ts, frontend/src/pages/lagekarte/lageplanBild.ts, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/pages/lagekarte/abschnittFokus.ts, frontend/src/pages/lagekarte/useAbschnittFokus.ts, frontend/src/pages/lagekarte/FokusBand.tsx, frontend/src/pages/lagekarte/EinsatzortBand.tsx, frontend/src/pages/lagekarte/clusterDonut.ts, frontend/src/pages/lagekarte/Inspector.tsx, frontend/src/pages/lagekarte/markerIcons.ts, frontend/src/zeichen/zeichenTheme.ts, frontend/src/routing/deeplinks.ts, src/routes/karte.rs, src/routes/lage_zone.rs, src/vorlagendokument/anlage.rs, frontend/src/pages/lagekarte/KreisSteuerung.tsx, frontend/src/pages/lagekarte/kreisVorschau.ts, frontend/src/pages/lagekarte/ZonenInspector.tsx, frontend/src/pages/lagekarte/messung.ts, frontend/src/pages/lagekarte/BearbeitenSteuerung.tsx, frontend/src/pages/lagekarte/zonenBearbeitung.ts, frontend/src/pages/lagekarte/zonenBearbeitungKarte.ts, frontend/src/pages/lagekarte/messZeichnung.ts, frontend/src/pages/lagekarte/lageStand.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/pages/lagekarte/CopernicusZusatz.tsx, src/karte/copernicus.rs, frontend/src/pages/lagekarte/CopernicusBilderZusatz.tsx, frontend/src/pages/lagekarte/copernicusBildLayer.ts, src/karte/copernicus_bilder.rs, frontend/src/pages/lagekarte/useGeoExport.ts, frontend/src/pages/lagekarte/geoExport.ts, frontend/src/pages/lagekarte/geojsonWriter.ts, frontend/src/pages/lagekarte/kmlWriter.ts, frontend/src/pages/lagekarte/gpxWriter.ts, frontend/src/pages/lagekarte/kmzPacker.ts, frontend/src/pages/lagekarte/zeichenPng.ts, frontend/src/pages/lagekarte/FremdebeneDialog.tsx, frontend/src/pages/lagekarte/FremdebenenZeilen.tsx, frontend/src/pages/lagekarte/FremdebeneDetail.tsx, frontend/src/pages/lagekarte/FremdebeneUebernehmenDialog.tsx, frontend/src/pages/lagekarte/useFremdebeneUebernahme.ts, frontend/src/pages/lagekarte/fremdebeneUebernahme.ts, src/routes/freies_zeichen.rs, frontend/src/pages/lagekarte/useFremdebenen.ts, frontend/src/pages/lagekarte/fremdebenenLayer.ts, frontend/src/api/fremdebenen.ts, src/routes/karte_fremdebene.rs, src/karte_fremdebene/mod.rs, src/karte_fremdebene/abruf.rs, src/karte_fremdebene/einlesen/, frontend/src/pages/lagekarte/geortet.ts, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, frontend/src/pages/lagekarte/DrohnenVideoFenster.tsx, frontend/src/pages/lagekarte/FachebenenInspector.tsx, frontend/src/pages/lagekarte/fachebenenLayer.ts, frontend/src/pages/lagekarte/fachebenen.ts, frontend/src/api/drohne.ts, src/routes/drohne.rs, src/drohne/]
+quellen: [frontend/src/pages/LagekartePage.tsx, frontend/src/pages/lagekarte/Sidebar.tsx, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/objektsuche.ts, frontend/src/pages/lagekarte/Ebenenbaum.tsx, frontend/src/pages/lagekarte/ModusBand.tsx, frontend/src/pages/lagekarte/BildHintergruende.tsx, frontend/src/pages/lagekarte/leistenWahl.ts, frontend/src/pages/lagekarte/kamera.ts, frontend/src/pages/lagekarte/KartenUeberlagerung.tsx, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx, frontend/src/pages/lagekarte/zeichnenEsc.ts, frontend/src/pages/lagekarte/FreiesZeichenPicker.tsx, frontend/src/pages/lagekarte/Werkzeugmenue.tsx, frontend/src/pages/lagekarte/werkzeugZeilen.ts, frontend/src/pages/lagekarte/ZeichenWahlDialog.tsx, frontend/src/pages/lagekarte/PlatzierSteuerung.tsx, frontend/src/pages/lagekarte/useKartenInteraktion.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/pages/lagekarte/klickziel.ts, frontend/src/pages/lagekarte/kontextmenue.ts, frontend/src/pages/lagekarte/zeichenWahl.ts, frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx, frontend/src/zeichen/freiesZeichen.ts, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/pages/lagekarte/tierEbene.ts, frontend/src/pages/lagekarte/tierMarker.ts, frontend/src/pages/lagekarte/sammelstelleMarker.ts, frontend/src/pages/lagekarte/geplantRing.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/lagekarte/basemapStil.ts, frontend/src/pages/lagekarte/useLageplan.ts, frontend/src/pages/lagekarte/kartenGrafik.ts, frontend/src/pages/lagekarte/Kartenflaeche.tsx, frontend/src/pages/lagekarte/lageplan.ts, frontend/src/pages/lagekarte/lageplanBild.ts, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/pages/lagekarte/abschnittFokus.ts, frontend/src/pages/lagekarte/useAbschnittFokus.ts, frontend/src/pages/lagekarte/FokusBand.tsx, frontend/src/pages/lagekarte/EinsatzortBand.tsx, frontend/src/pages/lagekarte/clusterDonut.ts, frontend/src/pages/lagekarte/Inspector.tsx, frontend/src/pages/lagekarte/markerIcons.ts, frontend/src/zeichen/zeichenTheme.ts, frontend/src/routing/deeplinks.ts, src/routes/karte.rs, src/routes/lage_zone.rs, src/vorlagendokument/anlage.rs, frontend/src/pages/lagekarte/KreisSteuerung.tsx, frontend/src/pages/lagekarte/kreisVorschau.ts, frontend/src/pages/lagekarte/ZonenInspector.tsx, frontend/src/pages/lagekarte/messung.ts, frontend/src/pages/lagekarte/BearbeitenSteuerung.tsx, frontend/src/pages/lagekarte/zonenBearbeitung.ts, frontend/src/pages/lagekarte/zonenBearbeitungKarte.ts, frontend/src/pages/lagekarte/messZeichnung.ts, frontend/src/pages/lagekarte/lageStand.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/pages/lagekarte/CopernicusZusatz.tsx, src/karte/copernicus.rs, frontend/src/pages/lagekarte/CopernicusBilderZusatz.tsx, frontend/src/pages/lagekarte/copernicusBildLayer.ts, src/karte/copernicus_bilder.rs, frontend/src/pages/lagekarte/useGeoExport.ts, frontend/src/pages/lagekarte/geoExport.ts, frontend/src/pages/lagekarte/geojsonWriter.ts, frontend/src/pages/lagekarte/kmlWriter.ts, frontend/src/pages/lagekarte/gpxWriter.ts, frontend/src/pages/lagekarte/kmzPacker.ts, frontend/src/pages/lagekarte/zeichenPng.ts, frontend/src/pages/lagekarte/FremdebeneDialog.tsx, frontend/src/pages/lagekarte/FremdebenenZeilen.tsx, frontend/src/pages/lagekarte/FremdebeneDetail.tsx, frontend/src/pages/lagekarte/FremdebeneUebernehmenDialog.tsx, frontend/src/pages/lagekarte/useFremdebeneUebernahme.ts, frontend/src/pages/lagekarte/fremdebeneUebernahme.ts, src/routes/freies_zeichen.rs, frontend/src/pages/lagekarte/useFremdebenen.ts, frontend/src/pages/lagekarte/fremdebenenLayer.ts, frontend/src/api/fremdebenen.ts, src/routes/karte_fremdebene.rs, src/karte_fremdebene/mod.rs, src/karte_fremdebene/abruf.rs, src/karte_fremdebene/einlesen/, frontend/src/pages/lagekarte/geortet.ts, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, frontend/src/pages/lagekarte/DrohnenVideoFenster.tsx, frontend/src/pages/lagekarte/FachebenenInspector.tsx, frontend/src/pages/lagekarte/fachebenenLayer.ts, frontend/src/pages/lagekarte/fachebenen.ts, frontend/src/api/drohne.ts, src/routes/drohne.rs, src/drohne/, frontend/src/pages/lagekarte/SnapshotLeiste.tsx, frontend/src/pages/lagekarte/HistorienBanner.tsx, frontend/src/pages/lagekarte/useLageSnapshots.ts, src/routes/lage_snapshot.rs, src/lage_snapshot/repo.rs, frontend/src/pages/lagekarte/AnsichtSwitcher.tsx, frontend/src/pages/lagekarte/useKartenAnsicht.ts, frontend/src/pages/lagekarte/AnsichtZuordnung.tsx, src/routes/karten_ansicht.rs, frontend/src/pages/lagekarte/personenEbene.ts]
 ---
 
 ## Überblick
@@ -13,7 +13,9 @@ Ansichten „Ebenen“ und „Objekte“: „Ebenen“ ordnet alles, was die Kar
 „Objekte“ führt alle Objekte des Einsatzes in einer durchsuchbaren Liste, verortet oder nicht.
 Gezeichnet wird über den Knopf „Zeichnen“ rechts an der Karte. Solange ein Objekt gewählt ist, kommt die Ansicht „Auswahl“ dazu. Auf der Karte wird
 gelesen, verortet, gezeichnet und gemessen. Lesen und Messen kann jede Person im Einsatz, Verorten und Zeichnen nur,
-wer im Einsatz schreiben darf.
+wer im Einsatz schreiben darf. Welche Ebenen an sind und wie die Karte aussieht, legt die
+Kartenansicht für alle fest; „Stand sichern“ hält den Stand der Lage fest, und die Zeitachse zeigt
+frühere Stände wieder.
 
 ## Abläufe
 
@@ -44,8 +46,8 @@ wer im Einsatz schreiben darf.
    die Adresse kennt, wählt „Adresse eintragen“: Die Einsatzdaten öffnen sich beim Paneel
    „Einsatzort“, dort die Adresse suchen und übernehmen.
 3. Sobald der Einsatzort einen Punkt hat, verschwindet der Hinweis. Solange gezeichnet, gemessen
-   oder platziert wird, tritt er zurück. Ohne Schreibrecht steht er ohne Knöpfe da, im gesicherten
-   Stand der Zeitachse gar nicht.
+   oder platziert wird, tritt er zurück. Ohne Schreibrecht steht er ohne Knöpfe da, in einem
+   gesicherten Lagestand gar nicht.
 
 ### Ein Objekt wählen
 
@@ -161,6 +163,72 @@ wer im Einsatz schreiben darf.
    wählen. Der Radius bleibt; Zahl, Schnellwahl und der Griff am Rand ändern ihn wie beim Zeichnen.
 3. „Übernehmen“ wählen. Die App meldet „Zone gespeichert“, und der Kreis steht wieder in der
    Auswahl.
+
+### Eine Kartenansicht wechseln
+
+1. In der Leiste die Ansicht „Ebenen“ öffnen. Ganz oben steht das Paneel „Kartenansicht“ mit der
+   Auswahl „Ansicht“; der Stern kennzeichnet die Standardansicht.
+2. Die Auswahl öffnen und eine Ansicht wählen. Die Karte übernimmt Kartengrundlage, Hell oder
+   Dunkel und die eingeschalteten Ebenen und Fachebenen der Ansicht und zeigt die Zeichen, Zonen
+   und Bild-Hintergründe, die zu ihr gehören.
+3. Die Adresse der Seite trägt die Ansicht; ein geteilter Link öffnet die Karte in derselben
+   Ansicht.
+
+### Ebenen für alle in der Kartenansicht speichern
+
+Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
+
+1. Ebenen, Fachebenen oder die Kartengrundlage so schalten, wie die Karte für alle aussehen soll.
+   Solange das nicht gespeichert ist, gilt es nur an diesem Gerät.
+2. Im Paneel „Kartenansicht“ steht dann „Ungespeicherte Änderungen“. „In dieser Ansicht speichern“
+   wählen.
+
+   ![Paneel „Kartenansicht“ mit der Ansicht „Verkehrslage“, darunter „Ungespeicherte Änderungen“ und „In dieser Ansicht speichern“](../bilder/lagekarte/kartenansicht.png)
+
+3. Die App meldet „In der Ansicht gespeichert“. Jeder Arbeitsplatz, der diese Ansicht öffnet, sieht
+   die Karte so.
+
+### Eine Kartenansicht anlegen, umbenennen oder löschen
+
+Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
+
+1. Im Paneel „Kartenansicht“ neben der Auswahl „Ansichts-Aktionen“ (⋮) wählen.
+2. Für eine neue Ansicht „Neue Ansicht …“ wählen, einen Namen eintragen, etwa „Verkehrslage“, und
+   „Speichern“ wählen. Die neue Ansicht übernimmt, wie die Karte gerade aussieht, und ist danach
+   gewählt; die App meldet „Ansicht „Verkehrslage“ angelegt“.
+3. Zum Umbenennen „Umbenennen …“ wählen, den Namen ändern und „Speichern“ wählen. „Als Standard“
+   macht die gewählte Ansicht zur Standardansicht.
+4. Zum Löschen „Löschen …“ wählen. Der Dialog fragt, was mit Zeichen, Zonen und Bildern dieser
+   Ansicht geschieht: „Auf allen Ansichten sichtbar machen (empfohlen)“ oder „Mitlöschen“.
+   „Löschen“ bestätigt; die App meldet „Ansicht gelöscht“ und wechselt zur Standardansicht. Die
+   Standardansicht und die letzte Ansicht lassen sich nicht löschen.
+
+### Den Stand der Lage sichern
+
+Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz, etwa vor einer
+Lagebesprechung.
+
+1. Unten links an der Karte „Stand sichern“ wählen. Gibt es schon gesicherte Stände, steht der
+   Knopf in der Zeitachse; ist sie eingeklappt, öffnet „Zeitachse einblenden“ sie.
+2. Bei Bedarf eine „Bezeichnung (optional)“ eintragen, etwa „Lage 08:00“.
+3. „Sichern“ wählen. Die App meldet „Stand gesichert“, und der Stand steht in der Auswahl „Stand“
+   der Zeitachse. Scheitert das Sichern, steht im Dialog „Stand nicht gesichert“ mit dem Grund.
+
+### Einen gesicherten Lagestand ansehen oder abspielen
+
+1. In der Zeitachse unten an der Karte die Auswahl „Stand“ öffnen. Oben steht „Live“, darunter die
+   gesicherten Stände, der jüngste zuerst, mit Bezeichnung und Zeit; ein Stand ohne Bezeichnung
+   heißt nach seiner Zeit.
+2. Einen Stand wählen oder ihn mit dem Schieber „Zeitleiste“ ansteuern. Über der Karte steht
+   „Historischer Stand — schreibgeschützt“ mit Bezeichnung und Zeit; die Karte zeigt die Lage so,
+   wie sie beim Sichern war.
+
+   ![Lagekarte in einem gesicherten Lagestand: oben „Historischer Stand — schreibgeschützt“ mit „Lagebesprechung 1“ und „Aktuell“, unten die Zeitachse mit Schieber, Auswahl „Stand“ und „Stand sichern“](../bilder/lagekarte/lagestand.png)
+
+3. Um die Stände nacheinander zu zeigen, „Abspielen“ (▶) wählen. Die Karte zeigt jeden Stand
+   zweieinhalb Sekunden lang, ab dem gewählten Stand, aus „Live“ und vom jüngsten aus ab dem
+   ältesten, und hält beim jüngsten an; „Pause“ hält früher an. Das geht ab zwei Ständen.
+4. „Aktuell“ im Band über der Karte oder „Live“ in der Auswahl führt zur laufenden Lage zurück.
 
 ### Den Lageplan drucken oder anhängen
 
@@ -296,51 +364,17 @@ Die Ansicht „Ebenen“ ordnet die Ebenen in feste Gruppen: „Kräfte“ (Einh
 Abschnitte, Bereitstellungsräume), „Lage“ (Einsatzort, Führungsstelle, Zonen, Schäden,
 Lagemeldungen, taktische Zeichen), „Betroffene & Versorgung“ (Betroffene, Unfallhilfsstellen,
 Betreuungsstellen, Sammelstellen, Tiere), „Fachebenen“ mit „Warnungen“, „Wasser“, „Umwelt“, „Verkehr &
-Infrastruktur“ und „Satellitenauswertung“ sowie „Hintergrund“ mit den Bild-Hintergründen und, am Handy, der Kartengrundlage. Der Kopf einer
+Infrastruktur“, „Satellitenauswertung“ und „Drohne“ sowie „Hintergrund“ mit den Bild-Hintergründen und, am Handy, der Kartengrundlage. Der Kopf einer
 Gruppe nennt, wie viele ihrer Ebenen an sind. Eine Ebene, die eine Rolle nicht sehen darf, steht
 gesperrt mit ihrem Grund da und bleibt auch beim Kästchen der Gruppe aus. Konnte die App eine
 Quelle nicht laden, steht „—“ statt einer Zahl.
 
-Eine Fachebene nennt unter ihrem Namen, was sie zeigt, und eingeschaltet, von wann ihr Stand ist;
-„offline“, „keine Daten“ oder „näher heranzoomen“ sagen, warum sie gerade nichts zeigt.
+Die Fachebenen legen Lagedaten von außen über die Karte, etwa amtliche Warnungen, Pegel oder die
+Lage an den Autobahnen. Was jede zeigt und wie aktuell sie ist, beschreibt das Kapitel
+[Fachebenen der Lagekarte](fachebenen.md); die Drohnenlage steht hier unter „Drohnenbild aus
+Suchlage“.
 
-„Autobahn-Lage (BAB)“ zeigt Baustellen, Sperrungen und Verkehrsmeldungen an Bundesautobahnen. Eine
-Verkehrsmeldung nennt oben, was los ist, etwa „Stau · +17 min Reisezeitverlust“. „Lkw-Parkplätze
-(BAB)“ zeigt die Rastanlagen mit ihren Pkw- und Lkw-Stellplätzen und der Ausstattung, nützlich bei
-der Suche nach einem Bereitstellungsraum an der Autobahn. Wie voll eine Anlage gerade ist, weiß die
-Quelle nicht. Beide Ebenen holen ihre Daten nach dem Einschalten erst im Hintergrund und zeigen bis
-dahin „offline“, meist eine halbe Minute, sind beide zugleich an, bis zu einer Minute. Eine
-Webcam zeigt ihr Standbild direkt vom Betreiber; bietet er es nur über `http://` an, steht statt
-des Bildes „Standbild nur über http verfügbar“ und der Knopf „Bild öffnen“, der es in einem eigenen
-Fenster zeigt.
-
-Eine Warnung der Ebene „Amtliche Warnungen (NINA)“ zeigt in ihren Details nur einen Auszug. Die vollständige
-Meldung mit Beschreibung und Handlungsanweisung öffnet „Vollmeldung bei warnung.bund.de“ in einem
-neuen Tab. Dort lässt sich auch die Echtheit der Warnung prüfen. Ohne Netz ist der Knopf gesperrt
-und nennt den Grund.
-
-„Satellitenauswertung (Copernicus EMS)“ zeigt die Karten des europäischen Notfalldienstes, wo er
-für eine Großschadenslage aktiviert wurde: betroffene Flächen, Wassertiefe und Schäden an Gebäuden
-und Straßen, gestrichelt umrandet das ausgewertete Gebiet. Außerhalb dieses Umrisses hat niemand
-ausgewertet; eine leere Fläche dort heißt nicht „trocken“. Unter der Zeile stehen die Aktivierungen
-im Ausschnitt mit ihrer Aufnahmezeit, denn ein Satellitenbild ist Stunden bis Tage alt. Gezeigt
-werden laufende und in den letzten 30 Tagen geänderte Aktivierungen; „Ältere Aktivierungen“
-blendet frühere ein, bis die Seite neu lädt. Von den Aktivierungen vor 2023 zeigt sie
-ausgewählte, etwa das Hochwasser im Ahrtal 2021; für sie steht statt der Aufnahmezeit die
-Lieferzeit da, denn diese Daten nennen keine Aufnahme.
-
-„Copernicus-Satellitenbilder“ legt das Satellitenbild unter diese Flächen, aus dem der Dienst sie
-ausgewertet hat, und unter alle anderen Fachebenen. So lässt sich prüfen, ob eine Fläche wirklich
-Wasser ist und wie eine Straße aussieht. Gezeigt wird nur das Bild zu den Flächen, die gerade zu
-sehen sind; Radaraufnahmen haben keins. Unter der Zeile stehen je Bild Aktivierung, Gebiet, Sensor
-und Aufnahmezeit, bei einer Aufnahme älter als 24 Stunden mit „Satellitenaufnahme vom …“ in
-Warnfarbe. Der Regler „Deckkraft“ blendet das Bild ab, damit Karte und Flächen durchscheinen; er
-steht nach dem Neuladen wieder auf 80 %. „Nicht darstellbar“ heißt: Das Bild liegt in einer
-Projektion vor, die die Karte nicht lagerichtig zeigen kann. „Ältere Aktivierungen“ gilt für beide
-Copernicus-Ebenen und steht an der Zeile der Auswertung; ist sie aus, an der Zeile der Bilder. Die
-Bilder lädt der Server; einmal angesehene Kacheln zeigt er weiter, wenn die Quelle ausfällt.
-
-Ganz oben in „Ebenen“ steht die Kartenansicht mit „In dieser Ansicht speichern“. Welche Ansicht
+Ganz oben in „Ebenen“ steht das Paneel „Kartenansicht“ (siehe „Kartenansichten“). Welche Ansicht
 der Leiste vorn steht und welche Gruppen offen sind, merkt sich das Gerät. Zu Beginn sind
 „Kräfte“ und „Lage“ offen.
 
@@ -359,6 +393,56 @@ Die Ansicht „Auswahl“ gibt es nur, solange ein Objekt gewählt ist; eine neu
 vorn. Esc schließt zuerst ein aufgefächertes Bündel von Markern, dann die Auswahl, dann den Fokus
 auf einen Abschnitt. Während gezeichnet oder gemessen wird, gilt Esc dem Werkzeug.
 
+### Kartenansichten
+
+Eine Kartenansicht gehört zum Einsatz und gilt für alle, die ihn sehen. Sie hält fest, welche
+Kartengrundlage und welcher Kartenstil gelten, ob die Karte hell, dunkel oder nach dem Gerät
+erscheint und welche Ebenen und Fachebenen an sind. Ausschnitt und Zoom gehören nicht dazu. Jeder
+Einsatz hat mindestens eine Ansicht, die Standardansicht; sie entsteht beim ersten Öffnen der
+Karte aus den Einstellungen des Einsatzes. Eine Karte ohne gewählte Ansicht öffnet die
+Standardansicht. Mehrere Ansichten helfen, wenn verschiedene Stellen verschiedene Ebenen
+brauchen, etwa eine „Verkehrslage“ mit der Autobahn-Lage neben der Standardansicht.
+
+Wer Ebenen schaltet, ändert die Karte zunächst nur am eigenen Gerät; nach dem Neuladen oder einem
+Wechsel der Ansicht gilt wieder, was in der Ansicht gespeichert ist. Erst „In dieser Ansicht
+speichern“ schreibt den Zustand für alle in die Ansicht. Ohne Schreibrecht fehlen dieser Knopf und
+„Ansichts-Aktionen“; wechseln kann jede Person.
+
+Was in einer Ansicht gezeichnet oder platziert wird, gehört zu ihr: Zonen, taktische Zeichen und
+Bild-Hintergründe erscheinen nur dort. Gibt es mehr als eine Ansicht, steht bei einem solchen
+Objekt unter „Auswahl“ das Feld „Sichtbar auf“: „Allen Ansichten“ zeigt es überall, eine Ansicht
+nur dort. Einheiten, Fahrzeuge, Stellen und die übrigen Objekte der Module stehen in jeder Ansicht.
+Der [Lagemonitor](lagemonitor.md) und [externe Lagemonitore](externe-lagemonitore.md) zeigen nur
+Zeichen, die auf allen Ansichten stehen.
+
+Ansichten anlegen, umbenennen, speichern und löschen braucht eine Verbindung. Die Liste der
+Ansichten hält die App für die Arbeit ohne Netz vor; Wechseln geht also auch ohne Netz.
+
+### Gesicherte Lagestände
+
+„Stand sichern“ hält das ganze Lagebild der Karte zu diesem Zeitpunkt fest: Einsatzort, Kräfte,
+Abschnitte, Zonen, Gefahrengebiete, Schäden, Stellen, Bereitstellungsräume, Tiere, Lagemeldungen,
+taktische Zeichen, Bild-Hintergründe, Kartenansichten und Fremdebenen. Ein gesicherter Lagestand
+ändert sich danach nicht mehr, auch wenn sich die Objekte selbst ändern oder gelöscht werden. Er
+gehört zum Einsatz; alle, die die Lagekarte des Einsatzes lesen dürfen, sehen ihn in der
+Zeitachse. Die Zeitachse ist ein Werkzeug je Gerät: ob sie ein- oder ausgeklappt ist, merkt sich
+das Gerät. Ist der Bildschirm schmaler als ein Tablet quer, steht sie zu Beginn eingeklappt.
+
+In einem gesicherten Lagestand ist die Karte schreibgeschützt: Zeichnen, Verorten, Bearbeiten,
+„Stand sichern“ und das Anhängen des Lageplans gehen nicht. Lesen, Messen, Drucken und Exportieren
+gehen; Blatt und Datei tragen dann den Stand des Lagestands. Die Adresse der Seite nennt den Stand, ein geteilter Link
+öffnet ihn also direkt.
+
+Nicht im Lagestand stehen die Betroffenen (ihre Ebene nennt „Nicht in gesicherten
+Lageständen“), der Name der Einsatzleitung, Leitung und Kontaktweg der Betreuungsstellen und das
+Drohnenbild aus Suchlage. Module, die eine Person nicht sehen darf,
+bleiben auch im Lagestand leer. Werden die Anhänge eines abgeschlossenen Einsatzes geschwärzt,
+fallen die Bild-Hintergründe und die Inhalte der Fremdebenen aus den Lageständen.
+
+Sichern braucht das Schreibrecht im Einsatz und eine Verbindung. Die gesicherten Lagestände selbst
+hält die App nicht für die Arbeit ohne Netz vor. Löschen oder umbenennen lässt sich ein
+gesicherter Lagestand in der App nicht.
+
 ### Der Lageplan
 
 Gedruckt und angehängt wird der Ausschnitt, der gerade zu sehen ist, als Bild: auf einem Blatt A4
@@ -369,7 +453,7 @@ das gedruckte Bild. Die Legende nennt nur, was auf dem Bild steht: Ebenen mit An
 jede Zone mit ihrer Beschriftung samt Warnstufe, Fachebenen mit Stand und sichtbare
 Bild-Hintergründe. Eine Ebene, die die eigene Rolle nicht sehen darf, steht weder auf dem Bild
 noch in der Legende. Ist eine Fachebene veraltet, steht das über der Legende. Kacheln, die noch
-nicht geladen sind, bleiben leere Fläche. In einem früheren Lagestand trägt das Blatt dessen
+nicht geladen sind, bleiben leere Fläche. In einem gesicherten Lagestand trägt das Blatt dessen
 Stand.
 
 Die Anlage ist ein PNG mit Kopf, Karte, Maßstab, Nordpfeil und Legende und steht im Lagebericht
@@ -465,7 +549,7 @@ entfallen, das Band sagt das vorher mit „Danach kein Kreis mehr“. Das Einsat
 
 ### Bearbeiten an der Karte
 
-Bearbeiten braucht das Schreibrecht im Einsatz; in einem früheren Lagestand fehlen die Knöpfe.
+Bearbeiten braucht das Schreibrecht im Einsatz; in einem gesicherten Lagestand fehlen die Knöpfe.
 Solange eine Zone bearbeitet wird, steht sie gestrichelt als Vorschau auf der Karte, die
 gespeicherte Form ist ausgeblendet. Liegen Griffe auf dem Bildschirm zu dicht, etwa an den 64
 Ecken eines kleinen Kreises, fehlen einige, bis näher herangezoomt wird; der gewählte Punkt
@@ -518,7 +602,7 @@ Ist eine Zone eines Gefahrengebiets gewählt, nennt der Inspector unter „Gefah
 Gefahren des Gebiets: jede Zelle der Matrix über „keine“ und jede mit Erläuterung, mit Stufe,
 Gefahr × Schutzobjekt und dem Anfang der Erläuterung, in der Folge der Matrix. Er zeigt höchstens
 fünf; bei mehr führt „alle in Gefahren ↗“ zur Matrix des Gebiets. Ohne gesetzte Gefahr steht dort
-„keine Gefahr über „keine““. Ohne Freigabe für das Modul Gefahren und in einem früheren Lagestand
+„keine Gefahr über „keine““. Ohne Freigabe für das Modul Gefahren und in einem gesicherten Lagestand
 fehlt der Abschnitt.
 
 Ein neu gezeichnetes Gefahrengebiet meldet die App allen im Einsatz, die die Lagekarte lesen,
@@ -535,7 +619,7 @@ der Helfer-App („Helfer-App · vor 6 min“), und das Fahrzeug erscheint in de
 fünf Minuten wird der Marker blass, und die Liste „Geortet“ nennt „veraltet“. In der Ansicht
 „Auswahl“ nennt die Zeile „Position“ dasselbe, etwa „Ortung · vor 7 min · veraltet“; eine von
 Hand gesetzte Position zeigt „manuell“ und altert nie. Das Alter rechnet die App mit der Uhrzeit
-der Messung am Gerät und aktualisiert es jede Minute, auch ohne neue Position. Ein eingefrorener
+der Messung am Gerät und aktualisiert es jede Minute, auch ohne neue Position. Ein gesicherter
 Lagestand misst das Alter gegen seinen Stand, nicht gegen die Uhr.
 
 Ein gekoppeltes Fahrzeug lässt sich weiter von Hand platzieren. Eine später gemessene Position des
@@ -571,7 +655,7 @@ GeoJSON-Datei trägt Art und Zeichen als Eigenschaften. Die GPX-Datei für Fireb
 GPS-Geräte kennt weder Farben noch Zeichen: Punkte stehen als Wegpunkte mit der Beschriftung der
 Karte und ihrer Art darin, Linien als Spur, Flächen und Kreise als geschlossene Spur entlang ihres
 Umrisses. Gefahrengebiete tragen ihre Warnstufe deshalb auch dort im Namen. Als Stand trägt die Datei den Moment des
-Exports, in der Historienansicht den gezeigten gesicherten Stand. Mit der Datei verlassen Geodaten das System; wer sie weitergibt,
+Exports, in einem gesicherten Lagestand dessen Stand. Mit der Datei verlassen Geodaten das System; wer sie weitergibt,
 verantwortet den Empfängerkreis.
 
 ### Fremdebenen
@@ -604,8 +688,8 @@ GeoJSON, GPX), im Lagemonitor und im Lagebild extern erscheinen sie nicht.
   führt; eine Spiegel-Instanz zeigt den letzten gespeicherten Stand.
 - **Die Adresse sehen nur Schreibende:** Wer nur lesen darf, sieht den Namen des Servers, nicht
   die vollständige Adresse.
-- **Gesicherte Stände:** „Stand sichern“ hält jede Fremdebene mit ihrem damaligen Inhalt fest.
-  Die Historienansicht zeigt genau diesen Inhalt, auch wenn die Ebene inzwischen neu abgerufen,
+- **Gesicherte Lagestände:** „Stand sichern“ hält jede Fremdebene mit ihrem damaligen Inhalt fest.
+  Der gesicherte Lagestand zeigt genau diesen Inhalt, auch wenn die Ebene inzwischen neu abgerufen,
   geändert oder entfernt wurde. Werden die Anhänge eines abgeschlossenen Einsatzes geschwärzt,
   fällt der festgehaltene Inhalt mit; die Zeile sagt dann „nicht geladen“.
 - **Ohne Netz:** Die App hält die Ebenen für die Arbeit ohne Netz vor, zusammen höchstens 16 MB je
@@ -632,7 +716,7 @@ dem die Quelle zugeschaltet ist.
   aufgenommen hat, gehört nicht zu diesem Einsatz. Die Lage erneuert sich etwa alle 5 Sekunden.
 - **Nichts wird gespeichert:** Lage, Livebild und Fotos holt der Server von Suchlage und gibt sie
   nur weiter. In der Datenbank steht nur, dass und seit wann die Quelle zugeschaltet ist. In einem
-  gesicherten Stand der Lage gibt es weder die Quellenzeile noch das Livebild.
+  gesicherten Lagestand gibt es weder die Quellenzeile noch das Livebild.
 - **Seriennummern bleiben beim Server:** Fluggeräte, Videos und Fotos tragen im Browser eigene
   Kennungen, nicht die Seriennummern von Fluggerät oder Fernsteuerung.
 - **Fotos:** Die Vorschau entfernt Metadaten wie Ort und Kamera, bevor sie den Browser erreicht.
@@ -694,7 +778,7 @@ Trägt die eigene Führungsstelle in den Einsatzdaten eine Koordinate, steht sie
 dem Zeichen „Befehlsstelle“ und ihrer Bezeichnung, in der Ebene „Führungsstelle“. Auf der Karte
 lässt sie sich weder verschieben noch verorten; ihr Standort wird in den Einsatzdaten gepflegt
 (Kapitel [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Nach einem Neuladen ohne Netz und
-in einem früheren Lagestand fehlt sie.
+in einem gesicherten Lagestand fehlt sie.
 
 ### Ohne Netz
 

@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -13,8 +13,13 @@ dafür je Empfänger einen **Link** aus. Der Link öffnet eine Seite nur zum Les
 30 Sekunden selbst aktualisiert.
 
 Jeder Link hat eine **Stufe**: „Lagebild“ zeigt Zahlen, Unfallhilfsstellen, Karte und
-Lagemeldung, „Öffentlich“ nur die Gesamtzahlen, den Einsatzort und die Absperrungen. Für einen
+Lagemeldung, „Öffentlich“ nur die Gesamtzahlen, den Einsatzort und die Absperrungen. „Lagemeldung“
+heißt hier die Zusammenfassung des jüngsten freigegebenen Lagevortrags, nicht das Modul
+[Lagemeldungen](lagemeldungen.md). Für einen
 eigenen Monitor, der als Anbindung liest, siehe [Externe Lagemonitore](externe-lagemonitore.md).
+
+Der Link führt auf die Instanz, an der er ausgegeben ist. Für Stellen außerhalb des ELW gibt die
+Einsatzleitung ihn deshalb am Hub aus (siehe „ELW und Hub“ unten).
 
 ## Abläufe
 
@@ -67,24 +72,33 @@ Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfs
 taktischen Zeichen. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
 Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,
 steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagemeldung“ steht die
-„Zusammenfassung“ des zuletzt freigegebenen Lageberichts (siehe [Lageberichte](lageberichte.md));
-ein Entwurf geht nicht hinaus. Die Zusammenfassung geht so hinaus, wie sie freigegeben ist: Namen
+„Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
+[Lageberichte](lageberichte.md)); ein Entwurf, ein Lagevortrag zur Entscheidung und ein freier
+Bericht gehen nicht hinaus, ebenso keine Lagemeldung aus dem Modul Lagemeldungen. Die Zusammenfassung geht so hinaus, wie sie freigegeben ist: Namen
 gehören vor der Freigabe nicht hinein. Die Stufe „Öffentlich“ zeigt nur Bezeichnung, Stichwort,
 Einsatzart und Beginn des Einsatzes, die Zahl der Betroffenen und der Einsatzkräfte und auf der
 Karte den Einsatzort, die Absperrungen und die Sperrgebiete.
 Namen der Betroffenen und Kräfte, Meldungstexte und das Einsatztagebuch zeigt keine Stufe.
-
-Ist der Einsatz ein Spiegel, zeigt die Seite den Stand des letzten Abgleichs. Was die führende
-Stelle nicht überträgt, steht dort als „nicht übertragen“, etwa „Karte: nicht übertragen“.
 
 ### Gültigkeit
 
 Ein Link gilt 2, 12 oder 24 Stunden oder bis zum Einsatzende. Mit dem Abschluss des Einsatzes
 endet jeder Link, auch einer mit längerer Dauer. Wird der Einsatz wieder geöffnet, bleiben die
 Links beendet: das Wiederöffnen widerruft sie, und das Einsatztagebuch nennt jeden Widerruf. Wer
-das Lagebild weiter braucht, bekommt einen neuen Link. Ein Link gilt nur an der Instanz, die ihn
-ausgegeben hat; er wird nicht gespiegelt. An einem Spiegel widerruft schon der Abschluss den Link,
-ohne Eintrag und ohne Namen: die Zeile zeigt dann „widerrufen von —“.
+das Lagebild weiter braucht, bekommt einen neuen Link. An einem Spiegel widerruft schon der
+Abschluss den Link, ohne Eintrag und ohne Namen: die Zeile zeigt dann „widerrufen von —“.
+
+### ELW und Hub
+
+Ein Link gilt nur an der Instanz, die ihn ausgegeben hat; er wird nicht gespiegelt. Er trägt die
+Adresse, unter der die Einsatzleitung diese Instanz beim Ausgeben erreicht. Einen am ELW
+ausgegebenen Link öffnet deshalb nur, wer das ELW erreicht, etwa im Netz vor Ort. Für Stellen von
+außen, etwa den Krisenstab des Kreises, gibt die Einsatzleitung den Link am Hub aus. Führt das ELW
+den Einsatz, liegt er am Hub als Spiegel (siehe [Instanzkopplung](instanzkopplung.md)); die
+Einsatzleitung gibt den Link dort genauso aus.
+
+Ist der Einsatz ein Spiegel, zeigt die Seite den Stand des letzten Abgleichs. Was die führende
+Stelle nicht überträgt, steht dort als „nicht übertragen“, etwa „Karte: nicht übertragen“.
 
 ### Schlüssel und Protokoll
 

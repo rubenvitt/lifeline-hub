@@ -29,18 +29,24 @@
 //! **Zulassung:** beide Ströme stehen außerhalb der routerweiten Zulassung
 //! ([`crate::zulassung::OHNE_ZULASSUNGSGRENZE`]) und belegen stattdessen vor jeder weiteren
 //! Datenbankabfrage einen Platz in [`crate::live::strom::StromZulassung`] (je Benutzer 429,
-//! insgesamt 503). Der Platz lebt im Strom.
+//! insgesamt 503). Der Platz lebt im Strom. Einzige Abfrage davor: ob eine Helfer-Kopplung
+//! bestätigt ist (LLH-2193); eine unbestätigte bekommt 403 und keinen Platz, eine bestätigte
+//! höchstens [`strom::STROEME_JE_HELFER`].
 
 use crate::app::AppState;
 use crate::auth::session::{AktuelleSitzung, CurrentUser, SitzungKennung};
 use crate::einsatz::berechtigung::erlaubte_module;
 use crate::einsatz::kontext::EinsatzLesezugriff;
 use crate::error::AppError;
+use crate::geraet::Funktionsansicht;
 use crate::live::org::OrgAbonnent;
 use crate::live::strom;
+use crate::live::ConnectionKind;
 use axum::extract::State;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
 use std::convert::Infallible;
 use tokio_stream::{Stream, StreamExt};
 
@@ -54,9 +60,28 @@ pub async fn stream(
     ctx: EinsatzLesezugriff,
     AktuelleSitzung(sitzung): AktuelleSitzung,
     headers: HeaderMap,
-) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
-    // Erst der Platz, dann die Aufbauphase: ein abgewiesener Strom kostet keine Modulabfrage.
-    let platz = state.live.stroeme.belegen(ctx.benutzer.id)?;
+) -> Result<Response, AppError> {
+    // Eine Helfer-Kopplung (LLH-2193, GER-01) erst nach der Bestätigung, und dann mit eigener
+    // Grenze: ein ausgehängter QR legt sonst ohne Zutun eines Menschen Konten an, die die
+    // Plätze aller Einsätze belegen. Die Prüfung liest vor dem Platz, damit ein abgewiesener
+    // Helfer keinen belegt; die App öffnet den Strom ohnehin erst ab `aktiv`.
+    let helfer = ctx
+        .geraet
+        .as_ref()
+        .filter(|g| g.ansicht == Funktionsansicht::Helfer);
+    let platz = match helfer {
+        Some(g) => {
+            if !crate::helfer::auftraege::is_confirmed(&state.pool, g.kopplung_id).await? {
+                return Ok(nicht_bestaetigt());
+            }
+            state
+                .live
+                .stroeme
+                .belegen_bis(ctx.benutzer.id, strom::STROEME_JE_HELFER)?
+        }
+        // Erst der Platz, dann die Aufbauphase: ein abgewiesener Strom kostet keine Modulabfrage.
+        None => state.live.stroeme.belegen(ctx.benutzer.id)?,
+    };
     let einsatz_id = ctx.einsatz.id;
     let mut erlaubt = erlaubte_module(
         &state.pool,
@@ -80,12 +105,17 @@ pub async fn stream(
     let seit = crate::routes::support::last_event_id(&headers);
     let (replay, rx, position) = state.live.abonniere_mit_position(einsatz_id, seit);
     let benutzer_id = ctx.benutzer.id;
-    // Der Lagemonitor bekommt Sofortmeldungen als Signal ohne Inhalt (LLH-1743, D7).
-    let lagemonitor = ctx.geraet.as_ref().map(|g| g.ansicht)
-        == Some(crate::geraet::Funktionsansicht::Lagemonitor);
-    // Ereignisse nur für die Einsatzleitung (Helfer-App, `LiveEvent::nur_leitung`): nie an ein
-    // Gerät, dessen Rolle keine Person in Führung ist.
-    let leitung = ctx.geraet.is_none() && ctx.fordere_einsatzleitung().is_ok();
+    // Wer die Verbindung hält, entscheidet über den Filter (`LiveNachricht::fuer_verbindung`):
+    // der Lagemonitor bekommt Sofortmeldungen als Signal ohne Inhalt (LLH-1743, D7), die Helfer-App
+    // aus dem Ring nur `lagged` (LLH-2193, GER-05), die Ereignisse nur für die Einsatzleitung
+    // (`LiveEvent::nur_leitung`) gehen nie an ein Gerät, dessen Rolle keine Person in Führung ist.
+    let art = match ctx.geraet.as_ref().map(|g| g.ansicht) {
+        Some(Funktionsansicht::Lagemonitor) => ConnectionKind::Lagemonitor,
+        Some(Funktionsansicht::Helfer) => ConnectionKind::Helfer,
+        Some(_) => ConnectionKind::Geraet,
+        None if ctx.fordere_einsatzleitung().is_ok() => ConnectionKind::Leitung,
+        None => ConnectionKind::Person,
+    };
     // Präsenz an Einzelangaben (LLH-1946, Entwurf D2): eigener Teilstrom am Ring vorbei, nie an
     // ein Gerät. Abonniert vor dem Lesen des Stands, damit keine Änderung dazwischen verloren geht.
     let praesenz_strom = match &ctx.geraet {
@@ -103,7 +133,7 @@ pub async fn stream(
     };
     let einsatz_strom =
         crate::routes::support::sse_stream_mit_replay(replay, rx, position, move |n| {
-            n.fuer_verbindung(benutzer_id, &erlaubt, lagemonitor, leitung)
+            n.fuer_verbindung(benutzer_id, &erlaubt, art)
         });
     // Org-Ereignisse ohne `id:` und ohne Replay (LFH-734, design.md D4); gefiltert gegen den Benutzer,
     // nicht gegen die Modulrechte des Einsatzes. Ein Gerät kennt weder Einsatzliste noch
@@ -118,7 +148,7 @@ pub async fn stream(
     // Aufträge an die eigene Helfer-Kopplung (ADR-0111), am Ring vorbei und ohne `id:`; die App
     // lädt danach `GET /api/devices/me/tasks`.
     let helfer_strom = match &ctx.geraet {
-        Some(g) if g.ansicht == crate::geraet::Funktionsansicht::Helfer => {
+        Some(g) if g.ansicht == Funktionsansicht::Helfer => {
             futures::StreamExt::boxed(helfer_auftraege(&state, g.kopplung_id))
         }
         _ => futures::StreamExt::boxed(futures::stream::empty()),
@@ -155,7 +185,21 @@ pub async fn stream(
         platz,
         state.live.stroeme.lebensdauer(),
     ))
-    .keep_alive(KeepAlive::default()))
+    .keep_alive(KeepAlive::default())
+    .into_response())
+}
+
+/// 403 `{reason: "not_confirmed"}` für den Strom einer unbestätigten Helfer-Kopplung, derselbe
+/// Grund wie bei ihren Aufträgen (`routes::helfer::GRUND_NICHT_BESTAETIGT`).
+fn nicht_bestaetigt() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "Die Einsatzleitung hat dich noch nicht bestätigt",
+            "reason": crate::routes::helfer::GRUND_NICHT_BESTAETIGT,
+        })),
+    )
+        .into_response()
 }
 
 /// SSE `helfer_auftrag` mit `{"task_id": n}` für jeden Auftrag an `kopplung_id`. Verpasste Meldungen
