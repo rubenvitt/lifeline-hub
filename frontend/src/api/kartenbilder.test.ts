@@ -96,7 +96,7 @@ describe('kartenbilder API', () => {
     const laden = ladeBildBlobUrl(7, 3, zweiter.signal);
     zweiter.abort();
     await expect(laden).rejects.toMatchObject({ name: 'AbortError' });
-    expect((fetchMock.mock.calls[1][1]?.signal as AbortSignal).aborted).toBe(true);
+    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
   });
 
   it('ohne AbortSignal.any: Abbruch wirkt, und nach dem Download hängt kein Hörer mehr am Signal', async () => {

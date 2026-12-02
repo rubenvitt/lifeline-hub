@@ -974,7 +974,7 @@ describe('ladeBlob: Frist nach Fortschritt (LLH-2342)', () => {
     expect(res.status).toBe(200);
     // Die Frist wirkt nach dem Ende nicht nach.
     await vi.advanceTimersByTimeAsync(2 * DOWNLOAD_STALL_TIMEOUT_MS);
-    expect((fetchSpy.mock.calls[0][1]?.signal as AbortSignal).aborted).toBe(false);
+    expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(false);
   });
 
   it('bricht nach einer Minute ohne neue Portion mit TimeoutError ab', async () => {
@@ -989,7 +989,7 @@ describe('ladeBlob: Frist nach Fortschritt (LLH-2342)', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     await expect(laden).rejects.toMatchObject({ name: 'TimeoutError' });
-    expect((fetchSpy.mock.calls[0][1]?.signal as AbortSignal).aborted).toBe(true);
+    expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
   it('zählt eine leere Portion nicht als Fortschritt', async () => {

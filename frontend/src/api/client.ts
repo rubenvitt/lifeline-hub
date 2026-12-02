@@ -437,7 +437,7 @@ export async function apiDateiMitName(
  */
 export const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
 
-export interface BlobAbrufOptionen {
+interface BlobAbrufOptionen {
   /** Frist bis zur Antwort (Status und Köpfe). Default 15 s wie ein Abruf. */
   kopfFristMs?: number;
   /** Bricht zusätzlich jederzeit ab (Query verlassen, Einsatzwechsel). */
