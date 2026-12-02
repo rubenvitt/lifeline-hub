@@ -1319,6 +1319,25 @@ mod tests {
             .is_some());
     }
 
+    /// LLH-2193 (GER-05): der Filter der Helfer-Verbindung ist eine Erlaubnisliste. Auch mit
+    /// allen Modulen und jedem Ereignis, das später dazukommt (etwa `meldung_vorschlag`,
+    /// LLH-2180), erreicht sie aus dem Ring nichts außer `lagged`.
+    #[test]
+    fn helfer_verbindung_bekommt_kein_anderes_ereignis_auch_mit_allen_modulen() {
+        let alle: HashSet<&'static str> =
+            crate::einsatz::modul::MODUL_KEYS.iter().copied().collect();
+        for event in LiveEvent::ALLE {
+            let n = LiveNachricht {
+                id: "1".into(),
+                event,
+                data: r#"{"einsatz_id":1}"#.into(),
+                empfaenger: None,
+            };
+            let an_helfer = n.fuer_verbindung(7, &alle, ConnectionKind::Helfer);
+            assert_eq!(an_helfer.is_some(), event == LiveEvent::Lagged, "{event:?}");
+        }
+    }
+
     #[test]
     fn erster_vorschlag_sendet_sofort_weitere_planen_genau_einen_nachlauf() {
         let hub = LiveHub::new();
