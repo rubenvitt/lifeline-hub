@@ -685,6 +685,11 @@ letzter_schritt() { # <datei> <job>
 }
 # Der Inhalt aller `run:`-Blöcke einer Datei, Zeile für Zeile. Kommentare im Skript bleiben drin:
 # GitHub ersetzt `${{ … }}` auch dort, bevor die Shell sie sieht.
+# grep -q, das erst die ganze Eingabe liest: Ein grep -q am Ende einer Kette beendet sich beim
+# ersten Treffer, der Erzeuger davor schreibt dann in eine geschlossene Pipe und endet unter
+# `pipefail` mit SIGPIPE (in CI beobachtet: Gegenprobe kippte zufällig).
+gq() { local eingabe; eingabe="$(cat)"; grep -q "$@" <<< "$eingabe"; }
+
 run_bloecke() { # <datei>
   awk '
     function einzug(z) { match(z, /^ */); return RLENGTH }
@@ -701,7 +706,7 @@ run_bloecke() { # <datei>
 mit_pr_target() { # <ordner>
   local f
   for f in "$1"/*.yml; do
-    if ausloeser "$f" | grep -qx pull_request_target || grep -qE '^on:.*pull_request_target' "$f"; then
+    if ausloeser "$f" | gq -x pull_request_target || grep -qE '^on:.*pull_request_target' "$f"; then
       basename "$f"
     fi
   done
@@ -713,10 +718,10 @@ PRUEF_APP_ZUGANG='secrets\.PRUEF_APP_|client-id:[^#]*PRUEF_APP_CLIENT_ID'
 pruef_app_ohne_umgebung() { # <ordner>
   local f id
   for f in "$1"/*.yml; do
-    if kopf_code "$f" | grep -qE "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
+    if kopf_code "$f" | gq -E "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
     for id in $(job_ids "$f"); do
-      if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | grep -qE "$PRUEF_APP_ZUGANG" \
-        && ! job "$f" "$id" | grep -qxE '    environment: pruefung[[:space:]]*'; then
+      if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | gq -E "$PRUEF_APP_ZUGANG" \
+        && ! job "$f" "$id" | gq -xE '    environment: pruefung[[:space:]]*'; then
         echo "$(basename "$f"):$id"
       fi
     done
@@ -785,7 +790,7 @@ pflicht_befunde() { # <datei>
   enthaelt "$(kopf_code "$f")" "cancel-in-progress: true" || echo abbruch
   # Jeder Checkout holt den Ziel-Branch; nie den Kopf oder den Merge-Ref des PRs.
   if grep -E '^[[:space:]]*ref:' <<< "$code" \
-    | grep -vqxE '[[:space:]]*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}[[:space:]]*'; then
+    | gq -vxE '[[:space:]]*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}[[:space:]]*'; then
     echo checkout-ref
   fi
   enthaelt "$code" 'ref: ${{ github.event.pull_request.base.ref }}' || echo checkout-ref
@@ -793,9 +798,9 @@ pflicht_befunde() { # <datei>
   grep -qE "$AUSFUEHRUNG" <<< "$code" && echo ausfuehrung
   [ -z "$(shell_aufrufe "$code")" ] || echo shell-aufruf
   # Ausdrücke nur über `env:`; in einem `run:` würde ein Titel oder Branch-Name zu Shell-Code.
-  run_bloecke "$f" | grep -qF '${{' && echo ausdruck-in-run
+  run_bloecke "$f" | gq -F '${{' && echo ausdruck-in-run
   # Schreibrechte nur über das App-Token (`permission-…`), nie für das GITHUB_TOKEN.
-  if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | grep -vqE '^[[:space:]]+permission-'; then
+  if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | gq -vE '^[[:space:]]+permission-'; then
     echo schreibrecht
   fi
   [ -z "$(ohne_sperre "$f")" ] || echo sperre
@@ -892,7 +897,7 @@ kanal_fork_befund() { # <datei>
   n_fork="$(grep -nF 'if [ "$repo" != "$GITHUB_REPOSITORY" ]; then' <<< "$r" | head -1 | cut -d: -f1)"
   n_holen="$(grep -nF '"+refs/pull/$nr/head:' <<< "$r" | head -1 | cut -d: -f1)"
   if [ -z "$n_fork" ] || [ -z "$n_holen" ] || [ "$n_fork" -gt "$n_holen" ]; then echo fork; return 0; fi
-  sed -n "$((n_fork + 1)),$((n_fork + 2))p" <<< "$r" | grep -q 'continue' || echo fork-weiter
+  sed -n "$((n_fork + 1)),$((n_fork + 2))p" <<< "$r" | gq 'continue' || echo fork-weiter
 }
 pruefe "migrationen-kanal.yml: Fork-PRs übersprungen (B5)" test -z "$(kanal_fork_befund "$MIGK")"
 es="$(schritt "$MIGK" offene-prs "Ergebnisse setzen")"
@@ -1026,7 +1031,7 @@ echo "==> ci-stufen: Herkunftsnachweis (LLH-2214, ADR-0133)"
 # (`docs/betrieb/packaging.md`, „Herkunft prüfen“). Das OIDC-Token, mit dem sie signiert wird,
 # bekommt nur ein Job, der attestiert.
 ATTEST_RE='uses: actions/attest-build-provenance@[0-9a-f]{40} # v[0-9]'
-attestiert() { grep -Ev '^[[:space:]]*#' <<< "$1" | grep -qE -- "$ATTEST_RE"; }
+attestiert() { grep -Ev '^[[:space:]]*#' <<< "$1" | gq -E -- "$ATTEST_RE"; }
 # Steht <erstes> im Text vor <zweites> (beide vorhanden)?
 vor() { # <text> <erstes> <zweites>
   local a b
