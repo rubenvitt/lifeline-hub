@@ -1081,6 +1081,100 @@ async fn deaktivieren_mit_bestaetigung_geht_durch() {
     assert!(!ist_aktiv(&app, &admin, erika).await);
 }
 
+/// LLH-2247: Die Admin-Spur des bestätigten Deaktivierens nennt die Einsätze, die dabei ihre
+/// letzte aktive Einsatzleitung verloren haben, im Stand dieses Moments.
+#[tokio::test]
+async fn deaktivieren_mit_bestaetigung_nennt_die_einsaetze_in_der_admin_spur() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika, e, _) = erika_leitet(&app, &admin, "Hochwasser").await;
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika}/deactivate"),
+        &admin,
+        Some(r#"{"confirmed":true}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let detail: Option<String> = sqlx::query_scalar(
+        "SELECT detail FROM admin_audit WHERE aktion = 'benutzer_deaktiviert' AND ziel_benutzer_id = ?",
+    )
+    .bind(erika)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let angaben: serde_json::Value = serde_json::from_str(&detail.expect("Angaben")).unwrap();
+    assert_eq!(
+        angaben["einsaetze"],
+        serde_json::json!([{ "id": e, "name": "Hochwasser" }])
+    );
+}
+
+/// Ohne betroffenen Einsatz bleibt die Spur ohne Angaben wie bisher.
+#[tokio::test]
+async fn deaktivieren_ohne_einsatz_laesst_die_admin_spur_ohne_angaben() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let erika = benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let detail: Option<String> = sqlx::query_scalar(
+        "SELECT detail FROM admin_audit WHERE aktion = 'benutzer_deaktiviert' AND ziel_benutzer_id = ?",
+    )
+    .bind(erika)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(detail, None);
+}
+
+/// LLH-2198/LLH-2247 (M5): Die Leitung eines Spiegels führt die andere Instanz; ihr Fehlen hier
+/// sperrt das Deaktivieren nicht.
+#[tokio::test]
+async fn deaktivieren_der_leitung_eines_spiegels_braucht_keine_bestaetigung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (erika, e, _) = erika_leitet(&app, &admin, "Hochwasser").await;
+    als_spiegel(&pool, e).await;
+    let (s, j) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/users/{erika}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert!(!ist_aktiv(&app, &admin, erika).await);
+}
+
+/// Markiert einen Einsatz von Hand als Spiegel, ohne zweite Instanz: unter dem Merker der
+/// Übernahme, wie jede Übergabe (Muster `tests/instanz_spiegel.rs`).
+async fn als_spiegel(pool: &sqlx::SqlitePool, einsatz: i64) {
+    let mut tx = pool.begin().await.unwrap();
+    for sql in [
+        "INSERT INTO spiegel_uebernahme (id) VALUES (1)".to_string(),
+        format!(
+            "INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES ({einsatz}, 'x/{einsatz}')"
+        ),
+        "DELETE FROM spiegel_uebernahme".to_string(),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+}
+
 #[tokio::test]
 async fn deaktivieren_ohne_laufenden_einsatz_braucht_keine_bestaetigung() {
     let app = setup().await;

@@ -20,11 +20,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::Json;
 
-/// Modul-Key dieses Route-Moduls (LFH-132); auch der Sachbezug des Chats prüft ihn (LLH-2195).
-pub const MODUL_KEY: &str = "lageberichte";
-
 impl DokumentRoute for Lagebericht {
-    const MODUL_KEY: &'static str = MODUL_KEY;
     /// Event-Tag `lagebericht`.
     const LIVE: LiveEvent = LiveEvent::Lagebericht;
     const LIVE_ID: &'static str = "lagebericht_id";

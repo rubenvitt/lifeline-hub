@@ -1934,6 +1934,15 @@ export interface components {
          */
         Betriebsart: "TMO" | "DMO";
         /**
+         * @description Ein Einsatz im Umschlag von `AppError::LetzteEinsatzleitung` und in der Admin-Spur des
+         *     bestätigten Deaktivierens (LLH-2247, `ZugangsAngaben::einsaetze`).
+         */
+        BetroffenerEinsatz: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        /**
          * @description Antwort auf „Stand melden“ und „Standmeldung zurücknehmen“: die ID der gemeldeten bzw.
          *     zurückgenommenen Meldung und der Bezirk danach. Die ID steht eigens da, weil `bezirk.stand`
          *     die AKTUELLE Meldung ist — bei einer nachgetragenen älteren Meldung eine andere, und ein
@@ -11041,6 +11050,8 @@ export interface components {
          *     - `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.
          *     - `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt
          *       „keine Frist“ (vorher keine gesetzt bzw. geleert).
+         *     - `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive
+         *       Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
          */
         ZugangsAngaben: {
             /** @description Adapter: Code seiner Art. */
@@ -11061,6 +11072,11 @@ export interface components {
              * @description Archiv (LLH-1494): Nummer des heruntergeladenen Blocks.
              */
             block?: number | null;
+            /**
+             * @description Deaktivieren (LLH-2247): Einsätze, die dabei ihre letzte aktive Einsatzleitung verloren,
+             *     mit Bezeichnung im Stand dieses Moments.
+             */
+            einsaetze?: components["schemas"]["BetroffenerEinsatz"][] | null;
             /** @description Fingerabdruck der Gegenstelle oder des Unterschriftsschlüssels. */
             fingerabdruck?: string | null;
             /** @description Maschinenzugang: Fingerabdruck des abgelösten Schlüssels beim Wechsel. */

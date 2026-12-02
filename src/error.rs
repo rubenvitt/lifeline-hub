@@ -110,8 +110,18 @@ pub enum AppError {
 /// (`frontend/src/api/client.ts`, `GRUND_NICHT_IN_LISTE`).
 pub const GRUND_NICHT_IN_LISTE: &str = "nicht_in_liste";
 
-/// Ein Einsatz im Umschlag von [`AppError::LetzteEinsatzleitung`].
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, sqlx::FromRow)]
+/// Ein Einsatz im Umschlag von `AppError::LetzteEinsatzleitung` und in der Admin-Spur des
+/// bestätigten Deaktivierens (LLH-2247, `ZugangsAngaben::einsaetze`).
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    sqlx::FromRow,
+    utoipa::ToSchema,
+)]
 pub struct BetroffenerEinsatz {
     pub id: i64,
     pub name: String,

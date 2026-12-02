@@ -2430,6 +2430,78 @@ async fn entferne_loescht_mitgliedschaft() {
     assert_eq!(rolle_von(&pool, einsatz.id, erika).await.unwrap(), None);
 }
 
+/// LLH-2247 (M3): Mitgliedschaften ändern sich nur am aktiven Einsatz, geprüft IN der
+/// Schreibtransaktion (`fordere_aktiv_in_tx`), nicht nur am Route-Gate davor.
+#[tokio::test]
+async fn mitgliedschaft_aendern_am_abgeschlossenen_einsatz_ist_409() {
+    let pool = crate::db::test_pool().await;
+    let leit = benutzer_anlegen(&pool, "leit").await;
+    let erika = benutzer_anlegen(&pool, "erika").await;
+    let einsatz = test_anlegen(&pool, "Lage", None, leit).await.unwrap();
+    setze_rolle(&pool, einsatz.id, erika, EinsatzRolle::Beobachter)
+        .await
+        .unwrap();
+    abschliessen(&pool, einsatz.id, leit).await.unwrap();
+
+    let gesperrt =
+        |e: AppError| matches!(e, AppError::Conflict(ref m) if m.contains("abgeschlossen"));
+    let e = setze_rolle(&pool, einsatz.id, erika, EinsatzRolle::Fuehrungspersonal)
+        .await
+        .unwrap_err();
+    assert!(gesperrt(e), "Rollenwechsel am abgeschlossenen Einsatz");
+    let e = entferne(&pool, einsatz.id, erika).await.unwrap_err();
+    assert!(gesperrt(e), "Entfernen am abgeschlossenen Einsatz");
+    assert_eq!(
+        rolle_von(&pool, einsatz.id, erika).await.unwrap(),
+        Some(EinsatzRolle::Beobachter)
+    );
+
+    // Ohne aktive Leitung (Konto deaktiviert) hielte sonst nichts das Bestimmen auf.
+    sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
+        .bind(leit)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let e = bestimme_einsatzleitung(&pool, einsatz.id, erika, leit, "x")
+        .await
+        .unwrap_err();
+    assert!(gesperrt(e), "Bestimmen am abgeschlossenen Einsatz");
+    assert_eq!(
+        rolle_von(&pool, einsatz.id, erika).await.unwrap(),
+        Some(EinsatzRolle::Beobachter)
+    );
+}
+
+/// LLH-2247 (M2): Das Bestimmen nimmt nie ein Konto einer fremden Organisation auf.
+#[tokio::test]
+async fn bestimmen_nimmt_kein_konto_einer_fremden_org_auf() {
+    let pool = crate::db::test_pool().await;
+    let leit = benutzer_anlegen(&pool, "leit").await;
+    let einsatz = test_anlegen(&pool, "Lage", None, leit).await.unwrap();
+    sqlx::query("INSERT INTO organisation (id, name) VALUES (2, 'Fremd')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let fremd: i64 = sqlx::query_scalar(
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+         VALUES (2, 'fremd', 'fremd', 'h') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
+        .bind(leit)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let e = bestimme_einsatzleitung(&pool, einsatz.id, fremd, leit, "x")
+        .await
+        .unwrap_err();
+    assert!(matches!(e, AppError::NotFound), "{e:?}");
+    assert_eq!(rolle_von(&pool, einsatz.id, fremd).await.unwrap(), None);
+}
+
 #[tokio::test]
 async fn zaehle_aktive_einsatzleitung_zaehlt_nur_aktive_leitungen() {
     let pool = crate::db::test_pool().await;

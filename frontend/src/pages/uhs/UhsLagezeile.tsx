@@ -1,8 +1,6 @@
 import { dauer } from '../../anzeige/dauer';
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { listePersonen } from '../../api/einsatzPerson';
-import { einsatzKeys } from '../../api/queryKeys';
+import { ZUSTAND_GRUND } from '../../api/abrufZustand';
 import type { Sichtungskategorie, UhsDetail } from '../../api/types';
 import SichtungsTag from '../../components/SichtungsTag';
 import { Kennzahl, Kennzahlenband, type Segment } from '../../components/instrument';
@@ -12,6 +10,7 @@ import { SICHTUNGSBILD_REIHE, type SichtungsbildSchluessel } from '../../persone
 import { sichtung } from '../../theme/statusFarben';
 import { sichtungsfarben } from '../../theme/tokens';
 import { uhsLage } from './uhsLage';
+import { useUhsPersonen } from './useUhsPersonen';
 
 interface UhsLagezeileProps {
   einsatzId: number;
@@ -47,12 +46,11 @@ function kuerzel(k: SichtungsbildSchluessel): string {
 export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: UhsLagezeileProps) {
   const { token, rollen } = useRollen();
   const jetzt = useMinutenTakt();
-  const personenQuery = useQuery({
-    queryKey: einsatzKeys.personen(einsatzId),
-    queryFn: () => listePersonen(einsatzId),
-  });
-  const zustand = personenQuery.isError ? 'fehler' : personenQuery.isLoading ? 'laden' : 'daten';
-  const lage = uhsLage(uhs, personenQuery.data ?? [], jetzt);
+  // Nur mit Freigabe Personen (LLH-2247); ohne sie nennt die Zeile den Grund statt Zahlen.
+  const { personen, zustand } = useUhsPersonen(einsatzId);
+  const lage = uhsLage(uhs, personen, jetzt);
+  // Das Band kennt keinen eigenen Sperrzustand; dort steht das Modul ohnehin frei (UHS-Laptop).
+  const kennzahlZustand = zustand === 'gesperrt' ? 'fehler' : zustand;
 
   // Alle Kategorien, auch die leeren: der zugängliche Name zählt vollständig auf (wie die
   // Seitenleiste der Betroffenen); die Notiz nennt nur die besetzten.
@@ -180,6 +178,9 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
           </span>
         ))}
         {zustand === 'fehler' && <span style={{ color: rollen.gedaempft }}>Stand unbekannt</span>}
+        {zustand === 'gesperrt' && (
+          <span style={{ color: rollen.gedaempft }}>{ZUSTAND_GRUND.gesperrt}</span>
+        )}
       </div>
     );
   }
@@ -190,7 +191,7 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         titel="In der Stelle"
         groesse="klein"
         wert={lage.inDerStelle}
-        zustand={zustand}
+        zustand={kennzahlZustand}
         aufgliederung={{ segmente, titel: 'In der Stelle nach Sichtung', legende: false }}
         notiz={besetzt.length > 0 ? besetzt.join(' · ') : 'ohne Patienten'}
         ziel={ziele?.patienten}
@@ -200,7 +201,7 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         groesse="klein"
         wert={lage.plaetze.frei}
         einheit={plaetzeVon}
-        zustand={zustand}
+        zustand={kennzahlZustand}
         ton="normal"
         notiz={platzZusatz}
         ziel={ziele?.grundriss}
@@ -209,7 +210,7 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         titel="Wartend"
         groesse="klein"
         wert={lage.wartend}
-        zustand={zustand}
+        zustand={kennzahlZustand}
         ton={lage.wartend > 0 ? 'bedien' : 'neutral'}
         notiz={warteZusatz}
         ziel={ziele?.grundriss}
@@ -218,7 +219,7 @@ export default function UhsLagezeile({ einsatzId, uhs, ziele, form = 'zeile' }: 
         titel="Unterwegs"
         groesse="klein"
         wert={lage.unterwegs}
-        zustand={zustand}
+        zustand={kennzahlZustand}
         notiz="aus dieser Stelle"
         ziel={ziele?.grundriss}
       />

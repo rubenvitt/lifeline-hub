@@ -111,8 +111,8 @@ mod tests {
         );
     }
 
-    /// Befehle gehören zum Modul Aufträge, Lageberichte zu Lageberichte (die `MODUL_KEY` ihrer
-    /// Routen).
+    /// Befehle gehören zum Modul Aufträge, Lageberichte zu Lageberichte (die Modul-Marker der
+    /// Gates ihrer Routen).
     #[test]
     fn bezug_jeder_art_zeigt_auf_ihr_modul() {
         let befehl = Befehl::BENACHRICHTIGUNG.expect("Befehl meldet");

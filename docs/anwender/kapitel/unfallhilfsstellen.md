@@ -273,7 +273,9 @@ Bedienung an gekoppelten Tablets und Laptops einer Unfallhilfsstelle beschreibt
 
 Wer das Modul Personen nicht öffnen darf, sieht an der Unfallhilfsstelle keine Personen: in
 „Bewegungen“ steht in der Spalte „Person“ „—“, Notizen zu Bewegungen und die Person einer
-Reservierung fehlen. Patienten zuweisen, verlegen oder entlassen und einen Platz für eine Person
+Reservierung fehlen. Die Zahlen über dem Grundriss und die Listen „Wartebereich“, „Noch nicht
+aufgenommen“ und „Unterwegs“ zeigen „nicht freigegeben“, und „Auflösen“ ist nicht vorab
+gesperrt: ob noch jemand in der Stelle ist, prüft erst das Auflösen selbst. Patienten zuweisen, verlegen oder entlassen und einen Platz für eine Person
 reservieren gehen nur mit der Freigabe des Moduls Personen. Plätze, Status und Material bleiben
 sichtbar.
 

@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { http, HttpResponse } from 'msw';
-import { screen } from '@testing-library/react';
+import { delay, http, HttpResponse } from 'msw';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '../../test/server';
+import { freigabenFixture } from '../../test/fixtures';
+import { einsatzKeys } from '../../api/queryKeys';
 import { renderMitProviders, sortTarget } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import type { UhsDetail } from '../../api/types';
@@ -65,6 +67,47 @@ describe('BewegungenTab (LFH-25)', () => {
     await screen.findByText(/jun26$/);
     expect(screen.queryByText(/#undefined/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /#/ })).not.toBeInTheDocument();
+  });
+
+  // LLH-2247: Ohne Freigabe Personen fragt der Verlauf `/persons` gar nicht erst ab (kein 403).
+  it('fragt ohne Freigabe Personen keine Personen ab', async () => {
+    const abrufe: string[] = [];
+    server.use(
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ personen: { zugriff: false } })),
+      ),
+      http.get('/api/incidents/1/persons', () => {
+        abrufe.push('persons');
+        return HttpResponse.json([]);
+      }),
+    );
+    const { client } = renderMitProviders(<BewegungenTab uhs={uhs} />, {
+      route: '/einsaetze/1/unfallhilfsstellen/3',
+    });
+    await waitFor(() =>
+      expect(client.getQueryState(einsatzKeys.modulFreigaben(1))?.status).toBe('success'),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(abrufe).toEqual([]);
+    // Ohne Personen bleibt die Kennung der bewusste Rückfall `#id`, ohne Link.
+    expect((await screen.findByText('#10')).closest('a')).toBeNull();
+  });
+
+  // LLH-2247 (Review): Solange die Freigaben laden, wartet auch die Personenliste; die Sicht lädt,
+  // statt Kennungen `#id` ohne Personen zu zeigen.
+  it('zeigt den Ladezustand, solange die Freigaben noch laden', async () => {
+    server.use(
+      http.get('/api/incidents/1/module-access', async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    const { container } = renderMitProviders(<BewegungenTab uhs={uhs} />, {
+      route: '/einsaetze/1/unfallhilfsstellen/3',
+    });
+    await waitFor(() => expect(container.querySelector('.ant-spin-spinning')).not.toBeNull());
   });
 
   // Zeiten laufen Mono mit `tabular-nums`; umhüllt wird an der Aufrufstelle, weil `ZeitAnzeige` ein

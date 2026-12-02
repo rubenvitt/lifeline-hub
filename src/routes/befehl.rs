@@ -29,11 +29,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::Json;
 
-/// Modul-Key dieses Route-Moduls (LFH-132).
-const MODUL_KEY: &str = "auftraege";
-
 impl DokumentRoute for Befehl {
-    const MODUL_KEY: &'static str = MODUL_KEY;
     /// Event-Tag `befehl`.
     const LIVE: LiveEvent = LiveEvent::Befehl;
     const LIVE_ID: &'static str = "befehl_id";

@@ -25,9 +25,10 @@ use axum::Json;
 use serde::Deserialize;
 
 /// Was die Routen einer Dokumentart über [`Dokumentart`] hinaus brauchen.
+///
+/// Das Modul trägt das Gate der Handler (`EinsatzLesezugriff<Lageberichte>` usw.); einen eigenen
+/// Modul-Key führt die Dokumentart nicht mehr (LLH-2247).
 pub trait DokumentRoute: Dokumentart {
-    /// Modul-Key für die Modul-Freigabe (LFH-132).
-    const MODUL_KEY: &'static str;
     /// Live-Ereignis und Schlüssel der Objekt-id in seiner Payload.
     const LIVE: LiveEvent;
     const LIVE_ID: &'static str;

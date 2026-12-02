@@ -264,6 +264,8 @@ pub enum Ziel<'a> {
 /// - `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.
 /// - `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt
 ///   „keine Frist“ (vorher keine gesetzt bzw. geleert).
+/// - `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive
+///   Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -338,6 +340,10 @@ pub struct ZugangsAngaben {
     /// Frist der Org: Tage nach der Änderung; fehlt, wenn die Frist geleert wurde.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tage: Option<i64>,
+    /// Deaktivieren (LLH-2247): Einsätze, die dabei ihre letzte aktive Einsatzleitung verloren,
+    /// mit Bezeichnung im Stand dieses Moments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub einsaetze: Option<Vec<crate::error::BetroffenerEinsatz>>,
 }
 
 impl ZugangsAngaben {

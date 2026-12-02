@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, onTestFinished, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -243,11 +243,17 @@ describe('UhsDetailPage — Bereiche über dem Grundriss (LLH-1133)', () => {
 
   it('die Lage der Stelle steht in Zahlen in der Belegung über dem Grundriss (LLH-1136)', async () => {
     geladen();
+    // Zahlen nur mit Freigabe Personen (LLH-2247).
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
+    onTestFinished(() => {
+      vi.mocked(ladeModulFreigaben).mockReset();
+    });
     renderBei('/einsaetze/1/unfallhilfsstellen/9');
 
     await leiste();
     const feld = screen.getByRole('tabpanel', { name: 'Belegung' });
     const zahlen = within(feld).getByRole('group', { name: 'Lage der Stelle' });
+    await within(zahlen).findByText('Wartend');
     expect(
       zahlen.compareDocumentPosition(within(feld).getByText('GRUNDRISS')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -615,9 +621,15 @@ describe('UhsDetailPage — „Auflösen“ gesperrt, solange belegt (LFH-1078)'
     plaetze: [],
     belegungen: [],
   };
-  afterEach(() => vi.mocked(listePersonen).mockResolvedValue([]));
+  afterEach(() => {
+    vi.mocked(listePersonen).mockResolvedValue([]);
+    vi.mocked(listePersonen).mockClear();
+    vi.mocked(ladeModulFreigaben).mockReset();
+  });
 
   it('nennt die Zahl der Belegten sichtbar im gesperrten Knopf', async () => {
+    // Die Belegten zählt die Seite nur mit Freigabe Personen (LLH-2247).
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
     vi.mocked(ladeEinsatz).mockResolvedValue(einsatz as Awaited<ReturnType<typeof ladeEinsatz>>);
     vi.mocked(ladeUhs).mockResolvedValue(uhs as unknown as Awaited<ReturnType<typeof ladeUhs>>);
     // Dauerhaft, nicht einmal: die Zahlzeile im Kopf (LLH-1136) liest denselben Cache und fragt
@@ -640,6 +652,28 @@ describe('UhsDetailPage — „Auflösen“ gesperrt, solange belegt (LFH-1078)'
       ).toHaveAttribute('aria-disabled', 'true');
     });
     expect(screen.queryByText(/Nur möglich, wenn/)).not.toBeInTheDocument();
+  });
+
+  // LLH-2247: ohne Freigabe Personen fragt die Seite `/persons` nicht ab (kein 403); „Auflösen“
+  // bleibt bedienbar, der Server prüft die Belegung selbst (409).
+  it('ohne Freigabe Personen: kein Abruf der Personen, „Auflösen“ bedienbar', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ personen: { zugriff: false } }),
+    );
+    vi.mocked(ladeEinsatz).mockResolvedValue(einsatz as Awaited<ReturnType<typeof ladeEinsatz>>);
+    vi.mocked(ladeUhs).mockResolvedValue(uhs as unknown as Awaited<ReturnType<typeof ladeUhs>>);
+    renderBei('/einsaetze/1/unfallhilfsstellen/9');
+
+    const menu = await kopfMenue();
+    expect(within(menu).getByRole('menuitem', { name: 'Auflösen' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await waitFor(() => expect(vi.mocked(ladeModulFreigaben)).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(vi.mocked(listePersonen)).not.toHaveBeenCalled();
   });
 
   it('ohne Belegte ist „Auflösen“ bedienbar', async () => {

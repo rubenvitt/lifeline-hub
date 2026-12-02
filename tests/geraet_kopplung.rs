@@ -2294,6 +2294,32 @@ async fn tablet_bekommt_rettungsmittel_nur_aus_verbleiben_der_eigenen_uhs() {
     );
 }
 
+/// LLH-2198/LLH-2247 (M5): Die UHS-Ansicht des Tablets trägt das Modul Personen, also nennt
+/// das UHS-Detail die Person der Belegung (`person_id`); ohne dieses Recht fiele sie weg.
+#[tokio::test]
+async fn tablet_sieht_die_person_der_belegung_im_uhs_detail() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, nord, _sued, geraet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let person = person_in(&app, &admin, einsatz, Some(nord)).await;
+
+    let (s, v) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/uhs/{nord}"),
+        &geraet,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let belegungen = v["belegungen"].as_array().expect("Belegungen");
+    assert!(!belegungen.is_empty(), "{v}");
+    assert!(
+        belegungen.iter().all(|b| b["person_id"] == person["id"]),
+        "Person der Belegung fehlt: {v}"
+    );
+}
+
 #[tokio::test]
 async fn tablet_kennt_nur_die_eigene_uhs() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;

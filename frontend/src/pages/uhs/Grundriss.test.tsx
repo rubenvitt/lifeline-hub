@@ -6,7 +6,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { meHandler, server } from '../../test/server';
 import { AuthProvider, useAuthOptional } from '../../auth/AuthContext';
-import { benutzerFixture } from '../../test/fixtures';
+import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { setzeOnline } from '../../test/utils';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../../offline/queue';
 import { App as AntApp, ConfigProvider } from 'antd';
@@ -23,7 +23,14 @@ import {
   farbenDunkel,
   type Dichte,
 } from '../../theme/tokens';
-import type { Person, PersonDetail, UhsBelegung, UhsDetail, UhsPlatz } from '../../api/types';
+import type {
+  ModulFreigaben,
+  Person,
+  PersonDetail,
+  UhsBelegung,
+  UhsDetail,
+  UhsPlatz,
+} from '../../api/types';
 import { einsatzKeys } from '../../api/queryKeys';
 import { setzeMasse } from '../../test/elementMasse';
 import { DEFAULT_KONVENTIONEN } from '../../anzeige/format';
@@ -161,6 +168,11 @@ function renderGrundriss(
   platzBearbeitbar = true,
   /** Mit angemeldetem Benutzer: Besitzer der Offline-Warteschlange (LLH-1138). */
   angemeldet = false,
+  /**
+   * Modulfreigaben im Cache, wie sie der Einsatzrahmen vorab lädt: die Personen fragt der
+   * Grundriss erst mit bekannter Freigabe ab (LLH-2247), und ein Klick vor ihnen träfe leere Listen.
+   */
+  freigaben: ModulFreigaben | null = freigabenFixture(),
 ) {
   server.use(
     http.get('/api/incidents/1/persons', () => HttpResponse.json(personen)),
@@ -172,6 +184,15 @@ function renderGrundriss(
   );
   if (angemeldet) server.use(meHandler(benutzerFixture()));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // `null`: die Freigaben scheitern (500), nichts liegt vorab im Cache.
+  if (freigaben) qc.setQueryData(einsatzKeys.modulFreigaben(1), freigaben);
+  server.use(
+    http.get('/api/incidents/1/module-access', () =>
+      freigaben
+        ? HttpResponse.json(freigaben)
+        : HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+    ),
+  );
   const baum = (u: UhsDetail) => (
     // MemoryRouter: der Detail-Drawer nutzt useNavigate.
     <MemoryRouter>
@@ -211,6 +232,33 @@ function renderGrundriss(
   const neu = (u: UhsDetail) => ergebnis.rerender(baum(u));
   return { ...ergebnis, client: qc, neu };
 }
+
+describe('Grundriss – ohne Freigabe Personen (LLH-2247)', () => {
+  it('fragt keine Personen ab und nennt in den Listen den Grund statt „leer“', async () => {
+    const uhs = uhsDetail({ plaetze: [platz({ id: 10, bezeichnung: 'Bett 1' })] });
+    const ohnePersonen = freigabenFixture({ personen: { zugriff: false } });
+    const { client } = renderGrundriss(uhs, [], false, 'kompakt', false, true, false, ohnePersonen);
+    // Wartebereich, „Noch nicht aufgenommen“ und „Unterwegs“: der Grund, keine leere Liste.
+    expect(await screen.findAllByText('nicht freigegeben')).toHaveLength(3);
+    expect(screen.queryByText('leer')).not.toBeInTheDocument();
+    expect(screen.getByText('Bett 1')).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const stand = client.getQueryState(einsatzKeys.personen(1));
+    expect(stand?.fetchStatus ?? 'idle').toBe('idle');
+    expect(stand?.dataUpdateCount ?? 0).toBe(0);
+  });
+});
+
+describe('Grundriss – gescheiterte Freigaben (LLH-2247, Review)', () => {
+  it('nennt in den Listen „nicht geladen“ statt „leer“', async () => {
+    const uhs = uhsDetail({ plaetze: [platz({ id: 10, bezeichnung: 'Bett 1' })] });
+    renderGrundriss(uhs, [], false, 'kompakt', false, true, false, null);
+    expect(await screen.findAllByText('nicht geladen')).toHaveLength(3);
+    expect(screen.queryByText('leer')).not.toBeInTheDocument();
+  });
+});
 
 describe('Grundriss – Belegt-Anzeige (LFH-18)', () => {
   it('zeigt einen Platz als belegt, sobald eine Person darauf zugewiesen ist', async () => {

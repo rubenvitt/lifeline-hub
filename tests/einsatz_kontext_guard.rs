@@ -155,6 +155,126 @@ fn ident_bei(s: &str, i: usize) -> (String, usize) {
     (s[start..j].to_string(), j)
 }
 
+/// Erste Stelle, an der `name` als ganzer Bezeichner in `s` steht (LLH-2247): nicht als Teil eines
+/// längeren wie `EinsatzLesezugriffX` oder `MeinEinsatzLesezugriff`.
+fn bezeichner_pos(s: &str, name: &str) -> Option<usize> {
+    let ist_teil = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    s.match_indices(name).map(|(i, _)| i).find(|&i| {
+        let davor = s[..i].chars().next_back();
+        let danach = s[i + name.len()..].chars().next();
+        !davor.is_some_and(ist_teil) && !danach.is_some_and(ist_teil)
+    })
+}
+
+fn enthaelt_bezeichner(s: &str, name: &str) -> bool {
+    bezeichner_pos(s, name).is_some()
+}
+
+/// Alle `.rs`-Dateien unter `dir`, rekursiv.
+fn rs_dateien(dir: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) {
+    for e in fs::read_dir(dir).expect("Verzeichnis lesbar") {
+        let p = e.expect("Eintrag").path();
+        if p.is_dir() {
+            rs_dateien(&p, aus);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            aus.push(p);
+        }
+    }
+}
+
+/// Namen der `type`-Aliase, Strukturen und Enums in `quelle`, deren Definition einen
+/// sanktionierten Gate-Typ nennt (LLH-2247): `type X<M> = EinsatzLesezugriff<M>;`,
+/// `struct X(EinsatzLesezugriff);`, ein Feld `ctx: EinsatzSchreibzugriff<M>` in `struct X { … }`
+/// oder eine Variante in `enum X { … }`. Dazu jedes Umbenennen per `use … as`, an dem ein Gate-Typ
+/// beteiligt ist. Gelesen wird je Definition bis zum `;` bzw. zur schließenden Klammer des Rumpfs;
+/// Funktionen zählen nicht.
+fn gate_huellen(quelle: &str) -> Vec<String> {
+    let mut namen = Vec::new();
+    for schluessel in ["type ", "struct ", "enum ", "use "] {
+        let mut pos = 0;
+        while let Some(rel) = quelle[pos..].find(schluessel) {
+            let i = pos + rel;
+            pos = i + schluessel.len();
+            // Nur das Schlüsselwort selbst: kein `subtype `, kein `mystruct `.
+            if quelle[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                continue;
+            }
+            if schluessel == "use " {
+                namen.extend(gate_umbenennungen(&ohne_kommentare(definition_ab(
+                    quelle, pos,
+                ))));
+                continue;
+            }
+            let (name, nach) = ident_bei(quelle, pos);
+            if name.is_empty() {
+                continue;
+            }
+            let rumpf = ohne_kommentare(definition_ab(quelle, nach));
+            if SANKTIONIERTE_GATES
+                .iter()
+                .any(|g| enthaelt_bezeichner(&rumpf, g))
+            {
+                namen.push(name);
+            }
+        }
+    }
+    namen
+}
+
+/// Die neuen Namen aus `X as Y` in einer `use`-Anweisung, wenn `X` oder `Y` ein Gate-Typ ist.
+fn gate_umbenennungen(use_text: &str) -> Vec<String> {
+    let ist_gate = |n: &str| SANKTIONIERTE_GATES.contains(&n);
+    let mut namen = Vec::new();
+    let mut pos = 0;
+    while let Some(rel) = use_text[pos..].find(" as ") {
+        let i = pos + rel;
+        pos = i + 4;
+        let vorher = use_text[..i]
+            .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .next()
+            .unwrap_or("");
+        let (nachher, _) = ident_bei(use_text, pos);
+        if ist_gate(vorher) || ist_gate(&nachher) {
+            namen.push(nachher);
+        }
+    }
+    namen
+}
+
+/// `text` ohne Zeilenkommentare (`//`, `///`, `//!` bis zum Zeilenende): ein Gate, das nur eine
+/// Doku nennt, macht keine Hülle.
+fn ohne_kommentare(text: &str) -> String {
+    text.lines()
+        .map(|z| z.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Der Text einer `type`/`struct`-Definition ab `start` (hinter dem Namen): bis zum ersten `;`
+/// auf Klammertiefe 0 oder bis zur `}`, die einen `{ … }`-Rumpf schließt.
+fn definition_ab(quelle: &str, start: usize) -> &str {
+    let mut tiefe = 0i32;
+    for (k, c) in quelle[start..].char_indices() {
+        match c {
+            '(' | '{' | '[' => tiefe += 1,
+            ')' | ']' => tiefe -= 1,
+            '}' => {
+                tiefe -= 1;
+                if tiefe <= 0 {
+                    return &quelle[start..start + k + 1];
+                }
+            }
+            ';' if tiefe <= 0 => return &quelle[start..start + k],
+            _ => {}
+        }
+    }
+    &quelle[start..]
+}
+
 /// Die HTTP-Methode, unter der die Handler-Referenz an Position `pos` registriert ist: der
 /// nächste Methoden-Aufruf (`get(`, `post(` …) davor im Segment. `None`, wenn keiner davor steht.
 fn methode_vor(seg: &str, pos: usize) -> Option<&'static str> {
@@ -245,14 +365,14 @@ fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
 
     let treffer: Vec<&&str> = SANKTIONIERTE_GATES
         .iter()
-        .filter(|g| args.contains(**g))
+        .filter(|g| enthaelt_bezeichner(&args, g))
         .collect();
     if treffer.len() > 1 {
         return GateAnalyse::Fehlt(format!("mehrere Gate-Typen in Signatur: {treffer:?}"));
     }
     if let Some(gate) = treffer.first() {
         // Marker aus `Gate<...>` lesen; ohne `<…>` gilt der Default OhneModul.
-        let gpos = args.find(**gate).unwrap();
+        let gpos = bezeichner_pos(&args, gate).unwrap();
         let nach = args[gpos + gate.len()..].trim_start();
         let marker = if let Some(rest) = nach.strip_prefix('<') {
             rest.split('>').next().unwrap_or("").trim().to_string()
@@ -264,7 +384,7 @@ fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
             marker,
         };
     }
-    if args.contains("EinsatzKontext") {
+    if enthaelt_bezeichner(&args, "EinsatzKontext") {
         return GateAnalyse::BareKontext;
     }
     GateAnalyse::Fehlt("kein Einsatz-Gate-Extractor in der Signatur".to_string())
@@ -419,19 +539,9 @@ fn jede_schreibende_einsatz_route_mit_lese_gate_steht_in_der_ausnahmeliste() {
 /// Alle Handler unter `src/routes/`, deren Signatur einen der `gates` zieht, als (Modul, Handler);
 /// das Modul ist der Dateipfad unter `src/routes/` ohne `.rs`, Unterordner mit `::`.
 fn handler_mit_gate(gates: &[&str]) -> Vec<(String, String)> {
-    fn dateien(dir: &std::path::Path, aus: &mut Vec<std::path::PathBuf>) {
-        for e in fs::read_dir(dir).expect("Verzeichnis lesbar") {
-            let p = e.expect("Eintrag").path();
-            if p.is_dir() {
-                dateien(&p, aus);
-            } else if p.extension().is_some_and(|x| x == "rs") {
-                aus.push(p);
-            }
-        }
-    }
     let wurzel = std::path::Path::new("src/routes");
     let mut pfade = Vec::new();
-    dateien(wurzel, &mut pfade);
+    rs_dateien(wurzel, &mut pfade);
     let mut treffer = Vec::new();
     for pfad in pfade {
         let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
@@ -450,7 +560,7 @@ fn handler_mit_gate(gates: &[&str]) -> Vec<(String, String)> {
                 continue;
             }
             let args = argumente_ab(&quelle, nach);
-            if gates.iter().any(|g| args.contains(g)) {
+            if gates.iter().any(|g| enthaelt_bezeichner(&args, g)) {
                 treffer.push((modul.clone(), name));
             }
         }
@@ -474,5 +584,93 @@ fn erfassungs_gates_nur_an_der_positivliste() {
         "Erfassungs-Gate außerhalb der Positivliste (ADR-0072, LLH-2198).\n\
          Zieht das Gate, steht aber nicht in ERFASSUNGS_HANDLER: {zu_viel:?}\n\
          Steht in ERFASSUNGS_HANDLER, zieht das Gate nicht: {fehlt:?}"
+    );
+}
+
+// ---------- LLH-2247 (M8): keine Aliase oder Hüllen um Gate-Typen ----------
+
+/// Die Selbstprüfungen von `enthaelt_bezeichner` und `gate_huellen`: ganze Bezeichner, Aliase und
+/// Hüllen werden erkannt, ein längerer Name nicht.
+#[test]
+fn gate_bezeichner_und_huellen_werden_erkannt() {
+    assert!(enthaelt_bezeichner(
+        "ctx: EinsatzLesezugriff<Personen>",
+        "EinsatzLesezugriff"
+    ));
+    assert!(!enthaelt_bezeichner(
+        "ctx: EinsatzLesezugriffX<Personen>",
+        "EinsatzLesezugriff"
+    ));
+    assert!(!enthaelt_bezeichner(
+        "ctx: MeinEinsatzLesezugriff",
+        "EinsatzLesezugriff"
+    ));
+    assert_eq!(
+        gate_huellen("pub type Erfassen<M> = EinsatzErfassungszugriff<M>;"),
+        vec!["Erfassen"]
+    );
+    assert_eq!(
+        gate_huellen("pub(crate) struct Huelle(pub EinsatzLesezugriff<Personen>);"),
+        vec!["Huelle"]
+    );
+    assert_eq!(
+        gate_huellen("struct Huelle<M> {\n    ctx: EinsatzSchreibzugriff<M>,\n}"),
+        vec!["Huelle"]
+    );
+    assert_eq!(
+        gate_huellen("struct Fremd { a: EinsatzLesezugriffX }\ntype B = Vec<u8>;"),
+        Vec::<String>::new()
+    );
+    // Ein Umbenennen per `use … as` und eine `enum`-Hülle zählen ebenso (Review LLH-2247).
+    assert_eq!(
+        gate_huellen(
+            "use crate::einsatz::kontext::EinsatzErfassungszugriff as EinsatzLesezugriff;"
+        ),
+        vec!["EinsatzLesezugriff"]
+    );
+    assert_eq!(
+        gate_huellen("use crate::einsatz::kontext::{EinsatzLesezugriff as Lesen, OhneModul};"),
+        vec!["Lesen"]
+    );
+    assert_eq!(
+        gate_huellen("enum Zugriff { Lesen(EinsatzLesezugriff), Keiner }"),
+        vec!["Zugriff"]
+    );
+    assert_eq!(
+        gate_huellen("use std::io::Result as IoResult;"),
+        Vec::<String>::new()
+    );
+    // Ein Gate, das nur ein Kommentar im Rumpf nennt, ist keine Hülle.
+    assert_eq!(
+        gate_huellen(
+            "pub struct Rechte {\n    /// wie `EinsatzVerwaltungszugriff`\n    pub a: bool,\n}"
+        ),
+        Vec::<String>::new()
+    );
+    // Ein Gate in einer Funktionssignatur ist keine Hülle.
+    assert_eq!(
+        gate_huellen("async fn h(ctx: EinsatzLesezugriff) -> Result<(), E> { todo!() }"),
+        Vec::<String>::new()
+    );
+}
+
+/// Ein `type`-Alias oder eine Struktur um einen Gate-Typ entginge den Wächtern dieser Datei: sie
+/// suchen die Gate-Namen in der Handler-Signatur. Statt Aliase aufzulösen, sind sie verboten.
+#[test]
+fn kein_alias_oder_wrapper_eines_gate_typs() {
+    let mut pfade = Vec::new();
+    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    let mut verstoesse = Vec::new();
+    for pfad in pfade {
+        let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
+        for name in gate_huellen(&quelle) {
+            verstoesse.push(format!("{}: {name}", pfad.display()));
+        }
+    }
+    assert!(
+        verstoesse.is_empty(),
+        "Alias oder Hülle eines Gate-Typs (LLH-2247): die Signatur muss den Gate-Typ selbst \
+         nennen, sonst sehen die Wächter das Gate nicht.\n{}",
+        verstoesse.join("\n")
     );
 }
