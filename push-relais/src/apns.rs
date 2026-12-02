@@ -34,11 +34,18 @@ pub fn rumpf(n: &Nachricht) -> Vec<u8> {
     let (titel, stufe) = match n.stufe {
         Stufe::Alarm => ("Alarm", "time-sensitive"),
         Stufe::Hinweis => ("Neue Benachrichtigung", "active"),
+        Stufe::Kritisch => ("Alarm", "critical"),
+    };
+    // Ein Critical Alert braucht den Ton als Wörterbuch mit `critical`; sonst spielt iOS ihn
+    // nicht am Stummschalter vorbei.
+    let ton = match n.stufe {
+        Stufe::Kritisch => serde_json::json!({ "critical": 1, "name": "default", "volume": 1.0 }),
+        Stufe::Alarm | Stufe::Hinweis => serde_json::json!("default"),
     };
     serde_json::to_vec(&serde_json::json!({
         "aps": {
             "alert": { "title": titel },
-            "sound": "default",
+            "sound": ton,
             "mutable-content": 1,
             "interruption-level": stufe,
         },
@@ -64,6 +71,10 @@ pub enum Umgebung {
 pub enum Stufe {
     Alarm,
     Hinweis,
+    /// Critical Alert (LLH-2158): `interruption-level: critical`, Ton am Stummschalter vorbei.
+    /// Nur für Apps mit dem Entitlement von Apple; der Lifeline-Server schickt die Stufe nur an
+    /// Geräte, die eine Freigabe gemeldet haben.
+    Kritisch,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

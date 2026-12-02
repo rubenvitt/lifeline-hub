@@ -1247,3 +1247,8 @@ sequenceDiagram
   schickt, die noch eine eigene offene Zeile haben; gleiche Kollaps-Kennung, Klartext `w` = Stufe.
   Ein Neustart des Servers verwirft ausstehende Erinnerungen. Android erinnert im Dienst selbst
   (`Auftraege.erinnerungFaellig`, alle 15 s) mit Dauerton und Vollbild (`PagerActivity`).
+- Critical Alerts (LLH-2158): meldet die iOS-App bei `PUT /api/devices/me/push`
+  `critical_alerts: true` (`helfer_push_anmeldung.kritisch`, Migration 0412), geht der Auftrag
+  mit der Relais-Stufe `kritisch` (`interruption-level: critical`, kritischer Ton), sonst mit
+  `alarm`. Ein Relais ohne diese Stufe lehnt den ganzen Aufruf ab: das Relais vor dem Server
+  aktualisieren. `true` meldet die App erst, wenn Apple das Entitlement freigegeben hat.
