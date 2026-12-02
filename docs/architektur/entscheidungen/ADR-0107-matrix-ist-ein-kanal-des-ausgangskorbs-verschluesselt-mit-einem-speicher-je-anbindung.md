@@ -1,7 +1,7 @@
 ---
 id: ADR-0107
 titel: Matrix ist ein Kanal des Ausgangskorbs, verschlüsselt über matrix-sdk, mit einem Schlüsselspeicher je Anbindung außerhalb der Sicherung
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-26
 gilt_fuer:
   - src/adapter/matrix.rs

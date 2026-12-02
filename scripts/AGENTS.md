@@ -98,19 +98,22 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     kein Pflicht-Check. Ablauf in `scripts/ios/simulator-pruefung.sh`, XcodeGen nur über
     `scripts/ios/xcodegen-installieren.sh` (einzige Stelle der Version, mit Prüfsumme).
   - **TestFlight** (LLH-1978): `ios.yml` lädt die iOS-App hoch, aufgerufen aus `artefakte.yml`
-    (Job `ios`, nach `freigeben`, nur Tags der Kanäle `beta` und `main`) oder per Handstart. Der
-    Job steht in keinem `needs` von `freigeben`: ein roter Upload hält das Release nicht auf.
-    Archiv, Signierung und Upload stehen in `scripts/ios/testflight.sh`, das Alpha-Tags und eine
-    vom Tag abweichende Workspace-Version selbst abweist (Selbsttest in Schritt 8). Betrieb und
+    (Job `ios`, nach `freigeben`, jeder Tag der Kanäle `alpha`, `beta` und `main`) oder per
+    Handstart; Alpha geht nur an die Gruppe „Intern“, Beta und Stabil auch an „Extern“ (Job
+    `verteilen`, `scripts/ios/testflight-verteilen.mjs`, ADR-0080). Der Job steht in keinem `needs`
+    von `freigeben`: ein roter Upload hält das Release nicht auf. Archiv, Signierung und Upload
+    stehen in `scripts/ios/testflight.sh`, das Tags anderer Vorabkanäle (`-rc.1`) und eine vom Tag
+    abweichende Workspace-Version selbst abweist (Selbsttest in Schritt 8). Betrieb und
     Secrets: `docs/betrieb/ios-app.md`.
   - **TestFlight der Helfer-App** (ADR-0101): `ios-helfer.yml` lädt das Schema `LifelineHelfer`
     hoch, nur an PRs mit dem Label `testflight-helfer` (beim Setzen und bei jedem Push danach;
-    Job `pr`, wartet auf Freigabe im Environment `helfer-pr`) oder per Handstart am Release-Tag
-    (Job `tag` nach `herkunft`, Environment `signatur`, ADR-0132); dasselbe Skript mit `--app helfer --build <Laufnummer + 1000>`, die
+    Job `pr`, wartet auf Freigabe im Environment `helfer-pr`) oder am Release-Tag (Job `tag` nach
+    `herkunft`, Environment `signatur`, ADR-0132), angestoßen vom Job `helfer` in `artefakte.yml`
+    nach der Freigabe jedes Tags oder per Handstart; dasselbe Skript mit `--app helfer --build <Laufnummer + 1000>`, die
     Version steht nur in `scripts/ios/helfer-version.sh`. Kein Verteilschritt: die Gruppe
     „Intern“ bekommt jeden Build automatisch. `ios-pruefung.yml` testet die Helfer-App mit.
-  - **APK der Helfer-App** (ADR-0101): `android-helfer.yml`, Job `tag` (Handstart am Release-Tag,
-    nach `herkunft`, Environment `signatur`) baut `:helfer:assembleRelease` mit demselben
+  - **APK der Helfer-App** (ADR-0101): `android-helfer.yml`, Job `tag` (am Release-Tag, angestoßen
+    vom Job `helfer` in `artefakte.yml` oder per Handstart, nach `herkunft`, Environment `signatur`) baut `:helfer:assembleRelease` mit demselben
     Schlüssel wie die Lifeline-App (`ANDROID_KEY*`, fehlt eins: rot), prüft Signatur und Paket
     und legt die APK als Artefakt `android-helfer-apk` ab. Job `pr` (Label `apk-helfer`) baut ohne
     Geheimnis `:helfer:assemblePr`: Test-Paket `dev.rubeen.lifeline.helfer.pr`, signiert mit dem

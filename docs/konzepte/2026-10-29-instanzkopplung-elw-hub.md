@@ -3,6 +3,16 @@
 Stand: 29.10.2026 · Konzeptnotiz, kein Code · Zunder LLH-1287
 (`https://zunder.rubeen.dev/#/aufgabe/x110oeqbspkkomh1s86xzq8p`)
 
+> **Konzeptstand, nicht Ist-Stand** (gekennzeichnet am 02.12.2026, LLH-2272). Diese Notiz hält
+> fest, was am 29.10.2026 entschieden war; sie wird nicht nachgezogen. Gebaut weicht ab:
+> Schreibvorgänge der abgelösten Instanz nach der Bruchstelle kommen **nicht von selbst** als
+> Anträge beim neuen Führer an. Die abgelöste Instanz nimmt sie aus dem Einsatz und hebt sie auf
+> (`einsatz_bruchstelle`); ein Mensch reicht sie einzeln nach (LLH-1646,
+> `src/instanz/spiegel/bruchstelle.rs`). Den Ist-Stand beschreiben
+> [Laufzeitsicht 6.6c](../architektur/06-laufzeitsicht.md) und das Anwenderkapitel
+> [Instanzkopplung](../anwender/kapitel/instanzkopplung.md), Abschnitt „Nicht übernommene
+> Änderungen nachreichen“.
+
 Entstanden im Brainstorming mit Ruben am 29.10.2026, eine Frage nach der anderen. Jede
 Entscheidung unten hat er getroffen; die Nummern folgen den Fragen. Begründungen stehen nur, wo
 sie für spätere Entwürfe tragen.
@@ -62,7 +72,8 @@ sie für spätere Entwürfe tragen.
    ausdrücklicher Bestätigung eines Menschen übernehmen; die Epoche steigt. Beim Wiederverbinden
    gilt die höhere Epoche. Was die abgelöste Instanz seit dem Bruch geschrieben hat, kommt beim
    neuen Führer als Anträge an: nichts geht verloren, nichts wird still gemischt. Gilt in beide
-   Richtungen.
+   Richtungen. *(Konzeptstand; gebaut wird es aufgehoben und von Hand nachgereicht, siehe Hinweis
+   oben.)*
 9. **Die Befugnis zur Notübernahme kommt von einem Menschen, nie vom Hub.**
    - Eine Notübernahme gegen einen ELW trägt die Unterschrift eines Org-Admins mit eigenem
      Schlüssel (z. B. Passkey: die WebAuthn-Assertion signiert eine Challenge, die den Hash der
@@ -154,6 +165,7 @@ sequenceDiagram
     alt Unterschrift gültig
         Note over E: Anzeige, Mensch bestätigt oder widerspricht
         E->>H: Schreibvorgänge seit dem Bruch als Anträge
+        Note over E,H: Konzeptstand; gebaut: aufheben, von Hand nachreichen (LLH-1646)
     else ungültig
         Note over E: verwerfen, Alarm „Hub meldet ungültige Übernahme“
     end
