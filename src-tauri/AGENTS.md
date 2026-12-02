@@ -67,7 +67,10 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   `bereiche.sh` ordnet sie nur iOS und Android zu. Ausnahme `kalender.json` (LLH-2127): die Kerne
   `ios/LifelineKern` und `android/kern` lesen sie, dazu der Backend-Test in
   `src/lagebesprechung/ics.rs`, nicht die Desktop-Hülle; `bereiche.sh` ordnet sie wie die übrigen
-  allen drei Prüfungen zu (`rust` umfasst das Backend). Einen Wächter, der jede Datei in `faelle/` von
+  allen drei Prüfungen zu (`rust` umfasst das Backend). Ausnahme `freigaben.json` (LLH-2207,
+  Freigaben je Server): nur die Kerne `ios/LifelineKern` und `android/kern` lesen sie, die
+  Desktop-Hülle gibt Rechte nicht je Server frei; `bereiche.sh` ordnet sie nur iOS und Android
+  zu. Einen Wächter, der jede Datei in `faelle/` von
   allen drei Hüllen gelesen verlangt, gibt es nicht.
 - **Fenster sind gleichrangig** (LLH-1281): Schließen des Hauptfensters schließt nichts mit;
   Maske und Serverwechsel bauen `main` bei Bedarf neu (`zeige_maske`, `lade_server`), alles

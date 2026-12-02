@@ -117,6 +117,7 @@ fun Wurzel(modell: AppModell) {
                 entfernenFehler = modell.entfernenFehler,
                 onFehlerGesehen = modell::fehlerGesehen,
                 updateHinweis = modell.updatestand.isHinweis,
+                onFreigabenZuruecksetzen = modell::resetFreigaben,
             )
             else -> AblaufSeite(modell)
         }

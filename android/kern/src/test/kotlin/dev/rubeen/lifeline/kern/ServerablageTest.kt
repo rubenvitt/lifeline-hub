@@ -121,4 +121,20 @@ class ServerablageTest {
         Serverablage(verzeichnis).save(Serverliste())
         assertEquals(listOf("server.json"), verzeichnis.list()!!.toList())
     }
+
+    /**
+     * Freigaben je Server (LLH-2207) überstehen Speichern und Laden. Eine ältere App liest die Datei
+     * mit dem Feld `freigaben` nicht mehr (kein `ignoreUnknownKeys`) und legt sie als
+     * `server.defekt.json` beiseite (`android/AGENTS.md`).
+     */
+    @Test
+    fun `Freigaben überstehen Speichern und Laden`() {
+        val verzeichnis = verzeichnis()
+        val ablage = Serverablage(verzeichnis)
+        val (eins, elw) = Serverliste().add(ServerAdresse.parse("https://elw.local:8443"), neueId = { "id-1" })
+        val liste = eins.setFreigabe(elw.id, Recht.STANDORT, FreigabeZustand.ERLAUBT)
+        ablage.save(liste)
+        assertEquals(liste, ablage.load())
+        assertTrue("\"freigaben\"" in File(verzeichnis, "server.json").readText())
+    }
 }

@@ -420,4 +420,7 @@ final class Attrappe: Huellendienste {
     func currentPosition(highAccuracy: Bool, timeout: Duration?) async throws -> Standortposition {
         throw Standortfehler.unavailable
     }
+    var serverfreigabe = FreigabeErgebnis.erlaubt
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis { serverfreigabe }
+    func requestServerfreigabe(_ recht: Recht) async -> Bool { false }
 }

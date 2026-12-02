@@ -306,7 +306,8 @@ gilt nur für dieses Gerät und bleibt nach einer neuen Anmeldung erhalten.
 
 In der iOS-App gilt der Schalter für den Server, der gerade offen ist, auf diesem iPhone oder
 iPad. Wer mehrere Server in der App hat, schaltet ihn auf jedem ein, von dem Meldungen kommen
-sollen; die Meldung nennt dann den Server. Ein Tipp auf die Meldung öffnet ihren Server und dort
+sollen; die App fragt dabei einmal je Server „Mitteilungen senden?“ mit dem Namen des Servers, und
+die Meldung nennt dann den Server. Ein Tipp auf die Meldung öffnet ihren Server und dort
 die Meldung; war gerade ein anderer Server offen, wechselt die App dorthin. Anders als im Browser
 wirkt der Schalter auch nach dem Ablauf der Anmeldung weiter. Die Meldungen enden mit dem
 Ausschalten, dem Abmelden in der App, „Beenden“ dieser Anmeldung oder „Alle anderen beenden“ von
