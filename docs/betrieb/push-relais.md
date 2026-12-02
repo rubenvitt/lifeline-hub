@@ -63,7 +63,9 @@ Schalter ohne Proxy nicht gesetzt sein, weil dann jeder Client seine Adresse sel
 **Der Schalter nimmt genau einen Proxy an, der die Adresse seines Gegenübers an
 `X-Forwarded-For` anhängt** (Traefik und nginx mit `proxy_add_x_forwarded_for` tun das). Das
 Relais nimmt den rechten Eintrag; alles links davon kann der Client selbst mitschicken und zählt
-nicht. Steht ein zweiter Proxy davor (etwa ein CDN), wäre der rechte Eintrag dessen Adresse und
+nicht. Mehrere `X-Forwarded-For`-Zeilen liest es zusammen als eine Liste und nimmt den letzten
+Eintrag der letzten Zeile; so ist auch HAProxy (`option forwardfor`) abgedeckt, das eine eigene
+Zeile anhängt, statt die des Clients zu verlängern. Steht ein zweiter Proxy davor (etwa ein CDN), wäre der rechte Eintrag dessen Adresse und
 die Grenze zählte dessen Knoten: dann statt des Schalters die Liste nehmen, siehe
 [Hinter einem CDN](#hinter-einem-cdn-r-server-cloudflare).
 

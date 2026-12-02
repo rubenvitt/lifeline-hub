@@ -167,6 +167,44 @@ async fn hinter_proxy_zaehlt_der_rechte_forwarded_for_eintrag() {
     assert_eq!(a.status(), StatusCode::OK);
 }
 
+/// LLH-2209: HAProxy (`option forwardfor`) hängt seine Zeile als eigene `X-Forwarded-For`-Zeile
+/// an. Gezählt wird der letzte Eintrag aller Zeilen zusammen, nicht die Zeile des Clients.
+#[tokio::test]
+async fn hinter_proxy_zaehlt_die_letzte_forwarded_for_zeile() {
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let app = router(RelaisState::neu(
+        pool,
+        1,
+        ClientIpSource::SingleProxy,
+        gemeinsam::apns_client("http://127.0.0.1:9"),
+        600,
+    ));
+    let mit_zeilen = |client: &str, proxy: &str| {
+        let mut r = registrierung("127.0.0.1");
+        r.headers_mut()
+            .append("x-forwarded-for", client.parse().unwrap());
+        r.headers_mut()
+            .append("x-forwarded-for", proxy.parse().unwrap());
+        r
+    };
+    let a = app
+        .clone()
+        .oneshot(mit_zeilen("1.2.3.4", "5.6.7.8"))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    // Eine andere Zeile des Clients ändert nichts: die Grenze gilt für 5.6.7.8.
+    let a = app
+        .clone()
+        .oneshot(mit_zeilen("1.2.3.5", "5.6.7.8"))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::TOO_MANY_REQUESTS);
+    // Eine andere Proxy-Adresse ist unberührt.
+    let a = app.oneshot(mit_zeilen("1.2.3.4", "5.6.7.9")).await.unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+}
+
 fn cloudflare() -> ClientIpSource {
     ClientIpSource::TrustedProxies {
         proxies: vec!["10.0.1.0/24".parse().unwrap()],
