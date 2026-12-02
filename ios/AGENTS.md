@@ -23,6 +23,15 @@ hat eigene Regeln in `ios/Helfer/AGENTS.md`.
   App (auch Blätter und Dialoge) den Inhalt mit einer einfarbigen Fläche, ohne Text. Systemabfragen
   (Standort, Kamera, Face ID, Anmeldung im Browser) setzen die App auf `.inactive`; dahinter liegt
   dann die Fläche, hingenommen. Blätter und Dialoge der App ändern `scenePhase` nicht.
+- **Daten nur auf diesem Gerät** (HUEL-07, LLH-2208): Einträge im Schlüsselbund tragen
+  `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (`Schluesselbund.speichern`; Einträge älterer
+  Versionen stellt `Schluesselbund.schutzklasseNachziehen` bei jedem Start um, in der Hülle und
+  in der Helfer-App). Das Verzeichnis `Lifeline/` in Application Support (Serverliste,
+  `push.json`, `Oberflaechen/`) nimmt `Datenverzeichnis.prepare` bei jedem Start aus der
+  Gerätesicherung (`isExcludedFromBackup` am Verzeichnis, nicht je Datei: die Ablagen schreiben
+  atomar). Neue Ablagen der App kommen in dieses Verzeichnis. Offen: ob die
+  `WKWebsiteDataStore` je Server in einer Sicherung liegen (ihr Ort ist nicht öffentlich; Prüfung
+  auf einem Gerät).
 - **Standort** (LLH-2071, ADR-0093): `huelle.js` ersetzt `navigator.geolocation` durch die
   Brücke (`location_current`, `location_watch`, `location_clear`, Rückkanal
   `__LIFELINE_LOCATION__`). Ob gefragt wird und was geht, entscheidet `Brueckenausfuehrung`, an wen
@@ -101,10 +110,10 @@ Entscheidung ADR-0090; Server-Seite in `src/AGENTS.md`, „iOS-Push“, Relais i
   (`frontend/src/alarm/iosPush.ts`): Schalter, Abgleich und Stumm-Wahl liegen dort, nie in der Hülle.
 - **Kennung und Schlüssel je Server:** die Zuordnung Kennung → Server liegt in `push.json` neben
   der Serverliste (`PushAnmeldungen`, Kern), der Schlüssel im gemeinsamen Schlüsselbund von App und
-  Extension (`ios/Gemeinsam/Schluesselbund.swift`, lesbar nach dem ersten Entsperren). Token und
-  Schlüssel stehen in keinem Log. Eine unlesbare `push.json` legt die App beim Start als
-  `push.defekt.json` beiseite (`Pushablage.recoverIfUnreadable`); der nächste Abgleich der Seite
-  meldet mit neuer Kennung an, der Server ersetzt die alte am selben Token.
+  Extension (`ios/Gemeinsam/Schluesselbund.swift`, lesbar nach dem ersten Entsperren, nur auf
+  diesem Gerät). Token und Schlüssel stehen in keinem Log. Eine unlesbare `push.json` legt die App
+  beim Start als `push.defekt.json` beiseite (`Pushablage.recoverIfUnreadable`); der nächste
+  Abgleich der Seite meldet mit neuer Kennung an, der Server ersetzt die alte am selben Token.
 - **Die Extension bleibt dünn** (`ios/Benachrichtigungsdienst`): Schlüssel lesen, öffnen
   (`ios/Gemeinsam/Entschluesseler.swift`), Inhalt setzen; was angezeigt wird, entscheidet
   `PushNutzlast` im Kern. Kein Netz, keine Ablage. Scheitert etwas, bleibt der Rückfalltitel des
