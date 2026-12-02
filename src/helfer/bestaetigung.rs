@@ -12,6 +12,13 @@
 //!   Stammsatz (`personal_id`) oder eine Ad-hoc-Kraft aus dem Profil (`admit`, LLH-2391), in
 //!   derselben Transaktion. Zuordnen ist kein Orten: ob die Position an die Person geht, regeln
 //!   „Mich als Person orten“ und „Auch Personen orten“ der Organisation (`position.rs`).
+//! - Eine neue Kraft kommt an ihren [`Platz`]: an die Einheit des Ziels bzw. als Besatzung auf
+//!   das Fahrzeug des Ziels und an dessen Einheit, wie `kraefte_disposition` mit Fahrzeug.
+//! - `admit` ist idempotent: trägt die Kopplung schon eine aktive Kraft (wiederholtes erstes
+//!   Bestätigen, Ändern mit vorgewählter Aufnahme), bleibt sie, ohne zweite Kraft und ohne
+//!   zweiten Aufnahme-Eintrag. Sie wird dabei nicht umgesetzt, auch wenn das Ziel eine andere
+//!   Einheit ist; das bleibt Sache der Personalverwaltung. Eine entlassene oder stornierte Kraft
+//!   ersetzt die Aufnahme durch eine neue.
 //! - Ortungsgerät wird nur, wer „Mich orten lassen“ gewählt hat (422 `tracking_not_requested`),
 //!   und nur mit Ziel.
 
@@ -105,6 +112,67 @@ pub async fn ziel_name(
         }
     };
     Ok(name.unwrap_or_default())
+}
+
+/// Wo eine neue Kraft der Bestätigung hinkommt: an die Einheit des Ziels, bzw. als Besatzung
+/// auf das Fahrzeug des Ziels und an die Einheit dieses Fahrzeugs (wie
+/// `kraefte_disposition::Ziel` mit Fahrzeug und dessen Einheit). Ohne Ziel nirgends hin.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Platz {
+    pub einheit_id: Option<i64>,
+    pub fahrzeug_id: Option<i64>,
+}
+
+impl Platz {
+    /// Ob dieser Platz ein Zielmodul braucht, das `geprueft` nicht gebraucht hat (Einheiten bzw.
+    /// Fahrzeuge): dann hat sich das Ziel seit der Prüfung der Modulfreigabe geändert.
+    pub fn braucht_mehr_als(&self, geprueft: &Platz) -> bool {
+        (self.einheit_id.is_some() && geprueft.einheit_id.is_none())
+            || (self.fahrzeug_id.is_some() && geprueft.fahrzeug_id.is_none())
+    }
+}
+
+/// Der [`Platz`] einer neuen Kraft für `ziel`. Ein fremdes Fahrzeug hat keinen (die Prüfung des
+/// Ziels meldet es).
+pub async fn platz_der_kraft(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ziel: Option<HelferZielSpalte>,
+) -> Result<Platz, AppError> {
+    Ok(match ziel {
+        None => Platz::default(),
+        Some(HelferZielSpalte::Einheit(id)) => Platz {
+            einheit_id: Some(id),
+            fahrzeug_id: None,
+        },
+        Some(HelferZielSpalte::Fahrzeug(id)) => {
+            let einheit: Option<Option<i64>> = sqlx::query_scalar(
+                "SELECT einheit_id FROM einsatz_fahrzeug WHERE id = ? AND einsatz_id = ?",
+            )
+            .bind(id)
+            .bind(einsatz_id)
+            .fetch_optional(&mut *conn)
+            .await?;
+            Platz {
+                einheit_id: einheit.flatten(),
+                fahrzeug_id: Some(id),
+            }
+        }
+    })
+}
+
+/// Ob die Kraft `ep_id` des Einsatzes noch aktiv ist (nicht entlassen, nicht storniert, nicht
+/// gelöscht).
+async fn kraft_aktiv(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ep_id: i64,
+) -> Result<bool, AppError> {
+    match disposition_repo::lebenszustand_tx(conn, einsatz_id, ep_id).await {
+        Ok(ende) => Ok(ende.is_none()),
+        Err(AppError::NotFound) => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// Prüft die Person: eine nicht entlassene Kraft dieses Einsatzes (sonst 422). Liefert ihren
@@ -214,8 +282,10 @@ pub struct Bestaetigung {
 /// Eine Kraft, die die Bestätigung angelegt oder disponiert hat.
 pub struct NeueKraft {
     pub ep_id: i64,
-    /// Die Einheit, der sie zugeordnet wurde (das Ziel, wenn es eine Einheit ist).
+    /// Die Einheit, der sie zugeordnet wurde ([`Platz`]).
     pub einheit_id: Option<i64>,
+    /// Das Fahrzeug, auf dem sie Besatzung wurde ([`Platz`]).
+    pub fahrzeug_id: Option<i64>,
     /// Ad-hoc aus dem Profil aufgenommen (sonst ein disponierter Stammsatz).
     pub aufgenommen: bool,
 }
@@ -242,14 +312,15 @@ pub enum Bestaetigt {
 }
 
 /// Legt die Ad-hoc-Kraft der Aufnahme an (ein Schritt der Transaktion): Name aus dem Profil,
-/// Funktion nach [`funktion_aus_profil`], Zeitachse des Initialstatus, Einheit = `einheit_id`.
+/// Funktion nach [`funktion_aus_profil`], Zeitachse des Initialstatus, dann an ihren [`Platz`]
+/// (Einheit, Besatzung) in der Reihenfolge von `kraefte_disposition::disponiere_personal_tx`.
 async fn aufnehmen_tx(
     conn: &mut SqliteConnection,
     stand: &HelferStand,
     org_id: i64,
     von: i64,
     aufnahme: Aufnahme,
-    einheit_id: Option<i64>,
+    platz: Platz,
 ) -> Result<NeueKraft, AppError> {
     let einsatz_id = stand.einsatz_id;
     let funktion = aufnahme.funktion.or_else(|| {
@@ -272,7 +343,7 @@ async fn aufnehmen_tx(
     )
     .await?;
     disposition_repo::start_zeitachse_tx(conn, einsatz_id, von, ep_id).await?;
-    if let Some(eid) = einheit_id {
+    if let Some(eid) = platz.einheit_id {
         crate::einheit::mitglied_repo::zuordnen_personal_tx(
             conn,
             einsatz_id,
@@ -282,23 +353,28 @@ async fn aufnehmen_tx(
         )
         .await?;
     }
+    if let Some(fid) = platz.fahrzeug_id {
+        crate::fahrzeug::besatzung_repo::ordne_besatzung_zu_tx(conn, einsatz_id, fid, ep_id)
+            .await?;
+    }
     Ok(NeueKraft {
         ep_id,
-        einheit_id,
+        einheit_id: platz.einheit_id,
+        fahrzeug_id: platz.fahrzeug_id,
         aufgenommen: true,
     })
 }
 
 /// Disponiert einen Stammsatz wie `POST …/personnel` (eine entlassene Kraft wird wieder
-/// aufgenommen; unbekannt 404, schon disponiert 409, außer Dienst 422) und ordnet ihn
-/// `einheit_id` zu. Liefert die Kraft und ihren Namen.
+/// aufgenommen; unbekannt 404, schon disponiert 409, außer Dienst 422) und setzt ihn an seinen
+/// [`Platz`] (Einheit, Besatzung). Liefert die Kraft und ihren Namen.
 async fn stammsatz_tx(
     conn: &mut SqliteConnection,
     stand: &HelferStand,
     org_id: i64,
     von: i64,
     personal_id: i64,
-    einheit_id: Option<i64>,
+    platz: Platz,
 ) -> Result<(NeueKraft, String), AppError> {
     use crate::kraefte_disposition as kd;
     let ergebnis = kd::disponiere_personal_tx(
@@ -313,8 +389,8 @@ async fn stammsatz_tx(
             staerke_position: None,
         }],
         kd::Ziel {
-            einheit_id,
-            fahrzeug_id: None,
+            einheit_id: platz.einheit_id,
+            fahrzeug_id: platz.fahrzeug_id,
         },
         kd::Regeln::EINZEL,
     )
@@ -328,7 +404,8 @@ async fn stammsatz_tx(
     Ok((
         NeueKraft {
             ep_id: kraft.ep_id,
-            einheit_id,
+            einheit_id: platz.einheit_id,
+            fahrzeug_id: platz.fahrzeug_id,
             aufgenommen: false,
         },
         kraft.name,
@@ -340,7 +417,8 @@ async fn stammsatz_tx(
 /// Ortungsgerät ohne Ziel, Person außerhalb des Einsatzes oder schon einem anderen Helfer
 /// zugeordnet → 422; Ortungsgerät ohne „Mich orten lassen“ →
 /// [`Bestaetigt::OrtungNichtGewuenscht`]. Die neue Kraft entsteht erst nach allen Prüfungen, die
-/// ohne Schreiben antworten.
+/// ohne Schreiben antworten. `admit` an einer Kopplung mit noch aktiver Kraft behält diese (wie
+/// `person_id` auf sie, siehe Moduldoku).
 pub async fn bestaetigen(
     conn: &mut SqliteConnection,
     stand: &HelferStand,
@@ -360,7 +438,14 @@ pub async fn bestaetigen(
         ));
     }
     let einsatz_id = stand.einsatz_id;
-    let mut person_name = match eingabe.kraft {
+    let mut kraft_wahl = eingabe.kraft;
+    // Idempotent: eine schon aufgenommene, noch aktive Kraft bleibt; keine zweite.
+    if let (KraftWahl::Aufnahme(_), Some(pid)) = (&kraft_wahl, stand.person_id) {
+        if kraft_aktiv(conn, einsatz_id, pid).await? {
+            kraft_wahl = KraftWahl::Vorhanden(pid);
+        }
+    }
+    let mut person_name = match kraft_wahl {
         KraftWahl::Vorhanden(pid) => {
             let name = pruefe_person(conn, einsatz_id, pid).await?;
             fordere_person_frei(conn, stand.id, pid).await?;
@@ -407,31 +492,22 @@ pub async fn bestaetigen(
         }
     }
     // Die neue Kraft erst jetzt: jede Antwort ohne Schreiben liegt davor.
-    let (person_id, kraft) = match eingabe.kraft {
+    let platz = match kraft_wahl {
+        KraftWahl::Aufnahme(_) | KraftWahl::Stammsatz(_) => {
+            platz_der_kraft(conn, einsatz_id, eingabe.ziel).await?
+        }
+        KraftWahl::Keine | KraftWahl::Vorhanden(_) => Platz::default(),
+    };
+    let (person_id, kraft) = match kraft_wahl {
         KraftWahl::Keine => (None, None),
         KraftWahl::Vorhanden(pid) => (Some(pid), None),
         KraftWahl::Aufnahme(aufnahme) => {
-            let k = aufnehmen_tx(
-                conn,
-                stand,
-                eingabe.org_id,
-                eingabe.von,
-                aufnahme,
-                einheit_id,
-            )
-            .await?;
+            let k = aufnehmen_tx(conn, stand, eingabe.org_id, eingabe.von, aufnahme, platz).await?;
             (Some(k.ep_id), Some(k))
         }
         KraftWahl::Stammsatz(personal_id) => {
-            let (k, name) = stammsatz_tx(
-                conn,
-                stand,
-                eingabe.org_id,
-                eingabe.von,
-                personal_id,
-                einheit_id,
-            )
-            .await?;
+            let (k, name) =
+                stammsatz_tx(conn, stand, eingabe.org_id, eingabe.von, personal_id, platz).await?;
             // Eine wieder aufgenommene Kraft kann noch einem anderen Helfer gehören.
             fordere_person_frei(conn, stand.id, k.ep_id).await?;
             person_name = Some(name);

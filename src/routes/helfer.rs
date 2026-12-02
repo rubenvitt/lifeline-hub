@@ -17,6 +17,7 @@ use crate::app::AppState;
 use crate::auth::session::{self, CurrentUser, SichererTransport, SESSION_COOKIE};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::EinsatzLeitungszugriff;
+use crate::einsatz::modul::{Einheiten, Fahrzeuge, Personal};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self as geraet_repo, NeueHelferKopplung};
@@ -1091,7 +1092,11 @@ impl BestaetigenBody {
 ///
 /// Die Kraft (LLH-2391): `admit` legt in derselben Transaktion eine Ad-hoc-Kraft aus dem Profil
 /// an (an der Einheit, wenn das Ziel eine ist), `personal_id` disponiert einen Stammsatz,
-/// `person_id` ordnet eine vorhandene Kraft zu; höchstens eines davon.
+/// `person_id` ordnet eine vorhandene Kraft zu; höchstens eines davon. Eine neue Kraft kommt an
+/// die Einheit des Ziels bzw. als Besatzung auf das Fahrzeug des Ziels und an dessen Einheit
+/// ([`bestaetigung::Platz`]); `admit` an einer Kopplung mit noch aktiver Kraft behält diese.
+/// Mit `admit` oder `personal_id` gilt wie bei `POST …/personnel/bulk` auch das Recht am Modul
+/// Personal und für den Platz das an Einheiten bzw. Fahrzeugen (403 vor jedem Schreiben).
 ///
 /// 400 mehr als eine Kraft, Stärke-Position oder Funktion ungültig; 404 fremd, Stammsatz
 /// unbekannt; 409 abgelehnt oder beendet, Stammsatz schon disponiert, `{reason:
@@ -1110,6 +1115,30 @@ pub async fn bestaetigen(
     let einsatz_id = ctx.einsatz.id;
     let org_id = ctx.einsatz.org_id;
     let mut kraft = body.kraft()?;
+    // Modulfreigabe der Zielmodule vor jedem Schreiben, für das Ziel, das jetzt gilt; ändert es
+    // sich bis zur Transaktion so, dass es mehr braucht, ist es 409 `target_changed`.
+    let geprueft = match &kraft {
+        bestaetigung::KraftWahl::Aufnahme(_) | bestaetigung::KraftWahl::Stammsatz(_) => {
+            ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+            let mut conn = state.pool.acquire().await?;
+            let ziel = match body.target {
+                Some(t) => Some(t.spalte()),
+                None => bestaetigung::stand(&mut conn, einsatz_id, kopplung_id)
+                    .await?
+                    .ziel(),
+            };
+            let platz = bestaetigung::platz_der_kraft(&mut conn, einsatz_id, ziel).await?;
+            drop(conn);
+            if platz.einheit_id.is_some() {
+                ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+            }
+            if platz.fahrzeug_id.is_some() {
+                ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+            }
+            Some(platz)
+        }
+        bestaetigung::KraftWahl::Keine | bestaetigung::KraftWahl::Vorhanden(_) => None,
+    };
     if let bestaetigung::KraftWahl::Aufnahme(a) = &mut kraft {
         if a.funktion.is_none() {
             a.katalog = crate::personal::qualifikation_repo::liste(&state.pool, org_id)
@@ -1141,6 +1170,12 @@ pub async fn bestaetigen(
             Some(t) => Some(anmeldung::pruefe_ziel(conn, einsatz_id, Some(t)).await?),
             None => stand.ziel(),
         };
+        if let Some(geprueft) = &geprueft {
+            let platz = bestaetigung::platz_der_kraft(conn, einsatz_id, ziel).await?;
+            if platz.braucht_mehr_als(geprueft) {
+                return Ok(Err(NichtBestaetigt::ZielGeaendert));
+            }
+        }
         let eingabe = Bestaetigung {
             ziel,
             // Je Versuch neu: `write_retry!` kann den Block wiederholen.
@@ -1222,6 +1257,9 @@ pub async fn bestaetigen(
         crate::routes::einsatz_personal::sse_personal(&state, einsatz_id, k.ep_id);
         if let Some(eid) = k.einheit_id {
             crate::routes::einsatz_einheit::sse_einheit(&state, einsatz_id, eid);
+        }
+        if let Some(fid) = k.fahrzeug_id {
+            crate::routes::einsatz_fahrzeug::sse_fahrzeug(&state, einsatz_id, fid);
         }
     }
     Ok(Json(helfer::laden(&state.pool, einsatz_id, kopplung_id).await?).into_response())

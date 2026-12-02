@@ -2591,6 +2591,40 @@ async fn raus(l: &Lage, cookie: &str) -> StatusCode {
         .0
 }
 
+/// Die nicht gestrichenen Ereignisse der Kräfte-Zeitachse einer Person als `(art, quelle)`.
+async fn zeitachse_der_kraft(l: &Lage, ep: i64) -> Vec<(String, String)> {
+    let (s, z) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/personnel/{ep}/timeline", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{z}");
+    z["ereignisse"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e.get("gestrichen_at").is_none())
+        .map(|e| {
+            (
+                e["art"].as_str().unwrap().to_string(),
+                e["quelle"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+/// Wie viele ETB-Einträge den Text enthalten.
+async fn etb_mit(l: &Lage, text: &str) -> usize {
+    common::system_etb_inhalte(&l.app, &l.admin, l.einsatz)
+        .await
+        .iter()
+        .filter(|t| t.contains(text))
+        .count()
+}
+
 #[tokio::test]
 async fn bestaetigen_mit_admit_legt_kraft_an() {
     let l = lage().await;
@@ -2612,6 +2646,11 @@ async fn bestaetigen_mit_admit_legt_kraft_an() {
     let ep = kraft["id"].as_i64().unwrap();
     assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
     assert_eq!(v["person"]["id"], ep, "{v}");
+    // Die Aufnahme schreibt die Zeitachse des Initialstatus wie jede Disposition.
+    assert_eq!(
+        zeitachse_der_kraft(&l, ep).await,
+        vec![("alarmierung".to_string(), "status".to_string())]
+    );
 
     // Genau ein ETB-Eintrag für Bestätigung und Aufnahme, ohne Telefon oder Qualifikationen.
     let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
@@ -2768,6 +2807,12 @@ async fn ich_bin_raus_entlaesst_kraft() {
         entlassen["beendet_von"], konto,
         "Akteur ist das Gerätekonto"
     );
+    let zeitachse = zeitachse_der_kraft(&l, ep).await;
+    assert_eq!(
+        zeitachse.last().map(|(art, _)| art.as_str()),
+        Some("entlassung"),
+        "Entlassung auf der Zeitachse: {zeitachse:?}"
+    );
     let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
     let eintraege: Vec<&String> = etb
         .iter()
@@ -2846,4 +2891,199 @@ async fn ich_bin_raus_nach_entlassung_durch_leitung() {
         vec!["Helfer „Max M.“ hat sich abgemeldet."],
         "genau ein Eintrag: {etb:?}"
     );
+}
+
+/// Wiederholtes Bestätigen mit `admit` (Antwort verloren, Dialog mit vorgewählter Aufnahme):
+/// die schon aufgenommene, aktive Kraft bleibt, keine zweite, kein zweiter Aufnahme-Eintrag.
+/// Nach dem Entlassen durch die Leitung legt `admit` eine neue an.
+#[tokio::test]
+async fn admit_zweimal_legt_keine_zweite_kraft_an() {
+    let l = lage().await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let ziel = json!({"kind": "unit", "id": l.einheit});
+    let body = json!({"is_tracker": false, "admit": {}, "expected_target": ziel});
+    let (s, v) = bestaetigen_roh(&l, gid, body.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+
+    let (s, v) = bestaetigen_roh(&l, gid, body.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let max: Vec<Value> = kraefte(&l, false)
+        .await
+        .into_iter()
+        .filter(|k| k["name"] == "Max M.")
+        .collect();
+    assert_eq!(max.len(), 1, "genau eine aktive Kraft: {max:?}");
+    assert_eq!(max[0]["id"], ep);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+    assert_eq!(v["person"]["id"], ep, "{v}");
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 1);
+
+    // Ein anderes Ziel im selben Aufruf gilt; die Kraft bleibt, wo sie ist.
+    let staffel = common::einheit_bilden(&l.app, &l.admin, l.einsatz, "San-Trupp 3").await;
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": false, "admit": {}, "target": {"kind": "unit", "id": staffel}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        gespeichertes_ziel(&l.pool, gid).await,
+        Some(json!({"kind": "unit", "id": staffel}))
+    );
+    assert_eq!(kraft_namens(&l, "Max M.").await["einheit_id"], l.einheit);
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 1);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+
+    // Entlassen durch die Leitung: `admit` nimmt neu auf.
+    let (s, v) = anfrage(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/personnel/{ep}/stand-down", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = bestaetigen_roh(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let neu = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    assert_ne!(neu, ep);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(neu));
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 2);
+}
+
+/// Fahrzeug als Ziel: die neue Kraft wird Besatzung des Fahrzeugs und kommt an dessen Einheit,
+/// wie beim Disponieren mit Fahrzeug; ohne Einheit des Fahrzeugs nur Besatzung.
+#[tokio::test]
+async fn admit_mit_fahrzeug_als_ziel_setzt_auf_die_besatzung() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Max M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraft_namens(&l, "Max M.").await;
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert!(kraft["einheit_id"].is_null(), "{kraft}");
+
+    let (s, v) = anfrage(
+        &l.app,
+        "PUT",
+        &format!(
+            "/api/incidents/{}/units/{}/vehicles/{}",
+            l.einsatz, l.einheit, l.fahrzeug
+        ),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Erika M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraft_namens(&l, "Erika M.").await;
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+
+    // Ein Stammsatz ebenso.
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Paul").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "personal_id": stamm})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraefte(&l, false)
+        .await
+        .into_iter()
+        .find(|k| k["personal_id"] == stamm)
+        .expect("Stammsatz disponiert");
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+}
+
+/// Beschränkt ein Modul des Einsatzes auf System-Admins (Override, LFH-132).
+async fn modul_nur_fuer_admins(l: &Lage, modul: &str) {
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        &format!("/api/incidents/{}/module-overrides/{modul}", l.einsatz),
+        &l.admin,
+        Some(&json!({"sichtbar": true, "benoetigte_rolle": "admin"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Aufnahme und Stammsatz schreiben in Personal und an den Platz: ohne Recht am Modul Personal,
+/// Einheiten bzw. Fahrzeuge 403, und nichts ist geschrieben. Ohne Kraft genügt die Leitung.
+#[tokio::test]
+async fn aufnahme_braucht_die_zielmodule() {
+    let l = lage().await;
+    let leitung_id = benutzer_anlegen(&l.app, &l.admin, "leitung", "keine").await;
+    rolle_setzen(&l.app, &l.admin, l.einsatz, leitung_id, "einsatzleitung").await;
+    let leitung = login_cookie(&l.app, "leitung", "leitungpw1").await;
+    let als_leitung = |gid: i64, body: Value| {
+        let app = l.app.clone();
+        let leitung = leitung.clone();
+        let pfad = format!("/api/incidents/{}/helpers/{gid}/confirm", l.einsatz);
+        async move { anfrage_json(&app, "POST", &pfad, &leitung, Some(&body)).await }
+    };
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
+    let (an_einheit, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (am_fahrzeug, _) = anmelden(&l, "vehicle", l.fahrzeug, "Erika M.").await;
+    let einheit = json!({"kind": "unit", "id": l.einheit});
+    let fahrzeug = json!({"kind": "vehicle", "id": l.fahrzeug});
+
+    modul_nur_fuer_admins(&l, "einheiten").await;
+    for body in [
+        json!({"is_tracker": false, "admit": {}, "expected_target": einheit}),
+        json!({"is_tracker": false, "personal_id": stamm, "expected_target": einheit}),
+    ] {
+        let (s, v) = als_leitung(an_einheit, body.clone()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}: {v}");
+    }
+    modul_nur_fuer_admins(&l, "fahrzeuge").await;
+    let (s, v) = als_leitung(
+        am_fahrzeug,
+        json!({"is_tracker": false, "admit": {}, "expected_target": fahrzeug}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    // Ohne Ziel braucht es weder Einheiten noch Fahrzeuge: das 403 kommt vom Modul Personal.
+    let (ohne_ziel, _) = anmelden_mit_profil(&l, "Olaf O.", json!([])).await;
+    sqlx::query("UPDATE geraet_kopplung SET einheit_id = NULL WHERE id = ?")
+        .bind(ohne_ziel)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = als_leitung(ohne_ziel, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "vor der Sperre: {v}");
+    modul_nur_fuer_admins(&l, "personal").await;
+    let (ohne_ziel, _) = anmelden_mit_profil(&l, "Jana J.", json!([])).await;
+    sqlx::query("UPDATE geraet_kopplung SET einheit_id = NULL WHERE id = ?")
+        .bind(ohne_ziel)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = als_leitung(ohne_ziel, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, ohne_ziel).await, "unbestaetigt");
+    assert_eq!(helfer_zustand(&l.pool, an_einheit).await, "unbestaetigt");
+    assert_eq!(helfer_zustand(&l.pool, am_fahrzeug).await, "unbestaetigt");
+    let namen: Vec<Value> = kraefte(&l, false)
+        .await
+        .into_iter()
+        .map(|k| k["name"].clone())
+        .collect();
+    assert_eq!(
+        namen,
+        vec![json!("Olaf O.")],
+        "nur die Kraft vor der Sperre"
+    );
+
+    // Ohne Kraft braucht die Bestätigung keines der Module.
+    let (s, v) = als_leitung(
+        an_einheit,
+        json!({"is_tracker": false, "expected_target": einheit}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
 }
