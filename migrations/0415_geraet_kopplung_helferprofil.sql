@@ -9,3 +9,5 @@ ALTER TABLE geraet_kopplung ADD COLUMN helfer_geraet_id INTEGER
     REFERENCES helfer_geraet(id) ON DELETE SET NULL;
 ALTER TABLE geraet_kopplung ADD COLUMN ortung_gewuenscht INTEGER NOT NULL DEFAULT 1
     CHECK (ortung_gewuenscht IN (0, 1));
+
+CREATE INDEX idx_geraet_kopplung_helfer_geraet ON geraet_kopplung (helfer_geraet_id);
