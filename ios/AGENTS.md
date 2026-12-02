@@ -111,14 +111,30 @@ Entscheidung ADR-0090; Server-Seite in `src/AGENTS.md`, „iOS-Push“, Relais i
   Relais mit „Öffnen, um die Meldung zu sehen“. AES-GCM steht in `ios/Gemeinsam`, weil es unter
   Linux kein CryptoKit gibt; Server und App hält der gemeinsame Fall
   `src-tauri/faelle/push-nutzlast.json` zusammen (Klartext: `push-inhalt.json`).
+- **Nur bekannte Kennungen, Untertitel lokal** (HUEL-02, LLH-2207): die Extension gestaltet nur
+  Meldungen zu Kennungen eines Servers der Liste; eine Kennung, die im Verzeichnis fehlt, bekommt
+  den Rückfall wie eine nicht entschlüsselbare. Hat die App das Verzeichnis noch nie geschrieben
+  (Update ohne Start der App), gilt das Verhalten von vorher, damit Alarme im Übergang nicht
+  schlechter werden: gestalten, Untertitel `s` nur bei alter `serverAnzahl` > 1. Die erste
+  Sicherung ist der sofort gelöschte Schlüssel eines entfernten Servers, das Verzeichnis die
+  zweite. Bei mehr als einem Server ist der Untertitel der Name des Eintrags in der
+  Serverliste, nie `s` aus dem Klartext (den Namen, den der sendende Server sich selbst gibt);
+  `s` gilt nur, wo der Eintrag keinen Namen hat. Grundlage ist `PushVerzeichnis` (Kern: Zahl der
+  Server, Name je Kennung), das die App nach jeder Änderung an Serverliste oder Anmeldungen in
+  die App Group legt (`ios/Gemeinsam/AppGroup.swift`); gemeinsamer Fall mit `server_name` in
+  `push-inhalt.json`.
 - **Native Anfragen an einen Server** gibt es nur drei: `GET /api/shell`, `GET /` für die
   `index.html` des Starts ohne Server (`Vorratsdienst`, ADR-0082) und
   `POST /api/ios-push/unregister` beim Entfernen eines Servers (`Vertragsabruf.meldePushAb`, ohne
-  Sitzung). Die Abmeldung liegt in `PushAnmeldungen.ausstehend`, bis sie erledigt ist
-  (`AusstehendeAbmeldung.isErledigt`: 2xx oder ein 4xx außer 408/429); erst dann fällt der
-  Schlüssel. Versucht wird sie nach dem Entfernen, beim Start und bei jeder Rückkehr in den
-  Vordergrund je einmal, nie in einer Schleife. Eine vierte Anfrage braucht eine neue
-  Entscheidung.
+  Sitzung). Die Abmeldung liegt mit ihrem Nachweis in `PushAnmeldungen.ausstehend`, bis sie
+  erledigt ist (`AusstehendeAbmeldung.isErledigt`: 2xx oder ein 4xx außer 408/429). Der Nachweis
+  (HMAC des Schlüssels über `abmelden:<kennung>`) ist deterministisch und entsteht beim Entfernen;
+  der Schlüssel fällt sofort danach, nicht erst mit der Abmeldung (HUEL-02): sonst entschlüsselte
+  die Extension bei 5xx oder ohne Antwort für immer weiter. Abmeldungen aus einer `push.json` ohne
+  Nachweis bekommen ihn beim Start aus dem noch vorhandenen Schlüssel
+  (`PushAnmeldungen.ergaenzeNachweise`), dann fällt auch dieser. Versucht wird sie nach dem
+  Entfernen, beim Start und bei jeder Rückkehr in den Vordergrund je einmal, nie in einer
+  Schleife. Eine vierte Anfrage braucht eine neue Entscheidung.
 - **Tippen auf eine Meldung** entscheidet `Ablauf` (`meldungAngetippt`): eine unbekannte Kennung
   tut nichts, ein anderer Server wird sichtbar aktiv wie bei einem Wechsel in der Serverliste, der
   Pfad geht durch `Linkregeln.sichererPfad` (Abschnitt `push_pfad` in
@@ -132,5 +148,6 @@ Entscheidung ADR-0090; Server-Seite in `src/AGENTS.md`, „iOS-Push“, Relais i
   die App die Umgebung über `#if DEBUG` (`ios/App/Systemdienste.swift`). Push gegen die Sandbox
   also nur mit Debug: ein Release-Build mit Entwicklungsprofil (Xcode „Run“ oder Profiling in
   Release) meldet `production` zu einem Sandbox-Token, APNs lehnt ab, der Server löscht die
-  Anmeldung. App und Extension teilen App Group und Schlüsselbund-Gruppe; die Zahl der Server legt
-  die App für den Untertitel in die `UserDefaults` der App Group (Privacy-Manifest: Grund 1C8F.1).
+  Anmeldung. App und Extension teilen App Group und Schlüsselbund-Gruppe; das `PushVerzeichnis`
+  (Zahl der Server, lokaler Name je Kennung) legt die App in die `UserDefaults` der App Group
+  (Privacy-Manifest: Grund 1C8F.1).
