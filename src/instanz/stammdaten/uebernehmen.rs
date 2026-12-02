@@ -551,6 +551,19 @@ async fn delete_zeile(
         Schluessel::Id => {
             let id: i64 = lokal.parse().unwrap_or(-1);
             if b.art == StammdatenArt::Konto {
+                // Der letzte aktive Admin der Org bleibt (ADR-0137); ohne Herkunft gehört er
+                // danach der Instanz wie jedes am Hub gelöschte Konto.
+                if ist_letzter_aktiver_admin(conn, zuordnung.org_id, id).await? {
+                    let name: String =
+                        sqlx::query_scalar("SELECT benutzername FROM benutzer WHERE id = ?")
+                            .bind(id)
+                            .fetch_one(&mut *conn)
+                            .await?;
+                    ergebnis.hinweise.push(hinweis_letzter_admin(&name, true));
+                    herkunft::delete(conn, zuordnung.id, b.art, &l.schluessel).await?;
+                    ergebnis.geaendert = true;
+                    return Ok(Loeschung::Erledigt);
+                }
                 let n = sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ? AND aktiv = 1")
                     .bind(id)
                     .execute(&mut *conn)
@@ -631,6 +644,39 @@ async fn delete_zeile(
     herkunft::delete(conn, zuordnung.id, b.art, &l.schluessel).await?;
     ergebnis.geaendert = true;
     Ok(Loeschung::Erledigt)
+}
+
+/// Ob das Konto `id` der letzte aktive System-Admin der Org `org_id` ist (LLH-2357, ADR-0137).
+/// Gezählt wird je Org wie in `verweigere_admin_lockout` (`src/routes/benutzer.rs`, LFH-1123):
+/// ein Admin einer fremden Org kann diese nicht verwalten. Dann nimmt die Übernahme ihm weder
+/// Rolle noch Aktivität, sonst bliebe die Org ohne Verwaltung; an einer Instanz mit mehreren Orgs
+/// wüchse keiner nach (ADR-0134).
+async fn ist_letzter_aktiver_admin(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+) -> Result<bool, AppError> {
+    let letzter: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM benutzer \
+                         WHERE id = ?1 AND org_id = ?2 AND system_rolle = ?3 AND aktiv = 1) \
+            AND NOT EXISTS (SELECT 1 FROM benutzer \
+                             WHERE id <> ?1 AND org_id = ?2 AND system_rolle = ?3 AND aktiv = 1)",
+    )
+    .bind(id)
+    .bind(org_id)
+    .bind(crate::auth::ROLLE_ADMIN)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(letzter)
+}
+
+fn hinweis_letzter_admin(name: &str, geloescht: bool) -> String {
+    let wie = if geloescht {
+        "ist am Hub gelöscht und bleibt hier Admin"
+    } else {
+        "bleibt hier Admin"
+    };
+    format!("Konto „{name}“ {wie}: es ist der letzte aktive Admin dieser Organisation.")
 }
 
 /// Ob ein Fehler eine Regel der Datenbank ist (dann bleibt die Zeile draußen), kein Defekt.
@@ -741,11 +787,37 @@ pub async fn uebernehmen(
         }
         let daten = l.daten.as_ref().expect("geprüft");
         let mut uebersetzt = translate(conn, zuordnung, b, daten).await?;
+        // Das Konto hier, falls die Zeile schon übernommen ist.
+        let lokales_konto: Option<i64> = if *a == StammdatenArt::Konto {
+            herkunft::find_lokal(conn, zuordnung.id, *a, &l.schluessel)
+                .await?
+                .and_then(|lokal| lokal.parse().ok())
+        } else {
+            None
+        };
+        let mut umgeschrieben = false;
         if *a == StammdatenArt::Konto
             && mehrere_orgs
             && uebersetzt["system_rolle"].as_str() == Some(crate::auth::ROLLE_ADMIN)
         {
             uebersetzt["system_rolle"] = Value::from(crate::auth::ROLLE_KEINER);
+            umgeschrieben = true;
+        }
+        // Herabstufen oder Deaktivieren nimmt der Org nie ihren letzten aktiven Admin (ADR-0137);
+        // der Rest der Zeile kommt an.
+        if let Some(id) = lokales_konto {
+            let entmachtet = uebersetzt["system_rolle"].as_str() != Some(crate::auth::ROLLE_ADMIN)
+                || uebersetzt["aktiv"].as_i64() == Some(0);
+            if entmachtet && ist_letzter_aktiver_admin(conn, zuordnung.org_id, id).await? {
+                uebersetzt["system_rolle"] = Value::from(crate::auth::ROLLE_ADMIN);
+                uebersetzt["aktiv"] = Value::from(1);
+                umgeschrieben = false;
+                ergebnis
+                    .hinweise
+                    .push(hinweis_letzter_admin(&zeilen_name(l), false));
+            }
+        }
+        if umgeschrieben {
             ergebnis.hinweise.push(format!(
                 "Konto „{}“ ist am Hub Admin, hier nicht: diese Instanz trägt mehrere Organisationen.",
                 zeilen_name(l)
@@ -768,18 +840,14 @@ pub async fn uebernehmen(
             let hinweise = check_org_einstellungen(conn, zuordnung.org_id, &mut uebersetzt).await?;
             ergebnis.hinweise.extend(hinweise);
         }
-        let vorher_aktiv: Option<bool> = if *a == StammdatenArt::Konto {
-            match herkunft::find_lokal(conn, zuordnung.id, *a, &l.schluessel).await? {
-                Some(lokal) => {
-                    sqlx::query_scalar("SELECT aktiv FROM benutzer WHERE id = ?")
-                        .bind(lokal.parse::<i64>().unwrap_or(-1))
-                        .fetch_optional(&mut *conn)
-                        .await?
-                }
-                None => None,
+        let vorher_aktiv: Option<bool> = match lokales_konto {
+            Some(id) => {
+                sqlx::query_scalar("SELECT aktiv FROM benutzer WHERE id = ?")
+                    .bind(id)
+                    .fetch_optional(&mut *conn)
+                    .await?
             }
-        } else {
-            None
+            None => None,
         };
         sqlx::query("SAVEPOINT stammdaten_zeile")
             .execute(&mut *conn)

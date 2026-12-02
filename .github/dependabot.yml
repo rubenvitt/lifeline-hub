@@ -4,7 +4,7 @@
 # eingefrorenen Lockfile-Versionen (RUSTSEC/GHSA), Dependabot hebt die Versionen an. Ohne das
 # zweite Stück bliebe jeder Fund Handarbeit.
 #
-# Gruppiert wird bewusst grob: drei Ökosysteme × wöchentlich × einzeln wären an einem Montag
+# Gruppiert wird bewusst grob: vier Ökosysteme × wöchentlich × einzeln wären an einem Montag
 # leicht 30 Pull Requests, und ein Stapel, den niemand durchsieht, ist so gut wie kein Stapel.
 # Major-Updates bleiben einzeln — die will man einzeln lesen.
 version: 2
@@ -20,6 +20,11 @@ updates:
     groups:
       rust-minor-und-patch:
         update-types: [minor, patch]
+    # Karenzzeit für Crates (LLH-2213, scripts/AGENTS.md, „Karenzzeit für Crates und Actions“):
+    # eine Version kommt erst 14 Tage nach ihrer Veröffentlichung, damit ein zurückgezogenes oder
+    # kompromittiertes Release vorher auffällt. Sicherheits-Updates umgehen den cooldown.
+    cooldown:
+      default-days: 14
     commit-message:
       prefix: 'chore(deps)'
 
@@ -135,5 +140,29 @@ updates:
     groups:
       actions:
         update-types: [minor, patch]
+    # Karenzzeit für Actions (LLH-2213, scripts/AGENTS.md, „Karenzzeit für Crates und Actions“):
+    # ein neuer SHA kommt erst sieben Tage nach dem Release der Action.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'
+
+  # Android (LLH-2213): Bibliotheken und Plugins stehen nur im Versionskatalog
+  # `android/gradle/libs.versions.toml` (android/AGENTS.md), Gradle im Wrapper. Ein Eintrag für
+  # `/android` deckt beide Apps und beide Kerne ab: `kern` und `helferkern` sind `includeBuild`
+  # und lesen denselben Katalog. Die SDK-Plattform steht in scripts/android/sdk-version.sh und
+  # gehört nicht hierher.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      android-minor-und-patch:
+        update-types: [minor, patch]
+    # Karenzzeit wie bei den Actions.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: 'chore(deps)'
