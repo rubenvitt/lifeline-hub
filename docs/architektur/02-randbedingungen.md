@@ -1,6 +1,6 @@
 # 2. Randbedingungen
 
-Stand: 23.10.2026 (alpha dcc500f5).
+Stand: 02.12.2026 (Superpowers statt OpenSpec, LLH-2272).
 
 Dieses Kapitel nennt die Vorgaben, die den Entwurf begrenzen. Die Regeln selbst stehen in den
 verlinkten Dateien; hier steht nur, dass es sie gibt und was sie für die Architektur bedeuten.
@@ -32,7 +32,7 @@ verlinkten Dateien; hier steht nur, dass es sie gibt und was sie für die Archit
 | Branches: `alpha` ist Entwicklungs- und Vorabkanal, `beta` Vorabkanal, `main` stabil; Freigaben als Merge-Commit, nicht Squash | Releases je Kanal über semantic-release aus Conventional Commits | [`release.config.mjs`](../../release.config.mjs), `branches`; [`migrations/AGENTS.md`](../../migrations/AGENTS.md), Abschnitt „Backend — Migrationsvergabe“ |
 | Release erst nach grünem Bau aller Plattformen, Ausrollen per Pull-Agent auf dem Zielserver | Kein eingehender Weg von GitHub auf den Server | [`scripts/AGENTS.md`](../../scripts/AGENTS.md); Kopf von [`.github/workflows/deployment.yml`](../../.github/workflows/deployment.yml) |
 | Ein Gate vor jedem Merge: `scripts/check-all.sh`, die CI ruft es unverändert | Neue Prüfungen kommen ins Skript, nicht in die Workflows | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Qualitäts-Gates“; [`scripts/AGENTS.md`](../../scripts/AGENTS.md); [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
-| Planung über OpenSpec (Änderungszyklus), Arbeitsdisziplin über Superpowers; eine Change nur auf der Route `entwurf` | Entscheidungen haben eine Herleitung im Archiv (`openspec/changes/archive/*/design.md`) | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Planung und Ausführung“ |
+| Änderungszyklus und Arbeitsdisziplin über Superpowers; Design-Doc und Plan nur auf der Route `entwurf`; OpenSpec ist eingefrorenes Archiv | Neue Entscheidungen haben ihre Herleitung in einem Design-Doc unter `docs/superpowers/specs/`, ältere im Archiv (`openspec/changes/archive/*/design.md`); unter `openspec/` entsteht nichts Neues (Schritt 13 des Sammel-Gates) | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Planung und Ausführung — Superpowers“; [ADR-0069](entscheidungen/ADR-0069-superpowers-traegt-den-aenderungszyklus.md) |
 | Aufgabenverwaltung in Zunder; alte Kennungen `LFH-<n>` bleiben gültig | Kennungen in Kommentaren, Commits und dieser Doku führen auf Aufgaben | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Zunder“ |
 | Regeln liegen in `AGENTS.md`-Dateien beim betroffenen Code; es gibt keine `CLAUDE.md` | Eine Regel steht genau einmal; diese Doku verweist darauf | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Wo die Regeln stehen“ |
 | Lizenzauflagen der Fremddaten: Pflicht-Attribution, teils nur nicht-gewerbliche Nutzung (NINA), ODbL für OpenStreetMap | Attribution reist mit jeder Fachebene bis in die Karte; ein gewerblicher Betreiber schaltet NINA mit `--nina false` ab (LLH-2104) | [`docs/fachebenen-quellen.md`](../fachebenen-quellen.md) |
