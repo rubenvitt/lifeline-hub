@@ -15,6 +15,8 @@ struct HelferApp: App {
         WindowGroup {
             Hauptansicht(modell: modell)
                 .onOpenURL { modell.oeffne($0) }
+                // Aufträge, Ort und Personen nicht im App-Umschalter (LLH-2208).
+                .umschalterschutz(Farbe.grund)
                 .onChange(of: scenePhase, initial: true) { _, neu in
                     modell.szene(aktiv: neu == .active)
                 }

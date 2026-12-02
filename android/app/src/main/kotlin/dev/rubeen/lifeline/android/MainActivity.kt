@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Lagekarte, Personen und Gesundheitsdaten nicht als Bild in „Letzte Apps“ (LLH-2208).
+        schuetzeUmschalter()
         val testzustand = testzustand(intent)
         val app = application as LifelineApp
         val fabrik = app.webviewFabrik
