@@ -10,10 +10,9 @@
  *  - **Vier Anlässe mit eigener Farbe, der Rest „Übrige“** (`theme/tokens.ts`,
  *    `anlassVerlaufFarben*`). Die Ablesung je Säule nennt trotzdem jeden Anlass einzeln.
  */
-import dayjs from 'dayjs';
 import type { Person, PersonAnlass } from '../../api/types';
-import { inZone, type AnzeigeKonventionen } from '../../anzeige/format';
-import { stunde as stundeDerZone } from '../../anzeige/zeitDarstellung';
+import type { AnzeigeKonventionen } from '../../anzeige/format';
+import { bandVon, stundenFenster } from '../../components/instrument/diagramm';
 import { ANLASS_REIHE, ANLASS_WORT } from '../../personen/personMeta';
 import type { AnlassbildSchluessel } from '../../personen/personenBilanz';
 import type { AnlassVerlaufTon } from '../../theme/tokens';
@@ -21,8 +20,6 @@ import { wireAlsEpoche } from './lagebild';
 
 /** Breite des Fensters in Stunden. */
 export const VERLAUF_STUNDEN = 12;
-
-const STUNDE_MS = 60 * 60_000;
 
 /** Stapelfolge von unten nach oben: die vier farbigen Anlässe, dann „Übrige“. */
 export const VERLAUF_TOENE = [
@@ -90,28 +87,21 @@ export function kontakteJeStunde(
   konv: AnzeigeKonventionen,
   stunden: number = VERLAUF_STUNDEN,
 ): Verlauf {
-  // Beginn der laufenden Stunde in der Anzeigezone; Stundengrenzen sind dort und in UTC dieselben
-  // Augenblicke, außer bei Zonen mit halbem Versatz — deshalb über die Zone.
-  const jetztWire = dayjs(jetzt).utc().format('YYYY-MM-DD HH:mm:ss');
-  const laufendBeginn = inZone(jetztWire, konv).startOf('hour').valueOf();
-  const start = laufendBeginn - (stunden - 1) * STUNDE_MS;
-  const saeulen: VerlaufStunde[] = Array.from({ length: stunden }, (_, i) => {
-    const beginn = start + i * STUNDE_MS;
-    return {
-      beginn,
-      stunde: stundeDerZone(dayjs(beginn), konv),
-      gesamt: 0,
-      je: leereZaehlung(VERLAUF_TOENE),
-      jeAnlass: leereZaehlung<AnlassbildSchluessel>([...ANLASS_REIHE, 'ohne']),
-      laufend: i === stunden - 1,
-    };
-  });
+  // Fenster und Stunden aus der Zeitskala des Diagramm-Baukastens (Stunden der Anzeigezone).
+  const { fenster, baender } = stundenFenster(jetzt, stunden, konv);
+  const saeulen: VerlaufStunde[] = baender.map((b) => ({
+    ...b,
+    gesamt: 0,
+    je: leereZaehlung(VERLAUF_TOENE),
+    jeAnlass: leereZaehlung<AnlassbildSchluessel>([...ANLASS_REIHE, 'ohne']),
+  }));
   let imFenster = 0;
   for (const p of personen) {
     if (p.status === 'vermisst' || !p.erfasst_at) continue;
     const t = wireAlsEpoche(p.erfasst_at);
-    if (!Number.isFinite(t) || t < start || t > jetzt) continue;
-    const s = saeulen[Math.min(stunden - 1, Math.floor((t - start) / STUNDE_MS))];
+    const i = t > jetzt ? null : bandVon(fenster, stunden, t);
+    if (i == null) continue;
+    const s = saeulen[i];
     s.gesamt++;
     s.je[anlassTon(p.anlass)]++;
     s.jeAnlass[p.anlass ?? 'ohne']++;
@@ -132,4 +122,17 @@ export function ablesung(s: VerlaufStunde): string {
   );
   if (s.jeAnlass.ohne > 0) teile.push(`ohne Anlass ${s.jeAnlass.ohne}`);
   return [kopf, ...teile].join(' · ');
+}
+
+/**
+ * Aussage des Bilds „Kontakte je Stunde“ (zugänglicher Name): Fenster, Summe und Spitze.
+ * „Kontakte je Stunde 03 bis 14 Uhr: 76 Kontakte, Spitze 10 Uhr mit 11“. Rein.
+ */
+export function verlaufAussage(v: Verlauf): string {
+  const erste = v.stunden[0];
+  const letzte = v.stunden[v.stunden.length - 1];
+  if (!erste || !letzte) return 'Kontakte je Stunde';
+  const summe = `${v.imFenster} ${v.imFenster === 1 ? 'Kontakt' : 'Kontakte'}`;
+  const spitze = v.spitze ? `, Spitze ${v.spitze.stunde} Uhr mit ${v.spitze.gesamt}` : '';
+  return `Kontakte je Stunde ${erste.stunde} bis ${letzte.stunde} Uhr: ${summe}${spitze}`;
 }

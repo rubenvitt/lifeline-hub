@@ -1,4 +1,11 @@
 import type { BelegungVerlaufEintrag, StandVerlaufEintrag } from '../api/types';
+import {
+  fensterUeber,
+  runde,
+  stufenPfad,
+  wertskala,
+  zeitX,
+} from '../components/instrument/diagramm';
 import { personenZahl } from './betreuungText';
 
 /**
@@ -72,8 +79,10 @@ export interface StufenGeometrie {
 const LUFT = 0.1;
 
 /**
- * Geometrie in einem Feld `breite × hoehe`; `null` mit weniger als zwei Zeitpunkten (keine
- * Zeitspanne, keine Linie). `bezug` ist die Plangröße bzw. Kapazität, `null` wenn unbekannt.
+ * Geometrie in einem Feld `breite × hoehe` aus den Kernen des Diagramm-Baukastens (Fenster erste
+ * bis letzte Meldung, Skala ab 0 mit Bezugsgröße, Stufenpfad); `null` mit weniger als zwei
+ * Zeitpunkten (keine Zeitspanne, keine Linie). `bezug` ist die Plangröße bzw. Kapazität, `null`
+ * wenn unbekannt.
  */
 export function stufenGeometrie(
   stufen: readonly Stufe[],
@@ -82,18 +91,24 @@ export function stufenGeometrie(
   hoehe: number,
 ): StufenGeometrie | null {
   if (stufen.length < 2) return null;
-  const t0 = stufen[0].t;
-  const spanne = stufen[stufen.length - 1].t - t0;
-  if (spanne <= 0) return null;
-  const oben = Math.max(bezug ?? 0, ...stufen.map((s) => s.wert)) * (1 + LUFT) || 1;
-  const x = (t: number) => runde(((t - t0) / spanne) * breite);
-  const y = (n: number) => runde(hoehe - (n / oben) * hoehe);
-  const punkte = stufen.map((s) => ({ x: x(s.t), y: y(s.wert), stufe: s }));
-  const d = punkte.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `H ${p.x} V ${p.y}`)).join(' ');
-  return { d, punkte, bezugY: bezug == null ? null : y(bezug) };
+  const fenster = fensterUeber(stufen[0].t, stufen[stufen.length - 1].t);
+  if (!fenster) return null;
+  const skala = wertskala(
+    stufen.map((s) => s.wert),
+    hoehe,
+    { abNull: true, luft: LUFT, zusatz: [bezug] },
+  );
+  const punkte = stufen.map((s) => ({
+    x: runde(zeitX(fenster, s.t, breite)),
+    y: runde(skala.y(s.wert)),
+    stufe: s,
+  }));
+  return {
+    d: stufenPfad(punkte),
+    punkte,
+    bezugY: bezug == null ? null : runde(skala.y(bezug)),
+  };
 }
-
-const runde = (v: number) => Math.round(v * 100) / 100;
 
 const ca = (s: Stufe) => (s.geschaetzt ? 'etwa ' : '');
 

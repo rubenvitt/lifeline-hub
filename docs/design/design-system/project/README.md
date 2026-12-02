@@ -44,6 +44,7 @@ die Karten deckungsgleich.
 | Kennzeichnung ohne Zustand (ad-hoc, Rolle, Typ, Herkunft)                                       | `Marke` (entfernbar mit `onEntfernen`), nie rohes `Tag`                                                                                          | `Status`                           |
 | Sichtungskategorie                                                                              | `SichtungsTag`                                                                                                                                   | `Sichtung`                         |
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
+| Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |
@@ -124,6 +125,7 @@ die Karten deckungsgleich.
 - **Kopfaktion mit wechselndem Wortlaut (frei und gesperrt)** (`components/BreiteHalten/`, Gruppe Bedienung)
 - **Dashboard-Baukasten (Abschnitte, Gliederung, Strom)** (`components/DashboardListen/`, Gruppe Flächen)
 - **Tabelle: KatalogTabelle mit Suche, Spalten, Filtern und Zeilenmenü** (`components/Tabelle/`, Gruppe Daten)
+- **Diagramm-Baukasten (Säulen, Stufe, Spannenbalken, Ablesung)** (`components/Diagramm/`, Gruppe Daten)
 - **Zeitdarstellung (taktisch und Datum mit Uhrzeit)** (`components/Zeitdarstellung/`, Gruppe Daten)
 - **Zeiteingabe (Wert mit Schnellwahl, leer, unlesbar)** (`components/Zeiteingabe/`, Gruppe Formular)
 - **Ortsfeld (leer, verortet, nur Text; Kartenbild nur in der App)** (`components/Ortsfeld/`, Gruppe Formular)
@@ -349,6 +351,16 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
 - **Keine erfundenen Daten:** was ohne Datenquelle ist, wird weggelassen,
   trägt sein Ticket im Code-Kommentar und wird als **Abwesenheit** getestet. Eingelöst:
   Evakuiert, Pegel auf Platz 1, Rückmeldung, ETB-Zählung.
+- **Diagramm-Baukasten**: jedes Diagramm ist eigenes SVG aus
+  `components/instrument/diagramm/`, kein Diagrammpaket. Die Geometrie rechnen reine Kerne
+  (`zeitskala`, `wertskala`, `pfade`, `saeulen`, `spannen`, `ablesung`), Vitest pinnt sie; ein
+  Diagramm setzt nur seine fachlichen Regeln als Optionen (festes Fenster statt Dehnen, Achse ab 0,
+  Mindestspanne, Bezugsgröße). Gezeichnet wird in `Diagramm`, in Pixeln der gemessenen Breite:
+  EIN Bild mit Aussage (`role="img"`, Zeichnung `aria-hidden`), EIN Tab-Stopp, Ablesung als
+  schwebende Box per Zeiger, Finger und Pfeiltasten, die Tastatur-Ablesung über `aria-live`.
+  Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
+  gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
+  Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
 - **Rollen der Übersichten**: der Überblick sagt, was zu tun ist (Startliste eines neuen Einsatzes, nächste
   Marken, offene Vorgänge samt Aufträgen und Meldungen, Abschnitte, Entscheidungen; ohne
   Kennzahlenband), das Lagebild, was los ist (Betroffene, Kräfte, Vermisste, Gefahren,

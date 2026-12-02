@@ -79,6 +79,7 @@ import {
   WarnstufenHinweis,
   Zeitachseneintrag,
   useRollen,
+  schriftStil,
 } from '../../src/components/instrument';
 import { GrossKennzahl, GrossZeile, GrossZeilen } from '../../src/components/grossbild';
 import SichtungsTag from '../../src/components/SichtungsTag';
@@ -137,6 +138,27 @@ import { useZeichenTheme } from '../../src/zeichen/useZeichenTheme';
 import EinheitZeichen, { FahrzeugZeichen } from '../../src/kraefte/EinheitZeichen';
 import { baueTzProps, schadenTz, type TzProps } from '../../src/pages/lagekarte/taktischesZeichen';
 import Geheimfeld from '../../src/components/Geheimfeld';
+import {
+  Ablesungsband,
+  Ablesungslinie,
+  Bezugslinie,
+  Diagramm,
+  Grundlinie,
+  JetztLinie,
+  Punktmarke,
+  Saeulen,
+  Spannenbalken,
+  Verlaufspfad,
+  Zeitachse,
+  bandAn,
+  naechsterPunkt,
+  saeulenGeometrie,
+  spannenGeometrie,
+  stufenPfad,
+  wertskala,
+  zeileAn,
+} from '../../src/components/instrument/diagramm';
+import { anlassVerlaufFarbe } from '../../src/theme/statusFarben';
 import type { AdapterGeheimnisAnzeige } from '../../src/api/types';
 
 /** Die Vorschauen zeigen die Stufe des Fükw, des primären Kontexts. */
@@ -578,6 +600,203 @@ const ZEIT_LAGE = '2026-10-09T07:05:00Z';
  * Die drei Rollen der Zeitdarstellung in beiden Darstellungen, je Zeile eine Rolle. Die Form
  * „heute“ von `kurz` fehlt: sie hinge am Tag des Laufs.
  */
+/** Breite der Diagramme in der Karte (jsdom misst nicht; die Karte ist 720 px breit). */
+const DS_DIAGRAMM_BREITE = 640;
+const DS_TOENE = [
+  'verletzung',
+  'internistisch',
+  'intoxikation',
+  'hitze_kaelte',
+  'uebrige',
+] as const;
+const DS_TON_WORT = ['Verletzung', 'Internistisch', 'Intoxikation', 'Hitze/Kälte', 'Übrige'];
+const DS_STUNDEN = [2, 4, 6, 9, 7, 5, 8, 11, 6, 4, 5, 3].map((gesamt, i) => {
+  const je = Object.fromEntries(DS_TOENE.map((t) => [t, 0])) as Record<
+    (typeof DS_TOENE)[number],
+    number
+  >;
+  for (let k = 0; k < gesamt; k++) je[DS_TOENE[(k + i) % 5]]++;
+  return { stunde: String(9 + i).padStart(2, '0'), gesamt, je };
+});
+const DS_STUFEN = [
+  { t: 0, wert: 12 },
+  { t: 50, wert: 30 },
+  { t: 105, wert: 41 },
+  { t: 150, wert: 58 },
+];
+const DS_VORGAENGE = [
+  {
+    name: 'NF 3 · 2 RTW',
+    phasen: [
+      [40, 65, 'zusage'],
+      [65, 110, 'eintreffen'],
+    ],
+  },
+  {
+    name: 'NF 7 · Betreuungszug',
+    phasen: [
+      [135, 155, 'zusage'],
+      [155, null, 'eintreffen'],
+    ],
+  },
+  { name: 'NF 8 · Feldbetten 80', phasen: [[230, null, 'zusage']] },
+] as const;
+
+/** Säulen, Stufe und Spannenbalken aus dem Diagramm-Baukasten mit Beispieldaten. */
+function DiagrammBeispiel() {
+  const { token, rollen } = useRollen();
+  const farbe = (t: (typeof DS_TOENE)[number]) => anlassVerlaufFarbe(t, token);
+  // Skala über die Höhe ohne Kopf (Platz für die Spitze), Säulen auf der Grundlinie bei 96.
+  const skala = wertskala([11], 72, { abNull: true, mindestOben: 4 });
+  const saeulen = (breite: number) =>
+    saeulenGeometrie(
+      DS_STUNDEN.map((s) => s.je),
+      DS_TOENE,
+      breite,
+      96,
+      { ...skala, y: (v: number) => skala.y(v) + 24 },
+    );
+  const stufe = (breite: number) => {
+    const skala = wertskala(
+      DS_STUFEN.map((p) => p.wert),
+      84,
+      { abNull: true, luft: 0.1, zusatz: [64] },
+    );
+    return {
+      punkte: DS_STUFEN.map((p) => ({ x: (p.t / 150) * breite, y: skala.y(p.wert) })),
+      bezug: skala.y(64),
+    };
+  };
+  const spannen = (breite: number) =>
+    spannenGeometrie(
+      DS_VORGAENGE.map((v) => v.phasen.map(([von, bis, ton]) => ({ von, bis, ton }))),
+      { von: 0, bis: 300 },
+      260,
+      breite - 140,
+      { zeilenHoehe: 28, balkenHoehe: 16 },
+    );
+  const phasenFarbe = (ton: 'zusage' | 'eintreffen') =>
+    ton === 'zusage'
+      ? { fuellung: rollen.achtungFuellung, kante: rollen.achtung }
+      : { fuellung: rollen.bedienFlaeche, kante: rollen.bedien };
+  return (
+    <Stapel abstand="lg">
+      <Diagramm
+        kennung="ds-diagramm-saeulen"
+        aussage="Kontakte je Stunde 09 bis 20 Uhr: 70 Kontakte, Spitze 16 Uhr mit 11"
+        hoehe={114}
+        ersatzBreite={DS_DIAGRAMM_BREITE}
+        anzahl={DS_STUNDEN.length}
+        stelleAn={(x, _y, f) => bandAn(x, f.breite, DS_STUNDEN.length)}
+        anker={(i, f) => {
+          const s = saeulen(f.breite)[i];
+          return { x: s.x + s.breite / 2, y: s.oben };
+        }}
+        ablesung={(i) => ({
+          kopf: `${DS_STUNDEN[i].stunde} Uhr`,
+          wert: String(DS_STUNDEN[i].gesamt),
+          zeilen: DS_TOENE.map((t, k) => ({
+            wort: DS_TON_WORT[k],
+            wert: String(DS_STUNDEN[i].je[t]),
+            farbe: farbe(t),
+          })).filter((z) => z.wert !== '0'),
+        })}
+      >
+        {({ breite, aktiv }) => {
+          const g = saeulen(breite);
+          return (
+            <>
+              {aktiv != null && (
+                <Ablesungsband x={g[aktiv].x - 1} y={0} breite={g[aktiv].breite + 2} hoehe={96} />
+              )}
+              <Saeulen saeulen={g} farbe={farbe} />
+              <Grundlinie y={96.5} breite={breite} rolle="linieStark" />
+              <Zeitachse
+                y={99}
+                breite={breite}
+                eintraege={g.map((s, i) => ({
+                  x: s.x + s.breite / 2,
+                  text: DS_STUNDEN[i].stunde,
+                  betont: i === g.length - 1,
+                }))}
+              />
+            </>
+          );
+        }}
+      </Diagramm>
+      <Diagramm
+        aussage="Stand evakuiert von etwa 12 auf 58, 4 Meldungen, Plangröße 64"
+        hoehe={96}
+        ersatzBreite={DS_DIAGRAMM_BREITE}
+        anzahl={DS_STUFEN.length}
+        stelleAn={(x, _y, f) =>
+          naechsterPunkt(
+            stufe(f.breite).punkte.map((p) => p.x),
+            x,
+          )
+        }
+        anker={(i, f) => {
+          const p = stufe(f.breite).punkte[i];
+          return { x: p.x, y: p.y + 6 };
+        }}
+        ablesung={(i) => ({
+          kopf: `${DS_STUFEN[i].t} min`,
+          wert: `${DS_STUFEN[i].wert} evakuiert`,
+        })}
+      >
+        {({ breite, aktiv }) => {
+          const g = stufe(breite);
+          return (
+            <g transform="translate(0 6)">
+              <Grundlinie y={84} breite={breite} />
+              <Bezugslinie y={g.bezug} breite={breite} />
+              {aktiv != null && <Ablesungslinie x={g.punkte[aktiv].x} hoehe={84} />}
+              <Verlaufspfad d={stufenPfad(g.punkte)} />
+              {g.punkte.map((p, i) => (
+                <Punktmarke key={i} x={p.x} y={p.y} />
+              ))}
+            </g>
+          );
+        }}
+      </Diagramm>
+      <Diagramm
+        aussage="Nachforderungen von angefordert bis eingetroffen; offen: NF 7, NF 8"
+        hoehe={3 * 28 + 18}
+        ersatzBreite={DS_DIAGRAMM_BREITE}
+        anzahl={DS_VORGAENGE.length}
+        richtung="senkrecht"
+        stelleAn={(_x, y) => zeileAn(y, 0, 28, DS_VORGAENGE.length)}
+        anker={(i) => ({ x: 140, y: i * 28 + 6 })}
+        ablesung={(i) => ({ kopf: DS_VORGAENGE[i].name })}
+      >
+        {({ breite, aktiv }) => {
+          const z = spannen(breite);
+          return (
+            <>
+              {aktiv != null && <Ablesungsband x={0} y={aktiv * 28} breite={breite} hoehe={28} />}
+              {DS_VORGAENGE.map((v, i) => (
+                <text
+                  key={v.name}
+                  x={0}
+                  y={i * 28 + 18}
+                  fill={rollen.text}
+                  style={schriftStil('textKlein')}
+                >
+                  {v.name}
+                </text>
+              ))}
+              <g transform="translate(140 0)">
+                <Spannenbalken zeilen={z} farbe={phasenFarbe} />
+                <JetztLinie x={((260 - 0) / 300) * (breite - 140)} hoehe={3 * 28} />
+              </g>
+            </>
+          );
+        }}
+      </Diagramm>
+    </Stapel>
+  );
+}
+
 function ZeitdarstellungBeispiel() {
   const rollen = [
     ['Zeitpunkt', 'zeitpunkt'],
@@ -2374,6 +2593,25 @@ export const PREVIEWS: readonly PreviewSpec[] = [
     moreDoc: 'components/tabellenFilter.tsx',
     client: true,
     content: () => <TabelleBeispiel />,
+  },
+  {
+    name: 'Diagramm',
+    title: 'Diagramm-Baukasten (Säulen, Stufe, Spannenbalken, Ablesung)',
+    group: 'Daten',
+    height: 826,
+    source: 'components/instrument/diagramm/Diagramm.tsx',
+    ruleHead: 'Diagramm-Baukasten',
+    content: () => <DiagrammBeispiel />,
+    interact: async (container) => {
+      const bilder = container.querySelectorAll('svg[data-lfh="ds-diagramm-saeulen"]');
+      if (bilder.length !== 2) throw new Error('Design System: Säulendiagramm nicht gefunden');
+      for (const bild of bilder) {
+        await act(async () => {
+          bild.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+          bild.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+        });
+      }
+    },
   },
   {
     name: 'Zeitdarstellung',

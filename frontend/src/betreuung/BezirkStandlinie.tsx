@@ -31,9 +31,7 @@ export default function BezirkStandlinie({
       stufen={abfrage.data ?? []}
       bezug={{ wert: plan, text: `Plangröße ${personenZahl(plan)}` }}
       aussage={(von, bis) => stufenAussage(abfrage.data ?? [], plan, von, bis)}
-      punktTitel={(s, zeit) =>
-        `${s.geschaetzt ? '≈ ' : ''}${personenZahl(s.wert)} evakuiert · ${zeit}`
-      }
+      punktWert={(s) => `${s.geschaetzt ? '≈ ' : ''}${personenZahl(s.wert)} evakuiert`}
     />
   );
 }

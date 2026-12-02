@@ -36,7 +36,7 @@ export default function StelleBelegungslinie({
           : { wert: kapazitaet, text: `Kapazität ${personenZahl(kapazitaet)}` }
       }
       aussage={(von, bis) => belegungAussage(abfrage.data ?? [], kapazitaet, von, bis)}
-      punktTitel={(s, zeit) => `${personenZahl(s.wert)} belegt · ${zeit}`}
+      punktWert={(s) => `${personenZahl(s.wert)} belegt`}
     />
   );
 }
