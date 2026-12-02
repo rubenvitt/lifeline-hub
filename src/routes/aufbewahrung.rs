@@ -30,7 +30,7 @@ use crate::auth::Benutzer;
 use crate::einsatz::schwaerzung_person::PersonenArt;
 use crate::error::AppError;
 use crate::etb::EtbTyp;
-use crate::extract::{JsonBody, PfadParam};
+use crate::extract::{JsonBody, PfadParam, SameOriginRequest};
 use crate::routes::support::deserialize_optional_field;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
@@ -344,6 +344,7 @@ pub async fn personensuche(
 /// Archiv-Schlüssel der Org hat. Jeder Abruf steht in der Admin-Spur.
 pub async fn archiv_herunterladen(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     AdminUser(benutzer): AdminUser,
     crate::extract::PeerIp(peer_ip): crate::extract::PeerIp,
     PfadParam(einsatz_id): PfadParam<i64>,

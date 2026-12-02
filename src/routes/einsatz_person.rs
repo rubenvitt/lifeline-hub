@@ -10,6 +10,7 @@ use crate::einsatz::modul::Personen;
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
+use crate::extract::SameOriginRequest;
 use crate::geraet::stelle;
 use crate::geraet::Bindungsart;
 use crate::live::LiveEvent;
@@ -1240,6 +1241,7 @@ pub async fn anlegen(
 /// zusätzliches Audit — der eine Audit-Eintrag steht für die gesamte Öffnung.
 pub async fn detail(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff<Personen>,
     PfadParam((_eid, person_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<PersonDetail>, AppError> {
@@ -1254,6 +1256,7 @@ pub async fn detail(
 /// Route steht in keiner Routenliste der Geräte: am Gerät 403 (`tests/geraet_kopplung.rs`).
 pub async fn detail_druck(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff<Personen>,
     PfadParam((_eid, person_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<PersonDetail>, AppError> {
@@ -2186,6 +2189,7 @@ fn is_pass_profile(params: &ExportParams) -> Result<bool, AppError> {
 /// `pass_export`-Eintrag, dann die Daten.
 pub async fn export(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff<Personen>,
     Query(params): Query<ExportParams>,
 ) -> Result<Response, AppError> {
@@ -2231,6 +2235,7 @@ pub async fn export(
 /// Druckansicht, Gate und Reihenfolge wie beim PASS-Export, Eintrag `pass_druck`.
 pub async fn druck(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff<Personen>,
     Query(params): Query<ExportParams>,
 ) -> Result<Response, AppError> {

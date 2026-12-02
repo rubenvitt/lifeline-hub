@@ -15,7 +15,7 @@ use crate::dokument::{Bezug, DokumentAnzeige, DokumentKategorie, TITEL_MAX};
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Dokumente;
 use crate::error::AppError;
-use crate::extract::{JsonBody, PfadParam};
+use crate::extract::{pruefe_herkunft, JsonBody, PfadParam};
 use crate::live::LiveEvent;
 use crate::routes::support::{deserialize_optional_field, pflicht};
 
@@ -176,6 +176,8 @@ pub async fn datei(
     // soft-gelöschte id → 404. Danach dieselbe Header-Sequenz wie der Anhang-Download.
     let anhang_id = repo::anhang_id(&state.pool, ctx.einsatz.id, dokument_id).await?;
     if fassung == Fassung::Original {
+        // Herkunft vor dem Vermerk (LLH-2190, `src/AGENTS.md`, „Herkunftsprüfung“).
+        pruefe_herkunft(&req_headers, true)?;
         original_freigeben(&state, &ctx, anhang_id, "Dokumentenablage").await?;
     }
     anhang_antwort(&state.pool, anhang_id, &req_headers, fassung).await
