@@ -486,6 +486,28 @@ async fn status_fehlertext_nur_fuer_admin() {
     assert_eq!(fehler_fuer(&v), "Aktualisierung fehlgeschlagen");
 }
 
+/// ADR-0135: Den technischen Fehlertext liest nur der Betreiber. Ein Admin, den `--betreiber`
+/// nicht nennt, sieht ihn wie die Führungskraft.
+#[tokio::test]
+async fn status_fehlertext_nicht_fuer_admin_ohne_betreiberrolle() {
+    let a = aufbau_mit(|s| {
+        s.betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&["technik"]).unwrap();
+    })
+    .await;
+    let id = heruntergeladene_karte(&a.pool, "Bremen", "bremen").await;
+    a.state.auto_aktualisierung.zustand().fehler.insert(
+        id,
+        "error sending request for url (https://mirror.example/b.mbtiles?key=geheim)".into(),
+    );
+
+    let res = anfrage(&a.app, "GET", STATUS_URI, Some(&a.admin), None).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let roh = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8(roh.to_vec()).unwrap();
+    assert!(!text.contains("geheim"), "kein Schlüssel: {text}");
+    assert!(text.contains("Aktualisierung fehlgeschlagen"), "{text}");
+}
+
 /// LLH-2225: Die Führungskraft bekommt genau die Felder, die die Statuszeile braucht. Ein neues
 /// Feld (etwa die Adresse des Kartenbau-Dienstes) muss hier bewusst dazukommen.
 #[tokio::test]
