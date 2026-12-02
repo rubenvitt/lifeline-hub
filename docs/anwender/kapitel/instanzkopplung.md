@@ -62,6 +62,9 @@ Für den System-Admin der anderen Installation (etwa im Einsatzleitwagen):
 
 1. Unter „Einstellungen“, „Instanzkopplung“ „Code einlösen“ wählen.
 2. „Adresse der anderen Instanz“ und „Kopplungscode“ eintragen und „Koppeln“ wählen.
+
+   ![Dialog „Code einlösen“ mit Adresse der anderen Instanz und Kopplungscode in vier Vierergruppen](../bilder/instanzkopplung/code-einloesen.png)
+
 3. Die neue Zeile unter „Gekoppelte Instanzen“ nennt den Fingerabdruck der anderen
    Installation. Er muss mit dem übereinstimmen, den deren Dialog gezeigt hat.
 
@@ -271,6 +274,8 @@ Installation nicht mehr gekoppelt ist (Widerruf bei ausgeschalteter Führung je 
 ## Hintergrund
 
 ### Wer sich bei wem meldet
+
+![Skizze: Der ELW meldet sich jede Minute beim Hub und baut als einziger die Verbindung auf; über sie gehen die Stammdaten vom Hub zum ELW und die Einsätze in beide Richtungen, an der anderen Seite als Spiegel. Gekoppelt wird in drei Schritten: „Code ausstellen“ am Hub, Code und Adresse weitergeben, „Code einlösen“ am ELW und den Fingerabdruck vergleichen.](../bilder/instanzkopplung/skizze-kopplung.png)
 
 Die Installation, die den Code eingelöst hat, meldet sich jede Minute bei der anderen; die
 Zeile zeigt „diese Instanz meldet sich dort“ bzw. „meldet sich hier“ und wann die andere
@@ -546,6 +551,8 @@ offenen Seiten.
 
 ### Spiegel
 
+![Skizze: Die führende Installation schreibt den Einsatz und gleicht ihn alle 5 Sekunden mit dem Spiegel der anderen Installation ab. Am Spiegel mit dem Hinweisband „Spiegel von …“ wird gelesen, gedruckt und gesucht; 16 Erfassungen gehen als Antrag an die führende Installation. Ein Antrag steht ausstehend, bis er übernommen oder mit Grund abgelehnt ist.](../bilder/instanzkopplung/skizze-spiegel.png)
+
 Wer einen Einsatz anlegt, führt ihn: Die Installation, an der er angelegt wurde, liefert ihn an
 die gekoppelten Installationen ihrer Organisation. Das gilt in beide Richtungen, für Einsätze des
 ELW am Hub wie für Einsätze des Hubs am ELW. Demo-Einsätze werden nicht gespiegelt. Ein
@@ -705,6 +712,8 @@ erhalten, behält er ihn samt Führung, ohne Alarm. Der Hub hält ihn dann wiede
 die Verwahrung folgt mit einem späteren Abgleich.
 
 ### Führung je Einsatz
+
+![Skizze: Hub und ELW über die Zeit. In Epoche 1 führt der Hub, der ELW hat den Spiegel. Mit der Übergabe führt in Epoche 2 der ELW. Verliert er die Verbindung, ist seine letzte Meldung die Bruchstelle. Mit der Notübernahme führt in Epoche 3 der Hub; der ELW schreibt weiter, bis die Übernahme mit seiner nächsten Meldung ankommt und dort jemand „Übernahme bestätigen“ oder „Widersprechen“ wählt.](../bilder/instanzkopplung/skizze-fuehrung.png)
 
 Die Führung je Einsatz schaltet der Betrieb mit `LIFELINE_FUEHRUNG` an beiden Installationen
 ein; ohne sie bleibt jeder Einsatz an der Installation, an der er angelegt wurde, und das Paneel

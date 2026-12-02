@@ -29,8 +29,11 @@ Für die Einsatzleitung:
    ausgeschaltet.
 2. Die „Gültigkeit“ wählen (Vorgabe 4 Stunden, bis zu 72 Stunden) und „Einladen“ wählen. Eine neue
    Einladung ersetzt die alte; bereits angemeldete Helfer bleiben.
-3. Der Dialog „Helfer anmelden“ zeigt QR-Code, Code in Gruppen und die Adresse. Mit dem Druckknopf
+3. Der Dialog „Helfer anmelden“ zeigt QR-Code, Code in Gruppen und die Adresse. Mit „Drucken / als PDF“
    entsteht das Blatt „Helfer anmelden“ mit denselben Angaben und drei Schritten für die Helfenden.
+
+   ![Dialog „Helfer anmelden“ mit Gültigkeit, QR-Code, Code in Gruppen, Adresse und drei Schritten für die Helfenden, unten „Drucken / als PDF“ und „Fertig“](../bilder/helfer-anmelden/einladung.png)
+
 4. „Fertig“ wählen. Der Code steht nur in diesem Dialog; danach zeigt der Bereich nur noch
    „Einladung gültig bis …“.
 
@@ -43,6 +46,9 @@ Für die Einsatzleitung:
 
 1. Wartende Helfer erscheinen unter „Wartende Helfer“ und als Band „1 Helfer wartet auf
    Bestätigung“ unter der Kopfleiste. Ein Klick auf das Band führt zum Bereich „Helfer“.
+
+   ![Bereich „Helfer“ mit „Einladung gültig bis …“ und einem Helfer unter „Wartende Helfer“: Name, gewählte Einheit und „seit …“, daneben „Bestätigen …“ und „Ablehnen“](../bilder/helfer-anmelden/wartende-helfer.png)
+
 2. Beim Helfer „Bestätigen …“ wählen. Das „Ziel“ (Einheit oder Fahrzeug) ist mit der Wahl des
    Helfers vorbelegt und lässt sich ändern.
 3. Das Häkchen „Ortungsgerät“ lassen oder abwählen: Nur das Ortungsgerät eines Ziels meldet dessen
@@ -94,6 +100,9 @@ Für Helfende:
    eingeben“ wählen und Server und Code eintragen.
 3. Auf dem Bildschirm „Anmelden“ den „Anzeigename“ eingeben und die Einheit oder das Fahrzeug
    wählen. Wo die Organisation es erlaubt, steht „Mich als Person orten“ zur Wahl.
+
+   ![Bildschirm „Anmelden“ der Helfer-App: „Anzeigename“, die Ziele mit Einheiten und Fahrzeug, „Mich als Person orten“, der Satz zur Ortung und „Anmelden und Ortung erlauben“](../bilder/helfer-anmelden/anmelden.png)
+
 4. Den Satz zur Ortung lesen und „Anmelden und Ortung erlauben“ wählen. Den Standortzugriff
    „Beim Verwenden der App“ erlauben.
 5. Warten, bis die Einsatzleitung bestätigt („Wartet auf Bestätigung“). Danach läuft die Ortung,
@@ -132,6 +141,9 @@ Für Helfende:
    Priorität. Hat die Einsatzleitung das Ziel verortet, steht der Ort mit Kartenzeichen da: Ein
    Tipp darauf öffnet die Karten-App an diesem Punkt (unter iOS Apple-Karten), die Route bietet sie
    selbst an.
+
+   ![Offener Auftrag in der Helfer-App mit Empfänger, „Annehmen“ und „Ablehnen“, darunter Lage, Absicht, Ort mit Kartenzeichen, Weg und Zeit](../bilder/helfer-anmelden/auftrag-offen.png)
+
 3. „Annehmen“ wählen. Das quittiert den Auftrag zugleich. Wer nicht kann, wählt „Ablehnen“ und
    gibt auf Wunsch einen Grund an.
 4. Ist der Auftrag erledigt, „Erledigt“ wählen und auf Wunsch eine Rückmeldung schreiben. Damit
@@ -220,8 +232,8 @@ ohne diese Anzeige.
 - **Lautstärke:** Unter Android klingelt der Pagerton über die Weckerlautstärke, also auch, wenn
   das Handy lautlos ist. Unter iOS gilt der Stummschalter: stumm vibriert das iPhone nur; im Fokus
   kommt der Auftrag trotzdem durch (zeitkritische Mitteilung). Fragt das iPhone nach „Kritische
-  Hinweise“ und du erlaubst sie, klingelt der Pagerton auch stumm und in voller Lautstärke.
-  Abschalten kannst du sie jederzeit in den Einstellungen unter Mitteilungen.
+  Hinweise“ und werden sie erlaubt, klingelt der Pagerton auch stumm und in voller Lautstärke.
+  Abschalten lassen sie sich jederzeit in den Einstellungen unter Mitteilungen.
 - **Mitteilungen aus:** Wer Mitteilungen ablehnt, sieht in der App „Mitteilungen aus — du bekommst
   Aufträge nur bei offener App“.
 - **Ohne Netz:** Es gibt keine Warteschlange. Ein Auftrag, der nicht ankommt, bleibt ohne Quittung;

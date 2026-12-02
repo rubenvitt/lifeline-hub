@@ -107,6 +107,12 @@ android {
                 "robolectric.dependency.repo.url",
                 "https://maven-central.storage-download.googleapis.com/maven2",
             )
+            // Bilder der Anwenderdoku (LLH-2273): `DokuBilderTest` schreibt nur, wenn
+            // `scripts/doku-helfer-bilder.sh` den Zielordner übergibt; sonst überspringt er sich.
+            providers.gradleProperty("dokuBilder").orNull?.let { ziel ->
+                it.systemProperty("lifeline.doku.bilder", ziel)
+                it.outputs.upToDateWhen { false }
+            }
         }
     }
 }

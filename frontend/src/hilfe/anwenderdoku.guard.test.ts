@@ -26,7 +26,12 @@ import { leseKapitel, type Kapitel } from './kapitel';
  *   • Bilder nur als `![Alt](../bilder/<eigenes-kapitel>/<name>.png)`, Alt-Text nicht leer, die
  *     Datei existiert und ist höchstens {@link BILD_GRENZE} Bytes groß;
  *   • zu jedem Bild liegt die dunkle Fassung `<name>.dunkel.png` daneben, ebenso begrenzt;
- *   • unter `docs/anwender/bilder/` liegt nichts, was kein Kapitel zeigt (keine Waisen, nur PNG).
+ *   • unter `docs/anwender/bilder/` liegt nichts, was kein Kapitel zeigt (keine Waisen, nur PNG);
+ *   • Skizzen (LLH-2273): `skizze-<name>.png` steht nur unter „Hintergrund“, höchstens eine je
+ *     `###`, und „Hintergrund“ zeigt nur Skizzen; jede Quelle
+ *     `docs/anwender/skizzen/<kapitel>/<name>.svg` hat ihr Bild und jedes Skizzenbild seine
+ *     Quelle; eine Quelle färbt nur über die Rollen der App (`var(--lfh-…)`, `currentColor`),
+ *     ohne festen Farbwert, Skript, eingebettetes Bild oder fremde Adresse.
  *
  * ── Was er NICHT prüft (Teil des Vertrags) ─────────────────────────────────────
  * Ob ein Kapitel nach einer Verhaltensänderung noch stimmt und ob ein Bild noch die aktuelle
@@ -38,6 +43,10 @@ import { leseKapitel, type Kapitel } from './kapitel';
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const KAPITEL_ORDNER = join(WURZEL, 'docs', 'anwender', 'kapitel');
 const BILDER_ORDNER = join(WURZEL, 'docs', 'anwender', 'bilder');
+const SKIZZEN_ORDNER = join(WURZEL, 'docs', 'anwender', 'skizzen');
+
+/** Präfix eines Skizzenbildes: `bilder/<kapitel>/skizze-<name>.png` (LLH-2273). */
+const SKIZZE = 'skizze-';
 
 /** Größte erlaubte Bilddatei: 300 KB (Design LFH-1127, D2). */
 export const BILD_GRENZE = 300 * 1024;
@@ -189,6 +198,77 @@ export function gliederungBefunde(kapitel: Kapitel): string[] {
       }
     }
   }
+  for (const teil of teile.filter((t) => t.titel !== 'Hintergrund')) {
+    for (const { ziel } of bildVerweise(teil.text).filter((b) => istSkizze(b.ziel))) {
+      aus.push(`Skizze ${ziel}: nur unter „Hintergrund“`);
+    }
+  }
+  const hintergrund = teile.find((t) => t.titel === 'Hintergrund');
+  if (hintergrund) {
+    for (const { ziel } of bildVerweise(hintergrund.text).filter((b) => !istSkizze(b.ziel))) {
+      aus.push(`Bild ${ziel}: unter „Hintergrund“ nur Skizzen, Fotos stehen in den Abläufen`);
+    }
+    for (const teil of zerlege(hintergrund.text, 3).teile) {
+      if (bildVerweise(teil.text).filter((b) => istSkizze(b.ziel)).length > 1) {
+        aus.push(`Hintergrund „${teil.titel}“: mehr als eine Skizze`);
+      }
+    }
+  }
+  return aus;
+}
+
+/** Ob ein Bildziel eine Skizze ist (`…/skizze-<name>.png`). */
+function istSkizze(ziel: string): boolean {
+  return /\/skizze-[^/]*$/.test(ziel);
+}
+
+/** Erlaubte Farbwerte einer Skizzenquelle: nur Rollen der App, nie ein fester Wert. */
+const SKIZZE_FARBE =
+  /^(var\(--lfh-[a-z0-9-]+\)|currentColor|none|inherit|transparent|url\(#[a-z0-9-]+\))$/;
+/** Farbangaben als Attribut (`fill="…"`) oder als CSS (`fill: …`). */
+const SKIZZE_FARBANGABE =
+  /(?<![\w-])(fill|stroke|color|stop-color|flood-color|lighting-color|background|background-color)\s*(?:=\s*["']([^"']*)["']|:\s*([^;"'}]*))/g;
+
+/**
+ * Befunde zu den Skizzen (LLH-2273): `quellen` sind die Dateien unter `docs/anwender/skizzen/`
+ * (`<kapitel>/<name>.svg`) mit Inhalt, `bilder` die Dateien unter `docs/anwender/bilder/`.
+ */
+export function skizzenBefunde(
+  quellen: readonly { pfad: string; text: string }[],
+  bilder: readonly string[],
+): string[] {
+  const aus: string[] = [];
+  const vorhanden = new Set(bilder);
+  const bildZu = (pfad: string) => pfad.replace(/^([^/]+)\/([^/]+)\.svg$/, `$1/${SKIZZE}$2.png`);
+  for (const { pfad, text } of quellen) {
+    if (!/^[a-z0-9-]+\/[a-z0-9-]+\.svg$/.test(pfad)) {
+      aus.push(`skizzen/${pfad}: nur <kapitel>/<name>.svg`);
+      continue;
+    }
+    const bild = bildZu(pfad);
+    if (!vorhanden.has(bild) || !vorhanden.has(dunklePfad(bild))) {
+      aus.push(`skizzen/${pfad}: Bild bilder/${bild} fehlt (pnpm doku:bilder)`);
+    }
+    for (const treffer of text.matchAll(SKIZZE_FARBANGABE)) {
+      const wert = (treffer[2] ?? treffer[3] ?? '').trim();
+      if (!SKIZZE_FARBE.test(wert)) {
+        aus.push(`skizzen/${pfad}: ${treffer[1]} „${wert}“ ist kein var(--lfh-…)`);
+      }
+    }
+    if (/<script|<image|<foreignObject|<iframe/i.test(text)) {
+      aus.push(`skizzen/${pfad}: nur Zeichnung, kein Skript, Bild oder fremder Inhalt`);
+    }
+    if (/(?:href|src)\s*=\s*["'](?!#)/i.test(text) || /url\(\s*["']?(?!#)/i.test(text)) {
+      aus.push(`skizzen/${pfad}: Verweis nach außen`);
+    }
+  }
+  const quelleDa = new Set(quellen.map((q) => bildZu(q.pfad)));
+  for (const bild of bilder) {
+    const name = bild.split('/').pop() ?? '';
+    if (name.startsWith(SKIZZE) && !name.endsWith('.dunkel.png') && !quelleDa.has(bild)) {
+      aus.push(`bilder/${bild}: Skizze ohne Quelle unter skizzen/`);
+    }
+  }
   return aus;
 }
 
@@ -221,6 +301,15 @@ function bildDateien(): string[] {
   return (readdirSync(BILDER_ORDNER, { recursive: true }) as string[])
     .map((d) => d.split('\\').join('/'))
     .filter((d) => statSync(join(BILDER_ORDNER, d)).isFile());
+}
+
+/** Alle Skizzenquellen unter `docs/anwender/skizzen/` mit Inhalt. */
+function skizzenQuellen(): { pfad: string; text: string }[] {
+  if (!existsSync(SKIZZEN_ORDNER)) return [];
+  return (readdirSync(SKIZZEN_ORDNER, { recursive: true }) as string[])
+    .map((d) => d.split('\\').join('/'))
+    .filter((d) => statSync(join(SKIZZEN_ORDNER, d)).isFile())
+    .map((pfad) => ({ pfad, text: readFileSync(join(SKIZZEN_ORDNER, pfad), 'utf8') }));
 }
 
 function dateiGroesse(pfad: string): number | undefined {
@@ -258,6 +347,10 @@ describe('Anwenderdokumentation', () => {
       ...waisen(bildDateien(), kapitel),
     ];
     expect(alle).toEqual([]);
+  });
+
+  it('Skizzen: Quelle und Bild gehören zusammen, Farben nur aus den Rollen', () => {
+    expect(skizzenBefunde(skizzenQuellen(), bildDateien())).toEqual([]);
   });
 
   describe('Selbstbeweis: jeder Befund schlägt an', () => {
@@ -397,6 +490,57 @@ describe('Anwenderdokumentation', () => {
           ),
         ),
       ).toEqual(['Ablauf „Etwas tun“: mehr als ein Bild']);
+    });
+
+    it('Skizzen im Kapitel', () => {
+      const skizze = '![Wer sich meldet](../bilder/a/skizze-melden.png)';
+      expect(gliederung(`${basis.text}\n### Melden\n\n${skizze}\n`)).toEqual([]);
+      expect(gliederung(basis.text.replace('![Die Maske](../bilder/a/maske.png)', skizze))).toEqual(
+        ['Skizze ../bilder/a/skizze-melden.png: nur unter „Hintergrund“'],
+      );
+      expect(gliederung(`${basis.text}\n### Melden\n\n![Foto](../bilder/a/foto.png)\n`)).toEqual([
+        'Bild ../bilder/a/foto.png: unter „Hintergrund“ nur Skizzen, Fotos stehen in den Abläufen',
+      ]);
+      expect(gliederung(`${basis.text}\n### Melden\n\n${skizze}\n\n${skizze}\n`)).toEqual([
+        'Hintergrund „Melden“: mehr als eine Skizze',
+      ]);
+    });
+
+    it('Skizzenquellen', () => {
+      const svg = (inhalt: string) =>
+        `<svg><style>.l{stroke:var(--lfh-linie)}</style>${inhalt}</svg>`;
+      const paar = ['a/skizze-melden.png', 'a/skizze-melden.dunkel.png'];
+      const gut = {
+        pfad: 'a/melden.svg',
+        text: svg('<path class="l" fill="none" marker-end="url(#spitze)"/>'),
+      };
+      expect(skizzenBefunde([gut], paar)).toEqual([]);
+      expect(skizzenBefunde([gut], [paar[0]])).toEqual([
+        'skizzen/a/melden.svg: Bild bilder/a/skizze-melden.png fehlt (pnpm doku:bilder)',
+      ]);
+      expect(skizzenBefunde([], paar)).toEqual([
+        'bilder/a/skizze-melden.png: Skizze ohne Quelle unter skizzen/',
+      ]);
+      expect(skizzenBefunde([{ pfad: 'a/Melden.svg', text: '' }], [])).toEqual([
+        'skizzen/a/Melden.svg: nur <kapitel>/<name>.svg',
+      ]);
+      const mit = (inhalt: string) =>
+        skizzenBefunde([{ pfad: 'a/melden.svg', text: svg(inhalt) }], paar);
+      expect(mit('<rect fill="#ffffff"/>')).toEqual([
+        'skizzen/a/melden.svg: fill „#ffffff“ ist kein var(--lfh-…)',
+      ]);
+      expect(mit('<rect style="stroke: rgb(0, 0, 0)"/>')).toEqual([
+        'skizzen/a/melden.svg: stroke „rgb(0, 0, 0)“ ist kein var(--lfh-…)',
+      ]);
+      expect(mit('<text fill="black">x</text>')).toEqual([
+        'skizzen/a/melden.svg: fill „black“ ist kein var(--lfh-…)',
+      ]);
+      expect(mit('<script>alert(1)</script>')).toEqual([
+        'skizzen/a/melden.svg: nur Zeichnung, kein Skript, Bild oder fremder Inhalt',
+      ]);
+      expect(mit('<use href="https://example.org/x.svg#a"/>')).toEqual([
+        'skizzen/a/melden.svg: Verweis nach außen',
+      ]);
     });
   });
 });
