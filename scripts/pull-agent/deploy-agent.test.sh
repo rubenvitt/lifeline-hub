@@ -296,6 +296,26 @@ echo 'FREMD=1' > "$STUB/conf2"
 code=0; PATH="$ARBEIT/bin:$PATH" "$AGENT" --conf "$STUB/conf2" > /dev/null 2>&1 || code=$?
 pruefe "unbekannter Schlüssel: Exit 78" 78 "$code"
 
+echo "17. TOKEN_DATEI: unlesbar oder leer bricht ab, kein Rückfall auf den gh-Login"
+neu "$ABBILDER"
+echo "TOKEN_DATEI=$STUB/gibts-nicht" >> "$STUB/conf"
+code=0; PATH="$ARBEIT/bin:$PATH" "$AGENT" --conf "$STUB/conf" > /dev/null 2>&1 || code=$?
+pruefe "fehlende Datei: Exit 78" 78 "$code"
+pruefe "fehlende Datei: nichts gemeldet" "" "$(cat "$STUB/gemeldet.log")"
+neu "$ABBILDER"
+printf '  \n' > "$STUB/token-leer"
+echo "TOKEN_DATEI=$STUB/token-leer" >> "$STUB/conf"
+code=0; PATH="$ARBEIT/bin:$PATH" "$AGENT" --conf "$STUB/conf" > /dev/null 2>&1 || code=$?
+pruefe "leere Datei: Exit 78" 78 "$code"
+neu "$ABBILDER"
+echo "geheim" > "$STUB/token"
+echo "TOKEN_DATEI=$STUB/token" >> "$STUB/conf"
+pruefe "--pruefen nennt Quelle" "Token: aus TOKEN_DATEI" \
+  "$(PATH="$ARBEIT/bin:$PATH" "$AGENT" --conf "$STUB/conf" --pruefen 2>/dev/null | grep '^Token:')"
+neu "$ABBILDER"
+pruefe "--pruefen ohne Datei: gh-Login" "Token: gh-Login" \
+  "$(PATH="$ARBEIT/bin:$PATH" "$AGENT" --conf "$STUB/conf" --pruefen 2>/dev/null | grep '^Token:')"
+
 if [ "$fehler" -gt 0 ]; then
   echo "deploy-agent.test.sh: $fehler Prüfung(en) rot" >&2
   exit 1

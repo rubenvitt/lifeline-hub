@@ -93,9 +93,14 @@ BASIS="ghcr.io/${REPO,,}"
 declare -A ABBILD_NAME=([hub]="$BASIS" [karten]="$BASIS-karten-service" [relais]="$BASIS-push-relais")
 SIGNER="$REPO/.github/workflows/artefakte.yml"
 
-if [ -n "$TOKEN_DATEI" ] && [ -r "$TOKEN_DATEI" ]; then
+# Ist TOKEN_DATEI gesetzt, muss sie ein Token liefern. Kein stiller Rückfall auf den gh-Login.
+TOKEN_QUELLE="gh-Login"
+if [ -n "$TOKEN_DATEI" ]; then
+    [ -r "$TOKEN_DATEI" ] || { echo "Konfiguration: TOKEN_DATEI $TOKEN_DATEI fehlt oder ist nicht lesbar" >&2; exit 78; }
     GH_TOKEN="$(tr -d '[:space:]' < "$TOKEN_DATEI")"
+    [ -n "$GH_TOKEN" ] || { echo "Konfiguration: TOKEN_DATEI $TOKEN_DATEI ist leer" >&2; exit 78; }
     export GH_TOKEN
+    TOKEN_QUELLE="aus TOKEN_DATEI"
 fi
 
 # ── Werkzeuge ────────────────────────────────────────────────────────────────────────────────
@@ -396,6 +401,7 @@ case "$MODUS" in
         for w in gh docker jq curl flock awk; do
             command -v "$w" > /dev/null 2>&1 || { echo "FEHLT: $w"; ok=1; }
         done
+        echo "Token: $TOKEN_QUELLE"
         attestation_moeglich && echo "gh attestation: ok" || { echo "FEHLT: gh mit 'attestation verify --source-ref' (gh aktualisieren)"; ok=1; }
         [ -f "$STACK_DIR/docker-compose.yml" ] && [ -f "$ENV_DATEI" ] || { echo "FEHLT: $STACK_DIR/docker-compose.yml oder .env"; ok=1; }
         grep -q 'LIFELINE_ABBILD' "$STACK_DIR/docker-compose.yml" 2>/dev/null || { echo "FEHLT: \${LIFELINE_ABBILD:-…} in $STACK_DIR/docker-compose.yml"; ok=1; }
