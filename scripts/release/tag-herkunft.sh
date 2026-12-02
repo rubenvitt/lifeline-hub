@@ -7,6 +7,9 @@
 #     Tag wird vom Remote geholt und überschreibt den lokalen),
 #   - sein Commit Vorfahre des Kanal-Branches ist, den der Tag nennt: `-alpha.` → `alpha`,
 #     `-beta.` → `beta`, sonst `main`. Ein Commit, der nur auf `alpha` liegt, wird nie stabil.
+#   - es auf `origin` keinen Branch gleichen Namens gibt (`refs/heads/<tag>`): `actions/checkout`
+#     nähme ihn mit `ref: <tag>` vor dem Tag. Die Workflows checken deshalb nie den Tag-Namen aus,
+#     sondern den ausgegebenen `commit=` (Review R2 von LLH-2211).
 #
 # Verglichen wird immer mit `refs/remotes/origin/<kanal>`, frisch geholt, nie mit dem Kurznamen:
 # ein Tag `origin/alpha` ginge in Git dem Remote-Branch vor (Review B2 von LLH-2210b).
@@ -78,6 +81,15 @@ commit="$(git rev-parse --verify -q "refs/tags/$tag^{commit}")" \
   || fehler 2 "Tag $tag zeigt auf keinen Commit."
 kopf="$(git rev-parse --verify -q "refs/remotes/origin/$kanal^{commit}")" \
   || fehler 2 "refs/remotes/origin/$kanal fehlt nach dem Abruf."
+
+# Ein Branch gleichen Namens: `actions/checkout` mit `ref: <tag>` nähme ihn vor dem Tag, gebaut
+# würde dann der Branch statt des geprüften Commits (Review R2 von LLH-2211). Genauer Vergleich,
+# denn ls-remote vergleicht Muster nur am Ende (`probe/<tag>` träfe sonst mit).
+heads="$(git ls-remote --heads origin "refs/heads/$tag")" \
+  || fehler 2 "Branches von origin nicht abrufbar (git ls-remote)."
+if awk -v r="refs/heads/$tag" '$2 == r { gefunden = 1 } END { exit !gefunden }' <<< "$heads"; then
+  fehler 1 "Auf origin gibt es einen Branch refs/heads/$tag mit dem Namen des Tags. Ein Checkout mit diesem Namen nähme den Branch statt des Tags; signiert wird nichts, bis der Branch gelöscht ist (das Branch-Ruleset gegen refs/heads/v* verhindert ihn, docs/betrieb/environments.md)."
+fi
 
 if ! git merge-base --is-ancestor "$commit" "$kopf"; then
   fehler 1 "Tag $tag (Commit $commit) liegt nicht auf $kanal. Signiert wird nur ein Tag, den die Release-App auf seinem Kanal angelegt hat (ADR-0132); ein von Hand gesetzter oder fremder Tag wird nicht gebaut."

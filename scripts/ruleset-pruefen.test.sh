@@ -249,6 +249,39 @@ pruefe_code "leere Antwort" 2
 lauf_tags '[{"target":"tag","enforcement":"active","conditions":"kaputt","rules":[]}]'
 pruefe_code "Bedingung in falscher Form" 2
 
+echo "==> ruleset-pruefen: kein Branch mit Tag-Namen (Review R2 von LLH-2211)"
+# `actions/checkout` mit `ref: <tag>` nähme einen Branch gleichen Namens vor dem Tag. Ein aktives
+# Branch-Ruleset über `refs/heads/v*` mit der Regel creation verhindert so einen Branch.
+ZWEIG_V="$(ruleset branch active '["refs/heads/v*"]' '[]' "creation" | jq -c '.id = 4712 | .name = "Keine Branches v*"')"
+lauf_zweige() { # <json>
+  code=0
+  printf '%s' "$1" | "$SKRIPT_UNTER_TEST" --tag-zweige > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+lauf_zweige "[$ZWEIG,$TAG_GUT,$ZWEIG_V]"
+pruefe_code "Branch-Ruleset über refs/heads/v* mit creation" 0
+lauf_zweige "[$(ruleset branch active '["~ALL"]' '[]' "deletion creation")]"
+pruefe_code "auch über alle Branches (~ALL) in Ordnung" 0
+lauf_zweige "[$ZWEIG,$TAG_GUT]"
+pruefe_code "ohne Branch-Ruleset für v* ist rot" 1
+enthaelt "nennt refs/heads/v*" "refs/heads/v*"
+lauf_zweige "[$(ruleset tag active '["refs/heads/v*"]' '[]' "creation")]"
+pruefe_code "ein Tag-Ruleset zählt nicht als Branch-Ruleset" 1
+lauf_zweige "[$(ruleset branch disabled '["refs/heads/v*"]' '[]' "creation")]"
+pruefe_code "abgeschaltetes Branch-Ruleset ist rot" 1
+enthaelt "nennt die Durchsetzung" "active"
+lauf_zweige "[$(ruleset branch active '["refs/heads/v*"]' '[]' "deletion update")]"
+pruefe_code "ohne Regel creation ist rot" 1
+enthaelt "nennt creation" "creation"
+lauf_zweige "[$(ruleset branch active '["refs/heads/v*"]' '["refs/heads/v1*"]' "creation")]"
+pruefe_code "mit Ausnahme ist rot" 1
+enthaelt "nennt die Ausnahme" "refs/heads/v1*"
+lauf_zweige "[$(ruleset branch active '["refs/heads/v1*"]' '[]' "creation")]"
+pruefe_code "nur ein Teil von v* ist rot" 1
+lauf_zweige '{"message":"Not Found"}'
+pruefe_code "Zweige: Fehlerantwort statt Liste" 2
+lauf_zweige ''
+pruefe_code "Zweige: leere Antwort" 2
+
 echo "==> ruleset-pruefen: --voll (Rubens Anmeldung, Attrappe von gh)"
 # Bypass-Liste, Environments und Secret-Namen liest nur ein Admin; `--voll` holt alles mit `gh api`.
 # Die Attrappe beantwortet jeden Pfad aus einer Datei; fehlt sie, antwortet sie wie gh mit 404.
@@ -279,9 +312,10 @@ antworten_gut() {
   find "$A" -type f -delete
   antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")" > "$A/${R}_rules_branches_alpha.json"
   echo "{\"name\":\"PRUEF_APP_ID\",\"value\":\"$APP\"}" > "$A/${R}_actions_variables_PRUEF_APP_ID.json"
-  echo '[{"id":17017911,"target":"branch"},{"id":4711,"target":"tag"}]' > "$A/${R}_rulesets.json"
+  echo '[{"id":17017911,"target":"branch"},{"id":4711,"target":"tag"},{"id":4712,"target":"branch"}]' > "$A/${R}_rulesets.json"
   echo "$ZWEIG" | jq -c '.id = 17017911' > "$A/${R}_rulesets_17017911.json"
   ruleset tag active '["~ALL"]' "$KANAELE" "creation update deletion" "$BYPASS_GUT" > "$A/${R}_rulesets_4711.json"
+  echo "$ZWEIG_V" | jq -c --argjson b "$BYPASS_GUT" '.bypass_actors = $b' > "$A/${R}_rulesets_4712.json"
   jq -n '{environments: [
       {name: "signatur", protection_rules: [{type: "branch_policy"}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}},
       {name: "release", protection_rules: [{type: "branch_policy"}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}},
@@ -332,6 +366,11 @@ rulesets_4711%.bypass_actors += [{actor_id: 1, actor_type: "DeployKey", bypass_m
 rulesets_4711%del(.bypass_actors[] | select(.actor_type == "Integration"))%1018751
 rulesets_4711%.bypass_actors[0].bypass_mode = "pull_request"%pull_request
 rulesets_4711%.conditions.ref_name.include = ["refs/tags/v*"]%~ALL
+rulesets_4712%.rules = [{type: "deletion"}]%creation
+rulesets_4712%.enforcement = "disabled"%refs/heads/v*
+rulesets_4712%.bypass_actors += [{actor_id: 1, actor_type: "DeployKey", bypass_mode: "always"}]%DeployKey
+rulesets_4712%.bypass_actors[1].bypass_mode = "pull_request"%pull_request
+rulesets%map(select(.id != 4712))%refs/heads/v*
 environments%.environments |= map(select(.name != "signatur"))%signatur
 environments%.environments |= map(if .name == "signatur" then .deployment_branch_policy = null else . end)%signatur
 environments%.environments |= map(if .name == "release" then .protection_rules += [{type: "required_reviewers", reviewers: [{}]}] else . end)%release

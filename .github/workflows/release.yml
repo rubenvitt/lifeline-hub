@@ -13,12 +13,18 @@
 name: Release
 
 on:
-  # Keine `secrets:` (LLH-2211, ADR-0132): der Schlüssel der Release-App kommt aus dem Environment
-  # `release` des Jobs, nicht vom Aufrufer. Die Client-ID der App ist kein Geheimnis: sie liegt als
-  # Repository-Variable `RELEASE_APP_CLIENT_ID` und kommt über den `vars`-Kontext an (LLH-1698).
-  # Kein ANTHROPIC_API_KEY: Claude meldet sich per Workload Identity Federation an (Schritt
-  # „Claude-Anmeldung" unten).
   workflow_call:
+    secrets:
+      # Liegt nur im Environment `release` des Jobs (LLH-2211, ADR-0132). Ein Environment-Secret
+      # kommt in einem aufgerufenen Workflow trotzdem nur an, wenn der Aufrufer es weiterreicht
+      # (ci.yml, unter diesem Namen; sonst leer, Review R1 von LLH-2211). Bewusst NICHT
+      # `required: true`: ohne eingerichtete App bräche sonst der Aufruf; der Job prüft unten
+      # selbst und überspringt mit klarer Ansage. Die Client-ID der App ist kein Geheimnis: sie
+      # liegt als Repository-Variable `RELEASE_APP_CLIENT_ID` und kommt über den `vars`-Kontext an
+      # (LLH-1698). Kein ANTHROPIC_API_KEY: Claude meldet sich per Workload Identity Federation an
+      # (Schritt „Claude-Anmeldung" unten).
+      RELEASE_APP_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read

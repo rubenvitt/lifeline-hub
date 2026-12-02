@@ -180,6 +180,26 @@ done
 lauf --stand alpha v9.9.9-alpha.1
 pruefe "Stand hilft keinem fremden Tag" 1 "$code"
 
+echo "==> tag-herkunft: Branch gleichen Namens auf origin"
+# `actions/checkout` mit `ref: <tag>` nähme einen Branch gleichen Namens vor dem Tag: gebaut und
+# signiert würde der Branch, geprüft der Tag. Das Skript weist den Tag dann ab, auch wenn der Tag
+# selbst richtig liegt.
+tag v1.2.4-alpha.1 "$ALPHA_STAND"
+git -C "$BAU" push -q origin "$FREMD:refs/heads/v1.2.4-alpha.1"
+lauf v1.2.4-alpha.1
+pruefe "Branch gleichen Namens wie der Tag ist rot" 1 "$code"
+meldet "nennt den Branch" "refs/heads/v1.2.4-alpha.1"
+pruefe "kein commit= bei Branch gleichen Namens" "" "$(grep '^commit=' "$ARBEIT/aus" || true)"
+lauf --ref refs/tags/v1.2.4-alpha.1 v1.2.4-alpha.1
+pruefe "Branch gleichen Namens auch mit dem Tag als Ref rot" 1 "$code"
+lauf --stand alpha v1.2.4-alpha.1
+pruefe "Branch gleichen Namens auch mit Stand rot" 1 "$code"
+# Gegenprobe: ein Branch, dessen Name nur auf den Tag endet, stört nicht.
+git -C "$BAU" push -q origin "$FREMD:refs/heads/probe/v1.2.3-alpha.4"
+lauf v1.2.3-alpha.4
+pruefe "Branch probe/<tag> stört nicht" 0 "$code"
+pruefe "Branch probe/<tag>: Commit des Tags" "commit=$ALPHA_STAND" "$(grep '^commit=' "$ARBEIT/aus")"
+
 echo "==> tag-herkunft: GITHUB_OUTPUT"
 : > "$ARBEIT/ausgabe"
 code=0

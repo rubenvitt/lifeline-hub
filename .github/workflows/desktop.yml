@@ -43,10 +43,15 @@ jobs:
   # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
   # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
   # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  #
+  # Ausgecheckt wird danach `outputs.commit`, nie der Tag-Name: `ref: <tag>` nähme einen Branch
+  # gleichen Namens vor dem Tag (Review R2 von LLH-2211).
   herkunft:
     name: Tag-Herkunft prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.herkunft.outputs.commit }}
     steps:
       # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +61,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Tag und Herkunft prüfen
+        id: herkunft
         env:
           TAG: ${{ inputs.tag }}
         run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
@@ -89,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
 
       - name: Rust-Toolchain (rust-toolchain.toml, Ziel ${{ matrix.target }})
         run: |
@@ -318,7 +324,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

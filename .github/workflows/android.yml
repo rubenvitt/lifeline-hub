@@ -81,10 +81,15 @@ jobs:
   # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
   # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
   # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  #
+  # Ausgecheckt wird danach `outputs.commit`, nie der Tag-Name: `ref: <tag>` nähme einen Branch
+  # gleichen Namens vor dem Tag (Review R2 von LLH-2211).
   herkunft:
     name: Tag-Herkunft prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.herkunft.outputs.commit }}
     steps:
       # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,6 +99,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Tag und Herkunft prüfen
+        id: herkunft
         env:
           TAG: ${{ inputs.tag }}
         run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
@@ -143,7 +149,7 @@ jobs:
       - if: ${{ steps.pruefen.outputs.bauen == 'ja' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - name: JDK (vorinstalliert, Version aus sdk-version.sh)
         if: ${{ steps.pruefen.outputs.bauen == 'ja' }}
@@ -173,7 +179,8 @@ jobs:
   # sie zeigt, und die Kanäle, die dieses Release fortschreibt, als Liste für den Job `kanal`.
   ablegen:
     name: APK ans Release hängen
-    needs: bauen
+    # `herkunft` für den geprüften Commit (Checkout unten).
+    needs: [herkunft, bauen]
     if: ${{ needs.bauen.outputs.bauen == 'ja' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -184,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
@@ -249,7 +256,7 @@ jobs:
 
   kanal:
     name: Kanal ${{ matrix.kanal }} fortschreiben
-    needs: [bauen, ablegen]
+    needs: [herkunft, bauen, ablegen]
     if: ${{ needs.ablegen.outputs.kanaele != '' && needs.ablegen.outputs.kanaele != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -266,7 +273,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
