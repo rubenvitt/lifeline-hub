@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -69,9 +69,13 @@ kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes i
 
 ### Inhalt je Stufe
 
-Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die
-Betroffenen nach Sichtung, die Kräfte, die Unfallhilfsstellen mit Belegung und die Karte, also
-dasselbe wie ein [externer Lagemonitor](externe-lagemonitore.md). Ist der Einsatz eine Übung,
+Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahl
+der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betroffenen nach
+Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
+gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Karte zeigt den Einsatzort, die
+Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen, keine
+taktischen Zeichen. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
+Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,
 steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagemeldung“ steht die
 „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
 [Lageberichte](lageberichte.md)); ein Entwurf, ein Lagevortrag zur Entscheidung und ein freier
