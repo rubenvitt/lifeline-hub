@@ -341,6 +341,19 @@ jobs:
             versand/*
             !versand/*.sha256
 
+      # Das Ablage-Skript vom Stand dieses Workflows, nicht vom Tag (LLH-2214): ein Nachbau eines
+      # älteren Tags, per Handstart von einem Branch, kennt es sonst nicht. Ohne `ref` holt der
+      # Checkout den Commit des Laufs; bei `--ref <tag>` (release.yml) ist das der Tag selbst.
+      - name: Ablage-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      # NIE ERSETZEN (LLH-2214, ADR-0133): am Entwurf ersetzt der Upload (Re-run vor der
+      # Freigabe), am veröffentlichten Release nie. `--streng`: weicht eine Datei ab (Nachbau
+      # eines veröffentlichten Tags), wird der Job rot und lädt nichts hoch.
       - name: Hochladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -349,7 +362,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -lh versand
-          gh release upload "$TAG" versand/* --clobber
+          werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" versand/*
 
   # ── Desktop-Hülle (LFH-721, Bau in desktop.yml) ──────────────────────────────────────
   # Hängt nur an `vorbereiten`, nie an `bauen` — ein roter Server-Build hält den Bau der Hülle
@@ -507,6 +520,37 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
 
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
+
       - id: abbild
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -593,6 +637,37 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
 
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
+
       - id: abbild
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -674,6 +749,37 @@ jobs:
         run: |
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
+
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
 
       - id: abbild
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -960,7 +1066,7 @@ jobs:
             fi
             entscheidung="$(mise exec -- node scripts/release/desktop-kanal.mjs --kanal "$kanal" --neu neu/latest.json --alt alt/latest.json)"
             if [ "$entscheidung" = "hochladen" ]; then
-              gh release upload "$kanal" neu/latest.json --clobber
+              gh release upload "$kanal" neu/latest.json --clobber # kanal-asset: ersetzt gewollt
               echo "::notice::$kanal zeigt auf $TAG."
             fi
           done

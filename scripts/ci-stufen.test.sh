@@ -30,6 +30,8 @@ ANDROID="$WF/android-pruefung.yml"
 ANDROIDALPHA="$WF/android-pruefung-alpha.yml"
 ANDROIDREL="$WF/android.yml"
 ART="$WF/artefakte.yml"
+DESKTOPREL="$WF/desktop.yml"
+DEPLOY="$WF/deployment.yml"
 fehler=0
 
 ok() { echo "  ok   $1"; }
@@ -39,7 +41,7 @@ pruefe() { # <name> <bedingung …>
   if "$@"; then ok "$name"; else fehl "$name"; fi
 }
 
-for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART"; do
+for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART" "$DESKTOPREL" "$DEPLOY"; do
   [ -f "$datei" ] || { echo "FEHLER: $datei fehlt." >&2; fehler=$((fehler + 1)); }
 done
 [ "$fehler" = 0 ] || { echo "==> FEHLER: $fehler Datei(en) fehlen im Selbsttest ci-stufen." >&2; exit 1; }
@@ -736,6 +738,54 @@ EOF
 pruefe "Gegenprobe: Recht im Kopf, ohne Attestation und mit ungepinnter Action fällt auf" \
   test "$(rechte_ohne_nachweis "$probe/nachweis.yml" | tr '\n' ' ')" = "kopf ohne ungepinnt "
 rm -rf "$probe"
+
+echo "==> ci-stufen: ein veröffentlichtes Release ändert sich nicht (LLH-2214, ADR-0133)"
+# Assets eines versionierten Release gehen nur über scripts/release/assets-ablegen.sh hoch: am
+# Entwurf ersetzend, am veröffentlichten Release nie. `--clobber` steht nur noch an den gleitenden
+# Kanal-Releases (`desktop-alpha`/`desktop-beta`, `android-*`), die gewollt ersetzen, und dort mit
+# der Marke auf derselben Zeile.
+KANAL_MARKE='# kanal-asset: ersetzt gewollt'
+# Je `--clobber` in einem Workflow ohne die Marke „<datei>:<zeile>“; Kommentarzeilen zählen nicht.
+clobber_ohne_marke() { # <ordner>
+  grep -HnE -- '--clobber' "$1"/*.yml 2> /dev/null \
+    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' \
+    | grep -vF -- "$KANAL_MARKE" \
+    | sed -E 's#^.*/([^/:]+):([0-9]+):.*#\1:\2#' || true
+}
+pruefe "kein --clobber in den Workflows außer an markierten Kanal-Assets" test -z "$(clobber_ohne_marke "$WF")"
+markiert="$(grep -hF -- "$KANAL_MARKE" "$WF"/*.yml || true)"
+pruefe "die Marke steht an genau drei Stellen (desktop-kanal, zweimal android.yml kanal)" \
+  test "$(grep -c . <<< "$markiert")" = 3
+pruefe "… und jede lädt in ein Kanal-Release" \
+  test -z "$(grep -vE 'gh release upload "\$(KANAL|kanal)" ' <<< "$markiert" || true)"
+probe="$(mktemp -d)"
+printf '%s\n' 'gh release upload "$TAG" a --clobber' '# gh release upload "$TAG" b --clobber' \
+  "gh release upload \"\$kanal\" c --clobber $KANAL_MARKE" > "$probe/a.yml"
+pruefe "Gegenprobe: ein unmarkiertes --clobber fällt auf, ein Kommentar und eine Marke nicht" \
+  test "$(clobber_ohne_marke "$probe")" = "a.yml:1"
+rm -rf "$probe"
+w="$(schritt "$ART" veroeffentlichen "Ablage-Skript (Stand dieses Workflows)")"
+pruefe "artefakte.yml: veroeffentlichen holt das Ablage-Skript vom Stand des Workflows" enthaelt "$w" "path: werkzeug"
+pruefe "artefakte.yml: … ohne ref (nicht vom Tag) und ohne Zugangsdaten" \
+  test "$(fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+pruefe "artefakte.yml: veroeffentlichen legt streng ab" \
+  enthaelt "$v" 'werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" versand/*'
+dv="$(job "$DESKTOPREL" desktop-veroeffentlichen)"
+pruefe "desktop.yml: Pakete über assets-ablegen.sh, ohne --streng (lädt auch nach der Freigabe)" \
+  enthaelt "$dv" 'werkzeug/scripts/release/assets-ablegen.sh "$TAG" versand/*'
+w="$(schritt "$DESKTOPREL" desktop-veroeffentlichen "Ablage-Skript (Stand dieses Workflows)")"
+pruefe "desktop.yml: Ablage-Skript vom Stand des Workflows, ohne Zugangsdaten" \
+  test "$(enthaelt "$w" "path: werkzeug" && fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  n="$(schritt "$ART" "$id" "Veröffentlichte Version nicht neu pushen")"
+  pruefe "artefakte.yml: $id prüft vor dem Push, ob die Version veröffentlicht ist" \
+    vor "$d" "- name: Veröffentlichte Version nicht neu pushen" "- id: abbild"
+  pruefe "artefakte.yml: $id liest nur veröffentlichte Releases" enthaelt "$n" 'select(.draft == false)'
+  pruefe "artefakte.yml: $id fragt die Registry nach dem Versions-Tag" \
+    enthaelt "$n" 'docker buildx imagetools inspect "$BILD"'
+  pruefe "artefakte.yml: $id pusht nur bei „not found“, sonst rot" enthaelt "$n" "grep -qi 'not found'"
+done
 
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "

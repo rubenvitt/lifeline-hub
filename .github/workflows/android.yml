@@ -279,10 +279,10 @@ jobs:
           entscheidung="$(mise exec -- node scripts/release/android-kanal.mjs --kanal "$KANAL" --neu neu/android.json --alt alt/android.json)"
           if [ "$apk" = "ja" ]; then
             cp "neu/lifeline-hub-android-$VERSION.apk" neu/lifeline-hub-android.apk
-            gh release upload "$KANAL" neu/lifeline-hub-android.apk --clobber
+            gh release upload "$KANAL" neu/lifeline-hub-android.apk --clobber # kanal-asset: ersetzt gewollt
             echo "::notice::$KANAL: lifeline-hub-android.apk ist $VERSION."
           fi
           if [ "$entscheidung" = "hochladen" ]; then
-            gh release upload "$KANAL" neu/android.json --clobber
+            gh release upload "$KANAL" neu/android.json --clobber # kanal-asset: ersetzt gewollt
             echo "::notice::$KANAL zeigt auf $TAG."
           fi

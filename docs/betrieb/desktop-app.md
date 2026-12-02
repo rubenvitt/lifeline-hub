@@ -378,6 +378,15 @@ unberührt.
   Störung (Runner, Apple-Notarisierung), im Lauf „Re-run failed jobs“ — er veröffentlicht dann
   doch. War es ein Fehler im Code, den Fix mergen: der nächste Lauf erzeugt die nächste Nummer.
   Den liegengebliebenen Entwurf bei Gelegenheit löschen (das Tag bleibt).
+- **Ein veröffentlichtes Release ändert sich nicht** (LLH-2214,
+  [ADR-0133](../architektur/entscheidungen/ADR-0133-server-dateien-und-eigene-abbilder-eines-release-tragen-einen-herkunftsnachweis.md)):
+  Dateien gehen über `scripts/release/assets-ablegen.sh` ans Release. Am Entwurf ersetzt ein
+  Re-run, was schon da ist; am veröffentlichten Release lädt er nur fehlende Dateien hoch und
+  übergeht abweichende mit Warnung (Zusammenfassung des Laufs). Fehlte einer Vorabversion beim
+  ersten Lauf eine Plattform, bleibt das `latest.json`, das schon am Release liegt: wer die
+  Plattform nachreichen will, löscht dort `latest.json` von Hand und startet „Re-run failed
+  jobs“. Ein Nachbau eines veröffentlichten Tags wird in den Server- und Abbild-Jobs rot (nichts
+  wird ersetzt); Desktop-Pakete lädt er nur, wo sie fehlen.
 - **Entwurf ohne Bau** (der Schritt „Artefakte starten“ in `release.yml` ist gescheitert):
   „Run workflow“ auf `artefakte.yml` mit dem Tag und `freigeben: true`.
 
