@@ -379,6 +379,33 @@ printf '#!/bin/sh\necho tokens-rot; exit 1\n' > "$ARBEIT/s21/scripts/check-desig
 rc=0; fahren "ROOT='$ARBEIT/s21'; $schritt_21_def" 0 21 || rc=$?
 pruefe "20 Wächter rot → Schritt 21 rot" 1 "$rc"
 
+# 21 — Schritt 22, Cargo.lock nachgezogen (LLH-2213): Teil von `schnell` (Sekunden) und damit von
+# jedem PR und vom vollen Lauf, nicht von `baut` oder `rust`. Der Schritt fährt erst den
+# Selbsttest, dann den Wächter, und übernimmt beider Ergebnis.
+rc=0; "$CHECK_ALL" --nur schnell --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+enthaelt "21 schnell fährt die Lock-Prüfung" '^Schritte: .*\b22\b'
+rc=0; "$CHECK_ALL" --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+enthaelt "21 voller Lauf fährt die Lock-Prüfung" '^Schritte: .*\b22\b'
+rc=0; "$CHECK_ALL" --nur rust --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+fehlt "21 rust fährt die Lock-Prüfung nicht doppelt" '^Schritte: .*\b22\b'
+mkdir -p "$ARBEIT/s22/scripts"
+schritt_22_def="$(sed -n '/^schritt_22() {/,/^}/p' "$CHECK_ALL")"
+[ -n "$schritt_22_def" ] || { echo "FAIL 21 schritt_22 fehlt in check-all.sh" >&2; fehler=1; }
+printf '#!/bin/sh\necho lock-selbsttest-gruen\n' > "$ARBEIT/s22/scripts/check-cargo-lock.test.sh"
+printf '#!/bin/sh\necho lock-gruen\n' > "$ARBEIT/s22/scripts/check-cargo-lock.sh"
+chmod +x "$ARBEIT/s22/scripts/check-cargo-lock.test.sh" "$ARBEIT/s22/scripts/check-cargo-lock.sh"
+rc=0; fahren "ROOT='$ARBEIT/s22'; $schritt_22_def" 0 22 || rc=$?
+pruefe "21 Selbsttest und Wächter grün → Schritt 22 grün" 0 "$rc"
+enthaelt "21 Schritt 22 fährt den Selbsttest" '^lock-selbsttest-gruen$'
+enthaelt "21 Schritt 22 ruft den Wächter" '^lock-gruen$'
+printf '#!/bin/sh\necho lock-rot; exit 1\n' > "$ARBEIT/s22/scripts/check-cargo-lock.sh"
+rc=0; fahren "ROOT='$ARBEIT/s22'; $schritt_22_def" 0 22 || rc=$?
+pruefe "21 Wächter rot → Schritt 22 rot" 1 "$rc"
+printf '#!/bin/sh\necho lock-gruen\n' > "$ARBEIT/s22/scripts/check-cargo-lock.sh"
+printf '#!/bin/sh\necho lock-selbsttest-rot; exit 1\n' > "$ARBEIT/s22/scripts/check-cargo-lock.test.sh"
+rc=0; fahren "ROOT='$ARBEIT/s22'; $schritt_22_def" 0 22 || rc=$?
+pruefe "21 Selbsttest rot → Schritt 22 rot" 1 "$rc"
+
 if [ "$fehler" -ne 0 ]; then
   echo "check-all.test.sh: ROT" >&2
   exit 1

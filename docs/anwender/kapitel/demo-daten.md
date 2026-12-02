@@ -10,9 +10,11 @@ quellen: [frontend/src/admin/DemoDatenPage.tsx, frontend/src/admin/adminNav.tsx,
 Demo-Daten sind fertig befüllte Übungslagen. Es gibt zwei, jede für sich wählbar:
 
 - **Starkregen**: ein Einsatz „ÜBUNG – Starkregen Musterstadt“ mit Abschnitten, Einheiten samt
-  Untereinheiten, Fahrzeugen mit Besatzung, Material, Betroffenen, Betreuung, Meldungen,
-  Aufträgen, Lagebericht und Einsatztagebuch, dazu die Fahrzeuge, das Personal und das Material,
-  die er braucht, eine Einheiten-Vorlage und ein Schichtmodell.
+  Untereinheiten, Fahrzeugen mit Besatzung, Material, zwei Gefahrengebieten, einer
+  Unfallhilfsstelle, einem Bereitstellungsraum, Betroffenen, einem Evakuierungsbezirk, einer
+  Betreuungsstelle, Meldungen, einem Befehl, Aufträgen, Erinnerungen, Lagebericht und
+  Einsatztagebuch, dazu die Fahrzeuge, das Personal und das Material, die er braucht, eine
+  Einheiten-Vorlage und ein Schichtmodell.
 - **Stadtfest**: ein Sanitätsdienst „ÜBUNG – Sanitätsdienst Stadtfest Musterstadt“ mit den
   Abschnitten Bühne, Eingang und Festmeile, zwei Streifen, einer Unfallhilfsstelle mit Grundriss,
   einem KTW und rund zwanzig Patientenkontakten über den Abend, jeder mit Anlass und Verbleib.

@@ -11,12 +11,14 @@ pub enum Umgebung {
     Production,
 }
 
-/// Dringlichkeit: `Alarm` ist zeitkritisch, `Hinweis` aktiv.
+/// Dringlichkeit: `Alarm` ist zeitkritisch, `Hinweis` aktiv, `Kritisch` ein Critical Alert
+/// (LLH-2158, nur an Helfer-Apps mit Freigabe; das Relais kennt die Stufe ab LLH-2158).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Stufe {
     Alarm,
     Hinweis,
+    Kritisch,
 }
 
 /// Eine Nachricht an ein Gerät. `nutzlast` ist der verschlüsselte Teil, Base64url. `Debug` ohne

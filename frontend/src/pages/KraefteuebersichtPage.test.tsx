@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -355,7 +356,7 @@ const blickMittel = (schluessel: string) =>
     `[data-lfh="seitenblick-mittel"][data-key="${schluessel}"]`,
   ) ?? null;
 
-/** Öffnet den Seitenblick über einen Klick in die Zeile — nicht auf den Namen, der ist ein Link. */
+/** Öffnet den Seitenblick über einen Klick in die Zeile (der Name ist dafür ein Knopf, LLH-2249). */
 async function oeffneZeile(schluessel: string) {
   const z = await warteAufZeile(schluessel);
   fireEvent.click(z.querySelector('[data-lfh="einheit-fahrzeuge"], td:last-child')!);
@@ -938,6 +939,63 @@ describe('KraefteuebersichtPage — Einheitenliste (LLH-2241 D5)', () => {
     expect(schirm).toMatch(
       /tr\.kraefte-kante-achtung\s*>\s*td:first-child,[^{]*\.kraefte-kante-achtung\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--lfh-achtung\)/,
     );
+  });
+});
+
+/**
+ * Tastaturweg zum Seitenblick (LLH-2249): der Zeilenklick der `Datensicht` ist nur Komfort für Maus
+ * und Tippen. Das Tastaturziel der Zeile ist der Einheitenname, ein Knopf zum Seitenblick (wie in
+ * der Abschnittssicht); nach Einheiten führt „In Einheiten öffnen“ im Seitenblick.
+ */
+describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => {
+  it('der Einheitenname ist fokussierbar und öffnet mit Enter den Seitenblick', async () => {
+    const user = userEvent.setup();
+    mitEinheit();
+    setup();
+    const zeile = await warteAufZeile('eh-20');
+    const name = within(zeile).getByRole('button', { name: '1. Zug' });
+    expect(within(zeile).queryByRole('link', { name: '1. Zug' })).toBeNull();
+    act(() => name.focus());
+    expect(name).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await warteAufSeitenblick();
+    expect(seitenblickTitel()).toBe('1. Zug');
+  });
+
+  it('auch mit der Leertaste', async () => {
+    const user = userEvent.setup();
+    mitEinheit();
+    setup();
+    const name = within(await warteAufZeile('eh-20')).getByRole('button', { name: '1. Zug' });
+    act(() => name.focus());
+    await user.keyboard(' ');
+    await warteAufSeitenblick();
+    expect(seitenblickTitel()).toBe('1. Zug');
+  });
+
+  it('„Ohne Einheit“ hat denselben Weg, obwohl es keine Einheit zum Springen gibt', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
+    setup();
+    const name = within(await warteAufZeile('eh-ohne')).getByRole('button', {
+      name: 'Ohne Einheit',
+    });
+    act(() => name.focus());
+    await user.keyboard('{Enter}');
+    await warteAufSeitenblick();
+    expect(seitenblickTitel()).toBe('Ohne Einheit');
+  });
+
+  it('der Seitenblick führt nach Einheiten', async () => {
+    mitEinheit();
+    setup();
+    fireEvent.click(within(await warteAufZeile('eh-20')).getByRole('button', { name: '1. Zug' }));
+    await warteAufSeitenblick();
+    expect(
+      within(document.querySelector<HTMLElement>('.ant-drawer-open')!).getByRole('button', {
+        name: 'In Einheiten öffnen',
+      }),
+    ).toBeEnabled();
   });
 });
 

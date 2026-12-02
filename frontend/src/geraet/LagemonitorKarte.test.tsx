@@ -72,7 +72,7 @@ vi.mock('maplibre-gl', () => {
       return markerSpion;
     }
   }
-  return { Map, Marker };
+  return { Map, Marker, addProtocol: vi.fn() };
 });
 vi.mock('../pages/lagekarte/maplibreWorker', () => ({}));
 vi.mock('../pages/lagekarte/kartenDaten', () => ({ wendeKartenDatenAn: vi.fn() }));

@@ -16,6 +16,13 @@ const roh = readFileSync(join(HIER, 'druck.css'), 'utf8');
 const css = roh.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const WURZEL = "[data-lfh='druckwurzel']";
+/**
+ * Merkmal an `<html>`, solange ein Dialog die Seite undurchsichtig verdeckt („Sitzung beendet“,
+ * LLH-2206; gesetzt von `useSeiteVerdeckt` in `auth/BenutzerKonfliktDialog.tsx`).
+ */
+const VERDECKT = 'html[data-lfh-verdeckt]';
+/** Maske des verdeckenden Dialogs (`VERDECKT.classNames.mask`). */
+const VERDECKT_MASKE = '.lfh-sitzung-beendet-maske';
 
 interface Regel {
   /** Kette der umschließenden At-Regeln, außen zuerst (`['@media print', '@page']`). */
@@ -126,9 +133,12 @@ describe('druck.css — Aufbau', () => {
     }
   });
 
-  it('bindet jede Druckregel bis auf `@page` an eine vorhandene Druckwurzel', () => {
+  it('bindet jede Druckregel bis auf `@page` und die Abdeckung an eine vorhandene Druckwurzel', () => {
     for (const r of druckRegeln) {
       for (const s of einzeln(r.selektor)) {
+        // Zweite benannte Ausnahme: unter „Sitzung beendet“ druckt nichts von der Seite, auch
+        // ohne Wurzel (unten, „Abdeckung“).
+        if (s.startsWith(`${VERDECKT} `)) continue;
         expect(s.includes(WURZEL), `ungebundener Selektor: ${s}`).toBe(true);
       }
     }
@@ -180,7 +190,7 @@ describe('druck.css — Mechanik (D1)', () => {
     const ausblenden = druckRegeln.filter((r) =>
       einzeln(r.selektor).some(
         (s) =>
-          s.startsWith(`body:has(${WURZEL})`) &&
+          s.includes(`body:has(${WURZEL})`) &&
           s.includes(`:not(:has(${WURZEL}))`) &&
           s.includes(`:not(${WURZEL})`) &&
           s.includes(`:not(${WURZEL} *)`),
@@ -228,6 +238,54 @@ describe('druck.css — Mechanik (D1)', () => {
     expect(r!.koerper).toMatch(/color:\s*black\s*!important/);
     expect(r!.koerper).toMatch(/background:\s*transparent\s*!important/);
     expect(r!.koerper).toMatch(/box-shadow:\s*none\s*!important/);
+  });
+});
+
+/**
+ * Sitzung beendet (LLH-2206): der Dialog verdeckt die Seite am Bildschirm undurchsichtig, seine
+ * Maske ist aber ein Hintergrund und fehlt im Druck ohne „Hintergrundgrafiken“. Solange das
+ * Merkmal an `<html>` steht, druckt deshalb weder die App (`#root`) noch eine Druckwurzel noch
+ * ein Portal der Seite; nur der verdeckende Dialog bleibt als Hinweis auf dem Blatt.
+ */
+describe('druck.css — Abdeckung „Sitzung beendet“ (LLH-2206)', () => {
+  const verdeckt = druckRegeln.filter((r) =>
+    einzeln(r.selektor).some((s) => s.startsWith(`${VERDECKT} `)),
+  );
+
+  it('blendet die App und jede Druckwurzel aus, auch eine im Portal', () => {
+    for (const sel of [`${VERDECKT} #root`, `${VERDECKT} ${WURZEL}`]) {
+      const r = regelFuer(sel);
+      expect(r, `keine Regel für ${sel}`).toBeDefined();
+      expect(r!.koerper).toMatch(/display:\s*none\s*!important/);
+    }
+  });
+
+  it('blendet jedes Portal unter body aus, nur nicht den verdeckenden Dialog', () => {
+    const sel = `${VERDECKT} body > :not(:has(${VERDECKT_MASKE}))`;
+    const r = regelFuer(sel);
+    expect(r, `keine Regel für ${sel}`).toBeDefined();
+    expect(r!.koerper).toMatch(/display:\s*none\s*!important/);
+  });
+
+  it('die Ausnahme trägt nur `display: none`', () => {
+    expect(verdeckt.length).toBeGreaterThan(0);
+    for (const r of verdeckt) {
+      expect(r.koerper, r.selektor).toMatch(/^display:\s*none\s*!important;?$/);
+    }
+  });
+
+  /**
+   * Die Ausblende-Regel der Wurzel träfe sonst auch das Portal des Dialogs: das Blatt bliebe
+   * leer, statt den Grund zu nennen.
+   */
+  it('die Ausblende-Regel der Wurzel ruht unter der Abdeckung', () => {
+    const ausblenden = druckRegeln
+      .flatMap((r) => einzeln(r.selektor))
+      .filter((s) => s.includes(`body:has(${WURZEL})`) && s.includes(`:not(${WURZEL} *)`));
+    expect(ausblenden).toHaveLength(1);
+    expect(ausblenden[0].startsWith(`html:not([data-lfh-verdeckt]) body:has(${WURZEL})`)).toBe(
+      true,
+    );
   });
 });
 

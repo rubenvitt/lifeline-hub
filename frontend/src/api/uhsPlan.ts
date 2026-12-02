@@ -1,8 +1,7 @@
 import type { UhsPlatz } from './types';
 import type { components } from './types.generated';
-import { apiSend, apiUploadMitFortschritt, type UploadFortschritt } from './client';
+import { apiSend, apiUploadMitFortschritt, ladeBlob, type UploadFortschritt } from './client';
 import { UPLOAD_TIMEOUT_MS } from './upload';
-import { eines } from './kartenbilder';
 import { throwIfWirdGeholt } from './anhangAbruf';
 
 /**
@@ -34,9 +33,16 @@ export function planBildPfad(einsatzId: number, uhsId: number, sha256: string): 
 }
 
 /**
+ * Frist bis zur Antwort der Bild-Route; die Bytes danach haben keine feste Gesamtdauer
+ * ({@link ladeBlob}, LLH-2342).
+ */
+const PLAN_KOPF_FRIST_MS = 120_000;
+
+/**
  * Lädt die Bild-Bytes (same-origin, mit Cookies) als Object-URL. Freigegeben wird sie, wenn die
- * Query den Cache verlässt (`erzeugeQueryClient`). Ein Plan hat bis 25 MiB, deshalb das
- * Upload-Zeitlimit statt 15 s; `signal` (die Query) bricht zusätzlich ab, etwa beim Verlassen.
+ * Query den Cache verlässt (`erzeugeQueryClient`). Ein Plan hat bis 25 MiB, über eine schwache
+ * Funkstrecke gut 17 min: abgebrochen wird erst nach einer Minute ohne neue Portion
+ * ({@link ladeBlob}, LLH-2342); `signal` (die Query) bricht zusätzlich ab, etwa beim Verlassen.
  */
 export async function ladePlanBild(
   einsatzId: number,
@@ -44,20 +50,16 @@ export async function ladePlanBild(
   sha256: string,
   signal?: AbortSignal,
 ): Promise<string> {
-  const grenze = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
-  const beide = signal ? eines(signal, grenze) : { signal: grenze, loesen() {} };
-  try {
-    const res = await fetch(planBildPfad(einsatzId, uhsId, sha256), {
-      credentials: 'same-origin',
-      signal: beide.signal,
-    });
-    // Am Spiegel kommt der Plan auf Abruf (LLH-1492, D8): 409 „wird geholt“ statt eines Fehlers.
-    await throwIfWirdGeholt(res);
-    if (!res.ok) throw new Error(`Plan konnte nicht geladen werden (${res.status})`);
-    return URL.createObjectURL(await res.blob());
-  } finally {
-    beide.loesen();
-  }
+  const { datei } = await ladeBlob(planBildPfad(einsatzId, uhsId, sha256), {
+    kopfFristMs: PLAN_KOPF_FRIST_MS,
+    signal,
+    pruefe: async (res) => {
+      // Am Spiegel kommt der Plan auf Abruf (LLH-1492, D8): 409 „wird geholt“ statt eines Fehlers.
+      await throwIfWirdGeholt(res);
+      if (!res.ok) throw new Error(`Plan konnte nicht geladen werden (${res.status})`);
+    },
+  });
+  return URL.createObjectURL(datei);
 }
 
 /** Hinterlegt oder ersetzt den Plan (PUT, Feld `datei`); Ersetzen behält Lage und Darstellung. */

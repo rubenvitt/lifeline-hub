@@ -2,16 +2,47 @@ import LifelineKern
 import SwiftUI
 
 /// Wurzel der Hülle: zeigt die Seite, die `Ablauf` festlegt, und die nativen Blätter
-/// (Serverliste, Onboarding für einen weiteren Server, Einstellungen).
+/// (Serverliste, Onboarding für einen weiteren Server, Einstellungen), dazu die Rückfrage je
+/// Server (LLH-2207).
 struct RootView: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var modell = modell
+        // Die Frage dieses Durchlaufs: schließt SwiftUI den Dialog nach einem Knopf, hat sie schon
+        // eine Antwort, und `beantworte` tut nichts mehr.
+        let offen = modell.freigabefrage
         ZStack {
             Color("Kopfschwarz").ignoresSafeArea()
+            // Ein Alert, kein `confirmationDialog`: der ließe sich auf dem iPad (Popover) durch
+            // Tippen daneben schließen und löste dabei die Aktion mit `.cancel` aus. Kein Knopf hat
+            // `.cancel`, also schließt auch Escape auf einer Tastatur nichts; ohne Antwort bleibt
+            // das Recht offen (`Serverfreigabe.frist`).
             inhalt
+                .alert(
+                    Text(verbatim: offen?.titel ?? ""),
+                    isPresented: Binding(
+                        get: { modell.freigabefrage != nil },
+                        set: { gezeigt in
+                            // Ohne Knopf geschlossen: keine Antwort, nichts wird festgehalten.
+                            guard !gezeigt, let offen else { return }
+                            Task { @MainActor in modell.beantworte(offen, erlaubt: nil) }
+                        }),
+                    presenting: offen
+                ) { frage in
+                    Button(Serverfreigabe.nichtErlauben) { modell.beantworte(frage, erlaubt: false) }
+                        .accessibilityIdentifier("freigabe-nicht-erlauben")
+                    Button(Serverfreigabe.erlauben) { modell.beantworte(frage, erlaubt: true) }
+                        .accessibilityIdentifier("freigabe-erlauben")
+                } message: { frage in
+                    Text(verbatim: frage.frage)
+                }
+        }
+        // Unter einem Blatt oder der Rückfrage zum Wechsel wartet die Rückfrage je Server; ist es
+        // zu, kommt sie (nach der Pause in `zeigeNaechsteFreigabefrage`).
+        .onChange(of: modell.isFreigabefrageVerdeckt) { _, verdeckt in
+            if !verdeckt { modell.zeigeNaechsteFreigabefrage() }
         }
         .sheet(isPresented: $modell.zeigtServerliste) {
             ServerlisteView()

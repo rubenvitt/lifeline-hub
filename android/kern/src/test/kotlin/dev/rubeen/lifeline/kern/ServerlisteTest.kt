@@ -113,4 +113,78 @@ class ServerlisteTest {
         val liste = Json.decodeFromString(Serverliste.serializer(), """{"eintraege":[],"aktivId":"6f1c"}""")
         assertNull(liste.aktiv)
     }
+
+    // Freigaben je Server (LLH-2207)
+
+    @Test
+    fun `Freigaben lassen sich setzen und zurücksetzen`() {
+        val (eins, erster) = Serverliste().add(elw, neueId = ids())
+        val (zwei, zweiter) = eins.add(fuekw, neueId = { "id-2" })
+        val gesetzt = zwei
+            .setFreigabe(zweiter.id, Recht.STANDORT, FreigabeZustand.ABGELEHNT)
+            .setFreigabe(zweiter.id, Recht.KAMERA, FreigabeZustand.ERLAUBT)
+        assertEquals(mapOf(Recht.STANDORT to FreigabeZustand.ABGELEHNT, Recht.KAMERA to FreigabeZustand.ERLAUBT), gesetzt.eintraege[1].freigaben)
+        assertEquals(emptyMap(), gesetzt.eintraege[0].freigaben)
+        val geaendert = gesetzt.setFreigabe(zweiter.id, Recht.STANDORT, FreigabeZustand.ERLAUBT)
+        assertEquals(FreigabeZustand.ERLAUBT, geaendert.eintraege[1].freigaben[Recht.STANDORT])
+        val zurueck = geaendert.resetFreigaben(zweiter.id)
+        assertEquals(emptyMap(), zurueck.eintraege[1].freigaben)
+        assertEquals(FreigabeErgebnis.FRAGEN, zurueck.freigabe(Recht.STANDORT, zweiter.id))
+        assertEquals(FreigabeErgebnis.FRAGEN, zurueck.freigabe(Recht.STANDORT, erster.id))
+        assertEquals(ListError.UNBEKANNT, assertFailsWith<ListException> { zurueck.setFreigabe("weg", Recht.KAMERA, FreigabeZustand.ERLAUBT) }.error)
+        assertFailsWith<ListException> { zurueck.resetFreigaben("weg") }
+    }
+
+    /** Review-Fokus 2: der erste behält die im Einzelbetrieb festgehaltene Freigabe, der zweite fragt. */
+    @Test
+    fun `der erste behält seine Freigabe, wenn ein zweiter dazukommt`() {
+        val (eins, erster) = Serverliste().add(elw, neueId = ids())
+        assertEquals(FreigabeErgebnis.ERLAUBT_FESTHALTEN, eins.freigabe(Recht.KAMERA, erster.id))
+        val festgehalten = eins.setFreigabe(erster.id, Recht.KAMERA, FreigabeZustand.ERLAUBT)
+        val (zwei, zweiter) = festgehalten.add(fuekw, neueId = { "id-2" })
+        assertEquals(FreigabeErgebnis.ERLAUBT, zwei.freigabe(Recht.KAMERA, erster.id))
+        assertEquals(FreigabeErgebnis.FRAGEN, zwei.freigabe(Recht.STANDORT, erster.id))
+        assertEquals(FreigabeErgebnis.FRAGEN, zwei.freigabe(Recht.KAMERA, zweiter.id))
+        assertEquals(FreigabeErgebnis.ABGELEHNT, zwei.freigabe(Recht.KAMERA, "weg"))
+    }
+
+    /** Review-Fokus 5: abgelehnt bleibt abgelehnt, auch allein, bis „Freigaben zurücksetzen“. */
+    @Test
+    fun `abgelehnt bleibt abgelehnt bis zum Zurücksetzen`() {
+        val (eins, erster) = Serverliste().add(elw, neueId = ids())
+        val (zwei, zweiter) = eins.add(fuekw, neueId = { "id-2" })
+        val allein = zwei.setFreigabe(zweiter.id, Recht.STANDORT, FreigabeZustand.ABGELEHNT).activate(zweiter.id).remove(erster.id)
+        assertEquals(FreigabeErgebnis.ABGELEHNT, allein.freigabe(Recht.STANDORT, zweiter.id))
+        assertEquals(FreigabeErgebnis.ERLAUBT_FESTHALTEN, allein.resetFreigaben(zweiter.id).freigabe(Recht.STANDORT, zweiter.id))
+    }
+
+    /** Die Entscheidung liegt am Eintrag und verschwindet mit ihm. */
+    @Test
+    fun `Entfernen nimmt die Freigaben mit`() {
+        val (eins, _) = Serverliste().add(elw, neueId = ids())
+        val (zwei, zweiter) = eins.add(fuekw, neueId = { "id-2" })
+        val ohne = zwei.setFreigabe(zweiter.id, Recht.KAMERA, FreigabeZustand.ABGELEHNT).remove(zweiter.id)
+        val (neu, wieder) = ohne.add(fuekw, neueId = { "id-3" })
+        assertEquals(emptyMap(), wieder.freigaben)
+        assertEquals(FreigabeErgebnis.FRAGEN, neu.freigabe(Recht.KAMERA, wieder.id))
+    }
+
+    /** Eine `server.json` von vor den Freigaben hat das Feld nicht: alle Rechte sind offen. */
+    @Test
+    fun `eine alte Datei ohne Freigaben liest sich mit leeren Freigaben`() {
+        val json = """{"eintraege":[{"id":"id-1","name":"ELW 1","adresse":"https://elw.local:8443","bestaetigterVertrag":2}],"aktivId":"id-1"}"""
+        val liste = Json.decodeFromString(Serverliste.serializer(), json)
+        assertEquals(emptyMap(), liste.aktiv?.freigaben)
+        assertEquals(2, liste.aktiv?.bestaetigterVertrag)
+        assertEquals(FreigabeErgebnis.ERLAUBT_FESTHALTEN, liste.freigabe(Recht.STANDORT, "id-1"))
+    }
+
+    @Test
+    fun `Freigaben stehen als Objekt mit den Rohwerten in der Datei`() {
+        val (eins, erster) = Serverliste().add(elw, neueId = ids())
+        val liste = eins.setFreigabe(erster.id, Recht.KAMERA, FreigabeZustand.ERLAUBT).setFreigabe(erster.id, Recht.STANDORT, FreigabeZustand.ABGELEHNT)
+        val text = Json.encodeToString(Serverliste.serializer(), liste)
+        assertTrue(""""freigaben":{"kamera":"erlaubt","standort":"abgelehnt"}""" in text, text)
+        assertEquals(liste, Json.decodeFromString(Serverliste.serializer(), text))
+    }
 }

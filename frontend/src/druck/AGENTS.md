@@ -9,7 +9,11 @@ Gilt für `frontend/src/druck/`, `components/druck/` und jede Seite mit Druckwur
 Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druckansicht.
 
 - **Eine Druckwurzel je Seite** (`data-lfh="druckwurzel"`); Mechanik nur in `druck/druck.css`
-  (global in `main.tsx`, nur unter `@media print`; `@page` ist die gepinnte Ausnahme; Rest `display: none`, **nie** `visibility: hidden` + `position: absolute`). `*Print.css` tragen
+  (global in `main.tsx`, nur unter `@media print`; `@page` ist die gepinnte Ausnahme; Rest `display: none`, **nie** `visibility: hidden` + `position: absolute`).
+  **Zweite gepinnte Ausnahme: die Abdeckung „Sitzung beendet“** (LLH-2206,
+  `html[data-lfh-verdeckt]`, gesetzt von `useSeiteVerdeckt`, `auth/AGENTS.md`): solange sie steht,
+  druckt keine Wurzel und nichts von der App, nur der verdeckende Dialog; die Ausblende-Regel der
+  Wurzel ruht dann, sonst verschwände auch er. Die Regeln dort tragen nur `display: none`. `*Print.css` tragen
   nur Eigenheiten. Nachweis `druck/druck.test.ts` und die Specs aus `DRUCK_SPECS` (`playwright.config.ts`:
   `druck-fluss`, `etb-druck`, `fernmeldeskizze-druck`, `meldebild-druck`, `funkplan-druck`,
   `fuehrungsorganisation-druck`, `dokument-anlage-druck`, `hilfe-druck`,

@@ -160,7 +160,11 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   verlinkten Eintrag unterhalb des Einsatzes (`lfh-ortspfad--einsatz`, LLH-1728).
 - **Markdown** (`components/Markdown.tsx`, `MarkdownEditor`): Pflicht-Prop `unterEbene` (Ebene der
   nächsten Überschrift darüber, Boden `h6`, kein fester Versatz). Der optionale Bild-Renderer
-  `bild` gehört nur der Hilfe (`docs/anwender/AGENTS.md`, „Bilder“).
+  `bild` gehört nur der Hilfe (`docs/anwender/AGENTS.md`, „Bilder“). Ohne ihn entsteht nie ein
+  `<img>`, nur der Alt-Text („Bild: …“, leer = nichts), damit ein Nutzertext beim Ansehen keine
+  Adresse abruft (LLH-2204). Links nur mit Ziel `http:`, `https:`, `mailto:`, Pfad derselben
+  Herkunft (genau ein `/`) oder `#…`; sonst bleibt nur der Text. Externe Links tragen
+  `rel="noopener noreferrer"`, kein `target`.
 - **Liste** (`components/Liste.tsx`): Kopf `kopf.unterEbene` (Pflicht im Kopf), Eintragstitel
   (`ListenEintragMeta`) eine Ebene unter dem Kopf, ohne Kopf aus `unterEbene` an der Liste,
   ohne beides keine Überschrift. `unterEbene` nur bei eigenständigen Gegenständen, nie bei

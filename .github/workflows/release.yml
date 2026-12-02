@@ -27,6 +27,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -89,9 +94,9 @@ jobs:
         if: steps.bereit.outputs.bereit == 'true'
         run: ./scripts/release-ruhefenster.sh --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
 
-      - name: Rust-Toolchain (stable)
+      - name: Rust-Toolchain (rust-toolchain.toml)
         if: steps.fenster.outputs.freigabe == 'true'
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: rustup toolchain install --no-self-update
 
       # cargo-set-version bumpt Cargo.toml UND Cargo.lock (prepareCmd in release.config.mjs);
       # ohne Lock-Bump bräche der nächste --frozen-lockfile-Lauf.
@@ -108,7 +113,7 @@ jobs:
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         if: steps.fenster.outputs.freigabe == 'true'
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
 
       - name: Release-Werkzeug installieren
@@ -116,9 +121,12 @@ jobs:
         run: mise exec -- pnpm install --frozen-lockfile
 
       # DIE RELEASE-NOTIZEN SCHREIBT CLAUDE, angemeldet per Workload Identity Federation statt
-      # mit festem Schlüssel: GitHub stellt ein OIDC-Token aus, die Claude-CLI im Agent SDK
-      # tauscht es gegen ein kurzlebiges Anthropic-Token. Die Regel in der Claude Console lässt
-      # nur Pushes auf main/beta/alpha dieses Repos zu (Audience `https://api.anthropic.com`).
+      # mit festem Schlüssel: GitHub stellt ein OIDC-Token aus, `@anthropic-ai/sdk` liest die
+      # Variablen unten aus der Umgebung und tauscht es gegen ein kurzlebiges Anthropic-Token.
+      # Die Regel in der Claude Console lässt nur Pushes auf main/beta/alpha dieses Repos zu
+      # (Audience `https://api.anthropic.com`). Ein Aufruf der Messages-API ohne Werkzeuge
+      # (LLH-2212): das Modell sieht nur Vorlage und Commits, nicht den Checkout und nicht das
+      # App-Token des Schritts semantic-release.
       #
       # DIREKT VOR semantic-release, nicht früher: das GitHub-Token lebt rund fünf Minuten, das
       # Ruhefenster bis zu 30. Getauscht wird beim ersten Modellaufruf in `generateNotes`, und

@@ -10,6 +10,7 @@ import {
   uebernehmePlan,
 } from './uhsPlan';
 import { installiereXhrAttrappe } from '../test/xhrAttrappe';
+import { UPLOAD_MAX_GROESSE } from './upload';
 import type { UhsPlatz } from './types';
 
 function platz(i: number, over: Partial<UhsPlatz> = {}): UhsPlatz {
@@ -50,21 +51,62 @@ describe('uhsPlan API (LFH-999)', () => {
     );
   });
 
-  it('gibt einem großen Plan das Upload-Zeitlimit und bricht mit der Query ab', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
-    let gesehen: AbortSignal | undefined;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((_pfad, init) => {
-      gesehen = init?.signal ?? undefined;
-      return new Promise((_ok, fehler) =>
-        gesehen!.addEventListener('abort', () => fehler(gesehen!.reason)),
+  it('wartet 120 s auf die Antwort und bricht mit der Query ab', async () => {
+    vi.useFakeTimers();
+    try {
+      let gesehen: AbortSignal | undefined;
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_pfad, init) => {
+        gesehen = init?.signal ?? undefined;
+        return new Promise((_ok, fehler) =>
+          gesehen!.addEventListener('abort', () => fehler(gesehen!.reason)),
+        );
+      });
+      const ohneAntwort = ladePlanBild(7, 2, 'ab12');
+      const abgelehnt = expect(ohneAntwort).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(119_999);
+      expect(gesehen?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await abgelehnt;
+
+      const query = new AbortController();
+      const laden = ladePlanBild(7, 2, 'ab12', query.signal);
+      query.abort();
+      await expect(laden).rejects.toBeDefined();
+      expect(gesehen?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lädt einen 25-MiB-Plan über gut 17 min, solange Bytes fließen (LLH-2342)', async () => {
+    vi.useFakeTimers();
+    try {
+      let strom!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({ start: (c) => void (strom = c) });
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(body, { status: 200, headers: { 'Content-Type': 'image/png' } }),
       );
-    });
-    const query = new AbortController();
-    const laden = ladePlanBild(7, 2, 'ab12', query.signal);
-    expect(timeout).toHaveBeenCalledWith(120_000);
-    query.abort();
-    await expect(laden).rejects.toBeDefined();
-    expect(gesehen?.aborted).toBe(true);
+      const objektUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plan');
+      const laden = ladePlanBild(7, 2, 'ab12');
+      const jeSekunde = 200_000 / 8;
+      for (let geliefert = 0; geliefert < UPLOAD_MAX_GROESSE; geliefert += jeSekunde) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        strom.enqueue(new Uint8Array(Math.min(jeSekunde, UPLOAD_MAX_GROESSE - geliefert)));
+      }
+      strom.close();
+      await expect(laden).resolves.toBe('blob:plan');
+      expect(Date.now()).toBeGreaterThan(17 * 60_000);
+      expect((objektUrl.mock.calls[0][0] as Blob).size).toBe(UPLOAD_MAX_GROESSE);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('meldet „wird geholt“ am Spiegel statt eines Fehlers', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ error: 'wird geholt', grund: 'anhang_wird_geholt' }, { status: 409 }),
+    );
+    await expect(ladePlanBild(7, 2, 'ab12')).rejects.toBeDefined();
   });
 
   it('wirft, wenn das Bild nicht kommt', async () => {

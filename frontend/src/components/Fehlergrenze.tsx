@@ -24,8 +24,9 @@ import Textstufe from './instrument/Textstufe';
  * Kopf, Rail und Menü bleiben stehen, beim nächsten Ortswechsel räumt der Router den Fehler ab.
  *
  * Form der `SeitenSackgasse` (Paneel mit Kante in `alarm`, denn hier ist etwas gescheitert), aber
- * ohne `ursache`-Zeile: Meldung und Stack des Wurfs stehen NIE im DOM, sie gehen nur an den Server
- * (`meldeClientFehler`, einmal je Fehlerobjekt, auch unter StrictMode). Genau zwei Auswege:
+ * ohne `ursache`-Zeile: Meldung und Stack des Wurfs stehen NIE im DOM; an den Server gehen nur
+ * Fehlerart und Stack ohne Meldung (`meldeClientFehler`, einmal je Fehlerobjekt, auch unter
+ * StrictMode). Genau zwei Auswege:
  * „Neu laden“ (holt auch einen neuen Chunk nach einem Update) und ein sicherer Ort des Rahmens.
  *
  * `wurzel` ist das letzte Netz an der obersten Route: Dort fehlen `AuthProvider` und alle

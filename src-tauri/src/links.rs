@@ -3,6 +3,8 @@
 //!
 //! Zwei reine Entscheidungen; `main.rs` bindet sie an `on_new_window`/`on_navigation`. Der
 //! Server geht bei jedem Aufruf frisch hinein — er wechselt zur Laufzeit (Maske, Deeplink).
+//! Ein entschiedener Download läuft nur, wenn das Fenster eine Seite des Servers zeigt
+//! (`darf_herunterladen`, LLH-2208).
 //!
 //! Dateirouten erkennt die Hülle am Pfad `/api/`, nicht an der Antwort: `on_navigation` sieht
 //! nur die URL. `/api/` ist nie eine Anwendungsseite; einzige Ausnahme sind die Anmelderouten
@@ -50,6 +52,20 @@ pub fn gehoert_zum_server(server: &Url, seite: &Url) -> bool {
     eigene_origin(Some(server), seite)
 }
 
+/// Darf das Fenster, das gerade `seite` zeigt, die Dateiroute `ziel` herunterladen? Die Hülle
+/// stößt den Download per Skript in eben dieser Seite an (`main.rs`, `herunterladen`). Nach
+/// erlaubter Navigation kann das Fenster eine fremde Seite zeigen (Identitätsanbieter); das
+/// Skript liefe dann dort. Deshalb nur aus einer Seite des Servers, wie iOS
+/// (`Linkweiche`, `shouldPerformDownload`) und Android. Ohne Server oder ohne bekannte Seite nie.
+pub fn darf_herunterladen(server: Option<&Url>, seite: Option<&Url>, ziel: &Url) -> bool {
+    let Some(server) = server else {
+        return false;
+    };
+    seite.is_some_and(|seite| gehoert_zum_server(server, seite))
+        && eigene_origin(Some(server), ziel)
+        && ist_dateiroute(ziel)
+}
+
 /// `window.open` bzw. `target="_blank"`.
 pub fn entscheide_neues_fenster(server: Option<&Url>, ziel: &Url) -> Ziel {
     if eigene_origin(server, ziel) {
@@ -95,6 +111,9 @@ mod tests {
         neues_fenster: Vec<ZielFall>,
         navigation: Vec<ZielFall>,
         gehoert_zum_server: Vec<ServerFall>,
+        /// Nur die Desktop-Hülle liest diesen Abschnitt; die Kerne von iOS und Android
+        /// übergehen unbekannte Schlüssel.
+        download_aus_seite: Vec<DownloadFall>,
     }
 
     #[derive(Deserialize)]
@@ -112,6 +131,16 @@ mod tests {
         beschreibung: String,
         server: String,
         seite: String,
+        erwartet: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct DownloadFall {
+        beschreibung: String,
+        server: Option<String>,
+        seite: Option<String>,
+        ziel: String,
         erwartet: bool,
     }
 
@@ -163,10 +192,26 @@ mod tests {
     #[test]
     fn jeder_gemeinsame_fall_fuer_die_zugehoerigkeit_gilt() {
         let faelle = datei().gehoert_zum_server;
-        assert!(faelle.len() >= 5, "nur {} Fälle gelesen", faelle.len());
+        assert!(faelle.len() >= 7, "nur {} Fälle gelesen", faelle.len());
         for fall in faelle {
             assert_eq!(
                 gehoert_zum_server(&url(&fall.server), &url(&fall.seite)),
+                fall.erwartet,
+                "{}",
+                fall.beschreibung
+            );
+        }
+    }
+
+    #[test]
+    fn jeder_gemeinsame_fall_fuer_den_download_aus_der_seite_gilt() {
+        let faelle = datei().download_aus_seite;
+        assert!(faelle.len() >= 12, "nur {} Fälle gelesen", faelle.len());
+        for fall in faelle {
+            let server = fall.server.as_deref().map(url);
+            let seite = fall.seite.as_deref().map(url);
+            assert_eq!(
+                darf_herunterladen(server.as_ref(), seite.as_ref(), &url(&fall.ziel)),
                 fall.erwartet,
                 "{}",
                 fall.beschreibung

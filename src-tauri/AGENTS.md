@@ -67,7 +67,10 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   `bereiche.sh` ordnet sie nur iOS und Android zu. Ausnahme `kalender.json` (LLH-2127): die Kerne
   `ios/LifelineKern` und `android/kern` lesen sie, dazu der Backend-Test in
   `src/lagebesprechung/ics.rs`, nicht die Desktop-Hülle; `bereiche.sh` ordnet sie wie die übrigen
-  allen drei Prüfungen zu (`rust` umfasst das Backend). Einen Wächter, der jede Datei in `faelle/` von
+  allen drei Prüfungen zu (`rust` umfasst das Backend). Ausnahme `freigaben.json` (LLH-2207,
+  Freigaben je Server): nur die Kerne `ios/LifelineKern` und `android/kern` lesen sie, die
+  Desktop-Hülle gibt Rechte nicht je Server frei; `bereiche.sh` ordnet sie nur iOS und Android
+  zu. Einen Wächter, der jede Datei in `faelle/` von
   allen drei Hüllen gelesen verlangt, gibt es nicht.
 - **Fenster sind gleichrangig** (LLH-1281): Schließen des Hauptfensters schließt nichts mit;
   Maske und Serverwechsel bauen `main` bei Bedarf neu (`zeige_maske`, `lade_server`), alles
@@ -83,7 +86,12 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   jedem Aufruf frisch: eigene Origin → Nebenfenster (`neben-*`, gleicher Fensterbau
   `baue_fenster`, Druckfreigabe per Muster), `/api/` → Download, **außer `/api/auth/`** (OIDC
   läuft im Fenster), fremde `http(s)`/`mailto`/`tel` → System (`tauri_plugin_opener::open_url`,
-  Plugin nicht registriert). Fremde Navigation im Fenster bleibt erlaubt (Anbieter). Ein
+  Plugin nicht registriert). Fremde Navigation im Fenster bleibt erlaubt (Anbieter). Den
+  Download stößt ein Skript in der angezeigten Seite an; er läuft nur, wenn das Fenster eine
+  Seite des Servers zeigt (`darf_herunterladen`, wie iOS und Android, LLH-2208), sonst verworfen
+  und protokolliert. Ihre Fälle stehen im Abschnitt `download_aus_seite` von `faelle/links.json`,
+  den nur die Rust-Tests lesen (die Kerne von iOS und Android übergehen unbekannte Schlüssel:
+  `JSONDecoder`, `Json { ignoreUnknownKeys = true }`). Ein
   `blob:` mit `<a download>` (CSV-Export) geht in beiden Webviews ohne Hüllencode an
   `on_download` (LFH-914, `links.rs`); eine `blob:`-Navigation nicht verwerfen.
 - **Version: eine Quelle** in `[workspace.package]` der Wurzel, Server und Hülle erben

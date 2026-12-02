@@ -47,7 +47,12 @@ Herleitung: `docs/superpowers/specs/2026-11-20-fwmtnftn-sitzung-beendet-dialog-d
   beim Start — dort gilt der bisherige Ausgang. Eine ohne Server gestartete Sitzung (LFH-780)
   zählt als Betrieb.
 - **Die Abdeckung ist undurchsichtig** (`--lfh-grund`) und liegt über jedem Overlay der Seite;
-  der Dialog ist nicht schließbar.
+  der Dialog ist nicht schließbar. **Auch im Druck** (LLH-2206): Die Maske ist ein Hintergrund und
+  fehlt ohne „Hintergrundgrafiken“. Wer `VERDECKT` setzt, ruft deshalb `useSeiteVerdeckt`
+  (`auth/BenutzerKonfliktDialog.tsx`; „Sitzung beendet“ immer, der Konfliktdialog nur
+  `ausUnterbrechung`); das Merkmal `data-lfh-verdeckt` an `<html>` (gezählt, fällt mit dem
+  letzten Dialog) lässt `druck/druck.css` App, Druckwurzel und jedes andere Portal ausblenden, nur
+  der Dialog druckt. Nachweis `e2e/sitzung-beendet-dialog.spec.ts`.
 - **Leseanfragen warten** an der Sitzungssperre (`auth/sitzungsSperre.ts`, gelesen von `apiGet`)
   statt mit 401 zu scheitern, und wiederholen nach der Auflösung höchstens einmal. Anmeldewege
   unter `/api/auth/` warten nie. Antwortet die Wiederholung wieder mit 401, ist die Sitzung

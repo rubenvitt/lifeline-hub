@@ -8,15 +8,17 @@
 #
 # `check-architektur.sh` meldet eine doppelte ADR-`id` nur auf dem eigenen Stand. Zwei PRs,
 # die je für sich eine freie Nummer nehmen, kollidieren in Git nicht (verschiedene Dateinamen)
-# und machten `alpha` zusammen rot. Dieses Skript sieht beide Seiten; `migrationen.yml` setzt
-# damit den Commit-Status `ADR-Nummern` für jeden offenen PR.
+# und machten `alpha` zusammen rot. Dieses Skript sieht beide Seiten; damit wird der Pflicht-Check
+# `ADR-Nummern` für jeden offenen PR gesetzt (`pflichtnummern.yml`, ADR-0131).
 #
 # DIE REGELN (Spec `adr-nummernvergabe`, docs/architektur/AGENTS.md, „Entscheidungen (ADRs)“):
 #   1. Eine ADR, die der Branch gegenüber seiner ABZWEIGUNG neu mitbringt, trägt eine Nummer,
 #      die auf der BASIS keine andere ADR-Datei trägt. Eine Lücke zu füllen ist erlaubt.
 #   2. Die neuen ADRs eines Branches tragen untereinander verschiedene Nummern.
 #
-# Geprüft wird, was COMMITTET ist (Diff Abzweigung..Kopf). Benennt der Branch eine bestehende
+# Geprüft wird, was COMMITTET ist (Diff Abzweigung..Kopf); der Kopf darf nur als Objekte
+# vorliegen (`pflichtnummern.yml`, LLH-2210b). Pfade kommen NUL-getrennt, sonst fiele ein Name
+# mit Steuerzeichen gequotet aus der Prüfung (Selbsttest Fall 10 und 11). Benennt der Branch eine bestehende
 # ADR um, zählt ihr alter Name auf der Basis nicht als fremd. Behoben wird nichts: eine ADR
 # umzunummerieren ändert `id`, Dateinamen und Verweise und gehört dem, der den PR betreut.
 set -euo pipefail
@@ -54,24 +56,24 @@ nummer() {
 
 neue=()
 entfernt=" "
-while IFS=$'\t' read -r status pfad; do
+while IFS= read -r -d '' status && IFS= read -r -d '' pfad; do
   [ -n "$(nummer "$pfad")" ] || continue
   case "$status" in
     A) neue+=("$pfad") ;;
     D) entfernt="$entfernt$pfad " ;;
   esac
-done < <(git diff --no-renames --name-status "$M" "$K" -- "$ORDNER/")
+done < <(git diff -z --no-renames --name-status "$M" "$K" -- "$ORDNER/")
 
 # ADRs der Basis, ohne die, die der Branch selbst umbenannt oder entfernt hat.
 basis_pfade=()
 hoechste=0
-while IFS= read -r pfad; do
+while IFS= read -r -d '' pfad; do
   n="$(nummer "$pfad")"
   [ -n "$n" ] || continue
   [ "$n" -gt "$hoechste" ] && hoechste="$n"
   case "$entfernt" in *" $pfad "*) continue ;; esac
   basis_pfade+=("$pfad")
-done < <(git ls-tree --name-only "$B" "$ORDNER/")
+done < <(git ls-tree -z --name-only "$B" "$ORDNER/")
 
 verstoesse=()
 gesehen=" "

@@ -1,10 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setzeErwartetenBenutzer } from '../api/client';
 import type { BenutzerAnzeige } from '../api/types';
 import type { BenutzerKonflikt } from './AuthContext';
-import BenutzerKonfliktDialog from './BenutzerKonfliktDialog';
+import BenutzerKonfliktDialog, { useSeiteVerdeckt } from './BenutzerKonfliktDialog';
 
 const anna: BenutzerAnzeige = {
   id: 1,
@@ -74,6 +74,24 @@ describe('BenutzerKonfliktDialog (LFH-387)', () => {
     expect(document.querySelector('.lfh-sitzung-beendet-maske')).toBeNull();
   });
 
+  /**
+   * LLH-2206: die Maske ist ein Hintergrund und fehlt im Druck; das Merkmal an `<html>` lässt
+   * `druck/druck.css` die Seite ausblenden (dort gepinnt, Wirkung `e2e/sitzung-beendet-dialog.spec.ts`).
+   */
+  it('setzt das Merkmal für den Druck nur, wenn er die Seite verdeckt (LLH-2206)', async () => {
+    konflikt = { bisher: anna, jetzt: bruno, ausUnterbrechung: true };
+    const { unmount } = render(<BenutzerKonfliktDialog />);
+    await screen.findByRole('dialog', { name: 'Anderer Benutzer angemeldet' });
+    expect(document.documentElement).toHaveAttribute('data-lfh-verdeckt');
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-lfh-verdeckt');
+
+    konflikt = { bisher: anna, jetzt: bruno };
+    zeige();
+    await screen.findByRole('dialog', { name: 'Anderer Benutzer angemeldet' });
+    expect(document.documentElement).not.toHaveAttribute('data-lfh-verdeckt');
+  });
+
   it('ist ohne Konflikt nicht da', () => {
     zeige();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -124,5 +142,33 @@ describe('BenutzerKonfliktDialog (LFH-387)', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent(
       /Vorgemerkte Einträge bleiben für Anna Admin liegen/,
     );
+  });
+});
+
+describe('useSeiteVerdeckt (LLH-2206)', () => {
+  const merkmal = () => document.documentElement.hasAttribute('data-lfh-verdeckt');
+
+  it('nimmt das Merkmal erst ab, wenn kein verdeckender Dialog mehr steht', () => {
+    const erster = renderHook(() => useSeiteVerdeckt(true));
+    const zweiter = renderHook(() => useSeiteVerdeckt(true));
+    expect(merkmal()).toBe(true);
+    erster.unmount();
+    expect(merkmal()).toBe(true);
+    zweiter.unmount();
+    expect(merkmal()).toBe(false);
+  });
+
+  it('folgt dem Schalter, ohne Abbau', () => {
+    const { rerender, unmount } = renderHook(({ aktiv }) => useSeiteVerdeckt(aktiv), {
+      initialProps: { aktiv: false },
+    });
+    expect(merkmal()).toBe(false);
+    rerender({ aktiv: true });
+    expect(merkmal()).toBe(true);
+    rerender({ aktiv: false });
+    expect(merkmal()).toBe(false);
+    rerender({ aktiv: true });
+    unmount();
+    expect(merkmal()).toBe(false);
   });
 });

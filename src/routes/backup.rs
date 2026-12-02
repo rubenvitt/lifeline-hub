@@ -1,6 +1,6 @@
 use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, Ziel};
-use crate::auth::session::AdminUser;
+use crate::auth::session::BetreiberUser;
 use crate::backup;
 use crate::error::AppError;
 use crate::extract::{PeerIp, SameOriginRequest};
@@ -24,7 +24,8 @@ const CHUNK: usize = 64 * 1024;
 /// halten. Großzügig: selbst bei 10 KB/s ist ein Chunk nach wenigen Sekunden durch.
 pub(crate) const LEERLAUF_FRIST: Duration = Duration::from_secs(60);
 
-/// GET /api/backup — konsistente Sicherung der Datenbank als Download. Admin-only.
+/// GET /api/backup — konsistente Sicherung der Datenbank als Download. Nur für den Betreiber
+/// ([`BetreiberUser`], LLH-2222, ADR-0135).
 ///
 /// Erzeugt per `VACUUM INTO` einen Snapshot in einem temporären Verzeichnis **neben der
 /// Datenbank** und streamt ihn chunkweise als Datei-Download. Nicht im System-Temp: `/tmp` ist
@@ -41,7 +42,7 @@ pub(crate) const LEERLAUF_FRIST: Duration = Duration::from_secs(60);
 pub async fn download(
     State(state): State<AppState>,
     _herkunft: SameOriginRequest,
-    AdminUser(benutzer): AdminUser,
+    BetreiberUser(benutzer): BetreiberUser,
     PeerIp(peer_ip): PeerIp,
 ) -> Result<impl IntoResponse, AppError> {
     let verschluesselt = !state.backup_empfaenger.ist_leer();

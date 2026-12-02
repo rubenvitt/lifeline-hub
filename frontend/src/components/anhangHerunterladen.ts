@@ -2,7 +2,10 @@ import { ApiError, apiDatei } from '../api/client';
 import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../api/anhangAbruf';
 import { speichereDatei } from './dateiSpeichern';
 
-/** Ein großer Anhang braucht über eine schmale Leitung mehr als die 15 s eines Abrufs. */
+/**
+ * Frist bis zur Antwort; die Bytes danach haben keine feste Gesamtdauer, ein Anhang bis 25 MiB
+ * bricht erst nach einer Minute ohne neue Portion ab (`ladeBlob`, LLH-2342).
+ */
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 
 /**

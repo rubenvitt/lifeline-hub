@@ -47,6 +47,12 @@
   text-underline-offset: 2px;
 }
 
+/* Bild ohne Renderer des Einbauorts (LLH-2204): nur sein Alt-Text, in der zweiten Textstufe
+   wie das Zitat, damit er sich vom Fließtext abhebt. */
+.markdown .md-bild-text {
+  color: var(--lfh-text-2);
+}
+
 .markdown code {
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
   font-size: 0.875em;

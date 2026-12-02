@@ -30,9 +30,23 @@
 # (`frontend/vite.config.ts`, größte Antwort 3,2 statt 11,3 MB) und `--no-turbo-fast-api-calls`
 # (`frontend/playwright.config.ts`). Wer die Zahl ändert, prüft Schritt 5 UND 7 von
 # check-all.sh. pnpm ist gepinnt, weil Prettier und der Lockfile-Stand daran hängen.
+#
+# Rust steht NICHT hier, sondern in rust-toolchain.toml (LLH-2212): rustup liest die Datei
+# selbst, auch ohne mise (Devcontainer, IDE, CI).
+#
+# PRÜFSUMMEN STEHEN IN mise.lock (LLH-2355): je Werkzeug und Plattform Download-URL und sha256.
+# CI und Devcontainer installieren mit MISE_LOCKED=1 und brechen ab, wenn eine Datei abweicht oder
+# ein Eintrag fehlt. Wer hier eine Zahl hebt, führt danach `mise lock` aus (mise ≥ 2026.11.10;
+# die Plattformen kommen aus `lockfile_platforms`) und committet beide Dateien.
+# scripts/check-toolversionen.sh prüft den Gleichlauf.
 [tools]
 node = "26.13.1"
 pnpm = "12.23.0"
+
+[settings]
+# Die Plattformen, auf denen mise installiert: CI (ubuntu x64 und arm64, macOS-Runner), Devcontainer
+# (x64 oder arm64) und die Macs der Entwickler. Windows-Jobs laufen ohne mise.
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
 
 # ── Build-Artefakte (sicher, kein confirm — genau dafür ist der Task da) ────────────
 [tasks."clean"]

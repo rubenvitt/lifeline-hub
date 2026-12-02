@@ -39,7 +39,10 @@ export function ladeArchivAkte(einsatzId: number): Promise<ArchivAkte> {
   return apiGet<ArchivAkte>(`${BASIS}/incidents/${einsatzId}`);
 }
 
-/** Ein Archivblock ist eine ganze Einsatz-Datenbank; 15 s reichen dafür nicht immer. */
+/**
+ * Ein Archivblock ist eine ganze Einsatz-Datenbank; 15 s bis zur Antwort reichen dafür nicht
+ * immer. Die Bytes danach haben keine feste Gesamtdauer (`ladeBlob`, LLH-2342).
+ */
 const ARCHIV_TIMEOUT_MS = 120_000;
 
 /**

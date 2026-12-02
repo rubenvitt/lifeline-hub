@@ -86,15 +86,17 @@ rm -f "$ARBEIT/summary"
 r="$(repo_neu mit)"
 aendern "$r" scripts/check-fmt.sh scripts/lib/schritte.sh frontend/playwright.config.ts \
   frontend/lint/riegel-plugin.js .github/workflows/ci.yml frontend/.oxlintrc.json \
-  .claude/skills/dev-zunder-ausfuehren/references/review-pruefliste.md src/main.rs
+  .claude/skills/dev-zunder-ausfuehren/references/review-pruefliste.md \
+  scripts/check-plugin-pins.mjs src/main.rs
 pruefe "mit Gate-Dateien: Exit 0" 0 "$(lauf "$r")"
 for d in scripts/check-fmt.sh scripts/lib/schritte.sh frontend/playwright.config.ts \
   frontend/lint/riegel-plugin.js .github/workflows/ci.yml frontend/.oxlintrc.json \
-  .claude/skills/dev-zunder-ausfuehren/references/review-pruefliste.md; do
+  .claude/skills/dev-zunder-ausfuehren/references/review-pruefliste.md \
+  scripts/check-plugin-pins.mjs; do
   enthaelt "meldet $d" "$ARBEIT/ausgabe" "::warning file=$d::"
 done
 fehlt "meldet keinen Anwendungscode" "$ARBEIT/ausgabe" "src/main.rs"
-enthaelt "Zusammenfassung nennt die Zahl" "$ARBEIT/summary" "7 Gate-Dateien"
+enthaelt "Zusammenfassung nennt die Zahl" "$ARBEIT/summary" "8 Gate-Dateien"
 
 # 3 — gelöscht und umbenannt zählt auch: ein entfernter Schritt ist die stillste Änderung.
 r="$(repo_neu weg)"

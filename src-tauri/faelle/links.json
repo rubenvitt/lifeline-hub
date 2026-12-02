@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Linkregeln (src-tauri/src/links.rs, ios/LifelineKern, android/kern). „neues_fenster“ gilt für window.open und target=_blank, „navigation“ für das Wegnavigieren im Fenster. Ziele: huelle (läuft im Webview), nebenfenster (Desktop: weiteres Fenster; iOS und Android: derselbe Webview), download, system, verwerfen. server null heißt: noch kein Server verbunden.",
+  "zweck": "Gemeinsame Fälle der Linkregeln (src-tauri/src/links.rs, ios/LifelineKern, android/kern). „neues_fenster“ gilt für window.open und target=_blank, „navigation“ für das Wegnavigieren im Fenster. Ziele: huelle (läuft im Webview), nebenfenster (Desktop: weiteres Fenster; iOS und Android: derselbe Webview), download, system, verwerfen. server null heißt: noch kein Server verbunden. „download_aus_seite“ (nur Desktop-Hülle) entscheidet, ob die gerade angezeigte Seite einen Download anstoßen darf: das Skript liefe in ihr, also nur auf einer Seite des Servers.",
   "neues_fenster": [
     {
       "beschreibung": "eine eigene Seite öffnet ein Nebenfenster",
@@ -267,6 +267,104 @@
       "beschreibung": "ein blob der Serverseite ist keine Adresse, die ein Fenster laden kann",
       "server": "https://elw.local:8443/",
       "seite": "blob:https://elw.local:8443/6f1c2a9e-8d3b-4e7a-9c55-0b1d2e3f4a5b",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "die Seite des Identitätsanbieters gehört nicht zum Server",
+      "server": "https://elw.local:8443/",
+      "seite": "https://login.example.org/authorize?client_id=x",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "die lokale Maske der Desktop-Hülle gehört nicht zum Server",
+      "server": "https://elw.local:8443/",
+      "seite": "tauri://localhost/index.html",
+      "erwartet": false
+    }
+  ],
+  "download_aus_seite": [
+    {
+      "beschreibung": "eine Seite des Servers lädt eine Dateiroute herunter",
+      "server": "https://elw.local:8443/",
+      "seite": "https://elw.local:8443/einsaetze/1",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": true
+    },
+    {
+      "beschreibung": "die Startseite des Servers lädt eine tiefe Dateiroute herunter",
+      "server": "https://elw.local:8443/",
+      "seite": "https://elw.local:8443/",
+      "ziel": "https://elw.local:8443/api/incidents/1/damages/3/attachments/2/file",
+      "erwartet": true
+    },
+    {
+      "beschreibung": "der Pfad der Serveradresse zählt nicht",
+      "server": "https://elw.local:8443/einsaetze",
+      "seite": "https://elw.local:8443/lage",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": true
+    },
+    {
+      "beschreibung": "die Seite des Identitätsanbieters stößt keinen Download an: das Skript liefe in der fremden Seite",
+      "server": "https://elw.local:8443/",
+      "seite": "https://login.example.org/authorize?client_id=x",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "die lokale Maske stößt keinen Download an",
+      "server": "https://elw.local:8443/",
+      "seite": "tauri://localhost/index.html",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "die lokale Maske unter Windows stößt keinen Download an",
+      "server": "https://elw.local:8443/",
+      "seite": "http://tauri.localhost/index.html",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "eine leere Seite stößt keinen Download an",
+      "server": "https://elw.local:8443/",
+      "seite": "about:blank",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "ein anderer Port auf demselben Host ist eine fremde Seite",
+      "server": "https://elw.local:8443/",
+      "seite": "https://elw.local/einsaetze/1",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "ohne bekannte Seite kein Download",
+      "server": "https://elw.local:8443/",
+      "seite": null,
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "ohne Server kein Download",
+      "server": null,
+      "seite": "https://elw.local:8443/einsaetze/1",
+      "ziel": "https://elw.local:8443/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "eine Dateiroute einer fremden Origin lädt auch die Serverseite nicht herunter",
+      "server": "https://elw.local:8443/",
+      "seite": "https://elw.local:8443/einsaetze/1",
+      "ziel": "https://elw.local/api/incidents/1/attachments/7",
+      "erwartet": false
+    },
+    {
+      "beschreibung": "der OIDC-Start ist keine Datei",
+      "server": "https://elw.local:8443/",
+      "seite": "https://elw.local:8443/einsaetze/1",
+      "ziel": "https://elw.local:8443/api/auth/oidc/start?von=%2Feinsaetze",
       "erwartet": false
     }
   ]

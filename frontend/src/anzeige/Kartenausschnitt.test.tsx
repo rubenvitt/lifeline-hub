@@ -69,7 +69,7 @@ vi.mock('maplibre-gl', () => {
       karte.nadeln.splice(karte.nadeln.indexOf(this.eintrag), 1);
     }
   }
-  return { Map, Marker };
+  return { Map, Marker, addProtocol: vi.fn() };
 });
 vi.mock('../pages/lagekarte/maplibreWorker', () => ({}));
 

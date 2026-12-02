@@ -2,10 +2,10 @@
 [versions]
 kotlin = "2.4.21"
 kotlinx-serialization = "1.13.0"
-kotlinx-coroutines = "1.10.2"
+kotlinx-coroutines = "1.11.0"
 junit = "6.1.3"
 # App (android/app); der Kern braucht keine davon.
-android-gradle-plugin = "9.5.2"
+android-gradle-plugin = "9.5.3"
 compose-bom = "2026.11.01"
 activity-compose = "1.13.0"
 # Helfer-App: ViewModel und Lebenszyklus ausdrücklich statt nur über activity-compose (Untergrenze;
@@ -17,9 +17,9 @@ junit4 = "4.13.2"
 robolectric = "4.18.1"
 roborazzi = "1.79.0"
 # Vertragsabruf gegen einen Testserver (nur Tests der App).
-mockwebserver = "4.12.0"
+mockwebserver = "5.5.1"
 # QR-Code im Onboarding: Kamera über CameraX, Leser von ML Kit mit eingebautem Modell (ohne Play-Dienste).
-camerax = "1.6.2"
+camerax = "1.7.0"
 mlkit-barcode = "17.3.0"
 # Updater: Prüfung alle 4 Stunden und Installation nach 15 Minuten im Hintergrund (Entwurf D9).
 work = "2.12.0"

@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { dauer } from '../anzeige/dauer';
 import { Stapel } from '../components/instrument';
 import AnmeldeFormular from './AnmeldeFormular';
-import { VERDECKT } from './BenutzerKonfliktDialog';
+import { VERDECKT, useSeiteVerdeckt } from './BenutzerKonfliktDialog';
 import { geraetTabRaeumen } from '../offline/geraetRaeumung';
 import { UNTERBRECHUNG_FRIST_MS, useAuth } from './AuthContext';
 
@@ -32,6 +32,8 @@ export default function SitzungBeendetDialog() {
   const von = `${pathname}${search}${hash}`;
   const [jetzt, setJetzt] = useState(() => Date.now());
   const beendet = useRef(false);
+  // Auch im Druck verdeckt (LLH-2206): die Maske fehlt dort, das Merkmal blendet die Seite aus.
+  useSeiteVerdeckt(unterbrechung != null);
 
   const seit = unterbrechung?.seit ?? null;
   const restMs = seit === null ? UNTERBRECHUNG_FRIST_MS : seit + UNTERBRECHUNG_FRIST_MS - jetzt;

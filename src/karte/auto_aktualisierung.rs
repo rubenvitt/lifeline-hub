@@ -721,6 +721,7 @@ mod tests {
             drohne: Default::default(),
             speicher: Default::default(),
             geocoder: Default::default(),
+            betreiber: Default::default(),
         }
     }
 

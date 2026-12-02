@@ -854,14 +854,15 @@ pub(crate) fn neues_fenster_aus_menue(app: &AppHandle) {
 }
 
 fn neues_fenster(app: &AppHandle, label: &str, ziel: Url) {
-    match links::entscheide_neues_fenster(verbundener_server(app).as_ref(), &ziel) {
+    let server = verbundener_server(app);
+    match links::entscheide_neues_fenster(server.as_ref(), &ziel) {
         Ziel::Nebenfenster => {
             // Nicht im Handler selbst bauen: der läuft im Ereignis des Webviews, und ein
             // synchroner Fensterbau darin blockiert unter Windows.
             let app = app.clone();
             tauri::async_runtime::spawn(async move { open_nebenfenster(&app, ziel) });
         }
-        Ziel::Download => herunterladen(app, label, &ziel),
+        Ziel::Download => herunterladen(app, label, server.as_ref(), &ziel),
         Ziel::System => im_system_oeffnen(&ziel),
         Ziel::Huelle | Ziel::Verwerfen => {
             log::info!("Neues Fenster verworfen: {}", fuers_protokoll(&ziel));
@@ -870,10 +871,11 @@ fn neues_fenster(app: &AppHandle, label: &str, ziel: Url) {
 }
 
 fn navigation(app: &AppHandle, label: &str, ziel: &Url) -> bool {
-    match links::entscheide_navigation(verbundener_server(app).as_ref(), ziel) {
+    let server = verbundener_server(app);
+    match links::entscheide_navigation(server.as_ref(), ziel) {
         Ziel::Huelle => true,
         Ziel::Download => {
-            herunterladen(app, label, ziel);
+            herunterladen(app, label, server.as_ref(), ziel);
             false
         }
         Ziel::System => {
@@ -900,10 +902,23 @@ fn download_skript(ziel: &Url) -> String {
 }
 
 /// Lädt `ziel` im Fenster `label` herunter, statt die Anwendung durch die Datei zu ersetzen.
-fn herunterladen(app: &AppHandle, label: &str, ziel: &Url) {
+/// Das Skript läuft in der Seite, die das Fenster gerade zeigt; zeigt es keine Seite des Servers
+/// (etwa den Identitätsanbieter nach erlaubter Navigation), wird verworfen (`links::darf_herunterladen`).
+fn herunterladen(app: &AppHandle, label: &str, server: Option<&Url>, ziel: &Url) {
     let Some(fenster) = app.get_webview_window(label) else {
         return;
     };
+    let seite = fenster.url().ok();
+    if !links::darf_herunterladen(server, seite.as_ref(), ziel) {
+        log::warn!(
+            "Download {} verworfen: das Fenster zeigt keine Seite des Servers ({})",
+            fuers_protokoll(ziel),
+            seite
+                .as_ref()
+                .map_or_else(|| "unbekannt".to_owned(), fuers_protokoll)
+        );
+        return;
+    }
     if let Err(fehler) = fenster.eval(download_skript(ziel)) {
         log::warn!(
             "Download {} nicht angestoßen: {fehler}",

@@ -34,13 +34,24 @@
 # erst auf `alpha` auf. Kein Autofix: umnummerieren heißt Dateiname, `id` und Verweise ändern.
 # Der Workflow behält seinen Namen, weil der Jobname `Migrationen prüfen` in Auswertungen steht.
 #
-# AUTOFIX (LFH-1014): Ist ein PR aus diesem Repository nur wegen der Nummer rot, legt
-# `scripts/migrationen-autofix.sh` seine neuen Migrationen hinter den Ziel-Branch und pusht das
-# als Bot-Commit auf den PR-Branch — nie auf einen Ziel-Branch, nur als Fast-Forward. Gepusht
-# wird mit einem Token der Release-App, weil ein Push mit `GITHUB_TOKEN` keine CI auslöst und
-# der PR dann ohne Checks hinge. Der alte Kopf bleibt rot, der neue bekommt seinen Status aus
-# dem eigenen `pull_request`-Lauf. Ohne `RELEASE_APP_CLIENT_ID` wird nur geprüft.
-# Herleitung: openspec/changes/archive/2026-10-03-lfh-1014-migrationsnummern-autofix/design.md.
+# KEIN AUTOFIX IM PR-LAUF (LLH-2210, Nachtrag in ADR-0049): Dieser Lauf meldet nur Status. Einen
+# PR aus diesem Repository, der nur wegen der Nummer rot ist, nummeriert der Kanal-Lauf
+# (`migrationen-kanal.yml`, LFH-1014) beim nächsten Push auf den Ziel-Branch um; sofort geht es
+# lokal mit `scripts/check-migrationen.sh --umnummerieren origin/<ziel>`. Bis LLH-2210 reparierte
+# auch dieser Lauf, mit dem Token der Release-App im selben Job wie der Checkout des PRs.
+#
+# PRÜF-APP (LLH-2210b, ADR-0131): Die Pflicht-Checks `Migrationsnummern` und `ADR-Nummern` setzt
+# künftig nur `pflichtnummern.yml` als Check-Run der Prüf-App; ein Status aus einem PR-Lauf ist
+# fälschbar (dieser Workflow kommt aus dem PR). Im ÜBERGANG setzt dieser Lauf die Status weiter,
+# solange die Repo-Variable `PRUEF_APP_CLIENT_ID` leer ist; ist sie gesetzt, prüft er nur noch
+# (Ergebnis im Job, Gate-Dateien, API-Routen). Nach der Umstellung des Rulesets entfallen das
+# Status-Setzen und `statuses: write` im Folge-PR (`docs/betrieb/pruef-app.md`).
+#
+# KEIN PR-CODE (LLH-2210): Jedes Skript, das hier läuft, kommt vom Ziel-Branch und liest den Baum
+# des PRs nur als Daten; der Checkout behält keine Zugangsdaten. Trägt der Ziel-Branch ein Skript
+# nicht, gilt nie die Fassung des PRs: der Pflicht-Status `Migrationsnummern` wird dann `error`
+# (er darf nicht still entfallen, und alle Kanal-Branches tragen das Skript seit LFH-658), die
+# übrigen Prüfungen entfallen mit Hinweis.
 name: Migrationsnummern
 
 on:
@@ -54,9 +65,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Je Kopf-Commit zählt nur der jüngste Lauf. Bewusst je Commit und nicht je PR: der Autofix-Push startet sofort einen Lauf für denselben PR, und eine Gruppe je PR bräche
-  # den laufenden ab, bevor er Kommentar und Status geschrieben hat. Ein überholter Lauf schreibt
-  # nur auf seinen eigenen, alten Commit.
+  # Je Kopf-Commit zählt nur der jüngste Lauf (etwa nach `edited`). Bewusst je Commit und nicht je
+  # PR: ein Lauf schreibt nur auf seinen eigenen Commit, und ein Push (auch der Autofix-Commit des
+  # Kanal-Laufs) bekommt seinen eigenen Lauf, ohne einen älteren mitten im Statusschreiben
+  # abzubrechen.
   group: migrationen-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
@@ -65,22 +77,47 @@ jobs:
     name: Migrationen prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Nur Status setzen, und nur im Übergang ohne Prüf-App (LLH-2210b, Kopf); seit LLH-2210 schreibt
+    # dieser Lauf weder auf Branches noch Kommentare.
     permissions:
       contents: read
       statuses: write
-      # Nur für den Autofix-Kommentar: die Release-App darf Pull Requests nur lesen, und ein
-      # Kommentar an einem PR braucht `pull-requests: write` (Issues-Recht reicht nicht, 403).
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Der KOPF des PRs, nicht der Merge-Ref: geprüft wird, was der Branch mitbringt.
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Ziel-Branch frisch holen
         env:
+          GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.event.pull_request.base.ref }}
-        run: git fetch --no-tags origin "+refs/heads/$BASIS:refs/remotes/origin/$BASIS"
+        run: |
+          # Zugangsdaten nur für diesen Abruf und nur in der Umgebung dieses Schritts: der
+          # Checkout behält keine (LLH-2210).
+          kopfzeile="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$kopfzeile"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $kopfzeile" \
+            git fetch --no-tags origin "+refs/heads/$BASIS:refs/remotes/origin/$BASIS"
+      # Die Regeln kommen vom ZIEL-Branch, nie aus dem PR: sonst bewertete ein PR sich mit seiner
+      # eigenen Fassung selbst, und sein Code liefe in diesem Job (LLH-2210). Was der Ziel-Branch
+      # nicht trägt, fehlt in `$RUNNER_TEMP/pruefung`; die Schritte unten entscheiden, was dann gilt.
+      - name: Prüfskripte vom Ziel-Branch
+        env:
+          BASIS: ${{ github.event.pull_request.base.ref }}
+        run: |
+          pruefung="$RUNNER_TEMP/pruefung"
+          mkdir -p "$pruefung"
+          for skript in check-migrationen.sh check-adr-nummern.sh gate-dateien.sh check-api-routen.sh; do
+            if git cat-file -e "origin/$BASIS:scripts/$skript" 2> /dev/null; then
+              git show "origin/$BASIS:scripts/$skript" > "$pruefung/$skript"
+              chmod +x "$pruefung/$skript"
+            else
+              echo "::notice::$BASIS trägt scripts/$skript nicht; die Fassung des PRs gilt nicht."
+            fi
+          done
       - name: Prüfen und Status setzen
         id: pruefen
         env:
@@ -89,30 +126,36 @@ jobs:
           KOPF: ${{ github.event.pull_request.head.sha }}
           # Aus einem Fork hat der Token keine Schreibrechte; der Status kommt dann mit dem
           # nächsten Push auf den Ziel-Branch (`migrationen-kanal.yml`), bis dahin steht der PR auf
-          # „Expected".
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          # „Expected". Mit Prüf-App setzt `pflichtnummern.yml` den Check (Kopf, LLH-2210b).
+          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # Die Regel kommt vom ZIEL-Branch, nicht aus dem PR — sonst bewertete ein PR sich mit
-          # seiner eigenen Fassung selbst. Nur wenn der Ziel-Branch sie noch nicht trägt, gilt
-          # die des PRs. Dasselbe für den Autofix; beide landen im selben Verzeichnis, weil der
-          # Autofix das Prüfskript neben sich erwartet.
-          pruefung="$RUNNER_TEMP/pruefung"
-          mkdir -p "$pruefung"
-          for skript in check-migrationen.sh migrationen-autofix.sh; do
-            if git cat-file -e "origin/$BASIS:scripts/$skript" 2> /dev/null; then
-              git show "origin/$BASIS:scripts/$skript" > "$pruefung/$skript"
-            elif [ -f "scripts/$skript" ]; then
-              cp "scripts/$skript" "$pruefung/$skript"
-            fi
-            if [ -f "$pruefung/$skript" ]; then chmod +x "$pruefung/$skript"; fi
-          done
+          skript="$RUNNER_TEMP/pruefung/check-migrationen.sh"
           code=0
-          "$pruefung/check-migrationen.sh" "origin/$BASIS" "$KOPF" || code=$?
+          if [ -x "$skript" ]; then
+            "$skript" "origin/$BASIS" "$KOPF" || code=$?
+          else
+            echo "::error::$BASIS trägt scripts/check-migrationen.sh nicht; ohne die Regel des Ziel-Branches gibt es keinen grünen Status."
+            code=2
+          fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           case "$code" in
             0) state=success; text="Neue Migrationen liegen über $BASIS." ;;
-            1) state=failure; text="Migrationsnummer kollidiert oder ist eingeschoben (gegen $BASIS)." ;;
+            1) state=failure
+               text="Migrationsnummer kollidiert oder ist eingeschoben (gegen $BASIS); lokal --umnummerieren, sonst der Kanal-Lauf."
+               # Kein Autofix in diesem Lauf (LLH-2210, Kopf): der Weg zum grünen Status.
+               {
+                 echo "### Migrationsnummer gegen \`$BASIS\` verletzt"
+                 echo
+                 echo "Lokal umnummerieren, committen und pushen:"
+                 echo
+                 echo "    git fetch origin $BASIS && scripts/check-migrationen.sh --umnummerieren origin/$BASIS"
+                 echo
+                 echo "Sonst nummeriert der Kanal-Lauf (\`migrationen-kanal.yml\`) einen PR aus diesem"
+                 echo "Repository beim nächsten Push auf \`$BASIS\` um (Bot-Commit; danach vor dem"
+                 echo "nächsten eigenen Push den Branch holen). Eine geänderte Bestands-Migration"
+                 echo "lässt sich nicht umnummerieren."
+               } >> "$GITHUB_STEP_SUMMARY" ;;
             *) state=error; text="Prüfung nicht möglich, siehe Lauf." ;;
           esac
           if [ "$STATUS_SETZEN" = true ]; then
@@ -126,23 +169,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.event.pull_request.base.ref }}
           KOPF: ${{ github.event.pull_request.head.sha }}
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # Wie oben: die Regel kommt vom Ziel-Branch, sonst aus dem PR. Trägt sie keiner von
-          # beiden (PR von vor LLH-1660 gegen einen Ziel-Branch ohne das Skript), gibt es nichts
-          # zu prüfen und keinen Status.
+          # Trägt der Ziel-Branch die Regel nicht (älter als LLH-1660), gibt es nichts zu prüfen
+          # und keinen Status.
           skript="$RUNNER_TEMP/pruefung/check-adr-nummern.sh"
-          if git cat-file -e "origin/$BASIS:scripts/check-adr-nummern.sh" 2> /dev/null; then
-            git show "origin/$BASIS:scripts/check-adr-nummern.sh" > "$skript"
-          elif [ -f scripts/check-adr-nummern.sh ]; then
-            cp scripts/check-adr-nummern.sh "$skript"
-          else
-            echo "::notice::ADR-Nummern übersprungen: weder $BASIS noch der PR tragen check-adr-nummern.sh."
+          if [ ! -x "$skript" ]; then
+            echo "::notice::ADR-Nummern übersprungen: $BASIS trägt check-adr-nummern.sh nicht."
             echo "code=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          chmod +x "$skript"
           code=0
           "$skript" "origin/$BASIS" "$KOPF" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -157,99 +194,38 @@ jobs:
               -f description="$text" -f target_url="$LAUF" > /dev/null
           fi
       # GATE-DATEIEN (LLH-2090, scripts/AGENTS.md, „Gate-Dateien“): Warnung je geänderter
-      # Prüfung am PR und ein Abschnitt in der Zusammenfassung. Wie oben vom Ziel-Branch, sonst aus
-      # dem PR. Beobachten, nicht sperren: kein Status, und ein Fehler des Skripts färbt nichts rot.
+      # Prüfung am PR und ein Abschnitt in der Zusammenfassung. Wie oben vom Ziel-Branch.
+      # Beobachten, nicht sperren: kein Status, und ein Fehler des Skripts färbt nichts rot.
       - name: Gate-Dateien im Diff
         continue-on-error: true
         env:
           BASIS: ${{ github.event.pull_request.base.ref }}
           KOPF: ${{ github.event.pull_request.head.sha }}
         run: |
-          mkdir -p "$RUNNER_TEMP/pruefung"
           skript="$RUNNER_TEMP/pruefung/gate-dateien.sh"
-          if git cat-file -e "origin/$BASIS:scripts/gate-dateien.sh" 2> /dev/null; then
-            git show "origin/$BASIS:scripts/gate-dateien.sh" > "$skript"
-          elif [ -f scripts/gate-dateien.sh ]; then
-            cp scripts/gate-dateien.sh "$skript"
-          else
+          if [ ! -x "$skript" ]; then
+            echo "::notice::Gate-Dateien übersprungen: $BASIS trägt gate-dateien.sh nicht."
             exit 0
           fi
-          chmod +x "$skript"
           "$skript" "origin/$BASIS" "$KOPF"
       # Der deutsche Bestand der API-Routen wächst nicht (LLH-1979, ADR-0097). Im Bündel `schnell`
       # fehlt der Basis-Ref (flacher Checkout), dort fällt nur dieser Vergleich laut aus; hier ist
-      # die Basis geholt. Kein eigener Status: das Ergebnis geht in „Ergebnis der Prüfung“ ein,
-      # und ein roter Befund überspringt den Autofix nicht.
+      # die Basis geholt. Kein eigener Status: das Ergebnis geht in „Ergebnis der Prüfung“ ein.
+      # Das Skript vom Ziel-Branch liest den Baum des PRs (erstes Argument) nur als Daten.
       - name: Bestand der deutschen API-Routen gegen die Basis
         id: routen
         env:
           BASIS: ${{ github.event.pull_request.base.ref }}
         run: |
-          if [ ! -x scripts/check-api-routen.sh ]; then
-            echo "::notice::API-Routen übersprungen: der PR trägt check-api-routen.sh nicht."
+          skript="$RUNNER_TEMP/pruefung/check-api-routen.sh"
+          if [ ! -x "$skript" ]; then
+            echo "::notice::API-Routen übersprungen: $BASIS trägt check-api-routen.sh nicht."
             echo "code=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           code=0
-          scripts/check-api-routen.sh --basis "origin/$BASIS" || code=$?
+          "$skript" "$GITHUB_WORKSPACE" --basis "origin/$BASIS" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
-      # Der Token entsteht erst, wenn es etwas zu reparieren gibt, und nur mit dem Recht, das der
-      # Push braucht. Die App hat Bypass-Rechte auf `alpha`; die Grenzen dagegen stehen in
-      # migrationen-autofix.sh und seinem Selbsttest.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        if: >-
-          steps.pruefen.outputs.code == '1' && vars.RELEASE_APP_CLIENT_ID != '' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-      - name: Umnummerieren und auf den PR-Branch pushen
-        if: steps.app-token.outputs.token != ''
-        env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          GH_TOKEN: ${{ github.token }}
-          # Der Checkout hinterlegt den GITHUB_TOKEN als Header in einer per includeIf
-          # eingebundenen Datei (auch für Arbeitsbäume). Er schlüge die Push-URL, und der Push
-          # liefe als github-actions[bot] ins 403 (gemessen an der Probe #409). Ein leerer Wert
-          # setzt die Header-Liste zurück; Umgebungs-Konfiguration gilt nach allen Dateien.
-          GIT_CONFIG_COUNT: 1
-          GIT_CONFIG_KEY_0: http.https://github.com/.extraheader
-          GIT_CONFIG_VALUE_0: ""
-          BASIS: ${{ github.event.pull_request.base.ref }}
-          KOPF: ${{ github.event.pull_request.head.sha }}
-          KOPF_BRANCH: ${{ github.event.pull_request.head.ref }}
-          NR: ${{ github.event.pull_request.number }}
-          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if [ ! -x "$RUNNER_TEMP/pruefung/migrationen-autofix.sh" ]; then
-            echo "::notice::Autofix übersprungen: weder $BASIS noch der PR tragen migrationen-autofix.sh."
-            exit 0
-          fi
-          git remote set-url --push origin \
-            "https://x-access-token:$APP_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-          id="$(GH_TOKEN="$APP_TOKEN" gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)"
-          git config --global user.name "$APP_SLUG[bot]"
-          git config --global user.email "$id+$APP_SLUG[bot]@users.noreply.github.com"
-          code=0
-          AUTOFIX_BERICHT="$RUNNER_TEMP/bericht.md" \
-            "$RUNNER_TEMP/pruefung/migrationen-autofix.sh" "origin/$BASIS" "$KOPF_BRANCH" "$KOPF" \
-            || code=$?
-          case "$code" in
-            0)
-              # Gepusht ist schon; ein fehlender Kommentar darf den Status nicht verhindern.
-              gh api "repos/$GITHUB_REPOSITORY/issues/$NR/comments" \
-                -F body=@"$RUNNER_TEMP/bericht.md" > /dev/null \
-                || echo "::warning::Kommentar an #$NR nicht möglich."
-              gh api "repos/$GITHUB_REPOSITORY/statuses/$KOPF" \
-                -f state=failure -f context=Migrationsnummern \
-                -f description="Umnummeriert per Autofix, neuer Commit folgt." \
-                -f target_url="$LAUF" > /dev/null
-              echo "Autofix gepusht, siehe Kommentar an #$NR." >> "$GITHUB_STEP_SUMMARY" ;;
-            *) echo "::warning::Autofix nicht angewendet (Exit $code), siehe Log." ;;
-          esac
       - name: Ergebnis der Prüfung
         env:
           CODE: ${{ steps.pruefen.outputs.code }}
