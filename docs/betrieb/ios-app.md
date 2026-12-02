@@ -286,6 +286,21 @@ App-Umschalter zeigt die App eine schwarze Fläche statt der Oberfläche, sobald
 aktiv ist (LLH-2208); dieselbe Fläche liegt kurz hinter einer Systemabfrage (Standort, Kamera,
 Anmeldung im Browser). Vorgaben für Gerätecode, Sperre und Verlust: [endgeraete.md](endgeraete.md).
 
+**Nicht in der Gerätesicherung** (HUEL-07): Serverliste, `push.json` und die gespeicherten
+Oberflächen liegen im Verzeichnis `Lifeline/` in Application Support, das die App bei jedem Start
+aus iCloud- und Computer-Sicherungen nimmt (`ios/App/Datenverzeichnis.swift`). Die Push-Schlüssel
+im Schlüsselbund sind nur auf diesem Gerät lesbar (`…ThisDeviceOnly`); Schlüssel älterer Versionen
+stellt die App beim Start um (`Schluesselbund.schutzklasseNachziehen`). Wird eine Sicherung auf
+ein neues Gerät gespielt, startet die App dort mit leerer Serverliste im Onboarding: jeden Server
+neu hinzufügen und sich anmelden (ein neuer Eintrag bekommt einen eigenen, leeren Datenspeicher),
+die Rückfragen je Server kommen wieder, und Push wird je Server unter „Benachrichtigungen“ neu
+eingeschaltet; die App legt dann neue Kennung und neuen Schlüssel an. Mit der Sicherung kommen
+nur die Einstellungen der App (etwa „Haptik“) und die der App Group; deren Zahl der Server und
+Namen schreibt der erste Start neu. Sicherungen aus Versionen davor enthalten Verzeichnis und Schlüssel
+noch. Offen: ob die Datenspeicher der Webviews je Server (`WKWebsiteDataStore`: Cookies,
+IndexedDB, Cache) in einer Sicherung liegen; ihr Ort ist nicht öffentlich, geprüft wird auf einem
+Gerät.
+
 ## Grenzen (offen)
 
 - **Meldungen im Hintergrund nur mit Push** (siehe dort): ohne `--ios-push` am Server, ohne
@@ -325,10 +340,13 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   die Standortanzeige und eine Live-Aktivität sichtbar und lässt sich dort pausieren. Sie endet
   mit dem Abmelden, dem Einsatzende oder dem Widerruf durch die Einsatzleitung. Gespeichert wird
   nur die letzte Position.“ Für die Prüfung braucht Apple eine Einladung eines Testservers.
-- **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung liegt im Schlüsselbund, sonst nichts
-  außer dem zuletzt eingegebenen Anzeigenamen. Positionen nur im Speicher. Im App-Umschalter
-  zeigt die App nur ihre Grundfarbe, keine Aufträge (LLH-2208). Wird die App beendet,
-  endet die Ortung; nach einem Neustart fragt die App, ob sie sie wieder starten soll.
+- **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung und der Push-Schlüssel liegen im
+  Schlüsselbund, nur auf diesem Gerät lesbar (HUEL-07), sonst nichts außer dem zuletzt
+  eingegebenen Anzeigenamen und der Kennung der Push-Anmeldung. Nach dem Einspielen einer
+  Sicherung auf ein neues Gerät fehlen Sitzung und Schlüssel: die App beginnt beim Scannen der
+  Einladung, und die Push-Anmeldung bekommt eine neue Kennung. Positionen nur im Speicher. Im
+  App-Umschalter zeigt die App nur ihre Grundfarbe, keine Aufträge (LLH-2208). Wird die App
+  beendet, endet die Ortung; nach einem Neustart fragt die App, ob sie sie wieder starten soll.
 - **Nicht gemessen:** Akku über 4 h Sanitätsdienst, Hintergrundortung auf echten Geräten,
   Live-Aktivität auf Sperrbildschirm und Dynamic Island. Belegt sind nur Simulator und Tests
   (`ios-pruefung.yml`).
