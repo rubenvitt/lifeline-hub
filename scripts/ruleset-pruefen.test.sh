@@ -206,7 +206,7 @@ ruleset() {
      rules: ($r | split(" ") | map(select(. != "") | {type: .}))}
     + (if $b == null then {} else {bypass_actors: $b} end)'
 }
-KANAELE='["refs/tags/desktop-alpha","refs/tags/desktop-beta","refs/tags/android-alpha","refs/tags/android-beta","refs/tags/android-stabil"]'
+KANAELE='["refs/tags/desktop-alpha","refs/tags/desktop-beta","refs/tags/android-alpha","refs/tags/android-beta","refs/tags/android-stabil","refs/tags/android-helfer-alpha","refs/tags/android-helfer-beta","refs/tags/android-helfer-stabil"]'
 BYPASS_GUT="[{\"actor_id\":$APP_RELEASE,\"actor_type\":\"Integration\",\"bypass_mode\":\"always\"},{\"actor_id\":5,\"actor_type\":\"RepositoryRole\",\"bypass_mode\":\"always\"}]"
 TAG_GUT="$(ruleset tag active '["~ALL"]' "$KANAELE" "creation update deletion")"
 ZWEIG="$(ruleset branch active '["~DEFAULT_BRANCH"]' '[]' "deletion non_fast_forward")"

@@ -1,7 +1,9 @@
 package dev.rubeen.lifeline.android
 
 import android.app.Application
-import dev.rubeen.lifeline.android.update.Updater
+import dev.rubeen.lifeline.aktualisierung.Updater
+import dev.rubeen.lifeline.aktualisierung.UpdaterTraeger
+import dev.rubeen.lifeline.android.update.Lifelineupdate
 import dev.rubeen.lifeline.android.web.SystemWebviewFabrik
 import dev.rubeen.lifeline.android.web.WebviewFabrik
 
@@ -11,7 +13,7 @@ import dev.rubeen.lifeline.android.web.WebviewFabrik
  * sich Activity, Hintergrundarbeit und Empfänger; er entsteht beim ersten Zugriff und setzt dabei
  * den Kanal (Entwurf D9).
  */
-class LifelineApp : Application() {
+class LifelineApp : Application(), UpdaterTraeger {
     var webviewFabrik: WebviewFabrik = SystemWebviewFabrik
 
     /**
@@ -19,13 +21,13 @@ class LifelineApp : Application() {
      * Updaters fragt es, bevor sie installiert (Review K1).
      */
     @Volatile
-    var imVordergrund: Boolean = false
+    override var imVordergrund: Boolean = false
 
     private var eigenerUpdater: Updater? = null
 
     /** Einer für alle: Hintergrundarbeit (eigener Faden) und Activity dürfen gleichzeitig fragen (Review K4). */
-    var updater: Updater
-        get() = synchronized(this) { eigenerUpdater ?: Updater(this).also { eigenerUpdater = it } }
+    override var updater: Updater
+        get() = synchronized(this) { eigenerUpdater ?: Updater(this, Lifelineupdate.profil()).also { eigenerUpdater = it } }
         set(wert) {
             synchronized(this) { eigenerUpdater = wert }
         }

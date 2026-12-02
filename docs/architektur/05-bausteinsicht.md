@@ -477,11 +477,15 @@ Anmeldung im Browser, Statustexte, Testzustände, Kanal und Update-Entscheidunge
 JDK (Schritt 20 von `scripts/check-all.sh`). `android/app` ist die App
 `dev.rubeen.lifeline.android` (Einstieg `MainActivity.kt`, Ausführung in `AppModell.kt`): native
 Seiten unter `seiten/`, WebView je Profil, Brücke und Vertragsabruf unter `web/`, Systemdienste
-(Haptik, Meldung, Druck, Downloads, Anmeldung) unter `dienste/`, Updater unter `update/`; das
+(Haptik, Meldung, Druck, Downloads, Anmeldung) unter `dienste/`, Ausstattung des Updaters unter
+`update/`; das
 Init-Skript `android/app/src/main/assets/huelle.js` meldet der Seite die Kennung
 `__LIFELINE_HUELLE__` und beschreibt das Wire-Format in seinem Kopf. `android/gradle` trägt
 Wrapper und Versionskatalog `libs.versions.toml`, `android/settings.gradle.kts` bindet den Kern per
-`includeBuild` ein; die Version schreibt `scripts/android/version.sh`.
+`includeBuild` ein; die Version schreibt `scripts/android/version.sh`. `android/aktualisierung`
+(LLH-2373, ADR-0150) ist die Android-Bibliothek des Updaters für beide Apps: Prüfen, Laden,
+Installieren über den PackageInstaller, Hintergrundprüfung mit WorkManager; jede App gibt ihr ein
+`Updateprofil` und trägt sie über `UpdaterTraeger`.
 
 ### Helfer-App (`ios/Helfer`, `android/helfer`)
 

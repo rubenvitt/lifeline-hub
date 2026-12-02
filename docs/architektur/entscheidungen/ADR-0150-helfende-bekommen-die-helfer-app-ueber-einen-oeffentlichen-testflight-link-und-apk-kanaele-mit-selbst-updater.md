@@ -1,0 +1,62 @@
+---
+id: ADR-0150
+titel: Helfende bekommen die Helfer-App über einen öffentlichen TestFlight-Link und APK-Kanäle mit Selbst-Updater
+status: akzeptiert
+datum: 2026-12-02
+gilt_fuer:
+  - .github/workflows/android-helfer.yml
+  - scripts/release/android-kanal.mjs
+  - android/aktualisierung/**
+  - android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/HelferApp.kt
+  - android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Helferupdate.kt
+herleitung:
+  - Zunder LLH-2373 (Entwurf 02.12.2026, freigegeben)
+  - docs/architektur/entscheidungen/ADR-0101-die-helfer-app-ist-eine-eigene-native-app-und-ortet-im-hintergrund-nur-fuer-eine-aktive-helfer-kopplung.md
+---
+
+# ADR-0150: Helfende bekommen die Helfer-App über einen öffentlichen TestFlight-Link und APK-Kanäle mit Selbst-Updater
+
+## Regeln
+
+- MUST: Die Android-Helfer-App kommt aus den Kanal-Releases `android-helfer-alpha`,
+  `android-helfer-beta`, `android-helfer-stabil` (`helfer.json`, feste `lifeline-helfer.apk`);
+  nur `android-helfer.yml` schreibt sie, nach den Regeln von
+  `scripts/release/android-kanal.mjs --app helfer` (Kopf dort, „HELFER-APP“).
+- MUST: Prüfen, Laden und Installieren beider Android-Apps stehen nur im Modul
+  `android/aktualisierung`; jede App gibt ihm ein `Updateprofil` (`android/AGENTS.md`, „Ein
+  Updater für beide Apps“).
+- MUST: Der Kanal der Helfer-App kommt aus dem Release-Tag des Baus (`HELFER_RELEASE`); ein Bau
+  ohne Tag sucht keine Updates.
+- MUST: Ein Stand der Helfer-App ist neuer nur nach `Updateentscheidung.isNeuerNachCode`.
+- MUST NOT: Solange eine Kopplung besteht, installiert der Updater der Helfer-App nicht von selbst
+  (`inArbeit`, `android/helfer/AGENTS.md`, „Updates“).
+- MUST: Der Updater ist die einzige Verbindung der Helfer-App außer dem Server der Kopplung; er
+  sendet keine Sitzung und keine Daten der Kopplung.
+- SHOULD: Auf dem iPhone verteilt eine externe TestFlight-Gruppe „Extern“ mit öffentlichem Link
+  nur Beta- und stabile Stände; „Intern“ bleibt automatisch für alle Stände.
+
+## Prüfung
+
+```sh
+verlange 'android-kanal\.mjs --app helfer --kanal' '.github/workflows/android-helfer.yml'
+verlange 'export HELFER_RELEASE=' '.github/workflows/android-helfer.yml'
+verlange 'isNeuerNachCode' 'android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Helferupdate.kt'
+verlange 'inArbeit = \{ Sitzungsablage\.isGekoppelt' 'android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/HelferApp.kt'
+verbiete 'PackageInstaller' 'android/app/src/main/**/*.kt' 'android/helfer/src/main/**/*.kt'
+```
+
+## Kontext
+
+Helfende haben weder ein Konto in App Store Connect noch eines bei GitHub; TestFlight „Intern“
+und das Workflow-Artefakt erreichten sie nicht. Die Lifeline-App hatte schon APK-Kanäle und einen
+Updater, beides fest auf sie verdrahtet. Die Version der Helfer-App steigt selten, die Regel
+„Version größer“ gäbe ihr nie ein Update. Ein Update beendet den Prozess und damit Ortung und
+Auftragsempfang.
+
+## Konsequenzen
+
+Eine Organisation gibt Helfenden zwei feste Links (TestFlight, APK des Kanals), auch als QR-Code;
+die Android-App hält sich danach selbst aktuell. Beide Android-Apps teilen einen Updater, eine
+Änderung dort trifft beide. Gekoppelte Helfende aktualisieren nur selbst über den Hinweis. Der
+iPhone-Weg bleibt TestFlight mit 90 Tagen Ablauf und Beta-App-Review; der App Store ist eine
+Folgeaufgabe (LLH-2384).

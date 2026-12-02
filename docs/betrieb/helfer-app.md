@@ -20,7 +20,7 @@ Quellcode und Regeln: `ios/Helfer/` ([`ios/Helfer/AGENTS.md`](../../ios/Helfer/A
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
-| Verteilung | TestFlight, Gruppe „Intern“ | APK |
+| Verteilung | TestFlight, Gruppe „Intern“ | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
 | Signierung | App-Store-Connect-API-Schlüssel (`APP_STORE_CONNECT_*`), automatisch | derselbe Keystore wie die Lifeline-App (`ANDROID_KEY*`) |
 | Version | `scripts/ios/helfer-version.sh` (`HELFER_VERSION`, einzige Stelle) | dieselbe Quelle (`versionName` in `android/helfer/build.gradle.kts`) |
 
@@ -45,11 +45,18 @@ orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorhe
   Connect; die interne Gruppe **„Intern“** verteilt automatisch (Mitglieder des Teams, die dort
   eingetragen sind). Auf dem Gerät „TestFlight“ aus dem App Store laden und „Lifeline Helfer“
   installieren. Ein Build läuft in TestFlight nach 90 Tagen ab.
-- **Android:** eine signierte APK. Sie entsteht zunächst als **Workflow-Artefakt**
-  (`android-helfer-apk`) des Laufs `android-helfer.yml`; einen Release-Kanal und den
-  Selbst-Updater der Lifeline-App hat die Helfer-App noch nicht. Die Datei auf das Gerät bringen,
-  öffnen und „Unbekannte Apps installieren“ für die Quelle zulassen (Schritte wie in der
-  [Android-App](android-app.md#erste-installation)).
+- **Android:** eine signierte APK an den GitHub-Releases, ohne Konto zu laden, nicht bei Google
+  Play. Der Link führt immer zur aktuellen Fassung des Kanals und taugt als QR-Code:
+
+  | Kanal | Link | Stand |
+  |---|---|---|
+  | Alpha | `https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-alpha/lifeline-helfer.apk` | Bau des letzten Alpha-Tags |
+  | Beta | `https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-beta/lifeline-helfer.apk` | Bau des letzten Beta-Tags |
+  | Stabil | `https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-stabil/lifeline-helfer.apk` | Bau des letzten stabilen Release (erst ab dem ersten) |
+
+  Die Datei auf dem Gerät öffnen und „Unbekannte Apps installieren“ für den Browser zulassen
+  (Schritte wie in der [Android-App](android-app.md#erste-installation)). Danach aktualisiert
+  sich die App selbst ([Updates](#updates-android)).
 
 ## Bauen und Verteilen
 
@@ -71,9 +78,14 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   `-allowProvisioningUpdates` an. Ein eigener Verteilschritt entfällt, die Gruppe „Intern“
   verteilt selbst.
 - **Android, Tag** (`android-helfer.yml`, Job `tag`): `:helfer:assembleRelease` mit dem
-  Keystore der Lifeline-App, prüft Signatur und Paket und legt die APK als Artefakt
-  `android-helfer-apk` ab. `versionCode` ist die Laufnummer plus 1000. Fehlt ein Geheimnis, wird
-  der Lauf rot; eine unsignierte APK entsteht nie.
+  Keystore der Lifeline-App und dem Tag als `HELFER_RELEASE`, prüft Signatur und Paket und legt
+  die APK als Artefakt `android-helfer-apk` ab. `versionCode` ist die Laufnummer plus 1000. Fehlt
+  ein Geheimnis, wird der Lauf rot; eine unsignierte APK entsteht nie. Danach (Jobs `ablegen` und
+  `kanal`, ohne Environment, nur `contents: write`): die APK als
+  `lifeline-helfer-android-<version>-<code>.apk` mit `.sha256` ans Release des Tags, nie
+  überschrieben (`scripts/android/apk-ablegen.sh --datei`), dann `helfer.json` und die feste
+  `lifeline-helfer.apk` in die Kanäle (siehe [Updates](#updates-android)). Ein Entwurf schreibt
+  keinen Kanal.
 - **Android, PR** (Job `pr`): `:helfer:assemblePr` ohne jedes Geheimnis. Die APK ist ein
   **Test-Paket**: Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lifeline Helfer PR“, signiert mit
   dem eingecheckten Debug-Schlüssel `android/helfer/pr-debug.keystore`. Sie installiert sich
@@ -85,6 +97,37 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 - Die Prüfungen der Kerne (`swift test`, Kotlin-Tests, Bildschirmbilder `android-helfer-bilder`)
   laufen im Gate bzw. in `android-pruefung.yml`, nicht in diesen beiden Workflows.
 
+## Updates (Android)
+
+Die Helfer-App nutzt den Updater der Lifeline-App (gemeinsames Modul `android/aktualisierung`,
+[Android-App, Updates](android-app.md#updates)): Prüfen beim Start, bei der Rückkehr in den
+Vordergrund und im Hintergrund höchstens alle 4 Stunden, Laden nur von GitHub mit `sha256`,
+dieselben Rückfragen des Systems (das erste Update nach einer Installation aus dem Browser fragt
+immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
+
+- **Kanäle:** eigene Releases `android-helfer-alpha`, `android-helfer-beta`,
+  `android-helfer-stabil` mit `helfer.json` (`version`, `version_code`, `release`, `url`,
+  `sha256`) und der festen `lifeline-helfer.apk`. Welche Kanäle ein Tag fortschreibt und wann die
+  feste APK ersetzt wird, ist wie bei der Lifeline-App (Alpha-Tag nur Alpha, Beta nur Beta,
+  stabil alle drei; die feste APK nur aus dem eigenen Kanal; Alpha nach einem stabilen Release
+  wartet auf einen höheren Kern), nur nach dem Release-Tag, an dem gebaut wurde
+  (`scripts/release/android-kanal.mjs --app helfer`).
+- **Kanal der App:** kommt aus dem Tag des Baus, wird beim ersten Start gespeichert und ändert
+  sich nie. Debug-, PR- und lokale Bauten suchen keine Updates.
+- **Neuer** ist ein Stand, wenn `version_code` größer und die Version nicht kleiner ist
+  (`HELFER_VERSION` steigt selten). Der Kanal geht dazu nur vorwärts nach dem Release-Tag: ein
+  Handstart eines älteren Tags (neue Laufnummer, größerer Code) dreht ihn nicht zurück, ein
+  Nachbau desselben Tags mit neuem Lauf schreibt ihn fort. „Re-run all jobs“ behält die
+  Laufnummer und damit den Code; dieser Bau schreibt weder Release noch Kanal.
+- **Installieren nie während einer Kopplung:** Ein Update beendet den Prozess und damit Ortung
+  und Auftragsempfang. Solange die App gekoppelt ist, zeigt sie nur „Neue Version bereit“ mit
+  „Die Ortung stoppt beim Installieren.“ und „Installieren“. Ohne Kopplung zeigt die Startseite
+  den Hinweis ohne Folgesatz und installiert nach 15 Minuten im Hintergrund von selbst, wenn
+  Android nicht nachfragt. Einen Installationsweg beim Start vor der Oberfläche hat die
+  Helfer-App nicht. Die Startseite nennt unten Version und Build.
+- Nach einem Update meldet sie sich mit „Lifeline Helfer aktualisiert – zum Öffnen tippen“ (wenn
+  Mitteilungen erlaubt sind). Die Kopplung bleibt, die Ortung startet beim Öffnen wieder.
+
 ## Erste Einrichtung (einmalig)
 
 1. In App Store Connect die App „Lifeline Helfer“ mit der Bundle-ID `dev.rubeen.lifeline.helfer`
@@ -94,6 +137,9 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 3. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die
    Helfer-App kommen keine neuen hinzu ([Environments](environments.md)).
+4. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
+   `android-helfer-stabil` ausnehmen, sonst kann der erste Lauf die Kanal-Releases nicht anlegen
+   (Befehl unter [Environments](environments.md), „Helfer-Kanäle nachtragen“).
 
 ## Berechtigungen am Gerät
 
@@ -104,5 +150,6 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   läuft als Vordergrund-Dienst vom Typ `location` mit dauerhafter Benachrichtigung („Pausieren“).
   `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
 
-Wo die App sendet: nur an den Server ihrer Kopplung und nur mit deren Sitzung. Das Gerät hält nur
+Wo die App sendet: nur an den Server ihrer Kopplung und nur mit deren Sitzung. Auf Android liest
+dazu der Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung. Das Gerät hält nur
 die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht nirgends.

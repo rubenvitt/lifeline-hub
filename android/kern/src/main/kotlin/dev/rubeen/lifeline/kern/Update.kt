@@ -107,6 +107,16 @@ object Updateentscheidung {
         return vergleich > 0 && manifest.versionCode > eigenerCode
     }
 
+    /**
+     * Update-Regel der Helfer-App (LLH-2373, ADR-0150): ihre Version (`HELFER_VERSION`) steigt nur
+     * von Hand und bleibt über viele Releases gleich; neuer ist deshalb ein Stand mit größerem
+     * `versionCode` (Laufnummer des Baus), dessen Version nicht kleiner ist.
+     */
+    fun isNeuerNachCode(eigeneVersion: String, eigenerCode: Int, manifest: Updatemanifest): Boolean {
+        val vergleich = Semver.compare(manifest.version, eigeneVersion) ?: return false
+        return vergleich >= 0 && manifest.versionCode > eigenerCode
+    }
+
     /** `https` auf einem erlaubten Host, ohne Zugangsdaten und nur auf dem Standardport. */
     fun isErlaubterDownload(url: String): Boolean {
         val uri = try {
@@ -155,8 +165,14 @@ object Installzeitpunkt {
     /**
      * @param imHintergrundSeit Zeitpunkt des Wechsels in den Hintergrund
      * @param brauchtRueckfrage das System würde vor der Installation nachfragen
+     * @param inArbeit die App erledigt gerade etwas, das eine Installation beenden würde (die
+     *   Helfer-App mit bestehender Kopplung: Ortung und Auftragsempfang, LLH-2373). Dann installiert
+     *   sie nie von selbst, in keiner Lage; die Person bekommt den Hinweis und entscheidet.
      */
-    fun decide(lage: Lage, imHintergrundSeit: Long?, jetzt: Long, brauchtRueckfrage: Boolean): Weg = when (lage) {
+    fun decide(lage: Lage, imHintergrundSeit: Long?, jetzt: Long, brauchtRueckfrage: Boolean, inArbeit: Boolean = false): Weg =
+        if (inArbeit) Weg.HINWEIS else decideFrei(lage, imHintergrundSeit, jetzt, brauchtRueckfrage)
+
+    private fun decideFrei(lage: Lage, imHintergrundSeit: Long?, jetzt: Long, brauchtRueckfrage: Boolean): Weg = when (lage) {
         Lage.START_VOR_OBERFLAECHE -> Weg.INSTALLIEREN
         Lage.VORDERGRUND -> Weg.HINWEIS
         Lage.HINTERGRUND ->

@@ -10,10 +10,10 @@ import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.rubeen.lifeline.aktualisierung.Installation
+import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.android.dienste.Anmelder
 import dev.rubeen.lifeline.android.dienste.Downloads
-import dev.rubeen.lifeline.android.update.Installation
-import dev.rubeen.lifeline.android.update.Updater
 import dev.rubeen.lifeline.android.web.Brueckenempfang
 import dev.rubeen.lifeline.android.web.HuellenChromeClient
 import dev.rubeen.lifeline.android.web.HuellenClient

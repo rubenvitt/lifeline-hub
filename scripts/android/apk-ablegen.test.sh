@@ -146,6 +146,35 @@ release_mit
 pruefe "Tag ohne v: rot" 1 "$(PATH="$ARBEIT/bin:$PATH" GH_LOG="$ARBEIT/gh-log" GH_RELEASES="$ARBEIT/releases" \
   "$QUELLE/scripts/android/apk-ablegen.sh" --tag 1.2.0-beta.3 --versand "$ERSTER" > /dev/null 2>&1; echo $?)"
 
+echo "==> apk-ablegen: Helfer-APK (--datei, LLH-2373)"
+HELFER=lifeline-helfer-android-0.1.0-1042.apk
+helfer="$ARBEIT/versand-helfer"
+mkdir -p "$helfer"
+printf 'helfer-bau-1' > "$helfer/$HELFER"
+printf '%s  %s\n' "$(sha256_von "$helfer/$HELFER")" "$HELFER" > "$helfer/$HELFER.sha256"
+laufe_helfer() { # <datei> → Exit-Code
+  local rc=0
+  : > "$ARBEIT/gh-log"
+  : > "$ARBEIT/gh-output"
+  PATH="$ARBEIT/bin:$PATH" GH_LOG="$ARBEIT/gh-log" GH_RELEASES="$ARBEIT/releases" \
+    GITHUB_OUTPUT="$ARBEIT/gh-output" \
+    "$QUELLE/scripts/android/apk-ablegen.sh" --tag "$TAG" --versand "$helfer" --datei "$1" > "$ARBEIT/aus" 2>&1 || rc=$?
+  printf '%s\n' "$rc"
+}
+release_mit "$ERSTER"
+pruefe "legt die Helfer-APK neben die Lifeline-APK" 0 "$(laufe_helfer "$HELFER")"
+pruefe "GITHUB_OUTPUT: abgelegt=ja" "abgelegt=ja" "$(cat "$ARBEIT/gh-output")"
+pruefe "Helfer-APK am Release" "helfer-bau-1" "$(cat "$ARBEIT/releases/$TAG/$HELFER")"
+pruefe "Lifeline-APK unberührt" "apk-bau-1" "$(cat "$ARBEIT/releases/$TAG/$APK")"
+printf 'helfer-bau-2' > "$helfer/$HELFER"
+printf '%s  %s\n' "$(sha256_von "$helfer/$HELFER")" "$HELFER" > "$helfer/$HELFER.sha256"
+pruefe "zweiter Bau mit demselben Code: kein Fehler" 0 "$(laufe_helfer "$HELFER")"
+pruefe "… abgelegt=nein" "abgelegt=nein" "$(cat "$ARBEIT/gh-output")"
+pruefe "… die erste bleibt" "helfer-bau-1" "$(cat "$ARBEIT/releases/$TAG/$HELFER")"
+pruefe "fremder Dateiname: rot" 1 "$(laufe_helfer "lifeline-hub-android-1.2.0-beta.3.apk")"
+pruefe "Pfad im Dateinamen: rot" 1 "$(laufe_helfer "../lifeline-helfer-android-0.1.0-1042.apk")"
+pruefe "ohne Code: rot" 1 "$(laufe_helfer "lifeline-helfer-android-0.1.0.apk")"
+
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest android/apk-ablegen." >&2
   exit 1

@@ -9,7 +9,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
 - **Logik im Kern:** was ohne Android-SDK geht, steht in `android/helferkern` mit Tests (nur ein
   JDK nötig). `android/helfer` bleibt dünn: Oberfläche, Dienst, Systemdienste.
 - **Nur der Server der Kopplung:** die App sendet an keinen anderen Server und nur mit der
-  Sitzung dieser Kopplung.
+  Sitzung dieser Kopplung. Einzige Ausnahme ist der Updater (LLH-2373, ADR-0150): er liest
+  `helfer.json` und lädt die APK nur von GitHub (`Updateentscheidung.ERLAUBTE_HOSTS`, eigene
+  Vertrauensregel in `network_security_config.xml`), ohne Sitzung, ohne Daten der Kopplung.
 - **Ortung** (ADR-0101): nur ein Vordergrund-Dienst vom Typ `location`, nie
   `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund;
   sichtbar durch die Benachrichtigung des Dienstes. Kein Verlauf, nur die letzte Position, nur im
@@ -38,9 +40,20 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
 - **Ausliefern:** derselbe Signierschlüssel wie die Lifeline-App (`android/AGENTS.md`,
   „Signierschlüssel wechselt nie“), aber nur am Release-Tag: `android-helfer.yml`, Job `tag`
   (Handstart am Tag, auch aus `artefakte.yml`), Environment `signatur` nach der Tag-Herkunft
-  (ADR-0132). Einen Update-Kanal hat die Helfer-App noch nicht. Version: `HELFER_VERSION` in
-  `scripts/ios/helfer-version.sh` (eine Zählung für beide Plattformen), `versionCode` aus der
-  Laufnummer.
+  (ADR-0132). Version: `HELFER_VERSION` in `scripts/ios/helfer-version.sh` (eine Zählung für
+  beide Plattformen), `versionCode` aus der Laufnummer. Danach legen die Jobs `ablegen` und
+  `kanal` die APK ans Release und schreiben die Kanäle `android-helfer-alpha|beta|stabil`
+  (`helfer.json`, feste `lifeline-helfer.apk`) mit `scripts/release/android-kanal.mjs --app helfer`.
+- **Updates** (LLH-2373, ADR-0150): der gemeinsame Updater `android/aktualisierung` mit dem
+  Profil `dienste/Helferupdate.kt`. Der Kanal kommt aus `BuildConfig.HELFER_RELEASE` (nur der
+  Tag-Bau setzt es), wird beim ersten Start gespeichert und von Updates nie geändert; Debug-,
+  PR- und lokale Bauten haben keinen und suchen nichts. Neuer ist ein Stand nach
+  `Updateentscheidung.isNeuerNachCode` (Code größer, Version nicht kleiner), weil
+  `HELFER_VERSION` selten steigt. **Solange eine Kopplung besteht, installiert der Updater nie
+  von selbst** (`inArbeit`, ein Update beendet Ortung und Empfang), nur der Hinweis „Neue
+  Version bereit“ mit Folgesatz. Ohne Kopplung nach 15 Minuten im Hintergrund ohne Rückfrage
+  des Systems; einen Installationsweg beim Start vor der Oberfläche wie die Lifeline-App hat die
+  Helfer-App nicht. Texte des Hinweises in `Aktualisierung` (Kern).
 - **PR-APKs sind Test-Pakete** (LLH-2211, Nachtrag ADR-0101): mit dem Label `apk-helfer` baut der
   Job `pr` den Build-Typ `pr` (`:helfer:assemblePr`): Paket `dev.rubeen.lifeline.helfer.pr`, Name
   „Lifeline Helfer PR“ (`src/pr/res`), signiert mit dem eingecheckten Debug-Schlüssel

@@ -23,6 +23,14 @@ enum class Kanal(val kennwort: String) {
             STABIL -> "$REPO/releases/download/android-stabil/android.json"
         }
 
+    /**
+     * Adresse des Manifests `helfer.json` der Helfer-App (LLH-2373, ADR-0150): eigene Releases
+     * `android-helfer-alpha`, `android-helfer-beta`, `android-helfer-stabil`
+     * (`scripts/release/android-kanal.mjs --app helfer`).
+     */
+    val helferManifestUrl: String
+        get() = "$REPO/releases/download/android-helfer-$kennwort/helfer.json"
+
     companion object {
         const val REPO = "https://github.com/rubenvitt/lifeline-hub"
 

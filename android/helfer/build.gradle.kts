@@ -18,6 +18,11 @@ val helferVersion: String = providers.fileContents(layout.projectDirectory.file(
     .get()
 val helferVersionCode: Int = providers.environmentVariable("HELFER_VERSION_CODE").orElse("1").get().toInt()
 
+// Release, an dem der Tag-Bau entsteht (LLH-2373, etwa `1.0.0-alpha.211`): daraus leitet der
+// Updater beim ersten Start den Kanal ab (`dienste/Helferupdate.kt`). Nur android-helfer.yml (Job
+// `tag`) setzt es; lokale, Debug- und PR-Bauten haben keins und suchen keine Updates.
+val helferRelease: String = providers.environmentVariable("HELFER_RELEASE").orElse("").get()
+
 // Signatur der Release-APK: derselbe Schlüssel wie die Lifeline-App (android/AGENTS.md,
 // „Signierschlüssel wechselt nie“; Spec „Ablage im Repo, Bauen, Verteilen“). android-helfer.yml legt
 // den Keystore aus ANDROID_KEYSTORE_BASE64 ab und setzt die vier Variablen; fehlt eine, entsteht eine
@@ -42,6 +47,7 @@ android {
         targetSdk = 36
         versionName = helferVersion
         versionCode = helferVersionCode
+        buildConfigField("String", "HELFER_RELEASE", "\"$helferRelease\"")
 
         // Nur die ABIs echter Geräte: ML Kit (QR-Code) bringt native Bibliotheken je ABI mit.
         ndk {
@@ -86,6 +92,12 @@ android {
             versionNameSuffix = "-pr"
             signingConfig = signingConfigs.getByName("prTest")
             matchingFallbacks += listOf("release")
+            // Ein Test-Paket sucht nie Updates, auch wenn HELFER_RELEASE gesetzt ist (LLH-2373).
+            buildConfigField("String", "HELFER_RELEASE", "\"\"")
+        }
+        debug {
+            // Lokale Bauten suchen keine Updates (LLH-2373).
+            buildConfigField("String", "HELFER_RELEASE", "\"\"")
         }
     }
 
@@ -124,6 +136,8 @@ roborazzi {
 
 dependencies {
     implementation("dev.rubeen.lifeline:helferkern")
+    // Updater mit der Lifeline-App gemeinsam (LLH-2373, ADR-0150).
+    implementation(project(":aktualisierung"))
     // `ServerAdresse` steht in der API des Helfer-Kerns (`HelferZiel.server`).
     implementation("dev.rubeen.lifeline:kern")
     // Die Wire-Typen des Kerns sind `@Serializable`; ihre Laufzeit braucht auch die App.
@@ -145,6 +159,7 @@ dependencies {
     implementation(libs.mlkit.barcode)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.work.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

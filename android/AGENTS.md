@@ -18,7 +18,7 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   `android/app` bleibt dünn: Seiten, WebView, Brücke, Systemdienste, Updater-Ausführung.
 - **Seite und Wirkung aus dem Kern:** welche Seite die App zeigt, entscheiden `Ablauf` und
   `Onboarding`, was die Brücke tut `Brueckenausfuehrung`, wann ein Update installiert wird
-  `Installzeitpunkt`; `android/app/…/AppModell.kt` und `update/Updater.kt` führen nur aus. Eine
+  `Installzeitpunkt`; `android/app/…/AppModell.kt` und `android/aktualisierung/…/Updater.kt` führen nur aus. Eine
   neue Entscheidung kommt mit Test in den Kern, nicht in eine Seite.
 - **Ein Profil je Server, nie gemeinsam:** jeder WebView läuft im `androidx.webkit`-Profil mit
   der UUID seines Eintrags, gesetzt vor jeder anderen Nutzung (`web/WebviewFabrik.kt`). Fehlt
@@ -83,6 +83,12 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   Kanal-Release (`Kanal.manifestUrl`: `android-alpha`, `android-beta`, `android-stabil`), nie aus
   `releases/latest/download/`; ein Kanal ohne Manifest (404) ist kein Update und kein Fehler
   (`Updateentscheidung.isKanalLeer`).
+- **Ein Updater für beide Apps** (LLH-2373, ADR-0150): Prüfen, Laden und Installieren stehen im
+  Android-Bibliotheksmodul `android/aktualisierung` (Manifest-Rechte, `Installationsstatus`,
+  WorkManager-Prüfung). Jede App gibt ihm ein `Updateprofil` (Version, Kanal, Manifest-Adresse,
+  Update-Regel, eigene Einstellungen) und trägt ihn über `UpdaterTraeger` an ihrer Application;
+  die Lifeline-App in `update/Lifelineupdate.kt`. Was eine App anders will, kommt ins Profil,
+  nicht als Zweig ins Modul.
 - **Signierschlüssel wechselt nie:** ein anderer Schlüssel kann die App nicht ersetzen. Kein
   Keystore im Repo; die vier Geheimnisse `ANDROID_KEY*` und ihre Sicherung beschreibt
   `docs/betrieb/android-app.md`.

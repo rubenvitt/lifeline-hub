@@ -33,6 +33,7 @@
 
     <!-- Keine Sicherung: das verschlüsselte Sitzungs-Cookie gehört in keine Cloud. -->
     <application
+        android:name=".HelferApp"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
@@ -78,5 +79,17 @@
             android:name=".dienste.OrtungsDienst"
             android:exported="false"
             android:foregroundServiceType="location|remoteMessaging" />
+
+        <!--
+          Nach einem Update der App (LLH-2373). Rechte zum Installieren und der Empfänger
+          `Installationsstatus` kommen aus dem gemeinsamen Modul `android/aktualisierung`.
+        -->
+        <receiver
+            android:name=".dienste.PaketErsetzt"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -1,7 +1,8 @@
-# Helfer-App als APK (ADR-0101, Regeln android/helfer/AGENTS.md), als Workflow-Artefakt. Einen
-# Release- oder Update-Kanal hat die Helfer-App noch nicht; er folgt später.
+# Helfer-App als APK (ADR-0101, Regeln android/helfer/AGENTS.md): am PR als Test-Paket, am
+# Release-Tag signiert, ans Release gehängt und in die Update-Kanäle der Helfer-App geschrieben
+# (LLH-2373, ADR-0150).
 #
-# ZWEI JOBS, ZWEI SCHLÜSSEL (LLH-2211, ADR-0132):
+# DREI STUFEN, ZWEI SCHLÜSSEL (LLH-2211, ADR-0132):
 #
 # - `pr`: an PRs, sobald ein PR das Label `apk-helfer` bekommt, und danach bei jedem Push auf den
 #   PR, solange das Label hängt (ein anderes Label startet keinen Bau). Baut `:helfer:assemblePr`
@@ -13,12 +14,24 @@
 #   `:helfer:assembleRelease` mit demselben Schlüssel wie die Lifeline-App (android/AGENTS.md,
 #   „Signierschlüssel wechselt nie“; Geheimnisse wie android.yml), der nur im Environment
 #   `signatur` liegt (Deployment-Refs nur Tags `v*`). Vorher prüft `herkunft` Ref und Tag
-#   (`scripts/release/tag-herkunft.sh`); ein Handstart an einem Branch endet dort.
+#   (`scripts/release/tag-herkunft.sh`); ein Handstart an einem Branch endet dort. Der Bau trägt
+#   den Release-Tag als `HELFER_RELEASE`; daraus nimmt die App beim ersten Start ihren Kanal.
+# - `ablegen` und `kanal` (LLH-2373), ohne Environment und ohne Geheimnis, nur mit
+#   `contents: write`: die versionierte APK `lifeline-helfer-android-<version>-<code>.apk` mit
+#   `.sha256` ans Release des Tags (`scripts/android/apk-ablegen.sh --datei`, nie überschrieben),
+#   dann je Kanal `helfer.json` und die feste `lifeline-helfer.apk` in die Kanal-Releases
+#   `android-helfer-alpha`, `android-helfer-beta`, `android-helfer-stabil`. Regeln wie
+#   android.yml (Kopf dort): jeder Vorabkanal nur seine eigenen, stabile alle drei, nur vorwärts,
+#   die feste APK nur aus dem eigenen Kanal (`scripts/release/android-kanal.mjs --app helfer`).
+#   Vorwärts heißt hier: Release-Tag nicht älter, `version_code` größer, Version nicht kleiner. Ein
+#   Entwurf schreibt keinen Kanal.
 #
 # Version: `HELFER_VERSION` aus scripts/ios/helfer-version.sh (liest build.gradle.kts), versionCode
 # die Laufnummer dieses Workflows plus 1000 (steigt mit jedem Lauf, Android ersetzt die App nur mit
-# einer höheren Nummer). Fehlt im Tag-Bau ein Geheimnis, wird der Lauf rot; eine unsignierte APK
-# entsteht hier nie. Der Keystore liegt dort nur in einem Wegwerf-Ordner unter RUNNER_TEMP.
+# einer höheren Nummer). „Re-run all jobs“ behält die Laufnummer: der neue Bau hat dieselbe
+# Nummer, aber eine andere Prüfsumme, und schreibt weder Release noch Kanal. Fehlt im Tag-Bau ein
+# Geheimnis, wird der Lauf rot; eine unsignierte APK entsteht hier nie. Der Keystore liegt dort nur
+# in einem Wegwerf-Ordner unter RUNNER_TEMP.
 #
 # KEIN PFLICHT-CHECK (ADR-0048). Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
 name: Helfer-App (APK)
@@ -28,11 +41,13 @@ on:
     types: [labeled, synchronize]
   workflow_dispatch:
 
-# Least privilege: der Lauf liest nur und legt ein Artefakt ab.
+# Least privilege: nur `ablegen` und `kanal` schreiben ans Release (nur beim Handstart am Tag).
 permissions:
   contents: read
 
 env:
+  # mise installiert Node nur mit Version und sha256 aus mise.lock (LLH-2355, wie android.yml).
+  MISE_LOCKED: 1
   # Der Kotlin-Compiler legt Klassen mit Umlauten im Namen an; unter der Locale C scheitert das.
   LC_ALL: C.UTF-8
 
@@ -107,11 +122,15 @@ jobs:
   # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
   # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
   # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  #
+  # Ausgecheckt wird danach `outputs.commit`, nie der Tag-Name (Review R2 von LLH-2211).
   herkunft:
     name: Tag-Herkunft prüfen
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.herkunft.outputs.commit }}
     steps:
       # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,6 +140,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Tag und Herkunft prüfen
+        id: herkunft
         env:
           TAG: ${{ github.ref_name }}
         run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
@@ -138,18 +158,27 @@ jobs:
     concurrency:
       group: android-helfer-${{ github.ref }}
       cancel-in-progress: true
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+      version_code: ${{ steps.apk.outputs.version_code }}
+      release: ${{ steps.apk.outputs.release }}
+      sha256: ${{ steps.apk.outputs.sha256 }}
+      datei: ${{ steps.apk.outputs.datei }}
     steps:
-      # Der Tag, auf dem der Lauf steht (`herkunft` hat ihn geprüft).
+      # Der Commit des Tags, den `herkunft` geprüft hat.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - name: JDK (vorinstalliert, Version aus sdk-version.sh)
         run: ./scripts/android/jdk-waehlen.sh
       - name: Android-SDK ergänzen
         run: ./scripts/android/sdk-installieren.sh
       - name: Bauen, signieren, prüfen
+        id: apk
         env:
           LAUFNUMMER: ${{ github.run_number }}
+          TAG: ${{ github.ref_name }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -176,6 +205,8 @@ jobs:
           [ -s "$ANDROID_KEYSTORE_PATH" ] || { echo "FEHLER: ANDROID_KEYSTORE_BASE64 ergibt einen leeren Keystore." >&2; exit 1; }
           unset ANDROID_KEYSTORE_BASE64
           export HELFER_VERSION_CODE="$((LAUFNUMMER + 1000))"
+          # Der Kanal der App kommt aus dem Tag (`herkunft` hat ihn geprüft, LLH-2373).
+          export HELFER_RELEASE="${TAG#v}"
 
           ./android/gradlew -p android :helfer:assembleRelease --console=plain
 
@@ -195,10 +226,171 @@ jobs:
           name="lifeline-helfer-android-$version-$HELFER_VERSION_CODE.apk"
           cp "$apk" "$RUNNER_TEMP/versand/$name"
           ( cd "$RUNNER_TEMP/versand" && sha256sum "$name" > "$name.sha256" )
-          echo "Gebaut: $name ($(cut -d' ' -f1 "$RUNNER_TEMP/versand/$name.sha256"))"
+          sha256="$(cut -d' ' -f1 "$RUNNER_TEMP/versand/$name.sha256")"
+          echo "Gebaut: $name ($sha256), Kanal aus $TAG"
+          {
+            echo "version=$version"
+            echo "version_code=$HELFER_VERSION_CODE"
+            echo "release=${TAG#v}"
+            echo "sha256=$sha256"
+            echo "datei=$name"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-helfer-apk
           path: ${{ runner.temp }}/versand/
           if-no-files-found: error
           retention-days: 14
+
+  # Versioniertes Release: die APK nie überschreiben (apk-ablegen.sh). Danach `helfer.json`, das
+  # auf sie zeigt, und die Kanäle, die dieser Tag fortschreibt, als Liste für den Job `kanal`.
+  ablegen:
+    name: APK (Helfer) ans Release hängen
+    needs: [herkunft, tag]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      kanaele: ${{ steps.kanaele.outputs.kanaele }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.herkunft.outputs.commit }}
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.12.0
+          cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-helfer-apk
+          path: versand
+      - name: APK ans Release hängen
+        id: apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          DATEI: ${{ needs.tag.outputs.datei }}
+        run: ./scripts/android/apk-ablegen.sh --tag "$TAG" --versand versand --datei "$DATEI"
+      - name: Manifest erzeugen
+        env:
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          VERSION_CODE: ${{ needs.tag.outputs.version_code }}
+          RELEASE: ${{ needs.tag.outputs.release }}
+          SHA256: ${{ needs.tag.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          mise exec -- node scripts/release/android-kanal.mjs --app helfer --manifest --version "$VERSION" \
+            --version-code "$VERSION_CODE" --release "$RELEASE" --sha256 "$SHA256" --repo "$GH_REPO" \
+            > versand/helfer.json
+          cat versand/helfer.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-helfer-manifest
+          path: versand/helfer.json
+          if-no-files-found: error
+          retention-days: 14
+      # Welche Kanäle: Alpha-Tag → android-helfer-alpha, Beta → android-helfer-beta, stabil → alle
+      # drei. Ein Entwurf und ein Lauf, der die APK nicht abgelegt hat, schreiben keinen. Erst die
+      # Ausgabe holen, dann umformen (in einer Pipe ginge ein Fehler des Skripts verloren).
+      - name: Kanäle bestimmen
+        id: kanaele
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RELEASE: ${{ needs.tag.outputs.release }}
+          ABGELEGT: ${{ steps.apk.outputs.abgelegt }}
+        run: |
+          set -euo pipefail
+          if [ "$ABGELEGT" != ja ]; then
+            echo "::notice::Die Helfer-APK dieses Laufs liegt nicht am Release $TAG, die Kanäle der Helfer-App bleiben."
+            echo "kanaele=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "false" ]; then
+            echo "::notice::$TAG ist nicht veröffentlicht, die Kanäle der Helfer-App bleiben."
+            echo "kanaele=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ausgabe="$(mise exec -- node scripts/release/android-kanal.mjs --app helfer --kanaele-fuer "$RELEASE")"
+          kanaele="$(jq -Rnc '[inputs | select(length > 0)]' <<< "$ausgabe")"
+          echo "kanaele=$kanaele" >> "$GITHUB_OUTPUT"
+          echo "Kanäle: $kanaele"
+
+  kanal:
+    name: Kanal ${{ matrix.kanal }} fortschreiben
+    needs: [herkunft, tag, ablegen]
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      && needs.ablegen.outputs.kanaele != '' && needs.ablegen.outputs.kanaele != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        kanal: ${{ fromJSON(needs.ablegen.outputs.kanaele) }}
+    # Je Kanal eine Gruppe für alle Läufe: zwei Releases schreiben einen Kanal nie gleichzeitig
+    # (zum wartenden Job siehe Kopf von android.yml).
+    concurrency:
+      group: android-helfer-kanal-${{ matrix.kanal }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.herkunft.outputs.commit }}
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.12.0
+          cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-helfer-*
+          merge-multiple: true
+          path: neu
+      - name: Fortschreiben
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          KANAL: ${{ matrix.kanal }}
+          DATEI: ${{ needs.tag.outputs.datei }}
+        run: |
+          set -euo pipefail
+          rm -rf alt && mkdir -p alt
+          if gh release view "$KANAL" > /dev/null 2>&1; then
+            # Kein `|| true` ums Laden: ein Netzfehler hieße sonst „Kanal leer“.
+            namen="$(gh release view "$KANAL" --json assets --jq '.assets[].name')"
+            if grep -qx helfer.json <<< "$namen"; then
+              gh release download "$KANAL" --pattern helfer.json --dir alt
+            fi
+          else
+            case "$KANAL" in
+              android-helfer-alpha) titel="Alpha"; tags="Alpha-Tags" ;;
+              android-helfer-beta) titel="Beta"; tags="Beta-Tags" ;;
+              android-helfer-stabil) titel="Stabil"; tags="stabile Releases" ;;
+              *) echo "FEHLER: unbekannter Kanal $KANAL" >&2; exit 1 ;;
+            esac
+            gh release create "$KANAL" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Helfer-App (Android): Kanal $titel" \
+              --notes "Update-Manifest und APK der Helfer-App im Kanal $titel (LLH-2373). helfer.json wird bei jeder Freigabe fortgeschrieben und zeigt auf die APK am Release-Tag; lifeline-helfer.apk ersetzen nur neuere $tags."
+          fi
+          # Beide Entscheidungen gegen den Stand VOR dem Hochladen (`alt/`).
+          apk="$(mise exec -- node scripts/release/android-kanal.mjs --app helfer --apk-ersetzen "$KANAL" --neu neu/helfer.json --alt alt/helfer.json)"
+          entscheidung="$(mise exec -- node scripts/release/android-kanal.mjs --app helfer --kanal "$KANAL" --neu neu/helfer.json --alt alt/helfer.json)"
+          if [ "$apk" = "ja" ]; then
+            cp "neu/$DATEI" neu/lifeline-helfer.apk
+            gh release upload "$KANAL" neu/lifeline-helfer.apk --clobber # kanal-asset: ersetzt gewollt
+            echo "::notice::$KANAL: lifeline-helfer.apk ist $DATEI."
+          fi
+          if [ "$entscheidung" = "hochladen" ]; then
+            gh release upload "$KANAL" neu/helfer.json --clobber # kanal-asset: ersetzt gewollt
+            echo "::notice::$KANAL zeigt auf $DATEI ($TAG)."
+          fi

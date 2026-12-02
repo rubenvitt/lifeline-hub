@@ -17,18 +17,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.rubeen.lifeline.aktualisierung.Installation
+import dev.rubeen.lifeline.aktualisierung.Installationsstatus
+import dev.rubeen.lifeline.aktualisierung.Pruefarbeit
+import dev.rubeen.lifeline.aktualisierung.Updateabruf
+import dev.rubeen.lifeline.aktualisierung.UpdatePruefung
+import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.android.ui.LifelineThema
-import dev.rubeen.lifeline.android.update.Installation
-import dev.rubeen.lifeline.android.update.Installationsstatus
+import dev.rubeen.lifeline.android.update.Lifelineupdate
 import dev.rubeen.lifeline.android.update.PaketErsetzt
-import dev.rubeen.lifeline.android.update.Updateabruf
-import dev.rubeen.lifeline.android.update.UpdatePruefung
-import dev.rubeen.lifeline.android.update.Updater
 import dev.rubeen.lifeline.kern.Ablauf
 import dev.rubeen.lifeline.kern.Installzeitpunkt
 import dev.rubeen.lifeline.kern.Kanal
@@ -120,7 +124,7 @@ class UpdaterTest {
     }
 
     private fun updater(version: String = "1.0.0-alpha.5", code: Int = 100) =
-        Updater(context, abruf, { jetzt }, version, code, Installation(context))
+        Updater(context, Lifelineupdate.profil(version, code), abruf, { jetzt }, Installation(context))
 
     private fun manifest(version: String = "1.0.0-alpha.6", code: Int = 101, url: String = apkUrl, pruefsumme: String = sha) {
         antworten[alphaManifest] = {
@@ -453,6 +457,19 @@ class UpdaterTest {
         assertEquals(NetworkType.CONNECTED, info.constraints.requiredNetworkType)
     }
 
+    /** LLH-2373: die Prüfung unter dem alten Namen (Arbeit vor dem Umzug ins Modul) räumt `planen` weg. */
+    @Test
+    fun `die Prüfung unter dem alten Namen wird abgesagt`() {
+        val work = workManager()
+        val alt = PeriodicWorkRequestBuilder<Pruefarbeit>(4, TimeUnit.HOURS).build()
+        work.enqueueUniquePeriodicWork(UpdatePruefung.PRUEFUNG_ALT, ExistingPeriodicWorkPolicy.KEEP, alt).result.get()
+
+        UpdatePruefung.planen(context)
+
+        assertEquals(WorkInfo.State.CANCELLED, work.getWorkInfoById(alt.id).get()!!.state)
+        assertEquals(WorkInfo.State.ENQUEUED, work.getWorkInfosForUniqueWork(UpdatePruefung.PRUEFUNG).get().single().state)
+    }
+
     @Test
     fun `ON_STOP plant die Installation nach 15 Minuten, ON_START bricht sie ab`() {
         val work = workManager()
@@ -506,7 +523,7 @@ class UpdaterTest {
         manifest()
         github(apkUrl, ::apkAntwort)
         // Gefragt wird erst nach dem Kopieren, unmittelbar vor `commit`.
-        val updater = Updater(context, abruf, { jetzt }, "1.0.0-alpha.5", 100, Installation(context), imVordergrund = { true })
+        val updater = Updater(context, Lifelineupdate.profil("1.0.0-alpha.5", 100), abruf, { jetzt }, Installation(context), imVordergrund = { true })
         assertEquals(Updatestand.BEREIT, runBlocking { updater.pruefen() })
         shadowOf(context.packageManager).setInstallSourceInfo(context.packageName, context.packageName, context.packageName)
 

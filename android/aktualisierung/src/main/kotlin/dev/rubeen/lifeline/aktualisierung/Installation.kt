@@ -1,4 +1,4 @@
-package dev.rubeen.lifeline.android.update
+package dev.rubeen.lifeline.aktualisierung
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -11,7 +11,6 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.IntentCompat
-import dev.rubeen.lifeline.android.LifelineApp
 import dev.rubeen.lifeline.kern.Installzeitpunkt
 import java.io.File
 
@@ -75,7 +74,7 @@ class Installation(private val context: Context) {
 
     /**
      * Verwirft die Sitzungen der App, die das System noch nicht installiert (Review W7): gibt die
-     * Seite „Lifeline wird aktualisiert“ auf, darf eine übergebene Sitzung nicht später unter der
+     * Lifeline-App die Seite „Lifeline wird aktualisiert“ auf, darf eine übergebene Sitzung nicht später unter der
      * laufenden Oberfläche installieren. Eine wartende Rückfrage des Systems endet damit
      * (`STATUS_FAILURE_ABORTED`, das Update bleibt bereit). Eine Sitzung, die das System schon
      * installiert, lässt sich nicht mehr zurückholen; das System übergeht den Aufruf dann.
@@ -100,12 +99,12 @@ class Installation(private val context: Context) {
     }
 
     companion object {
-        private const val TAG = "Lifeline"
+        private const val TAG = "Aktualisierung"
         const val SITZUNGSDATEI = "lifeline.apk"
-        const val EXTRA_VORDERGRUND = "dev.rubeen.lifeline.android.update.VORDERGRUND"
+        const val EXTRA_VORDERGRUND = "dev.rubeen.lifeline.aktualisierung.VORDERGRUND"
 
         /** Parameter der Sitzung: nur das eigene Paket, so wenig Rückfrage wie das System zulässt. */
-        internal fun sitzungsParameter(paket: String): PackageInstaller.SessionParams =
+        fun sitzungsParameter(paket: String): PackageInstaller.SessionParams =
             PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(paket)
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
@@ -117,7 +116,7 @@ class Installation(private val context: Context) {
                 }
             }
 
-        /** Systemeinstellung „Unbekannte Apps installieren“ für Lifeline. */
+        /** Systemeinstellung „Unbekannte Apps installieren“ für die eigene App. */
         fun erlaubnisIntent(context: Context): Intent =
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
     }
@@ -134,7 +133,7 @@ class Installationsstatus : BroadcastReceiver() {
         } else {
             null
         }
-        (context.applicationContext as LifelineApp).updater.installationsstatus(
+        (context.applicationContext as UpdaterTraeger).updater.installationsstatus(
             status = status,
             vordergrund = intent.getBooleanExtra(Installation.EXTRA_VORDERGRUND, false),
             bestaetigung = bestaetigung,
