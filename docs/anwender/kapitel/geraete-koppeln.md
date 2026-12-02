@@ -122,16 +122,17 @@ Knopf „Gerät koppeln“ und ohne Aktionsmenü. Die Rollen erklärt
 | Ansicht             | gebunden an         | Zweck laut Auswahl                                     |
 | ------------------- | ------------------- | ------------------------------------------------------ |
 | UHS-Tablet          | Unfallhilfsstelle   | Aufnahme, Patienten, Grundriss einer UHS               |
-| UHS-Laptop          | Unfallhilfsstelle   | Wie Tablet, dazu Plätze, Material, Meldungen           |
+| UHS-Laptop          | Unfallhilfsstelle   | Wie Tablet, dazu Plätze, Kräfte, Meldungen, Dateien, Material lesen |
 | Lagemonitor         | –                   | Verdichtetes Lagebild, ohne Personendaten              |
 | Betreuungsstelle    | Betreuungsstelle    | Belegung, Betroffene, Meldungen einer Betreuungsstelle |
 | Bereitstellungsraum | Bereitstellungsraum | Kräfte an- und abmelden in einem Bereitstellungsraum   |
 | Einsatzabschnitt    | Einsatzabschnitt    | Kräfte, Aufträge, Meldungen eines Abschnitts           |
 | Verpflegung         | Verpflegungsstelle, wahlweise | Portionen je Zeitfenster ausgeben, Fehlmenge melden |
+| Einheit             | Einheit             | Aufträge, Status, Meldungen einer Einheit              |
 
 Zur Wahl stehen nur Stellen, die noch arbeiten: keine stornierte oder aufgelöste
-Unfallhilfsstelle, kein aufgelöster Bereitstellungsraum. Eine geschlossene Betreuungsstelle
-bleibt wählbar.
+Unfallhilfsstelle, kein aufgelöster Bereitstellungsraum, keine aufgelöste Einheit. Eine
+geschlossene Betreuungsstelle bleibt wählbar.
 
 Bei der Verpflegung ist die Stelle wahlweise. Vorgabe ist „ohne Stelle (einsatzweit)“: Das Gerät
 sieht dann alle Zeitfenster und Stellen des Einsatzes. Zur Wahl stehen die geplanten und aktiven
@@ -159,7 +160,8 @@ Ein Gerät zählt dabei weder als Führungskraft der Organisation noch als Führ
 - mit ihrem Ablauf,
 - mit dem Abschluss des Einsatzes: alle Geräte verlieren den Zugriff, auch wenn der Einsatz
   danach wieder geöffnet wird,
-- wenn der Einsatzabschnitt aufgelöst wird, an den sie gebunden ist.
+- wenn der Einsatzabschnitt aufgelöst wird, an den sie gebunden ist,
+- wenn die Einheit aufgelöst oder gelöscht wird, an die sie gebunden ist.
 
 Am Gerät steht dann „Kopplung beendet“; zurück kommt es nur über eine neue Kopplung.
 
