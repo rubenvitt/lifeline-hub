@@ -248,7 +248,10 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
   (`scripts/release/desktop-kanal.mjs`, `scripts/release/abbild-kanal.mjs`). Beta legt kein
   Deployment an.
 - `deployment.yml` rollt nichts aus: es legt ein GitHub-Deployment an, das ein Pull-Agent auf dem
-  Zielserver abholt. Der Agent liegt nicht in diesem Repo (Kopf von `deployment.yml`). Der
+  Zielserver abholt (`scripts/pull-agent/deploy-agent.sh`,
+  [`pull-agent.md`](../betrieb/pull-agent.md)). Der Agent zieht die Abbilder per Digest und
+  prüft vorher ihre Herkunft mit `gh attestation verify`. Bei Releases ohne Abbilder zieht er sie
+  per Tag und sagt das im Status. Die Konfiguration des einzelnen Servers liegt nicht im Repo. Der
   Payload nennt neben `version` die Abbilder per Digest (`abbilder`, Objekt mit `hub`, `karten`,
   `relais`, je `<abbild>@sha256:<64 hex>`); sie kommen aus dem Job `abbilder` von
   `artefakte.yml`, der sie als `abbilder.json` ans Release hängt. Ein Handstart ohne Eingabe liest

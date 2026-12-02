@@ -297,8 +297,8 @@ async fn anlage_erreicht_genau_die_leser_des_einsatzes() {
     assert_eq!(erreicht(&alle, &b.fk, el), 1, "Führungskraft derselben Org");
     assert_eq!(
         erreicht(&alle, &b.fremd_admin, el),
-        1,
-        "System-Admin fremder Org"
+        0,
+        "System-Admin fremder Org (LLH-2353, ADR-0136)"
     );
     assert_eq!(
         erreicht(&alle, &b.ohne_bezug, el),

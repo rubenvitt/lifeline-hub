@@ -80,8 +80,8 @@ describe('basemapStil', () => {
     expect(s.layers[0].type).toBe('background');
   });
 
-  it('baueOnlineStyle: Vektor liefert die URL als String', () => {
-    expect(baueOnlineStyle(vektorView)).toBe('https://tiles.example/style.json');
+  it('baueOnlineStyle: Vektor liefert die URL hinter dem Stil-Protokoll (LLH-2248)', () => {
+    expect(baueOnlineStyle(vektorView)).toBe('lfh-stil://https://tiles.example/style.json');
   });
 
   it('absolutiereProxyAnfrage: root-relative Proxy-URL → absolut, andere unangetastet (LFH-182)', () => {
@@ -102,7 +102,7 @@ describe('basemapStil', () => {
       attribution: null,
     };
     expect(baueOnlineStyle(proxyView)).toBe(
-      new URL('/api/map/proxy/1/style.json', window.location.origin).href,
+      `lfh-stil://${new URL('/api/map/proxy/1/style.json', window.location.origin).href}`,
     );
   });
 
@@ -135,7 +135,7 @@ describe('basemapStil', () => {
 
   it('online-Modus mit View liefert dessen Style', () => {
     expect(baueBasemapStyle('online', 'light', beides, vektorView)).toBe(
-      'https://tiles.example/style.json',
+      'lfh-stil://https://tiles.example/style.json',
     );
   });
 

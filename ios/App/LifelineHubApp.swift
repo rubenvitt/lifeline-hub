@@ -15,6 +15,8 @@ struct LifelineHubApp: App {
         WindowGroup {
             RootView()
                 .environment(modell)
+                // Lagekarte, Personen und Gesundheitsdaten nicht im App-Umschalter (LLH-2208).
+                .umschalterschutz(Color("Kopfschwarz"))
         }
     }
 }

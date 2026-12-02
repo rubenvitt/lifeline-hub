@@ -168,6 +168,13 @@ Link von außen bewirkt nichts. Wer den Tab schließt, landet wieder auf der Anm
   des aktiven Servers, nie eine fremde Seite; die App ortet nicht im Hintergrund und speichert oder
   sendet den Standort nicht selbst. Entziehen: Einstellungen → Apps → Lifeline → Berechtigungen →
   Standort.
+- **Freigaben je Server** (LLH-2207, [ADR-0129](../architektur/entscheidungen/ADR-0129-die-apps-geben-kamera-standort-und-mitteilungen-je-server-frei.md)): Mit mehreren
+  Servern in der App fragt jeder weitere Server einmal, bevor eine seiner Seiten Kamera oder
+  Standort bekommt: Titel ist der Name des Servers, darunter „Kamera nutzen?“ bzw. „Standort
+  nutzen?“, Knöpfe „Erlauben“ und „Nicht erlauben“. Erst danach fragt Android wie oben nach seiner
+  eigenen Berechtigung. Mit nur einem Server erscheint die Frage nicht; die Freigabe bleibt, wenn
+  ein zweiter dazukommt. Eine Entscheidung gilt, bis man sie in der Serverliste im Menü (⋮) des
+  Servers mit „Freigaben zurücksetzen“ zurücknimmt; Entfernen des Servers löscht sie.
 - **Drucken** öffnet den Druckdialog von Android (auch „Als PDF speichern“).
 - **Rückfragen der Seite** erscheinen als Dialog von Android; der Titel nennt, wer fragt.
 - **Meldungen:** Bei laufender App zeigt sie eine Benachrichtigung im Kanal „Lifeline“. Ab
@@ -187,8 +194,10 @@ war er aktiv, wird der erste übrige aktiv. Ist die Datei aus einem anderen Grun
 die App sie als `server.defekt.json` beiseite und beginnt leer. Schalter, Kanal und Stand des Updaters liegen in
 den Einstellungen der App. Die App nimmt an keiner Cloud-Sicherung teil (`allowBackup="false"` in
 `android/app/src/main/AndroidManifest.xml`); nach einer Neuinstallation sind Server und
-Anmeldungen weg. Vorgaben für Bildschirmsperre, Gemeinschaftsgeräte und Verlust:
-[endgeraete.md](endgeraete.md).
+Anmeldungen weg. Ab Android 13 zeigt „Letzte Apps“ statt eines Bildes der Oberfläche eine leere
+Karte, in der Lifeline-App wie in der Helfer-App (LLH-2208); auf Android 10 bis 12 bleibt das Bild,
+weil es dort nur mit gesperrten Bildschirmfotos ginge. Vorgaben für Bildschirmsperre,
+Gemeinschaftsgeräte und Verlust: [endgeraete.md](endgeraete.md).
 
 ## Updates
 
@@ -391,15 +400,20 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
 - [ ] Dateiwahl: „Anhang“ in der ETB-Schnellerfassung und ein Dokument hochladen öffnen die
   Dateiwahl mit den passenden Typen (PDF, Bilder); Mehrfachwahl, wo die Oberfläche sie erlaubt;
   Abbrechen lässt das Feld leer, ein zweiter Versuch öffnet wieder. Fragt eine Seite nach der
-  Kamera (`getUserMedia`), fragt Android einmal nach der Kamera, und nur der aktive Server
+  Kamera (`getUserMedia`), fragt mit zwei Servern erst die Hülle „Kamera nutzen?“ (Titel der
+  Servername), dann Android einmal nach der Kamera, und nur der aktive Server
   bekommt sie.
 - [ ] Standort: „Position“ auf der Lagekarte fragt einmal (genau oder ungefähr, beides
   ausprobieren), zeigt dann die Eigenposition; verweigert nennt der Hinweis die Einstellungen des
-  Geräts. Nach Wechsel auf einen zweiten Server fragt dessen Seite nicht erneut, eine fremde
+  Geräts. Nach Wechsel auf einen zweiten Server fragt die Hülle einmal „Standort nutzen?“ mit
+  dessen Namen, Android nicht erneut; „Nicht erlauben“ hält, bis „Freigaben zurücksetzen“ im Menü
+  des Servers. Der erste Server fragt nach dem Dazukommen des zweiten nicht. Eine fremde
   Seite (Identitätsanbieter) bekommt keinen Standort. Im Hintergrund kein Standort-Symbol in der
   Statusleiste.
 - [ ] Haptik auf dem Tablet (ohne Vibrationsmotor: kein Fehler) und auf einem Handy; spürt man
   `CONFIRM` und `REJECT` unter One UI?
+- [ ] „Letzte Apps“ mit offener Lagekarte (Android 13+): die Karte der App zeigt keinen Inhalt;
+  ein Bildschirmfoto in der App geht weiter.
 
 **Updates** (braucht zwei aufeinanderfolgende Alphas)
 

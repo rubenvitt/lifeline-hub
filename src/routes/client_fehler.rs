@@ -3,7 +3,8 @@
 //!
 //! Fängt die Fehlergrenze des Frontends einen Wurf beim Zeichnen, schickt
 //! `frontend/src/api/clientFehler.ts` einen Bericht: Routenmuster ohne Kennungen, App-Version,
-//! gekürzte Meldung und gekürzter Stack. Der Server speichert nichts. Er schreibt eine
+//! im Feld `meldung` nur die Fehlerart (nie der Text des Wurfs, LLH-2206) und den Stack ohne
+//! die Meldungszeile, beide gekürzt. Der Server speichert nichts. Er schreibt eine
 //! gedrosselte Warnzeile ins Log, ohne Benutzer und Organisation, damit das Log keine
 //! Personendaten trägt. Angenommen wird nur mit Sitzung (`CurrentUser`, sonst 401); die
 //! Body-Grenze steht an der Route (`app::CLIENT_FEHLER_BODY_MAX`, `src/AGENTS.md`,

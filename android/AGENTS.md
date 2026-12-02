@@ -35,10 +35,30 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   `Seitenzugriff.standort`, LLH-2071, ADR-0093: Recht fein oder grob, nur Vordergrund, der WebView
   merkt sich die Freigabe nie); die Dateiwahl (`<input type="file">`) geht
   über `web/HuellenChromeClient.kt` und `dienste/Activityzugriffe.kt`.
+- **Freigaben je Server** (LLH-2207, ADR-0129): Kamera und Standort bekommt eine Seite erst, wenn
+  ihr Server dafür freigegeben ist, und zwar vor dem Recht der App (`HuellenChromeClient`,
+  `Serverliste.freigabe`, Fälle `src-tauri/faelle/freigaben.json`). Ein einziger Server gilt als
+  freigegeben und hält das am Eintrag fest; jeder weitere fragt einmal je Recht
+  (`zeigeFreigabefrage`, Titel Servername, `Recht.frage`, Knöpfe aus `Serverfreigabe`).
+  Gleiche Fragen (Server und Recht) teilen sich einen Dialog und eine Antwort, verschiedene kommen
+  nacheinander. Weggetippt bleibt das Recht offen; eine Antwort nach einem Serverwechsel gilt für
+  keinen. „Freigaben zurücksetzen“ steht im Menü des Eintrags in der Serverliste; es beendet
+  nichts, was schon läuft (eine laufende Standort-Beobachtung, die Standort-Freigabe des WebViews
+  bis zum Neuladen der Seite). Push braucht keine Freigabe je Server: kein Brückenbefehl gibt
+  dort Schlüssel heraus.
+- **Serverliste nur vorwärts:** `server.json` liest nur dieselbe oder eine neuere App
+  (`Serverablage`, ohne `ignoreUnknownKeys`). Ein neues Feld am `ServerEintrag` (zuletzt
+  `freigaben`, LLH-2207) lässt eine ältere App die Datei als `server.defekt.json` beiseitelegen;
+  sie beginnt dann mit leerer Liste. Diese Folge eines Downgrades nimmt die Hülle hin.
 - **Vertrauen wie das System:** System- und Nutzer-CAs (`res/xml/network_security_config.xml`),
   keine Ausnahme, kein Pinning, kein Klartext; `onReceivedSslError` bricht immer ab. Nur die
   Download-Hosts des Updaters (`Updateentscheidung.ERLAUBTE_HOSTS`) vertrauen allein den CAs des
   Systems (`domain-config`, geprüft in `NetzvertrauenTest`).
+- **Umschalter-Schutz** (LLH-2208, auch für die Helfer-App): jede Activity ruft in `onCreate`
+  `schuetzeUmschalter()` (`Umschalterschutz.kt`), ab API 33 `setRecentsScreenshotEnabled(false)`;
+  „Letzte Apps“ zeigt dann kein Bild des Inhalts. Nie `FLAG_SECURE`: Bildschirmfotos zur
+  Lagedokumentation bleiben erlaubt. Unter API 33 gibt es keinen Weg ohne `FLAG_SECURE`, dort zeigt
+  der Umschalter den Inhalt weiter (bewusst). Geprüft in `UmschalterschutzTest` beider Apps.
 - **Wire-Format im Init-Skript:** Kennung und Befehle stehen im Kopf von
   `android/app/src/main/assets/huelle.js`. Wire-Namen sind englisch und danach fest; Vitest
   führt das Skript aus (`frontend/src/test/huelle.ts`, `frontend/src/huelle/androidHuelle.test.ts`),

@@ -78,16 +78,36 @@ describe('Markdown', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  // --- Bilder (LFH-1128): nur die Hilfe reicht einen eigenen Renderer herein ---
+  // --- Bilder (LFH-1128, LLH-2204): nur die Hilfe reicht einen eigenen Renderer herein ---
 
-  it('gibt ein Markdown-Bild ohne Renderer unverändert aus', () => {
+  /*
+   * Ohne Renderer lädt der Browser kein Bild aus einem Nutzertext: ein `<img>` holte die Adresse
+   * beim Ansehen ab, mit der Sitzung (Endpunkte derselben Herkunft) oder als Verfolgung (fremder
+   * Server). Statt des Bildes steht sein Alt-Text.
+   */
+  it('zeigt ein Markdown-Bild ohne Renderer als Alt-Text, nicht als <img>', () => {
     const { container } = render(
       <Markdown unterEbene={3}>{'![Maske](../bilder/a/m.png)'}</Markdown>,
     );
-    const bild = container.querySelector('img');
-    expect(bild).toHaveAttribute('src', '../bilder/a/m.png');
-    expect(bild).toHaveAttribute('alt', 'Maske');
-    expect(bild).not.toHaveAttribute('loading');
+    expect(container.querySelector('img')).toBeNull();
+    expect(container).toHaveTextContent('Bild: Maske');
+  });
+
+  it('lädt kein fremdes Bild aus einem Eintrag (kein <img>, kein Text ohne Alt)', () => {
+    const { container } = render(
+      <Markdown unterEbene={3}>{'Vorher ![](https://example.org/x.png) nachher'}</Markdown>,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).not.toContain('example.org');
+    expect(container.textContent).not.toContain('Bild:');
+  });
+
+  it('ruft keinen Endpunkt derselben Herkunft über ein Bild ab', () => {
+    const { container } = render(
+      <Markdown unterEbene={3}>{'![](/api/incidents/7/persons/export)'}</Markdown>,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[src]')).toBeNull();
   });
 
   it('rendert Bilder über den Renderer des Einbauorts, sonst nichts anders', () => {
@@ -112,6 +132,46 @@ describe('Markdown', () => {
     const link = container.querySelector('a');
     // react-markdown defused unsichere Schemata per Default — href darf kein javascript: sein.
     expect(link?.getAttribute('href') ?? '').not.toContain('javascript:');
+  });
+
+  // --- Links (LLH-2204): nur http(s), mailto und Pfade derselben Herkunft ---
+
+  it('versieht externe Links mit rel="noopener noreferrer"', () => {
+    render(
+      <Markdown unterEbene={3}>
+        {'[Wetter](https://example.org/x) und [Leitstelle](mailto:ils@example.org)'}
+      </Markdown>,
+    );
+    const wetter = screen.getByRole('link', { name: 'Wetter' });
+    expect(wetter).toHaveAttribute('href', 'https://example.org/x');
+    expect(wetter).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(wetter).not.toHaveAttribute('target');
+    expect(screen.getByRole('link', { name: 'Leitstelle' })).toHaveAttribute(
+      'rel',
+      'noopener noreferrer',
+    );
+  });
+
+  it.each([
+    ['data:', '[a](data:text/html;base64,PHNjcmlwdD4=)'],
+    ['ftp:', '[a](ftp://example.org/x)'],
+    ['//host', '[a](//example.org/x)'],
+    ['relativ', '[a](etwas/anderes)'],
+    ['javascript:', '[a](javascript:alert(1))'],
+  ])('lässt %s-Links ohne Ziel stehen, der Text bleibt', (_art, quelle) => {
+    const { container } = render(<Markdown unterEbene={3}>{`Vor ${quelle} nach`}</Markdown>);
+    expect(container.querySelector('[href]')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(container).toHaveTextContent('Vor a nach');
+  });
+
+  it('lässt interne Pfade unverändert und ohne rel', () => {
+    render(<Markdown unterEbene={3}>{'[Kapitel](/hilfe/etb) und [Anker](#oben)'}</Markdown>);
+    const kapitel = screen.getByRole('link', { name: 'Kapitel' });
+    expect(kapitel).toHaveAttribute('href', '/hilfe/etb');
+    expect(kapitel).not.toHaveAttribute('rel');
+    expect(kapitel).not.toHaveAttribute('target');
+    expect(screen.getByRole('link', { name: 'Anker' })).toHaveAttribute('href', '#oben');
   });
 
   // --- Varianten für die zwei Einsatzkontexte ---

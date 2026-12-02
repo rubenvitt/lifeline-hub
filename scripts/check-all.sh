@@ -364,7 +364,7 @@ schritt_7() {
 }
 
 schritt_8() {
-  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Tag-Herkunft, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle (Selbsttests)"
+  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Tag-Herkunft, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle, Pull-Agent (Selbsttests)"
   # Im `schnell`-Bündel: prüft nicht das Release, sondern die Entscheidung, ob ein Lauf
   # releasen darf — die ist in beide Richtungen still.
   "$ROOT/scripts/release-ruhefenster.test.sh"
@@ -444,6 +444,10 @@ schritt_8() {
   # Die versionierte APK am Release (LLH-1989): ein zweiter Bau desselben Tags überschriebe sie mit
   # anderer sha256, und jede App verwürfe das Update, weil die Kanäle die alte nennen. `gh`-Attrappe.
   "$ROOT/scripts/android/apk-ablegen.test.sh"
+  # Der Pull-Agent am Alpha-Server (LLH-2354): ein ungeprüftes Abbild, ein fremder Name im
+  # Payload oder ein Rücksprung ohne die alten Digests fiele erst am Server auf, wo niemand
+  # zusieht. Attrappen für gh, docker und curl, ohne Netz.
+  "$ROOT/scripts/pull-agent/deploy-agent.test.sh"
 }
 
 schritt_9() {

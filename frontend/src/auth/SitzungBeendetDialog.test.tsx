@@ -92,8 +92,8 @@ function Ort() {
   );
 }
 
-function zeige(seite = <span>Seite</span>) {
-  return render(
+function baum(seite = <span>Seite</span>) {
+  return (
     <MemoryRouter initialEntries={['/einsaetze/4/meldungen?neu=1']}>
       <Routes>
         <Route
@@ -107,8 +107,12 @@ function zeige(seite = <span>Seite</span>) {
           }
         />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function zeige(seite = <span>Seite</span>) {
+  return render(baum(seite));
 }
 
 describe('SitzungBeendetDialog (LLH-1770)', () => {
@@ -128,6 +132,31 @@ describe('SitzungBeendetDialog (LLH-1770)', () => {
       screen.getByText('Ohne Anmeldung wird diese Seite in 15 min geschlossen'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Benutzername')).toHaveValue('anna'));
+  });
+
+  /**
+   * LLH-2206: die undurchsichtige Maske ist ein Hintergrund und fehlt im Druck. Das Merkmal an
+   * `<html>` lässt `druck/druck.css` jeden Seiteninhalt ausblenden; der Dialog druckt als Hinweis
+   * (Wirkung `e2e/sitzung-beendet-dialog.spec.ts`).
+   */
+  it('setzt das Merkmal für den Druck, solange er offen ist (LLH-2206)', async () => {
+    const { rerender, unmount } = zeige();
+    await screen.findByText('Sitzung beendet');
+    expect(document.documentElement).toHaveAttribute('data-lfh-verdeckt');
+    unterbrechung = null;
+    rerender(baum());
+    expect(document.documentElement).not.toHaveAttribute('data-lfh-verdeckt');
+    unterbrechung = { bisher: anna, seit: Date.now() };
+    rerender(baum());
+    expect(document.documentElement).toHaveAttribute('data-lfh-verdeckt');
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-lfh-verdeckt');
+  });
+
+  it('ohne Unterbrechung kein Merkmal', () => {
+    unterbrechung = null;
+    zeige();
+    expect(document.documentElement).not.toHaveAttribute('data-lfh-verdeckt');
   });
 
   it('lässt sich weder mit Escape noch per Maske schließen', async () => {

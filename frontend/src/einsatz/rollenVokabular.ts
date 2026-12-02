@@ -50,7 +50,7 @@ export const SYSTEM_ROLLE: Record<SystemRolle, RollenBegriff> = {
   keiner: { name: 'Keine', darf: 'keine Verwaltung' },
   admin: {
     name: 'System-Admin',
-    darf: 'verwaltet Benutzer, Stammdaten und Einstellungen, liest jeden Einsatz',
+    darf: 'verwaltet Benutzer, Stammdaten, Einstellungen, liest Einsätze der Organisation',
   },
 };
 

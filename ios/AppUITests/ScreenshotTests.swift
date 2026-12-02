@@ -166,7 +166,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Hintergrund und zurück: die App zeigt danach wieder eine Seite, keine leere Fläche
-    /// (tasks.md 8.6; die Prüfung selbst steht in `AblaufTests` des Kerns).
+    /// (tasks.md 8.6; die Prüfung selbst steht in `AblaufTests` des Kerns). Die Abdeckung für den
+    /// App-Umschalter (LLH-2208) ist wieder weg: ein Tippen erreicht die Seite.
     @MainActor
     func testNachDerRueckkehrInDenVordergrundStehtDieSeite() {
         let app = launch("nicht-erreichbar")
@@ -176,6 +177,8 @@ final class ScreenshotTests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(element(app, "status-nicht-erreichbar").waitForExistence(timeout: 5))
+        app.buttons["status-serverliste"].tap()
+        XCTAssertTrue(element(app, "serverliste").waitForExistence(timeout: 5))
     }
 
     /// Natives Gefühl (tasks.md 8.10; Spec `ios-huelle`, „Die Oberfläche fühlt sich nativ an“):

@@ -1,6 +1,7 @@
 //! Verwaltungsrouten am Einsatz (LFH-1066): Kopfdaten, Einstellungen und Führungsstelle hinter
 //! `EinsatzVerwaltungszugriff`. Der System-Admin schreibt ohne Mitgliedschaft nur an Einsätzen
-//! seiner eigenen Org; Lesen bleibt serverweit, eine Mitgliedschaft trägt über die Org-Grenze.
+//! seiner eigenen Org, und lesen ebenso (LLH-2353, ADR-0136); eine Mitgliedschaft trägt über die
+//! Org-Grenze.
 //! Derselbe Schnitt wie am Frist-PUT und am Modul-Override (`src/AGENTS.md`,
 //! „Admin-Schreibwege am Einsatz“).
 
@@ -141,8 +142,16 @@ async fn admin_einer_fremden_org_schreibt_an_keiner_verwaltungsroute() {
     );
     assert_eq!(stand(&app, &fk, einsatz).await, vorher, "nichts geändert");
 
-    // Lesen bleibt serverweit.
-    assert_eq!(stand(&app, &fremd, einsatz).await, vorher);
+    // Lesen ebenso nicht (LLH-2353, ADR-0136).
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        &fremd,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]

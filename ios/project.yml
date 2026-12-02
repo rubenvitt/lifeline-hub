@@ -223,6 +223,8 @@ targets:
       # Schlüssel der Push-Nutzlast anlegen und ablegen, wie die Hülle (ADR-0111).
       - path: Gemeinsam/Entschluesseler.swift
       - path: Gemeinsam/Schluesselbund.swift
+      # Keine Inhalte im App-Umschalter, wie die Hülle (LLH-2208).
+      - path: App/Umschalterschutz.swift
       - path: Helfer/App/PrivacyInfo.xcprivacy
         buildPhase: resources
       # App-Symbol und Startfarbe aus der Bildmarke (Spec `app-marke`), dieselben wie die Hülle.

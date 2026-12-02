@@ -8,7 +8,12 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown';
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type ExtraProps,
+  type Options,
+} from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import titelbloecke, { TITELPLATZ } from './markdownTitelbloecke';
 import fundstellenMarkieren from './markdownFundstellen';
@@ -42,9 +47,10 @@ interface Props {
   fundstellen?: string;
   /**
    * Renderer für Bilder (`![Alt](pfad)`), nur für Einbauorte, deren Texte Bilder tragen dürfen
-   * (die Hilfe, LFH-1128: setzt die gebaute Adresse ein, lädt verzögert). Fehlt er, bleibt das
-   * Bild ein bloßes `<img>` mit dem Pfad aus dem Text. Eine stabile Komponente übergeben (Modul-
-   * ebene), sonst baut jeder Render die Komponententabelle neu.
+   * (die Hilfe, LFH-1128: setzt die gebaute Adresse ein, lädt verzögert). Er bekommt den Pfad aus
+   * dem Text, auch einen relativen (`../bilder/…`), und entscheidet selbst, was er lädt. Fehlt er,
+   * entsteht kein `<img>`, nur der Alt-Text ({@link BildAlsText}, LLH-2204). Eine stabile
+   * Komponente übergeben (Modulebene), sonst baut jeder Render die Komponententabelle neu.
    */
   bild?: ComponentType<JSX.IntrinsicElements['img'] & ExtraProps>;
 }
@@ -96,6 +102,53 @@ function Block(props: ComponentPropsWithoutRef<'div'> & { node?: unknown }) {
   return <div {...rest} />;
 }
 
+/**
+ * Linkziele, die ein Nutzertext tragen darf (LLH-2204): `http:`, `https:`, `mailto:`, ein Pfad
+ * derselben Herkunft (genau ein führendes `/`; `//host` und `/\host` liest der Browser als fremde
+ * Herkunft) und ein Sprung im selben Text (`#…`, Fußnoten von GFM). Alles andere verliert sein
+ * Ziel, der Linktext bleibt.
+ */
+const EXTERNES_ZIEL = /^(?:https?|mailto):/i;
+const ERLAUBTES_ZIEL = /^(?:(?:https?|mailto):|\/(?![/\\])|#)/i;
+
+/**
+ * URL-Transformation für react-markdown. Links (`href`) nur mit erlaubtem Ziel. Bildpfade
+ * (`src`) behalten auch relative Formen (`../bilder/…`), denn sie erreichen nur den `bild`-
+ * Renderer des Einbauorts; ohne ihn entsteht gar kein `<img>`. Gefährliche Schemata entschärft
+ * dort weiterhin `defaultUrlTransform`.
+ */
+function sicheresZiel(url: string, key: string): string | undefined {
+  if (key === 'href') return ERLAUBTES_ZIEL.test(url) ? url : undefined;
+  return defaultUrlTransform(url);
+}
+
+/**
+ * Link im Text. Ohne erlaubtes Ziel (s. {@link sicheresZiel}) nur sein Text, kein totes `<a>`,
+ * das wie ein Link aussähe. Externe Ziele öffnen wie bisher im selben Tab, aber ohne `opener`
+ * und ohne Referrer: die fremde Seite erfährt nicht, aus welcher Seite der App sie kam.
+ */
+function Verweis(props: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+  const { href, children, ...rest } = props;
+  delete rest.node;
+  if (!href) return <span>{children}</span>;
+  const extern = EXTERNES_ZIEL.test(href);
+  return (
+    <a {...rest} href={href} rel={extern ? 'noopener noreferrer' : rest.rel}>
+      {children}
+    </a>
+  );
+}
+
+/**
+ * Bild ohne Renderer des Einbauorts (LLH-2204): kein `<img>`. Ein Bild aus einem Nutzertext lüde
+ * beim Ansehen eine beliebige Adresse, mit der Sitzung (Endpunkt derselben Herkunft) oder als
+ * Verfolgung (fremder Server). Es steht nur der Alt-Text da; ohne Alt-Text nichts.
+ */
+function BildAlsText({ alt }: JSX.IntrinsicElements['img'] & ExtraProps) {
+  if (!alt) return null;
+  return <span className="md-bild-text">Bild: {alt}</span>;
+}
+
 /** Je Einbauebene EINE stabile Komponententabelle — eine neue Tabelle je Render ließe
  *  react-markdown jede Überschrift neu einhängen. */
 const KOMPONENTEN = Object.fromEntries(
@@ -109,6 +162,8 @@ const KOMPONENTEN = Object.fromEntries(
       h5: ueberschrift(5, unter),
       h6: ueberschrift(6, unter),
       div: Block,
+      a: Verweis,
+      img: BildAlsText,
     } satisfies Components,
   ]),
 ) as Record<UnterEbene, Components>;
@@ -122,10 +177,11 @@ const REHYPE_PLUGINS_MIT_KOPF: PluggableList = [[titelbloecke, { kopf: true }]];
 /**
  * Rendert Markdown sicher als formatiertes HTML.
  *
- * Sicherheit: react-markdown lässt per Default **kein** rohes HTML durch
- * (kein `rehype-raw`) und entschärft gefährliche Link-Schemata (`javascript:`)
- * über seine eingebaute URL-Transformation. Damit ist die Anzeige XSS-sicher,
- * ohne dass wir selbst sanitisieren müssen.
+ * Sicherheit: react-markdown lässt per Default **kein** rohes HTML durch (kein `rehype-raw`).
+ * Linkziele filtert {@link sicheresZiel} auf `http:`, `https:`, `mailto:`, Pfade derselben
+ * Herkunft und Sprünge im Text; externe Links tragen `rel="noopener noreferrer"`. Bilder lädt
+ * nur der `bild`-Renderer eines Einbauorts, sonst steht der Alt-Text da (LLH-2204, Security-
+ * Review FE-01: kein Abruf fremder oder eigener Adressen beim bloßen Ansehen eines Eintrags).
  */
 function Markdown({
   children,
@@ -154,6 +210,7 @@ function Markdown({
           remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={rehypePlugins}
           components={komponenten}
+          urlTransform={sicheresZiel}
         >
           {children}
         </ReactMarkdown>

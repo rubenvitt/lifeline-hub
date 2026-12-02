@@ -605,8 +605,8 @@ async fn system_admin_der_eigenen_org_darf_einer_fremden_org_nicht() {
     let (s, _, _) = laden(&app, &pfad, &fremd, None).await;
     assert_eq!(
         s,
-        StatusCode::OK,
-        "lesen darf der fremde Admin (serverweit)"
+        StatusCode::FORBIDDEN,
+        "auch die bereinigte Fassung nicht (LLH-2353, ADR-0136)"
     );
     let (s, _, _) = laden(&app, &original(&pfad), &fremd, None).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "das Original nicht");

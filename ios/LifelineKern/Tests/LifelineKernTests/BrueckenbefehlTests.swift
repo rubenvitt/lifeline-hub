@@ -412,6 +412,139 @@ final class BrueckenbefehlTests: XCTestCase {
         let b = await Brueckenausfuehrung.run(.signInWithBrowser(id: 6), dienste: dienste)
         XCTAssertEqual(b, Brueckenantwort(id: 6, fehler: "kaputt", wert: .null))
     }
+
+    // MARK: Freigaben je Server (LLH-2207)
+
+    /// Mit einem Server fragt die Hülle nicht (Anti-Ziel), hält die Freigabe aber fest.
+    @MainActor
+    func testEinServerBekommtDenStandortOhneRueckfrageUndHaeltIhnFest() async {
+        let dienste = Dienste(anzahlServer: 1)
+        let antwort = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 1, highAccuracy: false, timeout: nil), dienste: dienste)
+        XCTAssertEqual(antwort, Brueckenantwort(id: 1, fehler: nil, wert: .position(Dienste.position)))
+        XCTAssertEqual(dienste.standortprotokoll, ["position(false, nil)"])
+        XCTAssertEqual(dienste.liste.aktiv?.freigaben, [.standort: .erlaubt])
+    }
+
+    /// Ein zweiter Server fragt erst nach der Freigabe je Server, dann wie bisher nach dem
+    /// Systemrecht; danach fragt er nicht mehr.
+    @MainActor
+    func testEinZweiterServerFragtVorDemSystemrecht() async {
+        let dienste = Dienste(anzahlServer: 2)
+        dienste.standortfreigabe = .offen
+        dienste.serverAntwort = true
+        let a = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 1, highAccuracy: true, timeout: nil), dienste: dienste)
+        XCTAssertEqual(a, Brueckenantwort(id: 1, fehler: nil, wert: .position(Dienste.position)))
+        XCTAssertEqual(dienste.standortprotokoll, ["server standort", "frage", "position(true, nil)"])
+        XCTAssertEqual(dienste.liste.aktiv?.freigaben, [.standort: .erlaubt])
+
+        dienste.standortfreigabe = .erlaubt
+        dienste.standortprotokoll = []
+        _ = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 2, highAccuracy: false, timeout: nil), dienste: dienste)
+        XCTAssertEqual(dienste.standortprotokoll, ["position(false, nil)"])
+    }
+
+    /// „Nicht erlauben“ antwortet wie ein fehlendes Systemrecht, fragt das System nicht und beim
+    /// nächsten Mal auch die Person nicht.
+    @MainActor
+    func testNichtErlaubtMeldetDeniedUndFragtNichtErneut() async {
+        let dienste = Dienste(anzahlServer: 2)
+        dienste.standortfreigabe = .offen
+        dienste.serverAntwort = false
+        let a = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 1, highAccuracy: false, timeout: nil), dienste: dienste)
+        XCTAssertEqual(a, Brueckenantwort(id: 1, fehler: "denied", wert: .null))
+        XCTAssertEqual(dienste.liste.aktiv?.freigaben, [.standort: .abgelehnt])
+        let b = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 2, highAccuracy: false, timeout: nil), dienste: dienste)
+        XCTAssertEqual(b, Brueckenantwort(id: 2, fehler: "denied", wert: .null))
+        XCTAssertEqual(dienste.standortprotokoll, ["server standort"])
+    }
+
+    /// Ohne Antwort (Dialog geschlossen, Server gewechselt) bekommt die Seite nichts, und nichts
+    /// wird festgehalten: beim nächsten Mal fragt die Hülle wieder.
+    @MainActor
+    func testOhneAntwortBleibtDieFreigabeOffen() async {
+        let dienste = Dienste(anzahlServer: 2)
+        dienste.serverAntwort = nil
+        let a = await Brueckenausfuehrung.run(
+            .locationCurrent(id: 1, highAccuracy: false, timeout: nil), dienste: dienste)
+        XCTAssertEqual(a, Brueckenantwort(id: 1, fehler: "denied", wert: .null))
+        XCTAssertEqual(dienste.liste.aktiv?.freigaben, [:])
+        XCTAssertEqual(dienste.standortprotokoll, ["server standort"])
+    }
+
+    /// Beobachtungen fragen über denselben Weg (`Webview.swift`, `starteBeobachtung`).
+    @MainActor
+    func testIsStandortErlaubtFragtDieFreigabeJeServer() async throws {
+        let dienste = Dienste(anzahlServer: 2)
+        dienste.serverAntwort = false
+        do {
+            try await Brueckenausfuehrung.isStandortErlaubt(dienste)
+            XCTFail("abgelehnt")
+        } catch {
+            XCTAssertEqual(error as? Standortfehler, .denied)
+        }
+        dienste.liste = Dienste.zweiServer(freigaben: [.standort: .erlaubt])
+        try await Brueckenausfuehrung.isStandortErlaubt(dienste)
+    }
+
+    /// Review-Fokus 3: nach dem Update mit zwei Servern zählt eine vorhandene Push-Kennung als
+    /// erlaubt; der stille Abgleich der Oberfläche meldet ohne Rückfrage an.
+    @MainActor
+    func testPushRegisterMitVorhandenerKennungFragtNachDemUebergangNicht() async throws {
+        let dienste = Dienste(anzahlServer: 2)
+        var anmeldungen = PushAnmeldungen()
+        _ = anmeldungen.kennung(fuer: try XCTUnwrap(dienste.liste.aktiv?.id))
+        XCTAssertTrue(dienste.liste.applyPushAnmeldungen(anmeldungen))
+        let antwort = await Brueckenausfuehrung.run(.pushRegister(id: 5), dienste: dienste)
+        XCTAssertNil(antwort?.fehler)
+        XCTAssertEqual(dienste.registrierungen, 1)
+        XCTAssertEqual(dienste.standortprotokoll, [])
+    }
+
+    @MainActor
+    func testPushRegisterFragtEinenWeiterenServerUndLehntAbgelehntAb() async {
+        let dienste = Dienste(anzahlServer: 2)
+        dienste.serverAntwort = false
+        let a = await Brueckenausfuehrung.run(.pushRegister(id: 1), dienste: dienste)
+        XCTAssertEqual(a, Brueckenantwort(id: 1, fehler: "denied", wert: .null))
+        let b = await Brueckenausfuehrung.run(.pushRegister(id: 2), dienste: dienste)
+        XCTAssertEqual(b, Brueckenantwort(id: 2, fehler: "denied", wert: .null))
+        XCTAssertEqual(dienste.standortprotokoll, ["server mitteilungen"])
+        XCTAssertEqual(dienste.registrierungen, 0)
+
+        dienste.liste = Dienste.zweiServer(freigaben: [:])
+        dienste.serverAntwort = true
+        let c = await Brueckenausfuehrung.run(.pushRegister(id: 3), dienste: dienste)
+        XCTAssertNil(c?.fehler)
+        XCTAssertEqual(dienste.registrierungen, 1)
+    }
+
+    /// Der Übergang setzt nur offene Mitteilungen der Server mit Kennung, nie eine Ablehnung.
+    @MainActor
+    func testDerUebergangUebernimmtNurVorhandeneKennungen() throws {
+        var liste = Dienste.zweiServer(freigaben: [:])
+        let erster = try XCTUnwrap(liste.eintraege.first?.id)
+        let zweiter = try XCTUnwrap(liste.eintraege.last?.id)
+        var anmeldungen = PushAnmeldungen()
+        XCTAssertFalse(liste.applyPushAnmeldungen(anmeldungen))
+        _ = anmeldungen.kennung(fuer: erster)
+        _ = anmeldungen.kennung(fuer: zweiter)
+        try liste.setFreigabe(zweiter, .mitteilungen, .abgelehnt)
+        XCTAssertTrue(liste.applyPushAnmeldungen(anmeldungen))
+        XCTAssertEqual(liste.eintraege.first?.freigaben, [.mitteilungen: .erlaubt])
+        XCTAssertEqual(liste.eintraege.last?.freigaben, [.mitteilungen: .abgelehnt])
+        XCTAssertFalse(liste.applyPushAnmeldungen(anmeldungen))
+    }
+
+    func testDieFrageNenntServerUndRecht() {
+        let frage = Freigabefrage(server: UUID(), titel: "Lager", recht: .standort)
+        XCTAssertEqual(frage.titel, "Lager")
+        XCTAssertEqual(frage.frage, "Standort nutzen?")
+    }
 }
 
 @MainActor
@@ -439,6 +572,43 @@ private final class Dienste: Huellendienste {
     var standortErteilt = true
     var positionsfehler: Standortfehler?
     var standortprotokoll: [String] = []
+    /// Die Serverliste der App; aktiv ist immer der zweite Eintrag, wenn es zwei gibt.
+    var liste: Serverliste
+    /// Antwort der Person auf die Rückfrage je Server; `nil`: keine Antwort.
+    var serverAntwort: Bool? = true
+
+    init(anzahlServer: Int = 1) {
+        liste = anzahlServer == 1 ? Self.einServer() : Self.zweiServer(freigaben: [:])
+    }
+
+    static func einServer() -> Serverliste {
+        var liste = Serverliste()
+        liste.add(try! ServerAdresse.parse("https://elw.local:8443"), name: "ELW 1")
+        return liste
+    }
+
+    static func zweiServer(freigaben: [Recht: FreigabeZustand]) -> Serverliste {
+        var liste = einServer()
+        let lager = liste.add(try! ServerAdresse.parse("https://lager.example"), name: "Lager")
+        try! liste.activate(lager.id)
+        for (recht, zustand) in freigaben { try! liste.setFreigabe(lager.id, recht, zustand) }
+        return liste
+    }
+
+    /// Wie `AppModell.loadServerfreigabe`: die Regel des Kerns, im Einzelbetrieb festgehalten.
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis {
+        guard let id = liste.aktiv?.id else { return .abgelehnt }
+        let ergebnis = liste.freigabe(recht, fuer: id)
+        if ergebnis == .erlaubtFesthalten { try! liste.setFreigabe(id, recht, .erlaubt) }
+        return ergebnis
+    }
+
+    func requestServerfreigabe(_ recht: Recht) async -> Bool {
+        standortprotokoll.append("server \(recht.rawValue)")
+        guard let id = liste.aktiv?.id, let serverAntwort else { return false }
+        try! liste.setFreigabe(id, recht, serverAntwort ? .erlaubt : .abgelehnt)
+        return serverAntwort
+    }
 
     static let position = Standortposition(
         latitude: 52.1, longitude: 9.9, accuracy: 12, altitude: nil, altitudeAccuracy: nil,

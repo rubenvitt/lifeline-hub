@@ -17,6 +17,12 @@ hat eigene Regeln in `ios/Helfer/AGENTS.md`.
   Hauptframe und von der Origin des aktiven Servers an; nach einem Wechsel gilt sofort die neue.
   Jeder Server hat seinen eigenen Datenspeicher (`WKWebsiteDataStore(forIdentifier:)` mit der
   UUID des Eintrags).
+- **Umschalter-Schutz** (LLH-2208, auch für die Helfer-App): die Wurzelansicht trägt
+  `.umschalterschutz(<Hintergrundfarbe>)` (`ios/App/Umschalterschutz.swift`): solange `scenePhase`
+  nicht `.active` ist, also schon bei `.inactive`, deckt ein eigenes Fenster über allen Fenstern der
+  App (auch Blätter und Dialoge) den Inhalt mit einer einfarbigen Fläche, ohne Text. Systemabfragen
+  (Standort, Kamera, Face ID, Anmeldung im Browser) setzen die App auf `.inactive`; dahinter liegt
+  dann die Fläche, hingenommen. Blätter und Dialoge der App ändern `scenePhase` nicht.
 - **Standort** (LLH-2071, ADR-0093): `huelle.js` ersetzt `navigator.geolocation` durch die
   Brücke (`location_current`, `location_watch`, `location_clear`, Rückkanal
   `__LIFELINE_LOCATION__`). Ob gefragt wird und was geht, entscheidet `Brueckenausfuehrung`, an wen
@@ -24,6 +30,22 @@ hat eigene Regeln in `ios/Helfer/AGENTS.md`.
   dem sie begann, solange er aktiv ist; Navigation, Schließen und Ende des Web-Prozesses beenden
   sie), was ein Fehler oder ein Wegfall der Freigabe beendet, `Ortungsablauf` (LLH-2082). Gefragt wird nur „When in Use“ und erst beim ersten Befehl; die Frist zählt ab der
   Freigabe. Unterframes sperrt `ios/App/Huelle/unterframe-standort.js` (Code 1).
+- **Freigaben je Server** (LLH-2207, ADR-0129): Standort (`location_current`, `location_watch`)
+  und `push_register` bekommt eine Seite erst, wenn ihr Server dafür freigegeben ist, und zwar vor
+  dem Systemrecht (`Brueckenausfuehrung.isServerErlaubt`); abgelehnt antwortet `denied`. Die Regel
+  steht in `Serverfreigabe` (Fälle `src-tauri/faelle/freigaben.json`), die Entscheidung je Recht
+  am `ServerEintrag` (`freigaben`): ein einziger Server gilt als freigegeben und hält das fest,
+  jeder weitere fragt einmal (`.alert` in `RootView`, Titel Servername, `Recht.frage`, Knöpfe aus
+  `Serverfreigabe`, keiner mit `.cancel`: ein `confirmationDialog` schlösse auf dem iPad beim Tippen
+  daneben mit „Nicht erlauben“). Gleiche Fragen teilen sich einen Dialog, verschiedene kommen
+  nacheinander (`Freigabewarteschlange`), jede nach einer Pause von 500 ms und erst, wenn kein
+  Blatt und keine Wechsel-Rückfrage sie verdeckt (`isFreigabefrageVerdeckt`). Ohne Antwort bleibt
+  das Recht offen, nach `Serverfreigabe.frist` (60 s) bekommt die Seite diesmal nichts; eine
+  Antwort nach einem Serverwechsel gilt für keinen. „Freigaben zurücksetzen“ in der Serverliste,
+  Entfernen nimmt sie mit; Zurücksetzen beendet nichts, was schon läuft (eine laufende
+  Standort-Beobachtung, eine erteilte Push-Anmeldung). Übergang einmal beim Start: ein Server mit
+  Kennung in `push.json` zählt als `mitteilungen: erlaubt` (`Serverliste.applyPushAnmeldungen`).
+  Die Kamera fragt WebKit selbst je Origin.
 - **Wire-Format im Init-Skript:** Kennung `__LIFELINE_HUELLE__` und Befehle der Brücke stehen im
   Kopf von `ios/App/Huelle/huelle.js`. Wire-Namen sind englisch und danach fest; Vitest führt das
   Skript aus (`frontend/src/test/huelle.ts`), eine Änderung zieht die Tests dort mit.

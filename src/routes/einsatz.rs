@@ -442,7 +442,8 @@ pub async fn aufbewahrungsfrist_setzen(
     let id = ctx.einsatz.id;
     // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
     // derselbe Org-Schnitt wie am Archiv (`aufbewahrung::fordere_archivzugriff`, LFH-753).
-    // Der Extractor-Floor allein ließe den Admin einer fremden Org serverweit durch.
+    // Der Extractor-Floor hält den Admin einer fremden Org schon auf (ADR-0136); der Schnitt
+    // steht hier trotzdem, weil das Recht ein anderes ist als das Lesen.
     let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
     if !admin_der_org {
         ctx.fordere_einsatzleitung()?;
@@ -1028,9 +1029,9 @@ pub async fn modul_overrides_laden(
 /// Damit sieht der Editor „Module“ die Herkunft auch bei einer Einsatzleitung ohne Org-Rolle.
 ///
 /// Gate (design.md D2 der Change `archive/2026-10-13-g145w6op-modul-vorgaben-einsatzleitung`):
-/// Lesezugriff und dazu Mitgliedschaft im Einsatz oder Zugehörigkeit zu seiner Organisation. Der
-/// Lesezugriff allein ließe jeden System-Admin serverweit durch, die Vorgaben einer Organisation
-/// gingen so an Admins fremder Organisationen.
+/// Lesezugriff und dazu Mitgliedschaft im Einsatz oder Zugehörigkeit zu seiner Organisation. Bis
+/// LLH-2353 (ADR-0136) ließ der Lesezugriff allein jeden System-Admin über die Org-Grenze; die
+/// Prüfung bleibt als eigene Grenze der Vorgaben stehen.
 pub async fn load_modul_vorgaben(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
@@ -1092,8 +1093,8 @@ pub async fn modul_override_setzen(
 ) -> Result<Json<modul_override::EinsatzModulOverride>, AppError> {
     let id = ctx.einsatz.id;
     // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
-    // derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der Extractor-Floor allein ließe den
-    // Admin einer fremden Org serverweit durch.
+    // derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der Extractor-Floor hält den Admin einer
+    // fremden Org schon auf (ADR-0136); der Schnitt steht hier für das Schreibrecht.
     let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
     if !admin_der_org {
         ctx.fordere_einsatzleitung()?;

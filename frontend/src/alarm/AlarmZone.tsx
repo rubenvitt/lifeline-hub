@@ -188,7 +188,7 @@ function textStil(rollen: Farbrollen): CSSProperties {
   };
 }
 
-/** „2 × Auftrag überfällig · 1 × Bestätigung ausstehend“, in der Reihenfolge des ersten Auftretens. */
+/** „2 × Auftrag überfällig · 1 × Sofortmeldung unbestätigt“, in der Reihenfolge des ersten Auftretens. */
 function zaehlung(eintraege: readonly ZonenEintrag[]): string {
   const zaehler = new Map<string, number>();
   for (const e of eintraege) zaehler.set(e.name, (zaehler.get(e.name) ?? 0) + 1);

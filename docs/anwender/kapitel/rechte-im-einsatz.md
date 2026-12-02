@@ -166,8 +166,9 @@ entfernt ihn als Mitglied.
 
 - Eine **Führungskraft der Organisation** liest jeden Einsatz der eigenen Organisation, schreibt
   darin aber nichts.
-- Ein **System-Admin** liest jeden Einsatz, auch den einer anderen Organisation. Ändern darf er
-  ohne Rolle nur an Einsätzen der eigenen Organisation, und dort nur die Verwaltungsangaben:
+- Ein **System-Admin** liest wie die Führungskraft jeden Einsatz der eigenen Organisation, den
+  einer anderen Organisation nicht. Ändern darf er ohne Rolle nur an Einsätzen der eigenen
+  Organisation, und dort nur die Verwaltungsangaben:
   Kopfdaten, Einstellungen, Führungsstelle, Aufbewahrungsfrist und Module. Einen abgeschlossenen
   Einsatz der eigenen Organisation öffnet er binnen 24 Stunden auch ohne Rolle wieder. In den Modulen selbst
   (Einsatztagebuch, Kräfte, Lagekarte …) schreibt er erst mit einer Rolle.

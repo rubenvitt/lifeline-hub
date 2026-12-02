@@ -66,7 +66,8 @@ Dienstes, auch Backup-, Purge- und DB-Fehler.
 - **Absturz im Browser:** fängt die Oberfläche einen Fehler beim Zeichnen einer Seite, meldet sie
   ihn an `POST /api/client-errors` (`src/routes/client_fehler.rs`). Im Log steht höchstens eine
   WARN-Zeile je Minute („Absturz im Client gemeldet“) mit Routenmuster ohne Kennungen, Version,
-  Meldung, Stack-Anfang, `anzahl` und `seit_s`; Benutzer und Organisation stehen nicht darin.
+  Meldung (nur die Fehlerart, etwa `TypeError`, nie der Text), Stack-Anfang, `anzahl` und
+  `seit_s`; Benutzer und Organisation stehen nicht darin.
 - **Abgelehnte Anfragen ohne Wert (LLH-2192):** Ein formal ungültiger JSON-Body („JSON-Body
   abgelehnt“) und ein unlesbarer Pfad-Parameter („Pfad-Parameter abgelehnt“) schreiben höchstens
   eine WARN-Zeile je Minute und Routenmuster (`route`), mit `anzahl` und `seit_s`. Ihre Felder
