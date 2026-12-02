@@ -35,6 +35,14 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   `Seitenzugriff.standort`, LLH-2071, ADR-0093: Recht fein oder grob, nur Vordergrund, der WebView
   merkt sich die Freigabe nie); die Dateiwahl (`<input type="file">`) geht
   über `web/HuellenChromeClient.kt` und `dienste/Activityzugriffe.kt`.
+- **Freigaben je Server** (LLH-2207, ADR-0129): Kamera und Standort bekommt eine Seite erst, wenn
+  ihr Server dafür freigegeben ist, und zwar vor dem Recht der App (`HuellenChromeClient`,
+  `Serverliste.freigabe`, Fälle `src-tauri/faelle/freigaben.json`). Ein einziger Server gilt als
+  freigegeben und hält das am Eintrag fest; jeder weitere fragt einmal je Recht
+  (`zeigeFreigabefrage`, Titel Servername, `Recht.frage`, Knöpfe aus `Serverfreigabe`).
+  Weggetippt bleibt das Recht offen; eine Antwort nach einem Serverwechsel gilt für keinen.
+  „Freigaben zurücksetzen“ steht im Menü des Eintrags in der Serverliste. Push braucht keine
+  Freigabe je Server: kein Brückenbefehl gibt dort Schlüssel heraus.
 - **Serverliste nur vorwärts:** `server.json` liest nur dieselbe oder eine neuere App
   (`Serverablage`, ohne `ignoreUnknownKeys`). Ein neues Feld am `ServerEintrag` (zuletzt
   `freigaben`, LLH-2207) lässt eine ältere App die Datei als `server.defekt.json` beiseitelegen;

@@ -72,4 +72,4 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/lokkyd3f4sbkvjmcmxacuhnt
 
 **Files:** Create `docs/architektur/entscheidungen/ADR-0129-…md` (Aufbau wie ADR-0127; Status von ADR-0093 nach `docs/architektur/AGENTS.md`); Modify `ios/AGENTS.md`, `android/AGENTS.md`, `docs/betrieb/ios-app.md`, `docs/betrieb/android-app.md` (~Z. 390), `docs/anwender/kapitel/einsatz-oberflaeche.md` (~Z. 308, falls beschrieben).
 
-- [ ] Schreiben; `./scripts/check-all.sh --nur schnell` grün; Commit `docs(huellen): ADR-0129 Freigaben je Server (LLH-2207)`.
+- [x] Schreiben; `./scripts/check-all.sh --nur schnell` grün; Commit `docs(huellen): ADR-0129 Freigaben je Server (LLH-2207)`.
