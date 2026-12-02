@@ -468,6 +468,80 @@ pruefe "ruleset.yml liest nur" test "$(code_ohne_kommentar "$RULESET" | grep -cE
 pruefe "ruleset.yml prüft mit ruleset-pruefen.sh" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh"
 pruefe "ruleset.yml liest die Regeln von alpha" enthaelt "$(job "$RULESET" pruefen)" "rules/branches/alpha"
 
+echo "==> ci-stufen: Basis-Abbilder per Digest"
+# CI-08 (LLH-2214): `artefakte.yml` baut die Abbilder aus diesen Dockerfiles. Ein Tag allein
+# (`debian:13-slim`) zeigt morgen auf andere Bytes; zwei Bauten desselben Commits lieferten dann
+# verschiedene Abbilder, und ein umgehängter Tag wirkte unbemerkt. Jede FROM-Zeile mit fremdem
+# Abbild trägt deshalb Tag UND Index-Digest (`<abbild>:<tag>@sha256:<64 hex>`); den Tag liest
+# Dependabot (`docker` in `.github/dependabot.yml`), der beide zusammen hebt. Ausgenommen sind
+# `scratch` und eine frühere Stufe derselben Datei (`FROM <stufe>`). Hier statt in einem eigenen
+# Skript, weil dieser Test schon den Digest-Pin des Swift-Abbilds in `suiten.yml` hält und in jedem
+# PR läuft (Schritt 11, Bündel `schnell`).
+#
+# Gibt die ungepinnten FROM-Zeilen als `<datei>:<zeile>: <text>` aus, nichts, wenn alle gepinnt sind.
+ungepinnte_from() { # <dockerfile> …
+  awk '
+    FNR == 1 { split("", stufen) }
+    {
+      z = $0
+      sub(/^[[:space:]]+/, "", z)
+      n = split(z, t, /[[:space:]]+/)
+      if (n < 2 || toupper(t[1]) != "FROM") next
+      i = 2
+      while (i < n && t[i] ~ /^--/) i++
+      abbild = t[i]
+      # Digest mit 64 Hex-Zeichen und davor ein Tag im letzten Pfadteil (`gcr.io/a/b:tag@…`).
+      name = abbild
+      sub(/@.*/, "", name)
+      sub(/.*\//, "", name)
+      gepinnt = match(abbild, /@sha256:[0-9a-f]+$/) && RLENGTH == 72 && name ~ /:./
+      if (!(gepinnt || tolower(abbild) == "scratch" || (tolower(abbild) in stufen)))
+        print FILENAME ":" FNR ": " $0
+      if (i + 2 <= n && toupper(t[i + 1]) == "AS") stufen[tolower(t[i + 2])] = 1
+    }
+  ' "$@"
+}
+REPO="$(cd "$SKRIPTE/.." && pwd)"
+# Versioniert oder neu und nicht ignoriert: Kopien in `.claude/worktrees/` und `node_modules`
+# zählen nicht. Ohne `mapfile` und mit `${a[@]+…}`, damit es auch unter Bash 3.2 (macOS) läuft.
+DOCKERFILES=()
+while IFS= read -r datei; do DOCKERFILES+=("$REPO/$datei"); done < <(
+  git -C "$REPO" ls-files --cached --others --exclude-standard -- \
+    '*Dockerfile' '*Dockerfile.*' '*.Dockerfile' '*.dockerfile'
+)
+for erwartet in Dockerfile push-relais/Dockerfile karten-service/Dockerfile; do
+  pruefe "$erwartet wird geprüft" \
+    enthaelt "$(printf '%s\n' ${DOCKERFILES[@]+"${DOCKERFILES[@]}"})" "$REPO/$erwartet"
+done
+# Ohne Datei läse awk die Standardeingabe; das Fehlen melden schon die Fälle darüber.
+ungepinnt="$([ "${#DOCKERFILES[@]}" = 0 ] || ungepinnte_from "${DOCKERFILES[@]}")"
+if [ -z "$ungepinnt" ]; then
+  ok "jede FROM-Zeile mit fremdem Abbild trägt Tag und @sha256-Digest"
+else
+  fehl "FROM ohne Tag und Digest (Index-Digest per \`docker buildx imagetools inspect <abbild>:<tag>\` lesen, als <abbild>:<tag>@sha256:… eintragen):"
+  sed "s|^$REPO/||; s|^|         |" <<< "$ungepinnt" >&2
+fi
+# Gegenprobe: die Prüfung sieht jede Form eines ungepinnten Abbilds, lässt Stufen und `scratch`
+# durch und nimmt weder einen gekürzten Digest noch einen Digest ohne Tag als Pin.
+PROBE="$(mktemp)"
+trap 'rm -f "$PROBE"' EXIT
+D="sha256:$(printf '0%.0s' $(seq 64))"
+cat > "$PROBE" << EOF
+FROM busybox:1.37.0-uclibc@$D AS vorbereitung
+FROM debian:13-slim
+from --platform=\$BUILDPLATFORM docker:28-cli AS cli
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee7076
+  FROM alpine:3 as Werkzeug
+FROM Vorbereitung
+FROM werkzeug
+FROM scratch
+FROM --platform=linux/amd64 debian:13-slim@$D
+FROM localhost:5000/werkzeug@$D
+FROM gcr.io/distroless/cc-debian13:nonroot@$D
+EOF
+pruefe "Gegenprobe: genau die fünf ungepinnten Zeilen fallen auf (2, 3, 4, 5, 10)" \
+  gleich "$(ungepinnte_from "$PROBE" | sed "s|^$PROBE:||; s|:.*||" | tr '\n' ' ')" "2 3 4 5 10"
+
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest ci-stufen." >&2
   exit 1
