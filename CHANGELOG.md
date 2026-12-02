@@ -1,3 +1,15 @@
+## [1.0.0-alpha.211](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.210...v1.0.0-alpha.211) (2026-12-02)
+
+### Wichtige Änderungen
+
+- **Datenbank-Migration beim Update:** Beim ersten Start wird die Datenbank automatisch erweitert. Gespiegelte Einsätze, die zuletzt den dauerhaften Hinweis „zu groß“ oder „ungültiger Zeitpunkt“ zeigten, werden dabei einmalig neu abgeglichen. So kommen auch Einträge an, die vor dem Update ausgelassen wurden. Bei großen Einsätzen kann dieser erste Abgleich etwas länger dauern.
+
+### Instanzkopplung (Spiegel)
+
+- **Abgleich hängt nicht mehr an einem einzelnen fehlerhaften Eintrag:** Der Spiegel überspringt einen Eintrag, wenn ein Pflicht-Zeitpunkt fehlt oder ungültig ist, die Prüfung ihn ablehnt oder er zu groß ist. Einträge, die von diesem Eintrag abhängen, halten den Abgleich jetzt nicht mehr an. Der Spiegel übernimmt alle übrigen Daten und merkt sich, was er später nachholen muss.
+- **Ausgelassene Einträge werden nachgeholt:** Kommt der übersprungene Eintrag später in gültiger Form an, liefert der nächste Abgleich die abhängigen Einträge erneut. Das gilt auch, wenn eine Lieferung wiederholt werden musste, weil eine Antwort verloren ging.
+- **Verlässlichere Hinweise:** Steuerzeichen in Hinweisen zum Abgleich werden ersetzt. Die Gegenstelle kann keinen dauerhaften Hinweis mehr vortäuschen.
+
 ## [1.0.0-alpha.210](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.209...v1.0.0-alpha.210) (2026-12-02)
 
 ### Wichtige Änderungen

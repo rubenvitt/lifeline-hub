@@ -227,6 +227,66 @@ pruefe "abgelehnter Push bei stehendem Branch Exit 2" 2 "$(lauf "$r" feature "$v
 pruefe "abgelehnter Push: Branch unverändert" "$vorher" "$(remote_kopf verweigert feature)"
 enthaelt "abgelehnter Push wird als Fehler gemeldet" "$ARBEIT/ausgabe" "Push fehlgeschlagen"
 
+# 10 — Die zwei Hälften des Kanal-Laufs (LLH-2210): `--nur-vorbereiten` rechnet ohne Netz und
+# ohne Token (das Remote ist währenddessen weg), `--nur-pushen` pusht genau diesen Commit.
+haelfte() { # <klon> <option> <kopf-branch> <kopf-sha>
+  local code=0
+  ( cd "$1" && AUTOFIX_BERICHT="$ARBEIT/bericht.md" \
+      "$SKRIPT_UNTER_TEST" "$2" origin/alpha "$3" "$4" ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+  printf '%s\n' "$code"
+}
+r="$(repo_neu haelften)"
+datei "$r" feature migrations/0003_eigen.sql "CREATE TABLE eigen (id INTEGER);"
+datei "$r" alpha migrations/0003_fremd.sql
+git -C "$r" fetch -q origin
+vorher="$(remote_kopf haelften feature)"
+rm -f "$ARBEIT/bericht.md"
+mv "$ARBEIT/haelften.git" "$ARBEIT/haelften.git.weg"
+pruefe "vorbereiten ohne Remote (Exit 0)" 0 "$(haelfte "$r" --nur-vorbereiten feature "$vorher")"
+mv "$ARBEIT/haelften.git.weg" "$ARBEIT/haelften.git"
+bereit="$(git -C "$r" rev-parse --verify --quiet refs/autofix/feature || echo keiner)"
+pruefe "vorbereiten pusht nicht" "$vorher" "$(remote_kopf haelften feature)"
+pruefe "vorbereiteter Commit sitzt direkt auf dem Kopf" "$vorher" \
+  "$(git -C "$r" rev-parse "$bereit^" 2> /dev/null || echo keiner)"
+pruefe "vorbereiteter Commit trägt 0004" "CREATE TABLE eigen (id INTEGER);" \
+  "$(git -C "$r" show "$bereit:migrations/0004_eigen.sql" 2> /dev/null || echo fehlt)"
+enthaelt "vorbereiten schreibt den Bericht" "$ARBEIT/bericht.md" "0003_eigen.sql\` → \`0004_eigen.sql"
+pruefe "vorbereiten lässt keinen Arbeitsbaum zurück" 1 "$(git -C "$r" worktree list | wc -l | tr -d ' ')"
+pruefe "pushen (Exit 0)" 0 "$(haelfte "$r" --nur-pushen feature "$vorher")"
+pruefe "pushen schiebt genau den vorbereiteten Commit" "$bereit" "$(remote_kopf haelften feature)"
+pruefe "pushen räumt den Ref ab" "" \
+  "$(git -C "$r" rev-parse --verify --quiet refs/autofix/feature || true)"
+
+# 11 — Pushen ohne Vorbereitung ist ein Aufruffehler, kein Push.
+r="$(repo_neu ohne_vorbereitung)"
+datei "$r" feature migrations/0003_eigen.sql
+git -C "$r" fetch -q origin
+vorher="$(remote_kopf ohne_vorbereitung feature)"
+pruefe "pushen ohne Vorbereitung Exit 2" 2 "$(haelfte "$r" --nur-pushen feature "$vorher")"
+pruefe "pushen ohne Vorbereitung: Branch unverändert" "$vorher" "$(remote_kopf ohne_vorbereitung feature)"
+
+# 12 — Grenze 1 gilt auch in der Push-Hälfte, gleich was unter refs/autofix liegt.
+r="$(repo_neu push_ziel)"
+datei "$r" feature migrations/0003_eigen.sql
+git -C "$r" fetch -q origin
+git -C "$r" update-ref refs/autofix/alpha "$(remote_kopf push_ziel feature)"
+vorher="$(remote_kopf push_ziel alpha)"
+pruefe "pushen auf alpha Exit 3" 3 "$(haelfte "$r" --nur-pushen alpha "$vorher")"
+pruefe "pushen auf alpha: alpha unverändert" "$vorher" "$(remote_kopf push_ziel alpha)"
+
+# 13 — Grenze 2 in der Push-Hälfte: ein vorbereiteter Commit, der nicht direkt auf dem
+# genannten Kopf sitzt, wird nicht gepusht (hier zwei Commits darüber).
+r="$(repo_neu push_nicht_direkt)"
+datei "$r" feature migrations/0003_eigen.sql
+datei "$r" alpha migrations/0003_fremd.sql
+git -C "$r" fetch -q origin
+vorher="$(remote_kopf push_nicht_direkt feature)"
+pruefe "vorbereiten für Grenze 2 (Exit 0)" 0 "$(haelfte "$r" --nur-vorbereiten feature "$vorher")"
+vorfahr="$(git -C "$r" rev-parse "$vorher^")"
+git -C "$ARBEIT/push_nicht_direkt.git" update-ref refs/heads/feature "$vorfahr"
+pruefe "pushen über zwei Commits Exit 2" 2 "$(haelfte "$r" --nur-pushen feature "$vorfahr")"
+pruefe "pushen über zwei Commits: Branch unverändert" "$vorfahr" "$(remote_kopf push_nicht_direkt feature)"
+
 # 9 — Ein Kopf-SHA, den es nicht gibt, ist ein Aufruffehler.
 r="$(repo_neu aufruf)"
 pruefe "unbekannter Kopf Exit 2" 2 "$(lauf "$r" feature 0123456789abcdef0123456789abcdef01234567)"
