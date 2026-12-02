@@ -260,6 +260,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("kennung", G_SPIEGEL),
             retain("freigabestufe", G_ENUM),
             retain("spiegel", G_SPIEGEL),
+            // Helfergerät (0414): darf sich die Kraft selbst anmelden? Schalter, kein Personenbezug.
+            retain("helfer_selbstanmeldung", G_KONFIG),
         ],
     },
     // ---------- Personen (Betroffene) + Historie/Triage ----------
@@ -3342,6 +3344,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("pausiert_at", G_ZEIT),
             retain("bestaetigt_at", G_ZEIT),
             retain("bestaetigt_von", G_FK),
+            // Profil der Helfergerät-Anmeldung (0415): die Kraft trägt es selbst ein.
+            scrub("qualifikationen", Strategie::NullSetzen, Z_EINSATZ),
+            scrub("telefon", Strategie::NullSetzen, Z_EINSATZ),
+            retain("helfer_geraet_id", G_FK),
+            retain("ortung_gewuenscht", G_KONFIG),
         ],
     },
     // Helfer-Einladung (Helfer-App, 0373): QR-Code eines Einsatzes, nur sein SHA-256.
@@ -3384,6 +3391,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("umgebung", G_ENUM),
             scrub("schluessel", Strategie::Platzhalter, Z_EINSATZ),
             retain("angelegt_at", G_ZEIT),
+            // Critical Alerts erlaubt (0412): Merker der App-Einstellung, kein Personenbezug.
+            retain("kritisch", G_KONFIG),
         ],
     },
     TabellenRegel {
