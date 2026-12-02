@@ -486,3 +486,101 @@ async fn neu_vorbereitete_markierte_anweisung_bleibt_ausgenommen() {
     );
     assert_eq!(anzahl, VIELE as i64);
 }
+
+/// Eine Anweisung, deren Vorbereiten selbst den Progress-Handler aufruft: SQLite 3.54 prüft beim
+/// Benennen gleichnamiger Spalten einer Unterabfrage (`sqlite3ProgressCheck`), nicht erst im
+/// VM-Lauf. 1500 Spalten bleiben unter `SQLITE_MAX_COLUMN` (2000).
+fn grosses_vorbereiten() -> String {
+    let spalten = vec!["1 AS a"; 1500].join(", ");
+    format!("SELECT count(*) FROM (SELECT {spalten})")
+}
+
+/// Voraussetzung des Wächters unten: das Vorbereiten von [`grosses_vorbereiten`] ruft den
+/// Progress-Handler mehrfach auf. Sonst prüfte der Wächter nichts.
+#[tokio::test]
+async fn grosses_vorbereiten_ruft_den_progress_handler() {
+    use sqlx::{Connection, Executor};
+    let mut conn = sqlx::SqliteConnection::connect("sqlite::memory:")
+        .await
+        .unwrap();
+    let aufrufe = Arc::new(AtomicUsize::new(0));
+    let zaehler = Arc::clone(&aufrufe);
+    conn.lock_handle()
+        .await
+        .unwrap()
+        .set_progress_handler(SCHRITTE_JE_PRUEFUNG, move || {
+            zaehler.fetch_add(1, Ordering::Relaxed);
+            true
+        });
+
+    let sql = grosses_vorbereiten();
+    conn.prepare(sqlx::SqlSafeStr::into_sql_str(sqlx::AssertSqlSafe(sql)))
+        .await
+        .unwrap();
+
+    assert!(aufrufe.load(Ordering::Relaxed) >= 2, "{aufrufe:?}");
+}
+
+/// LLH-2344: Keine Vorgeschichte lässt eine Uhr stehen. Sonst bräche ein späteres großes
+/// Vorbereiten, das den Progress-Handler aufruft, nach der Wartezeit fälschlich mit 503 ab.
+/// Abgedeckt: gescheitertes Vorbereiten, Laufzeitfehler, Fristabbruch, fallen gelassener Stream,
+/// Neulauf nach Schemawechsel einer anderen Verbindung (`SQLITE_SCHEMA`).
+#[tokio::test]
+async fn keine_vorgeschichte_laesst_eine_uhr_stehen() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool_mit_einer_verbindung(&dir).await;
+    let andere = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(dir.path().join("eins.db"))
+                .journal_mode(SqliteJournalMode::Wal),
+        )
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let zaehlen = "SELECT count(*) FROM t";
+    let _: i64 = sqlx::query_scalar(zaehlen).fetch_one(&pool).await.unwrap();
+
+    // Vorbereiten scheitert.
+    sqlx::query("SELECT * FROM gibt_es_nicht")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    // Laufzeitfehler.
+    sqlx::query("SELECT abs(-9223372036854775808)")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    // Fristabbruch.
+    let fehler = mit_haengeschutz(sqlx::query_scalar::<_, i64>(ENDLOS).fetch_one(&pool))
+        .await
+        .unwrap_err();
+    assert!(is_fristabbruch(&fehler), "{fehler:?}");
+    // Fallen gelassener Stream.
+    {
+        let mut zeilen = sqlx::query_scalar::<_, i64>(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c \
+             WHERE x < 1000000000) SELECT x FROM c",
+        )
+        .fetch(&pool);
+        assert_eq!(zeilen.try_next().await.unwrap(), Some(1));
+    }
+    // Neulauf der zwischengespeicherten Anweisung nach einem Schemawechsel.
+    sqlx::query("CREATE TABLE neu(y)")
+        .execute(&andere)
+        .await
+        .unwrap();
+    let _: i64 = sqlx::query_scalar(zaehlen).fetch_one(&pool).await.unwrap();
+
+    tokio::time::sleep(FRIST * 2).await;
+
+    let anzahl: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(grosses_vorbereiten()))
+        .fetch_one(&pool)
+        .await
+        .expect("großes Vorbereiten nach der Wartezeit darf nicht abbrechen");
+    assert_eq!(anzahl, 1);
+}
