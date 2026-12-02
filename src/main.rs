@@ -157,6 +157,9 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     let pool = db::connect(&config.db_path).await?;
     db::migrate(&pool).await?;
+    // Das Referenzschema des Spiegels kostet eine eigene Migrationskette: vorab, nicht in der
+    // ersten Meldung eines Gegenübers (LLH-2351).
+    lifeline_hub::instanz::spiegel::schema::vorwaermen();
     // Zähler des Stammdaten-Logs auf die Uhr (LLH-1853, D3): Nach dem Zurückspielen einer
     // Sicherung liegt jede neue Änderung über dem, was ein gekoppelter ELW schon übernommen hat.
     lifeline_hub::instanz::stammdaten::liefern::raise_log_stand(
@@ -741,6 +744,10 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         auto_vorgabe,
         fachebenen.client.clone(),
     );
+    // LLH-2222: ein ungültiger Name in `--betreiber` bricht den Start ab.
+    let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
     let pool_fuer_ende = pool.clone();
     let state = AppState {
         pool,
@@ -768,6 +775,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             config.upload_mindestplatz_mib,
             config.einsatz_speicher_hinweis_mib,
         ),
+        betreiber,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());

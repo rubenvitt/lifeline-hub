@@ -308,6 +308,15 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_ADMIN_PASSWORD")]
     pub admin_password: Option<GeheimesPasswort>,
 
+    /// Benutzernamen der Betreiber (LLH-2222, ADR-0135): nur sie verwalten, was für den ganzen
+    /// Server gilt (Sicherungs-Download, Datenträger, Anmeldewege, Karten-Registry), und nur,
+    /// solange das Konto aktiver System-Admin ist. Mehrere als Komma-Liste.
+    ///
+    /// **Ohne Angabe** ist an einer Instanz mit einer Organisation jeder System-Admin Betreiber;
+    /// trägt sie mehrere, ist es niemand. Ein leerer Name bricht den Start ab.
+    #[arg(long, env = "LIFELINE_BETREIBER", value_delimiter = ',')]
+    pub betreiber: Vec<String>,
+
     /// Optionales Subkommando. Ohne Subkommando wird der Server gestartet.
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -2087,6 +2096,14 @@ mod tests {
             "Client-Secret darf nicht im Debug stehen"
         );
         assert!(ausgabe.contains("***"));
+    }
+
+    /// LLH-2222: Betreiber als Komma-Liste über Flag oder Variable; ohne Angabe leer.
+    #[test]
+    fn betreiber_als_liste_setzbar() {
+        assert!(parse_hermetisch(["lifeline-hub"]).betreiber.is_empty());
+        let c = parse_hermetisch(["lifeline-hub", "--betreiber", "technik,notfall"]);
+        assert_eq!(c.betreiber, vec!["technik", "notfall"]);
     }
 
     /// LFH-1002: Empfänger als Komma-Liste über Flag oder Variable; ohne Angabe leer.

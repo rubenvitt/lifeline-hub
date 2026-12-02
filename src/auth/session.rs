@@ -755,6 +755,33 @@ impl FromRequestParts<AppState> for AdminUser {
     }
 }
 
+/// Extractor: der angemeldete Benutzer, der Betreiber sein muss (LLH-2222, ADR-0135). Für die
+/// Routen, die für die ganze Instanz wirken (Sicherung, Datenträger, Anmeldewege,
+/// Karten-Registry). 401 ohne Sitzung, 403 ohne System-Rolle Admin wie [`AdminUser`], 403 mit
+/// Grund, wenn der Admin nicht Betreiber ist ([`crate::auth::betreiber::Betreiber`]).
+pub struct BetreiberUser(pub Benutzer);
+
+/// Grund der Ablehnung eines Admins, der nicht Betreiber ist.
+pub const NUR_BETREIBER: &str =
+    "Diese Einstellung gilt für den ganzen Server und ist dem Betreiber vorbehalten.";
+
+impl FromRequestParts<AppState> for BetreiberUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let AdminUser(benutzer) = AdminUser::from_request_parts(parts, state).await?;
+        let mut conn = state.pool.acquire().await?;
+        if state.betreiber.ist_betreiber(&mut conn, &benutzer).await? {
+            Ok(BetreiberUser(benutzer))
+        } else {
+            Err(AppError::ForbiddenMit(NUR_BETREIBER.into()))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,14 +16,20 @@ vi.mock('./OfflineKartenVerwaltung', () => ({ default: () => <div>offline-kind</
 
 import { useAuth } from '../auth/AuthContext';
 
-function setzeRolle(system_rolle: SystemRolle, org_rolle: OrgRolle = 'keine') {
-  vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture({ system_rolle, org_rolle })));
+/** Admin ist hier Betreiber (Ein-Org-Instanz), außer `betreiber: false` (LLH-2222). */
+function setzeRolle(system_rolle: SystemRolle, org_rolle: OrgRolle = 'keine', betreiber?: boolean) {
+  vi.mocked(useAuth).mockReturnValue(
+    authWertFixture({
+      ...benutzerFixture({ system_rolle, org_rolle }),
+      betreiber: betreiber ?? system_rolle === 'admin',
+    }),
+  );
 }
 
 describe('KartenOnlineSektion', () => {
   beforeEach(() => setzeRolle('admin'));
 
-  it('rendert Titel + Kind, keine Rechtezeile für Admin', () => {
+  it('rendert Titel + Kind, keine Rechtezeile für den Betreiber', () => {
     renderMitProviders(<KartenOnlineSektion />);
     expect(screen.getByRole('heading', { name: 'Online-Quellen' })).toBeInTheDocument();
     expect(screen.getByText('online-kind')).toBeInTheDocument();
@@ -38,15 +44,24 @@ describe('KartenOnlineSektion', () => {
     expect(screen.queryByText(/erscheinen/)).not.toBeInTheDocument();
   });
 
-  it('Nicht-Admin: „Nur Ansicht · nur System-Admin“ statt Info-Kasten', () => {
+  it('Nicht-Admin: „Nur Ansicht · nur Betreiber“ statt Info-Kasten', () => {
     setzeRolle('keiner', 'fuehrungskraft');
     renderMitProviders(<KartenOnlineSektion />);
     const zeile = screen.getByRole('status');
     expect(zeile).toHaveTextContent('Nur Ansicht');
-    expect(zeile).toHaveTextContent('nur System-Admin');
+    expect(zeile).toHaveTextContent('nur Betreiber');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
     expect(screen.getByText('online-kind')).toBeInTheDocument();
+  });
+
+  /** LLH-2222: An einer Instanz mit mehreren Orgs ist der Admin einer Org nicht Betreiber. */
+  it('Admin ohne Betreiberrolle: „Nur Ansicht · nur Betreiber“', () => {
+    setzeRolle('admin', 'keine', false);
+    renderMitProviders(<KartenOnlineSektion />);
+    const zeile = screen.getByRole('status');
+    expect(zeile).toHaveTextContent('Nur Ansicht');
+    expect(zeile).toHaveTextContent('nur Betreiber');
   });
 });
 
@@ -67,14 +82,20 @@ describe('KartenOfflineSektion', () => {
     expect(screen.queryByText('Nur Ansicht')).not.toBeInTheDocument();
   });
 
-  it('Nicht-Admin: „Nur Ansicht · nur System-Admin“ statt Info-Kasten', () => {
+  it('Nicht-Admin: „Nur Ansicht · nur Betreiber“ statt Info-Kasten', () => {
     setzeRolle('keiner', 'fuehrungskraft');
     renderMitProviders(<KartenOfflineSektion />);
     const zeile = screen.getByRole('status');
     expect(zeile).toHaveTextContent('Nur Ansicht');
-    expect(zeile).toHaveTextContent('nur System-Admin');
+    expect(zeile).toHaveTextContent('nur Betreiber');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
     expect(screen.getByText('offline-kind')).toBeInTheDocument();
+  });
+
+  it('Admin ohne Betreiberrolle: „Nur Ansicht · nur Betreiber“', () => {
+    setzeRolle('admin', 'keine', false);
+    renderMitProviders(<KartenOfflineSektion />);
+    expect(screen.getByRole('status')).toHaveTextContent('nur Betreiber');
   });
 });
