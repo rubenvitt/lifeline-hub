@@ -208,12 +208,23 @@ draußen gelassen werden.
   Kennung sind Altbestand von vor LLH-2205.
 - **Warteschlange:** Lesen liefert nur Zeilen der Kennung des Tabs; Zeilen einer anderen Kennung
   zählen als „nicht zugeordnet“ und bleiben, bis jemand verwirft. Jede Queue-Anfrage trägt
-  `X-Offline-Queue-Instanz` (`queueSendOptionen`). Altbestand übernimmt
-  `queueAltbestandUebernehmen` nach einer online bestätigten Sitzung (`AuthProvider`), nie beim
-  Start ohne Netz.
+  `X-Offline-Queue-Instanz` (`queueSendOptionen`). Zeilen und Entwürfe ohne Kennung übernehmen
+  `queueAltbestandUebernehmen` und `entwuerfeAltbestandUebernehmen` nach **jeder** online
+  bestätigten Prüfung (`AuthProvider`), nie beim Start ohne Netz: ein Tab mit altem Bundle oder
+  ohne bekannte Kennung schreibt weiter ohne sie.
 - **Lagebild-Kopf, Entwürfe, Gerätekonten:** ein Kopf oder Entwurf mit anderer Kennung ist fremd
-  wie ein anderer Benutzer; ohne Kennung gilt er einmalig als eigen und bekommt sie.
-  Gerätekonten übernehmen nur Konten gleicher Kennung oder ohne Kennung.
+  wie ein anderer Benutzer; ohne Kennung gilt er als eigen und bekommt sie. Lernt der Tab die
+  Kennung erst nach der Anmeldung, setzt `lagebildKennungNachtragen` die Vorhaltung mit ihr neu
+  auf. Speichern überschreibt die Kennung eines Entwurfs nie. Gerätekonten übernehmen nur Konten
+  gleicher Kennung oder ohne Kennung, und je Konto nur passende Zeilen: ein Konto mit Kennung
+  die seiner Kennung und ohne, ein Altkonto nur die ohne. Zählen und Verwerfen („frühere
+  Kopplung“) treffen je Konto nur Zeilen seiner Kennung bzw. ohne Kennung, nie Zeilen einer
+  Person dieser Instanz mit derselben ID.
+- **Grenzen:** Ein Tab mit altem Bundle sendet ohne `X-Offline-Queue-Instanz`; der Server lässt
+  den fehlenden Kopf absichtlich durch (Abwärtskompatibilität), Restrisiko bis alle Tabs neu
+  geladen sind. Kennt ein Tab die Kennung nicht (Start ohne Netz aus einem Altkopf), gelten
+  Zeilen und Entwürfe ohne Kennung als eigen; eine fremde Instanz antwortet ohnehin mit 401,
+  weil die Sitzung an die Datenbank gebunden ist. ADR-0128.
 
 ## Schreiben ohne Netz (LFH-705)
 

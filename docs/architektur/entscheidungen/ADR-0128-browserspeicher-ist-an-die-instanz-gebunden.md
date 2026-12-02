@@ -36,8 +36,15 @@ nur die Entscheidung:
 - MUST: Jede Anfrage aus der Warteschlange sendet `X-Offline-Queue-Instanz`; der Server
   antwortet bei einer anderen Kennung mit 412 und schreibt nichts. Ohne den Kopf (ältere
   Clients) gilt die bisherige Prüfung.
-- MUST: Zeilen ohne Kennung (vor LLH-2205) übernimmt erst eine online bestätigte Sitzung ihres
-  Benutzers, nie der Start ohne Netz.
+- MUST: Zeilen und Entwürfe ohne Kennung übernimmt erst eine online bestätigte Sitzung ihres
+  Benutzers, nie der Start ohne Netz, und zwar nach **jeder** online bestätigten Prüfung: Ein Tab
+  mit altem Bundle daneben und ein Tab, der die Kennung nicht kennt, schreiben weiter ohne sie.
+- MUST: Ein gemerktes Gerätekonto gibt beim Übernehmen nur Zeilen seiner Kennung und ohne
+  Kennung ab, ein Gerätekonto ohne Kennung nur Zeilen ohne Kennung; Zählen und Verwerfen
+  („frühere Kopplung“) treffen je Konto nur Zeilen seiner Kennung bzw. ohne Kennung. Dieselbe ID
+  gehört an einer anderen Instanz einer anderen Person.
+- MUST: Lernt ein Tab die Kennung erst nach Beginn der Sitzung, bekommen Lagebild-Kopf und
+  -Speicherung sie sofort; eine vorhandene Kennung eines Entwurfs wird nie überschrieben.
 - MUST NOT: Für die Kennung die Version einer IndexedDB erhöhen; das Feld hat keinen Index.
 - MUST NOT: Zeilen einer fremden Instanz ohne Rückfrage löschen; sie zählen als „nicht
   zugeordnet“.
@@ -70,3 +77,15 @@ die als zweite Instanz läuft, trägt dieselbe Kennung wie das Original und brau
 Identität. Restrisiko: Meldet sich eine ID zuerst an einer fremden Instanz an, übernimmt diese
 den Altbestand ohne Kennung; ebenso trennt die Kennung keine ID-Neuvergabe innerhalb einer
 Datenbank (Folge: eine UUID je Konto).
+
+Grenzen, bewusst hingenommen:
+
+- **Tab mit altem Bundle.** Die App aktualisiert sich nur auf Nachfrage; ein Tab, der noch das
+  Bundle von vor LLH-2205 ausführt, sendet seine Warteschlange ohne `X-Offline-Queue-Instanz`.
+  Der Server lässt den fehlenden Kopf absichtlich durch (Abwärtskompatibilität), es gilt dann nur
+  die Prüfung der Benutzer-ID. Das Restrisiko besteht, bis alle Tabs neu geladen sind.
+- **Tab ohne bekannte Kennung.** Startet ein Tab ohne Netz aus einem Lagebild-Kopf von vor
+  LLH-2205, kennt er die Kennung nicht; dann gelten Zeilen und Entwürfe ohne Kennung als eigen,
+  und Entwürfe werden ohne Filter nach Instanz gezeigt. Senden an eine fremde Instanz scheitert
+  trotzdem: Die Sitzung ist an die Datenbank gebunden, eine fremde Instanz antwortet mit 401.
+  Die nächste online bestätigte Prüfung bringt die Kennung.

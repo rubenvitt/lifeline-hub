@@ -254,7 +254,8 @@ einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsen
   — ein Entwurf ist das Einzige, was der Server nicht wieder liefert. Ohne angemeldeten Besitzer
   höchstens 24 h ab der letzten Änderung. Ein Entwurf trägt die Speicherkennung der Instanz
   (`instanz`, LLH-2205): mit anderer Kennung ist er fremd, ohne Kennung übernimmt ihn sein
-  Benutzer beim nächsten Räumen (`offline/AGENTS.md`, „Instanzbindung“). Regel und Weg hinaus: `offline/AGENTS.md`,
+  Benutzer bei der nächsten online bestätigten Prüfung; Speichern überschreibt eine vorhandene
+  Kennung nie (`offline/AGENTS.md`, „Instanzbindung“). Regel und Weg hinaus: `offline/AGENTS.md`,
   „Gerätedaten“; Nachweis `auth/geraetRaeumung.integration.test.tsx`,
   `e2e/geraet-raeumung.spec.ts`.
 - **Leere Entwürfe räumt `entwuerfeLaden`** (LFH-941, D8): eigene Entwürfe ohne Inhalt, die
