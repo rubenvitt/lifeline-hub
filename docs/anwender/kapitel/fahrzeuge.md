@@ -401,8 +401,8 @@ nicht, der Server lehnt mit 409 ab). Eine Kennung hängt an höchstens einem Fah
 vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt die Kopplung.
 
 - **Wann die Kopplung endet:** mit „Ortung trennen“, dem Entlassen, dem Stornieren, dem Abweisen
-  einer unangemeldeten Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem Entlassen stellt die
-  Kopplung wieder her, wenn die Ortung noch freigegeben, die Kennung noch frei ist und der Zugang
+  einer unangemeldeten Einheit und dem Abschluss des Einsatzes. „Rückgängig“ direkt nach dem
+  Entlassen stellt die Kopplung wieder her, wenn die Ortung noch freigegeben, die Kennung noch frei ist und der Zugang
   noch gilt; sonst bleibt sie aus, und der Hinweis nennt es.
 - **Wessen Position gilt:** Die jüngere Position gewinnt. Setzt jemand das Fahrzeug von Hand auf
   der Karte, gilt das mit der Uhrzeit des Setzens, bis eine später gemessene Position des Geräts
