@@ -463,8 +463,8 @@ export async function ladeBlob(
   optionen: BlobAbrufOptionen = {},
 ): Promise<{ res: Response; datei: Blob }> {
   const ctrl = new AbortController();
-  // Wer zuerst abbricht, gewinnt; `abgebrochen` lässt auch einen Rumpf-Leser los, der nicht am
-  // Signal von `fetch` hängt.
+  // Wer zuerst abbricht, gewinnt; `abgebrochen` lässt auch ein `fetch` oder `pruefe` los, das
+  // nicht am Signal hängt.
   const abgebrochen = new Promise<never>((_ok, fehler) =>
     ctrl.signal.addEventListener('abort', () => fehler(ctrl.signal.reason), { once: true }),
   );
@@ -493,14 +493,28 @@ export async function ladeBlob(
       abgebrochen,
     ]);
     setzeFrist(DOWNLOAD_STALL_TIMEOUT_MS);
-    await Promise.race([optionen.pruefe?.(res), abgebrochen]);
+    try {
+      await Promise.race([optionen.pruefe?.(res), abgebrochen]);
+    } catch (e) {
+      // Eine Absage liest den Rumpf nicht (ganz): die Verbindung sofort freigeben.
+      if (!res.bodyUsed) res.body?.cancel().catch(() => undefined);
+      throw e;
+    }
     const typ = res.headers.get('Content-Type') ?? '';
     const leser = res.body?.getReader();
     if (!leser) return { res, datei: new Blob([], { type: typ }) };
+    // Ein Hörer für den ganzen Rumpf statt eines `Promise.race` je Portion (das hinge an
+    // `abgebrochen` je Portion einen Handler an, bei 25 MiB in kleinen Portionen tausende).
+    // `cancel` beendet ein hängendes `read()` mit `done`; das Signal entscheidet dann, dass es ein
+    // Abbruch war und kein Ende.
+    const lesenAbbrechen = () => leser.cancel(ctrl.signal.reason).catch(() => undefined);
+    ctrl.signal.addEventListener('abort', lesenAbbrechen, { once: true });
     const teile: Uint8Array[] = [];
     try {
       for (;;) {
-        const { done, value } = await Promise.race([leser.read(), abgebrochen]);
+        if (ctrl.signal.aborted) throw ctrl.signal.reason;
+        const { done, value } = await leser.read();
+        if (ctrl.signal.aborted) throw ctrl.signal.reason;
         if (done) break;
         if (value.byteLength > 0) {
           teile.push(value);
@@ -509,7 +523,9 @@ export async function ladeBlob(
       }
     } catch (e) {
       leser.cancel(e).catch(() => undefined);
-      throw e;
+      throw ctrl.signal.aborted ? ctrl.signal.reason : e;
+    } finally {
+      ctrl.signal.removeEventListener('abort', lesenAbbrechen);
     }
     return { res, datei: new Blob(teile as BlobPart[], { type: typ }) };
   } finally {
