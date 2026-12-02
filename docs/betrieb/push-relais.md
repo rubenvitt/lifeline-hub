@@ -201,8 +201,10 @@ genügt: Das Relais startet (eine falsche Liste bricht den Start ab), und
 ## Server sperren und entsperren
 
 Ein Server, der das Relais missbraucht oder dessen Geheimnis abgeflossen ist, wird gesperrt: seine
-weiteren Aufrufe weist das Relais mit 403 ab. Die Sperre gibt es nur als Unterbefehl, mit Zugriff
-auf dieselbe Datenbank:
+weiteren Aufrufe weist das Relais mit 403 ab. Von Hand gibt es die Sperre nur als Unterbefehl, mit
+Zugriff auf dieselbe Datenbank; selbsttätig sperrt das Relais nur nach
+[ADR-0130](../architektur/entscheidungen/ADR-0130-das-relais-begrenzt-die-summe-laesst-ungenutzte-zugaenge-verfallen-und-sperrt-bei-hohem-anteil-ungueltiger-token-selbst.md)
+(siehe [Selbstsperre](#selbstsperre-erkennen-und-aufheben)):
 
 ```bash
 docker exec push-relais /usr/local/bin/push-relais sperren   <server_id>
@@ -222,8 +224,44 @@ demselben Zugang; nimmt das Relais ihn an, fällt die Sperre, antwortet es wiede
 dann weitere 24 Stunden. Löscht der Betreiber des Lifeline-Servers die Zeile, meldet sich der Server
 beim nächsten Versand mit neuer `server_id` an. **Eine Sperre gilt nur für diese eine
 `server_id`**: ein Betreiber, der sich neu registriert, bekommt eine neue, begrenzt nur durch die
-Registrierungen je IP (IPv6: je /56) und Stunde
+Registrierungen je IP (IPv6: je /56) und Stunde und die Gesamtgrenze von 60 Registrierungen je
+Stunde
 ([Risiko R54](../architektur/11-risiken-und-technische-schulden.md)).
+
+### Selbstsperre erkennen und aufheben
+
+Sammelt ein Server in 24 Stunden mindestens 200 Meldungen (`PUSH_RELAIS_SPERRE_MINDESTMENGE`) und
+sind davon mindestens 90 % `token_ungueltig` (`PUSH_RELAIS_SPERRE_ANTEIL_PROZENT`), sperrt das
+Relais ihn selbst: Apple drosselt oder sperrt sonst den Anbieter mit vielen ungültigen Token, und
+dann fällt iOS-Push für **alle** Server aus. Der Aufruf, der die Schwelle erreicht, wird noch
+zugestellt; ab dem nächsten gilt 403 wie bei einer Sperre von Hand. Erkennen lässt sie sich an der
+Log-Zeile
+
+```text
+WARN push_relais::senden: Zugang selbsttätig gesperrt: überwiegend ungültige Token (ADR-0130) server_id=<server_id> meldungen=200 token_ungueltig=180
+```
+
+und in der Datenbank an `gesperrt_at`. Die Zähler leben nur im Speicher; ein Neustart des Relais
+setzt sie zurück, eine bestehende Sperre bleibt. Vor dem Aufheben die Ursache klären: ein echter
+Lifeline-Server löscht ein Token nach `token_ungueltig` und schickt es nicht wieder; viele
+ungültige Token heißen meist erfundene Token oder Debug-Builds gegen die Produktion (siehe
+[Gerätetest](#gerätetest-debug-build-gegen-sandbox)), den Betreiber erreicht man über den
+`kontakt` der Zeile. Aufgehoben wird mit `entsperren` wie oben; der Zähler beginnt dann neu.
+
+### Grenzen über alle Server und Verfall
+
+Neben den Grenzen je Adresse und je Server gelten Grenzen über alle zusammen (ADR-0130):
+höchstens 60 Registrierungen je Stunde (`PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GESAMT`) und
+10.000 Nachrichten je Minute (`PUSH_RELAIS_LIMIT_MINUTE_GESAMT`), darüber 429 mit `Retry-After`.
+Ein Zugang, der nie gesendet hat, verfällt 7 Tage nach der Registrierung, einer mit Sendung 365
+Tage nach dem letzten `senden`-Aufruf (Spalte `zuletzt_at`); gesperrte verfallen nie. Gelöscht
+wird beim Start, bei jeder Registrierung und beim Sendeaufruf des verfallenen Zugangs selbst, der
+dann 401 `unbekannt` bekommt. Der Lifeline-Server meldet sich darauf einmal neu an und sendet
+weiter; das braucht keinen Eingriff. **Bekannte Grenze:** Ist die Gesamtgrenze der
+Registrierungen gerade ausgeschöpft, scheitert diese Neuanmeldung im Alarmpfad; der Push geht
+verloren, der nächste Versand versucht es wieder. Wer einen lange gesperrten Server entsperrt,
+der seit über 7 Tagen (ohne Sendung) bzw. 365 Tagen nicht gesendet hat, sieht ihn beim nächsten
+Zugriff verfallen; er meldet sich dann ebenso neu an.
 
 ## Sicherung
 

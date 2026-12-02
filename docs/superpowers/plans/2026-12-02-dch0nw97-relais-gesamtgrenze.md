@@ -69,7 +69,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/dch0nw97cxrrk6jgte2otfvk
 
 **Files:** Create `docs/architektur/entscheidungen/ADR-0130-…md` (Aufbau wie ADR-0127, Titel aus der Spec); Modify `push-relais/AGENTS.md`, `docs/betrieb/push-relais.md`, `docs/architektur/11-risiken-und-technische-schulden.md` (R54)
 
-- [ ] ADR-0130 mit Zahlen, Verfall beim Zugriff, bekannte Grenze (Neuanmeldung im Alarmpfad kann an der Registrierungsgrenze scheitern), Verweis ADR-0090.
-- [ ] AGENTS.md: Grenzenliste; Regel „Sperren von Hand per Unterbefehl, selbsttätig nur nach ADR-0130“.
-- [ ] Betriebsdoku: Umgebungstabelle, Selbstsperre erkennen und aufheben. R54 ergänzen.
-- [ ] `cargo clippy -p push-relais -- -D warnings`, `cargo test -p push-relais`, `./scripts/check-all.sh --nur schnell`; Commit `docs(push-relais): ADR-0130 Gesamtgrenzen und Verfall (LLH-2209)`.
+- [x] ADR-0130 mit Zahlen, Verfall beim Zugriff, bekannte Grenze (Neuanmeldung im Alarmpfad kann an der Registrierungsgrenze scheitern), Verweis ADR-0090.
+- [x] AGENTS.md: Grenzenliste; Regel „Sperren von Hand per Unterbefehl, selbsttätig nur nach ADR-0130“.
+- [x] Betriebsdoku: Umgebungstabelle, Selbstsperre erkennen und aufheben. R54 ergänzen.
+- [x] `cargo clippy -p push-relais -- -D warnings`, `cargo test -p push-relais`, `./scripts/check-all.sh --nur schnell`; Commit `docs(push-relais): ADR-0130 Gesamtgrenzen und Verfall (LLH-2209)`.
