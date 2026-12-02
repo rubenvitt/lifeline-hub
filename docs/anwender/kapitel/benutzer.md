@@ -119,9 +119,9 @@ Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
 
 ### Rollen
 
-- **Rolle in der Verwaltung „System-Admin“** (verwaltet Benutzer, Stammdaten und Einstellungen,
-  liest jeden Einsatz): verwaltet Stammdaten, Einstellungen, Karten, Benutzer und
-  Aufbewahrung, liest jeden Einsatz und ändert an Einsätzen der eigenen Organisation die
+- **Rolle in der Verwaltung „System-Admin“** (verwaltet Benutzer, Stammdaten, Einstellungen,
+  liest Einsätze der Organisation): verwaltet Stammdaten, Einstellungen, Karten, Benutzer
+  und Aufbewahrung, liest jeden Einsatz der eigenen Organisation und ändert dort die
   Verwaltungsangaben. Was für den ganzen Server gilt (Anmeldeverfahren, Karten, Sicherung),
   ändert nur der Betreiber; auf einem Server mit einer Organisation ist das jeder System-Admin.
   Betreiber wird man nicht hier, sondern über die Startoption des Servers.

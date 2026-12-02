@@ -1125,16 +1125,15 @@ async fn abgeschlossener_einsatz_ist_read_only() {
     assert_eq!(s_del, StatusCode::CONFLICT);
 }
 
-/// PINNT die Org-Isolation von `darf_lesen` nach LFH-115:
-/// - System-Admin (serverweit) liest org-übergreifend weiter — bewusster Carve-out.
-/// - Org-weite Führungskraft darf FREMDE Orgs NICHT mehr lesen (403) — die geschlossene Lücke.
+/// PINNT die Org-Isolation von `darf_lesen` nach LFH-115 und LLH-2353 (ADR-0136):
+/// - Org-weite Führungskraft und System-Admin dürfen FREMDE Orgs NICHT lesen (403).
 /// - Schreiben bleibt für beide 403 (Schreib-Gate kennt keinen Cross-Org-Bypass).
 ///
-/// Kippt der Führungskraft-Teil zurück auf 200, ist die Isolations-Lücke wieder offen —
+/// Kippt einer der beiden Teile zurück auf 200, ist die Isolations-Lücke wieder offen —
 /// dann Sicherheitslage bewerten, NICHT den Test stumpf anpassen.
 /// bootstrap_admin ist nicht ein 2. Mal aufrufbar → zweite Org per rohem SQL.
 #[tokio::test]
-async fn fremde_org_lesen_fuehrungskraft_403_admin_serverweit() {
+async fn fremde_org_lesen_fuehrungskraft_und_admin_403() {
     let (app, pool) = setup_mit_pool().await; // "Test-Orga" (org 1) + System-Admin "admin"
     let admin = login_cookie(&app, "admin", "startpw12").await;
 
@@ -1179,8 +1178,8 @@ async fn fremde_org_lesen_fuehrungskraft_403_admin_serverweit() {
         "Org-Führungskraft darf fremde Org NICHT lesen (LFH-115)"
     );
 
-    // LESEN als System-Admin → 200 (serverweiter Carve-out bleibt bewusst erhalten).
-    let (s_get_admin, v) = anfrage_json(
+    // LESEN als System-Admin der Org 1 → 403 wie die Führungskraft (LLH-2353, ADR-0136).
+    let (s_get_admin, _) = anfrage_json(
         &app,
         "GET",
         &format!("/api/incidents/{e2}/damages"),
@@ -1190,13 +1189,8 @@ async fn fremde_org_lesen_fuehrungskraft_403_admin_serverweit() {
     .await;
     assert_eq!(
         s_get_admin,
-        StatusCode::OK,
-        "System-Admin liest serverweit (Carve-out)"
-    );
-    assert_eq!(
-        v.as_array().unwrap().len(),
-        1,
-        "Schaden der fremden Org ist für den Admin sichtbar"
+        StatusCode::FORBIDDEN,
+        "System-Admin darf fremde Org NICHT lesen (LLH-2353)"
     );
 
     // SCHREIBEN als Admin: IMMER 403 — Schreib-Gate kennt keinen Bypass (admin ist nicht Mitglied von e2).
