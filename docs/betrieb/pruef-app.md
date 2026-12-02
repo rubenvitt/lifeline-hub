@@ -73,7 +73,30 @@ die App setzt, und alle PRs hängen). Bis Schritt 4 zählt im Ruleset jede Quell
    Erwartet: zwei Zeilen mit der App ID der Prüf-App. Nach dem nächsten Merge auf `alpha` dasselbe
    an einem anderen offenen PR (Kanal-Lauf). Fehlt ein Check, steht der Grund im Lauf
    „Pflichtnummern“ (meist Schlüssel oder Environment); dann Rückweg A.
-4. **Ruleset umstellen und Wächter mitnehmen** (beides zusammen, sonst wird `ruleset.yml` rot):
+4. **Ruleset umstellen und Wächter mitnehmen.** Vorher braucht **jeder** offene PR einen Check
+   der Prüf-App an seinem Kopf: nach dem Umstellen zählt nur noch er, und ein PR, dessen Kopf seit
+   Schritt 3 keinen Lauf hatte (vor allem gegen `beta`/`main`), hinge sonst. Die Schleife stößt
+   jeden PR ohne Check an, indem sie seine Beschreibung um einen unsichtbaren Kommentar ergänzt
+   (Ereignis `edited`, das `pflichtnummern.yml` startet). Fork-PRs bekommen nie einen Check.
+
+   ```sh
+   app_id='<App ID>'
+   gh api --paginate 'repos/rubenvitt/lifeline-hub/pulls?state=open&per_page=100' \
+     --jq '.[] | select(.head.repo.full_name == "rubenvitt/lifeline-hub") | "\(.number) \(.head.sha)"' \
+     | while read -r nr kopf; do
+         n="$(gh api "repos/rubenvitt/lifeline-hub/commits/$kopf/check-runs?app_id=$app_id&check_name=Migrationsnummern" --jq .total_count)"
+         [ "$n" -gt 0 ] && continue
+         echo "PR #$nr: kein Check der Prüf-App am Kopf, angestoßen"
+         text="$(mktemp)"
+         gh pr view "$nr" --repo rubenvitt/lifeline-hub --json body --jq .body > "$text"
+         printf '\n<!-- Pflichtnummern angestoßen -->\n' >> "$text"
+         gh pr edit "$nr" --repo rubenvitt/lifeline-hub --body-file "$text"
+         rm -f "$text"
+       done
+   ```
+
+   Nach zwei Minuten die Schleife noch einmal: sie darf nichts mehr ausgeben. Dann beides
+   zusammen (sonst wird `ruleset.yml` rot):
    - Settings → Rules → Rulesets → „Kanal-Branches (alpha/beta/main)“ → Require status checks:
      bei `Migrationsnummern` und `ADR-Nummern` die Quelle „Lifeline Prüfung“ wählen.
      `Schnellprüfungen` und `Server-Binary` bleiben, wie sie sind.
@@ -123,9 +146,31 @@ liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den B
 
 ## Was man sieht
 
-- Je PR ein Lauf „Pflichtnummern“, je Push auf einen Kanal-Branch ein Lauf „Migrationsnummern
-  (Kanal)“; beide erscheinen unter Environments → `pruefung` als Deployment. Das ist gewollt und
-  ohne Wirkung.
-- Ein Fork-PR bekommt keinen der beiden Checks und bleibt unmergebar, wie vorher.
+- Je PR ein Lauf „Pflichtnummern“ mit zwei Jobs: „Pflichtnummern prüfen“ liest den PR ohne
+  Schlüssel, „Pflichtnummern setzen“ hält den Schlüssel und setzt nur. Nur der zweite erscheint
+  unter Environments → `pruefung` als Deployment, ebenso jeder Lauf „Migrationsnummern (Kanal)“
+  nach einem Push auf einen Kanal-Branch. Das ist gewollt und ohne Wirkung.
+- Steht derselbe Kopf in PRs gegen mehrere Kanal-Branches, nennen Titel und Bericht alle
+  („gegen alpha, main“); grün ist er nur, wenn er gegen jeden passt. Einen solchen Kopf
+  nummeriert der Kanal-Lauf nicht automatisch um.
+- Der Autofix-Commit des Kanal-Laufs trägt `github-actions[bot]` als Autor; gepusht hat ihn die
+  Prüf-App (im Übergang die Release-App).
+- Ein Fork-PR bekommt keinen der beiden Checks, auch nicht nach einem Push auf den Ziel-Branch,
+  und bleibt unmergebar.
+
+## Grenzen
+
 - `Schnellprüfungen` und `Server-Binary` laufen weiter mit dem Code des PRs und sind fälschbar:
-  ein Qualitätsriegel, kein Schutz (ADR-0131, Konsequenzen).
+  ein Qualitätsriegel, kein Schutz (ADR-0131). Ganz ohne Einfluss eines PRs sind die
+  Pflichtnummern erst mit LLH-2211 (Release-Key im Environment, Tag-Ruleset; R59).
+- Ein Check-Run hängt am Commit, nicht am PR. Wechselt ein PR die Basis, steht bis zum Ende des
+  neuen Laufs (etwa eine Minute) noch das Ergebnis gegen die alte am Kopf.
+- Trägt der Ziel-Branch des Ereignisses `check-adr-nummern.sh` nicht, setzt der Lauf keinen
+  Check `ADR-Nummern`; ein älterer am selben Commit bleibt stehen. Harmlos, solange
+  `Migrationsnummern` gegen einen solchen Branch rot ist.
+- Weitere Ziel-Branches desselben Kopfs prüft das Skript des Ziel-Branches des Ereignisses (im
+  Kanal-Lauf das des gepushten Branches).
+- Im Kanal-Lauf liegen Schlüssel und Arbeitsbaum des Autofix im selben Job: der Push braucht den
+  vorbereiteten Commit. Die Tokens entstehen erst nach dem Umnummerieren (für Push und Kommentar
+  eines, für die Checks ein eigenes nur mit `checks: write`); der Schlüssel bleibt Rest-Risiko
+  (R59), wie vorher der der Release-App.

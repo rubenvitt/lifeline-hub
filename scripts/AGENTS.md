@@ -178,14 +178,24 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `ADR-Nummern` sind Check-Runs einer eigenen GitHub-App („Prüf-App“), damit kein PR sie mit einem
   eigenen Workflow setzt. Einrichtung, Umstellung und Rückweg: `docs/betrieb/pruef-app.md`.
   - **Am PR** setzt sie nur `pflichtnummern.yml` (`pull_request_target`, einziger Workflow mit
-    diesem Auslöser): Checkout vom Ziel-Branch (`base.ref`), Kopf des PRs nur als Objekte
-    (`refs/pr/kopf`), kein Auschecken, kein Werkzeug und keine Datei aus dem PR-Baum. Die
-    Prüfskripte lesen den Kopf als Revision, Pfade NUL-getrennt (`-z`). Das Token entsteht erst
-    nach der Prüfung, nur mit `checks: write`, und steht nur im Schritt „Checks setzen“. Forks
-    bekommen keinen Check. Ein Lauf je PR, ein neuer bricht den alten ab.
+    diesem Auslöser), in zwei Jobs. `pruefen` (ohne Environment, sieht den Schlüssel nie):
+    Checkout vom Ziel-Branch (`base.ref`), Kopf des PRs nur als Objekte (`refs/pr/kopf`), kein
+    Auschecken, kein Werkzeug, kein `eval`/`git show`, keine Shell außer `bash "$skript"`, kein
+    `${{` in `run:`. Die Prüfskripte lesen den Kopf als Revision, Pfade NUL-getrennt (`-z`), ihre
+    Ausgabe steht im Log nur zwischen `::stop-commands::` und im Bericht ohne Steuerzeichen,
+    gekappt. `setzen` (`environment: pruefung`, kein Checkout, kein Abruf): prüft die Outputs
+    (Ergebnis nur `success`/`failure`) und setzt die Checks; das Token nur mit `checks: write`,
+    nur im letzten Schritt „Checks setzen“, nie über `$GITHUB_ENV`. Forks bekommen keinen Check
+    (Job-`if` wörtlich, ohne `||`). Ein Lauf je PR, ein neuer bricht den alten ab.
+  - **Basis:** immer der Commit aus `refs/remotes/origin/<branch>`, nie `origin/<branch>` (ein
+    Tag gleichen Namens ginge vor); der Autofix bekommt den vollen Ref-Namen. Steht ein Kopf in
+    offenen PRs gegen mehrere Kanal-Branches, wird gegen jeden geprüft, grün nur, wenn alle grün
+    sind (der Check-Run gilt für den Commit).
   - **Nach einem Push** setzt sie `migrationen-kanal.yml`; derselbe Lauf pusht den Autofix und
-    schreibt den Kommentar mit ihr. Die Prüfrunde schreibt nichts; das Token sehen nur
-    „Umnummerierte PRs pushen“ und „Ergebnisse setzen“.
+    schreibt den Kommentar mit ihr. Die Prüfrunde schreibt nichts und überspringt Forks. Tokens
+    entstehen erst nach dem Umnummerieren: eines für Push und Kommentar (nur „Umnummerierte PRs
+    pushen“), eines nur mit `checks: write` (nur „Ergebnisse setzen“). Der Schlüssel liegt hier
+    neben dem Arbeitsbaum des Autofix (Rest-Risiko R59).
   - **Schlüssel nur im Environment `pruefung`** (Deployment-Branches `alpha`, `beta`, `main`),
     jeder Job mit ihrem Token trägt `environment: pruefung`. Die App steht in keiner Bypass-Liste.
   - **Übergang:** Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` warnt `pflichtnummern.yml` nur,
