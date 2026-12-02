@@ -45,7 +45,11 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$anzahl" = 1 ] || fehler 2 "genau ein Tag erwartet (Aufruf: tag-herkunft.sh [--ref <ref>] [--stand <branch>] <tag>)."
 
-# Die Form zuerst: danach geht der Tag in Refspecs und Meldungen.
+# Zuerst der Ref des Laufs: ein Handstart an einem Branch bekommt diese Meldung, nicht „kein Tag“.
+if [ "$ref_gesetzt" = 1 ] && [ "$ref" != "refs/tags/$tag" ]; then
+  fehler 2 "Der Lauf läuft auf '${ref:0:80}', nicht auf refs/tags/${tag:0:80}. Signiert wird nur am Tag selbst: den Workflow mit dem Tag als Ref starten (Run workflow → Use workflow from → Tags → <tag>, oder gh workflow run … --ref <tag>). Ein Branch erreicht das Environment signatur nicht."
+fi
+# Dann die Form: danach geht der Tag in Refspecs und Meldungen.
 if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[0-9]+)?$ ]]; then
   fehler 2 "'${tag:0:80}' ist kein Release-Tag (erwartet vX.Y.Z, vX.Y.Z-alpha.N oder vX.Y.Z-beta.N)."
 fi
@@ -55,9 +59,6 @@ case "$tag" in
   *) kanal=main ;;
 esac
 
-if [ "$ref_gesetzt" = 1 ] && [ "$ref" != "refs/tags/$tag" ]; then
-  fehler 2 "Der Lauf läuft auf '${ref:0:80}', nicht auf refs/tags/$tag. Signiert wird nur am Tag selbst: den Workflow mit dem Tag als Ref starten (Run workflow → Use workflow from → Tags → $tag, oder gh workflow run … --ref $tag). Ein Branch erreicht das Environment signatur nicht."
-fi
 case "$stand" in
   "" | alpha | beta | main) ;;
   *) fehler 2 "Stand '${stand:0:80}' ist unzulässig: nur alpha, beta oder main (oder leer für den Tag selbst)." ;;

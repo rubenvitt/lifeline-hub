@@ -316,53 +316,87 @@ pruefe "artefakte.yml: freigeben wartet nicht auf ios" \
 
 echo "==> ci-stufen: ios-helfer.yml (TestFlight der Helfer-App)"
 # Der Upload der Helfer-App (ADR-0101): nur mit dem Label `testflight-helfer` am PR oder per
-# Handstart. Ein Upload bei jedem PR kostete macOS-Minuten und füllte TestFlight.
+# Handstart am Tag. Ein Upload bei jedem PR kostete macOS-Minuten und füllte TestFlight. Seit
+# LLH-2211 (ADR-0132) zwei Jobs: `pr` nur mit Freigabe (Environment `helfer-pr`), `tag` nur am
+# geprüften Tag (Environment `signatur`, nach `herkunft`).
 pruefe "ios-helfer.yml: PR und Handstart" nur_ausloeser "$IOSHELFER" "pull_request workflow_dispatch "
 pruefe "ios-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$IOSHELFER")" "types: [labeled, synchronize]"
-helfer_if="$(job_if "$IOSHELFER" testflight)"
+pruefe "ios-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+helfer_if="$(job_if "$IOSHELFER" pr)"
 for teil in "github.event.label.name == 'testflight-helfer'" \
-  "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')" \
-  "github.event_name == 'workflow_dispatch'"; do
-  pruefe "ios-helfer.yml: Job testflight nur mit $teil" enthaelt "$helfer_if" "$teil"
+  "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')"; do
+  pruefe "ios-helfer.yml: Job pr nur mit $teil" enthaelt "$helfer_if" "$teil"
 done
+pruefe "ios-helfer.yml: Job pr nie beim Handstart" fehlt "$helfer_if" "workflow_dispatch"
+pruefe "ios-helfer.yml: Job tag nur beim Handstart" gleich "$(job_if "$IOSHELFER" tag)" "github.event_name == 'workflow_dispatch'"
 pruefe "ios-helfer.yml liest nur" test "$(code_ohne_kommentar "$IOSHELFER" | grep -cE ': write')" = 0
-pruefe "ios-helfer.yml fährt scripts/ios/testflight.sh --app helfer" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "./scripts/ios/testflight.sh --app helfer --build"
-pruefe "ios-helfer.yml: Build-Nummer aus der Laufnummer plus 1000" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "LAUFNUMMER + 1000"
-pruefe "ios-helfer.yml installiert XcodeGen nur über das Skript" \
-  enthaelt "$(job "$IOSHELFER" testflight)" "run: ./scripts/ios/xcodegen-installieren.sh"
-for geheim in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
-  pruefe "ios-helfer.yml reicht $geheim an das Skript" \
-    enthaelt "$(job "$IOSHELFER" testflight)" "$geheim: \${{ secrets.$geheim }}"
+for id in pr tag; do
+  pruefe "ios-helfer.yml ($id) fährt scripts/ios/testflight.sh --app helfer" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "./scripts/ios/testflight.sh --app helfer --build"
+  pruefe "ios-helfer.yml ($id): Build-Nummer aus der Laufnummer plus 1000" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "LAUFNUMMER + 1000"
+  pruefe "ios-helfer.yml ($id) installiert XcodeGen nur über das Skript" \
+    enthaelt "$(job "$IOSHELFER" "$id")" "run: ./scripts/ios/xcodegen-installieren.sh"
+  for geheim in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
+    pruefe "ios-helfer.yml ($id) reicht $geheim an das Skript" \
+      enthaelt "$(job "$IOSHELFER" "$id")" "$geheim: \${{ secrets.$geheim }}"
+  done
 done
 pruefe "ios-helfer.yml: kein pull_request_target" fehlt "$(code_ohne_kommentar "$IOSHELFER")" "pull_request_target"
 pruefe "simulator-pruefung.sh testet auch die Helfer-App" \
   enthaelt "$(code_ohne_kommentar "$SKRIPTE/ios/simulator-pruefung.sh")" "-scheme LifelineHelfer"
 
 echo "==> ci-stufen: android-helfer.yml (APK der Helfer-App)"
-# Die signierte APK der Helfer-App (ADR-0101): nur mit dem Label `apk-helfer` am PR oder per
-# Handstart, mit demselben Schlüssel wie die Lifeline-App, als Artefakt (noch kein Kanal).
+# Die APK der Helfer-App (ADR-0101): nur mit dem Label `apk-helfer` am PR oder per Handstart am
+# Tag, als Artefakt (noch kein Kanal). Seit LLH-2211 (ADR-0132): am PR das Test-Paket mit dem
+# eingecheckten Debug-Schlüssel und ohne jedes Geheimnis, am Tag derselbe Schlüssel wie die
+# Lifeline-App (Environment `signatur`, nach `herkunft`).
 pruefe "android-helfer.yml: PR und Handstart" nur_ausloeser "$ANDROIDHELFER" "pull_request workflow_dispatch "
 pruefe "android-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$ANDROIDHELFER")" "types: [labeled, synchronize]"
-apk_helfer_if="$(job_if "$ANDROIDHELFER" apk)"
+pruefe "android-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$ANDROIDHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+apk_helfer_if="$(job_if "$ANDROIDHELFER" pr)"
 for teil in "github.event.label.name == 'apk-helfer'" \
-  "contains(github.event.pull_request.labels.*.name, 'apk-helfer')" \
-  "github.event_name == 'workflow_dispatch'"; do
-  pruefe "android-helfer.yml: Job apk nur mit $teil" enthaelt "$apk_helfer_if" "$teil"
+  "contains(github.event.pull_request.labels.*.name, 'apk-helfer')"; do
+  pruefe "android-helfer.yml: Job pr nur mit $teil" enthaelt "$apk_helfer_if" "$teil"
 done
+pruefe "android-helfer.yml: Job pr nie beim Handstart" fehlt "$apk_helfer_if" "workflow_dispatch"
+pruefe "android-helfer.yml: Job tag nur beim Handstart" gleich "$(job_if "$ANDROIDHELFER" tag)" "github.event_name == 'workflow_dispatch'"
 pruefe "android-helfer.yml liest nur" test "$(code_ohne_kommentar "$ANDROIDHELFER" | grep -cE ': write')" = 0
-pruefe "android-helfer.yml baut :helfer:assembleRelease" enthaelt "$(job "$ANDROIDHELFER" apk)" ":helfer:assembleRelease"
+ap="$(job "$ANDROIDHELFER" pr | grep -Ev '^[[:space:]]*#')"
+pruefe "android-helfer.yml (pr) baut :helfer:assemblePr" enthaelt "$ap" ":helfer:assemblePr"
+pruefe "android-helfer.yml (pr) ohne jedes Geheimnis und ohne Environment" \
+  test -z "$(grep -E 'secrets\.|^    environment:' <<< "$ap" || true)"
+pruefe "android-helfer.yml (pr) prüft das Debug-Zertifikat" \
+  enthaelt "$ap" 'grep -qx "Signer #1 certificate SHA-256 digest: $PR_ZERTIFIKAT"'
+pruefe "android-helfer.yml (pr) prüft das Paket .pr" enthaelt "$ap" "name='dev.rubeen.lifeline.helfer.pr'"
+pruefe "android-helfer.yml (pr) lädt ein eigenes Artefakt" enthaelt "$ap" "name: android-helfer-pr-apk"
+# Der Fingerabdruck im Workflow gehört zum eingecheckten Schlüssel (sonst prüfte der Lauf gegen
+# einen anderen). Ohne keytool (Java) eine Lücke, kein Rot.
+if command -v keytool > /dev/null 2>&1; then
+  fp="$(keytool -exportcert -keystore "$SKRIPTE/../android/helfer/pr-debug.keystore" -storepass android \
+    -alias androiddebugkey 2> /dev/null | sha256sum | cut -d' ' -f1 || true)"
+  pruefe "android-helfer.yml (pr): Fingerabdruck passt zu android/helfer/pr-debug.keystore" \
+    enthaelt "$ap" "PR_ZERTIFIKAT: ${fp:-keiner}"
+else
+  echo "  --   android-helfer.yml (pr): Fingerabdruck ungeprüft (kein keytool)"
+fi
+pruefe "build.gradle.kts: Build-Typ pr mit Suffix .pr und Debug-Schlüssel" \
+  enthaelt "$(tr -d ' \n' < "$SKRIPTE/../android/helfer/build.gradle.kts")" \
+  'create("pr"){initWith(getByName("release"))applicationIdSuffix=".pr"versionNameSuffix="-pr"signingConfig=signingConfigs.getByName("prTest")'
+at="$(job "$ANDROIDHELFER" tag)"
+pruefe "android-helfer.yml (tag) baut :helfer:assembleRelease" enthaelt "$at" ":helfer:assembleRelease"
 for geheim in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-  pruefe "android-helfer.yml: derselbe Schlüssel ($geheim)" \
-    enthaelt "$(job "$ANDROIDHELFER" apk)" "$geheim: \${{ secrets.$geheim }}"
+  pruefe "android-helfer.yml (tag): derselbe Schlüssel ($geheim)" \
+    enthaelt "$at" "$geheim: \${{ secrets.$geheim }}"
 done
-pruefe "android-helfer.yml prüft die Signatur" enthaelt "$(job "$ANDROIDHELFER" apk)" "apksigner\" verify"
-pruefe "android-helfer.yml: versionCode aus der Laufnummer plus 1000" \
-  enthaelt "$(job "$ANDROIDHELFER" apk)" "LAUFNUMMER + 1000"
-pruefe "android-helfer.yml lädt die APK als Artefakt" enthaelt "$(job "$ANDROIDHELFER" apk)" "name: android-helfer-apk"
+for id in pr tag; do
+  pruefe "android-helfer.yml ($id) prüft die Signatur" enthaelt "$(job "$ANDROIDHELFER" "$id")" "apksigner\" verify"
+  pruefe "android-helfer.yml ($id): versionCode aus der Laufnummer plus 1000" \
+    enthaelt "$(job "$ANDROIDHELFER" "$id")" "LAUFNUMMER + 1000"
+done
+pruefe "android-helfer.yml (tag) lädt die APK als Artefakt" enthaelt "$at" "name: android-helfer-apk"
 pruefe "android-helfer.yml: kein pull_request_target" fehlt "$(code_ohne_kommentar "$ANDROIDHELFER")" "pull_request_target"
 
 echo "==> ci-stufen: android-pruefung.yml"

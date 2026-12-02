@@ -141,6 +141,10 @@ lauf --ref refs/tags/v1.2.3 v1.2.3-alpha.4
 pruefe "Ref ist ein anderer Tag" 2 "$code"
 lauf --ref '' v1.2.3-alpha.4
 pruefe "Ref leer" 2 "$code"
+# Handstart der Helfer-Workflows an einem Branch: dort ist der „Tag“ der Branch-Name.
+lauf --ref refs/heads/alpha alpha
+pruefe "Handstart am Branch alpha" 2 "$code"
+meldet "Handstart am Branch: Meldung nennt den Tag als Ref" "Tag als Ref"
 
 echo "==> tag-herkunft: der Remote entscheidet, nicht der Klon"
 # Ein Tag, den es nur im Klon gibt (von Hand angelegt), zählt nicht.
