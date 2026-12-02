@@ -7,6 +7,8 @@
 #   dist/linux-amd64/push-relais
 #   dist/linux-arm64/push-relais
 #
+# Basis-Abbilder mit Tag und Index-Digest wie im Hauptabbild (../Dockerfile, LLH-2214).
+#
 # distroless/cc wie das Hauptabbild und NICHT debian wie beim karten-service: das Relais ruft
 # weder Shell noch make noch Docker auf. SQLite (sqlx) und OpenSSL (`vendored`) sind statisch
 # eingebacken, TLS zu APNs macht rustls mit eingebauten Wurzeln; es braucht nur glibc und libgcc.
@@ -14,10 +16,10 @@
 #
 # /data wird mit den Rechten des nonroot-Nutzers angelegt (distroless kann weder `mkdir` noch
 # `chown`); Docker übernimmt sie beim ersten Mount eines frischen Volumes.
-FROM busybox:1.37.0-uclibc AS vorbereitung
+FROM busybox:1.37.0-uclibc@sha256:7aa3d3c53cc1ed823c6a5967ebaac87700a5b0766af45ff599dbca3506c8b072 AS vorbereitung
 RUN mkdir -p /data
 
-FROM gcr.io/distroless/cc-debian13:nonroot
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 
 ARG TARGETARCH
 COPY --from=vorbereitung --chown=nonroot:nonroot /data /data
