@@ -499,31 +499,13 @@ fn grosses_vorbereiten() -> String {
 /// Progress-Handler mehrfach auf. Sonst prüfte der Wächter nichts.
 #[tokio::test]
 async fn grosses_vorbereiten_ruft_den_progress_handler() {
-    use sqlx::{Connection, Executor};
-    let mut conn = sqlx::SqliteConnection::connect("sqlite::memory:")
-        .await
-        .unwrap();
-    let aufrufe = Arc::new(AtomicUsize::new(0));
-    let zaehler = Arc::clone(&aufrufe);
-    conn.lock_handle()
-        .await
-        .unwrap()
-        .set_progress_handler(SCHRITTE_JE_PRUEFUNG, move || {
-            zaehler.fetch_add(1, Ordering::Relaxed);
-            true
-        });
-
-    let sql = grosses_vorbereiten();
-    conn.prepare(sqlx::SqlSafeStr::into_sql_str(sqlx::AssertSqlSafe(sql)))
-        .await
-        .unwrap();
-
-    assert!(aufrufe.load(Ordering::Relaxed) >= 2, "{aufrufe:?}");
+    let aufrufe = pruefungen_beim_vorbereiten(&grosses_vorbereiten()).await;
+    assert!(aufrufe >= 2, "{aufrufe}");
 }
 
 /// LLH-2344: Keine Vorgeschichte lässt eine Uhr stehen. Sonst bräche ein späteres großes
 /// Vorbereiten, das den Progress-Handler aufruft, nach der Wartezeit fälschlich mit 503 ab.
-/// Abgedeckt: gescheitertes Vorbereiten, Laufzeitfehler, Fristabbruch, fallen gelassener Stream,
+/// Abgedeckt: gescheitertes (auch großes) Vorbereiten, Laufzeitfehler, Fristabbruch, fallen gelassener Stream,
 /// Neulauf nach Schemawechsel einer anderen Verbindung (`SQLITE_SCHEMA`).
 #[tokio::test]
 async fn keine_vorgeschichte_laesst_eine_uhr_stehen() {
@@ -575,6 +557,13 @@ async fn keine_vorgeschichte_laesst_eine_uhr_stehen() {
         .await
         .unwrap();
     let _: i64 = sqlx::query_scalar(zaehlen).fetch_one(&pool).await.unwrap();
+    // Zuletzt ein großes Vorbereiten, das scheitert, nachdem es den Progress-Handler aufgerufen hat:
+    // danach kommt kein `STMT` mehr, das eine dabei gestartete Uhr überschriebe.
+    let sql = grosses_vorbereiten().replacen("count(*)", "gibt_es_nicht", 1);
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(&pool)
+        .await
+        .unwrap_err();
 
     tokio::time::sleep(FRIST * 2).await;
 
