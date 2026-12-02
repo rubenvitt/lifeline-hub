@@ -12228,7 +12228,7 @@
               "string",
               "null"
             ],
-            "description": "Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der\ngekoppelten Gegenstelle; fehlt bei einem Spiegel, dessen Kopplung nicht mehr besteht."
+            "description": "Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der\ngekoppelten Gegenstelle (`instanz_kopplung.gegenueber_name`)."
           },
           "location": {
             "type": [

@@ -4909,7 +4909,7 @@ export interface components {
             keyword: string;
             /**
              * @description Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der
-             *     gekoppelten Gegenstelle; fehlt bei einem Spiegel, dessen Kopplung nicht mehr besteht.
+             *     gekoppelten Gegenstelle (`instanz_kopplung.gegenueber_name`).
              */
             led_by?: string | null;
             /** @description Einsatzort als Text; fehlt ohne Ort. */

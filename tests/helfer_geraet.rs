@@ -782,6 +782,53 @@ async fn liste_zeigt_spiegel_als_vermittelt() {
     assert_eq!(st["relayed"], true, "{st}");
     assert_eq!(st["reachable"], false, "{st}");
 
+    // Eingefroren (Abgleich beendet, Org-Zuordnung widerrufen): nicht in der Liste, Ziele 404,
+    // auch wenn die Kopplung gerade gesehen wurde.
+    let beendet = common::einsatz_anlegen_mit(&app, &admin, "Beendet").await;
+    let widerrufen = common::einsatz_anlegen_mit(&app, &admin, "Widerrufen").await;
+    als_spiegel(&pool, beendet, 10).await;
+    als_spiegel(&pool, widerrufen, 10).await;
+    sqlx::query("UPDATE einsatz_spiegel SET beendet_at = datetime('now') WHERE einsatz_id = ?")
+        .bind(beendet)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE instanz_kopplung_org SET widerrufen_at = datetime('now') WHERE id = \
+         (SELECT kopplung_org_id FROM einsatz_spiegel WHERE einsatz_id = ?)",
+    )
+    .bind(widerrufen)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = mit_schluessel(&app, "GET", LISTE, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let mut sichtbar = ids(&v);
+    sichtbar.sort_unstable();
+    let mut erwartet = vec![frisch, still];
+    erwartet.sort_unstable();
+    assert_eq!(sichtbar, erwartet, "{v}");
+    for e in [beendet, widerrufen] {
+        let (s, v) = mit_schluessel(
+            &app,
+            "GET",
+            &format!("/api/helper-devices/me/incidents/{e}/targets"),
+            &key,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Spiegel {e}: {v}");
+    }
+    let (s, v) = mit_schluessel(
+        &app,
+        "GET",
+        &format!("/api/helper-devices/me/incidents/{frisch}/targets"),
+        &key,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "laufender Spiegel: {v}");
+
     // Am Spiegel schaltet die Leitung die Selbstanmeldung nicht: 409 (Schreibschutz).
     assert_eq!(
         selbstanmeldung(&app, &admin, frisch, false).await,

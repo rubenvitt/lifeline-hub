@@ -388,7 +388,7 @@ pub struct HelferGeraetEinsatz {
     /// Beginn (`begonnen_at`), UTC im SQLite-Format.
     pub started_at: String,
     /// Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der
-    /// gekoppelten Gegenstelle; fehlt bei einem Spiegel, dessen Kopplung nicht mehr besteht.
+    /// gekoppelten Gegenstelle (`instanz_kopplung.gegenueber_name`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub led_by: Option<String>,
     /// Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung.
@@ -410,7 +410,10 @@ struct EinsatzZeile {
 }
 
 /// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
-/// jüngster Beginn zuerst. Beendete, geschlossene und fremde fehlen.
+/// jüngster Beginn zuerst. Beendete, geschlossene und fremde fehlen, ebenso ein eingefrorener
+/// Spiegel: sein Abgleich ist beendet (`einsatz_spiegel.beendet_at`, etwa nach einem
+/// Führungswechsel an eine hier nicht gekoppelte Instanz) oder seine Org-Zuordnung widerrufen
+/// bzw. entfernt. Er bleibt `aktiv`, läuft aber nicht mehr (wie `spiegel::takt`).
 pub async fn einsaetze(
     pool: &SqlitePool,
     org_id: i64,
@@ -426,6 +429,8 @@ pub async fn einsaetze(
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
          LEFT JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
          WHERE e.org_id = ? AND e.status = 'aktiv' AND e.helfer_selbstanmeldung = 1 \
+           AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
+                                  AND iko.widerrufen_at IS NULL)) \
          ORDER BY e.begonnen_at DESC, e.id DESC",
     )
     .bind(format!("-{ERREICHBAR_SEKUNDEN} seconds"))
@@ -459,16 +464,21 @@ pub enum SelbstanmeldungStand {
     Geschlossen,
 }
 
-/// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet oder einer
-/// anderen Organisation ist; die Antwort verrät nicht, welches davon.
+/// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet, ein
+/// eingefrorener Spiegel (wie in [`einsaetze`]) oder einer anderen Organisation ist; die Antwort
+/// verrät nicht, welches davon.
 pub async fn selbstanmeldung_stand(
     pool: &SqlitePool,
     org_id: i64,
     einsatz_id: i64,
 ) -> Result<SelbstanmeldungStand, AppError> {
     let offen: bool = sqlx::query_scalar(
-        "SELECT helfer_selbstanmeldung <> 0 FROM einsatz \
-         WHERE id = ? AND org_id = ? AND status = 'aktiv'",
+        "SELECT e.helfer_selbstanmeldung <> 0 FROM einsatz e \
+         LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
+         LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+         WHERE e.id = ? AND e.org_id = ? AND e.status = 'aktiv' \
+           AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
+                                  AND iko.widerrufen_at IS NULL))",
     )
     .bind(einsatz_id)
     .bind(org_id)
