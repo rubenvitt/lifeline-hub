@@ -29,7 +29,8 @@ set -euo pipefail
 #                    OpenSpec bleibt eingefrorenes Archiv,
 #                    Schreibweisen der Dateinamen, API-Routen englisch,
 #                    Architekturdoku und ihre Entscheidungen,
-#                    native Design-Tokens der Helfer-Apps (Sekunden bis ~1:30)
+#                    native Design-Tokens der Helfer-Apps,
+#                    Cargo.lock nachgezogen (Sekunden bis ~1:30)
 #   --nur rust       cargo test (Workspace, Hülle getrennt),
 #                    Dev-Seed mit Feature dev-seeds          (~19 min)
 #   --nur frontend   Vitest                                  (~16 min, shardbar)
@@ -115,7 +116,7 @@ FE="$ROOT/frontend"
 # Node und pnpm kommen aus `[tools]` in mise.toml (LFH-773) — dort steht auch, warum die
 # Nachbarn der gepinnten Node-Version ausfallen. Hier steht bewusst KEINE Zahl.
 PNPM="mise exec -- pnpm"
-SCHRITTE=21
+SCHRITTE=22
 
 # ZEITZONE FESTNAGELN: ohne sie hängt das Ergebnis der Suite an der Zone des Rechners
 # (`EtbFilterleiste` prüft einen UTC-Wire-String als Ortszeit mit festem Wert). Europe/Berlin
@@ -130,7 +131,7 @@ if [ -n "${geraeumt// /}" ]; then
   echo "==> Dev-Variablen werden für die Testläufe geräumt: $geraeumt"
 fi
 
-# ── Die einundzwanzig Schritte, je als Funktion ───────────────────────────────────────────
+# ── Die zweiundzwanzig Schritte, je als Funktion ──────────────────────────────────────────
 # Funktionen, damit die CI sie auf mehreren Runnern einzeln ansprechen kann. Die Nummer in
 # der Ausgabe ist die Position im GESAMTgate, nicht im laufenden Teilstück.
 
@@ -610,8 +611,10 @@ schritt_17() {
   # 15, damit Cargo die Features von Server und Hülle nicht vereinigt. Nicht im vollen Lauf:
   # Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   bauziel_pruefen "$ROOT"
-  # Ohne `--locked` wie Schritt 4 und 15: sonst wäre ein PR mit nicht nachgezogener Cargo.lock
-  # hier rot und in der CI grün, mit einer Meldung, die einen fremden Merge verdächtigt.
+  # Ohne `--locked` wie Schritt 4 und 15: eine nicht nachgezogene Cargo.lock meldet Schritt 22
+  # (`cargo metadata --locked`, Bündel `schnell`) früh und mit eigenem Grund; hier bräche sie nur
+  # mit einer Meldung, die einen fremden Merge verdächtigt. Release und Bau übersetzen mit
+  # `--locked` (scripts/build-release.sh, artefakte.yml, desktop.yml, e2e.yml).
   ohne_dev_env cargo check --workspace --exclude lifeline-desktop --all-targets
   ohne_dev_env cargo check -p lifeline-desktop --all-targets
   ohne_dev_env cargo check --workspace --exclude lifeline-desktop --all-targets \
@@ -699,12 +702,22 @@ schritt_21() {
   "$ROOT/scripts/check-design-tokens-nativ.sh"
 }
 
+schritt_22() {
+  echo "==> [22/$SCHRITTE] Cargo.lock nachgezogen: cargo metadata --locked (LLH-2213)"
+  # Release und Bau übersetzen mit `--locked`, die Testschritte ohne (Schritt 17). Eine Cargo.lock,
+  # die nach einer Änderung an einem Cargo.toml nicht nachgezogen wurde, bräche sonst erst nach dem
+  # Merge im Release; hier wird sie an jedem PR in Sekunden rot, ohne zu bauen. Erst der Selbsttest
+  # (Wegwerf-Crates, ohne Netz), dann die Prüfung: der Wächter irrt in beide Richtungen still.
+  "$ROOT/scripts/check-cargo-lock.test.sh"
+  "$ROOT/scripts/check-cargo-lock.sh"
+}
+
 # ── Bündel für die parallele CI ─────────────────────────────────────────────────────
 # `schnell` trägt alles, was in Sekunden bis gut einer Minute fertig ist, und scheitert
 # deshalb früh; die drei teuren Suiten bekommen je einen eigenen Runner. Schritt 15 fährt
 # im Bündel `rust` mit: er nutzt die Abhängigkeiten, die Schritt 4 gerade gebaut hat. Schritt 19
 # auch: so fährt ihn `--geaendert` bei jeder Rust-Änderung und alpha in der Rust-Suite.
-BUENDEL_schnell="1 2 3 6 8 9 10 11 12 13 14 16 21"
+BUENDEL_schnell="1 2 3 6 8 9 10 11 12 13 14 16 21 22"
 BUENDEL_rust="4 15 19"
 BUENDEL_frontend="5"
 BUENDEL_e2e="7"
@@ -715,9 +728,9 @@ BUENDEL_ios="18"
 BUENDEL_android="20"
 # `binaer` ist ein Ausschnitt aus `rust` für den Pflicht-Check im PR und zählt unten nicht mit.
 BUENDEL_binaer="19"
-BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21"
+BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22"
 
-# SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die zwanzig Schritte von `alle`, jeden
+# SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die einundzwanzig Schritte von `alle`, jeden
 # einmal (`baut` und `binaer` zählen nicht mit) —
 # sonst fiele beim Umsortieren still ein Schritt aus der CI.
 _summe="$(printf '%s\n' $BUENDEL_schnell $BUENDEL_rust $BUENDEL_frontend $BUENDEL_e2e $BUENDEL_ios $BUENDEL_android | sort -n | tr '\n' ' ')"

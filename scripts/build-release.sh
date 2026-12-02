@@ -58,7 +58,9 @@ echo "==> 3/3 Backend im Release-Modus bauen${TARGET:+ (Ziel: $TARGET)} (bettet 
 # der Dep-Info nicht auf) und bettete nach einer reinen Frontend-Änderung still den alten
 # Stand ein. Das touch erzwingt die Neuübersetzung.
 touch src/static_files.rs
-cargo build --release ${TARGET:+--target "$TARGET"}
+# `--locked`: das Release baut genau die committete Cargo.lock; wäre sie nicht nachgezogen, löste
+# Cargo still neu auf (Schritt 22 von check-all.sh meldet das schon am PR, scripts/AGENTS.md).
+cargo build --release --locked ${TARGET:+--target "$TARGET"}
 
 # Cargo baut nicht zwingend nach ./target (CARGO_TARGET_DIR darf es verlegen) — den Pfad deshalb von
 # Cargo erfragen; das JSON liest Node (jq ist keine Projektvoraussetzung).

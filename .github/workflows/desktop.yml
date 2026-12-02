@@ -117,7 +117,9 @@ jobs:
           ist="$(cargo metadata --format-version 1 --no-deps | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packages.find((p) => p.name === "lifeline-desktop").version')"
           [ "$ist" = "$VERSION" ] \
             || { echo "FEHLER: lifeline-desktop trägt $ist, erwartet $VERSION." >&2; exit 1; }
-          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES"
+          # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
+          # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
+          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES" -- --locked
 
       # Tauri notarisiert nur die App, das .dmg signiert es bloß. Gatekeeper beurteilt beim ersten
       # Öffnen aber das geladene Image (LFH-722, D5 in
