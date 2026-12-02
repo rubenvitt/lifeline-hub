@@ -1,0 +1,299 @@
+# Pflichtnummern (LLH-2210b, ADR-0131): setzt die Pflicht-Checks `Migrationsnummern` und
+# `ADR-Nummern` als Check-Runs der Prüf-App auf den Kopf jedes PRs aus diesem Repository.
+#
+# WARUM: Bis LLH-2210b waren beide Commit-Status ohne Quelle (ADR-0048). Bei `pull_request` kommen
+# die Workflow-Dateien aus dem PR: Wer einen Branch pushen darf, schrieb sich einen Workflow mit
+# `statuses: write` und setzte beide selbst auf grün (CI-04). Nach der Umstellung nimmt das Ruleset
+# nur noch Check-Runs der Prüf-App an (`integration_id`, `scripts/ruleset-pruefen.sh`); ihr
+# Schlüssel liegt im Environment `pruefung`, das nur Läufe auf `alpha`, `beta`, `main` erreichen.
+#
+# WARUM DAS HÄLT:
+#   - `pull_request_target`: Workflow-Datei, `GITHUB_REF` und `GITHUB_SHA` kommen vom
+#     Default-Branch `alpha`, nie aus dem PR. Ein PR, der diese Datei ändert, läuft trotzdem in der
+#     Fassung von `alpha`; seine Änderung wirkt erst nach dem Merge.
+#   - Zwei Jobs. `pruefen` liest den PR und hat kein Environment, sieht den Schlüssel also nie.
+#     `setzen` hält den Schlüssel, holt nichts aus dem PR und setzt nur, was `pruefen` als Daten
+#     liefert (Ergebnis nur `success`/`failure`, Titel und Bericht gekappt). Ein im Job genutztes
+#     Secret bekommt der Runner schon beim Jobstart; im selben Job wie PR-Daten hätte eine
+#     Codeausführung den dauerhaften Schlüssel, nicht nur ein Token (Review B4).
+#   - Die Prüfskripte kommen vom ZIEL-Branch (Checkout von `base.ref`, ein geschützter Branch): ein
+#     PR nach `beta` wird mit den Regeln von `beta` geprüft. Der Kopf des PRs kommt nur als Objekte
+#     (`refs/pr/kopf`); kein Schritt checkt ihn aus oder führt eine Datei aus ihm aus. Beide
+#     Skripte lesen ihn über `git ls-tree -z`/`git diff -z` (Selbsttests Fall 21/22 bzw. 10/11).
+#   - Die Basis geht als Commit an die Skripte, aufgelöst über `refs/remotes/origin/<branch>`:
+#     ein Tag `origin/alpha` ginge dem Kurznamen in Git vor (Review B2).
+#   - Ein Check-Run hängt am Commit, nicht am PR. Steht derselbe Kopf in offenen PRs gegen
+#     mehrere Kanal-Branches, wird gegen jeden geprüft, und grün ist er nur, wenn alle grün sind
+#     (Review B3a); sonst machte ein Lauf gegen `alpha` den PR nach `beta` grün.
+#   - Die Ausgabe der Skripte nennt Dateinamen aus dem PR: im Log nur zwischen `stop-commands`,
+#     im Bericht ohne Steuerzeichen, eingerückt und gekappt (Review B6).
+#   - Forks: keiner der Jobs läuft. Ein Fork-PR bekommt keinen Pflicht-Check und bleibt
+#     unmergebar, wie bisher.
+#
+# ÜBERGANG (`docs/betrieb/pruef-app.md`): Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` prüft dieser
+# Lauf nur, setzt nichts und warnt; dann setzt `migrationen.yml` die Commit-Status wie bisher. Mit
+# der Variable setzen nur noch dieser Lauf und der Kanal-Lauf (`migrationen-kanal.yml`) die Checks.
+#
+# Ein Lauf je PR: ein neuer Push oder ein Wechsel des Ziel-Branches bricht den laufenden ab. Das
+# Setzen ist der letzte Schritt, ein abgebrochener Lauf setzt also nichts.
+#
+# Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar). Form und Grenzen hält
+# `scripts/ci-stufen.test.sh` fest, Abschnitt „Pflichtnummern nur von der Prüf-App“.
+name: Pflichtnummern
+
+on:
+  pull_request_target:
+    # `edited` deckt den Wechsel des Ziel-Branches ab: die Checks gelten dann gegen den neuen.
+    types: [opened, synchronize, reopened, edited]
+    branches: [main, beta, alpha]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pflichtnummern-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    name: Pflichtnummern prüfen
+    # Nur PRs aus diesem Repository: einem Fork setzt niemand die Pflicht-Checks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Kein Environment: dieser Job liest den PR und sieht den Schlüssel der Prüf-App nie.
+    permissions:
+      contents: read
+      # Offene PRs mit demselben Kopf (Ziel-Branches, gegen die geprüft wird).
+      pull-requests: read
+    outputs:
+      da: ${{ steps.kopf.outputs.da }}
+      migrationen_ergebnis: ${{ steps.pruefung.outputs.migrationen_ergebnis }}
+      migrationen_titel: ${{ steps.pruefung.outputs.migrationen_titel }}
+      migrationen_bericht: ${{ steps.pruefung.outputs.migrationen_bericht }}
+      adr_ergebnis: ${{ steps.pruefung.outputs.adr_ergebnis }}
+      adr_titel: ${{ steps.pruefung.outputs.adr_titel }}
+      adr_bericht: ${{ steps.pruefung.outputs.adr_bericht }}
+    steps:
+      # Die Prüfskripte vom ZIEL-Branch, nie aus dem PR. `fetch-depth: 0` holt auch die anderen
+      # Kanal-Branches (`refs/remotes/origin/*`), gegen die ein Kopf in mehreren PRs geprüft wird.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: PR-Kopf als Objekte holen
+        id: kopf
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.pull_request.number }}
+          KOPF: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Zugangsdaten nur für diesen Abruf und nur in der Umgebung dieses Schritts. Der Kopf
+          # landet als Ref, nicht im Arbeitsbaum.
+          kopfzeile="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$kopfzeile"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $kopfzeile" \
+            git fetch --no-tags origin "+refs/pull/$NR/head:refs/pr/kopf"
+          # Geprüft und markiert wird der Kopf des Ereignisses. Fehlt er nach einem Force-Push,
+          # setzt der Lauf zum neuen Kopf die Checks; dieser setzt nichts.
+          if git cat-file -e "$KOPF^{commit}" 2> /dev/null; then
+            echo "da=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Kopf $KOPF ist nicht mehr da (neuerer Push); der Lauf dazu setzt die Checks."
+            echo "da=nein" >> "$GITHUB_OUTPUT"
+          fi
+      # Ein Check-Run gilt für den Commit in jedem PR, der ihn als Kopf trägt. Darum zählen alle
+      # offenen PRs mit diesem Kopf, auch aus Forks (sonst bekäme ein Fork-PR gleichen Kopfs nach
+      # `main` das Grün gegen `alpha`). Andere Ziel-Branches als die drei Kanal-Branches verlangen
+      # keinen Pflicht-Check und zählen nicht.
+      - name: Ziel-Branches des Kopfs
+        id: basen
+        if: steps.kopf.outputs.da == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASIS: ${{ github.event.pull_request.base.ref }}
+          KOPF: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | "\(.head.sha) \(.base.ref)"' > "$RUNNER_TEMP/offen.txt"
+          basen="$BASIS"
+          while read -r sha basis; do
+            [ "$sha" = "$KOPF" ] || continue
+            case "$basis" in alpha | beta | main) ;; *) continue ;; esac
+            case " $basen " in *" $basis "*) ;; *) basen="$basen $basis" ;; esac
+          done < "$RUNNER_TEMP/offen.txt"
+          echo "Ziel-Branches dieses Kopfs: $basen"
+          echo "basen=$basen" >> "$GITHUB_OUTPUT"
+      - name: Pflichtnummern prüfen (ohne Token)
+        id: pruefung
+        if: steps.kopf.outputs.da == 'ja'
+        env:
+          BASIS: ${{ github.event.pull_request.base.ref }}
+          BASEN: ${{ steps.basen.outputs.basen }}
+          KOPF: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Kein Token in der Umgebung. Die Skripte liegen im Arbeitsbaum des Ziel-Branches; der
+          # Kopf ist eine Revision. Was sie ausgeben, nennt Dateinamen aus dem PR: es geht nur als
+          # Daten weiter, ins Log zwischen `stop-commands` (keine Workflow-Befehle aus dem PR) und
+          # ohne Steuerzeichen eingerückt in den Bericht.
+          sperre="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          trenner="ENDE_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          # Nur Kanal-Branches; sonst gilt der des Ereignisses allein.
+          basen=""
+          for b in $BASEN; do
+            case "$b" in alpha | beta | main) basen="$basen $b" ;; esac
+          done
+          basen="${basen# }"
+          [ -n "$basen" ] || basen="$BASIS"
+          gegen="${basen// /, }"
+          # Ausgabe eines Skripts als Text im Bericht: höchstens 20000 Bytes, Steuerzeichen (auch
+          # ein einzelnes `\r`, in Markdown ein Zeilenende) als `?`, je Zeile eingerückt.
+          als_text() { # <datei>
+            head -c 20000 "$1" | LC_ALL=C sed 's/[[:cntrl:]]/?/g' | sed 's/^/    /'
+          }
+          # Gesamtergebnis aus zwei Exit-Codes: ein Fehler schlägt einen Verstoß, ein Verstoß ein Grün.
+          zusammen() { # <code> <code>
+            if [ "$1" != 0 ] && [ "$1" != 1 ]; then echo "$1"
+            elif [ "$2" != 0 ] && [ "$2" != 1 ]; then echo "$2"
+            elif [ "$1" = 1 ] || [ "$2" = 1 ]; then echo 1
+            else echo 0; fi
+          }
+          pruefen() { # <name> <skript> <ok-text> <rot-text> <ausgabe-präfix>
+            local name="$1" skript="$2" code=0 c b sha ergebnis titel bericht="$RUNNER_TEMP/$1.md"
+            local roh
+            echo "Geprüft mit dem Skript des Ziel-Branches \`$BASIS\` (\`$skript\`) gegen: $gegen." > "$bericht"
+            for b in $basen; do
+              roh="$RUNNER_TEMP/$name-$b.txt"
+              c=0
+              # Der Commit des Remote-Branches, nie der Kurzname: ein Tag `origin/<b>` ginge vor.
+              sha="$(git rev-parse --verify --quiet "refs/remotes/origin/$b^{commit}")" || sha=""
+              echo "::stop-commands::$sperre"
+              if [ ! -f "$skript" ]; then
+                echo "$BASIS trägt $skript nicht; ohne die Regel des Ziel-Branches gibt es keinen grünen Check." > "$roh"
+                c=2
+              elif [ -z "$sha" ]; then
+                echo "$b ist nicht abrufbar." > "$roh"
+                c=2
+              else
+                bash "$skript" "$sha" "$KOPF" > "$roh" 2>&1 || c=$?
+              fi
+              cat "$roh"
+              echo "::$sperre::"
+              code="$(zusammen "$code" "$c")"
+              {
+                echo
+                echo "Gegen \`$b\` (${sha:0:12}), Exit $c:"
+                echo
+                als_text "$roh"
+              } >> "$bericht"
+            done
+            case "$code" in
+              0) ergebnis=success; titel="$3" ;;
+              1) ergebnis=failure; titel="$4" ;;
+              *) ergebnis=failure; titel="Prüfung nicht möglich (Exit $code), siehe Lauf." ;;
+            esac
+            if [ "$basen" != "$BASIS" ]; then
+              {
+                echo
+                echo "Derselbe Kopf steht in offenen PRs gegen $gegen; grün ist er nur, wenn er gegen jeden passt."
+              } >> "$bericht"
+            fi
+            if [ "$name" = Migrationsnummern ] && [ "$code" = 1 ]; then
+              # Kein Autofix in diesem Lauf: der Weg zum grünen Check.
+              {
+                echo
+                echo "Lokal umnummerieren, committen und pushen:"
+                echo
+                echo "    git fetch origin $BASIS && scripts/check-migrationen.sh --umnummerieren origin/$BASIS"
+                echo
+                echo "Sonst nummeriert der Kanal-Lauf (\`migrationen-kanal.yml\`) den PR beim nächsten Push"
+                echo "auf \`$BASIS\` um. Eine geänderte Bestands-Migration lässt sich nicht umnummerieren."
+              } >> "$bericht"
+            fi
+            # Unter der Grenze von `output.summary` (65535 Zeichen), auch nach dem Einrücken.
+            head -c 60000 "$bericht" > "$bericht.k"
+            mv "$bericht.k" "$bericht"
+            {
+              echo "${5}_ergebnis=$ergebnis"
+              echo "${5}_titel=$titel"
+              echo "${5}_bericht<<$trenner"
+              cat "$bericht"
+              echo
+              echo "$trenner"
+            } >> "$GITHUB_OUTPUT"
+            { echo "### $name: $ergebnis"; echo; cat "$bericht"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          }
+          pruefen Migrationsnummern scripts/check-migrationen.sh \
+            "Neue Migrationen liegen über $gegen." \
+            "Migrationsnummer kollidiert oder ist eingeschoben (gegen $gegen); lokal --umnummerieren, sonst der Kanal-Lauf." \
+            migrationen
+          # Trägt der Ziel-Branch die ADR-Regel nicht (älter als LLH-1660), gibt es keinen Check.
+          if [ -f scripts/check-adr-nummern.sh ]; then
+            pruefen ADR-Nummern scripts/check-adr-nummern.sh \
+              "Neue ADRs tragen freie Nummern (gegen $gegen)." \
+              "ADR-Nummer ist auf $gegen schon vergeben, bitte umnummerieren." \
+              adr
+          else
+            echo "::notice::ADR-Nummern übersprungen: $BASIS trägt check-adr-nummern.sh nicht."
+          fi
+      - name: Ohne Prüf-App
+        if: vars.PRUEF_APP_CLIENT_ID == ''
+        run: |
+          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: kein Check gesetzt. Bis zur Umstellung setzt migrationen.yml die Status (docs/betrieb/pruef-app.md)."
+
+  setzen:
+    name: Pflichtnummern setzen
+    needs: pruefen
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID != '' && needs.pruefen.outputs.da == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Hält den Schlüssel der Prüf-App; Deployment-Branches nur alpha, beta, main. Kein Checkout,
+    # kein Abruf aus dem PR: hier stehen nur die Ergebnisse von `pruefen`.
+    environment: pruefung
+    permissions: {}
+    steps:
+      # Das Token nur mit dem Recht für Check-Runs, und nur der nächste Schritt bekommt es.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: pruef-token
+        with:
+          client-id: ${{ vars.PRUEF_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
+          permission-checks: write
+      - name: Checks setzen
+        env:
+          GH_TOKEN: ${{ steps.pruef-token.outputs.token }}
+          KOPF: ${{ github.event.pull_request.head.sha }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MIGRATIONEN_ERGEBNIS: ${{ needs.pruefen.outputs.migrationen_ergebnis }}
+          MIGRATIONEN_TITEL: ${{ needs.pruefen.outputs.migrationen_titel }}
+          MIGRATIONEN_BERICHT: ${{ needs.pruefen.outputs.migrationen_bericht }}
+          ADR_ERGEBNIS: ${{ needs.pruefen.outputs.adr_ergebnis }}
+          ADR_TITEL: ${{ needs.pruefen.outputs.adr_titel }}
+          ADR_BERICHT: ${{ needs.pruefen.outputs.adr_bericht }}
+        run: |
+          # Die Ausgaben von `pruefen` sind Daten und werden hier noch einmal begrenzt: Ergebnis nur
+          # success|failure, Titel ohne Steuerzeichen und kurz, Bericht ohne Steuerzeichen (außer
+          # dem Zeilenumbruch) und unter der Grenze von `output.summary`.
+          setzen() { # <name> <ergebnis> <titel> <bericht>
+            local ergebnis="$2" titel bericht="$RUNNER_TEMP/$1.md" text="${4:0:60000}"
+            titel="$(printf '%s' "${3:0:200}" | LC_ALL=C tr -d '[:cntrl:]')"
+            case "$ergebnis" in
+              success | failure) ;;
+              *) ergebnis=failure; titel="Prüfung ohne Ergebnis, siehe Lauf." ;;
+            esac
+            [ -n "$titel" ] || titel="Siehe Lauf."
+            printf '%s\n' "$text" | LC_ALL=C sed 's/[[:cntrl:]]/?/g' > "$bericht"
+            [ -n "$text" ] || echo "Kein Bericht der Prüfung, siehe Lauf." > "$bericht"
+            jq -n --arg name "$1" --arg kopf "$KOPF" --arg ergebnis "$ergebnis" --arg lauf "$LAUF" \
+              --arg titel "$titel" --rawfile text "$bericht" \
+              '{name: $name, head_sha: $kopf, status: "completed", conclusion: $ergebnis,
+                details_url: $lauf, output: {title: $titel, summary: $text}}' \
+              | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - > /dev/null
+            echo "$1: $ergebnis"
+          }
+          setzen Migrationsnummern "$MIGRATIONEN_ERGEBNIS" "$MIGRATIONEN_TITEL" "$MIGRATIONEN_BERICHT"
+          if [ -n "$ADR_ERGEBNIS" ]; then
+            setzen ADR-Nummern "$ADR_ERGEBNIS" "$ADR_TITEL" "$ADR_BERICHT"
+          fi
