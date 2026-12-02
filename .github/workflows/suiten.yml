@@ -66,6 +66,8 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Kein Aufräumen mehr: Seit LLH-2150 sind die Integrationstests in 42 statt 302
       # Testprogrammen gebündelt (`src/AGENTS.md`, „Integrationstests in Bündeln“); am 26.11.
       # füllten die 300 Programme die 87 GB freien Platz. `df` steht im Schritt „Plattenplatz
@@ -109,6 +111,28 @@ jobs:
           sudo swapon "$ort"
           df -h / /mnt 2> /dev/null || df -h /
           free -h
+      # Der Melder hält das Token, nicht der Bau (LLH-2210): er setzt den Status „Rust-Suite
+      # Wächter“ aus der Datei, die der Wächter im Schritt „Rust-Suite“ schreibt. So steht im
+      # Schritt, der den Code des Stands baut und testet, kein `GH_TOKEN` in der Umgebung.
+      - name: Wächter-Melder starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          stand="$RUNNER_TEMP/waechter-stand"
+          : > "$stand"
+          # Eigene Prozessgruppe (setsid): Der Abschluss hält die ganze Gruppe an, auch ein gerade
+          # laufendes `gh api`, das sonst nach dem Ergebnis noch ein „pending“ setzen könnte.
+          setsid bash -c '
+            zuletzt=""
+            while sleep 5; do
+              jetzt="$(cat "$1" 2> /dev/null || true)"
+              if [ -z "$jetzt" ] || [ "$jetzt" = "$zuletzt" ]; then continue; fi
+              gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state=pending \
+                -f context="Rust-Suite Wächter" -f description="${jetzt:0:139}" > /dev/null 2>&1 || true
+              zuletzt="$jetzt"
+            done' melder "$stand" > /dev/null 2>&1 &
+          echo $! > "$RUNNER_TEMP/waechter-melder.pid"
       - name: Rust-Suite
         # Platte und Speicher jede Minute ins Log, dazu die drei größten Prozesse. Ein Wächter
         # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Knapper Speicher
@@ -120,9 +144,7 @@ jobs:
         # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # Gesetzt wird er vom Melder (Schritt davor); hier steht bewusst kein Token (LLH-2210).
         run: |
           # Ohne `pipefail` zählte nur der Exit von `tee` (unten): Seit LLH-2153 (27.11.) war der
           # Job grün, auch wenn check-all.sh „ROT“ meldete (LLH-2164). `run:` ohne `shell:` läuft
@@ -133,9 +155,9 @@ jobs:
           done
           ausgabe="$RUNNER_TEMP/rust-suite.log"
           : > "$ausgabe"
-          melden() { # <state> <text>
-            gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$1" \
-              -f context="Rust-Suite Wächter" -f description="${2:0:139}" > /dev/null 2>&1 || true
+          melden() { # <text> — der Melder setzt daraus den Status (pending)
+            printf '%s' "$1" > "$RUNNER_TEMP/waechter-stand.neu" \
+              && mv "$RUNNER_TEMP/waechter-stand.neu" "$RUNNER_TEMP/waechter-stand" || true
           }
           ( takt=0 knapp=0
             while sleep 15; do
@@ -145,12 +167,12 @@ jobs:
                 echo "Stand $(date +%H:%M) Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung $(free -m | awk '/^Swap:/ {print $3}') MB belegt;" \
                   "$(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %d MB; ", $2, $1/1024}')"
                 letzte="$(sed 's/\x1b\[[0-9;]*m//g' "$ausgabe" | grep -v '^\s*$' | tail -1 | tr -s ' ')"
-                melden pending "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
+                melden "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
               fi
               if [ "$speicher" -lt 1000 ]; then knapp=$((knapp + 1)); else knapp=0; fi
               if [ "$platte" -lt 5 ] || [ "$knapp" -ge 2 ]; then
                 echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
-                melden pending "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB"
+                melden "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB"
                 free -m
                 ps -eo rss=,args= --sort=-rss | head -15 | cut -c1-200
                 du -sh "${CARGO_TARGET_DIR:-target}" 2> /dev/null || true
@@ -166,6 +188,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          # Erst den Melder anhalten: ein später „pending“ überschriebe sonst das Ergebnis.
+          melder="$(cat "$RUNNER_TEMP/waechter-melder.pid" 2> /dev/null || true)"
+          if [ -n "$melder" ]; then
+            kill -TERM -- "-$melder" 2> /dev/null || kill -TERM "$melder" 2> /dev/null || true
+            for _ in $(seq 50); do kill -0 -- "-$melder" 2> /dev/null || break; sleep 0.1; done
+            kill -KILL -- "-$melder" 2> /dev/null || true
+          fi
           zustand=success
           [ "${{ job.status }}" = success ] || zustand=failure
           gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$zustand" \
@@ -191,6 +220,8 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Kein Rust, kein Chromium, kein Plattenplatz-Schritt — dieser Job braucht nur Node.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
@@ -254,6 +285,8 @@ jobs:
       image: swift@sha256:9096456b6dd5f3dcb1f64152601de3d96f40e48ac98354fefa9ffa9abf2dd6bf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Swift-Kern
         env:
           IOS_SWIFT_PFLICHT: "1"
@@ -273,6 +306,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: JDK (vorinstalliert, Version aus sdk-version.sh)
         run: ./scripts/android/jdk-waehlen.sh
       - name: Kotlin-Kern
@@ -298,6 +333,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           version: 2026.9.1

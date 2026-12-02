@@ -77,6 +77,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Nur bei Bedarf: das Aufräumen kostete auf dem kritischen Pfad über eine Minute, und die
       # heutigen Runner haben genug Platz. Die Schwelle hält den Weg für knappe Images offen.
       - name: Plattenplatz schaffen (nur bei Bedarf)
@@ -147,6 +149,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Über das Skript, nie `apt-get` direkt (LFH-1101).
       - name: System-Werkzeuge für die nativen Crates
         run: ./scripts/apt-pakete.sh nasm

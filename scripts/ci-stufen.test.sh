@@ -466,6 +466,188 @@ for datei in "$ANDROID" "$ANDROIDREL"; do
   pruefe "$(basename "$datei"): JDK über jdk-waehlen.sh" enthaelt "$(code_ohne_kommentar "$datei")" "run: ./scripts/android/jdk-waehlen.sh"
 done
 
+echo "==> ci-stufen: kein PR-Code neben Zugangsdaten (LLH-2210)"
+# Ein Lauf am PR führt den Code des PRs aus (Bau, Tests, Skripte aus dem Arbeitsbaum). Was dort an
+# Zugangsdaten liegt, kann der PR lesen: das Token der Release-App (Bypass auf `alpha`) darf es in
+# keinem solchen Lauf geben, und kein Checkout lässt das `GITHUB_TOKEN` in `.git/config` liegen.
+# Repariert wird nur im Kanal-Lauf (`migrationen-kanal.yml`), der den PR als Daten liest.
+
+# Workflows im Kontext eines PRs: Auslöser `pull_request`/`pull_request_target` und alles, was sie
+# über `uses: ./.github/workflows/…` aufrufen, auch mittelbar (`pr.yml` → `suiten.yml` → `e2e.yml`).
+pr_workflows() { # <ordner>
+  local ordner="$1" f ziel neu=1
+  local -a menge=()
+  for f in "$ordner"/*.yml; do
+    if ausloeser "$f" | grep -qxE 'pull_request(_target)?' || grep -qE '^on:.*pull_request' "$f"; then
+      menge+=("$f")
+    fi
+  done
+  while [ "$neu" = 1 ]; do
+    neu=0
+    for f in ${menge[@]+"${menge[@]}"}; do
+      while IFS= read -r ziel; do
+        ziel="$ordner/$ziel"
+        [ -f "$ziel" ] || continue
+        if ! printf '%s\n' "${menge[@]}" | grep -qxF -- "$ziel"; then menge+=("$ziel"); neu=1; fi
+      done < <(code_ohne_kommentar "$f" | sed -nE 's#^[[:space:]-]*uses:[[:space:]]*\./\.github/workflows/([^[:space:]@]+).*#\1#p')
+    done
+  done
+  for f in ${menge[@]+"${menge[@]}"}; do basename "$f"; done | sort
+}
+# (a) Workflows im PR-Kontext, die ein App-Token erzeugen oder den Schlüssel der App lesen.
+app_token_im_pr() { # <ordner>
+  local f
+  for f in $(pr_workflows "$1"); do
+    if code_ohne_kommentar "$1/$f" \
+      | grep -qE 'create-github-app-token|RELEASE_APP_|toJSON\([[:space:]]*secrets[[:space:]]*\)|secrets\['; then
+      echo "$f"
+    fi
+  done
+}
+# (c) Je Checkout im PR-Kontext ohne `persist-credentials: false` eine Zeile „<datei>:<zeile>“. Ein
+# Schritt ist ein Listeneintrag samt tiefer eingerückter Zeilen; Kommentare zählen nicht.
+checkout_mit_zugang() { # <ordner>
+  local f
+  for f in $(pr_workflows "$1"); do
+    awk -v datei="$f" '
+      function schluss() { if (offen && checkout && !ohne) print datei ":" zeile; offen = 0 }
+      /^[[:space:]]*(#.*)?$/ { next }
+      {
+        match($0, /^ */); einzug = RLENGTH
+        if (offen && einzug <= strich) schluss()
+        if (!offen && $0 ~ /^ *- /) { offen = 1; strich = einzug; checkout = 0; ohne = 0; zeile = NR }
+        if (offen && $0 ~ /uses:[[:space:]]*actions\/checkout@/) checkout = 1
+        if (offen && $0 ~ /^[[:space:]]*persist-credentials:[[:space:]]*false([[:space:]]|$)/) ohne = 1
+      }
+      END { schluss() }
+    ' "$1/$f"
+  done
+}
+# (b) `perl -…i` (an Ort und Stelle) ohne `--`: ein Dateiname wie `-e;BEGIN{…}` liefe als Programm
+# (CI-02). Geprüft wird der perl-Aufruf bis zum nächsten `|`, `;` oder `&`, mit `-i` an beliebiger
+# Stelle; `-M…`/`-m…`/`-I…` (Modul, Suchpfad) zählen nicht als Schalter. Je Fund
+# „<datei>:<zeile>:<text>“; Kommentarzeilen zählen nicht.
+perl_ohne_ende() { # <pfad>…
+  grep -rnE --include='*.sh' --include='*.bash' --include='*.yml' \
+    '(^|[^[:alnum:]_])perl[[:space:]]' "$@" 2> /dev/null \
+    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' \
+    | awk '{
+        text = $0; sub(/^[^:]+:[0-9]+:/, "", text)
+        if (!match(text, /(^|[^[:alnum:]_])perl[[:space:]][^|;&]*/)) next
+        aufruf = substr(text, RSTART, RLENGTH) " "
+        if (aufruf ~ /[[:space:]]-[0-9a-ln-zA-HJ-LN-Z]*i/ && aufruf !~ /[[:space:]]--[[:space:]]/) print
+      }' || true
+}
+
+pruefe "PR-Kontext umfasst pr.yml, suiten.yml, e2e.yml und migrationen.yml" \
+  test -n "$(pr_workflows "$WF" | tr '\n' ' ' | grep -E 'e2e\.yml.*migrationen\.yml.*pr\.yml.*suiten\.yml')"
+pruefe "migrationen-kanal.yml gehört nicht zum PR-Kontext" fehlt "$(pr_workflows "$WF")" "migrationen-kanal.yml"
+pruefe "(a) kein App-Token in einem Workflow im PR-Kontext" test -z "$(app_token_im_pr "$WF")"
+pruefe "(a) der Kanal-Lauf erzeugt das App-Token weiter" enthaelt "$(code_ohne_kommentar "$MIGK")" "create-github-app-token"
+pruefe "(b) kein perl -i ohne -- in scripts/ und den Workflows" test -z "$(perl_ohne_ende "$SKRIPTE" "$WF")"
+pruefe "(c) jeder Checkout im PR-Kontext ohne Zugangsdaten" test -z "$(checkout_mit_zugang "$WF")"
+
+# Negativproben: jede Regel schlägt an einem kleinen Gegenbeispiel an, sonst wäre sie wertlos.
+probe="$(mktemp -d)"
+cat > "$probe/pr-boese.yml" << 'EOF'
+on:
+  pull_request:
+jobs:
+  bauen:
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          fetch-depth: 0
+          # persist-credentials: false
+      - uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3
+      - run: ./scripts/check-all.sh
+  aufruf:
+    uses: ./.github/workflows/aufgerufen.yml
+EOF
+cat > "$probe/aufgerufen.yml" << 'EOF'
+on:
+  workflow_call:
+jobs:
+  innen:
+    steps:
+      - name: Checkout
+        uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+EOF
+cat > "$probe/pr-gut.yml" << 'EOF'
+on:
+  pull_request:
+jobs:
+  bauen:
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+        with:
+          persist-credentials: false
+      - run: echo ok
+EOF
+cat > "$probe/kanal.yml" << 'EOF'
+on:
+  push:
+jobs:
+  pushen:
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000 # v7
+      - uses: actions/create-github-app-token@0000000000000000000000000000000000000000 # v3
+EOF
+pruefe "Gegenprobe: PR-Kontext folgt dem Aufruf, ohne Push-Workflow" \
+  test "$(pr_workflows "$probe" | tr '\n' ' ')" = "aufgerufen.yml pr-boese.yml pr-gut.yml "
+pruefe "Gegenprobe (a): App-Token im PR-Workflow fällt auf, im Push-Workflow nicht" \
+  test "$(app_token_im_pr "$probe" | tr '\n' ' ')" = "pr-boese.yml "
+for z in 'ALLE: ${{ toJSON(secrets) }}' 'S: ${{ secrets[format('"'"'{0}_KEY'"'"', '"'"'X'"'"')] }}'; do
+  printf 'on:\n  pull_request:\njobs:\n  j:\n    env:\n      %s\n' "$z" > "$probe/pr-geheim.yml"
+  pruefe "Gegenprobe (a): Geheimnisse über ${z%%:*} fallen auf" enthaelt "$(app_token_im_pr "$probe")" "pr-geheim.yml"
+done
+rm -f "$probe/pr-geheim.yml"
+pruefe "Gegenprobe (c): Checkout mit Zugangsdaten fällt auf, auch im aufgerufenen und mit Kommentar" \
+  test "$(checkout_mit_zugang "$probe" | tr '\n' ' ')" = "aufgerufen.yml:6 pr-boese.yml:6 "
+p=perl
+printf '%s -pi -e %s "$f"\n' "$p" "'s/a/b/'" > "$probe/boese.sh"
+printf 'X=1 %s -0 -i.bak -pe %s "$f"\n' "$p" "'s/a/b/'" >> "$probe/boese.sh"
+printf '%s -pi -e %s -- "$f"\n' "$p" "'s/a/b/'" > "$probe/gut.sh"
+printf '# %s -pi -e %s "$f"\n' "$p" "'s/a/b/'" >> "$probe/gut.sh"
+printf '%s -ne %s "$f"\n' "$p" "'print'" >> "$probe/gut.sh"
+printf '%s -ne %s "$f" | grep -i x\n' "$p" "'print'" >> "$probe/gut.sh"
+printf '%s -Ilib -MList::Util -e 1\n' "$p" >> "$probe/gut.sh"
+printf '%s -pe %s -i "$f"\n' "$p" "'s/a/b/'" >> "$probe/boese.sh"
+pruefe "Gegenprobe (b): perl -i ohne -- fällt auf, auch hinter dem Programm; mit -- oder im Kommentar nicht" \
+  test "$(perl_ohne_ende "$probe" | cut -d: -f1,2 | sed "s#^$probe/##" | tr '\n' ' ')" = "boese.sh:1 boese.sh:2 boese.sh:3 "
+rm -rf "$probe"
+
+# Die einzelnen Stellen (LLH-2210): der PR-Lauf meldet nur Status und führt nichts aus dem PR aus.
+m="$(code_ohne_kommentar "$MIG")"
+pruefe "migrationen.yml: kein Rückfall auf die Skripte des PRs" fehlt "$m" 'elif [ -f scripts/'
+pruefe "migrationen.yml: kein Skript aus dem Arbeitsbaum kopiert" fehlt "$m" 'cp scripts/'
+pruefe "migrationen.yml: API-Routen mit dem Skript des Ziel-Branches auf dem PR-Baum" \
+  enthaelt "$m" '"$skript" "$GITHUB_WORKSPACE" --basis "origin/$BASIS"'
+pruefe "migrationen.yml: kein Autofix mehr" fehlt "$m" "migrationen-autofix.sh"
+pruefe "migrationen.yml: schreibt keine Kommentare (pull-requests: write)" fehlt "$m" "pull-requests: write"
+# Ein Schritt eines Jobs nach Namen (ohne die Zeile davor), leer, wenn es ihn nicht gibt.
+schritt() { # <datei> <job> <name>
+  job "$1" "$2" | awk -v name="$3" '
+    /^ *- / { match($0, /^ */); e = RLENGTH; an = 0 }
+    /^ *- name: / { z = $0; sub(/^ *- name: */, "", z); an = (z == name) }
+    /^ *[^ -]/ { match($0, /^ */); if (RLENGTH <= e) an = 0 }
+    an { print }
+  '
+}
+u="$(schritt "$MIGK" offene-prs "Rote PRs umnummerieren (ohne Token)")"
+pruefe "migrationen-kanal.yml: umnummeriert wird ohne Push" enthaelt "$u" "migrationen-autofix.sh --nur-vorbereiten"
+pruefe "migrationen-kanal.yml: Umnummerieren ohne jedes Token" fehlt "$u" "TOKEN"
+pu="$(schritt "$MIGK" offene-prs "Umnummerierte PRs pushen")"
+pruefe "migrationen-kanal.yml: der Push-Schritt bekommt das App-Token" enthaelt "$pu" 'APP_TOKEN: ${{ steps.app-token.outputs.token }}'
+pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migrationen-autofix.sh --nur-pushen"
+pruefe "migrationen-kanal.yml: das App-Token steht in genau einem Schritt" \
+  test "$(code_ohne_kommentar "$MIGK" | grep -c 'steps.app-token.outputs.token }}')" = 1
+r="$(schritt "$SUITEN" rust "Rust-Suite")"
+pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur rust"
+pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
+pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
+  enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"
+
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
 pruefe "ruleset.yml: nur auf alpha" enthaelt "$(kopf_code "$RULESET")" "branches: [alpha]"

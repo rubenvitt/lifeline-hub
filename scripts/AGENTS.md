@@ -138,6 +138,32 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   kürzt. Es beobachtet und sperrt nicht (kein Status, kein Pflicht-Check): erst zeigen, wie oft
   es anschlägt, dann entscheiden. Im PR steht unter „Geprüft“, ob die Prüfung strenger oder
   lockerer wird und warum. Eine neue Prüfung kommt in die Liste in `ist_gate_datei`.
+- **Kein PR-Code neben Zugangsdaten** (LLH-2210, Nachtrag in ADR-0049): Was im Kontext eines PRs
+  läuft (Auslöser `pull_request`/`pull_request_target` und jeder davon aufgerufene Workflow, also
+  auch `suiten.yml` und `e2e.yml`), kann der PR lesen.
+  - **Kein Token der Release-App** dort (`create-github-app-token`, `RELEASE_APP_*`): die App hat
+    Bypass auf `alpha`. Den **Migrations-Autofix** gibt es nur noch im Kanal-Lauf
+    (`migrationen-kanal.yml`, beim nächsten Push auf den Ziel-Branch), in zwei Hälften:
+    `migrationen-autofix.sh --nur-vorbereiten` rechnet mit dem PR-Inhalt ohne Token und ohne Netz,
+    `--nur-pushen` bekommt das Token als Kopfzeile nur in seinem Schritt. `migrationen.yml` meldet
+    nur Status (rot mit Hinweis auf `check-migrationen.sh --umnummerieren` und den Kanal-Lauf).
+  - **Prüfskripte im PR-Lauf nur vom Ziel-Branch** (`migrationen.yml`): `check-migrationen.sh`,
+    `check-adr-nummern.sh`, `gate-dateien.sh`, `check-api-routen.sh` (dieses mit dem PR-Baum als
+    Wurzel-Argument). Nie ein Rückfall auf die Fassung des PRs: fehlt `check-migrationen.sh` auf
+    dem Ziel-Branch, wird der Pflicht-Status `error`; die übrigen entfallen mit Hinweis.
+  - **Jeder Checkout dort mit `persist-credentials: false`**; ein Abruf, der Zugang braucht,
+    bekommt das Token als `http.extraheader` nur in der Umgebung seines Schritts. Ein Schritt, der
+    Code des PRs baut oder testet, hat kein Token in der Umgebung (Rust-Suite: den Status
+    „Rust-Suite Wächter“ setzt ein eigener Melder-Schritt aus einer Datei). Das ist **keine
+    Schutzgrenze**: Der Melder läuft auf demselben Runner unter demselben Benutzer, PR-Code kann
+    sein Token aus `/proc` lesen. Es hält das Token nur aus Logs und Umgebung des Bauschritts;
+    gefälschte Status (CI-04) verhindert erst LLH-2210b (Pflicht-Checks nur von der Prüf-App).
+  - **`perl -i` immer mit `--` vor den Pfaden**: ein Dateiname aus dem PR wie `-e;BEGIN{…}` liefe
+    sonst als Programm (CI-02, `check-migrationen.test.sh` Fall 20).
+  - Wächter: `ci-stufen.test.sh`, Abschnitt „kein PR-Code neben Zugangsdaten“, mit Gegenproben.
+    Grenze: Schritte eines Jobs teilen sich den Runner; die Trennung nach Schritten schützt nur,
+    solange kein PR-Code läuft. Offen: `ios-helfer.yml` und `android-helfer.yml` bauen PR-Code mit
+    Signier-Geheimnissen (kein App-Token, LLH-2211).
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:
   Push auf einen Ziel-Branch, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
   ist. Was er tut und warum, steht im Skriptkopf; die Grenzen belegt `stau-waechter.test.sh`.
@@ -264,7 +290,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `scripts/api-routen-bestand.txt`, der gegenüber der Merge-Base mit `origin/alpha` nicht wächst
   (nicht mehr Zeilen; eine neue Zeile übersetzt eine weggefallene, LLH-2060; im
   Bündel `schnell` fehlt der Ref; durchgesetzt in `migrationen.yml`, Schritt „Bestand der
-  deutschen API-Routen“, ohne eigenen Status). Nach einem
+  deutschen API-Routen“, mit dem Skript des Ziel-Branches, ohne eigenen Status). Nach einem
   Umbenennungspaket: `scripts/check-api-routen.sh --bestand > scripts/api-routen-bestand.txt`.
 - **Der Dev-Seed läuft mit seinem Feature** (LFH-912, Schritt 15, Bündel `rust`): Schritt 4
   baut ohne Features und sieht `src/dev/`, `/api/dev/users`, `tests/dev_present.rs` und den
