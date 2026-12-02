@@ -122,6 +122,8 @@ const neuesteZuerst = (a: VerpflegungAusgabe) =>
 const KEINE_SAMMLUNG = 'keine Sammlung';
 /** Kurzgrund an allen Zähltasten eines vergangenen Zeitfensters (D7). */
 const ZEITFENSTER_VORBEI = 'Zeitfenster vorbei';
+/** Kurzgrund an allen Zähltasten eines Geräts, dessen eigene Stelle aufgelöst ist (LLH-2374). */
+const STELLE_AUFGELOEST = 'Stelle aufgelöst';
 
 /** Eine Zeile, die nie umbricht und sich mit „…“ kürzt: ein Tipp ändert so keine Höhe (D3). */
 const einzeilig = {
@@ -171,7 +173,8 @@ function davon(b: Buendel): string {
  * Hand-Wahl gilt bis zum Verlassen und wird am Desktop gemerkt, am Gerät nicht (LLH-1048). Ein
  * Wechsel bucht das offene Bündel an der alten Stelle (`useAusgabeSammlung`). Ein an eine
  * Verpflegungsstelle gebundenes Gerät (LLH-1048 Teil II, `eigeneStelle`) wählt nicht: seine Stelle
- * steht fest als Text mit ihrem Ist, und jedes Bündel und jeder Nachtrag trägt sie.
+ * steht fest als Text mit ihrem Ist, und jedes Bündel und jeder Nachtrag trägt sie. Ist sie
+ * aufgelöst, sind die Zähltasten gesperrt („Stelle aufgelöst“, LLH-2374); nachtragen geht weiter.
  *
  * Empfänger (LLH-1055 Teil II, Entscheidung LLH-1024 F3): Am Platz `ausgabe-empfaenger` steht die
  * Wahl „ohne Empfänger“ (Vorgabe, das Zählen bleibt so schnell wie ohne), eine Einheit (Abholung)
@@ -296,7 +299,8 @@ export default function AusgabeAnsicht() {
   }
   const festgehalten = festeWahl?.schluessel === wahlSchluessel ? festeWahl.stelle : null;
   // Eine inzwischen aufgelöste Stelle fällt aus der Wahl. Am gebundenen Gerät gilt die eigene,
-  // auch aufgelöst: dann lehnt der Server eine neue Ausgabe ab (409), eine vorher gezählte nicht.
+  // auch aufgelöst: dann sind die Zähltasten gesperrt (LLH-2374), ein Nachtrag mit Zeitpunkt
+  // davor geht weiter; der Server lehnt eine neue Ausgabe ab (409), eine vorher gezählte nicht.
   const gewaehlteStelle = feste ? feste.id : isWaehlbar(festgehalten) ? festgehalten : null;
   const selectStelle = (sid: number | null) => {
     setFesteWahl({ schluessel: wahlSchluessel, stelle: sid });
@@ -325,6 +329,13 @@ export default function AusgabeAnsicht() {
   // Zählen und Nachtragen sind am Spiegel ein Antrag (LLH-1492, D13); Zurücknehmen bleibt gesperrt.
   const darfZaehlen = darfBeantragen(einsatzQuery.data);
   const vergangen = zf != null && istVergangen(zf, jetzt);
+  // Die eigene Stelle eines gebundenen Geräts ist aufgelöst (LLH-2374): jede neue Zählung läge
+  // nach der Auflösung, der Server lehnte sie ab (409). Die Auflösung ist endgültig; die Sperre
+  // hängt deshalb am Status, den das Gerät kennt, auch ohne Netz aus der gespeicherten Lesung.
+  // Kam die Auflösung nicht an, zählt es weiter und merkt vor; der Server entscheidet beim
+  // Nachsenden nach dem Zeitpunkt. Nachtragen mit Zeitpunkt davor bleibt offen.
+  const stelleAufgeloest =
+    feste != null && stellen.some((s) => s.id === feste.id && s.status === 'aufgeloest');
 
   const vorgemerkt = useVorgemerkteAusgaben(benutzer?.id, einsatzId);
   const ausstehend = useMemo(
@@ -342,7 +353,9 @@ export default function AusgabeAnsicht() {
     benutzerId: benutzer?.id,
     einsatzId,
     zeitfenster: zf ? { id: zf.id, bezeichnung: zf.bezeichnung } : null,
-    vergangen,
+    // Wie ein vergangenes Zeitfenster (D7): neue Tipps zählen nicht, eine offene Sammlung geht
+    // sofort hinaus, und ihre Ablehnung steht als „Nicht gebucht“ an den Tasten.
+    vergangen: vergangen || stelleAufgeloest,
     stelleId: gewaehlteStelle,
     empfaenger: gewaehlterEmpfaenger,
     onGebucht: (ausgabeId, b) => {
@@ -438,7 +451,13 @@ export default function AusgabeAnsicht() {
   );
 
   // Gründe der Sperren; einer gilt für alle Zähltasten, „keine Sammlung“ nur für „−1“ und „Buchen“.
-  const tastenGrund = !darfZaehlen ? rechteText : vergangen ? ZEITFENSTER_VORBEI : null;
+  const tastenGrund = !darfZaehlen
+    ? rechteText
+    : stelleAufgeloest
+      ? STELLE_AUFGELOEST
+      : vergangen
+        ? ZEITFENSTER_VORBEI
+        : null;
   const tastenGesperrt = tastenGrund != null;
   const zuruckGesperrt = tastenGesperrt || !sammlung.offen;
   const grundText = tastenGrund ?? (sammlung.offen ? '' : KEINE_SAMMLUNG);

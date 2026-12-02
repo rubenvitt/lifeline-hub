@@ -563,6 +563,7 @@ Zeitfensters“), und „Noch nicht verpflegt“ MUST die Summe anderswo verrech
 - **WHEN** die Einsatzleitung die Feldküche auflöst
 - **THEN** bleibt das Gerät gekoppelt und liest weiter
 - **AND** antwortet der Server auf eine neue Ausgabe mit 409, eine vor der Auflösung gezählte nimmt er an
+- **AND** sperrt das Gerät seine Zähltasten mit dem Grund „Stelle aufgelöst“, sobald es die Auflösung kennt, auch ohne Netz; eine offene Sammlung geht sofort hinaus, „Ausgabe nachtragen“ bleibt bedienbar
 
 #### Scenario: Kopf nennt die Stelle
 
