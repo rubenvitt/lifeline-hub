@@ -6,7 +6,7 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
 `check-openspec-eingefroren.sh` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
@@ -199,15 +199,22 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `scripts/check-toolversionen.sh`, Schritt 12, Bündel `schnell`, Selbsttest daneben):
   - **Node und pnpm stehen nur in `[tools]` von `mise.toml`**: Skripte rufen
     `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
-    `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages)
-    und der Devcontainer spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
+    `engines.node` (Wurzel, `frontend/`, `website/`) und `website/.node-version` (Cloudflare Pages)
+    spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
     `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills. Vitest bricht unter einer anderen
     Node-Hauptversion als `engines.node` vor dem ersten Test ab (`frontend/src/test/suitenNode.ts`,
     LLH-2134).
   - **mise selbst:** jeder Aufruf von `jdx/mise-action` trägt `version:` im `with:`, alle
     dieselbe Zahl; gehoben wird überall in einem Commit. Ohne `version:` lädt die Action das
-    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Ein `mise.lock` gibt
-    es noch nicht.
+    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Der Devcontainer
+    holt mise über `scripts/mise-installieren.sh` (Version und SHA-256 je Linux-Architektur nur
+    dort), dieselbe Zahl wie die Workflows.
+  - **Prüfsummen in `mise.lock`** (LLH-2355): je Werkzeug und Plattform aus `lockfile_platforms`
+    (`[settings]` in `mise.toml`) URL und `sha256`. Jeder Workflow mit `jdx/mise-action` setzt
+    `MISE_LOCKED: 1` im obersten `env:` (wiederverwendete Workflows erben das env nicht), der
+    Devcontainer installiert mit `MISE_LOCKED=1 mise install`. mise ab 2026.11.10. Wer Node oder
+    pnpm hebt, führt `mise lock` aus und committet beide Dateien; in der Cloud-Sitzung geht das
+    nicht (GitHub-Release-Dateien gesperrt), dann auf einem Rechner mit Netz.
   - **Rust steht nur in `rust-toolchain.toml`**, als exakte Version `MAJOR.MINOR.PATCH` (kein
     Kanal), Profil `minimal` mit `rustfmt` und `clippy`. Workflows rufen
     `rustup toolchain install --no-self-update` ohne Toolchain; Ziele und `llvm-tools-preview`

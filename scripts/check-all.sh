@@ -405,6 +405,9 @@ schritt_8() {
   # Das gepinnte nasm des macOS-Bauschritts (LLH-2212): ein Archiv mit falscher Prüfsumme darf nie
   # gebaut werden, sonst liefe fremder Code im Release-Bau. Ohne Netz.
   "$ROOT/scripts/nasm-installieren.test.sh"
+  # Das gepinnte mise des Devcontainers (LLH-2355): ein Archiv mit falscher Prüfsumme darf nie
+  # installiert werden; danach installiert dieses mise Node und pnpm. Ohne Netz.
+  "$ROOT/scripts/mise-installieren.test.sh"
   # Upload zu TestFlight (LLH-1978): ein Alpha-Build in TestFlight, ein Build mit fremder Version
   # oder ein API-Schlüssel im Log fiele erst am Release auf. Attrappen statt Xcode, ohne Netz.
   "$ROOT/scripts/ios/testflight.test.sh"

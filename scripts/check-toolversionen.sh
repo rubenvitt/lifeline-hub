@@ -9,7 +9,7 @@
 #   - `engines.node` in denselben drei package.json (pnpm prüft die Node-Version)
 #   - website/.node-version: Cloudflare Pages baut die Website mit der Node-Version aus dieser
 #     Datei und liest `engines` nicht (LLH-1884; ohne Datei nahm es seine Vorgabe 22.x)
-#   - die Node-Version des Devcontainers (.devcontainer/devcontainer.json)
+#   - der Devcontainer holt Node/pnpm über mise (kein Node-Feature, kein corepack; LLH-2355)
 #
 # Dazu die Prüfsummen (LLH-2355): mise.lock nennt Node und pnpm in genau dieser Version, mit
 # sha256 und https-URL für jede Plattform aus `lockfile_platforms`; jeder Workflow mit
@@ -105,8 +105,24 @@ if [ -f "$ROOT/website/.node-version" ]; then
   node_version_datei="$(head -n 1 "$ROOT/website/.node-version" | tr -d '[:space:]')"
 fi
 pruefe_gleich "website/.node-version (Cloudflare Pages)" "$NODE" "$node_version_datei"
-pruefe_gleich ".devcontainer Node" "$NODE" \
-  "$(json_wert "$ROOT/.devcontainer/devcontainer.json" $'features\x1fghcr.io/devcontainers/features/node:1\x1fversion')"
+# Der Devcontainer holt Node und pnpm wie die CI über mise aus mise.lock (LLH-2355), nicht über das
+# Node-Feature oder corepack: beide lüden ohne Prüfsumme aus dem Repo.
+if [ -n "$(json_wert "$ROOT/.devcontainer/devcontainer.json" $'features\x1fghcr.io/devcontainers/features/node:1')" ]; then
+  melde ".devcontainer/devcontainer.json nutzt das Node-Feature; Node kommt dort über mise (post-create.sh)."
+fi
+post_create="$ROOT/.devcontainer/post-create.sh"
+if [ ! -f "$post_create" ]; then
+  melde ".devcontainer/post-create.sh fehlt."
+else
+  grep -vE '^[[:space:]]*#' "$post_create" | grep -q 'corepack' &&
+    melde ".devcontainer/post-create.sh ruft corepack; pnpm kommt dort über mise."
+  if grep -vE '^[[:space:]]*#' "$post_create" | grep -q 'scripts/mise-installieren.sh' &&
+    grep -vE '^[[:space:]]*#' "$post_create" | grep -qE '^[[:space:]]*MISE_LOCKED=1 mise install([[:space:]]|$)'; then
+    echo "    ok   .devcontainer: mise aus scripts/mise-installieren.sh, MISE_LOCKED=1 mise install"
+  else
+    melde ".devcontainer/post-create.sh holt mise nicht über scripts/mise-installieren.sh oder installiert nicht mit \`MISE_LOCKED=1 mise install\`."
+  fi
+fi
 
 # ── mise.lock (LLH-2355) ─────────────────────────────────────────────────────────────
 # Version und sha256 je Werkzeug und Plattform. CI installiert mit MISE_LOCKED=1, dann bricht
@@ -193,8 +209,8 @@ else
 fi
 
 # Jeder Workflow mit mise-action installiert gesperrt (MISE_LOCKED im obersten env-Block, denn
-# wiederverwendete Workflows erben das env des Aufrufers nicht) und mit einer mise-Version, die die
-# Lockdatei versteht.
+# wiederverwendete Workflows erben das env des Aufrufers nicht). Die mise-Version prüft der
+# Abschnitt zu jdx/mise-action unten.
 if [ -d "$ROOT/.github/workflows" ]; then
   for wf in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
     [ -f "$wf" ] || continue
@@ -211,15 +227,6 @@ if [ -d "$ROOT/.github/workflows" ]; then
       1 | true) echo "    ok   $name MISE_LOCKED" ;;
       *) melde "$name nutzt jdx/mise-action ohne \`MISE_LOCKED: 1\` im obersten env-Block." ;;
     esac
-    while IFS= read -r v; do
-      if [ "$(printf '%s\n%s\n' "$MISE_MINDEST" "$v" | sort -V | head -n 1)" != "$MISE_MINDEST" ]; then
-        melde "$name: mise-action mit version $v; mise.lock braucht mise ≥ $MISE_MINDEST."
-      fi
-    done < <(awk '
-      /jdx\/mise-action/ { drin = 1; next }
-      drin && /^[[:space:]]*-[[:space:]]/ { drin = 0 }
-      drin && /^[[:space:]]+version:/ { w = $0; sub(/^[^:]*:[[:space:]]*/, "", w); sub(/[[:space:]]*#.*$/, "", w); gsub(/["\047]/, "", w); print w }
-    ' "$wf")
   done
 fi
 
@@ -291,6 +298,23 @@ if [ -n "$mise_aufrufe" ]; then
     printf '%s\n' "$mise_aufrufe" | sed "s|^$ROOT/|        - |" >&2
   elif [ -z "$ohne_version" ]; then
     echo "    ok   jdx/mise-action: $(printf '%s\n' "$mise_aufrufe" | grep -c .) Aufrufe, alle version $zahlen"
+  fi
+fi
+
+# mise.lock (LLH-2355) versteht erst mise ab $MISE_MINDEST; der Devcontainer nimmt dieselbe Zahl
+# wie die Workflows aus scripts/mise-installieren.sh.
+if [ -n "$mise_aufrufe" ] && [ "$(printf '%s\n' "$zahlen" | grep -c .)" -eq 1 ]; then
+  if [ "$(printf '%s\n%s\n' "$MISE_MINDEST" "$zahlen" | sort -V | head -n 1)" != "$MISE_MINDEST" ]; then
+    melde "jdx/mise-action mit mise $zahlen; mise.lock braucht mise ≥ $MISE_MINDEST."
+  fi
+  mise_skript="$ROOT/scripts/mise-installieren.sh"
+  mise_devcontainer=""
+  [ -f "$mise_skript" ] &&
+    mise_devcontainer="$(sed -nE 's/^MISE_VERSION="?([^"]*)"?[[:space:]]*$/\1/p' "$mise_skript" | head -n 1)"
+  if [ "$mise_devcontainer" = "$zahlen" ]; then
+    echo "    ok   scripts/mise-installieren.sh (Devcontainer) = mise $zahlen"
+  else
+    melde "scripts/mise-installieren.sh (Devcontainer) nennt mise '${mise_devcontainer:-<fehlt>}', jdx/mise-action '$zahlen'."
   fi
 fi
 
