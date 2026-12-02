@@ -34,6 +34,7 @@ import { globalKeys } from '../api/queryKeys';
 import { kartenBauStatus, offlineKarteStatus, type StatusDarstellung } from '../theme/statusFarben';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
+import { istBetreiber } from '../einsatz/schreibrecht';
 
 /** Bau-Status-Werte, während derer die Bau-Status-Zeile pollt (2 s) — analog Download-Polling. */
 const AKTIVE_BAU_STATUS: BauStatus[] = ['queued', 'building', 'uploading', 'publishing'];
@@ -60,12 +61,12 @@ function standAusUrl(url: string | null | undefined): string | null {
 
 /**
  * Verwaltungstabelle der Offline-Karten (MBTiles) mit In-App-Download-Manager. Lesen für alle
- * Admin-Bereichs-Berechtigten; Schreiben nur System-Admin. Solange eine Zeile lädt, pollt die
+ * Admin-Bereichs-Berechtigten; Schreiben nur der Betreiber (LLH-2222). Solange eine Zeile lädt, pollt die
  * Liste (Status-Polling statt SSE).
  */
 export default function OfflineKartenVerwaltung() {
   const { benutzer } = useAuth();
-  const istAdmin = benutzer?.system_rolle === 'admin';
+  const betreiber = istBetreiber(benutzer);
   // Außerhalb eines Einsatzes: Konventionen der Organisation, sonst Vorgabe (LLH-1061).
   const { zeitpunkt } = useAnzeigeKonventionen();
   const qc = useQueryClient();
@@ -83,7 +84,7 @@ export default function OfflineKartenVerwaltung() {
   const bauStatusQuery = useQuery({
     queryKey: globalKeys.adminKarteBereich('bau-status'),
     queryFn: ladeBauStatus,
-    enabled: istAdmin && bauVerfuegbar,
+    enabled: betreiber && bauVerfuegbar,
     // Verschachtelter Status (`j.status.status`) — der karten-service reicht ihn roh durch.
     refetchInterval: (query) =>
       query.state.data?.some((j) => AKTIVE_BAU_STATUS.includes(j.status.status)) ? 2000 : false,
@@ -327,7 +328,7 @@ export default function OfflineKartenVerwaltung() {
       // Spaltenschalter mitgezählt.
       abBreite: 'lg',
     },
-    ...(istAdmin
+    ...(betreiber
       ? ([
           {
             title: 'Aktionen',
@@ -378,7 +379,7 @@ export default function OfflineKartenVerwaltung() {
 
   return (
     <>
-      {istAdmin && (
+      {betreiber && (
         <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
           <Knopfreihe data-lfh="offline-karten-werkzeuge">
             {/* Ein Weg für den Regelfall: bauen (falls nötig) + laden hinter einem Button. */}
@@ -406,9 +407,9 @@ export default function OfflineKartenVerwaltung() {
         </div>
       )}
       {statusQuery.data && (
-        <AutoAktualisierungZeile status={statusQuery.data} istAdmin={istAdmin} />
+        <AutoAktualisierungZeile status={statusQuery.data} betreiber={betreiber} />
       )}
-      {istAdmin && bauVerfuegbar && aktiveBauten.length > 0 && (
+      {betreiber && bauVerfuegbar && aktiveBauten.length > 0 && (
         <div style={{ marginBottom: token.margin }}>
           <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
             {aktiveBauten.map((j) => (

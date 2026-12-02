@@ -72,6 +72,14 @@ export function adminFixture(overrides: Partial<BenutzerAnzeige> = {}): Benutzer
   });
 }
 
+/**
+ * Admin, der Betreiber ist (LLH-2222, ADR-0135): an einer Instanz mit einer Organisation jeder
+ * System-Admin. Nur er sieht Datenträger, Anmeldeweg-Schalter und die Karten-Registry bedienbar.
+ */
+export function betreiberFixture(overrides: Partial<MeAntwort> = {}): MeAntwort {
+  return { ...adminFixture(), betreiber: true, ...overrides };
+}
+
 /** Rückgabe eines gemockten `useAuth` mit festem Benutzer und Stub-Aktionen. */
 export function authWertFixture(benutzer: MeAntwort | null): ReturnType<typeof useAuth> {
   return {

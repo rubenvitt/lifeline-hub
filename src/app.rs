@@ -57,6 +57,9 @@ pub struct AppState {
     /// Mindestplatz und Hinweisgrenze je Einsatz bei Uploads (LLH-2188, `speicher`). Vorgabe:
     /// keine Schranke.
     pub speicher: crate::speicher::Speichergrenzen,
+    /// Wer Betreiber ist (`--betreiber`, LLH-2222, ADR-0135). Vorgabe: keine Angabe, also an
+    /// einer Ein-Org-Instanz jeder System-Admin.
+    pub betreiber: crate::auth::betreiber::Betreiber,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -3583,6 +3586,7 @@ mod tests {
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
             speicher: Default::default(),
+            betreiber: Default::default(),
         }
     }
 

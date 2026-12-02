@@ -132,7 +132,15 @@ immer anmelden kann. „Passkey“ bleibt an, solange sich ein Admin am Hub eine
 können nicht abgeschaltet werden, solange sich ein Admin hier nur per Passkey anmelden darf“. Wie Personen sich anmelden, beschreibt
 [Anmelden und Abmelden](anmelden-abmelden.md).
 
+Ein- und ausschalten darf nur der Betreiber, denn die Anmeldeverfahren gelten für alle
+Organisationen auf dem Server; alle anderen sehen „Nur Ansicht · nur Betreiber“.
+
 ### Wer was darf
 
 Die Verwaltung erreichen System-Admins und Führungskräfte der Organisation. Ändern dürfen nur
 System-Admins; alle anderen sehen „Nur Ansicht · nur System-Admin“.
+
+Was für den ganzen Server gilt, ändert nur der **Betreiber**: Anmeldeverfahren,
+[Karten](karten.md), die Warnung zum Datenträger und die Sicherung. Auf einem Server mit einer
+Organisation ist jeder System-Admin Betreiber. Trägt der Server mehrere Organisationen, nennt der
+Betreiber beim Start die Konten, die Betreiber sind; ohne diese Angabe ist es niemand.

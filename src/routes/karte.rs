@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{BetreiberUser, CurrentUser};
 use crate::config::{default_online_styles, OfflineKatalogEintrag, OnlineStyle, OnlineStyleTyp};
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -709,7 +709,7 @@ pub async fn copernicus_bild_kachel(
     }
 }
 
-// ===== Admin-CRUD der Karten-Registry (alle hinter AdminUser) =====
+// ===== Admin-CRUD der Karten-Registry (alle hinter BetreiberUser, LLH-2222) =====
 
 fn default_aktiv() -> bool {
     true
@@ -981,7 +981,7 @@ fn validiere_online(body: OnlineQuelleBody) -> Result<OnlineQuelleEingabe, AppEr
 }
 
 /// GET /api/map/online-sources — alle Online-Quellen. Lesen: admin ODER Führungskraft
-/// (read-only), Muster wie `org_einstellungen` — Schreiben bleibt admin-only.
+/// (read-only), Muster wie `org_einstellungen` — Schreiben nur der Betreiber (LLH-2222).
 pub async fn online_liste(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
@@ -991,9 +991,10 @@ pub async fn online_liste(
     }
     let mut quellen = repo::liste_online_quellen(&state.pool).await?;
     // darf_admin_bereich() schließt Führungskräfte (read-only) ein. Die Upstream-`url` einer
-    // proxied Quelle enthält den Key → nur dem echten Admin (der sie eingegeben hat) im Klartext
-    // zeigen, für alle anderen maskieren.
-    if !benutzer.ist_admin() {
+    // proxied Quelle enthält den Key → nur dem Betreiber (der sie eingegeben hat) im Klartext
+    // zeigen, für alle anderen maskieren, auch den Admin einer Org (LLH-2222).
+    let mut conn = state.pool.acquire().await?;
+    if !state.betreiber.ist_betreiber(&mut conn, &benutzer).await? {
         for q in &mut quellen {
             if q.proxy {
                 q.url = "***".into();
@@ -1006,7 +1007,7 @@ pub async fn online_liste(
 /// POST /api/map/online-sources — neue Online-Quelle anlegen (Admin).
 pub async fn online_anlegen(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     JsonBody(body): JsonBody<OnlineQuelleBody>,
 ) -> Result<(StatusCode, Json<OnlineQuelle>), AppError> {
     let eingabe = validiere_online(body)?;
@@ -1015,7 +1016,7 @@ pub async fn online_anlegen(
 }
 
 /// GET /api/map/online-sources/catalog — kuratierter Vorschlagskatalog (eingebaute Shortlist).
-pub async fn online_katalog(_admin: AdminUser) -> Result<Json<Vec<OnlineStyle>>, AppError> {
+pub async fn online_katalog(_betreiber: BetreiberUser) -> Result<Json<Vec<OnlineStyle>>, AppError> {
     Ok(Json(default_online_styles()))
 }
 
@@ -1025,7 +1026,7 @@ pub async fn online_katalog(_admin: AdminUser) -> Result<Json<Vec<OnlineStyle>>,
 /// Effektivzustand — insbesondere läuft das SSRF-Gate auch bei `{"proxy":true}` ohne `url`.
 pub async fn online_aktualisieren(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
     JsonBody(body): JsonBody<OnlineQuellePatch>,
 ) -> Result<Json<OnlineQuelle>, AppError> {
@@ -1048,7 +1049,7 @@ pub async fn online_aktualisieren(
 /// DELETE /api/map/online-sources/{id} — Online-Quelle löschen (Admin).
 pub async fn online_loeschen(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
     if repo::loesche_online_quelle(&state.pool, id).await? {
@@ -1233,6 +1234,11 @@ pub async fn offline_liste(
         return Err(AppError::Forbidden);
     }
     let rows = repo::liste_offline_karten(&state.pool).await?;
+    // Quell-URL im Klartext nur für den Betreiber (LLH-2222); Führungskräfte und Admins einer Org
+    // sehen sie ohne Geheimnis (LLH-2202).
+    let mut conn = state.pool.acquire().await?;
+    let ist_betreiber = state.betreiber.ist_betreiber(&mut conn, &benutzer).await?;
+    drop(conn);
     // Hybrid-Katalog aus dem prozessweiten Cache (LFH-199) — kein Netz-Call in der Liste; den Fetch
     // macht der `offline_katalog`-Handler und füllt den Cache, den wir hier für den Update-Check
     // mitnutzen.
@@ -1268,7 +1274,7 @@ pub async fn offline_liste(
             // LLH-2202: Führungskräfte sehen die Quell-URL ohne Query (Token einer signierten
             // Bucket-URL), Fragment und Anmeldedaten; der Pfad trägt den Datenstand.
             let mut k = k;
-            if !benutzer.ist_admin() {
+            if !ist_betreiber {
                 k.quell_url = k
                     .quell_url
                     .as_deref()
@@ -1292,7 +1298,7 @@ pub async fn offline_liste(
 /// POST /api/map/offline-maps — vorhandene Offline-Karte registrieren (Admin).
 pub async fn offline_registrieren(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     JsonBody(body): JsonBody<OfflineKarteBody>,
 ) -> Result<(StatusCode, Json<OfflineKarte>), AppError> {
     let name = pflicht(&body.name, "Name")?;
@@ -1346,7 +1352,7 @@ pub async fn offline_registrieren(
 /// POST /api/map/offline-maps/{id}/activate — als aktive Basemap setzen (Admin).
 pub async fn offline_aktivieren(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<Json<OfflineKarte>, AppError> {
     repo::aktiviere_offline_karte(&state.pool, id)
@@ -1362,7 +1368,7 @@ pub async fn offline_aktivieren(
 /// (beliebiger admin-gelieferter Pfad) werden bewusst NICHT von der Platte gelöscht.
 pub async fn offline_loeschen(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
     // LFH-934: Ein laufender Download schriebe über sein offenes Handle weiter in die entlinkte
@@ -1443,7 +1449,7 @@ fn finde_nicht_registrierte(
 /// MBTiles (lokaler Import gebauter Region-Packs, LFH-199). Admin only.
 pub async fn offline_vorhandene(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
 ) -> Result<Json<Vec<VorhandeneKarte>>, AppError> {
     let registrierte: HashSet<String> = repo::liste_offline_karten(&state.pool)
         .await?
@@ -1463,7 +1469,7 @@ pub async fn offline_vorhandene(
 /// Region-Bau soll der neue Eintrag sofort erscheinen, nicht erst nach der ~5-min-TTL.
 pub async fn offline_katalog(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<Vec<OfflineKatalogEintrag>>, AppError> {
     // Kurz getimeboxter Client (fachebenen: 8 s), NICHT der GB-download_client (kein Globaltimeout) —
@@ -1712,7 +1718,7 @@ pub(crate) async fn starte_in_place_reload(
 /// Aktualisiert wird eine bestehende Karte in-place in derselben Zeile (`starte_in_place_reload`).
 pub async fn offline_download(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     JsonBody(body): JsonBody<OfflineDownloadBody>,
 ) -> Result<(StatusCode, Json<OfflineKarte>), AppError> {
     let name = pflicht(&body.name, "Name")?;
@@ -1849,7 +1855,7 @@ pub async fn offline_download(
 /// (kein Downgrade). `404`, wenn für die `id` kein Download/Reload läuft.
 pub async fn offline_abbrechen(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
     let laufend = download::lies_fortschritt(&state.download_fortschritt)
@@ -1905,7 +1911,7 @@ async fn service_antwort<T: serde::de::DeserializeOwned>(
 /// antwortet.
 pub async fn offline_bauen(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     JsonBody(body): JsonBody<OfflineBauBody>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), AppError> {
     let slug = pflicht(&body.slug, "slug")?;
@@ -1982,7 +1988,7 @@ pub(crate) async fn service_get_liste<T: serde::de::DeserializeOwned>(
 /// karten-service (Admin, LFH-203). Liefert die vom Service baubaren Regionen für die Admin-UI-Liste.
 pub async fn offline_baubare_regionen(
     State(st): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
 ) -> Result<Json<Vec<RegionDto>>, AppError> {
     Ok(Json(service_get_liste::<RegionDto>(&st, "/regions").await?))
 }
@@ -1992,7 +1998,7 @@ pub async fn offline_baubare_regionen(
 /// zum Polling im Admin-UI.
 pub async fn offline_bau_status(
     State(st): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
 ) -> Result<Json<Vec<BuildJob>>, AppError> {
     Ok(Json(service_get_liste::<BuildJob>(&st, "/builds").await?))
 }
@@ -2137,7 +2143,7 @@ async fn bau_anstossen(url: &str, token: &str, slug: &str) -> Result<u64, AppErr
 /// `502` bei unerreichbarem Dienst.
 pub async fn offline_jetzt_aktualisieren(
     State(state): State<AppState>,
-    _admin: AdminUser,
+    _betreiber: BetreiberUser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<(StatusCode, Json<JetztAktualisierenAntwort>), AppError> {
     let karte = repo::finde_offline_karte(&state.pool, id)
@@ -2346,7 +2352,7 @@ pub async fn offline_aktualisierung_status(
 /// Prüfabstand außerhalb 1…168 Stunden. Antwort: der aktuelle Status.
 pub async fn offline_aktualisierung_einstellen(
     State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
+    BetreiberUser(admin): BetreiberUser,
     JsonBody(body): JsonBody<AutoAktualisierungBody>,
 ) -> Result<Json<AktualisierungsStatus>, AppError> {
     if !crate::karte::auto_aktualisierung::intervall_ist_gueltig(body.intervall_stunden) {
@@ -2924,6 +2930,7 @@ mod finalisierung_tests {
             fremdebene_abrufer: Default::default(),
             drohne: Default::default(),
             speicher: Default::default(),
+            betreiber: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();
 

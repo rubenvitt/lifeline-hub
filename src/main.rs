@@ -741,6 +741,10 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         auto_vorgabe,
         fachebenen.client.clone(),
     );
+    // LLH-2222: ein ungültiger Name in `--betreiber` bricht den Start ab.
+    let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
     let pool_fuer_ende = pool.clone();
     let state = AppState {
         pool,
@@ -768,6 +772,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             config.upload_mindestplatz_mib,
             config.einsatz_speicher_hinweis_mib,
         ),
+        betreiber,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());

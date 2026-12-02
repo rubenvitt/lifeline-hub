@@ -7,9 +7,9 @@ import { renderMitProviders, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import type { OnlineQuelle } from '../api/onlineQuellen';
 import OnlineQuellenVerwaltung from './OnlineQuellenVerwaltung';
-import { adminFixture } from '../test/fixtures';
+import { adminFixture, betreiberFixture } from '../test/fixtures';
 
-const admin = adminFixture();
+const admin = betreiberFixture();
 // AdminLayout lässt admin ODER fuehrungskraft auf die Seite; nur admin darf schreiben.
 const fuehrungskraft = adminFixture({
   id: 2,
