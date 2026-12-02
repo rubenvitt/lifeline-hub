@@ -109,6 +109,23 @@ async fn load(pool: &SqlitePool) -> anyhow::Result<Option<Identitaet>> {
     }))
 }
 
+/// Speicherkennung der Instanz (LLH-2205, ADR-0128): bindet jeden Satz im Browserspeicher an die
+/// Instanz, die ihn erzeugt hat. Abgeleitet aus [`Identitaet::kennung`], damit eine
+/// Wiederherstellung aus der Sicherung sie behält (Tablets senden danach nach) und die
+/// Kopplungsidentität selbst nicht ohne Not hinausgeht: die ersten 32 Hex-Zeichen (klein) von
+/// SHA-256(`"lifeline-speicher\0"` ‖ `kennung`).
+pub fn speicher_kennung(kennung: &str) -> String {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    h.update(b"lifeline-speicher\0");
+    h.update(kennung.as_bytes());
+    h.finalize()
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +159,22 @@ mod tests {
         assert!(text.contains("fingerabdruck"));
         assert!(!text.contains(&b64(&[9u8; 32])));
         assert!(!text.contains("SigningKey"));
+    }
+
+    /// LLH-2205: fester Vektor, einmal mit
+    /// `printf 'lifeline-speicher\0%s' <kennung> | sha256sum | cut -c1-32` bestimmt.
+    #[test]
+    fn speicher_kennung_ist_der_gekuerzte_hash_der_kennung() {
+        let kennung = "00000000-0000-4000-8000-000000000000";
+        let s = speicher_kennung(kennung);
+        assert_eq!(s, "d8b428ca96141cdaddfc1ae64af2ba98");
+        assert_eq!(s.len(), 32);
+        assert!(s
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)));
+        assert_eq!(s, speicher_kennung(kennung));
+        assert_ne!(s, kennung);
+        assert_ne!(s, speicher_kennung("00000000-0000-4000-8000-000000000001"));
     }
 
     #[test]

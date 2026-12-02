@@ -677,7 +677,6 @@ pub async fn liste_fuer(
     let jetzt_text = crate::zeit::formatiere_utc(jetzt);
     let zugriff = benutzer.fremdeinsatz_lesezugriff();
     let org_grenze = match zugriff {
-        FremdeinsatzLesezugriff::Serverweit => "",
         FremdeinsatzLesezugriff::EigeneOrg(_) => " AND (e.org_id = ? OR m.benutzer_id IS NOT NULL)",
         FremdeinsatzLesezugriff::Keiner => " AND m.benutzer_id IS NOT NULL",
     };

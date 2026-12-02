@@ -202,3 +202,33 @@ describe('lagebildSpeicher', () => {
     db.close();
   });
 });
+
+describe('lagebildSpeicher an die Instanz gebunden (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+
+  it('schreibt nicht in den Kopf derselben ID einer anderen Instanz', async () => {
+    await lagebildAnlegen({
+      benutzer: { ...BENUTZER, speicher_kennung: FREMD },
+      bestaetigtAt: 1,
+      buster: 'v1',
+      client: CLIENT,
+    });
+    await lagebildClientSchreiben(BENUTZER.id, { ...CLIENT, timestamp: 2 }, EIGEN);
+    await lagebildBestaetigen(BENUTZER.id, 50, EIGEN);
+    const satz = await lagebildLesen();
+    expect(satz?.client.timestamp).toBe(1);
+    expect(satz?.bestaetigtAt).toBe(1);
+  });
+
+  it('ein Kopf ohne Kennung bekommt sie beim nächsten Schreiben', async () => {
+    await lagebildAnlegen({ benutzer: BENUTZER, bestaetigtAt: 1, buster: 'v1', client: CLIENT });
+    await lagebildClientSchreiben(BENUTZER.id, { ...CLIENT, timestamp: 2 }, EIGEN);
+    const satz = await lagebildLesen();
+    expect(satz?.client.timestamp).toBe(2);
+    expect(satz?.benutzer.speicher_kennung).toBe(EIGEN);
+    // Danach ist er an diese Instanz gebunden.
+    await lagebildBestaetigen(BENUTZER.id, 50, FREMD);
+    expect((await lagebildLesen())?.bestaetigtAt).toBe(1);
+  });
+});

@@ -96,6 +96,7 @@ import { useHalteQuellen } from '../components/useHalteQuellen';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { vorgemerktText } from '../offline/vorgemerktText';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 /**
  * Betroffene: das Formular wird zur Zeile.
@@ -501,7 +502,11 @@ export default function PersonenPage() {
     if (zielBenutzerId == null || !Number.isSafeInteger(einsatzId)) return;
     const ladeFolge = ++quittungLadeFolge.current;
     try {
-      const quittungen = await personErfassungsQuittungenLaden(zielBenutzerId, einsatzId);
+      const quittungen = await personErfassungsQuittungenLaden(
+        zielBenutzerId,
+        einsatzId,
+        aktuelleSpeicherKennung(),
+      );
       const kontext = quittungKontextRef.current;
       if (
         !pageMontiert.current ||

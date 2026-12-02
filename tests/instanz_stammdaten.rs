@@ -1602,6 +1602,203 @@ async fn loeschung_am_hub_laesst_den_letzten_admin_am_elw_aktiv() {
     );
 }
 
+// ── Admin per Befehl am Server (LLH-2358, ADR-0140) ──────────────────────────────────────────
+
+async fn am_server_markiert(elw: &Instanz, lokal: i64) -> i64 {
+    eine::<i64>(
+        &elw.pool,
+        &format!("SELECT system_rolle_am_server FROM benutzer WHERE id = {lokal}"),
+    )
+    .await
+}
+
+/// Der Fall aus dem Ticket: An einem ELW mit zwei Orgs kommt ein Konto vom Hub als `keiner`. Der
+/// Befehl macht es zum Admin, und keine Lieferung danach nimmt ihm die Rolle wieder, auch nicht,
+/// wenn der Hub es selbst zum Admin macht (Umschreibung ab zwei Orgs). Die übrigen Felder kommen an.
+#[tokio::test]
+async fn befehl_am_server_ernennt_einen_admin_den_die_lieferung_stehen_laesst() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &elw.pool,
+        "INSERT INTO organisation (name) VALUES ('Zweite Org')",
+    )
+    .await;
+    let berta = konto(&hub, "berta").await;
+    melden(&elw).await;
+    let lokal = lokale_id(&elw, "benutzer", "benutzername", "berta").await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("keiner".into(), 1));
+
+    let v = lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "berta")
+        .await
+        .unwrap();
+    assert!(!v.unveraendert);
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(am_server_markiert(&elw, lokal).await, 1);
+    let (akteur, akteur_id, ziel_id, detail): (String, Option<i64>, Option<i64>, String) =
+        sqlx::query_as(
+            "SELECT akteur_name, akteur_id, ziel_benutzer_id, detail FROM admin_audit \
+             WHERE aktion = 'rolle_geaendert' ORDER BY id DESC LIMIT 1",
+        )
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+    assert_eq!(akteur, lifeline_hub::auth::admin_rolle::AKTEUR);
+    assert_eq!(akteur_id, None);
+    assert_eq!(ziel_id, Some(lokal));
+    let detail: Value = serde_json::from_str(&detail).unwrap();
+    assert_eq!(detail["system_rolle_vorher"], "keiner", "{detail}");
+    assert_eq!(detail["system_rolle"], "admin", "{detail}");
+
+    // Nächste Lieferung: neuer Anzeigename, Rolle am Hub weiter `keiner`.
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET anzeigename = 'Berta B.' WHERE id = {berta}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            &format!("SELECT anzeigename FROM benutzer WHERE id = {lokal}")
+        )
+        .await,
+        "Berta B."
+    );
+
+    // Der Hub macht sie zum Admin: ohne Markierung schriebe die Übernahme sie auf `keiner` um.
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET system_rolle = 'admin' WHERE id = {berta}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    let hinweise = hinweise_in_db(&elw).await;
+    assert!(
+        !hinweise.iter().any(|h| h.contains("„berta“")),
+        "{hinweise:?}"
+    );
+}
+
+/// Sperrt der Hub das Konto, wirkt das wie bisher; nur die Rolle bleibt am Server.
+#[tokio::test]
+async fn deaktivierung_am_hub_wirkt_auch_fuer_einen_am_server_ernannten_admin() {
+    let (hub, elw) = gekoppelt().await;
+    let berta = konto(&hub, "berta").await;
+    melden(&elw).await;
+    let lokal = lokale_id(&elw, "benutzer", "benutzername", "berta").await;
+    lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "berta")
+        .await
+        .unwrap();
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET aktiv = 0 WHERE id = {berta}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 0));
+}
+
+/// Deaktivierte und unbekannte Konten lehnt der Befehl ab; ein Admin bleibt Admin und ist danach
+/// markiert, ohne neuen Eintrag in der Admin-Spur.
+#[tokio::test]
+async fn befehl_am_server_lehnt_deaktivierte_und_unbekannte_konten_ab() {
+    let (hub, elw) = gekoppelt().await;
+    let (anna, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    let eintraege = || async {
+        anzahl(
+            &elw.pool,
+            "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'rolle_geaendert'",
+        )
+        .await
+    };
+    let vorher = eintraege().await;
+    let v = lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "annaadmin")
+        .await
+        .unwrap();
+    assert!(v.unveraendert);
+    assert_eq!(am_server_markiert(&elw, lokal).await, 1);
+    assert_eq!(eintraege().await, vorher);
+
+    // Am Hub deaktiviert, mit anderen Admins am ELW: kommt als deaktivierter Admin an.
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET aktiv = 0 WHERE id = {anna}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 0));
+    assert!(
+        lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "annaadmin")
+            .await
+            .is_err()
+    );
+    assert!(
+        lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "niemand")
+            .await
+            .is_err()
+    );
+}
+
+/// Der Gegenbefehl nimmt die Rolle an einem Konto vom Hub zurück, den letzten aktiven Admin der Org
+/// aber nicht; danach entscheidet wieder der Hub.
+#[tokio::test]
+async fn entzug_am_server_gibt_die_rolle_an_den_hub_zurueck() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &elw.pool,
+        "INSERT INTO organisation (name) VALUES ('Zweite Org')",
+    )
+    .await;
+    let berta = konto(&hub, "berta").await;
+    melden(&elw).await;
+    let lokal = lokale_id(&elw, "benutzer", "benutzername", "berta").await;
+    lifeline_hub::auth::admin_rolle::admin_rolle_vergeben(&elw.pool, "berta")
+        .await
+        .unwrap();
+
+    // Als einzige aktive Admin der Org bleibt sie.
+    ohne_lokale_admins(&elw, lokal).await;
+    assert!(
+        lifeline_hub::auth::admin_rolle::admin_rolle_entziehen(&elw.pool, "berta")
+            .await
+            .is_err()
+    );
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(am_server_markiert(&elw, lokal).await, 1);
+
+    exec(
+        &elw.pool,
+        "UPDATE benutzer SET aktiv = 1 WHERE benutzername = 'admin'",
+    )
+    .await;
+    let v = lifeline_hub::auth::admin_rolle::admin_rolle_entziehen(&elw.pool, "berta")
+        .await
+        .unwrap();
+    assert!(!v.unveraendert);
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("keiner".into(), 1));
+    assert_eq!(am_server_markiert(&elw, lokal).await, 0);
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT akteur_name FROM admin_audit WHERE aktion = 'rolle_geaendert' \
+             ORDER BY id DESC LIMIT 1"
+        )
+        .await,
+        lifeline_hub::auth::admin_rolle::AKTEUR
+    );
+
+    // Der Hub macht sie zum Admin: an zwei Orgs schreibt die Übernahme das wieder um.
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET system_rolle = 'admin' WHERE id = {berta}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("keiner".into(), 1));
+}
+
 /// LLH-1702, Spec `eingabegrenzen` („Anzeigename von außen wird gekürzt übernommen“): ein
 /// Bestandsname am Hub über der Grenze kommt am ELW mit seinen ersten 200 Zeichen an, das Konto
 /// entsteht trotzdem, und die Kopplung bekommt dafür keinen Hinweis.

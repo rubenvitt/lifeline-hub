@@ -13,7 +13,8 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
 - **Wire deutsch und additiv:** Felder und Werte von `/v1/server`, `/v1/senden`, `/v1/status` sind
   deutsch und danach fest; neue Felder kommen nur hinzu (`Option`/Standardwert), nichts wird
   umbenannt oder entfernt, weil ältere Lifeline-Server noch sprechen.
-- **Sperren nur per Unterbefehl** (`push-relais sperren|entsperren <server_id>`): keine
+- **Sperren von Hand per Unterbefehl** (`push-relais sperren|entsperren <server_id>`),
+  **selbsttätig nur nach ADR-0130** (Selbstsperre bei überwiegend ungültigen Token): keine
   Verwaltungsroute, kein Schalter in der Umgebung. Wer die Datenbank ändert, ändert sie nicht von
   Hand.
 - **Konfiguration nur in `src/config.rs`** (`PUSH_RELAIS_*`); die Betriebsdoku nennt jede Variable
@@ -21,10 +22,16 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
 - **Tests mit APNs-Doppel statt Apple:** die Basisadressen sind per Konfiguration austauschbar
   (`PUSH_RELAIS_APNS_BASIS_*`); Tests sprechen mit einem lokalen Doppel und nie mit
   `api.push.apple.com`.
-- Limits (600 Nachrichten je Server und Minute, 10 Registrierungen je IP und Stunde, IPv6 je /64,
-  höchstens 100 Nachrichten je `senden`-Aufruf, Körper- und Feldgrenzen, Fristen) stehen im Code
-  und in der Betriebsdoku; eine Änderung zieht beide mit. Was Apple ohnehin ablehnte, weist das
-  Relais vorher ab.
+- Limits stehen im Code und in der Betriebsdoku; eine Änderung zieht beide mit. Was Apple
+  ohnehin ablehnte, weist das Relais vorher ab. Heute (ADR-0130 für die letzten vier):
+  - 600 Nachrichten je Server und Minute, 10 Registrierungen je IP und Stunde, IPv6 je /56;
+  - höchstens 100 Nachrichten je `senden`-Aufruf, Körper- und Feldgrenzen, Fristen;
+  - insgesamt 60 Registrierungen je Stunde und 10.000 Nachrichten je Minute (429 mit
+    `Retry-After`; eine Abweisung zählt in keiner Grenze);
+  - Verfall: ohne Sendung 7 Tage nach der Anlage, sonst 365 Tage nach der letzten Sendung;
+    gesperrte nie;
+  - Selbstsperre: ab 200 Meldungen in 24 Stunden mit mindestens 90 % `token_ungueltig`; der
+    Zähler lebt nur im Speicher.
 - **Client-IP kommt nur aus `client_ip::client_ip`** (LLH-2080), Zwilling von
   `src/extract.rs::client_ip` im Hauptpaket; beide gleich halten. Mit Liste
   (`PUSH_RELAIS_TRUSTED_PROXIES`) gilt `X-Forwarded-For` nur, wenn die Gegenstelle darin liegt,

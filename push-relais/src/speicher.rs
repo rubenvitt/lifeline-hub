@@ -6,12 +6,83 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
     SqlitePool,
 };
-use std::str::FromStr;
+use std::{str::FromStr, time::Duration};
 use subtle::ConstantTimeEq;
 
 pub struct Zugang {
     pub server_id: String,
     pub geheimnis: String,
+}
+
+/// Wann ein Zugang verfällt (LLH-2209, ADR-0130). Gesperrte verfallen nie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fristen {
+    /// Ohne jede Sendung: ab `erstellt_at`.
+    pub ohne_sendung: Duration,
+    /// Mit Sendung: ab der letzten (`zuletzt_at`).
+    pub nach_letzter_sendung: Duration,
+}
+
+impl Default for Fristen {
+    fn default() -> Self {
+        Self {
+            ohne_sendung: Duration::from_secs(7 * 86_400),
+            nach_letzter_sendung: Duration::from_secs(365 * 86_400),
+        }
+    }
+}
+
+/// Bedingung „verfallen“ über einer Zeile von `server`; bindet die Modifikatoren aus
+/// [`modifikatoren`]. Die Zeiten liegen als `YYYY-MM-DDTHH:MM:SSZ` (UTC, feste Breite) vor; die
+/// Grenze entsteht mit `strftime` im selben Format, so stimmt der Textvergleich mit der Zeit
+/// überein. `zuletzt_at < …` ist bei NULL nie wahr. Ein Makro, damit die Abfragen feste Texte
+/// bleiben.
+macro_rules! verfallen {
+    () => {
+        "gesperrt_at IS NULL AND ( \
+         (zuletzt_at IS NULL AND erstellt_at < strftime('%Y-%m-%dT%H:%M:%SZ','now',?)) \
+         OR zuletzt_at < strftime('%Y-%m-%dT%H:%M:%SZ','now',?))"
+    };
+}
+
+/// SQLite-Modifikatoren der Fristen, in der Reihenfolge von `verfallen!()`.
+fn modifikatoren(fristen: &Fristen) -> [String; 2] {
+    [fristen.ohne_sendung, fristen.nach_letzter_sendung]
+        .map(|d| format!("-{} seconds", d.as_secs()))
+}
+
+/// Löscht alle verfallenen Zugänge (beim Registrieren und beim Start); liefert ihre Zahl.
+pub async fn verfallene_loeschen(pool: &SqlitePool, fristen: &Fristen) -> Result<u64> {
+    let [ohne, nach] = modifikatoren(fristen);
+    Ok(
+        sqlx::query(concat!("DELETE FROM server WHERE ", verfallen!()))
+            .bind(ohne)
+            .bind(nach)
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
+}
+
+/// Löscht den Zugang, wenn er verfallen ist; `true`, wenn er es war. Der Sendeaufruf behandelt
+/// ihn dann wie unbekannt.
+pub async fn verfallenen_zugang_loeschen(
+    pool: &SqlitePool,
+    server_id: &str,
+    fristen: &Fristen,
+) -> Result<bool> {
+    let [ohne, nach] = modifikatoren(fristen);
+    Ok(sqlx::query(concat!(
+        "DELETE FROM server WHERE id = ? AND ",
+        verfallen!()
+    ))
+    .bind(server_id)
+    .bind(ohne)
+    .bind(nach)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        > 0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

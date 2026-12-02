@@ -15,14 +15,16 @@ name: Release
 on:
   workflow_call:
     secrets:
-      # Bewusst NICHT `required: true`: ohne eingerichtete App bräche sonst der Aufruf. Der Job
-      # prüft unten selbst und überspringt mit klarer Ansage. Die Client-ID der App ist kein
-      # Geheimnis: sie liegt als Repository-Variable `RELEASE_APP_CLIENT_ID` und kommt über den
-      # `vars`-Kontext an, ohne Weitergabe durch den Aufrufer (LLH-1698).
+      # Liegt nur im Environment `release` des Jobs (LLH-2211, ADR-0132). Ein Environment-Secret
+      # kommt in einem aufgerufenen Workflow trotzdem nur an, wenn der Aufrufer es weiterreicht
+      # (ci.yml, unter diesem Namen; sonst leer, Review R1 von LLH-2211). Bewusst NICHT
+      # `required: true`: ohne eingerichtete App bräche sonst der Aufruf; der Job prüft unten
+      # selbst und überspringt mit klarer Ansage. Die Client-ID der App ist kein Geheimnis: sie
+      # liegt als Repository-Variable `RELEASE_APP_CLIENT_ID` und kommt über den `vars`-Kontext an
+      # (LLH-1698). Kein ANTHROPIC_API_KEY: Claude meldet sich per Workload Identity Federation an
+      # (Schritt „Claude-Anmeldung" unten).
       RELEASE_APP_PRIVATE_KEY:
         required: false
-      # Kein ANTHROPIC_API_KEY mehr: Claude meldet sich per Workload Identity Federation an
-      # (Schritt „Claude-Anmeldung" unten).
 
 permissions:
   contents: read
@@ -35,6 +37,10 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Der Schlüssel der Release-App liegt nur hier (LLH-2211, ADR-0132; Einrichtung
+    # docs/betrieb/environments.md): Deployment-Branches `alpha`, `beta`, `main`, kein Prüfer. Ein
+    # Workflow auf einem anderen Branch oder an einem PR erreicht ihn nicht.
+    environment: release
     # `actions: write` nur für den Start von artefakte.yml (letzter Schritt), `id-token: write`
     # nur für das OIDC-Token der Claude-Anmeldung. Der Aufrufer in ci.yml muss beides ebenfalls
     # gewähren, sonst kappt GitHub es still.

@@ -6542,6 +6542,12 @@ export interface components {
              *     bei Altsitzungen ohne Kennung.
              */
             sitzung?: string | null;
+            /**
+             * @description Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
+             *     Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
+             *     Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.
+             */
+            speicher_kennung: string;
         };
         /**
          * @description Meldeweg eines Eintrags (optional).

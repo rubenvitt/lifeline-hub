@@ -13,7 +13,7 @@ der Prüf-App“.
 | --- | --- | --- |
 | Prüf-App, am PR | PR geöffnet, neuer Commit, Ziel-Branch gewechselt | `.github/workflows/pflichtnummern.yml` (`pull_request_target`) |
 | Prüf-App, nach einem Merge | Push auf `alpha`, `beta`, `main`: alle offenen PRs neu, dazu Autofix | `.github/workflows/migrationen-kanal.yml` |
-| Übergang ohne Prüf-App | solange `PRUEF_APP_CLIENT_ID` fehlt | `migrationen.yml` (Status), Kanal-Lauf mit Release-App |
+| Übergang ohne Prüf-App | solange `PRUEF_APP_CLIENT_ID` fehlt | `migrationen.yml` (Status), Kanal-Lauf (Status, **kein Autofix**, LLH-2211) |
 
 ## Einstellungen im Überblick
 
@@ -125,8 +125,9 @@ die App setzt, und alle PRs hängen). Bis Schritt 4 zählt im Ruleset jede Quell
    der Check der Prüf-App ist rot. Danach den PR schließen und den Branch löschen.
 
 Danach entfernt ein **Folge-PR** den Übergang: Status-Setzen und `statuses: write` in
-`migrationen.yml`, den Release-App-Zweig und `statuses: write` in `migrationen-kanal.yml`, den
-alten Maßstab in `scripts/ruleset-pruefen.sh`; `scripts/ci-stufen.test.sh` verbietet dann
+`migrationen.yml`, den Status-Zweig und `statuses: write` in `migrationen-kanal.yml` (den
+Release-App-Zweig hat LLH-2211 schon entfernt), den alten Maßstab in
+`scripts/ruleset-pruefen.sh`; `scripts/ci-stufen.test.sh` verbietet dann
 `statuses: write` in jedem Workflow im PR-Kontext.
 
 Steht an einem älteren PR-Branch noch ein Status `Migrationsnummern` aus der alten Fassung von
@@ -136,8 +137,9 @@ liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den B
 ## Rückweg
 
 - **A, vor Schritt 4:** `gh variable delete PRUEF_APP_CLIENT_ID --repo rubenvitt/lifeline-hub`.
-  Ab dem nächsten Lauf setzt `migrationen.yml` wieder die Status, der Kanal-Lauf nimmt die
-  Release-App.
+  Ab dem nächsten Lauf setzen `migrationen.yml` und der Kanal-Lauf wieder die Status; einen
+  Autofix gibt es dann nicht (seit LLH-2211 erreicht der Kanal-Lauf den Schlüssel der
+  Release-App nicht mehr), ein Nummernkonflikt wird von Hand umnummeriert.
 - **B, nach Schritt 4:** zuerst im Ruleset bei beiden Checks die Quelle wieder auf „Any source“
   stellen und `gh variable delete PRUEF_APP_ID --repo rubenvitt/lifeline-hub`, **dann** Rückweg A.
   Andersherum hingen alle PRs, weil die alten Status nicht mehr zählten.
@@ -154,7 +156,7 @@ liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den B
   („gegen alpha, main“); grün ist er nur, wenn er gegen jeden passt. Einen solchen Kopf
   nummeriert der Kanal-Lauf nicht automatisch um.
 - Der Autofix-Commit des Kanal-Laufs trägt `github-actions[bot]` als Autor; gepusht hat ihn die
-  Prüf-App (im Übergang die Release-App).
+  Prüf-App. Im Übergang ohne Prüf-App gibt es keinen Autofix, der Lauf warnt nur.
 - Ein Fork-PR bekommt keinen der beiden Checks, auch nicht nach einem Push auf den Ziel-Branch,
   und bleibt unmergebar.
 
@@ -162,7 +164,9 @@ liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den B
 
 - `Schnellprüfungen` und `Server-Binary` laufen weiter mit dem Code des PRs und sind fälschbar:
   ein Qualitätsriegel, kein Schutz (ADR-0131). Ganz ohne Einfluss eines PRs sind die
-  Pflichtnummern erst mit LLH-2211 (Release-Key im Environment, Tag-Ruleset; R59).
+  Pflichtnummern seit LLH-2211, sobald dessen Umstellung durch ist: der Release-Key liegt nur
+  noch im Environment `release`, Tags setzt nur die Release-App
+  ([Environments](environments.md), ADR-0132; R59).
 - Ein Check-Run hängt am Commit, nicht am PR. Wechselt ein PR die Basis, steht bis zum Ende des
   neuen Laufs (etwa eine Minute) noch das Ergebnis gegen die alte am Kopf.
 - Trägt der Ziel-Branch des Ereignisses `check-adr-nummern.sh` nicht, setzt der Lauf keinen

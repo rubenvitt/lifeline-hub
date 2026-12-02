@@ -49,7 +49,8 @@ verlange 'Lage\.VORDERGRUND -> Weg\.HINWEIS' android/kern/src/main/kotlin/dev/ru
 verlange 'ERLAUBTE_HOSTS = setOf\("github\.com", "objects\.githubusercontent\.com", "release-assets\.githubusercontent\.com"\)' android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Update.kt
 # Signiert wird nur in der CI mit den Geheimnissen; kein Schlüssel im Repo.
 verlange 'ANDROID_KEYSTORE_BASE64: \$\{\{ secrets\.ANDROID_KEYSTORE_BASE64 \}\}' .github/workflows/android.yml
-verbiete '.' 'android/**/*.jks' 'android/**/*.keystore' 'android/**/*.p12'
+# Ausgenommen nur der öffentliche Test-Schlüssel der PR-APKs der Helfer-App (Nachtrag, ADR-0132).
+verbiete '.' 'android/**/*.jks' 'android/**/*.keystore' 'android/**/*.p12' ':(exclude)android/helfer/pr-debug.keystore'
 ```
 
 ## Kontext
@@ -67,3 +68,11 @@ Linkregeln über Rust, Swift und Kotlin zusammen. Das echte WebView-Verhalten (P
 Service Worker, Installation) prüft Robolectric nicht; es steht auf der Prüfliste der ersten
 Alpha (`docs/betrieb/android-app.md`). Geht der Signierschlüssel verloren, gibt es keine Updates
 mehr, nur eine Neuinstallation mit Datenverlust.
+
+## Nachtrag
+
+02.12.2026, LLH-2211: `android/helfer/pr-debug.keystore` ist ein Debug-Schlüssel ohne Geheimnis
+(Passwort `android`) für die PR-Bauten der Helfer-App, die als eigenes Paket `.pr` entstehen
+(Nachtrag in ADR-0101). Er ist nicht der Signierschlüssel dieser Regel; die Prüfung nimmt genau
+diese Datei aus. Den Signierschlüssel liest nur ein Job im Environment `signatur`
+([ADR-0132](ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md)).

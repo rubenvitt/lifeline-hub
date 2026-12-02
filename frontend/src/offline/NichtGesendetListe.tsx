@@ -12,6 +12,7 @@ import {
   schreibaktionenLaden,
   type OfflineSchreibaktion,
 } from './queue';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 /** Was eine nicht gesendete Schreibaktion ist, ohne „Abgelehnt“; exhaustiv über die Art. */
 export function aktionWort(aktion: OfflineSchreibaktion): string {
@@ -90,8 +91,8 @@ export default function NichtGesendetListe({
       return;
     }
     const [etb, aktionen] = await Promise.all([
-      queueAlleLaden(benutzerId),
-      schreibaktionenLaden(benutzerId),
+      queueAlleLaden(benutzerId, aktuelleSpeicherKennung()),
+      schreibaktionenLaden(benutzerId, undefined, aktuelleSpeicherKennung()),
     ]);
     if (generation.current !== g) return;
     const alle: Zeile[] = [

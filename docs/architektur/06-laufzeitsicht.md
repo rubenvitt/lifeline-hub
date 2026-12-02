@@ -66,7 +66,8 @@ sequenceDiagram
 - Schalter, die eine Vertrauensgrenze verschieben, landen als Warnung im Log; die Liste steht in
   [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md). Beide Serve-Zweige laufen über
   `axum-server` mit `verbindung::SemaphorAkzeptor` und den Fristen aus `src/verbindung.rs`.
-  Ohne Serverlauf arbeiten die Unterkommandos `backup`, `restore` und `sqlite-version`.
+  Ohne Serverlauf arbeiten die Unterkommandos `backup`, `restore` und `sqlite-version`, ebenso
+  die Befehle zur Admin-Rolle (`admin-rolle-vergeben`, `admin-rolle-entziehen`, ADR-0140).
 
 ## 6.2 Anmeldung und Sitzung
 

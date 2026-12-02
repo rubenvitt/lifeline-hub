@@ -17,6 +17,14 @@
 //! angehängte Kopie); eine eigene Prüfung per `sqlite3_stmt_readonly` wäre wirkungslos (Mutation
 //! überlebte alle Tests, LLH-2226).
 //!
+//! **Keine Uhr bleibt stehen (LLH-2344):** SQLite 3.54 ruft den Progress-Handler auch beim
+//! Vorbereiten (`sqlite3ProgressCheck`). Eine nach dem Ende einer Anweisung stehen gebliebene
+//! Uhr bräche so ein späteres großes Vorbereiten fälschlich ab. Das geschieht nicht: `STMT` kommt
+//! erst aus `OP_Init` (ein gescheitertes Vorbereiten meldet keins), das Einlesen des Schemas läuft
+//! ohne SQL-Text und zählt nicht, und zu jeder gezählten Anweisung meldet SQLite `PROFILE` (bei
+//! `DONE`, Fehler, `sqlite3_reset` und `sqlite3_finalize`; sqlx setzt jede Anweisung zurück, wenn
+//! ihr Iterator fällt). Der Wächter `keine_vorgeschichte_laesst_eine_uhr_stehen` hält das fest.
+//!
 //! **Lebensdauer des Trace-Kontexts:** Er zeigt in den `Arc`, den die Progress-Handler-Closure
 //! hält. sqlx 0.9.1 räumt in `impl Drop for ConnectionState`
 //! (`sqlx-sqlite/src/connection/mod.rs`) zuerst die Anweisungen ab (deren letzte
@@ -205,6 +213,28 @@ pub(crate) async fn setup(conn: &mut SqliteConnection, frist: Duration) -> Resul
         ));
     }
     Ok(())
+}
+
+/// Wie oft das bloße Vorbereiten von `sql` einen Progress-Handler aufruft, auf einer eigenen
+/// `:memory:`-Verbindung ohne Lesefrist. Belegt die Voraussetzung des Wächtertests
+/// `keine_vorgeschichte_laesst_eine_uhr_stehen` (LLH-2344). Steht hier, weil nur dieses Modul
+/// Progress-Handler setzt (ADR-0125).
+#[cfg(test)]
+async fn pruefungen_beim_vorbereiten(sql: &str) -> usize {
+    use sqlx::{Connection, Executor};
+    let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+    let aufrufe = Arc::new(AtomicUsize::new(0));
+    let zaehler = Arc::clone(&aufrufe);
+    conn.lock_handle()
+        .await
+        .unwrap()
+        .set_progress_handler(SCHRITTE_JE_PRUEFUNG, move || {
+            zaehler.fetch_add(1, Ordering::Relaxed);
+            true
+        });
+    let sql = sqlx::SqlSafeStr::into_sql_str(sqlx::AssertSqlSafe(sql.to_owned()));
+    conn.prepare(sql).await.unwrap();
+    aufrufe.load(Ordering::Relaxed)
 }
 
 #[cfg(test)]

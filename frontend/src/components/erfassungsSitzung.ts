@@ -1,3 +1,4 @@
+import { besitzerPasst, besitzerText } from '../auth/identitaet';
 /**
  * Sitzungsweite Wiederholwerte konkreter Erfassungsmasken.
  *
@@ -64,14 +65,20 @@ export function erfassungsSitzungRaeumen(): void {
  *  niemandem, weil sie vor der Bindung entstanden —, gehen sie, statt B vorbelegt zu werden.
  *  Derselbe Benutzer behält sie. Ohne Benutzer (`null`) räumt es nichts, das tun Abmelden und
  *  Sitzungsende. Aufgerufen synchron mit jedem Benutzerwechsel im `AuthProvider`. */
-export function erfassungsSitzungBinden(benutzerId: number | null): void {
+export function erfassungsSitzungBinden(
+  benutzerId: number | null,
+  speicherKennung?: string | null,
+): void {
   if (benutzerId == null) return;
   try {
     const speicher = globalThis.sessionStorage;
     if (!speicher) return;
-    const eigen = String(benutzerId);
-    if (speicher.getItem(BESITZER) === eigen) return;
-    erfassungsSitzungRaeumen();
+    const eigen = besitzerText(benutzerId, speicherKennung);
+    const bisher = speicher.getItem(BESITZER);
+    if (bisher === eigen) return;
+    // Gleiche ID an einer anderen Instanz (LLH-2205) ist ein anderer Benutzer; ein Merker ohne
+    // Kennung (vor LLH-2205) bleibt bei derselben ID und lernt sie.
+    if (!besitzerPasst(bisher, benutzerId, speicherKennung)) erfassungsSitzungRaeumen();
     speicher.setItem(BESITZER, eigen);
   } catch {
     /* sessionStorage nicht verfügbar — dann liegt dort auch nichts */

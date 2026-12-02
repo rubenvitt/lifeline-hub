@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EtbEntwurf } from './entwurfModell';
 import {
   aktivSchluessel,
+  entwuerfeAltbestandUebernehmen,
   entwuerfeAufraeumen,
   entwuerfeLaden,
   entwuerfeLeerenFuerTests,
@@ -10,6 +11,7 @@ import {
   entwurfSpeichern,
 } from './entwurfStore';
 import { rohLesen } from '../../test/rohIdb';
+import { setzeSpeicherKennung } from '../../auth/identitaet';
 
 const A = 11;
 const B = 22;
@@ -415,5 +417,80 @@ describe('Leere Entwürfe und verwaiste Merker räumen (LFH-941, design.md D8)',
     neuStarten(spione);
     await entwuerfeLaden(A, 7);
     expect((await entwuerfeLaden(A, 3)).map((e) => e.id)).toEqual(['vorlauf']);
+  });
+});
+
+describe('Bindung an die Instanz (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+  const jetzt = Date.parse('2026-06-23T12:00:00.000Z');
+
+  afterEach(() => setzeSpeicherKennung(undefined));
+
+  it('ein Entwurf trägt die Kennung des Tabs', async () => {
+    setzeSpeicherKennung(EIGEN);
+    await entwurfSpeichern(entwurf({ id: 'neu' }));
+
+    const roh = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+    expect(roh.map((e) => e.instanz)).toEqual([EIGEN]);
+  });
+
+  it('Speichern überschreibt die Kennung eines Entwurfs nie, es ergänzt nur eine fehlende', async () => {
+    setzeSpeicherKennung(EIGEN);
+    await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));
+    await entwurfSpeichern(entwurf({ id: 'alt' }));
+
+    const roh = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+    expect(roh.map((e) => [e.id, e.instanz]).sort()).toEqual([
+      ['alt', EIGEN],
+      ['fremd', FREMD],
+    ]);
+  });
+
+  it('die Übernahme bindet nur eigene Entwürfe ohne Kennung und löscht nichts', async () => {
+    await entwurfSpeichern(entwurf({ id: 'alt' }));
+    await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));
+    await entwurfSpeichern(entwurf({ id: 'anderer', benutzer_id: B }));
+
+    expect(await entwuerfeAltbestandUebernehmen(A, EIGEN)).toBe(1);
+    expect(await entwuerfeAltbestandUebernehmen(A, EIGEN)).toBe(0);
+
+    const rest = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+    expect(rest.map((e) => [e.id, e.instanz]).sort()).toEqual([
+      ['alt', EIGEN],
+      ['anderer', undefined],
+      ['fremd', FREMD],
+    ]);
+  });
+
+  it('ein Entwurf derselben ID an einer anderen Instanz ist unsichtbar', async () => {
+    await entwurfSpeichern(entwurf({ id: 'eigen', instanz: EIGEN }));
+    await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));
+    await entwurfSpeichern(entwurf({ id: 'alt' }));
+
+    expect((await entwuerfeLaden(A, 7, EIGEN)).map((e) => e.id).sort()).toEqual(['alt', 'eigen']);
+  });
+
+  it('beim Aufräumen gehen Entwürfe fremder Kennung, Altentwürfe übernimmt die Person', async () => {
+    await entwurfSpeichern(entwurf({ id: 'eigen', instanz: EIGEN }));
+    await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));
+    await entwurfSpeichern(entwurf({ id: 'alt' }));
+
+    await entwuerfeAufraeumen(A, jetzt, EIGEN);
+
+    const rest = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+    expect(rest.map((e) => [e.id, e.instanz]).sort()).toEqual([
+      ['alt', EIGEN],
+      ['eigen', EIGEN],
+    ]);
+  });
+
+  it('ohne bekannte Kennung zählt allein die Benutzer-ID', async () => {
+    await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));
+
+    await entwuerfeAufraeumen(A, jetzt);
+
+    const rest = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+    expect(rest.map((e) => [e.id, e.instanz])).toEqual([['fremd', FREMD]]);
   });
 });

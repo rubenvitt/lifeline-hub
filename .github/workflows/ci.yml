@@ -182,6 +182,13 @@ jobs:
     uses: ./.github/workflows/release.yml
     # `actions: write`: release.yml startet artefakte.yml per workflow_dispatch (LFH-1054).
     # `id-token: write`: Claude meldet sich für die Release-Notizen per GitHub-OIDC an.
+    #
+    # `RELEASE_APP_PRIVATE_KEY` liegt nur im Environment `release` (Deployment-Branches `alpha`,
+    # `beta`, `main`, LLH-2211, ADR-0132), das der Job in release.yml selbst nennt. Ein Aufrufer
+    # trägt kein `environment:`, MUSS das Secret aber unter seinem Namen weiterreichen: sonst ist
+    # es im aufgerufenen Workflow leer, auch im Job mit dem Environment (GitHub-Doku „Creating a
+    # reusable workflow“, Review R1 von LLH-2211). Genau dieser eine Name, kein `secrets: inherit`.
+    # Der Aufruf läuft nur bei Push auf einen Kanal-Branch, nie mit PR-Code.
     permissions:
       contents: read
       actions: write

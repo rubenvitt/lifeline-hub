@@ -22,6 +22,7 @@ pub async fn ort_suche(
     Ok(Json(
         suchen(
             &state.pool,
+            &state.geocoder,
             &state.karten_dir,
             ctx.einsatz.org_id,
             params.q,

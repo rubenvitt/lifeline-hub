@@ -36,6 +36,7 @@ import {
   OFFLINE_QUEUE_EVENT,
   abgelehntLaden,
   abgelehntOhneAnhaengeWiederholen,
+  queueAltbestandUebernehmen,
   queueEinreihen,
   queueLeerenFuerTests,
   queueZaehlerLaden,
@@ -1212,5 +1213,109 @@ describe('am Spiegel wird aus der Vormerkung ein Antrag (LLH-1492, Spec `spiegel
       client.getQueryData<Verpflegung>(einsatzKeys.verpflegung(7))?.zeitfenster[0].ausgegeben
         .gesamt,
     ).toBe(100);
+  });
+});
+
+describe('Abgleich an die Instanz gebunden (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+
+  it('sendet nur Zeilen dieser Instanz, mit Kopf; fremde bleiben „nicht zugeordnet“', async () => {
+    await schreibaktionEinreihen(
+      BENUTZER_A,
+      7,
+      { art: 'person', daten: { client_id: 'person-eigen' } },
+      EIGEN,
+    );
+    await schreibaktionEinreihen(
+      BENUTZER_A,
+      7,
+      { art: 'person', daten: { client_id: 'person-fremd' } },
+      FREMD,
+    );
+    await queueEinreihen(
+      BENUTZER_A,
+      7,
+      { typ: 'meldung', inhalt: 'Fremd', client_id: 'etb-fremd' },
+      FREMD,
+    );
+
+    const { unmount } = renderHook(() => useOfflineSync(BENUTZER_A, EIGEN), {
+      wrapper: wrapperFuer().Wrapper,
+    });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7, EIGEN)).toEqual({
+        ausstehend: 0,
+        abgelehnt: 0,
+        nicht_zugeordnet: 2,
+      }),
+    );
+    expect(legePersonAn).toHaveBeenCalledExactlyOnceWith(
+      7,
+      expect.objectContaining({ client_id: 'person-eigen' }),
+      { offlineQueueBenutzerId: BENUTZER_A, offlineQueueInstanz: EIGEN },
+    );
+    expect(erfasseEtb).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('sendet Altbestand ohne Kennung erst nach der Übernahme, dann mit Kopf', async () => {
+    await schreibaktionEinreihen(BENUTZER_A, 7, {
+      art: 'person',
+      daten: { client_id: 'person-alt' },
+    });
+    await schreibaktionEinreihen(
+      BENUTZER_A,
+      7,
+      { art: 'person', daten: { client_id: 'person-neu' } },
+      EIGEN,
+    );
+
+    const { unmount } = renderHook(() => useOfflineSync(BENUTZER_A, EIGEN), {
+      wrapper: wrapperFuer().Wrapper,
+    });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7, EIGEN)).toMatchObject({ ausstehend: 0 }),
+    );
+    expect(legePersonAn).toHaveBeenCalledExactlyOnceWith(
+      7,
+      expect.objectContaining({ client_id: 'person-neu' }),
+      { offlineQueueBenutzerId: BENUTZER_A, offlineQueueInstanz: EIGEN },
+    );
+
+    expect(await queueAltbestandUebernehmen(BENUTZER_A, EIGEN)).toBe(1);
+    await waitFor(() => expect(legePersonAn).toHaveBeenCalledTimes(2));
+    expect(legePersonAn).toHaveBeenLastCalledWith(
+      7,
+      expect.objectContaining({ client_id: 'person-alt' }),
+      { offlineQueueBenutzerId: BENUTZER_A, offlineQueueInstanz: EIGEN },
+    );
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7, EIGEN)).toMatchObject({ ausstehend: 0 }),
+    );
+    unmount();
+  });
+
+  it('behält eine Zeile, die der Server einer anderen Instanz zuordnet (412)', async () => {
+    vi.mocked(legePersonAn).mockRejectedValue(
+      new ApiError(412, 'Offline-Eintrag gehört zu einer anderen Instanz'),
+    );
+    await schreibaktionEinreihen(
+      BENUTZER_A,
+      7,
+      { art: 'person', daten: { client_id: 'person-412' } },
+      EIGEN,
+    );
+
+    const { unmount } = renderHook(() => useOfflineSync(BENUTZER_A, EIGEN), {
+      wrapper: wrapperFuer().Wrapper,
+    });
+    await waitFor(() => expect(legePersonAn).toHaveBeenCalledOnce());
+    expect(await queueZaehlerLaden(BENUTZER_A, 7, EIGEN)).toEqual({
+      ausstehend: 1,
+      abgelehnt: 0,
+      nicht_zugeordnet: 0,
+    });
+    unmount();
   });
 });

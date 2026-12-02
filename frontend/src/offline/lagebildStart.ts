@@ -1,5 +1,5 @@
-import type { BenutzerAnzeige, MeAntwort } from '../api/types';
-import type { LagebildDatensatz } from './lagebildSpeicher';
+import { gleicheIdentitaet, type SitzungsBenutzer } from '../auth/identitaet';
+import type { LagebildBenutzer, LagebildDatensatz } from './lagebildSpeicher';
 
 /**
  * Höchstliegezeit eines vorgehaltenen Stands ohne Serverbestätigung (LFH-723, Entscheidung
@@ -13,10 +13,10 @@ export const HOECHSTLIEGEZEIT_MS = 24 * 60 * 60 * 1000;
 /** Ausgang der Sitzungsprüfung beim Start. `abgelehnt` ist JEDE Server-Antwort ungleich
  *  Erfolg (401 und alle anderen) — nur ein Netzfehler öffnet die Offline-Identität. */
 export type MeErgebnis =
-  { art: 'ok'; benutzer: MeAntwort } | { art: 'abgelehnt' } | { art: 'netzfehler' };
+  { art: 'ok'; benutzer: SitzungsBenutzer } | { art: 'abgelehnt' } | { art: 'netzfehler' };
 
 export interface StartEntscheidung {
-  benutzer: BenutzerAnzeige | null;
+  benutzer: LagebildBenutzer | null;
   wiederherstellen: boolean;
   loeschen: boolean;
 }
@@ -42,6 +42,8 @@ export function startEntscheidung(
     return { benutzer: null, wiederherstellen: false, loeschen: satz !== undefined };
   }
   if (!satz) return { benutzer: me.benutzer, wiederherstellen: false, loeschen: false };
-  const passt = satz.benutzer.id === me.benutzer.id && gueltig(satz, jetzt, buster);
+  // Gleiche ID an einer anderen Instanz ist eine andere Person (LLH-2205): ihr Stand geht. Ein
+  // Kopf ohne Kennung (vor LLH-2205) zählt einmalig als eigener.
+  const passt = gleicheIdentitaet(satz.benutzer, me.benutzer) && gueltig(satz, jetzt, buster);
   return { benutzer: me.benutzer, wiederherstellen: passt, loeschen: !passt };
 }

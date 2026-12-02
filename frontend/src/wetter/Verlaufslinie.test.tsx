@@ -131,12 +131,12 @@ describe('<Verlaufslinie>', () => {
     }
   });
 
-  it('der Zeiger liest den nächstgelegenen Messpunkt ab und gibt ihn beim Verlassen frei', () => {
+  it('der Zeiger liest den nächstgelegenen Messpunkt in der Box ab; unten steht die jüngste Zeit', () => {
     render(
       <Verlaufslinie punkte={reihe} richtung="steigend" konv={{ zeitzone: 'Europe/Berlin' }} />,
     );
     const svg = screen.getByRole('img');
-    // Absichtlich ≠ viewBox-Breite (240): ein falscher Maßstab fiele auf.
+    // Absichtlich ≠ gezeichnete Breite (240): ein falscher Maßstab fiele auf.
     vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
       left: 0,
       top: 0,
@@ -148,15 +148,30 @@ describe('<Verlaufslinie>', () => {
       y: 0,
       toJSON: () => ({}),
     } as DOMRect);
-    const ablesung = () => document.querySelector('[data-lfh="verlauf-ablesung"]')!.textContent;
-    // Ohne Zeiger: die Zeit des jüngsten Punkts (221405: taktisch, Rolle „kurz“, nicht von heute).
-    expect(ablesung()).toBe('221405');
-    // Knapp rechts der Mitte (Pixel 250 von 480 ≈ viewBox 125): der mittlere Punkt,
+    const ende = () => document.querySelector('[data-lfh="verlauf-ende"]')!.textContent;
+    const box = () => document.querySelector('[data-lfh="diagramm-ablesung"]');
+    // Die Zeit des jüngsten Punkts (221405: taktisch, Rolle „kurz“, nicht von heute).
+    expect(ende()).toBe('221405');
+    expect(box()).toBeNull();
+    // Knapp rechts der Mitte (Pixel 250 von 480 ≈ 125 von 240): der mittlere Punkt,
     // −12 h = 0205, 6,00 m.
-    fireEvent.pointerMove(svg, { clientX: 250 });
-    expect(ablesung()).toBe('220205 · 6,00 m');
+    fireEvent.pointerMove(svg, { clientX: 250, clientY: 60 });
+    expect(box()).toHaveTextContent('2202056,00 m');
+    expect(ende()).toBe('221405');
     fireEvent.pointerLeave(svg);
-    expect(ablesung()).toBe('221405');
+    expect(box()).toBeNull();
+  });
+
+  it('die Pfeiltasten wandern über die Messpunkte, ← zuerst zum jüngsten', () => {
+    render(
+      <Verlaufslinie punkte={reihe} richtung="steigend" konv={{ zeitzone: 'Europe/Berlin' }} />,
+    );
+    const svg = screen.getByRole('img');
+    const live = () => document.querySelector('[aria-live="polite"]')!.textContent;
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(live()).toBe('221405: 6,84 m');
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(live()).toBe('220205: 6,00 m');
   });
 
   it('ohne Punkte rendert sie nichts', () => {

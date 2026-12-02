@@ -92,9 +92,8 @@ impl OrgNachricht {
 pub struct OrgAbonnent {
     pub benutzer_id: i64,
     pub org_id: i64,
-    /// System-Admin: liest Einsätze jeder Organisation (`darf_fremdeinsatz_lesen`).
-    pub ist_admin: bool,
-    /// Liest jeden Einsatz der EIGENEN Organisation ohne Mitgliedschaft (Führungskraft, Admin).
+    /// Liest jeden Einsatz der EIGENEN Organisation ohne Mitgliedschaft (Führungskraft, Admin;
+    /// eine fremde Organisation öffnet auch die System-Rolle nicht, LLH-2353, ADR-0136).
     pub org_weiter_leser: bool,
     /// Darf in der eigenen Organisation planen (`planung::zugriff::darf_planen`).
     pub planer: bool,
@@ -105,7 +104,6 @@ impl OrgAbonnent {
         Self {
             benutzer_id: benutzer.id,
             org_id: benutzer.org_id,
-            ist_admin: benutzer.ist_admin(),
             org_weiter_leser: benutzer.darf_fremdeinsatz_lesen(benutzer.org_id),
             planer: crate::planung::zugriff::darf_planen(benutzer),
         }
@@ -116,8 +114,7 @@ impl OrgAbonnent {
         match &n.empfaenger {
             OrgEmpfaenger::Organisation => self.org_id == n.org_id,
             OrgEmpfaenger::Einsatzleser { benutzer_ids } => {
-                self.ist_admin
-                    || (self.org_weiter_leser && self.org_id == n.org_id)
+                (self.org_weiter_leser && self.org_id == n.org_id)
                     || benutzer_ids.contains(&self.benutzer_id)
             }
             OrgEmpfaenger::Benutzer { benutzer_ids } => benutzer_ids.contains(&self.benutzer_id),
@@ -215,7 +212,6 @@ mod tests {
         OrgAbonnent {
             benutzer_id,
             org_id,
-            ist_admin,
             org_weiter_leser: org_weit || ist_admin,
             planer: org_weit || ist_admin,
         }
@@ -326,8 +322,8 @@ mod tests {
         );
         assert!(abonnent(12, 1, true, true).sieht(&n), "Admin derselben Org");
         assert!(
-            abonnent(20, 2, true, true).sieht(&n),
-            "System-Admin fremder Org"
+            !abonnent(20, 2, true, true).sieht(&n),
+            "System-Admin fremder Org (LLH-2353)"
         );
         assert!(
             abonnent(11, 1, false, false).sieht(&n),

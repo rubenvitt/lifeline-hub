@@ -40,7 +40,7 @@ Frontend relativ zu `frontend/src/`, im Backend relativ zu `src/`.
 | `ios/Helfer/AGENTS.md` | Helfer-App (iOS): eigene native App, Logik im Kern, nur der Server der Kopplung, Ortung nur „When in Use“ (ADR-0101) |
 | `android/helfer/AGENTS.md` | Helfer-App (Android): eigene native App, Logik im Kern, nur der Server der Kopplung, Ortung nur als Vordergrund-Dienst (ADR-0101) |
 | `website/AGENTS.md` | Marketing-Seite (Astro), Kopien aus dem Frontend |
-| `push-relais/AGENTS.md` | APNs-Relais: keine Inhalte, nie Token/Nutzlast loggen, Wire deutsch und additiv, Sperren nur per Unterbefehl, APNs-Doppel in Tests |
+| `push-relais/AGENTS.md` | APNs-Relais: keine Inhalte, nie Token/Nutzlast loggen, Wire deutsch und additiv, Sperren per Unterbefehl oder Selbstsperre (ADR-0130), Grenzen, APNs-Doppel in Tests |
 | `scripts/AGENTS.md` | Sammel-Gate im Detail, Stau-Wächter, Werkzeugversionen, Bauziel, Advisories, Release |
 
 - **Vor einer Änderung `scripts/adr-fuer.sh <pfad>…`**: nennt die Architekturentscheidungen

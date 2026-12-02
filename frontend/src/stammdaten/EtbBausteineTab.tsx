@@ -204,7 +204,7 @@ export default function EtbBausteineTab() {
          Bausteine" einen leeren Katalog, wenn bloß die Verbindung abgerissen ist. */}
       {query.isError ? (
         <SeitenFehler
-          text="ETB-Bausteine konnten nicht geladen werden"
+          text="ETB-Schnellbausteine konnten nicht geladen werden"
           ursache={query.error}
           onWiederholen={() => void query.refetch()}
         />

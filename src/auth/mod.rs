@@ -1,5 +1,6 @@
 pub mod ablauf_speicher;
 pub mod admin_audit;
+pub mod admin_rolle;
 pub mod audit;
 pub mod benutzername;
 pub mod bestaetigung;
@@ -104,11 +105,11 @@ pub struct Benutzer {
 }
 
 /// Ohne Mitgliedschaft lesbare Einsätze eines Benutzers ([`Benutzer::fremdeinsatz_lesezugriff`]).
+/// Eine Reichweite über alle Organisationen gibt es nicht, auch nicht für den System-Admin
+/// (LLH-2353, ADR-0136).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FremdeinsatzLesezugriff {
-    /// System-Admin: jeder Einsatz, auch fremder Organisationen.
-    Serverweit,
-    /// Org-weite Führungskraft: jeder Einsatz der eigenen Organisation.
+    /// System-Admin oder org-weite Führungskraft: jeder Einsatz der eigenen Organisation.
     EigeneOrg(i64),
     /// Alle anderen: nur über die Mitgliedschaft.
     Keiner,
@@ -141,10 +142,10 @@ impl Benutzer {
 
     /// Höhere Berechtigung mit erweitertem Einsatz-Zugriff: System-Admin oder
     /// org-weite Führungskraft. Darf u.a. abgeschlossene Einsätze auch nach der
-    /// DSGVO-Schonfrist lesen. Der org-übergreifende Lesezugriff auf FREMDE Einsätze
-    /// ist bewusst NICHT mehr an dieses Prädikat gebunden, sondern an
-    /// [`Self::darf_fremdeinsatz_lesen`] (Org-Isolation, LFH-115): serverweit nur der
-    /// System-Admin, die org-weite Führungskraft dagegen nur innerhalb der eigenen Org.
+    /// DSGVO-Schonfrist lesen. Der Lesezugriff ohne Mitgliedschaft ist bewusst NICHT an
+    /// dieses Prädikat gebunden, sondern an [`Self::darf_fremdeinsatz_lesen`] (Org-Isolation,
+    /// LFH-115): System-Admin und org-weite Führungskraft nur innerhalb der eigenen Org
+    /// (LLH-2353, ADR-0136).
     ///
     /// Bewusst eigenständig (siehe [`Self::darf_einsatz_anlegen`]); keine Delegation,
     /// damit sich die beiden Berechtigungsmengen unabhängig entwickeln können.
@@ -154,16 +155,15 @@ impl Benutzer {
 
     /// Ob dieser Benutzer einen Einsatz einer (möglicherweise fremden) Organisation
     /// ohne Mitgliedschaft lesen darf (LFH-115, Org-Isolation):
-    /// - System-Admin (serverweite Verwaltung): IMMER, auch org-übergreifend.
-    /// - Org-weite Führungskraft: NUR wenn der Einsatz zur eigenen Organisation gehört
-    ///   (`self.org_id == einsatz_org_id`).
+    /// - System-Admin und org-weite Führungskraft: NUR wenn der Einsatz zur eigenen
+    ///   Organisation gehört (`self.org_id == einsatz_org_id`). Die System-Rolle öffnet keine
+    ///   fremde Org (LLH-2353, ADR-0136).
     /// - Alle anderen: nie (Zugriff läuft dann über die Mitgliedschaft).
     ///
     /// Chokepoint für den Cross-Org-Lesezugriff; wird aus [`crate::einsatz::berechtigung::darf_lesen`]
     /// heraus aufgerufen, nachdem die DSGVO-Hard-Blocks (Tombstone/Aufbewahrungsfrist) geprüft sind.
     pub fn darf_fremdeinsatz_lesen(&self, einsatz_org_id: i64) -> bool {
         match self.fremdeinsatz_lesezugriff() {
-            FremdeinsatzLesezugriff::Serverweit => true,
             FremdeinsatzLesezugriff::EigeneOrg(org_id) => org_id == einsatz_org_id,
             FremdeinsatzLesezugriff::Keiner => false,
         }
@@ -173,9 +173,7 @@ impl Benutzer {
     /// dieselbe Grenze in SQL ziehen kann (`einsatz::repo::liste_fuer`, LFH-933) — die eine
     /// Quelle für beide.
     pub fn fremdeinsatz_lesezugriff(&self) -> FremdeinsatzLesezugriff {
-        if self.ist_admin() {
-            FremdeinsatzLesezugriff::Serverweit
-        } else if self.org_rolle == OrgRolle::Fuehrungskraft {
+        if self.ist_admin() || self.org_rolle == OrgRolle::Fuehrungskraft {
             FremdeinsatzLesezugriff::EigeneOrg(self.org_id)
         } else {
             FremdeinsatzLesezugriff::Keiner
@@ -301,9 +299,15 @@ mod tests {
     // benutzer_mit(...) hat org_id = 1; variiert wird der einsatz_org_id-Parameter.
 
     #[test]
-    fn admin_darf_fremdeinsatz_lesen() {
-        // System-Admin ist serverweit: liest auch Einsätze fremder Organisationen.
-        assert!(benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE).darf_fremdeinsatz_lesen(2));
+    fn admin_liest_ohne_mitgliedschaft_nur_die_eigene_org() {
+        // LLH-2353, ADR-0136: auch der System-Admin liest fremde Einsätze nur in der eigenen Org.
+        let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
+        assert!(admin.darf_fremdeinsatz_lesen(1));
+        assert!(!admin.darf_fremdeinsatz_lesen(2));
+        assert_eq!(
+            admin.fremdeinsatz_lesezugriff(),
+            FremdeinsatzLesezugriff::EigeneOrg(1)
+        );
     }
 
     #[test]

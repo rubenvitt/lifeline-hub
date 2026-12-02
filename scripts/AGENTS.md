@@ -6,7 +6,7 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `release/assets-ablegen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` + `pull-agent/deploy-agent.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `tag-herkunft.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `release/assets-ablegen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` + `pull-agent/deploy-agent.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
 `check-openspec-eingefroren.sh` + `check-plugin-pins.mjs` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
@@ -104,14 +104,18 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     vom Tag abweichende Workspace-Version selbst abweist (Selbsttest in Schritt 8). Betrieb und
     Secrets: `docs/betrieb/ios-app.md`.
   - **TestFlight der Helfer-App** (ADR-0101): `ios-helfer.yml` lädt das Schema `LifelineHelfer`
-    hoch, nur an PRs mit dem Label `testflight-helfer` (beim Setzen und bei jedem Push danach)
-    oder per Handstart; dasselbe Skript mit `--app helfer --build <Laufnummer + 1000>`, die
+    hoch, nur an PRs mit dem Label `testflight-helfer` (beim Setzen und bei jedem Push danach;
+    Job `pr`, wartet auf Freigabe im Environment `helfer-pr`) oder per Handstart am Release-Tag
+    (Job `tag` nach `herkunft`, Environment `signatur`, ADR-0132); dasselbe Skript mit `--app helfer --build <Laufnummer + 1000>`, die
     Version steht nur in `scripts/ios/helfer-version.sh`. Kein Verteilschritt: die Gruppe
     „Intern“ bekommt jeden Build automatisch. `ios-pruefung.yml` testet die Helfer-App mit.
-  - **APK der Helfer-App** (ADR-0101): `android-helfer.yml` baut `:helfer:assembleRelease` mit
-    demselben Schlüssel wie die Lifeline-App (`ANDROID_KEY*`, fehlt eins: rot), prüft Signatur
-    und Paket und legt die APK als Artefakt `android-helfer-apk` ab; nur an PRs mit dem Label
-    `apk-helfer` oder per Handstart, `versionCode` = Laufnummer + 1000. Noch kein Kanal.
+  - **APK der Helfer-App** (ADR-0101): `android-helfer.yml`, Job `tag` (Handstart am Release-Tag,
+    nach `herkunft`, Environment `signatur`) baut `:helfer:assembleRelease` mit demselben
+    Schlüssel wie die Lifeline-App (`ANDROID_KEY*`, fehlt eins: rot), prüft Signatur und Paket
+    und legt die APK als Artefakt `android-helfer-apk` ab. Job `pr` (Label `apk-helfer`) baut ohne
+    Geheimnis `:helfer:assemblePr`: Test-Paket `dev.rubeen.lifeline.helfer.pr`, signiert mit dem
+    eingecheckten `android/helfer/pr-debug.keystore`, Zertifikat gegen `PR_ZERTIFIKAT` geprüft,
+    Artefakt `android-helfer-pr-apk`. `versionCode` = Laufnummer + 1000. Noch kein Kanal.
     `android-pruefung.yml` testet die Helfer-App mit (Bilder als `android-helfer-bilder`).
   - **Android-Prüfung** (LLH-1989): `android-pruefung.yml` fährt an PRs und nach Pushes auf
     `alpha`, die `android/`, `scripts/android/` oder `src-tauri/faelle/` ändern, die App-Tests
@@ -172,8 +176,8 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     sonst als Programm (CI-02, `check-migrationen.test.sh` Fall 20).
   - Wächter: `ci-stufen.test.sh`, Abschnitt „kein PR-Code neben Zugangsdaten“, mit Gegenproben.
     Grenze: Schritte eines Jobs teilen sich den Runner; die Trennung nach Schritten schützt nur,
-    solange kein PR-Code läuft. Offen: `ios-helfer.yml` und `android-helfer.yml` bauen PR-Code mit
-    Signier-Geheimnissen (kein App-Token, LLH-2211).
+    solange kein PR-Code läuft. Die Helfer-Workflows bauen PR-Code nur ohne Signier-Geheimnis
+    (Android) oder nach Freigabe im Environment `helfer-pr` (iOS, LLH-2211, unten).
 - **Pflichtnummern nur von der Prüf-App** (LLH-2210b, ADR-0131): `Migrationsnummern` und
   `ADR-Nummern` sind Check-Runs einer eigenen GitHub-App („Prüf-App“), damit kein PR sie mit einem
   eigenen Workflow setzt. Einrichtung, Umstellung und Rückweg: `docs/betrieb/pruef-app.md`.
@@ -199,12 +203,47 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   - **Schlüssel nur im Environment `pruefung`** (Deployment-Branches `alpha`, `beta`, `main`),
     jeder Job mit ihrem Token trägt `environment: pruefung`. Die App steht in keiner Bypass-Liste.
   - **Übergang:** Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` warnt `pflichtnummern.yml` nur,
-    `migrationen.yml` setzt die Status und der Kanal-Lauf arbeitet mit `GITHUB_TOKEN` und
-    Release-App wie bisher. Mit ihr setzt nur die Prüf-App. Ein Folge-PR nach der Umstellung des
-    Rulesets entfernt den Übergang (dann hat kein `pull_request`-Workflow mehr `statuses: write`).
+    `migrationen.yml` und der Kanal-Lauf setzen Status mit `GITHUB_TOKEN`; einen Autofix gibt es
+    dann nicht (die Release-App erreicht der Kanal-Lauf seit LLH-2211 nicht mehr). Mit ihr setzt
+    nur die Prüf-App. Ein Folge-PR nach der Umstellung des Rulesets entfernt den Übergang (dann
+    hat kein `pull_request`-Workflow mehr `statuses: write`).
   - Wächter: `ci-stufen.test.sh`, Abschnitt „Pflichtnummern nur von der Prüf-App“, mit
     Gegenproben; `ruleset-pruefen.test.sh`. Grenze: `Schnellprüfungen` und `Server-Binary`
     laufen mit PR-Code und bleiben fälschbar (Qualitätsriegel, kein Schutz).
+- **Signier- und Release-Geheimnisse nur in Environments** (LLH-2211, ADR-0132): Einrichtung,
+  Reihenfolge und Probe: `docs/betrieb/environments.md`.
+  - **`signatur`** (Deployment-Refs nur Tags `v*`): `TAURI_SIGNING_*`, `APPLE_*`,
+    `APP_STORE_CONNECT_*`, `ANDROID_KEY*`. Nur die Jobs `desktop`, `ios.yml` (`testflight`,
+    `verteilen`), `android.yml` (`bauen`) und die Tag-Jobs der Helfer-Workflows tragen es. **`release`** (nur `alpha`,
+    `beta`, `main`): `RELEASE_APP_PRIVATE_KEY`, nur `release.yml`, `kanal-nachziehen.yml`,
+    `stau-waechter.yml`. **`helfer-pr`** (Pflichtprüfer): Kopie der `APP_STORE_CONNECT_*` für den
+    PR-Job von `ios-helfer.yml`.
+  - **Weitergabe an wiederverwendbare Workflows:** Ein Environment-Secret kommt im aufgerufenen
+    Workflow nur an, wenn der Aufrufer es weiterreicht, sonst ist es dort leer, auch im Job mit
+    dem Environment (Review R1). Erlaubt: `secrets: inherit` (`artefakte.yml` → `desktop`, `ios`,
+    `android`) oder unter eigenem Namen (`NAME: ${{ secrets.NAME }}`); `ci.yml` reicht genau
+    `RELEASE_APP_PRIVATE_KEY` an `release.yml` und nur bei Push, nie aus einem PR-Workflow.
+  - **Tag-Herkunft vor jedem Signierschritt:** Ein Job `herkunft` ruft
+    `scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" <tag>` auf (Checkout mit
+    `fetch-depth: 0`, nur das Skript); der signierende Job hängt per `needs` daran. Das Skript
+    verlangt Ref = `refs/tags/<tag>`, die Form `vX.Y.Z[-alpha.N|-beta.N]` und dass der Commit
+    des Tags (vom Remote, nicht aus dem Klon) Vorfahre von `refs/remotes/origin/<kanal>` ist und
+    es auf `origin` keinen Branch `refs/heads/<tag>` gibt; Exit 1 heißt fremde Herkunft oder
+    Branch mit Tag-Namen, 2 unzulässig oder nicht prüfbar. `artefakte.yml` prüft im Job
+    `vorbereiten` zuerst.
+  - **Ausgecheckt wird der geprüfte Commit, nie der Tag-Name** (Review R2): `actions/checkout`
+    mit `ref: <tag>` nähme einen Branch gleichen Namens vor dem Tag. Jeder Checkout in
+    `artefakte.yml`, `desktop.yml`, `android.yml` und `ios.yml` nimmt
+    `needs.vorbereiten.outputs.commit` bzw. `needs.herkunft.outputs.commit` (`commit=` aus
+    `tag-herkunft.sh`); wo kein Herkunfts-Job davorsteht, mindestens `refs/tags/<tag>`.
+  - **Tags setzt nur die Release-App:** Tag-Ruleset auf `~ALL` (ohne die fünf Kanal-Release-Tags
+    `desktop-alpha` … `android-stabil`, die das `GITHUB_TOKEN` setzt), Bypass nur Release-App
+    und Admin; dazu ein Branch-Ruleset über `refs/heads/v*` mit creation (kein Branch mit
+    Tag-Namen). `ruleset.yml` prüft das Tag-Ruleset (`ruleset-pruefen.sh --tags`),
+    `ruleset-pruefen.sh --voll` von Hand dazu das Branch-Ruleset (`--tag-zweige`), Environments
+    und Secret-Namen.
+  - Wächter: `ci-stufen.test.sh`, Abschnitt „Signier- und Release-Geheimnisse nur in
+    Environments“, mit Gegenproben; `release/tag-herkunft.test.sh`; `ruleset-pruefen.test.sh`.
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:
   Push auf einen Ziel-Branch, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
   ist. Was er tut und warum, steht im Skriptkopf; die Grenzen belegt `stau-waechter.test.sh`.

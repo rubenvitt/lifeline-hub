@@ -68,7 +68,7 @@ Abruf eines Originals wird im Einsatztagebuch vermerkt. Einzelheiten stehen in
 
 - Erlaubt sind PDF, Bilder (JPG, PNG, GIF, WebP, HEIC, TIFF), Text und CSV sowie Word-, Excel-
   und PowerPoint-Dateien.
-- Eine Datei darf höchstens 25 MB groß sein und nicht leer.
+- Eine Datei darf höchstens 25 MiB groß sein und nicht leer.
 - Ist am Server eine Virenprüfung eingerichtet, prüft sie jede Datei vor der Ablage; eine Datei
   mit Fund legt die App nicht ab.
 

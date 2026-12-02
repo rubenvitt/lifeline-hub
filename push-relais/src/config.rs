@@ -44,9 +44,53 @@ pub struct RelaisConfig {
     /// Nachrichten je Server und Minute.
     #[arg(long, env = "PUSH_RELAIS_LIMIT_MINUTE", default_value_t = 600)]
     pub limit_minute: u32,
+    /// Nachrichten über alle Server zusammen je Minute (LLH-2209, ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_LIMIT_MINUTE_GESAMT",
+        default_value_t = crate::api::SENDUNGEN_GESAMT
+    )]
+    pub limit_minute_gesamt: u32,
+    /// Ein Zugang ohne jede Sendung verfällt so viele Tage nach der Anlage (ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_VERFALL_OHNE_SENDUNG_TAGE",
+        default_value_t = 7
+    )]
+    pub verfall_ohne_sendung_tage: u32,
+    /// Ein Zugang verfällt so viele Tage nach seiner letzten Sendung (ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_VERFALL_NACH_LETZTER_SENDUNG_TAGE",
+        default_value_t = 365
+    )]
+    pub verfall_nach_letzter_sendung_tage: u32,
+    /// Selbstsperre: so viele Meldungen in 24 Stunden braucht es mindestens (ADR-0130); 0
+    /// schaltet sie ab.
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_SPERRE_MINDESTMENGE",
+        default_value_t = crate::api::SPERRE_MINDESTMENGE
+    )]
+    pub sperre_mindestmenge: u32,
+    /// Selbstsperre: Anteil `token_ungueltig` daran in Prozent (1 bis 100).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_SPERRE_ANTEIL_PROZENT",
+        default_value_t = crate::api::SPERRE_ANTEIL_PROZENT,
+        value_parser = clap::value_parser!(u8).range(1..=100)
+    )]
+    pub sperre_anteil_prozent: u8,
     /// Registrierungen je IP und Stunde.
     #[arg(long, env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE", default_value_t = 10)]
     pub registrierungen_stunde: u32,
+    /// Registrierungen über alle Adressen zusammen je Stunde (LLH-2209, ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GESAMT",
+        default_value_t = crate::api::REGISTRIERUNGEN_GESAMT
+    )]
+    pub registrierungen_stunde_gesamt: u32,
     /// Hinter einem Reverse-Proxy zählt der letzte (rechte) Eintrag von `X-Forwarded-For` als
     /// Client-IP, den der Proxy anhängt; sonst die Peer-Adresse.
     /// Für genau einen Proxy ohne CDN davor; nicht zusammen mit `PUSH_RELAIS_TRUSTED_PROXIES`.
@@ -92,6 +136,15 @@ pub struct RelaisConfig {
 }
 
 impl RelaisConfig {
+    /// Verfallsfristen aus den Tagen der Umgebung.
+    pub fn verfall_fristen(&self) -> crate::speicher::Fristen {
+        let tage = |n: u32| std::time::Duration::from_secs(u64::from(n) * 86_400);
+        crate::speicher::Fristen {
+            ohne_sendung: tage(self.verfall_ohne_sendung_tage),
+            nach_letzter_sendung: tage(self.verfall_nach_letzter_sendung_tage),
+        }
+    }
+
     /// Woher die Client-Adresse für die Registrierungsgrenze kommt. Schalter und Liste zugleich
     /// sind ein Fehler: welche Regel dann gälte, wäre nicht zu sehen.
     pub fn client_ip_source(&self) -> anyhow::Result<ClientIpSource> {
@@ -268,6 +321,20 @@ mod tests {
     fn schalter_allein_bleibt_ein_proxy() {
         let cfg = parse(&["--hinter-proxy"]).unwrap();
         assert_eq!(cfg.client_ip_source().unwrap(), ClientIpSource::SingleProxy);
+    }
+
+    #[test]
+    fn gesamtgrenzen_haben_vorgaben() {
+        let cfg = parse(&[]).unwrap();
+        assert_eq!(cfg.registrierungen_stunde_gesamt, 60);
+        assert_eq!(cfg.limit_minute_gesamt, 10_000);
+        assert_eq!(cfg.verfall_fristen(), crate::speicher::Fristen::default());
+        assert_eq!(cfg.sperre_mindestmenge, 200);
+        assert_eq!(cfg.sperre_anteil_prozent, 90);
+        assert!(parse(&["--sperre-anteil-prozent", "101"]).is_err());
+        assert!(parse(&["--sperre-anteil-prozent", "0"]).is_err());
+        let cfg = parse(&["--registrierungen-stunde-gesamt", "5"]).unwrap();
+        assert_eq!(cfg.registrierungen_stunde_gesamt, 5);
     }
 
     #[test]

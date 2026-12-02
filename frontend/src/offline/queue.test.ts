@@ -25,6 +25,8 @@ import {
   schreibaktionenLaden,
   schreibaktionPersonAbschliessen,
   queueDbZuruecksetzenFuerTests,
+  queueAltbestandUebernehmen,
+  rebindQueueKonten,
 } from './queue';
 import type { Person } from '../api/types';
 import { rohLesen } from '../test/rohIdb';
@@ -196,7 +198,8 @@ describe('Queue-Zähler ohne Payload (LFH-939, design.md D5)', () => {
     }
   }
 
-  it('zählt Altzeilen über alle vier Stores, ohne eine Zeile zu lesen', async () => {
+  // Seit LLH-2205 liest die Zählung die Zeilen (Speicherkennung ohne Index); heraus geht nur die Zahl.
+  it('zählt Altzeilen über alle vier Stores und gibt nur Zahlen heraus', async () => {
     await queueEinreihen(BENUTZER_A, 7, eintrag);
     await schreibaktionEinreihen(BENUTZER_B, 7, {
       art: 'person',
@@ -207,18 +210,11 @@ describe('Queue-Zähler ohne Payload (LFH-939, design.md D5)', () => {
     await altzeile('schreibaktionen');
     await altzeile('schreibaktionenAbgelehnt');
     await altzeile('schreibaktionenAbgelehnt');
-    const storeGetAll = vi.spyOn(IDBObjectStore.prototype, 'getAll');
-    const indexGetAll = vi.spyOn(IDBIndex.prototype, 'getAll');
-    const cursor = vi.spyOn(IDBObjectStore.prototype, 'openCursor');
-
     expect(await queueZaehlerLaden(BENUTZER_A)).toEqual({
       ausstehend: 1,
       abgelehnt: 0,
       nicht_zugeordnet: 5,
     });
-    expect(storeGetAll).not.toHaveBeenCalled();
-    expect(indexGetAll).not.toHaveBeenCalled();
-    expect(cursor).not.toHaveBeenCalled();
   });
 });
 
@@ -511,5 +507,113 @@ describe('Abgelehnte Einträge befristet (LFH-1093)', () => {
     } finally {
       window.removeEventListener('lfh:offline-queue-geaendert', gehoert);
     }
+  });
+});
+
+describe('Warteschlange an die Instanz gebunden (LLH-2205)', () => {
+  const K1 = 'instanz-1';
+  const K2 = 'instanz-2';
+  const person = (client_id: string) =>
+    ({ art: 'person', daten: { name: 'Muster', status: 'vermisst', client_id } }) as const;
+
+  it('liefert nur Zeilen der eigenen Kennung; fremde zählen als „nicht zugeordnet“', async () => {
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'eigen' }, K1);
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'fremd' }, K2);
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('p-fremd'), K2);
+
+    expect((await queueLaden(BENUTZER_A, 7, K1)).map((z) => z.eintrag.client_id)).toEqual([
+      'eigen',
+    ]);
+    expect(await queueAlleLaden(BENUTZER_A, K1)).toHaveLength(1);
+    expect(await schreibaktionenLaden(BENUTZER_A, undefined, K1)).toEqual([]);
+    expect(await queueZaehlerLaden(BENUTZER_A, undefined, K1)).toEqual({
+      ausstehend: 1,
+      abgelehnt: 0,
+      nicht_zugeordnet: 2,
+    });
+    // Ohne bekannte Kennung zählt nur der Altbestand vor v4.
+    expect(await queueNichtZugeordnetZaehlen()).toBe(0);
+  });
+
+  it('„verwerfen“ löscht die Zeilen fremder Kennung, die eigenen bleiben', async () => {
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'eigen' }, K1);
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('p-fremd'), K2);
+    await queueLegacyEinreihenFuerTests(7, eintrag);
+
+    expect(await queueNichtZugeordnetAlleVerwerfen(K1)).toBe(2);
+    expect(await schreibaktionenLaden(BENUTZER_A, undefined, K2)).toEqual([]);
+    expect(await queueLaden(BENUTZER_A, 7, K1)).toHaveLength(1);
+  });
+
+  it('übernimmt Zeilen ohne Kennung (vor dem Update) einmalig für ihren Benutzer', async () => {
+    // Ein alter Tab ohne Update schreibt ohne Feld weiter; derselbe Weg wie der Bestand.
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'alt-a' });
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('p-alt-a'));
+    await queueEinreihen(BENUTZER_B, 7, { ...eintrag, client_id: 'alt-b' });
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'fremd' }, K2);
+
+    expect(await queueLaden(BENUTZER_A, 7, K1)).toEqual([]);
+    expect(await queueZaehlerLaden(BENUTZER_A, undefined, K1)).toMatchObject({
+      ausstehend: 0,
+      nicht_zugeordnet: 1,
+    });
+
+    expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(2);
+
+    expect((await queueLaden(BENUTZER_A, 7, K1)).map((z) => z.eintrag.client_id)).toEqual([
+      'alt-a',
+    ]);
+    expect(await schreibaktionenLaden(BENUTZER_A, 7, K1)).toHaveLength(1);
+    // Fremde Benutzer und fremde Kennungen bleiben, wie sie sind.
+    expect(await queueLaden(BENUTZER_B, 7)).toHaveLength(1);
+    expect(await queueLaden(BENUTZER_A, 7, K2)).toHaveLength(1);
+    expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);
+  });
+
+  it('Ablehnen und Wiederholen behalten die Kennung', async () => {
+    await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'e' }, K1);
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('p'), K1);
+    const [etb] = await queueLaden(BENUTZER_A, 7, K1);
+    const [aktion] = await schreibaktionenLaden(BENUTZER_A, 7, K1);
+    await queueAblehnen(BENUTZER_A, etb, 'nein');
+    await schreibaktionAblehnen(BENUTZER_A, aktion, 'nein');
+
+    const [abgelehnt] = await abgelehntLaden(BENUTZER_A, 7, K1);
+    const [aktionAbgelehnt] = await schreibaktionenAbgelehntLaden(BENUTZER_A, 7, K1);
+    expect(await abgelehntLaden(BENUTZER_A, 7, K2)).toEqual([]);
+    await abgelehntWiederholen(BENUTZER_A, abgelehnt.id!);
+    await schreibaktionAbgelehntWiederholen(BENUTZER_A, aktionAbgelehnt.id!);
+
+    expect(await queueLaden(BENUTZER_A, 7, K1)).toHaveLength(1);
+    expect(await schreibaktionenLaden(BENUTZER_A, 7, K1)).toHaveLength(1);
+  });
+
+  it('liefert Erfassungsquittungen fremder Instanz nicht', async () => {
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('p-k2'), K2);
+    const [zeile] = await schreibaktionenLaden(BENUTZER_A, 7, K2);
+    await schreibaktionPersonAbschliessen(BENUTZER_A, zeile, {
+      id: 5,
+      registrier_nr: 12,
+    } as Person);
+
+    expect(await personErfassungsQuittungenLaden(BENUTZER_A, 7, K1)).toEqual([]);
+    expect(await personErfassungsQuittungenLaden(BENUTZER_A, 7, K2)).toHaveLength(1);
+  });
+
+  it('eine frühere Kopplung übernimmt nur Zeilen gleicher Kennung und Altbestand', async () => {
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('gleich'), K1);
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('alt'));
+    await schreibaktionEinreihen(BENUTZER_A, 7, person('fremd'), K2);
+
+    expect(
+      await rebindQueueKonten([{ benutzer_id: BENUTZER_A, instanz: K1 }], BENUTZER_B, K1),
+    ).toBe(2);
+
+    expect(
+      (await schreibaktionenLaden(BENUTZER_B, 7, K1)).map((z) =>
+        z.aktion.art === 'person' ? z.aktion.daten.client_id : null,
+      ),
+    ).toEqual(['gleich', 'alt']);
+    expect(await schreibaktionenLaden(BENUTZER_A, 7, K2)).toHaveLength(1);
   });
 });

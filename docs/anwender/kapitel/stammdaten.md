@@ -2,7 +2,7 @@
 titel: Stammdaten
 gruppen: [administration]
 reihenfolge: 620
-quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs]
+quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs, frontend/src/stammdaten/EtbBausteineTab.tsx, frontend/src/stammdaten/EtbBausteinFormModal.tsx, frontend/src/etb/bausteinEinsetzen.ts, src/routes/etb_baustein.rs, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs]
 ---
 
 ## Überblick
@@ -188,6 +188,23 @@ von Lageberichten, Befehlen und Nachforderungen):
 
 Zum Entfernen in der Zeile „Deaktivieren“ wählen und mit „Stelle deaktivieren“ bestätigen. Eine
 deaktivierte Stelle lässt sich mit „Aktivieren“ zurückholen.
+
+### ETB-Schnellbausteine pflegen
+
+ETB-Schnellbausteine sind vorbereitete Einträge für das [Einsatztagebuch](einsatztagebuch.md),
+etwa „Lage unverändert“. In der Erfassung stehen sie hinter dem Schrägstrich unter „Bausteine“.
+
+1. Unter „Stammdaten“ „ETB-Schnellbausteine“ öffnen und „Baustein anlegen“ wählen.
+2. Unter „Label“ den Namen eintragen, unter dem der Baustein in der Erfassung erscheint, und den
+   „Typ“ wählen: Meldung, Anordnung, Lage oder Entscheidung.
+3. Unter „Inhalt“ den Text eintragen. Platzhalter stehen in geschweiften Klammern, etwa
+   „{einheit} an Einsatzstelle eingetroffen“; die automatischen nennt das Feld darunter.
+4. Nach Bedarf „Weitere Angaben“ aufklappen und „Meldeweg (optional)“, „Veranlassung (optional)“
+   und „Sortierung“ eintragen.
+5. „Anlegen“ wählen.
+
+Zum Ändern in der Zeile „Bearbeiten“ wählen, zum Entfernen „Deaktivieren“ und die Rückfrage
+„Baustein deaktivieren?“ mit „Baustein deaktivieren“ bestätigen.
 
 ### Eine Einsatz-Vorlage anlegen
 
@@ -426,6 +443,20 @@ spätere Änderungen betreffen nur neue Versände. In einen Matrix-Raum sendet d
 Organisation (Kapitel [Anbindungen](anbindungen.md)); es muss in den Raum eingeladen sein, wenn er
 nicht öffentlich ist.
 
+### ETB-Schnellbausteine
+
+- Beim Einsetzen übernimmt die Erfassung Typ, Inhalt und, falls gesetzt, Meldeweg und
+  Veranlassung des Bausteins. Den Eintrag sendet erst „Erfassen“; bis dahin lässt er sich ändern.
+- „{datum}“, „{uhrzeit}“, „{einsatzort}“ und „{stichwort}“ füllt die App selbst, Datum und Uhrzeit
+  nach der Uhr des Servers und in der Zeitdarstellung der Organisation. Jeden anderen Platzhalter,
+  und einen automatischen, für den der Einsatz keinen Wert hat, fragt sie im Dialog „Baustein
+  einsetzen“ ab. Ein Baustein ohne Platzhalter steht sofort im Feld.
+- „Sortierung“ bestimmt die Folge unter „Bausteine“, kleinere Zahlen zuerst.
+- Ein deaktivierter Baustein erscheint in keiner Erfassung mehr; Einträge, die mit ihm entstanden
+  sind, bleiben, wie sie sind.
+- Bezieht die Organisation ihre Stammdaten vom Hub, sind dessen Bausteine am ELW nur lesbar
+  (siehe [Instanzkopplung](instanzkopplung.md)).
+
 ### Einsatz-Vorlagen
 
 - Jede Organisation bringt sechs Vorlagen mit: „Kleinlage“ (14 sichtbare Module),
@@ -514,9 +545,10 @@ nicht öffentlich ist.
   taktisch wie „0600/1800“, bei „Datum und Uhrzeit“ wie „06:00/18:00“; im Feld „Wechselzeiten“
   stehen sie immer taktisch.
 - Höchstens ein Modell ist die „Vorgabe der Organisation“. Wer ein anderes als Vorgabe setzt,
-  nimmt dem bisherigen die Markierung ab. Jeder neue Einsatz bekommt eine Kopie der Vorgabe; die
-  Einsatzanlage nennt sie als „Schichtmodell: … (Vorgabe)“. Ohne Vorgabe bekommt ein Einsatz
-  keins.
+  nimmt dem bisherigen die Markierung ab. Ein neuer Einsatz bekommt eine Kopie des Modells seiner
+  Einsatz-Vorlage, wenn sie eines vorgibt, sonst eine Kopie der Vorgabe; die Einsatzanlage nennt
+  es als „Schichtmodell: … (Vorgabe Vorlage)“ oder „Schichtmodell: … (Vorgabe)“. Hat weder die
+  Vorlage noch die Organisation eines, bekommt der Einsatz keins.
 - Ändern und Löschen eines Modells berühren keinen Einsatz, der schon eine Kopie trägt. Im
   Einsatz wird die Vorgabe in den Einstellungen geändert (Kapitel
   [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)).

@@ -25,7 +25,7 @@ pub mod suche;
 
 use sqlx::SqlitePool;
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Öffentlicher Nominatim als Default-Geocoder (Admin kann pro Org überschreiben).
@@ -37,26 +37,75 @@ const GEOCODER_TIMEOUT: Duration = Duration::from_millis(1500);
 /// Cache-Einträge gelten 90 Tage als frisch; ältere lösen einen Hintergrund-Refresh aus.
 const CACHE_TTL_SEKUNDEN: i64 = 90 * 24 * 3600;
 
-/// Token-Bucket-Rate-Limit gegen den Geocoder (Nominatim-ToS: ≤ 1 req/s).
-struct Statics {
+/// Zustand des Geocoders einer Anwendung: Client, Token-Bucket (Nominatim-ToS: ≤ 1 req/s),
+/// laufende Hintergrund-Auffrischungen des Reverse-Geocodings und Cache der Vorwärtssuche.
+///
+/// Liegt im `AppState` (LLH-2349), nicht in einem prozessweiten `static`: Der Server baut genau
+/// einen `AppState`, also gilt im Betrieb weiter **ein** Bucket für die ganze Anwendung. Jede
+/// Test-App hat ihren eigenen, damit sich Tests derselben Binärdatei (Bündel seit LLH-2150) nicht
+/// gegenseitig das Token nehmen. Klonen teilt den Zustand.
+#[derive(Clone)]
+pub struct Geocoder {
     client: reqwest::Client,
     bucket: Arc<Mutex<TokenBucket>>,
     inflight: Arc<Mutex<HashSet<String>>>,
-    suche_cache: Mutex<suche::SuchCache>,
+    suche_cache: Arc<Mutex<suche::SuchCache>>,
 }
 
-static STATICS: OnceLock<Statics> = OnceLock::new();
-
-fn statics() -> &'static Statics {
-    STATICS.get_or_init(|| Statics {
-        client: geocoder_client(),
-        bucket: Arc::new(Mutex::new(TokenBucket::neu(1.0, 1.0))),
-        inflight: Arc::new(Mutex::new(HashSet::new())),
-        suche_cache: Mutex::new(suche::SuchCache::default()),
-    })
+impl Default for Geocoder {
+    fn default() -> Self {
+        Self {
+            client: geocoder_client(),
+            bucket: Arc::new(Mutex::new(TokenBucket::neu(1.0, 1.0))),
+            inflight: Arc::new(Mutex::new(HashSet::new())),
+            suche_cache: Arc::new(Mutex::new(suche::SuchCache::default())),
+        }
+    }
 }
 
-/// Prozessweiter Geocoder-Client. Folgt keinem Redirect (LFH-923): ein Redirect wiese den Abruf
+impl Geocoder {
+    /// Reverse-Geocoding über Client und Token-Bucket dieser Anwendung.
+    pub async fn reverse(
+        &self,
+        pool: &SqlitePool,
+        base_url: &str,
+        lat: f64,
+        lon: f64,
+    ) -> Option<String> {
+        reverse_mit(
+            &self.client,
+            &self.bucket,
+            &self.inflight,
+            pool,
+            base_url,
+            lat,
+            lon,
+        )
+        .await
+    }
+
+    /// Vorwärtssuche (LFH-638): derselbe Client und **derselbe** Token-Bucket wie
+    /// [`Self::reverse`]; das Limit des Dienstes gilt für die Anwendung, nicht je Endpunkt.
+    pub async fn suche(
+        &self,
+        base_url: &str,
+        q: &str,
+        ausschnitt: Option<suche::Ausschnitt>,
+    ) -> suche::SuchErgebnis {
+        suche::suche_mit(
+            &self.client,
+            &self.bucket,
+            &self.suche_cache,
+            base_url,
+            q,
+            ausschnitt,
+            suche::TOKEN_WARTEN_MAX,
+        )
+        .await
+    }
+}
+
+/// Geocoder-Client der Anwendung. Folgt keinem Redirect (LFH-923): ein Redirect wiese den Abruf
 /// auf ein Ziel, das der Admin nicht eingetragen hat; die freie Wahl der Geocoder-URL selbst
 /// bleibt davon unberührt. Die Antwort liest jeder Abruf über [`crate::http_begrenzt`] mit
 /// [`DECKEL_GEOCODER`](crate::http_begrenzt::DECKEL_GEOCODER), auch die gzip-gepackte.
@@ -99,32 +148,6 @@ impl TokenBucket {
             false
         }
     }
-}
-
-/// Reverse-Geocoding (prod): nutzt den prozess-globalen Client + Token-Bucket.
-pub async fn reverse(pool: &SqlitePool, base_url: &str, lat: f64, lon: f64) -> Option<String> {
-    let s = statics();
-    reverse_mit(&s.client, &s.bucket, &s.inflight, pool, base_url, lat, lon).await
-}
-
-/// Vorwärtssuche (prod, LFH-638): derselbe Client und **derselbe** Token-Bucket wie
-/// [`reverse`] — das Limit des Dienstes gilt für die Anwendung, nicht je Endpunkt.
-pub async fn suche(
-    base_url: &str,
-    q: &str,
-    ausschnitt: Option<suche::Ausschnitt>,
-) -> suche::SuchErgebnis {
-    let s = statics();
-    suche::suche_mit(
-        &s.client,
-        &s.bucket,
-        &s.suche_cache,
-        base_url,
-        q,
-        ausschnitt,
-        suche::TOKEN_WARTEN_MAX,
-    )
-    .await
 }
 
 /// Rate-limitierter Geocode + Cache-Write (keine Cache-Lesung). None bei Limit/Offline/leer.
@@ -251,6 +274,18 @@ pub async fn reverse_mit(
 mod tests {
     use super::*;
     use axum::response::IntoResponse;
+
+    /// LLH-2349: Zwei Anwendungen (Test-Apps) teilen keinen Bucket; ein Klon (Handler derselben
+    /// App) teilt ihn.
+    #[test]
+    fn geocoder_je_anwendung_eigener_bucket_klon_teilt() {
+        let nimm = |g: &Geocoder| g.bucket.lock().unwrap().try_take();
+        let a = Geocoder::default();
+        let b = Geocoder::default();
+        assert!(nimm(&a));
+        assert!(!nimm(&a.clone()), "Klon teilt den Bucket");
+        assert!(nimm(&b), "andere Anwendung hat ihr eigenes Token");
+    }
 
     #[test]
     fn token_bucket_erlaubt_eines_dann_sperrt() {

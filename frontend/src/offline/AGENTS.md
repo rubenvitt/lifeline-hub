@@ -180,7 +180,8 @@ draußen gelassen werden.
   `person_id` und `registrier_nr` (Bestand wird beim Öffnen und beim Lesen gekürzt); die
   Personenseite holt die Person aus dem Cache. Der Ortscache (`{ name, at }`) löscht
   beim Öffnen, was älter als 30 Tage ist, und hält höchstens 5 000 Einträge. Leere Entwürfe:
-  `etb/AGENTS.md`. Der Queue-Zähler zählt Altzeilen per `count()` ohne Payload, der Hook lädt
+  `etb/AGENTS.md`. Der Queue-Zähler liest seit LLH-2205 die Zeilen (die Speicherkennung hat keinen
+  Index), gibt aber nur Zahlen heraus, auch für „nicht zugeordnet“; der Hook lädt
   höchstens einmal je `ZAEHLER_DROSSEL_MS` (LFH-939, D5). Bis die Queue antwortet, beginnt der
   Hook über alle Einsätze mit dem zuletzt gelesenen Stand der Person (`offline/queueZaehlerMerker.ts`,
   ein Platz, LLH-1910), sonst stünde „WARTET n“ erst nach dem ersten Bild; jeder Ausgang räumt ihn, das erste Laden
@@ -195,6 +196,35 @@ draußen gelassen werden.
 - **Testfalle:** Ein Räumtest liest die Platte über `test/rohIdb.ts` (eigene Verbindung), nicht
   über die Modulfunktionen — ein Index blendet fremde Zeilen nur aus.
 - Herleitung: `openspec/changes/archive/2026-10-02-lfh-767-geraet-raeumung-abmelden/design.md`.
+
+## Instanzbindung (LLH-2205, ADR-0128)
+
+- **Identität = (Benutzer-ID, Speicherkennung).** `benutzer.id` ist nur je Datenbank eindeutig;
+  Instanzen unter derselben Origin teilen den Browserspeicher. Die Kennung kommt aus `/me`, der
+  Tab hält sie in `auth/identitaet.ts` (`aktuelleSpeicherKennung`). Vergleiche über
+  `gleicheIdentitaet`, nie über die ID allein.
+- **Jeder neue Speicher mit Benutzerbezug trägt die Kennung** (Feld `instanz`, Merker
+  `<id>@<kennung>`), ohne Index und **ohne Versionssprung**; gefiltert wird im Code. Zeilen ohne
+  Kennung sind Altbestand von vor LLH-2205.
+- **Warteschlange:** Lesen liefert nur Zeilen der Kennung des Tabs; Zeilen einer anderen Kennung
+  zählen als „nicht zugeordnet“ und bleiben, bis jemand verwirft. Jede Queue-Anfrage trägt
+  `X-Offline-Queue-Instanz` (`queueSendOptionen`). Zeilen und Entwürfe ohne Kennung übernehmen
+  `queueAltbestandUebernehmen` und `entwuerfeAltbestandUebernehmen` nach **jeder** online
+  bestätigten Prüfung (`AuthProvider`), nie beim Start ohne Netz: ein Tab mit altem Bundle oder
+  ohne bekannte Kennung schreibt weiter ohne sie.
+- **Lagebild-Kopf, Entwürfe, Gerätekonten:** ein Kopf oder Entwurf mit anderer Kennung ist fremd
+  wie ein anderer Benutzer; ohne Kennung gilt er als eigen und bekommt sie. Lernt der Tab die
+  Kennung erst nach der Anmeldung, setzt `lagebildKennungNachtragen` die Vorhaltung mit ihr neu
+  auf. Speichern überschreibt die Kennung eines Entwurfs nie. Gerätekonten übernehmen nur Konten
+  gleicher Kennung oder ohne Kennung, und je Konto nur passende Zeilen: ein Konto mit Kennung
+  die seiner Kennung und ohne, ein Altkonto nur die ohne. Zählen und Verwerfen („frühere
+  Kopplung“) treffen je Konto nur Zeilen seiner Kennung bzw. ohne Kennung, nie Zeilen einer
+  Person dieser Instanz mit derselben ID.
+- **Grenzen:** Ein Tab mit altem Bundle sendet ohne `X-Offline-Queue-Instanz`; der Server lässt
+  den fehlenden Kopf absichtlich durch (Abwärtskompatibilität), Restrisiko bis alle Tabs neu
+  geladen sind. Kennt ein Tab die Kennung nicht (Start ohne Netz aus einem Altkopf), gelten
+  Zeilen und Entwürfe ohne Kennung als eigen; eine fremde Instanz antwortet ohnehin mit 401,
+  weil die Sitzung an die Datenbank gebunden ist. ADR-0128.
 
 ## Schreiben ohne Netz (LFH-705)
 

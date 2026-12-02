@@ -494,7 +494,7 @@ function GeraeteHuelle({ geraet }: { geraet: GeraetAnzeige }) {
   // Geräte bleiben still (Spec `benachrichtigungen`), der Strom spielt keinen.
   useEinsatzLiveStream(geraet.einsatz_id);
   // Die Warteschlange bleibt an: eine Aufnahme ohne Netz geht nicht verloren (design.md D8).
-  useOfflineSync(abgleichFuer(benutzer, konflikt !== null));
+  useOfflineSync(abgleichFuer(benutzer, konflikt !== null), benutzer?.speicher_kennung);
   // „Bestätigt von“ bleibt ohne Netz wählbar: die Liste liegt im Speicher, solange die Hülle steht.
   useKeepBestaetigerLoaded(geraet);
   // Einzige Ausnahme von „Geräte bleiben still“: das Einheitengerät vibriert kurz bei einem neuen

@@ -72,6 +72,22 @@ Einsatzleitung und Führungspersonal.
    verwirft alle verschobenen Lagen.
 6. Zum Drucken „Papierformat“ wählen („A3 quer“ oder „A4 quer“) und „Drucken / als PDF“.
 
+### In der Skizze einer Stelle eine Sprechgruppe zuordnen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. In der Fernmeldeskizze die Stelle wählen, etwa einen Abschnitt oder eine Einheit.
+2. Rechts unter „Eigenschaften“ oder im Menü des Elements „Verbinden mit …“ wählen (Taste V).
+3. Im Dialog „Verbinden mit …“ unter „Sprechgruppe oder Stelle suchen“ die Sprechgruppe eintippen.
+   Vor einer Sprechgruppe steht „Zuordnen“, vor einer anderen Stelle „Verbindung“.
+4. Die Sprechgruppe anklicken oder mit den Pfeiltasten wählen und Enter drücken. Der Dialog
+   schließt, unter „Eigenschaften“ steht die Sprechgruppe bei „Kanäle“.
+
+Mit dem Zeiger geht es auch so: die Stelle oder ihren Anschlusspunkt auf die Schiene der
+Sprechgruppe ziehen. Gelöst wird eine Zuordnung unter „Eigenschaften“ bei „Kanäle“ mit „Lösen“, im
+Menü der Linie zwischen Stelle und Schiene mit „Lösen“ (Taste Entf) oder indem man diese Linie von
+der Schiene wegzieht.
+
 ### Eine Stelle in den Kommunikationsplan aufnehmen
 
 1. Im Fernmeldewesen den Reiter „Kommunikationsplan“ wählen oder in der Modulliste unter
@@ -118,8 +134,9 @@ das Sachgebiet einmal. Lassen sich die Mitglieder nicht laden, steht als Besetzu
 Grund, und die Skizze nennt „Mitglieder: nicht geladen“. Bei Einführung des Moduls galt die
 Rollen-Vorgabe des früheren Moduls „Stab“ auch für das Fernmeldewesen, eine Ausblendung des
 Stabs nicht. Kommunikationsplan und Fernmeldeskizze pflegen Einsatzleitung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
-übernehmen“ das Modul Aufträge. Auf schmalen Bildschirmen und ohne Netz ist die Skizze nur
-lesbar. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md).
+übernehmen“ das Modul Aufträge. Auf schmalen Bildschirmen und ohne Netz lässt sich die Skizze nicht
+bearbeiten; was sie ohne Netz zeigt, steht unter „Ohne Netz“. Einzelheiten stehen in
+[Rechte im Einsatz](rechte-im-einsatz.md).
 
 ### Eine Wahrheit
 
@@ -209,8 +226,15 @@ gewählten Darstellung.
 
 Der Kommunikationsplan bleibt ohne Netz lesbar, seine Bedienung ist dann gesperrt. Die eigene
 Führungsstelle wird nicht vorgehalten; nach einem Neuladen ohne Netz steht sie dort als „nicht
-geladen“. Die Daten der Skizze werden nicht
-vorgehalten; der Funkplan nennt sie ohne Netz „nicht geladen“ (siehe
+geladen“.
+
+Die Fernmeldeskizze lässt sich ohne Netz nicht bearbeiten. Ihre eigenen Daten (Lage der
+Elemente, Komponenten, Verbindungen, Bereiche und Schriftfeld) hält die App nicht vor. Eine
+Skizze, die mit Netz geladen war und offen bleibt, zeigt weiter ihren letzten Stand. Nach einem
+Neuladen ohne Netz zeigt sie nur, was aus den vorgehaltenen Abschnitten, Einheiten und
+Sprechgruppen folgt, in der Grundanordnung, und darüber steht „Daten der Skizze: nicht geladen“,
+neben weiteren fehlenden Quellen wie „Mitglieder: nicht geladen“. Die Funkplan-Tabelle bleibt
+lesbar; wo den Lücken die Daten der Skizze fehlen, steht „—“ mit Grund statt einer Zahl (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).
 
 ## Grundlagen und Quellen

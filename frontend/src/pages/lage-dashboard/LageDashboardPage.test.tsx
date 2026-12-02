@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { delay, http, HttpResponse } from 'msw';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useNavigate } from 'react-router';
@@ -974,9 +974,16 @@ describe('LageDashboardPage — Kennzahlenband', () => {
       expect(saeulen).toHaveLength(12);
       const voll = [...saeulen].filter((el) => el.getAttribute('data-gesamt') === '2');
       expect(voll).toHaveLength(1);
-      expect(voll[0].getAttribute('aria-label')).toMatch(
-        /2 Kontakte · Verletzung 1 · Internistisch 1$/,
-      );
+      // EIN Bild mit Aussage; die Ablesung je Stunde (Pfeiltasten) nennt die Anlässe.
+      const bild = within(verlauf).getByRole('img', {
+        name: /^Kontakte je Stunde .*: 2 Kontakte, Spitze/,
+      });
+      fireEvent.keyDown(bild, { key: 'Home' });
+      for (let i = 0; i < [...saeulen].indexOf(voll[0]); i++)
+        fireEvent.keyDown(bild, { key: 'ArrowRight' });
+      expect(
+        within(verlauf).getByText(/2 Kontakte · Verletzung 1 · Internistisch 1$/),
+      ).toBeInTheDocument();
       // Nur Zahlen: der Name einer Person steht nirgends im Lagebild.
       expect(screen.queryByText(/Erika/)).toBeNull();
     });
