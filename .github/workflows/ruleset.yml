@@ -40,6 +40,9 @@ jobs:
       - name: Ruleset von alpha prüfen
         env:
           GH_TOKEN: ${{ github.token }}
+          # Gesetzt verlangt der Wächter die Prüf-App als Quelle der Pflichtnummern (LLH-2210b,
+          # ADR-0131); leer gilt der alte Maßstab (`docs/betrieb/pruef-app.md`).
+          PRUEF_APP_ID: ${{ vars.PRUEF_APP_ID }}
         run: |
           code=0
           gh api "repos/$GITHUB_REPOSITORY/rules/branches/alpha" > regeln.json || code=$?

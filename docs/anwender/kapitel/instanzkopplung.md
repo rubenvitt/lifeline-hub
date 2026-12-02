@@ -515,6 +515,13 @@ Ein Admin vom Hub ist am ELW Admin, solange der ELW nur seine Organisation träg
 mehrere Organisationen, kommt das Konto dort ohne Admin-Rolle an, und die Kopplung zeigt
 „Konto „…“ ist am Hub Admin, hier nicht: diese Instanz trägt mehrere Organisationen.“
 
+Den letzten aktiven Admin einer Organisation nimmt ihr eine Lieferung vom Hub nie. Wird er am Hub
+herabgestuft, deaktiviert oder gelöscht, oder kommt eine zweite Organisation dazu, bleibt er am ELW
+aktiver Admin, und die Kopplung zeigt „Konto „…“ bleibt hier Admin: es ist der letzte aktive
+Admin dieser Organisation.“ Bei einem am Hub gelöschten Konto heißt es „ist am Hub gelöscht und
+bleibt hier Admin“; das Konto gehört dann dem ELW. Soll die Person nicht Admin bleiben, stuft ein
+anderer Admin der Organisation sie in der Benutzerverwaltung herab.
+
 ### iOS-Push über den Hub
 
 Bietet der Hub iOS-Push an, bekommen Konten vom Hub ihre Push-Meldungen auf dem iPhone vom Hub,

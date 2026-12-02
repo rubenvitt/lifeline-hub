@@ -51,3 +51,19 @@ Testbrüche ohnehin auf `alpha`.
 Ein PR mergt, sobald Schnellprüfungen, Migrations- und ADR-Nummern grün sind. Kompilieren zwei
 einzeln grüne PRs zusammen nicht, wird `alpha` rot, und genau ein Zuständiger baut den Fix. Lokal
 prüft `check-all.sh --nur baut` nach einem Merge von `alpha` schnell, ob ein Stand übersetzt.
+
+## Nachtrag
+
+02.12.2026, LLH-2210: Der PR-Autofix entfällt (Entscheidung Ruben). `migrationen.yml` meldet nur
+noch Status, führt nur Skripte des Ziel-Branches aus und erzeugt kein Token der Release-App;
+umnummeriert wird allein im Kanal-Lauf (`migrationen-kanal.yml`) beim nächsten Push auf den
+Ziel-Branch, und dort sieht nur der Push-Schritt das Token. Regeln: `scripts/AGENTS.md`, „Kein
+PR-Code neben Zugangsdaten“; Wächter: `scripts/ci-stufen.test.sh`.
+
+02.12.2026, LLH-2210b: Gefälschte Pflichtnummern (CI-04) verhindert
+[ADR-0131](ADR-0131-die-pflichtnummern-setzt-nur-die-pruef-app-aus-einem-lauf-mit-code-vom-ziel-branch.md):
+Beide setzt die Prüf-App aus `pflichtnummern.yml` (`pull_request_target`, Ref `alpha`, kein
+PR-Code) und aus dem Kanal-Lauf; der Kanal-Lauf pusht den Autofix dann mit der Prüf-App statt der
+Release-App. Damit gilt die Regel von ADR-0048 „Ein Commit-Status steht dort ohne Quelle“ für die
+beiden nur bis zur Umstellung (`docs/betrieb/pruef-app.md`); danach tragen sie im Ruleset die
+Prüf-App als Quelle (ADR-0048 steht an der Grenze von 80 Zeilen, daher dieser Nachtrag hier).

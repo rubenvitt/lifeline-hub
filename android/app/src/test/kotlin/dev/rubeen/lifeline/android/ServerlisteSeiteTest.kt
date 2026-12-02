@@ -8,6 +8,8 @@ import androidx.compose.ui.test.performClick
 import dev.rubeen.lifeline.android.seiten.ServerlisteSeite
 import dev.rubeen.lifeline.android.ui.LifelineThema
 import dev.rubeen.lifeline.kern.Ablauf
+import dev.rubeen.lifeline.kern.FreigabeZustand
+import dev.rubeen.lifeline.kern.Recht
 import dev.rubeen.lifeline.kern.ServerEintrag
 import dev.rubeen.lifeline.kern.Serverentfernung
 import dev.rubeen.lifeline.kern.Serverliste
@@ -26,11 +28,12 @@ class ServerlisteSeiteTest {
     val compose = createComposeRule()
 
     // Beispielliste der Bilder: „ELW 1“ aktiv, „Lager“ nicht.
-    private val liste: Serverliste = AppModell.beispielliste()
+    private var liste: Serverliste = AppModell.beispielliste()
     private val elw: ServerEintrag = liste.eintraege.first { it.name == "ELW 1" }
     private val lager: ServerEintrag = liste.eintraege.first { it.name == "Lager" }
 
     private val entfernt = mutableListOf<ServerEintrag>()
+    private val zurueckgesetzt = mutableListOf<ServerEintrag>()
 
     private fun zeige() {
         compose.setContent {
@@ -45,6 +48,7 @@ class ServerlisteSeiteTest {
                     onHinzufuegen = {},
                     onEinstellungen = {},
                     onFertig = {},
+                    onFreigabenZuruecksetzen = { zurueckgesetzt += it },
                 )
             }
         }
@@ -71,5 +75,20 @@ class ServerlisteSeiteTest {
 
         compose.onNodeWithText("Umbenennen").assertIsDisplayed()
         compose.onNodeWithText("Entfernen").assertDoesNotExist()
+    }
+
+    /** Freigaben je Server (LLH-2207): die Aktion steht nur an einem Eintrag mit Entscheidungen. */
+    @Test
+    fun `Freigaben zurücksetzen steht am Eintrag mit Freigaben`() {
+        liste = liste.setFreigabe(lager.id, Recht.STANDORT, FreigabeZustand.ABGELEHNT)
+        zeige()
+        compose.onNodeWithTag("menue-${lager.id}").performClick()
+
+        compose.onNodeWithText("Freigaben zurücksetzen").performClick()
+
+        assertEquals(listOf(lager.id), zurueckgesetzt.map { it.id })
+        compose.onNodeWithTag("menue-${elw.id}").performClick()
+        compose.onNodeWithText("Umbenennen").assertIsDisplayed()
+        compose.onNodeWithText("Freigaben zurücksetzen").assertDoesNotExist()
     }
 }

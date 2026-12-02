@@ -118,8 +118,9 @@ Code entsteht“; Tasks nur auf `trivial` brauchen sie nicht.
 Mensch am Checkpoint zu, legt `decompose_task` die Subtasks in einem Schritt an (alles oder
 nichts).
 
-**Status:** `in_progress`, Route in `plan`; am Checkpoint `feedback` (die Map samt Fragen vorher
-als Kommentar an den Parent), erst mit der Zustimmung zurück auf `in_progress`
+**Status:** `in_progress`, Route in `plan`; am Checkpoint `feedback` am Parent (die Map als
+Freigabe: `approval` mit der Map als `document.markdown`, die Routen-Vorschläge als `decisions`,
+offene Fragen als `questions`), erst mit der Zustimmung zurück auf `in_progress`
 (`dev-zunder-ausfuehren`, „Board-Status mitführen“).
 
 ## Phase 2 — Entwurf (Main-Loop mit `brainstorming`)
@@ -170,7 +171,8 @@ einem Task auf `entwurf` ist die Freigabe in `brainstorming` dieser Checkpoint.
 
 **Checkpoint — Pflicht (LFH-588).** Nach den Design-Docs hältst du an und legst **alle
 Design-Docs des Laufs gesammelt** vor, samt offenen Optionen und Empfehlung. Die Tasks stehen
-dabei auf `feedback`, je mit einem Kommentar, welcher Entwurf zur Freigabe liegt. Erst die Freigabe des Menschen führt zurück auf `in_progress`, und erst
+dabei auf `feedback`, je als Freigabe (`approval`) mit ihrem Design-Doc als
+`document.markdown` und den eigenen Entscheidungen als `decisions`. Erst die Freigabe des Menschen führt zurück auf `in_progress`, und erst
 danach beginnt Phase 3 mit `writing-plans`. Kein Workflow darf diesen Halt ersetzen.
 
 **Status:** Route `entwurf` → `feedback` am Checkpoint → nach Freigabe `in_progress`.

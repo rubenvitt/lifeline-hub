@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Abhängigkeiten gegen Advisory-Datenbanken prüfen (RUSTSEC, GHSA). Die committeten Lockfiles
 # frieren verwundbare Versionen ein; ohne diesen Scan landete ein neues Advisory still im
-# ausgelieferten Binary. Ein `cargo audit` im Root deckt alle Workspace-Crates ab.
+# ausgelieferten Binary. Ein `cargo audit` im Root deckt alle Workspace-Crates ab, nicht aber
+# Pfad-Crates ohne Quelle unter `vendor/` (scripts/AGENTS.md, „Karenzzeit für Crates und Actions“).
 #
 # Netzabhängig: ein neues Advisory macht den Schritt über Nacht rot — gewollt, und der Grund,
 # warum er nicht im Release-Pfad (build-release.sh) hängt. Nicht-deterministisch heißt „über
@@ -11,10 +12,20 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-FE="$ROOT/frontend"
 # Node und pnpm aus `[tools]` in mise.toml (LFH-773). Der Audit läuft mit `-C` im
 # Wegwerf-Verzeichnis, mise selbst aber hier im Repo — sonst fände es die mise.toml nicht.
 PNPM="mise exec -- pnpm"
+
+# Die npm-Pakete mit eigenem Lockfile, relativ zur Wurzel („." ist das Wurzelpaket mit
+# semantic-release). Dieselbe Liste wie in scripts/check-karenzzeit.sh (LLH-2213; der Selbsttest
+# vergleicht beide Zeilen): bis dahin sah der Audit nur `frontend/`, und ein Fund im
+# Release-Werkzeug oder in der Website blieb still.
+PAKETE=(website frontend .)
+DATEIEN=(package.json pnpm-lock.yaml pnpm-workspace.yaml)
+
+anzeige() { # <paket> <datei> -> Pfad relativ zur Wurzel
+  if [ "$1" = . ]; then printf '%s\n' "$2"; else printf '%s/%s\n' "$1" "$2"; fi
+}
 
 fehlend=()
 
@@ -26,51 +37,86 @@ else
   echo "    ÜBERSPRUNGEN: cargo-audit ist nicht installiert."
 fi
 
-echo "==> [2/2] Frontend-Abhängigkeiten (pnpm audit, GHSA)"
+echo "==> [2/2] npm-Abhängigkeiten (pnpm audit, GHSA): ${PAKETE[*]}"
 # GEPRÜFT WIRD DAS LOCKFILE, NICHT DER INSTALLIERTE BAUM: zwei Arbeitsbäume desselben Commits
 # gaben sonst verschiedene Antworten, und ein falsch-grünes Sicherheits-Gate ist schlechter als
 # keines. `pnpm audit` liest heute zwar die *wanted lockfile*, aber nichts pinnt das (pnpm
 # läuft als `latest`, die Hilfe spricht von „installed packages"). Deshalb strukturell: der
-# Audit läuft in einem Wegwerf-Verzeichnis AUSSERHALB des Arbeitsbaums, das nur die
+# Audit läuft je Paket in einem Wegwerf-Verzeichnis AUSSERHALB des Arbeitsbaums, das nur die
 # committeten Manifest-Dateien enthält.
-AUDIT_DIR="$(mktemp -d)"
-trap 'rm -rf "$AUDIT_DIR"' EXIT
 
+# Vorab für ALLE Pakete, bevor ein Audit läuft: fehlt eine Datei oder führt ein Lockfile fremde
+# Importer, prüfte der Schritt eine Teilmenge und meldete für den Rest trotzdem „OK".
 # pnpm-workspace.yaml MUSS mit: dort stehen die Overrides. Ohne sie liefe das Gate falsch
 # ROT — und ein grundlos rotes Gate wird abgeschaltet.
-for datei in package.json pnpm-lock.yaml pnpm-workspace.yaml; do
-  if [ ! -f "$FE/$datei" ]; then
-    echo "FEHLER: $FE/$datei fehlt — der Audit kann nicht hermetisch laufen." >&2
-    echo "        (Lieber laut abbrechen als eine Teilmenge prüfen und OK melden.)" >&2
-    exit 1
-  fi
-  cp "$FE/$datei" "$AUDIT_DIR/$datei"
-done
+vorab=0
+for paket in "${PAKETE[@]}"; do
+  for datei in "${DATEIEN[@]}"; do
+    if [ ! -f "$ROOT/$paket/$datei" ]; then
+      echo "FEHLER: $(anzeige "$paket" "$datei") fehlt — der Audit kann nicht hermetisch laufen." >&2
+      echo "        (Lieber laut abbrechen als eine Teilmenge prüfen und OK melden.)" >&2
+      vorab=1
+    fi
+  done
+  lockfile="$ROOT/$paket/pnpm-lock.yaml"
+  [ -f "$lockfile" ] || continue
 
-# SELBSTPRÜFUNG DER KOPIERLISTE: bekommt das Frontend echte Workspace-Pakete (Importer neben
-# „."), fehlten deren package.json, und der Audit wäre still unvollständig. Dann die Liste
-# erweitern, nicht diesen Riegel entfernen.
-fremde_importer="$(awk '
-  /^importers:/ { drin = 1; next }
-  drin && /^[^[:space:]]/ { drin = 0 }
-  drin && /^  [^[:space:]]/ {
-    zeile = $0
-    sub(/^  /, "", zeile)
-    sub(/:[[:space:]]*$/, "", zeile)
-    if (zeile != ".") print zeile
-  }
-' "$FE/pnpm-lock.yaml")"
-if [ -n "$fremde_importer" ]; then
-  echo "FEHLER: das Lockfile führt Importer neben '.':" >&2
-  printf '%s\n' "$fremde_importer" | sed 's/^/        - /' >&2
-  echo "        Deren package.json werden nicht mitkopiert, der Audit-Baum wäre" >&2
-  echo "        unvollständig. Kopierliste in scripts/check-deps.sh erweitern." >&2
+  # SELBSTPRÜFUNG DER KOPIERLISTE: bekommt ein Paket echte Workspace-Pakete (Importer neben
+  # „."), fehlten deren package.json, und der Audit wäre still unvollständig. Dann die Liste
+  # erweitern, nicht diesen Riegel entfernen.
+  fremde_importer="$(awk '
+    /^importers:/ { drin = 1; next }
+    drin && /^[^[:space:]]/ { drin = 0 }
+    drin && /^  [^[:space:]]/ {
+      zeile = $0
+      sub(/^  /, "", zeile)
+      sub(/:[[:space:]]*$/, "", zeile)
+      if (zeile != ".") print zeile
+    }
+  ' "$lockfile")"
+  if [ -n "$fremde_importer" ]; then
+    echo "FEHLER: $(anzeige "$paket" pnpm-lock.yaml) führt Importer neben '.':" >&2
+    printf '%s\n' "$fremde_importer" | sed 's/^/        - /' >&2
+    echo "        Deren package.json werden nicht mitkopiert, der Audit-Baum wäre" >&2
+    echo "        unvollständig. Kopierliste in scripts/check-deps.sh erweitern." >&2
+    vorab=1
+  fi
+done
+if [ "$vorab" -ne 0 ]; then
   exit 1
 fi
 
+AUDIT_DIR="$(mktemp -d)"
+trap 'rm -rf "$AUDIT_DIR"' EXIT
+
+# Jedes Paket wird geprüft, auch wenn ein früheres rot ist: sonst käme ein zweiter Fund erst im
+# nächsten Lauf ans Licht.
 # --audit-level=high bricht; moderate/low werden gemeldet, brechen aber nicht — sonst wäre
 # das Gate durch Dev-Tooling-Rauschen dauerrot und würde abgeschaltet.
-$PNPM -C "$AUDIT_DIR" audit --audit-level=high
+funde=()
+for paket in "${PAKETE[@]}"; do
+  lockfile="$(anzeige "$paket" pnpm-lock.yaml)"
+  echo "    → $lockfile"
+  kopie="$AUDIT_DIR/$(printf '%s' "$paket" | tr './' '_-')"
+  mkdir -p "$kopie"
+  for datei in "${DATEIEN[@]}"; do
+    cp "$ROOT/$paket/$datei" "$kopie/$datei"
+  done
+  rc=0
+  $PNPM -C "$kopie" audit --audit-level=high || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    funde+=("$lockfile (Exit $rc)")
+  fi
+done
+
+if [ ${#funde[@]} -gt 0 ]; then
+  echo >&2
+  echo "FEHLER: pnpm audit meldet Funde ab 'high' (oder scheiterte) in:" >&2
+  for f in "${funde[@]}"; do echo "        - $f" >&2; done
+  echo "        Abhilfe: das Paket heben oder einen Override mit Bereich und Zielversion in die" >&2
+  echo "        pnpm-workspace.yaml dieses Pakets (scripts/AGENTS.md, „Advisories“)." >&2
+  exit 1
+fi
 
 if [ ${#fehlend[@]} -gt 0 ]; then
   echo

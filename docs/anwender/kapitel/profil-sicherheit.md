@@ -142,8 +142,15 @@ fest.
 ### Passwort
 
 Ein neues Passwort beendet sofort alle **anderen** Anmeldungen des Kontos; das Gerät, an dem es
-geändert wurde, bleibt angemeldet. Das Passwort ändert nur die Person selbst, mit dem bisherigen
-Passwort; auch die Administration setzt in der App kein Passwort neu.
+geändert wurde, bleibt angemeldet. Ändern kann das eigene Passwort nur die Person selbst, hier im
+Profil und mit dem bisherigen Passwort.
+
+Ist das Passwort vergessen, vergibt die Administration ein **Einmalpasswort** (siehe
+[Benutzer](benutzer.md)). Es wählt nicht die Administration, der Server erzeugt es. Das
+bisherige Passwort gilt damit sofort nicht mehr, und alle Anmeldungen der Person enden, auf allen
+Geräten. Mit dem Einmalpasswort meldet sich die Person an und legt sofort ein
+eigenes Passwort fest (siehe [Anmelden und Abmelden](anmelden-abmelden.md)). Für das eigene Konto
+vergibt die Administration kein Einmalpasswort; ihr Passwort ändert sie wie jede Person im Profil.
 
 ### Zweiter Faktor
 

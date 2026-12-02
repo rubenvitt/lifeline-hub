@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   kachelnBeantworten,
   kartenConfigBeantworten,
+  spriteBeantworten,
   vektorKachel,
   vektorStilBeantworten,
 } from './kartenFixture';
@@ -213,5 +214,71 @@ test('Lagekarte: Kachel-Pfad — absolutiereProxyAnfrage läuft, der Worker holt
     )
     .toBe('dekodiert');
 
+  expect(seitenFehler.map((f) => f.message)).toEqual([]);
+});
+
+/** Sprite-Pfad, wie ihn die Proxy-Umschreibung in den Online-Stil schreibt (`src/karte/proxy.rs`). */
+const SPRITE_PFAD = '/api/map/proxy/9/sprite/3';
+/** Ein Bild aus `assets/karten/sprites/basemap.json`: steht es in der Karte, ist das Sprite da. */
+const SPRITE_BILD = 'icon-airfield';
+
+// ONLINE-SPRITE (LLH-2248): Der umgeschriebene Online-Stil trägt das Sprite root-relativ. MapLibre
+// prüft die Sprite-URL vor `transformRequest` mit `new URL(url)` ohne Basis und verwarf sie
+// („Invalid sprite URL … must be absolute"); keine Online-Karte zeigte Symbole. Der Stil läuft
+// deshalb über `lfh-stil://` (`onlineStilProtokoll.ts`), der das Sprite absolut setzt.
+// Mutationsprobe: `baueOnlineStyle` ohne `onlineStilAdresse` lässt diesen Test rot werden.
+test('Lagekarte: Online-Stil mit root-relativem Sprite lädt das Sprite, ohne Kartenfehler', async ({
+  page,
+}) => {
+  expect(SPRITE_PFAD.startsWith('/'), 'Sprite muss root-relativ sein').toBe(true);
+  const seitenFehler: Error[] = [];
+  page.on('pageerror', (fehler) => seitenFehler.push(fehler));
+
+  await kartenConfigBeantworten(page, {
+    online_styles: [{ name: 'Sprite-Fixture', typ: 'vektor', url: STIL_PFAD }],
+  });
+  await vektorStilBeantworten(page, STIL_PFAD, {
+    id: 'fixture',
+    kachelVorlage: KACHEL_VORLAGE,
+    layer: KACHEL_LAYER,
+    sprite: SPRITE_PFAD,
+  });
+  await kachelnBeantworten(page, KACHEL_PRAEFIX, KACHEL_LAYER);
+  const spriteAnfragen = await spriteBeantworten(page, SPRITE_PFAD);
+
+  await anmelden(page);
+  const einsatzId = await einsatzAnlegen(page);
+  await page.goto(`/einsaetze/${einsatzId}/lagekarte`);
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1);
+
+  // Das Sprite lädt (oder scheitert) erst nach `style.load`: warten, bis es in der Karte steht
+  // oder ein Kartenfehler mitgeschnitten ist.
+  await expect
+    .poll(
+      () =>
+        page.evaluate((bild) => {
+          const w = window as unknown as {
+            __lfhKarte?: { isStyleLoaded(): boolean; listImages(): string[] };
+            __lfhKartenFehler?: string[];
+          };
+          if (w.__lfhKartenFehler?.length)
+            return `Kartenfehler: ${w.__lfhKartenFehler.join(' | ')}`;
+          if (!w.__lfhKarte?.isStyleLoaded()) return 'Stil lädt';
+          return w.__lfhKarte?.listImages().includes(bild) ? 'Sprite da' : 'Sprite fehlt';
+        }, SPRITE_BILD),
+      { timeout: 20_000, message: 'das Sprite der Online-Karte kommt nicht an' },
+    )
+    .toBe('Sprite da');
+
+  const herkunft = new URL(page.url()).origin;
+  expect(spriteAnfragen.length).toBeGreaterThan(0);
+  for (const url of spriteAnfragen) {
+    expect(url.startsWith(`${herkunft}${SPRITE_PFAD}`), `Sprite-URL: ${url}`).toBe(true);
+  }
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __lfhKartenFehler?: string[] }).__lfhKartenFehler ?? [],
+    ),
+  ).toEqual([]);
   expect(seitenFehler.map((f) => f.message)).toEqual([]);
 });

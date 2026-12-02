@@ -41,9 +41,15 @@ GUT_BINAER="$(eintrag Server-Binary 15368)"
 GUT_MIGR="$(eintrag Migrationsnummern)"
 GUT_ADR="$(eintrag ADR-Nummern)"
 
+# Ohne PRUEF_APP_ID gilt der alte Maßstab (Übergang, LLH-2210b); die Fälle dazu setzen sie selbst.
+unset PRUEF_APP_ID
 lauf() { # <json>
   code=0
   printf '%s' "$1" | "$SKRIPT_UNTER_TEST" > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+lauf_mit_app() { # <app-id> <json>
+  code=0
+  printf '%s' "$2" | PRUEF_APP_ID="$1" "$SKRIPT_UNTER_TEST" > "$ARBEIT/ausgabe" 2>&1 || code=$?
 }
 pruefe_code() { # <name> <erwartet>
   if [ "$code" = "$2" ]; then
@@ -140,11 +146,46 @@ pruefe_code "Pflicht-Checks in falscher Form" 2
 lauf '[{"type":"required_status_checks","parameters":"kaputt"}]'
 pruefe_code "Parameter in falscher Form" 2
 
+echo "==> ruleset-pruefen: Pflichtnummern nur von der Prüf-App (LLH-2210b, ADR-0131)"
+# Nach der Umstellung verlangt das Ruleset für beide Pflichtnummern die Prüf-App als Quelle. Fehlt
+# die Quelle, zählte wieder jeder Status, auch einer, den ein PR selbst setzt (CI-04); steht dort
+# GitHub Actions, zählte jeder Check-Run eines Workflows, auch eines aus dem PR.
+APP=4242424
+PRUEF_MIGR="$(eintrag Migrationsnummern "$APP")"
+PRUEF_ADR="$(eintrag ADR-Nummern "$APP")"
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
+pruefe_code "beide mit Prüf-App ist grün" 0
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$PRUEF_ADR")")"
+pruefe_code "Migrationsnummern ohne Quelle ist rot" 1
+enthaelt "nennt den Check ohne Quelle" "Migrationsnummern"
+enthaelt "nennt die Prüf-App als Abhilfe" "$APP"
+fehlt_text "nennt den richtigen nicht" "ADR-Nummern"
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$(eintrag ADR-Nummern 15368)")")"
+pruefe_code "ADR-Nummern mit GitHub Actions ist rot" 1
+enthaelt "nennt die falsche Quelle" "15368"
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$(eintrag ADR-Nummern 99999)")")"
+pruefe_code "ADR-Nummern mit fremder App ist rot" 1
+lauf_mit_app "$APP" "$(antwort "$(regel false "$(eintrag Schnellprüfungen "$APP")" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
+pruefe_code "die Prüf-App an Schnellprüfungen ist rot (dort GitHub Actions)" 1
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR")" "$(regel false "$GUT_ADR")")"
+pruefe_code "ohne Quelle in einem zweiten Ruleset ist rot" 1
+# Übergang: ohne PRUEF_APP_ID gilt der alte Maßstab; die Prüf-App als Quelle ist dann rot (das
+# Ruleset wurde umgestellt, der Wächter nicht), und der Stand ohne Quelle grün (oben).
+lauf_mit_app "" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
+pruefe_code "Variable leer, Ruleset schon umgestellt ist rot" 1
+enthaelt "nennt die Variable" "PRUEF_APP_ID"
+lauf_mit_app "" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
+pruefe_code "Variable leer, Ruleset ohne Quelle ist grün (alter Maßstab)" 0
+lauf_mit_app "abc" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
+pruefe_code "PRUEF_APP_ID keine Zahl ist nicht lesbar" 2
+enthaelt "nennt die kaputte Variable" "PRUEF_APP_ID"
+
 echo "==> ruleset-pruefen: Liste"
 code=0
 "$SKRIPT_UNTER_TEST" --liste > "$ARBEIT/ausgabe" 2>&1 || code=$?
 pruefe_code "--liste" 0
-enthaelt "Liste trägt Migrationsnummern als Status" "$(printf 'Migrationsnummern\tstatus')"
+enthaelt "Liste trägt Migrationsnummern als Pflichtnummer" "$(printf 'Migrationsnummern\tpflichtnummer')"
+enthaelt "Liste trägt ADR-Nummern als Pflichtnummer" "$(printf 'ADR-Nummern\tpflichtnummer')"
 enthaelt "Liste trägt Schnellprüfungen als Check" "$(printf 'Schnellprüfungen\tcheck')"
 enthaelt "Liste trägt Server-Binary als Check" "$(printf 'Server-Binary\tcheck')"
 [ "$(wc -l < "$ARBEIT/ausgabe" | tr -d ' ')" = 4 ] && echo "  ok   genau vier Pflicht-Checks" \

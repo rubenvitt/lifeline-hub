@@ -1,0 +1,37 @@
+# Konfiguration des Pull-Agenten (scripts/pull-agent/deploy-agent.sh, docs/betrieb/pull-agent.md).
+# KEY=WERT je Zeile, ohne Anführungszeichen; die Datei wird gelesen, nicht ausgeführt.
+# Ablage: ~/.config/lifeline-pull-agent/pull-agent.conf (oder --conf <datei>).
+
+# Woher die Deployments kommen. Das Repo bestimmt auch die erlaubten Abbilder
+# (ghcr.io/<repo>, -karten-service, -push-relais) und den Workflow der Herkunftsprüfung.
+REPO=rubenvitt/lifeline-hub
+UMGEBUNG=alpha
+
+# Stack mit docker-compose.yml und .env. Der Agent schreibt dort LIFELINE_VERSION,
+# LIFELINE_ABBILD und KARTEN_ABBILD (Vorlage der image-Zeilen in der Doku).
+STACK_DIR=/srv/lifeline-hub
+HUB_DIENST=lifeline-hub
+# Leer lassen, wenn der Stack keinen karten-service hat.
+KARTEN_DIENST=karten-service
+
+# Health muss {"status":"ok","version":"<version>"} liefern. HEALTH_RESOLVE biegt den Namen auf
+# den eigenen Proxy (curl --resolve), so ist der Weg der Nutzer mitgeprüft.
+HEALTH_URL=https://lifeline.example.org/api/health
+HEALTH_RESOLVE=lifeline.example.org:443:127.0.0.1
+OEFFENTLICHE_URL=https://lifeline.example.org
+HEALTH_WARTEN_SEK=120
+
+# Optional: Push-Relais (iOS), wird vor dem Hub auf dieselbe Version gebracht.
+RELAIS_DIR=
+RELAIS_DIENST=push-relais
+RELAIS_STATUS_URL=
+RELAIS_RESOLVE=
+
+# Optional: ausführbare Datei nach `docker compose up` und vor der Health-Prüfung
+# (z. B. Bucket und Alias im Objektspeicher sicherstellen).
+NACHHER=
+# Optional: ausführbare Datei, bekommt jede Meldung als ein Argument (Telegram, ntfy, Mail).
+MELDER=
+# Optional: Fine-grained-Token (nur dieses Repo: Deployments lesen und schreiben, Attestations
+# lesen). Ohne diese Datei nutzt `gh` seine eigene Anmeldung.
+TOKEN_DATEI=

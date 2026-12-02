@@ -54,6 +54,7 @@ vi.mock('maplibre-gl', () => {
     Marker: Leer,
     setWorkerUrl: vi.fn(),
     setWorkerCount: vi.fn(),
+    addProtocol: vi.fn(),
   };
   return { ...modul, default: modul };
 });

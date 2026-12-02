@@ -622,6 +622,9 @@ pub struct HelperPushBody {
     pub environment: String,
     /// 32 Byte als Base64url: der Schlüssel des Geräts für die Nutzlast.
     pub key: String,
+    /// iOS erlaubt der App Critical Alerts (LLH-2158); fehlt bei älteren Apps, dann `false`.
+    #[serde(default)]
+    pub critical_alerts: bool,
 }
 
 const PUSH_TOKEN_MAX: usize = 200;
@@ -666,6 +669,7 @@ pub async fn push_anmelden(
             token: token.to_string(),
             umgebung,
             schluessel,
+            kritisch: body.critical_alerts,
         },
     )
     .await?;

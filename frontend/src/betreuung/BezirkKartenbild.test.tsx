@@ -36,7 +36,7 @@ vi.mock('maplibre-gl', () => {
       });
     }
   }
-  return { Map };
+  return { Map, addProtocol: vi.fn() };
 });
 vi.mock('../pages/lagekarte/maplibreWorker', () => ({}));
 vi.mock('../pages/lagekarte/kartenDaten', () => ({ wendeKartenDatenAn: vi.fn() }));

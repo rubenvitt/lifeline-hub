@@ -185,6 +185,15 @@ im Browser ein, nicht in der App.
   die Eigenposition bleibt auf dem Gerät, Ortsfeld und „Mein Standort“ schicken ihn erst mit dem
   Formular bzw. der Meldung an den Server. Entziehen oder wieder erlauben: Einstellungen →
   Datenschutz & Sicherheit → Ortungsdienste → „Lifeline“.
+- **Freigaben je Server** (LLH-2207, [ADR-0129](../architektur/entscheidungen/ADR-0129-die-apps-geben-kamera-standort-und-mitteilungen-je-server-frei.md)): Mit mehreren
+  Servern in der App fragt jeder weitere Server einmal, bevor eine seiner Seiten den Standort
+  bekommt oder sich für Mitteilungen anmeldet: Titel ist der Name des Servers, darunter „Standort
+  nutzen?“ bzw. „Mitteilungen senden?“, Knöpfe „Erlauben“ und „Nicht erlauben“. Erst danach fragt
+  iOS wie oben nach seiner eigenen Erlaubnis. Mit nur einem Server erscheint die Frage nicht; die
+  Freigabe bleibt, wenn ein zweiter dazukommt. Server, die vor dem Update schon für Mitteilungen
+  angemeldet waren, gelten als freigegeben. Eine Entscheidung gilt, bis man sie in der
+  Serverliste zurücknimmt (Eintrag nach links wischen oder lange drücken → „Freigaben
+  zurücksetzen“); Entfernen des Servers löscht sie. Die Kamera einer Seite fragt iOS selbst.
 
 ## Meldungen im Hintergrund
 
@@ -200,7 +209,8 @@ Apples Push-Dienst (APNs) und das Push-Relais des Projekts (LLH-1981,
    ersten Versand selbst an. `--web-push` ist dafür nicht nötig.
 2. Die Person schaltet in der App unter Benutzermenü → „Benachrichtigungen“ → „Dieses Gerät“ den
    Schalter „Auch bei geschlossener App“ ein und erlaubt die Mitteilungen, für jeden Server in der
-   App einzeln (Anwenderdoku, Kapitel „Einsatz auswählen und Oberfläche“).
+   App einzeln (Anwenderdoku, Kapitel „Einsatz auswählen und Oberfläche“); mit mehreren Servern
+   fragt die App dabei zuerst „Mitteilungen senden?“ für diesen Server.
 3. Die Mitteilungen für „Lifeline“ bleiben in den iOS-Einstellungen erlaubt; verweigert, zeigt der
    Schalter „In den iOS-Einstellungen verweigert“.
 

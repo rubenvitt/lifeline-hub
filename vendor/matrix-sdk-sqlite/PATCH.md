@@ -40,6 +40,13 @@ wird; `.cargo/audit.toml` ignoriert sie nicht eigens. Taucht sie in einem native
 `rusqlite` oder `libsqlite3-sys` betrifft Hub und Schlüsselspeicher gemeinsam (eine SQLite im
 Binary); sie wird wie jede SQLite-Lücke über den Crate-Bump geschlossen (ADR-0002, ADR-0108).
 
+`cargo audit` sieht diese Kopie nicht: als Pfad-Crate ohne Registry-Quelle gleicht er sie gegen
+keine Advisory ab, auch nicht gegen die von `matrix-sdk-sqlite` 0.20.0, aus der sie stammt. Ihre
+Abhängigkeiten (`rusqlite`, `libsqlite3-sys` …) kommen aus crates.io und stehen im Lockfile,
+die prüft er. Bei jedem Advisory-Lauf, der etwas meldet, und bei jedem Bump von `matrix-sdk`
+deshalb RUSTSEC und GHSA für `matrix-sdk-sqlite` von Hand nachsehen (`scripts/AGENTS.md`,
+„Karenzzeit für Crates und Actions“, Pfad-Crates ohne Quelle).
+
 ## Wann die Kopie fällt
 
 Sobald eine Version von `matrix-sdk-sqlite` erscheint, die `rusqlite` mit derselben

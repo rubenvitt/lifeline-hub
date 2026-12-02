@@ -1,3 +1,50 @@
+## [1.0.0-alpha.211](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.210...v1.0.0-alpha.211) (2026-12-02)
+
+### Wichtige Änderungen
+
+- **Datenbank-Migration beim Update:** Beim ersten Start wird die Datenbank automatisch erweitert. Gespiegelte Einsätze, die zuletzt den dauerhaften Hinweis „zu groß“ oder „ungültiger Zeitpunkt“ zeigten, werden dabei einmalig neu abgeglichen. So kommen auch Einträge an, die vor dem Update ausgelassen wurden. Bei großen Einsätzen kann dieser erste Abgleich etwas länger dauern.
+
+### Instanzkopplung (Spiegel)
+
+- **Abgleich hängt nicht mehr an einem einzelnen fehlerhaften Eintrag:** Der Spiegel überspringt einen Eintrag, wenn ein Pflicht-Zeitpunkt fehlt oder ungültig ist, die Prüfung ihn ablehnt oder er zu groß ist. Einträge, die von diesem Eintrag abhängen, halten den Abgleich jetzt nicht mehr an. Der Spiegel übernimmt alle übrigen Daten und merkt sich, was er später nachholen muss.
+- **Ausgelassene Einträge werden nachgeholt:** Kommt der übersprungene Eintrag später in gültiger Form an, liefert der nächste Abgleich die abhängigen Einträge erneut. Das gilt auch, wenn eine Lieferung wiederholt werden musste, weil eine Antwort verloren ging.
+- **Verlässlichere Hinweise:** Steuerzeichen in Hinweisen zum Abgleich werden ersetzt. Die Gegenstelle kann keinen dauerhaften Hinweis mehr vortäuschen.
+
+## [1.0.0-alpha.210](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.209...v1.0.0-alpha.210) (2026-12-02)
+
+### Wichtige Änderungen
+
+- **Offline-Kartenkatalog nur noch signiert:** Der Hub prüft das Manifest des Offline-Kartenkatalogs jetzt mit einem fest eingetragenen öffentlichen Schlüssel. Ab dieser Version nimmt er nur noch die signierte Fassung an. Die Übergangszeit, in der auch unsignierte Manifeste galten, ist damit beendet. Wer einen eigenen Kartendienst betreibt, muss dessen Manifest signieren.
+- **Datenbankmigration:** Eine neue Tabelle hält je Einsatz fest, wann zuletzt ein Speicherhinweis verschickt wurde. Die Migration läuft beim Start automatisch.
+
+### Lagekarte
+
+- Der Offline-Katalog zeigt wieder alle Regionen, sobald das signierte Manifest geprüft ist.
+
+### Betroffene und Unfallhilfsstelle (UHS)
+
+- Belegung, Grundriss, Lagezeile und Bewegungen der UHS fragen Personendaten nur noch ab, wenn das Modul Personen freigegeben ist. Ohne diese Freigabe gab es bisher Fehlermeldungen in der Konsole.
+- Ohne Freigabe für Personen zeigen die Lagezeile und die Listen des Grundrisses „nicht freigegeben“ statt Nullen oder „leer“.
+- Die Listen des Grundrisses unterscheiden jetzt zwischen „lädt“ und „Fehler“. Die Bewegungen zeigen beim Laden keine nackten Kennungen mehr.
+
+### Anhänge und Uploads
+
+- Große Uploads über eine schwache Funkstrecke brechen nicht mehr nach einer festen Gesamtzeit von 120 Sekunden ab. Abgebrochen wird erst, wenn eine Minute lang keine Daten mehr fließen. Nach dem vollständigen Senden gilt weiter eine Frist für die Antwort des Servers: 120 Sekunden bei Uploads, 30 Minuten beim Archiv.
+- Der Hinweis auf hohen Speicherverbrauch eines Einsatzes kommt jetzt höchstens einmal in 24 Stunden. Das gilt auch, wenn die Einsatzleitung nur über den Hub erreichbar ist. Bisher löste dort jeder weitere Upload über der Grenze einen neuen Hinweis aus.
+
+### Verwaltung
+
+- Wird ein Zugang nach Bestätigung deaktiviert, nennt das Zugangsprotokoll die Einsätze, die dadurch ohne Leitung sind, z. B. „Letzte Einsatzleitung in: #12 Hochwasser“.
+- Mitgliedschaften und die Einsatzleitung lassen sich nur noch an aktiven Einsätzen ändern. Beim Bestimmen der Einsatzleitung wird jetzt auch die Organisation geprüft.
+
+### Instanzkopplung
+
+- Beim Empfang gespiegelter Daten werden Zeitpunkte und Zahlen der Gegenstelle geprüft. Ungültige Werte werden geleert oder verworfen.
+- Eine neue Zeile ohne gültigen Pflicht-Zeitpunkt wird nicht angelegt. Der Spiegel zeigt dazu einen Hinweis, bis die Zeile gültig ankommt. Andere Abweichungen erscheinen als ein Hinweis je Tabelle und Spalte am Spiegel und im Log.
+- Lehnt die Datenbank eine Zeile ab, bleibt deren bisherige Fassung mit Hinweis erhalten. Der Abgleich wird dabei nicht mehr in jedem Takt wiederholt.
+- Fehlerhafte Zeitwerte einer Gegenstelle bringen den Server nicht mehr zum Absturz. Betroffen waren bisher das Ende von Kalendereinträgen (ICS), die Toleranz bei Folgeblöcken, Abweichungsfenster und die Mindestruhe.
+- Nach einem Führungswechsel räumt der Abgleich verwaiste Inhalte wie gelöschte Kartenbilder auf. Bisher wurden sie bei jedem Abgleich erneut angefragt und belegten Plätze beim Vorabladen. Alte Einträge dieser Art werden dabei ebenfalls bereinigt.
+
 ## [1.0.0-alpha.209](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.208...v1.0.0-alpha.209) (2026-12-02)
 
 ### Wichtige Änderungen

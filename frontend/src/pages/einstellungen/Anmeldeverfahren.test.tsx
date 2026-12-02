@@ -17,7 +17,12 @@ vi.mock('../../api/auth', () => ({
 import { useAuth } from '../../auth/AuthContext';
 import { providerListeAdmin, providerSchalten } from '../../api/auth';
 import { ApiError } from '../../api/client';
-import { adminFixture, authWertFixture, benutzerFixture } from '../../test/fixtures';
+import {
+  adminFixture,
+  authWertFixture,
+  benutzerFixture,
+  betreiberFixture,
+} from '../../test/fixtures';
 
 const PROVIDER_LISTE = [
   { id: 'passwort', typ: 'passwort' as const, anzeigename: 'Passwort', aktiviert: true },
@@ -26,7 +31,7 @@ const PROVIDER_LISTE = [
 ];
 
 function alsAdmin() {
-  vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  vi.mocked(useAuth).mockReturnValue(authWertFixture(betreiberFixture()));
 }
 
 describe('Anmeldeverfahren', () => {
@@ -163,6 +168,20 @@ describe('Anmeldeverfahren', () => {
     expect(document.querySelectorAll('[data-provider-zeile][data-fehler="true"]')).toHaveLength(0);
   });
 
+  /** LLH-2222: Anmeldewege gelten für den ganzen Server; der Admin einer Org, der nicht Betreiber
+      ist, sieht sie wie eine Führungskraft. */
+  it('ist read-only für einen Admin ohne Betreiberrolle', async () => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture({ id: 3 })));
+
+    renderMitProviders(<Anmeldeverfahren />);
+    expect(
+      await screen.findByRole('switch', { name: 'Anmeldeverfahren: PocketID' }),
+    ).toBeDisabled();
+    expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
+      'Nur Ansicht nur Betreiber',
+    );
+  });
+
   it('ist read-only für Nicht-Admins (fuehrungskraft)', async () => {
     vi.mocked(useAuth).mockReturnValue(
       authWertFixture(benutzerFixture({ id: 2, org_rolle: 'fuehrungskraft', anzeigename: 'FK' })),
@@ -175,7 +194,7 @@ describe('Anmeldeverfahren', () => {
     // LFH-1078: „Nur Ansicht · Grund“ statt eines Satzes.
     expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
-      'Nur Ansicht nur System-Admin',
+      'Nur Ansicht nur Betreiber',
     );
     expect(document.body.textContent).not.toMatch(/zum Nachlesen|Nur Benutzer mit/);
   });
@@ -207,14 +226,14 @@ describe('Anmeldeverfahren · Sperrgrund und Zeilenziel (LFH-370)', () => {
     renderMitProviders(<Anmeldeverfahren />);
     await screen.findByRole('switch', { name: 'Anmeldeverfahren: PocketID' });
     // Jede Zeile trägt ihn.
-    expect(screen.getAllByText('nur System-Admin').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('nur Betreiber').length).toBeGreaterThan(1);
   });
 
   it('nennt dem Admin den Grund NUR an der Passwort-Zeile', async () => {
     renderMitProviders(<Anmeldeverfahren />);
     await screen.findByRole('switch', { name: 'Anmeldeverfahren: Passwort' });
     expect(screen.getByText('nicht deaktivierbar')).toBeInTheDocument();
-    expect(screen.queryByText('nur System-Admin')).not.toBeInTheDocument();
+    expect(screen.queryByText('nur Betreiber')).not.toBeInTheDocument();
   });
 
   it('macht die bedienbare Zeile zum Ziel — und die gesperrte ausdruecklich nicht', async () => {

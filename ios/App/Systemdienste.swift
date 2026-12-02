@@ -20,11 +20,16 @@ final class Systemdienste: Huellendienste {
     /// Nach jeder gespeicherten Änderung der Anmeldungen: die App legt das `PushVerzeichnis` für
     /// die Extension neu ab, sonst kennte diese eine neue Kennung nicht (HUEL-02).
     private let anmeldungenGeaendert: @MainActor () -> Void
+    /// Freigaben je Server (LLH-2207): Regel und Rückfrage führt `AppModell` an der Serverliste.
+    private let serverfreigabe: @MainActor (Recht) -> FreigabeErgebnis
+    private let frageServerfreigabe: @MainActor (Recht) async -> Bool
 
     init(
         webView: @escaping @MainActor () -> WKWebView?, anmelder: Anmelder, pushablage: Pushablage?,
         standort: Standortdienst, aktiverServer: @escaping @MainActor () -> UUID?,
-        anmeldungenGeaendert: @escaping @MainActor () -> Void
+        anmeldungenGeaendert: @escaping @MainActor () -> Void,
+        serverfreigabe: @escaping @MainActor (Recht) -> FreigabeErgebnis,
+        frageServerfreigabe: @escaping @MainActor (Recht) async -> Bool
     ) {
         self.webView = webView
         self.anmelder = anmelder
@@ -32,7 +37,15 @@ final class Systemdienste: Huellendienste {
         self.standort = standort
         self.aktiverServer = aktiverServer
         self.anmeldungenGeaendert = anmeldungenGeaendert
+        self.serverfreigabe = serverfreigabe
+        self.frageServerfreigabe = frageServerfreigabe
     }
+
+    // MARK: Freigaben je Server (LLH-2207)
+
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis { serverfreigabe(recht) }
+
+    func requestServerfreigabe(_ recht: Recht) async -> Bool { await frageServerfreigabe(recht) }
 
     // MARK: Standort (LLH-2071)
 

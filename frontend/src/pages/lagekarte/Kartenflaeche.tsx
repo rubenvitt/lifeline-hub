@@ -69,6 +69,7 @@ import type { BearbeitungsAktion } from './zonenBearbeitung';
 import type { MessForm, MessGeometrie } from './messung';
 import { wendeKartenDatenAn } from './kartenDaten';
 import { absolutiereProxyAnfrage, type KartenTheme } from './basemapStil';
+import { registriereOnlineStilProtokoll } from './onlineStilProtokoll';
 import { neuerStilFehlerWaechter } from './stilFehlerWaechter';
 import { kartenbildResolver } from './kartenbildResolver';
 import {
@@ -835,6 +836,8 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
       maxPitch: 0,
     };
     // Ohne WebGL2 wirft der Konstruktor (LLH-1353): `wennDarstellbar` fängt nur diesen Wurf.
+    // Online-Vektorstile laden über `lfh-stil://` (LLH-2248, Sprite absolut).
+    registriereOnlineStilProtokoll(maplibregl);
     const map = wennDarstellbar(() => new maplibregl.Map(optionen));
     if (!map) {
       // Die Fläche zeigt den Zustand, die übrige Seite bleibt; alle Effekte und der Handle kommen

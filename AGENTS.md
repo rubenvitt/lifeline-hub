@@ -102,7 +102,8 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   `mcp__claude_ai_Zunder__…`.
 - **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In
   Arbeit) · `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des
-  Menschen, Frage vorher als Kommentar) · `review` (PR offen) · `blocked` (wartet auf einen
+  Menschen; strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) ·
+  `review` (PR offen) · `blocked` (wartet auf einen
   anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
   `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
   Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
@@ -146,8 +147,9 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
 - **Mit dem Menschen** (08.11.2026): vor dem ersten Code den Lösungsweg gemeinsam ausarbeiten
   (außer `trivial`), am Ende Bilder der Änderung in PR und Meldung. Ablauf:
   `dev-zunder-ausfuehren`, „Gemeinsam ausarbeiten, bevor Code entsteht“ und „Bilder der Änderung“.
-- **Pflicht-Checkpoint:** nach dem Design-Doc aus `brainstorming` anhalten — vorlegen (Aufgabe
-  auf `blocked`), Freigabe abwarten, dann `in_progress` und `writing-plans`.
+- **Pflicht-Checkpoint:** nach dem Design-Doc aus `brainstorming` anhalten — als Freigabe
+  vorlegen (Aufgabe auf `feedback`, `approval` mit dem Design-Doc als Text), Freigabe abwarten,
+  dann `in_progress` und `writing-plans`.
 - **Entwurfs-Hoheit** (LFH-589, Spec `entwurfs-hoheit`,
   `openspec/changes/archive/2026-09-30-lfh-589-entwurfs-hoheit-orchestrierung/design.md`):
   Workflows besitzen die Menge (Scope-Scan, Judge-Panel als Zulieferer), der Main-Loop den
@@ -169,6 +171,10 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   Cloud-Sitzung) nach jedem Push einen PR verlangt.
 - Eigene Skills liegen nur unter `.claude/skills/`; Superpowers kommt als Plugin, nicht als
   Kopie. Codex ist entfernt (LFH-853).
+- **Plugins sind per Commit gepinnt** (LLH-2212): `.claude/settings.json` nennt jedes Plugin mit
+  vollem 40-stelligem `sha` in einem Marktplatz vom Typ `settings` (Wächter
+  `scripts/check-plugin-pins.mjs`, Schritt 13); gehoben wird wie eine Abhängigkeit, mit gelesenem
+  Plugin-Diff (besonders `hooks/`), 14 Tagen Karenz und im Montags-Sammel-PR (ADR-0069, Nachtrag).
 
 ## Qualitäts-Gates — ein Kommando (LFH-235/F17)
 
@@ -181,8 +187,9 @@ oder im PR mit Label `voll` (LLH-1889; Schritte und Bündel im Skriptkopf, Mecha
 - **Ein rot geborenes Gate wird abgeschaltet statt befolgt** — erst sweepen, dann scharf schalten
   (deshalb nicht im Gate: `cargo clippy -D warnings`).
 - **Kein `| tail` um Gate-Kommandos.** Testgüte belegen Mutationsproben, nicht Abdeckung.
-- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773); jeder
-  Checkout baut in sein eigenes `target/` (LFH-520). Einzelheiten: `scripts/AGENTS.md`.
+- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773), Rust nur aus
+  `rust-toolchain.toml` (LLH-2212); jeder Checkout baut in sein eigenes `target/` (LFH-520).
+  Einzelheiten: `scripts/AGENTS.md`.
 - Prettier prüft ganz `frontend/` und `website/`, auch die `AGENTS.md` dort; rustfmt das
   Backend (`scripts/check-fmt.sh`).
 - Nach jeder Response-DTO-/Enum-Änderung `scripts/check-typ-codegen.sh` und beide generierten

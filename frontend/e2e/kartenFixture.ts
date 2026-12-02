@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Page, Route } from '@playwright/test';
 
 // Fixture-Basemap der Lagekarte ohne Netz und ohne Seed (LFH-356, LFH-558): `page.route`
@@ -100,17 +102,19 @@ export async function kartenConfigBeantworten(page: Page, config: FixtureKartenC
 /**
  * Style-JSON eines Online-Vektor-Views unter `stilPfad`: eine Vector-Source `quelle` mit der
  * Kachel-Vorlage und ein Linien-Layer AUF ihr (ohne Layer auf der Source fragt MapLibre keine
- * Kachel an).
+ * Kachel an). `sprite` setzt, falls angegeben, das Sprite des Stils (wie es die Proxy-Umschreibung
+ * liefert, root-relativ).
  */
 export async function vektorStilBeantworten(
   page: Page,
   stilPfad: string,
-  quelle: { id: string; kachelVorlage: string; layer: string },
+  quelle: { id: string; kachelVorlage: string; layer: string; sprite?: string },
 ) {
   await page.route(`**${stilPfad}`, (route: Route) =>
     route.fulfill({
       json: {
         version: 8,
+        ...(quelle.sprite === undefined ? {} : { sprite: quelle.sprite }),
         sources: {
           [quelle.id]: { type: 'vector', tiles: [quelle.kachelVorlage], minzoom: 0, maxzoom: 14 },
         },
@@ -130,6 +134,30 @@ export async function vektorStilBeantworten(
       },
     }),
   );
+}
+
+/** Das eingebettete Sprite des Offline-Stils (`assets/karten/sprites/`), als echte Sprite-Fixture. */
+const SPRITE_ORDNER = fileURLToPath(new URL('../../assets/karten/sprites/', import.meta.url));
+
+/**
+ * Sprite-Anfragen unter `praefix` (`…/sprite/3.json`, `…/sprite/3@2x.png` …) mit dem eingebetteten
+ * Basemap-Sprite beantworten. Liefert die Liste der angefragten URLs.
+ */
+export async function spriteBeantworten(page: Page, praefix: string): Promise<string[]> {
+  const anfragen: string[] = [];
+  await page.route(`**${praefix}**`, (route: Route) => {
+    const url = route.request().url();
+    anfragen.push(url);
+    const datei = /(@2x)?\.(json|png)$/.exec(new URL(url).pathname);
+    if (!datei) return route.fulfill({ status: 404 });
+    const [, aufloesung = '', endung] = datei;
+    return route.fulfill({
+      status: 200,
+      contentType: endung === 'json' ? 'application/json' : 'image/png',
+      body: readFileSync(`${SPRITE_ORDNER}basemap${aufloesung}.${endung}`),
+    });
+  });
+  return anfragen;
 }
 
 /**

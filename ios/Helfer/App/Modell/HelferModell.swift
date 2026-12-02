@@ -122,6 +122,9 @@ final class HelferModell {
     @ObservationIgnored private var startNachRuhe = false
     /// Ob die Push-Anmeldung in diesem Lauf der App schon an den Server ging.
     @ObservationIgnored private var pushGemeldet = false
+    /// Ob iOS Critical Alerts erlaubte, als die Anmeldung zuletzt an den Server ging (LLH-2158);
+    /// ändert es sich, meldet die App neu an.
+    @ObservationIgnored private var kritischGemeldet = false
     /// Ein Tippen auf eine Mitteilung, bevor die Phase bekannt war (Kaltstart,
     /// `Meldungstipp.warten`): `nil` innen heißt ohne Auftrag.
     @ObservationIgnored private var wartenderTipp: Int64??
@@ -588,14 +591,16 @@ final class HelferModell {
         guard umgebung == .echt, phase.gekoppelt, let verbindung else { return }
         let erlaubt = await Mitteilungen.erlaubtOderFragen()
         mitteilungenAus = !erlaubt
-        guard erlaubt, !pushGemeldet else { return }
+        let kritisch = await Mitteilungen.kritisch()
+        guard erlaubt, !pushGemeldet || kritisch != kritischGemeldet else { return }
         guard let token = try? await Geraetetoken.anfordern(),
-            let anmeldung = Pushschluessel.anmeldung(token: token),
+            let anmeldung = Pushschluessel.anmeldung(token: token, kritisch: kritisch),
             phase.gekoppelt, self.verbindung === verbindung
         else { return }
         let rueckmeldung = await verbindung.meldePushAn(anmeldung)
         if rueckmeldung.istErfolg {
             pushGemeldet = true
+            kritischGemeldet = kritisch
         } else if rueckmeldung.status == 401 {
             reagiere(auf: rueckmeldung)
         }
@@ -606,7 +611,14 @@ final class HelferModell {
         guard umgebung == .echt, phase.gekoppelt else { return }
         let vorher = mitteilungenAus
         mitteilungenAus = await Mitteilungen.freigabe() == .verweigert
-        if vorher, !mitteilungenAus { await meldePushAn() }
+        if vorher, !mitteilungenAus {
+            await meldePushAn()
+        } else if pushGemeldet, !mitteilungenAus,
+            await Mitteilungen.kritisch() != kritischGemeldet
+        {
+            // Critical Alerts in den Einstellungen geändert: der Server soll es wissen.
+            await meldePushAn()
+        }
     }
 
     private func uebernimm(_ liste: [HelferAuftrag]) {

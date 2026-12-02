@@ -1,0 +1,19 @@
+# Rust-Version: DIE EINE QUELLE (LLH-2212, CI-10). rustup liest diese Datei in jedem Verzeichnis
+# darunter selbst: lokal beim ersten `cargo`, in der CI über `rustup toolchain install` ohne
+# Argument, im Devcontainer in post-create.sh. Kein Workflow und kein Skript nennt einen Kanal
+# oder eine Zahl; scripts/check-toolversionen.sh (Schritt 12) prüft das.
+#
+# EXAKT GEPINNT, kein `stable`: sonst baute jeder Lauf mit dem Compiler des Tages, und ein neuer
+# Lint oder eine geänderte Inferenz bräche einen Stand, der gestern grün war. Die Hebung schlägt
+# Dependabot vor (Ökosystem `rust-toolchain`, LLH-2356), frühestens 14 Tage nach dem Erscheinen
+# der Version; übernommen wird sie im montäglichen Sammel-PR (Regel: scripts/AGENTS.md,
+# „Werkzeugversionen“).
+#
+# Profil minimal plus rustfmt (Schritt 1, check-fmt.sh) und clippy (rust-analyzer im
+# Devcontainer): genau die Komponenten, die die CI vorher auf dem `stable` des Runners hatte.
+# Ziele (Cross-Builds) und llvm-tools fügen nur die Jobs hinzu, die sie brauchen
+# (`rustup target add`, `rustup component add`), sonst lüde jeder Job sie mit.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

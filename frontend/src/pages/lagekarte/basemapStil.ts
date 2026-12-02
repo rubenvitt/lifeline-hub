@@ -1,5 +1,6 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import type { KarteServerConfig, OfflineRegion, OnlineStyle } from '../../api/karte';
+import { onlineStilAdresse } from './onlineStilProtokoll';
 
 export type BasemapModus = 'online' | 'offline' | 'blind';
 export type KartenTheme = 'light' | 'dark';
@@ -535,12 +536,16 @@ export function absolutiereProxyAnfrage(url: string): { url: string } {
   return { url };
 }
 
-/** Style für einen Online-View: Vektor → URL-String, Raster → verpackter Raster-Style. */
+/**
+ * Style für einen Online-View: Vektor → `lfh-stil://`-Adresse, Raster → verpackter Raster-Style.
+ * Den Vektorstil lädt der Handler aus `onlineStilProtokoll.ts`, der das root-relative Sprite der
+ * Proxy-Umschreibung absolut setzt (LLH-2248); die Karte muss ihn vorher anmelden.
+ */
 export function baueOnlineStyle(stil: OnlineStyle): StyleSpecification | string {
   if (stil.typ === 'raster') return rasterStyle(stil.url);
-  // Vektor: Style-JSON-URL. Relative Proxy-URLs gegen die Origin absolutieren (idempotent), damit
-  // MapLibre die setStyle-URL zuverlässig auflöst.
-  return new URL(stil.url, window.location.origin).href;
+  // Relative Proxy-URLs gegen die Origin absolutieren (idempotent): der Handler holt sie per
+  // `fetch`, und das Sprite wird gegen genau diese URL aufgelöst.
+  return onlineStilAdresse(new URL(stil.url, window.location.origin).href);
 }
 
 /**

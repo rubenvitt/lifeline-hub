@@ -273,6 +273,7 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
     ("spiegel_herkunft", "Verwaltung des Spiegels selbst"),
     ("spiegel_neu_vergeben", "Verwaltung des Spiegels selbst"),
     ("spiegel_katalog", "Verwaltung des Spiegels selbst"),
+    ("spiegel_ausgelassen", "Verwaltung des Spiegels selbst"),
     ("spiegel_ziel", "Verwaltung des Spiegels selbst"),
     ("spiegel_anhang", "Verwaltung des Spiegels selbst"),
     (
