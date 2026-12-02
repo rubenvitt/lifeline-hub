@@ -351,12 +351,17 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - **Ein veröffentlichtes Release ändert sich nicht** (LLH-2214, ADR-0133): Assets eines
   Versions-Release legt nur `scripts/release/assets-ablegen.sh` ab (Selbsttest in Schritt 8), aus
   einem Sparse-Checkout `werkzeug/` am Stand des Workflows. Am Entwurf ersetzt es, am
-  veröffentlichten Release lädt es nur Fehlendes hoch; eine vorhandene Datei mit anderem Inhalt ist
-  mit `--streng` rot, sonst eine Warnung. `--clobber` direkt an `gh release upload` steht nur an
-  Kanal-Releases und dort mit der Marke `# kanal-asset: ersetzt gewollt` am Ende derselben Zeile;
-  der Wächter in `ci-stufen.test.sh` lässt sonst keins zu. Die Docker-Jobs pushen keine Version neu,
-  deren Release veröffentlicht ist. Der Job `abbilder` hängt `abbilder.json` (Abbilder per Digest)
-  ans Release und gibt es an `deployment.yml` weiter, das es als Objekt `payload.abbilder` meldet.
+  veröffentlichten Release lädt es nur Fehlendes hoch (Vergleich über `digest` der Release-API);
+  eine vorhandene Datei mit anderem Inhalt ist mit `--streng` rot, sonst eine Warnung; fehlende
+  und abweichende zugleich sind immer rot. Ausnahme ohne `--streng`: `latest.json` wird ersetzt,
+  wenn das neue jede Plattform des alten mit gleicher Signatur und URL enthält. `veroeffentlichen`
+  fährt vor der Attestation `--streng --nur-pruefen`. Asset-Namen nur aus `A-Z a-z 0-9 . _ + -`
+  (sonst Exit 2). `--clobber` direkt an `gh release upload` steht nur an Kanal-Releases und dort
+  mit der Marke `# kanal-asset: ersetzt gewollt` am Ende derselben Zeile; der Wächter in
+  `ci-stufen.test.sh` lässt sonst keins zu. Die Docker-Jobs pushen keine Version neu, deren
+  Release veröffentlicht ist; ihr Wächter ruft `wiederholen.sh` aus `werkzeug/`, nie aus dem
+  Checkout des Tags. Der Job `abbilder` hängt `abbilder.json` (Abbilder per Digest) ans Release
+  und gibt es an `deployment.yml` weiter, das es als Objekt `payload.abbilder` meldet.
 - **Drittanbieter-Quellen** (LFH-1000): `artefakte.yml` hängt an jedes Release den Hinweis und
   das Paket mit dem Quelltext der LGPL-Bibliotheken (`scripts/release/drittanbieter-quellen.sh`,
   Stände gepinnt mit Commit in `drittanbieter-quellen.txt`, Selbsttest in Schritt 8). Ein neuer

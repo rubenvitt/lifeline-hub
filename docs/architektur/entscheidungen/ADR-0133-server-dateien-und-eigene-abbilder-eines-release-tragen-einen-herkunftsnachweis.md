@@ -31,8 +31,11 @@ herleitung:
 - MUST NOT: Kein eigener Signierschlüssel für die Herkunft (kein minisign, nicht der
   Updater-Schlüssel der Desktop-App).
 - MUST: Assets eines Versions-Release legt nur `scripts/release/assets-ablegen.sh` ab: am
-  Entwurf ersetzt es, am veröffentlichten Release ergänzt es nur Fehlendes. `--clobber` steht nur
-  an Kanal-Releases, mit `# kanal-asset: ersetzt gewollt` in derselben Zeile.
+  Entwurf ersetzt es, am veröffentlichten Release ergänzt es nur Fehlendes (Vergleich über den
+  `digest` der Release-API); fehlende und abweichende zugleich sind rot. Einzige Ersetzung dort:
+  `latest.json`, wenn das neue jede Plattform des alten gleich enthält. Namen nur aus
+  `A-Z a-z 0-9 . _ + -`. `veroeffentlichen` prüft mit `--nur-pruefen` vor der Attestation.
+  `--clobber` nur an Kanal-Releases, mit `# kanal-asset: ersetzt gewollt` in derselben Zeile.
 - MUST NOT: Ein Docker-Job pusht keine Version, deren Release schon veröffentlicht ist.
 - MUST: Das Deployment nennt die Abbilder per Digest als Objekt `payload.abbilder` (`hub`,
   `karten`, `relais`); der Job `abbilder` hängt sie als `abbilder.json` ans Release. Ungültige
@@ -53,6 +56,7 @@ verbiete 'actions/attest-build-provenance@v' '.github/workflows/*.yml'
 verlange 'Herkunftsnachweis \(LLH-2214, ADR-0133\)' 'scripts/ci-stufen.test.sh'
 verlange 'gh attestation verify' 'docs/betrieb/packaging.md'
 verlange 'assets-ablegen\.sh --streng "\$TAG" versand/\*' '.github/workflows/artefakte.yml'
+verlange 'assets-ablegen\.sh --streng --nur-pruefen "\$TAG" versand/\*' '.github/workflows/artefakte.yml'
 verlange '--argjson abbilder' '.github/workflows/deployment.yml'
 verlange 'ein veröffentlichtes Release ändert sich nicht' 'scripts/ci-stufen.test.sh'
 ```

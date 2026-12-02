@@ -333,19 +333,6 @@ jobs:
           cp quelle/LICENSE "versand/lifeline-hub-$VERSION-LIZENZ.txt"
           ( cd versand && shasum -a 256 "lifeline-hub-$VERSION-LIZENZ.txt" > "lifeline-hub-$VERSION-LIZENZ.txt.sha256" )
 
-      # HERKUNFTSNACHWEIS (CI-09, LLH-2214, ADR-0133): eine Attestation über jede Datei, die gleich
-      # ans Release geht, außer den Prüfsummen. Eine `.sha256` belegt nur, dass die Datei heil
-      # ankam; wer das Release ersetzen darf, ersetzt beide. Die Attestation bindet den Digest an
-      # diesen Workflow, Commit und Tag, signiert über Sigstore ohne eigenen Schlüssel. Hier und
-      # nicht in `bauen`: hier liegt der ganze Satz, auch Hinweis, Quellen und Lizenz. Vor dem
-      # Hochladen, damit nichts ohne Nachweis am Release hängt. Prüfen: `gh attestation verify`
-      # (docs/betrieb/packaging.md, „Herkunft prüfen“).
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            versand/*
-            !versand/*.sha256
-
       # Das Ablage-Skript vom Stand dieses Workflows, nicht vom Tag (LLH-2214): ein Nachbau eines
       # älteren Tags, per Handstart von einem Branch, kennt es sonst nicht. Ohne `ref` holt der
       # Checkout den Commit des Laufs; bei `--ref <tag>` (release.yml) ist das der Tag selbst.
@@ -355,6 +342,30 @@ jobs:
           path: werkzeug
           sparse-checkout: scripts/release
           persist-credentials: false
+
+      # PRÜFLAUF (LLH-2214, ADR-0133): Ist der Tag schon veröffentlicht und weicht eine Datei ab
+      # (Nachbau), wird der Job hier rot, bevor die Attestation entsteht. Sonst unterschriebe sie
+      # Bytes, die nie ans Release gehen, und `gh attestation verify` fände für denselben Tag zwei
+      # Herkünfte. Lädt nichts hoch; dieselben Regeln wie unten beim Hochladen.
+      - name: Prüflauf vor dem Herkunftsnachweis
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+        run: werkzeug/scripts/release/assets-ablegen.sh --streng --nur-pruefen "$TAG" versand/*
+
+      # HERKUNFTSNACHWEIS (CI-09, LLH-2214, ADR-0133): eine Attestation über jede Datei, die gleich
+      # ans Release geht, außer den Prüfsummen. Eine `.sha256` belegt nur, dass die Datei heil
+      # ankam; wer das Release ersetzen darf, ersetzt beide. Die Attestation bindet den Digest an
+      # diesen Workflow, Commit und Tag, signiert über Sigstore ohne eigenen Schlüssel. Hier und
+      # nicht in `bauen`: hier liegt der ganze Satz, auch Hinweis, Quellen und Lizenz. Nach dem
+      # Prüflauf und vor dem Hochladen, damit nichts ohne Nachweis am Release hängt. Prüfen:
+      # `gh attestation verify` (docs/betrieb/packaging.md, „Herkunft prüfen“).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            versand/*
+            !versand/*.sha256
 
       # NIE ERSETZEN (LLH-2214, ADR-0133): am Entwurf ersetzt der Upload (Re-run vor der
       # Freigabe), am veröffentlichten Release nie. `--streng`: weicht eine Datei ab (Nachbau
@@ -529,6 +540,17 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
 
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
       # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
       # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
@@ -542,7 +564,7 @@ jobs:
           BILD: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
-          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
           if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
             echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
@@ -652,6 +674,17 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
 
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
       # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
       # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
@@ -665,7 +698,7 @@ jobs:
           BILD: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
-          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
           if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
             echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
@@ -768,6 +801,17 @@ jobs:
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais" >> "$GITHUB_OUTPUT"
           echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
 
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
       # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
       # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
@@ -781,7 +825,7 @@ jobs:
           BILD: ${{ steps.tags.outputs.tags }}
         run: |
           set -euo pipefail
-          ./scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
           if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
             echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."

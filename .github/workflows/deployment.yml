@@ -109,17 +109,20 @@ jobs:
               echo "::notice::$ROH_TAG hat kein abbilder.json (Release von vor LLH-2214); das Deployment nennt nur die Version."
             fi
           fi
-          # Gültig ist nur, was der Pull-Agent erwartet: ein Objekt mit `hub` und höchstens
-          # `karten` und `relais`, jeder Wert genau das Abbild dieses Repos mit `@sha256:<64 hex>`.
+          # Gültig ist nur, was der Pull-Agent erwartet: genau EIN JSON-Wert (`-s`: bei zweien
+          # prüfte `jq -e` sonst nur den letzten), ein Objekt mit `hub` und höchstens `karten` und
+          # `relais`, jeder Wert genau das Abbild dieses Repos mit `@sha256:<64 hex>`. `\A…\z`
+          # statt `^…$`: `$` trifft in jq auch vor einem Zeilenumbruch am Ende des Werts.
           if [ -n "$abbilder" ]; then
-            if ! jq -e --arg basis "ghcr.io/${GH_REPO,,}" '
+            if ! jq -e -s --arg basis "ghcr.io/${GH_REPO,,}" '
                   def abbild($k): $basis + ({hub: "", karten: "-karten-service", relais: "-push-relais"}[$k]) + "@sha256:";
-                  type == "object" and has("hub")
+                  length == 1 and (.[0]
+                  | type == "object" and has("hub")
                   and ((keys - ["hub", "karten", "relais"]) | length == 0)
                   and (to_entries | all(. as $e
                         | ($e.value | type == "string")
                         and ($e.value | startswith(abbild($e.key)))
-                        and ($e.value | ltrimstr(abbild($e.key)) | test("^[0-9a-f]{64}$"))))' \
+                        and ($e.value | ltrimstr(abbild($e.key)) | test("\\A[0-9a-f]{64}\\z")))))' \
                 <<< "$abbilder" > /dev/null; then
               echo "FEHLER: abbilder ($herkunft) ist kein Objekt {hub, karten, relais} mit <abbild>@sha256:<64 hex>; kein Deployment angelegt." >&2
               exit 1

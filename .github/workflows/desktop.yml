@@ -314,10 +314,12 @@ jobs:
 
       # NIE ERSETZEN (LLH-2214, ADR-0133): am Entwurf (stabile Tags, vor der Freigabe) ersetzt der
       # Upload, am veröffentlichten Release (Vorabkanäle, nach der Freigabe) nie. Ohne `--streng`:
-      # ein signiertes Paket ist nicht reproduzierbar, ein Re-run nach halbem Upload lädt die
-      # fehlenden hoch und übergeht die abweichenden mit Warnung. Das gilt auch für `latest.json`
-      # (jeder Lauf hat ein neues `pub_date`): ein Manifest, das schon am veröffentlichten Release
-      # liegt, bleibt; ersetzen nur von Hand (docs/betrieb/desktop-app.md, „Release-Ablauf“).
+      # ein signiertes Paket ist nicht reproduzierbar; abweichende Pakete übergeht das Skript mit
+      # Warnung. Fehlen Pakete UND weichen andere ab (Satz aus zwei Bauten), ist der Schritt rot
+      # und lädt nichts. `latest.json` (jeder Lauf hat ein neues `pub_date`) ersetzt es nur, wenn
+      # das neue jede Plattform des alten mit gleicher Signatur und URL enthält: so reicht
+      # „Re-run failed jobs“ eine Plattform nach, deren Bau beim ersten Lauf scheiterte
+      # (docs/betrieb/desktop-app.md, „Release-Ablauf“).
       - name: latest.json erzeugen und hochladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

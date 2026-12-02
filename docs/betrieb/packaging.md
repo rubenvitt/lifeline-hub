@@ -183,6 +183,17 @@ Tag gestartet hat (dessen `--source-ref` ist der Branch). Nachbauten deshalb imm
 tut. Die Einträge stehen im öffentlichen Transparenzlog von Sigstore; das Repository ist ohnehin
 öffentlich.
 
+**Ein veröffentlichtes Release ändert sich nicht.** Betreiber können Dateien und Abbilder schon
+geladen und geprüft haben. `scripts/release/assets-ablegen.sh` legt die Dateien ab: am Entwurf
+ersetzt es, am veröffentlichten Release lädt es nur fehlende hoch. Ob eine vorhandene gleich ist,
+liest es aus dem `digest` der Release-API (ältere Assets ohne `digest`: herunterladen und selbst
+rechnen). Eine abweichende Server-Datei, Prüfsumme oder `abbilder.json` macht den Lauf rot, und
+schon **vor** dem Nachweis: ein Prüflauf (`--nur-pruefen`) steht vor der Attestation, damit ein
+Nachbau keinen zweiten Nachweis für Bytes bekommt, die nie ans Release gehen. Die Docker-Jobs
+pushen `:<version>` eines veröffentlichten Release nicht neu. Asset-Namen bestehen nur aus
+`A-Z a-z 0-9 . _ + -`. Eine kaputte Datei an einem veröffentlichten Release ersetzt nur, wer sie
+dort von Hand löscht und den Lauf wiederholt.
+
 ## Starten
 
 ```bash

@@ -770,6 +770,17 @@ pruefe "artefakte.yml: … ohne ref (nicht vom Tag) und ohne Zugangsdaten" \
   test "$(fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
 pruefe "artefakte.yml: veroeffentlichen legt streng ab" \
   enthaelt "$v" 'werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" versand/*'
+# Ein Nachbau eines veröffentlichten Tags bekommt keinen Herkunftsnachweis für Bytes, die nie ans
+# Release gehen: erst der Prüflauf (lädt nichts hoch), dann die Attestation, dann der Upload.
+p="$(schritt "$ART" veroeffentlichen "Prüflauf vor dem Herkunftsnachweis")"
+pruefe "artefakte.yml: veroeffentlichen prüft vor dem Nachweis streng, ohne hochzuladen" \
+  enthaelt "$p" 'werkzeug/scripts/release/assets-ablegen.sh --streng --nur-pruefen "$TAG" versand/*'
+pruefe "artefakte.yml: … mit Token und Repo für gh" \
+  test "$(enthaelt "$p" 'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}' && enthaelt "$p" 'GH_REPO: ${{ github.repository }}' && echo ja)" = ja
+pruefe "artefakte.yml: Ablage-Skript vor dem Prüflauf" \
+  vor "$v" "- name: Ablage-Skript (Stand dieses Workflows)" "- name: Prüflauf vor dem Herkunftsnachweis"
+pruefe "artefakte.yml: Prüflauf vor der Attestation" \
+  vor "$v" "- name: Prüflauf vor dem Herkunftsnachweis" "uses: actions/attest-build-provenance@"
 dv="$(job "$DESKTOPREL" desktop-veroeffentlichen)"
 pruefe "desktop.yml: Pakete über assets-ablegen.sh, ohne --streng (lädt auch nach der Freigabe)" \
   enthaelt "$dv" 'werkzeug/scripts/release/assets-ablegen.sh "$TAG" versand/*'
@@ -785,6 +796,17 @@ for id in docker docker-karten docker-relais; do
   pruefe "artefakte.yml: $id fragt die Registry nach dem Versions-Tag" \
     enthaelt "$n" 'docker buildx imagetools inspect "$BILD"'
   pruefe "artefakte.yml: $id pusht nur bei „not found“, sonst rot" enthaelt "$n" "grep -qi 'not found'"
+  # Der Job steht im Checkout des Tags; ein Tag von vor v1.0.0-alpha.199 hat kein
+  # scripts/wiederholen.sh, der Wächter endete dort mit „not found“ statt mit seiner Meldung.
+  pruefe "artefakte.yml: $id ruft wiederholen.sh nicht aus dem Tag-Checkout" fehlt "$d" "./scripts/wiederholen.sh"
+  pruefe "artefakte.yml: $id ruft wiederholen.sh aus werkzeug/" enthaelt "$n" "werkzeug/scripts/wiederholen.sh 3 120 --"
+  w="$(schritt "$ART" "$id" "Wiederholungs-Skript (Stand dieses Workflows)")"
+  pruefe "artefakte.yml: $id holt nur wiederholen.sh vom Stand des Workflows, ohne ref und Zugangsdaten" \
+    test "$(enthaelt "$w" "path: werkzeug" && enthaelt "$w" "sparse-checkout: scripts/wiederholen.sh" \
+      && enthaelt "$w" "sparse-checkout-cone-mode: false" && fehlt "$w" "ref:" \
+      && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+  pruefe "artefakte.yml: $id holt es vor dem Wächter" \
+    vor "$d" "- name: Wiederholungs-Skript (Stand dieses Workflows)" "- name: Veröffentlichte Version nicht neu pushen"
 done
 
 echo "==> ci-stufen: das Deployment nennt die Abbilder per Digest (LLH-2214, ADR-0133)"
@@ -825,6 +847,31 @@ pruefe "deployment.yml: abbilder als Objekt, nicht als Zeichenkette (--argjson)"
 pruefe "deployment.yml: abbilder.json vom Release, wenn die Eingabe fehlt" enthaelt "$an" '--pattern abbilder.json'
 pruefe "deployment.yml: abbilder geprüft, bevor das Deployment entsteht" \
   vor "$an" 'jq -e' 'gh api "repos/$GH_REPO/deployments" --input -'
+# Die Prüfung selbst, gegen Proben gefahren: der jq-Filter zwischen `jq -e -s … '` und `<<<`.
+# `$` trifft in jq (Oniguruma) auch vor einem Zeilenumbruch am Ende, ein Digest mit angehängtem
+# `\n` ginge mit `^…$` durch; ohne `-s` prüfte `jq -e` bei zwei Werten nur den letzten.
+filter="$(awk '/jq -e -s --arg basis/ { an = 1 } an && /<<< "\$abbilder"/ { exit } an { print }' <<< "$an" \
+  | sed -e "1s/^[^']*'//" -e "\$s/'[^']*\$//")"
+pruefe "deployment.yml: abbilder mit jq -e -s geprüft (genau ein JSON-Wert)" test -n "$filter"
+abbilder_gueltig() { jq -e -s --arg basis "ghcr.io/rubenvitt/lifeline-hub" "$filter" <<< "$1" > /dev/null 2>&1; }
+H="ghcr.io/rubenvitt/lifeline-hub"
+X="$(printf '%064d' 0 | tr 0 a)"
+pruefe "deployment.yml-Probe: hub, karten, relais gültig" \
+  abbilder_gueltig "{\"hub\":\"$H@sha256:$X\",\"karten\":\"$H-karten-service@sha256:$X\",\"relais\":\"$H-push-relais@sha256:$X\"}"
+pruefe "deployment.yml-Probe: nur hub gültig" abbilder_gueltig "{\"hub\":\"$H@sha256:$X\"}"
+for probe in \
+  "{\"hub\":\"$H@sha256:$X\\n\"}" \
+  "{\"hub\":\"$H@sha256:$X\\nboese\"}" \
+  "{\"hub\":\"$H@sha256:$X\"} {\"hub\":\"$H@sha256:$X\"}" \
+  "{\"hub\":\"$H@sha256:$(tr a-f A-F <<< "$X")\"}" \
+  "{\"hub\":\"$H@sha256:${X:1}\"}" \
+  "{\"karten\":\"$H-karten-service@sha256:$X\"}" \
+  "{\"hub\":\"$H@sha256:$X\",\"anderes\":\"$H@sha256:$X\"}" \
+  "{\"hub\":\"$H-push-relais@sha256:$X\"}" \
+  "[{\"hub\":\"$H@sha256:$X\"}]" \
+  "\"$H@sha256:$X\""; do
+  pruefe "deployment.yml-Probe: abgewiesen: $(cut -c1-60 <<< "${probe//$X/<hex>}")" test "$(abbilder_gueltig "$probe" && echo ja || echo nein)" = nein
+done
 
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "

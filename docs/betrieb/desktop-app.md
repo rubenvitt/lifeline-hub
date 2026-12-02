@@ -382,11 +382,13 @@ unberührt.
   [ADR-0133](../architektur/entscheidungen/ADR-0133-server-dateien-und-eigene-abbilder-eines-release-tragen-einen-herkunftsnachweis.md)):
   Dateien gehen über `scripts/release/assets-ablegen.sh` ans Release. Am Entwurf ersetzt ein
   Re-run, was schon da ist; am veröffentlichten Release lädt er nur fehlende Dateien hoch und
-  übergeht abweichende mit Warnung (Zusammenfassung des Laufs). Fehlte einer Vorabversion beim
-  ersten Lauf eine Plattform, bleibt das `latest.json`, das schon am Release liegt: wer die
-  Plattform nachreichen will, löscht dort `latest.json` von Hand und startet „Re-run failed
-  jobs“. Ein Nachbau eines veröffentlichten Tags wird in den Server- und Abbild-Jobs rot (nichts
-  wird ersetzt); Desktop-Pakete lädt er nur, wo sie fehlen.
+  übergeht abweichende mit Warnung (Zusammenfassung des Laufs). Fehlen Dateien und weichen
+  zugleich andere ab, stammt der Satz aus einem anderen Bau: der Schritt wird rot und lädt
+  nichts. Fehlte einer Vorabversion beim ersten Lauf eine Plattform, reicht „Re-run failed jobs“
+  sie nach: die schon gebauten Pakete sind dieselben, das neue `latest.json` enthält jede
+  Plattform des alten mit gleicher Signatur und URL und ersetzt es deshalb. Weicht eine schon
+  gelistete Plattform ab (ganzer Lauf neu gestartet), bleibt das alte `latest.json`. Ein Nachbau
+  eines veröffentlichten Tags wird in den Server- und Abbild-Jobs rot (nichts wird ersetzt).
 - **Entwurf ohne Bau** (der Schritt „Artefakte starten“ in `release.yml` ist gescheitert):
   „Run workflow“ auf `artefakte.yml` mit dem Tag und `freigeben: true`.
 

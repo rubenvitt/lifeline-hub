@@ -252,8 +252,10 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
 - Ein veröffentlichtes Release ändert sich nicht (LLH-2214, ADR-0133): Assets legt
   `scripts/release/assets-ablegen.sh` ab, das an einem Entwurf ersetzt, an einem veröffentlichten
   Release nur Fehlendes ergänzt und eine abweichende vorhandene Datei rot (`--streng`) oder als
-  Warnung meldet. `--clobber` steht nur noch an den markierten Kanal-Releases. Die Docker-Jobs
-  pushen keine Version neu, deren Release schon veröffentlicht ist.
+  Warnung meldet; fehlende und abweichende zugleich sind rot. Ersetzt wird dort nur
+  `latest.json` der Desktop-Hülle, wenn das neue das alte enthält. `veroeffentlichen` prüft das
+  vor der Attestation (`--nur-pruefen`). `--clobber` steht nur noch an den markierten
+  Kanal-Releases. Die Docker-Jobs pushen keine Version neu, deren Release schon veröffentlicht ist.
 - Herkunftsnachweis ([ADR-0133](entscheidungen/ADR-0133-server-dateien-und-eigene-abbilder-eines-release-tragen-einen-herkunftsnachweis.md)):
   jede Datei, die der Job `veroeffentlichen` ans Release hängt (außer `*.sha256`), und jedes
   eigene Abbild über seinen Index-Digest trägt eine Attestation von `artefakte.yml`
