@@ -62,8 +62,9 @@ const RELEASE_BODY_TEMPLATE = [
 
 /*
  * DIE VORLAGE FÜR DIE KI-NOTIZEN, gerichtet an wer im Einsatz führt oder den Hub betreibt.
- * `{{version}}` und `{{commits}}` setzt das Plugin je GENAU EINMAL ein (nur das erste
- * Vorkommen). Die Versionsüberschrift schreibt das Modell nicht: sie kommt aus den
+ * `{{version}}` und `{{commits}}` (Pflicht) setzt `promptAus` in `scripts/release/ki-notizen.mjs`
+ * an jeder Stelle ein; andere Platzhalter gibt es nicht. Die Vorlage ist der ganze Prompt, ohne
+ * System-Prompt. Die Versionsüberschrift schreibt das Modell nicht: sie kommt aus den
  * konventionellen Notizen, damit Format und Vergleichslink im CHANGELOG gleich bleiben.
  */
 const KI_PROMPT = `Erstelle Release Notes für Version {{version}} von Lifeline Hub – Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz (Einsatztagebuch, Lagekarte, Kräfte und Mittel, Betroffenen- und Schadenserfassung, Meldungen, Aufträge und Befehle, Lageberichte), ausgeliefert als eine ausführbare Datei, die auch ohne Internetverbindung läuft.
@@ -140,9 +141,10 @@ export default {
      */
     /*
      * DIE NOTIZEN SCHREIBT CLAUDE, die konventionellen bleiben Rückfallebene und Quelle der
-     * Kopfzeile (Version, Vergleichslink, Datum). Warum hinter einer eigenen Hülle, steht im
-     * Kopf von `scripts/release/ki-notizen.mjs`. `preset` geht an den konventionellen
-     * Generator, `promptTemplate` an Claude. Ohne Claude-Anmeldung (Federation per GitHub-OIDC,
+     * Kopfzeile (Version, Vergleichslink, Datum). Wie (ein Aufruf der Messages-API ohne
+     * Werkzeuge) und warum hinter einer eigenen Hülle, steht im Kopf von
+     * `scripts/release/ki-notizen.mjs`. `preset` geht an den konventionellen Generator,
+     * `promptTemplate` wird zum Prompt. Ohne Claude-Anmeldung (Federation per GitHub-OIDC,
      * Schritt „Claude-Anmeldung" in `.github/workflows/release.yml`) läuft der
      * Release mit den konventionellen Notizen weiter — Warnung, kein roter Lauf.
      */

@@ -1,4 +1,4 @@
-import type { BenutzerAnzeige, EinsatzAnzeige, Meldung } from '../api/types';
+import type { BenutzerAnzeige, EinsatzAnzeige, MeAntwort, Meldung } from '../api/types';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 
 /**
@@ -37,6 +37,15 @@ export type BenutzerSchreibkontext = Pick<BenutzerAnzeige, 'system_rolle'> | nul
 /** System-Admin (globale Rolle). Einziger erlaubter `system_rolle`-Vergleich im Einsatz-Kontext. */
 export function istAdmin(benutzer?: BenutzerSchreibkontext): boolean {
   return benutzer?.system_rolle === 'admin';
+}
+
+/**
+ * Betreiber des Servers (LLH-2222, ADR-0135): nur er sieht und ändert, was für den ganzen Server
+ * gilt (Datenträger, Anmeldewege, Karten-Registry). Der Server entscheidet (`GET /api/auth/me`);
+ * an einer Instanz mit einer Organisation ist es jeder System-Admin.
+ */
+export function istBetreiber(benutzer?: Pick<MeAntwort, 'betreiber'> | null): boolean {
+  return benutzer?.betreiber === true;
 }
 
 /** Der Einsatz ist ein Spiegel: eine andere Instanz führt ihn (LLH-1492, Spec `einsatz-spiegel`). */

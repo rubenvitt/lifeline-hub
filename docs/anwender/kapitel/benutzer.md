@@ -122,7 +122,9 @@ Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
 - **Rolle in der Verwaltung „System-Admin“** (verwaltet Benutzer, Stammdaten und Einstellungen,
   liest jeden Einsatz): verwaltet Stammdaten, Einstellungen, Karten, Benutzer und
   Aufbewahrung, liest jeden Einsatz und ändert an Einsätzen der eigenen Organisation die
-  Verwaltungsangaben.
+  Verwaltungsangaben. Was für den ganzen Server gilt (Anmeldeverfahren, Karten, Sicherung),
+  ändert nur der Betreiber; auf einem Server mit einer Organisation ist das jeder System-Admin.
+  Betreiber wird man nicht hier, sondern über die Startoption des Servers.
 - **Rolle in der Organisation „Führungskraft der Organisation“** (legt Einsätze an, liest jeden
   Einsatz der Organisation): legt Einsätze an, liest jeden Einsatz
   der eigenen Organisation und sieht die Verwaltung zum Nachschlagen. In Modulen, die
@@ -133,6 +135,14 @@ Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
 Ein neues Konto gehört zur Organisation des System-Admins, der es anlegt. Die Liste zeigt nur
 die Konten der eigenen Organisation; Konten anderer Organisationen kann ein System-Admin weder
 sehen noch ändern.
+
+Die Rolle „System-Admin“ gilt für die ganze Instanz. Trägt die Instanz mehrere Organisationen,
+macht die Benutzerverwaltung deshalb niemanden neu zum System-Admin: Anlegen mit dieser Rolle
+oder Ändern einer anderen Rolle auf „System-Admin“ endet mit „Diese Instanz trägt mehrere
+Organisationen. Die Rolle System-Admin gilt für alle; die Verwaltung einer Organisation vergibt
+sie hier nicht.“ Bestehende System-Admins lassen sich weiter bearbeiten, herabstufen,
+deaktivieren und wieder aktivieren. Den letzten aktiven System-Admin einer Organisation kann die
+Benutzerverwaltung weder herabstufen noch deaktivieren.
 
 ### Anmeldungen beenden
 

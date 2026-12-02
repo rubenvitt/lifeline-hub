@@ -20,7 +20,7 @@ git() { command git -c core.quotePath=false "$@"; }
 # Was als Gate-Datei gilt (Shell-Muster, `*` geht über `/`). Neue Prüfungen gehören hierher.
 ist_gate_datei() {
   case "$1" in
-    scripts/check-*.sh | scripts/*.test.sh | scripts/*.test.mjs | scripts/lib/* \
+    scripts/check-*.sh | scripts/check-*.mjs | scripts/*.test.sh | scripts/*.test.mjs | scripts/lib/* \
       | scripts/bereiche.sh | scripts/gate-dateien.sh | scripts/ruleset-pruefen.sh \
       | scripts/e2e-anteile.mjs | scripts/e2e-wackler.mjs) return 0 ;;
     .github/workflows/* | .github/pull_request_template.md) return 0 ;;

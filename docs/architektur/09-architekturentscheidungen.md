@@ -30,8 +30,10 @@ neue Zeile kollidierte mit jedem anderen offenen Pull Request, der auch eine ADR
 - **Auf der Website:** die Seite `/architektur/` listet die ADRs aus denselben Dateien
   (`website/src/pages/architektur/index.astro`).
 - **Nummern:** Eine neue ADR nimmt eine Nummer, die auf dem Ziel-Branch frei ist. Geprüft wird
-  das je Pull Request über den Status `ADR-Nummern` (`scripts/check-adr-nummern.sh`,
-  [`AGENTS.md`](AGENTS.md), Abschnitt „Entscheidungen (ADRs)“).
+  das je Pull Request über den Pflicht-Check `ADR-Nummern` (`scripts/check-adr-nummern.sh`,
+  [`AGENTS.md`](AGENTS.md), Abschnitt „Entscheidungen (ADRs)“); ihn setzt die Prüf-App aus
+  `pflichtnummern.yml`, damit kein PR ihn selbst setzen kann
+  ([ADR-0131](entscheidungen/ADR-0131-die-pflichtnummern-setzt-nur-die-pruef-app-aus-einem-lauf-mit-code-vom-ziel-branch.md)).
 
 ## 9.2 Weitere Entscheidungen ohne eigene ADR
 
@@ -42,7 +44,7 @@ will.
 | Design | Entscheidung |
 | --- | --- |
 | [`lfh-658-migrationsnummern-vor-dem-merge`](../../openspec/changes/archive/2026-09-29-lfh-658-migrationsnummern-vor-dem-merge/design.md) | Migrationen behalten die fortlaufende Nummer; Kollisionen fängt ein Check gegen `alpha` vor dem Merge, weil sqlx eine kleinere fehlende Version still nachspielt. |
-| [`lfh-1014-migrationsnummern-autofix`](../../openspec/changes/archive/2026-10-03-lfh-1014-migrationsnummern-autofix/design.md) | Ein reiner Nummernkonflikt wird per Bot-Commit auf dem PR-Branch umgelegt, nie auf `alpha`. |
+| [`lfh-1014-migrationsnummern-autofix`](../../openspec/changes/archive/2026-10-03-lfh-1014-migrationsnummern-autofix/design.md) | Ein reiner Nummernkonflikt wird per Bot-Commit auf dem PR-Branch umgelegt, nie auf `alpha`; seit LLH-2210 nur aus dem Kanal-Lauf, nicht aus dem PR-Lauf. |
 | [`lfh-387-auth-zustand-tabuebergreifend`](../../openspec/changes/archive/2026-09-29-lfh-387-auth-zustand-tabuebergreifend/design.md) | Jede Schreibanfrage trägt den Benutzer, den der Tab zeigt; gehört die Sitzung inzwischen jemand anderem, antwortet der Server 412. |
 | [`lfh-1312-bezeichner-sprache`](../../openspec/changes/archive/2026-10-11-lfh-1312-bezeichner-sprache/design.md) | Fachbegriffe deutsch, Technik englisch; Wire-Werte, Tabellen und Routen bleiben, wie sie sind. |
 | [`lfh-23-retention-rest`](../../openspec/changes/archive/2026-09-29-lfh-23-retention-rest/design.md) | Aufbewahrung: Frist, Soft-Delete, 30 Tage Karenz, dann irreversible Schwärzung; der Org-Admin liest das pseudonyme Skelett und kann in der Karenz wiederherstellen. |

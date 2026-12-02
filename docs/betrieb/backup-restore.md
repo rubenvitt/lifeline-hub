@@ -25,6 +25,10 @@ sich der Eintrag nicht schreiben, liefert der Server nichts aus.
 **Trägt die Instanz mehrere Organisationen**, gibt es über die Weboberfläche nur die
 verschlüsselte Sicherung (`--backup-empfaenger`); ohne Empfänger lehnt der Server ab, dann
 Variante B oder C ([ADR-0116](../architektur/entscheidungen/ADR-0116-instanzweite-admin-routen-legen-ihr-verhalten-bei-mehreren-orgs-fest.md)).
+Herunterladen darf nur der **Betreiber** (`--betreiber`, LLH-2222,
+[ADR-0135](../architektur/entscheidungen/ADR-0135-instanzweite-routen-verlangen-den-betreiber-den-die-startoption-nennt.md)):
+an einer Instanz mit einer Organisation jeder System-Admin, an einer mit mehreren nur die dort
+genannten Konten.
 Die heruntergeladene Datei `lifeline-backup-<zeitstempel>.sqlite` (verschlüsselt
 `…sqlite.age`) z.B. auf einen USB-Stick speichern. Ohne Empfänger ist die Sicherung
 **Klartext** mit allen Einsatzdaten: Der Stick muss verschlüsselt sein (BitLocker To Go,

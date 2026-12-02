@@ -268,20 +268,43 @@ type MasterEintrag = (String, String, String, Option<String>);
 
 static REFERENZ: tokio::sync::OnceCell<Referenz> = tokio::sync::OnceCell::const_new();
 
+async fn lies_referenz() -> Result<Referenz, sqlx::Error> {
+    let pool = crate::db::referenz_pool().await?;
+    let mut conn = pool.acquire().await?;
+    let referenz = Referenz {
+        schema: lies_schema(&mut conn).await?,
+        master: lies_master(&mut conn).await?,
+    };
+    drop(conn);
+    pool.close().await;
+    Ok(referenz)
+}
+
+/// Die Referenz, beim ersten Aufruf gelesen. Das Lesen spielt alle Migrationen ein (im
+/// Debug-Build rund zehn Sekunden) und läuft darum in einem eigenen Task (LLH-2351): Bricht der
+/// Aufrufer ab, etwa eine Anfrage, deren Absender nicht mehr wartet, liest der Task trotzdem zu
+/// Ende. Sonst finge jeder Aufruf von vorn an und käme unter Last nie durch.
 async fn referenz() -> Result<&'static Referenz, sqlx::Error> {
-    REFERENZ
-        .get_or_try_init(|| async {
-            let pool = crate::db::referenz_pool().await?;
-            let mut conn = pool.acquire().await?;
-            let referenz = Referenz {
-                schema: lies_schema(&mut conn).await?,
-                master: lies_master(&mut conn).await?,
-            };
-            drop(conn);
-            pool.close().await;
-            Ok(referenz)
-        })
+    if let Some(r) = REFERENZ.get() {
+        return Ok(r);
+    }
+    tokio::spawn(async { REFERENZ.get_or_try_init(lies_referenz).await.map(|_| ()) })
         .await
+        .map_err(|e| sqlx::Error::Protocol(format!("Referenzschema nicht gelesen: {e}")))??;
+    REFERENZ
+        .get()
+        .ok_or_else(|| sqlx::Error::Protocol("Referenzschema fehlt nach dem Lesen".into()))
+}
+
+/// Liest die Referenz im Hintergrund, damit sie beim ersten Abgleich schon bereitsteht
+/// (LLH-2351). Ein Fehler hier ist nur ein Hinweis: der erste Aufruf von [`schema`] versucht es
+/// erneut und meldet ihn dort.
+pub fn vorwaermen() {
+    tokio::spawn(async {
+        if let Err(e) = referenz().await {
+            tracing::warn!(error = %e, "Referenzschema beim Start nicht gelesen");
+        }
+    });
 }
 
 /// Die Beschreibung, beim ersten Aufruf aus dem Schema der eingebetteten Migrationen gelesen

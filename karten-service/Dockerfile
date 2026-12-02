@@ -8,6 +8,8 @@
 #   dist/linux-arm64/karten-service
 #   karten-build/                      (Makefile — kommt aus dem Checkout)
 #
+# Basis-Abbilder mit Tag und Index-Digest wie im Hauptabbild (../Dockerfile, LLH-2214).
+#
 # WARUM KEIN DISTROLESS wie beim Hauptabbild: der Service baut nicht selbst, er ruft
 # `make -C karten-build tiles`, das Makefile ruft `docker run versatiles/…`, und nach dem Bau
 # liest der Runner die Bounds per `sqlite3`-CLI (karten-service/src/build/make_runner.rs).
@@ -24,9 +26,9 @@
 # nur 2.36 mit.
 
 # Nur als Quelle der statisch gelinkten Docker-CLI; der Daemon aus diesem Abbild läuft nie.
-FROM docker:28-cli AS docker-cli
+FROM docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d AS docker-cli
 
-FROM debian:13-slim
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG TARGETARCH
 

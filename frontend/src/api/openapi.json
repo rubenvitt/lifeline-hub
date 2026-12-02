@@ -13167,7 +13167,8 @@
         "description": "Antwort von `GET /api/admin/instance/lan`.",
         "required": [
           "aus",
-          "gefunden"
+          "gefunden",
+          "gekuerzt"
         ],
         "properties": {
           "aus": {
@@ -13179,6 +13180,10 @@
             "items": {
               "$ref": "#/components/schemas/InstanzGefunden"
             }
+          },
+          "gekuerzt": {
+            "type": "boolean",
+            "description": "Es kamen mehr Instanzen, als die Liste zeigt (LLH-2341)."
           }
         }
       },
@@ -16350,6 +16355,10 @@
               "speicher_kennung"
             ],
             "properties": {
+              "betreiber": {
+                "type": "boolean",
+                "description": "Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den\nganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,\nwenn nicht."
+              },
               "geraet": {
                 "oneOf": [
                   {

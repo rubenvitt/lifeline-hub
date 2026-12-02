@@ -685,6 +685,47 @@ async fn auftrag_an_einheit_geht_an_alle_bestaetigten_helfer() {
 }
 
 #[tokio::test]
+async fn critical_alerts_nur_an_geraete_mit_freigabe() {
+    let (l, mut relais) = lage_mit_relais().await;
+    pager(&l, "unit", l.einheit, "Max M.", 1).await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Lisa K.").await;
+    let mut body = push_body(&token(2));
+    body["key"] = json!(lifeline_hub::web_push::krypto::b64(&[2; 32]));
+    body["critical_alerts"] = json!(true);
+    let (a, _) = geraet(
+        &l.app,
+        "PUT",
+        "/api/devices/me/push",
+        Some(&cookie),
+        Some(body),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT, "{}", a.body);
+
+    erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let n = relais.naechste().await;
+    let mut stufen: Vec<(String, String)> = n["nachrichten"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["token"].as_str().unwrap().to_string(),
+                m["stufe"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    stufen.sort();
+    assert_eq!(
+        stufen,
+        vec![
+            (token(1), "alarm".to_string()),
+            (token(2), "kritisch".to_string())
+        ]
+    );
+}
+
+#[tokio::test]
 async fn pausierter_helfer_bekommt_auftraege() {
     let (l, mut relais) = lage_mit_relais().await;
     let (gid, _) = pager(&l, "unit", l.einheit, "Max M.", 1).await;
@@ -712,6 +753,7 @@ async fn helfer_mit_einheit_und_person_bekommt_eine_nachricht() {
             token: token(1),
             umgebung: lifeline_hub::ios_push::relais::Umgebung::Sandbox,
             schluessel: [1; 32],
+            kritisch: false,
         },
     )
     .await
