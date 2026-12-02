@@ -143,11 +143,12 @@ struct Zustand: Decodable, Equatable, Sendable {
 }
 
 /// Body von `PUT /api/devices/me/push` (`HelperPushBody`): Kennung (UUID, AAD der Nutzlast),
-/// APNs-Token als Hex, `sandbox` oder `production` und der Schlüssel (32 Byte, base64url). Nie
-/// loggen.
+/// APNs-Token als Hex, `sandbox` oder `production`, der Schlüssel (32 Byte, base64url) und ob
+/// iOS Critical Alerts erlaubt (LLH-2158). Nie loggen.
 struct Pushanmeldung: Encodable, Sendable {
     let registrationId: String
     let token: String
     let environment: String
     let key: String
+    let criticalAlerts: Bool
 }

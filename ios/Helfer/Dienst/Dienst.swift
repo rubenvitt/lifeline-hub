@@ -55,8 +55,15 @@ final class Dienst: UNNotificationServiceExtension {
         inhalt.body = meldung.text
         inhalt.threadIdentifier = meldung.thread
         // Eigener Pagerton (LLH-2157) aus dem App-Bündel; fehlt er, spielt iOS den Standardton.
-        inhalt.sound = UNNotificationSound(named: UNNotificationSoundName(AuftragAnzeige.pagerton))
-        inhalt.interruptionLevel = .timeSensitive
+        let pagerton = UNNotificationSoundName(AuftragAnzeige.pagerton)
+        if inhalt.interruptionLevel == .critical {
+            // Critical Alert (LLH-2158): der Server schickt ihn nur an Geräte mit Freigabe; dann
+            // klingelt der Pagerton auch bei Stummschalter und Fokus, in voller Lautstärke.
+            inhalt.sound = UNNotificationSound.criticalSoundNamed(pagerton, withAudioVolume: 1.0)
+        } else {
+            inhalt.sound = UNNotificationSound(named: pagerton)
+            inhalt.interruptionLevel = .timeSensitive
+        }
         var angaben = inhalt.userInfo
         angaben["task_id"] = NSNumber(value: meldung.auftragId)
         angaben["incident_id"] = NSNumber(value: meldung.einsatzId)
