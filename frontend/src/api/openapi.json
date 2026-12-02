@@ -12494,6 +12494,7 @@
           "state",
           "incident",
           "is_tracker",
+          "tracking_requested",
           "paused",
           "expires_at",
           "server_time"
@@ -12551,6 +12552,10 @@
                 "type": "null"
               }
             ]
+          },
+          "tracking_requested": {
+            "type": "boolean",
+            "description": "Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`).\nOhne startet die App keinen Ortungsdienst, auch nicht nach einem Neustart; Sendungen\nwären 403 `tracking_not_requested`."
           }
         }
       },

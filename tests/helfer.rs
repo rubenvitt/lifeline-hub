@@ -235,16 +235,19 @@ async fn einladung_ohne_ortungsschalter_geht() {
     let a = redeem(&app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     assert!(a.cookie.is_some());
-    // Eine ältere App schickt kein `track`: ohne Ortung der Organisation gilt es als `false`.
+    assert_eq!(a.body["tracking_requested"], false, "{}", a.body);
+    // Eine ältere App schickt kein `track`: es gilt als gewählt, auch ohne Ortung der
+    // Organisation (kein 422).
     let a = redeem(&app, None, anmeldung(&code, "unit", einheit)).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["tracking_requested"], true, "{}", a.body);
     let gewuenscht: Vec<bool> = sqlx::query_scalar(
         "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(gewuenscht, [false, false]);
+    assert_eq!(gewuenscht, [false, true]);
 }
 
 #[tokio::test]
@@ -425,8 +428,8 @@ async fn lage() -> Lage {
     }
 }
 
-/// Body des Einlösens wie aus einer älteren App: ohne `track` (gilt als gewählt, wenn die
-/// Organisation Ortung erlaubt) und ohne `track_person`.
+/// Body des Einlösens wie aus einer älteren App: ohne `track` (gilt als gewählt, auch ohne
+/// Ortung der Organisation) und ohne `track_person`.
 fn anmeldung(code: &str, kind: &str, id: i64) -> Value {
     json!({
         "code": code,
@@ -567,7 +570,8 @@ async fn mit_personenortung_bleibt_der_wunsch_stehen() {
 }
 
 /// Ein Häkchen, das die Organisation nicht erlaubt, ist 422 `tracking_not_allowed` (statt still
-/// `false`); „… auch als Person“ ohne „Mich orten lassen“ ist 400. Nichts angelegt, nichts gezählt.
+/// `false`); „… auch als Person“ ohne „Mich orten lassen“ ist 422
+/// `person_tracking_needs_tracking`. Nichts angelegt, nichts gezählt.
 #[tokio::test]
 async fn track_gegen_org_schalter_422() {
     let l = lage().await;
@@ -586,12 +590,19 @@ async fn track_gegen_org_schalter_422() {
     let a = redeem(&l.app, None, body).await;
     assert_eq!(
         a.status,
-        StatusCode::BAD_REQUEST,
+        StatusCode::UNPROCESSABLE_ENTITY,
         "Person ohne Ortung: {}",
         a.body
     );
+    assert_eq!(
+        a.body["reason"], "person_tracking_needs_tracking",
+        "{}",
+        a.body
+    );
+    assert!(a.cookie.is_none());
 
-    // Ortung ganz aus: `track` wie `track_person` sind 422.
+    // Ortung ganz aus: ein ausdrückliches `track` wie `track_person` sind 422; ohne `track`
+    // (ältere App) nur wegen `track_person`.
     let (s, v) = anfrage_json(
         &l.app,
         "PUT",
@@ -828,9 +839,9 @@ async fn ziel_aendern_nur_unbestaetigt() {
 
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------
 
-/// Meldet einen Helfer an; liefert Kennung der Kopplung und Cookie des Geräts.
-/// Meldet einen Helfer an; wie die App setzt er „… auch als Person“ nur, wenn die Organisation
-/// es anbietet (`person_tracking_allowed` der Zielliste).
+/// Meldet einen Helfer an und liefert Kennung der Kopplung und Cookie des Geräts; wie die App
+/// setzt er „… auch als Person“ nur, wenn die Organisation es anbietet
+/// (`person_tracking_allowed` der Zielliste).
 async fn anmelden(l: &Lage, kind: &str, id: i64, name: &str) -> (i64, String) {
     let mut body = anmeldung(&l.code, kind, id);
     body["display_name"] = json!(name);
@@ -1626,6 +1637,9 @@ async fn position_ohne_track_403_tracking_not_requested() {
     let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     let cookie = a.cookie.unwrap();
+    let (s, v) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["tracking_requested"], false, "{v}");
     let gid: i64 = sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
         .fetch_one(&l.pool)
         .await
@@ -1669,6 +1683,50 @@ async fn position_ohne_track_403_tracking_not_requested() {
     let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     assert_eq!(v["reason"], "tracking_not_requested", "{v}");
+}
+
+/// Eine ältere App schickt kein `track` und kennt `tracking_not_requested` nicht (sie läse es als
+/// „von der Einsatzleitung entfernt“). Ohne Ortung der Organisation löst sie trotzdem ein, ihr
+/// Wunsch gilt als gewählt, und ihre erste Sendung bekommt das bekannte `tracking_off`; sobald
+/// die Organisation die Ortung einschaltet, sendet sie.
+#[tokio::test]
+async fn aeltere_app_ohne_track_ruht_mit_tracking_off() {
+    let l = lage().await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let a = redeem(&l.app, None, anmeldung(&l.code, "unit", l.einheit)).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["tracking_requested"], true, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    let (s, v) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["tracking_requested"], true, "{v}");
+
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_off", "{v}");
+
+    // Die Organisation schaltet die Ortung ein, die Leitung bestätigt: die Sendung gilt.
+    ortung_einschalten(&l.app, &l.admin).await;
+    let gid: i64 = sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        Some(50.1)
+    );
 }
 
 #[tokio::test]

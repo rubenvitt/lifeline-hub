@@ -1210,7 +1210,8 @@ async fn org_ortung(app: &axum::Router, admin: &str, schalter: Value) {
 }
 
 /// Ortung als Häkchen (LLH-2391): ein Häkchen, das die Organisation nicht erlaubt, ist 422
-/// `tracking_not_allowed`; „… auch als Person“ ohne „Mich orten lassen“ ist 400. Nichts angelegt.
+/// `tracking_not_allowed`; „… auch als Person“ ohne „Mich orten lassen“ ist 422
+/// `person_tracking_needs_tracking`. Nichts angelegt.
 #[tokio::test]
 async fn join_track_gegen_org_schalter_422() {
     let (app, pool) = setup_mit_pool().await;
@@ -1231,7 +1232,7 @@ async fn join_track_gegen_org_schalter_422() {
     let a = beitreten(&app, &key, einsatz, mit(true, true)).await;
     assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
     assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
-    // Beides erlaubt, aber Person ohne Ortung: 400.
+    // Beides erlaubt, aber Person ohne Ortung: 422 mit eigenem Grund.
     org_ortung(
         &app,
         &admin,
@@ -1239,12 +1240,19 @@ async fn join_track_gegen_org_schalter_422() {
     )
     .await;
     let a = beitreten(&app, &key, einsatz, mit(false, true)).await;
-    assert_eq!(a.status, StatusCode::BAD_REQUEST, "{}", a.body);
+    assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+    assert_eq!(
+        a.body["reason"], "person_tracking_needs_tracking",
+        "{}",
+        a.body
+    );
+    assert!(a.cookie.is_none());
     assert_eq!(helfer_kopplungen(&pool).await, 0);
 
     // Erlaubt und gewählt: gespeichert.
     let a = beitreten(&app, &key, einsatz, mit(true, true)).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["tracking_requested"], true, "{}", a.body);
     let (ortung, person): (bool, bool) = sqlx::query_as(
         "SELECT ortung_gewuenscht <> 0, person_gewuenscht <> 0 FROM geraet_kopplung \
          WHERE ansicht = 'helfer'",

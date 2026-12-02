@@ -414,7 +414,8 @@ pub struct BeitretenBody {
     /// „Mich orten lassen“; gegen den Org-Schalter 422.
     #[serde(default)]
     pub track: bool,
-    /// „… auch als Person“; nur mit `track` (sonst 400), gegen den Org-Schalter 422.
+    /// „… auch als Person“; nur mit `track` (sonst 422 `person_tracking_needs_tracking`),
+    /// gegen den Org-Schalter 422 `tracking_not_allowed`.
     #[serde(default)]
     pub track_person: bool,
 }
@@ -435,11 +436,12 @@ enum NichtBeigetreten {
 /// ersetzt das neue Cookie sie nicht still. Sperren des Geräts beendet keine laufende Kopplung,
 /// nimmt aber dieses Beitreten (401).
 ///
-/// 400 Profil ungültig, `track_person` ohne `track`; 404 Einsatz unbekannt, beendet oder einer
-/// anderen Organisation; 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
+/// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation;
+/// 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
 /// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
-/// Spiegel (bis LLH-2392); 422 Ziel fremd, `{reason: "tracking_not_allowed"}` ein Häkchen, das
-/// die Organisation nicht erlaubt.
+/// Spiegel (bis LLH-2392); 422 Ziel fremd, `{reason: "person_tracking_needs_tracking"}`
+/// `track_person` ohne `track`, `{reason: "tracking_not_allowed"}` ein Häkchen, das die
+/// Organisation nicht erlaubt.
 pub async fn beitreten(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -454,9 +456,11 @@ pub async fn beitreten(
         return Ok(crate::routes::helfer::personensitzung_abgewiesen());
     }
     let profil = anmeldung::pruefe_profil(body.profile)?;
-    anmeldung::pruefe_ortungshaekchen(body.track, body.track_person)?;
+    if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(body.track, body.track_person) {
+        return Ok(abgewiesen);
+    }
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
-    if !anmeldung::ortungswunsch_erlaubt(ortung, body.track, body.track_person) {
+    if !anmeldung::is_ortungswunsch_erlaubt(ortung, body.track, body.track_person) {
         return Ok(crate::routes::helfer::ortung_nicht_erlaubt());
     }
     let ip_text = peer_ip.map(|ip| ip.to_string());

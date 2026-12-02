@@ -191,11 +191,13 @@ pub struct EinloesenBody {
     /// Pflicht; fehlt es, ist das 400 (ein fremdes 422).
     #[serde(default)]
     pub target: Option<ZielEingabe>,
-    /// „Mich orten lassen“; fehlt es (ältere Apps), gilt es als gewählt, wenn die Organisation
-    /// Ortung erlaubt, sonst nicht. Gewählt gegen den Org-Schalter ist 422.
+    /// „Mich orten lassen“; fehlt es (ältere Apps), gilt es als gewählt, auch wenn die
+    /// Organisation Ortung nicht erlaubt (dann ohne 422). Ausdrücklich gewählt gegen den
+    /// Org-Schalter ist 422 `tracking_not_allowed`.
     #[serde(default)]
     pub track: Option<bool>,
-    /// „Mich als Person orten“; nur mit `track` (sonst 400), gegen den Org-Schalter 422.
+    /// „Mich als Person orten“; nur mit `track` (sonst 422 `person_tracking_needs_tracking`),
+    /// gegen den Org-Schalter 422 `tracking_not_allowed`.
     #[serde(default)]
     pub track_person: bool,
 }
@@ -229,6 +231,20 @@ pub const GRUND_EINLADUNG_AUSGESCHOEPFT: &str = "invitation_exhausted";
 /// Wert von `reason` im 422 von Einlösen und Beitreten, wenn `track` oder `track_person`
 /// gewählt ist, die Organisation es aber nicht erlaubt (LLH-2391).
 pub const GRUND_ORTUNG_NICHT_ERLAUBT: &str = "tracking_not_allowed";
+
+/// Wert von `reason` im 422 von Einlösen und Beitreten, wenn `track_person` ohne `track` gewählt
+/// ist (LLH-2391): die Person orten setzt „Mich orten lassen“ voraus.
+pub const GRUND_PERSONENORTUNG_OHNE_ORTUNG: &str = "person_tracking_needs_tracking";
+
+/// 422 [`GRUND_PERSONENORTUNG_OHNE_ORTUNG`] für Einlösen und Beitreten
+/// ([`anmeldung::check_ortungshaekchen`]).
+pub(crate) fn personenortung_ohne_ortung() -> Response {
+    abgewiesen(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "Als Person orten geht nur mit „Mich orten lassen“",
+        GRUND_PERSONENORTUNG_OHNE_ORTUNG,
+    )
+}
 
 /// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
 pub(crate) fn ortung_nicht_erlaubt() -> Response {
@@ -385,12 +401,13 @@ pub async fn ziele(
 ///
 /// Mit `profile` (LLH-2391) stehen Qualifikationen und Telefon an der Kopplung. Ortung ist ein
 /// Häkchen (`track`, `track_person`); auch ohne „Ortung im Einsatz“ der Organisation geht das
-/// Einlösen, dann ohne Ortung.
+/// Einlösen, dann ohne Ortung. Ohne `track` (ältere Apps) gilt die Ortung als gewählt.
 ///
 /// 401 Code ungültig (gedrosselt); 409 `{reason: "person_session"}` mit einer Personensitzung im
-/// Cookie; 400 Name leer, zu lang oder mit Steuerzeichen, Profil ungültig, Ziel fehlt,
-/// `track_person` mit `track: false`; 422 Ziel fremd, `{reason: "invitation_exhausted"}` Einladung
-/// ausgeschöpft, `{reason: "tracking_not_allowed"}` ein Häkchen gegen den Org-Schalter; 429
+/// Cookie; 400 Name leer, zu lang oder mit Steuerzeichen, Profil ungültig, Ziel fehlt; 422 Ziel
+/// fremd, `{reason: "invitation_exhausted"}` Einladung ausgeschöpft,
+/// `{reason: "person_tracking_needs_tracking"}` `track_person` mit `track: false`,
+/// `{reason: "tracking_not_allowed"}` ein Häkchen gegen den Org-Schalter; 429
 /// gesperrt (Fehlversuche) oder zu viele Einlösungen der Quelle. Ein abgewiesenes Einlösen zählt
 /// nicht als Einlösung.
 pub async fn einloesen(
@@ -407,7 +424,16 @@ pub async fn einloesen(
         return Ok(personensitzung_abgewiesen());
     }
     let profil = body.profil()?;
-    anmeldung::pruefe_ortungshaekchen(body.track.unwrap_or(true), body.track_person)?;
+    // Ältere Apps schicken kein `track` und orteten bisher immer: der fehlende Wert gilt als
+    // `true`, auch wenn die Organisation Ortung nicht erlaubt, und wird nicht gegen den
+    // Org-Schalter geprüft (kein 422). Ihre erste Sendung bekommt dann 403 `tracking_off`, das
+    // sie kennen: sie ruhen mit dem richtigen Text und senden, sobald die Organisation die Ortung
+    // einschaltet. Mit `false` bekämen sie `tracking_not_requested`, das sie als „von der
+    // Einsatzleitung entfernt“ lesen.
+    let track = body.track.unwrap_or(true);
+    if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(track, body.track_person) {
+        return Ok(abgewiesen);
+    }
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Die Org-Einstellung vor der Schreibtransaktion lesen: sie liegt auf einer eigenen
     // Verbindung des Pools.
@@ -415,16 +441,13 @@ pub async fn einloesen(
         Ok((_, _, org_id)) => crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await,
         Err(e) => Err(e),
     };
-    // Ältere Apps schicken kein `track` und orteten bisher immer: der fehlende Wert gilt als
-    // `true`, aber nur, wenn die Organisation Ortung erlaubt. Sonst als `false`, damit ein
-    // solches Einlösen nicht mit 422 `tracking_not_allowed` scheitert.
+    // Gegen den Org-Schalter zählt nur ein ausdrückliches `track` (siehe oben).
     let wunsch = ortung.map(|freigabe| {
-        let track = body.track.unwrap_or(freigabe.im_einsatz);
-        anmeldung::ortungswunsch_erlaubt(freigabe, track, body.track_person).then_some(track)
+        anmeldung::is_ortungswunsch_erlaubt(freigabe, body.track == Some(true), body.track_person)
     });
     let ergebnis = match wunsch {
-        Ok(None) => return Ok(ortung_nicht_erlaubt()),
-        Ok(Some(track)) => crate::write_retry!(&state.pool, |conn| {
+        Ok(false) => return Ok(ortung_nicht_erlaubt()),
+        Ok(true) => crate::write_retry!(&state.pool, |conn| {
             let (einladung_id, einsatz_id, org_id) =
                 einladung::einladung_einloesen(conn, &body.code).await?;
             let ziel = anmeldung::pruefe_ziel(conn, einsatz_id, body.target).await?;
@@ -876,19 +899,17 @@ pub async fn position_senden(
     HelferSitzung(g): HelferSitzung,
     JsonBody(body): JsonBody<PositionBody>,
 ) -> Result<Response, AppError> {
-    if !position::ortung_gewuenscht(&state.pool, g.kopplung_id).await? {
+    let sendekontext = position::load_sendekontext(&state.pool, g.kopplung_id).await?;
+    if !sendekontext.ortung_gewuenscht {
         return Ok(abgewiesen(
             StatusCode::FORBIDDEN,
             "Bei der Anmeldung wurde keine Ortung gewählt",
             GRUND_ORTUNG_NICHT_GEWUENSCHT,
         ));
     }
-    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
-        .bind(g.einsatz_id)
-        .fetch_one(&state.pool)
-        .await?;
     // Vor der Schreibtransaktion: die Org-Einstellung liegt auf einer eigenen Verbindung.
-    let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await?;
+    let ortung =
+        crate::org::einstellungen::ortung_der_org(&state.pool, sendekontext.org_id).await?;
     if !ortung.im_einsatz {
         return Ok(abgewiesen(
             StatusCode::FORBIDDEN,

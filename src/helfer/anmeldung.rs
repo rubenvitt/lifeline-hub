@@ -12,6 +12,7 @@ use crate::geraet::repo::{
 };
 use crate::org::einstellungen::OrtungFreigabe;
 use crate::wire_enum::wire_enum;
+use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
 use utoipa::ToSchema;
@@ -90,6 +91,10 @@ pub struct HelferZustand {
     pub person: Option<HelferPerson>,
     /// Das Gerät schreibt die Position seines Ziels.
     pub is_tracker: bool,
+    /// Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`).
+    /// Ohne startet die App keinen Ortungsdienst, auch nicht nach einem Neustart; Sendungen
+    /// wären 403 `tracking_not_requested`.
+    pub tracking_requested: bool,
     pub paused: bool,
     /// Ablauf der Kopplung (UTC, `%Y-%m-%d %H:%M:%S`).
     pub expires_at: String,
@@ -303,12 +308,12 @@ pub async fn pruefe_ziel_optional(
 }
 
 /// Prüft die Häkchen „Mich orten lassen“ (`track`) und „… auch als Person“ (`track_person`)
-/// für sich: die Person orten setzt die Ortung voraus, `track_person` ohne `track` ist 400.
-pub fn pruefe_ortungshaekchen(track: bool, track_person: bool) -> Result<(), AppError> {
+/// zueinander: die Person orten setzt die Ortung voraus. `track_person` ohne `track` ist eine
+/// Feld-Kombination, also 422 `{reason: "person_tracking_needs_tracking"}`
+/// ([`GRUND_PERSONENORTUNG_OHNE_ORTUNG`](crate::routes::helfer::GRUND_PERSONENORTUNG_OHNE_ORTUNG)).
+pub fn check_ortungshaekchen(track: bool, track_person: bool) -> Result<(), Response> {
     if track_person && !track {
-        return Err(AppError::Validation(
-            "Als Person orten geht nur mit „Mich orten lassen“".into(),
-        ));
+        return Err(crate::routes::helfer::personenortung_ohne_ortung());
     }
     Ok(())
 }
@@ -317,7 +322,7 @@ pub fn pruefe_ortungshaekchen(track: bool, track_person: bool) -> Result<(), App
 /// Entscheidung 4)? `track` braucht „Ortung im Einsatz“, `track_person` „Auch Personen orten“
 /// (das nur mit „Ortung im Einsatz“ gilt, [`OrtungFreigabe`]). Nein heißt beim Einlösen und
 /// Beitreten 422 `tracking_not_allowed`; der Wunsch wird nicht still `false`.
-pub fn ortungswunsch_erlaubt(freigabe: OrtungFreigabe, track: bool, track_person: bool) -> bool {
+pub fn is_ortungswunsch_erlaubt(freigabe: OrtungFreigabe, track: bool, track_person: bool) -> bool {
     (!track || freigabe.im_einsatz) && (!track_person || freigabe.personen)
 }
 
@@ -402,6 +407,7 @@ struct ZustandZeile {
     person_id: Option<i64>,
     person_name: Option<String>,
     ortungsgeraet: bool,
+    ortung_gewuenscht: bool,
     pausiert: bool,
     laeuft_ab_at: String,
     server_time: String,
@@ -416,7 +422,9 @@ pub async fn zustand(pool: &SqlitePool, kopplung_id: i64) -> Result<HelferZustan
         crate::fahrzeug::funkrufname_anzeige_sql!("ef"),
         " AS fahrzeug_name, \
                 gk.person_id, COALESCE(p.name, ep.snap_name) AS person_name, \
-                gk.ortungsgeraet <> 0 AS ortungsgeraet, gk.pausiert_at IS NOT NULL AS pausiert, \
+                gk.ortungsgeraet <> 0 AS ortungsgeraet, \
+                gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, \
+                gk.pausiert_at IS NOT NULL AS pausiert, \
                 gk.laeuft_ab_at, datetime('now') AS server_time \
          FROM geraet_kopplung gk \
          JOIN einsatz e ON e.id = gk.einsatz_id \
@@ -465,6 +473,7 @@ pub async fn zustand(pool: &SqlitePool, kopplung_id: i64) -> Result<HelferZustan
             name: z.person_name.unwrap_or_default(),
         }),
         is_tracker: z.ortungsgeraet,
+        tracking_requested: z.ortung_gewuenscht,
         paused: z.pausiert,
         expires_at: z.laeuft_ab_at,
         server_time: z.server_time,
@@ -586,18 +595,20 @@ mod tests {
             im_einsatz: true,
             personen: true,
         };
-        assert!(ortungswunsch_erlaubt(aus, false, false));
-        assert!(!ortungswunsch_erlaubt(aus, true, false));
-        assert!(!ortungswunsch_erlaubt(aus, true, true));
-        assert!(ortungswunsch_erlaubt(ohne_personen, true, false));
-        assert!(!ortungswunsch_erlaubt(ohne_personen, true, true));
-        assert!(ortungswunsch_erlaubt(alles, true, true));
+        assert!(is_ortungswunsch_erlaubt(aus, false, false));
+        assert!(!is_ortungswunsch_erlaubt(aus, true, false));
+        assert!(!is_ortungswunsch_erlaubt(aus, true, true));
+        assert!(is_ortungswunsch_erlaubt(ohne_personen, true, false));
+        assert!(!is_ortungswunsch_erlaubt(ohne_personen, true, true));
+        assert!(is_ortungswunsch_erlaubt(alles, true, true));
 
-        assert!(pruefe_ortungshaekchen(true, true).is_ok());
-        assert!(pruefe_ortungshaekchen(false, false).is_ok());
-        assert!(matches!(
-            pruefe_ortungshaekchen(false, true),
-            Err(AppError::Validation(_))
-        ));
+        assert!(check_ortungshaekchen(true, true).is_ok());
+        assert!(check_ortungshaekchen(true, false).is_ok());
+        assert!(check_ortungshaekchen(false, false).is_ok());
+        let abgewiesen = check_ortungshaekchen(false, true).unwrap_err();
+        assert_eq!(
+            abgewiesen.status(),
+            axum::http::StatusCode::UNPROCESSABLE_ENTITY
+        );
     }
 }

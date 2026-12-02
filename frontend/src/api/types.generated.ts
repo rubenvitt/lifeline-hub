@@ -5039,6 +5039,12 @@ export interface components {
             /** @description `beendet` kommt hier nicht vor: nach dem Ende ist die Sitzung ungültig (401). */
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
+            /**
+             * @description Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`).
+             *     Ohne startet die App keinen Ortungsdienst, auch nicht nach einem Neustart; Sendungen
+             *     wären 403 `tracking_not_requested`.
+             */
+            tracking_requested: boolean;
         };
         /** @description Ein Auftrag in der Helfer-App. */
         HelperTask: {
