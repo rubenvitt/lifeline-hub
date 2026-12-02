@@ -185,8 +185,9 @@ oder im PR mit Label `voll` (LLH-1889; Schritte und Bündel im Skriptkopf, Mecha
 - **Ein rot geborenes Gate wird abgeschaltet statt befolgt** — erst sweepen, dann scharf schalten
   (deshalb nicht im Gate: `cargo clippy -D warnings`).
 - **Kein `| tail` um Gate-Kommandos.** Testgüte belegen Mutationsproben, nicht Abdeckung.
-- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773); jeder
-  Checkout baut in sein eigenes `target/` (LFH-520). Einzelheiten: `scripts/AGENTS.md`.
+- Node und pnpm kommen nur aus `[tools]` von `mise.toml` (`mise exec -- …`, LFH-773), Rust nur aus
+  `rust-toolchain.toml` (LLH-2212); jeder Checkout baut in sein eigenes `target/` (LFH-520).
+  Einzelheiten: `scripts/AGENTS.md`.
 - Prettier prüft ganz `frontend/` und `website/`, auch die `AGENTS.md` dort; rustfmt das
   Backend (`scripts/check-fmt.sh`).
 - Nach jeder Response-DTO-/Enum-Änderung `scripts/check-typ-codegen.sh` und beide generierten

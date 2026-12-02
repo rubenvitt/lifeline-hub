@@ -363,7 +363,7 @@ schritt_7() {
 }
 
 schritt_8() {
-  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle (Selbsttests)"
+  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle (Selbsttests)"
   # Im `schnell`-Bündel: prüft nicht das Release, sondern die Entscheidung, ob ein Lauf
   # releasen darf — die ist in beide Richtungen still.
   "$ROOT/scripts/release-ruhefenster.test.sh"
@@ -402,6 +402,9 @@ schritt_8() {
   # Die gepinnte XcodeGen-Version (LLH-1978): ein Zip mit falscher Prüfsumme darf nie ins Projekt
   # der App gelangen. Ohne Netz.
   "$ROOT/scripts/ios/xcodegen-installieren.test.sh"
+  # Das gepinnte nasm des macOS-Bauschritts (LLH-2212): ein Archiv mit falscher Prüfsumme darf nie
+  # gebaut werden, sonst liefe fremder Code im Release-Bau. Ohne Netz.
+  "$ROOT/scripts/nasm-installieren.test.sh"
   # Upload zu TestFlight (LLH-1978): ein Alpha-Build in TestFlight, ein Build mit fremder Version
   # oder ein API-Schlüssel im Log fiele erst am Release auf. Attrappen statt Xcode, ohne Netz.
   "$ROOT/scripts/ios/testflight.test.sh"
@@ -508,7 +511,7 @@ schritt_11() {
 }
 
 schritt_12() {
-  echo "==> [12/$SCHRITTE] Node und pnpm aus einer Quelle: mise.toml [tools] (LFH-773)"
+  echo "==> [12/$SCHRITTE] Werkzeugversionen aus einer Quelle: mise.toml [tools], rust-toolchain.toml (LFH-773, LLH-2212)"
   # Erst der Selbsttest, dann die Prüfung: der Guard irrt in beide Richtungen still.
   "$ROOT/scripts/check-toolversionen.test.sh"
   "$ROOT/scripts/check-toolversionen.sh"

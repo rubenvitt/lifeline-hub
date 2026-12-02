@@ -89,9 +89,9 @@ jobs:
         if: steps.bereit.outputs.bereit == 'true'
         run: ./scripts/release-ruhefenster.sh --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
 
-      - name: Rust-Toolchain (stable)
+      - name: Rust-Toolchain (rust-toolchain.toml)
         if: steps.fenster.outputs.freigabe == 'true'
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: rustup toolchain install --no-self-update
 
       # cargo-set-version bumpt Cargo.toml UND Cargo.lock (prepareCmd in release.config.mjs);
       # ohne Lock-Bump bräche der nächste --frozen-lockfile-Lauf.
