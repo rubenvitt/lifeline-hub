@@ -36,7 +36,8 @@ async fn main() -> anyhow::Result<()> {
                 Duration::from_secs(3600),
             )
             .mit_sendungen_gesamt(cfg.limit_minute_gesamt, Duration::from_secs(60))
-            .mit_verfall(fristen.ohne_sendung, fristen.nach_letzter_sendung);
+            .mit_verfall(fristen.ohne_sendung, fristen.nach_letzter_sendung)
+            .mit_selbstsperre(cfg.sperre_mindestmenge, cfg.sperre_anteil_prozent);
             tracing::info!(bind = %cfg.bind, "push-relais läuft");
             axum::serve(
                 listener,

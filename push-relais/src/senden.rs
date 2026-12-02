@@ -148,5 +148,22 @@ pub async fn senden(
         fehler = zaehlen(Ergebnis::Fehler),
         "senden"
     );
+    // Selbstsperre (ADR-0130): fast nur ungültige Token bringen Apple dazu, den Anbieter für alle
+    // Instanzen zu drosseln. Dieser Aufruf ist schon zugestellt; der nächste bekommt 403.
+    if let Some((meldungen, ungueltig)) = state.meldungen_zaehlen(
+        server_id,
+        ergebnisse.len() as u32,
+        zaehlen(Ergebnis::TokenUngueltig) as u32,
+    ) {
+        match speicher::sperren(&state.pool, server_id).await {
+            Ok(_) => tracing::warn!(
+                server_id,
+                meldungen,
+                token_ungueltig = ungueltig,
+                "Zugang selbsttätig gesperrt: überwiegend ungültige Token (ADR-0130)"
+            ),
+            Err(e) => tracing::error!(server_id, fehler = %e, "Selbstsperre fehlgeschlagen"),
+        }
+    }
     Json(SendenAntwort { ergebnisse }).into_response()
 }

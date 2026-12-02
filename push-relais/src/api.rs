@@ -24,6 +24,12 @@ const FENSTER: Duration = Duration::from_secs(3600);
 pub const REGISTRIERUNGEN_GESAMT: u32 = 60;
 /// Nachrichten über alle Zugänge je Minute (LLH-2209, ADR-0130).
 pub const SENDUNGEN_GESAMT: u32 = 10_000;
+/// Selbstsperre (LLH-2209, ADR-0130): so viele Meldungen braucht es in [`SPERRE_FENSTER`] ...
+pub const SPERRE_MINDESTMENGE: u32 = 200;
+/// ... und mindestens so viel Prozent davon `token_ungueltig`.
+pub const SPERRE_ANTEIL_PROZENT: u8 = 90;
+/// Fenster, in dem die Meldungen für die Selbstsperre zählen.
+const SPERRE_FENSTER: Duration = Duration::from_secs(24 * 3600);
 /// Körper von `POST /v1/server`: Version und Kontakt passen weit darunter. Mehr lehnt axum mit
 /// 413 ab, bevor etwas gelesen ist.
 const REGISTRIERUNG_KOERPER_MAX: usize = 4 * 1024;
@@ -54,6 +60,13 @@ pub struct RelaisState {
     pub(crate) gesamtfrist: Duration,
     /// Wann ein Zugang verfällt (LLH-2209).
     pub(crate) verfall: speicher::Fristen,
+    /// Selbstsperre: Mindestzahl der Meldungen im Fenster, 0 schaltet sie ab.
+    sperre_mindestmenge: u32,
+    /// Selbstsperre: Anteil `token_ungueltig` in Prozent.
+    sperre_anteil_prozent: u8,
+    /// Meldungen je Server: Beginn des 24-Stunden-Fensters, alle, davon `token_ungueltig`. Nur im
+    /// Speicher; ein Neustart beginnt neu (ADR-0130).
+    meldungen: Arc<Mutex<HashMap<String, (Instant, u32, u32)>>>,
 }
 
 impl RelaisState {
@@ -76,7 +89,47 @@ impl RelaisState {
             registrierungen_gesamt: Gesamtfenster::neu(REGISTRIERUNGEN_GESAMT, FENSTER),
             gesamtfrist: senden::GESAMTFRIST,
             verfall: speicher::Fristen::default(),
+            sperre_mindestmenge: SPERRE_MINDESTMENGE,
+            sperre_anteil_prozent: SPERRE_ANTEIL_PROZENT,
+            meldungen: Arc::default(),
         }
+    }
+
+    /// Andere Schwelle der Selbstsperre (Vorgabe [`SPERRE_MINDESTMENGE`] Meldungen in 24 Stunden,
+    /// davon [`SPERRE_ANTEIL_PROZENT`] % `token_ungueltig`); `mindestmenge` 0 schaltet sie ab.
+    pub fn mit_selbstsperre(mut self, mindestmenge: u32, anteil_prozent: u8) -> Self {
+        self.sperre_mindestmenge = mindestmenge;
+        self.sperre_anteil_prozent = anteil_prozent;
+        self
+    }
+
+    /// Zählt die Meldungen eines `senden`-Aufrufs für die Selbstsperre (ADR-0130). Erreicht der
+    /// Server damit die Schwelle, liefert es die Zahlen seines Fensters (alle, ungültig) und
+    /// beginnt das Fenster neu.
+    pub(crate) fn meldungen_zaehlen(
+        &self,
+        server_id: &str,
+        alle: u32,
+        ungueltig: u32,
+    ) -> Option<(u32, u32)> {
+        if self.sperre_mindestmenge == 0 || alle == 0 {
+            return None;
+        }
+        let jetzt = Instant::now();
+        let mut karte = self.meldungen.lock().unwrap_or_else(|e| e.into_inner());
+        karte.retain(|_, (start, _, _)| jetzt.duration_since(*start) < SPERRE_FENSTER);
+        let eintrag = karte.entry(server_id.to_string()).or_insert((jetzt, 0, 0));
+        eintrag.1 = eintrag.1.saturating_add(alle);
+        eintrag.2 = eintrag.2.saturating_add(ungueltig);
+        let (_, alle, ungueltig) = *eintrag;
+        let erreicht = alle >= self.sperre_mindestmenge
+            && u64::from(ungueltig) * 100
+                >= u64::from(self.sperre_anteil_prozent) * u64::from(alle);
+        if erreicht {
+            karte.remove(server_id);
+            return Some((alle, ungueltig));
+        }
+        None
     }
 
     /// Andere Verfallsfristen (Vorgabe [`speicher::Fristen::default`]: 7 Tage ohne Sendung,

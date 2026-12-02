@@ -62,8 +62,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/dch0nw97cxrrk6jgte2otfvk
 
 **Files:** `push-relais/src/senden.rs`, `push-relais/src/speicher.rs` (`gesperrt_at` setzen); Test `push-relais/tests/senden.rs`
 
-- [ ] Tests (APNs-Attrappe der vorhandenen Tests): 200 Meldungen, 180 ungültig → Zugang gesperrt, nächster Aufruf wie heute bei gesperrt; 200/170 und 199/199 → nicht gesperrt; `warn`-Log enthält die `server_id`, keine Token.
-- [ ] Umsetzen (Zählfenster 24 h je `server_id` im Speicher); Commit `fix(push-relais): Selbstsperre bei überwiegend ungültigen Token (LLH-2209)`.
+- [x] Tests (APNs-Attrappe der vorhandenen Tests): 200 Meldungen, 180 ungültig → Zugang gesperrt, nächster Aufruf wie heute bei gesperrt; 200/170 und 199/199 → nicht gesperrt; `warn`-Log enthält die `server_id`, keine Token.
+- [x] Umsetzen (Zählfenster 24 h je `server_id` im Speicher); Commit `fix(push-relais): Selbstsperre bei überwiegend ungültigen Token (LLH-2209)`.
 
 ### Task 5: Doku
 

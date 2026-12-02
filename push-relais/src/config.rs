@@ -65,6 +65,22 @@ pub struct RelaisConfig {
         default_value_t = 365
     )]
     pub verfall_nach_letzter_sendung_tage: u32,
+    /// Selbstsperre: so viele Meldungen in 24 Stunden braucht es mindestens (ADR-0130); 0
+    /// schaltet sie ab.
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_SPERRE_MINDESTMENGE",
+        default_value_t = crate::api::SPERRE_MINDESTMENGE
+    )]
+    pub sperre_mindestmenge: u32,
+    /// Selbstsperre: Anteil `token_ungueltig` daran in Prozent (1 bis 100).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_SPERRE_ANTEIL_PROZENT",
+        default_value_t = crate::api::SPERRE_ANTEIL_PROZENT,
+        value_parser = clap::value_parser!(u8).range(1..=100)
+    )]
+    pub sperre_anteil_prozent: u8,
     /// Registrierungen je IP und Stunde.
     #[arg(long, env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE", default_value_t = 10)]
     pub registrierungen_stunde: u32,
@@ -313,6 +329,10 @@ mod tests {
         assert_eq!(cfg.registrierungen_stunde_gesamt, 60);
         assert_eq!(cfg.limit_minute_gesamt, 10_000);
         assert_eq!(cfg.verfall_fristen(), crate::speicher::Fristen::default());
+        assert_eq!(cfg.sperre_mindestmenge, 200);
+        assert_eq!(cfg.sperre_anteil_prozent, 90);
+        assert!(parse(&["--sperre-anteil-prozent", "101"]).is_err());
+        assert!(parse(&["--sperre-anteil-prozent", "0"]).is_err());
         let cfg = parse(&["--registrierungen-stunde-gesamt", "5"]).unwrap();
         assert_eq!(cfg.registrierungen_stunde_gesamt, 5);
     }

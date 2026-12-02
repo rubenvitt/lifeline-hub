@@ -553,13 +553,12 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Puffer {
     }
 }
 
-#[tokio::test]
-async fn log_enthaelt_weder_token_noch_nutzlast() {
-    // Globaler Abonnent: ein threadlokaler würde vom Zwischenspeicher der Aufrufstellen
-    // ausgebremst, den parallel laufende Tests ohne Abonnent füllen. Andere Tests schreiben
-    // mit, aber nie die eindeutigen Werte dieses Tests.
+/// Das Log aller Tests dieser Datei. Globaler Abonnent: ein threadlokaler würde vom
+/// Zwischenspeicher der Aufrufstellen ausgebremst, den parallel laufende Tests ohne Abonnent
+/// füllen. Andere Tests schreiben mit; geprüft werden nur eindeutige Werte des eigenen Tests.
+fn log_puffer() -> Puffer {
     static PUFFER: std::sync::OnceLock<Puffer> = std::sync::OnceLock::new();
-    let puffer = PUFFER
+    PUFFER
         .get_or_init(|| {
             let p = Puffer::default();
             tracing::subscriber::set_global_default(
@@ -571,7 +570,12 @@ async fn log_enthaelt_weder_token_noch_nutzlast() {
             .unwrap();
             p
         })
-        .clone();
+        .clone()
+}
+
+#[tokio::test]
+async fn log_enthaelt_weder_token_noch_nutzlast() {
+    let puffer = log_puffer();
     // Erster Lauf: Doppel antwortet, zweiter: Doppel nicht erreichbar (Fehlerpfad).
     let d = doppel(200, "").await;
     let (app, _, bearer) = aufbau(&d.basis, 600).await;
@@ -824,4 +828,134 @@ async fn hauptbundle_als_thema_ist_erlaubt() {
         .await
         .unwrap();
     assert_eq!(antwort.status(), StatusCode::OK);
+}
+
+/// APNs-Ersatz (h2c): Token, die mit `dead` beginnen, sind bei Apple unbekannt (410
+/// `Unregistered`), alle übrigen werden zugestellt.
+async fn doppel_ungueltig_bei_dead() -> Doppel {
+    let erfasst: Arc<Mutex<Vec<Erfasst>>> = Arc::default();
+    let sammler = erfasst.clone();
+    let app = Router::new().fallback(move |req: Request<Body>| {
+        let sammler = sammler.clone();
+        async move {
+            let pfad = req.uri().path().to_string();
+            let ungueltig = pfad.starts_with("/3/device/dead");
+            sammler.lock().unwrap().push(Erfasst {
+                pfad,
+                koepfe: req.headers().clone(),
+                rumpf: Value::Null,
+            });
+            if ungueltig {
+                (StatusCode::GONE, r#"{"reason":"Unregistered"}"#)
+            } else {
+                (StatusCode::OK, "")
+            }
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let basis = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    Doppel { basis, erfasst }
+}
+
+/// `anzahl` Nachrichten, davon die ersten `ungueltig` an bei Apple unbekannte Token.
+fn gemischt(anzahl: usize, ungueltig: usize) -> Value {
+    let nachrichten: Vec<Value> = (0..anzahl)
+        .map(|i| {
+            let mut n = nachricht("alarm", "production");
+            let praefix = if i < ungueltig { "dead" } else { "ab" };
+            n["token"] = json!(format!("{praefix}{i:04}"));
+            n
+        })
+        .collect();
+    json!({ "nachrichten": nachrichten })
+}
+
+/// Schickt die Aufrufe nacheinander (je höchstens 100 Nachrichten) und liefert, ob der Zugang
+/// danach gesperrt ist.
+async fn nach_aufrufen_gesperrt(aufrufe: &[(usize, usize)]) -> (bool, Router, String) {
+    let d = doppel_ungueltig_bei_dead().await;
+    let (app, pool, bearer) = aufbau(&d.basis, 600).await;
+    for &(anzahl, ungueltig) in aufrufe {
+        let a = app
+            .clone()
+            .oneshot(senden_anfrage(Some(&bearer), gemischt(anzahl, ungueltig)))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::OK);
+    }
+    let gesperrt: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM server WHERE gesperrt_at IS NOT NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    (gesperrt == 1, app, bearer)
+}
+
+/// LLH-2209 (HUEL-05): Wer in 24 Stunden mindestens 200 Meldungen bekommt, davon mindestens 90 %
+/// `token_ungueltig`, wird gesperrt; Apple drosselt sonst den Anbieter für alle Instanzen. Das
+/// `warn`-Log nennt die `server_id`, nie ein Token.
+#[tokio::test]
+async fn selbstsperre_bei_180_ungueltigen_von_200() {
+    let puffer = log_puffer();
+    let (gesperrt, app, bearer) = nach_aufrufen_gesperrt(&[(100, 90), (100, 90)]).await;
+    assert!(gesperrt);
+    let a = app
+        .oneshot(senden_anfrage(Some(&bearer), gemischt(1, 0)))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::FORBIDDEN);
+    assert_eq!(json_antwort(a).await, json!({ "fehler": "gesperrt" }));
+
+    let server_id = bearer
+        .strip_prefix("Bearer ")
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap();
+    let log = String::from_utf8(puffer.0.lock().unwrap().clone()).unwrap();
+    let zeile = log
+        .lines()
+        .find(|z| z.contains(server_id) && z.contains("WARN"))
+        .unwrap_or_else(|| panic!("keine warn-Zeile mit der server_id: {log}"));
+    assert!(zeile.contains("gesperrt"), "{zeile}");
+    assert!(!log.contains("dead0000"), "kein Token im Log");
+}
+
+/// LLH-2209: Unter 90 % ungültig oder unter 200 Meldungen sperrt nichts.
+#[tokio::test]
+async fn keine_selbstsperre_bei_170_von_200_oder_199_von_199() {
+    let (gesperrt, ..) = nach_aufrufen_gesperrt(&[(100, 85), (100, 85)]).await;
+    assert!(!gesperrt, "170 von 200");
+    let (gesperrt, ..) = nach_aufrufen_gesperrt(&[(100, 100), (99, 99)]).await;
+    assert!(!gesperrt, "199 von 199");
+}
+
+/// LLH-2209: Schwelle und Anteil sind einstellbar.
+#[tokio::test]
+async fn selbstsperre_ist_einstellbar() {
+    let d = doppel_ungueltig_bei_dead().await;
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let bearer = weiterer_zugang(&pool).await;
+    let app = router(
+        RelaisState::neu(
+            pool.clone(),
+            10,
+            ClientIpSource::Peer,
+            gemeinsam::apns_client(&d.basis),
+            600,
+        )
+        .mit_selbstsperre(4, 50),
+    );
+    let a = app
+        .clone()
+        .oneshot(senden_anfrage(Some(&bearer), gemischt(4, 2)))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    let a = app
+        .oneshot(senden_anfrage(Some(&bearer), gemischt(1, 0)))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::FORBIDDEN);
 }
