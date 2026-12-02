@@ -578,7 +578,11 @@ describe('InstanzkopplungSeite', () => {
     });
 
     it('ohne LAN-Entdeckung sagt die Liste, dass sie aus ist', async () => {
-      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: true, gefunden: [], gekuerzt: false });
+      vi.mocked(searchInstanzenImNetz).mockResolvedValue({
+        aus: true,
+        gefunden: [],
+        gekuerzt: false,
+      });
       renderMitProviders(<InstanzkopplungSeite />);
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });
