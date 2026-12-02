@@ -64,11 +64,11 @@
 - Consumes: nichts aus Task 1.
 - Produces: `SameOriginRequest` (prüft Site **und** Dest); `pub fn pruefe_herkunft(headers: &HeaderMap, ziel_pruefen: bool) -> Result<(), AppError>` in `src/extract.rs`, die der Extractor mit `true` aufruft und Task 3 für die Variante „nur Site“ mit `false`.
 
-- [ ] **Step 1: Unit-Tests** neben `anfrage_ohne_sec_fetch_site_geht_durch`: `Dest: image` → Err; `Dest: script` → Err; `Dest: empty` und `document` → Ok; nur Dest ohne Site, Dest `empty` → Ok; `pruefe_herkunft(.., false)` mit `Site: same-origin, Dest: image` → Ok, mit `Site: same-site` → Err.
-- [ ] **Step 2:** `cargo test --lib extract::tests` → neue Tests FAIL.
-- [ ] **Step 3: Umsetzen**, Doc-Kommentar anpassen (Verweis „LLH-2190 übernimmt“ statt „kann übernehmen“).
-- [ ] **Step 4:** `cargo test --lib extract::tests` und `cargo test --test buendel_plattform backup::` → PASS.
-- [ ] **Step 5: Commit** `feat(sicherheit): SameOriginRequest prüft auch Sec-Fetch-Dest (LLH-2190)`.
+- [x] **Step 1: Unit-Tests** neben `anfrage_ohne_sec_fetch_site_geht_durch`: `Dest: image` → Err; `Dest: script` → Err; `Dest: empty` und `document` → Ok; nur Dest ohne Site, Dest `empty` → Ok; `pruefe_herkunft(.., false)` mit `Site: same-origin, Dest: image` → Ok, mit `Site: same-site` → Err.
+- [x] **Step 2:** `cargo test --lib extract::tests` → neue Tests FAIL.
+- [x] **Step 3: Umsetzen**, Doc-Kommentar anpassen (Verweis „LLH-2190 übernimmt“ statt „kann übernehmen“).
+- [x] **Step 4:** `cargo test --lib extract::tests` und `cargo test --test buendel_plattform backup::` → PASS.
+- [x] **Step 5: Commit** `feat(sicherheit): SameOriginRequest prüft auch Sec-Fetch-Dest (LLH-2190)`.
 
 ### Task 3: GET-Routen mit Wirkung markieren
 
