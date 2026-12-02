@@ -65,6 +65,7 @@ test('Instanzkopplung vor Ort: Code gesperrt, Im Netz suchen übernimmt die Adre
             mehrfach: false,
           },
         ],
+        gekuerzt: false,
       },
     }),
   );

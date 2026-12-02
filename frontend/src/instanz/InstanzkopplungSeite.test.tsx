@@ -509,8 +509,8 @@ describe('InstanzkopplungSeite', () => {
       mehrfach: false,
     };
 
-    async function imNetzSuchen(liste: (typeof gefunden)[]) {
-      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: false, gefunden: liste });
+    async function imNetzSuchen(liste: (typeof gefunden)[], gekuerzt = false) {
+      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: false, gefunden: liste, gekuerzt });
       renderMitProviders(<InstanzkopplungSeite />);
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });
@@ -529,6 +529,16 @@ describe('InstanzkopplungSeite', () => {
         'https://10.0.1.2:8443',
       );
       expect(within(dialog).queryByText(/Mehrfach angekündigt/)).not.toBeInTheDocument();
+    });
+
+    it('sagt unter einer gekürzten Liste, dass nicht alle gezeigt sind', async () => {
+      const dialog = await imNetzSuchen([gefunden], true);
+      expect(within(dialog).getByText('Nicht alle gezeigt')).toBeInTheDocument();
+    });
+
+    it('zeigt den Hinweis nicht, wenn die Liste vollständig ist', async () => {
+      const dialog = await imNetzSuchen([gefunden]);
+      expect(within(dialog).queryByText('Nicht alle gezeigt')).not.toBeInTheDocument();
     });
 
     it('warnt, wenn dieselbe Instanz mehrfach angekündigt ist', async () => {
@@ -553,6 +563,7 @@ describe('InstanzkopplungSeite', () => {
       vi.mocked(searchInstanzenImNetz).mockResolvedValue({
         aus: false,
         gefunden: [{ ...gefunden, adressen: [] }],
+        gekuerzt: false,
       });
       renderMitProviders(<InstanzkopplungSeite />);
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
@@ -567,7 +578,7 @@ describe('InstanzkopplungSeite', () => {
     });
 
     it('ohne LAN-Entdeckung sagt die Liste, dass sie aus ist', async () => {
-      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: true, gefunden: [] });
+      vi.mocked(searchInstanzenImNetz).mockResolvedValue({ aus: true, gefunden: [], gekuerzt: false });
       renderMitProviders(<InstanzkopplungSeite />);
       await userEvent.click(await screen.findByRole('button', { name: 'Code einlösen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Code einlösen' });

@@ -359,7 +359,9 @@ sequenceDiagram
 - Findet ELW 2 die Gegenstelle nicht, sucht es sie per Kennung im LAN, in einem eigenen Job
   neben dem Meldelauf (höchstens einer je Kopplung, Suche und Proben höchstens 10 s) und nur unter
   Adressen in den eigenen Netzen; eine neue Adresse gilt erst nach der signierten Aussage zum
-  Zertifikat (`src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123).
+  Zertifikat (`src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123). Zuerst
+  probt es die Adressen, die ELW 1 in seiner Ankündigung signiert hat, die neueste Ankündigung
+  zuerst (`src/instanz/entdeckung.rs`, `adressen_fuer`, ADR-0138).
 - Über die Direktkopplung fließen nur Akten zur Anzeige, Spiegel und Anträge;
   `InstanzKopplungArt::traegt` sperrt Stammdaten, Geheimnisse, Verwahrung und Führungswechsel
   (`src/instanz/mod.rs`). Konten und Stammdaten bildet die Ursprungskennung ab. Nachweis:

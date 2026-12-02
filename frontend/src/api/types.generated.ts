@@ -5240,6 +5240,8 @@ export interface components {
             /** @description Die LAN-Entdeckung läuft hier nicht (`--lan-entdeckung` mit `--tls`). */
             aus: boolean;
             gefunden: components["schemas"]["InstanzGefunden"][];
+            /** @description Es kamen mehr Instanzen, als die Liste zeigt (LLH-2341). */
+            gekuerzt: boolean;
         };
         InstanzOrgZuordnung: {
             angelegt_at: string;
