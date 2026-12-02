@@ -1,0 +1,12 @@
+# Vorlage: nach ~/.config/systemd/user/pull-agent.service, Pfade anpassen (docs/betrieb/pull-agent.md).
+[Unit]
+Description=Lifeline Hub: offene GitHub-Deployments abholen und ausrollen
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Kein PATH aus der Login-Shell: gh, docker, jq, curl müssen hier liegen.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/lifeline-pull-agent/deploy-agent.sh
+# Pull + Start + bis zu 2x HEALTH_WARTEN_SEK (Ausrollen und Rücksprung) passen hier hinein.
+TimeoutStartSec=15min
