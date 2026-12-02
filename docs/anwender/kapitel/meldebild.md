@@ -95,8 +95,8 @@ in einem Bereitstellungsraum steht nicht in der Kräfteübersicht; es zählt im 
 
 ### Eine Einheit im Seitenblick ansehen
 
-1. In der Liste die Zeile der Einheit anklicken, auf dem Handy „Ansehen“ auf ihrer Karte; nach
-   Abschnitten ihre Karte. Der
+1. In der Liste die Zeile oder den Namen der Einheit anklicken, auf dem Handy „Ansehen“ auf ihrer
+   Karte; nach Abschnitten ihre Karte. Mit der Tastatur auf den Namen gehen und Enter drücken. Der
    Seitenblick öffnet sich rechts, auf dem Handy über die ganze Breite. Ein Eintrag unter „Braucht
    Aufmerksamkeit“ öffnet ihn ebenso.
 2. Oben „Lage“, „Auftrag“, „Kräfte“, „Rückmeldung“ mit Zeit und Meldeweg der letzten und „Im

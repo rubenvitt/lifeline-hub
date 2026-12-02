@@ -19,8 +19,8 @@ import {
  * Sicht „nach Abschnitten“ (LLH-2241, design.md D8): je Einsatzabschnitt ein Paneel mit einer Karte
  * je Einheit, mit den Inhalten der Listenzeile. Das Raster bricht um statt quer zu rollen; am
  * Handy stehen die Abschnitte untereinander. Ein Klick auf die Karte öffnet denselben Seitenblick
- * wie die Liste; der Name ist dafür ein Knopf, damit auch die Tastatur hinkommt (die Liste führt
- * ihn als Link in Einheiten, der Seitenblick trägt „In Einheiten öffnen“).
+ * wie die Liste; der Name ist dafür ein Knopf, damit auch die Tastatur hinkommt (seit LLH-2249
+ * auch in der Liste; nach Einheiten führt „In Einheiten öffnen“ im Seitenblick).
  */
 
 interface AbschnittSichtProps {

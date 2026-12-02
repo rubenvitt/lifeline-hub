@@ -11,7 +11,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Select } from '../components/Select';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { einheitenPfad, lageberichtDetailPfad, nachforderungenPfad } from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
@@ -229,17 +229,19 @@ export function suchTreffer(z: RasterZeile | undefined, suche: string): string |
 
 /**
  * Die fünf Spalten der Einheitenliste (D5): Einheit · Lage · Fahrzeuge · Kräfte · Rückmeldung.
+ * Der Einheitenname ist ein Knopf zum Seitenblick (LLH-2249): so hat die Zeile auch per Tastatur
+ * ein Ziel, denn der Zeilenklick der `Datensicht` ist nur Komfort für Maus und Tippen.
  * Keine Sortierung, kein Spaltenfilter im Primitiv: gefiltert wird über die Rohlisten
  * (`VOLLMENGE_PFLICHT`). Die Zellen stehen in `kraefte/meldebild/einheitenSpalten.tsx`.
  */
-function einheitenSpalten(ctx: EinheitenSpaltenKontext) {
+function einheitenSpalten(ctx: EinheitenSpaltenKontext, oeffne: (key: string) => void) {
   return spaltenFuer<ListenZeile>()([
     {
       title: 'Einheit',
       key: 'einheit',
       immerSichtbar: true,
       mindestBreite: 200,
-      render: (_t, l) => <EinheitZelle zeile={l} ctx={ctx} />,
+      render: (_t, l) => <EinheitZelle zeile={l} ctx={ctx} onOeffne={oeffne} />,
     },
     {
       title: 'Lage',
@@ -702,6 +704,20 @@ export default function KraefteuebersichtPage() {
         }
       : null;
 
+  /** Öffnet den Seitenblick einer Einheit; vor den Spalten, deren Name ihn öffnet (LLH-2249). */
+  const oeffne = useCallback(
+    (key: string, mittel: string | null = null) => {
+      setBlickKey(key);
+      setMarkiert(
+        mittel ??
+          suchTreffer(
+            einheitZeilen(rasterVoll).find((z) => z.key === key),
+            filter.suche,
+          ),
+      );
+    },
+    [rasterVoll, filter.suche],
+  );
   const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
     () => ({
       einsatzId,
@@ -723,7 +739,7 @@ export default function KraefteuebersichtPage() {
       personalBekannt,
     ],
   );
-  const spalten = useMemo(() => einheitenSpalten(spaltenKontext), [spaltenKontext]);
+  const spalten = useMemo(() => einheitenSpalten(spaltenKontext, oeffne), [spaltenKontext, oeffne]);
   // Keine Spaltenwahl (D5): der Zustand steht bei der Seite, die keinen Schalter zeichnet. So
   // zeichnet auch die Sicht keinen, und ihr Sammelbanner schwebt über dem Kopf statt eine leere
   // Werkzeugzeile zu halten (LLH-1479).
@@ -948,16 +964,6 @@ export default function KraefteuebersichtPage() {
   const blickZeile = blickKey
     ? (einheitZeilen(rasterVoll).find((z) => z.key === blickKey) ?? null)
     : null;
-  const oeffne = (key: string, mittel: string | null = null) => {
-    setBlickKey(key);
-    setMarkiert(
-      mittel ??
-        suchTreffer(
-          einheitZeilen(rasterVoll).find((z) => z.key === key),
-          filter.suche,
-        ),
-    );
-  };
 
   const leerText =
     // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
@@ -1188,8 +1194,9 @@ export default function KraefteuebersichtPage() {
         )}
 
         {/* Die Einheitenliste (D5): Zeilen nur Einheiten, flach, Untereinheiten eingerückt — kein
-            Baum, denn dort klappte der Zeilenklick auf. Ein Klick auf die Zeile öffnet den
-            Seitenblick; „Ansehen“ ist das Ziel der Karte. Kein `suche`, kein Spaltenfilter im
+            Baum, denn dort klappte der Zeilenklick auf. Ein Klick auf die Zeile oder ihren
+            Namen öffnet den Seitenblick (der Name ist das Tastaturziel, LLH-2249); „Ansehen“ ist
+            das Ziel der Karte. Kein `suche`, kein Spaltenfilter im
             Primitiv (`VOLLMENGE_PFLICHT`). */}
         {nachAbschnitten ? (
           <div className="kraefte-no-print">
