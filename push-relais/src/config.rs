@@ -47,6 +47,13 @@ pub struct RelaisConfig {
     /// Registrierungen je IP und Stunde.
     #[arg(long, env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE", default_value_t = 10)]
     pub registrierungen_stunde: u32,
+    /// Registrierungen über alle Adressen zusammen je Stunde (LLH-2209, ADR-0130).
+    #[arg(
+        long,
+        env = "PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GESAMT",
+        default_value_t = crate::api::REGISTRIERUNGEN_GESAMT
+    )]
+    pub registrierungen_stunde_gesamt: u32,
     /// Hinter einem Reverse-Proxy zählt der letzte (rechte) Eintrag von `X-Forwarded-For` als
     /// Client-IP, den der Proxy anhängt; sonst die Peer-Adresse.
     /// Für genau einen Proxy ohne CDN davor; nicht zusammen mit `PUSH_RELAIS_TRUSTED_PROXIES`.
@@ -268,6 +275,14 @@ mod tests {
     fn schalter_allein_bleibt_ein_proxy() {
         let cfg = parse(&["--hinter-proxy"]).unwrap();
         assert_eq!(cfg.client_ip_source().unwrap(), ClientIpSource::SingleProxy);
+    }
+
+    #[test]
+    fn gesamtgrenzen_haben_vorgaben() {
+        let cfg = parse(&[]).unwrap();
+        assert_eq!(cfg.registrierungen_stunde_gesamt, 60);
+        let cfg = parse(&["--registrierungen-stunde-gesamt", "5"]).unwrap();
+        assert_eq!(cfg.registrierungen_stunde_gesamt, 5);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use push_relais::{
     config::{Command, RelaisConfig},
     speicher,
 };
-use std::net::SocketAddr;
+use std::{net::SocketAddr, time::Duration};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -27,6 +27,10 @@ async fn main() -> anyhow::Result<()> {
                 client_ip,
                 apns,
                 cfg.limit_minute,
+            )
+            .mit_registrierungen_gesamt(
+                cfg.registrierungen_stunde_gesamt,
+                Duration::from_secs(3600),
             );
             tracing::info!(bind = %cfg.bind, "push-relais läuft");
             axum::serve(

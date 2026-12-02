@@ -5,7 +5,8 @@ use crate::{
 };
 use axum::{
     extract::{ConnectInfo, DefaultBodyLimit, Extension, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -19,6 +20,8 @@ use std::{
 };
 
 const FENSTER: Duration = Duration::from_secs(3600);
+/// Registrierungen über alle Adressen je Stunde (LLH-2209, ADR-0130).
+pub const REGISTRIERUNGEN_GESAMT: u32 = 60;
 /// Körper von `POST /v1/server`: Version und Kontakt passen weit darunter. Mehr lehnt axum mit
 /// 413 ab, bevor etwas gelesen ist.
 const REGISTRIERUNG_KOERPER_MAX: usize = 4 * 1024;
@@ -41,6 +44,8 @@ pub struct RelaisState {
     minuten: Arc<Mutex<HashMap<String, (Instant, u32)>>>,
     /// Registrierungen je IP: Beginn des Stundenfensters und Anzahl.
     registrierungen: Arc<Mutex<HashMap<IpAddr, (Instant, u32)>>>,
+    /// Registrierungen über alle Adressen (LLH-2209).
+    registrierungen_gesamt: Gesamtfenster,
     /// Gesamtfrist eines `senden`-Aufrufs ([`senden::GESAMTFRIST`]).
     pub(crate) gesamtfrist: Duration,
 }
@@ -61,8 +66,16 @@ impl RelaisState {
             limit_minute,
             minuten: Arc::default(),
             registrierungen: Arc::default(),
+            registrierungen_gesamt: Gesamtfenster::neu(REGISTRIERUNGEN_GESAMT, FENSTER),
             gesamtfrist: senden::GESAMTFRIST,
         }
+    }
+
+    /// Andere Gesamtgrenze der Registrierungen über alle Adressen (Vorgabe
+    /// [`REGISTRIERUNGEN_GESAMT`] je Stunde).
+    pub fn mit_registrierungen_gesamt(mut self, max: u32, fenster: Duration) -> Self {
+        self.registrierungen_gesamt = Gesamtfenster::neu(max, fenster);
+        self
     }
 
     /// Andere Gesamtfrist je `senden`-Aufruf (Tests).
@@ -85,9 +98,9 @@ impl RelaisState {
         true
     }
 
-    /// Zählt eine Registrierung der IP ([`zaehladresse`]); `false`, wenn das Stundenlimit
-    /// erreicht ist.
-    fn registrierung_zaehlen(&self, ip: IpAddr) -> bool {
+    /// Zählt eine Registrierung der IP ([`zaehladresse`]) und in der Gesamtgrenze. Ist eine
+    /// der beiden erreicht, zählt keine, und die Antwort ist die 429.
+    fn registrierung_zaehlen(&self, ip: IpAddr) -> Result<(), Response> {
         let ip = zaehladresse(ip);
         let jetzt = Instant::now();
         let mut karte = self
@@ -98,15 +111,58 @@ impl RelaisState {
         karte.retain(|_, (start, _)| jetzt.duration_since(*start) < FENSTER);
         let eintrag = karte.entry(ip).or_insert((jetzt, 0));
         if eintrag.1 >= self.registrierungen_stunde {
-            return false;
+            return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
         }
+        self.registrierungen_gesamt.zaehlen(1, jetzt)?;
         eintrag.1 += 1;
-        true
+        Ok(())
     }
 }
 
-/// Unter welcher Adresse eine Registrierung zählt: IPv4 je Adresse, IPv6 je /64. Ein /64 hat
-/// jeder Anschluss und jeder VPS; je Adresse gezählt, wäre die Grenze dort keine.
+/// Festes Zählfenster über alle Zugänge oder Adressen (LLH-2209, ADR-0130): höchstens `max`
+/// je `fenster`, gemeinsam für alle Klone des Zustands.
+#[derive(Clone)]
+struct Gesamtfenster {
+    max: u32,
+    fenster: Duration,
+    /// Beginn des laufenden Fensters und Anzahl darin.
+    stand: Arc<Mutex<(Instant, u32)>>,
+}
+
+impl Gesamtfenster {
+    fn neu(max: u32, fenster: Duration) -> Self {
+        Self {
+            max,
+            fenster,
+            stand: Arc::new(Mutex::new((Instant::now(), 0))),
+        }
+    }
+
+    /// Zählt `anzahl`; würde die Grenze überschritten, zählt nichts, und die Antwort ist eine
+    /// 429 mit `Retry-After` bis zum Ende des Fensters.
+    fn zaehlen(&self, anzahl: u32, jetzt: Instant) -> Result<(), Response> {
+        let mut stand = self.stand.lock().unwrap_or_else(|e| e.into_inner());
+        if jetzt.duration_since(stand.0) >= self.fenster {
+            *stand = (jetzt, 0);
+        }
+        if stand.1.saturating_add(anzahl) > self.max {
+            let rest = self.fenster.saturating_sub(jetzt.duration_since(stand.0));
+            // Aufgerundet und mindestens 1, damit niemand vor dem Ende des Fensters wiederkommt.
+            let sekunden = rest.as_secs() + u64::from(rest.subsec_nanos() > 0);
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, sekunden.max(1).to_string())],
+            )
+                .into_response());
+        }
+        stand.1 += anzahl;
+        Ok(())
+    }
+}
+
+/// Unter welcher Adresse eine Registrierung zählt: IPv4 je Adresse, IPv6 je /56. Ein /64 hat
+/// jeder Anschluss und jeder VPS, ein /56 viele Anschlüsse auch; je /64 gezählt, holte sich ein
+/// Anschluss mit 256 Netzen das 256-Fache der Grenze (LLH-2209).
 fn zaehladresse(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
@@ -114,7 +170,7 @@ fn zaehladresse(ip: IpAddr) -> IpAddr {
             Some(v4) => IpAddr::V4(v4),
             None => {
                 let s = v6.segments();
-                IpAddr::V6(Ipv6Addr::new(s[0], s[1], s[2], s[3], 0, 0, 0, 0))
+                IpAddr::V6(Ipv6Addr::new(s[0], s[1], s[2], s[3] & 0xff00, 0, 0, 0, 0))
             }
         },
     }
@@ -165,23 +221,21 @@ async fn server_registrieren(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(anfrage): Json<RegistrierungAnfrage>,
-) -> Result<Json<RegistrierungAntwort>, StatusCode> {
+) -> Result<Json<RegistrierungAntwort>, Response> {
     if !felder_gueltig(&anfrage) {
-        return Err(StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST.into_response());
     }
     let ip = client_ip(
         &state.client_ip,
         &headers,
         peer.map(|Extension(ConnectInfo(a))| a),
     );
-    if !state.registrierung_zaehlen(ip) {
-        return Err(StatusCode::TOO_MANY_REQUESTS);
-    }
+    state.registrierung_zaehlen(ip)?;
     let zugang = speicher::registrieren(&state.pool, anfrage.kontakt.as_deref(), &anfrage.version)
         .await
         .map_err(|e| {
             tracing::error!(fehler = %e, "Registrierung fehlgeschlagen");
-            StatusCode::INTERNAL_SERVER_ERROR
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
         })?;
     Ok(Json(RegistrierungAntwort {
         server_id: zugang.server_id,

@@ -274,29 +274,99 @@ async fn hinter_cloudflare_zaehlt_die_adresse_des_clients() {
     assert_eq!(status(a), StatusCode::OK);
 }
 
-/// Review B-I2: IPv6 zählt je /64; jeder VPS hat eines und wechselte sonst einfach die Adresse.
+/// Review B-I2, LLH-2209: IPv6 zählt je /56. Ein /64 hat jeder Anschluss und jeder VPS, ein /56
+/// oft auch; je /64 gezählt, holte ein Anschluss sich mit 256 Netzen das 256-Fache.
 #[tokio::test]
-async fn ipv6_zaehlt_je_64er_netz() {
+async fn ipv6_zaehlt_je_56er_netz() {
     let (app, _) = aufbau().await;
-    for i in 1..=10 {
+    // Zwei /64 aus demselben /56 (2001:db8:1:200::/56) teilen sich die Grenze.
+    for i in 1..=5 {
         let a = app
             .clone()
-            .oneshot(registrierung(&format!("[2001:db8:1:2::{i:x}]")))
+            .oneshot(registrierung(&format!("[2001:db8:1:200::{i:x}]")))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::OK);
+        let a = app
+            .clone()
+            .oneshot(registrierung(&format!("[2001:db8:1:2ff::{i:x}]")))
             .await
             .unwrap();
         assert_eq!(a.status(), StatusCode::OK);
     }
     let a = app
         .clone()
-        .oneshot(registrierung("[2001:db8:1:2:ffff::1]"))
+        .oneshot(registrierung("[2001:db8:1:280:ffff::1]"))
         .await
         .unwrap();
     assert_eq!(a.status(), StatusCode::TOO_MANY_REQUESTS);
+    // Das benachbarte /56 ist unberührt.
     let a = app
-        .oneshot(registrierung("[2001:db8:1:3::1]"))
+        .oneshot(registrierung("[2001:db8:1:300::1]"))
         .await
         .unwrap();
     assert_eq!(a.status(), StatusCode::OK);
+}
+
+/// LLH-2209 (HUEL-05): Über alle Adressen zusammen gelten höchstens 60 Registrierungen je
+/// Stunde; wer über viele Netze Zugänge sammelt, stößt an diese Grenze. Die 429 sagt mit
+/// `Retry-After`, wann das Fenster endet.
+#[tokio::test]
+async fn registrierungen_sind_insgesamt_begrenzt() {
+    let (app, pool) = aufbau().await;
+    for i in 0..60 {
+        let a = app
+            .clone()
+            .oneshot(registrierung(&format!("10.1.{}.{}", i / 200, i % 200 + 1)))
+            .await
+            .unwrap();
+        assert_eq!(a.status(), StatusCode::OK, "Registrierung {i}");
+    }
+    let a = app
+        .clone()
+        .oneshot(registrierung("10.2.0.1"))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::TOO_MANY_REQUESTS);
+    let warten: u64 = a.headers()[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=3600).contains(&warten), "Retry-After {warten}");
+    let zahl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM server")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl, 60);
+}
+
+/// LLH-2209: Die Gesamtgrenze ist einstellbar, ihr Fenster läuft ab, und eine Abweisung wegen
+/// der Gesamtgrenze verbraucht nichts von der Grenze der Adresse.
+#[tokio::test]
+async fn gesamtgrenze_der_registrierungen_ist_einstellbar_und_laeuft_ab() {
+    let pool = speicher::oeffnen(":memory:").await.unwrap();
+    let app = router(
+        RelaisState::neu(
+            pool,
+            2,
+            ClientIpSource::Peer,
+            gemeinsam::apns_client("http://127.0.0.1:9"),
+            600,
+        )
+        .mit_registrierungen_gesamt(2, std::time::Duration::from_millis(300)),
+    );
+    let status = |ip: &'static str| {
+        let app = app.clone();
+        async move { app.oneshot(registrierung(ip)).await.unwrap().status() }
+    };
+    assert_eq!(status("10.3.0.1").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.2").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.1").await, StatusCode::TOO_MANY_REQUESTS);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    // Die abgewiesene Registrierung zählte nicht für 10.3.0.1: eine weitere ist frei.
+    assert_eq!(status("10.3.0.1").await, StatusCode::OK);
+    assert_eq!(status("10.3.0.1").await, StatusCode::TOO_MANY_REQUESTS);
 }
 
 fn registrierung_mit(body: String) -> Request<Body> {

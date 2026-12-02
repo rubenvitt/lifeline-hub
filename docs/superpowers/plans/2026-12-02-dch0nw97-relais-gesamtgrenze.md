@@ -37,9 +37,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/dch0nw97cxrrk6jgte2otfvk
 
 **Interfaces:** Produces `RelaisState::mit_registrierungen_gesamt(max: u32, fenster: Duration)`, `mit_sendungen_gesamt(max: u32, fenster: Duration)`, `mit_verfall(ohne_sendung: Duration, nach_letzter: Duration)`, `mit_selbstsperre(mindestmenge: u32, anteil_prozent: u8)` (Namen dürfen abweichen, wenn im Stil von `mit_gesamtfrist`).
 
-- [ ] Tests: 61. Registrierung aus 61 verschiedenen Adressen → 429 mit `Retry-After`; zwei /64 in einem /56 teilen das Adresslimit.
-- [ ] Umsetzen, Config-Werte mit Vorgaben lesen; `cargo test -p push-relais --test registrierung`.
-- [ ] Commit `fix(push-relais): Gesamtgrenze Registrierungen, IPv6 je /56 (LLH-2209)`.
+- [x] Tests: 61. Registrierung aus 61 verschiedenen Adressen → 429 mit `Retry-After`; zwei /64 in einem /56 teilen das Adresslimit.
+- [x] Umsetzen, Config-Werte mit Vorgaben lesen; `cargo test -p push-relais --test registrierung`.
+- [x] Commit `fix(push-relais): Gesamtgrenze Registrierungen, IPv6 je /56 (LLH-2209)`.
 
 ### Task 2: Gesamtgrenze Sendungen
 
