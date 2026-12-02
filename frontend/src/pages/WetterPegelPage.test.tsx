@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +6,8 @@ import { App as AntApp } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { server } from '../test/server';
+import { setzeOnline } from '../test/utils';
+import { einsatzKeys } from '../api/queryKeys';
 import { AuthProvider } from '../auth/AuthContext';
 import type { PegelAnzeige, PegelVerlauf, WetterAnzeige } from '../api/types';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -411,6 +413,29 @@ describe('WetterPegelPage (LFH-633)', () => {
         await screen.findByText(/· veraltet — die Aktualisierung gelingt gerade nicht/),
       ).toBeInTheDocument();
       expect(screen.getByText('Sturmböen')).toBeInTheDocument();
+    });
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Warnungen, Bedingungen, Vorhersage und Pegel zeigen den Ladefehler, keinen Leerzustand', async () => {
+      antworten();
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, Wetter und Pegel nicht.
+      client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+      client.setQueryData(einsatzKeys.einsatz(1), einsatz(['pegel']));
+      setzeOnline(false);
+      renderPage(client);
+      await waitFor(() =>
+        expect(document.querySelectorAll('[data-lfh="paneel-fehler"]')).toHaveLength(4),
+      );
+      expect(screen.queryByText(/Keine gültigen Warnungen/)).toBeNull();
+      expect(screen.queryByText(/Keine Vorhersagewerte/)).toBeNull();
+      expect(document.querySelector('[data-lfh="wetter-keine-warnung"]')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Zu Einstellungen › Pegel' })).toBeNull();
+      expect(screen.queryByText('kein Pegel festgelegt')).toBeNull();
+      expect(ladeEinsatz).not.toHaveBeenCalled();
     });
   });
 

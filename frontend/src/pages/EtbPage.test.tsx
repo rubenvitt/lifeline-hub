@@ -2,12 +2,16 @@ import { modulName } from '../einsatz/modulRegistry';
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { act, useEffect, type ReactElement } from 'react';
 import { meHandler, server } from '../test/server';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
-import { renderMitProviders as renderMitBasisProviders } from '../test/utils';
+import {
+  neuerQueryClient,
+  renderMitProviders as renderMitBasisProviders,
+  setzeOnline,
+} from '../test/utils';
 import { EINSATZ_STREAM_EVENTS, einsatzKeys } from '../api/queryKeys';
 import { sendeBreitenAenderung, setzeViewportBreite } from '../test/viewport';
 import { entwuerfeLaden, entwuerfeLeerenFuerTests } from '../etb/entwuerfe/entwurfStore';
@@ -845,6 +849,30 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.queryByText(LEER_TITEL)).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Einträge.“', async () => {
+      setzeOnline(false);
+      setupMSW();
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, das Tagebuch nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(7), einsatz);
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/etb" element={<EtbPage />} />
+        </Routes>,
+        { route: '/einsaetze/7/etb', client },
+      );
+      expect(
+        await screen.findByText('ETB-Einträge konnten nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText(LEER_TITEL)).toBeNull();
+      expect(screen.queryByLabelText(/Inhalt wird geladen/)).toBeNull();
+    });
   });
 
   /** Rechteentzug (LFH-723, design.md D6): nach einer 403 steht der entzogene Stand nicht

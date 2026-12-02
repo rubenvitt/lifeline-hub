@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Einheit, Einsatzabschnitt } from '../api/types';
 import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
@@ -121,6 +122,7 @@ export default function GeraetAbschnittPage() {
   const hatUnterabschnitte = abschnitte.some((a) => a.id !== abschnittId);
   const wirksam = abschnittDerEinheit(einheiten);
   const einheitName = new Map(einheiten.map((e) => [e.id, e.name]));
+  const einheitenNichtGeladen = einheitenQuery.isError || angehaltenOhneStand(einheitenQuery);
 
   return (
     <EinsatzSeite
@@ -131,7 +133,9 @@ export default function GeraetAbschnittPage() {
         einheitenQuery.dataUpdatedAt,
       )}
     >
-      {abschnitteQuery.isError ? (
+      {/* Ohne Netz angehalten ist der Abschnitt nicht geladen, nicht „nicht mehr vorhanden“
+          (LLH-2376); ebenso die Einheiten darunter. */}
+      {abschnitteQuery.isError || angehaltenOhneStand(abschnitteQuery) ? (
         <Alert type="error" showIcon title="Abschnitt konnte nicht geladen werden" />
       ) : abschnitteQuery.isLoading ? (
         <Spin />
@@ -143,7 +147,7 @@ export default function GeraetAbschnittPage() {
             <AbschnittDaten
               abschnitt={abschnitt}
               staerken={staerken}
-              staerkenErsatz={einheitenQuery.isError ? 'nicht geladen' : '—'}
+              staerkenErsatz={einheitenNichtGeladen ? 'nicht geladen' : '—'}
               spalten={1}
             />
           </Paneel>
@@ -156,7 +160,7 @@ export default function GeraetAbschnittPage() {
             }
             koerperPolster
           >
-            {einheitenQuery.isError ? (
+            {einheitenNichtGeladen ? (
               <Alert type="error" showIcon title="Einheiten konnten nicht geladen werden" />
             ) : einheitenQuery.isLoading ? (
               <Spin />

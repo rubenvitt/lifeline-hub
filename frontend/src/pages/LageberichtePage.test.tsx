@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import LageberichtePage from './LageberichtePage';
 import LageberichtDetailPage from './LageberichtDetailPage';
@@ -1046,6 +1046,30 @@ describe('LageberichtePage — Übersicht (LLH-1064)', () => {
     );
     expect(await screen.findByText(/Stand unbekannt/)).toBeInTheDocument();
     expect(screen.queryByText('Noch keine Lageberichte')).toBeNull();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: „Stand unbekannt“ statt „Noch keine Lageberichte“ und ohne Skelett', async () => {
+      setzeOnline(false);
+      server.use(meHandler(admin));
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Berichte nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(7), einsatz);
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/lageberichte" element={<LageberichtePage />} />
+        </Routes>,
+        { route: '/einsaetze/7/lageberichte', client },
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Lageberichte nicht abrufbar · Stand unbekannt',
+      );
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Lageberichte')).toBeNull();
+      expect(screen.queryByLabelText('Inhalt wird geladen')).toBeNull();
+    });
   });
 
   it('der Fehler bleibt stehen, solange „Erneut abrufen" lädt (LLH-1581)', async () => {

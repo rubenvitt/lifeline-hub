@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
 import { useAuth } from '../auth/AuthContext';
 import { listeMeldungen } from '../api/meldungen';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Meldung, MeldungPrioritaet, NeueMeldung } from '../api/types';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
@@ -218,7 +219,8 @@ export default function GeraetMeldungen({
         </Paneel>
       )}
       <Paneel titel="Eigene Meldungen" koerperPolster>
-        {meldungenQuery.isError ? (
+        {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
+        {meldungenQuery.isError || angehaltenOhneStand(meldungenQuery) ? (
           <Alert type="error" showIcon title="Meldungen konnten nicht geladen werden" />
         ) : meldungenQuery.isLoading ? (
           <Spin />

@@ -56,6 +56,7 @@ import { FELD_KLASSE, Segmentleiste, useRollen } from '../components/instrument'
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import ListeDetail, { type ListeDetailGruppen } from '../components/ListeDetail';
 import { SeitenLeer, istNichtGefunden } from '../components/SeitenZustand';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import ZumKopfKnopf from '../components/ZumKopfKnopf';
 import {
@@ -561,6 +562,8 @@ export default function AuftraegeListe({
 
   const imOffenen = ansicht === 'offen';
   const listenQuery = imOffenen ? offeneQuery : abgeschlosseneQuery;
+  // Ohne Netz angehalten lädt nichts: Ladefehler statt endlosem Skelett (LLH-2376).
+  const listeAngehalten = angehaltenOhneStand(listenQuery);
   const openErteilen = () => {
     if (!anlegenMutation.isPending && anlegenMutation.error != null) anlegenMutation.reset();
     setErteilenOffen(true);
@@ -670,9 +673,9 @@ export default function AuftraegeListe({
         fenster={!imOffenen}
         // Zeigt der Deeplink ins Leere, ist nichts gewählt (Spec `liste-detail`).
         vorauswahl={deeplinkHinweis.unbekannt == null && ansichtZiel === null}
-        ladend={listenQuery.isPending}
+        ladend={listenQuery.isPending && !listeAngehalten}
         fehler={
-          listenQuery.isError
+          listenQuery.isError || listeAngehalten
             ? {
                 text: 'Aufträge konnten nicht geladen werden',
                 ursache: listenQuery.error,

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useNavigate } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { meHandler, server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { einsatzKeys } from '../../api/queryKeys';
 import { warnstufeKennzahl } from '../../theme/statusFarben';
 import { setzeLiveStatusFuerTest } from '../../live/liveStatusStore';
@@ -1034,6 +1034,61 @@ describe('LageDashboardPage — Kennzahlenband', () => {
     render();
     await userEvent.click(await kennzahlGeladen('Betroffene'));
     expect(await screen.findByText('PERSONEN-MODUL')).toBeInTheDocument();
+  });
+});
+
+describe('LageDashboardPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  /** Kaltstart ohne Netz: vorbelegt ist nur, was das vorgehaltene Lagebild mitbringt. */
+  function renderOhneNetz(vorbelegt: (client: QueryClient) => void) {
+    mockEndpunkte({});
+    const client = neuerQueryClient();
+    client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+    client.setQueryData(einsatzKeys.einsatz(1), {
+      ...einsatz,
+      lagekennzahlen: ['pegel', 'evakuiert'],
+    });
+    vorbelegt(client);
+    setzeOnline(false);
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/lage-dashboard" element={<LageDashboardPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/lage-dashboard', client },
+    );
+  }
+
+  it('Pegel, Gefahrenmatrix und ETB-Strom ohne Stand zeigen den Fehler, keinen Leerzustand', async () => {
+    renderOhneNetz((client) => {
+      client.setQueryDefaults(einsatzKeys.modulFreigaben(1), { staleTime: Infinity });
+      client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+      client.setQueryDefaults(einsatzKeys.gefahrengebiete(1), { staleTime: Infinity });
+      client.setQueryData(einsatzKeys.gefahrengebiete(1), [gebiet(1, 'hoch')]);
+    });
+    await waitFor(() => expect(kennzahl('Pegel')).toHaveTextContent('Stand unbekannt'));
+    expect(kennzahl('Pegel')).toHaveTextContent('?');
+    expect(kennzahl('Pegel')).not.toHaveTextContent('kein Pegel festgelegt');
+    const matrix = paneel('Gefahrenmatrix');
+    expect(within(matrix).getByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(within(matrix).queryByText(/Noch keine/)).toBeNull();
+    const strom = paneel('Jüngste ETB-Einträge');
+    expect(within(strom).getByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(within(strom).queryByText('Noch keine Einträge im Einsatztagebuch.')).toBeNull();
+    // Die Einsatzdauer hat ihren Stand aus dem Einsatz.
+    expect(kennzahl('Einsatzdauer')).not.toHaveTextContent('Stand unbekannt');
+  });
+
+  it('ohne Freigaben: gebundene Quellen, Evakuiert und ETB-Strom zeigen den Fehler, kein Laden', async () => {
+    renderOhneNetz(() => {});
+    await waitFor(() => expect(kennzahl('Betroffene')).toHaveTextContent('Stand unbekannt'));
+    expect(kennzahl('Evakuiert')).toHaveTextContent('Stand unbekannt');
+    expect(kennzahl('Kräfte')).toHaveTextContent('Stand unbekannt');
+    expect(within(paneel('Sichtung')).getByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(
+      within(paneel('Jüngste ETB-Einträge')).getByText('Daten nicht abrufbar'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="kennzahl-wert"] [aria-busy="true"]')).toBeNull();
   });
 });
 

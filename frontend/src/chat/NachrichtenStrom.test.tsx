@@ -65,6 +65,38 @@ describe('NachrichtenStrom', () => {
     expect(screen.getByText('Max')).toBeInTheDocument();
   });
 
+  it('ohne Nachrichten: „Noch keine Nachrichten“', () => {
+    renderMitProviders(
+      <NachrichtenStrom
+        nachrichten={[]}
+        eigeneBenutzerId={1}
+        darfSchreiben
+        onBearbeiten={vi.fn()}
+        onLoeschen={vi.fn()}
+        onHeraufstufen={vi.fn()}
+        onHeraufstufenAuftrag={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Noch keine Nachrichten')).toBeInTheDocument();
+  });
+
+  it('nicht geladen ist nicht leer: kein „Noch keine Nachrichten“, kein „Keine Daten“ (LLH-2376)', () => {
+    renderMitProviders(
+      <NachrichtenStrom
+        nachrichten={[]}
+        fehler
+        eigeneBenutzerId={1}
+        darfSchreiben
+        onBearbeiten={vi.fn()}
+        onLoeschen={vi.fn()}
+        onHeraufstufen={vi.fn()}
+        onHeraufstufenAuftrag={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Noch keine Nachrichten')).toBeNull();
+    expect(screen.queryByText('Keine Daten')).toBeNull();
+  });
+
   /**
    * Ein Strom ist keine Gliederung (LFH-826): bei 200 Nachrichten wären es 200 Sprungmarken in
    * der Überschriftenliste. Die Navigation je Nachricht trägt der Listenpunkt.

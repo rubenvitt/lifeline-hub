@@ -7,7 +7,7 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { appRouten } from '../App';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { benutzerFixture, einsatzFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
 import type {
@@ -17,6 +17,7 @@ import type {
   FahrzeugStatus,
   GeraetAnzeige,
 } from '../api/types';
+import { einsatzKeys } from '../api/queryKeys';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import {
   OHNE_VERBINDUNG_NICHT_AENDERBAR,
@@ -155,10 +156,10 @@ function stelleBereit({
   return { quittiert, gesendet, status, abgerufen, stand };
 }
 
-function renderApp(route: string) {
+function renderApp(route: string, client = neuerQueryClient()) {
   const router = createMemoryRouter(appRouten, { initialEntries: [route] });
   render(
-    <QueryClientProvider client={neuerQueryClient()}>
+    <QueryClientProvider client={client}>
       <ThemeModeProvider>
         <ConfigProvider>
           <AntApp>
@@ -322,6 +323,30 @@ describe('Einheitengerät — Status', () => {
     expect(await screen.findByText(OHNE_VERBINDUNG_NICHT_AENDERBAR)).toBeVisible();
     for (const f of within(gruppe).getAllByRole('button')) expect(f).toBeDisabled();
     expect(status).toEqual([]);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Status ohne Stand: „Einheit konnte nicht geladen werden“ statt „nicht gefunden“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/status');
+    expect(await screen.findByText('Einheit konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Einheit nicht gefunden')).toBeNull();
+  });
+
+  it('Statusliste ohne Stand: Ladefehler statt leerem Raster', async () => {
+    stelleBereit();
+    const client = neuerQueryClient();
+    // Die Seite steht erst nach der Sitzung; bis dahin räumte `gcTime: 0` den Eintrag weg.
+    client.setQueryDefaults(einsatzKeys.einheiten(7), { gcTime: Infinity });
+    client.setQueryData(einsatzKeys.einheiten(7), [einheit()]);
+    setzeOnline(false);
+    renderApp('/geraet/7/status', client);
+    expect(await screen.findByText('Statusliste konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Status setzen' })).toBeNull();
   });
 });
 

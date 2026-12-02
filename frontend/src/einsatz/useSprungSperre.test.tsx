@@ -4,9 +4,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { server } from '../test/server';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { freigabenFixture } from '../test/fixtures';
-import { useSprungSperre } from './useSprungSperre';
+import { useModulFreigabenStand, useSprungSperre } from './useSprungSperre';
 
 /**
  * Sprung-Sperre aus dem Cache der Freigaben (LFH-888): zwei Aufrufer, EIN Abruf; die Sperre folgt
@@ -54,5 +54,19 @@ describe('useSprungSperre (LFH-888)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(result.current('etb')).toBe(false);
     expect(abrufe).toBe(0);
+  });
+});
+
+describe('useModulFreigabenStand ohne Netz (LLH-2376)', () => {
+  it('ohne Netz angehalten und ohne Stand ist gescheitert, nicht ewig ladend', () => {
+    setzeOnline(false);
+    try {
+      const client = neuerQueryClient();
+      const { result } = renderHook(() => useModulFreigabenStand(7), { wrapper: wrapper(client) });
+      expect(result.current.freigaben).toBeUndefined();
+      expect(result.current.gescheitert).toBe(true);
+    } finally {
+      setzeOnline(true);
+    }
   });
 });

@@ -1334,6 +1334,29 @@ describe('PersonenPage', () => {
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt Leertext, keine Seitenleiste mit Nullen', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Personen nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatzAktiv);
+      server.use(meHandler(nutzer));
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/personen" element={<PersonenPage />} />
+        </Routes>,
+        { route: '/einsaetze/1/personen', client },
+      );
+
+      expect(await screen.findByText('Personen konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Keine Personen in dieser Sicht')).toBeNull();
+      expect(screen.queryByRole('complementary', { name: 'Lagebild der Betroffenen' })).toBeNull();
+    });
+  });
+
   /**
    * Veralteter Stand = `isError` mit Zeilen im Zwischenspeicher — nicht `isFetching`, nicht
    * `isStale`.

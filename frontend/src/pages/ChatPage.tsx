@@ -2,6 +2,7 @@ import { Alert, App, Breadcrumb, Button, Col, Row, Spin } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { angehaltenOhneStand, ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   CHAT_SEITENGROESSE,
@@ -458,6 +459,12 @@ export default function ChatPage() {
   const darfErfassen = darfImEinsatzErfassen(einsatz);
 
   const nachrichten = [...(nachrichtenQuery.data?.pages.flat() ?? [])].sort((a, b) => a.id - b.id);
+  // Nicht geladen ist nicht leer (LLH-2376): ohne Netz angehalten zählt wie gescheitert. Ohne
+  // Kanalliste gibt es keinen Kanal und also keinen Nachrichtenabruf; auch dann ist der Strom
+  // nicht geladen, nicht leer.
+  const kanaeleNichtGeladen = ohneStand(kanaeleQuery);
+  const nachrichtenNichtGeladen =
+    kanaeleNichtGeladen || nachrichtenQuery.isError || angehaltenOhneStand(nachrichtenQuery);
 
   // Wählbare/auflösbare Bezug-Objekte je Typ aus den (lazy geladenen) Listen.
   const bezugOptionen: BezugOptionen = {
@@ -570,6 +577,9 @@ export default function ChatPage() {
               darfSchreiben={darfSchreiben}
               onKanalAnlegen={kanalAnlegen}
               kanalSpeicherung={kanalSpeicherung}
+              ladend={kanaeleQuery.isLoading}
+              fehler={kanaeleNichtGeladen}
+              onNeuladen={() => void kanaeleQuery.refetch()}
             />
           </Col>
         )}
@@ -582,7 +592,7 @@ export default function ChatPage() {
           lg={istSchmal ? 24 : 19}
           style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
         >
-          {nachrichtenQuery.isError && (
+          {nachrichtenNichtGeladen && (
             <Alert
               type="error"
               showIcon
@@ -606,6 +616,7 @@ export default function ChatPage() {
                Sicht beim Wechsel nicht ans Ende, und die Pille zeigte eine Zahl aus fremden ids. */
             key={kanalId ?? 'kein-kanal'}
             nachrichten={nachrichten}
+            fehler={nachrichtenNichtGeladen}
             eigeneSendungen={eigeneSendungen}
             kopfImFenster={kopfImFenster}
             eigeneBenutzerId={benutzer?.id ?? null}

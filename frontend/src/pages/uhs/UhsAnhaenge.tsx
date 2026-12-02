@@ -8,6 +8,7 @@ import {
   listeUhsAnhaenge,
   uhsAnhangDownloadPfad,
 } from '../../api/einsatzUhs';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { AnhangZugriff, Uhs } from '../../api/types';
 import ErfassungsAnhaenge from '../../components/erfassungsAnhaenge/ErfassungsAnhaenge';
@@ -75,6 +76,8 @@ function UhsAnhangZugriffe({ einsatzId, uhsId }: { einsatzId: number; uhsId: num
     enabled: offen,
     retry: false,
   });
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht „Noch keine Zugriffe“ (LLH-2376).
+  const nichtGeladen = query.isError || angehaltenOhneStand(query);
   const spalten: KatalogSpalte<AnhangZugriff>[] = [
     {
       title: 'Wann',
@@ -102,7 +105,7 @@ function UhsAnhangZugriffe({ einsatzId, uhsId }: { einsatzId: number; uhsId: num
         {
           key: 'zugriffe',
           label: 'Zugriffe',
-          children: query.isError ? (
+          children: nichtGeladen ? (
             <Alert type="error" showIcon title="Zugriffe konnten nicht geladen werden" />
           ) : (
             <KatalogTabelle<AnhangZugriff>

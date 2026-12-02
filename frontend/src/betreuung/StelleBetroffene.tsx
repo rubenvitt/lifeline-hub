@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { ohneStand } from '../api/abrufZustand';
 import { listePersonen } from '../api/einsatzPerson';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Person } from '../api/types';
@@ -37,14 +38,14 @@ export default function StelleBetroffene({
   );
 
   const daten = query.data ?? [];
-  const zustand =
-    query.isError && query.data == null
-      ? 'fehler'
-      : query.isLoading
-        ? 'laden'
-        : daten.length === 0
-          ? 'leer'
-          : 'daten';
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht „Niemand …“ (LLH-2376).
+  const zustand = ohneStand(query)
+    ? 'fehler'
+    : query.isLoading
+      ? 'laden'
+      : daten.length === 0
+        ? 'leer'
+        : 'daten';
   return (
     <PaneelZustand
       zustand={zustand}

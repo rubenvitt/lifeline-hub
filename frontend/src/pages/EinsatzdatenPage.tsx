@@ -102,7 +102,7 @@ import {
 } from '../api/eingabegrenzen';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listeFahrzeuge } from '../api/fahrzeuge';
-import { abrufZustand, type AbrufZustand } from '../api/abrufZustand';
+import { abrufZustand, angehaltenOhneStand, type AbrufZustand } from '../api/abrufZustand';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
   rufnameFilter,
@@ -585,13 +585,15 @@ function useFahrzeugeQuelle(einsatzId: number): {
     queryFn: () => listeEinsatzFahrzeuge(einsatzId),
     enabled: frei,
   });
-  const zustand: AbrufZustand = freigabenQuery.isError
-    ? 'fehler'
-    : freigabenQuery.data == null
-      ? 'laden'
-      : !frei
-        ? 'gesperrt'
-        : abrufZustand(fahrzeugeQuery);
+  // Ohne Netz angehaltene Freigaben laden nicht: Fehler statt endlosem Laden (LLH-2376).
+  const zustand: AbrufZustand =
+    freigabenQuery.isError || angehaltenOhneStand(freigabenQuery)
+      ? 'fehler'
+      : freigabenQuery.data == null
+        ? 'laden'
+        : !frei
+          ? 'gesperrt'
+          : abrufZustand(fahrzeugeQuery);
   const fahrzeuge = zustand === 'daten' ? (fahrzeugeQuery.data ?? []) : [];
   return {
     zustand,
@@ -898,7 +900,9 @@ function FuehrungsstellePaneel({
   const fahrzeugQuelle = useFahrzeugeQuelle(einsatzId);
   // `?paneel=fuehrungsstelle` aus der Startliste im Überblick (LLH-1815): erst, wenn die
   // Führungsstelle steht (auch als Fehler), sonst fehlte die Zeile „Einsatzleiter“ als Fokusziel.
-  const sprungRef = usePaneelSprung('fuehrungsstelle', !query.isPending);
+  // Ohne Netz angehalten steht das Paneel als Fehler (LLH-2376): auch dann ist der Sprung fällig.
+  const angehalten = angehaltenOhneStand(query);
+  const sprungRef = usePaneelSprung('fuehrungsstelle', !query.isPending || angehalten);
 
   const fs = query.data;
   const text = (
@@ -942,7 +946,7 @@ function FuehrungsstellePaneel({
         meta={<PaneelVermerk vermerk={juengsterVermerk(fs?.vermerke, FUEHRUNGSSTELLE_FELDER)} />}
       >
         <PaneelZustand
-          zustand={query.isPending ? 'laden' : query.isError ? 'fehler' : 'daten'}
+          zustand={query.isError || angehalten ? 'fehler' : query.isPending ? 'laden' : 'daten'}
           titel="Eigene Führungsstelle"
           leerText=""
           onNeuladen={() => void query.refetch()}
@@ -1994,7 +1998,9 @@ function FuehrungAbschnitt({
   });
   // `?paneel=fuehrung` (Hinweisband „Führung zurückholen“, LLH-1850): einmal zum Paneel rollen,
   // sobald es steht (auch als Fehlerzustand). Kein Fokus: das Band nennt den Knopf selbst.
-  const targetRef = usePaneelSprung('fuehrung', !q.isPending, { fokus: false });
+  // Ohne Netz angehalten steht der Fehlerzustand statt endlosem Laden (LLH-2376).
+  const angehalten = angehaltenOhneStand(q);
+  const targetRef = usePaneelSprung('fuehrung', !q.isPending || angehalten, { fokus: false });
   return (
     <div ref={targetRef} data-lfh="fuehrung-abschnitt">
       {q.data ? (
@@ -2008,7 +2014,7 @@ function FuehrungAbschnitt({
         // Ein gescheiterter Abruf steht am Platz des Paneels, mit „Erneut laden“ (PaneelZustand).
         <Paneel titel="Führung" style={{ marginTop: token.marginLG }}>
           <PaneelZustand
-            zustand={q.isError ? 'fehler' : 'laden'}
+            zustand={q.isError || angehalten ? 'fehler' : 'laden'}
             titel="Führung"
             leerText=""
             onNeuladen={() => void q.refetch()}

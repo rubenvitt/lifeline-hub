@@ -8,6 +8,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { AutoComplete, Button, Space, theme } from 'antd';
+import { ohneStand } from '../api/abrufZustand';
 import { listeBenutzer } from '../api/benutzer';
 import { globalKeys, type ZugangsprotokollSpur } from '../api/queryKeys';
 import type {
@@ -360,7 +361,8 @@ function SpurSicht<T extends { id: number }>({
   const { query, stand } = kette;
   const zeilen = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
   // Ohne Stand behauptet die Seite nichts über den Bestand: kein Leertext unter dem Fehler.
-  if (query.isError && query.data === undefined) {
+  // Ohne Netz angehalten ebenso (LLH-2376).
+  if (ohneStand(query)) {
     return (
       <SeitenFehler
         text={`${bezeichnung} nicht ladbar`}

@@ -1296,6 +1296,56 @@ describe('Verpflegung — Portionen buchen und Fehlmenge melden (LFH-1044)', () 
   });
 });
 
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  it('Patientenliste ohne Stand: Ladefehler statt „Noch keine Patienten“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/patienten');
+    expect(await screen.findByText('Patienten konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Patienten in dieser Unfallhilfsstelle')).toBeNull();
+  });
+
+  it('Bereich „UHS“ ohne Stand: „UHS konnte nicht geladen werden“ statt endlosem Laden', async () => {
+    stelleBereit(geraet({ ansicht: 'uhs-laptop', bezeichnung: 'Laptop 1' }));
+    setzeOnline(false);
+    renderApp('/geraet/7/stelle');
+    expect(await screen.findByText('UHS konnte nicht geladen werden')).toBeInTheDocument();
+    expect(document.querySelector('.ant-spin')).toBeNull();
+  });
+});
+
+describe('ohne Netz: der Einsatz ist nicht geladen, nicht „nicht gefunden“ (LLH-2376)', () => {
+  // Die Gerätehülle fängt eine angehaltene Einsatz-Abfrage nicht ab wie `EinsatzLayout`: die
+  // geteilten Seiten sagen es selbst.
+  const brGeraet = geraet({
+    ansicht: 'bereitstellungsraum',
+    uhs_id: null,
+    stelle_id: 4,
+    stelle: 'BR Sportplatz',
+    bezeichnung: 'Tablet BR',
+  });
+  const vGeraet = geraet({
+    ansicht: 'verpflegung',
+    uhs_id: null,
+    stelle_id: null,
+    stelle: null,
+    bezeichnung: 'Ausgabe Deich',
+  });
+  it.each([
+    ['Patientenansicht', geraet(), '/geraet/7/patienten/10'],
+    ['Aufnahme', geraet(), '/geraet/7/aufnahme'],
+    ['Grundriss', geraet({ ansicht: 'uhs-laptop' }), '/geraet/7/uhs/2'],
+    ['Bereitstellungsraum', brGeraet, '/geraet/7/br/4'],
+    ['Verpflegung', vGeraet, '/geraet/7/verpflegung'],
+  ])('%s', async (_name, g, route) => {
+    stelleBereit(g);
+    setzeOnline(false);
+    renderApp(route);
+    expect(await screen.findByText('Einsatz konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Einsatz nicht gefunden oder kein Zugriff')).toBeNull();
+  });
+});
+
 describe('Bausteine', () => {
   it('kopplungRestText: ganze Stunden ab einer Stunde, darunter Minuten (LLH-1734)', () => {
     // Abgerundet, lieber früher gewarnt; die letzte Minute heißt „1 min“, nicht „0 min“.

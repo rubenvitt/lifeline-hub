@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderMitProviders } from '../test/utils';
+import { PANEEL_FEHLER_TITEL } from '../components/instrument/PaneelZustand';
 import KanalListe, { sortiereKanaele } from './KanalListe';
 import type { ChatKanal } from '../api/types';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -84,6 +85,58 @@ describe('KanalListe', () => {
     );
     expect(screen.getByText('Noch keine Kanäle')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kanal anlegen' })).not.toBeInTheDocument();
+  });
+
+  it('ohne Netz, ohne Stand: Fehlerzustand mit „Erneut abrufen“, weder „0“ noch „Noch keine Kanäle“ (LLH-2376)', async () => {
+    const onNeuladen = vi.fn();
+    renderMitProviders(
+      <KanalListe
+        kanaele={[]}
+        aktiverKanalId={null}
+        onWechsel={vi.fn()}
+        darfSchreiben
+        onKanalAnlegen={vi.fn()}
+        fehler
+        onNeuladen={onNeuladen}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(PANEEL_FEHLER_TITEL);
+    expect(screen.queryByText('Noch keine Kanäle')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kanal anlegen' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut abrufen' }));
+    expect(onNeuladen).toHaveBeenCalledTimes(1);
+  });
+
+  it('während des Ladens weder „0“ noch „Noch keine Kanäle“ (LLH-2376)', () => {
+    renderMitProviders(
+      <KanalListe
+        kanaele={[]}
+        aktiverKanalId={null}
+        onWechsel={vi.fn()}
+        darfSchreiben
+        onKanalAnlegen={vi.fn()}
+        ladend
+      />,
+    );
+    expect(screen.getByLabelText('Kanäle wird geladen')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Kanäle')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('mit Stand bleiben die Kanäle trotz Fehler stehen (LLH-2376)', () => {
+    renderMitProviders(
+      <KanalListe
+        kanaele={[kanal()]}
+        aktiverKanalId={1}
+        onWechsel={vi.fn()}
+        darfSchreiben
+        onKanalAnlegen={vi.fn()}
+        fehler
+      />,
+    );
+    expect(screen.getByText('Allgemein')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('zeigt die Zahl der Ungelesenen (Zahl + Wort) und die letzte Nachrichtenzeit', () => {

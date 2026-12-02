@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ladeModulFreigaben } from '../api/einsaetze';
+import { angehaltenOhneStand } from '../api/abrufZustand';
+import { NetzFehler } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
 import { SeitenFehler, SeitenSackgasse } from '../components/SeitenZustand';
@@ -17,7 +19,7 @@ import { freiesRueckwegModul, istKeyFreigegeben, modulName, modulZielRoute } fro
  * zweiten Abruf prüft.
  *
  * **Fail-closed:** Solange die Freigabe nicht ermittelt ist, gilt `laden`; scheitert der Abruf,
- * gilt `fehler`. Beide zeigen keine Daten (Review LFH-548). Der Einsatzrahmen allein reicht
+ * gilt `fehler`, ebenso ohne Netz angehalten (LLH-2376). Beide zeigen keine Daten (Review LFH-548). Der Einsatzrahmen allein reicht
  * nicht: Er rendert die Seite bei gescheitertem Abruf unverändert (Spec `modul-freigabe`).
  */
 export type ModulFreigabe =
@@ -33,10 +35,10 @@ export function useModulFreigabe(einsatzId: number, key: string): ModulFreigabe 
   });
   const freigaben = freigabenQuery.data;
   if (freigaben == null) {
-    if (freigabenQuery.isError) {
+    if (freigabenQuery.isError || angehaltenOhneStand(freigabenQuery)) {
       return {
         zustand: 'fehler',
-        fehler: freigabenQuery.error,
+        fehler: freigabenQuery.error ?? new NetzFehler(),
         wiederholen: () => void freigabenQuery.refetch(),
       };
     }

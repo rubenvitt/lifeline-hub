@@ -2,9 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import OfflineVorhandeneModal from './OfflineVorhandeneModal';
 
 const DATEIEN = [
@@ -171,5 +171,19 @@ describe('OfflineVorhandeneModal — Rückfrage vor dem Verwerfen (LLH-2010)', (
     expect(
       await screen.findByText('Die Eingaben in „Gebaute Region übernehmen“ gehen verloren.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    mock();
+    renderMitProviders(<Harness />);
+    expect(
+      await screen.findByText('Dateien im Karten-Verzeichnis konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Keine neuen Dateien im Karten-Verzeichnis')).toBeNull();
   });
 });

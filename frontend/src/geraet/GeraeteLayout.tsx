@@ -3,6 +3,7 @@ import { theme } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Funktionsansicht, GeraetAnzeige, ModulFreigaben } from '../api/types';
@@ -522,7 +523,7 @@ function GeraeteHuelle({ geraet }: { geraet: GeraetAnzeige }) {
         <UebungsBand
           einsatz={einsatzQuery.data}
           klebend={false}
-          unbekannt={einsatzQuery.isError && !einsatzQuery.data}
+          unbekannt={ohneStand(einsatzQuery)}
         />
         <LiveStatusBanner benutzerId={benutzer?.id} geraet />
         <SpiegelBand einsatz={einsatzQuery.data} />

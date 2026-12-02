@@ -2,6 +2,7 @@ import { App, Button, Input, Modal, Spin } from 'antd';
 import { Liste, ListenEintrag, ListenEintragMeta } from '../components/Liste';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SeitenFehler } from '../components/SeitenZustand';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import { useVerwerfenSchutz } from '../components/VerlassenRueckfrage';
 import { useZeilenFehler } from '../components/useZeilenFehler';
@@ -10,6 +11,7 @@ import {
   registriereOfflineKarte,
   type VorhandeneKarte,
 } from '../api/offlineKarten';
+import { ohneStand } from '../api/abrufZustand';
 import { invalidiereKarte } from './invalidiereKarte';
 import { formatGroesse } from './formatGroesse';
 import { globalKeys } from '../api/queryKeys';
@@ -99,6 +101,14 @@ export default function OfflineVorhandeneModal({
           <div style={{ textAlign: 'center', padding: 'var(--lfh-luft-5)' }}>
             <Spin />
           </div>
+        ) : ohneStand(vorhandeneQuery) ? (
+          // Gescheitert oder ohne Netz angehalten ist das Verzeichnis nicht gelesen, nicht leer
+          // (LLH-2376): „Keine neuen Dateien“ behauptete sonst einen Bestand.
+          <SeitenFehler
+            text="Dateien im Karten-Verzeichnis konnten nicht geladen werden"
+            ursache={vorhandeneQuery.error}
+            onWiederholen={() => void vorhandeneQuery.refetch()}
+          />
         ) : (
           <Liste
             // Ohne `unterEbene`, die Eintragstitel sind keine Überschriften (LFH-826): der

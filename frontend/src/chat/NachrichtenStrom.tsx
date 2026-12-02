@@ -78,6 +78,11 @@ interface Props {
   kopfImFenster?: boolean;
   /** Ob an Bild-Anhängen der Original-Verweis steht (`darfOriginalLaden`, LFH-747). */
   darfOriginal?: boolean;
+  /**
+   * Ohne Stand gescheitert oder ohne Netz angehalten (LLH-2376). Die Meldung gehört der Seite;
+   * hier nur die Unterdrückung von „Noch keine Nachrichten“.
+   */
+  fehler?: boolean;
 }
 
 /** Heraufstufen in ein Modul: ohne dessen Freigabe gesperrt, der Grund steht im Etikett. */
@@ -113,6 +118,7 @@ export default function NachrichtenStrom({
   eigeneSendungen = 0,
   darfOriginal = false,
   kopfImFenster = true,
+  fehler = false,
 }: Props) {
   const behaelter = useRef<HTMLDivElement>(null);
   const { token } = theme.useToken();
@@ -320,7 +326,9 @@ export default function NachrichtenStrom({
         // keine Gliederung, 200 Nachrichten wären 200 Sprungmarken. Autor und Zeit sind Meta, die
         // Navigation je Nachricht trägt der Listenpunkt.
         dataSource={nachrichten}
-        emptyText="Noch keine Nachrichten"
+        // Nicht geladen ist nicht leer (LLH-2376): ohne Stand kein Leertext. Leer statt
+        // weggelassen, sonst trüge `Liste` ihr „Keine Daten“ ein.
+        emptyText={fehler ? '' : 'Noch keine Nachrichten'}
         renderItem={(n) => {
           const geloescht = n.geloescht_at !== null;
           const heraufgestuft = n.etb_eintrag_id !== null;

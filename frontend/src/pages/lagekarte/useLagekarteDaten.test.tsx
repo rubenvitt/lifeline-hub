@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { theme } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider, dehydrate, hydrate } from '@tanstack/
 import { PALETTE } from '@einsatzzeichen/schema';
 import type { ReactNode } from 'react';
 import { server } from '../../test/server';
-import { neuerQueryClient } from '../../test/utils';
+import { neuerQueryClient, setzeOnline } from '../../test/utils';
+import { einsatzKeys } from '../../api/queryKeys';
 import { gefahrengebietStil } from './zonenStil';
 import { freigabenFixture } from '../../test/fixtures';
 import type { ModulFreigabe } from '../../api/types';
@@ -328,6 +329,52 @@ describe('useLagekarteDaten fehlerhafteQuellen', () => {
       { wrapper: wrapper() },
     );
     await waitFor(() => expect(result.current.fehlerhafteQuellen).toEqual(['Gesicherter Stand']));
+  });
+});
+
+describe('useLagekarteDaten ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  /** Kaltstart ohne Netz: vorbelegt ist nur, was das vorgehaltene Lagebild mitbringt. */
+  function ohneNetz(vorbelegt: [readonly unknown[], unknown][]) {
+    const client = neuerQueryClient();
+    for (const [key, daten] of vorbelegt) {
+      client.setQueryDefaults(key, { staleTime: Infinity });
+      client.setQueryData(key, daten);
+    }
+    setzeOnline(false);
+    return renderHook(() => useLagekarteDaten({ einsatzId: 5, zeigeZonen: true }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+  }
+
+  it('nennt angehaltene Quellen ohne Stand im Ausfall, vorgehaltene nicht', async () => {
+    const { result } = ohneNetz([
+      [einsatzKeys.einsatz(5), { id: 5, bezeichnung: 'T', status: 'aktiv' }],
+      [einsatzKeys.modulFreigaben(5), freigabenFixture()],
+      [einsatzKeys.uhs(5), []],
+    ]);
+    await waitFor(() => expect(result.current.fehlerhafteQuellen).toContain('Einheiten'));
+    expect(result.current.fehlerhafteQuellen).toEqual(
+      expect.arrayContaining(['Schäden', 'Zonen', 'Betroffene', 'Betreuungsstellen']),
+    );
+    expect(result.current.fehlerhafteQuellen).not.toContain('Unfallhilfsstellen');
+    expect(result.current.fehlerhafteQuellen).not.toContain('Einsatzdaten');
+    expect(result.current.fehlerhafteQuellen).not.toContain('Berechtigungen');
+    // Die Karte wartet nicht endlos: angehalten zählt wie gescheitert.
+    expect(result.current.markerLaden).toBe(false);
+  });
+
+  it('ohne Freigaben stehen die „Berechtigungen“ im Ausfall', async () => {
+    const { result } = ohneNetz([
+      [einsatzKeys.einsatz(5), { id: 5, bezeichnung: 'T', status: 'aktiv' }],
+    ]);
+    await waitFor(() => expect(result.current.fehlerhafteQuellen).toContain('Berechtigungen'));
+    expect(result.current.fehlerhafteQuellen).not.toContain('Einsatzdaten');
+    // Wie gescheiterte Freigaben: die Startansicht wartet nicht auf ein Netz.
+    expect(result.current.markerLaden).toBe(false);
   });
 });
 

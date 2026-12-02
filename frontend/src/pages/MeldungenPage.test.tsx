@@ -443,6 +443,27 @@ describe('MeldungenPage', () => {
       expect(screen.getByText('— offen · — abgeschlossen')).toBeInTheDocument();
     });
 
+    // Ohne Netz nicht geladen ist nicht leer (LLH-2376): die Kennzahlen zeigen „Stand unbekannt“,
+    // keine „0“.
+    it('zeigt ohne Netz und ohne Stand die Kennzahlen als unbekannt, keine Null (LLH-2376)', async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+      client.setQueryData(einsatzKeys.einsatz(1), await ladeEinsatz(1));
+      setzeOnline(false);
+      renderPage(undefined, client);
+      const band = await screen.findByRole('group', { name: 'Meldungen in Zahlen' });
+      const wert = (titel: string) =>
+        within(band)
+          .getByText(titel)
+          .closest('[data-lfh="kennzahl"]')!
+          .querySelector('[data-lfh="kennzahl-wert"]')!.textContent;
+      await screen.findByText('Meldungen konnten nicht geladen werden');
+      for (const titel of ['Unbearbeitet', 'In Arbeit', 'Bestätigung überfällig', 'Erledigt']) {
+        expect(wert(titel)).toBe('?');
+      }
+      expect(within(band).getAllByText('Stand unbekannt')).toHaveLength(4);
+    });
+
     it('zeigt bei einem Fehler mit Bestand die Zeilen und den veralteten Stand', async () => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       renderPage(undefined, client);

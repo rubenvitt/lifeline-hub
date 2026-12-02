@@ -12,6 +12,7 @@ import {
   type PersonAnlegenEingabe,
 } from '../api/einsatzPerson';
 import { listeMeldungen } from '../api/meldungen';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Meldung, Person, UhsZielAuswahl } from '../api/types';
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
@@ -224,6 +225,24 @@ export default function GeraetKontaktePage() {
   // Am Spiegel wird die Erfassung zum Antrag (LLH-1492, D13).
   const darfErfassen = darfBeantragen(einsatzQuery.data) && stelle != null;
 
+  // Die eigenen vorgemerkten Kontakte stehen auch ohne geladenen Stand (LLH-2376).
+  const vorgemerkteZeilen = eigeneVorgemerkt.map((v) => (
+    <KontaktZeile
+      key={v.antrag ? `antrag-${v.antrag.id}` : (v.id ?? v.erstellt_at)}
+      reg="R-…"
+      zeit={
+        v.aktion.daten.zeitpunkt_at
+          ? zeitKurz(v.aktion.daten.zeitpunkt_at, konventionen)
+          : v.antrag
+            ? zeitKurz(v.erstellt_at, konventionen)
+            : ''
+      }
+      anlass={v.aktion.daten.anlass ? ANLASS_WORT[v.aktion.daten.anlass] : undefined}
+      marke={{ ton: 'achtung', wort: v.antrag ? 'beantragt' : 'vorgemerkt' }}
+    />
+  ));
+  const personenAngehalten = angehaltenOhneStand(personenQuery);
+
   return (
     <EinsatzSeite
       titel="Kontakte"
@@ -244,8 +263,13 @@ export default function GeraetKontaktePage() {
       }
     >
       <Paneel titel="Kontakte der Einheit" koerperPolster>
-        {personenQuery.isError ? (
-          <Alert type="error" showIcon title="Kontakte konnten nicht geladen werden" />
+        {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376); die eigenen
+            vorgemerkten stehen darunter. */}
+        {personenQuery.isError || personenAngehalten ? (
+          <Stapel abstand="xs">
+            <Alert type="error" showIcon title="Kontakte konnten nicht geladen werden" />
+            {personenAngehalten && vorgemerkteZeilen}
+          </Stapel>
         ) : personenQuery.isLoading ? (
           <Spin />
         ) : kontakte.length === 0 && eigeneVorgemerkt.length === 0 ? (
@@ -253,21 +277,7 @@ export default function GeraetKontaktePage() {
         ) : (
           <div data-lfh="kontakt-liste">
             <Stapel abstand="xs">
-              {eigeneVorgemerkt.map((v) => (
-                <KontaktZeile
-                  key={v.antrag ? `antrag-${v.antrag.id}` : (v.id ?? v.erstellt_at)}
-                  reg="R-…"
-                  zeit={
-                    v.aktion.daten.zeitpunkt_at
-                      ? zeitKurz(v.aktion.daten.zeitpunkt_at, konventionen)
-                      : v.antrag
-                        ? zeitKurz(v.erstellt_at, konventionen)
-                        : ''
-                  }
-                  anlass={v.aktion.daten.anlass ? ANLASS_WORT[v.aktion.daten.anlass] : undefined}
-                  marke={{ ton: 'achtung', wort: v.antrag ? 'beantragt' : 'vorgemerkt' }}
-                />
-              ))}
+              {vorgemerkteZeilen}
               {kontakte.map((p) => {
                 const meldung = p.meldung_id != null ? meldungen.get(p.meldung_id) : undefined;
                 const frist = meldung?.bestaetigung_frist_at

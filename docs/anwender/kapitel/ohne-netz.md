@@ -94,17 +94,22 @@ leer sein. Vorgehalten werden:
 Nicht vorgehalten werden unter anderem der Meldungseingang, die Erinnerungen, der Chat, das
 Informationstelefon, die Daten der Fernmeldeskizze, die Mitglieder des Einsatzes samt ihrer
 Führungsfunktionen und die Lagebesprechungen. Eine Seite davon, die mit Netz geladen war und offen
-bleibt, zeigt ihren letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er:
+bleibt, zeigt ihren letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er,
+und die Seite sagt das, statt eine leere Liste oder eine „0“ zu zeigen:
 
-- Die Seite „Meldungen“ nennt „Meldungen konnten nicht geladen werden“ mit „Erneut abrufen“. Die
-  eigenen vorgemerkten Meldungen stehen darüber unter „Nicht gesendet“, Erfassen geht.
+- Die Seite „Meldungen“ nennt „Meldungen konnten nicht geladen werden“ mit „Erneut abrufen“, die
+  Zahlen darüber stehen auf „Stand unbekannt“. Die eigenen vorgemerkten Meldungen stehen darüber
+  unter „Nicht gesendet“, Erfassen geht.
 - Der Kommunikationsplan nennt die Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den
-  Einstellungen bleibt leer.
-- Bei der Lagebesprechung fehlen Termin und Verlauf; die Zahlen der Vorbereitung kommen aus dem
-  Vorgehaltenen.
+  Einstellungen „Mitglieder konnten nicht geladen werden“.
+- Bei der Lagebesprechung stehen „Stand der Lagebesprechung konnte nicht geladen werden“ und
+  „Verlauf der Lagebesprechungen konnte nicht geladen werden“; die Zahlen der Vorbereitung kommen
+  aus dem Vorgehaltenen.
 
-Zeigt eine Seite dann nur „0“ oder eine leere Liste, etwa die Zahlen über den Meldungen oder „kein
-Termin“ bei der Lagebesprechung, heißt das ohne Netz nicht, dass es nichts gibt.
+So hält es jede Seite: Was ohne Netz nie geladen wurde, steht als „… konnte nicht geladen werden“,
+„nicht geladen“ oder „Stand unbekannt“ da, nie als „Noch keine …“. War ein Einsatz auf dem Gerät nie
+mit Netz geöffnet, heißt es schon für den ganzen Einsatz „Einsatz konnte nicht geladen werden“.
+Kommt das Netz zurück, lädt die Seite von selbst nach.
 
 **Grenze: 24 Stunden.** Ein vorgehaltener Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung zum Server. Startet die App ohne Netz mit einem älteren Stand, verwirft sie ihn. Nach

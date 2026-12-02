@@ -1,11 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { AktualisierungsStatus } from '../api/offlineKarten';
 import { mitProzessZone } from '../test/prozessZone';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import type { BauJob, OfflineKarte, OfflineKatalogEintrag } from '../api/offlineKarten';
 import OfflineKartenVerwaltung from './OfflineKartenVerwaltung';
@@ -906,4 +906,18 @@ describe('OfflineKartenVerwaltung · automatische Aktualisierung (LFH-993)', () 
       expect(getroffen).toBe(true);
     },
   );
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    mockBasis(admin);
+    render();
+    expect(
+      await screen.findByText('Offline-Karten konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Offline-Karten')).toBeNull();
+  });
 });

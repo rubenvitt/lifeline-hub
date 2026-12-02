@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { ladeModulFreigaben } from '../api/einsaetze';
+import { ohneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
 import { istSprungGesperrt } from './modulRegistry';
@@ -19,6 +20,7 @@ export function useModulFreigaben(einsatzId: number): ModulFreigaben | undefined
  * mit bekannter Freigabe abfragt, stünde sonst bei gescheiterten Freigaben für immer im Laden.
  * `gescheitert` gilt nur ohne Daten; ein alter Stand im Cache bleibt maßgeblich. `laedt` zeigt
  * einen laufenden Abruf, auch über einem alten Stand: ein Schnappschuss wartet darauf (LLH-1557).
+ * Ohne Netz angehalten und ohne Stand ist ebenfalls gescheitert (LLH-2376): es kommt nichts.
  */
 export function useModulFreigabenStand(einsatzId: number): {
   freigaben: ModulFreigaben | undefined;
@@ -37,7 +39,7 @@ export function useModulFreigabenStand(einsatzId: number): {
   const wiederholen = useCallback(() => void refetch(), [refetch]);
   return {
     freigaben: query.data,
-    gescheitert: query.isError && query.data === undefined,
+    gescheitert: ohneStand(query),
     laedt: query.isFetching,
     wiederholen,
   };

@@ -31,6 +31,8 @@ import {
 } from '../components/instrument';
 import { ErfassungsModal } from '../components/Erfassung';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
+import { SeitenFehler } from '../components/SeitenZustand';
+import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
 import { useAuth } from '../auth/AuthContext';
 import { LETZTE_EINSATZLEITUNG_TEXT } from '../stammdaten/rechteText';
 import { EINSATZ_ROLLE_OPTIONEN } from '../einsatz/einsatzRolle';
@@ -225,6 +227,9 @@ export default function MitgliederAbschnitt({
     queryKey: einsatzKeys.mitglieder(einsatzId),
     queryFn: () => ladeMitglieder(einsatzId),
   });
+  // Gescheitert oder ohne Netz angehalten, ohne Stand: die Tabelle behauptete sonst „Keine Daten“
+  // (LLH-2376).
+  const mitgliederFehler = useFehlerOhneDaten(mitgliederQuery);
   /*
    * Die Auswahl kommt vom Einsatz, nicht aus der Benutzerverwaltung (LFH-1141, Spec
    * `einsatz-zugriff`): dieselbe Tür wie das Aufnehmen, also auch für eine Einsatzleitung ohne
@@ -568,16 +573,28 @@ export default function MitgliederAbschnitt({
           />
         </div>
       )}
-      <KatalogTabelle<MitgliedAnzeige>
-        rowKey="benutzer_id"
-        size="small"
-        pagination={false}
-        loading={mitgliederQuery.isLoading}
-        columns={spalten}
-        dataSource={mitglieder}
-        gedaechtnis={gedaechtnis}
-        mehrzahl="Mitgliedern"
-      />
+      {/* Der Ladefehler tritt an die Stelle der Tabelle, wie auf der Benutzerseite (LLH-2376). */}
+      {mitgliederFehler.gescheitert ? (
+        <div style={{ padding: token.padding }}>
+          <SeitenFehler
+            text="Mitglieder konnten nicht geladen werden"
+            ursache={mitgliederFehler.fehler}
+            laedt={mitgliederFehler.laedt}
+            onWiederholen={() => void mitgliederQuery.refetch()}
+          />
+        </div>
+      ) : (
+        <KatalogTabelle<MitgliedAnzeige>
+          rowKey="benutzer_id"
+          size="small"
+          pagination={false}
+          loading={mitgliederQuery.isLoading}
+          columns={spalten}
+          dataSource={mitglieder}
+          gedaechtnis={gedaechtnis}
+          mehrzahl="Mitgliedern"
+        />
+      )}
       {stelleZiel !== null &&
         stelleZiel.einsatzId === einsatzId &&
         darfFuehrungsstelleVerwalten && (

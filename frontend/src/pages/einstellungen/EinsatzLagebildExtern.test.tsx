@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
 import type { LagebildFreigabeAnzeige } from '../../api/types';
 import EinsatzLagebildExtern, { freigabeZeile } from './EinsatzLagebildExtern';
 
@@ -152,5 +152,17 @@ describe('EinsatzLagebildExtern', () => {
     expect(await screen.findByText('Empfänger 1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Link ausgeben/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /widerrufen/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    bereit();
+    renderMitProviders(<EinsatzLagebildExtern einsatzId={1} darf />);
+    expect(await screen.findByText('Lagebild für Externe nicht ladbar')).toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Link ausgegeben')).toBeNull();
   });
 });

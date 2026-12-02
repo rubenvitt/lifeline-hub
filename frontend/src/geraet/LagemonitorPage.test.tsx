@@ -6,7 +6,7 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { appRouten } from '../App';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { benutzerFixture, einsatzFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
 import type { GeraetAnzeige, LagemonitorAnzeige, LagemonitorKachel } from '../api/types';
@@ -934,5 +934,21 @@ describe('Lagemonitor — Livebild der Drohne (LLH-2109)', () => {
     renderApp('/geraet/7/monitor');
     await screen.findByRole('region', { name: 'Livebild' });
     expect(document.querySelector('[data-lfh="livebild-nebenspalte"]')).toBeNull();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: „Lagebild nicht erreichbar“ statt „wird geladen“, Alarmzeile unvollständig', async () => {
+    bereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/monitor');
+    expect(await screen.findByText('Lagebild nicht erreichbar')).toBeInTheDocument();
+    expect(screen.queryByText('Lagebild wird geladen …')).toBeNull();
+    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    expect(zeile).toHaveAttribute('data-stand', 'unvollstaendig');
+    const leiste = document.querySelector<HTMLElement>('[data-lfh="monitor-statusleiste"]')!;
+    expect(within(leiste).getByText('Einsatzart nicht geladen')).toBeInTheDocument();
   });
 });

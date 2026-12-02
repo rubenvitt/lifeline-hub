@@ -3,11 +3,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { AnmeldeEintrag, BenutzerAnzeige, Zugangsaenderung } from '../api/types';
 import { ZUGANGSPROTOKOLL_SEITE } from '../api/zugangsprotokoll';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
 import ZugangsprotokollPage, { parseZugangsprotokollFilter } from './ZugangsprotokollPage';
 import { tippeZeit, zeitFeld } from '../test/zeitEingabe';
@@ -298,6 +298,18 @@ describe('ZugangsprotokollPage', () => {
   it('leitet die Führungskraft in die Verwaltung zurück', async () => {
     zeige(ME_FK);
     expect(await screen.findByText('Übersicht')).toBeInTheDocument();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  mitProzessZone('Europe/Berlin');
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: „nicht ladbar“ statt „Keine Zugangsänderungen“', async () => {
+    setzeOnline(false);
+    zeige();
+    expect(await screen.findByText('Zugangsänderungen nicht ladbar')).toBeInTheDocument();
+    expect(screen.queryByText('Keine Zugangsänderungen')).toBeNull();
   });
 });
 
