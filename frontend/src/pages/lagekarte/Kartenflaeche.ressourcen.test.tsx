@@ -89,6 +89,7 @@ vi.mock('maplibre-gl', () => {
     LngLatBounds: Leer,
     setWorkerUrl: vi.fn(),
     setWorkerCount: vi.fn(),
+    addProtocol: vi.fn(),
   };
   return { ...modul, default: modul };
 });

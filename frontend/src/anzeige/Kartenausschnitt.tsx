@@ -11,6 +11,7 @@ import {
   baueBasemapStyle,
   defaultModus,
 } from '../pages/lagekarte/basemapStil';
+import { registriereOnlineStilProtokoll } from '../pages/lagekarte/onlineStilProtokoll';
 import { KARTE_NICHT_DARSTELLBAR, wennDarstellbar } from '../pages/lagekarte/kartenGrafik';
 import { PUNKT_ZOOM } from '../pages/lagekarte/startAnsicht';
 import type { LatLon } from './koordinaten';
@@ -125,6 +126,8 @@ export function Kartenausschnitt({
       attributionControl: false,
       transformRequest: absolutiereProxyAnfrage,
     };
+    // Online-Vektorstile laden über `lfh-stil://` (LLH-2248, Sprite absolut).
+    registriereOnlineStilProtokoll(maplibregl);
     const map = wennDarstellbar(() => new maplibregl.Map(optionen));
     if (!map) {
       setDarstellbar(false);
