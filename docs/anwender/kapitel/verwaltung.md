@@ -9,7 +9,8 @@ quellen: [frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, f
 
 Unter „Einstellungen“ in der Verwaltung legt die Organisation fest, was für alle ihre Einsätze
 gilt, solange ein Einsatz nichts Eigenes einstellt: die Darstellung, Nummern und Fristen, welche
-Module erscheinen und welche eine Rolle verlangen und auf welchen Wegen sich Personen anmelden. Die Einstellungen
+Module erscheinen und welche eine Rolle verlangen, ob Helfende über die Helfer-App geortet werden
+und auf welchen Wegen sich Personen anmelden. Die Einstellungen
 eines einzelnen Einsatzes beschreibt das Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md).
 Die Zugänge von Fremdsystemen unter „Anbindungen“, auch die externer Lagemonitore, beschreiben
@@ -64,6 +65,18 @@ Kapitel [Aufbewahrung](aufbewahrung.md).
 
 Jede Wahl gilt sofort, ohne „Speichern“. Die App meldet „Modul-Vorgabe gespeichert“.
 
+### Ortung für die Helfer-App freigeben
+
+1. Unter „Einstellungen“ „Einsatz-Vorgaben“ wählen.
+2. Im Paneel „Ortung“ „Ortung im Einsatz“ einschalten.
+3. Die Rückfrage „Ortung im Einsatz einschalten?“ mit „Bestätigen“ beantworten. Damit bestätigt
+   die Organisation, dass eine Einwilligung der Helfenden bzw. eine Betriebsvereinbarung vorliegt.
+4. Nach Bedarf „Auch Personen orten“ einschalten.
+5. „Speichern“ wählen.
+
+Unter dem Schalter steht danach „Eingeschaltet und bestätigt“ mit dem Zeitpunkt. Ausschalten geht
+ohne Rückfrage und nimmt „Auch Personen orten“ mit.
+
 ### Anmeldeverfahren ein- oder ausschalten
 
 1. Unter „Einstellungen“ „Anmeldeverfahren“ wählen.
@@ -96,6 +109,15 @@ kommen immer hinein. Was die Stufen im Einzelnen bedeuten, beschreibt das Kapite
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md) unter „Was ‚Sichtbar‘ und
 ‚Benötigte Rolle‘ bewirken“. Die Einsatzleitung eines Einsatzes kann die Vorgabe für ihren Einsatz
 mit einem eigenen Wert ersetzen.
+
+### Ortung
+
+Ohne „Ortung im Einsatz“ lädt kein Einsatz der Organisation Helfer ein; „Helfer einladen“ bleibt
+gesperrt. Der Server hält fest, wer die Ortung wann bestätigt hat, und jedes Ein- und Ausschalten
+beider Schalter steht im [Zugangsprotokoll](zugangsprotokoll.md). „Auch Personen orten“ erlaubt,
+einem Helfer eine Kraft des Einsatzes zuzuordnen. Wie Helfende sich anmelden und was geortet
+wird, beschreibt [Helfer anmelden](helfer-anmelden.md). Die Rückfrage nennt zudem die Vorlage zur
+Datenschutz-Folgenabschätzung im Repository (`docs/datenschutz/dsfa-vorlage-ortung.md`).
 
 ### Ort-Vorschau
 

@@ -2,7 +2,7 @@
 titel: Betroffene und Sichtung
 gruppen: [alle, fuehrung]
 reihenfolge: 300
-quellen: [frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx]
+quellen: [frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs]
 ---
 
 ## Überblick
@@ -354,6 +354,18 @@ Bestätigen geht nur, solange die vermisste Person auf „vermisst“ und die ge
 oder „verstorben“ steht und keine von beiden storniert ist. Hat sich das seit dem Vorschlag
 geändert, nennt der Vorschlag den Grund und bleibt offen; „Verwerfen“ räumt ihn ab.
 
+### Nachsehen, wer auf Betroffene zugegriffen hat
+
+Für die Einsatzleitung:
+
+1. Für die ganze Liste: in „Betroffene“ im Kopf der Seite „Listenzugriffe“ wählen; auf schmalen
+   Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter
+   „Weitere“. Die Tafel nennt je Zugriff „Wann“, „Wer“ und „Art“, etwa „Liste exportiert“ oder
+   „PASS-Liste gedruckt“, die neuesten zuerst.
+2. Für eine Person: die Person öffnen und unten den Abschnitt „Zugriffs-Audit“ aufklappen. Er
+   nennt dieselben Spalten, etwa „Detail geöffnet“ oder „Blatt gedruckt“, und dazu die
+   Listenzugriffe aus der Zeit, in der die Person erfasst war.
+
 ## Hintergrund
 
 ### Status und Sichtung
@@ -388,8 +400,9 @@ Herabstufung, eine nachgereichte ältere Sichtung und das Bearbeiten der Angaben
 
 Wird eine Person als vermisst erfasst oder auf „vermisst“ gesetzt, bekommen dieselben Leser den
 Alarm „Vermisstenmeldung“ mit der Registriernummer und dem Sprung zur Person, mit Alarmton und
-nicht abschaltbar. Je Wechsel kommt er einmal; wird die Person gefunden und später erneut
-vermisst, kommt er wieder.
+nicht abschaltbar. Wer die Person als vermisst meldet, bekommt ihn nicht, gekoppelte Geräte
+ebenso wenig. Je Wechsel kommt er einmal; wird die Person gefunden und später erneut vermisst,
+kommt er wieder.
 
 „Stornieren“ nimmt eine Fehlerfassung aus den Arbeitssichten; der Datensatz bleibt erhalten.
 Wer die Seite der Person gerade offen hat, sieht den Storno sofort: oben steht „Storniert von …
@@ -414,8 +427,10 @@ Einsatzes; eine frühere Uhrzeit lehnt der Server ab.
 ### Anlass der Hilfeleistung
 
 Der Anlass sagt, warum eine Person Hilfe brauchte, aus einem festen Katalog von acht Werten. Er
-gehört zur Behandlung: Am Ende der Aufbewahrung wird er wie Maßnahmen und Verletzungen
-geschwärzt, und nur wer sichten darf, legt ihn fest; an der Betreuungsstelle fehlt er. Eine
+gehört zur Behandlung: Am Ende der Aufbewahrung wird er geschwärzt, anders als die Maßnahmen und
+Körperregion, Art und Schwere einer Verletzung, die als Werte aus festen Listen bleiben
+([Aufbewahrung](aufbewahrung.md)). Nur wer sichten darf, legt ihn fest; an der Betreuungsstelle
+fehlt er. Eine
 vermisste Person hat keinen Anlass. Verbleib, Liste und Sichtung bleiben vom Anlass unberührt.
 
 ### Transport, Maßnahmen und Verletzungen
@@ -527,6 +542,10 @@ der Status „verstorben“ oder „abgemeldet“ und das Stornieren. Ein nachge
 älter ist als die letzte Aufnahme in eine Unfallhilfsstelle oder der letzte Wechsel dort, beendet
 den Aufenthalt nicht.
 
+„Verbleib des Leichnams“ beendet den Aufenthalt ebenfalls nicht und ändert den Status nicht: Die
+Person ist damit abgeschlossen und fehlt in der Liste, belegt in der Unfallhilfsstelle aber weiter
+ihren Platz, bis sie auf „verstorben“ gesetzt oder ausgetragen wird.
+
 Eine Person mit Verbleib „Notunterkunft“ in einer Betreuungsstelle zählt dort unter „davon
 namentlich“ ([Betreuung](betreuung.md)). Zur Wahl unter „Bezug hinzufügen“ stehen nur freie
 Tiere (ohne Halter) und Schäden ohne Geschädigte, die nicht abgeschlossen sind; ein fremder Bezug
@@ -547,9 +566,21 @@ Person steht dort nur „Einsatznummer der Leitstelle nachgetragen“. Die Notiz
 änderbar und erscheint nicht im
 Einsatztagebuch.
 
-Jedes Öffnen der Seite einer Person wird protokolliert, ebenso jedes Öffnen ihrer Druckansicht,
-der CSV-Export und der Druck der Liste. Die Einsatzleitung sieht das Protokoll unter „Listenzugriffe“ im Kopf der Liste und unter
-„Zugriffs-Audit“ auf der Seite der Person.
+Das Zugriffsprotokoll der Betroffenen hält fest, wer Personendaten gelesen oder hinausgegeben
+hat: jedes Öffnen der Seite einer Person („Detail geöffnet“) und ihrer Druckansicht („Blatt
+gedruckt“), das Laden einer Datei der Person („Datei geladen“), den Druck einer Registrierliste
+der Betreuung („Registrierliste gedruckt“), dazu für die ganze Liste den CSV-Export („Liste
+exportiert“), den Druck der Liste („Liste gedruckt“) und jeden Abruf der PASS-Liste („PASS-Liste
+exportiert“, „PASS-Liste gedruckt“). Es hat zwei Ansichten: „Listenzugriffe“ zeigt die Zugriffe
+auf die ganze Liste, „Zugriffs-Audit“ die auf eine Person samt den Listenzugriffen aus der Zeit,
+in der sie erfasst war. Das Nachsehen selbst wird nicht protokolliert. Lesen darf das Protokoll
+nur die Einsatzleitung.
+
+Das „Zugangsprotokoll“ der Verwaltung ist etwas anderes: Es führt Konten und Anmeldungen und ist
+nur für System-Admins ([Zugangsprotokoll](zugangsprotokoll.md)).
+
+Die PASS-Liste für die Personenauskunftsstelle, ihre Spalten und ihr Abruf stehen in
+[Drucken und Export](drucken-export.md).
 
 ### Rechte
 

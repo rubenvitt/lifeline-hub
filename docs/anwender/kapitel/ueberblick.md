@@ -39,10 +39,13 @@ sind; erfasst wird in den Modulen selbst.
    „kritisch“), den festen Auftrag, bei Aufträgen an den Abschnitt die Zahl der erledigten, die
    letzte Rückmeldung und die Einheiten nach Status („bereit“, „gebunden“, „nicht verfügbar“ mit
    Zahl und Balken) lesen. Was im Abschnitt brennt, steht als rotes Etikett direkt neben dem
-   Lagezustand, mit denselben Zahlen wie in der Kräfteübersicht: „Rückm. überfällig seit 47 min“ (bei
+   Lagezustand, gezählt wie im Druck der Kräfteübersicht: „Rückm. überfällig seit 47 min“ (bei
    mehreren Einheiten „3 Einh. Rückm. überfällig, längste seit 47 min“), „keine Rückm.“, „1
-   Ausfall“ und „1 Ausfall Material“. Der Lagezustand bleibt dabei, wie die Führung ihn beurteilt
-   hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
+   Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
+   „Pause“ oder „6 – Nicht einsatzbereit“) und „1 Ausfall Material“ (defekte, verbrauchte,
+   aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
+   [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
+   wie die Führung ihn beurteilt hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
 7. Daneben im Paneel „Entscheidungen der letzten Stunde“ „ETB ↗“ wählen: Das Einsatztagebuch
    zeigt alle Entscheidungen. Jedes Paneel führt so über den Verweis oben rechts in sein Modul.
 
@@ -190,7 +193,7 @@ Klick öffnet die Meldung.
 
 ### Rechte und gesperrte Module
 
-Den Überblick lesen alle, die den Einsatz sehen. „Eintrag“ ist nur mit Schreibrecht wählbar, also
-für Einsatzleitung und Führungspersonal eines laufenden Einsatzes (Kapitel
-[Rechte im Einsatz](rechte-im-einsatz.md)). Ist ein Modul für die Person nicht freigegeben, steht
-seine Zahl als „—“ mit „nicht freigegeben“, nie als 0.
+Den Überblick lesen alle, die den Einsatz sehen. „Eintrag“ ist für alle wählbar, die im
+Einsatztagebuch erfassen: Einsatzleitung, Führungspersonal und Mitarbeit eines laufenden Einsatzes
+(Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Ist ein Modul für die Person nicht
+freigegeben, steht seine Zahl als „—“ mit „nicht freigegeben“, nie als 0.

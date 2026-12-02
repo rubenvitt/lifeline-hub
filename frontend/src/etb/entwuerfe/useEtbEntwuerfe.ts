@@ -12,6 +12,7 @@ import type { EtbTyp } from '../../api/types';
 import type { MetadatenWerte } from '../schnellerfassungModell';
 import { neueClientId } from '../../offline/clientId';
 import { sicherLesen, sicherSchreiben } from '../../lib/sichererSpeicher';
+import { aktuelleSpeicherKennung } from '../../auth/identitaet';
 
 /**
  * Ein neuer, leerer Entwurf. Er trägt keine Von/An-Vorbelegung (LFH-894, design.md D2/D3): der
@@ -67,7 +68,7 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
     if (initialisiert.current || benutzerId === null) return;
     let abgebrochen = false;
     void (async () => {
-      const geladen = await entwuerfeLaden(benutzerId, einsatzId);
+      const geladen = await entwuerfeLaden(benutzerId, einsatzId, aktuelleSpeicherKennung());
       if (abgebrochen || initialisiert.current) return;
       initialisiert.current = true;
       if (geladen.length === 0) {

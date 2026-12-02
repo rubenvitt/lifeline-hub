@@ -1,6 +1,6 @@
 /**
- * 24-h-Verlauf eines Pegels als schlanke Linie; eigenes SVG, weil eine Reihe mit ≤ 96 Punkten
- * kein Diagrammpaket rechtfertigt.
+ * 24-h-Verlauf eines Pegels als schlanke Linie aus dem Diagramm-Baukasten
+ * (`components/instrument/diagramm/`, ADR-0139, LLH-2359).
  *
  * Festlegungen, jede im Test gepinnt:
  *  - **Festes 24-h-Fenster, das am jüngsten Punkt endet.** Eine kürzere Reihe steht rechts,
@@ -10,12 +10,25 @@
  *    Tiefst- und Höchstwert (auf ihrer Höhe), die Zeitspanne und die Prognose als
  *    gestrichelte Hilfslinie.
  *  - **Zugänglich als ein Bild mit Aussage**; die sichtbaren Beschriftungen sind `aria-hidden`,
- *    sonst läse ein Vorleser die Zahlen zweimal. Die Zeiger-Ablesung ergänzt nur.
+ *    sonst läse ein Vorleser die Zahlen zweimal. Die Ablesung (Zeiger, Pfeiltasten) ergänzt nur;
+ *    unten rechts steht immer die Zeit der jüngsten Messung.
  */
-import { useState, type PointerEvent } from 'react';
 import { DEFAULT_KONVENTIONEN, type AnzeigeKonventionen } from '../anzeige/format';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { monoStil, schriftStil, useRollen } from '../components/instrument';
+import {
+  Ablesungslinie,
+  Bezugslinie,
+  Diagramm,
+  Grundlinie,
+  Punktmarke,
+  Verlaufspfad,
+  fensterBisJuengstem,
+  linienPfad,
+  naechsterPunkt,
+  wertskala,
+  zeitX,
+} from '../components/instrument/diagramm';
 import { wasserstandMeter, type TrendRichtung } from '../pegel/pegelKennzahl';
 
 /** Kleinste dargestellte Spanne in cm (Mindesthöhe der y-Achse). */
@@ -43,11 +56,10 @@ interface VerlaufsGeometrie {
   yFuer: (cm: number) => number;
 }
 
-const runde = (v: number) => Math.round(v * 100) / 100;
-
 /**
- * Geometrie der Linie in einem Feld `breite × hoehe`. `zusatzCm` (die Prognose) zieht die
- * Spanne mit, damit ihre Hilfslinie im Bild liegt. `null` ohne lesbaren Punkt. Rein.
+ * Geometrie der Linie in einem Feld `breite × hoehe` aus den Kernen des Diagramm-Baukastens
+ * (festes Fenster, Mindestspanne, Luft). `zusatzCm` (die Prognose) zieht die Spanne mit, damit
+ * ihre Hilfslinie im Bild liegt. `null` ohne lesbaren Punkt. Rein.
  */
 export function verlaufsPfad(
   eingabe: readonly VerlaufsPunkt[],
@@ -61,34 +73,29 @@ export function verlaufsPfad(
     .sort((a, b) => a.t - b.t);
   const juengster = lesbar[lesbar.length - 1];
   if (!juengster) return null;
-  const t0 = juengster.t - FENSTER_MS;
-  const imFenster = lesbar.filter((p) => p.t >= t0);
-
+  const fenster = fensterBisJuengstem(juengster.t, FENSTER_MS);
+  const imFenster = lesbar.filter((p) => p.t >= fenster.von);
   const werte = imFenster.map((p) => p.cm);
-  const minCm = Math.min(...werte);
-  const maxCm = Math.max(...werte);
-  const mitZusatz = zusatzCm != null && Number.isFinite(zusatzCm) ? [...werte, zusatzCm] : werte;
-  let unten = Math.min(...mitZusatz);
-  let oben = Math.max(...mitZusatz);
-  const spanne = oben - unten;
-  if (spanne < MIN_SPANNE_CM) {
-    const mitte = (oben + unten) / 2;
-    unten = mitte - MIN_SPANNE_CM / 2;
-    oben = mitte + MIN_SPANNE_CM / 2;
-  } else {
-    unten -= spanne * LUFT;
-    oben += spanne * LUFT;
-  }
-  const yFuer = (cm: number) => hoehe - ((cm - unten) / (oben - unten)) * hoehe;
+  const skala = wertskala(werte, hoehe, {
+    mindestSpanne: MIN_SPANNE_CM,
+    luft: LUFT,
+    zusatz: [zusatzCm],
+  });
   const punkte = imFenster.map((p) => ({
-    x: ((p.t - t0) / FENSTER_MS) * breite,
-    y: yFuer(p.cm),
+    x: zeitX(fenster, p.t, breite),
+    y: skala.y(p.cm),
     t: p.t,
     cm: p.cm,
   }));
-  const d = punkte.map((p, i) => `${i === 0 ? 'M' : 'L'}${runde(p.x)} ${runde(p.y)}`).join(' ');
   const letzter = punkte[punkte.length - 1];
-  return { d, punkte, letzter: { x: letzter.x, y: letzter.y }, minCm, maxCm, yFuer };
+  return {
+    d: linienPfad(punkte),
+    punkte,
+    letzter: { x: letzter.x, y: letzter.y },
+    minCm: Math.min(...werte),
+    maxCm: Math.max(...werte),
+    yFuer: skala.y,
+  };
 }
 
 /**
@@ -143,26 +150,15 @@ export default function Verlaufslinie({
   konv = DEFAULT_KONVENTIONEN,
 }: VerlaufslinieProps) {
   const { token, rollen } = useRollen();
-  const [zeiger, setZeiger] = useState<number | null>(null);
+  // Wertbeschriftung und Aussage hängen nicht an der Breite; die Linie rechnet je gemessener Breite.
   const g = verlaufsPfad(punkte, BREITE, HOEHE, prognoseCm);
   if (!g) return null;
 
-  const beiZeiger = (e: PointerEvent<SVGSVGElement>) => {
-    const rahmen = e.currentTarget.getBoundingClientRect();
-    if (rahmen.width <= 0) return;
-    const x = ((e.clientX - rahmen.left) / rahmen.width) * BREITE;
-    let naechster = 0;
-    g.punkte.forEach((p, i) => {
-      if (Math.abs(p.x - x) < Math.abs(g.punkte[naechster].x - x)) naechster = i;
-    });
-    setZeiger(naechster);
-  };
-  const abgelesen = zeiger != null ? g.punkte[zeiger] : null;
   const zeit = (t: number) => zeitKurz(new Date(t).toISOString(), konv);
   const meta = { ...monoStil('monoFein'), color: rollen.gedaempft };
-  const prognoseY = prognoseCm != null ? g.yFuer(prognoseCm) : null;
   const lage = beschriftungsHoehen(g, RAND, BESCHRIFTUNG_ABSTAND);
   const prozent = (y: number) => `${(y / (HOEHE + 2 * RAND)) * 100}%`;
+  const geometrie = (breite: number) => verlaufsPfad(punkte, breite, HOEHE, prognoseCm)!;
 
   return (
     <div
@@ -174,76 +170,54 @@ export default function Verlaufslinie({
         maxWidth: BREITE + 64,
       }}
     >
-      <svg
-        role="img"
-        aria-label={verlaufsAussage(g.minCm, g.maxCm, richtung)}
-        viewBox={`0 0 ${BREITE} ${HOEHE + 2 * RAND}`}
-        width="100%"
-        style={{ display: 'block', height: 'auto', overflow: 'visible', touchAction: 'pan-y' }}
-        onPointerMove={beiZeiger}
-        onPointerLeave={() => setZeiger(null)}
+      <Diagramm
+        aussage={verlaufsAussage(g.minCm, g.maxCm, richtung)}
+        hoehe={HOEHE + 2 * RAND}
+        ersatzBreite={BREITE}
+        anzahl={g.punkte.length}
+        stelleAn={(x, _y, f) =>
+          naechsterPunkt(
+            geometrie(f.breite).punkte.map((p) => p.x),
+            x,
+          )
+        }
+        anker={(i, f) => {
+          const p = geometrie(f.breite).punkte[i];
+          return { x: p.x, y: p.y + RAND };
+        }}
+        ablesung={(i) => {
+          const p = g.punkte[i];
+          return { kopf: zeit(p.t), wert: `${wasserstandMeter(p.cm)} m` };
+        }}
       >
-        <g transform={`translate(0 ${RAND})`} aria-hidden>
-          <line
-            x1={0}
-            x2={BREITE}
-            y1={HOEHE}
-            y2={HOEHE}
-            stroke={rollen.rasterLinie}
-            strokeWidth={1}
-          />
-          {prognoseY != null && prognoseCm != null && (
-            <g data-lfh="verlauf-prognose">
-              <line
-                x1={0}
-                x2={BREITE}
-                y1={prognoseY}
-                y2={prognoseY}
-                stroke={rollen.gedaempft}
-                strokeWidth={1}
-                strokeDasharray="4 3"
-              />
-              {/* Direkt an der Hilfslinie beschriftet; oben am Rand steht der Text darunter statt außerhalb. */}
-              <text
-                x={2}
-                y={prognoseY < 14 ? prognoseY + 12 : prognoseY - 3}
-                fill={rollen.gedaempft}
-                style={schriftStil('meta')}
-              >
-                Prognose {wasserstandMeter(prognoseCm)} m
-              </text>
+        {({ breite, aktiv }) => {
+          const gb = geometrie(breite);
+          const prognoseY = prognoseCm != null ? gb.yFuer(prognoseCm) : null;
+          const marke = aktiv != null ? gb.punkte[aktiv] : gb.letzter;
+          return (
+            <g transform={`translate(0 ${RAND})`}>
+              <Grundlinie y={HOEHE} breite={breite} rolle="rasterLinie" />
+              {prognoseY != null && prognoseCm != null && (
+                <g data-lfh="verlauf-prognose">
+                  <Bezugslinie y={prognoseY} breite={breite} strich="4 3" />
+                  {/* Direkt an der Hilfslinie beschriftet; oben am Rand steht der Text darunter statt außerhalb. */}
+                  <text
+                    x={2}
+                    y={prognoseY < 14 ? prognoseY + 12 : prognoseY - 3}
+                    fill={rollen.gedaempft}
+                    style={schriftStil('meta')}
+                  >
+                    Prognose {wasserstandMeter(prognoseCm)} m
+                  </text>
+                </g>
+              )}
+              <Verlaufspfad kennung="verlauf-linie" d={gb.d} />
+              {aktiv != null && <Ablesungslinie x={marke.x} hoehe={HOEHE} />}
+              <Punktmarke x={marke.x} y={marke.y} />
             </g>
-          )}
-          <path
-            data-lfh="verlauf-linie"
-            d={g.d}
-            fill="none"
-            stroke={rollen.text}
-            strokeWidth="2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-          {abgelesen && (
-            <line
-              x1={abgelesen.x}
-              x2={abgelesen.x}
-              y1={0}
-              y2={HOEHE}
-              stroke={rollen.gedaempft}
-              strokeWidth={1}
-            />
-          )}
-          <circle
-            cx={(abgelesen ?? g.letzter).x}
-            cy={(abgelesen ?? g.letzter).y}
-            r={4}
-            fill={rollen.text}
-            stroke={rollen.paneel}
-            strokeWidth={2}
-          />
-        </g>
-      </svg>
+          );
+        }}
+      </Diagramm>
       <div aria-hidden style={{ ...meta, position: 'relative', minWidth: '8ch' }}>
         {(
           [
@@ -271,11 +245,7 @@ export default function Verlaufslinie({
         style={{ ...meta, display: 'flex', justifyContent: 'space-between', gap: token.marginXS }}
       >
         <span>−24 h</span>
-        <span data-lfh="verlauf-ablesung">
-          {abgelesen
-            ? `${zeit(abgelesen.t)} · ${wasserstandMeter(abgelesen.cm)} m`
-            : zeit(g.punkte[g.punkte.length - 1].t)}
-        </span>
+        <span data-lfh="verlauf-ende">{zeit(g.punkte[g.punkte.length - 1].t)}</span>
       </div>
     </div>
   );

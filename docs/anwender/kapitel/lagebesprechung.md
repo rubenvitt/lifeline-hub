@@ -2,7 +2,7 @@
 titel: Lagebesprechung
 gruppen: [fuehrung]
 reihenfolge: 150
-quellen: [frontend/src/pages/LagebesprechungPage.tsx, frontend/src/lagebesprechung/TerminPaneel.tsx, frontend/src/lagebesprechung/VorbereitungPaneel.tsx, frontend/src/lagebesprechung/vorbereitung.ts, frontend/src/lagebesprechung/useVorbereitung.ts, frontend/src/lagebesprechung/LagebesprechungGrossbild.tsx, frontend/src/components/grossbild/, frontend/src/lagebesprechung/LagebesprechungModal.tsx, frontend/src/lagebesprechung/LagebesprechungHistorie.tsx, frontend/src/lagebesprechung/lagebesprechungZustand.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/lagebesprechung.rs, src/lagebesprechung/mod.rs, src/lagebesprechung/repo.rs, src/lagebesprechung/ankuendigung.rs, src/erinnerung/scheduler.rs, src/benachrichtigung/text.rs, src/lagebesprechung/ics.rs, android/app/src/main/kotlin/dev/rubeen/lifeline/android/dienste/Downloads.kt, android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Linkweiche.kt, frontend/src/components/dateiSpeichern.ts, frontend/src/api/lagebesprechung.ts]
+quellen: [frontend/src/pages/LagebesprechungPage.tsx, frontend/src/lagebesprechung/TerminPaneel.tsx, frontend/src/lagebesprechung/VorbereitungPaneel.tsx, frontend/src/lagebesprechung/vorbereitung.ts, frontend/src/lagebesprechung/useVorbereitung.ts, frontend/src/lagebesprechung/LagebesprechungGrossbild.tsx, frontend/src/components/grossbild/, frontend/src/lagebesprechung/LagebesprechungModal.tsx, frontend/src/lagebesprechung/LagebesprechungHistorie.tsx, frontend/src/lagebesprechung/lagebesprechungZustand.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/lagebesprechung.rs, src/lagebesprechung/mod.rs, src/lagebesprechung/repo.rs, src/lagebesprechung/ankuendigung.rs, src/erinnerung/scheduler.rs, src/benachrichtigung/text.rs, src/lagebesprechung/ics.rs, android/app/src/main/kotlin/dev/rubeen/lifeline/android/dienste/Downloads.kt, android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Linkweiche.kt, frontend/src/components/dateiSpeichern.ts, frontend/src/api/lagebesprechung.ts, ios/App/Kalenderdialog.swift]
 ---
 
 ## Überblick
@@ -71,8 +71,9 @@ kein Schreibrecht.
 2. „In Kalender übernehmen“ wählen. Ohne Termin ist der Knopf gesperrt, daneben steht „Kein Termin“.
 3. Die Kalenderdatei wird gespeichert. Ihr Name trägt die Uhrzeit des Termins, für einen Termin
    um 14:30 etwa `lagebesprechung-einsatz-42-2026-11-24-1430.ics`. Am Rechner den Download öffnen
-   oder in die Kalender-App ziehen; in der Android-App öffnet sich direkt eine Kalender-App, in der
-   iOS-App das Fenster „Neues Ereignis“ (Kalender wählen, „Hinzufügen“), sonst das Teilen-Menü.
+   oder in die Kalender-App ziehen. In der Android-App öffnet sich direkt eine Kalender-App, ohne
+   Kalender-App das Teilen-Menü. In der iOS-App auf iPhone und iPad öffnet sich das Fenster „Neues
+   Ereignis“ (Kalender wählen, „Hinzufügen“); kann die App die Datei nicht lesen, das Teilen-Menü.
 4. Der Eintrag beginnt mit „Lagebesprechung – “, es folgt die Einsatzbezeichnung. Er dauert
    30 Minuten und erinnert 10 Minuten vorher.
 5. Scheitert die Übernahme, steht im Paneel „Nicht übernommen“ mit dem Grund; ohne Verbindung
@@ -88,7 +89,8 @@ der alte Eintrag im Kalender stehen; ein neuer Klick auf „In Kalender überneh
 neuen Termin als weiteren Eintrag an, der alte ist von Hand zu löschen. Auch ein überfälliger
 Termin lässt sich übernehmen. Zeiten gehen in UTC, die Kalender-App zeigt sie in der Ortszeit des
 Geräts. Die Hinweise der App vor dem Termin (siehe „Hinweise vor dem Termin“) bleiben davon
-unberührt. Auf iPhone und iPad öffnet sich die Kalender-App noch nicht von selbst.
+unberührt. Die iOS-App trägt den Termin nicht selbst ein und liest den Kalender nicht; im Fenster
+„Neues Ereignis“ wählt die Person den Kalender und bestätigt mit „Hinzufügen“.
 
 ### Wer was darf
 
@@ -98,13 +100,13 @@ darunter. „In Lagebericht übernehmen“ erscheint nur für sie und nur, wenn 
 freigegeben ist. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md).
 
 Die Lagebesprechung hat ihre eigene Freigabe. Ist sie gesperrt, fehlen die Seite und die
-Schnellaktion „Lagebesprechung abschließen“ in der Befehlspalette; die Marke im Führungsüberblick
+Schnellaktion „Lagebesprechung abschließen“ in der Befehlspalette; die Marke im Überblick
 zeigt den Termin ohne Sprung.
 
 ### Ein Termin für den ganzen Einsatz
 
 Der Termin der nächsten Lagebesprechung gilt für den ganzen Einsatz. Ihn zeigen auch die Marken im
-[Führungsüberblick](ueberblick.md) und die Schnellwahl der Wiedervorlage im
+[Überblick](ueberblick.md) und die Schnellwahl der Wiedervorlage im
 [Einsatztagebuch](einsatztagebuch.md), auch für Mitglieder ohne Freigabe der Lagebesprechung.
 Gesetzt wird er nur hier.
 
@@ -132,7 +134,7 @@ Netz nie geladen worden, steht dort „ohne Netz nicht geladen“.
 
 Erreicht die Uhr den Termin, zeigt das Paneel „Termin“ „jetzt fällig“, danach „seit … min
 überfällig“, als Hinweis, nicht als Alarm. Dasselbe Wort steht an der Marke im
-Führungsüberblick.
+Überblick.
 
 ### Hinweise vor dem Termin
 

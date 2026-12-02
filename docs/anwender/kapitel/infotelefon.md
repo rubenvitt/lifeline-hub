@@ -2,7 +2,7 @@
 titel: Informationstelefon
 gruppen: [fuehrung]
 reihenfolge: 540
-quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql]
+quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, frontend/src/api/client.ts]
 ---
 
 ## Überblick
@@ -70,6 +70,13 @@ da, auch neue Anrufe anderer Plätze: das hat man selbst angefordert.
 Anrufer, Rückrufnummer und Notizen sind personenbezogen. Die App schwärzt sie, wenn die
 Aufbewahrungsfrist des Einsatzes abläuft.
 
+### Anliegen
+
+Zur Wahl stehen „Vermisstensuche“, „Auskunft zur Lage“, „Hinweis zur Lage“, „Hilfeangebot“,
+„Beschwerde“, „Presseanfrage“ und „Sonstiges“, in dieser Reihenfolge. Die Aufgliederung „Nach
+Anliegen“ zählt die Anrufe je Anliegen. Eine „Presseanfrage“ bleibt ein Anliegen am
+Informationstelefon, auch ohne Modul Presse.
+
 ### Vermisstensuche
 
 Ein Anruf mit dem Anliegen „Vermisstensuche“ trägt im Protokoll den Verweis „Vermisste ↗“, wenn
@@ -78,4 +85,10 @@ niemanden an.
 
 ### Ohne Netz
 
-Das Informationstelefon wird ohne Netz nicht vorgehalten (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+Das Informationstelefon wird ohne Netz weder vorgehalten noch vorgemerkt (siehe
+[Arbeiten ohne Netz](ohne-netz.md)). Ohne Verbindung lässt sich kein Anruf erfassen: „Erfassen“
+meldet „Anruf nicht erfasst“ mit dem Grund „Keine Verbindung — die Aktion wurde NICHT
+abgeschickt“, und Anliegen, Notiz und Angaben zum Anrufer bleiben in der Leiste stehen. Auch einen
+Rückruf als erledigt setzen geht nur mit Netz. Eine offene Seite zeigt weiter ihren letzten Stand;
+nach einem Neuladen ohne Netz steht dort „Anrufe konnten nicht geladen werden“. Anrufe aus der
+Zeit ohne Netz lassen sich danach nachtragen, mit ihrer „Uhrzeit“ unter „Anrufer und Uhrzeit“.

@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx]
 ---
 
 ## Überblick
@@ -86,19 +86,21 @@ leer sein. Vorgehalten werden:
 - Lagekarte mit Zonen, Zeichen, Gefahrengebieten und Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je
   Einsatz, die kleinsten zuerst
 - Lagemeldungen und Evakuierung
-- wann jede Einheit zuletzt gemeldet hat (Spalte „Rückmeldung“ in der Kräfteübersicht,
-  überfällige Rückmeldungen in „Was brennt“)
+- die letzte Rückmeldung je Einheit und Abschnitt (Spalte „Rückmeldung“ der Kräfteübersicht,
+  Überblick, überfällige Rückmeldungen in „Was brennt“)
 - der Kommunikationsplan des Fernmeldewesens
 - „Eingänge“, der Verlauf der eigenen Benachrichtigungen
 
-Nicht vorgehalten werden unter anderem:
+Nicht vorgehalten werden unter anderem der Meldungseingang, die Erinnerungen, der Chat, das
+Informationstelefon, die Daten der Fernmeldeskizze, die Mitglieder des Einsatzes samt ihrer
+Führungsfunktionen und die Lagebesprechungen. Eine Seite davon, die mit Netz geladen war und offen
+bleibt, zeigt ihren letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er:
 
-- die Liste der Seite „Meldungen“: Nach einem Neustart ohne Netz steht dort „Meldungen konnten
-  nicht geladen werden“ mit „Erneut abrufen“. Die eigenen vorgemerkten Meldungen stehen darüber
-  unter „Nicht gesendet“, Erfassen geht.
-- die Mitglieder des Einsatzes samt ihrer Führungsfunktionen: Der Kommunikationsplan nennt die
-  Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den Einstellungen bleibt leer.
-- Termin und Verlauf der Lagebesprechung; die Zahlen der Vorbereitung kommen aus dem
+- Die Seite „Meldungen“ nennt „Meldungen konnten nicht geladen werden“ mit „Erneut abrufen“. Die
+  eigenen vorgemerkten Meldungen stehen darüber unter „Nicht gesendet“, Erfassen geht.
+- Der Kommunikationsplan nennt die Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den
+  Einstellungen bleibt leer.
+- Bei der Lagebesprechung fehlen Termin und Verlauf; die Zahlen der Vorbereitung kommen aus dem
   Vorgehaltenen.
 
 Zeigt eine Seite dann nur „0“ oder eine leere Liste, etwa die Zahlen über den Meldungen oder „kein
@@ -111,12 +113,14 @@ ist.
 
 ### Was sich ohne Netz erfassen lässt
 
-- Personen (Betroffene, Patienten), auch über die Aufnahme
-- an einer schon geöffneten Person Sichtung, Verbleib, Verlaufsnotiz, Transport, Maßnahme und
-  Verletzung, aus der Liste der Betroffenen Sichtung und Verbleib; am Ort steht dann „Offline
+- Personen (Betroffene, Patienten, Vermisste), auch über die Aufnahme und „Versorgt und
+  entlassen“
+- an einer schon geöffneten Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme
+  und Verletzung, aus der Liste der Betroffenen Sichtung und Verbleib; am Ort steht dann „Offline
   vorgemerkt“
 - Meldungen
-- Stand- und Belegungsmeldungen der Betreuung
+- Standmeldungen der Evakuierung
+- Belegungsmeldungen, Registrierungen und Abmeldungen der Betreuung
 - Ausgaben der Verpflegung
 - Eintreffen am Bereitstellungsraum, auf einer mit Netz geöffneten Seite des Raums; die Kraft
   steht dort bis zum Senden unter „Vorgemerkt“

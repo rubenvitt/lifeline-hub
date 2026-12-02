@@ -2,7 +2,7 @@
 titel: Meldungen
 gruppen: [alle, fuehrung]
 reihenfolge: 520
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, src/meldung/repo.rs, src/meldung/mod.rs, src/meldung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/routes/auftrag.rs, src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, src/meldung/vorschlag.rs, src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, src/meldung/repo.rs, src/meldung/mod.rs, src/meldung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/routes/auftrag.rs, src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, src/meldung/vorschlag.rs, src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts]
 ---
 
 ## Überblick
@@ -17,7 +17,9 @@ Eine **Sofortmeldung** verlangt eine Bestätigung. Bleibt sie über die Frist hi
 schlägt die App Alarm.
 
 Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Bearbeiten dürfen Einsatzleitung und
-Führungspersonal, solange der Einsatz läuft (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
+Führungspersonal, solange der Einsatz läuft. Die Mitarbeit erfasst Meldungen, nur keine
+Lagemeldung, und korrigiert eigene; alles andere an der Meldung bleibt ihr verschlossen (siehe
+[Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
 
@@ -43,7 +45,8 @@ Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die 
 
 ### Eine Meldung erfassen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzleitung, Führungspersonal und Mitarbeit. Der Mitarbeit fehlen „Lagemeldung an
+übergeordnete Stelle“ und die Meldungsart „Lagemeldung“.
 
 1. „Meldung erfassen“ wählen, hier oder als Schnellaktion der Sprungpalette. Das Formular „Neue
    Meldung erfassen“ öffnet sich über der Liste.
@@ -176,7 +179,9 @@ auf die Meldung entsteht nur beim Anlegen und lässt sich danach nicht ändern.
 
 ### Eine Meldung korrigieren
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzleitung und Führungspersonal an jeder Meldung, für die Mitarbeit nur an einer
+eigenen, die weder in der Lage steht noch eine Lagemeldung ist; sie kann die Art auch nicht auf
+„Lagemeldung“ setzen:
 
 1. An der Karte „Bearbeiten“ wählen, bei vielen Aktionen im Menü der Karte. Die Karte zeigt an
    Ort und Stelle „Meldungsart“, „Priorität“, „Richtung“, „Von Einheit / Abschnitt“,
@@ -190,7 +195,8 @@ Meldung einging. Lehnt der Server ab, steht der Grund an der Karte, und das Form
 
 ### Den Wortlaut einer Meldung berichtigen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzleitung und Führungspersonal, für die Mitarbeit unter denselben Bedingungen wie beim
+Korrigieren:
 
 1. Im Einsatztagebuch den Eintrag der Meldung berichtigen, wie im Kapitel
    [Einsatztagebuch](einsatztagebuch.md) beschrieben. Der Eintrag trägt den Verweis „Meldung #… ↗“.
@@ -390,5 +396,12 @@ weil es das Einsatztagebuch nicht zeigt.
 
 ### Ohne Netz
 
-Meldungen lassen sich auch ohne Verbindung erfassen; sie gehen raus, sobald das Netz zurück ist
-(siehe [Arbeiten ohne Netz](ohne-netz.md)).
+Meldungen lassen sich auch ohne Verbindung erfassen; sie gehen raus, sobald das Netz zurück ist.
+Bis dahin stehen sie unter „Nicht gesendet“ über der Liste.
+
+Den Meldungseingang selbst hält die App nicht auf dem Gerät vor. Bleibt die App offen, zeigt er
+weiter, was zuletzt mit Netz geladen war; nach einem Neuladen oder einem Start ohne Netz steht
+statt der Liste „Meldungen konnten nicht geladen werden“. Stufe, Bearbeiter, Bestätigung,
+Korrektur und Übernahme in die Lage brauchen Netz. Die Lagemeldungen dagegen hält die App vor
+(Kapitel [Lagemeldungen](lagemeldungen.md)), ebenso die letzte Rückmeldung je Einheit und
+Abschnitt (siehe [Arbeiten ohne Netz](ohne-netz.md)).

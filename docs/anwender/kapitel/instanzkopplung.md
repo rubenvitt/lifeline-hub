@@ -2,7 +2,7 @@
 titel: Instanzkopplung
 gruppen: [alle, administration]
 reihenfolge: 690
-quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs]
+quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -145,7 +145,7 @@ Konto umbenannt wurde, dessen Name der Hub auch vergibt):
 ### Am Spiegel erfassen
 
 Am Spiegel lassen sich nur die Erfassungen machen, die auch ohne Netz vormerkbar sind (Liste
-unter „Was am Spiegel geht“).
+und die übrigen Ausnahmen unter „Was am Spiegel geht“).
 
 1. Den Spiegel öffnen. Oben steht das Hinweisband „Spiegel von …“ mit dem Namen der anderen
    Installation.
@@ -444,7 +444,7 @@ einlösen.
 Bezieht die Organisation ihre Stammdaten aus einer Kopplung, trägt jede Zeile in den
 Stammdaten (Fahrzeuge, Material, Personal, Qualifikationen, Status-Kataloge, Einheitstypen,
 Einheiten- und Einsatz-Vorlagen, Schichtmodelle, Stichworte, Verpflegungsplan, Sprechgruppen,
-ETB-Bausteine, Externe Stellen, Führungsfunktionen) und in der Benutzerverwaltung „vom Hub“ oder
+ETB-Schnellbausteine, Externe Stellen, Führungsfunktionen) und in der Benutzerverwaltung „vom Hub“ oder
 „nur hier“. Bei den Unterkunft-Richtwerten gilt das je Richtwert: einen, den der Hub nicht
 setzt, kann der ELW für sich setzen. Von den Sprechgruppen kommt nur der Katalog der
 Organisation; die Sprechgruppen eines Einsatzes bleiben in ihrem Einsatz. Was vom Hub kommt, ist am ELW nur lesbar und zeigt „Wird am Hub gepflegt“. Ebenso
@@ -519,8 +519,14 @@ Den letzten aktiven Admin einer Organisation nimmt ihr eine Lieferung vom Hub ni
 herabgestuft, deaktiviert oder gelöscht, oder kommt eine zweite Organisation dazu, bleibt er am ELW
 aktiver Admin, und die Kopplung zeigt „Konto „…“ bleibt hier Admin: es ist der letzte aktive
 Admin dieser Organisation.“ Bei einem am Hub gelöschten Konto heißt es „ist am Hub gelöscht und
-bleibt hier Admin“; das Konto gehört dann dem ELW. Soll die Person nicht Admin bleiben, stuft ein
-anderer Admin der Organisation sie in der Benutzerverwaltung herab.
+bleibt hier Admin“; das Konto gehört dann dem ELW und lässt sich in der Benutzerverwaltung
+herabstufen, sobald die Organisation einen anderen Admin hat. Ein Konto, das weiter vom Hub kommt,
+ist am ELW nur lesbar; ihm nimmt der Betreiber die Rolle am Server
+(`docs/betrieb/packaging.md`, „Admin-Rolle am Server vergeben“).
+
+Braucht eine Organisation an einem ELW mit mehreren Organisationen einen Admin, vergibt ihn der
+Betreiber ebenfalls am Server, auch an ein Konto vom Hub. Name, Passwort, Sperre und Löschung
+kommen danach weiter vom Hub, die Admin-Rolle ändert eine Lieferung nicht mehr.
 
 ### iOS-Push über den Hub
 
@@ -626,6 +632,13 @@ Installation wendet dieselben Regeln an und kann einen Antrag ablehnen (siehe
 [Rechte im Einsatz](rechte-im-einsatz.md)).
 Anhänge lassen sich an einem Antrag nicht mitschicken. Eine Maßnahme aufheben geht am Spiegel
 nicht, weil das auch ohne Netz nicht vormerkbar ist.
+
+Ausgenommen sind außerdem zwei Freigaben der Einsatzleitung, die nur an der eigenen Instanz
+gelten und nicht gespiegelt werden: Links des [Lagebilds für Externe](lagebild-extern.md)
+ausgeben und widerrufen, und den Einsatz für eine Anbindung freigeben oder die Freigabe beenden
+(siehe [Externe Lagemonitore](externe-lagemonitore.md)). Sie wirken sofort an dieser Instanz;
+nur ihr Eintrag im Einsatztagebuch geht als Antrag an die führende. Eine Anbindung nur mit
+„Meldungen einreichen“ lässt sich am Spiegel nicht freigeben.
 
 ### Anträge
 

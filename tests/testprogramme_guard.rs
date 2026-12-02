@@ -28,6 +28,7 @@ const SETZER: &[&str] = &[
     "set_live",
     "set_abstand",
     "set_name",
+    "set_speicher_kennung",
     "set_rp",
 ];
 

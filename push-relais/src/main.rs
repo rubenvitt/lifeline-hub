@@ -5,7 +5,7 @@ use push_relais::{
     config::{Command, RelaisConfig},
     speicher,
 };
-use std::net::SocketAddr;
+use std::{net::SocketAddr, time::Duration};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -21,13 +21,23 @@ async fn main() -> anyhow::Result<()> {
             let client_ip = cfg.client_ip_source()?;
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
             let apns = ApnsClient::neu(&cfg)?;
+            let fristen = cfg.verfall_fristen();
+            let verfallen = speicher::verfallene_loeschen(&pool, &fristen).await?;
+            tracing::info!(verfallen, "verfallene Zugänge beim Start gelöscht");
             let state = RelaisState::neu(
                 pool,
                 cfg.registrierungen_stunde,
                 client_ip,
                 apns,
                 cfg.limit_minute,
-            );
+            )
+            .mit_registrierungen_gesamt(
+                cfg.registrierungen_stunde_gesamt,
+                Duration::from_secs(3600),
+            )
+            .mit_sendungen_gesamt(cfg.limit_minute_gesamt, Duration::from_secs(60))
+            .mit_verfall(fristen.ohne_sendung, fristen.nach_letzter_sendung)
+            .mit_selbstsperre(cfg.sperre_mindestmenge, cfg.sperre_anteil_prozent);
             tracing::info!(bind = %cfg.bind, "push-relais läuft");
             axum::serve(
                 listener,

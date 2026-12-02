@@ -82,6 +82,7 @@ pub async fn vorschau(
 
     let ortsname = ortsname(
         &state.pool,
+        &state.geocoder,
         &state.karten_dir,
         ctx.einsatz.org_id,
         params.lat,
@@ -112,6 +113,7 @@ pub async fn in_org(
     pruefe_koordinate(params.lat, params.lon)?;
     let ortsname = ortsname(
         &state.pool,
+        &state.geocoder,
         &state.karten_dir,
         benutzer.org_id,
         params.lat,
@@ -141,6 +143,7 @@ fn pruefe_koordinate(lat: f64, lon: f64) -> Result<(), AppError> {
 /// den operativen Writer); Fallback auf den operativen Pool, falls sie nicht anlegbar ist.
 async fn ortsname(
     pool: &SqlitePool,
+    geocoder: &geocoding::Geocoder,
     karten_dir: &Path,
     org_id: i64,
     lat: f64,
@@ -159,5 +162,5 @@ async fn ortsname(
         .unwrap_or(geocoding::NOMINATIM_DEFAULT);
     let cache = crate::cache_db::cache_pool(karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(pool);
-    Ok(geocoding::reverse(cache_pool, base, lat, lon).await)
+    Ok(geocoder.reverse(cache_pool, base, lat, lon).await)
 }

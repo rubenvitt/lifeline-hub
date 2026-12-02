@@ -8,6 +8,7 @@ import {
   type OfflineSchreibaktion,
 } from './queue';
 import { PERSON_EINTRAG_ARTEN, type PersonEintragArt } from './personEintrag';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 type Art = OfflineSchreibaktion['art'];
 
@@ -53,7 +54,7 @@ export function useVorgemerkteSchreibaktionen<A extends Art>(
       return;
     }
     const gesucht = new Set(arten.split(','));
-    void schreibaktionenLaden(benutzerId, einsatzId).then((zeilen) => {
+    void schreibaktionenLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()).then((zeilen) => {
       if (ladeGeneration.current === generation) {
         setStand({
           scope,

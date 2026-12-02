@@ -10,6 +10,11 @@
 # Liest nur: die Regeln eines Branches gibt die API mit `contents: read` heraus. Kein PR-Code, kein
 # Checkout eines PRs. Den Hinweis am hängenden PR schreibt der Stau-Wächter (`stau-waechter.sh`).
 #
+# TAG-RULESET (LLH-2211, ADR-0132): daneben muss ein aktives Ruleset alle Tags gegen Anlegen,
+# Umsetzen und Löschen schützen (`scripts/ruleset-pruefen.sh --tags`). Die Bypass-Liste, die
+# Environments und die Secret-Namen liest das GITHUB_TOKEN nicht; das prüft
+# `scripts/ruleset-pruefen.sh --voll` mit Rubens Anmeldung (docs/betrieb/environments.md).
+#
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
 name: Ruleset
 
@@ -52,6 +57,29 @@ jobs:
           cat befund.txt
           if [ "$code" != 0 ]; then
             { echo "### Ruleset von alpha weicht ab"; echo; sed 's/^/- /' befund.txt; } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r zeile; do echo "::error::$zeile"; done < befund.txt
+            exit 1
+          fi
+      - name: Tag-Ruleset prüfen
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          ids="$(gh api "repos/$GITHUB_REPOSITORY/rulesets" --jq '.[].id')" || code=$?
+          [ "$code" = 0 ] || { echo "::error::Die Rulesets sind nicht lesbar (gh api, Exit $code)."; exit 1; }
+          echo '[]' > rulesets.json
+          for id in $ids; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Ruleset-ID nicht lesbar."; exit 1; }
+            gh api "repos/$GITHUB_REPOSITORY/rulesets/$id" > ruleset.json \
+              || { echo "::error::Ruleset $id nicht lesbar."; exit 1; }
+            jq -s '.[0] + [.[1]]' rulesets.json ruleset.json > neu.json && mv neu.json rulesets.json
+          done
+          code=0
+          scripts/ruleset-pruefen.sh --tags < rulesets.json > befund.txt || code=$?
+          cat befund.txt
+          if [ "$code" != 0 ]; then
+            { echo "### Tag-Ruleset weicht ab"; echo; sed 's/^/- /' befund.txt; } >> "$GITHUB_STEP_SUMMARY"
             while IFS= read -r zeile; do echo "::error::$zeile"; done < befund.txt
             exit 1
           fi

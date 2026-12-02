@@ -2,7 +2,7 @@
 titel: Aufträge und Befehle
 gruppen: [fuehrung]
 reihenfolge: 140
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs, src/helfer/pager.rs]
 ---
 
 ## Überblick
@@ -252,7 +252,7 @@ entfernte Frist und das Aufheben schließen sie. Eine selbst angelegte Erinnerun
 bleibt stehen.
 
 Ein aufgehobener Auftrag ist nie offen und nie überfällig: Er fehlt in den Zahlen im Überblick,
-im Lagedashboard, in der Vorbereitung der Lagebesprechung und im Lagebericht.
+im Lagebild, in der Vorbereitung der Lagebesprechung und im Lagebericht.
 
 ### Benachrichtigungen zu Aufträgen
 
@@ -262,8 +262,8 @@ Wer einen Auftrag bekommt oder erteilt hat, erhält einen Hinweis, ohne das Modu
   Mitgliedschaft trägt (EL: zuerst der Einsatzleiter der Führungsstelle), und an eine Einsatzkraft als
   Empfänger, wenn ihr Personal mit einem Konto verknüpft ist. Das gilt auch für Aufträge aus
   einem ETB-Eintrag, einer Meldung oder dem Chat. Einheiten, Abschnitte, Fahrzeuge, externe
-  Stellen und eine frei eingetippte Funktion erreichen niemanden. Kommt durch eine Berichtigung
-  ein Empfänger hinzu, erhält nur er den Hinweis.
+  Stellen und eine frei eingetippte Funktion bekommen diesen Hinweis nicht, weil an ihnen kein
+  Konto hängt. Kommt durch eine Berichtigung ein Empfänger hinzu, erhält nur er den Hinweis.
 - **„Auftrag quittiert“** geht an die Person, die den Auftrag erteilt hat, sobald ein Empfänger
   quittiert, etwa „Auftrag #12 an S2“. Bei einer Einsatzkraft als Empfänger steht nur die
   Nummer da, nie ein Name.
@@ -274,6 +274,12 @@ Eigene Aktionen bleiben still: Wer als S4 einen Auftrag an S4 erteilt, den eigen
 quittiert oder den Vollzug selbst meldet, bekommt dazu nichts. Jeder Vorgang meldet sich einmal;
 eine wiederholte Quittung oder eine Berichtigung ohne neuen Empfänger bleibt still. Wer das Modul
 „Aufträge/Befehle“ nicht sehen darf, bekommt keinen Hinweis.
+
+Davon getrennt ist die Zustellung an die Helfer-App: Ist eine Einheit, ein Fahrzeug oder eine
+Einsatzkraft Empfänger, geht der Auftrag zusätzlich an jeden bestätigten Helfer, der daran gebunden
+ist; am Empfänger steht dann etwa „an 2 Helfer-Apps gesendet“. Abschnitte, externe Stellen und
+Funktionen erreicht die Helfer-App nicht. Wer empfängt und wie Annehmen, Ablehnen und Erledigt
+wirken, steht im Kapitel [Helfer anmelden](helfer-anmelden.md).
 
 ### Aufträge im Einsatztagebuch
 

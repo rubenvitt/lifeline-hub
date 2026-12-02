@@ -3,6 +3,7 @@ import * as queue from './queue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeraetAnzeige } from '../api/types';
 import { rohLesen } from '../test/rohIdb';
+import { setzeSpeicherKennung } from '../auth/identitaet';
 import {
   discardFruehereKopplung,
   countFruehereKopplung,
@@ -49,6 +50,8 @@ const sichtung = (cid: string): OfflineSchreibaktion => ({
 
 beforeEach(async () => {
   await queueLeerenFuerTests();
+  localStorage.clear();
+  setzeSpeicherKennung(undefined);
 });
 
 describe('Vorgemerktes früherer Kopplungen (LLH-1331)', () => {
@@ -214,5 +217,85 @@ describe('Vorgemerktes früherer Kopplungen (LLH-1331)', () => {
     await confirmGeraetKonto(NEU, geraet({ stelle_id: 999 }));
     expect(await countFruehereKopplung(NEU)).toBe(13);
     expect(loadGeraetKonten().map((k) => k.benutzer_id)).toContain(100);
+  });
+});
+
+describe('Gerätekonten an die Instanz gebunden (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+
+  it('merkt die Kennung und übernimmt kein Konto einer anderen Instanz', async () => {
+    await confirmGeraetKonto(ALT, geraet(), FREMD);
+    await schreibaktionEinreihen(ALT, 7, sichtung('fremd-1'), FREMD);
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), EIGEN);
+
+    expect(loadGeraetKonten().map((k) => [k.benutzer_id, k.instanz])).toEqual([
+      [NEU, EIGEN],
+      [ALT, FREMD],
+    ]);
+    expect(await schreibaktionenLaden(NEU, 7, EIGEN)).toEqual([]);
+    expect(await schreibaktionenLaden(ALT, 7, FREMD)).toHaveLength(1);
+    // „Kopplung beendet“ zählt weiter alle gemerkten Konten.
+    expect(await countFruehereKopplung(NEU)).toBe(1);
+  });
+
+  it('übernimmt ein Konto ohne Kennung (vor dem Update) samt Zeilen', async () => {
+    await confirmGeraetKonto(ALT, geraet());
+    await schreibaktionEinreihen(ALT, 7, sichtung('alt-1'));
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), EIGEN);
+
+    const offen = await schreibaktionenLaden(NEU, 7, EIGEN);
+    expect(offen.map((z) => z.aktion)).toEqual([sichtung('alt-1')]);
+    expect(offen[0].instanz).toBe(EIGEN);
+  });
+
+  it('ein Altkonto übernimmt nur Zeilen ohne Kennung, nie die einer Person dieser Instanz', async () => {
+    // Gerätekonto 9 von vor dem Update; dieselbe ID gehört an dieser Instanz einer Person.
+    await confirmGeraetKonto(9, geraet());
+    await schreibaktionEinreihen(9, 7, sichtung('person-9'), EIGEN);
+    await schreibaktionEinreihen(9, 7, sichtung('alt-9'));
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), EIGEN);
+
+    expect((await schreibaktionenLaden(NEU, 7, EIGEN)).map((z) => z.aktion)).toEqual([
+      sichtung('alt-9'),
+    ]);
+    expect((await schreibaktionenLaden(9, 7, EIGEN)).map((z) => z.aktion)).toEqual([
+      sichtung('person-9'),
+    ]);
+  });
+
+  it('verwirft nie Zeilen einer Person dieser Instanz mit der ID eines fremden Kontos', async () => {
+    await confirmGeraetKonto(9, geraet(), FREMD);
+    await schreibaktionEinreihen(9, 7, sichtung('person-9'), EIGEN);
+
+    await confirmGeraetKonto(NEU, geraet({ stelle_id: 5 }), EIGEN);
+    setzeSpeicherKennung(EIGEN);
+
+    expect(await countFruehereKopplung(NEU)).toBe(0);
+    expect(await discardFruehereKopplung(NEU)).toBe(0);
+    expect(await schreibaktionenLaden(9, 7, EIGEN)).toHaveLength(1);
+  });
+
+  it('zählt und verwirft je Konto nur Zeilen seiner Kennung, beim Altkonto nur ohne Kennung', async () => {
+    await confirmGeraetKonto(9, geraet(), FREMD);
+    await schreibaktionEinreihen(9, 7, sichtung('fremd-9'), FREMD);
+    await schreibaktionEinreihen(9, 7, sichtung('person-9'), EIGEN);
+    await confirmGeraetKonto(8, geraet());
+    await schreibaktionEinreihen(8, 7, sichtung('alt-8'));
+    await schreibaktionEinreihen(8, 7, sichtung('person-8'), EIGEN);
+
+    await confirmGeraetKonto(NEU, geraet({ stelle_id: 5 }), EIGEN);
+    setzeSpeicherKennung(EIGEN);
+
+    expect(await countFruehereKopplung(NEU)).toBe(2);
+    expect(await countFruehereKopplung(null)).toBe(2);
+    expect(await discardFruehereKopplung(NEU)).toBe(2);
+    expect(await schreibaktionenLaden(9, 7, FREMD)).toEqual([]);
+    expect(await schreibaktionenLaden(8, 7)).toEqual([]);
+    expect(await schreibaktionenLaden(9, 7, EIGEN)).toHaveLength(1);
+    expect(await schreibaktionenLaden(8, 7, EIGEN)).toHaveLength(1);
   });
 });

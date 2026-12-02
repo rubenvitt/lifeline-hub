@@ -9,7 +9,10 @@
 #   `alpha`, `beta` und `main`. Der Job steht in keinem `needs` von `freigeben`: ein roter Bau
 #   oder fehlende Geheimnisse halten weder Release noch Deployment auf, es fehlt nur die APK
 #   dieses Tags (wie `ios`).
-# - `workflow_dispatch` als Handstart, etwa nachdem die Geheimnisse angelegt sind.
+# - `workflow_dispatch` als Handstart, etwa nachdem die Geheimnisse angelegt sind. NUR MIT DEM TAG
+#   ALS REF (Run workflow → Use workflow from → Tags → <tag>, oder `gh workflow run android.yml
+#   --ref <tag> -f tag=<tag>`): der Schlüssel liegt im Environment `signatur`, das nur Tags `v*`
+#   erreichen, und der Job `herkunft` bricht sonst mit klarer Meldung ab (LLH-2211, ADR-0132).
 #
 # Was wohin kommt (Entwurf D9):
 #
@@ -32,11 +35,14 @@
 #   Job, solange seine Artefakte leben (7 Tage); ein Handstart hilft nicht, sein neuer Bau hat eine
 #   andere sha256 und schreibt keinen Kanal. Ein Entwurf (Handstart vor der Freigabe) schreibt
 #   keinen Kanal: seine Download-URLs erreichten nur Berechtigte.
-# - Ein Tag außerhalb der drei Kanäle (etwa `-rc.1`) wird mit Hinweis übersprungen, nicht rot.
+# - Ein Tag außerhalb der drei Kanäle (etwa `-rc.1`) weist schon `herkunft` ab (semantic-release
+#   legt keinen an); `bauen` überspränge ihn sonst mit Hinweis.
 #
 # Signiert wird mit EINEM Schlüssel für immer (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD); fehlt eins, wird der Job rot, es entsteht nie eine
 # unsignierte APK am Release. Ohne Cache: der Release-Bau übernimmt nichts aus anderen Läufen.
+# Der Schlüssel liegt nur im Environment `signatur` (Deployment-Refs nur Tags `v*`); signiert wird
+# nur ein Tag der Release-App auf seinem Kanal (Job `herkunft`, LLH-2211, ADR-0132).
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
 name: Android-App (APK)
@@ -71,9 +77,39 @@ env:
   LC_ALL: C.UTF-8
 
 jobs:
+  # TAG-HERKUNFT VOR JEDEM SIGNIERSCHRITT (LLH-2211, ADR-0132): der Lauf steht auf dem Tag, und
+  # der Tag liegt auf seinem Kanal (scripts/release/tag-herkunft.sh). Ohne Environment und ohne
+  # Geheimnis; jeder Job mit `environment: signatur` wartet darauf. Ein Handstart mit einem Branch
+  # als Ref endet hier mit klarer Meldung statt an der Ref-Regel des Environments.
+  #
+  # Ausgecheckt wird danach `outputs.commit`, nie der Tag-Name: `ref: <tag>` nähme einen Branch
+  # gleichen Namens vor dem Tag (Review R2 von LLH-2211).
+  herkunft:
+    name: Tag-Herkunft prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.herkunft.outputs.commit }}
+    steps:
+      # Volle Geschichte (Vorfahren-Prüfung), aber nur das Skript im Arbeitsbaum.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/release/tag-herkunft.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Tag und Herkunft prüfen
+        id: herkunft
+        env:
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" "$TAG"
+
   bauen:
     name: APK bauen und signieren
+    needs: herkunft
     runs-on: ubuntu-latest
+    # Der Signierschlüssel nur hier (LLH-2211); Einrichtung docs/betrieb/environments.md.
+    environment: signatur
     timeout-minutes: 45
     outputs:
       bauen: ${{ steps.pruefen.outputs.bauen }}
@@ -113,7 +149,7 @@ jobs:
       - if: ${{ steps.pruefen.outputs.bauen == 'ja' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - name: JDK (vorinstalliert, Version aus sdk-version.sh)
         if: ${{ steps.pruefen.outputs.bauen == 'ja' }}
@@ -143,7 +179,8 @@ jobs:
   # sie zeigt, und die Kanäle, die dieses Release fortschreibt, als Liste für den Job `kanal`.
   ablegen:
     name: APK ans Release hängen
-    needs: bauen
+    # `herkunft` für den geprüften Commit (Checkout unten).
+    needs: [herkunft, bauen]
     if: ${{ needs.bauen.outputs.bauen == 'ja' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -154,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
@@ -219,7 +256,7 @@ jobs:
 
   kanal:
     name: Kanal ${{ matrix.kanal }} fortschreiben
-    needs: [bauen, ablegen]
+    needs: [herkunft, bauen, ablegen]
     if: ${{ needs.ablegen.outputs.kanaele != '' && needs.ablegen.outputs.kanaele != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -236,7 +273,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.herkunft.outputs.commit }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:

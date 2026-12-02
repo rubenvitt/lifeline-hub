@@ -111,6 +111,10 @@ describe('App-Routing', () => {
     await userEvent.type(screen.getByLabelText('Passwort'), 'test-passwort');
     await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
     await waitFor(() => expect(platzhalterTitel()).toHaveTextContent('WIP-Probe'));
+    // Erstladen und die Nachfrage nach der Speicherkennung direkt nach dem Login (LLH-2205,
+    // ADR-0128: die Kennung kommt allein aus `/me`). Hier antwortet `/me` 401, die Anmeldung gilt
+    // trotzdem.
+    expect(pruefungen).toBe(2);
     expect(router.state.location).toMatchObject({
       pathname: '/einsaetze/7/wip-probe',
       search: '?ansicht=detail',
@@ -120,7 +124,8 @@ describe('App-Routing', () => {
       await router.navigate('/einsaetze');
     });
     expect(await screen.findByRole('button', { name: 'Neuer Einsatz' })).toBeInTheDocument();
-    expect(pruefungen).toBe(1);
+    // Der Routenwechsel prüft die Sitzung nicht erneut.
+    expect(pruefungen).toBe(2);
   });
 
   it('Sitzungsende im Betrieb: Dialog über der Seite, „Abmelden“ kennt die aktuelle URL samt Query und Hash (LLH-1770)', async () => {

@@ -15,10 +15,11 @@
         "wortlaut": "Person vermisst"
       },
       "server_anzahl": 2,
+      "server_name": "ELW Nord (lokal)",
       "kennung": "0b7e4e0a-3c1d-4f2a-9a55-1d2f6a7c8e90",
       "erwartet": {
         "titel": "Sofortmeldung · Funk 3",
-        "untertitel": "Kreis Nord",
+        "untertitel": "ELW Nord (lokal)",
         "text": "Person vermisst",
         "thread": "0b7e4e0a-3c1d-4f2a-9a55-1d2f6a7c8e90-42",
         "pfad": "/einsaetze/42/meldungen/9",
@@ -38,6 +39,7 @@
         "pfad": "/einsaetze/42"
       },
       "server_anzahl": 1,
+      "server_name": "ELW Nord (lokal)",
       "kennung": "7c9d1a52-8e44-4b0f-b3a6-5e2d9c4f1a07",
       "erwartet": {
         "titel": "Neue Benachrichtigung",
@@ -115,5 +117,5 @@
       }
     }
   ],
-  "zweck": "Gemeinsamer Fall des Klartexts der iOS-Push-Nutzlast: Rust serialisiert `klartext` (src/ios_push/inhalt.rs, Test klartext_passt_zu_den_gemeinsamen_faellen), Swift baut daraus die Meldung (PushNutzlast.meldung) und erwartet `erwartet`."
+  "zweck": "Gemeinsamer Fall des Klartexts der iOS-Push-Nutzlast: Rust serialisiert `klartext` (src/ios_push/inhalt.rs, Test klartext_passt_zu_den_gemeinsamen_faellen), Swift baut daraus die Meldung (PushNutzlast.meldung) und erwartet `erwartet`. `server_anzahl` und `server_name` (der lokale Name des Servers in der Serverliste der App, HUEL-02) liest nur Swift: der Untertitel steht nur bei mehr als einem Server und ist der lokale Name, `s` nur ohne ihn."
 }

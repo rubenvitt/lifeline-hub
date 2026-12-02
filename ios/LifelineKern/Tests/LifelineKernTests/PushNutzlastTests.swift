@@ -41,6 +41,8 @@ final class PushNutzlastTests: XCTestCase {
         let beschreibung: String
         let klartext: [String: JSONWert]
         let server_anzahl: Int
+        /// Der lokale Name des Servers in der Serverliste der App (HUEL-02); fehlt er, gilt `s`.
+        let server_name: String?
         let kennung: String
         let erwartet: Erwartet
     }
@@ -69,7 +71,9 @@ final class PushNutzlastTests: XCTestCase {
         for fall in faelle {
             let daten = try JSONEncoder().encode(fall.klartext)
             let m = try XCTUnwrap(
-                PushNutzlast.meldung(aus: daten, serverAnzahl: fall.server_anzahl, kennung: fall.kennung),
+                PushNutzlast.meldung(
+                    aus: daten, serverAnzahl: fall.server_anzahl, kennung: fall.kennung,
+                    serverName: fall.server_name),
                 fall.beschreibung)
             XCTAssertEqual(m.titel, fall.erwartet.titel, fall.beschreibung)
             XCTAssertEqual(m.untertitel, fall.erwartet.untertitel, fall.beschreibung)
@@ -129,7 +133,110 @@ final class PushNutzlastTests: XCTestCase {
     func testUntertitelNurBeiMehrerenServern() throws {
         let daten = klartext(["titel": "Alarm"])
         XCTAssertNil(PushNutzlast.meldung(aus: daten, serverAnzahl: 1)?.untertitel)
+        XCTAssertNil(
+            PushNutzlast.meldung(aus: daten, serverAnzahl: 1, serverName: "Kreis Süd")?.untertitel)
         XCTAssertEqual(PushNutzlast.meldung(aus: daten, serverAnzahl: 2)?.untertitel, "Kreis Nord")
+    }
+
+    /// HUEL-02 (LLH-2207): der Untertitel ist der Name, den die App dem Server gibt, nicht `s`,
+    /// den der sendende Server sich selbst gibt; sonst zeigte Server A Alarme unter dem Namen von
+    /// Server B. `s` gilt nur, wo die App keinen Namen hat.
+    func testUntertitelIstDerLokaleNameNichtDerDesSenders() throws {
+        let daten = klartext(["titel": "Alarm", "s": "Kreis Süd"])
+        XCTAssertEqual(
+            PushNutzlast.meldung(aus: daten, serverAnzahl: 2, serverName: "Kreis Nord")?.untertitel,
+            "Kreis Nord")
+        XCTAssertEqual(
+            PushNutzlast.meldung(aus: daten, serverAnzahl: 2, serverName: "  ")?.untertitel,
+            "Kreis Süd")
+        XCTAssertEqual(PushNutzlast.meldung(aus: daten, serverAnzahl: 2)?.untertitel, "Kreis Süd")
+    }
+
+    private func verzeichnis() throws -> (PushVerzeichnis, nord: String, sued: String, weg: String) {
+        var liste = Serverliste()
+        let nord = liste.add(try ServerAdresse.parse("https://nord.example"), name: "Kreis Nord")
+        let sued = liste.add(try ServerAdresse.parse("https://sued.example"), name: "Kreis Süd")
+        _ = liste.add(try ServerAdresse.parse("https://ohne-push.example"))
+        var anmeldungen = PushAnmeldungen()
+        let kennungNord = anmeldungen.kennung(fuer: nord.id)
+        let kennungSued = anmeldungen.kennung(fuer: sued.id)
+        // Eine Kennung, deren Server nicht (mehr) in der Liste steht.
+        let kennungWeg = anmeldungen.kennung(fuer: UUID())
+        return (
+            PushVerzeichnis(liste: liste, anmeldungen: anmeldungen), kennungNord, kennungSued,
+            kennungWeg
+        )
+    }
+
+    /// Was die App für die Extension in die App Group legt: die Zahl der Server und den lokalen
+    /// Namen je Kennung, nur für Server der Liste.
+    func testVerzeichnisNenntDieKennungenDerListeMitIhremNamen() throws {
+        let (v, nord, sued, weg) = try verzeichnis()
+        XCTAssertEqual(v.serverAnzahl, 3)
+        XCTAssertEqual(v.namen, [nord: "Kreis Nord", sued: "Kreis Süd"])
+        XCTAssertNil(v.namen[weg])
+    }
+
+    func testVerzeichnisUeberstehtDieAppGroup() throws {
+        let (v, _, _, _) = try verzeichnis()
+        XCTAssertEqual(PushVerzeichnis(daten: v.daten()), v)
+        XCTAssertNil(PushVerzeichnis(daten: nil))
+        XCTAssertNil(PushVerzeichnis(daten: Data("kein json".utf8)))
+    }
+
+    /// Die Extension gestaltet nur Meldungen zu Kennungen der Serverliste; eine unbekannte (Server
+    /// entfernt, fremde Anmeldung) gibt `nil`, die Extension zeigt den Rückfall wie bei einer
+    /// nicht entschlüsselbaren Meldung.
+    func testNurBekannteKennungenWerdenGestaltet() throws {
+        let (v, nord, _, weg) = try verzeichnis()
+        let daten = klartext(["titel": "Alarm", "s": "Kreis Süd"])
+        let m = try XCTUnwrap(PushNutzlast.meldung(aus: daten, kennung: nord, verzeichnis: v))
+        XCTAssertEqual(m.untertitel, "Kreis Nord")
+        XCTAssertEqual(m.thread, "\(nord)-42")
+        XCTAssertNil(PushNutzlast.meldung(aus: daten, kennung: weg, verzeichnis: v))
+        XCTAssertNil(PushNutzlast.meldung(aus: daten, kennung: "fremd", verzeichnis: v))
+        // Ein vorhandenes, aber leeres Verzeichnis (keine Anmeldung in der Liste) ebenso.
+        XCTAssertNil(
+            PushNutzlast.meldung(
+                aus: daten, kennung: nord,
+                verzeichnis: PushVerzeichnis(serverAnzahl: 2, namen: [:])))
+    }
+
+    /// Übergang nach dem Update: hat die App das Verzeichnis noch nie geschrieben (Update ohne
+    /// Start der App), gestaltet die Extension wie vor HUEL-02, damit Alarme nicht schlechter
+    /// werden. Der Untertitel kommt dann aus `s`, nur wenn die alte Zahl der Server mehr als einen
+    /// nennt. Entfernte Server sind schon über den sofort gelöschten Schlüssel nicht mehr lesbar;
+    /// das Verzeichnis ist die zweite Sicherung.
+    func testOhneVerzeichnisGestaltetDieExtensionWieVorher() throws {
+        let daten = klartext(["titel": "Alarm", "s": "Kreis Süd"])
+        let einer = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil, alteServerAnzahl: 1))
+        XCTAssertEqual(einer.titel, "Alarm")
+        XCTAssertNil(einer.untertitel)
+        XCTAssertEqual(einer.thread, "k-1-42")
+        let mehrere = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil, alteServerAnzahl: 2))
+        XCTAssertEqual(mehrere.untertitel, "Kreis Süd")
+        let ohneZahl = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil))
+        XCTAssertNil(ohneZahl.untertitel)
+        // Mit Verzeichnis zählt die alte Zahl nicht mehr.
+        XCTAssertNil(
+            PushNutzlast.meldung(
+                aus: daten, kennung: "k-1", verzeichnis: PushVerzeichnis(serverAnzahl: 2, namen: [:]),
+                alteServerAnzahl: 2))
+    }
+
+    /// Mit einem Server kein Untertitel, auch über das Verzeichnis.
+    func testEinServerImVerzeichnisOhneUntertitel() throws {
+        var liste = Serverliste()
+        let nord = liste.add(try ServerAdresse.parse("https://nord.example"), name: "Kreis Nord")
+        var anmeldungen = PushAnmeldungen()
+        let kennung = anmeldungen.kennung(fuer: nord.id)
+        let v = PushVerzeichnis(liste: liste, anmeldungen: anmeldungen)
+        let m = try XCTUnwrap(
+            PushNutzlast.meldung(aus: klartext(["titel": "Alarm"]), kennung: kennung, verzeichnis: v))
+        XCTAssertNil(m.untertitel)
     }
 
     func testThreadTraegtKennungUndEinsatz() throws {

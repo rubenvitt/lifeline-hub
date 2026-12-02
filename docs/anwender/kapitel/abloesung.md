@@ -104,8 +104,8 @@ Für Einsatzleitung und Führungspersonal:
 
 6. „Vollziehen“ wählen. Die abgelöste Schicht wandert nach „Vergangen“, „Abgelöst“, ihre Karte
    nennt den Verbleib („danach Bereitstellungsraum …“, „danach entlassen“). Jede neue Folgeschicht
-   beginnt mit demselben Rhythmus; die eigene laufende Schicht einer ungeplant eingetroffenen
-   ablösenden Einheit übernimmt der Vollzug mit Beginn, Fälligkeit und Erinnerungen (siehe unten).
+   beginnt mit demselben Rhythmus; hat eine ablösende Einheit schon eine eigene laufende Schicht,
+   übernimmt der Vollzug sie mit Beginn, Fälligkeit und Erinnerungen (siehe unten).
 7. War es die falsche Karte, in der Meldung „Rückgängig“ wählen. Später geht das unter „Vergangen“,
    „Abgelöst“ mit „Vollzug zurücknehmen“, solange jede Folgeschicht unberührt ist.
 
@@ -568,12 +568,14 @@ ersetzen. Jede bekommt mit dem Vollzug ihre eigene Folgeschicht. Löst ein Verba
 seine oberste Einheit eine Folgeschicht; steht eine seiner Untereinheiten ebenfalls in der Liste,
 läuft sie in dieser Schicht mit („gilt auch für:“).
 
-Ist eine ablösende Einheit eingetroffen, ohne geplant zu sein, hat sie mit dem Eintreffen schon
-eine eigene Schicht begonnen. Der Vollzug übernimmt diese Schicht als Folgeschicht: „Im Einsatz
-seit“, Fälligkeit und Erinnerungen bleiben, das Einsatztagebuch nennt „Laufende Schicht
-übernommen“. Die Rücknahme lässt diese Schicht weiterlaufen und löst sie nur von der abgelösten.
-Führt eine Einheit schon die Folgeschicht einer anderen Ablösung, scheitert der Vollzug, und
-nichts ändert sich.
+Hat eine ablösende Einheit schon eine eigene laufende Schicht, übernimmt der Vollzug diese
+Schicht als Folgeschicht, ob die Einheit geplant war oder nicht. So kommt es, wenn sie ungeplant
+eingetroffen ist und ihre Schicht mit dem Eintreffen begann, oder wenn jemand ihre Schicht von
+Hand begonnen hat. „Im Einsatz seit“, Fälligkeit und Erinnerungen bleiben, das Einsatztagebuch
+nennt „Laufende Schicht übernommen“. Die Rücknahme lässt diese Schicht weiterlaufen und löst sie
+nur von der abgelösten. Scheitern lässt den Vollzug nur eine Einheit, die schon die Folgeschicht
+einer anderen Ablösung führt; dann ändert sich nichts. „Ablösende Einheiten“ bietet eine solche
+Einheit nicht an.
 
 Eine als Ablöser geplante Einheit beginnt mit ihrem Eintreffen keine eigene Schicht, ebenso wenig
 die Untereinheiten eines geplanten Verbands.
@@ -688,7 +690,9 @@ Im Einsatz ist eine Einheit, deren letzter Einsatzabschnitt in der Kräfte-Zeita
 ist alarmiert oder eingetroffen und weder entlassen noch abgelöst. Unter „Ohne Schicht“ steht sie,
 solange sie weder eine eigene laufende Schicht hat noch in der Schicht ihres Verbands mitläuft.
 Aufgelöste Einheiten fehlen. Ein geplanter Ablöser steht dort ohne „Schicht beginnen“: seine
-Schicht beginnt mit dem Vollzug der Ablösung, eine eigene ließe den Vollzug scheitern.
+Schicht beginnt mit dem Vollzug der Ablösung. Beginnt jemand trotzdem über „Schicht beginnen“ im
+Seitenkopf eine eigene, übernimmt der Vollzug sie als Folgeschicht, wie unter „Vollzug mit mehreren
+Ablösern“ beschrieben.
 
 Die Ansicht braucht Einheiten und Kräfte-Zeitachse und damit das Modul Einheiten. Fehlt es der
 Person, steht „Ohne Schicht“ gesperrt mit „Modul Einheiten gesperrt“, ein Sprung dorthin zeigt

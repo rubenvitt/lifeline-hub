@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import { adminFixture, betreiberFixture, benutzerFixture } from '../test/fixtures';
-import type { DatentraegerStatus, MeAntwort } from '../api/types';
+import type { DatentraegerStatus } from '../api/types';
+import type { SitzungsBenutzer } from '../auth/identitaet';
 import DatentraegerWarnung, { betroffeneOrte } from './DatentraegerWarnung';
 
 const admin = betreiberFixture({ anzeigename: 'Chef' });
@@ -22,7 +23,7 @@ const UNVERSCHLUESSELT: DatentraegerStatus = {
   ],
 };
 
-function setup(me: MeAntwort, status: DatentraegerStatus) {
+function setup(me: SitzungsBenutzer, status: DatentraegerStatus) {
   let abrufe = 0;
   let sitzung = 0;
   server.use(

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OFFLINE_QUEUE_EVENT, queueZaehlerLaden, type OfflineQueueZaehler } from './queue';
 import { loadStoredQueueZaehler, saveQueueZaehler } from './queueZaehlerMerker';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 const LEER: OfflineQueueZaehler = { ausstehend: 0, abgelehnt: 0, nicht_zugeordnet: 0 };
 
@@ -41,7 +42,7 @@ export function useOfflineQueueZaehler(
       setStand({ scope, wert: LEER });
       return;
     }
-    void queueZaehlerLaden(benutzerId, einsatzId).then((wert) => {
+    void queueZaehlerLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()).then((wert) => {
       if (loadGeneration.current !== generation) return;
       if (einsatzId == null) saveQueueZaehler(benutzerId, wert);
       setStand({ scope, wert });

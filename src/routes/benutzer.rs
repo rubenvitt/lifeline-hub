@@ -492,13 +492,16 @@ pub async fn bearbeiten(
     if ziel.aktiv && !aktiv {
         verweigere_leitung_lockout(&mut tx, id, false).await?;
     }
+    // Ändert die Verwaltung die System-Rolle, entscheidet wieder der Hub über sie (ADR-0140).
     sqlx::query(
-        "UPDATE benutzer SET anzeigename = ?, system_rolle = ?, org_rolle = ?, aktiv = ? WHERE id = ?",
+        "UPDATE benutzer SET anzeigename = ?, system_rolle = ?, org_rolle = ?, aktiv = ?, \
+         system_rolle_am_server = CASE WHEN ? THEN 0 ELSE system_rolle_am_server END WHERE id = ?",
     )
     .bind(&anzeigename)
     .bind(&system_rolle)
     .bind(&org_rolle)
     .bind(aktiv)
+    .bind(system_rolle != ziel.system_rolle.as_str())
     .bind(id)
     .execute(&mut *tx)
     .await?;

@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { istLeer, zuWerte, type EtbEntwurf } from './entwurfModell';
 import { neueClientId } from '../../offline/clientId';
+import { aktuelleSpeicherKennung } from '../../auth/identitaet';
 import {
   sicherEntfernen,
   sicherLesen,
@@ -197,10 +198,22 @@ async function leereAufraeumen(
   aktivMerkerAufraeumen(benutzerId, mitEntwurf);
 }
 
+/** Gehört der Entwurf der Instanz `instanz` (LLH-2205)? Fehlt die Kennung auf einer Seite
+ *  (Altbestand, Kennung des Tabs noch unbekannt), zählt allein die Benutzer-ID — wie
+ *  `gleicheIdentitaet`. Ein Entwurf mit fremder Kennung gehört einer anderen Person. */
+function derInstanz(e: EtbEntwurf, instanz: string | undefined): boolean {
+  return !e.instanz || !instanz || e.instanz === instanz;
+}
+
 /** Entwürfe einer Person in einem Einsatz, aufsteigend nach erstellt_at (älteste zuerst →
- *  stabile Tab-Reihenfolge). Fremde Entwürfe liefert der Index nie (LFH-767). Vorher räumt es
- *  liegen gebliebene leere Entwürfe und verwaiste Merker der Person (LFH-941). */
-export async function entwuerfeLaden(benutzerId: number, einsatzId: number): Promise<EtbEntwurf[]> {
+ *  stabile Tab-Reihenfolge). Fremde Entwürfe liefert der Index nie (LFH-767), solche einer
+ *  anderen Instanz filtert `instanz` (LLH-2205). Vorher räumt es liegen gebliebene leere Entwürfe
+ *  und verwaiste Merker der Person (LFH-941). */
+export async function entwuerfeLaden(
+  benutzerId: number,
+  einsatzId: number,
+  instanz?: string,
+): Promise<EtbEntwurf[]> {
   const d = await db();
   try {
     await vorlaufNachtragen(d);
@@ -215,10 +228,17 @@ export async function entwuerfeLaden(benutzerId: number, einsatzId: number): Pro
     console.warn('ETB-Entwürfe: leere Entwürfe ließen sich nicht räumen', fehler);
   }
   const alle = await d.getAllFromIndex('entwuerfe', 'by-benutzer-einsatz', [benutzerId, einsatzId]);
-  return alle.sort((a, b) => a.erstellt_at.localeCompare(b.erstellt_at));
+  return alle
+    .filter((e) => derInstanz(e, instanz))
+    .sort((a, b) => a.erstellt_at.localeCompare(b.erstellt_at));
 }
 
-export async function entwurfSpeichern(entwurf: EtbEntwurf): Promise<void> {
+/** Speichert den Entwurf; er trägt die Speicherkennung des Tabs, sobald sie bekannt ist
+ *  (LLH-2205). Eine vorhandene Kennung bleibt: ein Tab, der die Kennung noch nicht kennt, zeigt
+ *  auch Entwürfe einer anderen Instanz, und Speichern bände sie sonst an die eigene. */
+export async function entwurfSpeichern(eingabe: EtbEntwurf): Promise<void> {
+  const kennung = aktuelleSpeicherKennung();
+  const entwurf = kennung && !eingabe.instanz ? { ...eingabe, instanz: kennung } : eingabe;
   const stand = vormerken(entwurf.id, entwurf);
   const d = await db();
   await d.put('entwuerfe', entwurf);
@@ -250,9 +270,17 @@ export async function entwuerfeRaeumen(): Promise<void> {
  * Änderung länger als 24 h zurückliegt. Altbestand ohne Besitzer übernimmt die bestätigte Person
  * einmalig, wenn er höchstens 24 h alt ist — so sah ihn vor LFH-767 ohnehin jeder Benutzer.
  *
+ * Instanz (LLH-2205): Mit bekannter Kennung `instanz` ist ein Entwurf mit anderer Kennung fremd,
+ * auch bei gleicher Benutzer-ID; eigene Entwürfe ohne Kennung (vor LLH-2205) übernimmt die Person
+ * einmalig mit ihrer Kennung.
+ *
  * Der Vorlauf wird vorher nachgetragen, damit auch ein fremder Entwurf dort erfasst wird.
  */
-export async function entwuerfeAufraeumen(benutzerId: number | null, jetzt: number): Promise<void> {
+export async function entwuerfeAufraeumen(
+  benutzerId: number | null,
+  jetzt: number,
+  instanz?: string,
+): Promise<void> {
   const d = await db();
   try {
     await vorlaufNachtragen(d);
@@ -267,15 +295,49 @@ export async function entwuerfeAufraeumen(benutzerId: number | null, jetzt: numb
     // Altbestand aus v1 trägt keinen Besitzer, obwohl der Typ ihn verlangt.
     const e = cursor.value as Omit<EtbEntwurf, 'benutzer_id'> & { benutzer_id?: number };
     const abgelaufen = Date.parse(e.geaendert_at) < grenze;
+    const kennung = instanz ? { instanz } : {};
     if (e.benutzer_id === undefined) {
       if (abgelaufen) await cursor.delete();
-      else if (benutzerId !== null) await cursor.update({ ...e, benutzer_id: benutzerId });
-    } else if (benutzerId !== null ? e.benutzer_id !== benutzerId : abgelaufen) {
+      else if (benutzerId !== null) {
+        await cursor.update({ ...e, benutzer_id: benutzerId, ...kennung });
+      }
+    } else if (benutzerId === null) {
+      if (abgelaufen) await cursor.delete();
+    } else if (e.benutzer_id !== benutzerId || (instanz && e.instanz && e.instanz !== instanz)) {
       await cursor.delete();
+    } else if (instanz && !e.instanz) {
+      await cursor.update({ ...e, benutzer_id: benutzerId, ...kennung });
     }
     cursor = await cursor.continue();
   }
   await tx.done;
+}
+
+/**
+ * Altbestand übernehmen (LLH-2205): bindet die Entwürfe von `benutzerId` **ohne** Kennung an
+ * `instanz` und löscht nichts, anders als {@link entwuerfeAufraeumen}. Nach jeder online
+ * bestätigten Sitzungsprüfung (`AuthProvider`), denn ein Tab mit altem Bundle daneben oder ein
+ * Tab ohne bekannte Kennung speichert weiter ohne sie. Idempotent; liefert die Zahl der
+ * übernommenen Entwürfe.
+ */
+export async function entwuerfeAltbestandUebernehmen(
+  benutzerId: number,
+  instanz: string,
+): Promise<number> {
+  const d = await db();
+  const tx = d.transaction('entwuerfe', 'readwrite');
+  let uebernommen = 0;
+  let cursor = await tx.store.openCursor();
+  while (cursor) {
+    const e = cursor.value;
+    if (e.benutzer_id === benutzerId && !e.instanz) {
+      await cursor.update({ ...e, instanz });
+      uebernommen += 1;
+    }
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+  return uebernommen;
 }
 
 /** Nur für Tests: leert den Store (fake-indexeddb persistiert sonst zwischen Tests). */
@@ -301,9 +363,11 @@ export async function createAndActivateEntwurf(
 ): Promise<void> {
   const jetzt = new Date().toISOString();
   const id = neueClientId();
+  const kennung = aktuelleSpeicherKennung();
   const entwurf: EtbEntwurf = {
     id,
     benutzer_id: benutzerId,
+    ...(kennung ? { instanz: kennung } : {}),
     einsatz_id: einsatzId,
     ...inhalt,
     erstellt_at: jetzt,

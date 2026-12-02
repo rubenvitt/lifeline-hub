@@ -1,4 +1,5 @@
 import type { PersistedClient, Persister } from '@tanstack/query-persist-client-core';
+import { gleicheIdentitaet } from '../auth/identitaet';
 import { lagebildClientSchreiben, lagebildLesen, lagebildLoeschenPlatte } from './lagebildSpeicher';
 
 /**
@@ -29,6 +30,8 @@ export interface LagebildPersister extends Persister {
 
 interface Optionen {
   drosselMs?: number;
+  /** Speicherkennung der Instanz des Benutzers (LLH-2205), soweit bekannt. */
+  instanz?: string;
   /** Schreibweg, im Test ersetzbar. */
   schreiben?: typeof lagebildClientSchreiben;
 }
@@ -37,7 +40,7 @@ interface Optionen {
  *  in dessen bestehenden Datensatz. Ein Benutzerwechsel erzeugt einen neuen Persister. */
 export function erzeugeLagebildPersister(
   benutzerId: number,
-  { drosselMs = LAGEBILD_DROSSEL_MS, schreiben = lagebildClientSchreiben }: Optionen = {},
+  { drosselMs = LAGEBILD_DROSSEL_MS, instanz, schreiben = lagebildClientSchreiben }: Optionen = {},
 ): LagebildPersister {
   let wartend: (() => PersistedClient) | null = null;
   let uhr: ReturnType<typeof setTimeout> | null = null;
@@ -63,7 +66,7 @@ export function erzeugeLagebildPersister(
       return;
     }
     laufend = Promise.resolve()
-      .then(() => schreiben(benutzerId, client))
+      .then(() => schreiben(benutzerId, client, instanz))
       .catch((fehler: unknown) => console.warn('Lagebild: Schreiben fehlgeschlagen', fehler))
       .finally(() => {
         laufend = null;
@@ -87,7 +90,9 @@ export function erzeugeLagebildPersister(
     // Das `Persister`-Interface verlangt die Methode; sie bleibt identitätsgebunden richtig.
     async restoreClient() {
       const satz = await lagebildLesen();
-      return satz && satz.benutzer.id === benutzerId ? satz.client : undefined;
+      return satz && gleicheIdentitaet(satz.benutzer, { id: benutzerId, speicher_kennung: instanz })
+        ? satz.client
+        : undefined;
     },
     removeClient: lagebildLoeschenPlatte,
     async abbrechen() {
