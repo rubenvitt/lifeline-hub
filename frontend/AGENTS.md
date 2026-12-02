@@ -114,6 +114,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   von `aria-describedby`; dieselbe Optik wie antds Formularmeldung) · `UebungsMarke`/`UebungsBand`
   (Kennzeichnung einer Übung, Regel unter „Rahmen“, „Übung“) · `AlarmZeile` („Was brennt“, LLH-1743,
   Regel im Dashboard-Baukasten) · `rollenwerte`/`useRollen` · Dashboard-Baukasten (unten) ·
+  Diagramm-Baukasten in `instrument/diagramm/` (unten) ·
   `Textstufe` (Stufe und Ton, kein `style`) · `Stapel` (Abstand als Rasterstufe) · `Knopfreihe` (Knöpfe nebeneinander, Abstand `md`, „Aktionen“) · `MetaZeile`
   (Angaben mit „·“, leere Teile fallen weg, `Teil mono` für Zahlen) · `Feld` (`Form.Item` mit
   `breite` `kurz`·`schmal`·`mittel`·`voll` = 120·200·320·ganz, fluid; Spec `feldbreiten`;
@@ -333,6 +334,16 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   (`notizZeilenSchmal`), ab `md` als Boden und Deckel (`notizZeilen`, „Lage in Zahlen“ drei
   Zeilen; Längeres endet mit „…“ und steht ganz im `title`). Die tragende Aussage einer Notiz
   steht deshalb vorn (LFH-691, `openspec/changes/archive/2026-10-01-lfh-691-kennzahl-notiz-feste-hoehe/design.md`).
+- **Diagramm-Baukasten** (LLH-2359, ADR-0139): jedes Diagramm ist eigenes SVG aus
+  `components/instrument/diagramm/`, kein Diagrammpaket. Die Geometrie rechnen reine Kerne
+  (`zeitskala`, `wertskala`, `pfade`, `saeulen`, `spannen`, `ablesung`), Vitest pinnt sie; ein
+  Diagramm setzt nur seine fachlichen Regeln als Optionen (festes Fenster statt Dehnen, Achse ab 0,
+  Mindestspanne, Bezugsgröße). Gezeichnet wird in `Diagramm`, in Pixeln der gemessenen Breite:
+  EIN Bild mit Aussage (`role="img"`, Zeichnung `aria-hidden`), EIN Tab-Stopp, Ablesung als
+  schwebende Box per Zeiger, Finger und Pfeiltasten, die Tastatur-Ablesung über `aria-live`.
+  Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
+  gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
+  Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
 - **Dashboard-Baukasten** (LLH-1140, Vorbild Lagebild): jede Fläche, die eine Lage in Zahlen
   zeigt (Lagebild, Führung · Überblick, Kopf der Kräfteübersicht), baut sich aus denselben Bausteinen in
   `components/instrument/`.
@@ -469,6 +480,7 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
 | Kennzeichnung ohne Zustand (ad-hoc, Rolle, Typ, Herkunft)                                       | `Marke` (entfernbar mit `onEntfernen`), nie rohes `Tag`                                                                                          | `Status`                           |
 | Sichtungskategorie                                                                              | `SichtungsTag`                                                                                                                                   | `Sichtung`                         |
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
+| Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |

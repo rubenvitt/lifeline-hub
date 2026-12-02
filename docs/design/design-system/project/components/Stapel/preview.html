@@ -434,6 +434,15 @@
 [data-fugenraster] > * {
   outline: 1px solid var(--lfh-linie);
 }
+.lfh-diagramm:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: 2px;
+}
+@media print {
+  .lfh-diagramm-ablesung {
+    display: none !important;
+  }
+}
 .lfh-kennzahl {
   background: var(--lfh-flaeche);
 }

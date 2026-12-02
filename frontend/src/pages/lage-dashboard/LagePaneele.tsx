@@ -12,7 +12,6 @@
 import { dauer } from '../../anzeige/dauer';
 import type { EtbEintragAnzeige } from '../../api/types';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
-import { Tooltip } from 'antd';
 import {
   DashboardPaneel,
   MatrixPaneel,
@@ -40,12 +39,24 @@ import {
   VERLAUF_TOENE,
   VERLAUF_TON_WORT,
   ablesung,
+  anlassTon,
+  verlaufAussage,
   type Verlauf,
 } from './verlauf';
+import {
+  Ablesungsband,
+  Diagramm,
+  Grundlinie,
+  Saeulen,
+  Zeitachse,
+  bandAn,
+  saeulenGeometrie,
+  wertskala,
+} from '../../components/instrument/diagramm';
 import { bannerText, stromQuelle, stromZeit } from './meldungsstrom';
 import BerichtigtMarke from '../../etb/BerichtigtMarke';
 import { modulName } from '../../einsatz/modulRegistry';
-import { SK_WORT } from '../../personen/personMeta';
+import { ANLASS_REIHE, ANLASS_WORT, SK_WORT } from '../../personen/personMeta';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { MIT_ERLAEUTERUNG } from '../gefahren/erlaeuterungen';
 import { ErlaeuterungsZeichen } from '../gefahren/ErlaeuterungsMarke';
@@ -360,12 +371,17 @@ const VERLAUF_HOEHE = 112;
 const VERLAUF_MIN_SKALA = 4;
 /** Platz über der höchsten Säule für ihren Wert und die Fugen zwischen den Teilen. */
 const VERLAUF_KOPF = 24;
+/** Platz unter der Grundlinie für die Stunden. */
+const VERLAUF_ACHSE = 18;
+/** Breite vor der ersten Messung (ein Drittel der Paneelreihe am Führungsrechner). */
+const VERLAUF_ERSATZ_BREITE = 360;
 
 /**
  * Paneel „Verlauf“ im Lagebild Sanitätsdienst (LLH-1574, design.md D3): Kontakte je Stunde,
- * gestapelt nach Anlass, statt der Gefahrenmatrix. Säulen als HTML (Fugenraster, Tooltip je
- * Säule), die Farbe trägt der Anlass-Ton (`anlassVerlaufFarbe`), das Wort steht in Legende und
- * Ablesung. Beschriftet ist nur die Spitze (Wert über der Säule) und jede Stunde darunter.
+ * gestapelt nach Anlass, statt der Gefahrenmatrix. Säulen aus dem Diagramm-Baukasten (ADR-0139,
+ * LLH-2359): EIN Bild mit Aussage, Ablesung je Stunde per Zeiger und Pfeiltasten. Die Farbe trägt
+ * der Anlass-Ton (`anlassVerlaufFarbe`), das Wort steht in Legende und Ablesung. Beschriftet ist
+ * nur die Spitze (Wert über der Säule) und jede Stunde darunter.
  */
 export function VerlaufPaneel({
   zustand,
@@ -382,7 +398,21 @@ export function VerlaufPaneel({
   onAufnehmen: () => void;
 }) {
   const { token, rollen } = useRollen();
-  const skala = Math.max(VERLAUF_MIN_SKALA, verlauf.spitze?.gesamt ?? 0);
+  const skala = wertskala([verlauf.spitze?.gesamt ?? 0], VERLAUF_HOEHE - VERLAUF_KOPF, {
+    abNull: true,
+    mindestOben: VERLAUF_MIN_SKALA,
+  });
+  const n = verlauf.stunden.length;
+  const geometrie = (breite: number) =>
+    saeulenGeometrie(
+      verlauf.stunden.map((s) => s.je),
+      VERLAUF_TOENE,
+      breite,
+      VERLAUF_HOEHE,
+      // Die Skala rechnet über die Höhe ohne Kopf; die Säulen stehen auf der Grundlinie darunter.
+      { ...skala, y: (v) => skala.y(v) + VERLAUF_KOPF },
+    );
+  const farbe = (t: (typeof VERLAUF_TOENE)[number]) => anlassVerlaufFarbe(t, token);
   const leer = zustand === 'daten' && verlauf.imFenster === 0 ? 'leer' : zustand;
   return (
     <DashboardPaneel
@@ -411,82 +441,85 @@ export function VerlaufPaneel({
       onNeuladen={onNeuladen}
     >
       <div data-lfh="verlauf" style={{ display: 'grid', gap: token.paddingXS }}>
-        <ol
-          aria-label="Kontakte je Stunde"
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'grid',
-            gridTemplateColumns: `repeat(${verlauf.stunden.length}, minmax(0, 1fr))`,
-            gap: 2,
+        <Diagramm
+          kennung="verlauf-bild"
+          aussage={verlaufAussage(verlauf)}
+          hoehe={VERLAUF_HOEHE + VERLAUF_ACHSE}
+          ersatzBreite={VERLAUF_ERSATZ_BREITE}
+          anzahl={n}
+          stelleAn={(x, _y, f) => bandAn(x, f.breite, n)}
+          anker={(i, f) => {
+            const s = geometrie(f.breite)[i];
+            return { x: s.x + s.breite / 2, y: s.oben };
+          }}
+          ablesung={(i) => {
+            const s = verlauf.stunden[i];
+            const zeilen = ANLASS_REIHE.filter((a) => s.jeAnlass[a] > 0).map((a) => ({
+              wort: ANLASS_WORT[a],
+              wert: String(s.jeAnlass[a]),
+              farbe: farbe(anlassTon(a)),
+            }));
+            if (s.jeAnlass.ohne > 0)
+              zeilen.push({
+                wort: 'ohne Anlass',
+                wert: String(s.jeAnlass.ohne),
+                farbe: farbe('uebrige'),
+              });
+            return {
+              kopf: `${s.stunde} Uhr${s.laufend ? ' · laufend' : ''}`,
+              wert: String(s.gesamt),
+              zeilen,
+              text: ablesung(s),
+            };
           }}
         >
-          {verlauf.stunden.map((s) => {
-            const text = ablesung(s);
-            const istSpitze = verlauf.spitze === s;
+          {({ breite, aktiv }) => {
+            const saeulen = geometrie(breite);
+            const spitze = verlauf.spitze ? verlauf.stunden.indexOf(verlauf.spitze) : -1;
             return (
-              <li key={s.beginn} style={{ minWidth: 0 }}>
-                <Tooltip title={text}>
-                  <div
-                    data-lfh="verlauf-saeule"
-                    data-stunde={s.stunde}
-                    data-gesamt={s.gesamt}
-                    role="img"
-                    aria-label={text}
-                    tabIndex={0}
-                    style={{
-                      height: VERLAUF_HOEHE,
-                      display: 'flex',
-                      flexDirection: 'column-reverse',
-                      gap: 2,
-                      outlineOffset: 2,
-                    }}
+              <>
+                {aktiv != null && (
+                  <Ablesungsband
+                    x={saeulen[aktiv].x - 1}
+                    y={0}
+                    breite={saeulen[aktiv].breite + 2}
+                    hoehe={VERLAUF_HOEHE}
+                  />
+                )}
+                <Saeulen
+                  kennung="verlauf-saeule"
+                  saeulen={saeulen}
+                  farbe={farbe}
+                  merkmale={(i) => ({
+                    'data-stunde': verlauf.stunden[i].stunde,
+                    'data-gesamt': verlauf.stunden[i].gesamt,
+                  })}
+                />
+                {spitze >= 0 && (
+                  <text
+                    x={saeulen[spitze].x + saeulen[spitze].breite / 2}
+                    y={saeulen[spitze].oben - 3}
+                    textAnchor="middle"
+                    fill={rollen.text2}
+                    style={monoStil('monoFein')}
                   >
-                    {VERLAUF_TOENE.filter((t) => s.je[t] > 0).map((t, i, sichtbar) => (
-                      <div
-                        key={t}
-                        data-ton={t}
-                        style={{
-                          // Pixel statt Prozent: über der Spitze steht ihr Wert.
-                          height: Math.max(2, (s.je[t] / skala) * (VERLAUF_HOEHE - VERLAUF_KOPF)),
-                          background: anlassVerlaufFarbe(t, token),
-                          // Nur das obere Ende rund; die Säule steht auf der Grundlinie.
-                          borderRadius: i === sichtbar.length - 1 ? '3px 3px 0 0' : 0,
-                        }}
-                      />
-                    ))}
-                    {istSpitze && (
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          ...monoStil('monoFein'),
-                          color: rollen.text2,
-                          textAlign: 'center',
-                          lineHeight: 1.2,
-                        }}
-                      >
-                        {s.gesamt}
-                      </span>
-                    )}
-                  </div>
-                </Tooltip>
-                <div
-                  aria-hidden="true"
-                  style={{
-                    ...monoStil('monoFein'),
-                    textAlign: 'center',
-                    borderTop: `1px solid ${rollen.linieStark}`,
-                    paddingTop: 2,
-                    color: s.laufend ? rollen.text2 : rollen.schwach,
-                  }}
-                >
-                  {s.stunde}
-                </div>
-              </li>
+                    {verlauf.spitze!.gesamt}
+                  </text>
+                )}
+                <Grundlinie y={VERLAUF_HOEHE + 0.5} breite={breite} rolle="linieStark" />
+                <Zeitachse
+                  y={VERLAUF_HOEHE + 3}
+                  breite={breite}
+                  eintraege={saeulen.map((s, i) => ({
+                    x: s.x + s.breite / 2,
+                    text: verlauf.stunden[i].stunde,
+                    betont: verlauf.stunden[i].laufend,
+                  }))}
+                />
+              </>
             );
-          })}
-        </ol>
+          }}
+        </Diagramm>
         <ul
           aria-label="Legende"
           data-lfh="verlauf-legende"
