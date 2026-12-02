@@ -786,7 +786,7 @@ async fn patch_admin_downgrade_erlaubt_wenn_zweiter_admin_existiert() {
         "POST",
         "/api/users",
         &admin_cookie,
-        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"admin"}"#),
+        Some(&konto_zwei("admin")),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
@@ -1025,6 +1025,19 @@ async fn letzter_admin_zaehlt_nur_in_der_eigenen_org() {
 
 // ---------- LLH-2223: System-Rolle an einer Instanz mit mehreren Orgs ----------
 
+/// Rumpf für `POST /api/users`: Konto „zwei“ mit der System-Rolle `rolle`. Das Passwort entsteht
+/// aus dem Namen wie in `common::benutzer_anlegen`.
+fn konto_zwei(rolle: &str) -> String {
+    let name = "zwei";
+    serde_json::json!({
+        "anzeigename": "Zwei",
+        "benutzername": name,
+        "passwort": format!("{name}-anfang-12"),
+        "system_rolle": rolle,
+    })
+    .to_string()
+}
+
 /// Anzahl der Einträge in der Admin-Spur.
 async fn spur_eintraege(pool: &sqlx::SqlitePool) -> i64 {
     sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit")
@@ -1047,7 +1060,7 @@ async fn anlegen_als_admin_ist_bei_zwei_orgs_403() {
         "POST",
         "/api/users",
         &admin_cookie,
-        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"admin"}"#),
+        Some(&konto_zwei("admin")),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -1071,7 +1084,7 @@ async fn anlegen_als_admin_ist_bei_zwei_orgs_403() {
         "POST",
         "/api/users",
         &admin_cookie,
-        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"keiner"}"#),
+        Some(&konto_zwei("keiner")),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
@@ -1124,7 +1137,7 @@ async fn bestehender_admin_bleibt_bei_zwei_orgs_bearbeitbar() {
         "POST",
         "/api/users",
         &admin_cookie,
-        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"admin"}"#),
+        Some(&konto_zwei("admin")),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
