@@ -5,7 +5,7 @@ use super::*;
 use crate::db::connect_with_frist;
 use futures::TryStreamExt;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use sqlx::SqlitePool;
+use sqlx::{Connection, SqlitePool};
 use std::time::{Duration, Instant};
 
 /// Kurze Frist, damit die Tests in Sekundenbruchteilen statt Sekunden laufen.
@@ -354,4 +354,75 @@ async fn verschachtelte_anweisungen_heben_den_marker_nicht_auf() {
         "zu schnell, um die Frist zu prüfen"
     );
     assert_eq!(anzahl, VIELE as i64);
+}
+
+/// Wie oft SQLite die Anweisung mit dem Text `sql` auf dieser Verbindung neu vorbereitet hat.
+async fn neu_vorbereitet(conn: &mut sqlx::SqliteConnection, sql: &str) -> i32 {
+    let mut handle = conn.lock_handle().await.unwrap();
+    let db = handle.as_raw_handle().as_ptr();
+    let mut stmt = std::ptr::null_mut();
+    loop {
+        // SAFETY: `db` ist das gesperrte Handle; `sqlite3_next_stmt` und `sqlite3_sql` lesen nur.
+        stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+        assert!(!stmt.is_null(), "Anweisung nicht im Cache: {sql}");
+        let text = unsafe { CStr::from_ptr(ffi::sqlite3_sql(stmt)) };
+        if text.to_bytes() == sql.as_bytes() {
+            // SAFETY: `stmt` ist eine lebende Anweisung dieser Verbindung.
+            return unsafe {
+                ffi::sqlite3_stmt_status(stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0)
+            };
+        }
+    }
+}
+
+/// LLH-2345: Ändert eine andere Verbindung das Schema, bricht die zwischengespeicherte Anweisung
+/// beim nächsten Lauf mit `SQLITE_SCHEMA` ab, und SQLite bereitet sie in `sqlite3_step` neu vor.
+/// Die Wiederholung meldet kein zweites `TRACE_STMT` (tag-20220401a), wohl aber das erste
+/// `TRACE_PROFILE`. Auch sie muss nach der Frist abbrechen.
+#[tokio::test]
+async fn neu_vorbereitete_anweisung_bricht_nach_der_frist_ab() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = pool_mit_einer_verbindung(&dir).await;
+    sqlx::query("CREATE TABLE t(x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO t VALUES (1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    const SQL: &str = "SELECT count(*) FROM t, (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+                       SELECT x+1 FROM c WHERE x < ?1) SELECT x FROM c)";
+    let mut conn = pool.acquire().await.unwrap();
+    let wenige: i64 = sqlx::query_scalar(SQL)
+        .bind(10_i64)
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+    assert_eq!(wenige, 10);
+    assert_eq!(neu_vorbereitet(&mut conn, SQL).await, 0);
+
+    // Eine Migration auf einer anderen Verbindung ändert das Schema.
+    let mut andere = sqlx::SqliteConnection::connect(dir.path().join("eins.db").to_str().unwrap())
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE neu(x)")
+        .execute(&mut andere)
+        .await
+        .unwrap();
+
+    let ergebnis = mit_haengeschutz(
+        sqlx::query_scalar::<_, i64>(SQL)
+            .bind(VIELE as i64)
+            .fetch_one(&mut *conn),
+    )
+    .await;
+    assert_eq!(
+        neu_vorbereitet(&mut conn, SQL).await,
+        1,
+        "der Test stellt das Neuvorbereiten nicht nach"
+    );
+    let fehler = ergebnis.expect_err("die neu vorbereitete Anweisung muss abbrechen");
+    assert!(is_fristabbruch(&fehler), "{fehler:?}");
 }
