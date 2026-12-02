@@ -383,17 +383,17 @@ fn nach_signatur(roh: Vec<InstanzGefunden>) -> (Vec<Signiert>, Vec<InstanzGefund
             unsigniert.push(g);
             continue;
         };
-        let Some(gueltig) = pruefe(&g.kennung, &g.fingerabdruck, s) else {
-            continue;
-        };
-        let sig = s.sig.clone();
+        // Eine Wiederholung derselben Signatur wird nicht noch einmal geprüft.
         if signiert.len() >= QUELLEN_MAX
             || signiert
                 .iter()
-                .any(|(a, _)| a.signatur.as_ref().is_some_and(|s| s.sig == sig))
+                .any(|(a, _)| a.signatur.as_ref().is_some_and(|x| x.sig == s.sig))
         {
             continue;
         }
+        let Some(gueltig) = pruefe(&g.kennung, &g.fingerabdruck, s) else {
+            continue;
+        };
         g.adressen = gueltig.adressen.clone();
         signiert.push((g, gueltig));
     }
