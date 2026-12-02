@@ -265,11 +265,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - Optionaler pre-push-Hook: `git config core.hooksPath .githooks`.
 - **Release je Arbeitsschub** (`scripts/release-ruhefenster.sh`, Aufruf in `release.yml`); ein übersprungener Release-Job
   ist Normalfall; `chore(release):` zählt nicht als neuer Commit. Notizen über
-  `scripts/release/ki-notizen.mjs` (Rückfall auf konventionelle Notizen, `maxTurns: 1`, Vorlage
-  `KI_PROMPT` in `release.config.mjs`). Claude meldet sich per Workload Identity Federation an
-  (GitHub-OIDC, Schritt „Claude-Anmeldung“ in `release.yml`, IDs als Repo-Variablen), **kein
-  `ANTHROPIC_API_KEY`**; dafür hebt ein Override in der Wurzel-`pnpm-workspace.yaml` das Agent
-  SDK über die `^0.1`-Sperre des Plugins.
+  `scripts/release/ki-notizen.mjs` (Rückfall auf konventionelle Notizen, Vorlage `KI_PROMPT` in
+  `release.config.mjs`): **ein Aufruf der Messages-API** über `@anthropic-ai/sdk` (exakt gepinnt
+  im Wurzel-`package.json`), festes Modell, **ohne `tools` und ohne System-Prompt**, kein Agent
+  und kein Agent SDK (LLH-2212) — das Modell sieht nur den Prompt, nie den Checkout mit dem
+  App-Token. Claude meldet sich per Workload Identity Federation an (GitHub-OIDC, Schritt
+  „Claude-Anmeldung“ in `release.yml`, IDs als Repo-Variablen; das SDK liest sie aus der
+  Umgebung), **kein `ANTHROPIC_API_KEY`**.
 - **Release erst nach grünem Bau aller Plattformen** (LFH-1054): semantic-release legt einen
   Entwurf an (`draftRelease`), `release.yml` startet `artefakte.yml` per Dispatch, dessen Job
   `freigeben` veröffentlicht, den gleitenden Tag (`latest`, `alpha`, `beta`,
