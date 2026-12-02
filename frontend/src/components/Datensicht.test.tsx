@@ -1737,6 +1737,53 @@ describe('Datensicht · Tabellenzweig', () => {
   });
 
   /**
+   * antd 6 nimmt das eigene Aufklappsymbol nur noch als `components.ExpandIcon`;
+   * `expandable.expandIcon` warnt bei jedem Render (LLH-2366). Die Kräfteübersicht trägt den
+   * Baum immer im DOM (Meldeblatt), die Warnung machte dort jeden verify-Lauf rot.
+   */
+  it('der Baum zeichnet kein antd-Symbol und löst keine antd-Warnung aus', () => {
+    interface Zeile {
+      key: string;
+      bezeichnung: string;
+      kinder?: Zeile[];
+    }
+    const baumSpalten = spaltenFuer<Zeile>()([
+      { key: 'bez', title: 'Bezeichnung', dataIndex: 'bezeichnung', immerSichtbar: true },
+    ]);
+    const daten: Zeile[] = [
+      {
+        key: 'a',
+        bezeichnung: 'Abschnitt Nord',
+        kinder: [{ key: 'a1', bezeichnung: 'Einheit 1' }],
+      },
+    ];
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnung = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { container } = renderMitProviders(
+        <Datensicht<Zeile, 'bez'>
+          bezeichnung="Meldebild"
+          form="tabelle"
+          spalten={baumSpalten}
+          daten={daten}
+          zeilenSchluessel="key"
+          baum={{ kinder: 'kinder', aufgeklappt: ['a'], onAufgeklappt: () => {} }}
+          karte={{ art: 'plan', titel: { spalte: 'bez' } }}
+        />,
+      );
+      // antds eigenes Symbol ist ein `<button>`; das der ersten Spalte trägt dieselbe Klasse als `<span>`.
+      expect(container.querySelector('button.ant-table-row-expand-icon')).toBeNull();
+      const antdMeldungen = [...fehler.mock.calls, ...warnung.mock.calls]
+        .map((aufruf) => aufruf.map(String).join(' '))
+        .filter((text) => text.includes('[antd'));
+      expect(antdMeldungen).toEqual([]);
+    } finally {
+      fehler.mockRestore();
+      warnung.mockRestore();
+    }
+  });
+
+  /**
    * Die ganze Zeile klappt auf, nicht nur das Symbol (LFH-338 · C3). Das rund 16 px breite
    * Aufklapp-Symbol ist im Handschuh-Betrieb kein Bedienziel. Die Regel gehört ins Primitiv, nicht
    * in ein seitenlokales `onRow`.
