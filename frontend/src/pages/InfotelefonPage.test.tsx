@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AdresseSteht } from '../test/adresseSteht';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import {
   ANRUFE_PAGE_SIZE,
@@ -620,6 +620,35 @@ describe('InfotelefonPage (LFH-554)', () => {
     );
     unmount();
     expect(document.documentElement.style.getPropertyValue('--lfh-etb-fokusabstand')).toBe('');
+  });
+});
+
+describe('InfotelefonPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Ladefehler der Liste und Kennzahlen „Stand unbekannt“, keine Zahl', async () => {
+    setzeOnline(false);
+    // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, die Anrufe nicht.
+    const client = neuerQueryClient();
+    client.setQueryData(einsatzKeys.einsatz(1), EINSATZ);
+    client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/infotelefon" element={<InfotelefonPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/infotelefon', client },
+    );
+    expect(await screen.findByText('Anrufe konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Anrufe')).toBeNull();
+    // Beide Kennzahlen im Fehlerzustand (Zeichen mit Titel) statt „····“, keine trägt eine Ziffer.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-lfh="kennzahl-wert"] b[title]')).toHaveLength(2),
+    );
+    for (const wert of document.querySelectorAll('[data-lfh="kennzahl-wert"]')) {
+      expect(wert.textContent).not.toMatch(/\d|····/);
+    }
+    expect(loadAnrufe).not.toHaveBeenCalled();
+    expect(loadAnrufZaehler).not.toHaveBeenCalled();
   });
 });
 

@@ -1,12 +1,12 @@
 import { aktionsKnoepfe, ganzerText } from '../test/kuerzel';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { AdresseSteht } from '../test/adresseSteht';
 import { server } from '../test/server';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehleMenueEintrag } from '../test/menue';
 import EinsatzabschnittePage from './EinsatzabschnittePage';
@@ -1193,6 +1193,34 @@ describe('EinsatzabschnittePage', () => {
  * Ansicht „Organigramm“ (LFH-626): zweite Ansicht derselben Seite, kein Modul. Umschalter im Kopf
  * auch ohne Schreibrecht, Sichtvorgabe `?ansicht=` apply-then-clean (Muster FMS-Tableau).
  */
+describe('EinsatzabschnittePage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  for (const [ansicht, route] of [
+    ['Gliederung', '/einsaetze/1/einsatzabschnitte'],
+    ['Organigramm', '/einsaetze/1/einsatzabschnitte?ansicht=organigramm'],
+  ] as const) {
+    it(`${ansicht}: Kaltstart ohne Netz zeigt den Ladefehler statt „Noch keine Abschnitte“`, async () => {
+      setzeOnline(false);
+      server.use(...handlers('einsatzleitung', 'aktiv', []));
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Abschnitte nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatz);
+      client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
+        </Routes>,
+        { route, client },
+      );
+      expect(
+        await screen.findByText('Abschnitte konnten nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Abschnitte')).toBeNull();
+    });
+  }
+});
+
 describe('EinsatzabschnittePage — Ansicht Organigramm (LFH-626)', () => {
   function SuchAnzeige() {
     return <span data-testid="suche">{useLocation().search}</span>;

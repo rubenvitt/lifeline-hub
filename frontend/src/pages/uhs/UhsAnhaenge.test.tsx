@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '../../test/server';
-import { neuerQueryClient, renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { einsatzKeys } from '../../api/queryKeys';
 import UhsAnhaenge, { UHS_ABLAGE_HINWEIS } from './UhsAnhaenge';
 
@@ -121,6 +121,21 @@ describe('UhsAnhaenge (LFH-758)', () => {
     await userEvent.click(await screen.findByText('Zugriffe'));
     expect(await screen.findByText('Zugriffe konnten nicht geladen werden')).toBeInTheDocument();
     expect(r.abrufe(), 'keine Wiederholung').toBe(1);
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Einsatzleitung, Netz fällt weg: „Zugriffe konnten nicht geladen werden“ statt „Noch keine Zugriffe“', async () => {
+      const r = rendere({}, []);
+      await screen.findByRole('link', { name: /herunterladen/ });
+      // Die Dateiliste ist geladen, das Protokoll lädt erst beim Aufklappen: dann ohne Netz.
+      setzeOnline(false);
+      await userEvent.click(screen.getByText('Zugriffe'));
+      expect(await screen.findByText('Zugriffe konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Zugriffe')).toBeNull();
+      expect(r.abrufe()).toBe(0);
+    });
   });
 });
 

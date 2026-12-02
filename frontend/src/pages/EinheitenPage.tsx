@@ -14,6 +14,7 @@ import {
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Fragment, useMemo, useState, type Key } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { listeEinheitTypen } from '../api/einheitTypen';
@@ -302,7 +303,10 @@ export default function EinheitenPage() {
    * Zwischenspeicher tritt der Fehler an die Stelle der Tabelle; mit Einheiten bleibt sie stehen
    * und bekommt ein Banner, sie ist echt, nur womöglich alt.
    */
-  const listeGescheitert = einheitenQuery.isError && einheiten.length === 0;
+  const listeGescheitert =
+    (einheitenQuery.isError && einheiten.length === 0) ||
+    // Ohne Netz angehalten ist die Gliederung nicht geladen, nicht leer (LLH-2376).
+    angehaltenOhneStand(einheitenQuery);
   const standVeraltet = einheitenQuery.isError && einheiten.length > 0;
 
   return (

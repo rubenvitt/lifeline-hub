@@ -74,7 +74,7 @@ import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
 import { useZeilenFehler } from '../../components/useZeilenFehler';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { listEinsatzMaterial } from '../../api/einsatzMaterial';
-import { zustandNachFreigabe } from '../../api/abrufZustand';
+import { angehaltenOhneStand, zustandNachFreigabe } from '../../api/abrufZustand';
 import { freigabeVon, istKeyFreigegeben } from '../../einsatz/modulRegistry';
 import { MODUL_EINHEITEN_GESPERRT, modulSperre } from '../../components/nurAnsicht';
 import MaterialAmOrt from '../../kraefte/MaterialAmOrt';
@@ -472,7 +472,19 @@ export default function BrDetailPage() {
   // Neuabruf scheitert (SSE, Fokus, Reconnect) und der Stand noch im Zwischenspeicher liegt. Dann
   // bliebe sonst eine offene Bearbeitung der Raumdaten nicht stehen; der Hinweis `veraltet` sagt es.
   if (!einsatzQuery.data) {
-    return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
+    // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
+    // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
+    return (
+      <Alert
+        type="error"
+        title={
+          angehaltenOhneStand(einsatzQuery)
+            ? 'Einsatz konnte nicht geladen werden'
+            : 'Einsatz nicht gefunden oder kein Zugriff'
+        }
+        showIcon
+      />
+    );
   }
   if (istNichtGefunden(detailQuery.error)) return nichtGefunden;
   if (!detailQuery.data) {

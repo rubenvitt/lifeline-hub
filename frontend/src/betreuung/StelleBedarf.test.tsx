@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { Nachforderung } from '../api/types';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { freigabenFixture } from '../test/fixtures';
 import StelleBedarf, { bedarfDerStelle } from './StelleBedarf';
 
@@ -157,5 +157,20 @@ describe('StelleBedarf — Paneel „Bedarf“ der Detailseite (LLH-1082)', () =
     const paneel = await screen.findByRole('region', { name: 'Bedarf' });
     expect(within(paneel).getByLabelText('Bedarf wird geladen')).toBeInTheDocument();
     await waitFor(() => expect(api.listeNachforderungen).not.toHaveBeenCalled());
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('ohne Netz, ohne Stand: Fehlerzustand statt „Kein offener Bedarf angefordert“', async () => {
+      setzeOnline(false);
+      zeige();
+      const paneel = await screen.findByRole('region', { name: 'Bedarf' });
+      const alarm = await within(paneel).findByRole('alert');
+      expect(within(alarm).getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(within(paneel).queryByText('Kein offener Bedarf angefordert')).toBeNull();
+      expect(within(paneel).queryByLabelText('Bedarf wird geladen')).toBeNull();
+      expect(api.listeNachforderungen).not.toHaveBeenCalled();
+    });
   });
 });

@@ -765,7 +765,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
       ) : null}
       {/* Helfer-App: wartende Helfer, nur für die Einsatzleitung (im Band geprüft). */}
       {einsatz && <HelferWartenBand einsatz={einsatz} />}
-      {modulFreigabenQuery.isError && (
+      {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso. */}
+      {(modulFreigabenQuery.isError || angehaltenOhneStand(modulFreigabenQuery)) && (
         <Alert
           type="warning"
           showIcon

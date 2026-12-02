@@ -4,6 +4,7 @@ import { Select } from '../components/Select';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben, isEinsatzGesperrt } from '../einsatz/schreibrecht';
 import {
@@ -399,7 +400,9 @@ export default function TierePage() {
    * Sicht" eine leere Menge. Mit Zeilen bleiben sie stehen und bekommen ein Banner. Der Ladezweig
    * liegt am Primitiv (`ladend`).
    */
-  const listeGescheitert = tiereQuery.isError && alle.length === 0;
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert =
+    (tiereQuery.isError || angehaltenOhneStand(tiereQuery)) && alle.length === 0;
   const druckPfad = tiereDruckPfad(einsatzId, { sicht, spezies: speziesFilter });
   const standVeraltet = tiereQuery.isError && alle.length > 0;
 

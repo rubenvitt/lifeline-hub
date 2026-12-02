@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import { herkunftHandler } from '../test/stammdatenHerkunft';
 import StichworteTab from './StichworteTab';
 import { adminFixture } from '../test/fixtures';
@@ -359,5 +359,16 @@ describe('StichworteTab mit Stammdaten vom Hub (kjezbk06 D6)', () => {
     expect(within(lokal).getByRole('button', { name: 'Löschen' })).toBeEnabled();
     expect(within(lokal).getByRole('combobox', { name: 'Vorlage zu H2' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Anlegen' })).toBeEnabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    renderTab(admin);
+    expect(await screen.findByText('Stichworte konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Stichworte')).toBeNull();
   });
 });

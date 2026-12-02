@@ -84,9 +84,10 @@ const MIT_DATEN: EvakuierungUebersicht = { bezirke: [UFER, HAFEN] };
  */
 const BENUTZER_ID = 1;
 
-function renderPage(pfad = '/einsaetze/1/evakuierung') {
+function renderPage(pfad = '/einsaetze/1/evakuierung', vorbelegen?: (client: QueryClient) => void) {
   server.use(meHandler(benutzerFixture({ id: BENUTZER_ID, anzeigename: 'Leitung' })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vorbelegen?.(client);
   const ergebnis = render(
     <QueryClientProvider client={client}>
       <AntApp>
@@ -202,6 +203,25 @@ describe('EvakuierungPage (LLH-1034)', () => {
     expect(await screen.findByText('Evakuierung konnte nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText(/Keine Evakuierungsbezirke/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Räumung in Zahlen' })).toBeNull();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Keine Evakuierungsbezirke“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Evakuierung nicht.
+      renderPage(undefined, (client) => client.setQueryData(einsatzKeys.einsatz(1), einsatz.wert));
+      expect(
+        await screen.findByText('Evakuierung konnte nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText(/Keine Evakuierungsbezirke/)).toBeNull();
+      // Kein Kennzahlenband aus Nullen und kein „0 Bezirke“.
+      expect(screen.queryByRole('group', { name: 'Räumung in Zahlen' })).toBeNull();
+      expect(screen.queryByText('0 Bezirke')).toBeNull();
+      expect(api.ladeEvakuierung).not.toHaveBeenCalled();
+    });
   });
 
   it('Tabelle: Zeile je Bezirk mit Status, „N · von M geplant", ≈ und „keine Meldung"', async () => {

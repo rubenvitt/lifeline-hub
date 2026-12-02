@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   ANRUF_CURSOR,
@@ -372,11 +373,13 @@ export default function InfotelefonPage() {
   const darfSchreiben = darfImEinsatzSchreiben(einsatz);
   const personenFrei = istKeyFreigegeben('personen', freigabe.freigaben);
   // Die Zahlen kommen allein aus der Zählung; ohne sie steht keine Zahl da (LLH-732).
-  const zustand: KennzahlZustand = zaehlerQuery.isPending
-    ? 'laden'
-    : zaehlerQuery.isError
+  // Ohne Netz angehalten lädt nichts: „Stand unbekannt“ statt endlosem „····“ (LLH-2376).
+  const zustand: KennzahlZustand =
+    zaehlerQuery.isError || angehaltenOhneStand(zaehlerQuery)
       ? 'fehler'
-      : 'daten';
+      : zaehlerQuery.isPending
+        ? 'laden'
+        : 'daten';
   const gesamt = zaehler?.gesamt ?? 0;
   const offen = zaehler?.offen ?? 0;
   const isListeLoaded = anrufeQuery.isSuccess;
@@ -517,7 +520,8 @@ export default function InfotelefonPage() {
         )}
         {statusMutation.error != null && <SpeicherFehler fehler={statusMutation.error} />}
         <DeeplinkHinweis lage={deeplinkHinweis} sache="Anruf" />
-        {anrufeQuery.isError ? (
+        {/* Ohne Netz angehalten zeigt den Ladefehler statt einer leeren Liste (LLH-2376). */}
+        {anrufeQuery.isError || angehaltenOhneStand(anrufeQuery) ? (
           <SeitenFehler
             text="Anrufe konnten nicht geladen werden"
             ursache={anrufeQuery.error}

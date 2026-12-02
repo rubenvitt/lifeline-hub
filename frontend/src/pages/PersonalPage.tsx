@@ -28,7 +28,7 @@ import Verdichtungszeile from '../kraefte/Verdichtungszeile';
 import DauerMitEinstufung from '../kraefte/DauerMitEinstufung';
 import { kraftDauern, stufeEin, type Einstufung, type KraftDauern } from '../kraefte/zeitachse';
 import { ladeZeitachseGrenzwerte, listePersonalPerioden } from '../api/kraefteZeitachse';
-import { abrufZustand } from '../api/abrufZustand';
+import { abrufZustand, angehaltenOhneStand } from '../api/abrufZustand';
 import { useUhr } from '../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
@@ -303,7 +303,10 @@ export default function PersonalPage() {
    * Nicht zu verwechseln mit dem Statuskatalog-Banner weiter unten: das steht zusätzlich über der
    * Tabelle und tauscht nichts aus.
    */
-  const listeGescheitert = epQuery.isError && eps.length === 0;
+  const listeGescheitert =
+    (epQuery.isError && eps.length === 0) ||
+    // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
+    angehaltenOhneStand(epQuery);
   const standVeraltet = epQuery.isError && eps.length > 0;
 
   const einheiten = einheitenQuery.data ?? [];

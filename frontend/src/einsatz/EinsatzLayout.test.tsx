@@ -359,6 +359,17 @@ describe('EinsatzLayout', () => {
     }
   });
 
+  it('ohne Netz mit vorgehaltenem Einsatz, aber ohne Freigaben: Hinweis „Modulfreigaben nicht geladen“', async () => {
+    setzeOnline(false);
+    try {
+      const { client } = setup();
+      act(() => client.setQueryData(einsatzKeys.einsatz(7), einsatz));
+      expect(await screen.findByText('Modulfreigaben nicht geladen')).toBeInTheDocument();
+    } finally {
+      setzeOnline(true);
+    }
+  });
+
   /**
    * LLH-1819: ohne Recht hilft kein Neuversuch. Die Sackgasse sagt, wer den Zugriff vergibt (ohne
    * Namen), und der Rückweg ist der eine Knopf.

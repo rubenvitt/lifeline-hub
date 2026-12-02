@@ -9,6 +9,7 @@ import { MODUL_EINHEITEN_GESPERRT } from '../../components/nurAnsicht';
 import { useEffect, useMemo, useState } from 'react';
 import { bereitstellungsraumDetailPfad, einsaetzePfad, einsatzPfad } from '../../routing/deeplinks';
 import { useLinkAuftrag } from '../../routing/useLinkAuftrag';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { listeBr } from '../../api/einsatzBereitstellungsraum';
@@ -259,7 +260,10 @@ export default function BereitstellungsraeumePage() {
    * Folge: sind alle Räume storniert und scheitert die Aktualisierung, steht das Banner über einer
    * Tabelle mit Leertext. Das ist ehrlich — der Bestand ist leer, nur womöglich veraltet.
    */
-  const listeGescheitert = brQuery.isError && alle.length === 0;
+  const listeGescheitert =
+    (brQuery.isError && alle.length === 0) ||
+    // Ohne Netz angehalten sind die Räume nicht geladen, nicht leer (LLH-2376).
+    angehaltenOhneStand(brQuery);
   const standVeraltet = brQuery.isError && alle.length > 0;
 
   return (

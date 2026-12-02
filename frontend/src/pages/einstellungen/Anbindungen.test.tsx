@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { offenesMenue, waehleMenueEintrag } from '../../test/menue';
 import { Route, Routes } from 'react-router';
 import Anbindungen from './Anbindungen';
@@ -611,5 +611,20 @@ describe('Anbindungen · Wortlaut', () => {
   it('unbekannter Scope bleibt als Wire-Wert stehen', () => {
     expect(scopeText('lage:read')).toBe('Lage lesen');
     expect(scopeText('neu:use')).toBe('neu:use');
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    stelleBereit();
+    renderSeiten();
+    expect(await screen.findByText('Anbindungen nicht ladbar')).toBeInTheDocument();
+    expect(document.querySelector('.ant-spin')).toBeNull();
   });
 });

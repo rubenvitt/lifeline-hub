@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Space, Typography } from 'antd';
 import { useMemo, type ReactNode } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { listeZonen } from '../api/lagezonen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Evakuierungsbezirk } from '../api/types';
@@ -82,7 +83,8 @@ export default function BezirkGebiet({
     inhalt = (
       <Typography.Text>{`${flaechenText(bezirk.flaechen)} auf der Lagekarte`}</Typography.Text>
     );
-  } else if (zonenQuery.isError) {
+  } else if (zonenQuery.isError || angehaltenOhneStand(zonenQuery)) {
+    // Ohne Netz angehalten ist das Gebiet nicht geladen, nicht „nicht darstellbar“ (LLH-2376).
     inhalt = <Typography.Text type="danger">Gebiet konnte nicht geladen werden</Typography.Text>;
   } else if (zonenQuery.isLoading) {
     inhalt = <Typography.Text type="secondary">Gebiet wird geladen …</Typography.Text>;

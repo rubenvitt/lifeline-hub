@@ -226,7 +226,8 @@ export default function LageDashboardPage() {
     freigaben: freigabenQuery.data,
     bereit: freigabenBekannt,
   });
-  const hasFreigabenError = freigabenQuery.isError;
+  // Ohne Netz angehalten ohne Stand: „Stand unbekannt“ wie bei einem Fehler (LLH-2376).
+  const hasFreigabenError = freigabenQuery.isError || angehaltenOhneStand(freigabenQuery);
   const evakuierung = useMemo(
     (): EvakuierungStand =>
       hasFreigabenError ? { zustand: 'fehler' } : evakuierungStand(evakuierungZustand),
@@ -347,7 +348,7 @@ export default function LageDashboardPage() {
   // `gesperrt`, kein Ausfall.
   const zStromRoh: Quellzustand =
     freigabenQuery.data === undefined
-      ? freigabenQuery.isError
+      ? hasFreigabenError
         ? 'fehler'
         : 'laden'
       : etbFrei

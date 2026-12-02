@@ -12,6 +12,7 @@ import { meHandler, server } from '../test/server';
 import { neuerQueryClient, setzeOnline } from '../test/utils';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
+import { einsatzKeys } from '../api/queryKeys';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { meldeServerErreichbar, verbindungZuruecksetzenFuerTests } from '../offline/verbindung';
 import { queueLeerenFuerTests } from '../offline/queue';
@@ -100,10 +101,10 @@ function stelleBereit({
   return { gesendet };
 }
 
-function renderApp(route: string) {
+function renderApp(route: string, client = neuerQueryClient()) {
   const router = createMemoryRouter(appRouten, { initialEntries: [route] });
   render(
-    <QueryClientProvider client={neuerQueryClient()}>
+    <QueryClientProvider client={client}>
       <ThemeModeProvider>
         <ConfigProvider>
           <AntApp>
@@ -396,6 +397,38 @@ describe('Einheitengerät — Kontakte', () => {
     expect(within(dialog).queryByRole('button', { name: 'RTW nötig' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Entlassen' }));
     expect(await screen.findByText('Offline vorgemerkt · R-…')).toBeInTheDocument();
+    expect(gesendet).toEqual([]);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  it('ohne Netz, ohne Stand: „Kontakte konnten nicht geladen werden“ statt „Noch keine Kontakte“', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/kontakte');
+    expect(await screen.findByText('Kontakte konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Kontakte')).toBeNull();
+  });
+
+  it('ein vorgemerkter Kontakt steht unter dem Ladefehler', async () => {
+    const { gesendet } = stelleBereit();
+    const client = neuerQueryClient();
+    // Einsatz und Einheit aus dem letzten Stand, die Kontakte nie geladen; bis die Seite steht,
+    // räumte `gcTime: 0` die Einträge sonst weg.
+    client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
+    client.setQueryData(
+      einsatzKeys.einsatz(7),
+      einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' }),
+    );
+    client.setQueryData(einsatzKeys.einheiten(7), [EINHEIT]);
+    setzeOnline(false);
+    renderApp('/geraet/7/kontakte', client);
+    expect(await screen.findByText('Kontakte konnten nicht geladen werden')).toBeInTheDocument();
+    const { user, dialog } = await oeffneKontakt();
+    await user.click(within(dialog).getByRole('button', { name: 'Entlassen' }));
+    expect(await screen.findByText('vorgemerkt')).toBeInTheDocument();
+    expect(screen.getByText('Kontakte konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Kontakte')).toBeNull();
     expect(gesendet).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import type { ChatKanal } from '../api/types';
 import { Liste, ListenEintrag } from '../components/Liste';
 import { SeitenLeer } from '../components/SeitenZustand';
-import { Paneel, monoStil, useRollen } from '../components/instrument';
+import { Paneel, PaneelZustand, monoStil, useRollen } from '../components/instrument';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KanalAnlegenDialog from './KanalAnlegenDialog';
 import type { Speicherung } from '../components/Erfassung';
@@ -17,6 +17,12 @@ interface Props {
   onKanalAnlegen: (name: string, beschreibung?: string) => Promise<unknown>;
   /** Die Anlege-Mutation; ihr Grund steht im Dialog (`KanalAnlegenDialog`, LFH-1077). */
   kanalSpeicherung?: Speicherung;
+  /** Die Liste lädt noch: über die Menge wird nichts behauptet (LLH-2376). */
+  ladend?: boolean;
+  /** Ohne Stand gescheitert oder ohne Netz angehalten (LLH-2376): Fehler statt „Noch keine“. */
+  fehler?: boolean;
+  /** „Erneut abrufen“ im Fehlerzustand. */
+  onNeuladen?: () => void;
 }
 
 /** Visuell verborgen, für Vorleser da (dieselbe Clip-Bauform wie `instrument/Status.tsx`). */
@@ -60,23 +66,38 @@ export default function KanalListe({
   darfSchreiben,
   onKanalAnlegen,
   kanalSpeicherung,
+  ladend = false,
+  fehler = false,
+  onNeuladen = () => {},
 }: Props) {
   const [offen, setOffen] = useState(false);
   const { token, rollen } = useRollen();
   const { zeitKurz } = useAnzeigeKonventionen();
   const leer = kanaele.length === 0;
+  // Laden und Fehler behaupten nichts über die Menge (LLH-2376): ohne Stand weder „0“ noch
+  // „Noch keine Kanäle“. Mit Stand bleiben die Kanäle stehen.
+  const zustand = leer && (ladend || fehler) ? (fehler ? 'fehler' : 'laden') : null;
 
   return (
     <Paneel
       titel="Kanäle"
-      meta={kanaele.length}
+      meta={zustand ? undefined : kanaele.length}
       aktion={
         darfSchreiben && !leer ? (
           <Button onClick={() => setOffen(true)}>Kanal anlegen</Button>
         ) : null
       }
     >
-      {leer ? (
+      {zustand ? (
+        <PaneelZustand
+          zustand={zustand}
+          titel="Kanäle"
+          leerText="Noch keine Kanäle"
+          onNeuladen={onNeuladen}
+        >
+          {null}
+        </PaneelZustand>
+      ) : leer ? (
         <SeitenLeer
           titel="Noch keine Kanäle"
           aktion={

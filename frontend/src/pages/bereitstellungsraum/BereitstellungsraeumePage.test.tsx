@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import type { ReactNode } from 'react';
 import { server } from '../../test/server';
-import { renderMitProviders, sortTarget } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../../test/utils';
 import BereitstellungsraeumePage from './BereitstellungsraeumePage';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { BrListenEintrag, Einheit, EinsatzAnzeige } from '../../api/types';
@@ -130,6 +130,35 @@ describe('BereitstellungsraeumePage', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.queryByText('Noch keine Bereitstellungsräume erfasst')).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt Leertext', async () => {
+      setzeOnline(false);
+      server.use(http.get('/api/incidents/1/staging-areas', () => HttpResponse.json([])));
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Räume nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatz());
+      client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+      renderMitProviders(
+        <CommandPaletteProvider>
+          <Routes>
+            <Route
+              path="/einsaetze/:id/bereitstellungsraeume/liste"
+              element={<BereitstellungsraeumePage />}
+            />
+          </Routes>
+        </CommandPaletteProvider>,
+        { route: '/einsaetze/1/bereitstellungsraeume/liste', client },
+      );
+      expect(
+        await screen.findByText('Bereitstellungsräume konnten nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Bereitstellungsräume erfasst')).toBeNull();
+    });
   });
 
   it('zeigt bei leerer Liste den Leertext und KEINEN Fehler', async () => {

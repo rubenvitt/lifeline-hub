@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import PersonalTab from './PersonalTab';
 import { adminFixture } from '../test/fixtures';
 import { keinStehenderFehler, stehenderFehler } from '../test/stehenderFehler';
@@ -388,5 +388,16 @@ describe('PersonalTab · Sortieren und Filtern (LLH-1096)', () => {
     expect(
       screen.getByRole('button', { name: 'Filter Träger: THW entfernen' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render(admin);
+    expect(await screen.findByText('Personal konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Personal')).toBeNull();
   });
 });

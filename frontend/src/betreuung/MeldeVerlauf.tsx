@@ -1,6 +1,7 @@
 import { App, Button, Modal, Skeleton, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeBelegungVerlauf, nimmBelegungZurueck } from '../api/betreuung';
 import { ladeStandVerlauf, nimmStandZurueck } from '../api/evakuierung';
 import { einsatzKeys, type BetreuungVerlaufArt } from '../api/queryKeys';
@@ -127,7 +128,8 @@ export default function MeldeVerlauf({
 
   const polster = { padding: token.paddingSM } as const;
   let koerper;
-  if (abfrage.isError) {
+  // Ohne Netz angehalten lädt nichts: der Ladefehler statt eines endlosen Skeletts (LLH-2376).
+  if (abfrage.isError || angehaltenOhneStand(abfrage)) {
     koerper = (
       <div
         role="alert"

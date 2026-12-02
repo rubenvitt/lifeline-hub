@@ -6,6 +6,7 @@ import { IconKachelraster } from '../icons';
 import { useAuth } from '../auth/AuthContext';
 import { ladeEinsatz } from '../api/einsaetze';
 import { ladeUhs } from '../api/einsatzUhs';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { UhsDetail } from '../api/types';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -87,7 +88,8 @@ export default function GeraetStellePage() {
       meta={uhs?.bezeichnung}
       dataUpdatedAt={gemeinsamerDatenstand(einsatzQuery.dataUpdatedAt, uhsQuery.dataUpdatedAt)}
     >
-      {uhsQuery.isError ? (
+      {/* Ohne Netz angehalten drehte das Rad sonst bis zum nächsten Netz (LLH-2376). */}
+      {uhsQuery.isError || angehaltenOhneStand(uhsQuery) ? (
         <Alert type="error" showIcon title="UHS konnte nicht geladen werden" />
       ) : !uhs ? (
         <Spin />

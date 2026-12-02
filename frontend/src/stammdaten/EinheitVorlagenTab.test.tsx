@@ -2,9 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { adminFixture } from '../test/fixtures';
 import { EINHEIT_TYPEN, VORLAGEN, einheitVorlageFixture } from '../test/einheitVorlagen';
 import { EINHEIT_VORLAGE_NAME_MAX } from '../api/eingabegrenzen';
@@ -141,5 +141,18 @@ describe('EinheitVorlagenTab', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
     expect(await within(dialog).findByText(/mit diesem Namen gibt es schon/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Löschzug Nord');
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render();
+    expect(
+      await screen.findByText('Einheiten-Vorlagen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Einheiten-Vorlagen')).toBeNull();
   });
 });

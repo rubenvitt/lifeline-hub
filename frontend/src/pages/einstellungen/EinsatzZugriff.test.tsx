@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../../test/server';
-import { renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
+import { einsatzKeys } from '../../api/queryKeys';
 import { benutzerFixture } from '../../test/fixtures';
 import { waehle as waehleOption } from '../../test/auswahlListe';
 import userEvent from '@testing-library/user-event';
@@ -256,5 +257,29 @@ describe('EinsatzZugriff', () => {
       expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
       expect(screen.queryByRole('combobox', { name: 'Person zum Aufnehmen' })).toBeNull();
     });
+  });
+});
+
+describe('EinsatzZugriff · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('zeigt die Mitglieder als nicht geladen, nicht als „Keine Daten“', async () => {
+    setupServer('einsatzleitung');
+    // Kaltstart ohne Netz: der Einsatz kommt aus dem vorgehaltenen Lagebild, die Mitglieder nicht.
+    const client = neuerQueryClient();
+    client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+    client.setQueryData(einsatzKeys.einsatz(1), einsatz('einsatzleitung'));
+    setzeOnline(false);
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/einstellungen/zugriff" element={<EinsatzZugriff />} />
+      </Routes>,
+      { route: '/einsaetze/1/einstellungen/zugriff', client },
+    );
+    const zugriff = await screen.findByRole('region', { name: 'Zugriff' });
+    expect(
+      await within(zugriff).findByText('Mitglieder konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(within(zugriff).queryByText('Keine Daten')).toBeNull();
   });
 });

@@ -75,9 +75,10 @@ const MIT_DATEN: BetreuungUebersicht = { stellen: [TURNHALLE, STADION, SCHULE] }
  */
 const BENUTZER_ID = 1;
 
-function renderPage(pfad = '/einsaetze/1/betreuung') {
+function renderPage(pfad = '/einsaetze/1/betreuung', vorbelegen?: (client: QueryClient) => void) {
   server.use(meHandler(benutzerFixture({ id: BENUTZER_ID, anzeigename: 'Leitung' })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vorbelegen?.(client);
   const ergebnis = render(
     <QueryClientProvider client={client}>
       <AntApp>
@@ -184,6 +185,21 @@ describe('BetreuungPage (LFH-639)', () => {
     renderPage();
     expect(await screen.findByText('Betreuung konnte nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText(/Keine Betreuungsstellen/)).toBeNull();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Keine Betreuungsstellen“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Betreuung nicht.
+      renderPage(undefined, (client) => client.setQueryData(einsatzKeys.einsatz(1), einsatz.wert));
+      expect(await screen.findByText('Betreuung konnte nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText(/Keine Betreuungsstellen/)).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Unterbringung in Zahlen' })).toBeNull();
+      expect(api.ladeBetreuung).not.toHaveBeenCalled();
+    });
   });
 
   it('klappt „Unterbringung in Zahlen“ ein: eine Zeile mit Belegung und freien Plätzen (LLH-1786)', async () => {

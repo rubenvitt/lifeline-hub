@@ -7,6 +7,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeDokumente } from '../api/dokumente';
 import { istKeyFreigegeben, istSprungGesperrt, modulName } from '../einsatz/modulRegistry';
@@ -1110,6 +1111,8 @@ export default function EtbPage() {
   // Zählungen, sonst bräche die Meta-Zeile zweimal um und schöbe die Zeitachse (Review S3,
   // LLH-1463). Scheitert die Systemzählung, steht die Zahl ohne sie.
   const systemZahlWartet = !filterAktiv && !!filter.ohne_system && systemZaehlerQuery.isPending;
+  /** Gescheitert, oder ohne Netz angehalten ohne Stand (LLH-2376): beides ist nicht geladen. */
+  const etbNichtGeladen = etbQuery.isError || angehaltenOhneStand(etbQuery);
   const kopfZahl = systemZahlWartet
     ? undefined
     : kopfMeta({
@@ -1243,7 +1246,9 @@ export default function EtbPage() {
 
           {/* Die Meldung steht über der Zeitachse, statt sie auszutauschen: geladene Einträge
               bleiben lesbar, wenn nur das Nachladen scheitert. */}
-          {etbQuery.isError && (
+          {/* Ohne Netz angehalten und ohne Stand ebenso (LLH-2376): sonst stünde „Noch keine
+              Einträge“ für ein Tagebuch, das nie geladen wurde. */}
+          {etbNichtGeladen && (
             <div style={{ marginBottom: token.marginSM }}>
               <SeitenFehler
                 text="ETB-Einträge konnten nicht geladen werden"
@@ -1299,7 +1304,7 @@ export default function EtbPage() {
               fensterSchluessel={JSON.stringify(filter)}
               lesemarke={lesemarkeLinie}
               ladend={etbQuery.isLoading}
-              fehler={etbQuery.isError}
+              fehler={etbNichtGeladen}
               leerText={leerInhalt}
               dokumente={dokumenteZuEintrag}
               onBerichtigen={darfErfassen ? (e) => setBerichtigungZu(e) : undefined}

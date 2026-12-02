@@ -4,7 +4,9 @@ import { Link, Route, Routes } from 'react-router';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
+import { einsatzKeys } from '../api/queryKeys';
+import { PANEEL_FEHLER_TITEL } from '../components/instrument/PaneelZustand';
 import ChatPage from './ChatPage';
 import type { ChatKanal, ChatNachricht } from '../api/types';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
@@ -1342,5 +1344,42 @@ describe('ChatPage · Ablehnung am Ort (LFH-1077)', () => {
     await waitFor(() => expect(client.getMutationCache().getAll()[0]?.state.status).toBe('error'));
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ChatPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  function renderOhneNetz(belegen: (client: ReturnType<typeof neuerQueryClient>) => void) {
+    setzeOnline(false);
+    server.use(meHandler(nutzer));
+    const client = neuerQueryClient();
+    // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild.
+    client.setQueryData(einsatzKeys.einsatz(7), einsatz);
+    belegen(client);
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/chat" element={<ChatPage />} />
+      </Routes>,
+      { route: '/einsaetze/7/chat', client },
+    );
+  }
+
+  it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Kanäle“ und „Noch keine Nachrichten“', async () => {
+    renderOhneNetz(() => {});
+    expect(await screen.findByText('Nachrichten konnten nicht geladen werden')).toBeInTheDocument();
+    const kanalSpalte = screen.getByTestId('kanal-spalte');
+    expect(within(kanalSpalte).getByRole('alert')).toHaveTextContent(PANEEL_FEHLER_TITEL);
+    expect(within(kanalSpalte).getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Kanäle')).toBeNull();
+    expect(screen.queryByText('Noch keine Nachrichten')).toBeNull();
+    expect(screen.queryByText('0 Kanäle')).toBeNull();
+  });
+
+  it('Kanäle im Cache, Nachrichten nicht: Ladefehler statt „Noch keine Nachrichten“', async () => {
+    renderOhneNetz((client) => client.setQueryData(einsatzKeys.chatKanaele(7), [kanal]));
+    expect(await screen.findByText('Nachrichten konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.getByText('Allgemein')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Nachrichten')).toBeNull();
   });
 });

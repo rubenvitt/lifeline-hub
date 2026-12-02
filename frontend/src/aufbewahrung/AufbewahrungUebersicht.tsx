@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Typography } from 'antd';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeArchivEinspielenVerfuegbarkeit } from '../api/archivEinspielen';
 import { ladeAufbewahrung } from '../api/aufbewahrung';
 import { globalKeys } from '../api/queryKeys';
@@ -209,7 +210,8 @@ export default function AufbewahrungUebersicht() {
   // Ein abgelehnter Abruf verwirft den gecachten Stand; ohne Stand behauptet die Seite nichts
   // über den Bestand — kein Leertext unter dem Fehler (LFH-756, Prinzip aus LFH-612).
   const eintraege = abfrage.isError && standVerworfen(abfrage.error) ? undefined : abfrage.data;
-  const ohneStand = abfrage.isError && eintraege === undefined;
+  // Ohne Netz angehalten ebenso: nicht geladen, nicht leer (LLH-2376).
+  const ohneStand = (abfrage.isError && eintraege === undefined) || angehaltenOhneStand(abfrage);
   const einspielen = useQuery({
     queryKey: globalKeys.archivEinspielen(),
     queryFn: ladeArchivEinspielenVerfuegbarkeit,

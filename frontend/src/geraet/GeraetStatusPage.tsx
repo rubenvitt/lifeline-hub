@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { FahrzeugStatus } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -78,7 +79,8 @@ export default function GeraetStatusPage() {
   if (!einheit) {
     return (
       <EinsatzSeite titel="Status">
-        {einheitenQuery.isError ? (
+        {/* Ohne Netz angehalten ist die Einheit nicht geladen, nicht „nicht gefunden“ (LLH-2376). */}
+        {einheitenQuery.isError || angehaltenOhneStand(einheitenQuery) ? (
           <Alert type="error" showIcon title="Einheit konnte nicht geladen werden" />
         ) : (
           <SeitenLeer titel="Einheit nicht gefunden" />
@@ -123,7 +125,8 @@ export default function GeraetStatusPage() {
           <Alert type="warning" showIcon title={OHNE_VERBINDUNG_NICHT_AENDERBAR} />
         )}
         {!mitFahrzeug &&
-          (katalogQuery.isError ? (
+          // Ohne Netz angehalten stünde sonst ein leeres Raster (LLH-2376).
+          (katalogQuery.isError || angehaltenOhneStand(katalogQuery) ? (
             <Alert type="error" showIcon title="Statusliste konnte nicht geladen werden" />
           ) : katalogQuery.isLoading ? (
             <Spin />

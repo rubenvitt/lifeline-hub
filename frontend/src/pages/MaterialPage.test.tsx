@@ -2,10 +2,10 @@ import { http, HttpResponse } from 'msw';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders, sortTarget } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import MaterialPage from './MaterialPage';
 import { einsatzKeys } from '../api/queryKeys';
@@ -906,6 +906,29 @@ describe('MaterialPage · Datenzustände', () => {
     await openMaterialAuswahl();
     expect(await screen.findByText('Kein Material im Dienst')).toBeInTheDocument();
     expect(screen.queryByText('Materialliste konnte nicht geladen werden')).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt Leertext', async () => {
+      setzeOnline(false);
+      server.use(...gruenerBoden());
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Disposition nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatzAktiv);
+      client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/material" element={<MaterialPage />} />
+        </Routes>,
+        { route: '/einsaetze/1/material', datenRouter: true, client },
+      );
+      expect(
+        await screen.findByText('Disponiertes Material konnte nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Noch kein Material disponiert')).toBeNull();
+    });
   });
 });
 

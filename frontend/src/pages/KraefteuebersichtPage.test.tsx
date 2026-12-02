@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { setzeViewportBreite } from '../test/viewport';
@@ -626,6 +626,34 @@ function nachforderung(teil: Partial<Nachforderung>): Nachforderung {
     ...teil,
   } as Nachforderung;
 }
+
+describe('KraefteuebersichtPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Liste „nicht abrufbar“ und Kennzahlen „Stand unbekannt“, keine Nullen', async () => {
+    setzeOnline(false);
+    // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, die Listen nicht.
+    const client = neuerQueryClient();
+    client.setQueryData(einsatzKeys.einsatz(1), EINSATZ);
+    client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteuebersichtPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/kraefteuebersicht', client },
+    );
+    expect(
+      await within(await warteAufListe()).findByText('Daten nicht abrufbar'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Keine Einheiten und keine Kräfte im Einsatz/)).toBeNull();
+    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
+      const k = await kennzahl(titel);
+      expect(k).toHaveTextContent(/Stand unbekannt/);
+      expect(wert(k)).not.toHaveTextContent(/\b0\b/);
+    }
+    expect(listeEinheiten).not.toHaveBeenCalled();
+  });
+});
 
 describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () => {
   /** Eintreffen in 90 Minuten: nicht überfällig, taktisch heute `hhmm`, sonst `ddhhmm` (LLH-1053). */

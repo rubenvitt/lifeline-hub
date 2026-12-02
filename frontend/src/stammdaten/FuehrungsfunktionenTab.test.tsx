@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import type { BenutzerAnzeige, FuehrungsfunktionEintrag } from '../api/types';
 import FuehrungsfunktionenTab, { verwaltungsZeilen } from './FuehrungsfunktionenTab';
 
@@ -113,5 +113,17 @@ describe('FuehrungsfunktionenTab', () => {
     expect(await screen.findByText('Versorgung')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bezeichnung S4 bearbeiten' })).toBeNull();
     expect(screen.getByRole('switch', { name: 'S7 PSNV eingeschaltet' })).toBeDisabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    server.use(meHandler(benutzer('admin')));
+    renderMitProviders(<FuehrungsfunktionenTab />);
+    expect(await screen.findByText('Katalog nicht ladbar')).toBeInTheDocument();
+    expect(screen.queryByText('Psychosoziale Notfallversorgung')).toBeNull();
   });
 });

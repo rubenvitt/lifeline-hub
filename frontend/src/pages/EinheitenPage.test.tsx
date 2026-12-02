@@ -1,12 +1,12 @@
 import { ganzerText } from '../test/kuerzel';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { delay, http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { server } from '../test/server';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import EinheitenPage from './EinheitenPage';
 import { einsatzKeys } from '../api/queryKeys';
@@ -760,6 +760,27 @@ describe('EinheitenPage · Datenzustände', () => {
     expect(screen.queryByText('Noch keine Einheiten')).not.toBeInTheDocument();
     // Partnerhälfte, gleiches Literal: nach dem Abruf steht die Aussage da.
     expect(await screen.findByText('Noch keine Einheiten')).toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt „Noch keine Einheiten"', async () => {
+      setzeOnline(false);
+      server.use(...handlers());
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Gliederung nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatz);
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/einheiten" element={<EinheitenPage />} />
+        </Routes>,
+        { route: '/einsaetze/1/einheiten', client },
+      );
+      expect(await screen.findByText('Gliederung konnte nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Einheiten')).toBeNull();
+    });
   });
 });
 

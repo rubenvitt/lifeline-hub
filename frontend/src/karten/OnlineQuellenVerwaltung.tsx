@@ -6,6 +6,7 @@ import { useZeilenFehler } from '../components/useZeilenFehler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { listeOnlineQuellen, loescheOnlineQuelle, type OnlineQuelle } from '../api/onlineQuellen';
 import { invalidiereKarte } from './invalidiereKarte';
 import OnlineQuelleFormModal from './OnlineQuelleFormModal';
@@ -212,7 +213,8 @@ export default function OnlineQuellenVerwaltung() {
       )}
       {/* Wiederholt wird GENAU diese Query: `invalidiereKarte` zöge Katalog und Karten-Config mit, die
          nicht gescheitert sind. */}
-      {quellenQuery.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {quellenQuery.isError || angehaltenOhneStand(quellenQuery) ? (
         <SeitenFehler
           text="Online-Quellen konnten nicht geladen werden"
           ursache={quellenQuery.error}

@@ -6,6 +6,7 @@ import { schadenDetailPfad, schaedenDruckPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { Breadcrumb, Button, Typography, theme } from 'antd';
 import { Segmentleiste, Textstufe, monoStil } from '../components/instrument';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben, isEinsatzGesperrt } from '../einsatz/schreibrecht';
@@ -378,7 +379,9 @@ export default function SchaedenPage() {
    * Sicht" eine leere Menge. Mit Zeilen bleiben sie stehen und bekommen ein Banner. Der Ladezweig
    * liegt am Primitiv (`ladend`).
    */
-  const listeGescheitert = schaedenQuery.isError && geladen.length === 0;
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
+  const listeGescheitert =
+    (schaedenQuery.isError || angehaltenOhneStand(schaedenQuery)) && geladen.length === 0;
   const standVeraltet = schaedenQuery.isError && geladen.length > 0;
 
   const orgId = einsatz.org_id ?? 0;

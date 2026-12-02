@@ -1,13 +1,13 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigProvider } from 'antd';
 import { meHandler, server } from '../test/server';
 import { benutzerFixture } from '../test/fixtures';
 import { LETZTE_EINSATZLEITUNG_TEXT } from '../stammdaten/rechteText';
 import { einsatzKeys } from '../api/queryKeys';
-import { neuerQueryClient, renderMitProviders, sortTarget } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import MitgliederAbschnitt from './MitgliederAbschnitt';
 import { kopfFilterWaehlen, openKopfFilter } from '../test/kopfFilter';
 import { ort, Ortsfuehler } from '../test/ortsfuehler';
@@ -1027,5 +1027,47 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     expect(frage).toHaveTextContent('endet das Recht, den Zugriff dieses Einsatzes zu verwalten');
     expect(frage).toHaveTextContent('endet die Führungsfunktion „Einsatzleitung“ von Lea');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+});
+
+describe('MitgliederAbschnitt · Ladefehler ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('zeigt ohne Netz und ohne Stand den Ladefehler statt „Keine Daten“', async () => {
+    server.use(http.get('/api/incidents/7/members', () => HttpResponse.json([mitglied()])));
+    setzeOnline(false);
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten={false}
+        darfFuehrungsstelleVerwalten={false}
+      />,
+    );
+    expect(await screen.findByText('Mitglieder konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(screen.queryByText('Keine Daten')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+
+    // Mit dem Netz lädt die Liste von selbst nach.
+    setzeOnline(true);
+    expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
+    expect(screen.queryByText('Mitglieder konnten nicht geladen werden')).toBeNull();
+  });
+
+  it('zeigt bei 500 ohne Stand den Ladefehler statt „Keine Daten“', async () => {
+    server.use(
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+      ),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten={false}
+        darfFuehrungsstelleVerwalten={false}
+      />,
+    );
+    expect(await screen.findByText('Mitglieder konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Keine Daten')).toBeNull();
   });
 });

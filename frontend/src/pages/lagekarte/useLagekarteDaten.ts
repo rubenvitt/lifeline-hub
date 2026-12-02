@@ -9,6 +9,7 @@ import {
   ladeModulFreigaben,
 } from '../../api/einsaetze';
 import { ApiError } from '../../api/client';
+import { angehaltenOhneStand, ohneStand } from '../../api/abrufZustand';
 import { listePersonen } from '../../api/einsatzPerson';
 import { ladeBetreuung } from '../../api/betreuung';
 import { ladeEvakuierung } from '../../api/evakuierung';
@@ -97,6 +98,11 @@ interface LagekarteDatenArgs {
   quelle?: Standquelle;
 }
 
+/** Gescheitert oder ohne Netz angehalten ohne Stand: die Quelle fehlt (LLH-2376). */
+function ausfall(q: Parameters<typeof angehaltenOhneStand>[0] & { isError: boolean }): boolean {
+  return q.isError || angehaltenOhneStand(q);
+}
+
 /**
  * Daten-Leg der Lagekarte: alle Domänen-Queries (live über EinsatzLayout, keine eigene EventSource)
  * plus die reinen Marker-/Flächen-/Zonen-Ableitungen. `zonenFeatures` hängt nur an `zeigeZonen`,
@@ -150,7 +156,8 @@ export function useLagekarteDaten({
   });
   const freigaben = freigabenQuery.data;
   // Ausfall nur ohne verwertbaren Stand: scheitert ein Neuabruf, bleiben die alten Freigaben gültig.
-  const hasFreigabenError = freigabenQuery.isError && freigaben === undefined;
+  // Ohne Netz angehalten ohne Stand ist ebenso ein Ausfall (LLH-2376).
+  const hasFreigabenError = ohneStand(freigabenQuery);
   const uhsFrei = liveAn && istKeyFreigegeben('unfallhilfsstellen', freigaben);
   const schaedenFrei = liveAn && istKeyFreigegeben('schaeden', freigaben);
   const einheitenFrei = liveAn && istKeyFreigegeben('einheiten', freigaben);
@@ -247,7 +254,7 @@ export function useLagekarteDaten({
     abgelehnt: personenQuery.error instanceof ApiError && personenQuery.error.status === 403,
   });
   // Nur bei freiem Modul: ein 403 ist „gesperrt" (Zustand der Zeile), kein Ausfall.
-  const hasPersonenError = personenZugriff === 'frei' && personenQuery.isError;
+  const hasPersonenError = personenZugriff === 'frei' && ausfall(personenQuery);
   // Ebene „Betreuungsstellen": dieselbe Grenze wie bei „Betroffene"; ein 403 kippt auf „gesperrt",
   // nie auf einen Quellenfehler. Das Fach ist die Übersicht der Modulseite
   // (`einsatzKeys.betreuung`), live invalidiert vom `betreuung`-Event, das nur Leser mit Modulrecht
@@ -268,7 +275,7 @@ export function useLagekarteDaten({
     abgelehnt: betreuungQuery.error instanceof ApiError && betreuungQuery.error.status === 403,
   });
   // Nur bei freiem Modul: ein 403 ist „gesperrt", kein Ausfall.
-  const hasBetreuungError = liveAn && betreuungZugriff === 'frei' && betreuungQuery.isError;
+  const hasBetreuungError = liveAn && betreuungZugriff === 'frei' && ausfall(betreuungQuery);
   // Evakuierungsbezirke (LLH-1034, eigenes Modul): dieselbe Grenze, eigenes Fach
   // (`einsatzKeys.evakuierung`, live über das `evakuierung`-Event). Die Bezirke beschriften die
   // Bezirksflächen und füllen den Zonen-Inspector; ihre Sammelstellen bilden die Ebene
@@ -288,7 +295,7 @@ export function useLagekarteDaten({
     freigaben,
     abgelehnt: evakuierungQuery.error instanceof ApiError && evakuierungQuery.error.status === 403,
   });
-  const hasEvakuierungError = liveAn && evakuierungZugriff === 'frei' && evakuierungQuery.isError;
+  const hasEvakuierungError = liveAn && evakuierungZugriff === 'frei' && ausfall(evakuierungQuery);
   // Ebene „Bereitstellungsräume" (LLH-1107): dieselbe Grenze wie bei den Betreuungsstellen. Das
   // Fach ist die Liste der Modulseite (`einsatzKeys.br`, mit Belegung), live invalidiert vom
   // `bereitstellungsraum`-Event, das nur Leser mit Modulrecht bekommen. Im Historien-Modus kommen
@@ -304,7 +311,7 @@ export function useLagekarteDaten({
     abgelehnt: brQuery.error instanceof ApiError && brQuery.error.status === 403,
   });
   // Nur bei freiem Modul: ein 403 ist „gesperrt", kein Ausfall.
-  const hasBrError = liveAn && brZugriff === 'frei' && brQuery.isError;
+  const hasBrError = liveAn && brZugriff === 'frei' && ausfall(brQuery);
   // Ebene „Tiere" (LLH-1123): dieselbe Grenze. Das Fach ist die Liste der Modulseite
   // (`einsatzKeys.tiere`), live invalidiert vom `tier`-Event, das nur Leser mit Modulrecht
   // bekommen. Im Historien-Modus kommen die Tiere aus dem Dokument.
@@ -319,7 +326,7 @@ export function useLagekarteDaten({
     abgelehnt: tierQuery.error instanceof ApiError && tierQuery.error.status === 403,
   });
   // Nur bei freiem Modul: ein 403 ist „gesperrt", kein Ausfall.
-  const hasTierError = liveAn && tierZugriff === 'frei' && tierQuery.isError;
+  const hasTierError = liveAn && tierZugriff === 'frei' && ausfall(tierQuery);
   const orgQuery = useQuery({
     queryKey: globalKeys.organisation(),
     queryFn: ladeOrganisation,
@@ -590,26 +597,43 @@ export function useLagekarteDaten({
   // sonst dauerhaft im Banner.
   //
   // Die live/snapshot-Weiche spiegelt `ladt`: im Historien-Modus ist das Dokument die eine Quelle.
+  // Ausfall je Quelle: gescheitert oder ohne Netz angehalten ohne Stand (LLH-2376). Angehalten
+  // meldet TanStack weder `isError` noch `isLoading`; die Karte zeichnete sonst ohne Marker, als
+  // wäre die Lage ruhig. Als Booleans vorab, damit die Memoisierung an ihnen hängt.
+  const snapAusfall = ausfall(snapQuery);
+  const einsatzAusfall = ausfall(einsatzQuery);
+  const fuehrungsstelleAusfall = ausfall(fuehrungsstelleQuery);
+  const uhsAusfall = ausfall(uhsQuery);
+  const schaedenAusfall = ausfall(schaedenQuery);
+  const einheitenAusfall = ausfall(einheitenQuery);
+  const fahrzeugeAusfall = ausfall(fahrzeugeQuery);
+  const abschnitteAusfall = ausfall(abschnitteQuery);
+  const zonenAusfall = ausfall(zonenQuery);
+  const freieZeichenAusfall = ausfall(freieZeichenQuery);
+  const gebieteAusfall = ausfall(gebieteQuery);
+  const lageMeldungenAusfall = ausfall(lageMeldungenQuery);
+  const fkAusfall = ausfall(fkQuery);
+  const freigabenFest = freigabenQuery.isFetched || angehaltenOhneStand(freigabenQuery);
   const fehlerhafteQuellen = useMemo<string[]>(() => {
-    if (istSnapshot) return snapQuery.isError ? ['Gesicherter Stand'] : [];
+    if (istSnapshot) return snapAusfall ? ['Gesicherter Stand'] : [];
     // Ein gesperrtes Modul ist kein Ausfall (`…Frei`); ohne Freigaben fehlt dagegen jede
     // modulgebundene Quelle, das nennt „Berechtigungen" (sonst sähe eine leere Karte wie eine
     // ruhige Lage aus).
     const katalog: [string, boolean][] = [
       ['Berechtigungen', hasFreigabenError],
-      ['Einsatzdaten', einsatzQuery.isError],
+      ['Einsatzdaten', einsatzAusfall],
       // Die eigene Führungsstelle (LFH-1181) steht als Anker auf der Karte; ihr Ausfall ist einer.
-      ['Führungsstelle', fuehrungsstelleQuery.isError],
-      ['Unfallhilfsstellen', uhsFrei && uhsQuery.isError],
-      ['Schäden', schaedenFrei && schaedenQuery.isError],
-      ['Einheiten', einheitenFrei && einheitenQuery.isError],
-      ['Fahrzeuge', fahrzeugeFrei && fahrzeugeQuery.isError],
-      ['Einsatzabschnitte', abschnitteFrei && abschnitteQuery.isError],
-      ['Zonen', zonenQuery.isError],
-      ['Taktische Zeichen', freieZeichenQuery.isError],
-      ['Gefahrengebiete', gebieteFrei && gebieteQuery.isError],
-      ['Lagemeldungen', lageMeldungenFrei && lageMeldungenQuery.isError],
-      ['Personal', fkQuery.isError],
+      ['Führungsstelle', fuehrungsstelleAusfall],
+      ['Unfallhilfsstellen', uhsFrei && uhsAusfall],
+      ['Schäden', schaedenFrei && schaedenAusfall],
+      ['Einheiten', einheitenFrei && einheitenAusfall],
+      ['Fahrzeuge', fahrzeugeFrei && fahrzeugeAusfall],
+      ['Einsatzabschnitte', abschnitteFrei && abschnitteAusfall],
+      ['Zonen', zonenAusfall],
+      ['Taktische Zeichen', freieZeichenAusfall],
+      ['Gefahrengebiete', gebieteFrei && gebieteAusfall],
+      ['Lagemeldungen', lageMeldungenFrei && lageMeldungenAusfall],
+      ['Personal', fkAusfall],
       // Betreuungsstellen stehen in Kopfzahl und „Nicht verortet" wie die UHS, ihr Ausfall ist ein
       // Ausfall des Lagebilds. Ein 403 ist es nicht (`hasBetreuungError`).
       ['Betreuungsstellen', hasBetreuungError],
@@ -624,27 +648,27 @@ export function useLagekarteDaten({
     return katalog.filter(([, kaputt]) => kaputt).map(([name]) => name);
   }, [
     istSnapshot,
-    snapQuery.isError,
+    snapAusfall,
     hasFreigabenError,
-    einsatzQuery.isError,
-    fuehrungsstelleQuery.isError,
+    einsatzAusfall,
+    fuehrungsstelleAusfall,
     uhsFrei,
-    uhsQuery.isError,
+    uhsAusfall,
     schaedenFrei,
-    schaedenQuery.isError,
+    schaedenAusfall,
     einheitenFrei,
-    einheitenQuery.isError,
+    einheitenAusfall,
     fahrzeugeFrei,
-    fahrzeugeQuery.isError,
+    fahrzeugeAusfall,
     abschnitteFrei,
-    abschnitteQuery.isError,
-    zonenQuery.isError,
-    freieZeichenQuery.isError,
+    abschnitteAusfall,
+    zonenAusfall,
+    freieZeichenAusfall,
     gebieteFrei,
-    gebieteQuery.isError,
+    gebieteAusfall,
     lageMeldungenFrei,
-    lageMeldungenQuery.isError,
-    fkQuery.isError,
+    lageMeldungenAusfall,
+    fkAusfall,
     hasBetreuungError,
     hasEvakuierungError,
     hasBrError,
@@ -670,7 +694,7 @@ export function useLagekarteDaten({
       lageMeldungenQuery,
       fkQuery,
     ]) {
-      if (q.isError) void q.refetch();
+      if (ausfall(q)) void q.refetch();
     }
     // Personen und Betreuung nur bei freiem Modul — ein 403 ist kein Ausfall und wird nicht
     // wiederholt.
@@ -747,9 +771,10 @@ export function useLagekarteDaten({
     ladt: istSnapshot ? snapQuery.isLoading : einsatzQuery.isLoading || configQuery.isLoading,
     // Stehen alle Quellen der Marker fest (geladen oder gescheitert)? Die Startansicht
     // (`startAnsicht.ts`) braucht das vollständige Bild; `ladt` hängt nur an Einsatz und Config.
+    // Ohne Netz angehaltene Freigaben ohne Stand stehen fest wie gescheiterte (LLH-2376).
     markerLaden: istSnapshot
       ? // Auch im Rückblick hängen Stellen und Sammelstellen an den Freigaben (LLH-1393).
-        snapQuery.isLoading || !freigabenQuery.isFetched
+        snapQuery.isLoading || !freigabenFest
       : einsatzQuery.isLoading ||
         uhsQuery.isLoading ||
         schaedenQuery.isLoading ||
@@ -761,7 +786,7 @@ export function useLagekarteDaten({
         fkQuery.isLoading ||
         // Vor feststehenden Freigaben weiß niemand, welche Quellen kommen (UHS, Schäden, Stellen
         // speisen den Startausschnitt).
-        !freigabenQuery.isFetched ||
+        !freigabenFest ||
         betreuungQuery.isLoading ||
         // Die Sammelstellen (LLH-1393) speisen ihn ebenso.
         evakuierungQuery.isLoading ||
