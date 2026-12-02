@@ -1512,7 +1512,14 @@
           "nachbereitung_frist_geaendert",
           "sicherung_heruntergeladen",
           "einsatzleitung_bestimmt",
-          "passkeys_entfernt"
+          "passkeys_entfernt",
+          "helfergeraet_einladung_angelegt",
+          "helfergeraet_einladung_widerrufen",
+          "helfergeraet_freigeschaltet",
+          "helfergeraet_abgelehnt",
+          "helfergeraet_gesperrt",
+          "helfergeraet_entsperrt",
+          "helfergeraet_entfernt"
         ]
       },
       "AdressatKategorie": {
@@ -11859,6 +11866,15 @@
           }
         }
       },
+      "GeraetZustand": {
+        "type": "string",
+        "description": "Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in\nMigration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.",
+        "enum": [
+          "pending",
+          "approved",
+          "blocked"
+        ]
+      },
       "GeraeteUebersicht": {
         "type": "object",
         "description": "Geräteübersicht der Einsatzleitung.",
@@ -12099,6 +12115,115 @@
           "rejected",
           "signed_out"
         ]
+      },
+      "HelferGeraetAntrag": {
+        "type": "object",
+        "description": "Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal.",
+        "required": [
+          "key",
+          "state"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "`llh_hg_…`; die App legt ihn im Schlüsselbund ab und sendet ihn als\n`Authorization: Bearer`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
+      },
+      "HelferGeraetAnzeige": {
+        "type": "object",
+        "description": "Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin.",
+        "required": [
+          "id",
+          "name",
+          "device_name",
+          "shared",
+          "state",
+          "requested_at"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`])."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name, den die Person beim Antrag angegeben hat."
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "UTC im SQLite-Format."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Geteiltes Gerät (Bereitschaftsgerät): kein Profil am Handy."
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          },
+          "switched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zuletzt freigeschaltet, gesperrt oder entsperrt; fehlt bei einem Antrag."
+          }
+        }
+      },
+      "HelferGeraetEinladung": {
+        "type": "object",
+        "description": "Antwort auf das Anlegen des Org-QR. Den Code trägt nur sie, einmal.",
+        "required": [
+          "code",
+          "url"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Der Code (8 Zeichen)."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`https://<server>/helfer-org#<CODE>`, wenn der Server seine öffentliche Adresse kennt;\nheute immer `null`, der Client baut die Adresse aus seinem Origin."
+          }
+        }
+      },
+      "HelferGeraetSelbstAnzeige": {
+        "type": "object",
+        "description": "Antwort auf `GET /api/helper-devices/me`.",
+        "required": [
+          "state",
+          "org_name",
+          "shared"
+        ],
+        "properties": {
+          "org_name": {
+            "type": "string",
+            "description": "Name der Organisation, bei der das Gerät beantragt ist."
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
       },
       "HelferPerson": {
         "type": "object",

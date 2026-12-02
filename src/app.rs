@@ -248,6 +248,44 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/devices/me",
             get(routes::helfer::zustand).put(routes::helfer::ziel_aendern),
         )
+        // Helfergerät (LLH-2391, ADR-0153): Verwaltung durch den Admin der Org, Antrag mit dem
+        // Org-QR (öffentlich, Rate-Limit je Quelle wie das Einlösen) und die Routen mit dem
+        // Geräteschlüssel (`helfer::geraet::HELFERGERAET_ROUTEN`, kein `CurrentUser`).
+        .route("/api/helper-devices", get(routes::helfer_geraet::liste))
+        .route(
+            "/api/helper-devices/invitations",
+            post(routes::helfer_geraet::einladung_anlegen),
+        )
+        .route(
+            "/api/helper-devices/invitations/revoke",
+            post(routes::helfer_geraet::einladung_widerrufen),
+        )
+        .route(
+            "/api/helper-devices/enroll",
+            post(routes::helfer_geraet::beantragen)
+                .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+        )
+        .route("/api/helper-devices/me", get(routes::helfer_geraet::selbst))
+        .route(
+            "/api/helper-devices/{id}",
+            delete(routes::helfer_geraet::entfernen),
+        )
+        .route(
+            "/api/helper-devices/{id}/confirm",
+            post(routes::helfer_geraet::freischalten),
+        )
+        .route(
+            "/api/helper-devices/{id}/reject",
+            post(routes::helfer_geraet::ablehnen),
+        )
+        .route(
+            "/api/helper-devices/{id}/deactivate",
+            post(routes::helfer_geraet::sperren),
+        )
+        .route(
+            "/api/helper-devices/{id}/reactivate",
+            post(routes::helfer_geraet::entsperren),
+        )
         .route(
             "/api/devices/me/position",
             put(routes::helfer::position_senden),

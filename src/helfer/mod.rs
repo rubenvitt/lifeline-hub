@@ -8,6 +8,8 @@
 //! - [`position`]: Position senden und pausieren.
 //! - [`ende`]: die Personenposition endet mit der Kopplung, auf jedem Weg.
 //! - [`status_folgt`]: der Status folgt Annahme und Erledigt eines Auftrags (LLH-2154).
+//! - [`geraet`]: das Helfergerät (LLH-2391, ADR-0153): Org-QR, Antrag, Freischalten und der
+//!   Geräteschlüssel, der nur die Routen aus `HELFERGERAET_ROUTEN` öffnet.
 //! - Die Helfer-Kopplung ist eine Zeile in `geraet_kopplung` mit `ansicht = 'helfer'`
 //!   (Migration 0377); [`liste`] zeigt sie der Leitung.
 
@@ -16,6 +18,7 @@ pub mod auftraege;
 pub mod bestaetigung;
 pub mod einladung;
 pub mod ende;
+pub mod geraet;
 pub mod pager;
 pub mod position;
 pub mod push;

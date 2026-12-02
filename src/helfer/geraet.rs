@@ -1,0 +1,538 @@
+//! Helfergerät (LLH-2391, ADR-0153, Spec
+//! `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy-design.md`, „Server“): das
+//! eigene Handy einer helfenden Person, einmal je Organisation freigeschaltet. Es ist kein Konto
+//! und hat keine Sitzung.
+//!
+//! - **Org-Einladung** (`helfer_org_einladung`): der Org-QR (`https://<server>/helfer-org#CODE`).
+//!   Code wie die Helfer-Einladung (`geraet::code`, Crockford-Base32, nur als SHA-256), ohne
+//!   Ablauf. Höchstens eine gültige je Organisation: eine neue widerruft die alte in derselben
+//!   Transaktion ([`einladung_anlegen`]).
+//! - **Antrag** ([`antrag_anlegen`]): Wer den Org-QR einlöst, legt ein Helfergerät im Zustand
+//!   `beantragt` an und erhält den **Geräteschlüssel** (`llh_hg_` und 32 Zufallsbytes als Hex,
+//!   einmal; gespeichert wird nur `hash_token`). Am Gerät steht kein Profil, nur der Name beim
+//!   Antrag und der Gerätename, damit der Admin weiß, wessen Handy das ist.
+//! - **Freischalten, Ablehnen, Sperren, Entsperren, Entfernen** durch den Admin der Organisation
+//!   ([`schalten`], [`entfernen`]). Ein abgelehnter Antrag wird gelöscht.
+//! - **Schlüssel an der Route:** [`HelferGeraetZugriff`] öffnet nur die Routen aus
+//!   [`HELFERGERAET_ROUTEN`] und nur einem freigeschalteten Gerät; [`HelferGeraetSelbst`] lässt
+//!   jeden Zustand durch und dient allein `GET /api/helper-devices/me`. Jede andere Route liest
+//!   nur das Sitzungs-Cookie (`CurrentUser`) und antwortet einem Schlüssel ohne Cookie mit 401.
+//! - Beide Tabellen sind instanzlokal und werden nicht gespiegelt.
+
+use crate::app::AppState;
+use crate::auth::session::{hash_token, neuer_token};
+use crate::error::AppError;
+use crate::geraet::code;
+use crate::wire_enum::wire_enum;
+use axum::extract::{FromRequestParts, MatchedPath};
+use axum::http::request::Parts;
+use serde::{Deserialize, Serialize};
+use sqlx::{SqliteConnection, SqlitePool};
+use utoipa::ToSchema;
+
+/// Präfix jedes Geräteschlüssels: in einem Log als Schlüssel eines Helfergeräts erkennbar.
+pub const SCHLUESSEL_PRAEFIX: &str = "llh_hg_";
+
+/// Längster `Authorization`-Wert nach `Bearer `, der als Schlüssel gelesen wird.
+pub const SCHLUESSEL_MAX: usize = 128;
+
+/// Längster Name beim Antrag in Zeichen (wie der Anzeigename einer Helfer-Kopplung).
+pub const NAME_MAX: usize = crate::helfer::anmeldung::ANZEIGENAME_MAX;
+
+/// Längster Gerätename in Zeichen.
+pub const GERAETENAME_MAX: usize = 60;
+
+/// Takt, in dem `zuletzt_gesehen_at` fortgeschrieben wird: eine Anfrage innerhalb einer Minute
+/// nach der letzten schreibt nichts.
+pub const ZULETZT_GESEHEN_TAKT_MINUTEN: i64 = 1;
+
+/// Die Routen, die der Geräteschlüssel öffnet, als `(Methode, MatchedPath)` (ADR-0153). Eine neue
+/// Route für Helfergeräte steht hier und nirgends sonst; der Extractor lehnt jede andere mit 401
+/// ab.
+pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[("GET", "/api/helper-devices/me")];
+
+wire_enum! {
+    /// Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in
+    /// Migration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+    pub enum GeraetZustand {
+        /// Beantragt, der Admin hat noch nicht freigeschaltet (`beantragt`).
+        Beantragt => "pending",
+        /// Freigeschaltet: der Schlüssel öffnet die Routen des Helfergeräts (`freigeschaltet`).
+        Freigeschaltet => "approved",
+        /// Vom Admin gesperrt (`gesperrt`).
+        Gesperrt => "blocked",
+    }
+}
+
+impl GeraetZustand {
+    /// Wert in `helfer_geraet.zustand`.
+    pub const fn spalte(self) -> &'static str {
+        match self {
+            GeraetZustand::Beantragt => "beantragt",
+            GeraetZustand::Freigeschaltet => "freigeschaltet",
+            GeraetZustand::Gesperrt => "gesperrt",
+        }
+    }
+
+    /// Liest einen Wert aus `helfer_geraet.zustand`.
+    pub fn aus_spalte(wert: &str) -> Option<Self> {
+        Self::ALLE.into_iter().find(|z| z.spalte() == wert)
+    }
+}
+
+/// Erzeugt einen neuen Geräteschlüssel: [`SCHLUESSEL_PRAEFIX`] und 32 Zufallsbytes als Hex.
+pub fn neuer_schluessel() -> String {
+    format!("{SCHLUESSEL_PRAEFIX}{}", neuer_token())
+}
+
+/// Ob ein Text Steuer- oder unsichtbare Formatzeichen trägt (Zeilenumbruch, Tab, Richtungs- und
+/// Breitensteuerung, BOM, weiches Trennzeichen). Solche Zeichen in einem Namen täuschen die
+/// Leitung über das, was sie liest. Vorläufer der Zeichenregel aus LLH-2193; steht die auf
+/// `alpha`, wird diese Prüfung mit ihr zusammengeführt.
+fn hat_unzulaessige_zeichen(wert: &str) -> bool {
+    wert.chars().any(|c| {
+        c.is_control()
+            || matches!(c,
+                '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
+    })
+}
+
+/// Ein Textfeld des Antrags: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Steuer- und
+/// Formatzeichen (400).
+fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
+    let w = crate::routes::support::pflicht_max(wert, feld, max)?;
+    if hat_unzulaessige_zeichen(&w) {
+        return Err(AppError::Validation(format!(
+            "{feld} darf keine Steuerzeichen und keinen Zeilenumbruch enthalten"
+        )));
+    }
+    Ok(w)
+}
+
+/// Prüft Name und Gerätename eines Antrags (400 leer, zu lang oder mit Steuerzeichen) und
+/// liefert beide getrimmt. Der Handler ruft das vor der Schreibtransaktion,
+/// [`antrag_anlegen`] noch einmal.
+pub fn pruefe_antrag(name: &str, geraetename: &str) -> Result<(String, String), AppError> {
+    Ok((
+        pruefe_text(name, "Der Name", NAME_MAX)?,
+        pruefe_text(geraetename, "Der Gerätename", GERAETENAME_MAX)?,
+    ))
+}
+
+/// Legt einen neuen Org-QR an und widerruft einen gültigen alten derselben Organisation. Liefert
+/// den Code (8 Zeichen), den nur diese Antwort trägt.
+pub async fn einladung_anlegen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    von: i64,
+) -> Result<String, AppError> {
+    einladung_widerrufen(conn, org_id).await?;
+    let code = code::neu();
+    sqlx::query(
+        "INSERT INTO helfer_org_einladung (org_id, code_hash, erstellt_von, erstellt_at) \
+         VALUES (?, ?, ?, datetime('now'))",
+    )
+    .bind(org_id)
+    .bind(code::hash(&code))
+    .bind(von)
+    .execute(&mut *conn)
+    .await?;
+    Ok(code)
+}
+
+/// Widerruft den gültigen Org-QR der Organisation. Liefert, ob einer gültig war.
+pub async fn einladung_widerrufen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+) -> Result<bool, AppError> {
+    let n = sqlx::query(
+        "UPDATE helfer_org_einladung SET widerrufen_at = datetime('now') \
+         WHERE org_id = ? AND widerrufen_at IS NULL",
+    )
+    .bind(org_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    Ok(n > 0)
+}
+
+/// Beantragt die Freischaltung eines Geräts mit dem Code des Org-QR und liefert
+/// `(geraet_id, schluessel)`. Der Schlüssel verlässt den Server nur hier.
+///
+/// 400, wenn Name oder Gerätename leer, zu lang ([`NAME_MAX`], [`GERAETENAME_MAX`]) oder mit
+/// Steuerzeichen sind (vor jeder Prüfung des Codes); 401 einheitlich, wenn der Code unbekannt,
+/// widerrufen oder keiner ist.
+pub async fn antrag_anlegen(
+    conn: &mut SqliteConnection,
+    code: &str,
+    name: &str,
+    geraetename: &str,
+    geteilt: bool,
+) -> Result<(i64, String), AppError> {
+    let (name, geraetename) = pruefe_antrag(name, geraetename)?;
+    let code = code::normalisiere(code).ok_or(AppError::Unauthorized)?;
+    let org_id: i64 = sqlx::query_scalar(
+        "UPDATE helfer_org_einladung SET einloesungen = einloesungen + 1 \
+         WHERE code_hash = ? AND widerrufen_at IS NULL RETURNING org_id",
+    )
+    .bind(code::hash(&code))
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
+    let schluessel = neuer_schluessel();
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_geraet \
+             (org_id, schluessel_hash, name_bei_antrag, geraetename, geteilt, zustand, beantragt_at) \
+         VALUES (?, ?, ?, ?, ?, ?, datetime('now')) RETURNING id",
+    )
+    .bind(org_id)
+    .bind(hash_token(&schluessel))
+    .bind(&name)
+    .bind(&geraetename)
+    .bind(geteilt)
+    .bind(GeraetZustand::Beantragt.spalte())
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok((id, schluessel))
+}
+
+/// Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct HelferGeraetAnzeige {
+    pub id: i64,
+    /// Name, den die Person beim Antrag angegeben hat.
+    pub name: String,
+    pub device_name: String,
+    /// Geteiltes Gerät (Bereitschaftsgerät): kein Profil am Handy.
+    pub shared: bool,
+    pub state: GeraetZustand,
+    /// UTC im SQLite-Format.
+    pub requested_at: String,
+    /// Zuletzt freigeschaltet, gesperrt oder entsperrt; fehlt bei einem Antrag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub switched_at: Option<String>,
+    /// Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_seen_at: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct AnzeigeZeile {
+    id: i64,
+    name_bei_antrag: String,
+    geraetename: String,
+    geteilt: bool,
+    zustand: String,
+    beantragt_at: String,
+    geschaltet_at: Option<String>,
+    zuletzt_gesehen_at: Option<String>,
+}
+
+fn zustand_aus(id: i64, wert: &str) -> Result<GeraetZustand, AppError> {
+    GeraetZustand::aus_spalte(wert)
+        .ok_or_else(|| AppError::Internal(format!("Helfergerät {id} mit Zustand {wert}")))
+}
+
+/// Alle Helfergeräte der Organisation: Anträge zuerst, dann die jüngsten.
+pub async fn liste(pool: &SqlitePool, org_id: i64) -> Result<Vec<HelferGeraetAnzeige>, AppError> {
+    let zeilen: Vec<AnzeigeZeile> = sqlx::query_as(
+        "SELECT id, name_bei_antrag, geraetename, geteilt <> 0 AS geteilt, zustand, \
+                beantragt_at, geschaltet_at, zuletzt_gesehen_at \
+         FROM helfer_geraet WHERE org_id = ? \
+         ORDER BY zustand = 'beantragt' DESC, beantragt_at DESC, id DESC",
+    )
+    .bind(org_id)
+    .fetch_all(pool)
+    .await?;
+    zeilen
+        .into_iter()
+        .map(|z| {
+            Ok(HelferGeraetAnzeige {
+                state: zustand_aus(z.id, &z.zustand)?,
+                id: z.id,
+                name: z.name_bei_antrag,
+                device_name: z.geraetename,
+                shared: z.geteilt,
+                requested_at: z.beantragt_at,
+                switched_at: z.geschaltet_at,
+                last_seen_at: z.zuletzt_gesehen_at,
+            })
+        })
+        .collect()
+}
+
+/// Was der Admin mit einem Helfergerät tut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schaltung {
+    /// Antrag freischalten (`beantragt` → `freigeschaltet`).
+    Freischalten,
+    /// Antrag ablehnen: die Zeile wird gelöscht (nur `beantragt`).
+    Ablehnen,
+    /// Sperren (`freigeschaltet` → `gesperrt`).
+    Sperren,
+    /// Entsperren (`gesperrt` → `freigeschaltet`).
+    Entsperren,
+}
+
+/// Führt eine [`Schaltung`] an einem Gerät der Organisation aus und liefert seinen Gerätenamen
+/// (für die Admin-Spur). Steht das Gerät schon im Zielzustand, ändert sich nichts (`None`).
+///
+/// 404 für ein unbekanntes Gerät oder eines einer anderen Organisation; 422 für einen Übergang
+/// außer der Reihe (einen Antrag sperren oder entsperren, ein freigeschaltetes oder gesperrtes
+/// Gerät ablehnen, ein gesperrtes freischalten statt entsperren).
+pub async fn schalten(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    geraet_id: i64,
+    schaltung: Schaltung,
+    von: i64,
+) -> Result<Option<String>, AppError> {
+    use GeraetZustand::{Beantragt, Freigeschaltet, Gesperrt};
+    let (geraetename, zustand): (String, String) = sqlx::query_as(
+        "SELECT geraetename, zustand FROM helfer_geraet WHERE id = ? AND org_id = ?",
+    )
+    .bind(geraet_id)
+    .bind(org_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    let zustand = zustand_aus(geraet_id, &zustand)?;
+    let ziel = match (schaltung, zustand) {
+        (Schaltung::Ablehnen, Beantragt) => {
+            sqlx::query("DELETE FROM helfer_geraet WHERE id = ?")
+                .bind(geraet_id)
+                .execute(&mut *conn)
+                .await?;
+            return Ok(Some(geraetename));
+        }
+        (Schaltung::Freischalten, Freigeschaltet)
+        | (Schaltung::Sperren, Gesperrt)
+        | (Schaltung::Entsperren, Freigeschaltet) => return Ok(None),
+        (Schaltung::Freischalten, Beantragt) | (Schaltung::Entsperren, Gesperrt) => Freigeschaltet,
+        (Schaltung::Sperren, Freigeschaltet) => Gesperrt,
+        (Schaltung::Ablehnen, _) => {
+            return Err(AppError::UnprocessableEntity(
+                "Nur ein Antrag lässt sich ablehnen; ein freigeschaltetes Gerät sperren oder \
+                 entfernen."
+                    .into(),
+            ))
+        }
+        (Schaltung::Sperren | Schaltung::Entsperren, Beantragt) => {
+            return Err(AppError::UnprocessableEntity(
+                "Ein Antrag wird freigeschaltet oder abgelehnt.".into(),
+            ))
+        }
+        (Schaltung::Freischalten, Gesperrt) => {
+            return Err(AppError::UnprocessableEntity(
+                "Ein gesperrtes Gerät wird entsperrt.".into(),
+            ))
+        }
+    };
+    sqlx::query(
+        "UPDATE helfer_geraet SET zustand = ?, geschaltet_von = ?, geschaltet_at = datetime('now') \
+         WHERE id = ?",
+    )
+    .bind(ziel.spalte())
+    .bind(von)
+    .bind(geraet_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(Some(geraetename))
+}
+
+/// Entfernt ein Gerät der Organisation in jedem Zustand und liefert seinen Gerätenamen; der
+/// Schlüssel gilt danach nicht mehr. Eine Helfer-Kopplung, die von ihm kam, bleibt
+/// (`geraet_kopplung.helfer_geraet_id` wird NULL). 404 für ein unbekanntes oder fremdes Gerät.
+pub async fn entfernen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    geraet_id: i64,
+) -> Result<String, AppError> {
+    sqlx::query_scalar(
+        "DELETE FROM helfer_geraet WHERE id = ? AND org_id = ? RETURNING geraetename",
+    )
+    .bind(geraet_id)
+    .bind(org_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+// ---------- Schlüssel an der Route ----------
+
+/// Schlüssel aus `Authorization: Bearer llh_hg_…`; `None` bei jeder anderen Form.
+fn schluessel_aus(parts: &Parts) -> Option<&str> {
+    parts
+        .headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|s| s.starts_with(SCHLUESSEL_PRAEFIX) && s.len() <= SCHLUESSEL_MAX)
+}
+
+/// Ob `(methode, pfad)` in [`HELFERGERAET_ROUTEN`] steht.
+pub fn ist_helfergeraet_route(methode: &str, pfad: &str) -> bool {
+    HELFERGERAET_ROUTEN
+        .iter()
+        .any(|(m, p)| *m == methode && *p == pfad)
+}
+
+#[derive(sqlx::FromRow)]
+struct SchluesselZeile {
+    id: i64,
+    org_id: i64,
+    geteilt: bool,
+    zustand: String,
+    geschaltet_von: Option<i64>,
+    gesehen_veraltet: bool,
+}
+
+/// Das Gerät zum Schlüssel der Anfrage, in jedem Zustand. 401, wenn die Route nicht in
+/// [`HELFERGERAET_ROUTEN`] steht, der Schlüssel fehlt, eine fremde Form hat oder unbekannt ist.
+/// Schreibt `zuletzt_gesehen_at` höchstens einmal je [`ZULETZT_GESEHEN_TAKT_MINUTEN`].
+///
+/// Ein falscher Schlüssel zählt nicht als Fehlversuch der Adresse: er trägt 256 Bit, und ein
+/// entferntes Gerät, das weiter fragt, sperrte sonst die Wache hinter derselben Adresse für den
+/// Antrag aus.
+async fn geraet_zur_anfrage(parts: &Parts, pool: &SqlitePool) -> Result<SchluesselZeile, AppError> {
+    let route = parts
+        .extensions
+        .get::<MatchedPath>()
+        .map(MatchedPath::as_str)
+        .ok_or(AppError::Unauthorized)?;
+    if !ist_helfergeraet_route(parts.method.as_str(), route) {
+        return Err(AppError::Unauthorized);
+    }
+    let schluessel = schluessel_aus(parts).ok_or(AppError::Unauthorized)?;
+    let zeile: SchluesselZeile = sqlx::query_as(
+        "SELECT id, org_id, geteilt <> 0 AS geteilt, zustand, geschaltet_von, \
+                COALESCE(zuletzt_gesehen_at < datetime('now', ?), 1) AS gesehen_veraltet \
+         FROM helfer_geraet WHERE schluessel_hash = ?",
+    )
+    .bind(format!("-{ZULETZT_GESEHEN_TAKT_MINUTEN} minutes"))
+    .bind(hash_token(schluessel))
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
+    if zeile.gesehen_veraltet {
+        if let Err(e) = sqlx::query(
+            "UPDATE helfer_geraet SET zuletzt_gesehen_at = datetime('now') WHERE id = ?",
+        )
+        .bind(zeile.id)
+        .execute(pool)
+        .await
+        {
+            tracing::warn!(error = %e, "Helfergerät: zuletzt gesehen nicht fortgeschrieben");
+        }
+    }
+    Ok(zeile)
+}
+
+/// Extractor der Routen eines Helfergeräts: ein **freigeschaltetes** Gerät per
+/// `Authorization: Bearer llh_hg_…`, nur an einer Route aus [`HELFERGERAET_ROUTEN`]. Alles andere
+/// ist 401, ohne zu sagen, warum (fehlt, unbekannt, beantragt, gesperrt, entfernt, fremde Route).
+/// Ein Sitzungs-Cookie zählt hier nicht.
+#[derive(Debug, Clone, Copy)]
+pub struct HelferGeraetZugriff {
+    pub geraet_id: i64,
+    pub org_id: i64,
+    /// Geteiltes Gerät: die App fragt das Profil bei jeder Anmeldung ab.
+    pub geteilt: bool,
+    /// Der Admin, der das Gerät zuletzt freigeschaltet hat; eine Helfer-Kopplung des Geräts trägt
+    /// ihn als `erstellt_von`.
+    pub geschaltet_von: i64,
+}
+
+impl FromRequestParts<AppState> for HelferGeraetZugriff {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let z = geraet_zur_anfrage(parts, &state.pool).await?;
+        if zustand_aus(z.id, &z.zustand)? != GeraetZustand::Freigeschaltet {
+            return Err(AppError::Unauthorized);
+        }
+        let geschaltet_von = z.geschaltet_von.ok_or_else(|| {
+            AppError::Internal(format!("Helfergerät {} freigeschaltet ohne Admin", z.id))
+        })?;
+        Ok(HelferGeraetZugriff {
+            geraet_id: z.id,
+            org_id: z.org_id,
+            geteilt: z.geteilt,
+            geschaltet_von,
+        })
+    }
+}
+
+/// Extractor allein für `GET /api/helper-devices/me`: das Gerät zum Schlüssel **in jedem
+/// Zustand**, damit die App „wartet auf Freischaltung“ und „gesperrt“ zeigen kann. Sonst wie
+/// [`HelferGeraetZugriff`] (Routenliste, 401 ohne Grund). Jede andere Route nimmt
+/// [`HelferGeraetZugriff`].
+#[derive(Debug, Clone, Copy)]
+pub struct HelferGeraetSelbst {
+    pub geraet_id: i64,
+    pub org_id: i64,
+    pub geteilt: bool,
+    pub zustand: GeraetZustand,
+}
+
+impl FromRequestParts<AppState> for HelferGeraetSelbst {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let z = geraet_zur_anfrage(parts, &state.pool).await?;
+        Ok(HelferGeraetSelbst {
+            zustand: zustand_aus(z.id, &z.zustand)?,
+            geraet_id: z.id,
+            org_id: z.org_id,
+            geteilt: z.geteilt,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zustand_spalte_und_draht() {
+        for z in GeraetZustand::ALLE {
+            assert_eq!(GeraetZustand::aus_spalte(z.spalte()), Some(z));
+            assert_eq!(GeraetZustand::parse(z.as_str()), Some(z));
+        }
+        assert_eq!(GeraetZustand::aus_spalte("pending"), None);
+    }
+
+    #[test]
+    fn schluessel_hat_praefix_und_32_byte() {
+        let s = neuer_schluessel();
+        assert!(s.starts_with(SCHLUESSEL_PRAEFIX));
+        assert_eq!(s.len(), SCHLUESSEL_PRAEFIX.len() + 64);
+        assert!(s.len() <= SCHLUESSEL_MAX);
+        assert_ne!(s, neuer_schluessel());
+    }
+
+    #[test]
+    fn unzulaessige_zeichen() {
+        assert!(!hat_unzulaessige_zeichen("Erika Müller, San-Trupp 2"));
+        for s in [
+            "a\nb",
+            "a\tb",
+            "a\u{202E}b",
+            "a\u{200B}b",
+            "a\u{FEFF}",
+            "a\u{2028}b",
+        ] {
+            assert!(hat_unzulaessige_zeichen(s), "{s:?}");
+        }
+    }
+}

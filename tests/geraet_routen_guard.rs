@@ -247,3 +247,32 @@ fn helfer_erreicht_nur_seine_liste() {
         );
     }
 }
+
+/// Helfergerät (LLH-2391, ADR-0153): jede Route des Geräteschlüssels ist registriert, liegt unter
+/// `/api/helper-devices/me` und steht in keiner Liste der Gerätesitzungen. Umgekehrt öffnet die
+/// Sitzung eines Helfers keine Route unter `/api/helper-devices` (dort gilt nur der Schlüssel).
+#[test]
+fn helfergeraet_routen_sind_registriert_und_getrennt() {
+    use lifeline_hub::helfer::geraet::HELFERGERAET_ROUTEN;
+    let quelle = fs::read_to_string("src/app.rs").expect("src/app.rs lesbar");
+    assert!(!HELFERGERAET_ROUTEN.is_empty());
+    for (methode, pfad) in HELFERGERAET_ROUTEN {
+        assert!(
+            *pfad == "/api/helper-devices/me" || pfad.starts_with("/api/helper-devices/me/"),
+            "{methode} {pfad} liegt nicht unter /api/helper-devices/me"
+        );
+        let aufruf = format!("{}(", methode.to_lowercase());
+        assert!(
+            route_bloecke(&quelle, pfad)
+                .iter()
+                .any(|b| b.contains(&aufruf)),
+            "{methode} {pfad} ist in src/app.rs nicht registriert"
+        );
+    }
+    for (herkunft, methode, pfad) in alle_eintraege() {
+        assert!(
+            !pfad.starts_with("/api/helper-devices"),
+            "{herkunft}: {methode} {pfad} gehört dem Geräteschlüssel, nicht einer Sitzung"
+        );
+    }
+}

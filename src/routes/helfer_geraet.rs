@@ -1,0 +1,330 @@
+//! Helfergerät (LLH-2391, ADR-0153, Spec
+//! `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy-design.md`, „Server“).
+//!
+//! - Verwaltung durch den Admin ([`AdminUser`], Org aus dem angemeldeten Benutzer, nie aus dem
+//!   Pfad): Liste, Org-QR anlegen und widerrufen, ein Gerät freischalten, ablehnen, sperren,
+//!   entsperren und entfernen. Jede wirksame Aktion schreibt nach dem Commit einen Eintrag der
+//!   Admin-Spur.
+//! - Antrag des Geräts (`POST /api/helper-devices/enroll`): öffentlich, gedrosselt wie das
+//!   Einlösen einer Helfer-Einladung (Fehlversuche über `rate_limit::code::Weg::HelferGeraet`,
+//!   gelungene Anträge über `rate_limit::helfer_einloesung`).
+//! - Routen mit dem Geräteschlüssel stehen in `helfer::geraet::HELFERGERAET_ROUTEN`; hier nur
+//!   `GET /api/helper-devices/me`, das als einzige jeden Zustand beantwortet
+//!   ([`HelferGeraetSelbst`]).
+
+use crate::app::AppState;
+use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel};
+use crate::auth::rate_limit::code::Weg;
+use crate::auth::session::AdminUser;
+use crate::error::AppError;
+use crate::extract::{JsonBody, PeerIp, PfadParam};
+use crate::helfer::geraet::{
+    self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetSelbst, Schaltung,
+};
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
+use utoipa::ToSchema;
+
+/// Ziel der Admin-Spur für den Org-QR.
+const ORG_QR: &str = "Org-QR";
+
+/// Antwort auf das Anlegen des Org-QR. Den Code trägt nur sie, einmal.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HelferGeraetEinladung {
+    /// Der Code (8 Zeichen).
+    pub code: String,
+    /// `https://<server>/helfer-org#<CODE>`, wenn der Server seine öffentliche Adresse kennt;
+    /// heute immer `null`, der Client baut die Adresse aus seinem Origin.
+    #[schema(required)]
+    pub url: Option<String>,
+}
+
+/// Body von `POST /api/helper-devices/enroll`.
+#[derive(Debug, Deserialize)]
+pub struct AntragBody {
+    pub code: String,
+    /// Name der Person, damit der Admin weiß, wessen Handy das ist.
+    pub name: String,
+    pub device_name: String,
+    /// Geteiltes Gerät (Bereitschaftsgerät).
+    #[serde(default)]
+    pub shared: bool,
+}
+
+/// Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HelferGeraetAntrag {
+    /// `llh_hg_…`; die App legt ihn im Schlüsselbund ab und sendet ihn als
+    /// `Authorization: Bearer`.
+    pub key: String,
+    pub state: GeraetZustand,
+}
+
+/// Antwort auf `GET /api/helper-devices/me`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HelferGeraetSelbstAnzeige {
+    pub state: GeraetZustand,
+    /// Name der Organisation, bei der das Gerät beantragt ist.
+    pub org_name: String,
+    pub shared: bool,
+}
+
+/// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät.
+async fn spur(
+    state: &AppState,
+    admin: &AdminUser,
+    aktion: AdminAktion,
+    ziel: &str,
+    peer_ip: Option<IpAddr>,
+) {
+    schreibe(
+        &state.pool,
+        AdminEintrag {
+            aktion,
+            akteur: &admin.0,
+            ziel: Ziel::Helfergeraet(ziel),
+            angaben: None,
+            peer_ip,
+        },
+    )
+    .await;
+}
+
+/// GET /api/helper-devices — die Helfergeräte der eigenen Organisation, Anträge zuerst.
+pub async fn liste(
+    State(state): State<AppState>,
+    admin: AdminUser,
+) -> Result<Json<Vec<HelferGeraetAnzeige>>, AppError> {
+    Ok(Json(geraet::liste(&state.pool, admin.0.org_id).await?))
+}
+
+/// POST /api/helper-devices/invitations — neuer Org-QR; ersetzt einen gültigen alten. 201 mit
+/// dem Code.
+pub async fn einladung_anlegen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+) -> Result<(StatusCode, Json<HelferGeraetEinladung>), AppError> {
+    let (org_id, von) = (admin.0.org_id, admin.0.id);
+    let code = crate::write_retry!(&state.pool, |conn| {
+        geraet::einladung_anlegen(conn, org_id, von).await
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergeraetEinladungAngelegt,
+        ORG_QR,
+        peer_ip,
+    )
+    .await;
+    Ok((
+        StatusCode::CREATED,
+        Json(HelferGeraetEinladung { code, url: None }),
+    ))
+}
+
+/// POST /api/helper-devices/invitations/revoke — Org-QR widerrufen. Beantragte und
+/// freigeschaltete Geräte betrifft das nicht. Idempotent: ohne gültigen QR kein Eintrag.
+pub async fn einladung_widerrufen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+) -> Result<StatusCode, AppError> {
+    let org_id = admin.0.org_id;
+    let widerrufen = crate::write_retry!(&state.pool, |conn| {
+        geraet::einladung_widerrufen(conn, org_id).await
+    })?;
+    if widerrufen {
+        spur(
+            &state,
+            &admin,
+            AdminAktion::HelfergeraetEinladungWiderrufen,
+            ORG_QR,
+            peer_ip,
+        )
+        .await;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Gemeinsamer Weg der vier Schaltungen: 204; 404 fremd oder unbekannt; 422 außer der Reihe.
+/// Steht das Gerät schon im Zielzustand, bleibt es ohne Eintrag (idempotent).
+async fn schalten(
+    state: &AppState,
+    admin: &AdminUser,
+    peer_ip: Option<IpAddr>,
+    geraet_id: i64,
+    schaltung: Schaltung,
+) -> Result<StatusCode, AppError> {
+    let (org_id, von) = (admin.0.org_id, admin.0.id);
+    let geraetename = crate::write_retry!(&state.pool, |conn| {
+        geraet::schalten(conn, org_id, geraet_id, schaltung, von).await
+    })?;
+    if let Some(name) = geraetename {
+        let aktion = match schaltung {
+            Schaltung::Freischalten => AdminAktion::HelfergeraetFreigeschaltet,
+            Schaltung::Ablehnen => AdminAktion::HelfergeraetAbgelehnt,
+            Schaltung::Sperren => AdminAktion::HelfergeraetGesperrt,
+            Schaltung::Entsperren => AdminAktion::HelfergeraetEntsperrt,
+        };
+        tracing::info!(
+            geraet_id,
+            aktion = aktion.as_str(),
+            "Helfergerät geschaltet"
+        );
+        spur(state, admin, aktion, &name, peer_ip).await;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// POST /api/helper-devices/{id}/confirm — Antrag freischalten.
+pub async fn freischalten(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    schalten(&state, &admin, peer_ip, id, Schaltung::Freischalten).await
+}
+
+/// POST /api/helper-devices/{id}/reject — Antrag ablehnen; die Zeile wird gelöscht.
+pub async fn ablehnen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    schalten(&state, &admin, peer_ip, id, Schaltung::Ablehnen).await
+}
+
+/// POST /api/helper-devices/{id}/deactivate — sperren. Nimmt Liste und Selbstanmeldung, beendet
+/// aber keine laufende Helfer-Kopplung (die führt die Leitung).
+pub async fn sperren(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    schalten(&state, &admin, peer_ip, id, Schaltung::Sperren).await
+}
+
+/// POST /api/helper-devices/{id}/reactivate — ein gesperrtes Gerät wieder freischalten.
+pub async fn entsperren(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    schalten(&state, &admin, peer_ip, id, Schaltung::Entsperren).await
+}
+
+/// DELETE /api/helper-devices/{id} — Gerät in jedem Zustand entfernen; 404 fremd oder unbekannt.
+pub async fn entfernen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    let org_id = admin.0.org_id;
+    let name = crate::write_retry!(&state.pool, |conn| {
+        geraet::entfernen(conn, org_id, id).await
+    })?;
+    tracing::info!(geraet_id = id, "Helfergerät entfernt");
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergeraetEntfernt,
+        &name,
+        peer_ip,
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Zählt einen Antrag mit ungültigem Code und schreibt ihn ins Anmelde-Audit, wie die
+/// Helfer-Einladung.
+async fn fehlversuch(state: &AppState, peer_ip: Option<IpAddr>) {
+    if let Some(ip) = peer_ip {
+        crate::auth::rate_limit::code::fehlversuch(Weg::HelferGeraet, ip);
+    }
+    tracing::warn!(peer_ip = ?peer_ip, "Antrag eines Helfergeräts abgewiesen");
+    crate::auth::audit::schreibe(
+        &state.pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::LoginFehlgeschlagen,
+            benutzername: None,
+            benutzer_id: None,
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: crate::geraet::PROVIDER,
+        },
+    )
+    .await;
+}
+
+/// POST /api/helper-devices/enroll `{code, name, device_name, shared}` — beantragt die
+/// Freischaltung. 201 `{key, state: "pending"}`.
+///
+/// 400 Name oder Gerätename leer, zu lang oder mit Steuerzeichen; 401 Code unbekannt oder
+/// widerrufen (zählt als Fehlversuch der Adresse); 429 nach zehn Fehlversuchen oder zu vielen
+/// gelungenen Anträgen bzw. Einlösungen der Adresse.
+pub async fn beantragen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    JsonBody(body): JsonBody<AntragBody>,
+) -> Result<(StatusCode, Json<HelferGeraetAntrag>), AppError> {
+    if let Some(ip) = peer_ip {
+        if crate::auth::rate_limit::code::ist_gesperrt(Weg::HelferGeraet, ip) {
+            return Err(AppError::TooManyRequests(
+                "Zu viele fehlgeschlagene Versuche. Bitte kurz warten.".into(),
+            ));
+        }
+        if crate::auth::rate_limit::helfer_einloesung::ist_gesperrt(ip) {
+            return Err(AppError::TooManyRequests(
+                "Zu viele Anmeldungen von dieser Adresse. Bitte später erneut versuchen.".into(),
+            ));
+        }
+    }
+    geraet::pruefe_antrag(&body.name, &body.device_name)?;
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        geraet::antrag_anlegen(conn, &body.code, &body.name, &body.device_name, body.shared).await
+    });
+    let (geraet_id, key) = match ergebnis {
+        Ok(t) => t,
+        Err(AppError::Unauthorized) => {
+            fehlversuch(&state, peer_ip).await;
+            return Err(AppError::Unauthorized);
+        }
+        Err(e) => return Err(e),
+    };
+    if let Some(ip) = peer_ip {
+        crate::auth::rate_limit::helfer_einloesung::vermerke(ip);
+    }
+    tracing::info!(geraet_id, peer_ip = ?peer_ip, "Helfergerät beantragt");
+    Ok((
+        StatusCode::CREATED,
+        Json(HelferGeraetAntrag {
+            key,
+            state: GeraetZustand::Beantragt,
+        }),
+    ))
+}
+
+/// GET /api/helper-devices/me — Zustand der Freischaltung, in jedem Zustand lesbar; 401 ohne
+/// gültigen Schlüssel (unbekannt oder entfernt).
+pub async fn selbst(
+    State(state): State<AppState>,
+    g: HelferGeraetSelbst,
+) -> Result<Json<HelferGeraetSelbstAnzeige>, AppError> {
+    let org_name: String = sqlx::query_scalar("SELECT name FROM organisation WHERE id = ?")
+        .bind(g.org_id)
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(HelferGeraetSelbstAnzeige {
+        state: g.zustand,
+        org_name,
+        shared: g.geteilt,
+    }))
+}

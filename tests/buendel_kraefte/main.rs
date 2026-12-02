@@ -28,6 +28,8 @@ mod fuehrungsstelle;
 mod fuehrungsstelle_konflikt;
 #[path = "../helfer.rs"]
 mod helfer;
+#[path = "../helfer_geraet.rs"]
+mod helfer_geraet;
 #[path = "../helfer_pager.rs"]
 mod helfer_pager;
 #[path = "../infotelefon_zaehler.rs"]
