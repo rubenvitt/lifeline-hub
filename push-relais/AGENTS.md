@@ -37,7 +37,8 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
   (`PUSH_RELAIS_TRUSTED_PROXIES`) gilt `X-Forwarded-For` nur, wenn die Gegenstelle darin liegt,
   dann von rechts: Proxy-Einträge werden übersprungen, ein Eintrag aus `PUSH_RELAIS_CDN_PROXIES`
   genau einmal, der nächste ist der Client. Mit dem Schalter (`PUSH_RELAIS_HINTER_PROXY`) genau
-  ein Proxy, der rechte Eintrag. Was der Client links davon selbst setzt, zählt nie. Keine
+  ein Proxy, der rechte Eintrag; auch hier gelten alle Headerzeilen zusammen als eine Liste
+  (`xff_eintraege`), damit eine eigene Zeile des Proxys (HAProxy) zählt (LLH-2209). Was der Client links davon selbst setzt, zählt nie. Keine
   Cloudflare-Bereiche im Code: sie stehen in `docs/betrieb/push-relais.md`.
 - **`senden` blockiert nie auf eine einzelne Nachricht:** nebenläufig über die HTTP/2-Verbindung,
   Frist je Anfrage an Apple und Gesamtfrist je Aufruf klar unter der Frist des Servers

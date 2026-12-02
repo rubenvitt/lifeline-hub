@@ -1,0 +1,13 @@
+# Vorlage: nach ~/.config/systemd/user/pull-agent.timer; `systemctl --user enable --now pull-agent.timer`
+# und `loginctl enable-linger <nutzer>`, damit er ohne Anmeldung läuft.
+[Unit]
+Description=Lifeline Hub: minütlich nach offenen Deployments sehen
+
+[Timer]
+OnBootSec=2min
+OnActiveSec=30s
+OnUnitInactiveSec=60s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

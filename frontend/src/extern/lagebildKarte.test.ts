@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lagebildKartenDaten } from './lagebildKarte';
+import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
 
 /** Karte der Seite `/extern` (LLH-1496) als Eingaben der Monitorkarte. */
 describe('lagebildKartenDaten', () => {
@@ -81,6 +81,32 @@ describe('lagebildKartenDaten', () => {
       uhs: [],
       zonen: [],
       abschnitte: [],
+    });
+  });
+});
+
+describe('kartenAnfrageMitSchluessel', () => {
+  const o = window.location.origin;
+  const anfrage = kartenAnfrageMitSchluessel('S');
+
+  it('eigene Proxy-Adressen tragen den Schlüssel, root-relativ wie absolut', () => {
+    expect(anfrage('/api/map/proxy/1/tile/5/6/7')).toEqual({
+      url: `${o}/api/map/proxy/1/tile/5/6/7`,
+      headers: { Authorization: 'Bearer S' },
+    });
+  });
+
+  it('der Online-Stil hinter lfh-stil:// trägt den Schlüssel (LLH-2248)', () => {
+    const stil = `lfh-stil://${o}/api/map/proxy/1/style.json`;
+    expect(anfrage(stil)).toEqual({ url: stil, headers: { Authorization: 'Bearer S' } });
+  });
+
+  it('fremde Quellen bekommen keinen Schlüssel', () => {
+    expect(anfrage('https://kacheln.example/1/2/3.png')).toEqual({
+      url: 'https://kacheln.example/1/2/3.png',
+    });
+    expect(anfrage('lfh-stil://https://kacheln.example/style.json')).toEqual({
+      url: 'lfh-stil://https://kacheln.example/style.json',
     });
   });
 });

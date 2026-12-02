@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Serverliste als Blatt (Spec `ios-huelle`, „Mehrere Server lassen sich verwalten“): Name,
 /// Adresse, zuletzt verbunden; wechseln, umbenennen, hinzufügen und entfernen (nicht den aktiven,
-/// nach einer Rückfrage mit dem Hinweis auf nicht übertragene Einträge). „Zur Oberfläche“ und ein
+/// nach einer Rückfrage mit dem Hinweis auf nicht übertragene Einträge). „Freigaben zurücksetzen“
+/// steht an einem Eintrag mit Entscheidungen je Server (LLH-2207) und setzt alle Rechte auf offen. „Zur Oberfläche“ und ein
 /// Tipp auf den aktiven Server laden dessen Startadresse neu, der Weg zurück von einer fremden
 /// Seite im Webview (`Ablauf`, `.zurOberflaeche`).
 struct ServerlisteView: View {
@@ -131,11 +132,20 @@ struct ServerlisteView: View {
                 umbenennen = eintrag
             }
             .tint(.blue)
+            if !eintrag.freigaben.isEmpty {
+                Button("Freigaben zurücksetzen") { modell.resetFreigaben(eintrag) }
+                    .tint(.gray)
+            }
         }
         .contextMenu {
             Button("Umbenennen", systemImage: "pencil") {
                 neuerName = eintrag.name
                 umbenennen = eintrag
+            }
+            if !eintrag.freigaben.isEmpty {
+                Button("Freigaben zurücksetzen", systemImage: "arrow.counterclockwise") {
+                    modell.resetFreigaben(eintrag)
+                }
             }
             if modell.isEntfernbar(eintrag) {
                 Button("Entfernen", systemImage: "trash", role: .destructive) { entfernen = eintrag }

@@ -29,6 +29,8 @@ final class AppModell {
     private(set) var inEntfernung: UUID?
     /// Hinweis „Zur Oberfläche“ über dem Webview (`Ablauf`: fremde Seite nach der Rückkehr).
     private(set) var zeigtZurOberflaeche = false
+    /// Die Rückfrage je Server, die gerade zu sehen ist (LLH-2207); `RootView` zeigt sie.
+    private(set) var freigabefrage: Freigabefrage?
 
     let appVersion: AppVersion?
     let testzustand: Testzustand?
@@ -45,6 +47,14 @@ final class AppModell {
     @ObservationIgnored private var dienste: Systemdienste!
     /// Kennungen, deren Abmeldung gerade läuft (`abmeldenAusstehende`): kein zweiter Aufruf.
     @ObservationIgnored private var abmeldungenLaufend: Set<String> = []
+    /// Wer auf die Antwort einer Rückfrage je Server wartet; gleiche Fragen teilen eine Antwort,
+    /// jede endet spätestens nach `Serverfreigabe.frist`.
+    @ObservationIgnored private var freigabeWartende =
+        Freigabewarteschlange<CheckedContinuation<Bool, Never>>()
+    /// Die Pause, bevor die nächste Rückfrage in den Dialog kommt (`zeigeNaechsteFreigabefrage`).
+    @ObservationIgnored private var freigabeAnzeige: Task<Void, Never>?
+    /// Beendet Rückfragen ohne Antwort, wenn ihre Frist um ist (`planeFreigabefrist`).
+    @ObservationIgnored private var freigabeFrist: Task<Void, Never>?
     @ObservationIgnored private var empfang: Brueckenempfang!
     @ObservationIgnored private var navigation: Navigationsbegleiter!
     @ObservationIgnored private let protokoll = Logger(
@@ -74,6 +84,7 @@ final class AppModell {
             if pushablage.recoverIfUnreadable() {
                 protokoll.error("Push-Anmeldungen unlesbar, beiseitegelegt")
             }
+            uebernimmPushFreigaben(pushablage, ablage: ablage)
             meldeServerAnzahl()
         }
         anmelder = Anmelder(
@@ -82,7 +93,11 @@ final class AppModell {
         let standort = Standortdienst()
         dienste = Systemdienste(
             webView: { [weak self] in self?.webView }, anmelder: anmelder, pushablage: pushablage,
-            standort: standort, aktiverServer: { [weak self] in self?.liste.aktiv?.id })
+            standort: standort, aktiverServer: { [weak self] in self?.liste.aktiv?.id },
+            serverfreigabe: { [weak self] recht in self?.loadServerfreigabe(recht) ?? .abgelehnt },
+            frageServerfreigabe: { [weak self] recht in
+                await self?.requestServerfreigabe(recht) ?? false
+            })
         empfang = Brueckenempfang(
             dienste: dienste, aktiverServer: { [weak self] in self?.liste.aktiv?.adresse },
             standort: standort)
@@ -128,6 +143,8 @@ final class AppModell {
         if !seite.wiederholt { wiederholung?.cancel() }
         if !seite.zeigtWebview { zeigtZurOberflaeche = false }
         for effekt in schritt.effects { perform(effekt) }
+        // Ein Wechsel beendet die Rückfragen des vorigen Servers ohne Freigabe.
+        zeigeNaechsteFreigabefrage()
     }
 
     private func perform(_ effekt: Ablauf.Effect) {
@@ -303,6 +320,12 @@ final class AppModell {
         save()
     }
 
+    /// „Freigaben zurücksetzen“ (LLH-2207): jede Seite des Servers fragt wieder.
+    func resetFreigaben(_ eintrag: ServerEintrag) {
+        try? liste.resetFreigaben(eintrag.id)
+        save()
+    }
+
     /// Bietet die Liste „Entfernen“ an? Nicht für den aktiven Server.
     func isEntfernbar(_ eintrag: ServerEintrag) -> Bool {
         inEntfernung == nil && Serverentfernung.isEntfernbar(eintrag.id, in: liste)
@@ -342,6 +365,125 @@ final class AppModell {
     /// die Liste selbst sieht sie nicht.
     private func meldeServerAnzahl() {
         AppGroup.defaults?.set(liste.eintraege.count, forKey: AppGroup.serverAnzahl)
+    }
+
+    // MARK: Freigaben je Server (LLH-2207)
+
+    /// Schlüssel in `UserDefaults.standard`: der Übergang aus `push.json` lief schon.
+    private static let pushFreigabenUebernommen = "freigabenAusPushUebernommen"
+
+    /// Übergang beim Update, einmal: ein Server mit Push-Kennung zählt als `mitteilungen:
+    /// erlaubt` (`Serverliste.applyPushAnmeldungen`), damit der stille Abgleich der Oberfläche
+    /// ohne Rückfrage weiterläuft. Einmal, damit „Freigaben zurücksetzen“ danach gilt.
+    private func uebernimmPushFreigaben(_ pushablage: Pushablage, ablage: Serverablage) {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.pushFreigabenUebernommen),
+            let anmeldungen = try? pushablage.load()
+        else { return }
+        if liste.applyPushAnmeldungen(anmeldungen) {
+            do {
+                try ablage.save(liste)
+            } catch {
+                protokoll.error("Freigaben nicht gespeichert: \(error.localizedDescription)")
+                return
+            }
+        }
+        defaults.set(true, forKey: Self.pushFreigabenUebernommen)
+    }
+
+    /// Die Regel des Kerns für den aktiven Server; im Einzelbetrieb hält sie die Freigabe fest.
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis {
+        guard let id = liste.aktiv?.id else { return .abgelehnt }
+        let ergebnis = liste.freigabe(recht, fuer: id)
+        if ergebnis == .erlaubtFesthalten {
+            try? liste.setFreigabe(id, recht, .erlaubt)
+            save()
+        }
+        return ergebnis
+    }
+
+    /// Zeigt die Rückfrage für den aktiven Server und wartet auf die Antwort (`beantworte`).
+    func requestServerfreigabe(_ recht: Recht) async -> Bool {
+        guard let eintrag = liste.aktiv else { return false }
+        // Eine frühere Rückfrage kann inzwischen entschieden haben.
+        switch liste.freigabe(recht, fuer: eintrag.id) {
+        case .erlaubt, .erlaubtFesthalten: return true
+        case .abgelehnt: return false
+        case .fragen: break
+        }
+        let frage = Freigabefrage(server: eintrag.id, titel: eintrag.name, recht: recht)
+        return await withCheckedContinuation { fortsetzung in
+            freigabeWartende.add(frage, fortsetzung, jetzt: .now)
+            planeFreigabefrist()
+            zeigeNaechsteFreigabefrage()
+        }
+    }
+
+    /// „Erlauben“ (`true`), „Nicht erlauben“ (`false`) oder ohne Antwort geschlossen (`nil`).
+    /// Ist inzwischen ein anderer Server aktiv, gilt die Antwort nicht und nichts wird
+    /// festgehalten.
+    func beantworte(_ frage: Freigabefrage, erlaubt: Bool?) {
+        guard freigabefrage == frage else { return }
+        freigabefrage = nil
+        var ergebnis = false
+        if let erlaubt, liste.aktiv?.id == frage.server {
+            try? liste.setFreigabe(frage.server, frage.recht, erlaubt ? .erlaubt : .abgelehnt)
+            save()
+            ergebnis = erlaubt
+        }
+        for wartend in freigabeWartende.remove(frage) { wartend.resume(returning: ergebnis) }
+        planeFreigabefrist()
+        zeigeNaechsteFreigabefrage()
+    }
+
+    /// Liegt ein Blatt oder die Rückfrage zum Wechsel oben, zeigt SwiftUI den Dialog nicht; die
+    /// Rückfrage wartet, bis es zu ist (`RootView` ruft dann `zeigeNaechsteFreigabefrage`).
+    var isFreigabefrageVerdeckt: Bool {
+        zeigtServerliste || zeigtOnboarding || zeigtEinstellungen || wechselRueckfrage != nil
+    }
+
+    /// Fragen eines Servers, der nicht mehr aktiv ist, enden ohne Freigabe; die nächste wartende
+    /// Frage des aktiven Servers kommt in den Dialog, nach einer Pause und nur, wenn nichts ihn
+    /// verdeckt: ein Dialog oder Blatt, das gerade schließt, verhindert sonst den nächsten.
+    func zeigeNaechsteFreigabefrage() {
+        beendeFremdeFreigabefragen()
+        guard freigabefrage == nil, freigabeWartende.naechste != nil, freigabeAnzeige == nil
+        else { return }
+        freigabeAnzeige = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self else { return }
+            freigabeAnzeige = nil
+            beendeFremdeFreigabefragen()
+            guard freigabefrage == nil, !isFreigabefrageVerdeckt else { return }
+            freigabefrage = freigabeWartende.naechste
+        }
+    }
+
+    private func beendeFremdeFreigabefragen() {
+        let aktiv = liste.aktiv?.id
+        if let frage = freigabefrage, frage.server != aktiv { freigabefrage = nil }
+        let fremde = freigabeWartende.removeFremde(aktiv: aktiv)
+        guard !fremde.isEmpty else { return }
+        for wartend in fremde { wartend.resume(returning: false) }
+        planeFreigabefrist()
+    }
+
+    /// Letzte Sicherung, falls der Dialog nicht erscheint: nach `Serverfreigabe.frist` ohne
+    /// Antwort bekommt die Seite diesmal nichts, das Recht bleibt offen, ein offener Dialog
+    /// schließt.
+    private func planeFreigabefrist() {
+        freigabeFrist?.cancel()
+        freigabeFrist = nil
+        guard let bis = freigabeWartende.naechsteFrist else { return }
+        freigabeFrist = Task { @MainActor [weak self] in
+            try? await Task.sleep(until: bis, clock: .continuous)
+            guard !Task.isCancelled, let self else { return }
+            let abgelaufen = freigabeWartende.removeAbgelaufene(jetzt: .now)
+            if let frage = freigabefrage, abgelaufen.fragen.contains(frage) { freigabefrage = nil }
+            for wartend in abgelaufen.wartende { wartend.resume(returning: false) }
+            planeFreigabefrist()
+            zeigeNaechsteFreigabefrage()
+        }
     }
 
     // MARK: Meldungen

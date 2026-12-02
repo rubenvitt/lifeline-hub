@@ -248,6 +248,14 @@ public protocol Huellendienste: AnyObject, Sendable {
     func requestStandortfreigabe() async -> Bool
     /// Eine Position; die Freigabe ist erteilt, die Frist zählt ab jetzt. Wirft `Standortfehler`.
     func currentPosition(highAccuracy: Bool, timeout: Duration?) async throws -> Standortposition
+    /// Was eine Seite des aktiven Servers mit `recht` bekommt (`Serverliste.freigabe`, LLH-2207);
+    /// `.erlaubtFesthalten` hält die App dabei am Eintrag fest. Fragt nie; ohne aktiven Server
+    /// `.abgelehnt`.
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis
+    /// Fragt die Person (`Freigabefrage`), ob der aktive Server `recht` nutzen darf, und hält die
+    /// Antwort an seinem Eintrag fest; `false` auch ohne Antwort oder wenn inzwischen ein anderer
+    /// Server aktiv ist (dann hält sie nichts fest).
+    func requestServerfreigabe(_ recht: Recht) async -> Bool
 }
 
 /// Führt einen angenommenen Befehl aus (Spec `ios-huelle`, „Haptik nur auf Wunsch der Seite und
@@ -295,6 +303,8 @@ public enum Brueckenausfuehrung {
             }
         case .pushRegister(let id):
             return await antwort(id) {
+                // Erst die Freigabe je Server, dann wie bisher die Berechtigung der App (LLH-2207).
+                guard await isServerErlaubt(.mitteilungen, dienste) else { throw PushFehler.denied }
                 let r = try await dienste.registerPush()
                 return .objekt([
                     "registration_id": r.kennung, "token": r.token, "environment": r.umgebung,
@@ -333,15 +343,29 @@ public enum Brueckenausfuehrung {
         }
     }
 
-    /// Darf die Hülle den Standort holen (LLH-2071)? Wer noch nie gefragt wurde, wird jetzt
-    /// gefragt; sonst wirft sie `denied` oder, ohne Ortungsdienst des Geräts, `unavailable`.
+    /// Darf die Hülle den Standort holen (LLH-2071)? Erst muss der aktive Server ihn bekommen
+    /// (`isServerErlaubt`, LLH-2207), sonst `denied` wie ohne Systemrecht. Dann das Systemrecht:
+    /// wer noch nie gefragt wurde, wird jetzt gefragt; sonst wirft sie `denied` oder, ohne
+    /// Ortungsdienst des Geräts, `unavailable`.
     public static func isStandortErlaubt(_ dienste: Huellendienste) async throws {
+        guard await isServerErlaubt(.standort, dienste) else { throw Standortfehler.denied }
         switch await dienste.loadStandortfreigabe() {
         case .erlaubt: return
         case .verweigert: throw Standortfehler.denied
         case .aus: throw Standortfehler.unavailable
         case .offen:
             guard await dienste.requestStandortfreigabe() else { throw Standortfehler.denied }
+        }
+    }
+
+    /// Darf der aktive Server `recht` nutzen (Freigaben je Server, LLH-2207)? Mit einem Server
+    /// ohne Rückfrage, sonst fragt die Hülle einmal; eine Entscheidung gilt, bis die Person sie in
+    /// der Serverliste zurücksetzt.
+    public static func isServerErlaubt(_ recht: Recht, _ dienste: Huellendienste) async -> Bool {
+        switch dienste.loadServerfreigabe(recht) {
+        case .erlaubt, .erlaubtFesthalten: true
+        case .abgelehnt: false
+        case .fragen: await dienste.requestServerfreigabe(recht)
         }
     }
 

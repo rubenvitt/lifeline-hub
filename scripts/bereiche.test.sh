@@ -74,6 +74,8 @@ fall android/app/src/main/kotlin/dev/rubeen/lifeline/android/MainActivity.kt "an
 # Helfer-App: die gemeinsamen Fälle lesen nur die beiden Helfer-Kerne, nicht die Desktop-Hülle; die
 # nativen Tokens entstehen aus tokens.json und treffen beide Kerne (Schritt 21).
 fall src-tauri/faelle/helfer.json "ios android"
+# Freigaben je Server (LLH-2207): nur die Kerne der mobilen Hüllen, nicht die Desktop-Hülle.
+fall src-tauri/faelle/freigaben.json "ios android"
 fall scripts/design/tokens-nativ.mjs "ios android"
 fall scripts/check-design-tokens-nativ.sh "ios android"
 fall ios/HelferKern/Sources/HelferKern/Tokens.swift "ios"

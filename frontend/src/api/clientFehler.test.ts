@@ -77,8 +77,9 @@ describe('meldeClientFehler', () => {
 
   // Die Grenzen selbst koppelt `tests/client_fehler.rs` an den Server: er liest sie aus dieser
   // Datei, eine einseitige Änderung wird dort rot.
-  it('trägt Version, Meldung und Stack, gekürzt auf ihre Grenzen', async () => {
-    const fehler = new Error('m'.repeat(CLIENT_FEHLER_MELDUNG_MAX + 100));
+  it('trägt Version, Fehlerart und Stack, gekürzt auf ihre Grenzen', async () => {
+    const fehler = new Error('kaputt');
+    fehler.name = 'm'.repeat(CLIENT_FEHLER_MELDUNG_MAX + 100);
     fehler.stack = 's'.repeat(CLIENT_FEHLER_STACK_MAX + 100);
     await meldeClientFehler(fehler, '/einsaetze/7/etb');
 
@@ -89,10 +90,88 @@ describe('meldeClientFehler', () => {
   });
 
   it('kürzt nach Zeichen und zerteilt kein Zeichen außerhalb der Grundebene', async () => {
-    const fehler = new Error('🚑'.repeat(CLIENT_FEHLER_MELDUNG_MAX + 1));
+    const fehler = new Error('kaputt');
+    fehler.name = '🚑'.repeat(CLIENT_FEHLER_MELDUNG_MAX + 1);
     await meldeClientFehler(fehler, '/einsaetze/7/etb');
 
     expect(berichte()[0].meldung).toBe('🚑'.repeat(CLIENT_FEHLER_MELDUNG_MAX));
+  });
+
+  /**
+   * LLH-2206 (Security-Review FE-06): die Meldung eines Wurfs kann Daten tragen
+   * (`throw new Error(\`Person ${name} …\`)`). Gesendet wird nur die Fehlerart, und der Stack
+   * verliert seine Kopfzeile `${name}: ${message}` (V8).
+   */
+  describe('ohne den Text des Wurfs (LLH-2206)', () => {
+    it('sendet von einem Error nur die Art, der Stack beginnt beim ersten Aufrufort', async () => {
+      await meldeClientFehler(
+        new Error('Person Müller, Erika: Allergie Penicillin'),
+        '/einsaetze/7/etb',
+      );
+
+      const [bericht] = berichte();
+      expect(bericht.meldung).toBe('Error');
+      expect(bericht.stack).toMatch(/^\s+at /);
+      expect(JSON.stringify(bericht)).not.toContain('Müller');
+      expect(JSON.stringify(bericht)).not.toContain('Penicillin');
+    });
+
+    it('lässt auch eine mehrzeilige Meldung ganz aus dem Stack', async () => {
+      await meldeClientFehler(
+        new TypeError('Person Müller\ngeboren 01.02.1970\nAllergie Penicillin'),
+        '/einsaetze/7/etb',
+      );
+
+      const [bericht] = berichte();
+      expect(bericht.meldung).toBe('TypeError');
+      expect(bericht.stack).toMatch(/^\s+at /);
+      for (const teil of ['Müller', '1970', 'Penicillin']) {
+        expect(JSON.stringify(bericht)).not.toContain(teil);
+      }
+    });
+
+    it('trifft die Kopfzeile auch, wenn die Art erst nach dem Bau benannt wird', async () => {
+      // V8 schreibt die Kopfzeile beim Bau: `Error: …`, obwohl `name` danach anders lautet.
+      class AbrufFehler extends Error {
+        constructor(meldung: string) {
+          super(meldung);
+          this.name = 'AbrufFehler';
+        }
+      }
+      await meldeClientFehler(new AbrufFehler('Person Müller'), '/einsaetze/7/etb');
+
+      const [bericht] = berichte();
+      expect(bericht.meldung).toBe('AbrufFehler');
+      expect(JSON.stringify(bericht)).not.toContain('Müller');
+    });
+
+    it('behält einen Stack ohne Kopfzeile (Firefox, Safari)', async () => {
+      const fehler = new Error('Person Müller');
+      fehler.stack =
+        'zeichne@https://lfh.example/assets/app.js:1:2\nrender@https://lfh.example/assets/app.js:3:4';
+      await meldeClientFehler(fehler, '/einsaetze/7/etb');
+
+      const [bericht] = berichte();
+      expect(bericht.stack).toBe(fehler.stack);
+      expect(JSON.stringify(bericht)).not.toContain('Müller');
+    });
+
+    it('sendet einen Stack nie, wenn er die Meldung anderswo trägt', async () => {
+      const fehler = new Error('Person Müller');
+      fehler.stack = 'zeichne@https://lfh.example/assets/app.js:1:2 Person Müller';
+      await meldeClientFehler(fehler, '/einsaetze/7/etb');
+
+      expect(berichte()[0].stack).toBe('');
+    });
+
+    it('sendet von einer geworfenen Zeichenkette nur die Art', async () => {
+      await meldeClientFehler('Person Müller', '/einsaetze/7/etb');
+
+      const [bericht] = berichte();
+      expect(bericht.meldung).toBe('Wurf ohne Error-Objekt (string)');
+      expect(bericht.stack).toBe('');
+      expect(JSON.stringify(bericht)).not.toContain('Müller');
+    });
   });
 
   it('sendet per POST mit keepalive, Sitzungscookie und den Schreibköpfen', async () => {

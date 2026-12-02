@@ -26,7 +26,9 @@ const X_FORWARDED_FOR: &str = "x-forwarded-for";
 ///
 /// - [`ClientIpSource::Peer`]: die Gegenstelle.
 /// - [`ClientIpSource::SingleProxy`]: der rechte `X-Forwarded-For`-Eintrag, den der eine Proxy
-///   anhängt; alles links davon kann der Client selbst mitschicken. Fehlt er, die Gegenstelle.
+///   anhängt; alles links davon kann der Client selbst mitschicken. Mehrere Headerzeilen gelten
+///   als eine Liste, der Eintrag ist also der letzte der letzten Zeile (HAProxy, LLH-2209).
+///   Fehlt er oder ist er unlesbar, die Gegenstelle.
 /// - [`ClientIpSource::TrustedProxies`]: wie `src/extract.rs::client_ip` im Hauptpaket
 ///   (LFH-604, Zwilling; beide gleich halten). Liegt die Gegenstelle nicht in `proxies`, gilt
 ///   sie selbst. Sonst wird `X-Forwarded-For` von rechts gelesen: jeder Proxy hängt an, von wem
@@ -42,11 +44,10 @@ pub fn client_ip(source: &ClientIpSource, headers: &HeaderMap, peer: Option<Sock
     };
     match source {
         ClientIpSource::Peer => gegenstelle,
-        ClientIpSource::SingleProxy => headers
-            .get(X_FORWARDED_FOR)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.rsplit(',').next())
-            .and_then(|v| v.trim().parse::<IpAddr>().ok())
+        ClientIpSource::SingleProxy => xff_eintraege(headers)
+            .last()
+            .and_then(|e| std::str::from_utf8(e).ok())
+            .and_then(|e| e.trim().parse::<IpAddr>().ok())
             .unwrap_or(gegenstelle),
         ClientIpSource::TrustedProxies { proxies, cdn } => {
             hinter_proxys(gegenstelle, headers, proxies, cdn)
@@ -65,13 +66,7 @@ fn hinter_proxys(
     if !liegt_in(proxies, &stufe) {
         return stufe;
     }
-    // Mehrere Headerzeilen gelten als eine Liste in ihrer Reihenfolge (RFC 9110, 5.3). Getrennt
-    // wird auf Bytes, damit ein Nicht-UTF-8-Byte nur seinen Eintrag unlesbar macht.
-    let eintraege: Vec<&[u8]> = headers
-        .get_all(X_FORWARDED_FOR)
-        .iter()
-        .flat_map(|zeile| zeile.as_bytes().split(|b| *b == b','))
-        .collect();
+    let eintraege = xff_eintraege(headers);
     let mut cdn_gesehen = false;
     for eintrag in eintraege.into_iter().rev() {
         let Some(ip) = std::str::from_utf8(eintrag)
@@ -94,6 +89,18 @@ fn hinter_proxys(
         return stufe;
     }
     stufe
+}
+
+/// Alle `X-Forwarded-For`-Einträge in Empfangsreihenfolge. Mehrere Headerzeilen gelten als eine
+/// Liste (RFC 9110, 5.3): HAProxy (`option forwardfor`) hängt eine eigene Zeile an, statt die des
+/// Clients zu verlängern (LLH-2209). Getrennt wird auf Bytes, damit ein Nicht-UTF-8-Byte nur
+/// seinen Eintrag unlesbar macht.
+fn xff_eintraege(headers: &HeaderMap) -> Vec<&[u8]> {
+    headers
+        .get_all(X_FORWARDED_FOR)
+        .iter()
+        .flat_map(|zeile| zeile.as_bytes().split(|b| *b == b','))
+        .collect()
 }
 
 /// Ein `X-Forwarded-For`-Eintrag: Adresse, auch mit Port (`a.b.c.d:p`, `[v6]:p`).
@@ -158,6 +165,39 @@ mod tests {
         assert_eq!(
             client_ip(&ClientIpSource::SingleProxy, &h, peer(TRAEFIK)),
             ip("203.0.113.5")
+        );
+    }
+
+    /// HAProxy (`option forwardfor`) hängt eine eigene Zeile an, statt die des Clients zu
+    /// verlängern: gezählt wird der letzte Eintrag der letzten Zeile, nie die Zeile des Clients.
+    #[test]
+    fn ein_proxy_liest_alle_headerzeilen() {
+        let h = xff(&["1.2.3.4", "5.6.7.8"]);
+        assert_eq!(
+            client_ip(&ClientIpSource::SingleProxy, &h, peer(TRAEFIK)),
+            ip("5.6.7.8")
+        );
+        let h = xff(&["198.51.100.1, 1.2.3.4", "203.0.113.9, 5.6.7.8"]);
+        assert_eq!(
+            client_ip(&ClientIpSource::SingleProxy, &h, peer(TRAEFIK)),
+            ip("5.6.7.8")
+        );
+    }
+
+    #[test]
+    fn ein_proxy_ohne_lesbaren_eintrag_zaehlt_die_gegenstelle() {
+        let h = xff(&["1.2.3.4", "kaputt"]);
+        assert_eq!(
+            client_ip(&ClientIpSource::SingleProxy, &h, peer(TRAEFIK)),
+            ip("10.0.1.5")
+        );
+        assert_eq!(
+            client_ip(
+                &ClientIpSource::SingleProxy,
+                &HeaderMap::new(),
+                peer(TRAEFIK)
+            ),
+            ip("10.0.1.5")
         );
     }
 

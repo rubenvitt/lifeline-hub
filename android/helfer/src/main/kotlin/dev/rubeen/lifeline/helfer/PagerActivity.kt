@@ -24,6 +24,8 @@ class PagerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Wie jede Activity (LLH-2208), auch wenn das Vollbild keinen Inhalt zeigt.
+        schuetzeUmschalter()
         uebernimm(intent)
         setContent {
             HelferThema {

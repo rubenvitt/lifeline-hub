@@ -101,6 +101,10 @@ bereiche_von() {
     # android/helferkern); die Desktop-Hülle hat keine Helfer-App (ADR-0101). Vor der Regel unten.
     src-tauri/faelle/helfer.json)
       echo "ios android" ;;
+    # Freigaben je Server (LLH-2207): nur die Kerne der mobilen Hüllen lesen sie (ios/LifelineKern,
+    # android/kern); die Desktop-Hülle gibt Rechte nicht je Server frei. Vor der Regel unten.
+    src-tauri/faelle/freigaben.json)
+      echo "ios android" ;;
     # Gemeinsame Fälle der Hüllen (LLH-1978, `src-tauri/AGENTS.md`, „Gemeinsame Fälle“): die
     # Rust-Tests der Desktop-Hülle, der Swift-Kern der iOS-Hülle und der Kotlin-Kern der
     # Android-Hülle (LLH-1989) lesen sie. Vor `src-tauri/*`.

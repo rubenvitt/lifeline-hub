@@ -32,6 +32,21 @@ final class StartTests: XCTestCase {
         bild("helfer-code-eingeben")
     }
 
+    /// Hintergrund und zurück: die Abdeckung für den App-Umschalter (LLH-2208) ist wieder weg, ein
+    /// Tippen erreicht die Seite.
+    @MainActor
+    func testNachDerRueckkehrInDenVordergrundReagiertDieSeite() {
+        let app = launch("start")
+        let knopf = app.buttons["code-eingeben"]
+        XCTAssertTrue(knopf.waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        knopf.tap()
+        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testAnmelden() {
         let app = launch("anmelden")

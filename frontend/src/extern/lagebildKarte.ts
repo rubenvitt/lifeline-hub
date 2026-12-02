@@ -8,6 +8,8 @@ import type {
 } from '../api/types';
 
 import type { MonitorPunkt } from '../geraet/LagemonitorKarte';
+import { absolutiereProxyAnfrage } from '../pages/lagekarte/basemapStil';
+import { stilUrlAus } from '../pages/lagekarte/onlineStilProtokoll';
 
 /** Was die Monitorkarte aus der Karte der Antwort zeichnet. */
 export interface LagebildKartenDaten {
@@ -81,4 +83,21 @@ export function lagebildKartenDaten(
     }
   }
   return daten;
+}
+
+/**
+ * `transformRequest` der Karte auf `/extern`: Der Karten-Proxy nimmt den Schlüssel des Links wie
+ * eine Sitzung; er geht nur an die eigenen Proxy-Adressen, nie an eine fremde Kachelquelle. Der
+ * Online-Stil kommt als `lfh-stil://<Stil-URL>` (LLH-2248): geprüft wird die Stil-URL dahinter,
+ * sonst lüde der Stil ohne Schlüssel und scheiterte.
+ */
+export function kartenAnfrageMitSchluessel(
+  schluessel: string,
+): (url: string) => { url: string; headers?: Record<string, string> } {
+  return (url) => {
+    const r = absolutiereProxyAnfrage(url);
+    return stilUrlAus(r.url).startsWith(`${window.location.origin}/api/map/proxy/`)
+      ? { ...r, headers: { Authorization: `Bearer ${schluessel}` } }
+      : r;
+  };
 }

@@ -1,0 +1,89 @@
+{
+  "zweck": "Gemeinsame Fälle der Freigaben je Server (LLH-2207, HUEL-03): bekommt eine Seite des aktiven Servers Kamera, Standort oder die Push-Anmeldung? „zustand“ ist die Entscheidung am Serverlisten-Eintrag für dieses Recht (erlaubt, abgelehnt oder null = offen), „anzahl_server“ die Länge der Serverliste. „erwartet“: erlaubt, erlaubt_festhalten (erlaubt und am Eintrag als erlaubt festhalten), abgelehnt oder fragen (die Hülle fragt die Person). Erst danach fragt die Hülle wie bisher nach dem Systemrecht der App. Gelesen von ios/LifelineKern und android/kern, nicht von der Desktop-Hülle.",
+  "faelle": [
+    {
+      "beschreibung": "ein einziger Server ohne Entscheidung gilt als freigegeben und hält das fest",
+      "anzahl_server": 1,
+      "zustand": null,
+      "recht": "standort",
+      "erwartet": "erlaubt_festhalten"
+    },
+    {
+      "beschreibung": "Update mit einem Server: die Kamera geht ohne Rückfrage wie vorher",
+      "anzahl_server": 1,
+      "zustand": null,
+      "recht": "kamera",
+      "erwartet": "erlaubt_festhalten"
+    },
+    {
+      "beschreibung": "ein einziger Server ohne Entscheidung meldet sich ohne Rückfrage für Mitteilungen an",
+      "anzahl_server": 1,
+      "zustand": null,
+      "recht": "mitteilungen",
+      "erwartet": "erlaubt_festhalten"
+    },
+    {
+      "beschreibung": "ein einziger Server mit Freigabe bleibt freigegeben",
+      "anzahl_server": 1,
+      "zustand": "erlaubt",
+      "recht": "kamera",
+      "erwartet": "erlaubt"
+    },
+    {
+      "beschreibung": "eine Ablehnung gilt auch, wenn nur noch ein Server übrig ist",
+      "anzahl_server": 1,
+      "zustand": "abgelehnt",
+      "recht": "standort",
+      "erwartet": "abgelehnt"
+    },
+    {
+      "beschreibung": "ein weiterer Server ohne Entscheidung fragt",
+      "anzahl_server": 2,
+      "zustand": null,
+      "recht": "kamera",
+      "erwartet": "fragen"
+    },
+    {
+      "beschreibung": "ein weiterer Server ohne Entscheidung fragt vor der Push-Anmeldung",
+      "anzahl_server": 2,
+      "zustand": null,
+      "recht": "mitteilungen",
+      "erwartet": "fragen"
+    },
+    {
+      "beschreibung": "der erste Server behält seine im Einzelbetrieb festgehaltene Freigabe, wenn ein zweiter dazukommt",
+      "anzahl_server": 2,
+      "zustand": "erlaubt",
+      "recht": "standort",
+      "erwartet": "erlaubt"
+    },
+    {
+      "beschreibung": "Übergang auf iOS: ein Server mit vorhandener Push-Kennung zählt als erlaubt",
+      "anzahl_server": 2,
+      "zustand": "erlaubt",
+      "recht": "mitteilungen",
+      "erwartet": "erlaubt"
+    },
+    {
+      "beschreibung": "abgelehnt bleibt abgelehnt und fragt nicht erneut",
+      "anzahl_server": 2,
+      "zustand": "abgelehnt",
+      "recht": "kamera",
+      "erwartet": "abgelehnt"
+    },
+    {
+      "beschreibung": "abgelehnte Mitteilungen melden nicht an",
+      "anzahl_server": 2,
+      "zustand": "abgelehnt",
+      "recht": "mitteilungen",
+      "erwartet": "abgelehnt"
+    },
+    {
+      "beschreibung": "drei Server: offen fragt",
+      "anzahl_server": 3,
+      "zustand": null,
+      "recht": "standort",
+      "erwartet": "fragen"
+    }
+  ]
+}

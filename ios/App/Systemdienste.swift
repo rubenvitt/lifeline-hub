@@ -17,17 +17,30 @@ final class Systemdienste: Huellendienste {
     /// Standort der Oberfläche (LLH-2071); dieselbe Instanz führt `Brueckenempfang` für
     /// Beobachtungen.
     private let standort: Standortdienst
+    /// Freigaben je Server (LLH-2207): Regel und Rückfrage führt `AppModell` an der Serverliste.
+    private let serverfreigabe: @MainActor (Recht) -> FreigabeErgebnis
+    private let frageServerfreigabe: @MainActor (Recht) async -> Bool
 
     init(
         webView: @escaping @MainActor () -> WKWebView?, anmelder: Anmelder, pushablage: Pushablage?,
-        standort: Standortdienst, aktiverServer: @escaping @MainActor () -> UUID?
+        standort: Standortdienst, aktiverServer: @escaping @MainActor () -> UUID?,
+        serverfreigabe: @escaping @MainActor (Recht) -> FreigabeErgebnis,
+        frageServerfreigabe: @escaping @MainActor (Recht) async -> Bool
     ) {
         self.webView = webView
         self.anmelder = anmelder
         self.pushablage = pushablage
         self.standort = standort
         self.aktiverServer = aktiverServer
+        self.serverfreigabe = serverfreigabe
+        self.frageServerfreigabe = frageServerfreigabe
     }
+
+    // MARK: Freigaben je Server (LLH-2207)
+
+    func loadServerfreigabe(_ recht: Recht) -> FreigabeErgebnis { serverfreigabe(recht) }
+
+    func requestServerfreigabe(_ recht: Recht) async -> Bool { await frageServerfreigabe(recht) }
 
     // MARK: Standort (LLH-2071)
 

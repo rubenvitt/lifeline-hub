@@ -11,10 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import dev.rubeen.lifeline.android.web.Webzugriffe
 import dev.rubeen.lifeline.android.web.dateiwahlErgebnis
+import dev.rubeen.lifeline.android.web.zeigeFreigabefrage
+import dev.rubeen.lifeline.kern.Freigabefrage
 
 /**
  * Dateiwahl, Recht `CAMERA` und Recht auf den Standort (LLH-2071) der Oberfläche über
- * Activity-Ergebnisse (Review W4). Anmelden
+ * Activity-Ergebnisse (Review W4), die Rückfrage je Server (LLH-2207) als Dialog. Anmelden
  * muss die Activity sie in `onCreate`, vor ihrem Start (wie [Anmeldebrowser]).
  */
 class Activityzugriffe(private val activity: ComponentActivity) : Webzugriffe {
@@ -73,6 +75,8 @@ class Activityzugriffe(private val activity: ComponentActivity) : Webzugriffe {
         standortFertig += fertig
         if (standortFertig.size == 1) standortRecht.launch(STANDORTRECHTE)
     }
+
+    override fun frageFreigabe(frage: Freigabefrage, fertig: (Boolean?) -> Unit) = zeigeFreigabefrage(activity, frage, fertig)
 
     private companion object {
         val STANDORTRECHTE = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
