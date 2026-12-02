@@ -17,7 +17,7 @@
 # Legt /data mit den Rechten des nonroot-Nutzers an (distroless kann weder `mkdir` noch
 # `chown`). Docker übernimmt diese Rechte beim ersten Mount eines frischen Volumes; sonst gehörte
 # es root und die Datenbank ließe sich nicht anlegen.
-FROM busybox:1.37.0-uclibc@sha256:7aa3d3c53cc1ed823c6a5967ebaac87700a5b0766af45ff599dbca3506c8b072 AS vorbereitung
+FROM busybox:1.38.0-uclibc@sha256:b2e35951f72501f6a99f1bf45bcfe6d4795be08c518c2f97d0ed2fe776958a3b AS vorbereitung
 RUN mkdir -p /data
 
 # cc-debian13: glibc + libgcc, keine Shell. Reicht, weil SQLite und OpenSSL statisch eingebacken
