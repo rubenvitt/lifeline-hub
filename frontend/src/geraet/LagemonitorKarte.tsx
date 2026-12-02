@@ -14,6 +14,7 @@ import {
   baueBasemapStyle,
   defaultModus,
 } from '../pages/lagekarte/basemapStil';
+import { registriereOnlineStilProtokoll } from '../pages/lagekarte/onlineStilProtokoll';
 import { wendeKartenDatenAn } from '../pages/lagekarte/kartenDaten';
 import { wennDarstellbar } from '../pages/lagekarte/kartenGrafik';
 import {
@@ -217,6 +218,8 @@ export default function LagemonitorKarte({
         : false,
       transformRequest: anfrage,
     };
+    // Online-Vektorstile laden über `lfh-stil://` (LLH-2248, Sprite absolut).
+    registriereOnlineStilProtokoll(maplibregl);
     const map = wennDarstellbar(() => new maplibregl.Map(optionen));
     if (!map) {
       setDarstellbar(false);

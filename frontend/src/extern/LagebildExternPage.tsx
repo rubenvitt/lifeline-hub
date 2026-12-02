@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type * as maplibregl from 'maplibre-gl';
 import { Alert, Typography } from 'antd';
 import { ApiError } from '../api/client';
 import { ladeKarteConfigExtern, ladeLagebildExtern } from '../api/lagebildExtern';
@@ -22,9 +21,8 @@ import { EINSATZART_LABELS, isUebung } from '../einsatz/einsatzart';
 import { spiegelStand } from '../einsatz/spiegel/spiegelText';
 import LagemonitorKarte from '../geraet/LagemonitorKarte';
 import { Bildmarke } from '../marke/Bildmarke';
-import { absolutiereProxyAnfrage } from '../pages/lagekarte/basemapStil';
 import { neueClientId } from '../offline/clientId';
-import { lagebildKartenDaten } from './lagebildKarte';
+import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
 import { seiteNeuLaden } from './seiteNeuLaden';
 
 /** Takt der Seite (design.md D9). */
@@ -126,18 +124,8 @@ export default function LagebildExternPage() {
     return () => window.clearInterval(t);
   }, []);
 
-  // Der Karten-Proxy nimmt den Schlüssel wie eine Sitzung; nur an die eigenen Proxy-Adressen,
-  // nie an eine fremde Kachelquelle.
-  const anfrage = useMemo(
-    () =>
-      (url: string): maplibregl.RequestParameters => {
-        const r = absolutiereProxyAnfrage(url);
-        return r.url.startsWith(`${window.location.origin}/api/map/proxy/`)
-          ? { ...r, headers: { Authorization: `Bearer ${schluessel}` } }
-          : r;
-      },
-    [schluessel],
-  );
+  // Der Karten-Proxy nimmt den Schlüssel wie eine Sitzung (`kartenAnfrageMitSchluessel`).
+  const anfrage = useMemo(() => kartenAnfrageMitSchluessel(schluessel), [schluessel]);
 
   // LLH-2200: Die Kartenkonfiguration verlangt Sitzung oder Link; die Seite hat nur den Link.
   const configAbfrage = useMemo(
