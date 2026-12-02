@@ -121,7 +121,9 @@ jobs:
         run: |
           stand="$RUNNER_TEMP/waechter-stand"
           : > "$stand"
-          nohup bash -c '
+          # Eigene Prozessgruppe (setsid): Der Abschluss hält die ganze Gruppe an, auch ein gerade
+          # laufendes `gh api`, das sonst nach dem Ergebnis noch ein „pending“ setzen könnte.
+          setsid bash -c '
             zuletzt=""
             while sleep 5; do
               jetzt="$(cat "$1" 2> /dev/null || true)"
@@ -187,7 +189,12 @@ jobs:
           STAND_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # Erst den Melder anhalten: ein später „pending“ überschriebe sonst das Ergebnis.
-          kill "$(cat "$RUNNER_TEMP/waechter-melder.pid" 2> /dev/null)" 2> /dev/null || true
+          melder="$(cat "$RUNNER_TEMP/waechter-melder.pid" 2> /dev/null || true)"
+          if [ -n "$melder" ]; then
+            kill -TERM -- "-$melder" 2> /dev/null || kill -TERM "$melder" 2> /dev/null || true
+            for _ in $(seq 50); do kill -0 -- "-$melder" 2> /dev/null || break; sleep 0.1; done
+            kill -KILL -- "-$melder" 2> /dev/null || true
+          fi
           zustand=success
           [ "${{ job.status }}" = success ] || zustand=failure
           gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$zustand" \

@@ -100,7 +100,12 @@ vorbereiten() {
   git worktree add -q --detach "$WT" "$K"
 
   ( cd "$WT" && "$PRUEFER" --umnummerieren "$BASIS" ) > "$TMP/ausgabe" 2>&1 || code=$?
+  # Die Ausgabe nennt Dateinamen aus dem PR; als Daten durchreichen, nie als Workflow-Befehl
+  # (`::set-output` u. ä.) deuten lassen.
+  halt="stop-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+  echo "::stop-commands::$halt"
   cat "$TMP/ausgabe"
+  echo "::$halt::"
   case "$code" in
     0) ;;
     1) echo "==> Nicht behebbar: der Verstoß lässt sich nicht wegnummerieren." >&2; exit 1 ;;
@@ -139,9 +144,12 @@ vorbereiten() {
       printf -- '- `%s` → `%s`\n' "${u%%|*}" "${u#*|}"
     done
     if [ -s "$TMP/hinweise" ]; then
-      printf '\nDie alte Nummer steht noch in Bezeichnern (nicht ersetzt, bitte prüfen):\n\n```\n'
+      # Zaun länger als jede Backtick-Folge im Inhalt, sonst schlösse der PR-Text den Block.
+      zaun="$(awk '{ while (match($0, /`+/)) { if (RLENGTH > n) n = RLENGTH; $0 = substr($0, RSTART + RLENGTH) } }
+        END { n = (n < 3 ? 3 : n + 1); s = ""; for (i = 0; i < n; i++) s = s "`"; print s }' "$TMP/hinweise")"
+      printf '\nDie alte Nummer steht noch in Bezeichnern (nicht ersetzt, bitte prüfen):\n\n%s\n' "$zaun"
       cat "$TMP/hinweise"
-      printf '```\n'
+      printf '%s\n' "$zaun"
     fi
     printf '\nWer lokal auf diesem Branch weiterarbeitet: vor dem nächsten Push `git pull` '
     printf '(ein Merge genügt, die Umbenennung kollidiert nicht).\n'

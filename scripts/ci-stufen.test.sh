@@ -493,7 +493,10 @@ pr_workflows() { # <ordner>
 app_token_im_pr() { # <ordner>
   local f
   for f in $(pr_workflows "$1"); do
-    if code_ohne_kommentar "$1/$f" | grep -qE 'create-github-app-token|RELEASE_APP_'; then echo "$f"; fi
+    if code_ohne_kommentar "$1/$f" \
+      | grep -qE 'create-github-app-token|RELEASE_APP_|toJSON\([[:space:]]*secrets[[:space:]]*\)|secrets\['; then
+      echo "$f"
+    fi
   done
 }
 # (c) Je Checkout im PR-Kontext ohne `persist-credentials: false` eine Zeile „<datei>:<zeile>“. Ein
@@ -516,11 +519,19 @@ checkout_mit_zugang() { # <ordner>
   done
 }
 # (b) `perl -…i` (an Ort und Stelle) ohne `--`: ein Dateiname wie `-e;BEGIN{…}` liefe als Programm
-# (CI-02). Je Fund „<datei>:<zeile>:<text>“; Kommentarzeilen zählen nicht.
+# (CI-02). Geprüft wird der perl-Aufruf bis zum nächsten `|`, `;` oder `&`, mit `-i` an beliebiger
+# Stelle; `-M…`/`-m…`/`-I…` (Modul, Suchpfad) zählen nicht als Schalter. Je Fund
+# „<datei>:<zeile>:<text>“; Kommentarzeilen zählen nicht.
 perl_ohne_ende() { # <pfad>…
   grep -rnE --include='*.sh' --include='*.bash' --include='*.yml' \
-    '(^|[^[:alnum:]_])perl[[:space:]]+(-[[:alnum:]]+[[:space:]]+)*-[[:alnum:]]*i' "$@" 2> /dev/null \
-    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' | grep -Ev '[[:space:]]--([[:space:]]|$)' || true
+    '(^|[^[:alnum:]_])perl[[:space:]]' "$@" 2> /dev/null \
+    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' \
+    | awk '{
+        text = $0; sub(/^[^:]+:[0-9]+:/, "", text)
+        if (!match(text, /(^|[^[:alnum:]_])perl[[:space:]][^|;&]*/)) next
+        aufruf = substr(text, RSTART, RLENGTH) " "
+        if (aufruf ~ /[[:space:]]-[0-9a-ln-zA-HJ-LN-Z]*i/ && aufruf !~ /[[:space:]]--[[:space:]]/) print
+      }' || true
 }
 
 pruefe "PR-Kontext umfasst pr.yml, suiten.yml, e2e.yml und migrationen.yml" \
@@ -581,6 +592,11 @@ pruefe "Gegenprobe: PR-Kontext folgt dem Aufruf, ohne Push-Workflow" \
   test "$(pr_workflows "$probe" | tr '\n' ' ')" = "aufgerufen.yml pr-boese.yml pr-gut.yml "
 pruefe "Gegenprobe (a): App-Token im PR-Workflow fällt auf, im Push-Workflow nicht" \
   test "$(app_token_im_pr "$probe" | tr '\n' ' ')" = "pr-boese.yml "
+for z in 'ALLE: ${{ toJSON(secrets) }}' 'S: ${{ secrets[format('"'"'{0}_KEY'"'"', '"'"'X'"'"')] }}'; do
+  printf 'on:\n  pull_request:\njobs:\n  j:\n    env:\n      %s\n' "$z" > "$probe/pr-geheim.yml"
+  pruefe "Gegenprobe (a): Geheimnisse über ${z%%:*} fallen auf" enthaelt "$(app_token_im_pr "$probe")" "pr-geheim.yml"
+done
+rm -f "$probe/pr-geheim.yml"
 pruefe "Gegenprobe (c): Checkout mit Zugangsdaten fällt auf, auch im aufgerufenen und mit Kommentar" \
   test "$(checkout_mit_zugang "$probe" | tr '\n' ' ')" = "aufgerufen.yml:6 pr-boese.yml:6 "
 p=perl
@@ -589,8 +605,11 @@ printf 'X=1 %s -0 -i.bak -pe %s "$f"\n' "$p" "'s/a/b/'" >> "$probe/boese.sh"
 printf '%s -pi -e %s -- "$f"\n' "$p" "'s/a/b/'" > "$probe/gut.sh"
 printf '# %s -pi -e %s "$f"\n' "$p" "'s/a/b/'" >> "$probe/gut.sh"
 printf '%s -ne %s "$f"\n' "$p" "'print'" >> "$probe/gut.sh"
-pruefe "Gegenprobe (b): perl -i ohne -- fällt auf, mit -- oder im Kommentar nicht" \
-  test "$(perl_ohne_ende "$probe" | cut -d: -f1,2 | sed "s#^$probe/##" | tr '\n' ' ')" = "boese.sh:1 boese.sh:2 "
+printf '%s -ne %s "$f" | grep -i x\n' "$p" "'print'" >> "$probe/gut.sh"
+printf '%s -Ilib -MList::Util -e 1\n' "$p" >> "$probe/gut.sh"
+printf '%s -pe %s -i "$f"\n' "$p" "'s/a/b/'" >> "$probe/boese.sh"
+pruefe "Gegenprobe (b): perl -i ohne -- fällt auf, auch hinter dem Programm; mit -- oder im Kommentar nicht" \
+  test "$(perl_ohne_ende "$probe" | cut -d: -f1,2 | sed "s#^$probe/##" | tr '\n' ' ')" = "boese.sh:1 boese.sh:2 boese.sh:3 "
 rm -rf "$probe"
 
 # Die einzelnen Stellen (LLH-2210): der PR-Lauf meldet nur Status und führt nichts aus dem PR aus.

@@ -154,7 +154,10 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   - **Jeder Checkout dort mit `persist-credentials: false`**; ein Abruf, der Zugang braucht,
     bekommt das Token als `http.extraheader` nur in der Umgebung seines Schritts. Ein Schritt, der
     Code des PRs baut oder testet, hat kein Token in der Umgebung (Rust-Suite: den Status
-    „Rust-Suite Wächter“ setzt ein eigener Melder-Schritt aus einer Datei).
+    „Rust-Suite Wächter“ setzt ein eigener Melder-Schritt aus einer Datei). Das ist **keine
+    Schutzgrenze**: Der Melder läuft auf demselben Runner unter demselben Benutzer, PR-Code kann
+    sein Token aus `/proc` lesen. Es hält das Token nur aus Logs und Umgebung des Bauschritts;
+    gefälschte Status (CI-04) verhindert erst LLH-2210b (Pflicht-Checks nur von der Prüf-App).
   - **`perl -i` immer mit `--` vor den Pfaden**: ein Dateiname aus dem PR wie `-e;BEGIN{…}` liefe
     sonst als Programm (CI-02, `check-migrationen.test.sh` Fall 20).
   - Wächter: `ci-stufen.test.sh`, Abschnitt „kein PR-Code neben Zugangsdaten“, mit Gegenproben.
