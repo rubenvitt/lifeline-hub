@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Looper
 import android.net.Uri
 import android.webkit.GeolocationPermissions
 import android.webkit.MimeTypeMap
@@ -18,8 +20,13 @@ import dev.rubeen.lifeline.android.dienste.Activityzugriffe
 import dev.rubeen.lifeline.android.web.HuellenChromeClient
 import dev.rubeen.lifeline.android.web.Webzugriffe
 import dev.rubeen.lifeline.android.web.dateiwahlErgebnis
+import dev.rubeen.lifeline.android.web.zeigeFreigabefrage
+import dev.rubeen.lifeline.kern.FreigabeZustand
+import dev.rubeen.lifeline.kern.Freigabefrage
+import dev.rubeen.lifeline.kern.Recht
 import dev.rubeen.lifeline.kern.Seitenzugriff
 import dev.rubeen.lifeline.kern.ServerAdresse
+import dev.rubeen.lifeline.kern.Serverliste
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,19 +38,27 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlertDialog
 
 /**
  * Dateiwahl und Kamera der Oberfläche (Review W4): `<input type="file">` öffnet den Systemdialog,
  * `getUserMedia` bekommt die Kamera nur für den aktiven Server und nur mit dem Recht `CAMERA`.
  * Den Standort (`navigator.geolocation`, LLH-2071) bekommt ebenso nur der aktive Server, und nur
- * mit dem Recht der App, fein oder grob.
+ * mit dem Recht der App, fein oder grob. Vor dem Recht der App braucht jeder Server seine eigene
+ * Freigabe (LLH-2207); ein einziger Server gilt als freigegeben.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class SeitenzugriffeTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val elw = ServerAdresse.parse("https://elw.local:8443")
-    private var aktiverServer: ServerAdresse? = elw
+    private val lagerAdresse = ServerAdresse.parse("https://lager.example")
+
+    /** Nur „ELW 1“, aktiv. */
+    private var liste: Serverliste = Serverliste().add(elw, "ELW 1") { "elw" }.first
+
+    /** „ELW 1“ und „Lager“, „Lager“ aktiv. */
+    private fun zweiServer(): Serverliste = liste.add(lagerAdresse, "Lager") { "lager" }.first.activate("lager")
 
     /** Merkt sich den Dialog; die Kamera erlaubt oder verweigert [kameraErlaubt]. */
     private val zugriffe = object : Webzugriffe {
@@ -56,6 +71,19 @@ class SeitenzugriffeTest {
 
         /** Läuft vor der Antwort auf die Rückfrage nach dem Standort (Serverwechsel währenddessen). */
         var waehrendStandortfrage: () -> Unit = {}
+
+        /** Rückfragen je Server; die Antwort gibt [freigabeAntwort] (`null`: keine). */
+        val fragen = mutableListOf<Freigabefrage>()
+        var freigabeAntwort: Boolean? = true
+
+        /** Läuft vor der Antwort auf die Rückfrage je Server (Serverwechsel währenddessen). */
+        var waehrendFreigabefrage: () -> Unit = {}
+
+        override fun frageFreigabe(frage: Freigabefrage, fertig: (Boolean?) -> Unit) {
+            fragen += frage
+            waehrendFreigabefrage()
+            fertig(freigabeAntwort)
+        }
 
         override fun waehleDateien(intent: Intent, fertig: (Array<Uri>?) -> Unit): Boolean {
             this.intent = intent
@@ -86,7 +114,12 @@ class SeitenzugriffeTest {
 
     private fun fragStandort(origin: String, client: HuellenChromeClient = chrome): Standortantwort =
         Standortantwort().also { client.onGeolocationPermissionsShowPrompt(origin, it) }
-    private val chrome = HuellenChromeClient({ _, _ -> }, aktiverServer = { aktiverServer }, zugriffe = zugriffe)
+    private val chrome = HuellenChromeClient(
+        { _, _ -> },
+        liste = { liste },
+        setFreigabe = { id, recht, zustand -> liste = liste.setFreigabe(id, recht, zustand) },
+        zugriffe = zugriffe,
+    )
     private val webView = WebView(context)
 
     private class Params(private val accept: Array<String>, private val modus: Int) : WebChromeClient.FileChooserParams() {
@@ -196,7 +229,7 @@ class SeitenzugriffeTest {
 
     @Test
     fun `ohne aktiven Server bekommt keine Seite die Kamera`() {
-        aktiverServer = null
+        liste = Serverliste()
         val anfrage = Anfrage("https://elw.local:8443/", arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
 
         chrome.onPermissionRequest(anfrage)
@@ -267,7 +300,7 @@ class SeitenzugriffeTest {
 
     @Test
     fun `wechselt der Server während der Rückfrage, bleibt der Standort zu`() {
-        zugriffe.waehrendStandortfrage = { aktiverServer = null }
+        zugriffe.waehrendStandortfrage = { liste = Serverliste() }
 
         val antwort = fragStandort("https://elw.local:8443")
 
@@ -276,7 +309,7 @@ class SeitenzugriffeTest {
 
     @Test
     fun `ohne Zugriffe lehnt der WebView den Standort ab`() {
-        val ohne = HuellenChromeClient({ _, _ -> }, aktiverServer = { elw })
+        val ohne = HuellenChromeClient({ _, _ -> }, liste = { liste })
 
         val antwort = fragStandort("https://elw.local:8443", ohne)
 
@@ -321,5 +354,120 @@ class SeitenzugriffeTest {
         ergebnis = null
         ohneZugriffe.standort { ergebnis = it }
         assertEquals("mit dem groben Recht fragt die App nicht mehr", true, ergebnis)
+    }
+
+    // Freigaben je Server (LLH-2207)
+
+    private fun kamera(origin: String = "https://elw.local:8443/"): Anfrage =
+        Anfrage(origin, arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)).also { chrome.onPermissionRequest(it) }
+
+    /** Review-Fokus 1: ein Server, Update von einer alten Version: kein Dialog, wie vorher. */
+    @Test
+    fun `ein einziger Server bekommt Kamera und Standort ohne Rückfrage und hält die Freigabe fest`() {
+        val anfrage = kamera()
+        val antwort = fragStandort("https://elw.local:8443")
+
+        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), anfrage.erlaubt)
+        assertEquals(listOf(Triple("https://elw.local:8443", true, false)), antwort.antworten)
+        assertEquals(emptyList<Freigabefrage>(), zugriffe.fragen)
+        assertEquals(mapOf(Recht.KAMERA to FreigabeZustand.ERLAUBT, Recht.STANDORT to FreigabeZustand.ERLAUBT), liste.aktiv?.freigaben)
+    }
+
+    /** Review-Fokus 2: der erste Server behält seine Freigabe, der zweite fragt erst den Menschen, dann das System. */
+    @Test
+    fun `ein zweiter Server fragt einmal vor dem Recht der App`() {
+        kamera()
+        liste = zweiServer()
+
+        val anfrage = kamera("https://lager.example/")
+
+        assertEquals(listOf(Freigabefrage("lager", "Lager", Recht.KAMERA)), zugriffe.fragen)
+        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), anfrage.erlaubt)
+        assertEquals(2, zugriffe.kameraGefragt)
+        assertEquals(mapOf(Recht.KAMERA to FreigabeZustand.ERLAUBT), liste.aktiv?.freigaben)
+        assertEquals(mapOf(Recht.KAMERA to FreigabeZustand.ERLAUBT), liste.eintraege.first { it.id == "elw" }.freigaben)
+
+        kamera("https://lager.example/")
+        assertEquals("einmal je Recht", 1, zugriffe.fragen.size)
+
+        fragStandort("https://lager.example")
+        assertEquals(Freigabefrage("lager", "Lager", Recht.STANDORT), zugriffe.fragen.last())
+    }
+
+    /** Review-Fokus 5: „Nicht erlauben“ verweigert, ohne das System zu fragen, und fragt nicht erneut. */
+    @Test
+    fun `Nicht erlauben verweigert, speichert und fragt nicht erneut`() {
+        liste = zweiServer()
+        zugriffe.freigabeAntwort = false
+
+        val anfrage = kamera("https://lager.example/")
+        val antwort = fragStandort("https://lager.example")
+        val zweite = kamera("https://lager.example/")
+        val nochmal = fragStandort("https://lager.example")
+
+        assertTrue(anfrage.abgelehnt)
+        assertTrue(zweite.abgelehnt)
+        assertEquals(listOf(Triple("https://lager.example", false, false)), antwort.antworten)
+        assertEquals(listOf(Triple("https://lager.example", false, false)), nochmal.antworten)
+        assertEquals(2, zugriffe.fragen.size)
+        assertEquals(0, zugriffe.kameraGefragt)
+        assertEquals(0, zugriffe.standortGefragt)
+        assertEquals(mapOf(Recht.KAMERA to FreigabeZustand.ABGELEHNT, Recht.STANDORT to FreigabeZustand.ABGELEHNT), liste.aktiv?.freigaben)
+    }
+
+    /** Ohne Antwort (Dialog weggetippt) bekommt die Seite nichts; offen bleibt offen. */
+    @Test
+    fun `ohne Antwort bleibt die Freigabe offen`() {
+        liste = zweiServer()
+        zugriffe.freigabeAntwort = null
+
+        val anfrage = kamera("https://lager.example/")
+        kamera("https://lager.example/")
+
+        assertTrue(anfrage.abgelehnt)
+        assertEquals(2, zugriffe.fragen.size)
+        assertEquals(emptyMap<Recht, FreigabeZustand>(), liste.aktiv?.freigaben)
+    }
+
+    /** Review-Fokus 4: die Antwort landet nicht am falschen Eintrag. */
+    @Test
+    fun `wechselt der Server während der Rückfrage je Server, wird nichts gespeichert`() {
+        liste = zweiServer()
+        zugriffe.waehrendFreigabefrage = { liste = liste.activate("elw") }
+
+        val antwort = fragStandort("https://lager.example")
+        val anfrage = kamera("https://lager.example/")
+
+        assertEquals(listOf(Triple("https://lager.example", false, false)), antwort.antworten)
+        assertTrue(anfrage.abgelehnt)
+        assertEquals(0, zugriffe.standortGefragt)
+        assertEquals(0, zugriffe.kameraGefragt)
+        assertTrue(liste.eintraege.all { it.freigaben.isEmpty() })
+    }
+
+    @Test
+    fun `die Rückfrage nennt den Server und das Recht`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ergebnisse = mutableListOf<Boolean?>()
+        fun zeige() = zeigeFreigabefrage(activity, Freigabefrage("lager", "Lager", Recht.STANDORT)) { ergebnisse += it }
+        fun tippe(knopf: Int) {
+            ShadowAlertDialog.getLatestAlertDialog().getButton(knopf).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        zeige()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals("Lager", shadowOf(dialog).title)
+        assertEquals("Standort nutzen?", shadowOf(dialog).message)
+        assertEquals("Erlauben", dialog.getButton(DialogInterface.BUTTON_POSITIVE).text)
+        assertEquals("Nicht erlauben", dialog.getButton(DialogInterface.BUTTON_NEGATIVE).text)
+        tippe(DialogInterface.BUTTON_POSITIVE)
+        zeige()
+        tippe(DialogInterface.BUTTON_NEGATIVE)
+        zeige()
+        ShadowAlertDialog.getLatestAlertDialog().cancel()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(true, false, null), ergebnisse)
     }
 }

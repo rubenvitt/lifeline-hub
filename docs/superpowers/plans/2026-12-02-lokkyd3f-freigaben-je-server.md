@@ -57,8 +57,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/lokkyd3f4sbkvjmcmxacuhnt
 
 **Files:** `android/app/src/main/kotlin/dev/rubeen/lifeline/android/web/HuellenChromeClient.kt`, Dialog im Muster `zeigeSeitendialog`/`Seitendialog.Art.Rueckfrage`, `seiten/ServerlisteSeite.kt` (Aktion „Freigaben zurücksetzen“); Tests `SeitenzugriffeTest.kt`, `ServerlisteSeiteTest.kt`.
 
-- [ ] Tests (Robolectric): 1 Server → keine Rückfrage, Recht durchgereicht, Freigabe festgehalten; 2 Server, offen → Rückfrage; „Nicht erlauben“ → verweigert und gespeichert, zweiter Aufruf fragt nicht; Serverwechsel während Rückfrage → nichts gespeichert; Aktion setzt zurück.
-- [ ] Umsetzen; `./scripts/check-all.sh --nur android` (mit `ANDROID_KERN_PFLICHT=1`); Commit `feat(android): Kamera und Standort je Server freigeben (LLH-2207)`.
+- [x] Tests (Robolectric): 1 Server → keine Rückfrage, Recht durchgereicht, Freigabe festgehalten; 2 Server, offen → Rückfrage; „Nicht erlauben“ → verweigert und gespeichert, zweiter Aufruf fragt nicht; Serverwechsel während Rückfrage → nichts gespeichert; Aktion setzt zurück.
+- [x] Umsetzen; `./scripts/check-all.sh --nur android` (mit `ANDROID_KERN_PFLICHT=1`); Commit `feat(android): Kamera und Standort je Server freigeben (LLH-2207)`.
 
 ### Task 4: iOS – Standort und Push-Anmeldung
 

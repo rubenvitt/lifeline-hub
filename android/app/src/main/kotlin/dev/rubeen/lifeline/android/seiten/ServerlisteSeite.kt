@@ -48,7 +48,8 @@ import java.util.Locale
  * Serverliste (Entwurf D2, D3; wie `ServerlisteView`): Name, Adresse, zuletzt verbunden und der
  * Zustand des aktiven Servers; wechseln, umbenennen, hinzufügen und entfernen. Entfernen bietet
  * nur `Serverentfernung.isEntfernbar` an, nach einer Rückfrage mit dem Hinweis auf nicht
- * übertragene Einträge. „Zur Oberfläche“ und ein Tipp auf den aktiven Server laden dessen
+ * übertragene Einträge. „Freigaben zurücksetzen“ steht an einem Eintrag mit Entscheidungen je
+ * Server (LLH-2207) und setzt alle Rechte auf offen. „Zur Oberfläche“ und ein Tipp auf den aktiven Server laden dessen
  * Startadresse neu, der Weg zurück von einer fremden Seite im WebView (`Ablauf.ZurOberflaeche`).
  *
  * @param seite die Seite unter der Liste; aus ihr kommt der Zustand des aktiven Servers und ob
@@ -57,6 +58,7 @@ import java.util.Locale
  * @param inEntfernung Server, dessen Daten gerade gelöscht werden; seine Zeile ruht
  * @param entfernenFehler Meldung, wenn sich ein Server nicht entfernen ließ
  * @param updateHinweis ein Update wartet auf die Person; die Zeile „Einstellungen“ zeigt es
+ * @param onFreigabenZuruecksetzen „Freigaben zurücksetzen“ im Menü eines Eintrags
  */
 @Composable
 fun ServerlisteSeite(
@@ -73,6 +75,7 @@ fun ServerlisteSeite(
     entfernenFehler: String? = null,
     onFehlerGesehen: () -> Unit = {},
     updateHinweis: Boolean = false,
+    onFreigabenZuruecksetzen: (ServerEintrag) -> Unit = {},
 ) {
     var umbenennen by remember { mutableStateOf<ServerEintrag?>(null) }
     var entfernen by remember { mutableStateOf<ServerEintrag?>(null) }
@@ -124,6 +127,7 @@ fun ServerlisteSeite(
                     onTipp = { if (aktiv) onZurOberflaeche() else onWechseln(eintrag) },
                     onUmbenennen = { umbenennen = eintrag },
                     onEntfernen = { entfernen = eintrag },
+                    onFreigabenZuruecksetzen = { onFreigabenZuruecksetzen(eintrag) },
                 )
             }
         }
@@ -197,6 +201,7 @@ private fun Zeile(
     onTipp: () -> Unit,
     onUmbenennen: () -> Unit,
     onEntfernen: () -> Unit,
+    onFreigabenZuruecksetzen: () -> Unit,
 ) {
     var menue by remember { mutableStateOf(false) }
     Row(
@@ -251,6 +256,15 @@ private fun Zeile(
                         onUmbenennen()
                     },
                 )
+                if (eintrag.freigaben.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("Freigaben zurücksetzen") },
+                        onClick = {
+                            menue = false
+                            onFreigabenZuruecksetzen()
+                        },
+                    )
+                }
                 // Der aktive Server lässt sich erst nach einem Wechsel entfernen.
                 if (entfernbar) {
                     DropdownMenuItem(

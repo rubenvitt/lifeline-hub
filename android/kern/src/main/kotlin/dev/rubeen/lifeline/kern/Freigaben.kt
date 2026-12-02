@@ -65,3 +65,12 @@ object Serverfreigabe {
         }
 }
 
+
+/**
+ * Die Rückfrage, ob der Server [server] (Id des Eintrags) [recht] nutzen darf: Titel ist sein
+ * Name, darunter nur die Frage ([Recht.frage]), Knöpfe [Serverfreigabe.ERLAUBEN] und
+ * [Serverfreigabe.NICHT_ERLAUBEN]. Kein Erklärsatz.
+ */
+data class Freigabefrage(val server: String, val titel: String, val recht: Recht) {
+    val frage: String get() = recht.frage
+}

@@ -23,16 +23,24 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import dev.rubeen.lifeline.kern.FreigabeErgebnis
+import dev.rubeen.lifeline.kern.FreigabeZustand
+import dev.rubeen.lifeline.kern.Freigabefrage
+import dev.rubeen.lifeline.kern.Recht
 import dev.rubeen.lifeline.kern.SeitenOrigin
 import dev.rubeen.lifeline.kern.Seitendialog
 import dev.rubeen.lifeline.kern.Seitenzugriff
 import dev.rubeen.lifeline.kern.ServerAdresse
+import dev.rubeen.lifeline.kern.ServerEintrag
+import dev.rubeen.lifeline.kern.Serverfreigabe
+import dev.rubeen.lifeline.kern.Serverliste
 import java.net.URI
 
 /**
  * Was der WebView für die Oberfläche von der Activity braucht (Review W4): den Systemdialog der
- * Dateiwahl, das Recht `CAMERA` und das Recht auf den Standort (LLH-2071). Die App setzt es über Activity-Ergebnisse um
- * (`dienste/Activityzugriffe.kt`), die Tests mit einer Attrappe.
+ * Dateiwahl, das Recht `CAMERA`, das Recht auf den Standort (LLH-2071) und die Rückfrage je Server
+ * (LLH-2207). Die App setzt es über Activity-Ergebnisse um (`dienste/Activityzugriffe.kt`), die
+ * Tests mit einer Attrappe.
  */
 interface Webzugriffe {
     /**
@@ -49,24 +57,38 @@ interface Webzugriffe {
      * beiden (ab Android 12 darf sie „ungefähr“ wählen); [fertig] mit dem Ergebnis.
      */
     fun standort(fertig: (Boolean) -> Unit)
+
+    /**
+     * Fragt die Person, ob der Server von [frage] das Recht nutzen darf ([zeigeFreigabefrage]);
+     * [fertig] genau einmal mit „Erlauben“ (`true`), „Nicht erlauben“ (`false`) oder ohne Antwort
+     * (`null`, weggetippt oder kein Dialog möglich).
+     */
+    fun frageFreigabe(frage: Freigabefrage, fertig: (Boolean?) -> Unit)
 }
 
 /**
  * Rückrufe des Browsers im WebView. Neue Fenster (`target=_blank`, `window.open`) gehen an
  * `Linkweiche` mit `neuesFenster` (Entwurf D8); ein zweiter WebView für die Seite entsteht nie.
  * `alert`, `confirm` und `prompt` zeigt die App als nativen Dialog (`Seitendialog`). Dateiwahl,
- * Kamera und Standort der Oberfläche gehen über [zugriffe]; was erlaubt ist, entscheidet
- * `Seitenzugriff`.
+ * Kamera und Standort der Oberfläche gehen über [zugriffe]; welche Origin sie bekommt, entscheidet
+ * `Seitenzugriff`, ob ihr Server sie bekommt, `Serverliste.freigabe` (LLH-2207), beides vor dem
+ * Recht der App.
  *
  * @param neuesFenster entscheidet über das Ziel (`HuellenClient.neuesFenster`)
- * @param aktiverServer nur seine Origin bekommt Kamera und Standort
- * @param zugriffe Dateiwahl, Recht `CAMERA` und Standort; ohne sie lehnt der WebView alles ab
+ * @param liste die Serverliste der App: nur die Origin des aktiven Servers bekommt Kamera und
+ *   Standort, und nur mit seiner Freigabe
+ * @param setFreigabe hält eine Entscheidung am Eintrag fest und speichert die Liste
+ * @param zugriffe Dateiwahl, Recht `CAMERA`, Standort und Rückfrage je Server; ohne sie lehnt der
+ *   WebView alles ab
  */
 class HuellenChromeClient(
     private val neuesFenster: (WebView, URI) -> Unit,
-    private val aktiverServer: () -> ServerAdresse? = { null },
+    private val liste: () -> Serverliste = { Serverliste() },
+    private val setFreigabe: (String, Recht, FreigabeZustand) -> Unit = { _, _, _ -> },
     private val zugriffe: Webzugriffe? = null,
 ) : WebChromeClient() {
+    private fun aktiverServer(): ServerAdresse? = liste().aktiv?.adresse
+
     /**
      * Android nennt hier das Ziel nicht. Ein kurzlebiger WebView im selben Profil nimmt das
      * Fenster an, fängt seine erste Adresse ab und wird sofort zerstört; die Adresse geht an die
@@ -109,35 +131,75 @@ class HuellenChromeClient(
     }
 
     /**
-     * `getUserMedia` der Oberfläche: nur die Kamera, nur für den aktiven Server, erst wenn die App
-     * selbst das Recht hat; alles andere lehnt die App ab.
+     * `getUserMedia` der Oberfläche: nur die Kamera, nur für den aktiven Server, nur mit seiner
+     * Freigabe (LLH-2207) und erst, wenn die App selbst das Recht hat; alles andere lehnt die App ab.
      */
     override fun onPermissionRequest(request: PermissionRequest) {
         val zugriffe = zugriffe
-        if (zugriffe == null || kamerafreigabe(request).isEmpty()) {
+        val eintrag = liste().aktiv
+        if (zugriffe == null || eintrag == null || kamerafreigabe(request).isEmpty()) {
             request.deny()
             return
         }
-        zugriffe.kamera { erlaubt ->
-            // Während der Rückfrage kann die App den Server gewechselt haben.
-            val freigabe = kamerafreigabe(request)
-            if (erlaubt && freigabe.isNotEmpty()) request.grant(freigabe.toTypedArray()) else request.deny()
+        serverfreigabe(Recht.KAMERA, eintrag, zugriffe) { frei ->
+            if (!frei || kamerafreigabe(request).isEmpty()) {
+                request.deny()
+                return@serverfreigabe
+            }
+            zugriffe.kamera { erlaubt ->
+                // Während der Rückfrage kann die App den Server gewechselt haben.
+                val freigabe = kamerafreigabe(request)
+                if (erlaubt && freigabe.isNotEmpty()) request.grant(freigabe.toTypedArray()) else request.deny()
+            }
         }
     }
 
     /**
-     * `navigator.geolocation` der Oberfläche (LLH-2071): nur für den aktiven Server, erst wenn die
-     * App selbst das Recht hat. Der WebView merkt sich die Antwort nie (`retain` immer `false`).
+     * `navigator.geolocation` der Oberfläche (LLH-2071): nur für den aktiven Server, nur mit seiner
+     * Freigabe (LLH-2207) und erst, wenn die App selbst das Recht hat. Der WebView merkt sich die
+     * Antwort nie (`retain` immer `false`).
      */
     override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
         val zugriffe = zugriffe
-        if (zugriffe == null || !standortfreigabe(origin)) {
+        val eintrag = liste().aktiv
+        if (zugriffe == null || eintrag == null || !standortfreigabe(origin)) {
             callback.invoke(origin, false, false)
             return
         }
-        zugriffe.standort { erlaubt ->
-            // Während der Rückfrage kann die App den Server gewechselt haben.
-            callback.invoke(origin, erlaubt && standortfreigabe(origin), false)
+        serverfreigabe(Recht.STANDORT, eintrag, zugriffe) { frei ->
+            if (!frei || !standortfreigabe(origin)) {
+                callback.invoke(origin, false, false)
+                return@serverfreigabe
+            }
+            zugriffe.standort { erlaubt ->
+                // Während der Rückfrage kann die App den Server gewechselt haben.
+                callback.invoke(origin, erlaubt && standortfreigabe(origin), false)
+            }
+        }
+    }
+
+    /**
+     * Darf [eintrag] (der aktive Server) [recht] nutzen? Entscheidet `Serverliste.freigabe`: im
+     * Einzelbetrieb hält die App die Freigabe fest, sonst fragt sie einmal und hält die Antwort am
+     * Eintrag fest. [weiter] genau einmal; `false` auch ohne Antwort und, wenn während der
+     * Rückfrage ein anderer Server aktiv wurde (dann gilt die Antwort für keinen).
+     */
+    private fun serverfreigabe(recht: Recht, eintrag: ServerEintrag, zugriffe: Webzugriffe, weiter: (Boolean) -> Unit) {
+        when (liste().freigabe(recht, eintrag.id)) {
+            FreigabeErgebnis.ERLAUBT -> weiter(true)
+            FreigabeErgebnis.ABGELEHNT -> weiter(false)
+            FreigabeErgebnis.ERLAUBT_FESTHALTEN -> {
+                setFreigabe(eintrag.id, recht, FreigabeZustand.ERLAUBT)
+                weiter(true)
+            }
+            FreigabeErgebnis.FRAGEN -> zugriffe.frageFreigabe(Freigabefrage(eintrag.id, eintrag.name, recht)) { antwort ->
+                if (antwort == null || liste().aktiv?.id != eintrag.id) {
+                    weiter(false)
+                } else {
+                    setFreigabe(eintrag.id, recht, if (antwort) FreigabeZustand.ERLAUBT else FreigabeZustand.ABGELEHNT)
+                    weiter(antwort)
+                }
+            }
         }
     }
 
@@ -196,6 +258,32 @@ internal fun dateiwahlErgebnis(resultCode: Int, data: Intent?): Array<Uri>? {
     val clip = data.clipData
     val adressen = if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data.data)
     return adressen.takeIf { it.isNotEmpty() }?.toTypedArray()
+}
+
+/**
+ * Zeigt [frage] als `AlertDialog` (Muster [zeigeSeitendialog]): Titel der Name des Servers, Text nur
+ * die Frage, Knöpfe „Erlauben“ und „Nicht erlauben“. Meldet genau einmal `true`, `false` oder beim
+ * Wegtippen `null`; ohne laufende Activity zeigt die App nichts und meldet `null`.
+ */
+internal fun zeigeFreigabefrage(context: Context, frage: Freigabefrage, fertig: (Boolean?) -> Unit) {
+    val activity = context as? Activity
+    if (activity == null || activity.isFinishing || activity.isDestroyed) {
+        fertig(null)
+        return
+    }
+    var gemeldet = false
+    fun melde(antwort: Boolean?) {
+        if (gemeldet) return
+        gemeldet = true
+        fertig(antwort)
+    }
+    AlertDialog.Builder(activity)
+        .setTitle(frage.titel)
+        .setMessage(frage.frage)
+        .setPositiveButton(Serverfreigabe.ERLAUBEN) { _, _ -> melde(true) }
+        .setNegativeButton(Serverfreigabe.NICHT_ERLAUBEN) { _, _ -> melde(false) }
+        .setOnDismissListener { melde(null) }
+        .show()
 }
 
 /** Kennung des Textfeldes im Dialog `prompt` (Tests). */

@@ -53,5 +53,6 @@ class FreigabenTest {
         assertEquals("Mitteilungen senden?", Recht.MITTEILUNGEN.frage)
         assertEquals("Erlauben", Serverfreigabe.ERLAUBEN)
         assertEquals("Nicht erlauben", Serverfreigabe.NICHT_ERLAUBEN)
+        assertEquals("Standort nutzen?", Freigabefrage("lager", "Lager", Recht.STANDORT).frage)
     }
 }

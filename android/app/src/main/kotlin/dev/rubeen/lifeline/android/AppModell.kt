@@ -76,7 +76,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param downloads lädt Dateirouten und Downloads des WebViews mit der Sitzung des Profils
  * @param anmelder „Im Browser anmelden“; nimmt den Rücksprung `lifeline://anmeldung` an
  * @param updater prüft, lädt und installiert Updates (Entwurf D9); im Testzustand `null`
- * @param zugriffe Dateiwahl und Kamera der Oberfläche (`HuellenChromeClient`)
+ * @param zugriffe Dateiwahl, Kamera, Standort und Rückfrage je Server (`HuellenChromeClient`)
  */
 class AppModell(
     val testzustand: Testzustand?,
@@ -172,7 +172,12 @@ class AppModell(
         oeffne = { oeffne(it) },
         herunterladen = { view, ziel -> downloads?.herunterladen(view, ziel.toString(), null, null) },
     )
-    private val chromeClient = HuellenChromeClient(client::neuesFenster, aktiverServer = { liste.aktiv?.adresse }, zugriffe = zugriffe)
+    private val chromeClient = HuellenChromeClient(
+        client::neuesFenster,
+        liste = { liste },
+        setFreigabe = { id, recht, zustand -> changeListe { it.setFreigabe(id, recht, zustand) } },
+        zugriffe = zugriffe,
+    )
     private val empfang = Brueckenempfang(
         dienste = dienste,
         aktiverServer = { liste.aktiv?.adresse },
@@ -530,6 +535,11 @@ class AppModell(
 
     fun umbenennen(eintrag: ServerEintrag, name: String) {
         changeListe { it.rename(eintrag.id, name) }
+    }
+
+    /** „Freigaben zurücksetzen“ (LLH-2207): jede Seite des Servers fragt wieder. */
+    fun resetFreigaben(eintrag: ServerEintrag) {
+        changeListe { it.resetFreigaben(eintrag.id) }
     }
 
     /** Nach der Rückfrage: Reihenfolge und Fehler entscheidet `Serverentfernung` im Kern. */
