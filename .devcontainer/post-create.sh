@@ -10,10 +10,14 @@ echo "==> System-OpenSSL-Dev-Header (Build-Voraussetzung von openssl-sys)"
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends pkg-config libssl-dev
 
-echo "==> corepack/pnpm aktivieren"
-corepack enable
-# Aktiviert exakt die in frontend/package.json gepinnte pnpm-Version (packageManager-Feld).
-corepack prepare --activate
+echo "==> mise, Node und pnpm (Versionen und Prüfsummen aus dem Repo)"
+# Wie in der CI (LLH-2355): mise in fester Version mit geprüfter SHA-256, dann Node und pnpm
+# gesperrt aus mise.lock. Weicht ein Download ab oder fehlt ein Eintrag, bricht das Setup ab.
+# Die Shims liegen über `remoteEnv` in devcontainer.json im PATH.
+bash scripts/mise-installieren.sh "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+mise trust mise.toml
+MISE_LOCKED=1 mise install
 
 echo "==> Rust-Toolchain aus rust-toolchain.toml"
 # Das Rust des Abbilds zählt nicht (LLH-2212): rustup installiert die Version und die
@@ -30,11 +34,11 @@ cargo install cargo-binstall --locked --version "$CARGO_BINSTALL_VERSION" 2>/dev
 cargo binstall -y "bacon@$BACON_VERSION" 2>/dev/null || cargo install bacon --locked --version "$BACON_VERSION"
 
 echo "==> Frontend-Abhängigkeiten installieren"
-pnpm --dir frontend install --frozen-lockfile
+mise exec -- pnpm --dir frontend install --frozen-lockfile
 
 echo "==> Frontend bauen (rust-embed erwartet frontend/dist)"
 # Sorgt dafür, dass der erste 'cargo build' im Repo-Root sofort kompiliert.
-pnpm --dir frontend run build
+mise exec -- pnpm --dir frontend run build
 
 echo "==> Rust-Build vorwärmen"
 cargo fetch
