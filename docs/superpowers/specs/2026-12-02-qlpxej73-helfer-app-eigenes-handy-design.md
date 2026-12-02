@@ -233,20 +233,20 @@ Startseite
 - **Geräteschlüssel:**
   - Wird als `Authorization: Bearer` gesendet, nur an die Routen des Helfergeräts. Er ist kein Sitzungs-Cookie und öffnet keine andere Route.
   - Fehlt der Schlüssel, ist er gesperrt oder unbekannt, antwortet der Server mit 401. Die App zeigt „Freischaltung entzogen“ und bietet den Einsatz-QR an.
-- **Routen** (Namen nach Glossar `scripts/api-routen-woerter.tsv`, Vorschlag):
-  - Admin:
-    - `POST /api/orgs/{org}/helper-devices/invitation` (QR anlegen oder ersetzen)
-    - `…/invitation/revoke`
-    - `GET …/helper-devices`
-    - `POST …/helper-devices/{id}/approve|block|remove`
-  - Gerät, öffentlich gedrosselt: `POST /api/devices/helpers/enroll {code, name, device_name, shared}` → 201 mit Schlüssel.
+- **Routen** (Namen nach Glossar `scripts/api-routen-woerter.tsv`; im Plan festgelegt: eigener Namensraum `/api/helper-devices`, damit der Schlüssel nie an die Cookie-Routen unter `/api/devices` gerät, und ohne Org im Pfad wie `/api/org-settings`):
+  - Admin (Org aus dem angemeldeten Benutzer):
+    - `POST /api/helper-devices/invitations` (QR anlegen oder ersetzen)
+    - `POST /api/helper-devices/invitations/revoke`
+    - `GET /api/helper-devices`
+    - `POST /api/helper-devices/{id}/confirm|reject|deactivate|reactivate`, `DELETE /api/helper-devices/{id}`
+  - Gerät, öffentlich gedrosselt: `POST /api/helper-devices/enroll {code, name, device_name, shared}` → 201 mit Schlüssel.
   - Gerät, mit Schlüssel:
-    - `GET /api/devices/helpers/self` (Zustand der Freischaltung)
-    - `GET /api/devices/helpers/self/qualifications`
-    - `GET /api/devices/helpers/self/incidents`
-    - `GET /api/devices/helpers/self/incidents/{id}/targets`
-    - `POST /api/devices/helpers/self/incidents/{id}/join`
-- **Liste** (`…/self/incidents`):
+    - `GET /api/helper-devices/me` (Zustand der Freischaltung)
+    - `GET /api/helper-devices/me/qualifications`
+    - `GET /api/helper-devices/me/incidents`
+    - `GET /api/helper-devices/me/incidents/{id}/targets`
+    - `POST /api/helper-devices/me/incidents/{id}/join`
+- **Liste** (`…/me/incidents`):
   - Enthält aktive Einsätze der Organisation des Geräts, geführt an der Heimat oder als Spiegel an ihr.
   - Nur solche, an denen **Selbstanmeldung offen** ist: neue Spalte `einsatz.helfer_selbstanmeldung`, Vorgabe an, über den Spiegel mitgeliefert.
   - Felder: ID, Stichwort, Ort (Text), Beginn, führende Stelle, `vermittelt: bool` und `erreichbar: bool`. Bei einem Spiegel ist das ELW „erreichbar“, wenn `instanz_kopplung.zuletzt_gesehen_at` jünger als 3 min ist.
@@ -417,7 +417,7 @@ Titel-Vorschlag: „Ein freigeschaltetes Helfergerät sieht die laufenden Einsä
 Organisation und meldet sich an seiner Heimat an; die Heimat vermittelt an die führende Instanz“.
 
 - MUST: Der Geräteschlüssel eines Helfergeräts öffnet nur die Routen unter
-  `/api/devices/helpers/self` und ist kein Sitzungs-Cookie. Er gilt nur, solange das Gerät
+  `/api/helper-devices/me` und ist kein Sitzungs-Cookie. Er gilt nur, solange das Gerät
   `freigeschaltet` ist.
 - MUST: Die Liste zeigt nur aktive Einsätze der Organisation des Geräts mit offener
   Selbstanmeldung, und nur Stichwort, Ort, Beginn und führende Stelle.
