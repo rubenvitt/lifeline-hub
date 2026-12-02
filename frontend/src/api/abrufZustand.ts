@@ -12,7 +12,7 @@ import { ApiError } from './client';
 export type AbrufZustand = 'daten' | 'laden' | 'fehler' | 'gesperrt';
 
 /** Die Felder einer Abfrage, aus denen der Zustand gelesen wird (`UseQueryResult` passt). */
-export interface AbrufFelder {
+interface AbrufFelder {
   error: unknown;
   isError: boolean;
   isPending: boolean;

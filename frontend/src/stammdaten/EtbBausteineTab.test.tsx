@@ -263,7 +263,7 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     setzeOnline(false);
     render(admin);
     expect(
-      await screen.findByText('ETB-Bausteine konnten nicht geladen werden'),
+      await screen.findByText('ETB-Schnellbausteine konnten nicht geladen werden'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Keine Bausteine')).toBeNull();
   });
