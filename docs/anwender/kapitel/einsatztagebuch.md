@@ -139,7 +139,8 @@ der Zeitachse erscheinen wird.
    Fußzeile nennt „Zeit liegt in der Zukunft“, das Feld hat den Cursor, Text und Felder bleiben.
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
-   Liste der Felder und darunter die Textbausteine der Organisation.
+   Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation
+   ([Stammdaten](stammdaten.md)).
 5. Wer mehrere Einträge vom selben Absender hintereinander erfasst, setzt das Häkchen „Werte
    behalten“: „Von“, „An“, „Weg“ und der Typ bleiben dann nach dem Erfassen stehen, eine Folge von
    Anordnungen bleibt also Anordnungen. Die Zeit bleibt nie stehen. Ohne Häkchen beginnt der nächste

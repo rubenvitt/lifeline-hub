@@ -2,7 +2,7 @@
 titel: Zugangsprotokoll
 gruppen: [administration]
 reihenfolge: 680
-quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs]
+quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs, src/routes/archiv_einspielen.rs, src/einsatz/archiv/einspielen.rs, frontend/src/pages/BenutzerPage.tsx]
 ---
 
 ## Überblick
@@ -90,7 +90,8 @@ abgewiesene Aktion hinterlässt nichts.
 - **„Archiv heruntergeladen“**: in der Archivakte im Paneel „Archiv“. „Ziel“ ist die
   Einsatznummer, „Detail“ die Fingerabdrücke der Schlüssel und der Block, siehe
   [Aufbewahrung](aufbewahrung.md).
-- **„Archiv eingespielt“**: per Befehl am Server; unter „System-Admin“ steht der Befehl.
+- **„Archiv eingespielt“**: in der Verwaltung unter „Aufbewahrung“ mit „Archiv einspielen“ oder
+  per Befehl am Server. Unter „System-Admin“ steht die Person bzw. „Befehl archiv einspielen“.
   „Ziel“ ist die Einsatznummer.
 - **„Sicherung heruntergeladen“**: ein System-Admin hat die Sicherung der ganzen Datenbank über
   die Adresse `/api/backup` im Browser abgerufen. „Ziel“ ist der Dateiname; endet er auf
@@ -109,7 +110,7 @@ abgewiesene Aktion hinterlässt nichts.
   [Aufbewahrung](aufbewahrung.md).
 - **Fristen und Ortung vom Hub**: Bezieht der ELW seine Stammdaten vom Hub, übernimmt er dessen
   Fristen und Ortungsschalter mit der nächsten Meldung. Jeder echte Wechsel steht dann auch am
-  ELW, mit derselben Aktion wie oben. Unter „Admin“ steht der Name des Hubs, „Detail“ nennt die
+  ELW, mit derselben Aktion wie oben. Unter „System-Admin“ steht der Name des Hubs, „Detail“ nennt die
   Tage, die Organisation dort und den Fingerabdruck des Hubs, etwa „3650 → 365 Tage · Org dort:
   …“. Siehe [Instanzkopplung](instanzkopplung.md).
 - **„Passkeys entfernt“**: unter „Benutzer“ mit „Passkeys …“ ein oder alle Passkeys eines Kontos
@@ -117,8 +118,9 @@ abgewiesene Aktion hinterlässt nichts.
   Häkchen dazu die beendeten Anmeldungen. „ELW als verloren gemeldet“ schreibt keine eigene Zeile je
   Passkey; die entfernten Passkeys stehen im „Detail“ jener Zeile (siehe
   [Instanzkopplung](instanzkopplung.md)).
-- **„Zweitfaktor zurückgesetzt“**: steht in der Auswahl; die Oberfläche der Verwaltung bietet
-  das Zurücksetzen derzeit nicht an.
+- **„Zweitfaktor zurückgesetzt“**: unter „Benutzer“ im Aktionsmenü mit „Zweiten Faktor
+  zurücksetzen …“. „Ziel“ ist das Konto, ohne „Detail“. Die Anmeldungen, die dabei enden, stehen
+  nicht einzeln da. Siehe [Gerät verloren](geraet-verloren.md).
 
 Die Rollen heißen in „Detail“ so wie im Dialog „Benutzer bearbeiten“. Einträge, die vor dem
 Update mit diesem Klartext entstanden sind, behalten ihre alte Form, etwa
@@ -152,7 +154,7 @@ Wie die Aktionen selbst gehen, beschreiben [Benutzer](benutzer.md) und
   hintereinander deuten auf jemanden hin, der mit einer fremden offenen Anmeldung Passkeys anlegen
   will.
 - **„Sitzung beendet“**: die Person hat im Profil unter „Anmeldungen“ ein anderes Gerät
-  abgemeldet, eine Zeile je Gerät. Beendet ein Admin, steht es unter „Zugangsänderungen“.
+  abgemeldet, eine Zeile je Gerät. Beendet ein System-Admin, steht es unter „Zugangsänderungen“.
 - **„Zweitfaktor aktiviert“** und **„Zweitfaktor-Einrichtung abgewiesen“**: die Person hat im
   Profil den zweiten Faktor eingerichtet bzw. dabei das Passwort (Anmeldeweg „Passwort“) oder den
   Code (Anmeldeweg „Zweiter Faktor“) falsch eingegeben, siehe
@@ -183,7 +185,7 @@ in dieser Spur, und eine Anmeldung, die nur abläuft, endet still.
   sonst davor läge.
 - „Konto“ trifft jeden Benutzernamen, der den eingetragenen Text enthält; „rub“ findet „ruben“
   und „rubina“. Groß- und Kleinschreibung zählen nicht. Die Liste folgt schon beim Tippen. In
-  „Zugangsänderungen“ trifft das Konto sowohl den handelnden Admin als auch das Zielkonto, nie
+  „Zugangsänderungen“ trifft das Konto sowohl den handelnden System-Admin als auch das Zielkonto, nie
   einen Anmeldeweg gleichen Namens.
 - Die Filter stehen in der Adresse der Seite; ein Lesezeichen oder ein geteilter Link öffnet
   dieselbe Auswahl.
@@ -204,11 +206,11 @@ fest und hängen an keinem Einsatz; die Fristen der Einsätze beschreibt
 - Nur System-Admins. Für Führungskräfte fehlt der Eintrag in der Verwaltung; wer die Adresse
   direkt öffnet, landet auf der ersten Seite der Verwaltung.
 - Jeder System-Admin sieht nur die Einträge der eigenen Organisation: Anmeldungen ihrer Konten,
-  auch Fehlversuche auf deren Namen, und Zugangsänderungen ihrer Admins. Anmeldeversuche mit einem
+  auch Fehlversuche auf deren Namen, und Zugangsänderungen ihrer System-Admins. Anmeldeversuche mit einem
   Namen, zu dem es auf dem Server kein Konto gibt, gehören keiner Organisation; sie sieht jeder
   System-Admin.
 - Das Schalten eines Anmeldewegs gilt für den ganzen Server, steht aber nur bei der Organisation
-  des Admins, der geschaltet hat.
+  des System-Admins, der geschaltet hat.
 - Das Lesen selbst hinterlässt keinen Eintrag.
 
 ### Lücken

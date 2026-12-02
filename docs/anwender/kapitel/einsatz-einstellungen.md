@@ -73,11 +73,12 @@ Für Einsatzleitung und Führungspersonal:
 
 2. Um ein Schichtmodell der Organisation zu übernehmen, unter „Schichtmodell der Organisation“
    eines wählen und „Übernehmen“ wählen.
-3. Für eigene Werte „Werte ändern“ (ohne Vorgabe „Eigene Werte setzen“) wählen, „Bezeichnung“,
-   „Typ“ und Rhythmus bzw. „Wechselzeiten“ und „Mindestdauer“ eintragen, nach Bedarf unter
-   „Vorwarnung … · Planungsvorlauf …“ beide Werte, und „Speichern“ wählen.
-4. Ohne Vorgabe „Vorgabe entfernen“ wählen. War das ein Versehen, in der Meldung „Rückgängig“
+3. Für eigene Werte „Werte ändern“ wählen (hat der Einsatz noch kein Schichtmodell: „Eigene
+   Werte setzen“), „Bezeichnung“, „Typ“ und Rhythmus bzw. „Wechselzeiten“ und „Mindestdauer“
+   eintragen, nach Bedarf unter „Vorwarnung … · Planungsvorlauf …“ beide Werte, und „Speichern“
    wählen.
+4. Soll der Einsatz ohne Schichtmodell arbeiten, „Vorgabe entfernen“ wählen. War das ein
+   Versehen, in der Meldung „Rückgängig“ wählen.
 
 Jede Änderung gilt sofort, ohne Speichern-Leiste. Die App meldet „Vorgabe des Einsatzes
 gespeichert“.
