@@ -87,6 +87,19 @@ erzeugte Passwort stehen in der Ausgabe. Ohne die Annahme der Lizenz (`--lizenz-
 im Container `LIFELINE_LIZENZ_AKZEPTIERT=true`) bricht der erste Start ab. Alles Weitere — TLS, Anmeldeverfahren, Offline-Karten, Sicherung — steht in
 [docs/betrieb/packaging.md](docs/betrieb/packaging.md).
 
+**Herkunft prüfen:** Jede Server-Datei am Release und jedes Abbild trägt einen
+Herkunftsnachweis (Attestation), der sie an den Bau in diesem Repository und an den Tag bindet.
+Geprüft wird mit der [GitHub-CLI](https://cli.github.com), ein Abbild über seinen Digest
+(`oci://ghcr.io/rubenvitt/lifeline-hub@sha256:…`):
+
+```bash
+gh attestation verify lifeline-hub-<version>-x86_64-unknown-linux-gnu --repo rubenvitt/lifeline-hub \
+  --signer-workflow rubenvitt/lifeline-hub/.github/workflows/artefakte.yml --source-ref refs/tags/v<version>
+```
+
+Was der Nachweis abdeckt und wie man den Digest eines Abbilds findet:
+[packaging.md, „Herkunft prüfen“](docs/betrieb/packaging.md#herkunft-prüfen-llh-2214).
+
 Für die Menschen, die die App im Einsatz bedienen, gibt es die Anwenderdokumentation in
 [docs/anwender/](docs/anwender/README.md); dieselben Kapitel zeigt die App unter „Hilfe“.
 

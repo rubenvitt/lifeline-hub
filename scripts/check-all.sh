@@ -397,6 +397,10 @@ schritt_8() {
   # Hinweis und Quelltext der LGPL-Bibliotheken (LFH-1000): fehlt die Quelle am Release, ist die
   # Weitergabe des Binarys nicht mehr lizenzgerecht — und niemand merkt es. Ohne Netz.
   "$ROOT/scripts/release/drittanbieter-quellen.test.sh"
+  # Assets eines veröffentlichten Release (LLH-2214, ADR-0133): ein Nachbau ersetzte sonst eine
+  # Datei, die Betreiber schon geladen und geprüft haben, und ein Re-run am Entwurf bräche.
+  # `gh`-Attrappe, ohne Netz.
+  "$ROOT/scripts/release/assets-ablegen.test.sh"
   # Die Version der iOS-App aus [workspace.package] (LLH-1978): ein Vorab-Suffix in der
   # Marketing-Version oder eine nicht steigende Build-Nummer lehnt erst Apple beim Upload ab.
   "$ROOT/scripts/ios/version.test.sh"

@@ -279,8 +279,12 @@ jobs:
     needs: [vorbereiten, bauen, windows-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133): das
+    # OIDC-Token holt das kurzlebige Sigstore-Zertifikat, `attestations` legt den Nachweis ab.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -329,6 +333,43 @@ jobs:
           cp quelle/LICENSE "versand/lifeline-hub-$VERSION-LIZENZ.txt"
           ( cd versand && shasum -a 256 "lifeline-hub-$VERSION-LIZENZ.txt" > "lifeline-hub-$VERSION-LIZENZ.txt.sha256" )
 
+      # Das Ablage-Skript vom Stand dieses Workflows, nicht vom Tag (LLH-2214): ein Nachbau eines
+      # älteren Tags, per Handstart von einem Branch, kennt es sonst nicht. Ohne `ref` holt der
+      # Checkout den Commit des Laufs; bei `--ref <tag>` (release.yml) ist das der Tag selbst.
+      - name: Ablage-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      # PRÜFLAUF (LLH-2214, ADR-0133): Ist der Tag schon veröffentlicht und weicht eine Datei ab
+      # (Nachbau), wird der Job hier rot, bevor die Attestation entsteht. Sonst unterschriebe sie
+      # Bytes, die nie ans Release gehen, und `gh attestation verify` fände für denselben Tag zwei
+      # Herkünfte. Lädt nichts hoch; dieselben Regeln wie unten beim Hochladen.
+      - name: Prüflauf vor dem Herkunftsnachweis
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+        run: werkzeug/scripts/release/assets-ablegen.sh --streng --nur-pruefen "$TAG" versand/*
+
+      # HERKUNFTSNACHWEIS (CI-09, LLH-2214, ADR-0133): eine Attestation über jede Datei, die gleich
+      # ans Release geht, außer den Prüfsummen. Eine `.sha256` belegt nur, dass die Datei heil
+      # ankam; wer das Release ersetzen darf, ersetzt beide. Die Attestation bindet den Digest an
+      # diesen Workflow, Commit und Tag, signiert über Sigstore ohne eigenen Schlüssel. Hier und
+      # nicht in `bauen`: hier liegt der ganze Satz, auch Hinweis, Quellen und Lizenz. Nach dem
+      # Prüflauf und vor dem Hochladen, damit nichts ohne Nachweis am Release hängt. Prüfen:
+      # `gh attestation verify` (docs/betrieb/packaging.md, „Herkunft prüfen“).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            versand/*
+            !versand/*.sha256
+
+      # NIE ERSETZEN (LLH-2214, ADR-0133): am Entwurf ersetzt der Upload (Re-run vor der
+      # Freigabe), am veröffentlichten Release nie. `--streng`: weicht eine Datei ab (Nachbau
+      # eines veröffentlichten Tags), wird der Job rot und lädt nichts hoch.
       - name: Hochladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -337,7 +378,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -lh versand
-          gh release upload "$TAG" versand/* --clobber
+          werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" versand/*
 
   # ── Desktop-Hülle (LFH-721, Bau in desktop.yml) ──────────────────────────────────────
   # Hängt nur an `vorbereiten`, nie an `bauen` — ein roter Server-Build hält den Bau der Hülle
@@ -448,9 +489,16 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -488,9 +536,54 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
+
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -502,17 +595,28 @@ jobs:
       # Startet das Abbild überhaupt? Ein gepushtes, aber nicht startfähiges Abbild (etwa
       # glibc-Versatz, siehe Dockerfile) fiele sonst erst beim Ausrollen auf. Rot hier hält auch
       # das Deployment auf.
+      # Per Digest, nicht per Tag: geprüft wird genau das Abbild, das `abbilder.json` und das
+      # Deployment nennen (LLH-2214).
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          version="$(docker run --rm --platform linux/amd64 "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" sqlite-version)"
+          version="$(docker run --rm --platform linux/amd64 "$BILD" sqlite-version)"
           echo "eingebettetes SQLite: $version"
           [ -n "$version" ] || { echo "FEHLER: Abbild startet, liefert aber keine SQLite-Version." >&2; exit 1; }
           # Die Lizenz kommt aus dem Binary, nicht aus einer zweiten Kopie (LLH-1446).
-          docker run --rm --platform linux/amd64 "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION" lizenz | cmp - LICENSE \
+          docker run --rm --platform linux/amd64 "$BILD" lizenz | cmp - LICENSE \
             || { echo "FEHLER: \`lizenz\` im Abbild weicht von LICENSE ab." >&2; exit 1; }
+
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
 
   # Zweites Abbild, selbes Muster wie `docker` oben: fertige Binaries, kein Build aus Quelle.
   # Eigener Job statt eines weiteren Schritts dort, damit ein Fehler hier das Hauptabbild
@@ -522,9 +626,16 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -559,9 +670,54 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
+
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: karten-service/Dockerfile
@@ -574,12 +730,20 @@ jobs:
       # Wie beim Hauptabbild: startet es, und sind die Werkzeuge da, die der Runner aufruft?
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          bild="ghcr.io/${GITHUB_REPOSITORY,,}-karten-service:$VERSION"
-          docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
-          docker run --rm --platform linux/amd64 --entrypoint sh "$bild" -c 'docker --version && make --version > /dev/null && sqlite3 --version > /dev/null'
+          docker run --rm --platform linux/amd64 "$BILD" --help > /dev/null
+          docker run --rm --platform linux/amd64 --entrypoint sh "$BILD" -c 'docker --version && make --version > /dev/null && sqlite3 --version > /dev/null'
+
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
 
   # Drittes Abbild, selbes Muster wie `docker` oben: fertige Binaries, kein Build aus Quelle.
   # Eigener Job statt eines weiteren Schritts dort, damit ein Fehler hier das Hauptabbild
@@ -589,9 +753,16 @@ jobs:
     needs: [vorbereiten, bauen]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `<abbild>@sha256:…`: genau der Index-Digest, den build-push-action gepusht und der
+    # Herkunftsnachweis unterschrieben hat; der Job `abbilder` legt ihn ans Release (LLH-2214).
+    outputs:
+      abbild: ${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}
+    # `id-token` und `attestations` nur für den Herkunftsnachweis (LLH-2214, ADR-0133).
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -626,9 +797,54 @@ jobs:
         id: tags
         env:
           VERSION: ${{ needs.vorbereiten.outputs.version }}
-        run: echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # `wiederholen.sh` vom Stand dieses Workflows, nicht aus dem Checkout des Tags oben: ein Tag
+      # von vor v1.0.0-alpha.199 hat es nicht, und der Wächter endete beim Nachbau mit „not found“
+      # statt mit seiner Meldung (LLH-2214). Nur die eine Datei.
+      - name: Wiederholungs-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/wiederholen.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # NIE NEU PUSHEN (LLH-2214, ADR-0133): Ist das Release veröffentlicht und liegt `:<version>`
+      # schon in der Registry, können Server das Abbild gezogen und seinen Digest geprüft haben;
+      # ein Nachbau hängte den Tag still auf andere Bytes. Am Entwurf bleibt der Push erlaubt
+      # (Re-run vor der Freigabe). Fehlt das Abbild, wird es gepusht; ist die Registry anders als
+      # mit „not found“ nicht lesbar, ist das rot statt ein Push.
+      - name: Veröffentlichte Version nicht neu pushen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          BILD: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          werkzeug/scripts/wiederholen.sh 3 120 -- sh -c 'gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false) | .tag_name" > "$RUNNER_TEMP/veroeffentlicht.txt"'
+          if ! grep -qxF -- "$TAG" "$RUNNER_TEMP/veroeffentlicht.txt"; then
+            echo "::notice::$TAG ist nicht veröffentlicht; $BILD wird gepusht."
+            exit 0
+          fi
+          if ausgabe="$(docker buildx imagetools inspect "$BILD" 2>&1)"; then
+            echo "::error::$TAG ist veröffentlicht und $BILD liegt schon in der Registry. Ein Nachbau pusht ein veröffentlichtes Abbild nie neu (ADR-0133); das Abbild dieser Version bleibt, wie es ist."
+            exit 1
+          fi
+          if grep -qi 'not found' <<< "$ausgabe"; then
+            echo "::notice::$TAG ist veröffentlicht, $BILD fehlt aber in der Registry; es wird gepusht."
+            exit 0
+          fi
+          echo "$ausgabe" >&2
+          echo "::error::Registry nicht lesbar; ob $BILD schon liegt, bleibt offen. Kein Push."
+          exit 1
+
+      - id: abbild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: push-relais/Dockerfile
@@ -641,11 +857,72 @@ jobs:
       # Wie beim Hauptabbild: startet es?
       - name: Starttest (amd64)
         env:
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          BILD: ${{ steps.tags.outputs.name }}@${{ steps.abbild.outputs.digest }}
         run: |
           set -euo pipefail
-          bild="ghcr.io/${GITHUB_REPOSITORY,,}-push-relais:$VERSION"
-          docker run --rm --platform linux/amd64 "$bild" --help > /dev/null
+          docker run --rm --platform linux/amd64 "$BILD" --help > /dev/null
+
+      # Herkunftsnachweis (LLH-2214, ADR-0133) über den Index-Digest, den build-push-action eben
+      # gepusht hat (beide Architekturen). `push-to-registry` legt ihn zusätzlich als Referrer ans
+      # Abbild. Nach dem Starttest: nur ein Abbild, das startet, bekommt einen Nachweis.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.name }}
+          subject-digest: ${{ steps.abbild.outputs.digest }}
+          push-to-registry: true
+
+  # ── Abbilder per Digest (LLH-2214, ADR-0133) ──────────────────────────────────────
+  # `abbilder.json` nennt die drei Abbilder dieses Release mit dem Index-Digest, den
+  # build-push-action gepusht und der Herkunftsnachweis unterschrieben hat. Vertrag mit dem
+  # Pull-Agenten (LLH-2354): ein Objekt mit `hub`, `karten`, `relais`, jeder Wert
+  # `ghcr.io/<repo>[-karten-service|-push-relais]@sha256:<64 hex>`, kleingeschrieben. Liegt vor der
+  # Freigabe am Entwurf (`freigeben` wartet darauf) und geht als Eingabe `abbilder` ans Deployment;
+  # ein Handstart von deployment.yml liest es vom Release. Ein Tag allein (`:<version>`) sagt dem
+  # Server nicht, ob er die geprüften Bytes zieht.
+  abbilder:
+    name: Abbilder per Digest ans Release
+    needs: [vorbereiten, docker, docker-karten, docker-relais]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      json: ${{ steps.liste.outputs.json }}
+    steps:
+      - name: Ablage-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - name: abbilder.json bauen und ablegen
+        id: liste
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.vorbereiten.outputs.tag }}
+          HUB: ${{ needs.docker.outputs.abbild }}
+          KARTEN: ${{ needs.docker-karten.outputs.abbild }}
+          RELAIS: ${{ needs.docker-relais.outputs.abbild }}
+        run: |
+          set -euo pipefail
+          basis="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # Jeder Wert genau `<abbild dieses Jobs>@sha256:<64 hex>`; ein leerer Output (Schritt
+          # ohne Digest) oder ein fremdes Abbild bricht hier, nicht erst am Server.
+          for paar in "hub|$basis|$HUB" "karten|$basis-karten-service|$KARTEN" "relais|$basis-push-relais|$RELAIS"; do
+            schluessel="${paar%%|*}"; rest="${paar#*|}"; abbild="${rest%%|*}"; wert="${rest#*|}"
+            if [ "${wert%@sha256:*}" != "$abbild" ] || ! [[ "${wert#"$abbild"@sha256:}" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "FEHLER: $schluessel ist nicht $abbild@sha256:<64 hex>: '$wert'." >&2
+              exit 1
+            fi
+          done
+          mkdir -p ablage
+          jq -n --arg hub "$HUB" --arg karten "$KARTEN" --arg relais "$RELAIS" \
+            '{hub: $hub, karten: $karten, relais: $relais}' > ablage/abbilder.json
+          cat ablage/abbilder.json
+          echo "json=$(jq -c . ablage/abbilder.json)" >> "$GITHUB_OUTPUT"
+          werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" ablage/abbilder.json
 
   # ── Freigabe (LFH-1054) ───────────────────────────────────────────────────────────
   # Der einzige Weg zu einem veröffentlichten Release. `!cancelled()` plus Einzelprüfung statt
@@ -656,7 +933,7 @@ jobs:
   # da — alles kein Fehler.
   freigeben:
     name: Release freigeben
-    needs: [vorbereiten, bauen, windows-smoke, veroeffentlichen, desktop, docker, docker-karten, docker-relais]
+    needs: [vorbereiten, bauen, windows-smoke, veroeffentlichen, desktop, docker, docker-karten, docker-relais, abbilder]
     if: >-
       ${{ !cancelled() && inputs.freigeben
       && needs.vorbereiten.result == 'success'
@@ -666,6 +943,7 @@ jobs:
       && needs.docker.result == 'success'
       && needs.docker-karten.result == 'success'
       && needs.docker-relais.result == 'success'
+      && needs.abbilder.result == 'success'
       && (needs.vorbereiten.outputs.desktop != 'true' || needs.desktop.result == 'success') }}
     runs-on: ubuntu-latest
     # Das erste stabile Release kommentiert die ganze Historie; die Kommentare laufen der Reihe
@@ -816,16 +1094,19 @@ jobs:
   # obwohl `freigeben` grün war (alpha.99 und alpha.100, LFH-1137).
   deployment:
     name: Deployment alpha anlegen
-    needs: [vorbereiten, freigeben]
+    needs: [vorbereiten, freigeben, abbilder]
     if: >-
       ${{ !cancelled() && inputs.freigeben
       && needs.freigeben.result == 'success'
       && contains(needs.vorbereiten.outputs.tag, '-alpha.') }}
+    # `contents: read`: deployment.yml liest `abbilder.json` vom Release, wenn die Eingabe fehlt.
     permissions:
+      contents: read
       deployments: write
     uses: ./.github/workflows/deployment.yml
     with:
       tag: ${{ needs.vorbereiten.outputs.tag }}
+      abbilder: ${{ needs.abbilder.outputs.json }}
 
   # ── Vorabkanäle der Desktop-Hülle (LLH-1280, LLH-1545) ──────────────────────────────
   # Alpha-Hüllen lesen `releases/download/desktop-alpha/latest.json`, Beta-Hüllen
@@ -903,7 +1184,7 @@ jobs:
             fi
             entscheidung="$(mise exec -- node scripts/release/desktop-kanal.mjs --kanal "$kanal" --neu neu/latest.json --alt alt/latest.json)"
             if [ "$entscheidung" = "hochladen" ]; then
-              gh release upload "$kanal" neu/latest.json --clobber
+              gh release upload "$kanal" neu/latest.json --clobber # kanal-asset: ersetzt gewollt
               echo "::notice::$kanal zeigt auf $TAG."
             fi
           done

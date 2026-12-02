@@ -122,6 +122,78 @@ laufendes System beantwortbar ist, welche Version ausgeliefert wurde.
 > `libsqlite` sinnvoller wäre (CVE schließt dann per Paketmanager statt per Rebuild),
 > ist eine offene Abwägung und hier bewusst nicht entschieden.
 
+## Herkunft prüfen (LLH-2214)
+
+Eine `.sha256` neben der Datei belegt nur, dass der Download heil ankam: wer das Release ändern
+darf, ersetzt Datei und Prüfsumme zusammen. Deshalb trägt jede Server-Datei eines Release und
+jedes eigene Abbild einen **Herkunftsnachweis** (Attestation nach SLSA, signiert über Sigstore,
+[ADR-0133](../architektur/entscheidungen/ADR-0133-server-dateien-und-eigene-abbilder-eines-release-tragen-einen-herkunftsnachweis.md)).
+Er bindet den SHA-256 der Datei an den Workflow `artefakte.yml` dieses Repositorys, den Commit
+und den Tag, mit dem er lief. Einen Schlüssel gibt es dabei nicht: die CI meldet sich für jeden
+Lauf mit ihrem OIDC-Token bei Sigstore an und bekommt ein kurzlebiges Zertifikat.
+
+**Was einen Nachweis hat** (Job `veroeffentlichen` bzw. die Docker-Jobs in `artefakte.yml`):
+
+- jede Datei am Release, die dieser Job hochlädt, außer den `*.sha256`: `lifeline-hub` für
+  Linux (x86_64, arm64), macOS (arm64) und Windows (x86_64), `karten-service` und `push-relais`
+  für Linux, die Software-Stückliste (`…-sbom.zip`), Drittanbieter-Hinweis und -Quellen und die
+  Lizenz;
+- die Abbilder `ghcr.io/rubenvitt/lifeline-hub`, `…-karten-service` und `…-push-relais`, über den
+  Digest des Multi-Arch-Index (beide Architekturen). Der Nachweis liegt bei GitHub und zusätzlich
+  als Referrer am Abbild in der Registry.
+
+Ohne Nachweis bleiben die Desktop-Pakete (macOS signiert und notarisiert, Updates über die
+Signatur des Updaters, `desktop-app.md`), die APK (signiert, `android-app.md`) und die iOS-App
+(TestFlight).
+
+**Eine Datei prüfen** (die [GitHub-CLI](https://cli.github.com) `gh` und Netz genügen; sie holt
+den Nachweis von GitHub und den Vertrauensanker von Sigstore):
+
+```bash
+gh release download v<version> --repo rubenvitt/lifeline-hub \
+  --pattern 'lifeline-hub-<version>-x86_64-unknown-linux-gnu'
+gh attestation verify lifeline-hub-<version>-x86_64-unknown-linux-gnu --repo rubenvitt/lifeline-hub \
+  --signer-workflow rubenvitt/lifeline-hub/.github/workflows/artefakte.yml --source-ref refs/tags/v<version>
+```
+
+**Ein Abbild prüfen:** erst den Digest des Index lesen (Zeile `Digest:`), dann über ihn prüfen,
+nie über den Tag. Ein Tag kann sich bewegen, der Digest nicht.
+
+```bash
+docker buildx imagetools inspect ghcr.io/rubenvitt/lifeline-hub:<version>
+gh attestation verify oci://ghcr.io/rubenvitt/lifeline-hub@sha256:<digest> --repo rubenvitt/lifeline-hub \
+  --signer-workflow rubenvitt/lifeline-hub/.github/workflows/artefakte.yml --source-ref refs/tags/v<version>
+```
+
+Für `karten-service` und `push-relais` dasselbe mit `ghcr.io/rubenvitt/lifeline-hub-karten-service`
+bzw. `ghcr.io/rubenvitt/lifeline-hub-push-relais`. Die drei Digests stehen seit LLH-2214 auch in
+`abbilder.json` am Release (`{"hub": "…@sha256:…", "karten": …, "relais": …}`); dieselben nennt
+das Deployment im Payload (`payload.abbilder`). Die Datei selbst trägt keinen Nachweis: sie sagt,
+welches Abbild gemeint ist, belegt wird es erst mit `gh attestation verify`. Wer streng prüft, hängt
+`--deny-self-hosted-runners` an: alle Jobs laufen auf Runnern von GitHub
+([ADR-0078](../architektur/entscheidungen/ADR-0078-alle-ci-jobs-laufen-auf-github.md)).
+
+**Was „bestanden“ heißt:** die Datei hat genau die Bytes, die `artefakte.yml` dieses Repositorys
+beim Lauf für diesen Tag gebaut hat. Es heißt nicht, dass der Code fehlerfrei ist, und nicht, dass
+das Release veröffentlicht wurde (auch ein Entwurf trägt Nachweise). **Was scheitert:** eine
+fremde oder veränderte Datei (kein Nachweis zu ihrem Digest), ein Bau in einem anderen
+Repository oder Workflow, und ein Nachbau, den jemand per Handstart von einem Branch statt vom
+Tag gestartet hat (dessen `--source-ref` ist der Branch). Nachbauten deshalb immer mit
+`gh workflow run artefakte.yml --ref v<version> -f tag=v<version>` starten, wie `release.yml` es
+tut. Die Einträge stehen im öffentlichen Transparenzlog von Sigstore; das Repository ist ohnehin
+öffentlich.
+
+**Ein veröffentlichtes Release ändert sich nicht.** Betreiber können Dateien und Abbilder schon
+geladen und geprüft haben. `scripts/release/assets-ablegen.sh` legt die Dateien ab: am Entwurf
+ersetzt es, am veröffentlichten Release lädt es nur fehlende hoch. Ob eine vorhandene gleich ist,
+liest es aus dem `digest` der Release-API (ältere Assets ohne `digest`: herunterladen und selbst
+rechnen). Eine abweichende Server-Datei, Prüfsumme oder `abbilder.json` macht den Lauf rot, und
+schon **vor** dem Nachweis: ein Prüflauf (`--nur-pruefen`) steht vor der Attestation, damit ein
+Nachbau keinen zweiten Nachweis für Bytes bekommt, die nie ans Release gehen. Die Docker-Jobs
+pushen `:<version>` eines veröffentlichten Release nicht neu. Asset-Namen bestehen nur aus
+`A-Z a-z 0-9 . _ + -`. Eine kaputte Datei an einem veröffentlichten Release ersetzt nur, wer sie
+dort von Hand löscht und den Lauf wiederholt.
+
 ## Starten
 
 ```bash
