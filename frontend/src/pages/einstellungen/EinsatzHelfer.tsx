@@ -444,6 +444,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const zielFrei = bestaetigenFuer
     ? findTracker(liste, bestaetigenZiel, bestaetigenFuer.id) == null
     : true;
+  // Ortungsgerät gibt es nur mit Ziel (sonst 422): ohne Einheit oder Fahrzeug weder vorgewählt
+  // noch wählbar.
+  const ortungsgeraetWaehlbar = bestaetigenFuer?.wants_tracking === true && bestaetigenZiel != null;
   // „Nur Person orten“ gibt es nur mit gewählter Person, sonst entstünde ein Helfer ohne Ortung.
   const konfliktAktionen = belegt
     ? [
@@ -471,7 +474,10 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       // Bindet die Bestätigung an das Ziel, das der Dialog zeigt (LLH-2194): hat der Helfer es
       // seither geändert, lehnt der Server mit 409 `target_changed` ab.
       ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
-      is_tracker: aktion === 'nur-person' ? false : h.wants_tracking && w.is_tracker,
+      is_tracker:
+        aktion === 'nur-person'
+          ? false
+          : h.wants_tracking && w.is_tracker && (ziel ?? h.target) != null,
       // Ohne Personenfeld die bestehende Zuordnung mitschicken, sonst löste eine Änderung
       // (z. B. des Ziels) eine aufgenommene Kraft still.
       ...((personFeld ? w.person_id : h.person?.id) != null
@@ -707,6 +713,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
           ziel: zielSchluessel(bestaetigenFuer?.target),
           is_tracker:
             bestaetigenFuer?.wants_tracking === true &&
+            bestaetigenFuer.target != null &&
             (bestaetigenFuer.state === 'aktiv' ? bestaetigenFuer.is_tracker : zielFrei),
         }}
         erfassenText="Bestätigen"
@@ -752,7 +759,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
               valuePropName="checked"
               abstand={personFeld ? undefined : 'ohne'}
             >
-              <Checkbox disabled={!bestaetigenFuer.wants_tracking}>
+              <Checkbox disabled={!ortungsgeraetWaehlbar}>
                 {zielFrei
                   ? 'Ortungsgerät: dieses Gerät meldet die Position des Ziels'
                   : 'Ortungsgerät: ersetzt das bisherige Ortungsgerät des Ziels'}

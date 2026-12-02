@@ -256,6 +256,34 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     });
   });
 
+  it('wählt „Ortungsgerät“ ohne Ziel weder vor noch an, erst mit gewähltem Ziel', async () => {
+    const { aufrufe } = stelleBereit({ helpers: [helfer(2, 'unbestaetigt', { target: null })] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    const haken = within(dialog).getByRole('checkbox');
+    expect(haken).toBeDisabled();
+    expect(haken).not.toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({ is_tracker: false });
+  });
+
+  it('gibt „Ortungsgerät“ frei, sobald die Leitung einem Helfer ohne Ziel eines wählt', async () => {
+    const { aufrufe } = stelleBereit({ helpers: [helfer(2, 'unbestaetigt', { target: null })] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ziel' }));
+    await userEvent.click(await screen.findByTitle('Einheit Zug 1'));
+    const haken = within(dialog).getByRole('checkbox');
+    await waitFor(() => expect(haken).toBeEnabled());
+    await userEvent.click(haken);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({ is_tracker: true, target: { kind: 'unit', id: 4 } });
+  });
+
   it('schickt die Person einer aufgenommenen Kraft beim Ändern wieder mit', async () => {
     const { aufrufe } = stelleBereit({
       helpers: [helfer(5, 'aktiv', { person: { id: 31, name: 'Anna Berg' } })],
