@@ -102,7 +102,7 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
   Mitänderungsregel.
 - **App:** `hilfe/bilder.ts` bindet die Dateien als Adressen ein (`?url`), `hilfe/HilfeBild.tsx`
   setzt sie über den Prop `bild` von `Markdown` ein (lazy, Rahmen). Andere Markdown-Einbauorte
-  bleiben ohne Renderer. Im Build liegen die Bilder unter `/assets/doku/`, **nicht im
+  bleiben ohne Renderer und zeigen statt eines Bildes nur seinen Alt-Text (LLH-2204). Im Build liegen die Bilder unter `/assets/doku/`, **nicht im
   Precache**, sondern im Laufzeit-Cache `lifeline-doku-bilder` (`CacheFirst`, 30 Tage,
   `vite.config.ts`): einmal angesehen, ohne Netz wieder da; ein nie gesehenes zeigt seinen
   Alt-Text. Im Druck gelten Breite und Umbruch aus `druck/druck.css`.
