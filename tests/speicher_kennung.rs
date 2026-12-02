@@ -25,7 +25,10 @@ async fn me_liefert_die_speicherkennung_stabil_ueber_einen_neustart() {
         kennung,
         lifeline_hub::instanz::identitaet::speicher_kennung(&identitaet.kennung)
     );
-    assert_ne!(kennung, identitaet.kennung, "die Kopplungskennung geht nicht hinaus");
+    assert_ne!(
+        kennung, identitaet.kennung,
+        "die Kopplungskennung geht nicht hinaus"
+    );
 
     // Neuer Server auf derselben Datenbank (Neustart, Wiederherstellung): dieselbe Kennung.
     let zweiter = lifeline_hub::app::build_router(test_state(&pool, &LiveHub::new()));

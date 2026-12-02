@@ -92,7 +92,15 @@ async fn queue_eintrag_einer_fremden_instanz_ist_412_und_schreibt_nichts() {
     let uri = format!("/api/incidents/{e}/etb");
     let body = r#"{"von":"ELW 1","an":"ELW 1","typ":"meldung","inhalt":"Fremde Instanz","client_id":"instanz-fremd-1"}"#;
 
-    let status = senden(&app, &uri, &admin, body, id, Some("ffffffffffffffffffffffffffffffff")).await;
+    let status = senden(
+        &app,
+        &uri,
+        &admin,
+        body,
+        id,
+        Some("ffffffffffffffffffffffffffffffff"),
+    )
+    .await;
     assert_eq!(status, StatusCode::PRECONDITION_FAILED);
     assert!(
         !inhalte(&app, &admin, e)
