@@ -15,6 +15,10 @@ pub enum AppError {
     /// veralteter Tab darf die gültige Session des aktuell angemeldeten Benutzers nicht über den
     /// globalen Logout-Pfad beenden.
     OfflineQueueBenutzerMismatch,
+    /// Offline-Queue-Eintrag stammt aus dem Browserspeicher einer anderen Instanz unter derselben
+    /// Origin (412, LLH-2205, ADR-0128). Gleicher Weg wie oben: die Zeile bleibt liegen, keine
+    /// Abmeldung.
+    OfflineQueueInstanzMismatch,
     /// Die Sitzung gehört inzwischen einem anderen Benutzer als dem, den der schreibende Tab
     /// erwartet (412, LFH-387). Aus demselben Grund wie oben kein 401.
     SitzungsBenutzerMismatch,
@@ -197,6 +201,9 @@ impl std::fmt::Display for AppError {
             AppError::OfflineQueueBenutzerMismatch => {
                 write!(f, "Offline-Eintrag gehört zu einem anderen Benutzer")
             }
+            AppError::OfflineQueueInstanzMismatch => {
+                write!(f, "Offline-Eintrag gehört zu einer anderen Instanz")
+            }
             AppError::SitzungsBenutzerMismatch => {
                 write!(f, "Die Sitzung gehört inzwischen einem anderen Benutzer")
             }
@@ -257,6 +264,7 @@ impl AppError {
         match self {
             AppError::Unauthorized => StatusCode::UNAUTHORIZED,
             AppError::OfflineQueueBenutzerMismatch => StatusCode::PRECONDITION_FAILED,
+            AppError::OfflineQueueInstanzMismatch => StatusCode::PRECONDITION_FAILED,
             AppError::SitzungsBenutzerMismatch => StatusCode::PRECONDITION_FAILED,
             AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_) => {
                 StatusCode::FORBIDDEN
@@ -631,6 +639,21 @@ mod tests {
             StatusCode::PRECONDITION_FAILED
         );
         assert_eq!(AppError::Unauthorized.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    /// LLH-2205: eine vorgemerkte Zeile einer anderen Instanz (gleiche Origin) nimmt denselben
+    /// Weg wie der Benutzer-Konflikt (412, Zeile bleibt liegen, keine Abmeldung), mit eigener
+    /// Meldung.
+    #[test]
+    fn offline_queue_instanzwechsel_ist_412_mit_eigener_meldung() {
+        assert_eq!(
+            AppError::OfflineQueueInstanzMismatch.status(),
+            StatusCode::PRECONDITION_FAILED
+        );
+        assert_ne!(
+            AppError::OfflineQueueInstanzMismatch.to_string(),
+            AppError::OfflineQueueBenutzerMismatch.to_string()
+        );
     }
 
     /// LFH-387: ein veralteter Tab schreibt unter einer inzwischen fremden Sitzung. Wie der

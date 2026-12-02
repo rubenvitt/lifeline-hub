@@ -46,13 +46,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c7yx0mzvekxgo5hr211cb4uj
 - Produces: `MeAntwort.speicher_kennung: String`; Kopf-Konstante `OFFLINE_QUEUE_INSTANZ_HEADER = "x-offline-queue-instanz"`.
 - Produces: `AppError::OfflineQueueInstanzMismatch` → 412, Fehlercode-Text englisch/maschinenlesbar wie bei `OfflineQueueBenutzerMismatch`.
 
-- [ ] Unit-Test: `speicher_kennung("00000000-0000-4000-8000-000000000000")` hat Länge 32, ist Hex-klein, ist deterministisch und ≠ Eingabe; erwarteten Wert einmal mit `printf 'lifeline-speicher\0%s' … | sha256sum | cut -c1-32` bestimmen und fest eintragen.
-- [ ] Implementieren; in `main.rs` direkt nach `load_or_create` setzen.
-- [ ] `me`-Handler: Wert aus dem OnceLock; ist er nicht gesetzt (Tests ohne `main`), `load_or_create(&pool)` lesen und daraus ableiten (die Kennung liegt in der DB, das Ergebnis ist dasselbe). Gleiche Rückfallregel in `fordere_offline_queue_benutzer`, das dafür keinen Pool hat: ist der OnceLock leer, wird der Instanz-Kopf **nicht** geprüft. Test-Setup (`tests/`-Helfer, der den Server baut) setzt den OnceLock aus der Test-DB, damit die 412-Prüfung testbar ist; wenn das OnceLock prozessweit über Tests kollidiert, stattdessen die Kennung im `AppState` ablegen (Entscheidung beim Bauen, Signatur der 26 Aufrufer bleibt).
-- [ ] Integrationstests: (a) `GET /api/auth/me` enthält `speicher_kennung` mit 32 Zeichen; zweimal Server mit derselben DB bauen → gleicher Wert. (b) Queue-Anfrage (z. B. ETB-Eintrag mit `X-Offline-Queue-Benutzer-Id`) mit fremdem `X-Offline-Queue-Instanz` → 412, nichts geschrieben. (c) ohne Instanz-Kopf → wie bisher 2xx.
-- [ ] Codegen laufen lassen, `types.generated.ts`/`openapi.json` committen.
-- [ ] `cargo test` gezielt (Unit + neue Integrationstests + bestehende `auth`-Tests), `cargo clippy -p lifeline-hub -- -D warnings`.
-- [ ] Commit `feat(offline): Speicherkennung der Instanz in /me und Queue-Kopf (LLH-2205)`.
+- [x] Unit-Test: `speicher_kennung("00000000-0000-4000-8000-000000000000")` hat Länge 32, ist Hex-klein, ist deterministisch und ≠ Eingabe; erwarteten Wert einmal mit `printf 'lifeline-speicher\0%s' … | sha256sum | cut -c1-32` bestimmen und fest eintragen.
+- [x] Implementieren; in `main.rs` direkt nach `load_or_create` setzen.
+- [x] `me`-Handler: Wert aus dem OnceLock; ist er nicht gesetzt (Tests ohne `main`), `load_or_create(&pool)` lesen und daraus ableiten (die Kennung liegt in der DB, das Ergebnis ist dasselbe). Gleiche Rückfallregel in `fordere_offline_queue_benutzer`, das dafür keinen Pool hat: ist der OnceLock leer, wird der Instanz-Kopf **nicht** geprüft. Test-Setup (`tests/`-Helfer, der den Server baut) setzt den OnceLock aus der Test-DB, damit die 412-Prüfung testbar ist; wenn das OnceLock prozessweit über Tests kollidiert, stattdessen die Kennung im `AppState` ablegen (Entscheidung beim Bauen, Signatur der 26 Aufrufer bleibt).
+- [x] Integrationstests: (a) `GET /api/auth/me` enthält `speicher_kennung` mit 32 Zeichen; zweimal Server mit derselben DB bauen → gleicher Wert. (b) Queue-Anfrage (z. B. ETB-Eintrag mit `X-Offline-Queue-Benutzer-Id`) mit fremdem `X-Offline-Queue-Instanz` → 412, nichts geschrieben. (c) ohne Instanz-Kopf → wie bisher 2xx.
+- [x] Codegen laufen lassen, `types.generated.ts`/`openapi.json` committen.
+- [x] `cargo test` gezielt (Unit + neue Integrationstests + bestehende `auth`-Tests), `cargo clippy -p lifeline-hub -- -D warnings`.
+- [x] Commit `feat(offline): Speicherkennung der Instanz in /me und Queue-Kopf (LLH-2205)`.
 
 ### Task 2: Client – Identität aus Benutzer-ID und Speicherkennung
 

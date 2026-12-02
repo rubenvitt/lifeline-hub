@@ -46,6 +46,8 @@ mod replay_lesesperre;
 mod sitzung_benutzerwechsel;
 #[path = "../sitzungen.rs"]
 mod sitzungen;
+#[path = "../speicher_kennung.rs"]
+mod speicher_kennung;
 #[path = "../totp_einrichtung.rs"]
 mod totp_einrichtung;
 #[path = "../verwaltung_bereitschaft.rs"]

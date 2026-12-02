@@ -278,6 +278,10 @@ name = "buendel_zugang"
 path = "tests/buendel_zugang/main.rs"
 
 [[test]]
+name = "offline_queue_instanz"
+path = "tests/offline_queue_instanz.rs"
+
+[[test]]
 name = "admin_audit"
 path = "tests/admin_audit.rs"
 

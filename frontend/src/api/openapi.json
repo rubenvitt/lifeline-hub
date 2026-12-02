@@ -16346,6 +16346,9 @@
           },
           {
             "type": "object",
+            "required": [
+              "speicher_kennung"
+            ],
             "properties": {
               "geraet": {
                 "oneOf": [
@@ -16363,6 +16366,10 @@
                   "null"
                 ],
                 "description": "Öffentliche Kennung der Sitzung dieser Anfrage (LFH-1092, nie der Token-Hash). Ein Tab, der\nabgemeldet hat, dessen Server-Abmeldung aber scheiterte, erkennt daran die alte Sitzung und\nübernimmt sie nicht wieder (LLH-1535); jede neue Anmeldung bekommt eine neue Kennung. Fehlt\nbei Altsitzungen ohne Kennung."
+              },
+              "speicher_kennung": {
+                "type": "string",
+                "description": "Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im\nBrowserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der\nInstanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich."
               }
             }
           }

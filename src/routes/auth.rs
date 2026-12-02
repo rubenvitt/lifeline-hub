@@ -550,10 +550,21 @@ pub async fn me(
         }
     };
     let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
+    let speicher_kennung = match crate::instanz::speicher_kennung_aktuell() {
+        Some(k) => k.to_string(),
+        // Ohne `main` (Tests): dieselbe Ableitung aus der Kennung in der DB.
+        None => crate::instanz::identitaet::speicher_kennung(
+            &crate::instanz::identitaet::load_or_create(&state.pool)
+                .await
+                .map_err(|e| AppError::Internal(e.to_string()))?
+                .kennung,
+        ),
+    };
     Ok(Json(MeAntwort {
         benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
         sitzung: sitzung.map(|SitzungKennung(k)| k),
+        speicher_kennung,
     }))
 }
 
@@ -570,6 +581,10 @@ pub struct MeAntwort {
     /// bei Altsitzungen ohne Kennung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sitzung: Option<String>,
+    /// Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
+    /// Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
+    /// Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.
+    pub speicher_kennung: String,
 }
 
 #[derive(Debug, Deserialize)]
