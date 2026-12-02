@@ -1,6 +1,6 @@
 # 7. Verteilungssicht
 
-Stand: 02.12.2026 (Pflichtnummern von der Prüf-App, ADR-0131; Herkunftsnachweis der Server-Dateien und Abbilder, Abbilder per Digest im Deployment, unveränderliche Releases, ADR-0133; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
+Stand: 02.12.2026 (Signier- und Release-Geheimnisse nur in Environments, Tag-Herkunft vor dem Signieren, ADR-0132; Pflichtnummern von der Prüf-App, ADR-0131; Herkunftsnachweis der Server-Dateien und Abbilder, Abbilder per Digest im Deployment, unveränderliche Releases, ADR-0133; Schlüsselspeicher des Matrix-Ausgangs unter `matrix/`, LLH-2094; Helfer-App über TestFlight und als APK, ADR-0101; Push-Relais hinter Cloudflare mit Proxy-Liste, LLH-2080; Push-Relais für iOS, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Testjobs auf Kanal-Branches laufen zu Ende, ADR-0091; Android-App als APK, LLH-1989; CI nur auf GitHub, ADR-0078; Geheimnisspeicher und Abrufe der Adapter, LLH-2017; iOS-App über TestFlight, LLH-1978; ein Workflow je Ereignis, Ruleset-Prüfung, kein „Baut mit Ziel-Branch“; LLH-1896/1895/1899).
 
 Lifeline Hub läuft als **ein Serverprozess** (`lifeline-hub`) mit eingebettetem Frontend und
 SQLite. Die Endgeräte greifen über Browser, installierte PWA, Desktop-App, iOS-App oder Android-App darauf zu. Einen
@@ -230,7 +230,7 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
   entstehen danach und halten nichts auf (Job `desktop-alpha` in `artefakte.yml`, `desktop.yml`).
 - Die iOS-App geht nach der Freigabe eines Beta- oder stabilen Tags zu TestFlight (Job `ios` in
   `artefakte.yml`, `ios.yml`, `scripts/ios/testflight.sh`), nie bei Alpha; ein roter Upload hält
-  das Release nicht auf. `ios.yml` lässt sich auch von Hand mit einem Tag starten. Signiert wird
+  das Release nicht auf. `ios.yml` lässt sich auch von Hand starten, mit dem Tag als Ref. Signiert wird
   automatisch über einen App-Store-Connect-API-Schlüssel ([`ios-app.md`](../betrieb/ios-app.md)).
 - Die Android-App baut nach der Freigabe jedes Tags der Kanäle `alpha`, `beta` und `main` eine
   signierte APK (Job `android` in `artefakte.yml`, `android.yml`, `scripts/android/release-apk.sh`)
@@ -265,6 +265,12 @@ Brüche, die erst der Build oder ein Test zeigt, fallen so auf `alpha` auf (11.2
   eigene Abbild über seinen Index-Digest trägt eine Attestation von `artefakte.yml`
   (`actions/attest-build-provenance`, Sigstore ohne eigenen Schlüssel). Geprüft wird mit
   `gh attestation verify` ([`packaging.md`](../betrieb/packaging.md), „Herkunft prüfen“).
+- Geheimnisse ([ADR-0132](entscheidungen/ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md)):
+  Signierschlüssel (Desktop, iOS, Android) liegen nur im Environment `signatur` (nur Tags `v*`),
+  der Schlüssel der Release-App nur in `release` (nur `alpha`, `beta`, `main`). Vor jedem
+  Signierschritt prüft ein Job `herkunft` mit `scripts/release/tag-herkunft.sh`, dass der Tag
+  auf seinem Kanal-Branch liegt und der Lauf am Tag gestartet ist; Tags setzt nur die
+  Release-App (Tag-Ruleset). Einrichtung und Probe: [`environments.md`](../betrieb/environments.md).
 - Regeln für Release-Skripte: [`scripts/AGENTS.md`](../../scripts/AGENTS.md); Ablauf und
   Signaturschlüssel der Desktop-App: [`desktop-app.md`](../betrieb/desktop-app.md).
 - **Wo die CI läuft** ([ADR-0078](entscheidungen/ADR-0078-alle-ci-jobs-laufen-auf-github.md)):

@@ -328,13 +328,16 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   rot, liegt der Build in TestFlight, ist aber nicht (vollständig) verteilt: den Handstart
   wiederholen oder in App Store Connect von Hand zuweisen.
 - **Handstart** (auch zum Nachholen nach einer Störung bei Apple): Actions → „iOS-App
-  (TestFlight)“ → „Run workflow“ mit dem Tag, etwa `v1.0.0-beta.3`. Andere Vorabkanäle (`-rc.1`)
+  (TestFlight)“ → „Run workflow“, unter „Use workflow from“ den **Tag** wählen und denselben Tag
+  eingeben, etwa `v1.0.0-beta.3`. Mit einem Branch als Ref bricht der Job „Tag-Herkunft prüfen“
+  ab (Environment `signatur`, nur Tags `v*`, LLH-2211). Andere Vorabkanäle (`-rc.1`)
   weist das Skript ab, ebenso Alpha-Tags von vor LLH-1988: der Lauf nutzt das Skript des Tags.
-- **Vorab-Build** (Handstart mit „stand“): baut einen Branch oder Commit statt des Tags, etwa
-  solange `alpha` rot ist und kein Release entsteht. Der Tag gibt dann nur Kanal und Gruppen vor
-  und muss zur Workspace-Version dieses Stands passen; „Was testen“ nennt den Stand statt der
-  Release-Notizen. Per Kommandozeile:
-  `gh workflow run ios.yml --ref <branch> -f tag=v1.0.0-alpha.195 -f stand=<branch>`.
+- **Vorab-Build** (Handstart mit „stand“): baut den Kopf von `alpha`, `beta` oder `main` statt
+  des Tags, etwa solange `alpha` rot ist und kein Release entsteht; andere Branches und Commits
+  nimmt der Lauf seit LLH-2211 nicht mehr an. Der Stand muss auf dem Kanal des Tags liegen, der Tag
+  gibt Kanal und Gruppen vor und muss zur Workspace-Version dieses Stands passen; „Was testen“
+  nennt den Stand statt der Release-Notizen. Ref ist auch hier der Tag. Per Kommandozeile:
+  `gh workflow run ios.yml --ref v1.0.0-alpha.195 -f tag=v1.0.0-alpha.195 -f stand=alpha`.
 - **Xcode:** gebaut wird mit Xcode 26.6 auf dem Runner `macos-26` (`ios.yml`, `ios-pruefung.yml`).
   App Store Connect nimmt seit dem 28.04.2026 nur Builds mit Xcode 26 und dem iOS-26-SDK an und
   nie einen Build aus einer Beta von Xcode. Lokal hochladen geht deshalb nur mit einem
@@ -354,9 +357,11 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
 Signiert wird **automatisch** über einen App-Store-Connect-API-Schlüssel: `xcodebuild` mit
 `-allowProvisioningUpdates` und `-authenticationKey*` holt Verteilzertifikat und Profil selbst
 (cloud-verwaltet). Auf dem Runner liegt kein Zertifikat; der Schlüssel liegt nur während des
-Laufs mit Rechten 600 in einem Wegwerf-Ordner.
+Laufs mit Rechten 600 in einem Wegwerf-Ordner. Die Signier-Secrets liegen seit LLH-2211 nur im Environment `signatur` (Deployment-Refs nur Tags `v*`), nie als Repository-Secret; signiert wird nur ein Tag der Release-App auf seinem Kanal ([ADR-0132](../architektur/entscheidungen/ADR-0132-signier-und-release-geheimnisse-liegen-nur-in-environments-mit-ref-regeln.md), Einrichtung: [environments.md](environments.md)). Eine Kopie
+der drei Secrets liegt im Environment `helfer-pr` (Pflichtprüfer Ruben) für PR-Bauten der
+Helfer-App ([helfer-app.md](helfer-app.md)).
 
-| Secret (GitHub, Repository) | Inhalt |
+| Secret (GitHub, Environment `signatur`) | Inhalt |
 |---|---|
 | `APP_STORE_CONNECT_KEY_ID` | Schlüssel-ID des API-Schlüssels |
 | `APP_STORE_CONNECT_ISSUER_ID` | Issuer-ID (App Store Connect → Benutzer und Zugriffsrechte → Integrationen) |
@@ -368,9 +373,13 @@ hat nur die Rolle „Entwickler“ und reicht für den Upload nicht; deshalb ein
 Setzen, ohne dass ein Wert im Terminal erscheint, die `.p8` nur über eine Datei:
 
 ```bash
-gh secret set APP_STORE_CONNECT_KEY_ID
-gh secret set APP_STORE_CONNECT_ISSUER_ID
-gh secret set APP_STORE_CONNECT_KEY_P8 < AuthKey_<Schlüssel-ID>.p8
+gh secret set APP_STORE_CONNECT_KEY_ID --env signatur
+gh secret set APP_STORE_CONNECT_ISSUER_ID --env signatur
+gh secret set APP_STORE_CONNECT_KEY_P8 --env signatur < AuthKey_<Schlüssel-ID>.p8
+# Kopie für PR-Bauten der Helfer-App (nur nach Freigabe je Lauf)
+gh secret set APP_STORE_CONNECT_KEY_ID --env helfer-pr
+gh secret set APP_STORE_CONNECT_ISSUER_ID --env helfer-pr
+gh secret set APP_STORE_CONNECT_KEY_P8 --env helfer-pr < AuthKey_<Schlüssel-ID>.p8
 ```
 
 Die `.p8` lässt sich in App Store Connect nur einmal laden. Ablage wie die übrigen Schlüssel in
@@ -394,7 +403,12 @@ Bevor der erste Upload gelingt (Aufgabe 10.1 der Change):
    Developer Forum ([Thread 698117](https://developer.apple.com/forums/thread/698117)) nennen für
    den Export mit cloud-verwalteter Signierung nur Schlüssel mit der Rolle **Admin** als
    erfolgreich; ein App-Manager-Schlüssel scheitert dort mit „Cloud signing permission error“.
-   Scheitert der erste Upload so, den Schlüssel mit der Rolle Admin neu anlegen.
+   Scheitert der erste Upload so, den Schlüssel mit der Rolle Admin neu anlegen. **Rolle prüfen
+   (LLH-2211):** Ein Admin-Schlüssel darf in App Store Connect alles, auch Nutzer und Verträge.
+   Läuft der Upload mit einem neuen App-Manager-Schlüssel durch (Probe: Handstart von
+   `ios.yml` am letzten Tag), den Admin-Schlüssel widerrufen und die drei Secrets in `signatur`
+   und `helfer-pr` ersetzen; sonst bleibt Admin, und der Schlüssel liegt nur in diesen beiden
+   Environments.
 4. **Tester einladen:** Die Gruppen „Intern“ und „Extern“ legt der erste Lauf von `verteilen` an.
    Danach in App Store Connect → TestFlight die Tester eintragen. Für „Extern“ zusätzlich unter
    „Testinformationen“ Beschreibung, Feedback-Mail und Kontakt ausfüllen, die Apple für das
