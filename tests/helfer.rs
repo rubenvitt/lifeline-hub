@@ -212,18 +212,39 @@ async fn einladung_bleibt_nach_dem_wiederoeffnen_beendet() {
     assert!(einloesen(&pool, v["code"].as_str().unwrap()).await.is_ok());
 }
 
+/// Ortung als Häkchen (LLH-2391, Entscheidung 4): ohne „Ortung im Einsatz“ gibt es Einladung,
+/// Zielliste und Einlösen; die Kraft wird nur nicht geortet.
 #[tokio::test]
-async fn ohne_ortung_der_org_keine_einladung() {
+async fn einladung_ohne_ortungsschalter_geht() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
     let (s, v) = einladen(&app, &admin, einsatz, json!({})).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM helfer_einladung")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(n, 0);
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let code = v["code"].as_str().unwrap().to_string();
+
+    let a = ziele(&app, &code).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(a.body["targets"][0]["id"], einheit, "{}", a.body);
+    assert_eq!(a.body["tracking_allowed"], false, "{}", a.body);
+    assert_eq!(a.body["person_tracking_allowed"], false, "{}", a.body);
+
+    let mut body = anmeldung(&code, "unit", einheit);
+    body["track"] = json!(false);
+    let a = redeem(&app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert!(a.cookie.is_some());
+    // Eine ältere App schickt kein `track`: ohne Ortung der Organisation gilt es als `false`.
+    let a = redeem(&app, None, anmeldung(&code, "unit", einheit)).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let gewuenscht: Vec<bool> = sqlx::query_scalar(
+        "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(gewuenscht, [false, false]);
 }
 
 #[tokio::test]
@@ -404,12 +425,13 @@ async fn lage() -> Lage {
     }
 }
 
+/// Body des Einlösens wie aus einer älteren App: ohne `track` (gilt als gewählt, wenn die
+/// Organisation Ortung erlaubt) und ohne `track_person`.
 fn anmeldung(code: &str, kind: &str, id: i64) -> Value {
     json!({
         "code": code,
         "display_name": "Max M., San-Trupp 2",
         "target": {"kind": kind, "id": id},
-        "track_person": true,
     })
 }
 
@@ -442,6 +464,7 @@ async fn helfer_loest_einladung_ein_und_ist_unbestaetigt() {
         "{}",
         a.body
     );
+    assert_eq!(a.body["tracking_allowed"], true, "{}", a.body);
     assert_eq!(a.body["person_tracking_allowed"], false, "{}", a.body);
     assert!(a.body.get("persons").is_none());
     // Die Zielliste zählt keine Einlösung.
@@ -465,7 +488,7 @@ async fn helfer_loest_einladung_ein_und_ist_unbestaetigt() {
     assert_eq!(a.body["paused"], false);
     assert!(a.body["server_time"].is_string(), "{}", a.body);
 
-    // Ablauf 2 h; „Auch Personen orten“ ist aus, also wird track_person still false.
+    // Ablauf 2 h; ohne `track_person` keine Personenortung.
     let (ansicht, zustand, minuten, gewuenscht, einladung): (String, String, i64, bool, i64) =
         sqlx::query_as(
             "SELECT ansicht, helfer_zustand, \
@@ -532,13 +555,78 @@ async fn mit_personenortung_bleibt_der_wunsch_stehen() {
     assert_eq!(s, StatusCode::OK, "{v}");
     let a = ziele(&l.app, &l.code).await;
     assert_eq!(a.body["person_tracking_allowed"], true, "{}", a.body);
-    let a = redeem(&l.app, None, anmeldung(&l.code, "vehicle", l.fahrzeug)).await;
+    let mut body = anmeldung(&l.code, "vehicle", l.fahrzeug);
+    body["track_person"] = json!(true);
+    let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     let gewuenscht: bool = sqlx::query_scalar("SELECT person_gewuenscht <> 0 FROM geraet_kopplung")
         .fetch_one(&l.pool)
         .await
         .unwrap();
     assert!(gewuenscht);
+}
+
+/// Ein Häkchen, das die Organisation nicht erlaubt, ist 422 `tracking_not_allowed` (statt still
+/// `false`); „… auch als Person“ ohne „Mich orten lassen“ ist 400. Nichts angelegt, nichts gezählt.
+#[tokio::test]
+async fn track_gegen_org_schalter_422() {
+    let l = lage().await;
+    // Ortung an, Personenortung aus.
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track_person"] = json!(true);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+    assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+    assert!(a.cookie.is_none());
+
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    body["track_person"] = json!(true);
+    personenortung_einschalten(&l).await;
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(
+        a.status,
+        StatusCode::BAD_REQUEST,
+        "Person ohne Ortung: {}",
+        a.body
+    );
+
+    // Ortung ganz aus: `track` wie `track_person` sind 422.
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for (track, track_person) in [
+        (json!(true), false),
+        (json!(true), true),
+        (Value::Null, true),
+    ] {
+        let mut body = anmeldung(&l.code, "unit", l.einheit);
+        if !track.is_null() {
+            body["track"] = track.clone();
+        }
+        body["track_person"] = json!(track_person);
+        let a = redeem(&l.app, None, body).await;
+        assert_eq!(
+            a.status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "track {track}, track_person {track_person}: {}",
+            a.body
+        );
+        assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+    }
+
+    assert_eq!(helfer_kopplungen(&l.pool).await, 0);
+    let n: i64 = sqlx::query_scalar("SELECT einloesungen FROM helfer_einladung")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0, "ein abgewiesenes Einlösen zählt nicht");
 }
 
 #[tokio::test]
@@ -741,9 +829,13 @@ async fn ziel_aendern_nur_unbestaetigt() {
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------
 
 /// Meldet einen Helfer an; liefert Kennung der Kopplung und Cookie des Geräts.
+/// Meldet einen Helfer an; wie die App setzt er „… auch als Person“ nur, wenn die Organisation
+/// es anbietet (`person_tracking_allowed` der Zielliste).
 async fn anmelden(l: &Lage, kind: &str, id: i64, name: &str) -> (i64, String) {
     let mut body = anmeldung(&l.code, kind, id);
     body["display_name"] = json!(name);
+    let angeboten = ziele(&l.app, &l.code).await.body["person_tracking_allowed"] == true;
+    body["track_person"] = json!(angeboten);
     let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     let gid: i64 = sqlx::query_scalar(
@@ -1522,6 +1614,61 @@ async fn geloeschtes_ziel_403_target_removed() {
     let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     assert_eq!(v["reason"], "target_removed", "{v}");
+}
+
+/// Ohne „Mich orten lassen“ nimmt der Server keine Position und keine Pause an: 403
+/// `tracking_not_requested`, vor jeder anderen Prüfung (unbestätigt, Org-Schalter, Feld).
+#[tokio::test]
+async fn position_ohne_track_403_tracking_not_requested() {
+    let l = lage().await;
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    let gid: i64 = sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+
+    // Unbestätigt: sonst 409 `unconfirmed`, hier zuerst 403; auch ein kaputter Body.
+    for body in [punkt(50.1, 8.6), json!({"paused": true}), json!({})] {
+        let (s, v) = senden(&l, &cookie, body.clone()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}: {v}");
+        assert_eq!(v["reason"], "tracking_not_requested", "{body}: {v}");
+    }
+
+    // Bestätigt als Ortungsgerät: weiter 403, nichts geschrieben.
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_not_requested", "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        None
+    );
+    let pausiert: bool =
+        sqlx::query_scalar("SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert!(!pausiert);
+
+    // Auch mit ausgeschalteter Ortung der Organisation zuerst `tracking_not_requested`.
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_not_requested", "{v}");
 }
 
 #[tokio::test]

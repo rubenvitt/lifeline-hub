@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::geraet::repo::{
     self as geraet_repo, HelferAngelegt, HelferZielSpalte, NeueHelferKopplung,
 };
+use crate::org::einstellungen::OrtungFreigabe;
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -119,7 +120,11 @@ pub struct HelferZielOption {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct HelferZielliste {
     pub targets: Vec<HelferZielOption>,
+    /// „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Mich orten
+    /// lassen“ aus.
+    pub tracking_allowed: bool,
     /// Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus.
+    /// Ohne „Ortung im Einsatz“ immer `false`.
     pub person_tracking_allowed: bool,
 }
 
@@ -295,6 +300,25 @@ pub async fn pruefe_ziel_optional(
         None => Ok(None),
         Some(z) => pruefe_ziel(conn, einsatz_id, Some(z)).await.map(Some),
     }
+}
+
+/// Prüft die Häkchen „Mich orten lassen“ (`track`) und „… auch als Person“ (`track_person`)
+/// für sich: die Person orten setzt die Ortung voraus, `track_person` ohne `track` ist 400.
+pub fn pruefe_ortungshaekchen(track: bool, track_person: bool) -> Result<(), AppError> {
+    if track_person && !track {
+        return Err(AppError::Validation(
+            "Als Person orten geht nur mit „Mich orten lassen“".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Erlaubt die Organisation, was die Kraft angehakt hat (Spec Helfer-App eigenes Handy,
+/// Entscheidung 4)? `track` braucht „Ortung im Einsatz“, `track_person` „Auch Personen orten“
+/// (das nur mit „Ortung im Einsatz“ gilt, [`OrtungFreigabe`]). Nein heißt beim Einlösen und
+/// Beitreten 422 `tracking_not_allowed`; der Wunsch wird nicht still `false`.
+pub fn ortungswunsch_erlaubt(freigabe: OrtungFreigabe, track: bool, track_person: bool) -> bool {
+    (!track || freigabe.im_einsatz) && (!track_person || freigabe.personen)
 }
 
 /// Legt Helfer-Kopplung (`unbestaetigt`), Gerätekonto und Sitzung an, ein Schritt der
@@ -546,5 +570,34 @@ mod tests {
             );
         }
         assert!(pruefe_profil(eingabe("Max", &[], Some(&"1".repeat(30)))).is_ok());
+    }
+
+    #[test]
+    fn ortungswunsch_gegen_die_freigabe_der_org() {
+        let aus = OrtungFreigabe {
+            im_einsatz: false,
+            personen: false,
+        };
+        let ohne_personen = OrtungFreigabe {
+            im_einsatz: true,
+            personen: false,
+        };
+        let alles = OrtungFreigabe {
+            im_einsatz: true,
+            personen: true,
+        };
+        assert!(ortungswunsch_erlaubt(aus, false, false));
+        assert!(!ortungswunsch_erlaubt(aus, true, false));
+        assert!(!ortungswunsch_erlaubt(aus, true, true));
+        assert!(ortungswunsch_erlaubt(ohne_personen, true, false));
+        assert!(!ortungswunsch_erlaubt(ohne_personen, true, true));
+        assert!(ortungswunsch_erlaubt(alles, true, true));
+
+        assert!(pruefe_ortungshaekchen(true, true).is_ok());
+        assert!(pruefe_ortungshaekchen(false, false).is_ok());
+        assert!(matches!(
+            pruefe_ortungshaekchen(false, true),
+            Err(AppError::Validation(_))
+        ));
     }
 }

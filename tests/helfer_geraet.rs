@@ -1167,7 +1167,9 @@ async fn join_legt_unbestaetigte_kopplung_mit_profil_an() {
     // Die Kopplung lebt wie nach dem Einlösen: eigener Zustand mit dem Cookie.
     assert_eq!(eigener_zustand(&app, &cookie).await, StatusCode::OK);
 
-    // Mit Ziel und Ortung: beides gespeichert; ein fremdes Ziel ist 422.
+    // Mit Ziel und Ortung (die Organisation erlaubt sie): beides gespeichert; ein fremdes Ziel
+    // ist 422.
+    org_ortung(&app, &admin, json!({"ortung_im_einsatz": true})).await;
     let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
     let a = beitreten(
         &app,
@@ -1199,6 +1201,58 @@ async fn join_legt_unbestaetigte_kopplung_mit_profil_an() {
     )
     .await;
     assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+}
+
+/// Setzt die Ortungsschalter der Organisation (Org-Admin).
+async fn org_ortung(app: &axum::Router, admin: &str, schalter: Value) {
+    let (s, v) = anfrage_json(app, "PUT", "/api/org-settings", admin, Some(&schalter)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Ortung als Häkchen (LLH-2391): ein Häkchen, das die Organisation nicht erlaubt, ist 422
+/// `tracking_not_allowed`; „… auch als Person“ ohne „Mich orten lassen“ ist 400. Nichts angelegt.
+#[tokio::test]
+async fn join_track_gegen_org_schalter_422() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let mit = |track: bool, track_person: bool| json!({"profile": profil(), "track": track, "track_person": track_person});
+
+    // Ortung der Organisation aus.
+    for (track, track_person) in [(true, false), (true, true)] {
+        let a = beitreten(&app, &key, einsatz, mit(track, track_person)).await;
+        assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+        assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+        assert!(a.cookie.is_none());
+    }
+    // Ortung an, Personenortung aus.
+    org_ortung(&app, &admin, json!({"ortung_im_einsatz": true})).await;
+    let a = beitreten(&app, &key, einsatz, mit(true, true)).await;
+    assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+    assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+    // Beides erlaubt, aber Person ohne Ortung: 400.
+    org_ortung(
+        &app,
+        &admin,
+        json!({"ortung_im_einsatz": true, "ortung_personen": true}),
+    )
+    .await;
+    let a = beitreten(&app, &key, einsatz, mit(false, true)).await;
+    assert_eq!(a.status, StatusCode::BAD_REQUEST, "{}", a.body);
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+
+    // Erlaubt und gewählt: gespeichert.
+    let a = beitreten(&app, &key, einsatz, mit(true, true)).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let (ortung, person): (bool, bool) = sqlx::query_as(
+        "SELECT ortung_gewuenscht <> 0, person_gewuenscht <> 0 FROM geraet_kopplung \
+         WHERE ansicht = 'helfer'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(ortung && person);
 }
 
 #[tokio::test]

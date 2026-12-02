@@ -45,7 +45,8 @@ pub struct HelferUebersicht {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invitation: Option<HelferEinladungAnzeige>,
     pub helpers: Vec<HelferAnzeige>,
-    /// „Ortung im Einsatz“ der Organisation; aus: keine Einladung möglich.
+    /// „Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur
+    /// ohne Ortung (LLH-2391).
     pub tracking_enabled: bool,
     /// „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu.
     pub person_tracking_allowed: bool,
@@ -81,18 +82,6 @@ pub struct NeueEinladungBody {
     pub valid_minutes: Option<i64>,
 }
 
-/// Prüft „Ortung im Einsatz“ der Organisation (403, wenn aus).
-async fn fordere_ortung(state: &AppState, org_id: i64) -> Result<(), AppError> {
-    if crate::org::einstellungen::ortung_der_org(&state.pool, org_id)
-        .await?
-        .im_einsatz
-    {
-        Ok(())
-    } else {
-        Err(AppError::Forbidden)
-    }
-}
-
 /// GET /api/incidents/{id}/helpers — gültige Einladung und Helfer des Einsatzes.
 pub async fn uebersicht(
     State(state): State<AppState>,
@@ -105,14 +94,13 @@ pub async fn uebersicht(
 }
 
 /// POST /api/incidents/{id}/helpers/invitations — neue Einladung; ersetzt eine gültige alte.
-/// 403, wenn die Ortung der Organisation aus ist; 400 bei einer Gültigkeit über 72 h; 409 an
-/// einem Spiegel.
+/// Auch ohne „Ortung im Einsatz“ der Organisation: Ortung ist ein Häkchen der Anmeldung
+/// (LLH-2391). 400 bei einer Gültigkeit über 72 h; 409 an einem Spiegel.
 pub async fn einladung_anlegen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
     JsonBody(body): JsonBody<NeueEinladungBody>,
 ) -> Result<(StatusCode, Json<HelferEinladungAnzeige>), AppError> {
-    fordere_ortung(&state, ctx.einsatz.org_id).await?;
     let minuten = einladung::pruefe_minuten(body.valid_minutes)?;
     let einsatz_id = ctx.einsatz.id;
     let von = ctx.benutzer.id;
@@ -203,10 +191,11 @@ pub struct EinloesenBody {
     /// Pflicht; fehlt es, ist das 400 (ein fremdes 422).
     #[serde(default)]
     pub target: Option<ZielEingabe>,
-    /// „Mich orten lassen“; fehlt es, gilt `true` wie vor dem Häkchen (ältere Apps).
+    /// „Mich orten lassen“; fehlt es (ältere Apps), gilt es als gewählt, wenn die Organisation
+    /// Ortung erlaubt, sonst nicht. Gewählt gegen den Org-Schalter ist 422.
     #[serde(default)]
     pub track: Option<bool>,
-    /// „Mich als Person orten“; wird still `false`, wenn die Organisation es nicht erlaubt.
+    /// „Mich als Person orten“; nur mit `track` (sonst 400), gegen den Org-Schalter 422.
     #[serde(default)]
     pub track_person: bool,
 }
@@ -236,6 +225,19 @@ pub struct ZieleBody {
 
 /// Wert von `reason` im 422, wenn die Einladung [`einladung::EINLOESUNGEN_MAX`] erreicht hat.
 pub const GRUND_EINLADUNG_AUSGESCHOEPFT: &str = "invitation_exhausted";
+
+/// Wert von `reason` im 422 von Einlösen und Beitreten, wenn `track` oder `track_person`
+/// gewählt ist, die Organisation es aber nicht erlaubt (LLH-2391).
+pub const GRUND_ORTUNG_NICHT_ERLAUBT: &str = "tracking_not_allowed";
+
+/// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
+pub(crate) fn ortung_nicht_erlaubt() -> Response {
+    abgewiesen(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "Die Organisation erlaubt diese Ortung nicht",
+        GRUND_ORTUNG_NICHT_ERLAUBT,
+    )
+}
 
 /// Die ausgeschöpfte Einladung als 422 mit Grund; jeder andere Fehler bleibt, wie er ist.
 fn ausgeschoepft(e: AppError) -> Result<Response, AppError> {
@@ -351,7 +353,8 @@ pub(crate) fn personensitzung_abgewiesen() -> Response {
 }
 
 /// POST /api/devices/helpers/targets `{code}` — Einheiten und Fahrzeuge des Einsatzes der
-/// Einladung (Name, Rufname, taktisches Zeichen), keine Personen. Löst den Code nicht ein.
+/// Einladung (Name, Rufname, taktisches Zeichen), keine Personen, dazu die Ortungsschalter der
+/// Organisation für die Häkchen. Löst den Code nicht ein. Auch ohne „Ortung im Einsatz“.
 /// 401 bei ungültigem Code, gedrosselt wie das Einlösen; 422 `{reason: "invitation_exhausted"}`.
 pub async fn ziele(
     State(state): State<AppState>,
@@ -369,11 +372,9 @@ pub async fn ziele(
         Err(e) => return ausgeschoepft(e),
     };
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await?;
-    if !ortung.im_einsatz {
-        return Err(AppError::Forbidden);
-    }
     Ok(Json(HelferZielliste {
         targets: anmeldung::zielliste(&state.pool, einsatz_id).await?,
+        tracking_allowed: ortung.im_einsatz,
         person_tracking_allowed: ortung.personen,
     })
     .into_response())
@@ -382,14 +383,16 @@ pub async fn ziele(
 /// POST /api/devices/helpers/redeem — löst eine Helfer-Einladung ein: Helfer-Kopplung im Zustand
 /// `unbestaetigt` (2 h), Gerätekonto und Sitzung. 201 mit Set-Cookie und [`HelferZustand`].
 ///
-/// Mit `profile` (LLH-2391) stehen Qualifikationen und Telefon an der Kopplung; ohne `track`
-/// gilt die Ortung als gewünscht.
+/// Mit `profile` (LLH-2391) stehen Qualifikationen und Telefon an der Kopplung. Ortung ist ein
+/// Häkchen (`track`, `track_person`); auch ohne „Ortung im Einsatz“ der Organisation geht das
+/// Einlösen, dann ohne Ortung.
 ///
-/// 401 Code ungültig (gedrosselt); 403 Ortung der Organisation aus; 409
-/// `{reason: "person_session"}` mit einer Personensitzung im Cookie; 400 Name leer, zu lang oder
-/// mit Steuerzeichen, Profil ungültig, Ziel fehlt; 422 Ziel fremd,
-/// `{reason: "invitation_exhausted"}` Einladung ausgeschöpft; 429 gesperrt (Fehlversuche) oder zu
-/// viele Einlösungen der Quelle. Ein abgewiesenes Einlösen zählt nicht als Einlösung.
+/// 401 Code ungültig (gedrosselt); 409 `{reason: "person_session"}` mit einer Personensitzung im
+/// Cookie; 400 Name leer, zu lang oder mit Steuerzeichen, Profil ungültig, Ziel fehlt,
+/// `track_person` mit `track: false`; 422 Ziel fremd, `{reason: "invitation_exhausted"}` Einladung
+/// ausgeschöpft, `{reason: "tracking_not_allowed"}` ein Häkchen gegen den Org-Schalter; 429
+/// gesperrt (Fehlversuche) oder zu viele Einlösungen der Quelle. Ein abgewiesenes Einlösen zählt
+/// nicht als Einlösung.
 pub async fn einloesen(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -404,6 +407,7 @@ pub async fn einloesen(
         return Ok(personensitzung_abgewiesen());
     }
     let profil = body.profil()?;
+    anmeldung::pruefe_ortungshaekchen(body.track.unwrap_or(true), body.track_person)?;
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Die Org-Einstellung vor der Schreibtransaktion lesen: sie liegt auf einer eigenen
     // Verbindung des Pools.
@@ -411,9 +415,16 @@ pub async fn einloesen(
         Ok((_, _, org_id)) => crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await,
         Err(e) => Err(e),
     };
-    let ergebnis = match ortung {
-        Ok(o) if !o.im_einsatz => Err(AppError::Forbidden),
-        Ok(ortung) => crate::write_retry!(&state.pool, |conn| {
+    // Ältere Apps schicken kein `track` und orteten bisher immer: der fehlende Wert gilt als
+    // `true`, aber nur, wenn die Organisation Ortung erlaubt. Sonst als `false`, damit ein
+    // solches Einlösen nicht mit 422 `tracking_not_allowed` scheitert.
+    let wunsch = ortung.map(|freigabe| {
+        let track = body.track.unwrap_or(freigabe.im_einsatz);
+        anmeldung::ortungswunsch_erlaubt(freigabe, track, body.track_person).then_some(track)
+    });
+    let ergebnis = match wunsch {
+        Ok(None) => return Ok(ortung_nicht_erlaubt()),
+        Ok(Some(track)) => crate::write_retry!(&state.pool, |conn| {
             let (einladung_id, einsatz_id, org_id) =
                 einladung::einladung_einloesen(conn, &body.code).await?;
             let ziel = anmeldung::pruefe_ziel(conn, einsatz_id, body.target).await?;
@@ -427,11 +438,11 @@ pub async fn einloesen(
                     erstellt_von,
                     anzeigename: &profil.name,
                     ziel: Some(ziel),
-                    person_gewuenscht: body.track_person && ortung.personen,
+                    person_gewuenscht: body.track_person,
                     qualifikationen: profil.qualifikationen.as_deref(),
                     telefon: profil.telefon.as_deref(),
                     helfer_geraet_id: None,
-                    ortung_gewuenscht: body.track.unwrap_or(true),
+                    ortung_gewuenscht: track,
                 },
                 ip_text.as_deref(),
             )
@@ -788,6 +799,11 @@ pub async fn push_abmelden(
 /// Wert von `reason` im 403 einer Sendung, wenn „Ortung im Einsatz“ der Organisation aus ist.
 pub const GRUND_ORTUNG_AUS: &str = "tracking_off";
 
+/// Wert von `reason` im 403 einer Sendung, wenn die Kraft bei der Anmeldung „Mich orten lassen“
+/// nicht gewählt hat (`ortung_gewuenscht = 0`, LLH-2391). Die App startet dann keinen
+/// Ortungsdienst.
+pub const GRUND_ORTUNG_NICHT_GEWUENSCHT: &str = "tracking_not_requested";
+
 /// Body von `PUT /api/devices/me/position`: eine Position (`lat`, `lon`, `recorded_at`) oder
 /// `paused`.
 #[derive(Debug, Deserialize)]
@@ -849,15 +865,24 @@ fn pruefe_position(body: &PositionBody) -> Result<(f64, f64, String), AppError> 
 ///   Person nur mit Zuordnung und „Auch Personen orten“ (Quelle `helfer`, Zeitpunkt geklemmt).
 /// - `{paused: true}` setzt `pausiert_at` und löscht die Personenposition, `{paused: false}`
 ///   setzt fort.
-/// - 401 Sitzung ungültig (beendet, Einsatz beendet); 403 `{reason: "tracking_off"}` Ortung der
-///   Organisation aus, `"no_role"` weder Ortungsgerät noch Person, `"target_removed"` Ziel
-///   aufgelöst oder weg; 409 `{reason: "unconfirmed"}` noch nicht bestätigt, nichts gespeichert;
-///   400 Feld fehlt oder Zeitpunkt kein RFC 3339; 422 Koordinate außerhalb des Bereichs.
+/// - 401 Sitzung ungültig (beendet, Einsatz beendet); 403 `{reason: "tracking_not_requested"}`
+///   ohne „Mich orten lassen“ (vor jeder anderen Prüfung, auch für `paused`), `"tracking_off"`
+///   Ortung der Organisation aus, `"no_role"` weder Ortungsgerät noch Person, `"target_removed"`
+///   Ziel aufgelöst oder weg; 409 `{reason: "unconfirmed"}` noch nicht bestätigt, nichts
+///   gespeichert; 400 Feld fehlt oder Zeitpunkt kein RFC 3339; 422 Koordinate außerhalb des
+///   Bereichs.
 pub async fn position_senden(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
     JsonBody(body): JsonBody<PositionBody>,
 ) -> Result<Response, AppError> {
+    if !position::ortung_gewuenscht(&state.pool, g.kopplung_id).await? {
+        return Ok(abgewiesen(
+            StatusCode::FORBIDDEN,
+            "Bei der Anmeldung wurde keine Ortung gewählt",
+            GRUND_ORTUNG_NICHT_GEWUENSCHT,
+        ));
+    }
     let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
         .bind(g.einsatz_id)
         .fetch_one(&state.pool)

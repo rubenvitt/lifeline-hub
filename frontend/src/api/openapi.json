@@ -12385,7 +12385,7 @@
           },
           "tracking_enabled": {
             "type": "boolean",
-            "description": "„Ortung im Einsatz“ der Organisation; aus: keine Einladung möglich."
+            "description": "„Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur\nohne Ortung (LLH-2391)."
           }
         }
       },
@@ -12467,18 +12467,23 @@
         "description": "Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne\nPersonen.",
         "required": [
           "targets",
+          "tracking_allowed",
           "person_tracking_allowed"
         ],
         "properties": {
           "person_tracking_allowed": {
             "type": "boolean",
-            "description": "Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus."
+            "description": "Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus.\nOhne „Ortung im Einsatz“ immer `false`."
           },
           "targets": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HelferZielOption"
             }
+          },
+          "tracking_allowed": {
+            "type": "boolean",
+            "description": "„Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Mich orten\nlassen“ aus."
           }
         }
       },

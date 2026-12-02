@@ -9,10 +9,12 @@
 //! - Pausiert schreibt eine Position nichts: sie kann eine verspätete Wiederholung von vor der
 //!   Pause sein. Fortsetzen geht nur ausdrücklich (`paused: false`).
 //! - Pausieren löscht die Personenposition; Einheit und Fahrzeug behalten den letzten Stand.
+//! - Ohne „Mich orten lassen“ bei der Anmeldung ([`ortung_gewuenscht`], LLH-2391) nimmt die
+//!   Route weder Position noch Pause an (403 `tracking_not_requested`).
 
 use crate::error::AppError;
 use crate::ortung::{self, Ortungsziel, Positionsquelle};
-use sqlx::SqliteConnection;
+use sqlx::{SqliteConnection, SqlitePool};
 
 /// Warum eine Sendung abgewiesen wird; Wert von `reason` in der Antwort.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +64,18 @@ async fn stand(conn: &mut SqliteConnection, kopplung_id: i64) -> Result<Stand, A
     )
     .bind(kopplung_id)
     .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// Hat die Kraft bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`)? Der Wert
+/// ändert sich nach dem Anlegen nicht; die Route prüft ihn vor allem anderen.
+pub async fn ortung_gewuenscht(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppError> {
+    sqlx::query_scalar(
+        "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung WHERE id = ? AND ansicht = 'helfer'",
+    )
+    .bind(kopplung_id)
+    .fetch_optional(pool)
     .await?
     .ok_or(AppError::NotFound)
 }

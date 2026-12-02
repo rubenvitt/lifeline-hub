@@ -4974,7 +4974,10 @@ export interface components {
             invitation?: components["schemas"]["HelferEinladungAnzeige"] | null;
             /** @description „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu. */
             person_tracking_allowed: boolean;
-            /** @description „Ortung im Einsatz“ der Organisation; aus: keine Einladung möglich. */
+            /**
+             * @description „Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur
+             *     ohne Ortung (LLH-2391).
+             */
             tracking_enabled: boolean;
         };
         /** @description Ziel einer Helfer-Kopplung. */
@@ -5009,9 +5012,17 @@ export interface components {
          *     Personen.
          */
         HelferZielliste: {
-            /** @description Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus. */
+            /**
+             * @description Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus.
+             *     Ohne „Ortung im Einsatz“ immer `false`.
+             */
             person_tracking_allowed: boolean;
             targets: components["schemas"]["HelferZielOption"][];
+            /**
+             * @description „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Mich orten
+             *     lassen“ aus.
+             */
+            tracking_allowed: boolean;
         };
         /** @description Der eigene Zustand einer Helfer-Kopplung (`GET /api/devices/me`, Antwort auf das Einlösen). */
         HelferZustand: {

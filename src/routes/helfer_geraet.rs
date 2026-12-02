@@ -411,10 +411,10 @@ pub struct BeitretenBody {
     /// Einheit oder Fahrzeug; fehlt es, teilt die Einsatzleitung zu.
     #[serde(default)]
     pub target: Option<ZielEingabe>,
-    /// „Mich orten lassen“.
+    /// „Mich orten lassen“; gegen den Org-Schalter 422.
     #[serde(default)]
     pub track: bool,
-    /// „… auch als Person“; wird still `false`, wenn die Organisation es nicht erlaubt.
+    /// „… auch als Person“; nur mit `track` (sonst 400), gegen den Org-Schalter 422.
     #[serde(default)]
     pub track_person: bool,
 }
@@ -435,10 +435,11 @@ enum NichtBeigetreten {
 /// ersetzt das neue Cookie sie nicht still. Sperren des Geräts beendet keine laufende Kopplung,
 /// nimmt aber dieses Beitreten (401).
 ///
-/// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation; 409
-/// `{reason: "person_session"}` mit einer Personensitzung im Cookie,
+/// 400 Profil ungültig, `track_person` ohne `track`; 404 Einsatz unbekannt, beendet oder einer
+/// anderen Organisation; 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
 /// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
-/// Spiegel (bis LLH-2392); 422 Ziel fremd.
+/// Spiegel (bis LLH-2392); 422 Ziel fremd, `{reason: "tracking_not_allowed"}` ein Häkchen, das
+/// die Organisation nicht erlaubt.
 pub async fn beitreten(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -453,7 +454,11 @@ pub async fn beitreten(
         return Ok(crate::routes::helfer::personensitzung_abgewiesen());
     }
     let profil = anmeldung::pruefe_profil(body.profile)?;
+    anmeldung::pruefe_ortungshaekchen(body.track, body.track_person)?;
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
+    if !anmeldung::ortungswunsch_erlaubt(ortung, body.track, body.track_person) {
+        return Ok(crate::routes::helfer::ortung_nicht_erlaubt());
+    }
     let ip_text = peer_ip.map(|ip| ip.to_string());
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
@@ -502,7 +507,7 @@ pub async fn beitreten(
                 erstellt_von: g.geschaltet_von,
                 anzeigename: &profil.name,
                 ziel,
-                person_gewuenscht: body.track_person && ortung.personen,
+                person_gewuenscht: body.track_person,
                 qualifikationen: profil.qualifikationen.as_deref(),
                 telefon: profil.telefon.as_deref(),
                 helfer_geraet_id: Some(g.geraet_id),
