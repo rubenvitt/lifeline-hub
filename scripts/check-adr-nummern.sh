@@ -8,8 +8,8 @@
 #
 # `check-architektur.sh` meldet eine doppelte ADR-`id` nur auf dem eigenen Stand. Zwei PRs,
 # die je für sich eine freie Nummer nehmen, kollidieren in Git nicht (verschiedene Dateinamen)
-# und machten `alpha` zusammen rot. Dieses Skript sieht beide Seiten; `migrationen.yml` setzt
-# damit den Commit-Status `ADR-Nummern` für jeden offenen PR.
+# und machten `alpha` zusammen rot. Dieses Skript sieht beide Seiten; damit wird der Pflicht-Check
+# `ADR-Nummern` für jeden offenen PR gesetzt (`pflichtnummern.yml`, ADR-0131).
 #
 # DIE REGELN (Spec `adr-nummernvergabe`, docs/architektur/AGENTS.md, „Entscheidungen (ADRs)“):
 #   1. Eine ADR, die der Branch gegenüber seiner ABZWEIGUNG neu mitbringt, trägt eine Nummer,

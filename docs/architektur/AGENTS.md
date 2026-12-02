@@ -73,8 +73,9 @@ Vorlage `entscheidungen/VORLAGE.md`. Geschrieben für Agenten, die sie vor einer
   Text einer Regel (Entscheidung Ruben 23.11.2026, LLH-2054).
 - **Nummer:** die nächste freie auf dem Ziel-Branch, vorher `git fetch origin alpha` und einen
   Blick auf offene PRs (`scripts/adr-fuer.sh --alle` zeigt den eigenen Stand). Durchgesetzt
-  über den Commit-Status `ADR-Nummern` (`scripts/check-adr-nummern.sh`,
-  `.github/workflows/migrationen.yml`, beim Push `migrationen-kanal.yml`): er wird für jeden
+  über den Pflicht-Check `ADR-Nummern` (`scripts/check-adr-nummern.sh`; am PR von der Prüf-App
+  aus `.github/workflows/pflichtnummern.yml`, bis zur Umstellung als Status aus `migrationen.yml`,
+  ADR-0131; beim Push `migrationen-kanal.yml`): er wird für jeden
   offenen PR neu gesetzt, wenn sich der Ziel-Branch bewegt. Ist er rot, nummeriert der PR um (Dateiname, `id`, Verweise); einen
   Autofix gibt es nicht. Zwei Merges im Abstand weniger Sekunden rutschen trotzdem durch
   (Grenze im Kopf von `migrationen.yml`, LLH-2030); dann fällt die Doppelung auf `alpha` auf

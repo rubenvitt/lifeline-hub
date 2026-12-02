@@ -43,8 +43,9 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
-    Art (`status` aus der Status-API: im Ruleset ohne Quelle; `check`: ohne Quelle oder GitHub
-    Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push, alle sechs Stunden und
+    Art (`pflichtnummer`: mit Repo-Variable `PRUEF_APP_ID` genau die Prüf-App als Quelle, ohne sie
+    im Übergang ohne Quelle, s. „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder
+    GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push, alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
@@ -142,7 +143,8 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   läuft (Auslöser `pull_request`/`pull_request_target` und jeder davon aufgerufene Workflow, also
   auch `suiten.yml` und `e2e.yml`), kann der PR lesen.
   - **Kein Token der Release-App** dort (`create-github-app-token`, `RELEASE_APP_*`): die App hat
-    Bypass auf `alpha`. Den **Migrations-Autofix** gibt es nur noch im Kanal-Lauf
+    Bypass auf `alpha`. Einziges App-Token im PR-Kontext ist das der Prüf-App in
+    `pflichtnummern.yml` (unten). Den **Migrations-Autofix** gibt es nur noch im Kanal-Lauf
     (`migrationen-kanal.yml`, beim nächsten Push auf den Ziel-Branch), in zwei Hälften:
     `migrationen-autofix.sh --nur-vorbereiten` rechnet mit dem PR-Inhalt ohne Token und ohne Netz,
     `--nur-pushen` bekommt das Token als Kopfzeile nur in seinem Schritt. `migrationen.yml` meldet
@@ -157,13 +159,34 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     „Rust-Suite Wächter“ setzt ein eigener Melder-Schritt aus einer Datei). Das ist **keine
     Schutzgrenze**: Der Melder läuft auf demselben Runner unter demselben Benutzer, PR-Code kann
     sein Token aus `/proc` lesen. Es hält das Token nur aus Logs und Umgebung des Bauschritts;
-    gefälschte Status (CI-04) verhindert erst LLH-2210b (Pflicht-Checks nur von der Prüf-App).
+    gefälschte Pflichtnummern (CI-04) verhindert erst die Prüf-App (unten).
   - **`perl -i` immer mit `--` vor den Pfaden**: ein Dateiname aus dem PR wie `-e;BEGIN{…}` liefe
     sonst als Programm (CI-02, `check-migrationen.test.sh` Fall 20).
   - Wächter: `ci-stufen.test.sh`, Abschnitt „kein PR-Code neben Zugangsdaten“, mit Gegenproben.
     Grenze: Schritte eines Jobs teilen sich den Runner; die Trennung nach Schritten schützt nur,
     solange kein PR-Code läuft. Offen: `ios-helfer.yml` und `android-helfer.yml` bauen PR-Code mit
     Signier-Geheimnissen (kein App-Token, LLH-2211).
+- **Pflichtnummern nur von der Prüf-App** (LLH-2210b, ADR-0131): `Migrationsnummern` und
+  `ADR-Nummern` sind Check-Runs einer eigenen GitHub-App („Prüf-App“), damit kein PR sie mit einem
+  eigenen Workflow setzt. Einrichtung, Umstellung und Rückweg: `docs/betrieb/pruef-app.md`.
+  - **Am PR** setzt sie nur `pflichtnummern.yml` (`pull_request_target`, einziger Workflow mit
+    diesem Auslöser): Checkout vom Ziel-Branch (`base.ref`), Kopf des PRs nur als Objekte
+    (`refs/pr/kopf`), kein Auschecken, kein Werkzeug und keine Datei aus dem PR-Baum. Die
+    Prüfskripte lesen den Kopf als Revision, Pfade NUL-getrennt (`-z`). Das Token entsteht erst
+    nach der Prüfung, nur mit `checks: write`, und steht nur im Schritt „Checks setzen“. Forks
+    bekommen keinen Check. Ein Lauf je PR, ein neuer bricht den alten ab.
+  - **Nach einem Push** setzt sie `migrationen-kanal.yml`; derselbe Lauf pusht den Autofix und
+    schreibt den Kommentar mit ihr. Die Prüfrunde schreibt nichts; das Token sehen nur
+    „Umnummerierte PRs pushen“ und „Ergebnisse setzen“.
+  - **Schlüssel nur im Environment `pruefung`** (Deployment-Branches `alpha`, `beta`, `main`),
+    jeder Job mit ihrem Token trägt `environment: pruefung`. Die App steht in keiner Bypass-Liste.
+  - **Übergang:** Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` warnt `pflichtnummern.yml` nur,
+    `migrationen.yml` setzt die Status und der Kanal-Lauf arbeitet mit `GITHUB_TOKEN` und
+    Release-App wie bisher. Mit ihr setzt nur die Prüf-App. Ein Folge-PR nach der Umstellung des
+    Rulesets entfernt den Übergang (dann hat kein `pull_request`-Workflow mehr `statuses: write`).
+  - Wächter: `ci-stufen.test.sh`, Abschnitt „Pflichtnummern nur von der Prüf-App“, mit
+    Gegenproben; `ruleset-pruefen.test.sh`. Grenze: `Schnellprüfungen` und `Server-Binary`
+    laufen mit PR-Code und bleiben fälschbar (Qualitätsriegel, kein Schutz).
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:
   Push auf einen Ziel-Branch, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
   ist. Was er tut und warum, steht im Skriptkopf; die Grenzen belegt `stau-waechter.test.sh`.
