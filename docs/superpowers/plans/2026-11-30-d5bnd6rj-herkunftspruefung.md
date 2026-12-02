@@ -42,18 +42,18 @@
 **Interfaces:**
 - Produces: `pub fn schreibanfrage_erlaubt(headers: &HeaderMap) -> bool` und `pub async fn origin_check(req: Request, next: Next) -> Response` (für `axum::middleware::from_fn`) in `src/origin_check.rs`; `pub fn origin_passt(origin: &HeaderValue, host: &HeaderValue) -> bool`.
 
-- [ ] **Step 1: Unit-Tests für `schreibanfrage_erlaubt`** in `src/origin_check.rs`: `same-origin`, `none` → true; `same-site`, `cross-site`, `irgendwas` → false; nur `Origin: http://hub.local:8080` mit `Host: hub.local:8080` → true; `Origin: https://hub.local:8080` mit gleichem Host → true (Schema egal); `Origin: http://hub.local:8081` → false; `Origin: null` → false; `Origin: %%%` → false; keiner der Köpfe → true; `Sec-Fetch-Site: same-origin` mit fremdem `Origin` → true.
-- [ ] **Step 2: Integrationstests** `tests/herkunft.rs` über `common::test_state`/`build_router` und `common::login_cookie`:
+- [x] **Step 1: Unit-Tests für `schreibanfrage_erlaubt`** in `src/origin_check.rs`: `same-origin`, `none` → true; `same-site`, `cross-site`, `irgendwas` → false; nur `Origin: http://hub.local:8080` mit `Host: hub.local:8080` → true; `Origin: https://hub.local:8080` mit gleichem Host → true (Schema egal); `Origin: http://hub.local:8081` → false; `Origin: null` → false; `Origin: %%%` → false; keiner der Köpfe → true; `Sec-Fetch-Site: same-origin` mit fremdem `Origin` → true.
+- [x] **Step 2: Integrationstests** `tests/herkunft.rs` über `common::test_state`/`build_router` und `common::login_cookie`:
   - `schreibend_same_site_ergibt_403_und_wirkt_nicht`: Admin-Cookie, `POST /api/users/{id}/deactivate` mit `Sec-Fetch-Site: same-site` → 403, Body `{"error":"Anfrage einer fremden Seite abgelehnt."}`, Konto bleibt aktiv. Dasselbe mit `cross-site`.
   - `schreibend_fremder_origin_und_null_ergeben_403`.
   - `schreibend_same_origin_none_passender_origin_und_ohne_koepfe_laufen` (je eine harmlose POST-Route, Status ≠ 403).
   - `login_csrf_same_site_ergibt_403`: `POST /api/auth/login` mit `same-site` → 403.
   - `helfer_logout_ohne_koepfe_laeuft`, `ios_push_unregister_ohne_koepfe_laeuft`, `csp_report_same_origin_laeuft`, `oidc_callback_cross_site_nicht_betroffen` (Status ≠ 403 durch die Schicht; Meldung nicht die der Schicht).
   - `vite_proxy_same_origin_mit_fremdem_origin_laeuft`.
-- [ ] **Step 3: Tests rot sehen:** `cargo test --lib origin_check` und `cargo test --test buendel_plattform herkunft::` → FAIL (Modul/Verhalten fehlt).
-- [ ] **Step 4: Umsetzen.** Schicht mit `axum::middleware::from_fn(origin_check)`, nur für `Method::POST|PUT|PATCH|DELETE`; bei Ablehnung `AppError::ForbiddenMit("Anfrage einer fremden Seite abgelehnt.".into()).into_response()`. Logzeile: Die Schicht läuft vor dem Routing, ein `MatchedPath` fehlt dort; deshalb eine einfache `static ABGELEHNT: Sammelzeile = Sammelzeile::neu();` (kein Pfad aus der Anfrage als Schlüssel; weicht damit bewusst von „je Routenmuster“ im Spec ab), `tracing::warn!(anzahl, seit_s, "Schreibanfragen fremder Seiten abgelehnt")` nur bei `Some(Faellig)`, sonst `tracing::debug!`.
-- [ ] **Step 5: Tests grün:** dieselben Befehle → PASS. Danach `cargo test --test buendel_plattform` (ganzes Bündel, weil die Schicht alle Routen trifft) und `cargo test --test buendel_zugang` → PASS.
-- [ ] **Step 6: Commit** `feat(sicherheit): Schreibanfragen fremder Seiten vor dem Routing abweisen (LLH-2190)`.
+- [x] **Step 3: Tests rot sehen:** `cargo test --lib origin_check` und `cargo test --test buendel_plattform herkunft::` → FAIL (Modul/Verhalten fehlt).
+- [x] **Step 4: Umsetzen.** Schicht mit `axum::middleware::from_fn(origin_check)`, nur für `Method::POST|PUT|PATCH|DELETE`; bei Ablehnung `AppError::ForbiddenMit("Anfrage einer fremden Seite abgelehnt.".into()).into_response()`. Logzeile: Die Schicht läuft vor dem Routing, ein `MatchedPath` fehlt dort; deshalb eine einfache `static ABGELEHNT: Sammelzeile = Sammelzeile::neu();` (kein Pfad aus der Anfrage als Schlüssel; weicht damit bewusst von „je Routenmuster“ im Spec ab), `tracing::warn!(anzahl, seit_s, "Schreibanfragen fremder Seiten abgelehnt")` nur bei `Some(Faellig)`, sonst `tracing::debug!`.
+- [x] **Step 5: Tests grün:** dieselben Befehle → PASS. Danach `cargo test --test buendel_plattform` (ganzes Bündel, weil die Schicht alle Routen trifft) und `cargo test --test buendel_zugang` → PASS.
+- [x] **Step 6: Commit** `feat(sicherheit): Schreibanfragen fremder Seiten vor dem Routing abweisen (LLH-2190)`.
 
 ### Task 2: `SameOriginRequest` prüft `Sec-Fetch-Dest`, Variante nur Site
 
