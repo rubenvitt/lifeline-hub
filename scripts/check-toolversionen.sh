@@ -19,6 +19,18 @@
 # scripts/, .github/, README.md und .claude/skills/: dort entstand die Drift, die das Ticket
 # vorfand (30 Kopien derselben Zahl, eine davon ohne Node-Pin).
 #
+# Die übrigen Werkzeuge der CI (LLH-2212, CI-10), je mit einer Quelle:
+#
+#   - jdx/mise-action: jeder Aufruf unter .github/ nennt `version:` im `with:`, alle dieselbe
+#     Zahl (ohne lädt die Action das jeweils neueste mise)
+#   - Rust: die Version steht nur in rust-toolchain.toml, als exakte MAJOR.MINOR.PATCH; rustup
+#     liest die Datei selbst. Kein Kanal und keine Zahl als Toolchain-Argument in den Suchorten
+#     oder im Devcontainer (`rustup toolchain install|default|run …`, `cargo +…`, fremde
+#     Toolchain-Actions, RUSTUP_TOOLCHAIN)
+#   - das Devcontainer-Abbild per Digest (`…@sha256:<64 hex>`)
+#   - jedes `cargo install`/`cargo binstall` in .github/ und .devcontainer/ mit Version
+#     (`--version …` oder `name@<version>`)
+#
 # Aufruf: scripts/check-toolversionen.sh [<repo-wurzel>]   (Selbsttest: *.test.sh daneben)
 set -euo pipefail
 
@@ -226,8 +238,143 @@ if [ -n "$treffer" ]; then
   printf '%s\n' "$treffer" | sed "s|^$ROOT/|        - |" >&2
 fi
 
+# ── jdx/mise-action: Version je Aufruf (LLH-2212) ───────────────────────────────────
+# Ohne `version:` lädt die Action das jeweils neueste mise; so lief `rueckmeldung.yml`, das jeder
+# per Issue auslösen kann und das ein Geheimnis hält. Gelesen ohne YAML-Parser: ein Aufruf reicht
+# von seiner `uses:`-Zeile bis zur nächsten Zeile, die weniger tief eingerückt ist als `uses:`
+# (der nächste Schritt); `version:` zählt nur unter `with:`. Ein `with:` VOR `uses:` gilt als
+# fehlend, also rot statt still grün. Ausgabe je Aufruf: „<datei>:<zeile> <version|->“.
+mise_action_aufrufe() { # <datei>…
+  awk '
+    function schliessen() { if (k) print ort " " (v == "" ? "-" : v); k = 0; v = ""; im_with = 0 }
+    FNR == 1 { schliessen() }
+    /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+    k {
+      match($0, /^ */)
+      if (RLENGTH < k) {
+        schliessen()
+      } else if (RLENGTH == k) {
+        im_with = ($0 ~ /^[[:space:]]*with:[[:space:]]*(#.*)?$/)
+      } else if (im_with && $0 ~ /^[[:space:]]*version:/) {
+        z = $0
+        sub(/^[[:space:]]*version:[[:space:]]*/, "", z)
+        sub(/[[:space:]]+#.*$/, "", z)
+        gsub(/["\047]/, "", z)
+        sub(/[[:space:]]+$/, "", z)
+        v = z
+      }
+    }
+    /uses:[[:space:]]*jdx\/mise-action@/ {
+      schliessen()
+      ort = FILENAME ":" FNR
+      k = index($0, "uses:") - 1
+    }
+    END { schliessen() }
+  ' "$@"
+}
+workflow_dateien=()
+if [ -d "$ROOT/.github" ]; then
+  while IFS= read -r datei; do workflow_dateien+=("$datei"); done \
+    < <(find "$ROOT/.github" -type f \( -name '*.yml' -o -name '*.yaml' \) | sort)
+fi
+mise_aufrufe=""
+[ ${#workflow_dateien[@]} -gt 0 ] && mise_aufrufe="$(mise_action_aufrufe "${workflow_dateien[@]}")"
+if [ -n "$mise_aufrufe" ]; then
+  ohne_version="$(awk '$2 == "-" { print $1 }' <<< "$mise_aufrufe")"
+  zahlen="$(awk '$2 != "-" { print $2 }' <<< "$mise_aufrufe" | sort -u)"
+  if [ -n "$ohne_version" ]; then
+    melde "jdx/mise-action ohne \`version:\` im \`with:\` (lädt sonst das neueste mise):"
+    printf '%s\n' "$ohne_version" | sed "s|^$ROOT/|        - |" >&2
+  fi
+  if [ "$(printf '%s\n' "$zahlen" | grep -c .)" -gt 1 ]; then
+    melde "jdx/mise-action mit verschiedenen Versionen ($(printf '%s' "$zahlen" | tr '\n' ' ')):"
+    printf '%s\n' "$mise_aufrufe" | sed "s|^$ROOT/|        - |" >&2
+  elif [ -z "$ohne_version" ]; then
+    echo "    ok   jdx/mise-action: $(printf '%s\n' "$mise_aufrufe" | grep -c .) Aufrufe, alle version $zahlen"
+  fi
+fi
+
+# ── Rust: eine Quelle, exakt (LLH-2212) ─────────────────────────────────────────────
+# rustup liest rust-toolchain.toml in jedem Verzeichnis darunter selbst, auch in der CI
+# (`rustup toolchain install` ohne Argument). Ein Kanal wie `stable` hieße: jeder Lauf baut mit
+# dem Compiler des Tages, und ein neuer Lint bräche einen Stand, der gestern grün war.
+rust_kanal=""
+if [ -f "$ROOT/rust-toolchain.toml" ]; then
+  rust_kanal="$(awk '
+    /^\[/ { drin = ($0 ~ /^\[toolchain\][[:space:]]*$/); next }
+    drin && /^[[:space:]]*channel[[:space:]]*=/ {
+      z = $0
+      sub(/^[^=]*=[[:space:]]*"/, "", z)
+      sub(/".*$/, "", z)
+      print z
+      exit
+    }
+  ' "$ROOT/rust-toolchain.toml")"
+fi
+if [ -z "$rust_kanal" ]; then
+  melde "rust-toolchain.toml fehlt oder nennt unter [toolchain] keinen \`channel = \"…\"\`."
+elif ! [[ "$rust_kanal" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  melde "rust-toolchain.toml: channel ist '$rust_kanal', erwartet eine exakte Version MAJOR.MINOR.PATCH."
+else
+  echo "    ok   rust-toolchain.toml channel = $rust_kanal"
+fi
+rust_orte=("${suchorte[@]+"${suchorte[@]}"}")
+[ -e "$ROOT/.devcontainer" ] && rust_orte+=("$ROOT/.devcontainer")
+rust_treffer=""
+# Ein Wort nach dem Unterbefehl, das mit Buchstabe, Ziffer oder `$` beginnt (eine Toolchain; ein
+# Schalter oder ein Backtick in Prosa nicht), oder ein Kanalname irgendwo in einem
+# rustup-Aufruf; dazu `cargo +…` und Wege an rustup vorbei.
+[ ${#rust_orte[@]} -gt 0 ] && rust_treffer="$(grep -rnE \
+  -e 'rustup[[:space:]]+(toolchain[[:space:]]+install|install|default|update|run|override[[:space:]]+set)[[:space:]]+[[:alnum:]$]' \
+  -e 'rustup[[:space:]].*[[:space:]](stable|beta|nightly)([[:space:]-]|$)' \
+  -e '(^|[[:space:]])cargo[[:space:]]+\+' \
+  -e 'dtolnay/rust-toolchain|setup-rust-toolchain|RUSTUP_TOOLCHAIN' \
+  "${rust_orte[@]}" --exclude=check-toolversionen.sh --exclude=check-toolversionen.test.sh 2>/dev/null || true)"
+if [ -n "$rust_treffer" ]; then
+  melde "Rust-Toolchain außerhalb von rust-toolchain.toml gewählt — stattdessen \`rustup toolchain install\`"
+  echo "        ohne Argument (liest die Datei):" >&2
+  printf '%s\n' "$rust_treffer" | sed "s|^$ROOT/|        - |" >&2
+fi
+
+# ── Devcontainer-Abbild und cargo-Werkzeuge (LLH-2212) ──────────────────────────────
+abbild="$(json_wert "$ROOT/.devcontainer/devcontainer.json" image)"
+if [[ "$abbild" =~ @sha256:[0-9a-f]{64}$ ]]; then
+  echo "    ok   .devcontainer image per Digest"
+else
+  melde ".devcontainer/devcontainer.json: image '${abbild:-<fehlt>}' ist nicht per Digest gepinnt (…@sha256:<64 hex>)."
+fi
+# Je Befehl einer Zeile (getrennt an ||, &&, ;): ein `cargo install`/`cargo binstall` ohne
+# `--version`, ohne `name@<version>` und ohne `--path` installierte die jeweils neueste Fassung.
+cargo_orte=()
+for ort in .github .devcontainer; do
+  [ -e "$ROOT/$ort" ] && cargo_orte+=("$ROOT/$ort")
+done
+cargo_treffer=""
+if [ ${#cargo_orte[@]} -gt 0 ]; then
+  while IFS= read -r datei; do
+    cargo_treffer+="$(awk '
+      /^[[:space:]]*#/ { next }
+      {
+        n = split($0, teile, /\|\||&&|;/)
+        for (i = 1; i <= n; i++) {
+          if (teile[i] ~ /cargo[[:space:]]+b?install([[:space:]]|$)/ \
+              && teile[i] !~ /--version|--path|@[0-9$"{]/) {
+            print FILENAME ":" FNR ": " $0
+            break
+          }
+        }
+      }
+    ' "$datei")"$'\n'
+  done < <(grep -rlE 'cargo[[:space:]]+b?install' "${cargo_orte[@]}" 2>/dev/null || true)
+fi
+cargo_treffer="$(printf '%s' "$cargo_treffer" | sed '/^$/d')"
+if [ -n "$cargo_treffer" ]; then
+  melde "cargo install/binstall ohne Version (\`--version <x.y.z>\` oder \`name@<x.y.z>\`):"
+  printf '%s\n' "$cargo_treffer" | sed "s|^$ROOT/|        - |" >&2
+fi
+
 if [ "$fehler" -gt 0 ]; then
-  echo "==> $fehler Abweichung(en) von mise.toml [tools]." >&2
+  echo "==> $fehler Abweichung(en) von den Werkzeugquellen (mise.toml, rust-toolchain.toml)." >&2
   exit 1
 fi
-echo "==> OK: Node und pnpm kommen überall aus mise.toml."
+echo "==> OK: Werkzeugversionen kommen überall aus ihrer Quelle (mise.toml, rust-toolchain.toml)."

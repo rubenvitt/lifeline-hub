@@ -6,7 +6,7 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
 `check-openspec-eingefroren.sh` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
@@ -195,13 +195,37 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - Prettier prüft `frontend/` und `website/` (diese mit dem Prettier des Frontends, LLH-1529);
   nicht idempotent (nach `--write` noch rot → nochmal). Ausnahmen nur mit Begründung in der
   `.prettierignore` des Bereichs. Kein `.git-blame-ignore-revs`.
-- **Node und pnpm stehen nur in `[tools]` von `mise.toml`** (LFH-773): Skripte rufen
-  `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
-  `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages) und
-  der Devcontainer spiegeln die Zahl; `scripts/check-toolversionen.sh`
-  prüft das und bricht an jedem harten `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills.
-  Vitest bricht unter einer anderen Node-Hauptversion als `engines.node` vor dem ersten Test ab
-  (`frontend/src/test/suitenNode.ts`, LLH-2134).
+- **Werkzeugversionen: je eine Quelle, exakt** (LFH-773, LLH-2212; Wächter
+  `scripts/check-toolversionen.sh`, Schritt 12, Bündel `schnell`, Selbsttest daneben):
+  - **Node und pnpm stehen nur in `[tools]` von `mise.toml`**: Skripte rufen
+    `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
+    `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages)
+    und der Devcontainer spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
+    `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills. Vitest bricht unter einer anderen
+    Node-Hauptversion als `engines.node` vor dem ersten Test ab (`frontend/src/test/suitenNode.ts`,
+    LLH-2134).
+  - **mise selbst:** jeder Aufruf von `jdx/mise-action` trägt `version:` im `with:`, alle
+    dieselbe Zahl; gehoben wird überall in einem Commit. Ohne `version:` lädt die Action das
+    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Ein `mise.lock` gibt
+    es noch nicht.
+  - **Rust steht nur in `rust-toolchain.toml`**, als exakte Version `MAJOR.MINOR.PATCH` (kein
+    Kanal), Profil `minimal` mit `rustfmt` und `clippy`. Workflows rufen
+    `rustup toolchain install --no-self-update` ohne Toolchain; Ziele und `llvm-tools-preview`
+    holt nur der Job, der sie braucht (`rustup target add …`, `rustup component add …`). Kein
+    Kanal und keine Zahl als Argument von rustup, kein `cargo +…`, keine Toolchain-Action. Lokal
+    und im Devcontainer installiert rustup die Version beim ersten `cargo` selbst; `mise.toml`
+    verwaltet Rust nicht. **Heben** von Hand im montäglichen Sammel-PR (Cargo-Gruppe
+    `rust-minor-und-patch` von Dependabot), frühestens 14 Tage nach dem Erscheinen der Version,
+    Patch-Releases ebenso; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
+    (rustfmt). Neue Warnungen oder Formatänderungen gehören in denselben PR.
+  - **nasm** auf dem macOS-Runner (`artefakte.yml`, Job `bauen`) nur über
+    `scripts/nasm-installieren.sh`: Version und SHA-256 stehen nur dort, gebaut wird aus dem
+    Quelltext von nasm.us (das fertige macOS-Archiv hat kein arm64), kein `brew install`
+    (Selbsttest in Schritt 8, Form in `ci-stufen.test.sh`). Linux nimmt nasm aus apt.
+  - **Devcontainer:** Abbild per Digest (`…@sha256:…`), `cargo-binstall` und `bacon` mit fester
+    Version in `.devcontainer/post-create.sh`. Jedes `cargo install`/`cargo binstall` in
+    `.github/` und `.devcontainer/` nennt eine Version (`--version …` oder `name@…`). Werkzeuge
+    dort heben wie Rust: von Hand, frühestens 14 Tage nach dem Erscheinen.
 - Env-Hygiene über `scripts/lib/dev-env.sh`, keine handgepflegte `env -u`-Liste; Isolation wo
   möglich im Test (`config::tests::parse_hermetisch`).
 - **Jeder Checkout baut in sein eigenes `target/`** (LFH-520, `.cargo/config.toml`, schlägt

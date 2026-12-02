@@ -31,6 +31,9 @@
 # (`frontend/playwright.config.ts`). Wer die Zahl ändert, prüft Schritt 5 UND 7 von
 # check-all.sh. pnpm ist gepinnt, weil Prettier und der Lockfile-Stand daran hängen.
 #
+# Rust steht NICHT hier, sondern in rust-toolchain.toml (LLH-2212): rustup liest die Datei
+# selbst, auch ohne mise (Devcontainer, IDE, CI).
+#
 # PRÜFSUMMEN STEHEN IN mise.lock (LLH-2355): je Werkzeug und Plattform Download-URL und sha256.
 # CI und Devcontainer installieren mit MISE_LOCKED=1 und brechen ab, wenn eine Datei abweicht oder
 # ein Eintrag fehlt. Wer hier eine Zahl hebt, führt danach `mise lock` aus (mise ≥ 2026.11.10;
