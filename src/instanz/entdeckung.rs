@@ -368,14 +368,15 @@ fn is_lesbar(g: &InstanzGefunden) -> bool {
     !g.kennung.is_empty() && g.kennung.len() <= TEXT_MAX && g.fingerabdruck.len() <= TEXT_MAX
 }
 
+/// Eine gültig signierte Ankündigung samt Prüfergebnis.
+type Signiert = (InstanzGefunden, Gueltig);
+
 /// Teilt Ankündigungen nach ihrer Signatur (LLH-2341): gültig signierte tragen danach ihre
 /// signierten Adressen statt der der mDNS-Antwort, jede Signatur einmal (eine Wiederholung aus
 /// anderer Quelle ist derselbe Eintrag); unsignierte bleiben, wie sie kamen; falsch signierte
 /// fallen weg. Höchstens [`QUELLEN_MAX`] signierte.
-fn nach_signatur(
-    roh: Vec<InstanzGefunden>,
-) -> (Vec<(InstanzGefunden, Gueltig)>, Vec<InstanzGefunden>) {
-    let mut signiert: Vec<(InstanzGefunden, Gueltig)> = Vec::new();
+fn nach_signatur(roh: Vec<InstanzGefunden>) -> (Vec<Signiert>, Vec<InstanzGefunden>) {
+    let mut signiert: Vec<Signiert> = Vec::new();
     let mut unsigniert = Vec::new();
     for mut g in roh.into_iter().filter(is_lesbar) {
         let Some(s) = g.signatur.as_ref() else {
@@ -414,7 +415,7 @@ pub fn zusammenfuehren(roh: Vec<InstanzGefunden>, ich: &str) -> Fund {
     let (mut signiert, unsigniert) =
         nach_signatur(roh.into_iter().filter(|g| g.kennung != ich).collect());
     // Die neueste zuerst; je Kennung und Fingerabdruck nur sie.
-    signiert.sort_by(|a, b| b.1.t.cmp(&a.1.t));
+    signiert.sort_by_key(|(_, g)| std::cmp::Reverse(g.t));
     let mut aus: Vec<InstanzGefunden> = Vec::new();
     for (g, _) in signiert {
         if !aus
@@ -522,7 +523,7 @@ pub fn adressen_fuer(
         .collect();
     let (mut signiert, unsigniert) = nach_signatur(roh);
     signiert.retain(|(_, g)| &g.pk == schluessel);
-    signiert.sort_by(|a, b| b.1.t.cmp(&a.1.t));
+    signiert.sort_by_key(|(_, g)| std::cmp::Reverse(g.t));
     let erlaubt = |adressen: Vec<String>, sortiert: bool| {
         let mut erlaubt: Vec<String> = adressen
             .into_iter()
@@ -820,7 +821,7 @@ impl Vorrang {
             return None;
         }
         liste.push((gueltig.t, g));
-        liste.sort_by(|a, b| b.0.cmp(&a.0));
+        liste.sort_by_key(|(t, _)| std::cmp::Reverse(*t));
         liste.truncate(ADRESSEN_MAX);
         None
     }
