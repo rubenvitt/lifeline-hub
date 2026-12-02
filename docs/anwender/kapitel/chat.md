@@ -2,7 +2,7 @@
 titel: Chat
 gruppen: [alle]
 reihenfolge: 500
-quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, src/chat/, src/benachrichtigung/]
+quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, src/chat/, src/benachrichtigung/, frontend/src/einsatz/schreibrecht.ts]
 ---
 
 ## Überblick
@@ -15,8 +15,9 @@ ist kein Tagebuch.
 Mit „@“ erwähnt eine Nachricht Mitglieder oder besetzte Funktionen; wer erwähnt ist, bekommt
 einen Hinweis.
 
-Lesen kann jedes Mitglied des Einsatzes. Schreiben, Kanäle anlegen und Nachrichten übernehmen
-können Einsatzleitung und Führungspersonal, solange der Einsatz läuft.
+Lesen kann jedes Mitglied des Einsatzes. Schreiben können Einsatzleitung, Führungspersonal und
+Mitarbeit, solange der Einsatz läuft; Kanäle anlegen, Bezüge setzen und Nachrichten übernehmen
+nur Einsatzleitung und Führungspersonal.
 
 ## Abläufe
 
@@ -80,7 +81,7 @@ Die Nachricht trägt danach „heraufgestuft zu Auftrag“.
 ### Einen Bezug setzen
 
 Ein Bezug verknüpft eine Nachricht mit einem Objekt des Einsatzes, etwa einer UHS oder einer
-Person.
+Person. Für Einsatzleitung und Führungspersonal:
 
 1. Im Aktionsmenü der Nachricht „Bezug“ wählen.
 2. Im Dialog „Bezug setzen“ den „Typ“ wählen: Schaden, UHS, Person, Lagebericht, Meldung oder
@@ -103,7 +104,7 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 ### Wer was darf
 
 - **Lesen** kann jedes Mitglied des Einsatzes, auch als Beobachter. Statt des Eingabefelds steht
-  dann „Nur Ansicht“ mit dem Grund „nur Einsatzleitung und Führungspersonal“.
+  dann „Nur Ansicht“ mit dem Grund „nur Einsatzleitung, Führungspersonal und Mitarbeit“.
 - **Schreiben** können Einsatzleitung, Führungspersonal und Mitarbeit. **Kanäle anlegen, Bezüge
   setzen und Übernehmen** (auch Heraufstufen) bleiben Einsatzleitung und Führungspersonal
   vorbehalten; der Mitarbeit sind sie gesperrt. Nach dem Abschluss des Einsatzes ist der Chat nur

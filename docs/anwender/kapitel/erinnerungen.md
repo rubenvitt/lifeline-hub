@@ -2,7 +2,7 @@
 titel: Erinnerungen
 gruppen: [fuehrung]
 reihenfolge: 510
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts]
 ---
 
 ## Überblick
@@ -30,7 +30,7 @@ Für Einsatzleitung und Führungspersonal:
    ![Formular „Neue Erinnerung“ mit Titel, Beschreibung, Fälligkeit, Intervall 30 und leerem Empfängerfeld](../bilder/erinnerungen/erinnerung-anlegen.png)
 
 3. Unter „Fällig“ den Zeitpunkt setzen; vorbelegt ist jetzt plus 30 Minuten. Liegt der Zeitpunkt
-   morgen oder gestern, steht das am Feld. Eine unlesbare Eingabe bleibt stehen, und „Anlegen“
+   morgen oder gestern, steht das am Feld. Eine unlesbare Eingabe bleibt stehen, und „Erfassen“
    legt erst an, wenn sie lesbar ist.
 4. Für eine wiederkehrende Erinnerung unter „Intervall (Min, optional)“ den Abstand in Minuten
    eintragen, höchstens 10 080 (sieben Tage).
@@ -115,10 +115,25 @@ Anlasses.
 ### Wer den Hinweis bekommt
 
 „Erinnerung fällig“ geht an die Personen, die im Einsatz die unter „Empfänger/Funktion (optional)“
-gewählte Funktion besetzen. Ist dort keine Funktion gewählt, sondern ein Name eingetippt oder
-nichts, bekommt ihn nur, wer die Erinnerung angelegt hat. Der Hinweis lässt sich unter „Benachrichtigungen“ abschalten (Kapitel
+gewählte Funktion besetzen und schreiben dürfen (Einsatzleitung, Führungspersonal); für EL zuerst
+an den Einsatzleiter der Führungsstelle (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
+Besetzt niemand die Funktion, bekommt niemand den Hinweis, auch nicht, wer die Erinnerung angelegt
+hat; die Erinnerung steht trotzdem unter „Fällig“ und im Überblick. Bei S1 bis S6 zeigt das die
+Karte vorher: hinter der Funktion steht dann „nicht vergeben“ statt eines Namens. Ist dort keine
+Funktion gewählt, sondern ein Name eingetippt oder nichts, bekommt den Hinweis nur, wer die Erinnerung
+angelegt hat. Der Hinweis lässt sich unter „Benachrichtigungen“ abschalten (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)); die Erinnerung selbst bleibt in der
 Liste.
 
 Eine Wiedervorlage aus dem Einsatztagebuch ist eine gewöhnliche Erinnerung mit Verweis auf den
 ETB-Eintrag (siehe [Einsatztagebuch](einsatztagebuch.md)).
+
+### Ohne Netz
+
+Erinnerungen werden ohne Netz weder vorgehalten noch vorgemerkt. Eine offene Seite zeigt weiter
+ihren letzten Stand; nach einem Neuladen ohne Netz steht dort „Erinnerungen konnten nicht geladen
+werden“. „Erfassen“, „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ brauchen Netz. Ohne
+Verbindung nennt das Formular „Keine Verbindung — die Aktion wurde NICHT abgeschickt“, und die
+Eingaben bleiben stehen. Fällig wird eine Erinnerung auf dem Server, auch wenn ein
+Gerät kein Netz hat; ihr Hinweis steht danach unter „Eingänge“ (siehe
+[Arbeiten ohne Netz](ohne-netz.md)).
