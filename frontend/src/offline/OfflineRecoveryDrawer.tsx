@@ -56,6 +56,7 @@ import {
   antragEinsatzText,
   antragKopierText,
 } from '../einsatz/spiegel/spiegelText';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 interface OfflineRecoveryDrawerProps {
   open: boolean;
@@ -330,9 +331,9 @@ export default function OfflineRecoveryDrawer({
     setLaedt(true);
     try {
       const [etbEintraege, fachaktionen, legacy] = await Promise.all([
-        abgelehntLaden(benutzerId, einsatzId),
-        schreibaktionenAbgelehntLaden(benutzerId, einsatzId),
-        queueNichtZugeordnetZaehlen(),
+        abgelehntLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()),
+        schreibaktionenAbgelehntLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()),
+        queueNichtZugeordnetZaehlen(aktuelleSpeicherKennung()),
       ]);
       if (ladeGeneration.current !== generation) return;
       setEtb(etbEintraege);
@@ -576,7 +577,8 @@ export default function OfflineRecoveryDrawer({
                     ausfuehren(
                       legacyZeile,
                       'legacy:discard-all',
-                      async () => (await queueNichtZugeordnetAlleVerwerfen()) > 0,
+                      async () =>
+                        (await queueNichtZugeordnetAlleVerwerfen(aktuelleSpeicherKennung())) > 0,
                       'Alte Offline-Daten ohne Zuordnung verworfen',
                     )
                   }

@@ -6,7 +6,7 @@ import {
   quittiereBenachrichtigung,
 } from '../api/benachrichtigungen';
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
-import { ApiError } from '../api/client';
+import { ApiError, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
 import { legePersonAn, type PersonAnlegenEingabe } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
@@ -28,6 +28,7 @@ import type {
   VerpflegungAusgabeErgebnis,
 } from '../api/types';
 import { erfasseAusgabe } from '../api/verpflegung';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import { neueClientId } from './clientId';
@@ -69,7 +70,7 @@ async function vormerken(
   client_id: string,
   grund: VormerkGrund,
 ): Promise<{ zustand: 'vorgemerkt'; client_id: string; grund: VormerkGrund }> {
-  await schreibaktionEinreihen(benutzerId, einsatzId, aktion);
+  await schreibaktionEinreihen(benutzerId, einsatzId, aktion, aktuelleSpeicherKennung());
   return { zustand: 'vorgemerkt', client_id, grund };
 }
 
@@ -86,7 +87,8 @@ export function erfassePersonOfflineFaehig(
     benutzerId,
     einsatzId,
     { ...eingabe, status: eingabe.status ?? 'erfasst' },
-    (daten) => legePersonAn(einsatzId, daten, { offlineQueueBenutzerId: benutzerId }),
+    (daten) =>
+      legePersonAn(einsatzId, daten, queueSendOptionen(benutzerId, aktuelleSpeicherKennung())),
     (daten) => ({ art: 'person', daten }),
   );
 }
@@ -107,9 +109,11 @@ export async function erfasseMeldungOfflineFaehig(
   }
   try {
     return gesendetOderBeantragt(
-      await legeMeldungAn(einsatzId, daten, {
-        offlineQueueBenutzerId: benutzerId,
-      }),
+      await legeMeldungAn(
+        einsatzId,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     );
   } catch (e) {
     if (!istOfflineTransient(e)) throw e;
@@ -199,7 +203,13 @@ export function erfasseStandOfflineFaehig(
     benutzerId,
     einsatzId,
     eingabe,
-    (daten) => meldeStand(einsatzId, bezirk.id, daten, { offlineQueueBenutzerId: benutzerId }),
+    (daten) =>
+      meldeStand(
+        einsatzId,
+        bezirk.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     (daten) => ({ art: 'stand', bezirk_id: bezirk.id, bezeichnung: bezirk.bezeichnung, daten }),
   );
 }
@@ -215,7 +225,13 @@ export function erfasseBelegungOfflineFaehig(
     benutzerId,
     einsatzId,
     eingabe,
-    (daten) => meldeBelegung(einsatzId, stelle.id, daten, { offlineQueueBenutzerId: benutzerId }),
+    (daten) =>
+      meldeBelegung(
+        einsatzId,
+        stelle.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     (daten) => ({ art: 'belegung', stelle_id: stelle.id, bezeichnung: stelle.bezeichnung, daten }),
   );
 }
@@ -237,7 +253,12 @@ export function saveRegistrierungOfflineCapable(
     einsatzId,
     eingabe,
     (daten) =>
-      sendRegistrierung(einsatzId, stelle.id, daten, { offlineQueueBenutzerId: benutzerId }),
+      sendRegistrierung(
+        einsatzId,
+        stelle.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     (daten) => ({
       art: 'registrierung',
       stelle_id: stelle.id,
@@ -258,7 +279,13 @@ export function saveAbmeldungOfflineCapable(
     benutzerId,
     einsatzId,
     eingabe,
-    (daten) => sendAbmeldung(einsatzId, stelle.id, daten, { offlineQueueBenutzerId: benutzerId }),
+    (daten) =>
+      sendAbmeldung(
+        einsatzId,
+        stelle.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     (daten) => ({ art: 'abmeldung', stelle_id: stelle.id, bezeichnung: stelle.bezeichnung, daten }),
   );
 }
@@ -281,7 +308,13 @@ export function erfasseEintreffenOfflineFaehig(
     benutzerId,
     einsatzId,
     eingabe,
-    (daten) => bucheEintreffen(einsatzId, br.id, daten, { offlineQueueBenutzerId: benutzerId }),
+    (daten) =>
+      bucheEintreffen(
+        einsatzId,
+        br.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     (daten) => ({ art: 'eintreffen', br_id: br.id, bezeichnung: br.bezeichnung, name, daten }),
   );
 }
@@ -309,7 +342,12 @@ export function erfasseVerpflegungsausgabeOfflineFaehig(
     einsatzId,
     eingabe,
     (daten) =>
-      erfasseAusgabe(einsatzId, zeitfenster.id, daten, { offlineQueueBenutzerId: benutzerId }),
+      erfasseAusgabe(
+        einsatzId,
+        zeitfenster.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
     ausgabeAktion(zeitfenster),
   );
 }
@@ -357,9 +395,11 @@ export function savePersonEintragOfflineCapable<A extends PersonEintragArt>(
     einsatzId,
     eingabe,
     (daten) =>
-      sendPersonEintrag(einsatzId, aktion(daten), {
-        offlineQueueBenutzerId: benutzerId,
-      }) as Promise<PersonEintragAntwort[A]>,
+      sendPersonEintrag(
+        einsatzId,
+        aktion(daten),
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ) as Promise<PersonEintragAntwort[A]>,
     aktion,
   );
 }
@@ -378,17 +418,24 @@ export async function saveEingaengeGelesenOfflineCapable(
   bisId: number,
 ): Promise<'gesendet' | 'vorgemerkt'> {
   const vormerkenGelesen = async () => {
-    await schreibaktionEinreihen(benutzerId, einsatzId, {
-      art: 'eingaenge_gelesen',
-      daten: { bis_id: bisId },
-    });
+    await schreibaktionEinreihen(
+      benutzerId,
+      einsatzId,
+      {
+        art: 'eingaenge_gelesen',
+        daten: { bis_id: bisId },
+      },
+      aktuelleSpeicherKennung(),
+    );
     return 'vorgemerkt' as const;
   };
   if (!navigator.onLine) return vormerkenGelesen();
   try {
-    await markiereBenachrichtigungenGelesen(einsatzId, bisId, {
-      offlineQueueBenutzerId: benutzerId,
-    });
+    await markiereBenachrichtigungenGelesen(
+      einsatzId,
+      bisId,
+      queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+    );
     return 'gesendet';
   } catch (e) {
     if (!istOfflineTransient(e)) throw e;
@@ -410,15 +457,23 @@ export async function saveBenachrichtigungQuittiertOfflineCapable(
   benachrichtigungId: number,
 ): Promise<'gesendet' | 'vorgemerkt'> {
   const vormerken = async () => {
-    await schreibaktionEinreihen(benutzerId, einsatzId, {
-      art: 'benachrichtigung_quittiert',
-      daten: { benachrichtigung_id: benachrichtigungId },
-    });
+    await schreibaktionEinreihen(
+      benutzerId,
+      einsatzId,
+      {
+        art: 'benachrichtigung_quittiert',
+        daten: { benachrichtigung_id: benachrichtigungId },
+      },
+      aktuelleSpeicherKennung(),
+    );
     return 'vorgemerkt' as const;
   };
   if (!navigator.onLine) return vormerken();
   try {
-    await quittiereBenachrichtigung(benachrichtigungId, { offlineQueueBenutzerId: benutzerId });
+    await quittiereBenachrichtigung(
+      benachrichtigungId,
+      queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+    );
     return 'gesendet';
   } catch (e) {
     if (!istOfflineTransient(e)) throw e;

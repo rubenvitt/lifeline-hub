@@ -84,9 +84,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c7yx0mzvekxgo5hr211cb4uj
 - Produces: `rebindQueueKonten(von, nach, instanz)` nimmt nur Zeilen mit `instanz === instanz` oder ohne `instanz` und setzt dabei `instanz`.
 - Produces: `useOfflineSync(identitaet?: { benutzerId: number; instanz: string })`; `abgleichFuer(benutzer, ruht)` liefert dieses Objekt (Benutzer aus `/me` bzw. Lagebild-Kopf). Beim Senden: `offlineQueueInstanz` = Kennung der Zeile.
 
-- [ ] Tests: Zeile fremder Kennung wird nicht gesendet und zählt als „nicht zugeordnet“; „verwerfen“ löscht sie; Altzeile (über `queueLegacyEinreihenFuerTests`-Muster ohne `instanz` mit Benutzer-ID) wird nach `queueAltbestandUebernehmen` geladen und gesendet; 412 auf eine Zeile → Zeile bleibt, Abgleich ruht nicht dauerhaft; `rebindQueueKonten` lässt Zeilen fremder Kennung liegen; Quittungen fremder Instanz werden nicht geliefert.
-- [ ] Umsetzen; Kommentar `queue.ts:57` („`benutzer.id` ist datenbankweit eindeutig …“) auf die Instanzbindung korrigieren; Kopfkommentar „keine neue Version“ mit Grund (alte Tabs, `registerType: 'prompt'`).
-- [ ] Vitest `src/offline` grün; Commit `feat(offline): Warteschlange an die Instanz gebunden (LLH-2205)`.
+- [x] Tests: Zeile fremder Kennung wird nicht gesendet und zählt als „nicht zugeordnet“; „verwerfen“ löscht sie; Altzeile (über `queueLegacyEinreihenFuerTests`-Muster ohne `instanz` mit Benutzer-ID) wird nach `queueAltbestandUebernehmen` geladen und gesendet; 412 auf eine Zeile → Zeile bleibt, Abgleich ruht nicht dauerhaft; `rebindQueueKonten` lässt Zeilen fremder Kennung liegen; Quittungen fremder Instanz werden nicht geliefert.
+- [x] Umsetzen; Kommentar `queue.ts:57` („`benutzer.id` ist datenbankweit eindeutig …“) auf die Instanzbindung korrigieren; Kopfkommentar „keine neue Version“ mit Grund (alte Tabs, `registerType: 'prompt'`).
+- [x] Vitest `src/offline` grün; Commit `feat(offline): Warteschlange an die Instanz gebunden (LLH-2205)`.
 
 ### Task 4: Entwürfe, Lagebild-Kopf, Gerätekonten
 

@@ -41,6 +41,7 @@ import {
   lagebildUnterbrechen,
 } from '../offline/lagebildSitzung';
 import type { MeErgebnis } from '../offline/lagebildStart';
+import { queueAltbestandUebernehmen } from '../offline/queue';
 import {
   geraetFuerBenutzerRaeumen,
   geraetPlatteRaeumen,
@@ -170,6 +171,16 @@ async function mitSpeicherKennung(antwort: BenutzerAnzeige): Promise<SitzungsBen
   } catch {
     return antwort;
   }
+}
+
+/** Online bestätigt (LLH-2205): was dieser Benutzer vor dem Update ohne Speicherkennung
+ *  vorgemerkt hat, gehört ab jetzt dieser Instanz und wird gesendet. Nie im Offline-Start — dort
+ *  ist nicht bestätigt, an welcher Instanz die ID gilt. Wirft nie und wird nicht abgewartet. */
+function altbestandUebernehmen(b: SitzungsBenutzer): void {
+  if (!b.speicher_kennung) return;
+  void queueAltbestandUebernehmen(b.id, b.speicher_kennung).catch((e: unknown) => {
+    console.error('Übernahme der Warteschlange fehlgeschlagen', e);
+  });
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -329,6 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (unterbrechungRef.current !== u) return true;
       vergissOffeneAbmeldung();
       uebernimm(b);
+      altbestandUebernehmen(b);
       setKonflikt(null);
       setzeUnterbrechung(null, 'wiederhergestellt');
       sitzungsMeldungZuruecksetzen();
@@ -407,6 +419,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await vorhaltungAnmelden(aufServer);
           if (veraltet()) return;
           uebernimm(aufServer);
+          altbestandUebernehmen(aufServer);
           sitzungsMeldungZuruecksetzen();
           return;
         }
@@ -433,7 +446,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setKonflikt(null);
         // Kannte der Tab die Speicherkennung noch nicht (Anmeldung, deren Nachfrage scheiterte;
         // Start ohne Netz aus einem Altkopf), lernt er sie jetzt.
-        if (!lokal.speicher_kennung && aufServer.speicher_kennung) uebernimm(aufServer);
+        if (!lokal.speicher_kennung && aufServer.speicher_kennung) {
+          uebernimm(aufServer);
+          altbestandUebernehmen(aufServer);
+        }
       })().finally(() => {
         laufendePruefung.current = null;
         if (nachlaufNoetig.current) {
@@ -501,6 +517,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         vergissOffeneAbmeldungSeit(merkerVorher);
         if (aktuell()) {
           setze(b);
+          altbestandUebernehmen(b);
           laedtRef.current = false;
           setLaedt(false);
         }
@@ -581,6 +598,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await vorhaltungAnmelden(antwort);
       vergissOffeneAbmeldung();
       uebernimm(antwort);
+      altbestandUebernehmen(antwort);
       setKonflikt(null);
       // Neue gültige Sitzung → Melde-Sperre lösen, damit ein späterer Ablauf wieder gemeldet wird.
       sitzungsMeldungZuruecksetzen();
@@ -658,6 +676,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await vorhaltungAnmelden(b);
     vergissOffeneAbmeldungSeit(merkerVorher);
     uebernimm(b);
+    altbestandUebernehmen(b);
     setKonflikt(null);
     // Wie in `login`: Passkey- und TOTP-Login etablieren die Sitzung hierüber.
     sitzungsMeldungZuruecksetzen();

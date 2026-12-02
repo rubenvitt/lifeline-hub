@@ -47,6 +47,7 @@ import {
   type Eingangshinweis,
 } from './useEingangshinweis';
 import { schliessePushMeldungen } from './webPush';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 /** Wer in welchem Einsatz quittiert: nötig, um ohne Netz vorzumerken (LLH-1477). */
 export interface QuittierOrt {
@@ -112,7 +113,9 @@ export function useQuittiereNachNutzer(einsatzId: number | null): (id: number) =
  */
 async function merkeVorgemerkteQuittierungen(benutzerId: number | undefined): Promise<void> {
   if (benutzerId == null) return;
-  const zeilen = await schreibaktionenLaden(benutzerId).catch(() => []);
+  const zeilen = await schreibaktionenLaden(benutzerId, undefined, aktuelleSpeicherKennung()).catch(
+    () => [],
+  );
   for (const { aktion } of zeilen) {
     if (aktion.art === 'benachrichtigung_quittiert')
       quittiert.add(aktion.daten.benachrichtigung_id);
