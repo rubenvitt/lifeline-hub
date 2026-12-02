@@ -47,6 +47,8 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 4. „Anlegen“ übernimmt. Über das Menü ⋮ einer Zeile lässt sich ein Posten bearbeiten, „Nach
    oben“ und „Nach unten“ verschieben oder löschen. In dieser Reihenfolge stehen die Zeilen im Plan.
 
+   ![Reiter „Posten“ der Planung „Stadtfest Musterstadt“ mit fünf Posten, ihrem Abschnitt, Herkunft, Schichtlänge und Soll; am Posten „Streife 1“ ist das Menü ⋮ mit „Bearbeiten“, „Nach oben“, „Nach unten“ und „Löschen“ offen](../bilder/vorplanung/posten.png)
+
 ### Helfer erfassen
 
 1. Den Reiter „Helfer“ öffnen und „Helfer anlegen“ wählen.
@@ -67,6 +69,9 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)).
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
+
+   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
+
 5. Einen Block wählen, um im Dialog Posten, Zeit, Personen, Soll, Qualifikationssoll und Notiz zu
    ändern, ihn als nächsten Block zu kopieren oder zu löschen. Schneller geht es über das
    Kontextmenü des Blocks (rechte Maustaste, am Tablet langer Druck): „Bearbeiten“, „Als nächsten

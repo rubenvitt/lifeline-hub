@@ -6,7 +6,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADMIN, ADMIN_PW, type Konto } from '../rollen-kern';
@@ -152,6 +152,39 @@ export async function fotografiere(
   }
   await warteAufModus(seite, 'hell');
   return pfad;
+}
+
+/**
+ * Fotografiert die Skizze `docs/anwender/skizzen/<kapitel>/<name>.svg` als
+ * `bilder/<kapitel>/skizze-<name>.png`, hell und dunkel (LLH-2273, `docs/anwender/AGENTS.md`,
+ * „Skizzen“). Die Skizze färbt sich nur über die Rollen der App (`var(--lfh-…)`); sie wird darum
+ * in die laufende App gesetzt, nicht in eine leere Seite: Rollen, Schriften und Modus sind dort
+ * schon da, und `fotografiere` schaltet hell und dunkel wie bei jedem Bild. Die Hilfe braucht
+ * keine Anmeldung. Gibt den Pfad des hellen Bildes zurück.
+ */
+export async function skizze(page: Page, kapitel: string, name: string): Promise<string> {
+  expect(name, 'Skizzenname aus Kleinbuchstaben, Ziffern und Bindestrich').toMatch(/^[a-z0-9-]+$/);
+  const quelle = join(ANWENDER, 'skizzen', kapitel, `${name}.svg`);
+  expect(existsSync(quelle), `Skizze docs/anwender/skizzen/${kapitel}/${name}.svg fehlt`).toBe(
+    true,
+  );
+  const svg = readFileSync(quelle, 'utf8');
+  await page.goto('/hilfe');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await page.evaluate((inhalt) => {
+    const rahmen = document.createElement('div');
+    rahmen.dataset.lfh = 'doku-skizze';
+    // Über der ganzen Seite, auf der Fläche der App; Breite gibt das SVG vor.
+    rahmen.style.cssText =
+      'position:fixed;inset:0 auto auto 0;z-index:2147483647;display:inline-block;' +
+      'padding:24px;background:var(--lfh-flaeche);color:var(--lfh-text);' +
+      'font-family:var(--lfh-schrift-text);line-height:0';
+    rahmen.innerHTML = inhalt;
+    document.body.append(rahmen);
+  }, svg);
+  const rahmen = page.locator('[data-lfh="doku-skizze"]');
+  await expect(rahmen.locator('svg')).toBeVisible();
+  return fotografiere(rahmen, kapitel, `skizze-${name}`);
 }
 
 /**

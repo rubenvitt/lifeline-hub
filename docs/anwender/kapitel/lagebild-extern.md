@@ -26,6 +26,9 @@ Für die Einsatzleitung:
 2. Im Paneel „Lagebild für Externe“ „Link ausgeben“ wählen.
 3. Den „Empfänger“ eintragen, etwa „Krisenstab Kreis“, die „Stufe“ und unter „Gültig“ die Dauer
    wählen. Vorgabe ist „Lagebild“ für „24 Stunden“.
+
+   ![Dialog „Link ausgeben“ mit dem Empfänger „Krisenstab Kreis“, der Stufe „Lagebild“ und „24 Stunden“ unter „Gültig“](../bilder/lagebild-extern/link-ausgeben.png)
+
 4. „Ausgeben“ wählen. Der Dialog zeigt den Link als QR-Code und als Text mit Kopierknopf.
 5. Den Link an den Empfänger weitergeben und „Fertig“ wählen. Der Link ist danach nicht mehr
    abrufbar.
@@ -37,6 +40,8 @@ Für den Empfänger:
 1. Den Link im Browser öffnen oder den QR-Code scannen.
 2. Die Seite zeigt Einsatz, Stand und Gültigkeit und aktualisiert sich selbst. Neuladen und
    Lesezeichen behalten den Link.
+
+   ![Lagebild für den Krisenstab Kreis mit Übungsband, Einsatz, Stand und Gültigkeit, darunter die Zahlen zu Betroffenen, Einsatzkräften, Sichtung und Unfallhilfsstelle](../bilder/lagebild-extern/lagebild.png)
 
 Steht dort „Dieser Link gilt nicht mehr.“, ist der Link abgelaufen oder widerrufen oder der
 Einsatz ist abgeschlossen.

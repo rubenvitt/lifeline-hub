@@ -27,6 +27,9 @@ Für den System-Admin:
 1. In der Verwaltung unter „Einstellungen“ „Anbindungen“ wählen.
 2. „Anbindung anlegen“ wählen, einen „Name“ eintragen, etwa „FüKW Monitor“, und unter „Rechte“
    „Lage lesen“ ankreuzen.
+
+   ![Dialog „Anbindung anlegen“ mit dem Namen „FüKW Monitor“ und dem angekreuzten Recht „Lage lesen“](../bilder/externe-lagemonitore/anbindung-anlegen.png)
+
 3. „Anlegen und Code zeigen“ wählen und den Code am Monitor einlösen, wie es der Dialog nennt.
 4. „Fertig“ wählen. Sobald der Monitor den Code eingelöst hat, steht die Anbindung auf „aktiv“.
    Solange kein Einsatz freigegeben ist, nennt ihre Zeile „kein Einsatz freigegeben“.
@@ -38,6 +41,9 @@ Für die Einsatzleitung:
 1. Im Einsatz „Einstellungen“ und dort „Geräte“ öffnen.
 2. Im Paneel „Anbindungen“ den Schalter des Monitors einschalten. Die Zeile nennt „liest diesen
    Einsatz“.
+
+   ![Paneel „Anbindungen“ mit dem eingeschalteten „FüKW Monitor“, der „liest diesen Einsatz“ nennt](../bilder/externe-lagemonitore/freigabe.png)
+
 3. Zum Beenden den Schalter wieder ausschalten.
 
 Steht an einer Zeile „liest einen anderen Einsatz“, zeigt der Monitor gerade einen anderen
