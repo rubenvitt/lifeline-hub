@@ -2655,9 +2655,12 @@ async fn bestaetigen_mit_admit_legt_kraft_an() {
     // Genau ein ETB-Eintrag für Bestätigung und Aufnahme, ohne Telefon oder Qualifikationen.
     let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
     let eintraege: Vec<&String> = etb.iter().filter(|t| t.contains("Max M.")).collect();
-    assert_eq!(
-        eintraege,
-        vec!["Helfer „Max M.“ bestätigt und als Kraft aufgenommen."],
+    // Wie die übrigen Bestätigungen mit der Leitung, dazu das Ziel (Spec „… als Kraft
+    // aufgenommen (<Einheit>)“).
+    assert_eq!(eintraege.len(), 1, "{etb:?}");
+    assert!(
+        eintraege[0].starts_with("Helfer „Max M.“ bestätigt von ")
+            && eintraege[0].ends_with(", als Kraft aufgenommen (San-Trupp 2)."),
         "{etb:?}"
     );
 
@@ -2720,20 +2723,38 @@ async fn bestaetigen_mit_personal_id_disponiert_stammsatz() {
     assert_eq!(person_der_kopplung(&l.pool, gid).await, None);
 }
 
+/// Mehr als eine Kraft ist eine Feld-Kombination (422); eine unbekannte Stärke-Position ist das
+/// Feld für sich (400) und geht der Kombination vor (`src/AGENTS.md`, Statuscode-Konvention).
 #[tokio::test]
-async fn admit_und_person_id_zugleich_400() {
+async fn admit_und_person_id_zugleich_422() {
     let l = lage().await;
     let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
     let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
     let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
-    for body in [
-        json!({"is_tracker": false, "admit": {}, "person_id": person}),
-        json!({"is_tracker": false, "admit": {}, "personal_id": stamm}),
-        json!({"is_tracker": false, "person_id": person, "personal_id": stamm}),
-        json!({"is_tracker": false, "admit": {"strength_position": "chef"}}),
+    for (body, erwartet) in [
+        (
+            json!({"is_tracker": false, "admit": {}, "person_id": person}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {}, "personal_id": stamm}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "person_id": person, "personal_id": stamm}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {"strength_position": "chef"}}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {"strength_position": "chef"}, "person_id": person}),
+            StatusCode::BAD_REQUEST,
+        ),
     ] {
         let (s, v) = bestaetigen(&l, gid, body.clone()).await;
-        assert_eq!(s, StatusCode::BAD_REQUEST, "{body}: {v}");
+        assert_eq!(s, erwartet, "{body}: {v}");
     }
     assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
     assert_eq!(kraefte(&l, false).await.len(), 1, "keine Kraft angelegt");
@@ -2952,6 +2973,40 @@ async fn admit_zweimal_legt_keine_zweite_kraft_an() {
     assert_ne!(neu, ep);
     assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(neu));
     assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 2);
+}
+
+/// Die Leitung hat die aufgenommene Kraft entlassen, der Dialog „Ändern“ schickt sie aber noch
+/// als `person_id` mit: die Zuordnung endet, statt mit 422 „gehört nicht zu diesem Einsatz“
+/// steckenzubleiben. Eine andere entlassene Kraft bleibt 422.
+#[tokio::test]
+async fn aendern_mit_entlassener_eigener_kraft_loest_die_zuordnung() {
+    let l = lage().await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    let fremd = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
+    for kraft in [ep, fremd] {
+        let (s, v) = anfrage(
+            &l.app,
+            "POST",
+            &format!("/api/incidents/{}/personnel/{kraft}/stand-down", l.einsatz),
+            &l.admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": fremd})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": ep})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["person"].is_null(), "{v}");
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, None);
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "aktiv");
 }
 
 /// Fahrzeug als Ziel: die neue Kraft wird Besatzung des Fahrzeugs und kommt an dessen Einheit,

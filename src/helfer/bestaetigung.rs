@@ -19,6 +19,9 @@
 //!   zweiten Aufnahme-Eintrag. Sie wird dabei nicht umgesetzt, auch wenn das Ziel eine andere
 //!   Einheit ist; das bleibt Sache der Personalverwaltung. Eine entlassene oder stornierte Kraft
 //!   ersetzt die Aufnahme durch eine neue.
+//! - Ist die bisherige Kraft inzwischen entlassen oder storniert und kommt sie als `person_id`
+//!   wieder (Dialog „Ändern“), endet die Zuordnung, statt mit 422 abzulehnen; eine andere
+//!   entlassene Kraft bleibt 422.
 //! - Ortungsgerät wird nur, wer „Mich orten lassen“ gewählt hat (422 `tracking_not_requested`),
 //!   und nur mit Ziel.
 
@@ -445,11 +448,21 @@ pub async fn bestaetigen(
     }
     let einsatz_id = stand.einsatz_id;
     let mut kraft_wahl = eingabe.kraft;
-    // Idempotent: eine schon aufgenommene, noch aktive Kraft bleibt; keine zweite.
-    if let (KraftWahl::Aufnahme(_), Some(pid)) = (&kraft_wahl, stand.person_id) {
-        if kraft_aktiv(conn, einsatz_id, pid).await? {
-            kraft_wahl = KraftWahl::Vorhanden(pid);
+    match (&kraft_wahl, stand.person_id) {
+        // Idempotent: eine schon aufgenommene, noch aktive Kraft bleibt; keine zweite.
+        (KraftWahl::Aufnahme(_), Some(pid)) => {
+            if kraft_aktiv(conn, einsatz_id, pid).await? {
+                kraft_wahl = KraftWahl::Vorhanden(pid);
+            }
         }
+        // Die bisherige Kraft, inzwischen entlassen oder storniert (der Dialog schickt sie beim
+        // Ändern wieder mit): die Zuordnung endet, statt mit 422 steckenzubleiben.
+        (KraftWahl::Vorhanden(gewaehlt), Some(pid)) if *gewaehlt == pid => {
+            if !kraft_aktiv(conn, einsatz_id, pid).await? {
+                kraft_wahl = KraftWahl::Keine;
+            }
+        }
+        _ => {}
     }
     let mut person_name = match kraft_wahl {
         KraftWahl::Vorhanden(pid) => {
@@ -611,20 +624,22 @@ pub fn etb_text(
     text
 }
 
-/// ETB-Text einer Bestätigung mit Aufnahme als Kraft (LLH-2391); an einem schon aktiven Helfer
-/// nur „als Kraft aufgenommen“. Kein Telefon und keine Qualifikationen.
+/// ETB-Text einer Bestätigung mit Aufnahme als Kraft (LLH-2391, Spec „Helfer <Name> bestätigt,
+/// als Kraft aufgenommen (<Einheit>)“): wie [`etb_text`] mit der Leitung, an einem schon aktiven
+/// Helfer „geändert“, dazu das Ziel in Klammern; ohne Ziel fehlt die Klammer. Kein Telefon und
+/// keine Qualifikationen.
 pub fn etb_text_aufnahme(
     anzeigename: &str,
+    leitung: &str,
     erstmals: bool,
     ziel_name: Option<&str>,
     ortungsgeraet: bool,
     ersetzt: Option<&str>,
 ) -> String {
-    let mut text = if erstmals {
-        format!("Helfer „{anzeigename}“ bestätigt und als Kraft aufgenommen.")
-    } else {
-        format!("Helfer „{anzeigename}“ als Kraft aufgenommen.")
-    };
+    let was = if erstmals { "bestätigt" } else { "geändert" };
+    let wo = ziel_name.map(|z| format!(" ({z})")).unwrap_or_default();
+    let mut text =
+        format!("Helfer „{anzeigename}“ {was} von {leitung}, als Kraft aufgenommen{wo}.");
     text.push_str(&ortungsgeraet_satz(ziel_name, ortungsgeraet, ersetzt));
     text
 }
@@ -660,12 +675,16 @@ mod tests {
     #[test]
     fn etb_text_aufnahme_wie_vorgegeben() {
         assert_eq!(
-            etb_text_aufnahme("Max M.", true, Some("San-Trupp 2"), false, None),
-            "Helfer „Max M.“ bestätigt und als Kraft aufgenommen."
+            etb_text_aufnahme("Max M.", "Leitung", true, Some("San-Trupp 2"), false, None),
+            "Helfer „Max M.“ bestätigt von Leitung, als Kraft aufgenommen (San-Trupp 2)."
         );
         assert_eq!(
-            etb_text_aufnahme("Max M.", false, Some("RTW 1"), true, None),
-            "Helfer „Max M.“ als Kraft aufgenommen. Ortungsgerät für RTW 1."
+            etb_text_aufnahme("Max M.", "L", false, Some("RTW 1"), true, None),
+            "Helfer „Max M.“ geändert von L, als Kraft aufgenommen (RTW 1). Ortungsgerät für RTW 1."
+        );
+        assert_eq!(
+            etb_text_aufnahme("Max M.", "L", true, None, false, None),
+            "Helfer „Max M.“ bestätigt von L, als Kraft aufgenommen."
         );
     }
 

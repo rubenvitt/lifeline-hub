@@ -1058,21 +1058,14 @@ pub struct BestaetigenBody {
 }
 
 impl BestaetigenBody {
-    /// Die gewählte Kraft, geprüft ohne Datenbank: höchstens eine von `admit`, `person_id` und
-    /// `personal_id` (400), Stärke-Position und Funktion wie beim Disponieren (400). Den Katalog
-    /// für die Vorgabe der Funktion ergänzt der Aufrufer.
+    /// Die gewählte Kraft, geprüft ohne Datenbank: Stärke-Position und Funktion wie beim
+    /// Disponieren (400, das Feld für sich, vor der Kombination); höchstens eine von `admit`,
+    /// `person_id` und `personal_id` (422, eine Feld-Kombination). Den Katalog für die Vorgabe
+    /// der Funktion ergänzt der Aufrufer.
     fn kraft(&self) -> Result<bestaetigung::KraftWahl, AppError> {
         use bestaetigung::{Aufnahme, KraftWahl};
-        let angaben = usize::from(self.admit.is_some())
-            + usize::from(self.person_id.is_some())
-            + usize::from(self.personal_id.is_some());
-        if angaben > 1 {
-            return Err(AppError::Validation(
-                "Höchstens eines von admit, person_id und personal_id angeben".into(),
-            ));
-        }
-        Ok(match (&self.admit, self.person_id, self.personal_id) {
-            (Some(a), _, _) => {
+        let aufnahme = match &self.admit {
+            Some(a) => {
                 let staerke_position = crate::routes::support::trimme(a.strength_position.clone());
                 if let Some(p) = staerke_position.as_deref() {
                     crate::routes::support::parse_enum(
@@ -1086,12 +1079,24 @@ impl BestaetigenBody {
                     "Funktion",
                     crate::personal::ADHOC_TEXT_MAX,
                 )?;
-                KraftWahl::Aufnahme(Aufnahme {
+                Some(Aufnahme {
                     staerke_position,
                     funktion,
                     katalog: Vec::new(),
                 })
             }
+            None => None,
+        };
+        let angaben = usize::from(aufnahme.is_some())
+            + usize::from(self.person_id.is_some())
+            + usize::from(self.personal_id.is_some());
+        if angaben > 1 {
+            return Err(AppError::UnprocessableEntity(
+                "Höchstens eines von admit, person_id und personal_id angeben".into(),
+            ));
+        }
+        Ok(match (aufnahme, self.person_id, self.personal_id) {
+            (Some(a), _, _) => KraftWahl::Aufnahme(a),
             (None, Some(pid), _) => KraftWahl::Vorhanden(pid),
             (None, None, Some(stamm)) => KraftWahl::Stammsatz(stamm),
             (None, None, None) => KraftWahl::Keine,
@@ -1114,11 +1119,11 @@ impl BestaetigenBody {
 /// Mit `admit` oder `personal_id` gilt wie bei `POST …/personnel/bulk` auch das Recht am Modul
 /// Personal und für den Platz das an Einheiten bzw. Fahrzeugen (403 vor jedem Schreiben).
 ///
-/// 400 mehr als eine Kraft, Stärke-Position oder Funktion ungültig; 404 fremd, Stammsatz
+/// 400 Stärke-Position oder Funktion ungültig; 404 fremd, Stammsatz
 /// unbekannt; 409 abgelehnt oder beendet, Stammsatz schon disponiert, `{reason:
 /// "target_changed"}`, wenn das gespeicherte Ziel nicht `expected_target` ist, oder `{reason:
 /// "tracker_taken", holder}`, wenn das Ziel schon ein Ortungsgerät hat und `replace` fehlt; 422
-/// Ziel oder Person fremd, erstes Bestätigen ohne `target` und `expected_target` bei einem
+/// mehr als eine Kraft, Ziel oder Person fremd, erstes Bestätigen ohne `target` und `expected_target` bei einem
 /// Helfer mit Ziel, Ortungsgerät ohne Ziel, Stammsatz außer Dienst, `{reason:
 /// "tracking_not_requested"}` Ortungsgerät, obwohl die Kraft „Mich orten lassen“ nicht gewählt
 /// hat (die App sendet dann nicht).
@@ -1215,6 +1220,7 @@ pub async fn bestaetigen(
                 let text = match &kraft {
                     Some(k) if k.aufgenommen => bestaetigung::etb_text_aufnahme(
                         &stand.anzeigename,
+                        leitung,
                         erstmals,
                         ziel_name.as_deref(),
                         body.is_tracker,
