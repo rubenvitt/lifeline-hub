@@ -100,8 +100,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c7yx0mzvekxgo5hr211cb4uj
 - Produces: `wennEigen(benutzerId, instanz, schreiben)`; fremder Kopf (Kennung gesetzt und anders) wird verworfen wie bei anderem Benutzer; Kopf ohne Kennung gilt einmalig als eigen und bekommt sie beim nächsten Schreiben.
 - Produces: Einträge in `lifeline-hub.geraet-konten` tragen `instanz`; Einträge ohne `instanz` gelten als Altbestand (übernehmbar); Anzeige „Kopplung beendet“ zählt weiter alle.
 
-- [ ] Tests: Entwurf fremder Instanz unsichtbar; Altentwurf wird übernommen; fremder Lagebild-Kopf wird verworfen; Kopf ohne Kennung bleibt für Offline-Start nutzbar; Gerätekonto fremder Instanz wird bei der Übernahme ignoriert.
-- [ ] Umsetzen; Vitest der berührten Ordner grün; Commit `feat(offline): Entwürfe, Lagebild und Gerätekonten an die Instanz gebunden (LLH-2205)`.
+- [x] Tests: Entwurf fremder Instanz unsichtbar; Altentwurf wird übernommen; fremder Lagebild-Kopf wird verworfen; Kopf ohne Kennung bleibt für Offline-Start nutzbar; Gerätekonto fremder Instanz wird bei der Übernahme ignoriert.
+- [x] Umsetzen; Vitest der berührten Ordner grün; Commit `feat(offline): Entwürfe, Lagebild und Gerätekonten an die Instanz gebunden (LLH-2205)`.
 
 ### Task 5: Doku und Regel
 

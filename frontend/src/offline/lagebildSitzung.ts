@@ -1,7 +1,6 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
-import type { BenutzerAnzeige } from '../api/types';
-import type { SitzungsBenutzer } from '../auth/identitaet';
+import { gleicheIdentitaet, type SitzungsBenutzer } from '../auth/identitaet';
 import { warGeraet } from '../geraet/geraetMarke';
 import { fetchErfolgeVerfolgen } from './lagebildBestaetigung';
 import { lagebildDehydrierOptionen, lagebildStandZulaessig } from './lagebildFilter';
@@ -13,6 +12,7 @@ import {
   lagebildBestaetigen,
   lagebildLesen,
   lagebildLoeschenPlatte,
+  type LagebildBenutzer,
 } from './lagebildSpeicher';
 import { startEntscheidung, type MeErgebnis } from './lagebildStart';
 import { schwaerzungsWaechterVorbelegen } from './schwaerzungsWaechter';
@@ -32,6 +32,8 @@ const BESTAETIGUNG_DROSSEL_MS = 30_000;
 
 interface Sitzung {
   benutzerId: number;
+  /** Speicherkennung der Instanz (LLH-2205), soweit bekannt. */
+  instanz?: string;
   persister: LagebildPersister;
   abmelden: () => void;
 }
@@ -48,6 +50,17 @@ export interface SitzungsOptionen {
 }
 
 const SITZUNGEN = new WeakMap<QueryClient, Sitzung>();
+
+/** Speichert schon eine Sitzung genau dieser Identität? Eine laufende ohne Kennung schreibt
+ *  noch ohne sie und wird ersetzt, sobald die Kennung bekannt ist (LLH-2205). */
+function laeuftFuer(qc: QueryClient, benutzer: LagebildBenutzer): boolean {
+  const laufend = SITZUNGEN.get(qc);
+  return (
+    laufend !== undefined &&
+    laufend.benutzerId === benutzer.id &&
+    laufend.instanz === benutzer.speicher_kennung
+  );
+}
 const REIHEN = new WeakMap<QueryClient, Promise<unknown>>();
 
 function reihe<T>(qc: QueryClient, schritt: () => Promise<T>): Promise<T> {
@@ -87,7 +100,7 @@ function zulaessigeEintraege(qc: QueryClient, eintraege: VorratEintrag[]): Vorra
  */
 function abonnieren(
   qc: QueryClient,
-  benutzerId: number,
+  benutzer: LagebildBenutzer,
   buster: string,
   { drosselMs }: SitzungsOptionen,
   vorrat: VorratEintrag[] = [],
@@ -96,7 +109,9 @@ function abonnieren(
   // Schwärzung zwischen zwei Sitzungen fällt bei der ersten Antwort mit höherem Stand auf, und
   // die Räummarke nimmt die älteren Einträge bei der nächsten Speicherung aus dem Vorrat.
   schwaerzungsWaechterVorbelegen(qc, vorrat);
-  const persister = erzeugeLagebildPersister(benutzerId, { drosselMs });
+  const benutzerId = benutzer.id;
+  const instanz = benutzer.speicher_kennung;
+  const persister = erzeugeLagebildPersister(benutzerId, { drosselMs, instanz });
   let rest = vorrat;
   const dehydrierOptionen = lagebildDehydrierOptionen(qc);
   // Erst der Durchlauf des Persisters ruft das (LFH-939 D1): bei vielen Ereignissen in einem
@@ -137,10 +152,11 @@ function abonnieren(
     const jetzt = Date.now();
     if (jetzt - zuletztBestaetigt < BESTAETIGUNG_DROSSEL_MS) return;
     zuletztBestaetigt = jetzt;
-    void lagebildBestaetigen(benutzerId, jetzt);
+    void lagebildBestaetigen(benutzerId, jetzt, instanz);
   });
   SITZUNGEN.set(qc, {
     benutzerId,
+    instanz,
     persister,
     abmelden: () => {
       speichernAbmelden();
@@ -205,7 +221,7 @@ export function lagebildStarten(
   qc: QueryClient,
   me: MeErgebnis,
   optionen: SitzungsOptionen = {},
-): Promise<BenutzerAnzeige | null> {
+): Promise<LagebildBenutzer | null> {
   const abgebrochen = optionen.abgebrochen ?? (() => false);
   return reihe(qc, async () => {
     if (abgebrochen()) return null;
@@ -235,7 +251,7 @@ export function lagebildStarten(
 
     // Läuft schon eine Sitzung derselben Person (zweiter Effekt-Lauf im StrictMode), bleibt
     // sie stehen: nochmals wiederherzustellen, bräuchte nichts.
-    if (SITZUNGEN.get(qc)?.benutzerId === benutzer.id) return benutzer;
+    if (laeuftFuer(qc, benutzer)) return benutzer;
     await beenden(qc);
 
     // Serverbestätigt wird NICHT hydriert, der gelesene Stand bleibt als Vorrat für die
@@ -266,7 +282,7 @@ export function lagebildStarten(
         client: { ...leererClient(buster), clientState: { mutations: [], queries: vorrat } },
       });
     }
-    abonnieren(qc, benutzer.id, buster, optionen, vorrat);
+    abonnieren(qc, benutzer, buster, optionen, vorrat);
     return benutzer;
   });
 }
@@ -290,9 +306,14 @@ export function lagebildAnmelden(
     const buster = __APP_VERSION__;
     const laufend = SITZUNGEN.get(qc);
     const satz = await lagebildLesen();
+    // Fremd ist auch dieselbe ID an einer anderen Instanz (LLH-2205).
     const fremd =
-      (laufend !== undefined && laufend.benutzerId !== benutzer.id) ||
-      (satz !== undefined && satz.benutzer.id !== benutzer.id);
+      (laufend !== undefined &&
+        !gleicheIdentitaet(
+          { id: laufend.benutzerId, speicher_kennung: laufend.instanz },
+          benutzer,
+        )) ||
+      (satz !== undefined && !gleicheIdentitaet(satz.benutzer, benutzer));
     if (fremd) await loeschen(qc);
     const bestand = fremd ? undefined : satz;
     let vorrat: VorratEintrag[] = [];
@@ -309,8 +330,10 @@ export function lagebildAnmelden(
       buster,
       client: { ...leererClient(buster), clientState: { mutations: [], queries: vorrat } },
     });
-    if (SITZUNGEN.get(qc)?.benutzerId !== benutzer.id)
-      abonnieren(qc, benutzer.id, buster, optionen, vorrat);
+    if (!laeuftFuer(qc, benutzer)) {
+      await beenden(qc);
+      abonnieren(qc, benutzer, buster, optionen, vorrat);
+    }
   });
 }
 

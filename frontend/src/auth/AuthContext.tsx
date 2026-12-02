@@ -228,7 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (b) merkeGeraet(b.geraet != null);
     // Vorgemerktes früherer Kopplungen derselben Stelle übernehmen (LLH-1331,
     // `offline/fruehereKopplung.ts`). Nicht abgewartet, wirft nie.
-    if (b?.geraet) void confirmGeraetKonto(b.id, b.geraet);
+    if (b?.geraet) void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung);
     benutzerRef.current = b;
     setzeErwartetenBenutzer(b?.id ?? null);
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
@@ -308,7 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const vorhaltungAnmelden = useCallback(
     async (b: SitzungsBenutzer) => {
       await lagebildAnmelden(queryClient, b);
-      void geraetFuerBenutzerRaeumen(b.id);
+      void geraetFuerBenutzerRaeumen(b.id, b.speicher_kennung);
     },
     [queryClient],
   );
@@ -539,7 +539,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // (s. `abmeldenLokal`).
         void (async () => {
           if (me.art === 'abgelehnt') await geraetRaeumen('sitzungsende');
-          await geraetFuerBenutzerRaeumen(b?.id ?? null);
+          await geraetFuerBenutzerRaeumen(b?.id ?? null, b?.speicher_kennung);
         })();
       })
       .catch((e: unknown) => {

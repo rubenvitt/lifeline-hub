@@ -216,3 +216,35 @@ describe('Vorgemerktes früherer Kopplungen (LLH-1331)', () => {
     expect(loadGeraetKonten().map((k) => k.benutzer_id)).toContain(100);
   });
 });
+
+describe('Gerätekonten an die Instanz gebunden (LLH-2205)', () => {
+  const EIGEN = 'a'.repeat(32);
+  const FREMD = 'f'.repeat(32);
+
+  it('merkt die Kennung und übernimmt kein Konto einer anderen Instanz', async () => {
+    await confirmGeraetKonto(ALT, geraet(), FREMD);
+    await schreibaktionEinreihen(ALT, 7, sichtung('fremd-1'), FREMD);
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), EIGEN);
+
+    expect(loadGeraetKonten().map((k) => [k.benutzer_id, k.instanz])).toEqual([
+      [NEU, EIGEN],
+      [ALT, FREMD],
+    ]);
+    expect(await schreibaktionenLaden(NEU, 7, EIGEN)).toEqual([]);
+    expect(await schreibaktionenLaden(ALT, 7, FREMD)).toHaveLength(1);
+    // „Kopplung beendet“ zählt weiter alle gemerkten Konten.
+    expect(await countFruehereKopplung(NEU)).toBe(1);
+  });
+
+  it('übernimmt ein Konto ohne Kennung (vor dem Update) samt Zeilen', async () => {
+    await confirmGeraetKonto(ALT, geraet());
+    await schreibaktionEinreihen(ALT, 7, sichtung('alt-1'));
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), EIGEN);
+
+    const offen = await schreibaktionenLaden(NEU, 7, EIGEN);
+    expect(offen.map((z) => z.aktion)).toEqual([sichtung('alt-1')]);
+    expect(offen[0].instanz).toBe(EIGEN);
+  });
+});

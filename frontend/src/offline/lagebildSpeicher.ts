@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
 import type { BenutzerAnzeige } from '../api/types';
+import { gleicheIdentitaet } from '../auth/identitaet';
 
 /**
  * Geräteseitiger Stand des Lagebilds (LFH-723, design.md D1).
@@ -23,9 +24,13 @@ const CLIENT = 'client';
 /** Datensatz vor LFH-939: alles unter einem Schlüssel. Anlegen und Löschen nehmen ihn mit. */
 const ALT = 'aktuell';
 
+/** Die Offline-Identität: Benutzer und Speicherkennung seiner Instanz (LLH-2205, ADR-0128). Die
+ *  Kennung fehlt in Köpfen, die vor LLH-2205 geschrieben wurden. */
+export type LagebildBenutzer = BenutzerAnzeige & { speicher_kennung?: string };
+
 export interface LagebildDatensatz {
   /** Zuletzt vom Server bestätigter Benutzer — die Offline-Identität (D2). */
-  benutzer: BenutzerAnzeige;
+  benutzer: LagebildBenutzer;
   /** Letzte erfolgreiche Server-Antwort in ms. Daran hängt die Höchstliegezeit (D4), NICHT
    *  am Speicherzeitpunkt `client.timestamp`. */
   bestaetigtAt: number;
@@ -107,7 +112,9 @@ export async function lagebildAnlegen(satz: LagebildDatensatz): Promise<void> {
 }
 
 /**
- * Prüft im Kopf die Identität und schreibt dann — nie legt es einen Datensatz an.
+ * Prüft im Kopf die Identität (Benutzer-ID und Speicherkennung, LLH-2205) und schreibt dann —
+ * nie legt es einen Datensatz an. Ein Kopf ohne Kennung (vor LLH-2205) gilt einmalig als eigen
+ * und bekommt sie mit diesem Schreiben; ein Kopf mit anderer Kennung bleibt unberührt.
  *
  * Lesen und Schreiben laufen in EINER Transaktion: zwischen beiden könnte sonst ein anderer
  * Tab löschen, und dieser schriebe den gelöschten Stand zurück — nach dem Abmelden stünde
@@ -116,6 +123,7 @@ export async function lagebildAnlegen(satz: LagebildDatensatz): Promise<void> {
  */
 async function wennEigen(
   benutzerId: number,
+  instanz: string | undefined,
   schreiben: (
     kopf: LagebildKopf,
     store: IDBPObjectStore<LagebildDB, ['stand'], 'stand', 'readwrite'>,
@@ -124,19 +132,30 @@ async function wennEigen(
   try {
     const tx = (await db()).transaction(STORE, 'readwrite');
     const kopf = (await tx.store.get(KOPF)) as LagebildKopf | undefined;
-    if (kopf && kopf.benutzer.id === benutzerId) await schreiben(kopf, tx.store);
+    if (kopf && gleicheIdentitaet(kopf.benutzer, { id: benutzerId, speicher_kennung: instanz })) {
+      const eigen =
+        instanz && !kopf.benutzer.speicher_kennung
+          ? { ...kopf, benutzer: { ...kopf.benutzer, speicher_kennung: instanz } }
+          : kopf;
+      if (eigen !== kopf) await tx.store.put(eigen, KOPF);
+      await schreiben(eigen, tx.store);
+    }
     await tx.done;
   } catch (fehler) {
     melde('Schreiben', fehler);
   }
 }
 
-export function lagebildClientSchreiben(benutzerId: number, client: PersistedClient) {
-  return wennEigen(benutzerId, (_kopf, store) => store.put(client, CLIENT));
+export function lagebildClientSchreiben(
+  benutzerId: number,
+  client: PersistedClient,
+  instanz?: string,
+) {
+  return wennEigen(benutzerId, instanz, (_kopf, store) => store.put(client, CLIENT));
 }
 
-export function lagebildBestaetigen(benutzerId: number, zeitpunkt: number) {
-  return wennEigen(benutzerId, (kopf, store) =>
+export function lagebildBestaetigen(benutzerId: number, zeitpunkt: number, instanz?: string) {
+  return wennEigen(benutzerId, instanz, (kopf, store) =>
     store.put({ ...kopf, bestaetigtAt: Math.max(kopf.bestaetigtAt, zeitpunkt) }, KOPF),
   );
 }

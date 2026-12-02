@@ -10,6 +10,9 @@ export interface EtbEntwurf {
   id: string;
   /** Wer den Entwurf geschrieben hat (LFH-767): nur diese Person sieht ihn. */
   benutzer_id: number;
+  /** Speicherkennung der Instanz, an der er entstand (LLH-2205, ADR-0128): `benutzer_id` allein
+   *  ist nur je Datenbank eindeutig. Fehlt bei Entwürfen von vor LLH-2205 (Altbestand). */
+  instanz?: string;
   einsatz_id: number;
   inhalt: string;
   typ: EtbTyp;
