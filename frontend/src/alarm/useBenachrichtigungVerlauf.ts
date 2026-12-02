@@ -12,6 +12,7 @@ import {
   NACHREICHEN_WINDOW_EVENT,
 } from '../live/benachrichtigungListener';
 import { erzeugeLiveSammler } from '../live/liveInvalidierung';
+import { aktuelleSpeicherKennung } from '../auth/identitaet';
 
 /**
  * Der Verlauf der eigenen Benachrichtigungen eines Einsatzes (LLH-1143, design.md D3): Knopf
@@ -76,7 +77,9 @@ async function mitVorgemerktemGelesen(
   benutzerId: number,
   einsatzId: number,
 ): Promise<BenachrichtigungVerlauf> {
-  const zeilen = await schreibaktionenLaden(benutzerId, einsatzId).catch(() => []);
+  const zeilen = await schreibaktionenLaden(benutzerId, einsatzId, aktuelleSpeicherKennung()).catch(
+    () => [],
+  );
   let bis = -1;
   const einzeln = new Set<number>();
   for (const { aktion } of zeilen) {

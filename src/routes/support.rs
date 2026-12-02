@@ -44,10 +44,14 @@ pub const OFFLINE_QUEUE_BENUTZER_ID_HEADER: &str = "x-offline-queue-benutzer-id"
 /// bleibt echten Auth-Fehlern vorbehalten, damit ein stale Tab nicht den globalen Logout der
 /// gueltigen aktuellen Session ausloest. Der Aufrufer muss diesen Guard vor jedem
 /// Idempotenz-Lookup und vor jedem Write ausfuehren.
+///
+/// Seit LLH-2205 prüft er zusätzlich den Instanz-Kopf ([`OFFLINE_QUEUE_INSTANZ_HEADER`]) gegen die
+/// Speicherkennung dieser Instanz, damit alle Aufrufer die Prüfung ohne Änderung bekommen.
 pub fn fordere_offline_queue_benutzer(
     headers: &HeaderMap,
     aktueller_benutzer_id: i64,
 ) -> Result<(), AppError> {
+    pruefe_offline_queue_instanz(headers, crate::instanz::speicher_kennung_aktuell())?;
     let Some(erwartet) = headers.get(OFFLINE_QUEUE_BENUTZER_ID_HEADER) else {
         return Ok(());
     };
@@ -60,6 +64,26 @@ pub fn fordere_offline_queue_benutzer(
         Ok(())
     } else {
         Err(AppError::OfflineQueueBenutzerMismatch)
+    }
+}
+
+/// Speicherkennung der Instanz, aus deren Browserspeicher ein Offline-Queue-Eintrag stammt
+/// (LLH-2205, ADR-0128). `benutzer.id` ist nur je Datenbank eindeutig (ADR-0018); zwei Instanzen
+/// unter derselben Origin teilen sich den Browserspeicher.
+pub const OFFLINE_QUEUE_INSTANZ_HEADER: &str = "x-offline-queue-instanz";
+
+/// Optional, aber strikt: ohne Kopf wie bisher (ältere Clients), ein abweichender Wert ist 412
+/// ([`AppError::OfflineQueueInstanzMismatch`]). Der Client wählt Zeilen fremder Kennung gar nicht
+/// erst aus; die 412 ist der Riegel für ein Rennen (Instanzwechsel während des Sendens). Ohne
+/// bekannte Kennung (`eigen = None`, Tests ohne `main`) bleibt der Kopf ungeprüft.
+fn pruefe_offline_queue_instanz(headers: &HeaderMap, eigen: Option<&str>) -> Result<(), AppError> {
+    let (Some(eigen), Some(erwartet)) = (eigen, headers.get(OFFLINE_QUEUE_INSTANZ_HEADER)) else {
+        return Ok(());
+    };
+    if erwartet.to_str().is_ok_and(|wert| wert.trim() == eigen) {
+        Ok(())
+    } else {
+        Err(AppError::OfflineQueueInstanzMismatch)
     }
 }
 
@@ -1071,6 +1095,31 @@ mod tests {
             fordere_offline_queue_benutzer(&headers, 7),
             Err(AppError::OfflineQueueBenutzerMismatch)
         ));
+    }
+
+    /// LLH-2205: der Instanz-Kopf ist optional, aber strikt; ohne bekannte Speicherkennung (Tests
+    /// ohne `main`) wird er nicht geprüft.
+    #[test]
+    fn offline_queue_instanz_ist_optional_aber_strikt_gebunden() {
+        let mut headers = HeaderMap::new();
+        assert!(pruefe_offline_queue_instanz(&headers, Some("abc")).is_ok());
+
+        headers.insert(
+            HeaderName::from_static(OFFLINE_QUEUE_INSTANZ_HEADER),
+            "abc".parse().unwrap(),
+        );
+        assert!(pruefe_offline_queue_instanz(&headers, Some("abc")).is_ok());
+        assert!(pruefe_offline_queue_instanz(&headers, None).is_ok());
+
+        headers.insert(
+            HeaderName::from_static(OFFLINE_QUEUE_INSTANZ_HEADER),
+            "fremd".parse().unwrap(),
+        );
+        assert!(matches!(
+            pruefe_offline_queue_instanz(&headers, Some("abc")),
+            Err(AppError::OfflineQueueInstanzMismatch)
+        ));
+        assert!(pruefe_offline_queue_instanz(&headers, None).is_ok());
     }
 
     #[derive(Deserialize)]

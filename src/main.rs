@@ -286,6 +286,11 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         fingerabdruck = %identitaet.fingerabdruck(),
         "Instanzidentität"
     );
+    // Browserspeicher an die Instanz binden (LLH-2205): `/me` liefert die Kennung, der Kopf
+    // `X-Offline-Queue-Instanz` wird gegen sie geprüft.
+    lifeline_hub::instanz::set_speicher_kennung(
+        lifeline_hub::instanz::identitaet::speicher_kennung(&identitaet.kennung),
+    );
     lifeline_hub::instanz::set_name(config.instanz_anzeigename());
     // Stammdaten-Verteilung (LLH-1493): ob Kontogeheimnisse hierher dürfen, sagt die bestätigte
     // Datenträgerverschlüsselung; der Live-Verteiler meldet übernommene Stammdaten.

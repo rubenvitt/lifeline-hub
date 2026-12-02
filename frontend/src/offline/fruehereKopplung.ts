@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { GeraetAnzeige } from '../api/types';
+import { aktuelleSpeicherKennung, gleicheIdentitaet } from '../auth/identitaet';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import {
   beobachteQueueAenderungen,
@@ -24,6 +25,9 @@ const SCHLUESSEL = 'lifeline-hub.geraet-konten';
 
 export interface GeraetKonto {
   benutzer_id: number;
+  /** Speicherkennung der Instanz des Kontos (LLH-2205, ADR-0128). Fehlt bei Einträgen von vor
+   *  LLH-2205; sie gelten als Altbestand und geben beim Übernehmen nur Zeilen ohne Kennung ab. */
+  instanz?: string;
   einsatz_id: number;
   ansicht: string;
   stelle_id: number | null;
@@ -34,6 +38,7 @@ function isKonto(wert: unknown): wert is GeraetKonto {
   const k = wert as Record<string, unknown>;
   return (
     typeof k.benutzer_id === 'number' &&
+    (k.instanz === undefined || typeof k.instanz === 'string') &&
     typeof k.einsatz_id === 'number' &&
     typeof k.ansicht === 'string' &&
     (k.stelle_id === null || typeof k.stelle_id === 'number')
@@ -62,40 +67,54 @@ function matches(a: GeraetKonto, b: GeraetKonto): boolean {
   return a.einsatz_id === b.einsatz_id && a.ansicht === b.ansicht && a.stelle_id === b.stelle_id;
 }
 
-function toKonto(benutzerId: number, geraet: GeraetAnzeige): GeraetKonto {
+function toKonto(benutzerId: number, geraet: GeraetAnzeige, instanz?: string): GeraetKonto {
   return {
     benutzer_id: benutzerId,
+    ...(instanz ? { instanz } : {}),
     einsatz_id: geraet.einsatz_id,
     ansicht: geraet.ansicht,
     stelle_id: geraet.stelle_id ?? null,
   };
 }
 
-/** Frühere Gerätekonten: alle gemerkten außer dem aktuellen (ohne Sitzung alle). */
-function fruehereIds(aktuell: number | null): number[] {
-  return loadGeraetKonten()
-    .map((k) => k.benutzer_id)
-    .filter((id) => id !== aktuell);
+/** Frühere Gerätekonten: alle gemerkten außer denen mit der ID des aktuellen (ohne Sitzung
+ *  alle). Je Konto zählen nur Zeilen seiner Kennung (LLH-2205, `countQueueKonten`). */
+function fruehereKonten(aktuell: number | null): GeraetKonto[] {
+  return loadGeraetKonten().filter((k) => k.benutzer_id !== aktuell);
+}
+
+/** Gehört das Konto zur Identität `(id, instanz)`? Altbestand ohne Kennung zählt über die ID. */
+function istKonto(k: GeraetKonto, id: number, instanz: string | undefined): boolean {
+  return gleicheIdentitaet(
+    { id: k.benutzer_id, speicher_kennung: k.instanz },
+    { id, speicher_kennung: instanz },
+  );
 }
 
 /**
  * Übernimmt die Zeilen aller früheren Konten, die zum aktuellen passen (D3). Ohne gemerktes
  * aktuelles Konto nichts. Auch für Nachzügler: Ein Tab der beendeten Kopplung kann nach der
- * Bestätigung noch einreihen.
+ * Bestätigung noch einreihen. Nur Konten und Zeilen dieser Instanz oder ohne Kennung (LLH-2205).
  */
-export async function adoptFruehereKopplung(aktuell: number): Promise<number> {
-  const passende = passendeIds(aktuell);
-  return passende.length > 0 ? rebindQueueKonten(passende, aktuell) : 0;
+export async function adoptFruehereKopplung(
+  aktuell: number,
+  instanz: string | undefined = aktuelleSpeicherKennung(),
+): Promise<number> {
+  const passende = passendeKonten(aktuell, instanz);
+  return passende.length > 0 ? rebindQueueKonten(passende, aktuell, instanz) : 0;
 }
 
-/** Frühere Konten mit gleichem Einsatz, gleicher Ansicht und gleicher Stelle wie das aktuelle. */
-function passendeIds(aktuell: number): number[] {
+/** Frühere Konten mit gleichem Einsatz, gleicher Ansicht und gleicher Stelle wie das aktuelle,
+ *  an derselben Instanz oder ohne Kennung (Altbestand, LLH-2205). Kennt der Tab die Kennung nicht,
+ *  nur Konten ohne Kennung. Welche ihrer Zeilen übergehen, entscheidet `rebindQueueKonten`. */
+function passendeKonten(aktuell: number, instanz: string | undefined): GeraetKonto[] {
   const konten = loadGeraetKonten();
-  const eigenes = konten.find((k) => k.benutzer_id === aktuell);
+  const eigenes = konten.find((k) => istKonto(k, aktuell, instanz));
   if (!eigenes) return [];
-  return konten
-    .filter((k) => k.benutzer_id !== aktuell && matches(k, eigenes))
-    .map((k) => k.benutzer_id);
+  return konten.filter(
+    (k) =>
+      k.benutzer_id !== aktuell && matches(k, eigenes) && (!k.instanz || k.instanz === instanz),
+  );
 }
 
 /**
@@ -104,28 +123,38 @@ function passendeIds(aktuell: number): number[] {
  * Kopplung kann noch einreihen, seine Zeilen bleiben so sichtbar und werden übernommen
  * ({@link useFruehereKopplungCount}). Wirft nie.
  */
-export async function confirmGeraetKonto(benutzerId: number, geraet: GeraetAnzeige): Promise<void> {
+export async function confirmGeraetKonto(
+  benutzerId: number,
+  geraet: GeraetAnzeige,
+  instanz?: string,
+): Promise<void> {
   try {
-    const bisher = loadGeraetKonten().filter((k) => k.benutzer_id !== benutzerId);
-    save([toKonto(benutzerId, geraet), ...bisher]);
-    await adoptFruehereKopplung(benutzerId);
+    const bisher = loadGeraetKonten().filter((k) => !istKonto(k, benutzerId, instanz));
+    save([toKonto(benutzerId, geraet, instanz), ...bisher]);
+    await adoptFruehereKopplung(benutzerId, instanz);
   } catch (e) {
     console.error('Frühere Kopplung: Übernahme fehlgeschlagen', e);
   }
 }
 
-/** Anzahl der Einträge früherer Gerätekonten (ausstehend und abgelehnt), ohne Payload. */
+/** Anzahl der Einträge früherer Gerätekonten (ausstehend und abgelehnt), ohne Payload; je
+ *  Konto nur Zeilen seiner Kennung (LLH-2205). */
 export function countFruehereKopplung(aktuell: number | null): Promise<number> {
-  return countQueueKonten(fruehereIds(aktuell));
+  return countQueueKonten(fruehereKonten(aktuell));
 }
 
 /** Verwirft die Einträge nicht passender früherer Gerätekonten (nur nach Rückfrage, D3).
  *  Passende übernimmt es und löscht sie nie, auch keinen Nachzügler zwischen beiden Schritten.
- *  Die Konten bleiben gemerkt, siehe {@link confirmGeraetKonto}. */
+ *  Je Konto nur Zeilen seiner Kennung, beim Konto ohne Kennung nur die ohne (LLH-2205): Zeilen
+ *  einer Person dieser Instanz mit derselben ID bleiben. Die Konten bleiben gemerkt, siehe
+ *  {@link confirmGeraetKonto}. */
 export async function discardFruehereKopplung(aktuell: number): Promise<number> {
-  await adoptFruehereKopplung(aktuell);
-  const passende = passendeIds(aktuell);
-  return deleteQueueKonten(fruehereIds(aktuell).filter((id) => !passende.includes(id)));
+  const instanz = aktuelleSpeicherKennung();
+  await adoptFruehereKopplung(aktuell, instanz);
+  const passende = passendeKonten(aktuell, instanz);
+  const passt = (k: GeraetKonto) =>
+    passende.some((p) => p.benutzer_id === k.benutzer_id && p.instanz === k.instanz);
+  return deleteQueueKonten(fruehereKonten(aktuell).filter((k) => !passt(k)));
 }
 
 /**

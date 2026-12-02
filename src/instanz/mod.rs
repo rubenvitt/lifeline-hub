@@ -195,6 +195,21 @@ pub fn name() -> &'static str {
     NAME.get().map(String::as_str).unwrap_or("Lifeline Hub")
 }
 
+static SPEICHER_KENNUNG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Setzt die Speicherkennung dieser Instanz einmal beim Start, direkt nach
+/// `identitaet::load_or_create` (LLH-2205, [`identitaet::speicher_kennung`]).
+pub fn set_speicher_kennung(kennung: String) {
+    let _ = SPEICHER_KENNUNG.set(kennung);
+}
+
+/// Speicherkennung dieser Instanz; ungesetzt (Tests ohne `main`) `None`. Dann leitet
+/// `GET /api/auth/me` sie aus der DB ab, und der Kopf `X-Offline-Queue-Instanz` wird nicht
+/// geprüft.
+pub fn speicher_kennung_aktuell() -> Option<&'static str> {
+    SPEICHER_KENNUNG.get().map(String::as_str)
+}
+
 /// Softwarestand, den diese Instanz beim Koppeln und Melden nennt.
 pub fn softwarestand() -> &'static str {
     env!("CARGO_PKG_VERSION")

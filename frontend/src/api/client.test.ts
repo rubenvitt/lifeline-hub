@@ -11,6 +11,7 @@ import {
   ERWARTETER_BENUTZER_HEADER,
   NetzFehler,
   OFFLINE_QUEUE_BENUTZER_HEADER,
+  OFFLINE_QUEUE_INSTANZ_HEADER,
   apiDatei,
   apiGet,
   apiSend,
@@ -226,6 +227,26 @@ describe('apiSend', () => {
     );
 
     expect(header).toBe('17');
+  });
+
+  it('sendet die Speicherkennung einer Queue-Zeile nur, wenn sie da ist (LLH-2205)', async () => {
+    const koepfe: (string | null)[] = [];
+    server.use(
+      http.post('/api/offline-ding', ({ request }) => {
+        koepfe.push(request.headers.get(OFFLINE_QUEUE_INSTANZ_HEADER));
+        return HttpResponse.json({ gespeichert: true }, { status: 201 });
+      }),
+    );
+
+    await apiSend(
+      '/api/offline-ding',
+      'POST',
+      {},
+      { offlineQueueBenutzerId: 17, offlineQueueInstanz: 'k1' },
+    );
+    await apiSend('/api/offline-ding', 'POST', {}, { offlineQueueBenutzerId: 17 });
+
+    expect(koepfe).toEqual(['k1', null]);
   });
 
   it('liefert undefined bei 204 ohne Body', async () => {
