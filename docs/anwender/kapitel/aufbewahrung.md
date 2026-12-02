@@ -296,8 +296,8 @@ Nachbereitung endet:
 
 ### Fristen je Datenkategorie
 
-- **Behandlung**: Zustand, PAT-Nummer, benötigte Fachrichtung und Anlass der Hilfeleistung der
-  Personen, Lage und Notiz ihrer Verletzungen, die Einsatznummer der Leitstelle am Transport sowie
+- **Behandlung**: Zustand, PAT-Nummer, benötigte Fachrichtung, Anlass der Hilfeleistung und
+  Unverträglichkeiten der Personen, Lage und Notiz ihrer Verletzungen, die Einsatznummer der Leitstelle am Transport sowie
   die Notizen zu Sichtung, Verlauf und UHS-Belegung.
 - **Personenauskunft**: Herkunftsadresse und Melderkontakt der Personen.
 - **Anhänge**: Datei-Anhänge und die Bilder der Lagekarte.
