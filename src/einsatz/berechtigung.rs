@@ -58,10 +58,9 @@ pub fn ist_fristverkuerzung(alt: Option<&str>, neu: Option<&str>) -> bool {
 }
 
 /// Reine Lese-Policy für Einsätze (DSGVO-Lesezugriff):
-/// - System-Admin (serverweit): darf jeden Einsatz lesen, auch org-übergreifend und
-///   ohne Mitgliedschaft. Org-weite Führungskraft: jeden Einsatz der EIGENEN
-///   Organisation (`einsatz_org_id == benutzer.org_id`) ohne Mitgliedschaft — aber
-///   KEINE fremden Orgs (LFH-115, via [`crate::auth::Benutzer::darf_fremdeinsatz_lesen`]).
+/// - System-Admin und org-weite Führungskraft: jeden Einsatz der EIGENEN Organisation
+///   (`einsatz_org_id == benutzer.org_id`) ohne Mitgliedschaft — aber KEINE fremden Orgs
+///   (LFH-115, LLH-2353/ADR-0136, via [`crate::auth::Benutzer::darf_fremdeinsatz_lesen`]).
 /// - Ohne Mitgliedschaft und ohne diesen Fremdeinsatz-Lesezugriff: kein Zugriff.
 /// - Aktiver Einsatz: jedes Mitglied (jede Rolle).
 /// - Abgeschlossener Einsatz in der Schonfrist: jedes Mitglied.
@@ -167,7 +166,7 @@ pub fn fordere_lesezugriff(
 ///
 /// Erlaubt, wenn der Benutzer Mitglied ist (`rolle.is_some()`) ODER den Einsatz als
 /// höhere Berechtigung fremd lesen darf ([`Benutzer::darf_fremdeinsatz_lesen`]:
-/// System-Admin serverweit, org-weite Führungskraft nur in der EIGENEN Org). Sonst
+/// System-Admin und org-weite Führungskraft nur in der EIGENEN Org, ADR-0136). Sonst
 /// [`AppError::KeinLesezugriff`] mit [`LeseSperre::KeinMitglied`] (LLH-1819).
 ///
 /// BEWUSST schwächer als [`fordere_lesezugriff`]: dieser Floor erzwingt KEINE
@@ -221,7 +220,7 @@ pub fn fordere_erfassungsrecht(rolle: Option<EinsatzRolle>) -> Result<(), AppErr
 /// Gate der Verwaltungsrouten (Kopfdaten, Einstellungen, Führungsstelle; hinter
 /// `EinsatzVerwaltungszugriff`): Einsatz-Schreibrecht (Einsatzleitung oder Führungspersonal)
 /// ODER System-Admin der Einsatz-Org (`src/AGENTS.md`, „Admin-Schreibwege am Einsatz“, LFH-1066).
-/// Der Admin einer fremden Org liest serverweit, schreibt hier aber nur mit Mitgliedschaft; die
+/// Der Admin einer fremden Org liest und schreibt hier nur mit Mitgliedschaft (ADR-0136); die
 /// Admin-Erlaubnis gilt NICHT für org-weite Führungskräfte ohne Mitgliedschaft.
 pub fn fordere_schreibrecht_oder_admin(
     benutzer: &Benutzer,
@@ -265,15 +264,17 @@ pub struct ModulFreigabe {
 ///
 /// `zugriff` — Reihenfolge (additive Verschärfung NACH dem bestehenden Lese-/Schreibrecht-Gate;
 /// loosened nie eine bestehende Schranke):
-/// 1. System-Admin behält IMMER Zugriff (Mindest-Guard), unabhängig vom Override.
+/// 1. System-Admin der Einsatz-Org behält IMMER Zugriff (Mindest-Guard), unabhängig vom
+///    Override; der Admin einer fremden Org nicht (LLH-2353, ADR-0136).
 /// 2. Nicht-ausblendbare Module (Stammdaten, Einstellungen) sind NIE sperrbar — weder
 ///    versteckt noch rollen-beschränkt (Selbst-Aussperr-Schutz, beide Dimensionen). Ein
 ///    etwaiger Override darauf wird defensiv ignoriert.
 /// 3. Ausblenden: effektive Sichtbarkeit = Einsatz-Override ?? Org-Vorgabe ?? sichtbar
 ///    ([`effektiv_sichtbar`], LLH-1179); `false` → kein Zugriff.
 /// 4. Rollen-Schranke: effektive Rolle = Einsatz-Override ?? Org-Default. `admin` → nur
-///    System-Admin (oben schon durch); `fuehrungskraft` → System-Admin oder Führungskraft der
-///    Einsatz-Org (`darf_fremdeinsatz_lesen(einsatz_org_id)`, LLH-1157); `einsatzfuehrung` →
+///    System-Admin der Einsatz-Org (oben schon durch); `fuehrungskraft` → System-Admin oder
+///    Führungskraft der Einsatz-Org (`darf_fremdeinsatz_lesen(einsatz_org_id)`, LLH-1157);
+///    `einsatzfuehrung` →
 ///    dieselben oder `einsatz_rolle` Einsatzleitung/Führungspersonal (LFH-1150). `None` → frei;
 ///    ein unbekannter Wert sperrt (nur System-Admin), damit eine künftige Stufe nie als „frei“
 ///    gelesen wird.
@@ -302,7 +303,11 @@ pub fn modul_freigabe(
     let ueberschreibung = overrides.get(modul_key);
     let org_vorgabe = org_defaults.get(modul_key);
     let sichtbar = !is_ausgeblendet(overrides, org_defaults, modul_key);
-    if benutzer.ist_admin() {
+    // Die Freifahrt des Admins gilt nur in der Einsatz-Org (LLH-2353, ADR-0136), wie an den
+    // Schreibwegen (LFH-1066). Ein Admin einer fremden Org, der Mitglied ist, läuft durch die
+    // Rollenprüfung unten.
+    let admin_der_einsatz_org = benutzer.ist_admin() && benutzer.org_id == einsatz_org_id;
+    if admin_der_einsatz_org {
         return ModulFreigabe {
             sichtbar,
             zugriff: true,
@@ -326,7 +331,8 @@ pub fn modul_freigabe(
             fuehrungskraft_der_einsatz_org
                 || einsatz_rolle.is_some_and(|r| r.gehoert_zur_fuehrung())
         }
-        // `admin` und jeder unbekannte Wert: nur System-Admin, und der ist oben bereits durch.
+        // `admin` und jeder unbekannte Wert: nur System-Admin der Einsatz-Org, und der ist oben
+        // bereits durch.
         Some(_) => false,
     };
     ModulFreigabe { sichtbar, zugriff }
@@ -805,10 +811,10 @@ mod tests {
     }
 
     #[test]
-    fn darf_lesen_admin_fremde_org_ist_true() {
-        // System-Admin bleibt serverweit: liest auch Einsätze fremder Orgs (Carve-out).
+    fn darf_lesen_admin_fremde_org_ist_false() {
+        // LLH-2353 (ADR-0136): auch der System-Admin liest fremde Orgs nur als Mitglied.
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
-        assert!(darf_lesen(
+        assert!(!darf_lesen(
             &admin,
             2,
             STATUS_AKTIV,
@@ -1201,7 +1207,7 @@ mod tests {
 
     #[test]
     fn schreibrecht_oder_admin_blockt_admin_einer_fremden_org_ohne_schreibrolle() {
-        // LFH-1066: lesen serverweit, schreiben nur in der eigenen Org.
+        // LFH-1066: schreiben nur in der eigenen Org (lesen seit LLH-2353 ebenso).
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
         assert!(matches!(
             fordere_schreibrecht_oder_admin(&admin, 2, None).unwrap_err(),
@@ -1264,10 +1270,15 @@ mod tests {
     }
 
     #[test]
-    fn org_zugehoerigkeit_admin_fremde_org_ok() {
-        // System-Admin: serverweit, ohne Mitgliedschaft, auch org-übergreifend.
+    fn org_zugehoerigkeit_admin_fremde_org_forbidden() {
+        // LLH-2353 (ADR-0136): der System-Admin trifft am Org-Floor dieselbe Grenze wie die
+        // Führungskraft; in der eigenen Org bleibt er ohne Mitgliedschaft durch.
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
-        assert!(fordere_org_zugehoerigkeit(&admin, 2, None).is_ok());
+        assert!(fordere_org_zugehoerigkeit(&admin, 1, None).is_ok());
+        assert!(matches!(
+            fordere_org_zugehoerigkeit(&admin, 2, None).unwrap_err(),
+            AppError::KeinLesezugriff(LeseSperre::KeinMitglied)
+        ));
     }
 
     #[test]
@@ -1834,12 +1845,13 @@ mod tests {
     }
 
     #[test]
-    fn system_admin_fremder_org_bleibt_durch() {
+    fn system_admin_fremder_org_kommt_nicht_durch() {
+        // LLH-2353 (ADR-0136): die Freifahrt gilt nur in der Einsatz-Org.
         let admin = aus_fremder_org(benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE));
         for rolle in ["fuehrungskraft", "einsatzfuehrung", "admin"] {
             let ov = overrides_mit(vec![override_zeile("schaeden", true, Some(rolle))]);
             assert!(
-                modul_freigabe(
+                !modul_freigabe(
                     &ov,
                     &leere_org_defaults(),
                     "schaeden",
@@ -1876,6 +1888,53 @@ mod tests {
         );
     }
 
+    /// LLH-2353 (ADR-0136): Die Freifahrt des System-Admins gilt nur in der Org des Einsatzes.
+    /// Ein Admin einer fremden Org, der etwa als Beobachter Mitglied ist, fällt in die normale
+    /// Rollenprüfung und zählt dort nicht als Führungskraft (LLH-1157).
+    #[test]
+    fn admin_fremder_org_umgeht_keine_modulsperre() {
+        let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
+        let fremd = aus_fremder_org(benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE));
+        let beobachter = Some(EinsatzRolle::Beobachter);
+        let ohne = HashMap::new();
+        for rolle in ["fuehrungskraft", "einsatzfuehrung", "admin"] {
+            let org = org_defaults_mit("etb", Some(rolle));
+            assert!(
+                modul_freigabe(&ohne, &org, "etb", &admin, EINSATZ_ORG, None).zugriff,
+                "Admin der Einsatz-Org, {rolle}"
+            );
+            assert!(
+                !modul_freigabe(&ohne, &org, "etb", &fremd, EINSATZ_ORG, beobachter).zugriff,
+                "Admin fremder Org, {rolle}"
+            );
+        }
+        let versteckt = overrides_mit(vec![override_zeile("etb", false, None)]);
+        assert!(
+            !modul_freigabe(
+                &versteckt,
+                &leere_org_defaults(),
+                "etb",
+                &fremd,
+                EINSATZ_ORG,
+                beobachter
+            )
+            .zugriff,
+            "ausgeblendet"
+        );
+        assert!(
+            modul_freigabe(
+                &ohne,
+                &leere_org_defaults(),
+                "etb",
+                &fremd,
+                EINSATZ_ORG,
+                beobachter
+            )
+            .zugriff,
+            "ohne Sperre frei"
+        );
+    }
+
     /// Unabhängige Referenz: die Entscheidung von `fordere_modul_zugriff` vor LFH-669, Wort für
     /// Wort aus dem alten Rumpf (Admin → nicht ausblendbar → versteckt → Rolle aus Einsatz-Override,
     /// sonst Org-Vorgabe), seit LLH-1157 mit der Org des Einsatzes für die Führungskraft.
@@ -1887,7 +1946,8 @@ mod tests {
         key: &str,
         b: &Benutzer,
     ) -> bool {
-        if b.ist_admin() {
+        // LLH-2353: die Freifahrt des Admins nur in der Einsatz-Org.
+        if b.ist_admin() && b.org_id == EINSATZ_ORG {
             return true;
         }
         if !ist_ausblendbar(key) {
@@ -1917,6 +1977,7 @@ mod tests {
             benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT),
             benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE),
             aus_fremder_org(benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT)),
+            aus_fremder_org(benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE)),
         ];
         let rollen = [None, Some("fuehrungskraft"), Some("admin")];
         let einsatz_rollen = [

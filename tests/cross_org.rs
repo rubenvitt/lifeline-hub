@@ -14,9 +14,8 @@
 //! Nicht-Mitglieder nur über `darf_fremdeinsatz_lesen` frei (org-geprüft, LFH-115), und
 //! für Mitglieder gibt es dann keine org-fremden Mitgliedschaften mehr.
 //!
-//! **Invariante:** der System-Admin bleibt bewusst serverweit berechtigt
-//! (`Benutzer::darf_fremdeinsatz_lesen` prüft `ist_admin()` zuerst). Org-Scope beschränkt
-//! ausschließlich Nicht-Admins — ein pauschaler Org-Check überall bräche den Admin-Pfad.
+//! **Invariante:** auch der System-Admin liest ohne Mitgliedschaft nur Einsätze der eigenen Org
+//! (LLH-2353, ADR-0136); `Benutzer::darf_fremdeinsatz_lesen` kennt keine serverweite Reichweite.
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
@@ -24,7 +23,9 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 use crate::common;
-use common::{einsatz_anlegen, fremde_org_anlegen, login_cookie, setup_mit_pool};
+use common::{
+    anfrage, benutzer_anlegen, einsatz_anlegen, fremde_org_anlegen, login_cookie, setup_mit_pool,
+};
 
 /// Org-Id eines Einsatzes direkt aus der DB (die API zeigt sie nicht immer).
 async fn org_id_von_einsatz(pool: &sqlx::SqlitePool, einsatz_id: i64) -> i64 {
@@ -160,5 +161,71 @@ async fn fremde_org_fuehrungskraft_sieht_einsatz_nicht() {
         json.as_array().map(|a| a.len()),
         Some(0),
         "die Einsatzliste einer fremden Org muss leer sein, war: {json}"
+    );
+}
+
+/// Admin einer zweiten Org (System-Rolle `admin`, ohne Mitgliedschaft im Einsatz von Org 1).
+async fn fremden_admin_anlegen(pool: &sqlx::SqlitePool) {
+    let (_org2, fremd_id) =
+        fremde_org_anlegen(pool, "Zweite Orga", "fremdadmin", "fremdpw12", "keine").await;
+    sqlx::query("UPDATE benutzer SET system_rolle = 'admin' WHERE id = ?")
+        .bind(fremd_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// LLH-2353 (ADR-0136): Auch der System-Admin einer fremden Org liest einen Einsatz ohne
+/// Mitgliedschaft nicht, weder in der Liste noch im Kopf noch in einem Modul. Die Antwort ist
+/// dieselbe wie für die fremde Führungskraft (Org-Floor, 403).
+#[tokio::test]
+async fn fremder_system_admin_sieht_einsatz_nicht() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let eid = einsatz_anlegen(&app, &admin).await;
+    fremden_admin_anlegen(&pool).await;
+    let fremd = login_cookie(&app, "fremdadmin", "fremdpw12").await;
+
+    for uri in [
+        format!("/api/incidents/{eid}"),
+        format!("/api/incidents/{eid}/reports"),
+    ] {
+        let (status, json) = anfrage(&app, "GET", &uri, &fremd, None).await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "{uri}: fremder Admin darf den Einsatz nicht lesen, war {json}"
+        );
+    }
+
+    let (status, liste) = anfrage(&app, "GET", "/api/incidents", &fremd, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        liste.as_array().map(|a| a.len()),
+        Some(0),
+        "die Einsatzliste des fremden Admins muss leer sein, war: {liste}"
+    );
+}
+
+/// Gegenprobe zu [`fremder_system_admin_sieht_einsatz_nicht`]: der Admin der eigenen Org liest
+/// weiter jeden Einsatz seiner Org ohne Mitgliedschaft, auch an einer Instanz mit zwei Orgs.
+#[tokio::test]
+async fn system_admin_liest_einsatz_der_eigenen_org_ohne_mitgliedschaft() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin, "frieda", "fuehrungskraft").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+    let eid = einsatz_anlegen(&app, &frieda).await;
+    fremden_admin_anlegen(&pool).await;
+
+    let (status, json) = anfrage(&app, "GET", &format!("/api/incidents/{eid}"), &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    let (status, liste) = anfrage(&app, "GET", "/api/incidents", &admin, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        liste
+            .as_array()
+            .is_some_and(|a| a.iter().any(|e| e["id"].as_i64() == Some(eid))),
+        "der Admin muss den Einsatz seiner Org in der Liste sehen, war: {liste}"
     );
 }

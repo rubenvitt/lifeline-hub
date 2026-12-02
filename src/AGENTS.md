@@ -1143,9 +1143,10 @@ sie stehen nur dort.
 
 ## Backend — Admin-Schreibwege am Einsatz (LFH-1066)
 
-- **Ein System-Admin schreibt ohne Mitgliedschaft nur an Einsätzen seiner eigenen Org**; lesen
-  darf er serverweit (Org-Floor, `darf_fremdeinsatz_lesen`). Eine Mitgliedschaft mit
-  Schreibrolle trägt über die Org-Grenze. Fremd ohne Mitgliedschaft: 403, vor dem 409 des
+- **Ein System-Admin schreibt und liest ohne Mitgliedschaft nur an Einsätzen seiner eigenen
+  Org** (Lesen: Org-Floor, `darf_fremdeinsatz_lesen`, wie die Führungskraft; Modulsperren:
+  `modul_freigabe`; LLH-2353, ADR-0136). Eine Mitgliedschaft mit Schreibrolle trägt über die
+  Org-Grenze. Fremd ohne Mitgliedschaft: 403, vor dem 409 des
   Freeze.
 - Kopfdaten, Einstellungen und Führungsstelle tragen das zentral über
   `EinsatzVerwaltungszugriff` (`fordere_schreibrecht_oder_admin`); Frist-PUT, Kategorien-Frist,

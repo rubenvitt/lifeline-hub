@@ -325,8 +325,8 @@ async fn mitglied_per_sql(pool: &sqlx::SqlitePool, einsatz: i64, benutzername: &
 
 #[tokio::test]
 async fn admin_einer_fremden_org_setzt_keinen_override() {
-    // LFH-995: derselbe Org-Schnitt wie am Frist-PUT. Lesen darf der fremde Admin weiter
-    // serverweit, schreiben nicht.
+    // LFH-995: derselbe Org-Schnitt wie am Frist-PUT. Seit LLH-2353 (ADR-0136) liest der
+    // fremde Admin die Overrides auch nicht mehr.
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let eid = einsatz_anlegen_mit(&app, &admin, "Lage").await;
@@ -336,8 +336,13 @@ async fn admin_einer_fremden_org_setzt_keinen_override() {
         override_setzen(&app, &fremd, eid, "chat", false, None).await,
         StatusCode::FORBIDDEN
     );
-    let (status, json) = overrides_laden(&app, &fremd, eid).await;
-    assert_eq!(status, StatusCode::OK, "lesen bleibt serverweit");
+    assert_eq!(
+        overrides_laden(&app, &fremd, eid).await.0,
+        StatusCode::FORBIDDEN,
+        "lesen auch nicht (LLH-2353)"
+    );
+    let (status, json) = overrides_laden(&app, &admin, eid).await;
+    assert_eq!(status, StatusCode::OK);
     assert!(
         json.as_object().unwrap().is_empty(),
         "nichts darf sich geändert haben: {json}"
@@ -1386,15 +1391,18 @@ async fn modul_vorgaben_fuer_nicht_mitglied_sind_403() {
 
 #[tokio::test]
 async fn admin_einer_fremden_org_liest_die_modul_vorgaben_nicht() {
-    // Die Overrides darf er serverweit lesen (`admin_einer_fremden_org_setzt_keinen_override`),
-    // die Vorgaben einer fremden Organisation nicht (design.md D2).
+    // Weder Overrides noch Vorgaben einer fremden Organisation (design.md D2; LLH-2353,
+    // ADR-0136).
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let eid = einsatz_anlegen_mit(&app, &admin, "Lage").await;
     set_org_vorgaben(&app, &admin).await;
     let fremd = fremder_admin(&app, &pool).await;
 
-    assert_eq!(overrides_laden(&app, &fremd, eid).await.0, StatusCode::OK);
+    assert_eq!(
+        overrides_laden(&app, &fremd, eid).await.0,
+        StatusCode::FORBIDDEN
+    );
     let (status, v) = load_modul_vorgaben(&app, &fremd, eid).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{v}");
 }
