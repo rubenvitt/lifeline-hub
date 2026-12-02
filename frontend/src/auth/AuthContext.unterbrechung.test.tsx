@@ -232,6 +232,26 @@ describe('Sitzung unterbrochen (LLH-1770)', () => {
     expect(alles).not.toHaveBeenCalled();
   });
 
+  it('gleiche ID einer anderen Instanz in einem anderen Tab: Konflikt statt Auflösung (LLH-2205)', async () => {
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    await starte();
+    await unterbreche();
+    sitzung = { ...anna, speicher_kennung: 'instanz-b' } as typeof anna;
+    act(() => void window.dispatchEvent(new Event(BENUTZER_PRUEFEN)));
+    await waitFor(() => expect(screen.getByTestId('konflikt')).toHaveTextContent('Anna Admin'));
+    expect(screen.getByTestId('unterbrechung')).toHaveTextContent('—');
+  });
+
+  it('Anmeldung mit gleicher ID an einer anderen Instanz lädt neu (LLH-2205)', async () => {
+    sitzung = { ...anna, speicher_kennung: 'instanz-a' } as typeof anna;
+    await starte();
+    await unterbreche();
+    loginAls = { ...anna, speicher_kennung: 'instanz-b' } as typeof anna;
+    await userEvent.click(screen.getByText('login'));
+    await waitFor(() => expect(neuLaden.seiteNeuLaden).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('unterbrechung')).toHaveTextContent('anna');
+  });
+
   it('die Prüfung unterbricht bei 401 und meldet den Ablauf, ohne abzumelden', async () => {
     await starte();
     const ablauf = vi.fn();

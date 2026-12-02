@@ -1,6 +1,7 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
-import type { BenutzerAnzeige, MeAntwort } from '../api/types';
+import type { BenutzerAnzeige } from '../api/types';
+import type { SitzungsBenutzer } from '../auth/identitaet';
 import { warGeraet } from '../geraet/geraetMarke';
 import { fetchErfolgeVerfolgen } from './lagebildBestaetigung';
 import { lagebildDehydrierOptionen, lagebildStandZulaessig } from './lagebildFilter';
@@ -276,7 +277,7 @@ export function lagebildStarten(
  */
 export function lagebildAnmelden(
   qc: QueryClient,
-  benutzer: MeAntwort,
+  benutzer: SitzungsBenutzer,
   optionen: SitzungsOptionen = {},
 ): Promise<void> {
   return reihe(qc, async () => {

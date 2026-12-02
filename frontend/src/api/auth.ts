@@ -46,7 +46,7 @@ export const ERWARTETE_SITZUNG_HEADER = 'X-Erwartete-Sitzung';
  * bekannt, dieser Sitzung gehört (sonst 412, nichts wird beendet): für das Nachholen einer
  * gescheiterten Abmeldung, das sonst eine inzwischen neue Anmeldung träfe.
  */
-export function logout(erwartet?: MeAntwort): Promise<void> {
+export function logout(erwartet?: Pick<MeAntwort, 'id' | 'sitzung'>): Promise<void> {
   if (!erwartet) return apiSend<void>('/api/auth/logout', 'POST');
   const koepfe: Record<string, string> = { [ERWARTETER_BENUTZER_HEADER]: String(erwartet.id) };
   if (erwartet.sitzung) koepfe[ERWARTETE_SITZUNG_HEADER] = erwartet.sitzung;

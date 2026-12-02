@@ -65,10 +65,10 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/c7yx0mzvekxgo5hr211cb4uj
 - Produces: Client-Option `offlineQueueInstanz?: string` neben `offlineQueueBenutzerId`; `OFFLINE_QUEUE_INSTANZ_HEADER = 'X-Offline-Queue-Instanz'`, gesetzt nur, wenn die Option da ist.
 - Produces: Helfer `gleicheIdentitaet(a, b): boolean` für `{ id: number; speicher_kennung?: string }` (fehlende Kennung auf **einer** Seite = Altbestand, zählt als gleich; beide vorhanden und verschieden = ungleich). Ort: neben `AuthContext` oder `offline/` – Entscheidung beim Bauen.
 
-- [ ] Tests: gleiche ID + andere Kennung → Benutzerkonflikt (vorhandener Dialog); zweiter Tab übernimmt Anmeldung nur bei gleicher Identität; behaltene Formularwerte `lfh:erfassung:*` gehen bei anderer Kennung nicht über.
-- [ ] Alle „derselbe Benutzer?“-Vergleiche auf `gleicheIdentitaet` umstellen.
-- [ ] `client.ts`: Kopf setzen; Kommentar dort um die Instanzbindung ergänzen.
-- [ ] Vitest der berührten Dateien grün; Commit `feat(offline): Identität aus Benutzer und Instanz im Client (LLH-2205)`.
+- [x] Tests: gleiche ID + andere Kennung → Benutzerkonflikt (vorhandener Dialog); zweiter Tab übernimmt Anmeldung nur bei gleicher Identität; behaltene Formularwerte `lfh:erfassung:*` gehen bei anderer Kennung nicht über.
+- [x] Alle „derselbe Benutzer?“-Vergleiche auf `gleicheIdentitaet` umstellen.
+- [x] `client.ts`: Kopf setzen; Kommentar dort um die Instanzbindung ergänzen.
+- [x] Vitest der berührten Dateien grün; Commit `feat(offline): Identität aus Benutzer und Instanz im Client (LLH-2205)`.
 
 ### Task 3: Warteschlange – Feld `instanz`, Filter, Altbestand, Kopf beim Senden
 

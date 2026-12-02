@@ -215,6 +215,15 @@ describe('listenGedaechtnisBinden (LLH-1428)', () => {
     expect(sessionStorage.getItem('lfh:liste:stammdaten-personal')).toBeNull();
   });
 
+  it('gleiche ID, andere Instanz (LLH-2205): der Stand geht nicht über', () => {
+    listenGedaechtnisBinden(A, 'instanz-a');
+    sessionStorage.setItem(LISTE, 'q=Meier');
+
+    listenGedaechtnisBinden(A, 'instanz-b');
+
+    expect(sessionStorage.getItem(LISTE)).toBeNull();
+  });
+
   it('derselbe Benutzer erneut (Neuladen als A): der Stand bleibt', () => {
     listenGedaechtnisBinden(A);
     sessionStorage.setItem(LISTE, 'f.ausmass=gross');

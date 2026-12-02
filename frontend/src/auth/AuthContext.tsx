@@ -30,6 +30,7 @@ import {
 } from './sitzungsEvent';
 import { sitzungEntsperren, sitzungSperren } from './sitzungsSperre';
 import { seiteNeuLaden } from './seiteNeuLaden';
+import { gleicheIdentitaet, setzeSpeicherKennung, type SitzungsBenutzer } from './identitaet';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import {
@@ -71,8 +72,8 @@ export type LoginErgebnis =
  *  Schreibanfragen tragen weiter dessen Kennung und scheitern am Server mit 412 —, bis die
  *  Person im `BenutzerKonfliktDialog` die Seite neu lädt. */
 export interface BenutzerKonflikt {
-  bisher: MeAntwort;
-  jetzt: MeAntwort;
+  bisher: SitzungsBenutzer;
+  jetzt: SitzungsBenutzer;
   /** Folgte auf eine unterbrochene Sitzung (LLH-1770): `bisher` hat keine gültige Sitzung mehr,
    *  der Dialog verdeckt die Seite deshalb undurchsichtig wie „Sitzung beendet“. */
   ausUnterbrechung?: boolean;
@@ -85,13 +86,13 @@ export const UNTERBRECHUNG_FRIST_MS = 15 * 60_000;
 /** Die Sitzung endete im laufenden Betrieb (LLH-1770): die Seite bleibt montiert und verdeckt,
  *  bis `bisher` sich wieder anmeldet, jemand anderes übernimmt oder die Frist abläuft. */
 export interface SitzungsUnterbrechung {
-  bisher: MeAntwort;
+  bisher: SitzungsBenutzer;
   /** Eintritt, ms seit Epoche; die Frist zählt ab hier. */
   seit: number;
 }
 
 interface AuthWert {
-  benutzer: MeAntwort | null;
+  benutzer: SitzungsBenutzer | null;
   /** Die Kopplung, wenn dieser Tab als gekoppeltes Gerät läuft (LFH-892); sonst `null`. Kommt
    *  allein aus `/api/auth/me`, nie aus einer Eingabe im Gerät. */
   geraet: GeraetAnzeige | null;
@@ -159,8 +160,20 @@ function meFehlerEinordnen(e: unknown, merkerVorher: string | null): MeErgebnis 
   return { art: 'abgelehnt' };
 }
 
+/** Ergänzt die Antwort einer Anmeldung um die Speicherkennung aus `/me` (LLH-2205). Nur wenn
+ *  `/me` denselben Benutzer liefert; sonst (Netz, inzwischen ein anderer Tab) bleibt die Antwort,
+ *  wie sie ist, und die nächste Prüfung klärt den Rest. Wirft nie. */
+async function mitSpeicherKennung(antwort: BenutzerAnzeige): Promise<SitzungsBenutzer> {
+  try {
+    const me = await authApi.me();
+    return me.id === antwort.id ? { ...antwort, ...me } : antwort;
+  } catch {
+    return antwort;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [benutzer, setBenutzer] = useState<MeAntwort | null>(null);
+  const [benutzer, setBenutzer] = useState<SitzungsBenutzer | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [konflikt, setKonflikt] = useState<BenutzerKonflikt | null>(null);
   const [unterbrechung, setUnterbrechung] = useState<SitzungsUnterbrechung | null>(null);
@@ -179,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [benutzerId, istGeraet]);
   // Refs für die Prüfung, die aus Fremd-Ereignissen läuft und nicht an einen Render gebunden
   // sein darf: sie muss den Benutzer von JETZT vergleichen, nicht den ihres Closures.
-  const benutzerRef = useRef<MeAntwort | null>(null);
+  const benutzerRef = useRef<SitzungsBenutzer | null>(null);
   const laedtRef = useRef(true);
   const laufendePruefung = useRef<Promise<void> | null>(null);
   const nachlaufNoetig = useRef(false);
@@ -197,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    *  Grund hier gebunden: die behaltenen Erfassungswerte (LFH-785), die eine Maske von B sonst
    *  mit denen von A vorbelegte, und die Listenstände der Sitzung (LLH-1428), mit denen eine
    *  Liste von B sonst Suche und Filter von A zeigte. */
-  const uebernimm = useCallback((b: MeAntwort | null) => {
+  const uebernimm = useCallback((b: SitzungsBenutzer | null) => {
     generation.current++;
     // Nur ein bestätigter Benutzer setzt die Gerätemarke (LFH-892); ein Abmelden lässt sie
     // stehen, damit ein beendetes Gerät „Kopplung beendet" zeigt statt der Anmeldung.
@@ -207,8 +220,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (b?.geraet) void confirmGeraetKonto(b.id, b.geraet);
     benutzerRef.current = b;
     setzeErwartetenBenutzer(b?.id ?? null);
-    erfassungsSitzungBinden(b?.id ?? null);
-    listenGedaechtnisBinden(b?.id ?? null);
+    // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
+    // behaltenen Werte gehören dem Benutzer DIESER Instanz.
+    setzeSpeicherKennung(b?.speicher_kennung);
+    erfassungsSitzungBinden(b?.id ?? null, b?.speicher_kennung);
+    listenGedaechtnisBinden(b?.id ?? null, b?.speicher_kennung);
     if (b) setSitzungBeendet(false);
     setBenutzer(b);
   }, []);
@@ -279,7 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    *  Personen gehen von der Platte. Das Räumen wird nicht abgewartet (s. `abmeldenLokal`) — die
    *  Entwürfe anderer blendet der Index bis dahin ohnehin aus. */
   const vorhaltungAnmelden = useCallback(
-    async (b: MeAntwort) => {
+    async (b: SitzungsBenutzer) => {
       await lagebildAnmelden(queryClient, b);
       void geraetFuerBenutzerRaeumen(b.id);
     },
@@ -295,14 +311,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const unterbrechungAufloesen = useCallback(
     async (
-      b: MeAntwort,
+      b: SitzungsBenutzer,
       // Die Unterbrechung beim START des Anmeldewegs: eine Prüfung kann sie während des Wegs
       // schon in einen Konflikt verwandelt haben, die andere Person darf dann trotzdem nicht in
       // den laufenden Baum.
       u: SitzungsUnterbrechung | null = unterbrechungRef.current,
     ): Promise<boolean> => {
       if (!u) return false;
-      if (b.id !== u.bisher.id) {
+      if (!gleicheIdentitaet(b, u.bisher)) {
         geraetTabRaeumen();
         meldeAuthWechsel({ art: 'angemeldet' });
         const { pathname, search, hash } = window.location;
@@ -398,7 +414,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // In einem anderen Tab angemeldet (LLH-1770): dieselbe Person heilt auch diesen Tab.
           // Eine andere endet die Unterbrechung OHNE Räumen — der Konflikt lädt neu, und die
           // Frist löschte sonst das Lagebild der neuen, gültigen Sitzung auf der Platte.
-          if (lokal.id === aufServer.id) {
+          if (gleicheIdentitaet(lokal, aufServer)) {
             await unterbrechungAufloesen(aufServer);
             return;
           }
@@ -408,7 +424,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setKonflikt({ bisher: lokal, jetzt: aufServer, ausUnterbrechung: true });
           return;
         }
-        setKonflikt(lokal.id === aufServer.id ? null : { bisher: lokal, jetzt: aufServer });
+        // Gleiche ID an einer anderen Instanz ist ein anderer Benutzer (LLH-2205): Konflikt,
+        // Neuladen, nichts aus dem Tab übernommen.
+        if (!gleicheIdentitaet(lokal, aufServer)) {
+          setKonflikt({ bisher: lokal, jetzt: aufServer });
+          return;
+        }
+        setKonflikt(null);
+        // Kannte der Tab die Speicherkennung noch nicht (Anmeldung, deren Nachfrage scheiterte;
+        // Start ohne Netz aus einem Altkopf), lernt er sie jetzt.
+        if (!lokal.speicher_kennung && aufServer.speicher_kennung) uebernimm(aufServer);
       })().finally(() => {
         laufendePruefung.current = null;
         if (nachlaufNoetig.current) {
@@ -450,7 +475,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let bestaetigt = false;
     let eigeneGeneration = generation.current;
     const aktuell = () => aktiv && generation.current === eigeneGeneration;
-    const setze = (b: MeAntwort | null) => {
+    const setze = (b: SitzungsBenutzer | null) => {
       uebernimm(b);
       eigeneGeneration = generation.current;
     };
@@ -486,7 +511,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Serverbestätigt kommt derselbe Benutzer zurück; ohne Server ist es die Identität des
         // vorgehaltenen Stands oder niemand.
         if (!aktuell()) return;
-        if (b?.id !== benutzerRef.current?.id) setze(b);
+        const bisher = benutzerRef.current;
+        if (!b || !bisher || !gleicheIdentitaet(b, bisher)) {
+          if (b !== bisher) setze(b);
+        }
         // Gerätedaten (LFH-767). Lehnt der Server die Sitzung beim Start ab, ist das ein
         // Sitzungsende, das erst jetzt bemerkt wird — wie beim Lagebild geht dann, was der
         // Server wieder liefert. Ein Netzfehler sagt über die Sitzung nichts. Danach Fremdes
@@ -542,7 +570,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Übernimmt die Antwort einer frisch angelegten Sitzung (Login, Festlegen nach Einmalpasswort). */
   const angemeldet = useCallback(
-    async (antwort: BenutzerAnzeige, u: SitzungsUnterbrechung | null) => {
+    async (anmeldung: BenutzerAnzeige, u: SitzungsUnterbrechung | null) => {
+      // Die Antwort der Anmeldung trägt die Speicherkennung nicht, nur `/me` (LLH-2205). Scheitert
+      // die Nachfrage, gilt die Anmeldung trotzdem; der Tab lernt die Kennung bei der nächsten
+      // Prüfung.
+      const antwort = await mitSpeicherKennung(anmeldung);
       if (await unterbrechungAufloesen(antwort, u)) return;
       // Eine andere Person als die vorherige räumt deren Lagebild und Gerätedaten (LFH-767),
       // bevor der Benutzer wechselt.
