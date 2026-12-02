@@ -3351,6 +3351,103 @@ async fn zuordnung_an_einem_zu_grossen_eintrag_kommt_nach() {
     assert_eq!(ausgelassen_am_spiegel(&s).await, 0);
 }
 
+/// Liefert einen Einsatz ab `seit` mit höchstens `zeilen` Zeilen und übernimmt ihn, wie eine
+/// Wiederholung nach verlorener Antwort.
+async fn liefern_ab(f: &SqlitePool, s: &SqlitePool, seit: i64, zeilen: usize) {
+    let a = Absender {
+        kennung: "elw",
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        meldend: true,
+        gegenueber_mitarbeit: true,
+    };
+    let mut budget = Budget::neu(1024 * 1024);
+    budget.zeilen = zeilen;
+    let mut fc = f.begin().await.unwrap();
+    let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
+        .await
+        .unwrap()
+        .remove(0);
+    let k = liefern::ensure_kennung(&mut fc, "elw", &e).await.unwrap();
+    let l = liefern::liefere_einsatz(&mut fc, &a, &e, &k, "hub/1", seit, &mut budget)
+        .await
+        .unwrap()
+        .expect("Lieferung");
+    fc.commit().await.unwrap();
+    let mut sc = s.begin().await.unwrap();
+    let e = Empfaenger {
+        kopplung_id: 1,
+        kopplung_org_id: 1,
+        org_id: 1,
+        meldend: false,
+        vor_ort: false,
+        gegenueber_mitarbeit: true,
+        kontingent: Kontingent::default(),
+    };
+    uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
+    sc.commit().await.unwrap();
+}
+
+/// Review LLH-2346: Kommt die ausgelassene Zeile in einer Wiederholung unter dem Stand des
+/// Spiegels an, die nur einen Teil der abhängigen Zeilen trägt, holt der Spiegel die übrigen
+/// trotzdem nach.
+#[tokio::test]
+async fn wiederholung_unter_dem_stand_holt_die_uebrigen_abhaengigen_nach() {
+    let (f, s) = zwei_seiten().await;
+    let (id, erika) = fuehrer_mit_etb(&f).await;
+    let mut einheiten = Vec::new();
+    for name in ["Florian 1", "Florian 2"] {
+        einheiten.push(
+            eine::<i64>(
+                &f,
+                &format!(
+                    "INSERT INTO einsatz_einheit (einsatz_id, name) VALUES ({id}, '{name}') \
+                     RETURNING id"
+                ),
+            )
+            .await,
+        );
+    }
+    let kaputt = etb(&f, id, 2, erika).await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01T08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    for einheit in &einheiten {
+        exec(
+            &f,
+            &format!(
+                "INSERT INTO etb_eintrag_einheit (eintrag_id, einheit_id) \
+                 VALUES ({kaputt}, {einheit})"
+            ),
+        )
+        .await;
+    }
+    abgleichen_bis_ruhe(&f, &s).await;
+    let erste: i64 = eine(
+        &f,
+        &format!(
+            "SELECT MIN(stand) FROM einsatz_aenderung WHERE art = 'etb_eintrag_einheit' \
+             AND einsatz_id = {id}"
+        ),
+    )
+    .await;
+    exec(
+        &f,
+        &format!("UPDATE etb_eintrag SET ereigniszeit = '2026-11-01 08:00:00' WHERE id = {kaputt}"),
+    )
+    .await;
+    // Die Antwort auf die Lieferung ging verloren: Der Führer liefert ab vor der ersten Zuordnung,
+    // nur sie, und den Eintrag als Abhängigkeit.
+    liefern_ab(&f, &s, erste - 1, 1).await;
+    let zuordnungen: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag_einheit").await;
+    assert_eq!(zuordnungen, 1);
+    abgleichen_bis_ruhe(&f, &s).await;
+    let zuordnungen: i64 = eine(&s, "SELECT COUNT(*) FROM etb_eintrag_einheit").await;
+    assert_eq!(zuordnungen, 2);
+}
+
 /// Löscht der Führer die ausgelassene Zeile, fällt ihr Eintrag weg, ohne dass der Spiegel neu
 /// holt.
 #[tokio::test]

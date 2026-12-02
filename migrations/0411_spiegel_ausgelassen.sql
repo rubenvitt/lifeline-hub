@@ -15,3 +15,12 @@ CREATE TABLE spiegel_ausgelassen (
     nachholen_ab       INTEGER,
     PRIMARY KEY (einsatz_id, art, fremder_schluessel)
 );
+
+-- Ein Spiegel, der schon vor dieser Migration eine Zeile ausgelassen hat (haftender Hinweis „zu
+-- groß“ oder „ungültiger Zeitpunkt“), kennt sie hier nicht; eine Zeile, die auf sie verweist, hielte
+-- seinen Stand weiter fest. Einmal ab 0 neu holen: Die Lieferung lässt die Zeile wieder aus und
+-- merkt sie sich jetzt (wie nach einer Wiederherstellung des Führers).
+UPDATE einsatz_spiegel SET stand = 0
+WHERE beendet_at IS NULL
+  AND (hinweis LIKE '%ist zu groß für den Abgleich und liegt nur an der führenden Instanz.%'
+       OR hinweis LIKE '%hat einen ungültigen Zeitpunkt%');

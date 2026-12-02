@@ -298,7 +298,8 @@ async fn uebernehme_zeilen(
         ergebnis
             .hinweise
             .push(zu_gross_hinweis(&z.art, &z.schluessel));
-        if schema.tabelle(&z.art).is_some()
+        if z.art != "einsatz"
+            && schema.tabelle(&z.art).is_some()
             && abbildung::einsatz_lokal(conn, einsatz_id, &z.art, &z.schluessel)
                 .await?
                 .is_none()
@@ -595,6 +596,13 @@ async fn uebernehme_zeilen(
     // schon höher stand (Wiederholung nach verlorener Antwort): Er bleibt vor dieser Zeile, damit
     // sie wiederkommt. Sonst rückt er nur vor.
     let bis = stand_bis(nachholen_ab, l.seit, l.bis);
+    // Stand vor dieser Lieferung: Eine Wiederholung nach verlorener Antwort beginnt darunter
+    // (LLH-2346, Rücksprung unten).
+    let stand_vorher: i64 =
+        sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
+            .bind(einsatz_id)
+            .fetch_one(&mut *conn)
+            .await?;
     sqlx::query(
         "UPDATE einsatz_spiegel SET stand = CASE WHEN ? = 0 OR ? THEN ? ELSE MAX(stand, ?) END, \
          letzter_abgleich_at = ?, freigabestufe = ? WHERE einsatz_id = ?",
@@ -610,6 +618,8 @@ async fn uebernehme_zeilen(
     .await?;
     // Kam eine ausgelassene Zeile gültig an, holt der Spiegel die Zeilen nach, die an ihr hängen
     // (LLH-2346). Eine Zeile, die in dieser Lieferung wieder ausgelassen wurde, bleibt gemerkt.
+    // Maßstab ist der höhere Stand vor der Lieferung: Hing eine Zeile über `seit` an ihr, lag sie
+    // bei einer Wiederholung nicht unbedingt in dieser Lieferung.
     let geloescht: Vec<(String, String)> = l
         .zeilen
         .iter()
@@ -622,8 +632,14 @@ async fn uebernehme_zeilen(
         .filter(|k| !geloescht.contains(k) && !jetzt_ausgelassen.contains(*k))
         .cloned()
         .collect();
-    if let Some(ab) =
-        ausgelassen::erledigen(conn, einsatz_id, &geschrieben, &geloescht, l.seit).await?
+    if let Some(ab) = ausgelassen::erledigen(
+        conn,
+        einsatz_id,
+        &geschrieben,
+        &geloescht,
+        l.seit.max(stand_vorher),
+    )
+    .await?
     {
         ausgelassen::stand_zuruecksetzen(conn, einsatz_id, ab).await?;
     }
