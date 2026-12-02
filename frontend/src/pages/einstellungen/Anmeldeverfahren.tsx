@@ -7,7 +7,8 @@ import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { useAuth } from '../../auth/AuthContext';
 import { globalKeys } from '../../api/queryKeys';
 import { Paneel, Stapel, Textstufe } from '../../components/instrument';
-import { NUR_ADMIN } from '../../components/nurAnsicht';
+import { NUR_BETREIBER } from '../../components/nurAnsicht';
+import { istBetreiber } from '../../einsatz/schreibrecht';
 
 /**
  * Trefflächenboden für die Beschriftungszeile — rein und exportiert, damit die Zusicherung ohne
@@ -30,7 +31,7 @@ export function zeilenzielStil(token: {
 /**
  * Admin-Sektion `/admin/einstellungen/anmeldung` — Auth-Provider an-/abschalten. Jede Umschaltung
  * speichert sofort. Der Passwort-Provider bleibt nicht deaktivierbar (letzter Admin-Login-Weg).
- * Bearbeiten nur für `system_rolle=admin`, Führungskräfte sehen read-only. Nur beim Serverstart
+ * Bearbeiten nur für den Betreiber (LLH-2222), alle anderen sehen read-only. Nur beim Serverstart
  * konfigurierte Verfahren erscheinen.
  *
  * Der Sperrgrund steht sichtbar als gedämpftes Kurzwort, ohne Erklär-Tooltip (LFH-1078): auf dem
@@ -42,7 +43,7 @@ export default function Anmeldeverfahren() {
   const { benutzer } = useAuth();
   const qc = useQueryClient();
   const { token } = theme.useToken();
-  const istAdmin = benutzer?.system_rolle === 'admin';
+  const betreiber = istBetreiber(benutzer);
 
   // Admin-Endpoint: liefert die volle Liste inkl. deaktivierter Provider — nur so gibt es Toggles
   // für sie.
@@ -73,8 +74,8 @@ export default function Anmeldeverfahren() {
         <SeitenHinweise
           fehler={schaltenMutation.error}
           fehlerTitel="Nicht umgeschaltet"
-          rechteFehlt={!istAdmin}
-          rechteText={NUR_ADMIN}
+          rechteFehlt={!betreiber}
+          rechteText={NUR_BETREIBER}
         />
       }
     >
@@ -95,10 +96,10 @@ export default function Anmeldeverfahren() {
                 // Die drei Sperrquellen getrennt: nur zwei sind dauerhaft und verdienen einen Text.
                 // `isPending` ist vorübergehend — ein Grund, der nach 200 ms verschwindet, ist
                 // Rauschen.
-                const bedienbar = istAdmin && !istPasswort;
+                const bedienbar = betreiber && !istPasswort;
                 const gesperrt = !bedienbar || schaltenMutation.isPending;
-                const sperrGrund = !istAdmin
-                  ? NUR_ADMIN
+                const sperrGrund = !betreiber
+                  ? NUR_BETREIBER
                   : istPasswort
                     ? 'nicht deaktivierbar'
                     : null;

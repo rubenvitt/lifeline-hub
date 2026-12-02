@@ -25,16 +25,16 @@ export function abstandText(stunden: number): string {
  * welchem Abstand, wann zuletzt und wann als Nächstes geprüft wird und wann der karten-service
  * das nächste Mal baut. Auskunft, keine Warnung — deshalb Text, keine Hinweisfläche.
  *
- * Admins schalten die Automatik und den Abstand hier; jede Änderung speichert sofort. Der Schalter
+ * Der Betreiber schaltet die Automatik und den Abstand hier; jede Änderung speichert sofort. Der Schalter
  * folgt dem Server: scheitert das Speichern, bleibt er stehen, und der Grund steht an der Zeile bis
  * zur nächsten Änderung — kein Toast (`frontend/AGENTS.md`, „Rückwege und Fehler“, LFH-1077).
  */
 export default function AutoAktualisierungZeile({
   status,
-  istAdmin,
+  betreiber,
 }: {
   status: AktualisierungsStatus;
-  istAdmin: boolean;
+  betreiber: boolean;
 }) {
   const qc = useQueryClient();
   const { token } = theme.useToken();
@@ -77,7 +77,7 @@ export default function AutoAktualisierungZeile({
   return (
     <div data-testid="auto-aktualisierung" style={{ marginBottom: 'var(--lfh-luft-3)' }}>
       <Stapel richtung="zeile" umbruch abstand="md" ausrichten="mitte">
-        {istAdmin ? (
+        {betreiber ? (
           <>
             <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
               <Switch

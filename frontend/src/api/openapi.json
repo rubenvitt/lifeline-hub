@@ -16347,6 +16347,10 @@
           {
             "type": "object",
             "properties": {
+              "betreiber": {
+                "type": "boolean",
+                "description": "Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den\nganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,\nwenn nicht."
+              },
               "geraet": {
                 "oneOf": [
                   {
