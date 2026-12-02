@@ -131,8 +131,9 @@ pub async fn vergiss(
 /// Löschung per CASCADE (das Kartenbild nimmt seine Bytes mit) erreicht [`vergiss`] nicht: Die
 /// Löschung der Bytes trifft danach keine Zeile mehr. Ein offener Eintrag hielte sonst die ID auf,
 /// sobald SQLite sie in einem anderen Einsatz neu vergibt, und ein fertiger belegte weiter das
-/// Kontingent der Kopplung (LLH-2184). Läuft bei jeder Übernahme, vor und nach dem Anlegen; so
-/// heilen auch alte Einträge.
+/// Kontingent der Kopplung (LLH-2184). Läuft am Spiegel bei jeder Übernahme, vor und nach dem
+/// Anlegen, und für einen hier geführten Einsatz in [`offene_abrufe`] (LLH-2340); so heilen auch
+/// alte Einträge.
 pub async fn vergiss_verwaiste(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -273,11 +274,26 @@ pub(crate) async fn pruefe_vorhanden_mit(
 /// Was der Spiegel bei einer Kopplung holen will: angeforderte Inhalte zuerst, dann wenige zum
 /// Vorabladen. Dazu Inhalte, die ein neuer Führer vom alten noch holt (LLH-1641, E7). Einen
 /// noch nicht begonnenen Inhalt eines Spiegels nur, solange er ins Kontingent passt (LLH-2184).
+/// Verwaiste Einträge hier geführter Einsätze räumt es vorher (LLH-2340).
 pub async fn offene_abrufe(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     bytes_max: i64,
 ) -> Result<Vec<AnhangAbruf>, AppError> {
+    // Einen hier geführten Einsatz (E7) räumt keine Übernahme: Was dort lokal gelöscht wurde
+    // (etwa ein Kartenbild, dessen Bytes per CASCADE gingen), fragte sonst bei jedem Abgleich
+    // wieder an und belegte einen Platz beim Vorabladen (LLH-2340).
+    let gefuehrt: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT a.einsatz_id FROM spiegel_anhang a JOIN einsatz e ON e.id = a.einsatz_id \
+         WHERE a.fertig_at IS NULL AND e.spiegel = 0 AND EXISTS (SELECT 1 FROM einsatz_fuehrung f \
+           WHERE f.einsatz_id = a.einsatz_id AND f.herkunft_kopplung_id = ?)",
+    )
+    .bind(kopplung_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    for einsatz_id in gefuehrt {
+        vergiss_verwaiste(conn, einsatz_id).await?;
+    }
     #[allow(clippy::type_complexity)]
     let zeilen: Vec<(
         String,
@@ -860,5 +876,77 @@ mod tests {
             matches!(e, AppError::Conflict(ref t) if t == WIRD_GEHOLT),
             "{e:?}"
         );
+    }
+
+    // ── Verwaiste Einträge eines hier geführten Einsatzes (LLH-2340) ─────────────────────────
+
+    /// Ein Einsatz, den diese Instanz über Kopplung 1 übernommen hat (E7), mit zwei Kartenbildern
+    /// (5 und 6), deren Inhalte sie noch beim alten Führer holt.
+    async fn uebernommen_mit_zwei_bildern() -> sqlx::SqlitePool {
+        let pool = zwei_kopplungen().await;
+        exec(
+            &pool,
+            "INSERT INTO einsatz (id, org_id, bezeichnung, kennung) VALUES (40, 1, 'Lage', 'n/1'); \
+             INSERT INTO einsatz_fuehrung (kennung, einsatz_id, org_id, bezeichnung, status, \
+             epoche_zaehler, epoche_instanz, fuehrer_kennung, fuehrer_name, art, stand, \
+             geaendert_at, herkunft_kopplung_id, uebernommen_stand) VALUES ('n/1', 40, 1, 'Lage', \
+             'aktiv', 2, 'gegen', 'eigen', 'Hub', 'uebergabe', 1, '2026-11-22 00:00:00', 1, 0); \
+             INSERT INTO benutzer (id, org_id, anzeigename, benutzername, passwort_hash, \
+             system_rolle, aktiv, erstellt_at, org_rolle) VALUES (7, 1, 'E', 'e', 'x', 'keiner', 1, \
+             '2026-11-30 00:00:00', 'keine'); \
+             INSERT INTO karte_hintergrundbild (id, einsatz_id, name, mime, groesse, sha256, \
+             ecken_json, hochgeladen_von) VALUES (5, 40, 'a', 'image/png', 20, 'x', '[]', 7), \
+             (6, 40, 'b', 'image/png', 20, 'y', '[]', 7); \
+             INSERT INTO karte_hintergrundbild_daten (bild_id, daten) VALUES (5, x''), (6, x''); \
+             INSERT INTO spiegel_anhang (einsatz_id, art, lokaler_schluessel, fremder_schluessel, \
+             sha256, groesse) VALUES (40, 'karte_hintergrundbild_daten', '5', '15', 'x', 20), \
+             (40, 'karte_hintergrundbild_daten', '6', '16', 'y', 20)",
+        )
+        .await;
+        pool
+    }
+
+    #[tokio::test]
+    async fn ein_lokal_geloeschtes_kartenbild_fragt_nach_dem_wechsel_nicht_mehr_an() {
+        let pool = uebernommen_mit_zwei_bildern().await;
+        // Löschen nimmt die Bytes per CASCADE mit; `vergiss` erreicht das nicht.
+        exec(&pool, "DELETE FROM karte_hintergrundbild WHERE id = 5").await;
+        let mut conn = pool.acquire().await.unwrap();
+        let abrufe = offene_abrufe(&mut conn, 1, i64::MAX).await.unwrap();
+        let schluessel: Vec<&str> = abrufe.iter().map(|a| a.schluessel.as_str()).collect();
+        assert_eq!(schluessel, ["16"]);
+        let eintraege: Vec<String> = sqlx::query_scalar(
+            "SELECT lokaler_schluessel FROM spiegel_anhang ORDER BY lokaler_schluessel",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(eintraege, ["6"]);
+    }
+
+    #[tokio::test]
+    async fn ein_vorhandenes_kartenbild_bleibt_in_den_offenen_abrufen() {
+        let pool = uebernommen_mit_zwei_bildern().await;
+        let mut conn = pool.acquire().await.unwrap();
+        let abrufe = offene_abrufe(&mut conn, 1, i64::MAX).await.unwrap();
+        let schluessel: Vec<&str> = abrufe.iter().map(|a| a.schluessel.as_str()).collect();
+        assert_eq!(schluessel, ["15", "16"]);
+    }
+
+    #[tokio::test]
+    async fn der_abruf_einer_anderen_kopplung_raeumt_nicht() {
+        let pool = uebernommen_mit_zwei_bildern().await;
+        exec(&pool, "DELETE FROM karte_hintergrundbild WHERE id = 5").await;
+        let mut conn = pool.acquire().await.unwrap();
+        // Den Einsatz führt diese Instanz nach einem Wechsel über Kopplung 1, nicht über 2.
+        assert!(offene_abrufe(&mut conn, 2, i64::MAX)
+            .await
+            .unwrap()
+            .is_empty());
+        let eintraege: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spiegel_anhang")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(eintraege, 2);
     }
 }
