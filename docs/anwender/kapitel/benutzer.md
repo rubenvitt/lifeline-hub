@@ -134,6 +134,14 @@ Ein neues Konto gehört zur Organisation des System-Admins, der es anlegt. Die L
 die Konten der eigenen Organisation; Konten anderer Organisationen kann ein System-Admin weder
 sehen noch ändern.
 
+Die Rolle „System-Admin“ gilt für die ganze Instanz. Trägt die Instanz mehrere Organisationen,
+macht die Benutzerverwaltung deshalb niemanden neu zum System-Admin: Anlegen mit dieser Rolle
+oder Ändern einer anderen Rolle auf „System-Admin“ endet mit „Diese Instanz trägt mehrere
+Organisationen. Die Rolle System-Admin gilt für alle; die Verwaltung einer Organisation vergibt
+sie hier nicht.“ Bestehende System-Admins lassen sich weiter bearbeiten, herabstufen,
+deaktivieren und wieder aktivieren. Den letzten aktiven System-Admin einer Organisation kann die
+Benutzerverwaltung weder herabstufen noch deaktivieren.
+
 ### Anmeldungen beenden
 
 - „Beenden“ fragt nicht nach: wer abgemeldet wurde, meldet sich einfach neu an. Konto, Passwort
