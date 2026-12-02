@@ -9,12 +9,12 @@ import { renderMitProviders } from '../test/utils';
 import AdminLayout, { seitenleistenStil } from './AdminLayout';
 import { bringIntoView } from '../components/bringIntoView';
 import { adminBenutzerPfad, defaultAdminPfad, ersteSektionPfad } from './adminNav';
-import { adminFixture, benutzerFixture } from '../test/fixtures';
+import { betreiberFixture, benutzerFixture } from '../test/fixtures';
 import type { BenutzerAnzeige } from '../api/types';
 
 const fuehrungskraft = benutzerFixture({ id: 2, anzeigename: 'Eva', org_rolle: 'fuehrungskraft' });
 
-const admin = adminFixture({ anzeigename: 'Chef' });
+const admin = betreiberFixture({ anzeigename: 'Chef' });
 
 const sonstiger = benutzerFixture({ id: 3, anzeigename: 'Max' });
 

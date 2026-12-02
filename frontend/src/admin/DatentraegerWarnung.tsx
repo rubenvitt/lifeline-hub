@@ -4,7 +4,7 @@ import { ladeDatentraegerStatus } from '../api/system';
 import { globalKeys } from '../api/queryKeys';
 import type { DatentraegerOrt, DatentraegerStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { istAdmin } from '../einsatz/schreibrecht';
+import { istBetreiber } from '../einsatz/schreibrecht';
 import { Status, monoStil, useRollen } from '../components/instrument';
 
 /**
@@ -52,7 +52,7 @@ export function betroffeneOrte(status: DatentraegerStatus): DatentraegerOrt[] {
  */
 export function useDatentraeger(): { data: DatentraegerStatus | undefined; wartet: boolean } {
   const { benutzer } = useAuth();
-  const aktiv = istAdmin(benutzer);
+  const aktiv = istBetreiber(benutzer);
   const { data, isPending, fetchStatus, failureCount } = useQuery({
     queryKey: globalKeys.datentraeger(),
     queryFn: ladeDatentraegerStatus,

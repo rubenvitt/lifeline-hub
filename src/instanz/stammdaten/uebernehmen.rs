@@ -765,9 +765,7 @@ pub async fn uebernehmen(
     sortiert.sort_by_key(|(a, l)| (art::rang(*a), l.stand));
     // Die System-Rolle gilt für die ganze Instanz. Trägt sie mehrere Orgs, verwaltete ein Admin
     // vom Hub sonst auch die anderen (Entscheidung 09.11.2026): dann kommt er als `keiner`.
-    let mehrere_orgs: bool = sqlx::query_scalar("SELECT COUNT(*) > 1 FROM organisation")
-        .fetch_one(&mut *conn)
-        .await?;
+    let mehrere_orgs = crate::org::has_mehrere_orgs(&mut *conn).await?;
 
     let mut zweiter: Vec<(&ArtBeschreibung, Value, i64)> = Vec::new();
     let mut nachholen: Vec<Wartend<'_>> = Vec::new();

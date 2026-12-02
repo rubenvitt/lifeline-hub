@@ -15,6 +15,7 @@ import type { StatusDarstellung } from '../theme/statusFarben';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
 import { Knopfreihe, Stapel } from '../components/instrument';
+import { istBetreiber } from '../einsatz/schreibrecht';
 
 /** Schalter einer Quelle (LFH-1022: Statusrolle statt antd-Preset `green`). */
 const QUELLE_AKTIV: StatusDarstellung = { rolle: 'normal', label: 'aktiv' };
@@ -31,11 +32,11 @@ function istHttpDirekt(q: OnlineQuelle): boolean {
 
 /**
  * Verwaltungstabelle der Online-Basemap-Quellen. Lesen für alle Admin-Bereichs-Berechtigten;
- * Schreiben nur System-Admin.
+ * Schreiben nur der Betreiber (LLH-2222).
  */
 export default function OnlineQuellenVerwaltung() {
   const { benutzer } = useAuth();
-  const istAdmin = benutzer?.system_rolle === 'admin';
+  const betreiber = istBetreiber(benutzer);
   const qc = useQueryClient();
   const [formOffen, setFormOffen] = useState(false);
   const [bearbeite, setBearbeite] = useState<OnlineQuelle | null>(null);
@@ -152,7 +153,7 @@ export default function OnlineQuellenVerwaltung() {
         </Stapel>
       ),
     },
-    ...(istAdmin
+    ...(betreiber
       ? ([
           {
             title: 'Aktionen',
@@ -193,7 +194,7 @@ export default function OnlineQuellenVerwaltung() {
 
   return (
     <>
-      {istAdmin && (
+      {betreiber && (
         <div style={{ marginBottom: 'var(--lfh-luft-3)' }}>
           <Knopfreihe>
             <Button

@@ -102,7 +102,8 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   `mcp__claude_ai_Zunder__…`.
 - **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In
   Arbeit) · `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des
-  Menschen, Frage vorher als Kommentar) · `review` (PR offen) · `blocked` (wartet auf einen
+  Menschen; strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) ·
+  `review` (PR offen) · `blocked` (wartet auf einen
   anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
   `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
   Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
@@ -146,8 +147,9 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
 - **Mit dem Menschen** (08.11.2026): vor dem ersten Code den Lösungsweg gemeinsam ausarbeiten
   (außer `trivial`), am Ende Bilder der Änderung in PR und Meldung. Ablauf:
   `dev-zunder-ausfuehren`, „Gemeinsam ausarbeiten, bevor Code entsteht“ und „Bilder der Änderung“.
-- **Pflicht-Checkpoint:** nach dem Design-Doc aus `brainstorming` anhalten — vorlegen (Aufgabe
-  auf `blocked`), Freigabe abwarten, dann `in_progress` und `writing-plans`.
+- **Pflicht-Checkpoint:** nach dem Design-Doc aus `brainstorming` anhalten — als Freigabe
+  vorlegen (Aufgabe auf `feedback`, `approval` mit dem Design-Doc als Text), Freigabe abwarten,
+  dann `in_progress` und `writing-plans`.
 - **Entwurfs-Hoheit** (LFH-589, Spec `entwurfs-hoheit`,
   `openspec/changes/archive/2026-09-30-lfh-589-entwurfs-hoheit-orchestrierung/design.md`):
   Workflows besitzen die Menge (Scope-Scan, Judge-Panel als Zulieferer), der Main-Loop den

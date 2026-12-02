@@ -14,6 +14,8 @@ mod auth_audit;
 mod benutzer;
 #[path = "../benutzer_einstellungen.rs"]
 mod benutzer_einstellungen;
+#[path = "../betreiber.rs"]
+mod betreiber;
 #[path = "../einmalpasswort.rs"]
 mod einmalpasswort;
 #[path = "../maschinenzugang.rs"]

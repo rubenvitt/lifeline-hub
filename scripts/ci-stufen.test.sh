@@ -32,6 +32,8 @@ ANDROID="$WF/android-pruefung.yml"
 ANDROIDALPHA="$WF/android-pruefung-alpha.yml"
 ANDROIDREL="$WF/android.yml"
 ART="$WF/artefakte.yml"
+DESKTOPREL="$WF/desktop.yml"
+DEPLOY="$WF/deployment.yml"
 fehler=0
 
 ok() { echo "  ok   $1"; }
@@ -41,7 +43,7 @@ pruefe() { # <name> <bedingung …>
   if "$@"; then ok "$name"; else fehl "$name"; fi
 }
 
-for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$PFLICHT" "$STAU" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART"; do
+for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$PFLICHT" "$STAU" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART" "$DESKTOPREL" "$DEPLOY"; do
   [ -f "$datei" ] || { echo "FEHLER: $datei fehlt." >&2; fehler=$((fehler + 1)); }
 done
 [ "$fehler" = 0 ] || { echo "==> FEHLER: $fehler Datei(en) fehlen im Selbsttest ci-stufen." >&2; exit 1; }
@@ -718,6 +720,11 @@ letzter_schritt() { # <datei> <job>
 }
 # Der Inhalt aller `run:`-Blöcke einer Datei, Zeile für Zeile. Kommentare im Skript bleiben drin:
 # GitHub ersetzt `${{ … }}` auch dort, bevor die Shell sie sieht.
+# grep -q, das erst die ganze Eingabe liest: Ein grep -q am Ende einer Kette beendet sich beim
+# ersten Treffer, der Erzeuger davor schreibt dann in eine geschlossene Pipe und endet unter
+# `pipefail` mit SIGPIPE (in CI beobachtet: Gegenprobe kippte zufällig).
+gq() { local eingabe; eingabe="$(cat)"; grep -q "$@" <<< "$eingabe"; }
+
 run_bloecke() { # <datei>
   awk '
     function einzug(z) { match(z, /^ */); return RLENGTH }
@@ -734,7 +741,7 @@ run_bloecke() { # <datei>
 mit_pr_target() { # <ordner>
   local f
   for f in "$1"/*.yml; do
-    if ausloeser "$f" | grep -qx pull_request_target || grep -qE '^on:.*pull_request_target' "$f"; then
+    if ausloeser "$f" | gq -x pull_request_target || grep -qE '^on:.*pull_request_target' "$f"; then
       basename "$f"
     fi
   done
@@ -746,10 +753,10 @@ PRUEF_APP_ZUGANG='secrets\.PRUEF_APP_|client-id:[^#]*PRUEF_APP_CLIENT_ID'
 pruef_app_ohne_umgebung() { # <ordner>
   local f id
   for f in "$1"/*.yml; do
-    if kopf_code "$f" | grep -qE "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
+    if kopf_code "$f" | gq -E "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
     for id in $(job_ids "$f"); do
-      if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | grep -qE "$PRUEF_APP_ZUGANG" \
-        && ! job "$f" "$id" | grep -qxE '    environment: pruefung[[:space:]]*'; then
+      if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | gq -E "$PRUEF_APP_ZUGANG" \
+        && ! job "$f" "$id" | gq -xE '    environment: pruefung[[:space:]]*'; then
         echo "$(basename "$f"):$id"
       fi
     done
@@ -818,7 +825,7 @@ pflicht_befunde() { # <datei>
   enthaelt "$(kopf_code "$f")" "cancel-in-progress: true" || echo abbruch
   # Jeder Checkout holt den Ziel-Branch; nie den Kopf oder den Merge-Ref des PRs.
   if grep -E '^[[:space:]]*ref:' <<< "$code" \
-    | grep -vqxE '[[:space:]]*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}[[:space:]]*'; then
+    | gq -vxE '[[:space:]]*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}[[:space:]]*'; then
     echo checkout-ref
   fi
   enthaelt "$code" 'ref: ${{ github.event.pull_request.base.ref }}' || echo checkout-ref
@@ -826,9 +833,9 @@ pflicht_befunde() { # <datei>
   grep -qE "$AUSFUEHRUNG" <<< "$code" && echo ausfuehrung
   [ -z "$(shell_aufrufe "$code")" ] || echo shell-aufruf
   # Ausdrücke nur über `env:`; in einem `run:` würde ein Titel oder Branch-Name zu Shell-Code.
-  run_bloecke "$f" | grep -qF '${{' && echo ausdruck-in-run
+  run_bloecke "$f" | gq -F '${{' && echo ausdruck-in-run
   # Schreibrechte nur über das App-Token (`permission-…`), nie für das GITHUB_TOKEN.
-  if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | grep -vqE '^[[:space:]]+permission-'; then
+  if grep -E '^[[:space:]]+[a-z-]+:[[:space:]]*write' <<< "$code" | gq -vE '^[[:space:]]+permission-'; then
     echo schreibrecht
   fi
   [ -z "$(ohne_sperre "$f")" ] || echo sperre
@@ -925,7 +932,7 @@ kanal_fork_befund() { # <datei>
   n_fork="$(grep -nF 'if [ "$repo" != "$GITHUB_REPOSITORY" ]; then' <<< "$r" | head -1 | cut -d: -f1)"
   n_holen="$(grep -nF '"+refs/pull/$nr/head:' <<< "$r" | head -1 | cut -d: -f1)"
   if [ -z "$n_fork" ] || [ -z "$n_holen" ] || [ "$n_fork" -gt "$n_holen" ]; then echo fork; return 0; fi
-  sed -n "$((n_fork + 1)),$((n_fork + 2))p" <<< "$r" | grep -q 'continue' || echo fork-weiter
+  sed -n "$((n_fork + 1)),$((n_fork + 2))p" <<< "$r" | gq 'continue' || echo fork-weiter
 }
 pruefe "migrationen-kanal.yml: Fork-PRs übersprungen (B5)" test -z "$(kanal_fork_befund "$MIGK")"
 es="$(schritt "$MIGK" offene-prs "Ergebnisse setzen")"
@@ -1051,6 +1058,229 @@ $a\      - name: Danach\n        run: echo nach%letzter-schritt
 s/success | failure) ;;/success | failure | *) ;;/%ergebnis-ungeprueft
 MUTANTEN
 rm -rf "$probe"
+
+echo "==> ci-stufen: Herkunftsnachweis (LLH-2214, ADR-0133)"
+# CI-09: Wer ein Token mit `contents: write` erlangt, tauschte Binary und `.sha256` am Release
+# unbemerkt. Jede Datei, die `veroeffentlichen` ans Release hängt, und jedes eigene Abbild trägt
+# deshalb eine Attestation (Sigstore über GitHub), prüfbar mit `gh attestation verify`
+# (`docs/betrieb/packaging.md`, „Herkunft prüfen“). Das OIDC-Token, mit dem sie signiert wird,
+# bekommt nur ein Job, der attestiert.
+ATTEST_RE='uses: actions/attest-build-provenance@[0-9a-f]{40} # v[0-9]'
+attestiert() { grep -Ev '^[[:space:]]*#' <<< "$1" | gq -E -- "$ATTEST_RE"; }
+# Steht <erstes> im Text vor <zweites> (beide vorhanden)?
+vor() { # <text> <erstes> <zweites>
+  local a b
+  a="$(grep -nF -- "$2" <<< "$1" | head -1 | cut -d: -f1)"
+  b="$(grep -nF -- "$3" <<< "$1" | head -1 | cut -d: -f1)"
+  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
+}
+# Jobs mit OIDC- oder Attestations-Recht, die nicht attestieren; `kopf`, wenn der Workflow-Kopf
+# eines der Rechte allen Jobs gibt.
+rechte_ohne_nachweis() { # <datei>
+  local id rumpf
+  if kopf_code "$1" | grep -qE '^[[:space:]]+(id-token|attestations):[[:space:]]*write'; then echo kopf; fi
+  for id in $(job_ids "$1"); do
+    rumpf="$(job "$1" "$id")"
+    if grep -Ev '^[[:space:]]*#' <<< "$rumpf" | grep -qE '^[[:space:]]+(id-token|attestations):[[:space:]]*write' \
+      && ! attestiert "$rumpf"; then
+      echo "$id"
+    fi
+  done
+}
+v="$(job "$ART" veroeffentlichen)"
+pruefe "artefakte.yml: veroeffentlichen attestiert (Action per SHA gepinnt)" attestiert "$v"
+pruefe "artefakte.yml: veroeffentlichen attestiert jede Datei in versand/" enthaelt "$v" "            versand/*"
+pruefe "artefakte.yml: … außer den Prüfsummen" enthaelt "$v" "            !versand/*.sha256"
+pruefe "artefakte.yml: veroeffentlichen attestiert vor dem Hochladen" \
+  vor "$v" "uses: actions/attest-build-provenance@" "- name: Hochladen"
+for id in veroeffentlichen docker docker-karten docker-relais; do
+  for recht in "id-token: write" "attestations: write"; do
+    pruefe "artefakte.yml: $id hat $recht" enthaelt "$(job "$ART" "$id")" "      $recht"
+  done
+done
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  pruefe "artefakte.yml: $id attestiert (Action per SHA gepinnt)" attestiert "$d"
+  # Genau der Index-Digest, den build-push-action gepusht hat (Vertrag mit LLH-2354: der Digest im
+  # Deployment ist der `subject-digest` der Attestation).
+  pruefe "artefakte.yml: $id baut mit der id abbild" \
+    enthaelt "$(grep -A1 -- '- id: abbild' <<< "$d")" "uses: docker/build-push-action@"
+  pruefe "artefakte.yml: $id attestiert den Digest der build-push-action" \
+    enthaelt "$d" 'subject-digest: ${{ steps.abbild.outputs.digest }}'
+  pruefe "artefakte.yml: $id nennt das Abbild aus dem Tag-Schritt" \
+    enthaelt "$d" 'subject-name: ${{ steps.tags.outputs.name }}'
+  pruefe "artefakte.yml: $id legt den Nachweis auch in die Registry" enthaelt "$d" "push-to-registry: true"
+  pruefe "artefakte.yml: $id attestiert nach dem Starttest" \
+    vor "$d" "- name: Starttest" "uses: actions/attest-build-provenance@"
+done
+pruefe "artefakte.yml: OIDC- und Attestations-Recht nur an Jobs, die attestieren" \
+  test -z "$(rechte_ohne_nachweis "$ART")"
+for datei in "$WF"/*.yml; do
+  [ "$datei" = "$ART" ] && continue
+  pruefe "$(basename "$datei"): kein Attestations-Recht" fehlt "$(code_ohne_kommentar "$datei")" "attestations: write"
+done
+probe="$(mktemp -d)"
+cat > "$probe/nachweis.yml" << 'EOF'
+permissions:
+  id-token: write
+jobs:
+  ohne:
+    permissions:
+      id-token: write
+    steps:
+      # - uses: actions/attest-build-provenance@0000000000000000000000000000000000000000 # v4
+      - run: echo ohne
+  mit:
+    permissions:
+      attestations: write
+    steps:
+      - uses: actions/attest-build-provenance@0000000000000000000000000000000000000000 # v4.2.2
+  ungepinnt:
+    permissions:
+      attestations: write
+    steps:
+      - uses: actions/attest-build-provenance@v4
+  lesend:
+    permissions:
+      contents: read
+EOF
+pruefe "Gegenprobe: Recht im Kopf, ohne Attestation und mit ungepinnter Action fällt auf" \
+  test "$(rechte_ohne_nachweis "$probe/nachweis.yml" | tr '\n' ' ')" = "kopf ohne ungepinnt "
+rm -rf "$probe"
+
+echo "==> ci-stufen: ein veröffentlichtes Release ändert sich nicht (LLH-2214, ADR-0133)"
+# Assets eines versionierten Release gehen nur über scripts/release/assets-ablegen.sh hoch: am
+# Entwurf ersetzend, am veröffentlichten Release nie. `--clobber` steht nur noch an den gleitenden
+# Kanal-Releases (`desktop-alpha`/`desktop-beta`, `android-*`), die gewollt ersetzen, und dort mit
+# der Marke auf derselben Zeile.
+KANAL_MARKE='# kanal-asset: ersetzt gewollt'
+# Je `--clobber` in einem Workflow ohne die Marke „<datei>:<zeile>“; Kommentarzeilen zählen nicht.
+clobber_ohne_marke() { # <ordner>
+  grep -HnE -- '--clobber' "$1"/*.yml 2> /dev/null \
+    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' \
+    | grep -vF -- "$KANAL_MARKE" \
+    | sed -E 's#^.*/([^/:]+):([0-9]+):.*#\1:\2#' || true
+}
+pruefe "kein --clobber in den Workflows außer an markierten Kanal-Assets" test -z "$(clobber_ohne_marke "$WF")"
+markiert="$(grep -hF -- "$KANAL_MARKE" "$WF"/*.yml || true)"
+pruefe "die Marke steht an genau drei Stellen (desktop-kanal, zweimal android.yml kanal)" \
+  test "$(grep -c . <<< "$markiert")" = 3
+pruefe "… und jede lädt in ein Kanal-Release" \
+  test -z "$(grep -vE 'gh release upload "\$(KANAL|kanal)" ' <<< "$markiert" || true)"
+probe="$(mktemp -d)"
+printf '%s\n' 'gh release upload "$TAG" a --clobber' '# gh release upload "$TAG" b --clobber' \
+  "gh release upload \"\$kanal\" c --clobber $KANAL_MARKE" > "$probe/a.yml"
+pruefe "Gegenprobe: ein unmarkiertes --clobber fällt auf, ein Kommentar und eine Marke nicht" \
+  test "$(clobber_ohne_marke "$probe")" = "a.yml:1"
+rm -rf "$probe"
+w="$(schritt "$ART" veroeffentlichen "Ablage-Skript (Stand dieses Workflows)")"
+pruefe "artefakte.yml: veroeffentlichen holt das Ablage-Skript vom Stand des Workflows" enthaelt "$w" "path: werkzeug"
+pruefe "artefakte.yml: … ohne ref (nicht vom Tag) und ohne Zugangsdaten" \
+  test "$(fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+pruefe "artefakte.yml: veroeffentlichen legt streng ab" \
+  enthaelt "$v" 'werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" versand/*'
+# Ein Nachbau eines veröffentlichten Tags bekommt keinen Herkunftsnachweis für Bytes, die nie ans
+# Release gehen: erst der Prüflauf (lädt nichts hoch), dann die Attestation, dann der Upload.
+p="$(schritt "$ART" veroeffentlichen "Prüflauf vor dem Herkunftsnachweis")"
+pruefe "artefakte.yml: veroeffentlichen prüft vor dem Nachweis streng, ohne hochzuladen" \
+  enthaelt "$p" 'werkzeug/scripts/release/assets-ablegen.sh --streng --nur-pruefen "$TAG" versand/*'
+pruefe "artefakte.yml: … mit Token und Repo für gh" \
+  test "$(enthaelt "$p" 'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}' && enthaelt "$p" 'GH_REPO: ${{ github.repository }}' && echo ja)" = ja
+pruefe "artefakte.yml: Ablage-Skript vor dem Prüflauf" \
+  vor "$v" "- name: Ablage-Skript (Stand dieses Workflows)" "- name: Prüflauf vor dem Herkunftsnachweis"
+pruefe "artefakte.yml: Prüflauf vor der Attestation" \
+  vor "$v" "- name: Prüflauf vor dem Herkunftsnachweis" "uses: actions/attest-build-provenance@"
+dv="$(job "$DESKTOPREL" desktop-veroeffentlichen)"
+pruefe "desktop.yml: Pakete über assets-ablegen.sh, ohne --streng (lädt auch nach der Freigabe)" \
+  enthaelt "$dv" 'werkzeug/scripts/release/assets-ablegen.sh "$TAG" versand/*'
+w="$(schritt "$DESKTOPREL" desktop-veroeffentlichen "Ablage-Skript (Stand dieses Workflows)")"
+pruefe "desktop.yml: Ablage-Skript vom Stand des Workflows, ohne Zugangsdaten" \
+  test "$(enthaelt "$w" "path: werkzeug" && fehlt "$w" "ref:" && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  n="$(schritt "$ART" "$id" "Veröffentlichte Version nicht neu pushen")"
+  pruefe "artefakte.yml: $id prüft vor dem Push, ob die Version veröffentlicht ist" \
+    vor "$d" "- name: Veröffentlichte Version nicht neu pushen" "- id: abbild"
+  pruefe "artefakte.yml: $id liest nur veröffentlichte Releases" enthaelt "$n" 'select(.draft == false)'
+  pruefe "artefakte.yml: $id fragt die Registry nach dem Versions-Tag" \
+    enthaelt "$n" 'docker buildx imagetools inspect "$BILD"'
+  pruefe "artefakte.yml: $id pusht nur bei „not found“, sonst rot" enthaelt "$n" "grep -qi 'not found'"
+  # Der Job steht im Checkout des Tags; ein Tag von vor v1.0.0-alpha.199 hat kein
+  # scripts/wiederholen.sh, der Wächter endete dort mit „not found“ statt mit seiner Meldung.
+  pruefe "artefakte.yml: $id ruft wiederholen.sh nicht aus dem Tag-Checkout" fehlt "$d" "./scripts/wiederholen.sh"
+  pruefe "artefakte.yml: $id ruft wiederholen.sh aus werkzeug/" enthaelt "$n" "werkzeug/scripts/wiederholen.sh 3 120 --"
+  w="$(schritt "$ART" "$id" "Wiederholungs-Skript (Stand dieses Workflows)")"
+  pruefe "artefakte.yml: $id holt nur wiederholen.sh vom Stand des Workflows, ohne ref und Zugangsdaten" \
+    test "$(enthaelt "$w" "path: werkzeug" && enthaelt "$w" "sparse-checkout: scripts/wiederholen.sh" \
+      && enthaelt "$w" "sparse-checkout-cone-mode: false" && fehlt "$w" "ref:" \
+      && enthaelt "$w" "persist-credentials: false" && echo ja)" = ja
+  pruefe "artefakte.yml: $id holt es vor dem Wächter" \
+    vor "$d" "- name: Wiederholungs-Skript (Stand dieses Workflows)" "- name: Veröffentlichte Version nicht neu pushen"
+done
+
+echo "==> ci-stufen: das Deployment nennt die Abbilder per Digest (LLH-2214, ADR-0133)"
+# Vertrag mit dem Pull-Agenten (LLH-2354): `payload.abbilder` ist ein Objekt mit `hub` (Pflicht),
+# `karten`, `relais`; jeder Wert `<abbild>@sha256:<64 hex>` mit genau dem Digest, den
+# build-push-action gepusht und den die Attestation unterschrieben hat. Dasselbe liegt als
+# `abbilder.json` am Release, vor der Freigabe.
+for id in docker docker-karten docker-relais; do
+  d="$(job "$ART" "$id")"
+  pruefe "artefakte.yml: $id gibt <abbild>@<digest> als Output abbild aus" \
+    enthaelt "$d" "      abbild: \${{ format('{0}@{1}', steps.tags.outputs.name, steps.abbild.outputs.digest) }}"
+  pruefe "artefakte.yml: $id startet im Starttest genau diesen Digest" \
+    enthaelt "$(schritt "$ART" "$id" "Starttest (amd64)")" "BILD: \${{ steps.tags.outputs.name }}@\${{ steps.abbild.outputs.digest }}"
+done
+a="$(job "$ART" abbilder)"
+pruefe "artefakte.yml: abbilder wartet auf die drei Docker-Jobs" \
+  enthaelt "$a" "    needs: [vorbereiten, docker, docker-karten, docker-relais]"
+for paar in "HUB: \${{ needs.docker.outputs.abbild }}" "KARTEN: \${{ needs.docker-karten.outputs.abbild }}" \
+  "RELAIS: \${{ needs.docker-relais.outputs.abbild }}"; do
+  pruefe "artefakte.yml: abbilder liest ${paar%%:*}" enthaelt "$a" "$paar"
+done
+pruefe "artefakte.yml: abbilder.json als Objekt hub, karten, relais" \
+  enthaelt "$a" "'{hub: \$hub, karten: \$karten, relais: \$relais}'"
+pruefe "artefakte.yml: abbilder.json streng ans Release" \
+  enthaelt "$a" 'werkzeug/scripts/release/assets-ablegen.sh --streng "$TAG" ablage/abbilder.json'
+f="$(job "$ART" freigeben)"
+pruefe "artefakte.yml: freigeben wartet auf abbilder" enthaelt "$(grep -E '^    needs:' <<< "$f")" " abbilder"
+pruefe "artefakte.yml: freigeben nur mit abbilder.json" enthaelt "$(job_if "$ART" freigeben)" "needs.abbilder.result == 'success'"
+dp="$(job "$ART" deployment)"
+pruefe "artefakte.yml: deployment bekommt die Abbilder aus dem Job abbilder" \
+  enthaelt "$dp" "abbilder: \${{ needs.abbilder.outputs.json }}"
+pruefe "artefakte.yml: deployment darf das Release lesen" enthaelt "$dp" "      contents: read"
+pruefe "deployment.yml: Eingabe abbilder bei Aufruf und Handstart" \
+  test "$(kopf_code "$DEPLOY" | grep -cE '^      abbilder:')" = 2
+an="$(job "$DEPLOY" anlegen)"
+pruefe "deployment.yml: anlegen darf das Release lesen (abbilder.json)" enthaelt "$an" "      contents: read"
+pruefe "deployment.yml: abbilder als Objekt, nicht als Zeichenkette (--argjson)" enthaelt "$an" '--argjson abbilder'
+pruefe "deployment.yml: abbilder.json vom Release, wenn die Eingabe fehlt" enthaelt "$an" '--pattern abbilder.json'
+pruefe "deployment.yml: abbilder geprüft, bevor das Deployment entsteht" \
+  vor "$an" 'jq -e' 'gh api "repos/$GH_REPO/deployments" --input -'
+# Die Prüfung selbst, gegen Proben gefahren: der jq-Filter zwischen `jq -e -s … '` und `<<<`.
+# `$` trifft in jq (Oniguruma) auch vor einem Zeilenumbruch am Ende, ein Digest mit angehängtem
+# `\n` ginge mit `^…$` durch; ohne `-s` prüfte `jq -e` bei zwei Werten nur den letzten.
+filter="$(awk '/jq -e -s --arg basis/ { an = 1 } an && /<<< "\$abbilder"/ { exit } an { print }' <<< "$an" \
+  | sed -e "1s/^[^']*'//" -e "\$s/'[^']*\$//")"
+pruefe "deployment.yml: abbilder mit jq -e -s geprüft (genau ein JSON-Wert)" test -n "$filter"
+abbilder_gueltig() { jq -e -s --arg basis "ghcr.io/rubenvitt/lifeline-hub" "$filter" <<< "$1" > /dev/null 2>&1; }
+H="ghcr.io/rubenvitt/lifeline-hub"
+X="$(printf '%064d' 0 | tr 0 a)"
+pruefe "deployment.yml-Probe: hub, karten, relais gültig" \
+  abbilder_gueltig "{\"hub\":\"$H@sha256:$X\",\"karten\":\"$H-karten-service@sha256:$X\",\"relais\":\"$H-push-relais@sha256:$X\"}"
+pruefe "deployment.yml-Probe: nur hub gültig" abbilder_gueltig "{\"hub\":\"$H@sha256:$X\"}"
+for probe in \
+  "{\"hub\":\"$H@sha256:$X\\n\"}" \
+  "{\"hub\":\"$H@sha256:$X\\nboese\"}" \
+  "{\"hub\":\"$H@sha256:$X\"} {\"hub\":\"$H@sha256:$X\"}" \
+  "{\"hub\":\"$H@sha256:$(tr a-f A-F <<< "$X")\"}" \
+  "{\"hub\":\"$H@sha256:${X:1}\"}" \
+  "{\"karten\":\"$H-karten-service@sha256:$X\"}" \
+  "{\"hub\":\"$H@sha256:$X\",\"anderes\":\"$H@sha256:$X\"}" \
+  "{\"hub\":\"$H-push-relais@sha256:$X\"}" \
+  "[{\"hub\":\"$H@sha256:$X\"}]" \
+  "\"$H@sha256:$X\""; do
+  pruefe "deployment.yml-Probe: abgewiesen: $(cut -c1-60 <<< "${probe//$X/<hex>}")" test "$(abbilder_gueltig "$probe" && echo ja || echo nein)" = nein
+done
 
 echo "==> ci-stufen: ruleset.yml"
 pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
