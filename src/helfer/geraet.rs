@@ -269,8 +269,9 @@ pub enum Schaltung {
     Entsperren,
 }
 
-/// Führt eine [`Schaltung`] an einem Gerät der Organisation aus und liefert seinen Gerätenamen
-/// (für die Admin-Spur). Steht das Gerät schon im Zielzustand, ändert sich nichts (`None`).
+/// Führt eine [`Schaltung`] an einem Gerät der Organisation aus und liefert, ob sich etwas
+/// geändert hat (dann schreibt der Aufrufer die Admin-Spur). Steht das Gerät schon im
+/// Zielzustand, ändert sich nichts (`false`).
 ///
 /// 404 für ein unbekanntes Gerät oder eines einer anderen Organisation; 422 für einen Übergang
 /// außer der Reihe (einen Antrag sperren oder entsperren, ein freigeschaltetes oder gesperrtes
@@ -281,16 +282,15 @@ pub async fn schalten(
     geraet_id: i64,
     schaltung: Schaltung,
     von: i64,
-) -> Result<Option<String>, AppError> {
+) -> Result<bool, AppError> {
     use GeraetZustand::{Beantragt, Freigeschaltet, Gesperrt};
-    let (geraetename, zustand): (String, String) = sqlx::query_as(
-        "SELECT geraetename, zustand FROM helfer_geraet WHERE id = ? AND org_id = ?",
-    )
-    .bind(geraet_id)
-    .bind(org_id)
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let zustand: String =
+        sqlx::query_scalar("SELECT zustand FROM helfer_geraet WHERE id = ? AND org_id = ?")
+            .bind(geraet_id)
+            .bind(org_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .ok_or(AppError::NotFound)?;
     let zustand = zustand_aus(geraet_id, &zustand)?;
     let ziel = match (schaltung, zustand) {
         (Schaltung::Ablehnen, Beantragt) => {
@@ -298,11 +298,11 @@ pub async fn schalten(
                 .bind(geraet_id)
                 .execute(&mut *conn)
                 .await?;
-            return Ok(Some(geraetename));
+            return Ok(true);
         }
         (Schaltung::Freischalten, Freigeschaltet)
         | (Schaltung::Sperren, Gesperrt)
-        | (Schaltung::Entsperren, Freigeschaltet) => return Ok(None),
+        | (Schaltung::Entsperren, Freigeschaltet) => return Ok(false),
         (Schaltung::Freischalten, Beantragt) | (Schaltung::Entsperren, Gesperrt) => Freigeschaltet,
         (Schaltung::Sperren, Freigeschaltet) => Gesperrt,
         (Schaltung::Ablehnen, _) => {
@@ -332,25 +332,33 @@ pub async fn schalten(
     .bind(geraet_id)
     .execute(&mut *conn)
     .await?;
-    Ok(Some(geraetename))
+    Ok(true)
 }
 
-/// Entfernt ein Gerät der Organisation in jedem Zustand und liefert seinen Gerätenamen; der
-/// Schlüssel gilt danach nicht mehr. Eine Helfer-Kopplung, die von ihm kam, bleibt
-/// (`geraet_kopplung.helfer_geraet_id` wird NULL). 404 für ein unbekanntes oder fremdes Gerät.
+/// Entfernt ein Gerät der Organisation in jedem Zustand; der Schlüssel gilt danach nicht mehr.
+/// Eine Helfer-Kopplung, die von ihm kam, bleibt (`geraet_kopplung.helfer_geraet_id` wird NULL).
+/// 404 für ein unbekanntes oder fremdes Gerät.
 pub async fn entfernen(
     conn: &mut SqliteConnection,
     org_id: i64,
     geraet_id: i64,
-) -> Result<String, AppError> {
-    sqlx::query_scalar(
-        "DELETE FROM helfer_geraet WHERE id = ? AND org_id = ? RETURNING geraetename",
-    )
-    .bind(geraet_id)
-    .bind(org_id)
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(AppError::NotFound)
+) -> Result<(), AppError> {
+    let n = sqlx::query("DELETE FROM helfer_geraet WHERE id = ? AND org_id = ?")
+        .bind(geraet_id)
+        .bind(org_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+/// Ziel der Admin-Spur für ein Helfergerät: nur seine Kennung. Die Spur ist unveränderlich und
+/// hält sich 365 Tage; den Gerätenamen hat die Person eingegeben, er bleibt draußen.
+pub fn spur_ziel(geraet_id: i64) -> String {
+    format!("Helfergerät #{geraet_id}")
 }
 
 // ---------- Liste und Ziele des Geräts ----------
@@ -390,7 +398,8 @@ struct EinsatzZeile {
 }
 
 /// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
-/// jüngster Beginn zuerst. Beendete, geschlossene und fremde fehlen, ebenso ein eingefrorener
+/// jüngster Beginn zuerst. Beendete, gelöschte, geschlossene und fremde fehlen, ebenso ein
+/// eingefrorener
 /// Spiegel: sein Abgleich ist beendet (`einsatz_spiegel.beendet_at`, etwa nach einem
 /// Führungswechsel an eine hier nicht gekoppelte Instanz) oder seine Org-Zuordnung widerrufen
 /// bzw. entfernt. Er bleibt `aktiv`, läuft aber nicht mehr (wie `spiegel::takt`).
@@ -408,7 +417,8 @@ pub async fn einsaetze(
          LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
          LEFT JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
-         WHERE e.org_id = ? AND e.status = 'aktiv' AND e.helfer_selbstanmeldung = 1 \
+         WHERE e.org_id = ? AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
+           AND e.helfer_selbstanmeldung = 1 \
            AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
                                   AND iko.widerrufen_at IS NULL)) \
          ORDER BY e.begonnen_at DESC, e.id DESC",
@@ -445,7 +455,8 @@ pub enum SelbstanmeldungStand {
     Geschlossen,
 }
 
-/// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet, ein
+/// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet, gelöscht,
+/// ein
 /// eingefrorener Spiegel (wie in [`einsaetze`]) oder einer anderen Organisation ist; die Antwort
 /// verrät nicht, welches davon. Liest über den Pool oder in der Schreibtransaktion.
 pub async fn selbstanmeldung_stand<'c, E>(
@@ -460,7 +471,7 @@ where
         "SELECT e.helfer_selbstanmeldung <> 0, e.spiegel <> 0 FROM einsatz e \
          LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
-         WHERE e.id = ? AND e.org_id = ? AND e.status = 'aktiv' \
+         WHERE e.id = ? AND e.org_id = ? AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
            AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
                                   AND iko.widerrufen_at IS NULL))",
     )
@@ -502,6 +513,28 @@ pub async fn offene_kopplungen(
     .await?)
 }
 
+/// Prüft in der Schreibtransaktion des Aufrufers, dass das Gerät noch freigeschaltet ist. Der
+/// Extractor ([`HelferGeraetZugriff`]) liest den Zustand vor der Transaktion; sperrt oder
+/// entfernt der Admin das Gerät dazwischen, ist `join` 401 wie mit einem gesperrten Schlüssel,
+/// nicht eine verletzte Fremdschlüssel-Bedingung (500).
+pub async fn check_freigeschaltet(
+    conn: &mut SqliteConnection,
+    geraet_id: i64,
+) -> Result<(), AppError> {
+    let freigeschaltet: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM helfer_geraet WHERE id = ? AND zustand = ?)",
+    )
+    .bind(geraet_id)
+    .bind(GeraetZustand::Freigeschaltet.spalte())
+    .fetch_one(&mut *conn)
+    .await?;
+    if freigeschaltet {
+        Ok(())
+    } else {
+        Err(AppError::Unauthorized)
+    }
+}
+
 // ---------- Schlüssel an der Route ----------
 
 /// Schlüssel aus `Authorization: Bearer llh_hg_…`; `None` bei jeder anderen Form.
@@ -515,11 +548,19 @@ fn schluessel_aus(parts: &Parts) -> Option<&str> {
         .filter(|s| s.starts_with(SCHLUESSEL_PRAEFIX) && s.len() <= SCHLUESSEL_MAX)
 }
 
+/// Die eine Route, an der [`HelferGeraetSelbst`] ein Gerät in jedem Zustand durchlässt.
+pub const SELBST_ROUTE: (&str, &str) = ("GET", "/api/helper-devices/me");
+
 /// Ob `(methode, pfad)` in [`HELFERGERAET_ROUTEN`] steht.
 pub fn is_helfergeraet_route(methode: &str, pfad: &str) -> bool {
     HELFERGERAET_ROUTEN
         .iter()
         .any(|(m, p)| *m == methode && *p == pfad)
+}
+
+/// Ob `(methode, pfad)` die [`SELBST_ROUTE`] ist.
+pub fn is_selbst_route(methode: &str, pfad: &str) -> bool {
+    (methode, pfad) == SELBST_ROUTE
 }
 
 #[derive(sqlx::FromRow)]
@@ -532,20 +573,24 @@ struct SchluesselZeile {
     gesehen_veraltet: bool,
 }
 
-/// Das Gerät zum Schlüssel der Anfrage, in jedem Zustand. 401, wenn die Route nicht in
-/// [`HELFERGERAET_ROUTEN`] steht, der Schlüssel fehlt, eine fremde Form hat oder unbekannt ist.
+/// Das Gerät zum Schlüssel der Anfrage, in jedem Zustand. 401, wenn `route_erlaubt` die Route
+/// nicht nimmt, der Schlüssel fehlt, eine fremde Form hat oder unbekannt ist.
 /// Schreibt `zuletzt_gesehen_at` höchstens einmal je [`ZULETZT_GESEHEN_TAKT_MINUTEN`].
 ///
 /// Ein falscher Schlüssel zählt nicht als Fehlversuch der Adresse: er trägt 256 Bit, und ein
 /// entferntes Gerät, das weiter fragt, sperrte sonst die Wache hinter derselben Adresse für den
 /// Antrag aus.
-async fn geraet_zur_anfrage(parts: &Parts, pool: &SqlitePool) -> Result<SchluesselZeile, AppError> {
+async fn geraet_zur_anfrage(
+    parts: &Parts,
+    pool: &SqlitePool,
+    route_erlaubt: fn(&str, &str) -> bool,
+) -> Result<SchluesselZeile, AppError> {
     let route = parts
         .extensions
         .get::<MatchedPath>()
         .map(MatchedPath::as_str)
         .ok_or(AppError::Unauthorized)?;
-    if !is_helfergeraet_route(parts.method.as_str(), route) {
+    if !route_erlaubt(parts.method.as_str(), route) {
         return Err(AppError::Unauthorized);
     }
     let schluessel = schluessel_aus(parts).ok_or(AppError::Unauthorized)?;
@@ -595,7 +640,7 @@ impl FromRequestParts<AppState> for HelferGeraetZugriff {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let z = geraet_zur_anfrage(parts, &state.pool).await?;
+        let z = geraet_zur_anfrage(parts, &state.pool, is_helfergeraet_route).await?;
         if zustand_aus(z.id, &z.zustand)? != GeraetZustand::Freigeschaltet {
             return Err(AppError::Unauthorized);
         }
@@ -611,9 +656,10 @@ impl FromRequestParts<AppState> for HelferGeraetZugriff {
     }
 }
 
-/// Extractor allein für `GET /api/helper-devices/me`: das Gerät zum Schlüssel **in jedem
-/// Zustand**, damit die App „wartet auf Freischaltung“ und „gesperrt“ zeigen kann. Sonst wie
-/// [`HelferGeraetZugriff`] (Routenliste, 401 ohne Grund). Jede andere Route nimmt
+/// Extractor allein für `GET /api/helper-devices/me` ([`SELBST_ROUTE`]): das Gerät zum Schlüssel
+/// **in jedem Zustand**, damit die App „wartet auf Freischaltung“ und „gesperrt“ zeigen kann. An
+/// jeder anderen Route, auch einer aus [`HELFERGERAET_ROUTEN`], ist er 401: ein beantragtes oder
+/// gesperrtes Gerät käme sonst durch, stünde er dort versehentlich. Jede andere Route nimmt
 /// [`HelferGeraetZugriff`].
 #[derive(Debug, Clone, Copy)]
 pub struct HelferGeraetSelbst {
@@ -630,7 +676,7 @@ impl FromRequestParts<AppState> for HelferGeraetSelbst {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let z = geraet_zur_anfrage(parts, &state.pool).await?;
+        let z = geraet_zur_anfrage(parts, &state.pool, is_selbst_route).await?;
         Ok(HelferGeraetSelbst {
             zustand: zustand_aus(z.id, &z.zustand)?,
             geraet_id: z.id,
@@ -651,6 +697,17 @@ mod tests {
             assert_eq!(GeraetZustand::parse(z.as_str()), Some(z));
         }
         assert_eq!(GeraetZustand::aus_spalte("pending"), None);
+    }
+
+    #[test]
+    fn selbst_route_steht_in_der_liste_und_ist_die_einzige() {
+        let (m, p) = SELBST_ROUTE;
+        assert!(is_helfergeraet_route(m, p));
+        assert!(is_selbst_route(m, p));
+        for (m, p) in HELFERGERAET_ROUTEN.iter().filter(|r| **r != SELBST_ROUTE) {
+            assert!(!is_selbst_route(m, p), "{m} {p}");
+        }
+        assert!(!is_selbst_route("POST", "/api/helper-devices/me"));
     }
 
     #[test]

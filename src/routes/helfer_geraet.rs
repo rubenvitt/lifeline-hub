@@ -21,7 +21,7 @@ use crate::auth::session::{AdminUser, SichererTransport};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::NeueHelferKopplung;
-use crate::helfer::anmeldung::{self, HelferZielOption, HelferZustand, ProfilEingabe, ZielEingabe};
+use crate::helfer::anmeldung::{self, HelferZielliste, HelferZustand, ProfilEingabe, ZielEingabe};
 use crate::helfer::geraet::{
     self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
@@ -81,7 +81,8 @@ pub struct HelferGeraetSelbstAnzeige {
     pub shared: bool,
 }
 
-/// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät.
+/// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät; Ziel ist [`ORG_QR`] oder
+/// [`geraet::spur_ziel`] (die Kennung, nie der Gerätename).
 async fn spur(
     state: &AppState,
     admin: &AdminUser,
@@ -169,10 +170,10 @@ async fn schalten(
     schaltung: Schaltung,
 ) -> Result<StatusCode, AppError> {
     let (org_id, von) = (admin.0.org_id, admin.0.id);
-    let geraetename = crate::write_retry!(&state.pool, |conn| {
+    let geaendert = crate::write_retry!(&state.pool, |conn| {
         geraet::schalten(conn, org_id, geraet_id, schaltung, von).await
     })?;
-    if let Some(name) = geraetename {
+    if geaendert {
         let aktion = match schaltung {
             Schaltung::Freischalten => AdminAktion::HelfergeraetFreigeschaltet,
             Schaltung::Ablehnen => AdminAktion::HelfergeraetAbgelehnt,
@@ -184,7 +185,7 @@ async fn schalten(
             aktion = aktion.as_str(),
             "Helfergerät geschaltet"
         );
-        spur(state, admin, aktion, &name, peer_ip).await;
+        spur(state, admin, aktion, &geraet::spur_ziel(geraet_id), peer_ip).await;
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -238,7 +239,7 @@ pub async fn entfernen(
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
     let org_id = admin.0.org_id;
-    let name = crate::write_retry!(&state.pool, |conn| {
+    crate::write_retry!(&state.pool, |conn| {
         geraet::entfernen(conn, org_id, id).await
     })?;
     tracing::info!(geraet_id = id, "Helfergerät entfernt");
@@ -246,7 +247,7 @@ pub async fn entfernen(
         &state,
         &admin,
         AdminAktion::HelfergeraetEntfernt,
-        &name,
+        &geraet::spur_ziel(id),
         peer_ip,
     )
     .await;
@@ -338,17 +339,6 @@ pub async fn selbst(
     }))
 }
 
-/// Antwort von `GET /api/helper-devices/me/incidents/{id}/targets`: wie die Zielliste vor dem
-/// Einlösen (`HelferZielliste`), dazu die Ortung der Organisation.
-#[derive(Debug, Serialize, ToSchema)]
-pub struct HelferGeraetZielliste {
-    pub targets: Vec<HelferZielOption>,
-    /// „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Ortung“ aus.
-    pub tracking_allowed: bool,
-    /// „Auch Personen orten“ der Organisation; ohne „Ortung im Einsatz“ immer `false`.
-    pub person_tracking_allowed: bool,
-}
-
 /// GET /api/helper-devices/me/qualifications — die aktiven Qualifikationen der Organisation des
 /// Geräts, nach `sortier`, dann `id`.
 pub async fn katalog(
@@ -379,29 +369,47 @@ pub async fn einsaetze(
 /// GET /api/helper-devices/me/incidents/{id}/targets — Einheiten und Fahrzeuge des Einsatzes wie
 /// vor dem Einlösen, keine Personen. Auch ohne „Ortung im Einsatz“ der Organisation.
 ///
-/// 404 Einsatz unbekannt, beendet oder einer anderen Organisation (ununterscheidbar); 409
-/// `{reason: "enrollment_closed"}`, wenn die Selbstanmeldung aus ist.
+/// Antwort wie vor dem Einlösen ([`HelferZielliste`]).
+///
+/// 404 Einsatz unbekannt, beendet, gelöscht oder einer anderen Organisation
+/// (ununterscheidbar); 409 `{reason: "enrollment_closed"}`, wenn die Selbstanmeldung aus ist,
+/// und `{reason: "relay_unsupported"}` an einem Spiegel wie beim Beitreten (bis LLH-2392).
 pub async fn ziele(
     State(state): State<AppState>,
     g: HelferGeraetZugriff,
     PfadParam(einsatz_id): PfadParam<i64>,
 ) -> Result<Response, AppError> {
-    if geraet::selbstanmeldung_stand(&state.pool, g.org_id, einsatz_id).await?
-        == SelbstanmeldungStand::Geschlossen
-    {
-        return Ok(crate::routes::helfer::abgewiesen(
-            StatusCode::CONFLICT,
-            "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
-            geraet::GRUND_SELBSTANMELDUNG_GESCHLOSSEN,
-        ));
+    match geraet::selbstanmeldung_stand(&state.pool, g.org_id, einsatz_id).await? {
+        SelbstanmeldungStand::Geschlossen => return Ok(geschlossen()),
+        SelbstanmeldungStand::Offen { vermittelt: true } => return Ok(vermittelt()),
+        SelbstanmeldungStand::Offen { vermittelt: false } => {}
     }
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
-    Ok(Json(HelferGeraetZielliste {
+    Ok(Json(HelferZielliste {
         targets: anmeldung::zielliste(&state.pool, einsatz_id).await?,
         tracking_allowed: ortung.im_einsatz,
-        person_tracking_allowed: ortung.im_einsatz && ortung.personen,
+        person_tracking_allowed: ortung.personen,
     })
     .into_response())
+}
+
+/// 409 `enrollment_closed`: die Selbstanmeldung am Einsatz ist aus.
+fn geschlossen() -> Response {
+    crate::routes::helfer::abgewiesen(
+        StatusCode::CONFLICT,
+        "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
+        geraet::GRUND_SELBSTANMELDUNG_GESCHLOSSEN,
+    )
+}
+
+/// 409 `relay_unsupported`: ein Spiegel, die Vermittlung an die führende Instanz fehlt noch
+/// (LLH-2392).
+fn vermittelt() -> Response {
+    crate::routes::helfer::abgewiesen(
+        StatusCode::CONFLICT,
+        "Diesen Einsatz führt eine andere Stelle. Bitte den Einsatz-QR scannen.",
+        geraet::GRUND_VERMITTLUNG_FEHLT,
+    )
 }
 
 /// Body von `POST /api/helper-devices/me/incidents/{id}/join`.
@@ -434,7 +442,7 @@ enum NichtBeigetreten {
 /// ETB-Eintrag nur, wenn sie schon bestätigt war). Dasselbe gilt für die Helfer-Kopplung im
 /// Cookie, etwa eine frühere Kopplung über den Einsatz-QR ohne Helfergerät: wie beim Einlösen
 /// ersetzt das neue Cookie sie nicht still. Sperren des Geräts beendet keine laufende Kopplung,
-/// nimmt aber dieses Beitreten (401).
+/// nimmt aber dieses Beitreten (401, in der Transaktion noch einmal geprüft).
 ///
 /// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation;
 /// 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
@@ -465,6 +473,9 @@ pub async fn beitreten(
     }
     let ip_text = peer_ip.map(|ip| ip.to_string());
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        // Der Extractor hat den Zustand vor der Transaktion gelesen; inzwischen gesperrt oder
+        // entfernt ist 401 wie am Eingang.
+        geraet::check_freigeschaltet(conn, g.geraet_id).await?;
         match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
             SelbstanmeldungStand::Geschlossen => return Ok(Err(NichtBeigetreten::Geschlossen)),
             SelbstanmeldungStand::Offen { vermittelt: true } => {
@@ -526,20 +537,8 @@ pub async fn beitreten(
     })?;
     let (neu, token, abgemeldet) = match ergebnis {
         Ok(wert) => wert,
-        Err(NichtBeigetreten::Geschlossen) => {
-            return Ok(crate::routes::helfer::abgewiesen(
-                StatusCode::CONFLICT,
-                "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
-                geraet::GRUND_SELBSTANMELDUNG_GESCHLOSSEN,
-            ))
-        }
-        Err(NichtBeigetreten::Vermittelt) => {
-            return Ok(crate::routes::helfer::abgewiesen(
-                StatusCode::CONFLICT,
-                "Diesen Einsatz führt eine andere Stelle. Bitte den Einsatz-QR scannen.",
-                geraet::GRUND_VERMITTLUNG_FEHLT,
-            ))
-        }
+        Err(NichtBeigetreten::Geschlossen) => return Ok(geschlossen()),
+        Err(NichtBeigetreten::Vermittelt) => return Ok(vermittelt()),
     };
     for a in &abgemeldet {
         crate::routes::helfer::melde_abgemeldet(&state, a);

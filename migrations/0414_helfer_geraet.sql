@@ -20,6 +20,11 @@ CREATE TABLE helfer_org_einladung (
     einloesungen  INTEGER NOT NULL DEFAULT 0
 );
 
+-- Höchstens ein gültiger Org-QR je Organisation: ein neuer widerruft den alten in derselben
+-- Transaktion (erst UPDATE, dann INSERT).
+CREATE UNIQUE INDEX ux_helfer_org_einladung_gueltig ON helfer_org_einladung (org_id)
+    WHERE widerrufen_at IS NULL;
+
 CREATE TABLE helfer_geraet (
     id                  INTEGER PRIMARY KEY,
     org_id              INTEGER NOT NULL REFERENCES organisation(id) ON DELETE CASCADE,

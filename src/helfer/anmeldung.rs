@@ -120,8 +120,9 @@ pub struct HelferZielOption {
     pub sign_organization: Option<String>,
 }
 
-/// Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne
-/// Personen.
+/// Antwort von `POST /api/devices/helpers/targets` und von
+/// `GET /api/helper-devices/me/incidents/{id}/targets`: Einheiten und Fahrzeuge des Einsatzes,
+/// ohne Personen, dazu die Ortung der Organisation.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct HelferZielliste {
     pub targets: Vec<HelferZielOption>,

@@ -250,7 +250,9 @@ pub enum Ziel<'a> {
     Org(&'a str),
     /// Eine Sicherung der Datenbank, mit ihrem Dateinamen (LLH-2187).
     Sicherung(&'a str),
-    /// Ein Helfergerät mit seinem Gerätenamen, oder der Org-QR der Helfergeräte (LLH-2391).
+    /// Ein Helfergerät mit seiner Kennung („Helfergerät #<id>“, nie dem Gerätenamen: der ist eine
+    /// Eingabe der Person und die Spur unveränderlich), oder der Org-QR der Helfergeräte
+    /// (LLH-2391).
     Helfergeraet(&'a str),
 }
 

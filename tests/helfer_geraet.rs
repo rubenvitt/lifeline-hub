@@ -193,6 +193,19 @@ async fn antrag_wartet_bis_zur_freischaltung() {
             "helfergeraet_entsperrt",
         ]
     );
+    // Die Spur ist unveränderlich: sie nennt das Gerät nur mit seiner Kennung, nie mit dem
+    // Gerätenamen, den die Person eingegeben hat.
+    let ziele: Vec<String> = sqlx::query_scalar(
+        "SELECT ziel FROM admin_audit WHERE aktion LIKE 'helfergeraet_%' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let geraet = format!("Helfergerät #{id}");
+    assert_eq!(
+        ziele,
+        ["Org-QR", geraet.as_str(), geraet.as_str(), geraet.as_str()]
+    );
 
     // Entfernen: der Schlüssel gilt nicht mehr.
     let (s, v) = anfrage_json(
@@ -275,7 +288,7 @@ async fn falscher_org_code_ist_401_und_zaehlt() {
 
 #[tokio::test]
 async fn neuer_org_qr_ersetzt_alten() {
-    let (app, _pool) = setup_mit_pool().await;
+    let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let alt = org_qr(&app, &admin).await;
     let neu = org_qr(&app, &admin).await;
@@ -284,6 +297,14 @@ async fn neuer_org_qr_ersetzt_alten() {
     assert_eq!(s, StatusCode::UNAUTHORIZED, "{v}");
     let (s, v) = beantragen(&app, &neu, "Max").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
+    // Höchstens ein gültiger Org-QR je Organisation, auch an der Datenbank vorbei.
+    let zweiter = sqlx::query(
+        "INSERT INTO helfer_org_einladung (org_id, code_hash, erstellt_von, erstellt_at) \
+         VALUES (1, 'zweiter', 1, datetime('now'))",
+    )
+    .execute(&pool)
+    .await;
+    assert!(zweiter.is_err(), "zweiter gültiger Org-QR: {zweiter:?}");
 
     // Widerrufen: auch der neue gilt nicht mehr.
     let (s, v) = anfrage_json(
@@ -297,6 +318,10 @@ async fn neuer_org_qr_ersetzt_alten() {
     assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
     let (s, v) = beantragen(&app, &neu, "Max").await;
     assert_eq!(s, StatusCode::UNAUTHORIZED, "{v}");
+    // Nach dem Widerruf geht ein neuer.
+    let dritter = org_qr(&app, &admin).await;
+    let (s, v) = beantragen(&app, &dritter, "Max").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
 }
 
 #[tokio::test]
@@ -827,7 +852,10 @@ async fn liste_zeigt_spiegel_als_vermittelt() {
         None,
     )
     .await;
-    assert_eq!(s, StatusCode::OK, "laufender Spiegel: {v}");
+    // Ein laufender Spiegel steht in der Liste, die Zielliste antwortet aber wie `join` mit 409
+    // `relay_unsupported`, bis die Vermittlung steht (LLH-2392).
+    assert_eq!(s, StatusCode::CONFLICT, "laufender Spiegel: {v}");
+    assert_eq!(v["reason"], "relay_unsupported", "{v}");
 
     // Am Spiegel schaltet die Leitung die Selbstanmeldung nicht: 409 (Schreibschutz).
     assert_eq!(
@@ -1009,7 +1037,7 @@ async fn schalter_selbstanmeldung_schreibt_etb() {
         .unwrap();
     assert_eq!(wert, 1);
 
-    // Nur die Einsatzleitung: Führungspersonal 403; ein fehlendes Feld 400 bzw. 422.
+    // Nur die Einsatzleitung: Führungspersonal 403; ein fehlendes Feld 400.
     let fk_id = benutzer_anlegen(&app, &admin, "fuehrungskraft", "fuehrungskraft").await;
     let fk = login_cookie(&app, "fuehrungskraft", "fuehrungskraftpw1").await;
     common::rolle_setzen(&app, &admin, einsatz, fk_id, "fuehrungspersonal").await;
@@ -1025,7 +1053,7 @@ async fn schalter_selbstanmeldung_schreibt_etb() {
         Some(&json!({})),
     )
     .await;
-    assert!(s.is_client_error(), "{s} {v}");
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
 }
 
 // ---------- Beitreten („Ich bin dabei“) ----------
@@ -1290,13 +1318,20 @@ async fn join_bei_geschlossener_selbstanmeldung_409() {
     assert_eq!(helfer_kopplungen(&pool).await, 0);
 }
 
+/// An einem Spiegel antworten `join` und die Zielliste gleich: 409 `relay_unsupported`, bis die
+/// Vermittlung steht (LLH-2392).
 #[tokio::test]
-async fn join_am_spiegel_409_relay_unsupported() {
+async fn join_und_ziele_am_spiegel_409_relay_unsupported() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (key, _) = freigeschaltet(&app, &pool, &admin).await;
     let einsatz = common::einsatz_anlegen(&app, &admin).await;
     als_spiegel(&pool, einsatz, 30).await;
+
+    let ziele = format!("/api/helper-devices/me/incidents/{einsatz}/targets");
+    let (s, v) = mit_schluessel(&app, "GET", &ziele, &key, None).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relay_unsupported", "{v}");
 
     let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
     assert_eq!(a.status, StatusCode::CONFLICT, "{}", a.body);
@@ -1630,4 +1665,119 @@ async fn doppelte_qualifikationen_einmal() {
             .await
             .unwrap();
     assert_eq!(gespeichert, "San,Gruppenführer");
+}
+
+/// Ein gelöschter Einsatz (`geloescht_at`) steht nicht in der Liste; Zielliste und `join`
+/// antworten 404 wie bei einem unbekannten.
+#[tokio::test]
+async fn geloeschter_einsatz_fehlt_und_ist_404() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let (s, v) = mit_schluessel(&app, "GET", LISTE, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(ids(&v).contains(&einsatz), "{v}");
+
+    sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now') WHERE id = ?")
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = mit_schluessel(&app, "GET", LISTE, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!ids(&v).contains(&einsatz), "{v}");
+    let ziele = format!("/api/helper-devices/me/incidents/{einsatz}/targets");
+    let (s, v) = mit_schluessel(&app, "GET", &ziele, &key, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::NOT_FOUND, "{}", a.body);
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+}
+
+/// `HelferGeraetSelbst` lässt jeden Zustand nur an `GET /api/helper-devices/me` durch. Stünde er
+/// an einer anderen Route der Liste, käme ein beantragtes Gerät dort nicht durch (401).
+#[tokio::test]
+async fn selbst_gilt_nur_an_der_eigenen_route() {
+    use axum::routing::{get, post};
+    use lifeline_hub::helfer::geraet::HelferGeraetSelbst;
+
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let code = org_qr(&app, &admin).await;
+    let (s, v) = beantragen(&app, &code, "Max").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let key = v["key"].as_str().unwrap().to_string();
+
+    async fn zustand(g: HelferGeraetSelbst) -> String {
+        g.zustand.as_str().to_string()
+    }
+    let probe = axum::Router::new()
+        .route("/api/helper-devices/me", get(zustand))
+        .route("/api/helper-devices/me/incidents", get(zustand))
+        .route("/api/helper-devices/me/incidents/{id}/join", post(zustand))
+        .with_state(common::test_state(
+            &pool,
+            &lifeline_hub::live::LiveHub::new(),
+        ));
+    let anfrage = |methode: &str, uri: &str| {
+        Request::builder()
+            .method(methode)
+            .uri(uri)
+            .header(header::AUTHORIZATION, format!("Bearer {key}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    let resp = probe
+        .clone()
+        .oneshot(anfrage("GET", "/api/helper-devices/me"))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    for (methode, uri) in [
+        ("GET", "/api/helper-devices/me/incidents"),
+        ("POST", "/api/helper-devices/me/incidents/1/join"),
+    ] {
+        let resp = probe.clone().oneshot(anfrage(methode, uri)).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{methode} {uri}");
+    }
+}
+
+/// `join` prüft den Zustand des Geräts noch einmal in seiner Schreibtransaktion: gesperrt oder
+/// inzwischen entfernt ist 401, nicht eine verletzte Fremdschlüssel-Bedingung (500). Den Wechsel
+/// zwischen Extractor und Transaktion stellt ein Test nicht sicher her; geprüft wird der Baustein,
+/// den `join` in der Transaktion ruft.
+#[tokio::test]
+async fn join_prueft_das_geraet_in_der_transaktion() {
+    use lifeline_hub::error::AppError;
+    use lifeline_hub::helfer::geraet::check_freigeschaltet;
+
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, geraet_id) = freigeschaltet(&app, &pool, &admin).await;
+    // Je Prüfung eine eigene Verbindung: die Anfragen dazwischen brauchen den Pool.
+    let pruefe = |pool: sqlx::SqlitePool| async move {
+        let mut conn = pool.acquire().await.unwrap();
+        check_freigeschaltet(&mut conn, geraet_id).await
+    };
+    assert!(pruefe(pool.clone()).await.is_ok());
+
+    assert_eq!(
+        admin_aktion(&app, &admin, geraet_id, "deactivate").await,
+        StatusCode::NO_CONTENT
+    );
+    assert!(matches!(
+        pruefe(pool.clone()).await,
+        Err(AppError::Unauthorized)
+    ));
+
+    sqlx::query("DELETE FROM helfer_geraet WHERE id = ?")
+        .bind(geraet_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(matches!(
+        pruefe(pool.clone()).await,
+        Err(AppError::Unauthorized)
+    ));
 }

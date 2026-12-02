@@ -12297,31 +12297,6 @@
           }
         }
       },
-      "HelferGeraetZielliste": {
-        "type": "object",
-        "description": "Antwort von `GET /api/helper-devices/me/incidents/{id}/targets`: wie die Zielliste vor dem\nEinlösen (`HelferZielliste`), dazu die Ortung der Organisation.",
-        "required": [
-          "targets",
-          "tracking_allowed",
-          "person_tracking_allowed"
-        ],
-        "properties": {
-          "person_tracking_allowed": {
-            "type": "boolean",
-            "description": "„Auch Personen orten“ der Organisation; ohne „Ortung im Einsatz“ immer `false`."
-          },
-          "targets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HelferZielOption"
-            }
-          },
-          "tracking_allowed": {
-            "type": "boolean",
-            "description": "„Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Ortung“ aus."
-          }
-        }
-      },
       "HelferPerson": {
         "type": "object",
         "description": "Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung.",
@@ -12464,7 +12439,7 @@
       },
       "HelferZielliste": {
         "type": "object",
-        "description": "Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne\nPersonen.",
+        "description": "Antwort von `POST /api/devices/helpers/targets` und von\n`GET /api/helper-devices/me/incidents/{id}/targets`: Einheiten und Fahrzeuge des Einsatzes,\nohne Personen, dazu die Ortung der Organisation.",
         "required": [
           "targets",
           "tracking_allowed",

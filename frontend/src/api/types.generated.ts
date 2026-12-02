@@ -4939,17 +4939,6 @@ export interface components {
             shared: boolean;
             state: components["schemas"]["GeraetZustand"];
         };
-        /**
-         * @description Antwort von `GET /api/helper-devices/me/incidents/{id}/targets`: wie die Zielliste vor dem
-         *     Einlösen (`HelferZielliste`), dazu die Ortung der Organisation.
-         */
-        HelferGeraetZielliste: {
-            /** @description „Auch Personen orten“ der Organisation; ohne „Ortung im Einsatz“ immer `false`. */
-            person_tracking_allowed: boolean;
-            targets: components["schemas"]["HelferZielOption"][];
-            /** @description „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Ortung“ aus. */
-            tracking_allowed: boolean;
-        };
         /** @description Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung. */
         HelferPerson: {
             /** Format: int64 */
@@ -5008,8 +4997,9 @@ export interface components {
             sign_organization?: string | null;
         };
         /**
-         * @description Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne
-         *     Personen.
+         * @description Antwort von `POST /api/devices/helpers/targets` und von
+         *     `GET /api/helper-devices/me/incidents/{id}/targets`: Einheiten und Fahrzeuge des Einsatzes,
+         *     ohne Personen, dazu die Ortung der Organisation.
          */
         HelferZielliste: {
             /**

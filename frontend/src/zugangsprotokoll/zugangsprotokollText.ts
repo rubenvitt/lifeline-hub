@@ -117,7 +117,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
  * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname),
- * Helfergerät (LLH-2391, Gerätename bzw. „Org-QR“).
+ * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (

@@ -36,7 +36,6 @@ dieselbe Grenze hat.
 ## Prüfung
 
 ```sh
-# Die Routenliste entsteht mit LLH-2390 (src/helfer/geraet.rs); bis dahin ist die erste Zeile rot.
 verlange '^(pub )?const HELFERGERAET_ROUTEN' 'src/helfer/geraet.rs'
 verbiete '(telefon|qualifikation)' 'migrations/*helfer_geraet*.sql'
 ```

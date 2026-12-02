@@ -875,8 +875,9 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   an jeder anderen Route (und mit Cookie an diesen) ist er 401.
 - **Eine Schlüsselroute nimmt `helfer::geraet::HelferGeraetZugriff`** (nur `freigeschaltet`, sonst
   401 ohne Grund). `HelferGeraetSelbst` lässt jeden Zustand durch und gehört allein zu
-  `GET /api/helper-devices/me`. Ein falscher Schlüssel zählt nicht als Fehlversuch der Adresse;
-  gedrosselt wird nur der Antrag mit dem Org-QR (`rate_limit::code::Weg::HelferGeraet`).
+  `GET /api/helper-devices/me` (`SELBST_ROUTE`, an jeder anderen Route 401). Ein falscher
+  Schlüssel zählt nicht als Fehlversuch der Adresse; gedrosselt wird nur der Antrag mit dem
+  Org-QR (`rate_limit::code::Weg::HelferGeraet`).
 - **Der Server speichert den Schlüssel nur als Hash** und am Gerät kein Profil: Name,
   Qualifikationen und Telefon stehen nur an der Helfer-Kopplung, nie an `helfer_geraet`.
 
