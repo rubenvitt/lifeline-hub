@@ -37,25 +37,45 @@ describe('kartenbilder API', () => {
     expect(bildDownloadPfad(7, 3)).toBe('/api/incidents/7/map/background-images/3/download');
   });
 
-  it('begrenzt auch den direkten Bilddownload auf 15 Sekunden', async () => {
-    const signal = new AbortController().signal;
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(new Blob(['bild']), { status: 200 }));
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+  it('wartet 15 s auf die Antwort, danach eine Minute je Portion (LLH-2342)', async () => {
+    vi.useFakeTimers();
+    try {
+      let gesehen: AbortSignal | undefined;
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_pfad, init) => {
+        gesehen = init?.signal ?? undefined;
+        return new Promise((_ok, fehler) =>
+          gesehen!.addEventListener('abort', () => fehler(gesehen!.reason)),
+        );
+      });
+      const laden = ladeBildBlobUrl(7, 3);
+      const abgelehnt = expect(laden).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(gesehen?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await abgelehnt;
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/incidents/7/map/background-images/3/download',
+        expect.objectContaining({ credentials: 'same-origin' }),
+      );
 
-    await expect(ladeBildBlobUrl(7, 3)).resolves.toBe('blob:test');
-    expect(timeout).toHaveBeenCalledWith(15_000);
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/incidents/7/map/background-images/3/download',
-      expect.objectContaining({ credentials: 'same-origin', signal }),
-    );
+      // Ein großes Bild über eine schwache Strecke: weit über 15 s, solange Bytes fließen.
+      let strom!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({ start: (c) => void (strom = c) });
+      fetchMock.mockResolvedValue(new Response(body, { status: 200 }));
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+      const gross = ladeBildBlobUrl(7, 3);
+      for (let i = 0; i < 10; i++) {
+        await vi.advanceTimersByTimeAsync(50_000);
+        strom.enqueue(new Uint8Array(25_000));
+      }
+      strom.close();
+      await expect(gross).resolves.toBe('blob:test');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('bricht mit dem Signal des Aufrufers ab, die 15-s-Grenze bleibt (LFH-943)', async () => {
-    const grenze = new AbortController();
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(grenze.signal);
+  it('bricht mit dem Signal des Aufrufers ab (LFH-943)', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => new Response(new Blob(['bild']), { status: 200 }));
@@ -65,13 +85,18 @@ describe('kartenbilder API', () => {
     await ladeBildBlobUrl(7, 3, aufrufer.signal);
     const signal = fetchMock.mock.calls[0][1]?.signal as AbortSignal;
     expect(signal.aborted).toBe(false);
-    aufrufer.abort();
-    expect(signal.aborted).toBe(true);
 
-    await ladeBildBlobUrl(7, 3, new AbortController().signal);
-    const zweites = fetchMock.mock.calls[1][1]?.signal as AbortSignal;
-    grenze.abort();
-    expect(zweites.aborted).toBe(true);
+    const zweiter = new AbortController();
+    fetchMock.mockImplementation(
+      (_pfad, init) =>
+        new Promise((_ok, fehler) =>
+          init!.signal!.addEventListener('abort', () => fehler(init!.signal!.reason)),
+        ),
+    );
+    const laden = ladeBildBlobUrl(7, 3, zweiter.signal);
+    zweiter.abort();
+    await expect(laden).rejects.toMatchObject({ name: 'AbortError' });
+    expect((fetchMock.mock.calls[1][1]?.signal as AbortSignal).aborted).toBe(true);
   });
 
   it('ohne AbortSignal.any: Abbruch wirkt, und nach dem Download hängt kein Hörer mehr am Signal', async () => {

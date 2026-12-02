@@ -387,7 +387,12 @@ async function apiGetEinmal<T>(pfad: string): Promise<T> {
 }
 
 interface DateiOptionen {
-  /** Abbruch nach dieser Zeit. Default 15 s; ein Vollexport braucht mehr. */
+  /**
+   * Frist bis zur Antwort des Servers (Status und Köpfe). Default 15 s; ein Vollexport, den der
+   * Server erst baut, braucht mehr. Danach gibt es keine feste Gesamtdauer: der Rumpf darf
+   * beliebig lange fließen und bricht erst nach {@link DOWNLOAD_STALL_TIMEOUT_MS} ohne neue
+   * Portion ab (LLH-2342).
+   */
   timeoutMs?: number;
 }
 
@@ -411,16 +416,105 @@ export async function apiDateiMitName(
   optionen: DateiOptionen = {},
 ): Promise<{ datei: Blob; dateiname: string | null }> {
   try {
-    const res = await fetch(pfad, {
-      credentials: 'same-origin',
+    const { res, datei } = await ladeBlob(pfad, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(optionen.timeoutMs ?? 15_000),
+      kopfFristMs: optionen.timeoutMs,
+      pruefe: async (res) => {
+        if (!res.ok) await fehlerWerfen(res, lese403Pruefen('GET', pfad));
+      },
     });
-    if (!res.ok) return fehlerWerfen(res, lese403Pruefen('GET', pfad));
     const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
-    return { datei: await res.blob(), dateiname: name ? name[1] : null };
+    return { datei, dateiname: name ? name[1] : null };
   } catch (e) {
     netzFehlerWerfen(e);
+  }
+}
+
+/**
+ * So lange darf ein Download ohne neue Portion bleiben (LLH-2342). Gleich der Leerlauf-Frist des
+ * Servers (`LEERLAUF_FRIST` in `src/transfer.rs`): solange der Server liefert, bricht der Client
+ * nicht ab; über eine schwache Funkstrecke dauern 25 MiB gut 17 min.
+ */
+export const DOWNLOAD_STALL_TIMEOUT_MS = 60_000;
+
+export interface BlobAbrufOptionen {
+  /** Frist bis zur Antwort (Status und Köpfe). Default 15 s wie ein Abruf. */
+  kopfFristMs?: number;
+  /** Bricht zusätzlich jederzeit ab (Query verlassen, Einsatzwechsel). */
+  signal?: AbortSignal;
+  cache?: RequestCache;
+  /**
+   * Prüft die Antwort, bevor der Rumpf als Datei gelesen wird, und wirft bei einer Absage (der
+   * Fehlerrumpf liegt dann noch ungelesen in `res`). Läuft schon unter der Frist je Portion.
+   */
+  pruefe?: (res: Response) => void | Promise<void>;
+}
+
+/**
+ * Lädt eine Datei (same-origin, mit Cookies) als `Blob` OHNE feste Gesamtdauer (LLH-2342): bis
+ * zur Antwort gilt `kopfFristMs`, danach wird der Rumpf als Stream gelesen und jede neue Portion
+ * setzt die Frist von {@link DOWNLOAD_STALL_TIMEOUT_MS} zurück — das Gegenstück zu
+ * {@link apiUploadMitFortschritt} (LLH-2221). Eine abgelaufene Frist bricht mit einem
+ * `TimeoutError` ab, `signal` mit seinem Grund; beides wirft wie `fetch` selbst, die Einordnung
+ * (etwa {@link NetzFehler}) bleibt beim Aufrufer. `Blob.type` ist der `Content-Type` der Antwort.
+ */
+export async function ladeBlob(
+  pfad: string,
+  optionen: BlobAbrufOptionen = {},
+): Promise<{ res: Response; datei: Blob }> {
+  const ctrl = new AbortController();
+  // Wer zuerst abbricht, gewinnt; `abgebrochen` lässt auch einen Rumpf-Leser los, der nicht am
+  // Signal von `fetch` hängt.
+  const abgebrochen = new Promise<never>((_ok, fehler) =>
+    ctrl.signal.addEventListener('abort', () => fehler(ctrl.signal.reason), { once: true }),
+  );
+  abgebrochen.catch(() => undefined);
+  let frist: ReturnType<typeof setTimeout> | undefined;
+  const setzeFrist = (ms: number) => {
+    clearTimeout(frist);
+    frist = setTimeout(
+      () => ctrl.abort(new DOMException('Download ohne Fortschritt', 'TimeoutError')),
+      ms,
+    );
+  };
+  const aussen = optionen.signal;
+  const vonAussen = () => ctrl.abort(aussen?.reason);
+  if (aussen?.aborted) vonAussen();
+  else aussen?.addEventListener('abort', vonAussen, { once: true });
+
+  try {
+    setzeFrist(optionen.kopfFristMs ?? 15_000);
+    const res = await Promise.race([
+      fetch(pfad, {
+        credentials: 'same-origin',
+        ...(optionen.cache ? { cache: optionen.cache } : {}),
+        signal: ctrl.signal,
+      }),
+      abgebrochen,
+    ]);
+    setzeFrist(DOWNLOAD_STALL_TIMEOUT_MS);
+    await Promise.race([optionen.pruefe?.(res), abgebrochen]);
+    const typ = res.headers.get('Content-Type') ?? '';
+    const leser = res.body?.getReader();
+    if (!leser) return { res, datei: new Blob([], { type: typ }) };
+    const teile: Uint8Array[] = [];
+    try {
+      for (;;) {
+        const { done, value } = await Promise.race([leser.read(), abgebrochen]);
+        if (done) break;
+        if (value.byteLength > 0) {
+          teile.push(value);
+          setzeFrist(DOWNLOAD_STALL_TIMEOUT_MS);
+        }
+      }
+    } catch (e) {
+      leser.cancel(e).catch(() => undefined);
+      throw e;
+    }
+    return { res, datei: new Blob(teile as BlobPart[], { type: typ }) };
+  } finally {
+    clearTimeout(frist);
+    aussen?.removeEventListener('abort', vonAussen);
   }
 }
 
