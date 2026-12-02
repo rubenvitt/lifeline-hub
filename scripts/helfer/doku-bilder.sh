@@ -17,10 +17,22 @@ esac
 
 WURZEL="$(cd "$(dirname "$0")/../.." && pwd)"
 ZIEL="$WURZEL/docs/anwender/bilder/helfer-anmelden"
+BILDER=(anmelden anmelden.dunkel auftrag-offen auftrag-offen.dunkel)
 mkdir -p "$ZIEL"
+# Alte Bilder weg: ein übersprungener Test (Property nicht angekommen) liefe sonst still grün.
+for bild in "${BILDER[@]}"; do rm -f "$ZIEL/$bild.png"; done
 
 LC_ALL=C.UTF-8 "$WURZEL/android/gradlew" -p "$WURZEL/android" :helfer:testDebugUnitTest \
   --tests 'dev.rubeen.lifeline.helfer.DokuBilderTest' -PdokuBilder="$ZIEL" --console=plain
+
+fehlt=0
+for bild in "${BILDER[@]}"; do
+  if [[ ! -s "$ZIEL/$bild.png" ]]; then
+    echo "FEHLER: ${ZIEL#"$WURZEL"/}/$bild.png fehlt." >&2
+    fehlt=1
+  fi
+done
+[[ $fehlt -eq 0 ]] || exit 1
 
 echo "Bilder unter ${ZIEL#"$WURZEL"/}:"
 ls -1 "$ZIEL" | grep -E '^(anmelden|auftrag-offen)(\.dunkel)?\.png$'
