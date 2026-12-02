@@ -30,8 +30,10 @@ neue Zeile kollidierte mit jedem anderen offenen Pull Request, der auch eine ADR
 - **Auf der Website:** die Seite `/architektur/` listet die ADRs aus denselben Dateien
   (`website/src/pages/architektur/index.astro`).
 - **Nummern:** Eine neue ADR nimmt eine Nummer, die auf dem Ziel-Branch frei ist. Geprüft wird
-  das je Pull Request über den Status `ADR-Nummern` (`scripts/check-adr-nummern.sh`,
-  [`AGENTS.md`](AGENTS.md), Abschnitt „Entscheidungen (ADRs)“).
+  das je Pull Request über den Pflicht-Check `ADR-Nummern` (`scripts/check-adr-nummern.sh`,
+  [`AGENTS.md`](AGENTS.md), Abschnitt „Entscheidungen (ADRs)“); ihn setzt die Prüf-App aus
+  `pflichtnummern.yml`, damit kein PR ihn selbst setzen kann
+  ([ADR-0131](entscheidungen/ADR-0131-die-pflichtnummern-setzt-nur-die-pruef-app-aus-einem-lauf-mit-code-vom-ziel-branch.md)).
 
 ## 9.2 Weitere Entscheidungen ohne eigene ADR
 

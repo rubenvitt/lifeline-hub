@@ -70,7 +70,11 @@ impl IosPush {
             nachrichten.push(RelaisNachricht {
                 token: a.token.clone(),
                 umgebung: a.umgebung,
-                stufe: Stufe::Alarm,
+                stufe: if a.kritisch {
+                    Stufe::Kritisch
+                } else {
+                    Stufe::Alarm
+                },
                 kollaps: Some(kollaps.clone()),
                 nutzlast,
                 thema: Some(HELFER_BUNDLE_ID.to_string()),
@@ -170,6 +174,7 @@ mod tests {
             token: "ab".into(),
             umgebung: super::super::relais::Umgebung::Sandbox,
             schluessel: [9; 32],
+            kritisch: false,
         };
         let k = PagerKlartext {
             v: 1,

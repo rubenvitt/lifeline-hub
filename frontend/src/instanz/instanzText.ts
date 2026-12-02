@@ -223,6 +223,9 @@ export const LAN_AUS =
   'LAN-Entdeckung ist aus. Der Betreiber schaltet sie mit --lan-entdeckung (und --tls) ein; die ' +
   'Adresse lässt sich immer von Hand eingeben.';
 
+/** Unter einer gekürzten Liste „Im Netz gefunden“ (LLH-2341). */
+export const NICHT_ALLE_GEZEIGT = 'Nicht alle gezeigt';
+
 /** Hinweis an einer Instanz, die aus mehr als einer Quelle angekündigt ist (LLH-2181). */
 export const MEHRFACH_ANGEKUENDIGT = 'Mehrfach angekündigt – Adresse vor dem Übernehmen prüfen.';
 

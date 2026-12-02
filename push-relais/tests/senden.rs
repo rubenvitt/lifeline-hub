@@ -168,6 +168,27 @@ async fn hinweis_geht_mit_active_und_eigenem_titel() {
 }
 
 #[tokio::test]
+async fn kritisch_geht_als_critical_alert_mit_kritischem_ton() {
+    let d = doppel(200, "").await;
+    let (app, _, bearer) = aufbau(&d.basis, 600).await;
+    app.oneshot(senden_anfrage(
+        Some(&bearer),
+        json!({ "nachrichten": [nachricht("kritisch", "production")] }),
+    ))
+    .await
+    .unwrap();
+    let e = d.erfasst.lock().unwrap();
+    let aps = &e[0].rumpf["aps"];
+    assert_eq!(aps["alert"]["title"], "Alarm");
+    assert_eq!(aps["interruption-level"], "critical");
+    assert_eq!(aps["mutable-content"], 1);
+    assert_eq!(
+        aps["sound"],
+        json!({ "critical": 1, "name": "default", "volume": 1.0 })
+    );
+}
+
+#[tokio::test]
 async fn kollaps_wird_zu_apns_collapse_id() {
     let d = doppel(200, "").await;
     let (app, _, bearer) = aufbau(&d.basis, 600).await;

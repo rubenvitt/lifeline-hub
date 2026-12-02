@@ -1044,6 +1044,8 @@ pub struct InstanzLanAntwort {
     pub aus: bool,
     #[schema(required)]
     pub gefunden: Vec<crate::instanz::entdeckung::InstanzGefunden>,
+    /// Es kamen mehr Instanzen, als die Liste zeigt (LLH-2341).
+    pub gekuerzt: bool,
 }
 
 /// GET /api/admin/instance/lan — sucht einige Sekunden nach angekündigten Instanzen im lokalen
@@ -1057,16 +1059,19 @@ pub async fn lan(
         return Ok(Json(InstanzLanAntwort {
             aus: true,
             gefunden: Vec::new(),
+            gekuerzt: false,
         }));
     }
+    let fund = crate::instanz::entdeckung::suche(
+        &state.pool,
+        crate::instanz::entdeckung::SUCHDAUER,
+        Some(admin.org_id),
+    )
+    .await?;
     Ok(Json(InstanzLanAntwort {
         aus: false,
-        gefunden: crate::instanz::entdeckung::suche(
-            &state.pool,
-            crate::instanz::entdeckung::SUCHDAUER,
-            Some(admin.org_id),
-        )
-        .await?,
+        gefunden: fund.gefunden,
+        gekuerzt: fund.gekuerzt,
     }))
 }
 

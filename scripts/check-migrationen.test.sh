@@ -267,6 +267,64 @@ pruefe "Verweis in der Datei mit Optionsnamen nachgezogen" "siehe migrations/000
 pruefe "Migration liegt auf 0004" "ja" \
   "$([ -f "$r/migrations/0004_eigen.sql" ] && echo ja || echo nein)"
 
+# 21 — Der Kopf ist nur Daten (LLH-2210b, ADR-0131): `pflichtnummern.yml` checkt den Ziel-Branch
+# aus und holt den Kopf des PRs nur als Objekte. Das Skript des Ziel-Branches prüft ihn über die
+# Revision, ohne ihn auszuchecken und ohne etwas aus ihm auszuführen. Der Kopf bringt ein eigenes
+# `scripts/check-migrationen.sh` mit, das eine Marke schreibt, und einen Dateinamen, der wie eine
+# Option aussieht; beides bleibt Daten.
+r="$(repo_neu nur_objekte)"
+git -C "$r" checkout -q feature
+mkdir -p "$r/scripts"
+printf '#!/bin/sh\ntouch "%s/marke-kopf"\nexit 0\n' "$r" > "$r/scripts/check-migrationen.sh"
+chmod +x "$r/scripts/check-migrationen.sh"
+echo "-- neu" > "$r/migrations/0003_neu.sql"
+echo "-- option" > "$r/migrations/-e.sql"
+git -C "$r" add -A && git -C "$r" commit -q -m boese
+git -C "$r" update-ref refs/pr/kopf feature
+git -C "$r" checkout -q alpha
+git -C "$r" branch -q -D feature
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" alpha refs/pr/kopf ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "21 Kopf nur als Objekte wird geprüft (Optionsname ist ein Verstoß)" 1 "$code"
+enthaelt "21 nennt den Optionsnamen als Datei" "migrations/-e.sql"
+pruefe "21 nichts aus dem Kopf ausgeführt" "nein" "$([ -e "$r/marke-kopf" ] && echo ja || echo nein)"
+pruefe "21 Arbeitsbaum bleibt auf alpha" "alpha" "$(git -C "$r" rev-parse --abbrev-ref HEAD)"
+pruefe "21 Kopf nicht ausgecheckt" "nein" "$([ -e "$r/migrations/0003_neu.sql" ] && echo ja || echo nein)"
+
+# 22 — Steuerzeichen im Namen (LLH-2210b, Prüffokus): Git setzt einen Pfad mit Zeilenumbruch auch
+# mit core.quotePath=false in Anführungszeichen (`"migrations/0002_x\n.sql"`). Er endete dann auf
+# `.sql"` und fiele still aus jeder Prüfung, obwohl sqlx die Datei als Version 2 einspielte. Das
+# Skript liest Pfade deshalb NUL-getrennt.
+r="$(repo_neu steuerzeichen)"
+git -C "$r" checkout -q feature
+printf -- '-- eingeschoben\n' > "$r/migrations/0002_x"$'\n'".sql"
+git -C "$r" add -A && git -C "$r" commit -q -m steuerzeichen
+pruefe "22 eingeschobene Nummer mit Zeilenumbruch im Namen ist rot" 1 "$(lauf "$r")"
+enthaelt "22 nennt die Nummer" "Nummer 0002 liegt nicht über 0002"
+
+# 23 — Die Basis ist per Tag nicht umlenkbar (LLH-2210b, Review B2). Git sucht `refs/tags/<name>`
+# vor `refs/remotes/<name>`: ein Tag `origin/alpha` auf einem alten Commit machte den Kurznamen
+# zur alten Basis, und eine kollidierende Nummer läge „darüber“. Die Workflows lösen die Basis
+# deshalb über `refs/remotes/origin/<branch>` zum Commit auf und geben den an das Skript
+# (`ci-stufen.test.sh` verbietet den Kurznamen dort). Hier: Kurzname kippt, Commit nicht.
+r="$(repo_neu tag_als_basis)"
+alt="$(git -C "$r" rev-parse alpha)"
+datei "$r" alpha migrations/0003_fremd.sql
+datei "$r" feature migrations/0003_eigen.sql
+git -C "$r" update-ref refs/remotes/origin/alpha alpha
+git -C "$r" tag origin/alpha "$alt"
+git -C "$r" checkout -q feature
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" origin/alpha feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 Gegenprobe: mit dem Kurznamen gewinnt der Tag (Kollision grün)" 0 "$code"
+basis="$(git -C "$r" rev-parse --verify "refs/remotes/origin/alpha^{commit}")"
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" "$basis" feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 mit dem aufgelösten Commit bleibt die Kollision rot" 1 "$code"
+code=0
+( cd "$r" && "$SKRIPT_UNTER_TEST" refs/remotes/origin/alpha feature ) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe "23 mit dem vollen Ref-Namen ebenso (Autofix im Kanal-Lauf)" 1 "$code"
+
 # 14 — Eine unbekannte Basis ist ein Aufruffehler, kein Befund.
 r="$(repo_neu basis_fehlt)"
 code=0
