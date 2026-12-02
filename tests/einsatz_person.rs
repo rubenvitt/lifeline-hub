@@ -3788,3 +3788,111 @@ async fn export_ohne_profil_unveraendert() {
     assert!(csv.starts_with("registrier_nr;status;"), "{csv}");
     assert_eq!(protokoll_arten(&pool, e).await, vec!["export"]);
 }
+
+// ---------- Herkunftsprüfung der GET-Routen mit Wirkung (LLH-2190, ADR-0141) ----------
+
+/// GET mit Sitzung und den gegebenen Browser-Köpfen; liefert nur den Status.
+async fn get_mit_koepfen(
+    app: &axum::Router,
+    cookie: &str,
+    uri: &str,
+    koepfe: &[(&str, &str)],
+) -> StatusCode {
+    let mut req = Request::builder()
+        .method("GET")
+        .uri(uri)
+        .header(header::COOKIE, cookie);
+    for (name, wert) in koepfe {
+        req = req.header(*name, *wert);
+    }
+    app.clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+        .status()
+}
+
+/// Ein `<img src>` auf den Export lädt mit dem Sitzungscookie, auch von der eigenen Site: der
+/// Export läuft nicht und schreibt nichts ins Zugriffsprotokoll.
+#[tokio::test]
+async fn personen_export_als_bild_ergibt_403_ohne_audit() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    person_anlegen(&app, &admin, e, r#"{"name":"Test"}"#).await;
+    let uri = format!("/api/incidents/{e}/persons/export");
+    let vorher = protokoll_zeilen(&pool, e).await;
+
+    for site in ["same-origin", "same-site", "cross-site"] {
+        let s = get_mit_koepfen(
+            &app,
+            &admin,
+            &uri,
+            &[("sec-fetch-site", site), ("sec-fetch-dest", "image")],
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{site}");
+    }
+    assert_eq!(protokoll_zeilen(&pool, e).await, vorher, "kein Eintrag");
+}
+
+#[tokio::test]
+async fn personen_export_aus_oberflaeche_und_ohne_koepfe_laeuft() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    person_anlegen(&app, &admin, e, r#"{"name":"Test"}"#).await;
+    let uri = format!("/api/incidents/{e}/persons/export");
+    let vorher = protokoll_zeilen(&pool, e).await;
+
+    let faelle: [&[(&str, &str)]; 3] = [
+        &[
+            ("sec-fetch-site", "same-origin"),
+            ("sec-fetch-dest", "empty"),
+        ],
+        &[
+            ("sec-fetch-site", "same-origin"),
+            ("sec-fetch-dest", "document"),
+        ],
+        &[],
+    ];
+    for koepfe in faelle {
+        assert_eq!(
+            get_mit_koepfen(&app, &admin, &uri, koepfe).await,
+            StatusCode::OK,
+            "{koepfe:?}"
+        );
+    }
+    assert_eq!(protokoll_zeilen(&pool, e).await, vorher + 3);
+}
+
+/// Jede weitere GET-Route mit Wirkung dieses Bündels weist eine Einbettung ab, bevor sie liest,
+/// protokolliert oder einen Bauplatz belegt.
+#[tokio::test]
+async fn get_routen_mit_wirkung_als_bild_ergeben_403_ohne_audit() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let pid = person_anlegen(&app, &admin, e, r#"{"name":"Test"}"#).await;
+    let eingebettet = [
+        ("sec-fetch-site", "same-origin"),
+        ("sec-fetch-dest", "image"),
+    ];
+    let vorher = protokoll_zeilen(&pool, e).await;
+
+    for uri in [
+        format!("/api/incidents/{e}/persons/print"),
+        format!("/api/incidents/{e}/persons/{pid}"),
+        format!("/api/incidents/{e}/persons/{pid}/print"),
+        format!("/api/incidents/{e}/care/positions/1/registrations/print"),
+        format!("/api/incidents/{e}/case-file/attachments.zip"),
+        format!("/api/retention/incidents/{e}/archive"),
+    ] {
+        assert_eq!(
+            get_mit_koepfen(&app, &admin, &uri, &eingebettet).await,
+            StatusCode::FORBIDDEN,
+            "{uri}"
+        );
+    }
+    assert_eq!(protokoll_zeilen(&pool, e).await, vorher, "kein Eintrag");
+}

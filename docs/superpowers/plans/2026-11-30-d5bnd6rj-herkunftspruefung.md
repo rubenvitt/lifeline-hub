@@ -84,16 +84,16 @@
 **Interfaces:**
 - Consumes: `SameOriginRequest` und `pruefe_herkunft(&HeaderMap, bool)` aus Task 2.
 
-- [ ] **Step 1: Tests:**
+- [x] **Step 1: Tests:**
   - `personen_export_als_bild_ergibt_403_ohne_audit` (`Dest: image` → 403, Zugriffsprotokoll unverändert gezählt).
   - `personen_export_aus_oberflaeche_und_ohne_koepfe_laeuft` (`Dest: empty, Site: same-origin` → 200; keine Köpfe → 200).
   - `anhang_original_als_bild_ergibt_403_bereinigt_als_bild_laeuft` (kein ETB-Vermerk bei 403).
   - `anhang_original_per_download_laeuft` (`Dest: document`, `Site: same-origin` → 200).
   - `personen_anhang_bereinigt_same_site_ergibt_403_ohne_audit`, `personen_anhang_bereinigt_als_bild_same_origin_laeuft`.
-- [ ] **Step 2:** gezielt laufen lassen (`cargo test --test <bündel> <modul>::<test>`) → FAIL.
-- [ ] **Step 3: Umsetzen:** `_herkunft: SameOriginRequest` als Extractor an den Routen ohne Fassung; bei Fassungs-Routen nach dem Lesen der Fassung `pruefe_herkunft(&headers, fassung_ist_original)?` vor jedem Schreiben (für `anhang`, `dokument`, `etb`, `tier`, `schaden` nur wenn `original`). Die Prüfung steht vor `original_freigeben` und vor `audit_repo`.
-- [ ] **Step 4:** Tests PASS; danach die berührten Bündel ganz (`buendel_personen`, `buendel_einsatz`, `buendel_kommunikation`, `buendel_plattform`).
-- [ ] **Step 5: Commit** `feat(sicherheit): GET-Routen mit Wirkung nur aus der eigenen Oberfläche (LLH-2190)`.
+- [x] **Step 2:** gezielt laufen lassen (`cargo test --test <bündel> <modul>::<test>`) → FAIL.
+- [x] **Step 3: Umsetzen:** `_herkunft: SameOriginRequest` als Extractor an den Routen ohne Fassung; bei Fassungs-Routen nach dem Lesen der Fassung `pruefe_herkunft(&headers, fassung_ist_original)?` vor jedem Schreiben (für `anhang`, `dokument`, `etb`, `tier`, `schaden` nur wenn `original`). Die Prüfung steht vor `original_freigeben` und vor `audit_repo`.
+- [x] **Step 4:** Tests PASS; danach die berührten Bündel ganz (`buendel_personen`, `buendel_einsatz`, `buendel_kommunikation`, `buendel_plattform`).
+- [x] **Step 5: Commit** `feat(sicherheit): GET-Routen mit Wirkung nur aus der eigenen Oberfläche (LLH-2190)`.
 
 ### Task 4: Regel, ADR, Architektur
 

@@ -17,7 +17,7 @@ use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Schaeden;
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{pruefe_herkunft, PfadParam};
 use crate::schaden::anhang::{self as schaden_anhang, Ablage, SchadenAnhangAnzeige};
 use crate::schaden::repo as schaden_repo;
 
@@ -92,6 +92,8 @@ pub async fn datei(
         schaden_anhang::anhang_id_fuer_download(&state.pool, ctx.einsatz.id, schaden_id, id)
             .await?;
     if fassung == Fassung::Original {
+        // Herkunft vor dem Vermerk (LLH-2190, `src/AGENTS.md`, „Herkunftsprüfung“).
+        pruefe_herkunft(&req_headers, true)?;
         let schaden = schaden_repo::laden(&state.pool, ctx.einsatz.id, schaden_id).await?;
         let ablage = format!(
             "Schaden {}",
