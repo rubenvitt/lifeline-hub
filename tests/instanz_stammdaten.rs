@@ -1385,6 +1385,223 @@ async fn admin_vom_hub_ist_am_elw_admin_nur_wenn_er_eine_org_traegt() {
     .contains("„annaadmin“ ist am Hub Admin, hier nicht"));
 }
 
+// ── Letzter aktiver Admin einer Org (LLH-2357, ADR-0137) ─────────────────────────────────────
+
+/// Am ELW ist `annaadmin` (vom Hub) Admin und `ohne_lokale_admins` nimmt die übrigen Admins der
+/// gekoppelten Org heraus: danach ist sie dort der einzige aktive Admin.
+async fn hub_admin_am_elw(hub: &Instanz, elw: &Instanz) -> (i64, i64) {
+    let anna = konto(hub, "annaadmin").await;
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET system_rolle = 'admin' WHERE id = {anna}"),
+    )
+    .await;
+    melden(elw).await;
+    let lokal = lokale_id(elw, "benutzer", "benutzername", "annaadmin").await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            &format!("SELECT system_rolle FROM benutzer WHERE id = {lokal}")
+        )
+        .await,
+        "admin"
+    );
+    (anna, lokal)
+}
+
+/// Deaktiviert am ELW alle anderen Admins der Org des Kontos `lokal`.
+async fn ohne_lokale_admins(elw: &Instanz, lokal: i64) {
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE benutzer SET aktiv = 0 WHERE system_rolle = 'admin' AND id <> {lokal} \
+             AND org_id = (SELECT org_id FROM benutzer WHERE id = {lokal})"
+        ),
+    )
+    .await;
+}
+
+/// Hinweise der Kopplung aus der Datenbank: Der Admin des ELW, über den `kopplung_elw` liest,
+/// ist in diesen Tests deaktiviert oder in einer anderen Org.
+async fn hinweise_in_db(elw: &Instanz) -> Vec<String> {
+    eine::<Option<String>>(
+        &elw.pool,
+        "SELECT stammdaten_hinweis FROM instanz_kopplung_org",
+    )
+    .await
+    .unwrap_or_default()
+    .lines()
+    .map(str::to_string)
+    .collect()
+}
+
+async fn rolle_und_aktiv(elw: &Instanz, lokal: i64) -> (String, i64) {
+    sqlx::query_as("SELECT system_rolle, aktiv FROM benutzer WHERE id = ?")
+        .bind(lokal)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap()
+}
+
+/// Der Fall aus dem Ticket: Der einzige Admin der Org kam vom Hub, dann kommt eine zweite Org
+/// hinzu. Die nächste Lieferung schreibt ihn nicht auf `keiner` um, die übrigen Felder kommen an.
+#[tokio::test]
+async fn letzter_admin_vom_hub_bleibt_admin_wenn_eine_zweite_org_kommt() {
+    let (hub, elw) = gekoppelt().await;
+    let (anna, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    // Die Admins des ELW verwalten ab jetzt die zweite Org; die gekoppelte hat nur noch Anna.
+    exec(
+        &elw.pool,
+        "INSERT INTO organisation (name) VALUES ('Zweite Org')",
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE benutzer SET org_id = (SELECT id FROM organisation WHERE name = 'Zweite Org') \
+             WHERE system_rolle = 'admin' AND id <> {lokal}"
+        ),
+    )
+    .await;
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET anzeigename = 'Anna A.' WHERE id = {anna}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            &format!("SELECT anzeigename FROM benutzer WHERE id = {lokal}")
+        )
+        .await,
+        "Anna A."
+    );
+    let hinweise = hinweise_in_db(&elw).await;
+    assert!(
+        hinweise
+            .iter()
+            .any(|h| h.contains("„annaadmin“ bleibt hier Admin")),
+        "{hinweise:?}"
+    );
+}
+
+#[tokio::test]
+async fn herabstufung_am_hub_laesst_den_letzten_admin_am_elw_stehen() {
+    let (hub, elw) = gekoppelt().await;
+    let (anna, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    ohne_lokale_admins(&elw, lokal).await;
+    exec(
+        &hub.pool,
+        &format!(
+            "UPDATE benutzer SET system_rolle = 'keiner', anzeigename = 'Anna B.' WHERE id = {anna}"
+        ),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            &format!("SELECT anzeigename FROM benutzer WHERE id = {lokal}")
+        )
+        .await,
+        "Anna B."
+    );
+    assert!(hinweise_in_db(&elw)
+        .await
+        .iter()
+        .any(|h| h.contains("„annaadmin“ bleibt hier Admin")));
+}
+
+#[tokio::test]
+async fn deaktivierung_am_hub_laesst_den_letzten_admin_am_elw_aktiv() {
+    let (hub, elw) = gekoppelt().await;
+    let (anna, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    ohne_lokale_admins(&elw, lokal).await;
+    exec(
+        &elw.pool,
+        &format!(
+            "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung) \
+             VALUES ('t-anna', {lokal}, '2999-01-01 00:00:00', 'k')"
+        ),
+    )
+    .await;
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET aktiv = 0 WHERE id = {anna}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(
+        anzahl(
+            &elw.pool,
+            &format!("SELECT COUNT(*) FROM session WHERE benutzer_id = {lokal}")
+        )
+        .await,
+        1,
+        "die Sitzung des letzten Admins bleibt"
+    );
+}
+
+/// Mit einem zweiten aktiven Admin in der Org wirkt die Deaktivierung vom Hub wie bisher.
+#[tokio::test]
+async fn deaktivierung_am_hub_wirkt_wenn_ein_anderer_admin_bleibt() {
+    let (hub, elw) = gekoppelt().await;
+    let (anna, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    exec(
+        &hub.pool,
+        &format!("UPDATE benutzer SET aktiv = 0 WHERE id = {anna}"),
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 0));
+    assert!(!hinweise_in_db(&elw)
+        .await
+        .iter()
+        .any(|h| h.contains("bleibt hier Admin")));
+}
+
+/// Löscht der Hub das Konto, bleibt der letzte Admin aktiv und gehört ab dann dem ELW.
+#[tokio::test]
+async fn loeschung_am_hub_laesst_den_letzten_admin_am_elw_aktiv() {
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+    let sicherung = sicherung_log(&hub).await;
+    let (_, lokal) = hub_admin_am_elw(&hub, &elw).await;
+    ohne_lokale_admins(&elw, lokal).await;
+    hub_verliert(
+        &hub,
+        sicherung,
+        &["DELETE FROM benutzer WHERE benutzername = 'annaadmin'"],
+    )
+    .await;
+    melden(&elw).await;
+    melden(&elw).await;
+    assert_eq!(rolle_und_aktiv(&elw, lokal).await, ("admin".into(), 1));
+    assert_eq!(
+        anzahl(
+            &elw.pool,
+            &format!(
+                "SELECT COUNT(*) FROM stammdaten_herkunft \
+                 WHERE art = 'konto' AND lokaler_schluessel = '{lokal}'"
+            )
+        )
+        .await,
+        0,
+        "das Konto gehört jetzt dem ELW"
+    );
+    let hinweise = hinweise_in_db(&elw).await;
+    assert!(
+        hinweise
+            .iter()
+            .any(|h| h.contains("„annaadmin“ ist am Hub gelöscht und bleibt hier Admin")),
+        "{hinweise:?}"
+    );
+}
+
 /// LLH-1702, Spec `eingabegrenzen` („Anzeigename von außen wird gekürzt übernommen“): ein
 /// Bestandsname am Hub über der Grenze kommt am ELW mit seinen ersten 200 Zeichen an, das Konto
 /// entsteht trotzdem, und die Kopplung bekommt dafür keinen Hinweis.
