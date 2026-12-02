@@ -726,6 +726,51 @@ async fn speicherhinweis_einmal_an_die_einsatzleitung() {
     assert_eq!(speicherhinweise(&pool, "zweite").await, 0);
 }
 
+/// LLH-2238: Die Sperre hängt am Merker des Einsatzes, nicht an der Benachrichtigungszeile.
+/// Ist die Zeile weg (aufgeräumt oder nie lokal entstanden), bleibt es innerhalb von 24 h bei
+/// dem einen Hinweis; liegt der letzte länger zurück, kommt der nächste.
+#[tokio::test]
+async fn speicherhinweis_hoechstens_einmal_in_24_stunden() {
+    let (app, pool) = common::setup_mit_state(|s| {
+        s.speicher.einsatz_hinweis_ab = 1;
+    })
+    .await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/attachments");
+    let (s, t) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    assert_eq!(speicherhinweise(&pool, "admin").await, 1);
+
+    sqlx::query("DELETE FROM benachrichtigung WHERE art = 'speicher_kontingent'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, t) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    assert_eq!(
+        speicherhinweise(&pool, "admin").await,
+        0,
+        "innerhalb von 24 h kein zweiter Hinweis"
+    );
+
+    sqlx::query(
+        "UPDATE einsatz_speicher_hinweis SET gemeldet_at = datetime('now', '-25 hours') \
+         WHERE einsatz_id = ?",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, t) = hochladen(&app, &uri, &admin, "foto.jpg", MINI_JPEG).await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    assert_eq!(
+        speicherhinweise(&pool, "admin").await,
+        1,
+        "nach 24 h wieder ein Hinweis"
+    );
+}
+
 #[tokio::test]
 async fn unter_der_hinweisgrenze_kein_hinweis() {
     let (app, pool) = setup_mit_pool().await;
