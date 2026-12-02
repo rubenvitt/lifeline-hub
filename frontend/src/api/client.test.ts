@@ -179,7 +179,12 @@ describe('apiSend', () => {
       }),
     );
 
-    await apiSend('/api/offline-ding', 'POST', {}, { offlineQueueBenutzerId: 17, offlineQueueInstanz: 'k1' });
+    await apiSend(
+      '/api/offline-ding',
+      'POST',
+      {},
+      { offlineQueueBenutzerId: 17, offlineQueueInstanz: 'k1' },
+    );
     await apiSend('/api/offline-ding', 'POST', {}, { offlineQueueBenutzerId: 17 });
 
     expect(koepfe).toEqual(['k1', null]);

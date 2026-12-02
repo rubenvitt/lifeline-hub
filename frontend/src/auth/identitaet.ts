@@ -45,7 +45,10 @@ export function besitzerPasst(
 ): boolean {
   if (gespeichert == null) return false;
   const [gid, gkennung] = gespeichert.split('@', 2);
-  return gleicheIdentitaet({ id: Number(gid), speicher_kennung: gkennung }, { id, speicher_kennung: kennung });
+  return gleicheIdentitaet(
+    { id: Number(gid), speicher_kennung: gkennung },
+    { id, speicher_kennung: kennung },
+  );
 }
 
 /** Die Speicherkennung, unter der dieser Tab gerade vormerkt. Gesetzt vom `AuthProvider`
