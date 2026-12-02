@@ -28,6 +28,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
+
 jobs:
   desktop:
     name: ${{ matrix.name }}
@@ -117,7 +122,9 @@ jobs:
           ist="$(cargo metadata --format-version 1 --no-deps | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packages.find((p) => p.name === "lifeline-desktop").version')"
           [ "$ist" = "$VERSION" ] \
             || { echo "FEHLER: lifeline-desktop trägt $ist, erwartet $VERSION." >&2; exit 1; }
-          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES"
+          # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
+          # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
+          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES" -- --locked
 
       # Tauri notarisiert nur die App, das .dmg signiert es bloß. Gatekeeper beurteilt beim ersten
       # Öffnen aber das geladene Image (LFH-722, D5 in
@@ -292,9 +299,27 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
 
+      # Das Ablage-Skript vom Stand dieses Workflows, nicht vom Tag (LLH-2214): ein Nachbau eines
+      # älteren Tags, per Handstart von einem Branch, kennt es sonst nicht. Ohne `ref` holt der
+      # Checkout den Commit des Laufs; bei `--ref <tag>` (release.yml) ist das der Tag selbst.
+      - name: Ablage-Skript (Stand dieses Workflows)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: werkzeug
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      # NIE ERSETZEN (LLH-2214, ADR-0133): am Entwurf (stabile Tags, vor der Freigabe) ersetzt der
+      # Upload, am veröffentlichten Release (Vorabkanäle, nach der Freigabe) nie. Ohne `--streng`:
+      # ein signiertes Paket ist nicht reproduzierbar; abweichende Pakete übergeht das Skript mit
+      # Warnung. Fehlen Pakete UND weichen andere ab (Satz aus zwei Bauten), ist der Schritt rot
+      # und lädt nichts. `latest.json` (jeder Lauf hat ein neues `pub_date`) ersetzt es nur, wenn
+      # das neue jede Plattform des alten mit gleicher Signatur und URL enthält: so reicht
+      # „Re-run failed jobs“ eine Plattform nach, deren Bau beim ersten Lauf scheiterte
+      # (docs/betrieb/desktop-app.md, „Release-Ablauf“).
       - name: latest.json erzeugen und hochladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -304,4 +329,4 @@ jobs:
           set -euo pipefail
           mise exec -- node scripts/release/desktop-manifest.mjs --dir versand --tag "$TAG" --repo "$GH_REPO"
           ls -lh versand
-          gh release upload "$TAG" versand/* --clobber
+          werkzeug/scripts/release/assets-ablegen.sh "$TAG" versand/*

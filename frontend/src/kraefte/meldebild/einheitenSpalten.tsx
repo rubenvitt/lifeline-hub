@@ -54,9 +54,12 @@ const EINZUG_PX = 16;
 export function EinheitZelle({
   zeile: l,
   ctx,
+  onOeffne,
 }: {
   zeile: ListenZeile;
   ctx: EinheitenSpaltenKontext;
+  /** Der Name öffnet den Seitenblick dieser Zeile (LLH-2249), statt nach Einheiten zu springen. */
+  onOeffne?: (key: string) => void;
 }) {
   const z = l.zeile;
   const zusatz = [z.zusatz, z.abschnitt].filter(Boolean).join(' · ') || null;
@@ -70,6 +73,7 @@ export function EinheitZelle({
         zeile={{ ...z, zusatz }}
         einsatzId={ctx.einsatzId}
         gesperrt={ctx.sprungGesperrt}
+        onName={onOeffne ? () => onOeffne(l.key) : undefined}
       />
     </span>
   );

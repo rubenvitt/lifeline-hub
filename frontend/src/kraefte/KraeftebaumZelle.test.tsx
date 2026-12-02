@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
 import { renderMitProviders } from '../test/utils';
 import KraeftebaumZelle, { gruppenText } from './KraeftebaumZelle';
 import { besatzungText, besatzungZeilen, fremdText } from './kraeftebaumKern';
@@ -170,6 +170,39 @@ describe('KraeftebaumZelle', () => {
       expect(screen.getByText(t).style.fontFamily, t).toBe(text.style.fontFamily);
       expect(screen.getByText(t).style.fontVariantNumeric, t).toBe('tabular-nums');
     }
+  });
+});
+
+describe('KraeftebaumZelle — Name als Knopf (LLH-2249)', () => {
+  it('mit onName ist der Name ein Knopf statt eines Sprungs', () => {
+    const onName = vi.fn();
+    renderMitProviders(
+      <KraeftebaumZelle zeile={finde('eh-1')} einsatzId={7} gesperrt={offen} onName={onName} />,
+    );
+    expect(screen.queryByRole('link', { name: 'Zug 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zug 1' }));
+    expect(onName).toHaveBeenCalledTimes(1);
+  });
+
+  it('der Knopf steht auch ohne Recht auf Einheiten, wo sonst nur Text stünde', () => {
+    const onName = vi.fn();
+    renderMitProviders(
+      <KraeftebaumZelle
+        zeile={finde('eh-1')}
+        einsatzId={7}
+        gesperrt={(m) => m === 'einheiten'}
+        onName={onName}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Zug 1' }));
+    expect(onName).toHaveBeenCalledTimes(1);
+  });
+
+  it('der Knopf erbt die Schrift des Namens (Gewicht der Einheitenzeile)', () => {
+    renderMitProviders(
+      <KraeftebaumZelle zeile={finde('eh-1')} einsatzId={7} gesperrt={offen} onName={() => {}} />,
+    );
+    expect(screen.getByRole('button', { name: 'Zug 1' }).style.font).toBe('inherit');
   });
 });
 

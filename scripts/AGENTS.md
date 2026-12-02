@@ -6,7 +6,7 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `release/assets-ablegen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `mise-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
 `check-openspec-eingefroren.sh` + `check-plugin-pins.mjs` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
@@ -15,7 +15,8 @@ Lücke, mit `IOS_SWIFT_PFLICHT=1` wie in der CI rot) →
 `cargo build --bin lifeline-hub` + `cargo check -p karten-service` (Schritt 19, Bündel `rust` und
 allein `binaer`, LLH-2033/LLH-2038) →
 `gradlew -p android/kern test` und `gradlew -p android/helferkern test` (Schritt 20, Bündel `android`, LLH-1989; ohne Java 17+ eine
-Lücke, mit `ANDROID_KERN_PFLICHT=1` rot).
+Lücke, mit `ANDROID_KERN_PFLICHT=1` rot) →
+`check-cargo-lock.test.sh` + `check-cargo-lock.sh` (Schritt 22, Bündel `schnell`, LLH-2213).
 Außerhalb des vollen Laufs: Schritt 17 (`--nur baut`, nur kompilieren) als schneller lokaler
 Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - **Native Design-Tokens** (Helfer-Apps, Schritt 21, Bündel `schnell`): `Tokens.swift`
@@ -25,6 +26,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Byte für Byte (rot bei Abweichung oder fehlender Datei). Nie von Hand ändern, nie einen Wert
   nativ erfinden: ein neuer Token kommt in `tokens.json`. `bereiche.sh` ordnet `tokens.json`, den
   Erzeuger und den Wächter dem Frontend (nur `tokens.json`), iOS und Android zu.
+- **Cargo.lock nachgezogen** (LLH-2213, Schritt 22, Bündel `schnell`): Release und Bau übersetzen
+  mit `--locked` (`scripts/build-release.sh`, `artefakte.yml`, `desktop.yml` als
+  `cargo tauri build … -- --locked`, `e2e.yml`); die Testschritte (3, 4, 15, 17, 19) ohne.
+  `scripts/check-cargo-lock.sh` fährt `cargo metadata --locked` (Sekunden, baut nichts, schreibt
+  die Lock nicht) und meldet „Cargo.lock nicht nachgezogen“; ein anderer Fehler bleibt rot, aber
+  ohne diesen Grund. Abhilfe: die Lock nachziehen und mitcommitten. Ein neuer Release- oder
+  Bau-Aufruf von Cargo bekommt `--locked`.
 - **Server-Binary ohne Dev-Abhängigkeiten** (LLH-2033): Jeder Rust-Schritt mit Testzielen, auch
   `--nur baut` (`--all-targets`), übersetzt mit den Features der Dev-Abhängigkeiten
   (`webauthn-rs/danger-credential-internals`, `tokio/test-util`, …). Was ein Feature nur über sie
@@ -225,24 +233,32 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `scripts/check-toolversionen.sh`, Schritt 12, Bündel `schnell`, Selbsttest daneben):
   - **Node und pnpm stehen nur in `[tools]` von `mise.toml`**: Skripte rufen
     `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
-    `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages)
-    und der Devcontainer spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
+    `engines.node` (Wurzel, `frontend/`, `website/`) und `website/.node-version` (Cloudflare Pages)
+    spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
     `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills. Vitest bricht unter einer anderen
     Node-Hauptversion als `engines.node` vor dem ersten Test ab (`frontend/src/test/suitenNode.ts`,
     LLH-2134).
   - **mise selbst:** jeder Aufruf von `jdx/mise-action` trägt `version:` im `with:`, alle
     dieselbe Zahl; gehoben wird überall in einem Commit. Ohne `version:` lädt die Action das
-    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Ein `mise.lock` gibt
-    es noch nicht.
+    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Der Devcontainer
+    holt mise über `scripts/mise-installieren.sh` (Version und SHA-256 je Linux-Architektur nur
+    dort), dieselbe Zahl wie die Workflows.
+  - **Prüfsummen in `mise.lock`** (LLH-2355): je Werkzeug und Plattform aus `lockfile_platforms`
+    (`[settings]` in `mise.toml`) URL und `sha256`. Jeder Workflow mit `jdx/mise-action` setzt
+    `MISE_LOCKED: 1` im obersten `env:` (wiederverwendete Workflows erben das env nicht), der
+    Devcontainer installiert mit `MISE_LOCKED=1 mise install`. mise ab 2026.11.10. Wer Node oder
+    pnpm hebt, führt `mise lock` aus und committet beide Dateien; in der Cloud-Sitzung geht das
+    nicht (GitHub-Release-Dateien gesperrt), dann auf einem Rechner mit Netz.
   - **Rust steht nur in `rust-toolchain.toml`**, als exakte Version `MAJOR.MINOR.PATCH` (kein
     Kanal), Profil `minimal` mit `rustfmt` und `clippy`. Workflows rufen
     `rustup toolchain install --no-self-update` ohne Toolchain; Ziele und `llvm-tools-preview`
     holt nur der Job, der sie braucht (`rustup target add …`, `rustup component add …`). Kein
     Kanal und keine Zahl als Argument von rustup, kein `cargo +…`, keine Toolchain-Action. Lokal
     und im Devcontainer installiert rustup die Version beim ersten `cargo` selbst; `mise.toml`
-    verwaltet Rust nicht. **Heben** von Hand im montäglichen Sammel-PR (Cargo-Gruppe
-    `rust-minor-und-patch` von Dependabot), frühestens 14 Tage nach dem Erscheinen der Version,
-    Patch-Releases ebenso; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
+    verwaltet Rust nicht. **Heben:** Dependabot schlägt die neue Version vor (Ökosystem
+    `rust-toolchain` in `.github/dependabot.yml`, LLH-2356, `cooldown` 14 Tage wie bei cargo,
+    Patch-Releases ebenso; der Wächter verlangt den Eintrag und die gleiche Frist). Übernommen wird
+    sie im montäglichen Sammel-PR; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
     (rustfmt). Neue Warnungen oder Formatänderungen gehören in denselben PR.
   - **nasm** auf dem macOS-Runner (`artefakte.yml`, Job `bauen`) nur über
     `scripts/nasm-installieren.sh`: Version und SHA-256 stehen nur dort, gebaut wird aus dem
@@ -333,6 +349,20 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   startet keinen Workflow. Ein neuer Artefakt-Job, der zum Release gehört, gehört in die
   `needs` und die Bedingung von `freigeben`. Betrieb bei rotem Bau: `docs/betrieb/desktop-app.md`,
   „Release-Ablauf“.
+- **Ein veröffentlichtes Release ändert sich nicht** (LLH-2214, ADR-0133): Assets eines
+  Versions-Release legt nur `scripts/release/assets-ablegen.sh` ab (Selbsttest in Schritt 8), aus
+  einem Sparse-Checkout `werkzeug/` am Stand des Workflows. Am Entwurf ersetzt es, am
+  veröffentlichten Release lädt es nur Fehlendes hoch (Vergleich über `digest` der Release-API);
+  eine vorhandene Datei mit anderem Inhalt ist mit `--streng` rot, sonst eine Warnung; fehlende
+  und abweichende zugleich sind immer rot. Ausnahme ohne `--streng`: `latest.json` wird ersetzt,
+  wenn das neue jede Plattform des alten mit gleicher Signatur und URL enthält. `veroeffentlichen`
+  fährt vor der Attestation `--streng --nur-pruefen`. Asset-Namen nur aus `A-Z a-z 0-9 . _ + -`
+  (sonst Exit 2). `--clobber` direkt an `gh release upload` steht nur an Kanal-Releases und dort
+  mit der Marke `# kanal-asset: ersetzt gewollt` am Ende derselben Zeile; der Wächter in
+  `ci-stufen.test.sh` lässt sonst keins zu. Die Docker-Jobs pushen keine Version neu, deren
+  Release veröffentlicht ist; ihr Wächter ruft `wiederholen.sh` aus `werkzeug/`, nie aus dem
+  Checkout des Tags. Der Job `abbilder` hängt `abbilder.json` (Abbilder per Digest) ans Release
+  und gibt es an `deployment.yml` weiter, das es als Objekt `payload.abbilder` meldet.
 - **Drittanbieter-Quellen** (LFH-1000): `artefakte.yml` hängt an jedes Release den Hinweis und
   das Paket mit dem Quelltext der LGPL-Bibliotheken (`scripts/release/drittanbieter-quellen.sh`,
   Stände gepinnt mit Commit in `drittanbieter-quellen.txt`, Selbsttest in Schritt 8). Ein neuer
@@ -350,8 +380,9 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   hängt sie als `lifeline-hub-<version>-LIZENZ.txt` ans Release und vergleicht im Starttest die
   Ausgabe des Abbilds mit der Datei. Kein Lizenztext an anderer Stelle, README und Doku verweisen.
 - **Advisories** (`scripts/check-deps.sh`): Rust `.cargo/audit.toml` (Ignorierliste mit
-  Begründung); Frontend nur `overrides` in `frontend/pnpm-workspace.yaml`, jeder `high`-Fund bricht
-  (`--audit-level=high`).
+  Begründung); npm je Paket mit eigenem Lockfile (`website/`, `frontend/`, Wurzelpaket, dieselbe
+  Liste `PAKETE` wie die Karenzzeit, LLH-2213) nur `overrides` in der `pnpm-workspace.yaml` dieses
+  Pakets, jeder `high`-Fund bricht (`--audit-level=high`); die Meldung nennt das Lockfile.
   **Kein leerer `auditConfig.ignoreGhsas`-Block** (ein Eintrag ohne Verstoß gilt selbst als
   Verstoß). Overrides pflegen Bereich **und** Zielversion. Der Audit prüft das **Lockfile** in
   einem Wegwerf-Verzeichnis (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`; nie
@@ -366,3 +397,16 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   von Dependabot, die dessen `cooldown` umgehen. Selbsttest `scripts/check-karenzzeit.test.sh`.
   Scheitert in der CI schon der Frontend-Install daran, fährt der Job `schnell` (`pr.yml` und
   `ci.yml`) das Skript direkt danach (`if: failure()`), damit die Erklärung dasteht.
+- **Karenzzeit für Crates und Actions** (LLH-2213, `.github/dependabot.yml`, `cooldown`): eine
+  Crate-Version kommt erst **14 Tage** nach ihrer Veröffentlichung ins `Cargo.lock`, eine Action
+  (neuer SHA) und eine Gradle-Abhängigkeit erst nach **7 Tagen**; das gilt auch für Hebungen von
+  Hand. Kein Wächter rechnet das nach (anders als bei npm): wer hebt, prüft das Datum auf
+  crates.io bzw. am Release. Sicherheits-Updates umgehen den `cooldown` und dürfen früher.
+  - **Ausnahmen** stehen als Kommentar direkt am Eintrag im `Cargo.toml` (bzw. am `uses:` im
+    Workflow): Begründung, Datum der Hebung und Alter der Version, Version fest gepinnt (`=x.y.z`),
+    damit kein `cargo update` sie still weiterhebt. Beispiel: `mdns-sd` im Wurzel-`Cargo.toml`.
+  - **Pfad-Crates ohne Quelle** (`vendor/`, eingebunden über `[patch.crates-io]`) sieht
+    `cargo audit` nicht: ohne Registry-Quelle gleicht er sie gegen keine Advisory ab. Bei jedem
+    Advisory-Lauf, der etwas meldet, und bei jeder Hebung der Upstream-Crate deshalb die
+    `PATCH.md` der Kopie lesen und Advisories zu Upstream-Crate und -Version (dort genannt) von
+    Hand prüfen (`vendor/matrix-sdk-sqlite/PATCH.md`, „Advisories“).

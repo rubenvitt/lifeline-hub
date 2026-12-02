@@ -26,13 +26,11 @@
   // `docker-content-digest`).
   "image": "mcr.microsoft.com/devcontainers/rust:2.1.7-1-bookworm@sha256:99196945fec17043ebd2d802b01c9700a68e51722a009612fbc3ab31c1cf325d",
 
-  "features": {
-    // Node exakt wie `[tools]` in mise.toml (LFH-773; scripts/check-toolversionen.sh prüft
-    // den Gleichlauf). pnpm kommt über corepack im post-create aus dem packageManager-Feld
-    // von frontend/package.json.
-    "ghcr.io/devcontainers/features/node:1": {
-      "version": "26.13.1"
-    }
+  // Node und pnpm kommen wie in der CI über mise (LLH-2355): post-create.sh installiert mise mit
+  // geprüfter SHA-256 (scripts/mise-installieren.sh) und daraus Node und pnpm gesperrt aus
+  // mise.lock. Kein Node-Feature und kein corepack: beide lüden ohne Prüfsumme aus dem Repo.
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/bin:/home/vscode/.local/share/mise/shims:${containerEnv:PATH}"
   },
 
   "containerEnv": {

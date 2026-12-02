@@ -38,6 +38,11 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   entscheidet `HelferKern` (`Auftraege`, `AuftragAnzeige`, `PagerNutzlast`) mit den Fällen
   `src-tauri/faelle/helfer-auftrag.json`. Die ältere Quittung (`…/acknowledge`) bietet die App
   nicht mehr an. Pager (LLH-2157): Ton `Helfer/App/Pagerton.caf` (nur aus
-  `scripts/helfer/pagerton.sh`), Erinnerungen schickt der Server (`w` im Klartext → „Erinnerung · “). Keine eigene Live-Verbindung: offen lädt die App bei
+  `scripts/helfer/pagerton.sh`), Erinnerungen schickt der Server (`w` im Klartext → „Erinnerung · “).
+  Critical Alerts (LLH-2158): die App fragt `.criticalAlert` mit und meldet `critical_alerts` bei
+  der Push-Anmeldung (neu, sobald sich die Einstellung ändert); nur dann schickt der Server die
+  Relais-Stufe `kritisch`, und der Mitteilungsdienst nimmt den Pagerton als kritischen Ton. Das
+  Entitlement `com.apple.developer.usernotifications.critical-alerts` kommt erst nach Apples
+  Freigabe in `LifelineHelfer.entitlements`; ohne Profil dafür scheitert das Signieren. Keine eigene Live-Verbindung: offen lädt die App bei
   Push und beim Öffnen neu. Aufträge nie auf die Platte. Mitteilungen abgelehnt → Hinweis in
   „Angemeldet“.

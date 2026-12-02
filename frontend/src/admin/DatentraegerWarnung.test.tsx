@@ -3,11 +3,11 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
-import { adminFixture, benutzerFixture } from '../test/fixtures';
-import type { BenutzerAnzeige, DatentraegerStatus } from '../api/types';
+import { adminFixture, betreiberFixture, benutzerFixture } from '../test/fixtures';
+import type { DatentraegerStatus, MeAntwort } from '../api/types';
 import DatentraegerWarnung, { betroffeneOrte } from './DatentraegerWarnung';
 
-const admin = adminFixture({ anzeigename: 'Chef' });
+const admin = betreiberFixture({ anzeigename: 'Chef' });
 const fuehrungskraft = benutzerFixture({ id: 2, anzeigename: 'Eva', org_rolle: 'fuehrungskraft' });
 
 const UNVERSCHLUESSELT: DatentraegerStatus = {
@@ -22,7 +22,7 @@ const UNVERSCHLUESSELT: DatentraegerStatus = {
   ],
 };
 
-function setup(me: BenutzerAnzeige, status: DatentraegerStatus) {
+function setup(me: MeAntwort, status: DatentraegerStatus) {
   let abrufe = 0;
   let sitzung = 0;
   server.use(
@@ -79,6 +79,14 @@ describe('DatentraegerWarnung (LFH-1100)', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     expect(abrufe()).toBe(0);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  /** LLH-2222: Der Server-Rechner gehört dem Betreiber, nicht dem Admin einer Org. */
+  it('fragt für einen Admin ohne Betreiberrolle gar nicht erst', async () => {
+    const { abrufe, sitzung } = setup(adminFixture({ anzeigename: 'Nachbar' }), UNVERSCHLUESSELT);
+    await waitFor(() => expect(sitzung()).toBe(1));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(abrufe()).toBe(0);
   });
 });
 

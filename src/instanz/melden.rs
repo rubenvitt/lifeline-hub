@@ -485,13 +485,16 @@ async fn finde_neue_adresse(
     }
     // Nur Ankündigungen mit Kennung UND Fingerabdruck der Gegenstelle: eine gefälschte mit
     // fremdem Schlüssel kommt gar nicht erst in Frage (die Aussage prüft ohnehin die Signatur).
-    let fingerabdruck = super::basis32::parse_b64(&kopplung.gegenueber_schluessel)
-        .map(|b| super::basis32::fingerabdruck(&b))
-        .unwrap_or_default();
+    // Mit diesem Schlüssel signierte Adressen zuerst, die neueste Ankündigung zuerst (LLH-2341).
+    let Some(schluessel) = super::basis32::parse_b64(&kopplung.gegenueber_schluessel)
+        .and_then(|b| <[u8; 32]>::try_from(b).ok())
+    else {
+        return Ok(Err(None));
+    };
     let gefunden = super::entdeckung::suche_kennung(
         pool,
         &kopplung.gegenueber_kennung,
-        &fingerabdruck,
+        &schluessel,
         super::entdeckung::SUCHDAUER,
     )
     .await?;
