@@ -1,3 +1,65 @@
+## [1.0.0-alpha.209](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.208...v1.0.0-alpha.209) (2026-12-02)
+
+### Wichtige Änderungen
+
+- **Content-Security-Policy jetzt verbindlich:** Das eingebettete Frontend erzwingt die vollständige Content-Security-Policy (CSP). Bisher wurden Verstöße nur gemeldet. Falls im Betrieb etwas blockiert wird, schaltet der neue Startparameter `--csp-nur-bericht` (Umgebungsvariable `LIFELINE_CSP_NUR_BERICHT`) zurück: Erzwungen wird dann nur die Mindest-CSP, die volle Policy meldet Verstöße nur noch. Beim Start erscheint in diesem Fall eine Warnung. Bereits installierte Offline-Fassungen der App bieten danach eine Aktualisierung an und laden die Seite mit den gelockerten Vorgaben neu.
+- **Neuer Endpunkt für CSP-Verstöße:** `POST /api/csp-reports` nimmt Berichte über Verstöße an, ohne Anmeldung. Ins Log kommen nur die verletzte Regel, die Herkunft der blockierten Quelle und die Seitenart, nie Seitenadressen oder Inhalte. Die Einträge sind gedrosselt.
+- **Direkte Kartenquellen nur noch über https:** Eine direkte Kartenquelle mit http-Adresse lässt sich nicht mehr anlegen oder auf eine solche Adresse ändern (422). Für Quellen über den Proxy gilt das nicht. Bestehende http-Quellen lassen sich weiter umbenennen oder abschalten. In der Verwaltung sind sie mit „lädt nicht (http)“ markiert.
+- **Kopplungscode bindet die Adresse:** Ein Standard-Kopplungscode wird nur noch zusammen mit der Adresse ausgestellt, unter der die andere Instanz die ausstellende erreicht. Beim Einlösen nennt die Gegenstelle diese Adresse signiert, und gekoppelt wird nur, wenn es genau die benutzte Adresse ist. Eine Gegenstelle, die keine Adresse nennt, wird abgewiesen. Codes „vor Ort“ binden keine Adresse.
+- **Frist für lesende Datenbankabfragen:** Lesende Abfragen werden nach 5 Sekunden abgebrochen und mit 503 beantwortet. So halten abgebrochene Anfragen keine Datenbankverbindung mehr fest.
+- **Datenbankmigrationen:** Dieses Release bringt mehrere Migrationen mit:
+  - Die Herkunft gespiegelter Daten wird je Einsatz eindeutig, die zugehörigen Datenbank-Trigger werden neu angelegt.
+  - Die Adressbindung für Kopplungscodes wird gespeichert.
+  - Es kommt ein Zähler für Einsatzabschlüsse hinzu.
+
+### Kräfte und Mittel
+
+- In der Seitenansicht einer Einheit in der Kräfteübersicht können Einsatzleitung und Führungspersonal den FMS-Status eines Fahrzeugs direkt setzen, wie in der Fahrzeugliste.
+  - Danach erscheint eine Quittung mit „Rückgängig“. Wird der Wechsel abgelehnt, steht der Grund unter dem Fahrzeug.
+  - Ohne Schreibrecht oder Statuskatalog bleibt der Status nur lesbar.
+- Das Feld „Braucht Aufmerksamkeit“ hält mit der Einheitenliste mit, solange diese angehalten ist:
+  - Die Höhe des Felds bleibt gleich, und Erledigtes bleibt als leere Zeile stehen.
+  - Neue Einträge warten mit dem Hinweis „n neu“.
+  - Ein Klick auf den Hinweis, eine Sortierung, eine Suche oder ein Filter zeigt den neuen Stand.
+
+### Lagekarte
+
+- Ein Webcam-Standbild mit http-Adresse erscheint nicht mehr als leeres Bild. Stattdessen steht dort „Standbild nur über http verfügbar“ mit dem Link „Bild öffnen“.
+
+### Kopplung zwischen Instanzen (ELW und Hub)
+
+- Im Dialog „Code ausstellen“ wird jetzt die Adresse dieser Instanz abgefragt, vorbelegt mit der Adresse im Browser. Der Code-Dialog zeigt die gebundene Adresse. „Code vor Ort“ bleibt ein Klick.
+- Gibt eine Instanz die Führung ab, wird auch die Helfer-Einladung widerrufen. Ein alter Helfer-QR-Code nimmt nach dem Zurückholen der Führung keine Anmeldungen mehr an.
+- Hat die führende Instanz ohne Netz abgeschlossen und den Einsatz innerhalb von 24 Stunden wieder geöffnet, erkennt der Spiegel den verpassten Abschluss jetzt. Er beendet dann einmal alle Zugänge: Lagebild-Links, Gerätekopplungen, Freigaben für Maschinenzugänge, Drohnenquellen und Helfer-Einladungen.
+- Nachgeladene Inhalte wie Bilder werden an den richtigen Einsatz gebunden. Ein eigenes Bild bleibt nicht mehr dauerhaft auf „wird geholt“, und verwaiste Einträge belegen kein Kontingent mehr.
+- Löschungen kommen bei der Gegenstelle zuverlässig an, auch wenn die Datensatz-Nummer inzwischen in einem anderen Einsatz neu vergeben wurde. Verweise zeigen nicht mehr versehentlich auf Datensätze eines anderen Einsatzes.
+- Nach einem eigenen Widerruf tauscht die meldende Seite keine Führungsdaten mehr mit dem früheren Gegenüber aus.
+- Die Suche nach einer neuen Adresse der Gegenstelle und die Liste der Instanzen im lokalen Netz sind gegen Störer im Netz gehärtet. Langsame oder gefälschte Adressen bremsen die Suche nicht mehr und können keine echten Instanzen verdrängen.
+- Abgelehnte Anfragen anderer Instanzen erscheinen im Log als Sammelzeile: höchstens eine je Minute und Grund. Fremde Kennungen stehen dort nur gekürzt.
+
+### Anbindungen und Webhooks
+
+- An einem gekoppelten ELW und an einer widerrufenen Anbindung lässt sich ein Webhook nur noch entfernen. Bearbeiten, Einrichten, Testen und „Wieder aufnehmen“ stehen dort nicht mehr zur Verfügung. Ein Hinweis nennt den Grund.
+- Ruht ein Webhook, etwa während einer Kopplung mit einem Hub oder bei abgelaufenem Zugang, beendet das eine laufende Störung. Danach beginnt die 24-Stunden-Frist bis „angehalten“ neu, statt dass der erste neue Fehler den Webhook sofort anhält.
+
+### Verwaltung und Sicherheit
+
+- „Sitzungen beenden“ beendet jetzt auch die iOS-Push-Benachrichtigungen der Person. Ein verlorenes iPhone bekommt danach keine Meldungen mehr. Das gilt auch für:
+  - Einmalpasswort
+  - Zurücksetzen des zweiten Faktors und Notfall-Reset
+  - Passkeys mit Sitzungsende
+  - Deaktivieren des Kontos
+  - „ELW verloren“
+
+  Ein Passwortwechsel beendet die Meldungen aller anderen Anmeldungen.
+- Scheitert „Freischalten“ bei einem SSO-Konto, lautet die Meldung jetzt „Nicht freigeschaltet“ statt „Nicht reaktiviert“.
+- Abgewiesene Zugriffe von gesperrten Quellen erscheinen im Log als eine Sammelzeile je Zugangsweg und Minute statt als eine Zeile je Quelle. So füllen viele Angreiferadressen das Journal nicht mehr.
+
+### Betrieb und Installation
+
+- Fristen, die eine gekoppelte Instanz für die Aufbewahrung liefert, werden geprüft. Extreme Werte bringen die Berechnung nicht mehr zum Absturz. Der Löschlauf fängt Fehler ab, statt bis zum Neustart stehen zu bleiben.
+- Für Abhängigkeiten mit gemeldeten Sicherheitslücken (u. a. cross-spawn und minimatch) gibt es aktualisierte Versionen.
+
 ## [1.0.0-alpha.208](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.207...v1.0.0-alpha.208) (2026-12-01)
 
 ### Wichtige Änderungen
