@@ -483,9 +483,10 @@ nicht öffentlich ist.
   taktisch wie „0600/1800“, bei „Datum und Uhrzeit“ wie „06:00/18:00“; im Feld „Wechselzeiten“
   stehen sie immer taktisch.
 - Höchstens ein Modell ist die „Vorgabe der Organisation“. Wer ein anderes als Vorgabe setzt,
-  nimmt dem bisherigen die Markierung ab. Jeder neue Einsatz bekommt eine Kopie der Vorgabe; die
-  Einsatzanlage nennt sie als „Schichtmodell: … (Vorgabe)“. Ohne Vorgabe bekommt ein Einsatz
-  keins.
+  nimmt dem bisherigen die Markierung ab. Ein neuer Einsatz bekommt eine Kopie des Modells seiner
+  Einsatz-Vorlage, wenn sie eines vorgibt, sonst eine Kopie der Vorgabe; die Einsatzanlage nennt
+  es als „Schichtmodell: … (Vorgabe Vorlage)“ oder „Schichtmodell: … (Vorgabe)“. Hat weder die
+  Vorlage noch die Organisation eines, bekommt der Einsatz keins.
 - Ändern und Löschen eines Modells berühren keinen Einsatz, der schon eine Kopie trägt. Im
   Einsatz wird die Vorgabe in den Einstellungen geändert (Kapitel
   [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)).

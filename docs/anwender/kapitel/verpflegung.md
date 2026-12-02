@@ -182,8 +182,10 @@ einem anderen Ort stattfand:
    Zeitfenster …“ (drei Punkte). In der Ausgabeansicht steht „Ausgabe nachtragen“ oben rechts.
    Der Dialog nennt oben Bedarf, Ausgegebenes und Fehlmenge.
 2. Unter „Menge (EP)“ die ausgegebenen Portionen eintragen.
-3. Unter „Empfänger“ bei Bedarf die Einheit oder „Zuführung …“ mit dem Abschnitt wählen. Ist die
-   Menge noch leer, trägt die Auswahl einer Einheit ihre Stärke ein; die Zahl lässt sich ändern.
+3. Unter „Empfänger“ bei Bedarf die Einheit, „Zuführung …“ mit dem Abschnitt oder unter
+   „Betreuungsstelle“ die Stelle wählen. Aufgelöste Einheiten stehen darunter unter „aufgelöst“,
+   geschlossene Betreuungsstellen unter „geschlossen“. Ist die Menge noch leer, trägt die Auswahl
+   einer Einheit ihre Stärke ein; die Zahl lässt sich ändern.
 4. Unter „Stelle“ die Stelle der Ausgabe wählen; die zugeordneten stehen oben.
 5. „Zeitpunkt“ leer lassen für jetzt oder den Zeitpunkt der Ausgabe wählen.
 
@@ -272,10 +274,10 @@ Stelle; mit Stelle nennt die Ausgabe ihre Stelle statt eines Orts.
 
 ### Empfänger
 
-Eine Ausgabe geht an höchstens einen Empfänger: an eine Einheit, die ihr Essen abholt, oder als
-Zuführung an einen Einsatzabschnitt, nie an einzelne Personen. Eine Ausgabe an eine Einheit
-verpflegt auch alle ihre Untereinheiten; die Stärke, die die App vorschlägt, ist deshalb die des
-ganzen Teilbaums. Die Einheiten, ihre Stärke und ihr Eintreffen kommen aus dem Modul Verpflegung
+Eine Ausgabe geht an höchstens einen Empfänger: an eine Einheit, die ihr Essen abholt, als
+Zuführung an einen Einsatzabschnitt oder an eine Betreuungsstelle für die Betroffenen dort, nie an
+einzelne Personen. Eine Ausgabe an eine Einheit verpflegt auch alle ihre Untereinheiten; die
+Stärke, die die App vorschlägt, ist deshalb die des ganzen Teilbaums. Die Einheiten, ihre Stärke und ihr Eintreffen kommen aus dem Modul Verpflegung
 selbst, ohne Namen von Personen; dafür braucht es das Modul Einheiten nicht.
 
 Als noch nicht verpflegt gilt eine Einheit, die eingetroffen ist und in diesem Zeitfenster weder
@@ -284,8 +286,11 @@ Ausgabe zählt nicht. Wer erst nach dem Ende des Zeitfensters eingetroffen ist, 
 Zeitfenster nicht in der Liste. Ohne Eintreffen in der Kräfte-Zeitachse weiß die App nicht, ob die
 Einheit da war; sie steht deshalb gesondert unter „ohne Eintreffen“. Eine Zuführung an einen
 Abschnitt verpflegt keine Einheit, weil sie nicht sagt, wer gegessen hat; die Zeilen der Einheiten
-im Abschnitt nennen sie nur. Eine aufgelöste Einheit steht nicht mehr zur Wahl beim Zählen; im
-Nachtrag lässt sie sich für eine Ausgabe vor der Auflösung wählen.
+im Abschnitt nennen sie nur. Eine Ausgabe an eine Betreuungsstelle verpflegt ebenfalls keine
+Einheit; sie steht unter „Verpflegt“ mit Stelle, Menge und Uhrzeit. Eine aufgelöste Einheit und eine
+geschlossene Betreuungsstelle stehen beim Zählen nicht mehr zur Wahl; im Nachtrag stehen sie
+gesondert, etwa für eine Ausgabe vor der Auflösung oder dem Schließen. Wird eine Betreuungsstelle storniert, bleiben ihre Ausgaben mit
+Menge und Zeitpunkt stehen und zählen weiter, nur ohne Empfänger.
 
 Die Wahl des Empfängers merkt sich die App nicht; sie gilt, bis ein anderes Zeitfenster geöffnet
 wird.
