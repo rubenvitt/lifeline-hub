@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Aufträge, Ort und Personen nicht als Bild in „Letzte Apps“ (LLH-2208).
+        schuetzeUmschalter()
         val testzustand = testzustand(intent)
         val fabrik = HelferModell.Fabrik(testzustand) { Systemdienste(applicationContext) }
         modell = ViewModelProvider(this, fabrik).get(HelferModell::class.java)

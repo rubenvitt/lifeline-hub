@@ -262,8 +262,10 @@ Schlüssel je Kennung im Schlüsselbund, den App und Extension teilen (lesbar na
 Entsperren), und die Zahl der Server in den Einstellungen der App Group. Das Privacy-Manifest
 (`ios/App/PrivacyInfo.xcprivacy`) erklärt dafür UserDefaults mit den Gründen CA92.1 und 1C8F.1,
 kein Tracking und als erhobene Daten nur den genauen Standort (App-Funktion, mit dem Konto
-verknüpft): Ortsfeld und „Mein Standort“ schicken ihn auf Knopfdruck an den Server (LLH-2071). Vorgaben für
-Gerätecode, Sperre und Verlust: [endgeraete.md](endgeraete.md).
+verknüpft): Ortsfeld und „Mein Standort“ schicken ihn auf Knopfdruck an den Server (LLH-2071). Im
+App-Umschalter zeigt die App eine schwarze Fläche statt der Oberfläche, sobald sie nicht mehr vorn
+aktiv ist (LLH-2208); dieselbe Fläche liegt kurz hinter einer Systemabfrage (Standort, Kamera,
+Anmeldung im Browser). Vorgaben für Gerätecode, Sperre und Verlust: [endgeraete.md](endgeraete.md).
 
 ## Grenzen (offen)
 
@@ -305,7 +307,8 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   mit dem Abmelden, dem Einsatzende oder dem Widerruf durch die Einsatzleitung. Gespeichert wird
   nur die letzte Position.“ Für die Prüfung braucht Apple eine Einladung eines Testservers.
 - **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung liegt im Schlüsselbund, sonst nichts
-  außer dem zuletzt eingegebenen Anzeigenamen. Positionen nur im Speicher. Wird die App beendet,
+  außer dem zuletzt eingegebenen Anzeigenamen. Positionen nur im Speicher. Im App-Umschalter
+  zeigt die App nur ihre Grundfarbe, keine Aufträge (LLH-2208). Wird die App beendet,
   endet die Ortung; nach einem Neustart fragt die App, ob sie sie wieder starten soll.
 - **Nicht gemessen:** Akku über 4 h Sanitätsdienst, Hintergrundortung auf echten Geräten,
   Live-Aktivität auf Sperrbildschirm und Dynamic Island. Belegt sind nur Simulator und Tests

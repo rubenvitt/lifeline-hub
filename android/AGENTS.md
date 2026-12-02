@@ -39,6 +39,11 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   keine Ausnahme, kein Pinning, kein Klartext; `onReceivedSslError` bricht immer ab. Nur die
   Download-Hosts des Updaters (`Updateentscheidung.ERLAUBTE_HOSTS`) vertrauen allein den CAs des
   Systems (`domain-config`, geprüft in `NetzvertrauenTest`).
+- **Umschalter-Schutz** (LLH-2208, auch für die Helfer-App): jede Activity ruft in `onCreate`
+  `schuetzeUmschalter()` (`Umschalterschutz.kt`), ab API 33 `setRecentsScreenshotEnabled(false)`;
+  „Letzte Apps“ zeigt dann kein Bild des Inhalts. Nie `FLAG_SECURE`: Bildschirmfotos zur
+  Lagedokumentation bleiben erlaubt. Unter API 33 gibt es keinen Weg ohne `FLAG_SECURE`, dort zeigt
+  der Umschalter den Inhalt weiter (bewusst). Geprüft in `UmschalterschutzTest` beider Apps.
 - **Wire-Format im Init-Skript:** Kennung und Befehle stehen im Kopf von
   `android/app/src/main/assets/huelle.js`. Wire-Namen sind englisch und danach fest; Vitest
   führt das Skript aus (`frontend/src/test/huelle.ts`, `frontend/src/huelle/androidHuelle.test.ts`),

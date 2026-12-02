@@ -17,6 +17,12 @@ hat eigene Regeln in `ios/Helfer/AGENTS.md`.
   Hauptframe und von der Origin des aktiven Servers an; nach einem Wechsel gilt sofort die neue.
   Jeder Server hat seinen eigenen Datenspeicher (`WKWebsiteDataStore(forIdentifier:)` mit der
   UUID des Eintrags).
+- **Umschalter-Schutz** (LLH-2208, auch für die Helfer-App): die Wurzelansicht trägt
+  `.umschalterschutz(<Hintergrundfarbe>)` (`ios/App/Umschalterschutz.swift`): solange `scenePhase`
+  nicht `.active` ist, also schon bei `.inactive`, deckt ein eigenes Fenster über allen Fenstern der
+  App (auch Blätter und Dialoge) den Inhalt mit einer einfarbigen Fläche, ohne Text. Systemabfragen
+  (Standort, Kamera, Face ID, Anmeldung im Browser) setzen die App auf `.inactive`; dahinter liegt
+  dann die Fläche, hingenommen. Blätter und Dialoge der App ändern `scenePhase` nicht.
 - **Standort** (LLH-2071, ADR-0093): `huelle.js` ersetzt `navigator.geolocation` durch die
   Brücke (`location_current`, `location_watch`, `location_clear`, Rückkanal
   `__LIFELINE_LOCATION__`). Ob gefragt wird und was geht, entscheidet `Brueckenausfuehrung`, an wen

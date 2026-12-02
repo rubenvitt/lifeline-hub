@@ -187,8 +187,10 @@ war er aktiv, wird der erste übrige aktiv. Ist die Datei aus einem anderen Grun
 die App sie als `server.defekt.json` beiseite und beginnt leer. Schalter, Kanal und Stand des Updaters liegen in
 den Einstellungen der App. Die App nimmt an keiner Cloud-Sicherung teil (`allowBackup="false"` in
 `android/app/src/main/AndroidManifest.xml`); nach einer Neuinstallation sind Server und
-Anmeldungen weg. Vorgaben für Bildschirmsperre, Gemeinschaftsgeräte und Verlust:
-[endgeraete.md](endgeraete.md).
+Anmeldungen weg. Ab Android 13 zeigt „Letzte Apps“ statt eines Bildes der Oberfläche eine leere
+Karte, in der Lifeline-App wie in der Helfer-App (LLH-2208); auf Android 10 bis 12 bleibt das Bild,
+weil es dort nur mit gesperrten Bildschirmfotos ginge. Vorgaben für Bildschirmsperre,
+Gemeinschaftsgeräte und Verlust: [endgeraete.md](endgeraete.md).
 
 ## Updates
 
@@ -392,6 +394,8 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
   Statusleiste.
 - [ ] Haptik auf dem Tablet (ohne Vibrationsmotor: kein Fehler) und auf einem Handy; spürt man
   `CONFIRM` und `REJECT` unter One UI?
+- [ ] „Letzte Apps“ mit offener Lagekarte (Android 13+): die Karte der App zeigt keinen Inhalt;
+  ein Bildschirmfoto in der App geht weiter.
 
 **Updates** (braucht zwei aufeinanderfolgende Alphas)
 
