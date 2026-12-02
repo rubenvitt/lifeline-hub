@@ -38,7 +38,7 @@ Gedruckt werden können unter anderem:
 - die Hilfe.
 
 Keinen eigenen Druck haben Einheiten und Fahrzeuge: Sie stehen samt Besatzung im Druck der
-Kräfteübersicht ([Meldebild](meldebild.md)). Meldungen stehen im Einsatztagebuch und kommen mit
+[Kräfteübersicht](meldebild.md). Meldungen stehen im Einsatztagebuch und kommen mit
 dessen Druck aufs Papier. Die Liste der Lageberichte druckt sich nicht; jeder Lagebericht druckt
 sich auf seiner eigenen Seite.
 

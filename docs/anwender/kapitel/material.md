@@ -232,14 +232,19 @@ Ad-hoc-Posten bekommt die Art aus dem Dialog und wechselt sie über das Zeilenme
 - **Gerät:** steht je Stück im Einsatz, mit Menge 1 und einem der fünf Status. Wer zwei Tragen
   braucht, disponiert sie zweimal. Ein Gerät mit Bestandsnummer ist ein bestimmtes Stück und
   steht höchstens einmal im Einsatz; erst wenn es aus dem Einsatz genommen ist, lässt es sich
-  wieder disponieren. Steht ein solches Stück aus älterem Bestand doch zweimal im Einsatz oder
-  als Verbrauchsgut mit Menge über 1, tragen seine Zeilen die Marke „doppelt“. Sie verschwindet,
-  sobald eine der Zeilen aus dem Einsatz genommen ist oder der Posten als Gerät geführt wird.
+  wieder disponieren. Steht ein solches Stück doch zweimal im Einsatz oder als Verbrauchsgut
+  mit Menge über 1, etwa weil es im Materialstamm erst nach dem Disponieren zum Gerät wurde oder
+  seine Bestandsnummer bekam, tragen seine Zeilen die Marke „doppelt“. Sie verschwindet, sobald
+  eine der Zeilen aus dem Einsatz genommen ist oder der Posten als Gerät geführt wird.
 - **Verbrauchsgut:** steht mit seiner Menge im Einsatz und kennt nur einsatzbereit, im Einsatz und
   defekt. Was davon ausgegeben ist, zeigt die Mengenzelle als Rest, etwa „30 von 50 übrig“;
   ohne Ausgabe steht nur die Menge. Ist
   alles ausgegeben, heißt der Posten „aufgebraucht“, in der Farbe von „verbraucht“; das ist kein
   eigener Status, sondern folgt aus der Ausgabe.
+
+Altbestand: Posten aus der Zeit vor Gerät und Verbrauchsgut wurden einmal ohne Eintrag im
+Einsatztagebuch umgestellt; was sich dabei änderte, steht in ihrer Bemerkung nach „Umstellung
+Material-Modell:“.
 
 ### Ein Ort je Posten
 
@@ -288,16 +293,6 @@ Endet ein Ort, bleibt der Posten im Einsatz:
 - Eine aufgelöste UHS oder ein aufgelöster Bereitstellungsraum nimmt kein Material mehr an;
   Material, das schon dort liegt, bleibt dort und lässt sich lösen. „Material zuordnen …“ und
   „Material erfassen“ sind dort gesperrt, mit dem Grund „UHS aufgelöst“ bzw. „BR aufgelöst“.
-
-### Umstellung des Bestands
-
-Material, das vor der Einführung von Gerät und Verbrauchsgut disponiert war, wurde einmal
-umgestellt, ohne Eintrag im Einsatztagebuch: Ein Posten mit Menge über 1 oder aus einem
-Verbrauchsgut-Stamm ist ein Verbrauchsgut, alle anderen sind Geräte. Ein Verbrauchsgut mit
-„verbraucht“ ist seitdem ganz ausgegeben, also „aufgebraucht“; eines mit „Desinfektion nötig“
-steht auf „defekt“. Lag ein Posten zugleich bei einer Einheit und an einer UHS, blieb die UHS.
-Was sich so geändert hat, steht in der Bemerkung des Postens, etwa „Umstellung Material-Modell:
-vorher zugleich Einheit «Staffel A»“.
 
 ### Zählung
 

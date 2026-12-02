@@ -235,8 +235,9 @@ Streichung der Entlassung, mit der die letzte Periode endet. Eine ganz fehlende 
 „Periode nachtragen“ mit Beginn und Entlassung in einem Schritt nach (Kapitel [Kräfteübersicht und
 Kräfte-Zeitachse](meldebild.md)). Die Berichtigung einer Zeit lehnt sie ab, wenn danach eine
 Periode offen stünde, etwa eine Entlassung vor dem Eintreffen. Eine Streichung oder Berichtigung an
-ihrer früheren Einheit berührt die Zeitachse der entlassenen Person nicht. Steht eine entlassene Person aus
-älteren Daten noch mit offener Periode da, verlangt die App zuerst den Nachtrag ihrer Entlassung.
+ihrer früheren Einheit berührt die Zeitachse der entlassenen Person nicht. Altbestand: Steht eine
+entlassene Person noch mit offener Periode da, verlangt die App zuerst den Nachtrag ihrer
+Entlassung.
 Eine stornierte Person und eine aufgelöste Einheit lassen sich nicht berichtigen.
 
 ### Einsatzfunktion und Qualifikation
@@ -274,9 +275,10 @@ Beim Disponieren aus dem Stamm lassen sich Einheit und Fahrzeug gleich mitgeben;
 Einheit“ und „Auf Fahrzeug“ stehen nur, wenn die Module Einheiten und Fahrzeuge im Einsatz
 freigegeben sind. Gehört das Fahrzeug dort nicht zur gewählten Einheit, lehnt die App ab.
 
-Später ändert die Liste oder die Ansicht der Person Einheit und Fahrzeug einzeln, über dieselben
-Wege wie die Module [Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md). Eine neue
-Einheit löst die bisherige ab; ein Fahrzeug ebenso. Einheit und Fahrzeug bleiben dabei
+Später ändert die Liste oder die Ansicht der Person Einheit und Fahrzeug einzeln. Eine neue
+Einheit löst die bisherige in einem Schritt ab, ohne vorheriges Lösen; ein Fahrzeug ebenso. Auf
+der Seite einer Einheit bietet „Person zuordnen …“ dagegen nur Personen ohne Einheit an; dort wird
+eine Person zuerst aus ihrer bisherigen Einheit gelöst (Kapitel [Einheiten](einheiten.md)). Einheit und Fahrzeug bleiben dabei
 unabhängig: Wechselt eine Person die Einheit, bleibt sie auf ihrem Fahrzeug. Fährt sie auf dem
 Fahrzeug einer anderen Einheit, steht daneben „andere Einheit“; die Kräfteübersicht zeigt sie unter
 „Ohne Fahrzeug“ ihrer Einheit mit „fährt auf …“. Mitfahrer sind so sichtbar, aber erlaubt.
@@ -307,7 +309,7 @@ Entlassen ist der Normalweg: Die Person verlässt Einheit, Fahrzeug, UHS und Fü
 Führungsfunktion als Mitglied des Einsatzes bleibt (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 War sie Einheitsführer oder Leiter eines Einsatzabschnitts, ist diese Stelle danach leer. Ihre
 Zeitachse bleibt, mit offener Periode endet sie mit einer „Entlassung“ (Herkunft „aus dem Einsatz
-entlassen“). In Stärke, Statusband, Lagemonitor und Auswahllisten zählt sie nicht mehr. Im Nachweis
+entlassen“). In Stärke, Kennzahlen der Kräfteübersicht, Lagemonitor und Auswahllisten zählt sie nicht mehr. Im Nachweis
 bleibt sie: im Block „Entlassen“ unter der Personalliste und in der Kräfteübersicht, in der Übernahme der
 Kräfteübersicht in einen Lagebericht, in „insgesamt eingesetzt“ und in der Anlage „Personal je Kopf“ des
 Einsatzberichts. Erneut disponiert, steht sie wieder in der Liste; ihre Zeitachse läuft weiter,
