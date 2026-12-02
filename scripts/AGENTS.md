@@ -217,19 +217,31 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     `verteilen`), `android.yml` (`bauen`) und die Tag-Jobs der Helfer-Workflows tragen es. **`release`** (nur `alpha`,
     `beta`, `main`): `RELEASE_APP_PRIVATE_KEY`, nur `release.yml`, `kanal-nachziehen.yml`,
     `stau-waechter.yml`. **`helfer-pr`** (Pflichtprüfer): Kopie der `APP_STORE_CONNECT_*` für den
-    PR-Job von `ios-helfer.yml`. Kein Workflow reicht diese Secrets per `secrets:` weiter.
+    PR-Job von `ios-helfer.yml`.
+  - **Weitergabe an wiederverwendbare Workflows:** Ein Environment-Secret kommt im aufgerufenen
+    Workflow nur an, wenn der Aufrufer es weiterreicht, sonst ist es dort leer, auch im Job mit
+    dem Environment (Review R1). Erlaubt: `secrets: inherit` (`artefakte.yml` → `desktop`, `ios`,
+    `android`) oder unter eigenem Namen (`NAME: ${{ secrets.NAME }}`); `ci.yml` reicht genau
+    `RELEASE_APP_PRIVATE_KEY` an `release.yml` und nur bei Push, nie aus einem PR-Workflow.
   - **Tag-Herkunft vor jedem Signierschritt:** Ein Job `herkunft` ruft
     `scripts/release/tag-herkunft.sh --ref "$GITHUB_REF" <tag>` auf (Checkout mit
     `fetch-depth: 0`, nur das Skript); der signierende Job hängt per `needs` daran. Das Skript
     verlangt Ref = `refs/tags/<tag>`, die Form `vX.Y.Z[-alpha.N|-beta.N]` und dass der Commit
-    des Tags (vom Remote, nicht aus dem Klon) Vorfahre von `refs/remotes/origin/<kanal>` ist;
-    Exit 1 heißt fremde Herkunft, 2 unzulässig oder nicht prüfbar. `artefakte.yml` prüft im Job
-    `vorbereiten` zuerst, `ios.yml` checkt danach genau den geprüften Commit aus
-    (`needs.herkunft.outputs.commit`).
+    des Tags (vom Remote, nicht aus dem Klon) Vorfahre von `refs/remotes/origin/<kanal>` ist und
+    es auf `origin` keinen Branch `refs/heads/<tag>` gibt; Exit 1 heißt fremde Herkunft oder
+    Branch mit Tag-Namen, 2 unzulässig oder nicht prüfbar. `artefakte.yml` prüft im Job
+    `vorbereiten` zuerst.
+  - **Ausgecheckt wird der geprüfte Commit, nie der Tag-Name** (Review R2): `actions/checkout`
+    mit `ref: <tag>` nähme einen Branch gleichen Namens vor dem Tag. Jeder Checkout in
+    `artefakte.yml`, `desktop.yml`, `android.yml` und `ios.yml` nimmt
+    `needs.vorbereiten.outputs.commit` bzw. `needs.herkunft.outputs.commit` (`commit=` aus
+    `tag-herkunft.sh`); wo kein Herkunfts-Job davorsteht, mindestens `refs/tags/<tag>`.
   - **Tags setzt nur die Release-App:** Tag-Ruleset auf `~ALL` (ohne die fünf Kanal-Release-Tags
     `desktop-alpha` … `android-stabil`, die das `GITHUB_TOKEN` setzt), Bypass nur Release-App
-    und Admin. `ruleset.yml` prüft es (`ruleset-pruefen.sh --tags`), `ruleset-pruefen.sh --voll`
-    von Hand dazu Environments und Secret-Namen.
+    und Admin; dazu ein Branch-Ruleset über `refs/heads/v*` mit creation (kein Branch mit
+    Tag-Namen). `ruleset.yml` prüft das Tag-Ruleset (`ruleset-pruefen.sh --tags`),
+    `ruleset-pruefen.sh --voll` von Hand dazu das Branch-Ruleset (`--tag-zweige`), Environments
+    und Secret-Namen.
   - Wächter: `ci-stufen.test.sh`, Abschnitt „Signier- und Release-Geheimnisse nur in
     Environments“, mit Gegenproben; `release/tag-herkunft.test.sh`; `ruleset-pruefen.test.sh`.
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:

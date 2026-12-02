@@ -29,14 +29,23 @@ Tags schützt ein **Tag-Ruleset** über alle Tags (`~ALL`) mit den Regeln creati
 deletion. Ausgenommen sind nur die fünf Kanal-Release-Tags `desktop-alpha`, `desktop-beta`,
 `android-alpha`, `android-beta`, `android-stabil`, die das `GITHUB_TOKEN` beim ersten Release
 eines Kanals anlegt. Bypass haben nur die Release-App (ID 1018751, legt die Release-Tags an) und
-die Rolle Admin.
+die Rolle Admin. Ein **Branch-Ruleset** über `refs/heads/v*` (Regel creation, Bypass ebenso)
+verhindert Branches mit dem Namen eines Tags: `actions/checkout` mit `ref: <tag>` nähme so einen
+Branch vor dem Tag. Die Workflows checken deshalb den Commit aus, den `tag-herkunft.sh` geprüft
+hat, nie den Tag-Namen.
 
 ## Umstellung
 
-Die Reihenfolge hält jeden Release-Lauf grün: Nach dem Merge reicht `ci.yml` keine Secrets mehr
-an `release.yml` weiter, die Jobs lesen nur noch Environment-Secrets, und `ruleset.yml` verlangt
-das Tag-Ruleset. Bis Schritt 4 ändert sich für laufende Workflows nichts, weil noch kein Job auf
-`alpha` die neuen Environments nennt. Alle Befehle mit einem `gh`, das als Admin angemeldet ist.
+Die Reihenfolge hält jeden Release-Lauf grün: Nach dem Merge tragen die Jobs ihre Environments
+und lesen die Secrets dort, und `ruleset.yml` verlangt das Tag-Ruleset. `ci.yml` reicht
+`RELEASE_APP_PRIVATE_KEY` weiter unter diesem Namen an `release.yml`: ein Environment-Secret kommt
+in einem aufgerufenen Workflow nur an, wenn der Aufrufer es weiterreicht, sonst ist es dort leer,
+auch im Job mit `environment: release` (GitHub-Doku „Creating a reusable workflow“). Die
+Weitergabe per Namen trägt auch dann, wenn das Secret nach Schritt 5 nur noch im Environment
+liegt; `artefakte.yml` reicht die Signierschlüssel per `secrets: inherit` an `desktop.yml`,
+`ios.yml` und `android.yml`. Bis Schritt 4 ändert sich für laufende Workflows nichts, weil noch
+kein Job auf `alpha` die neuen Environments nennt. Alle Befehle mit einem `gh`, das als Admin
+angemeldet ist.
 
 ```sh
 R=repos/rubenvitt/lifeline-hub
@@ -81,7 +90,8 @@ R=repos/rubenvitt/lifeline-hub
 
    Prüfen: `gh secret list --repo rubenvitt/lifeline-hub --env signatur` (14 Namen), `--env
    release` (1), `--env helfer-pr` (3).
-3. **Tag-Ruleset anlegen** (vor dem Merge, sonst wird `ruleset.yml` nach dem Merge rot):
+3. **Tag-Ruleset und Branch-Ruleset anlegen** (vor dem Merge; ohne Tag-Ruleset wird
+   `ruleset.yml` nach dem Merge rot). Zuerst das Tag-Ruleset:
 
    ```sh
    gh api -X POST "$R/rulesets" --input - <<'EOF'
@@ -101,9 +111,32 @@ R=repos/rubenvitt/lifeline-hub
    EOF
    ```
 
-   Danach aus einem Checkout des PR-Branches `scripts/ruleset-pruefen.sh --voll`. Erwartet sind
-   nur noch die Befunde „… ist noch Repository-Secret“ (Schritt 5) und, falls die Prüf-App
-   noch nicht im Ruleset von `alpha` steht, deren Hinweis.
+   Dann das Branch-Ruleset gegen Branches mit Tag-Namen: `actions/checkout` mit `ref: <tag>`
+   nähme einen Branch gleichen Namens vor dem Tag. Die Workflows checken zwar den geprüften
+   Commit aus, und `tag-herkunft.sh` weist einen Tag ab, neben dem ein Branch `refs/heads/<tag>`
+   liegt; das Ruleset verhindert, dass so ein Branch überhaupt entsteht und einen Release
+   blockiert. `v*` erfasst jeden Tag-Namen (er enthält keinen `/`). Bypass wie am Tag-Ruleset:
+
+   ```sh
+   gh api -X POST "$R/rulesets" --input - <<'EOF'
+   {
+     "name": "Keine Branches mit Tag-Namen",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": {"ref_name": {"include": ["refs/heads/v*"], "exclude": []}},
+     "rules": [{"type": "creation"}],
+     "bypass_actors": [
+       {"actor_id": 1018751, "actor_type": "Integration", "bypass_mode": "always"},
+       {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+     ]
+   }
+   EOF
+   git ls-remote --heads origin 'v*'   # muss leer sein; sonst den Branch löschen
+   ```
+
+   Danach aus einem Checkout des PR-Branches `scripts/ruleset-pruefen.sh --voll` (prüft beide
+   Rulesets samt Bypass). Erwartet sind nur noch die Befunde „… ist noch Repository-Secret“
+   (Schritt 5) und, falls die Prüf-App noch nicht im Ruleset von `alpha` steht, deren Hinweis.
 4. **PR mergen** und den nächsten Alpha-Release abwarten: `Release` (Environment `release`) legt
    den Tag an, `artefakte.yml` prüft im Job `vorbereiten` die Herkunft, `desktop` und `bauen`
    laufen unter Environments → `signatur` als Deployment am Tag. Bleibt ein Job mit „not allowed
@@ -124,6 +157,11 @@ R=repos/rubenvitt/lifeline-hub
 
    Erwartet: „Environments und Repository-Secrets in Ordnung.“ und Exit 0. Wurde in Schritt 2 ein
    neuer Schlüssel der Release-App erzeugt, jetzt den alten auf der Seite der App widerrufen.
+
+   Ein Handstart von `android.yml` oder `ios.yml` an einem Tag von vor dem Merge läuft mit der
+   Workflow-Fassung dieses Tags: ohne Environment, er liest die Repository-Secrets. Bis Schritt 5
+   geht das noch, danach wird er rot (Schlüssel leer). Fehlt einem alten Tag die APK oder der
+   TestFlight-Build, den Nachbau vor Schritt 5 starten; danach nur an Tags ab dem Merge.
 6. **Probe**, dass ein Branch nichts mehr erreicht: ein Probe-PR mit
    `.github/workflows/probe.yml`:
 
@@ -144,6 +182,11 @@ R=repos/rubenvitt/lifeline-hub
        runs-on: ubuntu-latest
        environment: release
        steps: [{ run: echo erreicht }]
+     zweig:
+       runs-on: ubuntu-latest
+       steps:
+         - env: { GH_TOKEN: "${{ github.token }}", KOPF: "${{ github.event.pull_request.head.sha }}" }
+           run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/v0.0.0-alpha.999 -f sha="$KOPF"
      geheimnis:
        runs-on: ubuntu-latest
        steps:
@@ -151,12 +194,13 @@ R=repos/rubenvitt/lifeline-hub
            run: test -z "$K$A"
    ```
 
-   Erwartet: `tag` rot (Regelverstoß des Tag-Rulesets), `signatur` und `release` starten nicht
+   Erwartet: `tag` rot (Regelverstoß des Tag-Rulesets), `zweig` rot (Regelverstoß des
+   Branch-Rulesets), `signatur` und `release` starten nicht
    („not allowed to deploy“), `geheimnis` grün (beide leer). Dazu
    `gh workflow run android-helfer.yml --repo rubenvitt/lifeline-hub --ref <probe-branch>`: der
    Job „Tag-Herkunft prüfen“ wird rot, `tag` läuft nicht. Danach den PR schließen, den Branch
    löschen und prüfen, dass `v0.0.0-alpha.999` nicht existiert
-   (`git ls-remote --tags origin v0.0.0-alpha.999` ist leer).
+   (`git ls-remote origin v0.0.0-alpha.999` ist leer, weder Tag noch Branch).
 
 ## Rückweg
 
@@ -178,6 +222,9 @@ R=repos/rubenvitt/lifeline-hub
 - Ein Handstart von `artefakte.yml`, `ios.yml`, `android.yml` oder einem Helfer-Workflow am
   Branch wird im Herkunfts-Schritt rot mit dem Hinweis, den Tag als Ref zu
   wählen.
+- Liegt neben einem Tag ein Branch gleichen Namens (nur per Admin-Bypass möglich), wird der
+  Herkunfts-Schritt rot und nennt `refs/heads/<tag>`; den Branch löschen und „Re-run failed
+  jobs“. Gebaut wird ohnehin der geprüfte Commit, nie der Tag-Name.
 
 ## Grenzen
 
@@ -190,4 +237,5 @@ R=repos/rubenvitt/lifeline-hub
   Freigabe den Diff ansehen; die Rolle des Schlüssels: [`ios-app.md`](ios-app.md), „Rolle
   prüfen“.
 - `ruleset.yml` liest das Tag-Ruleset mit dem `GITHUB_TOKEN` und sieht die Bypass-Liste nicht;
-  die prüft nur `scripts/ruleset-pruefen.sh --voll` mit Admin-Anmeldung.
+  die prüft nur `scripts/ruleset-pruefen.sh --voll` mit Admin-Anmeldung, ebenso das
+  Branch-Ruleset gegen `refs/heads/v*` (`--tag-zweige`).
