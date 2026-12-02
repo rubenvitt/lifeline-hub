@@ -44,7 +44,13 @@ Release-Builds in der Produktion).
 | `PUSH_RELAIS_BUNDLE_ID` | `dev.rubeen.lifeline.ios` | Bundle-ID der App; geht als `apns-topic` an Apple, wenn eine Nachricht kein `thema` nennt. |
 | `PUSH_RELAIS_WEITERE_BUNDLE_IDS` | ungesetzt | Weitere erlaubte Bundle-IDs als Komma-Liste, z. B. `dev.rubeen.lifeline.helfer` für Aufträge an die Helfer-App (ADR-0111). Eine Nachricht wählt sie mit `thema`; ein anderes Thema weist `senden` mit 422 ab. Derselbe `.p8`-Schlüssel gilt für alle Apps des Teams. **Vor** einem Server mit Helfer-Aufträgen ausrollen: ein älteres Relais sendet sonst mit dem Hauptbundle, und Apple lehnt ab. |
 | `PUSH_RELAIS_LIMIT_MINUTE` | `600` | Nachrichten je Server und Minute; darüber antwortet das Relais mit 429. |
-| `PUSH_RELAIS_REGISTRIERUNGEN_STUNDE` | `10` | Registrierungen (`POST /v1/server`) je IP und Stunde; IPv6 zählt je /64. |
+| `PUSH_RELAIS_LIMIT_MINUTE_GESAMT` | `10000` | Nachrichten je Minute über alle Server zusammen (ADR-0130); darüber 429 mit `Retry-After`. Ein abgewiesener Aufruf zählt weder hier noch beim Server. |
+| `PUSH_RELAIS_REGISTRIERUNGEN_STUNDE` | `10` | Registrierungen (`POST /v1/server`) je IP und Stunde; IPv6 zählt je /56. |
+| `PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GESAMT` | `60` | Registrierungen je Stunde über alle Adressen zusammen (ADR-0130); darüber 429 mit `Retry-After`. |
+| `PUSH_RELAIS_VERFALL_OHNE_SENDUNG_TAGE` | `7` | Ein Zugang, der nie gesendet hat, verfällt so viele Tage nach der Registrierung (ADR-0130). Gesperrte verfallen nie. |
+| `PUSH_RELAIS_VERFALL_NACH_LETZTER_SENDUNG_TAGE` | `365` | Ein Zugang verfällt so viele Tage nach seinem letzten `senden`-Aufruf (ADR-0130). Gesperrte verfallen nie. |
+| `PUSH_RELAIS_SPERRE_MINDESTMENGE` | `200` | Selbstsperre (ADR-0130): ab so vielen Meldungen eines Servers in 24 Stunden wird der Anteil ungültiger Token geprüft. `0` schaltet die Selbstsperre ab. |
+| `PUSH_RELAIS_SPERRE_ANTEIL_PROZENT` | `90` | Selbstsperre: ist mindestens dieser Anteil (1–100) der Meldungen `token_ungueltig`, wird der Server gesperrt. |
 | `PUSH_RELAIS_HINTER_PROXY` | `false` | Hinter genau einem TLS-Proxy ohne CDN davor `true`: dann zählt der letzte (rechte) Eintrag von `X-Forwarded-For` als Client-IP, den der Proxy anhängt, sonst die Peer-Adresse. Nicht zusammen mit `PUSH_RELAIS_TRUSTED_PROXIES`. |
 | `PUSH_RELAIS_TRUSTED_PROXIES` | ungesetzt | Vertraute Proxys als Komma-Liste aus Netzen (CIDR) und Adressen, z. B. das Docker-Netz von Traefik. Liegt die Gegenstelle darin, wird `X-Forwarded-For` von rechts gelesen, und der erste Eintrag außerhalb der Liste ist die Client-IP; sonst zählt die Gegenstelle. Regeln wie `LIFELINE_TRUSTED_PROXIES`: ein Hostname, ein leerer Eintrag (auch leer gesetzt) oder ein IPv4-gemapptes Netz bricht den Start ab, ebenso zusammen mit `PUSH_RELAIS_HINTER_PROXY`. Die Bereiche eines CDN gehören nicht hierher. |
 | `PUSH_RELAIS_CDN_PROXIES` | ungesetzt | Bereiche eines CDN vor dem Proxy, nur zusammen mit `PUSH_RELAIS_TRUSTED_PROXIES` (sonst bricht der Start ab). Ein Eintrag daraus wird **einmal** übersprungen, der nächste ist die Client-IP. Siehe [Hinter einem CDN](#hinter-einem-cdn-r-server-cloudflare). |
@@ -137,7 +143,7 @@ es zählt seine eigene Adresse.
 (etwa `2a06:98c0:3600::103`), und ein Worker setzt `X-Forwarded-For` selbst. Stünden die Bereiche
 in der Proxy-Liste, würden sie beliebig oft übersprungen, und ein eigener Worker schickte eine frei
 gewählte Adresse vor: Registrierungen ohne Grenze. Weil ein CDN-Eintrag nur einmal zählt, gilt im
-Worker-Fall die Adresse des Workers; alle Worker teilen sich damit eine Grenze (IPv6 je /64), echte
+Worker-Fall die Adresse des Workers; alle Worker teilen sich damit eine Grenze (IPv6 je /56), echte
 Clients bleiben unberührt.
 
 1. **Traefik**, am Einstiegspunkt für HTTPS (Name wie in der Traefik-Konfiguration, meist
@@ -197,8 +203,10 @@ genügt: Das Relais startet (eine falsche Liste bricht den Start ab), und
 ## Server sperren und entsperren
 
 Ein Server, der das Relais missbraucht oder dessen Geheimnis abgeflossen ist, wird gesperrt: seine
-weiteren Aufrufe weist das Relais mit 403 ab. Die Sperre gibt es nur als Unterbefehl, mit Zugriff
-auf dieselbe Datenbank:
+weiteren Aufrufe weist das Relais mit 403 ab. Von Hand gibt es die Sperre nur als Unterbefehl, mit
+Zugriff auf dieselbe Datenbank; selbsttätig sperrt das Relais nur nach
+[ADR-0130](../architektur/entscheidungen/ADR-0130-das-relais-begrenzt-die-summe-laesst-ungenutzte-zugaenge-verfallen-und-sperrt-bei-hohem-anteil-ungueltiger-token-selbst.md)
+(siehe [Selbstsperre](#selbstsperre-erkennen-und-aufheben)):
 
 ```bash
 docker exec push-relais /usr/local/bin/push-relais sperren   <server_id>
@@ -218,8 +226,44 @@ demselben Zugang; nimmt das Relais ihn an, fällt die Sperre, antwortet es wiede
 dann weitere 24 Stunden. Löscht der Betreiber des Lifeline-Servers die Zeile, meldet sich der Server
 beim nächsten Versand mit neuer `server_id` an. **Eine Sperre gilt nur für diese eine
 `server_id`**: ein Betreiber, der sich neu registriert, bekommt eine neue, begrenzt nur durch die
-Registrierungen je IP (IPv6: je /64) und Stunde
+Registrierungen je IP (IPv6: je /56) und Stunde und die Gesamtgrenze von 60 Registrierungen je
+Stunde
 ([Risiko R54](../architektur/11-risiken-und-technische-schulden.md)).
+
+### Selbstsperre erkennen und aufheben
+
+Sammelt ein Server in 24 Stunden mindestens 200 Meldungen (`PUSH_RELAIS_SPERRE_MINDESTMENGE`) und
+sind davon mindestens 90 % `token_ungueltig` (`PUSH_RELAIS_SPERRE_ANTEIL_PROZENT`), sperrt das
+Relais ihn selbst: Apple drosselt oder sperrt sonst den Anbieter mit vielen ungültigen Token, und
+dann fällt iOS-Push für **alle** Server aus. Der Aufruf, der die Schwelle erreicht, wird noch
+zugestellt; ab dem nächsten gilt 403 wie bei einer Sperre von Hand. Erkennen lässt sie sich an der
+Log-Zeile
+
+```text
+WARN push_relais::senden: Zugang selbsttätig gesperrt: überwiegend ungültige Token (ADR-0130) server_id=<server_id> meldungen=200 token_ungueltig=180
+```
+
+und in der Datenbank an `gesperrt_at`. Die Zähler leben nur im Speicher; ein Neustart des Relais
+setzt sie zurück, eine bestehende Sperre bleibt. Vor dem Aufheben die Ursache klären: ein echter
+Lifeline-Server löscht ein Token nach `token_ungueltig` und schickt es nicht wieder; viele
+ungültige Token heißen meist erfundene Token oder Debug-Builds gegen die Produktion (siehe
+[Gerätetest](#gerätetest-debug-build-gegen-sandbox)), den Betreiber erreicht man über den
+`kontakt` der Zeile. Aufgehoben wird mit `entsperren` wie oben; der Zähler beginnt dann neu.
+
+### Grenzen über alle Server und Verfall
+
+Neben den Grenzen je Adresse und je Server gelten Grenzen über alle zusammen (ADR-0130):
+höchstens 60 Registrierungen je Stunde (`PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GESAMT`) und
+10.000 Nachrichten je Minute (`PUSH_RELAIS_LIMIT_MINUTE_GESAMT`), darüber 429 mit `Retry-After`.
+Ein Zugang, der nie gesendet hat, verfällt 7 Tage nach der Registrierung, einer mit Sendung 365
+Tage nach dem letzten `senden`-Aufruf (Spalte `zuletzt_at`); gesperrte verfallen nie. Gelöscht
+wird beim Start, bei jeder Registrierung und beim Sendeaufruf des verfallenen Zugangs selbst, der
+dann 401 `unbekannt` bekommt. Der Lifeline-Server meldet sich darauf einmal neu an und sendet
+weiter; das braucht keinen Eingriff. **Bekannte Grenze:** Ist die Gesamtgrenze der
+Registrierungen gerade ausgeschöpft, scheitert diese Neuanmeldung im Alarmpfad; der Push geht
+verloren, der nächste Versand versucht es wieder. Wer einen lange gesperrten Server entsperrt,
+der seit über 7 Tagen (ohne Sendung) bzw. 365 Tagen nicht gesendet hat, sieht ihn beim nächsten
+Zugriff verfallen; er meldet sich dann ebenso neu an.
 
 ## Sicherung
 
