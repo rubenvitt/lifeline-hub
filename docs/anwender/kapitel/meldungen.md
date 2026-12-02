@@ -263,18 +263,16 @@ Meldung löst keinen Alarm aus.
 
 Eine neue Meldung meldet sich in drei Stufen:
 
-| Meldung | Was geschieht |
-|---|---|
-| Sofortmeldung | Alarm mit Ton (siehe oben) |
-| dringend, Lagemeldung oder von einem gekoppelten Gerät | Eingang **„Neue Meldung“** mit dezentem Ton |
-| normal, von Hand erfasst | ebenfalls Eingang **„Neue Meldung“**; er zählt wie jeder Eingang vorn im Tab-Titel, etwa „(3) Lagekarte · …“, und am Symbol der installierten App, in der Desktop-App unter macOS im Dock |
+| Meldung | Was geschieht | Ohne Empfängerfunktion | Mit Empfängerfunktion |
+|---|---|---|---|
+| Sofortmeldung | Alarm mit Ton (siehe oben) | wie oben | wie oben |
+| dringend, Lagemeldung oder von einem gekoppelten Gerät | Eingang **„Neue Meldung“** mit dezentem Ton | alle, die Meldungen bearbeiten dürfen | die Funktion und die Einsatzleitung |
+| normal, von Hand erfasst | ebenfalls Eingang **„Neue Meldung“**; er zählt wie jeder Eingang vorn im Tab-Titel, etwa „(3) Lagekarte · …“, und am Symbol der installierten App, in der Desktop-App unter macOS im Dock | alle, die Meldungen bearbeiten dürfen | nur die Funktion |
 
-Den Hinweis bekommen alle, die im Einsatz Meldungen bearbeiten dürfen (Einsatzleitung und
-Führungspersonal), nicht Beobachter, nicht gekoppelte Geräte und nicht die Person, die die
-Meldung erfasst hat. Trägt die Meldung eine Empfängerfunktion, bekommen ihn nur die Personen
-dieser Funktion und die Einsatzleitung; eine normale Meldung mit Empfängerfunktion nur die
-Personen der Funktion. Wählt man im Formular die Meldungsart
-„Lagemeldung“, steht S2 als Empfängerfunktion schon da; sie lässt sich ändern oder leeren.
+Meldungen bearbeiten dürfen im Einsatz Einsatzleitung und Führungspersonal; Beobachter und
+gekoppelte Geräte bekommen den Hinweis nie, die Person, die die Meldung erfasst hat, ebenfalls
+nicht. Wählt man im Formular die Meldungsart „Lagemeldung“, steht S2 als Empfängerfunktion schon
+da; sie lässt sich ändern oder leeren.
 
 Wer eine Funktion trägt, steht in der Mitgliedschaft des Einsatzes; tragen mehrere Mitglieder
 sie, bekommen alle den Hinweis. Für EL gilt zuerst der Einsatzleiter der Führungsstelle, wenn er
