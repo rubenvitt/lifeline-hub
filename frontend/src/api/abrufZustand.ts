@@ -1,3 +1,4 @@
+import type { FetchStatus } from '@tanstack/react-query';
 import { ApiError } from './client';
 
 /**
@@ -10,16 +11,49 @@ import { ApiError } from './client';
  */
 export type AbrufZustand = 'daten' | 'laden' | 'fehler' | 'gesperrt';
 
-export function abrufZustand(q: {
+/** Die Felder einer Abfrage, aus denen der Zustand gelesen wird (`UseQueryResult` passt). */
+export interface AbrufFelder {
   error: unknown;
   isError: boolean;
   isPending: boolean;
-}): AbrufZustand {
+  fetchStatus: FetchStatus;
+}
+
+/**
+ * Ohne Netz angehalten und noch nie geladen (LLH-2376): TanStack hält eine Abfrage mit
+ * `networkMode: 'online'` (Vorgabe) ohne Verbindung an, statt sie scheitern zu lassen. Sie steht
+ * dann auf `pending` mit `fetchStatus` `paused`; `isLoading` (`isPending && isFetching`) und
+ * `isError` sind beide falsch. Wer nur diese beiden fragt, landet im Datenzweig und zeigt aus
+ * `data ?? []` einen Leerzustand: „0", „Noch keine …", „Keine Daten". Das ist kein leerer Bestand,
+ * sondern ein nicht geladener; die Stelle zeigt ihren Ladefehler. Mit dem Netz lädt TanStack von
+ * selbst nach (`refetchOnReconnect`).
+ */
+export function angehaltenOhneStand(q: { isPending: boolean; fetchStatus: FetchStatus }): boolean {
+  return q.isPending && q.fetchStatus === 'paused';
+}
+
+/**
+ * Kein Stand, und es kommt gerade auch keiner: gescheitert oder ohne Netz angehalten (LLH-2376).
+ * Die Weiche für den Fehlerzweig einer Seite, deren Liste sonst leer erschiene. Mit Daten (alter
+ * Stand nach einem gescheiterten Nachladen) ist es kein Fehler ohne Stand.
+ */
+export function ohneStand(q: {
+  data: unknown;
+  isError: boolean;
+  isPending: boolean;
+  fetchStatus: FetchStatus;
+}): boolean {
+  return q.data === undefined && (q.isError || angehaltenOhneStand(q));
+}
+
+export function abrufZustand(q: AbrufFelder): AbrufZustand {
   if (q.error instanceof ApiError && q.error.status === 403) return 'gesperrt';
   if (q.isError) return 'fehler';
+  // Ohne Netz angehalten lädt nichts (LLH-2376): „lädt" stünde dort bis zum nächsten Netz.
+  if (angehaltenOhneStand(q)) return 'fehler';
   // `isPending`, nicht `isLoading`: in TanStack v5 ist `isLoading = isPending && isFetching`. Eine
-  // pausierte Abfrage (offline, nie geladen) hätte sonst „Daten“, nämlich keine, und jede Zählung
-  // daraus behauptete „0“ (LFH-548, Review).
+  // pausierte Abfrage hätte sonst „Daten“, nämlich keine, und jede Zählung daraus behauptete „0“
+  // (LFH-548, Review).
   if (q.isPending) return 'laden';
   return 'daten';
 }
@@ -42,7 +76,7 @@ export function schlechtesterZustand(...zustaende: AbrufZustand[]): AbrufZustand
  * Freigaben gescheitert sind (`freigabenGescheitert`): dann ist sie ein Fehler.
  */
 export function zustandNachFreigabe(
-  q: Parameters<typeof abrufZustand>[0],
+  q: AbrufFelder,
   frei: boolean | undefined,
   freigabenGescheitert = false,
 ): AbrufZustand {

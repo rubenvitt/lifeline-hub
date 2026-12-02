@@ -48,6 +48,7 @@ import { useMemo, useState, useSyncExternalStore, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Alert, Breadcrumb, Button } from 'antd';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
   evakuierungPfad,
@@ -139,7 +140,8 @@ import { alarmZiel } from '../../lage/alarmZiel';
  * totem Teil darf nicht vollständig aussehen.
  */
 function zustandVon(...queries: UseQueryResult<unknown>[]): Datenzustand {
-  if (queries.some((q) => q.isError)) return 'fehler';
+  // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
+  if (queries.some((q) => q.isError || angehaltenOhneStand(q))) return 'fehler';
   if (queries.some((q) => q.isLoading)) return 'laden';
   return 'daten';
 }
@@ -246,7 +248,13 @@ export default function LageDashboardPage() {
   // „Nachforderungen offen" (LLH-1371) aus dem Modulzähler — dieselbe Zahl wie Modulmenü und Board
   // (LFH-550). Fehlt das Feld (Modul nicht frei), ist der Stand `gesperrt`: die Zelle bleibt auf
   // Platz 3 und nennt den Grund, wie jede gesperrte Kennzahl.
-  const { data: zData, error: zError, isError: zIsError, isPending: zIsPending } = zaehlerQuery;
+  const {
+    data: zData,
+    error: zError,
+    isError: zIsError,
+    isPending: zIsPending,
+    fetchStatus: zFetchStatus,
+  } = zaehlerQuery;
   const nachforderungen = useMemo(
     () =>
       nachforderungsStand({
@@ -254,8 +262,9 @@ export default function LageDashboardPage() {
         error: zError,
         isError: zIsError,
         isPending: zIsPending,
+        fetchStatus: zFetchStatus,
       }),
-    [zData, zError, zIsError, zIsPending],
+    [zData, zError, zIsError, zIsPending, zFetchStatus],
   );
 
   // ── Kennzahlreihe: gehaltener Zuschnitt ── Die Reihe des Einsatzes laut Server, als

@@ -59,7 +59,7 @@ export async function ladeListe<T>(
     return { zustand: 'daten', daten, stand: qc.getQueryState(key)?.dataUpdatedAt ?? Date.now() };
   } catch (e) {
     return {
-      zustand: abrufZustand({ error: e, isError: true, isPending: false }),
+      zustand: abrufZustand({ error: e, isError: true, isPending: false, fetchStatus: 'idle' }),
       daten: leer,
       stand: undefined,
     };

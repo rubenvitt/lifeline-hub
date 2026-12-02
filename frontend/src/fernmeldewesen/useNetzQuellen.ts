@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type FetchStatus } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { abrufZustand, type AbrufZustand } from '../api/abrufZustand';
 import { ladeFuehrungsstelle } from '../api/einsaetze';
@@ -29,6 +29,7 @@ export function useQuelle<T>(
     error: unknown;
     isError: boolean;
     isPending: boolean;
+    fetchStatus: FetchStatus;
   },
   frei = true,
   ohneVerbindung = false,
@@ -51,6 +52,7 @@ function useFuehrungsstelleQuelle(q: {
   error: unknown;
   isError: boolean;
   isPending: boolean;
+  fetchStatus: FetchStatus;
 }): FuehrungsstelleQuelle {
   const zustand: AbrufZustand = q.data != null ? 'daten' : abrufZustand(q);
   const data = q.data ?? null;
@@ -64,6 +66,7 @@ function useSkizzenQuelle(
     error: unknown;
     isError: boolean;
     isPending: boolean;
+    fetchStatus: FetchStatus;
   },
   frei: boolean,
   ohneVerbindung: boolean,

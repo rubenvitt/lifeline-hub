@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { sendeBreitenAenderung, setzeViewportBreite } from '../test/viewport';
 import { bedienzieleNachRolle, radiosImKopf, zaehleBedienziele } from '../test/kopfzeile';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
@@ -340,6 +340,23 @@ describe('EinsatzLayout', () => {
     expect(screen.getByRole('button', { name: 'Zur Einsatzliste' })).toBeInTheDocument();
     expect(screen.queryByText('ETB-Inhalt')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Kategorien' })).not.toBeInTheDocument();
+  });
+
+  /**
+   * LLH-2376: ohne Netz und ohne vorgehaltenen Einsatz hält TanStack den Abruf an, statt ihn
+   * scheitern zu lassen. Auch das ist die Sackgasse „nicht geladen“, nicht
+   * ein Rahmen, unter dem jede Kindseite „Einsatz nicht gefunden“ meldete.
+   */
+  it('ohne Netz und ohne Stand steht die Sackgasse statt des Rahmens', async () => {
+    setzeOnline(false);
+    try {
+      setup();
+      expect(await screen.findByText('Einsatz konnte nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('ETB-Inhalt')).not.toBeInTheDocument();
+    } finally {
+      setzeOnline(true);
+    }
   });
 
   /**
