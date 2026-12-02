@@ -4,7 +4,9 @@
 # Das eigentliche Ausrollen übernimmt ein Pull-Agent auf dem Zielserver: er fragt die
 # Deployments der Umgebung ab, zieht die Abbilder, startet neu, prüft den Health-Endpunkt und
 # meldet `success` oder `failure` zurück. Die Deployments-Seite des Repos zeigt damit den
-# echten Zustand des Servers, nicht bloß „der Workflow ist durchgelaufen".
+# echten Zustand des Servers, nicht bloß „der Workflow ist durchgelaufen". Der Agent liegt als
+# allgemeine Fassung unter scripts/pull-agent/ (docs/betrieb/pull-agent.md, LLH-2354); die
+# Konfiguration des einzelnen Servers liegt nur dort.
 #
 # Warum Pull und nicht Push: das Repo ist öffentlich. Ein Self-hosted Runner auf dem Server
 # ließe jeden Fork-PR, der seinen Workflow auf dieses Label umbiegt, Code auf dem Server
