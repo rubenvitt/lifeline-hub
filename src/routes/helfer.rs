@@ -996,15 +996,23 @@ pub const GRUND_ORTUNGSGERAET_BELEGT: &str = "tracker_taken";
 /// Leitung gesehen hat (`expected_target`, LLH-2194): der Helfer hat es inzwischen geändert.
 pub const GRUND_ZIEL_GEAENDERT: &str = "target_changed";
 
-/// Wert von `reason` im 422 des Bestätigens mit Person, wenn die Kraft „Mich als Person orten“
-/// nicht gewählt hat (Spec Helfer-App, „Bestätigen“: die Einwilligung der Kraft gilt).
-pub const GRUND_PERSON_NICHT_GEWUENSCHT: &str = "person_not_requested";
-
 /// Warum das Bestätigen nichts geschrieben hat.
 enum NichtBestaetigt {
     Belegt(i64),
-    PersonNichtGewuenscht,
+    OrtungNichtGewuenscht,
     ZielGeaendert,
+}
+
+/// „Als Kraft aufnehmen“ beim Bestätigen (LLH-2391): eine Ad-hoc-Kraft aus dem Profil.
+#[derive(Debug, Deserialize)]
+pub struct AufnahmeEingabe {
+    /// `fuehrer`, `unterfuehrer` oder `mannschaft`; ein anderer Wert ist 400.
+    #[serde(default)]
+    pub strength_position: Option<String>,
+    /// Funktion der Kraft; fehlt sie, die erste Qualifikation des Profils in Katalogreihenfolge,
+    /// sonst die erste des Profils.
+    #[serde(default)]
+    pub function: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1016,26 +1024,83 @@ pub struct BestaetigenBody {
     /// `target_changed` (LLH-2194). Beim ersten Bestätigen Pflicht, wenn `target` fehlt.
     #[serde(default)]
     pub expected_target: Option<ZielEingabe>,
-    /// Kraft in `einsatz_personal`; nur mit „Auch Personen orten“ der Organisation.
+    /// Vorhandene Kraft in `einsatz_personal`. Zuordnen ist kein Orten: die Position geht nur
+    /// mit „Mich als Person orten“ und „Auch Personen orten“ der Organisation an sie.
     #[serde(default)]
     pub person_id: Option<i64>,
     pub is_tracker: bool,
     /// Das bisherige Ortungsgerät des Ziels verliert die Rolle an diesen Helfer.
     #[serde(default)]
     pub replace: bool,
+    /// Als Ad-hoc-Kraft aufnehmen (LLH-2391), an der Einheit, wenn das Ziel eine ist.
+    #[serde(default)]
+    pub admit: Option<AufnahmeEingabe>,
+    /// Einen Stammsatz (`personal.id`) disponieren und zuordnen (LLH-2391).
+    #[serde(default)]
+    pub personal_id: Option<i64>,
+}
+
+impl BestaetigenBody {
+    /// Die gewählte Kraft, geprüft ohne Datenbank: höchstens eine von `admit`, `person_id` und
+    /// `personal_id` (400), Stärke-Position und Funktion wie beim Disponieren (400). Den Katalog
+    /// für die Vorgabe der Funktion ergänzt der Aufrufer.
+    fn kraft(&self) -> Result<bestaetigung::KraftWahl, AppError> {
+        use bestaetigung::{Aufnahme, KraftWahl};
+        let angaben = usize::from(self.admit.is_some())
+            + usize::from(self.person_id.is_some())
+            + usize::from(self.personal_id.is_some());
+        if angaben > 1 {
+            return Err(AppError::Validation(
+                "Höchstens eines von admit, person_id und personal_id angeben".into(),
+            ));
+        }
+        Ok(match (&self.admit, self.person_id, self.personal_id) {
+            (Some(a), _, _) => {
+                let staerke_position = crate::routes::support::trimme(a.strength_position.clone());
+                if let Some(p) = staerke_position.as_deref() {
+                    crate::routes::support::parse_enum(
+                        crate::staerke::StaerkePosition::parse,
+                        p,
+                        "Ungültige Stärke-Position",
+                    )?;
+                }
+                let funktion = crate::routes::support::optional_max(
+                    a.function.clone(),
+                    "Funktion",
+                    crate::personal::ADHOC_TEXT_MAX,
+                )?;
+                KraftWahl::Aufnahme(Aufnahme {
+                    staerke_position,
+                    funktion,
+                    katalog: Vec::new(),
+                })
+            }
+            (None, Some(pid), _) => KraftWahl::Vorhanden(pid),
+            (None, None, Some(stamm)) => KraftWahl::Stammsatz(stamm),
+            (None, None, None) => KraftWahl::Keine,
+        })
+    }
 }
 
 /// POST /api/incidents/{id}/helpers/{gid}/confirm — bestätigt einen wartenden Helfer (`aktiv`,
-/// 72 h ab jetzt) oder ändert Ziel, Person und Ortungsrolle eines aktiven. ETB-Eintrag.
+/// 72 h ab jetzt) oder ändert Ziel, Kraft und Ortungsrolle eines aktiven. Ein ETB-Eintrag.
 ///
 /// Die Bestätigung gilt nur für das Ziel, das die Leitung gesehen hat (`expected_target`,
-/// LLH-2194): ein unbestätigter Helfer darf sein Ziel bis dahin selbst ändern.
+/// LLH-2194): ein unbestätigter Helfer darf sein Ziel bis dahin selbst ändern. Ein Helfer ohne
+/// Ziel (Selbstanmeldung) wird ohne Ziel bestätigt, wenn `target` fehlt.
 ///
-/// 404 fremd; 409 abgelehnt oder beendet, `{reason: "target_changed"}`, wenn das gespeicherte Ziel
-/// nicht `expected_target` ist, oder `{reason: "tracker_taken", holder}`, wenn das Ziel schon ein
-/// Ortungsgerät hat und `replace` fehlt; 422 Ziel oder Person fremd, erstes Bestätigen ohne
-/// `target` und `expected_target`, Person ohne Personenortung der Organisation,
-/// `{reason: "person_not_requested"}` Person, obwohl die Kraft keine Personenortung gewählt hat.
+/// Die Kraft (LLH-2391): `admit` legt in derselben Transaktion eine Ad-hoc-Kraft aus dem Profil
+/// an (an der Einheit, wenn das Ziel eine ist), `personal_id` disponiert einen Stammsatz,
+/// `person_id` ordnet eine vorhandene Kraft zu; höchstens eines davon.
+///
+/// 400 mehr als eine Kraft, Stärke-Position oder Funktion ungültig; 404 fremd, Stammsatz
+/// unbekannt; 409 abgelehnt oder beendet, Stammsatz schon disponiert, `{reason:
+/// "target_changed"}`, wenn das gespeicherte Ziel nicht `expected_target` ist, oder `{reason:
+/// "tracker_taken", holder}`, wenn das Ziel schon ein Ortungsgerät hat und `replace` fehlt; 422
+/// Ziel oder Person fremd, erstes Bestätigen ohne `target` und `expected_target` bei einem
+/// Helfer mit Ziel, Ortungsgerät ohne Ziel, Stammsatz außer Dienst, `{reason:
+/// "tracking_not_requested"}` Ortungsgerät, obwohl die Kraft „Mich orten lassen“ nicht gewählt
+/// hat (die App sendet dann nicht).
 pub async fn bestaetigen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
@@ -1043,10 +1108,17 @@ pub async fn bestaetigen(
     JsonBody(body): JsonBody<BestaetigenBody>,
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    let personen_erlaubt =
-        crate::org::einstellungen::ortung_der_org(&state.pool, ctx.einsatz.org_id)
-            .await?
-            .personen;
+    let org_id = ctx.einsatz.org_id;
+    let mut kraft = body.kraft()?;
+    if let bestaetigung::KraftWahl::Aufnahme(a) = &mut kraft {
+        if a.funktion.is_none() {
+            a.katalog = crate::personal::qualifikation_repo::liste(&state.pool, org_id)
+                .await?
+                .into_iter()
+                .map(|q| q.label)
+                .collect();
+        }
+    }
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let von = ctx.benutzer.id;
     let leitung = &ctx.benutzer.anzeigename;
@@ -1058,7 +1130,7 @@ pub async fn bestaetigen(
             Some(gesehen) if offen && stand.ziel() != Some(gesehen.spalte()) => {
                 return Ok(Err(NichtBestaetigt::ZielGeaendert));
             }
-            None if body.target.is_none() && stand.ist_unbestaetigt() => {
+            None if body.target.is_none() && stand.ist_unbestaetigt() && stand.ziel().is_some() => {
                 return Err(AppError::UnprocessableEntity(
                     "Bitte das angezeigte Ziel mitschicken".into(),
                 ));
@@ -1066,45 +1138,54 @@ pub async fn bestaetigen(
             _ => {}
         }
         let ziel = match body.target {
-            Some(t) => anmeldung::pruefe_ziel(conn, einsatz_id, Some(t)).await?,
-            None => stand.ziel().ok_or_else(|| {
-                AppError::UnprocessableEntity("Bitte eine Einheit oder ein Fahrzeug wählen".into())
-            })?,
+            Some(t) => Some(anmeldung::pruefe_ziel(conn, einsatz_id, Some(t)).await?),
+            None => stand.ziel(),
         };
         let eingabe = Bestaetigung {
             ziel,
-            person_id: body.person_id,
-            personen_erlaubt,
+            // Je Versuch neu: `write_retry!` kann den Block wiederholen.
+            kraft: kraft.clone(),
+            org_id,
             ortungsgeraet: body.is_tracker,
             ersetzen: body.replace,
             von,
         };
         match bestaetigung::bestaetigen(conn, &stand, eingabe).await? {
             Bestaetigt::Belegt { halter } => Ok(Err(NichtBestaetigt::Belegt(halter))),
-            Bestaetigt::PersonNichtGewuenscht => Ok(Err(NichtBestaetigt::PersonNichtGewuenscht)),
+            Bestaetigt::OrtungNichtGewuenscht => Ok(Err(NichtBestaetigt::OrtungNichtGewuenscht)),
             Bestaetigt::Ja {
                 erstmals,
                 ziel_name,
                 person_name,
                 ersetzt,
                 alte_person,
+                kraft,
             } => {
-                let text = bestaetigung::etb_text(
-                    &stand.anzeigename,
-                    leitung,
-                    erstmals,
-                    &ziel_name,
-                    person_name.as_deref(),
-                    body.is_tracker,
-                    ersetzt.as_deref(),
-                );
+                let text = match &kraft {
+                    Some(k) if k.aufgenommen => bestaetigung::etb_text_aufnahme(
+                        &stand.anzeigename,
+                        erstmals,
+                        ziel_name.as_deref(),
+                        body.is_tracker,
+                        ersetzt.as_deref(),
+                    ),
+                    _ => bestaetigung::etb_text(
+                        &stand.anzeigename,
+                        leitung,
+                        erstmals,
+                        ziel_name.as_deref(),
+                        person_name.as_deref(),
+                        body.is_tracker,
+                        ersetzt.as_deref(),
+                    ),
+                };
                 let etb_id =
                     crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await?;
-                Ok(Ok((etb_id, alte_person)))
+                Ok(Ok((etb_id, alte_person, kraft)))
             }
         }
     })?;
-    let (etb_id, alte_person) = match ergebnis {
+    let (etb_id, alte_person, neue_kraft) = match ergebnis {
         Ok(wert) => wert,
         Err(NichtBestaetigt::Belegt(halter)) => {
             return Ok((
@@ -1117,11 +1198,11 @@ pub async fn bestaetigen(
             )
                 .into_response())
         }
-        Err(NichtBestaetigt::PersonNichtGewuenscht) => {
+        Err(NichtBestaetigt::OrtungNichtGewuenscht) => {
             return Ok(abgewiesen(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                "Die Kraft hat keine Ortung als Person gewählt",
-                GRUND_PERSON_NICHT_GEWUENSCHT,
+                "Die Kraft hat „Mich orten lassen“ nicht gewählt",
+                GRUND_ORTUNG_NICHT_GEWUENSCHT,
             ))
         }
         Err(NichtBestaetigt::ZielGeaendert) => {
@@ -1136,6 +1217,12 @@ pub async fn bestaetigen(
     state.live.publiziere_helfer(einsatz_id, kopplung_id);
     if let Some(pid) = alte_person {
         ortung::publiziere(&state, einsatz_id, Ortungsziel::Person(pid));
+    }
+    if let Some(k) = neue_kraft {
+        crate::routes::einsatz_personal::sse_personal(&state, einsatz_id, k.ep_id);
+        if let Some(eid) = k.einheit_id {
+            crate::routes::einsatz_einheit::sse_einheit(&state, einsatz_id, eid);
+        }
     }
     Ok(Json(helfer::laden(&state.pool, einsatz_id, kopplung_id).await?).into_response())
 }
@@ -1218,6 +1305,18 @@ pub(crate) struct Abgemeldet {
     einsatz_id: i64,
     kopplung_id: i64,
     person_id: Option<i64>,
+    /// Die mit „Ich bin raus“ entlassene Kraft und was sie außerhalb des Personals trug.
+    entlassen: Option<(i64, crate::routes::einsatz_personal::Betroffen)>,
+}
+
+/// Was eine Abmeldung mit der zugeordneten Kraft macht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KraftBeimAbmelden {
+    /// Sie bleibt (Abmelden in der App, Logout, neues Einlösen oder Beitreten).
+    Bleibt,
+    /// „Ich bin raus“ (LLH-2391): eine noch aktive Kraft wird entlassen, Akteur ist das
+    /// Gerätekonto. Hat die Leitung sie schon entlassen, bleibt es dabei.
+    Entlassen,
 }
 
 /// Wann eine Abmeldung einen ETB-Eintrag schreibt.
@@ -1244,31 +1343,71 @@ async fn abmelden_tx(
         g.kopplung_id,
         geraetekonto,
         EtbBeimAbmelden::Immer,
+        KraftBeimAbmelden::Bleibt,
     )
     .await
 }
 
-/// [`abmelden_tx`] für eine Kopplung nach Kennung, mit der Wahl, wann das ETB schreibt.
+/// [`abmelden_tx`] für eine Kopplung nach Kennung, mit der Wahl, wann das ETB schreibt und was
+/// mit der zugeordneten Kraft geschieht. Mit [`KraftBeimAbmelden::Entlassen`] entlässt sie eine
+/// noch aktive Kraft wie `…/stand-down` (`entlassen_tx`, Zeitachse), und der eine ETB-Eintrag
+/// nennt beides.
 pub(crate) async fn abmelden_kopplung_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
     kopplung_id: i64,
     geraetekonto: i64,
     etb: EtbBeimAbmelden,
+    kraft: KraftBeimAbmelden,
 ) -> Result<Option<Abgemeldet>, AppError> {
+    use crate::personal::disposition_repo;
     let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
     let mit_etb = match etb {
         EtbBeimAbmelden::Immer => true,
         EtbBeimAbmelden::NurBestaetigt => stand.ist_aktiv(),
     };
+    // Vor dem Ende gefragt: nur eine bestätigte Kopplung trägt eine Kraft, und nur eine aktive
+    // wird entlassen (nach dem Entlassen durch die Leitung kein zweites Mal).
+    let zu_entlassen = match (kraft, stand.person_id) {
+        (KraftBeimAbmelden::Entlassen, Some(ep_id)) if stand.ist_aktiv() => {
+            disposition_repo::lebenszustand_tx(conn, einsatz_id, ep_id)
+                .await?
+                .is_none()
+                .then_some(ep_id)
+        }
+        _ => None,
+    };
     if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
         return Ok(None);
     }
+    let entlassen = match zu_entlassen {
+        Some(ep_id) => {
+            let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, ep_id, true).await?;
+            let betroffen = crate::routes::einsatz_personal::Betroffen::load_entlassen_tx(
+                conn,
+                einsatz_id,
+                ep_id,
+                vorher.fahrzeug_id,
+            )
+            .await?;
+            let jetzt = crate::zeit::jetzt();
+            disposition_repo::entlassen_tx(conn, einsatz_id, ep_id, geraetekonto, &jetzt).await?;
+            Some((ep_id, betroffen))
+        }
+        None => None,
+    };
     let etb_id = if mit_etb {
         let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, einsatz_id)
             .await?
             .etb_startwert();
-        let text = format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename);
+        let text = if entlassen.is_some() {
+            format!(
+                "Helfer „{}“ hat sich abgemeldet und wurde entlassen.",
+                stand.anzeigename
+            )
+        } else {
+            format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename)
+        };
         Some(crate::etb::system_audit_tx(conn, einsatz_id, geraetekonto, startwert, &text).await?)
     } else {
         None
@@ -1278,6 +1417,7 @@ pub(crate) async fn abmelden_kopplung_tx(
         einsatz_id,
         kopplung_id,
         person_id: stand.person_id,
+        entlassen,
     }))
 }
 
@@ -1291,6 +1431,61 @@ pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
     if let Some(pid) = a.person_id {
         ortung::publiziere(state, a.einsatz_id, Ortungsziel::Person(pid));
     }
+}
+
+/// POST /api/devices/me/leave — „Ich bin raus“ (LLH-2391, Spec Helfer-App eigenes Handy,
+/// „Ich bin raus“): beendet die Kopplung mit Grund `abgemeldet` und entlässt in derselben
+/// Transaktion die zugeordnete Kraft, wenn sie noch aktiv ist (Akteur: Gerätekonto). Ein
+/// ETB-Eintrag, nur für eine bestätigte Kopplung. 204; die Sitzung ist danach ungültig (401),
+/// das Cookie wird entfernt. Anders als `POST /api/auth/logout`, das nicht entlässt.
+pub async fn raus(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    HelferSitzung(g): HelferSitzung,
+    jar: CookieJar,
+) -> Result<(CookieJar, StatusCode), AppError> {
+    let (geraetekonto, abgemeldet) = crate::write_retry!(&state.pool, |conn| {
+        let geraetekonto: i64 =
+            sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+                .bind(g.kopplung_id)
+                .fetch_one(&mut *conn)
+                .await?;
+        let abgemeldet = abmelden_kopplung_tx(
+            conn,
+            g.einsatz_id,
+            g.kopplung_id,
+            geraetekonto,
+            EtbBeimAbmelden::NurBestaetigt,
+            KraftBeimAbmelden::Entlassen,
+        )
+        .await?;
+        Ok((geraetekonto, abgemeldet))
+    })?;
+    if let Some(a) = &abgemeldet {
+        melde_abgemeldet(&state, a);
+        if let Some((ep_id, betroffen)) = &a.entlassen {
+            crate::routes::einsatz_personal::sse_personal(&state, a.einsatz_id, *ep_id);
+            betroffen.melden(&state, a.einsatz_id).await;
+        }
+    }
+    tracing::info!(kopplung_id = g.kopplung_id, peer_ip = ?peer_ip, "Helfer: Ich bin raus");
+    crate::auth::audit::schreibe(
+        &state.pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::Logout,
+            benutzername: None,
+            benutzer_id: Some(geraetekonto),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            provider: PROVIDER,
+        },
+    )
+    .await;
+    let jar = jar.remove(
+        axum_extra::extract::cookie::Cookie::build((SESSION_COOKIE, ""))
+            .path("/")
+            .build(),
+    );
+    Ok((jar, StatusCode::NO_CONTENT))
 }
 
 /// `POST /api/auth/logout` mit der Sitzung einer Helfer-Kopplung (Spec Helfer-App, „Enden“):

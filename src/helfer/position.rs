@@ -3,7 +3,8 @@
 //! schreibt.
 //!
 //! - An das Ziel (Einheit oder Fahrzeug) nur als Ortungsgerät, an die Person nur mit
-//!   Zuordnung und „Auch Personen orten“ der Organisation. Quelle `helfer`, der Zeitpunkt des
+//!   Zuordnung, „Mich als Person orten“ der Kraft (`person_gewuenscht`, LLH-2391: Zuordnen ist
+//!   kein Orten) und „Auch Personen orten“ der Organisation. Quelle `helfer`, der Zeitpunkt des
 //!   Geräts geklemmt ([`ortung::klemme_zeitpunkt`]); ein älterer als der gespeicherte wird
 //!   verworfen ([`ortung::schreibe_position`]).
 //! - Pausiert schreibt eine Position nichts: sie kann eine verspätete Wiederholung von vor der
@@ -53,13 +54,16 @@ struct Stand {
     einheit_id: Option<i64>,
     fahrzeug_id: Option<i64>,
     person_id: Option<i64>,
+    /// „Mich als Person orten“ bei der Anmeldung; ohne geht keine Position an die Person.
+    person_gewuenscht: bool,
     pausiert: bool,
 }
 
 async fn stand(conn: &mut SqliteConnection, kopplung_id: i64) -> Result<Stand, AppError> {
     sqlx::query_as(
         "SELECT helfer_zustand, ortungsgeraet <> 0 AS ortungsgeraet, einheit_id, fahrzeug_id, \
-                person_id, pausiert_at IS NOT NULL AS pausiert \
+                person_id, person_gewuenscht <> 0 AS person_gewuenscht, \
+                pausiert_at IS NOT NULL AS pausiert \
          FROM geraet_kopplung WHERE id = ? AND ansicht = 'helfer'",
     )
     .bind(kopplung_id)
@@ -126,7 +130,7 @@ pub async fn senden(
             (None, None) => None,
         });
     }
-    if personen {
+    if personen && s.person_gewuenscht {
         if let Some(pid) = s.person_id {
             ziele.push(Some(Ortungsziel::Person(pid)));
         }

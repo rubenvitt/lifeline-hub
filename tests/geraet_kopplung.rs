@@ -270,6 +270,9 @@ async fn nur_helfer_erreichen_den_helferzustand() {
         )
         .await;
         assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+        // „Ich bin raus“ ebenso (LLH-2391): nur die Helfer-Kopplung.
+        let (s, v) = anfrage(&app, "POST", "/api/devices/me/leave", cookie, None).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     }
 }
 

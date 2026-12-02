@@ -239,6 +239,11 @@ fn helfer_erreicht_nur_seine_liste() {
         verstoesse.is_empty(),
         "Helfer erreicht anderes als seine Liste: {verstoesse:?}"
     );
+    // „Ich bin raus“ (LLH-2391) gehört zur Liste.
+    assert!(
+        liste.contains(&("POST", "/api/devices/me/leave")),
+        "Helfer erreicht POST /api/devices/me/leave"
+    );
     // Keine Lage: aus dem Einsatz nur der Live-Kanal (Ende der Kopplung, eigener Zustand).
     for (m, p) in liste {
         assert!(

@@ -27,7 +27,7 @@ use crate::helfer::geraet::{
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
 use crate::personal::QualifikationRef;
-use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden};
+use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden, KraftBeimAbmelden};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -484,6 +484,7 @@ pub async fn beitreten(
                     offen.kopplung_id,
                     offen.benutzer_id,
                     EtbBeimAbmelden::NurBestaetigt,
+                    KraftBeimAbmelden::Bleibt,
                 )
                 .await?,
             );
@@ -497,6 +498,7 @@ pub async fn beitreten(
                         sitzung.kopplung_id,
                         *konto,
                         EtbBeimAbmelden::NurBestaetigt,
+                        KraftBeimAbmelden::Bleibt,
                     )
                     .await?,
                 );
