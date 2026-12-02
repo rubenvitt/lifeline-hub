@@ -2,7 +2,7 @@
 titel: Helfer anmelden
 gruppen: [fuehrung, geraete]
 reihenfolge: 765
-quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, frontend/src/kraefte/meldebildRaster.ts]
+quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, .github/workflows/ios-helfer.yml, .github/workflows/android-helfer.yml, frontend/src/kraefte/meldebildRaster.ts]
 ---
 
 ## Überblick
@@ -85,8 +85,10 @@ Handpositionen der Einsatzleitung tragen keine Quelle und stehen nicht in dieser
 
 Für Helfende:
 
-1. Die App „Lifeline Helfer“ installieren: auf dem iPhone über TestFlight (Einladung der
-   Organisation), unter Android als APK von der Releaseseite der Organisation.
+1. Die App „Lifeline Helfer“ installieren: auf dem iPhone über die App „TestFlight“, sofern die
+   Organisation die Person in ihre Testgruppe aufgenommen hat; unter Android als APK-Datei, die
+   die Organisation weitergibt, die Datei öffnen und die Installation aus dieser Quelle zulassen.
+   Neue Stände kommen auf dem iPhone über TestFlight, unter Android als neue Datei.
 2. Den QR-Code der Einsatzleitung mit der Kamera des Geräts scannen; die Seite im Browser bietet
    „In Lifeline Helfer öffnen“ an. Wer scannt, gelangt zum Code; alternativ in der App „Code
    eingeben“ wählen und Server und Code eintragen.

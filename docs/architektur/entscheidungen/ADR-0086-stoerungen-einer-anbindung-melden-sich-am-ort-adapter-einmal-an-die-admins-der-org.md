@@ -1,7 +1,7 @@
 ---
 id: ADR-0086
 titel: Störungen einer Anbindung melden sich am Ort Adapter einmal an die Admins der Org
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-11-22
 gilt_fuer:
   - src/benachrichtigung/**
