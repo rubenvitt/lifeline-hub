@@ -1023,6 +1023,172 @@ async fn letzter_admin_zaehlt_nur_in_der_eigenen_org() {
     assert_eq!(status, StatusCode::CONFLICT);
 }
 
+// ---------- LLH-2223: System-Rolle an einer Instanz mit mehreren Orgs ----------
+
+/// Anzahl der Einträge in der Admin-Spur.
+async fn spur_eintraege(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Trägt die Instanz eine zweite Org, legt die Verwaltung einer Org kein Konto als System-Admin
+/// an: 403 mit Grund, kein Konto, kein Eintrag in der Admin-Spur.
+#[tokio::test]
+async fn anlegen_als_admin_ist_bei_zwei_orgs_403() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    fremde_org_anlegen(&pool, "Fremd", "fremd", "fremdpw12", "keine").await;
+    let spur_vorher = spur_eintraege(&pool).await;
+
+    let (status, json) = anfrage(
+        &app,
+        "POST",
+        "/api/users",
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        json["error"]
+            .as_str()
+            .is_some_and(|m| m.contains("mehrere Organisationen")),
+        "Grund fehlt: {json}"
+    );
+    let angelegt: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM benutzer WHERE benutzername = 'zwei'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(angelegt, 0);
+    assert_eq!(spur_eintraege(&pool).await, spur_vorher);
+
+    // Ohne die Rolle legt dieselbe Verwaltung das Konto an.
+    let (status, json) = anfrage(
+        &app,
+        "POST",
+        "/api/users",
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"keiner"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(json["system_rolle"], "keiner");
+}
+
+/// Bei zwei Orgs stellt der PATCH kein Konto von `keiner` auf `admin`; die Rolle bleibt.
+#[tokio::test]
+async fn patch_zum_admin_ist_bei_zwei_orgs_403() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    let erika_id = benutzer_anlegen(&app, &admin_cookie, "erika", "keine").await;
+    fremde_org_anlegen(&pool, "Fremd", "fremd", "fremdpw12", "keine").await;
+    let spur_vorher = spur_eintraege(&pool).await;
+
+    let (status, json) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{erika_id}"),
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Erika M.","system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        json["error"]
+            .as_str()
+            .is_some_and(|m| m.contains("mehrere Organisationen")),
+        "Grund fehlt: {json}"
+    );
+    let (anzeigename, rolle): (String, String) =
+        sqlx::query_as("SELECT anzeigename, system_rolle FROM benutzer WHERE id = ?")
+            .bind(erika_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((anzeigename.as_str(), rolle.as_str()), ("erika", "keiner"));
+    assert_eq!(spur_eintraege(&pool).await, spur_vorher);
+}
+
+/// Nur die Erhöhung zählt: Ein bestehender Admin, dessen Rolle der Dialog unverändert mitschickt,
+/// lässt sich bei zwei Orgs weiter bearbeiten, herabstufen und reaktivieren.
+#[tokio::test]
+async fn bestehender_admin_bleibt_bei_zwei_orgs_bearbeitbar() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    // Zweiter Admin, angelegt solange die Instanz eine Org trägt.
+    let (status, json) = anfrage(
+        &app,
+        "POST",
+        "/api/users",
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Zwei","benutzername":"zwei","passwort":"zweipw12","system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let zwei_id = json["id"].as_i64().unwrap();
+    fremde_org_anlegen(&pool, "Fremd", "fremd", "fremdpw12", "keine").await;
+    let uri = format!("/api/users/{zwei_id}");
+
+    let (status, json) = anfrage(
+        &app,
+        "PATCH",
+        &uri,
+        &admin_cookie,
+        Some(r#"{"anzeigename":"Zwei Neu","system_rolle":"admin","org_rolle":"keine"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["anzeigename"], "Zwei Neu");
+    assert_eq!(json["system_rolle"], "admin");
+
+    // Deaktivieren und wieder aktivieren: die Rolle bestand schon.
+    let (status, _) = anfrage(
+        &app,
+        "PATCH",
+        &uri,
+        &admin_cookie,
+        Some(r#"{"aktiv":false}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, json) = anfrage(
+        &app,
+        "PATCH",
+        &uri,
+        &admin_cookie,
+        Some(r#"{"aktiv":true,"system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["aktiv"], true);
+
+    // Herabstufen nimmt Macht weg und bleibt erlaubt.
+    let (status, json) = anfrage(
+        &app,
+        "PATCH",
+        &uri,
+        &admin_cookie,
+        Some(r#"{"system_rolle":"keiner"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["system_rolle"], "keiner");
+
+    // Zurück zum Admin ist danach eine neue Vergabe: 403.
+    let (status, _) = anfrage(
+        &app,
+        "PATCH",
+        &uri,
+        &admin_cookie,
+        Some(r#"{"system_rolle":"admin"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
 // ---------- LLH-2198: Deaktivieren der letzten aktiven Einsatzleitung ----------
 
 /// erika (Führungskraft) legt einen Einsatz an und ist dessen einzige Einsatzleitung.
