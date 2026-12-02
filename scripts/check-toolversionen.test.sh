@@ -92,6 +92,23 @@ jobs:
 YML
   printf '#!/usr/bin/env bash\n# corepack und das Node-Feature fallen weg (Kommentar zählt nicht)\nbash scripts/mise-installieren.sh "$HOME/.local/bin"\nMISE_LOCKED=1 mise install\nBACON_VERSION=3.26.0\ncargo install cargo-binstall --locked --version 1.27.0\ncargo binstall -y "bacon@$BACON_VERSION" || cargo install bacon --locked --version "$BACON_VERSION"\n' > "$b/.devcontainer/post-create.sh"
   printf '#!/usr/bin/env bash\nMISE_VERSION="2026.12.0"\n' > "$b/scripts/mise-installieren.sh"
+  # Dependabot hebt rust-toolchain.toml mit derselben Karenzzeit wie cargo (LLH-2356).
+  cat > "$b/.github/dependabot.yml" <<'YML'
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    cooldown:
+      default-days: 14
+  - package-ecosystem: "rust-toolchain" # Kommentar
+    directory: /
+    cooldown:
+      default-days: 14
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      default-days: 7
+YML
   printf 'mise exec -- pnpm -C frontend dev\n' > "$b/README.md"
   printf 'Frontend: `mise exec -- pnpm dev`\n' > "$b/.claude/skills/x/SKILL.md"
   (cd "$b" && mise trust -q mise.toml >/dev/null 2>&1 || true)
@@ -162,6 +179,16 @@ fall "Prosa mit \`rustup toolchain install\` ohne Argument" gruen \
   "echo 'Workflows rufen \`rustup toolchain install\` ohne Argument.' >> scripts/AGENTS.md"
 fall "cargo +nightly in einem Skript" rot "echo 'cargo +nightly fmt' >> scripts/bau.sh"
 fall "fremde Toolchain-Action im Workflow" rot "echo '      - uses: dtolnay/rust-toolchain@stable' >> .github/workflows/bau.yml"
+# Rust-Hebung über Dependabot (LLH-2356): Eintrag da, Karenzzeit wie cargo.
+fall "Dependabot ohne rust-toolchain" rot \
+  "sed -i.bak '/rust-toolchain/,/default-days: 14/d' .github/dependabot.yml"
+fall "Dependabot rust-toolchain ohne cooldown" rot \
+  "sed -i.bak '/rust-toolchain/,/default-days: 14/{/cooldown/d;/default-days/d;}' .github/dependabot.yml"
+fall "Dependabot rust-toolchain mit anderer Frist als cargo" rot \
+  "sed -i.bak '/rust-toolchain/,/default-days/s/default-days: 14/default-days: 7/' .github/dependabot.yml"
+fall "cargo-Frist gehoben, rust-toolchain nicht" rot \
+  "sed -i.bak '/cargo/,/default-days/s/default-days: 14/default-days: 21/' .github/dependabot.yml"
+fall "dependabot.yml fehlt" rot "rm .github/dependabot.yml"
 # Devcontainer und cargo-Werkzeuge (LLH-2212): Abbild per Digest, jedes Werkzeug mit Version.
 fall "Devcontainer-Abbild nur per Tag" rot "sed -i.bak 's/@sha256:[0-9a-f]*//' .devcontainer/devcontainer.json"
 fall "cargo binstall ohne Version im Devcontainer" rot \
