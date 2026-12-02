@@ -21,7 +21,10 @@
 #   der alten Nummer bleibt. Mit doppelter Nummer startet kein Server (UNIQUE auf
 #   _sqlx_migrations.version); welche bleibt, entscheidet der Mensch (die zuerst gemergte).
 #
-# Geprüft wird, was COMMITTET ist (Diff Abzweigung..Kopf), nicht der Arbeitsbaum.
+# Geprüft wird, was COMMITTET ist (Diff Abzweigung..Kopf), nicht der Arbeitsbaum. Der Kopf darf
+# ein Stand sein, der nur als Objekte vorliegt (`pflichtnummern.yml`, LLH-2210b): ohne
+# `--umnummerieren` liest das Skript ihn nur über `git ls-tree`/`git diff`, NUL-getrennt, damit
+# ein Pfad mit Steuerzeichen nicht gequotet aus der Prüfung fällt (Selbsttest Fall 21 und 22).
 #
 # --umnummerieren (nur mit Kopf = HEAD): legt die neuen Migrationen in ihrer Reihenfolge auf
 # die nächsten freien Nummern über der Basis und ersetzt in allen versionierten Dateien jeden
@@ -77,16 +80,17 @@ nummer() {
 
 # Höchste Nummer auf der Basis.
 max_basis=0
-while IFS= read -r pfad; do
+while IFS= read -r -d '' pfad; do
+  case "$pfad" in *.sql) ;; *) continue ;; esac
   n="$(nummer "$pfad")"
   [ -n "$n" ] && [ "$n" -gt "$max_basis" ] && max_basis="$n"
-done < <(git ls-tree --name-only "$B" migrations/ | grep '\.sql$' || true)
+done < <(git ls-tree -z --name-only "$B" migrations/)
 
 # Wie oft jede Nummer in einem Stand vorkommt, als Zeilen „<nummer> <anzahl>“.
 anzahl_je_nummer() { # <commit>
   local pfad
-  { git ls-tree --name-only "$1" migrations/ | grep '\.sql$' || true; } | while IFS= read -r pfad; do
-    nummer "$pfad"
+  git ls-tree -z --name-only "$1" migrations/ | while IFS= read -r -d '' pfad; do
+    case "$pfad" in *.sql) nummer "$pfad" ;; esac
   done | sort -n | uniq -c | awk '{ print $2, $1 }'
 }
 anzahl_in() { # <tabelle> <nummer>
@@ -99,7 +103,7 @@ verstoesse=()
 neue=()
 aufgeloest=()
 # --no-renames: eine Umbenennung erscheint als D (alt) + A (neu) — das D ist der Verstoß.
-while IFS=$'\t' read -r status pfad; do
+while IFS= read -r -d '' status && IFS= read -r -d '' pfad; do
   case "$pfad" in *.sql) ;; *) continue ;; esac
   case "$status" in
     A) neue+=("$pfad") ;;
@@ -113,7 +117,7 @@ while IFS=$'\t' read -r status pfad; do
       fi ;;
     *) verstoesse+=("bestehende Migration geändert: $pfad") ;;
   esac
-done < <(git diff --no-renames --name-status "$M" "$K" -- migrations/)
+done < <(git diff -z --no-renames --name-status "$M" "$K" -- migrations/)
 
 bestand_verletzt=${#verstoesse[@]}
 
@@ -121,8 +125,8 @@ bestand_verletzt=${#verstoesse[@]}
 # `--umnummerieren` sie ablegt.
 sortierte_neue=()
 if [ "${#neue[@]}" -gt 0 ]; then
-  while IFS= read -r pfad; do sortierte_neue+=("$pfad"); done \
-    < <(printf '%s\n' "${neue[@]}" | sort)
+  while IFS= read -r -d '' pfad; do sortierte_neue+=("$pfad"); done \
+    < <(printf '%s\0' "${neue[@]}" | sort -z)
 fi
 
 gesehen=" "
@@ -138,7 +142,7 @@ for pfad in ${sortierte_neue[@]+"${sortierte_neue[@]}"}; do
   fi
   case "$gesehen" in
     *" $n "*) verstoesse+=("$(printf 'Nummer %04d mehrfach im Branch: %s' "$n" \
-      "$(printf '%s\n' "${sortierte_neue[@]}" | while IFS= read -r p; do
+      "$(for p in "${sortierte_neue[@]}"; do
           [ "$(nummer "$p")" = "$n" ] && printf '%s ' "$p"; done)")") ;;
   esac
   gesehen="$gesehen$n "
