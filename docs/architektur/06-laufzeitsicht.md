@@ -359,7 +359,9 @@ sequenceDiagram
 - Findet ELW 2 die Gegenstelle nicht, sucht es sie per Kennung im LAN, in einem eigenen Job
   neben dem Meldelauf (höchstens einer je Kopplung, Suche und Proben höchstens 10 s) und nur unter
   Adressen in den eigenen Netzen; eine neue Adresse gilt erst nach der signierten Aussage zum
-  Zertifikat (`src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123).
+  Zertifikat (`src/instanz/melden.rs`, `start_aufloesen`, `finde_neue_adresse`, ADR-0123). Zuerst
+  probt es die Adressen, die ELW 1 in seiner Ankündigung signiert hat, die neueste Ankündigung
+  zuerst (`src/instanz/entdeckung.rs`, `adressen_fuer`, ADR-0138).
 - Über die Direktkopplung fließen nur Akten zur Anzeige, Spiegel und Anträge;
   `InstanzKopplungArt::traegt` sperrt Stammdaten, Geheimnisse, Verwahrung und Führungswechsel
   (`src/instanz/mod.rs`). Konten und Stammdaten bildet die Ursprungskennung ab. Nachweis:
@@ -1247,3 +1249,8 @@ sequenceDiagram
   schickt, die noch eine eigene offene Zeile haben; gleiche Kollaps-Kennung, Klartext `w` = Stufe.
   Ein Neustart des Servers verwirft ausstehende Erinnerungen. Android erinnert im Dienst selbst
   (`Auftraege.erinnerungFaellig`, alle 15 s) mit Dauerton und Vollbild (`PagerActivity`).
+- Critical Alerts (LLH-2158): meldet die iOS-App bei `PUT /api/devices/me/push`
+  `critical_alerts: true` (`helfer_push_anmeldung.kritisch`, Migration 0412), geht der Auftrag
+  mit der Relais-Stufe `kritisch` (`interruption-level: critical`, kritischer Ton), sonst mit
+  `alarm`. Ein Relais ohne diese Stufe lehnt den ganzen Aufruf ab: das Relais vor dem Server
+  aktualisieren. `true` meldet die App erst, wenn Apple das Entitlement freigegeben hat.

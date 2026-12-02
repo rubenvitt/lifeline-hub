@@ -216,7 +216,9 @@ ohne diese Anzeige.
   derselben Einheit, hört die Erinnerung für alle auf.
 - **Lautstärke:** Unter Android klingelt der Pagerton über die Weckerlautstärke, also auch, wenn
   das Handy lautlos ist. Unter iOS gilt der Stummschalter: stumm vibriert das iPhone nur; im Fokus
-  kommt der Auftrag trotzdem durch (zeitkritische Mitteilung).
+  kommt der Auftrag trotzdem durch (zeitkritische Mitteilung). Fragt das iPhone nach „Kritische
+  Hinweise“ und du erlaubst sie, klingelt der Pagerton auch stumm und in voller Lautstärke.
+  Abschalten kannst du sie jederzeit in den Einstellungen unter Mitteilungen.
 - **Mitteilungen aus:** Wer Mitteilungen ablehnt, sieht in der App „Mitteilungen aus — du bekommst
   Aufträge nur bei offener App“.
 - **Ohne Netz:** Es gibt keine Warteschlange. Ein Auftrag, der nicht ankommt, bleibt ohne Quittung;

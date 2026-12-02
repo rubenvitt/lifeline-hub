@@ -50,6 +50,7 @@ import { EinsaetzeBeimGegenueber } from './EinsaetzeBeimGegenueber';
 import {
   LAN_AUS,
   MEHRFACH_ANGEKUENDIGT,
+  NICHT_ALLE_GEZEIGT,
   VOR_ORT_CHIP,
   VOR_ORT_ERKLAERUNG,
   codeAusstellenSperre,
@@ -1041,6 +1042,19 @@ function ImNetzGefunden({
             </ListenEintrag>
           )}
         />
+      )}
+      {/* Mehr Instanzen angekündigt, als die Liste zeigt (LLH-2341). */}
+      {antwort && !antwort.aus && antwort.gekuerzt && (
+        <div
+          style={{
+            ...schriftStil('textKlein'),
+            color: rollen.gedaempft,
+            marginBlockStart: token.marginXS,
+          }}
+          data-lfh="instanz-im-netz-gekuerzt"
+        >
+          {NICHT_ALLE_GEZEIGT}
+        </div>
       )}
     </div>
   );

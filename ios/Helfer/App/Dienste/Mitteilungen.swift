@@ -110,19 +110,31 @@ enum Mitteilungen {
 
     /// Alert und Ton, kein Badge (die App setzt keine Zahl am Symbol); zeitkritisch trägt die
     /// Capability (`com.apple.developer.usernotifications.time-sensitive`), keine eigene Option.
+    /// `.criticalAlert` (LLH-2158) fragt iOS nur, wenn die App das Entitlement von Apple hat;
+    /// ohne bleibt es still bei Alert und Ton.
     static func requestFreigabe() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [
-            .alert, .sound,
+            .alert, .sound, .criticalAlert,
         ])) ?? false
     }
 
     /// Fragt nur, solange noch nicht entschieden ist; `true`, wenn Mitteilungen erlaubt sind.
+    /// Sind Mitteilungen schon erlaubt, fragt iOS dabei höchstens noch nach Critical Alerts (etwa
+    /// nach einem Update, das das Entitlement bringt); was entschieden ist, fragt es nie erneut.
     static func erlaubtOderFragen() async -> Bool {
         switch await freigabe() {
-        case .erlaubt: true
-        case .verweigert: false
-        case .offen: await requestFreigabe()
+        case .erlaubt:
+            _ = await requestFreigabe()
+            return true
+        case .verweigert: return false
+        case .offen: return await requestFreigabe()
         }
+    }
+
+    /// Ob iOS der App Critical Alerts erlaubt (LLH-2158). Ohne Entitlement `notSupported`.
+    static func kritisch() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().criticalAlertSetting
+            == .enabled
     }
 
     /// Debug-Builds aus Xcode bekommen Token der Sandbox, TestFlight und App Store der Produktion
@@ -223,10 +235,11 @@ enum Pushschluessel {
     }
 
     /// Die Anmeldung, wie der Server sie nimmt.
-    static func anmeldung(token: Data) -> Pushanmeldung? {
+    static func anmeldung(token: Data, kritisch: Bool) -> Pushanmeldung? {
         guard let paar = vorhandenOderNeu() else { return nil }
         return Pushanmeldung(
             registrationId: paar.kennung, token: Geraetetoken.hex(token),
-            environment: Mitteilungen.umgebung, key: Base64URL.encode(paar.schluessel))
+            environment: Mitteilungen.umgebung, key: Base64URL.encode(paar.schluessel),
+            criticalAlerts: kritisch)
     }
 }

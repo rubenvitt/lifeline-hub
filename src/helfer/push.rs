@@ -17,6 +17,9 @@ pub struct HelferPushAnmeldung {
     pub token: String,
     pub umgebung: Umgebung,
     pub schluessel: [u8; 32],
+    /// iOS erlaubt der App Critical Alerts (LLH-2158); nur dann geht ein Auftrag mit der
+    /// Relais-Stufe `kritisch`.
+    pub kritisch: bool,
 }
 
 fn umgebung_text(u: Umgebung) -> &'static str {
@@ -30,17 +33,19 @@ fn umgebung_text(u: Umgebung) -> &'static str {
 pub async fn save_registration(pool: &SqlitePool, a: &HelferPushAnmeldung) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO helfer_push_anmeldung \
-           (kopplung_id, kennung, token, umgebung, schluessel, angelegt_at) \
-         VALUES (?, ?, ?, ?, ?, ?) \
+           (kopplung_id, kennung, token, umgebung, schluessel, kritisch, angelegt_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT (kopplung_id) DO UPDATE SET kennung = excluded.kennung, \
            token = excluded.token, umgebung = excluded.umgebung, \
-           schluessel = excluded.schluessel, angelegt_at = excluded.angelegt_at",
+           schluessel = excluded.schluessel, kritisch = excluded.kritisch, \
+           angelegt_at = excluded.angelegt_at",
     )
     .bind(a.kopplung_id)
     .bind(&a.kennung)
     .bind(&a.token)
     .bind(umgebung_text(a.umgebung))
     .bind(a.schluessel.as_slice())
+    .bind(a.kritisch)
     .bind(crate::zeit::jetzt())
     .execute(pool)
     .await?;
@@ -66,6 +71,7 @@ struct Zeile {
     token: String,
     umgebung: String,
     schluessel: Vec<u8>,
+    kritisch: bool,
 }
 
 /// Die Anmeldungen der Kopplungen `kopplung_ids`; eine Zeile mit kaputtem Schlüssel fällt weg.
@@ -78,7 +84,8 @@ pub async fn load_registrations(
     }
     let ids = serde_json::to_string(kopplung_ids).map_err(|e| AppError::Internal(e.to_string()))?;
     let zeilen: Vec<Zeile> = sqlx::query_as(
-        "SELECT kopplung_id, kennung, token, umgebung, schluessel FROM helfer_push_anmeldung \
+        "SELECT kopplung_id, kennung, token, umgebung, schluessel, kritisch \
+         FROM helfer_push_anmeldung \
          WHERE kopplung_id IN (SELECT value FROM json_each(?)) ORDER BY kopplung_id",
     )
     .bind(ids)
@@ -96,6 +103,7 @@ pub async fn load_registrations(
                     _ => Umgebung::Sandbox,
                 },
                 schluessel: z.schluessel.try_into().ok()?,
+                kritisch: z.kritisch,
             })
         })
         .collect())
@@ -179,6 +187,7 @@ mod tests {
             token: token.into(),
             umgebung: Umgebung::Sandbox,
             schluessel: [7; 32],
+            kritisch: false,
         }
     }
 
@@ -191,6 +200,28 @@ mod tests {
         save_registration(&pool, &anmeldung(k, "bb")).await.unwrap();
         let a = load_registrations(&pool, &[k]).await.unwrap();
         assert_eq!(a, vec![anmeldung(k, "bb")]);
+    }
+
+    #[tokio::test]
+    async fn kritisch_kommt_mit_der_anmeldung_und_geht_mit_der_naechsten() {
+        let pool = crate::db::test_pool().await;
+        let e = einsatz(&pool).await;
+        let k = kopplung(&pool, e, "a").await;
+        let kritisch = HelferPushAnmeldung {
+            kritisch: true,
+            ..anmeldung(k, "aa")
+        };
+        save_registration(&pool, &kritisch).await.unwrap();
+        assert_eq!(
+            load_registrations(&pool, &[k]).await.unwrap(),
+            vec![kritisch]
+        );
+        save_registration(&pool, &anmeldung(k, "aa")).await.unwrap();
+        let a = load_registrations(&pool, &[k]).await.unwrap();
+        assert!(
+            !a[0].kritisch,
+            "die nächste Anmeldung ohne Freigabe nimmt sie zurück"
+        );
     }
 
     #[tokio::test]

@@ -1673,6 +1673,7 @@ impl lifeline_hub::instanz::entdeckung::Sucher for Attrappe {
     fn suche(
         &self,
         _dauer: std::time::Duration,
+        _vorrang: &[[u8; 32]],
     ) -> Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden> {
         *self.suchen.lock().unwrap() += 1;
         std::thread::sleep(self.dauer);
@@ -1700,7 +1701,27 @@ async fn gefunden(
         gekoppelt: false,
         mehrfach: false,
         quelle: ident.kennung.clone(),
+        signatur: None,
     }
+}
+
+/// Wie [`gefunden`], aber von `i` signiert über `signiert` zum Zeitpunkt `t` (LLH-2341); mDNS
+/// liefert dabei `adresse`.
+async fn gefunden_signiert(
+    i: &Instanz,
+    adresse: &str,
+    signiert: &[&str],
+    t: i64,
+) -> lifeline_hub::instanz::entdeckung::InstanzGefunden {
+    let ident = lifeline_hub::instanz::identitaet::load_or_create(&i.pool)
+        .await
+        .unwrap();
+    let mut g = gefunden(i, adresse).await;
+    let signiert: Vec<String> = signiert.iter().map(|a| a.to_string()).collect();
+    g.signatur = Some(lifeline_hub::instanz::entdeckung::signiere(
+        &ident, &signiert, t,
+    ));
+    g
 }
 
 async fn attrappe(i: &Instanz, liste: Vec<lifeline_hub::instanz::entdeckung::InstanzGefunden>) {
@@ -1988,6 +2009,76 @@ async fn ein_laufendes_neuaufloesen_startet_keinen_zweiten_job() {
 
 // ── Störer im Netz (LLH-2235) ────────────────────────────────────────────────────────────────
 
+/// Mehr als `PROBEN_MAX` Störquellen kündigen Kennung und Fingerabdruck von ELW 1 mit toten
+/// Adressen an, ohne oder mit falscher Signatur, vor der echten signierten Ankündigung: das
+/// Neuauflösen probt die signierte zuerst und findet ELW 1 (LLH-2341). Ohne Signatur käme die
+/// echte Adresse hinter `PROBEN_MAX` nie dran.
+#[tokio::test]
+async fn zwanzig_stoerquellen_mit_kopierter_kennung_halten_das_neuaufloesen_nicht_auf() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    let mut liste = Vec::new();
+    for n in 0..20u8 {
+        let tot = format!("https://127.0.1.{}:9", n + 1);
+        let mut stoerer = gefunden(&elw1, &tot).await;
+        stoerer.quelle = format!("stoerer-{n}");
+        if n % 2 == 1 {
+            // Kopierte Signatur der echten Ankündigung mit eigener Adresse in `a`: ungültig.
+            let mut s = gefunden_signiert(&elw1, &tot, &[&elw1.adresse], 1)
+                .await
+                .signatur
+                .unwrap();
+            s.a = tot.trim_start_matches("https://").to_string();
+            stoerer.signatur = Some(s);
+        }
+        liste.push(stoerer);
+    }
+    assert!(liste.len() > lifeline_hub::instanz::entdeckung::PROBEN_MAX);
+    liste.push(gefunden_signiert(&elw1, &elw1.adresse, &[&elw1.adresse], 10).await);
+    attrappe(&elw2, liste).await;
+    let start = std::time::Instant::now();
+    melden(&elw2).await;
+    warte_bis("neue Adresse", || async {
+        adresse_von(&elw2).await == elw1.adresse
+    })
+    .await;
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(3),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+/// Eine wiedergegebene Ankündigung von ELW 1, die mDNS unter fremder Adresse liefert: die fremde
+/// Adresse wird nie angefragt, geprobt wird nur, was ELW 1 signiert hat (LLH-2341).
+#[tokio::test]
+async fn eine_wiedergegebene_ankuendigung_mit_fremder_adresse_wird_verworfen() {
+    let (elw1, elw2) = vor_ort().await;
+    exec(
+        &elw2.pool,
+        "UPDATE instanz_kopplung SET gegenueber_adresse = 'https://127.0.0.1:9'",
+    )
+    .await;
+    let (fremd, gesehen) = vermittler(&elw1.adresse).await;
+    let mut replay = gefunden_signiert(&elw1, &fremd, &[&elw1.adresse], 10).await;
+    replay.quelle = "fremd".into();
+    attrappe(&elw2, vec![replay]).await;
+    melden(&elw2).await;
+    warte_bis("neue Adresse", || async {
+        adresse_von(&elw2).await == elw1.adresse
+    })
+    .await;
+    assert!(
+        gesehen.lock().unwrap().is_empty(),
+        "{:?}",
+        gesehen.lock().unwrap()
+    );
+}
+
 /// Eine angekündigte Adresse, die Verbindungen annimmt und nie antwortet, frisst die Frist des
 /// Neuauflösens nicht: die nächste Probe startet spätestens nach `PROBE_STAFFEL`.
 #[tokio::test]
@@ -2087,7 +2178,7 @@ async fn gleichzeitige_suchen_teilen_sich_eine() {
     .await;
     assert_eq!(*suchen.lock().unwrap(), 1);
     for liste in alle {
-        assert_eq!(liste.unwrap().len(), 1);
+        assert_eq!(liste.unwrap().gefunden.len(), 1);
     }
 }
 
