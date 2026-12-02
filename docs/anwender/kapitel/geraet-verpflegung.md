@@ -120,8 +120,11 @@ Karte nur ihre Zeile. Was anderswo an Einheiten ausgegeben wurde, kennt es nur a
 („anderswo verpflegt“), ohne Zeit und Stelle; so steht eine dort verpflegte Einheit nicht unter
 „Noch nicht verpflegt“. Ein Zeitfenster, das nur anderen Stellen zugeordnet ist, sieht das Tablet
 nicht. Benennt die Einsatzleitung die Stelle um, zeigt die Kopfzeile den neuen Namen ohne neue
-Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; neue Ausgaben
-lehnt der Server dann ab, vorher gezählte nimmt er an.
+Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; die Zähltasten
+sind dann gesperrt („Stelle aufgelöst“), auch ohne Netz, sobald das Tablet die Auflösung kennt.
+Eine gerade offene Sammlung geht sofort an den Server; da sie nach der Auflösung liegt, lehnt er
+sie ab, und unter den Tasten steht „Nicht gebucht: … EP“. Ausgaben von vor der Auflösung lassen
+sich weiter mit „Ausgabe nachtragen“ (⋮) und ihrem Zeitpunkt erfassen.
 
 ### Wie gezählt wird
 
