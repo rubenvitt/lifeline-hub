@@ -79,11 +79,24 @@ class SeitenzugriffeTest {
         /** Läuft vor der Antwort auf die Rückfrage je Server (Serverwechsel währenddessen). */
         var waehrendFreigabefrage: () -> Unit = {}
 
+        /** Ist es gesetzt, bleibt jeder Dialog offen, bis der Test [antworte] ruft. */
+        var aufschieben = false
+        private val offen = mutableListOf<(Boolean?) -> Unit>()
+
         override fun frageFreigabe(frage: Freigabefrage, fertig: (Boolean?) -> Unit) {
             fragen += frage
+            if (aufschieben) {
+                offen += fertig
+                return
+            }
             waehrendFreigabefrage()
             fertig(freigabeAntwort)
         }
+
+        /** Beantwortet den ältesten offenen Dialog. */
+        fun antworte(antwort: Boolean?) = offen.removeAt(0)(antwort)
+
+        val offeneDialoge: Int get() = offen.size
 
         override fun waehleDateien(intent: Intent, fertig: (Array<Uri>?) -> Unit): Boolean {
             this.intent = intent
@@ -442,6 +455,53 @@ class SeitenzugriffeTest {
         assertTrue(anfrage.abgelehnt)
         assertEquals(0, zugriffe.standortGefragt)
         assertEquals(0, zugriffe.kameraGefragt)
+        assertTrue(liste.eintraege.all { it.freigaben.isEmpty() })
+    }
+
+    /** Review: gleiche Rückfragen öffnen nicht je einen Dialog übereinander, verschiedene kommen nacheinander. */
+    @Test
+    fun `gleiche Rückfragen teilen sich einen Dialog und eine Antwort`() {
+        liste = zweiServer()
+        zugriffe.aufschieben = true
+
+        val erste = kamera("https://lager.example/")
+        val zweite = kamera("https://lager.example/")
+        val standort = fragStandort("https://lager.example")
+
+        assertEquals("ein Dialog für beide Kamera-Anfragen, der Standort wartet", listOf(Freigabefrage("lager", "Lager", Recht.KAMERA)), zugriffe.fragen)
+        assertEquals(1, zugriffe.offeneDialoge)
+
+        zugriffe.antworte(true)
+
+        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), erste.erlaubt)
+        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), zweite.erlaubt)
+        assertEquals(2, zugriffe.kameraGefragt)
+        assertEquals("danach die nächste Frage", Freigabefrage("lager", "Lager", Recht.STANDORT), zugriffe.fragen.last())
+        assertEquals(1, zugriffe.offeneDialoge)
+        assertEquals(emptyList<Triple<String?, Boolean, Boolean>>(), standort.antworten)
+
+        zugriffe.antworte(false)
+
+        assertEquals(listOf(Triple("https://lager.example", false, false)), standort.antworten)
+        assertEquals(2, zugriffe.fragen.size)
+        assertEquals(0, zugriffe.offeneDialoge)
+        assertEquals(mapOf(Recht.KAMERA to FreigabeZustand.ERLAUBT, Recht.STANDORT to FreigabeZustand.ABGELEHNT), liste.aktiv?.freigaben)
+    }
+
+    /** Wartet eine Frage hinter einer anderen und wechselt der Server, endet sie ohne eigenen Dialog. */
+    @Test
+    fun `eine wartende Rückfrage eines nicht mehr aktiven Servers endet ohne Dialog`() {
+        liste = zweiServer()
+        zugriffe.aufschieben = true
+
+        val anfrage = kamera("https://lager.example/")
+        val standort = fragStandort("https://lager.example")
+        liste = liste.activate("elw")
+        zugriffe.antworte(true)
+
+        assertTrue(anfrage.abgelehnt)
+        assertEquals(listOf(Triple("https://lager.example", false, false)), standort.antworten)
+        assertEquals(1, zugriffe.fragen.size)
         assertTrue(liste.eintraege.all { it.freigaben.isEmpty() })
     }
 

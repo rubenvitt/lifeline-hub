@@ -47,9 +47,14 @@ final class AppModell {
     @ObservationIgnored private var dienste: Systemdienste!
     /// Kennungen, deren Abmeldung gerade läuft (`abmeldenAusstehende`): kein zweiter Aufruf.
     @ObservationIgnored private var abmeldungenLaufend: Set<String> = []
-    /// Wer auf die Antwort einer Rückfrage je Server wartet; gleiche Fragen teilen eine Antwort.
-    @ObservationIgnored private var freigabeWartende:
-        [(frage: Freigabefrage, fortsetzung: CheckedContinuation<Bool, Never>)] = []
+    /// Wer auf die Antwort einer Rückfrage je Server wartet; gleiche Fragen teilen eine Antwort,
+    /// jede endet spätestens nach `Serverfreigabe.frist`.
+    @ObservationIgnored private var freigabeWartende =
+        Freigabewarteschlange<CheckedContinuation<Bool, Never>>()
+    /// Die Pause, bevor die nächste Rückfrage in den Dialog kommt (`zeigeNaechsteFreigabefrage`).
+    @ObservationIgnored private var freigabeAnzeige: Task<Void, Never>?
+    /// Beendet Rückfragen ohne Antwort, wenn ihre Frist um ist (`planeFreigabefrist`).
+    @ObservationIgnored private var freigabeFrist: Task<Void, Never>?
     @ObservationIgnored private var empfang: Brueckenempfang!
     @ObservationIgnored private var navigation: Navigationsbegleiter!
     @ObservationIgnored private let protokoll = Logger(
@@ -408,7 +413,8 @@ final class AppModell {
         }
         let frage = Freigabefrage(server: eintrag.id, titel: eintrag.name, recht: recht)
         return await withCheckedContinuation { fortsetzung in
-            freigabeWartende.append((frage, fortsetzung))
+            freigabeWartende.add(frage, fortsetzung, jetzt: .now)
+            planeFreigabefrist()
             zeigeNaechsteFreigabefrage()
         }
     }
@@ -425,32 +431,59 @@ final class AppModell {
             save()
             ergebnis = erlaubt
         }
-        loese(frage, ergebnis)
-        // Die nächste Frage erst, wenn dieser Dialog zu ist: SwiftUI zeigt sonst keinen zweiten.
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            self?.zeigeNaechsteFreigabefrage()
-        }
+        for wartend in freigabeWartende.remove(frage) { wartend.resume(returning: ergebnis) }
+        planeFreigabefrist()
+        zeigeNaechsteFreigabefrage()
+    }
+
+    /// Liegt ein Blatt oder die Rückfrage zum Wechsel oben, zeigt SwiftUI den Dialog nicht; die
+    /// Rückfrage wartet, bis es zu ist (`RootView` ruft dann `zeigeNaechsteFreigabefrage`).
+    var isFreigabefrageVerdeckt: Bool {
+        zeigtServerliste || zeigtOnboarding || zeigtEinstellungen || wechselRueckfrage != nil
     }
 
     /// Fragen eines Servers, der nicht mehr aktiv ist, enden ohne Freigabe; die nächste wartende
-    /// Frage des aktiven Servers kommt in den Dialog.
-    private func zeigeNaechsteFreigabefrage() {
-        let aktiv = liste.aktiv?.id
-        if let frage = freigabefrage, frage.server != aktiv {
-            freigabefrage = nil
-            loese(frage, false)
+    /// Frage des aktiven Servers kommt in den Dialog, nach einer Pause und nur, wenn nichts ihn
+    /// verdeckt: ein Dialog oder Blatt, das gerade schließt, verhindert sonst den nächsten.
+    func zeigeNaechsteFreigabefrage() {
+        beendeFremdeFreigabefragen()
+        guard freigabefrage == nil, freigabeWartende.naechste != nil, freigabeAnzeige == nil
+        else { return }
+        freigabeAnzeige = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self else { return }
+            freigabeAnzeige = nil
+            beendeFremdeFreigabefragen()
+            guard freigabefrage == nil, !isFreigabefrageVerdeckt else { return }
+            freigabefrage = freigabeWartende.naechste
         }
-        for frage in Set(freigabeWartende.map(\.frage)) where frage.server != aktiv {
-            loese(frage, false)
-        }
-        if freigabefrage == nil { freigabefrage = freigabeWartende.first?.frage }
     }
 
-    private func loese(_ frage: Freigabefrage, _ ergebnis: Bool) {
-        let fertig = freigabeWartende.filter { $0.frage == frage }
-        freigabeWartende.removeAll { $0.frage == frage }
-        for wartend in fertig { wartend.fortsetzung.resume(returning: ergebnis) }
+    private func beendeFremdeFreigabefragen() {
+        let aktiv = liste.aktiv?.id
+        if let frage = freigabefrage, frage.server != aktiv { freigabefrage = nil }
+        let fremde = freigabeWartende.removeFremde(aktiv: aktiv)
+        guard !fremde.isEmpty else { return }
+        for wartend in fremde { wartend.resume(returning: false) }
+        planeFreigabefrist()
+    }
+
+    /// Letzte Sicherung, falls der Dialog nicht erscheint: nach `Serverfreigabe.frist` ohne
+    /// Antwort bekommt die Seite diesmal nichts, das Recht bleibt offen, ein offener Dialog
+    /// schließt.
+    private func planeFreigabefrist() {
+        freigabeFrist?.cancel()
+        freigabeFrist = nil
+        guard let bis = freigabeWartende.naechsteFrist else { return }
+        freigabeFrist = Task { @MainActor [weak self] in
+            try? await Task.sleep(until: bis, clock: .continuous)
+            guard !Task.isCancelled, let self else { return }
+            let abgelaufen = freigabeWartende.removeAbgelaufene(jetzt: .now)
+            if let frage = freigabefrage, abgelaufen.fragen.contains(frage) { freigabefrage = nil }
+            for wartend in abgelaufen.wartende { wartend.resume(returning: false) }
+            planeFreigabefrist()
+            zeigeNaechsteFreigabefrage()
+        }
     }
 
     // MARK: Meldungen

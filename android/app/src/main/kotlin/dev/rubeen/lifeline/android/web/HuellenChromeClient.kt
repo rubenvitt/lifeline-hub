@@ -89,6 +89,20 @@ class HuellenChromeClient(
 ) : WebChromeClient() {
     private fun aktiverServer(): ServerAdresse? = liste().aktiv?.adresse
 
+    /** Eine offene Rückfrage je Server und alle, die auf ihre Antwort warten. */
+    private class Rueckfrage(val frage: Freigabefrage) {
+        val wartende = mutableListOf<(Boolean) -> Unit>()
+    }
+
+    /**
+     * Offene Rückfragen je Server, älteste zuerst (LLH-2207): gleiche Fragen (Server und Recht)
+     * teilen sich einen Dialog und eine Antwort, verschiedene kommen nacheinander.
+     */
+    private val rueckfragen = LinkedHashMap<Pair<String, Recht>, Rueckfrage>()
+
+    /** Ist gerade ein Dialog einer Rückfrage offen? */
+    private var fragt = false
+
     /**
      * Android nennt hier das Ziel nicht. Ein kurzlebiger WebView im selben Profil nimmt das
      * Fenster an, fängt seine erste Adresse ab und wird sofort zerstört; die Adresse geht an die
@@ -182,7 +196,8 @@ class HuellenChromeClient(
      * Darf [eintrag] (der aktive Server) [recht] nutzen? Entscheidet `Serverliste.freigabe`: im
      * Einzelbetrieb hält die App die Freigabe fest, sonst fragt sie einmal und hält die Antwort am
      * Eintrag fest. [weiter] genau einmal; `false` auch ohne Antwort und, wenn während der
-     * Rückfrage ein anderer Server aktiv wurde (dann gilt die Antwort für keinen).
+     * Rückfrage ein anderer Server aktiv wurde (dann gilt die Antwort für keinen). Gleiche
+     * Rückfragen teilen sich einen Dialog ([zeigeNaechsteRueckfrage]).
      */
     private fun serverfreigabe(recht: Recht, eintrag: ServerEintrag, zugriffe: Webzugriffe, weiter: (Boolean) -> Unit) {
         when (liste().freigabe(recht, eintrag.id)) {
@@ -192,14 +207,43 @@ class HuellenChromeClient(
                 setFreigabe(eintrag.id, recht, FreigabeZustand.ERLAUBT)
                 weiter(true)
             }
-            FreigabeErgebnis.FRAGEN -> zugriffe.frageFreigabe(Freigabefrage(eintrag.id, eintrag.name, recht)) { antwort ->
-                if (antwort == null || liste().aktiv?.id != eintrag.id) {
-                    weiter(false)
-                } else {
-                    setFreigabe(eintrag.id, recht, if (antwort) FreigabeZustand.ERLAUBT else FreigabeZustand.ABGELEHNT)
-                    weiter(antwort)
-                }
+            FreigabeErgebnis.FRAGEN -> {
+                rueckfragen.getOrPut(eintrag.id to recht) { Rueckfrage(Freigabefrage(eintrag.id, eintrag.name, recht)) }.wartende += weiter
+                zeigeNaechsteRueckfrage(zugriffe)
             }
+        }
+    }
+
+    /**
+     * Zeigt die älteste offene Rückfrage, wenn kein Dialog offen ist, und bedient mit ihrer Antwort
+     * alle, die auf sie warten; danach die nächste. Die Antwort hält die App einmal am Eintrag
+     * fest. Ist der Server der Frage nicht mehr aktiv, endet sie ohne Dialog mit `false`.
+     */
+    private fun zeigeNaechsteRueckfrage(zugriffe: Webzugriffe) {
+        if (fragt) return
+        val (schluessel, rueckfrage) = rueckfragen.entries.firstOrNull()?.toPair() ?: return
+        fun beende(frei: Boolean) {
+            rueckfragen.remove(schluessel)
+            rueckfrage.wartende.forEach { it(frei) }
+        }
+        val frage = rueckfrage.frage
+        if (liste().aktiv?.id != frage.server) {
+            beende(false)
+            zeigeNaechsteRueckfrage(zugriffe)
+            return
+        }
+        fragt = true
+        zugriffe.frageFreigabe(frage) { antwort ->
+            fragt = false
+            // Während der Rückfrage kann die App den Server gewechselt haben: dann gilt die Antwort für keinen.
+            val frei = if (antwort == null || liste().aktiv?.id != frage.server) {
+                false
+            } else {
+                setFreigabe(frage.server, frage.recht, if (antwort) FreigabeZustand.ERLAUBT else FreigabeZustand.ABGELEHNT)
+                antwort
+            }
+            beende(frei)
+            zeigeNaechsteRueckfrage(zugriffe)
         }
     }
 

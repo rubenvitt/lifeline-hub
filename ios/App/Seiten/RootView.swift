@@ -15,9 +15,13 @@ struct RootView: View {
         let offen = modell.freigabefrage
         ZStack {
             Color("Kopfschwarz").ignoresSafeArea()
+            // Ein Alert, kein `confirmationDialog`: der ließe sich auf dem iPad (Popover) durch
+            // Tippen daneben schließen und löste dabei die Aktion mit `.cancel` aus. Kein Knopf hat
+            // `.cancel`, also schließt auch Escape auf einer Tastatur nichts; ohne Antwort bleibt
+            // das Recht offen (`Serverfreigabe.frist`).
             inhalt
-                .confirmationDialog(
-                    offen?.titel ?? "",
+                .alert(
+                    Text(verbatim: offen?.titel ?? ""),
                     isPresented: Binding(
                         get: { modell.freigabefrage != nil },
                         set: { gezeigt in
@@ -25,18 +29,20 @@ struct RootView: View {
                             guard !gezeigt, let offen else { return }
                             Task { @MainActor in modell.beantworte(offen, erlaubt: nil) }
                         }),
-                    titleVisibility: .visible,
                     presenting: offen
                 ) { frage in
+                    Button(Serverfreigabe.nichtErlauben) { modell.beantworte(frage, erlaubt: false) }
+                        .accessibilityIdentifier("freigabe-nicht-erlauben")
                     Button(Serverfreigabe.erlauben) { modell.beantworte(frage, erlaubt: true) }
                         .accessibilityIdentifier("freigabe-erlauben")
-                    Button(Serverfreigabe.nichtErlauben, role: .cancel) {
-                        modell.beantworte(frage, erlaubt: false)
-                    }
-                    .accessibilityIdentifier("freigabe-nicht-erlauben")
                 } message: { frage in
-                    Text(frage.frage)
+                    Text(verbatim: frage.frage)
                 }
+        }
+        // Unter einem Blatt oder der Rückfrage zum Wechsel wartet die Rückfrage je Server; ist es
+        // zu, kommt sie (nach der Pause in `zeigeNaechsteFreigabefrage`).
+        .onChange(of: modell.isFreigabefrageVerdeckt) { _, verdeckt in
+            if !verdeckt { modell.zeigeNaechsteFreigabefrage() }
         }
         .sheet(isPresented: $modell.zeigtServerliste) {
             ServerlisteView()

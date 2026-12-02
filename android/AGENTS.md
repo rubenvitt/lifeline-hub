@@ -40,9 +40,12 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   `Serverliste.freigabe`, Fälle `src-tauri/faelle/freigaben.json`). Ein einziger Server gilt als
   freigegeben und hält das am Eintrag fest; jeder weitere fragt einmal je Recht
   (`zeigeFreigabefrage`, Titel Servername, `Recht.frage`, Knöpfe aus `Serverfreigabe`).
-  Weggetippt bleibt das Recht offen; eine Antwort nach einem Serverwechsel gilt für keinen.
-  „Freigaben zurücksetzen“ steht im Menü des Eintrags in der Serverliste. Push braucht keine
-  Freigabe je Server: kein Brückenbefehl gibt dort Schlüssel heraus.
+  Gleiche Fragen (Server und Recht) teilen sich einen Dialog und eine Antwort, verschiedene kommen
+  nacheinander. Weggetippt bleibt das Recht offen; eine Antwort nach einem Serverwechsel gilt für
+  keinen. „Freigaben zurücksetzen“ steht im Menü des Eintrags in der Serverliste; es beendet
+  nichts, was schon läuft (eine laufende Standort-Beobachtung, die Standort-Freigabe des WebViews
+  bis zum Neuladen der Seite). Push braucht keine Freigabe je Server: kein Brückenbefehl gibt
+  dort Schlüssel heraus.
 - **Serverliste nur vorwärts:** `server.json` liest nur dieselbe oder eine neuere App
   (`Serverablage`, ohne `ignoreUnknownKeys`). Ein neues Feld am `ServerEintrag` (zuletzt
   `freigaben`, LLH-2207) lässt eine ältere App die Datei als `server.defekt.json` beiseitelegen;

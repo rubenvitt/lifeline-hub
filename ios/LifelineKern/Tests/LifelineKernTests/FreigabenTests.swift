@@ -50,4 +50,68 @@ final class FreigabenTests: XCTestCase {
         XCTAssertEqual(Serverfreigabe.erlauben, "Erlauben")
         XCTAssertEqual(Serverfreigabe.nichtErlauben, "Nicht erlauben")
     }
+
+    // MARK: Warteschlange der Rückfragen (Review: gebündelt, nacheinander, mit Frist)
+
+    private let lager = UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!
+    private let elw = UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!
+    private let start = ContinuousClock.now
+
+    private func frage(_ server: UUID, _ recht: Recht, titel: String = "Lager") -> Freigabefrage {
+        Freigabefrage(server: server, titel: titel, recht: recht)
+    }
+
+    func testGleicheFragenTeilenSichEinenPlatzUndEineAntwort() {
+        var schlange = Freigabewarteschlange<Int>()
+        schlange.add(frage(lager, .standort), 1, jetzt: start)
+        schlange.add(frage(lager, .mitteilungen), 2, jetzt: start)
+        // Ein umbenannter Server fragt dasselbe: Server und Recht entscheiden.
+        schlange.add(frage(lager, .standort, titel: "Lager neu"), 3, jetzt: start + .seconds(5))
+
+        XCTAssertEqual(schlange.naechste, frage(lager, .standort))
+        XCTAssertEqual(schlange.remove(frage(lager, .standort)), [1, 3])
+        XCTAssertEqual(schlange.naechste, frage(lager, .mitteilungen), "verschiedene nacheinander")
+        XCTAssertEqual(schlange.remove(frage(lager, .mitteilungen)), [2])
+        XCTAssertNil(schlange.naechste)
+        XCTAssertEqual(schlange.remove(frage(lager, .standort)), [])
+    }
+
+    func testFragenAndererServerEnden() {
+        var schlange = Freigabewarteschlange<Int>()
+        schlange.add(frage(lager, .standort), 1, jetzt: start)
+        schlange.add(frage(elw, .standort, titel: "ELW"), 2, jetzt: start)
+        schlange.add(frage(lager, .mitteilungen), 3, jetzt: start)
+
+        XCTAssertEqual(schlange.removeFremde(aktiv: elw), [1, 3])
+        XCTAssertEqual(schlange.naechste, frage(elw, .standort, titel: "ELW"))
+        XCTAssertEqual(schlange.removeFremde(aktiv: nil), [2])
+        XCTAssertNil(schlange.naechste)
+    }
+
+    /// Erscheint der Dialog nicht (Blatt, gerade schließender Dialog), hängt die Seite höchstens
+    /// bis zur Frist; ab dem ersten Wartenden gezählt, ein späterer verlängert sie nicht.
+    func testOhneAntwortEndetJedeFrageNachDerFrist() {
+        XCTAssertEqual(Serverfreigabe.frist, .seconds(60))
+        var schlange = Freigabewarteschlange<Int>()
+        XCTAssertNil(schlange.naechsteFrist)
+        schlange.add(frage(lager, .standort), 1, jetzt: start)
+        schlange.add(frage(lager, .mitteilungen), 2, jetzt: start + .seconds(30))
+        schlange.add(frage(lager, .standort), 3, jetzt: start + .seconds(50))
+
+        XCTAssertEqual(schlange.naechsteFrist, start + .seconds(60))
+        let frueh = schlange.removeAbgelaufene(jetzt: start + .seconds(59))
+        XCTAssertEqual(frueh.fragen, [])
+        XCTAssertEqual(frueh.wartende, [])
+
+        let erste = schlange.removeAbgelaufene(jetzt: start + .seconds(60))
+        XCTAssertEqual(erste.fragen, [frage(lager, .standort)])
+        XCTAssertEqual(erste.wartende, [1, 3])
+        XCTAssertEqual(schlange.naechste, frage(lager, .mitteilungen))
+        XCTAssertEqual(schlange.naechsteFrist, start + .seconds(90))
+
+        let zweite = schlange.removeAbgelaufene(jetzt: start + .seconds(120))
+        XCTAssertEqual(zweite.fragen, [frage(lager, .mitteilungen)])
+        XCTAssertEqual(zweite.wartende, [2])
+        XCTAssertNil(schlange.naechsteFrist)
+    }
 }

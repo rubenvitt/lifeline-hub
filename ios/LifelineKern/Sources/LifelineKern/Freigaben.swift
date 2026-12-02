@@ -40,6 +40,9 @@ public enum FreigabeErgebnis: String, Equatable, Sendable {
 public enum Serverfreigabe {
     public static let erlauben = "Erlauben"
     public static let nichtErlauben = "Nicht erlauben"
+    /// So lange wartet eine Seite höchstens auf die Antwort einer Rückfrage
+    /// (`Freigabewarteschlange`); danach bekommt sie diesmal nichts, das Recht bleibt offen.
+    public static let frist: Duration = .seconds(60)
 
     public static func freigabe(zustand: FreigabeZustand?, anzahlServer: Int) -> FreigabeErgebnis {
         switch zustand {
@@ -65,6 +68,70 @@ public struct Freigabefrage: Hashable, Sendable {
     }
 
     public var frage: String { recht.frage }
+}
+
+/// Rückfragen je Server, auf deren Antwort Seiten warten (LLH-2207). Gleiche Fragen (Server und
+/// Recht) teilen sich einen Platz und eine Antwort, verschiedene kommen nacheinander in den Dialog,
+/// die älteste zuerst. Jeder Platz endet spätestens nach `Serverfreigabe.frist` ab dem ersten
+/// Wartenden, damit keine Seite hängt, wenn der Dialog nicht erscheint. `Wartend` ist, wer die
+/// Antwort bekommt (in der App eine Fortsetzung).
+public struct Freigabewarteschlange<Wartend> {
+    private struct Platz {
+        let frage: Freigabefrage
+        let bis: ContinuousClock.Instant
+        var wartende: [Wartend]
+
+        func isGleich(_ andere: Freigabefrage) -> Bool {
+            frage.server == andere.server && frage.recht == andere.recht
+        }
+    }
+
+    private var plaetze: [Platz] = []
+    private let frist: Duration
+
+    public init(frist: Duration = Serverfreigabe.frist) {
+        self.frist = frist
+    }
+
+    /// Die Frage, die als nächste in den Dialog gehört.
+    public var naechste: Freigabefrage? { plaetze.first?.frage }
+
+    /// Wann der nächste Platz ohne Antwort endet (`removeAbgelaufene`).
+    public var naechsteFrist: ContinuousClock.Instant? { plaetze.map(\.bis).min() }
+
+    /// Reiht `wartend` bei `frage` ein; wartet schon jemand auf dieselbe Frage, teilt es deren
+    /// Platz und Frist.
+    public mutating func add(_ frage: Freigabefrage, _ wartend: Wartend, jetzt: ContinuousClock.Instant) {
+        if let index = plaetze.firstIndex(where: { $0.isGleich(frage) }) {
+            plaetze[index].wartende.append(wartend)
+        } else {
+            plaetze.append(Platz(frage: frage, bis: jetzt + frist, wartende: [wartend]))
+        }
+    }
+
+    /// Nimmt `frage` heraus (beantwortet oder ohne Antwort geschlossen): alle, die auf sie warten.
+    public mutating func remove(_ frage: Freigabefrage) -> [Wartend] {
+        let fertig = plaetze.filter { $0.isGleich(frage) }
+        plaetze.removeAll { $0.isGleich(frage) }
+        return fertig.flatMap(\.wartende)
+    }
+
+    /// Nimmt die Fragen aller Server außer `aktiv` heraus; ihre Antwort gälte für keinen.
+    public mutating func removeFremde(aktiv: UUID?) -> [Wartend] {
+        let fertig = plaetze.filter { $0.frage.server != aktiv }
+        plaetze.removeAll { $0.frage.server != aktiv }
+        return fertig.flatMap(\.wartende)
+    }
+
+    /// Nimmt die Fragen heraus, deren Frist um ist: die Fragen (um einen offenen Dialog zu
+    /// schließen) und alle, die auf sie warten.
+    public mutating func removeAbgelaufene(jetzt: ContinuousClock.Instant)
+        -> (fragen: [Freigabefrage], wartende: [Wartend])
+    {
+        let fertig = plaetze.filter { $0.bis <= jetzt }
+        plaetze.removeAll { $0.bis <= jetzt }
+        return (fertig.map(\.frage), fertig.flatMap(\.wartende))
+    }
 }
 
 extension Serverliste {
