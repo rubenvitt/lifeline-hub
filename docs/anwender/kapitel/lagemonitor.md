@@ -8,9 +8,9 @@ quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/components/Kache
 ## Überblick
 
 Der **Lagemonitor** ist ein Großbildschirm im Stabsraum oder Führungsfahrzeug. Er zeigt das
-Lagebild des Einsatzes verdichtet in festen Kacheln: über der Lagekarte die Zeile „Was brennt“,
-dazu die Lagekarte, den offenen Sofortmeldungen, den nächsten Programmpunkten der Veranstaltung, den
-Betroffenen, den Kräften und der Belegung der Unfallhilfsstellen, unten eine Statusleiste. Er zeigt
+Lagebild des Einsatzes verdichtet in festen Kacheln: die Lagekarte mit der Zeile „Was brennt“
+darüber, daneben die offenen Sofortmeldungen, die nächsten Programmpunkte der Veranstaltung, die
+Betroffenen, die Kräfte und die Belegung der Unfallhilfsstellen, unten eine Statusleiste. Er zeigt
 **keine Namen von Personen** und keinen Meldungstext, spielt keinen Ton und wird nicht bedient: Antippen und
 Ziehen auf den Kacheln bleiben ohne Wirkung.
 
