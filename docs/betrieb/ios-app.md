@@ -215,7 +215,11 @@ Was ankommt:
   Gerätetoken, Stufe und Zeitpunkt, nicht den Inhalt. Entschlüsselt wird auf dem Gerät (Extension
   „Benachrichtigungsdienst“). Gelingt das nicht, steht nur „Alarm“ bzw. „Neue Benachrichtigung“
   mit „Öffnen, um die Meldung zu sehen“.
-- Mit mehr als einem Server in der App nennt die Meldung den Server.
+- Mit mehr als einem Server in der App nennt die Meldung den Server, und zwar mit dem Namen, den
+  er in der Serverliste der App trägt (nach Umbenennen der neue); nur ein Eintrag ohne Namen zeigt
+  den Namen, den der Server sich selbst gibt. So kann ein Server keine Meldungen unter dem Namen
+  eines anderen zeigen. Meldungen zu einer Anmeldung, die zu keinem Server der Liste gehört,
+  zeigt die App nur mit dem Rückfalltitel.
 - Tippen öffnet den Server der Meldung und dort ihre Seite; war ein anderer Server aktiv, wechselt
   die App sichtbar dorthin wie in der Serverliste. Läuft gerade die gespeicherte Oberfläche ohne
   Server (siehe „Daten auf dem Gerät“), prüft die App erst den Server; antwortet er nicht, bleibt
@@ -230,10 +234,11 @@ App, das Beenden der Anmeldung dieses Geräts unter Profil → „Anmeldungen“
 beenden“ von einem anderen Gerät aus (trifft alle iOS-Anmeldungen der Person außer der des eigenen
 Geräts, auch die, deren Sitzung längst abgelaufen ist: das verlorene Gerät), das Beenden aller
 Anmeldungen der Person durch einen Admin, Deaktivieren des Kontos und Entfernen des Servers aus der
-Serverliste. Beim Entfernen meldet die App das Gerät ohne Sitzung ab. Erreicht sie den Server dabei
-nicht, merkt sie sich die Abmeldung samt Schlüssel und versucht sie bei jedem Start und jeder
-Rückkehr in den Vordergrund einmal, bis der Server antwortet; bis dahin zeigen seine Meldungen nur
-den Rückfalltitel.
+Serverliste. Beim Entfernen meldet die App das Gerät ohne Sitzung ab. Den Schlüssel der Anmeldung
+löscht sie dabei sofort und behält nur den Nachweis zum Abmelden. Erreicht sie den Server nicht,
+merkt sie sich die Abmeldung samt Nachweis und versucht sie bei jedem Start und jeder Rückkehr in
+den Vordergrund einmal, bis der Server antwortet; bis dahin zeigen seine Meldungen nur den
+Rückfalltitel, weil sie sich ohne Schlüssel nicht mehr öffnen lassen.
 
 Am gekoppelten ELW gilt dasselbe wie bei Web Push ([web-push.md](web-push.md), „Gekoppelter ELW“),
 aber je Kanal: bietet der Hub iOS-Push an, kommen die Meldungen für Konten vom Hub über den Hub;
@@ -259,7 +264,9 @@ unlesbar, legt die App sie als `server.defekt.json` beiseite und beginnt leer. D
 liegt in den Einstellungen der App (`ios/LifelineKern/Sources/LifelineKern/Huellenhilfen.swift`).
 Für den Push liegt neben der Serverliste `push.json` (welche Kennung zu welchem Server gehört), der
 Schlüssel je Kennung im Schlüsselbund, den App und Extension teilen (lesbar nach dem ersten
-Entsperren), und die Zahl der Server in den Einstellungen der App Group. Das Privacy-Manifest
+Entsperren), und in den Einstellungen der App Group die Zahl der Server und der Name je Anmeldung
+(für den Untertitel der Meldungen). Eine ausstehende Abmeldung eines entfernten Servers liegt mit
+ihrem Nachweis in `push.json`, ohne Schlüssel. Das Privacy-Manifest
 (`ios/App/PrivacyInfo.xcprivacy`) erklärt dafür UserDefaults mit den Gründen CA92.1 und 1C8F.1,
 kein Tracking und als erhobene Daten nur den genauen Standort (App-Funktion, mit dem Konto
 verknüpft): Ortsfeld und „Mein Standort“ schicken ihn auf Knopfdruck an den Server (LLH-2071). Vorgaben für

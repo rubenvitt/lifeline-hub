@@ -17,16 +17,21 @@ final class Systemdienste: Huellendienste {
     /// Standort der Oberfläche (LLH-2071); dieselbe Instanz führt `Brueckenempfang` für
     /// Beobachtungen.
     private let standort: Standortdienst
+    /// Nach jeder gespeicherten Änderung der Anmeldungen: die App legt das `PushVerzeichnis` für
+    /// die Extension neu ab, sonst kennte diese eine neue Kennung nicht (HUEL-02).
+    private let anmeldungenGeaendert: @MainActor () -> Void
 
     init(
         webView: @escaping @MainActor () -> WKWebView?, anmelder: Anmelder, pushablage: Pushablage?,
-        standort: Standortdienst, aktiverServer: @escaping @MainActor () -> UUID?
+        standort: Standortdienst, aktiverServer: @escaping @MainActor () -> UUID?,
+        anmeldungenGeaendert: @escaping @MainActor () -> Void
     ) {
         self.webView = webView
         self.anmelder = anmelder
         self.pushablage = pushablage
         self.standort = standort
         self.aktiverServer = aktiverServer
+        self.anmeldungenGeaendert = anmeldungenGeaendert
     }
 
     // MARK: Standort (LLH-2071)
@@ -120,6 +125,7 @@ final class Systemdienste: Huellendienste {
         let schluessel: Data
         do {
             try pushablage.save(anmeldungen)
+            anmeldungenGeaendert()
             if let vorhanden = Schluesselbund.lesen(kennung: kennung) {
                 schluessel = vorhanden
             } else {
@@ -141,6 +147,7 @@ final class Systemdienste: Huellendienste {
         let kennungen = anmeldungen.entfernen(server: server)
         guard !kennungen.isEmpty else { return }
         try pushablage.save(anmeldungen)
+        anmeldungenGeaendert()
         for kennung in kennungen { Schluesselbund.loeschen(kennung: kennung) }
     }
 

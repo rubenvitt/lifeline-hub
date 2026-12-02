@@ -74,7 +74,8 @@ final class AppModell {
             if pushablage.recoverIfUnreadable() {
                 protokoll.error("Push-Anmeldungen unlesbar, beiseitegelegt")
             }
-            meldeServerAnzahl()
+            sichereNachweise()
+            meldePushVerzeichnis()
         }
         anmelder = Anmelder(
             webView: { [weak self] in self?.webView },
@@ -82,7 +83,8 @@ final class AppModell {
         let standort = Standortdienst()
         dienste = Systemdienste(
             webView: { [weak self] in self?.webView }, anmelder: anmelder, pushablage: pushablage,
-            standort: standort, aktiverServer: { [weak self] in self?.liste.aktiv?.id })
+            standort: standort, aktiverServer: { [weak self] in self?.liste.aktiv?.id },
+            anmeldungenGeaendert: { [weak self] in self?.meldePushVerzeichnis() })
         empfang = Brueckenempfang(
             dienste: dienste, aktiverServer: { [weak self] in self?.liste.aktiv?.adresse },
             standort: standort)
@@ -330,7 +332,7 @@ final class AppModell {
 
     private func save() {
         guard let ablage else { return }
-        meldeServerAnzahl()
+        meldePushVerzeichnis()
         do {
             try ablage.save(liste)
         } catch {
@@ -338,10 +340,13 @@ final class AppModell {
         }
     }
 
-    /// Die Extension zeigt den Namen des Servers nur bei mehr als einem (`PushNutzlast.meldung`);
-    /// die Liste selbst sieht sie nicht.
-    private func meldeServerAnzahl() {
-        AppGroup.defaults?.set(liste.eintraege.count, forKey: AppGroup.serverAnzahl)
+    /// Die Extension gestaltet nur Meldungen zu Kennungen der Liste und nennt bei mehr als einem
+    /// Server dessen Namen aus der Liste (`PushVerzeichnis`, HUEL-02); die Liste selbst sieht sie
+    /// nicht. Neu nach jeder Änderung an Liste (auch Umbenennen) oder Anmeldungen. Eine
+    /// unlesbare `push.json` lässt das letzte Verzeichnis stehen.
+    private func meldePushVerzeichnis() {
+        guard let pushablage, let anmeldungen = try? pushablage.load() else { return }
+        AppGroup.melde(PushVerzeichnis(liste: liste, anmeldungen: anmeldungen))
     }
 
     // MARK: Meldungen
@@ -378,24 +383,53 @@ final class AppModell {
         return anmeldungen.server(zu: kennung)
     }
 
-    /// Entfernter Server: seine Kennungen kommen zu den ausstehenden Abmeldungen
-    /// (`PushAnmeldungen.entfernen(server:abmeldenBei:)`) und werden gleich einmal versucht.
+    /// Der Nachweis zum Abmelden aus dem Schlüssel der Kennung; `nil` ohne Schlüssel.
+    nonisolated private static func nachweis(kennung: String) -> String? {
+        Schluesselbund.lesen(kennung: kennung).map {
+            Entschluesseler.nachweis(kennung: kennung, schluessel: $0)
+        }
+    }
+
+    /// Entfernter Server: seine Kennungen kommen mit dem Nachweis zu den ausstehenden Abmeldungen
+    /// (`PushAnmeldungen.entfernen(server:abmeldenBei:nachweis:)`), ihr Schlüssel fällt sofort,
+    /// sobald das gespeichert ist (HUEL-02): die Extension öffnet seine Meldungen nicht mehr, auch
+    /// wenn der Server die Abmeldung nie bestätigt. Danach wird sie gleich einmal versucht.
     private func meldePushAb(server id: UUID, adresse: ServerAdresse) {
         guard let pushablage, var anmeldungen = try? pushablage.load() else { return }
-        guard !anmeldungen.entfernen(server: id, abmeldenBei: adresse).isEmpty else { return }
+        let weg = anmeldungen.entfernen(
+            server: id, abmeldenBei: adresse, nachweis: Self.nachweis(kennung:))
+        guard !weg.isEmpty else { return }
         do {
             try pushablage.save(anmeldungen)
+            // Erst gespeichert, dann gelöscht: sonst ginge mit dem Schlüssel der Nachweis verloren.
+            for kennung in weg { Schluesselbund.loeschen(kennung: kennung) }
         } catch {
             protokoll.error("Push-Anmeldungen nicht gespeichert: \(error.localizedDescription)")
         }
+        meldePushVerzeichnis()
         abmeldenAusstehende()
     }
 
+    /// Beim Start: Abmeldungen aus der Zeit vor HUEL-02 tragen keinen Nachweis, ihr Schlüssel liegt
+    /// noch im Schlüsselbund. Sie bekommen ihn jetzt, danach fällt der Schlüssel
+    /// (`PushAnmeldungen.ergaenzeNachweise`). Ohne Schlüssel bleibt die Abmeldung, wie sie ist.
+    private func sichereNachweise() {
+        guard let pushablage, var anmeldungen = try? pushablage.load() else { return }
+        let ergaenzt = anmeldungen.ergaenzeNachweise(Self.nachweis(kennung:))
+        guard !ergaenzt.isEmpty else { return }
+        do {
+            try pushablage.save(anmeldungen)
+            for kennung in ergaenzt { Schluesselbund.loeschen(kennung: kennung) }
+        } catch {
+            protokoll.error("Push-Anmeldungen nicht gespeichert: \(error.localizedDescription)")
+        }
+    }
+
     /// Jede ausstehende Abmeldung einmal beim Server versuchen: nach dem Entfernen, beim Start
-    /// und bei jeder Rückkehr in den Vordergrund, nie in einer Schleife. Erst eine erledigte
-    /// (`AusstehendeAbmeldung.isErledigt`) löscht den Schlüssel; ohne Netz bleibt sie liegen,
-    /// sonst pushte der Server weiter und die Meldungen ließen sich nicht mehr abstellen. Ohne
-    /// Schlüssel gibt es keinen Nachweis, auch später nicht: dann ist sie erledigt.
+    /// und bei jeder Rückkehr in den Vordergrund, nie in einer Schleife. Ohne Netz bleibt sie
+    /// liegen, sonst pushte der Server weiter. Der Nachweis liegt in der Abmeldung (HUEL-02);
+    /// fehlt er, gilt wie bisher der Schlüssel, und ohne beides gibt es keinen Nachweis, auch
+    /// später nicht: dann ist sie erledigt.
     private func abmeldenAusstehende() {
         guard testzustand == nil, let pushablage, let offen = try? pushablage.load().ausstehend
         else { return }
@@ -404,11 +438,9 @@ final class AppModell {
             Task {
                 defer { abmeldungenLaufend.remove(abmeldung.kennung) }
                 var erledigt = true
-                if let schluessel = Schluesselbund.lesen(kennung: abmeldung.kennung) {
+                if let nachweis = abmeldung.nachweis ?? Self.nachweis(kennung: abmeldung.kennung) {
                     let status = await Vertragsabruf.meldePushAb(
-                        abmeldung.adresse, kennung: abmeldung.kennung,
-                        nachweis: Entschluesseler.nachweis(
-                            kennung: abmeldung.kennung, schluessel: schluessel))
+                        abmeldung.adresse, kennung: abmeldung.kennung, nachweis: nachweis)
                     erledigt = AusstehendeAbmeldung.isErledigt(status: status)
                 }
                 guard erledigt else { return }

@@ -139,7 +139,7 @@ targets:
           - "Benachrichtigungsdienst.entitlements"
           - "PrivacyInfo.xcprivacy"
       - path: Gemeinsam
-      # Liest die Zahl der Server aus der App Group: eigenes Privacy-Manifest im Bündel.
+      # Liest Zahl und Namen der Server aus der App Group: eigenes Privacy-Manifest im Bündel.
       - path: Benachrichtigungsdienst/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:

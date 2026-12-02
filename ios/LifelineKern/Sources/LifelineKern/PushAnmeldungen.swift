@@ -7,8 +7,9 @@ import Foundation
 public struct PushAnmeldungen: Codable, Equatable, Sendable {
     /// Kennung je Server (UUID des `ServerEintrag` → Kennung als UUID-Text).
     private var kennungen: [UUID: String] = [:]
-    /// Abmeldungen entfernter Server, die der Server noch nicht bestätigt hat; ihr Schlüssel
-    /// bleibt bis dahin im Schlüsselbund (`entfernen(server:abmeldenBei:)`).
+    /// Abmeldungen entfernter Server, die der Server noch nicht bestätigt hat. Sie tragen den
+    /// Nachweis, ihr Schlüssel ist schon gelöscht (`entfernen(server:abmeldenBei:nachweis:)`,
+    /// HUEL-02).
     public private(set) var ausstehend: [AusstehendeAbmeldung] = []
 
     public init() {}
@@ -43,21 +44,53 @@ public struct PushAnmeldungen: Codable, Equatable, Sendable {
         kennungen.first { $0.value == kennung }?.key
     }
 
+    /// Der lokale Name je Kennung, nur für Server der Liste (`PushVerzeichnis`, HUEL-02).
+    public func namen(in liste: Serverliste) -> [String: String] {
+        var namen: [String: String] = [:]
+        for eintrag in liste.eintraege {
+            if let kennung = kennungen[eintrag.id] { namen[kennung] = eintrag.name }
+        }
+        return namen
+    }
+
     /// Nimmt die Anmeldung des Servers weg und nennt die Kennungen, deren Schlüssel nun zu
     /// löschen sind (leer, wenn es keine gab). Nur, wo beim Server schon abgemeldet ist
-    /// (`push_unregister` nach der Oberfläche); sonst `entfernen(server:abmeldenBei:)`.
+    /// (`push_unregister` nach der Oberfläche); sonst `entfernen(server:abmeldenBei:nachweis:)`.
     @discardableResult
     public mutating func entfernen(server: UUID) -> [String] {
         kennungen.removeValue(forKey: server).map { [$0] } ?? []
     }
 
     /// Der Server wird aus der App entfernt: seine Kennung kommt zu den ausstehenden Abmeldungen
-    /// bei `adresse`, statt vergessen zu werden. Erst `abgemeldet(kennung:)` nimmt sie weg.
+    /// bei `adresse`, statt vergessen zu werden, mit dem Nachweis zum Abmelden (`nachweis` je
+    /// Kennung aus ihrem Schlüssel, `nil` ohne Schlüssel). Der Server prüft nur diesen
+    /// deterministischen Nachweis; die zurückgegebenen Kennungen sind nach dem Speichern aus dem
+    /// Schlüsselbund zu löschen, sofort und nicht erst nach der Abmeldung (HUEL-02). Erst
+    /// `abgemeldet(kennung:)` nimmt die Abmeldung weg.
     @discardableResult
-    public mutating func entfernen(server: UUID, abmeldenBei adresse: ServerAdresse) -> [String] {
+    public mutating func entfernen(
+        server: UUID, abmeldenBei adresse: ServerAdresse, nachweis: (String) -> String?
+    ) -> [String] {
         let weg = entfernen(server: server)
-        ausstehend += weg.map { AusstehendeAbmeldung(kennung: $0, adresse: adresse) }
+        ausstehend += weg.map {
+            AusstehendeAbmeldung(kennung: $0, adresse: adresse, nachweis: nachweis($0))
+        }
         return weg
+    }
+
+    /// Beim Start: eine Abmeldung aus der Zeit vor HUEL-02 trägt keinen Nachweis, ihr Schlüssel
+    /// liegt noch im Schlüsselbund. Sie bekommt ihn aus `nachweis` (aus dem Schlüssel); die
+    /// zurückgegebenen Kennungen sind nach dem Speichern aus dem Schlüsselbund zu löschen. Ohne
+    /// Schlüssel (`nil`) bleibt sie, wie sie ist.
+    public mutating func ergaenzeNachweise(_ nachweis: (String) -> String?) -> [String] {
+        var ergaenzt: [String] = []
+        for (i, abmeldung) in ausstehend.enumerated() where abmeldung.nachweis == nil {
+            guard let neu = nachweis(abmeldung.kennung) else { continue }
+            ausstehend[i] = AusstehendeAbmeldung(
+                kennung: abmeldung.kennung, adresse: abmeldung.adresse, nachweis: neu)
+            ergaenzt.append(abmeldung.kennung)
+        }
+        return ergaenzt
     }
 
     /// Der Server hat die Abmeldung erledigt (`AusstehendeAbmeldung.isErledigt`).
@@ -72,10 +105,27 @@ public struct PushAnmeldungen: Codable, Equatable, Sendable {
 public struct AusstehendeAbmeldung: Codable, Equatable, Sendable {
     public let kennung: String
     public let adresse: ServerAdresse
+    /// base64url(HMAC-SHA256(Schlüssel, "abmelden:" + Kennung)), beim Entfernen berechnet, damit
+    /// der Schlüssel sofort fallen kann (HUEL-02). `nil` in einer `push.json` von vorher, bis
+    /// `PushAnmeldungen.ergaenzeNachweise` ihn nachträgt, und ohne Schlüssel.
+    public let nachweis: String?
 
-    public init(kennung: String, adresse: ServerAdresse) {
+    public init(kennung: String, adresse: ServerAdresse, nachweis: String? = nil) {
         self.kennung = kennung
         self.adresse = adresse
+        self.nachweis = nachweis
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kennung, adresse, nachweis
+    }
+
+    /// Eine Abmeldung von vor HUEL-02 hat kein Feld `nachweis`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kennung = try c.decode(String.self, forKey: .kennung)
+        adresse = try c.decode(ServerAdresse.self, forKey: .adresse)
+        nachweis = try c.decodeIfPresent(String.self, forKey: .nachweis)
     }
 
     /// Ob die Abmeldung mit dieser Antwort erledigt ist (`status` `nil`: keine Antwort). 2xx ist

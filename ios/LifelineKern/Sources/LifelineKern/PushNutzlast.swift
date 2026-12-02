@@ -96,25 +96,75 @@ public enum PushNutzlast {
         }
     }
 
+    /// Die Meldung, wie die Extension sie zeigt: nur für eine Kennung, die im Verzeichnis der App
+    /// steht (ein Server der Liste), mit seinem lokalen Namen als Untertitel (HUEL-02). Eine
+    /// unbekannte Kennung oder ein fehlendes Verzeichnis gibt `nil`; die Extension zeigt dann den
+    /// Rückfall wie bei einer Meldung, die sich nicht öffnen lässt.
+    public static func meldung(
+        aus klartext: Data, kennung: String, verzeichnis: PushVerzeichnis?
+    ) -> PushMeldung? {
+        guard let verzeichnis, let name = verzeichnis.namen[kennung] else { return nil }
+        return meldung(
+            aus: klartext, serverAnzahl: verzeichnis.serverAnzahl, kennung: kennung,
+            serverName: name)
+    }
+
     /// Baut die Meldung aus dem entschlüsselten Klartext. Titel wie `pushInhalt` im Service Worker
     /// (`alarm-sw.js`): mit Absender „‹titel› · ‹absender›“; Text ist der Wortlaut, sonst das
-    /// Detail. Der Name des Servers (`s`) steht nur bei mehr als einem Server im Untertitel. `nil`,
+    /// Detail. Nur bei mehr als einem Server steht der Server im Untertitel: mit `serverName`, dem
+    /// Namen in der Serverliste der App; `s`, den der sendende Server sich selbst gibt, nur ohne
+    /// ihn (sonst zeigte ein Server seine Meldungen unter dem Namen eines anderen, HUEL-02). `nil`,
     /// wenn der Klartext kein Objekt mit Titel ist. `kennung` (die der Anmeldung) macht den Thread
     /// je Server eindeutig. Ohne Einsatz gruppiert der Thread `org`, und ohne Pfad geht es wie im
     /// Service Worker zu den Anbindungen. Leere Texte zählen als fehlend.
     public static func meldung(
-        aus klartext: Data, serverAnzahl: Int, kennung: String? = nil
+        aus klartext: Data, serverAnzahl: Int, kennung: String? = nil, serverName: String? = nil
     ) -> PushMeldung? {
         guard let k = try? JSONDecoder().decode(Klartext.self, from: klartext),
             let titel = k.titel
         else { return nil }
         let gruppe = k.e.map(String.init) ?? "org"
+        let lokal = serverName?.trimmingCharacters(in: .whitespacesAndNewlines)
         return PushMeldung(
             titel: k.absender.map { "\(titel) · \($0)" } ?? titel,
-            untertitel: serverAnzahl > 1 ? k.s : nil,
+            untertitel: serverAnzahl > 1 ? (lokal?.isEmpty == false ? lokal : k.s) : nil,
             text: k.wortlaut ?? k.detail,
             thread: kennung.map { "\($0)-\(gruppe)" } ?? gruppe,
             pfad: k.pfad ?? k.e.map { "/einsaetze/\($0)" } ?? "/admin/einstellungen/anbindungen",
             einsatzId: k.e)
+    }
+}
+
+/// Was die Extension über die Server der App weiß (HUEL-02): die Zahl der Server und den lokalen
+/// Namen je Kennung, nur für Server der Liste. Die App legt es als JSON in die `UserDefaults` der
+/// App Group (die Serverliste sieht die Extension nicht), neu nach jeder Änderung an Serverliste
+/// oder Anmeldungen.
+public struct PushVerzeichnis: Codable, Equatable, Sendable {
+    public let serverAnzahl: Int
+    /// Kennung → Name des Servers in der Serverliste.
+    public let namen: [String: String]
+
+    public init(serverAnzahl: Int, namen: [String: String]) {
+        self.serverAnzahl = serverAnzahl
+        self.namen = namen
+    }
+
+    public init(liste: Serverliste, anmeldungen: PushAnmeldungen) {
+        self.init(serverAnzahl: liste.eintraege.count, namen: anmeldungen.namen(in: liste))
+    }
+
+    /// Liest es aus der App Group; `nil` ohne oder bei unlesbaren Daten.
+    public init?(daten: Data?) {
+        guard let daten, let gelesen = try? JSONDecoder().decode(Self.self, from: daten) else {
+            return nil
+        }
+        self = gelesen
+    }
+
+    public func daten() -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        // Ein Wert aus `String` und `Int` lässt sich immer kodieren.
+        return (try? encoder.encode(self)) ?? Data()
     }
 }
