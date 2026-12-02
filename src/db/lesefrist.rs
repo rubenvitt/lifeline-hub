@@ -8,7 +8,9 @@
 //! `docs/superpowers/specs/2026-12-01-oe17os9d-lesefrist-datenbank-design.md`.
 //!
 //! Mechanik je Verbindung: `sqlite3_trace_v2` merkt Beginn und Ende der obersten Anweisung, der
-//! Progress-Handler prüft alle [`SCHRITTE_JE_PRUEFUNG`] VM-Schritte. Nie abgebrochen wird, solange
+//! Progress-Handler prüft alle [`SCHRITTE_JE_PRUEFUNG`] VM-Schritte. Läuft die oberste Anweisung
+//! ohne gemerkten Beginn weiter, startet er ihre Frist selbst ([`Zustand::wiederholung_erkennen`],
+//! Neuvorbereiten nach `SQLITE_SCHEMA`, LLH-2345). Nie abgebrochen wird, solange
 //! die Verbindung eine Schreibtransaktion hält (`sqlite3_txn_state`), und eine Anweisung, die mit
 //! [`OHNE_FRIST`] beginnt. Jede schreibende Anweisung öffnet ihre Schreibtransaktion im ersten
 //! Schritt (`OP_Transaction`), auch im Autocommit und bei `VACUUM INTO` (schreibt in die
@@ -54,7 +56,9 @@ struct Zustand {
     start_ns: AtomicU64,
     /// Die laufende Anweisung trägt [`OHNE_FRIST`].
     ausgenommen: AtomicBool,
-    /// Zeiger der laufenden obersten Anweisung, 0 = keine. Nur verglichen, nie gelesen.
+    /// Zeiger der zuletzt begonnenen obersten Anweisung, 0 = noch keine. Bleibt nach ihrem Ende
+    /// stehen (LLH-2345). Nie dereferenziert, bevor er in der Liste der lebenden Anweisungen der
+    /// Verbindung gefunden ist.
     oberste: AtomicUsize,
     /// Das `sqlite3*` der Verbindung, als Zahl, damit der Zustand `Send` ist.
     db: usize,
@@ -71,7 +75,11 @@ fn jetzt_ns() -> u64 {
 impl Zustand {
     fn soll_abbrechen(&self) -> bool {
         let start = self.start_ns.load(Ordering::Relaxed);
-        if start == 0 || self.ausgenommen.load(Ordering::Relaxed) {
+        if start == 0 {
+            self.wiederholung_erkennen();
+            return false;
+        }
+        if self.ausgenommen.load(Ordering::Relaxed) {
             return false;
         }
         if jetzt_ns().saturating_sub(start) <= self.frist_ns {
@@ -83,6 +91,45 @@ impl Zustand {
         let txn = unsafe { ffi::sqlite3_txn_state(self.db as *mut ffi::sqlite3, std::ptr::null()) };
         txn != ffi::SQLITE_TXN_WRITE
     }
+
+    /// Die VM rechnet, ohne dass eine oberste Anweisung ihren Beginn gemeldet hat. Das ist die
+    /// Wiederholung nach `SQLITE_SCHEMA` (LLH-2345): Ändert eine andere Verbindung das Schema, meldet
+    /// der erste Versuch `TRACE_STMT` und beim Fehlschlag schon `TRACE_PROFILE`; SQLite bereitet die
+    /// Anweisung neu vor (gleicher Zeiger, gleicher Text) und meldet für die Wiederholung bewusst
+    /// kein zweites `TRACE_STMT` (`sqlite3_step`, tag-20220401a). Läuft die zuletzt begonnene
+    /// oberste Anweisung also noch, startet hier ihre Frist. Ihr [`OHNE_FRIST`] gilt weiter, weil
+    /// `ausgenommen` nur bei `TRACE_STMT` wechselt.
+    ///
+    /// Sonst rechnet hier nur das Einlesen des Schemas beim Vorbereiten (SQLite führt es ohne
+    /// SQL-Text und damit ohne Trace aus); es bleibt ohne Frist. Normale Anweisungen kommen nie
+    /// hierher, ihr `TRACE_STMT` setzt den Start vor dem ersten VM-Schritt.
+    fn wiederholung_erkennen(&self) {
+        let oberste = self.oberste.load(Ordering::Relaxed);
+        if oberste == 0 {
+            return;
+        }
+        let db = self.db as *mut ffi::sqlite3;
+        let mut stmt = std::ptr::null_mut();
+        loop {
+            // SAFETY: `db` ist das Handle dieser Verbindung (siehe `soll_abbrechen`);
+            // `sqlite3_next_stmt` liest nur die Liste ihrer lebenden Anweisungen.
+            stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+            if stmt.is_null() {
+                // Die gemerkte Anweisung ist finalisiert, der Zeiger veraltet.
+                return;
+            }
+            if stmt as usize == oberste {
+                break;
+            }
+        }
+        // SAFETY: `stmt` ist eben in der Liste gefunden, also eine lebende Anweisung. Das Einlesen
+        // des Schemas hat keinen SQL-Text; trüge es zufällig den alten Zeiger, bliebe es so außen vor.
+        let laeuft =
+            unsafe { !ffi::sqlite3_sql(stmt).is_null() && ffi::sqlite3_stmt_busy(stmt) != 0 };
+        if laeuft {
+            self.start_ns.store(jetzt_ns(), Ordering::Relaxed);
+        }
+    }
 }
 
 /// Trace-Rückruf (`sqlite3_trace_v2`). `SQLITE_TRACE_STMT` meldet den Beginn einer Anweisung,
@@ -93,7 +140,8 @@ impl Zustand {
 /// so Konfiguration und Index), beide mit dem Text `-- …` statt des eigenen SQL und mit eigenem
 /// `PROFILE`. Sie setzten sonst die Frist der äußeren Anweisung zurück (Review LLH-2226: bei einer
 /// FTS5-Suche griff die Frist nie). Die oberste Anweisung erkennt der Rückruf daran, dass `x` der
-/// Text der Anweisung selbst ist (`sqlite3_sql`, derselbe Zeiger), ihr Ende am Zeiger `p`.
+/// Text der Anweisung selbst ist (`sqlite3_sql`, derselbe Zeiger), ihr Ende am Zeiger `p`. Das
+/// Ende setzt nur den Start zurück; den Zeiger braucht noch [`Zustand::wiederholung_erkennen`].
 unsafe extern "C" fn trace(
     art: c_uint,
     kontext: *mut c_void,
@@ -120,7 +168,6 @@ unsafe extern "C" fn trace(
         && zustand.oberste.load(Ordering::Relaxed) == p as usize
     {
         zustand.start_ns.store(0, Ordering::Relaxed);
-        zustand.oberste.store(0, Ordering::Relaxed);
     }
     0
 }

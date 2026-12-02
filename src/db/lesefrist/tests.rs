@@ -368,19 +368,28 @@ async fn neu_vorbereitet(conn: &mut sqlx::SqliteConnection, sql: &str) -> i32 {
         let text = unsafe { CStr::from_ptr(ffi::sqlite3_sql(stmt)) };
         if text.to_bytes() == sql.as_bytes() {
             // SAFETY: `stmt` ist eine lebende Anweisung dieser Verbindung.
-            return unsafe {
-                ffi::sqlite3_stmt_status(stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0)
-            };
+            return unsafe { ffi::sqlite3_stmt_status(stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0) };
         }
     }
 }
 
-/// LLH-2345: Ändert eine andere Verbindung das Schema, bricht die zwischengespeicherte Anweisung
-/// beim nächsten Lauf mit `SQLITE_SCHEMA` ab, und SQLite bereitet sie in `sqlite3_step` neu vor.
-/// Die Wiederholung meldet kein zweites `TRACE_STMT` (tag-20220401a), wohl aber das erste
-/// `TRACE_PROFILE`. Auch sie muss nach der Frist abbrechen.
-#[tokio::test]
-async fn neu_vorbereitete_anweisung_bricht_nach_der_frist_ab() {
+/// Wo das Schema geändert wird, während die Leseanweisung im Cache liegt.
+#[derive(Clone, Copy)]
+enum Schemaaenderung {
+    /// Eine Migration auf einer anderen Verbindung: der erste Versuch scheitert erst in
+    /// `OP_Transaction` mit `SQLITE_SCHEMA`.
+    AndereVerbindung,
+    /// Die eigene Verbindung: die Anweisung ist schon vor ihrem ersten Schritt verfallen.
+    EigeneVerbindung,
+}
+
+/// Legt eine Leseanweisung in den Cache, ändert das Schema und führt sie dann mit `n` Zeilen
+/// aus. Prüft, dass SQLite sie dabei genau einmal neu vorbereitet hat.
+async fn nach_schemaaenderung(
+    wo: Schemaaenderung,
+    praefix: &str,
+    n: u64,
+) -> Result<i64, sqlx::Error> {
     let dir = tempfile::tempdir().unwrap();
     let pool = pool_mit_einer_verbindung(&dir).await;
     sqlx::query("CREATE TABLE t(x)")
@@ -392,37 +401,88 @@ async fn neu_vorbereitete_anweisung_bricht_nach_der_frist_ab() {
         .await
         .unwrap();
 
-    const SQL: &str = "SELECT count(*) FROM t, (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
-                       SELECT x+1 FROM c WHERE x < ?1) SELECT x FROM c)";
+    let sql = format!(
+        "{praefix}SELECT count(*) FROM t, (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL \
+         SELECT x+1 FROM c WHERE x < ?1) SELECT x FROM c)"
+    );
     let mut conn = pool.acquire().await.unwrap();
-    let wenige: i64 = sqlx::query_scalar(SQL)
+    let wenige: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
         .bind(10_i64)
         .fetch_one(&mut *conn)
         .await
         .unwrap();
     assert_eq!(wenige, 10);
-    assert_eq!(neu_vorbereitet(&mut conn, SQL).await, 0);
+    assert_eq!(neu_vorbereitet(&mut conn, &sql).await, 0);
 
-    // Eine Migration auf einer anderen Verbindung ändert das Schema.
-    let mut andere = sqlx::SqliteConnection::connect(dir.path().join("eins.db").to_str().unwrap())
-        .await
-        .unwrap();
-    sqlx::query("CREATE TABLE neu(x)")
-        .execute(&mut andere)
-        .await
-        .unwrap();
+    match wo {
+        Schemaaenderung::AndereVerbindung => {
+            let pfad = dir.path().join("eins.db");
+            let mut andere = sqlx::SqliteConnection::connect(pfad.to_str().unwrap())
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE neu(x)")
+                .execute(&mut andere)
+                .await
+                .unwrap();
+        }
+        Schemaaenderung::EigeneVerbindung => {
+            sqlx::query("CREATE TABLE neu(x)")
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+        }
+    }
 
     let ergebnis = mit_haengeschutz(
-        sqlx::query_scalar::<_, i64>(SQL)
-            .bind(VIELE as i64)
+        sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.clone()))
+            .bind(n as i64)
             .fetch_one(&mut *conn),
     )
     .await;
     assert_eq!(
-        neu_vorbereitet(&mut conn, SQL).await,
+        neu_vorbereitet(&mut conn, &sql).await,
         1,
         "der Test stellt das Neuvorbereiten nicht nach"
     );
-    let fehler = ergebnis.expect_err("die neu vorbereitete Anweisung muss abbrechen");
+    ergebnis
+}
+
+/// LLH-2345: Ändert eine andere Verbindung das Schema, scheitert der erste Versuch der
+/// zwischengespeicherten Anweisung mit `SQLITE_SCHEMA` (samt `TRACE_PROFILE`), und SQLite
+/// wiederholt sie neu vorbereitet ohne zweites `TRACE_STMT` (tag-20220401a). Auch die Wiederholung
+/// bricht nach der Frist ab.
+#[tokio::test]
+async fn neu_vorbereitete_anweisung_bricht_nach_der_frist_ab() {
+    let fehler = nach_schemaaenderung(Schemaaenderung::AndereVerbindung, "", VIELE)
+        .await
+        .expect_err("die neu vorbereitete Anweisung muss abbrechen");
     assert!(is_fristabbruch(&fehler), "{fehler:?}");
+}
+
+/// Ändert die eigene Verbindung das Schema, bereitet SQLite vor dem ersten Schritt neu vor und
+/// meldet den Beginn normal.
+#[tokio::test]
+async fn nach_eigener_schemaaenderung_bricht_die_anweisung_nach_der_frist_ab() {
+    let fehler = nach_schemaaenderung(Schemaaenderung::EigeneVerbindung, "", VIELE)
+        .await
+        .expect_err("die neu vorbereitete Anweisung muss abbrechen");
+    assert!(is_fristabbruch(&fehler), "{fehler:?}");
+}
+
+/// Gegenrichtung zu LLH-2345: die Wiederholung einer markierten Anweisung bleibt ausgenommen.
+#[tokio::test]
+async fn neu_vorbereitete_markierte_anweisung_bleibt_ausgenommen() {
+    let start = Instant::now();
+    let anzahl = nach_schemaaenderung(
+        Schemaaenderung::AndereVerbindung,
+        &format!("{OHNE_FRIST} "),
+        VIELE,
+    )
+    .await
+    .unwrap();
+    assert!(
+        start.elapsed() > FRIST,
+        "zu schnell, um die Frist zu prüfen"
+    );
+    assert_eq!(anzahl, VIELE as i64);
 }
