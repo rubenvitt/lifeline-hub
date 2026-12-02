@@ -16,7 +16,7 @@
 #
 # /data wird mit den Rechten des nonroot-Nutzers angelegt (distroless kann weder `mkdir` noch
 # `chown`); Docker übernimmt sie beim ersten Mount eines frischen Volumes.
-FROM busybox:1.37.0-uclibc@sha256:7aa3d3c53cc1ed823c6a5967ebaac87700a5b0766af45ff599dbca3506c8b072 AS vorbereitung
+FROM busybox:1.38.0-uclibc@sha256:b2e35951f72501f6a99f1bf45bcfe6d4795be08c518c2f97d0ed2fe776958a3b AS vorbereitung
 RUN mkdir -p /data
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2

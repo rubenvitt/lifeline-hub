@@ -28,6 +28,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
+
 jobs:
   desktop:
     name: ${{ matrix.name }}
@@ -117,7 +122,9 @@ jobs:
           ist="$(cargo metadata --format-version 1 --no-deps | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packages.find((p) => p.name === "lifeline-desktop").version')"
           [ "$ist" = "$VERSION" ] \
             || { echo "FEHLER: lifeline-desktop trägt $ist, erwartet $VERSION." >&2; exit 1; }
-          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES"
+          # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
+          # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
+          cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES" -- --locked
 
       # Tauri notarisiert nur die App, das .dmg signiert es bloß. Gatekeeper beurteilt beim ersten
       # Öffnen aber das geladene Image (LFH-722, D5 in
@@ -292,7 +299,7 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.9.1
+          version: 2026.12.0
           cache: true
 
       - name: latest.json erzeugen und hochladen

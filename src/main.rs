@@ -157,6 +157,9 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     }
     let pool = db::connect(&config.db_path).await?;
     db::migrate(&pool).await?;
+    // Das Referenzschema des Spiegels kostet eine eigene Migrationskette: vorab, nicht in der
+    // ersten Meldung eines Gegenübers (LLH-2351).
+    lifeline_hub::instanz::spiegel::schema::vorwaermen();
     // Zähler des Stammdaten-Logs auf die Uhr (LLH-1853, D3): Nach dem Zurückspielen einer
     // Sicherung liegt jede neue Änderung über dem, was ein gekoppelter ELW schon übernommen hat.
     lifeline_hub::instanz::stammdaten::liefern::raise_log_stand(
