@@ -191,6 +191,173 @@ enthaelt "Liste trägt Server-Binary als Check" "$(printf 'Server-Binary\tcheck'
 [ "$(wc -l < "$ARBEIT/ausgabe" | tr -d ' ')" = 4 ] && echo "  ok   genau vier Pflicht-Checks" \
   || { echo "  FEHL Liste hat nicht genau vier Einträge" >&2; fehler=$((fehler + 1)); }
 
+echo "==> ruleset-pruefen: Tag-Ruleset (LLH-2211, ADR-0132)"
+# Ein Tag ohne Schutz kann jeder mit Push-Recht anlegen, umsetzen oder löschen: ein `v*`-Tag würde
+# signiert (die Tag-Herkunft prüft nur den Kanal), ein Tag `origin/alpha` lenkte Prüfbasen um. Das
+# Ruleset erfasst alle Tags (`~ALL`), ausgenommen nur die Kanal-Releases, die `GITHUB_TOKEN` beim
+# ersten Release eines Kanals anlegt.
+APP_RELEASE=1018751
+# Ein Ruleset wie aus GET repos/{repo}/rulesets/{id}:
+# <ziel> <durchsetzung> <include-json> <exclude-json> <regeln> [<bypass-json>]
+ruleset() {
+  jq -cn --arg t "$1" --arg e "$2" --argjson inc "$3" --argjson exc "$4" --arg r "$5" --argjson b "${6:-null}" '
+    {id: 4711, name: "Tags", target: $t, enforcement: $e,
+     conditions: {ref_name: {include: $inc, exclude: $exc}},
+     rules: ($r | split(" ") | map(select(. != "") | {type: .}))}
+    + (if $b == null then {} else {bypass_actors: $b} end)'
+}
+KANAELE='["refs/tags/desktop-alpha","refs/tags/desktop-beta","refs/tags/android-alpha","refs/tags/android-beta","refs/tags/android-stabil"]'
+BYPASS_GUT="[{\"actor_id\":$APP_RELEASE,\"actor_type\":\"Integration\",\"bypass_mode\":\"always\"},{\"actor_id\":5,\"actor_type\":\"RepositoryRole\",\"bypass_mode\":\"always\"}]"
+TAG_GUT="$(ruleset tag active '["~ALL"]' "$KANAELE" "creation update deletion")"
+ZWEIG="$(ruleset branch active '["~DEFAULT_BRANCH"]' '[]' "deletion non_fast_forward")"
+lauf_tags() { # <json>
+  code=0
+  printf '%s' "$1" | "$SKRIPT_UNTER_TEST" --tags > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+lauf_tags "[$ZWEIG,$TAG_GUT]"
+pruefe_code "Tag-Ruleset für alle Tags, Kanäle ausgenommen" 0
+lauf_tags "[$(ruleset tag active '["~ALL"]' '[]' "deletion creation update non_fast_forward")]"
+pruefe_code "ohne Ausnahmen und mit weiterer Regel" 0
+lauf_tags "[$ZWEIG]"
+pruefe_code "kein Tag-Ruleset ist rot" 1
+enthaelt "nennt das fehlende Tag-Ruleset" "Tag-Ruleset"
+lauf_tags "[]"
+pruefe_code "gar kein Ruleset ist rot" 1
+lauf_tags "[$(ruleset tag disabled '["~ALL"]' '[]' "creation update deletion")]"
+pruefe_code "abgeschaltetes Tag-Ruleset ist rot" 1
+enthaelt "nennt die Durchsetzung" "active"
+lauf_tags "[$(ruleset tag evaluate '["~ALL"]' '[]' "creation update deletion")]"
+pruefe_code "nur ausgewertetes Tag-Ruleset ist rot" 1
+lauf_tags "[$(ruleset tag active '["refs/tags/v*"]' '[]' "creation update deletion")]"
+pruefe_code "nur v* (wie im Entwurf) ist rot: ein Tag origin/alpha bliebe frei" 1
+enthaelt "nennt ~ALL" "~ALL"
+lauf_tags "[$(ruleset tag active '["~ALL"]' '["refs/tags/origin/*"]' "creation update deletion")]"
+pruefe_code "fremde Ausnahme ist rot" 1
+enthaelt "nennt die fremde Ausnahme" "refs/tags/origin/*"
+for fehlend in creation update deletion; do
+  regeln="$(tr ' ' '\n' <<< "creation update deletion" | grep -vx "$fehlend" | tr '\n' ' ')"
+  lauf_tags "[$(ruleset tag active '["~ALL"]' '[]' "$regeln")]"
+  pruefe_code "ohne Regel $fehlend ist rot" 1
+  enthaelt "nennt die fehlende Regel $fehlend" "$fehlend"
+done
+lauf_tags '{"message":"Not Found"}'
+pruefe_code "Fehlerantwort statt Liste" 2
+lauf_tags 'kein json'
+pruefe_code "kaputtes JSON" 2
+lauf_tags ''
+pruefe_code "leere Antwort" 2
+lauf_tags '[{"target":"tag","enforcement":"active","conditions":"kaputt","rules":[]}]'
+pruefe_code "Bedingung in falscher Form" 2
+
+echo "==> ruleset-pruefen: --voll (Rubens Anmeldung, Attrappe von gh)"
+# Bypass-Liste, Environments und Secret-Namen liest nur ein Admin; `--voll` holt alles mit `gh api`.
+# Die Attrappe beantwortet jeden Pfad aus einer Datei; fehlt sie, antwortet sie wie gh mit 404.
+ATTRAPPE="$ARBEIT/gh-attrappe"
+mkdir -p "$ATTRAPPE/bin"
+cat > "$ATTRAPPE/bin/gh" << 'GH'
+#!/usr/bin/env bash
+[ "$1" = api ] || { echo "gh-Attrappe: nur api" >&2; exit 1; }
+shift
+pfad="" jq_ausdruck=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --jq) jq_ausdruck="$2"; shift 2 ;;
+    --paginate) shift ;;
+    *) pfad="$1"; shift ;;
+  esac
+done
+datei="$GH_ANTWORTEN/$(printf '%s' "$pfad" | tr '/{}?&=' '______').json"
+[ -f "$datei" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+if [ -n "$jq_ausdruck" ]; then jq -r "$jq_ausdruck" "$datei"; else cat "$datei"; fi
+GH
+chmod +x "$ATTRAPPE/bin/gh"
+R='repos__owner___repo_'
+A="$ARBEIT/antworten"
+geheimnisse() { printf '%s\n' "$@" | jq -R . | jq -cs '{total_count: length, secrets: map({name: .})}'; }
+antworten_gut() {
+  mkdir -p "$A"
+  find "$A" -type f -delete
+  antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")" > "$A/${R}_rules_branches_alpha.json"
+  echo "{\"name\":\"PRUEF_APP_ID\",\"value\":\"$APP\"}" > "$A/${R}_actions_variables_PRUEF_APP_ID.json"
+  echo '[{"id":17017911,"target":"branch"},{"id":4711,"target":"tag"}]' > "$A/${R}_rulesets.json"
+  echo "$ZWEIG" | jq -c '.id = 17017911' > "$A/${R}_rulesets_17017911.json"
+  ruleset tag active '["~ALL"]' "$KANAELE" "creation update deletion" "$BYPASS_GUT" > "$A/${R}_rulesets_4711.json"
+  jq -n '{environments: [
+      {name: "signatur", protection_rules: [{type: "branch_policy"}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}},
+      {name: "release", protection_rules: [{type: "branch_policy"}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}},
+      {name: "pruefung", protection_rules: [{type: "branch_policy"}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}},
+      {name: "helfer-pr", protection_rules: [{type: "required_reviewers", reviewers: [{type: "User", reviewer: {login: "rubenvitt"}}]}], deployment_branch_policy: null},
+      {name: "alpha", protection_rules: [], deployment_branch_policy: null}]}' > "$A/${R}_environments.json"
+  echo '{"branch_policies":[{"name":"v*","type":"tag"}]}' > "$A/${R}_environments_signatur_deployment-branch-policies.json"
+  for e in release pruefung; do
+    echo '{"branch_policies":[{"name":"main","type":"branch"},{"name":"alpha","type":"branch"},{"name":"beta","type":"branch"}]}' \
+      > "$A/${R}_environments_${e}_deployment-branch-policies.json"
+  done
+  geheimnisse TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
+    APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8 ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS \
+    ANDROID_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 \
+    > "$A/${R}_environments_signatur_secrets_per_page_100.json"
+  geheimnisse RELEASE_APP_PRIVATE_KEY > "$A/${R}_environments_release_secrets_per_page_100.json"
+  geheimnisse PRUEF_APP_PRIVATE_KEY > "$A/${R}_environments_pruefung_secrets_per_page_100.json"
+  geheimnisse APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 \
+    > "$A/${R}_environments_helfer-pr_secrets_per_page_100.json"
+  geheimnisse CODECOV_TOKEN ZUNDER_EINGANG_TOKEN > "$A/${R}_actions_secrets_per_page_100.json"
+}
+aendere() { # <datei ohne Präfix> <jq-Programm>
+  jq -c "$2" "$A/${R}_$1.json" > "$A/neu.tmp"
+  mv "$A/neu.tmp" "$A/${R}_$1.json"
+}
+lauf_voll() {
+  code=0
+  (unset PRUEF_APP_ID; PATH="$ATTRAPPE/bin:$PATH" GH_ANTWORTEN="$A" "$SKRIPT_UNTER_TEST" --voll < /dev/null) > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+antworten_gut
+lauf_voll
+pruefe_code "--voll: alles wie im Runbook" 0
+enthaelt "--voll: liest die Prüf-App-ID aus der Repo-Variable" "Pflicht-Checks in Ordnung"
+
+# Je Zeile: Antwort (ohne Präfix) % jq-Programm % erwarteter Text in der Meldung.
+while IFS='%' read -r datei programm text; do
+  antworten_gut
+  aendere "$datei" "$programm"
+  lauf_voll
+  pruefe_code "--voll: $text ($datei)" 1
+  enthaelt "--voll nennt $text ($datei)" "$text"
+done << 'FAELLE'
+actions_secrets_per_page_100%.secrets += [{name: "ANDROID_KEY_PASSWORD"}]%ANDROID_KEY_PASSWORD
+actions_secrets_per_page_100%.secrets += [{name: "RELEASE_APP_PRIVATE_KEY"}]%RELEASE_APP_PRIVATE_KEY
+actions_secrets_per_page_100%.secrets += [{name: "PRUEF_APP_PRIVATE_KEY"}]%PRUEF_APP_PRIVATE_KEY
+rulesets_4711%.bypass_actors += [{actor_id: 15368, actor_type: "Integration", bypass_mode: "always"}]%15368
+rulesets_4711%.bypass_actors += [{actor_id: 1, actor_type: "DeployKey", bypass_mode: "always"}]%DeployKey
+rulesets_4711%del(.bypass_actors[] | select(.actor_type == "Integration"))%1018751
+rulesets_4711%.bypass_actors[0].bypass_mode = "pull_request"%pull_request
+rulesets_4711%.conditions.ref_name.include = ["refs/tags/v*"]%~ALL
+environments%.environments |= map(select(.name != "signatur"))%signatur
+environments%.environments |= map(if .name == "signatur" then .deployment_branch_policy = null else . end)%signatur
+environments%.environments |= map(if .name == "release" then .protection_rules += [{type: "required_reviewers", reviewers: [{}]}] else . end)%release
+environments%.environments |= map(if .name == "pruefung" then .protection_rules += [{type: "wait_timer", wait_timer: 5}] else . end)%pruefung
+environments%.environments |= map(if .name == "helfer-pr" then .protection_rules = [] else . end)%helfer-pr
+environments%.environments |= map(if .name == "helfer-pr" then .deployment_branch_policy = {protected_branches: true, custom_branch_policies: false} else . end)%helfer-pr
+environments_signatur_deployment-branch-policies%.branch_policies += [{name: "alpha", type: "branch"}]%signatur
+environments_release_deployment-branch-policies%.branch_policies |= map(select(.name != "main"))%release
+environments_pruefung_deployment-branch-policies%.branch_policies += [{name: "*", type: "branch"}]%pruefung
+environments_signatur_secrets_per_page_100%.secrets |= map(select(.name != "APPLE_API_KEY_P8"))%APPLE_API_KEY_P8
+environments_release_secrets_per_page_100%.secrets = []%RELEASE_APP_PRIVATE_KEY
+environments_helfer-pr_secrets_per_page_100%.secrets += [{name: "ANDROID_KEYSTORE_BASE64"}]%ANDROID_KEYSTORE_BASE64
+rules_branches_alpha%map(if .type == "required_status_checks" then .parameters.required_status_checks[2].integration_id = 15368 else . end)%Migrationsnummern
+FAELLE
+
+antworten_gut
+find "$A" -name "${R}_environments.json" -delete
+lauf_voll
+pruefe_code "--voll: Environments nicht lesbar" 2
+# Ohne Repo-Variable PRUEF_APP_ID (Übergang der Prüf-App) gilt der alte Maßstab.
+antworten_gut
+find "$A" -name "${R}_actions_variables_PRUEF_APP_ID.json" -delete
+aendere rules_branches_alpha 'map(if .type == "required_status_checks" then .parameters.required_status_checks |= map(if .context == "Migrationsnummern" or .context == "ADR-Nummern" then del(.integration_id) else . end) else . end)'
+lauf_voll
+pruefe_code "--voll: ohne Variable PRUEF_APP_ID der alte Maßstab" 0
+
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest ruleset-pruefen." >&2
   exit 1
