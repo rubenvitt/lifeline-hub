@@ -242,7 +242,8 @@ dieselben Einträge, auch im Druck.
 Eingeblendete Systemeinträge stehen dort als „system=an“. Ein älterer Link ohne diese Angabe, der
 früher die Systemeinträge mitzeigte, zeigt sie nicht mehr; ein Link auf einen einzelnen
 Systemeintrag blendet sie selbst ein und meldet „Systemeinträge eingeblendet, um den Eintrag zu
-zeigen“. Auf schmalen Bildschirmen
+zeigen“. Für einen Link auf die Druckansicht gilt das Umgekehrte: ohne Angabe druckt sie alles
+([Drucken und Export](drucken-export.md)). Auf schmalen Bildschirmen
 rollt der Typ einzeilig im Kopf, die übrigen Filter liegen hinter dem Knopf „Filter“, der die Zahl
 gesetzter Filter trägt (eingeblendete Systemeinträge zählen mit); dort klebt nichts, der Sendestatus
 steht neben dem Typ.
@@ -374,8 +375,7 @@ gedämpfte Schrift, der Text ungekürzt.
 Systemeinträge innerhalb einer Stunde direkt aufeinander, fasst das ETB sie zu einer Zeile
 „3 Systemeinträge · 1301–1312 · anzeigen“ zusammen; „anzeigen“ klappt sie auf, „zuklappen“
 wieder zu. Ein Systemeintrag mit Berichtigung, Nachtrag, Anhang, Dokument oder Verweis steht immer
-einzeln. Unter dem Typfilter „System“, bei einer Volltextsuche und im Druck wird nichts
-zusammengefasst; ein Link auf einen zusammengefassten Eintrag klappt seine Zeile auf.
+einzeln. Bei einer Volltextsuche und im Druck wird nichts zusammengefasst; ein Link auf einen zusammengefassten Eintrag klappt seine Zeile auf.
 
 ### Entwürfe auf dem Gerät
 

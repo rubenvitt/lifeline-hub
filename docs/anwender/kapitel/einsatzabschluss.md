@@ -117,7 +117,9 @@ Die App meldet „Einsatz wieder geöffnet“. Der Einsatz ist wieder aktiv und 
   lassen sich dort disponieren. Der Dialog sagt das immer, auch wenn die offenen Punkte noch
   laden.
 - Alle gekoppelten Geräte verlieren ihre Kopplung, und die Freigabe für Maschinenzugänge
-  ([Anbindungen](anbindungen.md)) endet.
+  ([Anbindungen](anbindungen.md)) endet. Ebenso enden die Links des
+  [Lagebilds für Externe](lagebild-extern.md) und die Einladung für [Helfer](helfer-anmelden.md):
+  beide gelten nur, solange der Einsatz läuft.
 - Hat der Einsatz oder die Organisation eine Aufbewahrungs-Dauer und noch keine
   Aufbewahrungsfrist, setzt der Abschluss die Frist auf Abschluss plus Dauer. Das
   Einsatztagebuch hält das fest. Eine schon gesetzte Frist bleibt unverändert.
@@ -144,8 +146,8 @@ Nur Aufbewahrungsfrist und Nachbereitung lassen sich danach noch ändern; das Ka
 - Gekoppelte Geräte und Maschinenzugänge bleiben getrennt: Geräte werden neu gekoppelt, die
   Freigabe einer Anbindung neu erteilt. Das gilt auch für Kopplungen an einer Installation, die
   den Einsatz nur spiegelt.
-- Links des [Lagebilds für Externe](lagebild-extern.md) und die Einladung für
-  [Helfer](helfer-anmelden.md) bleiben beendet: das Wiederöffnen widerruft sie. Jeder widerrufene
+- Links des Lagebilds für Externe und die Einladung für Helfer leben nicht wieder auf: das
+  Wiederöffnen widerruft sie. Jeder widerrufene
   Link steht mit seinem Empfänger im Einsatztagebuch; wer das Lagebild weiter braucht, bekommt
   einen neuen Link, und Helfer melden sich über eine neue Einladung an.
 
