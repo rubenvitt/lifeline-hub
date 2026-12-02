@@ -4832,8 +4832,16 @@ export interface components {
             person?: components["schemas"]["HelferPerson"] | null;
             /** @description Die Kraft hat „Mich als Person orten“ gewählt. */
             person_requested: boolean;
+            /** @description Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“. */
+            phone?: string | null;
+            /** @description Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil. */
+            qualifications: string[];
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
+            /** @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR. */
+            via_device: boolean;
+            /** @description Die Kraft hat „Mich orten lassen“ gewählt. */
+            wants_tracking: boolean;
         };
         /** @description Eine Helfer-Einladung. Den Klartext-`code` trägt nur die Antwort auf das Anlegen, einmal. */
         HelferEinladungAnzeige: {

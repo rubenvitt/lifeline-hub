@@ -1027,3 +1027,372 @@ async fn schalter_selbstanmeldung_schreibt_etb() {
     .await;
     assert!(s.is_client_error(), "{s} {v}");
 }
+
+// ---------- Beitreten („Ich bin dabei“) ----------
+
+/// Antwort auf `POST …/join`: Status, Cookie aus `Set-Cookie` (nur `name=wert`) und Body.
+struct Beitritt {
+    status: StatusCode,
+    cookie: Option<String>,
+    body: Value,
+}
+
+/// `POST /api/helper-devices/me/incidents/{einsatz}/join` mit dem Geräteschlüssel.
+async fn beitreten(app: &axum::Router, key: &str, einsatz: i64, body: Value) -> Beitritt {
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/helper-devices/me/incidents/{einsatz}/join"))
+        .header(header::AUTHORIZATION, format!("Bearer {key}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string());
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    Beitritt {
+        status,
+        cookie,
+        body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    }
+}
+
+/// Profil wie aus der App: Name, zwei Qualifikationen, Telefon.
+fn profil() -> Value {
+    json!({
+        "name": "Max M.",
+        "qualifications": ["Sanitäter", "Gruppenführer"],
+        "phone": "+49 151 123-45",
+    })
+}
+
+/// Die Helfer-Kopplungen des Einsatzes, wie die Leitung sie sieht.
+async fn helfer_der_leitung(app: &axum::Router, admin: &str, einsatz: i64) -> Value {
+    let (s, v) = anfrage_json(
+        app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/helpers"),
+        admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v["helpers"].clone()
+}
+
+/// Status von `GET /api/devices/me` mit dem Cookie einer Kopplung.
+async fn eigener_zustand(app: &axum::Router, cookie: &str) -> StatusCode {
+    common::anfrage(app, "GET", "/api/devices/me", cookie, None)
+        .await
+        .0
+}
+
+async fn helfer_kopplungen(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM geraet_kopplung WHERE ansicht = 'helfer'")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn join_legt_unbestaetigte_kopplung_mit_profil_an() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, geraet_id) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.expect("Set-Cookie");
+    assert!(cookie.starts_with("lifeline_sid="), "{cookie}");
+    assert_eq!(a.body["state"], "unbestaetigt", "{}", a.body);
+    assert_eq!(a.body["incident"]["id"], einsatz, "{}", a.body);
+    assert!(a.body["target"].is_null(), "ohne Ziel: {}", a.body);
+
+    // Die Leitung sieht Profil und Herkunft.
+    let helfer = helfer_der_leitung(&app, &admin, einsatz).await;
+    let h = &helfer[0];
+    assert_eq!(h["state"], "unbestaetigt", "{h}");
+    assert_eq!(h["display_name"], "Max M.", "{h}");
+    assert_eq!(
+        h["qualifications"],
+        json!(["Sanitäter", "Gruppenführer"]),
+        "{h}"
+    );
+    assert_eq!(h["phone"], "+49 151 123-45", "{h}");
+    assert_eq!(h["via_device"], true, "{h}");
+    assert_eq!(h["wants_tracking"], false, "{h}");
+    assert!(h["target"].is_null(), "{h}");
+
+    // Gespeichert: Gerät, Freischalter als Ersteller, keine Einladung, Ortung nicht gewünscht.
+    let (gid, einladung, erstellt_von, geschaltet_von, ortung, quali): (
+        Option<i64>,
+        Option<i64>,
+        i64,
+        i64,
+        bool,
+        String,
+    ) = sqlx::query_as(
+        "SELECT gk.helfer_geraet_id, gk.einladung_id, gk.erstellt_von, hg.geschaltet_von, \
+                gk.ortung_gewuenscht <> 0, gk.qualifikationen \
+         FROM geraet_kopplung gk JOIN helfer_geraet hg ON hg.id = ? \
+         WHERE gk.ansicht = 'helfer'",
+    )
+    .bind(geraet_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(gid, Some(geraet_id));
+    assert_eq!(einladung, None);
+    assert_eq!(erstellt_von, geschaltet_von);
+    assert!(!ortung);
+    assert_eq!(quali, "Sanitäter,Gruppenführer");
+
+    // Die Kopplung lebt wie nach dem Einlösen: eigener Zustand mit dem Cookie.
+    assert_eq!(eigener_zustand(&app, &cookie).await, StatusCode::OK);
+
+    // Mit Ziel und Ortung: beides gespeichert; ein fremdes Ziel ist 422.
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
+    let a = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({
+            "profile": {"name": "Max M."},
+            "target": {"kind": "unit", "id": einheit},
+            "track": true,
+        }),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["target"]["id"], einheit, "{}", a.body);
+    let (ortung, quali, telefon): (bool, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT ortung_gewuenscht <> 0, qualifikationen, telefon FROM geraet_kopplung \
+         WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(ortung);
+    assert_eq!((quali, telefon), (None, None));
+    let a = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({"profile": profil(), "target": {"kind": "unit", "id": 999_999}}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+}
+
+#[tokio::test]
+async fn join_bei_geschlossener_selbstanmeldung_409() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    selbstanmeldung(&app, &admin, einsatz, false).await;
+
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CONFLICT, "{}", a.body);
+    assert_eq!(a.body["reason"], "enrollment_closed", "{}", a.body);
+    assert!(a.cookie.is_none());
+
+    // Unbekannt oder beendet: 404 ohne Grund.
+    let beendet = common::einsatz_anlegen(&app, &admin).await;
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(beendet)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for e in [beendet, 999_999] {
+        let a = beitreten(&app, &key, e, json!({ "profile": profil() })).await;
+        assert_eq!(a.status, StatusCode::NOT_FOUND, "Einsatz {e}: {}", a.body);
+    }
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn join_am_spiegel_409_relay_unsupported() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    als_spiegel(&pool, einsatz, 30).await;
+
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CONFLICT, "{}", a.body);
+    assert_eq!(a.body["reason"], "relay_unsupported", "{}", a.body);
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+}
+
+/// Review Focus 2: ein zweites „Ich bin dabei“ vom selben Gerät beendet die offene erste
+/// Kopplung (`abgemeldet`); unbestätigt ohne ETB, bestätigt mit dem ETB der Abmeldung.
+#[tokio::test]
+async fn zweites_join_beendet_das_erste() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, geraet_id) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
+    let letzte = || async {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let ende = |gid: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (bool, i64)>(
+                "SELECT gk.widerrufen_at IS NOT NULL, \
+                        (SELECT COUNT(*) FROM geraet_kopplung_ereignis e \
+                         WHERE e.kopplung_id = gk.id AND e.ereignis = 'abgemeldet') \
+                 FROM geraet_kopplung gk WHERE gk.id = ?",
+            )
+            .bind(gid)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let abmeldungen_im_etb = || async {
+        common::system_etb_inhalte(&app, &admin, einsatz)
+            .await
+            .into_iter()
+            .filter(|t| t.contains("abgemeldet"))
+            .count()
+    };
+
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let erstes = a.cookie.unwrap();
+    let erste = letzte().await;
+
+    let b = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({"profile": profil(), "target": {"kind": "unit", "id": einheit}}),
+    )
+    .await;
+    assert_eq!(b.status, StatusCode::CREATED, "{}", b.body);
+    let zweites = b.cookie.unwrap();
+    let zweite = letzte().await;
+    assert_ne!(erste, zweite);
+
+    assert_eq!(ende(erste).await, (true, 1), "erste beendet, `abgemeldet`");
+    assert_eq!(ende(zweite).await, (false, 0), "zweite gilt");
+    assert_eq!(abmeldungen_im_etb().await, 0, "unbestätigt: kein ETB");
+    assert_eq!(
+        eigener_zustand(&app, &erstes).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(eigener_zustand(&app, &zweites).await, StatusCode::OK);
+    let offen: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM geraet_kopplung WHERE helfer_geraet_id = ? AND widerrufen_at IS NULL",
+    )
+    .bind(geraet_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(offen, 1, "höchstens eine offene Kopplung je Gerät");
+
+    // Bestätigt die Leitung die zweite, beendet ein drittes Beitreten sie mit ETB wie die
+    // Abmeldung in der App.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/{zweite}/confirm"),
+        &admin,
+        Some(&json!({
+            "expected_target": {"kind": "unit", "id": einheit},
+            "is_tracker": false,
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let c = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(c.status, StatusCode::CREATED, "{}", c.body);
+    assert_eq!(ende(zweite).await, (true, 1));
+    let etb = common::system_etb_inhalte(&app, &admin, einsatz).await;
+    assert!(
+        etb.iter()
+            .any(|t| t == "Helfer „Max M.“ hat sich abgemeldet."),
+        "{etb:?}"
+    );
+    assert_eq!(abmeldungen_im_etb().await, 1);
+    assert_eq!(
+        eigener_zustand(&app, &zweites).await,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn profil_mit_zeilenumbruch_oder_buchstaben_im_telefon_400() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let elf: Vec<String> = (1..=11).map(|i| format!("Q{i}")).collect();
+    for p in [
+        json!({"name": "A\nB"}),
+        json!({"name": "A\u{202E}B"}),
+        json!({"name": "   "}),
+        json!({"name": "Max", "phone": "0151 abc"}),
+        json!({"name": "Max", "phone": "0".repeat(31)}),
+        json!({"name": "Max", "qualifications": elf}),
+        json!({"name": "Max", "qualifications": ["Sanitäter, Gruppenführer"]}),
+        json!({"name": "Max", "qualifications": ["a".repeat(61)]}),
+        json!({"name": "Max", "qualifications": [""]}),
+        json!({"name": "Max", "qualifications": ["San\u{200B}itäter"]}),
+    ] {
+        let a = beitreten(&app, &key, einsatz, json!({ "profile": p })).await;
+        assert_eq!(a.status, StatusCode::BAD_REQUEST, "{p}: {}", a.body);
+    }
+    // Ohne Profil: 400 (Pflichtfeld).
+    let a = beitreten(&app, &key, einsatz, json!({})).await;
+    assert_eq!(a.status, StatusCode::BAD_REQUEST, "{}", a.body);
+    assert_eq!(helfer_kopplungen(&pool).await, 0);
+
+    // Grenzen selbst sind erlaubt.
+    let zehn: Vec<String> = (1..=10).map(|_| "ä".repeat(60)).collect();
+    let a = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({"profile": {"name": "ä".repeat(60), "qualifications": zehn,
+                           "phone": format!("+49 {}", "1".repeat(26))}}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+}
+
+/// Review Focus 1: Sperren nimmt dem Gerät Liste und `join`, beendet aber eine laufende
+/// Helfer-Kopplung nicht (die führt die Leitung).
+#[tokio::test]
+async fn gesperrt_nimmt_liste_nicht_laufende_kopplung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, geraet_id) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let a = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+
+    assert_eq!(
+        admin_aktion(&app, &admin, geraet_id, "deactivate").await,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = mit_schluessel(&app, "GET", LISTE, &key, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "{v}");
+    let b = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::UNAUTHORIZED, "{}", b.body);
+    assert_eq!(eigener_zustand(&app, &cookie).await, StatusCode::OK);
+    assert_eq!(helfer_kopplungen(&pool).await, 1);
+}

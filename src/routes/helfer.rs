@@ -21,7 +21,9 @@ use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self as geraet_repo, NeueHelferKopplung};
 use crate::geraet::{Funktionsansicht, GeraetKontext, PROVIDER};
-use crate::helfer::anmeldung::{self, HelferZielliste, HelferZustand, ZielEingabe};
+use crate::helfer::anmeldung::{
+    self, HelferZielliste, HelferZustand, Profil, ProfilEingabe, ZielEingabe,
+};
 use crate::helfer::bestaetigung::{self, Bestaetigt, Bestaetigung};
 use crate::helfer::einladung::{self, HelferEinladungAnzeige};
 use crate::helfer::position::{self, Abweisung};
@@ -192,13 +194,37 @@ pub const GRUND_PERSONENSITZUNG: &str = "person_session";
 #[derive(Debug, Deserialize)]
 pub struct EinloesenBody {
     pub code: String,
-    pub display_name: String,
+    /// Name ohne Profil (ältere Apps); mit `profile` gilt dessen Name.
+    #[serde(default)]
+    pub display_name: Option<String>,
+    /// Profil der Kraft (LLH-2391): Name, Qualifikationen, Telefon. Ersetzt `display_name`.
+    #[serde(default)]
+    pub profile: Option<ProfilEingabe>,
     /// Pflicht; fehlt es, ist das 400 (ein fremdes 422).
     #[serde(default)]
     pub target: Option<ZielEingabe>,
+    /// „Mich orten lassen“; fehlt es, gilt `true` wie vor dem Häkchen (ältere Apps).
+    #[serde(default)]
+    pub track: Option<bool>,
     /// „Mich als Person orten“; wird still `false`, wenn die Organisation es nicht erlaubt.
     #[serde(default)]
     pub track_person: bool,
+}
+
+impl EinloesenBody {
+    /// Das geprüfte Profil: `profile`, sonst `display_name` ohne Qualifikationen und Telefon.
+    fn profil(&self) -> Result<Profil, AppError> {
+        match &self.profile {
+            Some(p) => anmeldung::pruefe_profil(p.clone()),
+            None => Ok(Profil {
+                name: anmeldung::pruefe_anzeigename(
+                    self.display_name.as_deref().unwrap_or_default(),
+                )?,
+                qualifikationen: None,
+                telefon: None,
+            }),
+        }
+    }
 }
 
 /// Body von `POST /api/devices/helpers/targets`: der Code steht im Body, nicht in der Adresse,
@@ -340,11 +366,14 @@ pub async fn ziele(
 /// POST /api/devices/helpers/redeem — löst eine Helfer-Einladung ein: Helfer-Kopplung im Zustand
 /// `unbestaetigt` (2 h), Gerätekonto und Sitzung. 201 mit Set-Cookie und [`HelferZustand`].
 ///
+/// Mit `profile` (LLH-2391) stehen Qualifikationen und Telefon an der Kopplung; ohne `track`
+/// gilt die Ortung als gewünscht.
+///
 /// 401 Code ungültig (gedrosselt); 403 Ortung der Organisation aus; 409
-/// `{reason: "person_session"}` mit einer Personensitzung im Cookie; 400 Name leer oder zu lang,
-/// Ziel fehlt; 422 Ziel fremd, `{reason: "invitation_exhausted"}` Einladung ausgeschöpft; 429
-/// gesperrt (Fehlversuche) oder zu viele Einlösungen der Quelle. Ein abgewiesenes Einlösen zählt
-/// nicht als Einlösung.
+/// `{reason: "person_session"}` mit einer Personensitzung im Cookie; 400 Name leer, zu lang oder
+/// mit Steuerzeichen, Profil ungültig, Ziel fehlt; 422 Ziel fremd,
+/// `{reason: "invitation_exhausted"}` Einladung ausgeschöpft; 429 gesperrt (Fehlversuche) oder zu
+/// viele Einlösungen der Quelle. Ein abgewiesenes Einlösen zählt nicht als Einlösung.
 pub async fn einloesen(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -365,7 +394,7 @@ pub async fn einloesen(
         )
             .into_response());
     }
-    let anzeigename = anmeldung::pruefe_anzeigename(&body.display_name)?;
+    let profil = body.profil()?;
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Die Org-Einstellung vor der Schreibtransaktion lesen: sie liegt auf einer eigenen
     // Verbindung des Pools.
@@ -379,24 +408,25 @@ pub async fn einloesen(
             let (einladung_id, einsatz_id, org_id) =
                 einladung::einladung_einloesen(conn, &body.code).await?;
             let ziel = anmeldung::pruefe_ziel(conn, einsatz_id, body.target).await?;
-            let einladung_von = einladung::ersteller(conn, einladung_id).await?;
-            let neu = geraet_repo::anlegen_helfer(
+            let erstellt_von = einladung::ersteller(conn, einladung_id).await?;
+            let (neu, token) = anmeldung::anlegen_tx(
                 conn,
                 NeueHelferKopplung {
                     einsatz_id,
                     org_id,
-                    einladung_id,
-                    einladung_von,
-                    anzeigename: &anzeigename,
-                    ziel,
+                    einladung_id: Some(einladung_id),
+                    erstellt_von,
+                    anzeigename: &profil.name,
+                    ziel: Some(ziel),
                     person_gewuenscht: body.track_person && ortung.personen,
+                    qualifikationen: profil.qualifikationen.as_deref(),
+                    telefon: profil.telefon.as_deref(),
+                    helfer_geraet_id: None,
+                    ortung_gewuenscht: body.track.unwrap_or(true),
                 },
                 ip_text.as_deref(),
             )
             .await?;
-            let token =
-                session::anlegen_geraet(conn, neu.benutzer_id, neu.kopplung_id, &neu.laeuft_ab_at)
-                    .await?;
             let abgemeldet = match &alt {
                 AlteSitzung::Helfer(g, konto) => abmelden_tx(conn, g, *konto).await?,
                 AlteSitzung::Keine | AlteSitzung::Person => None,
@@ -1127,11 +1157,22 @@ fn melde_geraeumt(state: &AppState, geraeumt: &[helfer::ende::Geraeumt]) {
 }
 
 /// Ergebnis von [`abmelden_tx`]: ETB-Eintrag, Einsatz und Person der abgemeldeten Kopplung.
-struct Abgemeldet {
-    etb_id: i64,
+pub(crate) struct Abgemeldet {
+    /// Fehlt, wenn die Abmeldung kein ETB schreibt ([`EtbBeimAbmelden::NurBestaetigt`]).
+    etb_id: Option<i64>,
     einsatz_id: i64,
     kopplung_id: i64,
     person_id: Option<i64>,
+}
+
+/// Wann eine Abmeldung einen ETB-Eintrag schreibt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EtbBeimAbmelden {
+    /// Immer (Abmelden in der App, neues Einlösen).
+    Immer,
+    /// Nur für eine bestätigte Kopplung: eine unbestätigte kennt das ETB noch nicht (zweites
+    /// Beitreten desselben Helfergeräts, LLH-2193).
+    NurBestaetigt,
 }
 
 /// Die Kraft meldet sich ab (ein Schritt der Transaktion): Kopplung beendet wie ein Widerruf durch
@@ -1142,28 +1183,55 @@ async fn abmelden_tx(
     g: &GeraetKontext,
     geraetekonto: i64,
 ) -> Result<Option<Abgemeldet>, AppError> {
-    let stand = bestaetigung::stand(conn, g.einsatz_id, g.kopplung_id).await?;
-    if !geraet_repo::abmelden(conn, g.kopplung_id, geraetekonto).await? {
+    abmelden_kopplung_tx(
+        conn,
+        g.einsatz_id,
+        g.kopplung_id,
+        geraetekonto,
+        EtbBeimAbmelden::Immer,
+    )
+    .await
+}
+
+/// [`abmelden_tx`] für eine Kopplung nach Kennung, mit der Wahl, wann das ETB schreibt.
+pub(crate) async fn abmelden_kopplung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    kopplung_id: i64,
+    geraetekonto: i64,
+    etb: EtbBeimAbmelden,
+) -> Result<Option<Abgemeldet>, AppError> {
+    let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
+    let mit_etb = match etb {
+        EtbBeimAbmelden::Immer => true,
+        EtbBeimAbmelden::NurBestaetigt => stand.ist_aktiv(),
+    };
+    if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
         return Ok(None);
     }
-    let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, g.einsatz_id)
-        .await?
-        .etb_startwert();
-    let text = format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename);
-    let etb_id =
-        crate::etb::system_audit_tx(conn, g.einsatz_id, geraetekonto, startwert, &text).await?;
+    let etb_id = if mit_etb {
+        let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, einsatz_id)
+            .await?
+            .etb_startwert();
+        let text = format!("Helfer „{}“ hat sich abgemeldet.", stand.anzeigename);
+        Some(crate::etb::system_audit_tx(conn, einsatz_id, geraetekonto, startwert, &text).await?)
+    } else {
+        None
+    };
     Ok(Some(Abgemeldet {
         etb_id,
-        einsatz_id: g.einsatz_id,
-        kopplung_id: g.kopplung_id,
+        einsatz_id,
+        kopplung_id,
         person_id: stand.person_id,
     }))
 }
 
 /// Live nach [`abmelden_tx`] (nach dem Commit).
-fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
+pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
     state.live.melde_kopplung_ende(a.kopplung_id);
-    state.live.publiziere(a.einsatz_id, a.etb_id);
+    if let Some(etb_id) = a.etb_id {
+        state.live.publiziere(a.einsatz_id, etb_id);
+    }
     state.live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
     if let Some(pid) = a.person_id {
         ortung::publiziere(state, a.einsatz_id, Ortungsziel::Person(pid));

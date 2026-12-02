@@ -10,16 +10,18 @@
 //!   gelungene Anträge über `rate_limit::helfer_einloesung`).
 //! - Routen mit dem Geräteschlüssel stehen in `helfer::geraet::HELFERGERAET_ROUTEN`:
 //!   `GET /api/helper-devices/me`, das als einzige jeden Zustand beantwortet
-//!   ([`HelferGeraetSelbst`]); Katalog, Liste der laufenden Einsätze und Zielliste eines Einsatzes
-//!   nur für ein freigeschaltetes Gerät ([`HelferGeraetZugriff`]), immer in dessen Organisation.
+//!   ([`HelferGeraetSelbst`]); Katalog, Liste der laufenden Einsätze, Zielliste eines Einsatzes und
+//!   Beitreten nur für ein freigeschaltetes Gerät ([`HelferGeraetZugriff`]), immer in dessen
+//!   Organisation.
 
 use crate::app::AppState;
 use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel};
 use crate::auth::rate_limit::code::Weg;
-use crate::auth::session::AdminUser;
+use crate::auth::session::{AdminUser, SichererTransport};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
-use crate::helfer::anmeldung::{self, HelferZielOption};
+use crate::geraet::repo::NeueHelferKopplung;
+use crate::helfer::anmeldung::{self, HelferZielOption, HelferZustand, ProfilEingabe, ZielEingabe};
 use crate::helfer::geraet::{
     self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
@@ -29,6 +31,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use utoipa::ToSchema;
@@ -398,4 +401,132 @@ pub async fn ziele(
         person_tracking_allowed: ortung.im_einsatz && ortung.personen,
     })
     .into_response())
+}
+
+/// Body von `POST /api/helper-devices/me/incidents/{id}/join`.
+#[derive(Debug, Deserialize)]
+pub struct BeitretenBody {
+    pub profile: ProfilEingabe,
+    /// Einheit oder Fahrzeug; fehlt es, teilt die Einsatzleitung zu.
+    #[serde(default)]
+    pub target: Option<ZielEingabe>,
+    /// „Mich orten lassen“.
+    #[serde(default)]
+    pub track: bool,
+    /// „… auch als Person“; wird still `false`, wenn die Organisation es nicht erlaubt.
+    #[serde(default)]
+    pub track_person: bool,
+}
+
+/// Warum ein Beitreten in der Transaktion abgewiesen wird.
+enum NichtBeigetreten {
+    Geschlossen,
+    Vermittelt,
+}
+
+/// POST /api/helper-devices/me/incidents/{id}/join — „Ich bin dabei“: Helfer-Kopplung im Zustand
+/// `unbestaetigt` mit dem Profil, Gerätekonto und Sitzung wie beim Einlösen einer
+/// Helfer-Einladung, nur ohne Einladung. 201 mit Set-Cookie und [`HelferZustand`].
+///
+/// Eine offene Kopplung desselben Geräts endet in derselben Transaktion (`abgemeldet`; ein
+/// ETB-Eintrag nur, wenn sie schon bestätigt war). Sperren des Geräts beendet keine laufende
+/// Kopplung, nimmt aber dieses Beitreten (401).
+///
+/// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation; 409
+/// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
+/// Spiegel (bis LLH-2392); 422 Ziel fremd.
+pub async fn beitreten(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    SichererTransport(secure): SichererTransport,
+    jar: CookieJar,
+    g: HelferGeraetZugriff,
+    PfadParam(einsatz_id): PfadParam<i64>,
+    JsonBody(body): JsonBody<BeitretenBody>,
+) -> Result<Response, AppError> {
+    let profil = anmeldung::pruefe_profil(body.profile)?;
+    let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
+    let ip_text = peer_ip.map(|ip| ip.to_string());
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
+            SelbstanmeldungStand::Geschlossen => return Ok(Err(NichtBeigetreten::Geschlossen)),
+            SelbstanmeldungStand::Offen { vermittelt: true } => {
+                return Ok(Err(NichtBeigetreten::Vermittelt))
+            }
+            SelbstanmeldungStand::Offen { vermittelt: false } => {}
+        }
+        let ziel = anmeldung::pruefe_ziel_optional(conn, einsatz_id, body.target).await?;
+        let mut abgemeldet = Vec::new();
+        for alt in geraet::offene_kopplungen(conn, g.geraet_id).await? {
+            abgemeldet.extend(
+                crate::routes::helfer::abmelden_kopplung_tx(
+                    conn,
+                    alt.einsatz_id,
+                    alt.kopplung_id,
+                    alt.benutzer_id,
+                    crate::routes::helfer::EtbBeimAbmelden::NurBestaetigt,
+                )
+                .await?,
+            );
+        }
+        let (neu, token) = anmeldung::anlegen_tx(
+            conn,
+            NeueHelferKopplung {
+                einsatz_id,
+                org_id: g.org_id,
+                einladung_id: None,
+                erstellt_von: g.geschaltet_von,
+                anzeigename: &profil.name,
+                ziel,
+                person_gewuenscht: body.track_person && ortung.personen,
+                qualifikationen: profil.qualifikationen.as_deref(),
+                telefon: profil.telefon.as_deref(),
+                helfer_geraet_id: Some(g.geraet_id),
+                ortung_gewuenscht: body.track,
+            },
+            ip_text.as_deref(),
+        )
+        .await?;
+        Ok(Ok((neu, token, abgemeldet)))
+    })?;
+    let (neu, token, abgemeldet) = match ergebnis {
+        Ok(wert) => wert,
+        Err(NichtBeigetreten::Geschlossen) => {
+            return Ok(crate::routes::helfer::abgewiesen(
+                StatusCode::CONFLICT,
+                "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
+                geraet::GRUND_SELBSTANMELDUNG_GESCHLOSSEN,
+            ))
+        }
+        Err(NichtBeigetreten::Vermittelt) => {
+            return Ok(crate::routes::helfer::abgewiesen(
+                StatusCode::CONFLICT,
+                "Diesen Einsatz führt eine andere Stelle. Bitte den Einsatz-QR scannen.",
+                geraet::GRUND_VERMITTLUNG_FEHLT,
+            ))
+        }
+    };
+    for a in &abgemeldet {
+        crate::routes::helfer::melde_abgemeldet(&state, a);
+    }
+    tracing::info!(
+        kopplung_id = neu.kopplung_id,
+        geraet_id = g.geraet_id,
+        "Helfer über Helfergerät angemeldet"
+    );
+    state.live.publiziere_helfer(einsatz_id, neu.kopplung_id);
+    crate::auth::audit::schreibe(
+        &state.pool,
+        crate::auth::audit::AuditEintrag {
+            ereignis: crate::auth::audit::Ereignis::LoginOk,
+            benutzername: None,
+            benutzer_id: Some(neu.benutzer_id),
+            peer_ip: ip_text,
+            provider: crate::geraet::PROVIDER,
+        },
+    )
+    .await;
+    let jar = jar.add(crate::routes::auth::session_cookie(token, secure));
+    let zustand: HelferZustand = anmeldung::zustand(&state.pool, neu.kopplung_id).await?;
+    Ok((StatusCode::CREATED, jar, Json(zustand)).into_response())
 }

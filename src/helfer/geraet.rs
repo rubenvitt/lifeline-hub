@@ -23,6 +23,7 @@ use crate::app::AppState;
 use crate::auth::session::{hash_token, neuer_token};
 use crate::error::AppError;
 use crate::geraet::code;
+use crate::helfer::anmeldung::pruefe_text;
 use crate::wire_enum::wire_enum;
 use axum::extract::{FromRequestParts, MatchedPath};
 use axum::http::request::Parts;
@@ -54,10 +55,15 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     ("GET", "/api/helper-devices/me/qualifications"),
     ("GET", "/api/helper-devices/me/incidents"),
     ("GET", "/api/helper-devices/me/incidents/{id}/targets"),
+    ("POST", "/api/helper-devices/me/incidents/{id}/join"),
 ];
 
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
 pub const GRUND_SELBSTANMELDUNG_GESCHLOSSEN: &str = "enrollment_closed";
+
+/// Wert von `reason` im 409 des Beitretens an einem Spiegel: die Vermittlung an die führende
+/// Instanz fehlt noch (LLH-2392).
+pub const GRUND_VERMITTLUNG_FEHLT: &str = "relay_unsupported";
 
 /// Ein Spiegel-Einsatz gilt als erreichbar, wenn sich die führende Instanz in dieser Frist
 /// gemeldet hat (`instanz_kopplung.zuletzt_gesehen_at`, Spec „Erreichbarkeit“: 3 min).
@@ -96,32 +102,6 @@ impl GeraetZustand {
 /// Erzeugt einen neuen Geräteschlüssel: [`SCHLUESSEL_PRAEFIX`] und 32 Zufallsbytes als Hex.
 pub fn neuer_schluessel() -> String {
     format!("{SCHLUESSEL_PRAEFIX}{}", neuer_token())
-}
-
-/// Ob ein Text Steuer- oder unsichtbare Formatzeichen trägt (Zeilenumbruch, Tab, Richtungs- und
-/// Breitensteuerung, BOM, weiches Trennzeichen). Solche Zeichen in einem Namen täuschen die
-/// Leitung über das, was sie liest. Vorläufer der Zeichenregel aus LLH-2193; steht die auf
-/// `alpha`, wird diese Prüfung mit ihr zusammengeführt.
-fn hat_unzulaessige_zeichen(wert: &str) -> bool {
-    wert.chars().any(|c| {
-        c.is_control()
-            || matches!(c,
-                '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}'
-                | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
-    })
-}
-
-/// Ein Textfeld des Antrags: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Steuer- und
-/// Formatzeichen (400).
-fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
-    let w = crate::routes::support::pflicht_max(wert, feld, max)?;
-    if hat_unzulaessige_zeichen(&w) {
-        return Err(AppError::Validation(format!(
-            "{feld} darf keine Steuerzeichen und keinen Zeilenumbruch enthalten"
-        )));
-    }
-    Ok(w)
 }
 
 /// Prüft Name und Gerätename eines Antrags (400 leer, zu lang oder mit Steuerzeichen) und
@@ -458,22 +438,26 @@ pub async fn einsaetze(
 /// Wie der Einsatz für die Selbstanmeldung eines Geräts steht.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelbstanmeldungStand {
-    /// Laufend, eigene Organisation, Selbstanmeldung an.
-    Offen,
+    /// Laufend, eigene Organisation, Selbstanmeldung an. `vermittelt`: ein Spiegel, den eine
+    /// andere Instanz führt (Beitreten 409 `relay_unsupported` bis LLH-2392).
+    Offen { vermittelt: bool },
     /// Laufend, eigene Organisation, Selbstanmeldung aus (409 `enrollment_closed`).
     Geschlossen,
 }
 
 /// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet, ein
 /// eingefrorener Spiegel (wie in [`einsaetze`]) oder einer anderen Organisation ist; die Antwort
-/// verrät nicht, welches davon.
-pub async fn selbstanmeldung_stand(
-    pool: &SqlitePool,
+/// verrät nicht, welches davon. Liest über den Pool oder in der Schreibtransaktion.
+pub async fn selbstanmeldung_stand<'c, E>(
+    db: E,
     org_id: i64,
     einsatz_id: i64,
-) -> Result<SelbstanmeldungStand, AppError> {
-    let offen: bool = sqlx::query_scalar(
-        "SELECT e.helfer_selbstanmeldung <> 0 FROM einsatz e \
+) -> Result<SelbstanmeldungStand, AppError>
+where
+    E: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    let (offen, vermittelt): (bool, bool) = sqlx::query_as(
+        "SELECT e.helfer_selbstanmeldung <> 0, e.spiegel <> 0 FROM einsatz e \
          LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
          WHERE e.id = ? AND e.org_id = ? AND e.status = 'aktiv' \
@@ -482,14 +466,40 @@ pub async fn selbstanmeldung_stand(
     )
     .bind(einsatz_id)
     .bind(org_id)
-    .fetch_optional(pool)
+    .fetch_optional(db)
     .await?
     .ok_or(AppError::NotFound)?;
     Ok(if offen {
-        SelbstanmeldungStand::Offen
+        SelbstanmeldungStand::Offen { vermittelt }
     } else {
         SelbstanmeldungStand::Geschlossen
     })
+}
+
+/// Eine offene Helfer-Kopplung eines Helfergeräts.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct OffeneKopplung {
+    pub kopplung_id: i64,
+    pub einsatz_id: i64,
+    /// Das Gerätekonto der Kopplung; es steht als Handelnder an ihrer Abmeldung.
+    pub benutzer_id: i64,
+}
+
+/// Die offenen (nicht beendeten, nicht abgelaufenen) Helfer-Kopplungen eines Helfergeräts. Es gibt
+/// höchstens eine: ein neues Beitreten beendet die alte in derselben Transaktion.
+pub async fn offene_kopplungen(
+    conn: &mut SqliteConnection,
+    geraet_id: i64,
+) -> Result<Vec<OffeneKopplung>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT id AS kopplung_id, einsatz_id, benutzer_id FROM geraet_kopplung \
+         WHERE helfer_geraet_id = ? AND ansicht = 'helfer' AND widerrufen_at IS NULL \
+           AND laeuft_ab_at > datetime('now') \
+         ORDER BY id",
+    )
+    .bind(geraet_id)
+    .fetch_all(&mut *conn)
+    .await?)
 }
 
 // ---------- Schlüssel an der Route ----------
@@ -650,20 +660,5 @@ mod tests {
         assert_eq!(s.len(), SCHLUESSEL_PRAEFIX.len() + 64);
         assert!(s.len() <= SCHLUESSEL_MAX);
         assert_ne!(s, neuer_schluessel());
-    }
-
-    #[test]
-    fn unzulaessige_zeichen() {
-        assert!(!hat_unzulaessige_zeichen("Erika Müller, San-Trupp 2"));
-        for s in [
-            "a\nb",
-            "a\tb",
-            "a\u{202E}b",
-            "a\u{200B}b",
-            "a\u{FEFF}",
-            "a\u{2028}b",
-        ] {
-            assert!(hat_unzulaessige_zeichen(s), "{s:?}");
-        }
     }
 }

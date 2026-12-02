@@ -11995,7 +11995,10 @@
           "is_tracker",
           "paused",
           "expires_at",
-          "created_at"
+          "created_at",
+          "qualifications",
+          "via_device",
+          "wants_tracking"
         ],
         "properties": {
           "created_at": {
@@ -12042,6 +12045,20 @@
             "type": "boolean",
             "description": "Die Kraft hat „Mich als Person orten“ gewählt."
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil."
+          },
           "state": {
             "$ref": "#/components/schemas/HelferStatus"
           },
@@ -12054,6 +12071,14 @@
                 "type": "null"
               }
             ]
+          },
+          "via_device": {
+            "type": "boolean",
+            "description": "Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR."
+          },
+          "wants_tracking": {
+            "type": "boolean",
+            "description": "Die Kraft hat „Mich orten lassen“ gewählt."
           }
         }
       },

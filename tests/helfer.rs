@@ -2199,3 +2199,97 @@ async fn am_spiegel_gibt_es_keine_helfer_einladung() {
     let (s, v) = einladen(&l.app, &l.admin, l.einsatz, json!({})).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
 }
+
+/// Profil auch beim Einlösen (LLH-2391): `profile.name` ersetzt `display_name`, Qualifikationen
+/// und Telefon stehen an der Kopplung; ohne `track` bleibt die Ortung gewünscht (alte Apps).
+#[tokio::test]
+async fn einloesen_nimmt_profil_an() {
+    let l = lage().await;
+    let a = redeem(
+        &l.app,
+        None,
+        json!({
+            "code": l.code,
+            "profile": {
+                "name": "Erika M.",
+                "qualifications": ["Sanitäter", "Gruppenführer"],
+                "phone": "0151 123/45",
+            },
+            "target": {"kind": "unit", "id": l.einheit},
+        }),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let (name, quali, telefon, ortung, geraet): (
+        String,
+        Option<String>,
+        Option<String>,
+        bool,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT anzeigename, qualifikationen, telefon, ortung_gewuenscht <> 0, helfer_geraet_id \
+         FROM geraet_kopplung WHERE ansicht = 'helfer'",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    assert_eq!(name, "Erika M.");
+    assert_eq!(quali.as_deref(), Some("Sanitäter,Gruppenführer"));
+    assert_eq!(telefon.as_deref(), Some("0151 123/45"));
+    assert!(ortung, "ohne `track` wie bisher geortet");
+    assert_eq!(geraet, None);
+    let (_, v) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    let h = &v["helpers"][0];
+    assert_eq!(h["display_name"], "Erika M.", "{h}");
+    assert_eq!(
+        h["qualifications"],
+        json!(["Sanitäter", "Gruppenführer"]),
+        "{h}"
+    );
+    assert_eq!(h["phone"], "0151 123/45", "{h}");
+    assert_eq!(h["via_device"], false, "{h}");
+    assert_eq!(h["wants_tracking"], true, "{h}");
+
+    // Der alte Body ohne Profil zeigt leere Profilfelder; `track: false` wird gespeichert.
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let ortung: bool = sqlx::query_scalar(
+        "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    assert!(!ortung);
+    let (_, v) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    let h = &v["helpers"][1];
+    assert_eq!(h["qualifications"], json!([]), "{h}");
+    assert!(h["phone"].is_null(), "{h}");
+
+    // Ein ungültiges Profil ist 400, auch ein Zeilenumbruch im Anzeigenamen.
+    for body in [
+        json!({"code": l.code, "profile": {"name": "Erika", "phone": "abc"},
+               "target": {"kind": "unit", "id": l.einheit}}),
+        json!({"code": l.code, "display_name": "Erika\nM.",
+               "target": {"kind": "unit", "id": l.einheit}}),
+        json!({"code": l.code, "target": {"kind": "unit", "id": l.einheit}}),
+    ] {
+        let a = redeem(&l.app, None, body.clone()).await;
+        assert_eq!(a.status, StatusCode::BAD_REQUEST, "{body}: {}", a.body);
+    }
+}

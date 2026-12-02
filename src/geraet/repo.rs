@@ -279,18 +279,35 @@ impl HelferZielSpalte {
             HelferZielSpalte::Fahrzeug(id) => (None, Some(id)),
         }
     }
+
+    /// Die Spalten `(einheit_id, fahrzeug_id)` eines vielleicht fehlenden Ziels.
+    fn spalten_von(ziel: Option<Self>) -> (Option<i64>, Option<i64>) {
+        ziel.map_or((None, None), Self::spalten)
+    }
 }
 
-/// Eingabe für eine neue Helfer-Kopplung, schon geprüft (`routes::helfer::einloesen`).
+/// Eingabe für eine neue Helfer-Kopplung, schon geprüft (`routes::helfer::einloesen`,
+/// `routes::helfer_geraet::beitreten`).
 pub struct NeueHelferKopplung<'a> {
     pub einsatz_id: i64,
     pub org_id: i64,
-    pub einladung_id: i64,
-    /// Ersteller der Einladung; er steht als `erstellt_von` an der Kopplung.
-    pub einladung_von: i64,
+    /// Die eingelöste Einladung; `None` beim Beitreten eines Helfergeräts.
+    pub einladung_id: Option<i64>,
+    /// Steht als `erstellt_von` an der Kopplung (NOT NULL): beim Einlösen der Ersteller der
+    /// Einladung, beim Beitreten der Admin, der das Helfergerät freigeschaltet hat.
+    pub erstellt_von: i64,
     pub anzeigename: &'a str,
-    pub ziel: HelferZielSpalte,
+    /// Ohne Ziel bleiben `einheit_id` und `fahrzeug_id` leer; die Leitung setzt es beim
+    /// Bestätigen, die Kraft vorher über `PUT /api/devices/me`.
+    pub ziel: Option<HelferZielSpalte>,
     pub person_gewuenscht: bool,
+    /// Profil: Qualifikationen kommagetrennt (`helfer::anmeldung::pruefe_profil`).
+    pub qualifikationen: Option<&'a str>,
+    pub telefon: Option<&'a str>,
+    /// Das Helfergerät, von dem die Anmeldung kommt (Beitreten); `None` beim Einlösen.
+    pub helfer_geraet_id: Option<i64>,
+    /// Die Kraft will geortet werden („Mich orten lassen“).
+    pub ortung_gewuenscht: bool,
 }
 
 /// Ergebnis von [`anlegen_helfer`].
@@ -305,9 +322,9 @@ pub struct HelferAngelegt {
 /// [`HELFER_UNBESTAETIGT_MINUTEN`]. Die Spur trägt die Einlösung ohne handelnde Person.
 ///
 /// Den Namen gibt die Kraft selbst ein; er steht nur in `geraet_kopplung.anzeigename`, das die
-/// Schwärzung des Einsatzes leert (`einsatz::schwaerzung_registry`). `bezeichnung` und das
-/// Gerätekonto, das die Schwärzung nicht erreicht (`benutzer` ist org-weit), heißen nur
-/// „Helfer“.
+/// Schwärzung des Einsatzes leert (`einsatz::schwaerzung_registry`), ebenso Qualifikationen und
+/// Telefon. `bezeichnung` und das Gerätekonto, das die Schwärzung nicht erreicht (`benutzer` ist
+/// org-weit), heißen nur „Helfer“.
 pub async fn anlegen_helfer(
     conn: &mut SqliteConnection,
     neu: NeueHelferKopplung<'_>,
@@ -315,14 +332,14 @@ pub async fn anlegen_helfer(
 ) -> Result<HelferAngelegt, AppError> {
     let benutzer_id =
         geraetekonto_anlegen(&mut *conn, neu.org_id, Funktionsansicht::Helfer.label()).await?;
-    let (einheit_id, fahrzeug_id) = neu.ziel.spalten();
+    let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(neu.ziel);
     let (kopplung_id, laeuft_ab_at): (i64, String) = sqlx::query_as(
         "INSERT INTO geraet_kopplung \
            (einsatz_id, benutzer_id, ansicht, einheit_id, fahrzeug_id, bezeichnung, anzeigename, \
             erstellt_von, laeuft_ab_at, gekoppelt_at, helfer_zustand, einladung_id, \
-            person_gewuenscht) \
+            person_gewuenscht, qualifikationen, telefon, helfer_geraet_id, ortung_gewuenscht) \
          VALUES (?, ?, 'helfer', ?, ?, ?, ?, ?, datetime('now', ?), datetime('now'), \
-                 'unbestaetigt', ?, ?) \
+                 'unbestaetigt', ?, ?, ?, ?, ?, ?) \
          RETURNING id, laeuft_ab_at",
     )
     .bind(neu.einsatz_id)
@@ -331,10 +348,14 @@ pub async fn anlegen_helfer(
     .bind(fahrzeug_id)
     .bind(Funktionsansicht::Helfer.label())
     .bind(neu.anzeigename)
-    .bind(neu.einladung_von)
+    .bind(neu.erstellt_von)
     .bind(format!("+{HELFER_UNBESTAETIGT_MINUTEN} minutes"))
     .bind(neu.einladung_id)
     .bind(neu.person_gewuenscht)
+    .bind(neu.qualifikationen)
+    .bind(neu.telefon)
+    .bind(neu.helfer_geraet_id)
+    .bind(neu.ortung_gewuenscht)
     .fetch_one(&mut *conn)
     .await?;
     ereignis(

@@ -123,6 +123,11 @@ const AUTH_FINISH_BODY_MAX: usize = 16 * 1024;
 /// PKCE-`verifier` bis 128 Zeichen, Kopplungscode). Bemessen wie die Anmelde-Starts.
 const AUTH_CODE_BODY_MAX: usize = 4 * 1024;
 
+/// Body-Grenze der Helfer-Anmeldung mit Profil (Einlösen, Beitreten; LLH-2391): Code, Name,
+/// zehn Qualifikationen zu 60 Zeichen, Telefon und Ziel. Mit Mehrbyte-Zeichen und
+/// JSON-Escapes reichen 4 KiB nicht sicher.
+const HELFER_ANMELDUNG_BODY_MAX: usize = 16 * 1024;
+
 /// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
 /// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
 /// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
@@ -242,7 +247,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         .route(
             "/api/devices/helpers/redeem",
-            post(routes::helfer::einloesen).layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+            post(routes::helfer::einloesen).layer(DefaultBodyLimit::max(HELFER_ANMELDUNG_BODY_MAX)),
         )
         .route(
             "/api/devices/me",
@@ -277,6 +282,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/helper-devices/me/incidents/{id}/targets",
             get(routes::helfer_geraet::ziele),
+        )
+        .route(
+            "/api/helper-devices/me/incidents/{id}/join",
+            post(routes::helfer_geraet::beitreten)
+                .layer(DefaultBodyLimit::max(HELFER_ANMELDUNG_BODY_MAX)),
         )
         .route(
             "/api/helper-devices/{id}",

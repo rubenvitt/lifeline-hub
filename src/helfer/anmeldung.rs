@@ -7,7 +7,9 @@
 
 use super::{HelferPerson, HelferStatus, HelferZiel, HelferZielArt};
 use crate::error::AppError;
-use crate::geraet::repo::HelferZielSpalte;
+use crate::geraet::repo::{
+    self as geraet_repo, HelferAngelegt, HelferZielSpalte, NeueHelferKopplung,
+};
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -15,6 +17,18 @@ use utoipa::ToSchema;
 
 /// Längster Anzeigename in Zeichen (wie die Gerätebezeichnung).
 pub const ANZEIGENAME_MAX: usize = crate::geraet::BEZEICHNUNG_MAX;
+
+/// Höchstens so viele Qualifikationen trägt ein Profil (Spec Helfer-App eigenes Handy, „Profil“).
+pub const QUALIFIKATIONEN_MAX: usize = 10;
+
+/// Längstes Label einer Qualifikation in Zeichen.
+pub const QUALIFIKATION_MAX: usize = 60;
+
+/// Längste Telefonnummer in Zeichen.
+pub const TELEFON_MAX: usize = 30;
+
+/// Trenner der Qualifikationen in `geraet_kopplung.qualifikationen`; kein Label enthält ihn.
+pub const QUALIFIKATIONEN_TRENNER: char = ',';
 
 wire_enum! {
     /// Warum eine Helfer-Kopplung endet. Jedes Ende ist für das Gerät 401, auch die Ablehnung:
@@ -109,12 +123,127 @@ pub struct HelferZielliste {
     pub person_tracking_allowed: bool,
 }
 
-/// Prüft den Anzeigenamen (422 leer oder länger als [`ANZEIGENAME_MAX`]) und liefert ihn
-/// getrimmt.
+/// Zeichenregel der Namen und Profilfelder, die die Leitung liest (Anzeigename, Qualifikationen,
+/// Telefon, Name und Gerätename eines Helfergeräts; LLH-2193): keine Steuerzeichen (Unicode Cc,
+/// auch Zeilenumbruch und Tab), keine Zeilen- und Absatztrenner und keine unsichtbaren
+/// Formatzeichen (Richtungs- und Breitensteuerung, BOM, weiches Trennzeichen, Füllzeichen,
+/// Tag-Zeichen). Solche Zeichen täuschen die Leitung über das, was sie liest.
+pub fn hat_unzulaessige_zeichen(wert: &str) -> bool {
+    wert.chars().any(|c| {
+        c.is_control()
+            || matches!(c,
+                '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{0600}'..='\u{0605}' | '\u{06DD}'
+                | '\u{070F}' | '\u{0890}'..='\u{0891}' | '\u{08E2}' | '\u{115F}'..='\u{1160}'
+                | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}' | '\u{3164}' | '\u{FEFF}' | '\u{FFA0}'
+                | '\u{FFF9}'..='\u{FFFB}' | '\u{110BD}' | '\u{110CD}'
+                | '\u{13430}'..='\u{1343F}' | '\u{1BCA0}'..='\u{1BCA3}'
+                | '\u{1D173}'..='\u{1D17A}' | '\u{E0000}'..='\u{E007F}')
+    })
+}
+
+/// Ein Pflicht-Textfeld: getrimmt, nicht leer, höchstens `max` Zeichen, ohne Zeichen nach
+/// [`hat_unzulaessige_zeichen`] (je 400).
+pub fn pruefe_text(wert: &str, feld: &str, max: usize) -> Result<String, AppError> {
+    let w = crate::routes::support::pflicht_max(wert, feld, max)?;
+    if hat_unzulaessige_zeichen(&w) {
+        return Err(AppError::Validation(format!(
+            "{feld} darf keine Steuerzeichen und keinen Zeilenumbruch enthalten"
+        )));
+    }
+    Ok(w)
+}
+
+/// Prüft den Anzeigenamen (400 leer, länger als [`ANZEIGENAME_MAX`] oder mit Steuerzeichen) und
+/// liefert ihn getrimmt.
 pub fn pruefe_anzeigename(name: &str) -> Result<String, AppError> {
     // Das Feld für sich: leer oder zu lang ist 400 (`src/AGENTS.md`, Statuscode-Konvention und
     // Eingabegrenzen).
-    crate::routes::support::pflicht_max(name, "Der Name", ANZEIGENAME_MAX)
+    pruefe_text(name, "Der Name", ANZEIGENAME_MAX)
+}
+
+/// Profil, wie die App es beim Beitreten und beim Einlösen schickt. Es liegt nur auf dem Handy;
+/// der Server hält es allein an der Helfer-Kopplung (ADR-0153).
+#[derive(Debug, Clone, Deserialize)]
+pub struct ProfilEingabe {
+    pub name: String,
+    #[serde(default)]
+    pub qualifications: Vec<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+}
+
+/// Geprüftes Profil in der Form der Spalten von `geraet_kopplung`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profil {
+    pub name: String,
+    /// Labels durch [`QUALIFIKATIONEN_TRENNER`] getrennt; `None` ohne Qualifikation.
+    pub qualifikationen: Option<String>,
+    pub telefon: Option<String>,
+}
+
+/// Prüft ein Profil (je 400): Name wie [`pruefe_anzeigename`]; höchstens
+/// [`QUALIFIKATIONEN_MAX`] Qualifikationen, jede nicht leer, höchstens [`QUALIFIKATION_MAX`]
+/// Zeichen, ohne Komma und Steuerzeichen; Telefon optional (leer = keins), höchstens
+/// [`TELEFON_MAX`] Zeichen aus Ziffern, Leerzeichen, `+`, `/` und `-`, mit mindestens einer
+/// Ziffer.
+pub fn pruefe_profil(p: ProfilEingabe) -> Result<Profil, AppError> {
+    let name = pruefe_anzeigename(&p.name)?;
+    if p.qualifications.len() > QUALIFIKATIONEN_MAX {
+        return Err(AppError::Validation(format!(
+            "Höchstens {QUALIFIKATIONEN_MAX} Qualifikationen"
+        )));
+    }
+    let mut labels = Vec::with_capacity(p.qualifications.len());
+    for q in &p.qualifications {
+        let label = pruefe_text(q, "Eine Qualifikation", QUALIFIKATION_MAX)?;
+        if label.contains(QUALIFIKATIONEN_TRENNER) {
+            return Err(AppError::Validation(
+                "Eine Qualifikation darf kein Komma enthalten".into(),
+            ));
+        }
+        labels.push(label);
+    }
+    let qualifikationen =
+        (!labels.is_empty()).then(|| labels.join(&QUALIFIKATIONEN_TRENNER.to_string()));
+    let telefon = match p.phone.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(t) => {
+            if t.chars().count() > TELEFON_MAX {
+                return Err(AppError::Validation(format!(
+                    "Die Telefonnummer darf höchstens {TELEFON_MAX} Zeichen haben"
+                )));
+            }
+            if !t
+                .chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '+' | '/' | '-'))
+                || !t.chars().any(|c| c.is_ascii_digit())
+            {
+                return Err(AppError::Validation(
+                    "Die Telefonnummer darf nur Ziffern, Leerzeichen, +, / und - enthalten".into(),
+                ));
+            }
+            Some(t.to_string())
+        }
+    };
+    Ok(Profil {
+        name,
+        qualifikationen,
+        telefon,
+    })
+}
+
+/// Die Qualifikationen aus `geraet_kopplung.qualifikationen` als Liste; leer ohne.
+pub fn qualifikationen_liste(gespeichert: Option<&str>) -> Vec<String> {
+    gespeichert
+        .map(|q| {
+            q.split(QUALIFIKATIONEN_TRENNER)
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Prüft ein Ziel gegen den Einsatz: eine nicht aufgelöste Einheit oder ein nicht beendetes
@@ -150,6 +279,39 @@ pub async fn pruefe_ziel(
             "Das Ziel gehört nicht zu diesem Einsatz".into(),
         ))
     }
+}
+
+/// Wie [`pruefe_ziel`], aber das Ziel ist freiwillig (Beitreten aus der Liste: „Teilt mir die
+/// Einsatzleitung zu“). Ohne Ziel `None`; ein fremdes Ziel bleibt 422.
+pub async fn pruefe_ziel_optional(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ziel: Option<ZielEingabe>,
+) -> Result<Option<HelferZielSpalte>, AppError> {
+    match ziel {
+        None => Ok(None),
+        Some(z) => pruefe_ziel(conn, einsatz_id, Some(z)).await.map(Some),
+    }
+}
+
+/// Legt Helfer-Kopplung (`unbestaetigt`), Gerätekonto und Sitzung an, ein Schritt der
+/// Schreibtransaktion des Aufrufers. Gemeinsamer Weg von Einlösen
+/// (`POST /api/devices/helpers/redeem`) und Beitreten (`POST …/me/incidents/{id}/join`).
+/// Liefert die neue Kopplung und das Sitzungs-Token für das Cookie.
+pub async fn anlegen_tx(
+    conn: &mut SqliteConnection,
+    neu: NeueHelferKopplung<'_>,
+    peer_ip: Option<&str>,
+) -> Result<(HelferAngelegt, String), AppError> {
+    let angelegt = geraet_repo::anlegen_helfer(conn, neu, peer_ip).await?;
+    let token = crate::auth::session::anlegen_geraet(
+        conn,
+        angelegt.benutzer_id,
+        angelegt.kopplung_id,
+        &angelegt.laeuft_ab_at,
+    )
+    .await?;
+    Ok((angelegt, token))
 }
 
 #[derive(sqlx::FromRow)]
@@ -298,5 +460,88 @@ mod tests {
             pruefe_anzeigename(&"ä".repeat(61)),
             Err(AppError::Validation(_))
         ));
+        assert!(matches!(
+            pruefe_anzeigename("Max\nM."),
+            Err(AppError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn unzulaessige_zeichen() {
+        assert!(!hat_unzulaessige_zeichen("Erika Müller, San-Trupp 2"));
+        assert!(!hat_unzulaessige_zeichen("Zoë Øre 李 👍"));
+        // Vertreter jeder Gruppe: Cc (C0, DEL, C1), Zl/Zp und die unsichtbaren Formatzeichen.
+        let verboten = concat!(
+            "\n\r\t\u{0007}\u{007F}\u{0085}\u{00AD}\u{034F}\u{061C}\u{0600}\u{0605}\u{06DD}",
+            "\u{070F}\u{0890}\u{0891}\u{08E2}\u{115F}\u{1160}\u{180E}\u{200B}\u{200D}",
+            "\u{200F}\u{2028}\u{2029}\u{202A}\u{202E}\u{2060}\u{2066}\u{206F}\u{3164}",
+            "\u{FEFF}\u{FFA0}\u{FFF9}\u{FFFB}\u{110BD}\u{110CD}\u{13430}\u{1343F}\u{1BCA0}",
+            "\u{1BCA3}\u{1D173}\u{1D17A}\u{E0001}\u{E0041}\u{E007F}",
+        );
+        for c in verboten.chars() {
+            assert!(
+                hat_unzulaessige_zeichen(&format!("a{c}b")),
+                "U+{:04X}",
+                c as u32
+            );
+        }
+    }
+
+    fn eingabe(name: &str, quali: &[&str], telefon: Option<&str>) -> ProfilEingabe {
+        ProfilEingabe {
+            name: name.into(),
+            qualifications: quali.iter().map(|q| q.to_string()).collect(),
+            phone: telefon.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn profil_wird_getrimmt_und_kommagetrennt() {
+        let p = pruefe_profil(eingabe(
+            " Max ",
+            &[" Sanitäter ", "Gruppenführer"],
+            Some(" +49 151/123-45 "),
+        ))
+        .unwrap();
+        assert_eq!(
+            p,
+            Profil {
+                name: "Max".into(),
+                qualifikationen: Some("Sanitäter,Gruppenführer".into()),
+                telefon: Some("+49 151/123-45".into()),
+            }
+        );
+        assert_eq!(
+            qualifikationen_liste(p.qualifikationen.as_deref()),
+            ["Sanitäter", "Gruppenführer"]
+        );
+        let leer = pruefe_profil(eingabe("Max", &[], Some("  "))).unwrap();
+        assert_eq!((leer.qualifikationen, leer.telefon), (None, None));
+        assert!(qualifikationen_liste(None).is_empty());
+    }
+
+    #[test]
+    fn profil_grenzen() {
+        let elf: Vec<&str> = vec!["Q"; 11];
+        let zehn: Vec<&str> = vec!["Q"; 10];
+        let lang = "ä".repeat(61);
+        assert!(pruefe_profil(eingabe("Max", &zehn, None)).is_ok());
+        for e in [
+            eingabe("Max", &elf, None),
+            eingabe("Max", &[lang.as_str()], None),
+            eingabe("Max", &["a,b"], None),
+            eingabe("Max", &[" "], None),
+            eingabe("Max", &["a\u{200B}b"], None),
+            eingabe("Max", &[], Some("0151 abc")),
+            eingabe("Max", &[], Some("+ / -")),
+            eingabe("Max", &[], Some(&"1".repeat(31))),
+            eingabe("A\nB", &[], None),
+        ] {
+            assert!(
+                matches!(pruefe_profil(e.clone()), Err(AppError::Validation(_))),
+                "{e:?}"
+            );
+        }
+        assert!(pruefe_profil(eingabe("Max", &[], Some(&"1".repeat(30)))).is_ok());
     }
 }
