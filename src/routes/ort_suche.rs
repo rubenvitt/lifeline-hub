@@ -10,7 +10,7 @@
 //!
 //! Ein Ausfall oder das erschöpfte Rate-Limit kommen als `zustand` mit 200, nie als Fehlerstatus.
 //! 400 gibt es nur für den Suchtext selbst (`src/AGENTS.md`, Statuscode-Konvention). Takt und
-//! Cache sind prozessweit und gelten für alle Einstiege zusammen (`geocoding::suche`).
+//! Cache gehören zur Anwendung (`AppState::geocoder`) und gelten für alle Einstiege zusammen.
 //!
 //! Zuerst fragt die Suche die Adressindizes der Offline-Karten (LLH-1119, `geocoding::offline`),
 //! dann den Geocoder für die übrigen Plätze; lokale Treffer stehen vorn und tragen ihre Quelle.
@@ -98,6 +98,7 @@ pub(crate) fn pruefe_suchtext(q: Option<String>) -> Result<String, AppError> {
 /// Plätze, wird der Geocoder nicht gefragt: der Suchtext bleibt dann auf dem Server.
 pub(crate) async fn suchen(
     pool: &SqlitePool,
+    geocoder: &geocoding::Geocoder,
     karten_dir: &Path,
     org_id: i64,
     q: Option<String>,
@@ -115,7 +116,7 @@ pub(crate) async fn suchen(
         .unwrap_or(geocoding::NOMINATIM_DEFAULT);
     Ok(antwort_aus(
         &lokal,
-        Some(geocoding::suche(base, &q, ausschnitt).await),
+        Some(geocoder.suche(base, &q, ausschnitt).await),
     ))
 }
 
@@ -140,6 +141,7 @@ pub async fn im_einsatz(
     Ok(Json(
         suchen(
             &state.pool,
+            &state.geocoder,
             &state.karten_dir,
             ctx.einsatz.org_id,
             params.q,
@@ -163,6 +165,7 @@ pub async fn in_org(
     Ok(Json(
         suchen(
             &state.pool,
+            &state.geocoder,
             &state.karten_dir,
             benutzer.org_id,
             params.q,

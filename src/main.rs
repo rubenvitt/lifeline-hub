@@ -780,6 +780,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             config.upload_mindestplatz_mib,
             config.einsatz_speicher_hinweis_mib,
         ),
+        geocoder: Default::default(),
         betreiber,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
