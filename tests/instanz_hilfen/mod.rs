@@ -187,6 +187,11 @@ pub async fn schluessel(i: &Instanz) {
 }
 
 pub async fn koppeln(hub: &Instanz, elw: &Instanz) {
+    // Das Referenzschema einmal je Prozess vorab, nicht in der ersten Meldung: im Debug-Build
+    // kostet es rund zehn Sekunden, unter Last mehr als die 15 s des Meldeclients (LLH-2351).
+    lifeline_hub::instanz::spiegel::schema::schema()
+        .await
+        .expect("Referenzschema");
     let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
@@ -224,6 +229,17 @@ pub async fn melden(elw: &Instanz) {
     lifeline_hub::instanz::melden::run_durchlauf(&elw.pool)
         .await
         .unwrap();
+    // Eine gescheiterte Meldung zählt der Lauf still als Fehlversuch; im Testprotokoll steht der
+    // Grund, sonst zeigt erst eine spätere Abfrage `RowNotFound` (LLH-2351).
+    let fehler: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT letzter_fehler FROM instanz_kopplung WHERE letzter_fehler IS NOT NULL",
+    )
+    .fetch_all(&elw.pool)
+    .await
+    .unwrap();
+    for f in fehler.into_iter().flatten() {
+        eprintln!("melden: Meldung gescheitert: {f}");
+    }
 }
 
 pub async fn exec(pool: &sqlx::SqlitePool, sql: &str) {
