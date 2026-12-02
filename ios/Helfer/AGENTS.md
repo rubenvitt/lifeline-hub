@@ -16,6 +16,10 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   Live-Aktivität aus, Kopplung und Sitzung bleiben; die App prüft jede Minute (Zustand, bei Ortung
   aus dazu `{paused: false}`) und ortet wieder, wenn der Kern es entscheidet, gestartet nur im
   Vordergrund. Ohne Ortungsgerät und Person startet sie gar nicht erst.
+- **Heimat und Profil** (ADR-0153): die Heimat (Serveradresse der Einrichtung) und der Geräteschlüssel
+  bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel im Schlüsselbund (nie in
+  `UserDefaults`, nie in der Sicherung). Das Profil (Name, Qualifikationen, Telefon) liegt nur auf
+  dem Handy; der Server sieht es erst mit einer Anmeldung.
 - **Ortung** (ADR-0101): nur „When in Use“ plus `UIBackgroundModes location`, nie
   `NSLocationAlways…`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund; sichtbar
   durch Standortanzeige und Live-Aktivität. Kein Verlauf, nur die letzte Position, nur im

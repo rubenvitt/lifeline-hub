@@ -831,6 +831,17 @@ Spec `passwort-anmeldung`, Herleitung
   serverweit (versuchter Name ohne Konto). Ein Rebuild einer der Tabellen nimmt die Spalte mit.
   Nachweis `tests/zugangsprotokoll.rs` (`jede_org_liest_nur_ihre_spur`).
 
+## Backend — Helfergerät (LLH-2390, ADR-0153)
+
+Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheidung:
+[ADR-0153](../docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md).
+
+- **Der Geräteschlüssel (`llh_hg_…`, Bearer) öffnet nur die Routen aus `HELFERGERAET_ROUTEN` in
+  `src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
+  an jeder anderen Route (und mit Cookie an diesen) ist er 401.
+- **Der Server speichert den Schlüssel nur als Hash** und am Gerät kein Profil: Name,
+  Qualifikationen und Telefon stehen nur an der Helfer-Kopplung, nie an `helfer_geraet`.
+
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in
