@@ -7,7 +7,8 @@ import UserNotifications
 /// Angaben für das Antippen (`kennung`, `pfad`). Dünn und ohne Netz; was angezeigt wird,
 /// entscheidet `PushNutzlast` im Kern: nur Meldungen zu Kennungen eines Servers der Liste
 /// (`PushVerzeichnis` in der App Group), mit dessen lokalem Namen als Untertitel (HUEL-02).
-/// Scheitert etwas oder ist die Kennung unbekannt, bleibt der Rückfalltitel des Relais
+/// Ohne Verzeichnis (Update vor dem ersten Start der App) wie vor HUEL-02.
+/// Scheitert etwas oder fehlt die Kennung im Verzeichnis, bleibt der Rückfalltitel des Relais
 /// („Alarm“ / „Neue Benachrichtigung“) mit einem Hinweis als Text. Nie Inhalt loggen.
 final class Dienst: UNNotificationServiceExtension {
     static let rueckfallText = "Öffnen, um die Meldung zu sehen"
@@ -46,15 +47,18 @@ final class Dienst: UNNotificationServiceExtension {
     }
 
     /// `true`, wenn die Meldung entschlüsselt und gesetzt ist. Eine Kennung, die im Verzeichnis
-    /// der App fehlt, wird gar nicht erst geöffnet.
+    /// der App fehlt, wird gar nicht erst geöffnet; ohne Verzeichnis (noch nie geschrieben) gilt
+    /// das Verhalten von vor HUEL-02.
     private static func fuelle(_ inhalt: UNMutableNotificationContent) -> Bool {
+        let verzeichnis = AppGroup.verzeichnis
         guard let l = inhalt.userInfo["l"] as? String,
             let umschlag = PushNutzlast.umschlag(l),
-            let verzeichnis = AppGroup.verzeichnis, verzeichnis.namen[umschlag.kennung] != nil,
+            verzeichnis.map({ $0.namen[umschlag.kennung] != nil }) ?? true,
             let schluessel = Schluesselbund.lesen(kennung: umschlag.kennung),
             let klartext = Entschluesseler.oeffnen(umschlag, schluessel: schluessel),
             let meldung = PushNutzlast.meldung(
-                aus: klartext, kennung: umschlag.kennung, verzeichnis: verzeichnis)
+                aus: klartext, kennung: umschlag.kennung, verzeichnis: verzeichnis,
+                alteServerAnzahl: AppGroup.alteZahl)
         else { return false }
         inhalt.title = meldung.titel
         inhalt.subtitle = meldung.untertitel ?? ""

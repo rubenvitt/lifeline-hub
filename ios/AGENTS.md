@@ -90,9 +90,12 @@ Entscheidung ADR-0090; Server-Seite in `src/AGENTS.md`, „iOS-Push“, Relais i
   Linux kein CryptoKit gibt; Server und App hält der gemeinsame Fall
   `src-tauri/faelle/push-nutzlast.json` zusammen (Klartext: `push-inhalt.json`).
 - **Nur bekannte Kennungen, Untertitel lokal** (HUEL-02, LLH-2207): die Extension gestaltet nur
-  Meldungen zu Kennungen eines Servers der Liste; eine unbekannte Kennung (oder ein fehlendes
-  Verzeichnis, etwa nach einem Update vor dem ersten Start) bekommt den Rückfall wie eine nicht
-  entschlüsselbare. Bei mehr als einem Server ist der Untertitel der Name des Eintrags in der
+  Meldungen zu Kennungen eines Servers der Liste; eine Kennung, die im Verzeichnis fehlt, bekommt
+  den Rückfall wie eine nicht entschlüsselbare. Hat die App das Verzeichnis noch nie geschrieben
+  (Update ohne Start der App), gilt das Verhalten von vorher, damit Alarme im Übergang nicht
+  schlechter werden: gestalten, Untertitel `s` nur bei alter `serverAnzahl` > 1. Die erste
+  Sicherung ist der sofort gelöschte Schlüssel eines entfernten Servers, das Verzeichnis die
+  zweite. Bei mehr als einem Server ist der Untertitel der Name des Eintrags in der
   Serverliste, nie `s` aus dem Klartext (den Namen, den der sendende Server sich selbst gibt);
   `s` gilt nur, wo der Eintrag keinen Namen hat. Grundlage ist `PushVerzeichnis` (Kern: Zahl der
   Server, Name je Kennung), das die App nach jeder Änderung an Serverliste oder Anmeldungen in

@@ -185,8 +185,8 @@ final class PushNutzlastTests: XCTestCase {
     }
 
     /// Die Extension gestaltet nur Meldungen zu Kennungen der Serverliste; eine unbekannte (Server
-    /// entfernt, fremde Anmeldung) oder ein fehlendes Verzeichnis gibt `nil`, die Extension zeigt
-    /// den Rückfall wie bei einer nicht entschlüsselbaren Meldung.
+    /// entfernt, fremde Anmeldung) gibt `nil`, die Extension zeigt den Rückfall wie bei einer
+    /// nicht entschlüsselbaren Meldung.
     func testNurBekannteKennungenWerdenGestaltet() throws {
         let (v, nord, _, weg) = try verzeichnis()
         let daten = klartext(["titel": "Alarm", "s": "Kreis Süd"])
@@ -195,7 +195,36 @@ final class PushNutzlastTests: XCTestCase {
         XCTAssertEqual(m.thread, "\(nord)-42")
         XCTAssertNil(PushNutzlast.meldung(aus: daten, kennung: weg, verzeichnis: v))
         XCTAssertNil(PushNutzlast.meldung(aus: daten, kennung: "fremd", verzeichnis: v))
-        XCTAssertNil(PushNutzlast.meldung(aus: daten, kennung: nord, verzeichnis: nil))
+        // Ein vorhandenes, aber leeres Verzeichnis (keine Anmeldung in der Liste) ebenso.
+        XCTAssertNil(
+            PushNutzlast.meldung(
+                aus: daten, kennung: nord,
+                verzeichnis: PushVerzeichnis(serverAnzahl: 2, namen: [:])))
+    }
+
+    /// Übergang nach dem Update: hat die App das Verzeichnis noch nie geschrieben (Update ohne
+    /// Start der App), gestaltet die Extension wie vor HUEL-02, damit Alarme nicht schlechter
+    /// werden. Der Untertitel kommt dann aus `s`, nur wenn die alte Zahl der Server mehr als einen
+    /// nennt. Entfernte Server sind schon über den sofort gelöschten Schlüssel nicht mehr lesbar;
+    /// das Verzeichnis ist die zweite Sicherung.
+    func testOhneVerzeichnisGestaltetDieExtensionWieVorher() throws {
+        let daten = klartext(["titel": "Alarm", "s": "Kreis Süd"])
+        let einer = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil, alteServerAnzahl: 1))
+        XCTAssertEqual(einer.titel, "Alarm")
+        XCTAssertNil(einer.untertitel)
+        XCTAssertEqual(einer.thread, "k-1-42")
+        let mehrere = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil, alteServerAnzahl: 2))
+        XCTAssertEqual(mehrere.untertitel, "Kreis Süd")
+        let ohneZahl = try XCTUnwrap(
+            PushNutzlast.meldung(aus: daten, kennung: "k-1", verzeichnis: nil))
+        XCTAssertNil(ohneZahl.untertitel)
+        // Mit Verzeichnis zählt die alte Zahl nicht mehr.
+        XCTAssertNil(
+            PushNutzlast.meldung(
+                aus: daten, kennung: "k-1", verzeichnis: PushVerzeichnis(serverAnzahl: 2, namen: [:]),
+                alteServerAnzahl: 2))
     }
 
     /// Mit einem Server kein Untertitel, auch über das Verzeichnis.

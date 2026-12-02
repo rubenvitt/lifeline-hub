@@ -98,12 +98,19 @@ public enum PushNutzlast {
 
     /// Die Meldung, wie die Extension sie zeigt: nur für eine Kennung, die im Verzeichnis der App
     /// steht (ein Server der Liste), mit seinem lokalen Namen als Untertitel (HUEL-02). Eine
-    /// unbekannte Kennung oder ein fehlendes Verzeichnis gibt `nil`; die Extension zeigt dann den
-    /// Rückfall wie bei einer Meldung, die sich nicht öffnen lässt.
+    /// Kennung, die im Verzeichnis fehlt, gibt `nil`; die Extension zeigt dann den Rückfall wie bei
+    /// einer Meldung, die sich nicht öffnen lässt. Hat die App das Verzeichnis noch nie geschrieben
+    /// (`nil`: nach einem Update vor ihrem ersten Start), gilt das Verhalten von vorher, damit
+    /// Alarme nicht schlechter werden: gestalten, Untertitel `s` nur bei `alteServerAnzahl` > 1.
+    /// Entfernte Server sind dann schon über den gelöschten Schlüssel nicht mehr lesbar.
     public static func meldung(
-        aus klartext: Data, kennung: String, verzeichnis: PushVerzeichnis?
+        aus klartext: Data, kennung: String, verzeichnis: PushVerzeichnis?,
+        alteServerAnzahl: Int = 0
     ) -> PushMeldung? {
-        guard let verzeichnis, let name = verzeichnis.namen[kennung] else { return nil }
+        guard let verzeichnis else {
+            return meldung(aus: klartext, serverAnzahl: alteServerAnzahl, kennung: kennung)
+        }
+        guard let name = verzeichnis.namen[kennung] else { return nil }
         return meldung(
             aus: klartext, serverAnzahl: verzeichnis.serverAnzahl, kennung: kennung,
             serverName: name)

@@ -219,7 +219,9 @@ Was ankommt:
   er in der Serverliste der App trägt (nach Umbenennen der neue); nur ein Eintrag ohne Namen zeigt
   den Namen, den der Server sich selbst gibt. So kann ein Server keine Meldungen unter dem Namen
   eines anderen zeigen. Meldungen zu einer Anmeldung, die zu keinem Server der Liste gehört,
-  zeigt die App nur mit dem Rückfalltitel.
+  zeigt die App nur mit dem Rückfalltitel. Nach einem Update gilt das erst, wenn die App einmal
+  gestartet wurde; bis dahin erscheinen Meldungen wie vor dem Update, mit dem Namen, den der
+  Server sich selbst gibt.
 - Tippen öffnet den Server der Meldung und dort ihre Seite; war ein anderer Server aktiv, wechselt
   die App sichtbar dorthin wie in der Serverliste. Läuft gerade die gespeicherte Oberfläche ohne
   Server (siehe „Daten auf dem Gerät“), prüft die App erst den Server; antwortet er nicht, bleibt
