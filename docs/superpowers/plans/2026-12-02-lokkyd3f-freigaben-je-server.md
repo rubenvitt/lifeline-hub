@@ -64,9 +64,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/lokkyd3f4sbkvjmcmxacuhnt
 
 **Files:** `Huellendienste` (Protokoll + Umsetzung), Standortpfad (`isStandortErlaubt`, aktuell + beobachten), `.pushRegister`-Pfad, `RootView.swift` (`confirmationDialog` wie `wechselRueckfrage`), Serverlisten-Ansicht (Aktion), Übergang aus `push.json`; Tests `BrueckenbefehlTests.swift` (Attrappe).
 
-- [ ] Tests: Standort mit 2 Servern und offenem Zustand → Rückfrage über die Attrappe; erlaubt → Systempfad wie heute; `push_register` mit vorhandener Push-Kennung nach Übergang → ohne Rückfrage; abgelehnt → Fehlerantwort wie bei fehlendem Systemrecht.
-- [ ] Umsetzen; `./scripts/check-all.sh --nur ios` mit `IOS_SWIFT_PFLICHT=1` (Kern läuft hier; App-Code nur auf macOS-CI prüfbar – im Bericht sagen, was ungeprüft blieb).
-- [ ] Commit `feat(ios): Standort und Mitteilungen je Server freigeben (LLH-2207)`.
+- [x] Tests: Standort mit 2 Servern und offenem Zustand → Rückfrage über die Attrappe; erlaubt → Systempfad wie heute; `push_register` mit vorhandener Push-Kennung nach Übergang → ohne Rückfrage; abgelehnt → Fehlerantwort wie bei fehlendem Systemrecht.
+- [x] Umsetzen; `./scripts/check-all.sh --nur ios` mit `IOS_SWIFT_PFLICHT=1` (Kern läuft hier; App-Code nur auf macOS-CI prüfbar – im Bericht sagen, was ungeprüft blieb).
+- [x] Commit `feat(ios): Standort und Mitteilungen je Server freigeben (LLH-2207)`.
 
 ### Task 5: Doku
 

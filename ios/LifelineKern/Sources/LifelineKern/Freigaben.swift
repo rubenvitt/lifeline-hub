@@ -49,3 +49,39 @@ public enum Serverfreigabe {
         }
     }
 }
+
+/// Die Rückfrage, ob der Server `server` (Id des Eintrags) `recht` nutzen darf: Titel ist sein
+/// Name, darunter nur die Frage (`Recht.frage`), Knöpfe `Serverfreigabe.erlauben` und
+/// `Serverfreigabe.nichtErlauben`. Kein Erklärsatz.
+public struct Freigabefrage: Hashable, Sendable {
+    public let server: UUID
+    public let titel: String
+    public let recht: Recht
+
+    public init(server: UUID, titel: String, recht: Recht) {
+        self.server = server
+        self.titel = titel
+        self.recht = recht
+    }
+
+    public var frage: String { recht.frage }
+}
+
+extension Serverliste {
+    /// Übergang beim Update (LLH-2207): ein Server, für den `push.json` schon eine Kennung hat,
+    /// hat die Push-Anmeldung früher bekommen; er zählt als `mitteilungen: erlaubt`, damit der
+    /// stille Abgleich der Oberfläche ohne Rückfrage weiterläuft. Eine Entscheidung bleibt, wie sie
+    /// ist. `true`, wenn sich etwas geändert hat.
+    @discardableResult
+    public mutating func applyPushAnmeldungen(_ anmeldungen: PushAnmeldungen) -> Bool {
+        var geaendert = false
+        for eintrag in eintraege
+        where eintrag.freigaben[.mitteilungen] == nil
+            && anmeldungen.vorhandeneKennung(fuer: eintrag.id) != nil
+        {
+            try? setFreigabe(eintrag.id, .mitteilungen, .erlaubt)
+            geaendert = true
+        }
+        return geaendert
+    }
+}

@@ -2,16 +2,41 @@ import LifelineKern
 import SwiftUI
 
 /// Wurzel der Hülle: zeigt die Seite, die `Ablauf` festlegt, und die nativen Blätter
-/// (Serverliste, Onboarding für einen weiteren Server, Einstellungen).
+/// (Serverliste, Onboarding für einen weiteren Server, Einstellungen), dazu die Rückfrage je
+/// Server (LLH-2207).
 struct RootView: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var modell = modell
+        // Die Frage dieses Durchlaufs: schließt SwiftUI den Dialog nach einem Knopf, hat sie schon
+        // eine Antwort, und `beantworte` tut nichts mehr.
+        let offen = modell.freigabefrage
         ZStack {
             Color("Kopfschwarz").ignoresSafeArea()
             inhalt
+                .confirmationDialog(
+                    offen?.titel ?? "",
+                    isPresented: Binding(
+                        get: { modell.freigabefrage != nil },
+                        set: { gezeigt in
+                            // Ohne Knopf geschlossen: keine Antwort, nichts wird festgehalten.
+                            guard !gezeigt, let offen else { return }
+                            Task { @MainActor in modell.beantworte(offen, erlaubt: nil) }
+                        }),
+                    titleVisibility: .visible,
+                    presenting: offen
+                ) { frage in
+                    Button(Serverfreigabe.erlauben) { modell.beantworte(frage, erlaubt: true) }
+                        .accessibilityIdentifier("freigabe-erlauben")
+                    Button(Serverfreigabe.nichtErlauben, role: .cancel) {
+                        modell.beantworte(frage, erlaubt: false)
+                    }
+                    .accessibilityIdentifier("freigabe-nicht-erlauben")
+                } message: { frage in
+                    Text(frage.frage)
+                }
         }
         .sheet(isPresented: $modell.zeigtServerliste) {
             ServerlisteView()
