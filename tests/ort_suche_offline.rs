@@ -2,8 +2,9 @@
 //! „Adresssuche aus der Offline-Karte“): ohne Netz an allen drei Einstiegen, lokale Treffer vorn,
 //! Geocoder ergänzt ohne Duplikate, und mit vollen lokalen Plätzen geht nichts hinaus.
 //!
-//! Eigene Binärdatei: der Token-Bucket des Geocoders ist prozessweit (1 Anfrage/s). Die Anfragen,
-//! die den Geocoder erreichen, laufen in EINEM Test der Reihe nach mit Pausen.
+//! Der Token-Bucket des Geocoders (1 Anfrage/s) gehört zur Test-App (`AppState::geocoder`,
+//! LLH-2349); Tests anderer Module derselben Binärdatei nehmen ihm kein Token. Innerhalb eines
+//! Tests teilen sich die Anfragen den Bucket, deshalb laufen sie der Reihe nach mit Pausen.
 
 use axum::http::StatusCode;
 use serde_json::Value;

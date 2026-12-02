@@ -2,9 +2,9 @@
 //! `GET /api/incidents/{id}/place-search?q=` (Recht der Einsatzdaten, kein Lagekarten-Recht) und in
 //! der Organisation `GET /api/place-search?q=` (wer Einsätze anlegen darf).
 //!
-//! Der Token-Bucket des Geocoders ist prozessweit (1 Anfrage/s) und gilt für alle Tests dieser
-//! Binärdatei. Deshalb fragt genau EIN Test den Geocoder, der Reihe nach mit Pausen; die übrigen
-//! enden vor dem Geocoder (400, 403) und zählen am Stub nach, dass er still blieb.
+//! Der Token-Bucket des Geocoders (1 Anfrage/s) gehört zur Test-App (`AppState::geocoder`,
+//! LLH-2349); Tests anderer Module derselben Binärdatei nehmen ihm kein Token. Innerhalb eines
+//! Tests teilen sich die Anfragen den Bucket, deshalb laufen sie der Reihe nach mit Pausen.
 
 use axum::http::StatusCode;
 use serde_json::Value;
@@ -251,8 +251,8 @@ async fn org_suche_ohne_anlegerecht_ist_403_ohne_geocoder() {
     assert!(aufrufe.lock().unwrap().is_empty());
 }
 
-/// Der einzige Test, der den Geocoder fragt (s. Modulkopf). Zwischen den Anfragen gut eine
-/// Sekunde, damit der geteilte Token-Bucket nachfüllt; jede Anfrage mit eigenem Begriff (Cache).
+/// Fragt den Geocoder mehrmals (s. Modulkopf). Zwischen den Anfragen gut eine Sekunde, damit der
+/// Token-Bucket der App nachfüllt; jede Anfrage mit eigenem Begriff (Cache).
 #[tokio::test]
 async fn treffer_umgebung_org_grenze_und_ausfall() {
     let (app, pool) = setup_mit_pool().await;

@@ -330,8 +330,8 @@ async fn org_vorschau_liefert_den_ortsnamen_ohne_peilung() {
 }
 
 /// „Nicht erreichbar“ und „ausgelastet“ sind 200 ohne Ortsname, nie ein Fehlerstatus. Zwei
-/// Anfragen im selben Augenblick an einen antwortenden Geocoder: der Token-Bucket (1/s,
-/// prozessweit) lässt höchstens eine durch, die andere kommt ausgelastet zurück.
+/// Anfragen im selben Augenblick an einen antwortenden Geocoder: der Token-Bucket (1/s, je App,
+/// LLH-2349) lässt höchstens eine durch, die andere kommt ausgelastet zurück.
 #[tokio::test]
 async fn org_vorschau_ausgelastet_oder_nicht_erreichbar_ist_200_ohne_ortsname() {
     let (app, pool, _kd) = setup_mit_pool().await;

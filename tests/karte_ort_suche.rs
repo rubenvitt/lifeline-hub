@@ -1,9 +1,9 @@
 //! Adresssuche der Lagekarte (LFH-638, Spec `lagekarte-ortssuche`):
 //! `GET /api/incidents/{id}/map/place-search?q=`.
 //!
-//! Der Token-Bucket des Geocoders ist prozessweit (1 Anfrage/s) und gilt für alle Tests dieser
-//! Binärdatei. Deshalb fragt genau EIN Test den Geocoder, und das der Reihe nach mit Pausen; die
-//! übrigen enden vor dem Geocoder (400, 403) und zählen am Stub nach, dass er still blieb.
+//! Der Token-Bucket des Geocoders (1 Anfrage/s) gehört zur Test-App (`AppState::geocoder`,
+//! LLH-2349); Tests anderer Module derselben Binärdatei nehmen ihm kein Token. Innerhalb eines
+//! Tests teilen sich die Anfragen den Bucket, deshalb laufen sie der Reihe nach mit Pausen.
 
 use axum::http::StatusCode;
 use serde_json::Value;
@@ -162,9 +162,8 @@ async fn nichtmitglied_ist_403() {
     assert!(aufrufe.lock().unwrap().is_empty());
 }
 
-/// Der einzige Test, der den Geocoder fragt (s. Modulkopf): Treffer mit und ohne Einsatzort,
-/// danach der tote Geocoder. Zwischen den Anfragen eine Sekunde, damit der geteilte
-/// Token-Bucket nachfüllt.
+/// Fragt den Geocoder mehrmals (s. Modulkopf): Treffer mit und ohne Einsatzort, danach der tote
+/// Geocoder. Zwischen den Anfragen eine Sekunde, damit der Token-Bucket der App nachfüllt.
 #[tokio::test]
 async fn treffer_viewbox_und_ausfall() {
     let (app, pool) = setup_mit_pool().await;
