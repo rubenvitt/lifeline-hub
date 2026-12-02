@@ -298,8 +298,9 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   hängt sie als `lifeline-hub-<version>-LIZENZ.txt` ans Release und vergleicht im Starttest die
   Ausgabe des Abbilds mit der Datei. Kein Lizenztext an anderer Stelle, README und Doku verweisen.
 - **Advisories** (`scripts/check-deps.sh`): Rust `.cargo/audit.toml` (Ignorierliste mit
-  Begründung); Frontend nur `overrides` in `frontend/pnpm-workspace.yaml`, jeder `high`-Fund bricht
-  (`--audit-level=high`).
+  Begründung); npm je Paket mit eigenem Lockfile (`website/`, `frontend/`, Wurzelpaket, dieselbe
+  Liste `PAKETE` wie die Karenzzeit, LLH-2213) nur `overrides` in der `pnpm-workspace.yaml` dieses
+  Pakets, jeder `high`-Fund bricht (`--audit-level=high`); die Meldung nennt das Lockfile.
   **Kein leerer `auditConfig.ignoreGhsas`-Block** (ein Eintrag ohne Verstoß gilt selbst als
   Verstoß). Overrides pflegen Bereich **und** Zielversion. Der Audit prüft das **Lockfile** in
   einem Wegwerf-Verzeichnis (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`; nie
