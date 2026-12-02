@@ -2,7 +2,7 @@
 titel: Verwaltung
 gruppen: [administration]
 reihenfolge: 630
-quellen: [frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, frontend/src/pages/einstellungen/AnzeigeEinstellungen.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/Anmeldeverfahren.tsx, frontend/src/einsatz/schreibrecht.ts, src/einsatz/effektiv.rs, src/einsatz/berechtigung.rs, src/org/modul_einstellung.rs, src/auth/provider/registry.rs, src/routes/ort_vorschau.rs, src/org/einstellungen.rs, src/karte_fremdebene/abruf.rs]
+quellen: [frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, frontend/src/pages/einstellungen/AnzeigeEinstellungen.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/Anmeldeverfahren.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/einsatz/schreibrecht.ts, src/einsatz/effektiv.rs, src/einsatz/berechtigung.rs, src/org/modul_einstellung.rs, src/auth/provider/registry.rs, src/routes/ort_vorschau.rs, src/org/einstellungen.rs, src/karte_fremdebene/abruf.rs]
 ---
 
 ## Überblick
@@ -14,6 +14,10 @@ eines einzelnen Einsatzes beschreibt das Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md).
 Die Zugänge von Fremdsystemen unter „Anbindungen“, auch die externer Lagemonitore, beschreiben
 [Anbindungen](anbindungen.md) und [Externe Lagemonitore](externe-lagemonitore.md).
+Die Kopplung mit anderen Installationen unter „Instanzkopplung“ beschreibt
+[Instanzkopplung](instanzkopplung.md), die Schlüssel für das Archiv abgeschlossener Einsätze unter
+„Archiv-Schlüssel“ das Kapitel [Aufbewahrung](aufbewahrung.md) im Ablauf „Archiv-Schlüssel
+einrichten“.
 
 Ändern dürfen nur System-Admins. Führungskräfte der Organisation sehen die Verwaltung zum
 Nachschlagen.
@@ -138,7 +142,8 @@ Organisationen auf dem Server; alle anderen sehen „Nur Ansicht · nur Betreibe
 ### Wer was darf
 
 Die Verwaltung erreichen System-Admins und Führungskräfte der Organisation. Ändern dürfen nur
-System-Admins; alle anderen sehen „Nur Ansicht · nur System-Admin“.
+System-Admins; alle anderen sehen „Nur Ansicht · nur System-Admin“. Unter „Archiv-Schlüssel“
+sehen Führungskräfte auch die Liste der Schlüssel nicht.
 
 Was für den ganzen Server gilt, ändert nur der **Betreiber**: Anmeldeverfahren,
 [Karten](karten.md), die Warnung zum Datenträger und die Sicherung. Auf einem Server mit einer

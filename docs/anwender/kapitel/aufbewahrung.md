@@ -2,7 +2,7 @@
 titel: Aufbewahrung
 gruppen: [administration]
 reihenfolge: 660
-quellen: [frontend/src/aufbewahrung/FristPaneel.tsx, frontend/src/aufbewahrung/NachbereitungPaneel.tsx, frontend/src/aufbewahrung/fristModell.ts, frontend/src/aufbewahrung/KategorieFristen.tsx, frontend/src/aufbewahrung/kategorieText.ts, frontend/src/aufbewahrung/AufbewahrungUebersicht.tsx, frontend/src/aufbewahrung/ArchivAktePage.tsx, frontend/src/aufbewahrung/ArchivPaneel.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/aufbewahrung/Loeschersuchen.tsx, frontend/src/aufbewahrung/ArchivPersonAntragDialog.tsx, frontend/src/aufbewahrung/PersonensucheDialog.tsx, frontend/src/aufbewahrung/SchwaerzungsantragDialog.tsx, frontend/src/aufbewahrung/WiederherstellenDialog.tsx, frontend/src/pages/einstellungen/EinsatzAufbewahrung.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/KategorieVorgabenPaneel.tsx, src/routes/einsatz.rs, src/routes/aufbewahrung.rs, src/main.rs, src/config.rs, src/einsatz/retention.rs, src/einsatz/purge_scheduler.rs, src/einsatz/berechtigung.rs, src/einsatz/aufbewahrung_kategorie.rs, src/einsatz/schwaerzung_registry.rs, src/einsatz/nachbereitung.rs, src/einsatz/abraeumen.rs, src/einsatz/archiv.rs, src/einsatz/archiv/einspielen.rs, frontend/src/aufbewahrung/ArchivEinspielen.tsx, src/routes/archiv_einspielen.rs, src/instanz/repo.rs, src/einsatz/archiv/loeschersuchen.rs, src/einsatz/archiv/personen.rs, src/aufbewahrung/antrag.rs, src/org/archiv_empfaenger.rs, src/instanz/spiegel/lebensende.rs, src/instanz/fuehrung/loeschvermerk.rs]
+quellen: [frontend/src/aufbewahrung/FristPaneel.tsx, frontend/src/aufbewahrung/NachbereitungPaneel.tsx, frontend/src/aufbewahrung/fristModell.ts, frontend/src/aufbewahrung/KategorieFristen.tsx, frontend/src/aufbewahrung/kategorieText.ts, frontend/src/aufbewahrung/AufbewahrungUebersicht.tsx, frontend/src/aufbewahrung/ArchivAktePage.tsx, frontend/src/aufbewahrung/ArchivPaneel.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/aufbewahrung/Loeschersuchen.tsx, frontend/src/aufbewahrung/ArchivPersonAntragDialog.tsx, frontend/src/aufbewahrung/PersonensucheDialog.tsx, frontend/src/aufbewahrung/SchwaerzungsantragDialog.tsx, frontend/src/aufbewahrung/WiederherstellenDialog.tsx, frontend/src/pages/einstellungen/EinsatzAufbewahrung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/KategorieVorgabenPaneel.tsx, src/routes/einsatz.rs, src/routes/aufbewahrung.rs, src/main.rs, src/config.rs, src/einsatz/retention.rs, src/einsatz/purge_scheduler.rs, src/einsatz/berechtigung.rs, src/einsatz/aufbewahrung_kategorie.rs, src/einsatz/schwaerzung_registry.rs, src/einsatz/nachbereitung.rs, src/einsatz/abraeumen.rs, src/einsatz/archiv.rs, src/einsatz/archiv/einspielen.rs, frontend/src/aufbewahrung/ArchivEinspielen.tsx, src/routes/archiv_einspielen.rs, src/instanz/repo.rs, src/einsatz/archiv/loeschersuchen.rs, src/einsatz/archiv/personen.rs, src/aufbewahrung/antrag.rs, src/org/archiv_empfaenger.rs, src/instanz/spiegel/lebensende.rs, src/instanz/fuehrung/loeschvermerk.rs]
 ---
 
 ## Überblick
@@ -17,6 +17,21 @@ Die Frist eines Einsatzes setzt die Einsatzleitung oder ein System-Admin. Vorgab
 Archivakte und Löschersuchen sind Sache der System-Admins.
 
 ## Abläufe
+
+### Die Aufbewahrungs-Dauer eines laufenden Einsatzes festlegen
+
+Für die Einsatzleitung, das Führungspersonal und System-Admins der Organisation des Einsatzes,
+solange er läuft:
+
+1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Aufbewahrung“ wählen.
+2. Im Paneel „Aufbewahrung & Archiv“ unter „Aufbewahrungs-Dauer (Tage)“ eine Zahl von 1 bis 3650
+   eintragen. Bleibt das Feld leer, gilt die Vorgabe der Organisation; das Feld nennt sie als
+   „Vorgabe der Organisation: … Tage“.
+3. „Speichern“ wählen. Die App meldet „Einstellungen gespeichert“.
+
+Die Dauer wirkt erst mit dem Abschluss: Hat der Einsatz dann noch keine Frist, setzt der Abschluss
+sie auf Abschluss plus Dauer. Danach ist das Feld gesperrt („Einsatz abgeschlossen“), und es zählt
+nur noch die Frist.
 
 ### Die Aufbewahrungsfrist eines Einsatzes setzen
 
@@ -342,7 +357,8 @@ darunter bleiben. Daher lautet der Vorschlag für die Personenauskunft 0 Tage.
 - **Frist eines Einsatzes und der Kategorien:** Einsatzleitung und System-Admins der
   Organisation des Einsatzes, auch nach dem Abschluss.
 - **Nachbereitung eines Einsatzes:** wie die Frist, ab dem Abschluss.
-- **Aufbewahrungs-Dauer im Einsatz:** zusätzlich das Führungspersonal, solange der Einsatz läuft.
+- **Aufbewahrungs-Dauer im Einsatz:** Einsatzleitung, Führungspersonal und System-Admins der
+  Organisation des Einsatzes, nur solange er läuft.
 - **Vorgaben, Übersicht, Archivakte, Löschersuchen und Wiederherstellen:** nur System-Admins,
   und nur für Einsätze der eigenen Organisation.
 - **Archiv-Schlüssel und Archiv-Download:** nur System-Admins der eigenen Organisation; jede
