@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx]
 ---
 
 ## Überblick
@@ -71,6 +71,11 @@ heißt es weiter „Offline vorgemerkt“.
 
 ### Was ohne Netz lesbar bleibt
 
+Eine offene Seite behält ohne Netz, was sie zuletzt geladen hat. Über einen Neustart oder ein
+Neuladen der App ohne Netz kommt nur, was die App **vorhält**, und nur, soweit das Gerät es in den
+letzten 24 Stunden mit Netz geladen hat; eine Seite, die auf dem Gerät nie offen war, kann ohne Netz
+leer sein. Vorgehalten werden:
+
 - Einsatzliste, Einsatzkopf und Einstellungen des Einsatzes
 - Einsatztagebuch in seinen festen Ansichten; die Ergebnisse einer Suche (Volltext, Zeitraum,
   Einheit) nicht
@@ -80,12 +85,24 @@ heißt es weiter „Offline vorgemerkt“.
 - Bereitstellungsräume als Liste mit Standort und Belegung; die Seite eines einzelnen Raums nicht
 - Lagekarte mit Zonen, Zeichen, Gefahrengebieten und Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je
   Einsatz, die kleinsten zuerst
-- Rückmeldungen und der Kommunikationsplan des Fernmeldewesens
+- Lagemeldungen und Evakuierung
+- wann jede Einheit zuletzt gemeldet hat (Spalte „Rückmeldung“ in der Kräfteübersicht,
+  überfällige Rückmeldungen in „Was brennt“)
+- der Kommunikationsplan des Fernmeldewesens
 - „Eingänge“, der Verlauf der eigenen Benachrichtigungen
 
-Nicht vorgehalten werden unter anderem die übrigen Meldungen, die Mitglieder des Einsatzes samt
-ihrer Führungsfunktionen (der Kommunikationsplan nennt die Besetzung dann „nicht geladen“) und die
-Lagebesprechungen.
+Nicht vorgehalten werden unter anderem:
+
+- die Liste der Seite „Meldungen“: Nach einem Neustart ohne Netz steht dort „Meldungen konnten
+  nicht geladen werden“ mit „Erneut abrufen“. Die eigenen vorgemerkten Meldungen stehen darüber
+  unter „Nicht gesendet“, Erfassen geht.
+- die Mitglieder des Einsatzes samt ihrer Führungsfunktionen: Der Kommunikationsplan nennt die
+  Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den Einstellungen bleibt leer.
+- Termin und Verlauf der Lagebesprechung; die Zahlen der Vorbereitung kommen aus dem
+  Vorgehaltenen.
+
+Zeigt eine Seite dann nur „0“ oder eine leere Liste, etwa die Zahlen über den Meldungen oder „kein
+Termin“ bei der Lagebesprechung, heißt das ohne Netz nicht, dass es nichts gibt.
 
 **Grenze: 24 Stunden.** Ein vorgehaltener Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung zum Server. Startet die App ohne Netz mit einem älteren Stand, verwirft sie ihn. Nach
