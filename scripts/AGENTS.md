@@ -323,3 +323,16 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   von Dependabot, die dessen `cooldown` umgehen. Selbsttest `scripts/check-karenzzeit.test.sh`.
   Scheitert in der CI schon der Frontend-Install daran, fährt der Job `schnell` (`pr.yml` und
   `ci.yml`) das Skript direkt danach (`if: failure()`), damit die Erklärung dasteht.
+- **Karenzzeit für Crates und Actions** (LLH-2213, `.github/dependabot.yml`, `cooldown`): eine
+  Crate-Version kommt erst **14 Tage** nach ihrer Veröffentlichung ins `Cargo.lock`, eine Action
+  (neuer SHA) und eine Gradle-Abhängigkeit erst nach **7 Tagen**; das gilt auch für Hebungen von
+  Hand. Kein Wächter rechnet das nach (anders als bei npm): wer hebt, prüft das Datum auf
+  crates.io bzw. am Release. Sicherheits-Updates umgehen den `cooldown` und dürfen früher.
+  - **Ausnahmen** stehen als Kommentar direkt am Eintrag im `Cargo.toml` (bzw. am `uses:` im
+    Workflow): Begründung, Datum der Hebung und Alter der Version, Version fest gepinnt (`=x.y.z`),
+    damit kein `cargo update` sie still weiterhebt. Beispiel: `mdns-sd` im Wurzel-`Cargo.toml`.
+  - **Pfad-Crates ohne Quelle** (`vendor/`, eingebunden über `[patch.crates-io]`) sieht
+    `cargo audit` nicht: ohne Registry-Quelle gleicht er sie gegen keine Advisory ab. Bei jedem
+    Advisory-Lauf, der etwas meldet, und bei jeder Hebung der Upstream-Crate deshalb die
+    `PATCH.md` der Kopie lesen und Advisories zu Upstream-Crate und -Version (dort genannt) von
+    Hand prüfen (`vendor/matrix-sdk-sqlite/PATCH.md`, „Advisories“).

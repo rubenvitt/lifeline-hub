@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Abhängigkeiten gegen Advisory-Datenbanken prüfen (RUSTSEC, GHSA). Die committeten Lockfiles
 # frieren verwundbare Versionen ein; ohne diesen Scan landete ein neues Advisory still im
-# ausgelieferten Binary. Ein `cargo audit` im Root deckt alle Workspace-Crates ab.
+# ausgelieferten Binary. Ein `cargo audit` im Root deckt alle Workspace-Crates ab, nicht aber
+# Pfad-Crates ohne Quelle unter `vendor/` (scripts/AGENTS.md, „Karenzzeit für Crates und Actions“).
 #
 # Netzabhängig: ein neues Advisory macht den Schritt über Nacht rot — gewollt, und der Grund,
 # warum er nicht im Release-Pfad (build-release.sh) hängt. Nicht-deterministisch heißt „über
