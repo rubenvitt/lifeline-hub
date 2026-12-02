@@ -99,6 +99,30 @@ updates:
       # pnpm kommt aus mise.toml (LFH-773), `packageManager` spiegelt nur die Zahl.
       - dependency-name: pnpm
 
+  # Die Basis-Abbilder der drei Dockerfiles sind per Tag UND Digest gepinnt (CI-08, LLH-2214;
+  # Wächter in scripts/ci-stufen.test.sh). Wie bei den Actions hebt den Digest niemand von Hand;
+  # Dependabot liest den Tag und zieht beide nach, auch einen neuen Digest unter demselben Tag
+  # (`distroless/cc-debian13:nonroot` hat keinen anderen). Kann es ein Update nicht als Minor
+  # oder Patch einordnen, kommt es einzeln statt in der Gruppe, nicht gar nicht.
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /push-relais
+      - /karten-service
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      abbilder-minor-und-patch:
+        update-types: [minor, patch]
+    # Eine Woche Abstand: ein frisch umgehängter Tag (ein kaputtes oder kompromittiertes Abbild)
+    # fällt in der Zeit meist schon anderen auf. Sicherheits-Updates umgehen den cooldown.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'
+
   # Die Actions sind per Commit-SHA gepinnt (siehe Kopf von ci.yml). Genau deshalb braucht es
   # diesen Eintrag: einen SHA hebt niemand von Hand an, und ohne Dependabot fröre die
   # Werkzeugkette auf dem Stand des Tages ein, an dem sie geschrieben wurde.

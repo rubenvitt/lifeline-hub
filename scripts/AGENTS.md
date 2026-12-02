@@ -6,9 +6,9 @@ Gilt für `scripts/` und `.github/workflows/`, zusätzlich zur `AGENTS.md` der W
 
 `./scripts/check-all.sh` (voller Lauf; vor dem PR genügt `--geaendert --ohne-e2e`, s. „Leichte PR-Prüfung“): `check-fmt.sh` (rustfmt + Prettier) → `pnpm lint` →
 `check-typ-codegen.sh` + `check-api-clients.sh` → `cargo test` (Workspace, Hülle getrennt) → Vitest → `check-deps.sh` + `check-karenzzeit.sh` → `pnpm e2e` →
-`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
+`release-ruhefenster.test.sh` + `ki-notizen.test.mjs` + `desktop-manifest.test.mjs` + `desktop-kanal.test.mjs` + `android-kanal.test.mjs` + `kanal-nachziehen.test.sh` + `abbild-kanal.test.mjs` + `pr-kommentare.test.mjs` + `drittanbieter-quellen.test.sh` + `rueckmeldung/einwurf.test.mjs` + `ios/version.test.sh` + `ios/xcodegen-installieren.test.sh` + `nasm-installieren.test.sh` + `ios/testflight.test.sh` + `ios/testflight-verteilen.test.mjs` + `ios/entwicklungszertifikate.test.mjs` + `ios/bilder-ablegen.test.sh` + `ios/fehlgruende.test.sh` + `android/version.test.sh` + `android/sdk-version.test.sh` + `android/release-apk.test.sh` + `android/apk-ablegen.test.sh` → `check-deps.test.sh` + `check-karenzzeit.test.sh` →
 `check-migrationen.sh` + `migrationen-autofix.test.sh` + `stau-waechter.test.sh` → `check-all.test.sh` + `bauziel.test.sh` + `wiederholen.test.sh` + `bereiche.test.sh` + `ci-stufen.test.sh` + `ruleset-pruefen.test.sh` + `ci-messung.test.sh` + `e2e-anteile.test.mjs` + `e2e-wackler.test.mjs` + `gate-dateien.test.sh` → `check-toolversionen.sh` →
-`check-openspec-eingefroren.sh` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
+`check-openspec-eingefroren.sh` + `check-plugin-pins.mjs` → `check-schreibweisen.sh` + `check-api-routen.sh` → `cargo test` mit `dev-seeds` (Dev-Seed) →
 `check-architektur.sh` + `check-adr-nummern.sh` (Architekturdoku, Regeln in `docs/architektur/AGENTS.md`) und `check-design-tokens-nativ.sh` (Schritt 21, Bündel `schnell`) →
 `swift test` in `ios/LifelineKern` und `ios/HelferKern` (Schritt 18, Bündel `ios`, LLH-1978; ohne Swift im PATH eine
 Lücke, mit `IOS_SWIFT_PFLICHT=1` wie in der CI rot) →
@@ -138,6 +138,32 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   kürzt. Es beobachtet und sperrt nicht (kein Status, kein Pflicht-Check): erst zeigen, wie oft
   es anschlägt, dann entscheiden. Im PR steht unter „Geprüft“, ob die Prüfung strenger oder
   lockerer wird und warum. Eine neue Prüfung kommt in die Liste in `ist_gate_datei`.
+- **Kein PR-Code neben Zugangsdaten** (LLH-2210, Nachtrag in ADR-0049): Was im Kontext eines PRs
+  läuft (Auslöser `pull_request`/`pull_request_target` und jeder davon aufgerufene Workflow, also
+  auch `suiten.yml` und `e2e.yml`), kann der PR lesen.
+  - **Kein Token der Release-App** dort (`create-github-app-token`, `RELEASE_APP_*`): die App hat
+    Bypass auf `alpha`. Den **Migrations-Autofix** gibt es nur noch im Kanal-Lauf
+    (`migrationen-kanal.yml`, beim nächsten Push auf den Ziel-Branch), in zwei Hälften:
+    `migrationen-autofix.sh --nur-vorbereiten` rechnet mit dem PR-Inhalt ohne Token und ohne Netz,
+    `--nur-pushen` bekommt das Token als Kopfzeile nur in seinem Schritt. `migrationen.yml` meldet
+    nur Status (rot mit Hinweis auf `check-migrationen.sh --umnummerieren` und den Kanal-Lauf).
+  - **Prüfskripte im PR-Lauf nur vom Ziel-Branch** (`migrationen.yml`): `check-migrationen.sh`,
+    `check-adr-nummern.sh`, `gate-dateien.sh`, `check-api-routen.sh` (dieses mit dem PR-Baum als
+    Wurzel-Argument). Nie ein Rückfall auf die Fassung des PRs: fehlt `check-migrationen.sh` auf
+    dem Ziel-Branch, wird der Pflicht-Status `error`; die übrigen entfallen mit Hinweis.
+  - **Jeder Checkout dort mit `persist-credentials: false`**; ein Abruf, der Zugang braucht,
+    bekommt das Token als `http.extraheader` nur in der Umgebung seines Schritts. Ein Schritt, der
+    Code des PRs baut oder testet, hat kein Token in der Umgebung (Rust-Suite: den Status
+    „Rust-Suite Wächter“ setzt ein eigener Melder-Schritt aus einer Datei). Das ist **keine
+    Schutzgrenze**: Der Melder läuft auf demselben Runner unter demselben Benutzer, PR-Code kann
+    sein Token aus `/proc` lesen. Es hält das Token nur aus Logs und Umgebung des Bauschritts;
+    gefälschte Status (CI-04) verhindert erst LLH-2210b (Pflicht-Checks nur von der Prüf-App).
+  - **`perl -i` immer mit `--` vor den Pfaden**: ein Dateiname aus dem PR wie `-e;BEGIN{…}` liefe
+    sonst als Programm (CI-02, `check-migrationen.test.sh` Fall 20).
+  - Wächter: `ci-stufen.test.sh`, Abschnitt „kein PR-Code neben Zugangsdaten“, mit Gegenproben.
+    Grenze: Schritte eines Jobs teilen sich den Runner; die Trennung nach Schritten schützt nur,
+    solange kein PR-Code läuft. Offen: `ios-helfer.yml` und `android-helfer.yml` bauen PR-Code mit
+    Signier-Geheimnissen (kein App-Token, LLH-2211).
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:
   Push auf einen Ziel-Branch, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
   ist. Was er tut und warum, steht im Skriptkopf; die Grenzen belegt `stau-waechter.test.sh`.
@@ -195,13 +221,37 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - Prettier prüft `frontend/` und `website/` (diese mit dem Prettier des Frontends, LLH-1529);
   nicht idempotent (nach `--write` noch rot → nochmal). Ausnahmen nur mit Begründung in der
   `.prettierignore` des Bereichs. Kein `.git-blame-ignore-revs`.
-- **Node und pnpm stehen nur in `[tools]` von `mise.toml`** (LFH-773): Skripte rufen
-  `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
-  `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages) und
-  der Devcontainer spiegeln die Zahl; `scripts/check-toolversionen.sh`
-  prüft das und bricht an jedem harten `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills.
-  Vitest bricht unter einer anderen Node-Hauptversion als `engines.node` vor dem ersten Test ab
-  (`frontend/src/test/suitenNode.ts`, LLH-2134).
+- **Werkzeugversionen: je eine Quelle, exakt** (LFH-773, LLH-2212; Wächter
+  `scripts/check-toolversionen.sh`, Schritt 12, Bündel `schnell`, Selbsttest daneben):
+  - **Node und pnpm stehen nur in `[tools]` von `mise.toml`**: Skripte rufen
+    `mise exec -- …`, Workflows `jdx/mise-action` ohne `install_args`. `packageManager`,
+    `engines.node` (Wurzel, `frontend/`, `website/`), `website/.node-version` (Cloudflare Pages)
+    und der Devcontainer spiegeln die Zahl; der Wächter prüft das und bricht an jedem harten
+    `node@…`/`pnpm@…` in `scripts/`, `.github/`, README, Skills. Vitest bricht unter einer anderen
+    Node-Hauptversion als `engines.node` vor dem ersten Test ab (`frontend/src/test/suitenNode.ts`,
+    LLH-2134).
+  - **mise selbst:** jeder Aufruf von `jdx/mise-action` trägt `version:` im `with:`, alle
+    dieselbe Zahl; gehoben wird überall in einem Commit. Ohne `version:` lädt die Action das
+    neueste mise, auch in `rueckmeldung.yml`, das jeder per Issue startet. Ein `mise.lock` gibt
+    es noch nicht.
+  - **Rust steht nur in `rust-toolchain.toml`**, als exakte Version `MAJOR.MINOR.PATCH` (kein
+    Kanal), Profil `minimal` mit `rustfmt` und `clippy`. Workflows rufen
+    `rustup toolchain install --no-self-update` ohne Toolchain; Ziele und `llvm-tools-preview`
+    holt nur der Job, der sie braucht (`rustup target add …`, `rustup component add …`). Kein
+    Kanal und keine Zahl als Argument von rustup, kein `cargo +…`, keine Toolchain-Action. Lokal
+    und im Devcontainer installiert rustup die Version beim ersten `cargo` selbst; `mise.toml`
+    verwaltet Rust nicht. **Heben** von Hand im montäglichen Sammel-PR (Cargo-Gruppe
+    `rust-minor-und-patch` von Dependabot), frühestens 14 Tage nach dem Erscheinen der Version,
+    Patch-Releases ebenso; dazu lokal `./scripts/check-all.sh --nur baut` und Schritt 1
+    (rustfmt). Neue Warnungen oder Formatänderungen gehören in denselben PR.
+  - **nasm** auf dem macOS-Runner (`artefakte.yml`, Job `bauen`) nur über
+    `scripts/nasm-installieren.sh`: Version und SHA-256 stehen nur dort, gebaut wird aus dem
+    Quelltext von nasm.us (das fertige macOS-Archiv hat kein arm64), kein `brew install`
+    (Selbsttest in Schritt 8, Form in `ci-stufen.test.sh`). Linux nimmt nasm aus apt.
+  - **Devcontainer:** Abbild per Digest (`…@sha256:…`), `cargo-binstall` und `bacon` mit fester
+    Version in `.devcontainer/post-create.sh`. Jedes `cargo install`/`cargo binstall` in
+    `.github/` und `.devcontainer/` nennt eine Version (`--version …` oder `name@…`). Werkzeuge
+    dort heben wie Rust: von Hand, frühestens 14 Tage nach dem Erscheinen.
 - Env-Hygiene über `scripts/lib/dev-env.sh`, keine handgepflegte `env -u`-Liste; Isolation wo
   möglich im Test (`config::tests::parse_hermetisch`).
 - **Jeder Checkout baut in sein eigenes `target/`** (LFH-520, `.cargo/config.toml`, schlägt
@@ -240,7 +290,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `scripts/api-routen-bestand.txt`, der gegenüber der Merge-Base mit `origin/alpha` nicht wächst
   (nicht mehr Zeilen; eine neue Zeile übersetzt eine weggefallene, LLH-2060; im
   Bündel `schnell` fehlt der Ref; durchgesetzt in `migrationen.yml`, Schritt „Bestand der
-  deutschen API-Routen“, ohne eigenen Status). Nach einem
+  deutschen API-Routen“, mit dem Skript des Ziel-Branches, ohne eigenen Status). Nach einem
   Umbenennungspaket: `scripts/check-api-routen.sh --bestand > scripts/api-routen-bestand.txt`.
 - **Der Dev-Seed läuft mit seinem Feature** (LFH-912, Schritt 15, Bündel `rust`): Schritt 4
   baut ohne Features und sieht `src/dev/`, `/api/dev/users`, `tests/dev_present.rs` und den
@@ -265,11 +315,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
 - Optionaler pre-push-Hook: `git config core.hooksPath .githooks`.
 - **Release je Arbeitsschub** (`scripts/release-ruhefenster.sh`, Aufruf in `release.yml`); ein übersprungener Release-Job
   ist Normalfall; `chore(release):` zählt nicht als neuer Commit. Notizen über
-  `scripts/release/ki-notizen.mjs` (Rückfall auf konventionelle Notizen, `maxTurns: 1`, Vorlage
-  `KI_PROMPT` in `release.config.mjs`). Claude meldet sich per Workload Identity Federation an
-  (GitHub-OIDC, Schritt „Claude-Anmeldung“ in `release.yml`, IDs als Repo-Variablen), **kein
-  `ANTHROPIC_API_KEY`**; dafür hebt ein Override in der Wurzel-`pnpm-workspace.yaml` das Agent
-  SDK über die `^0.1`-Sperre des Plugins.
+  `scripts/release/ki-notizen.mjs` (Rückfall auf konventionelle Notizen, Vorlage `KI_PROMPT` in
+  `release.config.mjs`): **ein Aufruf der Messages-API** über `@anthropic-ai/sdk` (exakt gepinnt
+  im Wurzel-`package.json`), festes Modell, **ohne `tools` und ohne System-Prompt**, kein Agent
+  und kein Agent SDK (LLH-2212) — das Modell sieht nur den Prompt, nie den Checkout mit dem
+  App-Token. Claude meldet sich per Workload Identity Federation an (GitHub-OIDC, Schritt
+  „Claude-Anmeldung“ in `release.yml`, IDs als Repo-Variablen; das SDK liest sie aus der
+  Umgebung), **kein `ANTHROPIC_API_KEY`**.
 - **Release erst nach grünem Bau aller Plattformen** (LFH-1054): semantic-release legt einen
   Entwurf an (`draftRelease`), `release.yml` startet `artefakte.yml` per Dispatch, dessen Job
   `freigeben` veröffentlicht, den gleitenden Tag (`latest`, `alpha`, `beta`,

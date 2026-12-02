@@ -64,8 +64,9 @@ export function providerListe(): Promise<AuthProvider[]> {
   return apiGet<AuthProvider[]>('/api/auth/providers');
 }
 
-/** Lädt die VOLLE Provider-Liste inkl. deaktivierter (Admin). Serverseitig
- *  `AdminUser`-geschützt; `401`/`403` als {@link ApiError}. */
+/** Lädt die VOLLE Provider-Liste inkl. deaktivierter für die Verwaltung. Lesen dürfen Admin und
+ *  Führungskraft (nur `id`, `typ`, `anzeigename`, `aktiviert`, LLH-2225), Schalten nur der Admin;
+ *  `401`/`403` als {@link ApiError}. */
 export function providerListeAdmin(): Promise<AuthProvider[]> {
   return apiGet<AuthProvider[]>('/api/auth/providers/admin');
 }

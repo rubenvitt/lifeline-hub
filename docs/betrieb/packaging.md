@@ -11,8 +11,8 @@ beschreibt sich selbst in [desktop-app.md](desktop-app.md).
 
 ## Bauen
 
-Voraussetzungen: Rust-Toolchain (stable), Node.js (für den Frontend-Build),
-**Perl und ein C-Compiler** (für das mitkompilierte OpenSSL) sowie `nasm`
+Voraussetzungen: rustup (installiert die Rust-Version aus `rust-toolchain.toml` selbst),
+Node.js (für den Frontend-Build), **Perl und ein C-Compiler** (für das mitkompilierte OpenSSL) sowie `nasm`
 (für die TLS-Krypto `aws-lc-sys`).
 
 ```bash

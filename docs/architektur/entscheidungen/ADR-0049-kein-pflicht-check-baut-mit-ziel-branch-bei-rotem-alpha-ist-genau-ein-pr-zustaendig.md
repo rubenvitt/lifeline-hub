@@ -51,3 +51,11 @@ Testbrüche ohnehin auf `alpha`.
 Ein PR mergt, sobald Schnellprüfungen, Migrations- und ADR-Nummern grün sind. Kompilieren zwei
 einzeln grüne PRs zusammen nicht, wird `alpha` rot, und genau ein Zuständiger baut den Fix. Lokal
 prüft `check-all.sh --nur baut` nach einem Merge von `alpha` schnell, ob ein Stand übersetzt.
+
+## Nachtrag
+
+02.12.2026, LLH-2210: Der PR-Autofix entfällt (Entscheidung Ruben). `migrationen.yml` meldet nur
+noch Status, führt nur Skripte des Ziel-Branches aus und erzeugt kein Token der Release-App;
+umnummeriert wird allein im Kanal-Lauf (`migrationen-kanal.yml`) beim nächsten Push auf den
+Ziel-Branch, und dort sieht nur der Push-Schritt das Token. Regeln: `scripts/AGENTS.md`, „Kein
+PR-Code neben Zugangsdaten“; Wächter: `scripts/ci-stufen.test.sh`.
