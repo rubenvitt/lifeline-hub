@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { dialogSteht } from './dialog-kern';
 import { einsatzDialogOeffnen } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 
@@ -51,8 +52,12 @@ async function setupBelegterPlatz(page: Page): Promise<string> {
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP Move ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await page.getByRole('button', { name: uhsName, exact: true }).click();
 
   await page.getByRole('button', { name: 'Plätze anlegen' }).click();
@@ -158,8 +163,12 @@ test('UHS Grundriss: alle Platz-Karten sind gleich groß (Belegung/Titel-Umbruch
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP Uniform ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await page.getByRole('button', { name: uhsName, exact: true }).click();
 
   // Lange (2-zeilige) Titel: Behandlungsplatz; kurze: Bett.
@@ -267,8 +276,12 @@ test('UHS Grundriss: Person-Drag sprengt nicht die Scroll-Region der linken Spal
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP PersonScroll ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await expect(page.getByRole('button', { name: uhsName, exact: true })).toBeVisible();
 
   // Detail öffnen — der Grundriss wird direkt angezeigt (Personen-Spalten + Fläche).
@@ -329,8 +342,12 @@ test('UHS Grundriss: belegte Platz-Karte bleibt unter dem Raster-Zeilenabstand (
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP Overlap ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await expect(page.getByRole('button', { name: uhsName, exact: true })).toBeVisible();
   await page.getByRole('button', { name: uhsName, exact: true }).click();
 
@@ -412,8 +429,12 @@ test('UHS Grundriss: Person-Drop auf einen Platz löst die Belegung weiterhin au
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP PersonDrop ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await expect(page.getByRole('button', { name: uhsName, exact: true })).toBeVisible();
   await page.getByRole('button', { name: uhsName, exact: true }).click();
 
