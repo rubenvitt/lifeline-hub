@@ -106,7 +106,7 @@ test('Ablösung: Einheiten ohne Schicht, vorbelegter Beginn, Vererbung und Ende 
     'placeholder',
     /^Eintreffen /,
   );
-  await dialog.getByRole('textbox', { name: 'Rhythmus' }).fill('6');
+  await dialog.getByRole('textbox', { name: 'Schichtlänge' }).fill('6');
   await dialog.getByRole('button', { name: 'Schicht beginnen' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Keine Einheit ohne Schicht')).toBeVisible();

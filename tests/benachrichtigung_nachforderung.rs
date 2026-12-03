@@ -2,7 +2,9 @@
 //! `kcjecn9e-benachrichtigungskonzept`, Spec `benachrichtigungen`, „Status einer Nachforderung“
 //! und „Eigene Aktionen benachrichtigen den Auslöser nicht“): beide Schreibwege des Status
 //! (`…/status` und `…/ablehnen`) melden `nachforderung_status` an den Ersteller und S4, und zwar
-//! nur beim Wechsel in zugesagt, unterwegs, eingetroffen oder abgelehnt.
+//! nur beim Wechsel in zugesagt, unterwegs, eingetroffen oder abgelehnt. Das Absetzen meldet S4
+//! „Nachforderung angefordert“ (LLH-2277); die Tests der Wechsel lassen diese Zeilen über
+//! [`Welt::zeilen`] und [`Welt::lesen`] außen vor.
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
@@ -131,9 +133,11 @@ impl Welt {
         s
     }
 
+    /// Die Benachrichtigungen der Statuswechsel, ohne die des Absetzens.
     async fn zeilen(&self) -> Vec<Zeile> {
         sqlx::query_as(
-            "SELECT benutzer_id, art, bezug_typ, bezug_id FROM benachrichtigung ORDER BY id",
+            "SELECT benutzer_id, art, bezug_typ, bezug_id FROM benachrichtigung \
+             WHERE bezug_typ <> 'nachforderung_angefordert' ORDER BY id",
         )
         .fetch_all(&self.pool)
         .await
@@ -153,11 +157,31 @@ impl Welt {
         e
     }
 
-    /// Die Benachrichtigungen, wie `cookie` sie über die Route liest (neueste zuerst).
+    /// Die Benachrichtigungen der Statuswechsel, wie `cookie` sie über die Route liest (neueste
+    /// zuerst), ohne die des Absetzens.
     async fn lesen(&self, cookie: &str) -> Vec<Value> {
+        self.lesen_alle(cookie)
+            .await
+            .into_iter()
+            .filter(|g| g["titel"] != "Nachforderung angefordert")
+            .collect()
+    }
+
+    async fn lesen_alle(&self, cookie: &str) -> Vec<Value> {
         let (s, v) = anfrage(&self.app, "GET", "/api/notifications", cookie, None).await;
         assert_eq!(s, StatusCode::OK, "{v}");
         v.as_array().unwrap().clone()
+    }
+
+    /// Die Empfänger von „Nachforderung angefordert“, aufsteigend.
+    async fn empfaenger_abgesetzt(&self) -> Vec<i64> {
+        sqlx::query_scalar(
+            "SELECT benutzer_id FROM benachrichtigung \
+             WHERE bezug_typ = 'nachforderung_angefordert' ORDER BY benutzer_id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .unwrap()
     }
 }
 
@@ -238,7 +262,7 @@ async fn jeder_der_vier_status_meldet_die_ruecknahme_auf_angefordert_nicht() {
     let w = welt().await;
     w.s4_besetzen(w.bert).await;
     let nf = w.anfordern(&w.admin).await;
-    assert!(w.zeilen().await.is_empty(), "Anlegen meldet keinen Status");
+    assert!(w.zeilen().await.is_empty(), "Anlegen meldet keinen Wechsel");
 
     assert_eq!(w.status(&w.admin, nf, "zugesagt").await, StatusCode::OK);
     assert_eq!(w.empfaenger("nachforderung_zugesagt").await, vec![w.bert]);
@@ -343,4 +367,55 @@ async fn etb_eintrag_der_stufe_benachrichtigt_nicht_doppelt() {
         zeilen.iter().all(|z| z.1 == "nachforderung_status"),
         "{zeilen:?}"
     );
+}
+
+/// LLH-2277, Spec „Nachforderung abgesetzt“: Das Absetzen meldet S4 „Nachforderung angefordert“
+/// mit Anzahl und Adressat; der Ersteller und Unbeteiligte bekommen nichts. Ein Bearbeiten und
+/// das Zurückziehen bleiben still.
+#[tokio::test]
+async fn absetzen_meldet_s4() {
+    let w = welt().await;
+    w.s4_besetzen(w.bert).await;
+    let nf = w.anfordern(&w.cookie("annika").await).await;
+    assert_eq!(w.empfaenger_abgesetzt().await, vec![w.bert]);
+
+    let gelesen = w.lesen_alle(&w.cookie("bertram").await).await;
+    assert_eq!(gelesen.len(), 1, "{gelesen:?}");
+    assert_eq!(gelesen[0]["art"], "nachforderung_status");
+    assert_eq!(gelesen[0]["stufe"], "hinweis");
+    assert_eq!(gelesen[0]["titel"], "Nachforderung angefordert");
+    assert_eq!(gelesen[0]["detail"], "2× an Leitstelle");
+    assert_eq!(
+        gelesen[0]["pfad"],
+        format!("/einsaetze/{}/nachforderungen", w.einsatz)
+    );
+    assert!(w.lesen_alle(&w.cookie("annika").await).await.is_empty());
+    assert!(w.lesen_alle(&w.cookie("carla").await).await.is_empty());
+
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &format!(
+            "/api/incidents/{}/resource-requests/{nf}/withdraw",
+            w.einsatz
+        ),
+        &w.admin,
+        Some(&json!({ "grund": "Doch nicht nötig" }).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        w.empfaenger_abgesetzt().await,
+        vec![w.bert],
+        "Zurückziehen bleibt still"
+    );
+}
+
+/// Wer selbst S4 besetzt und absetzt, bekommt nichts: er ist der Auslöser.
+#[tokio::test]
+async fn s4_setzt_selbst_ab_ohne_hinweis() {
+    let w = welt().await;
+    w.s4_besetzen(w.bert).await;
+    w.anfordern(&w.cookie("bertram").await).await;
+    assert!(w.empfaenger_abgesetzt().await.is_empty());
 }

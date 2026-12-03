@@ -107,14 +107,14 @@ export default function SchichtenErzeugenDialog({
   return (
     <ErfassungsModal<ErzeugenWerte>
       offen
-      titel="Schichten erzeugen"
+      titel="Blöcke erzeugen"
       form={form}
       initialValues={{ zeit: null }}
-      erfassenText="Schichten erzeugen"
+      erfassenText="Blöcke erzeugen"
       laeuft={laeuft}
       gesperrt={!darfSchreiben}
       speicherung={huelle}
-      speicherFehlerTitel="Keine Schichten erzeugt"
+      speicherFehlerTitel="Keine Blöcke erzeugt"
       onErfassen={erzeugen}
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
@@ -170,7 +170,7 @@ export default function SchichtenErzeugenDialog({
           type="error"
           showIcon
           data-lfh="schichtplan-erzeugen-konflikte"
-          title="Keine Schichten erzeugt"
+          title="Keine Blöcke erzeugt"
           description={
             <ul style={{ margin: 0, paddingInlineStart: '1.2em' }}>
               {konflikte.map((k) => (

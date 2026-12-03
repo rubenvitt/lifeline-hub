@@ -51,7 +51,8 @@ export const ALARM_ROLLE: Record<AlarmArt, 'alarm' | 'achtung'> = {
 
 /**
  * Stand einer Quelle. `gesperrt` ist ein Modul, das der Betrachter nicht lesen darf oder das nicht
- * freigegeben ist: die Zeile lässt es weg, ohne den Stand unvollständig zu nennen.
+ * freigegeben ist: es zählt nicht als unvollständig, die Zeile nennt es gedämpft als „ohne …“
+ * (LLH-2277; am Lagemonitor nicht, dort ist es bewusst ausgeblendet).
  */
 export type QuellStand<T> =
   { zustand: 'daten'; wert: T } | { zustand: 'laden' | 'fehler' | 'gesperrt' };
@@ -82,7 +83,7 @@ export interface WasBrenntQuellen {
   ausfall: QuellStand<Benannt[]> | null;
 }
 
-/** Bezeichnung einer Quelle für „Stand unvollständig“. */
+/** Bezeichnung einer Quelle für „Stand unvollständig“ und „ohne …“. */
 const QUELL_WORT: Record<keyof WasBrenntQuellen, string> = {
   meldungen: 'Meldungen',
   auftraege: 'Aufträge',
@@ -117,6 +118,8 @@ export interface WasBrennt {
   stand: AlarmStand;
   /** Gescheiterte Quellen, für „Stand unvollständig“. */
   fehlend: string[];
+  /** Gesperrte Quellen, für die gedämpfte Marke „ohne …“ (LLH-2277). */
+  gesperrt: string[];
 }
 
 /** Höchstens so viele Namen stehen in einem Eintrag, der Rest als „+n“. */
@@ -223,13 +226,15 @@ export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
 
   let laedt = false;
   const fehlend: string[] = [];
+  const gesperrt: string[] = [];
   for (const schluessel of Object.keys(QUELL_WORT) as (keyof WasBrenntQuellen)[]) {
     const s = q[schluessel];
     if (s == null) continue;
     if (s.zustand === 'laden') laedt = true;
     if (s.zustand === 'fehler') fehlend.push(QUELL_WORT[schluessel]);
+    if (s.zustand === 'gesperrt') gesperrt.push(QUELL_WORT[schluessel]);
   }
   const stand: AlarmStand =
     fehlend.length > 0 ? 'unvollstaendig' : laedt ? 'laedt' : 'vollstaendig';
-  return { eintraege, stand, fehlend };
+  return { eintraege, stand, fehlend, gesperrt };
 }

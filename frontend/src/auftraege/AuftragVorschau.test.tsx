@@ -86,10 +86,11 @@ describe('AuftragVorschau (LFH-664)', () => {
     expect(screen.getByText('Offen')).toBeInTheDocument();
     expect(screen.getByText('Sofort')).toBeInTheDocument();
     expect(screen.getByText('2 Empfänger · 1/2 quittiert')).toBeInTheDocument();
-    expect(screen.getByText('EA Süd ✓')).toBeInTheDocument();
+    // Beide Empfänger sind frei getippte Funktionen ohne Konto: Sie tragen „ohne Zustellung“.
+    expect(screen.getByText('EA Süd · ohne Zustellung ✓')).toBeInTheDocument();
     // Der offene Empfänger bleibt mit Namen stehen — nur der Knopf dazu fehlt.
     expect(screen.getByText('Quittung offen:')).toBeInTheDocument();
-    expect(screen.getByText('EA Nord')).toBeInTheDocument();
+    expect(screen.getByText('EA Nord · ohne Zustellung')).toBeInTheDocument();
     // Das Befehlsschema steht wie auf der Seite hinter „Auftragsdetails (Schema)".
     expect(screen.getByText('Auftragsdetails (Schema)')).toBeInTheDocument();
   });

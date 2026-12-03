@@ -25,13 +25,25 @@ const ZU_GROSS = `Datei ist zu groß (${SCHICHTPLAN_DATEI_MAX_BYTES / 1024 / 102
 
 interface SchichtplanEinlesenProps {
   einsatzId: number;
+  /**
+   * Von außen geöffnet (LLH-2418: Eintrag im Menü „Mehr“ des Schichtplans): ohne eigenen Knopf,
+   * `onSchliessen` meldet das Schließen. Ohne `offen` steht der eigene Knopf.
+   */
+  offen?: boolean;
+  onSchliessen?: () => void;
 }
 
-/** Knopf „Schichtplan einlesen“ mit seinem Dialog. */
-export default function SchichtplanEinlesen({ einsatzId }: SchichtplanEinlesenProps) {
+/** Knopf „Schichtplan einlesen“ mit seinem Dialog, oder nur der Dialog (`offen`). */
+export default function SchichtplanEinlesen({
+  einsatzId,
+  offen: offenAussen,
+  onSchliessen,
+}: SchichtplanEinlesenProps) {
   const qc = useQueryClient();
   const grundId = useId();
-  const [offen, setOffen] = useState(false);
+  const [offenInnen, setOffen] = useState(false);
+  const gesteuert = offenAussen !== undefined;
+  const offen = gesteuert ? offenAussen : offenInnen;
   const [datei, setDatei] = useState<File | null>(null);
   const [dateiFehler, setDateiFehler] = useState<string | null>(null);
   const [wahl, setWahl] = useState<SchichtplanEntscheidungenEingabe>(LEERE_WAHL);
@@ -63,6 +75,7 @@ export default function SchichtplanEinlesen({ einsatzId }: SchichtplanEinlesenPr
   const schliessen = () => {
     if (uebernehmenMut.isPending) return;
     setOffen(false);
+    onSchliessen?.();
     zuruecksetzen();
   };
   const waehleDatei = (f: File) => {
@@ -118,16 +131,18 @@ export default function SchichtplanEinlesen({ einsatzId }: SchichtplanEinlesenPr
 
   return (
     <>
-      <Button
-        icon={
-          <span aria-hidden="true">
-            <IconHochladen />
-          </span>
-        }
-        onClick={() => setOffen(true)}
-      >
-        Schichtplan einlesen
-      </Button>
+      {!gesteuert && (
+        <Button
+          icon={
+            <span aria-hidden="true">
+              <IconHochladen />
+            </span>
+          }
+          onClick={() => setOffen(true)}
+        >
+          Schichtplan einlesen
+        </Button>
+      )}
       <Modal
         open={offen}
         title="Schichtplan einlesen"

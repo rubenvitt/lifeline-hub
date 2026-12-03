@@ -656,7 +656,7 @@ async fn einsatzvorgabe_rangfolge_und_weitergabe() {
         treffer(
             &etb,
             "system",
-            "Rhythmus 6 h (Vorgabe Einsatz «Sanitätsdienst»)"
+            "Schichtlänge 6 h (Vorgabe Einsatz «Sanitätsdienst»)"
         )
         .len(),
         1,
@@ -730,8 +730,8 @@ async fn einsatzvorgabe_rangfolge_und_weitergabe() {
         treffer(
             &etb,
             "entscheidung",
-            "Ablösung Einsatz: Schichtmodell «Hitze», Rhythmus 4 h, Vorwarnung 45 min gesetzt \
-             (vorher «Sanitätsdienst», Rhythmus 6 h, Vorwarnung 30 min)."
+            "Ablösung Einsatz: Schichtmodell «Hitze», Schichtlänge 4 h, Vorwarnung 45 min gesetzt \
+             (vorher «Sanitätsdienst», Schichtlänge 6 h, Vorwarnung 30 min)."
         )
         .len(),
         1
@@ -833,7 +833,7 @@ async fn wechselzeiten_in_der_wirksamen_zone() {
         treffer(
             &etb,
             "system",
-            "Rhythmus Wechsel 0600/1800, Mindestdauer 4 h (Vorgabe Einsatz «12-h-Schicht»)"
+            "Wechsel 0600/1800, Mindestdauer 4 h (Vorgabe Einsatz «12-h-Schicht»)"
         )
         .len(),
         1

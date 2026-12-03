@@ -1,3 +1,95 @@
+## [1.0.0-alpha.212](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.211...v1.0.0-alpha.212) (2026-12-03)
+
+### Wichtige Änderungen
+
+- **Herkunftsprüfung für Browseranfragen:** Schreibende Anfragen von fremden Webseiten werden jetzt abgewiesen, bevor sie verarbeitet werden. Auch lesende Aufrufe mit Wirkung funktionieren nur noch aus der eigenen Oberfläche. Wer Lifeline Hub hinter einem Reverse-Proxy betreibt, sollte prüfen, dass der Host korrekt weitergereicht wird. Eigene Skripte, die solche Routen aus anderen Seiten ansprechen, sind betroffen.
+- **Neue Betreiberrolle:** Instanzweite Routen und Einstellungen sind der Betreiberrolle vorbehalten. Die Admin-Rolle lässt sich per Befehl am Server vergeben und entziehen.
+- **Engere Zugriffsgrenzen:**
+  - Lesezugriffe auf Stammdaten sind nur noch mit einer Rolle möglich.
+  - Ein System-Admin liest nur noch Einsätze der eigenen Organisation.
+  - Bei Instanzen mit mehreren Organisationen kann die Organisationsverwaltung keinen System-Admin mehr vergeben.
+  - Die Übernahme einer Organisation entzieht dieser nie ihren letzten aktiven Admin.
+- **Lokaler Browserspeicher an die Instanz gebunden:** Entwürfe, Warteschlange, Lagebild und Gerätekonten gehören jetzt zu einer bestimmten Instanz und Benutzeridentität. Das verhindert Vermischungen zwischen Servern.
+- **Neue Datenbankmigration:** Sie legt das Helfergerät und das Profil an der Kopplung an. Dazu kommt ein neuer Index für schnellere Abfragen.
+- **Veröffentlichte Releases bleiben unveränderlich:** Bereits veröffentlichte Dateien und Abbilder werden nie ersetzt. Das Deployment nennt die Abbilder per Digest, und für Server-Dateien und Abbilder gibt es einen Herkunftsnachweis.
+
+### Helfer-App und Ferne Helfer
+
+- **Eigenes Handy als Helfergerät:**
+  - Helfer melden sich selbst mit einem Profil an. Die Anmeldung läuft über eine Einsatzliste mit Selbstanmeldung je Einsatz.
+  - Geräte werden per Organisations-QR-Code freigeschaltet und erhalten einen Geräteschlüssel.
+  - Ortung ist ein Häkchen der Anmeldung. Die Helfer-Seite folgt diesem Häkchen und dem Stand der Aufnahme.
+  - Nach der Bestätigung wird der Helfer als Kraft aufgenommen, auch als Fahrzeugbesatzung. Die Aufnahme ist wiederholbar, ohne Doppeleinträge zu erzeugen.
+  - „Ich bin raus“ meldet den Helfer ab. Nur diese Aktion löst die Rausmeldung aus, und sie wartet nicht hinter offenen Meldungen.
+  - Anzeigenamen werden von Füll- und anderen Formatzeichen bereinigt.
+  - Unbestätigte Helfer erhalten keinen Live-Strom, erzeugen keinen ETB-Eintrag und können Meldungen nicht ungedrosselt absetzen.
+  - Eingefrorene Spiegel erscheinen nicht mehr in der Einsatzliste.
+  - Das Helfergerät ist enger an Zustand, Spiegel und Datenschutz gebunden.
+- **Ferne Helfer-Kopplung am ELW:** Helfer lassen sich über eine Vermittlung am ELW koppeln.
+  - Positionen, Pausen, Aufträge und Quittungen laufen über diese Vermittlung. Änderungen erreichen die Hub-App live.
+  - Entscheidungen des ELW gehen an die vermittelte Kopplung zurück.
+  - Ein Führungswechsel beendet vermittelte Kopplungen, auch ohne Gegenüber.
+  - Eine gestrichene Quittung blockiert nicht mehr. Widerruf, Person und Austritt sind in der Vermittlung korrigiert.
+  - Eine unbekannte Meldungsart bricht das Paket nicht mehr ab.
+  - Ein quittierter Vermittlungsstand wird beim Schwärzen mit der Kraft mitgeführt.
+- **Verteilung:**
+  - Die Android-Helfer-App gibt es in APK-Kanälen und mit gemeinsamem Updater.
+  - Die iOS-App ist im App Store nicht gelistet. Die Einladungsseite verlinkt den öffentlichen TestFlight-Link.
+  - Eine neue Website-Seite „Helfer-App“ bietet TestFlight-Link und APK je Kanal als QR-Code, dazu einen Hilfe-Abschnitt.
+- **Mitteilungen und Datenschutz:**
+  - Kritische Mitteilungen (Critical Alerts) sind vorbereitet und gehen nur an Geräte mit Freigabe.
+  - Die Helfer-App führt Profil und Push-Kennung im Privacy-Manifest.
+  - Der iOS-Push-Schlüssel bleibt nur auf dem Gerät, die App-Daten sind aus der Gerätesicherung ausgenommen.
+  - Push-Untertitel stammen aus der Serverliste, und beim Entfernen eines Servers wird der Schlüssel sofort gelöscht.
+
+### Mobile und Desktop-Apps
+
+- **Berechtigungen je Server:** Android gibt Kamera und Standort je Server frei, iOS Standort und Mitteilungen. Der Freigabedialog verlangt kein Wegtippen mehr und bündelt Rückfragen mit einer Frist.
+- Der App-Umschalter zeigt keine Inhalte mehr an.
+- Ohne Push-Verzeichnis gestaltet die iOS-Extension Mitteilungen wie zuvor.
+- Die Desktop-App stößt Downloads nur noch aus einer Seite des Servers an.
+
+### Lagekarte und Lagebild
+
+- Der Online-Kartenstil wird über ein eigenes Protokoll geladen, das Sprite mit absolutem Pfad.
+- Der Fehlertext der Kartenaktualisierung und der Karten-Automatik erscheint nur noch für Betreiber bzw. Admin.
+- Neuer Diagramm-Baukasten mit Pegelanzeige und Stufenlinie. Der Verlauf im Lagebild nutzt ihn.
+
+### Kräfte und Mittel
+
+- Der Einheitenname öffnet den Seitenblick, auch per Tastatur.
+
+### Betroffene und Betreuung
+
+- Der Status „abgemeldet“ oder „verstorben“ beendet jetzt die Registrierung.
+- In der Verpflegung sind die Zähltasten gesperrt, wenn die eigene Stelle aufgelöst ist.
+- Die Ortssuche der Betreuungsstelle und der Grundriss der UHS sind in den Bedienabläufen abgesichert.
+
+### Bedienung und Oberfläche
+
+- **Schärfere Bedienelemente:** Knöpfe, Segmentleiste als Spur und der Sprung-Pfeil „›“ sind überarbeitet. Die Segmentschrift hat 12 px, der Wertknopf nutzt die Textfarbe.
+- **Ohne Netz:** Nicht geladene Stände zeigen jetzt auf allen Seiten den Ladefehler statt einer leeren Ansicht. Das gilt auch für angehaltene Abfragen ohne Stand, etwa bei Helfern und Einsatzrahmen.
+- **Downloads:** Sie haben keine feste Gesamtdauer mehr, die Frist gilt je Portion. Abgebrochene Downloads geben die Verbindung frei.
+- Sperrhinweise nennen Module mit ihrem Registry-Namen.
+- Die Lesefrist greift auch nach dem Neuvorbereiten.
+- Unter „Sitzung beendet“ wird keine Seite mehr gedruckt, und der Absturzbericht enthält keinen Fehlertext.
+- Markdown-Inhalte erlauben Bilder nur noch über den dafür vorgesehenen Renderer. Linkziele sind auf http, https, mailto und die eigene Herkunft beschränkt.
+- Das Baum-Symbol in der Datensicht wird korrekt dargestellt.
+
+### Verwaltung und Betrieb
+
+- **Push-Relais:** Es gibt Gesamtgrenzen für Registrierungen und Sendungen, IPv6 wird je /56 gezählt. Ungenutzte Zugänge verfallen. Bei überwiegend ungültigen Token sperrt sich ein Zugang selbst. Der Schalter-Modus liest alle X-Forwarded-For-Zeilen.
+- **Instanzen im Netz:** Die LAN-Ankündigung ist signiert, und das Neuauflösen probiert zuerst die neueste signierte Ankündigung. Wiederholte Signaturen werden vor der Prüfung aussortiert.
+- **Pull-Agent:** Der Pull-Agent für den Betrieb gehört jetzt zum Projekt und wird per Digest mit Herkunftsprüfung bezogen. Er bricht bei unlesbarer oder leerer Token-Datei ab, und die Token-Ausstattung ist dokumentiert.
+- **KI-Notizen:** Dauer und Verbrauch der KI-Notizen werden protokolliert.
+
+### Dokumentation
+
+- Die Anwenderdokumentation ist umfassend überarbeitet. Sie behandelt Kräfte und Mittel, Lagestand, Kartenansicht und Fachebenen, Meldungen, Lageberichte, Betroffene (u. a. Schwärzung, Verstorbene in der UHS, Zugriffsprotokoll), Verwaltung und Benutzer, Rechte und Abschlussabläufe sowie den Betrieb ohne Netz.
+- Widersprüche zu Demo-Daten, Alarmnamen, Einmalpasswort, Eintreffen aus Stammdaten und Schichtmodell sind bereinigt.
+- Mehrere Kapitel haben neue Bilder und Skizzen.
+- Die Architekturdokumentation ist nachgezogen: sieben Entscheidungen sind akzeptiert, die Instanzkopplung ist als Konzeptstand gekennzeichnet.
+
 ## [1.0.0-alpha.211](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.210...v1.0.0-alpha.211) (2026-12-02)
 
 ### Wichtige Änderungen

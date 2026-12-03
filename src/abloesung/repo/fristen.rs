@@ -156,9 +156,9 @@ pub(crate) async fn nachziehen_plan_tx(
     Ok(())
 }
 
-/// Wie der Rhythmus einer Schicht im ETB heißt: bei Wechselzeiten aus der Einsatzvorgabe deren
+/// Wie der Takt einer Schicht im ETB heißt: bei Wechselzeiten aus der Einsatzvorgabe deren
 /// Regel in der Darstellung des Einsatzes („Wechsel 0600/1800, Mindestdauer 4 h“), sonst die
-/// Dauer („6 h“).
+/// Schichtlänge („Schichtlänge 6 h“, LLH-2418: das Wort der Oberfläche für den Rhythmus).
 pub(super) fn rhythmus_label(
     rhythmus: i64,
     quelle: RhythmusQuelle,
@@ -168,7 +168,7 @@ pub(super) fn rhythmus_label(
         (RhythmusQuelle::Einsatz, Some(w)) if matches!(w.regel, Regel::Wechselzeiten { .. }) => {
             w.regel.text(vorgabe.stil.darstellung)
         }
-        _ => rhythmus_text(rhythmus),
+        _ => format!("Schichtlänge {}", rhythmus_text(rhythmus)),
     }
 }
 

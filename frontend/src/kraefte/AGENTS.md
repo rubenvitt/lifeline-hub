@@ -98,9 +98,20 @@ Löschen eines Modells berührt keinen laufenden Einsatz. Welches Modell ein neu
 (Modell der Einsatz-Vorlage → Vorgabe der Organisation → keins, LLH-1313), entscheidet der Server
 beim Anlegen (`schichtmodell::repo::copy_vorgabe_tx`); der Anlegedialog zeigt es nur
 („(Vorgabe Vorlage)“ über `vorlageVorgabe`) und sendet allein `vorlage_id`. Die Rangfolge der
-Schicht rechnet der Server beim Beginnen; der Client zeigt sie nur (Karte „(Vorgabe Einsatz)“, Platzhalter über
-`components/vorgabeText.ts`) und erlaubt ein leeres Rhythmusfeld, sobald eine Stufe darüber
-greift. Die Vorwarnzeit kommt je Schicht aus dem DTO (`vorwarnung_minuten`, aus dem
+Schicht rechnet der Server beim Beginnen; der Client zeigt sie nur (Karte „(eigen)“, „(<Abschnitt>)“,
+„(Einsatz)“, Platzhalter über `components/vorgabeText.ts`) und erlaubt ein leeres Feld
+„Schichtlänge“, sobald eine Stufe darüber greift. **Ein Taktgeber je Schicht** (LLH-2418, Variante
+A): „Schichtlänge“ ist das Wort der Oberfläche für `rhythmus_minuten`, im Code und im DTO bleibt
+`rhythmus`. Die Karte nennt genau eine Zeile in der Rangfolge ausdrückliche Planung (Ablöser oder
+Besatzungswechsel) → Plan (`faellig_laut_plan`) → Schichtlänge bzw. „Wechselzeit HHMM (Einsatz)“,
+wenn das Schichtmodell des Einsatzes Wechselzeiten vorgibt; den Wortlaut bildet nur
+`abloesung/taktgeber.ts`. Sieht der Plan nach einer ausdrücklichen Planung trotzdem Personen vor,
+steht das als Achtung ohne Namen mit dem Ausweg „Planung aufheben“ (PATCH mit leerer
+`abloeser_ids` bzw. `besatzung_plan`), und der Vollzug-Dialog belegt die Planung vor, nicht „Laut
+Plan“. Einstufung und Knopf „Ablösung vollziehen“ stehen nur, wenn die Ablösung ansteht
+(Vorwarnung, überfällig oder ein Ablöser eingetroffen); sonst liegt der Vollzug im ⋮. Vorgaben
+(Schichtmodell, Schichtlänge je Abschnitt, Dienst und Ruhe) stehen und werden bedient nur in
+Einstellungen › Ablösung; die Seite Ablösung verweist mit „Vorgaben“ dorthin. Die Vorwarnzeit kommt je Schicht aus dem DTO (`vorwarnung_minuten`, aus dem
 Schichtmodell des Einsatzes), nie aus einer Konstante im Client (`abloesung/einstufung.ts`,
 `abloesung/useUhr.ts`). Dauern stehen nur über `abloesung/dauer.ts` („8 h“, „7:30 h“, nie
 Dezimal), Wechselzeiten im Feld taktisch, angezeigt in der Zeitdarstellung (`formatUhrzeiten`,
@@ -200,7 +211,7 @@ sie wieder her; der geplante Wechsel bleibt beim Vollzug stehen. Ziele, Vorbeleg
 Soll; sie ändern keine Zuordnung, und wer nur im Plan steht, ist nicht im Einsatz. Die Fälligkeit
 einer laufenden Schicht kommt aus den Blöcken ihrer Einheit, wenn der Server es so rechnet
 (LLH-1555, `faellig_laut_plan`, `plan_folgeblock`); der Client zeigt nur die Zeile „Laut Plan · …“
-(`abloesung/lautPlan.ts`) und bietet dann kein „Rhythmus ändern“. Die Vorlage des Wechsels
+(`abloesung/lautPlan.ts`) und bietet dann kein „Schichtlänge ändern“. Die Vorlage des Wechsels
 (`ladePlanVorlage`, Key `abloesungPlanVorlage`) rechnet der Server; der Vollzug-Dialog schickt sie
 als Art „Laut Plan“ ab und rechnet Bleibende, Übernahme und Folgeblock nie selbst nach.
 Überschneidung (422), Soll-Kopie vom Posten, Lücke, offene Anforderungen und alle Befunde
@@ -214,7 +225,10 @@ Mutationen, Zug und Ablage, Block-Menü, Ansagen und Dialoge stehen nur dort;
 Adapter, und was beide verschieden machen, ist ein Feld des Adapters, keine Fallunterscheidung im
 Editor. Ebenso eine Helferliste (`abloesung/schichtplan/HelferListe.tsx`, D7): in der Planung ein
 Reiter, im Einsatz der Knopf „Helfer“ der Werkzeugzeile (Adapterfeld `alternative`); eine Antwort
-ist der Helfer, nicht der Plan. Ohne Freigabe von Personal kommen
+ist der Helfer, nicht der Plan. Die Werkzeugzeile trägt Spanne, „Block anlegen“ und „Mehr“
+(LLH-2418, A2): „Blöcke erzeugen“ steht dort immer, weitere Wege bringt der Adapter (`mehr`, im
+Einsatz „Schichtplan einlesen“); „Schicht beginnen“ gibt es in der Ansicht „Schichtplan“ nicht.
+Ohne Freigabe von Personal kommen
 `personen` und `helfer` als `null`. Die Wechsel-Leiste (LLH-1555 Welle 3,
 `abloesung/schichtplan/SchichtplanWechselLeiste.tsx`) zeigt nur `wechsel` aus dem Plan
 (`abloesung::schichtplan::wechselpunkte`): Zeitpunkte, Einträge und Stand rechnet der Server, der
@@ -223,8 +237,8 @@ Client zählt nichts nach. Der Schlüssel eines Zeitpunkts ist `minute`, derselb
 (`parseAbloesungWechsel`).
 **Grenzwerte bedienen** (LLH-1603, `openspec/changes/archive/2026-11-09-z11srqhq-grenzwerte-bedienstelle/design.md`): Höchstdienst und
 Mindestruhe setzt nur das Paneel „Dienst und Ruhe“ in Einstellungen › Ablösung
-(`pages/einstellungen/EinsatzGrenzwerte.tsx`). Die Ansicht „Schichtplan“ nennt sie nur in einer Zeile
-mit Sprung dorthin, ohne zweiten Schreibweg. Das Paneel liest den Plan unter dem Key `schichtplan`.
+(`pages/einstellungen/EinsatzGrenzwerte.tsx`). Die Ansicht „Schichtplan“ nennt sie nicht (LLH-2418,
+A4), es gibt keinen zweiten Schreibweg. Das Paneel liest den Plan unter dem Key `schichtplan`.
 Die PATCH-Antwort ersetzt ihn, und `kraefteZeitachseGrenzwerte` wird für Einheiten und Personal
 neu geholt. Den Text und die Bodies bildet nur `abloesung/grenzwerte.ts`. „(Vorgabe)“ folgt nur den
 Merkern `*_eigen`, nie dem Wert. Ein Body trägt nur geänderte Felder (fehlt = unverändert, `null` =
