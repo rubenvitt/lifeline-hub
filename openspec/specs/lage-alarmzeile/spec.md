@@ -107,7 +107,8 @@ Liegt kein Eintrag vor und sind alle Quellen geladen, SHALL die Zeile in neutral
 brennt“ zeigen. Ist eine erlaubte Quelle noch nicht geladen oder gescheitert, MUST die Zeile das
 nennen und MUST NOT „Nichts brennt“ zeigen. Quellen eines Moduls, das der Betrachter nicht lesen
 darf oder das nicht freigegeben ist, MUST die Zeile weglassen, ohne den Stand als unvollständig zu
-melden.
+melden; sie SHALL solche Quellen gedämpft als „ohne ‹Quelle›“ nennen (LLH-2277), außer am
+Lagemonitor, wo Quellen bewusst ausgeblendet sind.
 
 #### Scenario: Ruhige Lage
 - **WHEN** alle Quellen geladen sind und keine Art vorliegt
@@ -119,7 +120,7 @@ melden.
 
 #### Scenario: Modul nicht erlaubt
 - **WHEN** der Betrachter das Modul Aufträge nicht lesen darf und sonst nichts vorliegt
-- **THEN** zeigt die Zeile „Nichts brennt“ und keinen Eintrag zu Aufträgen
+- **THEN** zeigt die Zeile „Nichts brennt“, keinen Eintrag zu Aufträgen und gedämpft „ohne Aufträge“
 
 ### Requirement: Sprung zur Stelle
 Jeder Eintrag in Überblick und Lagebild SHALL ein Link zu der Stelle sein, an der die Art bearbeitet

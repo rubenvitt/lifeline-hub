@@ -150,6 +150,48 @@ async fn ueberfaellige_rueckmeldung_meldet_einen_eingang() {
     assert_eq!(eintrag["titel"], "Rückmeldung überfällig");
     assert_eq!(eintrag["stufe"], "hinweis");
     assert_eq!(eintrag["detail"], "1. Zug");
+    // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Sprung öffnet den Seitenblick der Einheit
+    // in der Kräfteübersicht, wo die Rückmeldung erfasst wird.
+    assert_eq!(
+        eintrag["pfad"],
+        format!(
+            "/einsaetze/{}/kraefteuebersicht?einheit={}",
+            w.einsatz, w.zug1
+        )
+    );
+}
+
+/// Ist die Kräfteübersicht im Einsatz ausgeblendet, springt der Eingang wie bisher zur Einheit
+/// (LLH-2274): ein Sprung auf eine gesperrte Seite wäre keiner.
+#[tokio::test]
+async fn ist_die_kraefteuebersicht_ausgeblendet_springt_der_eingang_zur_einheit() {
+    let w = welt().await;
+    sqlx::query(
+        "INSERT INTO einsatz_modul_override (einsatz_id, modul_key, sichtbar) \
+         VALUES (?, 'kraefteuebersicht', 0)",
+    )
+    .bind(w.einsatz)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let zeit = w.rueckmeldung(w.zug1, "2026-10-26 08:00:00").await;
+    assert_eq!(w.takt(zeit + Duration::minutes(60)).await, 1);
+
+    let (s, v) = anfrage(
+        &w.app,
+        "GET",
+        "/api/notifications?offen=true",
+        &w.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let eintrag = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["art"] == ART)
+        .unwrap_or_else(|| panic!("kein Hinweis im Verlauf: {v}"));
     assert_eq!(
         eintrag["pfad"],
         format!("/einsaetze/{}/einheiten/{}", w.einsatz, w.zug1)
