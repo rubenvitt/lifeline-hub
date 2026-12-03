@@ -18,7 +18,12 @@ import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import {
+  darfErfassungBeantragen,
+  darfImEinsatzSchreiben,
+  istMitarbeit,
+} from '../einsatz/schreibrecht';
+import { einsatzRechteGrund, NUR_LEITUNG_FUEHRUNG_MITARBEIT } from '../components/nurAnsicht';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
@@ -96,7 +101,12 @@ import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
 import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
-import EinheitSeitenblick from '../kraefte/meldebild/EinheitSeitenblick';
+import EinheitSeitenblick, {
+  type RueckmeldungErfassen,
+} from '../kraefte/meldebild/EinheitSeitenblick';
+import RueckmeldungDialog, {
+  type RueckmeldungEinheit,
+} from '../kraefte/meldebild/RueckmeldungDialog';
 import MeldeblattDruck, { type StatusKontext } from '../kraefte/meldebild/MeldeblattDruck';
 import {
   EinheitZelle,
@@ -723,6 +733,24 @@ export default function KraefteuebersichtPage() {
     },
     [rasterVoll, filter.suche],
   );
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
+  // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
+  const [rueckmeldungFuer, setRueckmeldungFuer] = useState<RueckmeldungEinheit | null>(null);
+  const darfRueckmeldung = einsatzQuery.data ? darfErfassungBeantragen(einsatzQuery.data) : false;
+  const onRueckmeldung = useMemo(
+    () =>
+      meldungenLesbar && darfRueckmeldung
+        ? (z: RasterZeile) => {
+            if (z.einheitId == null) return;
+            setRueckmeldungFuer({
+              einheitId: z.einheitId,
+              bezeichnung: z.bezeichnung,
+              funkrufname: z.funkrufname ?? null,
+            });
+          }
+        : undefined,
+    [meldungenLesbar, darfRueckmeldung],
+  );
   const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
     () => ({
       einsatzId,
@@ -733,6 +761,7 @@ export default function KraefteuebersichtPage() {
       sprungGesperrt,
       personalBekannt,
       abschnittVon: (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
+      onRueckmeldung,
     }),
     [
       einsatzId,
@@ -744,6 +773,7 @@ export default function KraefteuebersichtPage() {
       sprungGesperrt,
       personalBekannt,
       abschnittJeEinheit,
+      onRueckmeldung,
     ],
   );
   const spalten = useMemo(() => einheitenSpalten(spaltenKontext, oeffne), [spaltenKontext, oeffne]);
@@ -972,6 +1002,13 @@ export default function KraefteuebersichtPage() {
   const blickZeile = blickKey
     ? (einheitZeilen(rasterVoll).find((z) => z.key === blickKey) ?? null)
     : null;
+  // Im Seitenblick steht der Ausweg immer: ohne Recht gesperrt mit Kurzgrund (M16).
+  const rueckmeldungImBlick: RueckmeldungErfassen | null =
+    !meldungenLesbar || !blickZeile || blickZeile.einheitId == null || !einsatzQuery.data
+      ? null
+      : onRueckmeldung
+        ? { onOeffnen: () => onRueckmeldung(blickZeile) }
+        : { gesperrt: einsatzRechteGrund(einsatzQuery.data, NUR_LEITUNG_FUEHRUNG_MITARBEIT) };
 
   const leerText =
     // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
@@ -1333,10 +1370,19 @@ export default function KraefteuebersichtPage() {
         sprungGesperrt={sprungGesperrt}
         abschnittVon={spaltenKontext.abschnittVon}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
+        rueckmeldungErfassen={rueckmeldungImBlick}
         onSchliessen={() => {
           setBlickKey(null);
           setMarkiert(null);
         }}
+      />
+      <RueckmeldungDialog
+        einsatzId={einsatzId}
+        einheit={rueckmeldungFuer}
+        einheiten={einheitenQuery.data ?? []}
+        abschnitte={abschnitteQuery.data ?? []}
+        ohneLagemeldungsart={istMitarbeit(einsatzQuery.data)}
+        onSchliessen={() => setRueckmeldungFuer(null)}
       />
     </div>
   );

@@ -608,6 +608,32 @@ pub struct HinweisEinheiten {
     pub durch_einheit_id: Option<i64>,
 }
 
+/// Ein Hinweis trägt seinen Ausweg (LLH-2274): „Rückmeldung überfällig“ öffnet den Seitenblick
+/// der Einheit in der Kräfteübersicht, wo „Rückmeldung erfassen“ bereitsteht. Ist die
+/// Kräfteübersicht im Einsatz ausgeblendet, bleibt der Sprung zur Einheit.
+async fn rueckmeldung_pfad(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: Bezug,
+) -> Result<String, AppError> {
+    let org_id: Option<i64> = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_optional(pool)
+        .await?;
+    let Some(org_id) = org_id else {
+        return Ok(pfad(einsatz_id, bezug));
+    };
+    let ausgeblendet =
+        crate::einsatz::berechtigung::load_ausgeblendete_module(pool, einsatz_id, org_id).await?;
+    if ausgeblendet.contains("kraefteuebersicht") {
+        return Ok(pfad(einsatz_id, bezug));
+    }
+    Ok(format!(
+        "/einsaetze/{einsatz_id}/kraefteuebersicht?einheit={}",
+        bezug.id
+    ))
+}
+
 /// Bildet den Text einer Benachrichtigung ohne festgehaltene Einheit, siehe
 /// [`bilden_mit_einheit`].
 pub async fn bilden(
@@ -691,6 +717,10 @@ pub async fn bilden_mit_einheit(
     // Eine Anfrage vor Ort beantwortet das Paneel „Führung“ auf den Einsatzdaten (LLH-1678).
     let pfad = if art == BenachrichtigungArt::FuehrungAngefragt {
         format!("/einsaetze/{einsatz_id}/einsatzdaten")
+    } else if art == BenachrichtigungArt::RueckmeldungUeberfaellig
+        && bezug.typ == BenachrichtigungBezugTyp::Einheit
+    {
+        rueckmeldung_pfad(pool, einsatz_id, bezug).await?
     } else {
         pfad(einsatz_id, bezug)
     };
