@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { helferApkLink, helferKanal } from './helferBezug';
+import { HELFER_TESTFLIGHT_LINK, helferApkLink, helferKanal } from './helferBezug';
 
 /** Bezugswege der Helfer-App (LLH-2373, ADR-0150). */
 describe('helferBezug', () => {
@@ -19,5 +19,10 @@ describe('helferBezug', () => {
       'https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-stabil/lifeline-helfer.apk',
     );
     expect(helferApkLink('1.0.0-rc.1')).toBeNull();
+  });
+
+  it('nennt den öffentlichen TestFlight-Link der Gruppe „Extern“ (LLH-2400)', () => {
+    // Ein öffentlicher Link hat immer diese Form; ein Tippfehler darf nicht auf die Weiche.
+    expect(HELFER_TESTFLIGHT_LINK).toMatch(/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/);
   });
 });

@@ -50,9 +50,9 @@ Einladung (`/helfer`, `frontend/src/geraet/helferBezug.ts`) zeigt beide unter �
   - Gruppe **„Intern“** verteilt automatisch jeden Stand (nur Mitglieder des Teams, die dort
     eingetragen sind).
   - Gruppe **„Extern“** bekommt nur Beta- und stabile Stände, mit **öffentlichem Link**
-    (`https://testflight.apple.com/join/…`): jede Apple-ID, bis 10.000 Personen, ohne Zugang zu App
-    Store Connect. Externe sehen einen Stand erst nach Apples Beta-Prüfung; meist braucht nur der
-    erste Build einer neuen `HELFER_VERSION` die volle Prüfung.
+    (`https://testflight.apple.com/join/BHQQMKzq`): jede Apple-ID, bis 10.000 Personen, ohne
+    Zugang zu App Store Connect. Externe sehen einen Stand erst nach Apples Beta-Prüfung; meist
+    braucht nur der erste Build einer neuen `HELFER_VERSION` die volle Prüfung.
   - Auf dem Gerät „TestFlight“ aus dem App Store laden, den Link öffnen und „Lifeline Helfer“
     installieren. Ein Build läuft in TestFlight nach 90 Tagen ab; jedes Release bringt einen neuen.
 - **Android:** eine signierte APK an den GitHub-Releases, ohne Konto zu laden, nicht bei Google
@@ -154,9 +154,10 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
    Einreichen ab und `verteilen` wird rot. Unter **Beta-App-Review** einen Zugang hinterlegen:
    eine Einladung eines Testservers (höchstens 72 Stunden gültig) mit Server und Code in der
    Notiz; bei einer Ablehnung wegen eines abgelaufenen Codes neu erzeugen.
-4. Den öffentlichen Link aus dem ersten grünen Lauf (Zusammenfassung von `verteilen`, oder App
-   Store Connect → TestFlight → „Extern“) in `HELFER_TESTFLIGHT_LINK`
-   (`frontend/src/geraet/helferBezug.ts`) eintragen. Bis dahin nennt die Seite für das iPhone nur
+4. Den öffentlichen Link der Gruppe „Extern“ (Zusammenfassung von `verteilen`, oder App Store
+   Connect → TestFlight → „Extern“) in `HELFER_TESTFLIGHT_LINK`
+   (`frontend/src/geraet/helferBezug.ts`) eintragen. Erledigt (LLH-2400):
+   `https://testflight.apple.com/join/BHQQMKzq`. Ohne Link nennt die Seite für das iPhone nur
    „iPhone: über TestFlight“.
 5. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die
