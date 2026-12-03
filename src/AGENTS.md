@@ -1214,6 +1214,22 @@ sie stehen nur dort.
   Rolle. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfEinsatzLeiten` nimmt darum keinen
   Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
 
+## Backend — Stammdaten lesen (LLH-2380)
+
+Org-weite Stammdaten liest nicht jedes angemeldete Konto. Eine Leseroute nimmt einen der zwei
+Extraktoren aus `src/auth/session.rs`, nie `CurrentUser` allein:
+- **`PersonalLeser`** für Personendaten mit Kontakt (heute `GET /api/personnel`): Admin oder
+  Führungskraft (`darf_admin_bereich`), sonst Einsatzleitung oder Führungspersonal eines
+  laufenden Einsatzes der eigenen Org. Mitarbeit und Beobachter nicht.
+- **`StammdatenLeser`** für den übrigen Bestand (Fahrzeuge, Material samt Kategorien, externe
+  Stellen samt Kanälen, Einheiten-Vorlagen): zusätzlich jedes Mitglied eines Einsatzes der
+  eigenen Org, auch eines abgeschlossenen. Die Seite Material und die Einsatzdaten laden den
+  Bestand für jede Einsatzrolle.
+- Ein Konto ohne System-, Org- und Einsatzrolle bekommt auf beiden 403. Offen bleiben nur
+  abgeleitete Vorschlagslisten ohne Personen (`/api/personnel-suggestions`,
+  `/api/vehicle-suggestions`). Nachweis `tests/stammdaten_lesen.rs`; Betriebssicht in
+  `docs/betrieb-oidc.md`.
+
 ## Backend — Einsatz anlegen mit Mitgliedern (LLH-1820)
 
 Entwurf `docs/superpowers/specs/2026-11-19-efvk5rbs-verwaltung-uebersicht-mitglieder-design.md`;

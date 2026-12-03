@@ -4,7 +4,7 @@
 //! `STAMMDATEN_PFADE`).
 
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{AdminUser, StammdatenLeser};
 use crate::error::AppError;
 use crate::externe_stelle::repo::{self, NeueStelle, StellePatch};
 use crate::externe_stelle::{ExterneStelle, ExterneStelleArt, BEZEICHNUNG_MAX, KURZ_MAX};
@@ -29,7 +29,7 @@ pub struct ListQuery {
 /// aktiven.
 pub async fn list(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Vec<ExterneStelle>>, AppError> {
     let nur_aktive = q.nur_aktive.unwrap_or(true);
@@ -163,7 +163,7 @@ fn pruefe_adresse(kanal: KanalArt, roh: &str) -> Result<String, AppError> {
 /// GET /api/external-agencies/{id}/channels — Adressen einer Stelle der eigenen Organisation.
 pub async fn kanal_list(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<Json<Vec<ExterneStelleKanal>>, AppError> {
     Ok(Json(kanal::list(&state.pool, benutzer.org_id, id).await?))
@@ -179,7 +179,7 @@ pub struct KanalQuery {
 /// Organisation mit ihrer Stelle (Auswahl im Senden-Dialog).
 pub async fn kanal_sammlung(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     Query(q): Query<KanalQuery>,
 ) -> Result<Json<Vec<KanalMitStelle>>, AppError> {
     let arten: Vec<KanalArt> = match &q.channel {

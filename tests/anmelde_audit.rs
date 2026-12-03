@@ -1086,7 +1086,7 @@ async fn zweiter_login_vor_freischaltung_bleibt_abgewiesen() {
 }
 
 #[tokio::test]
-async fn nach_freischaltung_liest_sso_konto_personal_und_fahrzeuge() {
+async fn freigeschaltetes_sso_konto_ohne_rolle_liest_weder_personal_noch_fahrzeuge() {
     oidc_aktivieren();
     let (app, pool) = setup_mit_pool().await;
     freigeschaltetes_sso_konto(&app, &pool, "state-erstlogin-frei").await;
@@ -1097,9 +1097,14 @@ async fn nach_freischaltung_liest_sso_konto_personal_und_fahrzeuge() {
         &antwort.cookies,
         lifeline_hub::auth::session::SESSION_COOKIE,
     );
+    // Freigeschaltet heißt angemeldet, nicht berechtigt: ohne Rolle keine Stammdaten (LLH-2380).
+    assert_eq!(
+        anfrage(&app, "GET", "/api/auth/me", &cookie, None).await.0,
+        StatusCode::OK
+    );
     for uri in ["/api/personnel", "/api/vehicles"] {
         let (status, _) = anfrage(&app, "GET", uri, &cookie, None).await;
-        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(status, StatusCode::FORBIDDEN, "{uri}");
     }
 }
 

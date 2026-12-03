@@ -4,7 +4,10 @@ use axum::http::StatusCode;
 use serde_json::Value;
 
 use crate::common;
-use common::{anfrage, benutzer_anlegen, fremde_org_anlegen, login_cookie, setup, setup_mit_pool};
+use common::{
+    anfrage, benutzer_anlegen, einsatz_anlegen, fremde_org_anlegen, login_cookie, rolle_setzen,
+    setup, setup_mit_pool,
+};
 
 const PFAD: &str = "/api/external-agencies";
 
@@ -241,7 +244,10 @@ async fn kein_admin_darf_nicht_schreiben() {
     )
     .await;
     let kanal_id = json["id"].as_i64().unwrap();
-    benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    // Lesen braucht eine Rolle (LLH-2380): Erika arbeitet in einem Einsatz mit.
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    rolle_setzen(&app, &admin, einsatz, erika_id, "mitarbeit").await;
     let erika = login_cookie(&app, "erika", "erikapw1").await;
 
     let (status, _) = kanal_anlegen(
@@ -270,7 +276,7 @@ async fn kein_admin_darf_nicht_schreiben() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    // Lesen darf jeder der Org.
+    // Lesen darf jedes Einsatzmitglied der Org.
     let (status, liste) = anfrage(
         &app,
         "GET",
@@ -301,7 +307,9 @@ async fn fremde_org_sieht_404() {
     .await;
     let kanal_a = json["id"].as_i64().unwrap();
 
-    let (org_b, _) = fremde_org_anlegen(&pool, "Org B", "bert", "bertpw123", "keine").await;
+    // Führungskraft von Org B: darf lesen (LLH-2380), sieht aber nur die eigene Org.
+    let (org_b, _) =
+        fremde_org_anlegen(&pool, "Org B", "bert", "bertpw123", "fuehrungskraft").await;
     let stelle_b = repo::create(
         &pool,
         org_b,
