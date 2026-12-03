@@ -2246,6 +2246,14 @@ export default function Datensicht<T extends object, const K extends string>(
             // am Handy und Tablet schob das die Zahlspalten aus dem Bild (`betreuung-stellen-schmal`).
             // Der Ort bleibt die Kennungszelle (LFH-676, keine eigene Spalte); die Höhe des Knopfs
             // folgt weiter der Dichte, die Trefffläche bleibt also.
+            //
+            // Fehlt neben der Kennung der Platz, bricht zuerst die Kennung samt ihren Marken um und
+            // der Auslöser bleibt neben ihr (LLH-2279), mittig wie neben dem Typ als zweiter Zeile
+            // (LLH-1790): Die Hülle wächst von 0 bis zu ihrer natürlichen Breite (`max-content`),
+            // nimmt also nur, was neben dem Auslöser frei ist. Erst wenn daneben nicht einmal ihr
+            // längstes Wort passt, rutscht der Auslöser darunter. Ohne die Hülle rechnete der
+            // Umbruch mit der ganzen Breite der Kennung, und schon eine Marke „ad-hoc“ zu viel schob
+            // „Details“ in eine eigene, dritte Zeile (Fahrzeugliste bei 1440 px: 72 statt 62 px).
             render: (wert: unknown, zeile: T, index: number) => (
               <div
                 data-lfh="datensicht-aufklapp-zelle"
@@ -2266,7 +2274,13 @@ export default function Datensicht<T extends object, const K extends string>(
                       }
                 }
               >
-                {ersteZelle(wert, zeile, index)}
+                {ausloeserNeben ? (
+                  <div style={{ flex: '1 1 0%', maxWidth: 'max-content' }}>
+                    {ersteZelle(wert, zeile, index)}
+                  </div>
+                ) : (
+                  ersteZelle(wert, zeile, index)
+                )}
                 {aufklappAusloeser(zeile, false)}
               </div>
             ),
