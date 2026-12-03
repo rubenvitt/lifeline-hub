@@ -61,9 +61,13 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
 pub const GRUND_SELBSTANMELDUNG_GESCHLOSSEN: &str = "enrollment_closed";
 
-/// Wert von `reason` im 409 des Beitretens an einem Spiegel: die Vermittlung an die führende
-/// Instanz fehlt noch (LLH-2392).
+/// Wert von `reason` im 409 des Beitretens an einem Spiegel, den die Heimat nicht vermitteln kann
+/// (Direktkopplung oder ein ELW ohne die Fähigkeit `helfer_vermittlung`, LLH-2392).
 pub const GRUND_VERMITTLUNG_FEHLT: &str = "relay_unsupported";
+
+/// So lange nennt `GET /api/helper-devices/me` den Grund der zuletzt beendeten Kopplung
+/// ([`load_letzter_ende_grund`]).
+pub const LETZTES_ENDE_STUNDEN: i64 = 24;
 
 /// Ein Spiegel-Einsatz gilt als erreichbar, wenn sich die führende Instanz in dieser Frist
 /// gemeldet hat (`instanz_kopplung.zuletzt_gesehen_at`, Spec „Erreichbarkeit“: 3 min).
@@ -384,6 +388,10 @@ pub struct HelferGeraetEinsatz {
     /// Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem
     /// eigenen Einsatz immer `true`.
     pub reachable: bool,
+    /// Ein Beitreten ist möglich: an einem eigenen Einsatz immer, an einem Spiegel nur, wenn die
+    /// Heimat ihn vermitteln kann (`vermittlung::hub::is_vermittelbar`, LLH-2392). Sonst zeigt
+    /// die App „Anmeldung nur vor Ort per QR“.
+    pub relay_supported: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -395,6 +403,7 @@ struct EinsatzZeile {
     relayed: bool,
     gegenstelle: Option<String>,
     gegenstelle_erreichbar: bool,
+    vermittelbar: bool,
 }
 
 /// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
@@ -406,12 +415,13 @@ pub async fn einsaetze(
     pool: &SqlitePool,
     org_id: i64,
 ) -> Result<Vec<HelferGeraetEinsatz>, AppError> {
-    let zeilen: Vec<EinsatzZeile> = sqlx::query_as(
+    let zeilen: Vec<EinsatzZeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
                 NULLIF(TRIM(e.einsatzort), '') AS location, e.begonnen_at AS started_at, \
                 e.spiegel <> 0 AS relayed, ik.gegenueber_name AS gegenstelle, \
                 COALESCE(ik.zustand = 'aktiv' AND ik.zuletzt_gesehen_at > datetime('now', ?), 0) \
-                    AS gegenstelle_erreichbar \
+                    AS gegenstelle_erreichbar, \
+                COALESCE({}, 0) AS vermittelbar \
          FROM einsatz e \
          LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
@@ -421,11 +431,13 @@ pub async fn einsaetze(
            AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
                                   AND iko.widerrufen_at IS NULL)) \
          ORDER BY e.begonnen_at DESC, e.id DESC",
-    )
+        crate::helfer::vermittlung::hub::KOPPLUNG_VERMITTELT_SQL
+    )))
     .bind(format!("-{ERREICHBAR_SEKUNDEN} seconds"))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
+    let vermittlung_aktiv = crate::helfer::vermittlung::is_aktiv();
     Ok(zeilen
         .into_iter()
         .map(|z| HelferGeraetEinsatz {
@@ -439,6 +451,7 @@ pub async fn einsaetze(
                 Some(crate::instanz::name().to_string())
             },
             reachable: !z.relayed || z.gegenstelle_erreichbar,
+            relay_supported: !z.relayed || (vermittlung_aktiv && z.vermittelbar),
             relayed: z.relayed,
         })
         .collect())
@@ -448,7 +461,8 @@ pub async fn einsaetze(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelbstanmeldungStand {
     /// Laufend, eigene Organisation, Selbstanmeldung an. `vermittelt`: ein Spiegel, den eine
-    /// andere Instanz führt (Beitreten 409 `relay_unsupported` bis LLH-2392).
+    /// andere Instanz führt; Beitreten nur, wenn er vermittelbar ist
+    /// (`vermittlung::hub::is_vermittelbar`), sonst 409 `relay_unsupported`.
     Offen { vermittelt: bool },
     /// Laufend, eigene Organisation, Selbstanmeldung aus (409 `enrollment_closed`).
     Geschlossen,
@@ -509,6 +523,31 @@ pub async fn offene_kopplungen(
     .bind(geraet_id)
     .fetch_all(&mut *conn)
     .await?)
+}
+
+/// Der gemerkte Grund (`geraet_kopplung.ende_grund`, LLH-2392), mit dem die jüngste Helfer-Kopplung
+/// des Geräts in den letzten [`LETZTES_ENDE_STUNDEN`] beendet wurde. Maßgeblich ist allein die
+/// jüngste Kopplung (höchste `id`): Ist sie offen, abgelaufen oder am Status beendet (beides ohne
+/// `widerrufen_at`), liegt ihr Widerruf länger zurück oder trägt sie keinen Grund (etwa ein
+/// Widerruf durch die Leitung), ist es `None`. Der Grund einer älteren Kopplung gilt nie.
+pub async fn load_letzter_ende_grund(
+    pool: &SqlitePool,
+    geraet_id: i64,
+) -> Result<Option<crate::helfer::anmeldung::HelferEndeGrund>, AppError> {
+    let grund: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT CASE WHEN widerrufen_at > datetime('now', ?) THEN ende_grund END \
+         FROM geraet_kopplung \
+         WHERE helfer_geraet_id = ? AND ansicht = 'helfer' \
+         ORDER BY id DESC LIMIT 1",
+    )
+    .bind(format!("-{LETZTES_ENDE_STUNDEN} hours"))
+    .bind(geraet_id)
+    .fetch_optional(pool)
+    .await?;
+    // Ein Wert, den diese Version nicht kennt, gilt wie keiner (CHECK in Migration 0417).
+    Ok(grund
+        .flatten()
+        .and_then(|g| crate::helfer::anmeldung::HelferEndeGrund::parse(&g)))
 }
 
 /// Prüft in der Schreibtransaktion des Aufrufers, dass das Gerät noch freigeschaltet ist. Der

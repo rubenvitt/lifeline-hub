@@ -7,7 +7,11 @@
 //! - [`deliver`] (nach dem Erteilen und nach einer Berichtigung) zählt die noch nicht
 //!   ausgelieferten Zeilen (`helfer_gesendet IS NULL`), meldet allen Zielen live und schickt den
 //!   Zielen, für die der Auftrag neu ist, einen iOS-Push über das Relais.
-//! - [`notify_changed`] (Quittung, Aufhebung) meldet nur live.
+//! - [`deliver_vermittelt`] (LLH-2392) stellt am Spiegel des Hubs einen Auftrag, dessen
+//!   Empfängerzeilen ein Abgleich eben eingefügt hat, den vermittelten Helfer-Kopplungen zu, ohne
+//!   `helfer_gesendet` zu setzen.
+//! - [`notify_changed`] (Quittung, Aufhebung) meldet nur live; am Spiegel des Hubs tut das
+//!   [`notify_vermittelt_changed`] für die vermittelten Helfer-Kopplungen nach einem Abgleich.
 //! - [`erinnern`] (LLH-2157) schickt den iOS-Push nach [`ERINNERUNG_NACH_S`] erneut an die
 //!   Ziele, für die der Auftrag noch offen ist (keine eigene Zeile quittiert, nicht aufgehoben,
 //!   Kopplung bestätigt). Nur im Speicher: ein Neustart des Servers lässt ausstehende
@@ -18,6 +22,7 @@
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::helfer::auftraege::{EIGENE_ZEILE, PAGER_EMPFAENGER};
+use crate::live::LiveHub;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use std::collections::BTreeMap;
@@ -159,28 +164,77 @@ async fn zaehle_neue_zeilen(
     Ok(())
 }
 
-async fn deliver_inner(state: &AppState, einsatz_id: i64, auftrag_id: i64) -> Result<(), AppError> {
-    let ziele = resolve(&state.pool, einsatz_id, auftrag_id).await?;
-    zaehle_neue_zeilen(&state.pool, auftrag_id, &ziele).await?;
-    state
-        .live
-        .melde_helfer_auftrag(ziele.iter().map(|z| z.kopplung_id).collect(), auftrag_id);
+async fn deliver_mit_inner(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+) -> Result<(), AppError> {
+    let ziele = resolve(pool, einsatz_id, auftrag_id).await?;
+    zaehle_neue_zeilen(pool, auftrag_id, &ziele).await?;
+    melde_und_pushe(pool, live, einsatz_id, auftrag_id, &ziele).await
+}
+
+/// Meldet allen `ziele` live und schickt denen, für die der Auftrag neu ist, den iOS-Push samt
+/// Erinnerungen.
+async fn melde_und_pushe(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    ziele: &[PagerZiel],
+) -> Result<(), AppError> {
+    live.melde_helfer_auftrag(ziele.iter().map(|z| z.kopplung_id).collect(), auftrag_id);
     let neu: Vec<&PagerZiel> = ziele.iter().filter(|z| z.is_new).collect();
-    if neu.is_empty() || state.live.ios_push().is_none() {
+    if neu.is_empty() || live.ios_push().is_none() {
         return Ok(());
     }
-    push_an(&state.pool, &state.live, einsatz_id, auftrag_id, &neu, None).await?;
+    push_an(pool, live, einsatz_id, auftrag_id, &neu, None).await?;
     let kopplungen: Vec<i64> = neu.iter().map(|z| z.kopplung_id).collect();
     let abstaende = erinnerung_abstaende(&ERINNERUNG_NACH_S);
     tokio::spawn(erinnern(
-        state.pool.clone(),
-        state.live.clone(),
+        pool.clone(),
+        live.clone(),
         einsatz_id,
         auftrag_id,
         kopplungen,
         abstaende,
     ));
     Ok(())
+}
+
+/// Die Ziele eines Auftrags am Spiegel, an die der Hub ihn vermittelt zustellt: vermittelte,
+/// bestätigte Kopplungen, deren eigene Zeilen eine aus `neue_zeilen` enthalten. Neu
+/// (`is_new`, Push) ist der Auftrag für ein Ziel, wenn alle seine eigenen Zeilen neu sind, wie
+/// `helfer_gesendet IS NULL` bei [`deliver`].
+async fn vermittelte_ziele(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    neue_zeilen: &[i64],
+) -> Result<Vec<PagerZiel>, AppError> {
+    let vermittelt: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung \
+         WHERE einsatz_id = ? AND vermittelt_an IS NOT NULL AND helfer_zustand = 'aktiv'",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    if vermittelt.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(resolve(pool, einsatz_id, auftrag_id)
+        .await?
+        .into_iter()
+        .filter(|z| {
+            vermittelt.contains(&z.kopplung_id)
+                && z.empfaenger_ids.iter().any(|e| neue_zeilen.contains(e))
+        })
+        .map(|mut z| {
+            z.is_new = z.empfaenger_ids.iter().all(|e| neue_zeilen.contains(e));
+            z
+        })
+        .collect())
 }
 
 /// Schickt den iOS-Push des Auftrags an die Anmeldungen der Ziele (`w`: Stufe einer Erinnerung).
@@ -290,8 +344,97 @@ pub async fn erinnern(
 /// Stellt einen erteilten oder berichtigten Auftrag zu: zählt neue Zeilen, meldet live, schickt
 /// iOS-Push an die Ziele, für die er neu ist. Fehler loggt es nur.
 pub async fn deliver(state: &AppState, einsatz_id: i64, auftrag_id: i64) {
-    if let Err(e) = deliver_inner(state, einsatz_id, auftrag_id).await {
+    deliver_mit(&state.pool, &state.live, einsatz_id, auftrag_id).await;
+}
+
+/// Kern von [`deliver`], ohne `AppState`.
+pub async fn deliver_mit(pool: &SqlitePool, live: &LiveHub, einsatz_id: i64, auftrag_id: i64) {
+    if let Err(e) = deliver_mit_inner(pool, live, einsatz_id, auftrag_id).await {
         tracing::warn!(einsatz_id, auftrag_id, fehler = %e, "Zustellung an Helfer-Apps fehlgeschlagen");
+    }
+}
+
+/// Stellt einen Auftrag am Spiegel den vermittelten Helfer-Apps zu (LLH-2392, Entscheidung 9),
+/// nach dem Commit eines Abgleichs, der seine Empfängerzeilen `neue_zeilen` eben eingefügt hat:
+/// live an jedes Ziel, das eine davon trifft, iOS-Push wie bei [`deliver`]. Setzt
+/// `helfer_gesendet` nicht: Am Spiegel sperrt der Schutz-Auslöser das UPDATE, und nur das
+/// Übernehmen schreibt dort. Doppelt geht nichts hinaus, weil eine Zeile nur einmal neu eingefügt
+/// wird. Liefert die Kopplungen, denen er den Auftrag gemeldet hat. Fehler loggt es nur.
+pub async fn deliver_vermittelt(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    neue_zeilen: &[i64],
+) -> Vec<i64> {
+    let ergebnis = async {
+        let ziele = vermittelte_ziele(pool, einsatz_id, auftrag_id, neue_zeilen).await?;
+        melde_und_pushe(pool, live, einsatz_id, auftrag_id, &ziele).await?;
+        Ok::<_, AppError>(ziele.into_iter().map(|z| z.kopplung_id).collect())
+    }
+    .await;
+    ergebnis.unwrap_or_else(|e| {
+        tracing::warn!(einsatz_id, auftrag_id, fehler = %e, "Vermittelte Zustellung an Helfer-Apps fehlgeschlagen");
+        Vec::new()
+    })
+}
+
+/// Die vermittelten Kopplungen, denen am Spiegel eine Änderung des Auftrags gilt: bestätigt,
+/// mit eigener Zeile wie bei [`kopplungen`] (auch bei aufgehobenem Auftrag), und mit `zeilen`
+/// nur die, deren eigene Zeilen eine davon enthalten. `None` heißt: der Auftrag selbst ist
+/// geändert, er gilt allen.
+async fn vermittelte_kopplungen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    zeilen: Option<&[i64]>,
+) -> Result<Vec<i64>, AppError> {
+    let treffer: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT gk.id, ae.id FROM auftrag a \
+         JOIN einsatz e ON e.id = a.einsatz_id \
+         JOIN geraet_kopplung gk ON gk.einsatz_id = a.einsatz_id \
+         JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+         WHERE a.id = ? AND a.einsatz_id = ? AND gk.vermittelt_an IS NOT NULL \
+           AND {PAGER_EMPFAENGER} AND {EIGENE_ZEILE} \
+         ORDER BY gk.id"
+    )))
+    .bind(auftrag_id)
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    let mut ids: Vec<i64> = treffer
+        .into_iter()
+        .filter(|(_, zeile)| zeilen.is_none_or(|z| z.contains(zeile)))
+        .map(|(kopplung, _)| kopplung)
+        .collect();
+    ids.dedup();
+    Ok(ids)
+}
+
+/// Meldet am Spiegel eine Änderung eines Auftrags, die ein Abgleich eben übernommen hat
+/// (Aufhebung, Berichtigung, Quittung am ELW), den vermittelten Helfer-Apps, deren Ziel sie trifft
+/// (LLH-2392): wie [`notify_changed`] nur live, ohne Push und ohne `helfer_gesendet`
+/// (Entscheidung 9). `zeilen`: die geänderten Empfängerzeilen; `None`, wenn der Auftrag selbst
+/// geändert ist. `ausser`: Kopplungen, denen [`deliver_vermittelt`] ihn in diesem Abgleich schon
+/// gemeldet hat. Fehler loggt es nur.
+pub async fn notify_vermittelt_changed(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    zeilen: Option<&[i64]>,
+    ausser: &[i64],
+) {
+    match vermittelte_kopplungen(pool, einsatz_id, auftrag_id, zeilen).await {
+        Ok(mut ids) => {
+            ids.retain(|id| !ausser.contains(id));
+            if !ids.is_empty() {
+                live.melde_helfer_auftrag(ids, auftrag_id);
+            }
+        }
+        Err(e) => {
+            tracing::warn!(einsatz_id, auftrag_id, fehler = %e, "Vermittelte Helfer-Apps nicht gemeldet");
+        }
     }
 }
 

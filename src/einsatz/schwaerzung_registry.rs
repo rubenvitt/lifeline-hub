@@ -40,6 +40,10 @@ pub enum Strategie {
     /// (`abschnitte` der Vorlagendokumente, LFH-701). Ein Text-Platzhalter wäre kein gültiges
     /// JSON; das leere Array heißt „keine Abschnitte“.
     LeeresJsonArray,
+    /// `col = '{}'` — NOT-NULL-Spalte mit einem JSON-Objekt (`daten` des Vermittlungs-Ausgangs,
+    /// LLH-2392). Ein Text-Platzhalter wäre kein gültiges JSON; das leere Objekt heißt „ohne
+    /// Inhalt“.
+    LeeresJsonObjekt,
     /// Die ganze Zeile wird gelöscht. Für Tabellen, deren Nutzlast selbst PII ist und die kein
     /// Skelett tragen; CASCADE räumt abhängige Zeilen mit.
     ZeileLoeschen,
@@ -3349,6 +3353,33 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("telefon", Strategie::NullSetzen, Z_EINSATZ),
             retain("helfer_geraet_id", G_FK),
             retain("ortung_gewuenscht", G_KONFIG),
+            // Vermittlung über den Hub (0417, LLH-2392): Kopplungen und Zähler sind Struktur, die
+            // ferne Kennung ein Zufallswert ohne Personenbezug; der quittierte Stand trägt das
+            // Profil und fällt mit ihm.
+            retain("vermittelt_an", G_FK),
+            retain("instanz_kopplung_id", G_FK),
+            retain("ferne_kennung", "Zufällige Kennung der vermittelten Kopplung (UUID, kein Personenbezug)"),
+            retain("vermittlung_meldung_bis", G_ZAEHLER),
+            scrub("vermittlung_quittiert", Strategie::NullSetzen, Z_EINSATZ),
+            retain("ende_grund", G_ENUM),
+        ],
+    },
+    // Ausgang der Vermittlung am Hub (0417, LLH-2392): Meldungen an das ELW, bis es sie quittiert.
+    // `daten` trägt das Profil und die Position der Kraft und fällt mit dem Einsatz.
+    TabellenRegel {
+        tabelle: "helfer_vermittlung_ausgang",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("instanz_kopplung_id", G_FK),
+            retain("einsatz_id", G_SCOPE),
+            retain("kopplung_id", G_FK),
+            retain("ferne_kennung", "Zufällige Kennung der vermittelten Kopplung (UUID, kein Personenbezug)"),
+            retain("art", G_ENUM),
+            scrub("daten", Strategie::LeeresJsonObjekt, Z_EINSATZ),
+            retain("erstellt_at", G_ZEIT),
         ],
     },
     // Helfer-Einladung (Helfer-App, 0373): QR-Code eines Einsatzes, nur sein SHA-256.
@@ -4065,6 +4096,7 @@ pub(super) fn set_zuweisungen(scrubs: &[(&'static str, Strategie)]) -> (Vec<Stri
                 platzhalter_binds += 1;
             }
             Strategie::LeeresJsonArray => sets.push(format!("{spalte} = '[]'")),
+            Strategie::LeeresJsonObjekt => sets.push(format!("{spalte} = '{{}}'")),
             Strategie::ZeileLoeschen | Strategie::ZeileEinzelnLoeschen => {
                 unreachable!("ZeileLoeschen ist kein Spalten-Scrub")
             }

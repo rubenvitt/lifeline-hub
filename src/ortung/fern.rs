@@ -207,7 +207,7 @@ async fn antworten(
 
 /// Bucht `wert` vom Restplatz ab, wenn er hineinpasst: seine serialisierte Länge und ein Komma.
 /// Das Komma fehlt vor dem ersten Element einer Liste; die Rechnung schätzt also nach oben.
-fn passt<T: Serialize>(rest: &mut usize, wert: &T) -> bool {
+pub(crate) fn passt<T: Serialize>(rest: &mut usize, wert: &T) -> bool {
     let kosten = serde_json::to_vec(wert)
         .map_or(usize::MAX, |v| v.len())
         .saturating_add(1);

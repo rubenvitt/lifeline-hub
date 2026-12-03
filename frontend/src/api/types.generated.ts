@@ -4836,9 +4836,17 @@ export interface components {
             phone?: string | null;
             /** @description Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil. */
             qualifications: string[];
+            /**
+             * @description Am ELW (LLH-2392): Name der Instanz, über die das Helfergerät angemeldet ist
+             *     (`instanz_kopplung.gegenueber_name`); fehlt bei einer Kopplung dieser Instanz.
+             */
+            relayed_by?: string | null;
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
-            /** @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR. */
+            /**
+             * @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR;
+             *     auch jede vermittelte Kopplung (`relayed_by`).
+             */
             via_device: boolean;
             /** @description Die Kraft hat „Mich orten lassen“ gewählt. */
             wants_tracking: boolean;
@@ -4869,7 +4877,7 @@ export interface components {
          *     abgelehnte Kopplung, die noch eine Sitzung hätte.
          * @enum {string}
          */
-        HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out";
+        HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out" | "lead_changed";
         /** @description Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal. */
         HelferGeraetAntrag: {
             /**
@@ -4927,6 +4935,12 @@ export interface components {
              *     eigenen Einsatz immer `true`.
              */
             reachable: boolean;
+            /**
+             * @description Ein Beitreten ist möglich: an einem eigenen Einsatz immer, an einem Spiegel nur, wenn die
+             *     Heimat ihn vermitteln kann (`vermittlung::hub::is_vermittelbar`, LLH-2392). Sonst zeigt
+             *     die App „Anmeldung nur vor Ort per QR“.
+             */
+            relay_supported: boolean;
             /** @description Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung. */
             relayed: boolean;
             /** @description Beginn (`begonnen_at`), UTC im SQLite-Format. */
@@ -4934,6 +4948,7 @@ export interface components {
         };
         /** @description Antwort auf `GET /api/helper-devices/me`. */
         HelferGeraetSelbstAnzeige: {
+            last_end_reason: components["schemas"]["HelferEndeGrund"] | null;
             /** @description Name der Organisation, bei der das Gerät beantragt ist. */
             org_name: string;
             shared: boolean;
@@ -5023,7 +5038,19 @@ export interface components {
             is_tracker: boolean;
             paused: boolean;
             person?: components["schemas"]["HelferPerson"] | null;
+            /**
+             * @description Die führende Instanz hat sich in den letzten
+             *     [`ERREICHBAR_SEKUNDEN`](crate::helfer::geraet::ERREICHBAR_SEKUNDEN) gemeldet; sonst zeigt
+             *     die App, dass die Anmeldung zugestellt wird, sobald sie sich meldet. Ohne Vermittlung
+             *     immer `true`.
+             */
+            reachable: boolean;
             reason?: components["schemas"]["HelferEndeGrund"] | null;
+            /**
+             * @description Die Kopplung ist an die Instanz vermittelt, die den Einsatz führt (LLH-2392): diese
+             *     Instanz ist nur die Heimat des Geräts.
+             */
+            relayed: boolean;
             /** @description Uhrzeit des Servers in derselben Form, für Restzeiten auf dem Gerät. */
             server_time: string;
             /** @description `beendet` kommt hier nicht vor: nach dem Ende ist die Sitzung ungültig (401). */

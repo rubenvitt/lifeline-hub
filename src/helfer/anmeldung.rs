@@ -39,7 +39,8 @@ wire_enum! {
     /// abgelehnte Kopplung, die noch eine Sitzung hätte.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
     pub enum HelferEndeGrund {
-        /// Der Einsatz ist beendet.
+        /// Der Einsatz ist beendet. Steht in `geraet_kopplung.ende_grund`, wenn der Abgleich die
+        /// Kopplung am abgeschlossenen Spiegel widerruft (`geraet::repo::widerrufe_am_spiegel`).
         EinsatzBeendet => "incident_closed",
         /// Die Leitung hat die Kopplung widerrufen.
         Widerrufen => "revoked",
@@ -49,6 +50,9 @@ wire_enum! {
         Abgelehnt => "rejected",
         /// Die Kraft hat sich abgemeldet.
         Abgemeldet => "signed_out",
+        /// Die Führung des Einsatzes ist gewechselt (LLH-2392); steht in
+        /// `geraet_kopplung.ende_grund` (CHECK in Migration 0417), wie `incident_closed`.
+        LeadChanged => "lead_changed",
     }
 }
 
@@ -100,6 +104,14 @@ pub struct HelferZustand {
     pub expires_at: String,
     /// Uhrzeit des Servers in derselben Form, für Restzeiten auf dem Gerät.
     pub server_time: String,
+    /// Die Kopplung ist an die Instanz vermittelt, die den Einsatz führt (LLH-2392): diese
+    /// Instanz ist nur die Heimat des Geräts.
+    pub relayed: bool,
+    /// Die führende Instanz hat sich in den letzten
+    /// [`ERREICHBAR_SEKUNDEN`](crate::helfer::geraet::ERREICHBAR_SEKUNDEN) gemeldet; sonst zeigt
+    /// die App, dass die Anmeldung zugestellt wird, sobald sie sich meldet. Ohne Vermittlung
+    /// immer `true`.
+    pub reachable: bool,
 }
 
 /// Ein wählbares Ziel vor dem Einlösen.
@@ -440,6 +452,8 @@ struct ZustandZeile {
     pausiert: bool,
     laeuft_ab_at: String,
     server_time: String,
+    relayed: bool,
+    erreichbar: bool,
 }
 
 /// Der eigene Zustand einer (gültigen) Helfer-Kopplung. Eine fremde Ansicht oder unbekannte
@@ -454,14 +468,22 @@ pub async fn zustand(pool: &SqlitePool, kopplung_id: i64) -> Result<HelferZustan
                 gk.ortungsgeraet <> 0 AS ortungsgeraet, \
                 gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, \
                 gk.pausiert_at IS NOT NULL AS pausiert, \
-                gk.laeuft_ab_at, datetime('now') AS server_time \
+                gk.laeuft_ab_at, datetime('now') AS server_time, \
+                gk.vermittelt_an IS NOT NULL AS relayed, \
+                COALESCE(ik.zustand = 'aktiv' AND ik.zuletzt_gesehen_at > datetime('now', ?), 0) \
+                    AS erreichbar \
          FROM geraet_kopplung gk \
          JOIN einsatz e ON e.id = gk.einsatz_id \
+         LEFT JOIN instanz_kopplung ik ON ik.id = gk.vermittelt_an \
          LEFT JOIN einsatz_einheit ee ON ee.id = gk.einheit_id \
          LEFT JOIN einsatz_fahrzeug ef ON ef.id = gk.fahrzeug_id \
          LEFT JOIN einsatz_personal ep ON ep.id = gk.person_id \
          LEFT JOIN personal p ON p.id = ep.personal_id \
          WHERE gk.id = ? AND gk.ansicht = 'helfer'"
+    ))
+    .bind(format!(
+        "-{} seconds",
+        crate::helfer::geraet::ERREICHBAR_SEKUNDEN
     ))
     .bind(kopplung_id)
     .fetch_optional(pool)
@@ -506,6 +528,8 @@ pub async fn zustand(pool: &SqlitePool, kopplung_id: i64) -> Result<HelferZustan
         paused: z.pausiert,
         expires_at: z.laeuft_ab_at,
         server_time: z.server_time,
+        reachable: !z.relayed || z.erreichbar,
+        relayed: z.relayed,
     })
 }
 

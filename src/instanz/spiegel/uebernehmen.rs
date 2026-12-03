@@ -69,6 +69,19 @@ pub struct Ergebnis {
     /// wurden; ihr Hinweis „zu groß“ ist damit erledigt (LLH-1630). Eine zurückgerollte
     /// Übernahme liefert ein neues, leeres Ergebnis.
     pub erledigt: Vec<(String, String)>,
+    /// Empfängerzeilen eines Auftrags, die diese Übernahme neu eingefügt hat, als
+    /// `(einsatz_id, auftrag_id, auftrag_empfaenger.id)` (LLH-2392, Entscheidung 9). Nach dem
+    /// Commit stellt der Hub die Aufträge an sie den vermittelten Helfer-Apps zu
+    /// (`helfer::pager::deliver_vermittelt`); eine Zeile ist nur einmal neu.
+    pub neue_empfaenger: Vec<(i64, i64, i64)>,
+    /// Empfängerzeilen, die diese Übernahme an einer bestehenden Zeile geändert hat, wie
+    /// [`Self::neue_empfaenger`] (Quittung, Annahme am ELW). Nach dem Commit meldet der Hub sie den
+    /// vermittelten Helfer-Apps, deren Ziel sie trifft, nur live
+    /// (`helfer::pager::notify_vermittelt_changed`).
+    pub geaenderte_empfaenger: Vec<(i64, i64, i64)>,
+    /// Aufträge, deren bestehende Zeile diese Übernahme geändert hat (Aufhebung, Berichtigung), als
+    /// `(einsatz_id, auftrag_id)`; nur live an alle vermittelten Helfer-Apps des Auftrags.
+    pub geaenderte_auftraege: Vec<(i64, i64)>,
 }
 
 /// Ein nullbarer Verweis, der erst nach allen Zeilen gesetzt wird.
@@ -426,7 +439,9 @@ async fn uebernehme_zeilen(
                     keep_mitarbeit(conn, t, e, &mut werte).await?;
                     strip_funktion(conn, t, einsatz_id, &mut werte).await?;
                     match zeile_schreiben(conn, t, einsatz_id, &z.schluessel, &werte).await {
-                        Ok(lokal) => {
+                        Ok((lokal, eingefuegt)) => {
+                            merke_auftragszeile(conn, t, einsatz_id, &lokal, eingefuegt, ergebnis)
+                                .await?;
                             ergebnis.kategorien.insert(t.kategorie);
                             ergebnis
                                 .erledigt
@@ -1391,14 +1406,51 @@ async fn snapshot_bilder(
     Ok(Value::from(doc.to_string()))
 }
 
-/// Schreibt eine abgebildete Zeile und hält ihre Herkunft fest; liefert den lokalen Schlüssel.
+/// Merkt eine eben geschriebene Zeile eines Auftrags für die vermittelte Zustellung (LLH-2392):
+/// eine eingefügte Empfängerzeile in [`Ergebnis::neue_empfaenger`], eine geänderte in
+/// [`Ergebnis::geaenderte_empfaenger`], einen geänderten Auftrag in
+/// [`Ergebnis::geaenderte_auftraege`]. Ein eingefügter Auftrag zählt nicht: Neu ist er erst mit
+/// seinen Empfängerzeilen.
+async fn merke_auftragszeile(
+    conn: &mut SqliteConnection,
+    t: &Tabelle,
+    einsatz_id: i64,
+    lokal: &str,
+    eingefuegt: bool,
+    ergebnis: &mut Ergebnis,
+) -> Result<(), AppError> {
+    let Ok(id) = lokal.parse::<i64>() else {
+        return Ok(());
+    };
+    match (t.name, eingefuegt) {
+        ("auftrag", false) => ergebnis.geaenderte_auftraege.push((einsatz_id, id)),
+        ("auftrag_empfaenger", _) => {
+            let auftrag_id: i64 =
+                sqlx::query_scalar("SELECT auftrag_id FROM auftrag_empfaenger WHERE id = ?")
+                    .bind(id)
+                    .fetch_one(&mut *conn)
+                    .await?;
+            let ziel = if eingefuegt {
+                &mut ergebnis.neue_empfaenger
+            } else {
+                &mut ergebnis.geaenderte_empfaenger
+            };
+            ziel.push((einsatz_id, auftrag_id, id));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Schreibt eine abgebildete Zeile und hält ihre Herkunft fest; liefert ihren lokalen Schlüssel und
+/// ob sie neu eingefügt wurde (bei einem zusammengesetzten Schlüssel nie).
 async fn zeile_schreiben(
     conn: &mut SqliteConnection,
     t: &Tabelle,
     einsatz_id: i64,
     fremd: &str,
     werte: &[(String, Value)],
-) -> Result<String, AppError> {
+) -> Result<(String, bool), AppError> {
     sqlx::query("SAVEPOINT spiegel_zeile")
         .execute(&mut *conn)
         .await?;
@@ -1420,26 +1472,31 @@ async fn zeile_schreiben_innen(
     einsatz_id: i64,
     fremd: &str,
     werte: &[(String, Value)],
-) -> Result<String, AppError> {
+) -> Result<(String, bool), AppError> {
     let bekannt = abbildung::einsatz_lokal(conn, einsatz_id, t.name, fremd).await?;
     // Nur eine Zeile dieses Einsatzes: Eine veraltete Herkunft kann auf eine ID zeigen, die SQLite
     // in einem anderen Einsatz neu vergeben hat (LLH-2029).
     let einsatz = Some((art::einsatz_ausdruck(t.scoping, t.name), einsatz_id));
-    let lokal = match &t.schluessel {
+    let (lokal, eingefuegt) = match &t.schluessel {
         Schluessel::Spalte(pk) if pk == "id" => {
             let ohne_id: Vec<(String, Value)> =
                 werte.iter().filter(|(s, _)| s != "id").cloned().collect();
             match bekannt {
-                Some(l) if update(conn, t.name, &ohne_id, "id", &l, einsatz).await? > 0 => l,
-                _ => insert_mit_blob(conn, t, &ohne_id).await?.to_string(),
+                Some(l) if update(conn, t.name, &ohne_id, "id", &l, einsatz).await? > 0 => {
+                    (l, false)
+                }
+                _ => (insert_mit_blob(conn, t, &ohne_id).await?.to_string(), true),
             }
         }
         Schluessel::Rowid => match bekannt {
-            Some(l) if update(conn, t.name, werte, "rowid", &l, einsatz).await? > 0 => l,
-            _ => insert_mit_blob(conn, t, werte).await?.to_string(),
+            Some(l) if update(conn, t.name, werte, "rowid", &l, einsatz).await? > 0 => (l, false),
+            _ => (insert_mit_blob(conn, t, werte).await?.to_string(), true),
         },
-        Schluessel::Spalte(pk) => upsert(conn, t, werte, std::slice::from_ref(pk)).await?,
-        Schluessel::Spalten(pk) => upsert(conn, t, werte, pk).await?,
+        Schluessel::Spalte(pk) => (
+            upsert(conn, t, werte, std::slice::from_ref(pk)).await?,
+            false,
+        ),
+        Schluessel::Spalten(pk) => (upsert(conn, t, werte, pk).await?, false),
     };
     sqlx::query(
         "INSERT OR REPLACE INTO spiegel_herkunft (einsatz_id, art, fremder_schluessel, lokaler_schluessel) \
@@ -1451,7 +1508,7 @@ async fn zeile_schreiben_innen(
     .bind(&lokal)
     .execute(&mut *conn)
     .await?;
-    Ok(lokal)
+    Ok((lokal, eingefuegt))
 }
 
 fn binde<'q>(

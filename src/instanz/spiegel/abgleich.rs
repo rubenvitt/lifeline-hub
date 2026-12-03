@@ -31,6 +31,13 @@ pub struct Uebernommen {
     pub einsaetze: Vec<i64>,
     /// Davon neu angelegte Spiegel (Einsatzliste der Org).
     pub neu: Vec<i64>,
+    /// Empfängerzeilen, die diese Übernahme neu eingefügt hat (`Ergebnis::neue_empfaenger`), für
+    /// die vermittelte Zustellung an Helfer-Apps (LLH-2392).
+    pub neue_empfaenger: Vec<(i64, i64, i64)>,
+    /// Geänderte Empfängerzeilen (`Ergebnis::geaenderte_empfaenger`), nur live gemeldet.
+    pub geaenderte_empfaenger: Vec<(i64, i64, i64)>,
+    /// Geänderte Aufträge (`Ergebnis::geaenderte_auftraege`), nur live gemeldet.
+    pub geaenderte_auftraege: Vec<(i64, i64)>,
 }
 
 /// Die Org-Kennung, unter der eine Lieferung reist: immer die Kennung der erreichten Seite, wie in
@@ -327,6 +334,15 @@ async fn uebernehme_alle(
         if let Some(id) = erg.einsatz_id {
             save_hinweis(conn, id, &erg.hinweise, &erg.erledigt).await?;
         }
+        uebernommen
+            .neue_empfaenger
+            .extend(erg.neue_empfaenger.iter().copied());
+        uebernommen
+            .geaenderte_empfaenger
+            .extend(erg.geaenderte_empfaenger.iter().copied());
+        uebernommen
+            .geaenderte_auftraege
+            .extend(erg.geaenderte_auftraege.iter().copied());
         if let Some(id) = erg.einsatz_id {
             if !erg.kategorien.is_empty() {
                 uebernommen.einsaetze.push(id);
@@ -635,6 +651,12 @@ pub async fn handle_abgleich(
             tracking_candidates_wanted: Vec::new(),
             tracking_positions: Vec::new(),
             tracking_candidates: Vec::new(),
+            helfer_meldungen: Vec::new(),
+            helfer_entscheid_quittungen: Vec::new(),
+            helfer_positionen: Vec::new(),
+            helfer_meldung_quittungen: Vec::new(),
+            helfer_entscheide: Vec::new(),
+            helfer_positionen_gewuenscht: Vec::new(),
         })
     })?;
     // Fahrzeugortung (LLH-2119, LLH-2144): nach dem Commit, damit ein Fehler dort den Abgleich
@@ -645,7 +667,14 @@ pub async fn handle_abgleich(
     // lehnte das Gegenüber die ganze Antwort ab.
     crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
+    antwort.helfer_entscheid_quittungen = helfer_entscheide_anwenden(pool, kopplung, anfrage).await;
+    // Nach den Entscheiden, damit ein Helfer, den dasselbe Paket bestätigt, den Auftrag bekommt.
+    helfer_auftraege_zustellen(pool, live, &uebernommen).await;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
+    let schon_belegt = belegt(&antwort);
+    helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
+    let schon_belegt = belegt(&antwort);
+    helfer_positionen_liefern(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
         (antwort.tracking_positions, antwort.tracking_candidates) =
             crate::ortung::fern::answer_requests(
@@ -675,6 +704,199 @@ pub async fn handle_abgleich(
     lebensende::abraeumen_nach_commit(pool, Some(live), &abzuraeumen).await;
     super::hinweis::ausfuehren(pool, live, hinweis_folgen).await;
     Ok(antwort)
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach dem Commit wie die
+/// Ortung: erst die quittierten Meldungen aus dem Ausgang löschen, dann die offenen in den Platz
+/// stellen, den die Antwort bis [`SPIEGEL_MAX`] noch lässt (höchstens
+/// `HELFER_MELDUNGEN_BYTES_MAX`), nur an ein Gegenüber mit der Fähigkeit. Ein Fehler hält den
+/// Abgleich nicht an: Die Meldung bleibt im Ausgang und kommt mit dem nächsten.
+async fn helfer_meldungen_zustellen(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::ausgang;
+    if let Err(e) =
+        ausgang::delete_quittiert(pool, kopplung.id, &anfrage.helfer_meldung_quittungen).await
+    {
+        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Quittungen nicht übernommen");
+    }
+    if !kopplung.gegenueber_helfer_vermittlung {
+        return;
+    }
+    // Das Feld fehlt leer in der Antwort; sein Name und die Klammern kommen zur Belegung dazu.
+    let huelle = r#","helfer_meldungen":[]"#.len();
+    match ausgang::list_offene(
+        pool,
+        kopplung.id,
+        SPIEGEL_MAX.saturating_sub(belegt + huelle),
+    )
+    .await
+    {
+        Ok(meldungen) => antwort.helfer_meldungen = meldungen,
+        Err(e) => {
+            tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Meldungen nicht zugestellt");
+        }
+    }
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach den Meldungen: die
+/// gemerkten Positionen auf `helfer_positionen_gewuenscht`, im Platz, den die Helferfelder der
+/// Antwort bis `HELFER_ANTWORT_BYTES_MAX` und die Antwort bis [`SPIEGEL_MAX`] noch lassen.
+/// Angefragt werden nur so viele Kennungen, wie Positionen höchstens hineinpassen
+/// (`positionen::POSITION_BYTES_MAX`): Was der Puffer herausgibt, geht so auch hinaus. Ein Fehler
+/// hält den Abgleich nicht an; das Log trägt nur Kopplung und Status, nie Koordinaten.
+async fn helfer_positionen_liefern(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::{positionen, HELFER_ANTWORT_BYTES_MAX};
+    if !crate::helfer::vermittlung::is_aktiv() || anfrage.helfer_positionen_gewuenscht.is_empty() {
+        return;
+    }
+    let huelle = r#","helfer_positionen":[]"#.len();
+    let helfer = serde_json::to_vec(&antwort.helfer_meldungen)
+        .map_or(usize::MAX, |v| v.len())
+        .saturating_add(
+            serde_json::to_vec(&antwort.helfer_entscheid_quittungen)
+                .map_or(usize::MAX, |v| v.len()),
+        );
+    let platz = SPIEGEL_MAX
+        .saturating_sub(belegt.saturating_add(huelle))
+        .min(HELFER_ANTWORT_BYTES_MAX.saturating_sub(helfer.saturating_add(huelle)));
+    let anzahl =
+        (platz / positionen::POSITION_BYTES_MAX).min(anfrage.helfer_positionen_gewuenscht.len());
+    if anzahl == 0 {
+        return;
+    }
+    match positionen::beantworte(
+        pool,
+        kopplung,
+        &anfrage.helfer_positionen_gewuenscht[..anzahl],
+    )
+    .await
+    {
+        Ok(liste) => {
+            let mut rest = platz;
+            antwort.helfer_positionen = liste
+                .into_iter()
+                .take_while(|p| crate::ortung::fern::passt(&mut rest, p))
+                .collect();
+        }
+        Err(e) => {
+            tracing::warn!(
+                kopplung_id = kopplung.id,
+                status = e.status().as_u16(),
+                "Vermittlung: Positionen nicht geliefert"
+            );
+        }
+    }
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 3), erreichte Seite nach dem Commit der
+/// Übernahme, damit ein Ziel aus demselben Paket schon übersetzbar ist: die Entscheide des ELW an
+/// die vermittelten Kopplungen. Liefert die Quittungen; ein Fehler hält den Abgleich nicht an,
+/// das ELW schickt die Entscheide dann mit der nächsten Runde erneut. Eine Instanz ohne die
+/// Fähigkeit wendet nichts an und quittiert nichts.
+async fn helfer_entscheide_anwenden(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+) -> Vec<String> {
+    if !crate::helfer::vermittlung::is_aktiv() || anfrage.helfer_entscheide.is_empty() {
+        return Vec::new();
+    }
+    let ergebnis = match pool.acquire().await {
+        Ok(mut conn) => {
+            crate::helfer::vermittlung::hub::wende_entscheide_an(
+                &mut conn,
+                kopplung,
+                &anfrage.helfer_entscheide,
+            )
+            .await
+        }
+        Err(e) => Err(e.into()),
+    };
+    ergebnis.unwrap_or_else(|e| {
+        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
+        Vec::new()
+    })
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 9), erreichte Seite nach dem Commit: Je
+/// Auftrag mit Empfängerzeilen, die diese Übernahme neu eingefügt hat, stellt der Hub ihn den
+/// vermittelten Helfer-Apps zu, deren Ziel eine davon trifft ([`pager::deliver_vermittelt`]). Hat
+/// sie den Auftrag oder eine bestehende Empfängerzeile geändert (Aufhebung, Berichtigung, Quittung
+/// am ELW), meldet er das den übrigen getroffenen vermittelten Helfer-Apps nur live
+/// ([`pager::notify_vermittelt_changed`]), wie `notify_changed` am ELW; so lädt die App neu. Eine
+/// Instanz ohne die Fähigkeit stellt nichts zu.
+///
+/// [`pager::deliver_vermittelt`]: crate::helfer::pager::deliver_vermittelt
+/// [`pager::notify_vermittelt_changed`]: crate::helfer::pager::notify_vermittelt_changed
+async fn helfer_auftraege_zustellen(
+    pool: &SqlitePool,
+    live: &crate::live::LiveHub,
+    uebernommen: &Uebernommen,
+) {
+    use crate::helfer::pager;
+    use std::collections::{BTreeMap, BTreeSet};
+    if !crate::helfer::vermittlung::is_aktiv() {
+        return;
+    }
+    /// Je Auftrag: neue Zeilen, ob der Auftrag selbst geändert ist, geänderte Zeilen.
+    #[derive(Default)]
+    struct JeAuftrag {
+        neu: Vec<i64>,
+        auftrag_geaendert: bool,
+        geaendert: BTreeSet<i64>,
+    }
+    let mut je_auftrag: BTreeMap<(i64, i64), JeAuftrag> = BTreeMap::new();
+    for (einsatz_id, auftrag_id, zeile) in &uebernommen.neue_empfaenger {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .neu
+            .push(*zeile);
+    }
+    for (einsatz_id, auftrag_id, zeile) in &uebernommen.geaenderte_empfaenger {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .geaendert
+            .insert(*zeile);
+    }
+    for (einsatz_id, auftrag_id) in &uebernommen.geaenderte_auftraege {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .auftrag_geaendert = true;
+    }
+    for ((einsatz_id, auftrag_id), a) in je_auftrag {
+        let zugestellt = if a.neu.is_empty() {
+            Vec::new()
+        } else {
+            pager::deliver_vermittelt(pool, live, einsatz_id, auftrag_id, &a.neu).await
+        };
+        if a.auftrag_geaendert || !a.geaendert.is_empty() {
+            let geaendert: Vec<i64> = a.geaendert.into_iter().collect();
+            let zeilen = (!a.auftrag_geaendert).then_some(geaendert.as_slice());
+            pager::notify_vermittelt_changed(
+                pool,
+                live,
+                einsatz_id,
+                auftrag_id,
+                zeilen,
+                &zugestellt,
+            )
+            .await;
+        }
+    }
 }
 
 // ── Meldende Seite ───────────────────────────────────────────────────────────────────────────
@@ -710,6 +932,9 @@ pub async fn abgleich_einmal(
     // Quittungen der Mitarbeit-Nachträge aus der Antwort; sie gehen mit der nächsten Runde
     // hinaus (LLH-2007).
     let mut mitarbeit_quittungen: Vec<i64> = Vec::new();
+    // Quittungen der Meldungen des Hubs zur Vermittlung der Helfergeräte (LLH-2392); sie gehen
+    // mit der nächsten Runde hinaus.
+    let mut helfer_meldung_quittungen: Vec<i64> = Vec::new();
     for runde in 0..RUNDEN_MAX {
         let jetzt = crate::zeit::jetzt();
         let anfrage = crate::write_retry!(pool, |conn| {
@@ -779,6 +1004,12 @@ pub async fn abgleich_einmal(
                 tracking_candidates_wanted,
                 tracking_positions: Vec::new(),
                 tracking_candidates: Vec::new(),
+                helfer_meldungen: Vec::new(),
+                helfer_entscheid_quittungen: Vec::new(),
+                helfer_positionen: Vec::new(),
+                helfer_meldung_quittungen: helfer_meldung_quittungen.clone(),
+                helfer_entscheide: Vec::new(),
+                helfer_positionen_gewuenscht: Vec::new(),
             })
         })
         .map_err(fehler)?;
@@ -786,6 +1017,28 @@ pub async fn abgleich_einmal(
         // die gerufene Seite in ihrer letzten Antwort gestellt hat. Außerhalb der
         // Schreibtransaktion, rein lesend, im Platz bis `SPIEGEL_MAX`.
         let mut anfrage = anfrage;
+        // Vermittlung der Helfergeräte (LLH-2392, Entscheidung 3): der Stand jeder fernen
+        // Kopplung, die der Hub noch nicht so quittiert hat; bis zur Antwort nur hier gehalten.
+        if crate::helfer::vermittlung::is_aktiv() {
+            anfrage.helfer_entscheide =
+                crate::helfer::vermittlung::fern::sammle_entscheide(pool, kopplung)
+                    .await
+                    .unwrap_or_else(|e| {
+                        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht gesammelt");
+                        Vec::new()
+                    });
+            // Positionen nur in der ersten Runde, wie die Fahrzeugortung: der Hub gibt jede nur
+            // einmal heraus.
+            if runde == 0 {
+                anfrage.helfer_positionen_gewuenscht =
+                    crate::helfer::vermittlung::fern::positionen_gewuenscht(pool, kopplung)
+                        .await
+                        .unwrap_or_else(|e| {
+                            tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Positionen nicht angefragt");
+                            Vec::new()
+                        });
+            }
+        }
         if runde == 0 {
             if let Some(offen) = crate::ortung::fern::pending_requests(pool, kopplung.id) {
                 let belegt = serde_json::to_vec(&anfrage).map_or(SPIEGEL_MAX, |v| v.len());
@@ -937,6 +1190,19 @@ pub async fn abgleich_einmal(
             .await;
         // Nach dem Commit der Antwortübernahme und in eigener Transaktion; fehlerfrei nach außen.
         crate::ortung::fern::apply_answer(pool, &eigen, kopplung, &antwort).await;
+        if !anfrage.helfer_entscheide.is_empty() {
+            if let Err(e) = crate::helfer::vermittlung::fern::merke_quittiert(
+                pool,
+                kopplung,
+                &anfrage.helfer_entscheide,
+                &antwort.helfer_entscheid_quittungen,
+            )
+            .await
+            {
+                // Ohne Merker gehen dieselben Entscheide noch einmal; der Hub wendet sie harmlos an.
+                tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Quittungen der Entscheide nicht gemerkt");
+            }
+        }
         // Über eine Direktkopplung: die Anfragen der gerufenen Seite für den nächsten Abgleich.
         crate::ortung::fern::remember_requests(pool, kopplung, &antwort);
         // Anträge an Einsätze, die hier geführt werden; die Quittungen gehen mit der nächsten
@@ -953,6 +1219,39 @@ pub async fn abgleich_einmal(
                 }
             }
         }
+        // Vermittlung der Helfergeräte (LLH-2392): außerhalb der Schreibtransaktion wie die
+        // Anträge. Eine Instanz ohne die Fähigkeit verarbeitet und quittiert nichts.
+        helfer_meldung_quittungen =
+            if crate::helfer::vermittlung::is_aktiv() && !antwort.helfer_meldungen.is_empty() {
+                crate::helfer::vermittlung::fern::verarbeite_meldungen(
+                    pool,
+                    router,
+                    kopplung,
+                    &antwort.helfer_meldungen,
+                )
+                .await
+                .map_err(fehler)?
+            } else {
+                Vec::new()
+            };
+        // Positionen nach den Meldungen: ein `fortgesetzt` aus demselben Paket gilt dann schon.
+        // Fehlerfrei nach außen; das Log trägt nur Kopplung und Status, nie Koordinaten.
+        if crate::helfer::vermittlung::is_aktiv() && !antwort.helfer_positionen.is_empty() {
+            if let Err(e) = crate::helfer::vermittlung::fern::schreibe_positionen(
+                pool,
+                router,
+                kopplung,
+                &antwort.helfer_positionen,
+            )
+            .await
+            {
+                tracing::warn!(
+                    kopplung_id = kopplung.id,
+                    status = e.status().as_u16(),
+                    "Vermittlung: Positionen des Hubs nicht geschrieben"
+                );
+            }
+        }
         abgerufen = antwort.abrufe;
         let weiter = !abgerufen.is_empty()
             || !antwort.anhang_teile.is_empty()
@@ -960,6 +1259,7 @@ pub async fn abgleich_einmal(
             || !geloescht_offen.is_empty()
             || !bruch_antworten.is_empty()
             || !mitarbeit_quittungen.is_empty()
+            || !helfer_meldung_quittungen.is_empty()
             || hinweise_mehr;
         if !weiter || runde + 1 == RUNDEN_MAX {
             break;

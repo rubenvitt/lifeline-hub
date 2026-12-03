@@ -3,6 +3,7 @@
 use super::{code, Bindungsart, Funktionsansicht, GeraetKontext, Stelle, HOECHSTENS_STUNDEN};
 use crate::auth::PASSWORT_HASH_SSO_ONLY;
 use crate::error::AppError;
+use crate::helfer::anmeldung::HelferEndeGrund;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -308,6 +309,12 @@ pub struct NeueHelferKopplung<'a> {
     pub helfer_geraet_id: Option<i64>,
     /// Die Kraft will geortet werden („Mich orten lassen“).
     pub ortung_gewuenscht: bool,
+    /// Hub: die Instanzkopplung, an die das Beitreten an einem Spiegel vermittelt wird
+    /// (LLH-2392); `None` für eine lokale Kopplung.
+    pub vermittelt_an: Option<i64>,
+    /// Hub: zufällige Kennung der vermittelten Kopplung beim ELW (UUID v4); nur mit
+    /// `vermittelt_an`.
+    pub ferne_kennung: Option<&'a str>,
 }
 
 /// Ergebnis von [`anlegen_helfer`].
@@ -341,9 +348,10 @@ pub async fn anlegen_helfer(
         "INSERT INTO geraet_kopplung \
            (einsatz_id, benutzer_id, ansicht, einheit_id, fahrzeug_id, bezeichnung, anzeigename, \
             erstellt_von, laeuft_ab_at, gekoppelt_at, helfer_zustand, einladung_id, \
-            person_gewuenscht, qualifikationen, telefon, helfer_geraet_id, ortung_gewuenscht) \
+            person_gewuenscht, qualifikationen, telefon, helfer_geraet_id, ortung_gewuenscht, \
+            vermittelt_an, ferne_kennung) \
          VALUES (?, ?, 'helfer', ?, ?, ?, ?, ?, datetime('now', ?), datetime('now'), \
-                 'unbestaetigt', ?, ?, ?, ?, ?, ?) \
+                 'unbestaetigt', ?, ?, ?, ?, ?, ?, ?, ?) \
          RETURNING id, laeuft_ab_at",
     )
     .bind(neu.einsatz_id)
@@ -360,6 +368,8 @@ pub async fn anlegen_helfer(
     .bind(neu.telefon)
     .bind(neu.helfer_geraet_id)
     .bind(neu.ortung_gewuenscht)
+    .bind(neu.vermittelt_an)
+    .bind(neu.ferne_kennung)
     .fetch_one(&mut *conn)
     .await?;
     ereignis(
@@ -375,6 +385,89 @@ pub async fn anlegen_helfer(
         benutzer_id,
         laeuft_ab_at,
     })
+}
+
+/// Eingabe für eine ferne Helfer-Kopplung am ELW (LLH-2392): Der Hub hat ein Helfergerät für einen
+/// Einsatz angemeldet, den diese Instanz führt. Profil schon geprüft
+/// (`helfer::anmeldung::check_profil`), Ziel schon in die eigene Zeile übersetzt.
+pub struct NeueFerneKopplung<'a> {
+    pub einsatz_id: i64,
+    /// Die Instanzkopplung zum Hub, der die Kopplung vermittelt.
+    pub instanz_kopplung_id: i64,
+    /// Kennung der Kopplung beim Hub (UUID v4).
+    pub ferne_kennung: &'a str,
+    pub anzeigename: &'a str,
+    /// Kommagetrennt wie [`NeueHelferKopplung::qualifikationen`].
+    pub qualifikationen: Option<&'a str>,
+    pub telefon: Option<&'a str>,
+    pub ziel: Option<HelferZielSpalte>,
+    pub ortung_gewuenscht: bool,
+    pub person_gewuenscht: bool,
+    /// Ablauf wie am Hub (`zeit::FORMAT`, UTC): Der Hub meldet das Ablaufen einer unbestätigten
+    /// Kopplung nicht, der eigene Ablauf beendet sie hier.
+    pub laeuft_ab_at: &'a str,
+    /// Die Selbstanmeldung ist hier geschlossen: gleich `abgelehnt` (und beendet) anlegen.
+    pub abgelehnt: bool,
+}
+
+/// Legt eine ferne Helfer-Kopplung am ELW an (eine Transaktion des Aufrufers, LLH-2392): ein
+/// Stellvertreter-Gerätekonto wie bei jeder Helfer-Kopplung, aber keine Sitzung und kein Code.
+/// Die App spricht nur mit dem Hub; ihre Schritte führt `helfer::vermittlung::fern` über die
+/// eigenen Routen aus. `erstellt_von` ist das Konto selbst, weil kein Mensch dieser Instanz die
+/// Anmeldung ausgelöst hat. Mit `abgelehnt` endet sie sofort wie ein Ablehnen
+/// ([`helfer_ablehnen`], handelnd das Konto selbst), ohne ETB. Liefert die Kopplungs-ID.
+pub async fn anlegen_ferne(
+    conn: &mut SqliteConnection,
+    n: NeueFerneKopplung<'_>,
+) -> Result<i64, AppError> {
+    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(n.einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let benutzer_id =
+        geraetekonto_anlegen(&mut *conn, org_id, Funktionsansicht::Helfer.label()).await?;
+    let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(n.ziel);
+    let kopplung_id: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung \
+           (einsatz_id, benutzer_id, ansicht, einheit_id, fahrzeug_id, bezeichnung, anzeigename, \
+            erstellt_von, laeuft_ab_at, gekoppelt_at, helfer_zustand, person_gewuenscht, \
+            qualifikationen, telefon, ortung_gewuenscht, instanz_kopplung_id, ferne_kennung) \
+         VALUES (?, ?, 'helfer', ?, ?, ?, ?, ?, ?, datetime('now'), 'unbestaetigt', ?, ?, ?, ?, \
+                 ?, ?) \
+         RETURNING id",
+    )
+    .bind(n.einsatz_id)
+    .bind(benutzer_id)
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(Funktionsansicht::Helfer.label())
+    .bind(n.anzeigename)
+    .bind(benutzer_id)
+    .bind(n.laeuft_ab_at)
+    .bind(n.person_gewuenscht)
+    .bind(n.qualifikationen)
+    .bind(n.telefon)
+    .bind(n.ortung_gewuenscht)
+    .bind(n.instanz_kopplung_id)
+    .bind(n.ferne_kennung)
+    .fetch_one(&mut *conn)
+    .await?;
+    ereignis(
+        &mut *conn,
+        kopplung_id,
+        KopplungEreignis::Eingeloest,
+        None,
+        None,
+    )
+    .await?;
+    if n.abgelehnt && !helfer_ablehnen(&mut *conn, kopplung_id, benutzer_id).await? {
+        // Nur bei einem Ablauf in der Vergangenheit; der Aufrufer legt solche nicht an.
+        return Err(AppError::UnprocessableEntity(
+            "Die ferne Kopplung ist schon abgelaufen".into(),
+        ));
+    }
+    Ok(kopplung_id)
 }
 
 /// Setzt das Ziel einer Helfer-Kopplung, nur im Zustand `unbestaetigt` (sonst 409: danach setzt
@@ -554,6 +647,17 @@ pub async fn verlaengern(
     laeuft_ab_at: &str,
     von: i64,
 ) -> Result<(), AppError> {
+    verlaengern_durch(conn, kopplung_id, laeuft_ab_at, Some(von)).await
+}
+
+/// [`verlaengern`] mit vielleicht fehlender handelnder Person: am Hub übernimmt eine vermittelte
+/// Kopplung das Ende, das die Leitung am ELW gesetzt hat (LLH-2392).
+pub async fn verlaengern_durch(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    laeuft_ab_at: &str,
+    von: Option<i64>,
+) -> Result<(), AppError> {
     fordere_offen(&mut *conn, kopplung_id).await?;
     sqlx::query("UPDATE geraet_kopplung SET laeuft_ab_at = ? WHERE id = ?")
         .bind(laeuft_ab_at)
@@ -569,7 +673,7 @@ pub async fn verlaengern(
         &mut *conn,
         kopplung_id,
         KopplungEreignis::Verlaengert,
-        Some(von),
+        von,
         None,
     )
     .await
@@ -593,6 +697,16 @@ pub async fn helfer_ablehnen(
     kopplung_id: i64,
     von: i64,
 ) -> Result<bool, AppError> {
+    helfer_ablehnen_durch(conn, kopplung_id, Some(von)).await
+}
+
+/// [`helfer_ablehnen`] mit vielleicht fehlender handelnder Person: am Hub übernimmt eine
+/// vermittelte Kopplung die Ablehnung der Leitung am ELW (LLH-2392).
+pub async fn helfer_ablehnen_durch(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    von: Option<i64>,
+) -> Result<bool, AppError> {
     let geaendert = sqlx::query(
         "UPDATE geraet_kopplung SET helfer_zustand = 'abgelehnt' \
          WHERE id = ? AND ansicht = 'helfer' AND helfer_zustand = 'unbestaetigt' \
@@ -605,13 +719,88 @@ pub async fn helfer_ablehnen(
     if geaendert == 0 {
         return Ok(false);
     }
-    beenden(conn, kopplung_id, Some(von), KopplungEreignis::Abgelehnt).await
+    beenden(conn, kopplung_id, von, KopplungEreignis::Abgelehnt).await
+}
+
+/// Hub (LLH-2392): übernimmt an einer vermittelten, offenen Helfer-Kopplung, was die Leitung am
+/// ELW bestätigt hat: Zustand `aktiv`, Ziel und zugeordnete Person (beide schon in die
+/// Spiegelzeile übersetzt) und Ortungsrolle, ohne handelnde Person und ohne Kraft oder ETB (die
+/// führt das ELW). `person` ist nur der Verweis, damit Aufträge an die Person die App erreichen.
+/// Ereignis `bestaetigt` nur bei einer Änderung; liefert die Kopplungen, deren Stand sich
+/// geändert hat.
+///
+/// Wird sie Ortungsgerät, verliert ein anderer vermittelter Halter desselben Ziels die Rolle hier
+/// vorher: Am ELW hat ihn derselbe Wechsel schon abgelöst, und sein eigener Entscheid kann
+/// später kommen (Ziel noch nicht übersetzbar, Paket voll). Sonst hielte der Teilindex
+/// `ux_helfer_ortung_*` den Entscheid auf.
+pub async fn helfer_vermittelt_bestaetigen(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    ziel: Option<HelferZielSpalte>,
+    person: Option<i64>,
+    ortungsgeraet: bool,
+) -> Result<Vec<i64>, AppError> {
+    let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(ziel);
+    let ortungsgeraet = ortungsgeraet && ziel.is_some();
+    let mut geaendert: Vec<i64> = Vec::new();
+    if ortungsgeraet {
+        geaendert = sqlx::query_scalar(
+            "UPDATE geraet_kopplung SET ortungsgeraet = 0 \
+             WHERE ansicht = 'helfer' AND ortungsgeraet = 1 AND widerrufen_at IS NULL \
+               AND vermittelt_an IS NOT NULL AND id <> ? \
+               AND einsatz_id = (SELECT einsatz_id FROM geraet_kopplung WHERE id = ?) \
+               AND (einheit_id = ? OR fahrzeug_id = ?) \
+             RETURNING id",
+        )
+        .bind(kopplung_id)
+        .bind(kopplung_id)
+        .bind(einheit_id)
+        .bind(fahrzeug_id)
+        .fetch_all(&mut *conn)
+        .await?;
+    }
+    let neu = sqlx::query(
+        "UPDATE geraet_kopplung SET helfer_zustand = 'aktiv', einheit_id = ?, fahrzeug_id = ?, \
+                person_id = ?, ortungsgeraet = ?, \
+                bestaetigt_at = COALESCE(bestaetigt_at, datetime('now')) \
+         WHERE id = ? AND ansicht = 'helfer' AND vermittelt_an IS NOT NULL \
+           AND widerrufen_at IS NULL AND helfer_zustand IN ('unbestaetigt', 'aktiv') \
+           AND NOT (helfer_zustand = 'aktiv' AND einheit_id IS ? AND fahrzeug_id IS ? \
+                    AND person_id IS ? AND ortungsgeraet = ?)",
+    )
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(person)
+    .bind(ortungsgeraet)
+    .bind(kopplung_id)
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(person)
+    .bind(ortungsgeraet)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        == 1;
+    if neu {
+        ereignis(
+            &mut *conn,
+            kopplung_id,
+            KopplungEreignis::Bestaetigt,
+            None,
+            None,
+        )
+        .await?;
+        geaendert.push(kopplung_id);
+    }
+    Ok(geaendert)
 }
 
 /// Widerruft jede offene Kopplung eines Spiegels, ohne handelnde Person (LLH-1814, Spec
 /// `einsatz-abschluss`, „Kopplung bleibt beendet“): Kopplungen werden nicht gespiegelt, und eine,
 /// die eine Führungsübergabe am abgebenden Ende stehen ließ, lebte sonst mit dem Wiederöffnen
-/// beim Führer wieder auf. Aufrufer ist die Übernahme (`instanz::spiegel::uebernehmen`).
+/// beim Führer wieder auf. Aufrufer ist die Übernahme (`instanz::spiegel::uebernehmen`), nur
+/// solange der Spiegel `abgeschlossen` steht; eine Helfer-Kopplung trägt deshalb den Grund
+/// `incident_closed` (am Hub die vermittelte, LLH-2392).
 pub async fn widerrufe_am_spiegel(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -623,17 +812,21 @@ pub async fn widerrufe_am_spiegel(
     .fetch_all(&mut *conn)
     .await?;
     for id in offene {
-        widerrufen_durch(&mut *conn, id, None).await?;
+        if widerrufen_durch(&mut *conn, id, None).await? {
+            set_ende_grund(conn, id, HelferEndeGrund::EinsatzBeendet).await?;
+        }
     }
     Ok(())
 }
 
 /// Widerruft jede offene Helfer-Kopplung des Einsatzes ohne handelnde Person, damit die
 /// Personenposition lokal fällt ([`crate::helfer::ende::beende_alle_im_einsatz`], Führungswechsel).
-/// Liefert die Kennungen der beendeten Kopplungen.
+/// `ende_grund` landet an jeder beendeten in `geraet_kopplung.ende_grund`. Liefert die Kennungen
+/// der beendeten Kopplungen.
 pub async fn widerrufe_helfer_im_einsatz(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
+    ende_grund: Option<HelferEndeGrund>,
 ) -> Result<Vec<i64>, AppError> {
     let offene: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM geraet_kopplung \
@@ -645,10 +838,29 @@ pub async fn widerrufe_helfer_im_einsatz(
     let mut beendet = Vec::new();
     for id in offene {
         if widerrufen_durch(&mut *conn, id, None).await? {
+            if let Some(grund) = ende_grund {
+                set_ende_grund(conn, id, grund).await?;
+            }
             beendet.push(id);
         }
     }
     Ok(beendet)
+}
+
+/// Merkt an einer Helfer-Kopplung, warum sie endete (`geraet_kopplung.ende_grund`, Wire-Wert
+/// von [`HelferEndeGrund`], CHECK in Migration 0417); `GET /api/helper-devices/me` nennt ihn
+/// (`last_end_reason`). Andere Ansichten bleiben ohne Grund.
+pub async fn set_ende_grund(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    grund: HelferEndeGrund,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE geraet_kopplung SET ende_grund = ? WHERE id = ? AND ansicht = 'helfer'")
+        .bind(grund.as_str())
+        .bind(kopplung_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
 }
 
 async fn widerrufen_durch(
@@ -675,7 +887,7 @@ pub async fn abmelden(
 /// Jeder Widerrufsweg endet hier; deshalb löscht diese Stelle auch die Personenposition einer
 /// Helfer-Kopplung ([`crate::helfer::ende::beende_ortung`]). Das Live-Ereignis meldet der
 /// Aufrufer (`routes::helfer::melde_helfer_ende`).
-async fn beenden(
+pub async fn beenden(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     von: Option<i64>,

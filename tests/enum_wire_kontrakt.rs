@@ -1299,6 +1299,7 @@ fn helfer_ende_grund_wire() {
         Abgelaufen => "expired",
         Abgelehnt => "rejected",
         Abgemeldet => "signed_out",
+        LeadChanged => "lead_changed",
     } in lifeline_hub::helfer::anmeldung::HelferEndeGrund::ALLE);
 }
 
@@ -1320,6 +1321,34 @@ fn helfer_geraet_zustand_wire() {
         Freigeschaltet => "approved",
         Gesperrt => "blocked",
     } in lifeline_hub::helfer::geraet::GeraetZustand::ALLE);
+}
+
+/// Vermittlung (LLH-2392): Art einer Meldung des Hubs an das ELW; = CHECK von
+/// `helfer_vermittlung_ausgang.art` (Migration 0417).
+#[test]
+fn helfer_meldung_art_wire() {
+    enum_wire!(lifeline_hub::helfer::vermittlung::MeldungArt {
+        Angemeldet => "angemeldet",
+        ZielGeaendert => "ziel_geaendert",
+        Abgemeldet => "abgemeldet",
+        Raus => "raus",
+        Pausiert => "pausiert",
+        Fortgesetzt => "fortgesetzt",
+        Quittung => "quittung",
+    } in lifeline_hub::helfer::vermittlung::MeldungArt::ALLE);
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392): Art eines Entscheids des ELW, nur informativ
+/// (`HelferEntscheid.art`).
+#[test]
+fn helfer_entscheid_art_wire() {
+    enum_wire!(lifeline_hub::helfer::vermittlung::EntscheidArt {
+        Bestaetigt => "bestaetigt",
+        Abgelehnt => "abgelehnt",
+        ZielGesetzt => "ziel_gesetzt",
+        Beendet => "beendet",
+        Verlaengert => "verlaengert",
+    } in lifeline_hub::helfer::vermittlung::EntscheidArt::ALLE);
 }
 
 #[test]

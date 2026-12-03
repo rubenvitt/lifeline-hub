@@ -2,6 +2,7 @@
 //! `POST /api/instance/mirror`. Jede Liste hat eine Obergrenze, das Ganze [`SPIEGEL_MAX`]; ein
 //! neues Feld kommt mit `serde(default)` hinzu, damit eine ältere Gegenseite es überliest.
 
+use crate::helfer::vermittlung::{self, HelferEntscheid, HelferMeldung, HelferPosition};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -123,6 +124,27 @@ pub struct SpiegelPaket {
     /// Antwort auf `tracking_candidates_wanted`, ohne Koordinaten.
     #[serde(default)]
     pub tracking_candidates: Vec<RemoteTrackingCandidates>,
+    /// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), Antwort des Hubs: Meldungen seines
+    /// Ausgangs an das ELW, älteste zuerst. Wie alle Helferfelder nur gesendet, wenn nicht leer;
+    /// ein älteres Gegenüber überliest sie.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_meldungen: Vec<HelferMeldung>,
+    /// Antwort des Hubs: Kennungen der Entscheide des ELW, die der Hub umgesetzt hat.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_entscheid_quittungen: Vec<String>,
+    /// Antwort des Hubs: Positionen auf `helfer_positionen_gewuenscht`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_positionen: Vec<HelferPosition>,
+    /// Anfrage des ELW: Kennungen der Meldungen aus `helfer_meldungen`, die das ELW verarbeitet
+    /// hat; der Hub löscht sie aus seinem Ausgang.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_meldung_quittungen: Vec<i64>,
+    /// Anfrage des ELW: Entscheide zu vermittelten Helfer-Kopplungen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_entscheide: Vec<HelferEntscheid>,
+    /// Anfrage des ELW: Kennungen, deren letzte Position das ELW braucht.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_positionen_gewuenscht: Vec<String>,
 }
 
 /// Höchstens so viele Ortungsanfragen je Paket beantwortet der Hub; Überzählige überliest er.
@@ -473,6 +495,91 @@ impl SpiegelPaket {
         {
             return Err("zu viele Ortungseinträge im Paket".into());
         }
+        // Vermittlung der Helfergeräte (LLH-2392): beide Paketrichtungen tragen die Felder. Kein
+        // Fehlertext nennt Kennung, Koordinaten oder Daten.
+        if self.helfer_meldungen.len() > vermittlung::HELFER_MELDUNGEN_MAX {
+            return Err(format!(
+                "mehr als {} Helfer-Meldungen im Paket",
+                vermittlung::HELFER_MELDUNGEN_MAX
+            ));
+        }
+        let quittungen = vermittlung::HELFER_QUITTUNGEN_MAX;
+        if self.helfer_meldung_quittungen.len() > quittungen
+            || self.helfer_entscheid_quittungen.len() > quittungen
+        {
+            return Err(format!(
+                "mehr als {quittungen} Quittungen der Helfer-Vermittlung im Paket"
+            ));
+        }
+        if self.helfer_entscheide.len() > vermittlung::HELFER_ENTSCHEIDE_MAX {
+            return Err(format!(
+                "mehr als {} Helfer-Entscheide im Paket",
+                vermittlung::HELFER_ENTSCHEIDE_MAX
+            ));
+        }
+        let positionen = vermittlung::HELFER_POSITIONEN_MAX;
+        if self.helfer_positionen.len() > positionen
+            || self.helfer_positionen_gewuenscht.len() > positionen
+        {
+            return Err(format!("mehr als {positionen} Helfer-Positionen im Paket"));
+        }
+        let gueltig = |k: &String| vermittlung::is_kennung_gueltig(k);
+        if !self.helfer_meldungen.iter().all(|m| gueltig(&m.kennung))
+            || !self.helfer_entscheide.iter().all(|e| gueltig(&e.kennung))
+            || !self.helfer_positionen.iter().all(|p| gueltig(&p.kennung))
+            || !self.helfer_positionen_gewuenscht.iter().all(gueltig)
+            || !self.helfer_entscheid_quittungen.iter().all(gueltig)
+        {
+            return Err(format!(
+                "Kennung eines Helfers über {} Byte oder nicht druckbares ASCII",
+                vermittlung::KENNUNG_BYTES_MAX
+            ));
+        }
+        if !self
+            .helfer_meldungen
+            .iter()
+            .all(|m| is_kennung_nennbar(&m.einsatz))
+        {
+            return Err("Helfer-Meldung mit ungültiger Einsatzkennung".into());
+        }
+        // Die Summen (`HELFER_ANFRAGE_BYTES_MAX`, `HELFER_ANTWORT_BYTES_MAX`) hält schon das Bauen
+        // des Pakets ein; hier nur die Längen der Textfelder ohne eigene Grenze.
+        let (art, zeit) = (vermittlung::ART_BYTES_MAX, vermittlung::ZEITPUNKT_BYTES_MAX);
+        if self
+            .helfer_meldungen
+            .iter()
+            .any(|m| m.art.len() > art || m.seit.len() > zeit)
+            || self.helfer_entscheide.iter().any(|e| e.art.len() > art)
+            || self
+                .helfer_positionen
+                .iter()
+                .any(|p| p.zeitpunkt.len() > zeit)
+        {
+            return Err(format!(
+                "Art über {art} oder Zeitpunkt über {zeit} Byte in einem Helferfeld"
+            ));
+        }
+        if !self
+            .helfer_meldungen
+            .iter()
+            .all(|m| vermittlung::is_daten_klein(&m.daten))
+            || !self
+                .helfer_entscheide
+                .iter()
+                .all(|e| vermittlung::is_daten_klein(&e.daten))
+        {
+            return Err(format!(
+                "Daten einer Helfer-Meldung oder eines Entscheids über {} Byte",
+                vermittlung::HELFER_DATEN_BYTES_MAX
+            ));
+        }
+        if !self
+            .helfer_positionen
+            .iter()
+            .all(HelferPosition::is_gueltig)
+        {
+            return Err("Helfer-Position außerhalb des Wertebereichs".into());
+        }
         if self.abrufe.len() > ANHAENGE_MAX || self.anhang_teile.len() > ANHAENGE_MAX {
             return Err(format!("mehr als {ANHAENGE_MAX} Anhänge im Paket"));
         }
@@ -683,6 +790,239 @@ mod tests {
             alle.len() + 2,
             "keine Maskierung"
         );
+    }
+
+    fn meldung(id: i64) -> HelferMeldung {
+        HelferMeldung {
+            id,
+            kennung: "00000000-0000-4000-8000-000000000001".into(),
+            einsatz: "elw/1-ab".into(),
+            art: vermittlung::MeldungArt::Abgemeldet.as_str().into(),
+            daten: serde_json::json!({}),
+            seit: "2026-12-03 08:00:00".into(),
+        }
+    }
+
+    fn position() -> HelferPosition {
+        HelferPosition {
+            kennung: "00000000-0000-4000-8000-000000000001".into(),
+            lat: 52.5,
+            lon: 13.4,
+            genauigkeit: Some(12.0),
+            zeitpunkt: "2026-12-03 08:00:00".into(),
+        }
+    }
+
+    /// LLH-2392: Eine Meldungsart, die diese Seite nicht kennt, macht das Paket nicht unlesbar
+    /// (additives Protokoll, `PROTOKOLL` bleibt 6): Sie ist als unbekannt erkennbar, die übrigen
+    /// Meldungen bleiben nutzbar.
+    #[test]
+    fn unbekannte_meldungsart_bricht_das_paket_nicht() {
+        let json = serde_json::json!({
+            "helfer_meldungen": [
+                {"id": 1, "kennung": "00000000-0000-4000-8000-000000000001",
+                 "einsatz": "elw/1-ab", "art": "standort", "daten": {"x": 1},
+                 "seit": "2026-12-03 08:00:00"},
+                {"id": 2, "kennung": "00000000-0000-4000-8000-000000000001",
+                 "einsatz": "elw/1-ab", "art": "raus", "daten": {},
+                 "seit": "2026-12-03 08:00:01"},
+            ],
+        });
+        let p: SpiegelPaket = serde_json::from_value(json).expect("Paket muss lesbar bleiben");
+        assert_eq!(p.helfer_meldungen.len(), 2);
+        assert_eq!(p.helfer_meldungen[0].art(), None, "unbekannt erkennbar");
+        assert_eq!(
+            p.helfer_meldungen[1].art(),
+            Some(vermittlung::MeldungArt::Raus)
+        );
+        assert!(
+            p.check().is_ok(),
+            "die Prüfung lässt die unbekannte Art durch"
+        );
+    }
+
+    /// LLH-2392: Anzahlen, Kennungen, Daten und Koordinaten der Helferfelder haben Grenzen.
+    #[test]
+    fn helferfelder_haben_grenzen() {
+        use vermittlung::{
+            HELFER_DATEN_BYTES_MAX, HELFER_ENTSCHEIDE_MAX, HELFER_MELDUNGEN_MAX,
+            HELFER_POSITIONEN_MAX, HELFER_QUITTUNGEN_MAX, KENNUNG_BYTES_MAX as HELFER_KENNUNG,
+        };
+        let entscheid = HelferEntscheid {
+            kennung: "00000000-0000-4000-8000-000000000001".into(),
+            art: "bestaetigt".into(),
+            daten: serde_json::json!({}),
+        };
+        let voll = SpiegelPaket {
+            helfer_meldungen: (0..HELFER_MELDUNGEN_MAX as i64).map(meldung).collect(),
+            helfer_entscheid_quittungen: vec!["k".into(); HELFER_QUITTUNGEN_MAX],
+            helfer_positionen: vec![position(); HELFER_POSITIONEN_MAX],
+            helfer_meldung_quittungen: vec![1; HELFER_QUITTUNGEN_MAX],
+            helfer_entscheide: vec![entscheid.clone(); HELFER_ENTSCHEIDE_MAX],
+            helfer_positionen_gewuenscht: vec!["k".into(); HELFER_POSITIONEN_MAX],
+            ..Default::default()
+        };
+        assert!(voll.check().is_ok(), "an der Grenze");
+        let mut p = voll.clone();
+        p.helfer_meldungen
+            .push(meldung(HELFER_MELDUNGEN_MAX as i64));
+        assert!(p.check().is_err(), "201 Meldungen");
+        let mut p = voll.clone();
+        p.helfer_meldung_quittungen.push(1);
+        assert!(p.check().is_err(), "eine Meldungs-Quittung zu viel");
+        let mut p = voll.clone();
+        p.helfer_entscheid_quittungen.push("k".into());
+        assert!(p.check().is_err(), "eine Entscheid-Quittung zu viel");
+        let mut p = voll.clone();
+        p.helfer_entscheide.push(entscheid);
+        assert!(p.check().is_err(), "ein Entscheid zu viel");
+        let mut p = voll.clone();
+        p.helfer_positionen.push(position());
+        assert!(p.check().is_err(), "eine Position zu viel");
+        let mut p = voll.clone();
+        p.helfer_positionen_gewuenscht.push("k".into());
+        assert!(p.check().is_err(), "eine gewünschte Position zu viel");
+
+        let lang = "k".repeat(HELFER_KENNUNG + 1);
+        assert_eq!(lang.len(), 37);
+        let mut p = voll.clone();
+        p.helfer_meldungen[0].kennung = lang.clone();
+        assert!(p.check().is_err(), "Kennung mit 37 Byte");
+        let mut p = voll.clone();
+        p.helfer_meldungen[0].kennung = "k".repeat(HELFER_KENNUNG);
+        assert!(p.check().is_ok(), "Kennung mit 36 Byte");
+        let mut p = voll.clone();
+        p.helfer_entscheide[0].kennung = lang.clone();
+        assert!(p.check().is_err(), "Kennung eines Entscheids");
+        let mut p = voll.clone();
+        p.helfer_positionen[0].kennung = lang.clone();
+        assert!(p.check().is_err(), "Kennung einer Position");
+        let mut p = voll.clone();
+        p.helfer_positionen_gewuenscht[0] = lang.clone();
+        assert!(p.check().is_err(), "gewünschte Kennung");
+        let mut p = voll.clone();
+        p.helfer_entscheid_quittungen[0] = lang;
+        assert!(p.check().is_err(), "quittierte Kennung");
+        let mut p = voll.clone();
+        p.helfer_meldungen[0].einsatz = "e".repeat(KENNUNG_BYTES_MAX + 1);
+        assert!(p.check().is_err(), "Einsatzkennung nicht nennbar");
+
+        let gross = serde_json::json!({ "x": "d".repeat(HELFER_DATEN_BYTES_MAX) });
+        let mut p = voll.clone();
+        p.helfer_meldungen[0].daten = gross.clone();
+        assert!(p.check().is_err(), "Daten einer Meldung über 16 KiB");
+        let mut p = voll.clone();
+        p.helfer_entscheide[0].daten = gross;
+        assert!(p.check().is_err(), "Daten eines Entscheids über 16 KiB");
+
+        for (lat, lon, genauigkeit, was) in [
+            (91.0, 13.4, None, "lat 91"),
+            (-90.5, 13.4, None, "lat unter -90"),
+            (52.5, 180.5, None, "lon über 180"),
+            (52.5, -181.0, None, "lon unter -180"),
+            (52.5, 13.4, Some(-1.0), "Genauigkeit negativ"),
+            (52.5, 13.4, Some(f64::INFINITY), "Genauigkeit unendlich"),
+            (f64::NAN, 13.4, None, "lat keine Zahl"),
+        ] {
+            let mut p = voll.clone();
+            p.helfer_positionen[0].lat = lat;
+            p.helfer_positionen[0].lon = lon;
+            p.helfer_positionen[0].genauigkeit = genauigkeit;
+            let fehler = p.check().expect_err(was);
+            assert!(
+                !fehler.contains("91"),
+                "keine Koordinate im Fehlertext: {fehler}"
+            );
+        }
+        let mut p = voll;
+        p.helfer_positionen[0].lat = 90.0;
+        p.helfer_positionen[0].lon = -180.0;
+        p.helfer_positionen[0].genauigkeit = Some(0.0);
+        assert!(p.check().is_ok(), "Ränder gelten");
+    }
+
+    /// LLH-2392: `art` von Meldung und Entscheid und die Zeitpunkte `seit` und `zeitpunkt` haben
+    /// eine Längengrenze; ohne sie trüge ein Paket beliebig lange Texte bis an die Paketgrenze.
+    #[test]
+    fn helferfelder_begrenzen_art_und_zeitpunkt() {
+        use vermittlung::{ART_BYTES_MAX, ZEITPUNKT_BYTES_MAX};
+        assert_eq!((ART_BYTES_MAX, ZEITPUNKT_BYTES_MAX), (32, 40));
+        let entscheid = HelferEntscheid {
+            kennung: "00000000-0000-4000-8000-000000000001".into(),
+            art: "a".repeat(ART_BYTES_MAX),
+            daten: serde_json::json!({}),
+        };
+        let mut grenze = SpiegelPaket {
+            helfer_meldungen: vec![meldung(1)],
+            helfer_entscheide: vec![entscheid],
+            helfer_positionen: vec![position()],
+            ..Default::default()
+        };
+        grenze.helfer_meldungen[0].art = "a".repeat(ART_BYTES_MAX);
+        grenze.helfer_meldungen[0].seit = "s".repeat(ZEITPUNKT_BYTES_MAX);
+        grenze.helfer_positionen[0].zeitpunkt = "z".repeat(ZEITPUNKT_BYTES_MAX);
+        assert!(grenze.check().is_ok(), "an der Grenze");
+        assert!(grenze.helfer_meldungen[0].is_gueltig());
+        assert!(grenze.helfer_positionen[0].is_gueltig());
+
+        let mut p = grenze.clone();
+        p.helfer_entscheide[0].art.push('a');
+        assert!(p.check().is_err(), "Art eines Entscheids mit 33 Byte");
+        let mut p = grenze.clone();
+        p.helfer_meldungen[0].art.push('a');
+        assert!(p.check().is_err(), "Art einer Meldung mit 33 Byte");
+        assert!(
+            !p.helfer_meldungen[0].is_gueltig(),
+            "der Hub stellt sie nicht zu"
+        );
+        let mut p = grenze.clone();
+        p.helfer_meldungen[0].seit.push('s');
+        assert!(p.check().is_err(), "`seit` mit 41 Byte");
+        let mut p = grenze;
+        p.helfer_positionen[0].zeitpunkt.push('z');
+        assert!(p.check().is_err(), "`zeitpunkt` mit 41 Byte");
+        assert!(!p.helfer_positionen[0].is_gueltig());
+    }
+
+    /// Die Helferfelder gehen wie Nachträge und Hinweise aus der Reserve: die Antwort des Hubs
+    /// in sieben Achteln, die Anfrage des ELW in drei Vierteln.
+    #[test]
+    fn helferfelder_passen_in_die_reserve() {
+        use super::super::hinweis::HINWEISE_BYTES_MAX;
+        use super::super::nachtrag::NACHTRAEGE_BYTES_MAX;
+        use vermittlung::{HELFER_ANFRAGE_BYTES_MAX, HELFER_ANTWORT_BYTES_MAX};
+        assert!(
+            NACHTRAEGE_BYTES_MAX + HINWEISE_BYTES_MAX + HELFER_ANTWORT_BYTES_MAX <= RESERVE * 7 / 8
+        );
+        assert!(
+            NACHTRAEGE_BYTES_MAX + HINWEISE_BYTES_MAX + HELFER_ANFRAGE_BYTES_MAX <= RESERVE * 3 / 4
+        );
+    }
+
+    #[test]
+    fn altes_paket_ohne_helferfelder_liest_sich() {
+        let p: SpiegelPaket = serde_json::from_str(r#"{"staende":[]}"#).unwrap();
+        assert!(p.helfer_meldungen.is_empty());
+        assert!(p.helfer_entscheid_quittungen.is_empty());
+        assert!(p.helfer_positionen.is_empty());
+        assert!(p.helfer_meldung_quittungen.is_empty());
+        assert!(p.helfer_entscheide.is_empty());
+        assert!(p.helfer_positionen_gewuenscht.is_empty());
+        assert!(p.check().is_ok());
+        let json = serde_json::to_string(&SpiegelPaket::default()).unwrap();
+        assert!(
+            !json.contains("helfer_"),
+            "leere Felder gehen nicht hinaus: {json}"
+        );
+        let p = SpiegelPaket {
+            helfer_meldung_quittungen: vec![7],
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(json["helfer_meldung_quittungen"], serde_json::json!([7]));
+        assert!(json.get("helfer_meldungen").is_none());
+        let zurueck: SpiegelPaket = serde_json::from_value(json).unwrap();
+        assert_eq!(zurueck.helfer_meldung_quittungen, [7]);
     }
 
     #[test]

@@ -51,6 +51,8 @@ pub struct KopplungZeile {
     /// Beide Seiten: das Gegenüber kennt die Einsatzrolle `mitarbeit` (LLH-1817, design.md D7).
     /// Ohne sie geht `mitarbeit` als `beobachter` hinaus.
     pub gegenueber_rolle_mitarbeit: bool,
+    /// Erreichte Seite: das ELW nimmt vermittelte Helfergeräte an (LLH-2392, ADR-0153).
+    pub gegenueber_helfer_vermittlung: bool,
 }
 
 impl KopplungZeile {
@@ -77,7 +79,7 @@ const KOPPLUNG_SPALTEN: &str = "id, gegenueber_kennung, gegenueber_schluessel, g
      naechste_meldung_at, angebahnt_at, erstellt_at, gegenueber_age_empfaenger, \
      gegenueber_datentraeger_verschluesselt, art, tls_zertifikat, tls_zertifikat_gemeldet, \
      gegenueber_hinweise, gegenueber_web_push, gegenueber_ios_push, gegenueber_ios_push_gesperrt_seit, \
-     gegenueber_rolle_mitarbeit";
+     gegenueber_rolle_mitarbeit, gegenueber_helfer_vermittlung";
 
 /// Eine Org-Zuordnung einer Kopplung.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -783,6 +785,25 @@ pub async fn save_rolle_mitarbeit(
         super::spiegel::nachtrag::save_grenze(conn, kopplung_id).await?;
         super::spiegel::nachtrag::queue_nachtraege(conn, kopplung_id).await?;
     }
+    Ok(())
+}
+
+/// Erreichte Seite: ob das ELW die Fähigkeit `helfer_vermittlung` nennt (LLH-2392). Eine
+/// Änderung zieht nichts nach; die Vermittlung liest den Wert, wenn sie ihn braucht.
+pub async fn save_helfer_vermittlung(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    an: bool,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_helfer_vermittlung = ? \
+         WHERE id = ? AND gegenueber_helfer_vermittlung IS NOT ?",
+    )
+    .bind(an)
+    .bind(kopplung_id)
+    .bind(an)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 

@@ -15,6 +15,10 @@
 //! auf der Karte. Das richtet sich nach dem Zustand, nicht nach dem Fenster, und holt deshalb auch
 //! einen Ablauf während eines Neustarts nach.
 //!
+//! Derselbe Takt löscht am Hub Meldungen der Vermittlung, die das ELW nach
+//! `helfer::vermittlung::AUSGANG_ALTER_MAX` nicht abgeholt hat, und beendet vermittelte und
+//! ferne Kopplungen ohne Gegenstelle ([`raeume_vermittlung`]).
+//!
 //! Das Fenster ([`AblaufFenster`]) führt der Planer im Speicher. Ein Ablauf während eines Neustarts bleibt ungemeldet:
 //! nach dem Neustart holen die Clients ohnehin alles neu (neuer Live-Kanal, Lücke).
 
@@ -148,6 +152,28 @@ pub async fn raeume_helfer(pool: &SqlitePool, live: &LiveHub) -> Result<usize, A
     Ok(geraeumt.len())
 }
 
+/// Löscht Meldungen der Vermittlung, die älter als `helfer::vermittlung::AUSGANG_ALTER_MAX`
+/// sind, und beendet verwaiste vermittelte und ferne Kopplungen
+/// (`helfer::vermittlung::hub::beende_verwaiste`, LLH-2392). Ein Fehler steht im Log und hält
+/// den Takt nicht an.
+pub async fn raeume_vermittlung(pool: &SqlitePool) {
+    match crate::helfer::vermittlung::ausgang::delete_veraltet(pool).await {
+        Ok(0) => {}
+        Ok(anzahl) => {
+            tracing::info!(
+                anzahl,
+                "Vermittlung: veraltete Meldungen ohne Zustellung gelöscht"
+            );
+        }
+        Err(e) => tracing::warn!(error = %e, "Vermittlung: veraltete Meldungen nicht gelöscht"),
+    }
+    match crate::helfer::vermittlung::hub::beende_verwaiste(pool).await {
+        Ok(0) => {}
+        Ok(anzahl) => tracing::info!(anzahl, "Vermittlung: verwaiste Kopplungen beendet"),
+        Err(e) => tracing::warn!(error = %e, "Vermittlung: verwaiste Kopplungen nicht beendet"),
+    }
+}
+
 fn warnung_text(liste: &[BaldAbgelaufen]) -> String {
     let namen: Vec<String> = liste
         .iter()
@@ -177,10 +203,11 @@ impl AblaufFenster {
         Self { letzter: start }
     }
 
-    /// Ein Takt bis `jetzt`: Abläufe an Verpflegungsstellen melden und Helfer vor dem Ablauf
-    /// warnen. Liefert die Zahl der gemeldeten Einsätze (Verpflegung). Der ETB-Wächter
-    /// (`etb::nachlauf::klammer`, `src/AGENTS.md`, „ETB live verteilen“) prüft die Warnungen;
-    /// eine Lücke steht im Log.
+    /// Ein Takt bis `jetzt`: Abläufe an Verpflegungsstellen melden, Helfer vor dem Ablauf
+    /// warnen, veraltete Meldungen der Vermittlung löschen und verwaiste vermittelte Kopplungen
+    /// beenden. Liefert die Zahl der gemeldeten Einsätze (Verpflegung). Der ETB-Wächter
+    /// (`etb::nachlauf::klammer`, `src/AGENTS.md`, „ETB live verteilen“) prüft die Warnungen; eine
+    /// Lücke steht im Log.
     pub async fn takt(
         &mut self,
         pool: &SqlitePool,
@@ -191,6 +218,7 @@ impl AblaufFenster {
             let n = melde_abgelaufene(pool, live, self.letzter, jetzt).await?;
             warne_helfer(pool, live, self.letzter, jetzt).await?;
             raeume_helfer(pool, live).await?;
+            raeume_vermittlung(pool).await;
             Ok::<_, AppError>(n)
         })
         .await;

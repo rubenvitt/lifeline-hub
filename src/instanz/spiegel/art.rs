@@ -158,6 +158,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Lokale Betriebsangabe der führenden Seite (ADR-0103, ADR-0109): die Position kommt über das Einsatzfahrzeug in den Spiegel",
     ),
     (
+        "helfer_vermittlung_ausgang",
+        "Meldungen des Hubs an das ELW gehören zu dieser Kopplung und werden quittiert (LLH-2392)",
+    ),
+    (
         "ausgang",
         "Zustellung ist an die Instanz mit Anbindung und Geheimnis gebunden; der Versand steht über das ETB im Spiegel",
     ),

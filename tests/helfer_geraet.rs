@@ -699,6 +699,7 @@ async fn liste_zeigt_nur_offene_einsaetze_der_eigenen_org() {
     assert_eq!(e["led_by"], lifeline_hub::instanz::name(), "{v}");
     assert_eq!(e["relayed"], false, "{v}");
     assert_eq!(e["reachable"], true, "{v}");
+    assert_eq!(e["relay_supported"], true, "{v}");
     // Nichts sonst aus dem Einsatzkopf.
     let mut felder: Vec<&str> = e.as_object().unwrap().keys().map(String::as_str).collect();
     felder.sort_unstable();
@@ -710,6 +711,7 @@ async fn liste_zeigt_nur_offene_einsaetze_der_eigenen_org() {
             "led_by",
             "location",
             "reachable",
+            "relay_supported",
             "relayed",
             "started_at"
         ]
@@ -1780,4 +1782,372 @@ async fn join_prueft_das_geraet_in_der_transaktion() {
         pruefe(pool.clone()).await,
         Err(AppError::Unauthorized)
     ));
+}
+
+// ---------- Vermittelte Kopplung am Hub (LLH-2392) ----------
+
+/// Die Instanzkopplung, über die der Spiegel `einsatz` läuft.
+async fn kopplung_des_spiegels(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
+    sqlx::query_scalar(
+        "SELECT iko.kopplung_id FROM einsatz_spiegel es \
+         JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id WHERE es.einsatz_id = ?",
+    )
+    .bind(einsatz)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Das ELW des Spiegels `einsatz` nennt die Fähigkeit `helfer_vermittlung`.
+async fn mit_faehigkeit(pool: &sqlx::SqlitePool, einsatz: i64) {
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_helfer_vermittlung = 1 WHERE id = ?")
+        .bind(kopplung_des_spiegels(pool, einsatz).await)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// Ein Hub mit freigeschaltetem Gerät und einem laufenden Spiegel, dessen ELW die Vermittlung
+/// kann und sich vor `sekunden` Sekunden gemeldet hat. Die Einheit entsteht vor dem Spiegel
+/// (danach schreibt am Spiegel nur die Übernahme).
+struct Vermittelbar {
+    app: axum::Router,
+    pool: sqlx::SqlitePool,
+    key: String,
+    einsatz: i64,
+    einheit: i64,
+    kopplung: i64,
+}
+
+async fn vermittelbar(sekunden: i64) -> Vermittelbar {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
+    als_spiegel(&pool, einsatz, sekunden).await;
+    mit_faehigkeit(&pool, einsatz).await;
+    let kopplung = kopplung_des_spiegels(&pool, einsatz).await;
+    Vermittelbar {
+        app,
+        pool,
+        key,
+        einsatz,
+        einheit,
+        kopplung,
+    }
+}
+
+/// Der Ausgang des Hubs als `(art, daten)`, älteste zuerst.
+async fn ausgang(pool: &sqlx::SqlitePool) -> Vec<(String, Value)> {
+    let zeilen: Vec<(String, String)> =
+        sqlx::query_as("SELECT art, daten FROM helfer_vermittlung_ausgang ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+    zeilen
+        .into_iter()
+        .map(|(art, daten)| (art, serde_json::from_str(&daten).unwrap()))
+        .collect()
+}
+
+/// `GET /api/devices/me` mit dem Cookie einer Kopplung.
+async fn zustand_json(app: &axum::Router, cookie: &str) -> Value {
+    let (s, v) = common::anfrage(app, "GET", "/api/devices/me", cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+async fn etb_eintraege(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn join_am_spiegel_mit_faehigkeit_legt_vermittelte_kopplung_an() {
+    let v = vermittelbar(30).await;
+    // Die Zielliste nennt die Einheiten des Spiegels wie lokal.
+    let (s, ziele) = mit_schluessel(
+        &v.app,
+        "GET",
+        &format!("/api/helper-devices/me/incidents/{}/targets", v.einsatz),
+        &v.key,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{ziele}");
+    assert_eq!(ziele["targets"][0]["id"], v.einheit, "{ziele}");
+
+    let a = beitreten(
+        &v.app,
+        &v.key,
+        v.einsatz,
+        json!({"profile": profil(), "target": {"kind": "unit", "id": v.einheit}}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.expect("Set-Cookie");
+    assert_eq!(a.body["state"], "unbestaetigt", "{}", a.body);
+    assert_eq!(a.body["relayed"], true, "{}", a.body);
+
+    let (vermittelt_an, kennung): (Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT vermittelt_an, ferne_kennung FROM geraet_kopplung WHERE ansicht = 'helfer'",
+    )
+    .fetch_one(&v.pool)
+    .await
+    .unwrap();
+    assert_eq!(vermittelt_an, Some(v.kopplung));
+    let kennung = kennung.expect("ferne Kennung");
+    assert_eq!(kennung.len(), 36, "{kennung}");
+
+    let a = ausgang(&v.pool).await;
+    assert_eq!(a.len(), 1, "{a:?}");
+    let (art, daten) = &a[0];
+    assert_eq!(art, "angemeldet");
+    assert_eq!(daten["name"], "Max M.", "{daten}");
+    assert_eq!(
+        daten["qualifikationen"],
+        json!(["Sanitäter", "Gruppenführer"]),
+        "{daten}"
+    );
+    assert_eq!(daten["telefon"], "+49 151 123-45", "{daten}");
+    assert_eq!(daten["ziel"]["tabelle"], "einheit", "{daten}");
+    assert_eq!(
+        daten["ziel"]["schluessel"],
+        v.einheit.to_string(),
+        "{daten}"
+    );
+    assert_eq!(daten["ortung_gewuenscht"], false, "{daten}");
+    assert_eq!(daten["person_gewuenscht"], false, "{daten}");
+    assert!(daten["laeuft_ab_at"].is_string(), "{daten}");
+    let (an, k): (i64, String) =
+        sqlx::query_as("SELECT instanz_kopplung_id, ferne_kennung FROM helfer_vermittlung_ausgang")
+            .fetch_one(&v.pool)
+            .await
+            .unwrap();
+    assert_eq!((an, k), (v.kopplung, kennung));
+
+    let z = zustand_json(&v.app, &cookie).await;
+    assert_eq!(z["relayed"], true, "{z}");
+    assert_eq!(z["reachable"], true, "{z}");
+    assert_eq!(z["target"]["id"], v.einheit, "Ziel-ID des Spiegels: {z}");
+}
+
+#[tokio::test]
+async fn liste_nennt_relay_supported() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = freigeschaltet(&app, &pool, &admin).await;
+    let lokal = common::einsatz_anlegen_mit(&app, &admin, "Lokal").await;
+    let mit = common::einsatz_anlegen_mit(&app, &admin, "Mit").await;
+    let ohne = common::einsatz_anlegen_mit(&app, &admin, "Ohne").await;
+    als_spiegel(&pool, mit, 30).await;
+    als_spiegel(&pool, ohne, 30).await;
+    mit_faehigkeit(&pool, mit).await;
+
+    let (s, v) = mit_schluessel(&app, "GET", LISTE, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let feld = |id: i64| {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == id)
+            .unwrap_or_else(|| panic!("{id} fehlt: {v}"))["relay_supported"]
+            .clone()
+    };
+    assert_eq!(feld(lokal), true, "{v}");
+    assert_eq!(feld(mit), true, "{v}");
+    assert_eq!(feld(ohne), false, "{v}");
+
+    // Lokal nicht vermittelt und immer erreichbar.
+    let a = beitreten(&app, &key, lokal, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["relayed"], false, "{}", a.body);
+    assert_eq!(a.body["reachable"], true, "{}", a.body);
+    let ohne_vermittlung: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM geraet_kopplung WHERE vermittelt_an IS NULL AND ferne_kennung IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(ohne_vermittlung, 1);
+    assert!(ausgang(&pool).await.is_empty());
+}
+
+#[tokio::test]
+async fn vermittelt_raus_ohne_etb_mit_meldung() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    sqlx::query("UPDATE geraet_kopplung SET helfer_zustand = 'aktiv' WHERE ansicht = 'helfer'")
+        .execute(&v.pool)
+        .await
+        .unwrap();
+    let etb_vorher = etb_eintraege(&v.pool, v.einsatz).await;
+
+    let (s, b) = common::anfrage(&v.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    assert_eq!(
+        etb_eintraege(&v.pool, v.einsatz).await,
+        etb_vorher,
+        "kein ETB am Spiegel"
+    );
+    let a = ausgang(&v.pool).await;
+    assert_eq!(
+        a.iter().map(|(art, _)| art.as_str()).collect::<Vec<_>>(),
+        ["angemeldet", "raus"]
+    );
+    assert_eq!(
+        eigener_zustand(&v.app, &cookie).await,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+/// Nur „Ich bin raus“ meldet `raus`: ein Logout einer aktiven vermittelten Kopplung entlässt
+/// nicht und meldet `abgemeldet` (Spec).
+#[tokio::test]
+async fn vermittelt_logout_aktiv_meldet_abgemeldet() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    sqlx::query("UPDATE geraet_kopplung SET helfer_zustand = 'aktiv' WHERE ansicht = 'helfer'")
+        .execute(&v.pool)
+        .await
+        .unwrap();
+
+    let (s, b) = common::anfrage(&v.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    let a = ausgang(&v.pool).await;
+    assert_eq!(
+        a.iter().map(|(art, _)| art.as_str()).collect::<Vec<_>>(),
+        ["angemeldet", "abgemeldet"]
+    );
+}
+
+#[tokio::test]
+async fn vermittelt_abmelden_unbestaetigt_meldet_abgemeldet() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+
+    let (s, b) = common::anfrage(&v.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    let a = ausgang(&v.pool).await;
+    assert_eq!(
+        a.iter().map(|(art, _)| art.as_str()).collect::<Vec<_>>(),
+        ["angemeldet", "abgemeldet"]
+    );
+    let beendet: bool = sqlx::query_scalar(
+        "SELECT widerrufen_at IS NOT NULL FROM geraet_kopplung WHERE ansicht = 'helfer'",
+    )
+    .fetch_one(&v.pool)
+    .await
+    .unwrap();
+    assert!(beendet);
+}
+
+#[tokio::test]
+async fn ziel_aendern_vermittelt_meldet_ziel() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    assert!(ausgang(&v.pool).await[0].1["ziel"].is_null());
+
+    let (s, z) = anfrage_json(
+        &v.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": v.einheit}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{z}");
+    assert_eq!(z["target"]["id"], v.einheit, "{z}");
+    let a = ausgang(&v.pool).await;
+    assert_eq!(a.len(), 2, "{a:?}");
+    let (art, daten) = &a[1];
+    assert_eq!(art, "ziel_geaendert");
+    assert_eq!(daten["ziel"]["tabelle"], "einheit", "{daten}");
+    assert_eq!(
+        daten["ziel"]["schluessel"],
+        v.einheit.to_string(),
+        "{daten}"
+    );
+}
+
+/// Review Focus 5: über `AUSGANG_JE_EINSATZ_MAX` (500) offenen Meldungen nimmt der Hub kein `join`
+/// und kein Ziel an (503 `relay_backlog`); „Ich bin raus“ geht immer und wird eingereiht.
+#[tokio::test]
+async fn volle_warteschlange_503_raus_geht_immer() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    sqlx::query(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 499) \
+         SELECT ?, ?, 0, '00000000-0000-4000-8000-000000000000', 'raus', '{}' FROM n",
+    )
+    .bind(v.kopplung)
+    .bind(v.einsatz)
+    .execute(&v.pool)
+    .await
+    .unwrap();
+    assert_eq!(ausgang(&v.pool).await.len(), 500);
+
+    let b = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::SERVICE_UNAVAILABLE, "{}", b.body);
+    assert_eq!(b.body["reason"], "relay_backlog", "{}", b.body);
+    assert!(b.cookie.is_none());
+    assert_eq!(helfer_kopplungen(&v.pool).await, 1, "nichts angelegt");
+    assert_eq!(
+        eigener_zustand(&v.app, &cookie).await,
+        StatusCode::OK,
+        "die alte gilt"
+    );
+
+    let (s, z) = anfrage_json(
+        &v.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": v.einheit}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{z}");
+    assert_eq!(z["reason"], "relay_backlog", "{z}");
+
+    let (s, b) = common::anfrage(&v.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    let a = ausgang(&v.pool).await;
+    assert_eq!(a.len(), 501, "über der Grenze eingereiht");
+    assert_eq!(a[500].0, "abgemeldet");
+}
+
+#[tokio::test]
+async fn stummes_elw_ist_nicht_erreichbar() {
+    let v = vermittelbar(240).await;
+    let (s, liste) = mit_schluessel(&v.app, "GET", LISTE, &v.key, None).await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    assert_eq!(liste[0]["reachable"], false, "{liste}");
+    assert_eq!(liste[0]["relay_supported"], true, "{liste}");
+
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(
+        a.status,
+        StatusCode::CREATED,
+        "angenommen, wird zugestellt: {}",
+        a.body
+    );
+    let z = zustand_json(&v.app, &a.cookie.unwrap()).await;
+    assert_eq!(z["relayed"], true, "{z}");
+    assert_eq!(z["reachable"], false, "{z}");
 }

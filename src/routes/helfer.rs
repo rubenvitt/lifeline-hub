@@ -28,6 +28,7 @@ use crate::helfer::anmeldung::{
 use crate::helfer::bestaetigung::{self, Bestaetigt, Bestaetigung};
 use crate::helfer::einladung::{self, HelferEinladungAnzeige};
 use crate::helfer::position::{self, Abweisung};
+use crate::helfer::vermittlung;
 use crate::helfer::{self, HelferAnzeige};
 use crate::ortung::{self, Ortungsziel};
 use axum::extract::{FromRequestParts, State};
@@ -467,6 +468,10 @@ pub async fn einloesen(
                     telefon: profil.telefon.as_deref(),
                     helfer_geraet_id: None,
                     ortung_gewuenscht: track,
+                    // Einen Einsatz-QR gibt es am Spiegel nicht (die Einladung wird nicht
+                    // gespiegelt): Einlösen ist immer lokal.
+                    vermittelt_an: None,
+                    ferne_kennung: None,
                 },
                 ip_text.as_deref(),
             )
@@ -515,6 +520,10 @@ pub async fn einloesen(
 
 /// Extractor: eine gültige Sitzung einer Helfer-Kopplung. Zieht [`CurrentUser`] (Sitzung,
 /// Routenliste der Ansicht); jede andere Sitzung, auch eine Person, ist 403.
+///
+/// Vorher die ferne Helfer-Kopplung am ELW (LLH-2392): Trägt die Anfrage die Extension
+/// [`vermittlung::fern::FerneHelferSitzung`], die nur `helfer::vermittlung::fern` im Prozess
+/// setzt, gilt deren Kopplung ohne Cookie, solange sie gültig und fern ist (sonst 401).
 pub struct HelferSitzung(pub GeraetKontext);
 
 impl FromRequestParts<AppState> for HelferSitzung {
@@ -524,6 +533,17 @@ impl FromRequestParts<AppState> for HelferSitzung {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        if let Some(ferne) = parts
+            .extensions
+            .get::<vermittlung::fern::FerneHelferSitzung>()
+            .cloned()
+        {
+            let g = vermittlung::fern::load_kontext(&state.pool, ferne.kopplung_id)
+                .await?
+                .ok_or(AppError::Unauthorized)?;
+            parts.extensions.insert(g.clone());
+            return Ok(HelferSitzung(g));
+        }
         CurrentUser::from_request_parts(parts, state).await?;
         match parts.extensions.get::<GeraetKontext>() {
             Some(g) if g.ansicht == Funktionsansicht::Helfer => Ok(HelferSitzung(g.clone())),
@@ -548,15 +568,34 @@ pub async fn zustand(
 }
 
 /// PUT /api/devices/me — Ziel ändern, nur im Zustand `unbestaetigt` (sonst 409); 400 ohne Ziel,
-/// 422 bei einem fremden.
+/// 422 bei einem fremden. An einer vermittelten Kopplung (LLH-2392) geht das neue Ziel als
+/// Meldung `ziel_geaendert` an das ELW; 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll
+/// ist.
 pub async fn ziel_aendern(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
     JsonBody(body): JsonBody<ZielAendernBody>,
 ) -> Result<Json<HelferZustand>, AppError> {
     crate::write_retry!(&state.pool, |conn| {
+        let vermittelt = vermittlung::hub::load_vermittelt_an(conn, g.kopplung_id)
+            .await?
+            .is_some();
+        if vermittelt {
+            vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
+        }
         let ziel = anmeldung::check_ziel(conn, g.einsatz_id, body.target).await?;
-        geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await
+        geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await?;
+        if vermittelt {
+            let verweis = vermittlung::hub::ziel_verweis(conn, g.einsatz_id, ziel).await?;
+            vermittlung::ausgang::einreihen(
+                conn,
+                g.kopplung_id,
+                vermittlung::MeldungArt::ZielGeaendert,
+                serde_json::json!({ "ziel": verweis }),
+            )
+            .await?;
+        }
+        Ok(())
     })?;
     // Gedrosselt (LLH-2193, GER-09): das Ziel wechselt, wer den Code hat, so oft er will.
     state
@@ -600,7 +639,8 @@ pub async fn auftraege(
 
 /// POST /api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge — „Übernommen“. Derselbe
 /// Quittungsablauf wie am Auftrag (`auftrag::quittung`); 404 für eine fremde Zeile, 422 für einen
-/// aufgehobenen Auftrag, 403 `not_confirmed` vor der Bestätigung.
+/// aufgehobenen Auftrag, 403 `not_confirmed` vor der Bestätigung. An einer vermittelten Kopplung
+/// 202 über [`quittung_vermitteln`].
 pub async fn auftrag_quittieren(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
@@ -612,6 +652,18 @@ pub async fn auftrag_quittieren(
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
+    }
+    if let Some(antwort) = quittung_vermitteln(
+        &state,
+        &g,
+        auftrag_id,
+        empfaenger_id,
+        "acknowledge",
+        serde_json::Map::new(),
+    )
+    .await?
+    {
+        return Ok(antwort);
     }
     let benutzer_id: i64 =
         sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
@@ -632,6 +684,76 @@ pub async fn auftrag_quittieren(
     Ok(Json(auftrag).into_response())
 }
 
+/// An einer vermittelten Kopplung des Hubs (LLH-2392, ADR-0153) schreibt ein Schritt der App an
+/// einer eigenen Empfängerzeile nicht in den Spiegel: Er geht als Meldung `quittung` an das ELW,
+/// das ihn über dieselbe Route der Helfer-App ausführt (`vermittlung::fern`), und kommt mit dem
+/// nächsten Abgleich in den Spiegel zurück. Antwort 202 mit dem Auftrag, wie er im Spiegel steht;
+/// 422 für einen aufgehobenen Auftrag, 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll
+/// ist. `None` an jeder anderen
+/// Kopplung. `ende` ist das Ende der Route, `zusatz` Grund oder Rückmeldung.
+async fn quittung_vermitteln(
+    state: &AppState,
+    g: &GeraetKontext,
+    auftrag_id: i64,
+    empfaenger_id: i64,
+    ende: &str,
+    zusatz: serde_json::Map<String, serde_json::Value>,
+) -> Result<Option<Response>, AppError> {
+    let vermittelt = {
+        let mut conn = state.pool.acquire().await?;
+        vermittlung::hub::load_vermittelt_an(&mut conn, g.kopplung_id)
+            .await?
+            .is_some()
+    };
+    if !vermittelt {
+        return Ok(None);
+    }
+    let schritt = vermittlung::fern::quittung_schritt(ende)
+        .ok_or_else(|| AppError::Internal(format!("Kein Quittungsschritt zur Route {ende}")))?;
+    crate::write_retry!(&state.pool, |conn| {
+        // Wie der lokale Weg (`auftrag::zeile`, `auftrag::quittung`): ein aufgehobener Auftrag
+        // nimmt keinen Schritt an, er geht gar nicht erst an das ELW.
+        let aufgehoben: bool = sqlx::query_scalar(
+            "SELECT aufgehoben_at IS NOT NULL FROM auftrag WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(auftrag_id)
+        .bind(g.einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+        if aufgehoben {
+            return Err(AppError::UnprocessableEntity(
+                "Der Auftrag ist aufgehoben".into(),
+            ));
+        }
+        vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
+        let auftrag =
+            vermittlung::abbildung::nach_aussen(conn, g.einsatz_id, "auftrag", auftrag_id).await?;
+        let empfaenger = vermittlung::abbildung::nach_aussen(
+            conn,
+            g.einsatz_id,
+            "auftrag_empfaenger",
+            empfaenger_id,
+        )
+        .await?;
+        let mut daten = zusatz.clone();
+        daten.insert("auftrag".into(), serde_json::json!(auftrag));
+        daten.insert("empfaenger".into(), serde_json::json!(empfaenger));
+        daten.insert("schritt".into(), schritt.into());
+        vermittlung::ausgang::einreihen(
+            conn,
+            g.kopplung_id,
+            vermittlung::MeldungArt::Quittung,
+            serde_json::Value::Object(daten),
+        )
+        .await
+    })?;
+    let auftrag = helfer::auftraege::load_own(&state.pool, g.kopplung_id, auftrag_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(Some((StatusCode::ACCEPTED, Json(auftrag)).into_response()))
+}
+
 /// Body von `POST …/decline`: der optionale Grund.
 #[derive(Debug, Default, Deserialize)]
 pub struct HelperDeclineBody {
@@ -647,7 +769,8 @@ pub struct HelperDoneBody {
 }
 
 /// Gemeinsamer Ablauf der Zeilenschritte (LLH-2154): bestätigt, eigene Zeile, Schritt über
-/// `auftrag::zeile`, Antwort der neue Stand des Auftrags.
+/// `auftrag::zeile`, Antwort der neue Stand des Auftrags. An einer vermittelten Kopplung 202 über
+/// [`quittung_vermitteln`].
 async fn zeilenschritt(
     state: &AppState,
     g: &GeraetKontext,
@@ -661,6 +784,24 @@ async fn zeilenschritt(
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
+    }
+    use crate::auftrag::zeile::Schritt;
+    let (ende, zusatz) = match &schritt {
+        Schritt::Annehmen => ("accept", None),
+        Schritt::Ablehnen { grund } => ("decline", grund.as_ref().map(|t| ("grund", t))),
+        Schritt::Erledigen { rueckmeldung } => (
+            "complete",
+            rueckmeldung.as_ref().map(|r| ("rueckmeldung", r)),
+        ),
+    };
+    let zusatz: serde_json::Map<String, serde_json::Value> = zusatz
+        .map(|(k, v)| (k.to_owned(), serde_json::Value::from(v.as_str())))
+        .into_iter()
+        .collect();
+    if let Some(antwort) =
+        quittung_vermitteln(state, g, auftrag_id, empfaenger_id, ende, zusatz).await?
+    {
+        return Ok(antwort);
     }
     let benutzer_id: i64 =
         sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
@@ -899,6 +1040,11 @@ fn pruefe_position(body: &PositionBody) -> Result<(f64, f64, String), AppError> 
 ///   Ziel aufgelöst oder weg; 409 `{reason: "unconfirmed"}` noch nicht bestätigt, nichts
 ///   gespeichert; 400 Feld fehlt oder Zeitpunkt kein RFC 3339; 422 Koordinate außerhalb des
 ///   Bereichs.
+/// - An einer vermittelten Kopplung des Hubs (LLH-2392, ADR-0153) dieselben Prüfungen, aber kein
+///   Schreiben: Die Position bleibt nur im Speicher (`vermittlung::positionen`), bis das ELW sie
+///   im Abgleich abholt (`stored: true`). Pause und Fortsetzen setzen nur `pausiert_at` und gehen
+///   als Meldung an das ELW, das die Personenposition löscht; 503 `relay_backlog`, wenn der
+///   Ausgang des Einsatzes voll ist.
 pub async fn position_senden(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
@@ -932,10 +1078,29 @@ pub async fn position_senden(
         .into_response()
     };
 
+    let vermittelt = sendekontext.vermittelt;
+
     if let Some(pausiert) = body.paused {
         let ergebnis = crate::write_retry!(&state.pool, |conn| {
-            position::pausieren(conn, kopplung_id, pausiert).await
+            let ergebnis = position::pausieren(conn, kopplung_id, pausiert).await?;
+            if vermittelt && matches!(&ergebnis, Ok(p) if p.geaendert) {
+                // Erst nach der Prüfung des Zustands: eine unbestätigte Kopplung bleibt 409.
+                vermittlung::ausgang::check_platz(conn, einsatz_id).await?;
+                let art = if pausiert {
+                    vermittlung::MeldungArt::Pausiert
+                } else {
+                    vermittlung::MeldungArt::Fortgesetzt
+                };
+                vermittlung::ausgang::einreihen(conn, kopplung_id, art, serde_json::json!({}))
+                    .await?;
+            }
+            Ok(ergebnis)
         })?;
+        // Auch beim Fortsetzen: Eine Sendung, die vor der Pause durch die Prüfung lief und erst
+        // danach im Puffer landete, ginge sonst nach dem Fortsetzen noch an das ELW.
+        if vermittelt {
+            vermittlung::positionen::vergiss(&state.pool, kopplung_id);
+        }
         let p = match ergebnis {
             Ok(p) => p,
             Err(a) => {
@@ -956,6 +1121,36 @@ pub async fn position_senden(
     }
 
     let (lat, lon, zeitpunkt) = pruefe_position(&body)?;
+    if vermittelt {
+        let ergebnis = crate::write_retry!(&state.pool, |conn| {
+            position::check_vermittelt(conn, kopplung_id, ortung.personen).await
+        })?;
+        let kennung = match ergebnis {
+            Ok(Some(kennung)) => kennung,
+            Ok(None) => return Ok(antwort(false)),
+            Err(a) => return Ok(abweisung_antwort(a)),
+        };
+        // Wie `position::senden`: der Zeitpunkt des Geräts geklemmt, im Paket in UTC.
+        let zeitpunkt = ortung::klemme_zeitpunkt(&zeitpunkt, &crate::zeit::jetzt());
+        let zeitpunkt = chrono::DateTime::parse_from_rfc3339(&zeitpunkt).map_or(zeitpunkt, |t| {
+            crate::zeit::formatiere_utc(t.with_timezone(&chrono::Utc))
+        });
+        vermittlung::positionen::merke(
+            &state.pool,
+            kopplung_id,
+            vermittlung::HelferPosition {
+                kennung,
+                lat,
+                lon,
+                genauigkeit: body.accuracy_m.filter(|g| g.is_finite() && *g >= 0.0),
+                zeitpunkt,
+            },
+        );
+        state
+            .live
+            .publiziere_helfer_position(einsatz_id, kopplung_id);
+        return Ok(antwort(true));
+    }
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         position::senden(
             conn,
@@ -970,27 +1165,7 @@ pub async fn position_senden(
     })?;
     let gesendet = match ergebnis {
         Ok(gesendet) => gesendet,
-        Err(a @ Abweisung::Unbestaetigt) => {
-            return Ok(abgewiesen(
-                StatusCode::CONFLICT,
-                "Die Leitung hat die Anmeldung noch nicht bestätigt",
-                a.grund(),
-            ))
-        }
-        Err(a @ Abweisung::KeineRolle) => {
-            return Ok(abgewiesen(
-                StatusCode::FORBIDDEN,
-                "Dieses Gerät ortet weder ein Ziel noch eine Person",
-                a.grund(),
-            ))
-        }
-        Err(a @ Abweisung::ZielEntfernt) => {
-            return Ok(abgewiesen(
-                StatusCode::FORBIDDEN,
-                "Das Ziel gibt es nicht mehr",
-                a.grund(),
-            ))
-        }
+        Err(a) => return Ok(abweisung_antwort(a)),
     };
     for ziel in &gesendet.geaendert {
         ortung::publiziere(&state, einsatz_id, *ziel);
@@ -1001,6 +1176,22 @@ pub async fn position_senden(
             .publiziere_helfer_position(einsatz_id, kopplung_id);
     }
     Ok(antwort(gesendet.gespeichert))
+}
+
+/// Die Antwort auf eine abgewiesene Sendung (`reason` aus [`Abweisung::grund`]).
+fn abweisung_antwort(a: Abweisung) -> Response {
+    let (status, meldung) = match a {
+        Abweisung::Unbestaetigt => (
+            StatusCode::CONFLICT,
+            "Die Leitung hat die Anmeldung noch nicht bestätigt",
+        ),
+        Abweisung::KeineRolle => (
+            StatusCode::FORBIDDEN,
+            "Dieses Gerät ortet weder ein Ziel noch eine Person",
+        ),
+        Abweisung::ZielEntfernt => (StatusCode::FORBIDDEN, "Das Ziel gibt es nicht mehr"),
+    };
+    abgewiesen(status, meldung, a.grund())
 }
 
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------
@@ -1369,6 +1560,8 @@ pub(crate) struct Abgemeldet {
     person_id: Option<i64>,
     /// Die mit „Ich bin raus“ entlassene Kraft und was sie außerhalb des Personals trug.
     entlassen: Option<(i64, crate::routes::einsatz_personal::Betroffen)>,
+    /// Eine vermittelte Kopplung des Hubs (LLH-2392): ihre gemerkte Position fällt.
+    vermittelt: bool,
 }
 
 /// Was eine Abmeldung mit der zugeordneten Kraft macht.
@@ -1419,6 +1612,12 @@ async fn abmelden_tx(
 /// mit der zugeordneten Kraft geschieht. Mit [`KraftBeimAbmelden::Entlassen`] entlässt sie eine
 /// noch aktive Kraft wie `…/stand-down` (`entlassen_tx`, Zeitachse), und der eine ETB-Eintrag
 /// nennt beides.
+///
+/// Eine vermittelte Kopplung am Hub (LLH-2392) endet hier wie jede andere, aber ohne ETB und ohne
+/// Entlassen: der Einsatz ist ein Spiegel, beides geschieht am ELW. Dafür geht eine Meldung in
+/// den Ausgang, immer, auch über der Grenze des Ausgangs: `raus` nur für „Ich bin raus“
+/// ([`KraftBeimAbmelden::Entlassen`]) an einer `aktiv`en Kopplung, sonst `abgemeldet` (Logout,
+/// neues Einlösen oder Beitreten, „Ich bin raus“ vor der Bestätigung).
 pub(crate) async fn abmelden_kopplung_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
@@ -1429,6 +1628,29 @@ pub(crate) async fn abmelden_kopplung_tx(
 ) -> Result<Option<Abgemeldet>, AppError> {
     use crate::personal::disposition_repo;
     let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
+    if vermittlung::hub::load_vermittelt_an(conn, kopplung_id)
+        .await?
+        .is_some()
+    {
+        if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
+            return Ok(None);
+        }
+        // Nur „Ich bin raus“ entlässt; Logout, neues Einlösen oder Beitreten nicht (Spec).
+        let art = if kraft == KraftBeimAbmelden::Entlassen && stand.ist_aktiv() {
+            vermittlung::MeldungArt::Raus
+        } else {
+            vermittlung::MeldungArt::Abgemeldet
+        };
+        vermittlung::ausgang::einreihen(conn, kopplung_id, art, serde_json::json!({})).await?;
+        return Ok(Some(Abgemeldet {
+            etb_id: None,
+            einsatz_id,
+            kopplung_id,
+            person_id: stand.person_id,
+            entlassen: None,
+            vermittelt: true,
+        }));
+    }
     let mit_etb = match etb {
         EtbBeimAbmelden::AusserUnbestaetigt => !stand.has_unbestaetigt_zustand(),
         EtbBeimAbmelden::NurBestaetigt => stand.ist_aktiv(),
@@ -1485,18 +1707,27 @@ pub(crate) async fn abmelden_kopplung_tx(
         kopplung_id,
         person_id: stand.person_id,
         entlassen,
+        vermittelt: false,
     }))
 }
 
 /// Live nach [`abmelden_tx`] (nach dem Commit).
 pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
-    state.live.melde_kopplung_ende(a.kopplung_id);
-    if let Some(etb_id) = a.etb_id {
-        state.live.publiziere(a.einsatz_id, etb_id);
+    if a.vermittelt {
+        vermittlung::positionen::vergiss(&state.pool, a.kopplung_id);
     }
-    state.live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
+    melde_abgemeldet_live(&state.live, a);
+}
+
+/// [`melde_abgemeldet`] für Wege ohne `AppState` (die ferne Kopplung am ELW, LLH-2392).
+pub(crate) fn melde_abgemeldet_live(live: &crate::live::LiveHub, a: &Abgemeldet) {
+    live.melde_kopplung_ende(a.kopplung_id);
+    if let Some(etb_id) = a.etb_id {
+        live.publiziere(a.einsatz_id, etb_id);
+    }
+    live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
     if let Some(pid) = a.person_id {
-        ortung::publiziere(state, a.einsatz_id, Ortungsziel::Person(pid));
+        ortung::publiziere_live(live, a.einsatz_id, Ortungsziel::Person(pid));
     }
 }
 
@@ -1504,7 +1735,9 @@ pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
 /// „Ich bin raus“): beendet die Kopplung mit Grund `abgemeldet` und entlässt in derselben
 /// Transaktion die zugeordnete Kraft, wenn sie noch aktiv ist (Akteur: Gerätekonto). Ein
 /// ETB-Eintrag, nur für eine bestätigte Kopplung. 204; die Sitzung ist danach ungültig (401),
-/// das Cookie wird entfernt. Anders als `POST /api/auth/logout`, das nicht entlässt.
+/// das Cookie wird entfernt. Anders als `POST /api/auth/logout`, das nicht entlässt. An einer
+/// vermittelten Kopplung (LLH-2392) entlässt das ELW; hier geht nur die Meldung in den Ausgang,
+/// auch wenn er voll ist ([`abmelden_kopplung_tx`]).
 pub async fn raus(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
