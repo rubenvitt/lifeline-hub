@@ -94,8 +94,9 @@ bereiche_von() {
     docs/design/design-system/project/* | frontend/AGENTS.md)
       echo "frontend" ;;
     # Vitest liest die Modulliste der Website und vergleicht sie mit der Registry
-    # (websiteModule.guard.test.ts, LLH-1378). Steht vor der Website-Regel unten.
-    website/src/daten/module.json)
+    # (websiteModule.guard.test.ts, LLH-1378), ebenso die Bezugswege der Helfer-App
+    # (helferBezug.guard.test.ts, LLH-2385). Steht vor der Website-Regel unten.
+    website/src/daten/module.json | website/src/daten/helfer-app.json)
       echo "frontend" ;;
     # Gemeinsame Fälle der Helfer-App: nur ihre beiden Kerne lesen sie (ios/HelferKern,
     # android/helferkern); die Desktop-Hülle hat keine Helfer-App (ADR-0101). Vor der Regel unten.
