@@ -279,13 +279,29 @@ export function BemerkungZelle({
           aria-describedby={isGesperrt ? sperrBeschreibung : undefined}
           // `bedienText`, die Rolle für blauen TEXT; seit LFH-652 wertgleich mit antds `colorLink`.
           // Gemessen in `e2e/betroffene-kontrast.spec.ts`.
-          style={{ color: rollen.bedienText }}
+          // Einzeilig (Liste) füllt der Knopf die Zelle und endet mit „…“, statt die Spalte zu
+          // weiten (LLH-2420, B3).
+          style={{
+            color: rollen.bedienText,
+            ...(einzeilig && { display: 'flex', width: '100%', paddingInline: 0 }),
+          }}
           // Sichtbar bleibt der kurze Text, der Name trägt die Zeile — sonst wird die Spalte
           // so breit wie die längste Kennung.
-          aria-label={kennung ? `${bezeichnung} zu ${kennung} hinzufügen` : undefined}
+          aria-label={
+            kennung
+              ? `${bezeichnung} zu ${kennung} hinzufügen`
+              : einzeilig
+                ? `${bezeichnung} hinzufügen`
+                : undefined
+          }
           onClick={oeffnen}
         >
-          {`${bezeichnung} hinzufügen`}
+          {einzeilig ? (
+            // Neu mit „+“ wie die Zeile „Ohne Angabe“ der Personenseite (LLH-2420, B4).
+            <span style={EINZEILIG_IM_KNOPF}>{`+ ${bezeichnung}`}</span>
+          ) : (
+            `${bezeichnung} hinzufügen`
+          )}
         </Button>
         {sperrHinweis}
       </>
@@ -313,7 +329,8 @@ export function BemerkungZelle({
           style={{
             ...wertKnopfStil(token),
             ...(isGesperrt ? {} : { color: rollen.text }),
-            ...(einzeilig ? { width: '100%', whiteSpace: 'nowrap' } : {}),
+            // Einzeilig ohne Innenabstand: die Zelle hat ihren eigenen, der Text bekommt die Breite.
+            ...(einzeilig ? { width: '100%', whiteSpace: 'nowrap', paddingInline: 0 } : {}),
           }}
           onClick={oeffnen}
         >

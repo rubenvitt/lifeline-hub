@@ -324,7 +324,7 @@ describe('Zustand-Spalte (LFH-613)', () => {
 
     // Die Zeilenkennung trägt den Namen — n Zeilen, n unterscheidbare Knöpfe.
     const knopf = screen.getByRole('button', { name: 'Zustand / Verdacht zu R-001 hinzufügen' });
-    expect(knopf).toHaveTextContent('Zustand / Verdacht hinzufügen');
+    expect(knopf).toHaveTextContent('+ Zustand / Verdacht');
     await userEvent.click(knopf);
     // Der Klick bleibt in der Zelle — die Zeile navigiert nicht auf die Detailseite.
     expect(zeilenKlick).not.toHaveBeenCalled();

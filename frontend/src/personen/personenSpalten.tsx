@@ -526,6 +526,7 @@ function VerbleibZelle({
   uhsName: (id: number) => string | undefined;
   bedienung?: PersonenBedienung;
 }) {
+  const { rollen } = useRollen();
   const text = verbleibText(p, uhsName);
   // Ein vorgemerkter Verbleib (LLH-1138) steht neben dem Serverstand, nicht an seiner Stelle.
   const vorgemerkt = bedienung?.vorgemerkt?.get(p.id)?.has('verbleib') && (
@@ -549,9 +550,11 @@ function VerbleibZelle({
   }
   if (text != null) {
     return (
-      <Textstufe stufe="textKlein" ton="text2">
-        {text}
-      </Textstufe>
+      <span title={text} style={EINZEILIG_STIL}>
+        <Textstufe stufe="textKlein" ton="text2">
+          {text}
+        </Textstufe>
+      </span>
     );
   }
   const offen = lueckenVon(p).verbleib;
@@ -566,9 +569,10 @@ function VerbleibZelle({
         e.stopPropagation();
         onVerbleib(p);
       }}
-      style={{ paddingInline: 0 }}
+      // Sichtbar die Marke „offen“ wie die Lücke (LLH-2420, B3), der Name nennt die Handlung.
+      style={{ paddingInline: 0, color: rollen.achtungText }}
     >
-      Verbleib erfassen
+      offen
     </Button>
   );
 }
@@ -582,7 +586,7 @@ export function personenSpalten(
     {
       title: 'Nr.',
       key: 'reg',
-      width: 84,
+      width: 76,
       immerSichtbar: true,
       zahl: true,
       // Sortiert wird über die ZAHL — über den Anzeigetext läge „R-10" vor „R-9".
@@ -607,7 +611,7 @@ export function personenSpalten(
     {
       title: 'Sichtung',
       key: 'sk',
-      width: 104,
+      width: 140,
       // In der Reihe der Dringlichkeit (`SK_REIHE`), ohne Sichtung hinten.
       sortWert: (p) => {
         const k = personSichtung(p.aktuelle_sichtung);
@@ -635,8 +639,9 @@ export function personenSpalten(
       key: 'zustand',
       // Breiter als vorher (LLH-2420, B3): Status, Fundort und Transport stehen nicht mehr in der
       // Vorgabe. Fließspalte bleibt die Person (genau eine je Tabelle, `fliessBreite`); einzeilig
-      // mit Auslassung, ganz in Seitenblick und Titel.
-      width: 220,
+      // mit Auslassung, ganz in Seitenblick und Titel. Mit Verbleib und Zeit am Fükw (1440 px samt
+      // Seitenleiste) ohne Querrollen.
+      width: 170,
       // Weder Sortierung noch Filter (LLH-1096): Freitext ist kein Vergleichswert.
       suchText: (p) => p.zustand,
       render: (_, p) => <ZustandZelle p={p} bedienung={bedienung} />,
@@ -652,6 +657,9 @@ export function personenSpalten(
     {
       title: 'Fundort',
       key: 'fundort',
+      // Feste Breite neben der Fließspalte Person (LFH-523); in der Vorgabe von „Erfasst“,
+      // „Vermisst“ und „Verstorben“ (LLH-2420, B3).
+      width: 160,
       abBreite: 'lg',
       // Weder Sortierung noch Filter (LLH-1096): Freitext samt Koordinate, kein Vergleichswert.
       suchText: (p) => [p.antreff_ort, koordinatenText(p)].filter(Boolean).join(' ') || null,
@@ -660,6 +668,9 @@ export function personenSpalten(
     {
       title: 'Verbleib',
       key: 'verbleib',
+      // Feste Breite: neben der Fließspalte Person rechnet die Tabelle sonst nicht aus (LFH-523);
+      // ein langer Verbleib endet mit „…“, ganz im Titel.
+      width: 130,
       sortWert: (p) => verbleibText(p, uhsName),
       filter: {
         werte: VERBLEIB_WERTE,
@@ -710,7 +721,9 @@ export function personenSpalten(
       title: 'Vermerk',
       key: 'vermerk',
       abBreite: 'xxl',
-      mindestBreite: 160,
+      // Feste Breite, einzeilig mit Auslassung: Fließspalte ist die Person (genau eine,
+      // `fliessBreite`); der Vermerk steht in der Vorgabe von „Vermisst“ (LLH-2420, B3).
+      width: 200,
       // Weder Sortierung noch Filter (LLH-1096): eine Notiz in Freitext ist kein Vergleichswert.
       suchText: (p) => p.notiz,
       render: (_, p) =>

@@ -119,9 +119,10 @@ async function pruefeListeAmHandy(page: Page, einsatzId: string, mitSchreibrecht
     await expect(
       kopf(page).getByRole('button', { name: 'Betroffene erfassen', exact: true }),
     ).toHaveClass(/ant-btn-primary/);
+    // Am Handy steht „Vermisst melden“ hinter ⋮ (LLH-2420, B5), nicht als zweiter Kopfknopf.
     await expect(
       kopf(page).getByRole('button', { name: 'Vermisst melden', exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   }
   await expect(kopf(page).getByText('Druckansicht')).toHaveCount(0);
   await expect(kopf(page).getByText('CSV exportieren')).toHaveCount(0);
@@ -129,6 +130,9 @@ async function pruefeListeAmHandy(page: Page, einsatzId: string, mitSchreibrecht
   await kopf(page).getByRole('button', { name: NEBENWEGE }).click();
   const menue = page.getByRole('menu');
   await expect(menue.getByRole('menuitem', { name: 'CSV exportieren' })).toBeVisible();
+  if (mitSchreibrecht) {
+    await expect(menue.getByRole('menuitem', { name: 'Vermisst melden' })).toBeVisible();
+  }
   await menue.getByRole('menuitem', { name: 'Druckansicht' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/personen/druck`));
 }

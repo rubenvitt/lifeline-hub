@@ -156,9 +156,9 @@ Anlass.
    „Sichten“. Die Sichtungswahl öffnet sich über der Zeile.
 2. Die Fläche der Kategorie antippen und „Übernehmen“ wählen. Die Zeile zeigt die neue Kategorie,
    die Liste bleibt offen. „Abbrechen“ schließt die Wahl, ohne zu speichern.
-3. Fehlt einer Person der Verbleib, steht in ihrer Spalte „Verbleib“ der Knopf „Verbleib
-   erfassen“. Ihn wählen, „Art“ und „Ziel“ angeben (beim Transport das „Rettungsmittel“) und
-   „Erfassen“ wählen.
+3. Fehlt einer Person der Verbleib, steht in ihrer Spalte „Verbleib“ der Knopf „offen“. Ihn
+   wählen, „Art“ und „Ziel“ angeben (beim Transport das „Rettungsmittel“) und „Erfassen“ wählen.
+   Ebenso öffnet „+ Zustand / Verdacht“ in einer leeren Zustandszelle das Feld dafür.
 4. Das Menü am Ende der Zeile (am Handy in der Karte der Person) bietet „Sichten“, „Verbleib
    erfassen“ und „Auf Lagekarte verorten“, bei einem Patienten im Eigentransport zusätzlich
    „Übergabe quittieren“.
