@@ -21,6 +21,8 @@ SUITEN="$WF/suiten.yml"
 E2E="$WF/e2e.yml"
 MIG="$WF/migrationen.yml"
 MIGK="$WF/migrationen-kanal.yml"
+NACH="$WF/nach-dem-merge.yml"
+COV="$WF/coverage.yml"
 PFLICHT="$WF/pflichtnummern.yml"
 STAU="$WF/stau-waechter.yml"
 RULESET="$WF/ruleset.yml"
@@ -43,7 +45,7 @@ pruefe() { # <name> <bedingung …>
   if "$@"; then ok "$name"; else fehl "$name"; fi
 }
 
-for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$PFLICHT" "$STAU" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART" "$DESKTOPREL" "$DEPLOY"; do
+for datei in "$CI" "$PR" "$SUITEN" "$E2E" "$MIG" "$MIGK" "$NACH" "$COV" "$PFLICHT" "$STAU" "$RULESET" "$IOS" "$IOSREL" "$IOSHELFER" "$ANDROID" "$ANDROIDALPHA" "$ANDROIDREL" "$ART" "$DESKTOPREL" "$DEPLOY"; do
   [ -f "$datei" ] || { echo "FEHLER: $datei fehlt." >&2; fehler=$((fehler + 1)); }
 done
 [ "$fehler" = 0 ] || { echo "==> FEHLER: $fehler Datei(en) fehlen im Selbsttest ci-stufen." >&2; exit 1; }
@@ -112,7 +114,54 @@ pruefe "pr.yml hört nur auf pull_request" nur_ausloeser "$PR" "pull_request "
 pruefe "suiten.yml startet nur als Aufruf" nur_ausloeser "$SUITEN" "workflow_call "
 pruefe "e2e.yml startet nur als Aufruf" nur_ausloeser "$E2E" "workflow_call "
 pruefe "migrationen.yml hört nur auf pull_request" nur_ausloeser "$MIG" "pull_request "
-pruefe "migrationen-kanal.yml hört nur auf push" nur_ausloeser "$MIGK" "push "
+# Die Push-Seite nach einem Merge läuft in einem Workflow (LLH-2427): `nach-dem-merge.yml` ruft
+# Migrationsnummern (Kanal), Ruleset und Stau-Wächter auf.
+pruefe "migrationen-kanal.yml startet nur als Aufruf" nur_ausloeser "$MIGK" "workflow_call "
+pruefe "nach-dem-merge.yml hört nur auf push" nur_ausloeser "$NACH" "push "
+pruefe "nach-dem-merge.yml: Jobs migrationen, ruleset, stau" \
+  gleich "$(job_ids "$NACH" | tr '\n' ' ')" "migrationen ruleset stau"
+for paar in migrationen:migrationen-kanal.yml ruleset:ruleset.yml stau:stau-waechter.yml; do
+  pruefe "nach-dem-merge.yml: ${paar%%:*} ruft ${paar#*:}" \
+    enthaelt "$(job "$NACH" "${paar%%:*}")" "uses: ./.github/workflows/${paar#*:}"
+done
+pruefe "nach-dem-merge.yml: kein Job wartet auf einen anderen" fehlt "$(code_ohne_kommentar "$NACH")" "needs:"
+pruefe "nach-dem-merge.yml: kein secrets: inherit" fehlt "$(code_ohne_kommentar "$NACH")" "secrets: inherit"
+pruefe "nach-dem-merge.yml: Ruleset nur nach einem Push auf alpha" \
+  test "$(job_if "$NACH" ruleset | sed 's/[[:space:]]*$//')" = "github.ref == 'refs/heads/alpha'"
+pruefe "nach-dem-merge.yml: migrationen reicht nur PRUEF_APP_PRIVATE_KEY weiter" \
+  test "$(job "$NACH" migrationen | grep -oE 'secrets\.[A-Z_]+' | sort -u | tr '\n' ' ')" = "secrets.PRUEF_APP_PRIVATE_KEY "
+pruefe "nach-dem-merge.yml: stau reicht nur RELEASE_APP_PRIVATE_KEY weiter" \
+  test "$(job "$NACH" stau | grep -oE 'secrets\.[A-Z_]+' | sort -u | tr '\n' ' ')" = "secrets.RELEASE_APP_PRIVATE_KEY "
+pruefe "nach-dem-merge.yml: ruleset ohne Geheimnis" fehlt "$(job "$NACH" ruleset)" "secrets"
+pruefe "stau-waechter.yml: kein Push-Auslöser mehr (Aufruf aus nach-dem-merge.yml)" \
+  nur_ausloeser "$STAU" "workflow_call workflow_run schedule workflow_dispatch "
+# `workflow_run` nennt den Workflow beim Namen, nicht bei der Datei: ein umbenannter CI-Workflow
+# ließe den Wächter nach CI still verstummen.
+ci_name="$(sed -nE 's/^name:[[:space:]]*//p' "$CI" | head -1)"
+pruefe "stau-waechter.yml: workflow_run hört auf den Namen von ci.yml ($ci_name)" \
+  enthaelt "$(kopf_code "$STAU")" "workflows: [\"$ci_name\"]"
+pruefe "stau-waechter.yml: nach abgebrochenem CI-Lauf kein Job" \
+  test "$(job_if "$STAU" waechter | sed 's/[[:space:]]*$//')" \
+  = "github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'"
+pruefe "stau-waechter.yml: eine Gruppe ohne Abbruch am Job" test "$(job_gruppe "$STAU" waechter)" = "stau-waechter|false"
+pruefe "ruleset.yml: Gruppe am Job" test "$(job_gruppe "$RULESET" pruefen)" = "ruleset|true"
+pruefe "migrationen-kanal.yml: Gruppe je Branch am Job" \
+  test "$(job_gruppe "$MIGK" offene-prs)" = "migrationen-kanal-\${{ github.ref }}|true"
+# Coverage läuft als Job der CI, nicht als eigener Push-Workflow (LLH-2427).
+pruefe "coverage.yml: Aufruf und Handstart, kein Push" nur_ausloeser "$COV" "workflow_call workflow_dispatch "
+pruefe "ci.yml: coverage ruft coverage.yml" enthaelt "$(job "$CI" coverage)" "uses: ./.github/workflows/coverage.yml"
+pruefe "ci.yml: der Release wartet nicht auf Coverage" fehlt "$(job "$CI" release | grep -E '^    needs:')" "coverage"
+pruefe "coverage.yml: ein Lauf je Branch läuft zu Ende" test "$(job_gruppe "$COV" coverage)" = "coverage-\${{ github.ref }}|false"
+# Helfer-App: an PRs nur, wenn der PR die App berührt (LLH-2427).
+for datei in "$IOSHELFER" "$ANDROIDHELFER"; do
+  pruefe "$(basename "$datei"): pull_request mit paths" \
+    test -n "$(kopf_code "$datei" | awk '/^  pull_request:/ { im = 1; next } im && /^  [a-z]/ { im = 0 } im && /^    paths:/')"
+done
+# Laufnamen (LLH-2427): jeder Workflow mit eigenem Auslöser trägt `run-name`; nur aufgerufene nicht.
+for datei in "$WF"/*.yml; do
+  [ "$(ausloeser "$datei" | tr '\n' ' ')" = "workflow_call " ] && continue
+  pruefe "$(basename "$datei"): run-name" grep -qE '^run-name: ' "$datei"
+done
 # Ein `if` auf `push` hieße: der Job erwartet ein Ereignis, das dieser Workflow nicht hat.
 for datei in "$PR" "$MIG"; do
   for id in $(job_ids "$datei"); do
@@ -158,7 +207,7 @@ echo "==> ci-stufen: ci.yml"
 k="$(kopf_code "$CI")"
 pruefe "Workflow-Gruppe je Lauf ohne Abbruch (der Release hängt am Lauf)" enthaelt "$k" "group: ci-\${{ github.run_id }}"
 pruefe "kein Workflow-Abbruch" enthaelt "$k" "cancel-in-progress: false"
-pruefe "ci.yml: Jobs schnell, suiten, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten release"
+pruefe "ci.yml: Jobs schnell, suiten, coverage, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten coverage release"
 pruefe "schnell läuft immer" test -z "$(job_if "$CI" schnell)"
 pruefe "suiten läuft immer" test -z "$(job_if "$CI" suiten)"
 pruefe "ci.yml ruft suiten.yml" enthaelt "$(job "$CI" suiten)" "uses: ./.github/workflows/suiten.yml"
@@ -845,13 +894,31 @@ mit_pr_target() { # <ordner>
 # ohne `environment: pruefung`; je Zeile „<datei>:<job>“. Im Kopf statt in einem Job:
 # „<datei>:(kopf)“. Die Variable allein abzufragen (`vars.PRUEF_APP_CLIENT_ID == ''`) zählt nicht.
 PRUEF_APP_ZUGANG='secrets\.PRUEF_APP_|client-id:[^#]*PRUEF_APP_CLIENT_ID'
+# Ausnahme (LLH-2427): ein Aufrufer (`uses: ./.github/workflows/<ziel>`), der genau
+# `PRUEF_APP_PRIVATE_KEY: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}` weiterreicht und sonst nichts von
+# der Prüf-App nennt, an einen Workflow, dessen Jobs mit dem Schlüssel `environment: pruefung`
+# tragen (das prüft dieselbe Regel dort). Ein Aufrufer kann selbst kein Environment tragen.
+pruef_app_weitergabe() { # <datei> <job>
+  local j ziel
+  j="$(job "$1" "$2" | grep -Ev '^[[:space:]]*#')"
+  ziel="$(sed -nE 's#^    uses:[[:space:]]*\./\.github/workflows/([^[:space:]@]+).*#\1#p' <<< "$j" | head -1)"
+  [ -n "$ziel" ] && [ -f "$(dirname "$1")/$ziel" ] || return 1
+  grep -E "$PRUEF_APP_ZUGANG" <<< "$j" \
+    | gq -vxE '      PRUEF_APP_PRIVATE_KEY: \$\{\{ secrets\.PRUEF_APP_PRIVATE_KEY \}\}[[:space:]]*' && return 1
+  for j in $(job_ids "$(dirname "$1")/$ziel"); do
+    job "$(dirname "$1")/$ziel" "$j" | grep -Ev '^[[:space:]]*#' | gq -E 'secrets\.PRUEF_APP_PRIVATE_KEY' \
+      && job "$(dirname "$1")/$ziel" "$j" | gq -xE '    environment: pruefung[[:space:]]*' && return 0
+  done
+  return 1
+}
 pruef_app_ohne_umgebung() { # <ordner>
   local f id
   for f in "$1"/*.yml; do
     if kopf_code "$f" | gq -E "$PRUEF_APP_ZUGANG"; then echo "$(basename "$f"):(kopf)"; fi
     for id in $(job_ids "$f"); do
       if job "$f" "$id" | grep -Ev '^[[:space:]]*#' | gq -E "$PRUEF_APP_ZUGANG" \
-        && ! job "$f" "$id" | gq -xE '    environment: pruefung[[:space:]]*'; then
+        && ! job "$f" "$id" | gq -xE '    environment: pruefung[[:space:]]*' \
+        && ! pruef_app_weitergabe "$f" "$id"; then
         echo "$(basename "$f"):$id"
       fi
     done
@@ -1722,8 +1789,7 @@ pruefe "Gegenprobe: Checkout am Tag-Namen fällt auf (nur wo am Tag gebaut wird)
 rm -rf "$probe"
 
 echo "==> ci-stufen: ruleset.yml"
-pruefe "ruleset.yml: Push auf alpha, Zeitplan, Anstoß" nur_ausloeser "$RULESET" "push schedule workflow_dispatch "
-pruefe "ruleset.yml: nur auf alpha" enthaelt "$(kopf_code "$RULESET")" "branches: [alpha]"
+pruefe "ruleset.yml: Aufruf (nach dem Merge), Zeitplan, Anstoß" nur_ausloeser "$RULESET" "workflow_call schedule workflow_dispatch "
 pruefe "ruleset.yml liest nur" test "$(code_ohne_kommentar "$RULESET" | grep -cE ': write')" = 0
 pruefe "ruleset.yml prüft mit ruleset-pruefen.sh" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh"
 pruefe "ruleset.yml liest die Regeln von alpha" enthaelt "$(job "$RULESET" pruefen)" "rules/branches/alpha"

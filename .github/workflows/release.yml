@@ -10,7 +10,7 @@
 #
 # NICHT JEDER AUFRUF FÜHRT ZU EINEM RELEASE: der Schritt „Ruhefenster" kann den Lauf
 # zurücktreten lassen (Regel im Kopf von `scripts/release-ruhefenster.sh`, dort testbar).
-name: Release
+name: Release · Freigabe
 
 on:
   workflow_call:

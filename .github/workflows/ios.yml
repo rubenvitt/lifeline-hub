@@ -29,7 +29,8 @@
 # 28.04.2026 nur Builds mit Xcode 26 und dem iOS-26-SDK an, eine Beta von Xcode nie (LLH-1988).
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
-name: iOS-App (TestFlight)
+name: Release · iOS-App
+run-name: "iOS-App · ${{ inputs.tag }}${{ inputs.stand && format(' (Stand {0})', inputs.stand) || '' }}"
 
 on:
   workflow_call:
