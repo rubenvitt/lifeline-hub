@@ -8,6 +8,7 @@ use crate::einsatz::berechtigung::modul_freigaben;
 use crate::einsatz::kontext::EinsatzLesezugriff;
 use crate::einsatzakte::{self, AkteDatei, Herkunft, ZipBau};
 use crate::error::AppError;
+use crate::extract::SameOriginRequest;
 use crate::person::audit_repo as person_audit;
 use crate::routes::backup::{chunk_stream, Lauf, LEERLAUF_FRIST};
 use crate::routes::support::{anhang_fuer_akte, AkteInhalt};
@@ -49,6 +50,7 @@ fn sichtbare_module(
 /// Server; scheitert der Bau danach, steht höchstens ein Eintrag zu viel, nie einer zu wenig.
 pub async fn anlagen_zip(
     State(state): State<AppState>,
+    _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff,
 ) -> Result<impl IntoResponse, AppError> {
     // Personendaten nie am gekoppelten Gerät (`frontend/src/druck/AGENTS.md`, Personendruck).

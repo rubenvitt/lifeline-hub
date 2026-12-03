@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 02.12.2026 (Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 02.12.2026 (Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -253,7 +253,11 @@ selbst signiert). Jede Antwort trägt `X-Content-Type-Options: nosniff`, Rahmens
 `no-store`, HSTS sendet der Server nur mit `--hsts` unter `--tls`, und die volle App-CSP gilt
 scharf; Verstöße meldet der Browser gedrosselt ins Server-Log, `--csp-nur-bericht` ist der
 Notausgang ([ADR-0127](entscheidungen/ADR-0127-die-app-csp-gilt-scharf-verstoesse-gehen-gedrosselt-ins-log-ein-schalter-stellt-auf-report-only-zurueck.md);
-[`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Betrieb:
+[`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Schutzköpfe“). Schreibende Browseranfragen
+einer anderen Seite und eingebettete Abrufe von GET-Routen mit Wirkung enden mit 403
+(`src/origin_check.rs`, `extract::SameOriginRequest`;
+[ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md),
+[`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Herkunftsprüfung“). Betrieb:
 [`docs/betrieb-tls.md`](../betrieb-tls.md), [`docs/betrieb-oidc.md`](../betrieb-oidc.md),
 [`docs/betrieb-webauthn.md`](../betrieb-webauthn.md), [`docs/betrieb-mfa.md`](../betrieb-mfa.md).
 

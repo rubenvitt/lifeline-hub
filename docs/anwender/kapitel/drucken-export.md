@@ -176,9 +176,12 @@ bleibt die Nummernfolge lückenlos, und ein Tagebuch mit vielen Systemeinträgen
 Seiten.
 
 Gedruckt wird, was die Zeitachse zeigt: Sind dort die Systemeinträge ausgeblendet, fehlen sie auch
-im Druck, und der Druckkopf nennt „ohne Systemeinträge“. Eine Druckansicht ohne Auswahl, etwa über
-einen gespeicherten Link, zeigt das vollständige Tagebuch samt Systemeinträgen; ihr Kopf nennt
-„vollständiges Tagebuch“.
+im Druck, und der Druckkopf nennt „ohne Systemeinträge“; die Adresse der Druckansicht trägt das als
+„system=aus“. Ohne diese Angabe blendet die Druckansicht nichts aus, anders als die Seite des
+Einsatztagebuchs: Ein gespeicherter Link auf eine Druckansicht ohne Auswahl druckt das vollständige
+Tagebuch samt Systemeinträgen, ihr Kopf nennt „vollständiges Tagebuch“. Ein Link auf das
+Einsatztagebuch selbst zeigt ohne „system=an“ keine Systemeinträge
+([Einsatztagebuch](einsatztagebuch.md)).
 
 ### Rechte
 

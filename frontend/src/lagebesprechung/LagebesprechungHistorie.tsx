@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { fetchLagebesprechungen } from '../api/lagebesprechung';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Lagebesprechung } from '../api/types';
@@ -60,7 +61,8 @@ export default function LagebesprechungHistorie({ einsatzId }: { einsatzId: numb
   // „Stand veraltet" über „Noch keine Lagebesprechung abgeschlossen" wäre eine Aussage über eine
   // unbekannte Menge.
   const anzahl = query.data?.length ?? 0;
-  const gescheitert = query.isError && anzahl === 0;
+  // Ohne Netz angehalten und ohne Stand ist der Verlauf nicht geladen, nicht leer (LLH-2376).
+  const gescheitert = (query.isError && anzahl === 0) || angehaltenOhneStand(query);
   const standVeraltet = query.isError && anzahl > 0;
 
   if (gescheitert) {

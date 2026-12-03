@@ -45,7 +45,11 @@ import {
 import KachelGrenze from '../../components/KachelGrenze';
 import { anteil } from '../../components/instrument/Aufgliederung';
 import { einsatzKeys } from '../../api/queryKeys';
-import { schlechtesterZustand, type AbrufZustand } from '../../api/abrufZustand';
+import {
+  angehaltenOhneStand,
+  schlechtesterZustand,
+  type AbrufZustand,
+} from '../../api/abrufZustand';
 import { verfasserText } from '../../etb/verfasser';
 import BerichtigtMarke from '../../etb/BerichtigtMarke';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
@@ -207,7 +211,8 @@ function zustandVon(freigaben: FreigabenStand, ...quellen: Quelle[]): Zustand {
   return schlechtesterZustand(
     ...quellen.map(({ q, frei }): Zustand => {
       if (!frei) return freigaben === 'da' ? 'gesperrt' : freigaben;
-      if (q.isError) return 'fehler';
+      // Ohne Netz angehalten ohne Stand ist nicht geladen, nicht leer (LLH-2376).
+      if (q.isError || angehaltenOhneStand(q)) return 'fehler';
       if (q.isLoading) return 'laden';
       return 'daten';
     }),
@@ -291,8 +296,13 @@ export default function UeberblickPage() {
   // Alarmzeile „Was brennt“ (LLH-1743): derselbe Hook wie im Lagebild, gegen die Uhr der Seite.
   const wasBrenntDaten = useWasBrennt(einsatzId, jetzt);
   // Ein gescheiterter Neuabruf lässt die alten Freigaben gültig, wie auf der Lagekarte.
+  // Ohne Netz angehalten ohne Stand: Fehler, kein endloses Laden (LLH-2376).
   const freigabenStand: FreigabenStand =
-    freigaben !== undefined ? 'da' : freigabenQ.isError ? 'fehler' : 'laden';
+    freigaben !== undefined
+      ? 'da'
+      : freigabenQ.isError || angehaltenOhneStand(freigabenQ)
+        ? 'fehler'
+        : 'laden';
   const personalFrei = istKeyFreigegeben('personal', freigaben);
   const fahrzeugeFrei = istKeyFreigegeben('fahrzeuge', freigaben);
   const materialFrei = istKeyFreigegeben('material', freigaben);
@@ -456,14 +466,17 @@ export default function UeberblickPage() {
 
   const warnstufe = useMemo(() => warnstufeKennzahlVon(gefahren ?? []), [gefahren]);
   const pegel = pegelQ.data;
+  // Ohne Netz angehalten ohne Stand wie ein Ausfall: sonst hielte der Kopf den Platz für eine
+  // Notiz, die nie kommt (LLH-2376).
+  const pegelOhneStand = pegelQ.isError || angehaltenOhneStand(pegelQ);
   const pegelNotiz = useMemo(
     () =>
-      pegelQ.isError
+      pegelOhneStand
         ? `Pegel: ${PEGEL_STAND_UNBEKANNT}`
         : pegel
           ? pegelNotizKurz(pegel, jetzt.valueOf())
           : null,
-    [pegelQ.isError, pegel, jetzt],
+    [pegelOhneStand, pegel, jetzt],
   );
   const stelle = useMemo(() => meineStelle(einsatz, benutzer?.id), [einsatz, benutzer?.id]);
   const zeilen = useMemo(
@@ -678,7 +691,8 @@ export default function UeberblickPage() {
   // Rolle „kurz“ (LLH-1061): die Liste reicht über Mitternacht; eine Lücke hält Ziffernbreite.
   const kurz = (s: string | null | undefined) =>
     zeitKurz(s, konventionen) || leereUhrzeit(konventionen);
-  const auftraegeFehlen = auftraegeFrei && auftraegeQ.isError;
+  // Ohne Netz angehalten ohne Stand fehlen die Auftragstexte ebenso (LLH-2376).
+  const auftraegeFehlen = auftraegeFrei && (auftraegeQ.isError || angehaltenOhneStand(auftraegeQ));
 
   /** Ziel einer Marke; die Lagebesprechung führt nur in ein freies Modul (LFH-888, LLH-1111). */
   const markenZiel = (m: Marke): string | undefined =>

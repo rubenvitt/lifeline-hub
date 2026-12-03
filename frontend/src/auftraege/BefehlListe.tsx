@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { legeBefehlAn, listeBefehle, type NeuerBefehl } from '../api/befehle';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BefehlKopf } from '../api/types';
 import { NEW_SELECTABLE } from '../befehle/vorlagen';
@@ -105,6 +106,8 @@ export default function BefehlListe({
     [befehleQuery.data],
   );
   const entwuerfe = befehle.filter((b) => b.status === 'entwurf').length;
+  // Ohne Netz angehalten lädt nichts: Ladefehler statt endlosem Skelett (LLH-2376).
+  const befehleAngehalten = angehaltenOhneStand(befehleQuery);
   const freigegebene = befehle.length - entwuerfe;
 
   const abschnitteQuery = useQuery({
@@ -274,9 +277,9 @@ export default function BefehlListe({
         onWahl={select}
         sprung={sprung}
         vorauswahl={deeplinkHinweis.unbekannt == null && segmentZiel === null}
-        ladend={befehleQuery.isPending}
+        ladend={befehleQuery.isPending && !befehleAngehalten}
         fehler={
-          befehleQuery.isError
+          befehleQuery.isError || befehleAngehalten
             ? {
                 text: 'Befehle konnten nicht geladen werden',
                 ursache: befehleQuery.error,

@@ -4,6 +4,7 @@ import { Select } from '../components/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
@@ -483,8 +484,9 @@ export default function LagemeldungenPage() {
   let inhalt;
   if (lageQuery.isLoading) {
     inhalt = <SeitenSkeleton />;
-  } else if (lageQuery.isError) {
-    // Fehler ist nicht leer: kein Leerzustand hinter der Fehlermeldung.
+  } else if (lageQuery.isError || angehaltenOhneStand(lageQuery)) {
+    // Fehler ist nicht leer: kein Leerzustand hinter der Fehlermeldung. Ohne Netz angehalten und
+    // ohne Stand ist ebenso nicht geladen (LLH-2376).
     inhalt = (
       <Alert
         type="error"

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { einsaetzePfad, einsatzPfad, uhsDetailPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useEffect, useState } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { listeUhs } from '../api/einsatzUhs';
@@ -144,7 +145,9 @@ export default function UnfallhilfsstellenPage() {
    * Gemessen an der ungefilterten Menge (Muster `TierePage`/`SchaedenPage`): an einer engeren Sicht
    * gemessen kippte die Seite bei jedem Filter mit null Treffern in den Fehlerzweig.
    */
-  const listeGescheitert = uhsQuery.isError && alle.length === 0;
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376); die Tabelle zeigte
+  // sonst „Noch keine Unfallhilfsstellen erfasst“.
+  const listeGescheitert = (uhsQuery.isError || angehaltenOhneStand(uhsQuery)) && alle.length === 0;
   const standVeraltet = uhsQuery.isError && alle.length > 0;
 
   return (

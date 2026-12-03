@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import dayjs from 'dayjs';
 import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { sichtbareFormfelder } from '../test/feldbudget';
 import { mitProzessZone } from '../test/prozessZone';
 import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
@@ -1550,5 +1550,18 @@ describe('EinsaetzePage · Rundgang (LLH-1990)', () => {
     await waitFor(() => expect(rundgang.ort).toHaveBeenCalledWith('liste', false));
     await new Promise((r) => setTimeout(r, 50));
     expect(rundgang.ort).not.toHaveBeenCalledWith('liste', true);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt endlosem Skelett', async () => {
+    setzeOnline(false);
+    setup();
+    expect(
+      await screen.findByText('Die Einsatzliste konnte nicht geladen werden.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Einsätze werden geladen')).toBeNull();
   });
 });

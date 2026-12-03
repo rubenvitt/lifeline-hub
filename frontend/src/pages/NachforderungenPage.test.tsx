@@ -16,6 +16,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
+import { setzeOnline } from '../test/utils';
 import { waehleMenueEintrag } from '../test/menue';
 import {
   NACHFORDERUNG_ABLEHNEN_GRUND_MAX,
@@ -190,6 +191,31 @@ describe('NachforderungenPage', () => {
     vi.clearAllMocks();
     listeNachforderungen.mockResolvedValue([nf()]);
     ladeModulFreigaben.mockResolvedValue(freigabenFixture());
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt leerer Fläche', async () => {
+      setzeOnline(false);
+      // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, die
+      // Nachforderungen nicht.
+      renderPage(undefined, {
+        vorher: (client) => {
+          client.setQueryData(einsatzKeys.einsatz(1), {
+            id: 1,
+            bezeichnung: 'Lage',
+            status: 'aktiv',
+            meine_rolle: 'einsatzleitung',
+          });
+          client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+        },
+      });
+      expect(
+        await screen.findByText('Nachforderungen konnten nicht geladen werden'),
+      ).toBeInTheDocument();
+      expect(listeNachforderungen).not.toHaveBeenCalled();
+    });
   });
 
   it('zeigt offene Nachforderungen in der Spalte ihrer Stufe', async () => {

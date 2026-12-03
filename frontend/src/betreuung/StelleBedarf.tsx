@@ -1,6 +1,7 @@
 import { Space, Typography, theme } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { ohneStand } from '../api/abrufZustand';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben, Nachforderung } from '../api/types';
@@ -90,7 +91,8 @@ export default function StelleBedarf({
   const zustand =
     freigaben == null || query.isLoading
       ? 'laden'
-      : query.isError && query.data == null
+      : // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht leer (LLH-2376).
+        ohneStand(query)
         ? 'fehler'
         : offene.length === 0
           ? 'leer'

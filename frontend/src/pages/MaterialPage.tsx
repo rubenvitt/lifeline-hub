@@ -20,6 +20,7 @@ import {
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { KennungsLink } from '../components/kennungsLink';
@@ -827,7 +828,10 @@ function MaterialInhalt() {
    * Gemessen an `ems`, der ungefilterten Menge: Suche und Filter leben im Primitiv; an ihrer
    * Restmenge gemessen kippte die Seite bei jedem engen Filter in den Fehlerzweig.
    */
-  const listeGescheitert = emQuery.isError && ems.length === 0;
+  const listeGescheitert =
+    (emQuery.isError && ems.length === 0) ||
+    // Ohne Netz angehalten ist die Disposition nicht geladen, nicht leer (LLH-2376).
+    angehaltenOhneStand(emQuery);
   const standVeraltet = emQuery.isError && ems.length > 0;
 
   // Kein Dedup wie bei Fahrzeugen: dieselbe Material-Art darf mehrfach als getrennte Position

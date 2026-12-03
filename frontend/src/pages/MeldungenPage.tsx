@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { einsatzKeys } from '../api/queryKeys';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeMitglieder } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -866,11 +867,14 @@ export default function MeldungenPage() {
       });
   const rueckFehler = seitenFehler?.einsatzId === einsatzId ? seitenFehler.fehler : null;
 
-  const kennzahlZustand = kennzahlenQuery.isLoading
-    ? 'laden'
-    : kennzahlenQuery.isError
-      ? 'fehler'
-      : 'daten';
+  // Ohne Netz angehalten und ohne Stand ist keine „0“, sondern unbekannt (LLH-2376).
+  const kennzahlZustand = angehaltenOhneStand(kennzahlenQuery)
+    ? 'fehler'
+    : kennzahlenQuery.isLoading
+      ? 'laden'
+      : kennzahlenQuery.isError
+        ? 'fehler'
+        : 'daten';
 
   return (
     <EinsatzSeite

@@ -57,4 +57,5 @@ Die Sicherung ist an einer Mehr-Org-Instanz nur noch für den Inhaber des Empfä
 lesbar; ohne Schlüssel bleiben der Befehl `backup` und die automatische Sicherung. Die übrigen
 18 Routen bleiben bis zur Betreiberrolle wie sie sind; eine Regel, die sie sofort bräche, wäre ein
 rot geborenes Gate. Wer eine neue instanzweite Route baut, muss die Frage „was bei zwei Orgs?“
-beantworten.
+beantworten. Die bestehenden GET-Routen mit Wirkung hat LLH-2190 nachgezogen, dazu kam die Prüfung
+schreibender Methoden ([ADR-0141](ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)).

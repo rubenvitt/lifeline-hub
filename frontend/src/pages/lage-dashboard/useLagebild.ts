@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { abrufZustand, schlechtesterZustand, type AbrufZustand } from '../../api/abrufZustand';
+import {
+  abrufZustand,
+  ohneStand,
+  schlechtesterZustand,
+  type AbrufZustand,
+} from '../../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
 import { listeEinsatzFahrzeuge } from '../../api/einsatzFahrzeuge';
@@ -106,7 +111,8 @@ export function useLagebild(einsatzId: number, { mitPegel }: Optionen) {
   });
   const freigaben = freigabenQuery.data;
   // Ausfall nur ohne verwertbaren Stand: scheitert ein Neuabruf, bleiben die alten Freigaben gültig.
-  const hasFreigabenError = freigabenQuery.isError && freigaben === undefined;
+  // Ohne Netz angehalten ohne Stand ist ebenso ein Ausfall, kein Laden (LLH-2376).
+  const hasFreigabenError = ohneStand(freigabenQuery);
   const frei = (quelle: GebundeneQuelle) => quelleFrei(quelle, freigaben);
 
   const einsatz = useQuery({

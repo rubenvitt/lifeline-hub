@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Breadcrumb, Button, Input, Spin, Typography, theme } from 'antd';
 import type { BewertungEingabe } from '../../api/gefahren';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
   benenneGefahrengebiet,
@@ -238,7 +239,9 @@ export default function GefahrenPage() {
         <Spin size="large" />
       </div>,
     );
-  if (gebieteQuery.isError)
+  // Ohne Netz angehalten und ohne Stand: nicht geladen, nicht „Noch keine Gefahrengebiete“
+  // (LLH-2376).
+  if (gebieteQuery.isError || angehaltenOhneStand(gebieteQuery))
     return seite(
       <Alert type="error" title="Gefahrengebiete konnten nicht geladen werden" showIcon />,
     );
@@ -450,7 +453,8 @@ export default function GefahrenPage() {
             <SpeicherFehler fehler={setzen.error} titel="Bewertung nicht gespeichert" />
           </div>
         )}
-        {matrixQuery.isError ? (
+        {/* Ohne Netz angehalten lädt die Matrix nicht: Ladefehler statt endlosem Laden (LLH-2376). */}
+        {matrixQuery.isError || angehaltenOhneStand(matrixQuery) ? (
           <Alert type="error" title="Matrix konnte nicht geladen werden" showIcon />
         ) : (
           <GefahrenMatrix

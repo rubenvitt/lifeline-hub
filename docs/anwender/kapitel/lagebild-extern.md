@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -31,6 +31,9 @@ Für die Einsatzleitung:
 2. Im Paneel „Lagebild für Externe“ „Link ausgeben“ wählen.
 3. Den „Empfänger“ eintragen, etwa „Krisenstab Kreis“, die „Stufe“ und unter „Gültig“ die Dauer
    wählen. Vorgabe ist „Lagebild“ für „24 Stunden“.
+
+   ![Dialog „Link ausgeben“ mit dem Empfänger „Krisenstab Kreis“, der Stufe „Lagebild“ und „24 Stunden“ unter „Gültig“](../bilder/lagebild-extern/link-ausgeben.png)
+
 4. „Ausgeben“ wählen. Der Dialog zeigt den Link als QR-Code und als Text mit Kopierknopf.
 5. Den Link an den Empfänger weitergeben und „Fertig“ wählen. Der Link ist danach nicht mehr
    abrufbar.
@@ -42,6 +45,8 @@ Für den Empfänger:
 1. Den Link im Browser öffnen oder den QR-Code scannen.
 2. Die Seite zeigt Einsatz, Stand und Gültigkeit und aktualisiert sich selbst. Neuladen und
    Lesezeichen behalten den Link.
+
+   ![Lagebild für den Krisenstab Kreis mit Übungsband, Einsatz, Stand und Gültigkeit, darunter die Zahlen zu Betroffenen, Einsatzkräften, Sichtung und Unfallhilfsstelle](../bilder/lagebild-extern/lagebild.png)
 
 Steht dort „Dieser Link gilt nicht mehr.“, ist der Link abgelaufen oder widerrufen oder der
 Einsatz ist abgeschlossen.
@@ -64,9 +69,13 @@ kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes i
 
 ### Inhalt je Stufe
 
-Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die
-Betroffenen nach Sichtung, die Kräfte, die Unfallhilfsstellen mit Belegung und die Karte, also
-dasselbe wie ein [externer Lagemonitor](externe-lagemonitore.md). Ist der Einsatz eine Übung,
+Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahl
+der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betroffenen nach
+Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
+gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Karte zeigt den Einsatzort, die
+Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen, keine
+taktischen Zeichen. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
+Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,
 steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagemeldung“ steht die
 „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
 [Lageberichte](lageberichte.md)); ein Entwurf, ein Lagevortrag zur Entscheidung und ein freier

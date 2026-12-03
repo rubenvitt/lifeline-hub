@@ -1,0 +1,105 @@
+<!-- Skizze „Führungswechsel mit Notübernahme“ (Kapitel instanzkopplung, Hintergrund „Führung je
+     Einsatz“). Bild: bilder/instanzkopplung/skizze-fuehrung.png, erzeugt mit pnpm doku:bilder
+     (LLH-2273). Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="960" height="436" viewBox="0 0 960 436" role="img" aria-label="Führungswechsel mit Notübernahme">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .warn { font-weight: 600; fill: var(--lfh-achtung-text); }
+    .skz .zahl { font-family: var(--lfh-schrift-zahl); font-size: 11px; fill: var(--lfh-gedaempft); }
+    .skz .spur { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie-stark); stroke-width: 1; stroke-dasharray: 2 3; }
+    .skz .fuehrt { fill: var(--lfh-bedien); }
+    .skz .spiegel { stroke: var(--lfh-steuer-rahmen); stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+    .skz .weiter { fill: url(#schraffur); stroke: var(--lfh-bedien); stroke-width: 1; }
+    .skz .schraffur-linie { stroke: var(--lfh-bedien); stroke-width: 1.5; }
+    .skz .bruch { stroke: var(--lfh-achtung); stroke-width: 2; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .pfeil-leise { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .punkt { fill: var(--lfh-flaeche); stroke: var(--lfh-bedien); stroke-width: 2; }
+    .skz .zelle { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="spitze-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+    <pattern id="schraffur" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line class="schraffur-linie" x1="0" y1="0" x2="0" y2="6"/>
+    </pattern>
+  </defs>
+
+  <!-- Epochen -->
+  <text class="aug" x="124" y="16">EPOCHE <tspan class="zahl">1</tspan></text>
+  <text class="aug" x="344" y="16">EPOCHE <tspan class="zahl">2</tspan></text>
+  <text class="aug" x="584" y="16">EPOCHE <tspan class="zahl">3</tspan></text>
+  <line class="fuge" x1="340" y1="4" x2="340" y2="296"/>
+  <line class="fuge" x1="580" y1="4" x2="580" y2="296"/>
+
+  <!-- Spur Hub -->
+  <rect class="kopf" x="0.5" y="84.5" width="100" height="52"/>
+  <rect class="marke" x="12" y="96" width="8" height="8"/>
+  <text class="aug" x="26" y="104">HUB</text>
+  <text class="klein" x="12" y="124">angerufen</text>
+  <rect class="fuehrt" x="120" y="104" width="220" height="12"/>
+  <line class="spiegel" x1="340" y1="110" x2="580" y2="110"/>
+  <rect class="fuehrt" x="580" y="104" width="360" height="12"/>
+
+  <!-- Spur ELW -->
+  <rect class="kopf" x="0.5" y="204.5" width="100" height="52"/>
+  <rect class="marke" x="12" y="216" width="8" height="8"/>
+  <text class="aug" x="26" y="224">ELW</text>
+  <text class="klein" x="12" y="244">meldet sich</text>
+  <line class="spiegel" x1="120" y1="230" x2="340" y2="230"/>
+  <rect class="fuehrt" x="340" y="224" width="240" height="12"/>
+  <rect class="weiter" x="580.5" y="224.5" width="179" height="11"/>
+  <line class="spiegel" x1="760" y1="230" x2="940" y2="230"/>
+
+  <!-- Übergabe -->
+  <line class="pfeil" x1="340" y1="122" x2="340" y2="214" marker-end="url(#spitze-f)"/>
+  <text class="betont" x="352" y="156">Übergabe</text>
+  <text class="klein" x="352" y="174">„Führung an … übergeben“</text>
+  <text class="klein" x="352" y="190">oder „Führung anfragen“</text>
+
+  <!-- Bruchstelle -->
+  <line class="bruch" x1="480" y1="212" x2="480" y2="248"/>
+  <text class="warn" x="486" y="268">Bruchstelle</text>
+  <text class="klein" x="486" y="284">letzte Meldung vor der Übernahme</text>
+  <text class="klein" x="588" y="214">schreibt weiter</text>
+
+  <!-- Notübernahme -->
+  <circle class="punkt" cx="580" cy="110" r="6"/>
+  <text class="betont" x="590" y="66">Notübernahme</text>
+  <text class="klein" x="590" y="84">Grund, dazu Unterschrift eines Admins oder Code</text>
+  <path class="pfeil-leise" d="M586 120 L 756 216" marker-end="url(#spitze-f)"/>
+  <text class="klein" x="684" y="150">kommt mit der</text>
+  <text class="klein" x="684" y="166">nächsten Meldung an</text>
+
+  <!-- Entscheidung am ELW -->
+  <circle class="punkt" cx="760" cy="230" r="6"/>
+  <text class="betont" x="770" y="268">bestätigen oder</text>
+  <text class="betont" x="770" y="284">widersprechen</text>
+
+  <!-- Folgen -->
+  <rect class="zelle" x="0.5" y="316.5" width="470" height="70"/>
+  <text x="14" y="340" font-weight="600">„Übernahme bestätigen“</text>
+  <text class="klein" x="14" y="360">Der ELW wird Spiegel. Was er seit der Bruchstelle geschrieben hat,</text>
+  <text class="klein" x="14" y="376">bleibt aufgehoben: „n Änderungen nicht übernommen“.</text>
+  <rect class="zelle" x="489.5" y="316.5" width="470" height="70"/>
+  <text x="504" y="340" font-weight="600">„Widersprechen“</text>
+  <text class="klein" x="504" y="360">Der ELW führt mit der nächsten Epoche weiter, der Hub zeigt an</text>
+  <text class="klein" x="504" y="376">der Kopplung „… hat der Notübernahme widersprochen“.</text>
+
+  <!-- Legende -->
+  <rect class="fuehrt" x="0" y="414" width="28" height="10"/>
+  <text class="klein" x="36" y="423">führt</text>
+  <line class="spiegel" x1="96" y1="419" x2="124" y2="419"/>
+  <text class="klein" x="132" y="423">Spiegel</text>
+  <rect class="weiter" x="200.5" y="414.5" width="28" height="9"/>
+  <text class="klein" x="236" y="423">schreibt, ohne zu führen</text>
+</svg>

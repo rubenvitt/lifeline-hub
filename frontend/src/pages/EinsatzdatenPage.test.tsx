@@ -1,12 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   ExterneStelle,
@@ -201,6 +201,8 @@ interface SetupOpts {
   zeitzone?: string;
   /** Adresse beim Start; ohne `/einsaetze/7/einsatzdaten`. */
   route?: string;
+  /** Eigener Client, etwa mit vorgehaltenem Lagebild (LLH-2376). */
+  client?: ReturnType<typeof neuerQueryClient>;
 }
 
 function setup(opts: SetupOpts = {}) {
@@ -250,7 +252,7 @@ function setup(opts: SetupOpts = {}) {
     ) : (
       routen
     ),
-    { route: opts.route ?? '/einsaetze/7/einsatzdaten' },
+    { route: opts.route ?? '/einsaetze/7/einsatzdaten', client: opts.client },
   );
 }
 
@@ -2343,6 +2345,27 @@ describe('EinsatzdatenPage · Paneel Einsatzort (LFH-1175)', () => {
       screen.queryByRole('button', { name: /^(Adresse|Koordinate) (bearbeiten|eintragen)$/ }),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ort suchen' })).toBeNull();
+  });
+});
+
+describe('EinsatzdatenPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Führungsstelle und Führung zeigen den Ladefehler, kein endloses Laden', async () => {
+    setzeOnline(false);
+    const kopf = { fuehrend: false, bei: 'Hub Nord', epoche: 3, offen: false, beendet: false };
+    const einsatz = { ...basisEinsatz, fuehrung: kopf };
+    // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, der Rest nicht.
+    const client = neuerQueryClient();
+    client.setQueryData(einsatzKeys.einsatz(7), einsatz);
+    client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture());
+    setup({ einsatz: { fuehrung: kopf }, client });
+    const fs = await screen.findByRole('region', { name: 'Eigene Führungsstelle' });
+    expect(await within(fs).findByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(fs.querySelector('[aria-busy="true"]')).toBeNull();
+    const fuehrung = await screen.findByRole('region', { name: 'Führung' });
+    expect(await within(fuehrung).findByText('Daten nicht abrufbar')).toBeInTheDocument();
+    expect(fuehrung.querySelector('[aria-busy="true"]')).toBeNull();
   });
 });
 

@@ -2,7 +2,7 @@
 titel: Benutzer
 gruppen: [administration]
 reihenfolge: 650
-quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/passkeys.rs, frontend/src/auth/PasskeyListe.tsx, src/routes/sitzung.rs, src/auth/session.rs, src/auth/mod.rs, src/auth/oidc/provisioning.rs, src/instanz/stammdaten/uebernehmen.rs]
+quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabular.ts, frontend/src/instanz/herkunft.tsx, frontend/src/auth/EinmalpasswortVergeben.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/admin/adminNav.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/LoginPage.tsx, src/routes/benutzer.rs, src/routes/passkeys.rs, frontend/src/auth/PasskeyListe.tsx, src/routes/sitzung.rs, src/auth/session.rs, src/auth/mod.rs, src/auth/oidc/provisioning.rs, src/instanz/stammdaten/uebernehmen.rs, frontend/src/admin/AdminLayout.tsx, src/routes/personal.rs, src/routes/fahrzeug.rs]
 ---
 
 ## Überblick
@@ -84,9 +84,11 @@ deaktiviert ist. Die Person sieht beim Anmelden, dass sie auf Freischaltung wart
 2. Im Aktionsmenü der Zeile „Freischalten“ wählen.
 3. Bei Bedarf über „Bearbeiten“ eine Rolle vergeben.
 
-Danach meldet sich die Person über SSO an. Schon ohne Rolle sieht sie die Stammdaten der
-Organisation, etwa die Personal- und die Fahrzeugliste. Wer nicht freigeschaltet werden soll,
-bleibt einfach deaktiviert.
+Danach meldet sich die Person über SSO an. Ohne Rolle erreicht sie die Verwaltung nicht und
+arbeitet nur in Einsätzen, in die eine Einsatzleitung sie aufnimmt. Über die Schnittstelle des
+Servers liest ein freigeschaltetes Konto aber auch ohne Rolle die Stammdaten der Organisation,
+darunter die Personalliste mit Telefonnummern; freigeschaltet wird deshalb nur, wer sie sehen
+darf. Wer nicht freigeschaltet werden soll, bleibt einfach deaktiviert.
 
 ### Den zweiten Faktor zurücksetzen
 

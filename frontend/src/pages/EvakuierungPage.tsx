@@ -2,6 +2,7 @@ import { Breadcrumb, Button } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { ladeEvakuierung } from '../api/evakuierung';
 import { einsatzKeys } from '../api/queryKeys';
@@ -71,7 +72,9 @@ export default function EvakuierungPage() {
 
   // Fehler ist nicht leer: ohne Daten tritt der Fehler an die Stelle von Band und Tabelle, mit
   // Daten bleiben sie stehen und bekommen ein Banner.
-  const gescheitert = evakuierungQuery.isError && evakuierungQuery.data == null;
+  // Ohne Netz angehalten und ohne Stand zählt wie gescheitert (LLH-2376): sonst Kennzahlen mit
+  // Nullen und „Keine Evakuierungsbezirke“ für einen Stand, der nie geladen wurde.
+  const gescheitert = ohneStand(evakuierungQuery);
   const veraltet = evakuierungQuery.isError && evakuierungQuery.data != null;
   const ladend = evakuierungQuery.isLoading;
 

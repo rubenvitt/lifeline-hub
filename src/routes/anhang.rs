@@ -3,7 +3,7 @@ use crate::app::AppState;
 use crate::einsatz::kontext::{EinsatzErfassungszugriff, EinsatzKontext, EinsatzLesezugriff};
 use crate::einsatz::modul::Chat;
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{pruefe_herkunft, PfadParam};
 use axum::extract::{Multipart, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -120,6 +120,8 @@ pub async fn herunterladen(
     }
     fordere_hochladende_bei_ungebunden(&state.pool, &linker, anhang_id, ctx.benutzer.id).await?;
     if fassung == Fassung::Original {
+        // Herkunft vor dem Vermerk (LLH-2190, `src/AGENTS.md`, „Herkunftsprüfung“).
+        pruefe_herkunft(&req_headers, true)?;
         // Ein ungebundener Anhang ist noch an keiner Nachricht: so steht es auch im Vermerk.
         let ablage = if linker.ist_ungebunden() {
             "noch nicht versendeter Anhang"

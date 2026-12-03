@@ -2,7 +2,7 @@
 titel: Vorplanung
 gruppen: [fuehrung, administration]
 reihenfolge: 290
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs, src/demo/entfernen.rs]
 ---
 
 ## Überblick
@@ -47,6 +47,8 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 4. „Anlegen“ übernimmt. Über das Menü ⋮ einer Zeile lässt sich ein Posten bearbeiten, „Nach
    oben“ und „Nach unten“ verschieben oder löschen. In dieser Reihenfolge stehen die Zeilen im Plan.
 
+   ![Reiter „Posten“ der Planung „Stadtfest Musterstadt“ mit fünf Posten, ihrem Abschnitt, Herkunft, Schichtlänge und Soll; am Posten „Streife 1“ ist das Menü ⋮ mit „Bearbeiten“, „Nach oben“, „Nach unten“ und „Löschen“ offen](../bilder/vorplanung/posten.png)
+
 ### Helfer erfassen
 
 1. Den Reiter „Helfer“ öffnen und „Helfer anlegen“ wählen.
@@ -67,6 +69,9 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)).
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
+
+   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
+
 5. Einen Block wählen, um im Dialog Posten, Zeit, Personen, Soll, Qualifikationssoll und Notiz zu
    ändern, ihn als nächsten Block zu kopieren oder zu löschen. Schneller geht es über das
    Kontextmenü des Blocks (rechte Maustaste, am Tablet langer Druck): „Bearbeiten“, „Als nächsten
@@ -184,7 +189,8 @@ Zählung.
 
 Eine übernommene Planung ist schreibgeschützt: oben steht, wann und in welchen Einsatz sie ging,
 mit einem Link dorthin. Kopf, Posten, Helfer, Blöcke und Ablauf lassen sich nur noch ansehen, und eine
-zweite Übernahme gibt es nicht. „Soll“, „Ist“, „Offen“ und „Konflikte“ bleiben auf dem Stand der
+zweite Übernahme gibt es nicht. Die Demo-Planung „Stadtfest Musterstadt“ setzt „Neu importieren“
+der Lage Stadtfest zurück (Kapitel [Demo-Daten](demo-daten.md)). „Soll“, „Ist“, „Offen“ und „Konflikte“ bleiben auf dem Stand der
 Übernahme, auch in der Liste, die „übernommen in …“ mit der Einsatznummer nennt. Bekommt der
 Einsatz später eine andere Nummer, etwa bei einem Führungswechsel, steht dort die neue. Löschen geht
 weiter, und die Löschfrist bleibt dieselbe. Wird der Einsatz später endgültig gelöscht, führt der

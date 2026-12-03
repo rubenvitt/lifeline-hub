@@ -6,6 +6,7 @@ import {
   SCHICHTPLAN_HELFER_TELEFON_MAX,
   SCHICHTPLAN_HELFER_TEXT_MAX,
 } from '../../api/eingabegrenzen';
+import { ohneStand } from '../../api/abrufZustand';
 import { listeQualifikationen } from '../../api/qualifikationen';
 import { globalKeys } from '../../api/queryKeys';
 import type {
@@ -148,6 +149,11 @@ function HelferDialog({
           showSearch={teilwortSuche}
           loading={qualiQuery.isLoading}
           options={(qualiQuery.data ?? []).map((q) => ({ value: q.id, label: q.label }))}
+          // Ohne Stand (gescheitert oder ohne Netz angehalten) nennt das leere Feld den Ausfall,
+          // nicht „keine Daten“ (LLH-2376).
+          notFoundContent={
+            ohneStand(qualiQuery) ? 'Qualifikationen konnten nicht geladen werden' : undefined
+          }
         />
       </Feld>
     </ErfassungsModal>

@@ -3235,6 +3235,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // unter `/api/v1/` und `Cache-Control: no-store`. Außerhalb der Zulassung und von
         // CatchPanic, damit auch Lastabwurf-503 und Panik-500 einen Code bekommen.
         .layer(axum::middleware::from_fn(crate::public_api::contract_layer))
+        // Herkunftsprüfung (LLH-2190, ADR-0141, `src/AGENTS.md`, „Herkunftsprüfung“): eine
+        // schreibende Browseranfrage einer anderen Seite endet hier mit 403, vor dem Routing und
+        // auch ohne Sitzung (Anmeldung). Außerhalb von Zulassung und Spiegel-Anträgen, die eine
+        // Schreibanfrage sonst schon zählen oder als Antrag verbuchen; innerhalb von `no-store`,
+        // Request-ID und Schutzköpfen, damit die 403 sie trägt.
+        .layer(axum::middleware::from_fn(crate::origin_check::origin_check))
         // `no-store` unter `/api/`, wo die Route keinen Cache-Kopf setzt (LLH-2191,
         // `src/AGENTS.md`, „Schutzköpfe“). Außerhalb der Kompression, sonst bliebe JSON roh
         // (`nur_json_ab` packt nichts mit `Cache-Control`); `/api/v1/` hat ihn schon.

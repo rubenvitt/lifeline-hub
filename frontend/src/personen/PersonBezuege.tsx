@@ -7,8 +7,10 @@ import {
   listeSchaeden,
   schadenRegistrierAnzeige,
 } from '../api/einsatzSchaden';
+import { ohneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import { KennungsLink } from '../components/kennungsLink';
+import { SeitenFehler } from '../components/SeitenZustand';
 import { SpeicherFehler, ZeilenFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler, type ZeilenGrund } from '../components/useZeilenFehler';
 import { useRollen } from '../components/instrument/rollenwerte';
@@ -102,6 +104,9 @@ export default function PersonBezuege({ einsatzId, personId, darfZuordnen }: Per
     }),
   ];
   const laedt = tiereQuery.isLoading || schaedenQuery.isLoading;
+  // Gescheitert oder ohne Netz angehalten, ohne Stand (LLH-2376): die Zahl ist nicht erhoben, „0“
+  // behauptete „keine Bezüge“. Statt ihrer „—“ und der Ladefehler; geladene Zeilen bleiben stehen.
+  const nichtGeladen = ohneStand(tiereQuery) || ohneStand(schaedenQuery);
   const da = new Set(zeilen.map((z) => z.kennung));
   const zeilenGrund = (g: ZeilenGrund | null) =>
     g && <ZeilenFehler fehler={g.fehler} fallback={g.fallback} />;
@@ -109,11 +114,23 @@ export default function PersonBezuege({ einsatzId, personId, darfZuordnen }: Per
   return (
     <Flex vertical gap={token.marginSM} data-lfh="bezuege">
       <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
-        <Typography.Text strong>Bezüge {laedt ? '…' : zeilen.length}</Typography.Text>
+        <Typography.Text strong>
+          Bezüge {nichtGeladen ? '—' : laedt ? '…' : zeilen.length}
+        </Typography.Text>
         {darfZuordnen && (
           <Button onClick={() => setHinzufuegenOffen(true)}>Bezug hinzufügen</Button>
         )}
       </Stapel>
+      {nichtGeladen && (
+        <SeitenFehler
+          text="Bezüge konnten nicht geladen werden"
+          ursache={tiereQuery.error ?? schaedenQuery.error}
+          onWiederholen={() => {
+            if (ohneStand(tiereQuery)) void tiereQuery.refetch();
+            if (ohneStand(schaedenQuery)) void schaedenQuery.refetch();
+          }}
+        />
+      )}
       {fehler
         .gemeldet()
         .filter((k) => !da.has(k))

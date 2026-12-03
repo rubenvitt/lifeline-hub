@@ -2,6 +2,7 @@ import { Button, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { listPlanungen } from '../api/planungen';
 import { globalKeys } from '../api/queryKeys';
 import type { PlanungListeneintrag } from '../api/types';
@@ -147,7 +148,8 @@ export default function PlanungenPage() {
         </Button>
       }
     >
-      {query.isError ? (
+      {/* Ohne Netz angehalten zeigt den Ladefehler statt „Noch keine Planungen“ (LLH-2376). */}
+      {query.isError || angehaltenOhneStand(query) ? (
         <SeitenFehler
           text="Planungen konnten nicht geladen werden"
           ursache={query.error}

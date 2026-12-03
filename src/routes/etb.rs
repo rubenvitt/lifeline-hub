@@ -10,6 +10,7 @@ use crate::etb::{
     fordere_etb_typ_fuer_rolle, normalisiere_zeit, repo, EtbEintragAnzeige, EtbTyp, MeldeWeg,
     SUCHE_MAX,
 };
+use crate::extract::pruefe_herkunft;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::live::LiveEvent;
@@ -358,6 +359,8 @@ pub async fn anhang_herunterladen(
         return Err(AppError::NotFound);
     }
     if fassung == Fassung::Original {
+        // Herkunft vor dem Vermerk (LLH-2190, `src/AGENTS.md`, „Herkunftsprüfung“).
+        pruefe_herkunft(&req_headers, true)?;
         let nr = repo::lfd_nr(&state.pool, einsatz_id, eintrag_id).await?;
         original_freigeben(&state, &ctx, anhang_id, &format!("ETB-Eintrag Nr. {nr}")).await?;
     }

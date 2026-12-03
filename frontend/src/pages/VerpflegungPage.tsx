@@ -12,6 +12,7 @@ import {
 } from '../abloesung/zufluss';
 import { useUhr } from '../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -417,7 +418,19 @@ export default function VerpflegungPage() {
     );
   }
   if (einsatzQuery.isError || !einsatzQuery.data) {
-    return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
+    // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
+    // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
+    return (
+      <Alert
+        type="error"
+        title={
+          angehaltenOhneStand(einsatzQuery)
+            ? 'Einsatz konnte nicht geladen werden'
+            : 'Einsatz nicht gefunden oder kein Zugriff'
+        }
+        showIcon
+      />
+    );
   }
   const einsatz = einsatzQuery.data;
 

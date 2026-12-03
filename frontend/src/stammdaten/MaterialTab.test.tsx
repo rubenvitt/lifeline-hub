@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, sortTarget, setzeOnline } from '../test/utils';
 import MaterialTab from './MaterialTab';
 import { adminFixture } from '../test/fixtures';
 import {
@@ -424,5 +424,16 @@ describe('MaterialTab · Kontextmenü (LLH-1599)', () => {
     render(nichtAdmin);
     const zeile = (await screen.findByText('Wolldecke')).closest('tr')!;
     erwarteBrowsermenue(within(zeile).getAllByRole('cell')[1]);
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    render(admin);
+    expect(await screen.findByText('Material konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Material')).toBeNull();
   });
 });

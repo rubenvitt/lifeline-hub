@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { einsatzKeys } from '../api/queryKeys';
 import SchaedenPage from './SchaedenPage';
@@ -968,6 +968,28 @@ describe('SchaedenPage', () => {
 
     expect(await screen.findByText('Keine Schäden in dieser Sicht')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
+  });
+
+  describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+    afterEach(() => setzeOnline(true));
+
+    it('Kaltstart ohne Netz: Ladefehler statt „Keine Schäden in dieser Sicht“', async () => {
+      setzeOnline(false);
+      // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Schäden nicht.
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(1), einsatzAktiv);
+      server.use(meHandler(nutzer));
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/schaeden" element={<SchaedenPage />} />
+        </Routes>,
+        { route: '/einsaetze/1/schaeden', client },
+      );
+
+      expect(await screen.findByText('Schäden konnten nicht geladen werden')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Keine Schäden in dieser Sicht')).toBeNull();
+    });
   });
 
   /**

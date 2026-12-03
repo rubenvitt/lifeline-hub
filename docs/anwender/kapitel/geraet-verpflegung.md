@@ -121,11 +121,12 @@ Karte nur ihre Zeile. Was anderswo an Einheiten ausgegeben wurde, kennt es nur a
 „Noch nicht verpflegt“. Ein Zeitfenster, das nur anderen Stellen zugeordnet ist, sieht das Tablet
 nicht. Benennt die Einsatzleitung die Stelle um, zeigt die Kopfzeile den neuen Namen ohne neue
 Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; die Karte nennt
-die Stelle dann „aufgelöst“. Neue Ausgaben lehnt der Server ab, vorher gezählte nimmt er an. Die
-Zähltasten bleiben bedienbar: Eine danach gezählte Sammlung geht an den Server, und unter den
-Zähltasten steht „Nicht gebucht: … EP“ mit „Verpflegungsstelle ‚…‘ ist aufgelöst“. „Ausgabe
-nachtragen“ nimmt der Server nur mit einem Zeitpunkt vor der Auflösung an. Wie es ohne Netz
-aussieht, steht unter „Ohne Netz“.
+die Stelle dann „aufgelöst“. Die Zähltasten sind gesperrt („Stelle aufgelöst“), auch ohne Netz,
+sobald das Tablet die Auflösung kennt. Eine gerade offene Sammlung geht sofort an den Server; da
+sie nach der Auflösung liegt, lehnt er sie ab, und unter den Zähltasten steht „Nicht gebucht: …
+EP“ mit „Verpflegungsstelle ‚…‘ ist aufgelöst“. „Ausgabe nachtragen“ bleibt bedienbar; der Server
+nimmt einen Nachtrag nur mit einem Zeitpunkt vor der Auflösung an. Wie es ohne Netz aussieht,
+steht unter „Ohne Netz“.
 
 ### Wie gezählt wird
 

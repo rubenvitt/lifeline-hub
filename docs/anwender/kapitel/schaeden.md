@@ -74,7 +74,9 @@ behalten“ bleibt der Ort samt Koordinate stehen.
    eine „Notiz (optional)“.
 3. „Schaden abschließen“ wählen.
 
-„abgeschlossen“ ist endgültig.
+„abgeschlossen“ ist endgültig: Einen Weg zurück nach „offen“ oder „übergeben“ gibt es nicht,
+anders als bei Tieren ([Tiere](tiere.md)). „Bearbeiten“ geht weiter; ein irrtümlich erfasster
+Schaden wird storniert.
 
 ### Einen Schaden stornieren
 

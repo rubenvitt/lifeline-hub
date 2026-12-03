@@ -1,8 +1,9 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
-import { neuerQueryClient } from '../test/utils';
+import { afterEach, describe, expect, it } from 'vitest';
+import { neuerQueryClient, setzeOnline } from '../test/utils';
+import { NetzFehler } from './client';
 import { useFehlerOhneDaten } from './useFehlerOhneDaten';
 
 /** Ein Abruf, dessen Antworten der Test von Hand auslöst, einer nach dem anderen. */
@@ -85,5 +86,33 @@ describe('useFehlerOhneDaten (LLH-1577)', () => {
     await waitFor(() => expect(result.current.fehler.fehler).toBe(zweiter));
     expect(result.current.fehler.gescheitert).toBe(true);
     expect(result.current.fehler.laedt).toBe(false);
+  });
+});
+
+describe('useFehlerOhneDaten ohne Netz (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz angehalten und ohne Stand: gescheitert mit Netzfehler, bis Daten kommen', async () => {
+    setzeOnline(false);
+    const abruf = steuerbarerAbruf();
+    const { result } = zweiBeobachter(abruf);
+
+    // TanStack hält an, statt zu scheitern: kein Abruf, kein Fehler, kein `isLoading`.
+    expect(abruf.anzahl).toBe(0);
+    expect(result.current.seite.fetchStatus).toBe('paused');
+    expect(result.current.seite.isError).toBe(false);
+    expect(result.current.fehler.gescheitert).toBe(true);
+    expect(result.current.fehler.fehler).toBeInstanceOf(NetzFehler);
+    expect(result.current.fehler.laedt).toBe(false);
+
+    // Netz zurück: der Abruf läuft, der Fehler bleibt stehen, bis die Antwort da ist.
+    act(() => setzeOnline(true));
+    await waitFor(() => expect(abruf.anzahl).toBe(1));
+    expect(result.current.fehler.gescheitert).toBe(true);
+    expect(result.current.fehler.laedt).toBe(true);
+
+    act(() => abruf.liefere(0, ['S1']));
+    await waitFor(() => expect(result.current.seite.data).toEqual(['S1']));
+    expect(result.current.fehler.gescheitert).toBe(false);
   });
 });

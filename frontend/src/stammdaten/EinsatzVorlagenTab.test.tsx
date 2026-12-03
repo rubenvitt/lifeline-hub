@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { herkunftHandler } from '../test/stammdatenHerkunft';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
 import { offeneRueckfrage } from '../test/rueckfrage';
@@ -195,5 +195,18 @@ describe('EinsatzVorlagenTab mit Stammdaten vom Hub (kjezbk06 D6)', () => {
       within(zeile('Großbrand')).getByRole('button', { name: 'Großbrand löschen' }),
     ).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Einsatz-Vorlage anlegen' })).toBeEnabled();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: Ladefehler statt Leertext', async () => {
+    setzeOnline(false);
+    setup(admin);
+    expect(
+      await screen.findByText('Einsatz-Vorlagen konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Einsatz-Vorlagen')).toBeNull();
   });
 });

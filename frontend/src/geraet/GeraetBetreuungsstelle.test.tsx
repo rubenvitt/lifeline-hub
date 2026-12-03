@@ -272,6 +272,32 @@ describe('Betreuungsstelle — Bereich „Stelle“', () => {
   });
 });
 
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  it('Betroffene ohne Stand: Ladefehler statt „Noch keine Betroffenen“', async () => {
+    bereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/betroffene');
+    expect(await screen.findByText('Betroffene konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Betroffenen in dieser Stelle')).toBeNull();
+  });
+
+  it('Stelle ohne Stand: „konnte nicht geladen werden“ statt „nicht mehr vorhanden“', async () => {
+    bereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/betreuung');
+    expect(await screen.findByText('Stelle konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Stelle nicht mehr vorhanden')).toBeNull();
+  });
+
+  it('Registrierliste ohne Einsatz: „konnte nicht geladen werden“ statt „nicht gefunden“', async () => {
+    bereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/betreuung/registrierliste/druck');
+    expect(await screen.findByText('Einsatz konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Einsatz nicht gefunden oder kein Zugriff')).toBeNull();
+  });
+});
+
 describe('Betreuungsstelle — Registrierung (LLH-1612)', () => {
   it('Bereich „Registrierung“: Liste der eigenen Stelle und „Registrieren“; namentlich ist „Belegung melden“ gesperrt', async () => {
     bereit();

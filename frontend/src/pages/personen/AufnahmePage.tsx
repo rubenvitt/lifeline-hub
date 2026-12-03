@@ -2,6 +2,7 @@ import { Alert, App, Breadcrumb, Form, theme } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { darfBeantragen } from '../../einsatz/schreibrecht';
 import { useAuth } from '../../auth/AuthContext';
@@ -206,9 +207,15 @@ export default function AufnahmePage() {
     return <ModulGerippeSeite modulKey="personen" />;
   }
   if (einsatzQuery.isError || !einsatzQuery.data) {
+    // Ohne Netz angehalten ist der Einsatz nicht geladen, nicht „nicht gefunden“ (LLH-2376): die
+    // Gerätehülle fängt das nicht ab wie `EinsatzLayout`.
     return (
       <SeitenFehler
-        text="Einsatz nicht gefunden oder kein Zugriff"
+        text={
+          angehaltenOhneStand(einsatzQuery)
+            ? 'Einsatz konnte nicht geladen werden'
+            : 'Einsatz nicht gefunden oder kein Zugriff'
+        }
         ursache={einsatzQuery.error}
         onWiederholen={() => void einsatzQuery.refetch()}
       />

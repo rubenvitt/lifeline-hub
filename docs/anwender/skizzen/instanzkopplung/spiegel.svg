@@ -1,0 +1,95 @@
+<!-- Skizze „Spiegel und Antrag“ (Kapitel instanzkopplung, Hintergrund „Spiegel“). Bild:
+     bilder/instanzkopplung/skizze-spiegel.png, erzeugt mit pnpm doku:bilder (LLH-2273).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="372" viewBox="0 0 880 372" role="img" aria-label="Spiegel und Antrag">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .zahl { font-family: var(--lfh-schrift-zahl); font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .innen { fill: var(--lfh-flaeche); stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .band { fill: var(--lfh-banner-grund); stroke: var(--lfh-banner-linie); stroke-width: 1; }
+    .skz .stand { stroke-width: 1; }
+    .skz .stand-offen { fill: var(--lfh-achtung-flaeche); stroke: var(--lfh-achtung); }
+    .skz .stand-gut { fill: var(--lfh-normal-flaeche); stroke: var(--lfh-normal); }
+    .skz .stand-ab { fill: var(--lfh-alarm-flaeche); stroke: var(--lfh-alarm); }
+    .skz .wort-offen { fill: var(--lfh-achtung-text); font-weight: 600; }
+    .skz .wort-gut { fill: var(--lfh-normal-text); font-weight: 600; }
+    .skz .wort-ab { fill: var(--lfh-alarm-text); font-weight: 600; }
+    .skz .verlauf { stroke: var(--lfh-steuer-rahmen); stroke-width: 1; fill: none; }
+    .skz .verlauf-spitze { fill: var(--lfh-steuer-rahmen); }
+  </style>
+  <defs>
+    <marker id="spitze-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+    <marker id="spitze-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path class="verlauf-spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Führende Installation -->
+  <rect class="kasten" x="0.5" y="0.5" width="290" height="244"/>
+  <rect class="kopf" x="0.5" y="0.5" width="290" height="58"/>
+  <rect class="marke" x="16" y="16" width="8" height="8"/>
+  <text class="aug" x="32" y="24">FÜHRT DEN EINSATZ</text>
+  <text class="titel" x="16" y="48">Führende Installation</text>
+  <rect class="innen" x="16.5" y="74.5" width="258" height="72"/>
+  <text x="30" y="98" font-weight="600">Einsatz</text>
+  <text x="30" y="120">hier wird geschrieben</text>
+  <text class="klein" x="30" y="138">mit Seiten, Druck und Suche</text>
+  <text x="16" y="176">führt jeden Antrag aus, als hätte</text>
+  <text x="16" y="194">die Person selbst hier erfasst</text>
+  <line class="fuge" x1="16" y1="210" x2="274" y2="210"/>
+  <text class="klein" x="16" y="232">etwa der Hub oder der ELW</text>
+
+  <!-- Spiegel -->
+  <rect class="kasten" x="589.5" y="0.5" width="290" height="244"/>
+  <rect class="kopf" x="589.5" y="0.5" width="290" height="58"/>
+  <text class="aug" x="605" y="24">SPIEGEL</text>
+  <text class="titel" x="605" y="48">Andere Installation</text>
+  <rect class="band" x="605.5" y="74.5" width="258" height="30"/>
+  <text x="617" y="94">Spiegel von …</text>
+  <text class="zahl" x="851" y="94" text-anchor="end">Abgleich 14:32</text>
+  <rect class="innen" x="605.5" y="104.5" width="258" height="42"/>
+  <text x="619" y="130">lesen, drucken, suchen</text>
+  <text x="605" y="176">16 Erfassungen werden zum</text>
+  <text x="605" y="194">Antrag, alles andere ist gesperrt</text>
+  <line class="fuge" x1="605" y1="210" x2="863" y2="210"/>
+  <text class="klein" x="605" y="232">am Spiegel schreibt auch die Einsatzleitung nicht</text>
+
+  <!-- Abgleich -->
+  <text class="betont" x="440" y="62" text-anchor="middle">Abgleich</text>
+  <line class="pfeil" x1="296" y1="74" x2="584" y2="74" marker-end="url(#spitze-s)"/>
+  <text class="klein" x="440" y="94" text-anchor="middle">alle 5 s, solange etwas läuft; letzter Stand</text>
+
+  <!-- Antrag -->
+  <text class="betont" x="440" y="134" text-anchor="middle">Antrag</text>
+  <line class="pfeil" x1="584" y1="146" x2="296" y2="146" marker-end="url(#spitze-s)"/>
+  <text class="klein" x="440" y="166" text-anchor="middle">ohne Verbindung wartet er, ohne Frist</text>
+
+  <!-- Ergebnis -->
+  <text class="betont" x="440" y="198" text-anchor="middle">übernommen oder abgelehnt</text>
+  <line class="pfeil" x1="296" y1="210" x2="584" y2="210" marker-end="url(#spitze-s)"/>
+  <text class="klein" x="440" y="230" text-anchor="middle">mit dem nächsten Abgleich</text>
+
+  <!-- Stand eines Antrags -->
+  <text class="aug" x="0" y="286">STAND EINES ANTRAGS</text>
+  <rect class="stand stand-offen" x="0.5" y="300.5" width="200" height="40"/>
+  <text class="wort-offen" x="16" y="325">ausstehend</text>
+  <path class="verlauf" d="M201 320 H 252" marker-end="url(#spitze-v)"/>
+  <path class="verlauf" d="M226 320 V 352 H 504" marker-end="url(#spitze-v)"/>
+  <rect class="stand stand-gut" x="260.5" y="300.5" width="200" height="40"/>
+  <text class="wort-gut" x="276" y="325">übernommen</text>
+  <rect class="stand stand-ab" x="512.5" y="332.5" width="367" height="38"/>
+  <text class="wort-ab" x="528" y="356">abgelehnt</text>
+  <text class="klein" x="606" y="356">mit Grund, verschwindet nach 30 Tagen</text>
+</svg>

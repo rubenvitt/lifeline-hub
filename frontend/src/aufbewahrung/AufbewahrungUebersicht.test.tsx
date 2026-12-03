@@ -2,11 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { AufbewahrungEintrag, BenutzerAnzeige } from '../api/types';
 import { DEFAULT_KONVENTIONEN } from '../anzeige/format';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import AufbewahrungUebersicht from './AufbewahrungUebersicht';
 import { globalKeys } from '../api/queryKeys';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
@@ -325,6 +325,18 @@ describe('AufbewahrungUebersicht — gescheiterter Abruf (LFH-756)', () => {
     await client.invalidateQueries({ queryKey: globalKeys.aufbewahrung() });
     expect(await screen.findByText('Aufbewahrung nicht ladbar')).toBeInTheDocument();
     expect(screen.queryByText('E-2026-0007')).toBeNull();
+  });
+});
+
+describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz, ohne Stand: „nicht ladbar“ statt „Keine abgeschlossenen Einsätze“', async () => {
+    setzeOnline(false);
+    zeige();
+    expect(await screen.findByText('Aufbewahrung nicht ladbar')).toBeInTheDocument();
+    expect(screen.queryByText('Keine abgeschlossenen Einsätze')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });
 

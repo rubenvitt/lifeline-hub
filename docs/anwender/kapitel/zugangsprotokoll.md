@@ -2,7 +2,7 @@
 titel: Zugangsprotokoll
 gruppen: [administration]
 reihenfolge: 680
-quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs, src/routes/archiv_einspielen.rs, src/einsatz/archiv/einspielen.rs, frontend/src/pages/BenutzerPage.tsx]
+quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs, src/routes/archiv_einspielen.rs, src/einsatz/archiv/einspielen.rs, frontend/src/pages/BenutzerPage.tsx, src/einsatz/archiv/personen.rs, src/einsatz/archiv/loeschersuchen.rs]
 ---
 
 ## Überblick
@@ -93,6 +93,10 @@ abgewiesene Aktion hinterlässt nichts.
 - **„Archiv eingespielt“**: in der Verwaltung unter „Aufbewahrung“ mit „Archiv einspielen“ oder
   per Befehl am Server. Unter „System-Admin“ steht die Person bzw. „Befehl archiv einspielen“.
   „Ziel“ ist die Einsatznummer.
+- **„Archiv durchsucht“** und **„Person im Archiv geschwärzt“**: per Befehl am Server, beim
+  Löschersuchen an einem archivierten Einsatz (`lifeline-hub archiv personen` bzw. `lifeline-hub
+  archiv loeschersuchen`). Unter „System-Admin“ steht der Befehl, „Ziel“ ist die Einsatznummer.
+  Suchtext und Namen stehen nie in der Spur, siehe [Aufbewahrung](aufbewahrung.md).
 - **„Sicherung heruntergeladen“**: ein System-Admin hat die Sicherung der ganzen Datenbank über
   die Adresse `/api/backup` im Browser abgerufen. „Ziel“ ist der Dateiname; endet er auf
   `.sqlite.age`, war die Sicherung verschlüsselt. Ohne diesen Eintrag gibt der Server die

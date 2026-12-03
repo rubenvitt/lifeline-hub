@@ -42,18 +42,18 @@
 **Interfaces:**
 - Produces: `pub fn schreibanfrage_erlaubt(headers: &HeaderMap) -> bool` und `pub async fn origin_check(req: Request, next: Next) -> Response` (für `axum::middleware::from_fn`) in `src/origin_check.rs`; `pub fn origin_passt(origin: &HeaderValue, host: &HeaderValue) -> bool`.
 
-- [ ] **Step 1: Unit-Tests für `schreibanfrage_erlaubt`** in `src/origin_check.rs`: `same-origin`, `none` → true; `same-site`, `cross-site`, `irgendwas` → false; nur `Origin: http://hub.local:8080` mit `Host: hub.local:8080` → true; `Origin: https://hub.local:8080` mit gleichem Host → true (Schema egal); `Origin: http://hub.local:8081` → false; `Origin: null` → false; `Origin: %%%` → false; keiner der Köpfe → true; `Sec-Fetch-Site: same-origin` mit fremdem `Origin` → true.
-- [ ] **Step 2: Integrationstests** `tests/herkunft.rs` über `common::test_state`/`build_router` und `common::login_cookie`:
+- [x] **Step 1: Unit-Tests für `schreibanfrage_erlaubt`** in `src/origin_check.rs`: `same-origin`, `none` → true; `same-site`, `cross-site`, `irgendwas` → false; nur `Origin: http://hub.local:8080` mit `Host: hub.local:8080` → true; `Origin: https://hub.local:8080` mit gleichem Host → true (Schema egal); `Origin: http://hub.local:8081` → false; `Origin: null` → false; `Origin: %%%` → false; keiner der Köpfe → true; `Sec-Fetch-Site: same-origin` mit fremdem `Origin` → true.
+- [x] **Step 2: Integrationstests** `tests/herkunft.rs` über `common::test_state`/`build_router` und `common::login_cookie`:
   - `schreibend_same_site_ergibt_403_und_wirkt_nicht`: Admin-Cookie, `POST /api/users/{id}/deactivate` mit `Sec-Fetch-Site: same-site` → 403, Body `{"error":"Anfrage einer fremden Seite abgelehnt."}`, Konto bleibt aktiv. Dasselbe mit `cross-site`.
   - `schreibend_fremder_origin_und_null_ergeben_403`.
   - `schreibend_same_origin_none_passender_origin_und_ohne_koepfe_laufen` (je eine harmlose POST-Route, Status ≠ 403).
   - `login_csrf_same_site_ergibt_403`: `POST /api/auth/login` mit `same-site` → 403.
   - `helfer_logout_ohne_koepfe_laeuft`, `ios_push_unregister_ohne_koepfe_laeuft`, `csp_report_same_origin_laeuft`, `oidc_callback_cross_site_nicht_betroffen` (Status ≠ 403 durch die Schicht; Meldung nicht die der Schicht).
   - `vite_proxy_same_origin_mit_fremdem_origin_laeuft`.
-- [ ] **Step 3: Tests rot sehen:** `cargo test --lib origin_check` und `cargo test --test buendel_plattform herkunft::` → FAIL (Modul/Verhalten fehlt).
-- [ ] **Step 4: Umsetzen.** Schicht mit `axum::middleware::from_fn(origin_check)`, nur für `Method::POST|PUT|PATCH|DELETE`; bei Ablehnung `AppError::ForbiddenMit("Anfrage einer fremden Seite abgelehnt.".into()).into_response()`. Logzeile: Die Schicht läuft vor dem Routing, ein `MatchedPath` fehlt dort; deshalb eine einfache `static ABGELEHNT: Sammelzeile = Sammelzeile::neu();` (kein Pfad aus der Anfrage als Schlüssel; weicht damit bewusst von „je Routenmuster“ im Spec ab), `tracing::warn!(anzahl, seit_s, "Schreibanfragen fremder Seiten abgelehnt")` nur bei `Some(Faellig)`, sonst `tracing::debug!`.
-- [ ] **Step 5: Tests grün:** dieselben Befehle → PASS. Danach `cargo test --test buendel_plattform` (ganzes Bündel, weil die Schicht alle Routen trifft) und `cargo test --test buendel_zugang` → PASS.
-- [ ] **Step 6: Commit** `feat(sicherheit): Schreibanfragen fremder Seiten vor dem Routing abweisen (LLH-2190)`.
+- [x] **Step 3: Tests rot sehen:** `cargo test --lib origin_check` und `cargo test --test buendel_plattform herkunft::` → FAIL (Modul/Verhalten fehlt).
+- [x] **Step 4: Umsetzen.** Schicht mit `axum::middleware::from_fn(origin_check)`, nur für `Method::POST|PUT|PATCH|DELETE`; bei Ablehnung `AppError::ForbiddenMit("Anfrage einer fremden Seite abgelehnt.".into()).into_response()`. Logzeile: Die Schicht läuft vor dem Routing, ein `MatchedPath` fehlt dort; deshalb eine einfache `static ABGELEHNT: Sammelzeile = Sammelzeile::neu();` (kein Pfad aus der Anfrage als Schlüssel; weicht damit bewusst von „je Routenmuster“ im Spec ab), `tracing::warn!(anzahl, seit_s, "Schreibanfragen fremder Seiten abgelehnt")` nur bei `Some(Faellig)`, sonst `tracing::debug!`.
+- [x] **Step 5: Tests grün:** dieselben Befehle → PASS. Danach `cargo test --test buendel_plattform` (ganzes Bündel, weil die Schicht alle Routen trifft) und `cargo test --test buendel_zugang` → PASS.
+- [x] **Step 6: Commit** `feat(sicherheit): Schreibanfragen fremder Seiten vor dem Routing abweisen (LLH-2190)`.
 
 ### Task 2: `SameOriginRequest` prüft `Sec-Fetch-Dest`, Variante nur Site
 
@@ -64,11 +64,11 @@
 - Consumes: nichts aus Task 1.
 - Produces: `SameOriginRequest` (prüft Site **und** Dest); `pub fn pruefe_herkunft(headers: &HeaderMap, ziel_pruefen: bool) -> Result<(), AppError>` in `src/extract.rs`, die der Extractor mit `true` aufruft und Task 3 für die Variante „nur Site“ mit `false`.
 
-- [ ] **Step 1: Unit-Tests** neben `anfrage_ohne_sec_fetch_site_geht_durch`: `Dest: image` → Err; `Dest: script` → Err; `Dest: empty` und `document` → Ok; nur Dest ohne Site, Dest `empty` → Ok; `pruefe_herkunft(.., false)` mit `Site: same-origin, Dest: image` → Ok, mit `Site: same-site` → Err.
-- [ ] **Step 2:** `cargo test --lib extract::tests` → neue Tests FAIL.
-- [ ] **Step 3: Umsetzen**, Doc-Kommentar anpassen (Verweis „LLH-2190 übernimmt“ statt „kann übernehmen“).
-- [ ] **Step 4:** `cargo test --lib extract::tests` und `cargo test --test buendel_plattform backup::` → PASS.
-- [ ] **Step 5: Commit** `feat(sicherheit): SameOriginRequest prüft auch Sec-Fetch-Dest (LLH-2190)`.
+- [x] **Step 1: Unit-Tests** neben `anfrage_ohne_sec_fetch_site_geht_durch`: `Dest: image` → Err; `Dest: script` → Err; `Dest: empty` und `document` → Ok; nur Dest ohne Site, Dest `empty` → Ok; `pruefe_herkunft(.., false)` mit `Site: same-origin, Dest: image` → Ok, mit `Site: same-site` → Err.
+- [x] **Step 2:** `cargo test --lib extract::tests` → neue Tests FAIL.
+- [x] **Step 3: Umsetzen**, Doc-Kommentar anpassen (Verweis „LLH-2190 übernimmt“ statt „kann übernehmen“).
+- [x] **Step 4:** `cargo test --lib extract::tests` und `cargo test --test buendel_plattform backup::` → PASS.
+- [x] **Step 5: Commit** `feat(sicherheit): SameOriginRequest prüft auch Sec-Fetch-Dest (LLH-2190)`.
 
 ### Task 3: GET-Routen mit Wirkung markieren
 
@@ -84,16 +84,16 @@
 **Interfaces:**
 - Consumes: `SameOriginRequest` und `pruefe_herkunft(&HeaderMap, bool)` aus Task 2.
 
-- [ ] **Step 1: Tests:**
+- [x] **Step 1: Tests:**
   - `personen_export_als_bild_ergibt_403_ohne_audit` (`Dest: image` → 403, Zugriffsprotokoll unverändert gezählt).
   - `personen_export_aus_oberflaeche_und_ohne_koepfe_laeuft` (`Dest: empty, Site: same-origin` → 200; keine Köpfe → 200).
   - `anhang_original_als_bild_ergibt_403_bereinigt_als_bild_laeuft` (kein ETB-Vermerk bei 403).
   - `anhang_original_per_download_laeuft` (`Dest: document`, `Site: same-origin` → 200).
   - `personen_anhang_bereinigt_same_site_ergibt_403_ohne_audit`, `personen_anhang_bereinigt_als_bild_same_origin_laeuft`.
-- [ ] **Step 2:** gezielt laufen lassen (`cargo test --test <bündel> <modul>::<test>`) → FAIL.
-- [ ] **Step 3: Umsetzen:** `_herkunft: SameOriginRequest` als Extractor an den Routen ohne Fassung; bei Fassungs-Routen nach dem Lesen der Fassung `pruefe_herkunft(&headers, fassung_ist_original)?` vor jedem Schreiben (für `anhang`, `dokument`, `etb`, `tier`, `schaden` nur wenn `original`). Die Prüfung steht vor `original_freigeben` und vor `audit_repo`.
-- [ ] **Step 4:** Tests PASS; danach die berührten Bündel ganz (`buendel_personen`, `buendel_einsatz`, `buendel_kommunikation`, `buendel_plattform`).
-- [ ] **Step 5: Commit** `feat(sicherheit): GET-Routen mit Wirkung nur aus der eigenen Oberfläche (LLH-2190)`.
+- [x] **Step 2:** gezielt laufen lassen (`cargo test --test <bündel> <modul>::<test>`) → FAIL.
+- [x] **Step 3: Umsetzen:** `_herkunft: SameOriginRequest` als Extractor an den Routen ohne Fassung; bei Fassungs-Routen nach dem Lesen der Fassung `pruefe_herkunft(&headers, fassung_ist_original)?` vor jedem Schreiben (für `anhang`, `dokument`, `etb`, `tier`, `schaden` nur wenn `original`). Die Prüfung steht vor `original_freigeben` und vor `audit_repo`.
+- [x] **Step 4:** Tests PASS; danach die berührten Bündel ganz (`buendel_personen`, `buendel_einsatz`, `buendel_kommunikation`, `buendel_plattform`).
+- [x] **Step 5: Commit** `feat(sicherheit): GET-Routen mit Wirkung nur aus der eigenen Oberfläche (LLH-2190)`.
 
 ### Task 4: Regel, ADR, Architektur
 
@@ -101,9 +101,9 @@
 - Create: `docs/architektur/entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md` (Aufbau wie ADR-0116: Frontmatter, Regeln MUST, Prüfung, Kontext, Konsequenzen; `herleitung` = Spec)
 - Modify: ADR-0116 (Satz „sichert LLH-2190 …“ → Verweis auf ADR-0141), `src/AGENTS.md` (neuer Abschnitt „Backend — Herkunftsprüfung (LLH-2190)“ nach „Backend — Schutzköpfe“), `docs/architektur/05-bausteinsicht.md` (Modul `origin_check`), `06-laufzeitsicht.md` (Anmeldeablauf ein Satz), `08-querschnittliche-konzepte.md` (8.16 Verweis), `11-risiken-und-technische-schulden.md` (AUTH-03, falls geführt)
 
-- [ ] **Step 1:** ADR-Prüfung: `verlange 'origin_check' 'src/app.rs'` und je Handler-Datei aus Task 3 `verlange 'SameOriginRequest\|pruefe_herkunft' '<datei>'`.
-- [ ] **Step 2:** ADR- und Doku-Wächter laufen lassen: `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen, Spec-/AGENTS-Wächter, `cargo fmt`, `clippy`).
-- [ ] **Step 3: Commit** `docs: ADR-0141 Herkunftsprüfung, Regel in src/AGENTS.md (LLH-2190)`.
+- [x] **Step 1:** ADR-Prüfung: `verlange 'origin_check' 'src/app.rs'` und je Handler-Datei aus Task 3 `verlange 'SameOriginRequest\|pruefe_herkunft' '<datei>'`.
+- [x] **Step 2:** ADR- und Doku-Wächter laufen lassen: `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen, Spec-/AGENTS-Wächter, `cargo fmt`, `clippy`).
+- [x] **Step 3: Commit** `docs: ADR-0141 Herkunftsprüfung, Regel in src/AGENTS.md (LLH-2190)`.
 
 ### Task 5: Probelauf und Nachweis
 

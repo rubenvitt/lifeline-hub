@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanungListeneintrag } from '../api/types';
 import { meHandler, server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { adminFixture } from '../test/fixtures';
 import PlanungenPage, { loeschHinweisTag } from './PlanungenPage';
 
@@ -137,5 +137,17 @@ describe('PlanungenPage (LLH-1586)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
     expect(await within(dialog).findByText('Höchstens 14 Tage')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlanungenPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('Kaltstart ohne Netz: Ladefehler mit erneutem Abruf statt „Noch keine Planungen“', async () => {
+    setzeOnline(false);
+    setup([]);
+    expect(await screen.findByText('Planungen konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Planungen')).toBeNull();
   });
 });

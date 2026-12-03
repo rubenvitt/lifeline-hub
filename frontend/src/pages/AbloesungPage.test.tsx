@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ import { AuthProvider } from '../auth/AuthContext';
 import type { Abloesung, ModulFreigaben } from '../api/types';
 import { freigabenFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
+import { setzeOnline } from '../test/utils';
+import { einsatzKeys } from '../api/queryKeys';
 import { gewaehlteOptionen, waehle } from '../test/auswahlListe';
 import { listeQualifikationen } from '../api/qualifikationen';
 import { warteAufMenueFokus } from '../test/menue';
@@ -147,8 +149,9 @@ function Adresse() {
   return null;
 }
 
-function renderPage(route = '/einsaetze/1/abloesung') {
+function renderPage(route = '/einsaetze/1/abloesung', vorbelegen?: (c: QueryClient) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vorbelegen?.(client);
   const ergebnis = render(
     <QueryClientProvider client={client}>
       <AntApp>
@@ -1189,6 +1192,45 @@ describe('AbloesungPage (LFH-635)', () => {
  * Speicherfehler am Ort (LFH-1077, `frontend/AGENTS.md`, „Rückwege und Fehler“): die Rücknahme an
  * der Karte meldet an der Karte, Rückgängig aus dem Toast im Hinweis der Seite. Kein Fehler-Toast.
  */
+describe('AbloesungPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    freigaben.wert = freigabenFixture();
+    listeAbloesungen.mockResolvedValue([]);
+    listeAbloesungVorgaben.mockResolvedValue([]);
+    listeEinheitenPerioden.mockResolvedValue([]);
+    listeBr.mockResolvedValue([]);
+  });
+  afterEach(() => setzeOnline(true));
+
+  /** Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, die Listen nicht. */
+  const ausLagebild = (c: QueryClient) => {
+    c.setQueryData(einsatzKeys.einsatz(1), einsatz.wert);
+    c.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+  };
+
+  it('Laufend: Ladefehler statt „Keine laufenden Schichten“, keine Nullen im Kopf', async () => {
+    setzeOnline(false);
+    renderPage('/einsaetze/1/abloesung', ausLagebild);
+    expect(await screen.findByText('Ablösungen konnten nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Keine laufenden Schichten')).toBeNull();
+    // Der unsichtbare Platzhalter der Meta (LLH-1463) hält nur ihre Breite, er zählt nicht.
+    expect(screen.queryByText(/0 laufend/, { ignore: '[data-lfh="meta-platzhalter"]' })).toBeNull();
+    expect(listeAbloesungen).not.toHaveBeenCalled();
+  });
+
+  it('Ohne Schicht: Ladefehler mit erneutem Abruf statt endlosem Laden', async () => {
+    setzeOnline(false);
+    renderPage('/einsaetze/1/abloesung?ansicht=ohne-schicht', ausLagebild);
+    expect(
+      await screen.findByText('Einheiten ohne Schicht konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+    expect(document.querySelector('.ant-spin')).toBeNull();
+    expect(screen.queryByText('Keine Einheit ohne Schicht')).toBeNull();
+  });
+});
+
 describe('AbloesungPage — Rücknahme abgelehnt (LFH-1077)', () => {
   const karte = (name: string) => screen.getByRole('article', { name: `Schicht ${name}` });
   const seitenHinweis = () =>

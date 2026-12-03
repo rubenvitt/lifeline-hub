@@ -1,5 +1,5 @@
 import { Breadcrumb, Button, Flex, Space, Typography } from 'antd';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type FetchStatus } from '@tanstack/react-query';
 import { useId, useMemo, useState, type Key, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -123,7 +123,13 @@ const SEITE = { titel: 'Kommunikationsplan', mitArtikel: 'der Kommunikationsplan
 
 /** Wie `FunkplanPage`: Fehler MIT Daten ist ein Stand; ohne Freigabe `gesperrt` ohne Altstand. */
 function useQuelle<T>(
-  q: { data: T[] | undefined; error: unknown; isError: boolean; isPending: boolean },
+  q: {
+    data: T[] | undefined;
+    error: unknown;
+    isError: boolean;
+    isPending: boolean;
+    fetchStatus: FetchStatus;
+  },
   frei = true,
 ): Quelle<T> {
   const zustand: AbrufZustand = !frei ? 'gesperrt' : q.data != null ? 'daten' : abrufZustand(q);

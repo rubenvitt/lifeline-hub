@@ -108,8 +108,9 @@ Verlässt ein Tier die Obhut der Einsatzkräfte, wird sein Verbleib erfasst. Es 
 3. „Verbleib speichern“ wählen. Die Seite des Tiers zeigt den Verbleib unter „Verbleib“, die
    Liste in der Spalte „Verbleib“.
 
-Ein abgeschlossenes Tier lässt sich zurückholen: „Wieder aufnehmen“ oder im Menü „Weitere
-Aktionen“ „Als vermisst melden“.
+Anders als bei Schäden ([Schäden](schaeden.md)) ist „abgeschlossen“ bei Tieren nicht endgültig:
+Ein abgeschlossenes Tier lässt sich zurückholen, etwa wenn der Verbleib irrtümlich erfasst wurde:
+„Wieder aufnehmen“ oder im Menü „Weitere Aktionen“ „Als vermisst melden“.
 
 ## Hintergrund
 

@@ -91,8 +91,8 @@ Für Einsatzleitung und Führungspersonal:
 
 Für Einsatzleitung und Führungspersonal, wenn das Modul Meldungen im Einsatz freigegeben ist:
 
-1. In der Zeile der Lagemeldung „Bearbeiten“ wählen. Auf der Lagekarte heißt der Knopf im Paneel
-   „Ausgewählt“ „Lage-Angaben bearbeiten“.
+1. In der Zeile der Lagemeldung „Bearbeiten“ wählen. Auf der Lagekarte heißt der Knopf in der
+   Ansicht „Auswahl“ „Lage-Angaben bearbeiten“.
 2. Den „Lage-Text“ ändern. Leer gilt wieder der Wortlaut der Meldung.
 3. Unter „Verortung“ die Koordinate setzen, ändern oder leeren.
 4. „Speichern“ wählen. Die App meldet „Lage-Angaben zu Meldung #… gespeichert“.

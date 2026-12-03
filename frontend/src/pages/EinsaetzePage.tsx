@@ -4,6 +4,7 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLinkClickHandler, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import type { Einsatzart, EinsatzAnzeige } from '../api/types';
 import { legeEinsatzAn, listeEinsaetze } from '../api/einsaetze';
 import { sucheOrtInOrg } from '../api/ortSuche';
@@ -271,6 +272,7 @@ function EinsaetzeInhalt() {
     dataUpdatedAt: einsaetzeAktualisiertAt,
     isPending,
     isError,
+    fetchStatus,
     refetch,
   } = useQuery({
     queryKey: globalKeys.einsaetze(),
@@ -583,7 +585,8 @@ function EinsaetzeInhalt() {
 
   const leer = aktive.length === 0 && abgeschlossene.length === 0;
 
-  if (isError) {
+  // Ohne Netz angehalten stünde sonst ein endloses Skelett (LLH-2376).
+  if (isError || angehaltenOhneStand({ isPending, fetchStatus })) {
     return (
       <EinsatzSeite titel="Einsätze">
         <SeitenFehler

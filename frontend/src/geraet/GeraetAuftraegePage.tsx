@@ -6,6 +6,7 @@ import { listeOffeneAuftraege, quittiereEmpfaenger, setzeVollzug } from '../api/
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Auftrag } from '../api/types';
 import AuftragListe from '../auftraege/AuftragListe';
@@ -159,7 +160,8 @@ export default function GeraetAuftraegePage() {
       {ohneVerbindung && auftraege.length > 0 && (
         <Alert type="warning" showIcon title={OHNE_VERBINDUNG_NICHT_AENDERBAR} />
       )}
-      {auftraegeQuery.isError && auftraege.length === 0 ? (
+      {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
+      {(auftraegeQuery.isError && auftraege.length === 0) || angehaltenOhneStand(auftraegeQuery) ? (
         <Alert type="error" showIcon title="Aufträge konnten nicht geladen werden" />
       ) : auftraegeQuery.isLoading ? (
         <Spin />

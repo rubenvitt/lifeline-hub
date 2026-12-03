@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
-import { neuerQueryClient, renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { waehleMenueEintrag } from '../../test/menue';
 import GefahrenPage, { gebietszeileStil } from './GefahrenPage';
@@ -901,5 +901,39 @@ describe('GefahrenPage · Lagekarte gesperrt (LFH-888)', () => {
       expect(document.querySelector('[data-fehler]')).toBeNull();
       keinToast();
     });
+  });
+});
+
+describe('GefahrenPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  function renderMitCache(belegen: (client: ReturnType<typeof neuerQueryClient>) => void) {
+    const client = neuerQueryClient();
+    // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild.
+    client.setQueryData(einsatzKeys.einsatz(1), einsatz);
+    belegen(client);
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/gefahren" element={<GefahrenPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/gefahren', client },
+    );
+  }
+
+  it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Gefahrengebiete“', async () => {
+    setzeOnline(false);
+    renderMitCache(() => {});
+    expect(
+      await screen.findByText('Gefahrengebiete konnten nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Gefahrengebiete')).toBeNull();
+    expect(screen.queryByText(/^0 Gefahrengebiete$/)).toBeNull();
+  });
+
+  it('Gebiete im Cache, Matrix nicht: Ladefehler statt endlosem Laden der Matrix', async () => {
+    setzeOnline(false);
+    renderMitCache((client) => client.setQueryData(einsatzKeys.gefahrengebiete(1), [gebiet]));
+    expect(await screen.findByText('Matrix konnte nicht geladen werden')).toBeInTheDocument();
+    expect(screen.queryByText('Gefahrengebiete konnten nicht geladen werden')).toBeNull();
   });
 });

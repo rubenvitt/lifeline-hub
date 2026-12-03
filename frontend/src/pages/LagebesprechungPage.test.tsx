@@ -9,7 +9,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { Lagebesprechung, LagebesprechungStand } from '../api/types';
 import { AdresseSteht } from '../test/adresseSteht';
 import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import LagebesprechungPage from './LagebesprechungPage';
 import { benutzerFixture, freigabenFixture } from '../test/fixtures';
@@ -299,6 +299,30 @@ describe('LagebesprechungPage · Aufbau', () => {
         /^in /,
       ),
     );
+  });
+});
+
+describe('LagebesprechungPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
+  afterEach(() => setzeOnline(true));
+
+  it('zeigt den Ladefehler statt „kein Termin“, „noch keine“ und des leeren Verlaufs', async () => {
+    // Kaltstart ohne Netz: der Einsatz kommt aus dem vorgehaltenen Lagebild, Stand und Verlauf
+    // der Lagebesprechung nicht; ihre Abfragen halten an.
+    const client = neuerQueryClient();
+    const einsatzObj = einsatz();
+    client.setQueryDefaults(einsatzKeys.einsatz(1), { staleTime: Infinity });
+    client.setQueryData(einsatzKeys.einsatz(1), einsatzObj);
+    setzeOnline(false);
+    rendere({ einsatzObj, client });
+    expect(await screen.findByText(STAND_FEHLER)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Termin' })).toBeNull();
+    expect(screen.queryByText('noch keine')).toBeNull();
+    const verlauf = await verlaufPaneel();
+    expect(
+      within(verlauf).getByText('Verlauf der Lagebesprechungen konnte nicht geladen werden'),
+    ).toBeInTheDocument();
+    expect(within(verlauf).queryByText('Noch keine Lagebesprechung abgeschlossen')).toBeNull();
+    expect(verlauf.querySelector('[data-lfh="paneel-meta"]')).toBeNull();
   });
 });
 

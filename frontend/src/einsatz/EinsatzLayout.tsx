@@ -71,6 +71,8 @@ import {
   kopfZelleStil,
 } from '../components/Kopfleiste';
 import { SeitenSackgasse, SeitenSkeleton } from '../components/SeitenZustand';
+import { angehaltenOhneStand } from '../api/abrufZustand';
+import { NetzFehler } from '../api/client';
 import { sackgasseBeiFehler } from './sackgasse';
 import { useViewport } from '../components/useViewport';
 import { useDokumentTitel } from '../components/useDokumentTitel';
@@ -437,14 +439,18 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
    * und stellte sonst eine zweite Fehlermeldung daneben. Hinter einem kaputten Einsatz führt die
    * ganze Navigation ins Leere, deshalb die Großform statt eines Banners.
    * Nur an `isError`, NICHT an „keine Daten": während des Abrufs ist `einsatz` regulär leer.
+   * Ohne Netz und ohne vorgehaltenen Einsatz hält TanStack den Abruf an, statt ihn scheitern zu
+   * lassen (LLH-2376): auch das ist „nicht geladen", sonst meldete jede Kindseite „Einsatz nicht
+   * gefunden oder kein Zugriff". Grund ist dann der Netzfehler; mit dem Netz lädt der Einsatz
+   * von selbst.
    * Auch die Sackgasse ist das Ziel des Sprunglinks (`SprungZumInhalt.tsx`): ohne Rahmen gäbe es
    * sonst keins, und „Zum Inhalt springen“ täte nichts. Ein schlichtes `main` ohne Polsterung: die
    * Sackgasse steht wie vorher.
    */
-  if (einsatzQuery.isError) {
+  if (einsatzQuery.isError || angehaltenOhneStand(einsatzQuery)) {
     // Fehlendes Recht und „gibt es nicht“ bieten keinen Neuversuch; der 403 nennt, wer den
     // Zugriff vergibt (LLH-1819, `sackgasse.ts`).
-    const lage = sackgasseBeiFehler(einsatzQuery.error);
+    const lage = sackgasseBeiFehler(einsatzQuery.error ?? new NetzFehler());
     return (
       <main {...sprungzielInhalt}>
         <SeitenSackgasse
@@ -759,7 +765,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
       ) : null}
       {/* Helfer-App: wartende Helfer, nur für die Einsatzleitung (im Band geprüft). */}
       {einsatz && <HelferWartenBand einsatz={einsatz} />}
-      {modulFreigabenQuery.isError && (
+      {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso. */}
+      {(modulFreigabenQuery.isError || angehaltenOhneStand(modulFreigabenQuery)) && (
         <Alert
           type="warning"
           showIcon

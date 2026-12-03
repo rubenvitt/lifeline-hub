@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { OrgAnzeigeProvider, useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { uhrzeitOhneDatum } from '../anzeige/zeitDarstellung';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { globalKeys } from '../api/queryKeys';
 import type { VerpflegungVorlage, Verpflegungsart } from '../api/types';
 import { listVerpflegungVorlagen, updateVerpflegungVorlage } from '../api/verpflegungVorlagen';
@@ -220,7 +221,8 @@ function VerpflegungsplanInhalt() {
     >
       {/* Der Fehler tauscht die Tabelle aus (LFH-331): „Noch keine Mahlzeiten“ behauptete sonst
           einen leeren Plan, wenn bloß die Verbindung abgerissen ist. */}
-      {query.isError ? (
+      {/* Ohne Netz angehalten ist nicht leer, sondern nicht geladen (LLH-2376). */}
+      {query.isError || angehaltenOhneStand(query) ? (
         <SeitenFehler
           text="Verpflegungsplan konnte nicht geladen werden"
           ursache={query.error}
