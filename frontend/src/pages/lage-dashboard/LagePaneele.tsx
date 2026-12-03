@@ -63,6 +63,9 @@ import { ErlaeuterungsZeichen } from '../gefahren/ErlaeuterungsMarke';
 
 const LEGENDE = ['niedrig', 'mittel', 'hoch', 'akut'] as const;
 
+/** Sperrhinweis mit dem sichtbaren Modulnamen aus der Registry, nie dem Schlüssel (LLH-2381). */
+const gesperrtText = (key: string) => `Modul ${modulName(key)} nicht freigegeben.`;
+
 export function GefahrenmatrixPaneel({
   zustand,
   zeilen,
@@ -105,7 +108,7 @@ export function GefahrenmatrixPaneel({
         ) : undefined
       }
       leerText={leerText}
-      gesperrtText="Modul Gefahren nicht freigegeben."
+      gesperrtText={gesperrtText('gefahrenzonen')}
       leerAktion={{ label: 'Gefahren bewerten', onKlick: onGefahren }}
       onNeuladen={onNeuladen}
       stufen={LEGENDE}
@@ -149,7 +152,7 @@ export function SichtungsPaneel({
   onPersonen,
   onAufnehmen,
 }: {
-  /** `gesperrt`: Modul Personen nicht freigegeben — Grund statt Fehler, kein Weg dorthin. */
+  /** `gesperrt`: Modul Betroffene nicht freigegeben — Grund statt Fehler, kein Weg dorthin. */
   zustand: Quellzustand;
   zeilen: SichtungsZeile[];
   erfasst: number;
@@ -198,7 +201,7 @@ export function SichtungsPaneel({
         ) : undefined
       }
       leerText="Noch keine Personen erfasst."
-      gesperrtText="Modul Personen nicht freigegeben."
+      gesperrtText={gesperrtText('personen')}
       leerAktion={{ label: 'Person aufnehmen', onKlick: onAufnehmen }}
       onNeuladen={onNeuladen}
       zeilen={zeilen.map((z) => {
@@ -319,7 +322,7 @@ export function MeldungsstromPaneel({
       }
       sprung={{ label: 'ETB', onKlick: onEtb }}
       leerText="Noch keine Einträge im Einsatztagebuch."
-      gesperrtText="Modul ETB nicht freigegeben."
+      gesperrtText={gesperrtText('etb')}
       leerAktion={{ label: 'Eintrag erfassen', onKlick: onErfassen }}
       onNeuladen={onNeuladen}
       listeName="Jüngste Einträge"
@@ -390,7 +393,7 @@ export function VerlaufPaneel({
   onPersonen,
   onAufnehmen,
 }: {
-  /** `gesperrt`: Modul Personen nicht freigegeben — Grund statt Fehler, kein Weg dorthin. */
+  /** `gesperrt`: Modul Betroffene nicht freigegeben — Grund statt Fehler, kein Weg dorthin. */
   zustand: Quellzustand;
   verlauf: Verlauf;
   onNeuladen: () => void;
@@ -436,7 +439,7 @@ export function VerlaufPaneel({
         ) : undefined
       }
       leerText={`Keine Kontakte in den letzten ${VERLAUF_STUNDEN} Stunden.`}
-      gesperrtText="Modul Personen nicht freigegeben."
+      gesperrtText={gesperrtText('personen')}
       leerAktion={{ label: 'Person aufnehmen', onKlick: onAufnehmen }}
       onNeuladen={onNeuladen}
     >

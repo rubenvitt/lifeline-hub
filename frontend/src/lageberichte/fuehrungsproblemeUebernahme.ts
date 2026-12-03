@@ -11,7 +11,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { listeEinsatzSprechgruppen } from '../api/sprechgruppen';
 import type { Auftrag, Meldung, ModulFreigaben } from '../api/types';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { MELDUNGSART_LABEL, istAlarmiert } from '../meldungen/meldungKennzahlen';
 import { istOffen } from '../pages/fuehrung/ueberblickDaten';
 import { auftraegeNotiz } from '../pages/lage-dashboard/fuehrungsZahlen';
@@ -25,9 +25,9 @@ const LISTE_MAX = 20;
 
 /** Welche Module die Teile lesen; der Funkplan gehört dem Fernmeldewesen (LLH-1180). */
 const MODUL = {
-  auftraege: { key: 'auftraege', name: 'Aufträge' },
-  meldungen: { key: 'meldungen', name: 'Meldungen' },
-  fernmeldewesen: { key: 'fernmeldewesen', name: 'Fernmeldewesen' },
+  auftraege: { key: 'auftraege', name: modulName('auftraege') },
+  meldungen: { key: 'meldungen', name: modulName('meldungen') },
+  fernmeldewesen: { key: 'fernmeldewesen', name: modulName('fernmeldewesen') },
 } as const;
 
 const frei = (m: keyof typeof MODUL, freigaben: ModulFreigaben) =>
