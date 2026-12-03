@@ -639,7 +639,8 @@ pub async fn auftraege(
 
 /// POST /api/devices/me/tasks/{aid}/recipients/{empf}/acknowledge — „Übernommen“. Derselbe
 /// Quittungsablauf wie am Auftrag (`auftrag::quittung`); 404 für eine fremde Zeile, 422 für einen
-/// aufgehobenen Auftrag, 403 `not_confirmed` vor der Bestätigung.
+/// aufgehobenen Auftrag, 403 `not_confirmed` vor der Bestätigung. An einer vermittelten Kopplung
+/// 202 über [`quittung_vermitteln`].
 pub async fn auftrag_quittieren(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
@@ -651,6 +652,18 @@ pub async fn auftrag_quittieren(
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
+    }
+    if let Some(antwort) = quittung_vermitteln(
+        &state,
+        &g,
+        auftrag_id,
+        empfaenger_id,
+        "acknowledge",
+        serde_json::Map::new(),
+    )
+    .await?
+    {
+        return Ok(antwort);
     }
     let benutzer_id: i64 =
         sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
@@ -671,6 +684,60 @@ pub async fn auftrag_quittieren(
     Ok(Json(auftrag).into_response())
 }
 
+/// An einer vermittelten Kopplung des Hubs (LLH-2392, ADR-0153) schreibt ein Schritt der App an
+/// einer eigenen Empfängerzeile nicht in den Spiegel: Er geht als Meldung `quittung` an das ELW,
+/// das ihn über dieselbe Route der Helfer-App ausführt (`vermittlung::fern`), und kommt mit dem
+/// nächsten Abgleich in den Spiegel zurück. Antwort 202 mit dem Auftrag, wie er im Spiegel steht;
+/// 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll ist. `None` an jeder anderen
+/// Kopplung. `ende` ist das Ende der Route, `zusatz` Grund oder Rückmeldung.
+async fn quittung_vermitteln(
+    state: &AppState,
+    g: &GeraetKontext,
+    auftrag_id: i64,
+    empfaenger_id: i64,
+    ende: &str,
+    zusatz: serde_json::Map<String, serde_json::Value>,
+) -> Result<Option<Response>, AppError> {
+    let vermittelt = {
+        let mut conn = state.pool.acquire().await?;
+        vermittlung::hub::load_vermittelt_an(&mut conn, g.kopplung_id)
+            .await?
+            .is_some()
+    };
+    if !vermittelt {
+        return Ok(None);
+    }
+    let schritt = vermittlung::fern::quittung_schritt(ende)
+        .ok_or_else(|| AppError::Internal(format!("Kein Quittungsschritt zur Route {ende}")))?;
+    crate::write_retry!(&state.pool, |conn| {
+        vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
+        let auftrag =
+            vermittlung::abbildung::nach_aussen(conn, g.einsatz_id, "auftrag", auftrag_id).await?;
+        let empfaenger = vermittlung::abbildung::nach_aussen(
+            conn,
+            g.einsatz_id,
+            "auftrag_empfaenger",
+            empfaenger_id,
+        )
+        .await?;
+        let mut daten = zusatz.clone();
+        daten.insert("auftrag".into(), serde_json::json!(auftrag));
+        daten.insert("empfaenger".into(), serde_json::json!(empfaenger));
+        daten.insert("schritt".into(), schritt.into());
+        vermittlung::ausgang::einreihen(
+            conn,
+            g.kopplung_id,
+            vermittlung::MeldungArt::Quittung,
+            serde_json::Value::Object(daten),
+        )
+        .await
+    })?;
+    let auftrag = helfer::auftraege::load_own(&state.pool, g.kopplung_id, auftrag_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(Some((StatusCode::ACCEPTED, Json(auftrag)).into_response()))
+}
+
 /// Body von `POST …/decline`: der optionale Grund.
 #[derive(Debug, Default, Deserialize)]
 pub struct HelperDeclineBody {
@@ -686,7 +753,8 @@ pub struct HelperDoneBody {
 }
 
 /// Gemeinsamer Ablauf der Zeilenschritte (LLH-2154): bestätigt, eigene Zeile, Schritt über
-/// `auftrag::zeile`, Antwort der neue Stand des Auftrags.
+/// `auftrag::zeile`, Antwort der neue Stand des Auftrags. An einer vermittelten Kopplung 202 über
+/// [`quittung_vermitteln`].
 async fn zeilenschritt(
     state: &AppState,
     g: &GeraetKontext,
@@ -700,6 +768,24 @@ async fn zeilenschritt(
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
+    }
+    use crate::auftrag::zeile::Schritt;
+    let (ende, zusatz) = match &schritt {
+        Schritt::Annehmen => ("accept", None),
+        Schritt::Ablehnen { grund } => ("decline", grund.as_ref().map(|t| ("grund", t))),
+        Schritt::Erledigen { rueckmeldung } => (
+            "complete",
+            rueckmeldung.as_ref().map(|r| ("rueckmeldung", r)),
+        ),
+    };
+    let zusatz: serde_json::Map<String, serde_json::Value> = zusatz
+        .map(|(k, v)| (k.to_owned(), serde_json::Value::from(v.as_str())))
+        .into_iter()
+        .collect();
+    if let Some(antwort) =
+        quittung_vermitteln(state, g, auftrag_id, empfaenger_id, ende, zusatz).await?
+    {
+        return Ok(antwort);
     }
     let benutzer_id: i64 =
         sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")

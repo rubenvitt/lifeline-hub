@@ -123,7 +123,7 @@ where
                     pool,
                     &abgleich::Uebernommen {
                         einsaetze,
-                        neu: Vec::new(),
+                        ..Default::default()
                     },
                 )
                 .await;
@@ -177,7 +177,7 @@ where
                 pool,
                 &abgleich::Uebernommen {
                     einsaetze,
-                    neu: Vec::new(),
+                    ..Default::default()
                 },
             )
             .await;

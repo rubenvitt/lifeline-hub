@@ -18,6 +18,7 @@ static NACHEINANDER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 struct Instanz {
     app: axum::Router,
     pool: sqlx::SqlitePool,
+    live: lifeline_hub::live::LiveHub,
     adresse: String,
     admin: String,
     _server: tokio::task::JoinHandle<()>,
@@ -25,7 +26,7 @@ struct Instanz {
 
 async fn instanz() -> Instanz {
     lifeline_hub::auth::unterschrift::set_rp(RP.into(), ORIGIN.into());
-    let (app, pool) = common::setup_mit_pool().await;
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let adresse = format!("http://{}", listener.local_addr().unwrap());
@@ -39,6 +40,7 @@ async fn instanz() -> Instanz {
     Instanz {
         app,
         pool,
+        live,
         adresse,
         admin,
         _server: server,
@@ -1520,4 +1522,285 @@ async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
         stand_nachher > stand_vorher,
         "der Spiegelstand wächst: {stand_vorher} → {stand_nachher}"
     );
+}
+
+// ── Aufträge und Quittungen über die Vermittlung (Task 7) ───────────────────────────────────
+
+/// Bestätigt am ELW (Einheit 1) und am Hub aktiv. Liefert das Sitzungscookie am Hub, die ferne
+/// Kopplung am ELW und die vermittelte Kopplung am Hub.
+async fn bestaetigt(l: &Lage) -> (String, i64, i64) {
+    let (cookie, gid) = angemeldet_am_elw(l).await;
+    bestaetigen_elw(l, gid, json!({})).await;
+    durchlauf(&l.elw).await;
+    let h = am_hub(l, gid).await;
+    assert_eq!(h.helfer_zustand, "aktiv", "{h:?}");
+    (cookie, gid, h.id)
+}
+
+/// Erteilt am ELW einen Auftrag an Einheit 1 der Lage. Liefert Auftrag und Empfängerzeile am ELW.
+async fn auftrag_am_elw(l: &Lage, text: &str) -> (i64, i64) {
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({
+            "auftrag_text": text,
+            "empfaenger": [{"empfaenger_typ": "einheit", "einheit_id": l.einheiten[0].0}],
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let auftrag = v["id"].as_i64().unwrap();
+    let empfaenger: i64 =
+        sqlx::query_scalar("SELECT id FROM auftrag_empfaenger WHERE auftrag_id = ?")
+            .bind(auftrag)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    (auftrag, empfaenger)
+}
+
+/// Die Spiegelzeile am Hub zur Zeile `fremd` der Tabelle `art` am ELW.
+async fn am_spiegel(l: &Lage, art: &str, fremd: i64) -> i64 {
+    let lokal: String = sqlx::query_scalar(
+        "SELECT lokaler_schluessel FROM spiegel_herkunft \
+         WHERE einsatz_id = ? AND art = ? AND fremder_schluessel = ?",
+    )
+    .bind(l.spiegel)
+    .bind(art)
+    .bind(fremd.to_string())
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    lokal.parse().unwrap()
+}
+
+/// Die Ereignisse „Auftrag an Helfer-Apps“ seit dem Abonnieren, die die Kopplung `kopplung` nennen.
+fn auftrag_ereignisse(
+    rx: &mut tokio::sync::broadcast::Receiver<(Vec<i64>, i64)>,
+    kopplung: i64,
+) -> Vec<i64> {
+    let mut auftraege = Vec::new();
+    while let Ok((kopplungen, auftrag)) = rx.try_recv() {
+        if kopplungen.contains(&kopplung) {
+            auftraege.push(auftrag);
+        }
+    }
+    auftraege
+}
+
+/// Die Spalten einer Empfängerzeile, die ein Schritt der App setzt.
+async fn zeilenstand(
+    pool: &sqlx::SqlitePool,
+    empfaenger: i64,
+) -> (Option<String>, Option<String>, Option<String>) {
+    sqlx::query_as(
+        "SELECT quittiert_at, angenommen_at, abgelehnt_at FROM auftrag_empfaenger WHERE id = ?",
+    )
+    .bind(empfaenger)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn auftrag_am_elw_erreicht_vermittelte_app() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_cookie, _gid, hub_kopplung) = bestaetigt(&l).await;
+    let mut rx = l.hub.live.abonniere_helfer_auftrag();
+    let (auftrag, _) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    durchlauf(&l.elw).await;
+    let am_hub = am_spiegel(&l, "auftrag", auftrag).await;
+    assert_eq!(
+        auftrag_ereignisse(&mut rx, hub_kopplung),
+        vec![am_hub],
+        "genau ein Ereignis für die vermittelte Kopplung, mit dem Auftrag des Spiegels"
+    );
+    let gesendet: Option<i64> =
+        sqlx::query_scalar("SELECT helfer_gesendet FROM auftrag_empfaenger WHERE auftrag_id = ?")
+            .bind(am_hub)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(gesendet, None, "am Spiegel setzt der Hub den Merker nicht");
+}
+
+#[tokio::test]
+async fn auftrag_kommt_nicht_doppelt() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, _gid, hub_kopplung) = bestaetigt(&l).await;
+    let mut rx = l.hub.live.abonniere_helfer_auftrag();
+    let (auftrag, empfaenger) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    durchlauf(&l.elw).await;
+    assert_eq!(auftrag_ereignisse(&mut rx, hub_kopplung).len(), 1);
+
+    durchlauf(&l.elw).await;
+    assert!(
+        auftrag_ereignisse(&mut rx, hub_kopplung).is_empty(),
+        "ohne neue Empfängerzeile kein zweites Mal"
+    );
+
+    // Eine geänderte Empfängerzeile (angenommen am ELW, zurück im Spiegel) ist nicht neu.
+    let (a_hub, e_hub) = (
+        am_spiegel(&l, "auftrag", auftrag).await,
+        am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
+    );
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        &format!("/api/devices/me/tasks/{a_hub}/recipients/{e_hub}/accept"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    assert!(
+        zeilenstand(&l.hub.pool, e_hub).await.1.is_some(),
+        "die Änderung ist im Spiegel"
+    );
+    assert!(
+        auftrag_ereignisse(&mut rx, hub_kopplung).is_empty(),
+        "eine geänderte Zeile stellt nicht erneut zu"
+    );
+}
+
+#[tokio::test]
+async fn quittung_am_hub_ist_202_und_kommt_an() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, _gid, _) = bestaetigt(&l).await;
+    let (auftrag, empfaenger) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    durchlauf(&l.elw).await;
+    let (a_hub, e_hub) = (
+        am_spiegel(&l, "auftrag", auftrag).await,
+        am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
+    );
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        &format!("/api/devices/me/tasks/{a_hub}/recipients/{e_hub}/accept"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v["id"], a_hub, "der Auftrag aus dem Spiegel: {v}");
+    assert_eq!(
+        v["recipients"][0]["accepted_at"],
+        serde_json::Value::Null,
+        "der Spiegel ist noch unverändert: {v}"
+    );
+    let (art, daten): (String, String) =
+        sqlx::query_as("SELECT art, daten FROM helfer_vermittlung_ausgang")
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(art, "quittung");
+    let daten: serde_json::Value = serde_json::from_str(&daten).unwrap();
+    assert_eq!(daten["schritt"], "annehmen", "{daten}");
+    assert_eq!(daten["auftrag"]["gegen"], auftrag.to_string(), "{daten}");
+    assert_eq!(
+        daten["empfaenger"]["gegen"],
+        empfaenger.to_string(),
+        "{daten}"
+    );
+
+    durchlauf(&l.elw).await;
+    let elw = zeilenstand(&l.elw.pool, empfaenger).await;
+    assert!(elw.1.is_some(), "am ELW angenommen: {elw:?}");
+    assert!(
+        elw.0.is_some(),
+        "Annehmen schließt die Quittung ein: {elw:?}"
+    );
+
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        zeilenstand(&l.hub.pool, e_hub).await,
+        elw,
+        "der Spiegel am Hub zeigt denselben Stand"
+    );
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "GET", "/api/devices/me/tasks", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(
+        v["tasks"][0]["recipients"][0]["accepted_at"].is_string(),
+        "{v}"
+    );
+}
+
+/// Review Focus 4: Ein Verweis, der am ELW (noch) nicht übersetzbar ist, bekommt keine Quittung und
+/// ändert nichts, auch nicht an einer bekannten Zeile, die der andere Verweis nennt.
+#[tokio::test]
+async fn quittung_fuer_ungespiegelten_auftrag_wartet() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_cookie, gid, _) = bestaetigt(&l).await;
+    let (auftrag, empfaenger) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    let kennung = einsatz_kennung(&l).await;
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let bis_vorher: i64 =
+        sqlx::query_scalar("SELECT vermittlung_meldung_bis FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    let etb_vorher = etb_anzahl(&l.elw, l.einsatz).await;
+    let zeile_vorher = zeilenstand(&l.elw.pool, empfaenger).await;
+    let verweis = |tabelle: &str, schluessel: &str, gegen: Option<i64>| json!({"tabelle": tabelle, "schluessel": schluessel, "gegen": gegen.map(|g| g.to_string())});
+    let ferne_kennung: String =
+        sqlx::query_scalar("SELECT ferne_kennung FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    let mut meldungen = Vec::new();
+    for (id, a, e) in [
+        // Unbekannter Auftrag, bekannte Empfängerzeile.
+        (
+            1_000_001,
+            verweis("auftrag", "999999", None),
+            verweis("auftrag_empfaenger", "1", Some(empfaenger)),
+        ),
+        // Bekannter Auftrag, unbekannte Empfängerzeile.
+        (
+            1_000_002,
+            verweis("auftrag", "1", Some(auftrag)),
+            verweis("auftrag_empfaenger", "999999", None),
+        ),
+    ] {
+        let mut m = meldung(
+            id,
+            &kennung,
+            "quittung",
+            json!({"auftrag": a, "empfaenger": e, "schritt": "annehmen"}),
+        );
+        m.kennung = ferne_kennung.clone();
+        meldungen.push(m);
+    }
+    let q = fern::verarbeite_meldungen(&l.elw.pool, Some(&l.elw.app), &kopplung, &meldungen)
+        .await
+        .unwrap();
+    assert!(q.is_empty(), "keine Quittung: {q:?}");
+    assert_eq!(
+        zeilenstand(&l.elw.pool, empfaenger).await,
+        zeile_vorher,
+        "nichts angenommen"
+    );
+    let bis_nachher: i64 =
+        sqlx::query_scalar("SELECT vermittlung_meldung_bis FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert_eq!(bis_nachher, bis_vorher, "nichts als verarbeitet gemerkt");
+    assert_eq!(etb_anzahl(&l.elw, l.einsatz).await, etb_vorher, "kein ETB");
 }

@@ -31,6 +31,9 @@ pub struct Uebernommen {
     pub einsaetze: Vec<i64>,
     /// Davon neu angelegte Spiegel (Einsatzliste der Org).
     pub neu: Vec<i64>,
+    /// Empfängerzeilen, die diese Übernahme neu eingefügt hat (`Ergebnis::neue_empfaenger`), für
+    /// die vermittelte Zustellung an Helfer-Apps (LLH-2392).
+    pub neue_empfaenger: Vec<(i64, i64, i64)>,
 }
 
 /// Die Org-Kennung, unter der eine Lieferung reist: immer die Kennung der erreichten Seite, wie in
@@ -327,6 +330,9 @@ async fn uebernehme_alle(
         if let Some(id) = erg.einsatz_id {
             save_hinweis(conn, id, &erg.hinweise, &erg.erledigt).await?;
         }
+        uebernommen
+            .neue_empfaenger
+            .extend(erg.neue_empfaenger.iter().copied());
         if let Some(id) = erg.einsatz_id {
             if !erg.kategorien.is_empty() {
                 uebernommen.einsaetze.push(id);
@@ -652,6 +658,8 @@ pub async fn handle_abgleich(
     crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
     antwort.helfer_entscheid_quittungen = helfer_entscheide_anwenden(pool, kopplung, anfrage).await;
+    // Nach den Entscheiden, damit ein Helfer, den dasselbe Paket bestätigt, den Auftrag bekommt.
+    helfer_auftraege_zustellen(pool, live, &uebernommen.neue_empfaenger).await;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
     helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
@@ -809,6 +817,33 @@ async fn helfer_entscheide_anwenden(
         tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
         Vec::new()
     })
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 9), erreichte Seite nach dem Commit: Je
+/// Auftrag mit Empfängerzeilen, die diese Übernahme neu eingefügt hat, stellt der Hub ihn den
+/// vermittelten Helfer-Apps zu, deren Ziel eine davon trifft ([`pager::deliver_vermittelt`]).
+/// Eine Instanz ohne die Fähigkeit stellt nichts zu.
+///
+/// [`pager::deliver_vermittelt`]: crate::helfer::pager::deliver_vermittelt
+async fn helfer_auftraege_zustellen(
+    pool: &SqlitePool,
+    live: &crate::live::LiveHub,
+    neue_empfaenger: &[(i64, i64, i64)],
+) {
+    if !crate::helfer::vermittlung::is_aktiv() || neue_empfaenger.is_empty() {
+        return;
+    }
+    let mut je_auftrag: std::collections::BTreeMap<(i64, i64), Vec<i64>> =
+        std::collections::BTreeMap::new();
+    for (einsatz_id, auftrag_id, zeile) in neue_empfaenger {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .push(*zeile);
+    }
+    for ((einsatz_id, auftrag_id), zeilen) in je_auftrag {
+        crate::helfer::pager::deliver_vermittelt(pool, live, einsatz_id, auftrag_id, &zeilen).await;
+    }
 }
 
 // ── Meldende Seite ───────────────────────────────────────────────────────────────────────────

@@ -405,6 +405,12 @@ const SCHRITTE: &[(&str, &str)] = &[
     ("erledigen", "complete"),
 ];
 
+/// Der Schritt einer Quittung zum Ende `ende` der Route der Helfer-App. Der Hub reiht ihn so als
+/// Meldung ein (`routes::helfer`), damit beide Seiten dieselben Namen aus [`SCHRITTE`] lesen.
+pub(crate) fn quittung_schritt(ende: &str) -> Option<&'static str> {
+    SCHRITTE.iter().find(|(_, e)| *e == ende).map(|(s, _)| *s)
+}
+
 /// Die Anfrage an die Route der Helfer-App zu einer Meldung: Methode, Pfad, Body. `Err` trägt
 /// das Ergebnis, wenn es keine Anfrage gibt.
 async fn anfrage_fuer(
