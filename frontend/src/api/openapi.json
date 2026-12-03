@@ -12300,11 +12300,15 @@
         ],
         "properties": {
           "last_end_reason": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server\nes sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HelferEndeGrund",
+                "description": "Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server\nes sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "org_name": {
             "type": "string",

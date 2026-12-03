@@ -533,7 +533,7 @@ pub async fn offene_kopplungen(
 pub async fn load_letzter_ende_grund(
     pool: &SqlitePool,
     geraet_id: i64,
-) -> Result<Option<String>, AppError> {
+) -> Result<Option<crate::helfer::anmeldung::HelferEndeGrund>, AppError> {
     let grund: Option<Option<String>> = sqlx::query_scalar(
         "SELECT CASE WHEN widerrufen_at > datetime('now', ?) THEN ende_grund END \
          FROM geraet_kopplung \
@@ -544,7 +544,10 @@ pub async fn load_letzter_ende_grund(
     .bind(geraet_id)
     .fetch_optional(pool)
     .await?;
-    Ok(grund.flatten())
+    // Ein Wert, den diese Version nicht kennt, gilt wie keiner (CHECK in Migration 0417).
+    Ok(grund
+        .flatten()
+        .and_then(|g| crate::helfer::anmeldung::HelferEndeGrund::parse(&g)))
 }
 
 /// Prüft in der Schreibtransaktion des Aufrufers, dass das Gerät noch freigeschaltet ist. Der

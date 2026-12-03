@@ -159,6 +159,22 @@ pub(crate) mod testhilfe {
         pool
     }
 
+    /// Macht den Einsatz `einsatz` (Org 1) zum laufenden Spiegel der Instanzkopplung `kopplung`,
+    /// über eine neue Org-Zuordnung (Helfer-Vermittlung, LLH-2392).
+    pub(crate) async fn als_spiegel(pool: &SqlitePool, einsatz: i64, kopplung: i64) {
+        exec(
+            pool,
+            &format!(
+                "INSERT INTO instanz_kopplung_org (id, kopplung_id, org_id, fremde_org_kennung, \
+                 fremde_org_name) VALUES (9{kopplung}, {kopplung}, 1, 'v{kopplung}/1', 'Org'); \
+                 INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+                 INSERT INTO einsatz_spiegel (einsatz_id, kopplung_org_id, fremde_kennung) \
+                 VALUES ({einsatz}, 9{kopplung}, 'v/{einsatz}'); DELETE FROM spiegel_uebernahme"
+            ),
+        )
+        .await;
+    }
+
     /// Ein Spiegel-Einsatz an der Zuordnung `kopplung_org_id`.
     pub(crate) async fn spiegel(pool: &SqlitePool, kopplung_org_id: i64) -> i64 {
         let id: i64 = sqlx::query_scalar(

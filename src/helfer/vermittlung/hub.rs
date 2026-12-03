@@ -33,6 +33,21 @@ pub type InstanzKopplungId = i64;
 pub const KOPPLUNG_VERMITTELT_SQL: &str = "(ik.art = 'standard' AND ik.richtung = 'wird_gemeldet' \
      AND ik.zustand = 'aktiv' AND ik.gegenueber_helfer_vermittlung = 1)";
 
+/// Bedingung in SQL: Der Einsatz `einsatz` (Spalte oder Wert) ist ein laufender Spiegel der
+/// Instanzkopplung `kopplung`, über eine unwiderrufene Org-Zuordnung einer aktiven Kopplung. Nur
+/// solange trägt das ELW dieser Kopplung den Einsatz; der Hub stellt ihm sonst weder Meldungen
+/// noch Positionen zu, und der Takt beendet die vermittelten Kopplungen ([`beende_verwaiste`]).
+/// Ein Widerruf löscht die Kopplung nicht, er setzt `widerrufen_at`, `beendet_at` und `zustand`.
+pub fn spiegel_traegt_sql(einsatz: &str, kopplung: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM einsatz_spiegel es \
+         JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+         JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
+         WHERE es.einsatz_id = {einsatz} AND iko.kopplung_id = {kopplung} \
+           AND es.beendet_at IS NULL AND iko.widerrufen_at IS NULL AND ik.zustand = 'aktiv')"
+    )
+}
+
 /// Die Instanzkopplung, über die der Einsatz vermittelt wird, wenn er ein laufender Spiegel ist,
 /// dessen Org-Zuordnung zu einer Standardkopplung mit Richtung `WirdGemeldet` gehört, deren ELW
 /// die Fähigkeit `helfer_vermittlung` nennt. `None` für einen lokalen Einsatz, einen
@@ -137,7 +152,7 @@ struct Wirkung {
 enum Ausgang {
     /// Angewendet oder ohne Wirkung verworfen; der Hub quittiert.
     Quittiert { einsatz_id: i64, wirkung: Wirkung },
-    /// Das Ziel ist hier noch nicht gespiegelt: keine Quittung, nichts geändert.
+    /// Ziel oder Person ist hier noch nicht gespiegelt: keine Quittung, nichts geändert.
     Offen,
 }
 
@@ -177,10 +192,11 @@ fn art_text(e: &HelferEntscheid) -> &'static str {
 ///   in einem Paket, ist der alte Halter frei, bevor der neue es wird (`ux_helfer_ortung_*`).
 /// - Quittiert wird, was ein erneuter Versuch nicht ändert: angewendet, schon so, unbekannte
 ///   Kennung, unlesbarer Stand, fachlich abgelehnt (4xx). Offen bleibt ein Entscheid, dessen Ziel
-///   hier noch nicht gespiegelt ist (nie ein falsches Ziel), und einer, an dem die Datenbank
+///   oder Person hier noch nicht gespiegelt ist (nie ein falsches), und einer, an dem die Datenbank
 ///   scheitert; das ELW schickt ihn mit der nächsten Runde erneut.
 /// - Geschrieben wird nur `geraet_kopplung` (nicht gespiegelt) und der Ausgang, nie der Spiegel:
-///   kein ETB, keine Kraft, keine Person.
+///   kein ETB, keine Kraft, keine Person. `person_id` verweist nur auf die Spiegelzeile, damit
+///   Aufträge an die Person die App erreichen (`helfer::auftraege::EIGENE_ZEILE`).
 pub async fn wende_entscheide_an(
     conn: &mut SqliteConnection,
     kopplung: &KopplungZeile,
@@ -350,8 +366,7 @@ async fn schreibe_entscheid(
                 || geraet_repo::beenden(conn, z.id, None, art).await?;
             if beendet {
                 if grund == Some(HelferEndeGrund::LeadChanged) {
-                    geraet_repo::set_ende_grund(conn, z.id, HelferEndeGrund::LeadChanged.as_str())
-                        .await?;
+                    geraet_repo::set_ende_grund(conn, z.id, HelferEndeGrund::LeadChanged).await?;
                 }
                 wirkung.beendet = Some(z.id);
                 wirkung.geaendert.push(z.id);
@@ -360,11 +375,48 @@ async fn schreibe_entscheid(
             super::ausgang::delete_fuer_kopplung(conn, z.id).await?;
         }
         // Hier schon beendet (etwa „Ich bin raus“ unterwegs): das ELW erfährt es über die Meldung.
-        HelferStatus::Unbestaetigt | HelferStatus::Aktiv if z.beendet => {}
+        // Steht keine mehr im Ausgang (am ELW abgewiesen, mit der Kopplung abgeräumt), hielte das
+        // ELW die Kraft bis zu ihrem Ablauf; dann geht `abgemeldet` neu hinaus, auch über der
+        // Grenze des Ausgangs. Nie `raus`: ob die Kraft gehen wollte, weiß der Hub nicht mehr.
+        HelferStatus::Unbestaetigt | HelferStatus::Aktiv if z.beendet => {
+            let offen: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM helfer_vermittlung_ausgang WHERE kopplung_id = ?)",
+            )
+            .bind(z.id)
+            .fetch_one(&mut *conn)
+            .await?;
+            if !offen {
+                super::ausgang::einreihen(
+                    conn,
+                    z.id,
+                    super::MeldungArt::Abgemeldet,
+                    serde_json::json!({}),
+                )
+                .await?;
+                tracing::info!(
+                    kopplung_id = z.id,
+                    "Vermittlung: Abmeldung einer beendeten Kopplung neu eingereiht"
+                );
+            }
+        }
         HelferStatus::Unbestaetigt | HelferStatus::Aktiv => {
             let ziel = match &s.ziel {
                 Some(v) => match ziel_innen(conn, z.einsatz_id, v).await? {
                     Some(ziel) => Some(ziel),
+                    None => return Ok(Ausgang::Offen),
+                },
+                None => None,
+            };
+            // Die Person wie das Ziel: noch nicht gespiegelt heißt offen, nie eine falsche. Ein
+            // älteres ELW nennt sie nicht; dann bleibt die Kopplung ohne Person.
+            let person = match &s.person_verweis {
+                Some(v) if v.tabelle != "person" => {
+                    return Err(AppError::Validation(
+                        "Person eines Entscheids ist keine Person".into(),
+                    ))
+                }
+                Some(v) => match abbildung::nach_innen(conn, z.einsatz_id, v).await? {
+                    Some(id) => Some(id),
                     None => return Ok(Ausgang::Offen),
                 },
                 None => None,
@@ -378,9 +430,14 @@ async fn schreibe_entscheid(
                         wirkung.geaendert.push(z.id);
                     }
                 }
-                for id in
-                    geraet_repo::helfer_vermittelt_bestaetigen(conn, z.id, ziel, s.ortungsgeraet)
-                        .await?
+                for id in geraet_repo::helfer_vermittelt_bestaetigen(
+                    conn,
+                    z.id,
+                    ziel,
+                    person,
+                    s.ortungsgeraet,
+                )
+                .await?
                 {
                     if !wirkung.geaendert.contains(&id) {
                         wirkung.geaendert.push(id);
@@ -429,7 +486,7 @@ pub async fn beende_vermittelte_tx(
     let mut beendet = 0;
     for (id, offen) in kopplungen {
         if offen && geraet_repo::beenden(conn, id, None, KopplungEreignis::Widerrufen).await? {
-            geraet_repo::set_ende_grund(conn, id, HelferEndeGrund::LeadChanged.as_str()).await?;
+            geraet_repo::set_ende_grund(conn, id, HelferEndeGrund::LeadChanged).await?;
             beendet += 1;
         }
         super::ausgang::delete_fuer_kopplung(conn, id).await?;
@@ -437,26 +494,41 @@ pub async fn beende_vermittelte_tx(
     Ok(beendet)
 }
 
-/// Offene Helfer-Kopplungen ohne Gegenstelle (Alias `gk`): eine vermittelte am Hub, deren
-/// Instanzkopplung gelöscht ist (`vermittelt_an` NULL) oder deren Einsatz kein Spiegel dieser
-/// Instanzkopplung mehr ist, und eine ferne am ELW, deren Instanzkopplung gelöscht ist
-/// (`instanz_kopplung_id` NULL). Beide tragen `ferne_kennung`, eine lokale nie.
-const VERWAISTE_SQL: &str = "SELECT gk.id, gk.einsatz_id FROM geraet_kopplung gk \
-     WHERE gk.ansicht = 'helfer' AND gk.ferne_kennung IS NOT NULL \
-       AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
-       AND ((gk.vermittelt_an IS NULL AND gk.instanz_kopplung_id IS NULL) \
-            OR (gk.vermittelt_an IS NOT NULL AND NOT EXISTS ( \
-                  SELECT 1 FROM einsatz_spiegel es \
-                  JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
-                  WHERE es.einsatz_id = gk.einsatz_id AND iko.kopplung_id = gk.vermittelt_an))) \
-     ORDER BY gk.id";
+/// Offene Helfer-Kopplungen ohne Gegenstelle (Alias `gk`). Beide Arten tragen `ferne_kennung`,
+/// eine lokale nie.
+///
+/// - Am Hub eine vermittelte, deren Instanzkopplung gelöscht ist (`vermittelt_an` NULL) oder deren
+///   Einsatz kein laufender Spiegel dieser Instanzkopplung mehr ist ([`spiegel_traegt_sql`]:
+///   Org-Zuordnung widerrufen, Spiegel beendet, Kopplung nicht mehr aktiv).
+/// - Am ELW eine ferne, deren Instanzkopplung gelöscht ist (`instanz_kopplung_id` NULL), nicht
+///   mehr aktiv ist oder an der die Org des Einsatzes keine unwiderrufene Zuordnung mehr hat.
+fn verwaiste_sql() -> String {
+    format!(
+        "SELECT gk.id, gk.einsatz_id FROM geraet_kopplung gk \
+         WHERE gk.ansicht = 'helfer' AND gk.ferne_kennung IS NOT NULL \
+           AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
+           AND ((gk.vermittelt_an IS NULL AND gk.instanz_kopplung_id IS NULL) \
+                OR (gk.vermittelt_an IS NOT NULL AND NOT {hub}) \
+                OR (gk.instanz_kopplung_id IS NOT NULL AND NOT EXISTS ( \
+                      SELECT 1 FROM instanz_kopplung ik \
+                      JOIN instanz_kopplung_org o ON o.kopplung_id = ik.id \
+                      JOIN einsatz e ON e.org_id = o.org_id \
+                      WHERE ik.id = gk.instanz_kopplung_id AND e.id = gk.einsatz_id \
+                        AND ik.zustand = 'aktiv' AND o.widerrufen_at IS NULL))) \
+         ORDER BY gk.id",
+        hub = spiegel_traegt_sql("gk.einsatz_id", "gk.vermittelt_an")
+    )
+}
 
-/// Beendet verwaiste vermittelte und ferne Kopplungen ([`VERWAISTE_SQL`]) ohne handelnde Person
+/// Beendet verwaiste vermittelte und ferne Kopplungen ([`verwaiste_sql`]) ohne handelnde Person
 /// und löscht ihre Meldungen aus dem Ausgang; Live-Meldung nach dem Commit. Aufrufer ist der
 /// Takt in `geraet::ablauf`. Liefert die Zahl der beendeten Kopplungen.
 pub async fn beende_verwaiste(pool: &SqlitePool) -> Result<u64, AppError> {
+    let sql = verwaiste_sql();
     let beendet: Vec<(i64, i64)> = crate::write_retry!(pool, |conn| {
-        let zeilen: Vec<(i64, i64)> = sqlx::query_as(VERWAISTE_SQL).fetch_all(&mut *conn).await?;
+        let zeilen: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&mut *conn)
+            .await?;
         let mut beendet = Vec::new();
         for (id, einsatz_id) in zeilen {
             if geraet_repo::beenden(conn, id, None, KopplungEreignis::Widerrufen).await? {

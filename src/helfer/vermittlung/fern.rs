@@ -668,7 +668,7 @@ struct StandZeile {
     ende_grund: Option<String>,
     einheit_id: Option<i64>,
     fahrzeug_id: Option<i64>,
-    person: bool,
+    person_id: Option<i64>,
     ortungsgeraet: bool,
     laeuft_ab_at: String,
     vermittlung_quittiert: Option<String>,
@@ -710,6 +710,7 @@ async fn stand_von(
             grund: grund.map(|g| g.as_str().to_owned()),
             ziel: None,
             person: false,
+            person_verweis: None,
             ortungsgeraet: false,
             laeuft_ab_at: None,
         });
@@ -719,11 +720,16 @@ async fn stand_von(
         (None, Some(id)) => Some(abbildung::nach_aussen(conn, z.einsatz_id, "fahrzeug", id).await?),
         (None, None) => None,
     };
+    let person_verweis = match z.person_id {
+        Some(id) => Some(abbildung::nach_aussen(conn, z.einsatz_id, "person", id).await?),
+        None => None,
+    };
     Ok(EntscheidStand {
         zustand: zustand.as_str().to_owned(),
         grund: None,
         ziel,
-        person: z.person,
+        person: z.person_id.is_some(),
+        person_verweis,
         ortungsgeraet: z.ortungsgeraet,
         laeuft_ab_at: Some(z.laeuft_ab_at.clone()),
     })
@@ -743,7 +749,7 @@ pub async fn sammle_entscheide(
     let zeilen: Vec<StandZeile> = sqlx::query_as(
         "SELECT gk.einsatz_id, gk.ferne_kennung, gk.helfer_zustand, \
                 gk.widerrufen_at IS NOT NULL AS beendet, gk.ende_grund, gk.einheit_id, \
-                gk.fahrzeug_id, gk.person_id IS NOT NULL AS person, \
+                gk.fahrzeug_id, gk.person_id, \
                 gk.ortungsgeraet <> 0 AS ortungsgeraet, gk.laeuft_ab_at, \
                 gk.vermittlung_quittiert, \
                 (SELECT ereignis FROM geraet_kopplung_ereignis \

@@ -1039,6 +1039,7 @@ async fn entscheid_bestaetigt(l: &Lage, gid: i64, schluessel: &str) -> HelferEnt
             gegen: None,
         }),
         person: false,
+        person_verweis: None,
         ortungsgeraet: false,
         laeuft_ab_at: Some(
             (chrono::Utc::now() + chrono::Duration::hours(5))
@@ -2308,4 +2309,399 @@ async fn letzter_grund_nur_von_der_juengsten_kopplung() {
         json!(null),
         "die abgelaufene lokale Kopplung trägt keinen Grund"
     );
+}
+
+// ── Fixwelle (Gesamt-Review LLH-2392) ───────────────────────────────────────────────────────
+
+/// Widerruft die Kopplung `kopplung` an der Instanz `i` über die Route des Admins (Org des Admins
+/// aus der Kopplung nehmen).
+async fn widerrufen_als_admin(i: &Instanz, kopplung: i64) {
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "POST",
+        &format!("/api/admin/instance/pairings/{kopplung}/revoke"),
+        &i.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Fixwelle I1, Hub: Der Hub-Admin nimmt die Org aus der Kopplung (echter Widerrufsweg). Eine
+/// zweite Org hält die Kopplung aktiv, der Leitungsschalter ist aus (keine Rücknahme der
+/// Führung). Der Hub stellt dem ELW weder Meldungen noch Positionen mehr zu, und der Takt beendet
+/// die vermittelten Kopplungen.
+#[tokio::test]
+async fn org_widerruf_am_hub_beendet_vermittelte() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let h = am_hub(&l, gid).await;
+    let kopplung = kopplung_am_hub(&l).await;
+    // Eine zweite, unbestätigte Anmeldung: ihre Meldung `angemeldet` liegt im Ausgang.
+    let key2 = helfergeraet(&l.hub).await;
+    let cookie2 = beitreten(&l, &key2, l.einheiten[1].1).await;
+    assert_eq!(ausgang(&l.hub).await, 1);
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    sqlx::query("INSERT INTO organisation (id, name) VALUES (2, 'Zweite Org')")
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org \
+         (kopplung_id, org_id, fremde_org_kennung, fremde_org_name, bestaetigt_at) \
+         VALUES (?, 2, 'elw/zweite', 'Zweite', datetime('now'))",
+    )
+    .bind(kopplung.id)
+    .execute(&l.hub.pool)
+    .await
+    .unwrap();
+    lifeline_hub::instanz::fuehrung::save_schalter(&l.hub.pool, false)
+        .await
+        .unwrap();
+    widerrufen_als_admin(&l.hub, kopplung.id).await;
+    let zustand: String = sqlx::query_scalar("SELECT zustand FROM instanz_kopplung WHERE id = ?")
+        .bind(kopplung.id)
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    assert_eq!(zustand, "aktiv", "die zweite Org trägt die Kopplung weiter");
+
+    assert!(
+        lifeline_hub::helfer::vermittlung::ausgang::list_offene(
+            &l.hub.pool,
+            kopplung.id,
+            usize::MAX
+        )
+        .await
+        .unwrap()
+        .is_empty(),
+        "keine Meldung mehr an das ELW einer widerrufenen Org"
+    );
+    let gewuenscht = [ferne_kennung(&l, gid).await];
+    assert!(
+        positionen::beantworte(&l.hub.pool, &kopplung, &gewuenscht)
+            .await
+            .unwrap()
+            .is_empty(),
+        "keine Position mehr an das ELW einer widerrufenen Org"
+    );
+
+    ablauf_takt(&l.hub).await;
+    assert!(
+        ende_von(&l.hub.pool, h.id).await.0,
+        "die vermittelte Kopplung ist beendet"
+    );
+    for c in [&cookie, &cookie2] {
+        let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", c, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(ausgang(&l.hub).await, 0, "der Ausgang ist leer");
+}
+
+/// Fixwelle I1, ELW: Der ELW-Admin widerruft die Kopplung (echter Widerrufsweg, der Hub erfährt
+/// es mit der Meldung). Der Takt am ELW beendet die ferne Kopplung, der am Hub die vermittelte.
+#[tokio::test]
+async fn widerruf_am_elw_beendet_ferne() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_cookie, gid, hub_id) = bestaetigt(&l).await;
+
+    widerrufen_als_admin(&l.elw, l.kopplung_elw).await;
+    assert!(!ende_von(&l.elw.pool, gid).await.0);
+    ablauf_takt(&l.elw).await;
+    assert!(
+        ende_von(&l.elw.pool, gid).await.0,
+        "die ferne Kopplung einer widerrufenen Kopplung ist beendet"
+    );
+    ablauf_takt(&l.hub).await;
+    assert!(
+        ende_von(&l.hub.pool, hub_id).await.0,
+        "die vermittelte Kopplung ist beendet"
+    );
+}
+
+/// Fixwelle I2: Die Leitung am ELW ordnet der vermittelten Kraft eine Person zu und schickt einen
+/// Auftrag an die Person. Der Hub kennt die Person (Spiegelzeile), die App bekommt den Auftrag,
+/// und ihre Quittung kommt am ELW an.
+#[tokio::test]
+async fn auftrag_an_person_erreicht_vermittelte_app() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(
+        &l,
+        gid,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    durchlauf(&l.elw).await;
+    let h = am_hub(&l, gid).await;
+    assert_eq!(h.helfer_zustand, "aktiv", "{h:?}");
+    let person: i64 = sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let person_hub: Option<i64> =
+        sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+            .bind(h.id)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        person_hub,
+        Some(am_spiegel(&l, "einsatz_personal", person).await),
+        "die Person der Kopplung am Hub ist die Spiegelzeile"
+    );
+
+    let mut rx = l.hub.live.abonniere_helfer_auftrag();
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({
+            "auftrag_text": "Zur Sanitätsstation",
+            "empfaenger": [{"empfaenger_typ": "person", "person_id": person}],
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let auftrag = v["id"].as_i64().unwrap();
+    let empfaenger: i64 =
+        sqlx::query_scalar("SELECT id FROM auftrag_empfaenger WHERE auftrag_id = ?")
+            .bind(auftrag)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    durchlauf(&l.elw).await;
+    let (a_hub, e_hub) = (
+        am_spiegel(&l, "auftrag", auftrag).await,
+        am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
+    );
+    assert_eq!(
+        auftrag_ereignisse(&mut rx, h.id),
+        vec![a_hub],
+        "der Auftrag an die Person erreicht die vermittelte App"
+    );
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "GET", "/api/devices/me/tasks", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["tasks"][0]["id"], a_hub, "{v}");
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        &format!("/api/devices/me/tasks/{a_hub}/recipients/{e_hub}/accept"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    durchlauf(&l.elw).await;
+    assert!(
+        zeilenstand(&l.elw.pool, empfaenger).await.1.is_some(),
+        "die Quittung ist am ELW angekommen"
+    );
+}
+
+/// Fixwelle T6: Am Hub zählt für die Personenortung die Person, die die Leitung am ELW zugeordnet
+/// hat, nicht nur der Wunsch „Mich als Person orten“. Ohne Person und ohne Ortungsgerät: 403
+/// `no_role`, wie an einer lokalen Kopplung.
+#[tokio::test]
+async fn personenortung_am_hub_braucht_die_person() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, true).await;
+    let (cookie, _gid) = ortend_bestaetigt(&l, true, json!({})).await;
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "no_role", "{v}");
+}
+
+/// Fixwelle T6: Eine Position, die sich mit der Pause überschneidet und doch noch im Puffer
+/// landet, geht nach dem Fortsetzen nicht mehr an das ELW.
+#[tokio::test]
+async fn fortsetzen_vergisst_alte_position() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let pause = |an: bool| {
+        let body = json!({ "paused": an });
+        let (app, cookie) = (l.hub.app.clone(), cookie.clone());
+        async move {
+            common::anfrage_json(
+                &app,
+                "PUT",
+                "/api/devices/me/position",
+                &cookie,
+                Some(&body),
+            )
+            .await
+        }
+    };
+    let (s, v) = pause(true).await;
+    assert!(s.is_success(), "{s} {v}");
+    durchlauf(&l.elw).await;
+    // Die Sendung lief vor der Pause durch die Prüfung und merkt sich erst danach.
+    positionen::merke(
+        &l.hub.pool,
+        am_hub(&l, gid).await.id,
+        lifeline_hub::helfer::vermittlung::HelferPosition {
+            kennung: ferne_kennung(&l, gid).await,
+            lat: 50.1,
+            lon: 8.6,
+            genauigkeit: None,
+            zeitpunkt: lifeline_hub::zeit::jetzt(),
+        },
+    );
+    let (s, v) = pause(false).await;
+    assert!(s.is_success(), "{s} {v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_einheit", l.einheiten[0].0)
+            .await
+            .0,
+        None,
+        "die Position von vor der Pause erreicht das ELW nicht"
+    );
+}
+
+/// Fixwelle M1: „Ich bin raus“ am Hub vergisst die gemerkte Position der Kopplung.
+#[tokio::test]
+async fn raus_vergisst_die_position() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let id = am_hub(&l, gid).await.id;
+    assert!(positionen::is_gemerkt_fuer_tests(&l.hub.pool, id));
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert!(
+        !positionen::is_gemerkt_fuer_tests(&l.hub.pool, id),
+        "nach dem Ende liegt keine Position mehr im Speicher"
+    );
+}
+
+/// Fixwelle T7: Ein Schritt an einem aufgehobenen Auftrag ist am Hub 422 wie an einer lokalen
+/// Kopplung und geht nicht in den Ausgang.
+#[tokio::test]
+async fn quittung_an_aufgehobenen_auftrag_ist_422() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, _gid, _) = bestaetigt(&l).await;
+    let (auftrag, empfaenger) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    durchlauf(&l.elw).await;
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks/{auftrag}/void", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"grund": "Lage hat sich erledigt"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    let (a_hub, e_hub) = (
+        am_spiegel(&l, "auftrag", auftrag).await,
+        am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
+    );
+    for ende in ["acknowledge", "accept"] {
+        let (s, v) = common::anfrage_json(
+            &l.hub.app,
+            "POST",
+            &format!("/api/devices/me/tasks/{a_hub}/recipients/{e_hub}/{ende}"),
+            &cookie,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{ende}: {v}");
+    }
+    assert_eq!(ausgang(&l.hub).await, 0, "nichts eingereiht");
+}
+
+/// Fixwelle I3: „Ich bin raus“, während das ELW länger als `AUSGANG_ALTER_MAX` fehlt. Der Takt
+/// löscht die Meldung nicht; kommt das ELW zurück, entlässt es die Kraft.
+#[tokio::test]
+async fn raus_ueberdauert_den_verfall_des_ausgangs() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(
+        &l,
+        gid,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    durchlauf(&l.elw).await;
+    let person: i64 = sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    // Das ELW war 25 Stunden fort.
+    sqlx::query("UPDATE helfer_vermittlung_ausgang SET erstellt_at = datetime('now', '-25 hours')")
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    ablauf_takt(&l.hub).await;
+    assert_eq!(ausgang(&l.hub).await, 1, "„Ich bin raus“ verfällt nicht");
+
+    durchlauf(&l.elw).await;
+    assert!(
+        ende_von(&l.elw.pool, gid).await.0,
+        "die ferne Kopplung ist beendet"
+    );
+    let beendet_als: Option<String> =
+        sqlx::query_scalar("SELECT beendet_als FROM einsatz_personal WHERE id = ?")
+            .bind(person)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert!(beendet_als.is_some(), "die Kraft ist entlassen");
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
+}
+
+/// Fixwelle I3: Ist die Kopplung am Hub beendet, ohne dass eine Meldung dazu im Ausgang steht,
+/// und meldet das ELW sie als laufend, reiht der Hub die Abmeldung neu ein; das ELW beendet sie.
+#[tokio::test]
+async fn beendete_kopplung_am_hub_reiht_abmeldung_neu_ein() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid, hub_id) = bestaetigt(&l).await;
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    // Die Meldung ging verloren.
+    sqlx::query("DELETE FROM helfer_vermittlung_ausgang")
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    assert!(ende_von(&l.hub.pool, hub_id).await.0);
+    // Die Leitung am ELW verlängert: ein neuer Stand `aktiv` geht an den Hub.
+    let ende = (chrono::Utc::now() + chrono::Duration::hours(10))
+        .format(lifeline_hub::zeit::FORMAT)
+        .to_string();
+    let (s, v) = leitung_elw(&l, gid, "extend", json!({"laeuft_ab_at": ende})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    assert!(
+        ende_von(&l.elw.pool, gid).await.0,
+        "das ELW beendet die ferne Kopplung"
+    );
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
 }

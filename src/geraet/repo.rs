@@ -723,8 +723,9 @@ pub async fn helfer_ablehnen_durch(
 }
 
 /// Hub (LLH-2392): übernimmt an einer vermittelten, offenen Helfer-Kopplung, was die Leitung am
-/// ELW bestätigt hat: Zustand `aktiv`, Ziel (schon in die Spiegelzeile übersetzt) und
-/// Ortungsrolle, ohne handelnde Person und ohne Kraft, Person oder ETB (die führt das ELW).
+/// ELW bestätigt hat: Zustand `aktiv`, Ziel und zugeordnete Person (beide schon in die
+/// Spiegelzeile übersetzt) und Ortungsrolle, ohne handelnde Person und ohne Kraft oder ETB (die
+/// führt das ELW). `person` ist nur der Verweis, damit Aufträge an die Person die App erreichen.
 /// Ereignis `bestaetigt` nur bei einer Änderung; liefert die Kopplungen, deren Stand sich
 /// geändert hat.
 ///
@@ -736,6 +737,7 @@ pub async fn helfer_vermittelt_bestaetigen(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     ziel: Option<HelferZielSpalte>,
+    person: Option<i64>,
     ortungsgeraet: bool,
 ) -> Result<Vec<i64>, AppError> {
     let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(ziel);
@@ -759,18 +761,21 @@ pub async fn helfer_vermittelt_bestaetigen(
     }
     let neu = sqlx::query(
         "UPDATE geraet_kopplung SET helfer_zustand = 'aktiv', einheit_id = ?, fahrzeug_id = ?, \
-                ortungsgeraet = ?, bestaetigt_at = COALESCE(bestaetigt_at, datetime('now')) \
+                person_id = ?, ortungsgeraet = ?, \
+                bestaetigt_at = COALESCE(bestaetigt_at, datetime('now')) \
          WHERE id = ? AND ansicht = 'helfer' AND vermittelt_an IS NOT NULL \
            AND widerrufen_at IS NULL AND helfer_zustand IN ('unbestaetigt', 'aktiv') \
            AND NOT (helfer_zustand = 'aktiv' AND einheit_id IS ? AND fahrzeug_id IS ? \
-                    AND ortungsgeraet = ?)",
+                    AND person_id IS ? AND ortungsgeraet = ?)",
     )
     .bind(einheit_id)
     .bind(fahrzeug_id)
+    .bind(person)
     .bind(ortungsgeraet)
     .bind(kopplung_id)
     .bind(einheit_id)
     .bind(fahrzeug_id)
+    .bind(person)
     .bind(ortungsgeraet)
     .execute(&mut *conn)
     .await?
@@ -808,7 +813,7 @@ pub async fn widerrufe_am_spiegel(
     .await?;
     for id in offene {
         if widerrufen_durch(&mut *conn, id, None).await? {
-            set_ende_grund(conn, id, HelferEndeGrund::EinsatzBeendet.as_str()).await?;
+            set_ende_grund(conn, id, HelferEndeGrund::EinsatzBeendet).await?;
         }
     }
     Ok(())
@@ -821,7 +826,7 @@ pub async fn widerrufe_am_spiegel(
 pub async fn widerrufe_helfer_im_einsatz(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
-    ende_grund: Option<&str>,
+    ende_grund: Option<HelferEndeGrund>,
 ) -> Result<Vec<i64>, AppError> {
     let offene: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM geraet_kopplung \
@@ -848,10 +853,10 @@ pub async fn widerrufe_helfer_im_einsatz(
 pub async fn set_ende_grund(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
-    grund: &str,
+    grund: HelferEndeGrund,
 ) -> Result<(), AppError> {
     sqlx::query("UPDATE geraet_kopplung SET ende_grund = ? WHERE id = ? AND ansicht = 'helfer'")
-        .bind(grund)
+        .bind(grund.as_str())
         .bind(kopplung_id)
         .execute(&mut *conn)
         .await?;

@@ -7,9 +7,11 @@
 //! - Schlüssel ist die Datenbank (Adresse des Pools, wie in `ortung::fern`) und die
 //!   Helfer-Kopplung am Hub.
 //! - Geliefert wird nur über die Instanzkopplung, an die die Kopplung vermittelt ist
-//!   (`vermittelt_an`), nur für eine `aktive`, offene, nicht pausierte Kopplung mit „Mich orten
-//!   lassen“, deren Organisation „Ortung im Einsatz“ an hat, und nur, was jünger ist als
-//!   [`POSITION_ALTER_MAX`].
+//!   (`vermittelt_an`), solange sie den Spiegel trägt (`hub::spiegel_traegt_sql`), nur für eine
+//!   `aktive`, offene, nicht pausierte Kopplung mit „Mich orten lassen“, deren Organisation
+//!   „Ortung im Einsatz“ an hat, und nur, was jünger ist als [`POSITION_ALTER_MAX`].
+//! - Verfallenes räumen [`merke`] und [`beantworte`] ab; Pause, Fortsetzen und Abmelden
+//!   vergessen die Position der Kopplung ([`vergiss`]).
 //! - Dieses Modul schreibt nichts in die Datenbank, und kein Log trägt Koordinaten.
 
 use super::{HelferPosition, HELFER_POSITIONEN_MAX, POSITION_ALTER_MAX};
@@ -76,7 +78,7 @@ pub fn merke(pool: &SqlitePool, kopplung_id: i64, p: HelferPosition) {
     });
 }
 
-/// Vergisst die gemerkte Position der Helfer-Kopplung `kopplung_id` (Pause).
+/// Vergisst die gemerkte Position der Helfer-Kopplung `kopplung_id` (Pause, Fortsetzen, Abmelden).
 pub fn vergiss(pool: &SqlitePool, kopplung_id: i64) {
     puffer(|b| {
         b.remove(&schluessel(pool, kopplung_id));
@@ -86,13 +88,17 @@ pub fn vergiss(pool: &SqlitePool, kopplung_id: i64) {
 /// Die Positionen auf `helfer_positionen_gewuenscht` des ELW der Instanzkopplung `kopplung`:
 /// höchstens [`HELFER_POSITIONEN_MAX`], je Kennung die gemerkte, wenn die Kopplung an `kopplung`
 /// vermittelt, `aktiv`, offen und nicht pausiert ist, Ortung wünscht, ihre Organisation die
-/// Ortung im Einsatz an hat und der Eintrag jünger als [`POSITION_ALTER_MAX`] ist. Jeder
-/// gelieferte Eintrag verlässt den Puffer (einmal liefern); ein verfallener auch.
+/// Ortung im Einsatz an hat, ihr Einsatz noch ein laufender Spiegel von `kopplung` ist und der
+/// Eintrag jünger als [`POSITION_ALTER_MAX`] ist. Jeder gelieferte Eintrag verlässt den Puffer
+/// (einmal liefern); verfallene aller Kopplungen auch, damit der Puffer ohne neue Positionen
+/// nicht stehen bleibt.
 pub async fn beantworte(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
     gewuenscht: &[String],
 ) -> Result<Vec<HelferPosition>, AppError> {
+    let jetzt = Instant::now();
+    puffer(|b| b.retain(|_, e| e.is_frisch(jetzt)));
     let mut kennungen: Vec<&str> = Vec::new();
     for k in gewuenscht.iter().take(HELFER_POSITIONEN_MAX) {
         if super::is_kennung_gueltig(k) && !kennungen.contains(&k.as_str()) {
@@ -103,21 +109,21 @@ pub async fn beantworte(
         return Ok(Vec::new());
     }
     let liste = serde_json::to_string(&kennungen).map_err(|e| AppError::Internal(e.to_string()))?;
-    let zeilen: Vec<(i64, String)> = sqlx::query_as(
+    let zeilen: Vec<(i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT gk.id, gk.ferne_kennung FROM geraet_kopplung gk \
          JOIN einsatz e ON e.id = gk.einsatz_id \
          JOIN org_einstellungen o ON o.org_id = e.org_id AND o.ortung_im_einsatz = 1 \
          WHERE gk.vermittelt_an = ? AND gk.ansicht = 'helfer' AND gk.helfer_zustand = 'aktiv' \
            AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
            AND gk.pausiert_at IS NULL AND gk.ortung_gewuenscht <> 0 \
-           AND gk.ferne_kennung IN (SELECT value FROM json_each(?)) \
+           AND gk.ferne_kennung IN (SELECT value FROM json_each(?)) AND {} \
          ORDER BY gk.id",
-    )
+        super::hub::spiegel_traegt_sql("gk.einsatz_id", "gk.vermittelt_an")
+    )))
     .bind(kopplung.id)
     .bind(&liste)
     .fetch_all(pool)
     .await?;
-    let jetzt = Instant::now();
     Ok(puffer(|b| {
         zeilen
             .into_iter()
@@ -140,6 +146,13 @@ pub fn altere_fuer_tests(pool: &SqlitePool, kopplung_id: i64, sekunden: i64) {
             e.vorgealtert += um;
         }
     });
+}
+
+/// Test-Hook: ob für die Helfer-Kopplung `kopplung_id` eine Position im Puffer liegt. Nicht
+/// `cfg(test)`, weil die Integrationstests ihn brauchen; kein Aufrufer im Produktcode.
+#[doc(hidden)]
+pub fn is_gemerkt_fuer_tests(pool: &SqlitePool, kopplung_id: i64) -> bool {
+    puffer(|b| b.contains_key(&schluessel(pool, kopplung_id)))
 }
 
 #[cfg(test)]
@@ -201,6 +214,7 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
+        crate::instanz::spiegel::kontingent::testhilfe::als_spiegel(&pool, einsatz, 1).await;
         (pool, gk)
     }
 
@@ -241,5 +255,17 @@ mod tests {
                 .is_empty(),
             "einmal geliefert"
         );
+    }
+
+    /// Fixwelle M1: Eine verfallene Position verlässt den Puffer auch dann, wenn niemand sie
+    /// anfragt und keine neue kommt.
+    #[tokio::test]
+    async fn verfallene_position_verlaesst_den_puffer() {
+        let (pool, gk) = grundlage().await;
+        let fremde = crate::instanz::repo::load_kopplung(&pool, 2).await.unwrap();
+        merke(&pool, gk, position());
+        altere_fuer_tests(&pool, gk, 121);
+        beantworte(&pool, &fremde, &[]).await.unwrap();
+        assert!(!is_gemerkt_fuer_tests(&pool, gk), "verfallen und abgeräumt");
     }
 }

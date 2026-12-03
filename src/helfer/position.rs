@@ -187,8 +187,8 @@ pub async fn senden(
 
 /// Prüft eine Sendung an einer vermittelten Kopplung des Hubs (ein Schritt der Transaktion) wie
 /// [`senden`], ohne eine Position zu schreiben: Den Einsatz führt das ELW, sein Spiegel nimmt am
-/// Hub nichts an. `personen` ist „Auch Personen orten“ der Organisation am Hub; ob eine Person
-/// zugeordnet ist, weiß nur das ELW, deshalb zählt hier der Wunsch „Mich als Person orten“.
+/// Hub nichts an. `personen` ist „Auch Personen orten“ der Organisation am Hub; die Person hat
+/// die Leitung am ELW zugeordnet, der Hub kennt sie aus dem Entscheid (`person_id`, Spiegelzeile).
 /// `Ok(Ok(Some(kennung)))`: weiterreichen unter der Kennung beim ELW; `Ok(Ok(None))`: pausiert,
 /// nichts weiterreichen.
 pub async fn check_vermittelt(
@@ -206,7 +206,7 @@ pub async fn check_vermittelt(
         return Ok(Err(Abweisung::Unbestaetigt));
     }
     let ziel = s.einheit_id.is_some() || s.fahrzeug_id.is_some();
-    let person = personen && s.person_gewuenscht;
+    let person = personen && s.person_gewuenscht && s.person_id.is_some();
     if !(s.ortungsgeraet || person) {
         return Ok(Err(Abweisung::KeineRolle));
     }

@@ -38,9 +38,11 @@ pub const HELFER_POSITIONEN_MAX: usize = 200;
 pub const HELFER_ANFRAGE_BYTES_MAX: usize = 32 * 1024;
 /// Alle Helferfelder der Antwort des Hubs zusammen.
 pub const HELFER_ANTWORT_BYTES_MAX: usize = 96 * 1024;
-/// Höchstzahl offener Meldungen je Einsatz am Hub; darüber 503 [`GRUND_AUSGANG_VOLL`].
+/// Höchstzahl offener Meldungen je Einsatz am Hub; sind es so viele, ist `join`, Ziel, Pause und
+/// Quittung 503 [`GRUND_AUSGANG_VOLL`].
 pub const AUSGANG_JE_EINSATZ_MAX: usize = 500;
-/// Danach löscht der Takt eine Meldung ohne Zustellung.
+/// Danach löscht der Takt eine Meldung ohne Zustellung, außer `raus` und `abgemeldet`: die bleiben
+/// bis zur Quittung, sonst hielte das ELW eine bestätigte Kraft bis zu ihrem Ablauf.
 pub const AUSGANG_ALTER_MAX: Duration = Duration::from_secs(24 * 60 * 60);
 /// Danach verfällt eine gepufferte Position.
 pub const POSITION_ALTER_MAX: Duration = Duration::from_secs(120);
@@ -183,9 +185,15 @@ pub struct EntscheidStand {
     /// Ziel beim ELW (Einheit oder Fahrzeug); nur bei `unbestaetigt` und `aktiv`.
     #[serde(default)]
     pub ziel: Option<Verweis>,
-    /// Ob die Leitung eine Person zugeordnet hat.
+    /// Ob die Leitung eine Person zugeordnet hat. Bleibt für ein älteres Gegenüber neben
+    /// [`Self::person_verweis`].
     #[serde(default)]
     pub person: bool,
+    /// Die zugeordnete Person beim ELW (Tabelle `person`); nur bei `unbestaetigt` und `aktiv`.
+    /// Der Hub setzt damit `person_id` der vermittelten Kopplung, damit Aufträge an die Person
+    /// die App erreichen. Ein älteres ELW sendet sie nicht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_verweis: Option<Verweis>,
     /// Ob das Gerät die Position seines Ziels schreibt.
     #[serde(default)]
     pub ortungsgeraet: bool,
@@ -210,7 +218,9 @@ impl EntscheidStand {
                 EntscheidArt::ZielGesetzt
             };
         };
-        let sonst_gleich = self.person == v.person && self.ortungsgeraet == v.ortungsgeraet;
+        let sonst_gleich = self.person == v.person
+            && self.person_verweis == v.person_verweis
+            && self.ortungsgeraet == v.ortungsgeraet;
         if sonst_gleich && self.ziel == v.ziel {
             EntscheidArt::Verlaengert
         } else if sonst_gleich && self.laeuft_ab_at == v.laeuft_ab_at {
@@ -264,6 +274,7 @@ mod tests {
                 gegen: None,
             }),
             person: false,
+            person_verweis: None,
             ortungsgeraet: false,
             laeuft_ab_at: Some("2026-12-03 12:00:00".into()),
         }
@@ -286,6 +297,14 @@ mod tests {
         let mut ortung = aktiv.clone();
         ortung.ortungsgeraet = true;
         assert_eq!(ortung.art_nach(Some(&aktiv)), EntscheidArt::Bestaetigt);
+        let mut person = aktiv.clone();
+        person.person = true;
+        person.person_verweis = Some(Verweis {
+            tabelle: "person".into(),
+            schluessel: "7".into(),
+            gegen: None,
+        });
+        assert_eq!(person.art_nach(Some(&aktiv)), EntscheidArt::Bestaetigt);
         assert_eq!(stand("abgelehnt").art_nach(None), EntscheidArt::Abgelehnt);
         assert_eq!(
             stand("beendet").art_nach(Some(&aktiv)),
@@ -294,9 +313,16 @@ mod tests {
         // Der Stand reist als `daten`; ein älteres Feld fehlt, ein Ziel ohne `gegen` auch.
         let json = serde_json::to_value(&aktiv).unwrap();
         assert_eq!(json["zustand"], "aktiv");
+        assert!(
+            json.get("person_verweis").is_none(),
+            "ohne Person fehlt das Feld (ein älterer Hub liest es nicht)"
+        );
         let knapp: EntscheidStand =
             serde_json::from_value(serde_json::json!({"zustand": "beendet", "grund": "revoked"}))
                 .unwrap();
-        assert_eq!((knapp.ziel, knapp.laeuft_ab_at), (None, None));
+        assert_eq!(
+            (knapp.ziel, knapp.person_verweis, knapp.laeuft_ab_at),
+            (None, None, None)
+        );
     }
 }

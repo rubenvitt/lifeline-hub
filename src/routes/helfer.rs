@@ -688,7 +688,8 @@ pub async fn auftrag_quittieren(
 /// einer eigenen Empfängerzeile nicht in den Spiegel: Er geht als Meldung `quittung` an das ELW,
 /// das ihn über dieselbe Route der Helfer-App ausführt (`vermittlung::fern`), und kommt mit dem
 /// nächsten Abgleich in den Spiegel zurück. Antwort 202 mit dem Auftrag, wie er im Spiegel steht;
-/// 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll ist. `None` an jeder anderen
+/// 422 für einen aufgehobenen Auftrag, 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll
+/// ist. `None` an jeder anderen
 /// Kopplung. `ende` ist das Ende der Route, `zusatz` Grund oder Rückmeldung.
 async fn quittung_vermitteln(
     state: &AppState,
@@ -710,6 +711,21 @@ async fn quittung_vermitteln(
     let schritt = vermittlung::fern::quittung_schritt(ende)
         .ok_or_else(|| AppError::Internal(format!("Kein Quittungsschritt zur Route {ende}")))?;
     crate::write_retry!(&state.pool, |conn| {
+        // Wie der lokale Weg (`auftrag::zeile`, `auftrag::quittung`): ein aufgehobener Auftrag
+        // nimmt keinen Schritt an, er geht gar nicht erst an das ELW.
+        let aufgehoben: bool = sqlx::query_scalar(
+            "SELECT aufgehoben_at IS NOT NULL FROM auftrag WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(auftrag_id)
+        .bind(g.einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+        if aufgehoben {
+            return Err(AppError::UnprocessableEntity(
+                "Der Auftrag ist aufgehoben".into(),
+            ));
+        }
         vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
         let auftrag =
             vermittlung::abbildung::nach_aussen(conn, g.einsatz_id, "auftrag", auftrag_id).await?;
@@ -1080,7 +1096,9 @@ pub async fn position_senden(
             }
             Ok(ergebnis)
         })?;
-        if vermittelt && pausiert {
+        // Auch beim Fortsetzen: Eine Sendung, die vor der Pause durch die Prüfung lief und erst
+        // danach im Puffer landete, ginge sonst nach dem Fortsetzen noch an das ELW.
+        if vermittelt {
             vermittlung::positionen::vergiss(&state.pool, kopplung_id);
         }
         let p = match ergebnis {
@@ -1542,6 +1560,8 @@ pub(crate) struct Abgemeldet {
     person_id: Option<i64>,
     /// Die mit „Ich bin raus“ entlassene Kraft und was sie außerhalb des Personals trug.
     entlassen: Option<(i64, crate::routes::einsatz_personal::Betroffen)>,
+    /// Eine vermittelte Kopplung des Hubs (LLH-2392): ihre gemerkte Position fällt.
+    vermittelt: bool,
 }
 
 /// Was eine Abmeldung mit der zugeordneten Kraft macht.
@@ -1628,6 +1648,7 @@ pub(crate) async fn abmelden_kopplung_tx(
             kopplung_id,
             person_id: stand.person_id,
             entlassen: None,
+            vermittelt: true,
         }));
     }
     let mit_etb = match etb {
@@ -1686,11 +1707,15 @@ pub(crate) async fn abmelden_kopplung_tx(
         kopplung_id,
         person_id: stand.person_id,
         entlassen,
+        vermittelt: false,
     }))
 }
 
 /// Live nach [`abmelden_tx`] (nach dem Commit).
 pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
+    if a.vermittelt {
+        vermittlung::positionen::vergiss(&state.pool, a.kopplung_id);
+    }
     melde_abgemeldet_live(&state.live, a);
 }
 

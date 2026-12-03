@@ -81,7 +81,7 @@ pub async fn beende_alle_im_einsatz(
     crate::geraet::repo::widerrufe_helfer_im_einsatz(
         conn,
         einsatz_id,
-        Some(crate::helfer::anmeldung::HelferEndeGrund::LeadChanged.as_str()),
+        Some(crate::helfer::anmeldung::HelferEndeGrund::LeadChanged),
     )
     .await
 }

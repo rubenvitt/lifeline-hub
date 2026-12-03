@@ -83,7 +83,7 @@ pub struct HelferGeraetSelbstAnzeige {
     /// Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server
     /// es sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`.
     #[schema(required)]
-    pub last_end_reason: Option<String>,
+    pub last_end_reason: Option<crate::helfer::anmeldung::HelferEndeGrund>,
 }
 
 /// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät; Ziel ist [`ORG_QR`] oder
