@@ -187,11 +187,7 @@ pub async fn schluessel(i: &Instanz) {
 }
 
 pub async fn koppeln(hub: &Instanz, elw: &Instanz) {
-    // Das Referenzschema einmal je Prozess vorab, nicht in der ersten Meldung: im Debug-Build
-    // kostet es rund zehn Sekunden, unter Last mehr als die 15 s des Meldeclients (LLH-2351).
-    lifeline_hub::instanz::spiegel::schema::schema()
-        .await
-        .expect("Referenzschema");
+    common::referenzschema_vorwaermen().await;
     let (s, v) = common::anfrage_json(
         &hub.app,
         "POST",
