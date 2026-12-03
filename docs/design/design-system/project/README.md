@@ -813,11 +813,13 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   `anzeige/zeitDarstellungStore.ts` (Profil „Darstellung auf diesem Gerät“, Sprungpalette).
   **Der Druck nimmt nie die Gerätewahl:** die Provider in `AnzeigeKonventionenContext.tsx` lassen
   sie unter `useDruckModus` weg. Kein
-  `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/`
+  `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/zeitDarstellung.ts`
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
-  Schuldmenge `OFFEN` leer. Titelvorschlag und Startinhalt eines Lagevortrags werden
+  Schuldmenge `OFFEN` leer, auch für die Bausteine in `anzeige/` neben dem Kern. Titelvorschlag und Startinhalt eines Lagevortrags werden
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
-  Druck und Servertexte); ein Eingabefeld zeigt seinen Wert taktisch. Nebenformen im Kern:
+  Druck und Servertexte); ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+  in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.
+  Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`
   (Wanduhrzeit `HH:MM` ohne Tag: Verpflegungsplan, Wechselzeiten), `tagUndUhrzeit` (Anfang eines
   Zeitraums), `leereUhrzeit` (Lücke in Ziffernbreite); „heute“ einer Nebenzeit (Nachtrag, Übergabe,

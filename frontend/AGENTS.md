@@ -1378,11 +1378,11 @@ anwendbar), „nicht geprüft" ist keins.
   sie unter `useDruckModus` weg. Kein
   `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/zeitDarstellung.ts`
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
-  Schuldmenge `OFFEN` leer (seit LLH-1061); seit LLH-2278 auch für die Bausteine in `anzeige/`
-  neben dem Kern. Titelvorschlag und Startinhalt eines Lagevortrags werden
+  Schuldmenge `OFFEN` leer (seit LLH-1061), auch für die Bausteine in `anzeige/` neben dem Kern
+  (LLH-2278). Titelvorschlag und Startinhalt eines Lagevortrags werden
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
   Druck und Servertexte; LLH-1437); ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
-  in der wirksamen Darstellung wie jede Zeit daneben (LLH-2278; der Parser liest jede Form).
+  in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`
   (Wanduhrzeit `HH:MM` ohne Tag: Verpflegungsplan, Wechselzeiten), `tagUndUhrzeit` (Anfang eines
