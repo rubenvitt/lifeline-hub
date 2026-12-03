@@ -37,6 +37,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
+  # (LLH-2355). scripts/check-toolversionen.sh prüft, dass jeder Workflow mit mise-action das setzt.
+  MISE_LOCKED: 1
+
 jobs:
   # PR-Bau: wartet auf Rubens Freigabe im Environment `helfer-pr`.
   pr:
