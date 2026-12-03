@@ -28,6 +28,7 @@ use crate::helfer::anmeldung::{
 use crate::helfer::bestaetigung::{self, Bestaetigt, Bestaetigung};
 use crate::helfer::einladung::{self, HelferEinladungAnzeige};
 use crate::helfer::position::{self, Abweisung};
+use crate::helfer::vermittlung;
 use crate::helfer::{self, HelferAnzeige};
 use crate::ortung::{self, Ortungsziel};
 use axum::extract::{FromRequestParts, State};
@@ -467,6 +468,10 @@ pub async fn einloesen(
                     telefon: profil.telefon.as_deref(),
                     helfer_geraet_id: None,
                     ortung_gewuenscht: track,
+                    // Einen Einsatz-QR gibt es am Spiegel nicht (die Einladung wird nicht
+                    // gespiegelt): Einlösen ist immer lokal.
+                    vermittelt_an: None,
+                    ferne_kennung: None,
                 },
                 ip_text.as_deref(),
             )
@@ -548,15 +553,34 @@ pub async fn zustand(
 }
 
 /// PUT /api/devices/me — Ziel ändern, nur im Zustand `unbestaetigt` (sonst 409); 400 ohne Ziel,
-/// 422 bei einem fremden.
+/// 422 bei einem fremden. An einer vermittelten Kopplung (LLH-2392) geht das neue Ziel als
+/// Meldung `ziel_geaendert` an das ELW; 503 `relay_backlog`, wenn der Ausgang des Einsatzes voll
+/// ist.
 pub async fn ziel_aendern(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
     JsonBody(body): JsonBody<ZielAendernBody>,
 ) -> Result<Json<HelferZustand>, AppError> {
     crate::write_retry!(&state.pool, |conn| {
+        let vermittelt = vermittlung::hub::load_vermittelt_an(conn, g.kopplung_id)
+            .await?
+            .is_some();
+        if vermittelt {
+            vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
+        }
         let ziel = anmeldung::check_ziel(conn, g.einsatz_id, body.target).await?;
-        geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await
+        geraet_repo::helfer_ziel_setzen(conn, g.kopplung_id, ziel).await?;
+        if vermittelt {
+            let verweis = vermittlung::hub::ziel_verweis(conn, g.einsatz_id, ziel).await?;
+            vermittlung::ausgang::einreihen(
+                conn,
+                g.kopplung_id,
+                vermittlung::MeldungArt::ZielGeaendert,
+                serde_json::json!({ "ziel": verweis }),
+            )
+            .await?;
+        }
+        Ok(())
     })?;
     // Gedrosselt (LLH-2193, GER-09): das Ziel wechselt, wer den Code hat, so oft er will.
     state
@@ -1419,6 +1443,11 @@ async fn abmelden_tx(
 /// mit der zugeordneten Kraft geschieht. Mit [`KraftBeimAbmelden::Entlassen`] entlässt sie eine
 /// noch aktive Kraft wie `…/stand-down` (`entlassen_tx`, Zeitachse), und der eine ETB-Eintrag
 /// nennt beides.
+///
+/// Eine vermittelte Kopplung am Hub (LLH-2392) endet hier wie jede andere, aber ohne ETB und ohne
+/// Entlassen: der Einsatz ist ein Spiegel, beides geschieht am ELW. Dafür geht `raus` (die
+/// Kopplung war `aktiv`) bzw. `abgemeldet` in den Ausgang, immer, auch über der Grenze des
+/// Ausgangs. Das gilt für jeden Weg hierher: „Ich bin raus“, Logout, neues Einlösen oder Beitreten.
 pub(crate) async fn abmelden_kopplung_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
@@ -1429,6 +1458,27 @@ pub(crate) async fn abmelden_kopplung_tx(
 ) -> Result<Option<Abgemeldet>, AppError> {
     use crate::personal::disposition_repo;
     let stand = bestaetigung::stand(conn, einsatz_id, kopplung_id).await?;
+    if vermittlung::hub::load_vermittelt_an(conn, kopplung_id)
+        .await?
+        .is_some()
+    {
+        if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
+            return Ok(None);
+        }
+        let art = if stand.ist_aktiv() {
+            vermittlung::MeldungArt::Raus
+        } else {
+            vermittlung::MeldungArt::Abgemeldet
+        };
+        vermittlung::ausgang::einreihen(conn, kopplung_id, art, serde_json::json!({})).await?;
+        return Ok(Some(Abgemeldet {
+            etb_id: None,
+            einsatz_id,
+            kopplung_id,
+            person_id: stand.person_id,
+            entlassen: None,
+        }));
+    }
     let mit_etb = match etb {
         EtbBeimAbmelden::AusserUnbestaetigt => !stand.has_unbestaetigt_zustand(),
         EtbBeimAbmelden::NurBestaetigt => stand.ist_aktiv(),
@@ -1504,7 +1554,9 @@ pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
 /// „Ich bin raus“): beendet die Kopplung mit Grund `abgemeldet` und entlässt in derselben
 /// Transaktion die zugeordnete Kraft, wenn sie noch aktiv ist (Akteur: Gerätekonto). Ein
 /// ETB-Eintrag, nur für eine bestätigte Kopplung. 204; die Sitzung ist danach ungültig (401),
-/// das Cookie wird entfernt. Anders als `POST /api/auth/logout`, das nicht entlässt.
+/// das Cookie wird entfernt. Anders als `POST /api/auth/logout`, das nicht entlässt. An einer
+/// vermittelten Kopplung (LLH-2392) entlässt das ELW; hier geht nur die Meldung in den Ausgang,
+/// auch wenn er voll ist ([`abmelden_kopplung_tx`]).
 pub async fn raus(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,

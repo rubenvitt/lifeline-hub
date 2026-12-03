@@ -4,10 +4,14 @@
 //! Helferfelder im `SpiegelPaket`.
 //!
 //! - [`ausgang`]: der Ausgang des Hubs; eine Meldung bleibt, bis das ELW sie quittiert.
+//! - [`abbildung`]: Verweise auf Zeilen des Einsatzes zwischen Hub und ELW.
+//! - [`hub`]: die vermittelte Helfer-Kopplung am Hub.
 //! - [`fern`]: das ELW verarbeitet die Meldungen des Hubs.
 
+pub mod abbildung;
 pub mod ausgang;
 pub mod fern;
+pub mod hub;
 
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};

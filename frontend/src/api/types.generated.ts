@@ -4927,6 +4927,12 @@ export interface components {
              *     eigenen Einsatz immer `true`.
              */
             reachable: boolean;
+            /**
+             * @description Ein Beitreten ist möglich: an einem eigenen Einsatz immer, an einem Spiegel nur, wenn die
+             *     Heimat ihn vermitteln kann (`vermittlung::hub::is_vermittelbar`, LLH-2392). Sonst zeigt
+             *     die App „Anmeldung nur vor Ort per QR“.
+             */
+            relay_supported: boolean;
             /** @description Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung. */
             relayed: boolean;
             /** @description Beginn (`begonnen_at`), UTC im SQLite-Format. */
@@ -5023,7 +5029,19 @@ export interface components {
             is_tracker: boolean;
             paused: boolean;
             person?: components["schemas"]["HelferPerson"] | null;
+            /**
+             * @description Die führende Instanz hat sich in den letzten
+             *     [`ERREICHBAR_SEKUNDEN`](crate::helfer::geraet::ERREICHBAR_SEKUNDEN) gemeldet; sonst zeigt
+             *     die App, dass die Anmeldung zugestellt wird, sobald sie sich meldet. Ohne Vermittlung
+             *     immer `true`.
+             */
+            reachable: boolean;
             reason?: components["schemas"]["HelferEndeGrund"] | null;
+            /**
+             * @description Die Kopplung ist an die Instanz vermittelt, die den Einsatz führt (LLH-2392): diese
+             *     Instanz ist nur die Heimat des Geräts.
+             */
+            relayed: boolean;
             /** @description Uhrzeit des Servers in derselben Form, für Restzeiten auf dem Gerät. */
             server_time: string;
             /** @description `beendet` kommt hier nicht vor: nach dem Ende ist die Sitzung ungültig (401). */

@@ -26,6 +26,7 @@ use crate::helfer::geraet::{
     self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
+use crate::helfer::vermittlung::{ausgang, hub, MeldungArt};
 use crate::personal::QualifikationRef;
 use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden, KraftBeimAbmelden};
 use axum::extract::State;
@@ -373,7 +374,8 @@ pub async fn einsaetze(
 ///
 /// 404 Einsatz unbekannt, beendet, gelöscht oder einer anderen Organisation
 /// (ununterscheidbar); 409 `{reason: "enrollment_closed"}`, wenn die Selbstanmeldung aus ist,
-/// und `{reason: "relay_unsupported"}` an einem Spiegel wie beim Beitreten (bis LLH-2392).
+/// und `{reason: "relay_unsupported"}` an einem Spiegel, der nicht vermittelbar ist, wie beim
+/// Beitreten. Die Ziele eines vermittelbaren Spiegels sind die des Spiegels (LLH-2392).
 pub async fn ziele(
     State(state): State<AppState>,
     g: HelferGeraetZugriff,
@@ -381,7 +383,12 @@ pub async fn ziele(
 ) -> Result<Response, AppError> {
     match geraet::selbstanmeldung_stand(&state.pool, g.org_id, einsatz_id).await? {
         SelbstanmeldungStand::Geschlossen => return Ok(geschlossen()),
-        SelbstanmeldungStand::Offen { vermittelt: true } => return Ok(vermittelt()),
+        SelbstanmeldungStand::Offen { vermittelt: true } => {
+            let mut conn = state.pool.acquire().await?;
+            if hub::is_vermittelbar(&mut conn, einsatz_id).await?.is_none() {
+                return Ok(vermittelt());
+            }
+        }
         SelbstanmeldungStand::Offen { vermittelt: false } => {}
     }
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
@@ -402,8 +409,8 @@ fn geschlossen() -> Response {
     )
 }
 
-/// 409 `relay_unsupported`: ein Spiegel, die Vermittlung an die führende Instanz fehlt noch
-/// (LLH-2392).
+/// 409 `relay_unsupported`: ein Spiegel, den die Heimat nicht vermitteln kann (Direktkopplung
+/// oder ein ELW ohne die Fähigkeit `helfer_vermittlung`, LLH-2392).
 fn vermittelt() -> Response {
     crate::routes::helfer::abgewiesen(
         StatusCode::CONFLICT,
@@ -438,6 +445,11 @@ enum NichtBeigetreten {
 /// `unbestaetigt` mit dem Profil, Gerätekonto und Sitzung wie beim Einlösen einer
 /// Helfer-Einladung, nur ohne Einladung. 201 mit Set-Cookie und [`HelferZustand`].
 ///
+/// An einem vermittelbaren Spiegel (LLH-2392, [`hub::is_vermittelbar`]) wird die Kopplung
+/// vermittelt: sie trägt `vermittelt_an` und eine zufällige `ferne_kennung`, und die Meldung
+/// `angemeldet` mit Profil und Wunschziel geht in derselben Transaktion in den Ausgang an das
+/// ELW. Ziel-IDs sind die des Spiegels.
+///
 /// Eine offene Kopplung desselben Geräts endet in derselben Transaktion (`abgemeldet`; ein
 /// ETB-Eintrag nur, wenn sie schon bestätigt war). Dasselbe gilt für die Helfer-Kopplung im
 /// Cookie, etwa eine frühere Kopplung über den Einsatz-QR ohne Helfergerät: wie beim Einlösen
@@ -448,7 +460,8 @@ enum NichtBeigetreten {
 /// einer anderen Organisation;
 /// 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
 /// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
-/// Spiegel (bis LLH-2392); 422 Ziel fremd, `{reason: "person_tracking_needs_tracking"}`
+/// Spiegel, der nicht vermittelbar ist; 503 `{reason: "relay_backlog"}`, wenn der Ausgang des
+/// Einsatzes voll ist; 422 Ziel fremd, `{reason: "person_tracking_needs_tracking"}`
 /// `track_person` ohne `track`, `{reason: "tracking_not_allowed"}` ein Häkchen, das die
 /// Organisation nicht erlaubt.
 pub async fn beitreten(
@@ -473,16 +486,27 @@ pub async fn beitreten(
         return Ok(crate::routes::helfer::ortung_nicht_erlaubt());
     }
     let ip_text = peer_ip.map(|ip| ip.to_string());
+    // Kennung der Kopplung beim ELW; gespeichert nur an einer vermittelten Kopplung.
+    let ferne_kennung = uuid::Uuid::new_v4().to_string();
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         // Der Extractor hat den Zustand vor der Transaktion gelesen; inzwischen gesperrt oder
         // entfernt ist 401 wie am Eingang.
         geraet::check_freigeschaltet(conn, g.geraet_id).await?;
-        match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
-            SelbstanmeldungStand::Geschlossen => return Ok(Err(NichtBeigetreten::Geschlossen)),
-            SelbstanmeldungStand::Offen { vermittelt: true } => {
-                return Ok(Err(NichtBeigetreten::Vermittelt))
-            }
-            SelbstanmeldungStand::Offen { vermittelt: false } => {}
+        let vermittelt_an =
+            match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
+                SelbstanmeldungStand::Geschlossen => return Ok(Err(NichtBeigetreten::Geschlossen)),
+                SelbstanmeldungStand::Offen { vermittelt: true } => {
+                    match hub::is_vermittelbar(conn, einsatz_id).await? {
+                        Some(ik) => Some(ik),
+                        None => return Ok(Err(NichtBeigetreten::Vermittelt)),
+                    }
+                }
+                SelbstanmeldungStand::Offen { vermittelt: false } => None,
+            };
+        // Vor dem Beenden einer alten Kopplung: deren Meldung reiht sich über der Grenze ein,
+        // das neue `join` nicht (503 `relay_backlog`, die Transaktion rollt zurück).
+        if vermittelt_an.is_some() {
+            ausgang::check_platz(conn, einsatz_id).await?;
         }
         let ziel = anmeldung::check_ziel_optional(conn, einsatz_id, body.target).await?;
         let mut abgemeldet = Vec::new();
@@ -530,10 +554,26 @@ pub async fn beitreten(
                 telefon: profil.telefon.as_deref(),
                 helfer_geraet_id: Some(g.geraet_id),
                 ortung_gewuenscht: body.track,
+                vermittelt_an,
+                ferne_kennung: vermittelt_an.map(|_| ferne_kennung.as_str()),
             },
             ip_text.as_deref(),
         )
         .await?;
+        if vermittelt_an.is_some() {
+            let ziel = match ziel {
+                Some(z) => Some(hub::ziel_verweis(conn, einsatz_id, z).await?),
+                None => None,
+            };
+            let daten = hub::angemeldet_daten(
+                &profil,
+                ziel,
+                body.track,
+                body.track_person,
+                &neu.laeuft_ab_at,
+            );
+            ausgang::einreihen(conn, neu.kopplung_id, MeldungArt::Angemeldet, daten).await?;
+        }
         Ok(Ok((neu, token, abgemeldet)))
     })?;
     let (neu, token, abgemeldet) = match ergebnis {

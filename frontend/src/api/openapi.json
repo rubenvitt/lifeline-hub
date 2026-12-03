@@ -12237,7 +12237,8 @@
           "keyword",
           "started_at",
           "relayed",
-          "reachable"
+          "reachable",
+          "relay_supported"
         ],
         "properties": {
           "id": {
@@ -12265,6 +12266,10 @@
           "reachable": {
             "type": "boolean",
             "description": "Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem\neigenen Einsatz immer `true`."
+          },
+          "relay_supported": {
+            "type": "boolean",
+            "description": "Ein Beitreten ist möglich: an einem eigenen Einsatz immer, an einem Spiegel nur, wenn die\nHeimat ihn vermitteln kann (`vermittlung::hub::is_vermittelbar`, LLH-2392). Sonst zeigt\ndie App „Anmeldung nur vor Ort per QR“."
           },
           "relayed": {
             "type": "boolean",
@@ -12472,7 +12477,9 @@
           "tracking_requested",
           "paused",
           "expires_at",
-          "server_time"
+          "server_time",
+          "relayed",
+          "reachable"
         ],
         "properties": {
           "expires_at": {
@@ -12500,6 +12507,10 @@
               }
             ]
           },
+          "reachable": {
+            "type": "boolean",
+            "description": "Die führende Instanz hat sich in den letzten\n[`ERREICHBAR_SEKUNDEN`](crate::helfer::geraet::ERREICHBAR_SEKUNDEN) gemeldet; sonst zeigt\ndie App, dass die Anmeldung zugestellt wird, sobald sie sich meldet. Ohne Vermittlung\nimmer `true`."
+          },
           "reason": {
             "oneOf": [
               {
@@ -12509,6 +12520,10 @@
                 "type": "null"
               }
             ]
+          },
+          "relayed": {
+            "type": "boolean",
+            "description": "Die Kopplung ist an die Instanz vermittelt, die den Einsatz führt (LLH-2392): diese\nInstanz ist nur die Heimat des Geräts."
           },
           "server_time": {
             "type": "string",

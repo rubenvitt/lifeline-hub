@@ -196,3 +196,103 @@ async fn aelteres_elw_quittiert_nicht() {
     lauf.unwrap();
     assert_eq!(ausgang(&hub).await, 1, "die Meldung bleibt im Ausgang");
 }
+
+/// Anfrage ohne Cookie, optional mit dem Geräteschlüssel als Bearer.
+async fn roh(
+    app: &axum::Router,
+    methode: &str,
+    uri: &str,
+    key: Option<&str>,
+    body: serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    use tower::ServiceExt;
+    let mut req = axum::http::Request::builder()
+        .method(methode)
+        .uri(uri)
+        .header(axum::http::header::CONTENT_TYPE, "application/json");
+    if let Some(k) = key {
+        req = req.header(axum::http::header::AUTHORIZATION, format!("Bearer {k}"));
+    }
+    let resp = app
+        .clone()
+        .oneshot(req.body(axum::body::Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// Ein freigeschaltetes Helfergerät am Hub: Org-QR, Antrag, Freischalten. Liefert den Schlüssel.
+async fn helfergeraet(hub: &Instanz) -> String {
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/helper-devices/invitations",
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = roh(
+        &hub.app,
+        "POST",
+        "/api/helper-devices/enroll",
+        None,
+        json!({"code": v["code"], "name": "Max M.", "device_name": "Handy", "shared": false}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let key = v["key"].as_str().unwrap().to_string();
+    let id: i64 = sqlx::query_scalar("SELECT id FROM helfer_geraet ORDER BY id DESC LIMIT 1")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/helper-devices/{id}/confirm"),
+        &hub.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    key
+}
+
+/// Am Hub nimmt `join` einen Spiegel nur an, wenn das ELW die Fähigkeit beim letzten Melden
+/// genannt hat; ohne ist es 409 `relay_unsupported` wie bisher.
+#[tokio::test]
+async fn join_am_hub_braucht_die_faehigkeit() {
+    let _g = NACHEINANDER.lock().await;
+    let (hub, elw, kopplung, spiegel) = gespiegelt().await;
+    let key = helfergeraet(&hub).await;
+    let join = format!("/api/helper-devices/me/incidents/{spiegel}/join");
+    let body = json!({"profile": {"name": "Max M."}});
+
+    // Ein älteres ELW meldet sich ohne die Fähigkeit.
+    helfer_vermittlung_fuer_tests(false);
+    melden(&elw).await;
+    helfer_vermittlung_fuer_tests(true);
+    let (s, v) = roh(&hub.app, "POST", &join, Some(&key), body.clone()).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relay_unsupported", "{v}");
+    assert_eq!(ausgang(&hub).await, 0);
+
+    // Mit der Fähigkeit beim nächsten Melden: angenommen und eingereiht.
+    melden(&elw).await;
+    let (s, v) = roh(&hub.app, "POST", &join, Some(&key), body).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["relayed"], true, "{v}");
+    let (an, art): (i64, String) =
+        sqlx::query_as("SELECT instanz_kopplung_id, art FROM helfer_vermittlung_ausgang")
+            .fetch_one(&hub.pool)
+            .await
+            .unwrap();
+    assert_eq!((an, art.as_str()), (kopplung, "angemeldet"));
+}

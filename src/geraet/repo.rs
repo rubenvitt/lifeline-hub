@@ -308,6 +308,12 @@ pub struct NeueHelferKopplung<'a> {
     pub helfer_geraet_id: Option<i64>,
     /// Die Kraft will geortet werden („Mich orten lassen“).
     pub ortung_gewuenscht: bool,
+    /// Hub: die Instanzkopplung, an die das Beitreten an einem Spiegel vermittelt wird
+    /// (LLH-2392); `None` für eine lokale Kopplung.
+    pub vermittelt_an: Option<i64>,
+    /// Hub: zufällige Kennung der vermittelten Kopplung beim ELW (UUID v4); nur mit
+    /// `vermittelt_an`.
+    pub ferne_kennung: Option<&'a str>,
 }
 
 /// Ergebnis von [`anlegen_helfer`].
@@ -341,9 +347,10 @@ pub async fn anlegen_helfer(
         "INSERT INTO geraet_kopplung \
            (einsatz_id, benutzer_id, ansicht, einheit_id, fahrzeug_id, bezeichnung, anzeigename, \
             erstellt_von, laeuft_ab_at, gekoppelt_at, helfer_zustand, einladung_id, \
-            person_gewuenscht, qualifikationen, telefon, helfer_geraet_id, ortung_gewuenscht) \
+            person_gewuenscht, qualifikationen, telefon, helfer_geraet_id, ortung_gewuenscht, \
+            vermittelt_an, ferne_kennung) \
          VALUES (?, ?, 'helfer', ?, ?, ?, ?, ?, datetime('now', ?), datetime('now'), \
-                 'unbestaetigt', ?, ?, ?, ?, ?, ?) \
+                 'unbestaetigt', ?, ?, ?, ?, ?, ?, ?, ?) \
          RETURNING id, laeuft_ab_at",
     )
     .bind(neu.einsatz_id)
@@ -360,6 +367,8 @@ pub async fn anlegen_helfer(
     .bind(neu.telefon)
     .bind(neu.helfer_geraet_id)
     .bind(neu.ortung_gewuenscht)
+    .bind(neu.vermittelt_an)
+    .bind(neu.ferne_kennung)
     .fetch_one(&mut *conn)
     .await?;
     ereignis(
