@@ -18,16 +18,25 @@
 //! (`helfer_meldung_quittungen`), der sie dann aus seinem Ausgang löscht. Je ferner Kopplung merkt
 //! sich das ELW die höchste verarbeitete Meldung (`vermittlung_meldung_bis`, Entscheidung 7).
 //!
+//! Entscheide gehen den umgekehrten Weg (Entscheidung 3): Bestätigen, Ablehnen, Ziel,
+//! Ortungsgerät, Entfernen und Verlängern laufen am ELW lokal wie bei jeder Helfer-Kopplung.
+//! [`sammle_entscheide`] schickt je ferner Kopplung ihren Stand, solange er vom zuletzt
+//! quittierten abweicht; [`merke_quittiert`] merkt ihn, sobald der Hub ihn quittiert. Weder
+//! Warteschlange noch Auslöser in den Routen.
+//!
 //! Logs und Fehler tragen nur Kennungen, `art`, Status und Anzahlen, nie Profil oder `daten`.
 
 use super::abbildung::{self, Verweis};
 use super::hub::AngemeldetDaten;
-use super::{HelferMeldung, MeldungArt};
+use super::{
+    EntscheidStand, HelferEntscheid, HelferMeldung, MeldungArt, HELFER_ANFRAGE_BYTES_MAX,
+    HELFER_ENTSCHEIDE_MAX, HELFER_POSITIONEN_MAX, HELFER_QUITTUNGEN_MAX, KENNUNG_BYTES_MAX,
+};
 use crate::error::AppError;
 use crate::geraet::repo::{self as geraet_repo, NeueFerneKopplung};
 use crate::geraet::GeraetKontext;
-use crate::helfer::anmeldung::{self, ProfilEingabe, ZielEingabe};
-use crate::helfer::HelferZielArt;
+use crate::helfer::anmeldung::{self, HelferEndeGrund, ProfilEingabe, ZielEingabe};
+use crate::helfer::{HelferStatus, HelferZielArt};
 use crate::instanz::repo::KopplungZeile;
 use crate::routes::helfer::{EtbBeimAbmelden, KraftBeimAbmelden};
 use axum::http::{Method, StatusCode};
@@ -497,6 +506,189 @@ async fn ueber_route(
     }
     crate::write_retry!(pool, |conn| { merke_meldung(conn, f.id, m.id).await })?;
     Ok(Ergebnis::Verarbeitet)
+}
+
+// ── Entscheide an den Hub (Entscheidung 3) ───────────────────────────────────────────────────
+
+/// Platz der Entscheide in einer Anfrage: [`HELFER_ANFRAGE_BYTES_MAX`] abzüglich dessen, was die
+/// übrigen Helferfelder der Anfrage höchstens belegen (Meldungs-Quittungen als `i64` mit Komma,
+/// gewünschte Positionen als Kennung mit Anführungszeichen und Komma, Feldnamen und Klammern).
+pub const ENTSCHEIDE_BYTES_MAX: usize = HELFER_ANFRAGE_BYTES_MAX
+    - HELFER_QUITTUNGEN_MAX * 21
+    - HELFER_POSITIONEN_MAX * (KENNUNG_BYTES_MAX + 3)
+    - 256;
+
+/// Eine ferne Kopplung mit allem, woraus ihr [`EntscheidStand`] entsteht.
+#[derive(Debug, sqlx::FromRow)]
+struct StandZeile {
+    einsatz_id: i64,
+    ferne_kennung: String,
+    helfer_zustand: Option<String>,
+    beendet: bool,
+    ende_grund: Option<String>,
+    einheit_id: Option<i64>,
+    fahrzeug_id: Option<i64>,
+    person: bool,
+    ortungsgeraet: bool,
+    laeuft_ab_at: String,
+    vermittlung_quittiert: Option<String>,
+    letztes_ereignis: Option<String>,
+}
+
+/// Der Stand einer fernen Kopplung für den Hub. Eine beendete trägt nur Zustand und Grund.
+async fn stand_von(
+    conn: &mut SqliteConnection,
+    z: &StandZeile,
+) -> Result<EntscheidStand, AppError> {
+    let zustand = match z.helfer_zustand.as_deref().and_then(HelferStatus::parse) {
+        Some(HelferStatus::Abgelehnt) => HelferStatus::Abgelehnt,
+        _ if z.beendet => HelferStatus::Beendet,
+        Some(HelferStatus::Aktiv) => HelferStatus::Aktiv,
+        _ => HelferStatus::Unbestaetigt,
+    };
+    let grund = match zustand {
+        HelferStatus::Abgelehnt => Some(HelferEndeGrund::Abgelehnt),
+        HelferStatus::Beendet => Some(
+            z.ende_grund
+                .as_deref()
+                .and_then(HelferEndeGrund::parse)
+                .unwrap_or(
+                    if z.letztes_ereignis.as_deref()
+                        == Some(geraet_repo::KopplungEreignis::Abgemeldet.as_str())
+                    {
+                        HelferEndeGrund::Abgemeldet
+                    } else {
+                        HelferEndeGrund::Widerrufen
+                    },
+                ),
+        ),
+        HelferStatus::Unbestaetigt | HelferStatus::Aktiv => None,
+    };
+    if grund.is_some() {
+        return Ok(EntscheidStand {
+            zustand: zustand.as_str().to_owned(),
+            grund: grund.map(|g| g.as_str().to_owned()),
+            ziel: None,
+            person: false,
+            ortungsgeraet: false,
+            laeuft_ab_at: None,
+        });
+    }
+    let ziel = match (z.einheit_id, z.fahrzeug_id) {
+        (Some(id), _) => Some(abbildung::nach_aussen(conn, z.einsatz_id, "einheit", id).await?),
+        (None, Some(id)) => Some(abbildung::nach_aussen(conn, z.einsatz_id, "fahrzeug", id).await?),
+        (None, None) => None,
+    };
+    Ok(EntscheidStand {
+        zustand: zustand.as_str().to_owned(),
+        grund: None,
+        ziel,
+        person: z.person,
+        ortungsgeraet: z.ortungsgeraet,
+        laeuft_ab_at: Some(z.laeuft_ab_at.clone()),
+    })
+}
+
+/// Die Entscheide für den Hub der Instanzkopplung `kopplung`: je ferne Kopplung, auch beendete,
+/// ihr Stand, wenn er vom zuletzt quittierten (`vermittlung_quittiert`) abweicht. Eine wartende
+/// Kopplung ohne Quittung hat noch nichts entschieden und fehlt. Höchstens
+/// [`HELFER_ENTSCHEIDE_MAX`] im Platz [`ENTSCHEIDE_BYTES_MAX`], nach der ID; die übrigen kommen
+/// mit einer späteren Runde. Eine beendete, deren Ende quittiert ist, liest die Abfrage nicht
+/// mehr.
+pub async fn sammle_entscheide(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+) -> Result<Vec<HelferEntscheid>, AppError> {
+    let mut conn = pool.acquire().await?;
+    let zeilen: Vec<StandZeile> = sqlx::query_as(
+        "SELECT gk.einsatz_id, gk.ferne_kennung, gk.helfer_zustand, \
+                gk.widerrufen_at IS NOT NULL AS beendet, gk.ende_grund, gk.einheit_id, \
+                gk.fahrzeug_id, gk.person_id IS NOT NULL AS person, \
+                gk.ortungsgeraet <> 0 AS ortungsgeraet, gk.laeuft_ab_at, \
+                gk.vermittlung_quittiert, \
+                (SELECT ereignis FROM geraet_kopplung_ereignis \
+                 WHERE kopplung_id = gk.id ORDER BY id DESC LIMIT 1) AS letztes_ereignis \
+         FROM geraet_kopplung gk \
+         WHERE gk.instanz_kopplung_id = ? AND gk.ansicht = 'helfer' \
+           AND gk.ferne_kennung IS NOT NULL \
+           AND COALESCE( \
+                 CASE WHEN gk.widerrufen_at IS NOT NULL \
+                           AND json_valid(gk.vermittlung_quittiert) = 1 \
+                      THEN json_extract(gk.vermittlung_quittiert, '$.zustand') END \
+                 IN ('abgelehnt', 'beendet'), 0) = 0 \
+         ORDER BY gk.id",
+    )
+    .bind(kopplung.id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut rest = ENTSCHEIDE_BYTES_MAX;
+    let mut entscheide = Vec::new();
+    for z in zeilen {
+        if entscheide.len() >= HELFER_ENTSCHEIDE_MAX {
+            break;
+        }
+        let stand = stand_von(&mut conn, &z).await?;
+        let vorher: Option<EntscheidStand> = z
+            .vermittlung_quittiert
+            .as_deref()
+            .and_then(|q| serde_json::from_str(q).ok());
+        if vorher.as_ref() == Some(&stand)
+            || (vorher.is_none() && stand.zustand == HelferStatus::Unbestaetigt.as_str())
+        {
+            continue;
+        }
+        let e = HelferEntscheid {
+            kennung: z.ferne_kennung,
+            art: stand.art_nach(vorher.as_ref()).as_str().to_owned(),
+            daten: serde_json::to_value(&stand).map_err(|e| AppError::Internal(e.to_string()))?,
+        };
+        if !crate::ortung::fern::passt(&mut rest, &e) {
+            break;
+        }
+        entscheide.push(e);
+    }
+    Ok(entscheide)
+}
+
+/// Merkt den Stand der Entscheide, die der Hub quittiert hat, an ihren fernen Kopplungen
+/// (`vermittlung_quittiert`). Gespeichert wird der gesendete Stand, nicht der aktuelle: Hat die
+/// Leitung inzwischen wieder etwas geändert, weicht der Stand ab und geht mit der nächsten Runde.
+/// Nur Kopplungen dieser Instanzkopplung.
+pub async fn merke_quittiert(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    gesendet: &[HelferEntscheid],
+    quittungen: &[String],
+) -> Result<(), AppError> {
+    let quittiert: HashSet<&str> = quittungen.iter().map(String::as_str).collect();
+    let treffer: Vec<&HelferEntscheid> = gesendet
+        .iter()
+        .filter(|e| quittiert.contains(e.kennung.as_str()))
+        .collect();
+    if treffer.is_empty() {
+        return Ok(());
+    }
+    crate::write_retry!(pool, |conn| {
+        for e in &treffer {
+            sqlx::query(
+                "UPDATE geraet_kopplung SET vermittlung_quittiert = ? \
+                 WHERE instanz_kopplung_id = ? AND ferne_kennung = ?",
+            )
+            .bind(e.daten.to_string())
+            .bind(kopplung.id)
+            .bind(&e.kennung)
+            .execute(&mut *conn)
+            .await?;
+        }
+        Ok(())
+    })?;
+    tracing::debug!(
+        kopplung_id = kopplung.id,
+        quittiert = treffer.len(),
+        offen = gesendet.len() - treffer.len(),
+        "Vermittlung: Entscheide quittiert"
+    );
+    Ok(())
 }
 
 #[cfg(test)]

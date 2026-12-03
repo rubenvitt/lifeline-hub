@@ -651,6 +651,7 @@ pub async fn handle_abgleich(
     // lehnte das Gegenüber die ganze Antwort ab.
     crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
+    antwort.helfer_entscheid_quittungen = helfer_entscheide_anwenden(pool, kopplung, anfrage).await;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
     helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
@@ -720,6 +721,36 @@ async fn helfer_meldungen_zustellen(
             tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Meldungen nicht zugestellt");
         }
     }
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 3), erreichte Seite nach dem Commit der
+/// Übernahme, damit ein Ziel aus demselben Paket schon übersetzbar ist: die Entscheide des ELW an
+/// die vermittelten Kopplungen. Liefert die Quittungen; ein Fehler hält den Abgleich nicht an,
+/// das ELW schickt die Entscheide dann mit der nächsten Runde erneut. Eine Instanz ohne die
+/// Fähigkeit wendet nichts an und quittiert nichts.
+async fn helfer_entscheide_anwenden(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+) -> Vec<String> {
+    if !crate::helfer::vermittlung::is_aktiv() || anfrage.helfer_entscheide.is_empty() {
+        return Vec::new();
+    }
+    let ergebnis = match pool.acquire().await {
+        Ok(mut conn) => {
+            crate::helfer::vermittlung::hub::wende_entscheide_an(
+                &mut conn,
+                kopplung,
+                &anfrage.helfer_entscheide,
+            )
+            .await
+        }
+        Err(e) => Err(e.into()),
+    };
+    ergebnis.unwrap_or_else(|e| {
+        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
+        Vec::new()
+    })
 }
 
 // ── Meldende Seite ───────────────────────────────────────────────────────────────────────────
@@ -840,6 +871,17 @@ pub async fn abgleich_einmal(
         // die gerufene Seite in ihrer letzten Antwort gestellt hat. Außerhalb der
         // Schreibtransaktion, rein lesend, im Platz bis `SPIEGEL_MAX`.
         let mut anfrage = anfrage;
+        // Vermittlung der Helfergeräte (LLH-2392, Entscheidung 3): der Stand jeder fernen
+        // Kopplung, die der Hub noch nicht so quittiert hat; bis zur Antwort nur hier gehalten.
+        if crate::helfer::vermittlung::is_aktiv() {
+            anfrage.helfer_entscheide =
+                crate::helfer::vermittlung::fern::sammle_entscheide(pool, kopplung)
+                    .await
+                    .unwrap_or_else(|e| {
+                        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht gesammelt");
+                        Vec::new()
+                    });
+        }
         if runde == 0 {
             if let Some(offen) = crate::ortung::fern::pending_requests(pool, kopplung.id) {
                 let belegt = serde_json::to_vec(&anfrage).map_or(SPIEGEL_MAX, |v| v.len());
@@ -991,6 +1033,19 @@ pub async fn abgleich_einmal(
             .await;
         // Nach dem Commit der Antwortübernahme und in eigener Transaktion; fehlerfrei nach außen.
         crate::ortung::fern::apply_answer(pool, &eigen, kopplung, &antwort).await;
+        if !anfrage.helfer_entscheide.is_empty() {
+            if let Err(e) = crate::helfer::vermittlung::fern::merke_quittiert(
+                pool,
+                kopplung,
+                &anfrage.helfer_entscheide,
+                &antwort.helfer_entscheid_quittungen,
+            )
+            .await
+            {
+                // Ohne Merker gehen dieselben Entscheide noch einmal; der Hub wendet sie harmlos an.
+                tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Quittungen der Entscheide nicht gemerkt");
+            }
+        }
         // Über eine Direktkopplung: die Anfragen der gerufenen Seite für den nächsten Abgleich.
         crate::ortung::fern::remember_requests(pool, kopplung, &antwort);
         // Anträge an Einsätze, die hier geführt werden; die Quittungen gehen mit der nächsten

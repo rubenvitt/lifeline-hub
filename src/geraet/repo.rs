@@ -646,6 +646,17 @@ pub async fn verlaengern(
     laeuft_ab_at: &str,
     von: i64,
 ) -> Result<(), AppError> {
+    verlaengern_durch(conn, kopplung_id, laeuft_ab_at, Some(von)).await
+}
+
+/// [`verlaengern`] mit vielleicht fehlender handelnder Person: am Hub übernimmt eine vermittelte
+/// Kopplung das Ende, das die Leitung am ELW gesetzt hat (LLH-2392).
+pub async fn verlaengern_durch(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    laeuft_ab_at: &str,
+    von: Option<i64>,
+) -> Result<(), AppError> {
     fordere_offen(&mut *conn, kopplung_id).await?;
     sqlx::query("UPDATE geraet_kopplung SET laeuft_ab_at = ? WHERE id = ?")
         .bind(laeuft_ab_at)
@@ -661,7 +672,7 @@ pub async fn verlaengern(
         &mut *conn,
         kopplung_id,
         KopplungEreignis::Verlaengert,
-        Some(von),
+        von,
         None,
     )
     .await
@@ -685,6 +696,16 @@ pub async fn helfer_ablehnen(
     kopplung_id: i64,
     von: i64,
 ) -> Result<bool, AppError> {
+    helfer_ablehnen_durch(conn, kopplung_id, Some(von)).await
+}
+
+/// [`helfer_ablehnen`] mit vielleicht fehlender handelnder Person: am Hub übernimmt eine
+/// vermittelte Kopplung die Ablehnung der Leitung am ELW (LLH-2392).
+pub async fn helfer_ablehnen_durch(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    von: Option<i64>,
+) -> Result<bool, AppError> {
     let geaendert = sqlx::query(
         "UPDATE geraet_kopplung SET helfer_zustand = 'abgelehnt' \
          WHERE id = ? AND ansicht = 'helfer' AND helfer_zustand = 'unbestaetigt' \
@@ -697,7 +718,75 @@ pub async fn helfer_ablehnen(
     if geaendert == 0 {
         return Ok(false);
     }
-    beenden(conn, kopplung_id, Some(von), KopplungEreignis::Abgelehnt).await
+    beenden(conn, kopplung_id, von, KopplungEreignis::Abgelehnt).await
+}
+
+/// Hub (LLH-2392): übernimmt an einer vermittelten, offenen Helfer-Kopplung, was die Leitung am
+/// ELW bestätigt hat: Zustand `aktiv`, Ziel (schon in die Spiegelzeile übersetzt) und
+/// Ortungsrolle, ohne handelnde Person und ohne Kraft, Person oder ETB (die führt das ELW).
+/// Ereignis `bestaetigt` nur bei einer Änderung; liefert die Kopplungen, deren Stand sich
+/// geändert hat.
+///
+/// Wird sie Ortungsgerät, verliert ein anderer vermittelter Halter desselben Ziels die Rolle hier
+/// vorher: Am ELW hat ihn derselbe Wechsel schon abgelöst, und sein eigener Entscheid kann
+/// später kommen (Ziel noch nicht übersetzbar, Paket voll). Sonst hielte der Teilindex
+/// `ux_helfer_ortung_*` den Entscheid auf.
+pub async fn helfer_vermittelt_bestaetigen(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    ziel: Option<HelferZielSpalte>,
+    ortungsgeraet: bool,
+) -> Result<Vec<i64>, AppError> {
+    let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(ziel);
+    let ortungsgeraet = ortungsgeraet && ziel.is_some();
+    let mut geaendert: Vec<i64> = Vec::new();
+    if ortungsgeraet {
+        geaendert = sqlx::query_scalar(
+            "UPDATE geraet_kopplung SET ortungsgeraet = 0 \
+             WHERE ansicht = 'helfer' AND ortungsgeraet = 1 AND widerrufen_at IS NULL \
+               AND vermittelt_an IS NOT NULL AND id <> ? \
+               AND einsatz_id = (SELECT einsatz_id FROM geraet_kopplung WHERE id = ?) \
+               AND (einheit_id = ? OR fahrzeug_id = ?) \
+             RETURNING id",
+        )
+        .bind(kopplung_id)
+        .bind(kopplung_id)
+        .bind(einheit_id)
+        .bind(fahrzeug_id)
+        .fetch_all(&mut *conn)
+        .await?;
+    }
+    let neu = sqlx::query(
+        "UPDATE geraet_kopplung SET helfer_zustand = 'aktiv', einheit_id = ?, fahrzeug_id = ?, \
+                ortungsgeraet = ?, bestaetigt_at = COALESCE(bestaetigt_at, datetime('now')) \
+         WHERE id = ? AND ansicht = 'helfer' AND vermittelt_an IS NOT NULL \
+           AND widerrufen_at IS NULL AND helfer_zustand IN ('unbestaetigt', 'aktiv') \
+           AND NOT (helfer_zustand = 'aktiv' AND einheit_id IS ? AND fahrzeug_id IS ? \
+                    AND ortungsgeraet = ?)",
+    )
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(ortungsgeraet)
+    .bind(kopplung_id)
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(ortungsgeraet)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        == 1;
+    if neu {
+        ereignis(
+            &mut *conn,
+            kopplung_id,
+            KopplungEreignis::Bestaetigt,
+            None,
+            None,
+        )
+        .await?;
+        geaendert.push(kopplung_id);
+    }
+    Ok(geaendert)
 }
 
 /// Widerruft jede offene Kopplung eines Spiegels, ohne handelnde Person (LLH-1814, Spec
@@ -767,7 +856,7 @@ pub async fn abmelden(
 /// Jeder Widerrufsweg endet hier; deshalb löscht diese Stelle auch die Personenposition einer
 /// Helfer-Kopplung ([`crate::helfer::ende::beende_ortung`]). Das Live-Ereignis meldet der
 /// Aufrufer (`routes::helfer::melde_helfer_ende`).
-async fn beenden(
+pub async fn beenden(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
     von: Option<i64>,

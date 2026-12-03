@@ -6,13 +6,14 @@
 //! - [`ausgang`]: der Ausgang des Hubs; eine Meldung bleibt, bis das ELW sie quittiert.
 //! - [`abbildung`]: Verweise auf Zeilen des Einsatzes zwischen Hub und ELW.
 //! - [`hub`]: die vermittelte Helfer-Kopplung am Hub.
-//! - [`fern`]: das ELW verarbeitet die Meldungen des Hubs.
+//! - [`fern`]: das ELW verarbeitet die Meldungen des Hubs und schickt seine Entscheide.
 
 pub mod abbildung;
 pub mod ausgang;
 pub mod fern;
 pub mod hub;
 
+use self::abbildung::Verweis;
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,6 +44,11 @@ pub const AUSGANG_ALTER_MAX: Duration = Duration::from_secs(24 * 60 * 60);
 pub const POSITION_ALTER_MAX: Duration = Duration::from_secs(120);
 /// Größte `ferne_kennung` (UUID v4 in Bindestrich-Form).
 pub const KENNUNG_BYTES_MAX: usize = 36;
+/// Größte `art` einer Meldung oder eines Entscheids im Paket (Text, damit eine neue Art das Paket
+/// nicht unlesbar macht).
+pub const ART_BYTES_MAX: usize = 32;
+/// Größter Zeitpunkt im Paket (`seit` einer Meldung, `zeitpunkt` einer Position).
+pub const ZEITPUNKT_BYTES_MAX: usize = 40;
 
 /// `reason` des 503, wenn der Ausgang eines Einsatzes [`AUSGANG_JE_EINSATZ_MAX`] erreicht hat.
 pub const GRUND_AUSGANG_VOLL: &str = "relay_backlog";
@@ -67,19 +73,22 @@ impl HelferMeldung {
     }
 
     /// Ob die Meldung die Prüfung des Pakets beim ELW besteht (`SpiegelPaket::check`): Kennung,
-    /// Einsatzkennung und Größe der Daten.
+    /// Einsatzkennung, Längen von Art und Zeitpunkt und Größe der Daten.
     pub fn is_gueltig(&self) -> bool {
         is_kennung_gueltig(&self.kennung)
             && crate::instanz::spiegel::paket::is_kennung_nennbar(&self.einsatz)
+            && self.art.len() <= ART_BYTES_MAX
+            && self.seit.len() <= ZEITPUNKT_BYTES_MAX
             && is_daten_klein(&self.daten)
     }
 }
 
 impl HelferPosition {
-    /// Ob die Koordinaten im Wertebereich liegen und die Genauigkeit endlich und nicht negativ
-    /// ist.
+    /// Ob die Koordinaten im Wertebereich liegen, die Genauigkeit endlich und nicht negativ und
+    /// der Zeitpunkt höchstens [`ZEITPUNKT_BYTES_MAX`] Byte lang ist.
     pub fn is_gueltig(&self) -> bool {
         is_kennung_gueltig(&self.kennung)
+            && self.zeitpunkt.len() <= ZEITPUNKT_BYTES_MAX
             && (-90.0..=90.0).contains(&self.lat)
             && (-180.0..=180.0).contains(&self.lon)
             && self.genauigkeit.is_none_or(|g| g.is_finite() && g >= 0.0)
@@ -127,13 +136,87 @@ pub struct HelferMeldung {
     pub seit: String,
 }
 
-/// Ein Entscheid des ELW zu einer vermittelten Helfer-Kopplung.
+/// Ein Entscheid des ELW zu einer vermittelten Helfer-Kopplung (Entscheidung 3: Stand statt
+/// Ereignis). `daten` ist der ganze [`EntscheidStand`]; der Hub richtet sich allein danach.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HelferEntscheid {
     /// `ferne_kennung` der Helfer-Kopplung.
     pub kennung: String,
+    /// Wire-Wert von [`EntscheidArt`], abgeleitet aus dem Unterschied zum zuletzt quittierten
+    /// Stand und nur informativ; als Text wie [`HelferMeldung::art`].
     pub art: String,
     pub daten: serde_json::Value,
+}
+
+wire_enum! {
+    /// Art eines Entscheids des ELW ([`HelferEntscheid::art`]), nur informativ: Der Hub wendet
+    /// den Stand in `daten` an, nicht die Art.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub enum EntscheidArt {
+        /// Neu `aktiv`, oder an einer aktiven Kopplung mehr als nur Ziel oder Ablauf geändert.
+        Bestaetigt => "bestaetigt",
+        /// Die Leitung hat abgelehnt.
+        Abgelehnt => "abgelehnt",
+        /// Nur das Ziel ist anders.
+        ZielGesetzt => "ziel_gesetzt",
+        /// Die Kopplung ist beendet (Grund im Stand).
+        Beendet => "beendet",
+        /// Nur der Ablauf ist anders.
+        Verlaengert => "verlaengert",
+    }
+}
+
+/// Der Stand einer fernen Helfer-Kopplung am ELW, wie ihn der Hub übernimmt (`daten` eines
+/// [`HelferEntscheid`]). Das ELW schickt ihn, solange er vom zuletzt quittierten
+/// (`geraet_kopplung.vermittlung_quittiert`) abweicht.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntscheidStand {
+    /// Wire-Wert von [`crate::helfer::HelferStatus`]: `unbestaetigt`, `aktiv`, `abgelehnt` oder
+    /// `beendet`.
+    pub zustand: String,
+    /// Bei `abgelehnt` und `beendet` der Wire-Wert von
+    /// [`crate::helfer::anmeldung::HelferEndeGrund`].
+    #[serde(default)]
+    pub grund: Option<String>,
+    /// Ziel beim ELW (Einheit oder Fahrzeug); nur bei `unbestaetigt` und `aktiv`.
+    #[serde(default)]
+    pub ziel: Option<Verweis>,
+    /// Ob die Leitung eine Person zugeordnet hat.
+    #[serde(default)]
+    pub person: bool,
+    /// Ob das Gerät die Position seines Ziels schreibt.
+    #[serde(default)]
+    pub ortungsgeraet: bool,
+    /// Ablauf der Kopplung beim ELW (`zeit::FORMAT`, UTC); nur bei `unbestaetigt` und `aktiv`.
+    #[serde(default)]
+    pub laeuft_ab_at: Option<String>,
+}
+
+impl EntscheidStand {
+    /// Die Art des Entscheids aus dem Unterschied zum zuletzt quittierten Stand `vorher`.
+    pub fn art_nach(&self, vorher: Option<&EntscheidStand>) -> EntscheidArt {
+        use crate::helfer::HelferStatus;
+        match HelferStatus::parse(&self.zustand) {
+            Some(HelferStatus::Abgelehnt) => return EntscheidArt::Abgelehnt,
+            Some(HelferStatus::Beendet) => return EntscheidArt::Beendet,
+            _ => {}
+        }
+        let Some(v) = vorher.filter(|v| v.zustand == self.zustand) else {
+            return if self.zustand == HelferStatus::Aktiv.as_str() {
+                EntscheidArt::Bestaetigt
+            } else {
+                EntscheidArt::ZielGesetzt
+            };
+        };
+        let sonst_gleich = self.person == v.person && self.ortungsgeraet == v.ortungsgeraet;
+        if sonst_gleich && self.ziel == v.ziel {
+            EntscheidArt::Verlaengert
+        } else if sonst_gleich && self.laeuft_ab_at == v.laeuft_ab_at {
+            EntscheidArt::ZielGesetzt
+        } else {
+            EntscheidArt::Bestaetigt
+        }
+    }
 }
 
 /// Die letzte Position eines vermittelten Helfergeräts (`zeitpunkt` in `zeit::FORMAT`, UTC).
@@ -163,4 +246,55 @@ pub fn is_aktiv() -> bool {
 #[doc(hidden)]
 pub fn helfer_vermittlung_fuer_tests(an: bool) {
     AKTIV.store(an, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stand(zustand: &str) -> EntscheidStand {
+        EntscheidStand {
+            zustand: zustand.into(),
+            grund: None,
+            ziel: Some(Verweis {
+                tabelle: "einheit".into(),
+                schluessel: "3".into(),
+                gegen: None,
+            }),
+            person: false,
+            ortungsgeraet: false,
+            laeuft_ab_at: Some("2026-12-03 12:00:00".into()),
+        }
+    }
+
+    #[test]
+    fn entscheid_art_folgt_dem_unterschied() {
+        let aktiv = stand("aktiv");
+        assert_eq!(aktiv.art_nach(None), EntscheidArt::Bestaetigt);
+        assert_eq!(
+            aktiv.art_nach(Some(&stand("unbestaetigt"))),
+            EntscheidArt::Bestaetigt
+        );
+        let mut ziel = aktiv.clone();
+        ziel.ziel.as_mut().unwrap().schluessel = "4".into();
+        assert_eq!(ziel.art_nach(Some(&aktiv)), EntscheidArt::ZielGesetzt);
+        let mut laenger = aktiv.clone();
+        laenger.laeuft_ab_at = Some("2026-12-04 12:00:00".into());
+        assert_eq!(laenger.art_nach(Some(&aktiv)), EntscheidArt::Verlaengert);
+        let mut ortung = aktiv.clone();
+        ortung.ortungsgeraet = true;
+        assert_eq!(ortung.art_nach(Some(&aktiv)), EntscheidArt::Bestaetigt);
+        assert_eq!(stand("abgelehnt").art_nach(None), EntscheidArt::Abgelehnt);
+        assert_eq!(
+            stand("beendet").art_nach(Some(&aktiv)),
+            EntscheidArt::Beendet
+        );
+        // Der Stand reist als `daten`; ein älteres Feld fehlt, ein Ziel ohne `gegen` auch.
+        let json = serde_json::to_value(&aktiv).unwrap();
+        assert_eq!(json["zustand"], "aktiv");
+        let knapp: EntscheidStand =
+            serde_json::from_value(serde_json::json!({"zustand": "beendet", "grund": "revoked"}))
+                .unwrap();
+        assert_eq!((knapp.ziel, knapp.laeuft_ab_at), (None, None));
+    }
 }

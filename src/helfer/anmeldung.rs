@@ -49,6 +49,9 @@ wire_enum! {
         Abgelehnt => "rejected",
         /// Die Kraft hat sich abgemeldet.
         Abgemeldet => "signed_out",
+        /// Die Führung des Einsatzes ist gewechselt (LLH-2392); steht in
+        /// `geraet_kopplung.ende_grund` (CHECK in Migration 0417).
+        LeadChanged => "lead_changed",
     }
 }
 

@@ -4877,7 +4877,7 @@ export interface components {
          *     abgelehnte Kopplung, die noch eine Sitzung hätte.
          * @enum {string}
          */
-        HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out";
+        HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out" | "lead_changed";
         /** @description Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal. */
         HelferGeraetAntrag: {
             /**

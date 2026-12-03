@@ -542,6 +542,23 @@ impl SpiegelPaket {
         {
             return Err("Helfer-Meldung mit ungültiger Einsatzkennung".into());
         }
+        // Die Summen (`HELFER_ANFRAGE_BYTES_MAX`, `HELFER_ANTWORT_BYTES_MAX`) hält schon das Bauen
+        // des Pakets ein; hier nur die Längen der Textfelder ohne eigene Grenze.
+        let (art, zeit) = (vermittlung::ART_BYTES_MAX, vermittlung::ZEITPUNKT_BYTES_MAX);
+        if self
+            .helfer_meldungen
+            .iter()
+            .any(|m| m.art.len() > art || m.seit.len() > zeit)
+            || self.helfer_entscheide.iter().any(|e| e.art.len() > art)
+            || self
+                .helfer_positionen
+                .iter()
+                .any(|p| p.zeitpunkt.len() > zeit)
+        {
+            return Err(format!(
+                "Art über {art} oder Zeitpunkt über {zeit} Byte in einem Helferfeld"
+            ));
+        }
         if !self
             .helfer_meldungen
             .iter()
@@ -922,6 +939,49 @@ mod tests {
         p.helfer_positionen[0].lon = -180.0;
         p.helfer_positionen[0].genauigkeit = Some(0.0);
         assert!(p.check().is_ok(), "Ränder gelten");
+    }
+
+    /// LLH-2392: `art` von Meldung und Entscheid und die Zeitpunkte `seit` und `zeitpunkt` haben
+    /// eine Längengrenze; ohne sie trüge ein Paket beliebig lange Texte bis an die Paketgrenze.
+    #[test]
+    fn helferfelder_begrenzen_art_und_zeitpunkt() {
+        use vermittlung::{ART_BYTES_MAX, ZEITPUNKT_BYTES_MAX};
+        assert_eq!((ART_BYTES_MAX, ZEITPUNKT_BYTES_MAX), (32, 40));
+        let entscheid = HelferEntscheid {
+            kennung: "00000000-0000-4000-8000-000000000001".into(),
+            art: "a".repeat(ART_BYTES_MAX),
+            daten: serde_json::json!({}),
+        };
+        let mut grenze = SpiegelPaket {
+            helfer_meldungen: vec![meldung(1)],
+            helfer_entscheide: vec![entscheid],
+            helfer_positionen: vec![position()],
+            ..Default::default()
+        };
+        grenze.helfer_meldungen[0].art = "a".repeat(ART_BYTES_MAX);
+        grenze.helfer_meldungen[0].seit = "s".repeat(ZEITPUNKT_BYTES_MAX);
+        grenze.helfer_positionen[0].zeitpunkt = "z".repeat(ZEITPUNKT_BYTES_MAX);
+        assert!(grenze.check().is_ok(), "an der Grenze");
+        assert!(grenze.helfer_meldungen[0].is_gueltig());
+        assert!(grenze.helfer_positionen[0].is_gueltig());
+
+        let mut p = grenze.clone();
+        p.helfer_entscheide[0].art.push('a');
+        assert!(p.check().is_err(), "Art eines Entscheids mit 33 Byte");
+        let mut p = grenze.clone();
+        p.helfer_meldungen[0].art.push('a');
+        assert!(p.check().is_err(), "Art einer Meldung mit 33 Byte");
+        assert!(
+            !p.helfer_meldungen[0].is_gueltig(),
+            "der Hub stellt sie nicht zu"
+        );
+        let mut p = grenze.clone();
+        p.helfer_meldungen[0].seit.push('s');
+        assert!(p.check().is_err(), "`seit` mit 41 Byte");
+        let mut p = grenze;
+        p.helfer_positionen[0].zeitpunkt.push('z');
+        assert!(p.check().is_err(), "`zeitpunkt` mit 41 Byte");
+        assert!(!p.helfer_positionen[0].is_gueltig());
     }
 
     /// Die Helferfelder gehen wie Nachträge und Hinweise aus der Reserve: die Antwort des Hubs

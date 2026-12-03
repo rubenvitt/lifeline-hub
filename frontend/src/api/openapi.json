@@ -12145,7 +12145,8 @@
           "revoked",
           "expired",
           "rejected",
-          "signed_out"
+          "signed_out",
+          "lead_changed"
         ]
       },
       "HelferGeraetAntrag": {

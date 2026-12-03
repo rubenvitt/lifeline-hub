@@ -369,10 +369,16 @@ async fn lage() -> Lage {
 /// „Ich bin dabei“ am Hub mit dem Helfergerät `key` und der Einheit `ziel` (ID am Hub). Liefert
 /// das Sitzungscookie der vermittelten Kopplung.
 async fn beitreten(l: &Lage, key: &str, ziel: i64) -> String {
+    beitreten_mit(l, key, ziel, false).await
+}
+
+/// Wie [`beitreten`], mit „Mich orten lassen“ nach `track`.
+async fn beitreten_mit(l: &Lage, key: &str, ziel: i64, track: bool) -> String {
     use tower::ServiceExt;
     let body = json!({
         "profile": {"name": "Max M.", "qualifications": ["Sanitäter"]},
         "target": {"kind": "unit", "id": ziel},
+        "track": track,
     });
     let resp = l
         .hub
@@ -753,4 +759,409 @@ async fn abgemeldet_wartet_nicht_hinter_offener_meldung() {
 #[tokio::test]
 async fn raus_wartet_nicht_hinter_offener_meldung() {
     beendigung_wartet_nicht("raus").await;
+}
+
+// ── Entscheide des ELW an den Hub (Task 5) ──────────────────────────────────────────────────
+
+use lifeline_hub::helfer::vermittlung::{EntscheidStand, HelferEntscheid};
+
+/// Am Hub angemeldet (Einheit 1 der Lage) und am ELW als ferne Kopplung angelegt. Liefert das
+/// Sitzungscookie am Hub und die ferne Kopplung am ELW.
+async fn angemeldet_am_elw(l: &Lage) -> (String, i64) {
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    (cookie, ferne(&l.elw).await.last().unwrap().0)
+}
+
+/// Eine Handlung der Leitung am ELW an der fernen Kopplung `gid`.
+async fn leitung_elw(
+    l: &Lage,
+    gid: i64,
+    aktion: &str,
+    body: serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/helpers/{gid}/{aktion}", l.einsatz),
+        &l.elw.admin,
+        Some(&body),
+    )
+    .await
+}
+
+/// Bestätigen am ELW für das Ziel, mit dem sich der Helfer angemeldet hat (Einheit 1).
+async fn bestaetigen_elw(l: &Lage, gid: i64, mehr: serde_json::Value) {
+    let mut body = json!({
+        "is_tracker": false,
+        "expected_target": {"kind": "unit", "id": l.einheiten[0].0},
+    });
+    for (k, v) in mehr.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    let (s, v) = leitung_elw(l, gid, "confirm", body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Die vermittelte Kopplung am Hub zur fernen Kopplung `gid` am ELW.
+#[derive(Debug, sqlx::FromRow)]
+struct AmHub {
+    id: i64,
+    ferne_kennung: String,
+    helfer_zustand: String,
+    einheit_id: Option<i64>,
+    ortungsgeraet: bool,
+    beendet: bool,
+}
+
+async fn am_hub(l: &Lage, gid: i64) -> AmHub {
+    let kennung: String =
+        sqlx::query_scalar("SELECT ferne_kennung FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    sqlx::query_as(
+        "SELECT id, ferne_kennung, helfer_zustand, einheit_id, ortungsgeraet <> 0 AS ortungsgeraet, \
+                widerrufen_at IS NOT NULL AS beendet \
+         FROM geraet_kopplung WHERE vermittelt_an IS NOT NULL AND ferne_kennung = ?",
+    )
+    .bind(kennung)
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap()
+}
+
+/// Der zuletzt vom Hub quittierte Stand der fernen Kopplung `gid` am ELW.
+async fn quittiert(l: &Lage, gid: i64) -> Option<serde_json::Value> {
+    let roh: Option<String> =
+        sqlx::query_scalar("SELECT vermittlung_quittiert FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    roh.map(|r| serde_json::from_str(&r).unwrap())
+}
+
+#[tokio::test]
+async fn bestaetigung_am_elw_macht_hub_aktiv() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    assert_eq!(
+        quittiert(&l, gid).await,
+        None,
+        "wartend: noch nichts entschieden"
+    );
+    bestaetigen_elw(&l, gid, json!({})).await;
+    durchlauf(&l.elw).await;
+
+    let (s, v) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "aktiv", "{v}");
+    assert_eq!(v["target"]["kind"], "unit", "{v}");
+    assert_eq!(
+        v["target"]["id"], l.einheiten[0].1,
+        "Ziel ist die Spiegel-ID am Hub: {v}"
+    );
+    let ab_elw: String =
+        sqlx::query_scalar("SELECT laeuft_ab_at FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert_eq!(v["expires_at"], ab_elw.as_str(), "Ablauf wie am ELW: {v}");
+    let q = quittiert(&l, gid).await.expect("der Hub hat quittiert");
+    assert_eq!(q["zustand"], "aktiv", "{q}");
+}
+
+#[tokio::test]
+async fn ablehnung_am_elw_kommt_an() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    let (s, v) = leitung_elw(&l, gid, "reject", json!(null)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+
+    let h = am_hub(&l, gid).await;
+    assert_eq!(h.helfer_zustand, "abgelehnt", "{h:?}");
+    assert!(h.beendet, "{h:?}");
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "die Sitzung ist weg");
+    let q = quittiert(&l, gid).await.expect("quittiert");
+    assert_eq!(
+        (&q["zustand"], &q["grund"]),
+        (&json!("abgelehnt"), &json!("rejected"))
+    );
+}
+
+#[tokio::test]
+async fn entfernen_am_elw_beendet_am_hub() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(&l, gid, json!({})).await;
+    durchlauf(&l.elw).await;
+    assert_eq!(am_hub(&l, gid).await.helfer_zustand, "aktiv");
+
+    let (s, v) = leitung_elw(&l, gid, "revoke", json!(null)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    let h = am_hub(&l, gid).await;
+    assert!(h.beendet, "{h:?}");
+    let ereignis: String = sqlx::query_scalar(
+        "SELECT ereignis FROM geraet_kopplung_ereignis WHERE kopplung_id = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(h.id)
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(ereignis, "widerrufen");
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let q = quittiert(&l, gid).await.expect("quittiert");
+    assert_eq!(
+        (&q["zustand"], &q["grund"]),
+        (&json!("beendet"), &json!("revoked"))
+    );
+}
+
+#[tokio::test]
+async fn verlaengern_am_elw_verlaengert_am_hub() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(&l, gid, json!({})).await;
+    durchlauf(&l.elw).await;
+    let ende = (chrono::Utc::now() + chrono::Duration::hours(10))
+        .format(lifeline_hub::zeit::FORMAT)
+        .to_string();
+    let (s, v) = leitung_elw(&l, gid, "extend", json!({"laeuft_ab_at": ende})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+
+    let (s, v) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["expires_at"], ende.as_str(), "{v}");
+    let q = quittiert(&l, gid).await.expect("quittiert");
+    assert_eq!(q["laeuft_ab_at"], ende.as_str(), "{q}");
+}
+
+/// Review Focus 3: „Ich bin raus“ am Hub entlässt die Kraft am ELW genau einmal, auch wenn die
+/// Antwort des Abgleichs verloren geht und die Meldung noch einmal kommt.
+#[tokio::test]
+async fn ich_bin_raus_am_hub_entlaesst_am_elw() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(
+        &l,
+        gid,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    durchlauf(&l.elw).await;
+    let person: i64 = sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let kopplung_hub: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    let meldungen = lifeline_hub::helfer::vermittlung::ausgang::list_offene(
+        &l.hub.pool,
+        kopplung_hub,
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+    assert_eq!(meldungen.len(), 1);
+    assert_eq!(meldungen[0].art, "raus");
+    durchlauf(&l.elw).await;
+
+    // Die Antwort ging verloren: die Meldung kommt noch einmal, der Abgleich wiederholt sich.
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let q = fern::verarbeite_meldungen(&l.elw.pool, Some(&l.elw.app), &kopplung, &meldungen)
+        .await
+        .unwrap();
+    assert_eq!(q, vec![meldungen[0].id], "quittiert, ohne zweite Wirkung");
+    durchlauf(&l.elw).await;
+
+    let etb = common::system_etb_inhalte(&l.elw.app, &l.elw.admin, l.einsatz).await;
+    let entlassen: Vec<&String> = etb.iter().filter(|t| t.contains("entlassen")).collect();
+    assert_eq!(entlassen.len(), 1, "genau ein Entlassungs-ETB: {etb:?}");
+    let beendet_als: Option<String> =
+        sqlx::query_scalar("SELECT beendet_als FROM einsatz_personal WHERE id = ?")
+            .bind(person)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert!(beendet_als.is_some(), "die Kraft ist entlassen");
+    assert!(am_hub(&l, gid).await.beendet);
+    assert_eq!(ausgang(&l.hub).await, 0);
+    let q = quittiert(&l, gid).await.expect("quittiert");
+    assert_eq!(
+        (&q["zustand"], &q["grund"]),
+        (&json!("beendet"), &json!("signed_out"))
+    );
+}
+
+/// Ein Entscheid `bestaetigt` an die vermittelte Kopplung zur fernen Kopplung `gid`, Ziel ist
+/// die Einheit `elw_einheit` des ELW.
+async fn entscheid_bestaetigt(l: &Lage, gid: i64, schluessel: &str) -> HelferEntscheid {
+    let stand = EntscheidStand {
+        zustand: "aktiv".into(),
+        grund: None,
+        ziel: Some(Verweis {
+            tabelle: "einheit".into(),
+            schluessel: schluessel.into(),
+            gegen: None,
+        }),
+        person: false,
+        ortungsgeraet: false,
+        laeuft_ab_at: Some(
+            (chrono::Utc::now() + chrono::Duration::hours(5))
+                .format(lifeline_hub::zeit::FORMAT)
+                .to_string(),
+        ),
+    };
+    HelferEntscheid {
+        kennung: am_hub(l, gid).await.ferne_kennung,
+        art: "bestaetigt".into(),
+        daten: serde_json::to_value(stand).unwrap(),
+    }
+}
+
+async fn kopplung_am_hub(l: &Lage) -> lifeline_hub::instanz::repo::KopplungZeile {
+    let id: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    lifeline_hub::instanz::repo::load_kopplung(&l.hub.pool, id)
+        .await
+        .unwrap()
+}
+
+/// Review Focus 3: derselbe Entscheid zweimal (Antwort verloren) ändert einmal und wird beide
+/// Male quittiert.
+#[tokio::test]
+async fn doppelter_entscheid_ist_harmlos() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    let e = entscheid_bestaetigt(&l, gid, &l.einheiten[1].0.to_string()).await;
+    let kopplung = kopplung_am_hub(&l).await;
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    for _ in 0..2 {
+        let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+            .await
+            .unwrap();
+        assert_eq!(q, vec![e.kennung.clone()], "jeder Aufruf quittiert");
+    }
+    drop(conn);
+    let h = am_hub(&l, gid).await;
+    assert_eq!(h.helfer_zustand, "aktiv", "{h:?}");
+    assert_eq!(h.einheit_id, Some(l.einheiten[1].1), "{h:?}");
+    let bestaetigt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM geraet_kopplung_ereignis WHERE kopplung_id = ? AND ereignis = 'bestaetigt'",
+    )
+    .bind(h.id)
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(bestaetigt, 1, "ein Zustand, eine Spur");
+}
+
+/// Review Focus 4: Ein Ziel, das am Hub noch nicht gespiegelt ist, wird nicht quittiert und
+/// ändert nichts; nie ein falsches Ziel. Mit einem übersetzbaren Ziel wird quittiert.
+#[tokio::test]
+async fn unbekanntes_ziel_wartet() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    let kopplung = kopplung_am_hub(&l).await;
+    let unbekannt = entscheid_bestaetigt(&l, gid, "999999").await;
+    let gueltig = entscheid_bestaetigt(&l, gid, &l.einheiten[1].0.to_string()).await;
+    // Der Pool der Testinstanz hat eine Verbindung: sie gilt nur für den Aufruf.
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, &[unbekannt])
+        .await
+        .unwrap();
+    drop(conn);
+    assert!(q.is_empty(), "keine Quittung: {q:?}");
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        (h.helfer_zustand.as_str(), h.einheit_id),
+        ("unbestaetigt", Some(l.einheiten[0].1)),
+        "unverändert"
+    );
+
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&gueltig))
+        .await
+        .unwrap();
+    drop(conn);
+    assert_eq!(q, vec![gueltig.kennung.clone()]);
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        (h.helfer_zustand.as_str(), h.einheit_id),
+        ("aktiv", Some(l.einheiten[1].1))
+    );
+}
+
+/// Review Focus 2: Das Ortungsgerät wechselt am ELW zwischen zwei Helfern derselben Einheit; beide
+/// Entscheide kommen in einem Paket, der Teilindex `ux_helfer_ortung_einheit` hält am Hub.
+#[tokio::test]
+async fn ortungsgeraet_wechselt_in_einem_paket() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    for i in [&l.hub, &l.elw] {
+        let (s, v) = common::anfrage_json(
+            &i.app,
+            "PUT",
+            "/api/org-settings",
+            &i.admin,
+            Some(&json!({"ortung_im_einsatz": true})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    // B meldet sich zuerst an: sein Entscheid (Ortungsgerät an) steht im Paket vor dem von A.
+    let key_b = helfergeraet(&l.hub).await;
+    beitreten_mit(&l, &key_b, l.einheiten[0].1, true).await;
+    let key_a = helfergeraet(&l.hub).await;
+    beitreten_mit(&l, &key_a, l.einheiten[0].1, true).await;
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 2, "{f:?}");
+    let (b, a) = (f[0].0, f[1].0);
+
+    bestaetigen_elw(&l, a, json!({"is_tracker": true})).await;
+    durchlauf(&l.elw).await;
+    assert!(am_hub(&l, a).await.ortungsgeraet, "A trägt die Ortung");
+
+    bestaetigen_elw(&l, b, json!({"is_tracker": true, "replace": true})).await;
+    durchlauf(&l.elw).await;
+    let (qa, qb) = (
+        quittiert(&l, a).await.unwrap(),
+        quittiert(&l, b).await.unwrap(),
+    );
+    assert_eq!(qa["ortungsgeraet"], false, "{qa}");
+    assert_eq!(qb["ortungsgeraet"], true, "{qb}");
+    let (ha, hb) = (am_hub(&l, a).await, am_hub(&l, b).await);
+    assert!(
+        !ha.ortungsgeraet && hb.ortungsgeraet,
+        "B trägt die Ortung: {ha:?} {hb:?}"
+    );
+    assert_eq!(hb.helfer_zustand, "aktiv");
 }
