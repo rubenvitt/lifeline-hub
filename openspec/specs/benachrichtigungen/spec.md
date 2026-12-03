@@ -228,7 +228,8 @@ späterer Status (Gesichtet, In Bearbeitung, Erledigt) MUST unverändert bleiben
 ### Requirement: Überfälliger Auftrag alarmiert Auftraggeber und Empfänger
 
 Wird ein Auftrag überfällig, SHALL der Auftraggeber und jeder Nutzer, der zu einem noch nicht
-quittierenden Empfänger des Auftrags gehört (Funktion oder Person), einen Alarm erhalten. Andere
+quittierenden Empfänger des Auftrags gehört (Funktion, Person, oder die Führung einer Einheit,
+eines Abschnitts oder Fahrzeugs wie unter „Auftrag erteilt“), einen Alarm erhalten. Andere
 Nutzer MUST NOT benachrichtigt werden; sie sehen den Zähler am Modul Aufträge.
 
 #### Scenario: Auftrag an S2 überfällig
@@ -242,7 +243,9 @@ Nutzer MUST NOT benachrichtigt werden; sie sehen den Zähler am Modul Aufträge.
 ### Requirement: Fällige Erinnerung erreicht ihre Empfänger
 
 Wird eine Erinnerung fällig, SHALL sie als Hinweis die Nutzer ihrer Empfängerfunktion erreichen;
-ist keine Empfängerfunktion gesetzt, ihren Ersteller. Erinnerungen mit Bezug Meldung oder
+ist keine Empfängerfunktion gesetzt, ihren Ersteller. Erreicht die Empfängerfunktion niemanden
+(unbesetzt), SHALL der Hinweis ihren Ersteller erreichen, und darf der im Einsatz nicht schreiben,
+die Nutzer von EL (LLH-2277). Erinnerungen mit Bezug Meldung oder
 Ablösung MUST weiter nicht als eigene Erinnerung benachrichtigen. Der Hinweis SHALL den Titel der
 Erinnerung nennen; den MUST das Frontend über die Liste der offenen Erinnerungen holen, nie über
 das Live-Ereignis oder den Text der Benachrichtigung. Ist der Titel nicht rechtzeitig da, MUST der
@@ -255,6 +258,14 @@ Hinweis mit dem Text der Benachrichtigung erscheinen.
 #### Scenario: Erinnerung ohne Empfänger
 - **WHEN** eine Erinnerung ohne Empfängerfunktion fällig wird
 - **THEN** erhält ihr Ersteller den Hinweis
+
+#### Scenario: Funktion unbesetzt
+- **WHEN** eine Erinnerung von Person A an S5 fällig wird und niemand S5 besetzt
+- **THEN** erhält A den Hinweis
+
+#### Scenario: Funktion unbesetzt, Ersteller nicht mehr im Einsatz
+- **WHEN** dieselbe Erinnerung fällig wird und A im Einsatz nicht mehr schreiben darf
+- **THEN** erhalten die Nutzer von EL den Hinweis
 
 #### Scenario: Titel nicht abrufbar
 - **WHEN** die Liste der offenen Erinnerungen nicht rechtzeitig antwortet
@@ -310,17 +321,24 @@ MUST NOT eine weitere Stufe oder Einstufung bilden.
 
 ### Requirement: Auftrag erteilt
 
-Wird ein Auftrag erteilt, SHALL jeder Nutzer, der zu einem Empfänger des Auftrags gehört
-(Funktion oder Person), einen Hinweis „Neuer Auftrag“ erhalten. Empfänger vom Typ Einheit,
-Abschnitt, Fahrzeug oder extern MUST NOT Nutzer benachrichtigen.
+Wird ein Auftrag erteilt, SHALL jeder Nutzer, der zu einem Empfänger des Auftrags gehört, einen
+Hinweis „Neuer Auftrag“ erhalten: bei einer Funktion ihre Nutzer, bei einer Person ihr Konto, bei
+einer Einheit ihr Einheitsführer, bei einem Abschnitt sein Abschnittsleiter, bei einem Fahrzeug der
+Führer der Einheit, der es zugeordnet ist (LLH-2277), jeweils nur mit verknüpftem Konto. Externe
+Empfänger und eine Funktion als Freitext MUST NOT Nutzer benachrichtigen; die Empfängerzeile trägt
+dann die Marke „ohne Zustellung“.
 
 #### Scenario: Auftrag an eine Person
 - **WHEN** ein Auftrag an die Einsatzkraft erteilt wird, deren Personal mit Nutzer D verknüpft ist
 - **THEN** erhält D einen Hinweis „Neuer Auftrag“ mit Sprung zum Auftrag
 
 #### Scenario: Auftrag an eine Einheit
-- **WHEN** ein Auftrag nur an die Einheit „Florian 1“ erteilt wird
-- **THEN** erhält kein Nutzer eine Benachrichtigung
+- **WHEN** ein Auftrag nur an die Einheit „Florian 1“ erteilt wird, deren Einheitsführer mit Nutzer E verknüpft ist
+- **THEN** erhält E einen Hinweis „Neuer Auftrag“, sonst niemand
+
+#### Scenario: Auftrag an eine externe Stelle
+- **WHEN** ein Auftrag nur an die Leitstelle erteilt wird
+- **THEN** erhält kein Nutzer eine Benachrichtigung, und der Empfänger trägt „ohne Zustellung“
 
 ### Requirement: Auftrag quittiert oder erledigt
 
@@ -542,11 +560,17 @@ verschoben, MUST die Ankündigung für den neuen Termin gelten, nicht für den a
 ### Requirement: Status einer Nachforderung
 
 Wechselt eine Nachforderung ihren Status (zugesagt, unterwegs, eingetroffen, abgelehnt), SHALL ihr
-Ersteller und die Nutzer von S4 einen Hinweis mit dem neuen Status erhalten.
+Ersteller und die Nutzer von S4 einen Hinweis mit dem neuen Status erhalten. Wird sie abgesetzt,
+SHALL S4 einen Hinweis „Nachforderung angefordert“ erhalten (LLH-2277); Zurückziehen, Bearbeiten
+und ein Wechsel zurück auf angefordert MUST still bleiben.
 
 #### Scenario: Nachforderung eingetroffen
 - **WHEN** eine Nachforderung von Person A über zwei Einheiten an die Leitstelle auf eingetroffen wechselt
 - **THEN** erhalten A und S4 einen Hinweis „Nachforderung eingetroffen“ mit der Zeile „2× an Leitstelle“
+
+#### Scenario: Nachforderung abgesetzt
+- **WHEN** Person A eine Nachforderung über zwei Einheiten an die Leitstelle absetzt
+- **THEN** erhält S4 einen Hinweis „Nachforderung angefordert“ mit der Zeile „2× an Leitstelle“, A nicht
 
 ### Requirement: Neue Gefahr
 

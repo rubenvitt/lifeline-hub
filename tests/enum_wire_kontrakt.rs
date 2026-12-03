@@ -1982,6 +1982,7 @@ fn benachrichtigung_wire() {
         SchichtplanWechsel => "schichtplan_wechsel",
         Lagebesprechung => "lagebesprechung",
         Nachforderung => "nachforderung",
+        NachforderungAngefordert => "nachforderung_angefordert",
         NachforderungZugesagt => "nachforderung_zugesagt",
         NachforderungUnterwegs => "nachforderung_unterwegs",
         NachforderungEingetroffen => "nachforderung_eingetroffen",

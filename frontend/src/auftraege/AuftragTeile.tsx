@@ -23,7 +23,7 @@ import { MenueAusloeser } from '../components/MenueAusloeser';
 import type { KartenAktion } from '../components/kartenKontext';
 import EmpfaengerQuittung, { Quittungsstand } from './EmpfaengerQuittung';
 import { READ_LABEL, READ_ORDER } from './auftragsschemaKern';
-import { helferHinweis } from './helferZustellung';
+import { zustellHinweis } from './helferZustellung';
 
 /**
  * Die Teile eines Einzelauftrags (Change `oxgob5gk-auftraege-befehle-angleichen`, design.md D4).
@@ -210,7 +210,7 @@ export function AuftragEmpfaenger({
         return {
           id: e.id,
           name: mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung),
-          zusatz: helferHinweis(e),
+          zusatz: zustellHinweis(e),
           pfad: pfad != null && !istPfadGesperrt(pfad, freigaben) ? pfad : null,
           ariaName: e.snap_anzeige,
           quittiertAt: e.quittiert_at,

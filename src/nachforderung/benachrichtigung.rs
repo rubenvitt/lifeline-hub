@@ -7,6 +7,10 @@
 //! Rücknahme um eine Stufe; der Wechsel zurück auf „angefordert“ bleibt still. Wer etwas bekommt,
 //! entscheidet [`crate::benachrichtigung::melden`] (`src/AGENTS.md`, Benachrichtigungen); hier
 //! steht nur, wer gemeint ist: der Ersteller und S4.
+//!
+//! Das Absetzen (`POST …/requests`) meldet S4 über [`abgesetzt`] „Nachforderung angefordert“
+//! (LLH-2277): S4 führt die Versorgung und soll von einer neuen Nachforderung erfahren, ohne
+//! ins Board zu schauen. Der Ersteller bekommt ihn als Auslöser nicht.
 
 use super::NachforderungStatus;
 use crate::benachrichtigung::{
@@ -30,6 +34,33 @@ pub const fn bezug_typ(status: NachforderungStatus) -> Option<BenachrichtigungBe
         NachforderungStatus::Abgelehnt => Some(BenachrichtigungBezugTyp::NachforderungAbgelehnt),
         NachforderungStatus::Zurueckgezogen => None,
     }
+}
+
+/// Die Nachforderung `nachforderung_id` ist abgesetzt: S4 bekommt den Hinweis „Nachforderung
+/// angefordert“ (Bezug [`BenachrichtigungBezugTyp::NachforderungAngefordert`]), der Ersteller als
+/// Auslöser nicht.
+pub async fn abgesetzt(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    nachforderung_id: i64,
+    ersteller_id: i64,
+) {
+    melden(
+        pool,
+        live,
+        Anlass::neu(
+            einsatz_id,
+            BenachrichtigungArt::NachforderungStatus,
+            Bezug::neu(
+                BenachrichtigungBezugTyp::NachforderungAngefordert,
+                nachforderung_id,
+            ),
+        )
+        .von(ersteller_id)
+        .an(Adressat::Funktion(Fuehrungsfunktion::S4)),
+    )
+    .await;
 }
 
 /// Die Nachforderung `nachforderung_id` ist in `neu` gewechselt: Ersteller und S4 bekommen den
@@ -71,6 +102,11 @@ mod tests {
         for status in NachforderungStatus::ALLE {
             match bezug_typ(status) {
                 Some(typ) => assert_eq!(nachforderung_status(typ), Some(status)),
+                // „angefordert“ trägt nur das Absetzen (LLH-2277), kein Wechsel.
+                None if status == NachforderungStatus::Angefordert => assert_eq!(
+                    nachforderung_status(BenachrichtigungBezugTyp::NachforderungAngefordert),
+                    Some(status)
+                ),
                 None => assert!(matches!(
                     status,
                     NachforderungStatus::Angefordert | NachforderungStatus::Zurueckgezogen
@@ -81,6 +117,6 @@ mod tests {
             .iter()
             .filter(|t| nachforderung_status(**t).is_some())
             .count();
-        assert_eq!(mit_status, 4);
+        assert_eq!(mit_status, 5);
     }
 }
