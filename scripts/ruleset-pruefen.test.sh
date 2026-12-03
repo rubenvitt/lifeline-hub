@@ -34,18 +34,19 @@ regel() { # <strict> <eintrag>…
 # Die Antwort der API: Regeln als Array, dazu eine fremde Regel wie im echten Ruleset.
 antwort() { printf '%s\n' "$@" '{"type":"non_fast_forward","ruleset_id":17017911}' | jq -cs '.'; }
 
-# Der Stand vom 15.11.2026 nach dem Fix: in Ordnung.
+# Die App-ID der Prüf-App (LLH-2210b, ADR-0131); seit LLH-2368 Pflicht.
+APP=4242424
+# Der Stand seit der Umstellung am 03.12.2026: in Ordnung.
 GUT_SCHNELL="$(eintrag Schnellprüfungen 15368)"
 # Seit LLH-2033: das Server-Binary ohne Dev-Abhängigkeiten, ein Check wie `Schnellprüfungen`.
 GUT_BINAER="$(eintrag Server-Binary 15368)"
-GUT_MIGR="$(eintrag Migrationsnummern)"
-GUT_ADR="$(eintrag ADR-Nummern)"
+GUT_MIGR="$(eintrag Migrationsnummern "$APP")"
+GUT_ADR="$(eintrag ADR-Nummern "$APP")"
 
-# Ohne PRUEF_APP_ID gilt der alte Maßstab (Übergang, LLH-2210b); die Fälle dazu setzen sie selbst.
 unset PRUEF_APP_ID
-lauf() { # <json>
+lauf() { # <json> — mit der Prüf-App-ID wie in ruleset.yml
   code=0
-  printf '%s' "$1" | "$SKRIPT_UNTER_TEST" > "$ARBEIT/ausgabe" 2>&1 || code=$?
+  printf '%s' "$1" | PRUEF_APP_ID="$APP" "$SKRIPT_UNTER_TEST" > "$ARBEIT/ausgabe" 2>&1 || code=$?
 }
 lauf_mit_app() { # <app-id> <json>
   code=0
@@ -81,15 +82,15 @@ fehlt_text() { # <name> <text>
 
 echo "==> ruleset-pruefen: in Ordnung"
 lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
-pruefe_code "Stand nach dem Fix vom 15.11." 0
+pruefe_code "Stand seit der Umstellung auf die Prüf-App" 0
 lauf "$(antwort "$(regel false "$(eintrag Schnellprüfungen)" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
 pruefe_code "Check ohne Quelle" 0
 
-echo "==> ruleset-pruefen: der Fall vom 14.11. (Quelle an einem Status)"
+echo "==> ruleset-pruefen: der Fall vom 14.11. (falsche Quelle an einer Pflichtnummer)"
 lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$(eintrag Migrationsnummern 15368)" "$GUT_ADR")")"
-pruefe_code "Quelle an Migrationsnummern ist rot" 1
-enthaelt "nennt den Status" "Migrationsnummern"
-enthaelt "nennt die Abhilfe" "Any source"
+pruefe_code "GitHub Actions an Migrationsnummern ist rot" 1
+enthaelt "nennt den Check" "Migrationsnummern"
+enthaelt "nennt die Abhilfe" "Quelle auf die Prüf-App stellen"
 fehlt_text "nennt die übrigen nicht" "ADR-Nummern"
 
 echo "==> ruleset-pruefen: fremde App an einem Check"
@@ -150,12 +151,11 @@ echo "==> ruleset-pruefen: Pflichtnummern nur von der Prüf-App (LLH-2210b, ADR-
 # Nach der Umstellung verlangt das Ruleset für beide Pflichtnummern die Prüf-App als Quelle. Fehlt
 # die Quelle, zählte wieder jeder Status, auch einer, den ein PR selbst setzt (CI-04); steht dort
 # GitHub Actions, zählte jeder Check-Run eines Workflows, auch eines aus dem PR.
-APP=4242424
-PRUEF_MIGR="$(eintrag Migrationsnummern "$APP")"
-PRUEF_ADR="$(eintrag ADR-Nummern "$APP")"
+PRUEF_MIGR="$GUT_MIGR"
+PRUEF_ADR="$GUT_ADR"
 lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
 pruefe_code "beide mit Prüf-App ist grün" 0
-lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$PRUEF_ADR")")"
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$(eintrag Migrationsnummern)" "$PRUEF_ADR")")"
 pruefe_code "Migrationsnummern ohne Quelle ist rot" 1
 enthaelt "nennt den Check ohne Quelle" "Migrationsnummern"
 enthaelt "nennt die Prüf-App als Abhilfe" "$APP"
@@ -167,15 +167,19 @@ lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRU
 pruefe_code "ADR-Nummern mit fremder App ist rot" 1
 lauf_mit_app "$APP" "$(antwort "$(regel false "$(eintrag Schnellprüfungen "$APP")" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
 pruefe_code "die Prüf-App an Schnellprüfungen ist rot (dort GitHub Actions)" 1
-lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR")" "$(regel false "$GUT_ADR")")"
+lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR")" "$(regel false "$(eintrag ADR-Nummern)")")"
 pruefe_code "ohne Quelle in einem zweiten Ruleset ist rot" 1
-# Übergang: ohne PRUEF_APP_ID gilt der alte Maßstab; die Prüf-App als Quelle ist dann rot (das
-# Ruleset wurde umgestellt, der Wächter nicht), und der Stand ohne Quelle grün (oben).
+# Kein Übergang mehr (LLH-2368): ohne PRUEF_APP_ID ist nichts zu prüfen, der Wächter ist rot, auch
+# wenn das Ruleset stimmt oder (alter Maßstab) ohne Quelle steht.
 lauf_mit_app "" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
-pruefe_code "Variable leer, Ruleset schon umgestellt ist rot" 1
+pruefe_code "Variable leer ist nicht lesbar, auch bei richtigem Ruleset" 2
 enthaelt "nennt die Variable" "PRUEF_APP_ID"
-lauf_mit_app "" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
-pruefe_code "Variable leer, Ruleset ohne Quelle ist grün (alter Maßstab)" 0
+lauf_mit_app "" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$(eintrag Migrationsnummern)" "$(eintrag ADR-Nummern)")")"
+pruefe_code "Variable leer, Ruleset ohne Quelle (alter Maßstab) ist nicht lesbar" 2
+code=0
+printf '%s' "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")" \
+  | "$SKRIPT_UNTER_TEST" > "$ARBEIT/ausgabe" 2>&1 || code=$?
+pruefe_code "Variable gar nicht gesetzt ist nicht lesbar" 2
 lauf_mit_app "abc" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"
 pruefe_code "PRUEF_APP_ID keine Zahl ist nicht lesbar" 2
 enthaelt "nennt die kaputte Variable" "PRUEF_APP_ID"
@@ -190,6 +194,80 @@ enthaelt "Liste trägt Schnellprüfungen als Check" "$(printf 'Schnellprüfungen
 enthaelt "Liste trägt Server-Binary als Check" "$(printf 'Server-Binary\tcheck')"
 [ "$(wc -l < "$ARBEIT/ausgabe" | tr -d ' ')" = 4 ] && echo "  ok   genau vier Pflicht-Checks" \
   || { echo "  FEHL Liste hat nicht genau vier Einträge" >&2; fehler=$((fehler + 1)); }
+
+echo "==> ruleset-pruefen: Actions-Policy für pull_request_target (LLH-2368)"
+# Seit 02.12.2026 sperrt GitHub `pull_request_target` in öffentlichen Repositories, solange keine
+# Actions-Policy es erlaubt; `pflichtnummern.yml` endete dann mit `startup_failure`. Erlaubt sein
+# darf es nur für diese eine Datei. Die Form folgt `GET repos/{repo}/actions/policies` (Policy 20433).
+POLICIES_GUT='{"total_count":1,"policies":[{"id":20433,"name":"pull_request_target nur für Pflichtnummern","target":"actions","source_type":"Repository","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/pflichtnummern.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}]}'
+lauf_policies() { # <json>
+  code=0
+  printf '%s' "$1" | "$SKRIPT_UNTER_TEST" --policies > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+policy() { jq -c "$1" <<< "$POLICIES_GUT"; }
+lauf_policies "$POLICIES_GUT"
+pruefe_code "Policy 20433 wie eingerichtet" 0
+lauf_policies "$(policy '.policies[0].rules[0].parameters.allowed_events += ["push", "workflow_dispatch"]')"
+pruefe_code "weitere Ereignisse für dieselbe Datei sind in Ordnung" 0
+lauf_policies "$(policy '.policies += [{id: 7, name: "andere", enforcement: "active", rules: [{type: "restrict_action_events", parameters: {allowed_events: ["push"]}}]}]')"
+pruefe_code "eine andere Policy ohne pull_request_target stört nicht" 0
+lauf_policies '{"total_count":0,"policies":[]}'
+pruefe_code "ohne Policy ist rot (der Fall vom 02.12.)" 1
+enthaelt "nennt startup_failure" "startup_failure"
+enthaelt "nennt das Runbook" "docs/betrieb/pruef-app.md"
+lauf_policies "$(policy '.policies[0].enforcement = "evaluate"')"
+pruefe_code "nur im Modus evaluate ist rot" 1
+lauf_policies "$(policy '.policies[0].enforcement = "disabled"')"
+pruefe_code "abgeschaltet ist rot" 1
+lauf_policies "$(policy '.policies[0].rules[0].parameters.allowed_events = ["pull_request"]')"
+pruefe_code "ohne pull_request_target ist rot" 1
+lauf_policies "$(policy '.policies[0].rules[0].type = "restrict_actions_actors"')"
+pruefe_code "nur eine Regel für Akteure ist rot" 1
+lauf_policies "$(policy '.policies[0].conditions.workflow_path.include = ["~ALL"]')"
+pruefe_code "für alle Workflows ist rot" 1
+enthaelt "nennt ~ALL" "~ALL"
+fehlt_text "meldet nicht zusätzlich die fehlende Policy" "Keine aktive"
+lauf_policies "$(policy '.policies[0].conditions.workflow_path.include += [".github/workflows/pr.yml"]')"
+pruefe_code "für eine zweite Datei ist rot" 1
+enthaelt "nennt die zweite Datei" "pr.yml"
+lauf_policies "$(policy 'del(.policies[0].conditions)')"
+pruefe_code "ohne workflow_path (alle Workflows) ist rot" 1
+lauf_policies "$(policy '.policies += [.policies[0] | .id = 8 | .name = "breit" | .conditions.workflow_path.include = [".github/workflows/*.yml"]]')"
+pruefe_code "eine zweite, breite Policy neben der richtigen ist rot" 1
+enthaelt "nennt die breite Policy" "breit"
+lauf_policies 'kein json'
+pruefe_code "kaputtes JSON" 2
+lauf_policies '{"message":"Must have admin rights to Repository."}'
+pruefe_code "Fehlerantwort ohne Admin-Recht" 2
+lauf_policies ''
+pruefe_code "leere Antwort" 2
+
+echo "==> ruleset-pruefen: pflichtnummern.yml startet (LLH-2368)"
+lauf_pflichtlauf() { # <json>
+  code=0
+  printf '%s' "$1" | "$SKRIPT_UNTER_TEST" --pflichtlauf > "$ARBEIT/ausgabe" 2>&1 || code=$?
+}
+laeufe() { # <status>:<ergebnis>:<zeit> …
+  printf '%s\n' "$@" | jq -R 'split(":") | {status: .[0], conclusion: (.[1] | if . == "" then null else . end),
+    created_at: (.[2] + ":00:00Z"), html_url: "https://example.invalid/runs/1"}' | jq -cs '{total_count: length, workflow_runs: .}'
+}
+lauf_pflichtlauf "$(laeufe completed:success:2026-12-03T08 completed:startup_failure:2026-12-03T07)"
+pruefe_code "jüngster Lauf grün" 0
+lauf_pflichtlauf "$(laeufe completed:failure:2026-12-03T08)"
+pruefe_code "jüngster Lauf rot (Nummer verletzt) ist kein Startfehler" 0
+lauf_pflichtlauf "$(laeufe completed:startup_failure:2026-12-03T07 completed:success:2026-12-01T10)"
+pruefe_code "jüngster Lauf startup_failure (der 02.12.) ist rot" 1
+enthaelt "nennt die Policy als Ursache" "Actions-Policy"
+lauf_pflichtlauf "$(laeufe completed:success:2026-12-01T10 completed:startup_failure:2026-12-03T07)"
+pruefe_code "nach Zeit sortiert, nicht nach Reihenfolge der Antwort" 1
+lauf_pflichtlauf "$(laeufe in_progress::2026-12-03T09 completed:startup_failure:2026-12-03T07)"
+pruefe_code "ein laufender Lauf zählt nicht" 1
+lauf_pflichtlauf '{"total_count":0,"workflow_runs":[]}'
+pruefe_code "noch kein Lauf ist in Ordnung" 0
+lauf_pflichtlauf '{"message":"Not Found"}'
+pruefe_code "Fehlerantwort ist nicht lesbar" 2
+lauf_pflichtlauf ''
+pruefe_code "leere Antwort ist nicht lesbar" 2
 
 echo "==> ruleset-pruefen: Tag-Ruleset (LLH-2211, ADR-0132)"
 # Ein Tag ohne Schutz kann jeder mit Push-Recht anlegen, umsetzen oder löschen: ein `v*`-Tag würde
@@ -336,6 +414,7 @@ antworten_gut() {
   geheimnisse APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 \
     > "$A/${R}_environments_helfer-pr_secrets_per_page_100.json"
   geheimnisse CODECOV_TOKEN ZUNDER_EINGANG_TOKEN > "$A/${R}_actions_secrets_per_page_100.json"
+  echo "$POLICIES_GUT" > "$A/${R}_actions_policies_per_page_100.json"
 }
 aendere() { # <datei ohne Präfix> <jq-Programm>
   jq -c "$2" "$A/${R}_$1.json" > "$A/neu.tmp"
@@ -384,18 +463,26 @@ environments_signatur_secrets_per_page_100%.secrets |= map(select(.name != "APPL
 environments_release_secrets_per_page_100%.secrets = []%RELEASE_APP_PRIVATE_KEY
 environments_helfer-pr_secrets_per_page_100%.secrets += [{name: "ANDROID_KEYSTORE_BASE64"}]%ANDROID_KEYSTORE_BASE64
 rules_branches_alpha%map(if .type == "required_status_checks" then .parameters.required_status_checks[2].integration_id = 15368 else . end)%Migrationsnummern
+actions_policies_per_page_100%.policies = []%pull_request_target
+actions_policies_per_page_100%.policies[0].conditions.workflow_path.include = ["~ALL"]%~ALL
 FAELLE
 
 antworten_gut
 find "$A" -name "${R}_environments.json" -delete
 lauf_voll
 pruefe_code "--voll: Environments nicht lesbar" 2
-# Ohne Repo-Variable PRUEF_APP_ID (Übergang der Prüf-App) gilt der alte Maßstab.
+# Ohne Repo-Variable PRUEF_APP_ID ist die Quelle nicht prüfbar (seit LLH-2368 kein alter Maßstab).
 antworten_gut
 find "$A" -name "${R}_actions_variables_PRUEF_APP_ID.json" -delete
 aendere rules_branches_alpha 'map(if .type == "required_status_checks" then .parameters.required_status_checks |= map(if .context == "Migrationsnummern" or .context == "ADR-Nummern" then del(.integration_id) else . end) else . end)'
 lauf_voll
-pruefe_code "--voll: ohne Variable PRUEF_APP_ID der alte Maßstab" 0
+pruefe_code "--voll: ohne Variable PRUEF_APP_ID nicht lesbar" 2
+enthaelt "--voll: nennt die fehlende Variable" "PRUEF_APP_ID fehlt"
+# Die Policies liest nur ein Admin; ohne Anmeldung als Admin ist das „nicht lesbar“, nicht grün.
+antworten_gut
+find "$A" -name "${R}_actions_policies_per_page_100.json" -delete
+lauf_voll
+pruefe_code "--voll: Actions-Policies nicht lesbar" 2
 
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest ruleset-pruefen." >&2
