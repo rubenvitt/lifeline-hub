@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-03T13:20:00Z" },
+  "title": "Helfergeräte und Selbstanmeldung (LLH-2393)",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1280, "h": 940, "title": "Verwaltung › Helfergeräte · Org-QR, Anträge, Geräte" },
+    "Einsatz.dc.html": { "x": 1360, "y": 0, "w": 1280, "h": 940, "title": "Einsatz › Geräte › Helfer · Selbstanmeldung, Wartende" },
+    "Bestaetigen.dc.html": { "x": 0, "y": 1060, "w": 1280, "h": 900, "title": "Helfer bestätigen · Als Kraft aufnehmen" },
+    "Kraefte.dc.html": { "x": 1360, "y": 1060, "w": 880, "h": 560, "title": "Kräfteübersicht › Seitenblick · Helfer-App" },
+    "Spiegel.dc.html": { "x": 1360, "y": 1740, "w": 880, "h": 460, "title": "Hub als Spiegel · vermittelte Helfer" }
+  },
+  "order": ["Main.dc.html", "Einsatz.dc.html", "Bestaetigen.dc.html", "Kraefte.dc.html", "Spiegel.dc.html"],
+  "notes": {
+    "titel": { "x": 0, "y": -300, "text": "Helfer-App: Helfergeräte, Selbstanmeldung, Bestätigen mit Aufnahme", "kind": "title1", "maxW": 2640 }
+  },
+  "designSystems": [
+    {
+      "title": "Lifeline Hub",
+      "namespace": "lifeline-hub",
+      "artifact": "https://claude.ai/artifact/DKJZJmJyX8CkE4dBJAPyF5",
+      "version": "1796294913-e6cf",
+      "copiedAt": "2026-12-03T13:20:00Z"
+    }
+  ]
+}
