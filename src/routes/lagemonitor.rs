@@ -1480,7 +1480,11 @@ mod tests {
             ("einsatzabschnitte", &[AlarmQuelle::Kritisch]),
             (
                 "einheiten",
-                &[AlarmQuelle::Rueckmeldung, AlarmQuelle::Ausfall],
+                &[
+                    AlarmQuelle::Rueckmeldung,
+                    AlarmQuelle::Ausfall,
+                    AlarmQuelle::Dienst,
+                ],
             ),
             // Mittel-Listen gehen leer in den Ausfall, blenden aber keine Quelle aus.
             ("personal", &[]),
