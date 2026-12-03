@@ -44,6 +44,12 @@ orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorhe
 Eine Organisation gibt Helfenden zwei feste Links, auch als QR-Code; die Seite hinter dem QR der
 Einladung (`/helfer`, `frontend/src/geraet/helferBezug.ts`) zeigt beide unter „Noch keine App?“
 (LLH-2373, [ADR-0150](../architektur/entscheidungen/ADR-0150-helfende-bekommen-die-helfer-app-ueber-einen-oeffentlichen-testflight-link-und-apk-kanaele-mit-selbst-updater.md)).
+Vorab, ohne laufende Einladung, gibt sie die Seite **„Helfer-App“ der Website** weiter
+(`https://lifeline-hub.de/helfer-app/`, LLH-2385): TestFlight-Link und die feste APK je Kanal
+(Wahl Stabil, Beta, Alpha; Vorgabe Beta), je als QR-Code mit drei Schritten, druckbar als Blatt
+mit dem gewählten Kanal. Die Weiche verweist mit „Installationsanleitung“ dorthin. Die Links der
+Website sind eine Kopie (`website/src/daten/helfer-app.json`); ändert sich ein Link in
+`helferBezug.ts`, schlägt der Wächter `helferBezug.guard.test.ts` an, bis die Kopie nachgezogen ist.
 
 - **iPhone:** über TestFlight, nicht im App Store. Der Bau lädt jeden Stand in die App „Lifeline
   Helfer“ in App Store Connect.

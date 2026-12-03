@@ -1,0 +1,20 @@
+{
+  "testflight": "https://testflight.apple.com/join/BHQQMKzq",
+  "android": [
+    {
+      "kanal": "stabil",
+      "name": "Stabil",
+      "url": "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-stabil/lifeline-helfer.apk"
+    },
+    {
+      "kanal": "beta",
+      "name": "Beta",
+      "url": "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-beta/lifeline-helfer.apk"
+    },
+    {
+      "kanal": "alpha",
+      "name": "Alpha",
+      "url": "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-alpha/lifeline-helfer.apk"
+    }
+  ]
+}
