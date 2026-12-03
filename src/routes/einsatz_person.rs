@@ -1742,7 +1742,7 @@ pub async fn status_wechsel(
     JsonBody(body): JsonBody<StatusBody>,
 ) -> Result<Json<PersonAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    parse_enum(PersonStatus::parse, &body.status, "Unbekannter Status")?;
+    let neu = parse_enum(PersonStatus::parse, &body.status, "Unbekannter Status")?;
     let vorher = repo::laden(&state.pool, einsatz_id, person_id).await?;
     if vorher.storniert_at.is_some() {
         return Err(AppError::Conflict(
@@ -1757,16 +1757,30 @@ pub async fn status_wechsel(
         )));
     }
     // Nur aus dem gelesenen Status (409 bei einem parallelen Wechsel): sonst alarmierten zwei
-    // gleichzeitige Wechsel auf vermisst doppelt.
-    repo::wechsle_status(
-        &state.pool,
-        einsatz_id,
-        person_id,
-        vorher.status.as_str(),
-        &body.status,
-        ctx.benutzer.id,
-    )
-    .await?;
+    // gleichzeitige Wechsel auf vermisst doppelt. LLH-2386: „abgemeldet“/„verstorben“ beendet im
+    // selben Vorgang die Registrierung an einer Betreuungsstelle.
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let benutzer_id = ctx.benutzer.id;
+    let beendet = crate::write_retry!(&state.pool, |conn| {
+        repo::wechsle_status_tx(
+            conn,
+            einsatz_id,
+            person_id,
+            vorher.status.as_str(),
+            &body.status,
+            benutzer_id,
+        )
+        .await?;
+        crate::betreuung::registrierung::nach_status_beenden_tx(
+            conn,
+            einsatz_id,
+            person_id,
+            neu,
+            benutzer_id,
+            startwert,
+        )
+        .await
+    })?;
 
     // E‑3: bei verstorben/abgemeldet → UHS-Auto-Austritt (sequenziell, eigene ETB-Spur).
     if matches!(body.status.as_str(), "verstorben" | "abgemeldet") {
@@ -1791,6 +1805,12 @@ pub async fn status_wechsel(
         ),
     )
     .await;
+    if let Some(beendet) = &beendet {
+        super::betreuung::publiziere_nachgefuehrt(&state, einsatz_id, &beendet.etb_ids, true);
+        if let Some(neu) = beendet.nachgerueckt {
+            sse_person(&state, einsatz_id, neu);
+        }
+    }
     sse_person(&state, einsatz_id, person_id);
     if body.status == PersonStatus::Vermisst.as_str() {
         melde_vermisst(&state, einsatz_id, person_id, ctx.benutzer.id).await;
@@ -2844,14 +2864,22 @@ pub async fn abgleich_entscheiden(
             "Abgleich ist bereits entschieden".into(),
         ));
     }
-    let entschieden = abgleich_repo::entscheide(
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let (entschieden, beendet) = abgleich_repo::entscheide(
         &state.pool,
         einsatz_id,
         abgleich_id,
         &body.entscheidung,
         ctx.benutzer.id,
+        startwert,
     )
     .await?;
+    if let Some(beendet) = &beendet {
+        super::betreuung::publiziere_nachgefuehrt(&state, einsatz_id, &beendet.etb_ids, true);
+        if let Some(neu) = beendet.nachgerueckt {
+            sse_person(&state, einsatz_id, neu);
+        }
+    }
 
     if body.entscheidung == "bestaetigt" {
         let vermisst = repo::laden(&state.pool, einsatz_id, abgleich.vermisst_person_id).await?;

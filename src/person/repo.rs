@@ -687,8 +687,36 @@ pub async fn wechsle_status(
     Ok(())
 }
 
+/// [`wechsle_status`] in einer laufenden Transaktion (LLH-2386): der Wechsel und seine Folgen an
+/// einer Betreuungsstelle fallen zusammen oder gar nicht.
+pub async fn wechsle_status_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    person_id: i64,
+    vorher: &str,
+    neuer_status: &str,
+    geaendert_von: i64,
+) -> Result<(), AppError> {
+    let betroffen = update_status(
+        &mut *conn,
+        einsatz_id,
+        person_id,
+        Some(vorher),
+        neuer_status,
+        geaendert_von,
+    )
+    .await?;
+    if betroffen == 0 {
+        laden_tx(conn, einsatz_id, person_id).await?;
+        return Err(AppError::Conflict(
+            "Der Status der Person wurde zwischenzeitlich geändert".into(),
+        ));
+    }
+    Ok(())
+}
+
 async fn update_status(
-    pool: &SqlitePool,
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
     person_id: i64,
     vorher: Option<&str>,
@@ -707,7 +735,7 @@ async fn update_status(
     .bind(person_id)
     .bind(einsatz_id)
     .bind(vorher)
-    .execute(pool)
+    .execute(executor)
     .await?
     .rows_affected())
 }
