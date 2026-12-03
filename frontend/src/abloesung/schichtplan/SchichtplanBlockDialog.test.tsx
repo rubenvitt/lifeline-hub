@@ -225,6 +225,12 @@ describe('SchichtplanBlockDialog · „nicht am Posten“ trägt den Ausweg (LLH
     expect(onWechsel).toHaveBeenCalledWith(b);
   });
 
+  it('an einer Einheit heißt der Ausweg „Ablösung vollziehen“', () => {
+    const { dialog } = zeige(block(), { onWechsel: vi.fn(), wechselText: 'Ablösung vollziehen' });
+    const knopf = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-wechsel"]')!;
+    expect(knopf).toHaveTextContent('Ablösung vollziehen');
+  });
+
   it('ohne Befund bleibt „Wechsel vollziehen“ bei den Knöpfen unten', () => {
     const { dialog } = zeige(block(), { onWechsel: vi.fn() });
     const knopf = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-wechsel"]')!;

@@ -351,7 +351,9 @@ test.describe('fremde Rhythmusänderung', () => {
  * 390 px in `komfortabel` (252 px Inhalt) und `handschuh` (226 px Inhalt).
  */
 for (const dichte of ['komfortabel', 'handschuh'] as const) {
-  test(`Ablösung (mobil, ${dichte}): die längste Schichtlänge bleibt einzeilig`, async ({ page }) => {
+  test(`Ablösung (mobil, ${dichte}): die längste Schichtlänge bleibt einzeilig`, async ({
+    page,
+  }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await anmelden(page, { startseite: false });

@@ -87,8 +87,13 @@ interface SchichtplanBlockDialogProps {
   loeschFehler?: unknown;
   onSpeichern: (s: BlockSpeichern) => Promise<unknown>;
   onLoeschen?: (block: SchichtplanBlock) => void;
-  /** Wechsel aus dem Plan an einer UHS oder in der Pause (LLH-1555); fehlt = nicht möglich. */
+  /**
+   * Wechsel aus dem Plan an einer UHS oder in der Pause (LLH-1555), an einer Einheit der Vollzug
+   * ihrer Ablösung (LLH-2418); fehlt = nicht möglich.
+   */
   onWechsel?: (block: SchichtplanBlock) => void;
+  /** Beschriftung des Wechsel-Knopfs, Vorgabe „Wechsel vollziehen“. */
+  wechselText?: string;
   /** „Als nächsten Block kopieren“; ohne gibt es den Knopf nicht. */
   onKopieren?: (block: SchichtplanBlock) => void;
   kopierenLaeuft?: boolean;
@@ -118,6 +123,7 @@ export default function SchichtplanBlockDialog({
   onSpeichern,
   onLoeschen,
   onWechsel,
+  wechselText = 'Wechsel vollziehen',
   onKopieren,
   kopierenLaeuft,
   kopierFehler,
@@ -348,7 +354,7 @@ export default function SchichtplanBlockDialog({
                       disabled={wechselGesperrt}
                       onClick={() => onWechsel(block)}
                     >
-                      Wechsel vollziehen
+                      {wechselText}
                     </Button>
                   )}
               </div>
@@ -462,7 +468,7 @@ export default function SchichtplanBlockDialog({
             onClick={() => onWechsel(block)}
             style={{ marginTop: token.marginSM, marginInlineEnd: token.marginSM }}
           >
-            Wechsel vollziehen
+            {wechselText}
           </Button>
         )}
         {block && onLoeschen && darfSchreiben && (

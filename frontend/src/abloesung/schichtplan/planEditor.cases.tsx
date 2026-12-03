@@ -7,7 +7,7 @@ import { ApiError } from '../../api/client';
 import { oeffneKontextmenue } from '../../test/kontextmenue';
 import { waehleMenueEintrag } from '../../test/menue';
 import { waehle } from '../../test/auswahlListe';
-import { setzeViewportBreite } from '../../test/viewport';
+import { setzeViewportBreite, setzeZeigerGrob } from '../../test/viewport';
 
 dayjs.extend(utc);
 
@@ -348,6 +348,16 @@ export function planEditorFaelle(h: PlanEditorHuelle): void {
       await userEvent.click(klappe);
       expect(klappe).toHaveAttribute('aria-expanded', 'true');
       expect(within(leiste).getByRole('textbox', { name: 'Personen suchen' })).toBeInTheDocument();
+    });
+
+    it('auch ab xl zugeklappt, wenn der Zeiger grob ist (Tablet mit Finger)', async () => {
+      setzeZeigerGrob(true);
+      h.zeige();
+      const leiste = await screen.findByRole('complementary', { name: 'Personen zum Einteilen' });
+      expect(within(leiste).getByRole('button', { name: 'Personen' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
     });
 
     it('ab xl steht die Leiste offen neben dem Raster', async () => {

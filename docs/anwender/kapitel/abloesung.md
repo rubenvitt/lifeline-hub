@@ -206,14 +206,16 @@ Für Einsatzleitung und Führungspersonal:
    gilt dessen Vorgabe.
 5. Personen einteilen: aus der Leiste „Personen“ rechts einen Namen auf den Block ziehen. Die
    Leiste ordnet nach „Verfügbar“ (im Einsatz, ohne Einheit und UHS), „Im Einsatz“, „Stamm“ (im
-   Dienst, noch nicht im Einsatz) und „Helfer“; „Name“ sucht. Auf dem Tablet steht die Leiste
-   zugeklappt unter dem Raster, damit das Raster die Breite bekommt; „Personen“ klappt sie auf.
+   Dienst, noch nicht im Einsatz) und „Helfer“; „Name“ sucht. Auf dem Tablet und in schmalen
+   Fenstern steht die Leiste zugeklappt unter dem Raster, damit das Raster die Breite bekommt; „Personen“ klappt sie auf.
    Ohne Ziehen geht es über das Feld „Personen“ im Dialog des Blocks.
 6. Einen Block wählen, um ihn zu bearbeiten: „Posten“, „Beginn“ und „Ende“, „Personen“, „Soll“,
    unter „Qualifikationssoll“ die geforderten Qualifikationen und unter „Notiz“ eine Notiz. Der
    Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mind. 1 Rettungssanitäter“; „Qualifikation
    fordern“ fügt eine Zeile hinzu, ohne Zeile hat der Block keins. Darüber stehen offene Plätze und
-   Befunde in Worten. Steht dort „nicht am Posten“, trägt der Befund den Knopf „Wechsel vollziehen“.
+   Befunde in Worten. Steht dort „nicht am Posten“, trägt der Befund den Ausweg: an einer UHS
+   oder in der Pause „Wechsel vollziehen“, an einer Einheit mit offener Ablösung „Ablösung
+   vollziehen“.
    „Speichern“ übernimmt, „Block löschen“ entfernt den Block.
 7. Die nächste Schicht am selben Posten: im Dialog „Als nächsten Block kopieren“. Der neue Block
    beginnt am Ende des gewählten, dauert gleich lang und übernimmt Soll und Qualifikationssoll, aber

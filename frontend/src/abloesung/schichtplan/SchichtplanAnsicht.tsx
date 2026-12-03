@@ -375,6 +375,14 @@ export default function SchichtplanAnsicht({
     },
     wechsel: {
       canWechsel: wechselMoeglich,
+      vollzug: (b) => {
+        if (!darfSchreiben || !onVollziehen) return undefined;
+        const eintrag = plan?.wechsel
+          .flatMap((w) => w.eintraege)
+          .find((e) => e.block_id === b.id && e.art === 'einheit' && e.stand === 'offen');
+        const id = eintrag?.abloesung_id;
+        return id != null ? () => onVollziehen(id) : undefined;
+      },
       renderLeiste: (griff) =>
         plan && (
           <SchichtplanWechselLeiste

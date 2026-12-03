@@ -2408,9 +2408,7 @@ test('Organigramm (Beobachter): Namen, Klappziele und Drucken folgen der Staffel
 // `align-items`/Schrumpfen darin drückte die Knöpfe unter den Boden, ohne dass eine
 // Größen-Prop im Quelltext stünde. ZWEI Schichten, damit die Karten als Schleife belegt sind.
 
-test('Ablösung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
-  page,
-}) => {
+test('Ablösung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(FUEKW);
   await anmelden(page);

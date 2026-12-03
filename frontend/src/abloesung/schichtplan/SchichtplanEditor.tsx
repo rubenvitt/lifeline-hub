@@ -79,6 +79,11 @@ export interface SchichtplanEditorCache<P> {
 /** Wechsel aus dem Plan (LLH-1555, nur im Einsatz). */
 export interface SchichtplanEditorWechsel {
   canWechsel: (block: SchichtplanBlock) => boolean;
+  /**
+   * An einer Einheit: der Vollzug ihrer offenen Ablösung zu diesem Block (LLH-2418, Ausweg aus
+   * „nicht am Posten“); fehlt = keiner offen.
+   */
+  vollzug?: (block: SchichtplanBlock) => (() => void) | undefined;
   /** Die Wechsel-Leiste über dem Raster; `griff` öffnet den Wechsel eines Blocks, falls möglich. */
   renderLeiste: (griff: (blockId: number) => (() => void) | undefined) => ReactNode;
   renderDialog: (blockId: number, onSchliessen: () => void) => ReactNode;
@@ -183,10 +188,11 @@ export default function SchichtplanEditor<P>({
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
-  const { istSchmal, abBreite } = useViewport();
-  // Die Leiste „Personen“ steht erst ab xl neben dem Raster; darunter (Tablet) zugeklappt darunter,
-  // das Raster bekommt die Breite (LLH-2418, A5).
-  const nebeneinander = abBreite('xl');
+  const { istSchmal, abBreite, istBeruehrung } = useViewport();
+  // Die Leiste „Personen“ steht nur am breiten Fenster mit Maus neben dem Raster. Unter xl und auf
+  // dem Tablet (grober Zeiger, auch über xl) zugeklappt darunter, das Raster bekommt die Breite
+  // (LLH-2418, A5).
+  const nebeneinander = abBreite('xl') && !istBeruehrung;
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // Für Antworten, die nach einem Dialogwechsel eintreffen (Kopie als nächsten Block).
   const dialogJetzt = useRef(dialog);
@@ -377,6 +383,22 @@ export default function SchichtplanEditor<P>({
   };
   const openWechsel = (b: SchichtplanBlock) => setDialog({ art: 'wechsel', blockId: b.id });
   const dialogBlock = dialog?.art === 'block' ? blockVon(dialog.blockId) : null;
+  // Ausweg im Block-Dialog: Wechsel an UHS/Pause, an einer Einheit der Vollzug ihrer Ablösung.
+  const wechselImDialog = (
+    b: SchichtplanBlock | null,
+  ): { onWechsel?: (b: SchichtplanBlock) => void; wechselText?: string } => {
+    if (!b || !wechsel) return {};
+    if (wechsel.canWechsel(b)) return { onWechsel: openWechsel };
+    const vollzug = wechsel.vollzug?.(b);
+    if (!vollzug) return {};
+    return {
+      onWechsel: () => {
+        setDialog(null);
+        vollzug();
+      },
+      wechselText: 'Ablösung vollziehen',
+    };
+  };
   // Kontextmenü eines Blocks (LLH-1600): „Als nächsten Block kopieren“ ohne Dialog, die Kopie
   // erscheint im Raster; ein Fehler steht über dem Raster wie bei einem Zug.
   const kopiereStill = (block: SchichtplanBlock) => {
@@ -566,7 +588,7 @@ export default function SchichtplanEditor<P>({
           onKopieren={kopiereAlsNaechsten}
           kopierenLaeuft={kopierenMut.isPending}
           kopierFehler={kopierenMut.error}
-          onWechsel={dialogBlock && wechsel?.canWechsel(dialogBlock) ? openWechsel : undefined}
+          {...wechselImDialog(dialogBlock)}
           onSchliessen={() => setDialog(null)}
         />
       )}

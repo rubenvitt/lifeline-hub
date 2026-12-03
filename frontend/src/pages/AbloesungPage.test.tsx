@@ -1993,6 +1993,44 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
     expect(within(dialog).getByRole('button', { name: 'Vollziehen' })).toBeInTheDocument();
   });
 
+  it('„nicht am Posten“ an einer Einheit führt aus dem Block-Dialog in den Vollzug der Ablösung (LLH-2418, A5)', async () => {
+    laufendLiefert([schicht({ id: 40, einheit_id: 11, einheit_name: 'Florian 1' })]);
+    fetchSchichtplan.mockResolvedValue({
+      ...PLAN,
+      bloecke: [
+        {
+          ...PLAN.bloecke[0],
+          personen: [{ personal_id: 21, name: 'Cora', befunde: [{ art: 'abweichung' }] }],
+          personen_anzahl: 1,
+        },
+        ...PLAN.bloecke.slice(1),
+      ],
+      wechsel: [
+        {
+          zeitpunkt: PLAN.bloecke[0].von,
+          minute: 29_000_000,
+          eintraege: [{ art: 'einheit', stand: 'offen', block_id: 1, abloesung_id: 40 }],
+        },
+      ],
+    });
+    renderPage('/einsaetze/1/abloesung?ansicht=plan');
+    const block = await waitFor(() => {
+      const b = document.querySelector<HTMLElement>('[data-lfh="schichtplan-block"]');
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    await userEvent.click(block);
+    const befunde = await waitFor(() => {
+      const b = document.querySelector<HTMLElement>('[data-lfh="schichtplan-block-befunde"]');
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    expect(befunde).toHaveTextContent('Cora: nicht am Posten');
+    await userEvent.click(within(befunde).getByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Vollziehen' })).toBeInTheDocument();
+  });
+
   it('ist die Schicht der Leiste noch nicht unter den laufenden, sagt der Vollzug das, statt stumm zu bleiben (LLH-1555)', async () => {
     const minute = 29_000_000;
     laufendLiefert([]);
