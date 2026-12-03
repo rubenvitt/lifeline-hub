@@ -12,7 +12,7 @@ import { istZuLang, zeichenGrenze } from '../components/zeichenGrenze';
 import { useOhneVerbindung } from '../offline/verbindung';
 import { kontamination as KONTAMINATION } from '../theme/statusFarben';
 import { Status } from '../components/instrument/Status';
-import { OhneAngabeKnopf, type AngabeOrte } from './ohneAngabe';
+import { ANGABE_FELD_ATTR, OhneAngabeKnopf, type AngabeOrte } from './ohneAngabe';
 
 /**
  * Die Kopfzeile des Patientenkopfs (LLH-1326, design.md D3/D14): PAT-Nummer und Kontamination.
@@ -262,13 +262,15 @@ export default function PatKennzeichen({
     >
       {schreibt
         ? patHier && (
-            <PatNummerAngabe
-              einsatzId={einsatzId}
-              person={person}
-              onGeschrieben={onGeschrieben}
-              onOeffnen={() => orte?.oeffnet('pat', 'raster')}
-              onSchliessen={() => orte?.schliesst('pat')}
-            />
+            <span {...{ [ANGABE_FELD_ATTR]: 'pat' }} style={{ display: 'contents' }}>
+              <PatNummerAngabe
+                einsatzId={einsatzId}
+                person={person}
+                onGeschrieben={onGeschrieben}
+                onOeffnen={() => orte?.oeffnet('pat', 'raster')}
+                onSchliessen={() => orte?.schliesst('pat')}
+              />
+            </span>
           )
         : pat && (
             <span data-lfh="pat-nummer" style={{ ...monoStil('mono'), color: rollen.text }}>
@@ -277,13 +279,15 @@ export default function PatKennzeichen({
           )}
       {schreibt
         ? kontHier && (
-            <KontaminationAngabe
-              einsatzId={einsatzId}
-              person={person}
-              onGeschrieben={onGeschrieben}
-              onOeffnen={() => orte?.oeffnet('kontamination', 'raster')}
-              onSchliessen={() => orte?.schliesst('kontamination')}
-            />
+            <span {...{ [ANGABE_FELD_ATTR]: 'kontamination' }} style={{ display: 'contents' }}>
+              <KontaminationAngabe
+                einsatzId={einsatzId}
+                person={person}
+                onGeschrieben={onGeschrieben}
+                onOeffnen={() => orte?.oeffnet('kontamination', 'raster')}
+                onSchliessen={() => orte?.schliesst('kontamination')}
+              />
+            </span>
           )
         : k === 'ja' && <Status darstellung={KONTAMINATION} />}
       {bedienbar && ohneVerbindung && (

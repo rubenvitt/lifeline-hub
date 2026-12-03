@@ -1,5 +1,5 @@
 import { Button, Typography } from 'antd';
-import { useCallback, useMemo, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { leerKnopfStil } from '../components/InlineAngabe';
 import { useRollen } from '../components/instrument';
 
@@ -20,27 +20,49 @@ export interface AngabeOrte {
   schliesst: (feld: string) => void;
 }
 
+/** Hülle einer Angabe im Raster: Ziel des Fokus, wenn sie aus der Zeile dorthin umzieht. */
+export const ANGABE_FELD_ATTR = 'data-angabe-feld';
+
 /**
  * Ein offenes Feld bleibt an seinem Ort, bis es schließt (Regel aus `Personendaten`): ein neuer
  * Stand, der den Wert setzt oder leert, hinge es sonst aus, und der Entwurf wäre still weg.
+ *
+ * Zieht eine Angabe nach dem Speichern aus der Zeile ins Raster, verschwindet ihr Knopf samt
+ * Fokus; der Fokus folgt ihr dann an ihren Platz (Hülle mit {@link ANGABE_FELD_ATTR}). Steht er
+ * schon woanders (abgebrochen, weitergegangen), bleibt er dort.
  */
 export function useAngabeOrte(): AngabeOrte {
   const [offen, setOffen] = useState<ReadonlyMap<string, AngabeOrt>>(() => new Map());
-  const oeffnet = useCallback(
-    (feld: string, ort: AngabeOrt) =>
-      setOffen((m) => (m.get(feld) === ort ? m : new Map(m).set(feld, ort))),
-    [],
-  );
-  const schliesst = useCallback(
-    (feld: string) =>
-      setOffen((m) => {
-        if (!m.has(feld)) return m;
-        const n = new Map(m);
-        n.delete(feld);
-        return n;
-      }),
-    [],
-  );
+  const [umzug, setUmzug] = useState<string | null>(null);
+  /** Aus der Zeile geöffnete Felder, ohne Render lesbar (für den Umzug beim Schließen). */
+  const ausZeile = useRef(new Set<string>());
+  const oeffnet = useCallback((feld: string, ort: AngabeOrt) => {
+    if (ort === 'zeile') ausZeile.current.add(feld);
+    else ausZeile.current.delete(feld);
+    setOffen((m) => (m.get(feld) === ort ? m : new Map(m).set(feld, ort)));
+  }, []);
+  const schliesst = useCallback((feld: string) => {
+    if (ausZeile.current.delete(feld)) setUmzug(feld);
+    setOffen((m) => {
+      if (!m.has(feld)) return m;
+      const n = new Map(m);
+      n.delete(feld);
+      return n;
+    });
+  }, []);
+  useEffect(() => {
+    if (umzug == null) return;
+    const rahmen = requestAnimationFrame(() => {
+      setUmzug(null);
+      const aktiv = document.activeElement;
+      if (aktiv != null && aktiv !== document.body && aktiv.isConnected) return;
+      document
+        .querySelector<HTMLElement>(`[${ANGABE_FELD_ATTR}="${umzug}"]`)
+        ?.querySelector<HTMLElement>('button, [tabindex]:not([tabindex="-1"])')
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(rahmen);
+  }, [umzug]);
   return useMemo(
     () => ({
       ort: (feld, gesetzt) => offen.get(feld) ?? (gesetzt ? 'raster' : 'zeile'),

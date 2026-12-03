@@ -5,8 +5,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type Dispatch,
   type ReactNode,
   type Ref,
+  type SetStateAction,
 } from 'react';
 import type { Uhs } from '../api/types';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
@@ -91,6 +93,11 @@ interface BetroffeneZeileProps {
    * hat. Das Feld bleibt stehen, falls die Maske etwas nicht kennt (Maßnahmen, UHS, Entlassung).
    */
   onMaske?: (vorbelegung: MaskenVorbelegung) => void;
+  /**
+   * Der Entwurf, von der Seite gehalten (LLH-2420): die Zeile steht im Rahmen der Liste, die bei
+   * einem Reiter- oder Ansichtswechsel neu montiert; der getippte Text bleibt trotzdem stehen.
+   */
+  entwurf?: readonly [string, Dispatch<SetStateAction<string>>];
 }
 
 /** Der Grund eines unerkannten Wortblocks aus `parsePersonBefehl` (LLH-1767). */
@@ -216,6 +223,7 @@ export default function BetroffeneZeile({
   zuletzt,
   feldRef,
   onMaske,
+  entwurf,
 }: BetroffeneZeileProps) {
   const { token, rollen } = useRollen();
   const { istSchmal } = useViewport();
@@ -223,7 +231,8 @@ export default function BetroffeneZeile({
   const kuerzelId = useId();
   const eigenesFeld = useRef<InputRef>(null);
   const sendetRef = useRef(false);
-  const [text, setText] = useState('');
+  const eigenerEntwurf = useState('');
+  const [text, setText] = entwurf ?? eigenerEntwurf;
   /** Kürzel-Hinweis unter `md` aufgeklappt? Ab `md` steht er, solange das Feld den Fokus hat. */
   const [kuerzelOffen, setKuerzelOffen] = useState(false);
   /** Fokus im Feld: ab `md` zeigt nur er die Kürzel (LFH-1078, zeigen statt erklären). */
@@ -262,7 +271,15 @@ export default function BetroffeneZeile({
     }
     setVersuchFehler(null);
     setText((aktuell) => (aktuell === abgeschickt ? '' : aktuell));
-    requestAnimationFrame(() => eigenesFeld.current?.focus());
+    // Hat ein Reiterwechsel die Zeile neu montiert (die neue Person passt nicht zum Reiter), ist
+    // `eigenesFeld` leer: dann trägt das Feld der Seite die neue Zeile (LLH-2420).
+    requestAnimationFrame(() => {
+      const seitenFeld =
+        feldRef && typeof feldRef !== 'function'
+          ? (feldRef as { current: InputRef | null }).current
+          : null;
+      (eigenesFeld.current ?? seitenFeld)?.focus();
+    });
   }
 
   const leer = befehl.leer;

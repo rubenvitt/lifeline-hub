@@ -55,7 +55,7 @@ import PatKennzeichen, {
   kontaminationGesetzt,
   patGesetzt,
 } from './PatKennzeichen';
-import { OhneAngabeKnopf, OhneAngabeZeile, useAngabeOrte } from './ohneAngabe';
+import { ANGABE_FELD_ATTR, OhneAngabeKnopf, OhneAngabeZeile, useAngabeOrte } from './ohneAngabe';
 import { AnlassPaneel, MassnahmePaneel, TransportPaneel } from './PatientenkopfPaneele';
 import { istAngetroffen } from './personenBilanz';
 import { ZustandSchreiben } from './personenSpalten';
@@ -439,14 +439,16 @@ export default function Patientenkopf({
               Stand; leer und bedienbar steht „+ Versorgt von“ in der Zeile „Ohne Angabe“. */}
           {versorgtImRaster && (
             <Datenfeld label="Versorgt von">
-              <VersorgtVon
-                einsatzId={einsatzId}
-                person={person}
-                bedienbar={versorgtBedienbar}
-                onGeschrieben={onGeschrieben}
-                onOeffnen={() => orte.oeffnet('versorgt', 'raster')}
-                onSchliessen={() => orte.schliesst('versorgt')}
-              />
+              <div {...{ [ANGABE_FELD_ATTR]: 'versorgt' }}>
+                <VersorgtVon
+                  einsatzId={einsatzId}
+                  person={person}
+                  bedienbar={versorgtBedienbar}
+                  onGeschrieben={onGeschrieben}
+                  onOeffnen={() => orte.oeffnet('versorgt', 'raster')}
+                  onSchliessen={() => orte.schliesst('versorgt')}
+                />
+              </div>
             </Datenfeld>
           )}
 

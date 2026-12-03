@@ -1432,6 +1432,19 @@ describe('PersonenPage', () => {
   describe('Erfassungszeile /person', () => {
     const feld = () => screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
 
+    it('der Entwurf übersteht den Reiterwechsel (die Liste montiert neu, LLH-2420)', async () => {
+      render(einsatzAktiv, []);
+      await userEvent.type(
+        await screen.findByRole('textbox', { name: 'Kurzeingabe Person' }),
+        'Kowalski sk3',
+      );
+      await userEvent.click(screen.getByRole('tab', { name: /^Erfasst/ }));
+      expect(await screen.findByRole('tab', { name: /^Erfasst/, selected: true })).toBeVisible();
+      expect(feld()).toHaveValue('Kowalski sk3');
+      await userEvent.click(screen.getByRole('tab', { name: /^Alle/ }));
+      expect(feld()).toHaveValue('Kowalski sk3');
+    });
+
     it('erfasst in Serie: EIN POST mit Sichtung und client_id, Feld leer, Fokus bleibt, Quittung aus der Antwort', async () => {
       const koerper: Record<string, unknown>[] = [];
       const antworten = [

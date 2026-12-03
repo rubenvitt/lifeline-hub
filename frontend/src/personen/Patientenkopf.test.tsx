@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../api/queryKeys';
 import { PERSON_ZUSTAND_MAX, VERLAUFSNOTIZ_MAX } from '../api/eingabegrenzen';
@@ -906,6 +907,34 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
       expect(gepatcht).toEqual([{ pat_nummer: 'A-4711', erwartet: { pat_nummer: null } }]),
     );
     await waitFor(() => expect(onGeschrieben).toHaveBeenCalledTimes(1));
+  });
+
+  it('der Fokus folgt der PAT-Nummer aus der Zeile „Ohne Angabe“ an ihren Platz (LLH-2420)', async () => {
+    function MitStand() {
+      const [p, setP] = useState({ ...basis } as PersonDetail);
+      return (
+        <Patientenkopf
+          einsatzId={1}
+          person={p}
+          darfSchreiben
+          onGeschrieben={() => setP((alt) => ({ ...alt, pat_nummer: 'A-4711' }))}
+        />
+      );
+    }
+    renderMitProviders(<MitStand />);
+    const kopf = screen.getByRole('region', { name: 'Patientenkopf' });
+    await userEvent.click(within(kopf).getByRole('button', { name: 'PAT-Nummer eintragen' }));
+    await userEvent.type(
+      within(kopf).getByRole('textbox', { name: 'PAT-Nummer' }),
+      'A-4711{Enter}',
+    );
+    await waitFor(() => expect(within(kopf).getByText(/A-4711/)).toBeInTheDocument());
+    expect(within(kopf).queryByRole('button', { name: 'PAT-Nummer eintragen' })).toBeNull();
+    await waitFor(() =>
+      expect(kopf.querySelector('[data-angabe-feld="pat"]')?.contains(document.activeElement)).toBe(
+        true,
+      ),
+    );
   });
 
   it('zählt die PAT-Nummer gegen die Servergrenze und sendet Überlänge nicht', async () => {

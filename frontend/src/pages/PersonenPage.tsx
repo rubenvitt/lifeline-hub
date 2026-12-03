@@ -2,7 +2,16 @@ import { IconKreuz } from '../icons';
 import { Alert, App, Breadcrumb, Button, Checkbox, Flex, type InputRef } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SetStateAction,
+} from 'react';
 import {
   lagekartePfad,
   passListeDruckPfad,
@@ -226,6 +235,30 @@ export default function PersonenPage() {
   /** Was „Maske“ in der Kurzeingabe mitnimmt (LLH-2420); geräumt beim Schließen der Maske. */
   const [vorbelegung, setVorbelegung] = useState<MaskenVorbelegung | null>(null);
   const feldRef = useRef<InputRef>(null);
+  /**
+   * Der Entwurf der Kurzeingabe (LLH-2420): die Zeile steht im Rahmen der Liste, die je Reiter neu
+   * montiert; der Text gehört deshalb der Seite. Je Einsatz eigen (LLH-1154): ein später
+   * eintreffendes Leeren aus Einsatz A trifft den Entwurf in B nicht.
+   */
+  const [kurzEntwurf, setKurzEntwurf] = useState<{ einsatzId: number; text: string }>({
+    einsatzId,
+    text: '',
+  });
+  const aktuellerEinsatz = useRef(einsatzId);
+  useEffect(() => {
+    aktuellerEinsatz.current = einsatzId;
+  }, [einsatzId]);
+  const kurzText = kurzEntwurf.einsatzId === einsatzId ? kurzEntwurf.text : '';
+  const setKurzText = useCallback(
+    (wert: SetStateAction<string>) => {
+      if (einsatzId !== aktuellerEinsatz.current) return;
+      setKurzEntwurf((alt) => {
+        const vorher = alt.einsatzId === einsatzId ? alt.text : '';
+        return { einsatzId, text: typeof wert === 'function' ? wert(vorher) : wert };
+      });
+    },
+    [einsatzId],
+  );
   // Die Sicht ist Zustand der Adresse (LLH-1826, Entwurf D4): sie überlebt Weg und Zurück, eine
   // Sprungmarke zeigt genau ihre Sicht, ein anderer Einsatz ist eine andere Adresse.
   const [sicht, setzeSicht] = usePersonenSicht();
@@ -1107,6 +1140,7 @@ export default function PersonenPage() {
       <BetroffeneZeile
         key={einsatzId}
         feldRef={feldRef}
+        entwurf={[kurzText, setKurzText]}
         uhsListe={uhsListe}
         laeuft={
           anlegenMutation.isPending &&

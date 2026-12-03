@@ -148,7 +148,9 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   },
   // Einsatzmodule (LLH-1970).
   'personen/personenSpalten.tsx': {
-    anzahl: 9,
+    // LLH-2420 (B3): Verbleib, Fundort und Vermerk mit fester Breite neben der Fließspalte
+    // Person, damit die Vorgabe je Reiter am Fükw ohne Querrollen steht (`fliessBreite`).
+    anzahl: 12,
     grund: 'Spaltenbreiten der Betroffenenliste und der nur vorgelesene Spaltenkopf (1 px)',
   },
   'personen/BetroffeneZeile.tsx': { anzahl: 1, grund: 'nur vorgelesener Text (1 px)' },
