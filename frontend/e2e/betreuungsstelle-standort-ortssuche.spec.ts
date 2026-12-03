@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
+import { dialogSteht, eingeblendet } from './dialog-kern';
 
 /**
  * LLH-1121, Spec `ortsfeld` und `betreuung-lagekarte`: der Standort einer Betreuungsstelle kommt
@@ -73,17 +74,21 @@ test('Betreuungsstelle anlegen: gewählter Standort verortet, Marker auf der Lag
 
   await page.goto(`/einsaetze/${e}/betreuung`);
   await page.getByRole('button', { name: 'Betreuungsstelle anlegen' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Betreuungsstelle anlegen' });
+  // Erst im stehenden Dialog klicken (`dialog-kern.ts`): in der Zoom-Einblendung ging der Klick
+  // auf „Weitere Angaben“ unter Last verloren, das Ortsfeld erschien nie (CI #1960).
+  const dialog = await dialogSteht(page, 'Betreuungsstelle anlegen');
   await dialog.getByLabel('Bezeichnung').fill('NU Sporthalle');
   await dialog.getByRole('button', { name: /Weitere Angaben/ }).click();
   const standort = dialog.getByRole('textbox', { name: 'Standort' });
   await standort.fill('Sportplatzweg 3');
   // Enter im Ortsfeld sucht und legt nicht an: der Dialog bleibt offen.
   await standort.press('Enter');
-  await dialog
+  // Der Treffer steht im eben aufgeklappten Bereich „Weitere Angaben“: erst klicken, wenn das
+  // Aufklappen durch ist, sonst wandert er unter dem Zeiger und der Klick übernimmt nichts.
+  const treffer = dialog
     .getByRole('list', { name: 'Treffer' })
-    .getByRole('button', { name: /Sportplatzweg 3, 12345/ })
-    .click();
+    .getByRole('button', { name: /Sportplatzweg 3, 12345/ });
+  await (await eingeblendet(treffer)).click();
   expect(anfragen).toEqual(['Sportplatzweg 3']);
   await expect(standort).toHaveValue(TREFFER.kurz);
   await expect(dialog.getByRole('group', { name: 'Karte: Standort' })).toBeVisible();
