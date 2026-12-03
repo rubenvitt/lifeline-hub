@@ -12,6 +12,7 @@ gilt_fuer:
   - scripts/check-adr-nummern.sh
 herleitung:
   - Zunder LLH-2210 (Teil b; Ansatz „Prüf-App + pull_request_target“ gewählt von Ruben, 02.12.2026)
+  - Zunder LLH-2368 (Übergang entfernt, Ausnahme Wächter-Status; freigegeben von Ruben, 03.12.2026)
   - docs/betrieb/pruef-app.md
 ---
 
@@ -21,8 +22,8 @@ herleitung:
 
 - MUST: `Migrationsnummern` und `ADR-Nummern` sind Check-Runs der Prüf-App aus
   `pflichtnummern.yml` (`pull_request_target`) und `migrationen-kanal.yml` (nach einem Push).
-  Nach der Umstellung verlangt das Ruleset von `alpha` sie als Quelle (`integration_id`,
-  `scripts/ruleset-pruefen.sh` mit `PRUEF_APP_ID`).
+  Das Ruleset von `alpha` verlangt sie als Quelle (`integration_id`, `scripts/ruleset-pruefen.sh`;
+  ohne `PRUEF_APP_ID` ist der Wächter rot). Fehlt `PRUEF_APP_CLIENT_ID`, sind beide Läufe rot.
 - MUST NOT: `pflichtnummern.yml` checkt den Kopf des PRs aus oder führt eine Datei aus ihm aus;
   die Prüfskripte kommen vom Ziel-Branch und lesen den Kopf als Revision, NUL-getrennt.
 - MUST: Dort liest der Job `pruefen` (ohne Environment) den PR; `setzen` (`environment:
@@ -37,8 +38,9 @@ herleitung:
   `main`); jeder Job, der ihr Token erzeugt, trägt `environment: pruefung`.
 - MUST NOT: `pull_request_target` in einem anderen Workflow; die Prüf-App in einer Bypass-Liste;
   ein Prüf-App-Check an einem Fork-PR (auch nicht aus dem Kanal-Lauf).
-- SHOULD: Bis zur Umstellung (`docs/betrieb/pruef-app.md`) setzt `migrationen.yml` die alten
-  Status nur, solange `PRUEF_APP_CLIENT_ID` leer ist; danach entfallen sie samt `statuses: write`.
+- MUST NOT: `statuses: write` in einem Workflow im PR-Kontext; einzige Ausnahme der Status
+  „Rust-Suite Wächter“ (`suiten.yml`, Job `rust`, über `pr.yml`), Rest-Risiko R59 (LLH-2368).
+- SHOULD: Eine Actions-Policy erlaubt `pull_request_target` nur für `pflichtnummern.yml` (`--voll`).
 
 ## Prüfung
 
@@ -57,6 +59,7 @@ for f in .github/workflows/*.yml; do
   if grep -q '^[^#]*pull_request_target' "$f"; then echo "pull_request_target in $f"; exit 1; fi
 done
 verlange '"(Migrationsnummern|ADR-Nummern)\|pflichtnummer"' scripts/ruleset-pruefen.sh
+verbiete '^[^#]*(statuses: write|/statuses/)' .github/workflows/migrationen.yml
 for s in check-migrationen check-adr-nummern; do verlange 'ls-tree -z' "scripts/$s.sh"; done
 # Jobs, Token je Schritt, Fork-if, stop-commands und Gegenproben: scripts/ci-stufen.test.sh.
 ```
@@ -70,10 +73,8 @@ Workflow; bei Commit-Status griff eine Quellbindung am 14.11.2026 nicht.
 
 ## Konsequenzen
 
-Nach der Umstellung setzt ein PR die Pflichtnummern nicht mehr selbst: `pull_request_target`
-läuft in der Fassung von `alpha`, und das Ruleset nimmt nur die Prüf-App an. Nachtrag LLH-2211:
-**weder fälschen noch beeinflussen** kann er sie, seit der Release-Key nur im Environment
-`release` liegt und Tags geschützt sind (ADR-0132, `docs/betrieb/environments.md`). Grenzen
-(Check-Run am Commit bei Basiswechsel, übersprungene ADR-Prüfung, Schlüssel neben dem Autofix im
-Kanal-Lauf, `Schnellprüfungen` und `Server-Binary` bleiben fälschbar):
-`docs/betrieb/pruef-app.md`, „Grenzen“. Präzisiert ADR-0048, ergänzt ADR-0049 (Nachtrag dort).
+Ein PR setzt die Pflichtnummern nicht mehr selbst: `pull_request_target` läuft in der Fassung von
+`alpha`, das Ruleset nimmt nur die Prüf-App an. Seit LLH-2211 kann er sie auch nicht beeinflussen
+(Release-Key nur im Environment `release`, Tags geschützt, ADR-0132). Grenzen (Basiswechsel,
+übersprungene ADR-Prüfung, Schlüssel neben dem Autofix, fälschbare `Schnellprüfungen` und
+`Server-Binary`): `docs/betrieb/pruef-app.md`. Präzisiert ADR-0048, ergänzt ADR-0049.

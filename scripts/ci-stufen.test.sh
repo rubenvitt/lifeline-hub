@@ -632,6 +632,35 @@ perl_ohne_ende() { # <pfad>…
         if (aufruf ~ /[[:space:]]-[0-9a-ln-zA-HJ-LN-Z]*i/ && aufruf !~ /[[:space:]]--[[:space:]]/) print
       }' || true
 }
+# (d) Workflows im PR-Kontext mit `statuses: write` (oder `write-all`), je Fund „<datei>:<job>“,
+# im Kopf „<datei>:(kopf)“ (LLH-2368). Ein Status aus einem Lauf mit PR-Code ist fälschbar: der Code
+# liest das Token aus dem Runner (gleicher Benutzer, `sudo`), auch wenn es nur ein anderer Schritt in
+# der Umgebung hat. Die Pflichtnummern nimmt das Ruleset nur noch von der Prüf-App an; ohne dieses
+# Recht kann ein PR auch keinen Status für einen Check ohne Quelle setzen.
+STATUS_RECHT='^[[:space:]]*(statuses:[[:space:]]*write|permissions:[[:space:]]*write-all)([[:space:]]|$)'
+# Einzige Ausnahme: der Status „Rust-Suite Wächter“ (LLH-2153), damit der Stand einen sterbenden
+# Runner überlebt; `pr.yml` reicht das Recht an `suiten.yml` weiter (Label `voll`). Rest-Risiko R59.
+STATUS_AUSNAHMEN=" pr.yml:suiten suiten.yml:rust "
+statuses_im_pr() { # <ordner>
+  local f id text
+  for f in $(pr_workflows "$1"); do
+    # Erst ganz lesen, dann suchen: ein `grep -q` am Ende einer Kette brächte den Erzeuger unter
+    # `pipefail` per SIGPIPE zu Fall (wie bei `gq` weiter unten).
+    text="$(kopf_code "$1/$f")"
+    if grep -qE "$STATUS_RECHT" <<< "$text"; then echo "$f:(kopf)"; fi
+    for id in $(job_ids "$1/$f"); do
+      text="$(job "$1/$f" "$id" | grep -Ev '^[[:space:]]*#' || true)"
+      if grep -qE "$STATUS_RECHT" <<< "$text"; then echo "$f:$id"; fi
+    done
+  done
+}
+ohne_ausnahme() { # liest Funde, gibt die ohne Ausnahme aus
+  local z
+  while IFS= read -r z; do
+    [ -n "$z" ] || continue
+    case "$STATUS_AUSNAHMEN" in *" $z "*) ;; *) echo "$z" ;; esac
+  done
+}
 
 pruefe "PR-Kontext umfasst pr.yml, suiten.yml, e2e.yml und migrationen.yml" \
   test -n "$(pr_workflows "$WF" | tr '\n' ' ' | grep -E 'e2e\.yml.*migrationen\.yml.*pr\.yml.*suiten\.yml')"
@@ -640,6 +669,13 @@ pruefe "(a) kein App-Token in einem Workflow im PR-Kontext" test -z "$(app_token
 pruefe "(a) der Kanal-Lauf erzeugt das App-Token weiter" enthaelt "$(code_ohne_kommentar "$MIGK")" "create-github-app-token"
 pruefe "(b) kein perl -i ohne -- in scripts/ und den Workflows" test -z "$(perl_ohne_ende "$SKRIPTE" "$WF")"
 pruefe "(c) jeder Checkout im PR-Kontext ohne Zugangsdaten" test -z "$(checkout_mit_zugang "$WF")"
+befund="$(statuses_im_pr "$WF" | ohne_ausnahme | tr '\n' ' ')"
+pruefe "(d) kein Workflow im PR-Kontext mit statuses: write${befund:+ (Funde: $befund)}" test -z "$befund"
+pruefe "Gegenprobe (d): die Ausnahme wird gefunden (die Suche liest die echten Dateien)" \
+  test "$(statuses_im_pr "$WF" | tr '\n' ' ')" = "pr.yml:suiten suiten.yml:rust "
+# Die Ausnahme setzt nur ihren eigenen Status, keinen, der im Ruleset steht.
+kontexte="$(code_ohne_kommentar "$SUITEN" | grep -oE 'context=("[^"]*"|[^[:space:]]+)' | sort -u | tr '\n' '|')"
+pruefe "(d) suiten.yml setzt nur den Status „Rust-Suite Wächter“" test "$kontexte" = 'context="Rust-Suite Wächter"|'
 
 # Negativproben: jede Regel schlägt an einem kleinen Gegenbeispiel an, sonst wäre sie wertlos.
 probe="$(mktemp -d)"
@@ -709,6 +745,14 @@ printf '%s -Ilib -MList::Util -e 1\n' "$p" >> "$probe/gut.sh"
 printf '%s -pe %s -i "$f"\n' "$p" "'s/a/b/'" >> "$probe/boese.sh"
 pruefe "Gegenprobe (b): perl -i ohne -- fällt auf, auch hinter dem Programm; mit -- oder im Kommentar nicht" \
   test "$(perl_ohne_ende "$probe" | cut -d: -f1,2 | sed "s#^$probe/##" | tr '\n' ' ')" = "boese.sh:1 boese.sh:2 boese.sh:3 "
+printf 'on:\n  pull_request:\npermissions: write-all\njobs:\n  a:\n    steps: []\n' > "$probe/pr-alles.yml"
+printf 'on: [pull_request]\njobs:\n  a:\n    permissions:\n      # statuses: write\n      contents: read\n  b:\n    permissions:\n      statuses:   write\n' > "$probe/pr-status.yml"
+printf 'on:\n  push:\njobs:\n  a:\n    permissions:\n      statuses: write\n' > "$probe/kanal-status.yml"
+printf 'on:\n  pull_request:\njobs:\n  suiten:\n    permissions:\n      statuses: write\n' > "$probe/pr.yml"
+pruefe "Gegenprobe (d): statuses: write und write-all im PR-Kontext fallen auf, im Push und im Kommentar nicht" \
+  test "$(statuses_im_pr "$probe" | tr '\n' ' ')" = "pr-alles.yml:(kopf) pr-status.yml:b pr.yml:suiten "
+pruefe "Gegenprobe (d): nur die vereinbarte Ausnahme fällt heraus" \
+  test "$(statuses_im_pr "$probe" | ohne_ausnahme | tr '\n' ' ')" = "pr-alles.yml:(kopf) pr-status.yml:b "
 rm -rf "$probe"
 
 # Die einzelnen Stellen (LLH-2210): der PR-Lauf meldet nur Status und führt nichts aus dem PR aus.
@@ -932,17 +976,18 @@ pp="$(schritt "$PFLICHT" pruefen "Pflichtnummern prüfen (ohne Token)")"
 pruefe "pflichtnummern.yml: Steuerzeichen im Bericht ersetzt (B6)" enthaelt "$pp" "LC_ALL=C sed 's/[[:cntrl:]]/?/g'"
 pruefe "pflichtnummern.yml: Bericht vor dem Einrücken und danach gekappt (B6)" \
   test "$(grep -cE 'head -c [0-9]+' <<< "$pp")" -ge 2
-pruefe "pflichtnummern.yml: ohne Variable nur eine Warnung" \
-  enthaelt "$(schritt "$PFLICHT" pruefen "Ohne Prüf-App")" "::warning::"
-pruefe "pflichtnummern.yml: setzen nur mit Variable" \
-  enthaelt "$(job_if "$PFLICHT" setzen)" "vars.PRUEF_APP_CLIENT_ID != ''"
-
-# Übergang (docs/betrieb/pruef-app.md): ohne Prüf-App setzt `migrationen.yml` die Status wie bisher,
-# mit ihr nichts mehr. Nach dem Folge-PR hat kein `pull_request`-Workflow mehr `statuses: write`.
-pruefe "migrationen.yml: Status nur ohne Prüf-App" \
-  test "$(code_ohne_kommentar "$MIG" | grep -E '^[[:space:]]+STATUS_SETZEN:' | grep -vc "vars.PRUEF_APP_CLIENT_ID == ''" || true)" = 0
-pruefe "migrationen.yml: beide Status-Schritte fragen nach der Prüf-App" \
-  test "$(code_ohne_kommentar "$MIG" | grep -cE "^[[:space:]]+STATUS_SETZEN:.*vars\.PRUEF_APP_CLIENT_ID == ''" || true)" = 2
+# Kein Übergang mehr (LLH-2368, docs/betrieb/pruef-app.md): ohne Variable ist der Lauf rot, nie
+# still grün und nie mit einem Rückfall auf Commit-Status, die das Ruleset nicht mehr annimmt.
+pruefe "pflichtnummern.yml: setzen hängt nicht an der Variable" \
+  fehlt "$(job_if "$PFLICHT" setzen)" "PRUEF_APP_CLIENT_ID"
+pruefe "pflichtnummern.yml: ohne Variable rot mit Hinweis" \
+  enthaelt "$(schritt "$PFLICHT" setzen "Prüf-App eingerichtet")" '[ -n "$CLIENT_ID" ] || { echo "::error::'
+pruefe "migrationen.yml: setzt keinen Status" fehlt "$(code_ohne_kommentar "$MIG")" "/statuses/"
+pruefe "migrationen.yml: kein statuses: write" fehlt "$(code_ohne_kommentar "$MIG")" "statuses:"
+for datei in "$MIG" "$MIGK" "$PFLICHT"; do
+  pruefe "$(basename "$datei"): kein Übergangszweig ohne Prüf-App" \
+    test -z "$(code_ohne_kommentar "$datei" | grep -E "vars\.PRUEF_APP_CLIENT_ID[[:space:]]*[!=]=" || true)"
+done
 
 # Kanal-Lauf: der Schlüssel liegt hier im selben Job wie der Arbeitsbaum des Autofix (Rest-Risiko
 # R59). Begrenzt wird, was ein Token kann und wann es entsteht (B4), was die Ausgabe darf (B7),
@@ -951,11 +996,12 @@ mk="$(job "$MIGK" offene-prs)"
 mkc="$(grep -Ev '^[[:space:]]*#' <<< "$mk")"
 pruefe "migrationen-kanal.yml: Job im Environment pruefung" test -n "$(grep -xE '    environment: pruefung[[:space:]]*' <<< "$mk" || true)"
 pruefe "migrationen-kanal.yml: Push-Token der Prüf-App nur mit Inhalts- und PR-Recht" \
-  enthaelt "$(tr -d ' \n' <<< "$mkc")" "id:pruef-tokenif:vars.PRUEF_APP_CLIENT_ID!=''&&steps.umnummerieren.outputs.bereit!=''&&steps.umnummerieren.outputs.bereit!='0'with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-contents:writepermission-pull-requests:write-"
+  enthaelt "$(tr -d ' \n' <<< "$mkc")" "id:pruef-tokenif:steps.umnummerieren.outputs.bereit!=''&&steps.umnummerieren.outputs.bereit!='0'with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-contents:writepermission-pull-requests:write-"
 pruefe "migrationen-kanal.yml: Check-Token der Prüf-App nur mit checks: write" \
-  enthaelt "$(tr -d ' \n' <<< "$mkc")" "with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:write-name:OhnePrüf-App"
-pruefe "migrationen-kanal.yml: Autofix nur mit Prüf-App" \
-  enthaelt "$mk" "if: steps.pruefen.outputs.reparieren != '0' && vars.PRUEF_APP_CLIENT_ID != ''"
+  enthaelt "$(tr -d ' \n' <<< "$mkc")" "with:client-id:\${{vars.PRUEF_APP_CLIENT_ID}}private-key:\${{secrets.PRUEF_APP_PRIVATE_KEY}}permission-checks:write-name:Ergebnissesetzen"
+pruefe "migrationen-kanal.yml: ohne Prüf-App sofort rot" \
+  test "$(schritte_mit "$MIGK" offene-prs "" | head -1)" = "Prüf-App eingerichtet" -a \
+  -n "$(schritt "$MIGK" offene-prs "Prüf-App eingerichtet" | grep -F '[ -n "$CLIENT_ID" ] || { echo "::error::' || true)"
 pruefe "migrationen-kanal.yml: das Push-Token nur im Push" \
   test "$(schritte_mit "$MIGK" offene-prs '${{ steps.pruef-token.outputs.token' | tr '\n' '|')" = "Umnummerierte PRs pushen|"
 pruefe "migrationen-kanal.yml: das Check-Token nur beim Setzen" \
@@ -988,7 +1034,8 @@ kanal_fork_befund() { # <datei>
 pruefe "migrationen-kanal.yml: Fork-PRs übersprungen (B5)" test -z "$(kanal_fork_befund "$MIGK")"
 es="$(schritt "$MIGK" offene-prs "Ergebnisse setzen")"
 pruefe "migrationen-kanal.yml: mit Prüf-App Check-Runs" enthaelt "$es" '/check-runs"'
-pruefe "migrationen-kanal.yml: ohne Prüf-App Status wie bisher" enthaelt "$es" '/statuses/'
+pruefe "migrationen-kanal.yml: kein Status mehr (LLH-2368)" fehlt "$(code_ohne_kommentar "$MIGK")" "/statuses/"
+pruefe "migrationen-kanal.yml: kein statuses: write" fehlt "$(code_ohne_kommentar "$MIGK")" "statuses:"
 for datei in "$RULESET" "$STAU"; do
   pruefe "$(basename "$datei"): reicht PRUEF_APP_ID an ruleset-pruefen.sh" \
     enthaelt "$(code_ohne_kommentar "$datei")" 'PRUEF_APP_ID: ${{ vars.PRUEF_APP_ID }}'
@@ -1681,6 +1728,10 @@ pruefe "ruleset.yml liest nur" test "$(code_ohne_kommentar "$RULESET" | grep -cE
 pruefe "ruleset.yml prüft mit ruleset-pruefen.sh" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh"
 pruefe "ruleset.yml liest die Regeln von alpha" enthaelt "$(job "$RULESET" pruefen)" "rules/branches/alpha"
 pruefe "ruleset.yml prüft das Tag-Ruleset (LLH-2211)" enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh --tags < rulesets.json"
+pruefe "ruleset.yml prüft, dass pflichtnummern.yml starten kann (LLH-2368)" \
+  enthaelt "$(job "$RULESET" pruefen)" "scripts/ruleset-pruefen.sh --pflichtlauf < laeufe.json"
+pruefe "ruleset.yml: Rechte nur contents und actions lesen" \
+  test "$(job "$RULESET" pruefen | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | sed 's/^ *//' | tr '\n' ' ')" = "contents: read actions: read "
 
 echo "==> ci-stufen: Basis-Abbilder per Digest"
 # CI-08 (LLH-2214): `artefakte.yml` baut die Abbilder aus diesen Dockerfiles. Ein Tag allein

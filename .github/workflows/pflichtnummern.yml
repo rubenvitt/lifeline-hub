@@ -30,9 +30,14 @@
 #   - Forks: keiner der Jobs läuft. Ein Fork-PR bekommt keinen Pflicht-Check und bleibt
 #     unmergebar, wie bisher.
 #
-# ÜBERGANG (`docs/betrieb/pruef-app.md`): Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` prüft dieser
-# Lauf nur, setzt nichts und warnt; dann setzt `migrationen.yml` die Commit-Status wie bisher. Mit
-# der Variable setzen nur noch dieser Lauf und der Kanal-Lauf (`migrationen-kanal.yml`) die Checks.
+# KEIN ÜBERGANG MEHR (LLH-2368): Die Checks setzen nur dieser Lauf und der Kanal-Lauf
+# (`migrationen-kanal.yml`). Fehlt die Repo-Variable `PRUEF_APP_CLIENT_ID`, ist `setzen` rot; einen
+# Rückfall auf Commit-Status gibt es nicht, das Ruleset nähme sie nicht an
+# (`docs/betrieb/pruef-app.md`, Rückweg).
+#
+# `pull_request_target` läuft in diesem öffentlichen Repository nur, weil eine Actions-Policy es
+# für genau diese Datei erlaubt (GitHub sperrt es seit 02.12.2026 standardmäßig; ohne Policy endet
+# jeder Lauf mit `startup_failure`). Einrichtung und Prüfung: `docs/betrieb/pruef-app.md`.
 #
 # Ein Lauf je PR: ein neuer Push oder ein Wechsel des Ziel-Branches bricht den laufenden ab. Das
 # Setzen ist der letzte Schritt, ein abgebrochener Lauf setzt also nichts.
@@ -238,15 +243,11 @@ jobs:
           else
             echo "::notice::ADR-Nummern übersprungen: $BASIS trägt check-adr-nummern.sh nicht."
           fi
-      - name: Ohne Prüf-App
-        if: vars.PRUEF_APP_CLIENT_ID == ''
-        run: |
-          echo "::warning::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: kein Check gesetzt. Bis zur Umstellung setzt migrationen.yml die Status (docs/betrieb/pruef-app.md)."
 
   setzen:
     name: Pflichtnummern setzen
     needs: pruefen
-    if: github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID != '' && needs.pruefen.outputs.da == 'ja'
+    if: github.event.pull_request.head.repo.full_name == github.repository && needs.pruefen.outputs.da == 'ja'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Hält den Schlüssel der Prüf-App; Deployment-Branches nur alpha, beta, main. Kein Checkout,
@@ -254,6 +255,12 @@ jobs:
     environment: pruefung
     permissions: {}
     steps:
+      # Ohne Variable kein Token und kein Check: rot mit Hinweis statt einer Meldung der Action.
+      - name: Prüf-App eingerichtet
+        env:
+          CLIENT_ID: ${{ vars.PRUEF_APP_CLIENT_ID }}
+        run: |
+          [ -n "$CLIENT_ID" ] || { echo "::error::Repo-Variable PRUEF_APP_CLIENT_ID fehlt: kein Pflicht-Check gesetzt, der PR hängt (docs/betrieb/pruef-app.md)."; exit 1; }
       # Das Token nur mit dem Recht für Check-Runs, und nur der nächste Schritt bekommt es.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: pruef-token
