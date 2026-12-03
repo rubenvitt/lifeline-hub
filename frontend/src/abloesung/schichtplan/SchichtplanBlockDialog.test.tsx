@@ -79,7 +79,7 @@ describe('SchichtplanBlockDialog · Qualifikationssoll (LLH-1584)', () => {
   it('nennt das Soll eingeklappt im Kopf und schickt nur das geänderte Feld', async () => {
     const { onSpeichern, dialog } = zeige(block());
     const kopf = within(dialog).getByRole('button', {
-      name: /Qualifikationssoll · mind\. 1 Rettungssanitäter/,
+      name: /Qualifikationssoll · mindestens 1 Rettungssanitäter/,
     });
     await userEvent.click(kopf);
     const anzahl = within(dialog).getByRole('spinbutton', { name: 'Anzahl 1' });
@@ -87,7 +87,7 @@ describe('SchichtplanBlockDialog · Qualifikationssoll (LLH-1584)', () => {
     await userEvent.type(anzahl, '2');
     expect(
       within(dialog).getByRole('button', {
-        name: /Qualifikationssoll · mind\. 2 Rettungssanitäter/,
+        name: /Qualifikationssoll · mindestens 2 Rettungssanitäter/,
       }),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
@@ -137,14 +137,14 @@ describe('SchichtplanBlockDialog · Qualifikationssoll (LLH-1584)', () => {
     });
     expect(
       within(dialog).getByRole('button', {
-        name: /Qualifikationssoll · mind\. 2 Sanitäter \(Vorgabe\)/,
+        name: /Qualifikationssoll · mindestens 2 Sanitäter \(Vorgabe\)/,
       }),
     ).toBeInTheDocument();
     await oeffne('Posten');
     await waehle('Posten', 'RTW 1');
     expect(
       within(dialog).getByRole('button', {
-        name: /Qualifikationssoll · mind\. 1 Rettungssanitäter \(Vorgabe\)/,
+        name: /Qualifikationssoll · mindestens 1 Rettungssanitäter \(Vorgabe\)/,
       }),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
