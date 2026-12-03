@@ -77,8 +77,47 @@ interface EinheitSeitenblickProps {
   /** Grund einer Ablehnung je Fahrzeug (`mittelId`), unter dessen Zeile. */
   fahrzeugFehler: (efId: number) => ZeilenGrund | null;
   sprungGesperrt: SprungGesperrt;
+  /**
+   * Ausweg der Rückmeldung (LLH-2274, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“):
+   * öffnet die vorbelegte Erfassung, oder gesperrt mit Kurzgrund. Fehlt er, gibt es keinen Knopf
+   * (etwa ohne lesbare Meldungen).
+   */
+  rueckmeldungErfassen?: RueckmeldungErfassen | null;
   onEinheit: (einheitId: number) => void;
   onSchliessen: () => void;
+}
+
+export type RueckmeldungErfassen = { onOeffnen: () => void } | { gesperrt: string };
+
+/** Der Knopf „Rückmeldung erfassen“; gesperrt steht der Grund sichtbar daneben (M16). */
+function RueckmeldungKnopf({ erfassen }: { erfassen: RueckmeldungErfassen }) {
+  const { token, rollen } = useRollen();
+  const gesperrt = 'gesperrt' in erfassen ? erfassen.gesperrt : null;
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: token.marginXS,
+      }}
+    >
+      <Button
+        data-lfh="rueckmeldung-erfassen"
+        disabled={gesperrt != null}
+        onClick={'onOeffnen' in erfassen ? erfassen.onOeffnen : undefined}
+      >
+        Rückmeldung erfassen
+      </Button>
+      {gesperrt && (
+        <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>{gesperrt}</span>
+      )}
+    </span>
+  );
+}
+
+function istRueckmeldungHinweis(h: Hinweis): boolean {
+  return h.art === 'rueckmeldung_keine' || h.art === 'rueckmeldung_ueberfaellig';
 }
 
 export const SEITENBLICK_BREITE = 480;
@@ -181,6 +220,7 @@ export default function EinheitSeitenblick({
   fahrzeugStatus,
   fahrzeugFehler,
   sprungGesperrt,
+  rueckmeldungErfassen = null,
   onEinheit,
   onSchliessen,
 }: EinheitSeitenblickProps) {
@@ -282,6 +322,12 @@ export default function EinheitSeitenblick({
               ) : (
                 '—'
               )}
+              {/* Einmal je Seitenblick: steht ein Hinweis zur Rückmeldung, trägt er den Knopf. */}
+              {rueckmeldungErfassen && !hinweise.some(istRueckmeldungHinweis) && (
+                <div style={{ marginTop: token.marginXXS }}>
+                  <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                </div>
+              )}
             </Datenfeld>
             {imEinsatz && (
               <Datenfeld label="Im Einsatz">
@@ -320,7 +366,22 @@ export default function EinheitSeitenblick({
                       paddingBlock: token.paddingXXS,
                     }}
                   >
-                    {h.text}
+                    {rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
+                      <span
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: token.marginXS,
+                        }}
+                      >
+                        {h.text}
+                        <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                      </span>
+                    ) : (
+                      h.text
+                    )}
                   </li>
                 ))}
               </ul>
