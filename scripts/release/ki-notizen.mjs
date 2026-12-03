@@ -84,12 +84,18 @@ export function promptAus(vorlage, { version, commits }) {
  * Ein Aufruf der Messages-API: nur `model`, `max_tokens` und die eine Nutzernachricht. Liefert
  * den Text der Antwort; eine Antwort, die nicht regulär endet, ist ein Fehler.
  */
-export async function schreibeNotizen(client, prompt) {
+export async function schreibeNotizen(client, prompt, logger) {
+  const start = Date.now();
   const antwort = await client.messages.create({
     model: KI_MODELL,
     max_tokens: KI_MAX_TOKENS,
     messages: [{ role: 'user', content: prompt }],
   });
+  // Dauer, Ende und Verbrauch je Release: Messbasis für Effort, Timeout und Ablehnungen.
+  const kategorie = antwort.stop_details?.category ? ` (${antwort.stop_details.category})` : '';
+  logger?.log(
+    `KI-Notizen: ${Date.now() - start} ms, stop_reason ${antwort.stop_reason}${kategorie}, usage ${JSON.stringify(antwort.usage ?? null)}`,
+  );
   if (antwort.stop_reason !== 'end_turn') {
     throw new Error(`Antwort endet mit stop_reason ${antwort.stop_reason}`);
   }
@@ -205,7 +211,7 @@ export function erzeugeNotizen({ neuerClient, konventionell }) {
         commits: auswahl.commits,
       });
       logger.log(`KI-Notizen: ${auswahl.commits.length} Commits an ${KI_MODELL}, ohne Werkzeuge.`);
-      text = abErsterUeberschrift(await schreibeNotizen(await neuerClient(), prompt));
+      text = abErsterUeberschrift(await schreibeNotizen(await neuerClient(), prompt, logger));
     } catch (fehler) {
       logger.error(`KI-Notizen gescheitert: ${fehler?.message ?? fehler}`);
     }

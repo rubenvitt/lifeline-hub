@@ -220,6 +220,22 @@ for (const stop of ['max_tokens', 'refusal']) {
   });
 }
 
+test('Dauer, Ende, Ablehnungskategorie und Verbrauch stehen im Log', async () => {
+  const { generateNotes } = hülle({
+    erstelle: async () => ({
+      ...antwort(KI_TEXT, 'refusal'),
+      stop_details: { type: 'refusal', category: 'cyber' },
+      usage: { input_tokens: 12, output_tokens: 3 },
+    }),
+  });
+  const k = kontext();
+  await generateNotes(CONFIG, k);
+  const zeile = k.logger.zeilen.find(([art, text]) => art === 'log' && text.includes(' ms, stop_reason'));
+  assert.ok(zeile, 'Verbrauchszeile fehlt');
+  assert.ok(zeile[1].includes('stop_reason refusal (cyber)'));
+  assert.ok(zeile[1].includes('"input_tokens":12'));
+});
+
 test('Vorrede vor der ersten Überschrift fällt weg', async () => {
   const { generateNotes } = hülle({
     erstelle: async () => antwort(`Hier sind die Notizen:\n\n${KI_TEXT}`),
