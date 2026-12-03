@@ -3,6 +3,7 @@
 use super::{code, Bindungsart, Funktionsansicht, GeraetKontext, Stelle, HOECHSTENS_STUNDEN};
 use crate::auth::PASSWORT_HASH_SSO_ONLY;
 use crate::error::AppError;
+use crate::helfer::anmeldung::HelferEndeGrund;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -792,7 +793,9 @@ pub async fn helfer_vermittelt_bestaetigen(
 /// Widerruft jede offene Kopplung eines Spiegels, ohne handelnde Person (LLH-1814, Spec
 /// `einsatz-abschluss`, „Kopplung bleibt beendet“): Kopplungen werden nicht gespiegelt, und eine,
 /// die eine Führungsübergabe am abgebenden Ende stehen ließ, lebte sonst mit dem Wiederöffnen
-/// beim Führer wieder auf. Aufrufer ist die Übernahme (`instanz::spiegel::uebernehmen`).
+/// beim Führer wieder auf. Aufrufer ist die Übernahme (`instanz::spiegel::uebernehmen`), nur
+/// solange der Spiegel `abgeschlossen` steht; eine Helfer-Kopplung trägt deshalb den Grund
+/// `incident_closed` (am Hub die vermittelte, LLH-2392).
 pub async fn widerrufe_am_spiegel(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -804,17 +807,21 @@ pub async fn widerrufe_am_spiegel(
     .fetch_all(&mut *conn)
     .await?;
     for id in offene {
-        widerrufen_durch(&mut *conn, id, None).await?;
+        if widerrufen_durch(&mut *conn, id, None).await? {
+            set_ende_grund(conn, id, HelferEndeGrund::EinsatzBeendet.as_str()).await?;
+        }
     }
     Ok(())
 }
 
 /// Widerruft jede offene Helfer-Kopplung des Einsatzes ohne handelnde Person, damit die
 /// Personenposition lokal fällt ([`crate::helfer::ende::beende_alle_im_einsatz`], Führungswechsel).
-/// Liefert die Kennungen der beendeten Kopplungen.
+/// `ende_grund` landet an jeder beendeten in `geraet_kopplung.ende_grund`. Liefert die Kennungen
+/// der beendeten Kopplungen.
 pub async fn widerrufe_helfer_im_einsatz(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
+    ende_grund: Option<&str>,
 ) -> Result<Vec<i64>, AppError> {
     let offene: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM geraet_kopplung \
@@ -826,10 +833,29 @@ pub async fn widerrufe_helfer_im_einsatz(
     let mut beendet = Vec::new();
     for id in offene {
         if widerrufen_durch(&mut *conn, id, None).await? {
+            if let Some(grund) = ende_grund {
+                set_ende_grund(conn, id, grund).await?;
+            }
             beendet.push(id);
         }
     }
     Ok(beendet)
+}
+
+/// Merkt an einer Helfer-Kopplung, warum sie endete (`geraet_kopplung.ende_grund`, Wire-Wert
+/// von [`HelferEndeGrund`], CHECK in Migration 0417); `GET /api/helper-devices/me` nennt ihn
+/// (`last_end_reason`). Andere Ansichten bleiben ohne Grund.
+pub async fn set_ende_grund(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    grund: &str,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE geraet_kopplung SET ende_grund = ? WHERE id = ? AND ansicht = 'helfer'")
+        .bind(grund)
+        .bind(kopplung_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
 }
 
 async fn widerrufen_durch(

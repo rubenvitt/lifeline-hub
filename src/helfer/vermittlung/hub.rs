@@ -9,6 +9,10 @@
 //! - [`wende_entscheide_an`]: Was die Leitung am ELW entscheidet (bestätigen, ablehnen, Ziel,
 //!   Ortungsgerät, verlängern, beenden), kommt als Stand im Abgleich und landet an der
 //!   vermittelten Kopplung; die App sieht es wie bisher über `GET /api/devices/me`.
+//! - [`beende_vermittelte_tx`]: Wechselt die Führung (der Hub führt selbst oder ein anderes
+//!   Gegenüber), enden die vermittelten Kopplungen des Einsatzes mit `lead_changed`.
+//! - [`beende_verwaiste`]: Der Takt (`geraet::ablauf`) beendet, was keine Instanzkopplung mehr
+//!   trägt, an beiden Seiten.
 
 use super::abbildung::{self, Verweis};
 use super::{EntscheidArt, EntscheidStand, HelferEntscheid};
@@ -18,7 +22,7 @@ use crate::helfer::anmeldung::{qualifikationen_liste, HelferEndeGrund, Profil};
 use crate::helfer::HelferStatus;
 use crate::instanz::repo::KopplungZeile;
 use serde::{Deserialize, Serialize};
-use sqlx::SqliteConnection;
+use sqlx::{SqliteConnection, SqlitePool};
 
 /// Kennung einer Instanzkopplung (`instanz_kopplung.id`).
 pub type InstanzKopplungId = i64;
@@ -346,10 +350,7 @@ async fn schreibe_entscheid(
                 || geraet_repo::beenden(conn, z.id, None, art).await?;
             if beendet {
                 if grund == Some(HelferEndeGrund::LeadChanged) {
-                    sqlx::query("UPDATE geraet_kopplung SET ende_grund = ? WHERE id = ?")
-                        .bind(HelferEndeGrund::LeadChanged.as_str())
-                        .bind(z.id)
-                        .execute(&mut *conn)
+                    geraet_repo::set_ende_grund(conn, z.id, HelferEndeGrund::LeadChanged.as_str())
                         .await?;
                 }
                 wirkung.beendet = Some(z.id);
@@ -406,6 +407,75 @@ async fn schreibe_entscheid(
         einsatz_id: z.einsatz_id,
         wirkung,
     })
+}
+
+/// Beendet beim Führungswechsel jede offene vermittelte Kopplung des Einsatzes mit dem Grund
+/// `lead_changed` und löscht die Meldungen aller vermittelten Kopplungen des Einsatzes aus dem
+/// Ausgang: Das bisherige ELW führt nicht mehr und hat seine fernen Kopplungen schon selbst
+/// beendet (`helfer::ende::beende_alle_im_einsatz`). Aufrufer ist
+/// `instanz::spiegel::fuehrung::richte_aus`, in dessen Transaktion; die App erfährt das Ende mit
+/// ihrer nächsten Anfrage (401). Liefert die Zahl der beendeten Kopplungen.
+pub async fn beende_vermittelte_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<u64, AppError> {
+    let kopplungen: Vec<(i64, bool)> = sqlx::query_as(
+        "SELECT id, widerrufen_at IS NULL FROM geraet_kopplung \
+         WHERE einsatz_id = ? AND ansicht = 'helfer' AND vermittelt_an IS NOT NULL ORDER BY id",
+    )
+    .bind(einsatz_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut beendet = 0;
+    for (id, offen) in kopplungen {
+        if offen && geraet_repo::beenden(conn, id, None, KopplungEreignis::Widerrufen).await? {
+            geraet_repo::set_ende_grund(conn, id, HelferEndeGrund::LeadChanged.as_str()).await?;
+            beendet += 1;
+        }
+        super::ausgang::delete_fuer_kopplung(conn, id).await?;
+    }
+    Ok(beendet)
+}
+
+/// Offene Helfer-Kopplungen ohne Gegenstelle (Alias `gk`): eine vermittelte am Hub, deren
+/// Instanzkopplung gelöscht ist (`vermittelt_an` NULL) oder deren Einsatz kein Spiegel dieser
+/// Instanzkopplung mehr ist, und eine ferne am ELW, deren Instanzkopplung gelöscht ist
+/// (`instanz_kopplung_id` NULL). Beide tragen `ferne_kennung`, eine lokale nie.
+const VERWAISTE_SQL: &str = "SELECT gk.id, gk.einsatz_id FROM geraet_kopplung gk \
+     WHERE gk.ansicht = 'helfer' AND gk.ferne_kennung IS NOT NULL \
+       AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
+       AND ((gk.vermittelt_an IS NULL AND gk.instanz_kopplung_id IS NULL) \
+            OR (gk.vermittelt_an IS NOT NULL AND NOT EXISTS ( \
+                  SELECT 1 FROM einsatz_spiegel es \
+                  JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+                  WHERE es.einsatz_id = gk.einsatz_id AND iko.kopplung_id = gk.vermittelt_an))) \
+     ORDER BY gk.id";
+
+/// Beendet verwaiste vermittelte und ferne Kopplungen ([`VERWAISTE_SQL`]) ohne handelnde Person
+/// und löscht ihre Meldungen aus dem Ausgang; Live-Meldung nach dem Commit. Aufrufer ist der
+/// Takt in `geraet::ablauf`. Liefert die Zahl der beendeten Kopplungen.
+pub async fn beende_verwaiste(pool: &SqlitePool) -> Result<u64, AppError> {
+    let beendet: Vec<(i64, i64)> = crate::write_retry!(pool, |conn| {
+        let zeilen: Vec<(i64, i64)> = sqlx::query_as(VERWAISTE_SQL).fetch_all(&mut *conn).await?;
+        let mut beendet = Vec::new();
+        for (id, einsatz_id) in zeilen {
+            if geraet_repo::beenden(conn, id, None, KopplungEreignis::Widerrufen).await? {
+                beendet.push((id, einsatz_id));
+            }
+            super::ausgang::delete_fuer_kopplung(conn, id).await?;
+        }
+        Ok(beendet)
+    })?;
+    for (id, einsatz_id) in &beendet {
+        melde_live(
+            *einsatz_id,
+            &Wirkung {
+                geaendert: vec![*id],
+                beendet: Some(*id),
+            },
+        );
+    }
+    Ok(beendet.len() as u64)
 }
 
 #[cfg(test)]

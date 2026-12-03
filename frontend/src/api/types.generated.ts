@@ -4948,6 +4948,11 @@ export interface components {
         };
         /** @description Antwort auf `GET /api/helper-devices/me`. */
         HelferGeraetSelbstAnzeige: {
+            /**
+             * @description Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server
+             *     es sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`.
+             */
+            last_end_reason: string | null;
             /** @description Name der Organisation, bei der das Gerät beantragt ist. */
             org_name: string;
             shared: boolean;

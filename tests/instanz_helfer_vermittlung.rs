@@ -1954,3 +1954,217 @@ async fn quittung_an_geloeschte_zeile_blockiert_nicht() {
         "beide quittiert, nichts wartet mehr"
     );
 }
+
+// ── Führungswechsel und verwaiste Kopplungen (Task 8) ──────────────────────────────────────
+
+/// Ein Takt von `geraet::ablauf` an der Instanz `i`.
+async fn ablauf_takt(i: &Instanz) {
+    let jetzt = chrono::Utc::now();
+    lifeline_hub::geraet::ablauf::AblaufFenster::ab(jetzt)
+        .takt(&i.pool, &i.live, jetzt)
+        .await
+        .unwrap();
+}
+
+/// `(beendet, ende_grund)` der Helfer-Kopplung `id` am Pool `pool`.
+async fn ende_von(pool: &sqlx::SqlitePool, id: i64) -> (bool, Option<String>) {
+    sqlx::query_as("SELECT widerrufen_at IS NOT NULL, ende_grund FROM geraet_kopplung WHERE id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Offene Meldungen im Ausgang des Hubs für den Spiegel der Lage.
+async fn ausgang_im_einsatz(l: &Lage) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM helfer_vermittlung_ausgang WHERE einsatz_id = ?")
+        .bind(l.spiegel)
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap()
+}
+
+/// Vermittelt angemeldet (unbestätigt), dann übergibt das ELW die Führung an den Hub (wie
+/// `tests/instanz_fuehrung.rs`). Vor dem Melden liegt am Hub eine Zieländerung im Ausgang, die
+/// das ELW nie mehr abholt. Liefert Geräteschlüssel, Sitzungscookie am Hub und die ferne
+/// Kopplung am ELW; der Hub hat die Führung nach dem Melden übernommen, ohne Abgleich danach.
+async fn nach_uebergabe(l: &Lage) -> (String, String, i64) {
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let gid = ferne(&l.elw).await.last().unwrap().0;
+    // Erst nach zwei Runden kennt der Führer den Stand des Spiegels (Übergabe sonst 409).
+    durchlauf(&l.elw).await;
+    let hub_kennung: String = sqlx::query_scalar("SELECT gegenueber_kennung FROM instanz_kopplung")
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/command/hand-over", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"an": hub_kennung})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": l.einheiten[1].1}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(ausgang_im_einsatz(l).await, 1, "Zieländerung wartet");
+
+    melden(&l.elw).await;
+    let spiegel: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM einsatz_spiegel WHERE einsatz_id = ?)")
+            .bind(l.spiegel)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert!(!spiegel, "der Hub führt jetzt");
+    (key, cookie, gid)
+}
+
+#[tokio::test]
+async fn fuehrungswechsel_beendet_vermittelte_und_ferne() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (key, cookie, gid) = nach_uebergabe(&l).await;
+
+    assert_eq!(
+        ende_von(&l.elw.pool, gid).await,
+        (true, Some("lead_changed".into())),
+        "die ferne Kopplung am ELW endet mit dem Wechsel"
+    );
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        ende_von(&l.hub.pool, h.id).await,
+        (true, Some("lead_changed".into())),
+        "die vermittelte Kopplung am Hub endet mit dem Wechsel"
+    );
+    assert_eq!(ausgang_im_einsatz(&l).await, 0, "der Ausgang ist leer");
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, v) = roh(
+        &l.hub.app,
+        "GET",
+        "/api/helper-devices/me",
+        Some(&key),
+        json!(null),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["last_end_reason"], "lead_changed", "{v}");
+}
+
+#[tokio::test]
+async fn nach_wechsel_ein_tippen() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (key, _, _) = nach_uebergabe(&l).await;
+
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &format!("/api/helper-devices/me/incidents/{}/join", l.spiegel),
+        Some(&key),
+        json!({"profile": {"name": "Max M."}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["relayed"], false, "der Hub führt: lokal: {v}");
+    let vermittelt_an: Option<i64> = sqlx::query_scalar(
+        "SELECT vermittelt_an FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(vermittelt_an, None);
+    assert_eq!(
+        ausgang(&l.hub).await,
+        0,
+        "die alte Kopplung war schon beendet: keine Abmeldung an das ELW"
+    );
+}
+
+/// Löscht die Instanzkopplung an `i` (die Stellvertreter-Konten der Kopplung zuerst, sie
+/// verweisen ohne Kaskade darauf); `vermittelt_an` und `instanz_kopplung_id` fallen auf NULL.
+async fn entkoppeln(i: &Instanz) {
+    for sql in ["DELETE FROM spiegel_konto", "DELETE FROM instanz_kopplung"] {
+        sqlx::query(sql).execute(&i.pool).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn entkoppeln_beendet_verwaiste() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    let h = am_hub(&l, gid).await;
+
+    entkoppeln(&l.hub).await;
+    ablauf_takt(&l.hub).await;
+    assert!(
+        ende_von(&l.hub.pool, h.id).await.0,
+        "die vermittelte Kopplung ohne Instanzkopplung ist beendet"
+    );
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    entkoppeln(&l.elw).await;
+    assert!(!ende_von(&l.elw.pool, gid).await.0);
+    ablauf_takt(&l.elw).await;
+    assert!(
+        ende_von(&l.elw.pool, gid).await.0,
+        "die ferne Kopplung ohne Instanzkopplung ist beendet"
+    );
+}
+
+/// Der Abschluss am ELW beendet die ferne Kopplung dort nur über den Status; am Hub widerruft
+/// der Abgleich die vermittelte Kopplung des abgeschlossenen Spiegels (`widerrufe_am_spiegel`)
+/// und merkt sich den Grund für die App.
+#[tokio::test]
+async fn abschluss_am_elw_beendet_am_hub_mit_grund() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let gid = ferne(&l.elw).await.last().unwrap().0;
+    bestaetigen_elw(&l, gid, json!({})).await;
+    durchlauf(&l.elw).await;
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/close", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    durchlauf(&l.elw).await;
+
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        ende_von(&l.hub.pool, h.id).await,
+        (true, Some("incident_closed".into()))
+    );
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, v) = roh(
+        &l.hub.app,
+        "GET",
+        "/api/helper-devices/me",
+        Some(&key),
+        json!(null),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["last_end_reason"], "incident_closed", "{v}");
+}

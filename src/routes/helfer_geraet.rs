@@ -80,6 +80,10 @@ pub struct HelferGeraetSelbstAnzeige {
     /// Name der Organisation, bei der das Gerät beantragt ist.
     pub org_name: String,
     pub shared: bool,
+    /// Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server
+    /// es sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`.
+    #[schema(required)]
+    pub last_end_reason: Option<String>,
 }
 
 /// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät; Ziel ist [`ORG_QR`] oder
@@ -323,8 +327,9 @@ pub async fn beantragen(
     ))
 }
 
-/// GET /api/helper-devices/me — Zustand der Freischaltung, in jedem Zustand lesbar; 401 ohne
-/// gültigen Schlüssel (unbekannt oder entfernt).
+/// GET /api/helper-devices/me — Zustand der Freischaltung, in jedem Zustand lesbar, und der
+/// gemerkte Grund des letzten Kopplungsendes; 401 ohne gültigen Schlüssel (unbekannt oder
+/// entfernt).
 pub async fn selbst(
     State(state): State<AppState>,
     g: HelferGeraetSelbst,
@@ -333,10 +338,12 @@ pub async fn selbst(
         .bind(g.org_id)
         .fetch_one(&state.pool)
         .await?;
+    let last_end_reason = geraet::load_letzter_ende_grund(&state.pool, g.geraet_id).await?;
     Ok(Json(HelferGeraetSelbstAnzeige {
         state: g.zustand,
         org_name,
         shared: g.geteilt,
+        last_end_reason,
     }))
 }
 

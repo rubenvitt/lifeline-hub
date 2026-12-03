@@ -48,6 +48,8 @@ pub async fn richte_aus(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<
             // sich an dessen Kopplung.
             let neu = kopplung_org_des_fuehrers(conn, &akte).await?;
             if neu.is_some() && neu != ko {
+                // Vermittelte Helfer-Kopplungen gehören zum bisherigen Gegenüber (LLH-2392).
+                crate::helfer::vermittlung::hub::beende_vermittelte_tx(conn, einsatz_id).await?;
                 sqlx::query(
                     "UPDATE einsatz_spiegel SET kopplung_org_id = ?, stand = 0, beendet_at = NULL, \
                      hinweis = NULL WHERE einsatz_id = ?",
@@ -183,6 +185,10 @@ async fn werde_fuehrer(
             .await?;
     }
     let umnummeriert = umnummeriert?;
+    // Vermittelte Helfer-Kopplungen enden mit der Vermittlung (LLH-2392): Das bisherige ELW hat
+    // seine fernen Kopplungen beim Abgeben schon beendet, und hier gibt es nichts mehr zu
+    // vermitteln. Die Kraft tippt neu, dann lokal.
+    crate::helfer::vermittlung::hub::beende_vermittelte_tx(conn, einsatz_id).await?;
     // Der Trigger `einsatz_spiegel_merker_d` setzt `einsatz.spiegel` zurück; der Schutz des
     // Einsatzes sieht die Zeile dann schon nicht mehr.
     sqlx::query("DELETE FROM einsatz_spiegel WHERE einsatz_id = ?")

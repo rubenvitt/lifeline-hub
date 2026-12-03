@@ -39,7 +39,8 @@ wire_enum! {
     /// abgelehnte Kopplung, die noch eine Sitzung hätte.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
     pub enum HelferEndeGrund {
-        /// Der Einsatz ist beendet.
+        /// Der Einsatz ist beendet. Steht in `geraet_kopplung.ende_grund`, wenn der Abgleich die
+        /// Kopplung am abgeschlossenen Spiegel widerruft (`geraet::repo::widerrufe_am_spiegel`).
         EinsatzBeendet => "incident_closed",
         /// Die Leitung hat die Kopplung widerrufen.
         Widerrufen => "revoked",
@@ -50,7 +51,7 @@ wire_enum! {
         /// Die Kraft hat sich abgemeldet.
         Abgemeldet => "signed_out",
         /// Die Führung des Einsatzes ist gewechselt (LLH-2392); steht in
-        /// `geraet_kopplung.ende_grund` (CHECK in Migration 0417).
+        /// `geraet_kopplung.ende_grund` (CHECK in Migration 0417), wie `incident_closed`.
         LeadChanged => "lead_changed",
     }
 }

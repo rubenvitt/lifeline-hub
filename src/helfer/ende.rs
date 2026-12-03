@@ -70,15 +70,20 @@ pub async fn beende_ortung_im_einsatz(
     Ok(personen)
 }
 
-/// Beendet vor einer Abgabe der Führung jede offene Helfer-Kopplung des Einsatzes; über die
-/// gemeinsame Endstelle fallen dabei die Personenpositionen lokal. Der Aufruf muss vor dem
-/// Anlegen des Spiegels stehen, danach schreibt kein Weg mehr an den Einsatz. Liefert die
-/// beendeten Kopplungen.
+/// Beendet vor einer Abgabe der Führung jede offene Helfer-Kopplung des Einsatzes, lokale wie
+/// ferne (LLH-2392), mit dem Grund `lead_changed`; über die gemeinsame Endstelle fallen dabei
+/// die Personenpositionen lokal. Der Aufruf muss vor dem Anlegen des Spiegels stehen, danach
+/// schreibt kein Weg mehr an den Einsatz. Liefert die beendeten Kopplungen.
 pub async fn beende_alle_im_einsatz(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
 ) -> Result<Vec<i64>, AppError> {
-    crate::geraet::repo::widerrufe_helfer_im_einsatz(conn, einsatz_id).await
+    crate::geraet::repo::widerrufe_helfer_im_einsatz(
+        conn,
+        einsatz_id,
+        Some(crate::helfer::anmeldung::HelferEndeGrund::LeadChanged.as_str()),
+    )
+    .await
 }
 
 /// Eine abgelaufene Helfer-Kopplung, deren Personenposition [`raeume_abgelaufene`] gelöscht hat.

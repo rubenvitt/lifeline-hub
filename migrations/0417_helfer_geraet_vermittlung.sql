@@ -14,7 +14,7 @@ ALTER TABLE geraet_kopplung ADD COLUMN ferne_kennung TEXT;
 ALTER TABLE geraet_kopplung ADD COLUMN vermittlung_meldung_bis INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE geraet_kopplung ADD COLUMN vermittlung_quittiert TEXT;
 ALTER TABLE geraet_kopplung ADD COLUMN ende_grund TEXT
-    CHECK (ende_grund IS NULL OR ende_grund IN ('lead_changed'));
+    CHECK (ende_grund IS NULL OR ende_grund IN ('lead_changed', 'incident_closed'));
 
 CREATE UNIQUE INDEX ux_geraet_kopplung_ferne
     ON geraet_kopplung (instanz_kopplung_id, ferne_kennung)

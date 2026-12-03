@@ -16,7 +16,8 @@
 //! einen Ablauf während eines Neustarts nach.
 //!
 //! Derselbe Takt löscht am Hub Meldungen der Vermittlung, die das ELW nach
-//! `helfer::vermittlung::AUSGANG_ALTER_MAX` nicht abgeholt hat ([`raeume_vermittlung`]).
+//! `helfer::vermittlung::AUSGANG_ALTER_MAX` nicht abgeholt hat, und beendet vermittelte und
+//! ferne Kopplungen ohne Gegenstelle ([`raeume_vermittlung`]).
 //!
 //! Das Fenster ([`AblaufFenster`]) führt der Planer im Speicher. Ein Ablauf während eines Neustarts bleibt ungemeldet:
 //! nach dem Neustart holen die Clients ohnehin alles neu (neuer Live-Kanal, Lücke).
@@ -152,7 +153,9 @@ pub async fn raeume_helfer(pool: &SqlitePool, live: &LiveHub) -> Result<usize, A
 }
 
 /// Löscht Meldungen der Vermittlung, die älter als `helfer::vermittlung::AUSGANG_ALTER_MAX`
-/// sind (LLH-2392). Ein Fehler steht im Log und hält den Takt nicht an.
+/// sind, und beendet verwaiste vermittelte und ferne Kopplungen
+/// (`helfer::vermittlung::hub::beende_verwaiste`, LLH-2392). Ein Fehler steht im Log und hält
+/// den Takt nicht an.
 pub async fn raeume_vermittlung(pool: &SqlitePool) {
     match crate::helfer::vermittlung::ausgang::delete_veraltet(pool).await {
         Ok(0) => {}
@@ -163,6 +166,11 @@ pub async fn raeume_vermittlung(pool: &SqlitePool) {
             );
         }
         Err(e) => tracing::warn!(error = %e, "Vermittlung: veraltete Meldungen nicht gelöscht"),
+    }
+    match crate::helfer::vermittlung::hub::beende_verwaiste(pool).await {
+        Ok(0) => {}
+        Ok(anzahl) => tracing::info!(anzahl, "Vermittlung: verwaiste Kopplungen beendet"),
+        Err(e) => tracing::warn!(error = %e, "Vermittlung: verwaiste Kopplungen nicht beendet"),
     }
 }
 
@@ -196,9 +204,10 @@ impl AblaufFenster {
     }
 
     /// Ein Takt bis `jetzt`: Abläufe an Verpflegungsstellen melden, Helfer vor dem Ablauf
-    /// warnen und veraltete Meldungen der Vermittlung löschen. Liefert die Zahl der gemeldeten
-    /// Einsätze (Verpflegung). Der ETB-Wächter (`etb::nachlauf::klammer`, `src/AGENTS.md`, „ETB
-    /// live verteilen“) prüft die Warnungen; eine Lücke steht im Log.
+    /// warnen, veraltete Meldungen der Vermittlung löschen und verwaiste vermittelte Kopplungen
+    /// beenden. Liefert die Zahl der gemeldeten Einsätze (Verpflegung). Der ETB-Wächter
+    /// (`etb::nachlauf::klammer`, `src/AGENTS.md`, „ETB live verteilen“) prüft die Warnungen; eine
+    /// Lücke steht im Log.
     pub async fn takt(
         &mut self,
         pool: &SqlitePool,

@@ -65,6 +65,10 @@ pub const GRUND_SELBSTANMELDUNG_GESCHLOSSEN: &str = "enrollment_closed";
 /// (Direktkopplung oder ein ELW ohne die Fähigkeit `helfer_vermittlung`, LLH-2392).
 pub const GRUND_VERMITTLUNG_FEHLT: &str = "relay_unsupported";
 
+/// So lange nennt `GET /api/helper-devices/me` den Grund der zuletzt beendeten Kopplung
+/// ([`load_letzter_ende_grund`]).
+pub const LETZTES_ENDE_STUNDEN: i64 = 24;
+
 /// Ein Spiegel-Einsatz gilt als erreichbar, wenn sich die führende Instanz in dieser Frist
 /// gemeldet hat (`instanz_kopplung.zuletzt_gesehen_at`, Spec „Erreichbarkeit“: 3 min).
 pub const ERREICHBAR_SEKUNDEN: i64 = 180;
@@ -519,6 +523,26 @@ pub async fn offene_kopplungen(
     .bind(geraet_id)
     .fetch_all(&mut *conn)
     .await?)
+}
+
+/// Der gemerkte Grund (`geraet_kopplung.ende_grund`, LLH-2392) der jüngsten Helfer-Kopplung des
+/// Geräts, die in den letzten [`LETZTES_ENDE_STUNDEN`] beendet wurde. `None` ohne eine solche
+/// Kopplung und, wenn sie keinen Grund trägt (etwa ein Widerruf durch die Leitung).
+pub async fn load_letzter_ende_grund(
+    pool: &SqlitePool,
+    geraet_id: i64,
+) -> Result<Option<String>, AppError> {
+    let grund: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT ende_grund FROM geraet_kopplung \
+         WHERE helfer_geraet_id = ? AND ansicht = 'helfer' \
+           AND widerrufen_at > datetime('now', ?) \
+         ORDER BY widerrufen_at DESC, id DESC LIMIT 1",
+    )
+    .bind(geraet_id)
+    .bind(format!("-{LETZTES_ENDE_STUNDEN} hours"))
+    .fetch_optional(pool)
+    .await?;
+    Ok(grund.flatten())
 }
 
 /// Prüft in der Schreibtransaktion des Aufrufers, dass das Gerät noch freigeschaltet ist. Der

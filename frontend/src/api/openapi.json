@@ -12295,9 +12295,17 @@
         "required": [
           "state",
           "org_name",
-          "shared"
+          "shared",
+          "last_end_reason"
         ],
         "properties": {
+          "last_end_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Warum die jüngste Kopplung dieses Geräts der letzten 24 Stunden endete, wenn der Server\nes sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`."
+          },
           "org_name": {
             "type": "string",
             "description": "Name der Organisation, bei der das Gerät beantragt ist."
