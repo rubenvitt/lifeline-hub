@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{AdminUser, CurrentUser, PersonalLeser};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -168,10 +168,11 @@ pub struct ListeParams {
     pub nur_im_dienst: bool,
 }
 
-/// GET /api/personnel — alle eingeloggten Nutzer (eigene Org), inkl. Qualifikationen.
+/// GET /api/personnel — eigene Org, inkl. Qualifikationen und Telefon; nur für [`PersonalLeser`]
+/// (LLH-2380): wer disponiert, nicht jedes Konto.
 pub async fn liste(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    PersonalLeser(benutzer): PersonalLeser,
     Query(params): Query<ListeParams>,
 ) -> Result<Json<Vec<PersonalAnzeige>>, AppError> {
     Ok(Json(

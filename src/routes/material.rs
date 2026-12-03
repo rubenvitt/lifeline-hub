@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{AdminUser, StammdatenLeser};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -158,20 +158,21 @@ pub struct ListeParams {
     pub nur_im_dienst: bool,
 }
 
-/// GET /api/material — alle eingeloggten Nutzer (eigene Org).
+/// GET /api/material — eigene Org, für [`StammdatenLeser`] (LLH-2380).
 pub async fn liste(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     Query(params): Query<ListeParams>,
 ) -> Result<Json<Vec<MaterialAnzeige>>, AppError> {
     let material = repo::liste(&state.pool, benutzer.org_id, params.nur_im_dienst).await?;
     Ok(Json(material.iter().map(|m| m.anzeige()).collect()))
 }
 
-/// GET /api/material-categories — abgeleitete Kategorie-Vorschläge (eigene Org).
+/// GET /api/material-categories — abgeleitete Kategorie-Vorschläge (eigene Org), für
+/// [`StammdatenLeser`] (LLH-2380).
 pub async fn kategorien(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
 ) -> Result<Json<Vec<String>>, AppError> {
     Ok(Json(repo::kategorien(&state.pool, benutzer.org_id).await?))
 }

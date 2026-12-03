@@ -71,12 +71,16 @@ Der **erste** erfolgreiche SSO-Login über PocketID legt automatisch ein
 - Es gibt (in diesem Increment) **kein** Claims→Rollen-Mapping. Das neue Konto
   bekommt keine System- und keine Org-Rolle (`system_rolle = keiner`,
   `org_rolle = keine`).
-- **Was ein freigeschaltetes Konto ohne Rolle liest:** die Stammdaten der
-  Organisation, die jedes angemeldete Konto liest, darunter die Personalliste
-  (Name, Personalnummer, Telefon, Bemerkung, Qualifikationen) und den
-  Fahrzeugbestand. Die Einsatzliste bleibt leer, bis das Konto in einem Einsatz
-  eine Rolle hat oder eine Org- bzw. System-Rolle bekommt. Freischalten heißt
-  also: diese Person darf die Stammdaten sehen.
+- **Was ein freigeschaltetes Konto ohne Rolle liest:** keine Stammdaten der
+  Organisation (LLH-2380). Die Einsatzliste bleibt leer, bis das Konto in einem
+  Einsatz eine Rolle hat oder eine Org- bzw. System-Rolle bekommt. Mit einer
+  Rolle gilt:
+  - Personalliste (Name, Personalnummer, Telefon, Bemerkung, Qualifikationen):
+    System-Admin, Führungskraft der Organisation, sonst nur Einsatzleitung oder
+    Führungspersonal eines laufenden Einsatzes der eigenen Organisation.
+  - Fahrzeuge, Material, externe Stellen und Einheiten-Vorlagen: zusätzlich
+    jedes Mitglied eines Einsatzes der eigenen Organisation, auch eines
+    abgeschlossenen.
 - **Bestand vor LLH-2177:** SSO-Konten, die vorher entstanden sind, sind aktiv
   geblieben. Admins sollten die Benutzerliste einmal durchsehen und SSO-Konten,
   die niemand freigegeben hat, deaktivieren.

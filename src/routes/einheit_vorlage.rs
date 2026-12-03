@@ -6,7 +6,7 @@
 //! `STAMMDATEN_PFADE`).
 
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{AdminUser, StammdatenLeser};
 use crate::einheit_vorlage::repo::{self, NewVorlage, VorlagePatch};
 use crate::einheit_vorlage::{
     normalize_fahrzeug_ids, normalize_material, normalize_personal, EinheitVorlage, MaterialEntry,
@@ -34,7 +34,7 @@ pub struct ListQuery {
 /// Stammbesetzung; ohne `nur_aktive=false` nur die aktiven.
 pub async fn list(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Vec<EinheitVorlage>>, AppError> {
     let nur_aktive = q.nur_aktive.unwrap_or(true);
