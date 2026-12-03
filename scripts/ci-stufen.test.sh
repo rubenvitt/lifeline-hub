@@ -320,11 +320,26 @@ echo "==> ci-stufen: ios-helfer.yml (TestFlight der Helfer-App)"
 # Der Upload der Helfer-App (ADR-0101): nur mit dem Label `testflight-helfer` am PR oder per
 # Handstart am Tag. Ein Upload bei jedem PR kostete macOS-Minuten und füllte TestFlight. Seit
 # LLH-2211 (ADR-0132) zwei Jobs: `pr` nur mit Freigabe (Environment `helfer-pr`), `tag` nur am
-# geprüften Tag (Environment `signatur`, nach `herkunft`).
+# geprüften Tag (Environment `signatur`, nach `herkunft`). Seit LLH-2373 (ADR-0150) verteilt
+# `verteilen` Beta- und stabile Tags an „Extern“ mit öffentlichem Link, nie einen Alpha-Tag (das
+# Skript lässt ihn aus).
 pruefe "ios-helfer.yml: PR und Handstart" nur_ausloeser "$IOSHELFER" "pull_request workflow_dispatch "
 pruefe "ios-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$IOSHELFER")" "types: [labeled, synchronize]"
-pruefe "ios-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+pruefe "ios-helfer.yml: Jobs pr, herkunft, tag, verteilen" \
+  test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag verteilen "
+hv="$(job "$IOSHELFER" verteilen)"
+pruefe "ios-helfer.yml: verteilen nach herkunft und tag" enthaelt "$hv" "needs: [herkunft, tag]"
+# Den Alpha-Tag lässt das Skript aus (testflight-verteilen.test.mjs, „CLI: Helfer-App am Alpha-Tag“).
+pruefe "ios-helfer.yml: verteilen nur beim Handstart" gleich "$(job_if "$IOSHELFER" verteilen)" \
+  "github.event_name == 'workflow_dispatch'"
+pruefe "ios-helfer.yml: verteilen im Environment signatur" enthaelt "$hv" "environment: signatur"
+pruefe "ios-helfer.yml: verteilen fährt testflight-verteilen.mjs --app helfer" \
+  enthaelt "$hv" "node scripts/ios/testflight-verteilen.mjs --app helfer"
+pruefe "ios-helfer.yml: verteilen nimmt die Build-Nummer des Uploads" \
+  enthaelt "$hv" "BUILD_NUMMER: \${{ needs.tag.outputs.build }}"
+pruefe "ios-helfer.yml: tag gibt die Build-Nummer weiter" \
+  enthaelt "$(job "$IOSHELFER" tag)" "build: \${{ steps.hochladen.outputs.build }}"
 helfer_if="$(job_if "$IOSHELFER" pr)"
 for teil in "github.event.label.name == 'testflight-helfer'" \
   "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')"; do

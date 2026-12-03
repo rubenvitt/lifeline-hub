@@ -7,19 +7,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-import { client, gruppenFuer, kanal, token, verteilen, wasTesten } from './testflight-verteilen.mjs';
+import {
+  APPS, appAusArgumenten, client, gruppenFuer, kanal, linkZeile, token, verteilen, wasTesten,
+} from './testflight-verteilen.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
 
 /** Nachgebaute API: antwortet je Pfad und schreibt jeden Aufruf mit. */
-function api({ zustaende = ['VALID'], gruppen = [], sprachen = [], pruefung = null } = {}) {
+function api({
+  zustaende = ['VALID'], gruppen = [], sprachen = [], pruefung = null, bundleId = 'dev.rubeen.lifeline.ios',
+  linkFehler = null,
+} = {}) {
   const aufrufe = [];
-  const vorhanden = gruppen.map((g) => ({ id: g.id, attributes: { name: g.name, isInternalGroup: g.intern } }));
+  const vorhanden = gruppen.map((g) => ({
+    id: g.id,
+    attributes: { name: g.name, isInternalGroup: g.intern, publicLinkEnabled: Boolean(g.link), publicLink: g.link ?? null },
+  }));
   const request = async (method, path, body) => {
     aufrufe.push({ method, path, body });
-    if (path.startsWith('/v1/apps?')) return { data: [{ id: 'app1', attributes: { bundleId: 'dev.rubeen.lifeline.ios' } }] };
+    if (path.startsWith('/v1/apps?')) return { data: [{ id: 'app1', attributes: { bundleId } }] };
+    if (method === 'PATCH' && path.startsWith('/v1/betaGroups/')) {
+      if (linkFehler) throw linkFehler;
+      const g = vorhanden.find((x) => x.id === body.data.id);
+      Object.assign(g.attributes, { publicLinkEnabled: true, publicLink: `https://testflight.apple.com/join/${g.id}` });
+      return { data: g };
+    }
     if (path === '/v1/apps/app1/betaGroups?limit=200') return { data: vorhanden };
     if (method === 'POST' && path === '/v1/betaGroups') {
       const neu = { id: `neu-${body.data.attributes.name}`, attributes: { ...body.data.attributes } };
@@ -195,4 +211,96 @@ test('Warten übersteht vorübergehende Fehler (5xx, 429, Netz), bricht aber bei
 test('abgelehnte Beta-Prüfung: Abbruch mit dem Zustand statt grün', async () => {
   const a = api({ gruppen: BEIDE, pruefung: { id: 'r1', attributes: { betaReviewState: 'REJECTED' } } });
   await assert.rejects(lauf(a), /Beta-Prüfung abgelehnt \(REJECTED\)/);
+});
+
+// Helfer-App (LLH-2373, ADR-0150): „Intern“ verteilt App Store Connect selbst, „Extern“ mit
+// öffentlichem Link nur für Beta und stabil.
+
+const HELFER_EXTERN = [{ id: 'he', name: 'Extern', intern: false }];
+
+const helferLauf = (a, opts = {}) => {
+  const links = [];
+  const lauf = verteilen({
+    request: a.request, bundleId: APPS.helfer.bundleId, buildNummer: '1042', gruppen: gruppenFuer('beta', 'helfer'),
+    wasTesten: 'Lifeline Helfer, Stand von Lifeline Hub 1.0.0-beta.3', oeffentlich: APPS.helfer.oeffentlich,
+    meldeLink: (m) => links.push(m), schlafe: async () => {}, log: () => {}, ...opts,
+  });
+  return lauf.then(() => links);
+};
+
+test('Helfer-App: Gruppen je Kanal, Alpha verteilt nichts, nie an „Intern“', () => {
+  assert.equal(APPS.helfer.bundleId, 'dev.rubeen.lifeline.helfer');
+  assert.deepEqual(gruppenFuer('alpha', 'helfer'), []);
+  assert.deepEqual(gruppenFuer('beta', 'helfer'), ['Extern']);
+  assert.deepEqual(gruppenFuer('main', 'helfer'), ['Extern']);
+  assert.deepEqual(gruppenFuer('beta'), ['Intern', 'Extern']);
+  assert.throws(() => gruppenFuer('beta', 'hulle'), /Unbekannte App 'hulle'/);
+});
+
+test('Helfer-App: legt „Extern“ an, reicht ein und schaltet danach den öffentlichen Link ein', async () => {
+  const a = api({ bundleId: APPS.helfer.bundleId });
+  const links = await helferLauf(a);
+  assert.deepEqual(schreibend(a.aufrufe), [
+    'POST /v1/betaGroups',
+    'POST /v1/betaBuildLocalizations',
+    'POST /v1/betaGroups/neu-Extern/relationships/builds',
+    'POST /v1/betaAppReviewSubmissions',
+    'PATCH /v1/betaGroups/neu-Extern',
+  ]);
+  const angelegt = a.aufrufe.find((c) => c.method === 'POST' && c.path === '/v1/betaGroups');
+  assert.deepEqual(angelegt.body.data.attributes, { name: 'Extern', isInternalGroup: false, publicLinkEnabled: false });
+  const patch = a.aufrufe.find((c) => c.method === 'PATCH');
+  assert.deepEqual(patch.body.data, { type: 'betaGroups', id: 'neu-Extern', attributes: { publicLinkEnabled: true } });
+  assert.deepEqual(links, [{ gruppe: 'Extern', link: 'https://testflight.apple.com/join/neu-Extern' }]);
+  const filter = new URLSearchParams(a.aufrufe.find((c) => c.path.startsWith('/v1/apps?')).path.split('?')[1]);
+  assert.equal(filter.get('filter[bundleId]'), 'dev.rubeen.lifeline.helfer');
+});
+
+test('Helfer-App: eingeschalteter Link wird nur gemeldet, nicht erneut geschaltet', async () => {
+  const a = api({ bundleId: APPS.helfer.bundleId, gruppen: [{ ...HELFER_EXTERN[0], link: 'https://testflight.apple.com/join/FEST' }] });
+  const links = await helferLauf(a);
+  assert.ok(!a.aufrufe.some((c) => c.method === 'PATCH'));
+  assert.deepEqual(links, [{ gruppe: 'Extern', link: 'https://testflight.apple.com/join/FEST' }]);
+});
+
+test('Helfer-App: lehnt Apple den Link vor der ersten Beta-Prüfung ab, bleibt der Lauf grün', async () => {
+  const a = api({
+    bundleId: APPS.helfer.bundleId, gruppen: HELFER_EXTERN,
+    linkFehler: Object.assign(new Error('PATCH /v1/betaGroups/he: 409 not approved'), { status: 409 }),
+  });
+  assert.deepEqual(await helferLauf(a), [{ gruppe: 'Extern', link: null }]);
+  const verboten = api({
+    bundleId: APPS.helfer.bundleId, gruppen: HELFER_EXTERN,
+    linkFehler: Object.assign(new Error('PATCH /v1/betaGroups/he: 403 FORBIDDEN'), { status: 403 }),
+  });
+  await assert.rejects(helferLauf(verboten), /403 FORBIDDEN/);
+});
+
+test('Lifeline-App: schaltet nie einen öffentlichen Link', async () => {
+  const a = api({ gruppen: BEIDE });
+  await lauf(a);
+  assert.ok(!a.aufrufe.some((c) => c.method === 'PATCH' && c.path.startsWith('/v1/betaGroups/')));
+});
+
+test('appAusArgumenten, linkZeile und wasTesten mit Namen', () => {
+  assert.equal(appAusArgumenten([]), 'lifeline');
+  assert.equal(appAusArgumenten(['--app', 'helfer']), 'helfer');
+  assert.throws(() => appAusArgumenten(['--app']), /--app erwartet lifeline oder helfer/);
+  assert.throws(() => appAusArgumenten(['--app', 'x']), /nicht 'x'/);
+  assert.match(linkZeile({ gruppe: 'Extern', link: 'https://testflight.apple.com/join/AB' }), /: https:\/\/testflight\.apple\.com\/join\/AB\n$/);
+  assert.match(linkZeile({ gruppe: 'Extern', link: null }), /noch aus/);
+  assert.equal(wasTesten({ version: '1.0.0-beta.3', name: 'Lifeline Helfer, Stand von Lifeline Hub' }),
+    'Lifeline Helfer, Stand von Lifeline Hub 1.0.0-beta.3');
+});
+
+test('CLI: Helfer-App am Alpha-Tag endet ohne Netz und ohne Schlüssel grün', () => {
+  const skript = fileURLToPath(new URL('./testflight-verteilen.mjs', import.meta.url));
+  const aus = execFileSync(process.execPath, [skript, '--app', 'helfer'], {
+    env: {
+      PATH: process.env.PATH, APP_STORE_CONNECT_KEY_ID: 'K', APP_STORE_CONNECT_ISSUER_ID: 'I',
+      ASC_KEY_PATH: '/gibt/es/nicht.p8', TAG: 'v1.0.0-alpha.212', BUILD_NUMMER: '1042',
+    },
+    encoding: 'utf8',
+  });
+  assert.match(aus, /Kanal alpha: Lifeline Helfer hat keine Gruppe zu verteilen/);
 });

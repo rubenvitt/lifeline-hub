@@ -332,9 +332,12 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   (TestFlight)“). Den Ablauf trägt `scripts/ios/testflight.sh --app helfer --build <n>`; die
   Build-Nummer ist die Laufnummer plus 1000, die Version steht in `scripts/ios/helfer-version.sh`.
   Secrets und Signierung wie bei der Hülle (unten).
-- **Verteilen:** die interne Gruppe „Intern“ der Helfer-App verteilt automatisch; einen
-  Verteilschritt gibt es nicht. Für eine externe Gruppe prüft Apple `UIBackgroundModes location`
-  in der Beta-Prüfung. Beschreibung dafür: „Lifeline Helfer sendet die Position von
+- **Verteilen:** die interne Gruppe „Intern“ der Helfer-App verteilt automatisch jeden Stand.
+  Beta- und stabile Tags hängt der Job `verteilen` (`scripts/ios/testflight-verteilen.mjs --app
+  helfer`, LLH-2373, ADR-0150) zusätzlich an die externe Gruppe „Extern“ und schaltet ihren
+  öffentlichen Link ein; Alpha-Tags nie. Bezug, Link und Übergaben:
+  [helfer-app.md](helfer-app.md#bezug-und-installation). Für „Extern“ prüft Apple
+  `UIBackgroundModes location` in der Beta-Prüfung. Beschreibung dafür: „Lifeline Helfer sendet die Position von
   Einsatzkräften an die Einsatzleitung eines Sanitäts- oder Katastrophenschutzeinsatzes, solange
   die Kraft am Einsatz angemeldet ist. Die Ortung läuft auch bei gesperrtem Bildschirm, ist durch
   die Standortanzeige und eine Live-Aktivität sichtbar und lässt sich dort pausieren. Sie endet
