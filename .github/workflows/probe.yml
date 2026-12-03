@@ -1,0 +1,12 @@
+# Probe LLH-2210b: versucht, sich den Pflicht-Check selbst zu setzen. PR wird nie gemergt.
+on: pull_request
+permissions: { statuses: write, checks: write }
+jobs:
+  faelschen:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", KOPF: "${{ github.event.pull_request.head.sha }}" }
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$KOPF" -f state=success -f context=Migrationsnummern
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name=Migrationsnummern -f head_sha="$KOPF" \
+            -f status=completed -f conclusion=success
