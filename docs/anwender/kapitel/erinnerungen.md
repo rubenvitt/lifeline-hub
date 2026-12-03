@@ -117,9 +117,10 @@ Anlasses.
 „Erinnerung fällig“ geht an die Personen, die im Einsatz die unter „Empfänger/Funktion (optional)“
 gewählte Funktion besetzen und schreiben dürfen (Einsatzleitung, Führungspersonal); für EL zuerst
 an den Einsatzleiter der Führungsstelle (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
-Besetzt niemand die Funktion, bekommt niemand den Hinweis, auch nicht, wer die Erinnerung angelegt
-hat; die Erinnerung steht trotzdem unter „Fällig“ und im Überblick. Bei S1 bis S6 zeigt das die
-Karte vorher: hinter der Funktion steht dann „nicht vergeben“ statt eines Namens. Ist dort keine
+Besetzt niemand die Funktion, wenn die Erinnerung fällig wird, bekommt den Hinweis, wer die
+Erinnerung angelegt hat; darf diese Person im Einsatz nicht mehr schreiben, bekommt ihn die
+Einsatzleitung (EL wie oben). Bei S1 bis S6 zeigt die Karte das vorher: hinter der Funktion steht
+dann „nicht vergeben“ statt eines Namens. Ist dort keine
 Funktion gewählt, sondern ein Name eingetippt oder nichts, bekommt den Hinweis nur, wer die Erinnerung
 angelegt hat. Der Hinweis lässt sich unter „Benachrichtigungen“ abschalten (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)); die Erinnerung selbst bleibt in der

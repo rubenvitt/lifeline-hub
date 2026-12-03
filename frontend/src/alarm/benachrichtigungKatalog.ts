@@ -327,6 +327,7 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
   schichtplan_wechsel: 'abloesung',
   lagebesprechung: 'lagebesprechung',
   nachforderung: 'nachforderungen',
+  nachforderung_angefordert: 'nachforderungen',
   nachforderung_zugesagt: 'nachforderungen',
   nachforderung_unterwegs: 'nachforderungen',
   nachforderung_eingetroffen: 'nachforderungen',
