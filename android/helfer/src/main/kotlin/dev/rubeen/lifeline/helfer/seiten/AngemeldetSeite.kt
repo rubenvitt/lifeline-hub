@@ -110,6 +110,7 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         AuftraegeBereich(modell)
         OrtungsHinweise(modell, onOrtungStarten, onEinstellungen)
         modell.meldung?.let { Hinweis(it) }
+        UpdateHinweis(modell, gekoppelt = true)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             // In der Ruhe gibt es nichts zu pausieren; die App prüft selbst.
             if (ruhegrund == null && pausiert) {

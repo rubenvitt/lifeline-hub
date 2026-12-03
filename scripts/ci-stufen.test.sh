@@ -351,13 +351,15 @@ pruefe "simulator-pruefung.sh testet auch die Helfer-App" \
 
 echo "==> ci-stufen: android-helfer.yml (APK der Helfer-App)"
 # Die APK der Helfer-App (ADR-0101): nur mit dem Label `apk-helfer` am PR oder per Handstart am
-# Tag, als Artefakt (noch kein Kanal). Seit LLH-2211 (ADR-0132): am PR das Test-Paket mit dem
-# eingecheckten Debug-Schlüssel und ohne jedes Geheimnis, am Tag derselbe Schlüssel wie die
-# Lifeline-App (Environment `signatur`, nach `herkunft`).
+# Tag. Seit LLH-2211 (ADR-0132): am PR das Test-Paket mit dem eingecheckten Debug-Schlüssel und
+# ohne jedes Geheimnis, am Tag derselbe Schlüssel wie die Lifeline-App (Environment `signatur`,
+# nach `herkunft`). Seit LLH-2373 (ADR-0150): danach ans Release und in die Kanäle
+# `android-helfer-*`, nur in den Jobs `ablegen` und `kanal` mit Schreibrecht, ohne Environment.
 pruefe "android-helfer.yml: PR und Handstart" nur_ausloeser "$ANDROIDHELFER" "pull_request workflow_dispatch "
 pruefe "android-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$ANDROIDHELFER")" "types: [labeled, synchronize]"
-pruefe "android-helfer.yml: Jobs pr, herkunft, tag" test "$(job_ids "$ANDROIDHELFER" | tr '\n' ' ')" = "pr herkunft tag "
+pruefe "android-helfer.yml: Jobs pr, herkunft, tag, ablegen, kanal" \
+  test "$(job_ids "$ANDROIDHELFER" | tr '\n' ' ')" = "pr herkunft tag ablegen kanal "
 apk_helfer_if="$(job_if "$ANDROIDHELFER" pr)"
 for teil in "github.event.label.name == 'apk-helfer'" \
   "contains(github.event.pull_request.labels.*.name, 'apk-helfer')"; do
@@ -365,7 +367,25 @@ for teil in "github.event.label.name == 'apk-helfer'" \
 done
 pruefe "android-helfer.yml: Job pr nie beim Handstart" fehlt "$apk_helfer_if" "workflow_dispatch"
 pruefe "android-helfer.yml: Job tag nur beim Handstart" gleich "$(job_if "$ANDROIDHELFER" tag)" "github.event_name == 'workflow_dispatch'"
-pruefe "android-helfer.yml liest nur" test "$(code_ohne_kommentar "$ANDROIDHELFER" | grep -cE ': write')" = 0
+pruefe "android-helfer.yml: Kopf liest nur" test "$(kopf_code "$ANDROIDHELFER" | grep -cE ': write')" = 0
+for id in pr herkunft tag; do
+  pruefe "android-helfer.yml ($id) ohne Schreibrecht" \
+    test "$(job "$ANDROIDHELFER" "$id" | grep -Ev '^[[:space:]]*#' | grep -cE ': write')" = 0
+done
+for id in ablegen kanal; do
+  aw="$(job "$ANDROIDHELFER" "$id" | grep -Ev '^[[:space:]]*#')"
+  pruefe "android-helfer.yml ($id): nur contents: write" \
+    test "$(grep -E ': write' <<< "$aw" | tr -d ' ')" = "contents:write"
+  pruefe "android-helfer.yml ($id): nur beim Handstart, nach herkunft" \
+    test "$(enthaelt "$aw" "github.event_name == 'workflow_dispatch'" && enthaelt "$aw" "needs: [herkunft, tag" && echo ja)" = ja
+  pruefe "android-helfer.yml ($id): ohne Environment und ohne Signier-Geheimnis" \
+    test -z "$(grep -E '^    environment:|secrets\.ANDROID' <<< "$aw" || true)"
+done
+pruefe "android-helfer.yml (ablegen) legt nur über apk-ablegen.sh --datei ab" \
+  enthaelt "$(job "$ANDROIDHELFER" ablegen)" './scripts/android/apk-ablegen.sh --tag "$TAG" --versand versand --datei "$DATEI"'
+pruefe "android-helfer.yml (kanal) entscheidet über android-kanal.mjs --app helfer" \
+  enthaelt "$(job "$ANDROIDHELFER" kanal)" 'android-kanal.mjs --app helfer --kanal "$KANAL"'
+pruefe "android-helfer.yml (tag): Kanal der App aus dem Tag" enthaelt "$(job "$ANDROIDHELFER" tag)" 'export HELFER_RELEASE="${TAG#v}"'
 ap="$(job "$ANDROIDHELFER" pr | grep -Ev '^[[:space:]]*#')"
 pruefe "android-helfer.yml (pr) baut :helfer:assemblePr" enthaelt "$ap" ":helfer:assemblePr"
 pruefe "android-helfer.yml (pr) ohne jedes Geheimnis und ohne Environment" \
@@ -1151,7 +1171,7 @@ rm -rf "$probe"
 echo "==> ci-stufen: ein veröffentlichtes Release ändert sich nicht (LLH-2214, ADR-0133)"
 # Assets eines versionierten Release gehen nur über scripts/release/assets-ablegen.sh hoch: am
 # Entwurf ersetzend, am veröffentlichten Release nie. `--clobber` steht nur noch an den gleitenden
-# Kanal-Releases (`desktop-alpha`/`desktop-beta`, `android-*`), die gewollt ersetzen, und dort mit
+# Kanal-Releases (`desktop-alpha`/`desktop-beta`, `android-*`, `android-helfer-*`), die gewollt ersetzen, und dort mit
 # der Marke auf derselben Zeile.
 KANAL_MARKE='# kanal-asset: ersetzt gewollt'
 # Je `--clobber` in einem Workflow ohne die Marke „<datei>:<zeile>“; Kommentarzeilen zählen nicht.
@@ -1163,8 +1183,8 @@ clobber_ohne_marke() { # <ordner>
 }
 pruefe "kein --clobber in den Workflows außer an markierten Kanal-Assets" test -z "$(clobber_ohne_marke "$WF")"
 markiert="$(grep -hF -- "$KANAL_MARKE" "$WF"/*.yml || true)"
-pruefe "die Marke steht an genau drei Stellen (desktop-kanal, zweimal android.yml kanal)" \
-  test "$(grep -c . <<< "$markiert")" = 3
+pruefe "die Marke steht an genau fünf Stellen (desktop-kanal, je zweimal Job kanal in android.yml und android-helfer.yml)" \
+  test "$(grep -c . <<< "$markiert")" = 5
 pruefe "… und jede lädt in ein Kanal-Release" \
   test -z "$(grep -vE 'gh release upload "\$(KANAL|kanal)" ' <<< "$markiert" || true)"
 probe="$(mktemp -d)"

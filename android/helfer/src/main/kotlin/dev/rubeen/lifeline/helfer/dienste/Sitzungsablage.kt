@@ -84,13 +84,20 @@ class Sitzungsablage(context: Context) {
         return erzeuger.generateKey()
     }
 
-    private companion object {
-        const val DATEI = "helfer-sitzung"
-        const val SERVER = "server"
-        const val IV = "iv"
-        const val COOKIE = "cookie"
-        const val KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "helfer-sitzung"
-        const val VERFAHREN = "AES/GCM/NoPadding"
+    companion object {
+        /**
+         * Besteht eine Kopplung (eine Sitzung liegt in der Ablage)? Ohne Entschlüsseln, für den
+         * Updater (LLH-2373): mit Kopplung installiert er nie von selbst.
+         */
+        fun isGekoppelt(context: Context): Boolean =
+            context.getSharedPreferences(DATEI, Context.MODE_PRIVATE).contains(COOKIE)
+
+        private const val DATEI = "helfer-sitzung"
+        private const val SERVER = "server"
+        private const val IV = "iv"
+        private const val COOKIE = "cookie"
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val ALIAS = "helfer-sitzung"
+        private const val VERFAHREN = "AES/GCM/NoPadding"
     }
 }

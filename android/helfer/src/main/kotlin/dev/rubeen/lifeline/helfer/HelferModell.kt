@@ -15,6 +15,7 @@ import dev.rubeen.lifeline.helfer.dienste.Ortungsstand
 import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Serververbindung
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
+import dev.rubeen.lifeline.helferkern.Aktualisierung
 import dev.rubeen.lifeline.helferkern.Antwort
 import dev.rubeen.lifeline.helferkern.Auftraege
 import dev.rubeen.lifeline.helferkern.Anmeldung
@@ -38,6 +39,7 @@ import dev.rubeen.lifeline.helferkern.Zustand
 import dev.rubeen.lifeline.helferkern.deuteHelferLink
 import dev.rubeen.lifeline.helferkern.empfaengt
 import dev.rubeen.lifeline.kern.ServerAdresse
+import dev.rubeen.lifeline.kern.Updatestand
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,6 +166,13 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     /** Ob das Modell echte Dienste hat (sonst Test oder Testzustand). */
     val isEcht: Boolean get() = dienste != null
 
+    /**
+     * Stand des Updaters (LLH-2373, `android/aktualisierung`); ohne Kanal, im Test und im
+     * Testzustand [Updatestand.KEINS]. Den Hinweis dazu wählt `Aktualisierung.hinweis` im Kern.
+     */
+    var updatestand: Updatestand by mutableStateOf(Updatestand.KEINS)
+        internal set
+
     private var verbindung: Serververbindung? = null
     private var abfrage: Job? = null
     private var uhr: Job? = null
@@ -182,6 +191,7 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     }
 
     private fun verbindeDienste(dienste: Dienste) {
+        dienste.updater?.let { updater -> viewModelScope.launch { updater.stand.collect { updatestand = it } } }
         viewModelScope.launch { Ortungsstand.laeuft.collect { ortungLaeuft = it } }
         viewModelScope.launch { Ortungsstand.dienstLaeuft.collect { dienstLaeuft = it } }
         viewModelScope.launch { Auftragsstand.liste.collect { auftraege = it } }
@@ -697,6 +707,20 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     }
 
     /** Detail eines Auftrags zeigen (aus der Liste oder der Mitteilung) oder schließen (`null`). */
+    /**
+     * Knopf am Hinweis auf ein Update (`Aktualisierung.Aktion`): installieren (die App schließt
+     * sich), die Systemeinstellung „Unbekannte Apps installieren“ öffnen oder nach einer Sperre des
+     * Geräts neu prüfen.
+     */
+    fun aktualisiere(aktion: Aktualisierung.Aktion) {
+        val dienste = dienste ?: return
+        when (aktion) {
+            Aktualisierung.Aktion.ERLAUBEN -> dienste.oeffneInstallationserlaubnis()
+            Aktualisierung.Aktion.INSTALLIEREN -> dienste.updater?.let { viewModelScope.launch { it.installierenAufWunsch() } }
+            Aktualisierung.Aktion.ERNEUT_PRUEFEN -> dienste.updater?.let { viewModelScope.launch { it.pruefen(erzwingen = true) } }
+        }
+    }
+
     fun zeigeAuftrag(id: Long?) {
         offenerAuftrag = id
         if (id != null) dienste?.entferneMitteilung(id)

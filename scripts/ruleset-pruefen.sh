@@ -59,7 +59,9 @@ fi
 # ausgenommen höchstens die Kanal-Releases, die `GITHUB_TOKEN` beim ersten Release eines Kanals
 # anlegt (`KANAL_TAGS`). `--bypass` (nur mit Admin-Anmeldung lesbar, `--voll`): Bypass nur die
 # Release-App (sie legt die Release-Tags an) und die Rolle Admin, beide „always“.
-KANAL_TAGS=(refs/tags/desktop-alpha refs/tags/desktop-beta refs/tags/android-alpha refs/tags/android-beta refs/tags/android-stabil)
+# Die Helfer-App hat eigene Kanäle (`android-helfer-*`, LLH-2373, ADR-0150).
+KANAL_TAGS=(refs/tags/desktop-alpha refs/tags/desktop-beta refs/tags/android-alpha refs/tags/android-beta refs/tags/android-stabil
+  refs/tags/android-helfer-alpha refs/tags/android-helfer-beta refs/tags/android-helfer-stabil)
 RELEASE_APP=1018751
 # Rolle „Admin“ in `bypass_actors` (actor_type RepositoryRole).
 ADMIN_ROLLE=5

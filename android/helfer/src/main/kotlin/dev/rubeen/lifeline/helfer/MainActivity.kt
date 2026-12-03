@@ -11,10 +11,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import dev.rubeen.lifeline.aktualisierung.UpdatePruefung
 import dev.rubeen.lifeline.helfer.dienste.Mitteilungen
 import dev.rubeen.lifeline.helfer.dienste.Systemdienste
 import dev.rubeen.lifeline.helfer.ui.HelferThema
 import dev.rubeen.lifeline.helferkern.Testzustand
+import kotlinx.coroutines.launch
 
 /**
  * Einzige Activity von Lifeline Helfer (ADR-0101): von Rand zu Rand, die Systemleisten folgen dem
@@ -35,11 +38,31 @@ class MainActivity : ComponentActivity() {
         val testzustand = testzustand(intent)
         val fabrik = HelferModell.Fabrik(testzustand) { Systemdienste(applicationContext) }
         modell = ViewModelProvider(this, fabrik).get(HelferModell::class.java)
+        // Updater (LLH-2373): nur mit Kanal (Release-Bau) und nie im Testzustand.
+        val app = application as? HelferApp
+        val updater = if (testzustand == null) app?.updater?.takeIf { it.kanal != null } else null
+        if (updater != null) UpdatePruefung.planen(this)
         lifecycle.addObserver(
             LifecycleEventObserver { _, ereignis ->
                 when (ereignis) {
-                    Lifecycle.Event.ON_START -> modell.szene(aktiv = true)
-                    Lifecycle.Event.ON_STOP -> modell.szene(aktiv = false)
+                    Lifecycle.Event.ON_START -> {
+                        app?.imVordergrund = true
+                        modell.szene(aktiv = true)
+                        if (updater != null) {
+                            // Zurück im Vordergrund: keine Installation unter der Hand; vielleicht
+                            // kommt die Person aus „Unbekannte Apps installieren“ zurück.
+                            UpdatePruefung.rueckkehr(this)
+                            updater.aktualisiereStand()
+                            lifecycleScope.launch { updater.pruefen() }
+                        }
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        app?.imVordergrund = false
+                        modell.szene(aktiv = false)
+                        // Nach 15 Minuten im Hintergrund darf der Updater installieren, aber nur
+                        // ohne Kopplung (`HelferApp`).
+                        if (updater != null) UpdatePruefung.verlassen(this, System.currentTimeMillis())
+                    }
                     else -> Unit
                 }
             },

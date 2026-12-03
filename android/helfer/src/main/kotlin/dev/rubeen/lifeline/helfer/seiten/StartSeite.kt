@@ -23,15 +23,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import dev.rubeen.lifeline.helfer.BuildConfig
 import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.Stil
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.Aktualisierung
 
 /**
  * Bildschirm 1 „Start“ (Spec „Bildschirme“): QR-Code scannen (Kamera über den ganzen Bildschirm),
- * darunter Code eingeben.
+ * darunter Code eingeben. Auf Android dazu der Hinweis auf ein Update und unten Version und Build
+ * (LLH-2373).
  */
 @Composable
 fun StartSeite(modell: HelferModell, onScannen: () -> Unit) {
@@ -50,6 +53,7 @@ fun StartSeite(modell: HelferModell, onScannen: () -> Unit) {
         }
         Sucherbild()
         modell.meldung?.let { Hinweis(it) }
+        UpdateHinweis(modell, gekoppelt = false)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Hauptknopf(
                 "QR-Code scannen",
@@ -69,6 +73,12 @@ fun StartSeite(modell: HelferModell, onScannen: () -> Unit) {
                 modifier = Modifier.testTag("code-eingeben"),
             )
         }
+        Text(
+            Aktualisierung.version(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            modifier = Modifier.testTag("version"),
+            style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily),
+            color = farbe.gedaempft,
+        )
     }
     if (eingabe) {
         CodeEingabe(modell, fertig = { eingabe = false })

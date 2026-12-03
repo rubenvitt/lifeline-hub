@@ -23,6 +23,9 @@ camerax = "1.7.0"
 mlkit-barcode = "17.3.0"
 # Updater: Prüfung alle 4 Stunden und Installation nach 15 Minuten im Hintergrund (Entwurf D9).
 work = "2.12.0"
+# Gemeinsamer Updater (android/aktualisierung, LLH-2373): IntentCompat, ContextCompat, `edit`.
+# Untergrenze; Gradle hebt auf die Version, die activity-compose und Compose verlangen.
+core-ktx = "1.16.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
@@ -54,10 +57,12 @@ camera-mlkit-vision = { module = "androidx.camera:camera-mlkit-vision", version.
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkit-barcode" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
+core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
+android-library = { id = "com.android.library", version.ref = "android-gradle-plugin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

@@ -1,4 +1,4 @@
-package dev.rubeen.lifeline.android.update
+package dev.rubeen.lifeline.aktualisierung
 
 import android.content.Context
 import android.content.Intent
@@ -6,8 +6,6 @@ import android.content.SharedPreferences
 import android.content.pm.PackageInstaller
 import android.util.Log
 import androidx.core.content.edit
-import dev.rubeen.lifeline.android.BuildConfig
-import dev.rubeen.lifeline.android.LifelineApp
 import dev.rubeen.lifeline.kern.Installzeitpunkt
 import dev.rubeen.lifeline.kern.Kanal
 import dev.rubeen.lifeline.kern.Updateentscheidung
@@ -28,42 +26,57 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
- * Updater der Hülle (Entwurf D9): prüft das Manifest `android.json` seines Kanals höchstens alle
- * vier Stunden, lädt eine neuere APK nur von GitHub, prüft ihre `sha256` und übergibt sie dem
- * System, aber nie mitten in der Arbeit. Was neuer ist, woher geladen wird und wann installiert
- * wird, entscheidet der Kern (`Updateentscheidung`, `Installzeitpunkt`); hier stehen Netz, Ablage
- * und `PackageInstaller`. Fehler bleiben im [stand] und stören die Oberfläche nie.
+ * Was eine App dem gemeinsamen [Updater] mitgibt (LLH-2373, ADR-0150): eigene Version, wie sie
+ * ihren Kanal beim ersten Start findet, wo dessen Manifest liegt und wann ein Stand neuer ist.
+ * Die Lifeline-App (`android/app`) und die Helfer-App (`android/helfer`) haben je eines.
  *
- * Der Kanal steht in `SharedPreferences("lifeline")` unter [KANAL]: beim ersten Start aus der
- * eigenen Version gesetzt und danach nie überschrieben, auch nicht von einem Update auf eine
- * stabile Fassung. Eine geladene APK liegt unter `noBackupFilesDir/update/<version_code>.apk`;
- * Version, Code und Prüfsumme stehen in den Einstellungen, damit ein bereites Update einen
- * Neustart übersteht.
+ * @param kanalBeimErstenStart Kanal einer frischen Installation; danach gilt der gespeicherte.
+ *   `null`: keine Updates (lokaler Bau, PR-Bau)
+ * @param manifestUrl Adresse des Manifests eines Kanals
+ * @param isNeuer ist der Stand des Manifests ein Update für diese Fassung?
+ * @param einstellungen Name der `SharedPreferences`, in denen Kanal und bereites Update stehen
+ */
+class Updateprofil(
+    val version: String,
+    val versionCode: Int,
+    val kanalBeimErstenStart: Kanal?,
+    val manifestUrl: (Kanal) -> String,
+    val isNeuer: (Updatemanifest) -> Boolean,
+    val einstellungen: String,
+)
+
+/**
+ * Updater der Android-Apps (Entwurf D9 der Hülle, für die Helfer-App LLH-2373): prüft das Manifest
+ * seines Kanals höchstens alle vier Stunden, lädt eine neuere APK nur von GitHub, prüft ihre
+ * `sha256` und übergibt sie dem System, aber nie mitten in der Arbeit. Was neuer ist, woher geladen
+ * wird und wann installiert wird, entscheiden der Kern (`Updateentscheidung`, `Installzeitpunkt`)
+ * und das [Updateprofil] der App; hier stehen Netz, Ablage und `PackageInstaller`. Fehler bleiben
+ * im [stand] und stören die Oberfläche nie.
+ *
+ * Der Kanal steht in den Einstellungen des Profils unter [KANAL]: beim ersten Start gesetzt und
+ * danach nie überschrieben, auch nicht von einem Update auf eine stabile Fassung. Eine geladene
+ * APK liegt unter `noBackupFilesDir/update/<version_code>.apk`; Version, Code und Prüfsumme stehen
+ * in den Einstellungen, damit ein bereites Update einen Neustart übersteht.
  *
  * @param http lädt Manifest und APK und prüft dabei jede Weiterleitung
  * @param uhr Zeit in Millisekunden seit 1970
  * @param imVordergrund steht die Oberfläche vorn? Eine Installation im Hintergrund fragt es vor `commit`
+ * @param inArbeit erledigt die App gerade etwas, das eine Installation beenden würde? Dann
+ *   installiert der Updater nie von selbst (`Installzeitpunkt`, Parameter `inArbeit`)
  */
-class Updater internal constructor(
+class Updater(
     context: Context,
-    private val http: Updateabruf,
-    private val uhr: () -> Long,
-    private val version: String,
-    private val versionCode: Int,
-    private val installation: Installation,
-    private val imVordergrund: () -> Boolean = { (context.applicationContext as? LifelineApp)?.imVordergrund == true },
+    private val profil: Updateprofil,
+    private val http: Updateabruf = Updateabruf(),
+    private val uhr: () -> Long = System::currentTimeMillis,
+    private val installation: Installation = Installation(context.applicationContext),
+    private val imVordergrund: () -> Boolean = { (context.applicationContext as? UpdaterTraeger)?.imVordergrund == true },
+    private val inArbeit: () -> Boolean = { false },
 ) {
-    constructor(context: Context, http: Updateabruf = Updateabruf(), uhr: () -> Long = System::currentTimeMillis) : this(
-        context.applicationContext,
-        http,
-        uhr,
-        BuildConfig.VERSION_NAME,
-        BuildConfig.VERSION_CODE,
-        Installation(context.applicationContext),
-    )
-
+    private val version: String = profil.version
+    private val versionCode: Int = profil.versionCode
     private val context: Context = context.applicationContext
-    private val einstellungen: SharedPreferences = this.context.getSharedPreferences(EINSTELLUNGEN, Context.MODE_PRIVATE)
+    private val einstellungen: SharedPreferences = this.context.getSharedPreferences(profil.einstellungen, Context.MODE_PRIVATE)
     private val ordner = File(this.context.noBackupFilesDir, "update")
     private val pruefung = Mutex()
 
@@ -75,7 +88,7 @@ class Updater internal constructor(
 
     init {
         if (!einstellungen.contains(KANAL)) {
-            Kanal.fromVersion(version)?.let { einstellungen.edit { putString(KANAL, it.kennwort) } }
+            profil.kanalBeimErstenStart?.let { einstellungen.edit { putString(KANAL, it.kennwort) } }
         }
         kanal = Kanal.fromKennwort(einstellungen.getString(KANAL, null))
         // Nach einem Update ist das bereite Update installiert (oder älter als die laufende Fassung).
@@ -123,9 +136,9 @@ class Updater internal constructor(
     private fun suche(kanal: Kanal): Updatestand {
         // Ein leerer Kanal (`Updateentscheidung.isKanalLeer`) ist kein Fehler; ein schon geprüftes
         // Update bleibt bereit.
-        val text = http.text(kanal.manifestUrl) ?: return if (bereit() != null) bereitStand() else Updatestand.KEINS
-        val manifest = Updatemanifest.parse(text) ?: throw IOException("android.json ist kein Manifest")
-        if (!Updateentscheidung.isNeuer(version, versionCode, manifest)) {
+        val text = http.text(profil.manifestUrl(kanal)) ?: return if (bereit() != null) bereitStand() else Updatestand.KEINS
+        val manifest = Updatemanifest.parse(text) ?: throw IOException("Manifest des Kanals ist kein Manifest")
+        if (!profil.isNeuer(manifest)) {
             verwirf()
             return Updatestand.KEINS
         }
@@ -170,7 +183,7 @@ class Updater internal constructor(
             aktuellerStand.value = sperre
             return Installzeitpunkt.Weg.HINWEIS
         }
-        val weg = Installzeitpunkt.decide(lage, imHintergrundSeit, uhr(), installation.brauchtRueckfrage())
+        val weg = Installzeitpunkt.decide(lage, imHintergrundSeit, uhr(), installation.brauchtRueckfrage(), inArbeit())
         when (weg) {
             Installzeitpunkt.Weg.INSTALLIEREN -> starte(vordergrund = lage != Installzeitpunkt.Lage.HINTERGRUND)
             Installzeitpunkt.Weg.HINWEIS -> aktuellerStand.value = Updatestand.BEREIT
@@ -231,7 +244,7 @@ class Updater internal constructor(
      * Bestätigung, zeigt die App sie nur, wenn sie im Vordergrund installiert hat; im Hintergrund
      * bleibt es beim Hinweis.
      */
-    internal fun installationsstatus(status: Int, vordergrund: Boolean, bestaetigung: Intent?, meldung: String?) {
+    fun installationsstatus(status: Int, vordergrund: Boolean, bestaetigung: Intent?, meldung: String?) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 if (vordergrund && bestaetigung != null) {
@@ -294,8 +307,7 @@ class Updater internal constructor(
     }
 
     companion object {
-        private const val TAG = "Lifeline"
-        const val EINSTELLUNGEN = "lifeline"
+        private const val TAG = "Aktualisierung"
 
         /** Kennwort des Kanals (`alpha`, `beta`, `stabil`). */
         const val KANAL = "kanal"
@@ -310,7 +322,7 @@ class Updater internal constructor(
 }
 
 /**
- * Lädt Manifest und APK über `HttpURLConnection` (wie [dev.rubeen.lifeline.android.web.Vertragsabruf]).
+ * Lädt Manifest und APK über `HttpURLConnection` (wie der Vertragsabruf der Lifeline-App).
  * Weiterleitungen folgt der Abruf selbst, höchstens [MAX_WEITERLEITUNGEN], und jede Stufe muss
  * `Updateentscheidung.isErlaubterDownload` bestehen: GitHub leitet Release-Dateien auf seine
  * Download-Hosts weiter, alles andere wird nicht angefragt.
@@ -318,7 +330,7 @@ class Updater internal constructor(
  * @param verbinden Adresse, unter der die Verbindung tatsächlich aufgebaut wird; die App nimmt die
  *   geprüfte Adresse selbst, nur die Tests leiten auf ihren `http`-Testserver um
  */
-class Updateabruf internal constructor(private val verbinden: (URI) -> URI) {
+class Updateabruf(private val verbinden: (URI) -> URI) {
     constructor() : this({ it })
 
     /** Text des Manifests, höchstens [MAX_MANIFEST] Bytes; `null`, wenn der Kanal keins trägt. */
@@ -343,7 +355,7 @@ class Updateabruf internal constructor(private val verbinden: (URI) -> URI) {
         }
     }
 
-    /** Kopiert höchstens [grenze] Bytes; mehr ist kein Manifest und keine APK der Hülle. */
+    /** Kopiert höchstens [grenze] Bytes; mehr ist kein Manifest und keine APK der Apps. */
     private fun kopiere(ein: InputStream, schreibe: (ByteArray, Int, Int) -> Unit, grenze: Long, pruefsumme: MessageDigest?) {
         val block = ByteArray(64 * 1024)
         var gesamt = 0L

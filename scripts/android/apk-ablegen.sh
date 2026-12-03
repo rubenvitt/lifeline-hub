@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Die versionierte APK ans Release hängen, nie überschreiben (LLH-1989, Entwurf D9). Aufgerufen
-# von `.github/workflows/android.yml` (Job `ablegen`).
+# von `.github/workflows/android.yml` (Job `ablegen`) und `android-helfer.yml` (Job `ablegen`).
 #
-#   scripts/android/apk-ablegen.sh --tag <vX.Y.Z[-alpha.N|-beta.N]> --versand <verzeichnis>
+#   scripts/android/apk-ablegen.sh --tag <vX.Y.Z[-alpha.N|-beta.N]> --versand <verzeichnis> \
+#     [--datei lifeline-helfer-android-<version>-<code>.apk]
 #
-# Erwartet in <versand> `lifeline-hub-android-<version>.apk` und `.sha256` aus release-apk.sh und
+# Erwartet in <versand> `lifeline-hub-android-<version>.apk` und `.sha256` aus release-apk.sh
+# (mit `--datei` die Helfer-APK aus android-helfer.yml, LLH-2373, unter genau diesem Namen) und
 # `gh` mit GH_TOKEN und GH_REPO. Schreibt `abgelegt=ja` oder `abgelegt=nein` nach GITHUB_OUTPUT
 # (ohne GITHUB_OUTPUT auf stdout); nur bei `ja` schreibt der Lauf danach die Kanäle fort.
 #
@@ -27,6 +29,7 @@ set -euo pipefail
 
 TAG=""
 VERSAND=""
+DATEI=""
 
 fehler() { echo "FEHLER: $*" >&2; exit 1; }
 
@@ -34,8 +37,9 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tag) [ $# -ge 2 ] || fehler "--tag braucht einen Tag."; TAG="$2"; shift 2 ;;
     --versand) [ $# -ge 2 ] || fehler "--versand braucht ein Verzeichnis."; VERSAND="$2"; shift 2 ;;
-    -h | --help) sed -n '2,26p' "$0"; exit 0 ;;
-    *) fehler "unbekanntes Argument '$1' (erlaubt: --tag, --versand)." ;;
+    --datei) [ $# -ge 2 ] || fehler "--datei braucht einen Dateinamen."; DATEI="$2"; shift 2 ;;
+    -h | --help) sed -n '2,28p' "$0"; exit 0 ;;
+    *) fehler "unbekanntes Argument '$1' (erlaubt: --tag, --versand, --datei)." ;;
   esac
 done
 
@@ -43,6 +47,12 @@ done
   || fehler "'$TAG' ist kein Tag der Kanäle alpha, beta oder main."
 [ -n "$VERSAND" ] || fehler "--versand fehlt."
 APK="lifeline-hub-android-${TAG#v}.apk"
+if [ -n "$DATEI" ]; then
+  # Nur die versionierte Helfer-APK: Version der Helfer-App und versionCode im Namen.
+  [[ "$DATEI" =~ ^lifeline-helfer-android-[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?-[0-9]+\.apk$ ]] \
+    || fehler "'$DATEI' ist kein Name einer versionierten Helfer-APK (lifeline-helfer-android-<version>-<code>.apk)."
+  APK="$DATEI"
+fi
 
 ausgabe() { # <wert>
   if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "abgelegt=$1" >> "$GITHUB_OUTPUT"; else echo "abgelegt=$1"; fi

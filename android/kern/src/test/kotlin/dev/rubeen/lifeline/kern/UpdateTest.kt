@@ -47,6 +47,21 @@ class UpdateTest {
 
     // Download
 
+    /** LLH-2373: die Helfer-App zählt nach `versionCode`, ihre Version bleibt oft gleich. */
+    @Test
+    fun `nach Code ist ein Stand neuer, wenn der Code steigt und die Version nicht sinkt`() {
+        val eigen = "0.1.0"
+        assertTrue(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.1.0", 1101)))
+        assertTrue(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.2.0", 1101)))
+        assertFalse(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.1.0", 1100)))
+        assertFalse(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.1.0", 1099)))
+        // Eine kleinere Version ist nie ein Update, auch mit größerem Code.
+        assertFalse(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.0.9", 1200)))
+        assertFalse(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("0.1.0-alpha.1", 1200)))
+        assertFalse(Updateentscheidung.isNeuerNachCode(eigen, 1100, manifest("neu", 1200)))
+        assertFalse(Updateentscheidung.isNeuerNachCode("0.0.0-dev", 1, manifest("kaputt", 1200)))
+    }
+
     @Test
     fun `Download nur von GitHub`() {
         val ok = listOf(
@@ -154,6 +169,24 @@ class UpdateTest {
         assertEquals(Installzeitpunkt.Weg.HINWEIS, Installzeitpunkt.decide(h, jetzt - 15 * minute, jetzt, true))
         // Ohne Zeitpunkt des Wechsels in den Hintergrund wird nicht installiert.
         assertEquals(Installzeitpunkt.Weg.WARTEN, Installzeitpunkt.decide(h, null, jetzt, false))
+    }
+
+    /** LLH-2373: eine Installation beendet Ortung und Empfang der Helfer-App; nie von selbst. */
+    @Test
+    fun `in Arbeit installiert der Updater in keiner Lage von selbst`() {
+        for (lage in Installzeitpunkt.Lage.entries) {
+            for (rueckfrage in listOf(false, true)) {
+                assertEquals(
+                    Installzeitpunkt.Weg.HINWEIS,
+                    Installzeitpunkt.decide(lage, jetzt - 60 * minute, jetzt, rueckfrage, inArbeit = true),
+                )
+            }
+        }
+        // Ohne Arbeit gilt die Regel wie bisher.
+        assertEquals(
+            Installzeitpunkt.Weg.INSTALLIEREN,
+            Installzeitpunkt.decide(Installzeitpunkt.Lage.HINTERGRUND, jetzt - 60 * minute, jetzt, false, inArbeit = false),
+        )
     }
 
     @Test
