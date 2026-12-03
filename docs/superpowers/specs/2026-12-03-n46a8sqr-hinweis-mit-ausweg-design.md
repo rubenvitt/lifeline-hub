@@ -140,19 +140,19 @@ Gelesen aus dem Code am Stand `80a1f5ea` (alpha), nicht im Browser geprüft. Err
 Ausgelassen, weil kein Handlungsbedarf im Sinne der Regel: Prüftexte an Feldern („… fehlt“),
 Ladezustände, Verwaltungsbänder (Datenträger, Storno, Live-Verbindung), Druck.
 
-## Folgeaufgaben (nach Freigabe in Zunder unter LLH-2254 anzulegen)
+## Folgeaufgaben (in Zunder unter LLH-2254, angelegt 03.12.2026)
 
-- **F1 Alarmzeile: Ziele schärfen.** Sofortmeldung, Bestätigung, dringend, kritisch (mehrere),
+- **F1 (LLH-2428) Alarmzeile: Ziele schärfen.** Sofortmeldung, Bestätigung, dringend, kritisch (mehrere),
   überfällige Aufträge/Erinnerungen/Nachforderungen springen auf die gefilterte Liste bzw. bei
   einem Treffer auf den Datensatz.
-- **F2 Alarmzone: Sprungziele je Eingang prüfen.** Jeder Eingang „Öffnen“ landet dort, wo die
+- **F2 (LLH-2429) Alarmzone: Sprungziele je Eingang prüfen.** Jeder Eingang „Öffnen“ landet dort, wo die
   Handlung geschieht (Server `benachrichtigung/text.rs`, `pfad`).
-- **F3 Überblick, Abschnittskarte:** Gründe („keine Rückm.“, „Ausfall“) führen in die Kräfteübersicht,
+- **F3 (LLH-2430) Überblick, Abschnittskarte:** Gründe („keine Rückm.“, „Ausfall“) führen in die Kräfteübersicht,
   eingegrenzt auf den Abschnitt und die Sicht „Aufmerksamkeit“.
-- **F4 Etiketten an Stammdaten** ohne Weg: Abschnitt „ohne Leiter“, Material „Desinfektion
+- **F4 (LLH-2431) Etiketten an Stammdaten** ohne Weg: Abschnitt „ohne Leiter“, Material „Desinfektion
   nötig“, „Besatzung nicht erfasst“, Kennzahlen „nicht einsatzbereit“/„ohne Auftrag“.
-- **F5 Funkplan-Lücken:** Sprung auf das Feld statt den Datensatz, Sprechgruppen-Lücken mit Ziel.
-- **F6 Bänder und Plaketten:** iOS-Push-Band mit Weg, Zählerplaketten auf die gefilterte Sicht.
+- **F5 (LLH-2432) Funkplan-Lücken:** Sprung auf das Feld statt den Datensatz, Sprechgruppen-Lücken mit Ziel.
+- **F6 (LLH-2433) Bänder und Plaketten:** iOS-Push-Band mit Weg, Zählerplaketten auf die gefilterte Sicht.
 
 ## Umfang dieses PRs
 
