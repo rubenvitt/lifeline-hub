@@ -166,7 +166,9 @@ const dokumentSpalten = (
     {
       title: 'Datei',
       key: 'datei',
-      width: 290,
+      // 264 statt 290 seit der 90-px-Rail (LLH-2279): bei 1440 px lief die Tabelle mit Aktionen
+      // sonst 10 px über (`e2e/gate1-ueberlauf.spec.ts`, „Dokumente ohne Tabellenüberlauf“).
+      width: 264,
       abBreite: 'xl',
       sortWert: (d) => d.groesse,
       render: (_, d) => `${d.dateiname} · ${formatGroesse(d.groesse)}`,
