@@ -60,8 +60,11 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 ### Schichten planen und Personen einteilen
 
 1. Den Reiter „Plan“ öffnen. Je Posten steht eine Zeile, zuletzt die Pause, die Zeit läuft nach
-   rechts. Über der Fläche wählt man „Ganze Planung“ oder einen Tag; vorgewählt ist der erste
-   Tag. Bei mehr als drei Tagen stehen die Tage in einer Auswahl.
+   rechts. Über den Posten steht ihr Abschnitt als Kopfzeile, etwa „Marktplatz“ oder „Festmeile“;
+   folgen mehrere Posten desselben Abschnitts aufeinander, steht er einmal. Hat ein Posten keinen
+   Abschnitt, während andere einen haben, steht er unter „Ohne Abschnitt“. Über der Fläche wählt
+   man „Ganze Planung“ oder einen Tag; vorgewählt ist der erste Tag. Bei mehr als drei Tagen
+   stehen die Tage in einer Auswahl.
 2. Viele Schichten auf einmal: „Schichten erzeugen“, „Posten“, „Beginn“ und „Ende“ wählen. Ohne
    „Länge je Schicht“ teilt die Schichtlänge des Postens den Zeitraum, im Feld steht sie mit
    „(Vorgabe)“; hat der Posten keine, ist die Länge Pflicht.
@@ -70,7 +73,7 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
 
-   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
+   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile unter ihrem Abschnitt („Marktplatz“, „Festmeile“, „Bühne“, „Ohne Abschnitt“) mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
 
 5. Einen Block wählen, um im Dialog Posten, Zeit, Personen, Soll, Qualifikationssoll und Notiz zu
    ändern, ihn als nächsten Block zu kopieren oder zu löschen. Schneller geht es über das
@@ -79,7 +82,7 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    Plan gibt es in der Vorplanung nicht.
 
 Auf dem Handy steht statt des Rasters je Posten eine Liste aller Blöcke nach Beginn, mit Tag und
-Uhrzeit. Ein Eintrag öffnet den Dialog des Blocks.
+Uhrzeit, unter denselben Kopfzeilen der Abschnitte. Ein Eintrag öffnet den Dialog des Blocks.
 
 ### Den Ablauf der Veranstaltung planen
 
