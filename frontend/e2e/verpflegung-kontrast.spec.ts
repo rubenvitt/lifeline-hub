@@ -399,7 +399,6 @@ for (const modus of ['light', 'dark'] as const) {
       'Anlegen',
       'Nachtragen',
       // Tertiärtext (`schwach`), bis LFH-643 unter einer Ausnahme.
-      'Sonderkost',
       'Bedarf',
       'EP',
       'Rest folgt mit der zweiten Tour',
