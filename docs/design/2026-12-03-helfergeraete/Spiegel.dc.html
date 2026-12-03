@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hub als Spiegel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"LFH Mono";src:url("ds/lifeline-hub/fonts/lfh-jetbrains-mono-500.woff2") format("woff2");font-weight:500}
+body{margin:0}
+.mono{font-family:"LFH Mono",monospace;font-weight:500;font-variant-numeric:tabular-nums}
+.sw{color:#9199a2;font-size:12px}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:11px;border:1px solid #626a73;color:#9aa2ab;background:#111417}
+.chip.b{border-color:#4d94d6;color:#7fb6e8;background:#0b1724}
+.gk{display:flex;align-items:center;gap:8px;padding:12px 12px 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab}
+.ze{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-top:1px solid #22262b;font-size:13px}
+</style>
+</helmet>
+<div style="width:880px;height:460px;background:#08090b;font-family:'LFH Archivo',system-ui,sans-serif;color:#e8ebee;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <section aria-labelledby="sp" style="background:#0a0c0e;border:1px solid #2e343a">
+    <div style="height:40px;display:flex;align-items:center;padding:0 12px;gap:8px;border-bottom:1px solid #22262b">
+      <h2 id="sp" style="margin:0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab;flex:1">Helfer</h2>
+      <span class="chip b">entscheidet ELW Musterstadt</span>
+    </div>
+    <div class="gk">Wartende Helfer <span class="mono" style="letter-spacing:0;color:#9199a2">2</span></div>
+    <div class="ze">
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+        <span>Sam Probe</span>
+        <span class="sw">Helfer · ohne Wunschziel · seit <span class="mono">13:07</span></span>
+      </div>
+      <span class="sw">wartet am ELW</span>
+    </div>
+    <div class="ze">
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+        <span>Alex Muster</span>
+        <span class="sw">Sanitäter · Wunschziel <span style="color:#c6ccd2">Sanitätszug 1</span> · seit <span class="mono">13:09</span></span>
+      </div>
+      <span class="sw">wartet am ELW</span>
+    </div>
+    <div class="gk" style="border-top:1px solid #22262b">Angemeldete Helfer <span class="mono" style="letter-spacing:0;color:#9199a2">1</span></div>
+    <div class="ze">
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px"><span>Kim Beispiel</span><span class="sw">Sanitätszug 1 · zuletzt geortet <span class="mono">13:14</span></span></div>
+    </div>
+  </section>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab">ELW ohne Vermittlung</span>
+    <div style="background:#0a0c0e;border:1px solid #2e343a;height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:13px">
+      <span style="flex:1">Helfer</span>
+      <span class="chip">nur vor Ort per QR</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":460}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

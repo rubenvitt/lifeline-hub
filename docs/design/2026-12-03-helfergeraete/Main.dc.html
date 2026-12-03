@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Verwaltung: Helfergeräte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"LFH Mono";src:url("ds/lifeline-hub/fonts/lfh-jetbrains-mono-500.woff2") format("woff2");font-weight:500}
+body{margin:0}
+a{color:#7fb6e8}a:hover{color:#a9cff2}
+.mono{font-family:"LFH Mono",monospace;font-weight:500;font-variant-numeric:tabular-nums}
+.nav a{display:flex;align-items:center;gap:8px;padding:7px 16px;font-size:13px;color:#c6ccd2;text-decoration:none;border-left:2px solid transparent}
+.nav a.aktiv{background:#16191d;color:#e8ebee;border-left-color:#4d94d6}
+.aug{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9aa2ab;padding:12px 16px 6px}
+.kn{height:30px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:13px;border:1px solid #626a73;background:transparent;color:#e8ebee;cursor:pointer}
+.kn.pri{background:#1f5f99;border-color:#1f5f99}
+.kn.txt{border-color:transparent;padding:0 8px}
+.kn.gef{border-color:transparent;color:#ff8a8a;padding:0 8px}
+.pk{height:36px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid #22262b;gap:8px}
+h2{margin:0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab}
+.ze{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid #22262b;font-size:13px}
+.ze:last-child{border-bottom:0}
+.sw{color:#9199a2;font-size:12px}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:11px;border:1px solid #626a73;color:#9aa2ab;background:#111417}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9199a2;font-weight:600;text-align:left;padding:7px 12px;border-bottom:1px solid #22262b}
+td{padding:8px 12px;border-bottom:1px solid #22262b;font-size:13px}
+</style>
+</helmet>
+<div style="width:1280px;height:940px;background:#08090b;font-family:'LFH Archivo',system-ui,sans-serif;color:#e8ebee;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:44px;background:#0c0e11;border-bottom:1px solid #22262b;display:flex;align-items:center;gap:12px;flex-shrink:0">
+    <div style="width:56px;height:44px;display:flex;align-items:center;justify-content:center;border-right:1px solid #22262b"><div style="width:14px;height:14px;background:#a8071a"></div></div>
+    <span style="font-size:13px;font-weight:600">Verwaltung</span>
+    <span class="sw">DRK Kreisverband Musterstadt</span>
+  </div>
+  <div style="display:flex;flex:1;min-height:0">
+    <nav class="nav" aria-label="Verwaltung" style="width:220px;border-right:1px solid #22262b;background:#0a0c0e;padding:8px 0;box-sizing:border-box">
+      <a href="#">Übersicht</a>
+      <a href="#">Benutzer</a>
+      <div class="aug">Stammdaten</div>
+      <a href="#">Personal</a>
+      <a href="#">Qualifikationen</a>
+      <a href="#">Organisation</a>
+      <a class="aktiv" href="#" aria-current="page"><span style="flex:1">Helfergeräte</span><span class="mono" style="min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;background:#4d94d6;color:#08090b;font-size:11px;display:inline-flex;align-items:center;justify-content:center" aria-label="2 beantragt">2</span></a>
+      <a href="#">Sprechgruppen</a>
+      <div class="aug">Einstellungen</div>
+      <a href="#">Einsatz-Vorgaben</a>
+      <a href="#">Anmeldeverfahren</a>
+      <a href="#">Instanzkopplung</a>
+    </nav>
+    <main style="flex:1;min-width:0;padding:0 24px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+      <div style="height:56px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #22262b">
+        <h1 style="margin:0;font-size:18px;font-weight:600">Helfergeräte</h1>
+        <span class="sw"><span class="mono">4</span> freigeschaltet · <span class="mono">2</span> beantragt · <span class="mono">1</span> gesperrt</span>
+      </div>
+      <div style="display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start">
+        <section aria-labelledby="qr" style="background:#0a0c0e;border:1px solid #2e343a">
+          <div class="pk"><h2 id="qr">Org-QR</h2></div>
+          <div style="padding:16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+            <svg role="img" aria-label="QR-Code der Organisation" width="168" height="168" viewBox="0 0 21 21" style="background:#fff;padding:8px"><path fill="#000" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM8 0h1v2H8zM10 1h2v1h-2zM9 3h3v1H9zM8 5h1v3H8zM11 6h2v2h-2zM0 8h2v1H0zM3 9h3v1H3zM9 9h4v1H9zM14 8h2v2h-2zM18 9h3v1h-3zM1 11h3v1H1zM6 10h2v3H6zM10 11h1v2h-1zM12 12h3v1h-3zM17 11h2v3h-2zM8 14h2v2H8zM11 15h3v1h-3zM15 14h1v3h-1zM18 15h3v1h-3zM9 17h1v4H9zM11 18h4v1h-4zM16 19h2v2h-2zM19 17h2v1h-2zM12 20h2v1h-2z"/></svg>
+            <span class="mono" style="font-size:15px;letter-spacing:.08em">K7RM-4QX2</span>
+            <span class="sw">erstellt <span class="mono">01.12.2026 18:04</span></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="kn" type="button">Drucken …</button>
+              <button class="kn" type="button">Ersetzen …</button>
+              <button class="kn gef" type="button">Widerrufen …</button>
+            </div>
+          </div>
+        </section>
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <section aria-labelledby="beantragt" style="background:#0a0c0e;border:1px solid #2e343a">
+            <div class="pk"><h2 id="beantragt">Beantragt</h2><span class="mono sw">2</span></div>
+            <div class="ze">
+              <div style="flex:1;display:flex;flex-direction:column;gap:3px"><span>Alex Muster</span><span class="sw">iPhone · beantragt <span class="mono">03.12. 12:41</span></span></div>
+              <button class="kn pri" type="button">Freischalten</button><button class="kn gef" type="button">Ablehnen</button>
+            </div>
+            <div class="ze">
+              <div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="display:flex;gap:8px;align-items:center">Bereitschaftstablet 2<span class="chip">geteilt</span></span><span class="sw">Android · beantragt <span class="mono">03.12. 09:15</span></span></div>
+              <button class="kn pri" type="button">Freischalten</button><button class="kn gef" type="button">Ablehnen</button>
+            </div>
+          </section>
+          <section aria-labelledby="frei" style="background:#0a0c0e;border:1px solid #2e343a">
+            <div class="pk"><h2 id="frei">Freigeschaltet</h2><span class="mono sw">4</span></div>
+            <table style="width:100%;border-collapse:collapse">
+              <thead><tr><th>Name</th><th>Gerät</th><th>Zuletzt gesehen</th><th style="width:40px"><span style="position:absolute;left:-9999px">Aktionen</span></th></tr></thead>
+              <tbody>
+                <tr><td>Kim Beispiel</td><td class="sw">iPhone</td><td class="mono sw">03.12. 13:02</td><td><button class="kn txt" type="button" aria-label="Aktionen für Kim Beispiel">⋮</button></td></tr>
+                <tr><td>Sam Probe</td><td class="sw">Android</td><td class="mono sw">02.12. 21:47</td><td><button class="kn txt" type="button" aria-label="Aktionen für Sam Probe">⋮</button></td></tr>
+                <tr><td><span style="display:flex;gap:8px;align-items:center">Bereitschaftstablet 1<span class="chip">geteilt</span></span></td><td class="sw">Android</td><td class="mono sw">28.11. 18:30</td><td><button class="kn txt" type="button" aria-label="Aktionen für Bereitschaftstablet 1">⋮</button></td></tr>
+                <tr><td style="border-bottom:0">Robin Test</td><td class="sw" style="border-bottom:0">iPhone</td><td class="sw" style="border-bottom:0">noch nie</td><td style="border-bottom:0"><button class="kn txt" type="button" aria-label="Aktionen für Robin Test">⋮</button></td></tr>
+              </tbody>
+            </table>
+            <div style="position:relative;height:0">
+              <div role="menu" style="position:absolute;right:12px;top:-150px;width:180px;background:#1f2123;border:1px solid #2e343a;display:flex;flex-direction:column;padding:4px 0">
+                <button role="menuitem" type="button" style="all:unset;padding:7px 12px;font-size:13px;cursor:pointer">Sperren …</button>
+                <button role="menuitem" type="button" style="all:unset;padding:7px 12px;font-size:13px;color:#ff8a8a;cursor:pointer">Entfernen …</button>
+              </div>
+            </div>
+          </section>
+          <section aria-labelledby="gesperrt" style="background:#0a0c0e;border:1px solid #2e343a">
+            <div class="pk"><h2 id="gesperrt">Gesperrt</h2><span class="mono sw">1</span></div>
+            <div class="ze">
+              <div style="flex:1;display:flex;flex-direction:column;gap:3px"><span>Jo Altgerät</span><span class="sw">Android · gesperrt <span class="mono">15.11. 10:20</span></span></div>
+              <button class="kn" type="button">Wieder freischalten</button><button class="kn gef" type="button">Entfernen …</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
