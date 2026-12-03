@@ -1,0 +1,87 @@
+<!-- Skizze „Inhalt je Stufe“ (Kapitel lagebild-extern, Hintergrund). Bild:
+     bilder/lagebild-extern/skizze-stufen.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="540" viewBox="0 0 880 540" role="img" aria-label="Inhalt je Stufe">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .ja { font-weight: 600; }
+    .skz .nein { fill: var(--lfh-gedaempft); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .gruppe { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+  </style>
+
+  <rect class="kasten" x="0.5" y="0.5" width="879" height="470"/>
+  <rect class="kopf" x="0.5" y="0.5" width="879" height="58"/>
+  <rect class="marke" x="16" y="16" width="8" height="8"/>
+  <text class="aug" x="32" y="24">LINK FÜR EXTERNE</text>
+  <text class="titel" x="16" y="48">Was eine Stufe zeigt</text>
+  <text class="aug" x="476" y="24">STUFE</text>
+  <text class="titel" x="476" y="48">Lagebild</text>
+  <text class="aug" x="666" y="24">STUFE</text>
+  <text class="titel" x="666" y="48">Öffentlich</text>
+  <line class="fuge" x1="460.5" y1="0.5" x2="460.5" y2="470"/>
+  <line class="fuge" x1="650.5" y1="0.5" x2="650.5" y2="470"/>
+
+  <rect class="gruppe" x="0.5" y="58.5" width="879" height="26"/>
+  <text class="aug" x="16" y="75">EINSATZ</text>
+  <text x="16" y="103">Bezeichnung, Stichwort, Einsatzart, Beginn</text>
+  <text class="ja" x="476" y="103">ja</text>
+  <text class="ja" x="666" y="103">ja</text>
+  <line class="fuge" x1="0.5" y1="112.5" x2="879.5" y2="112.5"/>
+  <text x="16" y="131">Band und Marke „ÜBUNG“ bei einer Übung</text>
+  <text class="ja" x="476" y="131">ja</text>
+  <text class="ja" x="666" y="131">ja</text>
+  <line class="fuge" x1="0.5" y1="140.5" x2="879.5" y2="140.5"/>
+  <rect class="gruppe" x="0.5" y="140.5" width="879" height="26"/>
+  <text class="aug" x="16" y="157">ZAHLEN</text>
+  <text x="16" y="185">Betroffene und Einsatzkräfte</text>
+  <text class="ja" x="476" y="185">ja</text>
+  <text class="ja" x="666" y="185">ja</text>
+  <line class="fuge" x1="0.5" y1="194.5" x2="879.5" y2="194.5"/>
+  <text x="16" y="213">Vermisste, Einheiten, Betroffene nach Sichtung</text>
+  <text class="ja" x="476" y="213">ja</text>
+  <text class="nein" x="666" y="213">—</text>
+  <line class="fuge" x1="0.5" y1="222.5" x2="879.5" y2="222.5"/>
+  <text x="16" y="241">Unfallhilfsstellen mit Belegung</text>
+  <text class="ja" x="476" y="241">ja</text>
+  <text class="nein" x="666" y="241">—</text>
+  <line class="fuge" x1="0.5" y1="250.5" x2="879.5" y2="250.5"/>
+  <text x="16" y="269">Kontakte, In Versorgung, Transporte (Sanitätsdienst)</text>
+  <text class="ja" x="476" y="269">ja</text>
+  <text class="nein" x="666" y="269">—</text>
+  <line class="fuge" x1="0.5" y1="278.5" x2="879.5" y2="278.5"/>
+  <rect class="gruppe" x="0.5" y="278.5" width="879" height="26"/>
+  <text class="aug" x="16" y="295">LAGEMELDUNG</text>
+  <text x="16" y="323">Zusammenfassung des zuletzt freigegebenen Lagevortrags</text>
+  <text class="ja" x="476" y="323">ja</text>
+  <text class="nein" x="666" y="323">—</text>
+  <line class="fuge" x1="0.5" y1="332.5" x2="879.5" y2="332.5"/>
+  <rect class="gruppe" x="0.5" y="332.5" width="879" height="26"/>
+  <text class="aug" x="16" y="349">KARTE</text>
+  <text x="16" y="377">Einsatzort</text>
+  <text class="ja" x="476" y="377">ja</text>
+  <text class="ja" x="666" y="377">ja</text>
+  <line class="fuge" x1="0.5" y1="386.5" x2="879.5" y2="386.5"/>
+  <text x="16" y="405">Gefahrenzonen</text>
+  <text class="ja" x="476" y="405">alle</text>
+  <text class="ja" x="666" y="405">Absperrungen, Sperrgebiete</text>
+  <line class="fuge" x1="0.5" y1="414.5" x2="879.5" y2="414.5"/>
+  <text x="16" y="433">Flächen der Einsatzabschnitte, verortete Unfallhilfsstellen</text>
+  <text class="ja" x="476" y="433">ja</text>
+  <text class="nein" x="666" y="433">—</text>
+  <line class="fuge" x1="0.5" y1="442.5" x2="879.5" y2="442.5"/>
+  <text x="16" y="461">Taktische Zeichen</text>
+  <text class="nein" x="476" y="461">—</text>
+  <text class="nein" x="666" y="461">—</text>
+  <line class="fuge" x1="0.5" y1="470.5" x2="879.5" y2="470.5"/>
+
+  <text class="aug" x="0" y="502">IN KEINER STUFE</text>
+  <text x="0" y="526">Namen der Betroffenen und Kräfte, Meldungstexte, Einsatztagebuch, offene Sofortmeldungen</text>
+</svg>

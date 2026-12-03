@@ -1,0 +1,66 @@
+<!-- Skizze „ELW und Hub“ (Kapitel lagebild-extern, Hintergrund). Bild:
+     bilder/lagebild-extern/skizze-elw-hub.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330" role="img" aria-label="Link am ELW und am Hub">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .netz { fill: none; stroke: var(--lfh-linie-stark); stroke-width: 1; stroke-dasharray: 6 5; }
+    .skz .schritt { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .band { fill: var(--lfh-banner-grund); stroke: var(--lfh-banner-linie); stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="spitze-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Netz vor Ort -->
+  <rect class="netz" x="0.5" y="0.5" width="320" height="328"/>
+  <text class="aug" x="16" y="24">NETZ VOR ORT</text>
+
+  <!-- ELW -->
+  <rect class="kasten" x="16.5" y="40.5" width="288" height="150"/>
+  <rect class="kopf" x="16.5" y="40.5" width="288" height="58"/>
+  <rect class="marke" x="32" y="56" width="8" height="8"/>
+  <text class="aug" x="48" y="64">FÜHRT DEN EINSATZ</text>
+  <text class="titel" x="32" y="88">ELW</text>
+  <text x="32" y="124">Link vom ELW trägt</text>
+  <text x="32" y="142">die Adresse des ELW</text>
+  <text class="klein" x="32" y="172">öffnet nur, wer das ELW erreicht</text>
+
+  <rect class="schritt" x="16.5" y="252.5" width="288" height="60"/>
+  <text x="32" y="276">Empfänger vor Ort</text>
+  <text class="klein" x="32" y="298">öffnet den Link vom ELW</text>
+  <line class="pfeil" x1="160" y1="248" x2="160" y2="196" marker-end="url(#spitze-h)"/>
+
+  <!-- Abgleich -->
+  <text class="betont" x="460" y="100" text-anchor="middle">Abgleich</text>
+  <line class="pfeil" x1="310" y1="112" x2="583" y2="112" marker-end="url(#spitze-h)"/>
+  <text class="klein" x="460" y="132" text-anchor="middle">der Einsatz wird gespiegelt,</text>
+  <text class="klein" x="460" y="148" text-anchor="middle">ein Link nicht</text>
+
+  <!-- Hub -->
+  <text class="aug" x="590" y="24">VON AUSSEN ERREICHBAR</text>
+  <rect class="kasten" x="589.5" y="40.5" width="290" height="150"/>
+  <rect class="kopf" x="589.5" y="40.5" width="290" height="58"/>
+  <text class="aug" x="605" y="64">SPIEGEL</text>
+  <text class="titel" x="605" y="88">Hub</text>
+  <text x="605" y="124">Einsatzleitung gibt den Link</text>
+  <text x="605" y="142">hier genauso aus</text>
+  <text class="klein" x="605" y="172">zeigt den Stand des letzten Abgleichs</text>
+
+  <rect class="schritt" x="589.5" y="252.5" width="290" height="60"/>
+  <text x="605" y="276">Krisenstab Kreis</text>
+  <text class="klein" x="605" y="298">öffnet den Link vom Hub</text>
+  <line class="pfeil" x1="734" y1="248" x2="734" y2="196" marker-end="url(#spitze-h)"/>
+</svg>
