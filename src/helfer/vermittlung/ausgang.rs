@@ -125,7 +125,7 @@ pub async fn list_offene(
             id: z.id,
             kennung: z.ferne_kennung,
             einsatz: z.einsatz,
-            art,
+            art: art.as_str().to_owned(),
             daten,
             seit: z.erstellt_at,
         };
@@ -257,7 +257,7 @@ mod tests {
             [a, b, c],
             "aufsteigend, nur diese Instanzkopplung"
         );
-        assert_eq!(alle[0].art, MeldungArt::Angemeldet);
+        assert_eq!(alle[0].art(), Some(MeldungArt::Angemeldet));
         assert_eq!(alle[0].einsatz, "elw/1-ab");
         assert_eq!(alle[0].kennung, "00000000-0000-4000-8000-000000000007");
         assert_eq!(alle[0].daten, serde_json::json!({ "x": 1 }));
@@ -406,7 +406,7 @@ mod tests {
         drop(conn);
         let m = list_offene(&pool, 2, usize::MAX).await.unwrap();
         assert_eq!(m.len(), 1);
-        assert_eq!(m[0].art, MeldungArt::Raus);
+        assert_eq!(m[0].art(), Some(MeldungArt::Raus));
         assert_eq!(m[0].kennung, "00000000-0000-4000-8000-000000000001");
         assert_eq!(m[0].daten, serde_json::json!({ "a": 1 }));
         let mut conn = pool.acquire().await.unwrap();

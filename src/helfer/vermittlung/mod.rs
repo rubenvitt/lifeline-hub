@@ -57,6 +57,11 @@ pub fn is_daten_klein(daten: &serde_json::Value) -> bool {
 }
 
 impl HelferMeldung {
+    /// Die Art der Meldung; `None`, wenn diese Seite sie nicht kennt.
+    pub fn art(&self) -> Option<MeldungArt> {
+        MeldungArt::parse(&self.art)
+    }
+
     /// Ob die Meldung die Prüfung des Pakets beim ELW besteht (`SpiegelPaket::check`): Kennung,
     /// Einsatzkennung und Größe der Daten.
     pub fn is_gueltig(&self) -> bool {
@@ -108,7 +113,11 @@ pub struct HelferMeldung {
     pub kennung: String,
     /// `einsatz.kennung` des Einsatzes.
     pub einsatz: String,
-    pub art: MeldungArt,
+    /// Wire-Wert von [`MeldungArt`], bewusst als Text: Eine Art, die diese Seite nicht kennt
+    /// (neuer Hub, `PROTOKOLL` bleibt 6), darf das Paket nicht unlesbar machen. [`Self::art`]
+    /// liefert die bekannte Art, `None` heißt: quittieren und verwerfen. Der Hub setzt hier
+    /// immer `MeldungArt::as_str()`.
+    pub art: String,
     pub daten: serde_json::Value,
     /// Wann der Hub die Meldung eingereiht hat (`zeit::FORMAT`, UTC).
     pub seit: String,

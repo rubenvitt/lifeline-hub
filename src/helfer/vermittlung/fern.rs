@@ -18,5 +18,14 @@ pub async fn verarbeite_meldungen(
     _kopplung: &KopplungZeile,
     meldungen: &[HelferMeldung],
 ) -> Result<Vec<i64>, AppError> {
+    // Eine unbekannte Art (neuerer Hub) wird quittiert und verworfen, sonst stellte der Hub sie
+    // 24 h lang jede Runde neu zu.
+    let unbekannt = meldungen.iter().filter(|m| m.art().is_none()).count();
+    if unbekannt > 0 {
+        tracing::debug!(
+            unbekannt,
+            "Vermittlung: Meldungen unbekannter Art verworfen"
+        );
+    }
     Ok(meldungen.iter().map(|m| m.id).collect())
 }

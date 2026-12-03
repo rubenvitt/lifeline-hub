@@ -780,7 +780,7 @@ mod tests {
             id,
             kennung: "00000000-0000-4000-8000-000000000001".into(),
             einsatz: "elw/1-ab".into(),
-            art: vermittlung::MeldungArt::Abgemeldet,
+            art: vermittlung::MeldungArt::Abgemeldet.as_str().into(),
             daten: serde_json::json!({}),
             seit: "2026-12-03 08:00:00".into(),
         }
@@ -794,6 +794,34 @@ mod tests {
             genauigkeit: Some(12.0),
             zeitpunkt: "2026-12-03 08:00:00".into(),
         }
+    }
+
+    /// LLH-2392: Eine Meldungsart, die diese Seite nicht kennt, macht das Paket nicht unlesbar
+    /// (additives Protokoll, `PROTOKOLL` bleibt 6): Sie ist als unbekannt erkennbar, die übrigen
+    /// Meldungen bleiben nutzbar.
+    #[test]
+    fn unbekannte_meldungsart_bricht_das_paket_nicht() {
+        let json = serde_json::json!({
+            "helfer_meldungen": [
+                {"id": 1, "kennung": "00000000-0000-4000-8000-000000000001",
+                 "einsatz": "elw/1-ab", "art": "standort", "daten": {"x": 1},
+                 "seit": "2026-12-03 08:00:00"},
+                {"id": 2, "kennung": "00000000-0000-4000-8000-000000000001",
+                 "einsatz": "elw/1-ab", "art": "raus", "daten": {},
+                 "seit": "2026-12-03 08:00:01"},
+            ],
+        });
+        let p: SpiegelPaket = serde_json::from_value(json).expect("Paket muss lesbar bleiben");
+        assert_eq!(p.helfer_meldungen.len(), 2);
+        assert_eq!(p.helfer_meldungen[0].art(), None, "unbekannt erkennbar");
+        assert_eq!(
+            p.helfer_meldungen[1].art(),
+            Some(vermittlung::MeldungArt::Raus)
+        );
+        assert!(
+            p.check().is_ok(),
+            "die Prüfung lässt die unbekannte Art durch"
+        );
     }
 
     /// LLH-2392: Anzahlen, Kennungen, Daten und Koordinaten der Helferfelder haben Grenzen.
