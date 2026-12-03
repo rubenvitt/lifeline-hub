@@ -23,6 +23,8 @@ describe('helferBezug', () => {
 
   it('nennt den öffentlichen TestFlight-Link der Gruppe „Extern“ (LLH-2400)', () => {
     // Ein öffentlicher Link hat immer diese Form; ein Tippfehler darf nicht auf die Weiche.
-    expect(HELFER_TESTFLIGHT_LINK).toMatch(/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/);
+    expect(HELFER_TESTFLIGHT_LINK).toMatch(
+      /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/,
+    );
   });
 });
