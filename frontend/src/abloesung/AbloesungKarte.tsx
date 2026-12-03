@@ -521,7 +521,8 @@ export default function AbloesungKarte({
               </div>
             )}
           </div>
-          {/* Grund einer abgelehnten Rücknahme unter den Zeilen, bis zur nächsten (LFH-1077). */}
+          {/* Grund einer abgelehnten Rücknahme oder „Planung aufheben“ unter den Zeilen, bis zur
+              nächsten (LFH-1077, LLH-2418). */}
           {fehlerGrund && (
             <ZeilenFehler fehler={fehlerGrund.fehler} fallback={fehlerGrund.fallback} />
           )}

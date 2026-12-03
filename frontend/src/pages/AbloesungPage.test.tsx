@@ -532,6 +532,42 @@ describe('AbloesungPage (LFH-635)', () => {
     expect(listeEinsatzPersonal).toHaveBeenCalledWith(1);
   });
 
+  /** LLH-2418, A1: „Planung aufheben“ an der Karte, ohne Dialog; ein Fehler steht an der Karte. */
+  describe('„Planung aufheben“', () => {
+    const geplant = () =>
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(10),
+        faellig_laut_plan: true,
+        plan_folgeblock: { id: 40, von: inMinuten(10), bis: inMinuten(130), personen: 2 },
+        abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2', untereinheiten: [] }],
+      } as Partial<Abloesung> & { id: number });
+    const hebeAuf = async () => {
+      const karte = await screen.findByRole('article', { name: 'Schicht Florian 1' });
+      await userEvent.click(within(karte).getByRole('button', { name: 'Planung aufheben' }));
+      return karte;
+    };
+
+    it('leert die Ablöser und meldet Erfolg', async () => {
+      laufendLiefert([geplant()]);
+      aendereSchicht.mockResolvedValue(schicht({ id: 1 }));
+      renderPage();
+      await hebeAuf();
+      await waitFor(() => expect(aendereSchicht).toHaveBeenCalledWith(1, 1, { abloeser_ids: [] }));
+      expect(await screen.findByText('Planung aufgehoben')).toBeInTheDocument();
+    });
+
+    it('eine Ablehnung steht an der Karte, nicht stumm', async () => {
+      laufendLiefert([geplant()]);
+      aendereSchicht.mockRejectedValue(new ApiError(409, 'Schicht bereits abgelöst'));
+      renderPage();
+      const karte = await hebeAuf();
+      expect(await within(karte).findByText('Schicht bereits abgelöst')).toHaveAttribute(
+        'data-fehler',
+      );
+    });
+  });
+
   /** LLH-1555: Laut Plan holt der Vollzug die Vorlage des Servers und schickt sie ab. */
   it('Vollzug laut Plan: Vorlage geladen, Art „Laut Plan“, POST mit Folgeblock', async () => {
     const a = schicht({

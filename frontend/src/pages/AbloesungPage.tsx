@@ -687,6 +687,20 @@ export default function AbloesungPage() {
       zeigeRueckgaengig(message, text, () => rueckgaengigMut.mutate(v.abgeloest.id));
     },
   });
+  // „Planung aufheben“ direkt an der Karte (LLH-2418, A1): kein Dialog, der einen Fehler zeigte,
+  // also steht der Grund wie bei der Rücknahme an genau dieser Karte.
+  const planungAufhebenMut = useMutation({
+    mutationFn: (a: Abloesung) => aendereSchicht(einsatzId, a.id, planungAufhebenBody(a)),
+    onMutate: (a) => kartenFehler.beginne(a.id),
+    onSuccess: () => {
+      message.success('Planung aufgehoben');
+      void invalidiere();
+    },
+    onError: (e, a) => {
+      kartenFehler.melde(a.id, e, 'Planung nicht aufgehoben');
+      void invalidiere();
+    },
+  });
   const aendernMut = useMutation({
     mutationFn: ({
       abloesungId,
@@ -1067,9 +1081,7 @@ export default function AbloesungPage() {
                           : undefined;
                     setRhythmusZiel({ art: 'schicht', schicht: x, vorgabe });
                   }}
-                  onPlanungAufheben={(x) =>
-                    aendernMut.mutate({ abloesungId: x.id, body: planungAufhebenBody(x) })
-                  }
+                  onPlanungAufheben={(x) => planungAufhebenMut.mutate(x)}
                   onZuruecknehmen={(x) => zuruecknehmenMut.mutate(x.id)}
                   einsatzWechselzeiten={einsatzModell?.typ === 'wechselzeiten'}
                   fehlerGrund={kartenFehler.grund(s.id)}
