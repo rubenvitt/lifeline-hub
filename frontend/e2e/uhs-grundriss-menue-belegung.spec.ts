@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { dialogSteht } from './dialog-kern';
 import { einsatzDialogOeffnen } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 
@@ -50,8 +51,12 @@ async function grundrissMitZweiPlaetzen(page: Page): Promise<string> {
   await page.goto(`/einsaetze/${einsatzId}/unfallhilfsstellen`);
   const uhsName = `BHP Menue ${Date.now()}`;
   await page.getByRole('button', { name: 'Erste UHS anlegen' }).click();
-  await page.getByPlaceholder('z. B. BHP 50').fill(uhsName);
-  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  // Erst im stehenden Dialog klicken: in der Zoom-Einblendung ging der Klick auf „Anlegen“
+  // unter Last verloren, kein POST, der Dialog blieb offen (`dialog-kern.ts`).
+  const uhsDialog = await dialogSteht(page, 'Unfallhilfsstelle anlegen');
+  await uhsDialog.getByPlaceholder('z. B. BHP 50').fill(uhsName);
+  await uhsDialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(uhsDialog).toBeHidden();
   await page.getByRole('button', { name: uhsName, exact: true }).click();
 
   await page.getByRole('button', { name: 'Plätze anlegen' }).click();
