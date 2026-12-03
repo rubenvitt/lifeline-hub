@@ -12,6 +12,10 @@
  *   node scripts/release/android-kanal.mjs --manifest --version 1.0.0 --version-code 471234 \
  *     --sha256 <hex> --repo <owner/repo>
  *
+ * Mit `--app helfer` dieselben vier Formen für die Helfer-App (LLH-2373, ADR-0150, unten
+ * „HELFER-APP“): `--kanaele-fuer` und die Kanäle nehmen dann den Release-Tag ohne `v`, das
+ * Manifest heißt `helfer.json` und braucht zusätzlich `--release <version>`.
+ *
  * Die erste Form gibt die Kanäle aus, je einer pro Zeile (keine Zeile: kein Kanal). Die zweite
  * gibt `ja` oder `nein` aus (feste APK ersetzen), die dritte `hochladen` oder `behalten`
  * (Manifest), die vierte `android.json`.
@@ -46,6 +50,17 @@
  * `android-alpha` bleiben deshalb auf `1.0.0` bzw. der letzten Alpha davor stehen, und Alpha-Apps
  * bekommen bis zur ersten Alpha eines höheren Kerns (`1.1.0-alpha.1`) keine Alpha mehr. Das gilt
  * genauso für die Desktop-Hülle (`desktop-kanal.mjs`) und steht in `docs/betrieb/android-app.md`.
+ *
+ * HELFER-APP (LLH-2373, ADR-0150): eigene Kanal-Releases `android-helfer-alpha|beta|stabil` mit
+ * `helfer.json` und der festen `lifeline-helfer.apk`; die versionierte APK
+ * `lifeline-helfer-android-<version>-<code>.apk` hängt am Release-Tag, an dem sie gebaut wurde
+ * (`android-helfer.yml`). Die Version der Helfer-App (`HELFER_VERSION`) steigt selten, der Kanal
+ * folgt deshalb dem Release-Tag (`release` im Manifest), und vorwärts heißt: Release nicht älter,
+ * `version_code` größer und Version nicht kleiner. Das ist die Regel der App
+ * (`Updateentscheidung.isNeuerNachCode` im Kern) plus der Release-Tag, damit ein Handstart eines
+ * älteren Tags (neue Laufnummer, also größerer Code) den Kanal nicht auf alten Code dreht. Welche
+ * Kanäle ein Release fortschreibt und wann die feste APK ersetzt wird, ist wie bei der
+ * Lifeline-App, nur nach dem Release-Tag.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -181,14 +196,122 @@ export function entscheide({ kanal, neu, alt }) {
   return { entscheidung: 'hochladen', grund: `${alt.version} → ${neu.version}` };
 }
 
+// ── Helfer-App (LLH-2373, ADR-0150) ──────────────────────────────────────────────────────
+
+/** Kanal → Release, das ihn für die Helfer-App trägt. */
+export const HELFER_KANAELE = {
+  alpha: 'android-helfer-alpha',
+  beta: 'android-helfer-beta',
+  stabil: 'android-helfer-stabil',
+};
+
+const helferKanalVon = (kanal) => HELFER_KANAELE[Object.keys(KANAELE).find((k) => KANAELE[k] === kanal)];
+const lifelineKanalVon = (kanal) => KANAELE[Object.keys(HELFER_KANAELE).find((k) => HELFER_KANAELE[k] === kanal)];
+
+function checkHelferKanal(kanal) {
+  if (!Object.values(HELFER_KANAELE).includes(kanal)) {
+    throw new Error(`Unbekannter Kanal der Helfer-App: '${kanal}'.`);
+  }
+}
+
+const helferApkName = (version, versionCode) => `lifeline-helfer-android-${version}-${versionCode}.apk`;
+const helferApkUrlMuster = (release, version, versionCode) =>
+  new RegExp(
+    `^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/v${release.replaceAll('.', '\\.')}/${helferApkName(version, versionCode).replaceAll('.', '\\.')}$`,
+  );
+
+/**
+ * Die Kanäle der Helfer-App, die ein Release-Tag fortschreibt: wie `kanaeleFuer`.
+ * @param {string} release  Release-Tag ohne `v`, z. B. `1.0.0-alpha.211`
+ */
+export function helferKanaeleFuer(release) {
+  return kanaeleFuer(release).map(helferKanalVon);
+}
+
+/**
+ * `helfer.json`: Version und Code der Helfer-App, der Release-Tag des Baus, `url` auf die APK am
+ * Release-Tag.
+ * @param {{ version: string, versionCode: number, release: string, sha256: string, repo: string }} e
+ */
+export function helferManifest({ version, versionCode, release, sha256, repo }) {
+  checkVersion(release);
+  // `manifest` prüft Version, Code, Prüfsumme und Repository; die Adresse ist hier eine andere.
+  return {
+    ...manifest({ version, versionCode, sha256, repo }),
+    release,
+    url: `https://github.com/${repo}/releases/download/v${release}/${helferApkName(version, versionCode)}`,
+  };
+}
+
+function checkHelferManifest(m, wer) {
+  if (!m || typeof m.version !== 'string' || !VERSION_MUSTER.test(m.version)) {
+    throw new Error(`${wer}: keine zulässige Version im Manifest.`);
+  }
+  if (typeof m.release !== 'string' || !VERSION_MUSTER.test(m.release)) {
+    throw new Error(`${wer}: kein zulässiger Release-Tag im Manifest.`);
+  }
+  if (!isVersionCode(m.version_code)) throw new Error(`${wer}: version_code ist keine positive Ganzzahl.`);
+  if (typeof m.url !== 'string' || !helferApkUrlMuster(m.release, m.version, m.version_code).test(m.url)) {
+    throw new Error(`${wer}: url zeigt nicht auf die APK am Release ${m.release}.`);
+  }
+  if (typeof m.sha256 !== 'string' || !SHA256_MUSTER.test(m.sha256)) {
+    throw new Error(`${wer}: sha256 ist keine Prüfsumme.`);
+  }
+}
+
+/**
+ * Ob `helfer.json` den Kanal ersetzt: Release gehört in den Kanal, und gegenüber dem Kanal ist
+ * das Release nicht älter, der Code größer und die Version nicht kleiner.
+ * @param {{ kanal: string, neu: object, alt: object | null }} e
+ * @returns {{ entscheidung: 'hochladen' | 'behalten', grund: string }}
+ */
+export function helferEntscheide({ kanal, neu, alt }) {
+  checkHelferKanal(kanal);
+  checkHelferManifest(neu, 'neu');
+  const stand = (m) => `${m.release} (Build ${m.version_code})`;
+  if (!helferKanaeleFuer(neu.release).includes(kanal)) {
+    return { entscheidung: 'behalten', grund: `${neu.release} gehört nicht in ${kanal}` };
+  }
+  if (alt === null) {
+    return { entscheidung: 'hochladen', grund: `Kanal leer, ${stand(neu)} ist der erste Stand` };
+  }
+  checkHelferManifest(alt, 'Kanal');
+  if (vergleicheVersion(`v${neu.release}`, `v${alt.release}`) < 0) {
+    return { entscheidung: 'behalten', grund: `Kanal trägt ${stand(alt)}, ${neu.release} ist älter` };
+  }
+  if (neu.version_code <= alt.version_code) {
+    return { entscheidung: 'behalten', grund: `Kanal trägt ${stand(alt)}, Build ${neu.version_code} ist nicht neuer` };
+  }
+  if (vergleicheVersion(`v${neu.version}`, `v${alt.version}`) < 0) {
+    return { entscheidung: 'behalten', grund: `Kanal trägt Version ${alt.version}, ${neu.version} ist kleiner` };
+  }
+  return { entscheidung: 'hochladen', grund: `${stand(alt)} → ${stand(neu)}` };
+}
+
+/**
+ * Ob die APK die feste `lifeline-helfer.apk` im Kanal ersetzt: nur ein Tag desselben Kanals, und
+ * nur, wenn `helfer.json` den Kanal fortschreibt.
+ * @param {{ kanal: string, neu: object, alt: object | null }} e
+ * @returns {{ ersetzen: boolean, grund: string }}
+ */
+export function helferApkEntscheidung({ kanal, neu, alt }) {
+  const { entscheidung, grund } = helferEntscheide({ kanal, neu, alt });
+  if (!apkErsetzen(lifelineKanalVon(kanal), neu.release)) {
+    return { ersetzen: false, grund: `${neu.release} ist kein Tag von ${kanal}` };
+  }
+  return { ersetzen: entscheidung === 'hochladen', grund };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const aufruf =
-    'Aufruf: android-kanal.mjs --kanaele-fuer <version>\n' +
-    '        android-kanal.mjs --apk-ersetzen <android-alpha|android-beta|android-stabil> --neu <android.json> [--alt <android.json>]\n' +
-    '        android-kanal.mjs --kanal <android-alpha|android-beta|android-stabil> --neu <android.json> [--alt <android.json>]\n' +
-    '        android-kanal.mjs --manifest --version <v> --version-code <n> --sha256 <hex> --repo <owner/repo>';
+    'Aufruf: android-kanal.mjs [--app helfer] --kanaele-fuer <version>\n' +
+    '        android-kanal.mjs [--app helfer] --apk-ersetzen <kanal> --neu <manifest> [--alt <manifest>]\n' +
+    '        android-kanal.mjs [--app helfer] --kanal <kanal> --neu <manifest> [--alt <manifest>]\n' +
+    '        android-kanal.mjs --manifest --version <v> --version-code <n> --sha256 <hex> --repo <owner/repo>\n' +
+    '        android-kanal.mjs --app helfer --manifest --version <v> --version-code <n> --release <v> --sha256 <hex> --repo <owner/repo>';
   const { values } = parseArgs({
     options: {
+      app: { type: 'string' },
       'kanaele-fuer': { type: 'string' },
       'apk-ersetzen': { type: 'string' },
       kanal: { type: 'string' },
@@ -197,12 +320,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       manifest: { type: 'boolean' },
       version: { type: 'string' },
       'version-code': { type: 'string' },
+      release: { type: 'string' },
       sha256: { type: 'string' },
       repo: { type: 'string' },
     },
   });
+  if (values.app !== undefined && values.app !== 'helfer') {
+    console.error(`Unbekannte App: '${values.app}' (nur helfer).`);
+    process.exit(2);
+  }
+  const helfer = values.app === 'helfer';
   if (values['kanaele-fuer'] !== undefined) {
-    for (const kanal of kanaeleFuer(values['kanaele-fuer'])) console.log(kanal);
+    const kanaele = helfer ? helferKanaeleFuer(values['kanaele-fuer']) : kanaeleFuer(values['kanaele-fuer']);
+    for (const kanal of kanaele) console.log(kanal);
     process.exit(0);
   }
   const readJson = (pfad) => JSON.parse(readFileSync(pfad, 'utf8'));
@@ -213,20 +343,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(2);
     }
     const kanal = values['apk-ersetzen'];
-    const { ersetzen, grund } = apkEntscheidung({ kanal, neu: readJson(values.neu), alt: readAlt() });
+    const { ersetzen, grund } = (helfer ? helferApkEntscheidung : apkEntscheidung)({
+      kanal,
+      neu: readJson(values.neu),
+      alt: readAlt(),
+    });
     console.error(`${kanal} (feste APK): ${grund}`);
     console.log(ersetzen ? 'ja' : 'nein');
     process.exit(0);
   }
   if (values.manifest) {
     const code = values['version-code'];
-    const m = manifest({
+    const e = {
       version: values.version,
       // Nur Ziffern: `Number('')` wäre 0, `Number('1e3')` 1000.
       versionCode: /^\d+$/.test(code ?? '') ? Number(code) : code,
       sha256: values.sha256,
       repo: values.repo,
-    });
+    };
+    const m = helfer ? helferManifest({ ...e, release: values.release }) : manifest(e);
     console.log(JSON.stringify(m, null, 2));
     process.exit(0);
   }
@@ -234,7 +369,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(aufruf);
     process.exit(2);
   }
-  const { entscheidung, grund } = entscheide({ kanal: values.kanal, neu: readJson(values.neu), alt: readAlt() });
+  const { entscheidung, grund } = (helfer ? helferEntscheide : entscheide)({
+    kanal: values.kanal,
+    neu: readJson(values.neu),
+    alt: readAlt(),
+  });
   console.error(`${values.kanal}: ${grund}`);
   console.log(entscheidung);
 }

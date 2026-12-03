@@ -27,7 +27,7 @@ import { istNachgetragen } from './typFarben';
  * Reihenfolge nach Gewicht: erst, ob der Eintrag noch gilt (berichtigt durch, berichtigt), dann
  * der Nachtrag, dann die Verweise auf gekoppelte Vorgänge (dieselben wie `EtbBacklinkBadges`,
  * LFH-25/LFH-636/LLH-1104/LLH-1266), zuletzt Dateien. Der Wortlaut ist der zugängliche Name des
- * Verweises; das ↗ setzt die Darstellung als Zierde dahinter.
+ * Verweises; das › setzt die Darstellung als Zierde dahinter.
  *
  * „SOFORT“ aus dem Entwurf fehlt: ein ETB-Eintrag trägt keine Priorität (Wire unverändert,
  * `frontend/AGENTS.md`, „Keine erfundenen Daten“).

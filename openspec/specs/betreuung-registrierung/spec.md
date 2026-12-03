@@ -149,6 +149,32 @@ vorgemerkt werden können.
 - **WHEN** nur „Weber, Tom“ abgemeldet wird
 - **THEN** bleiben „Weber, Anna“ und „Weber, Lea“ in „H-1“ an der Stelle registriert
 
+### Requirement: Status „abgemeldet“ oder „verstorben“ beendet die Registrierung
+
+Wechselt eine an einer Stelle registrierte Person auf den Status „abgemeldet“ oder „verstorben“,
+über „Auf „…“ setzen“ oder einen bestätigten Vermisstenabgleich, MUST das System im selben
+Vorgang wie den Statuswechsel ihre Registrierung beenden: bei „abgemeldet“ mit dem Verbleib
+„entlassen“, bei „verstorben“ mit „Verbleib des Leichnams“, jeweils ohne Ziel und nie vor dem
+jüngsten Verbleib der Person. Dazu MUST genau ein ETB-Eintrag ohne Namen und ohne Ziel (Stelle,
+Haushaltsnummer, Registriernummer, neuer Status) entstehen und an einer namentlich geführten
+Stelle die Belegung neu gemeldet werden. War die Person Bezugsperson ihres Haushalts und ist dort
+noch jemand registriert, MUST die nächste registrierte Person nachrücken; der ETB-Eintrag nennt sie
+mit Registriernummer. Wer nicht registriert ist, MUST keinen Verbleib bekommen. Die Rücknahme des
+Status MUST die Registrierung nicht wiederherstellen; der Verbleib „Notunterkunft“ an der Stelle
+nimmt die Person in ihrem Haushalt wieder auf.
+
+#### Scenario: Abgemeldet
+- **WHEN** „Weber, Tom“, registriert in „H-1“ an der namentlich geführten „Turnhalle Ost“, auf „abgemeldet“ gesetzt wird
+- **THEN** trägt er den Verbleib „entlassen“, fehlt in Registrierliste und Kostformen, und die Belegung der Stelle ist um eins kleiner gemeldet
+
+#### Scenario: Bezugsperson verstirbt
+- **WHEN** „Weber, Anna“, Bezugsperson von „H-1“, auf „verstorben“ gesetzt wird und „Weber, Lea“ noch registriert ist
+- **THEN** trägt Anna den „Verbleib des Leichnams“ ohne Ziel, Lea ist Bezugsperson, und der ETB-Eintrag nennt beides ohne Namen
+
+#### Scenario: Status zurückgenommen
+- **WHEN** „Weber, Tom“ danach zurück auf „betroffen“ gesetzt wird
+- **THEN** bleibt er abgemeldet, bis er wieder den Verbleib „Notunterkunft“ an der Stelle bekommt
+
 ### Requirement: Kostformen der Registrierten ohne Personenbezug
 
 Das System SHALL für einen Einsatz die Zahl der aktuell an einer nicht stornierten

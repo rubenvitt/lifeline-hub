@@ -14,13 +14,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
+import dev.rubeen.lifeline.aktualisierung.UpdatePruefung
 import dev.rubeen.lifeline.android.dienste.Activityzugriffe
 import dev.rubeen.lifeline.android.dienste.Anmeldebrowser
 import dev.rubeen.lifeline.android.dienste.Anmelder
 import dev.rubeen.lifeline.android.dienste.Downloads
 import dev.rubeen.lifeline.android.dienste.Systemdienste
 import dev.rubeen.lifeline.android.ui.LifelineThema
-import dev.rubeen.lifeline.android.update.UpdatePruefung
 import dev.rubeen.lifeline.kern.Rueckkehr
 import dev.rubeen.lifeline.kern.Serverablage
 import dev.rubeen.lifeline.kern.Testzustand

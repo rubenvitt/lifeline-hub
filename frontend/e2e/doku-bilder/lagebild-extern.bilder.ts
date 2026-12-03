@@ -3,7 +3,16 @@ import {
   kartenConfigBeantworten,
   vektorStilBeantworten,
 } from '../kartenFixture';
-import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
+import {
+  anmelden,
+  demoEinsatz,
+  expect,
+  fotografiere,
+  fuelle,
+  skizze,
+  test,
+  uhrAnhalten,
+} from './kern';
 
 /**
  * Bilder des Kapitels „Lagebild für Externe“ (`docs/anwender/kapitel/lagebild-extern.md`).
@@ -14,6 +23,12 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   link-ausgeben.png  frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx (Dialog „Link
  *                      ausgeben“, ausgefüllt vor „Ausgeben“)
  *   lagebild.png       frontend/src/extern/LagebildExternPage.tsx (Kopf und Kennzahlen, ohne Karte)
+ *
+ * Skizzen (Quelle `docs/anwender/skizzen/lagebild-extern/<name>.svg`, LLH-2388) — wer das
+ * beschriebene Verhalten ändert, zieht Kapitel und Skizze nach:
+ *   skizze-stufen.png      Hintergrund „Inhalt je Stufe“ (src/routes/lagebild_extern.rs)
+ *   skizze-gueltigkeit.png Hintergrund „Gültigkeit“ (src/lagebild_extern/mod.rs)
+ *   skizze-elw-hub.png     Hintergrund „ELW und Hub“ (src/routes/lagebild_extern.rs)
  *
  * Der Dialog nach „Ausgeben“ (QR-Code und Link) bleibt ohne Bild: der Link nennt die Adresse des
  * Laufs (`127.0.0.1` mit wechselndem Port) und in jedem Lauf einen neuen Schlüssel.
@@ -85,5 +100,17 @@ test.describe(KAPITEL, () => {
     } finally {
       await kontext.close();
     }
+  });
+
+  test('Skizze Inhalt je Stufe', async ({ page }) => {
+    await skizze(page, KAPITEL, 'stufen');
+  });
+
+  test('Skizze Gültigkeit', async ({ page }) => {
+    await skizze(page, KAPITEL, 'gueltigkeit');
+  });
+
+  test('Skizze ELW und Hub', async ({ page }) => {
+    await skizze(page, KAPITEL, 'elw-hub');
   });
 });

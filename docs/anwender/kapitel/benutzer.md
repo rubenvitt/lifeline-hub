@@ -85,10 +85,11 @@ deaktiviert ist. Die Person sieht beim Anmelden, dass sie auf Freischaltung wart
 3. Bei Bedarf über „Bearbeiten“ eine Rolle vergeben.
 
 Danach meldet sich die Person über SSO an. Ohne Rolle erreicht sie die Verwaltung nicht und
-arbeitet nur in Einsätzen, in die eine Einsatzleitung sie aufnimmt. Über die Schnittstelle des
-Servers liest ein freigeschaltetes Konto aber auch ohne Rolle die Stammdaten der Organisation,
-darunter die Personalliste mit Telefonnummern; freigeschaltet wird deshalb nur, wer sie sehen
-darf. Wer nicht freigeschaltet werden soll, bleibt einfach deaktiviert.
+arbeitet nur in Einsätzen, in die eine Einsatzleitung sie aufnimmt. Die Stammdaten der
+Organisation liest sie erst mit einer Rolle: Fahrzeuge, Material und externe Stellen als Mitglied
+eines Einsatzes, die Personalliste mit Telefonnummern nur als Einsatzleitung oder Führungspersonal
+eines laufenden Einsatzes. Admin und Führungskraft lesen alles. Wer nicht freigeschaltet werden
+soll, bleibt einfach deaktiviert.
 
 ### Den zweiten Faktor zurücksetzen
 

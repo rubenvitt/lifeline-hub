@@ -5,7 +5,16 @@ import {
   prepareRedeem,
   signRequest,
 } from '../../../docs/api/clients/typescript/machineClient';
-import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
+import {
+  anmelden,
+  demoEinsatz,
+  expect,
+  fotografiere,
+  fuelle,
+  skizze,
+  test,
+  uhrAnhalten,
+} from './kern';
 
 /**
  * Bilder des Kapitels „Externe Lagemonitore“ (`docs/anwender/kapitel/externe-lagemonitore.md`).
@@ -18,6 +27,13 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                          „Anbindung anlegen“ mit „Lage lesen“)
  *   freigabe.png           frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx (Paneel
  *                          „Anbindungen“ der Seite „Geräte“, Schalter an)
+ *
+ * Skizzen (Quelle `docs/anwender/skizzen/externe-lagemonitore/<name>.svg`, LLH-2388) — wer das
+ * beschriebene Verhalten ändert, zieht Kapitel und Skizze nach:
+ *   skizze-einsatz.png     Hintergrund „Ein Monitor, ein Einsatz“ (src/routes/einsatz_anbindungen.rs)
+ *   skizze-inhalt.png      Hintergrund „Was der Monitor erhält“ (src/public_api/lage.rs)
+ *   skizze-spiegel.png     Hintergrund „Einsatz, den eine andere Instanz führt“
+ *                          (src/routes/einsatz_anbindungen.rs, src/public_api/lage.rs)
  *
  * Der Monitor ist eine Anbindung, die der Spec über die API anlegt und mit dem
  * TypeScript-Referenz-Client einlöst (wie `e2e/anbindungen.spec.ts`); ein signierter Abruf der
@@ -93,5 +109,17 @@ test.describe(KAPITEL, () => {
     await expect(zustand).toContainText('liest diesen Einsatz');
     await expect(zustand).toContainText('zuletzt');
     await fotografiere(paneel, KAPITEL, 'freigabe');
+  });
+
+  test('Skizze ein Monitor, ein Einsatz', async ({ page }) => {
+    await skizze(page, KAPITEL, 'einsatz');
+  });
+
+  test('Skizze was der Monitor erhält', async ({ page }) => {
+    await skizze(page, KAPITEL, 'inhalt');
+  });
+
+  test('Skizze Monitor an einem Spiegel', async ({ page }) => {
+    await skizze(page, KAPITEL, 'spiegel');
   });
 });

@@ -330,7 +330,7 @@ function stelleBereit(d: Daten, ueberschreiben: Parameters<typeof server.use> = 
     // Laufende Schichten; die Modul-Freigaben (Sichtbarkeit der Ablösung) liefert der
     // MSW-Default: alles frei.
     http.get('/api/incidents/1/reliefs', json([])),
-    // Perioden der Einheiten für „n ohne Schicht ↗“ (LLH-1312): ohne offene Periode keine.
+    // Perioden der Einheiten für „n ohne Schicht ›“ (LLH-1312): ohne offene Periode keine.
     http.get('/api/incidents/1/units/timeline', json([])),
     http.get('/api/incidents/1/etb', ({ request }) => {
       const url = new URL(request.url);
@@ -832,7 +832,7 @@ describe('UeberblickPage', () => {
    * „Offene Vorgänge“ (LLH-1145, Spec `ueberblick-offene-vorgaenge`): fünf Abschnitte in fester
    * Folge, die Zahl aus dem Modulzähler, je die drei dringendsten Einträge mit Deeplink.
    */
-  it('Offene Vorgänge: fünf Abschnitte in fester Folge, je mit „alle ↗“ ins Modul', async () => {
+  it('Offene Vorgänge: fünf Abschnitte in fester Folge, je mit „alle ›“ ins Modul', async () => {
     stelleBereit(volleDaten);
     rendern();
     const p = await waitFor(() => vorgaenge());
@@ -1091,7 +1091,7 @@ describe('UeberblickPage', () => {
     expect(ab.querySelector('[data-lfh="vorgang-ohne-schicht"]')).toBeNull();
   });
 
-  it('Offene Vorgänge · Ablösungen: „1 ohne Schicht ↗“ springt auf die Ansicht, die Zahl bleibt die der fälligen (LLH-1312)', async () => {
+  it('Offene Vorgänge · Ablösungen: „1 ohne Schicht ›“ springt auf die Ansicht, die Zahl bleibt die der fälligen (LLH-1312)', async () => {
     stelleBereit(volleDaten, [
       http.get('/api/incidents/1/units/timeline', () =>
         HttpResponse.json([

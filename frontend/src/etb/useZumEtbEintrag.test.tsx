@@ -11,7 +11,7 @@ import { useZumEtbEintrag } from './useZumEtbEintrag';
 /**
  * Nebenweg „Zum ETB-Eintrag" der Detailseiten (Befehl, Lagebericht; LFH-888,
  * design.md D4): freies ETB → Sprung auf den Eintrag, gesperrtes → gesperrter Weg mit Grund.
- * Ab `md` im Sprung-Muster (LFH-968): Knopfform, „↗“, Grund im sichtbaren Text.
+ * Ab `md` im Sprung-Muster (LFH-968): Knopfform, „›“, Grund im sichtbaren Text.
  */
 
 afterEach(() => setzeViewportZurueck());
@@ -26,13 +26,13 @@ function Seite({ eintragId }: { eintragId: number | null }) {
 }
 
 describe('useZumEtbEintrag (LFH-888)', () => {
-  it('freies ETB: Link auf den Eintrag in Knopfform mit „↗“ (LFH-968)', async () => {
+  it('freies ETB: Link auf den Eintrag in Knopfform mit „›“ (LFH-968)', async () => {
     setzeViewportBreite(1180);
     renderMitProviders(<Seite eintragId={42} />);
     const link = await screen.findByRole('link', { name: 'Zum ETB-Eintrag' });
     expect(link).toHaveAttribute('href', '/einsaetze/1/etb?eintrag=42');
     expect(link).toHaveClass('ant-btn');
-    expect(link).toHaveTextContent('Zum ETB-Eintrag ↗');
+    expect(link).toHaveTextContent('Zum ETB-Eintrag ›');
   });
 
   it('gesperrtes ETB: gesperrter Knopf, „Keine Berechtigung" sichtbar, kein Link', async () => {

@@ -50,6 +50,8 @@ mod sitzung_benutzerwechsel;
 mod sitzungen;
 #[path = "../speicher_kennung.rs"]
 mod speicher_kennung;
+#[path = "../stammdaten_lesen.rs"]
+mod stammdaten_lesen;
 #[path = "../totp_einrichtung.rs"]
 mod totp_einrichtung;
 #[path = "../verwaltung_bereitschaft.rs"]

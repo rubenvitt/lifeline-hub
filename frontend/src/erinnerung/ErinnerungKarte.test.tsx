@@ -54,7 +54,7 @@ describe('ErinnerungKarte — Bezug-Deeplink (F36/LFH-257)', () => {
         erinnerung={erinnerung({ bezug_typ: 'auftrag', bezug_id: 42, bezug_lfd_nr: 3 })}
       />,
     );
-    const link = screen.getByRole('link', { name: '↗ Auftrag #3' });
+    const link = screen.getByRole('link', { name: '› Auftrag #3' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/auftraege?auftrag=42');
   });
 
@@ -64,7 +64,7 @@ describe('ErinnerungKarte — Bezug-Deeplink (F36/LFH-257)', () => {
         erinnerung={erinnerung({ bezug_typ: 'meldung', bezug_id: 5, bezug_lfd_nr: 2 })}
       />,
     );
-    const link = screen.getByRole('link', { name: '↗ Meldung #2' });
+    const link = screen.getByRole('link', { name: '› Meldung #2' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/meldungen?meldung=5');
   });
 
@@ -74,7 +74,7 @@ describe('ErinnerungKarte — Bezug-Deeplink (F36/LFH-257)', () => {
         erinnerung={erinnerung({ bezug_typ: 'etb', bezug_id: 9, bezug_lfd_nr: 4 })}
       />,
     );
-    const link = screen.getByRole('link', { name: '↗ ETB-Eintrag #4' });
+    const link = screen.getByRole('link', { name: '› ETB-Eintrag #4' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/etb?eintrag=9');
   });
 
@@ -82,14 +82,14 @@ describe('ErinnerungKarte — Bezug-Deeplink (F36/LFH-257)', () => {
     renderKarte(
       <ErinnerungKarte erinnerung={erinnerung({ bezug_typ: 'abloesung', bezug_id: 11 })} />,
     );
-    const link = screen.getByRole('link', { name: '↗ Ablösung' });
+    const link = screen.getByRole('link', { name: '› Ablösung' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/abloesung?ansicht=laufend');
     expect(screen.queryByText(/#11/)).toBeNull();
   });
 
   it('rendert unbekannte Bezugstypen als Tag ohne Link', () => {
     renderKarte(<ErinnerungKarte erinnerung={erinnerung({ bezug_typ: 'person', bezug_id: 3 })} />);
-    expect(screen.getByText('↗ person')).toBeInTheDocument();
+    expect(screen.getByText('› person')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
   });
 

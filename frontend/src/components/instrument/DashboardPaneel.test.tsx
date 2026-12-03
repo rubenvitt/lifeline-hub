@@ -17,7 +17,7 @@ function rendere(zustand: DashboardZustand) {
       meta="12 erfasst"
       sprung={{ label: 'Betroffene', onKlick: onSprung }}
       leerText="Noch keine Personen erfasst."
-      gesperrtText="Modul Personen nicht freigegeben."
+      gesperrtText="Modul Betroffene nicht freigegeben."
       leerAktion={{ label: 'Person aufnehmen', onKlick: onLeer }}
       onNeuladen={onNeuladen}
     >
@@ -28,7 +28,7 @@ function rendere(zustand: DashboardZustand) {
 }
 
 describe('DashboardPaneel', () => {
-  it('trägt Augenbraue, Meta und den Sprung „… ↗“ im Kopf und zeigt die Daten', async () => {
+  it('trägt Augenbraue, Meta und den Sprung „… ›“ im Kopf und zeigt die Daten', async () => {
     const { onSprung } = rendere('daten');
     expect(screen.getByRole('region', { name: 'Sichtung' })).toBeInTheDocument();
     expect(screen.getByText('12 erfasst')).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('DashboardPaneel', () => {
 
   it('Gesperrt: Grund statt Fehler, kein Sprung, keine Leeraktion', () => {
     rendere('gesperrt');
-    expect(screen.getByText('Modul Personen nicht freigegeben.')).toBeInTheDocument();
+    expect(screen.getByText('Modul Betroffene nicht freigegeben.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('Inhalt')).toBeNull();
@@ -92,7 +92,7 @@ describe('DashboardPaneel · Kopf-Aktion (LLH-1815)', () => {
     return onAktion;
   }
 
-  it('steht als Knopf ohne „↗“ im Kopf, hinter dem Sprung, und handelt', async () => {
+  it('steht als Knopf ohne „›“ im Kopf, hinter dem Sprung, und handelt', async () => {
     const onAktion = mitKopfAktion('daten');
     const kopf = screen.getByRole('region', { name: 'Einsatz starten' });
     const aktion = screen.getByRole('button', { name: 'Ausblenden' });

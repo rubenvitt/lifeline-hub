@@ -1,0 +1,41 @@
+---
+/**
+ * QR-Code als Inline-SVG, beim Bauen gerechnet (`daten/qr.ts`, LLH-2385).
+ * Immer dunkel auf hellem Feld, auch im Nachtbetrieb: invertierte Codes lesen nicht alle Kameras.
+ * Schwarz auf Weiß wie der QR der Einladung in der App (`qrcode.react`); Grund und Ruhezone trägt
+ * das SVG selbst.
+ */
+import { qrMatrix } from '../daten/qr';
+
+interface Props {
+  text: string;
+  /** Beschreibung für Screenreader, z. B. „QR-Code: TestFlight-Link“. */
+  bezeichnung: string;
+  /** Kantenlänge in px. */
+  groesse?: number;
+}
+const { text, bezeichnung, groesse = 184 } = Astro.props;
+const qr = qrMatrix(text);
+---
+
+<svg
+  class="qr"
+  viewBox={`0 0 ${qr.groesse} ${qr.groesse}`}
+  width={groesse}
+  height={groesse}
+  role="img"
+  aria-label={bezeichnung}
+  shape-rendering="crispEdges"
+>
+  <rect width={qr.groesse} height={qr.groesse} fill="#fff"></rect>
+  <path d={qr.pfad} fill="#000"></path>
+</svg>
+
+<style>
+  .qr {
+    display: block;
+    flex: none;
+    max-width: 100%;
+    height: auto;
+  }
+</style>

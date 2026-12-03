@@ -67,7 +67,7 @@ describe('ModulPanel', () => {
   });
 
   // Der WIP-Marker ist Dekoration und darf nicht im Accessible Name des Knopfes landen,
-  // wie das ↗ daneben (LFH-328).
+  // wie das › daneben (LFH-328).
   it('haelt den WIP-Marker aus dem Accessible Name heraus', () => {
     renderMitProviders(
       <ModulPanel
@@ -290,7 +290,7 @@ describe('ModulPanel', () => {
       const name = knopf.textContent;
       expect(within(knopf).queryByRole('img'), `${name}: Icon ist kein Vorleseziel`).toBeNull();
     }
-    expect(container.textContent, 'kein Emoji mehr im Baum').not.toMatch(/🚧|🔒|↗/);
+    expect(container.textContent, 'kein Emoji mehr im Baum').not.toMatch(/🚧|🔒|›/);
   });
 });
 

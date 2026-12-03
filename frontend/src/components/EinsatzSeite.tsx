@@ -270,7 +270,7 @@ export interface Nebenweg {
    */
   gesperrt?: true;
   /**
-   * Ein Sprung in ein anderes Modul (LFH-616): ab `md` trägt der Knopf „↗“ wie `SprungKnopf`. Im
+   * Ein Sprung in ein anderes Modul (LFH-616): ab `md` trägt der Knopf „›“ wie `SprungKnopf`. Im
    * Menü bleibt das Zeichen weg, es stünde sonst im vorgelesenen Namen.
    */
   sprung?: true;
@@ -357,7 +357,12 @@ export function NebenwegeImKopf({ name, eintraege }: SeitenNebenwege) {
           }}
         >
           {e.label}
-          {e.sprung && !e.gesperrt && <span aria-hidden="true"> ↗</span>}
+          {e.sprung && !e.gesperrt && (
+            <span aria-hidden="true" className="lfh-sprung-zeichen">
+              {' '}
+              ›
+            </span>
+          )}
         </Button>
       ))}
     </>

@@ -1023,7 +1023,7 @@ describe('LageDashboardPage — Kennzahlenband', () => {
       await waitFor(() => expect(kennzahl('Kontakte')).toHaveTextContent('nicht freigegeben'));
       expect(kennzahl('Kontakte').tagName).not.toBe('A');
       expect(
-        within(paneel('Verlauf')).getByText('Modul Personen nicht freigegeben.'),
+        within(paneel('Verlauf')).getByText('Modul Betroffene nicht freigegeben.'),
       ).toBeInTheDocument();
       expect(abrufe.personen).toBeUndefined();
     });
@@ -1151,7 +1151,7 @@ describe('LageDashboardPage — Wetterwarnung im Seitenkopf (LLH-1117)', () => {
     expect(m.closest('[data-lfh="lagebild-meta"]')).not.toBeNull();
     // Beginn ist jetzt + 3 h: nach 21 Uhr liegt er am Folgetag, dann steht der Tag davor
     // (`standZeit`, Rolle „kurz“: `241400` statt `1400`).
-    expect(m.textContent).toMatch(/^Unwetterwarnung Starkregen ab (\d\d)?\d{4} ↗$/);
+    expect(m.textContent).toMatch(/^Unwetterwarnung Starkregen ab (\d\d)?\d{4} ›$/);
     const link = within(m).getByRole('link', { name: /^Unwetterwarnung Starkregen ab / });
     expect(link).toHaveAttribute('href', '/einsaetze/1/wetter-pegel');
     // Nie im Kennzahlenband (LFH-640) und still: kein Toast, kein Hinweis.
@@ -1187,7 +1187,7 @@ describe('LageDashboardPage — Wetterwarnung im Seitenkopf (LLH-1117)', () => {
       expect(el).not.toBeNull();
       return el as HTMLElement;
     });
-    expect(m.textContent).toBe('Extremes Unwetter Orkanböen bis auf Weiteres (+ 1 weitere) ↗');
+    expect(m.textContent).toBe('Extremes Unwetter Orkanböen bis auf Weiteres (+ 1 weitere) ›');
   });
 
   it('ohne Warnung zeigt der Kopf nichts (Abwesenheit, auch keine 0)', async () => {
@@ -1954,7 +1954,7 @@ describe('LageDashboardPage — Modulgrenze des Lagebilds (LFH-669)', () => {
 
     // Paneele: Grund statt Fehler oder Leertext, kein Weg ins gesperrte Modul.
     const sichtung = paneel('Sichtung');
-    expect(within(sichtung).getByText('Modul Personen nicht freigegeben.')).toBeInTheDocument();
+    expect(within(sichtung).getByText('Modul Betroffene nicht freigegeben.')).toBeInTheDocument();
     expect(within(sichtung).queryByText('Daten nicht abrufbar')).toBeNull();
     expect(within(sichtung).queryByText('Noch keine Personen erfasst.')).toBeNull();
     expect(within(sichtung).queryByRole('button')).toBeNull();

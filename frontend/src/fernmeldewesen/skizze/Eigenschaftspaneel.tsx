@@ -5,7 +5,7 @@
  * der Fläche (`useSkizzenHandlungen.ts`) und damit über `SkizzenAktionen` und den Befehlsstapel.
  *
  * - **Stelle:** Rufname im Datensatz der Stelle (LLH-1134: kein Telefon), Kanäle mit „Lösen“,
- *   Lücken, „Verbinden mit …“ und „zum Datensatz ↗“ (ein Sprung, keine Handlung).
+ *   Lücken, „Verbinden mit …“ und „zum Datensatz ›“ (ein Sprung, keine Handlung).
  * - **Ohne Recht** (D8) nennt das Paneel den Grund („Einheiten: kein Schreibrecht“) und zeigt
  *   die Werte nur lesend; ohne Schreibweg im Einsatz und mobil ebenso.
  * - **Schiene:** nur lesend (Katalog-Einträge gelten org-weit), mit Verweis auf die
@@ -227,7 +227,10 @@ function Sprung({ ziel, children }: { ziel: string; children: ReactNode }) {
   const { token } = theme.useToken();
   return (
     <Link to={ziel} data-lfh="inspector-sprung" style={linkZeilenzielStil(token)}>
-      {children} <span aria-hidden="true">↗</span>
+      {children}{' '}
+      <span aria-hidden="true" className="lfh-sprung-zeichen">
+        ›
+      </span>
     </Link>
   );
 }

@@ -1544,7 +1544,7 @@ describe('FahrzeugePage · Einheit, Abschnitt und Seit (LLH-1073)', () => {
 /**
  * LLH-1073 Teil I, design.md D6 mit der Entscheidung vom 14.10.2026: in der Tabelle steht
  * „Entlassen“ als erster Menüeintrag (die Aktionsspalte trägt nur den Auslöser), dann „Angaben
- * ändern …“ (beim Stamm-Fahrzeug gesperrt mit Grund), „Im Stamm ändern ↗“ nur für die Verwaltung
+ * ändern …“ (beim Stamm-Fahrzeug gesperrt mit Grund), „Im Stamm ändern ›“ nur für die Verwaltung
  * der Einsatz-Org, hinter dem Trenner rot „Stornieren“. Auf der Karte steht „Entlassen“ seit
  * LLH-1722 ebenso als erster Menüeintrag, nicht als Primäraktion.
  */
@@ -1607,7 +1607,7 @@ describe('FahrzeugePage · Zeilenmenü (LLH-1073)', () => {
     ]);
   });
 
-  it('Verwaltung der Einsatz-Org springt über „Im Stamm ändern ↗“ zum Stammfahrzeug', async () => {
+  it('Verwaltung der Einsatz-Org springt über „Im Stamm ändern ›“ zum Stammfahrzeug', async () => {
     render(einsatz(), [], ef, [], [], {
       benutzer: benutzerFixture({ org_rolle: 'fuehrungskraft', org_id: 1 }),
       weitereRouten: (
@@ -1622,13 +1622,13 @@ describe('FahrzeugePage · Zeilenmenü (LLH-1073)', () => {
     expect(eintraege(menue)).toEqual([
       'Entlassen',
       'Angaben ändern · aus dem Stamm (gesperrt)',
-      'Im Stamm ändern ↗',
+      'Im Stamm ändern ›',
       'Als eigene Einheit führen …',
       'Ortung koppeln …',
       '—',
       'Stornieren (rot)',
     ]);
-    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Im Stamm ändern ↗' }));
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Im Stamm ändern ›' }));
     expect(await screen.findByTestId('stamm')).toBeInTheDocument();
   });
 
@@ -1638,7 +1638,7 @@ describe('FahrzeugePage · Zeilenmenü (LLH-1073)', () => {
     });
     await screen.findByText('Florian 1');
     const menue = await oeffneMenue('Florian 1');
-    expect(within(menue).queryByRole('menuitem', { name: 'Im Stamm ändern ↗' })).toBeNull();
+    expect(within(menue).queryByRole('menuitem', { name: 'Im Stamm ändern ›' })).toBeNull();
   });
 
   it('das Menü der Karte beginnt wie die Tabelle mit „Entlassen“ (LLH-1722)', async () => {

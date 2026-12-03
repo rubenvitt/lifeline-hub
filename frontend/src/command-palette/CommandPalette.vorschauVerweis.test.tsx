@@ -1,5 +1,5 @@
-// Verweise in der Vorschau schließen die Palette: eine Meldungsvorschau trägt „↗ Auftrag“, eine
-// Auftragsvorschau „↗ ETB-Eintrag“; ohne Riegel navigierte die App UNTER der offenen Palette.
+// Verweise in der Vorschau schließen die Palette: eine Meldungsvorschau trägt „› Auftrag“, eine
+// Auftragsvorschau „› ETB-Eintrag“; ohne Riegel navigierte die App UNTER der offenen Palette.
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { fireEvent, screen } from '@testing-library/react';
@@ -11,7 +11,7 @@ import type { Befehl } from './typen';
 vi.mock('./Vorschau', () => ({
   Vorschau: () => (
     <div>
-      <Link to="/einsaetze/5/auftraege?auftrag=3">↗ Auftrag</Link>
+      <Link to="/einsaetze/5/auftraege?auftrag=3">› Auftrag</Link>
       <p>Florian meldet Lage</p>
     </div>
   ),
@@ -40,7 +40,7 @@ async function inDerVorschau() {
 describe('CommandPalette · Verweise in der Vorschau (LFH-664)', () => {
   it('ein Klick auf einen Verweis schließt die Palette', async () => {
     const schliesse = await inDerVorschau();
-    await userEvent.click(screen.getByRole('link', { name: '↗ Auftrag' }));
+    await userEvent.click(screen.getByRole('link', { name: '› Auftrag' }));
     expect(schliesse).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +53,7 @@ describe('CommandPalette · Verweise in der Vorschau (LFH-664)', () => {
 
   it('Esc von einem fokussierten Verweis führt eine Ebene zurück, nicht hinaus', async () => {
     const schliesse = await inDerVorschau();
-    const verweis = screen.getByRole('link', { name: '↗ Auftrag' });
+    const verweis = screen.getByRole('link', { name: '› Auftrag' });
     verweis.focus();
     const nichtVerhindert = fireEvent.keyDown(verweis, { key: 'Escape' });
     expect(nichtVerhindert).toBe(false);

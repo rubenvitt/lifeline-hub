@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gemeinsamer Updater der Android-Apps (LLH-2373, ADR-0150; Herkunft: Entwurf D9 der Hülle). Rechte
+  und Empfänger kommen über die Manifest-Zusammenführung in jede App, die das Modul einbindet.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Updater: installiert die APK aus dem eigenen Kanal. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Ab Android 12 Updates ohne Rückfrage, wenn die App sich selbst installiert hat. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Ab Android 14: andere Installationswege fragen vor dem Ersetzen der App nach. -->
+    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" />
+    <!-- Prüfung im Hintergrund (WorkManager) nur mit Netz. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Ergebnis einer Installationssitzung des Updaters (nur über das eigene PendingIntent). -->
+        <receiver
+            android:name="dev.rubeen.lifeline.aktualisierung.Installationsstatus"
+            android:exported="false" />
+    </application>
+</manifest>

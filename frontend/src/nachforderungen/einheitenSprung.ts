@@ -11,7 +11,7 @@ export const EINHEITEN_STUFE = 'text';
 export const EINHEITEN_SCHRIFT = schriftskala[EINHEITEN_STUFE].groesse;
 
 /**
- * Aufbau der Zeile „Als Einheit übernommen: 83-1 ↗, 83-2 ↗“ (LLH-1410) — rein und exportiert,
+ * Aufbau der Zeile „Als Einheit übernommen: 83-1 ›, 83-2 ›“ (LLH-1410) — rein und exportiert,
  * über das Token wie `zeitachsenAufbau`, nicht über `useDichte()`.
  *
  * Mit dem Boden aus `KennungsLink` war jeder Link ein unteilbarer `inline-flex`-Block von

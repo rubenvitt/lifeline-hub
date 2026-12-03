@@ -4,6 +4,7 @@
  * (LLH-1988, ADR-0080). Übernommen aus Vault Cockpit (`ios/scripts/testflight-distribute.js`).
  *
  *   TAG=v1.0.0-alpha.196 BUILD_NUMMER=202611221005 ASC_KEY_PATH=… node scripts/ios/testflight-verteilen.mjs
+ *   TAG=v1.0.0-beta.3 BUILD_NUMMER=1042 ASC_KEY_PATH=… node scripts/ios/testflight-verteilen.mjs --app helfer
  *
  * Ablauf: App suchen → Gruppen des Kanals prüfen, fehlende anlegen (vor dem Warten, damit ein
  * Fehler nicht erst nach einer halben Stunde auffällt) → warten, bis Apple den Build verarbeitet
@@ -13,6 +14,14 @@
  * Kanäle und Gruppen stehen fest hier (Entscheidung 22.11.2026): `alpha` → Intern, `beta` und
  * `main` → Intern und Extern. Ein Alpha-Build erreicht nie eine externe Gruppe.
  *
+ * HELFER-APP (`--app helfer`, LLH-2373, ADR-0150): Bundle `dev.rubeen.lifeline.helfer`. „Intern“
+ * verteilt App Store Connect dort selbst an jeden Stand, das Skript fasst sie nicht an. `beta` und
+ * `main` gehen zusätzlich an „Extern“ mit öffentlichem Link (Helfende ohne Konto bei Apple oder
+ * GitHub); `alpha` hat nichts zu verteilen. Den Link schaltet das Skript nach dem Einreichen ein
+ * und schreibt ihn ins Protokoll und in die Zusammenfassung des Laufs (`GITHUB_STEP_SUMMARY`).
+ * Lehnt Apple das Einschalten ab (vor der ersten bestandenen Beta-Prüfung), bleibt der Lauf grün
+ * und meldet es; der nächste Lauf versucht es wieder.
+ *
  * Umgebung:
  *   APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID   Pflicht (Secrets wie testflight.sh)
  *   ASC_KEY_PATH     Pflicht, Pfad der .p8-Datei (ios.yml legt sie mit Rechten 600 ab)
@@ -20,10 +29,11 @@
  *   BUILD_NUMMER     Pflicht, CFBundleVersion des Builds (Ausgabe `build` von testflight.sh)
  *   NOTIZEN_DATEI    optional, Release-Notizen (Markdown) für „Was testen“
  *   WARTE_MINUTEN    optional, so lange auf die Verarbeitung warten; Vorgabe 45
+ *   GITHUB_STEP_SUMMARY  optional, dorthin schreibt `--app helfer` den öffentlichen Link
  * Selbsttest: testflight-verteilen.test.mjs daneben.
  */
 import { sign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const API = 'https://api.appstoreconnect.apple.com';
@@ -33,6 +43,19 @@ const WAS_TESTEN_MAX = 4000;
 /** Feste Gruppen: Name → intern? */
 const GRUPPEN = { Intern: true, Extern: false };
 const KANAL_GRUPPEN = { alpha: ['Intern'], beta: ['Intern', 'Extern'], main: ['Intern', 'Extern'] };
+/** Helfer-App: „Intern“ verteilt App Store Connect selbst, „Extern“ nur Beta und stabil. */
+const HELFER_KANAL_GRUPPEN = { alpha: [], beta: ['Extern'], main: ['Extern'] };
+
+/** Je App: Bundle, Name in „Was testen“, Gruppen je Kanal, öffentlicher Link für „Extern“. */
+export const APPS = {
+  lifeline: { bundleId: BUNDLE_ID, name: 'Lifeline', kanalGruppen: KANAL_GRUPPEN, oeffentlich: false },
+  helfer: {
+    bundleId: 'dev.rubeen.lifeline.helfer',
+    name: 'Lifeline Helfer',
+    kanalGruppen: HELFER_KANAL_GRUPPEN,
+    oeffentlich: true,
+  },
+};
 
 const b64url = (wert) => Buffer.from(typeof wert === 'string' ? wert : JSON.stringify(wert)).toString('base64url');
 
@@ -78,8 +101,10 @@ export function kanal(tag) {
   return m[1] ?? 'main';
 }
 
-export function gruppenFuer(k) {
-  return [...KANAL_GRUPPEN[k]];
+export function gruppenFuer(k, app = 'lifeline') {
+  const eintrag = APPS[app];
+  if (!eintrag) throw new Error(`Unbekannte App '${app}': erwartet ${Object.keys(APPS).join(' oder ')}`);
+  return [...eintrag.kanalGruppen[k]];
 }
 
 /** Markdown der Release-Notizen als Klartext: TestFlight zeigt „Was testen“ ohne Formatierung. */
@@ -93,8 +118,8 @@ function klartext(markdown) {
 }
 
 /** „Was testen“: oben die volle Version (TestFlight zeigt nur „1.0.0 (Build)“), dann die Notizen. */
-export function wasTesten({ version, notizen = '' }) {
-  const text = [`Lifeline ${version}`, klartext(notizen)].filter(Boolean).join('\n\n');
+export function wasTesten({ version, notizen = '', name = 'Lifeline' }) {
+  const text = [`${name} ${version}`, klartext(notizen)].filter(Boolean).join('\n\n');
   return text.length > WAS_TESTEN_MAX ? `${text.slice(0, WAS_TESTEN_MAX - 1)}…` : text;
 }
 
@@ -120,8 +145,33 @@ async function gruppeSichern({ request, appId, vorhanden, name, log }) {
   return data;
 }
 
+/**
+ * Schaltet den öffentlichen Link der externen Gruppe ein und liefert ihn. Vor der ersten
+ * bestandenen Beta-Prüfung lehnt Apple das ab (4xx außer Schlüssel und Rechte): dann `null` mit
+ * Meldung, der Lauf bleibt grün.
+ */
+async function oeffentlicherLink({ request, gruppe, log }) {
+  const da = gruppe.attributes;
+  if (da.publicLinkEnabled && da.publicLink) return da.publicLink;
+  try {
+    const antwort = await request('PATCH', `/v1/betaGroups/${gruppe.id}`, {
+      data: { type: 'betaGroups', id: gruppe.id, attributes: { publicLinkEnabled: true } },
+    });
+    const link = antwort?.data?.attributes?.publicLink
+      ?? (await request('GET', `/v1/betaGroups/${gruppe.id}`))?.data?.attributes?.publicLink;
+    if (!link) throw new Error(`Gruppe „${da.name}“: öffentlicher Link eingeschaltet, aber Apple nennt keinen`);
+    log(`Öffentlicher Link der Gruppe „${da.name}“ eingeschaltet`);
+    return link;
+  } catch (err) {
+    if (![400, 409, 422].includes(err.status)) throw err;
+    log(`Öffentlicher Link noch aus (${err.message}); der nächste Lauf versucht es wieder`);
+    return null;
+  }
+}
+
 export async function verteilen({
   request, bundleId = BUNDLE_ID, buildNummer, gruppen, wasTesten: text = '', sprache = 'de-DE',
+  oeffentlich = false, meldeLink = () => {},
   warteMs = 45 * 60_000, pruefMs = 30_000, schlafe = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log,
 }) {
   const apps = await request('GET', `/v1/apps?${q({ 'filter[bundleId]': bundleId })}`);
@@ -179,11 +229,19 @@ export async function verteilen({
       log('Zur Beta-Prüfung eingereicht');
     }
   }
+
+  if (oeffentlich) {
+    for (const g of ziele.filter((z) => !z.attributes.isInternalGroup)) {
+      const link = await oeffentlicherLink({ request, gruppe: g, log });
+      if (link) log(`Öffentlicher Link „${g.attributes.name}“: ${link}`);
+      meldeLink({ gruppe: g.attributes.name, link });
+    }
+  }
   return build;
 }
 
 /** Der Build taucht erst einige Minuten nach dem Upload auf und ist dann eine Weile PROCESSING. */
-async function aufBuildWarten({ request, appId, buildNummer, warteMs, pruefMs, schlafe, log }) {
+export async function aufBuildWarten({ request, appId, buildNummer, warteMs, pruefMs, schlafe, log }) {
   const pfad = `/v1/builds?${q({ 'filter[app]': appId, 'filter[version]': buildNummer, 'filter[preReleaseVersion.platform]': 'IOS', limit: '1' })}`;
   for (let gewartet = 0; ; gewartet += pruefMs) {
     let antwort;
@@ -213,25 +271,55 @@ async function aufBuildWarten({ request, appId, buildNummer, warteMs, pruefMs, s
   }
 }
 
+/** `--app <name>` aus den Argumenten; Vorgabe `lifeline`. */
+export function appAusArgumenten(argv) {
+  const i = argv.indexOf('--app');
+  if (i === -1) return 'lifeline';
+  const app = argv[i + 1];
+  if (!APPS[app]) throw new Error(`--app erwartet ${Object.keys(APPS).join(' oder ')}, nicht '${app ?? ''}'`);
+  return app;
+}
+
+/** Zeile für die Zusammenfassung des Laufs (Markdown). */
+export function linkZeile({ gruppe, link }) {
+  return link
+    ? `Öffentlicher TestFlight-Link (Gruppe „${gruppe}“): ${link}\n`
+    : `Öffentlicher TestFlight-Link (Gruppe „${gruppe}“): noch aus, Apple schaltet ihn erst nach der ersten bestandenen Beta-Prüfung frei.\n`;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
   try {
     for (const name of ['APP_STORE_CONNECT_KEY_ID', 'APP_STORE_CONNECT_ISSUER_ID', 'ASC_KEY_PATH', 'TAG', 'BUILD_NUMMER']) {
       if (!env[name]) throw new Error(`${name} fehlt`);
     }
+    const app = appAusArgumenten(process.argv.slice(2));
+    const eintrag = APPS[app];
     const k = kanal(env.TAG);
-    const notizen = env.NOTIZEN_DATEI ? readFileSync(env.NOTIZEN_DATEI, 'utf8') : '';
+    const gruppen = gruppenFuer(k, app);
+    if (!gruppen.length) {
+      console.log(`Kanal ${k}: ${eintrag.name} hat keine Gruppe zu verteilen („Intern“ verteilt App Store Connect selbst)`);
+      process.exit(0);
+    }
+    // Die Notizen des Tags beschreiben den Hub; die Helfer-App nennt nur den Stand.
+    const notizen = app === 'lifeline' && env.NOTIZEN_DATEI ? readFileSync(env.NOTIZEN_DATEI, 'utf8') : '';
+    const name = app === 'lifeline' ? eintrag.name : `${eintrag.name}, Stand von Lifeline Hub`;
     const request = client({
       keyId: env.APP_STORE_CONNECT_KEY_ID,
       issuerId: env.APP_STORE_CONNECT_ISSUER_ID,
       privateKey: readFileSync(env.ASC_KEY_PATH, 'utf8'),
     });
-    console.log(`Kanal ${k} → ${gruppenFuer(k).join(', ')}`);
+    console.log(`${eintrag.name}, Kanal ${k} → ${gruppen.join(', ')}`);
     await verteilen({
       request,
+      bundleId: eintrag.bundleId,
       buildNummer: env.BUILD_NUMMER,
-      gruppen: gruppenFuer(k),
-      wasTesten: wasTesten({ version: env.TAG.slice(1), notizen }),
+      gruppen,
+      wasTesten: wasTesten({ version: env.TAG.slice(1), notizen, name }),
+      oeffentlich: eintrag.oeffentlich,
+      meldeLink: (meldung) => {
+        if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, linkZeile(meldung));
+      },
       warteMs: Number(env.WARTE_MINUTEN || 45) * 60_000,
     });
   } catch (err) {

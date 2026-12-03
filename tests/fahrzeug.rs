@@ -6,10 +6,13 @@ use common::*;
 // ---------- Tests ----------
 
 #[tokio::test]
-async fn admin_legt_fahrzeug_an_alle_lesen_es() {
+async fn admin_legt_fahrzeug_an_einsatzmitglied_liest_es() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    // Lesen braucht eine Rolle (LLH-2380): Erika ist mitarbeit in einem laufenden Einsatz.
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    rolle_setzen(&app, &admin, einsatz, erika_id, "mitarbeit").await;
 
     let (status, json) = anfrage(
         &app, "POST", "/api/vehicles", &admin,

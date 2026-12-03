@@ -112,7 +112,7 @@ describe('BereitschaftUebersicht (LLH-1820)', () => {
         'href',
         '/admin/stammdaten/fahrzeuge',
       );
-      expect(within(fahrzeuge).queryByRole('link', { name: /↗/ })).toBeNull();
+      expect(within(fahrzeuge).queryByRole('link', { name: /›/ })).toBeNull();
       // Ein Tipp auf die Zahl genügt.
       await userEvent.click(within(fahrzeuge).getByText('4'));
       expect(await screen.findByText('Seite Fahrzeuge')).toBeInTheDocument();

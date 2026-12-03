@@ -46,7 +46,7 @@ sind; erfasst wird in den Modulen selbst.
    aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
    [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
    wie die Führung ihn beurteilt hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
-7. Daneben im Paneel „Entscheidungen der letzten Stunde“ „ETB ↗“ wählen: Das Einsatztagebuch
+7. Daneben im Paneel „Entscheidungen der letzten Stunde“ „ETB ›“ wählen: Das Einsatztagebuch
    zeigt alle Entscheidungen. Jedes Paneel führt so über den Verweis oben rechts in sein Modul.
 
 ### Einen neuen Einsatz arbeitsfähig machen
@@ -159,7 +159,7 @@ trägt dazu einen roten Rand links und das Wort „überfällig“. Bei den Meld
 Sofortmeldungen mit dem roten Wort „SOFORT“ und die dringenden mit dem gelben Wort „DRINGEND“, je
 die zuletzt eingegangene zuerst, und zwar ab Eingang, nicht erst, wenn die Bestätigung überfällig
 ist. Eine fällige Erinnerung heißt „fällig“ in Gelb, hier und in den Nächsten Marken. Ein Klick auf einen Eintrag öffnet
-ihn im Modul, hervorgehoben. Alle weiteren erreicht „alle ↗“. Steht „keine“, gibt es nichts Offenes. Steht „ohne Netz nicht geladen“, war
+ihn im Modul, hervorgehoben. Alle weiteren erreicht „alle ›“. Steht „keine“, gibt es nichts Offenes. Steht „ohne Netz nicht geladen“, war
 die Liste ohne Verbindung noch nie geladen; das heißt nicht, dass nichts offen ist.
 
 „meine Stelle“ zeigt die Vorgänge, die an die eigene Funktion gehen oder selbst angelegt wurden;

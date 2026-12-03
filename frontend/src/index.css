@@ -136,6 +136,15 @@ mark.lfh-fundstelle {
   margin-inline-start: var(--ant-padding);
 }
 
+/* Umrandeter Gefahrknopf auf seiner Statusfläche (LLH-2401, Feinentwurf A „Geschärft“): antd
+   legt ihn auf `colorBgContainer`, ein Komponenten-Token dafür gibt es nicht (der Standardknopf hat
+   `defaultBg`). `alarm-text` hält darauf 6,89 (Nacht) und 7,95 (Tag), siehe
+   `theme/gefahrKontrast.test.ts`. `:root` und die doppelte Klasse heben die Regel über antds
+   `:where(…)`-Varianten. Gesperrt bleibt antds Sperrfläche (`bg-color-disabled`). */
+:root .ant-btn.ant-btn-color-dangerous.ant-btn-variant-outlined {
+  --ant-btn-bg-color-container: var(--lfh-alarm-flaeche);
+}
+
 /* Gesperrtes trägt die Sperre auch ohne Farbe (LLH-1233, Spec `textstufen-kontrast`): die Schrift
    gesperrter Steuerelemente unterschreitet den Textboden (`gesperrt` ≥ 4,5, LLH-1228), dann
    braucht die Sperre ein Zeichen ohne Farbe. Das Zeichen ist der GESTRICHELTE Rand: gleiche Box,

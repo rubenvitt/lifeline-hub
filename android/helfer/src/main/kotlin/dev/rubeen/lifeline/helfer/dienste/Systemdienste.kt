@@ -1,8 +1,13 @@
 package dev.rubeen.lifeline.helfer.dienste
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import dev.rubeen.lifeline.aktualisierung.Installation
+import dev.rubeen.lifeline.aktualisierung.Updater
+import dev.rubeen.lifeline.aktualisierung.UpdaterTraeger
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.kern.ServerAdresse
 
@@ -46,6 +51,13 @@ interface Dienste {
 
     /** Mitteilung zu einem Auftrag weg (geöffnet oder erledigt). */
     fun entferneMitteilung(auftragId: Long)
+
+    /** Updater der App (LLH-2373); `null` ohne Kanal (lokaler, Debug- oder PR-Bau) und im Test. */
+    val updater: Updater?
+        get() = null
+
+    /** Systemeinstellung „Unbekannte Apps installieren“ für die Helfer-App. */
+    fun oeffneInstallationserlaubnis() = Unit
 }
 
 /** Die Dienste des Systems; hält nur den Context der Anwendung. */
@@ -88,4 +100,15 @@ class Systemdienste(context: Context) : Dienste {
     override fun ersetzeAuftrag(auftrag: HelperTask) = Auftragsstand.ersetze(app, auftrag)
 
     override fun entferneMitteilung(auftragId: Long) = Mitteilungen.entferne(app, auftragId)
+
+    override val updater: Updater?
+        get() = (app as? UpdaterTraeger)?.updater?.takeIf { it.kanal != null }
+
+    override fun oeffneInstallationserlaubnis() {
+        try {
+            app.startActivity(Installation.erlaubnisIntent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            // Ohne diese Systemeinstellung bleibt der Hinweis stehen.
+        }
+    }
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
+import { durchreichen } from './netz-kern';
 
 /**
  * Zeitfelder nehmen eine getippte taktische Uhrzeit mit Enter an (LLH-1077, Spec `zeiteingabe`,
@@ -198,7 +199,7 @@ test('doppelte Stunde: „0247“ um 02:50 Winterzeit ist im Ereignisfeld drei M
       // endeten sieben gleichzeitige Startabfragen nach einem Neuladen mit `read ECONNRESET`.
       let antwort;
       try {
-        antwort = await route.fetch();
+        antwort = await durchreichen(route);
       } catch {
         await route.abort('connectionreset').catch(() => {});
         return;

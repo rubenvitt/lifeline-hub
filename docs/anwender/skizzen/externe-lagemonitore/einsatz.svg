@@ -1,0 +1,74 @@
+<!-- Skizze „Ein Monitor, ein Einsatz“ (Kapitel externe-lagemonitore, Hintergrund). Bild:
+     bilder/externe-lagemonitore/skizze-einsatz.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="360" viewBox="0 0 880 360" role="img" aria-label="Ein Monitor, ein Einsatz">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .zahl { font-family: var(--lfh-schrift-zahl); font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .alt { stroke: var(--lfh-linie-stark); stroke-width: 1.5; stroke-dasharray: 6 5; fill: none; }
+    .skz .alt-spitze { fill: var(--lfh-linie-stark); }
+    .skz .schritt { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="spitze-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+    <marker id="spitze-ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="alt-spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Einsätze -->
+  <rect class="kasten" x="0.5" y="0.5" width="250" height="76"/>
+  <rect class="marke" x="16" y="18" width="8" height="8"/>
+  <text class="aug" x="32" y="26">EINSATZ</text>
+  <text class="titel" x="16" y="56">Einsatz A</text>
+  <rect class="kasten" x="0.5" y="130.5" width="250" height="76"/>
+  <rect class="marke" x="16" y="148" width="8" height="8"/>
+  <text class="aug" x="32" y="156">EINSATZ</text>
+  <text class="titel" x="16" y="186">Einsatz B</text>
+
+  <!-- Monitore -->
+  <rect class="kasten" x="629.5" y="0.5" width="250" height="76"/>
+  <text class="aug" x="645" y="26">ANBINDUNG · LAGE LESEN</text>
+  <text class="titel" x="645" y="56">FüKW Monitor</text>
+  <rect class="kasten" x="629.5" y="130.5" width="250" height="76"/>
+  <text class="aug" x="645" y="156">ANBINDUNG · LAGE LESEN</text>
+  <text class="titel" x="645" y="186">zweiter Monitor</text>
+
+  <!-- Bisherige Freigabe an A endet -->
+  <line class="alt" x1="256" y1="30" x2="623" y2="30" marker-end="url(#spitze-ea)"/>
+  <text class="klein" x="440" y="20" text-anchor="middle">Freigabe an A endet</text>
+
+  <!-- B übernimmt den Monitor -->
+  <path class="pfeil" d="M256 160 H 470 V 56 H 623" marker-end="url(#spitze-e)"/>
+  <text class="betont" x="270" y="150">freigegeben</text>
+  <text class="klein" x="482" y="104">stellt den Monitor</text>
+  <text class="klein" x="482" y="120">auf B um</text>
+
+  <!-- B auch am zweiten Monitor -->
+  <line class="pfeil" x1="256" y1="184" x2="623" y2="184" marker-end="url(#spitze-e)"/>
+  <text class="klein" x="440" y="202" text-anchor="middle">ein Einsatz, mehrere Monitore</text>
+
+  <!-- Ende der Freigabe -->
+  <text class="aug" x="0" y="250">DIE FREIGABE ENDET</text>
+  <rect class="schritt" x="0.5" y="260.5" width="285" height="62"/>
+  <text x="16" y="284">Einsatz abgeschlossen</text>
+  <text class="klein" x="16" y="306">mit seinem Abschluss</text>
+  <rect class="schritt" x="297.5" y="260.5" width="285" height="62"/>
+  <text x="313" y="284">Anbindung widerrufen</text>
+  <text class="klein" x="313" y="306">oder „Gültig bis“ verstrichen</text>
+  <rect class="schritt" x="594.5" y="260.5" width="285" height="62"/>
+  <text x="610" y="284">Rechte der Anbindung geändert</text>
+  <text class="klein" x="610" y="306">eines genommen oder dazugegeben</text>
+  <text class="klein" x="0" y="350">Danach liest der Monitor erst nach einer neuen Freigabe.</text>
+</svg>

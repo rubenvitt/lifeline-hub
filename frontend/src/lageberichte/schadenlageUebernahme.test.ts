@@ -480,7 +480,7 @@ describe('Gefahren-/Schadenlage (LFH-872)', () => {
       ).toEqual({ frei: true });
     });
 
-    it('nennt die fehlenden Freigaben, wenn keine Quelle frei ist', () => {
+    it('nennt die fehlenden Freigaben mit den Modulnamen der Registry (LLH-2381)', () => {
       const v = SCHADENLAGE_QUELLE.verfuegbar(
         freigabenFixture({
           personen: { zugriff: false },
@@ -489,7 +489,10 @@ describe('Gefahren-/Schadenlage (LFH-872)', () => {
           'wetter-pegel': { zugriff: false },
         }),
       );
-      expect(v.frei).toBe(false);
+      expect(v).toEqual({
+        frei: false,
+        grund: 'Betroffene, Schäden, Gefahren und Wetter & Pegel nicht freigegeben',
+      });
     });
   });
 });

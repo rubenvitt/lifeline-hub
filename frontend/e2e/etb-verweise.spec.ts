@@ -5,7 +5,7 @@ import { etbMitSystem } from './etb-kern';
 /**
  * ETB verweist auf Meldung und Nachforderung (LLH-1104, Spec `etb-vorgaenge`): eine Meldung und
  * eine Nachforderung werden per API angelegt, die Nachforderung zugesagt. Im ETB trägt der
- * Eintrag der Meldung „Meldung #n ↗“, Anlage und Stufe der Nachforderung „Nachforderung ↗“; ein
+ * Eintrag der Meldung „Meldung #n ›“, Anlage und Stufe der Nachforderung „Nachforderung ›“; ein
  * Klick öffnet die Zielseite mit der Karte hervorgehoben. Belegt an `data-hervorgehoben`, nicht an
  * der URL: `useQueryParamSelektion` räumt den Parameter nach dem Anwenden.
  */

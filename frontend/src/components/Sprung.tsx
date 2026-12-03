@@ -4,7 +4,7 @@ import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 
 /**
  * Gemeinsames Sprung-Muster (LFH-968) für einen Sprung, der als eigenes Bedienziel neben
- * Knöpfen steht (Seitenkopf, Paneel). Ein Sprung ist keine Handlung (LFH-616): er trägt „↗“ und
+ * Knöpfen steht (Seitenkopf, Paneel). Ein Sprung ist keine Handlung (LFH-616): er trägt „›“ und
  * bleibt ein Link. Für Kennungs-Links in Zeilen gilt weiter `KennungsLink`.
  *
  * Als antd-`Button` mit `href` erbt er Steuerhöhe und Polsterung vom `ConfigProvider` (ein `<a>`
@@ -21,7 +21,7 @@ export function SprungKnopf({
   to: To;
   /** Zielmodul gesperrt (`useSprungSperre`): gesperrter Knopf mit Grund statt Link. */
   gesperrt?: boolean;
-  /** Das Ziel als Wortlaut („Zum ETB-Eintrag“); „↗“ setzt der Baustein. */
+  /** Das Ziel als Wortlaut („Zum ETB-Eintrag“); „›“ setzt der Baustein. */
   children: string;
   /** Zugänglicher Name mit Zeilenkennung, wenn mehrere gleiche Sprünge auf einer Seite stehen. */
   zugaenglicherName?: string;
@@ -31,7 +31,10 @@ export function SprungKnopf({
   if (gesperrt) return <GesperrterSprung>{children}</GesperrterSprung>;
   return (
     <Button href={href} onClick={klick} aria-label={zugaenglicherName}>
-      {children} <span aria-hidden="true">↗</span>
+      {children}{' '}
+      <span aria-hidden="true" className="lfh-sprung-zeichen">
+        ›
+      </span>
     </Button>
   );
 }

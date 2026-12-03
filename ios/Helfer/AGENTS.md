@@ -33,6 +33,8 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `Tokens.swift`.
 - **Version** nur aus `scripts/ios/helfer-version.sh` (eigene Zählung, nicht `[workspace.package]`),
   Build-Nummer aus `ios-helfer.yml`; TestFlight über `scripts/ios/testflight.sh --app helfer`.
+  Der App Store gibt je Version nur einmal frei: eine neue Store-Version braucht eine höhere
+  `HELFER_VERSION` (ADR-0154). Store-Texte nur in `ios/Helfer/Store/` (`appstore-vorbereiten.mjs`).
 - **Seite und Wirkung aus dem Kern:** welche Seite gilt, entscheidet `Anmeldung`, was der
   Ortungsdienst wann sendet `Sendeplan` (Takt, Puffer, Wiederholung, Lebenszeichen nur mit frischer
   Messung), feste Texte `Anzeige`; `App/Modell/HelferModell.swift` und

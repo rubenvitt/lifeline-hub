@@ -11,7 +11,7 @@ Gezählt wird nur in der Heimat der Zahl (Modulzähler, LFH-550); das Paneel wä
 ### Requirement: Fünf Abschnitte in fester Folge
 Das Paneel „Offene Vorgänge“ SHALL die Abschnitte Meldungen, Aufträge, Nachforderungen,
 Erinnerungen und Ablösungen in dieser Folge tragen, jeden mit eigener Überschrift, Zahl, Notiz,
-höchstens drei Einträgen und dem Sprung „alle ↗“ in sein Modul. Ein Abschnitt MUST stehen
+höchstens drei Einträgen und dem Sprung „alle ›“ in sein Modul. Ein Abschnitt MUST stehen
 bleiben, auch wenn er leer, gesperrt oder ausgefallen ist; die Folge ändert sich nie.
 
 #### Scenario: Folge

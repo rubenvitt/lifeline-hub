@@ -50,5 +50,23 @@ class KanalTest {
     @Test
     fun `die Manifest-Adressen liegen auf erlaubten Hosts`() {
         for (kanal in Kanal.entries) assertEquals(true, Updateentscheidung.isErlaubterDownload(kanal.manifestUrl))
+        for (kanal in Kanal.entries) assertEquals(true, Updateentscheidung.isErlaubterDownload(kanal.helferManifestUrl))
+    }
+
+    /** LLH-2373: eigene Kanal-Releases der Helfer-App neben denen der Lifeline-App. */
+    @Test
+    fun `Manifest-Adressen der Helfer-App je Kanal`() {
+        assertEquals(
+            "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-alpha/helfer.json",
+            Kanal.ALPHA.helferManifestUrl,
+        )
+        assertEquals(
+            "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-beta/helfer.json",
+            Kanal.BETA.helferManifestUrl,
+        )
+        assertEquals(
+            "https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-stabil/helfer.json",
+            Kanal.STABIL.helferManifestUrl,
+        )
     }
 }

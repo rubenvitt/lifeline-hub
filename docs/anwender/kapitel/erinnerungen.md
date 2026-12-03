@@ -83,8 +83,8 @@ auf den nächsten Termin nach jetzt.
 ### Automatische Erinnerungen
 
 Einige Erinnerungen legt die App selbst an; sie tragen „automatisch“ und einen Verweis auf ihren
-Anlass, etwa „↗ Auftrag #…“ oder „↗ Meldung #…“ mit der laufenden Nummer im Einsatz, bei einer
-Ablösung nur „↗ Ablösung“:
+Anlass, etwa „› Auftrag #…“ oder „› Meldung #…“ mit der laufenden Nummer im Einsatz, bei einer
+Ablösung nur „› Ablösung“:
 
 - „Sofortmeldung #… unbestätigt“ zu einer Sofortmeldung, bei einer anderen Meldung mit
   Bestätigungspflicht mit ihrer Art, etwa „Rückmeldung #… unbestätigt“ (Kapitel

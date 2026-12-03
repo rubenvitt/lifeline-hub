@@ -8,7 +8,7 @@ import { useRollen } from './rollenwerte';
  * DashboardPaneel — der Rahmen jedes Paneels einer Dashboard-Fläche (Regel „Dashboard-Baukasten“,
  * `frontend/AGENTS.md`, Gestaltungssprache; Vorbild Lagebild, LLH-1140).
  *
- * Kopf wie jedes `Paneel` (Augenbraue, Mono-Meta als Zähler), dazu der Sprung „… ↗“ ins Modul
+ * Kopf wie jedes `Paneel` (Augenbraue, Mono-Meta als Zähler), dazu der Sprung „… ›“ ins Modul
  * (`PaneelLink`). Der Körper läuft durch `PaneelZustand`: Laden, Fehler und Leer sehen verschieden
  * aus (LFH-331), ein Ausfall nie wie ein leerer Bestand.
  *
@@ -24,7 +24,7 @@ import { useRollen } from './rollenwerte';
  * keinen Zähler.
  *
  * KOPF-AKTION (LLH-1815): eine Handlung am Paneel selbst, kein Sprung ins Modul („Ausblenden“ der
- * Startliste im Überblick). Sie steht als Knopf ohne „↗“ hinter dem Sprung und in jedem Zustand,
+ * Startliste im Überblick). Sie steht als Knopf ohne „›“ hinter dem Sprung und in jedem Zustand,
  * auch gesperrt: sie führt in kein Modul.
  *
  * KOPF-HINWEIS (LLH-1934): eine Mitteilung im Kopf vor Sprung und Kopf-Aktion, etwa der
@@ -50,14 +50,14 @@ export interface DashboardPaneelBasis {
   zustand: DashboardZustand;
   /** Mono-Meta rechts im Kopf, etwa der Zähler („12 erfasst“). */
   meta?: ReactNode;
-  /** Sprung „… ↗“ ins Modul; entfällt bei `gesperrt`. */
+  /** Sprung „… ›“ ins Modul; entfällt bei `gesperrt`. */
   sprung?: DashboardAktion;
-  /** Handlung am Paneel selbst, ohne „↗“, in jedem Zustand (siehe Dateikopf). */
+  /** Handlung am Paneel selbst, ohne „›“, in jedem Zustand (siehe Dateikopf). */
   kopfAktion?: DashboardAktion;
   /** Mitteilung im Kopf vor Sprung und Kopf-Aktion (siehe Dateikopf). */
   kopfHinweis?: ReactNode;
   leerText: string;
-  /** Grund im Zustand `gesperrt` („Modul Personen nicht freigegeben.“). */
+  /** Grund im Zustand `gesperrt` („Modul Betroffene nicht freigegeben.“). */
   gesperrtText: string;
   /** Ausweg im Leerzustand; entfällt bei `gesperrt`. */
   leerAktion?: DashboardAktion;

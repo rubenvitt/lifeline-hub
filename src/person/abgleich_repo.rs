@@ -1,3 +1,4 @@
+use crate::betreuung::registrierung::DurchStatusBeendet;
 use crate::error::AppError;
 use crate::person::{AbgleichStatus, PersonStatus};
 use serde::Serialize;
@@ -75,13 +76,14 @@ pub async fn entscheide(
     id: i64,
     entscheidung: &str,
     entschieden_von: i64,
-) -> Result<AbgleichAnzeige, AppError> {
+    startwert: i64,
+) -> Result<(AbgleichAnzeige, Option<DurchStatusBeendet>), AppError> {
     let abgleich = laden(pool, einsatz_id, id).await?;
     // Die Bedingung `status = 'verdacht'` steht im UPDATE selbst (LLH-1686): Die Vorprüfung der
     // Route sieht im Wettlauf noch den alten Stand, und zwei gleichzeitige Entscheidungen
     // überschrieben einander sonst (bestätigt und abgemeldet, aber Abgleich `verworfen`). Die
     // zweite trifft keine Zeile mehr und endet mit 409, ohne die Vermisstmeldung anzufassen.
-    crate::write_retry!(pool, |conn| {
+    let beendet = crate::write_retry!(pool, |conn| {
         let ergebnis = sqlx::query(
             "UPDATE person_abgleich SET status = ?, \
                 entschieden_at = strftime('%Y-%m-%d %H:%M:%S','now'), entschieden_von = ? \
@@ -151,10 +153,20 @@ pub async fn entscheide(
                     "Vermisstmeldung wurde zwischenzeitlich geändert".into(),
                 ));
             }
+            // LLH-2386: wie der Statuswechsel beendet „abgemeldet“ die Registrierung.
+            return crate::betreuung::registrierung::nach_status_beenden_tx(
+                conn,
+                einsatz_id,
+                abgleich.vermisst_person_id,
+                PersonStatus::Abgemeldet,
+                entschieden_von,
+                startwert,
+            )
+            .await;
         }
-        Ok(())
+        Ok(None)
     })?;
-    laden(pool, einsatz_id, id).await
+    Ok((laden(pool, einsatz_id, id).await?, beendet))
 }
 
 /// Prüft eine am Abgleich beteiligte Person in der laufenden Transaktion (LLH-1883): storniert →
@@ -268,7 +280,9 @@ mod tests {
         let pool = test_pool().await;
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
-        let entschieden = entscheide(&pool, e, a.id, "bestaetigt", b).await.unwrap();
+        let (entschieden, _) = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
+            .await
+            .unwrap();
         assert_eq!(entschieden.status, AbgleichStatus::Bestaetigt);
         assert!(entschieden.entschieden_at.is_some());
         assert_eq!(
@@ -284,8 +298,10 @@ mod tests {
         let (b, e, v, g_a, g_b) = setup(&pool).await;
         let a1 = anlegen_verdacht(&pool, e, v, g_a, b).await.unwrap();
         let a2 = anlegen_verdacht(&pool, e, v, g_b, b).await.unwrap();
-        entscheide(&pool, e, a1.id, "bestaetigt", b).await.unwrap();
-        let err = entscheide(&pool, e, a2.id, "bestaetigt", b)
+        entscheide(&pool, e, a1.id, "bestaetigt", b, 1)
+            .await
+            .unwrap();
+        let err = entscheide(&pool, e, a2.id, "bestaetigt", b, 1)
             .await
             .unwrap_err();
         assert!(
@@ -302,9 +318,11 @@ mod tests {
         let pool = test_pool().await;
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
-        entscheide(&pool, e, a.id, "bestaetigt", b).await.unwrap();
+        entscheide(&pool, e, a.id, "bestaetigt", b, 1)
+            .await
+            .unwrap();
 
-        let err = entscheide(&pool, e, a.id, "verworfen", b)
+        let err = entscheide(&pool, e, a.id, "verworfen", b, 1)
             .await
             .unwrap_err();
         assert!(matches!(err, AppError::Conflict(_)), "{err:?}");
@@ -321,9 +339,9 @@ mod tests {
         let pool = test_pool().await;
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
-        entscheide(&pool, e, a.id, "verworfen", b).await.unwrap();
+        entscheide(&pool, e, a.id, "verworfen", b, 1).await.unwrap();
 
-        let err = entscheide(&pool, e, a.id, "bestaetigt", b)
+        let err = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
             .await
             .unwrap_err();
         assert!(matches!(err, AppError::Conflict(_)), "{err:?}");
@@ -383,7 +401,7 @@ mod tests {
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
         storniere(&pool, v, b).await;
 
-        let err = entscheide(&pool, e, a.id, "bestaetigt", b)
+        let err = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
             .await
             .unwrap_err();
         let err = abgelehnt_ohne_schreiben(&pool, e, a.id, v, err, "vermisst").await;
@@ -400,7 +418,7 @@ mod tests {
             let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
             setze(&pool, v, neu).await;
 
-            let err = entscheide(&pool, e, a.id, "bestaetigt", b)
+            let err = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
                 .await
                 .unwrap_err();
             let err = abgelehnt_ohne_schreiben(&pool, e, a.id, v, err, neu).await;
@@ -419,7 +437,7 @@ mod tests {
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
         storniere(&pool, g, b).await;
 
-        let err = entscheide(&pool, e, a.id, "bestaetigt", b)
+        let err = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
             .await
             .unwrap_err();
         let err = abgelehnt_ohne_schreiben(&pool, e, a.id, v, err, "vermisst").await;
@@ -436,7 +454,7 @@ mod tests {
             let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
             setze(&pool, g, neu).await;
 
-            let err = entscheide(&pool, e, a.id, "bestaetigt", b)
+            let err = entscheide(&pool, e, a.id, "bestaetigt", b, 1)
                 .await
                 .unwrap_err();
             let err = abgelehnt_ohne_schreiben(&pool, e, a.id, v, err, "vermisst").await;
@@ -450,7 +468,9 @@ mod tests {
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
         setze(&pool, g, "verstorben").await;
-        entscheide(&pool, e, a.id, "bestaetigt", b).await.unwrap();
+        entscheide(&pool, e, a.id, "bestaetigt", b, 1)
+            .await
+            .unwrap();
         assert_eq!(status(&pool, v).await, "abgemeldet");
     }
 
@@ -463,10 +483,14 @@ mod tests {
         let a1 = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
         let a2 = anlegen_verdacht(&pool, e, v, g2, b).await.unwrap();
         setze(&pool, v, "betroffen").await;
-        entscheide(&pool, e, a1.id, "verworfen", b).await.unwrap();
+        entscheide(&pool, e, a1.id, "verworfen", b, 1)
+            .await
+            .unwrap();
         assert_eq!(status(&pool, v).await, "betroffen");
         storniere(&pool, v, b).await;
-        let a2 = entscheide(&pool, e, a2.id, "verworfen", b).await.unwrap();
+        let (a2, _) = entscheide(&pool, e, a2.id, "verworfen", b, 1)
+            .await
+            .unwrap();
         assert_eq!(a2.status, AbgleichStatus::Verworfen);
     }
 
@@ -477,11 +501,13 @@ mod tests {
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
         setze(&pool, v, "betroffen").await;
-        entscheide(&pool, e, a.id, "bestaetigt", b)
+        entscheide(&pool, e, a.id, "bestaetigt", b, 1)
             .await
             .unwrap_err();
         setze(&pool, v, "vermisst").await;
-        entscheide(&pool, e, a.id, "bestaetigt", b).await.unwrap();
+        entscheide(&pool, e, a.id, "bestaetigt", b, 1)
+            .await
+            .unwrap();
         assert_eq!(status(&pool, v).await, "abgemeldet");
     }
 
@@ -490,7 +516,7 @@ mod tests {
         let pool = test_pool().await;
         let (b, e, v, g, _) = setup(&pool).await;
         let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
-        entscheide(&pool, e, a.id, "verworfen", b).await.unwrap();
+        entscheide(&pool, e, a.id, "verworfen", b, 1).await.unwrap();
         assert_eq!(
             status(&pool, v).await,
             "vermisst",

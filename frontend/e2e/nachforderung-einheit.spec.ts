@@ -84,7 +84,7 @@ test('Eintreffen melden und als Einheit übernehmen mit Ziel BR Nord (LLH-1383)'
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(dialog).toHaveCount(0);
 
-  await expect(karte).toContainText('Als Einheit übernommen: 83-1 ↗, 83-2 ↗');
+  await expect(karte).toContainText('Als Einheit übernommen: 83-1 ›, 83-2 ›');
   await expect(karte.getByRole('button', { name: 'Als Material übernehmen' })).toHaveCount(0);
 
   // Im Einsatz und im Raum, beide mit Herkunft.

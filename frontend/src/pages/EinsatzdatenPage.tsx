@@ -782,7 +782,10 @@ function EinsatzortPaneel({
                   navigate(lagekartePfad(einsatzId, { zentrum: punkt }));
                 }}
               >
-                Auf Lagekarte zeigen <span aria-hidden="true">↗</span>
+                Auf Lagekarte zeigen{' '}
+                <span aria-hidden="true" className="lfh-sprung-zeichen">
+                  ›
+                </span>
               </Button>
             </div>
           )}

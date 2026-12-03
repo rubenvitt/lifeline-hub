@@ -8,7 +8,7 @@ import { vermerkeTitel, type Vermerk } from './vermerke';
  * Darstellung der Vermerke (`etb/vermerke.ts`): als Spalte mit „+n“ in der Spaltenzeile, als
  * umbrechende Liste unter dem Text der Handschirm-Zeile und in der aufgeklappten Spaltenzeile.
  *
- * Verweise führen per Link (das ↗ ist Zierde, `aria-hidden`), Dateien laden über
+ * Verweise führen per Link (das › ist Zierde, `aria-hidden`), Dateien laden über
  * `AnhangVerweis` (am Spiegel „wird geholt“, LLH-1492), ein Nachtrag ist Text in der
  * Achtungsrolle. Jedes Bedienziel hat die Bedienhöhe, ragt aber in die Polsterung der Zeile: die
  * Zeile bleibt einzeilig (Muster `Zeitachseneintrag`, Zeilenmenü).
@@ -38,7 +38,9 @@ function VermerkInhalt({ v, ueberstand }: { v: Vermerk; ueberstand: number }) {
     return (
       <Link to={v.pfad} style={ziel}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.text}</span>
-        <span aria-hidden="true">&nbsp;↗</span>
+        <span aria-hidden="true" className="lfh-sprung-zeichen">
+          &nbsp;›
+        </span>
       </Link>
     );
   }

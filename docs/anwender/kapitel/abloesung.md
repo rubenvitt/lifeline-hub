@@ -55,7 +55,7 @@ Sanitätsdienst öffnet die Ablösung gleich auf dieser Ansicht.
 
 1. „Ohne Schicht“ wählen. Die Zahl am Segment nennt die Einheiten im Einsatz, die keine Schicht
    haben; auf dem Handy steht sie im Kopf der Seite („… ohne Schicht“). Direkt hierher führen im
-   „Überblick“ unter „Ablösungen“ der Sprung „… ohne Schicht ↗“ und in der Sprungpalette „Ohne
+   „Überblick“ unter „Ablösungen“ der Sprung „… ohne Schicht ›“ und in der Sprungpalette „Ohne
    Schicht“.
 2. Je Zeile links lesen, seit wann die Einheit eingetroffen ist („eingetroffen“) oder, solange sie
    unterwegs ist, seit wann sie alarmiert ist („alarmiert“); daneben Name und Abschnitt. Eine

@@ -10,7 +10,7 @@ import type {
 } from '../api/types';
 import { wetterAbfrage } from '../api/wetter';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { baueLagebild, kennzahlReihe, type Lagebild } from '../pages/lage-dashboard/lagebild';
 import { ladeLagebasis, type GeladeneLagebasis } from '../pages/lage-dashboard/useLagebild';
 import { pegelZeile, wasserstandMeter } from '../pegel/pegelKennzahl';
@@ -45,10 +45,10 @@ import { gesperrt, ladeListe, type Geladen, type UebernahmeQuelle } from './uebe
 
 /** Welche Module die Teile lesen. Der Pegel hat keine Modulgrenze (wie im Dashboard). */
 const MODUL = {
-  personen: { key: 'personen', name: 'Personen' },
-  schaeden: { key: 'schaeden', name: 'Schäden' },
-  gefahrenzonen: { key: 'gefahrenzonen', name: 'Gefahrenzonen' },
-  wetter: { key: 'wetter-pegel', name: 'Wetter & Pegel' },
+  personen: { key: 'personen', name: modulName('personen') },
+  schaeden: { key: 'schaeden', name: modulName('schaeden') },
+  gefahrenzonen: { key: 'gefahrenzonen', name: modulName('gefahrenzonen') },
+  wetter: { key: 'wetter-pegel', name: modulName('wetter-pegel') },
 } as const;
 
 /** Die Kern-Reihe der Vorbereitung: ohne Lageplätze (Pegel, Evakuiert), siehe `VorbereitungPaneel`. */

@@ -1,0 +1,1 @@
+Einsatz,Ortung,Helfer,Einsatzleitung,Lagekarte,Auftrag,Sanitätsdienst,Katastrophenschutz

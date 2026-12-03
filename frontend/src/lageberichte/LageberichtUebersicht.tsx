@@ -28,7 +28,7 @@ import { abschnittsFuellstand, kernAbschnitt, textAuszug, type Uebersicht } from
 
 /**
  * Die drei Paneele der Lageberichte-Übersicht (LLH-1064) in der Paneelsprache des Lagebild-Dashboards
- * (`pages/lage-dashboard/LagePaneele.tsx`): Augenbraue-Kopf mit Meta und Sprung „… ↗“.
+ * (`pages/lage-dashboard/LagePaneele.tsx`): Augenbraue-Kopf mit Meta und Sprung „… ›“.
  *
  * - **Aktueller Lagevortrag**: die jüngste Freigabe; ohne Freigabe entfällt das Paneel.
  * - **In Arbeit**: die Entwürfe mit „zuletzt gespeichert“ und Füllstand.

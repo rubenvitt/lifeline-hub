@@ -179,7 +179,7 @@ describe('ErinnerungListe', () => {
     );
     // Der Text nennt die laufende Nummer (LFH-1146); der Deeplink selektiert das referenzierte
     // Objekt über seine id, statt nur auf die Liste zu zeigen.
-    const link = screen.getByRole('link', { name: '↗ Auftrag #3' });
+    const link = screen.getByRole('link', { name: '› Auftrag #3' });
     expect(link).toHaveAttribute('href', '/einsaetze/1/auftraege?auftrag=42');
   });
 

@@ -26,13 +26,31 @@ Umstellung nicht mehr. Der Android-PR-Bau der Helfer-App braucht kein Secret (De
 Repo, Test-Paket `.pr`, [`helfer-app.md`](helfer-app.md)).
 
 Tags schützt ein **Tag-Ruleset** über alle Tags (`~ALL`) mit den Regeln creation, update und
-deletion. Ausgenommen sind nur die fünf Kanal-Release-Tags `desktop-alpha`, `desktop-beta`,
-`android-alpha`, `android-beta`, `android-stabil`, die das `GITHUB_TOKEN` beim ersten Release
-eines Kanals anlegt. Bypass haben nur die Release-App (ID 1018751, legt die Release-Tags an) und
+deletion. Ausgenommen sind nur die acht Kanal-Release-Tags `desktop-alpha`, `desktop-beta`,
+`android-alpha`, `android-beta`, `android-stabil` und `android-helfer-alpha`,
+`android-helfer-beta`, `android-helfer-stabil` (Helfer-App, LLH-2373), die das `GITHUB_TOKEN`
+beim ersten Release eines Kanals anlegt. Bypass haben nur die Release-App (ID 1018751, legt die Release-Tags an) und
 die Rolle Admin. Ein **Branch-Ruleset** über `refs/heads/v*` (Regel creation, Bypass ebenso)
 verhindert Branches mit dem Namen eines Tags: `actions/checkout` mit `ref: <tag>` nähme so einen
 Branch vor dem Tag. Die Workflows checken deshalb den Commit aus, den `tag-herkunft.sh` geprüft
 hat, nie den Tag-Namen.
+
+**Helfer-Kanäle nachtragen (LLH-2373, einmalig):** Ein Tag-Ruleset von vor LLH-2373 nimmt nur die
+ersten fünf Kanal-Tags aus; der erste Lauf von `android-helfer.yml` (Job `kanal`) könnte das
+Kanal-Release `android-helfer-*` dann nicht anlegen. Mit Admin-Anmeldung die Ausnahmen ersetzen
+(alle anderen Felder bleiben):
+
+```sh
+R=repos/rubenvitt/lifeline-hub
+id="$(gh api "$R/rulesets" --jq '.[] | select(.target == "tag") | .id')"
+gh api -X PUT "$R/rulesets/$id" --input - <<'EOF'
+{"conditions": {"ref_name": {"include": ["~ALL"], "exclude": [
+  "refs/tags/desktop-alpha", "refs/tags/desktop-beta",
+  "refs/tags/android-alpha", "refs/tags/android-beta", "refs/tags/android-stabil",
+  "refs/tags/android-helfer-alpha", "refs/tags/android-helfer-beta",
+  "refs/tags/android-helfer-stabil"]}}}
+EOF
+```
 
 ## Umstellung
 
@@ -101,7 +119,9 @@ R=repos/rubenvitt/lifeline-hub
      "enforcement": "active",
      "conditions": {"ref_name": {"include": ["~ALL"], "exclude": [
        "refs/tags/desktop-alpha", "refs/tags/desktop-beta",
-       "refs/tags/android-alpha", "refs/tags/android-beta", "refs/tags/android-stabil"]}},
+       "refs/tags/android-alpha", "refs/tags/android-beta", "refs/tags/android-stabil",
+       "refs/tags/android-helfer-alpha", "refs/tags/android-helfer-beta",
+       "refs/tags/android-helfer-stabil"]}},
      "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}],
      "bypass_actors": [
        {"actor_id": 1018751, "actor_type": "Integration", "bypass_mode": "always"},

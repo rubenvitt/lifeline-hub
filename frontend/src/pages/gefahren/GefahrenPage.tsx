@@ -405,7 +405,7 @@ export default function GefahrenPage() {
                 />
               </Stapel>
               {/* Reverse-Deeplink zur Lagekarte (LFH-155): selektiert das Gebiet + fliegt es an.
-                  Ein Sprung ist keine Handlung (LFH-616): EIN Link mit „↗", kein Knopf darin
+                  Ein Sprung ist keine Handlung (LFH-616): EIN Link mit „›", kein Knopf darin
                   (LFH-969). `KennungsLink` trägt den Boden, ein `<a>` erbt keine Steuerhöhe. */}
               {/* Die Zonenzahl steht beim Sprung (LLH-1102), außerhalb des Links: sein Name bleibt
                   die Handlung. Zahl vor Wort, mit Einheit (LFH-971). */}
@@ -419,7 +419,10 @@ export default function GefahrenPage() {
                   </Button>
                 ) : (
                   <KennungsLink to={lagekartePfad(einsatzId, { gefahrengebiet: aktuell.id })}>
-                    Auf Karte zeigen <span aria-hidden="true">↗</span>
+                    Auf Karte zeigen{' '}
+                    <span aria-hidden="true" className="lfh-sprung-zeichen">
+                      ›
+                    </span>
                   </KennungsLink>
                 )}
                 <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>

@@ -997,3 +997,237 @@ async fn storno_der_bezugsperson_rueckt_im_selben_eintrag_nach() {
         "{etb:?}"
     );
 }
+
+fn status_pfad(e: i64, pid: i64) -> String {
+    format!("/api/incidents/{e}/persons/{pid}/status")
+}
+
+fn hier_registriert(liste: &Value) -> Vec<i64> {
+    let mut ids: Vec<i64> = liste["haushalte"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|h| h["personen"].as_array().unwrap().iter())
+        .chain(liste["ohne_haushalt"].as_array().unwrap().iter())
+        .map(|p| p["id"].as_i64().unwrap())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// LLH-2386: Der Status „abgemeldet“ oder „verstorben“ beendet die Registrierung im selben
+/// Vorgang: Verbleib „entlassen“ bzw. „Verbleib des Leichnams“ ohne Ziel, raus aus Liste,
+/// Kostformen und Belegung, die Bezugsperson rückt nach, und die Stelle lässt sich danach schließen.
+#[tokio::test]
+async fn status_abgemeldet_und_verstorben_beenden_die_registrierung() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let sid = stelle(&app, &admin, e, "Turnhalle Ost", "namentlich").await;
+    let (_, h) = post(&app, &admin, &reg(e, sid), familie(None)).await;
+    let anna = h["personen"][0]["id"].as_i64().unwrap();
+    let tom = h["personen"][1]["id"].as_i64().unwrap();
+    let lea = h["personen"][2]["id"].as_i64().unwrap();
+    let belegt = |ue: &Value| ue["stellen"][0]["belegung"]["belegt"].clone();
+
+    // Tom (Normalkost) wird abgemeldet.
+    let (s, p) = post(
+        &app,
+        &admin,
+        &status_pfad(e, tom),
+        json!({"status": "abgemeldet"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert_eq!(p["status"], "abgemeldet");
+    assert_eq!(p["aktuelle_verbleib_art"], "entlassung", "{p}");
+    assert!(p["aktuelle_verbleib_betreuungsstelle_id"].is_null(), "{p}");
+    let (_, liste) = anfrage(&app, "GET", &reg(e, sid), &admin, None).await;
+    let mut erwartet = vec![anna, lea];
+    erwartet.sort_unstable();
+    assert_eq!(hier_registriert(&liste), erwartet);
+    let (_, k) = anfrage(&app, "GET", &format!("{}/diets", b(e)), &admin, None).await;
+    assert_eq!(k["registriert"], 2, "{k}");
+    assert_eq!(k["normal"], 0, "{k}");
+    let (_, ue) = anfrage(&app, "GET", &b(e), &admin, None).await;
+    assert_eq!(belegt(&ue), 2);
+    let (_, verlauf) = anfrage(
+        &app,
+        "GET",
+        &format!("{}/positions/{sid}/occupancies", b(e)),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(verlauf[0]["belegt"], 2, "{verlauf}");
+    assert_eq!(verlauf[0]["quelle"], "registrierung");
+
+    // Anna (Bezugsperson, vegetarisch) verstirbt: Lea rückt nach.
+    let (s, p) = post(
+        &app,
+        &admin,
+        &status_pfad(e, anna),
+        json!({"status": "verstorben"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert_eq!(p["aktuelle_verbleib_art"], "verstorben", "{p}");
+    assert!(p["aktuelles_verbleib_ziel"].is_null(), "{p}");
+    let (_, liste) = anfrage(&app, "GET", &reg(e, sid), &admin, None).await;
+    assert_eq!(hier_registriert(&liste), vec![lea]);
+    assert_eq!(liste["haushalte"][0]["bezugsperson_id"], lea, "{liste}");
+    let (_, k) = anfrage(&app, "GET", &format!("{}/diets", b(e)), &admin, None).await;
+    assert_eq!(k["registriert"], 1, "{k}");
+    assert_eq!(k["sonderkost"]["vegetarisch"], 0, "{k}");
+    let (_, ue) = anfrage(&app, "GET", &b(e), &admin, None).await;
+    assert_eq!(belegt(&ue), 1);
+
+    let etb = system_etb_inhalte(&app, &admin, e).await;
+    assert!(
+        etb.iter()
+            .any(|t| t.contains("Haushalt H-1: 1 Person abgemeldet (R-")
+                && t.contains("Status „abgemeldet“")),
+        "{etb:?}"
+    );
+    assert!(
+        etb.iter().any(|t| t.contains("Status „verstorben“")
+            && t.contains("Haushalt H-1: Bezugsperson jetzt R-")),
+        "{etb:?}"
+    );
+    assert!(!etb.iter().any(|t| t.contains("Weber")), "{etb:?}");
+
+    // Lea geht regulär; danach ist niemand mehr da und die Stelle schließt.
+    let (s, _) = post(
+        &app,
+        &admin,
+        &format!("{}/positions/{sid}/departures", b(e)),
+        json!({"person_ids": [lea]}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, v) = anfrage(
+        &app,
+        "PATCH",
+        &format!("{}/positions/{sid}", b(e)),
+        &admin,
+        Some(r#"{"status":"geschlossen"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// LLH-2386: Wer nicht registriert ist, bekommt beim Statuswechsel keinen Verbleib; die
+/// Rücknahme auf „betroffen“ registriert nicht neu, der Verbleib „Notunterkunft“ an der Stelle
+/// bringt die Person in ihren Haushalt zurück.
+#[tokio::test]
+async fn status_ohne_registrierung_bleibt_und_ruecknahme_ueber_verbleib() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let sid = stelle(&app, &admin, e, "Turnhalle Ost", "namentlich").await;
+
+    let frei = person_anlegen(&app, &admin, e, r#"{"name":"Schulz"}"#).await;
+    let (s, p) = post(
+        &app,
+        &admin,
+        &status_pfad(e, frei),
+        json!({"status": "verstorben"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert!(p["aktuelle_verbleib_art"].is_null(), "{p}");
+
+    let (_, h) = post(&app, &admin, &reg(e, sid), familie(None)).await;
+    let tom = h["personen"][1]["id"].as_i64().unwrap();
+    let (s, _) = post(
+        &app,
+        &admin,
+        &status_pfad(e, tom),
+        json!({"status": "abgemeldet"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, p) = post(
+        &app,
+        &admin,
+        &status_pfad(e, tom),
+        json!({"status": "betroffen"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert_eq!(p["aktuelle_verbleib_art"], "entlassung", "{p}");
+    let (_, liste) = anfrage(&app, "GET", &reg(e, sid), &admin, None).await;
+    assert_eq!(hier_registriert(&liste).len(), 2);
+
+    let (s, v) = post(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/persons/{tom}/whereabouts"),
+        json!({"art": "notunterkunft", "betreuungsstelle_id": sid}),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    let (_, liste) = anfrage(&app, "GET", &reg(e, sid), &admin, None).await;
+    assert_eq!(
+        liste["haushalte"][0]["personen"].as_array().unwrap().len(),
+        3,
+        "{liste}"
+    );
+}
+
+/// LLH-2386: Der bestätigte Vermisstenabgleich setzt die Vermisstmeldung auf „abgemeldet“ und
+/// beendet damit auch ihre Registrierung.
+#[tokio::test]
+async fn bestaetigter_abgleich_beendet_die_registrierung() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let sid = stelle(&app, &admin, e, "Turnhalle Ost", "namentlich").await;
+    let (_, h) = post(&app, &admin, &reg(e, sid), familie(None)).await;
+    let tom = h["personen"][1]["id"].as_i64().unwrap();
+    let (s, _) = post(
+        &app,
+        &admin,
+        &status_pfad(e, tom),
+        json!({"status": "vermisst"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, ue) = anfrage(&app, "GET", &b(e), &admin, None).await;
+    assert_eq!(
+        ue["stellen"][0]["belegung"]["belegt"], 3,
+        "vermisst bleibt registriert"
+    );
+
+    let gefunden =
+        person_anlegen(&app, &admin, e, r#"{"name":"Weber","status":"betroffen"}"#).await;
+    let (s, a) = post(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/persons/{tom}/matches"),
+        json!({"gefunden_person_id": gefunden}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{a}");
+    let aid = a["id"].as_i64().unwrap();
+    let (s, v) = post(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/persons/{tom}/matches/{aid}/decision"),
+        json!({"entscheidung": "bestaetigt"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, p) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e}/persons/{tom}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(p["status"], "abgemeldet");
+    assert_eq!(p["aktuelle_verbleib_art"], "entlassung", "{p}");
+    let (_, ue) = anfrage(&app, "GET", &b(e), &admin, None).await;
+    assert_eq!(ue["stellen"][0]["belegung"]["belegt"], 2);
+}

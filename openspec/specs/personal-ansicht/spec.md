@@ -178,11 +178,11 @@ auf den Stammdatensatz anbieten.
 
 #### Scenario: Stamm-Person
 - **WHEN** eine Führungskraft der Organisation die Ansicht einer Stamm-Person öffnet
-- **THEN** stehen Name, Qualifikation und Träger als Text, und „im Stamm ändern ↗“ führt auf den Stammdatensatz
+- **THEN** stehen Name, Qualifikation und Träger als Text, und „im Stamm ändern ›“ führt auf den Stammdatensatz
 
 #### Scenario: Ohne Verwaltung
 - **WHEN** eine Person ohne Zugang zur Verwaltung die Ansicht einer Stamm-Person öffnet
-- **THEN** fehlt der Sprung „im Stamm ändern ↗“
+- **THEN** fehlt der Sprung „im Stamm ändern ›“
 
 ### Requirement: Entlassen und Stornieren in der Ansicht
 

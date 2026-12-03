@@ -29,7 +29,7 @@ mit der „Übersicht“: Sie zählt den Bestand und sagt, was für einen Einsat
    „Bereit für einen Einsatz.“ heißt, dass keiner offen ist.
 3. In der Tabelle „Bereitschaft“ je Bestand die Zahl und den Zustand ablesen: „fehlt“,
    „empfohlen“ oder „vorhanden“.
-4. Über den Verweis am Ende der Zeile, etwa „Fahrzeuge ↗“, die passende Seite öffnen und dort
+4. Über den Verweis am Ende der Zeile, etwa „Fahrzeuge ›“, die passende Seite öffnen und dort
    anlegen, was fehlt.
 
 ### Ein Fahrzeug anlegen

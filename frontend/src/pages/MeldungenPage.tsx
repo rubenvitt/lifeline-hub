@@ -719,7 +719,7 @@ export default function MeldungenPage() {
       if (!e) return null;
       if (!einheitenSchreiben) {
         return einheitenSprung ? (
-          <KennungsLink to={einheitDetailPfad(einsatzId, e.id)}>↗ {e.name}</KennungsLink>
+          <KennungsLink to={einheitDetailPfad(einsatzId, e.id)}>› {e.name}</KennungsLink>
         ) : null;
       }
       return (

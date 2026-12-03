@@ -19,8 +19,8 @@
 #
 # WER PUSHT (LLH-2210): nur der Kanal-Lauf `migrationen-kanal.yml` nach einem Push auf einen
 # Ziel-Branch, mit einem App-Token (ein Push mit `GITHUB_TOKEN` löste keine CI aus): dem der
-# Prüf-App ohne Bypass (ADR-0131), im Übergang ohne sie dem der Release-App.
-# Der PR-Lauf `migrationen.yml` repariert seit LLH-2210 nicht mehr, er meldet nur Status. Der
+# Prüf-App ohne Bypass (ADR-0131; bis LLH-2211 im Übergang dem der Release-App).
+# Der PR-Lauf `migrationen.yml` repariert seit LLH-2210 nicht mehr, er zeigt nur das Ergebnis. Der
 # Kanal-Lauf trennt die beiden Hälften: `--nur-vorbereiten` rechnet mit dem Inhalt des PRs in
 # einem Schritt ohne Token, `--nur-pushen` bekommt das Token und fasst nur noch Git-Objekte an.
 #

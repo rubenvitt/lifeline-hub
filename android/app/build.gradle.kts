@@ -106,6 +106,8 @@ roborazzi {
 
 dependencies {
     implementation("dev.rubeen.lifeline:kern")
+    // Updater (Entwurf D9), seit LLH-2373 gemeinsam mit der Helfer-App.
+    implementation(project(":aktualisierung"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

@@ -422,6 +422,9 @@ schritt_8() {
   # Verteilung an die TestFlight-Gruppen (LLH-1988, ADR-0080): ein Alpha-Build bei externen
   # Testern oder eine doppelte Beta-Prüfung fiele erst am Release auf. Nachgebaute API, ohne Netz.
   mise exec -- node --test "$ROOT/scripts/ios/testflight-verteilen.test.mjs"
+  # App-Store-Vorbereitung der Helfer-App (LLH-2384, ADR-0154): ein Alpha-Stand im Store, „Neuerungen“
+  # an der ersten Version oder überschriebene Review-Notizen fielen erst am stabilen Release auf.
+  mise exec -- node --test "$ROOT/scripts/ios/appstore-vorbereiten.test.mjs"
   # Aufräumen der Entwicklungszertifikate (LLH-2149): ein widerrufenes Verteilungszertifikat oder
   # das Zertifikat eines parallelen Laufs fiele erst am nächsten TestFlight-Lauf auf. Ohne Netz.
   mise exec -- node --test "$ROOT/scripts/ios/entwicklungszertifikate.test.mjs"

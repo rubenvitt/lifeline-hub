@@ -6,7 +6,10 @@ use axum::http::StatusCode;
 use serde_json::Value;
 
 use crate::common;
-use common::{anfrage, benutzer_anlegen, fremde_org_anlegen, login_cookie, setup, setup_mit_pool};
+use common::{
+    anfrage, benutzer_anlegen, einsatz_anlegen, fremde_org_anlegen, login_cookie, rolle_setzen,
+    setup, setup_mit_pool,
+};
 
 const PFAD: &str = "/api/external-agencies";
 
@@ -104,7 +107,10 @@ async fn eingaben_werden_geprueft() {
 async fn ohne_admin_recht_403_aber_lesen_geht_nur_aktive() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    // Lesen braucht eine Rolle (LLH-2380): Erika arbeitet in einem Einsatz mit.
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    rolle_setzen(&app, &admin, einsatz, erika_id, "mitarbeit").await;
     let erika = login_cookie(&app, "erika", "erikapw1").await;
 
     let (status, _) = create_stelle(&app, &erika, r#"{"bezeichnung":"X","art":"polizei"}"#).await;
@@ -230,7 +236,9 @@ async fn org_grenze_liste_und_patch() {
         create_stelle(&app, &admin, r#"{"bezeichnung":"Polizei","art":"polizei"}"#).await;
     let id_a = json["id"].as_i64().unwrap();
 
-    let (org_b, _) = fremde_org_anlegen(&pool, "Org B", "bert", "bertpw123", "keine").await;
+    // Führungskraft von Org B: darf lesen (LLH-2380), sieht aber nur die eigene Org.
+    let (org_b, _) =
+        fremde_org_anlegen(&pool, "Org B", "bert", "bertpw123", "fuehrungskraft").await;
     let bert = login_cookie(&app, "bert", "bertpw123").await;
     let (status, json) = anfrage(&app, "GET", PFAD, &bert, None).await;
     assert_eq!(status, StatusCode::OK);

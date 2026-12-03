@@ -386,7 +386,9 @@ sichten.
 
 Den Status „abgemeldet“ setzt nur „Auf „abgemeldet“ setzen“ oder ein bestätigter
 Vermisstenabgleich. „Abmelden“ in einer Betreuungsstelle ist etwas anderes: es schreibt den
-Verbleib „entlassen“, der Status bleibt, wie er war ([Betreuung](betreuung.md)).
+Verbleib „entlassen“, der Status bleibt, wie er war ([Betreuung](betreuung.md)). Umgekehrt
+beendet der Status „abgemeldet“ oder „verstorben“ eine Registrierung in einer Betreuungsstelle:
+Die Person bekommt dort den Verbleib „entlassen“ bzw. „Verbleib des Leichnams“ ohne Ziel.
 
 Die Sichtungskategorien und ihre Farben: SK I akut (rot), SK II schwer (gelb), SK III leicht
 (grün), SK IV abwartend (blau), tot (schwarz), unverletzt (ohne Farbe). Bei der Wahl ist jede

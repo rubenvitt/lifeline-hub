@@ -16,42 +16,42 @@
 #
 # Deshalb zwei Auslöser für dieselbe Prüfung, je in einem eigenen Workflow (LLH-1896: ein Job,
 # der nur bei Push läuft, stünde sonst an jedem PR als übersprungener Eintrag):
-#   pull_request  — dieser Workflow: der PR selbst bewegt sich (neu, neuer Commit, Ziel-Branch).
+#   pull_request(_target) — dieser Workflow (nur Anzeige) und `pflichtnummern.yml` (Pflicht-Check):
+#                   der PR selbst bewegt sich (neu, neuer Commit, Ziel-Branch).
 #   push          — `migrationen-kanal.yml`: der ZIEL-Branch bewegt sich; jeder offene PR dagegen
 #                   wird neu bewertet.
 #
-# Beide setzen den Commit-Status `Migrationsnummern` auf den Kopf-Commit des PRs — ein Status
-# statt Check-Run, weil nur ein Status auf einen FREMDEN Commit gesetzt werden kann. Der
-# Jobname lautet absichtlich anders. Im Ruleset von `alpha` steht der Status als Required Check
-# OHNE Quelle: ein falscher Pin ließ am 14.11.2026 jeden PR still hängen. `ruleset.yml` prüft das
-# (Liste in `scripts/ruleset-pruefen.sh`, LLH-1895).
+# Den Pflicht-Check `Migrationsnummern` am Kopf des PRs setzt die Prüf-App (Abschnitt PRÜF-APP):
+# am PR `pflichtnummern.yml`, nach einem Push der Kanal-Lauf. Der Jobname hier lautet absichtlich
+# anders. Welche Quelle das Ruleset von `alpha` verlangt, prüft `ruleset.yml` (Liste in
+# `scripts/ruleset-pruefen.sh`, LLH-1895): ein falscher Pin ließ am 14.11.2026 jeden PR hängen.
 #
 # Die Regel steht in `scripts/check-migrationen.sh` und ist dort selbstgetestet.
 #
-# ADR-NUMMERN (LLH-1660): Beide Workflows setzen einen zweiten Status `ADR-Nummern`
+# ADR-NUMMERN (LLH-1660): Daneben gilt ein zweiter Pflicht-Check `ADR-Nummern`
 # (`scripts/check-adr-nummern.sh`). Seit Kapitel 9 keine ADR-Tabelle mehr führt, kollidieren zwei
 # PRs mit derselben ADR-Nummer nicht mehr in Git; ohne diesen Status fiele die doppelte Nummer
 # erst auf `alpha` auf. Kein Autofix: umnummerieren heißt Dateiname, `id` und Verweise ändern.
 # Der Workflow behält seinen Namen, weil der Jobname `Migrationen prüfen` in Auswertungen steht.
 #
-# KEIN AUTOFIX IM PR-LAUF (LLH-2210, Nachtrag in ADR-0049): Dieser Lauf meldet nur Status. Einen
+# KEIN AUTOFIX IM PR-LAUF (LLH-2210, Nachtrag in ADR-0049): Dieser Lauf meldet nur. Einen
 # PR aus diesem Repository, der nur wegen der Nummer rot ist, nummeriert der Kanal-Lauf
 # (`migrationen-kanal.yml`, LFH-1014) beim nächsten Push auf den Ziel-Branch um; sofort geht es
 # lokal mit `scripts/check-migrationen.sh --umnummerieren origin/<ziel>`. Bis LLH-2210 reparierte
 # auch dieser Lauf, mit dem Token der Release-App im selben Job wie der Checkout des PRs.
 #
-# PRÜF-APP (LLH-2210b, ADR-0131): Die Pflicht-Checks `Migrationsnummern` und `ADR-Nummern` setzt
-# künftig nur `pflichtnummern.yml` als Check-Run der Prüf-App; ein Status aus einem PR-Lauf ist
-# fälschbar (dieser Workflow kommt aus dem PR). Im ÜBERGANG setzt dieser Lauf die Status weiter,
-# solange die Repo-Variable `PRUEF_APP_CLIENT_ID` leer ist; ist sie gesetzt, prüft er nur noch
-# (Ergebnis im Job, Gate-Dateien, API-Routen). Nach der Umstellung des Rulesets entfallen das
-# Status-Setzen und `statuses: write` im Folge-PR (`docs/betrieb/pruef-app.md`).
+# PRÜF-APP (LLH-2210b, ADR-0131, LLH-2368): Die Pflicht-Checks `Migrationsnummern` und
+# `ADR-Nummern` setzt nur `pflichtnummern.yml` als Check-Run der Prüf-App; ein Status aus einem
+# PR-Lauf ist fälschbar (dieser Workflow kommt aus dem PR), und das Ruleset nimmt nur noch die
+# Prüf-App als Quelle an. Dieser Lauf setzt nichts und hat kein `statuses: write`
+# (`scripts/ci-stufen.test.sh`): er zeigt dem Autor dasselbe Ergebnis früh im Job, dazu
+# Gate-Dateien und API-Routen. Bis LLH-2368 setzte er im Übergang ohne Prüf-App die Status.
 #
 # KEIN PR-CODE (LLH-2210): Jedes Skript, das hier läuft, kommt vom Ziel-Branch und liest den Baum
 # des PRs nur als Daten; der Checkout behält keine Zugangsdaten. Trägt der Ziel-Branch ein Skript
-# nicht, gilt nie die Fassung des PRs: der Pflicht-Status `Migrationsnummern` wird dann `error`
-# (er darf nicht still entfallen, und alle Kanal-Branches tragen das Skript seit LFH-658), die
-# übrigen Prüfungen entfallen mit Hinweis.
+# nicht, gilt nie die Fassung des PRs: die Migrationsprüfung endet dann rot (sie darf nicht still
+# entfallen, und alle Kanal-Branches tragen das Skript seit LFH-658), die übrigen Prüfungen
+# entfallen mit Hinweis.
 name: Migrationsnummern
 
 on:
@@ -66,9 +66,8 @@ permissions:
 
 concurrency:
   # Je Kopf-Commit zählt nur der jüngste Lauf (etwa nach `edited`). Bewusst je Commit und nicht je
-  # PR: ein Lauf schreibt nur auf seinen eigenen Commit, und ein Push (auch der Autofix-Commit des
-  # Kanal-Laufs) bekommt seinen eigenen Lauf, ohne einen älteren mitten im Statusschreiben
-  # abzubrechen.
+  # PR: ein Push (auch der Autofix-Commit des Kanal-Laufs) bekommt seinen eigenen Lauf, ohne den
+  # Lauf des älteren Commits abzubrechen.
   group: migrationen-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
@@ -77,11 +76,10 @@ jobs:
     name: Migrationen prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Nur Status setzen, und nur im Übergang ohne Prüf-App (LLH-2210b, Kopf); seit LLH-2210 schreibt
-    # dieser Lauf weder auf Branches noch Kommentare.
+    # Liest nur: seit LLH-2210 schreibt dieser Lauf weder auf Branches noch Kommentare, seit LLH-2368
+    # keine Status (Kopf, PRÜF-APP).
     permissions:
       contents: read
-      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,17 +116,11 @@ jobs:
               echo "::notice::$BASIS trägt scripts/$skript nicht; die Fassung des PRs gilt nicht."
             fi
           done
-      - name: Prüfen und Status setzen
+      - name: Migrationsnummern prüfen
         id: pruefen
         env:
-          GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.event.pull_request.base.ref }}
           KOPF: ${{ github.event.pull_request.head.sha }}
-          # Aus einem Fork hat der Token keine Schreibrechte; der Status kommt dann mit dem
-          # nächsten Push auf den Ziel-Branch (`migrationen-kanal.yml`), bis dahin steht der PR auf
-          # „Expected". Mit Prüf-App setzt `pflichtnummern.yml` den Check (Kopf, LLH-2210b).
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
-          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           skript="$RUNNER_TEMP/pruefung/check-migrationen.sh"
           code=0
@@ -140,10 +132,9 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           case "$code" in
-            0) state=success; text="Neue Migrationen liegen über $BASIS." ;;
-            1) state=failure
-               text="Migrationsnummer kollidiert oder ist eingeschoben (gegen $BASIS); lokal --umnummerieren, sonst der Kanal-Lauf."
-               # Kein Autofix in diesem Lauf (LLH-2210, Kopf): der Weg zum grünen Status.
+            0) echo "Neue Migrationen liegen über $BASIS." ;;
+            1) echo "::error::Migrationsnummer kollidiert oder ist eingeschoben (gegen $BASIS); lokal --umnummerieren, sonst der Kanal-Lauf."
+               # Kein Autofix in diesem Lauf (LLH-2210, Kopf): der Weg zum grünen Check.
                {
                  echo "### Migrationsnummer gegen \`$BASIS\` verletzt"
                  echo
@@ -156,24 +147,15 @@ jobs:
                  echo "nächsten eigenen Push den Branch holen). Eine geänderte Bestands-Migration"
                  echo "lässt sich nicht umnummerieren."
                } >> "$GITHUB_STEP_SUMMARY" ;;
-            *) state=error; text="Prüfung nicht möglich, siehe Lauf." ;;
+            *) echo "::error::Migrationsnummern: Prüfung nicht möglich (Exit $code)." ;;
           esac
-          if [ "$STATUS_SETZEN" = true ]; then
-            gh api "repos/$GITHUB_REPOSITORY/statuses/$KOPF" \
-              -f state="$state" -f context=Migrationsnummern \
-              -f description="$text" -f target_url="$LAUF" > /dev/null
-          fi
-      - name: ADR-Nummern prüfen und Status setzen
+      - name: ADR-Nummern prüfen
         id: adr
         env:
-          GH_TOKEN: ${{ github.token }}
           BASIS: ${{ github.event.pull_request.base.ref }}
           KOPF: ${{ github.event.pull_request.head.sha }}
-          STATUS_SETZEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.PRUEF_APP_CLIENT_ID == '' }}
-          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # Trägt der Ziel-Branch die Regel nicht (älter als LLH-1660), gibt es nichts zu prüfen
-          # und keinen Status.
+          # Trägt der Ziel-Branch die Regel nicht (älter als LLH-1660), gibt es nichts zu prüfen.
           skript="$RUNNER_TEMP/pruefung/check-adr-nummern.sh"
           if [ ! -x "$skript" ]; then
             echo "::notice::ADR-Nummern übersprungen: $BASIS trägt check-adr-nummern.sh nicht."
@@ -184,15 +166,10 @@ jobs:
           "$skript" "origin/$BASIS" "$KOPF" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           case "$code" in
-            0) state=success; text="Neue ADRs tragen freie Nummern (gegen $BASIS)." ;;
-            1) state=failure; text="ADR-Nummer ist auf $BASIS schon vergeben, bitte umnummerieren." ;;
-            *) state=error; text="Prüfung nicht möglich, siehe Lauf." ;;
+            0) echo "Neue ADRs tragen freie Nummern (gegen $BASIS)." ;;
+            1) echo "::error::ADR-Nummer ist auf $BASIS schon vergeben, bitte umnummerieren." ;;
+            *) echo "::error::ADR-Nummern: Prüfung nicht möglich (Exit $code)." ;;
           esac
-          if [ "$STATUS_SETZEN" = true ]; then
-            gh api "repos/$GITHUB_REPOSITORY/statuses/$KOPF" \
-              -f state="$state" -f context=ADR-Nummern \
-              -f description="$text" -f target_url="$LAUF" > /dev/null
-          fi
       # GATE-DATEIEN (LLH-2090, scripts/AGENTS.md, „Gate-Dateien“): Warnung je geänderter
       # Prüfung am PR und ein Abschnitt in der Zusammenfassung. Wie oben vom Ziel-Branch.
       # Beobachten, nicht sperren: kein Status, und ein Fehler des Skripts färbt nichts rot.

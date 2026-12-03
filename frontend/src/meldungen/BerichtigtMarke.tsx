@@ -24,7 +24,7 @@ interface BerichtigtMarkeProps {
  * weil neben der Karte schon „#12“ der Meldung steht.
  *
  * Ein Gerät hat kein ETB (keine Ansicht trägt `GET …/etb`, `src/geraet/mod.rs`): dort fehlt die
- * Marke ganz, wie „↗ Auftrag“ (design.md D4).
+ * Marke ganz, wie „› Auftrag“ (design.md D4).
  */
 export default function BerichtigtMarke({
   berichtigungId,

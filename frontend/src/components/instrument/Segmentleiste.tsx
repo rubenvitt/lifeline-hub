@@ -10,9 +10,10 @@ import '../../theme/sprache.css';
  * antds `Segmented`, dessen Pillenform, Schatten und Gleitanimation die Formensprache (Radius 0,
  * Fugenraster) brechen.
  *
- * FUGENRASTER: die Segmente stehen mit `gap: 1px` auf `linieStark`; aktiv `flaeche3` + `text`
- * + 2-px-Bedienkante unten (eon26eat D6; eine Option mit `kante` ersetzt sie), inaktiv `flaeche`
- * + `gedaempft`, optional ein 6-px-Farbpunkt (quadratisch). Farben und
+ * SPUR (LLH-2401, Feinentwurf A „Geschärft“): die Segmente stehen ohne eigenen Grund auf einer
+ * Spur aus `flaeche2` mit Haarlinie; gewählt `auswahlFlaeche` + `bedienText` + 1-px-Bedienkante
+ * ringsum (eine Option mit `kante` ersetzt sie, {@link kantenStil}), ungewählt `gedaempft`, unter
+ * dem Zeiger `flaeche3`, optional ein 6-px-Farbpunkt (quadratisch). Farben und
  * Hover/Fokus liegen als Klassen in `theme/sprache.css` (`.lfh-segmente`, `.lfh-segment`), weil
  * `:hover` und `:focus-visible` inline nicht erreichbar sind; die GEOMETRIE steht inline aus den
  * Tokens.
@@ -33,9 +34,9 @@ import '../../theme/sprache.css';
  * „Ohne\nSchicht“ der Ablösung im Handschuh-Betrieb auf dem Handschirm (72 px, LLH-1128). Der
  * zugängliche Name bleibt „Ohne Schicht“; wo Platz ist, steht derselbe Wortlaut ohne Umbruch.
  *
- * ZIELABSTAND (LFH-865, Muster LFH-630, Bedien-Leitlinie Kriterium 2): die Fuge bleibt 1 px,
- * und jedes Segment steht in einer eigenen Rasterzelle (`data-lfh="segment-zelle"`, Grund
- * `flaeche`), in der es um {@link zielEinzug} (0 / 4 / 8 px) von jedem Rand abrückt — auch oben
+ * ZIELABSTAND (LFH-865, Muster LFH-630, Bedien-Leitlinie Kriterium 2): jedes Segment steht in
+ * einer eigenen Rasterzelle (`data-lfh="segment-zelle"`, ohne eigenen Grund, Teil der Spur), in
+ * der es um {@link zielEinzug} (0 / 4 / 8 px) von jedem Rand abrückt — auch oben
  * und unten, weil die Leiste umbricht. Benachbarte Segmente stehen so in `komfortabel` ≥ 8 px,
  * in `handschuh` ≥ 16 px auseinander. Die waagerechte Polsterung des Segments sinkt um den
  * Einzug, die Breite bleibt; die Leiste wird um 2 × Einzug höher, die Treffhöhe bleibt
@@ -104,6 +105,19 @@ export function segmentStil(token: {
     minWidth: token.controlHeight,
     paddingInline: token.paddingSM - zielEinzug(token),
     paddingBlock: 0,
+  };
+}
+
+/**
+ * Das gewählte Segment einer Option mit eigener `kante` (ETB-Typ, LLH-2401): neutrale Fläche,
+ * Wort in `text`, Steuerkante ringsum und die Typkante 3 px unten. So trägt die Typfarbe die Wahl
+ * statt der Bedienfarbe, und zwei Blautöne (Bedienkante, Meldungstyp) stehen nicht übereinander.
+ */
+export function kantenStil(kante: string): CSSProperties {
+  return {
+    background: 'var(--lfh-flaeche)',
+    color: 'var(--lfh-text)',
+    boxShadow: `inset 0 0 0 1px var(--lfh-steuer-rahmen), inset 0 -3px 0 ${kante}`,
   };
 }
 
@@ -272,7 +286,7 @@ export default function Segmentleiste<W extends string | number>({
             style={{
               ...segmentStil(token),
               ...(hasFullWidth ? { flexGrow: 1, minWidth: 0 } : {}),
-              ...(aktiv && o.kante != null ? { boxShadow: `inset 0 -2px 0 ${o.kante}` } : {}),
+              ...(aktiv && o.kante != null ? kantenStil(o.kante) : {}),
             }}
           >
             {o.punkt != null && (

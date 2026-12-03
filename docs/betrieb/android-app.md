@@ -202,7 +202,8 @@ Gemeinschaftsgeräte und Verlust: [endgeraete.md](endgeraete.md).
 ## Updates
 
 Die App aktualisiert sich selbst, ohne Google Play und ohne MDM
-(`android/app/src/main/kotlin/dev/rubeen/lifeline/android/update/`, Entscheidungen in
+(gemeinsames Modul `android/aktualisierung`, das auch die [Helfer-App](helfer-app.md#updates-android)
+nutzt; Ausstattung der Lifeline-App in `android/app/…/update/Lifelineupdate.kt`, Entscheidungen in
 `android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Update.kt`):
 
 - **Prüfen:** beim Start, bei der Rückkehr in den Vordergrund und im Hintergrund, höchstens alle

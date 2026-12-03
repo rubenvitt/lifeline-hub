@@ -9,7 +9,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  * übernehmen“ → Gerät, Ort wählen → „Übernehmen“; die Karte zeigt den Posten, das ETB die
  * Herkunft. Zweiter Weg „Weiteren Posten übernehmen“. Danach führt der Verweis an der
  * Materialzeile zurück auf die hervorgehobene Karte. Dazu der Weg für schon erfasstes Material:
- * „Erfassten Posten zuordnen …“ (LLH-1259); „Material ↗“ springt dann auf den Posten (LLH-1260).
+ * „Erfassten Posten zuordnen …“ (LLH-1259); „Material ›“ springt dann auf den Posten (LLH-1260).
  * Und der Rückweg einer Fehlzuordnung: „Von Nachforderung lösen“ an der Materialzeile (LLH-1403),
  * danach „Eintreffen zurücknehmen“ im ⋮-Menü der Karte (LLH-1539).
  * Gewartet wird auf Inhaltsanker, nie auf `networkidle` (LFH-385).
@@ -163,7 +163,7 @@ test('vorhandenen Posten einer eingetroffenen Nachforderung zuordnen: die Karte 
   ).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
 
-  // Ein Posten im Einsatz: „Material ↗“ springt auf seine Zeile und hebt sie hervor (LLH-1260).
+  // Ein Posten im Einsatz: „Material ›“ springt auf seine Zeile und hebt sie hervor (LLH-1260).
   await karte.getByRole('link', { name: 'Material' }).click();
   const zeile = page
     .getByRole('region', { name: 'Material im Einsatz', exact: true })

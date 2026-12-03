@@ -720,7 +720,7 @@ Einsatz zuerst. Jede Zeile MUST Eintreffen (ohne es die Alarmierung) und Abschni
 mit Schreibrecht „Schicht beginnen“ anbieten, das den Dialog mit der Einheit vorbelegt. Ein
 geplanter Ablöser MUST in der Ansicht stehen, mit der Einheit, die er ablösen soll, aber ohne
 „Schicht beginnen“. Der Überblick SHALL im Abschnitt „Ablösungen“ der offenen Vorgänge den
-Sprung „<n> ohne Schicht ↗“ auf diese Ansicht führen, nur bei bekannter Zahl über null, mit
+Sprung „<n> ohne Schicht ›“ auf diese Ansicht führen, nur bei bekannter Zahl über null, mit
 derselben Menge wie das Segment (LLH-1312). Die Sprungpalette SHALL die Ansicht als „Ohne
 Schicht“ unter „Ansichten“ führen.
 
@@ -734,7 +734,7 @@ Schicht“ unter „Ansichten“ führen.
 
 #### Scenario: Zahl im Überblick
 - **WHEN** zwei Einheiten im Einsatz keine Schicht haben
-- **THEN** nennt der Überblick unter „Ablösungen“ „2 ohne Schicht ↗“, und die Zahl am Abschnitt bleibt die der fälligen Schichten
+- **THEN** nennt der Überblick unter „Ablösungen“ „2 ohne Schicht ›“, und die Zahl am Abschnitt bleibt die der fälligen Schichten
 
 #### Scenario: Ohne Freigabe der Einheiten
 - **WHEN** der Person die Freigabe des Moduls Einheiten fehlt
@@ -1325,7 +1325,7 @@ Wert MUST als „Laufend“ gelten. Ohne Freigabe des Moduls Einheiten MUST `ohn
 zeigen. Der Sprung `?schicht=` MUST die Ansicht seiner Schicht in die Adresse schreiben.
 
 #### Scenario: Aus dem Überblick
-- **WHEN** jemand im Überblick „2 ohne Schicht ↗“ wählt
+- **WHEN** jemand im Überblick „2 ohne Schicht ›“ wählt
 - **THEN** öffnet die Seite Ablösung mit der Ansicht „Ohne Schicht“, und die Adresse trägt `?ansicht=ohne-schicht`
 
 #### Scenario: Zurück

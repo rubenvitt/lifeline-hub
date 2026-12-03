@@ -16,9 +16,9 @@ import { hatVerknuepfung, verweisStil } from './zeitachseModell';
  * Lagebericht haben eine Item-Route, der Auftrag wird per Query-Param auf der Liste
  * adressiert. Rendert nichts, wenn kein Verweis gesetzt ist.
  *
- * Textverweis mit ↗ in der Hinweiszeile statt farbiges Etikett: Blau/Violett/Cyan sind die
+ * Textverweis mit › in der Hinweiszeile statt farbiges Etikett: Blau/Violett/Cyan sind die
  * ETB-Typkanten, ein violettes „Lagebericht" neben einer violetten Entscheidungskante
- * behauptete eine Verwandtschaft, die es nicht gibt. Das ↗ ist Glyphe und steht
+ * behauptete eine Verwandtschaft, die es nicht gibt. Das › ist Glyphe und steht
  * `aria-hidden`: der zugängliche Name ist das Wort.
  *
  * Meldung und Nachforderung (LLH-1104, Spec `etb-vorgaenge`) adressiert der Verweis per
@@ -55,7 +55,12 @@ export default function EtbBacklinkBadges({
     einheiten,
   } = eintrag;
   if (!hatVerknuepfung(eintrag)) return null;
-  const pfeil = <span aria-hidden="true"> ↗</span>;
+  const pfeil = (
+    <span aria-hidden="true" className="lfh-sprung-zeichen">
+      {' '}
+      ›
+    </span>
+  );
   const stil = verweisStil(token);
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', columnGap: token.marginSM }}>

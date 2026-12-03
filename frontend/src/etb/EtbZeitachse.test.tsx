@@ -168,7 +168,7 @@ describe('EtbZeitachse – der Eintrag', () => {
     expect(zeileVon(container, 'eintrag-1')).not.toHaveTextContent('nachgetragen');
   });
 
-  it('verknüpft Berichtigung und Grundeintrag in BEIDE Richtungen, als ↗-Verweise', () => {
+  it('verknüpft Berichtigung und Grundeintrag in BEIDE Richtungen, als ›-Verweise', () => {
     const original = eintrag({ id: 1, lfd_nr: 1, inhalt: 'Falsche Lage' });
     const korrektur = eintrag({
       id: 2,
@@ -260,7 +260,7 @@ describe('EtbZeitachse – der Eintrag', () => {
     );
   });
 
-  it('verweist auf den gekoppelten Befehl als ↗-Link (LFH-25)', () => {
+  it('verweist auf den gekoppelten Befehl als ›-Link (LFH-25)', () => {
     renderZeitachse({ eintraege: [eintrag({ id: 5, befehl_id: 42 })] });
     expect(screen.getByRole('link', { name: 'Befehl' })).toHaveAttribute(
       'href',

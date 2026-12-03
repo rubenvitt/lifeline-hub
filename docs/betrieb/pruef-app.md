@@ -3,8 +3,9 @@
 Die Pflicht-Checks `Migrationsnummern` und `ADR-Nummern` setzt eine eigene GitHub-App, die
 **Prüf-App** („Lifeline Prüfung“), als Check-Run. Bis dahin waren es Commit-Status ohne Quelle:
 Wer einen Branch pushen darf, konnte sie mit einem eigenen Workflow im PR selbst auf grün setzen
-(CI-04). Nach der Umstellung nimmt das Ruleset nur noch Check-Runs dieser App an, und ihr
-Schlüssel liegt in einem Environment, das kein PR-Lauf erreicht. Entscheidung:
+(CI-04). Seit der Umstellung am 03.12.2026 nimmt das Ruleset nur noch Check-Runs dieser App an,
+und ihr Schlüssel liegt in einem Environment, das kein PR-Lauf erreicht. Den Übergang mit
+Commit-Status hat LLH-2368 entfernt. Entscheidung:
 [ADR-0131](../architektur/entscheidungen/ADR-0131-die-pflichtnummern-setzt-nur-die-pruef-app-aus-einem-lauf-mit-code-vom-ziel-branch.md);
 Regeln für die Workflows: [`scripts/AGENTS.md`](../../scripts/AGENTS.md), „Pflichtnummern nur von
 der Prüf-App“.
@@ -13,7 +14,7 @@ der Prüf-App“.
 | --- | --- | --- |
 | Prüf-App, am PR | PR geöffnet, neuer Commit, Ziel-Branch gewechselt | `.github/workflows/pflichtnummern.yml` (`pull_request_target`) |
 | Prüf-App, nach einem Merge | Push auf `alpha`, `beta`, `main`: alle offenen PRs neu, dazu Autofix | `.github/workflows/migrationen-kanal.yml` |
-| Übergang ohne Prüf-App | solange `PRUEF_APP_CLIENT_ID` fehlt | `migrationen.yml` (Status), Kanal-Lauf (Status, **kein Autofix**, LLH-2211) |
+| niemand, nur Anzeige | am PR, wie oben | `migrationen.yml` (Ergebnis im Job, Gate-Dateien, API-Routen; kein Status) |
 
 ## Einstellungen im Überblick
 
@@ -22,15 +23,16 @@ der Prüf-App“.
 | GitHub-App „Lifeline Prüfung“ | Konto `rubenvitt`, installiert nur auf `rubenvitt/lifeline-hub` | Rechte: Checks Read and write, Contents Read and write (nur Umnummerieren auf PR-Branches), Pull requests Read and write (Autofix-Kommentar), Metadata Read-only. Keine weiteren, kein Webhook. |
 | Environment `pruefung` | Repository → Settings → Environments | Deployment-Branches nur `alpha`, `beta`, `main`; kein Pflichtprüfer |
 | Secret `PRUEF_APP_PRIVATE_KEY` | **nur** im Environment `pruefung`, nie als Repository-Secret | Inhalt der `.pem`-Datei der App |
-| Variable `PRUEF_APP_CLIENT_ID` | Repository-Variable | Client ID der App (`Iv23…`); schaltet die Workflows um |
-| Variable `PRUEF_APP_ID` | Repository-Variable | numerische App ID; erst in Schritt 4, schaltet den Ruleset-Wächter um |
+| Variable `PRUEF_APP_CLIENT_ID` | Repository-Variable | Client ID der App (`Iv23…`); Pflicht, ohne sie sind `pflichtnummern.yml` und der Kanal-Lauf rot |
+| Variable `PRUEF_APP_ID` | Repository-Variable | numerische App ID (6025990); Pflicht, ohne sie ist `ruleset.yml` rot |
+| Actions-Policy „pull_request_target nur für Pflichtnummern“ | Repository → Settings → Actions → Policies | Regel „Restrict events“, erlaubt `pull_request_target`, nur für `.github/workflows/pflichtnummern.yml`, aktiv (ID 20433, unten) |
 
 Die App steht in **keiner** Bypass-Liste („Kanal-Branches (alpha/beta/main)“, „beta“): Sie pusht
 nur auf PR-Branches (`scripts/migrationen-autofix.sh` verweigert `alpha`, `beta`, `main`).
 
-## Umstellung
+## Umstellung (abgeschlossen am 03.12.2026)
 
-Die Reihenfolge verhindert eine Wiederholung des 14.11.2026 (Quelle im Ruleset umgestellt, bevor
+So lief sie, noch mit dem Übergang über die Variable (Code vor LLH-2368). Die Reihenfolge verhindert eine Wiederholung des 14.11.2026 (Quelle im Ruleset umgestellt, bevor
 die App setzt, und alle PRs hängen). Bis Schritt 4 zählt im Ruleset jede Quelle.
 
 1. **App, Environment und Secret anlegen** (vor dem Merge, ohne Variable):
@@ -124,25 +126,66 @@ die App setzt, und alle PRs hängen). Bis Schritt 4 zählt im Ruleset jede Quell
    Erwartet: `gh pr view <nr> --json mergeStateStatus --jq .mergeStateStatus` bleibt `BLOCKED`,
    der Check der Prüf-App ist rot. Danach den PR schließen und den Branch löschen.
 
-Danach entfernt ein **Folge-PR** den Übergang: Status-Setzen und `statuses: write` in
-`migrationen.yml`, den Status-Zweig und `statuses: write` in `migrationen-kanal.yml` (den
-Release-App-Zweig hat LLH-2211 schon entfernt), den alten Maßstab in
-`scripts/ruleset-pruefen.sh`; `scripts/ci-stufen.test.sh` verbietet dann
-`statuses: write` in jedem Workflow im PR-Kontext.
+Danach hat LLH-2368 den Übergang entfernt: `migrationen.yml` setzt keine Status mehr und hat kein
+`statuses: write`, der Kanal-Lauf setzt nur Check-Runs, `scripts/ruleset-pruefen.sh` kennt nur die
+Prüf-App als Quelle. In einer Neueinrichtung gilt deshalb: Schritte 1, 3 und 4 ohne Pause
+hintereinander, denn zwischen Merge und Schritt 4 setzt niemand einen Status, der ohne Quelle
+zählte. `scripts/ci-stufen.test.sh` verbietet `statuses: write` in jedem Workflow im PR-Kontext;
+einzige Ausnahme ist der Status „Rust-Suite Wächter“ (`suiten.yml`, Grenzen).
 
 Steht an einem älteren PR-Branch noch ein Status `Migrationsnummern` aus der alten Fassung von
-`migrationen.yml` neben dem Check der Prüf-App, zählt nach Schritt 4 nur der Check. Vor Schritt 4
-liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den Branch mergen.
+`migrationen.yml` neben dem Check der Prüf-App, zählt nur der Check.
+
+## Actions-Policy für `pull_request_target`
+
+GitHub sperrt `pull_request_target` in öffentlichen Repositories seit 02.12.2026 standardmäßig.
+Ohne Policy endet jeder Lauf von `pflichtnummern.yml` mit `startup_failure` (ohne Job und ohne
+Log), kein PR bekommt die Pflichtnummern, und alle hängen. So geschehen vom 02.12., 00:47, bis
+03.12., 07:20; seitdem erlaubt Policy 20433 das Ereignis für genau diese Datei.
+
+**Einrichtung** (Admin): Settings → Actions → Policies → New policy: Name „pull_request_target nur
+für Pflichtnummern“, Enforcement „Active“, Ziel nur die Datei
+`.github/workflows/pflichtnummern.yml`, Regel „Restrict events“ mit nur `pull_request_target`.
+Über die API (Form laut REST-Doku „Actions policies“, Version 2026-03-10):
+
+```sh
+gh api -X POST repos/rubenvitt/lifeline-hub/actions/policies \
+  -H 'X-GitHub-Api-Version: 2026-03-10' --input - << 'JSON'
+{"name": "pull_request_target nur für Pflichtnummern", "enforcement": "active",
+ "conditions": {"workflow_path": {"include": [".github/workflows/pflichtnummern.yml"], "exclude": []}},
+ "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}
+JSON
+```
+
+Danach an einem offenen PR einen Commit pushen: der Lauf „Pflichtnummern“ muss Jobs haben.
+Unter Settings → Actions → Policies → Policy insights steht, welche Läufe eine Policy gesperrt hat.
+
+**Erlaubt nur für diese Datei.** Eine Policy, die `pull_request_target` für weitere Dateien oder
+alle Workflows erlaubt, ließe einen zweiten Workflow mit Code vom Default-Branch und Geheimnissen
+im Kontext eines PRs zu (ADR-0131, „MUST NOT: `pull_request_target` in einem anderen Workflow“).
+
+**Prüfung:** `scripts/ruleset-pruefen.sh --voll` liest die Policies (nur mit Admin-Anmeldung) und
+verlangt genau diese. `ruleset.yml` sieht die Policy nicht, wohl aber ihre Folge: endete der
+jüngste Lauf von `pflichtnummern.yml` mit `startup_failure`, ist der Lauf rot
+(`ruleset-pruefen.sh --pflichtlauf`, alle sechs Stunden und nach jedem Push auf `alpha`). Nach
+einer Reparatur bleibt er rot, bis ein neuer Lauf an einem PR gestartet ist.
+
+**Rückweg:** Die Policy abzuschalten oder zu löschen sperrt `pflichtnummern.yml` sofort; das geht
+nur zusammen mit Rückweg B unten, sonst hängen alle PRs.
 
 ## Rückweg
 
-- **A, vor Schritt 4:** `gh variable delete PRUEF_APP_CLIENT_ID --repo rubenvitt/lifeline-hub`.
-  Ab dem nächsten Lauf setzen `migrationen.yml` und der Kanal-Lauf wieder die Status; einen
-  Autofix gibt es dann nicht (seit LLH-2211 erreicht der Kanal-Lauf den Schlüssel der
-  Release-App nicht mehr), ein Nummernkonflikt wird von Hand umnummeriert.
-- **B, nach Schritt 4:** zuerst im Ruleset bei beiden Checks die Quelle wieder auf „Any source“
-  stellen und `gh variable delete PRUEF_APP_ID --repo rubenvitt/lifeline-hub`, **dann** Rückweg A.
-  Andersherum hingen alle PRs, weil die alten Status nicht mehr zählten.
+Einen Schalter per Variable gibt es seit LLH-2368 nicht mehr: ohne `PRUEF_APP_CLIENT_ID` sind
+`pflichtnummern.yml` und der Kanal-Lauf rot und setzen nichts.
+
+- **B, Prüf-App fällt aus** (Schlüssel, Environment, Policy): Wer nur kurz überbrücken will,
+  mergt mit dem Admin-Bypass des Rulesets und prüft die Nummern lokal
+  (`scripts/check-migrationen.sh origin/alpha HEAD`, `scripts/check-adr-nummern.sh origin/alpha HEAD`).
+  Dauerhaft: zuerst im Ruleset bei beiden Checks die Quelle auf „Any source“ stellen und
+  `gh variable delete PRUEF_APP_ID --repo rubenvitt/lifeline-hub`, **dann** den PR von LLH-2368
+  zurücknehmen (Revert): danach setzen `migrationen.yml` und der Kanal-Lauf wieder Commit-Status
+  mit dem `GITHUB_TOKEN`, ohne Autofix (die Release-App erreicht der Kanal-Lauf seit LLH-2211
+  nicht). Damit zählt aber wieder ein Status, den ein PR selbst setzt (CI-04).
 - **Schlüssel verloren oder geleakt:** auf der Seite der App den Private Key widerrufen, einen
   neuen erzeugen und `PRUEF_APP_PRIVATE_KEY` im Environment ersetzen. Bis dahin Rückweg B.
 
@@ -156,14 +199,19 @@ liefern beide dasselbe Ergebnis (dieselben Skripte); im Zweifel `alpha` in den B
   („gegen alpha, main“); grün ist er nur, wenn er gegen jeden passt. Einen solchen Kopf
   nummeriert der Kanal-Lauf nicht automatisch um.
 - Der Autofix-Commit des Kanal-Laufs trägt `github-actions[bot]` als Autor; gepusht hat ihn die
-  Prüf-App. Im Übergang ohne Prüf-App gibt es keinen Autofix, der Lauf warnt nur.
+  Prüf-App.
+- Der Lauf „Migrationsnummern“ (`migrationen.yml`) am PR zeigt dasselbe Ergebnis früher im Job,
+  ist aber kein Pflicht-Check und setzt nichts.
 - Ein Fork-PR bekommt keinen der beiden Checks, auch nicht nach einem Push auf den Ziel-Branch,
   und bleibt unmergebar.
 
 ## Grenzen
 
 - `Schnellprüfungen` und `Server-Binary` laufen weiter mit dem Code des PRs und sind fälschbar:
-  ein Qualitätsriegel, kein Schutz (ADR-0131). Ganz ohne Einfluss eines PRs sind die
+  ein Qualitätsriegel, kein Schutz (ADR-0131). `statuses: write` hat im PR-Kontext nur noch der
+  Status „Rust-Suite Wächter“ (`suiten.yml`, Job `rust`, Label `voll`); Code aus dem PR kann das
+  Token aus dem Runner lesen und damit auch `Schnellprüfungen` setzen, solange der Check im
+  Ruleset ohne Quelle steht (Pin auf GitHub Actions: LLH-2402; R59). Ganz ohne Einfluss eines PRs sind die
   Pflichtnummern seit LLH-2211, sobald dessen Umstellung durch ist: der Release-Key liegt nur
   noch im Environment `release`, Tags setzt nur die Release-App
   ([Environments](environments.md), ADR-0132; R59).

@@ -1,4 +1,4 @@
-package dev.rubeen.lifeline.android.update
+package dev.rubeen.lifeline.aktualisierung
 
 import android.content.Context
 import android.util.Log
@@ -12,7 +12,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import dev.rubeen.lifeline.android.LifelineApp
 import dev.rubeen.lifeline.kern.Installzeitpunkt
 import dev.rubeen.lifeline.kern.Updateentscheidung
 import java.util.concurrent.TimeUnit
@@ -25,16 +24,25 @@ import java.util.concurrent.TimeUnit
  * Fehler von WorkManager stören die App nie.
  */
 object UpdatePruefung {
-    const val PRUEFUNG = "update-pruefung"
+    const val PRUEFUNG = "aktualisierung-pruefung"
     const val HINTERGRUND = "update-hintergrund"
     const val IM_HINTERGRUND_SEIT = "im_hintergrund_seit"
+
+    /**
+     * Name der regelmäßigen Prüfung bis LLH-2373: ihre Arbeit hieß `dev.rubeen.lifeline.android.update.Pruefarbeit`.
+     * Mit `KEEP` bliebe sie in installierten Lifeline-Apps stehen und scheiterte an der fehlenden
+     * Klasse; [planen] räumt sie deshalb weg und plant unter [PRUEFUNG] neu.
+     */
+    const val PRUEFUNG_ALT = "update-pruefung"
 
     /** Regelmäßige Prüfung; eine schon geplante bleibt (kein Neustart der Frist bei jedem Start). */
     fun planen(context: Context) = sicher {
         val anfrage = PeriodicWorkRequestBuilder<Pruefarbeit>(Updateentscheidung.PRUEF_ABSTAND_MS, TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PRUEFUNG, ExistingPeriodicWorkPolicy.KEEP, anfrage)
+        val arbeit = WorkManager.getInstance(context)
+        arbeit.cancelUniqueWork(PRUEFUNG_ALT)
+        arbeit.enqueueUniquePeriodicWork(PRUEFUNG, ExistingPeriodicWorkPolicy.KEEP, anfrage)
     }
 
     /** `ON_STOP`: die Installation im Hintergrund nach [Updateentscheidung.HINTERGRUND_MS]. */
@@ -55,7 +63,7 @@ object UpdatePruefung {
         try {
             arbeit()
         } catch (e: IllegalStateException) {
-            Log.w("Lifeline", "WorkManager nicht bereit", e)
+            Log.w("Aktualisierung", "WorkManager nicht bereit", e)
         }
     }
 }
@@ -63,7 +71,7 @@ object UpdatePruefung {
 /** Die regelmäßige Prüfung; `Updateentscheidung.isFaellig` gilt auch hier. */
 class Pruefarbeit(context: Context, parameter: WorkerParameters) : CoroutineWorker(context, parameter) {
     override suspend fun doWork(): Result {
-        (applicationContext as LifelineApp).updater.pruefen()
+        (applicationContext as UpdaterTraeger).updater.pruefen()
         return Result.success()
     }
 }
@@ -76,7 +84,7 @@ class Pruefarbeit(context: Context, parameter: WorkerParameters) : CoroutineWork
 class Installationsarbeit(context: Context, parameter: WorkerParameters) : CoroutineWorker(context, parameter) {
     override suspend fun doWork(): Result {
         val seit = inputData.getLong(UpdatePruefung.IM_HINTERGRUND_SEIT, -1).takeIf { it >= 0 }
-        val app = applicationContext as LifelineApp
+        val app = applicationContext as UpdaterTraeger
         val lage = if (app.imVordergrund) Installzeitpunkt.Lage.VORDERGRUND else Installzeitpunkt.Lage.HINTERGRUND
         app.updater.installieren(lage, seit)
         return Result.success()

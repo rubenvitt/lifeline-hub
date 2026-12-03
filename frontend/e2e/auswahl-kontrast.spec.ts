@@ -105,7 +105,7 @@ for (const modus of ['light', 'dark'] as const) {
       await haelt(gewaehlt, modus, `${modus}/Statuswahl, Zeiger`);
     });
 
-    test('Segmentleiste: das gewählte Segment trägt eine Bedienkante ≥ 3 : 1 (eon26eat D6)', async ({
+    test('Segmentleiste: das gewählte Segment trägt eine Bedienkante ≥ 3 : 1 (eon26eat D6, LLH-2401)', async ({
       page,
     }) => {
       // Spec `farbrollen-kontrast`, „Das gewählte Segment trägt eine Bedienkante“: nachts hob sich
@@ -122,8 +122,9 @@ for (const modus of ['light', 'dark'] as const) {
         const s = getComputedStyle(el);
         return { schatten: s.boxShadow, grund: s.backgroundColor };
       });
-      expect(stil.schatten, 'Kante innen, 2 px, unten').toContain('inset');
-      expect(stil.schatten).toContain('-2px');
+      // Seit der Spur (LLH-2401) 1 px ringsum statt 2 px unten.
+      expect(stil.schatten, 'Kante innen, 1 px, ringsum').toContain('inset');
+      expect(stil.schatten).toContain('0px 0px 0px 1px');
       const rgb = (t: string): Farbe => {
         const [r, g, b] = t
           .match(/rgba?\(([^)]+)\)/)![1]

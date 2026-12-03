@@ -459,7 +459,7 @@ jobs:
 
   # ── Helfer-App (ADR-0101, Bau in ios-helfer.yml und android-helfer.yml) ─────────────
   # Nach der Freigabe jedes Tags die Helfer-App mitbauen: TestFlight (Helfer) verteilt selbst an
-  # „Intern“, die Helfer-APK landet als Workflow-Artefakt (einen Update-Kanal hat sie noch nicht).
+  # „Intern“, die Helfer-APK kommt ans Release und in die Kanäle `android-helfer-*` (LLH-2373).
   # Per Handstart (workflow_dispatch) statt workflow_call: die Build-Nummer ist die Laufnummer des
   # Helfer-Workflows plus 1000 und muss mit jedem Lauf steigen; ein Aufruf hier trüge die
   # Laufnummer von Artefakte und fiele hinter schon hochgeladene Builds zurück. Wie `ios` steht der

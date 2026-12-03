@@ -427,7 +427,7 @@ function DashboardBeispiel() {
           ton,
         }))}
       />
-      {/* Kopf-Aktion (LLH-1815): eine Handlung am Paneel selbst, ohne „↗“ — wie „Ausblenden“ der
+      {/* Kopf-Aktion (LLH-1815): eine Handlung am Paneel selbst, ohne „›“ — wie „Ausblenden“ der
           Startliste im Überblick. */}
       <ListenPaneel<readonly [string, string]>
         titel="Einsatz starten"

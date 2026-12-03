@@ -8,12 +8,12 @@ import { PANEEL_LADEN_TEXT, PANEEL_NEULADEN } from './PaneelZustand';
 import { monoStil, schriftStil, useRollen } from './rollenwerte';
 
 /**
- * ListenPaneel — eine kurze Liste mit „n weitere ↗“ ins Modul (Regel „Dashboard-Baukasten“,
+ * ListenPaneel — eine kurze Liste mit „n weitere ›“ ins Modul (Regel „Dashboard-Baukasten“,
  * `frontend/AGENTS.md`, LLH-1140). Abnehmer: nächste Marken im Überblick. Eine Liste in
  * Abschnitten („Offene Vorgänge“, LLH-1145) baut sich aus {@link ListenAbschnitt} in einem
  * `DashboardPaneel`.
  *
- * Gezeigt werden höchstens `max` Einträge; der Rest steht im Modul und wird als Link „n weitere ↗“
+ * Gezeigt werden höchstens `max` Einträge; der Rest steht im Modul und wird als Link „n weitere ›“
  * genannt, mit dem Gegenstand im zugänglichen Namen („3 weitere offene Aufträge“). Die Zahl der
  * weiteren ist eine Aussage über die geladene Liste, keine eigene Zählung: eine Kennzahl dazu
  * kommt aus dem Modulzähler (LFH-550).
@@ -63,7 +63,7 @@ export default function ListenPaneel<T>({
   schluessel: (eintrag: T) => Key;
   /** Inhalt eines `<li>`. */
   zeile: (eintrag: T) => ReactNode;
-  /** Ziel und Gegenstand von „n weitere ↗“ („offene Aufträge“). */
+  /** Ziel und Gegenstand von „n weitere ›“ („offene Aufträge“). */
   weitere?: { ziel: string; name: string };
 }) {
   const { token, rollen } = useRollen();
@@ -86,12 +86,16 @@ export default function ListenPaneel<T>({
           style={{
             ...listenZeileStil(rollen, token),
             ...schriftStil('meta'),
+            // Sprünge in 600 wie die Knöpfe (LLH-2401, Feinentwurf A).
+            fontWeight: 600,
             color: rollen.bedienText,
             borderBlockEnd: 0,
           }}
         >
           {rest} weitere
-          <span aria-hidden="true">↗</span>
+          <span aria-hidden="true" className="lfh-sprung-zeichen">
+            ›
+          </span>
         </Link>
       )}
     </DashboardPaneel>
@@ -134,7 +138,7 @@ export const ABSCHNITT_FEHLER = 'Stand unbekannt, Liste nicht abrufbar';
  * „Dashboard-Baukasten“, `frontend/AGENTS.md`). Erster Abnehmer: „Offene Vorgänge“ im Überblick.
  *
  * KOPF: Augenbraue als Überschrift (Vorgabe `h3`, unter dem `h2` des Paneels), die Zahl (Mono),
- * eine Notiz und der Sprung „alle ↗“ ins Modul. Die ZAHL reicht der Aufrufer aus seiner
+ * eine Notiz und der Sprung „alle ›“ ins Modul. Die ZAHL reicht der Aufrufer aus seiner
  * Zählquelle (Modulzähler, LFH-550); der Abschnitt zählt seine Liste nie. Zahl und Liste haben
  * getrennte Stände: die Zahl steht, sobald sie bekannt ist, auch wenn die Liste fehlt (ohne Netz
  * liegt der Zähler auf der Platte, manche Liste nicht). Unbekannt steht „—“, nie 0.
@@ -190,7 +194,7 @@ export function ListenAbschnitt<T>({
   schluessel: (eintrag: T) => Key;
   /** Inhalt eines `<li>`. */
   zeile: (eintrag: T) => ReactNode;
-  /** Ziel und Gegenstand von „alle ↗“ (Name „alle Meldungen“). */
+  /** Ziel und Gegenstand von „alle ›“ (Name „alle Meldungen“). */
   sprung?: { ziel: string; name: string };
   leerText?: string;
   /** Grund bei `gesperrt` („nicht freigegeben“). */
@@ -304,12 +308,15 @@ export function ListenAbschnitt<T>({
               minHeight: token.controlHeight,
               paddingInline: token.paddingXS,
               ...schriftStil('meta'),
+              fontWeight: 600,
               color: rollen.bedienText,
               textDecoration: 'none',
             }}
           >
             alle
-            <span aria-hidden="true">↗</span>
+            <span aria-hidden="true" className="lfh-sprung-zeichen">
+              ›
+            </span>
           </Link>
         )}
       </div>
