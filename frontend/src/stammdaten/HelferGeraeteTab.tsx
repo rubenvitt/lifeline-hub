@@ -334,7 +334,7 @@ export default function HelferGeraeteTab() {
   const listen = (
     <Stapel abstand="md">
       {beantragt.length > 0 && (
-        <Paneel titel="Beantragt" meta={paneelZahl(beantragt.length)}>
+        <Paneel titel="Beantragt" meta={paneelZahl(beantragt.length)} koerperPolster>
           <Liste dataSource={beantragt} renderItem={(g) => antrag(g, 'beantragt')} />
         </Paneel>
       )}
@@ -350,7 +350,7 @@ export default function HelferGeraeteTab() {
         </Paneel>
       )}
       {gesperrt.length > 0 && (
-        <Paneel titel="Gesperrt" meta={paneelZahl(gesperrt.length)}>
+        <Paneel titel="Gesperrt" meta={paneelZahl(gesperrt.length)} koerperPolster>
           <Liste dataSource={gesperrt} renderItem={(g) => antrag(g, 'gesperrt')} />
         </Paneel>
       )}
