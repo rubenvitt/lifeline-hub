@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HelferWeichePage from './HelferWeichePage';
-import { HELFER_APP_SEITE, helferApkLink } from './helferBezug';
+import { HELFER_APP_SEITE, HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -21,6 +21,10 @@ describe('HelferWeichePage (Helfer-App)', () => {
       `lifeline-helfer://anmelden?server=${window.location.origin}#ABCD2345`,
     );
     expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'iPhone: TestFlight' })).toHaveAttribute(
+      'href',
+      HELFER_TESTFLIGHT_LINK,
+    );
     expect(screen.getByRole('link', { name: 'Android: App laden' })).toHaveAttribute(
       'href',
       helferApkLink(__APP_VERSION__),

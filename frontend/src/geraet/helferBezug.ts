@@ -6,8 +6,8 @@
  *   Apple die App freigegeben hat. Bis dahin und auf Alpha- und Beta-Servern TestFlight.
  * - iPhone sonst: der öffentliche Link der TestFlight-Gruppe „Extern“. Ihn vergibt Apple beim ersten
  *   Einschalten (`scripts/ios/testflight-verteilen.mjs --app helfer` schreibt ihn in die
- *   Zusammenfassung des Laufs); danach bleibt er fest und steht hier. Solange er fehlt, zeigt die
- *   Weiche nur den Text.
+ *   Zusammenfassung des Laufs); danach bleibt er fest und steht hier (LLH-2400). Ohne Link zeigte
+ *   die Weiche nur den Text.
  * - Android: die feste APK des Kanal-Releases, das zum Stand dieses Servers passt (Alpha-Server →
  *   `android-helfer-alpha`). Ein Stand außerhalb der drei Kanäle bekommt keinen Link.
  * - Die Seite „Helfer-App“ der Website (`/helfer-app/`, LLH-2385) zeigt dieselben Wege für alle
@@ -15,7 +15,7 @@
  *   (`website/src/daten/helfer-app.json`); `helferBezug.guard.test.ts` gleicht beide ab.
  */
 
-/** Öffentlicher TestFlight-Link der Gruppe „Extern“; `null`, bis Apple ihn vergeben hat. */
+/** Öffentlicher TestFlight-Link der Gruppe „Extern“ (App „Lifeline Helfer“, LLH-2400). */
 export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.com/join/BHQQMKzq';
 
 /** Seite „Helfer-App“ der Website mit allen Bezugswegen als QR-Code (LLH-2385). */
