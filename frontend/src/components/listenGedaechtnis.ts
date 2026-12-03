@@ -336,3 +336,33 @@ export function useListenGedaechtnis<K extends string = string>(
     [melde, meldeSpalten],
   );
 }
+
+/**
+ * Spaltenwahl je Kontext (LLH-2420, B3): dieselbe Liste mit Reitern, je Reiter eine eigene
+ * gemerkte Wahl (`lfh:spalten:<seite>:<kontext>`). Sortierung, Filter und Suche bleiben beim
+ * Gedächtnis der Seite. Ohne gemerkte Wahl ist `spaltenStart` `null`, dann greift die
+ * Voreinstellung des Kontexts (`spaltenAusVoreinstellung`). Rein bis auf den Speicher; die Seite
+ * baut sie je Kontext in einem `useMemo`.
+ */
+export function mitSpaltenJeKontext<K extends string>(
+  gedaechtnis: ListenGedaechtnis<K>,
+  seite: string,
+  kontext: string,
+  bekannt: ReadonlySet<string>,
+): ListenGedaechtnis<K> {
+  const schluessel = `${SPALTEN_PRAEFIX}${seite}:${kontext}`;
+  let wahl = spaltenWahlLesen(schluessel, bekannt);
+  return {
+    get start() {
+      return gedaechtnis.start;
+    },
+    get spaltenStart() {
+      return wahl;
+    },
+    melde: gedaechtnis.melde,
+    meldeSpalten: (neu) => {
+      wahl = neu;
+      sicherSchreiben(schluessel, JSON.stringify({ aus: neu.aus, an: neu.an }));
+    },
+  };
+}

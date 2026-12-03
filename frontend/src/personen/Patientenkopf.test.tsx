@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../api/queryKeys';
 import { PERSON_ZUSTAND_MAX, VERLAUFSNOTIZ_MAX } from '../api/eingabegrenzen';
@@ -583,18 +584,20 @@ describe('Patientenkopf — voller PAT-Kern (LLH-1324/1325/1326/1113, design.md 
     expect(within(zeile!).getByText('kontaminiert')).toBeInTheDocument();
   });
 
-  it('teilt das Raster ab lg in zwei Spalten: links Lage, rechts Behandlung', () => {
+  it('teilt das Raster ab lg in zwei Spalten: links Lage, rechts Aufenthalt und Behandlung', () => {
     const { kopf } = zeige(vollerKern, { darfSchreiben: false });
     const spalten = kopf.querySelectorAll<HTMLElement>('dl[data-lfh="datenraster"]');
     expect(spalten).toHaveLength(2);
     const begriffe = [...spalten].map((dl) =>
       [...dl.querySelectorAll('dt')].map((dt) => dt.textContent),
     );
+    // LLH-2420: der Aufenthalt steht rechts, jede Spalte nur so hoch wie ihr Inhalt.
     expect(begriffe).toEqual([
-      ['Sichtung', 'Anlass', 'Zustand / Verdacht', 'Aufenthalt', 'Transport'],
-      ['Maßnahmen', 'Verletzungen', 'Letzte Notiz'],
+      ['Sichtung', 'Zustand / Verdacht', 'Transport'],
+      ['Aufenthalt', 'Maßnahmen', 'Verletzungen', 'Letzte Notiz'],
     ]);
     const huelle = spalten[0].parentElement!;
+    expect(huelle.style.alignItems).toBe('start');
     expect(huelle.style.gridTemplateColumns).toBe(
       cssForm('grid-template-columns', 'repeat(2, minmax(0, 1fr))'),
     );
@@ -647,13 +650,50 @@ describe('Patientenkopf — voller PAT-Kern (LLH-1324/1325/1326/1113, design.md 
     expect(within(kopf).getByText('+ 1 weitere')).toBeInTheDocument();
   });
 
-  it('nennt leere Angaben, ohne Kopfzeile', () => {
+  it('nennt leere Angaben in einem Satz „Ohne Angabe“, ohne Kopfzeile und ohne Kästen', () => {
     const { kopf } = zeige({}, { darfSchreiben: false });
     expect(kopf.querySelector('[data-lfh="patientenkopf-zeile"]')).toBeNull();
-    expect(kopf.querySelector('[data-lfh="transport"]')?.textContent).toBe('kein Transport');
-    expect(kopf.querySelector('[data-lfh="massnahmen"]')?.textContent).toBe('keine');
-    expect(kopf.querySelector('[data-lfh="verletzungen"]')?.textContent).toBe('keine');
+    for (const leer of ['anlass', 'transport', 'massnahmen', 'verletzungen']) {
+      expect(kopf.querySelector(`[data-lfh="${leer}"]`)).toBeNull();
+    }
+    expect(within(kopf).queryByText('keine')).toBeNull();
+    expect(kopf.querySelector('[data-lfh="kopf-ohne-angabe"]')).toHaveTextContent(
+      'Ohne Angabe: Anlass, Transport, Maßnahmen, Verletzungen',
+    );
     expect(within(kopf).queryByText(/weitere/)).toBeNull();
+  });
+
+  it('sammelt bedienbar leere Angaben als „+ Etikett“ in EINER Zeile (LLH-2420)', () => {
+    const { kopf } = zeige();
+    const zeile = kopf.querySelector<HTMLElement>('[data-lfh="kopf-ohne-angabe"]')!;
+    expect(zeile).not.toBeNull();
+    const knoepfe = within(zeile).getAllByRole('button');
+    expect(knoepfe.map((k) => k.textContent)).toEqual([
+      '+ Anlass',
+      '+ Versorgt von',
+      '+ Transport',
+      '+ Maßnahme',
+      '+ Verletzung',
+      '+ PAT-Nummer',
+      '+ Kontamination',
+    ]);
+    // Der Name nennt die Handlung wie vorher, sichtbar steht das kurze Etikett.
+    expect(within(zeile).getByRole('button', { name: 'Maßnahme erfassen' })).toBeInTheDocument();
+    expect(within(zeile).getByRole('button', { name: 'PAT-Nummer eintragen' })).toBeInTheDocument();
+    // Die Kopfzeile über dem Raster trägt nur gesetzte Kennzeichen.
+    expect(kopf.querySelector('[data-lfh="patientenkopf-zeile"]')).toBeNull();
+  });
+
+  it('eine gesetzte Angabe verlässt die Zeile und steht an ihrem Platz', () => {
+    const { kopf } = zeige(vollerKern);
+    const zeile = kopf.querySelector<HTMLElement>('[data-lfh="kopf-ohne-angabe"]');
+    for (const name of ['Transport festlegen', 'Maßnahme erfassen', 'PAT-Nummer eintragen']) {
+      expect(zeile ? within(zeile).queryByRole('button', { name }) : null).toBeNull();
+    }
+    const massnahmen = kopf.querySelector<HTMLElement>('[data-lfh="massnahmen"]')!.parentElement!;
+    expect(within(massnahmen).getByRole('button', { name: 'Maßnahme erfassen' })).toHaveTextContent(
+      '+ Maßnahme',
+    );
   });
 
   it('zeigt „nicht kontaminiert“ nicht als Marke', () => {
@@ -889,6 +929,34 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
       expect(gepatcht).toEqual([{ pat_nummer: 'A-4711', erwartet: { pat_nummer: null } }]),
     );
     await waitFor(() => expect(onGeschrieben).toHaveBeenCalledTimes(1));
+  });
+
+  it('der Fokus folgt der PAT-Nummer aus der Zeile „Ohne Angabe“ an ihren Platz (LLH-2420)', async () => {
+    function MitStand() {
+      const [p, setP] = useState({ ...basis } as PersonDetail);
+      return (
+        <Patientenkopf
+          einsatzId={1}
+          person={p}
+          darfSchreiben
+          onGeschrieben={() => setP((alt) => ({ ...alt, pat_nummer: 'A-4711' }))}
+        />
+      );
+    }
+    renderMitProviders(<MitStand />);
+    const kopf = screen.getByRole('region', { name: 'Patientenkopf' });
+    await userEvent.click(within(kopf).getByRole('button', { name: 'PAT-Nummer eintragen' }));
+    await userEvent.type(
+      within(kopf).getByRole('textbox', { name: 'PAT-Nummer' }),
+      'A-4711{Enter}',
+    );
+    await waitFor(() => expect(within(kopf).getByText(/A-4711/)).toBeInTheDocument());
+    expect(within(kopf).queryByRole('button', { name: 'PAT-Nummer eintragen' })).toBeNull();
+    await waitFor(() =>
+      expect(kopf.querySelector('[data-angabe-feld="pat"]')?.contains(document.activeElement)).toBe(
+        true,
+      ),
+    );
   });
 
   it('zählt die PAT-Nummer gegen die Servergrenze und sendet Überlänge nicht', async () => {
@@ -1771,9 +1839,10 @@ describe('Patientenkopf — Anlass der Hilfeleistung (LLH-1566)', () => {
     expect(kopf.querySelector('[data-lfh="anlass"]')?.textContent).toBe('Intoxikation');
   });
 
-  it('nennt ohne Anlass „kein Anlass“', () => {
+  it('ohne Anlass und ohne Sichtrecht bietet der Kopf keinen Anlass an', () => {
     const { kopf } = zeige({}, { darfSichten: false });
-    expect(kopf.querySelector('[data-lfh="anlass"]')?.textContent).toBe('kein Anlass');
+    expect(kopf.querySelector('[data-lfh="anlass"]')).toBeNull();
+    expect(within(kopf).queryByRole('button', { name: /^Anlass / })).toBeNull();
   });
 
   it('legt den Anlass im Paneel fest, ohne Dialog', async () => {
@@ -1965,10 +2034,17 @@ describe('Patientenkopf — eine Form für Bearbeiten (LLH-1769)', () => {
     expect(kopf.querySelector('[data-lfh="anlass"]')).toHaveTextContent('Internistisch');
   });
 
-  it('neue Einträge bleiben Rahmenknöpfe', () => {
+  it('neue Einträge sind Textknöpfe „+ Etikett“, kein Rahmenknopf (LLH-2420)', () => {
     const { kopf } = zeige();
     for (const name of ['Maßnahme erfassen', 'Verletzung markieren']) {
-      expect(within(kopf).getByRole('button', { name }).className).not.toMatch(/ant-btn-link/);
+      expect(within(kopf).getByRole('button', { name }).className).toMatch(/ant-btn-link/);
     }
+  });
+
+  it('„Verbleib erfassen“ ist ein Textknopf', () => {
+    const { kopf } = zeige();
+    expect(within(kopf).getByRole('button', { name: 'Verbleib erfassen' }).className).toMatch(
+      /ant-btn-text/,
+    );
   });
 });

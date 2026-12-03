@@ -32,6 +32,7 @@ import { benutzerFixture, einsatzFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
 import * as dateiSpeichern from '../components/dateiSpeichern';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
+import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 /**
  * Die echte Karte braucht WebGL, jsdom hat keins — Stub nach dem Muster von
@@ -165,10 +166,45 @@ function render(
     <Routes>
       <Route path="/einsaetze/:id/personen" element={<PersonenPage />} />
       <Route path="/einsaetze/:id/personen/:personId" element={<PersonenDetailPage />} />
+      <Route path="/einsaetze/:id/personen/druck" element={<DruckZiel />} />
     </Routes>,
     // Data Router: die Detailseite trägt den Verlassen-Schutz der Personendaten (`useBlocker`).
     { route, datenRouter: true },
   );
+}
+
+/** Stand-in der Druckansicht: zeigt die Adresse, auf die der Nebenweg führt. */
+function DruckZiel() {
+  const ort = useLocation();
+  return <div data-testid="druck-ziel">{`${ort.pathname}${ort.search}`}</div>;
+}
+
+const WEITERE = 'Weitere Aktionen zu den Betroffenen';
+
+function seitenkopf(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const k = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]');
+    expect(k).not.toBeNull();
+    return k!;
+  });
+}
+
+/**
+ * Die Nebenwege der Betroffenen stehen immer hinter „Weitere“ (LLH-2420, `weitere.gebuendelt`):
+ * öffnet das Menü und gibt es zurück, nachdem es den Fokus genommen hat.
+ */
+async function oeffneNebenwege(): Promise<HTMLElement> {
+  const kopf = await seitenkopf();
+  await userEvent.click(within(kopf).getByRole('button', { name: WEITERE }));
+  const menue = await waitFor(() => offenesMenue());
+  await warteAufMenueFokus();
+  return menue;
+}
+
+/** Wählt einen Nebenweg der Betroffenen hinter „Weitere“. */
+async function waehleNebenweg(eintrag: string | RegExp) {
+  const kopf = await seitenkopf();
+  await waehleMenueEintrag(within(kopf).getByRole('button', { name: WEITERE }), eintrag);
 }
 
 function EinsatzNavigation() {
@@ -380,12 +416,7 @@ describe('PersonenPage', () => {
       }),
     );
     render(einsatzAktiv, []);
-    const kopf = await waitFor(() => {
-      const k = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]');
-      expect(k).not.toBeNull();
-      return k!;
-    });
-    await userEvent.click(within(kopf).getByRole('button', { name: 'Versorgt und entlassen' }));
+    await waehleNebenweg('Versorgt und entlassen');
     const dialog = await screen.findByRole('dialog', { name: 'Versorgt und entlassen' });
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Hitze / Kälte' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Entlassen' }));
@@ -1045,7 +1076,7 @@ describe('PersonenPage', () => {
     expect((await screen.findByText('R-022')).closest('tr')).toHaveTextContent('UHS Weserstadion');
   });
 
-  it('tönt Lückenzeilen und schreibt das Wort dazu; „Nur Lücken zeigen" filtert darauf', async () => {
+  it('nennt Lücken als Wort ohne Zeilentönung; „Nur Lücken zeigen" filtert darauf', async () => {
     const vollstaendig = {
       ...person,
       id: 23,
@@ -1056,15 +1087,16 @@ describe('PersonenPage', () => {
     };
     render(einsatzAktiv, [person, vollstaendig, unbekannt]);
     const offen = (await screen.findByText('R-001')).closest('tr')!;
-    expect(offen).toHaveClass('zeile-luecke');
-    // Zweiter Kanal: das Wort in der Personenzelle, nicht nur die Tönung.
+    // Der gelbe Zeilengrund entfällt (LLH-2420): Wort und Zelle sagen es.
+    expect(offen).not.toHaveClass('zeile-luecke');
     expect(offen).toHaveTextContent('Verbleib offen');
     const voll = screen.getByText('R-023').closest('tr')!;
-    expect(voll).not.toHaveClass('zeile-luecke');
     // Regex statt Teilstring: „betroffen" enthält „offen".
     expect(voll).not.toHaveTextContent(/(Verbleib|Fundort) offen/);
     // Vermisst ist keine Lücke — sie hat naturgemäß weder Fundort noch Verbleib.
-    expect(screen.getByText('R-002').closest('tr')).not.toHaveClass('zeile-luecke');
+    expect(screen.getByText('R-002').closest('tr')).not.toHaveTextContent(
+      /(Verbleib|Fundort) offen/,
+    );
 
     const knopf = screen.getByRole('button', { name: 'Nur Lücken zeigen' });
     expect(knopf).toHaveAttribute('aria-pressed', 'false');
@@ -1400,6 +1432,19 @@ describe('PersonenPage', () => {
   describe('Erfassungszeile /person', () => {
     const feld = () => screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
 
+    it('der Entwurf übersteht den Reiterwechsel (die Liste montiert neu, LLH-2420)', async () => {
+      render(einsatzAktiv, []);
+      await userEvent.type(
+        await screen.findByRole('textbox', { name: 'Kurzeingabe Person' }),
+        'Kowalski sk3',
+      );
+      await userEvent.click(screen.getByRole('tab', { name: /^Erfasst/ }));
+      expect(await screen.findByRole('tab', { name: /^Erfasst/, selected: true })).toBeVisible();
+      expect(feld()).toHaveValue('Kowalski sk3');
+      await userEvent.click(screen.getByRole('tab', { name: /^Alle/ }));
+      expect(feld()).toHaveValue('Kowalski sk3');
+    });
+
     it('erfasst in Serie: EIN POST mit Sichtung und client_id, Feld leer, Fokus bleibt, Quittung aus der Antwort', async () => {
       const koerper: Record<string, unknown>[] = [];
       const antworten = [
@@ -1672,7 +1717,8 @@ describe('PersonenPage — CSV-Export (LFH-728)', () => {
       }),
     );
     render(einsatzAktiv, [person]);
-    const knopf = await screen.findByRole('button', { name: 'CSV exportieren' });
+    const menue = await oeffneNebenwege();
+    const knopf = within(menue).getByRole('menuitem', { name: 'CSV exportieren' });
     expect(abrufe).toBe(0);
 
     await userEvent.click(knopf);
@@ -1685,13 +1731,10 @@ describe('PersonenPage — CSV-Export (LFH-728)', () => {
 
   it('steht auch für Beobachter im Kopf', async () => {
     render(einsatzBeobachter, [person]);
-    const kopf = await waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
-    expect(within(kopf).getByRole('button', { name: 'CSV exportieren' })).toBeInTheDocument();
+    const kopf = await seitenkopf();
     expect(within(kopf).queryByRole('button', { name: 'Betroffene erfassen' })).toBeNull();
+    const menue = await oeffneNebenwege();
+    expect(within(menue).getByRole('menuitem', { name: 'CSV exportieren' })).toBeInTheDocument();
   });
 
   it('zeigt den Fehler an der Seite neben dem Abschluss-Hinweis, nicht im Toast', async () => {
@@ -1702,7 +1745,7 @@ describe('PersonenPage — CSV-Export (LFH-728)', () => {
       ),
     );
     render(einsatzFixture({ status: 'abgeschlossen' }), [person]);
-    await userEvent.click(await screen.findByRole('button', { name: 'CSV exportieren' }));
+    await waehleNebenweg('CSV exportieren');
 
     const meldung = await screen.findByText('Kein Zugriff auf das Modul Personen');
     expect(meldung.closest('.ant-message')).toBeNull();
@@ -2149,18 +2192,19 @@ describe('PersonenPage — Einstieg in den Druck (LFH-727)', () => {
   it('verlinkt im Kopf auf die Druckansicht mit dem aktiven Statusfilter', async () => {
     render(einsatzAktiv, [person, unbekannt], '/einsaetze/1/personen?filter=vermisst');
     await screen.findByText('R-002');
-    const link = await within(await kopf()).findByRole('link', { name: 'Druckansicht' });
-    const ziel = new URL(link.getAttribute('href')!, 'http://x');
-    expect(ziel.pathname).toBe('/einsaetze/1/personen/druck');
-    expect(Object.fromEntries(ziel.searchParams)).toEqual({ filter: 'vermisst' });
-    expect(link).not.toHaveClass('ant-btn-primary');
+    // Hinter „Weitere“ (LLH-2420); die Wahl führt auf die Druckansicht mit dem Filter.
+    expect(within(await kopf()).queryByRole('link', { name: 'Druckansicht' })).toBeNull();
+    await waehleNebenweg('Druckansicht');
+    expect(await screen.findByTestId('druck-ziel')).toHaveTextContent(
+      '/einsaetze/1/personen/druck?filter=vermisst',
+    );
   });
 
   it('steht auch für Beobachter ohne Schreibrecht da', async () => {
     render(einsatzBeobachter, [person]);
     await screen.findByText('R-001');
-    expect(await within(await kopf()).findByRole('link', { name: 'Druckansicht' })).toHaveAttribute(
-      'href',
+    await waehleNebenweg('Druckansicht');
+    expect(await screen.findByTestId('druck-ziel')).toHaveTextContent(
       '/einsaetze/1/personen/druck',
     );
   });
@@ -2171,14 +2215,6 @@ describe('PersonenPage — Einstieg in den Druck (LFH-727)', () => {
  * Einsatzleitung sieht den Kopf-Knopf; er öffnet die Schnellansicht und lädt erst dann.
  */
 describe('PersonenPage — Listenzugriffe (LFH-916)', () => {
-  function kopfAktionen() {
-    return waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
-  }
-
   it('öffnet für die Einsatzleitung die Listenzugriffe erst auf Klick', async () => {
     let abrufe = 0;
     server.use(
@@ -2197,8 +2233,8 @@ describe('PersonenPage — Listenzugriffe (LFH-916)', () => {
       }),
     );
     render(einsatzAktiv, [person]);
-    const kopf = await kopfAktionen();
-    const knopf = within(kopf).getByRole('button', { name: 'Listenzugriffe' });
+    const menue = await oeffneNebenwege();
+    const knopf = within(menue).getByRole('menuitem', { name: 'Listenzugriffe' });
     expect(abrufe).toBe(0);
 
     await userEvent.click(knopf);
@@ -2212,9 +2248,9 @@ describe('PersonenPage — Listenzugriffe (LFH-916)', () => {
     ['Beobachter', 'beobachter'],
   ] as const)('zeigt %s keinen Zugang', async (_name, rolle) => {
     render(einsatzFixture({ meine_rolle: rolle }), [person]);
-    const kopf = await kopfAktionen();
-    expect(within(kopf).getByRole('button', { name: 'CSV exportieren' })).toBeInTheDocument();
-    expect(within(kopf).queryByRole('button', { name: 'Listenzugriffe' })).toBeNull();
+    const menue = await oeffneNebenwege();
+    expect(within(menue).getByRole('menuitem', { name: 'CSV exportieren' })).toBeInTheDocument();
+    expect(within(menue).queryByRole('menuitem', { name: 'Listenzugriffe' })).toBeNull();
   });
 });
 
@@ -2389,6 +2425,11 @@ describe('PersonenPage · Sortieren und Filtern (LLH-1096)', () => {
 
   it('der Abschnitt ist der der aktuellen UHS', async () => {
     setzeViewportBreite(1600);
+    // Die Spalte ist seit LLH-2420 nicht in der Vorgabe; gemerkt eingeschaltet wie über „Spalten“.
+    localStorage.setItem(
+      'lfh:spalten:personen:alle',
+      JSON.stringify({ aus: [], an: ['abschnitt'] }),
+    );
     rendereMitOrt();
     await screen.findByText('Grün, Max');
     await kopfFilterWaehlen('Abschnitt', ['EA Nord (1)']);
@@ -2441,14 +2482,6 @@ describe('PersonenPage · Sortieren und Filtern (LLH-1096)', () => {
 describe('PersonenPage — PASS-Liste (LLH-1198)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  function kopfAktionen() {
-    return waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
-  }
-
   function zaehlePassAbrufe() {
     const abrufe = { pass: 0 };
     server.use(
@@ -2461,19 +2494,17 @@ describe('PersonenPage — PASS-Liste (LLH-1198)', () => {
   }
 
   async function oeffnePassDialog() {
-    const kopf = await kopfAktionen();
-    await userEvent.click(within(kopf).getByRole('button', { name: 'PASS-Liste' }));
+    await waehleNebenweg('PASS-Liste');
     return screen.findByRole('dialog', { name: 'PASS-Liste' });
   }
 
   it('die Einsatzleitung sieht genau einen PASS-Eintrag im Kopf', async () => {
     const abrufe = zaehlePassAbrufe();
     render(einsatzAktiv, [person]);
-    const kopf = await kopfAktionen();
-    expect(within(kopf).getAllByRole('button', { name: /PASS/ })).toHaveLength(1);
-    expect(within(kopf).queryByRole('link', { name: /PASS/ })).toBeNull();
+    const menue = await oeffneNebenwege();
+    expect(within(menue).getAllByRole('menuitem', { name: /PASS/ })).toHaveLength(1);
     // Die gewohnte Druckansicht bleibt daneben stehen.
-    expect(within(kopf).getByRole('link', { name: 'Druckansicht' })).toBeInTheDocument();
+    expect(within(menue).getByRole('menuitem', { name: 'Druckansicht' })).toBeInTheDocument();
     expect(abrufe.pass).toBe(0);
   });
 
@@ -2482,9 +2513,9 @@ describe('PersonenPage — PASS-Liste (LLH-1198)', () => {
     ['Beobachter', 'beobachter'],
   ] as const)('%s sieht keinen PASS-Eintrag', async (_name, rolle) => {
     render(einsatzFixture({ meine_rolle: rolle }), [person]);
-    const kopf = await kopfAktionen();
-    expect(within(kopf).getByRole('button', { name: 'CSV exportieren' })).toBeInTheDocument();
-    expect(within(kopf).queryByRole('button', { name: 'PASS-Liste' })).toBeNull();
+    const menue = await oeffneNebenwege();
+    expect(within(menue).getByRole('menuitem', { name: 'CSV exportieren' })).toBeInTheDocument();
+    expect(within(menue).queryByRole('menuitem', { name: 'PASS-Liste' })).toBeNull();
   });
 
   it('der Dialog nennt die Zweckbindung und führt zur Druckansicht', async () => {

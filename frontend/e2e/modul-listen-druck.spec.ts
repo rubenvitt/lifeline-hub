@@ -1,6 +1,7 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { einsatzAnlegen } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { waehleDruckweg } from './druckweg-kern';
 
 /**
  * Druck der Modul-Listen (LFH-727) gegen einen echten Server: Einstieg aus der Liste mit dem
@@ -59,7 +60,11 @@ test('Druck der Modul-Listen: Einstieg mit Filter, Kopf, Auswahl und Druckbild',
   // ── Personen: Einstieg aus der gefilterten Liste.
   await page.goto(`/einsaetze/${einsatzId}/personen?filter=betroffen`);
   await expect(page.getByText('Albers')).toBeVisible();
-  await page.getByRole('link', { name: 'Druckansicht' }).click();
+  // Die Druckansicht steht seit LLH-2420 (B1) hinter „Weitere“ im Seitenkopf.
+  await waehleDruckweg(page, {
+    name: 'Druckansicht',
+    weitere: 'Weitere Aktionen zu den Betroffenen',
+  });
   await expect(page).toHaveURL(new RegExp(`/personen/druck\\?filter=betroffen$`));
   await expect(drucken).toBeEnabled({ timeout: 30_000 });
   await expect(kopf).toContainText('Betroffenenliste');

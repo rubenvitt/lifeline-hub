@@ -10,6 +10,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   liste.png        frontend/src/pages/PersonenPage.tsx, frontend/src/personen/BetroffenenSeitenleiste.tsx,
  *                    frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx
  *   erfassen.png     frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx
+ *   raster.png       frontend/src/personen/Sichtungsboard.tsx, frontend/src/pages/PersonenPage.tsx
  *   kurzeingabe.png  frontend/src/personen/BetroffeneZeile.tsx
  *   verbleib.png     frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/VerbleibErfassung.tsx,
  *                    frontend/src/personen/RettungsmittelFeld.tsx
@@ -44,6 +45,15 @@ test.describe(KAPITEL, () => {
       page.getByRole('complementary', { name: 'Lagebild der Betroffenen' }),
     ).toBeVisible();
     await fotografiere(page, KAPITEL, 'liste');
+  });
+
+  test('Sichtungsraster mit einer Bahn je Kategorie', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/personen?ansicht=raster`);
+    await expect(page.getByTestId('board-karte').first()).toBeVisible();
+    await fotografiere(page, KAPITEL, 'raster');
   });
 
   test('Maske „Betroffene erfassen“', async ({ page }) => {
