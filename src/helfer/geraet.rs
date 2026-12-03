@@ -399,8 +399,7 @@ struct EinsatzZeile {
 
 /// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
 /// jüngster Beginn zuerst. Beendete, gelöschte, geschlossene und fremde fehlen, ebenso ein
-/// eingefrorener
-/// Spiegel: sein Abgleich ist beendet (`einsatz_spiegel.beendet_at`, etwa nach einem
+/// eingefrorener Spiegel: sein Abgleich ist beendet (`einsatz_spiegel.beendet_at`, etwa nach einem
 /// Führungswechsel an eine hier nicht gekoppelte Instanz) oder seine Org-Zuordnung widerrufen
 /// bzw. entfernt. Er bleibt `aktiv`, läuft aber nicht mehr (wie `spiegel::takt`).
 pub async fn einsaetze(
@@ -456,8 +455,7 @@ pub enum SelbstanmeldungStand {
 }
 
 /// Prüft einen Einsatz für ein Gerät der Organisation. 404, wenn er unbekannt, beendet, gelöscht,
-/// ein
-/// eingefrorener Spiegel (wie in [`einsaetze`]) oder einer anderen Organisation ist; die Antwort
+/// ein eingefrorener Spiegel (wie in [`einsaetze`]) oder einer anderen Organisation ist; die Antwort
 /// verrät nicht, welches davon. Liest über den Pool oder in der Schreibtransaktion.
 pub async fn selbstanmeldung_stand<'c, E>(
     db: E,

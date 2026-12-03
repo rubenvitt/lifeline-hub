@@ -444,7 +444,8 @@ enum NichtBeigetreten {
 /// ersetzt das neue Cookie sie nicht still. Sperren des Geräts beendet keine laufende Kopplung,
 /// nimmt aber dieses Beitreten (401, in der Transaktion noch einmal geprüft).
 ///
-/// 400 Profil ungültig; 404 Einsatz unbekannt, beendet oder einer anderen Organisation;
+/// 400 Profil ungültig; 404 Einsatz unbekannt, beendet, gelöscht, ein eingefrorener Spiegel oder
+/// einer anderen Organisation;
 /// 409 `{reason: "person_session"}` mit einer Personensitzung im Cookie,
 /// `{reason: "enrollment_closed"}` Selbstanmeldung aus, `{reason: "relay_unsupported"}` an einem
 /// Spiegel (bis LLH-2392); 422 Ziel fremd, `{reason: "person_tracking_needs_tracking"}`

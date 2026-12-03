@@ -1123,8 +1123,8 @@ impl BestaetigenBody {
 /// unbekannt; 409 abgelehnt oder beendet, Stammsatz schon disponiert, `{reason:
 /// "target_changed"}`, wenn das gespeicherte Ziel nicht `expected_target` ist, oder `{reason:
 /// "tracker_taken", holder}`, wenn das Ziel schon ein Ortungsgerät hat und `replace` fehlt; 422
-/// mehr als eine Kraft, Ziel oder Person fremd, erstes Bestätigen ohne `target` und `expected_target` bei einem
-/// Helfer mit Ziel, Ortungsgerät ohne Ziel, Stammsatz außer Dienst, `{reason:
+/// mehr als eine Kraft, Ziel oder Person fremd, erstes Bestätigen ohne `target` und
+/// `expected_target` bei einem Helfer mit Ziel, Ortungsgerät ohne Ziel, Stammsatz außer Dienst, `{reason:
 /// "tracking_not_requested"}` Ortungsgerät, obwohl die Kraft „Mich orten lassen“ nicht gewählt
 /// hat (die App sendet dann nicht).
 pub async fn bestaetigen(
