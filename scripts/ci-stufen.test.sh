@@ -326,8 +326,8 @@ echo "==> ci-stufen: ios-helfer.yml (TestFlight der Helfer-App)"
 pruefe "ios-helfer.yml: PR und Handstart" nur_ausloeser "$IOSHELFER" "pull_request workflow_dispatch "
 pruefe "ios-helfer.yml: PR nur bei labeled und synchronize" \
   enthaelt "$(kopf_code "$IOSHELFER")" "types: [labeled, synchronize]"
-pruefe "ios-helfer.yml: Jobs pr, herkunft, tag, verteilen" \
-  test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag verteilen "
+pruefe "ios-helfer.yml: Jobs pr, herkunft, tag, verteilen, store" \
+  test "$(job_ids "$IOSHELFER" | tr '\n' ' ')" = "pr herkunft tag verteilen store "
 hv="$(job "$IOSHELFER" verteilen)"
 pruefe "ios-helfer.yml: verteilen nach herkunft und tag" enthaelt "$hv" "needs: [herkunft, tag]"
 # Den Alpha-Tag lässt das Skript aus (testflight-verteilen.test.mjs, „CLI: Helfer-App am Alpha-Tag“).
@@ -340,6 +340,22 @@ pruefe "ios-helfer.yml: verteilen nimmt die Build-Nummer des Uploads" \
   enthaelt "$hv" "BUILD_NUMMER: \${{ needs.tag.outputs.build }}"
 pruefe "ios-helfer.yml: tag gibt die Build-Nummer weiter" \
   enthaelt "$(job "$IOSHELFER" tag)" "build: \${{ steps.hochladen.outputs.build }}"
+# Seit LLH-2384 (ADR-0154) bereitet `store` die App-Store-Version vor; welche Stände, entscheidet
+# das Skript (stabil immer, Beta nur mit dem Schalter `store`, Alpha nie;
+# appstore-vorbereiten.test.mjs, „CLI: Alpha nie …“). Eingereicht wird von Hand.
+hs="$(job "$IOSHELFER" store)"
+pruefe "ios-helfer.yml: store nach herkunft und tag" enthaelt "$hs" "needs: [herkunft, tag]"
+pruefe "ios-helfer.yml: store nur beim Handstart" gleich "$(job_if "$IOSHELFER" store)" \
+  "github.event_name == 'workflow_dispatch'"
+pruefe "ios-helfer.yml: store im Environment signatur" enthaelt "$hs" "environment: signatur"
+pruefe "ios-helfer.yml: store fährt appstore-vorbereiten.mjs" \
+  enthaelt "$hs" "node scripts/ios/appstore-vorbereiten.mjs"
+pruefe "ios-helfer.yml: store nimmt die Build-Nummer des Uploads" \
+  enthaelt "$hs" "BUILD_NUMMER: \${{ needs.tag.outputs.build }}"
+pruefe "ios-helfer.yml: store reicht den Schalter weiter" enthaelt "$hs" "STORE: \${{ inputs.store }}"
+pruefe "ios-helfer.yml: Schalter store ist aus, wenn nichts gesetzt ist" \
+  enthaelt "$(kopf_code "$IOSHELFER")" "default: false"
+pruefe "ios-helfer.yml: store reicht nie selbst zur Prüfung ein" fehlt "$hs" "reviewSubmissions"
 helfer_if="$(job_if "$IOSHELFER" pr)"
 for teil in "github.event.label.name == 'testflight-helfer'" \
   "contains(github.event.pull_request.labels.*.name, 'testflight-helfer')"; do
@@ -1436,6 +1452,7 @@ pruefe "signatur nur nach der Tag-Herkunft, nie am PR${v:+ (Befunde: $(tr '\n' '
 # fehlendes Environment fiele sonst erst am Release auf, wenn die Repo-Secrets gelöscht sind).
 for erwartet in desktop.yml:desktop:signatur android.yml:bauen:signatur ios.yml:testflight:signatur \
   ios.yml:verteilen:signatur android-helfer.yml:tag:signatur ios-helfer.yml:tag:signatur \
+  ios-helfer.yml:verteilen:signatur ios-helfer.yml:store:signatur \
   ios-helfer.yml:pr:helfer-pr release.yml:release:release kanal-nachziehen.yml:nachziehen:release \
   stau-waechter.yml:waechter:release pflichtnummern.yml:setzen:pruefung migrationen-kanal.yml:offene-prs:pruefung; do
   IFS=: read -r d id umg <<< "$erwartet"

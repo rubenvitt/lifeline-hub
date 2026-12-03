@@ -71,5 +71,6 @@ Auftragsempfang.
 Eine Organisation gibt Helfenden zwei feste Links (TestFlight, APK des Kanals), auch als QR-Code;
 die Android-App hält sich danach selbst aktuell. Beide Android-Apps teilen einen Updater, eine
 Änderung dort trifft beide. Gekoppelte Helfende aktualisieren nur selbst über den Hinweis. Der
-iPhone-Weg bleibt TestFlight mit 90 Tagen Ablauf und Beta-App-Review; der App Store ist eine
-Folgeaufgabe (LLH-2384).
+iPhone-Weg bleibt TestFlight mit 90 Tagen Ablauf und Beta-App-Review; den App Store für stabile
+Server regelt
+[ADR-0154](ADR-0154-die-iphone-helfer-app-kommt-nicht-gelistet-aus-dem-app-store-testflight-bleibt-fuer-beta.md).

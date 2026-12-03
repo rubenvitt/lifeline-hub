@@ -96,6 +96,38 @@ a:hover {
   text-wrap: pretty;
 }
 
+/* Fließtext mit Zwischenüberschriften (Helfer-App, Datenschutz; LLH-2384). */
+.rechtstext {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--lfh-gedaempft);
+}
+
+.rechtstext h2 {
+  margin: 24px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lfh-text);
+}
+
+.rechtstext p,
+.rechtstext ul {
+  margin: 0;
+}
+
+.rechtstext ul {
+  padding-left: 20px;
+}
+
+.rechtstext strong {
+  color: var(--lfh-text);
+  font-weight: 600;
+}
+
 /* Fugenraster: Zellen mit 1 px Abstand auf Linienfarbe, die Fuge zeichnet die Zelle. */
 .fugenraster {
   display: grid;

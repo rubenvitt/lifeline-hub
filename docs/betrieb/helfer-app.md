@@ -20,7 +20,7 @@ Quellcode und Regeln: `ios/Helfer/` ([`ios/Helfer/AGENTS.md`](../../ios/Helfer/A
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
-| Verteilung | TestFlight: „Intern“ (alle Stände), „Extern“ mit öffentlichem Link (Beta, stabil) | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
+| Verteilung | App Store „nicht gelistet“ (stabil, [App Store](#app-store-iphone)); TestFlight: „Intern“ (alle Stände), „Extern“ mit öffentlichem Link (Beta, stabil) | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
 | Signierung | App-Store-Connect-API-Schlüssel (`APP_STORE_CONNECT_*`), automatisch | derselbe Keystore wie die Lifeline-App (`ANDROID_KEY*`) |
 | Version | `scripts/ios/helfer-version.sh` (`HELFER_VERSION`, einzige Stelle) | dieselbe Quelle (`versionName` in `android/helfer/build.gradle.kts`) |
 
@@ -43,16 +43,24 @@ orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorhe
 
 Eine Organisation gibt Helfenden zwei feste Links, auch als QR-Code; die Seite hinter dem QR der
 Einladung (`/helfer`, `frontend/src/geraet/helferBezug.ts`) zeigt beide unter „Noch keine App?“
-(LLH-2373, [ADR-0150](../architektur/entscheidungen/ADR-0150-helfende-bekommen-die-helfer-app-ueber-einen-oeffentlichen-testflight-link-und-apk-kanaele-mit-selbst-updater.md)).
+(LLH-2373, [ADR-0150](../architektur/entscheidungen/ADR-0150-helfende-bekommen-die-helfer-app-ueber-einen-oeffentlichen-testflight-link-und-apk-kanaele-mit-selbst-updater.md);
+App Store LLH-2384, [ADR-0154](../architektur/entscheidungen/ADR-0154-die-iphone-helfer-app-kommt-nicht-gelistet-aus-dem-app-store-testflight-bleibt-fuer-beta.md)).
 Vorab, ohne laufende Einladung, gibt sie die Seite **„Helfer-App“ der Website** weiter
 (`https://lifeline-hub.de/helfer-app/`, LLH-2385): TestFlight-Link und die feste APK je Kanal
 (Wahl Stabil, Beta, Alpha; Vorgabe Beta), je als QR-Code mit drei Schritten, druckbar als Blatt
 mit dem gewählten Kanal. Die Weiche verweist mit „Installationsanleitung“ dorthin. Die Links der
 Website sind eine Kopie (`website/src/daten/helfer-app.json`); ändert sich ein Link in
 `helferBezug.ts`, schlägt der Wächter `helferBezug.guard.test.ts` an, bis die Kopie nachgezogen ist.
+Dieselbe Seite ist mit ihrem Abschnitt „Hilfe“ die Support-URL im App Store; Datenschutz:
+`https://lifeline-hub.de/datenschutz/helfer-app/` (Anbieterangaben in `website/src/daten/anbieter.ts`).
 
-- **iPhone:** über TestFlight, nicht im App Store. Der Bau lädt jeden Stand in die App „Lifeline
-  Helfer“ in App Store Connect.
+- **iPhone, stabiler Server:** aus dem **App Store**, „nicht gelistet“: nur über den Link
+  `https://apps.apple.com/app/id6838950939`, nicht in Suche und Charts, ohne TestFlight und ohne
+  90-Tage-Ablauf. Die Weiche zeigt „iPhone: App Store“, sobald `HELFER_APPSTORE_LINK` in
+  `helferBezug.ts` steht (nach Apples erster Freigabe, [App Store](#app-store-iphone)); bis dahin
+  TestFlight.
+- **iPhone, Alpha- und Beta-Server:** über TestFlight. Der Bau lädt jeden Stand in die App
+  „Lifeline Helfer“ in App Store Connect.
   - Gruppe **„Intern“** verteilt automatisch jeden Stand (nur Mitglieder des Teams, die dort
     eingetragen sind).
   - Gruppe **„Extern“** bekommt nur Beta- und stabile Stände, mit **öffentlichem Link**
@@ -97,6 +105,9 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   testen“, reicht zur Beta-Prüfung ein und schaltet den öffentlichen Link ein. Den Link schreibt er
   in die Zusammenfassung des Laufs. Vor der ersten bestandenen Beta-Prüfung lehnt Apple das
   Einschalten ab; der Lauf bleibt grün und meldet „noch aus“. Am Alpha-Tag endet der Job sofort.
+  Daneben bereitet der Job `store` (Ubuntu, Environment `signatur`) am stabilen Tag die
+  App-Store-Version vor, am Beta-Tag nur mit dem Schalter **`store`** beim Handstart
+  ([App Store](#app-store-iphone)).
 - **Android, Tag** (`android-helfer.yml`, Job `tag`): `:helfer:assembleRelease` mit dem
   Keystore der Lifeline-App und dem Tag als `HELFER_RELEASE`, prüft Signatur und Paket und legt
   die APK als Artefakt `android-helfer-apk` ab. `versionCode` ist die Laufnummer plus 1000. Fehlt
@@ -116,6 +127,68 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 - **PRs aus Forks** haben keine Secrets; der iOS-Lauf bricht dort mit einer Meldung ab.
 - Die Prüfungen der Kerne (`swift test`, Kotlin-Tests, Bildschirmbilder `android-helfer-bilder`)
   laufen im Gate bzw. in `android-pruefung.yml`, nicht in diesen beiden Workflows.
+
+## App Store (iPhone)
+
+LLH-2384, [ADR-0154](../architektur/entscheidungen/ADR-0154-die-iphone-helfer-app-kommt-nicht-gelistet-aus-dem-app-store-testflight-bleibt-fuer-beta.md).
+Die App steht **„nicht gelistet“** im App Store (Unlisted App Distribution): volle App-Review wie
+jede Store-App, aber nur über den direkten Link zu finden. Sie taugt nur mit der Einladung einer
+Organisation; öffentlich gelistet fände sie jeder, ohne etwas damit anfangen zu können. TestFlight
+bleibt für Alpha und Beta daneben.
+
+**Was der Workflow tut.** Der Job `store` in `ios-helfer.yml` fährt
+`scripts/ios/appstore-vorbereiten.mjs`: stabile Tags immer, Beta-Tags nur mit dem Schalter `store`
+(„Run workflow“ an `ios-helfer.yml`, Ref der Beta-Tag, Häkchen „Beta-Tag auch für den App Store
+vorbereiten“), Alpha-Tags nie. Er
+
+- legt die Version `HELFER_VERSION` (`scripts/ios/helfer-version.sh`) an oder nimmt die offene
+  Version (eine offene mit anderer Nummer benennt er um), Freigabe „automatisch nach der Prüfung“;
+- wartet auf Apples Verarbeitung und hängt den Build des Laufs an;
+- setzt die Texte aus `ios/Helfer/Store/` (Beschreibung, Werbetext, Schlüsselwörter,
+  Support-URL; Untertitel und Datenschutz-URL an den App-Infos; ab der zweiten Version
+  „Neuerungen“ aus `neuerungen.txt`);
+- füllt leere Review-Notizen mit der Vorlage `review-notizen.txt`, überschreibt aber nie
+  vorhandene;
+- reicht **nicht** ein. Die Zusammenfassung des Laufs nennt die Schritte von Hand.
+
+Liegt die Version schon bei Apple (in Prüfung, wartet auf Freigabe) oder war sie im Store, ändert
+der Job nichts und bleibt grün: dann `HELFER_VERSION` anheben (Apple gibt je Version nur einmal
+frei). Neue Stände derselben Version erreichen den Store also nicht von selbst; der Store bekommt
+einen Stand nur, wenn sich die Version der App ändert.
+
+**Einreichen (je Version, von Hand):**
+
+1. Auf einem Testserver mit eingeschalteter Ortung eine Helfer-Einladung erzeugen (Gültigkeit
+   72 Stunden, [Helfer anmelden](../anwender/kapitel/helfer-anmelden.md)).
+2. App Store Connect → Lifeline Helfer → Version: in den Review-Notizen die Zeile `Zugang: <…>`
+   durch Serveradresse und Code ersetzen; Kontaktdaten der App-Review prüfen.
+3. „Zur Prüfung einreichen“. Während der Prüfung den Testserver mehrmals am Tag ansehen und
+   wartende Helfer bestätigen: die Review kommt sonst nicht über „Wartet auf Bestätigung“
+   hinaus. Läuft die Einladung ab, bevor Apple prüft, eine neue erzeugen und die Notiz ändern.
+   Einen Zugang ohne diesen Handgriff klärt LLH-2405.
+4. Nach bestandener Prüfung gibt Apple die Version selbst frei.
+
+**Einmalig zur ersten Version:**
+
+- **App-Datenschutz** (App → App-Datenschutz) genau wie das Privacy-Manifest der App
+  (`ios/Helfer/App/PrivacyInfo.xcprivacy`), wie bei der Lifeline-App (LLH-2071): „Genauer
+  Standort“, Zweck „App-Funktionalität“, mit der Identität verknüpft, kein Tracking. Ob das
+  Profil (Name, Telefon) dazugehört, klärt LLH-2404; Manifest und Angabe ändern sich nur
+  gemeinsam.
+- **Bildschirmbilder** 6,9″ (1320 × 2868): auf einem Mac im Simulator „iPhone 17 Pro Max“ die
+  UI-Tests der Helfer-App fahren (`-HelferTestzustand <seite>`, Seiten Start, Anmelden,
+  Angemeldet, Aufträge) oder die Seiten dort öffnen und mit `xcrun simctl io booted screenshot`
+  aufnehmen; in App Store Connect hochladen.
+- **Altersfreigabe** ausfüllen (keine der Inhaltsfragen trifft zu), Kategorie
+  „Dienstprogramme“, Preis kostenlos.
+- **„Nicht gelistet“ beantragen**: nach dem ersten Einreichen als Kontoinhaber das Formular
+  [Unlisted App Distribution](https://developer.apple.com/support/unlisted-app-distribution/)
+  ausfüllen (App-Name, App-ID 6838950939). Apple lehnt Beta- und Vorabstände ab; die Vorlage der
+  Review-Notizen nennt den Wunsch schon. Lehnt Apple den Antrag ab, bleibt die App öffentlich
+  gelistet; ein neuer Antrag ist möglich.
+- **Nach der ersten Freigabe** `HELFER_APPSTORE_LINK` in `frontend/src/geraet/helferBezug.ts`
+  auf `https://apps.apple.com/app/id6838950939` setzen; ab dann zeigt die Weiche stabilen
+  Servern den App Store.
 
 ## Updates (Android)
 
@@ -167,7 +240,8 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 5. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die
    Helfer-App kommen keine neuen hinzu ([Environments](environments.md)).
-6. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
+6. App Store: [App Store](#app-store-iphone), „Einmalig zur ersten Version“.
+7. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
    `android-helfer-stabil` ausnehmen, sonst kann der erste Lauf die Kanal-Releases nicht anlegen
    (Befehl unter [Environments](environments.md), „Helfer-Kanäle nachtragen“).
 
