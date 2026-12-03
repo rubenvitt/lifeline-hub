@@ -508,22 +508,22 @@ Diese Punkte lässt die Spec offen oder sie passen nicht zum Code. Mit ★ marki
   - `src/AGENTS.md` (Abschnitte „Helfergerät“ und „Instanzkopplung“)
   - `frontend/src/api/openapi.json`, `frontend/src/api/types.generated.ts` (erzeugt)
 
-- [ ] **Step 1:** ADR-0153 bekommt den Abschnitt „Nachtrag LLH-2392: Vermittlung“ mit Entscheidungen 1–10 in je einem Satz.
+- [x] **Step 1:** ADR-0153 bekommt den Abschnitt „Nachtrag LLH-2392: Vermittlung“ mit Entscheidungen 1–10 in je einem Satz.
   - `gilt_fuer` ergänzt um `src/helfer/vermittlung/**`.
   - Prüfungen neu:
     - `verbiete 'tracing::[a-z]+!\(.*[%?( ](name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung)[ ,=)]' 'src/helfer/vermittlung/**'`
     - `verbiete 'INSERT INTO|UPDATE |CREATE TABLE' 'src/helfer/vermittlung/positionen.rs'`
     - `verlange 'helfer_vermittlung_ausgang' 'src/instanz/spiegel/art.rs'`
-- [ ] **Step 2:** `src/AGENTS.md`:
+- [x] **Step 2:** `src/AGENTS.md`:
   - „Helfergerät“:
     - Vermittelte Kopplung (`vermittelt_an`) schreibt nie in den Spiegel.
     - Neue Handlungen einer Helfer-Route brauchen einen Zweig für vermittelte Kopplungen und eine Meldung.
     - Positionen nur im Speicher.
   - „Instanzkopplung“: Fähigkeit `helfer_vermittlung`, die sechs Paketfelder, Quittung über `id` bzw. Kennung.
-- [ ] **Step 3:** `scripts/check-typ-codegen.sh`, die erzeugten Dateien committen. Frontend nur ändern, wenn `pnpm typecheck` es verlangt.
-- [ ] **Step 4:** Grün:
+- [x] **Step 3:** `scripts/check-typ-codegen.sh`, die erzeugten Dateien committen. Frontend nur ändern, wenn `pnpm typecheck` es verlangt.
+- [x] **Step 4:** Grün:
   - `scripts/check-architektur.sh`
   - `scripts/check-migrationen.sh`
   - `./scripts/check-all.sh --geaendert --ohne-e2e`
   - Umgebungsbedingte Rotstellen gegen `alpha` gegenprüfen.
-- [ ] **Step 5: Commit** `docs(helfer): ADR-0153 Nachtrag Vermittlung, Regeln, Typen (LLH-2392)`. Plan abhaken. Push und PR nur auf Anweisung.
+- [x] **Step 5: Commit** `docs(helfer): ADR-0153 Nachtrag Vermittlung, Regeln, Typen (LLH-2392)`. Plan abhaken. Push und PR nur auf Anweisung.

@@ -5,6 +5,7 @@ status: vorgeschlagen
 datum: 2026-12-02
 gilt_fuer:
   - src/helfer/**
+  - src/helfer/vermittlung/**
   - src/routes/helfer*.rs
   - migrations/*helfer_geraet*.sql
 herleitung:
@@ -38,6 +39,9 @@ dieselbe Grenze hat.
 ```sh
 verlange '^(pub )?const HELFERGERAET_ROUTEN' 'src/helfer/geraet.rs'
 verbiete '(telefon|qualifikation)' 'migrations/*helfer_geraet*.sql'
+verbiete 'tracing::[a-z]+!\(.*[%?( ](name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung)[ ,=)]' 'src/helfer/vermittlung/**'
+verbiete 'INSERT INTO|UPDATE |CREATE TABLE' 'src/helfer/vermittlung/positionen.rs'
+verlange 'helfer_vermittlung_ausgang' 'src/instanz/spiegel/art.rs'
 ```
 
 ## Kontext
@@ -56,3 +60,19 @@ Kopplung zu beenden (die führt die Leitung). Die Einsatzleitung behält die Bes
 Qualifikationen und Telefon liegen nur auf dem Handy und gehen bei jeder Anmeldung mit; am Server
 stehen sie nur an der Kopplung. Läuft ein Einsatz an einem ELW, hängt die Liste dort an der
 Vermittlung der Heimat; ohne sie bleibt „nur vor Ort per QR“.
+
+## Nachtrag LLH-2392: Vermittlung
+
+Die Umsetzung weicht an fünf Stellen (★) von der freigegebenen Spec ab; Ruben hat das vor der
+Umsetzung freigegeben. Die Fähigkeit heißt `helfer_vermittlung`.
+
+1. ★ Eine ferne Kopplung am ELW hängt an einem Stellvertreter-Gerätekonto (ohne Sitzung und Code), weil `geraet_kopplung.benutzer_id` und `erstellt_von` `NOT NULL` sind und ETB, Entlassen und `status_folgt` einen Akteur brauchen.
+2. ★ `widerrufe_am_spiegel` bekommt keine Ausnahme: Vermittelte Kopplungen enden nur dort, wo der Einsatz endet (Abschluss, Wiedereröffnung, verpasster Abschluss), und das ELW beendet seine fernen Kopplungen beim Abschluss selbst.
+3. ★ Das ELW meldet Entscheide als aktuellen Stand je ferner Kopplung statt als Ereignis; der Hub quittiert über `helfer_entscheid_quittungen`.
+4. ★ Der Hub nimmt `join`, Ziel, Pause und Quittung ab 500 offenen Meldungen je Einsatz nicht mehr an (503 `relay_backlog`) und löscht Meldungen nach 24 Stunden ohne Zustellung; „Ich bin raus“ und Abmelden gehen immer.
+5. ★ Den Grund „Führung gewechselt“ liest die App nach dem Ende aus `GET /api/helper-devices/me` als `last_end_reason` (`lead_changed`), weil die Kopplungssitzung dann weg ist.
+6. Vermittelt wird nur `join`; einen Einsatz-QR gibt es am Spiegel nicht, weil `helfer_einladung` nicht gespiegelt wird.
+7. Jede Meldung trägt eine `id` (die des Ausgangs); das ELW merkt sich je ferner Kopplung die höchste verarbeitete `id`, verwirft Wiederholungen und quittiert unbekannte Arten, ohne sie auszuführen.
+8. Der Hub beendet seine vermittelten Kopplungen in `fuehrung::richte_aus`, wenn er selbst Führer wird oder der Spiegel sich an ein anderes ELW hängt; am ELW tut das `werde_spiegel`; beide setzen `ende_grund = 'lead_changed'`.
+9. Der Hub sendet Aufträge nur an vermittelte Kopplungen, deren Ziel eine in dieser Übernahme neu angelegte Empfängerzeile trifft, und setzt `helfer_gesendet` am Spiegel nie; so entsteht keine doppelte Zustellung.
+10. Das ELW legt keine ferne Kopplung an, wenn es den Einsatz nicht führt oder dieser nicht `aktiv` ist (Meldung quittiert und verworfen, das Gerät läuft am Hub in die 2-Stunden-Frist); ist die Selbstanmeldung aus, entsteht die Kopplung gleich als `abgelehnt`.

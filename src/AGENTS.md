@@ -880,6 +880,15 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   Org-QR (`rate_limit::code::Weg::HelferGeraet`).
 - **Der Server speichert den Schlüssel nur als Hash** und am Gerät kein Profil: Name,
   Qualifikationen und Telefon stehen nur an der Helfer-Kopplung, nie an `helfer_geraet`.
+- **Eine vermittelte Kopplung (`geraet_kopplung.vermittelt_an`) schreibt nie in den Spiegel**
+  (LLH-2392). Der Einsatz gehört dem ELW; der Hub hält nur Gerätekonto, Sitzung und Push und gibt
+  Anmeldung, Ziel, „Ich bin raus“ und Position über `helfer::vermittlung` weiter.
+- **Eine neue Handlung einer Helfer-Route braucht einen Zweig für vermittelte Kopplungen und eine
+  Meldung** (`helfer_vermittlung_ausgang`, `art` im CHECK der Migration). Ohne beides wirkt sie
+  am Hub ins Leere oder verändert den Spiegel.
+- **Positionen vermittelter Kopplungen liegen nur im Speicher** (`vermittlung/positionen.rs`,
+  Verfall nach `POSITION_ALTER_MAX`): kein SQL dort, nichts auf der Platte. Kein Log mit Name,
+  Telefon, Qualifikationen, Koordinaten, `daten` oder Kennung.
 
 ## Backend — Instanzkopplung (LLH-1490)
 
@@ -905,6 +914,15 @@ Herleitung in
   4 → 6 mit den englischen Wegen (LLH-2053, harter Schnitt in der Alpha, ADR-0097): Zwischen 4
   und 6 geht auch Melden nicht; ein unsigniertes 404 beim Melden oder Einlösen heißt „anderer
   Softwarestand“ (`melden::deute_unsigniert`, `routes::instanz`). Ab 1.0.0 bleibt ein umbenannter Weg als Alias erreichbar.
+- **Fähigkeit `helfer_vermittlung`** (LLH-2392, ADR-0153): `MeldenAnfrage` nennt sie, die
+  erreichte Seite merkt sie in `instanz_kopplung.gegenueber_helfer_vermittlung`. Ohne sie
+  antwortet `join` mit 409 `relay_unsupported`. Das `SpiegelPaket` trägt sechs Felder, alle
+  `#[serde(default, skip_serializing_if = "Vec::is_empty")]`, ein älteres Gegenüber überliest sie:
+  Hub an ELW `helfer_meldungen`, `helfer_entscheid_quittungen`, `helfer_positionen`; ELW an Hub
+  `helfer_meldung_quittungen`, `helfer_entscheide`, `helfer_positionen_gewuenscht`. Quittiert
+  wird eine Meldung über ihre `id` (= `helfer_vermittlung_ausgang.id`), ein Entscheid über seine
+  `ferne_kennung`; bis dahin bleibt der Eintrag im Ausgang. Die Tabelle
+  `helfer_vermittlung_ausgang` steht in `spiegel::art::AUSGENOMMEN`.
 - **Unterschriftsschlüssel** (`auth::unterschrift`) liegen getrennt von `webauthn_credential` und
   haben einen eigenen User-Handle: der Anmeldeweg liest sie nie. Neue Schlüssel nimmt eine
   gekoppelte Instanz nur mit Gegenzeichnung eines bekannten an (`repo::accept_lieferungen`); wer ein
