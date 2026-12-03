@@ -42,7 +42,7 @@ interface PlanungWire {
   bloecke: { id: number; posten_id: number | null; personen: { name: string }[] }[];
 }
 
-test('Vorplanung: anlegen, Posten, Helfer, Schichten erzeugen, einteilen, Befund', async ({
+test('Vorplanung: anlegen, Posten, Helfer, Blöcke erzeugen, einteilen, Befund', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -86,10 +86,11 @@ test('Vorplanung: anlegen, Posten, Helfer, Schichten erzeugen, einteilen, Befund
   await helfer.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(helfer).toBeHidden();
 
-  // ── Schichten erzeugen nach der Schichtlänge des Postens ─────────────────────────────────────
+  // ── Blöcke erzeugen nach der Schichtlänge des Postens (unter „Mehr“, LLH-2418) ───────────────
   await page.getByRole('tab', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Schichten erzeugen' }).click();
-  const erzeugen = page.getByRole('dialog', { name: 'Schichten erzeugen' });
+  await page.getByRole('button', { name: /^Mehr zum / }).click();
+  await page.getByRole('menuitem', { name: 'Blöcke erzeugen' }).click();
+  const erzeugen = page.getByRole('dialog', { name: 'Blöcke erzeugen' });
   await erzeugen.getByRole('combobox', { name: 'Posten' }).click();
   // Die sichtbare Zeile, nicht das versteckte Vorleser-Element mit `role="option"`.
   await page
@@ -99,7 +100,7 @@ test('Vorplanung: anlegen, Posten, Helfer, Schichten erzeugen, einteilen, Befund
   await expect(erzeugen.getByPlaceholder('4 h (Vorgabe)')).toBeVisible();
   await erzeugen.getByPlaceholder('Beginn').fill(`${tag} 08:00`);
   await erzeugen.getByPlaceholder('Ende').fill(`${tag} 16:00`);
-  await erzeugen.getByRole('button', { name: 'Schichten erzeugen' }).click();
+  await erzeugen.getByRole('button', { name: 'Blöcke erzeugen' }).click();
   await expect(erzeugen).toBeHidden();
   const raster = page.getByRole('region', { name: 'Planung' });
   const bloecke = raster.locator('[data-lfh="schichtplan-block"]');

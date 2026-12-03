@@ -52,6 +52,8 @@ export interface RasterBlock {
   bis: number;
   /** Inhalt des Blocks: die Personen oder „unbesetzt“. */
   text: string;
+  /** Zahl der Personen; ein kurzer Block zeigt nur Beginn und diese Zahl (LLH-2418, A5). */
+  anzahl?: number;
   ampel: Ampel;
   ampelWort: string;
 }

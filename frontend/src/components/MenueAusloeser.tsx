@@ -11,7 +11,7 @@
  */
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconPunkteSenkrecht } from '../icons';
+import { IconChevronRunter, IconPunkteSenkrecht } from '../icons';
 
 /** Ein Eintrag des gebündelten Menüs. */
 export interface MenueEintrag<K extends string = string> {
@@ -64,6 +64,11 @@ export interface MenueAusloeserProps<K extends string = string> {
    * alle Einträge, meldet er „zu“.
    */
   onOffenAenderung?: (offen: boolean) => void;
+  /**
+   * Sichtbares Wort statt ⋮ (etwa „Mehr“ in einer Werkzeugzeile, LLH-2418): ein Knopf mit dem Wort
+   * und einem Winkel. `zugaenglicherName` bleibt der vorgelesene Name.
+   */
+  label?: string;
 }
 
 export function MenueAusloeser<K extends string = string>({
@@ -73,6 +78,7 @@ export function MenueAusloeser<K extends string = string>({
   gesperrt,
   laeuft,
   onOffenAenderung,
+  label,
 }: MenueAusloeserProps<K>) {
   const [offen, setOffen] = useState(false);
   const isLeer = eintraege.length === 0;
@@ -126,17 +132,26 @@ export function MenueAusloeser<K extends string = string>({
         }}
       >
         {/* Kein `size`: die Höhe kommt aus `controlHeight` und zieht mit der Dichtestufe mit. */}
-        <Button
-          type="text"
-          disabled={gesperrt}
-          loading={laeuft}
-          aria-label={zugaenglicherName}
-          icon={
+        {label != null ? (
+          <Button disabled={gesperrt} loading={laeuft} aria-label={zugaenglicherName}>
+            {label}
             <span aria-hidden="true" style={{ display: 'inline-flex' }}>
-              <IconPunkteSenkrecht />
+              <IconChevronRunter />
             </span>
-          }
-        />
+          </Button>
+        ) : (
+          <Button
+            type="text"
+            disabled={gesperrt}
+            loading={laeuft}
+            aria-label={zugaenglicherName}
+            icon={
+              <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                <IconPunkteSenkrecht />
+              </span>
+            }
+          />
+        )}
       </Dropdown>
     </span>
   );

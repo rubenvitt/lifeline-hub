@@ -1,9 +1,8 @@
 import { dauer } from '../anzeige/dauer';
-import { IconStift } from '../icons';
 import { Alert, App, Breadcrumb, Button, Flex, Spin, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLinkClickHandler, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   aendereSchicht,
   beginneSchicht,
@@ -12,7 +11,6 @@ import {
   listeAbloesungen,
   listeAbloesungVorgaben,
   nimmVollzugZurueck,
-  setzeAbloesungVorgabe,
   vollzieheAbloesung,
 } from '../api/abloesungen';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
@@ -20,7 +18,7 @@ import { listeEinheiten } from '../api/einheiten';
 import { listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeEinheitenPerioden } from '../api/kraefteZeitachse';
 import { einsatzKeys } from '../api/queryKeys';
-import type { Abloesung, AbloesungStatus, AbloesungVorgabe } from '../api/types';
+import type { Abloesung, AbloesungStatus } from '../api/types';
 import AbloesungKarte from '../abloesung/AbloesungKarte';
 import {
   abloeserIds,
@@ -39,7 +37,6 @@ import { listeEinsatzPersonal } from '../api/einsatzPersonal';
 import OhneSchichtKarte from '../abloesung/OhneSchichtKarte';
 import SchichtplanAnsicht from '../abloesung/schichtplan/SchichtplanAnsicht';
 import { useSchichtplanAusgabe } from '../abloesung/schichtplan/ausgabe/useSchichtplanAusgabe';
-import SchichtplanEinlesen from '../abloesung/schichtplan/SchichtplanEinlesen';
 import {
   AbloeserDialog,
   RhythmusDialog,
@@ -50,6 +47,7 @@ import {
 
 import { verbleibRaeume } from '../abloesung/verbleib';
 import { folgtPlan } from '../abloesung/lautPlan';
+import { planungAufhebenBody } from '../abloesung/taktgeber';
 import { planungWarnungText } from '../abloesung/planungWarnung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { countFaellige } from '../abloesung/einstufung';
@@ -59,7 +57,7 @@ import {
   ohneSchichtZuflussText,
   type OhneSchicht,
 } from '../abloesung/ohneSchicht';
-import { formatRegel, formatRegelKurz } from '../abloesung/schichtmodellText';
+import { formatRegelKurz } from '../abloesung/schichtmodellText';
 import { useUhr } from '../abloesung/useUhr';
 import {
   eingeordnet,
@@ -78,15 +76,7 @@ import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { SeitenLeer } from '../components/SeitenZustand';
 import { angehaltenOhneStand, ohneStand as abrufOhneStand } from '../api/abrufZustand';
-import {
-  Paneel,
-  PaneelZeile,
-  Sammelbanner,
-  sammelbannerKurz,
-  Segmentleiste,
-  Stapel,
-  useRollen,
-} from '../components/instrument';
+import { Sammelbanner, sammelbannerKurz, Segmentleiste, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
 import { freigabeVon, istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
@@ -110,8 +100,6 @@ import { flaeche } from '../theme/tokens';
 import { useAdressWert } from '../routing/useAdressWert';
 import { useAdressAenderung } from '../routing/useLinkAuftrag';
 
-const { Text } = Typography;
-
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
 const abloesungRechteText = einsatzRechteGrund;
 
@@ -127,10 +115,8 @@ type Vergangen = 'abgeloest' | 'beendet';
 /** Werte von `?vergangen=` (LLH-1826); exhaustiv, Vorgabe `abgeloest`. */
 const VERGANGEN_ERLAUBT: Record<Vergangen, true> = { abgeloest: true, beendet: true };
 
-type Rhythmusziel =
-  /** `vorgabe`: was bei leerem Feld gilt, schon als Platzhalter (Abschnitt vor Einsatz). */
-  | { art: 'schicht'; schicht: Abloesung; vorgabe: string | undefined }
-  | { art: 'abschnitt'; vorgabe: AbloesungVorgabe };
+/** `vorgabe`: was bei leerem Feld gilt, schon als Platzhalter (Abschnitt vor Einsatz). */
+type Rhythmusziel = { art: 'schicht'; schicht: Abloesung; vorgabe: string | undefined };
 
 /**
  * So lange trägt eine per `?schicht=` angesprungene Karte die Hervorhebung (LLH-1131 Teil II):
@@ -291,7 +277,7 @@ export default function AbloesungPage() {
     ? formatRegelKurz(einsatzModell, konventionen)
     : undefined;
   const einsatzVorgabePfad = einsatzEinstellungenPfad(einsatzId, 'abloesung');
-  const zurEinsatzVorgabe = useLinkClickHandler<HTMLElement>(einsatzVorgabePfad);
+  const navigate = useNavigate();
   const darfSchreiben = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
 
   // Einheiten und ihre Zeitachse gehören dem Modul Einheiten: ohne dessen Freigabe keine Anfrage
@@ -701,6 +687,20 @@ export default function AbloesungPage() {
       zeigeRueckgaengig(message, text, () => rueckgaengigMut.mutate(v.abgeloest.id));
     },
   });
+  // „Planung aufheben“ direkt an der Karte (LLH-2418, A1): kein Dialog, der einen Fehler zeigte,
+  // also steht der Grund wie bei der Rücknahme an genau dieser Karte.
+  const planungAufhebenMut = useMutation({
+    mutationFn: (a: Abloesung) => aendereSchicht(einsatzId, a.id, planungAufhebenBody(a)),
+    onMutate: (a) => kartenFehler.beginne(a.id),
+    onSuccess: () => {
+      message.success('Planung aufgehoben');
+      void invalidiere();
+    },
+    onError: (e, a) => {
+      kartenFehler.melde(a.id, e, 'Planung nicht aufgehoben');
+      void invalidiere();
+    },
+  });
   const aendernMut = useMutation({
     mutationFn: ({
       abloesungId,
@@ -729,23 +729,6 @@ export default function AbloesungPage() {
       }
       await invalidiere();
       ordneEin((s) => s.id === a.id);
-    },
-  });
-  const vorgabeMut = useMutation({
-    mutationFn: ({ abschnittId, minuten }: { abschnittId: number; minuten: number | null }) =>
-      setzeAbloesungVorgabe(einsatzId, abschnittId, minuten),
-    // Eine neue Vorgabe schreibt der Server nur in die Schichten ihres Abschnitts, die ihr folgen
-    // (`rhythmus_quelle = 'abschnitt'`); eine entfernte lässt jede Schicht stehen. Genau diese
-    // werden eingeordnet — eine fremd umgeordnete Schicht mit eigenem Rhythmus bleibt eingefroren.
-    // Nach dem Refetch, wie bei `aendernMut`.
-    onSuccess: async (_, { abschnittId, minuten }) => {
-      message.success('Rhythmus-Vorgabe gespeichert');
-      if (minuten == null) {
-        void invalidiere();
-        return;
-      }
-      await invalidiere();
-      ordneEin((s) => s.abschnitt_id === abschnittId && s.rhythmus_quelle === 'abschnitt');
     },
   });
 
@@ -837,11 +820,21 @@ export default function AbloesungPage() {
       }
       metaPlatzhalter="0 laufend · 0 fällig"
       dataUpdatedAt={laufendQuery.dataUpdatedAt}
-      weitere={
-        wirksam === 'plan'
-          ? { name: 'Weitere Aktionen zum Schichtplan', eintraege: ausgabe.nebenwege }
-          : undefined
-      }
+      // Vorgaben (Schichtmodell, Schichtlänge je Abschnitt, Dienst und Ruhe) stehen an einem Ort,
+      // in den Einstellungen des Einsatzes (LLH-2418, A4); hier nur der Sprung dorthin.
+      weitere={{
+        name: 'Weitere Aktionen zur Ablösung',
+        eintraege: [
+          ...(wirksam === 'plan' ? ausgabe.nebenwege : []),
+          {
+            key: 'vorgaben',
+            label: 'Vorgaben',
+            ziel: einsatzVorgabePfad,
+            sprung: true,
+            onWahl: () => void navigate(einsatzVorgabePfad),
+          },
+        ],
+      }}
       breadcrumb={
         <Breadcrumb
           items={[
@@ -856,16 +849,21 @@ export default function AbloesungPage() {
         // Ohne Modul Einheiten gibt es keine Einheit zur Wahl (LLH-1462): gesperrt, der Grund
         // steht sichtbar unter der Werkzeugzeile. Ebenso, solange die Freigaben unbekannt sind:
         // der Dialog öffnete sonst ohne wählbare Einheit (ihr Fehler steht im Einsatzrahmen).
-        <Button
-          type="primary"
-          disabled={!darfSchreiben || !einheitenFrei}
-          aria-describedby={darfSchreiben && einheitenGesperrt ? 'abloesung-sperre' : undefined}
-          onClick={() => oeffneBeginnen()}
-        >
-          Schicht beginnen
-        </Button>
+        // Im Schichtplan führt „Block anlegen“ (LLH-2418, A2): dort kein „Schicht beginnen“.
+        wirksam === 'plan' ? undefined : (
+          <Button
+            type="primary"
+            disabled={!darfSchreiben || !einheitenFrei}
+            aria-describedby={darfSchreiben && einheitenGesperrt ? 'abloesung-sperre' : undefined}
+            onClick={() => oeffneBeginnen()}
+          >
+            Schicht beginnen
+          </Button>
+        )
       }
-      neueZeile={darfSchreiben && einheitenFrei ? () => oeffneBeginnen() : undefined}
+      neueZeile={
+        darfSchreiben && einheitenFrei && wirksam !== 'plan' ? () => oeffneBeginnen() : undefined
+      }
       // Nur mit Inhalt gesetzt: ein leerer Slot rendert in `EinsatzSeite` trotzdem seinen Rahmen.
       hinweis={
         (!darfSchreiben || rueckgaengigFehler != null) && (
@@ -993,9 +991,9 @@ export default function AbloesungPage() {
             setVollzugSchicht(x);
           }}
           abschnitteBereit={!vorgabenQuery.isPending}
+          einlesen={darfSchreiben && personalFrei === true}
           werkzeuge={
             <>
-              {darfSchreiben && personalFrei ? <SchichtplanEinlesen einsatzId={einsatzId} /> : null}
               {/* „Druckansicht“ und „Excel“ stehen im Seitenkopf (LLH-1836); ihr Fehler hier. */}
               {ausgabe.fehler != null && <div style={{ flexBasis: '100%' }}>{ausgabe.fehler}</div>}
             </>
@@ -1083,7 +1081,9 @@ export default function AbloesungPage() {
                           : undefined;
                     setRhythmusZiel({ art: 'schicht', schicht: x, vorgabe });
                   }}
+                  onPlanungAufheben={(x) => planungAufhebenMut.mutate(x)}
                   onZuruecknehmen={(x) => zuruecknehmenMut.mutate(x.id)}
+                  einsatzWechselzeiten={einsatzModell?.typ === 'wechselzeiten'}
                   fehlerGrund={kartenFehler.grund(s.id)}
                   abloeserStand={standJeSchicht.get(s.id) ?? null}
                   hervorgehoben={hervorhebung?.id === s.id}
@@ -1091,94 +1091,6 @@ export default function AbloesungPage() {
               ))}
             </section>
           )}
-        </>
-      )}
-
-      {/* Rhythmus und Vorgabe gehören zu den Schichten, nicht zum Plan. */}
-      {wirksam !== 'plan' && (
-        <>
-          <Paneel titel="Rhythmus je Abschnitt" style={{ marginTop: token.marginLG }}>
-            {vorgaben.length === 0 ? (
-              <Text type="secondary" style={{ display: 'block', padding: token.paddingSM }}>
-                Keine Einsatzabschnitte
-              </Text>
-            ) : (
-              vorgaben.map((v) => (
-                <PaneelZeile key={v.abschnitt_id}>
-                  <Stapel
-                    richtung="zeile"
-                    umbruch
-                    abstand="xs"
-                    ausrichten="mitte"
-                    verteilen="between"
-                  >
-                    <span>
-                      <Text strong>{v.abschnitt_name}</Text>{' '}
-                      <Text type="secondary">
-                        {v.rhythmus_minuten != null
-                          ? `Rhythmus ${dauer(v.rhythmus_minuten)}`
-                          : 'keine Vorgabe'}
-                        {v.laufende_schichten > 0 ? ` · ${v.laufende_schichten} laufend` : ''}
-                      </Text>
-                    </span>
-                    {darfSchreiben && (
-                      <Button
-                        type="text"
-                        icon={<IconStift />}
-                        aria-label={`Rhythmus-Vorgabe ${v.abschnitt_name} ändern`}
-                        onClick={() => {
-                          vorgabeMut.reset();
-                          setRhythmusZiel({ art: 'abschnitt', vorgabe: v });
-                        }}
-                      />
-                    )}
-                  </Stapel>
-                </PaneelZeile>
-              ))
-            )}
-          </Paneel>
-
-          {/* Unter den Abschnitten, wie in der Rangfolge: sie gilt, wo der Abschnitt keine hat. */}
-          <Paneel titel="Vorgabe des Einsatzes" style={{ marginTop: token.marginLG }}>
-            <PaneelZeile>
-              <Flex
-                justify="space-between"
-                align="center"
-                gap={token.marginXS}
-                wrap
-                style={{ width: '100%' }}
-                data-lfh="abloesung-einsatzvorgabe"
-              >
-                {einsatzModell ? (
-                  <span>
-                    <Text strong>{einsatzModell.bezeichnung}</Text>{' '}
-                    <Text type="secondary">
-                      {formatRegel(einsatzModell, konventionen)} · Vorwarnung{' '}
-                      {dauer(einsatzModell.vorwarnung_minuten)}
-                      {einsatzVorgabeQuery.data && einsatzVorgabeQuery.data.laufende_schichten > 0
-                        ? ` · ${einsatzVorgabeQuery.data.laufende_schichten} laufend`
-                        : ''}
-                    </Text>
-                  </span>
-                ) : (
-                  <Text type="secondary">
-                    {einsatzVorgabeQuery.isError ? 'nicht geladen' : 'keine Vorgabe'}
-                  </Text>
-                )}
-                {darfSchreiben && (
-                  // Ein Sprung, keine Handlung (LFH-616): gesetzt wird in den Einsatz-Einstellungen.
-                  // Als Knopf mit `href`, damit das Ziel die Steuerhöhe trägt (LFH-365).
-                  <Button
-                    type="text"
-                    icon={<IconStift />}
-                    href={einsatzVorgabePfad}
-                    onClick={zurEinsatzVorgabe}
-                    aria-label="Vorgabe des Einsatzes ändern"
-                  />
-                )}
-              </Flex>
-            </PaneelZeile>
-          </Paneel>
         </>
       )}
 
@@ -1243,7 +1155,7 @@ export default function AbloesungPage() {
         <RhythmusDialog
           key={`s-${rhythmusZiel.schicht.id}`}
           offen
-          titel={`Rhythmus ${rhythmusZiel.schicht.einheit_name}`}
+          titel={`Schichtlänge ${rhythmusZiel.schicht.einheit_name}`}
           // Folgt die Schicht der Vorgabe, bleibt das Feld leer — sonst machte ein unverändertes
           // Speichern aus der Vorgabe still einen eigenen Wert.
           minuten={
@@ -1260,22 +1172,6 @@ export default function AbloesungPage() {
               abloesungId: rhythmusZiel.schicht.id,
               body: { rhythmus_minuten: minuten },
             })
-          }
-          onSchliessen={() => setRhythmusZiel(null)}
-        />
-      )}
-      {rhythmusZiel?.art === 'abschnitt' && (
-        <RhythmusDialog
-          key={`a-${rhythmusZiel.vorgabe.abschnitt_id}`}
-          offen
-          titel={`Rhythmus-Vorgabe ${rhythmusZiel.vorgabe.abschnitt_name}`}
-          minuten={rhythmusZiel.vorgabe.rhythmus_minuten ?? null}
-          leerErlaubt
-          platzhalter="keine Vorgabe"
-          laeuft={vorgabeMut.isPending}
-          fehler={vorgabeMut.error}
-          onErfassen={(minuten) =>
-            vorgabeMut.mutateAsync({ abschnittId: rhythmusZiel.vorgabe.abschnitt_id, minuten })
           }
           onSchliessen={() => setRhythmusZiel(null)}
         />

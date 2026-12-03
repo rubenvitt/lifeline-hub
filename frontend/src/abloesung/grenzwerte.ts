@@ -26,14 +26,6 @@ export function grenzwertText(minuten: number, eigen: boolean): string {
   return eigen ? text : mitVorgabe(text);
 }
 
-/** Die Lesezeile des Schichtplans: „Höchstdienst 12 h (Vorgabe) · Mindestruhe 8 h (Vorgabe)“. */
-export function grenzwerteZeile(g: SchichtplanGrenzwerte): string {
-  return `Höchstdienst ${grenzwertText(g.max_dienst_minuten, g.max_dienst_eigen)} · Mindestruhe ${grenzwertText(
-    g.min_ruhe_minuten,
-    g.min_ruhe_eigen,
-  )}`;
-}
-
 /** Felder des Dialogs als Text; leer heißt Vorgabe. */
 export interface GrenzwerteFormWerte {
   max_dienst?: string;
