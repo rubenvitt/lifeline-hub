@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Privacy-Manifest der Helfer-App (ADR-0101). Die App verfolgt niemanden. Erhoben wird der genaue
-  Standort: er geht, solange die Kraft an einem Einsatz angemeldet ist, an den Server der
-  Kopplung, verknüpft mit dieser Anmeldung, nur für die Funktion der App; einen Verlauf gibt es
-  nicht. Required-Reason-API ist nur UserDefaults: der zuletzt eingegebene Anzeigename
+  Privacy-Manifest der Helfer-App (ADR-0101). Die App verfolgt niemanden. Was sie an den Server der
+  Kopplung schickt, gilt vorsichtig als erhoben (LLH-2404, wie LLH-2071 bei der Lifeline-App),
+  obwohl der Anbieter es nicht sieht: der Server gehört der einladenden Organisation. Alles ist mit
+  der Anmeldung verknüpft, nur für die Funktion der App, ohne Tracking:
+  - Name: Anzeigename bzw. Name aus dem Profil (ADR-0153);
+  - Telefonnummer: optional aus dem Profil;
+  - genauer Standort: solange die Kraft angemeldet ist, ohne Verlauf;
+  - Geräte-ID: APNs-Token und Push-Kennung (nur iPhone), am Server an der Kopplung;
+  - andere Datentypen: Qualifikationen aus dem Profil.
+  Nicht angegeben: Nutzer-ID (vergibt der Server) und Antworten auf Aufträge (Bedienung, keine
+  Analyse). App-Datenschutz in App Store Connect muss genau so lauten
+  (docs/betrieb/helfer-app.md, „App Store“); geprüft in ios/HelferTests/PrivacyManifestTests.swift.
+  Required-Reason-API ist nur UserDefaults: der zuletzt eingegebene Anzeigename
   (`UserDefaults.standard`, nur die App, Grund CA92.1) und die Pausieranfrage der Live-Aktivität
   in der App Group (Grund 1C8F.1).
 -->
@@ -18,7 +27,55 @@
 	<array>
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhoneNumber</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
