@@ -1445,9 +1445,10 @@ async fn abmelden_tx(
 /// nennt beides.
 ///
 /// Eine vermittelte Kopplung am Hub (LLH-2392) endet hier wie jede andere, aber ohne ETB und ohne
-/// Entlassen: der Einsatz ist ein Spiegel, beides geschieht am ELW. Dafür geht `raus` (die
-/// Kopplung war `aktiv`) bzw. `abgemeldet` in den Ausgang, immer, auch über der Grenze des
-/// Ausgangs. Das gilt für jeden Weg hierher: „Ich bin raus“, Logout, neues Einlösen oder Beitreten.
+/// Entlassen: der Einsatz ist ein Spiegel, beides geschieht am ELW. Dafür geht eine Meldung in
+/// den Ausgang, immer, auch über der Grenze des Ausgangs: `raus` nur für „Ich bin raus“
+/// ([`KraftBeimAbmelden::Entlassen`]) an einer `aktiv`en Kopplung, sonst `abgemeldet` (Logout,
+/// neues Einlösen oder Beitreten, „Ich bin raus“ vor der Bestätigung).
 pub(crate) async fn abmelden_kopplung_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
@@ -1465,7 +1466,8 @@ pub(crate) async fn abmelden_kopplung_tx(
         if !geraet_repo::abmelden(conn, kopplung_id, geraetekonto).await? {
             return Ok(None);
         }
-        let art = if stand.ist_aktiv() {
+        // Nur „Ich bin raus“ entlässt; Logout, neues Einlösen oder Beitreten nicht (Spec).
+        let art = if kraft == KraftBeimAbmelden::Entlassen && stand.ist_aktiv() {
             vermittlung::MeldungArt::Raus
         } else {
             vermittlung::MeldungArt::Abgemeldet

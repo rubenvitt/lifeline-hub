@@ -2007,6 +2007,28 @@ async fn vermittelt_raus_ohne_etb_mit_meldung() {
     );
 }
 
+/// Nur „Ich bin raus“ meldet `raus`: ein Logout einer aktiven vermittelten Kopplung entlässt
+/// nicht und meldet `abgemeldet` (Spec).
+#[tokio::test]
+async fn vermittelt_logout_aktiv_meldet_abgemeldet() {
+    let v = vermittelbar(30).await;
+    let a = beitreten(&v.app, &v.key, v.einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    sqlx::query("UPDATE geraet_kopplung SET helfer_zustand = 'aktiv' WHERE ansicht = 'helfer'")
+        .execute(&v.pool)
+        .await
+        .unwrap();
+
+    let (s, b) = common::anfrage(&v.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    let a = ausgang(&v.pool).await;
+    assert_eq!(
+        a.iter().map(|(art, _)| art.as_str()).collect::<Vec<_>>(),
+        ["angemeldet", "abgemeldet"]
+    );
+}
+
 #[tokio::test]
 async fn vermittelt_abmelden_unbestaetigt_meldet_abgemeldet() {
     let v = vermittelbar(30).await;
