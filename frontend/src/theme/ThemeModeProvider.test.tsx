@@ -540,8 +540,9 @@ describe('ThemeModusFest', () => {
   });
 });
 
-describe('Bewegung reduzieren schaltet antds Einblendungen ab (LLH-2439)', () => {
+describe('Bewegung reduzieren macht antds Einblendungen sofort (LLH-2439)', () => {
   const WENIGER = '(prefers-reduced-motion: reduce)';
+  const SOFORT = '1ms 1ms 1ms';
 
   /** Lässt nur die Bewegungsabfrage zutreffen und gibt ihren Zuhörer heraus. */
   function bewegungAbfrage(reduziert: boolean) {
@@ -564,7 +565,11 @@ describe('Bewegung reduzieren schaltet antds Einblendungen ab (LLH-2439)', () =>
 
   function BewegungsSonde() {
     const { token } = theme.useToken();
-    return <span data-testid="bewegung">{String(token.motion)}</span>;
+    return (
+      <span data-testid="bewegung">
+        {[token.motionDurationFast, token.motionDurationMid, token.motionDurationSlow].join(' ')}
+      </span>
+    );
   }
 
   const zeigeBewegung = () =>
@@ -582,23 +587,23 @@ describe('Bewegung reduzieren schaltet antds Einblendungen ab (LLH-2439)', () =>
   it('ohne die Systemeinstellung bleibt antds Bewegung an', () => {
     bewegungAbfrage(false);
     zeigeBewegung();
-    expect(bewegung()).not.toBe('false');
+    expect(bewegung()).not.toBe(SOFORT);
   });
 
-  it('mit „Bewegung reduzieren“ steht motion auf false', () => {
+  it('mit „Bewegung reduzieren“ dauert jede antd-Bewegung 1 ms', () => {
     bewegungAbfrage(true);
     zeigeBewegung();
-    expect(bewegung()).toBe('false');
+    expect(bewegung()).toBe(SOFORT);
   });
 
   it('folgt einem Wechsel der Systemeinstellung ohne Neuladen', () => {
     const zustand = bewegungAbfrage(false);
     zeigeBewegung();
-    expect(bewegung()).not.toBe('false');
+    expect(bewegung()).not.toBe(SOFORT);
     act(() => {
       zustand.reduziert = true;
       for (const f of zustand.hoerer) f({ matches: true, media: WENIGER } as MediaQueryListEvent);
     });
-    expect(bewegung()).toBe('false');
+    expect(bewegung()).toBe(SOFORT);
   });
 });

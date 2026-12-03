@@ -116,8 +116,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     return () => mql.removeEventListener('change', aktualisiere);
   }, []);
 
-  // „Bewegung reduzieren“ des Systems: antd blendet dann nichts ein (LLH-2439). Die e2e-Läufe
-  // setzen es (`playwright.config.ts`), damit kein Klick mehr in eine Einblendung fällt.
+  // „Bewegung reduzieren“ des Systems: antds Einblendungen stehen dann sofort (LLH-2439). Die
+  // e2e-Läufe setzen es (`playwright.config.ts`), damit kein Klick mehr in eine Einblendung fällt.
   useEffect(() => {
     const mql = window.matchMedia(WENIGER_BEWEGUNG);
     const aktualisiere = (e: MediaQueryListEvent) => setWenigerBewegung(e.matches);
@@ -241,7 +241,7 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
         // Steuerhöhe mit, sonst rechnete antd sie unter den Boden aus A1 Gate 3. Nachts hält
         // `antdAlgorithmus` die Signalfarben auf ihrem Rollenwert; antds Switch rechnet seine Maße
         // aus der Schrift statt aus `controlHeight` (LFH-380, `antdKomponenten`). Unter „Bewegung
-        // reduzieren“ ohne antds Ein- und Ausblendungen (LLH-2439).
+        // reduzieren“ stehen antds Ein- und Ausblendungen sofort (LLH-2439).
         theme={antdThema(effektiv === 'dark', dichte, wenigerBewegung)}
       >
         {children}
