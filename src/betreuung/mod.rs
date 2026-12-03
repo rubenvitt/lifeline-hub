@@ -817,6 +817,24 @@ pub mod etb_text {
         )
     }
 
+    /// Registrierung durch den Status „abgemeldet“ oder „verstorben“ beendet (LLH-2386), ohne
+    /// Namen und ohne Ziel; `status` ist der neue Status.
+    pub fn durch_status_abgemeldet(
+        bezeichnung: &str,
+        haushalt_nr: Option<i64>,
+        registriernummer: &str,
+        status: &str,
+    ) -> String {
+        let haushalt = haushalt_nr
+            .map(|n| format!("Haushalt H-{n}: "))
+            .unwrap_or_default();
+        format!(
+            "Betreuungsstelle {}: {haushalt}1 Person abgemeldet ({registriernummer}), \
+             Status „{status}“.",
+            q(bezeichnung)
+        )
+    }
+
     /// Bezugsperson eines Haushalts gewechselt (LLH-1615, design.md D3), ohne Namen.
     pub fn bezugsperson_gewechselt(
         bezeichnung: &str,

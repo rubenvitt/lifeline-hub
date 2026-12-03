@@ -228,13 +228,22 @@ Meldung davor. Das lässt sich nicht umkehren.
   Registrierung“), im Meldeverlauf steht „Herkunft Registrierung“, und diese Meldungen lassen
   sich nicht zurücknehmen.
 - Jede Änderung zählt mit: Registrieren und Abmelden, aber auch ein anderer Verbleib auf der
-  Seite einer Person (etwa ein Transport ins Krankenhaus) oder ihr Storno. Der Status zählt
-  nicht: Eine Person, die im Modul „Betroffene“ auf „abgemeldet“ oder „verstorben“ gesetzt wird,
-  bleibt hier registriert, bis sie abgemeldet wird oder einen anderen Verbleib bekommt.
+  Seite einer Person (etwa ein Transport ins Krankenhaus), ihr Storno oder der Status
+  „abgemeldet“ oder „verstorben“ (siehe „Status im Modul Betroffene“).
 - Wird eine gezählte Stelle auf „namentlich geführt“ umgestellt, gilt ab dann die Zahl der
   Registrierten; zurück auf „gezählt“ bleibt die letzte Belegung stehen und wird wieder von Hand
   gemeldet.
 - Schließen lässt sich eine namentlich geführte Stelle erst, wenn alle Personen abgemeldet sind.
+
+### Status im Modul Betroffene
+
+Wird eine registrierte Person im Modul „Betroffene“ auf „abgemeldet“ oder „verstorben“ gesetzt,
+auch über einen bestätigten Vermisstenabgleich, endet ihre Registrierung im selben Zug: Sie
+bekommt den Verbleib „entlassen“ bzw. „Verbleib des Leichnams“ ohne Ziel und fehlt danach in der
+Registrierliste, im Band „Kostformen“ und in der Belegung. Das Einsatztagebuch hält das ohne
+Namen fest. War sie Bezugsperson und ist vom Haushalt noch jemand registriert, rückt die nächste
+Person nach. Wird der Status zurückgenommen, bleibt die Person abgemeldet; der Verbleib
+„Notunterkunft“ an dieser Stelle auf der Seite der Person nimmt sie in ihrem Haushalt wieder auf.
 
 ### Registrierung und Kostform
 
