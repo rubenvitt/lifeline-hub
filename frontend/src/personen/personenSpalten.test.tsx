@@ -645,13 +645,13 @@ describe('personenKarte', () => {
     expect(karte.titel.ziel!(basis)).toBe('/einsaetze/7/personen/10');
   });
 
-  it('führt Person, Sichtung und Zeit als Sekundärfelder, den Status im Status-Slot', () => {
+  it('führt Person, Sichtung und Zeit als Sekundärfelder, den Status nur als Marke am Namen', () => {
     // Ohne `seit` blieb das Register grün, während die Zeit aus dem Kartenplan verschwand. `person`
-    // trägt im Kartenzweig den Lückenvermerk.
+    // trägt im Kartenzweig den Lückenvermerk und die Statusmarke (LLH-2420, B3).
     const karte = personenKarte(1);
     if (karte.art !== 'plan') throw new Error('personenKarte ist ein Plan, kein Eigenbau');
     expect(karte.sekundaer).toEqual(['person', 'sk', 'seit']);
-    expect(karte.status!({ ...basis, status: 'vermisst' })).toMatchObject({ label: 'vermisst' });
+    expect(karte.status).toBeUndefined();
   });
 
   it('lehnt einen Tippfehler im Sekundärslot schon am Typcheck ab', () => {

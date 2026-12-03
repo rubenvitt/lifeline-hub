@@ -810,13 +810,13 @@ export type PersonenSpaltenKey = ReturnType<typeof personenSpalten>[number]['key
 type KartenPlanZweig<T, K extends string> = Extract<Kartenplan<T, K>, { art: 'plan' }>;
 
 /**
- * Kartenplan: Nr. als Titel-Link, Personenstatus im Status-Slot, Person (samt Lückenvermerk),
- * Sichtung und Zeit als Sekundärfelder.
+ * Kartenplan: Nr. als Titel-Link, Person (samt Lückenvermerk), Sichtung und Zeit als
+ * Sekundärfelder. Kein Status-Slot (LLH-2420, B3): ein Status außer „betroffen“ steht wie in den
+ * Zeilen als Marke am Namen, sonst stünde er doppelt.
  */
 export const personenKarte = (einsatzId: number): KartenPlanZweig<Person, PersonenSpaltenKey> => ({
   art: 'plan',
   titel: { spalte: 'reg', ziel: (p) => personDetailPfad(einsatzId, p.id) },
-  status: (p) => personStatusDarstellung(p.status),
   sekundaer: ['person', 'sk', 'seit'],
 });
 
