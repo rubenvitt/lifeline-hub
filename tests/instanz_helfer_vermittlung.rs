@@ -296,3 +296,379 @@ async fn join_am_hub_braucht_die_faehigkeit() {
             .unwrap();
     assert_eq!((an, art.as_str()), (kopplung, "angemeldet"));
 }
+
+// ── Ferne Helfer-Kopplung am ELW (Task 4) ───────────────────────────────────────────────────
+
+/// Ein gespiegelter Einsatz mit zwei Einheiten des ELW, beide am Hub angekommen.
+struct Lage {
+    hub: Instanz,
+    elw: Instanz,
+    /// Instanzkopplung am ELW.
+    kopplung_elw: i64,
+    spiegel: i64,
+    /// Der Einsatz am ELW.
+    einsatz: i64,
+    /// `(Einheit am ELW, ihr Spiegel am Hub)`.
+    einheiten: Vec<(i64, i64)>,
+}
+
+async fn durchlauf(elw: &Instanz) {
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+        .await
+        .unwrap();
+}
+
+async fn lage() -> Lage {
+    let (hub, elw, _, spiegel) = gespiegelt().await;
+    let einsatz: i64 =
+        sqlx::query_scalar("SELECT id FROM einsatz WHERE spiegel = 0 ORDER BY id DESC LIMIT 1")
+            .fetch_one(&elw.pool)
+            .await
+            .unwrap();
+    let mut elw_einheiten = Vec::new();
+    for name in ["Trupp 1", "Trupp 2"] {
+        let (s, v) = common::anfrage_json(
+            &elw.app,
+            "POST",
+            &format!("/api/incidents/{einsatz}/units"),
+            &elw.admin,
+            Some(&json!({ "name": name })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        elw_einheiten.push(v["id"].as_i64().unwrap());
+    }
+    durchlauf(&elw).await;
+    let mut einheiten = Vec::new();
+    for e in elw_einheiten {
+        let lokal: String = sqlx::query_scalar(
+            "SELECT lokaler_schluessel FROM spiegel_herkunft \
+             WHERE einsatz_id = ? AND art = 'einsatz_einheit' AND fremder_schluessel = ?",
+        )
+        .bind(spiegel)
+        .bind(e.to_string())
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+        einheiten.push((e, lokal.parse().unwrap()));
+    }
+    let kopplung_elw: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+    Lage {
+        hub,
+        elw,
+        kopplung_elw,
+        spiegel,
+        einsatz,
+        einheiten,
+    }
+}
+
+/// „Ich bin dabei“ am Hub mit dem Helfergerät `key` und der Einheit `ziel` (ID am Hub). Liefert
+/// das Sitzungscookie der vermittelten Kopplung.
+async fn beitreten(l: &Lage, key: &str, ziel: i64) -> String {
+    use tower::ServiceExt;
+    let body = json!({
+        "profile": {"name": "Max M.", "qualifications": ["Sanitäter"]},
+        "target": {"kind": "unit", "id": ziel},
+    });
+    let resp = l
+        .hub
+        .app
+        .clone()
+        .oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri(format!(
+                    "/api/helper-devices/me/incidents/{}/join",
+                    l.spiegel
+                ))
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .header(axum::http::header::AUTHORIZATION, format!("Bearer {key}"))
+                .body(axum::body::Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    resp.headers()
+        .get(axum::http::header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+/// Die fernen Kopplungen am ELW: `(id, helfer_zustand, einheit_id, beendet)`.
+async fn ferne(elw: &Instanz) -> Vec<(i64, String, Option<i64>, bool)> {
+    sqlx::query_as(
+        "SELECT id, helfer_zustand, einheit_id, widerrufen_at IS NOT NULL FROM geraet_kopplung \
+         WHERE instanz_kopplung_id IS NOT NULL ORDER BY id",
+    )
+    .fetch_all(&elw.pool)
+    .await
+    .unwrap()
+}
+
+async fn etb_anzahl(elw: &Instanz, einsatz: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap()
+}
+
+/// Eine Meldung `angemeldet`, wie der Hub sie für die erste Einheit der Lage baut.
+async fn angemeldet(l: &Lage, id: i64, einsatz_kennung: &str) -> HelferMeldung {
+    let (elw_einheit, hub_einheit) = l.einheiten[0];
+    let profil = lifeline_hub::helfer::anmeldung::Profil {
+        name: "Max M.".into(),
+        qualifikationen: None,
+        telefon: None,
+    };
+    let ziel = Verweis {
+        tabelle: "einheit".into(),
+        schluessel: hub_einheit.to_string(),
+        gegen: Some(elw_einheit.to_string()),
+    };
+    let ab = (chrono::Utc::now() + chrono::Duration::hours(1))
+        .format(lifeline_hub::zeit::FORMAT)
+        .to_string();
+    HelferMeldung {
+        id,
+        kennung: "00000000-0000-4000-8000-0000000000b1".into(),
+        einsatz: einsatz_kennung.into(),
+        art: "angemeldet".into(),
+        daten: hub::angemeldet_daten(&profil, Some(ziel), false, false, &ab),
+        seit: lifeline_hub::zeit::jetzt(),
+    }
+}
+
+async fn einsatz_kennung(l: &Lage) -> String {
+    sqlx::query_scalar("SELECT kennung FROM einsatz WHERE id = ?")
+        .bind(l.einsatz)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap()
+}
+
+use lifeline_hub::helfer::vermittlung::abbildung::Verweis;
+use lifeline_hub::helfer::vermittlung::{fern, hub, HelferMeldung};
+
+#[tokio::test]
+async fn anmeldung_am_hub_wartet_am_elw() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+
+    let hub_name: String = sqlx::query_scalar("SELECT gegenueber_name FROM instanz_kopplung")
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let helfer = v["helpers"].as_array().unwrap();
+    assert_eq!(helfer.len(), 1, "{v}");
+    let h = &helfer[0];
+    assert_eq!(h["state"], "unbestaetigt", "{h}");
+    assert_eq!(h["relayed_by"], hub_name.as_str(), "{h}");
+    assert_eq!(h["display_name"], "Max M.", "{h}");
+    assert_eq!(h["qualifications"], json!(["Sanitäter"]), "{h}");
+    assert_eq!(h["via_device"], true, "{h}");
+    assert_eq!(h["target"]["kind"], "unit", "{h}");
+    assert_eq!(
+        h["target"]["id"], l.einheiten[0].0,
+        "Ziel ist die Einheit des ELW: {h}"
+    );
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert und gelöscht");
+}
+
+#[tokio::test]
+async fn doppelte_meldung_legt_nicht_doppelt_an() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kennung = einsatz_kennung(&l).await;
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let meldungen = vec![angemeldet(&l, 41, &kennung).await];
+    for _ in 0..2 {
+        let q = fern::verarbeite_meldungen(&l.elw.pool, None, &kopplung, &meldungen)
+            .await
+            .unwrap();
+        assert_eq!(q, vec![41], "jeder Aufruf quittiert");
+    }
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 1, "eine ferne Kopplung: {f:?}");
+    assert_eq!(f[0].1, "unbestaetigt");
+    assert_eq!(f[0].2, Some(l.einheiten[0].0));
+    // Erstellt von sich selbst, ohne Sitzung und Code (Entscheidung 1).
+    let (selbst, sitzungen, codes): (bool, i64, i64) = sqlx::query_as(
+        "SELECT erstellt_von = benutzer_id, \
+                (SELECT COUNT(*) FROM session WHERE kopplung_id = gk.id), \
+                (SELECT COUNT(*) FROM geraet_kopplungscode WHERE kopplung_id = gk.id) \
+         FROM geraet_kopplung gk WHERE gk.id = ?",
+    )
+    .bind(f[0].0)
+    .fetch_one(&l.elw.pool)
+    .await
+    .unwrap();
+    assert!(selbst);
+    assert_eq!((sitzungen, codes), (0, 0));
+}
+
+#[tokio::test]
+async fn ziel_am_hub_aendert_ziel_am_elw() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    assert_eq!(ferne(&l.elw).await[0].2, Some(l.einheiten[0].0));
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": l.einheiten[1].1}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].2, Some(l.einheiten[1].0), "neues Ziel am ELW");
+    assert_eq!(ausgang(&l.hub).await, 0);
+}
+
+#[tokio::test]
+async fn abmelden_unbestaetigt_beendet_ferne_ohne_etb() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 1);
+    assert!(!f[0].3);
+    let etb = etb_anzahl(&l.elw, l.einsatz).await;
+
+    let (s, v) = common::anfrage_json(&l.hub.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert!(s.is_success(), "{s} {v}");
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert!(f[0].3, "die ferne Kopplung ist beendet: {f:?}");
+    assert_eq!(
+        etb_anzahl(&l.elw, l.einsatz).await,
+        etb,
+        "unbestätigt: kein ETB-Eintrag"
+    );
+    assert_eq!(ausgang(&l.hub).await, 0);
+}
+
+#[tokio::test]
+async fn geschlossene_selbstanmeldung_am_elw_legt_abgelehnt_an() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    beitreten(&l, &key, l.einheiten[0].1).await;
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "PUT",
+        &format!("/api/incidents/{}/helpers/enrollment", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"open": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].1, "abgelehnt");
+    assert!(f[0].3, "abgelehnt ist beendet");
+    assert_eq!(ausgang(&l.hub).await, 0);
+}
+
+#[tokio::test]
+async fn fremder_einsatz_wird_verworfen() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let fremd = angemeldet(&l, 7, "fremde-instanz/99").await;
+    let mut unbekannt = angemeldet(&l, 8, "fremde-instanz/99").await;
+    unbekannt.kennung = "00000000-0000-4000-8000-0000000000c2".into();
+    unbekannt.art = "abgemeldet".into();
+    let mut neue_art = unbekannt.clone();
+    neue_art.id = 9;
+    neue_art.art = "kommt_spaeter".into();
+    let q = fern::verarbeite_meldungen(&l.elw.pool, None, &kopplung, &[fremd, unbekannt, neue_art])
+        .await
+        .unwrap();
+    assert_eq!(q, vec![7, 8, 9], "quittiert und verworfen");
+    assert!(ferne(&l.elw).await.is_empty());
+}
+
+#[tokio::test]
+async fn ferne_sitzung_kommt_nicht_von_aussen() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kennung = einsatz_kennung(&l).await;
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    fern::verarbeite_meldungen(
+        &l.elw.pool,
+        None,
+        &kopplung,
+        &[angemeldet(&l, 1, &kennung).await],
+    )
+    .await
+    .unwrap();
+    assert_eq!(ferne(&l.elw).await.len(), 1);
+    // Ohne Cookie gibt es keine Helfer-Sitzung, auch nicht für die ferne Kopplung: die
+    // Extension setzt nur Code im Prozess.
+    for (methode, uri, body) in [
+        ("GET", "/api/devices/me", json!(null)),
+        (
+            "PUT",
+            "/api/devices/me",
+            json!({"target": {"kind": "unit", "id": l.einheiten[1].0}}),
+        ),
+        ("POST", "/api/devices/me/leave", json!({})),
+    ] {
+        let (s, v) = roh(&l.elw.app, methode, uri, None, body).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{methode} {uri}: {v}");
+    }
+    assert!(!ferne(&l.elw).await[0].3, "nichts beendet");
+
+    // Im Prozess trägt die Extension die ferne Kopplung.
+    use tower::ServiceExt;
+    let mut req = axum::http::Request::builder()
+        .method("GET")
+        .uri("/api/devices/me")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    req.extensions_mut().insert(fern::FerneHelferSitzung {
+        kopplung_id: ferne(&l.elw).await[0].0,
+    });
+    let resp = l.elw.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+}

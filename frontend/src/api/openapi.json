@@ -12059,6 +12059,13 @@
             },
             "description": "Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil."
           },
+          "relayed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Am ELW (LLH-2392): Name der Instanz, über die das Helfergerät angemeldet ist\n(`instanz_kopplung.gegenueber_name`); fehlt bei einer Kopplung dieser Instanz."
+          },
           "state": {
             "$ref": "#/components/schemas/HelferStatus"
           },
@@ -12074,7 +12081,7 @@
           },
           "via_device": {
             "type": "boolean",
-            "description": "Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR."
+            "description": "Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR;\nauch jede vermittelte Kopplung (`relayed_by`)."
           },
           "wants_tracking": {
             "type": "boolean",

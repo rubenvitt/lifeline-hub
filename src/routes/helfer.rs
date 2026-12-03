@@ -520,6 +520,10 @@ pub async fn einloesen(
 
 /// Extractor: eine gültige Sitzung einer Helfer-Kopplung. Zieht [`CurrentUser`] (Sitzung,
 /// Routenliste der Ansicht); jede andere Sitzung, auch eine Person, ist 403.
+///
+/// Vorher die ferne Helfer-Kopplung am ELW (LLH-2392): Trägt die Anfrage die Extension
+/// [`vermittlung::fern::FerneHelferSitzung`], die nur `helfer::vermittlung::fern` im Prozess
+/// setzt, gilt deren Kopplung ohne Cookie, solange sie gültig und fern ist (sonst 401).
 pub struct HelferSitzung(pub GeraetKontext);
 
 impl FromRequestParts<AppState> for HelferSitzung {
@@ -529,6 +533,17 @@ impl FromRequestParts<AppState> for HelferSitzung {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        if let Some(ferne) = parts
+            .extensions
+            .get::<vermittlung::fern::FerneHelferSitzung>()
+            .cloned()
+        {
+            let g = vermittlung::fern::load_kontext(&state.pool, ferne.kopplung_id)
+                .await?
+                .ok_or(AppError::Unauthorized)?;
+            parts.extensions.insert(g.clone());
+            return Ok(HelferSitzung(g));
+        }
         CurrentUser::from_request_parts(parts, state).await?;
         match parts.extensions.get::<GeraetKontext>() {
             Some(g) if g.ansicht == Funktionsansicht::Helfer => Ok(HelferSitzung(g.clone())),
@@ -1542,13 +1557,18 @@ pub(crate) async fn abmelden_kopplung_tx(
 
 /// Live nach [`abmelden_tx`] (nach dem Commit).
 pub(crate) fn melde_abgemeldet(state: &AppState, a: &Abgemeldet) {
-    state.live.melde_kopplung_ende(a.kopplung_id);
+    melde_abgemeldet_live(&state.live, a);
+}
+
+/// [`melde_abgemeldet`] für Wege ohne `AppState` (die ferne Kopplung am ELW, LLH-2392).
+pub(crate) fn melde_abgemeldet_live(live: &crate::live::LiveHub, a: &Abgemeldet) {
+    live.melde_kopplung_ende(a.kopplung_id);
     if let Some(etb_id) = a.etb_id {
-        state.live.publiziere(a.einsatz_id, etb_id);
+        live.publiziere(a.einsatz_id, etb_id);
     }
-    state.live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
+    live.publiziere_helfer(a.einsatz_id, a.kopplung_id);
     if let Some(pid) = a.person_id {
-        ortung::publiziere(state, a.einsatz_id, Ortungsziel::Person(pid));
+        ortung::publiziere_live(live, a.einsatz_id, Ortungsziel::Person(pid));
     }
 }
 

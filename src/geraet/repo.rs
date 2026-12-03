@@ -386,6 +386,89 @@ pub async fn anlegen_helfer(
     })
 }
 
+/// Eingabe für eine ferne Helfer-Kopplung am ELW (LLH-2392): Der Hub hat ein Helfergerät für einen
+/// Einsatz angemeldet, den diese Instanz führt. Profil schon geprüft
+/// (`helfer::anmeldung::check_profil`), Ziel schon in die eigene Zeile übersetzt.
+pub struct NeueFerneKopplung<'a> {
+    pub einsatz_id: i64,
+    /// Die Instanzkopplung zum Hub, der die Kopplung vermittelt.
+    pub instanz_kopplung_id: i64,
+    /// Kennung der Kopplung beim Hub (UUID v4).
+    pub ferne_kennung: &'a str,
+    pub anzeigename: &'a str,
+    /// Kommagetrennt wie [`NeueHelferKopplung::qualifikationen`].
+    pub qualifikationen: Option<&'a str>,
+    pub telefon: Option<&'a str>,
+    pub ziel: Option<HelferZielSpalte>,
+    pub ortung_gewuenscht: bool,
+    pub person_gewuenscht: bool,
+    /// Ablauf wie am Hub (`zeit::FORMAT`, UTC): Der Hub meldet das Ablaufen einer unbestätigten
+    /// Kopplung nicht, der eigene Ablauf beendet sie hier.
+    pub laeuft_ab_at: &'a str,
+    /// Die Selbstanmeldung ist hier geschlossen: gleich `abgelehnt` (und beendet) anlegen.
+    pub abgelehnt: bool,
+}
+
+/// Legt eine ferne Helfer-Kopplung am ELW an (eine Transaktion des Aufrufers, LLH-2392): ein
+/// Stellvertreter-Gerätekonto wie bei jeder Helfer-Kopplung, aber keine Sitzung und kein Code.
+/// Die App spricht nur mit dem Hub; ihre Schritte führt `helfer::vermittlung::fern` über die
+/// eigenen Routen aus. `erstellt_von` ist das Konto selbst, weil kein Mensch dieser Instanz die
+/// Anmeldung ausgelöst hat. Mit `abgelehnt` endet sie sofort wie ein Ablehnen
+/// ([`helfer_ablehnen`], handelnd das Konto selbst), ohne ETB. Liefert die Kopplungs-ID.
+pub async fn anlegen_ferne(
+    conn: &mut SqliteConnection,
+    n: NeueFerneKopplung<'_>,
+) -> Result<i64, AppError> {
+    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(n.einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let benutzer_id =
+        geraetekonto_anlegen(&mut *conn, org_id, Funktionsansicht::Helfer.label()).await?;
+    let (einheit_id, fahrzeug_id) = HelferZielSpalte::spalten_von(n.ziel);
+    let kopplung_id: i64 = sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung \
+           (einsatz_id, benutzer_id, ansicht, einheit_id, fahrzeug_id, bezeichnung, anzeigename, \
+            erstellt_von, laeuft_ab_at, gekoppelt_at, helfer_zustand, person_gewuenscht, \
+            qualifikationen, telefon, ortung_gewuenscht, instanz_kopplung_id, ferne_kennung) \
+         VALUES (?, ?, 'helfer', ?, ?, ?, ?, ?, ?, datetime('now'), 'unbestaetigt', ?, ?, ?, ?, \
+                 ?, ?) \
+         RETURNING id",
+    )
+    .bind(n.einsatz_id)
+    .bind(benutzer_id)
+    .bind(einheit_id)
+    .bind(fahrzeug_id)
+    .bind(Funktionsansicht::Helfer.label())
+    .bind(n.anzeigename)
+    .bind(benutzer_id)
+    .bind(n.laeuft_ab_at)
+    .bind(n.person_gewuenscht)
+    .bind(n.qualifikationen)
+    .bind(n.telefon)
+    .bind(n.ortung_gewuenscht)
+    .bind(n.instanz_kopplung_id)
+    .bind(n.ferne_kennung)
+    .fetch_one(&mut *conn)
+    .await?;
+    ereignis(
+        &mut *conn,
+        kopplung_id,
+        KopplungEreignis::Eingeloest,
+        None,
+        None,
+    )
+    .await?;
+    if n.abgelehnt && !helfer_ablehnen(&mut *conn, kopplung_id, benutzer_id).await? {
+        // Nur bei einem Ablauf in der Vergangenheit; der Aufrufer legt solche nicht an.
+        return Err(AppError::UnprocessableEntity(
+            "Die ferne Kopplung ist schon abgelaufen".into(),
+        ));
+    }
+    Ok(kopplung_id)
+}
+
 /// Setzt das Ziel einer Helfer-Kopplung, nur im Zustand `unbestaetigt` (sonst 409: danach setzt
 /// es nur die Leitung). Das Ziel ist schon gegen den Einsatz geprüft.
 pub async fn helfer_ziel_setzen(

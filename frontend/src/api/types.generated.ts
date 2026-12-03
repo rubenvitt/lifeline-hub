@@ -4836,9 +4836,17 @@ export interface components {
             phone?: string | null;
             /** @description Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil. */
             qualifications: string[];
+            /**
+             * @description Am ELW (LLH-2392): Name der Instanz, über die das Helfergerät angemeldet ist
+             *     (`instanz_kopplung.gegenueber_name`); fehlt bei einer Kopplung dieser Instanz.
+             */
+            relayed_by?: string | null;
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
-            /** @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR. */
+            /**
+             * @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR;
+             *     auch jede vermittelte Kopplung (`relayed_by`).
+             */
             via_device: boolean;
             /** @description Die Kraft hat „Mich orten lassen“ gewählt. */
             wants_tracking: boolean;

@@ -104,8 +104,13 @@ pub struct HelferAnzeige {
     /// Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
-    /// Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR.
+    /// Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR;
+    /// auch jede vermittelte Kopplung (`relayed_by`).
     pub via_device: bool,
+    /// Am ELW (LLH-2392): Name der Instanz, über die das Helfergerät angemeldet ist
+    /// (`instanz_kopplung.gegenueber_name`); fehlt bei einer Kopplung dieser Instanz.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relayed_by: Option<String>,
     /// Die Kraft hat „Mich orten lassen“ gewählt.
     pub wants_tracking: bool,
 }
@@ -135,6 +140,7 @@ struct HelferZeile {
     telefon: Option<String>,
     ueber_geraet: bool,
     ortung_gewuenscht: bool,
+    vermittelt_von: Option<String>,
 }
 
 /// Alle Helfer-Kopplungen eines Einsatzes, älteste zuerst, auch beendete und abgelehnte (der
@@ -178,9 +184,12 @@ async fn auswahl(
                 CASE WHEN ep.position_quelle = 'helfer' THEN ep.position_aktualisiert_at END \
                     AS person_position_at, \
                 gk.laeuft_ab_at, gk.erstellt_at, gk.qualifikationen, gk.telefon, \
-                gk.helfer_geraet_id IS NOT NULL AS ueber_geraet, \
-                gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht \
+                (gk.helfer_geraet_id IS NOT NULL OR gk.instanz_kopplung_id IS NOT NULL) \
+                    AS ueber_geraet, \
+                gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, \
+                ik.gegenueber_name AS vermittelt_von \
          FROM geraet_kopplung gk \
+         LEFT JOIN instanz_kopplung ik ON ik.id = gk.instanz_kopplung_id \
          LEFT JOIN einsatz_einheit ee ON ee.id = gk.einheit_id \
          LEFT JOIN einsatz_fahrzeug ef ON ef.id = gk.fahrzeug_id \
          LEFT JOIN einsatz_personal ep ON ep.id = gk.person_id \
@@ -244,6 +253,7 @@ fn anzeige(z: HelferZeile) -> Result<HelferAnzeige, AppError> {
         qualifications: anmeldung::qualifikationen_liste(z.qualifikationen.as_deref()),
         phone: z.telefon,
         via_device: z.ueber_geraet,
+        relayed_by: z.vermittelt_von,
         wants_tracking: z.ortung_gewuenscht,
     })
 }
