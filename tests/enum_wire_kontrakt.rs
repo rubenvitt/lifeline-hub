@@ -1964,6 +1964,7 @@ fn benachrichtigung_wire() {
         AdapterEingriff => "adapter_eingriff",
         AdapterGestoert => "adapter_gestoert",
         AdapterWiederOk => "adapter_wieder_ok",
+        AufbewahrungOhneFrist => "aufbewahrung_ohne_frist",
     } in lifeline_hub::benachrichtigung::BenachrichtigungArt::ALLE);
     enum_wire!(lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp {
         Einsatz => "einsatz",

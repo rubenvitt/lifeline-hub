@@ -340,7 +340,9 @@ und trägt „nicht übernommen“, bis die Einsatzleitung sie übernimmt.
 Ein Abruf ist eine Entscheidung der Führung: die Kraft verlässt den Raum erst, wenn ihr Ausrücken
 gebucht ist. Bis dahin steht sie unter „Abgerufen“ und zählt weiter in „Bereitgestellt“,
 „Fahrzeuge“, „Einheiten“ und „noch … belegt“; ihr „seit“ und damit die Wartezeit laufen weiter.
-Am Tablet des Raums erscheint der Abruf ohne Neuladen, ohne Ton und ohne Benachrichtigung.
+Am Tablet des Raums erscheint der Abruf ohne Neuladen. Das Tablet vibriert kurz, spielt einen
+kurzen Ton und hebt die Zeile hervor, bis jemand sie antippt; eine Benachrichtigung gibt es nicht
+([Bereitstellungsraum am Gerät](geraet-bereitstellungsraum.md)).
 
 In einem Schritt unterstellt der Abruf eine Einheit dem gewählten Abschnitt und erteilt den
 Auftrag. Der Auftrag steht danach unter [Aufträge und Befehle](auftraege-befehle.md) mit der Kraft als Empfänger und

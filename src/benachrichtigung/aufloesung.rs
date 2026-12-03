@@ -149,8 +149,17 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
                     .collect(),
                 None,
             ),
-            // Nur am Adapter-Ort gemeint; im Einsatz erreicht er niemanden.
-            Adressat::OrgAdmins => (Vec::new(), None),
+            // Am Einsatz die System-Admins seiner Org, auch ohne Mitgliedschaft (LLH-2277): wie
+            // beim Adapter aktiv, Admin und aus dieser Org.
+            Adressat::OrgAdmins => (
+                org_nutzer(pool, recht.einsatz.org_id)
+                    .await?
+                    .into_iter()
+                    .filter(|b| b.aktiv && b.ist_admin() && b.org_id == recht.einsatz.org_id)
+                    .map(|b| b.id)
+                    .collect(),
+                None,
+            ),
             Adressat::Fuehrungskraefte => (
                 org_nutzer(pool, recht.einsatz.org_id)
                     .await?

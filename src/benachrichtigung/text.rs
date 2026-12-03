@@ -63,6 +63,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterEingriff => "Anbindung braucht Eingriff",
         BenachrichtigungArt::AdapterGestoert => "Anbindung gestört",
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
+        BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
     }
 }
 
@@ -707,6 +708,9 @@ pub async fn bilden_mit_einheit(
     // Eine Anfrage vor Ort beantwortet das Paneel „Führung“ auf den Einsatzdaten (LLH-1678).
     let pfad = if art == BenachrichtigungArt::FuehrungAngefragt {
         format!("/einsaetze/{einsatz_id}/einsatzdaten")
+    } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
+        // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
+        format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")
     } else {
         pfad(einsatz_id, bezug)
     };

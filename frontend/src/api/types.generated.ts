@@ -389,6 +389,19 @@ export interface components {
             stelle_id: number;
         };
         /**
+         * @description Die Aufbewahrungsfrist, die der Abschluss ergibt (LLH-2277, Stelle 9). Beides leer heißt: der
+         *     Einsatz bleibt ohne Frist, bis jemand eine einträgt.
+         */
+        AbschlussAufbewahrung: {
+            /** @description Schon eingetragene Frist des Einsatzes; sie bleibt beim Abschluss stehen. */
+            bis?: string | null;
+            /**
+             * Format: int64
+             * @description Sonst die Dauer in Tagen ab Abschluss (Einsatz ?? Org), aus der die Frist entsteht.
+             */
+            dauer_tage?: number | null;
+        };
+        /**
          * @description Ein offener Punkt der Kurzliste: Kennung, laufende Nummer des Moduls (Auftrag, Meldung,
          *     Registriernummer einer Person), Bezeichnung.
          */
@@ -448,6 +461,8 @@ export interface components {
         AbschlussKraftArt: "einheit" | "fahrzeug";
         /** @description Antwort von `GET /api/incidents/{id}/closure/check`: die offenen Punkte je Gruppe. */
         AbschlussPruefung: {
+            /** @description Keine Gruppe offener Punkte, sondern was nach dem Abschluss gilt (LLH-2277). */
+            aufbewahrung: components["schemas"]["AbschlussAufbewahrung"];
             auftraege: components["schemas"]["AbschlussGruppe"];
             /** @description Betroffene mit offenem oder unterwegs befindlichem Verbleib, vermisste eingeschlossen. */
             betroffene: components["schemas"]["AbschlussGruppe"];
@@ -1662,7 +1677,7 @@ export interface components {
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).

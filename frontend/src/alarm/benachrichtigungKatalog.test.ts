@@ -3,6 +3,7 @@ import {
   ALLE_ARTEN,
   BENACHRICHTIGUNG_ARTEN,
   ersatzPfad,
+  NUR_ADMIN_ARTEN,
   toastSchluessel,
   ZIEL_SPRUENGE,
   zielPfad,
@@ -40,7 +41,25 @@ describe('Katalog der Benachrichtigungsarten', () => {
       'adapter_eingriff',
       'adapter_gestoert',
       'adapter_wieder_ok',
+      'aufbewahrung_ohne_frist',
     ]);
+  });
+
+  it('Einsatz ohne Aufbewahrungsfrist springt in seine Aufbewahrung (LLH-2277)', () => {
+    expect(BENACHRICHTIGUNG_ARTEN.aufbewahrung_ohne_frist).toMatchObject({
+      stufe: 'hinweis',
+      org: true,
+      einstellbar: true,
+    });
+    expect(NUR_ADMIN_ARTEN).toContain('aufbewahrung_ohne_frist');
+    expect(
+      ersatzPfad({
+        art: 'aufbewahrung_ohne_frist',
+        bezug_typ: 'einsatz',
+        bezug_id: 4,
+        einsatz_id: 4,
+      }),
+    ).toBe('/einsaetze/4/einstellungen/aufbewahrung');
   });
 
   describe('Störung einer Anbindung (LLH-2026)', () => {

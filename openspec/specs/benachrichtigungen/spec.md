@@ -747,6 +747,25 @@ Hinweis erhalten. Wer ihn nicht lesen darf, MUST NOT von ihm erfahren.
 - **WHEN** ein Einsatz angelegt wird, den Führungskraft F lesen darf und Führungskraft G nicht
 - **THEN** erhält F einen Hinweis „Neuer Einsatz“, G nicht
 
+### Requirement: Einsatz ohne Aufbewahrungsfrist
+
+Bleibt ein Einsatz nach dem Abschluss ohne Aufbewahrungsfrist, SHALL jeder aktive System-Admin
+seiner Organisation einen Hinweis „Einsatz ohne Aufbewahrungsfrist“ erhalten (Org-Art
+`aufbewahrung_ohne_frist`, LLH-2277), auch ohne Mitgliedschaft im Einsatz, mit Bezug `einsatz`
+und Sprung in den Reiter „Aufbewahrung“ der Einsatz-Einstellungen. Die abschließende Person MUST
+ihn als Auslöserin nicht erhalten. Wird eine Frist gesetzt oder der Einsatz wieder geöffnet,
+MUST der Hinweis für alle erledigt sein. Ergibt der Abschluss eine Frist, MUST NOT ein Hinweis
+entstehen.
+
+#### Scenario: Abschluss ohne Dauer
+- **WHEN** die Einsatzleitung einen Einsatz ohne Aufbewahrungs-Dauer an Einsatz und Organisation
+  abschließt
+- **THEN** erhält der System-Admin der Organisation den Hinweis, die Einsatzleitung nicht
+
+#### Scenario: Frist nachgetragen
+- **WHEN** der System-Admin danach eine Aufbewahrungsfrist setzt
+- **THEN** ist der Hinweis für alle erledigt
+
 ### Requirement: Kopplung läuft ab
 
 60 Minuten vor dem Ablauf einer eingelösten Gerätekopplung eines laufenden Einsatzes SHALL die
@@ -894,11 +913,15 @@ Nachgereichte Benachrichtigungen MUST höchstens einen dezenten Ton auslösen, k
 
 ### Requirement: Gekoppelte Geräte bleiben still
 
-Gekoppelte Geräte SHALL keine Benachrichtigungen erhalten und MUST NOT einen Ton spielen. Einzige Ausnahme ist das Gerät der Ansicht Einheit (LLH-1579): Es SHALL kurz vibrieren, wenn ein neuer Auftrag an die eigene Einheit eingeht, und spielt auch dann keinen Ton. Andere Ereignisse, auch Aufträge an andere Empfänger, lösen keine Vibration aus.
+Gekoppelte Geräte SHALL keine Benachrichtigungen erhalten und MUST NOT einen Ton spielen. Es gibt zwei Ausnahmen. Das Gerät der Ansicht Einheit (LLH-1579) SHALL kurz vibrieren, wenn ein neuer Auftrag an die eigene Einheit eingeht, und spielt auch dann keinen Ton. Das Gerät der Ansicht Bereitstellungsraum (LLH-2277) SHALL bei einem neuen Abruf einer Kraft seines Raums kurz vibrieren, einen kurzen Ton spielen und die Zeile unter „Abgerufen“ hervorheben, bis sie angetippt wird; was beim Laden schon abgerufen ist und Abrufe am Gerät selbst MUST still bleiben. Andere Ereignisse, auch Aufträge an andere Empfänger, lösen keine Vibration aus.
 
 #### Scenario: Gerät mit Modul Meldungen
 - **WHEN** eine Sofortmeldung eingeht und ein gekoppeltes Gerät der Ansicht Einsatzabschnitt den Einsatz zeigt
 - **THEN** spielt das Gerät keinen Ton
+
+#### Scenario: Gerät des Bereitstellungsraums bei neuem Abruf
+- **WHEN** die Einsatzleitung eine Kraft aus dem Raum abruft, an den ein Gerät der Ansicht Bereitstellungsraum gekoppelt ist
+- **THEN** vibriert das Gerät einmal kurz, spielt einen kurzen Ton und hebt die neue Zeile unter „Abgerufen“ hervor, bis sie angetippt wird
 
 #### Scenario: Einheitengerät bei neuem Auftrag
 - **WHEN** die Einsatzleitung einen Auftrag an die Einheit erteilt, an die ein Gerät der Ansicht Einheit gekoppelt ist

@@ -333,6 +333,22 @@ pub async fn abschliessen(
     }
     kopf_geaendert(&state, id).await;
     etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
+    // Ohne Dauer an Einsatz und Org bleibt der Einsatz ohne Frist (LLH-2277, Stelle 9): die
+    // System-Admins der Org erfahren es, damit niemand ihn still unbegrenzt aufbewahrt.
+    if ergebnis.einsatz.retention_bis.is_none() {
+        benachrichtigung::melden(
+            &state.pool,
+            &state.live,
+            Anlass::neu(
+                id,
+                BenachrichtigungArt::AufbewahrungOhneFrist,
+                Bezug::neu(BenachrichtigungBezugTyp::Einsatz, id),
+            )
+            .von(ctx.benutzer.id)
+            .an(Adressat::OrgAdmins),
+        )
+        .await;
+    }
     // Kopplung und Einwurf-Position sind weg (LLH-2091): offene Fahrzeug- und Lagekartenschirme
     // ziehen nach.
     for ef_id in &ergebnis.ortung_ef_ids {
@@ -343,6 +359,20 @@ pub async fn abschliessen(
         repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
         &repo::labelkarte(&state.pool, id).await?,
     )))
+}
+
+/// Der Hinweis „Einsatz ohne Aufbewahrungsfrist“ (LLH-2277) ist für alle erledigt: die Frist steht
+/// oder der Einsatz ist wieder offen.
+async fn aufbewahrung_ohne_frist_erledigen(state: &AppState, einsatz_id: i64) {
+    benachrichtigung::erledigen(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        BenachrichtigungArt::AufbewahrungOhneFrist,
+        BenachrichtigungBezugTyp::Einsatz,
+        &[einsatz_id],
+    )
+    .await;
 }
 
 /// GET /api/incidents/{id}/closure/check — offene Punkte vor dem Abschluss (LLH-1814, Spec
@@ -405,6 +435,8 @@ pub async fn wiedereroeffnen(
         repo::wiedereroeffnen(&state.pool, id, ctx.benutzer.id, &grund, chrono::Utc::now()).await?;
     kopf_geaendert(&state, id).await;
     etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
+    // Ein offener Einsatz braucht noch keine Frist (LLH-2277); ein neuer Abschluss meldet neu.
+    aufbewahrung_ohne_frist_erledigen(&state, id).await;
     // Wie jeder andere Widerruf einer Kopplung an einer Verpflegungsstelle (LLH-1316,
     // `routes::geraet`): die Stellenliste zieht `geraet_gekoppelt` live nach.
     if ergebnis.verpflegung_geaendert {
@@ -513,6 +545,9 @@ pub async fn aufbewahrungsfrist_setzen(
     kopf_geaendert(&state, id).await;
     etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
     let aktualisiert = ergebnis.einsatz;
+    if aktualisiert.retention_bis.is_some() {
+        aufbewahrung_ohne_frist_erledigen(&state, id).await;
+    }
     let anzeige = aktualisiert.anzeige(
         ctx.rolle.map(|r| r.as_str().to_string()),
         repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
