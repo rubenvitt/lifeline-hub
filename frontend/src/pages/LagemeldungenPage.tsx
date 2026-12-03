@@ -69,7 +69,6 @@ import {
 } from '../lagemeldungen/zeitachse';
 import ZeitraumWahl, { type ZeitraumGrenzen } from '../anzeige/ZeitraumWahl';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
-import { taktisch } from '../anzeige/zeitfenster';
 import { serverJetzt } from '../offline/serveruhr';
 import { useLetzteLagebesprechung } from '../lagebesprechung/useLetzteLagebesprechung';
 import { KennungsLink } from '../components/kennungsLink';
@@ -681,7 +680,7 @@ export default function LagemeldungenPage() {
           +<span style={monoStil('monoKlein')}>{nachtraege.length}</span>{' '}
           {nachtraege.length === 1 ? 'Nachtrag' : 'Nachträge'} vor{' '}
           <span style={monoStil('monoKlein')}>
-            {taktisch(letzteLb, { jetzt: serverJetzt(), zone: konventionen.zeitzone })}
+            {zeitKurz(letzteLb, konventionen, serverJetzt())}
           </span>{' '}
           übernommen ·{' '}
           <Button

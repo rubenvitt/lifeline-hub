@@ -2,7 +2,9 @@ import { Form, Input, type InputProps } from 'antd';
 import { Feld, Stapel } from '../components/instrument';
 import type { RuleObject } from 'antd/es/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { parseUhrzeit, taktischeUhrzeitAus } from '../anzeige/uhrzeit';
+import { parseUhrzeit } from '../anzeige/uhrzeit';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { uhrzeitOhneDatum } from '../anzeige/zeitDarstellung';
 import { VERPFLEGUNG_VORLAGE_BEZEICHNUNG_MAX } from '../api/eingabegrenzen';
 import { globalKeys } from '../api/queryKeys';
 import type {
@@ -82,15 +84,19 @@ function isFolgetag(beginn: unknown, ende: unknown): boolean {
   return b != null && e != null && e < b;
 }
 
-/** Ein Uhrzeitfeld: Ziffernblock am Touchgerät, kurz, ohne Zähler (`maxLength` genügt). */
+/**
+ * Ein Uhrzeitfeld: Ziffernblock am Touchgerät, kurz, ohne Zähler (`maxLength` genügt). Beispiel und
+ * Wert in der wirksamen Zeitdarstellung wie jede Uhrzeit daneben (LLH-2278).
+ */
 function UhrzeitFeld(props: InputProps) {
+  const { konventionen } = useAnzeigeKonventionen();
   return (
     <Input
       {...props}
       inputMode="numeric"
       autoComplete="off"
       maxLength={5}
-      placeholder="0630"
+      placeholder={uhrzeitOhneDatum('06:30', konventionen)}
       style={{ fontVariantNumeric: 'tabular-nums' }}
     />
   );
@@ -106,6 +112,7 @@ export default function MahlzeitDialog({
 }) {
   const [form] = Form.useForm<FormWerte>();
   const qc = useQueryClient();
+  const { konventionen } = useAnzeigeKonventionen();
   const beginn = Form.useWatch('beginn', form);
   const ende = Form.useWatch('ende', form);
 
@@ -135,8 +142,8 @@ export default function MahlzeitDialog({
         mahlzeit
           ? {
               bezeichnung: mahlzeit.bezeichnung,
-              beginn: taktischeUhrzeitAus(mahlzeit.beginn),
-              ende: taktischeUhrzeitAus(mahlzeit.ende),
+              beginn: uhrzeitOhneDatum(mahlzeit.beginn, konventionen),
+              ende: uhrzeitOhneDatum(mahlzeit.ende, konventionen),
               verpflegungsart: mahlzeit.verpflegungsart ?? undefined,
             }
           : undefined

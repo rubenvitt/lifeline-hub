@@ -72,7 +72,7 @@ import ZeitraumWahl from '../anzeige/ZeitraumWahl';
 import { filterMerkmale } from '../etb/filterMerkmale';
 import { serverJetzt } from '../offline/serveruhr';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
-import { taktisch } from '../anzeige/zeitfenster';
+import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useLetzteLagebesprechung } from '../lagebesprechung/useLetzteLagebesprechung';
 import WiedervorlageModal from '../etb/WiedervorlageModal';
@@ -891,7 +891,12 @@ export default function EtbPage() {
    * dort der Blick, und es klebt mit der Leiste. Zahlen nur aus den Serverzählungen.
    */
   const merkmale = filterMerkmale(filter, {
-    bezug: { jetzt: serverJetzt(), zone: konventionen.zeitzone, letzteLb },
+    bezug: {
+      jetzt: serverJetzt(),
+      zone: konventionen.zeitzone,
+      letzteLb,
+      darstellung: konventionen.zeitdarstellung,
+    },
     typWort: (t) => etbTyp[t].label,
     einheitName: (id) => einheiten?.find((x) => x.id === id)?.name,
   });
@@ -933,7 +938,7 @@ export default function EtbPage() {
                 </span>{' '}
                 {nachtraege.length === 1 ? 'Nachtrag' : 'Nachträge'} vor{' '}
                 <span style={monoStil('monoKlein')}>
-                  {taktisch(lbZeit!, { jetzt: serverJetzt(), zone: konventionen.zeitzone })}
+                  {zeitKurz(lbZeit!, konventionen, serverJetzt())}
                 </span>{' '}
                 erfasst ·{' '}
                 <Button

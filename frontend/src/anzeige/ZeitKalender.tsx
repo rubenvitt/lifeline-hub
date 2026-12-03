@@ -10,6 +10,7 @@
  */
 import { Button, Calendar, Input, type InputRef } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
+import type { Zeitdarstellung } from '../api/types';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { monoStil, Stapel, useRollen } from '../components/instrument';
 import { IconChevronRechts } from '../icons';
@@ -18,7 +19,8 @@ import { ZeitSchnellwahlKnoepfe } from './ZeitSchnellwahlKnoepfe';
 import { parseUhrzeit, uhrzeitAmTag } from './uhrzeit';
 import type { ZeitArt } from './zeitParser';
 import { GRUND } from './zeitParser';
-import { heuteInZone, tagInZone, zuWanduhr } from './zeitEingabe';
+import { heuteInZone, tagInZone } from './zeitEingabe';
+import { uhrzeit as uhrzeitText, ZEITDARSTELLUNG_VORGABE } from './zeitDarstellung';
 
 const TAG = 'YYYY-MM-DD';
 
@@ -30,6 +32,8 @@ export interface ZeitKalenderProps {
   wert: Dayjs | null | undefined;
   zone: string | null;
   zonenHinweis: string | null;
+  /** Schreibweise der Uhrzeit im Feld, wie die übrigen Zeiten (`1430` bzw. `14:30`, LLH-2278). */
+  darstellung?: Zeitdarstellung;
   jetzt: () => Dayjs;
   art?: ZeitArt;
   keineZukunftstage?: boolean;
@@ -53,6 +57,7 @@ export function ZeitKalender({
   wert,
   zone,
   zonenHinweis,
+  darstellung = ZEITDARSTELLUNG_VORGABE,
   jetzt,
   art,
   keineZukunftstage,
@@ -68,8 +73,8 @@ export function ZeitKalender({
   const [tag, setTag] = useState(() => tagInZone(start, zone));
   /** Gewählter Tag im Monat; beim Blättern bleibt er, auch über einen kürzeren Monat hinweg. */
   const [tagImMonat, setTagImMonat] = useState(() => dayjs(tagInZone(start, zone)).date());
-  const startUhrzeit = zuWanduhr(start, zone).format('HHmm');
-  const [uhrzeit, setUhrzeit] = useState(() => zuWanduhr(start, zone).format('HHmm'));
+  const startUhrzeit = uhrzeitText(start, { zeitzone: zone, zeitdarstellung: darstellung });
+  const [uhrzeit, setUhrzeit] = useState(startUhrzeit);
   const [grund, setGrund] = useState<string | null>(null);
   const uhrRef = useRef<InputRef>(null);
   const grundId = useId();

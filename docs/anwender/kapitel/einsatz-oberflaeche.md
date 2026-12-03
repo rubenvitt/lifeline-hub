@@ -718,7 +718,9 @@ nach dem Abmelden stehen und gelten für jede Person, die sich an diesem Gerät 
 ### Zeitangaben
 
 Alle Zeiten stehen in der Schreibweise, die Einsatz und Organisation vorgeben; Vorgabe ist
-taktisch. Am Gerät lässt sie sich mit „Zeitdarstellung: …“ übersteuern.
+taktisch. Am Gerät lässt sie sich mit „Zeitdarstellung: …“ übersteuern. Die Wahl gilt für Listen,
+Zeitachsen, die Uhr, Zeitfelder und die Beschriftung „Zeitraum“ („seit 1345“ bzw. „seit 13:45“)
+gleich.
 
 - **Taktisch**: ein Zeitpunkt als Datum-Zeit-Gruppe („101430okt26“). In Listen, Zeitachsen und
   Kennzahlen steht heute nur die Uhrzeit („1430“), an anderen Tagen Tag und Uhrzeit („091430“).
@@ -736,12 +738,14 @@ Die Uhr in der Kopfzeile zeigt die Zeit des Geräts in derselben Darstellung wie
 bzw. „14:30“); auch der Datenstand („Stand 1430“) zählt in der Zeit des Geräts. Dauern stehen in
 jeder Darstellung gleich: „45 min“, „8 h“, „5 h 01 min“, die Einsatzdauer ab einem Tag „2 d 14 h“. Texte, die der Server selbst schreibt (etwa
 automatische Einträge im Einsatztagebuch beim Eintreffen einer Einheit oder zu einer
-Verpflegung), nennen Zeiten noch als „30.09. 06:40“.
+Verpflegung), nennen Zeiten in der Schreibweise von Einsatz und Organisation („300640sep26“ bzw.
+„30.09.26 06:40“) und in deren Zeitzone; die Wahl am Gerät ändert sie nicht.
 
 ### Wie Zeitfelder Zeiten lesen
 
-Ein Zeitfeld zeigt seinen Wert als Datum-Zeit-Gruppe: Tag, Stunde und Minute zweistellig, dazu
-Monat und Jahr („171430okt26“). Gelesen werden:
+Ein Zeitfeld zeigt seinen Wert in derselben Schreibweise wie die Zeiten daneben: taktisch als
+Datum-Zeit-Gruppe („171430okt26“), sonst „17.10.26 14:30“. Ein Feld nur für einen Tag zeigt
+„17okt26“ bzw. „17.10.26“. Gelesen werden in jeder Schreibweise:
 
 - **Uhrzeit allein** („1430“, „14:30“, „630“): heute.
 - **Tag und Uhrzeit** („171430“): im laufenden Monat.
