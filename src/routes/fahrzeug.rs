@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::session::{AdminUser, CurrentUser};
+use crate::auth::session::{AdminUser, CurrentUser, StammdatenLeser};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -258,10 +258,10 @@ pub struct ListeParams {
     pub nur_im_dienst: bool,
 }
 
-/// GET /api/vehicles — alle eingeloggten Nutzer (eigene Org).
+/// GET /api/vehicles — eigene Org, für [`StammdatenLeser`] (LLH-2380).
 pub async fn liste(
     State(state): State<AppState>,
-    CurrentUser(benutzer): CurrentUser,
+    StammdatenLeser(benutzer): StammdatenLeser,
     Query(params): Query<ListeParams>,
 ) -> Result<Json<Vec<FahrzeugAnzeige>>, AppError> {
     let fahrzeuge = repo::liste(&state.pool, benutzer.org_id, params.nur_im_dienst).await?;

@@ -9,8 +9,8 @@ use tokio::sync::broadcast::Receiver;
 
 use crate::common;
 use common::{
-    anfrage, benutzer_anlegen, fremde_org_anlegen, login_cookie, setup_mit_pool,
-    setup_mit_pool_und_live,
+    anfrage, benutzer_anlegen, einsatz_anlegen, fremde_org_anlegen, login_cookie, rolle_setzen,
+    setup_mit_pool, setup_mit_pool_und_live,
 };
 
 const PFAD: &str = "/api/unit-templates";
@@ -172,7 +172,10 @@ async fn ohne_admin_recht_403_aber_lesen_geht_nur_aktive() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let org = org_von(&pool, "admin").await;
     let zug = typ_id(&pool, org, "Zug").await;
-    benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    // Lesen braucht eine Rolle (LLH-2380): Erika arbeitet in einem Einsatz mit.
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    rolle_setzen(&app, &admin, einsatz, erika_id, "mitarbeit").await;
     let erika = login_cookie(&app, "erika", "erikapw1").await;
 
     let rumpf = format!(r#"{{"name":"Zug","typ_id":{zug}}}"#);

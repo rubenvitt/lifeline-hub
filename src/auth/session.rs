@@ -755,6 +755,83 @@ impl FromRequestParts<AppState> for AdminUser {
     }
 }
 
+/// Extractor: darf die Personalliste der eigenen Org lesen (LLH-2380, Stufe 1). Name, Telefon,
+/// Personalnummer und Bemerkung aller Kräfte bekommt nur, wer damit disponiert: System-Admin oder
+/// Führungskraft der Org ([`Benutzer::darf_admin_bereich`]) oder Einsatzleitung bzw.
+/// Führungspersonal eines laufenden Einsatzes der eigenen Org. 401 ohne Sitzung, sonst 403.
+pub struct PersonalLeser(pub Benutzer);
+
+impl FromRequestParts<AppState> for PersonalLeser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
+        if benutzer.darf_admin_bereich()
+            || disponiert_in_laufendem_einsatz(&state.pool, &benutzer).await?
+        {
+            Ok(PersonalLeser(benutzer))
+        } else {
+            Err(AppError::Forbidden)
+        }
+    }
+}
+
+/// Extractor: darf die übrigen Stammdaten der eigenen Org lesen (LLH-2380, Stufe 2): Fahrzeuge,
+/// Material, externe Stellen, Einheiten-Vorlagen. System-Admin oder Führungskraft der Org, oder
+/// Mitglied in irgendeinem Einsatz der eigenen Org (jede Rolle, auch abgeschlossen; die Seite
+/// Material und die Einsatzdaten zeigen den Bestand jedem Mitglied). Ein Konto ganz ohne Rolle
+/// bekommt 403.
+pub struct StammdatenLeser(pub Benutzer);
+
+impl FromRequestParts<AppState> for StammdatenLeser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let CurrentUser(benutzer) = CurrentUser::from_request_parts(parts, state).await?;
+        if benutzer.darf_admin_bereich() || ist_einsatzmitglied(&state.pool, &benutzer).await? {
+            Ok(StammdatenLeser(benutzer))
+        } else {
+            Err(AppError::Forbidden)
+        }
+    }
+}
+
+/// Einsatzleitung oder Führungspersonal in einem laufenden Einsatz der eigenen Org.
+async fn disponiert_in_laufendem_einsatz(
+    pool: &SqlitePool,
+    benutzer: &Benutzer,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+         JOIN einsatz e ON e.id = m.einsatz_id \
+         WHERE m.benutzer_id = ? AND e.org_id = ? AND e.status = 'aktiv' \
+           AND m.einsatz_rolle IN ('einsatzleitung', 'fuehrungspersonal'))",
+    )
+    .bind(benutzer.id)
+    .bind(benutzer.org_id)
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Mitglied (jede Rolle) in irgendeinem Einsatz der eigenen Org.
+async fn ist_einsatzmitglied(pool: &SqlitePool, benutzer: &Benutzer) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+         JOIN einsatz e ON e.id = m.einsatz_id \
+         WHERE m.benutzer_id = ? AND e.org_id = ?)",
+    )
+    .bind(benutzer.id)
+    .bind(benutzer.org_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Extractor: der angemeldete Benutzer, der Betreiber sein muss (LLH-2222, ADR-0135). Für die
 /// Routen, die für die ganze Instanz wirken (Sicherung, Datenträger, Anmeldewege,
 /// Karten-Registry). 401 ohne Sitzung, 403 ohne System-Rolle Admin wie [`AdminUser`], 403 mit
