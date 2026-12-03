@@ -32,6 +32,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
       eintraege: [],
       stand: 'vollstaendig',
       fehlend: [],
+      gesperrt: [],
     });
   });
 
@@ -189,6 +190,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
       eintraege: [],
       stand: 'unvollstaendig',
       fehlend: ['Rückmeldungen'],
+      gesperrt: [],
     });
   });
 
@@ -197,13 +199,18 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
     expect(wasBrennt(q, JETZT).stand).toBe('laedt');
   });
 
-  it('nicht erlaubtes Modul: weggelassen, Stand vollständig', () => {
+  it('nicht erlaubtes Modul: ohne Eintrag, Stand vollständig, als gesperrt genannt (LLH-2277)', () => {
     const q: WasBrenntQuellen = {
       ...ruhig(),
       auftraege: { zustand: 'gesperrt' },
       meldungen: { zustand: 'gesperrt' },
     };
-    expect(wasBrennt(q, JETZT)).toEqual({ eintraege: [], stand: 'vollstaendig', fehlend: [] });
+    expect(wasBrennt(q, JETZT)).toEqual({
+      eintraege: [],
+      stand: 'vollstaendig',
+      fehlend: [],
+      gesperrt: ['Meldungen', 'Aufträge'],
+    });
   });
 
   it('Quelle, die es nicht gibt (Monitor an älterem Server), zählt nicht als unvollständig', () => {
