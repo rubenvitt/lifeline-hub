@@ -862,3 +862,102 @@ async fn der_kopf_nennt_die_abschliessende_person_mit_namen() {
     assert_eq!(s, StatusCode::OK, "{kopf}");
     assert_eq!(kopf["abgeschlossen_von_name"], Value::Null, "{kopf}");
 }
+
+// ── 4. Aufbewahrung ohne Frist (LLH-2277, Stelle 9) ──────────────────────────────────────────
+
+/// Benachrichtigungen der Art an einen Nutzer: (Bezug, quittiert).
+async fn ohne_frist_an(pool: &SqlitePool, benutzer: i64) -> Vec<(i64, bool)> {
+    sqlx::query_as(
+        "SELECT bezug_id, quittiert_at IS NOT NULL FROM benachrichtigung \
+         WHERE art = 'aufbewahrung_ohne_frist' AND benutzer_id = ? AND bezug_typ = 'einsatz' \
+         ORDER BY id",
+    )
+    .bind(benutzer)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn ohne_dauer_nennt_die_pruefung_keine_frist_und_der_abschluss_meldet_es_den_admins() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    common::benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let e = einsatz_anlegen(&app, &erika).await;
+
+    let (s, p) = pruefung(&app, &erika, e).await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert_eq!(
+        p["aufbewahrung"],
+        json!({ "bis": null, "dauer_tage": null }),
+        "{p}"
+    );
+
+    abgeschlossen(&app, &erika, e).await;
+    let admin_id = benutzer_id(&pool, "admin").await;
+    let erika_id = benutzer_id(&pool, "erika").await;
+    // Der Admin der Org ist kein Mitglied und bekommt den Eingang; die Abschließende nicht.
+    assert_eq!(ohne_frist_an(&pool, admin_id).await, vec![(e, false)]);
+    assert_eq!(ohne_frist_an(&pool, erika_id).await, vec![]);
+
+    // Trägt der Admin eine Frist ein, ist der Hinweis erledigt.
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{e}/retention-period"),
+        &admin,
+        Some(&json!({ "retention_bis": "2099-01-01 00:00:00", "bestaetigt": true })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(ohne_frist_an(&pool, admin_id).await, vec![(e, true)]);
+}
+
+#[tokio::test]
+async fn mit_dauer_nennt_die_pruefung_sie_und_der_abschluss_bleibt_still() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{e}/settings"),
+        &admin,
+        Some(&json!({ "retention_dauer_tage": 90 })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (_, p) = pruefung(&app, &admin, e).await;
+    assert_eq!(
+        p["aufbewahrung"],
+        json!({ "bis": null, "dauer_tage": 90 }),
+        "{p}"
+    );
+
+    abgeschlossen(&app, &admin, e).await;
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM benachrichtigung WHERE art = 'aufbewahrung_ohne_frist'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn wieder_geoeffnet_ist_der_hinweis_erledigt() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    common::benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let e = einsatz_anlegen(&app, &erika).await;
+    abgeschlossen(&app, &erika, e).await;
+    let admin_id = benutzer_id(&pool, "admin").await;
+    assert_eq!(ohne_frist_an(&pool, admin_id).await, vec![(e, false)]);
+
+    let (s, v) = wiedereroeffnen(&app, &erika, e, grund("Versehen")).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(ohne_frist_an(&pool, admin_id).await, vec![(e, true)]);
+}

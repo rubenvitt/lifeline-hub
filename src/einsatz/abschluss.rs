@@ -77,6 +77,16 @@ pub struct AbschlussKraefte {
     pub personal: i64,
 }
 
+/// Die Aufbewahrungsfrist, die der Abschluss ergibt (LLH-2277, Stelle 9). Beides leer heißt: der
+/// Einsatz bleibt ohne Frist, bis jemand eine einträgt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct AbschlussAufbewahrung {
+    /// Schon eingetragene Frist des Einsatzes; sie bleibt beim Abschluss stehen.
+    pub bis: Option<String>,
+    /// Sonst die Dauer in Tagen ab Abschluss (Einsatz ?? Org), aus der die Frist entsteht.
+    pub dauer_tage: Option<i64>,
+}
+
 /// Antwort von `GET /api/incidents/{id}/closure/check`: die offenen Punkte je Gruppe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct AbschlussPruefung {
@@ -86,6 +96,8 @@ pub struct AbschlussPruefung {
     pub nachforderungen: AbschlussGruppe,
     /// Betroffene mit offenem oder unterwegs befindlichem Verbleib, vermisste eingeschlossen.
     pub betroffene: AbschlussGruppe,
+    /// Keine Gruppe offener Punkte, sondern was nach dem Abschluss gilt (LLH-2277).
+    pub aufbewahrung: AbschlussAufbewahrung,
 }
 
 /// Kürzt eine vollständige Liste auf [`KURZLISTE_MAX`] Einträge und liefert die Anzahl aller.
@@ -286,6 +298,32 @@ pub async fn load_pruefung(
         meldungen,
         nachforderungen,
         betroffene: load_betroffene(pool, einsatz_id, lesbar).await?,
+        aufbewahrung: load_aufbewahrung(pool, einsatz_id).await?,
+    })
+}
+
+/// Die Frist nach dem Abschluss, wie `repo::abschliessen` sie setzt: eine eingetragene bleibt,
+/// sonst entsteht sie aus der Dauer (Einsatz ?? Org).
+async fn load_aufbewahrung(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<AbschlussAufbewahrung, AppError> {
+    let (org_id, bis): (i64, Option<String>) =
+        sqlx::query_as("SELECT org_id, retention_bis FROM einsatz WHERE id = ?")
+            .bind(einsatz_id)
+            .fetch_one(pool)
+            .await?;
+    if bis.is_some() {
+        return Ok(AbschlussAufbewahrung {
+            bis,
+            dauer_tage: None,
+        });
+    }
+    let e = crate::einsatz::einstellungen::laden_oder_default(pool, einsatz_id).await?;
+    let o = crate::org::einstellungen::laden_oder_default(pool, org_id).await?;
+    Ok(AbschlussAufbewahrung {
+        bis: None,
+        dauer_tage: crate::einsatz::effektiv::effektive_retention_dauer_tage(&e, &o),
     })
 }
 

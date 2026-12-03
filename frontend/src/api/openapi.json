@@ -863,6 +863,27 @@
           }
         }
       },
+      "AbschlussAufbewahrung": {
+        "type": "object",
+        "description": "Die Aufbewahrungsfrist, die der Abschluss ergibt (LLH-2277, Stelle 9). Beides leer heißt: der\nEinsatz bleibt ohne Frist, bis jemand eine einträgt.",
+        "properties": {
+          "bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Schon eingetragene Frist des Einsatzes; sie bleibt beim Abschluss stehen."
+          },
+          "dauer_tage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Sonst die Dauer in Tagen ab Abschluss (Einsatz ?? Org), aus der die Frist entsteht."
+          }
+        }
+      },
       "AbschlussEintrag": {
         "type": "object",
         "description": "Ein offener Punkt der Kurzliste: Kennung, laufende Nummer des Moduls (Auftrag, Meldung,\nRegistriernummer einer Person), Bezeichnung.",
@@ -992,9 +1013,14 @@
           "auftraege",
           "meldungen",
           "nachforderungen",
-          "betroffene"
+          "betroffene",
+          "aufbewahrung"
         ],
         "properties": {
+          "aufbewahrung": {
+            "$ref": "#/components/schemas/AbschlussAufbewahrung",
+            "description": "Keine Gruppe offener Punkte, sondern was nach dem Abschluss gilt (LLH-2277)."
+          },
           "auftraege": {
             "$ref": "#/components/schemas/AbschlussGruppe"
           },
@@ -4320,7 +4346,8 @@
           "fuehrung_angefragt",
           "adapter_eingriff",
           "adapter_gestoert",
-          "adapter_wieder_ok"
+          "adapter_wieder_ok",
+          "aufbewahrung_ohne_frist"
         ]
       },
       "BenachrichtigungBezugTyp": {

@@ -135,6 +135,9 @@ wire_enum! {
         AdapterGestoert => "adapter_gestoert",
         /// Org-Art (LLH-2026): eine gemeldete Anbindung läuft von selbst wieder (Entwarnung).
         AdapterWiederOk => "adapter_wieder_ok",
+        /// Org-Art (LLH-2277): ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen; an die
+        /// System-Admins seiner Org.
+        AufbewahrungOhneFrist => "aufbewahrung_ohne_frist",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -183,7 +186,8 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::FuehrungAngefragt
             | BenachrichtigungArt::AdapterEingriff
             | BenachrichtigungArt::AdapterGestoert
-            | BenachrichtigungArt::AdapterWiederOk => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::AdapterWiederOk
+            | BenachrichtigungArt::AufbewahrungOhneFrist => BenachrichtigungStufe::Hinweis,
         }
     }
 
@@ -198,6 +202,7 @@ impl BenachrichtigungArt {
                 | BenachrichtigungArt::AdapterEingriff
                 | BenachrichtigungArt::AdapterGestoert
                 | BenachrichtigungArt::AdapterWiederOk
+                | BenachrichtigungArt::AufbewahrungOhneFrist
         )
     }
 
@@ -385,8 +390,9 @@ pub enum Adressat {
     Fuehrungskraefte,
     /// Die Mitglieder mit der Rolle Einsatzleitung (LLH-1491: Führung je Einsatz).
     Einsatzleitung,
-    /// Die aktiven System-Admins der Org eines Adapters (LLH-2026): nur sie können ihn ändern.
-    /// Gilt nur am Ort [`Ort::Adapter`].
+    /// Die aktiven System-Admins der Org (LLH-2026): am Ort [`Ort::Adapter`] die Org des
+    /// Adapters, nur sie können ihn ändern; am Einsatz die Org des Einsatzes, auch ohne
+    /// Mitgliedschaft (LLH-2277, Aufbewahrung ohne Frist).
     OrgAdmins,
 }
 

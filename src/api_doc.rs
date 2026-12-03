@@ -182,6 +182,7 @@ use utoipa::OpenApi;
         crate::einsatz_vorlage::EinsatzVorlage,
         crate::einsatz::EinsatzAnzeige,
         crate::einsatz::abschluss::AbschlussPruefung,
+        crate::einsatz::abschluss::AbschlussAufbewahrung,
         crate::einsatz::abschluss::AbschlussGruppe,
         crate::einsatz::abschluss::AbschlussEintrag,
         crate::einsatz::abschluss::AbschlussKraefte,

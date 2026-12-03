@@ -208,9 +208,11 @@ Archiv-Schlüssel der Organisation hat:
 1. **Laufender Einsatz:** Eine Frist sperrt nie einen laufenden Einsatz; sie greift erst ab dem
    Abschluss.
 2. **Abschluss:** Ohne gesetzte Frist setzt der Abschluss sie aus der Aufbewahrungs-Dauer des
-   Einsatzes oder der Organisation. Ohne Dauer bleibt der Einsatz ohne Frist. Wird der Einsatz
-   binnen 24 Stunden wieder geöffnet, nimmt das die so gesetzte Frist und die Fristen je
-   Datenkategorie zurück; von Hand gesetzte bleiben (siehe
+   Einsatzes oder der Organisation. Ohne Dauer bleibt der Einsatz ohne Frist; das nennt schon der
+   Dialog des Abschlusses, und die System-Admins der Organisation bekommen danach einen Eingang
+   „Einsatz ohne Aufbewahrungsfrist“, der in den Reiter „Aufbewahrung“ des Einsatzes springt. Wird
+   der Einsatz binnen 24 Stunden wieder geöffnet, nimmt das die so gesetzte Frist und die Fristen
+   je Datenkategorie zurück; von Hand gesetzte bleiben (siehe
    [Einsatz abschließen und Einsatzbericht](einsatzabschluss.md)).
 3. **Frist abgelaufen:** Ab dann ist der Einsatz für alle gesperrt, auch für die Einsatzleitung
    und System-Admins; es bleibt nur die pseudonyme Archivakte. Der Server prüft alle zehn

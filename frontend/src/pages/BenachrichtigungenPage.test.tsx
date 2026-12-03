@@ -131,6 +131,10 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     expect(
       within(hinweise).queryByRole('switch', { name: 'Anbindung gestört' }),
     ).not.toBeInTheDocument();
+    // Ebenso „Einsatz ohne Aufbewahrungsfrist“ (LLH-2277).
+    expect(
+      within(hinweise).queryByRole('switch', { name: 'Einsatz ohne Aufbewahrungsfrist' }),
+    ).not.toBeInTheDocument();
   });
 
   it('ein Admin schaltet auch die Störungen einer Anbindung', async () => {
@@ -140,10 +144,11 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
       'Anbindung braucht Eingriff',
       'Anbindung gestört',
       'Anbindung läuft wieder',
+      'Einsatz ohne Aufbewahrungsfrist',
     ]) {
       expect(await within(hinweise).findByRole('switch', { name })).toBeChecked();
     }
-    expect(within(hinweise).getAllByRole('switch')).toHaveLength(31);
+    expect(within(hinweise).getAllByRole('switch')).toHaveLength(32);
   });
 
   it('zeigt die gespeicherten abgeschalteten Arten aus', async () => {
