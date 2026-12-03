@@ -1,0 +1,443 @@
+import { useState, type ReactNode } from 'react';
+import { Button, Modal } from 'antd';
+import { QRCodeSVG } from 'qrcode.react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import AdminPage from '../components/AdminPage';
+import KatalogTabelle, { type KatalogSpalte } from '../components/KatalogTabelle';
+import KopierbarerText from '../components/KopierbarerText';
+import DruckKnopf from '../components/druck/DruckKnopf';
+import type { WeitereAktionen } from '../components/Datensicht';
+import { ZeilenMenueAusloeser } from '../components/ZeilenMenueAusloeser';
+import { Liste, ListenEintrag, ListenEintragMeta } from '../components/Liste';
+import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
+import { SeitenHinweise } from '../components/SpeicherHinweis';
+import { useViewport } from '../components/useViewport';
+import {
+  Knopfreihe,
+  Marke,
+  MetaZeile,
+  monoStil,
+  Paneel,
+  Stapel,
+  Textstufe,
+  useRollen,
+} from '../components/instrument';
+import { angehaltenOhneStand } from '../api/abrufZustand';
+import {
+  confirmHelferGeraet,
+  createOrgQr,
+  deactivateHelferGeraet,
+  deleteHelferGeraet,
+  loadOrgQrStand,
+  orgQrAdresse,
+  reactivateHelferGeraet,
+  rejectHelferGeraet,
+  revokeOrgQr,
+} from '../api/helferGeraete';
+import { globalKeys } from '../api/queryKeys';
+import type { HelferGeraetAnzeige, HelferGeraetEinladung } from '../api/types';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { codeGruppiert } from '../pages/einstellungen/geraeteKern';
+import '../pages/einstellungen/helferEinladungPrint.css';
+import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
+import { useHelferGeraete } from './useHelferGeraete';
+
+/** Eine Handlung an einem Gerät; `id` ist die Kennung des Geräts. */
+type GeraeteAktion = 'confirm' | 'reject' | 'deactivate' | 'reactivate' | 'delete';
+
+const AKTIONEN: Record<GeraeteAktion, (id: number) => Promise<void>> = {
+  confirm: confirmHelferGeraet,
+  reject: rejectHelferGeraet,
+  deactivate: deactivateHelferGeraet,
+  reactivate: reactivateHelferGeraet,
+  delete: deleteHelferGeraet,
+};
+
+/** Was die Rückfrage gerade fragt; `null` = keine. */
+type Frage =
+  | { art: 'sperren'; geraet: HelferGeraetAnzeige }
+  | { art: 'entfernen'; geraet: HelferGeraetAnzeige }
+  | { art: 'qr-ersetzen' }
+  | { art: 'qr-widerrufen' };
+
+const FRAGE_TEXT = {
+  sperren: { ok: 'Gerät sperren', folge: 'Das Gerät meldet sich nicht mehr an.' },
+  entfernen: { ok: 'Gerät entfernen', folge: 'Das Gerät muss sich neu beantragen.' },
+  'qr-ersetzen': {
+    ok: 'Org-QR ersetzen',
+    folge: 'Gedruckte QR-Codes des bisherigen Org-QR werden ungültig.',
+  },
+  'qr-widerrufen': {
+    ok: 'Org-QR widerrufen',
+    folge: 'Freigeschaltete Geräte bleiben.',
+  },
+} as const;
+
+/** Neueste zuerst; der Zeitpunkt steht im SQLite-Format und sortiert als Text. */
+function neuesteZuerst(
+  liste: HelferGeraetAnzeige[],
+  zeit: (g: HelferGeraetAnzeige) => string | null | undefined,
+): HelferGeraetAnzeige[] {
+  return [...liste].sort((a, b) => (zeit(b) ?? '').localeCompare(zeit(a) ?? ''));
+}
+
+function Zahl({ children }: { children: ReactNode }) {
+  return <span style={monoStil('mono')}>{children}</span>;
+}
+
+/**
+ * Verwaltung → Stammdaten → „Helfergeräte“ (Helfer-App, LLH-2393): Geräte, die sich mit dem Org-QR
+ * oder aus der App beantragt haben. Beantragte schaltet der Org-Admin frei oder lehnt sie ab,
+ * freigeschaltete kann er sperren oder entfernen, gesperrte wieder freischalten.
+ *
+ * Der Org-QR: der Server speichert nur einen Hash, den Code trägt allein die Antwort auf das
+ * Anlegen. Deshalb steht der QR samt Code nur nach dem Erstellen oder Ersetzen auf der Seite
+ * (Zustand dieser Komponente) und ist druckbar; nach einem Neuladen zeigt das Feld nur „gültig
+ * seit“. Entwurf: `docs/design/2026-12-03-helfergeraete/Main.dc.html`.
+ */
+export default function HelferGeraeteTab() {
+  const qc = useQueryClient();
+  const { token } = useRollen();
+  const { istSchmal } = useViewport();
+  const { konventionen: konv } = useAnzeigeKonventionen();
+  const { abfrage, darf } = useHelferGeraete();
+  const standQ = useQuery({
+    queryKey: globalKeys.helferGeraeteOrgQr(),
+    queryFn: loadOrgQrStand,
+    enabled: darf,
+  });
+
+  const [frage, setFrage] = useState<Frage | null>(null);
+  // Der Code des Org-QR gelangt nur über die Antwort auf das Anlegen hierher.
+  const [neuerQr, setNeuerQr] = useState<HelferGeraetEinladung | null>(null);
+  const [druckOffen, setDruckOffen] = useState(false);
+
+  const neuLaden = () => {
+    void qc.invalidateQueries({ queryKey: globalKeys.helferGeraete() });
+  };
+  const aktion = useMutation({
+    mutationFn: (v: { art: GeraeteAktion; id: number }) => AKTIONEN[v.art](v.id),
+    onSuccess: neuLaden,
+    onSettled: () => setFrage(null),
+  });
+  const qrErstellen = useMutation({
+    mutationFn: createOrgQr,
+    onSuccess: (e) => {
+      setNeuerQr(e);
+      void qc.invalidateQueries({ queryKey: globalKeys.helferGeraeteOrgQr() });
+    },
+    onSettled: () => setFrage(null),
+  });
+  const qrWiderrufen = useMutation({
+    mutationFn: revokeOrgQr,
+    onSuccess: () => {
+      setNeuerQr(null);
+      void qc.invalidateQueries({ queryKey: globalKeys.helferGeraeteOrgQr() });
+    },
+    onSettled: () => setFrage(null),
+  });
+
+  const geraete = abfrage.data ?? [];
+  const beantragt = neuesteZuerst(
+    geraete.filter((g) => g.state === 'pending'),
+    (g) => g.requested_at,
+  );
+  const freigeschaltet = geraete.filter((g) => g.state === 'approved');
+  const gesperrt = neuesteZuerst(
+    geraete.filter((g) => g.state === 'blocked'),
+    (g) => g.switched_at ?? g.requested_at,
+  );
+
+  const zeit = (wert: string | null | undefined) => zeitKurz(wert, konv);
+  const laeuft = aktion.isPending;
+  const tue = (art: GeraeteAktion, g: HelferGeraetAnzeige) => aktion.mutate({ art, id: g.id });
+
+  const name = (g: HelferGeraetAnzeige) => (
+    <Stapel richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+      <span style={{ overflowWrap: 'anywhere' }}>{g.name}</span>
+      {g.shared && <Marke>geteilt</Marke>}
+    </Stapel>
+  );
+
+  const zeilenMenue: WeitereAktionen<HelferGeraetAnzeige> = {
+    eintraege: () => [
+      { key: 'sperren', label: 'Sperren …' },
+      { key: 'entfernen', label: 'Entfernen …', gefahr: true },
+    ],
+    zugaenglicherName: (g) => `Aktionen zu ${g.name}`,
+    onWahl: (key, g) => setFrage({ art: key === 'sperren' ? 'sperren' : 'entfernen', geraet: g }),
+    laeuft: (g) => laeuft && aktion.variables?.id === g.id,
+  };
+
+  const spalten: KatalogSpalte<HelferGeraetAnzeige>[] = [
+    {
+      title: 'Name',
+      dataIndex: 'name',
+      key: 'name',
+      sorter: (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }),
+      render: (_, g) => name(g),
+    },
+    { title: 'Gerät', dataIndex: 'device_name', key: 'geraet', abBreite: 'md' },
+    {
+      title: 'Zuletzt gesehen',
+      key: 'zuletzt',
+      sorter: (a, b) => (a.last_seen_at ?? '').localeCompare(b.last_seen_at ?? ''),
+      render: (_, g) =>
+        g.last_seen_at ? (
+          <span style={monoStil('monoKlein', 500)}>{zeit(g.last_seen_at)}</span>
+        ) : (
+          <Textstufe stufe="textKlein" ton="schwach">
+            noch nie
+          </Textstufe>
+        ),
+    },
+    {
+      title: 'Aktionen',
+      key: 'aktionen',
+      immerSichtbar: true,
+      fixed: 'right',
+      render: (_, g) => <ZeilenMenueAusloeser menue={zeilenMenue} zeile={g} />,
+    },
+  ];
+
+  const paneelZahl = (n: number) => <span style={monoStil('monoKlein')}>{n}</span>;
+
+  const antrag = (g: HelferGeraetAnzeige, ton: 'beantragt' | 'gesperrt') => (
+    <ListenEintrag
+      key={g.id}
+      gestapelt={istSchmal}
+      actions={
+        ton === 'beantragt'
+          ? [
+              <Button key="ja" type="primary" disabled={laeuft} onClick={() => tue('confirm', g)}>
+                Freischalten
+              </Button>,
+              <Button key="nein" danger disabled={laeuft} onClick={() => tue('reject', g)}>
+                Ablehnen
+              </Button>,
+            ]
+          : [
+              <Button key="wieder" disabled={laeuft} onClick={() => tue('reactivate', g)}>
+                Wieder freischalten
+              </Button>,
+              <Button
+                key="weg"
+                danger
+                disabled={laeuft}
+                onClick={() => setFrage({ art: 'entfernen', geraet: g })}
+              >
+                Entfernen …
+              </Button>,
+            ]
+      }
+    >
+      <ListenEintragMeta title={name(g)} />
+      <MetaZeile>
+        {g.device_name}
+        <MetaZeile.Teil>
+          {ton}{' '}
+          <MetaZeile.Zahl>
+            {zeit(ton === 'beantragt' ? g.requested_at : (g.switched_at ?? g.requested_at))}
+          </MetaZeile.Zahl>
+        </MetaZeile.Teil>
+      </MetaZeile>
+    </ListenEintrag>
+  );
+
+  // ── Org-QR ──
+  const stand = standQ.data ?? null;
+  const hatQr = neuerQr != null || stand != null;
+  const adresse = neuerQr ? orgQrAdresse(neuerQr.code, neuerQr.url) : null;
+  const qrFeld = (
+    <Paneel titel="Org-QR" koerperPolster>
+      <Stapel abstand="md" ausrichten="start">
+        {neuerQr && adresse && (
+          <Stapel abstand="sm" ausrichten="start">
+            <div
+              role="img"
+              aria-label="QR-Code der Organisation"
+              style={{ background: '#fff', width: 'fit-content', lineHeight: 0 }}
+            >
+              <QRCodeSVG value={adresse} size={168} marginSize={4} aria-hidden="true" />
+            </div>
+            <KopierbarerText text={neuerQr.code} bezeichnung="Org-Code">
+              <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>
+                {codeGruppiert(neuerQr.code)}
+              </span>
+            </KopierbarerText>
+          </Stapel>
+        )}
+        {stand && (
+          <MetaZeile>
+            <MetaZeile.Teil>
+              gültig seit <MetaZeile.Zahl>{zeit(stand.created_at)}</MetaZeile.Zahl>
+            </MetaZeile.Teil>
+            <MetaZeile.Teil>
+              <MetaZeile.Zahl>{stand.redemptions}</MetaZeile.Zahl> eingelöst
+            </MetaZeile.Teil>
+          </MetaZeile>
+        )}
+        <Knopfreihe>
+          {!hatQr && (
+            <Button
+              type="primary"
+              loading={qrErstellen.isPending}
+              onClick={() => qrErstellen.mutate()}
+            >
+              Org-QR erstellen
+            </Button>
+          )}
+          {neuerQr && <Button onClick={() => setDruckOffen(true)}>Drucken …</Button>}
+          {hatQr && <Button onClick={() => setFrage({ art: 'qr-ersetzen' })}>Ersetzen …</Button>}
+          {hatQr && (
+            <Button danger onClick={() => setFrage({ art: 'qr-widerrufen' })}>
+              Widerrufen …
+            </Button>
+          )}
+        </Knopfreihe>
+      </Stapel>
+    </Paneel>
+  );
+
+  const bestaetigen = () => {
+    if (!frage) return;
+    if (frage.art === 'qr-ersetzen') qrErstellen.mutate();
+    else if (frage.art === 'qr-widerrufen') qrWiderrufen.mutate();
+    else
+      aktion.mutate({
+        art: frage.art === 'sperren' ? 'deactivate' : 'delete',
+        id: frage.geraet.id,
+      });
+  };
+  const frageTitel = !frage
+    ? ''
+    : frage.art === 'qr-ersetzen'
+      ? 'Org-QR ersetzen?'
+      : frage.art === 'qr-widerrufen'
+        ? 'Org-QR widerrufen?'
+        : `${frage.geraet.name} ${frage.art === 'sperren' ? 'sperren' : 'entfernen'}?`;
+  const frageLaeuft = laeuft || qrErstellen.isPending || qrWiderrufen.isPending;
+
+  const listen = (
+    <Stapel abstand="md">
+      {beantragt.length > 0 && (
+        <Paneel titel="Beantragt" meta={paneelZahl(beantragt.length)}>
+          <Liste dataSource={beantragt} renderItem={(g) => antrag(g, 'beantragt')} />
+        </Paneel>
+      )}
+      {freigeschaltet.length > 0 && (
+        <Paneel titel="Freigeschaltet" meta={paneelZahl(freigeschaltet.length)}>
+          <KatalogTabelle
+            rowKey="id"
+            dataSource={freigeschaltet}
+            columns={spalten}
+            mehrzahl="Geräten"
+            zeilenMenue={zeilenMenue}
+          />
+        </Paneel>
+      )}
+      {gesperrt.length > 0 && (
+        <Paneel titel="Gesperrt" meta={paneelZahl(gesperrt.length)}>
+          <Liste dataSource={gesperrt} renderItem={(g) => antrag(g, 'gesperrt')} />
+        </Paneel>
+      )}
+    </Stapel>
+  );
+
+  return (
+    <AdminPage
+      titel="Helfergeräte"
+      beschreibung={
+        darf && abfrage.data ? (
+          <>
+            <Zahl>{freigeschaltet.length}</Zahl> freigeschaltet · <Zahl>{beantragt.length}</Zahl>{' '}
+            beantragt · <Zahl>{gesperrt.length}</Zahl> gesperrt
+          </>
+        ) : undefined
+      }
+      hinweis={
+        <SeitenHinweise
+          fehler={aktion.error ?? qrErstellen.error ?? qrWiderrufen.error ?? standQ.error ?? null}
+          fehlerTitel="Nicht gespeichert"
+          fehlerFallback="Aktion fehlgeschlagen"
+          rechteFehlt={!darf}
+          rechteText={STAMMDATEN_RECHTE_TEXT}
+        />
+      }
+    >
+      {!darf ? null : abfrage.isError || angehaltenOhneStand(abfrage) ? (
+        <SeitenFehler
+          text="Helfergeräte konnten nicht geladen werden"
+          ursache={abfrage.error}
+          onWiederholen={() => void abfrage.refetch()}
+        />
+      ) : abfrage.isLoading ? (
+        <SeitenSkeleton />
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: istSchmal ? 'minmax(0, 1fr)' : '340px minmax(0, 1fr)',
+            gap: token.margin,
+            alignItems: 'start',
+          }}
+        >
+          {qrFeld}
+          {listen}
+        </div>
+      )}
+
+      <Modal
+        open={frage != null}
+        title={frageTitel}
+        // Der Knopf nennt die Handlung, nie nur „Ja“ oder „OK“.
+        okText={frage ? FRAGE_TEXT[frage.art].ok : ''}
+        cancelText="Abbrechen"
+        okButtonProps={{ danger: frage?.art !== 'qr-ersetzen', loading: frageLaeuft }}
+        onOk={bestaetigen}
+        onCancel={() => setFrage(null)}
+        destroyOnHidden
+      >
+        {frage && <Textstufe als="p">{FRAGE_TEXT[frage.art].folge}</Textstufe>}
+      </Modal>
+
+      <Modal
+        open={druckOffen && neuerQr != null}
+        title="Helfergeräte anmelden"
+        footer={
+          <Knopfreihe fuss>
+            <DruckKnopf ohneOrganisation />
+            <Button type="primary" onClick={() => setDruckOffen(false)}>
+              Fertig
+            </Button>
+          </Knopfreihe>
+        }
+        onCancel={() => setDruckOffen(false)}
+        destroyOnHidden
+      >
+        {neuerQr && adresse && (
+          // Druckwurzel (`frontend/src/druck/AGENTS.md`): nur solange der Code bekannt ist.
+          <div
+            data-lfh="druckwurzel"
+            className="helfer-einladung-print-root"
+            data-testid="org-qr-blatt"
+          >
+            <Stapel abstand="sm">
+              <Textstufe als="h2">Helfergeräte anmelden</Textstufe>
+              <div style={{ background: '#fff', width: 'fit-content', lineHeight: 0 }}>
+                <QRCodeSVG value={adresse} size={200} marginSize={4} />
+              </div>
+              <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>
+                {codeGruppiert(neuerQr.code)}
+              </span>
+              <Textstufe ton="gedaempft">
+                <span data-schrift="kennung">{adresse}</span>
+              </Textstufe>
+            </Stapel>
+          </div>
+        )}
+      </Modal>
+    </AdminPage>
+  );
+}

@@ -1,7 +1,7 @@
 import { IconChevronHoch, IconChevronRunter } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, ConfigProvider, Layout, Menu, Spin, theme } from 'antd';
-import { Augenbraue, useRollen } from '../components/instrument';
+import { Augenbraue, monoStil, useRollen } from '../components/instrument';
 import type { MenuProps } from 'antd';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
@@ -14,6 +14,7 @@ import {
   adminGruppen,
   adminUebersicht,
   adminZugangsprotokoll,
+  type AdminSektion,
 } from './adminNav';
 import { useDemoDatenStatus } from './useDemoDaten';
 import DatentraegerWarnung, { useDatentraeger } from './DatentraegerWarnung';
@@ -83,6 +84,50 @@ export function seitenleistenStil(oben: number): {
       overflowY: 'auto',
     },
   };
+}
+
+/**
+ * Zahl am Menüeintrag: kleine blaue Mono-Marke (Bedienfarbe, nicht Rot), nur bei einer Zahl über
+ * null. Eine Komponente je Eintrag, damit der Hook der Sektion an einer festen Stelle läuft.
+ */
+function MenueZahl({ useZahl }: { useZahl: NonNullable<AdminSektion['useZahl']> }) {
+  const { rollen, token } = useRollen();
+  const zahl = useZahl();
+  if (zahl == null || zahl <= 0) return null;
+  return (
+    <span
+      aria-label={`${zahl} beantragt`}
+      data-lfh="menue-zahl"
+      style={{
+        ...monoStil('monoFein'),
+        marginInlineStart: 'auto',
+        minWidth: 18,
+        height: 18,
+        paddingInline: token.paddingXXS,
+        boxSizing: 'border-box',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: rollen.bedien,
+        color: rollen.aufBedien,
+        borderRadius: 0,
+      }}
+    >
+      {zahl}
+    </span>
+  );
+}
+
+/** Eintragsname im Menü: das Wort, bei einer Zahl die Marke rechts daneben. */
+function sektionsLabel(s: AdminSektion, gap: number) {
+  const { useZahl } = s;
+  if (!useZahl) return s.label;
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap }}>
+      <span>{s.label}</span>
+      <MenueZahl useZahl={useZahl} />
+    </span>
+  );
 }
 
 export default function AdminLayout() {
@@ -181,7 +226,10 @@ export default function AdminLayout() {
       type: 'group' as const,
       // Gruppentitel als Augenbraue; der Wortlaut bleibt der der Registry.
       label: <Augenbraue>{g.label}</Augenbraue>,
-      children: g.sektionen.map((s) => ({ key: sektionsKey(g.key, s.key), label: s.label })),
+      children: g.sektionen.map((s) => ({
+        key: sektionsKey(g.key, s.key),
+        label: sektionsLabel(s, token.marginXS),
+      })),
     })),
     ...sonderEintraege.map((e) => ({ key: e.key, label: e.label })),
   ];
