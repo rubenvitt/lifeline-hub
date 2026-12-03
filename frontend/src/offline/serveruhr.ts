@@ -87,26 +87,96 @@ export function merkeServerzeit(res: Response, empfangenMs: number = Date.now())
     // Gegen den Speicher geprüft, nicht gegen die eigene letzte Schreibung: so schreiben alle
     // Tabs zusammen etwa einmal je 10 min. Ohne Speicher gilt die Messung nur in diesem Tab.
     if (mussSchreiben(neu, ausSpeicherLesen())) sicherSchreiben(SCHLUESSEL, JSON.stringify(neu));
+    meldeAenderung();
   } catch {
     // Eine Uhrmessung darf keinen API-Aufruf scheitern lassen.
   }
 }
 
-/** Jetzt nach der Serveruhr, soweit ein frischer Versatz bekannt ist, sonst nach der Geräteuhr. */
-export function serverJetzt(): Dayjs {
-  const jetzt = Date.now();
+/**
+ * Die Messung, nach der gerade gerechnet wird, oder `null`: die jüngere aus Tab und Speicher (D2),
+ * frisch (≤ 24 h, nicht aus der Zukunft) und über der Rauschgrenze.
+ */
+function wirksameMessung(jetzt: number): Messung | null {
   // Die jüngere Messung gilt (D2), auch wenn sie ein anderer Tab in localStorage gelegt hat.
   const gespeichert = ausSpeicherLesen();
   const m =
     imSpeicher && (!gespeichert || imSpeicher.gemessenAt >= gespeichert.gemessenAt)
       ? imSpeicher
       : gespeichert;
-  const alter = m ? jetzt - m.gemessenAt : -1;
+  if (!m) return null;
+  const alter = jetzt - m.gemessenAt;
   // Ein negatives Alter heißt, die Geräteuhr wurde seit der Messung zurückgestellt.
-  if (!m || alter < 0 || alter > HALTBARKEIT_MS || Math.abs(m.versatzMs) < RAUSCHGRENZE_MS) {
-    return dayjs(jetzt);
+  if (alter < 0 || alter > HALTBARKEIT_MS || Math.abs(m.versatzMs) < RAUSCHGRENZE_MS) return null;
+  return m;
+}
+
+/**
+ * Serveruhr minus Geräteuhr in ms, nach dem `serverJetzt()` rechnet; `0` ohne frische Messung.
+ * Positiv heißt: die Geräteuhr geht nach.
+ */
+export function serveruhrVersatzMs(jetzt: number = Date.now()): number {
+  return wirksameMessung(jetzt)?.versatzMs ?? 0;
+}
+
+/** Jetzt nach der Serveruhr, soweit ein frischer Versatz bekannt ist, sonst nach der Geräteuhr. */
+export function serverJetzt(): Dayjs {
+  const jetzt = Date.now();
+  return dayjs(jetzt + serveruhrVersatzMs(jetzt));
+}
+
+/**
+ * Ein Zeitstempel der Geräteuhr (etwa `dataUpdatedAt` einer Abfrage) auf der Serveruhr. `0` bleibt
+ * `0` (noch nichts abgerufen).
+ */
+export function aufServeruhr(geraetMs: number, versatzMs: number): number {
+  return geraetMs > 0 ? geraetMs + versatzMs : geraetMs;
+}
+
+/*
+ * Abo für Anzeigen (LLH-2324): Kopfzeilenuhr, Minutentakt und Datenstand zeichnen neu, sobald
+ * sich der Versatz ändert, nicht erst zur nächsten Minute. Jede Antwort misst neu, mit
+ * Sekundenrauschen; gemeldet wird erst eine Änderung über einer Sekunde, sonst zeichnete jede
+ * API-Antwort alle Uhren der Seite neu.
+ */
+const MELDESCHWELLE_MS = 1_000;
+let gemeldet: number | null = null;
+const zuhoerer = new Set<() => void>();
+let speicherHorcher: ((e: StorageEvent) => void) | null = null;
+
+/**
+ * Der Versatz, wie ihn die Anzeige führt (Schnappschuss für `useSyncExternalStore`): folgt dem
+ * wirksamen erst ab einer Änderung über {@link MELDESCHWELLE_MS}, ist also zwischen zwei Aufrufen
+ * stabil.
+ */
+export function angezeigterVersatzMs(): number {
+  const wirksam = serveruhrVersatzMs();
+  if (gemeldet === null || Math.abs(wirksam - gemeldet) > MELDESCHWELLE_MS) gemeldet = wirksam;
+  return gemeldet;
+}
+
+function meldeAenderung(): void {
+  const vorher = gemeldet;
+  if (angezeigterVersatzMs() === vorher) return;
+  for (const z of zuhoerer) z();
+}
+
+/** Meldet Änderungen des angezeigten Versatzes, auch aus anderen Tabs (`storage`). */
+export function abonniereServeruhr(z: () => void): () => void {
+  zuhoerer.add(z);
+  if (!speicherHorcher && typeof window !== 'undefined') {
+    speicherHorcher = (e) => {
+      if (e.key === null || e.key === SCHLUESSEL) meldeAenderung();
+    };
+    window.addEventListener('storage', speicherHorcher);
   }
-  return dayjs(jetzt + m.versatzMs);
+  return () => {
+    zuhoerer.delete(z);
+    if (zuhoerer.size === 0 && speicherHorcher) {
+      window.removeEventListener('storage', speicherHorcher);
+      speicherHorcher = null;
+    }
+  };
 }
 
 /** Nur für Tests: vergisst die Messung im Speicher, auf Wunsch auch die gespeicherte. */
@@ -114,5 +184,6 @@ export function serveruhrVergessenFuerTests({
   speicherBehalten = false,
 }: { speicherBehalten?: boolean } = {}): void {
   imSpeicher = null;
+  gemeldet = null;
   if (!speicherBehalten) sicherEntfernen(SCHLUESSEL);
 }

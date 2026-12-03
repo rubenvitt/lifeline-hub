@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { merkeServerzeit, serverJetzt, serveruhrVergessenFuerTests } from './serveruhr';
+import {
+  abonniereServeruhr,
+  angezeigterVersatzMs,
+  aufServeruhr,
+  merkeServerzeit,
+  serverJetzt,
+  serveruhrVersatzMs,
+  serveruhrVergessenFuerTests,
+} from './serveruhr';
 
 const SERVER = Date.parse('2026-10-01T10:00:00Z');
 const MINUTE = 60_000;
@@ -279,5 +287,68 @@ describe('Seltener in localStorage schreiben (LFH-942, design.md D4)', () => {
     merkeServerzeit(antwort(SERVER + 9 * MINUTE - 1_000));
     expect(JSON.parse(localStorage.getItem(SCHLUESSEL)!).gemessenAt).toBe(SERVER + 5 * MINUTE);
     expect(serverJetzt().valueOf() - Date.now()).toBe(-5 * MINUTE - 500);
+  });
+});
+
+describe('Versatz für die Anzeige (LLH-2324)', () => {
+  it('serveruhrVersatzMs nennt den Versatz, nach dem serverJetzt() rechnet', () => {
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    expect(serveruhrVersatzMs()).toBe(0);
+    merkeServerzeit(antwort(SERVER));
+    expect(serveruhrVersatzMs()).toBe(-5 * MINUTE + 500);
+    expect(serverJetzt().valueOf()).toBe(Date.now() + serveruhrVersatzMs());
+  });
+
+  it('unter der Rauschgrenze ist der Versatz 0', () => {
+    vi.setSystemTime(SERVER + 3_000);
+    merkeServerzeit(antwort(SERVER));
+    expect(serveruhrVersatzMs()).toBe(0);
+  });
+
+  it('meldet eine neue Messung den Abonnenten, Sekundenrauschen nicht', () => {
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    const gemeldet = vi.fn();
+    const ab = abonniereServeruhr(gemeldet);
+    try {
+      expect(angezeigterVersatzMs()).toBe(0);
+      merkeServerzeit(antwort(SERVER));
+      expect(gemeldet).toHaveBeenCalledTimes(1);
+      expect(angezeigterVersatzMs()).toBe(-5 * MINUTE + 500);
+      // Eine Sekunde später, dieselbe Uhr: Rauschen des `Date`-Kopfs, keine Meldung.
+      vi.setSystemTime(SERVER + 5 * MINUTE + 1_000);
+      merkeServerzeit(antwort(SERVER + 1_900));
+      expect(gemeldet).toHaveBeenCalledTimes(1);
+      expect(angezeigterVersatzMs()).toBe(-5 * MINUTE + 500);
+      // Die Geräteuhr wird gestellt: der Versatz fällt unter die Rauschgrenze, gemeldet wird 0.
+      vi.setSystemTime(SERVER + 2_000);
+      merkeServerzeit(antwort(SERVER + 2_000));
+      expect(gemeldet).toHaveBeenCalledTimes(2);
+      expect(angezeigterVersatzMs()).toBe(0);
+    } finally {
+      ab();
+    }
+  });
+
+  it('meldet die Messung eines anderen Tabs über das storage-Ereignis', () => {
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    const gemeldet = vi.fn();
+    const ab = abonniereServeruhr(gemeldet);
+    try {
+      expect(angezeigterVersatzMs()).toBe(0);
+      const wert = JSON.stringify({ versatzMs: -5 * MINUTE, gemessenAt: Date.now() });
+      localStorage.setItem('lifeline-serveruhr', wert);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'lifeline-serveruhr' }));
+      expect(gemeldet).toHaveBeenCalledTimes(1);
+      expect(angezeigterVersatzMs()).toBe(-5 * MINUTE);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'anderer-schluessel' }));
+      expect(gemeldet).toHaveBeenCalledTimes(1);
+    } finally {
+      ab();
+    }
+  });
+
+  it('aufServeruhr rechnet einen Gerätezeitstempel um und lässt 0 stehen', () => {
+    expect(aufServeruhr(SERVER + 5 * MINUTE, -5 * MINUTE)).toBe(SERVER);
+    expect(aufServeruhr(0, -5 * MINUTE)).toBe(0);
   });
 });

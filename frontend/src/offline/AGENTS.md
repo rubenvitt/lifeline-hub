@@ -334,8 +334,15 @@ draußen gelassen werden.
 - **Dasselbe gilt für jede gesendete Vorbelegung „jetzt“** (LFH-1031): Auftrag „erteilt am“,
   Alarmzeit beim Anlegen eines Einsatzes, Fälligkeit einer Erinnerung, Zeitpunkt, Schnellwahl
   und Terminprüfung beim Abschluss einer Lagebesprechung, Vorgabe und Schnellwahl der
-  Wiedervorlage. Laufende Anzeigen und ihre Timer (Uhren, „vor 3 min“, „überfällig“, der Chip
-  „Nächste Lagebesprechung“) bleiben bei der Geräteuhr. Tests: `test/vorgehendeUhr.ts`.
+  Wiedervorlage. Tests: `test/vorgehendeUhr.ts`.
+- **Laufende Anzeigen ticken nach der Serveruhr** (LLH-2324): `useMinutenTakt`
+  (`components/`) und `useUhr`/`useEinstufungsUhr` (`abloesung/useUhr.ts`) liefern Serverzeit
+  und lesen neu, sobald sich der Versatz um mehr als 1 s ändert (`useServeruhrVersatz`, Abo
+  `abonniereServeruhr`). Die Kopfzeilenuhr zeigt diese Zeit, ab 1 min Abweichung mit der Marke
+  „Gerät +5 min“ (`uhrAbweichung`). Ein Zeitstempel der Geräteuhr (`dataUpdatedAt`), der neben
+  oder gegen diese Zeit steht, geht durch `aufServeruhr`. Neue Seitenuhren nehmen einen der beiden
+  Hooks, kein eigenes `setInterval(() => dayjs())`. Direkte `Date.now()`/`dayjs()` in Anzeigen
+  sind ein bekannter Rest (LLH-2417).
 
 ## Anträge am Spiegel (LLH-1492)
 

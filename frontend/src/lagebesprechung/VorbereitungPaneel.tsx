@@ -1,6 +1,8 @@
 import { wireAlsEpoche } from '../pages/lage-dashboard/lagebild';
 import { datenstandText } from '../components/Datenstand';
 import { useOhneVerbindung } from '../offline/verbindung';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'antd';
@@ -46,6 +48,7 @@ export default function VorbereitungPaneel({
   const { token } = useRollen();
   const { konventionen: konv } = useAnzeigeKonventionen();
   const ohneNetz = useOhneVerbindung();
+  const versatz = useServeruhrVersatz();
   const navigate = useNavigate();
   const { zeilen, standWire, laedt } = useVorbereitung({
     einsatzId,
@@ -80,7 +83,10 @@ export default function VorbereitungPaneel({
       // Eine Form für den Datenstand (LLH-1750, Spec `zeitdarstellung`).
       meta={
         standWire
-          ? datenstandText(wireAlsEpoche(standWire), Date.now(), { offline: ohneNetz, konv })
+          ? datenstandText(aufServeruhr(wireAlsEpoche(standWire), versatz), Date.now(), {
+              offline: ohneNetz,
+              konv,
+            })
           : undefined
       }
       style={{ marginBottom: token.margin }}
