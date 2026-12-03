@@ -103,7 +103,8 @@ pub const fn detail_quelle(typ: BenachrichtigungBezugTyp) -> Option<(&'static st
         // Mehr als eine Spalte: eigener Weg über `AUFTRAG_EMPFAENGER_SPALTEN`.
         BenachrichtigungBezugTyp::AuftragEmpfaenger => None,
         // Mehr als eine Spalte: eigener Weg über `NACHFORDERUNG_SPALTEN`.
-        BenachrichtigungBezugTyp::NachforderungZugesagt
+        BenachrichtigungBezugTyp::NachforderungAngefordert
+        | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
         | BenachrichtigungBezugTyp::NachforderungAbgelehnt => None,
@@ -402,6 +403,7 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         }
         BenachrichtigungBezugTyp::Lagebesprechung => format!("{basis}/lagebesprechung"),
         BenachrichtigungBezugTyp::Nachforderung
+        | BenachrichtigungBezugTyp::NachforderungAngefordert
         | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
@@ -560,6 +562,9 @@ async fn auftrag_empfaenger_text(
 /// Gegenstück: `nachforderung::benachrichtigung::bezug_typ`.
 pub const fn nachforderung_status(typ: BenachrichtigungBezugTyp) -> Option<NachforderungStatus> {
     match typ {
+        BenachrichtigungBezugTyp::NachforderungAngefordert => {
+            Some(NachforderungStatus::Angefordert)
+        }
         BenachrichtigungBezugTyp::NachforderungZugesagt => Some(NachforderungStatus::Zugesagt),
         BenachrichtigungBezugTyp::NachforderungUnterwegs => Some(NachforderungStatus::Unterwegs),
         BenachrichtigungBezugTyp::NachforderungEingetroffen => {

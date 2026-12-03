@@ -129,7 +129,7 @@ async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anla
                 .as_deref()
                 .and_then(Fuehrungsfunktion::parse)
             {
-                Some(funktion) => Adressat::Funktion(funktion),
+                Some(funktion) => funktion_oder_ersatz(pool, f, funktion).await?,
                 None => Adressat::Nutzer(f.erstellt_von_id),
             };
             Some(
@@ -141,6 +141,29 @@ async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anla
                 .an(an),
             )
         }
+    })
+}
+
+/// Wen eine fällige Erinnerung an `funktion` erreicht (LLH-2277, Spec „Fällige Erinnerung
+/// erreicht ihre Empfänger“): die Funktion; ist sie unbesetzt, ihren Ersteller; darf der im
+/// Einsatz nicht (mehr) handeln, die Einsatzleitung (Funktion EL). Ist auch die unbesetzt, bleibt
+/// es still, die Erinnerung steht weiter unter „Fällig“.
+async fn funktion_oder_ersatz(
+    pool: &SqlitePool,
+    f: &FaelligeErinnerung,
+    funktion: Fuehrungsfunktion,
+) -> Result<Adressat, AppError> {
+    let (besetzt, ersteller_handelt) = benachrichtigung::aufloesung::funktion_besetzt_und_handelt(
+        pool,
+        f.einsatz_id,
+        funktion,
+        f.erstellt_von_id,
+    )
+    .await?;
+    Ok(match (besetzt, ersteller_handelt) {
+        (true, _) => Adressat::Funktion(funktion),
+        (false, true) => Adressat::Nutzer(f.erstellt_von_id),
+        (false, false) => Adressat::Funktion(Fuehrungsfunktion::El),
     })
 }
 
@@ -220,8 +243,8 @@ async fn planung_offen(pool: &SqlitePool, einsatz_id: i64, id: i64) -> Result<bo
     Ok(r.is_some())
 }
 
-/// Der Anlass eines überfälligen Auftrags: Auftraggeber und jede Funktion oder Person, deren
-/// Zeile noch nicht quittiert ist (Spec „Überfälliger Auftrag alarmiert Auftraggeber und
+/// Der Anlass eines überfälligen Auftrags: Auftraggeber und jeder Empfänger, dessen Zeile noch
+/// nicht quittiert ist (Einheit, Abschnitt und Fahrzeug über ihre Führung, LLH-2277) (Spec „Überfälliger Auftrag alarmiert Auftraggeber und
 /// Empfänger“). `None`, wenn er nicht (mehr) überfällig ist: aufgehoben, fremd, gelöscht oder
 /// von allen quittiert — dieselbe Regel wie `ist_ueberfaellig_sql!` ohne die Frist, die der
 /// Scheduler schon geprüft hat.
@@ -241,9 +264,20 @@ async fn auftrag_ueberfaellig(
     let Some(auftraggeber) = auftraggeber else {
         return Ok(None);
     };
-    let offen = sqlx::query_as::<_, (String, Option<String>, Option<i64>)>(
-        "SELECT empfaenger_typ, funktion, person_id FROM auftrag_empfaenger \
-         WHERE auftrag_id = ? AND quittiert_at IS NULL ORDER BY id",
+    #[allow(clippy::type_complexity)]
+    let offen = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+        ),
+    >(
+        "SELECT empfaenger_typ, funktion, person_id, einheit_id, abschnitt_id, fahrzeug_id \
+         FROM auftrag_empfaenger WHERE auftrag_id = ? AND quittiert_at IS NULL ORDER BY id",
     )
     .bind(auftrag_id)
     .fetch_all(pool)
@@ -257,18 +291,22 @@ async fn auftrag_ueberfaellig(
         Bezug::neu(BenachrichtigungBezugTyp::Auftrag, auftrag_id),
     )
     .an(Adressat::Nutzer(auftraggeber));
-    for (typ, funktion, person) in offen {
-        // Einheit, Abschnitt, Fahrzeug und extern haben keinen Nutzer (design.md, Non-Goals);
-        // eine Funktion ohne Katalogcode ist Freitext und wird nicht erraten
-        // (`frontend/src/fuehrung/AGENTS.md`).
-        match (
-            typ.as_str(),
-            funktion.as_deref().and_then(Fuehrungsfunktion::parse),
-            person,
-        ) {
-            ("funktion", Some(f), _) => anlass = anlass.an(Adressat::Funktion(f)),
-            ("person", _, Some(p)) => anlass = anlass.an(Adressat::Person(p)),
-            _ => {}
+    for (typ, funktion, person_id, einheit_id, abschnitt_id, fahrzeug_id) in offen {
+        // Dieselbe Regel wie „Neuer Auftrag“ (LLH-2277): Einheit, Abschnitt und Fahrzeug über
+        // ihre Führung; extern und eine Funktion ohne Katalogcode (Freitext, wird nicht erraten,
+        // `frontend/src/fuehrung/AGENTS.md`) bleiben ohne Adressaten.
+        let ziel = crate::auftrag::benachrichtigung::Ziel {
+            typ: typ.as_str(),
+            funktion: funktion.as_deref().and_then(Fuehrungsfunktion::parse),
+            person_id,
+            einheit_id,
+            abschnitt_id,
+            fahrzeug_id,
+        };
+        if let Some(a) =
+            crate::auftrag::benachrichtigung::adressat_der_zeile(pool, einsatz_id, ziel).await?
+        {
+            anlass = anlass.an(a);
         }
     }
     Ok(Some(anlass))

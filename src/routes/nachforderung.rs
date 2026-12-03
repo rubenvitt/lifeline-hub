@@ -341,6 +341,14 @@ pub async fn anlegen(
             state.live.publiziere(einsatz_id, etb_id);
         }
         sse_mit_person(&state, &n);
+        crate::nachforderung::benachrichtigung::abgesetzt(
+            &state.pool,
+            &state.live,
+            einsatz_id,
+            n.id,
+            ctx.benutzer.id,
+        )
+        .await;
     }
     Ok((StatusCode::CREATED, Json(n)))
 }

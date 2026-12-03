@@ -261,9 +261,12 @@ Wer einen Auftrag bekommt oder erteilt hat, erhält einen Hinweis, ohne das Modu
 - **„Neuer Auftrag“** geht beim Erteilen an jede Person, die eine Empfänger-Funktion in ihrer
   Mitgliedschaft trägt (EL: zuerst der Einsatzleiter der Führungsstelle), und an eine Einsatzkraft als
   Empfänger, wenn ihr Personal mit einem Konto verknüpft ist. Das gilt auch für Aufträge aus
-  einem ETB-Eintrag, einer Meldung oder dem Chat. Einheiten, Abschnitte, Fahrzeuge, externe
-  Stellen und eine frei eingetippte Funktion bekommen diesen Hinweis nicht, weil an ihnen kein
-  Konto hängt. Kommt durch eine Berichtigung ein Empfänger hinzu, erhält nur er den Hinweis.
+  einem ETB-Eintrag, einer Meldung oder dem Chat. Ist eine Einheit Empfänger, bekommt ihn ihr
+  Einheitsführer, bei einem Abschnitt der Abschnittsleiter, bei einem Fahrzeug der Führer der
+  Einheit, der das Fahrzeug zugeordnet ist; jeweils nur, wenn sein Personal mit einem Konto
+  verknüpft ist. Externe Stellen und eine frei eingetippte Funktion bekommen keinen Hinweis, weil
+  an ihnen kein Konto hängt; am Empfänger steht dann „ohne Zustellung“. Kommt durch eine
+  Berichtigung ein Empfänger hinzu, erhält nur er den Hinweis.
 - **„Auftrag quittiert“** geht an die Person, die den Auftrag erteilt hat, sobald ein Empfänger
   quittiert, etwa „Auftrag #12 an S2“. Bei einer Einsatzkraft als Empfänger steht nur die
   Nummer da, nie ein Name.

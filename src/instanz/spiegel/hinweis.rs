@@ -562,6 +562,7 @@ pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str
         | T::AbloeserEintreffenGestrichen
         | T::AbloeserWiederhergestellt => Some("einsatz_abloesung"),
         T::Nachforderung
+        | T::NachforderungAngefordert
         | T::NachforderungZugesagt
         | T::NachforderungUnterwegs
         | T::NachforderungEingetroffen
