@@ -36,7 +36,15 @@ import {
   type Zaehlstand,
 } from '../pages/lage-dashboard/fuehrungsZahlen';
 import { einheitenMitAusfall } from './ausfallJeEinheit';
-import { wasBrennt, type QuellStand, type WasBrennt, type WasBrenntQuellen } from './wasBrennt';
+import { listeEinheitenPerioden, ladeZeitachseGrenzwerte } from '../api/kraefteZeitachse';
+import { stufeEin } from '../kraefte/zeitachse';
+import {
+  wasBrennt,
+  type Benannt,
+  type QuellStand,
+  type WasBrennt,
+  type WasBrenntQuellen,
+} from './wasBrennt';
 
 function ausZaehler<T, W>(s: Zaehlstand<T>, wert: (t: T) => W): QuellStand<W> {
   return s.zustand === 'daten' ? { zustand: 'daten', wert: wert(s.zahl) } : { zustand: s.zustand };
@@ -112,6 +120,17 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
     queryFn: () => listEinsatzMaterial(einsatzId),
     enabled: materialFrei === true,
   });
+  // Einstufung der Dienststrecken (LLH-2277): dieselben Abfragen wie die Kräfteübersicht.
+  const periodenQ = useQuery({
+    queryKey: einsatzKeys.kraefteZeitachseEinheiten(einsatzId),
+    queryFn: () => listeEinheitenPerioden(einsatzId),
+    enabled: einheitenFrei === true,
+  });
+  const grenzwerteQ = useQuery({
+    queryKey: einsatzKeys.kraefteZeitachseGrenzwerte(einsatzId, 'einheiten'),
+    queryFn: () => ladeZeitachseGrenzwerte(einsatzId, 'einheiten'),
+    enabled: einheitenFrei === true,
+  });
   const rueckmeldungenFrei = frei('meldungen');
   const rueckmeldungenQ = useQuery({
     queryKey: einsatzKeys.meldungenRueckmeldungen(einsatzId),
@@ -183,13 +202,26 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
         : undefined,
       ({ daten, einheiten }) => {
         const name = new Map(einheiten.map((e) => [e.id, e.name]));
-        return daten.einheiten.flatMap((r) => {
+        const ueberfaellig = daten.einheiten.flatMap((r) => {
           const n = name.get(r.bezug_id);
           if (n == null || rueckmeldungZustand(r, jetzt) !== 'ueberfaellig') return [];
           return [
             { id: r.bezug_id, name: n, seitMin: rueckmeldungUeberfaelligSeit(r, jetzt) ?? 0 },
           ];
         });
+        // Ohne jede Rückmeldung ab dem Eintreffen (LLH-2277), wie der Server.
+        const seitEintreffen = (daten.seit_eintreffen ?? []).flatMap((s) => {
+          const n = name.get(s.einheit_id);
+          if (n == null || rueckmeldungZustand(null, jetzt, s) !== 'ueberfaellig') return [];
+          return [
+            {
+              id: s.einheit_id,
+              name: n,
+              seitMin: rueckmeldungUeberfaelligSeit(null, jetzt, s) ?? 0,
+            },
+          ];
+        });
+        return [...ueberfaellig, ...seitEintreffen];
       },
     ),
     ausfall:
@@ -198,6 +230,25 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
           ? { zustand: 'daten', wert: ausfall }
           : { zustand: 'laden' }
         : { zustand: ausfallZ },
+    dienst: ausListe(
+      schlechtesterZustand(z(periodenQ, einheitenFrei), z(grenzwerteQ, einheitenFrei), einheitenZ),
+      periodenQ.data && grenzwerteQ.data && einheitenQ.data
+        ? { perioden: periodenQ.data, grenzwerte: grenzwerteQ.data, einheiten: einheitenQ.data }
+        : undefined,
+      ({ perioden, grenzwerte, einheiten }) => {
+        const je = new Map(perioden.map((p) => [p.einheit_id, p.perioden]));
+        const zuLang: Benannt[] = [];
+        const ruheZuKurz: Benannt[] = [];
+        // Folge der Einheitenliste wie der Server für den Lagemonitor.
+        for (const e of [...einheiten].sort((a, b) => a.sortier - b.sortier || a.id - b.id)) {
+          if (e.aufgeloest_at) continue;
+          const s = stufeEin(je.get(e.id), grenzwerte, jetzt.valueOf());
+          if (s?.wort === 'zu_lang') zuLang.push({ id: e.id, name: e.name });
+          if (s?.wort === 'ruhe_zu_kurz') ruheZuKurz.push({ id: e.id, name: e.name });
+        }
+        return { zuLang, ruheZuKurz };
+      },
+    ),
   };
   return { ...wasBrennt(quellen, jetzt), freigaben };
 }

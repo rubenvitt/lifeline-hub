@@ -208,7 +208,12 @@ const AUFTRAG_A3 = {
   empfaenger: [{ id: 31, einheit_id: 20 }],
 } as unknown as Auftrag;
 
-const KEINE_RUECKMELDUNGEN: Rueckmeldungen = { frist_min: 60, einheiten: [], abschnitte: [] };
+const KEINE_RUECKMELDUNGEN: Rueckmeldungen = {
+  frist_min: 60,
+  seit_eintreffen: [],
+  einheiten: [],
+  abschnitte: [],
+};
 
 /** Wire-Format der Rückmeldungs-Zeitstempel: UTC ohne Zonenkennung. */
 const wire = (d: dayjs.Dayjs) => d.utc().format('YYYY-MM-DD HH:mm:ss');

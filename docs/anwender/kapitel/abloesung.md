@@ -2,7 +2,7 @@
 titel: Ablösung
 gruppen: [fuehrung]
 reihenfolge: 280
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/taktgeber.ts, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/taktgeber.ts, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs, src/abloesung/schichtplan/hinweis.rs, src/zeitachse/einstufung.rs]
 ---
 
 ## Überblick
@@ -312,8 +312,8 @@ trägt „überfällig“. Für Einsatzleitung und Führungspersonal:
    Blocks (Abläufe „An der UHS wechseln“ und „In der Pause wechseln“). Ein vollzogener Wechsel
    steht dort mit „Wechsel ansehen“ und lässt sich zurücknehmen.
 
-Der Hinweis „Ablösung steht an“ oder der Alarm „Ablösung fällig“ eines Zeitpunkts führt mit „Öffnen“
-direkt zu diesem Knopf.
+Der Hinweis „Ablösung steht an“, der Alarm „Ablösung fällig“ und der Hinweis „Wechsel fällig“
+eines Zeitpunkts führen mit „Öffnen“ direkt zu diesem Knopf.
 
 ### Einen Schichtplan einlesen
 
@@ -436,9 +436,11 @@ einmal „Ablösung steht an“, etwa mit „15 Wechsel um 1400“, statt je Sch
 kommt kein zweiter Hinweis; offen bleibt der Wechsel in der Leiste über dem Schichtplan. Nur eine
 Schicht, die erst nach ihrer Vorwarnzeit dazukam, meldet „Ablösung fällig“ für den Zeitpunkt. Wechselt um diese Zeit nur eine Einheit, nennt der Hinweis sie wie gewohnt („Florian 1,
 1400“). Gezählt werden die Einheiten, deren Block zu diesem Zeitpunkt beginnt oder endet; die Zahl
-steht beim Lesen fest, ein später verschobener Block ändert sie. Schichten nach Schichtlänge melden
-sich weiter einzeln. Wechsel an UHS und Pause haben keine Frist: Sie stehen in der Leiste, melden
-sich aber nicht.
+steht beim Lesen fest, ein später verschobener Block ändert sie. Wechselt zum selben Zeitpunkt
+auch eine UHS oder beginnt oder endet eine Pause, zählt die Zeile sie mit, etwa „RTW 1, 1 UHS,
+1 Pause, 1400“ oder „2 Einheiten, 2 Pausen, 1400“; einen eigenen Hinweis „Wechsel fällig“ bekommt
+der Zeitpunkt dann nicht (Abschnitt „Wechsel an der UHS und in der Pause“). Schichten nach
+Schichtlänge melden sich weiter einzeln.
 
 Kommt eine Schicht später zu einem Zeitpunkt hinzu, etwa weil ein Block verschoben wurde, zählt der
 noch offene Hinweis sie mit. Ist er schon quittiert, kommt er für sie noch einmal. Beginnt der
@@ -481,6 +483,16 @@ Beginn einer Pause erst, wenn ihr Ende zurückgenommen ist. Ist der Pausenblock 
 eine andere Zeile geschoben, lassen sich seine Wechsel nicht mehr zurücknehmen. Wer seither an einer UHS erneut gewechselt hat, bleibt bei der Rücknahme, wo er ist. Wer erst mit dem Wechsel in den
 Einsatz kam, bleibt im Einsatz. Jeder Wechsel und jede Rücknahme steht im Einsatztagebuch, etwa
 „Wechsel UHS «Markt»: Geht «Anna». Kommt «Ben». Bleibt «Dana».“
+
+Zur geplanten Zeit eines Wechsels an einer UHS und eines Beginns oder Endes einer Pause bekommen
+alle, die das Modul Ablösung sehen, den Hinweis „Wechsel fällig“, je Zeitpunkt einmal für alles,
+was dort wechselt, etwa „1 UHS, 1 Pause, 1400“. „Öffnen“ führt zum Knopf des Zeitpunkts unter
+„Wechsel laut Plan“. Eine Vorwarnung gibt es dafür nicht. Wechselt zum selben Zeitpunkt laut Plan
+auch eine Einheit, meldet sich der Zeitpunkt nur über „Ablösung steht an“ oder „Ablösung fällig“
+(Abschnitt „Ein Hinweis je Zeitpunkt“). Liegt ein Zeitpunkt schon länger als eine Stunde zurück,
+etwa nach einem Neustart des Servers oder bei einem nachträglich geplanten Block, meldet er sich
+nicht mehr; die Leiste zeigt ihn weiter als „überfällig“. Sind alle Wechsel an UHS und Pause des
+Zeitpunkts vollzogen, ist der Hinweis für alle erledigt.
 
 ### Hinweise zur ablösenden Einheit
 
@@ -808,6 +820,18 @@ aufgelöster Posten steht noch mit „(aufgelöst)“ im Raster, solange er Blö
 Ohne Freigabe des Moduls Personal zeigen Blöcke nur die Zahl der eingeteilten Personen, und statt
 der Leiste „Personen“ steht „Modul Personal gesperrt“. Auf Touch-Geräten wird im Raster nicht
 gezogen; Blöcke entstehen dort über „Block anlegen“.
+
+### Dienst zu lang
+
+Ist die laufende Dienststrecke einer Einheit länger als der Höchstdienst des Einsatzes (ohne
+eigenen Wert 12 h), bekommen alle, die das Modul Ablösung sehen, den Hinweis „Dienst zu lang“ mit
+der Einheit; „Öffnen“ führt zur Einheit. Gezählt wird wie bei „zu lang“ in der Kräfteübersicht:
+Eine Lücke, die kürzer als die Mindestruhe ist, unterbricht die Strecke nicht (Kapitel
+[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Je Strecke kommt der Hinweis einmal; erst
+eine neue Strecke nach ausreichender Ruhe meldet wieder. Aufgelöste Einheiten melden nichts.
+„Ablösung fällig“ bleibt daneben, wie es ist: Es folgt der Schichtlänge oder dem Plan, „Dienst zu lang“
+der Obergrenze. „Ruhe zu kurz“ bringt keinen Hinweis. Beides steht in Gelb in der Zeile „Was
+brennt“ (Kapitel [Überblick](ueberblick.md)).
 
 ### Format der Schichtplan-Datei
 

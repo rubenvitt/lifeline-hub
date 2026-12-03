@@ -623,7 +623,12 @@ describe('abschnittZeilen', () => {
         fahrzeuge,
         material: [],
         auftraege: [],
-        rueckmeldungen: { frist_min: 60, einheiten: einheitenR, abschnitte: abschnitteR },
+        rueckmeldungen: {
+          frist_min: 60,
+          seit_eintreffen: [],
+          einheiten: einheitenR,
+          abschnitte: abschnitteR,
+        },
       });
 
     it('ohne geladene Rückmeldungen unbekannt — kein erfundenes „keine"', () => {
@@ -804,7 +809,7 @@ describe('abschnittGruende — Rückmeldung und Ausfall wie das Meldebild (LLH-1
       material,
       auftraege: [],
       rueckmeldungen: rueckmeldungen
-        ? { frist_min: 60, einheiten: rueckmeldungen, abschnitte: [] }
+        ? { frist_min: 60, seit_eintreffen: [], einheiten: rueckmeldungen, abschnitte: [] }
         : undefined,
     }).find((z) => z.abschnittId === 1)!;
 

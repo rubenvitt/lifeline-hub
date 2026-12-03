@@ -24,7 +24,7 @@ import { useListenGedaechtnis, type GedaechtnisSpalte } from '../../components/l
 import StaerkeAnzeige from '../../anzeige/StaerkeAnzeige';
 import { staerkeImRaum } from '../../bereitstellungsraum/brZahlen';
 import { useUhr } from '../../abloesung/useUhr';
-import { wartezeitMinuten } from './brBelegungKern';
+import { WARTET_LANGE, wartetLange, wartezeitMinuten } from './brBelegungKern';
 import BrAnlegenModal from './BrAnlegenModal';
 import { KennungsLink } from '../../components/kennungsLink';
 import { useRollen } from '../../components/instrument';
@@ -229,7 +229,16 @@ export default function BereitstellungsraeumePage() {
       sorter: (a, b) => wartezeitSortWert(a, jetzt) - wartezeitSortWert(b, jetzt),
       render: (_: unknown, br) => {
         const seit = br.belegung.laengste_seit_at;
-        return seit ? dauer(wartezeitMinuten(seit, jetzt)) : '—';
+        if (!seit) return '—';
+        const minuten = wartezeitMinuten(seit, jetzt);
+        // Ab der Schwelle gelb mit Wort (LLH-2277): fällt auf, ohne zu melden.
+        return wartetLange(minuten, br.wartezeit_schwelle_min) ? (
+          <span data-lfh="br-wartet-lange" style={{ color: rollen.achtungText }}>
+            {dauer(minuten)} · {WARTET_LANGE}
+          </span>
+        ) : (
+          dauer(minuten)
+        );
       },
     },
   ];

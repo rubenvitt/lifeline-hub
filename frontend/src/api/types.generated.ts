@@ -640,7 +640,7 @@ export interface components {
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
          * @enum {string}
          */
-        AlarmQuelle: "meldungen" | "auftraege" | "erinnerungen" | "nachforderungen" | "vermisst" | "kritisch" | "rueckmeldung" | "ausfall";
+        AlarmQuelle: "meldungen" | "auftraege" | "erinnerungen" | "nachforderungen" | "vermisst" | "kritisch" | "rueckmeldung" | "ausfall" | "dienst";
         /** @description Letzte Ablehnung einer Anfrage eines Zugangs (design.md D6). */
         AnbindungAblehnung: {
             /**
@@ -1658,17 +1658,17 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0418_stille_grenzen_hinweise.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
          * @enum {string}
          */
-        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_angefordert" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "adapter";
+        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_angefordert" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "geraet_kopplung" | "adapter";
         /**
          * @description Nutzlast des Live-Ereignisses `benachrichtigung` (Einsatz-Strom) und
          *     `org_benachrichtigung` (Org-Kanal). Nur Kennungen und Kataloge (F01): den Text holt der
@@ -2133,6 +2133,12 @@ export interface components {
              *     der Einheit.
              */
             fahrzeuge: components["schemas"]["BrFahrzeugKurz"][];
+            /**
+             * Format: int64
+             * @description Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277), wie an
+             *     `BrListenEintrag`.
+             */
+            wartezeit_schwelle_min: number;
         };
         /** @description Eine abgerufen im Raum stehende Einheit in der Liste der Räume (LLH-1309). */
         BrEinheitAbruf: {
@@ -2191,6 +2197,12 @@ export interface components {
             abschnitt_name?: string | null;
             belegung: components["schemas"]["BrBelegungKennzahlen"];
             einheit_ids: number[];
+            /**
+             * Format: int64
+             * @description Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277): wirksame
+             *     Einstellung des Einsatzes (Einsatz ?? Organisation ?? 120).
+             */
+            wartezeit_schwelle_min: number;
         };
         /**
          * @description Status eines Bereitstellungsraums. String = CHECK-Constraint in
@@ -3515,6 +3527,11 @@ export interface components {
             /** Format: int64 */
             auto_etb_eintraege?: number | null;
             basemap_modus?: components["schemas"]["BasemapModus"] | null;
+            /**
+             * Format: int64
+             * @description Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe.
+             */
+            br_wartezeit_schwelle_min?: number | null;
             einheiten?: components["schemas"]["EinheitenSystem"] | null;
             /** Format: int64 */
             einsatz_id: number;
@@ -6244,6 +6261,11 @@ export interface components {
             ausgeblendet: components["schemas"]["AlarmQuelle"][];
             /** Format: int64 */
             bestaetigung_ueberfaellig: number;
+            /**
+             * @description Einheiten, deren laufende Dienststrecke länger als der Höchstdienst ist (LLH-2277,
+             *     `zeitachse::einstufung`), in der Folge der Einheitenliste.
+             */
+            dienst_zu_lang: string[];
             /** Format: int64 */
             dringend_offen: number;
             /** Format: int64 */
@@ -6252,6 +6274,8 @@ export interface components {
             nachforderungen_ueberfaellig: number;
             /** @description Einheiten mit überfälliger Rückmeldung, die längste zuerst. */
             rueckmeldung_ueberfaellig: components["schemas"]["LagemonitorRueckmeldung"][];
+            /** @description Einheiten, deren Ruhe vor der offenen Periode kürzer als die Mindestruhe war (LLH-2277). */
+            ruhe_zu_kurz: string[];
             /** @description Eingang der ältesten davon (UTC); fehlt ohne offene Sofortmeldung. */
             sofort_aelteste_at?: string | null;
             /**
@@ -7360,6 +7384,11 @@ export interface components {
             auftrag_quittierung_frist_min?: number | null;
             /** Format: int64 */
             auto_etb_eintraege?: number | null;
+            /**
+             * Format: int64
+             * @description Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe.
+             */
+            br_wartezeit_schwelle_min?: number | null;
             einheiten?: components["schemas"]["EinheitenSystem"] | null;
             einsatz_nummer_praefix?: string | null;
             etb_nummer_praefix?: string | null;
@@ -7411,6 +7440,11 @@ export interface components {
             auftrag_quittierung_frist_min?: number | null;
             /** Format: int64 */
             auto_etb_eintraege?: number | null;
+            /**
+             * Format: int64
+             * @description Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe.
+             */
+            br_wartezeit_schwelle_min?: number | null;
             einheiten?: components["schemas"]["EinheitenSystem"] | null;
             etb_nummer_praefix?: string | null;
             koordinatenformat?: components["schemas"]["Koordinatenformat"] | null;
@@ -8714,6 +8748,22 @@ export interface components {
          */
         RichtwertHerkunft: "basis" | "org" | "einsatz";
         /**
+         * @description Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt
+         *     (LLH-2277): ab dem Eintreffen läuft die Rückmeldefrist wie ab einer Rückmeldung. Vor dem
+         *     Eintreffen (nur alarmiert) erwartet niemand eine Rückmeldung.
+         */
+        RueckmeldungSeitEintreffen: {
+            /**
+             * Format: int64
+             * @description `einsatz_einheit.id`.
+             */
+            einheit_id: number;
+            /** @description Eintreffen der offenen Periode (UTC, SQLite-Format). */
+            eintreffen_at: string;
+            /** @description `eintreffen_at` + Rückmeldefrist (UTC), wie [`LetzteRueckmeldung::faellig_at`]. */
+            faellig_at: string;
+        };
+        /**
          * @description Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag haben
          *     noch nie zurückgemeldet. Die Abschnittsliste enthält nur DIREKT an den Abschnitt
          *     gebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.
@@ -8726,6 +8776,11 @@ export interface components {
              * @description Effektive Rückmeldefrist in Minuten (Einsatz ?? Org ?? 60).
              */
             frist_min: number;
+            /**
+             * @description Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277). Eine Einheit steht
+             *     höchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`.
+             */
+            seit_eintreffen: components["schemas"]["RueckmeldungSeitEintreffen"][];
         };
         /**
          * @description Ein Teil des Vorzustands, den die Rücknahme ausgelassen hat, mit dem Grund in Worten

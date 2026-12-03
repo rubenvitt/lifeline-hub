@@ -44,8 +44,8 @@ Nachschlagen.
 1. Unter „Einstellungen“ „Einsatz-Vorgaben“ wählen.
 2. Im Paneel „Verhalten & Automatik“ das „Präfix Einsatznummer“ und die Präfixe für ETB,
    Meldungen und Aufträge eintragen.
-3. Die Vorgabe-Fristen für Meldungen und Aufträge und die „Rückmeldefrist Einheiten (Minuten)“
-   eintragen.
+3. Die Vorgabe-Fristen für Meldungen und Aufträge, die „Rückmeldefrist Einheiten (Minuten)“ und
+   „Wartet lange im Bereitstellungsraum ab (Minuten)“ eintragen.
 4. „Automatische ETB-Einträge“ ein- oder ausschalten.
 
    ![Paneel „Verhalten & Automatik“ der Einsatz-Vorgaben mit Präfixen, Fristen und dem Schalter für automatische ETB-Einträge](../bilder/verwaltung/einsatz-vorgaben.png)

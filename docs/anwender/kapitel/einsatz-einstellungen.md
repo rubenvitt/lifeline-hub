@@ -54,8 +54,9 @@ leert, stellt es auf die Vorgabe zurück.
 1. Den Reiter „Verhalten & Automatik“ öffnen.
 2. Für ETB, Meldungen und Aufträge je „Präfix …“ (höchstens acht Zeichen) und „Startwert …“
    eintragen.
-3. „Bestätigungsfrist Meldungen (Minuten)“, „Quittierfrist Aufträge (Minuten)“ und
-   „Rückmeldefrist Einheiten (Minuten)“ eintragen.
+3. „Bestätigungsfrist Meldungen (Minuten)“, „Quittierfrist Aufträge (Minuten)“,
+   „Rückmeldefrist Einheiten (Minuten)“ und „Wartet lange im Bereitstellungsraum ab (Minuten)“
+   eintragen.
 4. Unter „Automatische ETB-Einträge“ „An“ oder „Aus“ wählen.
 
    ![Reiter „Verhalten & Automatik“: Präfixe und Startwerte gesperrt, Fristen und automatische ETB-Einträge auf der Vorgabe](../bilder/einsatz-einstellungen/verhalten.png)
@@ -191,8 +192,15 @@ Jede Einstellung gilt in der Reihenfolge Einsatz, Organisation, System. Steht un
 [Verwaltung](verwaltung.md) beschreibt diese Vorgaben. Das gilt auch für „Sichtbar“ und
 „Benötigte Rolle“ der Module. Ohne beide gelten: Einstiegsmodul
 „Überblick“, Gerätezeit, 24 Stunden, metrisch, WGS84 dezimal, Bestätigungsfrist 5 Minuten, keine
-Quittierfrist, Rückmeldefrist 60 Minuten, automatische ETB-Einträge an. Als Einstiegsmodul
-stehen nur fertige Module zur Wahl. Die Fristen nehmen 1 bis 10080 Minuten (sieben Tage).
+Quittierfrist, Rückmeldefrist 60 Minuten, „wartet lange“ im Bereitstellungsraum ab 120 Minuten,
+automatische ETB-Einträge an. Als Einstiegsmodul stehen nur fertige Module zur Wahl. Die Fristen
+und die Wartezeit nehmen 1 bis 10080 Minuten (sieben Tage).
+
+Die Rückmeldefrist läuft ab der letzten Rückmeldung einer Einheit, ohne jede Rückmeldung ab ihrem
+Eintreffen (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Ab der Wartezeit unter
+„Wartet lange im Bereitstellungsraum ab (Minuten)“ steht eine Kraft im Bereitstellungsraum in Gelb
+mit „wartet lange“, ohne Hinweis und ohne Ton (Kapitel
+[Bereitstellungsräume](bereitstellungsraeume.md)).
 
 Wer ein Formular mit ungespeicherten Eingaben verlassen will, bekommt die Rückfrage
 „Ungespeicherte Änderungen“.

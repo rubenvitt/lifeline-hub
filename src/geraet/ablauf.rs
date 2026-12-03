@@ -30,6 +30,80 @@ use sqlx::SqlitePool;
 /// Vorlauf der Warnung vor dem Ablauf einer bestätigten Helfer-Kopplung.
 pub const HELFER_WARNUNG_MINUTEN: i64 = 30;
 
+/// Vorlauf des Hinweises „Kopplung läuft ab“ an die Einsatzleitung (LLH-2277): die letzte
+/// Stunde, die das Gerät selbst hervorhebt.
+pub const VORWARNUNG_MINUTEN: i64 = 60;
+
+/// Hinweis „Kopplung läuft ab“ (LLH-2277, Entwurf 8): je gekoppeltem Gerät eines aktiven
+/// Einsatzes, dessen Ablauf binnen [`VORWARNUNG_MINUTEN`] bevorsteht, einmal je Ablaufzeit an die
+/// Einsatzleitung (sie darf verlängern). Der Merker `vorgewarnt_fuer_ablauf_at` hält die Ablaufzeit,
+/// zu der gewarnt ist; er wird VOR dem Melden per Vergleich gesetzt, also meldet ein Verlängern
+/// (neue Ablaufzeit) wieder, ein Neustart nicht. Helfer-Kopplungen bleiben bei ihrer ETB-Warnung
+/// ([`warne_helfer`]); noch nie eingelöste Kopplungen und Spiegel bleiben still. Liefert die Zahl
+/// der Hinweise; Fehler werden geloggt.
+pub async fn vorwarnen(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>) -> usize {
+    use crate::benachrichtigung::{
+        melden, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
+    let zeilen: Result<Vec<(i64, i64, String)>, sqlx::Error> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT gk.id, gk.einsatz_id, gk.laeuft_ab_at \
+             FROM geraet_kopplung gk JOIN einsatz e ON e.id = gk.einsatz_id \
+             WHERE gk.ansicht <> 'helfer' AND gk.widerrufen_at IS NULL \
+               AND gk.gekoppelt_at IS NOT NULL \
+               AND gk.laeuft_ab_at > ? AND gk.laeuft_ab_at <= ? \
+               AND gk.vorgewarnt_fuer_ablauf_at IS NOT gk.laeuft_ab_at \
+               AND e.status = 'aktiv' AND e.geloescht_at IS NULL AND {} \
+             ORDER BY gk.einsatz_id, gk.laeuft_ab_at, gk.id",
+            crate::einsatz::spiegel_filter::nicht_gespiegelt("gk.einsatz_id")
+        )))
+        .bind(crate::zeit::formatiere_utc(jetzt))
+        .bind(crate::zeit::formatiere_utc(
+            jetzt + Duration::minutes(VORWARNUNG_MINUTEN),
+        ))
+        .fetch_all(pool)
+        .await;
+    let zeilen = match zeilen {
+        Ok(z) => z,
+        Err(e) => {
+            tracing::warn!("Ablauf der Kopplungen nicht geprüft: {e}");
+            return 0;
+        }
+    };
+    let mut n = 0;
+    for (id, einsatz_id, laeuft_ab_at) in zeilen {
+        let gemerkt = sqlx::query(
+            "UPDATE geraet_kopplung SET vorgewarnt_fuer_ablauf_at = ?1 \
+             WHERE id = ?2 AND laeuft_ab_at = ?1 AND vorgewarnt_fuer_ablauf_at IS NOT ?1",
+        )
+        .bind(&laeuft_ab_at)
+        .bind(id)
+        .execute(pool)
+        .await;
+        match gemerkt {
+            Ok(r) if r.rows_affected() == 1 => {}
+            Ok(_) => continue,
+            Err(e) => {
+                tracing::warn!(kopplung_id = id, fehler = %e, "Ablauf der Kopplung nicht gemerkt");
+                continue;
+            }
+        }
+        melden(
+            pool,
+            live,
+            Anlass::neu(
+                einsatz_id,
+                BenachrichtigungArt::KopplungLaeuftAb,
+                Bezug::neu(BenachrichtigungBezugTyp::GeraetKopplung, id),
+            )
+            .an(Adressat::Einsatzleitung),
+        )
+        .await;
+        n += 1;
+    }
+    n
+}
+
 /// Einsätze mit einer nicht widerrufenen Kopplung an einer Verpflegungsstelle, deren Ende in
 /// `(seit, bis]` liegt.
 pub async fn einsaetze_mit_ablauf(

@@ -218,13 +218,16 @@ Minuten seit 1970), nicht je Schicht (EEMUA 191). Zum Zeitpunkt selbst MUST NOT 
 kommen für Schichten, deren Vorwarnung ausgelöst hat; nur eine Schicht ohne ausgelöste Vorwarnung
 (ihre Vorwarnzeit war beim Anlegen schon vorbei) MUST ihn mit der Fälligkeit melden. Die Detailzeile MUST die Zahl der
 Wechsel und die Uhrzeit nennen („15 Wechsel um 1400“), bei einem einzigen Wechsel die Einheit wie
-bei einer Schicht. Der Sprung MUST in den Schichtplan auf den Zeitpunkt führen
+bei einer Schicht; wechselt zum Zeitpunkt auch eine UHS oder beginnt oder endet eine Pause, MUST sie
+die Einheiten, UHS und Pausen zählen („2 Einheiten, 1 UHS, 1 Pause, 1400“, LLH-2277). Der Sprung MUST in den Schichtplan auf den Zeitpunkt führen
 (`?ansicht=plan&wechsel=`). Kommt eine Schicht zu einem Zeitpunkt hinzu, dessen Hinweis noch
 offen ist, MUST sie schweigen; ist er quittiert, MUST sie ihn neu melden. Ist eine Schicht zum
 Beginn eines Folgeblocks fällig, der binnen der Toleranz nach dem Ende eines Blocks beginnt, MUST
 das Ende dieses Blocks ihr Zeitpunkt sein, wie in der Leiste. Schichten nach Rangfolge MUST sich
 weiter einzeln melden. Wechsel an
-UHS und Pause haben keine Frist und melden sich nicht.
+UHS und Pause SHALL sich zur geplanten Zeit mit dem Hinweis „Wechsel fällig“ melden, je Zeitpunkt
+einmal und ohne Vorwarnung (Spec `benachrichtigungen`, „Wechsel fällig“, LLH-2277); teilt eine
+Einheit mit offener Schicht den Zeitpunkt, MUST er sich nur über die Ablösung melden.
 
 #### Scenario: 15 Posten um 14:00
 - **WHEN** 15 Einheiten laut Plan um 14:00 wechseln

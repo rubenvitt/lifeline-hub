@@ -540,7 +540,8 @@ enum Abgebildet<T> {
 }
 
 /// Die gespiegelte Tabelle eines Bezugs (D3). `None`: der Bezug ist keine Zeile (Einsatz,
-/// Lagebesprechung tragen die Einsatzkennung, der Schichtplan-Wechsel einen Zeitpunkt).
+/// Lagebesprechung tragen die Einsatzkennung, der Schichtplan-Wechsel einen Zeitpunkt) oder
+/// keine gespiegelte (Gerätekopplung, Adapter: verworfen).
 pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str> {
     use BenachrichtigungBezugTyp as T;
     match typ {
@@ -571,8 +572,9 @@ pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str
         T::Einheit => Some("einsatz_einheit"),
         T::Fahrzeug => Some("einsatz_fahrzeug"),
         T::ChatNachricht => Some("chat_nachricht"),
-        // Ohne Einsatz: reist nie zum Hub (LLH-2026).
-        T::Adapter => None,
+        // Gerätekopplungen reisen nicht mit (Geräte hängen an einer Instanz, LLH-2277), Adapter
+        // haben keinen Einsatz (LLH-2026): beide verwirft die erreichte Seite.
+        T::GeraetKopplung | T::Adapter => None,
     }
 }
 
@@ -743,6 +745,14 @@ async fn abbilden(
     match bezug_tabelle(typ) {
         None if typ == BenachrichtigungBezugTyp::SchichtplanWechsel => {
             ids.extend_from_slice(&h.bezug_ids);
+        }
+        // Keine Zeile dieser Seite: verwerfen statt auf den Einsatz abbilden.
+        None if matches!(
+            typ,
+            BenachrichtigungBezugTyp::GeraetKopplung | BenachrichtigungBezugTyp::Adapter
+        ) =>
+        {
+            return Ok(Abgebildet::Unbrauchbar);
         }
         // Einsatz und Lagebesprechung tragen die Einsatzkennung.
         None => ids.extend(std::iter::repeat_n(einsatz_id, h.bezug_ids.len())),

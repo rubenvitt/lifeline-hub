@@ -255,6 +255,7 @@ export interface OrgEinstellungenUpdate {
   meldung_bestaetigung_frist_min: number | null;
   auftrag_quittierung_frist_min: number | null;
   rueckmeldung_frist_min: number | null;
+  br_wartezeit_schwelle_min: number | null;
   /** Auto-ETB-Dual-Publish: false schaltet ab; true/null = an. */
   auto_etb_eintraege: boolean | null;
   /** Kategorie-Vorgaben (LFH-749). Fehlt das Feld, bleiben sie am Server unverändert — nur die
@@ -308,6 +309,7 @@ export interface EinstellungenUpdate {
   meldung_bestaetigung_frist_min: number | null;
   auftrag_quittierung_frist_min: number | null;
   rueckmeldung_frist_min: number | null;
+  br_wartezeit_schwelle_min: number | null;
   /** Auto-ETB-Dual-Publish: false schaltet ab; true/null = an. */
   auto_etb_eintraege: boolean | null;
   /** Aufbewahrungs-Dauer-Politik in Tagen (LFH-135); null/0 = keine Auto-Frist. */
@@ -1923,6 +1925,7 @@ export interface MeldungKorrekturPatch {
 /** Letzte Rückmeldung je Einheit bzw. direkt gebundenem Abschnitt. */
 export type Rueckmeldungen = S['RueckmeldungenAnzeige'];
 export type LetzteRueckmeldung = S['LetzteRueckmeldung'];
+export type RueckmeldungSeitEintreffen = S['RueckmeldungSeitEintreffen'];
 
 // ============================== LFH-87 Nachforderung Kräfte/Mittel ==============================
 export type NachforderungPrioritaet = S['Prioritaet'];
