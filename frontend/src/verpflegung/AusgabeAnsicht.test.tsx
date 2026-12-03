@@ -13,7 +13,7 @@ import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import { MarkenRahmen } from '../test/nichtGefunden';
-import { optionenVon, oeffne, waehle } from '../test/auswahlListe';
+import { listeVon, optionenVon, oeffne, waehle } from '../test/auswahlListe';
 import {
   ABSCHNITT_DEICH,
   BS_TURNHALLE,
@@ -113,7 +113,11 @@ function zeige(zfId = 1, suche = '') {
 }
 
 const taste = (name: string | RegExp) => screen.getByRole('button', { name });
-const sammlungMenge = () => document.querySelector('[data-lfh="sammlung-menge"]')!.textContent;
+/** Gezählte Menge der Sammelzeile; ohne Sammlung steht keine Zahl („nichts gezählt“), also 0. */
+const sammlungMenge = () =>
+  document.querySelector('[data-lfh="sammlung-menge"]')?.textContent ?? '0';
+const sammelZustand = () =>
+  document.querySelector<HTMLElement>('[data-lfh="ausgabe-sammlung"]')!.textContent;
 const kennzahl = (titel: string) =>
   [...document.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
     k.textContent?.startsWith(titel),
@@ -158,15 +162,20 @@ afterEach(async () => {
 });
 
 describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
-  it('Soll, ausgegeben, fehlt vom Server; „Sammlung 0“ mit gesperrtem „Buchen“ und Kurzgrund', async () => {
+  it('Bedarf, ausgegeben, fehlt vom Server; „nichts gezählt“ mit gesperrtem „Buchen“ und Kurzgrund', async () => {
     zeige();
     await geladen();
-    expect(wert('Soll')).toHaveTextContent('250');
+    // „Bedarf“ wie an der Karte, nie „Soll“ (LLH-2419 V3).
+    expect(wert('Bedarf')).toHaveTextContent('250');
+    expect(kennzahl('Soll')).toBeUndefined();
     expect(wert('ausgegeben')).toHaveTextContent('230');
     expect(wert('fehlt')).toHaveTextContent('20');
     expect(kennzahl('fehlt')).toHaveAttribute('data-ton', 'alarm');
     expect(screen.getByText('Unterdeckung')).toBeInTheDocument();
     expect(sammlungMenge()).toBe('0');
+    expect(sammelZustand()).toContain('nichts gezählt');
+    // „ausstehend“ steht nur, wenn etwas vorgemerkt ist.
+    expect(document.querySelector('[data-lfh="ausgabe-ausstehend"]')).toBeNull();
     const buchen = taste('Buchen');
     expect(buchen).toBeDisabled();
     expect(beschreibung(buchen)).toBe('keine Sammlung');
@@ -187,6 +196,45 @@ describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
       'ausgegeben 230 · Sammlung 5 · ausstehend 0 · Rest 15',
     );
     expect(erfasseAusgabe).not.toHaveBeenCalled();
+  });
+
+  it('die Sammelzeile zeigt den Zustand: gezählt, noch nicht gebucht, dann gebucht mit Uhrzeit (LLH-2419 V4)', async () => {
+    erfasseAusgabe.mockResolvedValue({
+      ausgabe_id: 55,
+      zeitfenster: mittag({
+        ausgaben: [
+          ...mittag().ausgaben,
+          ausgabe({ id: 55, menge: 5, zeitpunkt_at: '2026-09-24 10:37:00' }),
+        ],
+      }),
+    });
+    zeige();
+    await geladen();
+    // Der Abruf nach dem Buchen liefert die neue Ausgabe samt Zeitpunkt.
+    liefert([
+      mittag({
+        ausgaben: [
+          ...mittag().ausgaben,
+          ausgabe({ id: 55, menge: 5, zeitpunkt_at: '2026-09-24 10:37:00' }),
+        ],
+      }),
+    ]);
+    // Neu gesetzt je Tipp (`key`): jedes Mal frisch suchen.
+    const ruhe = () => document.querySelector<HTMLElement>('[data-lfh="sammlung-ruhe"]')!;
+    expect(ruhe().style.visibility).toBe('hidden');
+    await userEvent.click(taste('+5'));
+    expect(sammelZustand()).toContain('5 EP gezählt');
+    expect(sammelZustand()).toContain('noch nicht gebucht');
+    expect(ruhe().style.visibility).toBe('visible');
+    expect(ruhe().classList.contains('lfh-ruheleiste')).toBe(true);
+    await userEvent.click(taste('Buchen'));
+    // 10:37 UTC = 12:37 in Berlin (Suiten-Zone).
+    await waitFor(() => expect(sammelZustand()).toContain('5 EP gebucht 1237'));
+    expect(ruhe().style.visibility).toBe('hidden');
+    // Der nächste Tipp löst „gebucht“ ab.
+    await userEvent.click(taste('+1'));
+    expect(sammelZustand()).toContain('1 EP gezählt');
+    expect(sammelZustand()).not.toContain('gebucht 1237');
   });
 
   it('Sammlung und „Buchen“ stehen in der klebenden Tastenleiste neben „+1“, nicht im Kopf (LLH-1794)', async () => {
@@ -210,9 +258,10 @@ describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
   it('Zahlen in Monospace mit tabellarischen Ziffern', async () => {
     zeige();
     await geladen();
-    for (const t of ['Soll', 'ausgegeben', 'fehlt']) {
+    for (const t of ['Bedarf', 'ausgegeben', 'fehlt']) {
       expect(wert(t).style.fontVariantNumeric).toBe('tabular-nums');
     }
+    await userEvent.click(taste('+1'));
     expect(
       document.querySelector<HTMLElement>('[data-lfh="sammlung-menge"]')!.style.fontVariantNumeric,
     ).toBe('tabular-nums');
@@ -1026,7 +1075,7 @@ describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {
     expect(erfasseAusgabe.mock.calls[0][2]).toMatchObject({ menge: 5, einheit_id: GRUPPE_2 });
   });
 
-  it('„Noch nicht verpflegt“ in der Ansicht; „Wählen“ setzt den Empfänger', async () => {
+  it('die Auswahl ist der einzige Ort: Einheiten ohne Ausgabe zuerst, darunter der Stand eingeklappt ohne „Wählen“ (LLH-2419 V4)', async () => {
     liefert(
       [mittag({ ausgaben: [ausgabe({ id: 7, menge: 9, einheit_id: GRUPPE_1 })] })],
       [],
@@ -1034,21 +1083,39 @@ describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {
     );
     zeige();
     await geladen();
-    expect(offen()).toEqual([31, GRUPPE_2]);
-    await userEvent.click(taste('Empfänger wählen: 2. Gruppe'));
-    expect(gewaehlt()).toBe('2. Gruppe · Florian 1-2 · 0/1/8//9');
+    await oeffne('Empfänger');
+    expect(optionenVon('Empfänger')).toEqual([
+      'ohne Empfänger',
+      '1. Zug · Florian 1 · 1/2/17//20',
+      '2. Gruppe · Florian 1-2 · 0/1/8//9',
+      'Wasserrettung',
+      '1. Gruppe · Florian 1-1 · 0/1/8//9',
+      'Zuführung Deich',
+    ]);
+    expect(
+      [...listeVon('Empfänger')!.querySelectorAll('.ant-select-item-group')].map(
+        (g) => g.textContent,
+      ),
+    ).toEqual(['ohne Ausgabe', 'ohne Eintreffen', 'mit Ausgabe', 'Zuführung an Abschnitt']);
+    // Der Stand steht eingeklappt, der Kopf nennt die Zahlen; keine „Wählen“-Knöpfe.
+    const klappe = screen.getByRole('button', {
+      name: 'Einheiten · 2 ohne Ausgabe · 1 ohne Eintreffen · 1 mit Ausgabe',
+    });
+    expect(screen.queryByRole('button', { name: /^Empfänger wählen/ })).toBeNull();
+    fireEvent.click(klappe);
+    await waitFor(() => expect(offen()).toEqual([31, GRUPPE_2]));
+    expect(screen.queryByRole('button', { name: /^Empfänger wählen/ })).toBeNull();
     // Die Ausgabe nennt ihren Empfänger in „Letzte Buchungen“.
     expect(document.querySelector('[data-lfh="ausgabe-zeile"]')).toHaveTextContent(
       '9 EP · an 1. Gruppe',
     );
   });
 
-  it('Beobachter: Empfängerwahl und „Wählen“ gesperrt', async () => {
+  it('Beobachter: Empfängerwahl gesperrt', async () => {
     einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
     zeige();
     await geladen();
     expect(screen.getByRole('combobox', { name: 'Empfänger' })).toBeDisabled();
-    expect(taste('Empfänger wählen: 2. Gruppe')).toBeDisabled();
   });
 
   it('ohne Netz: die vorgemerkte Ausgabe trägt die Einheit, steht „ausstehend“ und nimmt sie nicht aus der Liste (AK)', async () => {
@@ -1064,6 +1131,7 @@ describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {
     ).toBeInTheDocument();
     const [aktion] = await schreibaktionenLaden(BENUTZER_ID, 1);
     expect(aktion.aktion).toMatchObject({ daten: { menge: 9, einheit_id: GRUPPE_2 } });
+    fireEvent.click(screen.getByRole('button', { name: /^Einheiten · / }));
     await waitFor(() =>
       expect(
         document.querySelector('[data-lfh="stand-offen"] > li[data-einheit="33"]'),
@@ -1080,9 +1148,17 @@ describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {
     zeige();
     await geladen();
     await oeffne('Empfänger');
-    const optionen = optionenVon('Empfänger');
-    expect(optionen.slice(-2)).toEqual(['Zuführung Deich', 'Turnhalle Nord']);
-    expect(optionen).not.toContain('Schule Süd');
+    // Gesucht statt gerollt: die Liste ist länger als das, was jsdom von ihr zeichnet.
+    const feld = screen.getByRole('combobox', { name: 'Empfänger' });
+    await userEvent.type(feld, 'Schule');
+    expect(optionenVon('Empfänger')).toEqual([]);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Turnhalle');
+    expect(
+      [...listeVon('Empfänger')!.querySelectorAll('.ant-select-item-group')].map(
+        (g) => g.textContent,
+      ),
+    ).toEqual(['Betreuungsstelle']);
     await waehle('Empfänger', 'Turnhalle Nord');
     expect(screen.queryByRole('button', { name: /^Stärke zählen/ })).toBeNull();
     await userEvent.click(taste('+10'));

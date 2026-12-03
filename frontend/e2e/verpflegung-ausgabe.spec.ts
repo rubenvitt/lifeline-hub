@@ -171,7 +171,8 @@ test('ohne Netz: gezählt steht „ausstehend“, nach der Rückkehr läuft gena
       timeout: 30_000,
     })
     .toEqual([3]);
-  await expect(page.locator('[data-lfh="ausgabe-ausstehend"]')).toHaveText('+ 0 ausstehend');
+  // Ohne Vorgemerktes steht kein „ausstehend“ (LLH-2419 V4).
+  await expect(page.locator('[data-lfh="ausgabe-ausstehend"]')).toHaveCount(0);
 });
 
 /*
@@ -559,7 +560,7 @@ async function pruefeKurzzeile(page: Page, wo: string, scrollbereich: string | n
   // Am Ende des Bildlaufs: dieselben Zahlen wie im Kopf, das Tastenfeld ganz im Bild.
   await expect(kurzzeile, `${wo}, am Ende`).toHaveAttribute('data-sichtbar', 'true');
   await expect(kurzzeile, `${wo}, am Ende`).toBeInViewport({ ratio: 1 });
-  for (const titel of ['Soll', 'ausgegeben', 'fehlt']) {
+  for (const titel of ['Bedarf', 'ausgegeben', 'fehlt']) {
     const imKopf = await kopf
       .locator('[data-lfh="kennzahl"]', { hasText: titel })
       .locator('[data-lfh="kennzahl-wert"]')

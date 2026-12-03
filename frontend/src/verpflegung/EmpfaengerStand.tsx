@@ -1,4 +1,3 @@
-import { Button } from 'antd';
 import { Fragment, useId, type ReactNode } from 'react';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { AusgabeEingabe, VerpflegungEmpfaenger, VerpflegungZeitfenster } from '../api/types';
@@ -8,7 +7,6 @@ import {
   staerkeAnzeige,
   verpflegungsstand,
   type AusgabeKurz,
-  type EmpfaengerWahl,
   type StandZeile,
 } from './empfaengerKern';
 import { uhrzeit } from './verpflegungText';
@@ -18,15 +16,8 @@ export interface EmpfaengerStandProps {
   empfaenger: VerpflegungEmpfaenger;
   /** Auf diesem Gerät vorgemerkte Ausgaben DIESES Zeitfensters (nur „ausstehend“, nie verpflegt). */
   ausstehend?: readonly Pick<AusgabeEingabe, 'menge' | 'einheit_id'>[];
-  /** Ebene der Überschriften „Noch nicht verpflegt“ und „Verpflegt“; „ohne Eintreffen“ eine darunter. */
+  /** Ebene der Überschriften „Ohne Ausgabe“ und „Mit Ausgabe“; „ohne Eintreffen“ eine darunter. */
   ueberschrift: 'h2' | 'h3' | 'h4';
-  /** Wählt eine Einheit als Empfänger der Ausgabeansicht; ohne gibt es keine Knöpfe. */
-  onWaehlen?: (w: EmpfaengerWahl) => void;
-  gewaehlt?: EmpfaengerWahl | null;
-  /** Knöpfe gesperrt (ohne Schreibrecht, vergangen); der Grund steht an den Zähltasten. */
-  gesperrt?: boolean;
-  /** `aria-describedby` der gesperrten Knöpfe. */
-  grundId?: string;
 }
 
 const UNTER: Record<EmpfaengerStandProps['ueberschrift'], 'h3' | 'h4' | 'h5'> = {
@@ -56,29 +47,27 @@ function Teile({ teile }: { teile: readonly (ReactNode | null | undefined | fals
 }
 
 /**
- * Wer in einem Zeitfenster noch nicht verpflegt ist und wer schon (LLH-1055 Teil II, Spec
- * `kraefte-verpflegung`, „Noch nicht verpflegt“). Die Ableitung steht in `empfaengerKern.ts`
- * ({@link verpflegungsstand}); diese Fläche zeigt sie nur.
+ * Welche Einheit in einem Zeitfenster eine Ausgabe hat und welche nicht (LLH-1055 Teil II, Spec
+ * `kraefte-verpflegung`, „Ohne Ausgabe“; Begriffe seit LLH-2419 V2: die App kennt Buchungen, nicht,
+ * wer gegessen hat). Die Ableitung steht in `empfaengerKern.ts` ({@link verpflegungsstand}); diese
+ * Fläche zeigt sie nur.
  *
- * „Noch nicht verpflegt“ in der Folge des Kräftebaums, Untereinheiten eingerückt, je Zeile
- * Funkrufname, Stärke des Teilbaums (`summiereStaerke`/`staerkeText`, wie die Vorgabe der Menge)
- * und Abschnitt; darunter gesondert „ohne Eintreffen“. „Verpflegt“ nennt die direkten Empfänger
- * mit Menge und Zeit und die mitverpflegten Untereinheiten, dann die Zuführungen an Abschnitte
- * und die Ausgaben an Betreuungsstellen (LLH-1295); die Zahl „Verpflegt · n“ zählt nur Einheiten.
- * Am gebundenen Gerät steht eine anderswo verpflegte Einheit dort als „anderswo verpflegt · n EP“
- * (LLH-1048, `verpflegt_anderswo` des Servers).
- * Mit `onWaehlen` trägt jede noch nicht verpflegte Zeile „Wählen“ (Handschuh: die Zeile ist der
- * schnellere Weg als die Auswahlliste). Ohne Einheiten im Einsatz gibt es die Fläche nicht.
+ * „Ohne Ausgabe“ in der Folge des Kräftebaums, Untereinheiten eingerückt, je Zeile Funkrufname,
+ * Stärke des Teilbaums (`summiereStaerke`/`staerkeText`, wie die Vorgabe der Menge) und Abschnitt;
+ * darunter gesondert „ohne Eintreffen“. „Mit Ausgabe“ nennt die direkten Empfänger mit Menge und
+ * Zeit und die mitversorgten Untereinheiten, dann die Zuführungen an Abschnitte und die Ausgaben
+ * an Betreuungsstellen (LLH-1295); die Zahl „Mit Ausgabe · n“ zählt nur Einheiten. Am gebundenen
+ * Gerät steht eine anderswo versorgte Einheit dort als „Ausgabe anderswo · n EP“ (LLH-1048,
+ * `verpflegt_anderswo` des Servers).
+ *
+ * Reiner Stand, ohne Knöpfe: gewählt wird der Empfänger nur über die Auswahl der Ausgabeansicht
+ * (LLH-2419 V4, eine Wahl an einem Ort). Ohne Einheiten im Einsatz gibt es die Fläche nicht.
  */
 export default function EmpfaengerStand({
   zeitfenster,
   empfaenger,
   ausstehend = [],
   ueberschrift,
-  onWaehlen,
-  gewaehlt = null,
-  gesperrt = false,
-  grundId,
 }: EmpfaengerStandProps) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -108,56 +97,36 @@ export default function EmpfaengerStand({
     paddingBlock: 2,
   } as const;
 
-  const standZeile = (z: StandZeile) => {
-    const istGewaehlt = gewaehlt?.art === 'einheit' && gewaehlt.id === z.id;
-    return (
-      <li
-        key={z.id}
-        data-einheit={z.id}
-        data-tiefe={z.tiefe}
-        style={{
-          ...zeileStil,
-          paddingInlineStart: z.tiefe * token.padding,
-          // Gewählt: die Auswahlfläche über das Token (`colorPrimaryBg`, Rolle `auswahlFlaeche`,
-          // LFH-984), dazu `aria-pressed` am Knopf als zweiter Kanal.
-          background: istGewaehlt ? token.colorPrimaryBg : undefined,
-        }}
-      >
-        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-          <Teile
-            teile={[
-              z.name,
-              z.funkrufname && <Kennung>{z.funkrufname}</Kennung>,
-              staerkeAnzeige(z.einheit) && (
-                <span style={monoStil('mono')}>{staerkeAnzeige(z.einheit)}</span>
-              ),
-              z.abschnitt,
-              z.ausstehend > 0 && <span style={nebentext}>ausstehend {z.ausstehend} EP</span>,
-              z.zufuehrung && (
-                <span style={{ color: rollen.text2 }}>Zuführung an {z.zufuehrung}</span>
-              ),
-            ]}
-          />
-        </span>
-        {onWaehlen && (
-          <Button
-            aria-label={`Empfänger wählen: ${z.name}`}
-            aria-pressed={istGewaehlt}
-            disabled={gesperrt}
-            aria-describedby={gesperrt ? grundId : undefined}
-            onClick={() => onWaehlen({ art: 'einheit', id: z.id })}
-          >
-            Wählen
-          </Button>
-        )}
-      </li>
-    );
-  };
+  const standZeile = (z: StandZeile) => (
+    <li
+      key={z.id}
+      data-einheit={z.id}
+      data-tiefe={z.tiefe}
+      style={{ ...zeileStil, paddingInlineStart: z.tiefe * token.padding }}
+    >
+      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <Teile
+          teile={[
+            z.name,
+            z.funkrufname && <Kennung>{z.funkrufname}</Kennung>,
+            staerkeAnzeige(z.einheit) && (
+              <span style={monoStil('mono')}>{staerkeAnzeige(z.einheit)}</span>
+            ),
+            z.abschnitt,
+            z.ausstehend > 0 && <span style={nebentext}>ausstehend {z.ausstehend} EP</span>,
+            z.zufuehrung && (
+              <span style={{ color: rollen.text2 }}>Zuführung an {z.zufuehrung}</span>
+            ),
+          ]}
+        />
+      </span>
+    </li>
+  );
 
   return (
     <section data-lfh="verpflegung-stand" aria-labelledby={`${id}-offen`} style={{ minWidth: 0 }}>
       <Augenbraue als={ueberschrift} id={`${id}-offen`}>
-        Noch nicht verpflegt · {stand.offen.length}
+        Ohne Ausgabe · {stand.offen.length}
       </Augenbraue>
       {stand.offen.length > 0 && (
         <ul data-lfh="stand-offen" style={listeStil}>
@@ -175,7 +144,7 @@ export default function EmpfaengerStand({
         </>
       )}
       <Augenbraue als={ueberschrift} style={{ marginTop: token.marginSM }}>
-        Verpflegt · {stand.verpflegt.length}
+        Mit Ausgabe · {stand.verpflegt.length}
       </Augenbraue>
       {stand.verpflegt.length > 0 && (
         <ul data-lfh="stand-verpflegt" style={listeStil}>
@@ -192,7 +161,7 @@ export default function EmpfaengerStand({
                       </span>
                     ),
                     // Am gebundenen Gerät (LLH-1048): nur die Summe des Servers, ohne Zeit.
-                    z.anderswo > 0 && 'anderswo verpflegt',
+                    z.anderswo > 0 && 'Ausgabe anderswo',
                     z.anderswo > 0 && (
                       <span key="a" data-lfh="stand-anderswo" style={monoStil('mono', 500)}>
                         {z.anderswo} EP

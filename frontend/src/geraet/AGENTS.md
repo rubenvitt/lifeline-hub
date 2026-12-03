@@ -272,7 +272,7 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   eine wahlweise Stelle hat die Vorgabe „ohne Stelle (einsatzweit)“ als eigene Option (kein
   Löschkreuz, Handschuh), zur Wahl stehen die Stellen aus `GET …/catering`. Am gebundenen Gerät
   steht die Stelle fest (`verpflegung/stellenKern.ts:eigeneStelle`): keine Stellenwahl in
-  Ausgabeansicht und Nachtrag, jedes Bündel trägt sie; „Noch nicht verpflegt“ verrechnet
+  Ausgabeansicht und Nachtrag, jedes Bündel trägt sie; „Ohne Ausgabe“ verrechnet
   `verpflegt_anderswo` nur so, wie der Server es liefert. Eine geplante Stelle mit laufender
   Kopplung (wartend oder aktiv) storniert der Server nicht (409 „Gerät gekoppelt“, Feld
   `geraet_gekoppelt` der Stelle, Nachweis `tests/geraet_kopplung.rs`).
@@ -284,8 +284,8 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Betreuungsstellen als Empfänger (LLH-1295): nur Kennung, Bezeichnung und „geschlossen“ aus
   `empfaenger.betreuungsstellen`, **nie** `GET …/care` (bleibt 403); das Ereignis `betreuung`
   erreicht das Gerät über das Lese-Modul `verpflegung`. Das
-  Gerät wählt den Empfänger wie der Stab (Ausgabeansicht und Nachtrag) und zeigt daraus „Noch
-  nicht verpflegt“; gemerkt wird auch der Empfänger nicht. Den
+  Gerät wählt den Empfänger wie der Stab (Ausgabeansicht und Nachtrag) und zeigt daraus „Ohne
+  Ausgabe“; gemerkt wird auch der Empfänger nicht. Den
   Einsatzleiter am Einsatzkopf bekommt keine Gerätesitzung (LLH-1168, `src/routes/einsatz.rs::detail`).
   Einsatzweite Zähler für Meldungen und Personen bekommt kein Gerät, auch ohne Stelle
   (`modul_zaehler.rs`).
