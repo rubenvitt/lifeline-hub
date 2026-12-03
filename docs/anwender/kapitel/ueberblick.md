@@ -101,8 +101,10 @@ Für die Einsatzleitung und das Führungspersonal:
   brauchen das Modul Einheiten, als Quelle heißen sie „Dienstzeiten“. Eine Rückmeldung, die ohne
   neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
   Abschnitt im Lagezustand „angespannt“ steht nicht darin. Ist eine Quelle nicht abrufbar,
-  steht „Stand unvollständig“ mit ihrem Namen, nie „Nichts brennt“; ein gesperrtes Modul fehlt
-  ohne Hinweis.
+  steht „Stand unvollständig“ mit ihrem Namen, nie „Nichts brennt“. Ein Modul, das die Person
+  nicht sehen darf, zählt nicht als unvollständig; am Ende der Zeile steht dann gedämpft „ohne“
+  mit seinem Namen, etwa „ohne Meldungen“ neben „Nichts brennt“. Am Lagemonitor steht das nicht, dort
+  sind Quellen bewusst ausgeblendet.
 - **Warnstufe** ist die höchste Stufe aller Gefahrengebiete; sie steht wie im Lagebild im
   Seitenkopf, nur ab „mittel“, und daneben, falls es welche gibt, wie viele Gebiete
   „unbestätigt“ sind (Kapitel [Gefahren](gefahren.md)). Ist ein Pegel festgelegt, steht dort auch sein

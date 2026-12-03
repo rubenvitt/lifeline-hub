@@ -324,10 +324,11 @@ die Person, die sie angelegt hat, und die Personen, die S4 in ihrer Mitgliedscha
 Hinweis mit der neuen Stufe, etwa „Nachforderung eingetroffen“ mit „2× an Leitstelle“. Art, Details, Ziel, Adressat-Bezeichnung und Ablehnungsgrund
 stehen nie im Hinweis; er führt in das Modul „Nachforderungen“. Auch ein „Rückgängig“ zurück auf
 „Zugesagt“ oder „Unterwegs“ meldet die neue Stufe, eines zurück auf „Angefordert“ meldet nichts.
-Das Absetzen selbst meldet nichts, ebenso wenig ein Zurückziehen oder Bearbeiten.
+Das Absetzen meldet „Nachforderung angefordert“ an die Personen, die S4 in ihrer Mitgliedschaft
+tragen, mit Anzahl und Adressat wie oben. Ein Zurückziehen oder Bearbeiten meldet nichts.
 
-Eigene Aktionen bleiben still: Wer den Stand selbst fortschreibt oder ablehnt, bekommt dazu
-nichts. Wer die Nachforderung angelegt hat und zugleich S4 besetzt, erhält den Hinweis einmal.
+Eigene Aktionen bleiben still: Wer selbst absetzt, den Stand fortschreibt oder ablehnt, bekommt
+dazu nichts. Wer die Nachforderung angelegt hat und zugleich S4 besetzt, erhält den Hinweis einmal.
 Wer das Modul „Nachforderungen“ nicht sehen darf, bekommt keinen Hinweis.
 
 ### Nachforderungen im Einsatztagebuch

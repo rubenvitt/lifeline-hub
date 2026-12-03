@@ -1198,9 +1198,10 @@ anwendbar), „nicht geprüft" ist keins.
   Drucken, CSV, Listenzugriffe und ähnliche Öffnen-Wege stehen in `kompakt` ab `md` als sekundäre
   Knöpfe, unter `md` und in den Stufen 48 / 72 in jeder Breite hinter EINEM Auslöser „Weitere“
   (`MenueAusloeser`, Name nennt die Seite; Weiche `nebenwegeImMenue`, Seiten mit eigenem Kopf
-  `useNebenwegeImMenue`). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
-  muss: Segmentleiste und genau eine Erfassung, auf Betroffenen- und Tiere-Liste dazu „Vermisst
-  melden“. Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
+  `useNebenwegeImMenue`). Eine Seite, deren Kopf mit Knöpfen je Nebenweg umbräche, setzt
+  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
+  muss: Segmentleiste und genau eine Erfassung, auf der Tiere-Liste dazu „Vermisst melden“ (auf
+  der Betroffenen-Liste ab `md`, darunter hinter „Weitere“, LLH-2420). Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
   Befehl (LFH-1079: Sprung und Drucken über `etb/useZumEtbEintrag.ts` und
   `components/druck/useDruckNebenwege.ts`; ein gesperrter Weg nennt den Grund im `label`).
   Die Kräfteübersicht trägt „In Lagebericht übernehmen“ als Nebenweg (LLH-1786).
@@ -1573,6 +1574,19 @@ und `pages/personen/`.
 - **Gescheiterter Zustandsübergang meldet sich im Dialog** (LFH-535):
   `entwurf/FreigabeDialog.tsx`, kein `modal.confirm`; `freigabeGrund`, Vorrang Speicherfehler;
   Öffnen ruft `freigebenMutation.reset()`. Test zählt `.ant-message`, offen/zu über `ant-zoom-leave`.
+- **Ein Hinweis trägt seinen Ausweg** (LLH-2274): Ein Hinweis, der Handlungsbedarf meldet (gelbes
+  oder rotes Etikett, Eintrag der Alarmzeile, der Alarmzone oder unter „Braucht Aufmerksamkeit“,
+  Lücke, Zählerplakette), bietet die Handlung, die ihn auflöst, an Ort und Stelle an (Knopf mit dem
+  Verb, etwa „Rückmeldung erfassen“) oder führt mit **einem** Klick genau an die Stelle, an der sie
+  geschieht: das vorbelegte Formular, das Detail mit hervorgehobenem Feld, die auf die Betroffenen
+  eingegrenzte Liste, deren Einträge selbst der Regel folgen. Ein Sprung auf eine ganze Modulseite
+  oder auf einen Datensatz, an dem die Handlung erst gesucht werden muss, genügt nicht. Darf die
+  Person die Handlung nicht, steht sie gesperrt mit Kurzgrund da (M16), nicht weggelassen. Ohne
+  Ausweg bleibt nur ein reiner Zustand ohne Handlung in der App (Stand unvollständig, Sprechwunsch
+  am Funk); er trägt dann weder Gelb noch Rot, außer er ist ein Alarm im Sinne der Statusrollen.
+  Vorbilder: „Schicht beginnen“ an der Karte „ohne Schicht“, „Nachfordern“ mit Vorbelegung an der
+  Fehlmenge der Verpflegung, die Startliste „Einsatz starten“. Bestandsaufnahme und Folgeaufgaben:
+  `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`.
 - **Fehlende Berechtigung wird benannt, nicht stumm weggeschaltet** (M16): `RechteHinweis` zeigt
   „Nur Ansicht · Grund“ über dem Block (Grund aus `components/nurAnsicht.ts`, wenige Wörter,
   Rollen wie in der Mitgliederverwaltung), Primäraktion gesperrt sichtbar; Zeilenaktionsspalte
@@ -1682,7 +1696,9 @@ und `pages/personen/`.
   ein Alarm schiebt den Inhalt um seine Zeile, statt ihn zu verdecken; CLS-Messungen laufen ohne
   anstehenden Alarm. Zweite Ausnahme ist der Präsenzhinweis (LLH-1946, Entscheidung Ruben
   19.11.2026): er ersetzt die Vermerkzeile, und nur an einer Angabe ohne Vermerk kommt eine Zeile
-  dazu.
+  dazu. Dritte Ausnahme ist der Knopf „Ablösung vollziehen“ (LLH-2418, A6): er erscheint erst,
+  wenn die Ablösung ansteht; wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst
+  die Karte einmal um ihn.
 - **Ein Eingang ist Information, kein Alarm** (LLH-1062, LLH-1143, Spec `benachrichtigungen`,
   „Eingangshinweis“): alle Eingänge eines Einsatzes (Stufe `hinweis`) stehen gebündelt im
   Eingangsband **unten** (`alarm/Eingangsband.tsx`, `alarm/useEingangshinweis.tsx`), nie in der

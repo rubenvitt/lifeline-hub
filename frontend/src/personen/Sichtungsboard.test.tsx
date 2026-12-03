@@ -162,21 +162,23 @@ describe('Sichtungsboard', () => {
     expect(screen.queryByRole('button', { name: /Sichtung R-004/ })).toBeNull();
   });
 
-  it('am Handy: leere Spalten zu, eine später belegte geht von selbst auf (Spec „Handy“)', () => {
+  it('am Handy: dieselben Bahnen untereinander, leere als schmale Zeile (LLH-2420, Spec „Handy“)', () => {
     setzeViewportBreite(390);
-    const offen = (sk: string) =>
-      spalte(sk).closest('.ant-collapse-item')!.classList.contains('ant-collapse-item-active');
-    const { rerender } = zeige([p(1, { aktuelle_sichtung: 'sk2' })]);
+    zeige([p(1, { aktuelle_sichtung: 'sk2' })]);
+    // Die Folge bleibt vollständig, nichts klappt ein: eine Bahn je Kategorie.
     expect(spalten()).toHaveLength(7);
-    expect(offen('sk2')).toBe(true);
-    expect(offen('sk1')).toBe(false);
-    rerender(
-      <Sichtungsboard
-        einsatzId={1}
-        uhsName={() => 'Turnhalle'}
-        personen={[p(1, { aktuelle_sichtung: 'sk2' }), p(2, { aktuelle_sichtung: 'sk1' })]}
-      />,
-    );
-    expect(offen('sk1')).toBe(true);
+    expect(document.querySelector('.ant-collapse')).toBeNull();
+    expect(kennungen(spalte('sk2'))).toEqual(['R-001']);
+    expect(kennungen(spalte('sk1'))).toEqual([]);
+    // Am Handy steht der Bahnkopf über den Karten, nicht daneben.
+    expect(spalte('sk2').style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 1fr\)$/);
+  });
+
+  it('ab md steht der Bahnkopf links neben den Karten (LLH-2420, Raster A „Bahnen“)', () => {
+    setzeViewportBreite(1280);
+    zeige([p(1, { aktuelle_sichtung: 'sk2' })]);
+    expect(spalte('sk2').style.gridTemplateColumns).toMatch(/^140px minmax\(0(px)?, 1fr\)$/);
+    // Eine leere Bahn bleibt eine schmale Zeile ohne Karten.
+    expect(spalte('sk1').style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 1fr\)$/);
   });
 });

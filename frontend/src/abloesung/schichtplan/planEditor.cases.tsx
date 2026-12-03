@@ -5,8 +5,9 @@ import utc from 'dayjs/plugin/utc';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiError } from '../../api/client';
 import { oeffneKontextmenue } from '../../test/kontextmenue';
+import { waehleMenueEintrag } from '../../test/menue';
 import { waehle } from '../../test/auswahlListe';
-import { setzeViewportBreite } from '../../test/viewport';
+import { setzeViewportBreite, setzeZeigerGrob } from '../../test/viewport';
 
 dayjs.extend(utc);
 
@@ -307,20 +308,21 @@ export function planEditorFaelle(h: PlanEditorHuelle): void {
     });
   });
 
-  describe('Schichten erzeugen', () => {
+  describe('Blöcke erzeugen', () => {
     it('schickt Posten, Zeitraum und Länge und meldet die Zahl der neuen Schichten', async () => {
       h.api.erzeugen.mockResolvedValue(h.stand({ neu: 2 }));
       h.zeige();
       await blockA();
-      const knopf = screen.getByRole('button', { name: 'Schichten erzeugen' });
-      await waitFor(() => expect(knopf).toBeEnabled());
-      await userEvent.click(knopf);
-      const dialog = await screen.findByRole('dialog', { name: 'Schichten erzeugen' });
+      await waehleMenueEintrag(
+        screen.getByRole('button', { name: /^Mehr zum/ }),
+        'Blöcke erzeugen',
+      );
+      const dialog = await screen.findByRole('dialog', { name: 'Blöcke erzeugen' });
       await waehle('Posten', 'RTW 1 · Nord');
       await userEvent.type(within(dialog).getByPlaceholderText('Beginn'), '12.06.27 08:00');
       await userEvent.type(within(dialog).getByPlaceholderText('Ende'), '12.06.27 16:00');
       await userEvent.type(within(dialog).getByLabelText('Länge je Schicht'), '4 h');
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Schichten erzeugen' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
       await waitFor(() => expect(h.api.erzeugen).toHaveBeenCalledTimes(1));
       expect(h.api.erzeugen).toHaveBeenCalledWith(h.planId, {
         ...h.postenRtw1,
@@ -328,10 +330,41 @@ export function planEditorFaelle(h: PlanEditorHuelle): void {
         bis: '2027-06-12 14:00:00',
         laenge_minuten: 240,
       });
-      expect(await screen.findByText('2 Schichten erzeugt')).toBeInTheDocument();
+      expect(await screen.findByText('2 Blöcke erzeugt')).toBeInTheDocument();
       await waitFor(() =>
-        expect(screen.queryByRole('dialog', { name: 'Schichten erzeugen' })).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: 'Blöcke erzeugen' })).toBeNull(),
       );
+    });
+  });
+
+  describe('Leiste „Personen“ auf dem Tablet (LLH-2418, A5)', () => {
+    it('unter xl zugeklappt unter dem Raster, aufklappbar; ab xl daneben ohne Klappe', async () => {
+      setzeViewportBreite(1100);
+      h.zeige();
+      const leiste = await screen.findByRole('complementary', { name: 'Personen zum Einteilen' });
+      const klappe = within(leiste).getByRole('button', { name: 'Personen' });
+      expect(klappe).toHaveAttribute('aria-expanded', 'false');
+      expect(within(leiste).queryByRole('textbox', { name: 'Personen suchen' })).toBeNull();
+      await userEvent.click(klappe);
+      expect(klappe).toHaveAttribute('aria-expanded', 'true');
+      expect(within(leiste).getByRole('textbox', { name: 'Personen suchen' })).toBeInTheDocument();
+    });
+
+    it('auch ab xl zugeklappt, wenn der Zeiger grob ist (Tablet mit Finger)', async () => {
+      setzeZeigerGrob(true);
+      h.zeige();
+      const leiste = await screen.findByRole('complementary', { name: 'Personen zum Einteilen' });
+      expect(within(leiste).getByRole('button', { name: 'Personen' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+
+    it('ab xl steht die Leiste offen neben dem Raster', async () => {
+      h.zeige();
+      const leiste = await screen.findByRole('complementary', { name: 'Personen zum Einteilen' });
+      expect(within(leiste).queryByRole('button', { name: 'Personen' })).toBeNull();
+      expect(within(leiste).getByRole('textbox', { name: 'Personen suchen' })).toBeInTheDocument();
     });
   });
 

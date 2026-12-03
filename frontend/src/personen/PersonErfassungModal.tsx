@@ -1,5 +1,6 @@
 import { Form, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
+import type { MaskenVorbelegung } from './personBefehl';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { nachKartenpunkt } from '../anzeige/Ortsfeld';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
@@ -64,6 +65,11 @@ interface Props {
    * ihrem Bezug an und belegt Fundort-Koordinate und Einheit vor.
    */
   ausMeldung?: AusMeldung | null;
+  /**
+   * Aus der Kurzeingabe („Maske“, LLH-2420 B5): die erkannten Angaben. Sie gehen vor dem gemerkten
+   * Fundort; der Aufrufer räumt sie beim Schließen.
+   */
+  vorbelegung?: MaskenVorbelegung | null;
 }
 
 /**
@@ -88,6 +94,7 @@ export default function PersonErfassungModal({
   onCancel,
   speicherung,
   ausMeldung = null,
+  vorbelegung = null,
 }: Props) {
   const [form] = Form.useForm<AufnahmeWerte>();
   const { formatKoordinate } = useAnzeigeKonventionen();
@@ -96,7 +103,9 @@ export default function PersonErfassungModal({
 
   useEffect(() => {
     const oeffnung =
-      modus === null ? null : `${einsatzId}:person:${ausMeldung ? ausMeldung.id : '-'}`;
+      modus === null
+        ? null
+        : `${einsatzId}:person:${ausMeldung ? ausMeldung.id : '-'}:${vorbelegung ? 'kurz' : '-'}`;
     if (oeffnung === null) {
       geladeneOeffnung.current = null;
       return;
@@ -125,7 +134,17 @@ export default function PersonErfassungModal({
     }
     const ort = liesErfassungsSitzungswert(einsatzId, 'person', 'antreff_ort');
     if (ort !== undefined) form.setFieldValue('antreff_ort', fundortAusText(ort));
-  }, [ausMeldung, einsatzId, form, formatKoordinate, formular.da, modus]);
+    if (vorbelegung) {
+      const { punkt, ...felder } = vorbelegung;
+      form.setFieldsValue(felder);
+      if (punkt) {
+        form.setFieldValue(
+          'antreff_ort',
+          nachKartenpunkt({ text: '', koordinate: null }, punkt, formatKoordinate),
+        );
+      }
+    }
+  }, [ausMeldung, einsatzId, form, formatKoordinate, formular.da, modus, vorbelegung]);
 
   // Gemerkt wird nur der Text: der Sitzungsspeicher hält rohe Strings.
   const ortMerken = (daten: AufnahmeWerte) => {

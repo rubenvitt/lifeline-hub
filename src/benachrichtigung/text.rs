@@ -104,7 +104,8 @@ pub const fn detail_quelle(typ: BenachrichtigungBezugTyp) -> Option<(&'static st
         // Mehr als eine Spalte: eigener Weg über `AUFTRAG_EMPFAENGER_SPALTEN`.
         BenachrichtigungBezugTyp::AuftragEmpfaenger => None,
         // Mehr als eine Spalte: eigener Weg über `NACHFORDERUNG_SPALTEN`.
-        BenachrichtigungBezugTyp::NachforderungZugesagt
+        BenachrichtigungBezugTyp::NachforderungAngefordert
+        | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
         | BenachrichtigungBezugTyp::NachforderungAbgelehnt => None,
@@ -403,6 +404,7 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         }
         BenachrichtigungBezugTyp::Lagebesprechung => format!("{basis}/lagebesprechung"),
         BenachrichtigungBezugTyp::Nachforderung
+        | BenachrichtigungBezugTyp::NachforderungAngefordert
         | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
@@ -561,6 +563,9 @@ async fn auftrag_empfaenger_text(
 /// Gegenstück: `nachforderung::benachrichtigung::bezug_typ`.
 pub const fn nachforderung_status(typ: BenachrichtigungBezugTyp) -> Option<NachforderungStatus> {
     match typ {
+        BenachrichtigungBezugTyp::NachforderungAngefordert => {
+            Some(NachforderungStatus::Angefordert)
+        }
         BenachrichtigungBezugTyp::NachforderungZugesagt => Some(NachforderungStatus::Zugesagt),
         BenachrichtigungBezugTyp::NachforderungUnterwegs => Some(NachforderungStatus::Unterwegs),
         BenachrichtigungBezugTyp::NachforderungEingetroffen => {
@@ -623,6 +628,32 @@ async fn nachforderung_text(
 pub struct HinweisEinheiten {
     pub einheit_id: Option<i64>,
     pub durch_einheit_id: Option<i64>,
+}
+
+/// Ein Hinweis trägt seinen Ausweg (LLH-2274): „Rückmeldung überfällig“ öffnet den Seitenblick
+/// der Einheit in der Kräfteübersicht, wo „Rückmeldung erfassen“ bereitsteht. Ist die
+/// Kräfteübersicht im Einsatz ausgeblendet, bleibt der Sprung zur Einheit.
+async fn rueckmeldung_pfad(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: Bezug,
+) -> Result<String, AppError> {
+    let org_id: Option<i64> = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_optional(pool)
+        .await?;
+    let Some(org_id) = org_id else {
+        return Ok(pfad(einsatz_id, bezug));
+    };
+    let ausgeblendet =
+        crate::einsatz::berechtigung::load_ausgeblendete_module(pool, einsatz_id, org_id).await?;
+    if ausgeblendet.contains("kraefteuebersicht") {
+        return Ok(pfad(einsatz_id, bezug));
+    }
+    Ok(format!(
+        "/einsaetze/{einsatz_id}/kraefteuebersicht?einheit={}",
+        bezug.id
+    ))
 }
 
 /// Bildet den Text einer Benachrichtigung ohne festgehaltene Einheit, siehe
@@ -711,6 +742,10 @@ pub async fn bilden_mit_einheit(
     } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
         // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
         format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")
+    } else if art == BenachrichtigungArt::RueckmeldungUeberfaellig
+        && bezug.typ == BenachrichtigungBezugTyp::Einheit
+    {
+        rueckmeldung_pfad(pool, einsatz_id, bezug).await?
     } else {
         pfad(einsatz_id, bezug)
     };

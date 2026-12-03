@@ -400,6 +400,7 @@ use utoipa::OpenApi;
         crate::helfer::geraet::GeraetZustand,
         crate::helfer::geraet::HelferGeraetAnzeige,
         crate::routes::helfer_geraet::HelferGeraetEinladung,
+        crate::helfer::geraet::HelferGeraetEinladungStand,
         crate::routes::helfer_geraet::HelferGeraetAntrag,
         crate::routes::helfer_geraet::HelferGeraetSelbstAnzeige,
         crate::helfer::geraet::HelferGeraetEinsatz,

@@ -3,8 +3,8 @@ import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
  * Leichter Fall in einem Schritt (LLH-1572, Spec `betroffene-erfassung`): „Versorgt und entlassen“
- * in höchstens drei Griffen — öffnen, Anlass, „Entlassen“ — in der Betroffenenliste und am
- * UHS-Tablet, dort auch ohne Netz vorgemerkt. Der Server schreibt Person, Verbleib und EINEN
+ * in drei Griffen nach dem Öffnen — öffnen, Anlass, „Entlassen“ — in der Betroffenenliste (dort
+ * seit LLH-2420 hinter „Weitere“, der Kopf bündelt seine Nebenwege) und am UHS-Tablet, dort auch ohne Netz vorgemerkt. Der Server schreibt Person, Verbleib und EINEN
  * ETB-Eintrag; ein POST, keine Folgeaufrufe.
  *
  * Mutationsprobe: in `LeichterFallModal` `entlassen: true` aus `leichterFallZuEingabe` entfernt →
@@ -39,7 +39,7 @@ async function etbTexte(page: Page, e: number): Promise<string[]> {
   return ((await antwort.json()) as { inhalt: string }[]).map((x) => x.inhalt);
 }
 
-test('LLH-1572: Liste — versorgt und entlassen in drei Griffen, ein ETB-Eintrag', async ({
+test('LLH-1572: Liste — versorgt und entlassen über „Weitere“, ein ETB-Eintrag', async ({
   page,
 }) => {
   await anmeldenAlsAdmin(page, { startseite: false });
@@ -55,7 +55,9 @@ test('LLH-1572: Liste — versorgt und entlassen in drei Griffen, ein ETB-Eintra
   });
 
   // Griff 1, 2, 3.
-  await page.getByRole('button', { name: 'Versorgt und entlassen' }).click();
+  // Hinter „Weitere“ (LLH-2420, die Nebenwege der Betroffenen sind gebündelt).
+  await page.getByRole('button', { name: 'Weitere Aktionen zu den Betroffenen' }).click();
+  await page.getByRole('menuitem', { name: 'Versorgt und entlassen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Versorgt und entlassen' });
   await dialog.getByRole('radio', { name: 'Allergie / Insektenstich' }).click();
   await dialog.getByRole('button', { name: 'Entlassen' }).click();

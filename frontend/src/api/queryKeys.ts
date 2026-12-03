@@ -1180,6 +1180,9 @@ export const GLOBAL_KEYS = {
   anbindungWebhookVersuche: 'anbindung-webhook-versuche',
   // Einwurf-Zugänge für Absender ohne Signatur (LLH-1654), Verwaltung auf derselben Seite.
   einwurfZugaenge: 'einwurf-zugaenge',
+  // Helfergeräte der Org (Helfer-App): Liste samt Menüzahl und Stand des Org-QR, Verwaltung.
+  helferGeraete: 'helfer-geraete',
+  helferGeraeteOrgQr: 'helfer-geraete-org-qr',
   // Adapter (LLH-2018): Anbindungen, die der Hub selbst abruft, Verwaltung auf derselben Seite.
   adapter: 'adapter',
   // Verlauf der Abrufversuche eines Adapters (LLH-2018).
@@ -1326,6 +1329,8 @@ export const globalKeys = {
   anbindungWebhookVersuche: (zugangId: string) =>
     [GLOBAL_KEYS.anbindungWebhookVersuche, zugangId] as const,
   einwurfZugaenge: () => [GLOBAL_KEYS.einwurfZugaenge] as const,
+  helferGeraete: () => [GLOBAL_KEYS.helferGeraete] as const,
+  helferGeraeteOrgQr: () => [GLOBAL_KEYS.helferGeraeteOrgQr] as const,
   /** Adapter der Org samt Arten und Zustand des Geheimnisspeichers (LLH-2018). */
   adapter: () => [GLOBAL_KEYS.adapter] as const,
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
@@ -1569,6 +1574,9 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   meldet kein Ereignis je Versuch. Die Ansicht fragt im Takt der Liste nach.
  * - `einwurfZugaenge` (LLH-1654): Verwaltung der Einwurf-Zugänge; die eigene Änderung setzt die
  *   Antwort. „Zuletzt genutzt“ zeigt der nächste Abruf, kein Ereignis je Einwurf.
+ * - `helferGeraete`, `helferGeraeteOrgQr` (LLH-2393): Verwaltung der Helfergeräte und Stand des
+ *   Org-QR; die eigene Änderung setzt die Antwort, ein neuer Antrag zeigt der nächste Abruf
+ *   (Menüzahl und Seite teilen den Key), kein Ereignis je Antrag.
  * - `adapter`, `adapterVersuche` (LLH-2018): Verwaltung der Adapter und Verlauf ihrer Abrufe; die
  *   eigene Änderung setzt die Antwort, den Zustand aus dem Lauf im Hintergrund zeigt der nächste
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
@@ -1609,6 +1617,8 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.anbindungen,
   GLOBAL_KEYS.anbindungWebhookVersuche,
   GLOBAL_KEYS.einwurfZugaenge,
+  GLOBAL_KEYS.helferGeraete,
+  GLOBAL_KEYS.helferGeraeteOrgQr,
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
   GLOBAL_KEYS.lagebildExtern,

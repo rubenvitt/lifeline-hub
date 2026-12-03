@@ -326,13 +326,16 @@ describe('PlanungPage (LLH-1586)', () => {
         return HttpResponse.json(planung());
       }),
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'Schichten erzeugen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Schichten erzeugen' });
+    await waehleMenueEintrag(
+      await screen.findByRole('button', { name: /^Mehr zum/ }),
+      'Blöcke erzeugen',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Blöcke erzeugen' });
     await waehle('Posten', 'RTW 1');
     expect(within(dialog).getByPlaceholderText('4 h (Vorgabe)')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByPlaceholderText('Beginn'), '12.06.27 08:00');
     await userEvent.type(within(dialog).getByPlaceholderText('Ende'), '12.06.27 16:00');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Schichten erzeugen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
     await waitFor(() =>
       expect(body).toEqual({
         posten_id: 1,
@@ -344,9 +347,12 @@ describe('PlanungPage (LLH-1586)', () => {
 
   it('Schichten erzeugen: der Längenfehler fällt weg, sobald der Posten eine Länge vorgibt', async () => {
     setup();
-    await userEvent.click(await screen.findByRole('button', { name: 'Schichten erzeugen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Schichten erzeugen' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Schichten erzeugen' }));
+    await waehleMenueEintrag(
+      await screen.findByRole('button', { name: /^Mehr zum/ }),
+      'Blöcke erzeugen',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Blöcke erzeugen' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
     expect(await within(dialog).findByText('Länge fehlt')).toBeInTheDocument();
     await waehle('Posten', 'RTW 1');
     await waitFor(() => expect(within(dialog).queryByText('Länge fehlt')).toBeNull());

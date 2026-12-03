@@ -279,7 +279,9 @@ wire_enum! {
         /// Eine Nachforderung (`nachforderung.id`) mit dem Status, in den sie gewechselt ist
         /// (`nachforderung_status`, LLH-1216). Der Status steckt im Bezug, weil die Zeile keinen
         /// Text trägt (design.md D1) und die Nachforderung beim Lesen schon weiter sein kann; so
-        /// nennt jeder Hinweis den Status seines Wechsels.
+        /// nennt jeder Hinweis den Status seines Wechsels. `angefordert` steht nur am Absetzen
+        /// (LLH-2277), nie an einem Wechsel zurück.
+        NachforderungAngefordert => "nachforderung_angefordert",
         NachforderungZugesagt => "nachforderung_zugesagt",
         NachforderungUnterwegs => "nachforderung_unterwegs",
         NachforderungEingetroffen => "nachforderung_eingetroffen",
@@ -332,6 +334,7 @@ impl BenachrichtigungBezugTyp {
             | BenachrichtigungBezugTyp::SchichtplanWechsel => Some("abloesung"),
             BenachrichtigungBezugTyp::Lagebesprechung => Some("lagebesprechung"),
             BenachrichtigungBezugTyp::Nachforderung
+            | BenachrichtigungBezugTyp::NachforderungAngefordert
             | BenachrichtigungBezugTyp::NachforderungZugesagt
             | BenachrichtigungBezugTyp::NachforderungUnterwegs
             | BenachrichtigungBezugTyp::NachforderungEingetroffen

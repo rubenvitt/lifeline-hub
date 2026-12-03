@@ -115,7 +115,9 @@ test('Ablösung: Besatzungswechsel planen, verteilt vollziehen und zurücknehmen
   );
 
   // ── Vollziehen: vorbelegt, Verteilung eingeklappt ──────────────────────────────────────
-  await karte.getByRole('button', { name: 'Ablösung vollziehen' }).click();
+  // Planmäßig liegt der Vollzug im ⋮ der Karte (LLH-2418, A6).
+  await karte.getByRole('button', { name: 'Aktionen zu Florian 1' }).click();
+  await page.getByRole('menuitem', { name: 'Ablösung vollziehen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ablösung Florian 1 vollziehen' });
   await expect(dialog.getByRole('radio', { name: 'Besatzungswechsel' })).toBeChecked();
   const vollzugKopf = dialog.locator('[data-lfh="besatzung-verteilen"] .ant-collapse-header');

@@ -142,14 +142,14 @@ describe('Schicht beginnen — Rhythmus-Vorgabe erst nach der Einheitenwahl (LFH
     oeffne(new Map());
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText(/Vorgabe/)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('textbox', { name: 'Rhythmus' })).not.toBeRequired();
+    expect(within(dialog).getByRole('textbox', { name: 'Schichtlänge' })).not.toBeRequired();
   });
 
   it('mit Einheit ohne Vorgabe: Rhythmus wird Pflicht, ohne Satz dazu (LFH-1078)', async () => {
     oeffne(new Map());
     const dialog = await screen.findByRole('dialog');
     await waehleFlorian(dialog);
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     await waitFor(() => expect(feld).toBeRequired());
     expect(feld).not.toHaveAttribute('placeholder');
     expect(within(dialog).queryByText(/Vorgabe/)).not.toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('Schicht beginnen — Rhythmus-Vorgabe erst nach der Einheitenwahl (LFH
     oeffne(new Map([[5, 360]]));
     const dialog = await screen.findByRole('dialog');
     await waehleFlorian(dialog);
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     await waitFor(() => expect(feld).toHaveAttribute('placeholder', '6 h (Vorgabe Abschnitt)'));
     expect(feld).not.toBeRequired();
     expect(within(dialog).queryByText(/Leer/)).not.toBeInTheDocument();
@@ -279,7 +279,7 @@ describe('Ablösung — Platzhalter statt Feldhilfe (LFH-1078)', () => {
       />,
     );
     const dialog = await screen.findByRole('dialog');
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     expect(feld).toHaveAttribute('placeholder', 'keine Vorgabe');
     expect(feld).not.toBeRequired();
   });
@@ -308,13 +308,13 @@ describe('Ablösung — Rhythmus als Dauer (LLH-1122)', () => {
   it('belegt mit „8 h“ vor, nicht mit „8.0“', async () => {
     rhythmus();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('textbox', { name: 'Rhythmus' })).toHaveValue('8 h');
+    expect(within(dialog).getByRole('textbox', { name: 'Schichtlänge' })).toHaveValue('8 h');
   });
 
   it('liest „7:30“ als 450 Minuten', async () => {
     const onErfassen = rhythmus({ minuten: null });
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '7:30');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '7:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(onErfassen).toHaveBeenCalledWith(450));
   });
@@ -322,7 +322,7 @@ describe('Ablösung — Rhythmus als Dauer (LLH-1122)', () => {
   it('lehnt Unlesbares am Feld ab und sendet nicht', async () => {
     const onErfassen = rhythmus({ minuten: null });
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), 'acht');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), 'acht');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     expect(await within(dialog).findByText(/Dauer wie „8 h“/)).toBeInTheDocument();
     expect(onErfassen).not.toHaveBeenCalled();
@@ -342,7 +342,7 @@ describe('Ablösung — Rhythmus als Dauer (LLH-1122)', () => {
       />,
     );
     const dialog = await screen.findByRole('dialog');
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     // Vor der Wahl der Einheit nichts (LFH-948).
     expect(feld).not.toHaveAttribute('placeholder');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
@@ -378,7 +378,7 @@ describe('Ablösung — Rhythmus als Dauer (LLH-1122)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByTitle('Florian 2')).toBeInTheDocument();
     await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: 'Rhythmus' })).toHaveAttribute(
+      expect(within(dialog).getByRole('textbox', { name: 'Schichtlänge' })).toHaveAttribute(
         'placeholder',
         '6 h (Vorgabe Abschnitt)',
       ),
@@ -1229,16 +1229,27 @@ describe('Ablösung — Vollzug laut Schichtplan (LLH-1555)', () => {
   });
 
   it('Posten endet ohne Vorlage (Freigabe Personal fehlt): „Abziehen“ ohne Ablöser', async () => {
-    const ohneFolge = {
-      ...schicht,
-      plan_folgeblock: undefined,
-      abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2' }],
-    } as unknown as Abloesung;
+    const ohneFolge = { ...schicht, plan_folgeblock: undefined } as unknown as Abloesung;
     const { onErfassen } = oeffne(undefined, { s: ohneFolge });
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abziehen' }));
     await waitFor(() => expect(onErfassen).toHaveBeenCalled());
     expect(onErfassen.mock.calls[0][0]).toMatchObject({ abloeser_ids: [] });
+  });
+
+  it('LLH-2418 (A1): ausdrücklich geplante Ablösung führt vor dem Plan, Ablöser vorbelegt', async () => {
+    const geplant = {
+      ...schicht,
+      plan_folgeblock: undefined,
+      abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2' }],
+    } as unknown as Abloesung;
+    const { onErfassen } = oeffne(vorlage, { s: geplant });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('radio', { name: 'Laut Plan' })).not.toBeChecked();
+    expect(within(dialog).queryByRole('button', { name: 'Abziehen' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vollziehen' }));
+    await waitFor(() => expect(onErfassen).toHaveBeenCalled());
+    expect(onErfassen.mock.calls[0][0]).toMatchObject({ abloeser_ids: [12] });
   });
 
   it('die anderen Arten bleiben wählbar und schicken nichts aus dem Plan', async () => {

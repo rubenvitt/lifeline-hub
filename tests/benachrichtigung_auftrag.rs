@@ -218,10 +218,10 @@ async fn auftrag_an_eine_person_erreicht_den_verknuepften_nutzer() {
     assert!(w.lesen(&w.cookie("bertram").await).await.is_empty());
 }
 
-/// Spec-Szenario „Auftrag an eine Einheit“: Einheit, Abschnitt, Fahrzeug, extern und eine
-/// Funktion als Freitext haben keinen Nutzer, niemand wird benachrichtigt.
+/// Spec-Szenario „Auftrag an eine externe Stelle“: extern und eine Funktion als Freitext haben
+/// keinen Nutzer, niemand wird benachrichtigt. Eine Einheit ohne Führer ebenso.
 #[tokio::test]
-async fn auftrag_an_eine_einheit_benachrichtigt_niemanden() {
+async fn auftrag_ohne_konto_benachrichtigt_niemanden() {
     let w = welt().await;
     let einheit = einheit_bilden(&w.app, &w.admin, w.einsatz, "Florian 1").await;
     w.erteilen(
@@ -238,6 +238,99 @@ async fn auftrag_an_eine_einheit_benachrichtigt_niemanden() {
     )
     .await;
     assert_eq!(w.zeilen().await, vec![]);
+}
+
+/// Spec-Szenario „Auftrag an eine Einheit“ (LLH-2277): Einheit → Einheitsführer, Abschnitt →
+/// Abschnittsleiter, Fahrzeug → Führer der Einheit, der es zugeordnet ist; nur mit Konto.
+#[tokio::test]
+async fn auftrag_an_einheit_abschnitt_fahrzeug_erreicht_die_fuehrung() {
+    let w = welt().await;
+    let anna_ep = w.personal("Anna Abel", Some(w.anna)).await;
+    let bert_ep = w.personal("Bert Brandt", Some(w.bert)).await;
+    let ohne_konto = w.personal("Otto Ohnekonto", None).await;
+
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &format!("/api/incidents/{}/units", w.einsatz),
+        &w.admin,
+        Some(&json!({ "name": "Florian 1" }).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let einheit = v["id"].as_i64().unwrap();
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &format!("/api/incidents/{}/sectors", w.einsatz),
+        &w.admin,
+        Some(&json!({ "name": "Deich", "leiter_id": bert_ep }).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let abschnitt = v["id"].as_i64().unwrap();
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &format!("/api/incidents/{}/units", w.einsatz),
+        &w.admin,
+        Some(&json!({ "name": "Florian 2" }).to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let einheit_ohne_konto = v["id"].as_i64().unwrap();
+    // Den Führer setzt die Einheitenseite über ihr Formular; hier direkt.
+    for (e, f) in [(einheit, anna_ep), (einheit_ohne_konto, ohne_konto)] {
+        sqlx::query("UPDATE einsatz_einheit SET fuehrer_id = ? WHERE id = ?")
+            .bind(f)
+            .bind(e)
+            .execute(&w.pool)
+            .await
+            .unwrap();
+    }
+    let fahrzeug: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz_fahrzeug (einsatz_id, snap_funkrufname, einheit_id) \
+         VALUES (?, 'Rotkreuz 1/83-1', ?) RETURNING id",
+    )
+    .bind(w.einsatz)
+    .bind(einheit)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+
+    let a1 = w
+        .erteilen(
+            &w.admin,
+            json!([{ "empfaenger_typ": "einheit", "einheit_id": einheit }]),
+        )
+        .await;
+    let a2 = w
+        .erteilen(
+            &w.admin,
+            json!([{ "empfaenger_typ": "abschnitt", "abschnitt_id": abschnitt }]),
+        )
+        .await;
+    let a3 = w
+        .erteilen(
+            &w.admin,
+            json!([{ "empfaenger_typ": "fahrzeug", "fahrzeug_id": fahrzeug }]),
+        )
+        .await;
+    w.erteilen(
+        &w.admin,
+        json!([{ "empfaenger_typ": "einheit", "einheit_id": einheit_ohne_konto }]),
+    )
+    .await;
+    let id = |a: &Value| a["id"].as_i64().unwrap();
+    assert_eq!(
+        w.zeilen().await,
+        vec![
+            (w.anna, "auftrag_erteilt".into(), "auftrag".into(), id(&a1)),
+            (w.bert, "auftrag_erteilt".into(), "auftrag".into(), id(&a2)),
+            (w.anna, "auftrag_erteilt".into(), "auftrag".into(), id(&a3)),
+        ]
+    );
+    assert!(w.lesen(&w.cookie("carla").await).await.is_empty());
 }
 
 /// Spec-Szenario „Auftrag an die eigene Funktion“: A besetzt S4 und erteilt an S4 — A bekommt

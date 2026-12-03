@@ -42,7 +42,7 @@ function zeige(schichtmodell: string | null, fehler: unknown = null) {
       onSchliessen={() => {}}
     />,
   );
-  return { onErzeugen, dialog: screen.getByRole('dialog', { name: 'Schichten erzeugen' }) };
+  return { onErzeugen, dialog: screen.getByRole('dialog', { name: 'Blöcke erzeugen' }) };
 }
 
 async function fuelleZeit(dialog: HTMLElement) {
@@ -66,7 +66,7 @@ describe('SchichtenErzeugenDialog (LLH-1584)', () => {
     await oeffne('Posten');
     await waehle('Posten', 'UHS Markt');
     await fuelleZeit(dialog);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Schichten erzeugen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
     await waitFor(() => expect(onErzeugen).toHaveBeenCalledTimes(1));
     const body = onErzeugen.mock.calls[0][0];
     expect(body.posten).toEqual({ art: 'uhs', uhs_id: 3 });
@@ -78,7 +78,7 @@ describe('SchichtenErzeugenDialog (LLH-1584)', () => {
     await oeffne('Posten');
     await waehle('Posten', 'RTW 1 · Nord');
     await fuelleZeit(dialog);
-    const knopf = within(dialog).getByRole('button', { name: 'Schichten erzeugen' });
+    const knopf = within(dialog).getByRole('button', { name: 'Blöcke erzeugen' });
     await userEvent.click(knopf);
     expect(await within(dialog).findByText('Länge fehlt')).toBeInTheDocument();
     expect(onErzeugen).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe('SchichtenErzeugenDialog (LLH-1584)', () => {
       '2099-01-01 10:00:30',
     );
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Ende' }), '2099-01-01 18:00');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Schichten erzeugen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
     expect(await within(dialog).findByText('Auf volle 5 Minuten')).toBeInTheDocument();
     expect(onErzeugen).not.toHaveBeenCalled();
   });

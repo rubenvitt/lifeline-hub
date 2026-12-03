@@ -20,13 +20,13 @@ afterEach(() => setzeViewportZurueck());
 const NAME = 'Weitere Aktionen zu den Betroffenen';
 
 /** Steuerhöhe der Stufe als Literal (30 / 48 / 72): `test/utils` montiert `ConfigProvider` ohne Thema. */
-function zeige(eintraege: readonly Nebenweg[], controlHeight = 30) {
+function zeige(eintraege: readonly Nebenweg[], controlHeight = 30, gebuendelt = false) {
   return renderMitProviders(
     <ConfigProvider theme={{ token: { controlHeight } }}>
       <EinsatzSeite
         titel="Betroffene"
         aktionen={<Button type="primary">Betroffene erfassen</Button>}
-        weitere={{ name: NAME, eintraege }}
+        weitere={{ name: NAME, eintraege, gebuendelt }}
       >
         <div>Inhalt</div>
       </EinsatzSeite>
@@ -222,5 +222,37 @@ describe('EinsatzSeite — gesperrter Nebenweg und Sprung (LFH-1079)', () => {
     expect(gesperrt).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(gesperrt);
     expect(druck).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `gebuendelt` (LLH-2420): die Betroffenen mit fünf Nebenwegen bündeln auch in `kompakt` ab `md`,
+ * damit der Kopf eine Zeile bleibt.
+ */
+describe('EinsatzSeite — Nebenwege gebündelt', () => {
+  it('stehen auch in kompakt ab md nur im Menü', async () => {
+    setzeViewportBreite(1440);
+    const csv = vi.fn();
+    const { container } = zeige(
+      [
+        { key: 'druck', label: 'Druckansicht', onWahl: vi.fn(), ziel: '/einsaetze/1/druck' },
+        { key: 'csv', label: 'CSV exportieren', onWahl: csv },
+      ],
+      30,
+      true,
+    );
+    const kopf = container.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    expect(within(kopf).queryByText('Druckansicht')).not.toBeInTheDocument();
+    const knoepfe = within(kopf).getAllByRole('button');
+    expect(knoepfe.map((k) => k.getAttribute('aria-label') ?? k.textContent)).toEqual([
+      'Betroffene erfassen',
+      NAME,
+    ]);
+    await userEvent.click(within(kopf).getByRole('button', { name: NAME }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    await userEvent.click(
+      within(offenesMenue()).getByRole('menuitem', { name: 'CSV exportieren' }),
+    );
+    expect(csv).toHaveBeenCalledTimes(1);
   });
 });

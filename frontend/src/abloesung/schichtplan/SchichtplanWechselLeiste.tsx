@@ -87,44 +87,52 @@ export default function SchichtplanWechselLeiste({
       data-lfh="schichtplan-wechsel-leiste"
       style={{ marginBottom: token.margin }}
     >
-      <Augenbraue als="h2" id={kopfId}>
-        Wechsel laut Plan
-      </Augenbraue>
-      <Flex
-        gap={token.marginXS}
-        role="group"
-        aria-labelledby={kopfId}
-        style={{ overflowX: 'auto', paddingBlock: token.paddingXXS }}
-      >
-        {wechsel.map((w) => {
-          const offen = w.eintraege.filter((e) => e.stand === 'offen').length;
-          const vorbei = ms(w) < jetzt;
-          const an = w.minute === gewaehlt;
-          return (
-            <Button
-              key={w.minute}
-              aria-pressed={an}
-              aria-controls={an ? listeId : undefined}
-              data-minute={w.minute}
-              onClick={() => onWaehlen(an ? null : w.minute)}
-              style={{
-                flex: 'none',
-                background: an ? rollen.auswahlFlaeche : undefined,
-                borderColor: vorbei && offen > 0 ? rollen.achtung : undefined,
-              }}
-            >
-              <span style={monoStil('mono', 500)}>{formatZeit(ms(w))}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {w.eintraege.length === 1 ? '1 Wechsel' : `${w.eintraege.length} Wechsel`}
-              </span>
-              {offen > 0 && offen < w.eintraege.length && (
-                <span style={{ color: rollen.gedaempft }}>({offen} offen)</span>
-              )}
-              {vorbei && offen > 0 && <Status groesse="klein" ton="achtung" wort="überfällig" />}
-            </Button>
-          );
-        })}
+      {/* Eine Zeile (LLH-2418, A5): das Wort vorn, die Zeitpunkte daneben; das Raster rückt hoch. */}
+      <Flex gap={token.marginSM} align="center">
+        <Augenbraue als="h2" id={kopfId} style={{ margin: 0, flex: 'none' }}>
+          Wechsel
+        </Augenbraue>
+        <Flex
+          gap={token.marginXS}
+          role="group"
+          aria-labelledby={kopfId}
+          style={{
+            overflowX: 'auto',
+            paddingBlock: token.paddingXXS,
+            minWidth: 0,
+            flex: '1 1 auto',
+          }}
+        >
+          {wechsel.map((w) => {
+            const offen = w.eintraege.filter((e) => e.stand === 'offen').length;
+            const vorbei = ms(w) < jetzt;
+            const an = w.minute === gewaehlt;
+            return (
+              <Button
+                key={w.minute}
+                aria-pressed={an}
+                aria-controls={an ? listeId : undefined}
+                data-minute={w.minute}
+                onClick={() => onWaehlen(an ? null : w.minute)}
+                style={{
+                  flex: 'none',
+                  background: an ? rollen.auswahlFlaeche : undefined,
+                  borderColor: vorbei && offen > 0 ? rollen.achtung : undefined,
+                }}
+              >
+                <span style={monoStil('mono', 500)}>{formatZeit(ms(w))}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {w.eintraege.length === 1 ? '1 Wechsel' : `${w.eintraege.length} Wechsel`}
+                </span>
+                {offen > 0 && offen < w.eintraege.length && (
+                  <span style={{ color: rollen.gedaempft }}>({offen} offen)</span>
+                )}
+                {vorbei && offen > 0 && <Status groesse="klein" ton="achtung" wort="überfällig" />}
+              </Button>
+            );
+          })}
+        </Flex>
       </Flex>
       {punkt && (
         <ul
