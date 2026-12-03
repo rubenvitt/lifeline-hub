@@ -1,0 +1,67 @@
+<!-- Skizze „Was der Monitor erhält“ (Kapitel externe-lagemonitore, Hintergrund). Bild:
+     bilder/externe-lagemonitore/skizze-inhalt.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="374" viewBox="0 0 880 374" role="img" aria-label="Was der Monitor erhält">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .fett { font-weight: 600; }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+  </style>
+  <defs>
+    <marker id="spitze-i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Einsatz in der App: was dort bleibt -->
+  <rect class="kasten" x="0.5" y="0.5" width="290" height="334"/>
+  <rect class="kopf" x="0.5" y="0.5" width="290" height="58"/>
+  <rect class="marke" x="16" y="16" width="8" height="8"/>
+  <text class="aug" x="32" y="24">IN DER APP</text>
+  <text class="titel" x="16" y="48">Einsatz</text>
+  <text class="aug" x="16" y="86">BLEIBT HIER</text>
+  <text x="16" y="112">Namen</text>
+  <text x="16" y="136">Meldungstexte</text>
+  <text x="16" y="160">Einsatztagebuch</text>
+  <text x="16" y="184">Entwürfe und andere Vorlagen</text>
+  <text x="16" y="208">Lagemeldungen aus dem Modul</text>
+  <text x="16" y="232">Adresse des Einsatzorts</text>
+  <text x="16" y="256">Zeichen, die nur in einer</text>
+  <text x="16" y="274">eigenen Kartenansicht stehen</text>
+
+  <!-- Freigabe -->
+  <text class="betont" x="370" y="158" text-anchor="middle">Freigabe</text>
+  <line class="pfeil" x1="296" y1="170" x2="444" y2="170" marker-end="url(#spitze-i)"/>
+  <text class="klein" x="370" y="190" text-anchor="middle">nur das Lagebild</text>
+
+  <!-- Monitor: was er erhält -->
+  <rect class="kasten" x="449.5" y="0.5" width="430" height="334"/>
+  <rect class="kopf" x="449.5" y="0.5" width="430" height="58"/>
+  <text class="aug" x="465" y="24">ANBINDUNG · LAGE LESEN</text>
+  <text class="titel" x="465" y="48">FüKW Monitor</text>
+  <text class="aug" x="465" y="86">ERHÄLT</text>
+  <text class="fett" x="465" y="112">Einsatz</text>
+  <text class="klein" x="465" y="130">Bezeichnung, Stichwort, Einsatzart, Beginn</text>
+  <line class="fuge" x1="465" y1="142" x2="863" y2="142"/>
+  <text class="fett" x="465" y="164">Zahlen</text>
+  <text class="klein" x="465" y="182">Betroffene, Kräfte, Belegung der Unfallhilfsstellen,</text>
+  <text class="klein" x="465" y="198">offene Sofortmeldungen; Sanitätsdienst: Hilfeleistungen</text>
+  <line class="fuge" x1="465" y1="210" x2="863" y2="210"/>
+  <text class="fett" x="465" y="232">Zusammenfassung</text>
+  <text class="klein" x="465" y="250">des zuletzt freigegebenen Lagevortrags zur Information</text>
+  <line class="fuge" x1="465" y1="262" x2="863" y2="262"/>
+  <text class="fett" x="465" y="284">Karte</text>
+  <text class="klein" x="465" y="302">Einsatzort als Punkt, Gefahrenzonen, Abschnitte,</text>
+  <text class="klein" x="465" y="318">Unfallhilfsstellen, taktische Zeichen ohne Beschriftung</text>
+
+  <text class="klein" x="0" y="366">Wer den Einsatz freigibt, gibt damit auch die Lage des Einsatzorts weiter.</text>
+</svg>

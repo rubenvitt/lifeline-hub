@@ -69,6 +69,8 @@ kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes i
 
 ### Inhalt je Stufe
 
+![Skizze: Tabelle der zwei Stufen. Beide zeigen Bezeichnung, Stichwort, Einsatzart und Beginn, bei einer Übung Band und Marke „ÜBUNG“, die Zahl der Betroffenen und der Einsatzkräfte und den Einsatzort. Nur „Lagebild“ zeigt Vermisste, Einheiten, Betroffene nach Sichtung, Unfallhilfsstellen mit Belegung, Kontakte, In Versorgung und Transporte beim Sanitätsdienst, die Zusammenfassung des zuletzt freigegebenen Lagevortrags, alle Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen. „Öffentlich“ zeigt von den Gefahrenzonen nur Absperrungen und Sperrgebiete. Taktische Zeichen, Namen der Betroffenen und Kräfte, Meldungstexte, Einsatztagebuch und offene Sofortmeldungen zeigt keine Stufe.](../bilder/lagebild-extern/skizze-stufen.png)
+
 Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahl
 der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betroffenen nach
 Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
@@ -87,6 +89,8 @@ Namen der Betroffenen und Kräfte, Meldungstexte und das Einsatztagebuch zeigt k
 
 ### Gültigkeit
 
+![Skizze: Links für 2, 12 oder 24 Stunden oder bis Einsatzende gelten ab der Ausgabe; der Abschluss des Einsatzes beendet jeden, auch einen mit längerer Dauer. Das Wiederöffnen widerruft die Links, mit Eintrag im Einsatztagebuch; wer das Lagebild weiter braucht, bekommt einen neuen Link. An einem Spiegel widerruft schon der Abschluss den Link, ohne Eintrag; die Zeile zeigt „widerrufen von —“.](../bilder/lagebild-extern/skizze-gueltigkeit.png)
+
 Ein Link gilt 2, 12 oder 24 Stunden oder bis zum Einsatzende. Mit dem Abschluss des Einsatzes
 endet jeder Link, auch einer mit längerer Dauer. Wird der Einsatz wieder geöffnet, bleiben die
 Links beendet: das Wiederöffnen widerruft sie, und das Einsatztagebuch nennt jeden Widerruf. Wer
@@ -94,6 +98,8 @@ das Lagebild weiter braucht, bekommt einen neuen Link. An einem Spiegel widerruf
 Abschluss den Link, ohne Eintrag und ohne Namen: die Zeile zeigt dann „widerrufen von —“.
 
 ### ELW und Hub
+
+![Skizze: Ein Link vom ELW trägt die Adresse des ELW und öffnet nur für Empfänger, die das ELW erreichen, etwa im Netz vor Ort. Der Einsatz wird zum Hub gespiegelt, ein Link nicht. Für Stellen von außen wie den Krisenstab des Kreises gibt die Einsatzleitung den Link am Hub aus; dort zeigt er den Stand des letzten Abgleichs.](../bilder/lagebild-extern/skizze-elw-hub.png)
 
 Ein Link gilt nur an der Instanz, die ihn ausgegeben hat; er wird nicht gespiegelt. Er trägt die
 Adresse, unter der die Einsatzleitung diese Instanz beim Ausgeben erreicht. Einen am ELW
