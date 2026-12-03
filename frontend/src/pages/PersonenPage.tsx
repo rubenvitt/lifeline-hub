@@ -2,7 +2,16 @@ import { IconKreuz } from '../icons';
 import { Alert, App, Breadcrumb, Button, Checkbox, Flex, type InputRef } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SetStateAction,
+} from 'react';
 import {
   lagekartePfad,
   passListeDruckPfad,
@@ -26,7 +35,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { listeUhs } from '../api/einsatzUhs';
 import Datensicht, { spaltenFuer } from '../components/Datensicht';
 import { druckansichtNebenweg } from '../components/druck/useDruckNebenwege';
-import EinsatzSeite from '../components/EinsatzSeite';
+import EinsatzSeite, { useNebenwegeImMenue } from '../components/EinsatzSeite';
 import { useViewport } from '../components/useViewport';
 import FilterKnopf from '../components/FilterKnopf';
 import { Segmentleiste, Stapel, useRollen } from '../components/instrument';
@@ -47,7 +56,8 @@ import {
   type PersonenSpaltenKey,
   type PersonZeilenAktion,
 } from '../personen/personenSpalten';
-import { useListenGedaechtnis } from '../components/listenGedaechtnis';
+import { mitSpaltenJeKontext, useListenGedaechtnis } from '../components/listenGedaechtnis';
+import type { MaskenVorbelegung } from '../personen/personBefehl';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import {
   FILTER_OPTIONEN,
@@ -60,7 +70,7 @@ import {
   type PersonenSicht,
 } from '../personen/personenFilter';
 import { usePersonenSicht } from '../personen/usePersonenSicht';
-import { hatLuecke, istAbgeschlossen } from '../personen/personenBilanz';
+import { istAbgeschlossen } from '../personen/personenBilanz';
 import AbgleichVorschlagModal from '../personen/AbgleichVorschlagModal';
 import PersonErfassungModal, { type ErfassungsModus } from '../personen/PersonErfassungModal';
 import LeichterFallModal, { LEICHTER_FALL_TITEL } from '../personen/LeichterFallModal';
@@ -77,7 +87,6 @@ import SichtungDialog from '../personen/SichtungDialog';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { useDichte } from '../theme/ThemeModeProvider';
 import { dichten } from '../theme/tokens';
-import '../personen/betroffene.css';
 import { erfassePersonOfflineFaehig } from '../offline/schreiben';
 import { useVorgemerktePersonEintraege } from '../offline/useVorgemerkteSchreibaktionen';
 import {
@@ -140,6 +149,25 @@ const GEDAECHTNIS_AUS_DATEN: readonly PersonenSpaltenKey[] = ['abschnitt'];
 /** Ohne Abgleich: eine feste leere Menge, damit die gemerkten Spalten stehen bleiben. */
 const KEINE_GEFUNDENEN: readonly Person[] = [];
 
+/**
+ * Spaltenvorgabe je Statusreiter (LLH-2420, B3): was ein Reiter zeigt, ohne Querrollen am Fükw.
+ * „Spalten“ ändert sie je Reiter und merkt sich die Wahl (`mitSpaltenJeKontext`). Den Status
+ * nennt die Personenzelle als Marke, sobald er nicht „betroffen“ ist.
+ */
+const SPALTEN_AUS_JE_REITER: Record<PersonenFilter, readonly PersonenSpaltenKey[]> = {
+  alle: ['status', 'fundort', 'transport', 'vermerk', 'abschnitt'],
+  betroffen: ['status', 'fundort', 'transport', 'vermerk', 'abschnitt'],
+  erfasst: ['zustand', 'status', 'verbleib', 'transport', 'vermerk', 'abschnitt'],
+  vermisst: ['sk', 'zustand', 'status', 'verbleib', 'transport', 'abschnitt'],
+  verstorben: ['sk', 'zustand', 'status', 'transport', 'vermerk', 'abschnitt'],
+};
+/** Die Schlüssel, die eine gemerkte Spaltenwahl je Reiter tragen darf. */
+const BEKANNTE_SPALTEN: ReadonlySet<string> = new Set([
+  ...GEDAECHTNIS_SPALTEN.flatMap((s) => (typeof s.key === 'string' ? [s.key] : [])),
+  ...GEDAECHTNIS_AUS_DATEN,
+  'abgleich',
+]);
+
 /** Wahlfläche hinter „Filter (n)“ am Handschirm (`aria-controls`). */
 const FILTERFLAECHE_ID = 'betroffene-wahlen';
 
@@ -198,10 +226,43 @@ export default function PersonenPage() {
   const [filterOffen, setFilterOffen] = useState(false);
   const [listenFilterZahl, setListenFilterZahl] = useState(0);
   const mitSeitenleiste = abBreite('xl');
+  /**
+   * Maus und Tastatur (`kompakt` ab `md`) haben die Kurzeingabe als Kopfzeile der Liste; am Handy
+   * und in den Touch-Stufen ist die Maske der eine Weg (LLH-2420, B5, freigegeben 03.12.2026).
+   * Dieselbe Weiche wie die Nebenwege im Kopf.
+   */
+  const mitKurzeingabe = !useNebenwegeImMenue();
+  /** Was „Maske“ in der Kurzeingabe mitnimmt (LLH-2420); geräumt beim Schließen der Maske. */
+  const [vorbelegung, setVorbelegung] = useState<MaskenVorbelegung | null>(null);
   const feldRef = useRef<InputRef>(null);
+  /**
+   * Der Entwurf der Kurzeingabe (LLH-2420): die Zeile steht im Rahmen der Liste, die je Reiter neu
+   * montiert; der Text gehört deshalb der Seite. Je Einsatz eigen (LLH-1154): ein später
+   * eintreffendes Leeren aus Einsatz A trifft den Entwurf in B nicht.
+   */
+  const [kurzEntwurf, setKurzEntwurf] = useState<{ einsatzId: number; text: string }>({
+    einsatzId,
+    text: '',
+  });
+  const aktuellerEinsatz = useRef(einsatzId);
+  useEffect(() => {
+    aktuellerEinsatz.current = einsatzId;
+  }, [einsatzId]);
+  const kurzText = kurzEntwurf.einsatzId === einsatzId ? kurzEntwurf.text : '';
+  const setKurzText = useCallback(
+    (wert: SetStateAction<string>) => {
+      if (einsatzId !== aktuellerEinsatz.current) return;
+      setKurzEntwurf((alt) => {
+        const vorher = alt.einsatzId === einsatzId ? alt.text : '';
+        return { einsatzId, text: typeof wert === 'function' ? wert(vorher) : wert };
+      });
+    },
+    [einsatzId],
+  );
   // Die Sicht ist Zustand der Adresse (LLH-1826, Entwurf D4): sie überlebt Weg und Zurück, eine
   // Sprungmarke zeigt genau ihre Sicht, ein anderer Einsatz ist eine andere Adresse.
   const [sicht, setzeSicht] = usePersonenSicht();
+
   /**
    * Sortierung und Kopffilter stehen in der Adresse (LLH-1096, Muster der Schadenliste); der Hook
    * gehört der Seite und steht vor jedem frühen Ausstieg. Die Suche NICHT (`sucheInAdresse`): sie
@@ -217,7 +278,11 @@ export default function PersonenPage() {
       sucheInAdresse: false,
     },
   );
-
+  /** Spaltenwahl je Statusreiter (LLH-2420, B3); Sortierung, Filter und Suche bleiben seitenweit. */
+  const gedaechtnisJeReiter = useMemo(
+    () => mitSpaltenJeKontext(gedaechtnis, 'personen', sicht.filter, BEKANNTE_SPALTEN),
+    [gedaechtnis, sicht.filter],
+  );
   /** Nur die Sicht des gezeigten Einsatzes steht in der Adresse; ein anderer beginnt mit der Vorgabe. */
   const aendereSichtFuer = (zielEinsatzId: number, aenderung: (alt: Sicht) => Sicht) => {
     if (zielEinsatzId === einsatzId) setzeSicht(aenderung);
@@ -959,9 +1024,12 @@ export default function PersonenPage() {
   const uhsNamen = new Map(uhsListe.map((u) => [u.id, u.bezeichnung]));
   const uhsName = (id: number) => uhsNamen.get(id);
 
-  /** Eine Klasse für beide Zweige: Hervorhebung vor Lückentönung. */
+  /**
+   * Eine Klasse für beide Zweige: nur die Hervorhebung. Die Lückentönung ist entfallen (LLH-2420,
+   * B3): „Verbleib offen“ sagen das Wort in der Personenzelle und die Verbleib-Zelle.
+   */
   const zeilenKlasse = (p: Person) =>
-    p.id === highlightPersonId ? 'zeile-hervorgehoben' : hatLuecke(p) ? 'zeile-luecke' : undefined;
+    p.id === highlightPersonId ? 'zeile-hervorgehoben' : undefined;
 
   const maskeLaeuft =
     anlegenMutation.isPending &&
@@ -1018,7 +1086,11 @@ export default function PersonenPage() {
     <Segmentleiste<PersonenFilter>
       rolle="tablist"
       beschriftung="Personen nach Status filtern"
-      optionen={FILTER_OPTIONEN}
+      // Je Reiter die Zahl seiner Menge in der gezeigten Sicht (LLH-2420, B1).
+      optionen={FILTER_OPTIONEN.map((o) => ({
+        ...o,
+        zahl: filterPersonen(alle, { ...sicht, filter: o.wert }, lueckeGeschlossen).length,
+      }))}
       wert={sicht.filter}
       onWechsel={(filter) => {
         reiterFokus.current = document.activeElement?.getAttribute('role') === 'tab';
@@ -1047,6 +1119,51 @@ export default function PersonenPage() {
         Abgeschlossene zeigen ({abgeschlosseneZahl})
       </Checkbox>
     );
+
+  /**
+   * Die Kurzeingabe als Kopfzeile der Liste (LLH-2420, B5): über der Tabelle bzw. der Ansicht, im
+   * Rahmen der Liste statt als eigenes Band. Nur mit Maus und Tastatur ({@link mitKurzeingabe}).
+   */
+  const kurzeingabe = darfErfassen && mitKurzeingabe && (
+    <div
+      data-lfh="erfassungsband"
+      style={{
+        background: rollen.kopf,
+        border: `1px solid ${rollen.linie}`,
+        borderBlockEnd: 0,
+        padding: `${token.paddingXS}px ${token.paddingSM}px`,
+      }}
+    >
+      {/* Je Einsatz eine eigene Zeile (LLH-1154): das Layout keyt sein `Outlet` nicht, und liegt
+          der Kopf von B im Cache, bliebe die Zeile über den Wechsel stehen, samt getipptem Text
+          und dem Grund einer Ablehnung, die erst in B aus A eintrifft. */}
+      <BetroffeneZeile
+        key={einsatzId}
+        feldRef={feldRef}
+        entwurf={[kurzText, setKurzText]}
+        uhsListe={uhsListe}
+        laeuft={
+          anlegenMutation.isPending &&
+          anlegenMutation.variables?.einsatzId === einsatzId &&
+          anlegenMutation.variables?.quelle === 'zeile'
+        }
+        zuletzt={zuletzt ? <ZuletztText q={zuletzt} /> : undefined}
+        onMaske={(v) => {
+          setVorbelegung(v);
+          setModusFuer(einsatzId, 'erfassen');
+        }}
+        onErfassen={(daten) => {
+          if (!benutzer) return Promise.reject(new Error('Nicht angemeldet'));
+          return anlegenMutation.mutateAsync({
+            benutzerId: benutzer.id,
+            einsatzId,
+            daten,
+            quelle: 'zeile',
+          });
+        }}
+      />
+    </div>
+  );
 
   return (
     <EinsatzSeite
@@ -1078,12 +1195,16 @@ export default function PersonenPage() {
           {/* EINE Maske (LFH-963, Entscheidung 9): sie legt mit Status „erfasst" an und sagt das
               im Dialog. Primär, weil sie der eine Erfassungsweg des Kopfes ist; die Zeile darunter
               ist der schnelle Weg ohne Dialog. „Vermisst melden" bleibt ein eigener Weg. */}
+          {/* „Vermisst melden“ ab `md` daneben, darunter hinter „Weitere“: so bleibt der Kopf am
+              Handy eine Zeile (LLH-2420, B1). */}
           {darfErfassen && (
             <>
               <Button type="primary" onClick={() => setModusFuer(einsatzId, 'erfassen')}>
                 Betroffene erfassen
               </Button>
-              <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
+              {!istSchmal && (
+                <Button onClick={() => setModusFuer(einsatzId, 'vermisst')}>Vermisst melden</Button>
+              )}
             </>
           )}
         </>
@@ -1094,11 +1215,22 @@ export default function PersonenPage() {
       // Listenzugriffe nur für die Einsatzleitung (LFH-916, der Server antwortet sonst 403).
       weitere={{
         name: 'Weitere Aktionen zu den Betroffenen',
+        // Immer hinter „Weitere“ (LLH-2420, B1): fünf Knöpfe brächen den Kopf am Fükw in eine
+        // zweite Zeile.
+        gebuendelt: true,
         eintraege: [
+          ...(darfErfassen && istSchmal
+            ? [
+                {
+                  key: 'vermisst',
+                  label: 'Vermisst melden',
+                  onWahl: () => setModusFuer(einsatzId, 'vermisst'),
+                },
+              ]
+            : []),
           // Der leichte Fall in einem Schritt (LLH-1572, design.md D2/D10): ein eigener Dialog,
-          // der erst beim „Entlassen“ anlegt. Ab `md` ein Knopf neben „Vermisst melden“; unter
-          // `md` hinter „Weitere“, sonst bräche der Kopf bei 390 px in eine dritte Zeile und
-          // schöbe die erste Person aus dem ersten Bild. Am Handy bleibt `>entl` der kurze Weg.
+          // der erst beim „Entlassen“ anlegt; wie alle Nebenwege hinter „Weitere“ (LLH-2420). Mit
+          // Tastatur bleibt `>entl` in der Kurzeingabe der kurze Weg.
           ...(darfErfassen
             ? [
                 {
@@ -1138,8 +1270,13 @@ export default function PersonenPage() {
       // Zweiter Bedienweg auf die Erfassung („Neue Zeile" in der Palette) mit demselben
       // Rechte-Riegel. Im nächsten Bild: die Palette gibt beim Schließen den Fokus zurück, ein
       // direkter Aufruf verlöre gegen sie.
+      // Ohne Kurzeingabe (Touch, LLH-2420) öffnet derselbe Weg die Maske.
       neueZeile={
-        darfErfassen ? () => requestAnimationFrame(() => feldRef.current?.focus()) : undefined
+        darfErfassen
+          ? mitKurzeingabe
+            ? () => requestAnimationFrame(() => feldRef.current?.focus())
+            : () => setModusFuer(einsatzId, 'erfassen')
+          : undefined
       }
       // Nur mit Inhalt gesetzt: ein leerer Slot rendert in `EinsatzSeite` trotzdem seinen Rahmen.
       hinweis={
@@ -1197,42 +1334,6 @@ export default function PersonenPage() {
               : false
           }
         />
-      )}
-
-      {darfErfassen && (
-        <div
-          data-lfh="erfassungsband"
-          style={{
-            background: rollen.kopf,
-            borderBlockEnd: `1px solid ${rollen.linieStark}`,
-            padding: `${token.paddingSM}px ${token.padding}px`,
-            marginBottom: token.margin,
-          }}
-        >
-          {/* Je Einsatz eine eigene Zeile (LLH-1154): das Layout keyt sein `Outlet` nicht, und liegt
-              der Kopf von B im Cache, bliebe die Zeile über den Wechsel stehen, samt getipptem Text
-              und dem Grund einer Ablehnung, die erst in B aus A eintrifft. */}
-          <BetroffeneZeile
-            key={einsatzId}
-            feldRef={feldRef}
-            uhsListe={uhsListe}
-            laeuft={
-              anlegenMutation.isPending &&
-              anlegenMutation.variables?.einsatzId === einsatzId &&
-              anlegenMutation.variables?.quelle === 'zeile'
-            }
-            zuletzt={zuletzt ? <ZuletztText q={zuletzt} /> : undefined}
-            onErfassen={(daten) => {
-              if (!benutzer) return Promise.reject(new Error('Nicht angemeldet'));
-              return anlegenMutation.mutateAsync({
-                benutzerId: benutzer.id,
-                einsatzId,
-                daten,
-                quelle: 'zeile',
-              });
-            }}
-          />
-        </div>
       )}
 
       {listeGescheitert ? (
@@ -1297,6 +1398,7 @@ export default function PersonenPage() {
               // Statusfilter und Lücken-Filter gelten auch hier: die Karte zeigt dieselbe Menge wie
               // die Zeilen, nur verortet.
               <Suspense fallback={<SeitenSkeleton />}>
+                {kurzeingabe}
                 {personenQuery.isLoading ? (
                   <SeitenSkeleton />
                 ) : (
@@ -1317,14 +1419,17 @@ export default function PersonenPage() {
               personenQuery.isLoading ? (
                 <SeitenSkeleton />
               ) : (
-                <Sichtungsboard
-                  einsatzId={einsatzId}
-                  personen={zeilen}
-                  uhsName={uhsName}
-                  bedienung={bedienung}
-                  halten={halten}
-                  leerText={leerText}
-                />
+                <>
+                  {kurzeingabe}
+                  <Sichtungsboard
+                    einsatzId={einsatzId}
+                    personen={zeilen}
+                    uhsName={uhsName}
+                    bedienung={bedienung}
+                    halten={halten}
+                    leerText={leerText}
+                  />
+                </>
               )
             ) : (
               <Datensicht
@@ -1340,13 +1445,15 @@ export default function PersonenPage() {
                 key={`liste-${sicht.filter}`}
                 bezeichnung="Personen"
                 spalten={listenSpalten}
+                spaltenAusVoreinstellung={SPALTEN_AUS_JE_REITER[sicht.filter]}
+                vorDenZeilen={kurzeingabe || undefined}
                 daten={zeilen}
                 zeilenSchluessel="id"
                 ladend={personenQuery.isLoading}
                 leerText={leerText}
                 suche={{ platzhalter: 'R-Nr., PAT-Nr., Name, Fundort' }}
                 mehrzahl="Personen"
-                gedaechtnis={gedaechtnis}
+                gedaechtnis={gedaechtnisJeReiter}
                 onZeileKlick={(p) => navigate(personDetailPfad(einsatzId, p.id))}
                 zeilenKlasse={zeilenKlasse}
                 karte={listenKarte}
@@ -1457,8 +1564,15 @@ export default function PersonenPage() {
           isPending: maskeLaeuft,
           reset: () => setMaskeFehler(null),
         }}
-        onCancel={() => setModusFuer(einsatzId, null)}
-        onFertig={() => setModusFuer(einsatzId, null)}
+        vorbelegung={vorbelegung}
+        onCancel={() => {
+          setVorbelegung(null);
+          setModusFuer(einsatzId, null);
+        }}
+        onFertig={() => {
+          setVorbelegung(null);
+          setModusFuer(einsatzId, null);
+        }}
         // `mutateAsync`, nicht `mutate`: die Hülle darf die Felder nur leeren, wenn der Datensatz
         // ankam. Den Grund nennt sie im Dialog (`speicherung`).
         onErfassen={(daten) => {

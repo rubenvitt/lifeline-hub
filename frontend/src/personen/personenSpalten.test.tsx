@@ -197,7 +197,8 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
   it('zeigt Person mit Geschlecht/Alter und schreibt eine Lücke als Wort aus', () => {
     const render_ = spalte('person')[0].render!;
     const { container, rerender } = render(<>{render_(undefined, basis, 0)}</>);
-    expect(container.textContent).toBe('Mustermann, Maxm ~40Verbleib offen');
+    // Ein Status ungleich „betroffen“ steht als Marke am Namen (LLH-2420, die Spalte fehlt).
+    expect(container.textContent).toBe('Mustermann, Maxm ~40erfasstVerbleib offen');
     rerender(
       <>
         {render_(
@@ -207,8 +208,23 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
         )}
       </>,
     );
-    expect(container.textContent).toBe('Mustermann, Maxm ~40');
+    expect(container.textContent).toBe('Mustermann, Maxm ~40erfasst');
     expect(container.querySelector('[data-lfh="luecke"]')).toBeNull();
+    rerender(
+      <>
+        {render_(
+          undefined,
+          {
+            ...basis,
+            status: 'betroffen',
+            aktueller_verbleib: 'entlassen',
+            aktuelle_verbleib_art: 'entlassung',
+          },
+          0,
+        )}
+      </>,
+    );
+    expect(container.textContent).toBe('Mustermann, Maxm ~40');
   });
 });
 
@@ -308,7 +324,7 @@ describe('Zustand-Spalte (LFH-613)', () => {
 
     // Die Zeilenkennung trägt den Namen — n Zeilen, n unterscheidbare Knöpfe.
     const knopf = screen.getByRole('button', { name: 'Zustand / Verdacht zu R-001 hinzufügen' });
-    expect(knopf).toHaveTextContent('Zustand / Verdacht hinzufügen');
+    expect(knopf).toHaveTextContent('+ Zustand / Verdacht');
     await userEvent.click(knopf);
     // Der Klick bleibt in der Zelle — die Zeile navigiert nicht auf die Detailseite.
     expect(zeilenKlick).not.toHaveBeenCalled();
@@ -629,13 +645,13 @@ describe('personenKarte', () => {
     expect(karte.titel.ziel!(basis)).toBe('/einsaetze/7/personen/10');
   });
 
-  it('führt Person, Sichtung und Zeit als Sekundärfelder, den Status im Status-Slot', () => {
+  it('führt Person, Sichtung und Zeit als Sekundärfelder, den Status nur als Marke am Namen', () => {
     // Ohne `seit` blieb das Register grün, während die Zeit aus dem Kartenplan verschwand. `person`
-    // trägt im Kartenzweig den Lückenvermerk.
+    // trägt im Kartenzweig den Lückenvermerk und die Statusmarke (LLH-2420, B3).
     const karte = personenKarte(1);
     if (karte.art !== 'plan') throw new Error('personenKarte ist ein Plan, kein Eigenbau');
     expect(karte.sekundaer).toEqual(['person', 'sk', 'seit']);
-    expect(karte.status!({ ...basis, status: 'vermisst' })).toMatchObject({ label: 'vermisst' });
+    expect(karte.status).toBeUndefined();
   });
 
   it('lehnt einen Tippfehler im Sekundärslot schon am Typcheck ab', () => {

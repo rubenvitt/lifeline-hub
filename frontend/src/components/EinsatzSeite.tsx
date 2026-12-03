@@ -282,6 +282,11 @@ export interface SeitenNebenwege {
   name: string;
   /** Nach Rechteprüfung. Leer ⇒ weder Knopf noch Auslöser. */
   eintraege: readonly Nebenweg[];
+  /**
+   * Immer hinter „Weitere“, auch in `kompakt` ab `md` (LLH-2420): für Seiten, deren Kopf mit
+   * Knöpfen je Nebenweg in eine zweite Zeile bräche (Betroffene, fünf Nebenwege).
+   */
+  gebuendelt?: boolean;
 }
 
 /**
@@ -315,8 +320,8 @@ export function useNebenwegeImMenue(): boolean {
  * (`MenueAusloeser`), damit der Weg auf jeder Seite gleich aussieht. Exportiert für Seiten mit
  * eigenem Kopf (Lagekarte, LLH-1051).
  */
-export function NebenwegeImKopf({ name, eintraege }: SeitenNebenwege) {
-  const imMenue = useNebenwegeImMenue();
+export function NebenwegeImKopf({ name, eintraege, gebuendelt = false }: SeitenNebenwege) {
+  const imMenue = useNebenwegeImMenue() || gebuendelt;
   if (eintraege.length === 0) return null;
   if (imMenue) {
     return (

@@ -1198,9 +1198,10 @@ anwendbar), „nicht geprüft" ist keins.
   Drucken, CSV, Listenzugriffe und ähnliche Öffnen-Wege stehen in `kompakt` ab `md` als sekundäre
   Knöpfe, unter `md` und in den Stufen 48 / 72 in jeder Breite hinter EINEM Auslöser „Weitere“
   (`MenueAusloeser`, Name nennt die Seite; Weiche `nebenwegeImMenue`, Seiten mit eigenem Kopf
-  `useNebenwegeImMenue`). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
-  muss: Segmentleiste und genau eine Erfassung, auf Betroffenen- und Tiere-Liste dazu „Vermisst
-  melden“. Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
+  `useNebenwegeImMenue`). Eine Seite, deren Kopf mit Knöpfen je Nebenweg umbräche, setzt
+  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
+  muss: Segmentleiste und genau eine Erfassung, auf der Tiere-Liste dazu „Vermisst melden“ (auf
+  der Betroffenen-Liste ab `md`, darunter hinter „Weitere“, LLH-2420). Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
   Befehl (LFH-1079: Sprung und Drucken über `etb/useZumEtbEintrag.ts` und
   `components/druck/useDruckNebenwege.ts`; ein gesperrter Weg nennt den Grund im `label`).
   Die Kräfteübersicht trägt „In Lagebericht übernehmen“ als Nebenweg (LLH-1786).

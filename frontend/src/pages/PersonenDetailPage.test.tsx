@@ -997,6 +997,13 @@ function stammdatenRaster(): HTMLElement {
  * Angaben als Feld, die leeren in EINER Zeile „Ohne Angabe: …". Dass der Patientenkopf in jeder
  * Breite über den Personendaten liegt, misst das e2e-Gate `e2e/betroffene-handy.spec.ts`.
  */
+/** Die Zeile „Ohne Angabe“ der Personendaten (der Patientenkopf hat seit LLH-2420 eine eigene). */
+function personendatenOhneAngabe(): HTMLElement {
+  const zeile = document.querySelector<HTMLElement>('[data-lfh="ohne-angabe"]');
+  if (!zeile) throw new Error('Zeile „Ohne Angabe“ der Personendaten fehlt');
+  return zeile;
+}
+
 describe('PersonenDetailPage — Stammdaten im Datenraster (LFH-963)', () => {
   const raster = stammdatenRaster;
   function begriffe(): string[] {
@@ -1023,7 +1030,7 @@ describe('PersonenDetailPage — Stammdaten im Datenraster (LFH-963)', () => {
     render(einsatzBeobachter, detail);
     await screen.findByRole('heading', { name: /R-001/ });
     // „Zustand / Verdacht“ steht im Patientenkopf (LLH-1094), nicht ein zweites Mal hier.
-    expect(screen.getByText(/^Ohne Angabe:/)).toHaveTextContent(
+    expect(personendatenOhneAngabe()).toHaveTextContent(
       'Ohne Angabe: Geburtsdatum, Kostform, Unverträglichkeiten, Herkunft / Adresse, Koordinate, Melder / Kontakt, Notiz',
     );
     for (const leer of ['Geburtsdatum', 'Herkunft / Adresse', 'Koordinate', 'Notiz']) {
@@ -1057,7 +1064,7 @@ describe('PersonenDetailPage — Stammdaten im Datenraster (LFH-963)', () => {
     expect(
       within(raster()).getByRole('link', { name: 'Auf Lagekarte verorten' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Ohne Angabe:/)).not.toHaveTextContent('Koordinate');
+    expect(personendatenOhneAngabe()).not.toHaveTextContent('Koordinate');
   });
 
   it('nennt bei einer vermissten Person weder Zustand noch Koordinate', async () => {
@@ -1067,7 +1074,7 @@ describe('PersonenDetailPage — Stammdaten im Datenraster (LFH-963)', () => {
       vermisst_seit: null,
     } as PersonDetail);
     await screen.findByRole('heading', { name: /R-001/ });
-    expect(screen.getByText(/^Ohne Angabe:/)).toHaveTextContent(
+    expect(personendatenOhneAngabe()).toHaveTextContent(
       'Ohne Angabe: Geburtsdatum, Kostform, Unverträglichkeiten, Herkunft / Adresse, vermisst seit, Melder / Kontakt, Notiz',
     );
   });
@@ -1087,7 +1094,7 @@ describe('PersonenDetailPage — Stammdaten im Datenraster (LFH-963)', () => {
       unvertraeglichkeiten: 'keine bekannt',
     } as PersonDetail);
     await screen.findByRole('heading', { name: /R-001/ });
-    expect(screen.queryByText(/^Ohne Angabe:/)).toBeNull();
+    expect(document.querySelector('[data-lfh="ohne-angabe"]')).toBeNull();
     expect(begriffe()).toContain('Notiz');
     expect(begriffe().some((b) => b.startsWith('Zustand'))).toBe(false);
   });
