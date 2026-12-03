@@ -57,7 +57,7 @@ fn nachlauf_menge<T>(f: impl FnOnce(&mut HashSet<NachlaufKey>) -> T) -> T {
 }
 
 fn nachlauf_key(pool: &SqlitePool, ef_id: i64) -> NachlaufKey {
-    (std::ptr::from_ref(pool.options()) as usize, ef_id)
+    (crate::ortung::pool_schluessel(pool), ef_id)
 }
 
 /// Testhaken: ist für das Einsatzfahrzeug ein Nachlauf vorgemerkt?

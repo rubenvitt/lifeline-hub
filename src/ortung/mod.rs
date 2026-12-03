@@ -178,3 +178,23 @@ pub fn publiziere_live(live: &LiveHub, einsatz_id: i64, ziel: Ortungsziel) {
 pub mod fern;
 pub mod kopplung;
 pub mod uebernahme;
+
+/// Schlüssel einer Datenbank für die prozessweiten Merklisten der Ortung (Puffer der
+/// Fernortung, vorgemerkte Nachläufe): die Adresse der Pool-Optionen.
+///
+/// Die Adresse allein trägt nicht: Ist ein Pool verworfen, kann der nächste an derselben Stelle
+/// liegen und fände die Einträge des alten vor (in Tests mit je eigener Datenbank: fremde
+/// Kandidatenlisten, „Kennung nicht mehr verfügbar“). Deshalb hält dieses Verzeichnis jeden Pool,
+/// der einmal einen Schlüssel bekommen hat; seine Adresse wird so nie neu vergeben. Im Betrieb
+/// ist es der eine Pool des Servers, in Tests einer je Datenbank, die die Ortung anfasst.
+pub(crate) fn pool_schluessel(pool: &sqlx::SqlitePool) -> usize {
+    static GEHALTEN: std::sync::Mutex<std::collections::BTreeMap<usize, sqlx::SqlitePool>> =
+        std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let schluessel = std::ptr::from_ref(pool.options()) as usize;
+    GEHALTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(schluessel)
+        .or_insert_with(|| pool.clone());
+    schluessel
+}

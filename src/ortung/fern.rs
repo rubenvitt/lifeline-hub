@@ -248,13 +248,13 @@ pub fn trim_requests(
 /// So lange gilt ein Wunsch nach der Kandidatenliste einer Org des Gegenübers.
 const WUNSCH_DAUER: Duration = Duration::from_secs(60);
 
-/// Schlüssel des Puffers: die Datenbank (Adresse des Pools, wie `NachlaufKey` in
+/// Schlüssel des Puffers: die Datenbank ([`crate::ortung::pool_schluessel`], wie `NachlaufKey` in
 /// `uebernahme.rs`), die Instanzkopplung und die eigene Org.
 type PufferKey = (usize, i64, i64);
 
 fn puffer_key(pool: &SqlitePool, instanz_kopplung_id: i64, org_id: i64) -> PufferKey {
     (
-        std::ptr::from_ref(pool.options()) as usize,
+        crate::ortung::pool_schluessel(pool),
         instanz_kopplung_id,
         org_id,
     )
@@ -492,7 +492,7 @@ pub fn remember_requests(pool: &SqlitePool, kopplung: &KopplungZeile, antwort: &
     if kopplung.art() != InstanzKopplungArt::VorOrt {
         return;
     }
-    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung.id);
+    let key = (crate::ortung::pool_schluessel(pool), kopplung.id);
     puffer(|p| {
         // Verfallene Anfragen anderer Kopplungen (beendet, Abgleich gescheitert) räumen, damit
         // nichts länger als `ANFRAGEN_DAUER` im Speicher bleibt.
@@ -524,7 +524,7 @@ pub fn remember_requests(pool: &SqlitePool, kopplung: &KopplungZeile, antwort: &
 /// Die gemerkten Anfragen dieser Kopplung, wenn sie jünger als [`ANFRAGEN_DAUER`] sind; ein Paket
 /// mit nur den Anfragefeldern, für [`answer_requests`].
 pub fn pending_requests(pool: &SqlitePool, kopplung_id: i64) -> Option<SpiegelPaket> {
-    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung_id);
+    let key = (crate::ortung::pool_schluessel(pool), kopplung_id);
     puffer(|p| {
         let frisch = p
             .anfragen
@@ -540,7 +540,7 @@ pub fn pending_requests(pool: &SqlitePool, kopplung_id: i64) -> Option<SpiegelPa
 
 /// Testhaken: lässt die gemerkten Anfragen der Kopplung altern, als wären sie vor `alter` gekommen.
 pub fn age_requests(pool: &SqlitePool, kopplung_id: i64, alter: Duration) {
-    let key = (std::ptr::from_ref(pool.options()) as usize, kopplung_id);
+    let key = (crate::ortung::pool_schluessel(pool), kopplung_id);
     puffer(|p| {
         if let Some((seit, _)) = p.anfragen.get_mut(&key) {
             if let Some(t) = Instant::now().checked_sub(alter) {
