@@ -40,6 +40,19 @@ describe('adminNav — Pfad-Builder', () => {
   });
 });
 
+describe('adminNav — Helfergeräte', () => {
+  it('steht direkt nach „Organisation“ und trägt die Menüzahl', () => {
+    const keys = adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen.map((s) => s.key);
+    expect(keys.indexOf('helfergeraete')).toBe(keys.indexOf('organisation') + 1);
+    const sektion = adminGruppen
+      .flatMap((g) => g.sektionen)
+      .find((s) => s.key === 'helfergeraete')!;
+    expect(sektion.label).toBe('Helfergeräte');
+    expect(typeof sektion.useZahl).toBe('function');
+    expect(sektion.zahlWort).toBe('beantragt');
+  });
+});
+
 describe('adminNav — Registry', () => {
   /**
    * „Demo-Daten“, „Aufbewahrung“ und „Zugangsprotokoll“ sind Sonder-Einträge neben „Benutzer“, NICHT in
@@ -47,10 +60,10 @@ describe('adminNav — Registry', () => {
    * Führungskraft. Die Zahl 24 ist deshalb eine Aussage. Die Sonder-Einträge sind einzeln
    * gepinnt, samt Eindeutigkeit gegenüber den Gruppen-Keys (gleiche Ebene `/admin/<key>`).
    */
-  it('drei Gruppen mit 26 Sektionen gesamt (Stammdaten 18), dazu vier Sonder-Einträge', () => {
+  it('drei Gruppen mit 27 Sektionen gesamt (Stammdaten 19), dazu vier Sonder-Einträge', () => {
     expect(adminGruppen.map((g) => g.key)).toEqual(['stammdaten', 'einstellungen', 'karten']);
-    expect(adminGruppen.flatMap((g) => g.sektionen).length).toBe(26);
-    expect(adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen.length).toBe(18);
+    expect(adminGruppen.flatMap((g) => g.sektionen).length).toBe(27);
+    expect(adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen.length).toBe(19);
     expect(adminBenutzer.key).toBe('benutzer');
     expect(adminDemoDaten).toEqual({ key: 'demo-daten', label: 'Demo-Daten' });
     // Voreingestellte Werte heißen „Vorgabe“ (LFH-944), auch im Menü.
@@ -87,7 +100,7 @@ describe('adminNav — Registry', () => {
 /**
  * Titel-Drift: der Titel steht als `label` in der Registry (Menü) UND als `titel` in der
  * Sektion (Seitenkopf). Driftet einer, zeigt die Sidebar einen anderen Namen als die Seite.
- * Gescopt auf die achtzehn Stammdaten-Sektionen; alle übrigen zögen die Queries der Karten- und
+ * Gescopt auf die neunzehn Stammdaten-Sektionen; alle übrigen zögen die Queries der Karten- und
  * Einstellungssektionen herein und färbten den Test aus Mock-Gründen rot.
  */
 const admin = adminFixture();
@@ -118,6 +131,8 @@ function stammdatenHandler() {
     http.get('/api/incident-templates', () => HttpResponse.json([])),
     http.get('/api/external-agencies', () => HttpResponse.json([])),
     http.get('/api/talk-groups', () => HttpResponse.json([])),
+    http.get('/api/helper-devices', () => HttpResponse.json([])),
+    http.get('/api/helper-devices/invitations', () => HttpResponse.json(null)),
     http.get('/api/command-roles', () => HttpResponse.json([])),
     http.get('/api/shift-models', () => HttpResponse.json([])),
     http.get('/api/accommodation-guidelines', () => HttpResponse.json({ stand: '', werte: [] })),
@@ -130,9 +145,9 @@ function stammdatenHandler() {
 const STAMMDATEN = adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen;
 
 describe('adminNav — Seitenkopf trägt den Registry-Titel', () => {
-  it('deckt alle achtzehn Stammdaten-Sektionen ab', () => {
+  it('deckt alle neunzehn Stammdaten-Sektionen ab', () => {
     // Ohne diese Zahl wäre die Schleife darunter auch bei leerer Menge grün.
-    expect(STAMMDATEN).toHaveLength(18);
+    expect(STAMMDATEN).toHaveLength(19);
   });
 
   it.each(STAMMDATEN.map((s) => [s.label, s.element] as const))(

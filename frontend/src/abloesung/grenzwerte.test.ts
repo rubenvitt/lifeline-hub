@@ -3,7 +3,6 @@ import type { SchichtplanGrenzwerte } from '../api/types';
 import {
   grenzwerteBody,
   grenzwerteFormWerte,
-  grenzwerteZeile,
   grenzwertText,
   MAX_DIENST_VORGABE_MINUTEN,
   MIN_RUHE_VORGABE_MINUTEN,
@@ -37,17 +36,6 @@ describe('grenzwertText (LLH-1603)', () => {
 
   it('folgt dem Merker des Servers, nicht dem Wert: 12 h als eigener Wert ohne „(Vorgabe)“', () => {
     expect(grenzwertText(720, true)).toBe('12 h');
-  });
-});
-
-describe('grenzwerteZeile (LLH-1603)', () => {
-  it('nennt beide Werte für den Schichtplan', () => {
-    expect(grenzwerteZeile(vorgaben)).toBe(
-      'Höchstdienst 12 h (Vorgabe) · Mindestruhe 8 h (Vorgabe)',
-    );
-    expect(grenzwerteZeile({ ...vorgaben, max_dienst_minuten: 600, max_dienst_eigen: true })).toBe(
-      'Höchstdienst 10 h · Mindestruhe 8 h (Vorgabe)',
-    );
   });
 });
 

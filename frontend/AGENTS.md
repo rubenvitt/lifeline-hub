@@ -1695,7 +1695,9 @@ und `pages/personen/`.
   ein Alarm schiebt den Inhalt um seine Zeile, statt ihn zu verdecken; CLS-Messungen laufen ohne
   anstehenden Alarm. Zweite Ausnahme ist der Präsenzhinweis (LLH-1946, Entscheidung Ruben
   19.11.2026): er ersetzt die Vermerkzeile, und nur an einer Angabe ohne Vermerk kommt eine Zeile
-  dazu.
+  dazu. Dritte Ausnahme ist der Knopf „Ablösung vollziehen“ (LLH-2418, A6): er erscheint erst,
+  wenn die Ablösung ansteht; wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst
+  die Karte einmal um ihn.
 - **Ein Eingang ist Information, kein Alarm** (LLH-1062, LLH-1143, Spec `benachrichtigungen`,
   „Eingangshinweis“): alle Eingänge eines Einsatzes (Stufe `hinweis`) stehen gebündelt im
   Eingangsband **unten** (`alarm/Eingangsband.tsx`, `alarm/useEingangshinweis.tsx`), nie in der

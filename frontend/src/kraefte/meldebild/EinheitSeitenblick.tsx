@@ -34,6 +34,12 @@ import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
 import { rueckmeldungText } from './einheitenSpalten';
 import type { Hinweis } from './hinweise';
 import { lagewort } from './lagewort';
+import {
+  HelferTelefon,
+  HelferZeichen,
+  useSeitenblickHelfer,
+  type SeitenblickHelfer,
+} from './seitenblickHelfer';
 
 /**
  * Seitenblick einer Einheit (LLH-2241, design.md D6): die ganze Einheit auf einen Blick, rechts
@@ -77,6 +83,11 @@ interface EinheitSeitenblickProps {
   /** Grund einer Ablehnung je Fahrzeug (`mittelId`), unter dessen Zeile. */
   fahrzeugFehler: (efId: number) => ZeilenGrund | null;
   sprungGesperrt: SprungGesperrt;
+  /**
+   * Darf die Helfer-Übersicht gelesen werden (Einsatzleitung, `istEinsatzLeitung`)? Nur dann
+   * zeigen Personen mit aktivem Helfer das Zeichen „Helfer-App“ und die Telefonnummer (LLH-2393).
+   */
+  helferLesbar?: boolean;
   /**
    * Ausweg der Rückmeldung (LLH-2274, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“):
    * öffnet die vorbelegte Erfassung, oder gesperrt mit Kurzgrund. Fehlt er, gibt es keinen Knopf
@@ -155,6 +166,7 @@ function MittelZeile({
   einzug = 0,
   nebentext,
   ausloeser,
+  helfer,
 }: {
   zeile: RasterZeile;
   einsatzId: number;
@@ -164,6 +176,8 @@ function MittelZeile({
   nebentext?: string | null;
   /** Bedienbarer Status statt der Anzeige (`frontend/AGENTS.md`, „Statuswechsel in Kräfte-Listen“). */
   ausloeser?: ReactNode;
+  /** Aktiver Helfer der Person: Zeichen am Namen, Telefon rechts. */
+  helfer?: SeitenblickHelfer;
 }) {
   const { token, rollen } = useRollen();
   return (
@@ -182,14 +196,19 @@ function MittelZeile({
         borderBlockEnd: `1px solid ${rollen.linie}`,
       }}
     >
-      <span style={{ minWidth: 0 }}>
-        <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
+      {/* Der Name nimmt den Platz: Telefon und Status stehen zusammen rechts. */}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXS }}>
+          <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
+          {helfer && <HelferZeichen />}
+        </span>
         {nebentext && (
           <span style={{ display: 'block', ...schriftStil('textKlein'), color: rollen.gedaempft }}>
             {nebentext}
           </span>
         )}
       </span>
+      {helfer && <HelferTelefon phone={helfer.phone} />}
       {ausloeser ??
         (z.status && (
           <Status
@@ -220,6 +239,7 @@ export default function EinheitSeitenblick({
   fahrzeugStatus,
   fahrzeugFehler,
   sprungGesperrt,
+  helferLesbar = false,
   rueckmeldungErfassen = null,
   onEinheit,
   onSchliessen,
@@ -229,6 +249,9 @@ export default function EinheitSeitenblick({
   const navigate = useNavigate();
   const { konventionen } = useAnzeigeKonventionen();
   const zeit = (utc: string) => zeitKurz(utc, konventionen);
+  const helferJePerson = useSeitenblickHelfer(einsatzId, z != null && helferLesbar);
+  const helferVon = (p: RasterZeile) =>
+    p.art === 'person' && p.mittelId != null ? helferJePerson.get(p.mittelId) : undefined;
 
   useEffect(() => {
     if (!z || !markiert) return;
@@ -413,6 +436,7 @@ export default function EinheitSeitenblick({
                           gesperrt={sprungGesperrt}
                           markiert={markiert}
                           einzug={token.paddingLG}
+                          helfer={helferVon(k)}
                         />
                       ))}
                   </div>
@@ -430,6 +454,7 @@ export default function EinheitSeitenblick({
                   einsatzId={einsatzId}
                   gesperrt={sprungGesperrt}
                   markiert={markiert}
+                  helfer={helferVon(p)}
                 />
               ))}
             </Abschnitt>

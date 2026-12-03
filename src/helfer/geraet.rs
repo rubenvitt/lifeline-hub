@@ -139,6 +139,47 @@ pub async fn einladung_anlegen(
     Ok(code)
 }
 
+/// Stand des gültigen Org-QR (`GET /api/helper-devices/invitations`): wann er erstellt wurde und
+/// wie oft er eingelöst ist. Den Code trägt nur die Antwort auf das Anlegen.
+#[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
+pub struct HelferGeraetEinladungStand {
+    /// Erstellt, UTC im SQLite-Format.
+    pub created_at: String,
+    /// Wie oft ein Antrag den Code eingelöst hat.
+    pub redemptions: i64,
+}
+
+/// Der gültige (nicht widerrufene) Org-QR der Organisation; `None`, wenn es keinen gibt.
+pub async fn einladung_stand(
+    pool: &SqlitePool,
+    org_id: i64,
+) -> Result<Option<HelferGeraetEinladungStand>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT erstellt_at AS created_at, einloesungen AS redemptions \
+         FROM helfer_org_einladung WHERE org_id = ? AND widerrufen_at IS NULL",
+    )
+    .bind(org_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Führende Stelle eines Spiegels: der Name der gekoppelten Gegenstelle; `None` an einem
+/// eigenen Einsatz (wie `led_by` in [`einsaetze`], dort aus derselben Spalte).
+pub async fn fuehrende_gegenstelle(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT ik.gegenueber_name FROM einsatz_spiegel es \
+         JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+         JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
+         WHERE es.einsatz_id = ?",
+    )
+    .bind(einsatz_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
 /// Widerruft den gültigen Org-QR der Organisation. Liefert, ob einer gültig war.
 pub async fn einladung_widerrufen(
     conn: &mut SqliteConnection,

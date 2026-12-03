@@ -27,15 +27,14 @@ import {
  *   besatzungswechsel.png frontend/src/abloesung/AbloesungDialoge.tsx (Vollzugsdialog mit Art
  *                        „Besatzungswechsel“, LLH-1150, Klappteil „Verteilen“, LLH-1319),
  *                        frontend/src/abloesung/besatzung.ts
- *   vorgaben.png         frontend/src/pages/AbloesungPage.tsx (Paneel „Rhythmus je Abschnitt“)
- *   einsatz-vorgabe.png  frontend/src/pages/AbloesungPage.tsx (Paneel „Vorgabe des Einsatzes“),
- *                        frontend/src/abloesung/schichtmodellText.ts, frontend/src/abloesung/dauer.ts
+ *   vorgaben.png         frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx (Paneel „Schichtlänge je
+ *                        Abschnitt“ in Einstellungen › Ablösung, LLH-2418)
  *   helfer.png           frontend/src/abloesung/schichtplan/HelferListe.tsx, Knopf „Helfer“ in
  *                        frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx
  *
  * Demo-Lücke (D3): die Demo-Daten tragen keine Schichten. Die Spec setzt am Abschnitt
  * „Sanitätsdienst“ die Vorgabe 6 h, bildet eine „2. Rettungsstaffel“ als Ablöser und beginnt drei
- * Schichten: eine überfällige, eine in der Vorwarnzeit und eine planmäßige mit eigenem Rhythmus.
+ * Schichten: eine überfällige, eine in der Vorwarnzeit und eine planmäßige mit eigener Schichtlänge.
  * Die Vorgabe des Einsatzes bringen die Demo-Daten mit (LLH-1122: „12-h-Schicht Hochwasser“,
  * `src/demo/szenario.rs`).
  *
@@ -206,24 +205,14 @@ test.describe(KAPITEL, () => {
     await fotografiere(liste, KAPITEL, 'ohne-schicht');
   });
 
-  test('Paneel „Rhythmus je Abschnitt“', async ({ page }) => {
+  test('Paneel „Schichtlänge je Abschnitt“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
-    const paneel = page.getByRole('region', { name: 'Rhythmus je Abschnitt' });
-    await expect(paneel.getByText('Rhythmus 6 h · 2 laufend')).toBeVisible();
+    await page.goto(`/einsaetze/${demo.id}/einstellungen/abloesung`);
+    const paneel = page.getByRole('region', { name: 'Schichtlänge je Abschnitt' });
+    await expect(paneel.getByText('6 h · 2 laufend')).toBeVisible();
     await fotografiere(paneel, KAPITEL, 'vorgaben');
-  });
-
-  test('Paneel „Vorgabe des Einsatzes“', async ({ page }) => {
-    await anmelden(page);
-    const demo = await demoEinsatz(page);
-    await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
-    const paneel = page.getByRole('region', { name: 'Vorgabe des Einsatzes' });
-    await expect(paneel.getByText('12-h-Schicht Hochwasser')).toBeVisible();
-    await fotografiere(paneel, KAPITEL, 'einsatz-vorgabe');
   });
 
   test('Helfer im Schichtplan', async ({ page }) => {
@@ -249,8 +238,8 @@ test.describe(KAPITEL, () => {
     await page.getByRole('button', { name: 'Schicht beginnen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Schicht beginnen' });
     await waehleIn(dialog.getByRole('combobox', { name: 'Einheit' }), 'Betreuungsgruppe');
-    await dialog.getByRole('textbox', { name: 'Rhythmus' }).fill('8 h');
-    await dialog.getByRole('textbox', { name: 'Rhythmus' }).blur();
+    await dialog.getByRole('textbox', { name: 'Schichtlänge' }).fill('8 h');
+    await dialog.getByRole('textbox', { name: 'Schichtlänge' }).blur();
     await page.mouse.move(0, 0);
     await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(400);
     await fotografiere(dialog, KAPITEL, 'schicht-beginnen');

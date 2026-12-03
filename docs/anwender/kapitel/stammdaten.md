@@ -264,8 +264,8 @@ Ein Schichtmodell legt fest, wann eine Einheit abgelöst werden soll (Kapitel
 
 1. Unter „Stammdaten“ „Schichtmodelle“ öffnen.
 2. „Schichtmodell anlegen“ wählen.
-3. „Bezeichnung“ eintragen und unter „Typ“ „Rhythmus“ oder „Wechselzeiten“ wählen.
-4. Beim Rhythmus die Dauer eintragen, etwa „12 h“ oder „7:30“. Bei Wechselzeiten die Uhrzeiten
+3. „Bezeichnung“ eintragen und unter „Typ“ „Schichtlänge“ oder „Wechselzeiten“ wählen.
+4. Bei „Schichtlänge“ die Dauer eintragen, etwa „12 h“ oder „7:30“. Bei Wechselzeiten die Uhrzeiten
    eintragen, etwa „0600 1800“, und die „Mindestdauer“, etwa „4 h“.
 
    ![Dialog „Schichtmodell anlegen“ mit Bezeichnung „Hochwasser 12 h“, Typ Wechselzeiten, Wechselzeiten 0600 1800 und Mindestdauer 4 h](../bilder/stammdaten/schichtmodell-anlegen.png)
@@ -283,7 +283,7 @@ bestätigt. Gibt eine Einsatz-Vorlage das Modell vor, nennt die Rückfrage sie.
 1. Unter „Stammdaten“ „Schichtmodelle“ öffnen.
 2. In der Zeile des Modells das Menü „Aktionen zu …“ öffnen und „Als Vorgabe setzen“ wählen.
 
-   ![Tabelle der Schichtmodelle: „Sanitätsdienst“ als Vorgabe der Organisation mit Rhythmus 6 h, „12-h-Schicht Hochwasser“ mit Demo-Marke und Wechsel 0600/1800](../bilder/stammdaten/schichtmodelle.png)
+   ![Tabelle der Schichtmodelle: „Sanitätsdienst“ als Vorgabe der Organisation mit Schichtlänge 6 h, „12-h-Schicht Hochwasser“ mit Demo-Marke und Wechsel 0600/1800](../bilder/stammdaten/schichtmodelle.png)
 
 3. Um keine Vorgabe mehr zu führen, beim bisherigen Modell „Vorgabe aufheben“ wählen.
 
@@ -535,7 +535,7 @@ nicht öffentlich ist.
 
 ### Schichtmodelle
 
-- Ein Modell hat entweder einen festen Rhythmus oder feste Wechselzeiten mit Mindestdauer: fällig
+- Ein Modell hat entweder eine feste Schichtlänge oder feste Wechselzeiten mit Mindestdauer: fällig
   ist dann der erste Wechsel, zu dem die Einheit mindestens die Mindestdauer im Einsatz ist. Dazu
   kommen die Vorwarnung, wie lange vor der Fälligkeit der Hinweis „Ablösung steht an“ erscheint,
   und der Planungsvorlauf, wie lange vorher der Hinweis „Keine ablösende Einheit geplant“

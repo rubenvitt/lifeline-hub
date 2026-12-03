@@ -24,6 +24,7 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import { datum, uhrzeit } from '../../anzeige/zeitDarstellung';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { useRollen } from '../../components/instrument';
+import { MenueAusloeser } from '../../components/MenueAusloeser';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useViewport } from '../../components/useViewport';
 import { ZugPointerSensor } from '../../components/zugPointerSensor';
@@ -78,6 +79,11 @@ export interface SchichtplanEditorCache<P> {
 /** Wechsel aus dem Plan (LLH-1555, nur im Einsatz). */
 export interface SchichtplanEditorWechsel {
   canWechsel: (block: SchichtplanBlock) => boolean;
+  /**
+   * An einer Einheit: der Vollzug ihrer offenen Ablösung zu diesem Block (LLH-2418, Ausweg aus
+   * „nicht am Posten“); fehlt = keiner offen.
+   */
+  vollzug?: (block: SchichtplanBlock) => (() => void) | undefined;
   /** Die Wechsel-Leiste über dem Raster; `griff` öffnet den Wechsel eines Blocks, falls möglich. */
   renderLeiste: (griff: (blockId: number) => (() => void) | undefined) => ReactNode;
   renderDialog: (blockId: number, onSchliessen: () => void) => ReactNode;
@@ -113,8 +119,13 @@ export interface SchichtplanEditorAdapter<P> {
   beschriftung: string;
   /** Titel eines Fehlers über dem Raster. */
   fehlerTitel: string;
-  /** Weitere Werkzeuge hinter „Schichten erzeugen“. */
+  /** Weitere Werkzeuge hinter „Mehr“ (etwa der Umschalter „Helfer“). */
   tools?: ReactNode;
+  /**
+   * Weitere Einträge im Menü „Mehr“ hinter „Blöcke erzeugen“ (etwa „Schichtplan einlesen“,
+   * LLH-2418 A2/A5): eine Werkzeugzeile mit dem einen Anlegen-Knopf.
+   */
+  mehr?: readonly { key: string; label: string; onWahl: () => void }[];
   /** Zeilen zwischen Werkzeugzeile und Zugfehler (Grenzwerte, Ladefehler). */
   header?: ReactNode;
   /**
@@ -177,7 +188,11 @@ export default function SchichtplanEditor<P>({
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
-  const { istSchmal, abBreite } = useViewport();
+  const { istSchmal, abBreite, istBeruehrung } = useViewport();
+  // Die Leiste „Personen“ steht nur am breiten Fenster mit Maus neben dem Raster. Unter xl und auf
+  // dem Tablet (grober Zeiger, auch über xl) zugeklappt darunter, das Raster bekommt die Breite
+  // (LLH-2418, A5).
+  const nebeneinander = abBreite('xl') && !istBeruehrung;
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // Für Antworten, die nach einem Dialogwechsel eintreffen (Kopie als nächsten Block).
   const dialogJetzt = useRef(dialog);
@@ -222,7 +237,7 @@ export default function SchichtplanEditor<P>({
       const vorher = new Set(imCache === undefined ? [] : getBloecke(imCache).map((b) => b.id));
       cache.set(p);
       const neu = getBloecke(p).filter((b) => !vorher.has(b.id)).length;
-      message.success(neu === 1 ? '1 Schicht erzeugt' : `${neu} Schichten erzeugt`);
+      message.success(neu === 1 ? '1 Block erzeugt' : `${neu} Blöcke erzeugt`);
     },
   });
   // Nur der Dialog des gelöschten Blocks schließt: ein Löschen aus dem Kontextmenü (LLH-1600)
@@ -368,6 +383,22 @@ export default function SchichtplanEditor<P>({
   };
   const openWechsel = (b: SchichtplanBlock) => setDialog({ art: 'wechsel', blockId: b.id });
   const dialogBlock = dialog?.art === 'block' ? blockVon(dialog.blockId) : null;
+  // Ausweg im Block-Dialog: Wechsel an UHS/Pause, an einer Einheit der Vollzug ihrer Ablösung.
+  const wechselImDialog = (
+    b: SchichtplanBlock | null,
+  ): { onWechsel?: (b: SchichtplanBlock) => void; wechselText?: string } => {
+    if (!b || !wechsel) return {};
+    if (wechsel.canWechsel(b)) return { onWechsel: openWechsel };
+    const vollzug = wechsel.vollzug?.(b);
+    if (!vollzug) return {};
+    return {
+      onWechsel: () => {
+        setDialog(null);
+        vollzug();
+      },
+      wechselText: 'Ablösung vollziehen',
+    };
+  };
   // Kontextmenü eines Blocks (LLH-1600): „Als nächsten Block kopieren“ ohne Dialog, die Kopie
   // erscheint im Raster; ein Fehler steht über dem Raster wie bei einem Zug.
   const kopiereStill = (block: SchichtplanBlock) => {
@@ -389,6 +420,15 @@ export default function SchichtplanEditor<P>({
     laeuft: menueKopierenMut.isPending || menueLoeschenMut.isPending,
   });
   const mitSeitenleiste = !istSchmal && canWrite;
+  const mehr = [
+    {
+      key: 'erzeugen',
+      label: 'Blöcke erzeugen',
+      onWahl: openErzeugen,
+      ...(adapter.isErzeugenDisabled ? { gesperrt: true as const } : {}),
+    },
+    ...(adapter.mehr ?? []),
+  ];
 
   return (
     <div data-lfh={adapter.dataLfh}>
@@ -401,10 +441,14 @@ export default function SchichtplanEditor<P>({
       >
         {!istSchmal && adapter.spanneSelect}
         {canWrite && <Button onClick={openAnlegen}>Block anlegen</Button>}
+        {/* Seltenere Wege hinter „Mehr“ (LLH-2418, A5): ein Anlegen-Knopf, eine Zeile. */}
         {canWrite && (
-          <Button onClick={openErzeugen} disabled={adapter.isErzeugenDisabled}>
-            Schichten erzeugen
-          </Button>
+          <MenueAusloeser
+            label="Mehr"
+            zugaenglicherName={`Mehr zum ${adapter.beschriftung}`}
+            eintraege={mehr}
+            onWahl={(key) => mehr.find((e) => e.key === key)?.onWahl()}
+          />
         )}
         {adapter.tools}
       </Flex>
@@ -453,7 +497,7 @@ export default function SchichtplanEditor<P>({
             style={{
               display: 'grid',
               gridTemplateColumns:
-                mitSeitenleiste && abBreite('lg') ? 'minmax(0, 1fr) 240px' : 'minmax(0, 1fr)',
+                mitSeitenleiste && nebeneinander ? 'minmax(0, 1fr) 240px' : 'minmax(0, 1fr)',
               gap: token.marginSM,
               alignItems: 'start',
             }}
@@ -486,7 +530,12 @@ export default function SchichtplanEditor<P>({
               )}
             </SchichtplanSchleuse>
             {mitSeitenleiste && (
-              <SchichtplanPersonen optionen={personen} gesperrt={personenGesperrt} />
+              <SchichtplanPersonen
+                key={nebeneinander ? 'neben' : 'unter'}
+                optionen={personen}
+                gesperrt={personenGesperrt}
+                klappbar={!nebeneinander}
+              />
             )}
           </div>
           <DragOverlay>
@@ -539,7 +588,7 @@ export default function SchichtplanEditor<P>({
           onKopieren={kopiereAlsNaechsten}
           kopierenLaeuft={kopierenMut.isPending}
           kopierFehler={kopierenMut.error}
-          onWechsel={dialogBlock && wechsel?.canWechsel(dialogBlock) ? openWechsel : undefined}
+          {...wechselImDialog(dialogBlock)}
           onSchliessen={() => setDialog(null)}
         />
       )}
