@@ -155,7 +155,8 @@ async function hideStundenlinien(page: Page) {
   });
 }
 
-const AMPEL_WORT = new RegExp(`· (${Object.values(AMPELN).join('|')})$`);
+// Ein kurzer Block trägt das Wort allein in eigener Zeile (LLH-2418, A5).
+const AMPEL_WORT = new RegExp(`(^|· )(${Object.values(AMPELN).join('|')})$`);
 
 for (const modus of ['light', 'dark'] as const) {
   test(`Vorplanung (LLH-1595): Liste, Kopf, Reiter, Raster mit Ampel und Dialoge im Modus ${modus}`, async ({
@@ -252,10 +253,10 @@ for (const modus of ['light', 'dark'] as const) {
       ['seite-kopf', name],
       ['plan', 'Fußtrupp'],
       ['plan', 'Nord'],
-      ['plan', /· 2 offen$/],
-      ['plan', /· zu lange im Dienst$/],
-      ['plan', /· besetzt$/],
-      ['plan', /· unbesetzt$/],
+      ['plan', /(^|· )2 offen$/],
+      ['plan', /(^|· )zu lange im Dienst$/],
+      ['plan', /(^|· )besetzt$/],
+      ['plan', /(^|· )unbesetzt$/],
       ['plan', 'Hanna Messweg'],
       ['plan', 'Mehr'],
       ['dialog-erzeugen', 'Länge je Schicht'],

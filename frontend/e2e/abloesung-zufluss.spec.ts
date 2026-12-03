@@ -192,8 +192,8 @@ function berlinNaechste(stunde: number, minute: number): Date {
 /**
  * Eine FREMDE Rhythmusänderung ordnet vorhandene Karten nicht unter dem Cursor um. Die
  * geänderte Karte steht in der MITTE (die Server-Ordnung stellte sie nach oben), und gemessen
- * werden Oberkante und Höhe JEDER Karte: „Inhalt frisch" darf die geänderte Karte nicht höher
- * machen.
+ * werden Oberkante und Höhe JEDER Karte: „Inhalt frisch" macht die geänderte Karte höchstens um
+ * den Knopf „Ablösung vollziehen“ höher, der erscheint, sobald sie ansteht (LLH-2418, A6).
  *
  * GEGEN DIE UHR (LFH-708): Die Zeitspalte zeigt die Fälligkeit als `HHmm`, wenn sie heute liegt,
  * sonst als `DDHHmm`. Kurz vor Mitternacht liegen alle Fälligkeiten auf dem nächsten Tag. Mit
@@ -312,16 +312,31 @@ test.describe('fremde Rhythmusänderung', () => {
 
         const nachher = { namen: await namen(), oben: await oberkanten(), hoehe: await hoehen() };
         expect(nachher.namen, 'keine Karte hat ihren Platz gewechselt').toEqual(vorher.namen);
-        vorher.oben.forEach((y, i) =>
+        // Die mittlere Karte steht jetzt an: sie trägt den Knopf „Ablösung vollziehen“ (LLH-2418,
+        // A6). Wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst sie um ihn, und
+        // nur um ihn; die Karte darunter rückt um genau diesen Zuwachs (Ausnahme in
+        // `frontend/AGENTS.md`, „Live-Updates springen nicht unter dem Cursor“). Alles andere
+        // steht still.
+        const knopf = (await mitte
+          .getByRole('button', { name: 'Ablösung vollziehen', exact: true })
+          .boundingBox())!;
+        const zuwachs = nachher.hoehe[1] - vorher.hoehe[1];
+        expect(zuwachs, 'die mittlere Karte wird nicht kleiner').toBeGreaterThanOrEqual(-SUBPIXEL);
+        expect(
+          zuwachs,
+          `Zuwachs ${zuwachs}px höchstens Knopf (${knopf.height}px) und Abstand`,
+        ).toBeLessThanOrEqual(knopf.height + 2 * 16 + 8);
+        const erwartetOben = [vorher.oben[0], vorher.oben[1], vorher.oben[2] + zuwachs];
+        erwartetOben.forEach((y, i) =>
           expect(
             Math.abs(nachher.oben[i] - y),
-            `Karte ${i + 1}: vorher y=${y}, mit Banner y=${nachher.oben[i]}`,
+            `Karte ${i + 1}: erwartet y=${y}, mit Banner y=${nachher.oben[i]}`,
           ).toBeLessThanOrEqual(SUBPIXEL),
         );
-        vorher.hoehe.forEach((h, i) =>
+        [0, 2].forEach((i) =>
           expect(
-            Math.abs(nachher.hoehe[i] - h),
-            `Karte ${i + 1}: vorher ${h}px hoch, mit Banner ${nachher.hoehe[i]}px`,
+            Math.abs(nachher.hoehe[i] - vorher.hoehe[i]),
+            `Karte ${i + 1}: vorher ${vorher.hoehe[i]}px hoch, mit Banner ${nachher.hoehe[i]}px`,
           ).toBeLessThanOrEqual(SUBPIXEL),
         );
         const breite = await page.evaluate(() => document.documentElement.scrollWidth);

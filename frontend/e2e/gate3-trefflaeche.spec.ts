@@ -2445,10 +2445,13 @@ test('Ablösung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', asyn
     const menue = karten.getByRole('button', { name: /^Aktionen zu Florian Nord \d$/ });
     const dreipunkt = await alleHaltenStufe(menue, soll, `Dreipunkt (${dichte})`, 2);
     // Abstand Kartenaktion ↔ Dreipunkt: im Handschuh-Betrieb ≥ 16 px (MIL-STD-1472F Fig. 24
-    // [abgeleitet]). Gemessen an der ersten Karte.
-    const links = (await vollziehen.first().boundingBox())!;
-    const rechts = (await menue.first().boundingBox())!;
-    const luecke = Math.round(rechts.x - (links.x + links.width));
+    // [abgeleitet]). Gemessen an der ersten Karte, waagerecht oder senkrecht: seit LLH-2418 (A6)
+    // steht der Dreipunkt neben der Einstufung im Kopf, der Knopf darunter.
+    const a = (await vollziehen.first().boundingBox())!;
+    const b = (await menue.first().boundingBox())!;
+    const waagerecht = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
+    const senkrecht = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
+    const luecke = Math.round(Math.max(waagerecht, senkrecht));
     if (dichte === 'handschuh') {
       expect(
         luecke,

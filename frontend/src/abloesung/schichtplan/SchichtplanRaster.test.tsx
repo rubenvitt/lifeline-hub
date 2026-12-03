@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../../test/utils';
-import SchichtplanRaster, { type SchichtplanRasterProps } from './SchichtplanRaster';
+import SchichtplanRaster, { type SchichtplanRasterProps, wortPasst } from './SchichtplanRaster';
 import type { RasterBlock, RasterZeile } from './raster';
 
 /**
@@ -189,9 +189,25 @@ describe('SchichtplanRaster, kurze Blöcke (LLH-2418, A5)', () => {
       formatZeit: (ms) => `${new Date(ms).getUTCHours()}:00`,
     });
     const [kurz, lang] = document.querySelectorAll<HTMLElement>('[data-lfh="schichtplan-block"]');
-    expect(kurz).toHaveTextContent(/^9:00 · 2$/);
+    expect(kurz.querySelector('[data-lfh="schichtplan-block-kurz"]')).toHaveTextContent(
+      /^9:00 · 2$/,
+    );
+    // Die Ampel nie nur als Farbe: ihr Wort steht darunter, wenn es ganz hineinpasst.
+    expect(kurz.querySelector('[data-lfh="schichtplan-block-ampel"]')).toHaveTextContent(
+      /^besetzt$/,
+    );
     expect(kurz).toHaveAccessibleName('Streife 2 9:00–10:00, Anna, Ben, besetzt');
     expect(lang).toHaveTextContent('12:00–15:00 · besetzt');
     expect(lang).toHaveTextContent('Anna, Ben');
+  });
+});
+
+describe('wortPasst (LLH-2418, A5)', () => {
+  it('das Ampelwort steht nur, wenn es ganz in den Block passt', () => {
+    expect(wortPasst('besetzt', 70)).toBe(true);
+    expect(wortPasst('besetzt', 60)).toBe(false);
+    expect(wortPasst('zu lange im Dienst', 120)).toBe(false);
+    expect(wortPasst('zu lange im Dienst', 135)).toBe(false);
+    expect(wortPasst('nicht am Posten', 125)).toBe(true);
   });
 });

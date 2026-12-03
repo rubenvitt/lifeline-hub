@@ -8,7 +8,14 @@ import type { KartenAktion } from '../components/kartenKontext';
 import { useKartenKontext } from '../components/useKartenKontext';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
-import { monoStil, schriftStil, Stapel, Textstufe, useRollen } from '../components/instrument';
+import {
+  monoStil,
+  schriftStil,
+  Stapel,
+  Textstufe,
+  useRollen,
+  zielEinzug,
+} from '../components/instrument';
 import { abloesungEinstufung, rollenFarbe } from '../theme/statusFarben';
 import { schrift } from '../theme/tokens';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -516,7 +523,15 @@ export default function AbloesungKarte({
             {knopf && (
               // Kein `type="primary"`: die eine Primäraktion der Seite steht im Kopf; n blaue
               // Kartenknöpfe nähmen der Einstufung am Rand die Aufmerksamkeit.
-              <div style={{ flex: '0 0 auto', marginInlineStart: 'auto' }}>
+              // Abstand zum Dreipunkt im Kopf darüber: komfortabel ≥ 8 px, handschuh ≥ 16 px
+              // (Bedien-Leitlinie Kriterium 2, `zielEinzug`).
+              <div
+                style={{
+                  flex: '0 0 auto',
+                  marginInlineStart: 'auto',
+                  marginBlockStart: 2 * zielEinzug(token),
+                }}
+              >
                 <Button onClick={knopf.onWahl}>{knopf.label}</Button>
               </div>
             )}

@@ -130,6 +130,13 @@ const MINDEST_JE_STUNDE = 48;
  * steht im Namen des Knopfs (LLH-2418, A5): nie ein abgeschnittenes „1600–170“.
  */
 export const KURZ_BLOCK_PX = 136;
+/** Breite eines Zeichens der Stufe `meta` (12 px Archivo), großzügig geschätzt. */
+const ZEICHEN_PX = 7;
+
+/** Passt das Wort ganz in einen Block dieser Breite (Polster und Kanten abgezogen)? */
+export function wortPasst(wort: string, breite: number): boolean {
+  return breite >= SCHMAL_BLOCK_PX && wort.length * ZEICHEN_PX + 16 <= breite;
+}
 /** Unter dieser Breite nur noch die Zahl der Personen. */
 const SCHMAL_BLOCK_PX = 56;
 /** Kantenbreite zum Ziehen der Dauer. */
@@ -745,7 +752,17 @@ function BlockKachel({
               ? `${formatZeit(block.von)} · ${block.anzahl}`
               : formatZeit(block.von)}
         </span>
-      ) : (
+      ) : null}
+      {breite < KURZ_BLOCK_PX && wortPasst(block.ampelWort, breite) ? (
+        // Die Ampel nie nur als Farbe: das Wort steht, wo es ganz hineinpasst (LLH-2418, A5).
+        <span
+          data-lfh="schichtplan-block-ampel"
+          style={{ ...schriftStil('meta'), whiteSpace: 'nowrap' }}
+        >
+          {block.ampelWort}
+        </span>
+      ) : null}
+      {breite < KURZ_BLOCK_PX ? null : (
         <>
           <span style={{ ...schriftStil('meta'), whiteSpace: 'nowrap' }}>
             {zeit} · {block.ampelWort}
