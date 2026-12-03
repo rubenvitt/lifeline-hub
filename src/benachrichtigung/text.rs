@@ -185,7 +185,7 @@ async fn detail_schichtplan_wechsel(
     einsatz_id: i64,
     minute: i64,
 ) -> Result<Option<String>, AppError> {
-    use crate::abloesung::schichtplan::{Posten, wechselpunkte};
+    use crate::abloesung::schichtplan::{wechselpunkte, Posten};
     let Some(z) = wechsel_zeitpunkt(minute) else {
         return Ok(None);
     };
