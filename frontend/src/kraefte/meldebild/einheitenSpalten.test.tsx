@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react';
 import { renderMitProviders } from '../../test/utils';
 import type { RueckmeldungAnzeige } from '../meldebildRaster';
 import {
+  EinheitZelle,
   FahrzeugChips,
   KraefteZelle,
   LageZelle,
@@ -62,6 +63,41 @@ const ctx = (teil: Partial<EinheitenSpaltenKontext> = {}): EinheitenSpaltenKonte
   sprungGesperrt: () => false,
   personalBekannt: true,
   ...teil,
+});
+
+describe('Spalte Einheit', () => {
+  const imAbschnitt = {
+    key: 'eh-1',
+    tiefe: 0,
+    zeile: { ...einheit, zusatz: 'Staffel', abschnitt: 'EA Nord' },
+  };
+
+  it('der Abschnitt im Nebentext führt auf seinen Abschnitt (LLH-2275)', () => {
+    renderMitProviders(
+      <EinheitZelle zeile={imAbschnitt} ctx={ctx({ abschnittVon: () => 5 })} onOeffne={() => {}} />,
+    );
+    expect(screen.getByRole('link', { name: 'EA Nord' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=5',
+    );
+    expect(document.querySelector('[data-lfh="kraeftebaum-nebentext"]')).toHaveTextContent(
+      'Staffel · EA Nord',
+    );
+  });
+
+  it('ohne Recht auf Einsatzabschnitte steht der Abschnitt als Text', () => {
+    renderMitProviders(
+      <EinheitZelle
+        zeile={imAbschnitt}
+        ctx={ctx({
+          abschnittVon: () => 5,
+          sprungGesperrt: (m) => m === 'einsatzabschnitte',
+        })}
+      />,
+    );
+    expect(screen.getByText('Staffel · EA Nord')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'EA Nord' })).toBeNull();
+  });
 });
 
 describe('Spalte Lage', () => {

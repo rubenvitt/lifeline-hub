@@ -732,6 +732,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittVon: (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
     }),
     [
       einsatzId,
@@ -742,6 +743,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittJeEinheit,
     ],
   );
   const spalten = useMemo(() => einheitenSpalten(spaltenKontext, oeffne), [spaltenKontext, oeffne]);
@@ -1329,6 +1331,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugStatus={fahrzeugStatus}
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
+        abschnittVon={spaltenKontext.abschnittVon}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         onSchliessen={() => {
           setBlickKey(null);

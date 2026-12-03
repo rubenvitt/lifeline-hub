@@ -7,7 +7,7 @@ import { KennungsLink } from '../../components/kennungsLink';
 import { MODUL_AUFTRAEGE_GESPERRT } from '../../components/nurAnsicht';
 import { monoStil, schriftStil, Status, useRollen } from '../../components/instrument';
 import { statusFlaeche } from '../../components/instrument/statusFlaeche';
-import { auftraegePfad } from '../../routing/deeplinks';
+import { auftraegePfad, einsatzabschnittePfad } from '../../routing/deeplinks';
 import KraeftebaumZelle, { type SprungGesperrt } from '../KraeftebaumZelle';
 import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
 import { fahrzeugChips, type ListenZeile } from './einheitenliste';
@@ -31,6 +31,11 @@ export interface EinheitenSpaltenKontext {
   sprungGesperrt: SprungGesperrt;
   /** Ohne Freigabe oder Liste des Personals ist jede Stärke unbekannt, nie 0 (LLH-1462). */
   personalBekannt: boolean;
+  /**
+   * Wirksamer Abschnitt einer Einheit (`abschnittDerEinheit`): Ziel ihres Abschnittsnamens
+   * (LLH-2275). Fehlt er, steht der Name als Text.
+   */
+  abschnittVon?: (einheitId: number) => number | null;
 }
 
 function echteEinheit(z: RasterZeile): boolean {
@@ -62,7 +67,19 @@ export function EinheitZelle({
   onOeffne?: (key: string) => void;
 }) {
   const z = l.zeile;
-  const zusatz = [z.zusatz, z.abschnitt].filter(Boolean).join(' · ') || null;
+  // Der Abschnitt ist das andere Ende der Zuordnung (LLH-2275): sein Name führt auf ihn. Der
+  // Anker bedient den Klick allein, der Zeilenklick öffnet weiter den Seitenblick.
+  const abschnittId = z.einheitId != null ? (ctx.abschnittVon?.(z.einheitId) ?? null) : null;
+  const abschnittZiel =
+    abschnittId != null && !ctx.sprungGesperrt('einsatzabschnitte')
+      ? einsatzabschnittePfad(ctx.einsatzId, { abschnitt: abschnittId })
+      : null;
+  const abschnitt =
+    z.abschnitt && abschnittZiel ? (
+      <KennungsLink to={abschnittZiel}>{z.abschnitt}</KennungsLink>
+    ) : (
+      z.abschnitt
+    );
   return (
     <span
       data-lfh="einheit-zelle"
@@ -70,10 +87,11 @@ export function EinheitZelle({
       style={{ display: 'block', paddingInlineStart: l.tiefe * EINZUG_PX }}
     >
       <KraeftebaumZelle
-        zeile={{ ...z, zusatz }}
+        zeile={z}
         einsatzId={ctx.einsatzId}
         gesperrt={ctx.sprungGesperrt}
         onName={onOeffne ? () => onOeffne(l.key) : undefined}
+        abschnitt={abschnitt}
       />
     </span>
   );

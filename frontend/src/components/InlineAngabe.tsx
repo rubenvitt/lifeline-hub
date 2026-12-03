@@ -11,6 +11,8 @@ import {
   type Ref,
 } from 'react';
 import { useErstBeiBedarf } from './useErstBeiBedarf';
+import { KennungsLink } from './kennungsLink';
+import { WORTUMBRUCH_STIL } from '../anzeige/wortumbruch';
 import { Button, Popover, Space } from 'antd';
 import { useAngabeForm, type OffeneAngabe } from './angabeForm';
 import { FeldFehler, SperrStelle, Stapel, useSperrSammler } from './instrument';
@@ -119,6 +121,16 @@ import {
  * die Sprache von `BearbeitbaresPaneel` (Knopf mit dem Wort, Name „… bearbeiten“, Fokus kehrt
  * dorthin zurück). Name und Beschreibung bleiben die des Wertknopfs, die leere Angabe behält ihre
  * Aufforderung „… eintragen“. Steckt ohne den Modus ein Ziel im Wertknopf, warnt die Entwicklung.
+ *
+ * ── DAS ANDERE ENDE EINER VERKNÜPFUNG (LLH-2275) ──────────────────────────────────────
+ *
+ * Nennt die Anzeige das andere Ende einer Verknüpfung (Fahrzeug einer Person, Einheit eines
+ * Fahrzeugs, Abschnitt einer Einheit), führt sie mit `verweis` auf dessen Ansicht
+ * (`frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“). Der Name steht dann als Link
+ * (`KennungsLink`), nicht im Wertknopf; daneben steht ein Stift-Knopf mit dem Namen der
+ * Bearbeitung („Fahrzeug zu Anna bearbeiten“). Der Stift statt des Worts „Bearbeiten“ hält die
+ * Listenzeile einzeilig (Vorbild `kraefte/EinsatzfunktionZelle.tsx`, LLH-1791). Ohne
+ * Schreibrecht steht nur der Link, leer die Aufforderung wie sonst.
  */
 
 /** Bedienziele, die nicht im Wertknopf stehen dürfen (ein Knopf ist nie Hülle eines Ziels). */
@@ -236,6 +248,12 @@ export interface InlineAngabeProps<T> {
    * Bedienzielen“).
    */
   bearbeitenDaneben?: boolean;
+  /**
+   * Ziel des anderen Endes einer Verknüpfung (Pfad aus `routing/deeplinks.ts`, LLH-2275): die
+   * Anzeige steht als Link darauf, daneben ein Stift-Knopf (Dateikopf, „Das andere Ende einer
+   * Verknüpfung“). `undefined`, solange das Ziel unbekannt ist: dann wie ohne.
+   */
+  verweis?: string;
 }
 
 /**
@@ -287,6 +305,22 @@ export function wertAngabeStil(token: {
   };
 }
 
+/**
+ * Stift neben dem Link des anderen Endes (LLH-2275): quadratisch auf der kleinen Steuerhöhe wie
+ * der Stift der Funktionszelle (`kraefte/EinsatzfunktionZelle.tsx`, `stiftStil`). Rein und
+ * exportiert, aufgelöste Tokens.
+ */
+export function verweisStiftStil(token: { controlHeightSM: number }): CSSProperties {
+  return {
+    minWidth: token.controlHeightSM,
+    minHeight: token.controlHeightSM,
+    flex: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  };
+}
+
 export function InlineAngabe<T>({
   etikett,
   kennung,
@@ -310,6 +344,7 @@ export function InlineAngabe<T>({
   praesenz,
   ohneFremdHinweis = false,
   bearbeitenDaneben = false,
+  verweis,
 }: InlineAngabeProps<T>) {
   const [bearbeitet, setBearbeitet] = useState(false);
   const popoverBereit = useErstBeiBedarf(bearbeitet);
@@ -557,7 +592,7 @@ export function InlineAngabe<T>({
   // Gelesen am DOM, weil die Anzeige ein beliebiger Knoten ist; je Instanz nur einmal.
   const zielGewarntRef = useRef(false);
   useEffect(() => {
-    if (!import.meta.env.DEV || zielGewarntRef.current || bearbeitenDaneben) return;
+    if (!import.meta.env.DEV || zielGewarntRef.current || bearbeitenDaneben || verweis) return;
     if (!document.getElementById(wertId)?.querySelector(ZIEL_IN_ANZEIGE)) return;
     zielGewarntRef.current = true;
     console.warn(
@@ -569,7 +604,7 @@ export function InlineAngabe<T>({
   if (!darfSchreiben && !bearbeitet)
     return ausloeser ? null : (
       <>
-        {leer(wert) ? '—' : anzeige}
+        {leer(wert) ? '—' : verweis ? <KennungsLink to={verweis}>{anzeige}</KennungsLink> : anzeige}
         {praesenzZeile}
       </>
     );
@@ -951,6 +986,42 @@ export function InlineAngabe<T>({
             Bearbeiten
           </Button>
         </Stapel>
+        {sperrHinweis}
+        {hinweis}
+        {bearbeitet ? null : praesenzZeile}
+      </>,
+    );
+  }
+
+  if (verweis) {
+    return mitPopover(
+      <>
+        {/* Link und Stift stehen ≥ 8 / ≥ 16 px auseinander (LFH-630): `paddingXS` = 8 in kompakt.
+            Ohne Umbruch der Reihe: bricht der Name um, steht der Stift neben ihm statt allein in
+            einer eigenen Zeile darunter. */}
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: token.paddingXS,
+            minWidth: 0,
+            maxWidth: '100%',
+          }}
+        >
+          <KennungsLink id={wertId} to={verweis} style={{ minWidth: 0, ...WORTUMBRUCH_STIL }}>
+            {anzeige}
+          </KennungsLink>
+          <Button
+            ref={knopfRef}
+            type="text"
+            disabled={isGesperrt}
+            aria-label={`${name} bearbeiten`}
+            aria-describedby={wertBeschreibung}
+            onClick={oeffnen}
+            icon={<IconStift />}
+            style={verweisStiftStil(token)}
+          />
+        </span>
         {sperrHinweis}
         {hinweis}
         {bearbeitet ? null : praesenzZeile}

@@ -52,7 +52,7 @@ import Koerperschema, { KoerperschemaMini } from './koerperschema/Koerperschema'
 import PatKennzeichen from './PatKennzeichen';
 import { AnlassPaneel, MassnahmePaneel, TransportPaneel } from './PatientenkopfPaneele';
 import { istAngetroffen } from './personenBilanz';
-import { ZustandSchreiben } from './personenSpalten';
+import { UhsVerweis, ZustandSchreiben } from './personenSpalten';
 import { SichtungFelder, useSaveSichtung, type SichtungWerte } from './SichtungDialog';
 import { useSavePersonEintrag, vormerkungText } from './personEintragSpeichern';
 import { useVerbleibFelder } from './VerbleibErfassung';
@@ -317,8 +317,12 @@ export default function Patientenkopf({
               <span data-lfh="aufenthalt">
                 {person.aufenthalt ? (
                   <>
-                    {person.aufenthalt.uhs_bezeichnung} ·{' '}
-                    {person.aufenthalt.platz_bezeichnung ?? 'Wartebereich'}
+                    <UhsVerweis
+                      einsatzId={einsatzId}
+                      uhsId={person.aufenthalt.uhs_id}
+                      name={person.aufenthalt.uhs_bezeichnung}
+                    />{' '}
+                    · {person.aufenthalt.platz_bezeichnung ?? 'Wartebereich'}
                     {person.aufenthalt.seit && (
                       <>
                         {' '}

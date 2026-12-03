@@ -1397,9 +1397,12 @@ describe('FahrzeugePage · Einheit, Abschnitt und Seit (LLH-1073)', () => {
     const { container } = render(einsatz(), [], { ...mitSeit, einheit_id: 2 }, [], EINHEITEN);
     await screen.findByText('Florian 1');
     const zeile = container.querySelector('[data-row-key="10"]') as HTMLElement;
-    expect(
-      await within(zeile).findByRole('button', { name: `${FELD} bearbeiten` }),
-    ).toHaveTextContent('Gruppe 1');
+    // Der Name führt auf die Einheit (LLH-2275), der Stift daneben öffnet die Auswahl.
+    await within(zeile).findByRole('button', { name: `${FELD} bearbeiten` });
+    expect(await within(zeile).findByRole('link', { name: 'Gruppe 1' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/einheiten/2',
+    );
     expect(within(zeile).getByText('EA Nord')).toBeInTheDocument();
     const seit = within(zeile).getByText(/1110/).closest('td')!;
     expect(seit).toHaveClass('lfh-zahl-spalte');
@@ -1436,9 +1439,12 @@ describe('FahrzeugePage · Einheit, Abschnitt und Seit (LLH-1073)', () => {
     await waehle(FELD, 'Zug 1 › Gruppe 1');
     await userEvent.click(screen.getByRole('button', { name: `${FELD} speichern` }));
     await waitFor(() => expect(anfragen).toEqual(['PUT 2/10']));
-    expect(
-      await within(zeile).findByRole('button', { name: `${FELD} bearbeiten` }),
-    ).toHaveTextContent('Gruppe 1');
+    // Der Name führt auf die Einheit (LLH-2275), der Stift daneben öffnet die Auswahl.
+    await within(zeile).findByRole('button', { name: `${FELD} bearbeiten` });
+    expect(await within(zeile).findByRole('link', { name: 'Gruppe 1' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/einheiten/2',
+    );
     expect(within(zeile).getByText('EA Nord')).toBeInTheDocument();
   });
 
@@ -2004,6 +2010,29 @@ describe('FahrzeugePage · Datenzustände', () => {
     await oeffneAuswahl(container, 'Kraft zur Besatzung …');
     expect(await screen.findByText('Keine freien Kräfte')).toBeInTheDocument();
     expect(screen.queryByText('Kräfte konnten nicht geladen werden')).not.toBeInTheDocument();
+  });
+
+  it('eine unbekannte Kraft wird ad hoc disponiert und auf das Fahrzeug gesetzt (LLH-2275)', async () => {
+    const aufrufe: string[] = [];
+    const { container } = zeige(
+      http.get('/api/incidents/7/vehicles', () => HttpResponse.json([ef])),
+      http.post('/api/incidents/7/personnel', async ({ request }) => {
+        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json({ id: 91, name: 'Neu Nina' });
+      }),
+      http.put('/api/incidents/7/vehicles/:efId/crew/:epId', ({ params }) => {
+        aufrufe.push(`PUT ${String(params.efId)}/${String(params.epId)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await screen.findByText('Florian 1');
+    await klappeZeileAuf(container);
+    await oeffneAuswahl(container, 'Kraft zur Besatzung …');
+    await userEvent.keyboard('Neu Nina');
+    await userEvent.click(await screen.findByText('„Neu Nina“ als Person anlegen'));
+    await waitFor(() => expect(aufrufe).toHaveLength(2));
+    expect(aufrufe[0]).toBe('POST {"adhoc":{"name":"Neu Nina"}}');
+    expect(aufrufe[1]).toBe('PUT 10/91');
   });
 });
 

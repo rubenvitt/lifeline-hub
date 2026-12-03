@@ -32,7 +32,12 @@ import {
   storniereDisposition,
   type AdhocEingabe,
 } from '../api/einsatzFahrzeuge';
-import { listeEinsatzPersonal } from '../api/einsatzPersonal';
+import {
+  disponiereAdhoc as disponiereAdhocPerson,
+  listeEinsatzPersonal,
+} from '../api/einsatzPersonal';
+import { AnlegenFehler, useAnlegenInAuswahl } from '../components/anlegenInAuswahl';
+import { KennungsLink } from '../components/kennungsLink';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
 import type { EinsatzFahrzeug, EinsatzPersonal, EntlassungVorzustand, Staerke } from '../api/types';
@@ -52,6 +57,7 @@ import {
   kraefteuebersichtPfad,
   FAHRZEUGE_ANSICHT_ERLAUBT,
   type FahrzeugeAnsicht,
+  einsatzkraftPfad,
 } from '../routing/deeplinks';
 import { gibFahrzeugFrei, listeEinheiten, ordneFahrzeugZu } from '../api/einheiten';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -171,12 +177,17 @@ function BesatzungsStaerkeBadge({ crew, soll }: { crew: EinsatzPersonal[]; soll:
  * Abgelehntes Zuordnen steht unter dem Auswahlfeld, abgelehntes Lösen an der Kraft (LFH-1077,
  * `frontend/AGENTS.md`, „Rückwege und Fehler“).
  */
+/** Auswahlwert des Eintrags „„…“ als Person anlegen“ (LLH-2275); keine Kraft hat eine negative ID. */
+const ANLEGEN_KRAFT = -2;
+
 function BesatzungsBlock({
+  einsatzId,
   ef,
   personal,
   darfSchreiben,
   freiInhalt,
   onZuordnen,
+  onAnlegen,
   onFreigeben,
   crewZeilen,
   laeuft,
@@ -188,6 +199,7 @@ function BesatzungsBlock({
   gesperrt,
   unbekannt,
 }: {
+  einsatzId: number;
   ef: EinsatzFahrzeug;
   personal: EinsatzPersonal[];
   darfSchreiben: boolean;
@@ -198,6 +210,11 @@ function BesatzungsBlock({
    */
   freiInhalt: string;
   onZuordnen: (epId: number) => void;
+  /**
+   * Eine Kraft, die es im Einsatz noch nicht gibt, ad hoc disponieren und auf das Fahrzeug setzen
+   * (LLH-2275, „Eine Verknüpfung steht an beiden Enden“, Punkt 4). Lehnt bei Ablehnung ab.
+   */
+  onAnlegen: (name: string) => Promise<unknown>;
   onFreigeben: (epId: number, name: string) => void;
   /**
    * Die Besatzung dieses Fahrzeugs samt gehaltener Zeilen (LLH-1924, Spec `bedien-muster`,
@@ -231,6 +248,13 @@ function BesatzungsBlock({
   unbekannt?: string;
 }) {
   const { token } = theme.useToken();
+  const anlegen = useAnlegenInAuswahl<number, unknown>({
+    sache: 'Person',
+    wert: ANLEGEN_KRAFT,
+    darfAnlegen: darfSchreiben,
+    vorhandene: personal.map((p) => p.name),
+    anlegen: onAnlegen,
+  });
   if (gesperrt || unbekannt) {
     return (
       <div data-lfh="besatzung-block" style={{ paddingLeft: token.paddingSM }}>
@@ -294,9 +318,13 @@ function BesatzungsBlock({
                 }}
               >
                 <Space size={token.marginSM} wrap>
-                  <Typography.Text type={geloest ? 'secondary' : undefined}>
-                    {m.name}
-                  </Typography.Text>
+                  {/* Der Name führt auf die Personenansicht (LLH-2275, Rückverweis); gelöst steht er
+                      als Text, die Zeile hält nur noch ihre Stelle. */}
+                  {geloest ? (
+                    <Typography.Text type="secondary">{m.name}</Typography.Text>
+                  ) : (
+                    <KennungsLink to={einsatzkraftPfad(einsatzId, m.id)}>{m.name}</KennungsLink>
+                  )}
                   {/* Gehalten steht hier „Rückgängig“, weit weg vom Knopf, den ein zweiter Tipp
                       trifft (LLH-1924). */}
                   <span style={{ display: 'inline-grid' }}>
@@ -369,13 +397,24 @@ function BesatzungsBlock({
           className={FELD_KLASSE}
           style={{ maxWidth: 'var(--lfh-feld-mittel)', marginTop: token.marginSM }}
         >
-          <Select
+          <Select<number>
             placeholder="Kraft zur Besatzung …"
+            aria-label={`Kraft zur Besatzung von ${ef.funkrufname ?? 'Fahrzeug'}`}
             value={null}
+            loading={anlegen.laeuft}
             notFoundContent={freiInhalt}
-            options={frei.map((p) => ({ value: p.id, label: p.name }))}
-            onSelect={(epId) => onZuordnen(Number(epId))}
+            showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
+            options={[
+              ...frei.map((p) => ({ value: p.id, label: p.name })),
+              ...(anlegen.eintrag ? [anlegen.eintrag] : []),
+            ]}
+            onSelect={(epId) => {
+              if (anlegen.waehle(epId)) return;
+              anlegen.raeume();
+              onZuordnen(Number(epId));
+            }}
           />
+          <AnlegenFehler sache="Person" fehler={anlegen.fehler} />
         </div>
       )}
       {zuordnenFehler && (
@@ -736,6 +775,19 @@ function FahrzeugeInhalt() {
     onError: (e, v) => zuordnenFehler.melde(v.efId, e, 'Zuordnen fehlgeschlagen'),
   });
   /**
+   * Eine neue Kraft aus der Besatzungsauswahl (LLH-2275): ad hoc disponieren, dann auf das Fahrzeug.
+   * Zwei Schritte, weil der Ad-hoc-Weg kein Fahrzeug kennt; scheitert der zweite, steht die Kraft
+   * frei im Einsatz und der Grund unter der Auswahl.
+   */
+  async function besatzungAdhoc(efId: number, name: string) {
+    const ep = await disponiereAdhocPerson(einsatzId, { name });
+    try {
+      await ordneBesatzungZu(einsatzId, efId, ep.id);
+    } finally {
+      invalidate();
+    }
+  }
+  /**
    * Einheit eines Fahrzeugs über die Zuordnungswege des Moduls Einheiten (design.md D2): Wechsel =
    * PUT auf die neue Einheit (der Server hängt um und meldet beide), Leeren = DELETE über die
    * bisherige, unverändert = nichts (das hält schon `InlineAngabe`). Beim Wechsel kommt die
@@ -1087,6 +1139,8 @@ function FahrzeugeInhalt() {
             filter: filterAus(einheitName),
             render: (_: unknown, ef: EinsatzFahrzeug) => (
               <EinheitAngabe
+                einsatzId={einsatzId}
+                darfAnlegen
                 kennung={ef.funkrufname}
                 wert={ef.einheit_id ?? null}
                 optionen={einheitOptionen}
@@ -1442,11 +1496,13 @@ function FahrzeugeInhalt() {
                 inhalt: (ef) => (
                   <>
                     <BesatzungsBlock
+                      einsatzId={einsatzId}
                       ef={ef}
                       personal={personal}
                       darfSchreiben={darfSchreiben}
                       freiInhalt={besatzungInhalt}
                       onZuordnen={(epId) => besatzungZuMutation.mutate({ efId: ef.id, epId })}
+                      onAnlegen={(name) => besatzungAdhoc(ef.id, name)}
                       onFreigeben={(epId) => {
                         const person = personal.find((p) => p.id === epId);
                         if (person) besatzungFreiMutation.mutate({ efId: ef.id, person });

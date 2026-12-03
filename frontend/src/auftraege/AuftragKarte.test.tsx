@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import type { Auftrag } from '../api/types';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
+import { neuerQueryClient } from '../test/utils';
 import AuftragKarte from './AuftragKarte';
 
 /**
@@ -55,14 +57,17 @@ const auftrag = (over: Partial<Auftrag> = {}): Auftrag => ({
 });
 
 function renderKarte(a: Auftrag) {
+  // QueryClient: die Empfänger lesen die Modulfreigaben für ihre Rückverweise (LLH-2275).
   return render(
-    <AntApp>
-      <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
-        <MemoryRouter>
-          <AuftragKarte auftrag={a} einsatzId={5} />
-        </MemoryRouter>
-      </AnzeigeKonventionenProvider>
-    </AntApp>,
+    <QueryClientProvider client={neuerQueryClient()}>
+      <AntApp>
+        <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
+          <MemoryRouter>
+            <AuftragKarte auftrag={a} einsatzId={5} />
+          </MemoryRouter>
+        </AnzeigeKonventionenProvider>
+      </AntApp>
+    </QueryClientProvider>,
   );
 }
 
@@ -113,13 +118,15 @@ describe('AuftragKarte — Kontextmenü (LLH-1598)', () => {
     fireEvent.contextMenu(el, { clientX: 20, clientY: 20, button: 2 });
   const zeige = (a: Auftrag, props: Partial<ComponentProps<typeof AuftragKarte>>) =>
     render(
-      <AntApp>
-        <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
-          <MemoryRouter>
-            <AuftragKarte auftrag={a} einsatzId={5} darfSchreiben {...props} />
-          </MemoryRouter>
-        </AnzeigeKonventionenProvider>
-      </AntApp>,
+      <QueryClientProvider client={neuerQueryClient()}>
+        <AntApp>
+          <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
+            <MemoryRouter>
+              <AuftragKarte auftrag={a} einsatzId={5} darfSchreiben {...props} />
+            </MemoryRouter>
+          </AnzeigeKonventionenProvider>
+        </AntApp>
+      </QueryClientProvider>,
     );
 
   it('offener Auftrag: Knöpfe vor Berichtigen, „Auftrag aufheben“ rot hinter dem Trenner', async () => {

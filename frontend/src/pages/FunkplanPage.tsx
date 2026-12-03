@@ -46,6 +46,7 @@ import {
   einsatzabschnittePfad,
   einsatzdatenPfad,
   fahrzeugePfad,
+  funkplanPfad,
   kommunikationsplanPfad,
   befehlDetailPfad,
   lageberichtDetailPfad,
@@ -1023,12 +1024,13 @@ export default function FunkplanPage() {
             <LueckenZeile
               titel="Einsatzlokale Sprechgruppen ohne Zuordnung"
               luecke={luecken.lokaleSprechgruppenOhneZuordnung}
-              // Kein Ziel: eine Sprechgruppe hat keine eigene Seite, zugeordnet wird am Abschnitt,
-              // an der Einheit bzw. an der Führungsstelle (`SprechgruppenPicker`).
+              // Eine Sprechgruppe hat keine eigene Seite; ihre Ansicht ist die Zeile der
+              // Kanalbelegung (LLH-2275, „Eine Verknüpfung steht an beiden Enden“). Zugeordnet
+              // wird am Abschnitt, an der Einheit bzw. an der Führungsstelle (`SprechgruppenPicker`).
               treffer={(s) => ({
                 key: s.id,
                 name: s.bezeichnung,
-                ziel: null,
+                ziel: funkplanPfad(einsatzId, { ansicht: 'sprechgruppen' }),
                 element: `sg-${s.id}`,
               })}
               onWahl={onLueckenWahl}
