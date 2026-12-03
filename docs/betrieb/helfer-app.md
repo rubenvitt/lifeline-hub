@@ -151,5 +151,6 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
   `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
 
 Wo die App sendet: nur an den Server ihrer Kopplung und nur mit deren Sitzung. Auf Android liest
-dazu der Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung. Das Gerät hält nur
-die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht nirgends.
+dazu der Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung.
+Das Gerät hält nur die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht
+nirgends.

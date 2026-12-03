@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import type { EinsatzAnzeige } from '../../api/types';
-import EinsatzHelfer, { ORTUNG_AUS_TEXT } from './EinsatzHelfer';
+import EinsatzHelfer from './EinsatzHelfer';
 
 /** Den Inhalt des QR-Codes kann jsdom nicht lesen: das Doppel legt ihn offen. */
 vi.mock('qrcode.react', () => ({
@@ -26,6 +26,7 @@ const helfer = (id: number, state: string, extra: Record<string, unknown> = {}) 
   is_tracker: false,
   paused: false,
   person_requested: false,
+  wants_tracking: true,
   target: ZIEL,
   ...extra,
 });
@@ -130,11 +131,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(within(blatt).getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('sperrt „Helfer einladen“ mit Grund, wenn die Ortung der Organisation aus ist', async () => {
+  it('lässt „Helfer einladen“ auch ohne Ortung der Organisation zu', async () => {
     stelleBereit({ tracking_enabled: false });
     rendern();
-    expect(await screen.findByText(ORTUNG_AUS_TEXT)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Helfer einladen/ })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /Helfer einladen/ })).toBeEnabled();
   });
 
   it('ordnet wartende vor angemeldeten Helfern', async () => {
@@ -238,24 +238,66 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     });
   });
 
-  it('nennt den Grund, wenn der Server die Person ohne Wunsch der Kraft ablehnt', async () => {
-    stelleBereit({
-      helpers: [helfer(2, 'unbestaetigt', { person_requested: true })],
-      person_tracking_allowed: true,
-      bestaetigen: () =>
-        HttpResponse.json(
-          { error: 'Keine Person', reason: 'person_not_requested' },
-          { status: 422 },
-        ),
+  it('bietet „Ortungsgerät“ nicht an, wenn die Kraft keine Ortung gewählt hat', async () => {
+    const { aufrufe } = stelleBereit({
+      helpers: [helfer(2, 'unbestaetigt', { wants_tracking: false })],
     });
     rendern();
     await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByTitle('Kraft 2');
+    const haken = within(dialog).getByRole('checkbox');
+    expect(haken).toBeDisabled();
+    expect(haken).not.toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
-    expect(
-      await within(dialog).findByText(/Die Kraft hat keine Personenortung gewählt/),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({
+      is_tracker: false,
+      expected_target: { kind: 'vehicle', id: 7 },
+    });
+  });
+
+  it('wählt „Ortungsgerät“ ohne Ziel weder vor noch an, erst mit gewähltem Ziel', async () => {
+    const { aufrufe } = stelleBereit({ helpers: [helfer(2, 'unbestaetigt', { target: null })] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    const haken = within(dialog).getByRole('checkbox');
+    expect(haken).toBeDisabled();
+    expect(haken).not.toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({ is_tracker: false });
+  });
+
+  it('gibt „Ortungsgerät“ frei, sobald die Leitung einem Helfer ohne Ziel eines wählt', async () => {
+    const { aufrufe } = stelleBereit({ helpers: [helfer(2, 'unbestaetigt', { target: null })] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ziel' }));
+    await userEvent.click(await screen.findByTitle('Einheit Zug 1'));
+    const haken = within(dialog).getByRole('checkbox');
+    await waitFor(() => expect(haken).toBeEnabled());
+    await userEvent.click(haken);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({ is_tracker: true, target: { kind: 'unit', id: 4 } });
+  });
+
+  it('schickt die Person einer aufgenommenen Kraft beim Ändern wieder mit', async () => {
+    const { aufrufe } = stelleBereit({
+      helpers: [helfer(5, 'aktiv', { person: { id: 31, name: 'Anna Berg' } })],
+      person_tracking_allowed: false,
+    });
+    rendern();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Aktionen zu Helfer Kraft 5' }),
+    );
+    await userEvent.click(await screen.findByText('Ändern …'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toMatchObject({ person_id: 31 });
   });
 
   it('fragt vor einer neuen Einladung, solange eine gültige besteht', async () => {

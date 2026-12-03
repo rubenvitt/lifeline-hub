@@ -11,7 +11,12 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
 - **Nur der Server der Kopplung:** die App sendet an keinen anderen Server und nur mit der
   Sitzung dieser Kopplung. Einzige Ausnahme ist der Updater (LLH-2373, ADR-0150): er liest
   `helfer.json` und lädt die APK nur von GitHub (`Updateentscheidung.ERLAUBTE_HOSTS`, eigene
-  Vertrauensregel in `network_security_config.xml`), ohne Sitzung, ohne Daten der Kopplung.
+  Vertrauensregel in `network_security_config.xml`), ohne Sitzung, Geräteschlüssel oder Daten der
+  Kopplung und des Profils.
+- **Heimat und Profil** (ADR-0153): die Heimat (Serveradresse der Einrichtung) und der Geräteschlüssel
+  bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel verschlüsselt mit einem
+  Schlüssel aus dem Android Keystore (wie die Sitzung, keine Sicherung). Das Profil (Name,
+  Qualifikationen, Telefon) liegt nur auf dem Handy; der Server sieht es erst mit einer Anmeldung.
 - **Ortung** (ADR-0101): nur ein Vordergrund-Dienst vom Typ `location`, nie
   `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund;
   sichtbar durch die Benachrichtigung des Dienstes. Kein Verlauf, nur die letzte Position, nur im

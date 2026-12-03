@@ -18,6 +18,7 @@ const helfer = (id: number, state: HelferAnzeige['state'], created_at: string, e
     is_tracker: false,
     paused: false,
     person_requested: false,
+    wants_tracking: true,
     ...extra,
   }) as HelferAnzeige;
 

@@ -893,7 +893,7 @@ pub async fn reaktivieren(
 /// Kartenrecht; die anderen Ansichten haben ihr eigenes Gate (LLH-1164, LLH-1178, LLH-1182).
 /// Fan-out für das Entlassen (LLH-1079) und das Ändern der Angaben (LLH-1067, design.md D5).
 #[derive(Debug, Default)]
-struct Betroffen {
+pub(crate) struct Betroffen {
     /// Den Vermerk „nicht mehr disponiert“ liest die Führungsstelle; sie hängt an `einsatz`
     /// (wie das getragene Fahrzeug in LFH-1106). Ihren Namen friert sie selbst ein, ein
     /// geänderter Name erreicht sie nicht.
@@ -913,7 +913,7 @@ struct Betroffen {
 impl Betroffen {
     /// Beim Entlassen vor dem Lösen gefragt. Schadensbezug, Auftrag und Bestätigungen bleiben
     /// unverändert und melden nichts.
-    async fn load_entlassen_tx(
+    pub(crate) async fn load_entlassen_tx(
         conn: &mut sqlx::SqliteConnection,
         einsatz_id: i64,
         ep_id: i64,
@@ -966,7 +966,7 @@ impl Betroffen {
     }
 
     /// Nach dem Commit: je betroffene Ansicht ihr Ereignis.
-    async fn melden(&self, state: &AppState, einsatz_id: i64) {
+    pub(crate) async fn melden(&self, state: &AppState, einsatz_id: i64) {
         if self.einsatzleiter {
             crate::routes::einsatz::kopf_geaendert(state, einsatz_id).await;
         }

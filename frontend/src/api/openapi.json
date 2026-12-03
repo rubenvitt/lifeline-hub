@@ -1512,7 +1512,14 @@
           "nachbereitung_frist_geaendert",
           "sicherung_heruntergeladen",
           "einsatzleitung_bestimmt",
-          "passkeys_entfernt"
+          "passkeys_entfernt",
+          "helfergeraet_einladung_angelegt",
+          "helfergeraet_einladung_widerrufen",
+          "helfergeraet_freigeschaltet",
+          "helfergeraet_abgelehnt",
+          "helfergeraet_gesperrt",
+          "helfergeraet_entsperrt",
+          "helfergeraet_entfernt"
         ]
       },
       "AdressatKategorie": {
@@ -11859,6 +11866,15 @@
           }
         }
       },
+      "GeraetZustand": {
+        "type": "string",
+        "description": "Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in\nMigration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.",
+        "enum": [
+          "pending",
+          "approved",
+          "blocked"
+        ]
+      },
       "GeraeteUebersicht": {
         "type": "object",
         "description": "Geräteübersicht der Einsatzleitung.",
@@ -11979,7 +11995,10 @@
           "is_tracker",
           "paused",
           "expires_at",
-          "created_at"
+          "created_at",
+          "qualifications",
+          "via_device",
+          "wants_tracking"
         ],
         "properties": {
           "created_at": {
@@ -12026,6 +12045,20 @@
             "type": "boolean",
             "description": "Die Kraft hat „Mich als Person orten“ gewählt."
           },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil."
+          },
           "state": {
             "$ref": "#/components/schemas/HelferStatus"
           },
@@ -12038,6 +12071,14 @@
                 "type": "null"
               }
             ]
+          },
+          "via_device": {
+            "type": "boolean",
+            "description": "Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR."
+          },
+          "wants_tracking": {
+            "type": "boolean",
+            "description": "Die Kraft hat „Mich orten lassen“ gewählt."
           }
         }
       },
@@ -12100,6 +12141,162 @@
           "signed_out"
         ]
       },
+      "HelferGeraetAntrag": {
+        "type": "object",
+        "description": "Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal.",
+        "required": [
+          "key",
+          "state"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "`llh_hg_…`; die App legt ihn im Schlüsselbund ab und sendet ihn als\n`Authorization: Bearer`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
+      },
+      "HelferGeraetAnzeige": {
+        "type": "object",
+        "description": "Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin.",
+        "required": [
+          "id",
+          "name",
+          "device_name",
+          "shared",
+          "state",
+          "requested_at"
+        ],
+        "properties": {
+          "device_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`])."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name, den die Person beim Antrag angegeben hat."
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "UTC im SQLite-Format."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Geteiltes Gerät (Bereitschaftsgerät): kein Profil am Handy."
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          },
+          "switched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zuletzt freigeschaltet, gesperrt oder entsperrt; fehlt bei einem Antrag."
+          }
+        }
+      },
+      "HelferGeraetEinladung": {
+        "type": "object",
+        "description": "Antwort auf das Anlegen des Org-QR. Den Code trägt nur sie, einmal.",
+        "required": [
+          "code",
+          "url"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Der Code (8 Zeichen)."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`https://<server>/helfer-org#<CODE>`, wenn der Server seine öffentliche Adresse kennt;\nheute immer `null`, der Client baut die Adresse aus seinem Origin."
+          }
+        }
+      },
+      "HelferGeraetEinsatz": {
+        "type": "object",
+        "description": "Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn\nund führende Stelle, kein weiterer Einsatzkopf.",
+        "required": [
+          "id",
+          "keyword",
+          "started_at",
+          "relayed",
+          "reachable"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Einsatzstichwort; ohne Stichwort die Bezeichnung des Einsatzes."
+          },
+          "led_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der\ngekoppelten Gegenstelle (`instanz_kopplung.gegenueber_name`)."
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Einsatzort als Text; fehlt ohne Ort."
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem\neigenen Einsatz immer `true`."
+          },
+          "relayed": {
+            "type": "boolean",
+            "description": "Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung."
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Beginn (`begonnen_at`), UTC im SQLite-Format."
+          }
+        }
+      },
+      "HelferGeraetSelbstAnzeige": {
+        "type": "object",
+        "description": "Antwort auf `GET /api/helper-devices/me`.",
+        "required": [
+          "state",
+          "org_name",
+          "shared"
+        ],
+        "properties": {
+          "org_name": {
+            "type": "string",
+            "description": "Name der Organisation, bei der das Gerät beantragt ist."
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
+      },
       "HelferPerson": {
         "type": "object",
         "description": "Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung.",
@@ -12133,9 +12330,14 @@
         "required": [
           "helpers",
           "tracking_enabled",
-          "person_tracking_allowed"
+          "person_tracking_allowed",
+          "enrollment_open"
         ],
         "properties": {
+          "enrollment_open": {
+            "type": "boolean",
+            "description": "Selbstanmeldung aus der App (Helfergerät, ADR-0153): der Einsatz steht in der Liste der\nfreigeschalteten Geräte der Organisation."
+          },
           "helpers": {
             "type": "array",
             "items": {
@@ -12158,7 +12360,7 @@
           },
           "tracking_enabled": {
             "type": "boolean",
-            "description": "„Ortung im Einsatz“ der Organisation; aus: keine Einladung möglich."
+            "description": "„Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur\nohne Ortung (LLH-2391)."
           }
         }
       },
@@ -12237,21 +12439,26 @@
       },
       "HelferZielliste": {
         "type": "object",
-        "description": "Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne\nPersonen.",
+        "description": "Antwort von `POST /api/devices/helpers/targets` und von\n`GET /api/helper-devices/me/incidents/{id}/targets`: Einheiten und Fahrzeuge des Einsatzes,\nohne Personen, dazu die Ortung der Organisation.",
         "required": [
           "targets",
+          "tracking_allowed",
           "person_tracking_allowed"
         ],
         "properties": {
           "person_tracking_allowed": {
             "type": "boolean",
-            "description": "Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus."
+            "description": "Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus.\nOhne „Ortung im Einsatz“ immer `false`."
           },
           "targets": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HelferZielOption"
             }
+          },
+          "tracking_allowed": {
+            "type": "boolean",
+            "description": "„Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Mich orten\nlassen“ aus."
           }
         }
       },
@@ -12262,6 +12469,7 @@
           "state",
           "incident",
           "is_tracker",
+          "tracking_requested",
           "paused",
           "expires_at",
           "server_time"
@@ -12319,6 +12527,10 @@
                 "type": "null"
               }
             ]
+          },
+          "tracking_requested": {
+            "type": "boolean",
+            "description": "Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`).\nOhne startet die App keinen Ortungsdienst, auch nicht nach einem Neustart; Sendungen\nwären 403 `tracking_not_requested`."
           }
         }
       },

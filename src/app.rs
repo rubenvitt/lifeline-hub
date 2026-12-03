@@ -123,6 +123,11 @@ const AUTH_FINISH_BODY_MAX: usize = 16 * 1024;
 /// PKCE-`verifier` bis 128 Zeichen, Kopplungscode). Bemessen wie die Anmelde-Starts.
 const AUTH_CODE_BODY_MAX: usize = 4 * 1024;
 
+/// Body-Grenze der Helfer-Anmeldung mit Profil (Einlösen, Beitreten; LLH-2391): Code, Name,
+/// zehn Qualifikationen zu 60 Zeichen, Telefon und Ziel. Mit Mehrbyte-Zeichen und
+/// JSON-Escapes reichen 4 KiB nicht sicher.
+const HELFER_ANMELDUNG_BODY_MAX: usize = 16 * 1024;
+
 /// Body-Limit jeder Route ohne eigenes (LFH-1074, `src/AGENTS.md`, Eingabegrenzen). Kein
 /// legitimer JSON-Body erreicht es: ETB-Eingänge tragen höchstens 80 KB, die übrigen weniger.
 /// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
@@ -242,16 +247,73 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         .route(
             "/api/devices/helpers/redeem",
-            post(routes::helfer::einloesen).layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+            post(routes::helfer::einloesen).layer(DefaultBodyLimit::max(HELFER_ANMELDUNG_BODY_MAX)),
         )
         .route(
             "/api/devices/me",
             get(routes::helfer::zustand).put(routes::helfer::ziel_aendern),
         )
+        // Helfergerät (LLH-2391, ADR-0153): Verwaltung durch den Admin der Org, Antrag mit dem
+        // Org-QR (öffentlich, Rate-Limit je Quelle wie das Einlösen) und die Routen mit dem
+        // Geräteschlüssel (`helfer::geraet::HELFERGERAET_ROUTEN`, kein `CurrentUser`).
+        .route("/api/helper-devices", get(routes::helfer_geraet::liste))
+        .route(
+            "/api/helper-devices/invitations",
+            post(routes::helfer_geraet::einladung_anlegen),
+        )
+        .route(
+            "/api/helper-devices/invitations/revoke",
+            post(routes::helfer_geraet::einladung_widerrufen),
+        )
+        .route(
+            "/api/helper-devices/enroll",
+            post(routes::helfer_geraet::beantragen)
+                .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+        )
+        .route("/api/helper-devices/me", get(routes::helfer_geraet::selbst))
+        .route(
+            "/api/helper-devices/me/qualifications",
+            get(routes::helfer_geraet::katalog),
+        )
+        .route(
+            "/api/helper-devices/me/incidents",
+            get(routes::helfer_geraet::einsaetze),
+        )
+        .route(
+            "/api/helper-devices/me/incidents/{id}/targets",
+            get(routes::helfer_geraet::ziele),
+        )
+        .route(
+            "/api/helper-devices/me/incidents/{id}/join",
+            post(routes::helfer_geraet::beitreten)
+                .layer(DefaultBodyLimit::max(HELFER_ANMELDUNG_BODY_MAX)),
+        )
+        .route(
+            "/api/helper-devices/{id}",
+            delete(routes::helfer_geraet::entfernen),
+        )
+        .route(
+            "/api/helper-devices/{id}/confirm",
+            post(routes::helfer_geraet::freischalten),
+        )
+        .route(
+            "/api/helper-devices/{id}/reject",
+            post(routes::helfer_geraet::ablehnen),
+        )
+        .route(
+            "/api/helper-devices/{id}/deactivate",
+            post(routes::helfer_geraet::sperren),
+        )
+        .route(
+            "/api/helper-devices/{id}/reactivate",
+            post(routes::helfer_geraet::entsperren),
+        )
         .route(
             "/api/devices/me/position",
             put(routes::helfer::position_senden),
         )
+        // „Ich bin raus“ (LLH-2391): beendet die Kopplung und entlässt die Kraft.
+        .route("/api/devices/me/leave", post(routes::helfer::raus))
         // Helfer-App Stufe 2 (ADR-0111): eigene Aufträge lesen und quittieren.
         .route("/api/devices/me/tasks", get(routes::helfer::auftraege))
         .route(
@@ -1766,6 +1828,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/helpers/revoke",
             post(routes::helfer::alle_entfernen),
+        )
+        .route(
+            "/api/incidents/{id}/helpers/enrollment",
+            put(routes::helfer::selbstanmeldung_schalten),
         )
         .route(
             "/api/incidents/{id}/helpers/{gid}/confirm",

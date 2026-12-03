@@ -18,15 +18,12 @@ export const GRUND_TRACKER_TAKEN = 'tracker_taken';
 /** `reason` des 409 beim Bestätigen: der Helfer hat sein Ziel seit dem Öffnen geändert (LLH-2194). */
 export const GRUND_TARGET_CHANGED = 'target_changed';
 
-/** `reason` des 422 beim Bestätigen: Person zugeordnet, obwohl die Kraft keine Personenortung wollte. */
-export const GRUND_PERSON_NOT_REQUESTED = 'person_not_requested';
-
 /** Gültige Einladung (ohne Code) und alle Helfer des Einsatzes. */
 export function loadHelfer(einsatzId: number): Promise<HelferUebersicht> {
   return apiGet<HelferUebersicht>(basis(einsatzId));
 }
 
-/** Neue Einladung; ersetzt eine gültige alte. Der Code steht nur in dieser Antwort. 403: Ortung aus. */
+/** Neue Einladung; ersetzt eine gültige alte. Der Code steht nur in dieser Antwort. */
 export function createHelferEinladung(
   einsatzId: number,
   validMinutes: number,

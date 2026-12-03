@@ -114,6 +114,9 @@ Spec `eingabegrenzen`, Herleitung
   `app.rs`/`transfer.rs` (`tests/zulassung_guard.rs`):
   - Anmeldung, Zweitfaktor, Code-Einlösen, Koppeln (4 KiB), Passkey-Abschlüsse (16 KiB): enger,
     öffentlich.
+  - Helfer-Anmeldung mit Profil (`HELFER_ANMELDUNG_BODY_MAX`, 16 KiB): Einlösen einer
+    Helfer-Einladung und Beitreten über ein Helfergerät; zehn Qualifikationen mit Mehrbyte-Zeichen
+    passen nicht sicher in 4 KiB.
   - Uploads (`UPLOAD_BODY_MAX`), Logo (1 MiB + 64 KiB): Multipart mit Datei.
   - Zone anlegen, Abschnittsfläche setzen (`GEOMETRIE_BODY_MAX`, 320 KiB): Geometrie bis 256 KiB
     plus Rahmen, damit die Geometrieprüfung (400) die wirksame Grenze bleibt.
@@ -861,6 +864,22 @@ Spec `passwort-anmeldung`, Herleitung
   sonst versuchter Name), `admin_audit::schreibe` aus der handelnden Person; NULL heißt
   serverweit (versuchter Name ohne Konto). Ein Rebuild einer der Tabellen nimmt die Spalte mit.
   Nachweis `tests/zugangsprotokoll.rs` (`jede_org_liest_nur_ihre_spur`).
+
+## Backend — Helfergerät (LLH-2390, ADR-0153)
+
+Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheidung:
+[ADR-0153](../docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md).
+
+- **Der Geräteschlüssel (`llh_hg_…`, Bearer) öffnet nur die Routen aus `HELFERGERAET_ROUTEN` in
+  `src/helfer/geraet.rs`.** Eine neue Route für Helfergeräte steht dort, keine an anderer Stelle;
+  an jeder anderen Route (und mit Cookie an diesen) ist er 401.
+- **Eine Schlüsselroute nimmt `helfer::geraet::HelferGeraetZugriff`** (nur `freigeschaltet`, sonst
+  401 ohne Grund). `HelferGeraetSelbst` lässt jeden Zustand durch und gehört allein zu
+  `GET /api/helper-devices/me` (`SELBST_ROUTE`, an jeder anderen Route 401). Ein falscher
+  Schlüssel zählt nicht als Fehlversuch der Adresse; gedrosselt wird nur der Antrag mit dem
+  Org-QR (`rate_limit::code::Weg::HelferGeraet`).
+- **Der Server speichert den Schlüssel nur als Hash** und am Gerät kein Profil: Name,
+  Qualifikationen und Telefon stehen nur an der Helfer-Kopplung, nie an `helfer_geraet`.
 
 ## Backend — Instanzkopplung (LLH-1490)
 

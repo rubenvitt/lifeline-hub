@@ -592,7 +592,7 @@ export interface components {
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -4756,6 +4756,12 @@ export interface components {
              */
             uhs_id?: number | null;
         };
+        /**
+         * @description Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in
+         *     Migration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.
+         * @enum {string}
+         */
+        GeraetZustand: "pending" | "approved" | "blocked";
         /** @description Geräteübersicht der Einsatzleitung. */
         GeraeteUebersicht: {
             /**
@@ -4826,8 +4832,16 @@ export interface components {
             person?: components["schemas"]["HelferPerson"] | null;
             /** @description Die Kraft hat „Mich als Person orten“ gewählt. */
             person_requested: boolean;
+            /** @description Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“. */
+            phone?: string | null;
+            /** @description Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil. */
+            qualifications: string[];
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
+            /** @description Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR. */
+            via_device: boolean;
+            /** @description Die Kraft hat „Mich orten lassen“ gewählt. */
+            wants_tracking: boolean;
         };
         /** @description Eine Helfer-Einladung. Den Klartext-`code` trägt nur die Antwort auf das Anlegen, einmal. */
         HelferEinladungAnzeige: {
@@ -4856,6 +4870,75 @@ export interface components {
          * @enum {string}
          */
         HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out";
+        /** @description Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal. */
+        HelferGeraetAntrag: {
+            /**
+             * @description `llh_hg_…`; die App legt ihn im Schlüsselbund ab und sendet ihn als
+             *     `Authorization: Bearer`.
+             */
+            key: string;
+            state: components["schemas"]["GeraetZustand"];
+        };
+        /** @description Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin. */
+        HelferGeraetAnzeige: {
+            device_name: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`]). */
+            last_seen_at?: string | null;
+            /** @description Name, den die Person beim Antrag angegeben hat. */
+            name: string;
+            /** @description UTC im SQLite-Format. */
+            requested_at: string;
+            /** @description Geteiltes Gerät (Bereitschaftsgerät): kein Profil am Handy. */
+            shared: boolean;
+            state: components["schemas"]["GeraetZustand"];
+            /** @description Zuletzt freigeschaltet, gesperrt oder entsperrt; fehlt bei einem Antrag. */
+            switched_at?: string | null;
+        };
+        /** @description Antwort auf das Anlegen des Org-QR. Den Code trägt nur sie, einmal. */
+        HelferGeraetEinladung: {
+            /** @description Der Code (8 Zeichen). */
+            code: string;
+            /**
+             * @description `https://<server>/helfer-org#<CODE>`, wenn der Server seine öffentliche Adresse kennt;
+             *     heute immer `null`, der Client baut die Adresse aus seinem Origin.
+             */
+            url: string | null;
+        };
+        /**
+         * @description Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn
+         *     und führende Stelle, kein weiterer Einsatzkopf.
+         */
+        HelferGeraetEinsatz: {
+            /** Format: int64 */
+            id: number;
+            /** @description Einsatzstichwort; ohne Stichwort die Bezeichnung des Einsatzes. */
+            keyword: string;
+            /**
+             * @description Führende Stelle: diese Instanz (`instanz::name`) oder bei einem Spiegel der Name der
+             *     gekoppelten Gegenstelle (`instanz_kopplung.gegenueber_name`).
+             */
+            led_by?: string | null;
+            /** @description Einsatzort als Text; fehlt ohne Ort. */
+            location?: string | null;
+            /**
+             * @description Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem
+             *     eigenen Einsatz immer `true`.
+             */
+            reachable: boolean;
+            /** @description Spiegel: eine andere Instanz führt, die Heimat vermittelt die Anmeldung. */
+            relayed: boolean;
+            /** @description Beginn (`begonnen_at`), UTC im SQLite-Format. */
+            started_at: string;
+        };
+        /** @description Antwort auf `GET /api/helper-devices/me`. */
+        HelferGeraetSelbstAnzeige: {
+            /** @description Name der Organisation, bei der das Gerät beantragt ist. */
+            org_name: string;
+            shared: boolean;
+            state: components["schemas"]["GeraetZustand"];
+        };
         /** @description Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung. */
         HelferPerson: {
             /** Format: int64 */
@@ -4871,11 +4954,19 @@ export interface components {
         HelferStatus: "unbestaetigt" | "aktiv" | "abgelehnt" | "beendet";
         /** @description Helfer-Übersicht der Leitung: die gültige Einladung (ohne Code) und alle Helfer-Kopplungen. */
         HelferUebersicht: {
+            /**
+             * @description Selbstanmeldung aus der App (Helfergerät, ADR-0153): der Einsatz steht in der Liste der
+             *     freigeschalteten Geräte der Organisation.
+             */
+            enrollment_open: boolean;
             helpers: components["schemas"]["HelferAnzeige"][];
             invitation?: components["schemas"]["HelferEinladungAnzeige"] | null;
             /** @description „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu. */
             person_tracking_allowed: boolean;
-            /** @description „Ortung im Einsatz“ der Organisation; aus: keine Einladung möglich. */
+            /**
+             * @description „Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur
+             *     ohne Ortung (LLH-2391).
+             */
             tracking_enabled: boolean;
         };
         /** @description Ziel einer Helfer-Kopplung. */
@@ -4906,13 +4997,22 @@ export interface components {
             sign_organization?: string | null;
         };
         /**
-         * @description Antwort von `POST /api/devices/helpers/targets`: Einheiten und Fahrzeuge des Einsatzes, ohne
-         *     Personen.
+         * @description Antwort von `POST /api/devices/helpers/targets` und von
+         *     `GET /api/helper-devices/me/incidents/{id}/targets`: Einheiten und Fahrzeuge des Einsatzes,
+         *     ohne Personen, dazu die Ortung der Organisation.
          */
         HelferZielliste: {
-            /** @description Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus. */
+            /**
+             * @description Ob die Organisation „Auch Personen orten“ erlaubt; sonst blendet die App das Häkchen aus.
+             *     Ohne „Ortung im Einsatz“ immer `false`.
+             */
             person_tracking_allowed: boolean;
             targets: components["schemas"]["HelferZielOption"][];
+            /**
+             * @description „Ortung im Einsatz“ der Organisation; aus, blendet die App das Häkchen „Mich orten
+             *     lassen“ aus.
+             */
+            tracking_allowed: boolean;
         };
         /** @description Der eigene Zustand einer Helfer-Kopplung (`GET /api/devices/me`, Antwort auf das Einlösen). */
         HelferZustand: {
@@ -4929,6 +5029,12 @@ export interface components {
             /** @description `beendet` kommt hier nicht vor: nach dem Ende ist die Sitzung ungültig (401). */
             state: components["schemas"]["HelferStatus"];
             target?: components["schemas"]["HelferZiel"] | null;
+            /**
+             * @description Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt (`ortung_gewuenscht`).
+             *     Ohne startet die App keinen Ortungsdienst, auch nicht nach einem Neustart; Sendungen
+             *     wären 403 `tracking_not_requested`.
+             */
+            tracking_requested: boolean;
         };
         /** @description Ein Auftrag in der Helfer-App. */
         HelperTask: {

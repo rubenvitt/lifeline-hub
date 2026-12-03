@@ -327,6 +327,8 @@ const HELFER: &[(&str, &str)] = &[
     // Push-Anmeldung der iOS-Helfer-App, an die Kopplung gebunden (`helfer::push`).
     ("PUT", "/api/devices/me/push"),
     ("DELETE", "/api/devices/me/push"),
+    // „Ich bin raus“ (LLH-2391): Kopplung beenden und die Kraft entlassen (`routes::helfer::raus`).
+    ("POST", "/api/devices/me/leave"),
 ];
 
 /// Zusätzliche Einsatzrouten des UHS-Tablets: die eigene UHS lesen, Belegung und
@@ -795,6 +797,7 @@ mod tests {
             ),
             ("PUT", "/api/devices/me/push"),
             ("DELETE", "/api/devices/me/push"),
+            ("POST", "/api/devices/me/leave"),
         ] {
             assert!(darf_route(h, m, p), "Helfer darf {m} {p}");
         }

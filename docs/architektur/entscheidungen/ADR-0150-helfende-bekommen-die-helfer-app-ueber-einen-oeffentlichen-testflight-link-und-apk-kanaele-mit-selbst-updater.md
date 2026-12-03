@@ -30,8 +30,9 @@ herleitung:
 - MUST: Ein Stand der Helfer-App ist neuer nur nach `Updateentscheidung.isNeuerNachCode`.
 - MUST NOT: Solange eine Kopplung besteht, installiert der Updater der Helfer-App nicht von selbst
   (`inArbeit`, `android/helfer/AGENTS.md`, „Updates“).
-- MUST: Der Updater ist die einzige Verbindung der Helfer-App außer dem Server der Kopplung; er
-  sendet keine Sitzung und keine Daten der Kopplung.
+- MUST: Außer zu ihren Servern (Kopplung, Heimat und Einsatz-QR nach ADR-0101 und ADR-0153)
+  verbindet sich die Helfer-App nur über den Updater, nur mit `Updateentscheidung.ERLAUBTE_HOSTS`;
+  er sendet keine Sitzung, keinen Geräteschlüssel und keine Daten der Kopplung oder des Profils.
 - SHOULD: Auf dem iPhone verteilt eine externe TestFlight-Gruppe „Extern“ mit öffentlichem Link
   nur Beta- und stabile Stände; „Intern“ bleibt automatisch für alle Stände.
 
