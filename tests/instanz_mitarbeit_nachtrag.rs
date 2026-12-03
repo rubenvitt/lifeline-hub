@@ -29,6 +29,7 @@ struct Instanz {
 }
 
 async fn instanz() -> Instanz {
+    common::referenzschema_vorwaermen().await;
     lifeline_hub::auth::unterschrift::set_rp(RP.into(), ORIGIN.into());
     let (app, pool) = common::setup_mit_pool().await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;

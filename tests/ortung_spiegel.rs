@@ -68,12 +68,7 @@ async fn instanz() -> Instanz {
 
 /// Hub und ELW gekoppelt (Org 1 am Hub ist abgebildet).
 async fn gekoppelt() -> (Instanz, Instanz) {
-    // Das Referenzschema einmal je Prozess vorab, nicht in der ersten Meldung: im Debug-Build
-    // kostet es rund zehn Sekunden, unter Last mehr als die 15 s des Meldeclients. Sonst bleibt
-    // die Kopplung am Hub angebahnt und jede weitere Anfrage endet mit 401.
-    lifeline_hub::instanz::spiegel::schema::schema()
-        .await
-        .expect("Referenzschema");
+    common::referenzschema_vorwaermen().await;
     let hub = instanz().await;
     let elw = instanz().await;
     let p = SoftwarePasskey::new("a", [1u8; 32]);

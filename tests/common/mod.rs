@@ -1087,3 +1087,13 @@ pub async fn plan_hochladen(
         serde_json::from_slice(&bytes).unwrap_or(Value::Null),
     )
 }
+
+/// Baut das Referenzschema der Spiegelung einmal je Prozess vorab. Sonst baut es die erste
+/// Meldung eines gekoppelten ELW am Hub auf: im Debug-Build rund zehn Sekunden, unter Last mehr
+/// als die 15 s des Meldeclients. Die Meldung läuft dann in den Timeout, die Kopplung bleibt am
+/// Hub angebahnt und jede weitere Anfrage endet mit 401. Jeder Koppel-Helfer ruft das zuerst.
+pub async fn referenzschema_vorwaermen() {
+    lifeline_hub::instanz::spiegel::schema::schema()
+        .await
+        .expect("Referenzschema");
+}

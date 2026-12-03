@@ -41,6 +41,7 @@ async fn instanz() -> Instanz {
 /// Eine Instanz mit eigenem Server. `mit_adressen`: der Server reicht die Gegenstelle durch, damit
 /// die IP-Sperre greift (nur der Test dafür, sie ist prozessweit).
 async fn instanz_mit(mit_adressen: bool) -> Instanz {
+    common::referenzschema_vorwaermen().await;
     lifeline_hub::auth::unterschrift::set_rp(RP.into(), ORIGIN.into());
     let (app, pool) = common::setup_mit_pool().await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
