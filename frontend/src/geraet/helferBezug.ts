@@ -8,14 +8,28 @@
  *   die Weiche nur den Text.
  * - Android: die feste APK des Kanal-Releases, das zum Stand dieses Servers passt (Alpha-Server →
  *   `android-helfer-alpha`). Ein Stand außerhalb der drei Kanäle bekommt keinen Link.
+ * - Die Seite „Helfer-App“ der Website (`/helfer-app/`, LLH-2385) zeigt dieselben Wege für alle
+ *   Kanäle, ohne Einladung. Sie baut ohne die App und führt deshalb eine Kopie
+ *   (`website/src/daten/helfer-app.json`); `helferBezug.guard.test.ts` gleicht beide ab.
  */
 
 /** Öffentlicher TestFlight-Link der Gruppe „Extern“ (App „Lifeline Helfer“, LLH-2400). */
 export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.com/join/BHQQMKzq';
 
+/** Seite „Helfer-App“ der Website mit allen Bezugswegen als QR-Code (LLH-2385). */
+export const HELFER_APP_SEITE = 'https://lifeline-hub.de/helfer-app/';
+
 const RELEASES = 'https://github.com/rubenvitt/lifeline-hub/releases/download';
 
 export type HelferKanal = 'alpha' | 'beta' | 'stabil';
+
+/** Alle Kanäle, in der Reihenfolge der Website (stabil zuerst). */
+export const HELFER_KANAELE: readonly HelferKanal[] = ['stabil', 'beta', 'alpha'];
+
+/** Feste APK eines Kanals. */
+export function helferApkLinkFuerKanal(kanal: HelferKanal): string {
+  return `${RELEASES}/android-helfer-${kanal}/lifeline-helfer.apk`;
+}
 
 /** Kanal zur Version des Servers (`1.0.0-alpha.211` → alpha, `1.0.0` → stabil). */
 export function helferKanal(version: string): HelferKanal | null {
@@ -27,5 +41,5 @@ export function helferKanal(version: string): HelferKanal | null {
 /** Feste APK des passenden Kanals, `null` ohne Kanal. */
 export function helferApkLink(version: string): string | null {
   const kanal = helferKanal(version);
-  return kanal ? `${RELEASES}/android-helfer-${kanal}/lifeline-helfer.apk` : null;
+  return kanal ? helferApkLinkFuerKanal(kanal) : null;
 }

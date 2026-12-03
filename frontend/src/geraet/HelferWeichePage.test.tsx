@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HelferWeichePage from './HelferWeichePage';
-import { HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
+import { HELFER_APP_SEITE, HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -57,6 +57,11 @@ describe('HelferWeichePage (Helfer-App)', () => {
     expect(screen.getByText('iPhone: über TestFlight')).toBeInTheDocument();
     expect(screen.getByText('Android: App von der Einsatzleitung')).toBeInTheDocument();
     expect(screen.getByText('Danach den QR-Code noch einmal scannen.')).toBeInTheDocument();
+    // Die Anleitung der Website steht auch ohne Links da (LLH-2385).
+    expect(screen.getByRole('link', { name: 'Installationsanleitung' })).toHaveAttribute(
+      'href',
+      HELFER_APP_SEITE,
+    );
   });
 
   it('bietet ohne Code keinen App-Link an', () => {

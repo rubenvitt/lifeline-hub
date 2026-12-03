@@ -27,6 +27,7 @@ fall() { # <pfad> <erwartete Wörter>
 }
 fall website/src/pages/index.astro ""
 fall website/src/daten/module.json "frontend"
+fall website/src/daten/helfer-app.json "frontend"
 fall docs/betrieb.md ""
 fall docs/anwender/kapitel/x.md "frontend e2e"
 fall openspec/specs/x/spec.md ""

@@ -2,7 +2,7 @@
 titel: Helfer anmelden
 gruppen: [fuehrung, geraete]
 reihenfolge: 765
-quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/geraet/helferBezug.ts, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, .github/workflows/ios-helfer.yml, .github/workflows/android-helfer.yml, frontend/src/kraefte/meldebildRaster.ts]
+quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/geraet/helferBezug.ts, website/src/pages/helfer-app.astro, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, .github/workflows/ios-helfer.yml, .github/workflows/android-helfer.yml, frontend/src/kraefte/meldebildRaster.ts]
 ---
 
 ## Überblick
@@ -91,8 +91,11 @@ Handpositionen der Einsatzleitung tragen keine Quelle und stehen nicht in dieser
 
 Für Helfende:
 
-1. Die App „Lifeline Helfer“ installieren. Wer den QR-Code der Einsatzleitung ohne die App
-   scannt, landet auf einer Seite mit den Wegen unter „Noch keine App?“:
+1. Die App „Lifeline Helfer“ installieren. Vorab, ohne Einladung, zeigt die Seite „Helfer-App“
+   der Website (`lifeline-hub.de/helfer-app/`) beide Wege mit QR-Code, auch als Blatt zum
+   Drucken; die Organisation gibt die Adresse oder das Blatt weiter. Wer den QR-Code der
+   Einsatzleitung ohne die App scannt, landet auf einer Seite mit den Wegen unter „Noch keine
+   App?“ und dem Verweis „Installationsanleitung“ auf dieselbe Seite:
    - **iPhone:** die App „TestFlight“ aus dem App Store laden, dann „iPhone: TestFlight“ wählen
      (oder den TestFlight-Link der Organisation öffnen) und „Lifeline Helfer“ installieren. Neue
      Stände bietet TestFlight an; ein Stand läuft dort nach 90 Tagen ab.
