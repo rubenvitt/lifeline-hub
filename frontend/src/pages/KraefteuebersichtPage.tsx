@@ -21,6 +21,7 @@ import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
+  istEinsatzLeitung,
   istMitarbeit,
 } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund, NUR_LEITUNG_FUEHRUNG_MITARBEIT } from '../components/nurAnsicht';
@@ -1369,6 +1370,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
         abschnittVon={spaltenKontext.abschnittVon}
+        helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
         onSchliessen={() => {

@@ -2750,7 +2750,7 @@ test('Unterkunft planen (LLH-1525): kein Ziel verdeckt im Dialog „Nachforderun
  * vorwärts gegen stehende Flächen am unteren Rand und rückwärts gegen den klebenden Kopf; die
  * Ziele werden generisch markiert wie beim Unterkunftsrechner, und der Lauf muss jedes besuchen.
  * Auf dem Handy steht statt des Rasters die Liste je Posten. Danach die beiden Dialoge
- * „Posten anlegen“ und „Schichten erzeugen“ bei 390 px im Handschuh.
+ * „Posten anlegen“ und „Blöcke erzeugen“ bei 390 px im Handschuh.
  */
 type PlanungFlaeche = 'liste' | 'plan' | 'posten' | 'helfer' | 'kopf';
 
@@ -2787,7 +2787,7 @@ async function openPlanungFlaeche(
 const PLANUNG_ZIELE_MINDESTENS: Record<PlanungFlaeche, number> = {
   // Planung anlegen, Suche, Spaltenschalter, je Zeile die Bezeichnung.
   liste: 4,
-  // ⋮, Planung bearbeiten, Reiter, Block anlegen, Schichten erzeugen, fünf Blöcke.
+  // ⋮, Planung bearbeiten, Reiter, Block anlegen, Mehr, fünf Blöcke.
   plan: 10,
   // ⋮, Bearbeiten, Reiter, Posten anlegen, drei Zeilenmenüs.
   posten: 7,
@@ -2869,7 +2869,7 @@ for (const viewport of [
   }
 }
 
-for (const dialog of ['Posten anlegen', 'Schichten erzeugen'] as const) {
+for (const dialog of ['Posten anlegen', 'Blöcke erzeugen'] as const) {
   test(`Vorplanung (LLH-1595): kein Ziel verdeckt im Dialog „${dialog}“ bei 390 px, handschuh`, async ({
     page,
   }) => {
@@ -2882,7 +2882,13 @@ for (const dialog of ['Posten anlegen', 'Schichten erzeugen'] as const) {
     await openPlanungFlaeche(page, dialog === 'Posten anlegen' ? 'posten' : 'plan', planung);
     await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');
 
-    await page.getByRole('button', { name: dialog, exact: true }).click();
+    if (dialog === 'Blöcke erzeugen') {
+      // Seit LLH-2418 (A2) unter „Mehr“ der Werkzeugzeile.
+      await page.getByRole('button', { name: /^Mehr zum / }).click();
+      await page.getByRole('menuitem', { name: dialog }).click();
+    } else {
+      await page.getByRole('button', { name: dialog, exact: true }).click();
+    }
     const modal = await dialogSteht(page, dialog);
 
     const ziele = await markiereTabZiele(modal);

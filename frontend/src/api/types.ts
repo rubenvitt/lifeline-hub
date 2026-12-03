@@ -38,6 +38,11 @@ export type HelferStatus = S['HelferStatus'];
 export type HelferUebersicht = S['HelferUebersicht'];
 export type HelferZiel = S['HelferZiel'];
 export type HelferZielArt = S['HelferZielArt'];
+// Helfergeräte der Organisation (Helfer-App, Admin-Seite „Helfergeräte“) und ihr Org-QR
+export type GeraetZustand = S['GeraetZustand'];
+export type HelferGeraetAnzeige = S['HelferGeraetAnzeige'];
+export type HelferGeraetEinladung = S['HelferGeraetEinladung'];
+export type HelferGeraetEinladungStand = S['HelferGeraetEinladungStand'];
 // Anbindungen: Maschinenzugänge für Fremdsysteme (LLH-1652)
 export type AnbindungenListe = S['AnbindungenListe'];
 export type AnbindungAnzeige = S['AnbindungAnzeige'];

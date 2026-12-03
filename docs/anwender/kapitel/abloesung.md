@@ -2,13 +2,13 @@
 titel: Ablösung
 gruppen: [fuehrung]
 reihenfolge: 280
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/schichtplan/GrenzwerteZeile.tsx, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/taktgeber.ts, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs]
 ---
 
 ## Überblick
 
-Das Modul **Ablösung** führt je Einheit eine **Schicht**: seit wann sie im Einsatz ist, in welchem
-Rhythmus sie abgelöst werden soll und wann die Ablösung damit fällig ist. Die Seite zeigt die
+Das Modul **Ablösung** führt je Einheit eine **Schicht**: seit wann sie im Einsatz ist, nach welcher
+**Schichtlänge** sie abgelöst werden soll und wann die Ablösung damit fällig ist. Die Seite zeigt die
 laufenden Schichten nach Fälligkeit, warnt vorher (ohne anderes Schichtmodell 30 Minuten) und
 meldet, wenn eine Ablösung überfällig ist.
 
@@ -28,13 +28,18 @@ Sanitätsdienst öffnet die Ablösung gleich auf dieser Ansicht.
 
 1. Unter „Kräfte & Mittel“ „Ablösung“ öffnen. Unter „Laufend“ stehen die Schichten, die nächste
    Fälligkeit oben.
-2. Je Karte links die Uhrzeit der Fälligkeit lesen, rechts die Einstufung: „planmäßig“, „Ablösung
-   bald fällig“ (ab der Vorwarnzeit, ohne anderes Schichtmodell 30 Minuten vorher) oder
-   „überfällig“. Darunter stehen „in …“ bzw. „seit …“, Abschnitt, der Beginn der Schicht („im
-   Einsatz seit“, „seit Eintreffen“ oder „Folgeschicht seit“), der Rhythmus
-   als Dauer mit seiner Quelle („Vorgabe“ des Abschnitts, „Vorgabe Einsatz“ oder „eigen“), unter
-   „gilt auch für:“ die Untereinheiten, die in dieser Schicht mitlaufen, und die geplanten
-   ablösenden Einheiten („Ablösung geplant durch …“). Ist eine von ihnen alarmiert oder
+2. Je Karte links die Uhrzeit der Fälligkeit lesen. Steht die Ablösung an, nennt die Karte rechts
+   oben die Einstufung mit „in …“ bzw. „seit …“: „Ablösung bald fällig“ (ab der Vorwarnzeit, ohne
+   anderes Schichtmodell 30 Minuten vorher) oder „überfällig“; eine planmäßige Schicht trägt keine
+   Marke. Darunter stehen Abschnitt und Beginn der Schicht („im Einsatz seit“, „seit Eintreffen“
+   oder „Folgeschicht seit“) und genau eine Zeile, die sagt, wonach die Schicht wechselt: eine
+   geplante Ablösung („Ablösung geplant durch …“ oder „Besatzungswechsel geplant · neu: …“), sonst
+   der Schichtplan („Laut Plan · danach …“), sonst die Schichtlänge mit ihrer Herkunft in Klammern,
+   etwa „Schichtlänge 8 h (eigen)“, „Schichtlänge 6 h (Sanitätsdienst)“ für die Vorgabe des
+   Abschnitts oder „Schichtlänge 12 h (Einsatz)“. Gibt der Einsatz feste Wechselzeiten vor, steht
+   dort die Uhrzeit des Wechsels, etwa „Wechselzeit 1800 (Einsatz)“. Unter „gilt auch für:“ stehen
+   die Untereinheiten, die in dieser Schicht mitlaufen. Ist eine geplante ablösende Einheit
+   alarmiert oder
    eingetroffen, steht dort ihr Stand, etwa „Ablösung: 2. Rettungsstaffel · alarmiert 1340 ·
    eingetroffen 1412 (BR Sportplatz)“. Wurde sie aus dem Bereitstellungsraum abgerufen, kommt
    „· abgerufen 1425“ hinzu, bis sie ausrückt. Ist ein Verband geplant, zählen seine
@@ -43,7 +48,7 @@ Sanitätsdienst öffnet die Ablösung gleich auf dieser Ansicht.
    geplant oder steht sie selbst im Einsatz, nennt die Zeile darunter das, etwa „Sanitätsgruppe UHS
    steht selbst im Einsatz seit 0820“.
 
-   ![Drei Schichtkarten: Rettungsstaffel überfällig, ihre ablösende 2. Rettungsstaffel eingetroffen im BR Sportplatz; Sanitätszug „Ablösung bald fällig“ mit der Sanitätsgruppe UHS als geplanter Ablösung und der Warnung, dass sie selbst im Einsatz steht; Sanitätsgruppe UHS planmäßig mit eigenem Rhythmus](../bilder/abloesung/schichten.png)
+   ![Drei Schichtkarten: Rettungsstaffel überfällig, ihre ablösende 2. Rettungsstaffel eingetroffen im BR Sportplatz; Sanitätszug „Ablösung bald fällig“ mit der Sanitätsgruppe UHS als geplanter Ablösung und der Warnung, dass sie selbst im Einsatz steht; Sanitätsgruppe UHS ohne Marke mit „Schichtlänge 8 h (eigen)“](../bilder/abloesung/schichten.png)
 
 3. Unter „Vergangen“ mit „Abgelöst“ die vollzogenen Ablösungen nachlesen: „Abgelöst durch …“
    nennt alle ablösenden Einheiten, eine übernommene Schicht mit „(Schicht übernommen)“, und
@@ -75,11 +80,11 @@ Für Einsatzleitung und Führungspersonal:
 2. Unter „Einheit“ eine Einheit ohne laufende Schicht wählen.
 3. „Im Einsatz seit“ leer lassen oder einen Zeitpunkt wählen. Leer gilt das Eintreffen aus der
    Kräfte-Zeitachse, sonst jetzt; das Feld zeigt, was gilt.
-4. Unter „Rhythmus“ den Rhythmus als Dauer eintragen, etwa „8 h“, „7:30“ oder „90 min“. Hat der
+4. Unter „Schichtlänge“ die Dauer eintragen, etwa „8 h“, „7:30“ oder „90 min“. Hat der
    Abschnitt der Einheit oder der Einsatz eine Vorgabe, steht sie im Feld, etwa „12 h (Vorgabe
    Einsatz)“, und das Feld darf leer bleiben.
 
-   ![Dialog „Schicht beginnen“ mit Einheit „Betreuungsgruppe“, „Im Einsatz seit“ jetzt und Rhythmus „8 h“](../bilder/abloesung/schicht-beginnen.png)
+   ![Dialog „Schicht beginnen“ mit Einheit „Betreuungsgruppe“, „Im Einsatz seit“ jetzt und Schichtlänge „8 h“](../bilder/abloesung/schicht-beginnen.png)
 
 5. „Schicht beginnen“ wählen.
 
@@ -87,8 +92,10 @@ Für Einsatzleitung und Führungspersonal:
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Auf der Karte „Ablösung vollziehen“ wählen. Unter „Art“ steht „Ganze Einheit“; für einen
-   Wechsel nur der Mannschaft siehe den nächsten Ablauf.
+1. Auf der Karte „Ablösung vollziehen“ wählen. Der Knopf steht auf der Karte, sobald die Ablösung
+   ansteht (Vorwarnzeit erreicht oder eine ablösende Einheit eingetroffen); vorher liegt
+   „Ablösung vollziehen“ im Menü „Aktionen zu …“ (drei Punkte). Unter „Art“ steht „Ganze
+   Einheit“; für einen Wechsel nur der Mannschaft siehe den nächsten Ablauf.
 2. Unter „Ablösende Einheiten“ die Einheiten wählen, die übernehmen, höchstens acht; die geplanten
    stehen schon dort. Ohne ablösende Einheit bleibt das Feld leer. Eine Einheit mit „· Schicht
    läuft“ hat schon eine eigene Schicht; der Vollzug übernimmt sie.
@@ -104,7 +111,7 @@ Für Einsatzleitung und Führungspersonal:
 
 6. „Vollziehen“ wählen. Die abgelöste Schicht wandert nach „Vergangen“, „Abgelöst“, ihre Karte
    nennt den Verbleib („danach Bereitstellungsraum …“, „danach entlassen“). Jede neue Folgeschicht
-   beginnt mit demselben Rhythmus; hat eine ablösende Einheit schon eine eigene laufende Schicht,
+   beginnt mit derselben Schichtlänge; hat eine ablösende Einheit schon eine eigene laufende Schicht,
    übernimmt der Vollzug sie mit Beginn, Fälligkeit und Erinnerungen (siehe unten).
 7. War es die falsche Karte, in der Meldung „Rückgängig“ wählen. Später geht das unter „Vergangen“,
    „Abgelöst“ mit „Vollzug zurücknehmen“, solange jede Folgeschicht unberührt ist.
@@ -114,7 +121,7 @@ Für Einsatzleitung und Führungspersonal:
 Für Einsatzleitung und Führungspersonal, wenn das Fahrzeug vor Ort bleibt und nur die Mannschaft
 getauscht wird:
 
-1. Auf der Karte „Ablösung vollziehen“ wählen.
+1. Auf der Karte „Ablösung vollziehen“ wählen (vor der Vorwarnzeit im Menü „Aktionen zu …“).
 2. Unter „Art“ „Besatzungswechsel“ wählen. Statt der ablösenden Einheiten steht „Bisherige
    Besatzung“ mit den Personen der Einheit und ihrer Untereinheiten, die in ihrer Schicht
    mitlaufen.
@@ -130,12 +137,12 @@ getauscht wird:
    „Verteilen“.
 5. „Zeitpunkt“ leer lassen für jetzt oder den Zeitpunkt des Wechsels wählen.
 6. „Vollziehen“ wählen. Die Einheit behält ihr Fahrzeug, ihren Abschnitt und eine Folgeschicht mit
-   demselben Rhythmus; die Karte der Folgeschicht zeigt „nach Besatzungswechsel · Besatzung: …“.
+   derselben Schichtlänge; die Karte der Folgeschicht zeigt „nach Besatzungswechsel · Besatzung: …“.
    Die abgelöste Schicht steht unter „Vergangen“, „Abgelöst“ mit „Besatzungswechsel · neu: …“.
 7. „Rückgängig“ in der Meldung oder später „Vollzug zurücknehmen“ stellt die alte Besatzung wieder
    her.
 
-### Ablösung planen und Rhythmus ändern
+### Ablösung planen und Schichtlänge ändern
 
 Für Einsatzleitung und Führungspersonal:
 
@@ -151,40 +158,41 @@ Für Einsatzleitung und Führungspersonal:
    alles vorbelegt. Geplant ist entweder das eine oder das andere; wer zur anderen Art wechselt
    und speichert, hebt die bisherige Planung auf. Leer gespeichert hebt die Planung auf.
 
-3. Für einen anderen Rhythmus „Rhythmus ändern“ wählen, den Wert als Dauer eintragen und
+3. Für eine andere Schichtlänge „Schichtlänge ändern“ wählen, den Wert als Dauer eintragen und
    „Speichern“ wählen. Hat der Abschnitt oder der Einsatz eine Vorgabe, lässt ein leeres Feld die
-   Schicht wieder ihr folgen.
+   Schicht wieder ihr folgen. Folgt die Schicht dem Schichtplan, fehlt der Eintrag: dann gibt der
+   Block die Zeit vor.
 
-### Den Rhythmus je Abschnitt vorgeben
+Steht eine Ablösung geplant und sieht der Schichtplan für die Einheit danach trotzdem Personen vor,
+gilt die Planung. Die Karte nennt den Plan darunter in der Farbe für Achtung, etwa „Plan sieht ab
+1100 2 Personen vor“, mit dem Knopf „Planung aufheben“: er leert die geplante Ablösung, und die
+Schicht folgt wieder dem Plan.
 
-Für Einsatzleitung und Führungspersonal:
+### Schichtlänge und Schichtmodell vorgeben
 
-1. Im Paneel „Rhythmus je Abschnitt“ beim Abschnitt den Stift wählen.
+Die Vorgaben der Ablösung stehen an einem Ort: in den Einstellungen des Einsatzes, Reiter
+„Ablösung“. Von der Seite Ablösung führt „Vorgaben“ im Kopf der Seite dorthin (auf schmalen
+Bildschirmen unter „Weitere“). Für Einsatzleitung und Führungspersonal:
 
-   ![Paneel „Rhythmus je Abschnitt“ mit Sanitätsdienst „Rhythmus 6 h · 2 laufend“ und drei Abschnitten ohne Vorgabe](../bilder/abloesung/vorgaben.png)
+1. Im Paneel „Schichtlänge je Abschnitt“ beim Abschnitt den Stift wählen.
 
-2. Den Rhythmus als Dauer eintragen, leer für keine Vorgabe.
-3. „Speichern“ wählen. Alle laufenden Schichten des Abschnitts, die der Vorgabe folgen, bekommen den
-   neuen Rhythmus und eine neue Fälligkeit; Schichten mit eigenem Rhythmus bleiben.
+   ![Paneel „Schichtlänge je Abschnitt“ mit Sanitätsdienst „6 h · 2 laufend“ und drei Abschnitten ohne Vorgabe](../bilder/abloesung/vorgaben.png)
 
-### Die Vorgabe des Einsatzes nachsehen
+2. Die Schichtlänge als Dauer eintragen, leer für keine Vorgabe.
+3. „Speichern“ wählen. Alle laufenden Schichten des Abschnitts, die der Vorgabe folgen, bekommen die
+   neue Schichtlänge und eine neue Fälligkeit; Schichten mit eigener Schichtlänge bleiben.
 
-1. Unter den Abschnitten steht das Paneel „Vorgabe des Einsatzes“: Bezeichnung des
-   Schichtmodells, Rhythmus oder Wechselzeiten, Vorwarnung und die Zahl der laufenden Schichten,
-   die ihr folgen. Ohne Vorgabe steht dort „keine Vorgabe“.
-
-   ![Paneel „Vorgabe des Einsatzes“ mit „12-h-Schicht Hochwasser“, Wechsel 0600/1800, Mindestdauer 4 h und Vorwarnung 30 min](../bilder/abloesung/einsatz-vorgabe.png)
-
-2. Für Einsatzleitung und Führungspersonal: zum Ändern den Stift wählen. Die Einstellungen des
-   Einsatzes öffnen sich im Reiter „Ablösung“ (Kapitel
-   [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)).
+Im selben Reiter stehen das Schichtmodell des Einsatzes sowie Höchstdienst und Mindestruhe für den
+Schichtplan (Kapitel [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)).
 
 ### Den Schichtplan führen
 
 Für Einsatzleitung und Führungspersonal:
 
 1. In der Ablösung die Ansicht „Schichtplan“ wählen (auf dem Handy „Plan“). Über „6 h“, „12 h“
-   oder „Einsatz“ die gezeigte Zeitspanne wählen; die senkrechte Linie steht auf jetzt.
+   oder „Einsatz“ die gezeigte Zeitspanne wählen; die senkrechte Linie steht auf jetzt. Daneben
+   stehen „Block anlegen“ und „Mehr“ mit „Blöcke erzeugen“ und „Schichtplan einlesen“. Schichten
+   nach Schichtlänge beginnt man unter „Laufend“.
 2. Einen Block anlegen: in der Zeile des Postens mit der Maus von Beginn bis Ende ziehen. Die Zeit
    rastet auf 5 Minuten ein, ein Block dauert mindestens 10 Minuten. Während des Ziehens steht
    die Zeit am Schatten; „Esc“ bricht ab.
@@ -198,12 +206,17 @@ Für Einsatzleitung und Führungspersonal:
    gilt dessen Vorgabe.
 5. Personen einteilen: aus der Leiste „Personen“ rechts einen Namen auf den Block ziehen. Die
    Leiste ordnet nach „Verfügbar“ (im Einsatz, ohne Einheit und UHS), „Im Einsatz“, „Stamm“ (im
-   Dienst, noch nicht im Einsatz) und „Helfer“; „Name“ sucht.
+   Dienst, noch nicht im Einsatz) und „Helfer“; „Name“ sucht. Auf dem Tablet und in schmalen
+   Fenstern steht die Leiste zugeklappt unter dem Raster, damit das Raster die Breite bekommt; „Personen“ klappt sie auf.
+   Ohne Ziehen geht es über das Feld „Personen“ im Dialog des Blocks.
 6. Einen Block wählen, um ihn zu bearbeiten: „Posten“, „Beginn“ und „Ende“, „Personen“, „Soll“,
    unter „Qualifikationssoll“ die geforderten Qualifikationen und unter „Notiz“ eine Notiz. Der
    Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mind. 1 Rettungssanitäter“; „Qualifikation
    fordern“ fügt eine Zeile hinzu, ohne Zeile hat der Block keins. Darüber stehen offene Plätze und
-   Befunde in Worten. „Speichern“ übernimmt, „Block löschen“ entfernt den Block.
+   Befunde in Worten. Steht dort „nicht am Posten“, trägt der Befund den Ausweg: an einer UHS
+   oder in der Pause „Wechsel vollziehen“, an einer Einheit mit offener Ablösung „Ablösung
+   vollziehen“.
+   „Speichern“ übernimmt, „Block löschen“ entfernt den Block.
 7. Die nächste Schicht am selben Posten: im Dialog „Als nächsten Block kopieren“. Der neue Block
    beginnt am Ende des gewählten, dauert gleich lang und übernimmt Soll und Qualifikationssoll, aber
    keine Personen, denn er ist die Ablösung. Der Dialog zeigt danach den neuen Block. Mit
@@ -213,33 +226,38 @@ Für Einsatzleitung und Führungspersonal:
    Es bietet „Bearbeiten“ (öffnet den Dialog), „Als nächsten Block kopieren“, wo möglich „Wechsel
    vollziehen …“ und rot unter einem Strich „Block löschen …“. Aus dem Menü kopiert, erscheint der
    neue Block im Raster, ohne dass ein Dialog öffnet; „Block löschen …“ fragt vorher nach.
-9. Viele Schichten auf einmal: „Schichten erzeugen“ öffnet einen Dialog mit „Posten“, „Beginn“ und
+9. Viele Blöcke auf einmal: unter „Mehr“ „Blöcke erzeugen“ öffnet einen Dialog mit „Posten“, „Beginn“ und
    „Ende“ und „Länge je Schicht“, etwa „4 h“ oder „90 min“. Ohne Länge teilt das Schichtmodell des
    Einsatzes den Zeitraum, im Feld steht es als Vorgabe, etwa „4 h (Vorgabe Einsatz)“; hat der
    Einsatz keins, ist die Länge Pflicht. Die Blöcke bekommen das Soll des Postens und keine
-   Personen. Überschneidet sich auch nur eine erzeugte Schicht mit einem Block, entsteht keine,
-   und der Dialog nennt jeden Block, mit dem sich eine erzeugte Schicht überschneidet, einmal,
+   Personen. Überschneidet sich auch nur ein erzeugter Block mit einem vorhandenen, entsteht keiner,
+   und der Dialog nennt jeden Block, mit dem sich ein erzeugter überschneidet, einmal,
    etwa „überschneidet sich mit 1000–1400“.
 10. Ohne Maus: „Block anlegen“ öffnet denselben Dialog leer; „Anlegen“ legt den Block an. Ein
     Block im Raster ist ein Knopf und öffnet mit der Eingabetaste seinen Dialog.
+
+Ein kurzer Block, in dem der Platz nicht reicht, zeigt nur Beginn und Zahl der Personen, etwa
+„1600 · 1“; Zeitraum, Namen und Stand stehen beim Darüberfahren und im Dialog.
 
 Ein neuer Block ohne eigenes Soll übernimmt das des Postens: die Soll-Stärke der Einheit oder ihres
 Typs bzw. die Soll-Anzahl der UHS, ebenso das Qualifikationssoll. Im Dialog steht dieser Wert mit
 „(Vorgabe)“. Ändert sich später das Soll des Postens, bleibt das der vorhandenen Blöcke.
 
 Auf dem Handy steht statt des Rasters je Posten, was „jetzt“ läuft und was „als Nächstes“ beginnt.
-Ein Eintrag öffnet den Dialog des Blocks; angelegt wird über „Block anlegen“ und „Schichten
-erzeugen“.
+Ein Eintrag öffnet den Dialog des Blocks; angelegt wird über „Block anlegen“ und unter „Mehr“
+„Blöcke erzeugen“.
 
 ### Den Wechsel laut Plan vollziehen
 
-Hat die Einheit Blöcke im Schichtplan, steht auf ihrer Karte statt des Rhythmus „Laut Plan · danach
+Hat die Einheit Blöcke im Schichtplan, steht auf ihrer Karte statt der Schichtlänge „Laut Plan · danach
 1600–1800 · 3 Personen“: der nächste Block und wie viele darin eingeteilt sind. Ohne nächsten Block
-steht dort „Laut Plan · Posten endet“.
+steht dort „Laut Plan · Posten endet“. Ist für die Schicht ausdrücklich eine Ablösung geplant,
+führt diese Planung (Ablauf „Ablösung planen und Schichtlänge ändern“).
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Auf der Karte „Ablösung vollziehen“ wählen. Unter „Art“ steht „Laut Plan“; darunter, wann der
+1. Auf der Karte „Ablösung vollziehen“ wählen (vor der Vorwarnzeit im Menü „Aktionen zu …“). Unter
+   „Art“ steht „Laut Plan“; darunter, wann der
    Plan wechselt und wer „Kommt“, „Bleibt“ und „Geht“. „Fehlt“ nennt Eingeteilte, die nicht kommen
    können, etwa außer Dienst.
 2. „Zeitpunkt“ leer lassen für jetzt oder den Zeitpunkt der Übergabe wählen. Ein früherer Wechsel
@@ -280,7 +298,7 @@ Unter „Vollzogen“ steht jeder Wechsel des Blocks mit „Zurücknehmen“.
 
 ### Die Wechsel eines Zeitpunkts abarbeiten
 
-Über dem Schichtplan steht unter „Wechsel laut Plan“ je Zeitpunkt der nächsten 24 Stunden ein
+Über dem Schichtplan steht in einer Zeile hinter „Wechsel“ je Zeitpunkt der nächsten 24 Stunden ein
 Knopf, etwa „1400 · 3 Wechsel“. Ein Zeitpunkt, an dem noch etwas offen ist, obwohl er vorbei ist,
 trägt „überfällig“. Für Einsatzleitung und Führungspersonal:
 
@@ -302,7 +320,7 @@ direkt zu diesem Knopf.
 Für Einsatzleitung und Führungspersonal mit Freigabe des Moduls Personal, wenn der Plan schon in
 einer Tabelle steht, etwa aus der Helferplanung der Gliederung:
 
-1. In der Ansicht „Schichtplan“ „Schichtplan einlesen“ wählen.
+1. In der Ansicht „Schichtplan“ unter „Mehr“ „Schichtplan einlesen“ wählen.
 2. „Datei wählen“ und die Tabelle als Excel (`.xlsx`) oder CSV wählen. Wie sie aufgebaut ist,
    zeigt die „Beispieldatei“ (CSV oder Excel) und der Abschnitt „Format der Schichtplan-Datei“
    weiter unten.
@@ -375,8 +393,8 @@ der Abschnitt „Die Excel-Mappe“ weiter unten.
 
 ### Fälligkeit und Hinweise
 
-Fällig ist eine Schicht bei Beginn plus Rhythmus. Der Rhythmus liegt zwischen einer halben Stunde
-und 168 Stunden und erscheint als Dauer, etwa „8 h“ oder „7 h 30 min“. Vor der Fälligkeit erscheint der Hinweis „Ablösung steht an“, 30 Minuten vorher,
+Fällig ist eine Schicht bei Beginn plus Schichtlänge. Die Schichtlänge liegt zwischen einer halben
+Stunde und 168 Stunden und erscheint als Dauer, etwa „8 h“ oder „7 h 30 min“. Vor der Fälligkeit erscheint der Hinweis „Ablösung steht an“, 30 Minuten vorher,
 wenn das Schichtmodell des Einsatzes nichts anderes vorgibt, bei
 Fälligkeit der Alarm „Ablösung fällig“, jeweils mit Einheit und Uhrzeit der Fälligkeit, etwa
 „Florian 1, 1530“ (bei „Datum und Uhrzeit“ „Florian 1, 15:30“), und „Öffnen“ zu dieser Schicht auf der Seite Ablösung. Die Zahl am Modul in der Seitenleiste zählt
@@ -401,10 +419,11 @@ Ablösung zwar, meldet sich aber nicht noch einmal als „Erinnerung fällig“.
 ### Fälligkeit laut Plan
 
 Hat die Einheit einer Schicht Blöcke im Schichtplan, ist sie fällig, wenn ihr Block endet oder der
-nächste beginnt, sobald die Schicht in einem Block läuft oder der Plan früher wechselt als der
-Rhythmus. Später als der Rhythmus schiebt der Plan eine Schicht nie. Wer einen Block verschiebt,
-verlängert oder löscht, verschiebt damit Fälligkeit, Vorwarnung und Planungshinweis; den Rhythmus
-einer solchen Schicht ändert nur der Block. Fällt der letzte Block weg, gilt wieder der Rhythmus.
+nächste beginnt, sobald die Schicht in einem Block läuft oder der Plan früher wechselt als die
+Schichtlänge. Später als die Schichtlänge schiebt der Plan eine Schicht nie. Wer einen Block
+verschiebt, verlängert oder löscht, verschiebt damit Fälligkeit, Vorwarnung und Planungshinweis;
+die Fälligkeit einer solchen Schicht ändert nur der Block. Fällt der letzte Block weg, gilt wieder
+die Schichtlänge.
 
 Wer laut Plan wechselt, gehört bis zu 15 Minuten vor dem nächsten Block schon zu ihm: Die
 Folgeschicht ist dann zum Ende dieses Blocks fällig. Die Rücknahme legt die Besatzung zurück; wer
@@ -417,7 +436,7 @@ einmal „Ablösung steht an“, etwa mit „15 Wechsel um 1400“, statt je Sch
 kommt kein zweiter Hinweis; offen bleibt der Wechsel in der Leiste über dem Schichtplan. Nur eine
 Schicht, die erst nach ihrer Vorwarnzeit dazukam, meldet „Ablösung fällig“ für den Zeitpunkt. Wechselt um diese Zeit nur eine Einheit, nennt der Hinweis sie wie gewohnt („Florian 1,
 1400“). Gezählt werden die Einheiten, deren Block zu diesem Zeitpunkt beginnt oder endet; die Zahl
-steht beim Lesen fest, ein später verschobener Block ändert sie. Schichten nach Rhythmus melden
+steht beim Lesen fest, ein später verschobener Block ändert sie. Schichten nach Schichtlänge melden
 sich weiter einzeln. Wechsel an UHS und Pause haben keine Frist: Sie stehen in der Leiste, melden
 sich aber nicht.
 
@@ -532,7 +551,7 @@ Achtung, nicht in Rot; sie ändern die Einstufung der Karte nicht, und die Planu
 
 ### Vorgabe des Einsatzes und Schichtmodelle
 
-Woher der Rhythmus einer Schicht kommt, folgt einer festen Reihenfolge: ein eigener Wert der
+Woher die Schichtlänge einer Schicht kommt, folgt einer festen Reihenfolge: ein eigener Wert der
 Schicht, sonst die Vorgabe des Abschnitts, sonst die Vorgabe des Einsatzes. Die Vorgabe des
 Einsatzes ist die Kopie eines Schichtmodells. Ein neuer Einsatz bekommt das Schichtmodell seiner
 Einsatz-Vorlage, wenn sie eines vorgibt, sonst das Schichtmodell, das die Organisation als Vorgabe
@@ -540,21 +559,22 @@ führt; hat keine von beiden eines, hat auch der Einsatz keine Vorgabe. Der Dial
 anlegen“ nennt es unter den Feldern, etwa „Schichtmodell: 12-h-Schicht (Vorgabe Vorlage)“ oder
 „Schichtmodell: Sanitätsdienst 6 h (Vorgabe)“.
 
-Ein Schichtmodell gibt einen festen Rhythmus vor oder feste Wechselzeiten, etwa 06:00 und 18:00
+Ein Schichtmodell gibt eine feste Schichtlänge vor oder feste Wechselzeiten, etwa 06:00 und 18:00
 mit vier Stunden Mindestdauer. Bei Wechselzeiten ist die Schicht zum ersten Wechsel fällig, zu dem
 die Einheit mindestens die Mindestdauer im Einsatz ist, gerechnet in der Zeitzone des Einsatzes,
 sonst der Organisation: wer um 13:42 beginnt, ist um 18:00 fällig, wer um 15:00 beginnt, um 06:00
-am Folgetag. Das Schichtmodell legt auch fest, wie lange vorher der Hinweis kommt.
+am Folgetag. Die Karte nennt dann die Uhrzeit, etwa „Wechselzeit 1800 (Einsatz)“, nie eine
+Dauer. Das Schichtmodell legt auch fest, wie lange vorher der Hinweis kommt.
 
 Gesetzt wird die Vorgabe des Einsatzes in den Einstellungen des Einsatzes, Reiter „Ablösung“; die
 Schichtmodelle der Organisation und das Schichtmodell einer Einsatz-Vorlage pflegt die Verwaltung
 (Kapitel [Stammdaten](stammdaten.md)).
 Ändert sich die Vorgabe des Einsatzes, rechnen die Schichten neu, die ihr folgen; Schichten mit
-eigenem Rhythmus oder nach der Vorgabe ihres Abschnitts bleiben. Ändert jemand das Schichtmodell in
+eigener Schichtlänge oder nach der Vorgabe ihres Abschnitts bleiben. Ändert jemand das Schichtmodell in
 den Stammdaten oder löscht es, bleibt der laufende Einsatz unberührt.
 
-Auf schmalen Bildschirmen im Handschuh-Betrieb kürzt die Karte das Wort „Vorgabe Einsatz“ mit „…“,
-wenn der Platz nicht reicht; der Wert des Rhythmus bleibt ganz stehen.
+Auf schmalen Bildschirmen im Handschuh-Betrieb kürzt die Karte die Herkunft in Klammern mit „…“,
+wenn der Platz nicht reicht; der Wert der Schichtlänge bleibt ganz stehen.
 
 ### Eine Schicht je Einheit
 
@@ -643,7 +663,7 @@ Wurde die abgelöste Einheit inzwischen aus dem Raum abgerufen, bleibt der Raum,
 Hat der Einsatz oder der Abschnitt einer Einheit eine Vorgabe, beginnt ihre Schicht von selbst,
 sobald die Einheit eintrifft: über einen Status mit der Marke „Eintreffen“, ein nachgetragenes
 Eintreffen in der Kräfte-Zeitachse oder das Eintreffen am Bereitstellungsraum. „Im Einsatz seit“
-ist dann der Zeitpunkt des Eintreffens, der Rhythmus kommt aus der Vorgabe (die des Abschnitts vor
+ist dann der Zeitpunkt des Eintreffens, die Schichtlänge kommt aus der Vorgabe (die des Abschnitts vor
 der des Einsatzes). Das Einsatztagebuch nennt das mit „mit dem Eintreffen begonnen“. Ohne Vorgabe
 beginnt keine Schicht von selbst; dann bleibt „Schicht beginnen“ von Hand. Ist die Einheit schon
 als ablösende Einheit geplant, auch als Teil eines geplanten Verbands, beginnt ihre Schicht erst
@@ -668,7 +688,7 @@ Planung mit, und die Führung bekommt „Planung der ablösenden Einheit entfall
 den Einheiten, weil es die Schicht nicht mehr gibt; die Namen stehen im Einsatztagebuch. Wird die Zeit des
 Eintreffens nur berichtigt, bleibt die Schicht samt Planung und wandert mit: „Im Einsatz seit“,
 Fälligkeit und Erinnerungen folgen der neuen Zeit. Die Schicht bleibt in beiden Fällen stehen, wie
-sie ist, wenn ihr Beginn oder ein eigener Rhythmus von Hand gesetzt wurde oder ein Vollzug sie
+sie ist, wenn ihr Beginn oder eine eigene Schichtlänge von Hand gesetzt wurde oder ein Vollzug sie
 übernommen hat.
 
 ### Schicht endet mit der Entlassung
@@ -726,8 +746,8 @@ geändert, bleibt er, wo er war.
 
 ### Einsatztagebuch
 
-Das Einsatztagebuch hält den Beginn einer Schicht (auch mit dem Eintreffen), Änderungen an Rhythmus
-und Planung, eine entfallene Planung, jeden Vollzug mit Einheit, ablösenden Einheiten,
+Das Einsatztagebuch hält den Beginn einer Schicht (auch mit dem Eintreffen), Änderungen an
+Schichtlänge und Planung, eine entfallene Planung, jeden Vollzug mit Einheit, ablösenden Einheiten,
 übernommener Schicht, übergebenem Abschnitt, Verbleib, Abruf aus dem Bereitstellungsraum und
 Zeitpunkt, beim Besatzungswechsel mit alter und neuer Besatzung, jede Rücknahme, das Ende mit der Entlassung und eine mit dem Eintreffen gestrichene Schicht fest. Eine Änderung der Vorgabe eines Abschnitts oder des Einsatzes steht
 dort als Entscheidung.
@@ -775,11 +795,9 @@ offen“ (oder mehr), solange Plätze oder Qualifikationen fehlen, und bei einem
 Posten“. Ein Befund geht der Lücke vor. Ohne Soll steht „ohne Soll“ oder „unbesetzt“, in der Pause
 „Pause“. Die Befunde rechnet der Server; der Plan prüft sie neu, sobald eine Grenze erreicht ist.
 „zu lange im Dienst“ prüft gegen Höchstdienst und Mindestruhe des Einsatzes, ohne eigenen Wert 12 h
-und 8 h. Über dem Raster steht, welche Werte gelten, etwa „Höchstdienst 12 h (Vorgabe) ·
-Mindestruhe 8 h (Vorgabe)“. Geändert werden sie in den Einstellungen des Einsatzes, Reiter
-„Ablösung“, unter „Dienst und Ruhe“ (Kapitel
-[Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Wer sie ändern darf, kommt
-über „ändern“ neben der Zeile dorthin. Mit denselben Werten stuft die Kräfteübersicht die Kräfte ein,
+und 8 h. Welche Werte gelten, steht in den Einstellungen des Einsatzes, Reiter „Ablösung“, unter
+„Dienst und Ruhe“; dort werden sie auch geändert (Kapitel
+[Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Mit denselben Werten stuft die Kräfteübersicht die Kräfte ein,
 die tatsächlich im Einsatz sind („zu lang“, „Ruhe zu kurz“, Kapitel
 [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
 

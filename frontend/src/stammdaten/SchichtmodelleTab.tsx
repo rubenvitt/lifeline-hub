@@ -211,7 +211,7 @@ function SchichtmodelleInhalt() {
       suchText: (m) => formatRegel(m, konventionen),
       // Nach der Art der Regel (LLH-1096); der Wortlaut der Regel selbst ist kein Vergleichswert.
       filters: [
-        { text: 'Rhythmus', value: 'rhythmus' },
+        { text: 'Schichtlänge', value: 'rhythmus' },
         { text: 'Wechselzeiten', value: 'wechselzeiten' },
       ],
       onFilter: (wert, m) => m.typ === wert,

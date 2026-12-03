@@ -29,6 +29,11 @@ export const server = setupServer(
    */
   http.get('/api/notifications', () => HttpResponse.json([])),
   /**
+   * Helfergeräte der Org (LLH-2393) — keine als Default. Die Verwaltung fragt sie für die Menüzahl
+   * „beantragt“ beim Mount ab; Tests mit Geräten überschreiben per `server.use()`.
+   */
+  http.get('/api/helper-devices', () => HttpResponse.json([])),
+  /**
    * Halter des letzten Unterschriftsschlüssels (LLH-1605) — keiner als Default. Die
    * Benutzerverwaltung fragt sie für ihre Warnung beim Mount ab; Tests mit Halter überschreiben.
    */
