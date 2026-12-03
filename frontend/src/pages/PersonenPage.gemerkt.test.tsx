@@ -109,7 +109,7 @@ describe('PersonenPage rendert gemerkt (LFH-949)', () => {
     act(() => {
       client.setQueryData(
         einsatzKeys.personen(1),
-        zehn.map((p) => (p.id === 4 ? { ...p, antreff_ort: 'Fähre' } : p)),
+        zehn.map((p) => (p.id === 4 ? { ...p, zustand: 'Fähre' } : p)),
       );
     });
     expect(await screen.findByText(/Fähre/)).toBeInTheDocument();
