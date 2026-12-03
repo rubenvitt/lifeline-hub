@@ -268,7 +268,8 @@ function BestaetigenDialog({
     ? undefined
     : funktionVorgabe(h.qualifications, qualQ.data ?? []);
 
-  const treffer = kraft === 'aufnehmen' ? namensTreffer(h.display_name, kraefte) : null;
+  // Nur unter den wählbaren Kräften: „Diese Kraft nehmen“ setzt sie unter „Vorhandene Kraft“.
+  const treffer = kraft === 'aufnehmen' ? namensTreffer(h.display_name, vorhandene) : null;
 
   /** Übernimmt einen geänderten Helfer in die geladene Übersicht. */
   const uebernimm = (neu: HelferAnzeige) =>
@@ -344,7 +345,7 @@ function BestaetigenDialog({
         const halter = e.details.holder;
         const name =
           liste.find((x) => x.id === halter)?.display_name ??
-          findTracker(liste, h.target, h.id)?.display_name ??
+          findTracker(liste, ziel, h.id)?.display_name ??
           'anderer Helfer';
         setBelegt({ helferId: h.id, halterName: name });
       }
@@ -540,7 +541,11 @@ function BestaetigenDialog({
             type="warning"
             showIcon
             data-lfh="helfer-belegt"
-            title={`${ziel?.name ?? 'Das Ziel'} hat schon ein Ortungsgerät (${belegt.halterName}). Ersetzen oder nur Person orten?`}
+            title={`${ziel?.name ?? 'Das Ziel'} hat schon ein Ortungsgerät (${belegt.halterName}). ${
+              konfliktAktionen && konfliktAktionen.length > 1
+                ? 'Ersetzen oder nur Person orten?'
+                : 'Ersetzen?'
+            }`}
           />
         )}
       </Stapel>

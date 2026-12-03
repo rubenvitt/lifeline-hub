@@ -167,6 +167,25 @@ describe('HelferBestaetigenDialog', () => {
     expect(within(d).queryByText(/Gleicher Name im Einsatz/)).not.toBeInTheDocument();
   });
 
+  it('zeigt keinen Namenstreffer für eine Kraft, die schon ein anderer Helfer hat', async () => {
+    // Nicht wählbar unter „Vorhandene Kraft“: „Diese Kraft nehmen“ setzte eine fremde Person.
+    stelleBereit({
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(6, 'aktiv', { person: { id: 41, name: 'Kim Beispiel' } }),
+      ],
+      kraefte: [{ id: 41, name: 'Kim Beispiel', einheit_id: 4 }],
+    });
+    rendern(helfer(2, 'unbestaetigt'));
+    const d = await dialog();
+    await waitFor(() =>
+      expect(within(d).getByRole('combobox', { name: 'Funktion' })).toHaveValue('Sanitäter'),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(d).queryByText(/Gleicher Name im Einsatz/)).not.toBeInTheDocument();
+    expect(within(d).queryByRole('button', { name: 'Diese Kraft nehmen' })).toBeNull();
+  });
+
   it('zeigt keinen Namenstreffer für eine entlassene Kraft', async () => {
     stelleBereit({
       kraefte: [{ id: 41, name: 'Kim Beispiel', beendet_at: '2026-12-03 09:00:00' }],
@@ -323,7 +342,7 @@ describe('HelferBestaetigenDialog', () => {
     await bestaetige(d);
     expect(
       await within(d).findByText(
-        'Rotkreuz 1/83-1 hat schon ein Ortungsgerät (Sam Probe). Ersetzen oder nur Person orten?',
+        'Rotkreuz 1/83-1 hat schon ein Ortungsgerät (Sam Probe). Ersetzen?',
       ),
     ).toBeInTheDocument();
     await userEvent.click(within(d).getByRole('button', { name: 'Ersetzen' }));
@@ -334,6 +353,39 @@ describe('HelferBestaetigenDialog', () => {
       replace: true,
       expected_target: { kind: 'vehicle', id: 7 },
     });
+  });
+
+  it('nennt nach 409 tracker_taken den Halter des gewählten Ziels, nicht des Wunschziels', async () => {
+    stelleBereit({
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(5, 'aktiv', {
+          display_name: 'Jo Halter',
+          is_tracker: true,
+          target: { kind: 'vehicle', id: 8, name: 'Rotkreuz 1/83-2' },
+        }),
+      ],
+      // Der Halter ist (noch) nicht in der geladenen Liste: der Dialog sucht ihn am Ziel.
+      bestaetigen: () =>
+        HttpResponse.json(
+          { error: 'Belegt', reason: 'tracker_taken', holder: 99 },
+          { status: 409 },
+        ),
+    });
+    rendern(helfer(2, 'unbestaetigt'));
+    const d = await dialog();
+    await waitFor(() => expect(within(d).getByRole('checkbox')).toBeChecked());
+    await userEvent.click(within(d).getByRole('combobox', { name: 'Ziel' }));
+    await userEvent.click(await screen.findByTitle('Fahrzeug Rotkreuz 1/83-2'));
+    if (!within(d).getByRole('checkbox').matches(':checked')) {
+      await userEvent.click(within(d).getByRole('checkbox'));
+    }
+    await bestaetige(d);
+    expect(
+      await within(d).findByText(
+        'Rotkreuz 1/83-2 hat schon ein Ortungsgerät (Jo Halter). Ersetzen?',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('zeigt nach 409 target_changed den neuen Stand und bestätigt ihn erst danach', async () => {

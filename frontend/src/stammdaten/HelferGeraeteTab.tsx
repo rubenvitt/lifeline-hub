@@ -98,7 +98,7 @@ function Zahl({ children }: { children: ReactNode }) {
  */
 export default function HelferGeraeteTab() {
   const qc = useQueryClient();
-  const { token } = useRollen();
+  const { token, rollen } = useRollen();
   const { istSchmal } = useViewport();
   const { konventionen: konv } = useAnzeigeKonventionen();
   const { abfrage, darf } = useHelferGeraete();
@@ -246,19 +246,20 @@ export default function HelferGeraeteTab() {
   );
 
   // ── Org-QR ──
+  // Die Knöpfe stehen erst mit bekanntem Stand (oder einem eben erstellten QR): solange er lädt
+  // oder fehlt, ersetzte „Org-QR erstellen“ einen gültigen, gedruckten QR ohne Rückfrage.
   const stand = standQ.data ?? null;
+  const standBekannt = standQ.isSuccess || neuerQr != null;
   const hatQr = neuerQr != null || stand != null;
   const adresse = neuerQr ? orgQrAdresse(neuerQr.code, neuerQr.url) : null;
+  // Wie bei der Gerätekopplung: Grund und Ruhezone trägt das SVG selbst.
+  const qrGrund = { background: rollen.flaeche, width: 'fit-content', lineHeight: 0 } as const;
   const qrFeld = (
     <Paneel titel="Org-QR" koerperPolster>
       <Stapel abstand="md" ausrichten="start">
         {neuerQr && adresse && (
           <Stapel abstand="sm" ausrichten="start">
-            <div
-              role="img"
-              aria-label="QR-Code der Organisation"
-              style={{ background: '#fff', width: 'fit-content', lineHeight: 0 }}
-            >
+            <div role="img" aria-label="QR-Code der Organisation" style={qrGrund}>
               <QRCodeSVG value={adresse} size={168} marginSize={4} aria-hidden="true" />
             </div>
             <KopierbarerText text={neuerQr.code} bezeichnung="Org-Code">
@@ -278,24 +279,35 @@ export default function HelferGeraeteTab() {
             </MetaZeile.Teil>
           </MetaZeile>
         )}
-        <Knopfreihe>
-          {!hatQr && (
-            <Button
-              type="primary"
-              loading={qrErstellen.isPending}
-              onClick={() => qrErstellen.mutate()}
-            >
-              Org-QR erstellen
-            </Button>
-          )}
-          {neuerQr && <Button onClick={() => setDruckOffen(true)}>Drucken …</Button>}
-          {hatQr && <Button onClick={() => setFrage({ art: 'qr-ersetzen' })}>Ersetzen …</Button>}
-          {hatQr && (
-            <Button danger onClick={() => setFrage({ art: 'qr-widerrufen' })}>
-              Widerrufen …
-            </Button>
-          )}
-        </Knopfreihe>
+        {standBekannt ? (
+          <Knopfreihe>
+            {!hatQr && (
+              <Button
+                type="primary"
+                loading={qrErstellen.isPending}
+                onClick={() => qrErstellen.mutate()}
+              >
+                Org-QR erstellen
+              </Button>
+            )}
+            {neuerQr && <Button onClick={() => setDruckOffen(true)}>Drucken …</Button>}
+            {hatQr && <Button onClick={() => setFrage({ art: 'qr-ersetzen' })}>Ersetzen …</Button>}
+            {hatQr && (
+              <Button danger onClick={() => setFrage({ art: 'qr-widerrufen' })}>
+                Widerrufen …
+              </Button>
+            )}
+          </Knopfreihe>
+        ) : (
+          standQ.isError && (
+            <SeitenFehler
+              text="Org-QR nicht ladbar"
+              ursache={standQ.error}
+              laedt={standQ.isFetching}
+              onWiederholen={() => void standQ.refetch()}
+            />
+          )
+        )}
       </Stapel>
     </Paneel>
   );
@@ -358,7 +370,7 @@ export default function HelferGeraeteTab() {
       }
       hinweis={
         <SeitenHinweise
-          fehler={aktion.error ?? qrErstellen.error ?? qrWiderrufen.error ?? standQ.error ?? null}
+          fehler={aktion.error ?? qrErstellen.error ?? qrWiderrufen.error ?? null}
           fehlerTitel="Nicht gespeichert"
           fehlerFallback="Aktion fehlgeschlagen"
           rechteFehlt={!darf}
@@ -425,7 +437,7 @@ export default function HelferGeraeteTab() {
           >
             <Stapel abstand="sm">
               <Textstufe als="h2">Helfergeräte anmelden</Textstufe>
-              <div style={{ background: '#fff', width: 'fit-content', lineHeight: 0 }}>
+              <div style={qrGrund}>
                 <QRCodeSVG value={adresse} size={200} marginSize={4} />
               </div>
               <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>

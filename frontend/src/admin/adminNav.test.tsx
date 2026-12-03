@@ -49,6 +49,7 @@ describe('adminNav — Helfergeräte', () => {
       .find((s) => s.key === 'helfergeraete')!;
     expect(sektion.label).toBe('Helfergeräte');
     expect(typeof sektion.useZahl).toBe('function');
+    expect(sektion.zahlWort).toBe('beantragt');
   });
 });
 

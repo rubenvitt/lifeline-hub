@@ -157,7 +157,8 @@ function MittelZeile({
         borderBlockEnd: `1px solid ${rollen.linie}`,
       }}
     >
-      <span style={{ minWidth: 0 }}>
+      {/* Der Name nimmt den Platz: Telefon und Status stehen zusammen rechts. */}
+      <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXS }}>
           <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
           {helfer && <HelferZeichen />}

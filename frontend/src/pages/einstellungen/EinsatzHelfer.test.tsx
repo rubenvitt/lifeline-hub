@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import type { EinsatzAnzeige } from '../../api/types';
+import { einsatzKeys } from '../../api/queryKeys';
 import EinsatzHelfer from './EinsatzHelfer';
 
 /** Den Inhalt des QR-Codes kann jsdom nicht lesen: das Doppel legt ihn offen. */
@@ -46,6 +47,8 @@ interface Aufbau {
   /** Nur am Spiegel: die führende Gegenstelle. */
   led_by?: string | null;
   bestaetigen?: (body: Record<string, unknown>, gid: number) => Response | undefined;
+  /** Kräfte des Einsatzes; Vorgabe „Anna Berg“ und „Kraft 2“. */
+  kraefte?: unknown[];
   /** Der Abruf der Übersicht scheitert (500). */
   abrufFehler?: boolean;
   /** Der Abruf der Übersicht wartet auf dieses Versprechen. */
@@ -87,10 +90,12 @@ function stelleBereit(a: Aufbau = {}) {
       ]),
     ),
     http.get('/api/incidents/1/personnel', () =>
-      HttpResponse.json([
-        { id: 31, name: 'Anna Berg' },
-        { id: 32, name: 'Kraft 2' },
-      ]),
+      HttpResponse.json(
+        a.kraefte ?? [
+          { id: 31, name: 'Anna Berg' },
+          { id: 32, name: 'Kraft 2' },
+        ],
+      ),
     ),
     // Der Bestätigen-Dialog: Funktion nach Katalog, „Aus Stammdaten“.
     http.get('/api/qualifications', () => HttpResponse.json([])),
@@ -214,7 +219,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     expect(
       await within(dialog).findByText(
-        'Rotkreuz 1/83-1 hat schon ein Ortungsgerät (Jan Alt). Ersetzen oder nur Person orten?',
+        'Rotkreuz 1/83-1 hat schon ein Ortungsgerät (Jan Alt). Ersetzen?',
       ),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ersetzen' }));
@@ -246,6 +251,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    expect(
+      await within(dialog).findByText(
+        'Rotkreuz 1/83-1 hat schon ein Ortungsgerät (Jan Alt). Ersetzen oder nur Person orten?',
+      ),
+    ).toBeInTheDocument();
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Nur Person orten' }));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
     expect(aufrufe[1].body).toEqual({
@@ -704,6 +714,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
         helfer(3, 'unbestaetigt', { wants_tracking: false }),
         helfer(4, 'unbestaetigt', { target: null }),
       ],
+      kraefte: [{ id: 31, name: 'Anna Berg' }],
       bestaetigen: (_body, gid) => {
         if (gid === 3) {
           return HttpResponse.json(
@@ -743,6 +754,104 @@ describe('EinsatzHelfer (Helfer-App)', () => {
       expect(
         [...wartet.querySelectorAll('[data-lfh="helfer-name"]')].map((n) => n.textContent),
       ).toEqual(['Kraft 3']),
+    );
+  });
+
+  /** Zwei Wartende, „Kraft 3“ scheitert beim ersten Bestätigen (409), danach nicht mehr. */
+  function zweiWartendeEinerScheitert(): Aufbau {
+    let versuche = 0;
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt'), helfer(3, 'unbestaetigt', { wants_tracking: false })],
+      kraefte: [{ id: 31, name: 'Anna Berg' }],
+      bestaetigen: (_body, gid) => {
+        if (gid === 3 && versuche++ === 0) {
+          return HttpResponse.json(
+            { error: 'Belegt', reason: 'tracker_taken', holder: 9 },
+            { status: 409 },
+          );
+        }
+        aufbau.helpers = (aufbau.helpers as { id: number }[]).map((h) =>
+          h.id === gid ? { ...h, state: 'aktiv' } : h,
+        );
+        return undefined;
+      },
+    };
+    return aufbau;
+  }
+
+  it('nimmt die Meldung „nicht bestätigt“ weg, sobald der Gescheiterte einzeln bestätigt ist', async () => {
+    const aufbau = zweiWartendeEinerScheitert();
+    stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+    const meldung = await screen.findByTestId('helfer-nicht-bestaetigt');
+    expect(meldung.textContent).toBe('1 nicht bestätigt');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(screen.queryByTestId('helfer-nicht-bestaetigt')).toBeNull());
+  });
+
+  it('hält die Meldung „nicht bestätigt“ nicht mit einem neu Wartenden am Leben', async () => {
+    const aufbau = zweiWartendeEinerScheitert();
+    stelleBereit(aufbau);
+    const { client } = rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+    expect((await screen.findByTestId('helfer-nicht-bestaetigt')).textContent).toBe(
+      '1 nicht bestätigt',
+    );
+
+    // „Kraft 3“ ist anderswo abgelehnt, „Kraft 7“ wartet neu (Live-Abgleich).
+    aufbau.helpers = [
+      helfer(2, 'aktiv'),
+      helfer(3, 'abgelehnt'),
+      helfer(7, 'unbestaetigt', { created_at: '2026-11-25 09:00:00' }),
+    ];
+    await client.invalidateQueries({ queryKey: einsatzKeys.helfer(1) });
+    await waitFor(() =>
+      expect(
+        [
+          ...document.querySelectorAll(
+            '[data-lfh="helfer-gruppe-wartet"] [data-lfh="helfer-name"]',
+          ),
+        ].map((n) => n.textContent),
+      ).toEqual(['Kraft 7']),
+    );
+    expect(screen.queryByTestId('helfer-nicht-bestaetigt')).toBeNull();
+  });
+
+  it('„Alle bestätigen“ lässt Wartende mit gleichnamiger Kraft im Einsatz warten', async () => {
+    const aufbau: Aufbau = {
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(5, 'unbestaetigt', { display_name: 'Kim Neu' }),
+        helfer(6, 'unbestaetigt', { display_name: ' kim  neu' }),
+      ],
+      // „Kraft 2“ steht schon im Einsatz; „Kim Neu“ entstünde mit dem ersten Bestätigen.
+      kraefte: [
+        { id: 31, name: 'Anna Berg' },
+        { id: 32, name: 'kraft 2' },
+      ],
+      bestaetigen: (_body, gid) => {
+        aufbau.helpers = (aufbau.helpers as { id: number }[]).map((h) =>
+          h.id === gid ? { ...h, state: 'aktiv' } : h,
+        );
+        return undefined;
+      },
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+
+    const meldung = await screen.findByTestId('helfer-nicht-bestaetigt');
+    expect(meldung.textContent).toBe('2 nicht bestätigt');
+    expect(aufrufe.map((a) => a.pfad)).toEqual(['bestaetigen/5']);
+    const wartet = await gruppe('wartet');
+    await waitFor(() =>
+      expect(
+        [...wartet.querySelectorAll('[data-lfh="helfer-name"]')].map((n) => n.textContent),
+      ).toEqual(['Kraft 2', ' kim  neu']),
     );
   });
 

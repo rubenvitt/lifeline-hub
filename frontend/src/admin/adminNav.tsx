@@ -49,6 +49,8 @@ export interface AdminSektion {
    * `MenueZahl`, nie in einer Schleife.
    */
   useZahl?: () => number | undefined;
+  /** Was die Zahl zählt, für Vorleser („2 beantragt“); die Marke zeigt nur die Ziffer. */
+  zahlWort?: string;
 }
 
 interface AdminGruppe {
@@ -91,6 +93,7 @@ export const adminGruppen: AdminGruppe[] = [
         label: 'Helfergeräte',
         element: <HelferGeraeteTab />,
         useZahl: useBeantragtZahl,
+        zahlWort: 'beantragt',
       },
       { key: 'sprechgruppen', label: 'Sprechgruppen', element: <SprechgruppenTab /> },
       {

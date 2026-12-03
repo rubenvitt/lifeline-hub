@@ -45,6 +45,7 @@ import {
   revokeHelferEinladung,
   setSelbstanmeldung,
 } from '../../api/helfer';
+import { listeEinsatzPersonal } from '../../api/einsatzPersonal';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   EinsatzAnzeige,
@@ -53,6 +54,7 @@ import type {
   HelferUebersicht,
 } from '../../api/types';
 import { helferAdresse } from '../../routing/deeplinks';
+import { verbindungsVerweis } from '../../components/verbindungen';
 import { istSpiegel } from '../../einsatz/schreibrecht';
 import { positionsAlter } from '../lagekarte/positionsAlter';
 import { codeGruppiert, endeFehler, verlaengernVorbelegung } from './geraeteKern';
@@ -64,7 +66,7 @@ import {
   HELFER_GRUPPEN,
   helferGruppe,
   sortHelfer,
-  telefonVerweis,
+  teileAlleBestaetigen,
   zielText,
   type HelferGruppe,
 } from './helferKern';
@@ -93,10 +95,13 @@ interface Props {
   darf: boolean;
 }
 
-/** Ergebnis von „Alle bestätigen“: wie viele bestätigt sind und wie viele weiter warten. */
+/**
+ * Ergebnis von „Alle bestätigen“: wie viele bestätigt sind und wer nicht (abgelehnt oder wegen
+ * gleichnamiger Kraft übersprungen). Die Meldung zählt davon, wer noch wartet.
+ */
 interface AlleBestaetigt {
   bestaetigt: number;
-  nicht: number;
+  nicht: readonly number[];
 }
 
 /**
@@ -113,7 +118,8 @@ interface AlleBestaetigt {
  * (`person_tracking_allowed`) steht in der Helfer-Übersicht selbst, nicht in den Org-Einstellungen.
  *
  * Selbstanmeldung aus der App (Helfergerät, ADR-0153, LLH-2393) als Schalter; „Alle bestätigen“
- * nimmt jede wartende Person mit den Vorgaben des Servers als Kraft auf. Am Spiegel entscheidet
+ * nimmt jede wartende Person mit den Vorgaben des Servers als Kraft auf, außer bei gleichnamiger
+ * Kraft im Einsatz (`teileAlleBestaetigen`): die wartet weiter. Am Spiegel entscheidet
  * die führende Gegenstelle (`led_by`): keine Handlung, wartende Zeilen „wartet am ELW“; kann die
  * Heimat nicht vermitteln (`relay_supported`), steht nur „nur vor Ort per QR“ da.
  */
@@ -208,26 +214,38 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
       ),
   });
   // Nacheinander, damit „Ein Ortungsgerät je Ziel“ der Reihe nach entscheidet; eine Ablehnung
-  // (409 belegt oder Ziel geändert, 422) lässt genau diese Person warten.
+  // (409 belegt oder Ziel geändert, 422) lässt genau diese Person warten. Wer so heißt wie eine
+  // Kraft des Einsatzes, wartet ebenfalls (Dialog, sonst stünde sie doppelt im Einsatz).
   const alleBestaetigen = useMutation({
     mutationFn: async (v: {
       wartende: readonly HelferAnzeige[];
       uebersicht: HelferUebersicht;
-    }): Promise<AlleBestaetigt> =>
-      v.wartende.reduce<Promise<AlleBestaetigt>>(
+    }): Promise<AlleBestaetigt> => {
+      const kraefte = await qc.fetchQuery({
+        queryKey: einsatzKeys.personal(einsatzId),
+        queryFn: () => listeEinsatzPersonal(einsatzId),
+        staleTime: 0,
+      });
+      const { senden, namensgleich } = teileAlleBestaetigen(v.wartende, kraefte);
+      return senden.reduce<Promise<AlleBestaetigt>>(
         (bisher, h) =>
           bisher.then((stand) =>
             confirmHelfer(einsatzId, h.id, alleBestaetigenKoerper(h, v.uebersicht)).then(
               () => ({ ...stand, bestaetigt: stand.bestaetigt + 1 }),
-              () => ({ ...stand, nicht: stand.nicht + 1 }),
+              () => ({ ...stand, nicht: [...stand.nicht, h.id] }),
             ),
           ),
-        Promise.resolve({ bestaetigt: 0, nicht: 0 }),
-      ),
-    onSuccess: (e) => {
-      if (e.nicht === 0) message.success(`${e.bestaetigt} bestätigt`);
+        Promise.resolve({ bestaetigt: 0, nicht: namensgleich.map((h) => h.id) }),
+      );
     },
-    onSettled: () => neuLaden(),
+    onSuccess: (e) => {
+      if (e.nicht.length === 0) message.success(`${e.bestaetigt} bestätigt`);
+    },
+    onSettled: () => {
+      void neuLaden();
+      // Aufgenommene Kräfte stehen jetzt im Einsatz.
+      void qc.invalidateQueries({ queryKey: einsatzKeys.personal(einsatzId) });
+    },
   });
   const verlaengern = useMutation({
     mutationFn: (v: { h: HelferAnzeige; ende: Dayjs }) =>
@@ -301,6 +319,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   }
 
   const laufende = liste.filter((h) => helferGruppe(h.state) !== 'beendet');
+  // Von „Alle bestätigen“ nicht Bestätigte, die noch warten; ein neu Wartender zählt nicht.
+  const nichtBestaetigt = new Set(alleBestaetigen.data?.nicht ?? []);
+  const nochNichtBestaetigt = liste.filter(
+    (h) => h.state === 'unbestaetigt' && nichtBestaetigt.has(h.id),
+  ).length;
   const jetzt = new Date();
 
   const zustandZeile = (h: HelferAnzeige) => {
@@ -392,7 +415,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   /** Name, beim Wartenden das Telefon; Marken für Vermittlung und aufgenommene Kraft. */
   const titel = (h: HelferAnzeige) => {
     const wartet = h.state === 'unbestaetigt';
-    const telefon = wartet ? telefonVerweis(h.phone) : null;
+    const telefon = wartet && h.phone ? verbindungsVerweis('mobil', h.phone) : null;
     return (
       <Stapel als="span" richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
         <span data-lfh="helfer-name">{h.display_name}</span>
@@ -546,21 +569,20 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
           )}
           <SpeicherFehler fehler={selbstanmeldung.error} titel="Nicht umgeschaltet" />
           <SpeicherFehler fehler={einladungWiderrufen.error} titel="Nicht widerrufen" />
-          {/* Bis zum nächsten „Alle bestätigen“, solange noch jemand wartet. */}
-          {alleBestaetigen.data != null &&
-            alleBestaetigen.data.nicht > 0 &&
-            liste.some((h) => h.state === 'unbestaetigt') && (
-              <Alert
-                type="warning"
-                showIcon
-                title={
-                  <span data-testid="helfer-nicht-bestaetigt">
-                    <span style={monoStil('mono')}>{alleBestaetigen.data.nicht}</span>
-                    {' nicht bestätigt'}
-                  </span>
-                }
-              />
-            )}
+          <SpeicherFehler fehler={alleBestaetigen.error} titel="Nicht bestätigt" />
+          {/* Bis zum nächsten „Alle bestätigen“, solange einer der Nicht-Bestätigten wartet. */}
+          {nochNichtBestaetigt > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              title={
+                <span data-testid="helfer-nicht-bestaetigt">
+                  <span style={monoStil('mono')}>{nochNichtBestaetigt}</span>
+                  {' nicht bestätigt'}
+                </span>
+              }
+            />
+          )}
           {liste.length === 0 ? (
             <Textstufe ton="gedaempft">Noch kein Helfer angemeldet</Textstufe>
           ) : (

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
@@ -80,7 +80,7 @@ describe('AdminLayout — Menüzahl Helfergeräte', () => {
     expect(abgefragt).toBe(false);
   });
 
-  it('zeigt bei zwei beantragten Geräten die Zahl 2 mit Namen „2 beantragt“', async () => {
+  it('zeigt bei zwei beantragten Geräten die Zahl 2, für Vorleser „(2 beantragt)“', async () => {
     server.use(
       http.get('/api/helper-devices', () =>
         HttpResponse.json([
@@ -92,16 +92,19 @@ describe('AdminLayout — Menüzahl Helfergeräte', () => {
       ),
     );
     setup(admin);
-    const marke = await screen.findByLabelText('2 beantragt');
-    expect(marke).toHaveTextContent('2');
-    expect(screen.getByRole('menuitem', { name: /Helfergeräte/ })).toContainElement(marke);
+    const eintrag = await screen.findByRole('menuitem', { name: /Helfergeräte\s*\(2 beantragt\)/ });
+    const marke = eintrag.querySelector<HTMLElement>('[data-lfh="menue-zahl"]')!;
+    expect(marke).toHaveTextContent(/^2$/);
+    expect(marke).toHaveAttribute('aria-hidden', 'true');
+    expect(within(eintrag).getByText('(2 beantragt)')).toBeInTheDocument();
   });
 
   it('zeigt bei null beantragten Geräten keine Marke', async () => {
     server.use(http.get('/api/helper-devices', () => HttpResponse.json([geraet(3, 'approved')])));
     setup(admin);
     await screen.findByRole('menuitem', { name: 'Helfergeräte' });
-    expect(screen.queryByLabelText(/beantragt/)).toBeNull();
+    expect(screen.queryByText(/beantragt/)).toBeNull();
+    expect(document.querySelector('[data-lfh="menue-zahl"]')).toBeNull();
   });
 });
 

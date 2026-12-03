@@ -15,7 +15,7 @@ import {
   helferGruppe,
   sortHelfer,
   suggestPerson,
-  telefonVerweis,
+  teileAlleBestaetigen,
 } from './helferKern';
 
 const helfer = (id: number, state: HelferAnzeige['state'], created_at: string, extra = {}) =>
@@ -133,12 +133,21 @@ describe('Helfer der Leitung (Helfer-App)', () => {
     ).toBe(false);
   });
 
-  it('macht aus dem Telefon des Profils ein wählbares Ziel', () => {
-    expect(telefonVerweis('+49 151 / 000-000 00')).toBe('tel:+4915100000000');
-    expect(telefonVerweis('0151 0000000')).toBe('tel:01510000000');
-    expect(telefonVerweis('  ')).toBeNull();
-    expect(telefonVerweis(null)).toBeNull();
-    expect(telefonVerweis(undefined)).toBeNull();
+  it('„Alle bestätigen“ lässt Namensgleiche aus: Kraft im Einsatz oder früher in der Runde', () => {
+    const kraefte = [
+      { id: 1, name: 'Kraft 2' },
+      { id: 2, name: 'Kraft 3', beendet_at: '2026-11-25 09:00:00' },
+    ] as EinsatzPersonal[];
+    const wartende = [
+      helfer(2, 'unbestaetigt', '2026-11-25 08:00:00'),
+      helfer(3, 'unbestaetigt', '2026-11-25 08:01:00'),
+      helfer(4, 'unbestaetigt', '2026-11-25 08:02:00', { display_name: 'Kim Neu' }),
+      helfer(5, 'unbestaetigt', '2026-11-25 08:03:00', { display_name: ' kim  NEU ' }),
+    ];
+    const { senden, namensgleich } = teileAlleBestaetigen(wartende, kraefte);
+    // Eine entlassene Kraft zählt nicht; „Kim Neu“ entsteht mit dem ersten Bestätigen.
+    expect(senden.map((h) => h.id)).toEqual([3, 4]);
+    expect(namensgleich.map((h) => h.id)).toEqual([2, 5]);
   });
 
   it('findet eine nicht entlassene Kraft gleichen Namens, getrimmt und ohne Groß/Klein', () => {

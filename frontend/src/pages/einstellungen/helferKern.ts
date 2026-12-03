@@ -192,8 +192,27 @@ export function alleBestaetigenKoerper(
   };
 }
 
-/** `tel:`-Ziel aus dem Telefon des Profils, ohne Leerzeichen, `/` und `-`; leer ohne Nummer. */
-export function telefonVerweis(telefon: string | null | undefined): string | null {
-  const nummer = (telefon ?? '').replace(/[\s/-]/g, '');
-  return nummer ? `tel:${nummer}` : null;
+/**
+ * Wen „Alle bestätigen“ schickt: nicht, wer so heißt wie eine Kraft des Einsatzes
+ * ({@link namensTreffer}) oder wie ein Wartender davor in derselben Runde (der als Kraft
+ * aufgenommen wird). Diese warten weiter und gehen durch den Dialog, sonst stünde dieselbe Person
+ * zweimal im Einsatz.
+ */
+export function teileAlleBestaetigen(
+  wartende: readonly HelferAnzeige[],
+  kraefte: readonly EinsatzPersonal[],
+): { senden: HelferAnzeige[]; namensgleich: HelferAnzeige[] } {
+  const senden: HelferAnzeige[] = [];
+  const namensgleich: HelferAnzeige[] = [];
+  const schonInDerRunde = new Set<string>();
+  for (const h of wartende) {
+    const name = normalisiere(h.display_name);
+    if (namensTreffer(h.display_name, kraefte) || (name && schonInDerRunde.has(name))) {
+      namensgleich.push(h);
+    } else {
+      senden.push(h);
+      if (name) schonInDerRunde.add(name);
+    }
+  }
+  return { senden, namensgleich };
 }

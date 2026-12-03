@@ -1,7 +1,7 @@
 import { IconChevronHoch, IconChevronRunter } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, ConfigProvider, Layout, Menu, Spin, theme } from 'antd';
-import { Augenbraue, monoStil, useRollen } from '../components/instrument';
+import { Augenbraue, monoStil, NUR_VORLESER, useRollen } from '../components/instrument';
 import type { MenuProps } from 'antd';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
@@ -88,33 +88,43 @@ export function seitenleistenStil(oben: number): {
 
 /**
  * Zahl am Menüeintrag: kleine blaue Mono-Marke (Bedienfarbe, nicht Rot), nur bei einer Zahl über
- * null. Eine Komponente je Eintrag, damit der Hook der Sektion an einer festen Stelle läuft.
+ * null. Eine Komponente je Eintrag, damit der Hook der Sektion an einer festen Stelle läuft. Die
+ * Ziffer ist `aria-hidden`; Vorleser hören „(2 beantragt)“ mit dem Wort der Sektion (`zahlWort`).
  */
-function MenueZahl({ useZahl }: { useZahl: NonNullable<AdminSektion['useZahl']> }) {
+function MenueZahl({
+  useZahl,
+  wort,
+}: {
+  useZahl: NonNullable<AdminSektion['useZahl']>;
+  wort: string | undefined;
+}) {
   const { rollen, token } = useRollen();
   const zahl = useZahl();
   if (zahl == null || zahl <= 0) return null;
   return (
-    <span
-      aria-label={`${zahl} beantragt`}
-      data-lfh="menue-zahl"
-      style={{
-        ...monoStil('monoFein'),
-        marginInlineStart: 'auto',
-        minWidth: 18,
-        height: 18,
-        paddingInline: token.paddingXXS,
-        boxSizing: 'border-box',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: rollen.bedien,
-        color: rollen.aufBedien,
-        borderRadius: 0,
-      }}
-    >
-      {zahl}
-    </span>
+    <>
+      <span
+        aria-hidden="true"
+        data-lfh="menue-zahl"
+        style={{
+          ...monoStil('monoFein'),
+          marginInlineStart: 'auto',
+          minWidth: 18,
+          height: 18,
+          paddingInline: token.paddingXXS,
+          boxSizing: 'border-box',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: rollen.bedien,
+          color: rollen.aufBedien,
+          borderRadius: 0,
+        }}
+      >
+        {zahl}
+      </span>
+      <span style={NUR_VORLESER}>{` (${[zahl, wort].filter((t) => t != null).join(' ')})`}</span>
+    </>
   );
 }
 
@@ -125,7 +135,7 @@ function sektionsLabel(s: AdminSektion, gap: number) {
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap }}>
       <span>{s.label}</span>
-      <MenueZahl useZahl={useZahl} />
+      <MenueZahl useZahl={useZahl} wort={s.zahlWort} />
     </span>
   );
 }

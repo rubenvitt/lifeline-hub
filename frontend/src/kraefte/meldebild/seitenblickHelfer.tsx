@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { loadHelfer } from '../../api/helfer';
 import { einsatzKeys } from '../../api/queryKeys';
 import { monoStil, schriftStil, useRollen } from '../../components/instrument';
+import { verbindungsVerweis } from '../../components/verbindungen';
+import { IconTelefon } from '../../icons';
 
 /**
  * Helfer-App im Seitenblick der Kräfteübersicht (LLH-2393, Board `Kraefte.dc.html`): eine Person
@@ -14,17 +16,12 @@ export interface SeitenblickHelfer {
   phone: string | null;
 }
 
-/** Wählbare Form für `tel:`: ohne Leerzeichen, „/“ und „-“. */
-export function telefonZiel(nummer: string): string {
-  return `tel:${nummer.replace(/[\s/-]/g, '')}`;
-}
-
 /**
  * Aktive Helfer je `EinsatzPersonal`-Id. Fragt nur, solange `aktiv` (Seitenblick offen und
  * Einsatzleitung: der Endpunkt gibt anderen 403, und eine 403 auf eine Leseanfrage stößt im Client
  * die Sitzungsprüfung an). Ein Fehler, auch ein 403 bei veralteter Rolle, ergibt „keine Helfer“,
- * ohne Meldung und ohne Wiederholung. Gleicher Schlüssel wie die Seite Helfergeräte: der Stand
- * wird geteilt.
+ * ohne Meldung und ohne Wiederholung. Gleicher Schlüssel wie der Bereich „Helfer“
+ * (`EinsatzHelfer`) und das Band der Wartenden (`HelferWartenBand`): der Stand wird geteilt.
  */
 export function useSeitenblickHelfer(
   einsatzId: number,
@@ -44,28 +41,27 @@ export function useSeitenblickHelfer(
   return karte;
 }
 
-/** Zeichen „Helfer-App“: Telefon als Umriss in der Bedienfarbe (Rot ist Marke, nicht Bedienung). */
+/**
+ * Zeichen „Helfer-App“: das Telefon des Iconsatzes, gedämpft (Anzeige, nicht bedienbar; Rot ist
+ * Marke). Das Icon selbst ist `aria-hidden`, den Namen trägt die Hülle.
+ */
 export function HelferZeichen() {
   const { rollen } = useRollen();
   return (
-    <svg
+    <span
       role="img"
       aria-label="Helfer-App"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={rollen.bedienText}
-      strokeWidth="2"
-      style={{ flexShrink: 0 }}
+      style={{ display: 'inline-flex', flexShrink: 0, color: rollen.gedaempft }}
     >
-      <rect x="6" y="2" width="12" height="20" />
-      <path d="M11 18h2" />
-    </svg>
+      <IconTelefon />
+    </span>
   );
 }
 
-/** Rechts in der Zeile: die Nummer als Link in Mono, sonst „kein Telefon“ gedämpft. */
+/**
+ * Rechts in der Zeile: die Nummer als Link in Mono, sonst „kein Telefon“ gedämpft. Eine Nummer
+ * ohne wählbare Ziffern steht als Text da.
+ */
 export function HelferTelefon({ phone }: { phone: string | null }) {
   const { rollen } = useRollen();
   if (!phone) {
@@ -78,10 +74,18 @@ export function HelferTelefon({ phone }: { phone: string | null }) {
       </span>
     );
   }
+  const verweis = verbindungsVerweis('mobil', phone);
+  if (!verweis) {
+    return (
+      <span data-lfh="helfer-telefon" style={monoStil('monoKlein')}>
+        {phone}
+      </span>
+    );
+  }
   return (
     <a
       data-lfh="helfer-telefon"
-      href={telefonZiel(phone)}
+      href={verweis}
       style={{ ...monoStil('monoKlein'), color: rollen.bedienText }}
     >
       {phone}

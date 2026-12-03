@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
-import { adminFixture } from '../test/fixtures';
+import { adminFixture, benutzerFixture } from '../test/fixtures';
+import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
 import { waehleMenueEintrag } from '../test/menue';
 import type { HelferGeraetAnzeige } from '../api/types';
 import HelferGeraeteTab from './HelferGeraeteTab';
@@ -83,6 +84,38 @@ function bereich(name: string): HTMLElement {
 }
 
 describe('HelferGeraeteTab', () => {
+  // Zuerst: eine vorher angemeldete Admin-Kennung bliebe sonst bis zur Antwort von `/api/auth/me`
+  // im Speicher und löste den Abruf aus (wie `admin/AdminLayout.test.tsx`).
+  it('ohne Admin-Recht: Rechtehinweis, keine Liste, keine Anfrage', async () => {
+    let angemeldet = false;
+    const angefragt: string[] = [];
+    const merke = ({ request }: { request: Request }) => {
+      angefragt.push(new URL(request.url).pathname);
+      return HttpResponse.json([]);
+    };
+    server.use(
+      http.get('/api/auth/me', () => {
+        angemeldet = true;
+        return HttpResponse.json(
+          benutzerFixture({ id: 2, anzeigename: 'Eva', org_rolle: 'fuehrungskraft' }),
+        );
+      }),
+      http.get('/api/helper-devices', merke),
+      http.get('/api/helper-devices/invitations', merke),
+    );
+    renderTab();
+    await waitFor(() => expect(angemeldet).toBe(true));
+    expect(await screen.findByText(STAMMDATEN_RECHTE_TEXT)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Helfergeräte' })).toBeInTheDocument();
+    // Ein Abruf liefe jetzt; es darf keiner kommen.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('region', { name: 'Org-QR' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Beantragt' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Freigeschaltet' })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(angefragt).toEqual([]);
+  });
+
   it('zeigt den Zähler im Kopf und je Zustand eine Liste', async () => {
     handler();
     renderTab();
@@ -194,7 +227,7 @@ describe('HelferGeraeteTab', () => {
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
       expect(within(feld).queryByRole('button', { name: 'Widerrufen …' })).toBeNull();
-      await userEvent.click(within(feld).getByRole('button', { name: 'Org-QR erstellen' }));
+      await userEvent.click(await within(feld).findByRole('button', { name: 'Org-QR erstellen' }));
       await waitFor(() => expect(aufrufe).toContain('POST /api/helper-devices/invitations'));
       expect(await within(feld).findByText('K7RM-4QX2')).toBeInTheDocument();
       expect(
@@ -203,6 +236,44 @@ describe('HelferGeraeteTab', () => {
       expect(within(feld).getByRole('button', { name: 'Drucken …' })).toBeInTheDocument();
       expect(within(feld).getByRole('button', { name: 'Ersetzen …' })).toBeInTheDocument();
       expect(within(feld).getByRole('button', { name: 'Widerrufen …' })).toBeInTheDocument();
+    });
+
+    it('bietet keinen Knopf an, solange der Stand lädt', async () => {
+      let freigeben!: () => void;
+      const warten = new Promise<void>((r) => (freigeben = r));
+      const aufrufe = handler({ qr: null });
+      server.use(
+        http.get('/api/helper-devices/invitations', async () => {
+          await warten;
+          return HttpResponse.json(null);
+        }),
+      );
+      renderTab();
+      const feld = await screen.findByRole('region', { name: 'Org-QR' });
+      expect(within(feld).queryByRole('button')).toBeNull();
+      freigeben();
+      expect(
+        await within(feld).findByRole('button', { name: 'Org-QR erstellen' }),
+      ).toBeInTheDocument();
+      expect(aufrufe).toEqual([]);
+    });
+
+    it('nennt einen Ladefehler des Stands im Feld, ohne Knopf und ohne „Nicht gespeichert“', async () => {
+      const aufrufe = handler({ qr: null });
+      server.use(
+        http.get('/api/helper-devices/invitations', () =>
+          HttpResponse.json({ error: 'Kaputt' }, { status: 500 }),
+        ),
+      );
+      renderTab();
+      const feld = await screen.findByRole('region', { name: 'Org-QR' });
+      expect(await within(feld).findByText('Org-QR nicht ladbar')).toBeInTheDocument();
+      expect(within(feld).queryByRole('button', { name: 'Org-QR erstellen' })).toBeNull();
+      expect(within(feld).queryByRole('button', { name: 'Ersetzen …' })).toBeNull();
+      expect(within(feld).queryByRole('button', { name: 'Widerrufen …' })).toBeNull();
+      expect(within(feld).getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
+      expect(screen.queryByText('Nicht gespeichert')).toBeNull();
+      expect(aufrufe).toEqual([]);
     });
 
     it('mit Stand, aber ohne Code: „gültig seit“ mit Ersetzen … und Widerrufen …', async () => {
@@ -243,7 +314,7 @@ describe('HelferGeraeteTab', () => {
       handler({ qr: null });
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
-      await userEvent.click(within(feld).getByRole('button', { name: 'Org-QR erstellen' }));
+      await userEvent.click(await within(feld).findByRole('button', { name: 'Org-QR erstellen' }));
       await userEvent.click(await within(feld).findByRole('button', { name: 'Drucken …' }));
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('K7RM-4QX2')).toBeInTheDocument();
