@@ -13,7 +13,7 @@ import {
   viteServer,
 } from './e2e/lauf-kern';
 import { createRunDir } from './e2e/run-dir';
-import { ADMIN_START_PW } from './e2e/rollen-kern';
+import { ADMIN, ADMIN_START_PW } from './e2e/rollen-kern';
 
 // Die Suite ist selbsttragend: `pnpm e2e` startet Backend UND Vite selbst.
 
@@ -222,7 +222,11 @@ export default defineConfig({
       // Deutschland-Extrakt (mehrere GB je Lauf); die Specs brauchen keinen Bestand.
       // `--einwurf-allow-http`: der Test-Server spricht kein TLS; ohne den Schalter lehnte er
       // jeden Einwurf mit 403 ab (ADR-0023, `e2e/anbindungen.spec.ts`).
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --einwurf-allow-http --ausgang-testzusteller --lizenz-akzeptiert`,
+      // `--betreiber`: ohne Angabe ist der Admin nur an einer Ein-Org-Instanz Betreiber
+      // (LLH-2222, ADR-0135). `e2e/einsatz-spiegel.spec.ts` legt eine zweite Org an; danach
+      // verlöre der Admin Datenträger, Anmeldewege und Karten-Registry, je nach Reihenfolge
+      // der Specs im Anteil.
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --betreiber ${ADMIN} --kritis-extrakt false --einwurf-allow-http --ausgang-testzusteller --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       // Nie einen fremden Server übernehmen: ein laufender Dev-Stack hätte eine andere DB und ein
       // anderes Admin-Passwort.

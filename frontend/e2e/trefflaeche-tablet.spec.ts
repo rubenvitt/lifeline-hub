@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wechsleZuRolle } from './rollen-kern';
 import { einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { NUR_BETREIBER } from '../src/einsatz/rollenVokabular';
 
 /**
  * Trefflächen-Nachweis am Führungs-Tablet: Modulzeilen im INLINE-Rahmen, Kategorie-Ziele der
@@ -516,9 +517,9 @@ for (const { dichte, soll } of STAFFEL) {
 
 /**
  * LFH-435 · Zweig „Org-Führungskraft" auf den Anmeldeverfahren: sie kommt in die Verwaltung,
- * ist aber kein System-Admin. Jede Zeile trägt dann den Sperrgrund „nur System-Admin" neben dem
- * gesperrten Kippschalter (`Anmeldeverfahren.tsx`) — der Zweig ist breiter als der des Admins,
- * der nur an „Passwort" einen Grund trägt.
+ * ist aber kein Betreiber (LLH-2222). Jede Zeile trägt dann den Sperrgrund „nur Betreiber" neben
+ * dem gesperrten Kippschalter (`Anmeldeverfahren.tsx`) — der Zweig ist breiter als der des
+ * Betreibers, der nur an „Passwort" einen Grund trägt.
  *
  * Gemessen je Zeile: kein waagerechter Überlauf (`scrollWidth` ≤ `clientWidth`), der
  * Kippschalter hält die Stufe auf beiden Achsen. Die Liste lädt über
@@ -545,7 +546,7 @@ for (const { dichte, soll } of STAFFEL) {
 
     // ── VORBEDINGUNGEN: der gesperrte Zweig steht.
     await expect(
-      page.locator('[data-lfh="rechte-hinweis"]').filter({ hasText: 'nur System-Admin' }),
+      page.locator('[data-lfh="rechte-hinweis"]').filter({ hasText: NUR_BETREIBER }),
       'Vorbedingung: der Rechtehinweis des Nur-Lese-Zweigs steht',
     ).toBeVisible();
     const zeilen = page.locator('[data-provider-zeile]');
@@ -564,7 +565,7 @@ for (const { dichte, soll } of STAFFEL) {
       const zeile = zeilen.nth(i);
       const kennung = await zeile.getAttribute('data-provider-zeile');
       await expect(
-        zeile.getByText('nur System-Admin', { exact: true }),
+        zeile.getByText(NUR_BETREIBER, { exact: true }),
         `Vorbedingung: Zeile „${kennung}" nennt ihren Sperrgrund sichtbar`,
       ).toBeVisible();
       const schalter = zeile.getByRole('switch');

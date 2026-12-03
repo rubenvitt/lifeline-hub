@@ -56,6 +56,13 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
 - **e2e wartet nie auf `networkidle`** (LFH-385): der SSE-Strom der Einsatzrouten lässt das Netz
   nie ruhen (parallel rot, `--workers=1` grün). Gewartet wird auf einen Inhaltsanker; Riegel
   `lfh/e2e-riegel` für `e2e/**` (`frontend/lint/riegel-plugin.js`).
+- **Ein Umweg über `route.fetch` geht durch `durchreichen(route)`** aus `e2e/netz-kern.ts`, sobald
+  die Route schreibende Anfragen treffen kann (LLH-2190, ADR-0141): Playwright reicht `Origin`
+  weiter, aber kein `Sec-Fetch-Site`, und hinter dem Vite-Proxy weist die Herkunftsprüfung den
+  Umweg mit 403 ab.
+- **Der Admin ist Betreiber** (LLH-2222, ADR-0135): das e2e-Backend startet mit
+  `--betreiber admin`. Ohne die Angabe verlöre der Admin Datenträger, Anmeldewege und
+  Karten-Registry, sobald eine Spec eine zweite Org anlegt (`e2e/einsatz-spiegel.spec.ts`).
 - e2e ist selbsttragend, braucht aber das Debug-Binary; Schritt 7 baut bei Bedarf den Prod-Bundle
   (`prod_bundle_bereitstellen`; Service Worker für `e2e/lagekarte-offline-precache.spec.ts`,
   ausgeliefert vom e2e-Backend über `src/static_files.rs`).

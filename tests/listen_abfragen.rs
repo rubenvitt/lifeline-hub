@@ -276,7 +276,9 @@ async fn auftragsseite_setzt_feste_zahl_an_statements_ab() {
 }
 
 /// Die Einsatzliste lädt Labelkarten nur für Orgs, deren Einsätze der Benutzer sieht — für
-/// den Helfer die eigene, für den System-Admin alle.
+/// den Helfer die eigene, für den System-Admin die eigene und die fremde, in deren Einsatz er
+/// Mitglied ist. Eine Reichweite über alle Orgs hat auch der System-Admin nicht (LLH-2353,
+/// ADR-0136).
 #[tokio::test]
 async fn einsatzliste_laedt_labelkarten_nur_fuer_sichtbare_orgs() {
     let _sperre = SPERRE.lock().await;
@@ -329,6 +331,17 @@ async fn einsatzliste_laedt_labelkarten_nur_fuer_sichtbare_orgs() {
         einsatz(&pool, org).await;
         einsatz(&pool, org).await;
     }
+    // Ein fremder Einsatz, in dem der Admin Mitglied ist: sichtbar, also eine zweite Labelkarte.
+    let fremd_mitglied = einsatz(&pool, 2).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+         VALUES (?, ?, 'fuehrungspersonal')",
+    )
+    .bind(fremd_mitglied)
+    .bind(admin)
+    .execute(&pool)
+    .await
+    .unwrap();
 
     let laden = |id: i64| {
         let pool = pool.clone();
@@ -368,12 +381,18 @@ async fn einsatzliste_laedt_labelkarten_nur_fuer_sichtbare_orgs() {
 
     let admin = laden(admin).await;
     let (liste, sql) = mitschneiden(lifeline_hub::einsatz::repo::liste_fuer(&pool, &admin)).await;
-    assert_eq!(liste.unwrap().len(), 11);
-    assert_eq!(karten(&sql), 6, "je sichtbare Org eine: {sql:#?}");
+    let mut ids = liste.unwrap().iter().map(|e| e.id).collect::<Vec<_>>();
+    ids.sort_unstable();
+    assert_eq!(
+        ids,
+        vec![eigener, fremd_mitglied],
+        "eigene Org und die Mitgliedschaft, keine fremde Org ohne sie"
+    );
+    assert_eq!(karten(&sql), 2, "je sichtbare Org eine: {sql:#?}");
     assert_eq!(
         gelesene_einsaetze(&sql),
-        Some(11),
-        "die Sperren gelten auch für den System-Admin"
+        Some(2),
+        "die Sperren und die Org-Grenze gelten auch für den System-Admin: {sql:#?}"
     );
 }
 
