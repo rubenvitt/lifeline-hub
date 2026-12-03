@@ -171,10 +171,23 @@ einen Stand nur, wenn sich die Version der App ändert.
 **Einmalig zur ersten Version:**
 
 - **App-Datenschutz** (App → App-Datenschutz) genau wie das Privacy-Manifest der App
-  (`ios/Helfer/App/PrivacyInfo.xcprivacy`), wie bei der Lifeline-App (LLH-2071): „Genauer
-  Standort“, Zweck „App-Funktionalität“, mit der Identität verknüpft, kein Tracking. Ob das
-  Profil (Name, Telefon) dazugehört, klärt LLH-2404; Manifest und Angabe ändern sich nur
-  gemeinsam.
+  (`ios/Helfer/App/PrivacyInfo.xcprivacy`, geprüft in `ios/HelferTests/PrivacyManifestTests.swift`).
+  „Ja, wir erheben Daten“, und je Typ: Zweck nur „App-Funktionalität“, mit der Identität
+  verknüpft, nicht für Tracking:
+  - Kontaktinformationen → **Name** (Anzeigename, Name aus dem Profil) und **Telefonnummer**
+    (optional im Profil);
+  - Standort → **Genauer Standort** (nur während der Anmeldung, ohne Verlauf);
+  - Kennungen → **Geräte-ID** (APNs-Token und Push-Kennung);
+  - Sonstige Daten → **Andere Datentypen** (Qualifikationen aus dem Profil).
+
+  Begründung (LLH-2404): Nach Apples Wortlaut erhebt nur, wer selbst oder über Drittpartner
+  Zugriff hat; die Daten liegen aber auf dem Server der einladenden Organisation, der Anbieter
+  sieht sie nicht. Wie bei der Lifeline-App (LLH-2071) gilt trotzdem vorsichtig als erhoben, was
+  die App an den Server schickt, damit App Review kein Profilformular neben „Keine Daten“
+  sieht. Telefon und Qualifikationen stehen schon drin, bevor die App sie sendet (LLH-2394),
+  damit die Angabe nur einmal geändert wird. Nicht angegeben: Nutzer-ID (vergibt der Server)
+  und Antworten auf Aufträge (Bedienung, keine Nutzungsanalyse). Manifest, Test und Angabe
+  ändern sich nur gemeinsam.
 - **Bildschirmbilder** 6,9″ (1320 × 2868): auf einem Mac im Simulator „iPhone 17 Pro Max“ die
   UI-Tests der Helfer-App fahren (`-HelferTestzustand <seite>`, Seiten Start, Anmelden,
   Angemeldet, Aufträge) oder die Seiten dort öffnen und mit `xcrun simctl io booted screenshot`
