@@ -241,7 +241,7 @@ export async function verteilen({
 }
 
 /** Der Build taucht erst einige Minuten nach dem Upload auf und ist dann eine Weile PROCESSING. */
-async function aufBuildWarten({ request, appId, buildNummer, warteMs, pruefMs, schlafe, log }) {
+export async function aufBuildWarten({ request, appId, buildNummer, warteMs, pruefMs, schlafe, log }) {
   const pfad = `/v1/builds?${q({ 'filter[app]': appId, 'filter[version]': buildNummer, 'filter[preReleaseVersion.platform]': 'IOS', limit: '1' })}`;
   for (let gewartet = 0; ; gewartet += pruefMs) {
     let antwort;

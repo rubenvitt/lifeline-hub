@@ -1,7 +1,7 @@
 /**
- * Sitemap (`/sitemap.xml`) für Suchmaschinen: Startseite, Anwenderdokumentation und
- * Architekturdokumentation, gebaut aus denselben Collections wie die Seiten selbst, also ohne
- * zweite Liste. Kein `@astrojs/sitemap`: die Seite kommt ohne Integrationen aus
+ * Sitemap (`/sitemap.xml`) für Suchmaschinen: Startseite, Anwenderdokumentation,
+ * Architekturdokumentation und die beiden Seiten der Helfer-App (LLH-2384), gebaut aus denselben
+ * Collections wie die Seiten selbst, also ohne zweite Liste. Kein `@astrojs/sitemap`: die Seite kommt ohne Integrationen aus
  * (`website/AGENTS.md`, „Sitemap“). Die Adresse der Seite steht als `site` in `astro.config.mjs`;
  * `public/robots.txt` verweist hierher.
  */
@@ -23,6 +23,8 @@ export const GET: APIRoute = async ({ site }) => {
     '/doku/',
     ...kapitel.sort((a, b) => a.data.reihenfolge - b.data.reihenfolge).map((k) => `/doku/${k.id}/`),
     '/architektur/',
+    '/helfer-app/',
+    '/datenschutz/helfer-app/',
     ...architektur.map((k) => `/architektur/${k.id}/`).sort(),
     ...entscheidungen
       .sort((a, b) => a.data.id.localeCompare(b.data.id))

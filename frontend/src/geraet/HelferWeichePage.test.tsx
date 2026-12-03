@@ -55,6 +55,22 @@ describe('HelferWeichePage (Helfer-App)', () => {
     expect(screen.getByText('Danach den QR-Code noch einmal scannen.')).toBeInTheDocument();
   });
 
+  it('zeigt auf einem stabilen Server den App Store statt TestFlight (LLH-2384)', () => {
+    window.history.replaceState(null, '', '/helfer#ABCD2345');
+    render(
+      <HelferWeichePage
+        appStoreLink="https://apps.apple.com/app/id6838950939"
+        testflightLink="https://testflight.apple.com/join/TEST"
+        apkLink={null}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'iPhone: App Store' })).toHaveAttribute(
+      'href',
+      'https://apps.apple.com/app/id6838950939',
+    );
+    expect(screen.queryByRole('link', { name: 'iPhone: TestFlight' })).toBeNull();
+  });
+
   it('bietet ohne Code keinen App-Link an', () => {
     window.history.replaceState(null, '', '/helfer');
     render(<HelferWeichePage />);

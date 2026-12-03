@@ -1,0 +1,73 @@
+---
+/**
+ * Support-Seite der Helfer-App „Lifeline Helfer“ (LLH-2384, ADR-0154): Apple verlangt sie als
+ * Support-URL im App-Store-Eintrag (`ios/Helfer/Store/support-url.txt`). Bezugswege wie
+ * `docs/betrieb/helfer-app.md`, „Bezug und Installation“; Bedienung steht im Doku-Kapitel
+ * „Helfer anmelden“, nicht hier. Anbieterangaben nur aus `src/daten/anbieter.ts`.
+ */
+import Grundriss from '../layouts/Grundriss.astro';
+import Augenbraue from '../components/Augenbraue.astro';
+import { ANBIETER } from '../daten/anbieter';
+---
+
+<Grundriss
+  titel="Lifeline Helfer · Lifeline Hub"
+  beschreibung="Die App für Helfende: Position an die Einsatzleitung melden und Aufträge empfangen."
+>
+  <section class="abschnitt">
+    <header class="abschnitt-kopf">
+      <Augenbraue mono>App für Helfende · iPhone und Android</Augenbraue>
+      <h1 class="ueberschrift">Lifeline Helfer</h1>
+      <p class="lauftext">
+        Mit Lifeline Helfer melden Helfende ihre Position an die Einsatzleitung ihrer Organisation
+        und empfangen Aufträge im Einsatz. Die App arbeitet nur mit der Einladung einer
+        Organisation, die ihre Einsätze mit Lifeline Hub führt.
+      </p>
+    </header>
+
+    <div class="rechtstext">
+      <h2>Installieren</h2>
+      <p>
+        Den Weg zur App nennt die eigene Organisation, meist auf dem Blatt „Helfer anmelden“ mit
+        dem QR-Code der Einladung. Wer den QR-Code ohne App scannt, sieht die Links unter „Noch
+        keine App?“.
+      </p>
+      <ul>
+        <li>
+          <strong>iPhone:</strong> aus dem App Store über den Link der Organisation (die App ist
+          dort nicht über die Suche zu finden) oder, für Test-Stände, über TestFlight.
+        </li>
+        <li>
+          <strong>Android:</strong> als Datei der Organisation von GitHub; danach hält sich die App
+          selbst aktuell.
+        </li>
+      </ul>
+
+      <h2>Anmelden und bedienen</h2>
+      <p>
+        Schritt für Schritt im Kapitel <a href="/doku/helfer-anmelden/">Helfer anmelden</a> der
+        Dokumentation: QR-Code scannen, Einheit oder Fahrzeug wählen, Ortung erlauben, auf die
+        Bestätigung warten, pausieren und abmelden.
+      </p>
+
+      <h2>Hilfe</h2>
+      <ul>
+        <li>
+          <strong>Im Einsatz</strong> (Einladung, Bestätigung, Aufträge): die eigene
+          Einsatzleitung.
+        </li>
+        <li>
+          <strong>Zur App</strong> (Fehler, Fragen): {`${ANBIETER.name}, `}<a
+            href={`mailto:${ANBIETER.email}`}>{ANBIETER.email}</a
+          >.
+        </li>
+      </ul>
+
+      <h2>Datenschutz</h2>
+      <p>
+        Was die App sendet und an wen: <a href="/datenschutz/helfer-app/">Datenschutz der App</a>.
+      </p>
+    </div>
+  </section>
+</Grundriss>
+

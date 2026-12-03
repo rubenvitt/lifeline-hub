@@ -1,0 +1,119 @@
+---
+/**
+ * Datenschutzerklärung der Helfer-App „Lifeline Helfer“ (LLH-2384, ADR-0154). Apple verlangt sie
+ * als Datenschutz-URL im App-Store-Eintrag (`ios/Helfer/Store/datenschutz-url.txt`). Inhalt nach
+ * den Regeln der App (ADR-0101, `ios/Helfer/AGENTS.md`, `android/helfer/AGENTS.md`) und der
+ * Vorlage `docs/datenschutz/dsfa-vorlage-ortung.md`; wer dort etwas ändert, prüft diese Seite.
+ * Anbieterangaben nur aus `src/daten/anbieter.ts`.
+ */
+import Grundriss from '../../layouts/Grundriss.astro';
+import Augenbraue from '../../components/Augenbraue.astro';
+import { ANBIETER } from '../../daten/anbieter';
+---
+
+<Grundriss
+  titel="Datenschutz · Lifeline Helfer"
+  beschreibung="Welche Daten die App Lifeline Helfer sendet, an wen und was sie nicht tut."
+>
+  <section class="abschnitt">
+    <header class="abschnitt-kopf">
+      <Augenbraue mono>Datenschutz · Stand 03.12.2026</Augenbraue>
+      <h1 class="ueberschrift">Datenschutz der App „Lifeline Helfer“</h1>
+      <p class="lauftext">
+        Lifeline Helfer meldet die Position von Helfenden an die Einsatzleitung ihrer Organisation
+        und empfängt Aufträge im Einsatz. Die App arbeitet nur mit der Einladung einer
+        Organisation, die Lifeline Hub auf einem eigenen Server betreibt. Sie gilt für iPhone und
+        Android.
+      </p>
+    </header>
+
+    <div class="rechtstext">
+      <h2>Verantwortlich</h2>
+      <p>
+        Verantwortlich für die Daten aus der App ist die <strong>Organisation, die einlädt</strong>
+        : Ihr Server nimmt Anmeldung, Position und Antworten auf Aufträge an, und sie entscheidet,
+        ob und wen sie ortet. Fragen zu Zweck, Speicherdauer und Rechtsgrundlage beantwortet sie,
+        meist über die Einsatzleitung oder ihre Datenschutzbeauftragten.
+      </p>
+      <p>
+        {`Anbieter der App ist ${[ANBIETER.name, ...ANBIETER.anschrift].join(', ')} (`}<a
+          href={`mailto:${ANBIETER.email}`}>{ANBIETER.email}</a
+        >). Der Anbieter erhält aus der App keine Positionen, keine Namen und keine Aufträge.
+      </p>
+
+      <h2>Was die App sendet</h2>
+      <p>
+        Nur an den Server der eigenen Anmeldung und nur mit deren Sitzung, an keinen anderen
+        Server:
+      </p>
+      <ul>
+        <li>
+          <strong>Anmeldung:</strong> Anzeigename, gewählte Einheit oder Fahrzeug und, wo die
+          Organisation es erlaubt, der Wunsch, als Person geortet zu werden. Das Profil (Name,
+          Qualifikationen, Telefon) liegt bis dahin nur auf dem Gerät.
+        </li>
+        <li>
+          <strong>Position:</strong> der genaue Standort, nur solange die Anmeldung besteht und die
+          Einsatzleitung sie bestätigt hat. „Pausieren“ hält das Senden an, „Abmelden“ beendet
+          es.
+        </li>
+        <li>
+          <strong>Aufträge:</strong> Annehmen, Ablehnen und Erledigt zu Aufträgen, die die
+          Einsatzleitung schickt.
+        </li>
+        <li>
+          <strong>Mitteilungen (iPhone):</strong> eine Kennung des Geräts für Mitteilungen, damit
+          Aufträge ankommen.
+        </li>
+      </ul>
+
+      <h2>Ortung</h2>
+      <p>
+        Die App fragt den Standort nur „Beim Verwenden der App“ ab, nie „Immer“. Im Hintergrund
+        sendet sie nur während einer bestätigten Anmeldung; auf dem iPhone zeigen das
+        Standortanzeige und Live-Aktivität, auf Android eine dauerhafte Benachrichtigung. Das
+        Gerät hält nur die letzte Position und nur im Speicher; einen Verlauf legt die App nicht
+        an.
+      </p>
+
+      <h2>Mitteilungen</h2>
+      <p>
+        Auf dem iPhone schickt der Server der Organisation Mitteilungen über ein Push-Relais des
+        Anbieters an Apples Push-Dienst. Der Inhalt ist für das Gerät verschlüsselt; das Relais
+        liest ihn nicht und speichert weder Inhalt noch Gerätekennung, nur Zähler je Server.
+        Zugestellt wird über Apple. Auf Android hält die App während der Anmeldung selbst die
+        Verbindung zum Server, ohne Google-Dienste.
+      </p>
+
+      <h2>Updates auf Android</h2>
+      <p>
+        Die Android-App kommt nicht aus Google Play, sondern von GitHub. Sie fragt dort nach
+        neuen Ständen und lädt sie, ohne Sitzung, ohne Kennung und ohne Daten der Anmeldung.
+        GitHub sieht dabei, wie bei jedem Abruf einer Webseite, die IP-Adresse.
+      </p>
+
+      <h2>Was die App nicht tut</h2>
+      <ul>
+        <li>keine Werbung, kein Tracking, keine Analyse- oder Absturzdienste Dritter</li>
+        <li>kein Standort ohne Anmeldung und keine Ortung, die die Organisation nicht freigibt</li>
+        <li>keine Weitergabe an Dritte durch den Anbieter</li>
+      </ul>
+
+      <h2>Auf dem Gerät</h2>
+      <p>
+        Sitzung und Geräteschlüssel liegen im geschützten Schlüsselspeicher des Geräts und gehen
+        nicht in die Gerätesicherung. Die Adresse des Servers und das Profil bleiben auf dem
+        Gerät, bis sie geändert oder gelöscht werden.
+      </p>
+
+      <h2>Ihre Rechte</h2>
+      <p>
+        Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch richten sich an die
+        Organisation, die einlädt; sie hält die Daten. Eine Einwilligung lässt sich jederzeit
+        durch Pausieren oder Abmelden widerrufen. Außerdem besteht das Recht auf Beschwerde bei
+        einer Datenschutz-Aufsichtsbehörde.
+      </p>
+    </div>
+  </section>
+</Grundriss>
+

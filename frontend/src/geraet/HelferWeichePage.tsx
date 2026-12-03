@@ -4,7 +4,7 @@ import { Stapel, Textstufe, monoStil } from '../components/instrument';
 import { helferAppLink } from '../routing/deeplinks';
 import { codeGruppiert } from '../pages/einstellungen/geraeteKern';
 import { GeraeteKarte } from './GeraeteKarte';
-import { HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
+import { HELFER_TESTFLIGHT_LINK, helferApkLink, helferAppStoreLink } from './helferBezug';
 
 /**
  * Weiche der Helfer-App im Browser (`/helfer#<CODE>`, Spec
@@ -12,8 +12,9 @@ import { HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
  * öffnet den QR der Einladung hier, wenn die App „Lifeline Helfer“ ihn nicht selbst annimmt.
  *
  * Die Seite bietet „In Lifeline Helfer öffnen“ (`lifeline-helfer://anmelden?server=…#CODE`) und
- * die Download-Wege an (`helferBezug.ts`: TestFlight-Link, feste APK des Kanals dieses Servers;
- * LLH-2373, ADR-0150). Sie löst den Code nicht ein, fragt den Server nichts und ortet nicht:
+ * die Download-Wege an (`helferBezug.ts`: auf einem stabilen Server der App Store, sonst der
+ * TestFlight-Link, dazu die feste APK des Kanals dieses Servers; LLH-2373, ADR-0150, LLH-2384,
+ * ADR-0154). Sie löst den Code nicht ein, fragt den Server nichts und ortet nicht:
  * angemeldet wird nur in der App. Der Code bleibt im Fragment (der Browser schickt es nie an den
  * Server), damit derselbe Link nach der Installation noch einmal trägt.
  */
@@ -28,10 +29,12 @@ function codeAusFragment(): string {
 }
 
 export default function HelferWeichePage({
+  appStoreLink = helferAppStoreLink(__APP_VERSION__),
   testflightLink = HELFER_TESTFLIGHT_LINK,
   apkLink = helferApkLink(__APP_VERSION__),
 }: {
   /** Nur für Tests: sonst die festen Wege aus `helferBezug.ts`. */
+  appStoreLink?: string | null;
   testflightLink?: string | null;
   apkLink?: string | null;
 } = {}) {
@@ -67,7 +70,11 @@ export default function HelferWeichePage({
           <Textstufe stufe="kartentitel" als="h2">
             Noch keine App?
           </Textstufe>
-          {testflightLink ? (
+          {appStoreLink ? (
+            <Button block href={appStoreLink}>
+              iPhone: App Store
+            </Button>
+          ) : testflightLink ? (
             <Button block href={testflightLink}>
               iPhone: TestFlight
             </Button>

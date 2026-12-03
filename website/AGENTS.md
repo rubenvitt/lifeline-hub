@@ -75,6 +75,11 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   Collections wie die Seiten (Startseite, Doku, Architektur, Entscheidungen), ohne
   `@astrojs/sitemap`. Absolute Adressen aus `site` in `astro.config.mjs`; `public/robots.txt`
   nennt die Sitemap. Wer eine neue Seite oder Seitenfamilie anlegt, nimmt sie dort auf.
+- **Helfer-App** (LLH-2384, ADR-0154): `/helfer-app/` (Support-URL) und
+  `/datenschutz/helfer-app/` (Datenschutz-URL) stehen so im App-Store-Eintrag
+  (`ios/Helfer/Store/`); Adressen nie ändern, ohne den Eintrag nachzuziehen. Anbieterangaben nur
+  in `src/daten/anbieter.ts`; ohne E-Mail bricht der Build ab. Inhalt der Datenschutzseite nach den
+  Regeln der App (ADR-0101): wer an der App ändert, was sie sendet, prüft die Seite.
 - **Gestaltung wie die App** (`frontend/AGENTS.md`, Gestaltungssprache): Nachtbetrieb ist
   Vorgabe, Radius 0, Fugenraster, Rot bedient nichts, Zahlen in Mono. Schriften nur lokal,
   kein CDN.
