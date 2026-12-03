@@ -209,6 +209,21 @@ wire_enum! {
         /// entfernten Passkeys (`passkeys_entfernt`, fehlt bei keinem) und der beendeten
         /// Sitzungen (`sitzungen_beendet`).
         PasskeysEntfernt => "passkeys_entfernt",
+        /// Org-QR für Helfergeräte angelegt oder ersetzt (LLH-2391, Migration 0416); Ziel
+        /// „Org-QR“. Der Code steht nie in der Spur.
+        HelfergeraetEinladungAngelegt => "helfergeraet_einladung_angelegt",
+        /// Org-QR für Helfergeräte widerrufen.
+        HelfergeraetEinladungWiderrufen => "helfergeraet_einladung_widerrufen",
+        /// Helfergerät freigeschaltet; Ziel ist der Gerätename.
+        HelfergeraetFreigeschaltet => "helfergeraet_freigeschaltet",
+        /// Antrag eines Helfergeräts abgelehnt (gelöscht).
+        HelfergeraetAbgelehnt => "helfergeraet_abgelehnt",
+        /// Helfergerät gesperrt.
+        HelfergeraetGesperrt => "helfergeraet_gesperrt",
+        /// Gesperrtes Helfergerät wieder freigeschaltet.
+        HelfergeraetEntsperrt => "helfergeraet_entsperrt",
+        /// Helfergerät entfernt.
+        HelfergeraetEntfernt => "helfergeraet_entfernt",
     }
 }
 
@@ -235,6 +250,10 @@ pub enum Ziel<'a> {
     Org(&'a str),
     /// Eine Sicherung der Datenbank, mit ihrem Dateinamen (LLH-2187).
     Sicherung(&'a str),
+    /// Ein Helfergerät mit seiner Kennung („Helfergerät #<id>“, nie dem Gerätenamen: der ist eine
+    /// Eingabe der Person und die Spur unveränderlich), oder der Org-QR der Helfergeräte
+    /// (LLH-2391).
+    Helfergeraet(&'a str),
 }
 
 /// Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in
@@ -389,7 +408,8 @@ pub async fn schreibe(pool: &SqlitePool, eintrag: AdminEintrag<'_>) {
         | Ziel::EinwurfZugang(id)
         | Ziel::Adapter(id)
         | Ziel::Org(id)
-        | Ziel::Sicherung(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
+        | Ziel::Sicherung(id)
+        | Ziel::Helfergeraet(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
     };
     let akteur_name = crate::auth::benutzername::fuer_protokoll(&eintrag.akteur.benutzername);
     let peer_ip = eintrag.peer_ip.map(|ip| ip.to_string());
@@ -515,7 +535,8 @@ fn ziel_teile(ziel: Ziel<'_>) -> (Option<i64>, &str) {
         | Ziel::EinwurfZugang(t)
         | Ziel::Adapter(t)
         | Ziel::Org(t)
-        | Ziel::Sicherung(t) => (None, t),
+        | Ziel::Sicherung(t)
+        | Ziel::Helfergeraet(t) => (None, t),
     }
 }
 

@@ -212,18 +212,42 @@ async fn einladung_bleibt_nach_dem_wiederoeffnen_beendet() {
     assert!(einloesen(&pool, v["code"].as_str().unwrap()).await.is_ok());
 }
 
+/// Ortung als Häkchen (LLH-2391, Entscheidung 4): ohne „Ortung im Einsatz“ gibt es Einladung,
+/// Zielliste und Einlösen; die Kraft wird nur nicht geortet.
 #[tokio::test]
-async fn ohne_ortung_der_org_keine_einladung() {
+async fn einladung_ohne_ortungsschalter_geht() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
     let (s, v) = einladen(&app, &admin, einsatz, json!({})).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM helfer_einladung")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(n, 0);
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let code = v["code"].as_str().unwrap().to_string();
+
+    let a = ziele(&app, &code).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    assert_eq!(a.body["targets"][0]["id"], einheit, "{}", a.body);
+    assert_eq!(a.body["tracking_allowed"], false, "{}", a.body);
+    assert_eq!(a.body["person_tracking_allowed"], false, "{}", a.body);
+
+    let mut body = anmeldung(&code, "unit", einheit);
+    body["track"] = json!(false);
+    let a = redeem(&app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert!(a.cookie.is_some());
+    assert_eq!(a.body["tracking_requested"], false, "{}", a.body);
+    // Eine ältere App schickt kein `track`: es gilt als gewählt, auch ohne Ortung der
+    // Organisation (kein 422).
+    let a = redeem(&app, None, anmeldung(&code, "unit", einheit)).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["tracking_requested"], true, "{}", a.body);
+    let gewuenscht: Vec<bool> = sqlx::query_scalar(
+        "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(gewuenscht, [false, true]);
 }
 
 #[tokio::test]
@@ -404,12 +428,13 @@ async fn lage() -> Lage {
     }
 }
 
+/// Body des Einlösens wie aus einer älteren App: ohne `track` (gilt als gewählt, auch ohne
+/// Ortung der Organisation) und ohne `track_person`.
 fn anmeldung(code: &str, kind: &str, id: i64) -> Value {
     json!({
         "code": code,
         "display_name": "Max M., San-Trupp 2",
         "target": {"kind": kind, "id": id},
-        "track_person": true,
     })
 }
 
@@ -442,6 +467,7 @@ async fn helfer_loest_einladung_ein_und_ist_unbestaetigt() {
         "{}",
         a.body
     );
+    assert_eq!(a.body["tracking_allowed"], true, "{}", a.body);
     assert_eq!(a.body["person_tracking_allowed"], false, "{}", a.body);
     assert!(a.body.get("persons").is_none());
     // Die Zielliste zählt keine Einlösung.
@@ -465,7 +491,7 @@ async fn helfer_loest_einladung_ein_und_ist_unbestaetigt() {
     assert_eq!(a.body["paused"], false);
     assert!(a.body["server_time"].is_string(), "{}", a.body);
 
-    // Ablauf 2 h; „Auch Personen orten“ ist aus, also wird track_person still false.
+    // Ablauf 2 h; ohne `track_person` keine Personenortung.
     let (ansicht, zustand, minuten, gewuenscht, einladung): (String, String, i64, bool, i64) =
         sqlx::query_as(
             "SELECT ansicht, helfer_zustand, \
@@ -532,13 +558,86 @@ async fn mit_personenortung_bleibt_der_wunsch_stehen() {
     assert_eq!(s, StatusCode::OK, "{v}");
     let a = ziele(&l.app, &l.code).await;
     assert_eq!(a.body["person_tracking_allowed"], true, "{}", a.body);
-    let a = redeem(&l.app, None, anmeldung(&l.code, "vehicle", l.fahrzeug)).await;
+    let mut body = anmeldung(&l.code, "vehicle", l.fahrzeug);
+    body["track_person"] = json!(true);
+    let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     let gewuenscht: bool = sqlx::query_scalar("SELECT person_gewuenscht <> 0 FROM geraet_kopplung")
         .fetch_one(&l.pool)
         .await
         .unwrap();
     assert!(gewuenscht);
+}
+
+/// Ein Häkchen, das die Organisation nicht erlaubt, ist 422 `tracking_not_allowed` (statt still
+/// `false`); „… auch als Person“ ohne „Mich orten lassen“ ist 422
+/// `person_tracking_needs_tracking`. Nichts angelegt, nichts gezählt.
+#[tokio::test]
+async fn track_gegen_org_schalter_422() {
+    let l = lage().await;
+    // Ortung an, Personenortung aus.
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track_person"] = json!(true);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", a.body);
+    assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+    assert!(a.cookie.is_none());
+
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    body["track_person"] = json!(true);
+    personenortung_einschalten(&l).await;
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(
+        a.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "Person ohne Ortung: {}",
+        a.body
+    );
+    assert_eq!(
+        a.body["reason"], "person_tracking_needs_tracking",
+        "{}",
+        a.body
+    );
+    assert!(a.cookie.is_none());
+
+    // Ortung ganz aus: ein ausdrückliches `track` wie `track_person` sind 422; ohne `track`
+    // (ältere App) nur wegen `track_person`.
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for (track, track_person) in [
+        (json!(true), false),
+        (json!(true), true),
+        (Value::Null, true),
+    ] {
+        let mut body = anmeldung(&l.code, "unit", l.einheit);
+        if !track.is_null() {
+            body["track"] = track.clone();
+        }
+        body["track_person"] = json!(track_person);
+        let a = redeem(&l.app, None, body).await;
+        assert_eq!(
+            a.status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "track {track}, track_person {track_person}: {}",
+            a.body
+        );
+        assert_eq!(a.body["reason"], "tracking_not_allowed", "{}", a.body);
+    }
+
+    assert_eq!(helfer_kopplungen(&l.pool).await, 0);
+    let n: i64 = sqlx::query_scalar("SELECT einloesungen FROM helfer_einladung")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0, "ein abgewiesenes Einlösen zählt nicht");
 }
 
 #[tokio::test]
@@ -740,10 +839,14 @@ async fn ziel_aendern_nur_unbestaetigt() {
 
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------
 
-/// Meldet einen Helfer an; liefert Kennung der Kopplung und Cookie des Geräts.
+/// Meldet einen Helfer an und liefert Kennung der Kopplung und Cookie des Geräts; wie die App
+/// setzt er „… auch als Person“ nur, wenn die Organisation es anbietet
+/// (`person_tracking_allowed` der Zielliste).
 async fn anmelden(l: &Lage, kind: &str, id: i64, name: &str) -> (i64, String) {
     let mut body = anmeldung(&l.code, kind, id);
     body["display_name"] = json!(name);
+    let angeboten = ziele(&l.app, &l.code).await.body["person_tracking_allowed"] == true;
+    body["track_person"] = json!(angeboten);
     let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
     let gid: i64 = sqlx::query_scalar(
@@ -1226,25 +1329,32 @@ async fn alle_abmelden_beendet_alle_helfer() {
     );
 }
 
+/// Eine Kraft zuordnen ist kein Orten (LLH-2391): auch ohne „Auch Personen orten“ der
+/// Organisation geht die Zuordnung; die Position geht dann nicht an die Person.
 #[tokio::test]
-async fn person_nur_mit_personenortung_der_org() {
+async fn person_zuordnen_auch_ohne_personenortung_der_org() {
     let l = lage().await;
     let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
-    let (gid, _) = anmelden(&l, "unit", l.einheit, "Erika").await;
-    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": person})).await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-
-    personenortung_einschalten(&l).await;
-    // Erst mit Personenortung der Org bleibt der Wunsch der Kraft stehen.
-    let (gid, _) = anmelden(&l, "unit", l.einheit, "Erika").await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Erika").await;
     let anderer = einsatz_anlegen(&l.app, &l.admin).await;
     let fremd = common::stammpersonal_disponieren(&l.app, &l.admin, anderer, "Fremd").await;
-    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": fremd})).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true, "person_id": fremd})).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
 
-    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": person})).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true, "person_id": person})).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["person"]["id"], person, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        Some(50.1)
+    );
+    assert_eq!(
+        position_von(&l.pool, "einsatz_personal", person).await.0,
+        None,
+        "ohne Personenortung der Organisation nicht an die Person"
+    );
 }
 
 #[tokio::test]
@@ -1522,6 +1632,119 @@ async fn geloeschtes_ziel_403_target_removed() {
     let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     assert_eq!(v["reason"], "target_removed", "{v}");
+}
+
+/// Ohne „Mich orten lassen“ nimmt der Server keine Position und keine Pause an: 403
+/// `tracking_not_requested`, vor jeder anderen Prüfung (unbestätigt, Org-Schalter, Feld).
+#[tokio::test]
+async fn position_ohne_track_403_tracking_not_requested() {
+    let l = lage().await;
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    let (s, v) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["tracking_requested"], false, "{v}");
+    let gid: i64 = sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+
+    // Unbestätigt: sonst 409 `unconfirmed`, hier zuerst 403; auch ein kaputter Body.
+    for body in [punkt(50.1, 8.6), json!({"paused": true}), json!({})] {
+        let (s, v) = senden(&l, &cookie, body.clone()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}: {v}");
+        assert_eq!(v["reason"], "tracking_not_requested", "{body}: {v}");
+    }
+
+    // Als Ortungsgerät bestätigen geht nicht (LLH-2391): die App sendet ja nicht.
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["reason"], "tracking_not_requested", "{v}");
+    assert_eq!(
+        helfer_zustand(&l.pool, gid).await,
+        "unbestaetigt",
+        "nichts geschrieben"
+    );
+    assert!(!ist_ortungsgeraet(&l.pool, gid).await);
+
+    // Bestätigt ohne Ortungsrolle: weiter 403, nichts geschrieben.
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_not_requested", "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        None
+    );
+    let pausiert: bool =
+        sqlx::query_scalar("SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert!(!pausiert);
+
+    // Auch mit ausgeschalteter Ortung der Organisation zuerst `tracking_not_requested`.
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_not_requested", "{v}");
+}
+
+/// Eine ältere App schickt kein `track` und kennt `tracking_not_requested` nicht (sie läse es als
+/// „von der Einsatzleitung entfernt“). Ohne Ortung der Organisation löst sie trotzdem ein, ihr
+/// Wunsch gilt als gewählt, und ihre erste Sendung bekommt das bekannte `tracking_off`; sobald
+/// die Organisation die Ortung einschaltet, sendet sie.
+#[tokio::test]
+async fn aeltere_app_ohne_track_ruht_mit_tracking_off() {
+    let l = lage().await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        "/api/org-settings",
+        &l.admin,
+        Some(&json!({"ortung_im_einsatz": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let a = redeem(&l.app, None, anmeldung(&l.code, "unit", l.einheit)).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(a.body["tracking_requested"], true, "{}", a.body);
+    let cookie = a.cookie.unwrap();
+    let (s, v) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["tracking_requested"], true, "{v}");
+
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "tracking_off", "{v}");
+
+    // Die Organisation schaltet die Ortung ein, die Leitung bestätigt: die Sendung gilt.
+    ortung_einschalten(&l.app, &l.admin).await;
+    let gid: i64 = sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        Some(50.1)
+    );
 }
 
 #[tokio::test]
@@ -2023,26 +2246,40 @@ async fn generische_geraetewege_kennen_keine_helfer() {
 
 // ---------- Personenortung nur auf Wunsch (I4) ----------
 
+/// Zuordnen geht ohne „Mich als Person orten“ (LLH-2391); der Wunsch regelt nur, ob die
+/// Position an die Person geht.
 #[tokio::test]
-async fn person_nur_wenn_die_kraft_es_gewaehlt_hat() {
+async fn person_zuordnen_ohne_personenortung_geht() {
     let l = lage().await;
     personenortung_einschalten(&l).await;
     let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
     let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(true);
     body["track_person"] = json!(false);
     let a = redeem(&l.app, None, body).await;
     assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let cookie = a.cookie.unwrap();
     let gid: i64 = sqlx::query_scalar(
         "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
     )
     .fetch_one(&l.pool)
     .await
     .unwrap();
-    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": person})).await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    assert_eq!(v["reason"], "person_not_requested", "{v}");
-    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false})).await;
-    assert_eq!(s, StatusCode::OK, "ohne Person geht es: {v}");
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true, "person_id": person})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["person"]["id"], person, "{v}");
+
+    let (s, v) = senden(&l, &cookie, punkt(50.1, 8.6)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        position_von(&l.pool, "einsatz_einheit", l.einheit).await.0,
+        Some(50.1)
+    );
+    assert_eq!(
+        position_von(&l.pool, "einsatz_personal", person).await.0,
+        None,
+        "ohne Wunsch der Kraft nicht an die Person"
+    );
 }
 
 // ---------- Schwärzung des Namens (I5) ----------
@@ -2198,6 +2435,712 @@ async fn am_spiegel_gibt_es_keine_helfer_einladung() {
     );
     let (s, v) = einladen(&l.app, &l.admin, l.einsatz, json!({})).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
+}
+
+/// Profil auch beim Einlösen (LLH-2391): `profile.name` ersetzt `display_name`, Qualifikationen
+/// und Telefon stehen an der Kopplung; ohne `track` bleibt die Ortung gewünscht (alte Apps).
+#[tokio::test]
+async fn einloesen_nimmt_profil_an() {
+    let l = lage().await;
+    let a = redeem(
+        &l.app,
+        None,
+        json!({
+            "code": l.code,
+            "profile": {
+                "name": "Erika M.",
+                "qualifications": ["Sanitäter", "Gruppenführer"],
+                "phone": "0151 123/45",
+            },
+            "target": {"kind": "unit", "id": l.einheit},
+        }),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let (name, quali, telefon, ortung, geraet): (
+        String,
+        Option<String>,
+        Option<String>,
+        bool,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT anzeigename, qualifikationen, telefon, ortung_gewuenscht <> 0, helfer_geraet_id \
+         FROM geraet_kopplung WHERE ansicht = 'helfer'",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    assert_eq!(name, "Erika M.");
+    assert_eq!(quali.as_deref(), Some("Sanitäter,Gruppenführer"));
+    assert_eq!(telefon.as_deref(), Some("0151 123/45"));
+    assert!(ortung, "ohne `track` wie bisher geortet");
+    assert_eq!(geraet, None);
+    let (_, v) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    let h = &v["helpers"][0];
+    assert_eq!(h["display_name"], "Erika M.", "{h}");
+    assert_eq!(
+        h["qualifications"],
+        json!(["Sanitäter", "Gruppenführer"]),
+        "{h}"
+    );
+    assert_eq!(h["phone"], "0151 123/45", "{h}");
+    assert_eq!(h["via_device"], false, "{h}");
+    assert_eq!(h["wants_tracking"], true, "{h}");
+
+    // Der alte Body ohne Profil zeigt leere Profilfelder; `track: false` wird gespeichert.
+    let mut body = anmeldung(&l.code, "unit", l.einheit);
+    body["track"] = json!(false);
+    let a = redeem(&l.app, None, body).await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let ortung: bool = sqlx::query_scalar(
+        "SELECT ortung_gewuenscht <> 0 FROM geraet_kopplung ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    assert!(!ortung);
+    let (_, v) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    let h = &v["helpers"][1];
+    assert_eq!(h["qualifications"], json!([]), "{h}");
+    assert!(h["phone"].is_null(), "{h}");
+
+    // Ein ungültiges Profil ist 400, auch ein Zeilenumbruch im Anzeigenamen.
+    for body in [
+        json!({"code": l.code, "profile": {"name": "Erika", "phone": "abc"},
+               "target": {"kind": "unit", "id": l.einheit}}),
+        json!({"code": l.code, "display_name": "Erika\nM.",
+               "target": {"kind": "unit", "id": l.einheit}}),
+        json!({"code": l.code, "target": {"kind": "unit", "id": l.einheit}}),
+    ] {
+        let a = redeem(&l.app, None, body.clone()).await;
+        assert_eq!(a.status, StatusCode::BAD_REQUEST, "{body}: {}", a.body);
+    }
+}
+
+// ---------- Aufnahme als Kraft und „Ich bin raus“ (LLH-2391) ----------
+
+/// Meldet einen Helfer mit Profil an der Einheit an (mit „Mich orten lassen“).
+async fn anmelden_mit_profil(l: &Lage, name: &str, qualifikationen: Value) -> (i64, String) {
+    let a = redeem(
+        &l.app,
+        None,
+        json!({
+            "code": l.code,
+            "profile": {"name": name, "qualifications": qualifikationen},
+            "target": {"kind": "unit", "id": l.einheit},
+            "track": true,
+        }),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let gid: i64 = sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    (gid, a.cookie.unwrap())
+}
+
+/// Die aktiven (`entlassene = false`) bzw. entlassenen Kräfte des Einsatzes.
+async fn kraefte(l: &Lage, entlassene: bool) -> Vec<Value> {
+    let pfad = if entlassene {
+        format!("/api/incidents/{}/personnel?entlassene=1", l.einsatz)
+    } else {
+        format!("/api/incidents/{}/personnel", l.einsatz)
+    };
+    let (s, v) = anfrage(&l.app, "GET", &pfad, &l.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v.as_array().unwrap().clone()
+}
+
+async fn kraft_namens(l: &Lage, name: &str) -> Value {
+    kraefte(l, false)
+        .await
+        .into_iter()
+        .find(|k| k["name"] == name)
+        .unwrap_or_else(|| panic!("keine Kraft „{name}“"))
+}
+
+async fn person_der_kopplung(pool: &sqlx::SqlitePool, gid: i64) -> Option<i64> {
+    sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// „Ich bin raus“ mit dem Cookie des Geräts.
+async fn raus(l: &Lage, cookie: &str) -> StatusCode {
+    anfrage(&l.app, "POST", "/api/devices/me/leave", cookie, None)
+        .await
+        .0
+}
+
+/// Die nicht gestrichenen Ereignisse der Kräfte-Zeitachse einer Person als `(art, quelle)`.
+async fn zeitachse_der_kraft(l: &Lage, ep: i64) -> Vec<(String, String)> {
+    let (s, z) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/personnel/{ep}/timeline", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{z}");
+    z["ereignisse"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e.get("gestrichen_at").is_none())
+        .map(|e| {
+            (
+                e["art"].as_str().unwrap().to_string(),
+                e["quelle"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+/// Wie viele ETB-Einträge den Text enthalten.
+async fn etb_mit(l: &Lage, text: &str) -> usize {
+    common::system_etb_inhalte(&l.app, &l.admin, l.einsatz)
+        .await
+        .iter()
+        .filter(|t| t.contains(text))
+        .count()
+}
+
+#[tokio::test]
+async fn bestaetigen_mit_admit_legt_kraft_an() {
+    let l = lage().await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (s, v) = bestaetigen(
+        &l,
+        gid,
+        json!({"is_tracker": false, "admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "aktiv", "{v}");
+
+    let kraft = kraft_namens(&l, "Max M.").await;
+    assert_eq!(kraft["funktion"], "Sanitäter", "{kraft}");
+    assert_eq!(kraft["ist_adhoc"], true, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+    assert_eq!(kraft["staerke_position"], "mannschaft", "{kraft}");
+    let ep = kraft["id"].as_i64().unwrap();
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+    assert_eq!(v["person"]["id"], ep, "{v}");
+    // Die Aufnahme schreibt die Zeitachse des Initialstatus wie jede Disposition.
+    assert_eq!(
+        zeitachse_der_kraft(&l, ep).await,
+        vec![("alarmierung".to_string(), "status".to_string())]
+    );
+
+    // Genau ein ETB-Eintrag für Bestätigung und Aufnahme, ohne Telefon oder Qualifikationen.
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    let eintraege: Vec<&String> = etb.iter().filter(|t| t.contains("Max M.")).collect();
+    // Wie die übrigen Bestätigungen mit der Leitung, dazu das Ziel (Spec „… als Kraft
+    // aufgenommen (<Einheit>)“).
+    assert_eq!(eintraege.len(), 1, "{etb:?}");
+    assert!(
+        eintraege[0].starts_with("Helfer „Max M.“ bestätigt von ")
+            && eintraege[0].ends_with(", als Kraft aufgenommen (San-Trupp 2)."),
+        "{etb:?}"
+    );
+
+    // Funktion: die erste Qualifikation des Profils in Katalogreihenfolge, sonst die erste;
+    // eine mitgeschickte Funktion gilt vor dem Profil.
+    for (name, qualis, admit, erwartet) in [
+        (
+            "Erika M.",
+            json!(["Kochen", "Gruppenführer", "Sanitäter"]),
+            json!({}),
+            Some("Sanitäter"),
+        ),
+        ("Paul P.", json!(["Kochen"]), json!({}), Some("Kochen")),
+        (
+            "Jana J.",
+            json!(["Sanitäter"]),
+            json!({"function": "Fahrerin"}),
+            Some("Fahrerin"),
+        ),
+        ("Ohne Q.", json!([]), json!({}), None),
+    ] {
+        let (gid, _) = anmelden_mit_profil(&l, name, qualis).await;
+        let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": admit})).await;
+        assert_eq!(s, StatusCode::OK, "{name}: {v}");
+        let kraft = kraft_namens(&l, name).await;
+        assert_eq!(kraft["funktion"].as_str(), erwartet, "{name}: {kraft}");
+    }
+}
+
+#[tokio::test]
+async fn bestaetigen_mit_personal_id_disponiert_stammsatz() {
+    let l = lage().await;
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Erika M.").await;
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Erika").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "personal_id": stamm})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraefte(&l, false)
+        .await
+        .into_iter()
+        .find(|k| k["personal_id"] == stamm)
+        .expect("Stammsatz disponiert");
+    assert_eq!(kraft["ist_adhoc"], false, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+    let ep = kraft["id"].as_i64().unwrap();
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+    assert_eq!(v["person"]["id"], ep, "{v}");
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    assert!(
+        etb.iter()
+            .any(|t| t
+                .starts_with("Helfer „Erika“ für San-Trupp 2 (Person Erika M.) bestätigt von ")),
+        "{etb:?}"
+    );
+
+    // Schon disponiert: 409, nichts geschrieben.
+    let (gid, _) = anmelden(&l, "unit", l.einheit, "Erika 2").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "personal_id": stamm})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, None);
+}
+
+/// Mehr als eine Kraft ist eine Feld-Kombination (422); eine unbekannte Stärke-Position ist das
+/// Feld für sich (400) und geht der Kombination vor (`src/AGENTS.md`, Statuscode-Konvention).
+#[tokio::test]
+async fn admit_und_person_id_zugleich_422() {
+    let l = lage().await;
+    let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    for (body, erwartet) in [
+        (
+            json!({"is_tracker": false, "admit": {}, "person_id": person}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {}, "personal_id": stamm}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "person_id": person, "personal_id": stamm}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {"strength_position": "chef"}}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!({"is_tracker": false, "admit": {"strength_position": "chef"}, "person_id": person}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let (s, v) = bestaetigen(&l, gid, body.clone()).await;
+        assert_eq!(s, erwartet, "{body}: {v}");
+    }
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "unbestaetigt");
+    assert_eq!(kraefte(&l, false).await.len(), 1, "keine Kraft angelegt");
+}
+
+/// Ein Helfer ohne Ziel (Selbstanmeldung): bestätigen geht ohne Ziel, `admit` legt die Kraft
+/// dann ohne Einheit an; mit `target` kommt sie an die Einheit. Ortungsgerät nur mit Ziel.
+#[tokio::test]
+async fn bestaetigen_ohne_ziel_mit_und_ohne_aufnahme() {
+    let l = lage().await;
+    let mut ohne_ziel = Vec::new();
+    for name in ["Max M.", "Erika M.", "Paul P."] {
+        let (gid, _) = anmelden_mit_profil(&l, name, json!(["Sanitäter"])).await;
+        sqlx::query("UPDATE geraet_kopplung SET einheit_id = NULL WHERE id = ?")
+            .bind(gid)
+            .execute(&l.pool)
+            .await
+            .unwrap();
+        ohne_ziel.push(gid);
+    }
+    let (s, v) = bestaetigen_roh(&l, ohne_ziel[0], json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, ohne_ziel[0]).await, "unbestaetigt");
+
+    let (s, v) = bestaetigen_roh(&l, ohne_ziel[0], json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["target"].is_null(), "{v}");
+    assert!(kraft_namens(&l, "Max M.").await["einheit_id"].is_null());
+
+    let (s, v) = bestaetigen_roh(
+        &l,
+        ohne_ziel[1],
+        json!({"is_tracker": false, "admit": {}, "target": {"kind": "unit", "id": l.einheit}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(kraft_namens(&l, "Erika M.").await["einheit_id"], l.einheit);
+
+    let (s, v) = bestaetigen_roh(&l, ohne_ziel[2], json!({"is_tracker": false})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "aktiv", "{v}");
+    assert_eq!(person_der_kopplung(&l.pool, ohne_ziel[2]).await, None);
+}
+
+#[tokio::test]
+async fn ich_bin_raus_entlaesst_kraft() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    let mut ende = l.live.abonniere_kopplung_ende();
+
+    assert_eq!(raus(&l, &cookie).await, StatusCode::NO_CONTENT);
+
+    assert_eq!(ende_und_spur(&l.pool, gid, "abgemeldet").await, (true, 1));
+    assert_eq!(ende.try_recv().unwrap(), gid, "Live: Kopplung endet");
+    assert!(kraefte(&l, false).await.iter().all(|k| k["id"] != ep));
+    let entlassen = kraefte(&l, true)
+        .await
+        .into_iter()
+        .find(|k| k["id"] == ep)
+        .expect("Kraft entlassen");
+    assert_eq!(entlassen["beendet_als"], "entlassen", "{entlassen}");
+    let konto: i64 = sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        entlassen["beendet_von"], konto,
+        "Akteur ist das Gerätekonto"
+    );
+    let zeitachse = zeitachse_der_kraft(&l, ep).await;
+    assert_eq!(
+        zeitachse.last().map(|(art, _)| art.as_str()),
+        Some("entlassung"),
+        "Entlassung auf der Zeitachse: {zeitachse:?}"
+    );
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    let eintraege: Vec<&String> = etb
+        .iter()
+        .filter(|t| t.contains("Max M.") && !t.contains("aufgenommen"))
+        .collect();
+    assert_eq!(
+        eintraege,
+        vec!["Helfer „Max M.“ hat sich abgemeldet und wurde entlassen."],
+        "{etb:?}"
+    );
+
+    // Die Sitzung ist danach ungültig.
+    let (s, _) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert_eq!(raus(&l, &cookie).await, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn ich_bin_raus_unbestaetigt_ohne_etb() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let vorher = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+
+    assert_eq!(raus(&l, &cookie).await, StatusCode::NO_CONTENT);
+
+    assert_eq!(ende_und_spur(&l.pool, gid, "abgemeldet").await, (true, 1));
+    assert_eq!(
+        common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await,
+        vorher,
+        "kein ETB-Eintrag"
+    );
+    let (s, _) = anfrage(&l.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+/// Review Focus 5: die Leitung hat die Kraft schon entlassen. „Ich bin raus“ ist trotzdem 204,
+/// die Kopplung endet, kein zweites Entlassen, ein ETB-Eintrag fürs Abmelden.
+#[tokio::test]
+async fn ich_bin_raus_nach_entlassung_durch_leitung() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    let (s, v) = anfrage(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/personnel/{ep}/stand-down", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (beendet_at, beendet_von): (String, i64) =
+        sqlx::query_as("SELECT beendet_at, beendet_von FROM einsatz_personal WHERE id = ?")
+            .bind(ep)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    let vorher = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+
+    assert_eq!(raus(&l, &cookie).await, StatusCode::NO_CONTENT);
+
+    assert_eq!(ende_und_spur(&l.pool, gid, "abgemeldet").await, (true, 1));
+    let nachher: (String, i64) =
+        sqlx::query_as("SELECT beendet_at, beendet_von FROM einsatz_personal WHERE id = ?")
+            .bind(ep)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert_eq!(nachher, (beendet_at, beendet_von), "kein zweites Entlassen");
+    let etb = common::system_etb_inhalte(&l.app, &l.admin, l.einsatz).await;
+    let neu: Vec<&String> = etb.iter().filter(|t| !vorher.contains(t)).collect();
+    assert_eq!(
+        neu,
+        vec!["Helfer „Max M.“ hat sich abgemeldet."],
+        "genau ein Eintrag: {etb:?}"
+    );
+}
+
+/// Wiederholtes Bestätigen mit `admit` (Antwort verloren, Dialog mit vorgewählter Aufnahme):
+/// die schon aufgenommene, aktive Kraft bleibt, keine zweite, kein zweiter Aufnahme-Eintrag.
+/// Nach dem Entlassen durch die Leitung legt `admit` eine neue an.
+#[tokio::test]
+async fn admit_zweimal_legt_keine_zweite_kraft_an() {
+    let l = lage().await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let ziel = json!({"kind": "unit", "id": l.einheit});
+    let body = json!({"is_tracker": false, "admit": {}, "expected_target": ziel});
+    let (s, v) = bestaetigen_roh(&l, gid, body.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+
+    let (s, v) = bestaetigen_roh(&l, gid, body.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let max: Vec<Value> = kraefte(&l, false)
+        .await
+        .into_iter()
+        .filter(|k| k["name"] == "Max M.")
+        .collect();
+    assert_eq!(max.len(), 1, "genau eine aktive Kraft: {max:?}");
+    assert_eq!(max[0]["id"], ep);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+    assert_eq!(v["person"]["id"], ep, "{v}");
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 1);
+
+    // Ein anderes Ziel im selben Aufruf gilt; die Kraft bleibt, wo sie ist.
+    let staffel = common::einheit_bilden(&l.app, &l.admin, l.einsatz, "San-Trupp 3").await;
+    let (s, v) = bestaetigen_roh(
+        &l,
+        gid,
+        json!({"is_tracker": false, "admit": {}, "target": {"kind": "unit", "id": staffel}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        gespeichertes_ziel(&l.pool, gid).await,
+        Some(json!({"kind": "unit", "id": staffel}))
+    );
+    assert_eq!(kraft_namens(&l, "Max M.").await["einheit_id"], l.einheit);
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 1);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+
+    // Entlassen durch die Leitung: `admit` nimmt neu auf.
+    let (s, v) = anfrage(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/personnel/{ep}/stand-down", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = bestaetigen_roh(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let neu = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    assert_ne!(neu, ep);
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(neu));
+    assert_eq!(etb_mit(&l, "als Kraft aufgenommen").await, 2);
+}
+
+/// Die Leitung hat die aufgenommene Kraft entlassen, der Dialog „Ändern“ schickt sie aber noch
+/// als `person_id` mit: die Zuordnung endet, statt mit 422 „gehört nicht zu diesem Einsatz“
+/// steckenzubleiben. Eine andere entlassene Kraft bleibt 422.
+#[tokio::test]
+async fn aendern_mit_entlassener_eigener_kraft_loest_die_zuordnung() {
+    let l = lage().await;
+    let (gid, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ep = kraft_namens(&l, "Max M.").await["id"].as_i64().unwrap();
+    let fremd = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
+    for kraft in [ep, fremd] {
+        let (s, v) = anfrage(
+            &l.app,
+            "POST",
+            &format!("/api/incidents/{}/personnel/{kraft}/stand-down", l.einsatz),
+            &l.admin,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": fremd})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, Some(ep));
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "person_id": ep})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["person"].is_null(), "{v}");
+    assert_eq!(person_der_kopplung(&l.pool, gid).await, None);
+    assert_eq!(helfer_zustand(&l.pool, gid).await, "aktiv");
+}
+
+/// Fahrzeug als Ziel: die neue Kraft wird Besatzung des Fahrzeugs und kommt an dessen Einheit,
+/// wie beim Disponieren mit Fahrzeug; ohne Einheit des Fahrzeugs nur Besatzung.
+#[tokio::test]
+async fn admit_mit_fahrzeug_als_ziel_setzt_auf_die_besatzung() {
+    let l = lage().await;
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Max M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraft_namens(&l, "Max M.").await;
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert!(kraft["einheit_id"].is_null(), "{kraft}");
+
+    let (s, v) = anfrage(
+        &l.app,
+        "PUT",
+        &format!(
+            "/api/incidents/{}/units/{}/vehicles/{}",
+            l.einsatz, l.einheit, l.fahrzeug
+        ),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Erika M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraft_namens(&l, "Erika M.").await;
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+
+    // Ein Stammsatz ebenso.
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
+    let (gid, _) = anmelden(&l, "vehicle", l.fahrzeug, "Paul").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": false, "personal_id": stamm})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let kraft = kraefte(&l, false)
+        .await
+        .into_iter()
+        .find(|k| k["personal_id"] == stamm)
+        .expect("Stammsatz disponiert");
+    assert_eq!(kraft["fahrzeug_id"], l.fahrzeug, "{kraft}");
+    assert_eq!(kraft["einheit_id"], l.einheit, "{kraft}");
+}
+
+/// Beschränkt ein Modul des Einsatzes auf System-Admins (Override, LFH-132).
+async fn modul_nur_fuer_admins(l: &Lage, modul: &str) {
+    let (s, v) = anfrage_json(
+        &l.app,
+        "PUT",
+        &format!("/api/incidents/{}/module-overrides/{modul}", l.einsatz),
+        &l.admin,
+        Some(&json!({"sichtbar": true, "benoetigte_rolle": "admin"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Aufnahme und Stammsatz schreiben in Personal und an den Platz: ohne Recht am Modul Personal,
+/// Einheiten bzw. Fahrzeuge 403, und nichts ist geschrieben. Ohne Kraft genügt die Leitung.
+#[tokio::test]
+async fn aufnahme_braucht_die_zielmodule() {
+    let l = lage().await;
+    let leitung_id = benutzer_anlegen(&l.app, &l.admin, "leitung", "keine").await;
+    rolle_setzen(&l.app, &l.admin, l.einsatz, leitung_id, "einsatzleitung").await;
+    let leitung = login_cookie(&l.app, "leitung", "leitungpw1").await;
+    let als_leitung = |gid: i64, body: Value| {
+        let app = l.app.clone();
+        let leitung = leitung.clone();
+        let pfad = format!("/api/incidents/{}/helpers/{gid}/confirm", l.einsatz);
+        async move { anfrage_json(&app, "POST", &pfad, &leitung, Some(&body)).await }
+    };
+    let stamm = common::stammpersonal_anlegen(&l.app, &l.admin, "Paul P.").await;
+    let (an_einheit, _) = anmelden_mit_profil(&l, "Max M.", json!(["Sanitäter"])).await;
+    let (am_fahrzeug, _) = anmelden(&l, "vehicle", l.fahrzeug, "Erika M.").await;
+    let einheit = json!({"kind": "unit", "id": l.einheit});
+    let fahrzeug = json!({"kind": "vehicle", "id": l.fahrzeug});
+
+    modul_nur_fuer_admins(&l, "einheiten").await;
+    for body in [
+        json!({"is_tracker": false, "admit": {}, "expected_target": einheit}),
+        json!({"is_tracker": false, "personal_id": stamm, "expected_target": einheit}),
+    ] {
+        let (s, v) = als_leitung(an_einheit, body.clone()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}: {v}");
+    }
+    modul_nur_fuer_admins(&l, "fahrzeuge").await;
+    let (s, v) = als_leitung(
+        am_fahrzeug,
+        json!({"is_tracker": false, "admit": {}, "expected_target": fahrzeug}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    // Ohne Ziel braucht es weder Einheiten noch Fahrzeuge: das 403 kommt vom Modul Personal.
+    let (ohne_ziel, _) = anmelden_mit_profil(&l, "Olaf O.", json!([])).await;
+    sqlx::query("UPDATE geraet_kopplung SET einheit_id = NULL WHERE id = ?")
+        .bind(ohne_ziel)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = als_leitung(ohne_ziel, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::OK, "vor der Sperre: {v}");
+    modul_nur_fuer_admins(&l, "personal").await;
+    let (ohne_ziel, _) = anmelden_mit_profil(&l, "Jana J.", json!([])).await;
+    sqlx::query("UPDATE geraet_kopplung SET einheit_id = NULL WHERE id = ?")
+        .bind(ohne_ziel)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = als_leitung(ohne_ziel, json!({"is_tracker": false, "admit": {}})).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(helfer_zustand(&l.pool, ohne_ziel).await, "unbestaetigt");
+    assert_eq!(helfer_zustand(&l.pool, an_einheit).await, "unbestaetigt");
+    assert_eq!(helfer_zustand(&l.pool, am_fahrzeug).await, "unbestaetigt");
+    let namen: Vec<Value> = kraefte(&l, false)
+        .await
+        .into_iter()
+        .map(|k| k["name"].clone())
+        .collect();
+    assert_eq!(
+        namen,
+        vec![json!("Olaf O.")],
+        "nur die Kraft vor der Sperre"
+    );
+
+    // Ohne Kraft braucht die Bestätigung keines der Module.
+    let (s, v) = als_leitung(
+        an_einheit,
+        json!({"is_tracker": false, "expected_target": einheit}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
 }
 
 // ---------- Unbestätigte Helfer (LLH-2193: GER-01, GER-02, GER-05, GER-09) ----------

@@ -102,6 +102,13 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   sicherung_heruntergeladen: 'Sicherung heruntergeladen',
   einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
   passkeys_entfernt: 'Passkeys entfernt',
+  helfergeraet_einladung_angelegt: 'Helfergeräte: Org-QR angelegt',
+  helfergeraet_einladung_widerrufen: 'Helfergeräte: Org-QR widerrufen',
+  helfergeraet_freigeschaltet: 'Helfergerät freigeschaltet',
+  helfergeraet_abgelehnt: 'Antrag eines Helfergeräts abgelehnt',
+  helfergeraet_gesperrt: 'Helfergerät gesperrt',
+  helfergeraet_entsperrt: 'Helfergerät entsperrt',
+  helfergeraet_entfernt: 'Helfergerät entfernt',
 };
 
 /**
@@ -109,7 +116,8 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Bezeichnung), Instanzkopplung und Unterschriftsschlüssel (LLH-1490, Instanz bzw. Inhaber),
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
- * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname).
+ * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname),
+ * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (
@@ -122,7 +130,8 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('maschinenzugang_') ||
     aktion.startsWith('einwurf_zugang_') ||
     aktion.startsWith('adapter_') ||
-    aktion === 'sicherung_heruntergeladen'
+    aktion === 'sicherung_heruntergeladen' ||
+    aktion.startsWith('helfergeraet_')
   );
 }
 

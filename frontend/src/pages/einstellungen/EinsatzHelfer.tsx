@@ -37,7 +37,6 @@ import {
   confirmHelfer,
   createHelferEinladung,
   extendHelfer,
-  GRUND_PERSON_NOT_REQUESTED,
   GRUND_TARGET_CHANGED,
   GRUND_TRACKER_TAKEN,
   loadHelfer,
@@ -76,10 +75,6 @@ import {
   type HelferGruppe,
 } from './helferKern';
 import './helferEinladungPrint.css';
-
-/** Grund, wenn die Organisation die Ortung ausgeschaltet hat (Server: 403 beim Einladen). */
-export const ORTUNG_AUS_TEXT =
-  'Ortung ist für diese Organisation ausgeschaltet (Verwaltung → Einsatz-Vorgaben).';
 
 /** Anker des Bereichs; der Hinweis im Einsatzkopf springt hierher (`einsatzHelferPfad`). */
 export const HELFER_ANKER = 'helfer';
@@ -126,21 +121,9 @@ function istZielGeaendert(e: unknown): boolean {
   return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TARGET_CHANGED;
 }
 
-function istPersonNichtGewuenscht(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 422 && e.grund === GRUND_PERSON_NOT_REQUESTED;
-}
-
-/** Text zum 422 `person_not_requested`; der Server lehnt eine Person ohne Wunsch der Kraft ab. */
-const PERSON_NICHT_GEWUENSCHT_TEXT =
-  'Die Kraft hat keine Personenortung gewählt. Bitte die Person entfernen und erneut bestätigen.';
-
 /** Rückfrage vor einer neuen Einladung, solange eine gültige besteht. */
 const NEUE_EINLADUNG_FRAGE =
   'Neue Einladung anlegen? Gedruckte QR-Codes der bisherigen Einladung werden ungültig.';
-
-function istOrtungAus(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 403;
-}
 
 interface Props {
   einsatzId: number;
@@ -158,9 +141,8 @@ interface Props {
  * die Liste nur noch die Gültigkeit (der Server speichert den Code nicht im Klartext). Wer den
  * Code einlöst, wartet, bis die Leitung ihn bestätigt (Ziel, Person, Ortungsgerät) oder ablehnt.
  *
- * Live über das Ereignis `helfer` (nur an die Einsatzleitung). Ist die Ortung der Organisation aus,
- * ist „Helfer einladen“ gesperrt und nennt den Grund; die Freigabe (`tracking_enabled`,
- * `person_tracking_allowed`) steht in der Helfer-Übersicht selbst, nicht in den Org-Einstellungen.
+ * Live über das Ereignis `helfer` (nur an die Einsatzleitung). Die Freigabe der Personenortung
+ * (`person_tracking_allowed`) steht in der Helfer-Übersicht selbst, nicht in den Org-Einstellungen.
  */
 export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const qc = useQueryClient();
@@ -186,9 +168,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
     queryKey: einsatzKeys.helfer(einsatzId),
     queryFn: () => loadHelfer(einsatzId),
   });
-  const ortungAus = helferQ.data?.tracking_enabled === false;
   // Die Person wird nur angeboten, wenn die Kraft „als Person orten“ gewählt hat und die
-  // Organisation Personenortung erlaubt; der Server lehnt sonst mit 422 `person_not_requested` ab.
+  // Organisation Personenortung erlaubt.
   const personFeld =
     bestaetigenFuer != null &&
     bestaetigenFuer.person_requested &&
@@ -463,6 +444,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const zielFrei = bestaetigenFuer
     ? findTracker(liste, bestaetigenZiel, bestaetigenFuer.id) == null
     : true;
+  // Ortungsgerät gibt es nur mit Ziel (sonst 422): ohne Einheit oder Fahrzeug weder vorgewählt
+  // noch wählbar.
+  const ortungsgeraetWaehlbar = bestaetigenFuer?.wants_tracking === true && bestaetigenZiel != null;
   // „Nur Person orten“ gibt es nur mit gewählter Person, sonst entstünde ein Helfer ohne Ortung.
   const konfliktAktionen = belegt
     ? [
@@ -472,11 +456,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
           : []),
       ]
     : undefined;
-  const personNichtGewuenscht = istPersonNichtGewuenscht(bestaetigen.error);
   const bestaetigenFehler =
-    istTrackerTaken(bestaetigen.error) ||
-    istZielGeaendert(bestaetigen.error) ||
-    personNichtGewuenscht
+    istTrackerTaken(bestaetigen.error) || istZielGeaendert(bestaetigen.error)
       ? null
       : bestaetigen.error;
 
@@ -493,8 +474,15 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       // Bindet die Bestätigung an das Ziel, das der Dialog zeigt (LLH-2194): hat der Helfer es
       // seither geändert, lehnt der Server mit 409 `target_changed` ab.
       ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
-      is_tracker: aktion === 'nur-person' ? false : w.is_tracker,
-      ...(personFeld && w.person_id != null ? { person_id: w.person_id } : {}),
+      is_tracker:
+        aktion === 'nur-person'
+          ? false
+          : h.wants_tracking && w.is_tracker && (ziel ?? h.target) != null,
+      // Ohne Personenfeld die bestehende Zuordnung mitschicken, sonst löste eine Änderung
+      // (z. B. des Ziels) eine aufgenommene Kraft still.
+      ...((personFeld ? w.person_id : h.person?.id) != null
+        ? { person_id: personFeld ? w.person_id : h.person?.id }
+        : {}),
       ...(aktion === 'ersetzen' ? { replace: true } : {}),
     };
     try {
@@ -541,13 +529,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       <Formularpaneel
         titel="Helfer"
         dataUpdatedAt={helferQ.dataUpdatedAt}
-        beschreibung={ortungAus ? ORTUNG_AUS_TEXT : undefined}
         aktion={
           darf && (
             <Button
               type="primary"
               icon={<IconPersonPlus />}
-              disabled={ortungAus}
               onClick={() => {
                 einladen.reset();
                 if (!invitation) {
@@ -640,11 +626,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         >
           <Select<number> options={[...EINLADUNG_DAUER_OPTIONEN]} />
         </Feld>
-        {istOrtungAus(einladen.error) ? (
-          <Alert type="error" showIcon title="Nicht eingeladen" description={ORTUNG_AUS_TEXT} />
-        ) : (
-          <SpeicherFehler fehler={einladen.error} titel="Nicht eingeladen" />
-        )}
+        <SpeicherFehler fehler={einladen.error} titel="Nicht eingeladen" />
       </ErfassungsModal>
 
       <Modal
@@ -729,7 +711,10 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         form={bestaetigenForm}
         initialValues={{
           ziel: zielSchluessel(bestaetigenFuer?.target),
-          is_tracker: bestaetigenFuer?.state === 'aktiv' ? bestaetigenFuer.is_tracker : zielFrei,
+          is_tracker:
+            bestaetigenFuer?.wants_tracking === true &&
+            bestaetigenFuer.target != null &&
+            (bestaetigenFuer.state === 'aktiv' ? bestaetigenFuer.is_tracker : zielFrei),
         }}
         erfassenText="Bestätigen"
         laeuft={bestaetigen.isPending}
@@ -774,7 +759,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
               valuePropName="checked"
               abstand={personFeld ? undefined : 'ohne'}
             >
-              <Checkbox>
+              <Checkbox disabled={!ortungsgeraetWaehlbar}>
                 {zielFrei
                   ? 'Ortungsgerät: dieses Gerät meldet die Position des Ziels'
                   : 'Ortungsgerät: ersetzt das bisherige Ortungsgerät des Ziels'}
@@ -817,15 +802,6 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
                     ? `${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`
                     : `${bestaetigenFuer.display_name} hat das Ziel geändert, der neue Stand ließ sich nicht laden. Bitte den Dialog schließen und neu öffnen.`
                 }
-              />
-            )}
-            {personNichtGewuenscht && (
-              <Alert
-                type="error"
-                showIcon
-                data-lfh="helfer-person-nicht-gewuenscht"
-                title="Nicht bestätigt"
-                description={PERSON_NICHT_GEWUENSCHT_TEXT}
               />
             )}
             {belegt && belegt.helferId === bestaetigenFuer.id && (

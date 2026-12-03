@@ -430,12 +430,17 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         ],
     },
     // Helfer-Kopplung, als Person geortet (Helfer-App, Mig 0377): dieselbe Kraft, also geht der
-    // Name, den sie in der App eingegeben hat, mit ihr.
+    // Name, den sie in der App eingegeben hat, mit ihr; ebenso Qualifikationen und Telefon aus dem
+    // Profil des Helfergeräts (Mig 0415).
     PersonenBezug {
         art: PersonenArt::ExterneKraft,
         tabelle: "geraet_kopplung",
         bezug: Bezug::Spalte("person_id"),
-        spalten: &[("anzeigename", Mit)],
+        spalten: &[
+            ("anzeigename", Mit),
+            ("qualifikationen", Mit),
+            ("telefon", Mit),
+        ],
     },
     // Letzte Besetzung einer aufgelösten Einheit (LLH-1266): nur Verweise, nichts zu entfernen;
     // der Name geht mit `einsatz_personal`.

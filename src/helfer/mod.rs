@@ -8,6 +8,8 @@
 //! - [`position`]: Position senden und pausieren.
 //! - [`ende`]: die Personenposition endet mit der Kopplung, auf jedem Weg.
 //! - [`status_folgt`]: der Status folgt Annahme und Erledigt eines Auftrags (LLH-2154).
+//! - [`geraet`]: das Helfergerät (LLH-2391, ADR-0153): Org-QR, Antrag, Freischalten und der
+//!   Geräteschlüssel, der nur die Routen aus `HELFERGERAET_ROUTEN` öffnet.
 //! - Die Helfer-Kopplung ist eine Zeile in `geraet_kopplung` mit `ansicht = 'helfer'`
 //!   (Migration 0377); [`liste`] zeigt sie der Leitung.
 
@@ -16,6 +18,7 @@ pub mod auftraege;
 pub mod bestaetigung;
 pub mod einladung;
 pub mod ende;
+pub mod geraet;
 pub mod pager;
 pub mod position;
 pub mod push;
@@ -94,6 +97,15 @@ pub struct HelferAnzeige {
     pub last_position_at: Option<String>,
     pub expires_at: String,
     pub created_at: String,
+    /// Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil.
+    pub qualifications: Vec<String>,
+    /// Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    /// Angemeldet von einem freigeschalteten Helfergerät aus der Liste, nicht per Einsatz-QR.
+    pub via_device: bool,
+    /// Die Kraft hat „Mich orten lassen“ gewählt.
+    pub wants_tracking: bool,
 }
 
 /// Rohzeile von [`liste`].
@@ -117,6 +129,10 @@ struct HelferZeile {
     person_position_at: Option<String>,
     laeuft_ab_at: String,
     erstellt_at: String,
+    qualifikationen: Option<String>,
+    telefon: Option<String>,
+    ueber_geraet: bool,
+    ortung_gewuenscht: bool,
 }
 
 /// Alle Helfer-Kopplungen eines Einsatzes, älteste zuerst, auch beendete und abgelehnte (der
@@ -159,7 +175,9 @@ async fn auswahl(
                 END AS ziel_position_at, \
                 CASE WHEN ep.position_quelle = 'helfer' THEN ep.position_aktualisiert_at END \
                     AS person_position_at, \
-                gk.laeuft_ab_at, gk.erstellt_at \
+                gk.laeuft_ab_at, gk.erstellt_at, gk.qualifikationen, gk.telefon, \
+                gk.helfer_geraet_id IS NOT NULL AS ueber_geraet, \
+                gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht \
          FROM geraet_kopplung gk \
          LEFT JOIN einsatz_einheit ee ON ee.id = gk.einheit_id \
          LEFT JOIN einsatz_fahrzeug ef ON ef.id = gk.fahrzeug_id \
@@ -221,5 +239,9 @@ fn anzeige(z: HelferZeile) -> Result<HelferAnzeige, AppError> {
         last_position_at,
         expires_at: z.laeuft_ab_at,
         created_at: z.erstellt_at,
+        qualifications: anmeldung::qualifikationen_liste(z.qualifikationen.as_deref()),
+        phone: z.telefon,
+        via_device: z.ueber_geraet,
+        wants_tracking: z.ortung_gewuenscht,
     })
 }

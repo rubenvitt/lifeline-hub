@@ -113,6 +113,7 @@ enclosures	Anlagen eines Dokuments
 end	beenden
 end-others	andere beenden
 enroll	-
+enrollment	-
 etb	ETB
 etb-snippets	ETB-Bausteine
 evacuation	Evakuierung
@@ -145,6 +146,7 @@ hand-over	übergeben
 handovers	Wechsel
 hazard-areas	Gefahrengebiete
 health	-
+helper-devices	Helfergeräte
 helpers	Helfer
 history	Verlauf
 hls	-
@@ -166,12 +168,14 @@ interventions	Maßnahmen
 inventory	Bestand
 invitations	Einladungen
 ios-push	-
+join	-
 jwks.json	-
 key	Schlüssel
 keyword-suggestions	Stichwortvorschläge
 lan	-
 last-keys	letzte Schlüssel
 layout	Anordnung
+leave	-
 limits	Grenzwerte
 list-accesses	Listenzugriffe
 live	-

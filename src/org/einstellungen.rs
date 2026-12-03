@@ -60,7 +60,8 @@ pub struct OrgEinstellungen {
 /// `2026-11-24-vakwvkpg-helfer-app-design.md`, „Ortung der Organisation“).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OrtungFreigabe {
-    /// „Ortung im Einsatz“: Helfer-Einladung und Positionsmeldung sind erlaubt.
+    /// „Ortung im Einsatz“: das Häkchen „Mich orten lassen“ der Helfer-App und die
+    /// Positionsmeldung sind erlaubt (Einladung und Anmeldung gehen auch ohne, LLH-2391).
     pub im_einsatz: bool,
     /// „Auch Personen orten“: nur zusammen mit `im_einsatz`.
     pub personen: bool,

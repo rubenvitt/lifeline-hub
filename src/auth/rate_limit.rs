@@ -328,20 +328,23 @@ pub mod code {
         AppCode,
         /// Abruf über einen Lagebild-Link (`/extern`).
         LagebildLink,
+        /// Antrag eines Helfergeräts mit dem Org-QR (`POST /api/helper-devices/enroll`).
+        HelferGeraet,
     }
 
     impl Weg {
         /// Alle Wege, in der Reihenfolge ihrer Tabellen.
-        pub const ALLE: [Weg; 5] = [
+        pub const ALLE: [Weg; 6] = [
             Weg::GeraetKoppeln,
             Weg::HelferEinladung,
             Weg::InstanzKoppeln,
             Weg::AppCode,
             Weg::LagebildLink,
+            Weg::HelferGeraet,
         ];
     }
 
-    static FEHLVERSUCHE: LazyLock<[Mutex<Tabelle>; 5]> =
+    static FEHLVERSUCHE: LazyLock<[Mutex<Tabelle>; 6]> =
         LazyLock::new(|| std::array::from_fn(|_| Mutex::new(Tabelle::default())));
 
     fn tabelle(weg: Weg) -> std::sync::MutexGuard<'static, Tabelle> {

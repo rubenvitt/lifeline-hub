@@ -3,16 +3,19 @@
 //! schreibt.
 //!
 //! - An das Ziel (Einheit oder Fahrzeug) nur als Ortungsgerät, an die Person nur mit
-//!   Zuordnung und „Auch Personen orten“ der Organisation. Quelle `helfer`, der Zeitpunkt des
+//!   Zuordnung, „Mich als Person orten“ der Kraft (`person_gewuenscht`, LLH-2391: Zuordnen ist
+//!   kein Orten) und „Auch Personen orten“ der Organisation. Quelle `helfer`, der Zeitpunkt des
 //!   Geräts geklemmt ([`ortung::klemme_zeitpunkt`]); ein älterer als der gespeicherte wird
 //!   verworfen ([`ortung::schreibe_position`]).
 //! - Pausiert schreibt eine Position nichts: sie kann eine verspätete Wiederholung von vor der
 //!   Pause sein. Fortsetzen geht nur ausdrücklich (`paused: false`).
 //! - Pausieren löscht die Personenposition; Einheit und Fahrzeug behalten den letzten Stand.
+//! - Ohne „Mich orten lassen“ bei der Anmeldung ([`load_sendekontext`], LLH-2391) nimmt die
+//!   Route weder Position noch Pause an (403 `tracking_not_requested`).
 
 use crate::error::AppError;
 use crate::ortung::{self, Ortungsziel, Positionsquelle};
-use sqlx::SqliteConnection;
+use sqlx::{SqliteConnection, SqlitePool};
 
 /// Warum eine Sendung abgewiesen wird; Wert von `reason` in der Antwort.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,17 +54,46 @@ struct Stand {
     einheit_id: Option<i64>,
     fahrzeug_id: Option<i64>,
     person_id: Option<i64>,
+    /// „Mich als Person orten“ bei der Anmeldung; ohne geht keine Position an die Person.
+    person_gewuenscht: bool,
     pausiert: bool,
 }
 
 async fn stand(conn: &mut SqliteConnection, kopplung_id: i64) -> Result<Stand, AppError> {
     sqlx::query_as(
         "SELECT helfer_zustand, ortungsgeraet <> 0 AS ortungsgeraet, einheit_id, fahrzeug_id, \
-                person_id, pausiert_at IS NOT NULL AS pausiert \
+                person_id, person_gewuenscht <> 0 AS person_gewuenscht, \
+                pausiert_at IS NOT NULL AS pausiert \
          FROM geraet_kopplung WHERE id = ? AND ansicht = 'helfer'",
     )
     .bind(kopplung_id)
     .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// Was die Route einer Sendung vor der Transaktion braucht, in einer Abfrage.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct Sendekontext {
+    /// Die Kraft hat bei der Anmeldung „Mich orten lassen“ gewählt. Der Wert ändert sich nach
+    /// dem Anlegen nicht; die Route prüft ihn vor allem anderen.
+    pub ortung_gewuenscht: bool,
+    /// Organisation des Einsatzes, für „Ortung im Einsatz“.
+    pub org_id: i64,
+}
+
+/// Lädt den [`Sendekontext`] einer Helfer-Kopplung; unbekannt → 404.
+pub async fn load_sendekontext(
+    pool: &SqlitePool,
+    kopplung_id: i64,
+) -> Result<Sendekontext, AppError> {
+    sqlx::query_as(
+        "SELECT gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, e.org_id \
+         FROM geraet_kopplung gk JOIN einsatz e ON e.id = gk.einsatz_id \
+         WHERE gk.id = ? AND gk.ansicht = 'helfer'",
+    )
+    .bind(kopplung_id)
+    .fetch_optional(pool)
     .await?
     .ok_or(AppError::NotFound)
 }
@@ -98,7 +130,7 @@ pub async fn senden(
             (None, None) => None,
         });
     }
-    if personen {
+    if personen && s.person_gewuenscht {
         if let Some(pid) = s.person_id {
             ziele.push(Some(Ortungsziel::Person(pid)));
         }

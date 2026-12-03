@@ -752,6 +752,13 @@ fn serde_wire_gleich_as_str() {
         SicherungHeruntergeladen,
         EinsatzleitungBestimmt,
         PasskeysEntfernt,
+        HelfergeraetEinladungAngelegt,
+        HelfergeraetEinladungWiderrufen,
+        HelfergeraetFreigeschaltet,
+        HelfergeraetAbgelehnt,
+        HelfergeraetGesperrt,
+        HelfergeraetEntsperrt,
+        HelfergeraetEntfernt,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {
@@ -1302,6 +1309,17 @@ fn helfer_ziel_art_wire() {
         Einheit => "unit",
         Fahrzeug => "vehicle",
     } in lifeline_hub::helfer::HelferZielArt::ALLE);
+}
+
+/// Helfergerät (LLH-2391): Zustand der Freischaltung; gespeichert deutsch (CHECK in Migration
+/// 0414, `GeraetZustand::spalte`).
+#[test]
+fn helfer_geraet_zustand_wire() {
+    enum_wire!(lifeline_hub::helfer::geraet::GeraetZustand {
+        Beantragt => "pending",
+        Freigeschaltet => "approved",
+        Gesperrt => "blocked",
+    } in lifeline_hub::helfer::geraet::GeraetZustand::ALLE);
 }
 
 #[test]
