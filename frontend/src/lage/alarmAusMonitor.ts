@@ -31,6 +31,7 @@ export function alarmAusMonitor(
       kritisch: ohne,
       rueckmeldung: ohne,
       ausfall: null,
+      dienst: null,
     };
   }
   const aus = new Set<keyof WasBrenntQuellen>(a.ausgeblendet ?? []);
@@ -63,6 +64,17 @@ export function alarmAusMonitor(
     ausfall: Array.isArray(a.ausfall)
       ? { zustand: 'daten', wert: a.ausfall.map((name) => ({ id: null, name })) }
       : null,
+    // Ein Server vor LLH-2277 liefert die Einstufung nicht: dann keine Quelle.
+    dienst:
+      Array.isArray(a.dienst_zu_lang) && Array.isArray(a.ruhe_zu_kurz)
+        ? {
+            zustand: 'daten',
+            wert: {
+              zuLang: a.dienst_zu_lang.map((name) => ({ id: null, name })),
+              ruheZuKurz: a.ruhe_zu_kurz.map((name) => ({ id: null, name })),
+            },
+          }
+        : null,
   };
   for (const q of aus) quellen[q] = { zustand: 'gesperrt' };
   return quellen;

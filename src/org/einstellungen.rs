@@ -39,6 +39,8 @@ pub struct OrgEinstellungen {
     pub meldung_bestaetigung_frist_min: Option<i64>,
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
+    // Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); NULL = Vorgabe 120 min.
+    pub br_wartezeit_schwelle_min: Option<i64>,
     // Auto-ETB-Schalter: 0 = aus; NULL/1 = an.
     pub auto_etb_eintraege: Option<i64>,
     // Geocoder-Basis-URL (serverseitig; kein Leak an Mitglieder).
@@ -201,6 +203,7 @@ impl OrgEinstellungen {
             meldung_bestaetigung_frist_min: None,
             auftrag_quittierung_frist_min: None,
             rueckmeldung_frist_min: None,
+            br_wartezeit_schwelle_min: None,
             auto_etb_eintraege: None,
             geocoder_url: None,
             fremdebenen_lan_erlaubt: 0,
@@ -236,6 +239,7 @@ impl OrgEinstellungen {
             meldung_bestaetigung_frist_min: self.meldung_bestaetigung_frist_min,
             auftrag_quittierung_frist_min: self.auftrag_quittierung_frist_min,
             rueckmeldung_frist_min: self.rueckmeldung_frist_min,
+            br_wartezeit_schwelle_min: self.br_wartezeit_schwelle_min,
             auto_etb_eintraege: self.auto_etb_eintraege,
             geocoder_url: self.geocoder_url.clone(),
             fremdebenen_lan_erlaubt: self.fremdebenen_lan_erlaubt != 0,
@@ -263,6 +267,7 @@ impl OrgEinstellungen {
             meldung_bestaetigung_frist_min: self.meldung_bestaetigung_frist_min,
             auftrag_quittierung_frist_min: self.auftrag_quittierung_frist_min,
             rueckmeldung_frist_min: self.rueckmeldung_frist_min,
+            br_wartezeit_schwelle_min: self.br_wartezeit_schwelle_min,
             auto_etb_eintraege: self.auto_etb_eintraege,
         }
     }
@@ -298,6 +303,9 @@ pub struct OrgEinstellungenAnzeige {
     /// Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rueckmeldung_frist_min: Option<i64>,
+    /// Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub br_wartezeit_schwelle_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
     pub geocoder_url: Option<String>,
     /// Fremdebenen dürfen Ziele im eigenen Netz abrufen (LLH-2099); Standard `false`.
@@ -333,6 +341,9 @@ pub struct OrgEinstellungenHinweis {
     /// Rückmeldefrist in Minuten (LFH-610); fehlt = keine eigene Vorgabe.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rueckmeldung_frist_min: Option<i64>,
+    /// Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub br_wartezeit_schwelle_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
 }
 
@@ -353,6 +364,7 @@ pub struct OrgEinstellungenDaten<'a> {
     pub meldung_bestaetigung_frist_min: Option<i64>,
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
+    pub br_wartezeit_schwelle_min: Option<i64>,
     pub auto_etb_eintraege: Option<i64>,
     /// „Ortung im Einsatz“: `None` lässt den gespeicherten Wert stehen. Geht der Schalter von aus
     /// auf an, hält `speichern` den Erfasser als Bestätigenden fest.
@@ -376,7 +388,7 @@ pub async fn laden_oder_default(
         "SELECT org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
                 retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
                 meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, meldung_bestaetigung_frist_min, \
-                auftrag_quittierung_frist_min, rueckmeldung_frist_min, auto_etb_eintraege, geocoder_url, \
+                auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, geocoder_url, \
                 fremdebenen_lan_erlaubt, ortung_im_einsatz, ortung_personen, ortung_bestaetigt_von, \
                 ortung_bestaetigt_at, geaendert_at, geaendert_von \
          FROM org_einstellungen WHERE org_id = ?",
@@ -441,10 +453,10 @@ pub async fn speichern(
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             auto_etb_eintraege, ortung_im_einsatz, \
+             br_wartezeit_schwelle_min, auto_etb_eintraege, ortung_im_einsatz, \
              ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
              geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -463,6 +475,7 @@ pub async fn speichern(
              meldung_bestaetigung_frist_min = excluded.meldung_bestaetigung_frist_min, \
              auftrag_quittierung_frist_min = excluded.auftrag_quittierung_frist_min, \
              rueckmeldung_frist_min = excluded.rueckmeldung_frist_min, \
+             br_wartezeit_schwelle_min = excluded.br_wartezeit_schwelle_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
@@ -488,6 +501,7 @@ pub async fn speichern(
     .bind(daten.meldung_bestaetigung_frist_min)
     .bind(daten.auftrag_quittierung_frist_min)
     .bind(daten.rueckmeldung_frist_min)
+    .bind(daten.br_wartezeit_schwelle_min)
     .bind(daten.auto_etb_eintraege)
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
@@ -615,7 +629,8 @@ pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> b
         | "einsatz_nummer_praefix" => text(e::ist_gueltiges_nummer_praefix),
         "meldung_bestaetigung_frist_min"
         | "auftrag_quittierung_frist_min"
-        | "rueckmeldung_frist_min" => zahl(e::ist_gueltige_frist_min),
+        | "rueckmeldung_frist_min"
+        | "br_wartezeit_schwelle_min" => zahl(e::ist_gueltige_frist_min),
         "retention_dauer_tage" | "nachbereitung_tage" => zahl(e::ist_gueltige_retention_dauer),
         "skelett_dauer_tage" => zahl(e::ist_gueltige_skelett_dauer),
         "auto_etb_eintraege" => wert.is_null() || schalter(),
@@ -685,7 +700,8 @@ mod tests {
             | "einsatz_nummer_praefix" => json!("EB-"),
             "meldung_bestaetigung_frist_min"
             | "auftrag_quittierung_frist_min"
-            | "rueckmeldung_frist_min" => json!(30),
+            | "rueckmeldung_frist_min"
+            | "br_wartezeit_schwelle_min" => json!(30),
             "auto_etb_eintraege" | "ortung_im_einsatz" | "ortung_personen" => json!(1),
             "ortung_bestaetigt_at" => json!("2026-11-30 10:00:00"),
             andere => panic!("Spalte {andere} ohne Beispiel im Wächter"),
@@ -814,6 +830,7 @@ mod tests {
                 meldung_bestaetigung_frist_min: Some(30),
                 auftrag_quittierung_frist_min: Some(45),
                 rueckmeldung_frist_min: Some(90),
+                br_wartezeit_schwelle_min: Some(90),
                 auto_etb_eintraege: Some(0),
                 ortung_im_einsatz: Some(true),
                 ortung_personen: Some(true),

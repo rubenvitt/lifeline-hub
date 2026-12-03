@@ -680,6 +680,14 @@ pub async fn wechsel_vollziehen(
     )
     .await?;
     publiziere_wechsel(&state, ctx.einsatz.id, &wirkung);
+    crate::abloesung::schichtplan::hinweis::nach_vollzug(
+        &state.pool,
+        &state.live,
+        ctx.einsatz.id,
+        bid,
+        eingabe.art(),
+    )
+    .await;
     Ok((StatusCode::CREATED, Json(anzeige)))
 }
 

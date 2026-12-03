@@ -466,9 +466,12 @@ Wert 12 h bzw. 8 h. Es MUST keine zweite Einstellung geben.
   sie nicht schon „zu lang“ heißt.
 
 Ohne offene Periode MUST es keine Einstufung geben. Ohne Ereignis MUST es keine Einstufung geben,
-und eine fehlende Zahl MUST NOT als 0 gelten. Das System MUST die Einstufung nicht speichern. Sie
-MUST NOT einen Hinweis in der AlarmZentrale, einen Modulzähler oder eine Benachrichtigung
-auslösen.
+und eine fehlende Zahl MUST NOT als 0 gelten. Das System MUST die Einstufung nicht speichern;
+gemerkt wird nur der Beginn einer schon gemeldeten Strecke. Sie MUST NOT einen Alarm oder einen
+Modulzähler auslösen. Für Einheiten, die nicht aufgelöst sind, SHALL sie zusätzlich in der
+Alarmzeile stehen (Spec `lage-alarmzeile`, LLH-2277), und „zu lang“ SHALL einmal je Strecke den
+Hinweis „Dienst zu lang“ auslösen (Spec `benachrichtigungen`); „Ruhe zu kurz“ MUST NOT
+benachrichtigen. Dafür rechnet der Server dieselbe Regel (`zeitachse::einstufung`).
 
 Die Einstufung SHALL in der Rolle `achtung` mit dem Wort als zweitem Kanal erscheinen: in der
 Zelle „Im Einsatz“ des Meldebilds und in der Zelle „Einsatzdauer“ der Personalliste, neben der

@@ -2,7 +2,7 @@
 titel: Geräte koppeln
 gruppen: [fuehrung, geraete]
 reihenfolge: 700
-quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, src/geraet/mod.rs, src/geraet/stelle.rs, src/geraet/repo.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx]
+quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, src/geraet/mod.rs, src/geraet/stelle.rs, src/geraet/repo.rs, src/geraet/ablauf.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx]
 ---
 
 ## Überblick
@@ -79,7 +79,9 @@ Für die Einsatzleitung:
 3. „Verlängern“ wählen.
 
 Am Gerät steht die Restzeit der Kopplung in der Kopfzeile („Kopplung noch 5 h“); in der letzten
-Stunde davor zählt sie in Minuten und ist hervorgehoben.
+Stunde davor zählt sie in Minuten und ist hervorgehoben. Zu Beginn dieser Stunde bekommt die
+Einsatzleitung den Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung; „Öffnen“ führt in diese
+Liste (Hintergrund, „Fristen“).
 
 ### Neuen Code ausstellen
 
@@ -150,6 +152,11 @@ Ein Gerät zählt dabei weder als Führungskraft der Organisation noch als Führ
   Dialog „Code für …“ sichtbar. Gespeichert wird er nur unkenntlich.
 - Eine **Kopplung** gilt 24 Stunden ab dem Anlegen. Verlängern geht bis höchstens 72 Stunden ab
   dem Zeitpunkt des Verlängerns, beliebig oft, solange die Kopplung läuft.
+- **60 Minuten vor dem Ablauf** einer eingelösten Kopplung bekommt die Einsatzleitung den
+  Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung, je Ende einmal. Verlängern oder
+  Widerrufen erledigt ihn für alle; nach dem Verlängern kommt er 60 Minuten vor dem neuen Ende
+  wieder. Kopplungen der Helfer-App melden sich so nicht; für sie gilt die Warnung 30 Minuten vor
+  dem Ablauf (Kapitel [Helfer anmelden](helfer-anmelden.md)).
 - Eine **abgelaufene** Kopplung lässt sich nicht mehr verlängern und bekommt keinen neuen Code;
   wie eine widerrufene hat sie kein Aktionsmenü mehr. Für das Gerät dann eine neue Kopplung
   anlegen.

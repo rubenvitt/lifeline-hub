@@ -26,6 +26,7 @@ use crate::personal::qualifikation_deckung::OffeneAnforderung;
 use crate::wire_enum::wire_enum;
 
 pub mod ausgabe;
+pub mod hinweis;
 pub mod kopplung;
 pub mod plan_repo;
 pub mod pruefung;

@@ -87,7 +87,13 @@ import {
   useHalteFlaeche,
   zuflussText,
 } from './belegungZufluss';
-import { ordnungsschluessel, seitText, wartezeitMinuten } from './brBelegungKern';
+import {
+  ordnungsschluessel,
+  seitText,
+  WARTET_LANGE,
+  wartetLange,
+  wartezeitMinuten,
+} from './brBelegungKern';
 import {
   abrufAngabe,
   abrufFolge,
@@ -566,21 +572,33 @@ export default function BrDetailPage() {
   const fahrzeugZahl = br.belegung.fahrzeuge;
   const einheitenZahl = br.belegung.einheiten;
   const laengsteSeit = br.belegung.laengste_seit_at ?? null;
+  const schwelle = br.wartezeit_schwelle_min;
+  const laengsteLang =
+    laengsteSeit != null && wartetLange(wartezeitMinuten(laengsteSeit, jetzt), schwelle);
 
-  /** „seit 1342 · 48 min“ an einer Zeile; ohne „seit“ keine Zeitangabe (keine Schätzung). */
-  const seitAngabe = (seitAt: string | null | undefined) =>
-    seitAt ? (
+  /**
+   * „seit 1342 · 48 min“ an einer Zeile; ohne „seit“ keine Zeitangabe (keine Schätzung). Ab der
+   * Schwelle gelb mit „wartet lange“ (LLH-2277).
+   */
+  const seitAngabe = (seitAt: string | null | undefined) => {
+    if (!seitAt) return null;
+    const minuten = wartezeitMinuten(seitAt, jetzt);
+    const lang = wartetLange(minuten, schwelle);
+    return (
       <span
         data-lfh="br-seit"
+        data-wartet-lange={lang || undefined}
         style={{
           ...schriftStil('textKlein'),
           fontVariantNumeric: 'tabular-nums',
-          color: rollen.gedaempft,
+          color: lang ? rollen.achtungText : rollen.gedaempft,
         }}
       >
-        {seitText(zeitKurz(seitAt), wartezeitMinuten(seitAt, jetzt))}
+        {seitText(zeitKurz(seitAt), minuten)}
+        {lang ? ` · ${WARTET_LANGE}` : null}
       </span>
-    ) : null;
+    );
+  };
 
   /**
    * Der Banner steht im Kopf seiner Liste, in einem Platz fester Höhe: erschiene er über der
@@ -895,7 +913,7 @@ export default function BrDetailPage() {
               zu kleine Summe sähe sonst vollständig aus. Die Notiz „seit …“ kommt und geht mit der
               Belegung: das Band hält ihre Höhe fest, sonst schöbe ein Ein- oder Austritt die
               Belegung unter dem Zeiger (`frontend/AGENTS.md`, „Kennzahlenband“). Ton neutral,
-              kein Grenzwert für lange Wartezeit. */}
+              ab der Schwelle „wartet lange“ achtung (LLH-2277). */}
           <div data-testid="br-summe" style={{ marginBottom: token.margin }}>
             <Kennzahlenband
               beschriftung="Bereitgestellte Kräfte"
@@ -931,7 +949,12 @@ export default function BrDetailPage() {
                 titel="Längste Wartezeit"
                 groesse="klein"
                 wert={laengsteSeit ? dauer(wartezeitMinuten(laengsteSeit, jetzt)) : '—'}
-                notiz={laengsteSeit ? `seit ${zeitKurz(laengsteSeit)}` : undefined}
+                ton={laengsteLang ? 'achtung' : 'neutral'}
+                notiz={
+                  laengsteSeit
+                    ? `seit ${zeitKurz(laengsteSeit)}${laengsteLang ? ` · ${WARTET_LANGE}` : ''}`
+                    : undefined
+                }
               />
             </Kennzahlenband>
           </div>

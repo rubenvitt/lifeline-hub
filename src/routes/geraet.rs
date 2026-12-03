@@ -371,6 +371,19 @@ pub async fn code_ausstellen(
     }))
 }
 
+/// Verlängert oder widerrufen: der Hinweis „Kopplung läuft ab“ (LLH-2277) ist für alle erledigt.
+async fn kopplung_hinweis_erledigen(state: &AppState, einsatz_id: i64, kopplung_id: i64) {
+    crate::benachrichtigung::erledigen(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        crate::benachrichtigung::BenachrichtigungArt::KopplungLaeuftAb,
+        crate::benachrichtigung::BenachrichtigungBezugTyp::GeraetKopplung,
+        &[kopplung_id],
+    )
+    .await;
+}
+
 #[derive(Debug, Deserialize)]
 pub struct VerlaengernBody {
     pub laeuft_ab_at: String,
@@ -390,6 +403,7 @@ pub async fn verlaengern(
     crate::write_retry!(&state.pool, |conn| {
         repo::verlaengern(conn, kopplung_id, &ende, von).await
     })?;
+    kopplung_hinweis_erledigen(&state, einsatz_id, kopplung_id).await;
     Ok(Json(
         repo::laden(&state.pool, einsatz_id, kopplung_id).await?,
     ))
@@ -423,6 +437,7 @@ pub async fn widerrufen(
         }
     })?;
     state.live.melde_kopplung_ende(kopplung_id);
+    kopplung_hinweis_erledigen(&state, einsatz_id, kopplung_id).await;
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
         if an_verpflegungsstelle(&vorher) {

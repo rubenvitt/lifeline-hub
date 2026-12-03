@@ -9,6 +9,7 @@ import {
   rueckmeldungJeEinheit,
   rueckmeldungUeberfaelligSeit,
   rueckmeldungZustand,
+  seitEintreffenJeEinheit,
 } from './rueckmeldung';
 
 dayjs.extend(utc);
@@ -96,6 +97,7 @@ describe('rueckmeldungUeberfaelligSeit', () => {
 
 const DATEN: Rueckmeldungen = {
   frist_min: 60,
+  seit_eintreffen: [],
   einheiten: [
     r(1, '2026-09-22 14:11:00', '2026-09-22 15:11:00'),
     r(2, '2026-09-22 13:15:00', '2026-09-22 14:15:00'),
@@ -119,6 +121,7 @@ describe('letzteImTeilbaum', () => {
   it('entscheidet Gleichstand über die höhere Meldungs-id', () => {
     const gleich: Rueckmeldungen = {
       frist_min: 60,
+      seit_eintreffen: [],
       einheiten: [r(1, '2026-09-22 14:00:00', 'x', 5), r(2, '2026-09-22 14:00:00', 'x', 6)],
       abschnitte: [],
     };
@@ -136,5 +139,30 @@ describe('ohneRueckmeldung', () => {
   it('rueckmeldungJeEinheit indexiert nach Einheit-id', () => {
     expect(rueckmeldungJeEinheit(DATEN).get(3)?.inhalt).toBe('Meldung 30');
     expect(rueckmeldungJeEinheit(null).size).toBe(0);
+  });
+});
+
+describe('Frist ab dem Eintreffen (LLH-2277)', () => {
+  const seit = {
+    einheit_id: 7,
+    eintreffen_at: '2026-09-22 13:00:00',
+    faellig_at: '2026-09-22 14:00:00',
+  };
+
+  it('ohne Rückmeldung nach Ablauf überfällig, davor „keine“', () => {
+    expect(rueckmeldungZustand(null, JETZT, seit)).toBe('ueberfaellig');
+    expect(rueckmeldungUeberfaelligSeit(null, JETZT, seit)).toBe(20);
+    const vorher = dayjs.utc('2026-09-22 13:59:00');
+    expect(rueckmeldungZustand(null, vorher, seit)).toBe('keine');
+  });
+
+  it('eine Rückmeldung geht vor', () => {
+    const frisch = r(7, '2026-09-22 14:10:00', '2026-09-22 15:10:00');
+    expect(rueckmeldungZustand(frisch, JETZT, seit)).toBe('aktuell');
+  });
+
+  it('seitEintreffenJeEinheit indexiert nach Einheit-id, auch ohne Feld', () => {
+    expect(seitEintreffenJeEinheit({ ...DATEN, seit_eintreffen: [seit] }).get(7)).toEqual(seit);
+    expect(seitEintreffenJeEinheit(undefined).size).toBe(0);
   });
 });

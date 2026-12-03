@@ -283,6 +283,13 @@ export default function EinsatzDefaults() {
             >
               <ZahlFeld min={1} max={10080} placeholder={mitVorgabe('60')} />
             </Feld>
+            <Feld
+              breite="schmal"
+              label="Wartet lange im Bereitstellungsraum ab (Minuten)"
+              name="br_wartezeit_schwelle_min"
+            >
+              <ZahlFeld min={1} max={10080} placeholder={mitVorgabe('120')} />
+            </Feld>
 
             <Feld
               label="Automatische ETB-Einträge"

@@ -769,6 +769,9 @@ pub struct EinstellungenUpdate {
     pub meldung_bestaetigung_frist_min: Option<i64>,
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
+    /// Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); 1–10080 min oder null.
+    #[serde(default)]
+    pub br_wartezeit_schwelle_min: Option<i64>,
     /// Auto-ETB-Dual-Publish: `false` schaltet ab (gespeichert als 0), `true`/fehlend = an.
     pub auto_etb_eintraege: Option<bool>,
     /// Aufbewahrungs-Dauer-Politik in Tagen (LFH-135); `null`/0 hebt sie auf bzw. ist
@@ -913,6 +916,7 @@ pub async fn einstellungen_setzen(
         req.meldung_bestaetigung_frist_min,
         req.auftrag_quittierung_frist_min,
         req.rueckmeldung_frist_min,
+        req.br_wartezeit_schwelle_min,
     ] {
         if let Some(v) = f {
             if !einstellungen::ist_gueltige_frist_min(v) {
@@ -1000,6 +1004,7 @@ pub async fn einstellungen_setzen(
             meldung_bestaetigung_frist_min: req.meldung_bestaetigung_frist_min,
             auftrag_quittierung_frist_min: req.auftrag_quittierung_frist_min,
             rueckmeldung_frist_min: req.rueckmeldung_frist_min,
+            br_wartezeit_schwelle_min: req.br_wartezeit_schwelle_min,
             // bool → 0/1; None bleibt None (= Default an).
             auto_etb_eintraege: req.auto_etb_eintraege.map(i64::from),
             retention_dauer_tage: req.retention_dauer_tage,
