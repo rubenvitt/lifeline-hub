@@ -374,12 +374,21 @@ async fn beitreten(l: &Lage, key: &str, ziel: i64) -> String {
 
 /// Wie [`beitreten`], mit „Mich orten lassen“ nach `track`.
 async fn beitreten_mit(l: &Lage, key: &str, ziel: i64, track: bool) -> String {
+    beitreten_body(
+        l,
+        key,
+        json!({
+            "profile": {"name": "Max M.", "qualifications": ["Sanitäter"]},
+            "target": {"kind": "unit", "id": ziel},
+            "track": track,
+        }),
+    )
+    .await
+}
+
+/// „Ich bin dabei“ am Hub mit dem Body `body`. Liefert das Sitzungscookie.
+async fn beitreten_body(l: &Lage, key: &str, body: serde_json::Value) -> String {
     use tower::ServiceExt;
-    let body = json!({
-        "profile": {"name": "Max M.", "qualifications": ["Sanitäter"]},
-        "target": {"kind": "unit", "id": ziel},
-        "track": track,
-    });
     let resp = l
         .hub
         .app
@@ -1164,4 +1173,351 @@ async fn ortungsgeraet_wechselt_in_einem_paket() {
         "B trägt die Ortung: {ha:?} {hb:?}"
     );
     assert_eq!(hb.helfer_zustand, "aktiv");
+}
+
+// ── Positionen und Pause (Task 6) ───────────────────────────────────────────────────────────
+
+use lifeline_hub::helfer::vermittlung::positionen;
+
+/// „Ortung im Einsatz“ an Hub und ELW an, „Auch Personen orten“ nach `personen`.
+async fn ortung_an(l: &Lage, personen: bool) {
+    for i in [&l.hub, &l.elw] {
+        let (s, v) = common::anfrage_json(
+            &i.app,
+            "PUT",
+            "/api/org-settings",
+            &i.admin,
+            Some(&json!({"ortung_im_einsatz": true, "ortung_personen": personen})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+}
+
+/// Mit „Mich orten lassen“ (als Person nach `person`) am Hub für Einheit 1 angemeldet, am ELW
+/// angelegt und dort mit `mehr` bestätigt; der Stand ist am Hub angekommen. Liefert das
+/// Sitzungscookie am Hub und die ferne Kopplung am ELW.
+async fn ortend_bestaetigt(l: &Lage, person: bool, mehr: serde_json::Value) -> (String, i64) {
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten_body(
+        l,
+        &key,
+        json!({
+            "profile": {"name": "Max M.", "qualifications": ["Sanitäter"]},
+            "target": {"kind": "unit", "id": l.einheiten[0].1},
+            "track": true,
+            "track_person": person,
+        }),
+    )
+    .await;
+    durchlauf(&l.elw).await;
+    let gid = ferne(&l.elw).await.last().unwrap().0;
+    bestaetigen_elw(l, gid, mehr).await;
+    durchlauf(&l.elw).await;
+    assert_eq!(am_hub(l, gid).await.helfer_zustand, "aktiv");
+    (cookie, gid)
+}
+
+/// Die App sendet am Hub eine Position.
+async fn position_am_hub(
+    l: &Lage,
+    cookie: &str,
+    lat: f64,
+    lon: f64,
+) -> (StatusCode, serde_json::Value) {
+    common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me/position",
+        cookie,
+        Some(&json!({
+            "lat": lat,
+            "lon": lon,
+            "accuracy_m": 5.0,
+            "recorded_at": chrono::Utc::now().to_rfc3339(),
+        })),
+    )
+    .await
+}
+
+/// Position und Quelle einer Zeile (`einsatz_einheit` oder `einsatz_personal`).
+async fn position_von(
+    pool: &sqlx::SqlitePool,
+    tabelle: &str,
+    id: i64,
+) -> (Option<f64>, Option<f64>, Option<String>, Option<String>) {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT lat, lon, position_quelle, position_aktualisiert_at FROM {tabelle} WHERE id = ?"
+    )))
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Was am Hub an Positionen steht: Zeilen in `position_letzte` und Einträge im Änderungslog.
+async fn positionsstand_hub(l: &Lage) -> (i64, i64) {
+    let letzte: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM position_letzte")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    let log: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_aenderung")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    (letzte, log)
+}
+
+async fn ferne_kennung(l: &Lage, gid: i64) -> String {
+    sqlx::query_scalar("SELECT ferne_kennung FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn position_am_hub_landet_am_elw_nicht_im_spiegel() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    assert!(am_hub(&l, gid).await.ortungsgeraet);
+    let (elw_einheit, hub_einheit) = l.einheiten[0];
+    let vorher = positionsstand_hub(&l).await;
+
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["stored"], true, "{v}");
+    assert_eq!(
+        positionsstand_hub(&l).await,
+        vorher,
+        "am Hub nur im Speicher, nichts in den Tabellen"
+    );
+    assert_eq!(
+        position_von(&l.hub.pool, "einsatz_einheit", hub_einheit)
+            .await
+            .0,
+        None,
+        "der Spiegel bleibt unberührt"
+    );
+
+    durchlauf(&l.elw).await;
+    let (lat, lon, quelle, _) = position_von(&l.elw.pool, "einsatz_einheit", elw_einheit).await;
+    assert_eq!(
+        (lat, lon, quelle.as_deref()),
+        (Some(50.1), Some(8.6), Some("helfer")),
+        "am ELW am Ziel"
+    );
+    assert_eq!(
+        positionsstand_hub(&l).await.0,
+        vorher.0,
+        "keine neue Zeile in `position_letzte` am Hub"
+    );
+}
+
+#[tokio::test]
+async fn position_wird_nur_einmal_geliefert() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    let elw_einheit = l.einheiten[0].0;
+    let geliefert = position_von(&l.elw.pool, "einsatz_einheit", elw_einheit).await;
+    assert_eq!(geliefert.0, Some(50.1));
+
+    let kopplung = kopplung_am_hub(&l).await;
+    let gewuenscht = [ferne_kennung(&l, gid).await];
+    assert!(
+        positionen::beantworte(&l.hub.pool, &kopplung, &gewuenscht)
+            .await
+            .unwrap()
+            .is_empty(),
+        "ohne neue Position liefert der Hub nichts mehr"
+    );
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_einheit", elw_einheit).await,
+        geliefert,
+        "die Position am ELW bleibt, wie sie ist"
+    );
+}
+
+#[tokio::test]
+async fn alte_position_verfaellt() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    positionen::altere_fuer_tests(&l.hub.pool, am_hub(&l, gid).await.id, 121);
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_einheit", l.einheiten[0].0)
+            .await
+            .0,
+        None,
+        "älter als 120 s: verfallen"
+    );
+}
+
+#[tokio::test]
+async fn pause_am_hub_pausiert_am_elw() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, true).await;
+    let (cookie, gid) = ortend_bestaetigt(
+        &l,
+        true,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    let person: i64 = sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_personal", person)
+            .await
+            .0,
+        Some(50.1),
+        "die Person ist am ELW geortet"
+    );
+
+    // Eine Position vor der Pause bleibt nicht im Puffer.
+    let (s, v) = position_am_hub(&l, &cookie, 50.2, 8.7).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me/position",
+        &cookie,
+        Some(&json!({"paused": true})),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    let kopplung_hub: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    let meldungen = lifeline_hub::helfer::vermittlung::ausgang::list_offene(
+        &l.hub.pool,
+        kopplung_hub,
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        meldungen.iter().map(|m| m.art.as_str()).collect::<Vec<_>>(),
+        ["pausiert"]
+    );
+    let pausiert_hub: bool =
+        sqlx::query_scalar("SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?")
+            .bind(am_hub(&l, gid).await.id)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert!(pausiert_hub);
+
+    durchlauf(&l.elw).await;
+    let pausiert_elw: bool =
+        sqlx::query_scalar("SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert!(pausiert_elw, "die ferne Kopplung ist pausiert");
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_personal", person)
+            .await
+            .0,
+        None,
+        "die Personenposition am ELW ist gelöscht"
+    );
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
+}
+
+/// Review Focus 1: Am Hub geht „Auch Personen orten“ aus, während der Spiegel läuft. Der Schalter
+/// wirkt, der Spiegel bleibt unberührt, und der nächste Abgleich läuft.
+#[tokio::test]
+async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, true).await;
+    let (_cookie, gid) = ortend_bestaetigt(
+        &l,
+        true,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    let person_elw: i64 = sqlx::query_scalar("SELECT person_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let person_hub: i64 = sqlx::query_scalar(
+        "SELECT CAST(lokaler_schluessel AS INTEGER) FROM spiegel_herkunft \
+         WHERE einsatz_id = ? AND art = 'einsatz_personal' AND fremder_schluessel = ?",
+    )
+    .bind(l.spiegel)
+    .bind(person_elw.to_string())
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    // Eine offene Helfer-Kopplung am Hub, die eine Person des Spiegels hält. Kein Weg am Hub legt
+    // sie heute so an (die vermittelte Kopplung trägt keine Person); direkt gesetzt, damit die
+    // Auswahl der Personen den Spiegel ausschließen muss.
+    sqlx::query("UPDATE geraet_kopplung SET person_id = ? WHERE id = ?")
+        .bind(person_hub)
+        .bind(am_hub(&l, gid).await.id)
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    let stand_vorher: i64 =
+        sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
+            .bind(l.spiegel)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/org-settings",
+        &l.hub.admin,
+        Some(&json!({"ortung_personen": false})),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/units", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({ "name": "Trupp 3" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&l.elw.pool, Some(&l.elw.app), true)
+        .await
+        .expect("der Abgleich läuft");
+    let stand_nachher: i64 =
+        sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
+            .bind(l.spiegel)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert!(
+        stand_nachher > stand_vorher,
+        "der Spiegelstand wächst: {stand_vorher} → {stand_nachher}"
+    );
 }

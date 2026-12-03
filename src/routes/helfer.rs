@@ -938,6 +938,11 @@ fn pruefe_position(body: &PositionBody) -> Result<(f64, f64, String), AppError> 
 ///   Ziel aufgelöst oder weg; 409 `{reason: "unconfirmed"}` noch nicht bestätigt, nichts
 ///   gespeichert; 400 Feld fehlt oder Zeitpunkt kein RFC 3339; 422 Koordinate außerhalb des
 ///   Bereichs.
+/// - An einer vermittelten Kopplung des Hubs (LLH-2392, ADR-0153) dieselben Prüfungen, aber kein
+///   Schreiben: Die Position bleibt nur im Speicher (`vermittlung::positionen`), bis das ELW sie
+///   im Abgleich abholt (`stored: true`). Pause und Fortsetzen setzen nur `pausiert_at` und gehen
+///   als Meldung an das ELW, das die Personenposition löscht; 503 `relay_backlog`, wenn der
+///   Ausgang des Einsatzes voll ist.
 pub async fn position_senden(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
@@ -971,10 +976,27 @@ pub async fn position_senden(
         .into_response()
     };
 
+    let vermittelt = sendekontext.vermittelt;
+
     if let Some(pausiert) = body.paused {
         let ergebnis = crate::write_retry!(&state.pool, |conn| {
-            position::pausieren(conn, kopplung_id, pausiert).await
+            let ergebnis = position::pausieren(conn, kopplung_id, pausiert).await?;
+            if vermittelt && matches!(&ergebnis, Ok(p) if p.geaendert) {
+                // Erst nach der Prüfung des Zustands: eine unbestätigte Kopplung bleibt 409.
+                vermittlung::ausgang::check_platz(conn, einsatz_id).await?;
+                let art = if pausiert {
+                    vermittlung::MeldungArt::Pausiert
+                } else {
+                    vermittlung::MeldungArt::Fortgesetzt
+                };
+                vermittlung::ausgang::einreihen(conn, kopplung_id, art, serde_json::json!({}))
+                    .await?;
+            }
+            Ok(ergebnis)
         })?;
+        if vermittelt && pausiert {
+            vermittlung::positionen::vergiss(&state.pool, kopplung_id);
+        }
         let p = match ergebnis {
             Ok(p) => p,
             Err(a) => {
@@ -995,6 +1017,36 @@ pub async fn position_senden(
     }
 
     let (lat, lon, zeitpunkt) = pruefe_position(&body)?;
+    if vermittelt {
+        let ergebnis = crate::write_retry!(&state.pool, |conn| {
+            position::check_vermittelt(conn, kopplung_id, ortung.personen).await
+        })?;
+        let kennung = match ergebnis {
+            Ok(Some(kennung)) => kennung,
+            Ok(None) => return Ok(antwort(false)),
+            Err(a) => return Ok(abweisung_antwort(a)),
+        };
+        // Wie `position::senden`: der Zeitpunkt des Geräts geklemmt, im Paket in UTC.
+        let zeitpunkt = ortung::klemme_zeitpunkt(&zeitpunkt, &crate::zeit::jetzt());
+        let zeitpunkt = chrono::DateTime::parse_from_rfc3339(&zeitpunkt).map_or(zeitpunkt, |t| {
+            crate::zeit::formatiere_utc(t.with_timezone(&chrono::Utc))
+        });
+        vermittlung::positionen::merke(
+            &state.pool,
+            kopplung_id,
+            vermittlung::HelferPosition {
+                kennung,
+                lat,
+                lon,
+                genauigkeit: body.accuracy_m.filter(|g| g.is_finite() && *g >= 0.0),
+                zeitpunkt,
+            },
+        );
+        state
+            .live
+            .publiziere_helfer_position(einsatz_id, kopplung_id);
+        return Ok(antwort(true));
+    }
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         position::senden(
             conn,
@@ -1009,27 +1061,7 @@ pub async fn position_senden(
     })?;
     let gesendet = match ergebnis {
         Ok(gesendet) => gesendet,
-        Err(a @ Abweisung::Unbestaetigt) => {
-            return Ok(abgewiesen(
-                StatusCode::CONFLICT,
-                "Die Leitung hat die Anmeldung noch nicht bestätigt",
-                a.grund(),
-            ))
-        }
-        Err(a @ Abweisung::KeineRolle) => {
-            return Ok(abgewiesen(
-                StatusCode::FORBIDDEN,
-                "Dieses Gerät ortet weder ein Ziel noch eine Person",
-                a.grund(),
-            ))
-        }
-        Err(a @ Abweisung::ZielEntfernt) => {
-            return Ok(abgewiesen(
-                StatusCode::FORBIDDEN,
-                "Das Ziel gibt es nicht mehr",
-                a.grund(),
-            ))
-        }
+        Err(a) => return Ok(abweisung_antwort(a)),
     };
     for ziel in &gesendet.geaendert {
         ortung::publiziere(&state, einsatz_id, *ziel);
@@ -1040,6 +1072,22 @@ pub async fn position_senden(
             .publiziere_helfer_position(einsatz_id, kopplung_id);
     }
     Ok(antwort(gesendet.gespeichert))
+}
+
+/// Die Antwort auf eine abgewiesene Sendung (`reason` aus [`Abweisung::grund`]).
+fn abweisung_antwort(a: Abweisung) -> Response {
+    let (status, meldung) = match a {
+        Abweisung::Unbestaetigt => (
+            StatusCode::CONFLICT,
+            "Die Leitung hat die Anmeldung noch nicht bestätigt",
+        ),
+        Abweisung::KeineRolle => (
+            StatusCode::FORBIDDEN,
+            "Dieses Gerät ortet weder ein Ziel noch eine Person",
+        ),
+        Abweisung::ZielEntfernt => (StatusCode::FORBIDDEN, "Das Ziel gibt es nicht mehr"),
+    };
+    abgewiesen(status, meldung, a.grund())
 }
 
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------

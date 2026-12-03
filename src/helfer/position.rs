@@ -12,7 +12,11 @@
 //! - Pausieren löscht die Personenposition; Einheit und Fahrzeug behalten den letzten Stand.
 //! - Ohne „Mich orten lassen“ bei der Anmeldung ([`load_sendekontext`], LLH-2391) nimmt die
 //!   Route weder Position noch Pause an (403 `tracking_not_requested`).
+//! - An einer vermittelten Kopplung des Hubs (LLH-2392, ADR-0153) gehört der Einsatz dem ELW:
+//!   [`check_vermittelt`] prüft eine Sendung wie [`senden`], schreibt aber keine Position (die
+//!   Route merkt sie in `vermittlung::positionen`), und [`pausieren`] löscht am Spiegel nichts.
 
+use crate::einsatz::spiegel_filter::nicht_gespiegelt;
 use crate::error::AppError;
 use crate::ortung::{self, Ortungsziel, Positionsquelle};
 use sqlx::{SqliteConnection, SqlitePool};
@@ -57,13 +61,16 @@ struct Stand {
     /// „Mich als Person orten“ bei der Anmeldung; ohne geht keine Position an die Person.
     person_gewuenscht: bool,
     pausiert: bool,
+    /// Hub: Kennung beim ELW einer vermittelten Kopplung (LLH-2392); sonst `None`.
+    ferne_kennung: Option<String>,
 }
 
 async fn stand(conn: &mut SqliteConnection, kopplung_id: i64) -> Result<Stand, AppError> {
     sqlx::query_as(
         "SELECT helfer_zustand, ortungsgeraet <> 0 AS ortungsgeraet, einheit_id, fahrzeug_id, \
                 person_id, person_gewuenscht <> 0 AS person_gewuenscht, \
-                pausiert_at IS NOT NULL AS pausiert \
+                pausiert_at IS NOT NULL AS pausiert, \
+                CASE WHEN vermittelt_an IS NOT NULL THEN ferne_kennung END AS ferne_kennung \
          FROM geraet_kopplung WHERE id = ? AND ansicht = 'helfer'",
     )
     .bind(kopplung_id)
@@ -80,6 +87,8 @@ pub struct Sendekontext {
     pub ortung_gewuenscht: bool,
     /// Organisation des Einsatzes, für „Ortung im Einsatz“.
     pub org_id: i64,
+    /// Hub: die Kopplung ist an das ELW vermittelt, das den Einsatz führt (LLH-2392).
+    pub vermittelt: bool,
 }
 
 /// Lädt den [`Sendekontext`] einer Helfer-Kopplung; unbekannt → 404.
@@ -88,7 +97,8 @@ pub async fn load_sendekontext(
     kopplung_id: i64,
 ) -> Result<Sendekontext, AppError> {
     sqlx::query_as(
-        "SELECT gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, e.org_id \
+        "SELECT gk.ortung_gewuenscht <> 0 AS ortung_gewuenscht, e.org_id, \
+                gk.vermittelt_an IS NOT NULL AS vermittelt \
          FROM geraet_kopplung gk JOIN einsatz e ON e.id = gk.einsatz_id \
          WHERE gk.id = ? AND gk.ansicht = 'helfer'",
     )
@@ -175,6 +185,38 @@ pub async fn senden(
     Ok(Ok(ergebnis))
 }
 
+/// Prüft eine Sendung an einer vermittelten Kopplung des Hubs (ein Schritt der Transaktion) wie
+/// [`senden`], ohne eine Position zu schreiben: Den Einsatz führt das ELW, sein Spiegel nimmt am
+/// Hub nichts an. `personen` ist „Auch Personen orten“ der Organisation am Hub; ob eine Person
+/// zugeordnet ist, weiß nur das ELW, deshalb zählt hier der Wunsch „Mich als Person orten“.
+/// `Ok(Ok(Some(kennung)))`: weiterreichen unter der Kennung beim ELW; `Ok(Ok(None))`: pausiert,
+/// nichts weiterreichen.
+pub async fn check_vermittelt(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    personen: bool,
+) -> Result<Result<Option<String>, Abweisung>, AppError> {
+    let s = stand(conn, kopplung_id).await?;
+    let Some(kennung) = s.ferne_kennung else {
+        return Err(AppError::Internal(format!(
+            "Helfer-Kopplung {kopplung_id} ist nicht vermittelt"
+        )));
+    };
+    if s.helfer_zustand.as_deref() != Some("aktiv") {
+        return Ok(Err(Abweisung::Unbestaetigt));
+    }
+    let ziel = s.einheit_id.is_some() || s.fahrzeug_id.is_some();
+    let person = personen && s.person_gewuenscht;
+    if !(s.ortungsgeraet || person) {
+        return Ok(Err(Abweisung::KeineRolle));
+    }
+    if s.ortungsgeraet && !ziel && !person {
+        return Ok(Err(Abweisung::ZielEntfernt));
+    }
+    zugriff_vermerken(conn, kopplung_id).await?;
+    Ok(Ok((!s.pausiert).then_some(kennung)))
+}
+
 /// Ergebnis von [`pausieren`].
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Pausiert {
@@ -187,7 +229,8 @@ pub struct Pausiert {
 /// Pausiert oder setzt fort (ein Schritt der Transaktion), erst ab `aktiv` (LLH-2193, GER-09):
 /// vorher gibt es keine Ortung, die pausieren könnte. Pausieren löscht die Position der
 /// zugeordneten Person. Steht die Kopplung schon so, ändert sich nichts außer dem letzten Zugriff;
-/// eine zweite Pause behält so den ersten Zeitpunkt.
+/// eine zweite Pause behält so den ersten Zeitpunkt. An einer vermittelten Kopplung des Hubs
+/// (LLH-2392) setzt es nur `pausiert_at`: Die Person steht im Spiegel, löschen tut das ELW.
 pub async fn pausieren(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
@@ -212,7 +255,7 @@ pub async fn pausieren(
     .execute(&mut *conn)
     .await?;
     let person = match (pausiert, s.person_id) {
-        (true, Some(pid)) => {
+        (true, Some(pid)) if s.ferne_kennung.is_none() => {
             ortung::loesche_position(conn, Ortungsziel::Person(pid)).await?;
             Some(pid)
         }
@@ -226,18 +269,21 @@ pub async fn pausieren(
 
 /// Löscht die Personenpositionen aller laufenden Helfer der Organisation (ein Schritt der
 /// Transaktion), wenn „Auch Personen orten“ oder „Ortung im Einsatz“ ausgeht. Liefert
-/// `(einsatz_id, person_id)` für die Live-Ereignisse nach dem Commit.
+/// `(einsatz_id, person_id)` für die Live-Ereignisse nach dem Commit. Spiegel bleiben aus
+/// (LLH-2392, Review Focus 1): ihre Personen gehören der führenden Instanz, und der
+/// Schutz-Trigger brach sonst den ganzen Schalter mit 409 ab.
 pub async fn personen_der_org_loeschen(
     conn: &mut SqliteConnection,
     org_id: i64,
 ) -> Result<Vec<(i64, i64)>, AppError> {
-    let personen: Vec<(i64, i64)> = sqlx::query_as(
+    let personen: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT gk.einsatz_id, gk.person_id FROM geraet_kopplung gk \
          JOIN einsatz e ON e.id = gk.einsatz_id \
          WHERE e.org_id = ? AND gk.ansicht = 'helfer' AND gk.person_id IS NOT NULL \
-           AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
+           AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') AND {} \
          ORDER BY gk.id",
-    )
+        nicht_gespiegelt("gk.einsatz_id")
+    )))
     .bind(org_id)
     .fetch_all(&mut *conn)
     .await?;

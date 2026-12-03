@@ -24,13 +24,19 @@
 //! quittierten abweicht; [`merke_quittiert`] merkt ihn, sobald der Hub ihn quittiert. Weder
 //! Warteschlange noch Auslöser in den Routen.
 //!
-//! Logs und Fehler tragen nur Kennungen, `art`, Status und Anzahlen, nie Profil oder `daten`.
+//! Positionen (Spec „Positionen“): [`positionen_gewuenscht`] nennt dem Hub die fernen
+//! Kopplungen, deren letzte Position das ELW braucht; [`schreibe_positionen`] führt jede gelieferte
+//! über die Positionsroute der Helfer-App aus, wie eine Sendung einer App am ELW.
+//!
+//! Logs und Fehler tragen nur Kennungen, `art`, Status und Anzahlen, nie Profil, `daten` oder
+//! Koordinaten.
 
 use super::abbildung::{self, Verweis};
 use super::hub::AngemeldetDaten;
 use super::{
-    EntscheidStand, HelferEntscheid, HelferMeldung, MeldungArt, HELFER_ANFRAGE_BYTES_MAX,
-    HELFER_ENTSCHEIDE_MAX, HELFER_POSITIONEN_MAX, HELFER_QUITTUNGEN_MAX, KENNUNG_BYTES_MAX,
+    EntscheidStand, HelferEntscheid, HelferMeldung, HelferPosition, MeldungArt,
+    HELFER_ANFRAGE_BYTES_MAX, HELFER_ENTSCHEIDE_MAX, HELFER_POSITIONEN_MAX, HELFER_QUITTUNGEN_MAX,
+    KENNUNG_BYTES_MAX,
 };
 use crate::error::AppError;
 use crate::geraet::repo::{self as geraet_repo, NeueFerneKopplung};
@@ -461,6 +467,32 @@ async fn anfrage_fuer(
     }))
 }
 
+/// Ruft eine Route der Helfer-App im eigenen Router auf, als die ferne Kopplung `kopplung_id`
+/// ([`FerneHelferSitzung`] statt eines Cookies). Liefert den Status.
+async fn rufe_route(
+    router: &axum::Router,
+    kopplung_id: i64,
+    methode: Method,
+    pfad: &str,
+    body: &Value,
+) -> Result<StatusCode, AppError> {
+    let mut anfrage = axum::http::Request::builder()
+        .method(methode)
+        .uri(pfad)
+        .header(axum::http::header::CONTENT_TYPE, "application/json")
+        .body(axum::body::Body::from(body.to_string()))
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    anfrage
+        .extensions_mut()
+        .insert(FerneHelferSitzung { kopplung_id });
+    Ok(router
+        .clone()
+        .oneshot(anfrage)
+        .await
+        .map_err(|e| AppError::Internal(format!("{e:?}")))?
+        .status())
+}
+
 /// Führt die Meldung über die Route der Helfer-App aus, als die ferne Kopplung. 2xx und 4xx
 /// quittieren (ein 4xx ist fachlich abgelehnt), 5xx nicht.
 async fn ueber_route(
@@ -474,21 +506,7 @@ async fn ueber_route(
         Ok(a) => a,
         Err(ergebnis) => return Ok(ergebnis),
     };
-    let mut anfrage = axum::http::Request::builder()
-        .method(methode)
-        .uri(pfad)
-        .header(axum::http::header::CONTENT_TYPE, "application/json")
-        .body(axum::body::Body::from(body.to_string()))
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-    anfrage
-        .extensions_mut()
-        .insert(FerneHelferSitzung { kopplung_id: f.id });
-    let status: StatusCode = router
-        .clone()
-        .oneshot(anfrage)
-        .await
-        .map_err(|e| AppError::Internal(format!("{e:?}")))?
-        .status();
+    let status = rufe_route(router, f.id, methode, &pfad, &body).await?;
     if status.is_server_error() {
         tracing::warn!(
             status = status.as_u16(),
@@ -506,6 +524,102 @@ async fn ueber_route(
     }
     crate::write_retry!(pool, |conn| { merke_meldung(conn, f.id, m.id).await })?;
     Ok(Ergebnis::Verarbeitet)
+}
+
+// ── Positionen vom Hub ───────────────────────────────────────────────────────────────────────
+
+/// Die Kennungen der fernen Kopplungen der Instanzkopplung `kopplung`, deren letzte Position das
+/// ELW beim Hub anfragt (`helfer_positionen_gewuenscht`): `aktiv`, offen, nicht pausiert, mit
+/// „Mich orten lassen“, und Ortungsgerät oder zugeordnete Person mit „Mich als Person orten“.
+/// Höchstens [`HELFER_POSITIONEN_MAX`], nach der ID. Ob die Organisation die Ortung erlaubt,
+/// prüft die Route beim Schreiben.
+pub async fn positionen_gewuenscht(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+) -> Result<Vec<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT ferne_kennung FROM geraet_kopplung \
+         WHERE instanz_kopplung_id = ? AND ansicht = 'helfer' AND ferne_kennung IS NOT NULL \
+           AND helfer_zustand = 'aktiv' AND widerrufen_at IS NULL \
+           AND laeuft_ab_at > datetime('now') AND pausiert_at IS NULL \
+           AND ortung_gewuenscht <> 0 \
+           AND (ortungsgeraet <> 0 OR (person_id IS NOT NULL AND person_gewuenscht <> 0)) \
+         ORDER BY id LIMIT ?",
+    )
+    .bind(kopplung.id)
+    .bind(i64::try_from(HELFER_POSITIONEN_MAX).unwrap_or(i64::MAX))
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Schreibt die Positionen, die der Hub geliefert hat, über die Positionsroute der Helfer-App
+/// (`PUT /api/devices/me/position`) als die jeweilige ferne Kopplung dieser Instanzkopplung:
+/// Ortung der Organisation, Rolle, Pause, Ende, Vorrang des jüngeren Zeitpunkts und die Drossel
+/// der Live-Meldung gelten wie bei einer App am ELW. Ohne Router geschieht nichts. Eine
+/// abgewiesene Position fällt; gezählt wird sie in einer Sammelzeile ohne Kennung und
+/// Koordinaten, die nächste kommt mit dem nächsten Abgleich.
+pub async fn schreibe_positionen(
+    pool: &SqlitePool,
+    router: Option<&axum::Router>,
+    kopplung: &KopplungZeile,
+    positionen: &[HelferPosition],
+) -> Result<(), AppError> {
+    let Some(router) = router else {
+        return Ok(());
+    };
+    let positionen = &positionen[..positionen.len().min(HELFER_POSITIONEN_MAX)];
+    if positionen.is_empty() {
+        return Ok(());
+    }
+    let kennungen: Vec<&str> = positionen.iter().map(|p| p.kennung.as_str()).collect();
+    let liste = serde_json::to_string(&kennungen).map_err(|e| AppError::Internal(e.to_string()))?;
+    let ferne: HashMap<String, i64> = sqlx::query_as::<_, (String, i64)>(
+        "SELECT ferne_kennung, id FROM geraet_kopplung \
+         WHERE instanz_kopplung_id = ? AND ansicht = 'helfer' \
+           AND ferne_kennung IN (SELECT value FROM json_each(?))",
+    )
+    .bind(kopplung.id)
+    .bind(&liste)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .collect();
+    let mut fehler = 0u64;
+    for p in positionen {
+        let (Some(&id), Some(zeitpunkt)) =
+            (ferne.get(&p.kennung), crate::zeit::parse_utc(&p.zeitpunkt))
+        else {
+            fehler += 1;
+            continue;
+        };
+        let body = json!({
+            "lat": p.lat,
+            "lon": p.lon,
+            "accuracy_m": p.genauigkeit,
+            "recorded_at": zeitpunkt.to_rfc3339(),
+        });
+        match rufe_route(router, id, Method::PUT, "/api/devices/me/position", &body).await {
+            Ok(status) if status.is_success() => {}
+            _ => fehler += 1,
+        }
+    }
+    if fehler > 0 {
+        // Je Instanzkopplung gezählt; weder Kennung noch Koordinaten stehen im Log.
+        static FEHLER: crate::log_drossel::SammelzeileJe = crate::log_drossel::SammelzeileJe::neu();
+        let mut faellig = None;
+        for _ in 0..fehler {
+            faellig = FEHLER.zaehlen(&kopplung.id.to_string()).or(faellig);
+        }
+        if let Some(f) = faellig {
+            tracing::warn!(
+                kopplung_id = kopplung.id,
+                anzahl = f.anzahl,
+                seit_s = f.seit_s,
+                "Vermittlung: Positionen des Hubs nicht geschrieben, Sammelzeile"
+            );
+        }
+    }
+    Ok(())
 }
 
 // ── Entscheide an den Hub (Entscheidung 3) ───────────────────────────────────────────────────

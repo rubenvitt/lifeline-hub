@@ -655,6 +655,8 @@ pub async fn handle_abgleich(
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
     helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
+    let schon_belegt = belegt(&antwort);
+    helfer_positionen_liefern(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
         (antwort.tracking_positions, antwort.tracking_candidates) =
             crate::ortung::fern::answer_requests(
@@ -719,6 +721,62 @@ async fn helfer_meldungen_zustellen(
         Ok(meldungen) => antwort.helfer_meldungen = meldungen,
         Err(e) => {
             tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Meldungen nicht zugestellt");
+        }
+    }
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach den Meldungen: die
+/// gemerkten Positionen auf `helfer_positionen_gewuenscht`, im Platz, den die Helferfelder der
+/// Antwort bis `HELFER_ANTWORT_BYTES_MAX` und die Antwort bis [`SPIEGEL_MAX`] noch lassen.
+/// Angefragt werden nur so viele Kennungen, wie Positionen höchstens hineinpassen
+/// (`positionen::POSITION_BYTES_MAX`): Was der Puffer herausgibt, geht so auch hinaus. Ein Fehler
+/// hält den Abgleich nicht an; das Log trägt nur Kopplung und Status, nie Koordinaten.
+async fn helfer_positionen_liefern(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::{positionen, HELFER_ANTWORT_BYTES_MAX};
+    if !crate::helfer::vermittlung::is_aktiv() || anfrage.helfer_positionen_gewuenscht.is_empty() {
+        return;
+    }
+    let huelle = r#","helfer_positionen":[]"#.len();
+    let helfer = serde_json::to_vec(&antwort.helfer_meldungen)
+        .map_or(usize::MAX, |v| v.len())
+        .saturating_add(
+            serde_json::to_vec(&antwort.helfer_entscheid_quittungen)
+                .map_or(usize::MAX, |v| v.len()),
+        );
+    let platz = SPIEGEL_MAX
+        .saturating_sub(belegt.saturating_add(huelle))
+        .min(HELFER_ANTWORT_BYTES_MAX.saturating_sub(helfer.saturating_add(huelle)));
+    let anzahl =
+        (platz / positionen::POSITION_BYTES_MAX).min(anfrage.helfer_positionen_gewuenscht.len());
+    if anzahl == 0 {
+        return;
+    }
+    match positionen::beantworte(
+        pool,
+        kopplung,
+        &anfrage.helfer_positionen_gewuenscht[..anzahl],
+    )
+    .await
+    {
+        Ok(liste) => {
+            let mut rest = platz;
+            antwort.helfer_positionen = liste
+                .into_iter()
+                .take_while(|p| crate::ortung::fern::passt(&mut rest, p))
+                .collect();
+        }
+        Err(e) => {
+            tracing::warn!(
+                kopplung_id = kopplung.id,
+                status = e.status().as_u16(),
+                "Vermittlung: Positionen nicht geliefert"
+            );
         }
     }
 }
@@ -881,6 +939,17 @@ pub async fn abgleich_einmal(
                         tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht gesammelt");
                         Vec::new()
                     });
+            // Positionen nur in der ersten Runde, wie die Fahrzeugortung: der Hub gibt jede nur
+            // einmal heraus.
+            if runde == 0 {
+                anfrage.helfer_positionen_gewuenscht =
+                    crate::helfer::vermittlung::fern::positionen_gewuenscht(pool, kopplung)
+                        .await
+                        .unwrap_or_else(|e| {
+                            tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Positionen nicht angefragt");
+                            Vec::new()
+                        });
+            }
         }
         if runde == 0 {
             if let Some(offen) = crate::ortung::fern::pending_requests(pool, kopplung.id) {
@@ -1077,6 +1146,24 @@ pub async fn abgleich_einmal(
             } else {
                 Vec::new()
             };
+        // Positionen nach den Meldungen: ein `fortgesetzt` aus demselben Paket gilt dann schon.
+        // Fehlerfrei nach außen; das Log trägt nur Kopplung und Status, nie Koordinaten.
+        if crate::helfer::vermittlung::is_aktiv() && !antwort.helfer_positionen.is_empty() {
+            if let Err(e) = crate::helfer::vermittlung::fern::schreibe_positionen(
+                pool,
+                router,
+                kopplung,
+                &antwort.helfer_positionen,
+            )
+            .await
+            {
+                tracing::warn!(
+                    kopplung_id = kopplung.id,
+                    status = e.status().as_u16(),
+                    "Vermittlung: Positionen des Hubs nicht geschrieben"
+                );
+            }
+        }
         abgerufen = antwort.abrufe;
         let weiter = !abgerufen.is_empty()
             || !antwort.anhang_teile.is_empty()
