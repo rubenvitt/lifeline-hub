@@ -197,9 +197,10 @@ for (const modus of ['light', 'dark'] as const) {
       await measureKante(block, 'raster', ampel);
     }
 
-    // (3) Dialog „Schichten erzeugen“.
-    await page.getByRole('button', { name: 'Schichten erzeugen', exact: true }).click();
-    const erzeugen = await dialogSteht(page, 'Schichten erzeugen');
+    // (3) Dialog „Blöcke erzeugen“, seit LLH-2418 (A2) unter „Mehr“.
+    await page.getByRole('button', { name: /^Mehr zum / }).click();
+    await page.getByRole('menuitem', { name: 'Blöcke erzeugen' }).click();
+    const erzeugen = await dialogSteht(page, 'Blöcke erzeugen');
     await measureTexte(erzeugen, 'dialog-erzeugen');
     await page.keyboard.press('Escape');
     await expect(erzeugen).toBeHidden();
@@ -256,7 +257,7 @@ for (const modus of ['light', 'dark'] as const) {
       ['plan', /· besetzt$/],
       ['plan', /· unbesetzt$/],
       ['plan', 'Hanna Messweg'],
-      ['plan', 'Schichten erzeugen'],
+      ['plan', 'Mehr'],
       ['dialog-erzeugen', 'Länge je Schicht'],
       ['kopf-bearbeiten', 'Höchstens im Dienst'],
       ['posten', 'Herkunft'],

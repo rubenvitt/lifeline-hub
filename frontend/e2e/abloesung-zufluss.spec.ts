@@ -351,7 +351,7 @@ test.describe('fremde Rhythmusänderung', () => {
  * 390 px in `komfortabel` (252 px Inhalt) und `handschuh` (226 px Inhalt).
  */
 for (const dichte of ['komfortabel', 'handschuh'] as const) {
-  test(`Ablösung (mobil, ${dichte}): der längste Rhythmus bleibt einzeilig`, async ({ page }) => {
+  test(`Ablösung (mobil, ${dichte}): die längste Schichtlänge bleibt einzeilig`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await anmelden(page, { startseite: false });
@@ -389,8 +389,8 @@ for (const dichte of ['komfortabel', 'handschuh'] as const) {
     await post('reliefs', { einheit_id: einheit.id }, 'Schicht');
 
     await ladeInDichte(page, `/einsaetze/${einsatzId}/abloesung`, dichte);
-    const zeile = page.locator('[data-lfh="abloesung-rhythmus"]');
-    await expect(zeile).toHaveText('Rhythmus 167 h 59 min (Vorgabe Einsatz)');
+    const zeile = page.locator('[data-lfh="abloesung-takt"]');
+    await expect(zeile).toHaveText('Schichtlänge 167 h 59 min (Einsatz)');
     await schriftenGeladen(page);
 
     const mass = await zeile.evaluate((el) => ({
@@ -399,17 +399,17 @@ for (const dichte of ['komfortabel', 'handschuh'] as const) {
     }));
     expect(
       mass.hoehe,
-      `Rhythmuszeile ${mass.hoehe}px bei Zeilenhöhe ${mass.zeilenhoehe}px`,
+      `Schichtlängenzeile ${mass.hoehe}px bei Zeilenhöhe ${mass.zeilenhoehe}px`,
     ).toBeLessThanOrEqual(mass.zeilenhoehe + SUBPIXEL);
     // Gekürzt wird höchstens das Quellenwort, nie der Wert (LLH-1122).
     const kanten = await zeile.evaluate((el) => {
-      const wert = el.querySelector('[data-lfh="abloesung-rhythmus-wert"]')!;
+      const wert = el.querySelector('[data-lfh="abloesung-takt-wert"]')!;
       return {
         wertRechts: wert.getBoundingClientRect().right,
         zeileRechts: el.getBoundingClientRect().right,
       };
     });
     expect(kanten.wertRechts).toBeLessThanOrEqual(kanten.zeileRechts + SUBPIXEL);
-    await expect(zeile).toHaveAttribute('title', 'Rhythmus 167 h 59 min (Vorgabe Einsatz)');
+    await expect(zeile).toHaveAttribute('title', 'Schichtlänge 167 h 59 min (Einsatz)');
   });
 }

@@ -178,3 +178,20 @@ describe('SchichtplanRaster, Kontextmenü eines Blocks (LLH-1600)', () => {
     expect(onZug).toHaveBeenLastCalledWith(false);
   });
 });
+
+describe('SchichtplanRaster, kurze Blöcke (LLH-2418, A5)', () => {
+  it('unter der Mindestbreite nur Beginn und Zahl der Personen, der Rest im Namen', () => {
+    zeige({
+      bloecke: [
+        { ...BLOCK, id: 8, bis: T0 + 2 * STUNDE, anzahl: 2 },
+        { ...BLOCK, id: 9, von: T0 + 4 * STUNDE, bis: T0 + 7 * STUNDE, anzahl: 2 },
+      ],
+      formatZeit: (ms) => `${new Date(ms).getUTCHours()}:00`,
+    });
+    const [kurz, lang] = document.querySelectorAll<HTMLElement>('[data-lfh="schichtplan-block"]');
+    expect(kurz).toHaveTextContent(/^9:00 · 2$/);
+    expect(kurz).toHaveAccessibleName('Streife 2 9:00–10:00, Anna, Ben, besetzt');
+    expect(lang).toHaveTextContent('12:00–15:00 · besetzt');
+    expect(lang).toHaveTextContent('Anna, Ben');
+  });
+});

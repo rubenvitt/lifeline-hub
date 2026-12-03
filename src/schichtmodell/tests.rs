@@ -149,11 +149,11 @@ fn text_liest_sich() {
     use crate::zeitdarstellung::Zeitdarstellung::{DatumUhrzeit, Taktisch};
     assert_eq!(
         Regel::Rhythmus { minuten: 720 }.text(Taktisch),
-        "Rhythmus 12 h"
+        "Schichtlänge 12 h"
     );
     assert_eq!(
         Regel::Rhythmus { minuten: 720 }.text(DatumUhrzeit),
-        "Rhythmus 12 h"
+        "Schichtlänge 12 h"
     );
     assert_eq!(
         zwoelf_stunden(240).text(Taktisch),

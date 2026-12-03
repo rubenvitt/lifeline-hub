@@ -18,7 +18,7 @@ import { setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import { gewaehlteOptionen, waehle } from '../test/auswahlListe';
 import { listeQualifikationen } from '../api/qualifikationen';
-import { warteAufMenueFokus } from '../test/menue';
+import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 dayjs.extend(utc);
 
@@ -143,9 +143,11 @@ function Springer() {
   return null;
 }
 /** Die Suche der aktuellen Adresse, damit ein Test das Räumen des Parameters sieht. */
-const adresse = { suche: '' };
+const adresse = { suche: '', pfad: '' };
 function Adresse() {
-  adresse.suche = useLocation().search;
+  const ort = useLocation();
+  adresse.suche = ort.search;
+  adresse.pfad = ort.pathname;
   return null;
 }
 
@@ -250,18 +252,18 @@ describe('AbloesungPage (LFH-635)', () => {
     expect(ueber.style.animation).toBe('');
     // Kopf nennt Zahl der laufenden und der fälligen (Vorwarnung + überfällig).
     expect(screen.getByText('3 laufend · 2 fällig')).toBeInTheDocument();
-    // Herkunft des Rhythmus als Wort, in einer eigenen Zeile (LFH-708): eine fremde
-    // Rhythmusänderung berührt nur diese Zeile, nicht den Umbruch von Abschnitt und Beginn.
+    // Herkunft der Schichtlänge in Klammern, in einer eigenen Zeile (LFH-708, LLH-2418): eine
+    // fremde Änderung berührt nur diese Zeile, nicht den Umbruch von Abschnitt und Beginn.
     const rhythmus = (k: HTMLElement) =>
-      k.querySelector<HTMLElement>('[data-lfh="abloesung-rhythmus"]');
-    expect(rhythmus(bald)).toHaveTextContent(/^Rhythmus 6 h \(Vorgabe\)$/);
-    expect(rhythmus(plan)).toHaveTextContent(/^Rhythmus 6 h \(eigen\)$/);
+      k.querySelector<HTMLElement>('[data-lfh="abloesung-takt"]');
+    expect(rhythmus(bald)).toHaveTextContent(/^Schichtlänge 6 h \(Deichwache Nord\)$/);
+    expect(rhythmus(plan)).toHaveTextContent(/^Schichtlänge 6 h \(eigen\)$/);
     const herkunft = within(bald).getByText(/^Deichwache Nord · im Einsatz seit$/);
     expect(herkunft).toHaveTextContent(/^Deichwache Nord · im Einsatz seit \d{4,6}$/);
     expect(herkunft).not.toContainElement(rhythmus(bald));
   });
 
-  it('eine Schicht nach der Vorgabe des Einsatzes nennt „Vorgabe Einsatz“ (LLH-1122)', async () => {
+  it('eine Schicht nach der Vorgabe des Einsatzes nennt „(Einsatz)“ (LLH-1122, LLH-2418)', async () => {
     listeAbloesungen.mockImplementation((_e: number, status: string) =>
       Promise.resolve(
         status === 'laufend'
@@ -275,46 +277,25 @@ describe('AbloesungPage (LFH-635)', () => {
     renderPage();
     const [einsatzKarte, abschnittKarte] = await screen.findAllByRole('article');
     // Dauer als „7 h 30 min“, nie „7.5“ oder „7:30 h“ (LLH-1122, LLH-1750).
-    expect(einsatzKarte.querySelector('[data-lfh="abloesung-rhythmus"]')).toHaveTextContent(
-      /^Rhythmus 7 h 30 min \(Vorgabe Einsatz\)$/,
+    expect(einsatzKarte.querySelector('[data-lfh="abloesung-takt"]')).toHaveTextContent(
+      /^Schichtlänge 7 h 30 min \(Einsatz\)$/,
     );
-    // Die Abschnittsvorgabe bleibt kurz: den Abschnitt nennt die Zeile darüber (LFH-708).
-    expect(abschnittKarte.querySelector('[data-lfh="abloesung-rhythmus"]')).toHaveTextContent(
-      /^Rhythmus 6 h \(Vorgabe\)$/,
+    // Die Abschnittsvorgabe nennt den Abschnitt als Herkunft (LLH-2418).
+    expect(abschnittKarte.querySelector('[data-lfh="abloesung-takt"]')).toHaveTextContent(
+      /^Schichtlänge 6 h \(Deichwache Nord\)$/,
     );
   });
 
-  it('das Paneel „Vorgabe des Einsatzes“ nennt Modell, Regel und Vorwarnung (LLH-1122)', async () => {
-    fetchEinsatzSchichtmodell.mockResolvedValue({
-      schichtmodell: {
-        bezeichnung: '12-h-Schicht Hochwasser',
-        typ: 'wechselzeiten',
-        wechselzeiten: ['06:00', '18:00'],
-        mindestdauer_minuten: 240,
-        vorwarnung_minuten: 45,
-        planungsvorlauf_minuten: 120,
-        geaendert_at: inMinuten(-60),
-      },
-      vorwarnung_minuten: 45,
-      laufende_schichten: 2,
-    });
+  it('Vorgaben stehen nur in den Einstellungen: keine Paneele, „Vorgaben“ unter den weiteren Aktionen (LLH-2418, A4)', async () => {
     renderPage();
-    const paneel = await screen.findByRole('region', { name: 'Vorgabe des Einsatzes' });
-    await waitFor(() =>
-      expect(paneel).toHaveTextContent(
-        '12-h-Schicht Hochwasser Wechsel 0600/1800 · Mindestdauer 4 h · Vorwarnung 45 min · 2 laufend',
-      ),
+    await screen.findAllByRole('article');
+    expect(screen.queryByRole('region', { name: 'Vorgabe des Einsatzes' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /je Abschnitt$/ })).toBeNull();
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    expect(within(kopf).getByRole('link', { name: 'Vorgaben' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einstellungen/abloesung',
     );
-    // Gesetzt wird in den Einsatz-Einstellungen; hier nur der Sprung dorthin.
-    expect(
-      within(paneel).getByRole('link', { name: 'Vorgabe des Einsatzes ändern' }),
-    ).toHaveAttribute('href', '/einsaetze/1/einstellungen/abloesung');
-  });
-
-  it('ohne Vorgabe des Einsatzes: „keine Vorgabe“ (LLH-1122)', async () => {
-    renderPage();
-    const paneel = await screen.findByRole('region', { name: 'Vorgabe des Einsatzes' });
-    await waitFor(() => expect(paneel).toHaveTextContent('keine Vorgabe'));
   });
 
   it('Schicht beginnen: die Vorgabe des Einsatzes macht den Rhythmus entbehrlich (LLH-1122)', async () => {
@@ -339,7 +320,7 @@ describe('AbloesungPage (LFH-635)', () => {
     // Florian 2 hat keinen Abschnitt, also gilt die Vorgabe des Einsatzes.
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
     await userEvent.click(await screen.findByTitle('Florian 2'));
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     await waitFor(() => expect(feld).toHaveAttribute('placeholder', '12 h (Vorgabe Einsatz)'));
     expect(feld).not.toBeRequired();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schicht beginnen' }));
@@ -383,9 +364,9 @@ describe('AbloesungPage (LFH-635)', () => {
     const menu = document.querySelector(
       '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
     ) as HTMLElement;
-    await userEvent.click(within(menu).getByText('Rhythmus ändern'));
+    await userEvent.click(within(menu).getByText('Schichtlänge ändern'));
     const dialog = await screen.findByRole('dialog');
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     // Der eigene Wert steht als Dauer im Feld, nie „7.5“.
     expect(feld).toHaveValue('7 h 30 min');
     expect(feld).toHaveAttribute('placeholder', 'Wechsel 0600/1800 (Vorgabe Einsatz)');
@@ -638,7 +619,7 @@ describe('AbloesungPage (LFH-635)', () => {
     // Einheit wählen (Florian 2 hat keine Abschnittsvorgabe → Rhythmus ist Pflicht)
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
     await userEvent.click(await screen.findByTitle('Florian 2'));
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '4:30');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '4:30');
     await userEvent.click(knopf);
     await waitFor(() =>
       expect(beginneSchicht).toHaveBeenCalledWith(1, {
@@ -647,32 +628,6 @@ describe('AbloesungPage (LFH-635)', () => {
         rhythmus_minuten: 270,
       }),
     );
-  });
-
-  it('Rhythmus-Vorgabe am Abschnitt: Minuten senden, leer entfernt', async () => {
-    setzeAbloesungVorgabe.mockResolvedValue([]);
-    renderPage();
-    await screen.findAllByRole('article');
-    const aendern = () =>
-      userEvent.click(
-        screen.getByRole('button', { name: 'Rhythmus-Vorgabe Deichwache Nord ändern' }),
-      );
-    await aendern();
-    let dialog = await screen.findByRole('dialog');
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
-    // Vorbelegt als Dauer, nie „6.0“ (LLH-1122).
-    expect(feld).toHaveValue('6 h');
-    await userEvent.clear(feld);
-    await userEvent.type(feld, '8');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(setzeAbloesungVorgabe).toHaveBeenCalledWith(1, 7, 480));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await aendern();
-    dialog = await screen.findByRole('dialog');
-    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Rhythmus' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(setzeAbloesungVorgabe).toHaveBeenLastCalledWith(1, 7, null));
   });
 
   // ── LFH-1078: zeigen statt erklären ──
@@ -730,7 +685,11 @@ describe('AbloesungPage (LFH-635)', () => {
     ]);
     vi.mocked(listeEinheiten).mockClear();
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    // Planmäßig steht der Vollzug im ⋮ der Karte, der Knopf erst, wenn es ansteht (LLH-2418, A6).
+    await waehleMenueEintrag(
+      await screen.findByRole('button', { name: /^Aktionen zu / }),
+      'Ablösung vollziehen',
+    );
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByRole('combobox', { name: 'Ablösende Einheiten' }),
@@ -788,9 +747,9 @@ describe('AbloesungPage (LFH-635)', () => {
     const menu = document.querySelector(
       '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
     ) as HTMLElement;
-    await userEvent.click(within(menu).getByText('Rhythmus ändern'));
+    await userEvent.click(within(menu).getByText('Schichtlänge ändern'));
     const dialog = await screen.findByRole('dialog');
-    const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     expect(feld).toHaveAttribute('placeholder', '6 h (Vorgabe Abschnitt)');
     expect(within(dialog).queryByText(/Leer/)).toBeNull();
   });
@@ -831,26 +790,6 @@ describe('AbloesungPage (LFH-635)', () => {
     ).toBeInTheDocument();
     // Nur die geänderte Liste geht hinaus (LLH-1319); ein Besatzungswechsel war nicht geplant.
     expect(aendereSchicht).toHaveBeenCalledWith(1, 1, { abloeser_ids: [12] });
-  });
-
-  it('Rhythmus-Vorgabe am Abschnitt: Platzhalter „keine Vorgabe“, kein Erklärsatz', async () => {
-    renderPage();
-    await screen.findAllByRole('article');
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Rhythmus-Vorgabe Deichwache Nord ändern' }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('textbox', { name: 'Rhythmus' })).toHaveAttribute(
-      'placeholder',
-      'keine Vorgabe',
-    );
-    expect(within(dialog).queryByText(/Leer|behalten/)).toBeNull();
-  });
-
-  it('ohne Abschnitte: kurzer Zustand im Vorgaben-Paneel', async () => {
-    listeAbloesungVorgaben.mockResolvedValue([]);
-    renderPage();
-    expect(await screen.findByText('Keine Einsatzabschnitte')).toBeInTheDocument();
   });
 
   // ── Fremde Neuzugänge per Sammelbanner (LFH-647) ──
@@ -931,7 +870,7 @@ describe('AbloesungPage (LFH-635)', () => {
       const dialog = await screen.findByRole('dialog');
       await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
       await userEvent.click(await screen.findByTitle('Florian 2'));
-      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '4');
+      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '4');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Schicht beginnen' }));
 
       await waitFor(() =>
@@ -960,7 +899,7 @@ describe('AbloesungPage (LFH-635)', () => {
       const dialog = await screen.findByRole('dialog');
       await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
       await userEvent.click(await screen.findByTitle('Florian 2'));
-      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '4');
+      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '4');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Schicht beginnen' }));
       await waitFor(() => expect(beginneSchicht).toHaveBeenCalled());
 
@@ -1119,9 +1058,9 @@ describe('AbloesungPage (LFH-635)', () => {
       const menu = document.querySelector(
         '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
       ) as HTMLElement;
-      await userEvent.click(within(menu).getByText('Rhythmus ändern'));
+      await userEvent.click(within(menu).getByText('Schichtlänge ändern'));
       const dialog = await screen.findByRole('dialog');
-      const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+      const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
       await userEvent.clear(feld);
       await userEvent.type(feld, '0.5');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
@@ -1136,40 +1075,6 @@ describe('AbloesungPage (LFH-635)', () => {
       // Keine Umordnung gemeldet — nur der fremde Neuzugang wartet weiter.
       expect(sammelbanner()).toHaveTextContent(/^1 neue Schicht, davon 1 fällig/);
       expect(sammelbanner()).not.toHaveTextContent('Reihenfolge');
-    });
-
-    it('die eigene Vorgabe ordnet nur die Schichten ein, die ihr folgen — eine fremd umgeordnete mit eigenem Rhythmus bleibt', async () => {
-      // Der Server schreibt bei einer Vorgabe nur Schichten mit `rhythmus_quelle = 'abschnitt'` um.
-      // 4 hat einen eigenen Rhythmus und wurde fremd vorgezogen; die eigene Vorgabe darf sie nicht
-      // mit auftauen.
-      laufendLiefert([eins(), vier(), drei()]);
-      const { client } = renderPage();
-      await screen.findAllByRole('article');
-      laufendLiefert([vier(-20), eins(), drei()]);
-      await client.invalidateQueries();
-      await waitFor(() => expect(sammelbanner()).not.toBeNull());
-
-      setzeAbloesungVorgabe.mockImplementation(() => {
-        laufendLiefert([dreiVorgezogen(), vier(-20), eins()]);
-        return Promise.resolve([]);
-      });
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Rhythmus-Vorgabe Deichwache Nord ändern' }),
-      );
-      const dialog = await screen.findByRole('dialog');
-      const feld = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
-      await userEvent.clear(feld);
-      await userEvent.type(feld, '0.5');
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-
-      await waitFor(() =>
-        expect(kartenNamen()).toEqual([
-          'Schicht Florian 3',
-          'Schicht Florian 1',
-          'Schicht Florian 4',
-        ]),
-      );
-      expect(sammelbanner()).toHaveTextContent('Reihenfolge geändert');
     });
 
     it('ein Ansichtswechsel gibt die zurückgehaltenen frei', async () => {
@@ -1469,7 +1374,7 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
     );
     const dialog = await screen.findByRole('dialog', { name: 'Schicht beginnen' });
     expect(within(dialog).getByTitle('Florian 2')).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '6');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '6');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schicht beginnen' }));
     await waitFor(() =>
       expect(beginneSchicht).toHaveBeenCalledWith(
@@ -2016,6 +1921,21 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
     await waitFor(() => expect(adresse.suche).toBe(''));
   });
 
+  it('im Plan kein „Schicht beginnen“, keine Grenzwertzeile; „Mehr“ trägt die selteneren Wege (LLH-2418, A2)', async () => {
+    renderPage();
+    await screen.findByRole('region', { name: 'Schichtplan' });
+    expect(screen.queryByRole('button', { name: 'Schicht beginnen' })).toBeNull();
+    expect(screen.queryByText(/^Höchstdienst/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Block anlegen' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Mehr zum/ }));
+    await warteAufMenueFokus();
+    expect(
+      within(offenesMenue())
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['Blöcke erzeugen', 'Schichtplan einlesen']);
+  });
+
   it('„Druckansicht“ und „Excel“ stehen im Seitenkopf, nur beim Schichtplan (LLH-1836)', async () => {
     renderPage();
     await screen.findByRole('region', { name: 'Schichtplan' });
@@ -2065,7 +1985,7 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
       ],
     });
     renderPage(`/einsaetze/1/abloesung?ansicht=plan&wechsel=${minute}`);
-    const leiste = await screen.findByRole('region', { name: 'Wechsel laut Plan' });
+    const leiste = await screen.findByRole('region', { name: 'Wechsel' });
     const liste = await within(leiste).findByRole('list');
     expect(within(liste).getByRole('listitem')).toHaveTextContent('Florian 1 · Posten endet');
     await userEvent.click(within(liste).getByRole('button', { name: 'Ablösung vollziehen' }));
@@ -2087,7 +2007,7 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
       ],
     });
     renderPage(`/einsaetze/1/abloesung?ansicht=plan&wechsel=${minute}`);
-    const leiste = await screen.findByRole('region', { name: 'Wechsel laut Plan' });
+    const leiste = await screen.findByRole('region', { name: 'Wechsel' });
     await userEvent.click(within(leiste).getByRole('button', { name: 'Ablösung vollziehen' }));
     expect(await screen.findByText('Schicht wird noch geladen')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();

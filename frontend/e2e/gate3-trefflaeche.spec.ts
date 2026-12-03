@@ -2408,7 +2408,7 @@ test('Organigramm (Beobachter): Namen, Klappziele und Drucken folgen der Staffel
 // `align-items`/Schrumpfen darin drückte die Knöpfe unter den Boden, ohne dass eine
 // Größen-Prop im Quelltext stünde. ZWEI Schichten, damit die Karten als Schleife belegt sind.
 
-test('Ablösung: Kartenaktionen und Vorgabe-Knopf folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
+test('Ablösung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -2425,9 +2425,15 @@ test('Ablösung: Kartenaktionen und Vorgabe-Knopf folgen der Dichte-Staffel 30 /
     return (await antwort.json()) as { id: number };
   };
   const abschnitt = await post('sectors', { name: 'Deichwache Nord' }, 'Abschnitt');
+  // In der Vorwarnung: erst wenn die Ablösung ansteht, trägt die Karte den Knopf (LLH-2418, A6).
+  const beginn_at = new Date(Date.now() - 345 * 60_000).toISOString();
   for (const name of ['Florian Nord 1', 'Florian Nord 2']) {
     const einheit = await post('units', { name, abschnitt_id: abschnitt.id }, name);
-    await post('reliefs', { einheit_id: einheit.id, rhythmus_minuten: 360 }, `Schicht ${name}`);
+    await post(
+      'reliefs',
+      { einheit_id: einheit.id, rhythmus_minuten: 360, beginn_at },
+      `Schicht ${name}`,
+    );
   }
 
   const gemessen: string[] = [];
@@ -2440,11 +2446,6 @@ test('Ablösung: Kartenaktionen und Vorgabe-Knopf folgen der Dichte-Staffel 30 /
     const primaer = await alleHaltenStufe(vollziehen, soll, `Vollziehen (${dichte})`, 2);
     const menue = karten.getByRole('button', { name: /^Aktionen zu Florian Nord \d$/ });
     const dreipunkt = await alleHaltenStufe(menue, soll, `Dreipunkt (${dichte})`, 2);
-    const vorgabe = await haeltStufe(
-      page.getByRole('button', { name: 'Rhythmus-Vorgabe Deichwache Nord ändern', exact: true }),
-      soll,
-      `Vorgabe-Knopf (${dichte})`,
-    );
     // Abstand Kartenaktion ↔ Dreipunkt: im Handschuh-Betrieb ≥ 16 px (MIL-STD-1472F Fig. 24
     // [abgeleitet]). Gemessen an der ersten Karte.
     const links = (await vollziehen.first().boundingBox())!;
@@ -2457,7 +2458,7 @@ test('Ablösung: Kartenaktionen und Vorgabe-Knopf folgen der Dichte-Staffel 30 /
       ).toBeGreaterThanOrEqual(16);
     }
     gemessen.push(
-      `${dichte} (Soll ≥ ${soll}): Vollziehen ${primaer}, Dreipunkt ${dreipunkt}, Vorgabe ${vorgabe}, Abstand ${luecke}`,
+      `${dichte} (Soll ≥ ${soll}): Vollziehen ${primaer}, Dreipunkt ${dreipunkt}, Abstand ${luecke}`,
     );
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -2467,7 +2468,7 @@ test('Ablösung (Beobachter): gesperrte Primäraktion und Ansichtsleiste folgen 
   page,
 }) => {
   // LFH-435: ohne Schreibrecht steht „Schicht beginnen" GESPERRT im Kopf, darüber der
-  // Rechtehinweis; Kartenaktionen und der Vorgabe-Knopf fehlen. Gemessen werden die gesperrte
+  // Rechtehinweis; Kartenaktionen fehlen (Vorgaben stehen seit LLH-2418 in den Einstellungen). Gemessen werden die gesperrte
   // Primäraktion und die Segmente der Ansichtsleiste — die Ziele, die dem Beobachter bleiben.
   test.setTimeout(120_000);
   await page.setViewportSize(FUEKW);
@@ -2493,24 +2494,15 @@ test('Ablösung (Beobachter): gesperrte Primäraktion und Ansichtsleiste folgen 
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/abloesung`, dichte);
 
-    // Datenanker: beide Karten und die Vorgabezeile des Abschnitts sind geladen.
+    // Datenanker: beide Karten sind geladen.
     const karten = page.locator('[data-lfh="abloesung-karte"]');
     await expect(karten).toHaveCount(2);
-    await expect(
-      page
-        .getByRole('region', { name: 'Rhythmus je Abschnitt', exact: true })
-        .getByText('Deichwache Nord', { exact: true }),
-    ).toBeVisible();
 
-    // ── VORBEDINGUNGEN: Rechtehinweis steht, Karten- und Vorgabeaktionen fehlen.
+    // ── VORBEDINGUNGEN: Rechtehinweis steht, Kartenaktionen fehlen.
     await rechteHinweisSteht(page);
     await expect(
       karten.getByRole('button'),
       'Vorbedingung: ohne Schreibrecht tragen die Karten keine Aktionen',
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: /^Rhythmus-Vorgabe .* ändern$/ }),
-      'Vorbedingung: ohne Schreibrecht kein Vorgabe-Knopf',
     ).toHaveCount(0);
 
     // ── Was bleibt: die gesperrte Primäraktion und die zwei Segmente der Ansichtsleiste
@@ -3247,7 +3239,7 @@ test('Vorplanung (LLH-1595): Liste und Kopf im Bearbeiten folgen der Dichte-Staf
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-test('Vorplanung (LLH-1595): Raster, Werkzeugzeile, Personenleiste und Dialog „Schichten erzeugen“ folgen der Dichte-Staffel, Zeilen halten den Zielabstand', async ({
+test('Vorplanung (LLH-1595): Raster, Werkzeugzeile, Personenleiste und Dialog „Blöcke erzeugen“ folgen der Dichte-Staffel, Zeilen halten den Zielabstand', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -3269,14 +3261,15 @@ test('Vorplanung (LLH-1595): Raster, Werkzeugzeile, Personenleiste und Dialog �
       `Zeitspanne (${dichte})`,
       2,
     );
+    // „Blöcke erzeugen“ liegt seit LLH-2418 (A2) unter „Mehr“.
     const aktionen = werkzeug.getByRole('button', {
-      name: /^(Block anlegen|Schichten erzeugen)$/,
+      name: /^(Block anlegen|Mehr zum .+)$/,
     });
     const aktion = await alleHaltenStufe(aktionen, soll, `Werkzeug (${dichte})`, 2);
     const abstandWerkzeug = checkAbstand(
       await minAbstand(werkzeug, aktionen),
       dichte,
-      'Block anlegen und Schichten erzeugen zum Nachbarziel',
+      'Block anlegen und Mehr zum Nachbarziel',
     );
 
     const raster = page.locator('[data-lfh="schichtplan-raster"]');
@@ -3300,15 +3293,16 @@ test('Vorplanung (LLH-1595): Raster, Werkzeugzeile, Personenleiste und Dialog �
       `Personen suchen (${dichte})`,
     );
 
-    // ── Dialog „Schichten erzeugen“: Posten, Zeit (zwei Felder), Länge; Fuß und Kreuz.
-    await werkzeug.getByRole('button', { name: 'Schichten erzeugen', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Schichten erzeugen' });
+    // ── Dialog „Blöcke erzeugen“: Posten, Zeit (zwei Felder), Länge; Fuß und Kreuz.
+    await werkzeug.getByRole('button', { name: /^Mehr zum / }).click();
+    await page.getByRole('menuitem', { name: 'Blöcke erzeugen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Blöcke erzeugen' });
     await expect(dialog).toBeVisible();
     await modalRuht(page);
     const feld = await alleHaltenStufe(
       dialog.locator(PLANUNG_FELD),
       soll,
-      `Feld „Schichten erzeugen“ (${dichte})`,
+      `Feld „Blöcke erzeugen“ (${dichte})`,
       4,
     );
     const dialogAktion = dialog.locator('[data-lfh="erfassung-aktion"]');
@@ -3318,7 +3312,7 @@ test('Vorplanung (LLH-1595): Raster, Werkzeugzeile, Personenleiste und Dialog �
     const abstandFuss = checkAbstand(
       await minAbstand(dialogAktion, fuss),
       dichte,
-      'Fußknöpfe „Schichten erzeugen“',
+      'Fußknöpfe „Blöcke erzeugen“',
     );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -3500,7 +3494,7 @@ test('Vorplanung (LLH-1595): die Handy-Liste des Plans folgt auf 390 px der Dich
     );
     const werkzeug = page
       .locator('[data-lfh="schichtplan-werkzeugzeile"]')
-      .getByRole('button', { name: /^(Block anlegen|Schichten erzeugen)$/ });
+      .getByRole('button', { name: /^(Block anlegen|Mehr zum .+)$/ });
     const aktion = await alleHaltenStufe(werkzeug, soll, `Werkzeug (${dichte})`, 2);
     je.set(`${dichte} Block`, block);
     gemessen.push(

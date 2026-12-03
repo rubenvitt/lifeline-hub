@@ -24,6 +24,7 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import { datum, uhrzeit } from '../../anzeige/zeitDarstellung';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { useRollen } from '../../components/instrument';
+import { MenueAusloeser } from '../../components/MenueAusloeser';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useViewport } from '../../components/useViewport';
 import { ZugPointerSensor } from '../../components/zugPointerSensor';
@@ -113,8 +114,13 @@ export interface SchichtplanEditorAdapter<P> {
   beschriftung: string;
   /** Titel eines Fehlers über dem Raster. */
   fehlerTitel: string;
-  /** Weitere Werkzeuge hinter „Schichten erzeugen“. */
+  /** Weitere Werkzeuge hinter „Mehr“ (etwa der Umschalter „Helfer“). */
   tools?: ReactNode;
+  /**
+   * Weitere Einträge im Menü „Mehr“ hinter „Blöcke erzeugen“ (etwa „Schichtplan einlesen“,
+   * LLH-2418 A2/A5): eine Werkzeugzeile mit dem einen Anlegen-Knopf.
+   */
+  mehr?: readonly { key: string; label: string; onWahl: () => void }[];
   /** Zeilen zwischen Werkzeugzeile und Zugfehler (Grenzwerte, Ladefehler). */
   header?: ReactNode;
   /**
@@ -178,6 +184,9 @@ export default function SchichtplanEditor<P>({
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
   const { istSchmal, abBreite } = useViewport();
+  // Die Leiste „Personen“ steht erst ab xl neben dem Raster; darunter (Tablet) zugeklappt darunter,
+  // das Raster bekommt die Breite (LLH-2418, A5).
+  const nebeneinander = abBreite('xl');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // Für Antworten, die nach einem Dialogwechsel eintreffen (Kopie als nächsten Block).
   const dialogJetzt = useRef(dialog);
@@ -222,7 +231,7 @@ export default function SchichtplanEditor<P>({
       const vorher = new Set(imCache === undefined ? [] : getBloecke(imCache).map((b) => b.id));
       cache.set(p);
       const neu = getBloecke(p).filter((b) => !vorher.has(b.id)).length;
-      message.success(neu === 1 ? '1 Schicht erzeugt' : `${neu} Schichten erzeugt`);
+      message.success(neu === 1 ? '1 Block erzeugt' : `${neu} Blöcke erzeugt`);
     },
   });
   // Nur der Dialog des gelöschten Blocks schließt: ein Löschen aus dem Kontextmenü (LLH-1600)
@@ -389,6 +398,15 @@ export default function SchichtplanEditor<P>({
     laeuft: menueKopierenMut.isPending || menueLoeschenMut.isPending,
   });
   const mitSeitenleiste = !istSchmal && canWrite;
+  const mehr = [
+    {
+      key: 'erzeugen',
+      label: 'Blöcke erzeugen',
+      onWahl: openErzeugen,
+      ...(adapter.isErzeugenDisabled ? { gesperrt: true as const } : {}),
+    },
+    ...(adapter.mehr ?? []),
+  ];
 
   return (
     <div data-lfh={adapter.dataLfh}>
@@ -401,10 +419,14 @@ export default function SchichtplanEditor<P>({
       >
         {!istSchmal && adapter.spanneSelect}
         {canWrite && <Button onClick={openAnlegen}>Block anlegen</Button>}
+        {/* Seltenere Wege hinter „Mehr“ (LLH-2418, A5): ein Anlegen-Knopf, eine Zeile. */}
         {canWrite && (
-          <Button onClick={openErzeugen} disabled={adapter.isErzeugenDisabled}>
-            Schichten erzeugen
-          </Button>
+          <MenueAusloeser
+            label="Mehr"
+            zugaenglicherName={`Mehr zum ${adapter.beschriftung}`}
+            eintraege={mehr}
+            onWahl={(key) => mehr.find((e) => e.key === key)?.onWahl()}
+          />
         )}
         {adapter.tools}
       </Flex>
@@ -453,7 +475,7 @@ export default function SchichtplanEditor<P>({
             style={{
               display: 'grid',
               gridTemplateColumns:
-                mitSeitenleiste && abBreite('lg') ? 'minmax(0, 1fr) 240px' : 'minmax(0, 1fr)',
+                mitSeitenleiste && nebeneinander ? 'minmax(0, 1fr) 240px' : 'minmax(0, 1fr)',
               gap: token.marginSM,
               alignItems: 'start',
             }}
@@ -486,7 +508,12 @@ export default function SchichtplanEditor<P>({
               )}
             </SchichtplanSchleuse>
             {mitSeitenleiste && (
-              <SchichtplanPersonen optionen={personen} gesperrt={personenGesperrt} />
+              <SchichtplanPersonen
+                key={nebeneinander ? 'neben' : 'unter'}
+                optionen={personen}
+                gesperrt={personenGesperrt}
+                klappbar={!nebeneinander}
+              />
             )}
           </div>
           <DragOverlay>

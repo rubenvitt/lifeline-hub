@@ -61,7 +61,7 @@ const ERLAUBT: readonly string[] = [
   'Ausstellen',
   'Sichern',
   'Nachtragen',
-  'Schichten erzeugen',
+  'Blöcke erzeugen',
   'Übernehmen',
   'Weiteren Posten übernehmen',
   'Eintreffen buchen',

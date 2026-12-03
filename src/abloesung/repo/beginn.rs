@@ -188,7 +188,7 @@ pub(crate) async fn start_schicht_tx(
         s.benutzer_id,
         s.startwert,
         &format!(
-            "Ablösung: Schicht von «{name}» {}, Rhythmus {}{herkunft}",
+            "Ablösung: Schicht von «{name}» {}, {}{herkunft}",
             s.wie,
             rhythmus_label(rhythmus, quelle, &vorgabe)
         ),
@@ -246,7 +246,7 @@ pub async fn aendern(
                     (None, None) => {
                         return Err(AppError::UnprocessableEntity(
                             "Weder der Abschnitt der Schicht noch der Einsatz hat eine \
-                             Rhythmus-Vorgabe"
+                             Vorgabe für die Schichtlänge"
                                 .into(),
                         ))
                     }
@@ -289,10 +289,11 @@ pub async fn aendern(
                 RhythmusQuelle::Einsatz => " (Vorgabe des Einsatzes)",
                 RhythmusQuelle::Einheit => "",
             };
+            let neu = rhythmus_label(rhythmus, quelle, &vorgabe);
             teile.push(format!(
-                "Rhythmus {} → {}{wie}",
+                "Schichtlänge {} → {}{wie}",
                 rhythmus_text(roh.rhythmus_minuten),
-                rhythmus_label(rhythmus, quelle, &vorgabe)
+                neu.strip_prefix("Schichtlänge ").unwrap_or(&neu)
             ));
         }
         if beginn_at != roh.beginn_at {

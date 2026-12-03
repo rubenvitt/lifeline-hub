@@ -300,12 +300,16 @@ export default function SchichtplanBlockDialog({
   const luecke = block ? lueckeText(block, qualiNamen) : null;
   const befunde = block
     ? [
-        ...block.befunde.map((b) => befundText(b, qualiNamen)),
+        ...block.befunde.map((b) => ({ text: befundText(b, qualiNamen), art: b.art })),
         ...(block.personen ?? []).flatMap((p) =>
-          p.befunde.map((b) => befundText(b, qualiNamen, p.name)),
+          p.befunde.map((b) => ({ text: befundText(b, qualiNamen, p.name), art: b.art })),
         ),
       ]
     : [];
+  // „nicht am Posten“ trägt seinen Ausweg (LLH-2418, A5; Regel LLH-2274): der Knopf „Wechsel
+  // vollziehen“ steht beim ersten solchen Befund statt unten bei den übrigen Knöpfen.
+  const wechselBeimBefund = onWechsel != null && befunde.some((b) => b.art === 'abweichung');
+  const wechselGesperrt = geaendert || laeuft || !!loeschenLaeuft || !!kopierenLaeuft;
 
   return (
     <ErfassungsModal<BlockWerte>
@@ -331,10 +335,23 @@ export default function SchichtplanBlockDialog({
                 {luecke}
               </Typography.Text>
             )}
-            {befunde.map((t) => (
-              <Typography.Text key={t} type="danger" style={{ display: 'block' }}>
-                {t}
-              </Typography.Text>
+            {befunde.map(({ text, art }, i) => (
+              <div key={text}>
+                <Typography.Text type="danger">{text}</Typography.Text>
+                {block &&
+                  onWechsel &&
+                  art === 'abweichung' &&
+                  befunde.findIndex((b) => b.art === 'abweichung') === i && (
+                    <Button
+                      type="link"
+                      data-lfh="schichtplan-block-wechsel"
+                      disabled={wechselGesperrt}
+                      onClick={() => onWechsel(block)}
+                    >
+                      Wechsel vollziehen
+                    </Button>
+                  )}
+              </div>
             ))}
           </div>
         )}
@@ -438,10 +455,10 @@ export default function SchichtplanBlockDialog({
             Als nächsten Block kopieren
           </Button>
         )}
-        {block && onWechsel && (
+        {block && onWechsel && !wechselBeimBefund && (
           <Button
             data-lfh="schichtplan-block-wechsel"
-            disabled={geaendert || laeuft || loeschenLaeuft || kopierenLaeuft}
+            disabled={wechselGesperrt}
             onClick={() => onWechsel(block)}
             style={{ marginTop: token.marginSM, marginInlineEnd: token.marginSM }}
           >
