@@ -30,10 +30,12 @@ import {
   MASSNAHME_KUERZEL,
   SICHTUNG_BUCHSTABEN,
   SICHTUNG_FARBEN,
+  befehlZuVorbelegung,
   loeseBefehl,
   loeseUhsAuf,
   parsePersonBefehl,
   type BefehlTeil,
+  type MaskenVorbelegung,
 } from './personBefehl';
 import {
   ANLASS_REIHE,
@@ -84,6 +86,11 @@ interface BetroffeneZeileProps {
   zuletzt?: ReactNode;
   /** Zugriff auf das Feld (Kommandopalette, `?neu=1`). */
   feldRef?: Ref<InputRef>;
+  /**
+   * „Maske“ (LLH-2420, B5): öffnet die Maske „Betroffene erfassen“ mit dem, was die Zeile erkannt
+   * hat. Das Feld bleibt stehen, falls die Maske etwas nicht kennt (Maßnahmen, UHS, Entlassung).
+   */
+  onMaske?: (vorbelegung: MaskenVorbelegung) => void;
 }
 
 /** Der Grund eines unerkannten Wortblocks aus `parsePersonBefehl` (LLH-1767). */
@@ -208,6 +215,7 @@ export default function BetroffeneZeile({
   laeuft = false,
   zuletzt,
   feldRef,
+  onMaske,
 }: BetroffeneZeileProps) {
   const { token, rollen } = useRollen();
   const { istSchmal } = useViewport();
@@ -440,6 +448,15 @@ export default function BetroffeneZeile({
         }}
       />
       {!istSchmal && erfassenKnopf}
+      {!istSchmal && onMaske && (
+        <Button
+          type="text"
+          onClick={() => onMaske(befehlZuVorbelegung(befehl))}
+          style={{ flex: '0 0 auto' }}
+        >
+          Maske
+        </Button>
+      )}
     </Schnellerfassungszeile>
   );
 }

@@ -197,7 +197,8 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
   it('zeigt Person mit Geschlecht/Alter und schreibt eine Lücke als Wort aus', () => {
     const render_ = spalte('person')[0].render!;
     const { container, rerender } = render(<>{render_(undefined, basis, 0)}</>);
-    expect(container.textContent).toBe('Mustermann, Maxm ~40Verbleib offen');
+    // Ein Status ungleich „betroffen“ steht als Marke am Namen (LLH-2420, die Spalte fehlt).
+    expect(container.textContent).toBe('Mustermann, Maxm ~40erfasstVerbleib offen');
     rerender(
       <>
         {render_(
@@ -207,8 +208,23 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
         )}
       </>,
     );
-    expect(container.textContent).toBe('Mustermann, Maxm ~40');
+    expect(container.textContent).toBe('Mustermann, Maxm ~40erfasst');
     expect(container.querySelector('[data-lfh="luecke"]')).toBeNull();
+    rerender(
+      <>
+        {render_(
+          undefined,
+          {
+            ...basis,
+            status: 'betroffen',
+            aktueller_verbleib: 'entlassen',
+            aktuelle_verbleib_art: 'entlassung',
+          },
+          0,
+        )}
+      </>,
+    );
+    expect(container.textContent).toBe('Mustermann, Maxm ~40');
   });
 });
 

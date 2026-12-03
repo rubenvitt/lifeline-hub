@@ -2,7 +2,7 @@ import { Button, Typography } from 'antd';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import SichtungsTag from '../components/SichtungsTag';
-import { BemerkungZelle } from '../components/BemerkungZelle';
+import { BemerkungZelle, EINZEILIG_STIL } from '../components/BemerkungZelle';
 import { MenueAusloeser, type MenueEintrag } from '../components/MenueAusloeser';
 import { sprungGesperrtText } from '../components/Sprung';
 import { Select } from '../components/Select';
@@ -67,8 +67,8 @@ import { Status } from '../components/instrument/Status';
  * Zustand-Spalte Einsatz und Schreibrecht. Durch `spaltenFuer<Person>()` geführt, NIE annotiert
  * — eine Annotation weitete die Schlüssel auf `string`, und der Kartenplan nähme Tippfehler an.
  *
- * Zweiter Kanal der Lückentönung: eine Zeile ohne Verbleib/Fundort trägt `lueckeZeile`; das
- * WORT („Verbleib offen") steht in der Personenzelle, weil nur sie in BEIDEN Zweigen steht.
+ * Eine Lücke (Verbleib/Fundort offen) nennt das WORT („Verbleib offen") in der Personenzelle,
+ * weil nur sie in BEIDEN Zweigen steht; die Zeilentönung ist entfallen (LLH-2420, B3).
  */
 
 /** Alter-Anzeige: Geburtsdatum > geschätztes Alter (mit Tilde — das Feld IST geschätzt). */
@@ -124,6 +124,9 @@ function PersonZelle({ p }: { p: Person }) {
             `achtung` mit Wort; „nein“ und „keine Angabe“ tragen keine. Die Personenzelle steht
             in Liste, Karte und Patientenliste am Gerät. */}
         {p.kontamination === true && <Status darstellung={kontamination} />}
+        {/* Der Status als Marke, sobald er nicht der Regelfall ist (LLH-2420, B3): die Spalte
+            „Status“ steht nicht mehr in der Vorgabe. */}
+        {p.status !== 'betroffen' && <Status darstellung={personStatusDarstellung(p.status)} />}
       </span>
       {offen && (
         <div data-lfh="luecke" style={{ ...schriftStil('meta'), color: rollen.achtungText }}>
@@ -370,7 +373,16 @@ const alsZustand = (z: string): string | null => (z.trim() === '' ? null : z);
  * - Ein Fehler steht AN DER ZELLE (`data-fehler`, Rand aus `colorError`, Satz in `alarmText`),
  *   kein Toast. Er geht beim nächsten Versuch von selbst. Während der Rückfrage steht er nicht.
  */
-export function ZustandSchreiben({ p, einsatzId }: { p: Person; einsatzId: number }) {
+export function ZustandSchreiben({
+  p,
+  einsatzId,
+  einzeilig = false,
+}: {
+  p: Person;
+  einsatzId: number;
+  /** In der Liste einzeilig mit Auslassung (LLH-2420, B3); im Patientenkopf der ganze Text. */
+  einzeilig?: boolean;
+}) {
   const qc = useQueryClient();
   const { token, rollen } = useRollen();
   // Ohne Verbindung gesperrt mit Grund, im Kopf wie in der Liste (LLH-1103, design.md D8). Bis
@@ -436,6 +448,7 @@ export function ZustandSchreiben({ p, einsatzId }: { p: Person; einsatzId: numbe
         darfSchreiben
         bezeichnung="Zustand / Verdacht"
         kennung={registrierAnzeige(p.registrier_nr)}
+        einzeilig={einzeilig}
         max={PERSON_ZUSTAND_MAX}
         gesperrt={ohneVerbindung ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined}
         onOeffnen={() => {
@@ -464,8 +477,11 @@ function ZustandZelle({ p, bedienung }: { p: Person; bedienung?: PersonenBedienu
   // Der Zustand beschreibt eine ANGETROFFENE Person — einer vermissten wird er nicht angeboten.
   if (!bedienung?.darfSchreiben || !istAngetroffen(p)) {
     return p.zustand ? (
+      // Einzeilig mit Auslassung (LLH-2420, B3); ganz im Titel, im Seitenblick und auf der Seite.
       <Textstufe stufe="textKlein" ton="text2">
-        {p.zustand}
+        <span title={p.zustand} style={EINZEILIG_STIL}>
+          {p.zustand}
+        </span>
       </Textstufe>
     ) : (
       <span style={{ color: rollen.schwach }}>—</span>
@@ -475,7 +491,7 @@ function ZustandZelle({ p, bedienung }: { p: Person; bedienung?: PersonenBedienu
     // Der Klick gehört der Zelle, sonst navigierte die Zeile zusätzlich auf die Detailseite
     // (`onZeileKlick` greift nur Anker ab).
     <div onClick={(e) => e.stopPropagation()}>
-      <ZustandSchreiben p={p} einsatzId={bedienung.einsatzId} />
+      <ZustandSchreiben p={p} einsatzId={bedienung.einsatzId} einzeilig />
     </div>
   );
 }
@@ -617,9 +633,10 @@ export function personenSpalten(
     {
       title: 'Zustand / Verdacht',
       key: 'zustand',
-      // Feste Breite mit Platz für den Platzhalter-Knopf — KEINE weitere Fließspalte neben Person
-      // und Vermerk.
-      width: 140,
+      // Breiter als vorher (LLH-2420, B3): Status, Fundort und Transport stehen nicht mehr in der
+      // Vorgabe. Fließspalte bleibt die Person (genau eine je Tabelle, `fliessBreite`); einzeilig
+      // mit Auslassung, ganz in Seitenblick und Titel.
+      width: 220,
       // Weder Sortierung noch Filter (LLH-1096): Freitext ist kein Vergleichswert.
       suchText: (p) => p.zustand,
       render: (_, p) => <ZustandZelle p={p} bedienung={bedienung} />,

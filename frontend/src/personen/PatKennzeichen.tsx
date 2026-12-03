@@ -12,6 +12,7 @@ import { istZuLang, zeichenGrenze } from '../components/zeichenGrenze';
 import { useOhneVerbindung } from '../offline/verbindung';
 import { kontamination as KONTAMINATION } from '../theme/statusFarben';
 import { Status } from '../components/instrument/Status';
+import { OhneAngabeKnopf, type AngabeOrte } from './ohneAngabe';
 
 /**
  * Die Kopfzeile des Patientenkopfs (LLH-1326, design.md D3/D14): PAT-Nummer und Kontamination.
@@ -52,22 +53,12 @@ export function hatKennzeichen(person: Pick<PersonDetail, 'pat_nummer' | 'kontam
   return !!person.pat_nummer || person.kontamination === true;
 }
 
-export default function PatKennzeichen({
-  einsatzId,
-  person,
-  bedienbar,
-  onGeschrieben,
-}: {
-  einsatzId: number;
-  person: PersonDetail;
-  /** Schreibrecht, Bedienfassung und nicht storniert; die Netzfrage stellt die Zeile selbst. */
-  bedienbar: boolean;
-  onGeschrieben?: () => void;
-}) {
-  const { token, rollen } = useRollen();
-  // Ohne Verbindung: Browser offline oder Server unerreichbar (`useOhneVerbindung`).
-  const ohneVerbindung = useOhneVerbindung();
-  const schreibt = bedienbar && !ohneVerbindung;
+/** Schreibweg beider Angaben: ein Feld je PATCH, Altwert beim Öffnen als `erwartet`. */
+function useKennzeichenSchreiben(
+  einsatzId: number,
+  person: PersonDetail,
+  onGeschrieben?: () => void,
+) {
   const qc = useQueryClient();
   const konflikt = useFeldKonflikt();
   const mutation = useMutation({
@@ -109,71 +100,192 @@ export default function PatKennzeichen({
       aktuell: (frisch) => ({ wert: frisch.kontamination ?? null }),
       text: (w) => (w ? KONTAMINATION.label : 'nicht kontaminiert'),
     });
+  return { savePat, saveKontamination };
+}
+
+interface AngabeProps {
+  einsatzId: number;
+  person: PersonDetail;
+  onGeschrieben?: () => void;
+  /** In der Zeile „Ohne Angabe“ des Patientenkopfs (LLH-2420): Knopf „+ Etikett“. */
+  inZeileOhneAngabe?: boolean;
+  onOeffnen?: () => void;
+  onSchliessen?: () => void;
+}
+
+/** Die PAT-Nummer als Einzelangabe (nur mit Schreibweg; lesend steht sie als Text). */
+export function PatNummerAngabe({
+  einsatzId,
+  person,
+  onGeschrieben,
+  inZeileOhneAngabe = false,
+  onOeffnen,
+  onSchliessen,
+}: AngabeProps) {
+  const { savePat } = useKennzeichenSchreiben(einsatzId, person, onGeschrieben);
+  const pat = person.pat_nummer ?? '';
+  return (
+    <InlineAngabe<string>
+      etikett="PAT-Nummer"
+      wert={pat}
+      anzeige={<span style={monoStil('mono')}>{`PAT ${pat}`}</span>}
+      leer={(w) => w.trim() === ''}
+      gleich={(a, b) => a.trim() === b.trim()}
+      isValid={(w) => !istZuLang(w, PAT_NUMMER_MAX)}
+      darfSchreiben
+      onOeffnen={onOeffnen}
+      onSchliessen={onSchliessen}
+      onSpeichern={(w, { beimOeffnen }) => savePat(patWire(w), beimOeffnen)}
+      ausloeser={
+        inZeileOhneAngabe
+          ? ({ ref, onClick, disabled }) => (
+              <OhneAngabeKnopf
+                etikett="PAT-Nummer"
+                name="PAT-Nummer eintragen"
+                knopfRef={ref}
+                disabled={disabled}
+                onClick={onClick}
+              />
+            )
+          : undefined
+      }
+      eingabe={({ feld, value, onChange }) => (
+        <div style={{ width: 'var(--lfh-feld-schmal)', maxWidth: '100%' }}>
+          <Input
+            {...feld}
+            value={value}
+            count={zeichenGrenze(PAT_NUMMER_MAX)}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      )}
+    />
+  );
+}
+
+/** Die Kontamination als Einzelangabe; „nicht kontaminiert“ ist ein Wert, keine Marke. */
+export function KontaminationAngabe({
+  einsatzId,
+  person,
+  onGeschrieben,
+  inZeileOhneAngabe = false,
+  onOeffnen,
+  onSchliessen,
+}: AngabeProps) {
+  const { saveKontamination } = useKennzeichenSchreiben(einsatzId, person, onGeschrieben);
+  const k = kontaminationWert(person.kontamination);
+  return (
+    <InlineAngabe<KontaminationWert>
+      etikett="Kontamination"
+      wert={k}
+      anzeige={
+        k === 'ja' ? <Status darstellung={KONTAMINATION} /> : <span>nicht kontaminiert</span>
+      }
+      leer={(w) => w == null}
+      darfSchreiben
+      onOeffnen={onOeffnen}
+      onSchliessen={onSchliessen}
+      onSpeichern={(w, { beimOeffnen }) => saveKontamination(kontaminationWire(w), beimOeffnen)}
+      ausloeser={
+        inZeileOhneAngabe
+          ? ({ ref, onClick, disabled }) => (
+              <OhneAngabeKnopf
+                etikett="Kontamination"
+                name="Kontamination eintragen"
+                knopfRef={ref}
+                disabled={disabled}
+                onClick={onClick}
+              />
+            )
+          : undefined
+      }
+      eingabe={({ feld, value, onChange, popup }) => (
+        <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+          <Select<'ja' | 'nein'>
+            {...feld}
+            {...popup}
+            allowClear
+            value={value ?? undefined}
+            onChange={(w) => onChange(w ?? null)}
+            options={KONTAMINATION_OPTIONEN}
+          />
+        </div>
+      )}
+    />
+  );
+}
+
+/** Steht die Angabe gesetzt in der Kopfzeile (sonst in der Zeile „Ohne Angabe“)? */
+export function patGesetzt(person: Pick<PersonDetail, 'pat_nummer'>): boolean {
+  return patWire(person.pat_nummer) != null;
+}
+
+export function kontaminationGesetzt(person: Pick<PersonDetail, 'kontamination'>): boolean {
+  return person.kontamination != null;
+}
+
+export default function PatKennzeichen({
+  einsatzId,
+  person,
+  bedienbar,
+  onGeschrieben,
+  orte,
+}: {
+  einsatzId: number;
+  person: PersonDetail;
+  /** Schreibrecht, Bedienfassung und nicht storniert; die Netzfrage stellt die Zeile selbst. */
+  bedienbar: boolean;
+  onGeschrieben?: () => void;
+  /**
+   * Im Patientenkopf (LLH-2420): die Kopfzeile trägt nur, was hier steht (`raster`); leere
+   * Angaben stehen bedienbar in der Zeile „Ohne Angabe“. Ohne: beide Angaben immer hier.
+   */
+  orte?: AngabeOrte;
+}) {
+  const { token, rollen } = useRollen();
+  // Ohne Verbindung: Browser offline oder Server unerreichbar (`useOhneVerbindung`).
+  const ohneVerbindung = useOhneVerbindung();
+  const schreibt = bedienbar && !ohneVerbindung;
 
   if (!bedienbar && !hatKennzeichen(person)) return null;
 
   const pat = person.pat_nummer ?? '';
   const k = kontaminationWert(person.kontamination);
+  const patHier = !orte || orte.ort('pat', patGesetzt(person)) === 'raster';
+  const kontHier = !orte || orte.ort('kontamination', kontaminationGesetzt(person)) === 'raster';
+  if (schreibt && !patHier && !kontHier) return null;
 
   return (
     <div
       data-lfh="patientenkopf-zeile"
       style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginSM }}
     >
-      {schreibt ? (
-        <InlineAngabe<string>
-          etikett="PAT-Nummer"
-          wert={pat}
-          anzeige={<span style={monoStil('mono')}>{`PAT ${pat}`}</span>}
-          leer={(w) => w.trim() === ''}
-          gleich={(a, b) => a.trim() === b.trim()}
-          isValid={(w) => !istZuLang(w, PAT_NUMMER_MAX)}
-          darfSchreiben
-          onSpeichern={(w, { beimOeffnen }) => savePat(patWire(w), beimOeffnen)}
-          eingabe={({ feld, value, onChange }) => (
-            <div style={{ width: 'var(--lfh-feld-schmal)', maxWidth: '100%' }}>
-              <Input
-                {...feld}
-                value={value}
-                count={zeichenGrenze(PAT_NUMMER_MAX)}
-                onChange={(e) => onChange(e.target.value)}
-              />
-            </div>
+      {schreibt
+        ? patHier && (
+            <PatNummerAngabe
+              einsatzId={einsatzId}
+              person={person}
+              onGeschrieben={onGeschrieben}
+              onOeffnen={() => orte?.oeffnet('pat', 'raster')}
+              onSchliessen={() => orte?.schliesst('pat')}
+            />
+          )
+        : pat && (
+            <span data-lfh="pat-nummer" style={{ ...monoStil('mono'), color: rollen.text }}>
+              {`PAT ${pat}`}
+            </span>
           )}
-        />
-      ) : (
-        pat && (
-          <span data-lfh="pat-nummer" style={{ ...monoStil('mono'), color: rollen.text }}>
-            {`PAT ${pat}`}
-          </span>
-        )
-      )}
-      {schreibt ? (
-        <InlineAngabe<KontaminationWert>
-          etikett="Kontamination"
-          wert={k}
-          anzeige={
-            k === 'ja' ? <Status darstellung={KONTAMINATION} /> : <span>nicht kontaminiert</span>
-          }
-          leer={(w) => w == null}
-          darfSchreiben
-          onSpeichern={(w, { beimOeffnen }) => saveKontamination(kontaminationWire(w), beimOeffnen)}
-          eingabe={({ feld, value, onChange, popup }) => (
-            <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
-              <Select<'ja' | 'nein'>
-                {...feld}
-                {...popup}
-                allowClear
-                value={value ?? undefined}
-                onChange={(w) => onChange(w ?? null)}
-                options={KONTAMINATION_OPTIONEN}
-              />
-            </div>
-          )}
-        />
-      ) : (
-        k === 'ja' && <Status darstellung={KONTAMINATION} />
-      )}
+      {schreibt
+        ? kontHier && (
+            <KontaminationAngabe
+              einsatzId={einsatzId}
+              person={person}
+              onGeschrieben={onGeschrieben}
+              onOeffnen={() => orte?.oeffnet('kontamination', 'raster')}
+              onSchliessen={() => orte?.schliesst('kontamination')}
+            />
+          )
+        : k === 'ja' && <Status darstellung={KONTAMINATION} />}
       {bedienbar && ohneVerbindung && (
         <span role="status" style={{ color: rollen.text2 }}>
           {PAT_OHNE_NETZ}

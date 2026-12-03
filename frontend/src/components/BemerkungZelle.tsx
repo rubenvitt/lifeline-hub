@@ -141,7 +141,37 @@ interface BemerkungZelleProps {
    * geht vor.
    */
   gesperrt?: string | { beschreibungId: string };
+  /**
+   * Der gefüllte Wert in EINER Zeile mit Auslassung (LLH-2420: „Zustand / Verdacht“ in der Liste
+   * der Betroffenen); den ganzen Text tragen Titel und Beschreibung des Knopfs.
+   */
+  einzeilig?: boolean;
 }
+
+/**
+ * Ein Wert in einer Zeile mit Auslassung. `width: 0` mit `minWidth: 100%`: der Text trägt nichts
+ * zur Breite seines Behälters bei (eine Tabellenspalte wüchse sonst auf die ganze Zeile) und füllt
+ * ihn trotzdem aus.
+ */
+export const EINZEILIG_STIL: CSSProperties = {
+  display: 'block',
+  width: 0,
+  minWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+/** Dasselbe im Wertknopf (Flex): der Text nimmt den Rest neben dem Stift. */
+const EINZEILIG_IM_KNOPF: CSSProperties = {
+  flex: '1 1 0',
+  width: 0,
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  textAlign: 'start',
+};
 
 /** Wortlaut an EINER Stelle — Seiten und Tests greifen denselben Namen.
  *  Entspricht dem Platzhalter mit der Vorgabe-`bezeichnung` (Test pinnt die Gleichheit). */
@@ -156,6 +186,7 @@ export function BemerkungZelle({
   bezeichnung = 'Bemerkung',
   laeuft = false,
   max,
+  einzeilig = false,
   gesperrt,
 }: BemerkungZelleProps) {
   const [bearbeitet, setBearbeitet] = useState(false);
@@ -226,7 +257,16 @@ export function BemerkungZelle({
    * `Button`). INNERHALB des Schreibzweigs sind leer und gefüllt gleich hoch
    * (`e2e/gate3-trefflaeche.spec.ts`).
    */
-  if (!darfSchreiben) return <>{wert || '—'}</>;
+  if (!darfSchreiben) {
+    if (einzeilig && wert) {
+      return (
+        <span title={wert} style={EINZEILIG_STIL}>
+          {wert}
+        </span>
+      );
+    }
+    return <>{wert || '—'}</>;
+  }
 
   if (!bearbeitet && !gefuellt) {
     return (
@@ -238,7 +278,7 @@ export function BemerkungZelle({
           disabled={isGesperrt}
           aria-describedby={isGesperrt ? sperrBeschreibung : undefined}
           // `bedienText`, die Rolle für blauen TEXT; seit LFH-652 wertgleich mit antds `colorLink`.
-          // Gemessen auf der Lücken-Tönung in `e2e/betroffene-kontrast.spec.ts`.
+          // Gemessen in `e2e/betroffene-kontrast.spec.ts`.
           style={{ color: rollen.bedienText }}
           // Sichtbar bleibt der kurze Text, der Name trägt die Zeile — sonst wird die Spalte
           // so breit wie die längste Kennung.
@@ -269,12 +309,17 @@ export function BemerkungZelle({
           // Der Wert ist Inhalt und schreibt in der Textfarbe: Textknöpfe schreiben seit LLH-2401 in
           // `bedienText`, blau läse sich der Wert als Verweis (siehe Dateikopf). Gesperrt behält antds
           // Sperrfarbe.
-          style={
-            isGesperrt ? wertKnopfStil(token) : { ...wertKnopfStil(token), color: rollen.text }
-          }
+          title={einzeilig ? (wert ?? undefined) : undefined}
+          style={{
+            ...wertKnopfStil(token),
+            ...(isGesperrt ? {} : { color: rollen.text }),
+            ...(einzeilig ? { width: '100%', whiteSpace: 'nowrap' } : {}),
+          }}
           onClick={oeffnen}
         >
-          <span id={wertId}>{wert}</span>
+          <span id={wertId} style={einzeilig ? EINZEILIG_IM_KNOPF : undefined}>
+            {wert}
+          </span>
           {/* Icon ohne eigenes Vorleseziel: das Icon des Satzes ist selbst `aria-hidden`
             (LFH-595), die Hülle bleibt als zweite Sicherung (früher: antds `role="img"` „edit"). */}
           {!laeuft && (

@@ -281,7 +281,7 @@ test('Admin bei 390 px: Nachsichtung in der Karte, Zeilenmenü in der Karte', as
  * Gegenprobe „Detailspalten nebeneinander" entfällt: das Detail hat eine Spalte und beginnt auch
  * quer mit dem Patientenkopf (Spec `einsatztauglichkeit-layout`).
  */
-test('Gegenprobe bei 1180 px: Nebenwege als Knöpfe, Patientenkopf über den Personendaten', async ({
+test('Gegenprobe bei 1180 px: Nebenwege gebündelt, Patientenkopf über den Personendaten', async ({
   page,
 }) => {
   await anmelden(page, { startseite: false });
@@ -291,9 +291,11 @@ test('Gegenprobe bei 1180 px: Nebenwege als Knöpfe, Patientenkopf über den Per
   await page.setViewportSize(TABLET_QUER);
   await ladeInDichte(page, `/einsaetze/${einsatzId}/personen`, 'kompakt');
   await expect(page.getByText('Handtest').first()).toBeVisible();
-  await expect(kopf(page).getByRole('link', { name: 'Druckansicht' })).toBeVisible();
-  await expect(kopf(page).getByRole('button', { name: 'CSV exportieren' })).toBeVisible();
-  await expect(kopf(page).getByRole('button', { name: NEBENWEGE })).toHaveCount(0);
+  // Die Betroffenen bündeln ihre Nebenwege auch in `kompakt` (LLH-2420, `weitere.gebuendelt`):
+  // der Kopf bleibt eine Zeile, daneben nur „Vermisst melden“.
+  await expect(kopf(page).getByRole('link', { name: 'Druckansicht' })).toHaveCount(0);
+  await expect(kopf(page).getByRole('button', { name: 'Vermisst melden' })).toBeVisible();
+  await expect(kopf(page).getByRole('button', { name: NEBENWEGE })).toBeVisible();
   await expect(kopf(page).locator('.ant-btn-primary')).toHaveCount(1);
 
   await page.goto(`/einsaetze/${einsatzId}/personen/${personId}`);

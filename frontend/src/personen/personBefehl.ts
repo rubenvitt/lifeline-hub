@@ -562,3 +562,35 @@ export function loeseBefehl(befehl: PersonBefehl, uhsListe: readonly Uhs[]): Bef
     uhs,
   };
 }
+
+/**
+ * Was „Maske“ in der Kurzeingabe in die Maske „Betroffene erfassen“ mitnimmt (LLH-2420, B5):
+ * die Angaben, die die Maske als Feld hat. Maßnahmen, Entlassung und UHS hat sie nicht; sie
+ * bleiben im Feld der Kurzeingabe stehen. Die Koordinate geht als Punkt mit, die Maske macht
+ * daraus den Fundort.
+ */
+export interface MaskenVorbelegung {
+  name?: string;
+  vorname?: string;
+  geschlecht?: PersonAnlegenEingabe['geschlecht'];
+  alter_geschaetzt?: number;
+  sichtung?: Sichtungskategorie;
+  anlass?: PersonAnlass;
+  punkt?: { lat: number; lon: number };
+}
+
+/** Rein: die erkannten Teile eines Befehls als Vorbelegung der Maske (auch mit Problemen). */
+export function befehlZuVorbelegung(befehl: PersonBefehl): MaskenVorbelegung {
+  const e = befehl.eingabe;
+  const v: MaskenVorbelegung = {};
+  if (e.name) v.name = e.name;
+  if (e.vorname) v.vorname = e.vorname;
+  if (e.geschlecht) v.geschlecht = e.geschlecht;
+  if (e.alter_geschaetzt != null) v.alter_geschaetzt = e.alter_geschaetzt;
+  if (e.sichtung) v.sichtung = e.sichtung;
+  if (e.anlass) v.anlass = e.anlass;
+  if (e.antreff_lat != null && e.antreff_lon != null) {
+    v.punkt = { lat: e.antreff_lat, lon: e.antreff_lon };
+  }
+  return v;
+}

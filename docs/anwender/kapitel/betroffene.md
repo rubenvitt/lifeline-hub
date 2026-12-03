@@ -2,7 +2,7 @@
 titel: Betroffene und Sichtung
 gruppen: [alle, fuehrung]
 reihenfolge: 300
-quellen: [frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs]
+quellen: [frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs]
 ---
 
 ## Überblick
@@ -23,9 +23,13 @@ Sichtungsraster und „Vermisste“ in die Liste der Vermissten.
 
 ### Die Lage der Betroffenen ablesen
 
-1. Im Modulpanel „Betroffene“ öffnen. Die Liste zeigt je Person Registriernummer, Name, Sichtung,
-   Zustand, Status, Fundort, Verbleib, Transport und Zeit; eine kontaminierte Person trägt neben
-   dem Namen „kontaminiert“. Ein Klick auf die Zeile öffnet die Person.
+1. Im Modulpanel „Betroffene“ öffnen. Unter „Alle“ und „Betroffen“ zeigt die Liste je Person
+   Registriernummer, Name, Sichtung, „Zustand / Verdacht“, Verbleib und Zeit; unter „Erfasst“,
+   „Vermisst“ und „Verstorben“ steht statt Zustand und Verbleib der Fundort, wo er zählt. Ein
+   Status außer „betroffen“ steht als Marke am Namen („erfasst“, „vermisst“, „verstorben“), eine
+   kontaminierte Person trägt dort „kontaminiert“. Fehlt der Verbleib, steht in seiner Spalte
+   „offen“ und unter dem Namen „Verbleib offen“. Ein langer Zustand endet mit „…“, ganz steht er
+   auf der Seite der Person. Ein Klick auf die Zeile öffnet die Person.
 
    ![Liste der Betroffenen mit Statusfilter, Suche und der Seitenleiste mit Sichtungsbild, Verbleib und offenen Feldern](../bilder/betroffene/liste.png)
 
@@ -36,13 +40,12 @@ Sichtungsraster und „Vermisste“ in die Liste der Vermissten.
    „Streife 2 · Bühne 3“.
 3. Mit „Nur Lücken zeigen“ bleiben nur die Personen mit offenen Feldern in der Liste.
 4. Über die Leiste oben wechselt die Ansicht zwischen „Zeilen“, „Sichtungsraster“ und „Karte“
-   (Fundorte mit Koordinate). Das Sichtungsraster zeigt je Kategorie eine Spalte mit Zahl, darin
-   je Person eine Karte mit Kennung, Name, Zeit seit der Sichtung, Aufenthalt und
-   Transportpriorität; die älteste Sichtung steht oben. Ein Tipp auf Kennung oder Name öffnet die
-   Person, ein Tipp auf die Sichtung öffnet die Sichtungswahl.
-5. Der Statusfilter („Alle“, „Erfasst“, „Vermisst“, „Betroffen“, „Verstorben“) und die Suche
-   nach R-Nr., PAT-Nr., Name oder Fundort engen die Liste ein; in den Zeilen stehen beide mit
-   „Spalten“ in einer Zeile über der Tabelle. Auf dem Handy stehen Ansicht, Statusfilter,
+   (Fundorte mit Koordinate).
+5. Der Statusfilter („Alle“, „Erfasst“, „Vermisst“, „Betroffen“, „Verstorben“, je mit der Zahl
+   der Personen) und die Suche nach R-Nr., PAT-Nr., Name oder Fundort engen die Liste ein; in den
+   Zeilen stehen beide mit „Spalten“ in einer Zeile über der Tabelle. „Spalten“ blendet weitere
+   Spalten ein, etwa „Status“, „Fundort“, „Transport“ oder „Abschnitt“; die Wahl gilt je
+   Statusfilter und bleibt stehen. Auf dem Handy stehen Ansicht, Statusfilter,
    „Abgeschlossene zeigen“ und „Sortieren“ hinter dem Knopf „Filter“ im Kopf der Seite; er nennt
    die Zahl gewählter Filter, etwa „Filter (1)“. Feiner geht es im Kopf der Spalten
    „Sichtung“, „Status“, „Verbleib“ und „Abschnitt“: das Trichterzeichen öffnet die Werte zum
@@ -51,10 +54,23 @@ Sichtungsraster und „Vermisste“ in die Liste der Vermissten.
    die Folge um. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der Treffer
    und je Wert ein Knopf, etwa „Sichtung: SK I“, der genau diesen Filter entfernt; „Filter
    zurücksetzen“ leert Suche und Filter. Der Abschnitt ist der der Unfallhilfsstelle, in der die
-   Person gerade ist; die Spalte steht unter 1600 px Fensterbreite unter „Spalten“.
+   Person gerade ist.
 6. „Abgeschlossene zeigen“ neben den Sichtungszahlen nimmt die abgeschlossenen Patienten wieder in
    Zeilen, Sichtungsraster und Karte auf; die Zahl dahinter sagt, wie viele es sind. Ohne
    abgeschlossene Patienten steht der Schalter nicht da.
+
+### Das Sichtungsraster ablesen
+
+1. In der Leiste oben „Sichtungsraster“ wählen. Je Kategorie steht eine Bahn, von SK I bis „ohne
+   Sichtung“: links das Kürzel mit Wort und Zahl, rechts je Person eine Karte mit Kennung, Name,
+   Alter, „Zustand / Verdacht“, Zeit seit der Sichtung, Aufenthalt und Transportpriorität; die
+   älteste Sichtung steht vorn. Eine leere Kategorie bleibt als schmale Zeile stehen. Am Handy
+   steht das Kürzel über den Karten.
+
+   ![Sichtungsraster mit einer Bahn je Kategorie, links Kürzel und Zahl, rechts die Karten der Personen](../bilder/betroffene/raster.png)
+
+2. Ein Tipp auf Kennung oder Name öffnet die Person, ein Tipp auf die Sichtung rechts oben öffnet
+   die Sichtungswahl.
 
 ### Eine Person mit der Maske erfassen
 
@@ -82,7 +98,7 @@ Sichtung wird nie übernommen.
 Für kleine Hilfeleistungen, die vor Ort enden (Pflaster, Kühlpack, Gespräch):
 
 1. „Versorgt und entlassen“ wählen. Er steht im Menü „Weitere Aktionen zu den Betroffenen“ (drei
-   Punkte), am Arbeitsplatz in der Bediendichte „Kompakt“ als Knopf im Kopf der Seite.
+   Punkte) im Kopf der Seite, neben Druckansicht, CSV-Export, PASS-Liste und Listenzugriffen.
 2. Unter „Anlass“ die Fläche antippen, etwa „Hitze / Kälte“. Der Anlass ist Pflicht.
 3. Unter „Maßnahmen“ bis zu drei Flächen antippen, etwa „Kühlung“ oder „Wundversorgung“; ein
    zweiter Tipp nimmt eine Maßnahme zurück.
@@ -98,7 +114,11 @@ ausgetreten. Ohne Netz wird der Fall vorgemerkt und geht mit seiner Erfassungsze
 
 ### Eine Person mit der Kurzeingabe erfassen
 
-1. In der Liste in das Feld „Kurzeingabe Person“ (Zeile „/person“) schreiben, etwa
+Die Kurzeingabe ist der schnelle Weg am Arbeitsplatz mit Tastatur: Sie steht als erste Zeile im
+Rahmen der Liste, im Sichtungsraster und in der Karte darüber, in der Bediendichte „Kompakt“ ab
+Tablet-Breite. Am Handy und in den Dichten „Komfortabel“ und „Handschuh“ gibt es nur die Maske.
+
+1. In das Feld „Kurzeingabe Person“ (Zeile „/person“) schreiben, etwa
    „Kowalski, Anna w 34 sk3 @Turnhalle“.
 
    ![Kurzeingabe mit erkanntem Namen, Geschlecht, Alter, Sichtung SK III und Unfallhilfsstelle](../bilder/betroffene/kurzeingabe.png)
@@ -110,12 +130,13 @@ ausgetreten. Ohne Netz wird der Fall vorgemerkt und geht mit seiner Erfassungsze
    eine doppelte Angabe): Enter nennt sie unter „Nicht erfasst: …“ (etwa „„verwirrt“ nicht
    verstanden“), legt nichts an und lässt den Text im Feld stehen. Erst ohne Markierung wird
    gespeichert.
-3. Enter speichert. Das Feld leert sich, rechts steht „Zuletzt: …“ mit der Registriernummer.
-   Enter auf dem leeren Feld sagt „Noch nichts eingegeben“. Escape leert das Feld, ohne zu
-   speichern.
+3. Enter speichert. Das Feld leert sich, rechts steht „Zuletzt: …“ mit der Registriernummer, und
+   die Person steht gleich in der Liste. Enter auf dem leeren Feld sagt „Noch nichts
+   eingegeben“. Escape leert das Feld, ohne zu speichern.
+4. Wird es mehr als eine Zeile, öffnet „Maske“ neben „Erfassen“ die Maske „Betroffene erfassen“
+   mit dem, was schon erkannt ist (Name, Geschlecht, Alter, Sichtung, Anlass, Koordinate).
 
-Die Kürzel stehen, solange das leere Feld den Fokus hat, als Tafel unter der Zeile (am Handy hinter
-„Kürzel anzeigen“): „Nachname, Vorname“; „m“, „w“ oder „d“ mit dem Alter (geschätzt als „~50“
+Die Kürzel stehen, solange das leere Feld den Fokus hat, als Tafel unter der Zeile: „Nachname, Vorname“; „m“, „w“ oder „d“ mit dem Alter (geschätzt als „~50“
 oder „ca 50“); die Sichtung als Farbe „rot“, „gelb“, „grün“, „blau“ (SK I bis SK IV) oder als
 „sk1“ bis „sk4“, dazu „skt“ für tot und „sku“ für unverletzt. Eine Farbe direkt am Komma gehört
 zum Namen („Grün, Anna“); „schwarz“ und „weiß“ sind keine Sichtung, weil sie häufige Nachnamen
@@ -150,9 +171,13 @@ Lücke gerade geschlossen wurde, bleibt mit dem neuen Wert stehen, bis die Ansic
 
 1. In der Liste die Person öffnen. Oben auf der Seite steht ihr Name („Name, Vorname“) mit der
    Registriernummer, ohne Namen „Person R-…“; darunter der Patientenkopf:
-   PAT-Nummer und „kontaminiert“, falls angegeben, darunter Sichtung mit Zeit („gesichtet … · vor
-   42 min“), „Anlass“, „Zustand / Verdacht“, Aufenthalt oder Verbleib, „Transport“, „Maßnahmen“,
-   „Verletzungen“ und „Letzte Notiz“.
+   PAT-Nummer und „kontaminiert“, falls angegeben, darunter links Sichtung mit Zeit („gesichtet …
+   · vor 42 min“), „Anlass“, „Zustand / Verdacht“, „Versorgt von“ und „Transport“, rechts
+   Aufenthalt oder Verbleib, „Maßnahmen“, „Verletzungen“ und „Letzte Notiz“. Sichtung, Zustand und
+   Aufenthalt stehen immer; was sonst noch fehlt, steht am Fuß des Kopfs in der Zeile „Ohne
+   Angabe“ als „+ Anlass“, „+ Versorgt von“, „+ Transport“, „+ Maßnahme“, „+ Verletzung“, „+
+   PAT-Nummer“ und „+ Kontamination“. Ein Tipp darauf öffnet die Angabe; ist sie gesetzt, steht
+   sie an ihrem Platz.
 2. Auf die Sichtung tippen. Darunter klappt die Sichtungswahl auf: die Fläche der Kategorie
    antippen, bei Bedarf eine „Kurzbegründung (optional)“, und „Übernehmen“ wählen.
 3. Verlässt die Person die Einsatzstelle, im Kopf „Verbleib erfassen“ wählen und die „Art“
@@ -186,8 +211,8 @@ Stelle. Eine Notiz entsteht über die Zeile „Notiz“ im Kopf mit „Erfassen�
 
 ### Den Anlass festlegen
 
-1. Im Patientenkopf bei „Anlass“ „Anlass festlegen“ wählen; steht schon ein Anlass da, auf ihn
-   tippen (Stift).
+1. Im Patientenkopf in der Zeile „Ohne Angabe“ „+ Anlass“ wählen; steht schon ein Anlass da, auf
+   ihn tippen (Stift).
 2. Die Fläche des Anlasses antippen: „Verletzung“, „Internistisch“, „Neurologisch“,
    „Intoxikation“, „Hitze / Kälte“, „Allergie / Insektenstich“, „Psychisch“ oder „Sonstiges“.
 3. „Anlass festlegen“ im Paneel wählen. Der Kopf zeigt den Anlass.
@@ -198,8 +223,8 @@ Wechsel steht im Verlauf.
 
 ### Den Transport festlegen
 
-1. Im Patientenkopf bei „Transport“ „Transport festlegen“ wählen; steht schon ein Transport da,
-   auf ihn tippen (Stift).
+1. Im Patientenkopf in der Zeile „Ohne Angabe“ „+ Transport“ wählen; steht schon ein Transport
+   da, auf ihn tippen (Stift).
 2. Unter „Priorität“ „sofort“, „dringlich“ oder „normal“ wählen, unter „Art“ „liegend“,
    „sitzend“ oder „mit Notarzt“, bei Bedarf die „Fachrichtung“, etwa „Unfallchirurgie“. „ohne“
    lässt Priorität oder Art leer.
@@ -211,7 +236,8 @@ der Transport aufgehoben.
 
 ### Eine Maßnahme erfassen
 
-1. Im Patientenkopf bei „Maßnahmen“ „Maßnahme erfassen“ wählen.
+1. Im Patientenkopf „+ Maßnahme“ wählen: in der Zeile „Ohne Angabe“, oder unter den Maßnahmen,
+   wenn schon eine erfasst ist.
 2. Unter „Maßnahme“ die Fläche wählen, etwa „Zugang“, „Sauerstoff“ oder „Immobilisation“.
 3. Liegt die Durchführung zurück, unter „Durchgeführt (optional)“ die Uhrzeit eintragen, auch
    eine vor dem Erfassen der Person; ohne Angabe gilt der Zeitpunkt der Erfassung.
@@ -222,7 +248,8 @@ der Rückfrage mit „Maßnahme aufheben“; sie bleibt im Verlauf als aufgehobe
 
 ### Eine Verletzung am Körperschema markieren
 
-1. Im Patientenkopf bei „Verletzungen“ „Verletzung markieren“ wählen. Die Seite rollt zum
+1. Im Patientenkopf „+ Verletzung“ wählen (in der Zeile „Ohne Angabe“ oder unter den
+   Verletzungen). Die Seite rollt zum
    Paneel; es zeigt das Körperschema mit vorn und hinten, jede Stelle gestrichelt umrandet,
    daneben die nummerierte Liste. Ist der Platz zu schmal für
    beide Ansichten samt Wahl daneben (etwa in der Dichte „Handschuh“ am Tablet), steht eine Ansicht;
@@ -247,10 +274,10 @@ sich auch mit der Tastatur erreichen: die Pfeiltasten wandern von Stelle zu Stel
 
 ### PAT-Nummer und Kontamination eintragen
 
-1. Im Patientenkopf oben „PAT-Nummer eintragen“ wählen, die Nummer der Patientenanhängetasche
-   schreiben und „Speichern“ wählen. Der Kopf zeigt sie als „PAT …“.
-2. „Kontamination eintragen“ wählen, „kontaminiert“ oder „nicht kontaminiert“ wählen und
-   „Speichern“ wählen.
+1. Im Patientenkopf in der Zeile „Ohne Angabe“ „+ PAT-Nummer“ wählen, die Nummer der
+   Patientenanhängetasche schreiben und „Speichern“ wählen. Der Kopf zeigt sie oben als „PAT …“.
+2. „+ Kontamination“ wählen, „kontaminiert“ oder „nicht kontaminiert“ wählen und „Speichern“
+   wählen.
 
 Ein Klick auf einen eingetragenen Wert öffnet ihn wieder zum Bearbeiten. Nur „kontaminiert“ trägt
 eine Marke, in Kopf und Liste. Hat jemand anderes PAT-Nummer, Kontamination oder „Zustand /
@@ -259,7 +286,7 @@ geändert“.
 
 ### Die versorgende Einheit eintragen
 
-1. Im Patientenkopf unter „Versorgt von“ „Versorgende Einheit eintragen“ wählen.
+1. Im Patientenkopf in der Zeile „Ohne Angabe“ „+ Versorgt von“ wählen.
 2. Die Einheit wählen (die Liste nennt sie mit Abschnitt, etwa „Streife 2 · Bühne“) und
    „Speichern“ wählen. Der Kopf zeigt sie in derselben Form.
 

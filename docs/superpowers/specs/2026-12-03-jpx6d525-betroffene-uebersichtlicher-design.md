@@ -6,6 +6,11 @@ Mockups vorher/nachher: `docs/design/2026-12-03-betroffene/entwurf.html`
 (veröffentlicht: https://claude.ai/artifact/7FkENwByLepkZUpJGdoL1d). Bilder „vorher“ aus
 `/mnt/project-files/LLH-2280/bilder/` (Präfix `btr-`).
 
+## Freigabe
+
+Ruben hat den Entwurf am 03.12.2026 in Zunder freigegeben, alle sechs Entscheidungen bestätigt,
+dazu: **Raster A „Bahnen“**, **Kurzeingabe entfällt am Handy und in den Touch-Stufen**.
+
 ## Ziel
 
 Die Betroffenen sollen am Fükw, am Tablet und am Handy schneller lesbar sein: weniger Kopf vor der
@@ -114,8 +119,8 @@ Entwurf: **ein Weg je Kontext.**
   Schnellweg; „Maske“ in ihr öffnet die Maske und nimmt das Getippte mit (Parser aus
   `personBefehl.ts`). Der Kopfknopf „Betroffene erfassen“ öffnet die Maske leer. Im Raster und in
   der Karte steht die Zeile über der Ansicht.
-- **Touch** (unter `md` oder Stufe 48/72): nur die Maske. Die Kurzeingabe steht dort nicht.
-  (Rückfrage, siehe unten: alternativ eingeklappt hinter ⋮.)
+- **Touch** (unter `md` oder Stufe 48/72): nur die Maske. Die Kurzeingabe steht dort nicht
+  (freigegeben 03.12.2026).
 - „Vermisst melden“ bleibt ein eigener Kopfknopf (am Handy hinter ⋮), „Versorgt und entlassen“
   hinter ⋮.
 - Die Aufnahmeseite `/personen/aufnahme` bleibt nur Adresse (Palette, Wiederherstellen nach dem
