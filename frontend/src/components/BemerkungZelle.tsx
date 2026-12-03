@@ -266,7 +266,12 @@ export function BemerkungZelle({
             kennung ? `${bezeichnung} zu ${kennung} bearbeiten` : `${bezeichnung} bearbeiten`
           }
           aria-describedby={isGesperrt ? `${wertId} ${sperrBeschreibung}` : wertId}
-          style={wertKnopfStil(token)}
+          // Der Wert ist Inhalt und schreibt in der Textfarbe: Textknöpfe schreiben seit LLH-2401 in
+          // `bedienText`, blau läse sich der Wert als Verweis (siehe Dateikopf). Gesperrt behält antds
+          // Sperrfarbe.
+          style={
+            isGesperrt ? wertKnopfStil(token) : { ...wertKnopfStil(token), color: rollen.text }
+          }
           onClick={oeffnen}
         >
           <span id={wertId}>{wert}</span>

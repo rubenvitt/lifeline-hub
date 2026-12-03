@@ -4027,11 +4027,16 @@ async function abstandZuNachbarn(bereich: Locator, ziel: Locator, ohne?: string)
   return abstand;
 }
 
+/** Die `Segmentleiste` ist eine Spur ohne Fuge (LLH-2401, `theme/sprache.css`). */
+const SPUR_FUGE = '0px 0px';
+
 /**
  * Zielabstand im Fugenraster (LFH-630, LFH-865): jedes der `ziele` gegen jedes andere
  * Bedienziel in `raster`, Soll nach {@link ZIELABSTAND} (`kompakt` nur gemessen). Im Handschuh
- * zusätzlich die berechnete Fuge: sie bleibt 1 px in beiden Richtungen — der Abstand kommt aus
- * dem Einzug in der Zelle, nicht aus einer breiteren Fuge. Liefert den kleinsten Abstand.
+ * zusätzlich die berechnete Fuge: sie bleibt `fuge` in beiden Richtungen — der Abstand kommt aus
+ * dem Einzug in der Zelle, nicht aus einer breiteren Fuge. Vorgabe 1 px (Fugenraster); die
+ * `Segmentleiste` ist seit LLH-2401 eine Spur ohne Fuge (`SPUR_FUGE`), dort trägt der Einzug den
+ * Abstand allein. Liefert den kleinsten Abstand.
  */
 async function zielabstandImFugenraster(
   raster: Locator,
@@ -4039,6 +4044,7 @@ async function zielabstandImFugenraster(
   dichte: keyof typeof ZIELABSTAND,
   name: string,
   mindestens: number,
+  fuge = '1px 1px',
 ): Promise<number> {
   const anzahl = await mindestensKnoten(ziele, mindestens, name);
   let abstand = Number.POSITIVE_INFINITY;
@@ -4052,11 +4058,11 @@ async function zielabstandImFugenraster(
     );
   }
   if (dichte === 'handschuh') {
-    const fuge = await raster.evaluate((el) => {
+    const gemessen = await raster.evaluate((el) => {
       const stil = getComputedStyle(el);
       return `${stil.columnGap} ${stil.rowGap}`;
     });
-    expect(fuge, `${name}: das Fugenraster bleibt im Handschuh-Betrieb 1 px`).toBe('1px 1px');
+    expect(gemessen, `${name}: die Fuge wächst im Handschuh-Betrieb nicht`).toBe(fuge);
   }
   return abstand;
 }
@@ -4177,8 +4183,16 @@ test('Betroffene Liste (Beobachter): die Ansichtsleiste folgt der Staffel, Zusta
     const segmente = leiste.locator('button');
     await expect(segmente).toHaveCount(3);
     const segment = await alleHaltenStufe(segmente, soll, `Ansichts-Segment (${dichte})`, 3);
-    // Zielabstand (LFH-865): die Segmente rücken in ihrer Rasterzelle ein, die Fuge bleibt 1 px.
-    const abstand = await zielabstandImFugenraster(leiste, segmente, dichte, 'Segmenten', 3);
+    // Zielabstand (LFH-865): die Segmente rücken in ihrer Rasterzelle ein; die Spur hat keine
+    // Fuge (LLH-2401), der Abstand kommt allein aus dem Einzug.
+    const abstand = await zielabstandImFugenraster(
+      leiste,
+      segmente,
+      dichte,
+      'Segmenten',
+      3,
+      SPUR_FUGE,
+    );
 
     gemessen.push(`${dichte} (Soll ≥ ${soll}): Segment ${segment}, Abstand ${abstand}`);
   }
@@ -4678,6 +4692,7 @@ test('Lagekarte (LFH-373): Objektliste, Kartenknöpfe, Werkzeugmenü, Kartengrun
       dichte,
       'Grundlage-Segmenten',
       3,
+      SPUR_FUGE,
     );
 
     // Zeitachse (LFH-899): die Auswahl „Stand“ hält die Höhe, die Knöpfe die kurze Achse
