@@ -32,7 +32,7 @@ herleitung:
 - MUST NOT: Profildaten außerhalb einer Helfer-Kopplung auf dem Server speichern.
 
 Die Regeln zur Vermittlung gelten ab LLH-2392 und stehen schon hier, damit der Weg dorthin
-dieselbe Grenze hat.
+dieselbe Grenze hat. Die Log-Prüfung unten sieht nur einzeilige Aufrufe von `tracing::…!`; mehrzeilige deckt das Review ab.
 
 ## Prüfung
 
@@ -69,7 +69,7 @@ Umsetzung freigegeben. Die Fähigkeit heißt `helfer_vermittlung`.
 1. ★ Eine ferne Kopplung am ELW hängt an einem Stellvertreter-Gerätekonto (ohne Sitzung und Code), weil `geraet_kopplung.benutzer_id` und `erstellt_von` `NOT NULL` sind und ETB, Entlassen und `status_folgt` einen Akteur brauchen.
 2. ★ `widerrufe_am_spiegel` bekommt keine Ausnahme: Vermittelte Kopplungen enden nur dort, wo der Einsatz endet (Abschluss, Wiedereröffnung, verpasster Abschluss), und das ELW beendet seine fernen Kopplungen beim Abschluss selbst.
 3. ★ Das ELW meldet Entscheide als aktuellen Stand je ferner Kopplung statt als Ereignis; der Hub quittiert über `helfer_entscheid_quittungen`.
-4. ★ Der Hub nimmt `join`, Ziel, Pause und Quittung ab 500 offenen Meldungen je Einsatz nicht mehr an (503 `relay_backlog`) und löscht Meldungen nach 24 Stunden ohne Zustellung; „Ich bin raus“ und Abmelden gehen immer.
+4. ★ Der Hub nimmt `join`, Ziel, Pause und Quittung bei mehr als 500 offenen Meldungen je Einsatz nicht mehr an (503 `relay_backlog`) und löscht Meldungen nach 24 Stunden ohne Zustellung; „Ich bin raus“ und Abmelden gehen immer.
 5. ★ Den Grund „Führung gewechselt“ liest die App nach dem Ende aus `GET /api/helper-devices/me` als `last_end_reason` (`lead_changed`), weil die Kopplungssitzung dann weg ist.
 6. Vermittelt wird nur `join`; einen Einsatz-QR gibt es am Spiegel nicht, weil `helfer_einladung` nicht gespiegelt wird.
 7. Jede Meldung trägt eine `id` (die des Ausgangs); das ELW merkt sich je ferner Kopplung die höchste verarbeitete `id`, verwirft Wiederholungen und quittiert unbekannte Arten, ohne sie auszuführen.
