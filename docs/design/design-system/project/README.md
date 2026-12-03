@@ -569,7 +569,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Zeichnungen, keine Icons; Knöpfe neben ihnen tragen Icons des Satzes.
 - **Ein Emoji ist kein Icon:** Guard `icons/icons.guard.test.ts` (kein Import aus
   `@ant-design/icons`/`react-icons`, Stempel, kein unbenutztes Icon, kein Emoji im Code); in
-  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
+  Text-/Druckausgaben ein ausgeschriebenes Wort (`Person`/`Fahrzeug`/`Material`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
   App, Klasse `lfh-sprung-zeichen`) und ↗ (nur externes Ziel in neuem Fenster), beide
   `aria-hidden` neben einem Wort, ✓ im Wortlaut, © in Quellenangaben.
 

@@ -2243,7 +2243,8 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
     const alarm = screen.getByRole('status', { name: 'Was brennt' });
     await waitFor(() => expect(alarm).toHaveAttribute('data-stand', 'vollstaendig'));
     expect(alarm).not.toHaveTextContent('Stand unvollständig');
-    expect(alarm).not.toHaveTextContent(/vermisst|Rückmeldung/);
+    // Keine Einträge aus den gesperrten Quellen; genannt werden sie nur als „ohne …“.
+    expect(alarm).not.toHaveTextContent(/vermisst|Rückmeldung überfällig|keine Rückmeldung/);
 
     // Abschnitte des gesperrten Moduls: „—“ mit Grund statt „keine" und statt Ausfall, kein Link.
     // Die Paneelreihen kommen erst mit den Quellen der Gliederung (LLH-1481).
