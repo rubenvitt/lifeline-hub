@@ -589,13 +589,13 @@ Sitzung öffnen.
 
 Ab `lg` MUST die Spalte der Rail am unteren Fensterrand enden, auch wenn über der Kopfleiste oder
 zwischen Kopfleiste und Rail eine Zeile im Fluss steht, etwa die Betriebszeile mit dem
-Offline-Hinweis. Passen Kategorien und Fuß („Menü“, „Einst.“) in die Höhe, steht der Fuß damit im
+Offline-Hinweis. Passen Kategorien und Fuß („Menü“, „Einstellungen“) in die Höhe, steht der Fuß damit im
 Fenster; sonst rollt die Spalte in sich, und der Fuß folgt den Kategorien.
 
 #### Scenario: Offline am Fükw
 
 - **WHEN** ein Einsatz bei 1366 × 768 oben steht und das Gerät das Netz verliert
-- **THEN** liegt die Unterkante von „Einst.“ am oder über dem unteren Fensterrand
+- **THEN** liegt die Unterkante von „Einstellungen“ am oder über dem unteren Fensterrand
 
 ### Requirement: Der Navigations-Drawer nutzt die Breite des Handys
 

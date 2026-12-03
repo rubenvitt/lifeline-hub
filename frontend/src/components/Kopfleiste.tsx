@@ -34,20 +34,22 @@ export const MARKENZELLE_BILDMARKE_HOEHE = 22;
 
 /**
  * Breite der Rail und damit der Markenzelle links oben — beide fluchten im Entwurf. Die
- * 64 px sind ein BODEN, nicht die Breite: gelesen wird immer {@link railBreite}. 64 statt 60
- * seit dem Schriftboden (LLH-2044): das längste Rail-Etikett braucht in 11 px den Platz.
+ * 90 px sind ein BODEN, nicht die Breite: gelesen wird immer {@link railBreite}. 90 seit
+ * LLH-2279: die Kategorien stehen voll da statt gekürzt („Betroff.“, „Komm.“), das längste
+ * Etikett „KOMMUNIKATION“ misst in der schmalen Schrift 83 px plus Polster und Haarlinie (vorher
+ * 64 seit dem Schriftboden LLH-2044, davor 60).
  */
-const RAIL_BREITE = 64;
+const RAIL_BREITE = 90;
 
 /** Die Haarlinie rechts an Rail und Markenzelle; sie geht in der Spalte vom Ziel ab. */
 const RAIL_LINIE = 1;
 
 /**
  * Breite der Rail-Spalte zur Dichtestufe (LFH-384): die Entwurfsbreite als Boden, darüber
- * wächst sie mit, bis das Kategorie-Ziel auch in der BREITE `controlHeight` hält — in
- * `handschuh` 73 px (72 Ziel + Haarlinie), sonst 60. Entscheidung des Auftraggebers vom
- * 29.09.2026: die Spalte wächst, statt die Breite als Dauerausnahme festzuschreiben; der
- * Preis sind 13 px Inhalt, und nur in der Stufe, die man bewusst wählt. REIN und exportiert,
+ * wächst sie mit, bis das Kategorie-Ziel auch in der BREITE `controlHeight` hält
+ * (`handschuh`: 72 Ziel + Haarlinie = 73 px). Entscheidung des Auftraggebers vom 29.09.2026: die
+ * Spalte wächst, statt die Breite als Dauerausnahme festzuschreiben. Seit der Boden 90 px ist
+ * (LLH-2279), greift das in keiner Stufe; die Regel bleibt für ein größeres Ziel. REIN und exportiert,
  * damit die Zusicherung ohne Rendern prüfbar ist (antds Seed im Vitest kennt die Staffel nicht).
  */
 export function railBreite(token: { controlHeight: number }): number {

@@ -119,9 +119,11 @@ describe('Kopfleiste · Stile', () => {
     // Literale, nicht aus `dichten` zurückgelesen. 73 = 72 px Ziel plus die 1-px-Haarlinie,
     // die in der `border-box`-Spalte von der Zielbreite abgeht.
     const t = (s: keyof typeof dichten) => ({ controlHeight: dichten[s].zeilenhoehe });
-    expect(railBreite(t('kompakt'))).toBe(64);
-    expect(railBreite(t('komfortabel'))).toBe(64);
-    expect(railBreite(t('handschuh'))).toBe(73);
+    expect(railBreite(t('kompakt'))).toBe(90);
+    expect(railBreite(t('komfortabel'))).toBe(90);
+    expect(railBreite(t('handschuh'))).toBe(90);
+    // Die Regel „die Spalte wächst mit dem Ziel“ bleibt, auch wenn der Boden sie heute überdeckt.
+    expect(railBreite({ controlHeight: 100 })).toBe(101);
   });
 
   it('das Ziel in der Rail-Spalte hält auf jeder Stufe die Steuerhöhe in der Breite', () => {

@@ -134,7 +134,7 @@ Etikett in der Rail MUST in die Rail passen, ohne abzuschneiden.
 
 #### Scenario: Rail
 - **WHEN** eine Person die Rail am Fükw sieht
-- **THEN** trägt die dritte Kategorie das Etikett „Betroffene“ oder eine Kurzform davon, vollständig sichtbar, und ihr zugänglicher Name lautet „Betroffene & Schäden“
+- **THEN** trägt die dritte Kategorie das Etikett „Betroffene“, ausgeschrieben und vollständig sichtbar, und ihr zugänglicher Name lautet „Betroffene & Schäden“
 
 #### Scenario: Kein doppelter Name
 - **WHEN** eine Person die Kategorie „Betroffene & Schäden“ öffnet

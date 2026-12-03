@@ -897,8 +897,10 @@ export const schriftskala = {
   textKlein: { groesse: 12, gewicht: 400, familie: 'text' },
   /** Augenbraue: 11 px (Boden, LLH-2044), 600, Versalien, Sperrung .08em, Farbe `schwach`. */
   augenbraue: { groesse: 11, gewicht: 600, familie: 'text', sperrung: '0.08em', versal: true },
-  /** Etikett unter dem Rail-Icon: 11 px Versalien, Sperrung .04em (LLH-2044, Rail 64 px). */
-  railEtikett: { groesse: 11, gewicht: 500, familie: 'text', sperrung: '0.04em', versal: true },
+  /** Etikett unter dem Rail-Icon: 11 px Versalien, Sperrung .04em (LLH-2044), in der schmalen
+   *  Display-Familie, damit die Kategorie voll dasteht: „KOMMUNIKATION“ 83 px in der 90-px-Rail
+   *  (LLH-2279; in der Textfamilie wären es 99 px). */
+  railEtikett: { groesse: 11, gewicht: 600, familie: 'display', sperrung: '0.04em', versal: true },
   /** Meta: Unterzeilen, Zeitpunkte, Zähler neben Text, in der Textschrift mit gleich breiten
    *  Ziffern (LLH-2046; vorher Mono). Eine reine Zahl, Zeit oder Kennung nimmt `monoFein`. */
   meta: { groesse: 11, gewicht: 400, familie: 'text', ziffern: 'tabellarisch' },
