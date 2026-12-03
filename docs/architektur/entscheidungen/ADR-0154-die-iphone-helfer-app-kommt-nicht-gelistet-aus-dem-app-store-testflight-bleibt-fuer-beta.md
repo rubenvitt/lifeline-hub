@@ -63,5 +63,6 @@ mit Zugriff auf einen Testserver erzeugen kann. Apple gibt je Version nur einmal
 Helfende mit einem stabilen Server installieren aus dem App Store, ohne TestFlight und ohne
 Ablauf; Alpha und Beta bleiben bei TestFlight. Jede Store-Version kostet einen Handgriff
 (Einladung, Notiz, Einreichen) und eine höhere `HELFER_VERSION`; neue Builds derselben Version
-erreichen den Store nicht. Die Website trägt eine Datenschutz- und eine Support-Seite der App.
+erreichen den Store nicht. Support-URL ist die Seite „Helfer-App“ der Website (LLH-2385) mit einem Abschnitt „Hilfe“, dazu
+kommt eine Datenschutzseite der App.
 Einen Review-Zugang ohne Handbestätigung klärt eine Folgeaufgabe.

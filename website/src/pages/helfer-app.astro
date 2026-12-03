@@ -1,56 +1,158 @@
 ---
 /**
- * Support-Seite der Helfer-App „Lifeline Helfer“ (LLH-2384, ADR-0154): Apple verlangt sie als
- * Support-URL im App-Store-Eintrag (`ios/Helfer/Store/support-url.txt`). Bezugswege wie
- * `docs/betrieb/helfer-app.md`, „Bezug und Installation“; Bedienung steht im Doku-Kapitel
- * „Helfer anmelden“, nicht hier. Anbieterangaben nur aus `src/daten/anbieter.ts`.
+ * Seite „Helfer-App“ (LLH-2385): beide Bezugswege der App „Lifeline Helfer“ als QR-Code, Knopf
+ * und Schritte, ohne laufende Einladung. Eine Organisation gibt Helfenden diese Adresse oder das
+ * gedruckte Blatt vorab; angemeldet wird erst im Einsatz mit dem QR der Einladung.
+ *
+ * Die Links sind eine Kopie aus `frontend/src/geraet/helferBezug.ts` (`daten/helfer-app.json`,
+ * Wächter `helferBezug.guard.test.ts`). Android hat drei Kanäle; die Wahl läuft im Browser über
+ * `hidden`, ohne Skript stehen alle drei untereinander. Gedruckt wird hell und nur der gewählte
+ * Kanal, ohne Kopfleiste und Knöpfe.
+ *
+ * Zugleich Support-URL der App im App Store (LLH-2384, ADR-0154, `ios/Helfer/Store/support-url.txt`):
+ * Apple verlangt dort einen Kontakt, darum der Abschnitt „Hilfe“ (nicht gedruckt). Anbieterangaben
+ * nur aus `src/daten/anbieter.ts`.
  */
 import Grundriss from '../layouts/Grundriss.astro';
 import Augenbraue from '../components/Augenbraue.astro';
+import Knopf from '../components/Knopf.astro';
+import Paneel from '../components/Paneel.astro';
+import QrCode from '../components/QrCode.astro';
+import bezug from '../daten/helfer-app.json';
 import { ANBIETER } from '../daten/anbieter';
+
+const VORGABE_KANAL = 'beta';
+
+/** Adresse ohne Schema in Stücken je „/“, damit sie nur dort umbricht (gedrucktes Blatt). */
+const stuecke = (url: string) =>
+  url
+    .replace(/^https:\/\//, '')
+    .split('/')
+    .map((teil, i, alle) => (i < alle.length - 1 ? `${teil}/` : teil));
 ---
 
 <Grundriss
-  titel="Lifeline Helfer · Lifeline Hub"
-  beschreibung="Die App für Helfende: Position an die Einsatzleitung melden und Aufträge empfangen."
+  titel="Helfer-App installieren · Lifeline Hub"
+  beschreibung="Die App „Lifeline Helfer“ auf iPhone und Android installieren: TestFlight-Link und APK je Kanal, als QR-Code und in drei Schritten."
 >
-  <section class="abschnitt">
-    <header class="abschnitt-kopf">
-      <Augenbraue mono>App für Helfende · iPhone und Android</Augenbraue>
-      <h1 class="ueberschrift">Lifeline Helfer</h1>
+  <section class="abschnitt helfer-kopf" aria-labelledby="helfer-titel">
+    <div class="abschnitt-kopf">
+      <Augenbraue ton="marke">Helfer-App</Augenbraue>
+      <h1 class="ueberschrift" id="helfer-titel">Lifeline Helfer installieren</h1>
       <p class="lauftext">
-        Mit Lifeline Helfer melden Helfende ihre Position an die Einsatzleitung ihrer Organisation
-        und empfangen Aufträge im Einsatz. Die App arbeitet nur mit der Einladung einer
-        Organisation, die ihre Einsätze mit Lifeline Hub führt.
+        Mit der App „Lifeline Helfer“ melden Helfende ihre Position an die Einsatzleitung und
+        empfangen Aufträge. Installieren geht jederzeit; angemeldet wird erst im Einsatz, mit dem
+        QR-Code der Einsatzleitung.
       </p>
-    </header>
+      <button class="druckknopf" type="button" data-drucken hidden>Drucken</button>
+    </div>
 
+    <div class="fugenraster wege">
+      <Paneel titel="iPhone" meta="TestFlight" als="h2">
+        <div class="weg">
+          <figure class="weg__code">
+            <QrCode text={bezug.testflight} bezeichnung="QR-Code: TestFlight-Link" />
+            <figcaption class="adresse">
+              {stuecke(bezug.testflight).map((teil) => (
+                <>
+                  <span>{teil}</span>
+                  <wbr />
+                </>
+              ))}
+            </figcaption>
+          </figure>
+          <div class="weg__text">
+            <ol class="schritte">
+              <li>„TestFlight“ aus dem App Store laden.</li>
+              <li>Den QR-Code mit der Kamera scannen oder „In TestFlight öffnen“ wählen.</li>
+              <li>„Lifeline Helfer“ installieren.</li>
+            </ol>
+            <p class="hinweis">Neue Stände bietet TestFlight an. Ein Stand läuft dort nach 90 Tagen ab.</p>
+            <div class="weg__knopf">
+              <Knopf href={bezug.testflight} extern>In TestFlight öffnen</Knopf>
+            </div>
+          </div>
+        </div>
+      </Paneel>
+
+      <Paneel titel="Android" meta="APK" als="h2">
+        <div class="kanal-kopf">
+          <p class="hinweis">Den Kanal wählen, auf dem der Server der Organisation läuft.</p>
+          <div class="kanalwahl" role="group" aria-label="Kanal" data-kanalwahl hidden>
+            {
+              bezug.android.map((k) => (
+                <button
+                  type="button"
+                  data-kanal-wahl={k.kanal}
+                  aria-pressed={String(k.kanal === VORGABE_KANAL)}
+                >
+                  {k.name}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+        {
+          bezug.android.map((k) => (
+            <div class="weg weg--kanal" data-kanal={k.kanal}>
+              <figure class="weg__code">
+                <QrCode text={k.url} bezeichnung={`QR-Code: APK, Kanal ${k.name}`} />
+                <figcaption class="adresse">
+                  {stuecke(k.url).map((teil) => (
+                    <>
+                      <span>{teil}</span>
+                      <wbr />
+                    </>
+                  ))}
+                </figcaption>
+              </figure>
+              <div class="weg__text">
+                <Augenbraue als="h3" mono>{`Kanal ${k.name}`}</Augenbraue>
+                <ol class="schritte">
+                  <li>Den QR-Code mit der Kamera scannen oder „APK laden“ wählen.</li>
+                  <li>
+                    Die geladene Datei öffnen und „Unbekannte Apps installieren“ für den Browser
+                    zulassen.
+                  </li>
+                  <li>„Lifeline Helfer“ installieren.</li>
+                </ol>
+                <p class="hinweis">
+                  Neue Stände holt die App selbst; während einer Anmeldung erst nach
+                  „Installieren“.
+                  {k.kanal === 'stabil' && ' Den Kanal gibt es ab dem ersten stabilen Release.'}
+                </p>
+                <div class="weg__knopf">
+                  <Knopf href={k.url}>{`APK laden · ${k.name}`}</Knopf>
+                </div>
+              </div>
+            </div>
+          ))
+        }
+      </Paneel>
+    </div>
+  </section>
+
+  <section class="abschnitt helfer-danach" aria-labelledby="helfer-danach">
+    <div class="abschnitt-kopf">
+      <Augenbraue als="h2">
+        <span id="helfer-danach">Danach</span>
+      </Augenbraue>
+      <p class="lauftext">
+        Im Einsatz den QR-Code der Einladung mit der Kamera scannen und „In Lifeline Helfer öffnen“
+        wählen, dann Anzeigename und Einheit oder Fahrzeug angeben. Die Einsatzleitung bestätigt
+        die Anmeldung. Die Schritte mit Bildern stehen im Kapitel{' '}
+        <a href="/doku/helfer-anmelden/">Helfer anmelden</a>.
+      </p>
+    </div>
+  </section>
+
+  <section class="abschnitt helfer-hilfe" aria-labelledby="helfer-hilfe">
+    <div class="abschnitt-kopf">
+      <Augenbraue als="h2">
+        <span id="helfer-hilfe">Hilfe</span>
+      </Augenbraue>
+    </div>
     <div class="rechtstext">
-      <h2>Installieren</h2>
-      <p>
-        Den Weg zur App nennt die eigene Organisation, meist auf dem Blatt „Helfer anmelden“ mit
-        dem QR-Code der Einladung. Wer den QR-Code ohne App scannt, sieht die Links unter „Noch
-        keine App?“.
-      </p>
-      <ul>
-        <li>
-          <strong>iPhone:</strong> aus dem App Store über den Link der Organisation (die App ist
-          dort nicht über die Suche zu finden) oder, für Test-Stände, über TestFlight.
-        </li>
-        <li>
-          <strong>Android:</strong> als Datei der Organisation von GitHub; danach hält sich die App
-          selbst aktuell.
-        </li>
-      </ul>
-
-      <h2>Anmelden und bedienen</h2>
-      <p>
-        Schritt für Schritt im Kapitel <a href="/doku/helfer-anmelden/">Helfer anmelden</a> der
-        Dokumentation: QR-Code scannen, Einheit oder Fahrzeug wählen, Ortung erlauben, auf die
-        Bestätigung warten, pausieren und abmelden.
-      </p>
-
-      <h2>Hilfe</h2>
       <ul>
         <li>
           <strong>Im Einsatz</strong> (Einladung, Bestätigung, Aufträge): die eigene
@@ -61,13 +163,229 @@ import { ANBIETER } from '../daten/anbieter';
             href={`mailto:${ANBIETER.email}`}>{ANBIETER.email}</a
           >.
         </li>
+        <li>
+          <strong>Datenschutz:</strong> was die App sendet und an wen, steht unter
+          <a href="/datenschutz/helfer-app/">Datenschutz der App</a>.
+        </li>
       </ul>
-
-      <h2>Datenschutz</h2>
-      <p>
-        Was die App sendet und an wen: <a href="/datenschutz/helfer-app/">Datenschutz der App</a>.
-      </p>
     </div>
   </section>
 </Grundriss>
 
+<script>
+  const wahl = document.querySelector<HTMLElement>('[data-kanalwahl]');
+  const knoepfe = document.querySelectorAll<HTMLButtonElement>('[data-kanal-wahl]');
+  const wege = document.querySelectorAll<HTMLElement>('[data-kanal]');
+
+  function zeigeKanal(kanal: string) {
+    knoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.kanalWahl === kanal)));
+    wege.forEach((weg) => {
+      weg.hidden = weg.dataset.kanal !== kanal;
+    });
+  }
+
+  if (wahl) {
+    wahl.hidden = false;
+    const vorgabe =
+      [...knoepfe].find((k) => k.getAttribute('aria-pressed') === 'true')?.dataset.kanalWahl ??
+      'beta';
+    zeigeKanal(vorgabe);
+    knoepfe.forEach((k) => k.addEventListener('click', () => zeigeKanal(k.dataset.kanalWahl ?? vorgabe)));
+  }
+
+  // Gedruckt wird hell, auch aus dem Nachtbetrieb; danach gilt wieder der gewählte Modus.
+  const wurzel = document.documentElement;
+  let modusVorDruck: string | null = null;
+  window.addEventListener('beforeprint', () => {
+    modusVorDruck = wurzel.getAttribute('data-theme');
+    wurzel.setAttribute('data-theme', 'light');
+  });
+  window.addEventListener('afterprint', () => {
+    if (modusVorDruck) wurzel.setAttribute('data-theme', modusVorDruck);
+  });
+
+  const drucken = document.querySelector<HTMLButtonElement>('[data-drucken]');
+  if (drucken) {
+    drucken.hidden = false;
+    drucken.addEventListener('click', () => window.print());
+  }
+</script>
+
+<style>
+  .helfer-kopf .abschnitt-kopf {
+    align-items: flex-start;
+  }
+
+  .druckknopf {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--lfh-steuer-rahmen);
+    background: transparent;
+    color: var(--lfh-text);
+    font: 600 14px var(--lfh-schrift-text);
+    cursor: pointer;
+  }
+  .druckknopf:hover {
+    border-color: var(--lfh-bedien);
+    color: var(--lfh-bedien-text);
+  }
+
+  .wege {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Das Fugenraster zeichnet die Linien; die Paneele bringen keinen eigenen Rahmen mit. */
+  .wege > :global(.paneel) {
+    border: 0;
+  }
+
+  .weg {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px 16px;
+  }
+  .weg[hidden] {
+    display: none;
+  }
+  .weg--kanal + .weg--kanal {
+    border-top: 1px solid var(--lfh-linie);
+  }
+
+  .weg__code {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 184px;
+    margin: 0;
+  }
+  .adresse {
+    font-family: var(--lfh-schrift-zahl);
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--lfh-gedaempft);
+  }
+  .adresse span {
+    white-space: nowrap;
+  }
+
+  .weg__text {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .schritte {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding-left: 22px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .schritte li::marker {
+    font-family: var(--lfh-schrift-zahl);
+    color: var(--lfh-gedaempft);
+  }
+  .hinweis {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--lfh-gedaempft);
+  }
+  .weg__knopf {
+    margin-top: 4px;
+  }
+
+  .kanal-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--lfh-linie);
+  }
+  .kanalwahl {
+    display: flex;
+    gap: 1px;
+    background: var(--lfh-linie);
+    border: 1px solid var(--lfh-steuer-rahmen);
+  }
+  .kanalwahl[hidden] {
+    display: none;
+  }
+  .kanalwahl button {
+    min-height: 36px;
+    min-width: 72px;
+    padding: 0 14px;
+    border: 0;
+    background: var(--lfh-paneel);
+    color: var(--lfh-gedaempft);
+    font: 500 13px var(--lfh-schrift-text);
+    cursor: pointer;
+  }
+  .kanalwahl button:hover {
+    color: var(--lfh-text);
+  }
+  .kanalwahl button[aria-pressed='true'] {
+    background: var(--lfh-bedien-flaeche);
+    color: var(--lfh-bedien-text);
+    box-shadow: inset 0 -2px 0 var(--lfh-bedien);
+  }
+
+  .helfer-danach .abschnitt-kopf {
+    margin-bottom: 0;
+  }
+
+  @media (min-width: 640px) {
+    .weg {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 24px;
+      padding: 24px 20px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .wege {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Druck: ein Blatt mit beiden Wegen, hell, ohne Bedienung ─────────────── */
+  @media print {
+    :global(body),
+    .wege > :global(.paneel) {
+      background: var(--lfh-paneel);
+    }
+    :global(.kopfleiste),
+    :global(.fuss),
+    :global(.sprung),
+    .druckknopf,
+    .kanal-kopf,
+    .weg__knopf {
+      display: none !important;
+    }
+    .abschnitt {
+      padding: 0;
+    }
+    .helfer-kopf .abschnitt-kopf {
+      margin-bottom: 20px;
+    }
+    .wege {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .weg {
+      flex-direction: column;
+      padding: 16px;
+      break-inside: avoid;
+    }
+    .helfer-danach {
+      padding-top: 20px;
+      border-top: 0;
+    }
+    .helfer-hilfe {
+      display: none;
+    }
+  }
+</style>

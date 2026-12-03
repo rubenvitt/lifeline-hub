@@ -32,7 +32,9 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   `src/daten/module.json` (aus `frontend/src/einsatz/modulRegistry.ts`, Name und Beschreibung
   wörtlich), `src/components/Bildmarke.astro` (aus `frontend/src/marke/bildmarkeGeometrie.ts`),
   `src/daten/gruppen.ts` (aus `frontend/src/hilfe/gruppen.ts`), `src/daten/bereiche.ts` (aus
-  `frontend/src/hilfe/bereiche.ts`, Bereiche und Kurztext) und `public/schriften/` samt
+  `frontend/src/hilfe/bereiche.ts`, Bereiche und Kurztext), `src/daten/helfer-app.json` (aus
+  `frontend/src/geraet/helferBezug.ts`, TestFlight-Link und APK je Kanal; Wächter
+  `frontend/src/geraet/helferBezug.guard.test.ts`, LLH-2385) und `public/schriften/` samt
   Lizenztexten (aus `frontend/src/assets/fonts/`). Wer dort eine Rolle, ein Modul, eine
   Lesergruppe, die Marke oder einen Schnitt ändert, zieht es hier nach. Die Modulliste prüft
   `frontend/src/einsatz/websiteModule.guard.test.ts` gegen die Registry (LLH-1378): Bereich,
@@ -75,11 +77,17 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   Collections wie die Seiten (Startseite, Doku, Architektur, Entscheidungen), ohne
   `@astrojs/sitemap`. Absolute Adressen aus `site` in `astro.config.mjs`; `public/robots.txt`
   nennt die Sitemap. Wer eine neue Seite oder Seitenfamilie anlegt, nimmt sie dort auf.
-- **Helfer-App** (LLH-2384, ADR-0154): `/helfer-app/` (Support-URL) und
-  `/datenschutz/helfer-app/` (Datenschutz-URL) stehen so im App-Store-Eintrag
-  (`ios/Helfer/Store/`); Adressen nie ändern, ohne den Eintrag nachzuziehen. Anbieterangaben nur
-  in `src/daten/anbieter.ts`; ohne E-Mail bricht der Build ab. Inhalt der Datenschutzseite nach den
-  Regeln der App (ADR-0101): wer an der App ändert, was sie sendet, prüft die Seite.
+- **Helfer-App** (`src/pages/helfer-app.astro`, LLH-2385): Bezugswege der App „Lifeline Helfer“
+  ohne Einladung. Die QR-Codes rechnet `src/daten/qr.ts` beim Bauen (Paket `qrcode`, exakt
+  gepinnt; nur die Matrix, das SVG zeichnet `components/QrCode.astro`), immer schwarz auf weiß,
+  auch im Nachtbetrieb. Die Kanalwahl läuft im Browser über `hidden`; ohne Skript stehen alle
+  Kanäle da. Gedruckt wird hell (`beforeprint`) und nur der gewählte Kanal.
+- **App-Store-Eintrag der Helfer-App** (LLH-2384, ADR-0154): `/helfer-app/` (Support-URL, darum
+  mit Abschnitt „Hilfe“) und `/datenschutz/helfer-app/` (Datenschutz-URL) stehen so im
+  App-Store-Eintrag (`ios/Helfer/Store/`); Adressen nie ändern, ohne den Eintrag nachzuziehen.
+  Anbieterangaben nur in `src/daten/anbieter.ts`; ohne E-Mail bricht der Build ab. Inhalt der
+  Datenschutzseite nach den Regeln der App (ADR-0101): wer an der App ändert, was sie sendet,
+  prüft die Seite.
 - **Gestaltung wie die App** (`frontend/AGENTS.md`, Gestaltungssprache): Nachtbetrieb ist
   Vorgabe, Radius 0, Fugenraster, Rot bedient nichts, Zahlen in Mono. Schriften nur lokal,
   kein CDN.

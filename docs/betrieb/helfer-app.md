@@ -45,8 +45,14 @@ Eine Organisation gibt Helfenden zwei feste Links, auch als QR-Code; die Seite h
 Einladung (`/helfer`, `frontend/src/geraet/helferBezug.ts`) zeigt beide unter „Noch keine App?“
 (LLH-2373, [ADR-0150](../architektur/entscheidungen/ADR-0150-helfende-bekommen-die-helfer-app-ueber-einen-oeffentlichen-testflight-link-und-apk-kanaele-mit-selbst-updater.md);
 App Store LLH-2384, [ADR-0154](../architektur/entscheidungen/ADR-0154-die-iphone-helfer-app-kommt-nicht-gelistet-aus-dem-app-store-testflight-bleibt-fuer-beta.md)).
-Öffentliche Seite der App mit Kontakt (Support-URL im Store): `https://lifeline-hub.de/helfer-app/`,
-Datenschutz: `https://lifeline-hub.de/datenschutz/helfer-app/` (Website, `website/src/daten/anbieter.ts`).
+Vorab, ohne laufende Einladung, gibt sie die Seite **„Helfer-App“ der Website** weiter
+(`https://lifeline-hub.de/helfer-app/`, LLH-2385): TestFlight-Link und die feste APK je Kanal
+(Wahl Stabil, Beta, Alpha; Vorgabe Beta), je als QR-Code mit drei Schritten, druckbar als Blatt
+mit dem gewählten Kanal. Die Weiche verweist mit „Installationsanleitung“ dorthin. Die Links der
+Website sind eine Kopie (`website/src/daten/helfer-app.json`); ändert sich ein Link in
+`helferBezug.ts`, schlägt der Wächter `helferBezug.guard.test.ts` an, bis die Kopie nachgezogen ist.
+Dieselbe Seite ist mit ihrem Abschnitt „Hilfe“ die Support-URL im App Store; Datenschutz:
+`https://lifeline-hub.de/datenschutz/helfer-app/` (Anbieterangaben in `website/src/daten/anbieter.ts`).
 
 - **iPhone, stabiler Server:** aus dem **App Store**, „nicht gelistet“: nur über den Link
   `https://apps.apple.com/app/id6838950939`, nicht in Suche und Charts, ohne TestFlight und ohne
