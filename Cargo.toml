@@ -347,6 +347,10 @@ name = "instanz_lebensende"
 path = "tests/instanz_lebensende.rs"
 
 [[test]]
+name = "instanz_helfer_vermittlung"
+path = "tests/instanz_helfer_vermittlung.rs"
+
+[[test]]
 name = "instanz_mitarbeit_nachtrag"
 path = "tests/instanz_mitarbeit_nachtrag.rs"
 
