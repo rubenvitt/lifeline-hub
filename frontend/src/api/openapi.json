@@ -12264,6 +12264,25 @@
           }
         }
       },
+      "HelferGeraetEinladungStand": {
+        "type": "object",
+        "description": "Stand des gültigen Org-QR (`GET /api/helper-devices/invitations`): wann er erstellt wurde und\nwie oft er eingelöst ist. Den Code trägt nur die Antwort auf das Anlegen.",
+        "required": [
+          "created_at",
+          "redemptions"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "Erstellt, UTC im SQLite-Format."
+          },
+          "redemptions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wie oft ein Antrag den Code eingelöst hat."
+          }
+        }
+      },
       "HelferGeraetEinsatz": {
         "type": "object",
         "description": "Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn\nund führende Stelle, kein weiterer Einsatzkopf.",
@@ -12383,7 +12402,8 @@
           "helpers",
           "tracking_enabled",
           "person_tracking_allowed",
-          "enrollment_open"
+          "enrollment_open",
+          "relay_supported"
         ],
         "properties": {
           "enrollment_open": {
@@ -12406,9 +12426,20 @@
               }
             ]
           },
+          "led_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nur am Spiegel: Name der führenden Gegenstelle."
+          },
           "person_tracking_allowed": {
             "type": "boolean",
             "description": "„Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu."
+          },
+          "relay_supported": {
+            "type": "boolean",
+            "description": "Eine Anmeldung aus der App lässt sich vermitteln: an einem eigenen Einsatz immer, an einem\nSpiegel nur, wenn die Heimat sie vermitteln kann (`vermittlung::hub::is_vermittelbar`)."
           },
           "tracking_enabled": {
             "type": "boolean",

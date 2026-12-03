@@ -192,8 +192,8 @@ function berlinNaechste(stunde: number, minute: number): Date {
 /**
  * Eine FREMDE Rhythmusänderung ordnet vorhandene Karten nicht unter dem Cursor um. Die
  * geänderte Karte steht in der MITTE (die Server-Ordnung stellte sie nach oben), und gemessen
- * werden Oberkante und Höhe JEDER Karte: „Inhalt frisch" darf die geänderte Karte nicht höher
- * machen.
+ * werden Oberkante und Höhe JEDER Karte: „Inhalt frisch" macht die geänderte Karte höchstens um
+ * den Knopf „Ablösung vollziehen“ höher, der erscheint, sobald sie ansteht (LLH-2418, A6).
  *
  * GEGEN DIE UHR (LFH-708): Die Zeitspalte zeigt die Fälligkeit als `HHmm`, wenn sie heute liegt,
  * sonst als `DDHHmm`. Kurz vor Mitternacht liegen alle Fälligkeiten auf dem nächsten Tag. Mit
@@ -312,16 +312,31 @@ test.describe('fremde Rhythmusänderung', () => {
 
         const nachher = { namen: await namen(), oben: await oberkanten(), hoehe: await hoehen() };
         expect(nachher.namen, 'keine Karte hat ihren Platz gewechselt').toEqual(vorher.namen);
-        vorher.oben.forEach((y, i) =>
+        // Die mittlere Karte steht jetzt an: sie trägt den Knopf „Ablösung vollziehen“ (LLH-2418,
+        // A6). Wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst sie um ihn, und
+        // nur um ihn; die Karte darunter rückt um genau diesen Zuwachs (Ausnahme in
+        // `frontend/AGENTS.md`, „Live-Updates springen nicht unter dem Cursor“). Alles andere
+        // steht still.
+        const knopf = (await mitte
+          .getByRole('button', { name: 'Ablösung vollziehen', exact: true })
+          .boundingBox())!;
+        const zuwachs = nachher.hoehe[1] - vorher.hoehe[1];
+        expect(zuwachs, 'die mittlere Karte wird nicht kleiner').toBeGreaterThanOrEqual(-SUBPIXEL);
+        expect(
+          zuwachs,
+          `Zuwachs ${zuwachs}px höchstens Knopf (${knopf.height}px) und Abstand`,
+        ).toBeLessThanOrEqual(knopf.height + 2 * 16 + 8);
+        const erwartetOben = [vorher.oben[0], vorher.oben[1], vorher.oben[2] + zuwachs];
+        erwartetOben.forEach((y, i) =>
           expect(
             Math.abs(nachher.oben[i] - y),
-            `Karte ${i + 1}: vorher y=${y}, mit Banner y=${nachher.oben[i]}`,
+            `Karte ${i + 1}: erwartet y=${y}, mit Banner y=${nachher.oben[i]}`,
           ).toBeLessThanOrEqual(SUBPIXEL),
         );
-        vorher.hoehe.forEach((h, i) =>
+        [0, 2].forEach((i) =>
           expect(
-            Math.abs(nachher.hoehe[i] - h),
-            `Karte ${i + 1}: vorher ${h}px hoch, mit Banner ${nachher.hoehe[i]}px`,
+            Math.abs(nachher.hoehe[i] - vorher.hoehe[i]),
+            `Karte ${i + 1}: vorher ${vorher.hoehe[i]}px hoch, mit Banner ${nachher.hoehe[i]}px`,
           ).toBeLessThanOrEqual(SUBPIXEL),
         );
         const breite = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -351,7 +366,9 @@ test.describe('fremde Rhythmusänderung', () => {
  * 390 px in `komfortabel` (252 px Inhalt) und `handschuh` (226 px Inhalt).
  */
 for (const dichte of ['komfortabel', 'handschuh'] as const) {
-  test(`Ablösung (mobil, ${dichte}): der längste Rhythmus bleibt einzeilig`, async ({ page }) => {
+  test(`Ablösung (mobil, ${dichte}): die längste Schichtlänge bleibt einzeilig`, async ({
+    page,
+  }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await anmelden(page, { startseite: false });
@@ -389,8 +406,8 @@ for (const dichte of ['komfortabel', 'handschuh'] as const) {
     await post('reliefs', { einheit_id: einheit.id }, 'Schicht');
 
     await ladeInDichte(page, `/einsaetze/${einsatzId}/abloesung`, dichte);
-    const zeile = page.locator('[data-lfh="abloesung-rhythmus"]');
-    await expect(zeile).toHaveText('Rhythmus 167 h 59 min (Vorgabe Einsatz)');
+    const zeile = page.locator('[data-lfh="abloesung-takt"]');
+    await expect(zeile).toHaveText('Schichtlänge 167 h 59 min (Einsatz)');
     await schriftenGeladen(page);
 
     const mass = await zeile.evaluate((el) => ({
@@ -399,17 +416,17 @@ for (const dichte of ['komfortabel', 'handschuh'] as const) {
     }));
     expect(
       mass.hoehe,
-      `Rhythmuszeile ${mass.hoehe}px bei Zeilenhöhe ${mass.zeilenhoehe}px`,
+      `Schichtlängenzeile ${mass.hoehe}px bei Zeilenhöhe ${mass.zeilenhoehe}px`,
     ).toBeLessThanOrEqual(mass.zeilenhoehe + SUBPIXEL);
     // Gekürzt wird höchstens das Quellenwort, nie der Wert (LLH-1122).
     const kanten = await zeile.evaluate((el) => {
-      const wert = el.querySelector('[data-lfh="abloesung-rhythmus-wert"]')!;
+      const wert = el.querySelector('[data-lfh="abloesung-takt-wert"]')!;
       return {
         wertRechts: wert.getBoundingClientRect().right,
         zeileRechts: el.getBoundingClientRect().right,
       };
     });
     expect(kanten.wertRechts).toBeLessThanOrEqual(kanten.zeileRechts + SUBPIXEL);
-    await expect(zeile).toHaveAttribute('title', 'Rhythmus 167 h 59 min (Vorgabe Einsatz)');
+    await expect(zeile).toHaveAttribute('title', 'Schichtlänge 167 h 59 min (Einsatz)');
   });
 }

@@ -201,3 +201,40 @@ describe('SchichtplanBlockDialog · Als nächsten Block kopieren (LLH-1584)', ()
     expect(screen.queryByRole('button', { name: 'Als nächsten Block kopieren' })).toBeNull();
   });
 });
+
+describe('SchichtplanBlockDialog · „nicht am Posten“ trägt den Ausweg (LLH-2418, A5)', () => {
+  it('der Knopf „Wechsel vollziehen“ steht beim Befund, nicht unten', async () => {
+    const onWechsel = vi.fn();
+    const b = block({
+      personen: [
+        {
+          personal_id: 21,
+          name: 'Cora',
+          befunde: [{ art: 'abweichung' }],
+        } as unknown as NonNullable<SchichtplanBlock['personen']>[number],
+      ],
+      personen_anzahl: 1,
+    });
+    const { dialog } = zeige(b, { onWechsel });
+    const befunde = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-befunde"]')!;
+    expect(befunde).toHaveTextContent('Cora: nicht am Posten');
+    const knoepfe = dialog.querySelectorAll('[data-lfh="schichtplan-block-wechsel"]');
+    expect(knoepfe).toHaveLength(1);
+    expect(befunde).toContainElement(knoepfe[0] as HTMLElement);
+    await userEvent.click(within(befunde).getByRole('button', { name: 'Wechsel vollziehen' }));
+    expect(onWechsel).toHaveBeenCalledWith(b);
+  });
+
+  it('an einer Einheit heißt der Ausweg „Ablösung vollziehen“', () => {
+    const { dialog } = zeige(block(), { onWechsel: vi.fn(), wechselText: 'Ablösung vollziehen' });
+    const knopf = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-wechsel"]')!;
+    expect(knopf).toHaveTextContent('Ablösung vollziehen');
+  });
+
+  it('ohne Befund bleibt „Wechsel vollziehen“ bei den Knöpfen unten', () => {
+    const { dialog } = zeige(block(), { onWechsel: vi.fn() });
+    const knopf = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-wechsel"]')!;
+    expect(knopf).toHaveTextContent('Wechsel vollziehen');
+    expect(dialog.querySelector('[data-lfh="schichtplan-block-befunde"]')).toBeNull();
+  });
+});

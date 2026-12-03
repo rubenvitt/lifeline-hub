@@ -90,7 +90,9 @@ describe('Schichtmodell-Formular (LLH-1122)', () => {
     expect(formatRegel({ ...hochwasser, mindestdauer_minuten: 0 }, taktisch)).toBe(
       'Wechsel 0600/1800',
     );
-    expect(formatRegel({ typ: 'rhythmus', rhythmus_minuten: 720 }, taktisch)).toBe('Rhythmus 12 h');
+    expect(formatRegel({ typ: 'rhythmus', rhythmus_minuten: 720 }, taktisch)).toBe(
+      'Schichtlänge 12 h',
+    );
     expect(formatRegelKurz(hochwasser, taktisch)).toBe('Wechsel 0600/1800');
     expect(formatRegelKurz({ typ: 'rhythmus', rhythmus_minuten: 450 }, taktisch)).toBe(
       '7 h 30 min',

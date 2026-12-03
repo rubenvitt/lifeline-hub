@@ -84,7 +84,7 @@ describe('SchichtmodelleTab (LLH-1122)', () => {
     expect(within(zeile).getByText('Demo')).toBeInTheDocument();
     const vorgabe = screen.getByText('Sanitätsdienst').closest('tr')!;
     expect(vorgabe).toHaveTextContent('Vorgabe der Organisation');
-    expect(vorgabe).toHaveTextContent('Rhythmus 6 h');
+    expect(vorgabe).toHaveTextContent('Schichtlänge 6 h');
   });
 
   describe('Zeitdarstellung (LLH-1437)', () => {
@@ -156,7 +156,7 @@ describe('SchichtmodelleTab (LLH-1122)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Schichtmodell anlegen' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung' }), 'SanD');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Rhythmus' }), '6');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }), '6');
     const kopf = within(dialog).getByRole('button', { name: /Vorwarnung/ });
     await userEvent.click(kopf);
     // „45“ sind 45 Stunden: mehr als ein Tag.
@@ -186,7 +186,7 @@ describe('SchichtmodelleTab (LLH-1122)', () => {
     renderMitProviders(<SchichtmodelleTab />);
     await zeilenaktion('Sanitätsdienst', 'Bearbeiten');
     const dialog = await screen.findByRole('dialog');
-    const rhythmus = within(dialog).getByRole('textbox', { name: 'Rhythmus' });
+    const rhythmus = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
     expect(rhythmus).toHaveValue('6 h');
     await userEvent.clear(rhythmus);
     await userEvent.type(rhythmus, '8');
@@ -272,7 +272,7 @@ describe('SchichtmodelleTab (LLH-1122)', () => {
       server.use(meHandler(adminFixture({ system_rolle: 'keiner' })));
       renderMitProviders(<SchichtmodelleTab />);
       const zeile = (await screen.findByText('Sanitätsdienst')).closest('tr')!;
-      erwarteBrowsermenue(within(zeile).getByText('Rhythmus 6 h'));
+      erwarteBrowsermenue(within(zeile).getByText('Schichtlänge 6 h'));
     });
   });
 });

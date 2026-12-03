@@ -2,7 +2,15 @@
  * Reiner Kern des Bereichs „Helfer“ der Geräte-Sektion (Helfer-App, Spec
  * `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`, „Oberfläche“).
  */
-import type { HelferAnzeige, HelferStatus, HelferZiel } from '../../api/types';
+import type { HelferBestaetigungBody } from '../../api/helfer';
+import type {
+  EinsatzPersonal,
+  HelferAnzeige,
+  HelferStatus,
+  HelferUebersicht,
+  HelferZiel,
+  Qualifikation,
+} from '../../api/types';
 
 /** Gültigkeit einer Einladung: Vorgabe 4 h, höchstens 72 h (Spiegel von `einladung::VORGABE_MINUTEN`). */
 export const EINLADUNG_VORGABE_MINUTEN = 4 * 60;
@@ -86,6 +94,57 @@ export function suggestPerson(
   return treffer.length === 1 ? treffer[0].id : null;
 }
 
+/**
+ * Die nicht entlassene Kraft des Einsatzes, die genau so heißt wie der Helfer (getrimmt, ohne
+ * Groß- und Kleinschreibung); bei mehreren die erste. Grundlage des Hinweises „Gleicher Name im
+ * Einsatz“, damit „Als Kraft aufnehmen“ niemanden doppelt anlegt.
+ */
+export function namensTreffer(
+  name: string,
+  kraefte: readonly EinsatzPersonal[],
+): EinsatzPersonal | null {
+  const gesucht = normalisiere(name);
+  if (!gesucht) return null;
+  return kraefte.find((k) => k.beendet_at == null && normalisiere(k.name) === gesucht) ?? null;
+}
+
+/**
+ * Vorgabe der Funktion einer aufgenommenen Kraft, wie der Server sie ohne Angabe wählt
+ * (`helfer::bestaetigung::funktion_aus_profil`, LLH-2391): die erste Qualifikation des Profils in
+ * Katalogreihenfolge (`sortier`, `id`; Groß- und Kleinschreibung egal, Schreibweise des Katalogs),
+ * sonst die erste des Profils.
+ */
+export function funktionVorgabe(
+  profil: readonly string[],
+  katalog: readonly Qualifikation[],
+): string | undefined {
+  const klein = profil.map((q) => q.trim().toLocaleLowerCase('de'));
+  const sortiert = [...katalog].sort((a, b) => a.sortier - b.sortier || a.id - b.id);
+  const treffer = sortiert.find((k) => klein.includes(k.label.trim().toLocaleLowerCase('de')));
+  if (treffer) return treffer.label;
+  const erste = profil[0]?.trim();
+  return erste || undefined;
+}
+
+/** Die Kraft eines Helfers im Dialog „Helfer bestätigen“ (Body: `admit`, `person_id`, `personal_id`). */
+export type KraftWahl = 'aufnehmen' | 'vorhanden' | 'stammdaten' | 'keine';
+
+export const KRAFT_OPTIONEN: readonly { wert: KraftWahl; label: string }[] = [
+  { wert: 'aufnehmen', label: 'Als Kraft aufnehmen' },
+  { wert: 'vorhanden', label: 'Vorhandene Kraft' },
+  { wert: 'stammdaten', label: 'Aus Stammdaten' },
+  { wert: 'keine', label: 'Keine' },
+];
+
+/**
+ * Vorwahl der Kraft: die zugeordnete Person bleibt („Vorhandene Kraft“); ein Wartender wird als
+ * Kraft aufgenommen; ein angemeldeter Helfer ohne Kraft bekommt beim Ändern nicht still eine.
+ */
+export function kraftVorgabe(h: Pick<HelferAnzeige, 'state' | 'person'>): KraftWahl {
+  if (h.person) return 'vorhanden';
+  return h.state === 'aktiv' ? 'keine' : 'aufnehmen';
+}
+
 /** Ob zwei Ziele dasselbe meinen. */
 export function gleichesZiel(a: HelferZiel | null | undefined, b: HelferZiel | null | undefined) {
   return a != null && b != null && a.kind === b.kind && a.id === b.id;
@@ -114,4 +173,46 @@ export function zielText(ziel: HelferZiel | null | undefined): string {
 /** Auswahlwert eines Ziels: `unit:<id>` bzw. `vehicle:<id>`; leer ohne Ziel. */
 export function zielSchluessel(ziel: HelferZiel | null | undefined): string | undefined {
   return ziel ? `${ziel.kind}:${ziel.id}` : undefined;
+}
+
+/**
+ * Körper für „Alle bestätigen“: jede Person als Kraft mit den Vorgaben des Servers (`admit: {}`),
+ * gebunden an das Wunschziel, das die Liste zeigt (409 `target_changed`, LLH-2194). Ortungsgerät
+ * nur mit Wunsch, Ortung der Organisation und Ziel; ist das Ziel schon belegt, lehnt der Server
+ * mit 409 ab und die Person wartet weiter.
+ */
+export function alleBestaetigenKoerper(
+  h: HelferAnzeige,
+  uebersicht: Pick<HelferUebersicht, 'tracking_enabled'>,
+): HelferBestaetigungBody {
+  return {
+    admit: {},
+    ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
+    is_tracker: h.wants_tracking && uebersicht.tracking_enabled && h.target != null,
+  };
+}
+
+/**
+ * Wen „Alle bestätigen“ schickt: nicht, wer so heißt wie eine Kraft des Einsatzes
+ * ({@link namensTreffer}) oder wie ein Wartender davor in derselben Runde (der als Kraft
+ * aufgenommen wird). Diese warten weiter und gehen durch den Dialog, sonst stünde dieselbe Person
+ * zweimal im Einsatz.
+ */
+export function teileAlleBestaetigen(
+  wartende: readonly HelferAnzeige[],
+  kraefte: readonly EinsatzPersonal[],
+): { senden: HelferAnzeige[]; namensgleich: HelferAnzeige[] } {
+  const senden: HelferAnzeige[] = [];
+  const namensgleich: HelferAnzeige[] = [];
+  const schonInDerRunde = new Set<string>();
+  for (const h of wartende) {
+    const name = normalisiere(h.display_name);
+    if (namensTreffer(h.display_name, kraefte) || (name && schonInDerRunde.has(name))) {
+      namensgleich.push(h);
+    } else {
+      senden.push(h);
+      if (name) schonInDerRunde.add(name);
+    }
+  }
+  return { senden, namensgleich };
 }

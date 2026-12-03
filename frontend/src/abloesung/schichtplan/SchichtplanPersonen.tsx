@@ -1,8 +1,8 @@
 import { useDraggable } from '@dnd-kit/core';
-import { Input, Typography } from 'antd';
+import { Button, Input, Typography } from 'antd';
 import { useId, useMemo, useState } from 'react';
 import { Textstufe, useRollen } from '../../components/instrument';
-import { IconMenue } from '../../icons';
+import { IconChevronRunter, IconMenue } from '../../icons';
 import { PERSONEN_GRUPPEN, type PersonOption } from './schichtplanZeilen';
 
 /**
@@ -12,6 +12,9 @@ import { PERSONEN_GRUPPEN, type PersonOption } from './schichtplanZeilen';
  * (`touch-action: none`), damit es auch auf dem Führungs-Tablet zieht. Die Zeilen sind keine
  * Tastaturziele: den Weg ohne Ziehen trägt das Feld „Personen“ im Blockdialog (WCAG 2.5.7), wie
  * in der Gliederung (`pages/einsatzabschnitte/GliederungDrag.tsx`).
+ *
+ * Unter der Seitenleisten-Breite (Tablet) steht die Leiste zugeklappt unter dem Raster, damit das
+ * Raster die Breite bekommt (LLH-2418, A5); aufgeklappt zieht sie wie sonst.
  */
 
 /** Daten einer gezogenen Person. */
@@ -25,11 +28,18 @@ interface SchichtplanPersonenProps {
   optionen: readonly PersonOption[] | null;
   /** Grund, warum niemand gezogen werden kann (Modul Personal, Schreibrecht). */
   gesperrt?: string;
+  /** Zugeklappt mit Knopf „Personen“ beginnen (unter dem Raster, Tablet). */
+  klappbar?: boolean;
 }
 
-export default function SchichtplanPersonen({ optionen, gesperrt }: SchichtplanPersonenProps) {
+export default function SchichtplanPersonen({
+  optionen,
+  gesperrt,
+  klappbar = false,
+}: SchichtplanPersonenProps) {
   const { token, rollen } = useRollen();
   const [suche, setSuche] = useState('');
+  const [offen, setOffen] = useState(!klappbar);
   const gefiltert = useMemo(() => {
     const s = suche.trim().toLocaleLowerCase('de');
     return (optionen ?? []).filter((o) => !s || o.name.toLocaleLowerCase('de').includes(s));
@@ -48,8 +58,29 @@ export default function SchichtplanPersonen({ optionen, gesperrt }: SchichtplanP
         minWidth: 0,
       }}
     >
-      <Typography.Text strong>Personen</Typography.Text>
-      {gesperrt ? (
+      {klappbar ? (
+        <Button
+          type="text"
+          aria-expanded={offen}
+          data-lfh="schichtplan-personen-klappe"
+          onClick={() => setOffen((o) => !o)}
+          style={{ justifyContent: 'space-between', fontWeight: 600, paddingInline: 0 }}
+          iconPlacement="end"
+          icon={
+            <span
+              aria-hidden="true"
+              style={{ display: 'inline-flex', transform: offen ? 'rotate(180deg)' : undefined }}
+            >
+              <IconChevronRunter />
+            </span>
+          }
+        >
+          Personen
+        </Button>
+      ) : (
+        <Typography.Text strong>Personen</Typography.Text>
+      )}
+      {!offen ? null : gesperrt ? (
         <Typography.Text type="secondary" data-lfh="schichtplan-personen-sperre">
           {gesperrt}
         </Typography.Text>
