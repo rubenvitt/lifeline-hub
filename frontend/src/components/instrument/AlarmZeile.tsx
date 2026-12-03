@@ -89,7 +89,7 @@ function alarmMass(groesse: AlarmGroesse, steuerHoehe: number): AlarmMass {
 }
 
 interface AlarmZeileProps {
-  daten: Pick<WasBrennt, 'eintraege' | 'stand' | 'fehlend'>;
+  daten: Pick<WasBrennt, 'eintraege' | 'stand' | 'fehlend'> & Partial<Pick<WasBrennt, 'gesperrt'>>;
   /** Sprungziel je Eintrag; `undefined` = ohne Link. Am Monitor weggelassen. */
   ziel?: (e: AlarmEintrag) => string | undefined;
   groesse?: AlarmGroesse;
@@ -128,6 +128,12 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
   const eintragHoehe = mass.eintrag;
   const abstand = mass.abstand;
   const { eintraege, stand, fehlend } = daten;
+  // Gesperrte Module gedämpft nennen (LLH-2277), nicht am Lagemonitor (`gross`): dort sind
+  // Quellen bewusst ausgeblendet.
+  const ohne =
+    groesse !== 'gross' && daten.gesperrt && daten.gesperrt.length > 0
+      ? `ohne ${daten.gesperrt.join(', ')}`
+      : null;
 
   const reiheRef = useRef<HTMLDivElement>(null);
   const messRef = useRef<HTMLDivElement>(null);
@@ -320,6 +326,15 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
         {hinweis && (
           <span data-lfh="alarm-hinweis" title={hinweis} style={hinweisStil}>
             {hinweis}
+          </span>
+        )}
+        {ohne && (
+          <span
+            data-lfh="alarm-gesperrt"
+            title={ohne}
+            style={{ ...hinweisStil, color: rollen.gedaempft, flex: '0 1 auto' }}
+          >
+            {ohne}
           </span>
         )}
       </div>
