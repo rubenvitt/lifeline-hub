@@ -3,7 +3,14 @@
  * `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`, „Oberfläche“).
  */
 import type { HelferBestaetigungBody } from '../../api/helfer';
-import type { HelferAnzeige, HelferStatus, HelferUebersicht, HelferZiel } from '../../api/types';
+import type {
+  EinsatzPersonal,
+  HelferAnzeige,
+  HelferStatus,
+  HelferUebersicht,
+  HelferZiel,
+  Qualifikation,
+} from '../../api/types';
 
 /** Gültigkeit einer Einladung: Vorgabe 4 h, höchstens 72 h (Spiegel von `einladung::VORGABE_MINUTEN`). */
 export const EINLADUNG_VORGABE_MINUTEN = 4 * 60;
@@ -85,6 +92,57 @@ export function suggestPerson(
   const wort = erstesWort(displayName);
   const treffer = kraefte.filter((k) => erstesWort(k.name) === wort);
   return treffer.length === 1 ? treffer[0].id : null;
+}
+
+/**
+ * Die nicht entlassene Kraft des Einsatzes, die genau so heißt wie der Helfer (getrimmt, ohne
+ * Groß- und Kleinschreibung); bei mehreren die erste. Grundlage des Hinweises „Gleicher Name im
+ * Einsatz“, damit „Als Kraft aufnehmen“ niemanden doppelt anlegt.
+ */
+export function namensTreffer(
+  name: string,
+  kraefte: readonly EinsatzPersonal[],
+): EinsatzPersonal | null {
+  const gesucht = normalisiere(name);
+  if (!gesucht) return null;
+  return kraefte.find((k) => k.beendet_at == null && normalisiere(k.name) === gesucht) ?? null;
+}
+
+/**
+ * Vorgabe der Funktion einer aufgenommenen Kraft, wie der Server sie ohne Angabe wählt
+ * (`helfer::bestaetigung::funktion_aus_profil`, LLH-2391): die erste Qualifikation des Profils in
+ * Katalogreihenfolge (`sortier`, `id`; Groß- und Kleinschreibung egal, Schreibweise des Katalogs),
+ * sonst die erste des Profils.
+ */
+export function funktionVorgabe(
+  profil: readonly string[],
+  katalog: readonly Qualifikation[],
+): string | undefined {
+  const klein = profil.map((q) => q.trim().toLocaleLowerCase('de'));
+  const sortiert = [...katalog].sort((a, b) => a.sortier - b.sortier || a.id - b.id);
+  const treffer = sortiert.find((k) => klein.includes(k.label.trim().toLocaleLowerCase('de')));
+  if (treffer) return treffer.label;
+  const erste = profil[0]?.trim();
+  return erste || undefined;
+}
+
+/** Die Kraft eines Helfers im Dialog „Helfer bestätigen“ (Body: `admit`, `person_id`, `personal_id`). */
+export type KraftWahl = 'aufnehmen' | 'vorhanden' | 'stammdaten' | 'keine';
+
+export const KRAFT_OPTIONEN: readonly { wert: KraftWahl; label: string }[] = [
+  { wert: 'aufnehmen', label: 'Als Kraft aufnehmen' },
+  { wert: 'vorhanden', label: 'Vorhandene Kraft' },
+  { wert: 'stammdaten', label: 'Aus Stammdaten' },
+  { wert: 'keine', label: 'Keine' },
+];
+
+/**
+ * Vorwahl der Kraft: die zugeordnete Person bleibt („Vorhandene Kraft“); ein Wartender wird als
+ * Kraft aufgenommen; ein angemeldeter Helfer ohne Kraft bekommt beim Ändern nicht still eine.
+ */
+export function kraftVorgabe(h: Pick<HelferAnzeige, 'state' | 'person'>): KraftWahl {
+  if (h.person) return 'vorhanden';
+  return h.state === 'aktiv' ? 'keine' : 'aufnehmen';
 }
 
 /** Ob zwei Ziele dasselbe meinen. */

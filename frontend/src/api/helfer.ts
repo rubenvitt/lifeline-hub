@@ -3,6 +3,7 @@ import type {
   HelferEinladungAnzeige,
   HelferUebersicht,
   HelferZielArt,
+  StaerkePosition,
 } from './types';
 import { apiGet, apiSend } from './client';
 
@@ -63,7 +64,7 @@ export interface HelferBestaetigungBody {
    * Qualifikation des Profils in Katalogreihenfolge). Höchstens eins von `admit`, `person_id`
    * und `personal_id`.
    */
-  admit?: { strength_position?: string; function?: string };
+  admit?: { strength_position?: StaerkePosition; function?: string };
   /** Einen Stammsatz (`personal.id`) disponieren und zuordnen (LLH-2391). */
   personal_id?: number;
 }

@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { HelferAnzeige, HelferUebersicht } from '../../api/types';
+import type {
+  EinsatzPersonal,
+  HelferAnzeige,
+  HelferUebersicht,
+  Qualifikation,
+} from '../../api/types';
 import {
   alleBestaetigenKoerper,
   EINLADUNG_VORGABE_MINUTEN,
   findTracker,
+  funktionVorgabe,
+  kraftVorgabe,
+  namensTreffer,
   helferGruppe,
   sortHelfer,
   suggestPerson,
@@ -131,5 +139,45 @@ describe('Helfer der Leitung (Helfer-App)', () => {
     expect(telefonVerweis('  ')).toBeNull();
     expect(telefonVerweis(null)).toBeNull();
     expect(telefonVerweis(undefined)).toBeNull();
+  });
+
+  it('findet eine nicht entlassene Kraft gleichen Namens, getrimmt und ohne Groß/Klein', () => {
+    const kraft = (id: number, name: string, extra = {}) =>
+      ({ id, name, ...extra }) as EinsatzPersonal;
+    const kraefte = [
+      kraft(1, 'Sam Probe', { beendet_at: '2026-11-25 09:00:00' }),
+      kraft(2, 'Alex Muster'),
+      kraft(3, 'sam probe'),
+    ];
+    expect(namensTreffer('  Sam PROBE ', kraefte)?.id).toBe(3);
+    expect(namensTreffer('Alex Muster', kraefte)?.id).toBe(2);
+    // Gleiches erstes Wort ist kein Namenstreffer.
+    expect(namensTreffer('Alex', kraefte)).toBeNull();
+    // Nur die entlassene trägt den Namen.
+    expect(namensTreffer('Sam Probe', [kraefte[0]])).toBeNull();
+    expect(namensTreffer('  ', kraefte)).toBeNull();
+  });
+
+  it('nimmt als Funktion die erste Profil-Qualifikation in Katalogreihenfolge', () => {
+    const q = (id: number, label: string, sortier: number) =>
+      ({ id, label, sortier }) as Qualifikation;
+    // Der Server liefert sortiert; hier bewusst durcheinander.
+    const katalog = [q(3, 'Gruppenführer', 30), q(1, 'Sanitäter', 10), q(2, 'Truppführer', 20)];
+    expect(funktionVorgabe(['Gruppenführer', 'sanitäter'], katalog)).toBe('Sanitäter');
+    expect(funktionVorgabe(['Kochen', 'Truppführer'], katalog)).toBe('Truppführer');
+    // Nichts im Katalog: die erste des Profils.
+    expect(funktionVorgabe([' Kochen ', 'Fahren'], katalog)).toBe('Kochen');
+    expect(funktionVorgabe([], katalog)).toBeUndefined();
+  });
+
+  it('wählt die Kraft vor: aufnehmen, die zugeordnete oder beim Ändern keine', () => {
+    expect(kraftVorgabe(helfer(1, 'unbestaetigt', '2026-11-25 08:00:00'))).toBe('aufnehmen');
+    expect(
+      kraftVorgabe(
+        helfer(2, 'aktiv', '2026-11-25 08:00:00', { person: { id: 31, name: 'Sam Probe' } }),
+      ),
+    ).toBe('vorhanden');
+    // Ein angemeldeter Helfer ohne Kraft bekommt beim Ändern nicht still eine.
+    expect(kraftVorgabe(helfer(3, 'aktiv', '2026-11-25 08:00:00'))).toBe('keine');
   });
 });

@@ -92,6 +92,9 @@ function stelleBereit(a: Aufbau = {}) {
         { id: 32, name: 'Kraft 2' },
       ]),
     ),
+    // Der Bestätigen-Dialog: Funktion nach Katalog, „Aus Stammdaten“.
+    http.get('/api/qualifications', () => HttpResponse.json([])),
+    http.get('/api/personnel', () => HttpResponse.json([])),
     http.post('/api/incidents/1/helpers/invitations', async ({ request }) => {
       const body = await request.json();
       aufrufe.push({ pfad: 'einladen', body });
@@ -186,7 +189,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await waitFor(() => expect(aufrufe).toHaveLength(1));
     expect(aufrufe[0]).toEqual({
       pfad: 'bestaetigen/2',
-      body: { is_tracker: true, expected_target: { kind: 'vehicle', id: 7 } },
+      body: {
+        admit: { strength_position: 'mannschaft' },
+        is_tracker: true,
+        expected_target: { kind: 'vehicle', id: 7 },
+      },
     });
   });
 
@@ -213,57 +220,59 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ersetzen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
     expect(aufrufe[1].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
       is_tracker: true,
       replace: true,
       expected_target: { kind: 'vehicle', id: 7 },
     });
   });
 
-  it('ordnet eine Person zu und schlägt sie nach dem Namen vor', async () => {
+  it('ortet nach belegtem Ziel auf Wunsch nur die Person, wenn sie geortet werden darf', async () => {
     const { aufrufe } = stelleBereit({
-      helpers: [helfer(2, 'unbestaetigt', { person_requested: true })],
+      helpers: [
+        helfer(2, 'unbestaetigt', { person_requested: true }),
+        helfer(5, 'aktiv', { display_name: 'Jan Alt' }),
+      ],
       person_tracking_allowed: true,
+      bestaetigen: (body) =>
+        body.is_tracker
+          ? HttpResponse.json(
+              { error: 'Belegt', reason: 'tracker_taken', holder: 5 },
+              { status: 409 },
+            )
+          : undefined,
     });
     rendern();
     await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
     const dialog = await screen.findByRole('dialog');
-    // „Kraft 2“ heißt wie die Kraft 32.
-    expect(await within(dialog).findByTitle('Kraft 2')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
-    await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({
-      is_tracker: true,
-      person_id: 32,
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Nur Person orten' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(2));
+    expect(aufrufe[1].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
+      is_tracker: false,
       expected_target: { kind: 'vehicle', id: 7 },
     });
   });
 
-  it('blendet die Personenzuordnung aus, wenn die Organisation keine Personenortung erlaubt', async () => {
+  it('bietet „Nur Person orten“ nicht an, wenn die Organisation keine Personenortung erlaubt', async () => {
     stelleBereit({
-      helpers: [helfer(2, 'unbestaetigt', { person_requested: true })],
+      helpers: [
+        helfer(2, 'unbestaetigt', { person_requested: true }),
+        helfer(5, 'aktiv', { display_name: 'Jan Alt' }),
+      ],
       person_tracking_allowed: false,
+      bestaetigen: () =>
+        HttpResponse.json({ error: 'Belegt', reason: 'tracker_taken', holder: 5 }, { status: 409 }),
     });
     rendern();
     await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByText('Person')).not.toBeInTheDocument();
-  });
-
-  it('bietet keine Person an, wenn die Kraft keine Personenortung gewählt hat', async () => {
-    const { aufrufe } = stelleBereit({
-      helpers: [helfer(2, 'unbestaetigt', { person_requested: false })],
-      person_tracking_allowed: true,
-    });
-    rendern();
-    await userEvent.click(await screen.findByRole('button', { name: 'Bestätigen …' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByText('Person')).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
-    await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({
-      is_tracker: true,
-      expected_target: { kind: 'vehicle', id: 7 },
-    });
+    expect(await within(dialog).findByRole('button', { name: 'Ersetzen' })).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Nur Person orten' }),
+    ).not.toBeInTheDocument();
   });
 
   it('bietet „Ortungsgerät“ nicht an, wenn die Kraft keine Ortung gewählt hat', async () => {
@@ -279,6 +288,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
     expect(aufrufe[0].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
       is_tracker: false,
       expected_target: { kind: 'vehicle', id: 7 },
     });
@@ -294,7 +304,10 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(haken).not.toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: false });
+    expect(aufrufe[0].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
+      is_tracker: false,
+    });
   });
 
   it('gibt „Ortungsgerät“ frei, sobald die Leitung einem Helfer ohne Ziel eines wählt', async () => {
@@ -309,7 +322,11 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(haken);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
-    expect(aufrufe[0].body).toEqual({ is_tracker: true, target: { kind: 'unit', id: 4 } });
+    expect(aufrufe[0].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
+      is_tracker: true,
+      target: { kind: 'unit', id: 4 },
+    });
   });
 
   it('schickt die Person einer aufgenommenen Kraft beim Ändern wieder mit', async () => {
@@ -394,6 +411,30 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(screen.queryByText('Helfer nicht ladbar')).not.toBeInTheDocument();
   });
 
+  it('zeigt beim nächsten Helfer dessen Ziel, nicht das des vorigen', async () => {
+    stelleBereit({
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(3, 'unbestaetigt', { target: { kind: 'unit', id: 4, name: 'Zug 1' } }),
+      ],
+    });
+    rendern();
+    const knoepfe = await screen.findAllByRole('button', { name: 'Bestätigen …' });
+    await userEvent.click(knoepfe[0]);
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTitle('Fahrzeug Rotkreuz 1/83-1')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(dialogeZu()).toBe(true));
+
+    await userEvent.click(knoepfe[1]);
+    await waitFor(() =>
+      expect(screen.getByText('Helfer bestätigen — Kraft 3')).toBeInTheDocument(),
+    );
+    dialog = screen.getByText('Helfer bestätigen — Kraft 3').closest<HTMLElement>('.ant-modal')!;
+    expect(within(dialog).getByTitle('Einheit Zug 1')).toBeInTheDocument();
+    expect(within(dialog).queryByTitle('Fahrzeug Rotkreuz 1/83-1')).not.toBeInTheDocument();
+  });
+
   it('lässt die Leitung das Ziel beim Bestätigen ändern', async () => {
     const { aufrufe } = stelleBereit({ helpers: [helfer(2, 'unbestaetigt')] });
     rendern();
@@ -407,6 +448,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(1));
     expect(aufrufe[0].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
       target: { kind: 'unit', id: 4 },
       is_tracker: true,
       expected_target: { kind: 'vehicle', id: 7 },
@@ -447,6 +489,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(aufrufe).toHaveLength(2));
     expect(aufrufe[1].body).toEqual({
+      admit: { strength_position: 'mannschaft' },
       is_tracker: true,
       expected_target: { kind: 'vehicle', id: 8 },
     });
