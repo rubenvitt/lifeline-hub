@@ -85,7 +85,9 @@ describe('AbschnittVorschau (LFH-664)', () => {
 
     expect(await screen.findByText('1/2/3//6')).toBeInTheDocument();
     expect(feldwert('Stärke (F/UF/M//Σ)')).toHaveTextContent('1/2/3//6');
-    expect(feldwert('Stärke inkl. Unterabschnitte (F/UF/M//Σ)')).toHaveTextContent('1/3/4//8');
+    expect(feldwert('Stärke einschließlich Unterabschnitte (F/UF/M//Σ)')).toHaveTextContent(
+      '1/3/4//8',
+    );
   });
 
   it('nennt eine fehlende Beurteilung als Wort', async () => {

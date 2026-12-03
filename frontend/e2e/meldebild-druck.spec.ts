@@ -260,7 +260,7 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
  * und Spaltenköpfe standen buchstabenweise senkrecht, 40 Kräfte füllten 21 Seiten (auf dem Stand
  * vor dem Fix 41). Gemessen wird deshalb am Text, nicht an der Mechanik:
  *   (a) die erste Spalte hält eine Mindestbreite,
- *   (b) kein Kraftname läuft über mehr als zwei Zeilen, kein Einzelwort (Kürzel „Mtl.“) bricht,
+ *   (b) kein Kraftname läuft über mehr als zwei Zeilen, kein Einzelwort („Material“) bricht,
  *       keine Zeile ist höher als {@link MAX_ZEILEN_JE_REIHE} Textzeilen,
  *   (c) kein Wort eines Spaltenkopfs bricht (ein Kopf hat höchstens so viele Zeilen wie Wörter),
  *   (d) nur Chromium: das PDF hat höchstens {@link MAX_SEITEN} Seiten, jede mit Tabellenkopf, und
@@ -277,10 +277,10 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
  * Chromium, Firefox und WebKit rot: den ganzen Abschnitt streichen (erste Spalte 85 px, im PDF
  * 41 Seiten); nur `overflow-wrap: normal` am Kopf streichen ((c): sechs Köpfe brechen im Wort);
  * den Anteil der ersten Spalte auf `auto` (208 bzw. in WebKit 227 px). In
- * `kraefte/KraeftebaumZelle.tsx` `flexShrink: 0` am Kürzel „Mtl.“ streichen → (b) rot in Chromium
- * („Mtl“ über „.“, gemessen 13.10.2026; Firefox und WebKit nicht nachgemessen). Deshalb trägt die
- * Einheit einen Materialposten mit langer Bezeichnung — erst sie drückt die Zelle so, dass das
- * Kürzel schrumpfen würde. Personen tragen seit LLH-1025 kein Kürzel mehr, sondern eine
+ * `kraefte/KraeftebaumZelle.tsx` `flexShrink: 0` am Wort „Material“ streichen → (b) rot in Chromium
+ * (damals das Kürzel „Mtl.“, „Mtl“ über „.“, gemessen 13.10.2026; Firefox und WebKit nicht
+ * nachgemessen; seit LLH-2279 ausgeschrieben). Deshalb trägt die Einheit einen Materialposten mit
+ * langer Bezeichnung — erst sie drückt die Zelle so, dass das Wort schrumpfen würde. Personen tragen seit LLH-1025 kein Kürzel mehr, sondern eine
  * Positionsmarke mit Mindestbreite.
  *
  * Funkrufname und „Fahrzeuge und Personal“ stehen nie auf dem Blatt (LFH-1109, (b2)); seit
@@ -326,7 +326,7 @@ async function lesbarkeit(page: Page) {
       return {
         text: (namensKnoten?.textContent ?? erste.textContent ?? '').trim(),
         nameZeilen: namensKnoten ? zeilenVon(namensKnoten) : 0,
-        // Ein Einzelwort (Kürzel „Mtl.“) steht auf einer Zeile.
+        // Ein Einzelwort („Material“) steht auf einer Zeile.
         wortGebrochen: textKnoten(erste)
           .filter((k) => !/\s/.test(k.textContent!.trim()))
           .some((k) => zeilenVon(k) > 1),
@@ -362,7 +362,7 @@ async function pruefeLesbarkeit(page: Page, browserName: string) {
   });
   expect(einheit.ok(), `Seeding Einheit: ${einheit.status()}`).toBeTruthy();
   const einheitId = ((await einheit.json()) as { id: number }).id;
-  // Ein Materialposten der Einheit: sein Kürzel „Mtl.“ ist das Einzelwort, das (b) prüft. Die
+  // Ein Materialposten der Einheit: sein Wort „Material“ ist das Einzelwort, das (b) prüft. Die
   // Bezeichnung ist lang (Druck auf die Zelle) und trifft das Namensmuster von (b) nicht.
   const material = await page.request.post(`/api/incidents/${einsatzId}/material`, {
     data: {

@@ -737,7 +737,8 @@ export type ToenungsGrund =
 
 /**
  * Wortlaut eines Grundes — EINE Stelle für Meldebild und Überblick: „1 Ausfall“, „1 Ausfall
- * Material“, „Rückm. überfällig seit 47 min“, „keine Rückm.“. Jeder Grund steht als Etikett in
+ * Material“, „Rückmeldung überfällig seit 47 min“, „keine Rückmeldung“ (ausgeschrieben seit
+ * LLH-2279, vorher „Rückm.“/„Einh.“). Jeder Grund steht als Etikett in
  * der Alarmrolle (Spec `kraeftebaum`, „Grund einer Problemzeile als Alarm-Etikett“).
  */
 export function grundWort(g: ToenungsGrund): string {
@@ -750,13 +751,15 @@ export function grundWort(g: ToenungsGrund): string {
       // In der ersten Minute „seit < 1 min“ wie bei Fristen („in < 1 min“), nie „0 min“.
       const seit = g.seitMin == null ? null : relativ(g.seitMin, 'seit');
       if ((g.einheiten ?? 1) > 1) {
-        const kopf = `${g.einheiten} Einh. Rückm. überfällig`;
+        const kopf = `${g.einheiten} Einheiten Rückmeldung überfällig`;
         return seit ? `${kopf}, längste ${seit}` : kopf;
       }
-      return seit ? `Rückm. überfällig ${seit}` : 'Rückm. überfällig';
+      return seit ? `Rückmeldung überfällig ${seit}` : 'Rückmeldung überfällig';
     }
     case 'rueckmeldung_keine':
-      return (g.einheiten ?? 1) > 1 ? `${g.einheiten} Einh. ohne Rückm.` : 'keine Rückm.';
+      return (g.einheiten ?? 1) > 1
+        ? `${g.einheiten} Einheiten ohne Rückmeldung`
+        : 'keine Rückmeldung';
   }
 }
 

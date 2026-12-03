@@ -241,9 +241,11 @@ export default function KraeftebaumZelle({
     }
     case 'material':
       return huelle(
-        // Das Kürzel schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` es
-        // sonst als „Mtl“ über „.“ brechen (LFH-1007).
-        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>Mtl.</span>,
+        // Das Wort schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` das
+        // frühere Kürzel „Mtl.“ sonst brechen (LFH-1007). Ausgeschrieben seit LLH-2279.
+        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>
+          Material
+        </span>,
         <>{z.bezeichnung}</>,
       );
   }

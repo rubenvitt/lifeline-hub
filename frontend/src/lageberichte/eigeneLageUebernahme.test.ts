@@ -186,7 +186,7 @@ describe('Eigene Lage aus Meldebild und Führungsorganisation (LFH-870)', () => 
     ] as unknown as EinsatzPersonal[];
     vi.mocked(listEntlassenesPersonal).mockResolvedValue(weg);
     const text = await erzeuge();
-    expect(text).toContain('## Entlassen\n\n- Pers. Bert Weg (Sanitäter) — STAND\n');
+    expect(text).toContain('## Entlassen\n\n- Person Bert Weg (Sanitäter) — STAND\n');
     expect(text.indexOf('## Entlassen')).toBeLessThan(text.indexOf('# Führungsorganisation'));
   });
 
@@ -194,7 +194,7 @@ describe('Eigene Lage aus Meldebild und Führungsorganisation (LFH-870)', () => 
     vi.mocked(listEntlassenesPersonal).mockRejectedValue(new Error('500'));
     const text = await erzeuge();
     expect(text).toContain('Erika Muster');
-    expect(text).toContain('## Entlassen\n\n- Pers. — nicht geladen\n');
+    expect(text).toContain('## Entlassen\n\n- Person — nicht geladen\n');
   });
 
   it('führt entlassene Fahrzeuge und herausgenommenes Material mit Zeitpunkt, stornierte nicht (LLH-1235)', async () => {
@@ -237,8 +237,8 @@ describe('Eigene Lage aus Meldebild und Führungsorganisation (LFH-870)', () => 
       freigaben: freigabenFixture(),
       dtg: zeit,
     });
-    expect(text).toContain('## Entlassen\n\n- Fzg. Florian 2 (RTW) — DTG 11:00\n');
-    expect(text).toContain('## Aus dem Einsatz genommen\n\n- Mtl. Trage ×2 — DTG 12:00\n');
+    expect(text).toContain('## Entlassen\n\n- Fahrzeug Florian 2 (RTW) — DTG 11:00\n');
+    expect(text).toContain('## Aus dem Einsatz genommen\n\n- Material Trage ×2 — DTG 12:00\n');
     expect(text).not.toContain('Florian 3');
     expect(text.indexOf('## Aus dem Einsatz genommen')).toBeLessThan(
       text.indexOf('# Führungsorganisation'),
@@ -249,7 +249,7 @@ describe('Eigene Lage aus Meldebild und Führungsorganisation (LFH-870)', () => 
     vi.mocked(listEntlasseneFahrzeuge).mockRejectedValue(new Error('500'));
     vi.mocked(listEntlassenesMaterial).mockRejectedValue(new Error('500'));
     const text = await erzeuge();
-    expect(text).toContain('## Entlassen\n\n- Fzg. — nicht geladen\n');
+    expect(text).toContain('## Entlassen\n\n- Fahrzeug — nicht geladen\n');
     expect(text).toContain('## Aus dem Einsatz genommen\n\n— nicht geladen\n');
   });
 

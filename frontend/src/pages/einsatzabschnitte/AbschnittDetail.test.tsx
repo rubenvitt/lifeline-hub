@@ -95,7 +95,7 @@ describe('AbschnittDetail (LFH-1208)', () => {
       'Telefon und weitere Verbindungen',
       'Bemerkung',
       'Stärke (F/UF/M//Σ)',
-      'Stärke inkl. Unterabschnitte (F/UF/M//Σ)',
+      'Stärke einschließlich Unterabschnitte (F/UF/M//Σ)',
     ]);
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
     expect(screen.queryByText(/Fortschritt/)).toBeNull();

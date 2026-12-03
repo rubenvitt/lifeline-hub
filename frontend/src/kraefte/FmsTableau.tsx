@@ -30,6 +30,7 @@ import {
   zifferZuordnung,
 } from './fmsTableauKern';
 import { fahrzeugStatus } from './meldebildRaster';
+import { fahrzeugeText } from '../anzeige/staerke';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 
 /**
@@ -271,7 +272,12 @@ export default function FmsTableau({
       )}
 
       {gruppen.map((g) => (
-        <Paneel key={g.schluessel} titel={g.titel} meta={`${g.kacheln.length} Fzg.`} koerperPolster>
+        <Paneel
+          key={g.schluessel}
+          titel={g.titel}
+          meta={fahrzeugeText(g.kacheln.length)}
+          koerperPolster
+        >
           <div style={kachelRasterStil(token)}>
             {g.kacheln.map(({ ef, einheit }) => {
               const bedienung = bedienungVon(ef);

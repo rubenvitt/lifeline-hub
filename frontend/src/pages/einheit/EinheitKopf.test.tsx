@@ -344,7 +344,7 @@ describe('EinheitKopf · Angaben an der Zeile (D1, D2)', () => {
         quali_soll_eigen: false,
       }),
     );
-    expect(screen.getByText('mind. 1 Rettungssanitäter (Vorgabe)')).toBeInTheDocument();
+    expect(screen.getByText('mindestens 1 Rettungssanitäter (Vorgabe)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Qualifikationssoll bearbeiten' }));
     await user.click(screen.getByRole('button', { name: 'Qualifikation fordern' }));
     await waehle('Qualifikation 2', 'Sanitäter');

@@ -149,7 +149,7 @@ export default function AnzeigeLeisten({ hasTitel = true }: { hasTitel?: boolean
       )}
       {renderLeiste(
         warnungAktiv
-          ? `Helligkeit in % · mind. ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
+          ? `Helligkeit in % · mindestens ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
           : 'Helligkeit in %',
         <Segmentleiste
           optionen={helligkeitOptionen}

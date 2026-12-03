@@ -201,7 +201,7 @@ Für Einsatzleitung und Führungspersonal:
    Dienst, noch nicht im Einsatz) und „Helfer“; „Name“ sucht.
 6. Einen Block wählen, um ihn zu bearbeiten: „Posten“, „Beginn“ und „Ende“, „Personen“, „Soll“,
    unter „Qualifikationssoll“ die geforderten Qualifikationen und unter „Notiz“ eine Notiz. Der
-   Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mind. 1 Rettungssanitäter“; „Qualifikation
+   Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mindestens 1 Rettungssanitäter“; „Qualifikation
    fordern“ fügt eine Zeile hinzu, ohne Zeile hat der Block keins. Darüber stehen offene Plätze und
    Befunde in Worten. „Speichern“ übernimmt, „Block löschen“ entfernt den Block.
 7. Die nächste Schicht am selben Posten: im Dialog „Als nächsten Block kopieren“. Der neue Block

@@ -39,9 +39,9 @@ sind; erfasst wird in den Modulen selbst.
    „kritisch“), den festen Auftrag, bei Aufträgen an den Abschnitt die Zahl der erledigten, die
    letzte Rückmeldung und die Einheiten nach Status („bereit“, „gebunden“, „nicht verfügbar“ mit
    Zahl und Balken) lesen. Was im Abschnitt brennt, steht als rotes Etikett direkt neben dem
-   Lagezustand, gezählt wie im Druck der Kräfteübersicht: „Rückm. überfällig seit 47 min“ (bei
-   mehreren Einheiten „3 Einh. Rückm. überfällig, längste seit 47 min“), „keine Rückm.“, „1
-   Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
+   Lagezustand, gezählt wie im Druck der Kräfteübersicht: „Rückmeldung überfällig seit 47 min“
+   (bei mehreren Einheiten „3 Einheiten Rückmeldung überfällig, längste seit 47 min“), „keine
+   Rückmeldung“, „1 Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
    „Pause“ oder „6 – Nicht einsatzbereit“) und „1 Ausfall Material“ (defekte, verbrauchte,
    aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
    [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,

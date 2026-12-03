@@ -651,7 +651,7 @@ describe('BenutzerMenu — Helligkeit (LFH-397)', () => {
     );
     await oeffne();
     expect(
-      await screen.findByText('Helligkeit in % · mind. 80 % (Warnung aktiv)'),
+      await screen.findByText('Helligkeit in % · mindestens 80 % (Warnung aktiv)'),
     ).toBeInTheDocument();
     const vierzig = helligkeit().getByRole('radio', { name: '40 %' });
     expect(vierzig).toBeChecked();

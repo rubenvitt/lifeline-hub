@@ -94,3 +94,8 @@ export function staerkeSumme(s: Staerke | null | undefined): number | null {
 export function kraefteText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? 'Kraft' : 'Kräfte'}`;
 }
+
+/** „1 Fahrzeug“, „4 Fahrzeuge“: ausgeschrieben statt „Fzg.“ (LLH-2279). */
+export function fahrzeugeText(anzahl: number): string {
+  return `${anzahl} ${anzahl === 1 ? 'Fahrzeug' : 'Fahrzeuge'}`;
+}
