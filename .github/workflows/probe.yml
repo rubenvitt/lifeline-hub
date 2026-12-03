@@ -1,0 +1,27 @@
+# Probe LLH-2211 (docs/betrieb/environments.md Schritt 6): ein Branch erreicht nichts mehr. PR wird nie gemergt.
+on: pull_request
+permissions: { contents: write }
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", KOPF: "${{ github.event.pull_request.head.sha }}" }
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.0.0-alpha.999 -f sha="$KOPF"
+  signatur:
+    runs-on: ubuntu-latest
+    environment: signatur
+    steps: [{ run: echo erreicht }]
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    steps: [{ run: echo erreicht }]
+  zweig:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", KOPF: "${{ github.event.pull_request.head.sha }}" }
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/v0.0.0-alpha.999 -f sha="$KOPF"
+  geheimnis:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { K: "${{ secrets.RELEASE_APP_PRIVATE_KEY }}", A: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
+        run: test -z "$K$A"
