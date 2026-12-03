@@ -25,6 +25,12 @@ struct Instanz {
 }
 
 async fn instanz() -> Instanz {
+    // Das Referenzschema einmal je Prozess vorab, nicht in der ersten Meldung: im Debug-Build
+    // kostet es rund zehn Sekunden, unter Last mehr als die 15 s des Meldeclients. Sonst bleibt
+    // die Kopplung am Hub angebahnt und jede weitere Anfrage endet mit 401.
+    lifeline_hub::instanz::spiegel::schema::schema()
+        .await
+        .expect("Referenzschema");
     lifeline_hub::auth::unterschrift::set_rp(RP.into(), ORIGIN.into());
     let (app, pool, live) = common::setup_mit_pool_und_live().await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;

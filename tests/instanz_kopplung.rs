@@ -41,6 +41,12 @@ async fn instanz() -> Instanz {
 /// Eine Instanz mit eigenem Server. `mit_adressen`: der Server reicht die Gegenstelle durch, damit
 /// die IP-Sperre greift (nur der Test dafür, sie ist prozessweit).
 async fn instanz_mit(mit_adressen: bool) -> Instanz {
+    // Das Referenzschema einmal je Prozess vorab, nicht in der ersten Meldung: im Debug-Build
+    // kostet es rund zehn Sekunden, unter Last mehr als die 15 s des Meldeclients. Sonst bleibt
+    // die Kopplung am Hub angebahnt und jede weitere Anfrage endet mit 401.
+    lifeline_hub::instanz::spiegel::schema::schema()
+        .await
+        .expect("Referenzschema");
     lifeline_hub::auth::unterschrift::set_rp(RP.into(), ORIGIN.into());
     let (app, pool) = common::setup_mit_pool().await;
     let admin = common::login_cookie(&app, "admin", "startpw12").await;
