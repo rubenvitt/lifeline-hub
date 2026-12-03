@@ -124,3 +124,75 @@ async fn faehigkeit_kommt_am_hub_an() {
     helfer_vermittlung_fuer_tests(true);
     assert_eq!(an, 0, "ein älteres ELW nennt sie nicht");
 }
+
+/// Gekoppelt, gemeldet (mit Fähigkeit) und ein Einsatz des ELW am Hub gespiegelt. Liefert die
+/// Instanzkopplung und den Spiegel am Hub.
+async fn gespiegelt() -> (Instanz, Instanz, i64, i64) {
+    helfer_vermittlung_fuer_tests(true);
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+    common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+        .await
+        .unwrap();
+    let kopplung: i64 = sqlx::query_scalar("SELECT id FROM instanz_kopplung")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    let spiegel: i64 = sqlx::query_scalar("SELECT einsatz_id FROM einsatz_spiegel")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    (hub, elw, kopplung, spiegel)
+}
+
+/// Eine Meldung im Ausgang des Hubs: `abgemeldet` zu einer Kennung, die das ELW nicht kennt.
+async fn ausgangszeile(hub: &Instanz, kopplung: i64, spiegel: i64) {
+    sqlx::query(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         VALUES (?, ?, 999, '00000000-0000-4000-8000-0000000000aa', 'abgemeldet', '{}')",
+    )
+    .bind(kopplung)
+    .bind(spiegel)
+    .execute(&hub.pool)
+    .await
+    .unwrap();
+}
+
+async fn ausgang(hub: &Instanz) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM helfer_vermittlung_ausgang")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn meldung_wird_zugestellt_und_quittiert() {
+    let _g = NACHEINANDER.lock().await;
+    let (hub, elw, kopplung, spiegel) = gespiegelt().await;
+    ausgangszeile(&hub, kopplung, spiegel).await;
+    assert_eq!(ausgang(&hub).await, 1);
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+        .await
+        .unwrap();
+    assert_eq!(
+        ausgang(&hub).await,
+        0,
+        "zugestellt, quittiert und in derselben Runde des Abgleichs gelöscht"
+    );
+}
+
+#[tokio::test]
+async fn aelteres_elw_quittiert_nicht() {
+    let _g = NACHEINANDER.lock().await;
+    let (hub, elw, kopplung, spiegel) = gespiegelt().await;
+    ausgangszeile(&hub, kopplung, spiegel).await;
+    // Der Hub kennt die Fähigkeit noch und stellt zu; das ELW verarbeitet nichts.
+    helfer_vermittlung_fuer_tests(false);
+    let lauf =
+        lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true).await;
+    helfer_vermittlung_fuer_tests(true);
+    lauf.unwrap();
+    assert_eq!(ausgang(&hub).await, 1, "die Meldung bleibt im Ausgang");
+}

@@ -52,6 +52,13 @@ pub enum AppError {
     /// Der Dienst kann die Anfrage vorübergehend nicht bedienen (503), z. B. weil der Virenscanner
     /// fail-closed nicht erreichbar ist. Signalisiert „später erneut versuchen“.
     ServiceUnavailable(String),
+    /// 503 mit maschinenlesbarem Grund für die Helfer-App (LLH-2392): `{error, reason}`. Der
+    /// Schlüssel heißt wie in `routes::helfer::abgewiesen` englisch `reason`, weil die App ihn
+    /// liest; heute nur `relay_backlog` (`helfer::vermittlung::GRUND_AUSGANG_VOLL`).
+    ServiceUnavailableGrund {
+        meldung: String,
+        grund: &'static str,
+    },
     /// Zu viele Anfragen (429): die Anmelde-Bremsen je Quelle (`auth::rate_limit`) und je Konto am
     /// zweiten Faktor (`auth::totp::schutz`) sowie die Upload-Plätze je Konto
     /// (`transfer::upload_konto`, LLH-2188). Anders als 503: dieser eine Aufrufer darf gerade
@@ -219,7 +226,8 @@ impl std::fmt::Display for AppError {
             AppError::UnprocessableEntity(m) => write!(f, "{m}"),
             AppError::UnprocessableGrund { meldung, .. }
             | AppError::ConflictGrund { meldung, .. }
-            | AppError::TooManyRequestsGrund { meldung, .. } => write!(f, "{meldung}"),
+            | AppError::TooManyRequestsGrund { meldung, .. }
+            | AppError::ServiceUnavailableGrund { meldung, .. } => write!(f, "{meldung}"),
             AppError::Database(e) => write!(f, "Datenbankfehler: {e}"),
             AppError::Internal(m) => write!(f, "{m}"),
             AppError::NotImplemented(m) => write!(f, "{m}"),
@@ -299,7 +307,9 @@ impl AppError {
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::NotImplemented(_) => StatusCode::NOT_IMPLEMENTED,
             AppError::BadGateway(_) => StatusCode::BAD_GATEWAY,
-            AppError::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::ServiceUnavailable(_) | AppError::ServiceUnavailableGrund { .. } => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             AppError::TooManyRequests(_) | AppError::TooManyRequestsGrund { .. } => {
                 StatusCode::TOO_MANY_REQUESTS
             }
@@ -451,6 +461,9 @@ impl IntoResponse for AppError {
         | AppError::ConflictGrund { meldung, grund } = self
         {
             return (status, Json(json!({ "error": meldung, "grund": grund }))).into_response();
+        }
+        if let AppError::ServiceUnavailableGrund { meldung, grund } = self {
+            return (status, Json(json!({ "error": meldung, "reason": grund }))).into_response();
         }
         if let AppError::TooManyRequestsGrund {
             meldung,

@@ -1322,6 +1322,21 @@ fn helfer_geraet_zustand_wire() {
     } in lifeline_hub::helfer::geraet::GeraetZustand::ALLE);
 }
 
+/// Vermittlung (LLH-2392): Art einer Meldung des Hubs an das ELW; = CHECK von
+/// `helfer_vermittlung_ausgang.art` (Migration 0417).
+#[test]
+fn helfer_meldung_art_wire() {
+    enum_wire!(lifeline_hub::helfer::vermittlung::MeldungArt {
+        Angemeldet => "angemeldet",
+        ZielGeaendert => "ziel_geaendert",
+        Abgemeldet => "abgemeldet",
+        Raus => "raus",
+        Pausiert => "pausiert",
+        Fortgesetzt => "fortgesetzt",
+        Quittung => "quittung",
+    } in lifeline_hub::helfer::vermittlung::MeldungArt::ALLE);
+}
+
 #[test]
 fn fuehrungsfunktion_art_wire() {
     enum_wire!(lifeline_hub::fuehrung::FunktionsArt {

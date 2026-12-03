@@ -635,6 +635,12 @@ pub async fn handle_abgleich(
             tracking_candidates_wanted: Vec::new(),
             tracking_positions: Vec::new(),
             tracking_candidates: Vec::new(),
+            helfer_meldungen: Vec::new(),
+            helfer_entscheid_quittungen: Vec::new(),
+            helfer_positionen: Vec::new(),
+            helfer_meldung_quittungen: Vec::new(),
+            helfer_entscheide: Vec::new(),
+            helfer_positionen_gewuenscht: Vec::new(),
         })
     })?;
     // Fahrzeugortung (LLH-2119, LLH-2144): nach dem Commit, damit ein Fehler dort den Abgleich
@@ -646,6 +652,8 @@ pub async fn handle_abgleich(
     crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
+    let schon_belegt = belegt(&antwort);
+    helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
         (antwort.tracking_positions, antwort.tracking_candidates) =
             crate::ortung::fern::answer_requests(
@@ -675,6 +683,43 @@ pub async fn handle_abgleich(
     lebensende::abraeumen_nach_commit(pool, Some(live), &abzuraeumen).await;
     super::hinweis::ausfuehren(pool, live, hinweis_folgen).await;
     Ok(antwort)
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach dem Commit wie die
+/// Ortung: erst die quittierten Meldungen aus dem Ausgang löschen, dann die offenen in den Platz
+/// stellen, den die Antwort bis [`SPIEGEL_MAX`] noch lässt (höchstens
+/// `HELFER_MELDUNGEN_BYTES_MAX`), nur an ein Gegenüber mit der Fähigkeit. Ein Fehler hält den
+/// Abgleich nicht an: Die Meldung bleibt im Ausgang und kommt mit dem nächsten.
+async fn helfer_meldungen_zustellen(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::ausgang;
+    if let Err(e) =
+        ausgang::delete_quittiert(pool, kopplung.id, &anfrage.helfer_meldung_quittungen).await
+    {
+        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Quittungen nicht übernommen");
+    }
+    if !kopplung.gegenueber_helfer_vermittlung {
+        return;
+    }
+    // Das Feld fehlt leer in der Antwort; sein Name und die Klammern kommen zur Belegung dazu.
+    let huelle = r#","helfer_meldungen":[]"#.len();
+    match ausgang::list_offene(
+        pool,
+        kopplung.id,
+        SPIEGEL_MAX.saturating_sub(belegt + huelle),
+    )
+    .await
+    {
+        Ok(meldungen) => antwort.helfer_meldungen = meldungen,
+        Err(e) => {
+            tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Meldungen nicht zugestellt");
+        }
+    }
 }
 
 // ── Meldende Seite ───────────────────────────────────────────────────────────────────────────
@@ -710,6 +755,9 @@ pub async fn abgleich_einmal(
     // Quittungen der Mitarbeit-Nachträge aus der Antwort; sie gehen mit der nächsten Runde
     // hinaus (LLH-2007).
     let mut mitarbeit_quittungen: Vec<i64> = Vec::new();
+    // Quittungen der Meldungen des Hubs zur Vermittlung der Helfergeräte (LLH-2392); sie gehen
+    // mit der nächsten Runde hinaus.
+    let mut helfer_meldung_quittungen: Vec<i64> = Vec::new();
     for runde in 0..RUNDEN_MAX {
         let jetzt = crate::zeit::jetzt();
         let anfrage = crate::write_retry!(pool, |conn| {
@@ -779,6 +827,12 @@ pub async fn abgleich_einmal(
                 tracking_candidates_wanted,
                 tracking_positions: Vec::new(),
                 tracking_candidates: Vec::new(),
+                helfer_meldungen: Vec::new(),
+                helfer_entscheid_quittungen: Vec::new(),
+                helfer_positionen: Vec::new(),
+                helfer_meldung_quittungen: helfer_meldung_quittungen.clone(),
+                helfer_entscheide: Vec::new(),
+                helfer_positionen_gewuenscht: Vec::new(),
             })
         })
         .map_err(fehler)?;
@@ -953,6 +1007,21 @@ pub async fn abgleich_einmal(
                 }
             }
         }
+        // Vermittlung der Helfergeräte (LLH-2392): außerhalb der Schreibtransaktion wie die
+        // Anträge. Eine Instanz ohne die Fähigkeit verarbeitet und quittiert nichts.
+        helfer_meldung_quittungen =
+            if crate::helfer::vermittlung::is_aktiv() && !antwort.helfer_meldungen.is_empty() {
+                crate::helfer::vermittlung::fern::verarbeite_meldungen(
+                    pool,
+                    router,
+                    kopplung,
+                    &antwort.helfer_meldungen,
+                )
+                .await
+                .map_err(fehler)?
+            } else {
+                Vec::new()
+            };
         abgerufen = antwort.abrufe;
         let weiter = !abgerufen.is_empty()
             || !antwort.anhang_teile.is_empty()
@@ -960,6 +1029,7 @@ pub async fn abgleich_einmal(
             || !geloescht_offen.is_empty()
             || !bruch_antworten.is_empty()
             || !mitarbeit_quittungen.is_empty()
+            || !helfer_meldung_quittungen.is_empty()
             || hinweise_mehr;
         if !weiter || runde + 1 == RUNDEN_MAX {
             break;
