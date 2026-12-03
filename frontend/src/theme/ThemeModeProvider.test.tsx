@@ -539,3 +539,66 @@ describe('ThemeModusFest', () => {
     }
   });
 });
+
+describe('Bewegung reduzieren schaltet antds Einblendungen ab (LLH-2439)', () => {
+  const WENIGER = '(prefers-reduced-motion: reduce)';
+
+  /** Lässt nur die Bewegungsabfrage zutreffen und gibt ihren Zuhörer heraus. */
+  function bewegungAbfrage(reduziert: boolean) {
+    const echt = window.matchMedia;
+    const zustand = { reduziert, hoerer: new Set<(e: MediaQueryListEvent) => void>() };
+    vi.spyOn(window, 'matchMedia').mockImplementation((abfrage: string) => {
+      if (abfrage !== WENIGER) return echt(abfrage);
+      return {
+        get matches() {
+          return zustand.reduziert;
+        },
+        media: abfrage,
+        addEventListener: (_: string, f: (e: MediaQueryListEvent) => void) => zustand.hoerer.add(f),
+        removeEventListener: (_: string, f: (e: MediaQueryListEvent) => void) =>
+          zustand.hoerer.delete(f),
+      } as unknown as MediaQueryList;
+    });
+    return zustand;
+  }
+
+  function BewegungsSonde() {
+    const { token } = theme.useToken();
+    return <span data-testid="bewegung">{String(token.motion)}</span>;
+  }
+
+  const zeigeBewegung = () =>
+    render(
+      <ThemeModeProvider>
+        <BewegungsSonde />
+      </ThemeModeProvider>,
+    );
+  const bewegung = () => screen.getByTestId('bewegung').textContent;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('ohne die Systemeinstellung bleibt antds Bewegung an', () => {
+    bewegungAbfrage(false);
+    zeigeBewegung();
+    expect(bewegung()).not.toBe('false');
+  });
+
+  it('mit „Bewegung reduzieren“ steht motion auf false', () => {
+    bewegungAbfrage(true);
+    zeigeBewegung();
+    expect(bewegung()).toBe('false');
+  });
+
+  it('folgt einem Wechsel der Systemeinstellung ohne Neuladen', () => {
+    const zustand = bewegungAbfrage(false);
+    zeigeBewegung();
+    expect(bewegung()).not.toBe('false');
+    act(() => {
+      zustand.reduziert = true;
+      for (const f of zustand.hoerer) f({ matches: true, media: WENIGER } as MediaQueryListEvent);
+    });
+    expect(bewegung()).toBe('false');
+  });
+});

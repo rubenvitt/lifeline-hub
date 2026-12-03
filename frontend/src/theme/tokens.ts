@@ -1401,12 +1401,16 @@ export function antdToken(farben: Farbrollen, dichte: Dichte = 'kompakt'): Theme
  * Das antd-Theme eines Modus und einer Dichte: Tokens, Algorithmus und Komponenten-Tokens aus
  * EINER Stelle. `ThemeModeProvider` gibt es an den `ConfigProvider` der App, der Generator des
  * Design Systems (`frontend/scripts/design-system/`) an den seiner Vorschauen, damit beide
- * dasselbe Theme rendern.
+ * dasselbe Theme rendern. `ohneBewegung` folgt `prefers-reduced-motion: reduce`.
  */
-export function antdThema(dunkel: boolean, dichte: Dichte): ThemeConfig {
+export function antdThema(dunkel: boolean, dichte: Dichte, ohneBewegung = false): ThemeConfig {
   const farben = dunkel ? farbenDunkel : farbenHell;
   return {
-    token: antdToken(farben, dichte),
+    // `motion: false` schaltet rc-motion für den ganzen Baum ab (antds `MotionWrapper`): Dialoge,
+    // Klappbereiche, Menüs und Auswahllisten stehen sofort (LLH-2439).
+    token: ohneBewegung
+      ? { ...antdToken(farben, dichte), motion: false }
+      : antdToken(farben, dichte),
     algorithm: antdAlgorithmus(dunkel),
     components: antdKomponenten(farben, dichte),
   };
