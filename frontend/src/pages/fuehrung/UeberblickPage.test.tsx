@@ -706,12 +706,12 @@ describe('UeberblickPage', () => {
         ...zeile.querySelectorAll<HTMLElement>(
           '[data-lfh="abschnitt-zustand"] [data-lfh="status"]',
         ),
-      ].find((s) => /^Rückmeldung /.test(s.textContent ?? ''));
+      ].find((s) => /^Rückm\./.test(s.textContent ?? ''));
       expect(el).not.toBeNull();
       return el!;
     });
     expect(etikett).toHaveAttribute('data-ton', 'alarm');
-    expect(etikett.textContent).toMatch(/^Rückmeldung überfällig seit 4[78] min$/);
+    expect(etikett.textContent).toMatch(/^Rückm\. überfällig seit 4[78] min$/);
     // Der gepflegte Zustand bleibt stehen, Kante normal.
     expect(
       zeile.querySelector('[data-lfh="ueberblick-abschnitt-kante"]')!.getAttribute('data-rolle'),
@@ -729,7 +729,7 @@ describe('UeberblickPage', () => {
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
     const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
     await waitFor(() => expect(zeile).toHaveTextContent('1/0/1//2'));
-    expect(zeile).not.toHaveTextContent(/Rückmeldung überfällig|keine Rückmeldung/);
+    expect(zeile).not.toHaveTextContent(/Rückm\./);
   });
 
   it('Abschnittszeile: geladen, aber ohne Rückmeldung sagt es ruhig „noch keine"', async () => {
@@ -2243,7 +2243,6 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
     const alarm = screen.getByRole('status', { name: 'Was brennt' });
     await waitFor(() => expect(alarm).toHaveAttribute('data-stand', 'vollstaendig'));
     expect(alarm).not.toHaveTextContent('Stand unvollständig');
-    // Keine Einträge aus den gesperrten Quellen; genannt werden sie nur als „ohne …“.
     expect(alarm).not.toHaveTextContent(/vermisst|Rückmeldung überfällig|keine Rückmeldung/);
 
     // Abschnitte des gesperrten Moduls: „—“ mit Grund statt „keine" und statt Ausfall, kein Link.
