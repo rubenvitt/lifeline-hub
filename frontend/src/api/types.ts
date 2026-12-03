@@ -162,6 +162,7 @@ export type LagekennzahlWahl = S['LagekennzahlWahl'];
 export type EinsatzAnzeige = S['EinsatzAnzeige'];
 /** Offene Punkte vor dem Einsatzabschluss (LLH-1814). */
 export type AbschlussPruefung = S['AbschlussPruefung'];
+export type AbschlussAufbewahrung = S['AbschlussAufbewahrung'];
 export type AbschlussGruppe = S['AbschlussGruppe'];
 export type AbschlussEintrag = S['AbschlussEintrag'];
 export type AbschlussKraefte = S['AbschlussKraefte'];

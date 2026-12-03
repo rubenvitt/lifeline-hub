@@ -61,7 +61,11 @@ Für die Einsatzleitung:
 
 1. Im Einsatz „Einsatzdaten“ öffnen.
 2. Ganz unten im Paneel „Einsatzabschluss“ „Einsatz abschließen…“ wählen. Der Dialog „Einsatz
-   abschließen“ nennt Bezeichnung und Einsatznummer in voller Länge.
+   abschließen“ nennt Bezeichnung und Einsatznummer in voller Länge und unter „Aufbewahrung“,
+   welche Frist der Abschluss ergibt: „bis …“ für eine schon eingetragene Frist, „… Tage ab
+   Abschluss“ für eine Aufbewahrungs-Dauer. Steht dort „ohne Frist“, führt „Frist eintragen“ in
+   den Reiter „Aufbewahrung“ der Einstellungen; dort lässt sich die Dauer vor dem Abschluss
+   festlegen.
 3. Unter „Noch offen“ prüfen, was noch offen ist: nicht entlassene Kräfte mit ihrem Status,
    offene Aufträge und Meldungen, laufende Nachforderungen sowie vermisste Betroffene und solche,
    deren Verbleib offen oder unterwegs ist. Je Gruppe stehen die Zahl und bis zu drei Einträge;
@@ -123,6 +127,10 @@ Die App meldet „Einsatz wieder geöffnet“. Der Einsatz ist wieder aktiv und 
 - Hat der Einsatz oder die Organisation eine Aufbewahrungs-Dauer und noch keine
   Aufbewahrungsfrist, setzt der Abschluss die Frist auf Abschluss plus Dauer. Das
   Einsatztagebuch hält das fest. Eine schon gesetzte Frist bleibt unverändert.
+- Bleibt der Einsatz ohne Frist, bekommen die System-Admins der Organisation einen Eingang
+  „Einsatz ohne Aufbewahrungsfrist“, auch ohne Mitgliedschaft im Einsatz; wer abschließt, nicht.
+  Er springt in den Reiter „Aufbewahrung“ des Einsatzes und ist für alle erledigt, sobald dort
+  eine Frist steht oder der Einsatz wieder geöffnet wird.
 - Hat die Organisation Vorgaben je Datenkategorie, entstehen daraus die Fristen für
   Behandlung, Personenauskunft und Anhänge dieses Einsatzes.
 - Hat die Organisation eine Nachbereitung in Tagen, setzt der Abschluss ihr Ende auf Abschluss

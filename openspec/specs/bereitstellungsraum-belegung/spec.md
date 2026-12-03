@@ -687,13 +687,16 @@ MUST die Route mit 422 ablehnen; erst die Rücknahme des Abrufs macht ihn mögli
 Nach dem Commit eines Abrufs, einer Rücknahme oder eines Ausrückens SHALL das System für den
 Raum das Live-Ereignis `bereitstellungsraum` senden, für jede betroffene Einheit `einheit`, für
 ein einheitenloses Fahrzeug `fahrzeug`, mit Auftrag `auftrag` und für den ETB-Eintrag das
-ETB-Ereignis. Einen Ton oder eine Benachrichtigung MUST der Abruf nicht auslösen.
+ETB-Ereignis. Eine Benachrichtigung MUST der Abruf nicht auslösen. Das Gerät des Raums SHALL
+ihn mit einer kurzen Vibration, einem kurzen Ton und einer hervorgehobenen Zeile anzeigen
+(LLH-2277, Spec `benachrichtigungen`, „Gekoppelte Geräte bleiben still“); andere Geräte und die
+Führung bleiben still.
 
 #### Scenario: Gerät erfährt den Abruf
 - **WHEN** die Führung eine Kraft aus dem BR Sportplatz mit Auftrag abruft und ein Gerät des BR
   Sportplatz verbunden ist
 - **THEN** erhält das Gerät das Ereignis `bereitstellungsraum`, aber weder `etb` noch `auftrag`,
-  und spielt keinen Ton
+  vibriert kurz, spielt einen kurzen Ton und hebt die Zeile hervor
 
 ### Requirement: Eintreffen buchen in der Oberfläche
 Die Detailseite eines Bereitstellungsraums SHALL am Desktop und am Gerät des Raums „Eintreffen

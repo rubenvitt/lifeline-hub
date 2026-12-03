@@ -210,7 +210,22 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: true,
     einstellbar: true,
   },
+  // Ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen (LLH-2277): an die Admins der Org.
+  aufbewahrung_ohne_frist: {
+    name: 'Einsatz ohne Aufbewahrungsfrist',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
 };
+
+/** Arten, die nur System-Admins erreichen (LLH-2026, LLH-2277): nur sie schalten sie. */
+export const NUR_ADMIN_ARTEN: readonly BenachrichtigungArt[] = [
+  'adapter_eingriff',
+  'adapter_gestoert',
+  'adapter_wieder_ok',
+  'aufbewahrung_ohne_frist',
+];
 
 /** Die Störungen einer Anbindung (LLH-2026): nur für Admins, ohne Einsatz. */
 export const ADAPTER_ARTEN: readonly BenachrichtigungArt[] = [
@@ -379,6 +394,10 @@ export function ersatzPfad(
 ): string {
   if (istAdapterArt(e.art) || e.bezug_typ === 'adapter') return anbindungenPfad();
   if (e.einsatz_id == null) return einsaetzePfad();
+  // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie der Server-Pfad.
+  if (e.art === 'aufbewahrung_ohne_frist') {
+    return einsatzEinstellungenPfad(e.einsatz_id, 'aufbewahrung');
+  }
   if (istOrgArt(e.art)) return einsatzPfad(e.einsatz_id);
   const ziel = zielVon(e);
   if (e.bezug_typ === 'schichtplan_wechsel') {
