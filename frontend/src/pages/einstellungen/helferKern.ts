@@ -2,7 +2,8 @@
  * Reiner Kern des Bereichs „Helfer“ der Geräte-Sektion (Helfer-App, Spec
  * `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`, „Oberfläche“).
  */
-import type { HelferAnzeige, HelferStatus, HelferZiel } from '../../api/types';
+import type { HelferBestaetigungBody } from '../../api/helfer';
+import type { HelferAnzeige, HelferStatus, HelferUebersicht, HelferZiel } from '../../api/types';
 
 /** Gültigkeit einer Einladung: Vorgabe 4 h, höchstens 72 h (Spiegel von `einladung::VORGABE_MINUTEN`). */
 export const EINLADUNG_VORGABE_MINUTEN = 4 * 60;
@@ -114,4 +115,27 @@ export function zielText(ziel: HelferZiel | null | undefined): string {
 /** Auswahlwert eines Ziels: `unit:<id>` bzw. `vehicle:<id>`; leer ohne Ziel. */
 export function zielSchluessel(ziel: HelferZiel | null | undefined): string | undefined {
   return ziel ? `${ziel.kind}:${ziel.id}` : undefined;
+}
+
+/**
+ * Körper für „Alle bestätigen“: jede Person als Kraft mit den Vorgaben des Servers (`admit: {}`),
+ * gebunden an das Wunschziel, das die Liste zeigt (409 `target_changed`, LLH-2194). Ortungsgerät
+ * nur mit Wunsch, Ortung der Organisation und Ziel; ist das Ziel schon belegt, lehnt der Server
+ * mit 409 ab und die Person wartet weiter.
+ */
+export function alleBestaetigenKoerper(
+  h: HelferAnzeige,
+  uebersicht: Pick<HelferUebersicht, 'tracking_enabled'>,
+): HelferBestaetigungBody {
+  return {
+    admit: {},
+    ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
+    is_tracker: h.wants_tracking && uebersicht.tracking_enabled && h.target != null,
+  };
+}
+
+/** `tel:`-Ziel aus dem Telefon des Profils, ohne Leerzeichen, `/` und `-`; leer ohne Nummer. */
+export function telefonVerweis(telefon: string | null | undefined): string | null {
+  const nummer = (telefon ?? '').replace(/[\s/-]/g, '');
+  return nummer ? `tel:${nummer}` : null;
 }

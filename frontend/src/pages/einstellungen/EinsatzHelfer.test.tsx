@@ -27,6 +27,8 @@ const helfer = (id: number, state: string, extra: Record<string, unknown> = {}) 
   paused: false,
   person_requested: false,
   wants_tracking: true,
+  via_device: false,
+  qualifications: [],
   target: ZIEL,
   ...extra,
 });
@@ -37,7 +39,13 @@ interface Aufbau {
   /** Ortungsfreigabe der Übersicht; Vorgabe: Ortung an, Personen aus. */
   tracking_enabled?: boolean;
   person_tracking_allowed?: boolean;
-  bestaetigen?: (body: Record<string, unknown>) => Response | undefined;
+  /** Selbstanmeldung aus der App; Vorgabe zu. */
+  enrollment_open?: boolean;
+  /** Vermittlung möglich; Vorgabe ja. */
+  relay_supported?: boolean;
+  /** Nur am Spiegel: die führende Gegenstelle. */
+  led_by?: string | null;
+  bestaetigen?: (body: Record<string, unknown>, gid: number) => Response | undefined;
   /** Der Abruf der Übersicht scheitert (500). */
   abrufFehler?: boolean;
   /** Der Abruf der Übersicht wartet auf dieses Versprechen. */
@@ -60,7 +68,16 @@ function stelleBereit(a: Aufbau = {}) {
         invitation: a.invitation ?? null,
         tracking_enabled: a.tracking_enabled ?? true,
         person_tracking_allowed: a.person_tracking_allowed ?? false,
+        enrollment_open: a.enrollment_open ?? false,
+        relay_supported: a.relay_supported ?? true,
+        led_by: a.led_by ?? null,
       });
+    }),
+    http.put('/api/incidents/1/helpers/enrollment', async ({ request }) => {
+      const body = await request.json();
+      aufrufe.push({ pfad: 'selbstanmeldung', body });
+      a.enrollment_open = (body as { open: boolean }).open;
+      return new HttpResponse(null, { status: 204 });
     }),
     http.get('/api/incidents/1/units', () => HttpResponse.json([{ id: 4, name: 'Zug 1' }])),
     http.get('/api/incidents/1/vehicles', () =>
@@ -86,7 +103,7 @@ function stelleBereit(a: Aufbau = {}) {
     http.post('/api/incidents/1/helpers/:gid/confirm', async ({ request, params }) => {
       const body = (await request.json()) as Record<string, unknown>;
       aufrufe.push({ pfad: `bestaetigen/${String(params.gid)}`, body });
-      const antwort = a.bestaetigen?.(body);
+      const antwort = a.bestaetigen?.(body, Number(params.gid));
       if (antwort) return antwort;
       return HttpResponse.json(
         helfer(Number(params.gid), 'aktiv', { is_tracker: body.is_tracker }),
@@ -106,8 +123,19 @@ function dialogeZu(): boolean {
   );
 }
 
-function rendern(darf = true) {
-  return renderMitProviders(<EinsatzHelfer einsatzId={1} einsatz={EINSATZ} darf={darf} />);
+/** Ein Spiegel: eine andere Instanz führt den Einsatz (`istSpiegel`); dort darf niemand handeln. */
+const SPIEGEL = { ...EINSATZ, spiegel: {} } as EinsatzAnzeige;
+
+function rendern(darf = true, einsatz = EINSATZ) {
+  return renderMitProviders(<EinsatzHelfer einsatzId={1} einsatz={einsatz} darf={darf} />);
+}
+
+/** Die Gruppe „Wartende Helfer“ bzw. „Angemeldete Helfer“. */
+async function gruppe(name: 'wartet' | 'angemeldet'): Promise<HTMLElement> {
+  await waitFor(() =>
+    expect(document.querySelector(`[data-lfh="helfer-gruppe-${name}"]`)).not.toBeNull(),
+  );
+  return document.querySelector<HTMLElement>(`[data-lfh="helfer-gruppe-${name}"]`)!;
 }
 
 describe('EinsatzHelfer (Helfer-App)', () => {
@@ -556,5 +584,154 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     await screen.findByText('Wartende Helfer');
     expect(screen.queryByRole('button', { name: /Helfer einladen/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bestätigen …' })).not.toBeInTheDocument();
+  });
+
+  it('zeigt die Selbstanmeldung aus der App als Schalter und schaltet sie', async () => {
+    const { aufrufe } = stelleBereit({ enrollment_open: true });
+    rendern();
+    const schalter = await screen.findByRole('switch', { name: 'Selbstanmeldung aus der App' });
+    expect(schalter).toBeChecked();
+    await userEvent.click(schalter);
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0]).toEqual({ pfad: 'selbstanmeldung', body: { open: false } });
+    await waitFor(() => expect(schalter).not.toBeChecked());
+  });
+
+  it('zeigt am wartenden Helfer Profil, Telefon, Wunschziel, Ortungswunsch und Vermittlung', async () => {
+    stelleBereit({
+      helpers: [
+        helfer(2, 'unbestaetigt', {
+          display_name: 'Kim Beispiel',
+          qualifications: ['Sanitäter', 'Fahrer C1'],
+          phone: '+49 151 / 000-000 00',
+          relayed_by: 'KV Musterstadt',
+        }),
+        helfer(3, 'unbestaetigt', {
+          display_name: 'Sam Probe',
+          wants_tracking: false,
+          target: null,
+        }),
+      ],
+    });
+    rendern();
+    const wartet = await gruppe('wartet');
+    await within(wartet).findByText('Kim Beispiel');
+    const [kim, sam] = [...wartet.querySelectorAll<HTMLElement>('[data-lfh="helfer-eintrag"]')];
+    expect(within(kim).getByText('Sanitäter')).toBeInTheDocument();
+    expect(within(kim).getByText('Fahrer C1')).toBeInTheDocument();
+    expect(within(kim).getByRole('link', { name: 'Kim Beispiel anrufen' })).toHaveAttribute(
+      'href',
+      'tel:+4915100000000',
+    );
+    expect(within(kim).getByText('Wunschziel Rotkreuz 1/83-1')).toBeInTheDocument();
+    expect(within(kim).getByText('möchte geortet werden')).toBeInTheDocument();
+    expect(within(kim).getByText('über KV Musterstadt (Hub)')).toBeInTheDocument();
+
+    expect(within(sam).getByText('ohne Wunschziel')).toBeInTheDocument();
+    expect(within(sam).queryByText('möchte geortet werden')).not.toBeInTheDocument();
+    expect(within(sam).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(sam).queryByText(/\(Hub\)/)).not.toBeInTheDocument();
+  });
+
+  it('kennzeichnet einen angemeldeten Helfer mit Person als „Kraft“', async () => {
+    stelleBereit({
+      helpers: [helfer(5, 'aktiv', { person: { id: 31, name: 'Anna Berg' } }), helfer(6, 'aktiv')],
+    });
+    rendern();
+    const angemeldet = await gruppe('angemeldet');
+    await within(angemeldet).findByText('Kraft 5');
+    const [mitPerson, ohnePerson] = [
+      ...angemeldet.querySelectorAll<HTMLElement>('[data-lfh="helfer-eintrag"]'),
+    ];
+    expect(within(mitPerson).getByText('Kraft')).toBeInTheDocument();
+    expect(within(ohnePerson).queryByText('Kraft')).not.toBeInTheDocument();
+  });
+
+  it('bietet „Alle bestätigen“ erst ab zwei Wartenden an', async () => {
+    stelleBereit({ helpers: [helfer(2, 'unbestaetigt')] });
+    rendern();
+    await gruppe('wartet');
+    expect(screen.queryByRole('button', { name: 'Alle bestätigen' })).not.toBeInTheDocument();
+  });
+
+  it('bestätigt alle Wartenden; eine Ablehnung lässt genau diese Person warten', async () => {
+    const aufbau: Aufbau = {
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(3, 'unbestaetigt', { wants_tracking: false }),
+        helfer(4, 'unbestaetigt', { target: null }),
+      ],
+      bestaetigen: (_body, gid) => {
+        if (gid === 3) {
+          return HttpResponse.json(
+            { error: 'Belegt', reason: 'tracker_taken', holder: 9 },
+            { status: 409 },
+          );
+        }
+        aufbau.helpers = (aufbau.helpers as { id: number }[]).map((h) =>
+          h.id === gid ? { ...h, state: 'aktiv' } : h,
+        );
+        return undefined;
+      },
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+
+    await waitFor(() => expect(aufrufe).toHaveLength(3));
+    // Nacheinander, mit den Vorgaben des Servers für die Kraft.
+    expect(aufrufe.map((a) => a.pfad)).toEqual(['bestaetigen/2', 'bestaetigen/3', 'bestaetigen/4']);
+    expect(aufrufe[0].body).toEqual({
+      admit: {},
+      expected_target: { kind: 'vehicle', id: 7 },
+      is_tracker: true,
+    });
+    expect(aufrufe[1].body).toEqual({
+      admit: {},
+      expected_target: { kind: 'vehicle', id: 7 },
+      is_tracker: false,
+    });
+    expect(aufrufe[2].body).toEqual({ admit: {}, is_tracker: false });
+
+    const meldung = await screen.findByTestId('helfer-nicht-bestaetigt');
+    expect(meldung.textContent).toBe('1 nicht bestätigt');
+    const wartet = await gruppe('wartet');
+    await waitFor(() =>
+      expect(
+        [...wartet.querySelectorAll('[data-lfh="helfer-name"]')].map((n) => n.textContent),
+      ).toEqual(['Kraft 3']),
+    );
+  });
+
+  it('zeigt am Spiegel, wer entscheidet, und keine Handlung', async () => {
+    stelleBereit({
+      helpers: [helfer(2, 'unbestaetigt'), helfer(3, 'unbestaetigt'), helfer(5, 'aktiv')],
+      led_by: 'ELW Musterstadt',
+      enrollment_open: true,
+    });
+    rendern(false, SPIEGEL);
+    expect(await screen.findByText('entscheidet ELW Musterstadt')).toBeInTheDocument();
+    const wartet = await gruppe('wartet');
+    expect(within(wartet).getAllByText('wartet am ELW')).toHaveLength(2);
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Helfer einladen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bestätigen …' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ablehnen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alle bestätigen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Alle Helfer abmelden/ })).not.toBeInTheDocument();
+  });
+
+  it('zeigt am Spiegel ohne Vermittlung nur „nur vor Ort per QR“', async () => {
+    stelleBereit({
+      helpers: [],
+      led_by: 'ELW Musterstadt',
+      relay_supported: false,
+    });
+    rendern(false, SPIEGEL);
+    expect(await screen.findByText('nur vor Ort per QR')).toBeInTheDocument();
+    expect(screen.queryByText(/entscheidet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText('Keine gültige Einladung')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Helfer angemeldet')).not.toBeInTheDocument();
   });
 });

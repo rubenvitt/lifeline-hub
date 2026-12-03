@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { HelferAnzeige } from '../../api/types';
+import type { HelferAnzeige, HelferUebersicht } from '../../api/types';
 import {
+  alleBestaetigenKoerper,
   EINLADUNG_VORGABE_MINUTEN,
   findTracker,
   helferGruppe,
   sortHelfer,
   suggestPerson,
+  telefonVerweis,
 } from './helferKern';
 
 const helfer = (id: number, state: HelferAnzeige['state'], created_at: string, extra = {}) =>
@@ -90,5 +92,44 @@ describe('Helfer der Leitung (Helfer-App)', () => {
 
   it('lädt vier Stunden als Vorgabe der Einladung', () => {
     expect(EINLADUNG_VORGABE_MINUTEN).toBe(240);
+  });
+
+  it('bestätigt für „Alle bestätigen“ mit den Vorgaben des Servers und dem Wunschziel', () => {
+    const ziel = { kind: 'vehicle' as const, id: 7, name: 'Rotkreuz 1/83-1' };
+    const uebersicht = { tracking_enabled: true } as HelferUebersicht;
+    expect(
+      alleBestaetigenKoerper(
+        helfer(1, 'unbestaetigt', '2026-11-25 08:00:00', { target: ziel }),
+        uebersicht,
+      ),
+    ).toEqual({ admit: {}, expected_target: { kind: 'vehicle', id: 7 }, is_tracker: true });
+    // Ohne Wunschziel kein Ortungsgerät und kein erwartetes Ziel.
+    expect(
+      alleBestaetigenKoerper(
+        helfer(2, 'unbestaetigt', '2026-11-25 08:00:00', { target: null }),
+        uebersicht,
+      ),
+    ).toEqual({ admit: {}, is_tracker: false });
+    // Ohne Ortungswunsch kein Ortungsgerät.
+    expect(
+      alleBestaetigenKoerper(
+        helfer(3, 'unbestaetigt', '2026-11-25 08:00:00', { target: ziel, wants_tracking: false }),
+        uebersicht,
+      ).is_tracker,
+    ).toBe(false);
+    // Ohne Ortung der Organisation kein Ortungsgerät.
+    expect(
+      alleBestaetigenKoerper(helfer(4, 'unbestaetigt', '2026-11-25 08:00:00', { target: ziel }), {
+        tracking_enabled: false,
+      } as HelferUebersicht).is_tracker,
+    ).toBe(false);
+  });
+
+  it('macht aus dem Telefon des Profils ein wählbares Ziel', () => {
+    expect(telefonVerweis('+49 151 / 000-000 00')).toBe('tel:+4915100000000');
+    expect(telefonVerweis('0151 0000000')).toBe('tel:01510000000');
+    expect(telefonVerweis('  ')).toBeNull();
+    expect(telefonVerweis(null)).toBeNull();
+    expect(telefonVerweis(undefined)).toBeNull();
   });
 });
