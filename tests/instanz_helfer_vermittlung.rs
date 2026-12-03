@@ -672,3 +672,85 @@ async fn ferne_sitzung_kommt_nicht_von_aussen() {
     let resp = l.elw.app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 }
+
+/// Eine Meldung an die erste ferne Kopplung der Lage (Kennung wie in `angemeldet`).
+fn meldung(id: i64, einsatz: &str, art: &str, daten: serde_json::Value) -> HelferMeldung {
+    HelferMeldung {
+        id,
+        kennung: "00000000-0000-4000-8000-0000000000b1".into(),
+        einsatz: einsatz.into(),
+        art: art.into(),
+        daten,
+        seit: lifeline_hub::zeit::jetzt(),
+    }
+}
+
+/// Eine offene Quittung (der Auftrag ist hier unbekannt) hält `raus` und `abgemeldet` nicht auf;
+/// danach sind die offene und die Beendigung quittiert, und eine spätere Meldung läuft normal.
+async fn beendigung_wartet_nicht(art: &str) {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kennung = einsatz_kennung(&l).await;
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let router = Some(&l.elw.app);
+    let q = fern::verarbeite_meldungen(
+        &l.elw.pool,
+        router,
+        &kopplung,
+        &[angemeldet(&l, 41, &kennung).await],
+    )
+    .await
+    .unwrap();
+    assert_eq!(q, vec![41]);
+    let quittung = meldung(
+        42,
+        &kennung,
+        "quittung",
+        json!({
+            "auftrag": { "tabelle": "auftrag", "schluessel": "999999" },
+            "empfaenger": { "tabelle": "auftrag_empfaenger", "schluessel": "999999" },
+            "schritt": "annehmen",
+        }),
+    );
+    let q = fern::verarbeite_meldungen(&l.elw.pool, router, &kopplung, &[quittung.clone()])
+        .await
+        .unwrap();
+    assert!(q.is_empty(), "die Quittung bleibt offen: {q:?}");
+
+    let ende = meldung(43, &kennung, art, json!({}));
+    let spaeter = meldung(44, &kennung, "pausiert", json!({}));
+    let mut q = fern::verarbeite_meldungen(
+        &l.elw.pool,
+        router,
+        &kopplung,
+        &[quittung, ende.clone(), spaeter],
+    )
+    .await
+    .unwrap();
+    q.sort();
+    assert_eq!(
+        q,
+        vec![42, 43, 44],
+        "offene Quittung verworfen, Ende und Spätere quittiert"
+    );
+    let f = ferne(&l.elw).await;
+    assert!(f[0].3, "die ferne Kopplung ist beendet: {f:?}");
+
+    // Wiederholung: weder ein zweites Mal ausgeführt noch offen.
+    let q = fern::verarbeite_meldungen(&l.elw.pool, router, &kopplung, &[ende])
+        .await
+        .unwrap();
+    assert_eq!(q, vec![43]);
+}
+
+#[tokio::test]
+async fn abgemeldet_wartet_nicht_hinter_offener_meldung() {
+    beendigung_wartet_nicht("abgemeldet").await;
+}
+
+#[tokio::test]
+async fn raus_wartet_nicht_hinter_offener_meldung() {
+    beendigung_wartet_nicht("raus").await;
+}

@@ -34,7 +34,7 @@ use axum::http::{Method, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{SqliteConnection, SqlitePool};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use tower::ServiceExt;
 
 /// Die ferne Helfer-Kopplung, für die das ELW eine Route der Helfer-App ausführt. Nur dieses
@@ -89,6 +89,13 @@ struct FerneZeile {
 /// das ELW quittiert. Außerhalb der Schreibtransaktion des Abgleichs; `router` führt die Schritte
 /// über die eigenen Routen aus, wie `spiegel::antrag::ausfuehren`. Bleibt eine Meldung offen,
 /// wartet jede spätere derselben Kopplung in diesem Paket mit, damit die Reihenfolge hält.
+/// Ausnahme `raus` und `abgemeldet`: sie warten nie. Sind sie erledigt, ist die Kopplung beendet,
+/// frühere Schritte bekämen 401 und die Reihenfolge zählt nicht mehr; die davor offenen oder
+/// zurückgestellten Meldungen derselben Kopplung werden dann quittiert und verworfen. Das
+/// Wasserzeichen `vermittlung_meldung_bis` steht danach auf der Id der Beendigung. Das ist
+/// sicher: Der Hub liefert nach Id aufsteigend, alles Verworfene hat eine kleinere Id und wäre
+/// ohnehin als Wiederholung verworfen worden, alles Spätere hat eine größere und läuft normal;
+/// die Beendigung selbst läuft nie zweimal, weil ihre Id dann `<= bis` ist.
 pub async fn verarbeite_meldungen(
     pool: &SqlitePool,
     router: Option<&axum::Router>,
@@ -97,9 +104,13 @@ pub async fn verarbeite_meldungen(
 ) -> Result<Vec<i64>, AppError> {
     let mut quittungen = Vec::with_capacity(meldungen.len());
     let mut wartend: HashSet<&str> = HashSet::new();
+    // Ids der offenen oder zurückgestellten Meldungen je Kennung, für das Beenden unten.
+    let mut zurueck: HashMap<&str, Vec<i64>> = HashMap::new();
     let (mut verarbeitet, mut verworfen) = (0usize, 0usize);
     for m in meldungen {
-        if wartend.contains(m.kennung.as_str()) {
+        let beendet = matches!(m.art(), Some(MeldungArt::Raus | MeldungArt::Abgemeldet));
+        if !beendet && wartend.contains(m.kennung.as_str()) {
+            zurueck.entry(m.kennung.as_str()).or_default().push(m.id);
             continue;
         }
         let ergebnis = match verarbeite(pool, router, kopplung, m).await {
@@ -135,6 +146,15 @@ pub async fn verarbeite_meldungen(
             }
             Ergebnis::Offen => {
                 wartend.insert(m.kennung.as_str());
+                zurueck.entry(m.kennung.as_str()).or_default().push(m.id);
+            }
+        }
+        if beendet && ergebnis != Ergebnis::Offen {
+            // Kopplung beendet: was davor offen war, wird quittiert und verworfen.
+            wartend.remove(m.kennung.as_str());
+            if let Some(ids) = zurueck.remove(m.kennung.as_str()) {
+                verworfen += ids.len();
+                quittungen.extend(ids);
             }
         }
     }
