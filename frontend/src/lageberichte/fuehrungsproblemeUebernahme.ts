@@ -19,6 +19,7 @@ import { funkplanLuecken, funkplanLueckenZeilen } from '../fernmeldewesen/funkpl
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import type { Quelle } from '../api/abrufZustand';
 import { gesperrt, ladeListe, type Geladen, type UebernahmeQuelle } from './uebernahmeQuelle';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
 
 /** Höchstens so viele Einzelzeilen je Liste; der Rest als „und n weitere“. */
 const LISTE_MAX = 20;
@@ -253,10 +254,11 @@ export const FUEHRUNGSPROBLEME_QUELLE: UebernahmeQuelle = {
       stellen,
       skizze,
     ];
-    const stand = gemeinsamerDatenstand(...gelesen.map((g) => g.stand)) || Date.now();
+    // Der Datenstand ist Geräteuhr und steht im Bericht neben Serverzeiten (LLH-2417).
+    const stand = datenstandAufServeruhr(gemeinsamerDatenstand(...gelesen.map((g) => g.stand)));
 
     return [
-      `**Stand:** ${dtg(new Date(stand).toISOString())}`,
+      `**Stand:** ${dtg(stand.toISOString())}`,
       '',
       '**Aufträge**',
       ...auftragsTeil,

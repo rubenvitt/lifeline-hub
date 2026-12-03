@@ -75,6 +75,7 @@ import {
   type HelferGruppe,
 } from './helferKern';
 import './helferEinladungPrint.css';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Anker des Bereichs; der Hinweis im Einsatzkopf springt hierher (`einsatzHelferPfad`). */
 export const HELFER_ANKER = 'helfer';
@@ -335,7 +336,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
 
   const { invitation } = helferQ.data;
   const laufende = liste.filter((h) => helferGruppe(h.state) !== 'beendet');
-  const jetzt = new Date();
+  // Serveruhr (LLH-2417): `last_position_at` ist ein Serverzeitpunkt.
+  const jetzt = serverJetzt().toDate();
 
   const zustandZeile = (h: HelferAnzeige) => {
     const gruppe = helferGruppe(h.state);

@@ -12,6 +12,7 @@ import { personenDruckAuswahl } from '../personen/druckAuswahl';
 import PersonenDruckTabelle from '../personen/PersonenDruckTabelle';
 import { filterPersonen } from '../personen/personenFilter';
 import { parsePersonenDruckAuswahl, personenPfad } from '../routing/deeplinks';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Druckansicht der Betroffenenliste (LFH-727, `openspec/changes/archive/2026-10-01-lfh-727-druck-modul-listen/`
@@ -40,7 +41,7 @@ export default function PersonenDruckPage() {
         ladePersonenDruck(einsatzId),
         listeUhs(einsatzId).catch(() => []),
       ]);
-      return { personen, uhs, geladenAt: new Date().toISOString() };
+      return { personen, uhs, geladenAt: serverJetzt().toISOString() };
     },
     ...DRUCK_ABFRAGE,
     // Kein Personen-Schnappschuss im Speicher, wenn die Ansicht verlassen ist.

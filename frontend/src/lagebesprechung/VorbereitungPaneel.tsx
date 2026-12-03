@@ -1,7 +1,7 @@
 import { wireAlsEpoche } from '../pages/lage-dashboard/lagebild';
 import { datenstandText } from '../components/Datenstand';
 import { useOhneVerbindung } from '../offline/verbindung';
-import { aufServeruhr } from '../offline/serveruhr';
+import { aufServeruhr, serverJetzt, serverJetztMs } from '../offline/serveruhr';
 import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
@@ -65,7 +65,7 @@ export default function VorbereitungPaneel({
 
   const uebernehmen = useMutation({
     mutationFn: async () => {
-      const titelDtg = zeitpunkt(new Date().toISOString(), konv);
+      const titelDtg = zeitpunkt(serverJetzt(), konv);
       const standDtg = standWire ? zeitpunkt(standWire, konv) : titelDtg;
       const lb = await legeLageberichtAn(einsatzId, {
         vorlage: 'freitext',
@@ -83,7 +83,7 @@ export default function VorbereitungPaneel({
       // Eine Form für den Datenstand (LLH-1750, Spec `zeitdarstellung`).
       meta={
         standWire
-          ? datenstandText(aufServeruhr(wireAlsEpoche(standWire), versatz), Date.now(), {
+          ? datenstandText(aufServeruhr(wireAlsEpoche(standWire), versatz), serverJetztMs(), {
               offline: ohneNetz,
               konv,
             })

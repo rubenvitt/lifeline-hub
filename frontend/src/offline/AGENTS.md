@@ -341,8 +341,16 @@ draußen gelassen werden.
   `abonniereServeruhr`). Die Kopfzeilenuhr zeigt diese Zeit, ab 1 min Abweichung mit der Marke
   „Gerät +5 min“ (`uhrAbweichung`). Ein Zeitstempel der Geräteuhr (`dataUpdatedAt`), der neben
   oder gegen diese Zeit steht, geht durch `aufServeruhr`. Neue Seitenuhren nehmen einen der beiden
-  Hooks, kein eigenes `setInterval(() => dayjs())`. Direkte `Date.now()`/`dayjs()` in Anzeigen
-  sind ein bekannter Rest (LLH-2417).
+  Hooks, kein eigenes `setInterval(() => dayjs())`.
+- **Jede Uhr außerhalb der Hooks ist eingeordnet** (LLH-2417): Vergleicht sie mit einem
+  Zeitpunkt des Servers (Frist, „überfällig“, „vor n min“, Kalendertag), liest sie
+  `serverJetzt()`/`serverJetztMs()`; reine Helfer wie `zeitKurz`, `heuteInZone`,
+  `faelligGruppe` tun das schon als Vorgabe für `jetzt`. Ein Datenstand der Geräteuhr in Druck
+  oder Bericht geht durch `datenstandAufServeruhr`, gedruckte und gesendete „jetzt“ ebenso nach
+  der Serveruhr. Bei der Geräteuhr bleibt nur, was mit einem Zeitstempel desselben Geräts
+  verglichen wird (Gesten, lokale Entwürfe, Warteschlange, Cache-Alter, Sitzung): dort kürzt
+  sich ein Versatz heraus. Der Wächter `src/serveruhr.guard.test.ts` führt diese Stellen mit
+  Grund und wird bei jeder neuen Fundstelle rot.
 
 ## Anträge am Spiegel (LLH-1492)
 

@@ -1,5 +1,6 @@
 import { listeEtb, type EtbFilterWerte } from '../api/etb';
 import type { EtbEintragAnzeige } from '../api/types';
+import { serverJetzt } from '../offline/serveruhr';
 
 /** Seitengröße des Vollabrufs = `MAX_LIMIT` der Liste (`src/etb/repo.rs`). */
 export const DRUCK_SEITE = 500;
@@ -92,6 +93,6 @@ export async function ladeEtbVollstaendig(
     eintraege,
     berichtigungen,
     hoechsteLfdNr: eintraege.length > 0 ? Math.max(...eintraege.map((e) => e.lfd_nr)) : null,
-    geladenAt: new Date().toISOString(),
+    geladenAt: serverJetzt().toISOString(),
   };
 }

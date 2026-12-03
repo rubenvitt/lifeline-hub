@@ -1,6 +1,6 @@
 import { App, Form, Switch } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { stelleWiederHer } from '../api/aufbewahrung';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -9,6 +9,7 @@ import { ErfassungsModal } from '../components/Erfassung';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import { Feld } from '../components/instrument';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * „Wiederherstellen" während der Karenz als `ErfassungsModal`.
@@ -88,7 +89,7 @@ export default function WiederherstellenDialog({
             validator: (_, wert: Dayjs | null | undefined) => {
               if (form.getFieldValue('unbegrenzt')) return Promise.resolve();
               if (!wert) return Promise.reject(new Error('Zeitpunkt wählen oder „unbegrenzt“'));
-              return wert.isAfter(dayjs())
+              return wert.isAfter(serverJetzt())
                 ? Promise.resolve()
                 : Promise.reject(new Error(FRIST_VERGANGEN));
             },

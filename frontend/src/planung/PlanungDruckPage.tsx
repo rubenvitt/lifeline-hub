@@ -12,6 +12,7 @@ import { DRUCK_ABFRAGE } from '../druck/abfrageOptionen';
 import { parseRouteId, planungDruckPfad, planungenPfad, planungPfad } from '../routing/deeplinks';
 import { ausPlanung } from './ausPlanung';
 import { ListenRueckweg } from '../components/ListenRueckweg';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Druckansicht einer Planung ohne Einsatz (LLH-1593, Teil C von LLH-1557, design D8): dieselben
@@ -37,7 +38,7 @@ export default function PlanungDruckPage() {
         loadPlanung(planungId as number),
         listeQualifikationen(),
       ]);
-      return { planung, qualifikationen, geladenAt: new Date().toISOString() };
+      return { planung, qualifikationen, geladenAt: serverJetzt().toISOString() };
     },
     enabled: planungId != null,
     ...DRUCK_ABFRAGE,

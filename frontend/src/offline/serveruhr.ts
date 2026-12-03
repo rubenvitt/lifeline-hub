@@ -54,15 +54,26 @@ function gueltig(m: unknown): m is Messung {
   return Number.isFinite(versatzMs) && Number.isFinite(gemessenAt);
 }
 
+/**
+ * Zuletzt gelesener Speichertext und seine Messung (LLH-2417): `zeitKurz` & Co. fragen die
+ * Serveruhr je Zelle, also nicht jedes Mal `JSON.parse`. Der Text selbst wird immer gelesen, so
+ * fällt eine Messung aus einem anderen Tab sofort auf.
+ */
+let gelesen: { roh: string; messung: Messung | null } | null = null;
+
 function ausSpeicherLesen(): Messung | null {
   const roh = sicherLesen(SCHLUESSEL);
   if (roh == null) return null;
+  if (gelesen?.roh === roh) return gelesen.messung;
+  let messung: Messung | null;
   try {
     const m: unknown = JSON.parse(roh);
-    return gueltig(m) ? m : null;
+    messung = gueltig(m) ? m : null;
   } catch {
-    return null;
+    messung = null;
   }
+  gelesen = { roh, messung };
+  return messung;
 }
 
 function mussSchreiben(neu: Messung, gespeichert: Messung | null): boolean {
@@ -119,10 +130,18 @@ export function serveruhrVersatzMs(jetzt: number = Date.now()): number {
   return wirksameMessung(jetzt)?.versatzMs ?? 0;
 }
 
+/**
+ * Jetzt nach der Serveruhr in ms, soweit ein frischer Versatz bekannt ist, sonst nach der
+ * Geräteuhr. Vorgabe für `jetzt` in reinen Anzeigehelfern (`zeitKurz` & Co., LLH-2417).
+ */
+export function serverJetztMs(): number {
+  const jetzt = Date.now();
+  return jetzt + serveruhrVersatzMs(jetzt);
+}
+
 /** Jetzt nach der Serveruhr, soweit ein frischer Versatz bekannt ist, sonst nach der Geräteuhr. */
 export function serverJetzt(): Dayjs {
-  const jetzt = Date.now();
-  return dayjs(jetzt + serveruhrVersatzMs(jetzt));
+  return dayjs(serverJetztMs());
 }
 
 /**
@@ -131,6 +150,17 @@ export function serverJetzt(): Dayjs {
  */
 export function aufServeruhr(geraetMs: number, versatzMs: number): number {
   return geraetMs > 0 ? geraetMs + versatzMs : geraetMs;
+}
+
+/**
+ * Ein Datenstand der Geräteuhr (`dataUpdatedAt`) als Zeitpunkt der Serveruhr; ohne Stand (`0`,
+ * `undefined`) jetzt nach der Serveruhr (LLH-2417). Für Druck und Übernahme, die einmal lesen;
+ * Anzeigen, die bei neuem Versatz neu zeichnen, nehmen `useServeruhrVersatz` mit `aufServeruhr`.
+ */
+export function datenstandAufServeruhr(geraetMs: number | null | undefined): Dayjs {
+  const jetzt = Date.now();
+  const versatz = serveruhrVersatzMs(jetzt);
+  return dayjs((geraetMs && geraetMs > 0 ? geraetMs : jetzt) + versatz);
 }
 
 /*
@@ -185,5 +215,6 @@ export function serveruhrVergessenFuerTests({
 }: { speicherBehalten?: boolean } = {}): void {
   imSpeicher = null;
   gemeldet = null;
+  gelesen = null;
   if (!speicherBehalten) sicherEntfernen(SCHLUESSEL);
 }

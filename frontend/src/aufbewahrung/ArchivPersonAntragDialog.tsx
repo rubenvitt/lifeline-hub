@@ -11,6 +11,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { personenUmfang, vollzugAb } from './SchwaerzungsantragDialog';
 import { Feld } from '../components/instrument';
 import { pflicht } from '../components/pflichtRegel';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Löschersuchen für eine Person an einem archivierten Einsatz (LLH-1712, Spec
@@ -75,7 +76,7 @@ export default function ArchivPersonAntragDialog({
   const qc = useQueryClient();
   const { token } = theme.useToken();
   const { message } = App.useApp();
-  const [faellig] = useState(() => vollzugAb(new Date()));
+  const [faellig] = useState(() => vollzugAb(serverJetzt().toDate()));
   const [form] = Form.useForm<Werte>();
   const kennung = Form.useWatch('kennung', form);
   const aktenzeichen = Form.useWatch('aktenzeichen', form);

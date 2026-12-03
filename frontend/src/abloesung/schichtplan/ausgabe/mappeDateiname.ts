@@ -1,7 +1,10 @@
+import { serverJetzt } from '../../../offline/serveruhr';
+
 /**
  * Dateiname der Excel-Mappe eines Schichtplans (LLH-1557, design D4):
  * `schichtplan-<einsatz-oder-planung>-<JJJJ-MM-TT>.xlsx`, nur ASCII, Umlaute aufgelöst. Der Server
- * schickt keinen Dateinamen; der Tag ist der lokale des Geräts, wie bei den CSV-Exporten.
+ * schickt keinen Dateinamen; der Tag ist der lokale Kalendertag, wie bei den CSV-Exporten nach der
+ * Serveruhr (LLH-2417).
  */
 
 const UMLAUTE: Record<string, string> = {
@@ -30,7 +33,11 @@ export function dateinamenTeil(text: string): string {
 
 const zweistellig = (n: number) => String(n).padStart(2, '0');
 
-export function mappeDateiname(bezeichnung: string, ersatz: string, jetzt = new Date()): string {
+export function mappeDateiname(
+  bezeichnung: string,
+  ersatz: string,
+  jetzt = serverJetzt().toDate(),
+): string {
   const name = dateinamenTeil(bezeichnung) || ersatz;
   const tag = `${jetzt.getFullYear()}-${zweistellig(jetzt.getMonth() + 1)}-${zweistellig(jetzt.getDate())}`;
   return `schichtplan-${name}-${tag}.xlsx`;

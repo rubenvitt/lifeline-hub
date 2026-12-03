@@ -29,6 +29,7 @@ import {
   type AkteFreigabe,
   type KapitelSchluessel,
 } from './quellen';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /**
  * Abruf der Einsatzakte (LLH-1835, `openspec/changes/archive/2026-11-18-hsdhm2ki-einsatzakte/design.md` D4): alle
@@ -90,7 +91,7 @@ export async function ladeEinsatzakte(
   freigaben: ModulFreigaben,
   freigabe: AkteFreigabe,
 ): Promise<AkteRoh> {
-  const geladenAt = new Date().toISOString();
+  const geladenAt = serverJetzt().toISOString();
   const k = freigabe.kapitel;
   const [bericht, etb, betroffene, auftraege, befehle, lageberichte] = await Promise.all([
     ladeEinsatzbericht(einsatzId, berichtFreigabe(freigaben, AKTE_BERICHT_BLOECKE).je),

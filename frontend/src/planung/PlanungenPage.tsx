@@ -23,6 +23,7 @@ import { useViewport } from '../components/useViewport';
 import { EINSATZART_LABELS } from '../einsatz/einsatzart';
 import { planungPfad } from '../routing/deeplinks';
 import PlanungAnlegenDialog from './PlanungAnlegenDialog';
+import { serverJetztMs } from '../offline/serveruhr';
 
 /** Ab so vielen Tagen vor dem Löschen nennt die Liste den Tag. */
 const LOESCHHINWEIS_TAGE = 14;
@@ -45,7 +46,8 @@ export default function PlanungenPage() {
   const { istSchmal } = useViewport();
   const [anlegen, setAnlegen] = useState(false);
   const query = useQuery({ queryKey: globalKeys.planungen(), queryFn: listPlanungen });
-  const jetzt = Date.now();
+  // Serveruhr (LLH-2417): `loeschung_at` ist ein Serverzeitpunkt.
+  const jetzt = serverJetztMs();
 
   const kennzahl = (
     titel: string,

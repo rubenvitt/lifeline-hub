@@ -9,6 +9,7 @@ import ListenDruckSeite from '../druck/ListenDruckSeite';
 import { umfangText } from '../druck/umfang';
 import { PASS_SPALTEN, ZWECK_BILDSCHIRM, ZWECK_BLATT } from '../personen/passListe';
 import { personenPfad } from '../routing/deeplinks';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Druckansicht der PASS-Liste (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): die
@@ -27,7 +28,7 @@ export default function PassListeDruckPage() {
     queryKey: einsatzKeys.passListeDruck(einsatzId),
     queryFn: async () => ({
       zeilen: await loadPassListeDruck(einsatzId),
-      geladenAt: new Date().toISOString(),
+      geladenAt: serverJetzt().toISOString(),
     }),
     ...DRUCK_ABFRAGE,
     // Keine Personendaten im Speicher, wenn die Ansicht verlassen ist.

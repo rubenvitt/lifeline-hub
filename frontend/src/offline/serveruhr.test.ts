@@ -3,8 +3,10 @@ import {
   abonniereServeruhr,
   angezeigterVersatzMs,
   aufServeruhr,
+  datenstandAufServeruhr,
   merkeServerzeit,
   serverJetzt,
+  serverJetztMs,
   serveruhrVersatzMs,
   serveruhrVergessenFuerTests,
 } from './serveruhr';
@@ -350,5 +352,39 @@ describe('Versatz für die Anzeige (LLH-2324)', () => {
   it('aufServeruhr rechnet einen Gerätezeitstempel um und lässt 0 stehen', () => {
     expect(aufServeruhr(SERVER + 5 * MINUTE, -5 * MINUTE)).toBe(SERVER);
     expect(aufServeruhr(0, -5 * MINUTE)).toBe(0);
+  });
+});
+
+describe('Serveruhr für Helfer, Druck und Übernahme (LLH-2417)', () => {
+  it('serverJetztMs nennt dieselbe Zeit wie serverJetzt()', () => {
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    merkeServerzeit(antwort(SERVER));
+    expect(serverJetztMs()).toBe(serverJetzt().valueOf());
+    expect(serverJetztMs()).toBe(SERVER + 500);
+  });
+
+  it('datenstandAufServeruhr rechnet einen Datenstand um, ohne Stand gilt jetzt', () => {
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    merkeServerzeit(antwort(SERVER));
+    // Abgerufen vor 2 min Gerätezeit.
+    expect(datenstandAufServeruhr(SERVER + 3 * MINUTE).valueOf()).toBe(SERVER - 2 * MINUTE + 500);
+    expect(datenstandAufServeruhr(0).valueOf()).toBe(SERVER + 500);
+    expect(datenstandAufServeruhr(undefined).valueOf()).toBe(SERVER + 500);
+  });
+
+  it('liest eine neue Messung eines anderen Tabs trotz Zwischenspeicher sofort', () => {
+    const SCHLUESSEL = 'lifeline-serveruhr';
+    vi.setSystemTime(SERVER + 5 * MINUTE);
+    localStorage.setItem(
+      SCHLUESSEL,
+      JSON.stringify({ versatzMs: -5 * MINUTE, gemessenAt: Date.now() - 60_000 }),
+    );
+    expect(serverJetztMs()).toBe(SERVER);
+    expect(serverJetztMs()).toBe(SERVER);
+    localStorage.setItem(
+      SCHLUESSEL,
+      JSON.stringify({ versatzMs: -4 * MINUTE, gemessenAt: Date.now() - 30_000 }),
+    );
+    expect(serverJetztMs()).toBe(SERVER + MINUTE);
   });
 });

@@ -46,7 +46,9 @@ Einsatz und Organisation können es auch vorgeben (Kapitel
 [Einsatz-Einstellungen](einsatz-einstellungen.md)). Die Uhr im Kopf, im Lagemonitor und im Großbild
 folgt derselben Wahl: „1430“ oder „14:30“. Sie zeigt die Zeit des Servers in der Zeitzone des
 Geräts, im Kopf mit der Abweichung einer falsch gehenden Geräteuhr; eine Seite stellt keine zweite
-Uhr neben ihren Titel. Ausdrucke folgen immer Einsatz und Organisation.
+Uhr neben ihren Titel. Nach derselben Zeit rechnen Fristen, „überfällig“, Angaben wie „vor 3 min“,
+die Grenze zwischen „1430“ und „091430“ und der Zeitpunkt „gedruckt“ auf Ausdrucken. Ausdrucke
+folgen immer Einsatz und Organisation.
 
 ### Dauern
 

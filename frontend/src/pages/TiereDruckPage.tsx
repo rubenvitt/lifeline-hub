@@ -11,6 +11,7 @@ import { parseTiereDruckAuswahl, tierePfad } from '../routing/deeplinks';
 import { tiereDruckAuswahl } from './tiere/druckAuswahl';
 import TiereDruckTabelle from './tiere/TiereDruckTabelle';
 import { filterTiere } from './tiere/tierHelfer';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Druckansicht der Tierliste (LFH-727, `openspec/changes/archive/2026-10-01-lfh-727-druck-modul-listen/` design.md
@@ -30,7 +31,7 @@ export default function TiereDruckPage() {
     queryKey: einsatzKeys.tiereDruck(einsatzId),
     queryFn: async () => ({
       tiere: await listeTiere(einsatzId),
-      geladenAt: new Date().toISOString(),
+      geladenAt: serverJetzt().toISOString(),
     }),
     ...DRUCK_ABFRAGE,
   });
