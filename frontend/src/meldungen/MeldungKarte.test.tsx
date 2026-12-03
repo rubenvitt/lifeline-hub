@@ -806,11 +806,11 @@ describe('MeldungKarte — Patient aus der Meldung (LLH-1567)', () => {
         einsatzId={7}
       />,
     );
-    expect(screen.getByRole('link', { name: '↗ R-012' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '› R-012' })).toHaveAttribute(
       'href',
       '/einsaetze/7/personen/5',
     );
-    expect(screen.getByRole('link', { name: '↗ R-013' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '› R-013' })).toHaveAttribute(
       'href',
       '/einsaetze/7/personen/6',
     );

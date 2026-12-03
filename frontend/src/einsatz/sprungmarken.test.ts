@@ -8,9 +8,9 @@ import {
   type Sprungmarke,
 } from './sprungmarken';
 
-/** Reihenfolge als lesbare Schlüsselliste, Marken mit `↗` davor. */
+/** Reihenfolge als lesbare Schlüsselliste, Marken mit `›` davor. */
 const folge = (module: ModulEintrag[], marken: Sprungmarke[]) =>
-  navZeilen(module, marken).map((z) => (z.art === 'modul' ? z.modul.key : `↗${z.marke.key}`));
+  navZeilen(module, marken).map((z) => (z.art === 'modul' ? z.modul.key : `›${z.marke.key}`));
 
 describe('Sprungmarken (LFH-620)', () => {
   it('führt genau die entschiedenen Sichten', () => {
@@ -67,7 +67,7 @@ describe('Sprungmarken (LFH-620)', () => {
       'ueberblick',
       // y3zh5ymv D10: das ETB samt Marke steht in der Führung.
       'etb',
-      '↗entscheidungen',
+      '›entscheidungen',
       'einsatzdaten',
       'einsatzabschnitte',
       'auftraege',
@@ -81,16 +81,16 @@ describe('Sprungmarken (LFH-620)', () => {
       'erinnerungen',
       'meldungen',
       'fernmeldewesen',
-      '↗fernmeldeskizze',
-      '↗kommunikationsplan',
+      '›fernmeldeskizze',
+      '›kommunikationsplan',
       // Das Informationstelefon steht als Modulzeile hinter den Marken des Fernmeldewesens.
       'infotelefon',
     ]);
     expect(folge(moduleNachKategorie('erfassung'), sprungmarkenNachKategorie('erfassung'))).toEqual(
       [
         'personen',
-        '↗patienten',
-        '↗vermisste',
+        '›patienten',
+        '›vermisste',
         'unfallhilfsstellen',
         'evakuierung',
         'betreuung',
@@ -103,13 +103,13 @@ describe('Sprungmarken (LFH-620)', () => {
       'einheiten',
       'personal',
       'fahrzeuge',
-      '↗fms-tableau',
+      '›fms-tableau',
       'material',
       'verpflegung',
       'bereitstellungsraeume',
       'nachforderungen',
       'abloesung',
-      '↗ohne-schicht',
+      '›ohne-schicht',
     ]);
   });
 
@@ -138,7 +138,7 @@ describe('Sprungmarken (LFH-620)', () => {
   it('hängt eine Marke ohne auffindbaren Anker ans Ende, statt sie zu verlieren', () => {
     const module = moduleNachKategorie('fuehrung').filter((m) => m.key !== 'etb');
     const zeilen = folge(module, sprungmarkenNachKategorie('fuehrung'));
-    expect(zeilen[zeilen.length - 1]).toBe('↗entscheidungen');
+    expect(zeilen[zeilen.length - 1]).toBe('›entscheidungen');
   });
 
   // Spec `modul-sprungmarken`, „Eine Sprungmarke steht unter ihrem Zielmodul“ (LLH-1733): sonst

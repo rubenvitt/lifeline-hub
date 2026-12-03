@@ -86,7 +86,7 @@ Organisation des Einsatzes den Sprung in den Stamm anbieten.
 
 #### Scenario: Stamm-Fahrzeug im Menü
 - **WHEN** das Zeilenmenü eines Stamm-Fahrzeugs geöffnet wird
-- **THEN** steht „Angaben ändern“ deaktiviert mit „aus dem Stamm“, und nur ein Admin der Organisation sieht „Im Stamm ändern ↗“
+- **THEN** steht „Angaben ändern“ deaktiviert mit „aus dem Stamm“, und nur ein Admin der Organisation sieht „Im Stamm ändern ›“
 
 ### Requirement: Zeilenaktionen eines Fahrzeugs
 

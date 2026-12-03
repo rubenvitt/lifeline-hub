@@ -38,7 +38,7 @@ Die ETB-Zeitachse SHALL in der Hinweiszeile eines Eintrags mit Meldung einen Ver
 „Meldung #<lfd_nr>“ zeigen, ohne Nummer „Meldung“, der in den Meldungseingang mit
 `?meldung=<id>` führt, und für einen Eintrag mit Nachforderung einen Verweis „Nachforderung“,
 der auf die Nachforderungen mit `?nachforderung=<id>` führt. Die Zielseite MUST die Karte
-hervorheben (Spec `deeplink-hervorhebung`). Das Pfeilzeichen ↗ MUST NOT Teil des zugänglichen
+hervorheben (Spec `deeplink-hervorhebung`). Das Pfeilzeichen › MUST NOT Teil des zugänglichen
 Namens sein. Ein Systemeintrag mit einem dieser Verweise MUST einzeln stehen und nicht gebündelt
 werden.
 
@@ -148,7 +148,7 @@ Jede API-Antwort, die einen ETB-Eintrag ausliefert, SHALL die Einheiten tragen, 
 festhält (`einheiten`, je Kennung und Name, leer statt fehlend): die Empfänger eines Auftrags beim
 Schreiben und die Einheit des Systemeintrags „Einheit «…» aufgelöst“. Die ETB-Zeitachse SHALL je
 Einheit einen Verweis „Einheit «Name»“ zeigen, der ihre Ansicht öffnet, auch die einer
-aufgelösten. Das ↗ MUST NOT Teil des zugänglichen Namens sein; ein Systemeintrag mit diesem
+aufgelösten. Das › MUST NOT Teil des zugänglichen Namens sein; ein Systemeintrag mit diesem
 Verweis MUST einzeln stehen.
 
 #### Scenario: Sprung aus dem Eintrag der Auflösung

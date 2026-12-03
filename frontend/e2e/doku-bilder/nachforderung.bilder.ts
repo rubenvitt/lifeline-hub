@@ -427,7 +427,7 @@ test.describe(KAPITEL, () => {
     await nachforderungenOeffnen(page);
     const karte = karteZu(page, id);
     await expect(karte).toContainText(
-      'Als Einheit übernommen: Nachbarstadt 85-1 ↗, Nachbarstadt 85-2 ↗',
+      'Als Einheit übernommen: Nachbarstadt 85-1 ›, Nachbarstadt 85-2 ›',
     );
     await expect(karte.getByRole('button', { name: 'Weitere Einheit übernehmen' })).toBeVisible();
     await fokusWeg(page);

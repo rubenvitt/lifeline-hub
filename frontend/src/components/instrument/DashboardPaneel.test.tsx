@@ -28,7 +28,7 @@ function rendere(zustand: DashboardZustand) {
 }
 
 describe('DashboardPaneel', () => {
-  it('trägt Augenbraue, Meta und den Sprung „… ↗“ im Kopf und zeigt die Daten', async () => {
+  it('trägt Augenbraue, Meta und den Sprung „… ›“ im Kopf und zeigt die Daten', async () => {
     const { onSprung } = rendere('daten');
     expect(screen.getByRole('region', { name: 'Sichtung' })).toBeInTheDocument();
     expect(screen.getByText('12 erfasst')).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe('DashboardPaneel · Kopf-Aktion (LLH-1815)', () => {
     return onAktion;
   }
 
-  it('steht als Knopf ohne „↗“ im Kopf, hinter dem Sprung, und handelt', async () => {
+  it('steht als Knopf ohne „›“ im Kopf, hinter dem Sprung, und handelt', async () => {
     const onAktion = mitKopfAktion('daten');
     const kopf = screen.getByRole('region', { name: 'Einsatz starten' });
     const aktion = screen.getByRole('button', { name: 'Ausblenden' });

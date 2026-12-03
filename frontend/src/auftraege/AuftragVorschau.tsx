@@ -11,7 +11,7 @@ import AuftragKarte from './AuftragKarte';
  * `darfSchreiben` und Callbacks rendert sie keine Aktion (die Zeile „Quittung offen:" bleibt
  * samt Namen, nur der Knopf fehlt). Das Befehlsschema bleibt wie auf der Seite eingeklappt.
  *
- * `einsatzId` geht mit, sonst fiele der Rückverweis „↗ ETB-Eintrag" still weg. Die `ansicht`
+ * `einsatzId` geht mit, sonst fiele der Rückverweis „› ETB-Eintrag" still weg. Die `ansicht`
  * folgt dem Datensatz wie auf der Seite.
  * Daten aus dem Listenfach der Palette ({@link datensatzAbfrage}), per `select` auf die `id`.
  */

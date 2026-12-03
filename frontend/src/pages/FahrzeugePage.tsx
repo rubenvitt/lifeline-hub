@@ -868,7 +868,7 @@ function FahrzeugeInhalt() {
       ausStamm
         ? { key: 'angaben', label: 'Angaben ändern · aus dem Stamm', gesperrt: true }
         : { key: 'angaben', label: 'Angaben ändern …' },
-      ...(ausStamm && canStamm ? [{ key: 'stamm' as const, label: 'Im Stamm ändern ↗' }] : []),
+      ...(ausStamm && canStamm ? [{ key: 'stamm' as const, label: 'Im Stamm ändern ›' }] : []),
       // Nur ohne Einheit und mit Freigabe des Moduls Einheiten (D9): ein schon zugeordnetes
       // Fahrzeug wechselt über die Einheit-Spalte.
       ...(einheitenFrei && ef.einheit_id == null

@@ -71,7 +71,7 @@ describe('EtbBacklinkBadges (LFH-25)', () => {
 });
 
 describe('EtbBacklinkBadges — Einheiten (LLH-1266)', () => {
-  it('verlinkt je genannte Einheit auf ihre Ansicht, das ↗ außerhalb des Namens', () => {
+  it('verlinkt je genannte Einheit auf ihre Ansicht, das › außerhalb des Namens', () => {
     renderBadges(
       eintrag({
         typ: 'system',
@@ -83,7 +83,7 @@ describe('EtbBacklinkBadges — Einheiten (LLH-1266)', () => {
     );
     const link = screen.getByRole('link', { name: 'Einheit «Florian 1»' });
     expect(link).toHaveAttribute('href', '/einsaetze/3/einheiten/20');
-    expect(link.textContent).toContain('↗');
+    expect(link.textContent).toContain('›');
     expect(screen.getByRole('link', { name: 'Einheit «Florian 2»' })).toHaveAttribute(
       'href',
       '/einsaetze/3/einheiten/21',
@@ -96,8 +96,8 @@ describe('EtbBacklinkBadges — Folgeaufträge (LFH-636)', () => {
     renderBadges(eintrag({ typ: 'entscheidung', folgeauftraege: [{ id: 31, lfd_nr: 12 }] }));
     const link = screen.getByRole('link', { name: 'Folgeauftrag Nr. 12' });
     expect(link).toHaveAttribute('href', '/einsaetze/3/auftraege?auftrag=31');
-    // Das ↗ steht sichtbar da, gehört aber nicht zum zugänglichen Namen (exakter Name oben).
-    expect(link.textContent).toContain('↗');
+    // Das › steht sichtbar da, gehört aber nicht zum zugänglichen Namen (exakter Name oben).
+    expect(link.textContent).toContain('›');
   });
 
   it('gibt jedem von mehreren Folgeaufträgen einen eigenen Namen', () => {
@@ -154,7 +154,7 @@ describe('EtbBacklinkBadges — Meldung und Nachforderung (LLH-1104)', () => {
     renderBadges(eintrag({ typ: 'meldung', meldung_id: 4, meldung_lfd_nr: 12 }));
     const link = screen.getByRole('link', { name: 'Meldung #12' });
     expect(link).toHaveAttribute('href', '/einsaetze/3/meldungen?meldung=4');
-    expect(link.textContent).toContain('↗');
+    expect(link.textContent).toContain('›');
   });
 
   it('heißt ohne Nummer nur „Meldung“', () => {

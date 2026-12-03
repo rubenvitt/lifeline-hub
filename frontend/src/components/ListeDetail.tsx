@@ -165,7 +165,10 @@ export function DetailSprung({ ziel, children }: { ziel: string; children: React
       data-lfh="inspector-sprung"
       style={{ display: 'inline-flex', alignItems: 'center', minHeight: token.controlHeight }}
     >
-      {children}&nbsp;<span aria-hidden="true">↗</span>
+      {children}&nbsp;
+      <span aria-hidden="true" className="lfh-sprung-zeichen">
+        ›
+      </span>
     </Link>
   );
 }

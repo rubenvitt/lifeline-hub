@@ -36,7 +36,7 @@ unabhängig vom Typ des Eintrags und vom Bearbeitungsstatus der Aufträge befül
 Die ETB-Zeitachse SHALL in der Hinweiszeile eines Eintrags je Folgeauftrag einen Verweis
 zeigen, der auf die Auftragsliste mit diesem Auftrag selektiert führt. Die Beschriftung
 SHALL „Folgeauftrag Nr. <lfd_nr>" lauten, bei fehlender Nummer „Folgeauftrag"; das
-Pfeilzeichen ↗ SHALL nicht Teil des zugänglichen Namens sein. Die Beschriftung SHALL sich
+Pfeilzeichen › SHALL nicht Teil des zugänglichen Namens sein. Die Beschriftung SHALL sich
 vom bestehenden Rückverweis „Auftrag" (Eintrag wurde von einem Auftrag erzeugt)
 unterscheiden. Ohne Folgeauftrag SHALL kein Verweis erscheinen.
 

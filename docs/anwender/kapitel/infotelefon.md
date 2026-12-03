@@ -79,7 +79,7 @@ Informationstelefon, auch ohne Modul Presse.
 
 ### Vermisstensuche
 
-Ein Anruf mit dem Anliegen „Vermisstensuche“ trägt im Protokoll den Verweis „Vermisste ↗“, wenn
+Ein Anruf mit dem Anliegen „Vermisstensuche“ trägt im Protokoll den Verweis „Vermisste ›“, wenn
 das Modul Betroffene freigegeben ist. Er führt zur Liste der Vermissten; der Anruf selbst legt dort
 niemanden an.
 

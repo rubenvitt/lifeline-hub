@@ -18,7 +18,7 @@ import { verweisStil } from './zeitachseModell';
  *
  * Sichtbar steht „Name · Größe"; der zugängliche Name trägt dazu die laufende Nummer und die
  * Handlung („…, Anhang zu Nr. 42 herunterladen"), sonst lieferten zwei Einträge mit
- * `IMG_0001.jpg` zwei gleichnamige Verweise. Kein ↗: das ist die Glyphe für Navigation, ein
+ * `IMG_0001.jpg` zwei gleichnamige Verweise. Kein ›: das ist die Glyphe für Navigation, ein
  * Download navigiert nicht. Mindesthöhe aus `verweisStil`, Farbe aus `bedienText`.
  *
  * Der Verweis zeigt auf die ETB-Route (`etbAnhangPfad`), nie auf die generische — dort

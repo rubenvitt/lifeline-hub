@@ -63,7 +63,7 @@ Einsatzleitung und Führungspersonal.
    ![Fernmeldeskizze mit Einsatzleitung, Sprechgruppen als Schienen, Abschnitten, Einheiten und externen Stellen](../bilder/funkplan/skizze.png)
 
 2. Ein Element wählen. Rechts unter „Eigenschaften“ stehen seine Angaben; über das Menü des
-   Elements stehen „Verbinden mit …“, „zum Datensatz ↗“, „Lösen“ und „Entfernen“ bereit.
+   Elements stehen „Verbinden mit …“, „zum Datensatz ›“, „Lösen“ und „Entfernen“ bereit.
 3. Über „Palette“ eine „Externe Stelle“, eine „Komponente“ oder einen „Bereich“ anlegen oder eine
    Sprechgruppe auf die Fläche ziehen.
 4. Mit „Ebenen“ nur Sprechfunk, leitergebundene Wege, Daten oder nur Lücken zeigen; „Einpassen“

@@ -4,9 +4,10 @@ Segmentleiste — Umschalter im Instrumentenstil (ETB-Filter, Basiskarte, Ansich
 antds `Segmented`, dessen Pillenform, Schatten und Gleitanimation die Formensprache (Radius 0,
 Fugenraster) brechen.
 
-FUGENRASTER: die Segmente stehen mit `gap: 1px` auf `linieStark`; aktiv `flaeche3` + `text`
-+ 2-px-Bedienkante unten (eine Option mit `kante` ersetzt sie), inaktiv `flaeche`
-+ `gedaempft`, optional ein 6-px-Farbpunkt (quadratisch). Farben und
+SPUR (Feinentwurf A „Geschärft“): die Segmente stehen ohne eigenen Grund auf einer
+Spur aus `flaeche2` mit Haarlinie; gewählt `auswahlFlaeche` + `bedienText` + 1-px-Bedienkante
+ringsum (eine Option mit `kante` ersetzt sie, `kantenStil`), ungewählt `gedaempft`, unter
+dem Zeiger `flaeche3`, optional ein 6-px-Farbpunkt (quadratisch). Farben und
 Hover/Fokus liegen als Klassen in `theme/sprache.css` (`.lfh-segmente`, `.lfh-segment`), weil
 `:hover` und `:focus-visible` inline nicht erreichbar sind; die GEOMETRIE steht inline aus den
 Tokens.
@@ -27,9 +28,9 @@ Zeilen trägt und einzeilig neben den übrigen Segmenten kein Platz bliebe, etwa
 „Ohne\nSchicht“ der Ablösung im Handschuh-Betrieb auf dem Handschirm (72 px). Der
 zugängliche Name bleibt „Ohne Schicht“; wo Platz ist, steht derselbe Wortlaut ohne Umbruch.
 
-ZIELABSTAND (Muster LFH-630, Bedien-Leitlinie Kriterium 2): die Fuge bleibt 1 px,
-und jedes Segment steht in einer eigenen Rasterzelle (`data-lfh="segment-zelle"`, Grund
-`flaeche`), in der es um `zielEinzug` (0 / 4 / 8 px) von jedem Rand abrückt — auch oben
+ZIELABSTAND (Muster LFH-630, Bedien-Leitlinie Kriterium 2): jedes Segment steht in
+einer eigenen Rasterzelle (`data-lfh="segment-zelle"`, ohne eigenen Grund, Teil der Spur), in
+der es um `zielEinzug` (0 / 4 / 8 px) von jedem Rand abrückt — auch oben
 und unten, weil die Leiste umbricht. Benachbarte Segmente stehen so in `komfortabel` ≥ 8 px,
 in `handschuh` ≥ 16 px auseinander. Die waagerechte Polsterung des Segments sinkt um den
 Einzug, die Breite bleibt; die Leiste wird um 2 × Einzug höher, die Treffhöhe bleibt

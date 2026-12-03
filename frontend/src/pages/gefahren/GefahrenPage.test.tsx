@@ -225,7 +225,7 @@ describe('GefahrenPage', () => {
     server.use(...handlers());
     const { container } = renderPage();
     const link = await screen.findByRole('link', { name: 'Auf Karte zeigen' });
-    expect(link).toHaveTextContent('Auf Karte zeigen ↗');
+    expect(link).toHaveTextContent('Auf Karte zeigen ›');
     expect(link.querySelector('button')).toBeNull();
     expect(container.querySelectorAll('a button')).toHaveLength(0);
   });

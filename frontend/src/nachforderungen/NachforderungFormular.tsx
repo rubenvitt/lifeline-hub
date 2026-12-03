@@ -384,7 +384,10 @@ export default function NachforderungFormular({
               Für Betreuungsstelle{' '}
               {bezug.pfad ? (
                 <KennungsLink to={bezug.pfad}>
-                  {bezug.name} <span aria-hidden="true">↗</span>
+                  {bezug.name}{' '}
+                  <span aria-hidden="true" className="lfh-sprung-zeichen">
+                    ›
+                  </span>
                 </KennungsLink>
               ) : (
                 <strong>{bezug.name}</strong>
@@ -403,7 +406,10 @@ export default function NachforderungFormular({
               Für{' '}
               {personBezug.pfad ? (
                 <KennungsLink to={personBezug.pfad}>
-                  {registrierAnzeige(personBezug.registrierNr)} <span aria-hidden="true">↗</span>
+                  {registrierAnzeige(personBezug.registrierNr)}{' '}
+                  <span aria-hidden="true" className="lfh-sprung-zeichen">
+                    ›
+                  </span>
                 </KennungsLink>
               ) : (
                 <strong>{registrierAnzeige(personBezug.registrierNr)}</strong>

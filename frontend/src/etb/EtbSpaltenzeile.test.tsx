@@ -387,7 +387,7 @@ describe('Spaltenzeile in kompakter Dichte', () => {
 });
 
 describe('Vermerke in eigener Spalte', () => {
-  it('Meldung mit Verweis: „Meldung #5 ↗“ in der Spalte Vermerk derselben Zeile, keine Zeile darunter', () => {
+  it('Meldung mit Verweis: „Meldung #5 ›“ in der Spalte Vermerk derselben Zeile, keine Zeile darunter', () => {
     const { container } = renderZeitachse({
       eintraege: [eintrag({ meldung_id: 9, meldung_lfd_nr: 5 })],
     });
@@ -535,7 +535,7 @@ describe('Vermerke in eigener Spalte', () => {
         within(unter)
           .getAllByRole('link')
           .map((l) => l.textContent),
-      ).toEqual(['Befehl\u00A0↗', 'Lagebericht\u00A0↗', 'Meldung #5\u00A0↗']);
+      ).toEqual(['Befehl\u00A0›', 'Lagebericht\u00A0›', 'Meldung #5\u00A0›']);
       expect(within(spalte).getByRole('button', { name: 'Vermerke zuklappen' })).toHaveAttribute(
         'aria-expanded',
         'true',

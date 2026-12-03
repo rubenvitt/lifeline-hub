@@ -752,7 +752,7 @@ describe('ZonenInspector — Gefahren und Erläuterungen des Gebiets (LLH-1110)'
     expect(matrixAbrufe).toEqual(['/api/incidents/1/hazard-areas/10/matrix']);
   });
 
-  it('zeigt höchstens fünf Zeilen, darunter „alle in Gefahren ↗“', async () => {
+  it('zeigt höchstens fünf Zeilen, darunter „alle in Gefahren ›“', async () => {
     const typen = [
       'absturz',
       'brand',

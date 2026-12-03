@@ -669,7 +669,7 @@ function ZuordnenAuswahl({
         </Typography.Text>
       )}
       {leer && (
-        // Ein Sprung ist keine Handlung (LFH-616): EIN Link mit „↗“, kein Knopf. Erfasst wird
+        // Ein Sprung ist keine Handlung (LFH-616): EIN Link mit „›“, kein Knopf. Erfasst wird
         // daneben am Ort (LLH-1133); der Sprung führt nur noch in die Materialliste.
         <Typography.Text type="secondary" id={grundId}>
           {zuordnenLeerText(angebot.data ?? [])} –{' '}
@@ -677,7 +677,10 @@ function ZuordnenAuswahl({
             sprungGesperrtText(modulName('material'))
           ) : (
             <KennungsLink to={materialPfad(einsatzId)}>
-              {modulName('material')} <span aria-hidden="true">↗</span>
+              {modulName('material')}{' '}
+              <span aria-hidden="true" className="lfh-sprung-zeichen">
+                ›
+              </span>
             </KennungsLink>
           )}
         </Typography.Text>

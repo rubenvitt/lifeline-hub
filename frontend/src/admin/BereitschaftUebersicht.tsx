@@ -50,7 +50,7 @@ export default function BereitschaftUebersicht() {
   const admin = istAdmin(benutzer ?? undefined);
   const abfrage = useQuery({ queryKey: globalKeys.bereitschaft(), queryFn: loadBereitschaft });
   // Am Handschirm ist die ganze Zeile der Sprung (Entwurf `Handy.dc.html`): die Bezeichnung trägt
-  // den Link für Tastatur und Vorleser, ein Tipp irgendwo in der Zeile folgt ihm, rechts nur „↗“.
+  // den Link für Tastatur und Vorleser, ein Tipp irgendwo in der Zeile folgt ihm, rechts nur „›“.
   const { istSchmal } = useViewport();
   const navigate = useNavigate();
 
@@ -126,9 +126,13 @@ export default function BereitschaftUebersicht() {
                       </td>
                       <td style={{ ...zelle, textAlign: 'right' }}>
                         {istSchmal ? (
-                          sprung && <span aria-hidden>↗</span>
+                          sprung && (
+                            <span aria-hidden className="lfh-sprung-zeichen">
+                              ›
+                            </span>
+                          )
                         ) : sprung ? (
-                          <Link to={ziel}>{z.label} ↗</Link>
+                          <Link to={ziel}>{z.label} ›</Link>
                         ) : (
                           keinSprungText
                         )}

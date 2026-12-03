@@ -370,7 +370,10 @@ export default function EinheitKopf({
                 <span data-lfh="einheit-herkunft">
                   {nachforderungPfad ? (
                     <KennungsLink to={nachforderungPfad}>
-                      aus Nachforderung #{e.nachforderung_id} <span aria-hidden="true">↗</span>
+                      aus Nachforderung #{e.nachforderung_id}{' '}
+                      <span aria-hidden="true" className="lfh-sprung-zeichen">
+                        ›
+                      </span>
                     </KennungsLink>
                   ) : (
                     <>aus Nachforderung #{e.nachforderung_id}</>

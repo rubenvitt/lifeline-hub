@@ -142,7 +142,11 @@ function EintragInhalt({
                     to={etbPfad(einsatzId, { eintrag: e.berichtigt_eintrag_id })}
                     style={verweisStil(token)}
                   >
-                    Grundeintrag anzeigen<span aria-hidden="true"> ↗</span>
+                    Grundeintrag anzeigen
+                    <span aria-hidden="true" className="lfh-sprung-zeichen">
+                      {' '}
+                      ›
+                    </span>
                   </Link>
                 </span>
               )}
@@ -153,7 +157,10 @@ function EintragInhalt({
                   style={verweisStil(token)}
                 >
                   berichtigt durch Nr. {b.lfd_nr}
-                  <span aria-hidden="true"> ↗</span>
+                  <span aria-hidden="true" className="lfh-sprung-zeichen">
+                    {' '}
+                    ›
+                  </span>
                 </Link>
               ))}
             </span>

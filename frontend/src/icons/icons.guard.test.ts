@@ -47,7 +47,10 @@ const EIGEN_VERMERK = '<!-- eigene Zeichnung (LFH-595) im Raster von iOS 27 Outl
  */
 const OFFEN = new Set<string>([]);
 
-/** Textzeichen, das kein Icon vertreten (Spec „Ein Emoji ist kein Icon“). */
+/**
+ * Textzeichen, das kein Icon vertreten (Spec „Ein Emoji ist kein Icon“). „↗“ nur noch am externen
+ * Ziel in neuem Fenster (Hilfe), ein Sprung in der App trägt „›“ (LLH-2401).
+ */
 const ERLAUBTE_ZEICHEN = new Set(['↗', '↔', '©']);
 
 /** SCHULDMENGE Emojis: Dateien, die noch ein Emoji als Icon zeigen. Leer seit 30.09.2026. */
@@ -231,6 +234,6 @@ describe('Icons-Guard — ein Emoji ist kein Icon', () => {
     expect(emojisIn("const t = '⛈️ Gewitter';")).toEqual(['⛈']);
     expect(emojisIn('// ⛈ nur im Kommentar')).toEqual([]);
     expect(emojisIn('/* 🚧 */ const x = 1;')).toEqual([]);
-    expect(emojisIn("const s = 'Deeplink ↗ © OSM ✓ ⧖';")).toEqual([]);
+    expect(emojisIn("const s = 'Deeplink › extern ↗ © OSM ✓ ⧖';")).toEqual([]);
   });
 });

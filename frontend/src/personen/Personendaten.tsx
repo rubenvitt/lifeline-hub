@@ -723,7 +723,10 @@ function PersonendatenInhalt({
               <>
                 {' · '}
                 <Link to={stellePfad}>
-                  Zur Betreuungsstelle <span aria-hidden="true">↗</span>
+                  Zur Betreuungsstelle{' '}
+                  <span aria-hidden="true" className="lfh-sprung-zeichen">
+                    ›
+                  </span>
                 </Link>
               </>
             )}

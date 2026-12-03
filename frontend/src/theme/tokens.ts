@@ -1076,6 +1076,23 @@ export function antdKomponenten(
   const kopfPolster = kopfzeilenMasse(stufe).polsterVertikal;
   return {
     Button: {
+      // Feinentwurf A „Geschärft“ (LLH-2401, `docs/design/2026-12-03-bedienelemente/`): kein
+      // antd-Schlagschatten unter den Knöpfen, Beschriftung in 600. Der Standardknopf steht auf
+      // `flaeche3` und behält die Kante `steuerRahmen` (≥ 3 : 1 zum Grund, Variante A1), der
+      // Textknopf schreibt in `bedienText`; sein Zeigergrund bleibt antds Tönung, weil Textknöpfe
+      // im dauerdunklen Rahmen stehen und dort am Tag keine helle Auswahlfläche tragen dürfen (sie
+      // setzen ihre Schriftfarbe dort selbst aus `rahmenFarben`). Die Fläche des umrandeten
+      // Gefahrknopfs setzt `index.css` (antd liest dort `colorBgContainer`).
+      fontWeight: 600,
+      defaultShadow: 'none',
+      primaryShadow: 'none',
+      dangerShadow: 'none',
+      defaultBg: farben.flaeche3,
+      defaultHoverBg: farben.flaeche3,
+      defaultActiveBg: farben.flaeche3,
+      textTextColor: farben.bedienText,
+      textTextHoverColor: farben.bedienText,
+      textTextActiveColor: farben.bedienText,
       primaryColor: farben.aufBedien,
       dangerColor: farben.aufBedien,
       defaultHoverColor: farben.bedienText,

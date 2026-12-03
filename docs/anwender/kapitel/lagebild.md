@@ -21,7 +21,7 @@ Modul, in dem sie erfasst wird.
 1. Im Bereich „Lage“ „Lagebild“ öffnen. Neben dem Titel steht der Datenstand („Stand 1430“, ab
    einer Minute mit Alter „Stand 1430 · vor 2 min“); rechts steht, sobald eine erhöhte Warnstufe gilt, der Hinweis
    „Warnstufe …“ und, sobald für den Einsatzort eine Wetterwarnung gilt oder angekündigt ist, ihre
-   Marke, etwa „Markantes Wetter Dauerregen bis 21:00 ↗“. Die Marke öffnet „Wetter & Pegel“.
+   Marke, etwa „Markantes Wetter Dauerregen bis 21:00 ›“. Die Marke öffnet „Wetter & Pegel“.
 2. Die Zeile „Was brennt“ lesen: dieselbe wie im Überblick, mit offenen Sofortmeldungen ab
    Eingang, Vermissten, kritischen Abschnitten, überfälligen Rückmeldungen und Fristen (Kapitel
    [Überblick](ueberblick.md)). Ein Eintrag führt in sein Modul.
@@ -34,7 +34,7 @@ Modul, in dem sie erfasst wird.
 
 5. Am Fuß den Stand lesen: der jüngste „Lagebericht“ und „UHS aktiv“ mit den geplanten UHS und
    den Kräften an aktiven UHS, etwa „1 geplant · 3 Kräfte an UHS“.
-6. Um ins Modul zu wechseln, den Verweis eines Paneels wählen, etwa „Gefahren ↗“ in der
+6. Um ins Modul zu wechseln, den Verweis eines Paneels wählen, etwa „Gefahren ›“ in der
    Gefahrenmatrix.
 
 ### Neue ETB-Einträge im Lagebild anzeigen

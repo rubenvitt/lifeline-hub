@@ -311,14 +311,16 @@ niedrigerem Boden geben.
 
 ### Requirement: Das gewählte Segment trägt eine Bedienkante
 
-Das gewählte Segment einer Segmentleiste SHALL zusätzlich zu seiner Fläche eine 2 px hohe Kante
-am unteren Rand in der Bedienfarbe tragen, in beiden Modi. Die Kante MUST bei voller Helligkeit
-mindestens 3 : 1 gegen die Fläche des Segments halten. Sie MUST sich vom Fokusring (Rahmen
-ringsum) unterscheiden. Trägt ein Segment eine eigene Typkante, ersetzt diese die Bedienkante.
+Das gewählte Segment einer Segmentleiste SHALL zusätzlich zu seiner Fläche (Auswahlfläche) eine
+1 px starke Kante ringsum in der Bedienfarbe tragen, in beiden Modi (LLH-2401; vorher 2 px unten).
+Die Kante MUST bei voller Helligkeit mindestens 3 : 1 gegen die Fläche des Segments halten. Sie
+MUST sich vom Fokusring unterscheiden: der Fokusring ist 2 px stark und steht auch auf einem nicht
+gewählten Segment ohne Auswahlfläche. Trägt ein Segment eine eigene Typkante, ersetzt diese die
+Bedienkante (3 px unten, dazu die Steuerkante ringsum).
 
 #### Scenario: Filter in der Nacht gewählt
 - **WHEN** im Nachtmodus in einer Segmentleiste „Offen“ gewählt ist
-- **THEN** trägt „Offen“ unten eine 2-px-Kante in der Bedienfarbe, die übrigen Segmente nicht
+- **THEN** trägt „Offen“ ringsum eine 1-px-Kante in der Bedienfarbe, die übrigen Segmente nicht
 - **AND** die Kante misst gegen die Fläche des Segments mindestens 3 : 1
 
 #### Scenario: Gedimmte Anzeige
@@ -327,7 +329,7 @@ ringsum) unterscheiden. Trägt ein Segment eine eigene Typkante, ersetzt diese d
 
 #### Scenario: Gewählter ETB-Typ
 - **WHEN** im ETB der Filter „Meldung“ gewählt ist
-- **THEN** trägt das Segment unten seine Typkante und keine zweite Kante
+- **THEN** trägt das Segment unten seine Typkante und keine Bedienkante
 
 ### Requirement: Vier Flächenstufen mit Mindestabstand
 

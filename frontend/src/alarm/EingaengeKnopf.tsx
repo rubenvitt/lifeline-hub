@@ -124,7 +124,9 @@ function Eintrag({
             <MetaZeile.Teil>{detail}</MetaZeile.Teil>
           </MetaZeile>
         </div>
-        <span aria-hidden="true">↗</span>
+        <span aria-hidden="true" className="lfh-sprung-zeichen">
+          ›
+        </span>
       </Link>
     </li>
   );

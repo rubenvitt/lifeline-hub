@@ -593,7 +593,7 @@ function Skizze({
                 key: 'datensatz',
                 // Derselbe Wortlaut wie im Eigenschaftspaneel.
                 label:
-                  menueStelle.art === 'extern' ? 'zum Kommunikationsplan ↗' : 'zum Datensatz ↗',
+                  menueStelle.art === 'extern' ? 'zum Kommunikationsplan ›' : 'zum Datensatz ›',
               },
             ]
           : []),

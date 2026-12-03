@@ -58,13 +58,13 @@ function BezugLink({ e, einsatzId }: { e: Erinnerung; einsatzId: string | undefi
   if (!e.bezug_typ || e.bezug_id == null) return null;
   const bezug = BEZUG_LINK[e.bezug_typ];
   const nummer = e.bezug_lfd_nr != null ? ` #${e.bezug_lfd_nr}` : '';
-  const text = `↗ ${bezug?.wort ?? e.bezug_typ}${nummer}`;
+  const text = `› ${bezug?.wort ?? e.bezug_typ}${nummer}`;
   const eid = parseRouteId(einsatzId);
   if (!bezug || eid == null) {
     // Unbekannter Bezugstyp oder fehlende/ungültige Einsatz-id → Verweistext ohne Link.
     return <span style={schriftStil('meta')}>{text}</span>;
   }
-  // Verweis als Link mit ↗-Zeichen, kein farbiges Etikett.
+  // Verweis als Link mit ›-Zeichen, kein farbiges Etikett.
   return (
     <KennungsLink to={bezug.pfad(eid, e.bezug_id)} style={schriftStil('meta')}>
       {text}

@@ -466,7 +466,7 @@ export function zuflussText(anzahl: number): string {
 // ── Verweise in der Hinweiszeile ────────────────────────────────────────────────────
 
 /**
- * Ein Textverweis (↗) in der Hinweiszeile ist ein handgebautes Bedienziel: ein `<a>` erbt
+ * Ein Textverweis (›) in der Hinweiszeile ist ein handgebautes Bedienziel: ein `<a>` erbt
  * keine Steuerhöhe (LFH-396). Er bekommt deshalb den Boden aus `controlHeight` —
  * `inline-flex`, damit er im Fließtext bleibt. Rein und exportiert wie `bedienzielStil`.
  */

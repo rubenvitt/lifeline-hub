@@ -443,7 +443,7 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
     expect(screen.getByText('Koordinate')).toBeInTheDocument();
   });
 
-  it('der Deeplink trägt ↗ als Zeichen, der zugängliche Name bleibt die Handlung', () => {
+  it('der Deeplink trägt › als Zeichen, der zugängliche Name bleibt die Handlung', () => {
     renderMitProviders(
       <Inspector
         einsatzId={1}
@@ -454,11 +454,11 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
       />,
     );
     const link = screen.getByRole('link', { name: 'Im Fachmodul öffnen' });
-    expect(link).toHaveTextContent('Im Fachmodul öffnen↗');
+    expect(link).toHaveTextContent('Im Fachmodul öffnen›');
     expect(link.querySelector('.ant-btn')).toHaveClass('ant-btn-primary');
   });
 
-  it('LFH-616: an der Einheit springt „ETB ↗" ins nach ihr gefilterte Tagebuch', () => {
+  it('LFH-616: an der Einheit springt „ETB ›" ins nach ihr gefilterte Tagebuch', () => {
     renderMitProviders(
       <Inspector
         einsatzId={1}
@@ -472,7 +472,7 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
       name: `Einsatztagebuch zu ${einheitMarker.label}`,
     });
     expect(etb).toHaveAttribute('href', `/einsaetze/1/etb?einheit_id=${einheitMarker.id}`);
-    expect(etb).toHaveTextContent('ETB↗');
+    expect(etb).toHaveTextContent('ETB›');
     // Sekundär: die Hauptaktion bleibt der Fachmodul-Sprung.
     expect(etb.querySelector('.ant-btn')).not.toHaveClass('ant-btn-primary');
     // Beide Sprünge stehen in EINER Zeile, der rote Knopf abgesetzt darunter.
@@ -505,7 +505,7 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
     expect(knopf).toHaveAttribute('title', 'Keine Berechtigung');
   });
 
-  it('LFH-888: gesperrtes ETB — „ETB ↗" an der Einheit gesperrt mit Grund', async () => {
+  it('LFH-888: gesperrtes ETB — „ETB ›" an der Einheit gesperrt mit Grund', async () => {
     server.use(
       http.get('/api/incidents/1/module-access', () =>
         HttpResponse.json(freigabenFixture({ etb: { zugriff: false } })),

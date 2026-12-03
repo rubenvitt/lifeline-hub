@@ -110,7 +110,7 @@ describe('MeldungVorschau (LFH-664)', () => {
     meldungenHandler([meldung({ auftrag_id: 33 })]);
     renderMitProviders(<MeldungVorschau einsatzId={5} id={21} />);
 
-    const link = await screen.findByRole('link', { name: '↗ Auftrag' });
+    const link = await screen.findByRole('link', { name: '› Auftrag' });
     expect(link).toHaveAttribute('href', '/einsaetze/5/auftraege?auftrag=33');
   });
 

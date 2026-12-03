@@ -39,7 +39,7 @@ Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsat
    bleibt beim Rollen stehen. Hinter „Von → An“ steht der Meldeweg, etwa „ELW 1 → EL · Funk“; ist
    der Text länger als die Spalte, endet er mit „…“, und der volle Text erscheint beim Zeigen auf
    die Spalte. Sind Von und An dieselbe Stelle, steht dort „Vermerk EL“ statt „EL → EL“.
-4. Verweise und Marken stehen in der Spalte „Vermerk“, etwa „Meldung #5 ↗“, „Nachtrag · erfasst
+4. Verweise und Marken stehen in der Spalte „Vermerk“, etwa „Meldung #5 ›“, „Nachtrag · erfasst
    1926“, „berichtigt durch Nr. 231“, „berichtigt Nr. 230“ oder ein Anhang. Passen nicht alle
    hinein, endet die Spalte mit „+2“: „+2“ zeigt alle unter dem Text, „zuklappen“ nimmt sie
    zurück. Alle Vermerke nennt auch das Zeigen auf die Spalte und das Menü „Aktionen zu Eintrag
@@ -165,7 +165,7 @@ führt „Als strukturierten Lagebericht erfassen →“ in der Fußzeile zu den
 Ein Eintrag vom Typ „Meldung“ oder „Lage“ kann zugleich eine Meldung im Meldungseingang anlegen:
 Typ „Lage“ als Lagemeldung, die auch auf der Seite Lagemeldungen steht, Typ „Meldung“ als Meldung
 der Art „Sonstige“. „Von“ wird Absender, „An“ Empfänger; Meldeweg, Inhalt und Ereigniszeit gehen
-mit. Der Eintrag trägt danach den Verweis „Meldung #12 ↗“, der die Meldung hervorgehoben öffnet
+mit. Der Eintrag trägt danach den Verweis „Meldung #12 ›“, der die Meldung hervorgehoben öffnet
 ([Meldungen](meldungen.md)). Einen zweiten, automatischen Eintrag gibt es dafür nicht.
 
 Das steuert das Häkchen „Auch in den Meldungseingang“ links in der Fußzeile:
@@ -269,7 +269,7 @@ Berichtigung gerade nicht angezeigt ist, etwa unter dem Typfilter „Meldung“,
 Lagebild und im Überblick. In der Lageentwicklung eines Lagevortrags steht eine berichtigte
 Entscheidung mit dem Text „berichtigt → Nr. …“. Die Berichtigung
 zeigt „berichtigt Nr. …“, in der Spalte „Vermerk“ als Sprung, sonst mit dem Verweis „Grundeintrag
-anzeigen ↗“. Auch eine Berichtigung lässt
+anzeigen ›“. Auch eine Berichtigung lässt
 sich wieder berichtigen; die Erfassungsleiste nennt dann die Kette, etwa „Berichtigung zu Nr. 135
 (berichtigt Nr. 134)“.
 
@@ -358,10 +358,10 @@ Eintrag erzeugen, legt in den Einstellungen des Einsatzes unter „Verhalten & A
 immer, auch Vollzug, Nachforderung, Befehl und die Übernahme in die Lage. Ältere Einträge zur
 Übernahme in die Lage lauten „… an die Lage übergeben“.
 
-Ein automatischer Eintrag zeigt einen Verweis auf seinen Ursprung, etwa „Auftrag ↗“, „Befehl ↗“,
-„Meldung #12 ↗“ oder „Nachforderung ↗“. Der Verweis auf eine Meldung oder Nachforderung öffnet
+Ein automatischer Eintrag zeigt einen Verweis auf seinen Ursprung, etwa „Auftrag ›“, „Befehl ›“,
+„Meldung #12 ›“ oder „Nachforderung ›“. Der Verweis auf eine Meldung oder Nachforderung öffnet
 deren Seite mit der Karte hervorgehoben. Ein Auftrag und die Auflösung einer Einheit tragen je
-genannte Einheit „Einheit «Name» ↗“; er öffnet die Seite der Einheit, bei einer aufgelösten die
+genannte Einheit „Einheit «Name» ›“; er öffnet die Seite der Einheit, bei einer aufgelösten die
 lesende ([Einheiten](einheiten.md)).
 
 Nennt ein automatischer Eintrag eine Zeit, etwa „benötigt bis 211530okt26“ oder den Zeitraum einer

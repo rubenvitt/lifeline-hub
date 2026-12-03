@@ -27,7 +27,7 @@ function rendere(
 }
 
 describe('ListenPaneel', () => {
-  it('zeigt höchstens `max` Einträge und darunter „n weitere ↗“ als Link', () => {
+  it('zeigt höchstens `max` Einträge und darunter „n weitere ›“ als Link', () => {
     rendere(EINTRAEGE);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     const weitere = screen.getByRole('link', { name: '2 weitere offene Aufträge' });
@@ -104,7 +104,7 @@ describe('ListenAbschnitt', () => {
     );
   }
 
-  it('Kopf als Überschrift mit Zahl und „alle ↗“, darunter höchstens drei Einträge', () => {
+  it('Kopf als Überschrift mit Zahl und „alle ›“, darunter höchstens drei Einträge', () => {
     abschnitt();
     expect(screen.getByRole('heading', { level: 3, name: 'Aufträge' })).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();

@@ -2323,7 +2323,7 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
     expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('ein Filter von außen (Sprung „ETB ↗“) klappt die Leiste auf', async () => {
+  it('ein Filter von außen (Sprung „ETB ›“) klappt die Leiste auf', async () => {
     setzeViewportBreite(390);
     setupMSW();
     renderMitProviders(

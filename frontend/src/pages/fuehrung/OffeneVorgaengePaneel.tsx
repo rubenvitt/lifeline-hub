@@ -80,7 +80,7 @@ const NICHT_FREIGEGEBEN = 'nicht freigegeben';
  * Herleitung `/mnt/project-files/llh-1022/llh-1145/design.md`): fünf Abschnitte in fester Folge —
  * Meldungen, Aufträge, Nachforderungen, Erinnerungen, Ablösungen —, je mit der Zahl aus dem
  * Modulzähler (Ablösung: derselbe Browser-Zähler wie die Rail), den drei dringendsten Einträgen
- * und „alle ↗“ ins Modul. Welche Einträge und in welcher Folge, steht in `offeneVorgaenge.ts`.
+ * und „alle ›“ ins Modul. Welche Einträge und in welcher Folge, steht in `offeneVorgaenge.ts`.
  *
  * - Ein Eintrag springt per Deeplink auf sein Objekt, das das Ziel hervorhebt (Spec
  *   `deeplink-hervorhebung`), eine Erinnerung per `?erinnerung=` (LLH-1429).
@@ -481,7 +481,9 @@ export default function OffeneVorgaengePaneel({
                     }}
                   >
                     {ohneSchicht} ohne Schicht
-                    <span aria-hidden="true">↗</span>
+                    <span aria-hidden="true" className="lfh-sprung-zeichen">
+                      ›
+                    </span>
                   </Link>
                 </>
               )}

@@ -531,21 +531,23 @@
 .lfh-segmente {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 1px;
-  background: var(--lfh-linie-stark);
-  border: 1px solid var(--lfh-linie-stark);
+  gap: 0;
+  padding: 1px;
+  background: var(--lfh-flaeche-2);
+  box-shadow: inset 0 0 0 1px var(--lfh-linie);
 }
 .lfh-segment-zelle {
-  background: var(--lfh-flaeche);
+  background: transparent;
 }
 .lfh-segment {
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: var(--lfh-flaeche);
+  background: transparent;
   color: var(--lfh-gedaempft);
   font-family: var(--lfh-schrift-text);
-  font-size: 12px;
+  font-size: var(--lfh-typo-text-groesse);
+  font-weight: 500;
   line-height: 1.2;
   white-space: pre-line;
   cursor: pointer;
@@ -554,15 +556,18 @@
     color var(--lfh-uebergang);
 }
 .lfh-segment:hover {
-  color: var(--lfh-text);
-}
-.lfh-segment--aktiv {
   background: var(--lfh-flaeche-3);
   color: var(--lfh-text);
-  box-shadow: inset 0 -2px 0 var(--lfh-bedien);
+}
+.lfh-segment--aktiv,
+.lfh-segment--aktiv:hover {
+  background: var(--lfh-auswahl-flaeche);
+  color: var(--lfh-bedien-text);
+  box-shadow: inset 0 0 0 1px var(--lfh-bedien);
 }
 .lfh-segment[aria-disabled='true'],
 .lfh-segment[aria-disabled='true']:hover {
+  background: transparent;
   color: var(--lfh-schwach);
   cursor: not-allowed;
   outline: 1px dashed var(--lfh-steuer-rahmen);
@@ -574,6 +579,11 @@
   z-index: 1;
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
+}
+.lfh-sprung-zeichen {
+  font-size: 1.3em;
+  font-weight: 600;
+  line-height: 0;
 }
 .lfh-sichtungswahl__flaeche:focus-visible {
   outline: 2px solid var(--lfh-bedien);
@@ -773,6 +783,9 @@ mark.lfh-fundstelle {
 :root .ant-modal-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn,
 :root .ant-popconfirm .ant-popconfirm-buttons .ant-btn + .ant-btn {
   margin-inline-start: var(--ant-padding);
+}
+:root .ant-btn.ant-btn-color-dangerous.ant-btn-variant-outlined {
+  --ant-btn-bg-color-container: var(--lfh-alarm-flaeche);
 }
 :root .ant-btn.ant-btn:disabled,
 :root .ant-btn.ant-btn.ant-btn-disabled,

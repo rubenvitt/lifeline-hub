@@ -115,7 +115,7 @@ Für Einsatzleitung und Führungspersonal, etwa bei einem Tippfehler im Funkrufn
 3. „Speichern“ wählen. Ohne Änderung schließt der Dialog, ohne etwas zu schreiben.
 
 Bei einem Fahrzeug aus dem Stamm steht der Eintrag gesperrt als „Angaben ändern · aus dem Stamm“;
-wer die Stammdaten der Organisation pflegen darf, springt mit „Im Stamm ändern ↗“ zum Fahrzeug im
+wer die Stammdaten der Organisation pflegen darf, springt mit „Im Stamm ändern ›“ zum Fahrzeug im
 Stamm.
 
 ### Den FMS-Status im Tableau setzen

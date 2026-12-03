@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bedienelemente · Feinentwurf A (LLH-2401)</title>
+<style>
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-500.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-500.woff2') format('woff2');font-weight:500}
+
+/* Rollen 1:1 aus frontend/src/theme/rollen.css */
+.tag{--grund:#e6e7e9;--flaeche:#fff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--paneel:#f2f3f5;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--gedaempft:#323941;--schwach:#3d454e;--gesperrt:#525a63;--bedien:#154e84;--bedienHover:#185895;--bedienText:#114577;--aufBedien:#fff;--auswahl:#dbe7f5;--steuerRahmen:#747c85;--alarmText:#88140d;--alarmHover:#7d1810;--alarmFlaeche:#f9e3e3;--etb-anordnung:#b35600;--etb-meldung:#1677ff}
+.nacht{--grund:#08090b;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--paneel:#08090b;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--gedaempft:#9fa7b0;--schwach:#9199a2;--gesperrt:#9ca4ad;--bedien:#4d94d6;--bedienHover:#7db3e8;--bedienText:#8ec2f0;--aufBedien:#08090b;--auswahl:#08172b;--steuerRahmen:#6c747d;--alarmText:#ff6b6b;--alarmHover:#e88a87;--alarmFlaeche:#1c0a0d;--etb-anordnung:#d46b08;--etb-meldung:#1677ff}
+.d-kompakt{--h:30px;--e:0px;--pad:2px;--fs:13px}
+.d-komfortabel{--h:48px;--e:4px;--pad:4px;--fs:14px}
+.d-handschuh{--h:72px;--e:8px;--pad:8px;--fs:16px}
+
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;-webkit-font-smoothing:antialiased}
+.blatt{padding:28px 32px 36px;background:var(--grund);color:var(--text)}
+.blatt h1{font:600 12px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;margin:0 0 20px;color:var(--gedaempft)}
+.abschnitt{display:grid;grid-template-columns:180px 1fr;gap:20px;padding:18px 0;border-top:1px solid var(--linie)}
+.abschnitt > .nm{font:600 14px/1.3 'LFH Archivo';color:var(--text)}
+.abschnitt > .nm small{display:block;font:400 12px/1.4 'LFH Archivo';color:var(--gedaempft);margin-top:4px}
+.reihe{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.fall{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.fall > i{font:400 11px 'LFH Archivo';font-style:normal;color:var(--gedaempft)}
+
+/* ── Knopf A ── */
+.btn{height:var(--h);min-width:var(--h);padding:0 16px;font:600 var(--fs) 'LFH Archivo';letter-spacing:.01em;border:0;background:var(--flaeche3);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px var(--steuerRahmen);white-space:nowrap}
+.btn.ohneKante{box-shadow:none}
+.btn.zeiger{color:var(--bedienText);box-shadow:inset 0 0 0 1px var(--bedienHover)}
+.btn.p{background:var(--bedien);color:var(--aufBedien);box-shadow:none}
+.btn.p.zeiger{background:var(--bedienHover)}
+.btn.t{background:transparent;color:var(--bedienText);box-shadow:none;padding:0 10px}
+.btn.t.zeiger{background:var(--auswahl)}
+.btn.g{background:var(--alarmFlaeche);color:var(--alarmText);box-shadow:inset 0 0 0 1px var(--alarmText)}
+.btn.g.zeiger{color:var(--alarmHover);box-shadow:inset 0 0 0 1px var(--alarmHover)}
+.btn.gp{background:var(--alarmText);color:var(--aufBedien);box-shadow:none}
+.btn.fokus{outline:2px solid var(--bedien);outline-offset:2px}
+.btn.aus{background:transparent;color:var(--gesperrt);box-shadow:none;outline:1px dashed var(--steuerRahmen);outline-offset:-1px}
+.btn.sym{padding:0}
+.btn.klein{height:calc(var(--h) * .8);min-width:calc(var(--h) * .8);padding:0 12px;font-size:calc(var(--fs) - 1px)}
+.lade{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+
+/* ── Segmentleiste A ── */
+.seg{display:inline-flex;flex-wrap:wrap;padding:var(--pad);gap:max(2px, calc(var(--e) * 2));background:var(--flaeche2);box-shadow:inset 0 0 0 1px var(--linie)}
+.seg b{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--h);min-width:var(--h);padding:0 14px;font:500 var(--fs) 'LFH Archivo';color:var(--gedaempft);white-space:nowrap}
+.seg b.an{background:var(--auswahl);color:var(--bedienText);box-shadow:inset 0 0 0 1px var(--bedien)}
+.seg b.zeiger{color:var(--text);background:var(--flaeche3)}
+.seg b.aus{color:var(--schwach);outline:1px dashed var(--steuerRahmen);outline-offset:-1px}
+.seg b.fokus{outline:2px solid var(--bedien);outline-offset:-2px}
+.seg b .pkt{width:6px;height:6px}
+.seg b .n{font:500 calc(var(--fs) - 1px) 'LFH JetBrains Mono';color:var(--gedaempft)}
+.seg b.kante{background:var(--flaeche);color:var(--text);box-shadow:inset 0 0 0 1px var(--steuerRahmen),inset 0 -3px 0 var(--k)}
+
+/* ── Vorher zum Vergleich ── */
+.alt .btn{font-weight:400;background:var(--flaeche);box-shadow:none;border:1px solid var(--steuerRahmen)}
+.alt .btn.p{background:var(--bedien);border-color:var(--bedien);box-shadow:0 2px 0 rgba(77,148,214,.25)}
+.alt .seg{padding:0;gap:1px;background:var(--linieStark);box-shadow:none;border:1px solid var(--linieStark)}
+.alt .seg .z{background:var(--flaeche);padding:var(--e)}
+.alt .seg b{font-weight:400;background:var(--flaeche);font-size:calc(var(--fs) - 2px)}
+.alt .seg b.an{background:var(--flaeche3);color:var(--text);box-shadow:inset 0 -2px 0 var(--bedien)}
+
+/* ── Paneelkopf mit Sprung ── */
+.pk{display:flex;align-items:center;gap:10px;padding:0 16px;height:56px;background:var(--paneel);box-shadow:inset 0 0 0 1px var(--linie);width:420px}
+.aug{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+.zahl{font:500 16px 'LFH JetBrains Mono'}
+.neben{font:400 12px 'LFH Archivo';color:var(--gedaempft);flex:1}
+.lnk{font:600 13px 'LFH Archivo';color:var(--bedienText);display:inline-flex;align-items:center;gap:2px}
+.lnk.alt{font-weight:400}
+.lnk.zeiger{text-decoration:underline;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<template id="inhalt">
+  <section class="abschnitt d-komfortabel">
+    <div class="nm">Knopf · Arten<small>Gewicht 600, ohne Schatten. Standard und Gefahr mit Fläche und Kante.</small></div>
+    <div class="reihe">
+      <div class="fall"><i>Primär</i><span class="btn p">{{PLUS}}Auftrag erteilen</span></div>
+      <div class="fall"><i>Standard</i><span class="btn">Bearbeiten</span></div>
+      <div class="fall"><i>Text</i><span class="btn t">Abbrechen</span></div>
+      <div class="fall"><i>Gefahr</i><span class="btn g">Stornieren</span></div>
+      <div class="fall"><i>Gefahr gefüllt</i><span class="btn gp">Löschen</span></div>
+      <div class="fall"><i>Mit Symbol</i><span class="btn">{{STIFT}}Bearbeiten</span></div>
+      <div class="fall"><i>Nur Symbol</i><span class="btn sym">{{PUNKTE}}</span></div>
+    </div>
+  </section>
+  <section class="abschnitt d-komfortabel">
+    <div class="nm">Knopf · Zustände<small>Zeiger und gedrückt wie heute (Rollen bedienHover, bedienText). Gesperrt gestrichelt.</small></div>
+    <div class="reihe">
+      <div class="fall"><i>Primär, Zeiger</i><span class="btn p zeiger">Auftrag erteilen</span></div>
+      <div class="fall"><i>Standard, Zeiger</i><span class="btn zeiger">Bearbeiten</span></div>
+      <div class="fall"><i>Text, Zeiger</i><span class="btn t zeiger">Abbrechen</span></div>
+      <div class="fall"><i>Gefahr, Zeiger</i><span class="btn g zeiger">Stornieren</span></div>
+      <div class="fall"><i>Fokus</i><span class="btn fokus">Bearbeiten</span></div>
+      <div class="fall"><i>Gesperrt</i><span class="btn aus">Bearbeiten</span></div>
+      <div class="fall"><i>Lädt</i><span class="btn p"><span class="lade"></span>Speichern</span></div>
+    </div>
+  </section>
+  <section class="abschnitt d-komfortabel">
+    <div class="nm">Standardknopf · Kante?<small>Mit Kante hält er 3 : 1 zum Grund (heutige Regel). Ohne Kante ruhiger, aber darunter.</small></div>
+    <div class="reihe">
+      <div class="fall"><i>A1 · mit Kante (empfohlen)</i><span class="btn">Bearbeiten</span></div>
+      <div class="fall"><i>A2 · ohne Kante</i><span class="btn ohneKante">Bearbeiten</span></div>
+      <div class="fall alt"><i>Vorher</i><span class="btn">Bearbeiten</span></div>
+    </div>
+  </section>
+  <section class="abschnitt">
+    <div class="nm">Knopf · Dichten<small>Höhe bleibt die Staffel 30 / 48 / 72.</small></div>
+    <div class="reihe">
+      <div class="fall d-kompakt"><i>kompakt</i><span style="display:flex;gap:12px"><span class="btn p">Erfassen</span><span class="btn">Bearbeiten</span><span class="btn klein">Klein</span></span></div>
+      <div class="fall d-komfortabel"><i>komfortabel</i><span style="display:flex;gap:20px"><span class="btn p">Erfassen</span><span class="btn">Bearbeiten</span><span class="btn klein">Klein</span></span></div>
+      <div class="fall d-handschuh"><i>handschuh</i><span style="display:flex;gap:24px"><span class="btn p">Erfassen</span><span class="btn">Bearbeiten</span></span></div>
+    </div>
+  </section>
+  <section class="abschnitt">
+    <div class="nm">Segmentleiste<small>Eine Spur statt Kasten im Kasten. Gewählt: Auswahlfläche mit Bedienkante ringsum, Wort in Bedienfarbe. Zielabstand bleibt (Spur-Polster und Lücke aus dem Einzug).</small></div>
+    <div class="reihe">
+      <div class="fall d-kompakt"><i>kompakt</i><span class="seg"><b class="an">alle</b><b>meine Stelle</b></span></div>
+      <div class="fall d-komfortabel"><i>komfortabel</i><span class="seg"><b class="an">alle</b><b>meine Stelle</b></span></div>
+      <div class="fall d-handschuh"><i>handschuh</i><span class="seg"><b class="an">alle</b><b>meine Stelle</b></span></div>
+      <div class="fall d-komfortabel alt"><i>Vorher (komfortabel)</i><span class="seg"><span class="z"><b class="an">alle</b></span><span class="z"><b>meine Stelle</b></span></span></div>
+    </div>
+  </section>
+  <section class="abschnitt d-komfortabel">
+    <div class="nm">Segmentleiste · Fälle<small>Zeiger, Fokus, gesperrt, Farbpunkt, ETB-Typkante mit Zahl.</small></div>
+    <div class="reihe">
+      <div class="fall"><i>Zeiger auf „Erledigt“, Fokus auf „Offen“</i><span class="seg"><b>Alle</b><b class="an fokus">Offen</b><b class="zeiger">Erledigt</b><b class="aus">Archiv</b></span></div>
+      <div class="fall"><i>Farbpunkt</i><span class="seg"><b class="an"><span class="pkt" style="background:var(--bedien)"></span>Online</b><b><span class="pkt" style="background:var(--gedaempft)"></span>Offline</b></span></div>
+      <div class="fall"><i>ETB-Typ mit eigener Kante</i><span class="seg"><b>Alle <span class="n">48</span></b><b class="kante" style="--k:var(--etb-anordnung)">Anordnung <span class="n">7</span></b><b>Meldung <span class="n">31</span></b></span></div>
+    </div>
+  </section>
+  <section class="abschnitt">
+    <div class="nm">Sprung im Paneelkopf<small>Gewicht 600, Winkel › statt ↗. Unter dem Zeiger unterstrichen.</small></div>
+    <div class="reihe">
+      <div class="fall"><i>neu</i><div class="pk"><span class="aug">Meldungen</span><span class="zahl">32</span><span class="neben">28 neu</span><span class="lnk">alle{{WINKEL}}</span></div></div>
+      <div class="fall"><i>neu, Zeiger</i><div class="pk"><span class="aug">Einheiten</span><span class="zahl">29</span><span class="neben"></span><span class="lnk zeiger">Kräfteübersicht{{WINKEL}}</span></div></div>
+      <div class="fall"><i>Vorher</i><div class="pk"><span class="aug">Meldungen</span><span class="zahl">32</span><span class="neben">28 neu</span><span class="lnk alt">alle ↗</span></div></div>
+    </div>
+  </section>
+</template>
+
+<div class="blatt nacht" id="nacht"><h1>Feinentwurf A · Nacht</h1></div>
+<div class="blatt tag" id="tag"><h1>Feinentwurf A · Tag</h1></div>
+
+<script>
+const ersatz = {
+  PLUS: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 0v12M0 6h12" stroke="currentColor" stroke-width="1.8"/></svg>',
+  STIFT: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12l1-3 7-7 2 2-7 7z"/></svg>',
+  PUNKTE: '<svg width="4" height="16" viewBox="0 0 4 16" fill="currentColor"><rect x="0.5" y="1" width="3" height="3"/><rect x="0.5" y="6.5" width="3" height="3"/><rect x="0.5" y="12" width="3" height="3"/></svg>',
+  WINKEL: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l4 4-4 4"/></svg>',
+};
+let html = document.getElementById('inhalt').innerHTML;
+for (const [k, v] of Object.entries(ersatz)) html = html.replaceAll('{{' + k + '}}', v);
+for (const id of ['nacht', 'tag']) document.getElementById(id).insertAdjacentHTML('beforeend', html);
+</script>
+</body>
+</html>

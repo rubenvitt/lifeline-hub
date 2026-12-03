@@ -47,8 +47,13 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Werte, je Schritt ≥ 1,10 : 1, zusammengelegt entlang der Helligkeitsfolge des Modus (nachts
   `grund` = `paneel`, `kopf` = `flaeche`; am Tag `paneel` = `flaeche2`, `grund` = `kopf`). Ein
   fünfter Wert ist eine Entscheidung, kein Nachtrag. Der dauerdunkle Rahmen (`rahmenFarben`) ist
-  keine Inhaltsfläche und hält seine Werte selbst. Das gewählte Segment der `Segmentleiste`
-  trägt zusätzlich eine 2-px-Bedienkante unten (eine Typkante ersetzt sie).
+  keine Inhaltsfläche und hält seine Werte selbst. Die `Segmentleiste` ist eine Spur (LLH-2401):
+  das gewählte Segment trägt Auswahlfläche, Wort in `bedienText` und eine 1-px-Bedienkante
+  ringsum (eine Typkante ersetzt sie, 3 px unten).
+- **Knöpfe** (LLH-2401, Feinentwurf A „Geschärft“, `docs/design/2026-12-03-bedienelemente/`):
+  ohne Schatten, Beschriftung 600; Standardknopf auf `flaeche3` mit Kante `steuerRahmen`
+  (≥ 3 : 1), umrandeter Gefahrknopf auf `alarmFlaeche`, Textknopf in `bedienText`. Alles über
+  `antdKomponenten` (`theme/tokens.ts`) und `index.css`, nie je Knopf.
 - **Rollen** in `theme/tokens.ts` + `theme/rollen.css` (Gate 5), u. a. `kopf`, `paneel`,
   `flaeche3`, `text2`, `steuerRahmen` (= antds `colorBorder`), `bedienText`, Statusflächen,
   `bannerGrund`/`bannerLinie`, Zeilentönungen. `rahmenFarben` ist modusunabhängig und keine
@@ -379,14 +384,14 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   (Kräfteübersicht) ist nur eine Paneelreihe mit `dichte="kompakt"`, ohne Band, ohne Füllkachel; eine
   Einzelzahl darin (Rückmeldung) ist eine `Kennzahl` mit Sprung. Reihe 3, wo es sie gibt: Fußband
   „Stand“ des Lagebilds (Lagebericht, UHS aktiv) als `Kennzahlenband` mit `groesse="klein"`. Jedes Paneel geht durch
-  `DashboardPaneel` (Augenbraue, Zähler als Meta, Sprung „… ↗“, Kopf-Aktion ohne „↗“ für eine
+  `DashboardPaneel` (Augenbraue, Zähler als Meta, Sprung „… ›“, Kopf-Aktion ohne „›“ für eine
   Handlung am Paneel selbst, `PaneelZustand`; `gesperrt` nennt den Grund, ohne Sprung und
   Leeraktion) und ist einer der Typen `VerteilungsPaneel` (Zahl +
   Anteilsbalken je Kategorie: Sichtung, FMS-Status), `MatrixPaneel` (Stufenmatrix: Gefahren),
   `StromPaneel` (Zeitachseneinträge mit Sammelbanner), `ListenPaneel` (kurze Liste mit
-  „n weitere ↗“) oder `GliederungsPaneel` (Teile mit Lagekante, Kopf, Zahlspalte). Mehrere kurze
+  „n weitere ›“) oder `GliederungsPaneel` (Teile mit Lagekante, Kopf, Zahlspalte). Mehrere kurze
   Listen in einem Paneel sind `ListenAbschnitt`e (LLH-1145, „Offene Vorgänge“): je Überschrift,
-  Zahl vom Aufrufer, Notiz, höchstens drei Einträge, „alle ↗“; ein Abschnitt fällt nie weg, auch
+  Zahl vom Aufrufer, Notiz, höchstens drei Einträge, „alle ›“; ein Abschnitt fällt nie weg, auch
   leer („keine“), gesperrt („—“ mit Grund), ausgefallen oder „ohne Netz nicht geladen“. Laden, Fehler,
   Leer und Gesperrt sehen verschieden aus; eine unbekannte Zahl steht als „—“, nie als 0. Balken
   ergänzen die Zahl, nie ersetzen sie; Farben kommen aufgelöst vom Aufrufer, der Baustein trägt
@@ -1175,7 +1180,7 @@ anwendbar), „nicht geprüft" ist keins.
   Renderfunktion sind (Chat, Verpflegungsstellen). Sprünge und Auswahlfelder stehen nicht darin.
   Ein Zählschirm (Verpflegungsausgabe) hat bewusst kein Kontextmenü.
 - **Ein Sprung ist keine Handlung** (LFH-616): gezählt werden nur ändernde Aktionen; Deeplinks
-  („… ↗") stehen als eine Zeile (`data-lfh="inspector-sprung"`), rote Handlung abgesetzt.
+  („… ›") stehen als eine Zeile (`data-lfh="inspector-sprung"`), rote Handlung abgesetzt.
 - **Drag & Drop zieht nur mit `ZugPointerSensor`** (LFH-519, `components/zugPointerSensor.ts`):
   dnd-kits `PointerSensor` schluckt nach einem Zug jeden Klick, bis ein 50-ms-Timer läuft; unter
   Last verhungert der Timer, und der erste echte Klick geht verloren. Guard und Gegenprobe in
@@ -1520,8 +1525,9 @@ anwendbar), „nicht geprüft" ist keins.
   Zeichnungen, keine Icons; Knöpfe neben ihnen tragen Icons des Satzes.
 - **Ein Emoji ist kein Icon:** Guard `icons/icons.guard.test.ts` (kein Import aus
   `@ant-design/icons`/`react-icons`, Stempel, kein unbenutztes Icon, kein Emoji im Code); in
-  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖ und ↗
-  (`aria-hidden` neben einem Wort), ✓ im Wortlaut, © in Quellenangaben.
+  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
+  App, Klasse `lfh-sprung-zeichen`, LLH-2401) und ↗ (nur externes Ziel in neuem Fenster), beide
+  `aria-hidden` neben einem Wort, ✓ im Wortlaut, © in Quellenangaben.
 
 **Personen und Sichtung** (Anlegen mit Sichtung, `AufnahmeFelder`, `SK_META`, Verortungsauftrag):
 `frontend/src/personen/AGENTS.md` — gilt auch für `pages/PersonenPage.tsx`, `pages/PersonenDetailPage.tsx`

@@ -49,7 +49,7 @@ export function bedarfDerStelle(
  *   und rechnet keine Summe.
  * - Abgefragt nur, wenn das Modul Nachforderungen freigegeben ist (strenge Lesart für Datenabrufe).
  *   Ohne Freigabe steht statt des Paneels eine Zeile mit dem Grund (M16), wie „Betroffene hier“.
- * - „Bedarf anfordern ↗“ führt in die Erfassung der Nachforderungsseite, mit Bezug auf die Stelle
+ * - „Bedarf anfordern ›“ führt in die Erfassung der Nachforderungsseite, mit Bezug auf die Stelle
  *   und gefiltert auf sie: das Formular hat sieben Felder, kein Fall für einen Dialog
  *   (`frontend/AGENTS.md`, UI-Form-Leitlinie). Nur mit Schreibrecht.
  * - Eingetroffene und abgelehnte Nachforderungen sind kein offener Bedarf; der Fuß führt auf alle
@@ -113,7 +113,10 @@ export default function StelleBedarf({
       fuss={
         gesamt > 0 ? (
           <KennungsLink to={nachforderungenPfad(einsatzId, { stelle: stelleId })}>
-            Alle Nachforderungen der Stelle <span aria-hidden="true">↗</span>
+            Alle Nachforderungen der Stelle{' '}
+            <span aria-hidden="true" className="lfh-sprung-zeichen">
+              ›
+            </span>
           </KennungsLink>
         ) : undefined
       }

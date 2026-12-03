@@ -98,7 +98,7 @@ describe('AuftragVorschau (LFH-664)', () => {
     auftraegeHandler([auftrag()]);
     renderMitProviders(<AuftragVorschau einsatzId={5} id={31} />);
 
-    const link = await screen.findByRole('link', { name: '↗ ETB-Eintrag' });
+    const link = await screen.findByRole('link', { name: '› ETB-Eintrag' });
     expect(link).toHaveAttribute('href', '/einsaetze/5/etb?eintrag=77');
   });
 

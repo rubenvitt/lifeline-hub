@@ -89,7 +89,7 @@ describe('PaneelLink', () => {
     const onKlick = vi.fn();
     renderMitProviders(<PaneelLink label="Alle Meldungen" onKlick={onKlick} />);
     const knopf = screen.getByRole('button', { name: 'Alle Meldungen' });
-    expect(knopf).toHaveTextContent('↗');
+    expect(knopf).toHaveTextContent('›');
     await userEvent.click(knopf);
     expect(onKlick).toHaveBeenCalledTimes(1);
   });

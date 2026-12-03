@@ -25,8 +25,8 @@ Führungspersonal.
 
    ![Gliederung mit dem gewählten Abschnitt Sanitätsdienst, seinen Angaben und der Stufenleiste des Lagezustands](../bilder/einsatzabschnitte/gliederung.png)
 
-3. „Zu den Einheiten ↗“ führt zur Seite der Einheiten.
-4. „Auf Karte zeigen ↗“ oben rechts bei den Angaben öffnet die [Lagekarte](lagekarte.md) mit dem
+3. „Zu den Einheiten ›“ führt zur Seite der Einheiten.
+4. „Auf Karte zeigen ›“ oben rechts bei den Angaben öffnet die [Lagekarte](lagekarte.md) mit dem
    Fokus auf diesen Abschnitt: Kräfte anderer Abschnitte erscheinen dort blass.
 
 ### Einen Abschnitt anlegen
@@ -108,7 +108,7 @@ Für Einsatzleitung und Führungspersonal:
    anderen Abschnitt der Gliederung ziehen.
 3. Der Hinweis „„…“ zu „…“ zugeordnet“ bietet einige Sekunden lang „Rückgängig“ an.
 
-Ohne Ziehen ordnet das Feld „Abschnitt“ an der Einheit selbst zu („Zu den Einheiten ↗“); dort
+Ohne Ziehen ordnet das Feld „Abschnitt“ an der Einheit selbst zu („Zu den Einheiten ›“); dort
 lässt sich die Zuordnung auch aufheben.
 
 ### Einen Abschnitt auflösen
@@ -138,7 +138,7 @@ Für Einsatzleitung und Führungspersonal:
 Abschnitte anlegen, ändern und auflösen dürfen Einsatzleitung und Führungspersonal, solange der
 Einsatz läuft. „In Lagebericht übernehmen“ erscheint nur für sie und nur, wenn das Modul
 Lageberichte freigegeben ist. Den Stab zeigt das Organigramm allen, die den Einsatz lesen; ein
-Modul braucht es dafür nicht. „Auf Karte zeigen ↗“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
+Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
 lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
 

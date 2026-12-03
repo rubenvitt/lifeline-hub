@@ -1648,7 +1648,7 @@ test('Lagebesprechung (Beobachter): ETB-Links, gesperrte Schnellwahl und gesperr
 
 // ── Informationstelefon (LFH-554) ────────────────────────────────────────────────────
 //
-// Gemessen werden die Ziele, die Vitest nur als Stil belegt: der Sprung „Vermisste ↗“, die
+// Gemessen werden die Ziele, die Vitest nur als Stil belegt: der Sprung „Vermisste ›“, die
 // Statusanzeige als Auslöser (`StatusWahl`) und der antd-Knopf „Erfassen“. Das Presse-Log ist mit
 // dem Modul Stab entfallen (i6k6mzed, design.md D1).
 
@@ -1667,7 +1667,7 @@ async function infotelefonSaeen(page: Page, einsatzId: string) {
   );
 }
 
-test('Informationstelefon: Erfassung, Statusauslöser und „Vermisste ↗“ folgen der Staffel', async ({
+test('Informationstelefon: Erfassung, Statusauslöser und „Vermisste ›“ folgen der Staffel', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -1703,7 +1703,7 @@ test('Informationstelefon: Erfassung, Statusauslöser und „Vermisste ↗“ fo
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-test('Informationstelefon (Beobachter): „Vermisste ↗“ folgt der Staffel, die Erfassung fehlt', async ({
+test('Informationstelefon (Beobachter): „Vermisste ›“ folgt der Staffel, die Erfassung fehlt', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -5412,11 +5412,11 @@ async function freigegebeneDokumenteSaeen(page: Page, einsatzId: string) {
 }
 
 /**
- * Misst den ETB-Sprung einer Detailseite: Stufe, „↗“ und Abstand zu jedem anderen Ziel im
+ * Misst den ETB-Sprung einer Detailseite: Stufe, „›“ und Abstand zu jedem anderen Ziel im
  * Aktionsblock (Drucken, Fortschreiben). Liefert Höhe und Abstand für die Anmerkung.
  *
  * In `komfortabel` und `handschuh` steht der Sprung ab `md` im Menü „Weitere“ (LLH-1786, Spec
- * `einsatztauglichkeit-layout`): dann misst die Stufe der Menüeintrag, ohne „↗“ (es stünde im
+ * `einsatztauglichkeit-layout`): dann misst die Stufe der Menüeintrag, ohne „›“ (es stünde im
  * vorgelesenen Namen) und ohne Nachbarabstand (die Einträge eines Menüs stoßen aneinander).
  */
 async function etbSprungMessen(
@@ -5436,7 +5436,7 @@ async function etbSprungMessen(
   }
   const sprung = page.getByRole('link', { name: 'Zum ETB-Eintrag', exact: true });
   const hoehe = await haeltStufe(sprung, soll, `${name}: ETB-Sprung (${dichte})`);
-  await expect(sprung, `${name}: der Sprung trägt „↗“`).toContainText('↗');
+  await expect(sprung, `${name}: der Sprung trägt „›“`).toContainText('›');
   const abstand = await abstandZuNachbarn(page.locator(aktionen), sprung);
   const sollAbstand = ZIELABSTAND[dichte];
   if (sollAbstand != null) {

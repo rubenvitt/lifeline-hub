@@ -129,7 +129,7 @@ Der Führungsüberblick SHALL die Nachforderungen als Abschnitt des Paneels „O
 tragen (Spec `ueberblick-offene-vorgaenge`): die offenen aus dem Modulzähler, daneben „n
 überfällig“ im Ton „achtung“ und „n unterwegs“, darunter die drei dringendsten offenen
 (überfällig, dann nach „Benötigt bis“, dann die älteste Anforderung) mit Alter, Adressat und
-einem Sprung auf ihre Karte, und „alle ↗“ ins Modul. Ohne offene MUST der Abschnitt „keine“
+einem Sprung auf ihre Karte, und „alle ›“ ins Modul. Ohne offene MUST der Abschnitt „keine“
 zeigen. Ist das Modul nicht frei, MUST er „—“ und „nicht freigegeben“ zeigen, ohne Sprung und
 ohne Abruf der Liste. Eine überfällige Nachforderung trägt dort das Wort „überfällig“ im Ton
 „achtung“, nie die Alarmkante.
