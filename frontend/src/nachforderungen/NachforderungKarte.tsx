@@ -101,7 +101,7 @@ type MenueAktion =
 const AUS_DEM_EINSATZ = 'aus dem Einsatz genommen';
 
 /**
- * Ziel von „Material ↗“ (LLH-1260): der Posten, wenn genau einer noch im Einsatz steht. Bei
+ * Ziel von „Material ›“ (LLH-1260): der Posten, wenn genau einer noch im Einsatz steht. Bei
  * mehreren gibt es kein eindeutiges Ziel, ein herausgenommener steht nicht in der Liste; dann
  * führt der Sprung in die Liste, wo die Zeilen „aus Nachforderung: …“ tragen.
  */
@@ -143,7 +143,10 @@ function UebernommenePosten({
       {/* Ein Sprung ist keine Handlung (LFH-616): eine Zeile, abgesetzt von den Knöpfen. */}
       <div data-lfh="inspector-sprung">
         <KennungsLink to={materialPfad(n.einsatz_id, { material: sprungZiel(posten) })}>
-          Material <span aria-hidden="true">↗</span>
+          Material{' '}
+          <span aria-hidden="true" className="lfh-sprung-zeichen">
+            ›
+          </span>
         </KennungsLink>
       </div>
     </div>
@@ -151,7 +154,7 @@ function UebernommenePosten({
 }
 
 /**
- * Die verknüpften Einheiten (LLH-1383 D9): „Als Einheit übernommen: 83-1 ↗, 83-2 ↗“, je Einheit
+ * Die verknüpften Einheiten (LLH-1383 D9): „Als Einheit übernommen: 83-1 ›, 83-2 ›“, je Einheit
  * der Sprung in ihr Detail; am Raum verknüpfte in einer eigenen Zeile „Am Raum eingetroffen: …“
  * davor (LLH-1395, LLH-1445, `einheitenGruppen`).
  */
@@ -232,7 +235,10 @@ function EinheitenZeile({
         const ziel = einheitDetailPfad(einsatzId, e.id);
         const inhalt = (
           <>
-            {e.funkrufname?.trim() || e.name} <span aria-hidden="true">↗</span>
+            {e.funkrufname?.trim() || e.name}{' '}
+            <span aria-hidden="true" className="lfh-sprung-zeichen">
+              ›
+            </span>
           </>
         );
         // Das Komma hängt am Link, damit es nie allein eine Zeile beginnt.
@@ -365,7 +371,10 @@ function PersonBezugZeile({
       Für{' '}
       {pfad && nr != null ? (
         <KennungsLink to={pfad}>
-          {kennung} <span aria-hidden="true">↗</span>
+          {kennung}{' '}
+          <span aria-hidden="true" className="lfh-sprung-zeichen">
+            ›
+          </span>
         </KennungsLink>
       ) : (
         kennung
@@ -387,7 +396,10 @@ function StellenBezug({ verweis }: { verweis: StellenVerweis | undefined }) {
     <Text type="secondary" style={schriftStil('text')} data-lfh="nachforderung-stelle">
       Für Betreuungsstelle{' '}
       <KennungsLink to={verweis.pfad}>
-        {verweis.name} <span aria-hidden="true">↗</span>
+        {verweis.name}{' '}
+        <span aria-hidden="true" className="lfh-sprung-zeichen">
+          ›
+        </span>
       </KennungsLink>
     </Text>
   );

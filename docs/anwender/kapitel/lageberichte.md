@@ -23,7 +23,7 @@ sie.
 
    ![Übersicht der Lageberichte mit aktuellem Lagevortrag, einem Entwurf in Arbeit und dem Verlauf](../bilder/lageberichte/lageberichte.png)
 
-2. „Öffnen ↗“ wählen, um den ganzen Bericht zu lesen.
+2. „Öffnen ›“ wählen, um den ganzen Bericht zu lesen.
 3. Unter „In Arbeit“ stehen die Entwürfe mit „zuletzt gespeichert“ und der Zahl der gefüllten
    Abschnitte, etwa „5/8 Abschnitte“. Den Titel wählen, um einen Entwurf zu öffnen.
 4. Unter „Verlauf“ stehen die früheren Freigaben, die jüngste zuerst.
@@ -82,7 +82,7 @@ sie.
 ### Einen Lagebericht fortschreiben
 
 1. Einen freigegebenen Bericht öffnen. Er zeigt den „Berichtstext“ zum Lesen, dazu
-   „Fortschreiben“, „Zum ETB-Eintrag ↗“ und „Drucken / als PDF“.
+   „Fortschreiben“, „Zum ETB-Eintrag ›“ und „Drucken / als PDF“.
 
    ![Freigegebener Lagebericht mit Berichtstext und den Knöpfen „Fortschreiben“, „Zum ETB-Eintrag“ und „Drucken / als PDF“](../bilder/lageberichte/freigegeben.png)
 

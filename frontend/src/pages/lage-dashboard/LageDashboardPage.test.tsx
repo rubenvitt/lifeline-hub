@@ -1151,7 +1151,7 @@ describe('LageDashboardPage — Wetterwarnung im Seitenkopf (LLH-1117)', () => {
     expect(m.closest('[data-lfh="lagebild-meta"]')).not.toBeNull();
     // Beginn ist jetzt + 3 h: nach 21 Uhr liegt er am Folgetag, dann steht der Tag davor
     // (`standZeit`, Rolle „kurz“: `241400` statt `1400`).
-    expect(m.textContent).toMatch(/^Unwetterwarnung Starkregen ab (\d\d)?\d{4} ↗$/);
+    expect(m.textContent).toMatch(/^Unwetterwarnung Starkregen ab (\d\d)?\d{4} ›$/);
     const link = within(m).getByRole('link', { name: /^Unwetterwarnung Starkregen ab / });
     expect(link).toHaveAttribute('href', '/einsaetze/1/wetter-pegel');
     // Nie im Kennzahlenband (LFH-640) und still: kein Toast, kein Hinweis.
@@ -1187,7 +1187,7 @@ describe('LageDashboardPage — Wetterwarnung im Seitenkopf (LLH-1117)', () => {
       expect(el).not.toBeNull();
       return el as HTMLElement;
     });
-    expect(m.textContent).toBe('Extremes Unwetter Orkanböen bis auf Weiteres (+ 1 weitere) ↗');
+    expect(m.textContent).toBe('Extremes Unwetter Orkanböen bis auf Weiteres (+ 1 weitere) ›');
   });
 
   it('ohne Warnung zeigt der Kopf nichts (Abwesenheit, auch keine 0)', async () => {

@@ -148,7 +148,7 @@ dann zeigen, wenn er in keiner geladenen Seite steht.
 - **THEN** antwortet das System mit 404
 
 ### Requirement: Sprung zu den Vermissten
-Ein Anruf mit Anliegen `vermisstensuche` SHALL einen Sprung „Vermisste ↗“ auf die Personenliste mit
+Ein Anruf mit Anliegen `vermisstensuche` SHALL einen Sprung „Vermisste ›“ auf die Personenliste mit
 dem Filter vermisst tragen. Das gilt nur, wenn das Modul Personen für die Person freigegeben ist.
 Das System MUST NOT Anrufe mit Betroffenen abgleichen oder automatisch verknüpfen.
 

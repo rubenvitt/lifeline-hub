@@ -196,19 +196,19 @@ describe('EinsatzSeite — gesperrter Nebenweg und Sprung (LFH-1079)', () => {
     },
   ];
 
-  it('ab md: der Sprung ist ein Link mit „↗“, der gesperrte Weg ein gesperrter Knopf', () => {
+  it('ab md: der Sprung ist ein Link mit „›“, der gesperrte Weg ein gesperrter Knopf', () => {
     setzeViewportBreite(1180);
     const { container } = zeige(eintraege);
     const kopf = container.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
     const sprung = within(kopf).getByRole('link', { name: 'Zum ETB-Eintrag' });
-    expect(sprung).toHaveTextContent('Zum ETB-Eintrag ↗');
+    expect(sprung).toHaveTextContent('Zum ETB-Eintrag ›');
     expect(sprung).toHaveAttribute('href', '/einsaetze/1/etb?eintrag=42');
     expect(
       within(kopf).getByRole('button', { name: 'Drucken / als PDF (Organisation nicht geladen)' }),
     ).toBeDisabled();
   });
 
-  it('unter md: der gesperrte Weg ist ein gesperrter Eintrag, der Sprung ohne „↗“ im Namen', async () => {
+  it('unter md: der gesperrte Weg ist ein gesperrter Eintrag, der Sprung ohne „›“ im Namen', async () => {
     setzeViewportBreite(390);
     const druck = eintraege[1].onWahl as ReturnType<typeof vi.fn>;
     zeige(eintraege);

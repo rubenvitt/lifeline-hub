@@ -115,7 +115,7 @@ export default function PaneelZustand({
 }
 
 /**
- * Link-Knopf „… ↗" für den Paneelkopf (`Paneel aktion`). Der Pfeil ist Zeichen und
+ * Link-Knopf „… ›" für den Paneelkopf (`Paneel aktion`). Der Pfeil ist Zeichen und
  * `aria-hidden`: der zugängliche Name ist das Wort.
  */
 export function PaneelLink({ label, onKlick }: { label: string; onKlick: () => void }) {
@@ -128,8 +128,12 @@ export function PaneelLink({ label, onKlick }: { label: string; onKlick: () => v
       style={{ paddingInline: token.paddingXS, fontSize: 12 }}
     >
       {label}
-      <span aria-hidden="true" style={{ marginInlineStart: token.marginXXS }}>
-        ↗
+      <span
+        aria-hidden="true"
+        className="lfh-sprung-zeichen"
+        style={{ marginInlineStart: token.marginXXS }}
+      >
+        ›
       </span>
     </Button>
   );

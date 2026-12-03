@@ -571,7 +571,10 @@ export default function InfotelefonPage() {
                         to={personenPfad(einsatzId, { ansicht: 'zeilen', filter: 'vermisst' })}
                         style={linkZeilenzielStil(token)}
                       >
-                        Vermisste <span aria-hidden>↗</span>
+                        Vermisste{' '}
+                        <span aria-hidden className="lfh-sprung-zeichen">
+                          ›
+                        </span>
                       </Link>
                     ) : undefined
                   }

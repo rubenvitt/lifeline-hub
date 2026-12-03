@@ -150,13 +150,13 @@ Menü oder Dialog MUST Esc den Fokus stehen lassen.
 ### Requirement: Sprung von der Abschnittsseite
 
 Die Seite „Einsatzabschnitte“ SHALL im Detail des gewählten Abschnitts den Sprung „Auf Karte
-zeigen ↗“ anbieten, der die Lagekarte mit `?abschnitt=<id>` dieses Abschnitts öffnet. Der Sprung
+zeigen ›“ anbieten, der die Lagekarte mit `?abschnitt=<id>` dieses Abschnitts öffnet. Der Sprung
 MUST ohne Schreibrecht stehen und MUST kein Eintrag im Menü der Handlungen sein. Ohne Freigabe des
 Moduls Lagekarte MUST er gesperrt stehen und seinen Grund im sichtbaren Text nennen.
 
 #### Scenario: Von der Abschnittsseite auf die Karte
 
-- **WHEN** eine Person auf der Seite „Einsatzabschnitte“ „EA Süd“ wählt und „Auf Karte zeigen ↗“ betätigt
+- **WHEN** eine Person auf der Seite „Einsatzabschnitte“ „EA Süd“ wählt und „Auf Karte zeigen ›“ betätigt
 - **THEN** öffnet die Lagekarte mit dem Fokus auf „EA Süd“, und die Adresse trägt den Parameter nicht mehr
 
 #### Scenario: Lagekarte gesperrt

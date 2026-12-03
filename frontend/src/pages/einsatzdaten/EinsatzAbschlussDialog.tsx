@@ -49,7 +49,7 @@ import {
  *
  * - **Kopf:** Bezeichnung und interne Einsatznummer in voller Länge (`Datenraster` bricht um,
  *   kürzt nie): im Kopf der Seite ist der Name oft abgeschnitten (LLH-1726).
- * - **Noch offen:** je Gruppe mit offenen Punkten Zahl, Kurzliste und „alle ↗“ ins Modul, der
+ * - **Noch offen:** je Gruppe mit offenen Punkten Zahl, Kurzliste und „alle ›“ ins Modul, der
  *   Sprung nur, wenn das Modul für die Person freigegeben ist (`istKeyFreigegeben`: unbekannt gibt
  *   nichts frei); die Zahl zählt der Server unabhängig von den Freigaben. Einträge eines
  *   gesperrten Moduls liefert er nicht: dann steht nur die Zahl mit „nicht freigegeben“ (D1).
@@ -101,7 +101,7 @@ export const KOPPLUNG_SATZ = `Gekoppelte Geräte und Maschinenzugänge werden ge
 /**
  * Einträge je Gruppe im Dialog. Der Server liefert bis zu fünf; drei halten den Dialog mit allen
  * Gruppen in der Höhe eines Führungsplatzes (1440 × 900), wie „Offene Vorgänge“ im Überblick. Die
- * Zahl zählt alle, „alle ↗“ führt zum Rest.
+ * Zahl zählt alle, „alle ›“ führt zum Rest.
  */
 const EINTRAEGE_JE_GRUPPE = 3;
 

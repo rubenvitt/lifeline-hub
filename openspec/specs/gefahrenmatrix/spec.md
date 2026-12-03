@@ -135,7 +135,7 @@ Zahl seiner Gefahren über „keine“ (Gefahrentypen, nicht Zellen) und deren h
 Etikett der Stufe Stufe und Zusatz zusammen tragen („hoch · unbestätigt“, „keine · unbestätigt“),
 und die Zeile MUST keine Zahl und keinen zweiten Zusatz zeigen. Solange die Matrix eines Gebiets
 nicht geladen ist, MUST die Zeile keine Zahl zeigen. Die Zahl der Zonen MUST beim Sprung zur Karte
-stehen („Auf Karte zeigen ↗ · 1 Zone“), nicht in der Liste.
+stehen („Auf Karte zeigen › · 1 Zone“), nicht in der Liste.
 
 #### Scenario: Beurteiltes Gebiet mit Gefahren
 - **WHEN** ein bestätigtes Gebiet Bewertungen über „keine“ für Brand (hoch und mittel) und Ertrinken (niedrig) trägt
@@ -224,7 +224,7 @@ Blatt fehlen.
 ### Requirement: Gefahren eines Gebiets auf der Lagekarte
 Der Inspector einer Zone vom Typ Gefahrengebiet SHALL die gesetzten Gefahren seines Gebiets zeigen
 (Stufe über „keine“ oder mit Erläuterung), je mit Stufe, Gefahr × Schutzobjekt und Erläuterung, in
-der Folge der Matrix, höchstens fünf und darunter den Sprung „alle in Gefahren ↗“. Bei gesperrtem
+der Folge der Matrix, höchstens fünf und darunter den Sprung „alle in Gefahren ›“. Bei gesperrtem
 Modul Gefahren oder gesichertem Stand MUST der Abschnitt fehlen und die Matrix ungefragt bleiben;
 eine nicht ladbare Matrix MUST der Abschnitt nennen.
 
@@ -238,4 +238,4 @@ eine nicht ladbare Matrix MUST der Abschnitt nennen.
 
 #### Scenario: Mehr als fünf
 - **WHEN** ein Gebiet sechs gesetzte Gefahren trägt
-- **THEN** zeigt der Inspector fünf davon und den Sprung „alle in Gefahren ↗“ zur Gefahrenseite des Gebiets
+- **THEN** zeigt der Inspector fünf davon und den Sprung „alle in Gefahren ›“ zur Gefahrenseite des Gebiets

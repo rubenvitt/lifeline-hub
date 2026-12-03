@@ -4,7 +4,7 @@ ListenAbschnitt — ein Abschnitt eines Dashboard-Paneels mit kurzer Liste (Rege
 „Dashboard-Baukasten“, `frontend/AGENTS.md`). Erster Abnehmer: „Offene Vorgänge“ im Überblick.
 
 KOPF: Augenbraue als Überschrift (Vorgabe `h3`, unter dem `h2` des Paneels), die Zahl (Mono),
-eine Notiz und der Sprung „alle ↗“ ins Modul. Die ZAHL reicht der Aufrufer aus seiner
+eine Notiz und der Sprung „alle ›“ ins Modul. Die ZAHL reicht der Aufrufer aus seiner
 Zählquelle (Modulzähler); der Abschnitt zählt seine Liste nie. Zahl und Liste haben
 getrennte Stände: die Zahl steht, sobald sie bekannt ist, auch wenn die Liste fehlt (ohne Netz
 liegt der Zähler auf der Platte, manche Liste nicht). Unbekannt steht „—“, nie 0.

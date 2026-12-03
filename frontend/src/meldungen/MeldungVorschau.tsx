@@ -9,7 +9,7 @@ import MeldungKarte from './MeldungKarte';
 /**
  * Lese-Vorschau einer Meldung in der Sprungpalette: DIE Karte der Meldungsseite. Ohne
  * `darfSchreiben` und Callbacks rendert sie keine Aktion (die Riegel sitzen in der Ableitung).
- * Der Verweis „↗ Auftrag" bleibt ein Link; die Palette schließt sich beim Klick selbst.
+ * Der Verweis „› Auftrag" bleibt ein Link; die Palette schließt sich beim Klick selbst.
  *
  * Die `ansicht` folgt dem Datensatz wie auf der Seite (erledigt → Abgeschlossen-Ansicht).
  * Daten aus dem Listenfach der Palette ({@link datensatzAbfrage}), per `select` auf die `id`.

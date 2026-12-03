@@ -282,7 +282,7 @@ nur ein Verweis auf die Einheit stehen.
 
 #### Scenario: Ohne Recht an Einheiten
 - **WHEN** eine Person ohne Recht an Einheiten dieselbe Meldung sieht
-- **THEN** trägt die Meldung nur den Verweis „↗ FL-MUS 1-44-1“
+- **THEN** trägt die Meldung nur den Verweis „› FL-MUS 1-44-1“
 
 ### Requirement: Sprechgruppen einzeln zuordnen und lösen
 Das Speichern der Sprechgruppen SHALL je hinzugefügter Sprechgruppe eine Zuordnung

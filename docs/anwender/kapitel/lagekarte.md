@@ -590,7 +590,7 @@ Hat der Abschnitt keine Fläche, zeigt die Karte seine Unterabschnitte und seine
 Kräfte; gibt es auch die nicht, bleibt der Ausschnitt, wie er ist. Der Fokus wird nicht
 gespeichert: Nach dem Neuladen und in einem anderen Einsatz ist er aufgehoben. Ein Link auf die
 Lagekarte kann einen Abschnitt mitbringen; die Karte öffnet dann mit diesem Fokus. So öffnet
-„Auf Karte zeigen ↗“ beim gewählten Abschnitt auf der Seite
+„Auf Karte zeigen ›“ beim gewählten Abschnitt auf der Seite
 [Einsatzabschnitte](einsatzabschnitte.md) die Karte.
 
 ### Gefahrengebiete
@@ -601,7 +601,7 @@ bewertet und benannt. Auf der Karte trägt es seinen Namen und die höchste Warn
 Ist eine Zone eines Gefahrengebiets gewählt, nennt der Inspector unter „Gefahren“ die gesetzten
 Gefahren des Gebiets: jede Zelle der Matrix über „keine“ und jede mit Erläuterung, mit Stufe,
 Gefahr × Schutzobjekt und dem Anfang der Erläuterung, in der Folge der Matrix. Er zeigt höchstens
-fünf; bei mehr führt „alle in Gefahren ↗“ zur Matrix des Gebiets. Ohne gesetzte Gefahr steht dort
+fünf; bei mehr führt „alle in Gefahren ›“ zur Matrix des Gebiets. Ohne gesetzte Gefahr steht dort
 „keine Gefahr über „keine““. Ohne Freigabe für das Modul Gefahren und in einem gesicherten Lagestand
 fehlt der Abschnitt.
 

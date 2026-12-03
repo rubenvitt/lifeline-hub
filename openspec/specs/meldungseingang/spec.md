@@ -198,7 +198,7 @@ werden.
 
 #### Scenario: Erfassen auf der Seite
 - **WHEN** eine Person mit Schreibrecht auf der Seite Lagemeldungen „Lagemeldung erfassen“ wählt, Absender und Wortlaut eingibt und erfasst
-- **THEN** steht die neue Lagemeldung in der Zeitachse der Seite mit der Marke „Neu“ und dem Sprung „Meldung #n ↗“
+- **THEN** steht die neue Lagemeldung in der Zeitachse der Seite mit der Marke „Neu“ und dem Sprung „Meldung #n ›“
 
 #### Scenario: Ohne Schreibrecht für Meldungen
 - **WHEN** eine Person die Lagemeldungen lesen, aber im Modul Meldungen nicht schreiben darf

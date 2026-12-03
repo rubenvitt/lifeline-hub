@@ -390,7 +390,7 @@ async function kommunikationSaeen(page: Page, einsatzId: string) {
     adressat_kategorie: 'leitstelle',
   });
   // Aus einem ETB-Eintrag erteilt: erst dann trägt das Auftragsdetail seinen Sprung
-  // „ETB-Eintrag ↗“ (oxgob5gk, Spec `einsatztauglichkeit-layout`: Sprünge des Detailpaneels).
+  // „ETB-Eintrag ›“ (oxgob5gk, Spec `einsatztauglichkeit-layout`: Sprünge des Detailpaneels).
   const quelle = await seed(page, `${E}/etb`, {
     typ: 'meldung',
     inhalt: 'Brücke Nord erkunden lassen',

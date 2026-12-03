@@ -479,7 +479,7 @@ export default function EtbPage() {
   const filterZahl = leistenFilterZahl(filter);
   /**
    * Die Filterleiste unter `md`: offen, wenn gewählt. Ein Filter, der von außen kommt (Deeplink,
-   * „ETB ↗“, Zurück), klappt sie auf, damit ein Treffer nicht ohne sichtbaren Grund dasteht;
+   * „ETB ›“, Zurück), klappt sie auf, damit ein Treffer nicht ohne sichtbaren Grund dasteht;
    * zuklappen darf man sie trotzdem, die Zahl am Knopf nennt den Grund. Das Leeren eines Filters
    * klappt nichts zu: die Leiste verschwände sonst unter dem Finger.
    */
@@ -1219,7 +1219,7 @@ export default function EtbPage() {
                       onWahl={(g) => filterAendern(g)}
                       kennung="etb-zeitraum"
                     />
-                    {/* Kontrolliert aus der URL wie die Typleiste — Ziel des Knopfs „ETB ↗" an
+                    {/* Kontrolliert aus der URL wie die Typleiste — Ziel des Knopfs „ETB ›" an
                         der Einheit auf der Lagekarte. Kein Entprellen: ein Sprungwert. */}
                     {/* Feld ohne Formular (`frontend/AGENTS.md`, Bausteine, `Feld`): Feldstufe
                         `kurz`, das Raster streckt die Auswahl auf genau diese Breite; ein langer

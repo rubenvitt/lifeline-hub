@@ -107,7 +107,7 @@ Für Einsatzleitung und Führungspersonal:
    Mobilnummern lassen sich danach antippen und wählen, E-Mail-Adressen öffnen das Mailprogramm.
 
 Eine Einheit, die aus einer Nachforderung übernommen ist, trägt in den Kopfdaten das Feld
-„Herkunft“ mit „aus Nachforderung #4 ↗“; es führt ins Board der
+„Herkunft“ mit „aus Nachforderung #4 ›“; es führt ins Board der
 [Nachforderungen](nachforderung.md) und hebt die Karte hervor. Ändern lässt sich die Herkunft
 nicht. Ohne Freigabe des Moduls Nachforderungen steht sie ohne Sprung.
 

@@ -27,7 +27,7 @@ selbst entstehen auf der Lagekarte; bewertet und benannt werden sie hier.
 
    ![Seite „Gefahren“ mit zwei Gefahrengebieten, der Matrix der Überflutung Unterstadt und darunter der Liste „Erläuterungen“](../bilder/gefahren/gefahren.png)
 
-3. Um das Gebiet auf der Karte zu sehen, „Auf Karte zeigen ↗“ wählen. Die Lagekarte öffnet sich
+3. Um das Gebiet auf der Karte zu sehen, „Auf Karte zeigen ›“ wählen. Die Lagekarte öffnet sich
    und zeigt das Gebiet. Daneben steht, aus wie vielen Zonen es besteht („· 1 Zone“).
 
 ### Eine Gefahr bewerten
@@ -124,7 +124,7 @@ selbst entstehen auf der Lagekarte; bewertet und benannt werden sie hier.
 - Das Blatt ist schwarz auf weiß: die Stufe steht als Kürzel in der Zelle, das Dreieck „mit
   Erläuterung“ schwarz in der Ecke, nicht anwendbare Paare schraffiert. Die Farbflächen der
   Stufen druckt die App nicht.
-- Gebietsliste, „Umbenennen“, „Auf Karte zeigen ↗“ und „Beurteilung bestätigen“ stehen nicht auf
+- Gebietsliste, „Umbenennen“, „Auf Karte zeigen ›“ und „Beurteilung bestätigen“ stehen nicht auf
   dem Blatt. Drucken kann jede Person, die die Seite lesen kann, auch ohne Schreibrecht.
 
 ### Beurteilung

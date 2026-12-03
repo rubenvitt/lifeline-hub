@@ -387,7 +387,7 @@ export default function UeberblickPage() {
     queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
     enabled: abloesungSichtbar,
   });
-  // „n ohne Schicht ↗“ (LLH-1312): dieselbe Menge wie das Segment der Seite Ablösung, aus
+  // „n ohne Schicht ›“ (LLH-1312): dieselbe Menge wie das Segment der Seite Ablösung, aus
   // denselben Fächern (`findOhneSchicht`, Regel „Eine Heimat je Zahl“). Die Zeitachse gehört dem
   // Modul Einheiten: ohne dessen Freigabe keine Anfrage und kein Sprung.
   const ohneSchichtFrei = abloesungSichtbar && einheitenFrei;

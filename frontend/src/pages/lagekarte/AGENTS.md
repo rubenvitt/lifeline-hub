@@ -390,7 +390,7 @@ diese Zusage.
   gedämpft (`buendelGedaempft`, Donut und `donutBild` für den Lageplan); ein gemischtes bleibt voll.
 - Einstieg in der Karte nur über „Abschnitt fokussieren“ im `Inspector` (Prop
   `onAbschnittFokussieren`), nicht an der Listenzeile; von außen über den Sprung „Auf Karte
-  zeigen ↗“ im Detail der Seite Einsatzabschnitte (LLH-1349, `SprungKnopf`, gesperrt ohne Freigabe
+  zeigen ›“ im Detail der Seite Einsatzabschnitte (LLH-1349, `SprungKnopf`, gesperrt ohne Freigabe
   Lagekarte). Band `FokusBand.tsx` im `KartenFuss`. Kamera über
   `KartenHandle.fokussiere`/`stelleKameraHer` (`fokusKamera.ts`, `BEDIENUNG`): der Stand vor dem
   ersten Fokus bleibt beim Wechsel A → B. Esc nur bei aktivem Fokus und ohne Modus: erst ein

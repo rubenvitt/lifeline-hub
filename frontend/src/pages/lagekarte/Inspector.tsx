@@ -324,13 +324,13 @@ export default function Inspector({
             Abschnitt fokussieren
           </Button>
         )}
-        {/* Umbrechende Zeile: in der Handschuh-Stufe bricht „ETB ↗" unter den Fachmodul-Knopf,
+        {/* Umbrechende Zeile: in der Handschuh-Stufe bricht „ETB ›" unter den Fachmodul-Knopf,
             statt abgeschnitten zu werden. */}
         <div
           data-lfh="inspector-sprung"
           style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}
         >
-          {/* `display: block` am inline-Anker, sonst bliebe die Zeile auf Textbreite. Das ↗
+          {/* `display: block` am inline-Anker, sonst bliebe die Zeile auf Textbreite. Das ›
               steht `aria-hidden`. */}
           {/* Gesperrt nennt der Sprung seinen Grund im sichtbaren Text (`GesperrterSprung`); das
               Raster lässt ihn die Breite füllen wie den freien Knopf. */}
@@ -342,7 +342,9 @@ export default function Inspector({
             <Link to={modulLink} style={{ display: 'block', flex: '1 1 auto' }}>
               <Button type="primary" block>
                 {fachmodulText}
-                <span aria-hidden="true">↗</span>
+                <span aria-hidden="true" className="lfh-sprung-zeichen">
+                  ›
+                </span>
               </Button>
             </Link>
           )}
@@ -359,7 +361,10 @@ export default function Inspector({
               style={{ display: 'block', flex: '1 1 auto' }}
             >
               <Button block>
-                ETB<span aria-hidden="true">↗</span>
+                ETB
+                <span aria-hidden="true" className="lfh-sprung-zeichen">
+                  ›
+                </span>
               </Button>
             </Link>
           )}

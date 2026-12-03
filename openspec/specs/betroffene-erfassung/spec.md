@@ -75,7 +75,7 @@ als Fundort-Koordinate (falls verortet) und der Absender-Einheit als versorgende
 strukturiert und nicht aufgelöst); dann steht „Weitere Angaben“ offen. Jede so erfasste Person
 MUST `meldung_id` tragen, im Serienlauf auch die folgenden. Eine Meldung MAY mehrere Patienten
 haben, eine Person höchstens eine Meldung. Die Karte MUST je nicht stornierten Patienten einen
-Verweis mit der Registriernummer („↗ R-012“) auf die Personen-Detailseite zeigen, ohne Zugriff
+Verweis mit der Registriernummer („› R-012“) auf die Personen-Detailseite zeigen, ohne Zugriff
 auf die Betroffenen nur die Nummer. Eine Anlage mit Meldungsbezug MUST zusätzlich das Live-Ereignis
 der Meldungen auslösen.
 
@@ -83,7 +83,7 @@ der Meldungen auslösen.
 - **WHEN** an Meldung #17 der „Streife 2“ mit Verortung „Patient anlegen“ gewählt und „Erfassen“
   gewählt wird
 - **THEN** trägt der POST `meldung_id` 17, die Koordinate der Meldung und die Einheit „Streife 2“,
-  und die Karte zeigt danach „↗ R-…“ der neuen Person
+  und die Karte zeigt danach „› R-…“ der neuen Person
 
 #### Scenario: Meldung eines anderen Einsatzes
 - **WHEN** ein POST eine `meldung_id` eines anderen Einsatzes trägt

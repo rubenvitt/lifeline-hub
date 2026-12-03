@@ -213,7 +213,7 @@ describe('NachforderungKarte — Material übernehmen (LLH-1226 D10)', () => {
     expect(screen.queryByText(/Posten übernommen/)).toBeNull();
   });
 
-  it('ein Posten im Einsatz: „Material ↗“ springt auf seine Zeile (LLH-1260)', () => {
+  it('ein Posten im Einsatz: „Material ›“ springt auf seine Zeile (LLH-1260)', () => {
     zeigeKarte({
       nachforderung: eingetroffen({ material_ids: [7] }),
       materialJeId: new Map([[7, sandsaecke]]),
@@ -342,7 +342,7 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
       ]),
     });
     const zeile = screen.getByText(/Als Einheit übernommen/);
-    expect(zeile).toHaveTextContent('Als Einheit übernommen: 83-1 ↗, 83-2 ↗, 1 weitere');
+    expect(zeile).toHaveTextContent('Als Einheit übernommen: 83-1 ›, 83-2 ›, 1 weitere');
     expect(within(zeile).getByRole('link', { name: '83-1' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einheiten/11',
@@ -420,7 +420,7 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
       einheitenJeId: new Map([[11, { id: 11, name: 'Rettung', funkrufname: '83-1' }]]),
     });
     expect(screen.getByText(/Am Raum eingetroffen/)).toHaveTextContent(
-      'Am Raum eingetroffen: 83-1 ↗',
+      'Am Raum eingetroffen: 83-1 ›',
     );
     expect(screen.queryByText(/übernommen/)).toBeNull();
     unmount();
@@ -438,13 +438,13 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
       ]),
     });
     const amRaum = screen.getByText(/Am Raum eingetroffen/);
-    expect(amRaum).toHaveTextContent(/^Am Raum eingetroffen: 83-1 ↗$/);
+    expect(amRaum).toHaveTextContent(/^Am Raum eingetroffen: 83-1 ›$/);
     expect(within(amRaum).getByRole('link', { name: '83-1' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einheiten/11',
     );
     expect(screen.getByText(/Als Einheit übernommen/)).toHaveTextContent(
-      /^Als Einheit übernommen: 83-2 ↗$/,
+      /^Als Einheit übernommen: 83-2 ›$/,
     );
   });
 
@@ -467,10 +467,10 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
       ]),
     });
     expect(screen.getByText(/Am Raum eingetroffen/)).toHaveTextContent(
-      'Am Raum eingetroffen: 83-1 ↗, 1 weitere',
+      'Am Raum eingetroffen: 83-1 ›, 1 weitere',
     );
     expect(screen.getByText(/Als Einheit übernommen/)).toHaveTextContent(
-      /^Als Einheit übernommen: 83-2 ↗$/,
+      /^Als Einheit übernommen: 83-2 ›$/,
     );
   });
 
@@ -480,7 +480,7 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
       einheitenJeId: new Map([[11, { id: 11, name: '83-1', funkrufname: null }]]),
     });
     expect(screen.getByText(/Als Einheit übernommen/)).toHaveTextContent(
-      'Als Einheit übernommen: 83-1 ↗',
+      'Als Einheit übernommen: 83-1 ›',
     );
     expect(screen.queryByText(/Am Raum/)).toBeNull();
   });
@@ -490,7 +490,7 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
 describe('NachforderungKarte — Stellenbezug (LLH-1082)', () => {
   const stellen = new Map([[8, { name: 'Turnhalle Ost', pfad: '/einsaetze/1/betreuung/8' }]]);
 
-  it('„Für Betreuungsstelle Turnhalle Ost ↗“ führt auf die Stelle', () => {
+  it('„Für Betreuungsstelle Turnhalle Ost ›“ führt auf die Stelle', () => {
     renderMitProviders(
       <NachforderungKarte
         nachforderung={nf({ betreuungsstelle_id: 8 })}
@@ -519,7 +519,7 @@ describe('NachforderungKarte — Stellenbezug (LLH-1082)', () => {
 
 /** LLH-1573 (design.md D7): der Personenbezug steht als „Für R-…“ mit Sprung auf die Person. */
 describe('NachforderungKarte — Personenbezug (LLH-1573)', () => {
-  it('„Für R-012 ↗“ führt auf die Person, die Einsatznummer steht bei der Zusage', () => {
+  it('„Für R-012 ›“ führt auf die Person, die Einsatznummer steht bei der Zusage', () => {
     renderMitProviders(
       <NachforderungKarte
         nachforderung={nf({

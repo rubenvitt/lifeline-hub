@@ -575,7 +575,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             {breit ? (
               <Markenzelle />
             ) : (
-              <div style={{ ...kopfZelleStil({ padding: 0 }), flexShrink: 0 }}>
+              // Ohne Trennlinie (LLH-2401): die Einsatzwahl daneben steht als Feld.
+              <div style={{ ...kopfZelleStil({ padding: 0 }, 'keiner'), flexShrink: 0 }}>
                 <Button
                   type="text"
                   ref={navGriff}

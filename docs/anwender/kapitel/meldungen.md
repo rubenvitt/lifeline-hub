@@ -170,7 +170,7 @@ Für Einsatzleitung und Führungspersonal:
 3. Sichtung und Angaben wie im Kapitel [Betroffene und Sichtung](betroffene.md) ergänzen und
    „Erfassen“ wählen. Mehrere Patienten derselben Meldung („zwei Personen gestürzt“) erfasst
    „Speichern und nächste“ nacheinander; mit „Werte behalten“ bleiben Fundort und Einheit stehen.
-4. Die Karte zeigt danach je Patient seine Registriernummer, etwa „↗ R-012“; ein Klick öffnet die
+4. Die Karte zeigt danach je Patient seine Registriernummer, etwa „› R-012“; ein Klick öffnet die
    Person. Im Kopf der Person steht umgekehrt „aus Meldung #…“.
 
 Ist das Modul Betroffene im Einsatz nicht freigegeben, steht der Punkt gesperrt als „Patient
@@ -199,7 +199,7 @@ Für Einsatzleitung und Führungspersonal, für die Mitarbeit unter denselben Be
 Korrigieren:
 
 1. Im Einsatztagebuch den Eintrag der Meldung berichtigen, wie im Kapitel
-   [Einsatztagebuch](einsatztagebuch.md) beschrieben. Der Eintrag trägt den Verweis „Meldung #… ↗“.
+   [Einsatztagebuch](einsatztagebuch.md) beschrieben. Der Eintrag trägt den Verweis „Meldung #… ›“.
 2. In den Meldungen trägt die Karte danach die Marke „berichtigt“ und daneben „→ ETB Nr. …“. Der
    Wortlaut auf der Karte bleibt der ursprüngliche.
 
@@ -230,7 +230,7 @@ noch nicht kannte, kommt die Meldung „… unangemeldet im BR … eingetroffen�
 
 Nach Übernahme oder Abweisung verschwinden die Knöpfe. „Abweisen“ fehlt, wenn das Modul Fahrzeuge
 im Einsatz nicht freigegeben ist. Ohne Schreibrecht steht an der Karte statt der Knöpfe der
-Verweis „↗ …“ zur Einheit; ist das Modul Einheiten nicht freigegeben, fehlt auch er.
+Verweis „› …“ zur Einheit; ist das Modul Einheiten nicht freigegeben, fehlt auch er.
 
 ## Hintergrund
 
@@ -342,7 +342,7 @@ Empfängerfunktion einer Meldung; für sie bleibt der freie Empfänger.
 
 Jede erfasste Meldung schreibt einen ETB-Eintrag mit Absender und Empfänger, eine Lagemeldung
 vom Typ „Lage“, jede andere vom Typ „Meldung“, solange „Automatische ETB-Einträge“ nicht
-ausgeschaltet ist (siehe [Einsatztagebuch](einsatztagebuch.md)). Der Eintrag trägt den Verweis „Meldung #12 ↗“ zurück auf
+ausgeschaltet ist (siehe [Einsatztagebuch](einsatztagebuch.md)). Der Eintrag trägt den Verweis „Meldung #12 ›“ zurück auf
 die Meldung.
 
 Umgekehrt legt ein im ETB erfasster Eintrag vom Typ „Meldung“ oder „Lage“ die Meldung selbst an,

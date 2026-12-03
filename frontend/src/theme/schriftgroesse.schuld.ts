@@ -33,7 +33,7 @@ export const SCHULD: Readonly<Record<string, number>> = {
   'pages/lagekarte/clusterDonut.ts': 1,
   'pages/uhs/UhsLagezeile.tsx': 1,
   'personen/BetroffenenSeitenleiste.tsx': 1,
-  'theme/sprache.css': 3,
+  'theme/sprache.css': 2,
   'verpflegung/AusgabeAnsicht.tsx': 2,
   'wetter/PegelPaneel.tsx': 1,
 };

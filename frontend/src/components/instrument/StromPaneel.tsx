@@ -16,7 +16,7 @@ import { schriftStil } from './rollenwerte';
  * Knopf, der volle Satz (`bannerText`) steht für Hilfstechnik im Statusbereich (wie auf dem
  * Handschirm, LFH-694). Vorher lag er als Überlagerung über der Liste (LFH-900; im Fluss machte er
  * das Paneel höher und das Band darunter rutschte) und verdeckte die halbe jüngste Zeile. Im Kopf
- * steht schon der Sprung „… ↗“ in Knopfhöhe, der Hinweis macht ihn also nicht höher und verdeckt
+ * steht schon der Sprung „… ›“ in Knopfhöhe, der Hinweis macht ihn also nicht höher und verdeckt
  * nichts. Er steht an der Stelle des Metas: der Aufrufer lässt sein Meta weichen, wenn es neben
  * dem Hinweis nichts sagt, und reserviert mit `bannerBreite` dieselbe Breite wie für das Meta,
  * damit der Kopf mit Hinweis genauso umbricht wie ohne.

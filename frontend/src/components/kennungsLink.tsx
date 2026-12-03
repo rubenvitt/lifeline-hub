@@ -4,7 +4,7 @@ import { Link, type LinkProps } from 'react-router';
 
 /**
  * Trefffläche eines Kennungs-Links in einer Tabellen-, Listen- oder Zeitachsenzeile (LFH-908):
- * der Funkrufname in der Katalogtabelle, „Meldung #1“ in der Zeitachse, „↗ Auftrag“ in einer
+ * der Funkrufname in der Katalogtabelle, „Meldung #1“ in der Zeitachse, „› Auftrag“ in einer
  * Karte. Ein `<a>` erbt keine Steuerhöhe (`frontend/AGENTS.md`, „Handgebautes Bedienziel“);
  * nackt maß ein solcher Link im Handschuh 13–17 px.
  *

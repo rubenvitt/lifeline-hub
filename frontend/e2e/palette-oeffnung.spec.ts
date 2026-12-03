@@ -331,7 +331,7 @@ async function apiPost(page: Page, pfad: string, data: unknown) {
   return antwort.json();
 }
 
-test('→ zeigt eine Meldung, und ihr Verweis „↗ Auftrag" führt hin und schließt die Palette', async ({
+test('→ zeigt eine Meldung, und ihr Verweis „› Auftrag" führt hin und schließt die Palette', async ({
   page,
 }) => {
   await anmelden(page);

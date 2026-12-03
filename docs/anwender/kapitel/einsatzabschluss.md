@@ -65,7 +65,7 @@ Für die Einsatzleitung:
 3. Unter „Noch offen“ prüfen, was noch offen ist: nicht entlassene Kräfte mit ihrem Status,
    offene Aufträge und Meldungen, laufende Nachforderungen sowie vermisste Betroffene und solche,
    deren Verbleib offen oder unterwegs ist. Je Gruppe stehen die Zahl und bis zu drei Einträge;
-   „alle ↗“ springt in das Modul, der Einsatz bleibt dabei aktiv. Steht „Nichts offen“, ist
+   „alle ›“ springt in das Modul, der Einsatz bleibt dabei aktiv. Steht „Nichts offen“, ist
    alles erledigt. Steht „Ohne Netz nicht geladen“, fehlt die Verbindung; „Erneut abrufen“ holt
    die Liste, sobald sie wieder da ist.
 4. In „Zur Bestätigung Einsatznummer oder Bezeichnung eintippen“ die interne Einsatznummer oder
@@ -106,7 +106,7 @@ Die App meldet „Einsatz wieder geöffnet“. Der Einsatz ist wieder aktiv und 
   abgeschlossen hat.
 - Offene Punkte warnen nur; der Abschluss geht auch mit offenen Aufträgen oder Betroffenen. Die
   Zahlen im Dialog zählen den ganzen Einsatz, auch Module, die für die eigene Person gesperrt sind.
-  Bei einem gesperrten Modul steht nur die Zahl mit „nicht freigegeben“, ohne Einträge; „alle ↗“
+  Bei einem gesperrten Modul steht nur die Zahl mit „nicht freigegeben“, ohne Einträge; „alle ›“
   steht nur bei Modulen, die sie öffnen darf.
 - Abschließen und wieder öffnen gehen nur mit Verbindung zum Server. Ohne Netz wird nichts
   vorgemerkt: der Schritt geht sofort hinaus oder gar nicht.

@@ -412,7 +412,7 @@ function UhsDetailInhalt() {
               onClick={() => navigate(pfade.aufnahme(einsatzId, { uhs: uhs.id }))}
             >
               {/* Gesperrt nennt der Knopf den Grund sichtbar (`components/Sprung.tsx`); der
-                  `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „↗“. */}
+                  `title` erscheint auf Touch nie. Er bleibt Primäraktion, kein Sprung mit „›“. */}
               {personenGesperrt ? sprungGesperrtText('Patient aufnehmen') : 'Patient aufnehmen'}
             </Button>
           )}

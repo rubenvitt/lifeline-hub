@@ -1932,7 +1932,7 @@ describe('NachforderungenPage — Personenbezug (LLH-1573)', () => {
     const bezug = document.querySelector('[data-lfh="nachforderung-bezug"]') as HTMLElement;
     await waitFor(() => expect(bezug).toHaveTextContent('Für eine Person · nicht geladen'));
     await userEvent.click(within(bezug).getByRole('button', { name: 'Erneut laden' }));
-    await waitFor(() => expect(bezug).toHaveTextContent(/^Für R-0*12 ↗$/));
+    await waitFor(() => expect(bezug).toHaveTextContent(/^Für R-0*12 ›$/));
     expect(abrufe).toBe(2);
   });
 });

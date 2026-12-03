@@ -148,7 +148,7 @@ Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben i
 5. „Übernehmen“ wählen.
 
 Die Karte zeigt danach je übernommenem Posten Bezeichnung, Menge und Ort, bei einer
-Nachforderung mit Anzahl etwa „übernommen 1 von 3“, und „Material ↗“ führt in die
+Nachforderung mit Anzahl etwa „übernommen 1 von 3“, und „Material ›“ führt in die
 [Materialliste](material.md). Steht genau ein Posten der Nachforderung im Einsatz, springt der
 Verweis auf dessen Zeile und hebt sie hervor; bei mehreren zeigt die Liste alle, jeder mit „aus
 Nachforderung: …“.
@@ -160,7 +160,7 @@ nächste Fuhre Sandsäcke:
 
 1. An der Karte „Weiteren Posten übernehmen“ wählen.
 
-   ![Karte einer eingetroffenen Nachforderung „Sandsäcke“ mit dem übernommenen Posten „Sandsäcke · 1200 · Rettungsstaffel“, „übernommen 1200 von 2000“, „Material ↗“ und den Knöpfen „Weiteren Posten übernehmen“ und „Erfassten Posten zuordnen …“, darunter das Menü ⋮](../bilder/nachforderung/nachforderung-material-posten.png)
+   ![Karte einer eingetroffenen Nachforderung „Sandsäcke“ mit dem übernommenen Posten „Sandsäcke · 1200 · Rettungsstaffel“, „übernommen 1200 von 2000“, „Material ›“ und den Knöpfen „Weiteren Posten übernehmen“ und „Erfassten Posten zuordnen …“, darunter das Menü ⋮](../bilder/nachforderung/nachforderung-material-posten.png)
 
 2. Art, Menge und Ort wie beim ersten Posten setzen. Die Menge ist mit dem Rest der Anzahl
    vorbelegt.
@@ -188,7 +188,7 @@ Nachforderung verweist, lässt sich keiner anderen zuordnen.
 Für Einsatzleitung und Führungspersonal, wenn die Module Material und Nachforderungen freigegeben
 sind, etwa wenn die Tauchpumpe der falschen Nachforderung zugeordnet wurde:
 
-1. An der Karte „Material ↗“ wählen; die [Materialliste](material.md) öffnet sich, bei einem
+1. An der Karte „Material ›“ wählen; die [Materialliste](material.md) öffnet sich, bei einem
    Posten mit hervorgehobener Zeile.
 2. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Von Nachforderung lösen“ wählen. Eine
    Rückfrage gibt es nicht.
@@ -219,7 +219,7 @@ eingetroffene RTW:
 
 Steht ein Eintrag schon als Einheit im Einsatz, nennt der Dialog ihn unter „Schon im Einsatz, wird
 verknüpft“; diese Einheit bekommt den Verweis, eine zweite entsteht nicht. Die Karte zeigt danach
-„Als Einheit übernommen: 83-1 ↗, 83-2 ↗“; jeder Rufname führt in die Ansicht der
+„Als Einheit übernommen: 83-1 ›, 83-2 ›“; jeder Rufname führt in die Ansicht der
 [Einheit](einheiten.md).
 
 ### Weitere Einheit übernehmen
@@ -229,7 +229,7 @@ ist, etwa der dritte von drei KTW:
 
 1. An der Karte „Weitere Einheit übernehmen“ wählen.
 
-   ![Karte einer eingetroffenen Nachforderung „KTW“ mit „Als Einheit übernommen: Nachbarstadt 85-1 ↗, Nachbarstadt 85-2 ↗“ dem Knopf „Weitere Einheit übernehmen“ und dem Menü ⋮](../bilder/nachforderung/nachforderung-einheit-weitere.png)
+   ![Karte einer eingetroffenen Nachforderung „KTW“ mit „Als Einheit übernommen: Nachbarstadt 85-1 ›, Nachbarstadt 85-2 ›“ dem Knopf „Weitere Einheit übernehmen“ und dem Menü ⋮](../bilder/nachforderung/nachforderung-einheit-weitere.png)
 
 2. Unter „Einheiten“ die fehlenden Rufnamen prüfen. Vorbelegt sind die Rufnamen der Zusage, die
    noch keine Einheit tragen; es passen höchstens so viele Einträge, wie noch fehlen.
@@ -349,7 +349,7 @@ Priorität sofort“. Eine Übernahme als Einheit schreibt einen Eintrag wie „
 als Einheiten übernommen (83-1, 83-2), im BR Nord eingetroffen“. Ein „Rückgängig“ löscht
 nichts, sondern schreibt einen weiteren Eintrag, etwa „Nachforderung 2× RTW: zurückgesetzt auf
 angefordert“. Alle diese Einträge entstehen immer, unabhängig von „Automatische ETB-Einträge“
-(siehe [Einsatztagebuch](einsatztagebuch.md)). Jeder trägt den Verweis „Nachforderung ↗“; er
+(siehe [Einsatztagebuch](einsatztagebuch.md)). Jeder trägt den Verweis „Nachforderung ›“; er
 öffnet die Nachforderungen mit der Karte hervorgehoben.
 
 ### Zuständige Leitstelle als Vorgabe
@@ -491,7 +491,7 @@ viele Einheiten, wie sie anfordert.
 
 Hat die Nachforderung einen Bereitstellungsraum als Ziel, kann die Einheit schon vorher entstehen:
 bucht der Raum über „Eintreffen buchen“ eine Kraft unter „Aus Nachforderungen“, verweist sie auf
-die Nachforderung, und die Karte nennt sie als „Am Raum eingetroffen: 83-1 ↗“ statt „Als Einheit
+die Nachforderung, und die Karte nennt sie als „Am Raum eingetroffen: 83-1 ›“ statt „Als Einheit
 übernommen“, auch nach „Eintreffen melden“ (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)). Tragen beide Wege Einheiten, zeigt die Karte
 zwei Zeilen, zuerst „Am Raum eingetroffen“, dann „Als Einheit übernommen“. Die Stufe bleibt; „Eintreffen melden“

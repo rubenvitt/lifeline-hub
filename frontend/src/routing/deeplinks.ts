@@ -710,7 +710,7 @@ export function etbPfad(
     typ?: EtbTyp;
     von?: string;
     bis?: string;
-    /** „Betrifft Einheit" — der Knopf „ETB ↗" an der Einheit auf der Lagekarte. */
+    /** „Betrifft Einheit" — der Knopf „ETB ›" an der Einheit auf der Lagekarte. */
     einheit_id?: number;
     /**
      * Systemeinträge eingeblendet (`system=an`, kwc2yszv D6). Ohne Merkmal sind sie

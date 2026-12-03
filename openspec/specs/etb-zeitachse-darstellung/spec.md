@@ -225,7 +225,7 @@ Vermerk „Nachtrag · erfasst …“. Die Schreibweise MUST der wirksamen Darst
 - **THEN** nennt der Hinweis „110020“, im `Zeitachseneintrag` als „nachgetragen 110020“, in der Spaltenzeile als „Nachtrag · erfasst 110020“
 
 ### Requirement: Vermerke in eigener Spalte
-Verweise und Marken eines Eintrags („Meldung #5 ↗“, „Auftrag ↗“, „Einheit … ↗“, „Nachtrag ·
+Verweise und Marken eines Eintrags („Meldung #5 ›“, „Auftrag ›“, „Einheit … ›“, „Nachtrag ·
 erfasst 1926“, „berichtigt durch Nr. 231“, „berichtigt Nr. 230“, Anhänge) SHALL in der
 Spalte Vermerk stehen, nicht in einer eigenen Zeile unter dem Inhalt. Reicht die Spalte nicht,
 MUST sie mit „+n“ enden und alle Vermerke im Zeilenmenü und im Titel nennen. Ein berichtigter
@@ -233,7 +233,7 @@ Eintrag SHALL seinen Inhalt durchgestrichen zeigen.
 
 #### Scenario: Meldung mit Verweis
 - **WHEN** ein Eintrag vom Typ „Meldung“ die Meldung #5 angelegt hat
-- **THEN** steht „Meldung #5 ↗“ in der Spalte Vermerk derselben Zeile, und die Zeile bleibt einzeilig
+- **THEN** steht „Meldung #5 ›“ in der Spalte Vermerk derselben Zeile, und die Zeile bleibt einzeilig
 
 #### Scenario: Berichtigt
 - **WHEN** Nr. 230 durch Nr. 231 berichtigt ist

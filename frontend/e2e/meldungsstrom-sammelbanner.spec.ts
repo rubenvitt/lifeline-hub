@@ -23,7 +23,7 @@ import { STAFFEL, haeltStufe, ladeInDichte } from './trefflaeche-kern';
  *
  * DICHTE: alle drei Stufen. Der Banner ist in `handschuh` am höchsten (Knopf 72 px), und der
  * Knopf „1 neu anzeigen“ hält die Trefffläche der Stufe; geklickt wird er, nicht nur gesehen
- * (`e2e/AGENTS.md`, LFH-355). Im Kopf steht daneben „ETB ↗“ in derselben Knopfhöhe, deshalb wächst
+ * (`e2e/AGENTS.md`, LFH-355). Im Kopf steht daneben „ETB ›“ in derselben Knopfhöhe, deshalb wächst
  * der Kopf nicht.
  *
  * ROLLEN (LFH-435): kein Durchgang als Beobachter. Das Inventar führt das Lage-Dashboard als nicht

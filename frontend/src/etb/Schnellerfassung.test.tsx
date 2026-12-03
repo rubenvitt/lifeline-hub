@@ -883,7 +883,7 @@ describe('Schnellerfassung – Befehlszeile (Neuentwurf S4)', () => {
     expect(meldung).toBeChecked();
     // Der Test rendert ohne Nachttheme: die Hellpalette gilt.
     const kante = etbTypFarbe('meldung', theme.getDesignToken()).kante;
-    expect(meldung.style.boxShadow).toContain('2px');
+    expect(meldung.style.boxShadow).toContain('-3px');
     expect(meldung.querySelector('[data-lfh="segment-punkt"]')).not.toBeNull();
     const zeile = document.querySelector<HTMLElement>('.lfh-schnellerfassung')!;
     expect(zeile.style.borderInlineStart).toContain('2px solid');

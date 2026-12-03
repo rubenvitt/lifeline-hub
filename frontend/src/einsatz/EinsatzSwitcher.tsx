@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { listeEinsaetze } from '../api/einsaetze';
 import { globalKeys } from '../api/queryKeys';
 import { einsatzPfad } from '../routing/deeplinks';
-import { farbenDunkel, schriftskala } from '../theme/tokens';
+import { farbenDunkel, rahmenFarben, schriftskala } from '../theme/tokens';
 import { einsatzNebenzeile } from './einsatzNebenzeile';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { isUebung } from './einsatzart';
@@ -107,9 +107,13 @@ export default function EinsatzSwitcher({
         type="text"
         title={aktuellName}
         // Farbe aus der NACHTrolle, nicht der Modus-Token: die Kommandoleiste ist in beiden Modi dunkel.
+        // Als Feld des Rahmens (LLH-2401, Feinentwurf A): Grund `feld` wie das Suchfeld, Haarlinie
+        // innen, damit die Wahl als bedienbar liest und keine Trennlinie daneben braucht.
         style={{
           ...schriftStil('kartentitel'),
           color: farbenDunkel.text2,
+          background: rahmenFarben.feld,
+          boxShadow: `inset 0 0 0 1px ${rahmenFarben.linie}`,
           maxWidth: '100%',
           // Auch ein kurzer Name wie „A“ hält den Handschuh-Boden (LFH-460).
           minWidth: token.controlHeight,

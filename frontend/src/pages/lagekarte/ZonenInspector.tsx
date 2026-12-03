@@ -41,7 +41,7 @@ import { erlaeuterungEinzeilig, gesetzteGefahren, zellTitel } from '../gefahren/
 import { Status } from '../../components/instrument/Status';
 import { ZahlFeld } from '../../components/ZahlFeld';
 
-/** So viele Gefahren zeigt der Inspector, danach „alle in Gefahren ↗“ (LLH-1110). */
+/** So viele Gefahren zeigt der Inspector, danach „alle in Gefahren ›“ (LLH-1110). */
 export const GEFAHREN_IM_INSPECTOR = 5;
 
 /**
@@ -106,10 +106,13 @@ function GefahrenImGebiet({
               })}
             </Stapel>
             {gefahren.length > GEFAHREN_IM_INSPECTOR && (
-              // Ein Sprung ist keine Handlung (LFH-616): eigene Zeile, das ↗ ohne Vorlesen.
+              // Ein Sprung ist keine Handlung (LFH-616): eigene Zeile, das › ohne Vorlesen.
               <div data-lfh="inspector-sprung">
                 <Link to={gefahrenPfad(einsatzId, { gefahrengebiet: gebietId })}>
-                  alle in Gefahren <span aria-hidden="true">↗</span>
+                  alle in Gefahren{' '}
+                  <span aria-hidden="true" className="lfh-sprung-zeichen">
+                    ›
+                  </span>
                 </Link>
               </div>
             )}
@@ -510,7 +513,7 @@ export default function ZonenInspector({
             </Datenraster>
             {bezirkPfad && (
               // Ein Sprung ist keine Handlung: eigene Zeile, der zugängliche Name trägt den Bezirk,
-              // das ↗ steht `aria-hidden`.
+              // das › steht `aria-hidden`.
               <div
                 data-lfh="inspector-sprung"
                 style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}
@@ -521,7 +524,10 @@ export default function ZonenInspector({
                   style={{ display: 'block', flex: '1 1 auto' }}
                 >
                   <Button block>
-                    Im Fachmodul öffnen<span aria-hidden="true">↗</span>
+                    Im Fachmodul öffnen
+                    <span aria-hidden="true" className="lfh-sprung-zeichen">
+                      ›
+                    </span>
                   </Button>
                 </Link>
               </div>

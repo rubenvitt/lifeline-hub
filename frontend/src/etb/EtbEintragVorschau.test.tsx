@@ -248,8 +248,8 @@ describe('EtbEintragVorschau (LFH-664)', () => {
 
     const verweise = await screen.findAllByRole('link', { name: /^berichtigt durch Nr\. \d+$/ });
     expect(verweise.map((v) => v.textContent)).toEqual([
-      'berichtigt durch Nr. 14 ↗',
-      'berichtigt durch Nr. 19 ↗',
+      'berichtigt durch Nr. 14 ›',
+      'berichtigt durch Nr. 19 ›',
     ]);
     expect(verweise[0]).toHaveAttribute('href', '/einsaetze/5/etb?eintrag=51');
     expect(verweise[1]).toHaveAttribute('href', '/einsaetze/5/etb?eintrag=58');

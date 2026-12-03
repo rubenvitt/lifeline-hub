@@ -111,7 +111,7 @@ export function AuftragKopf({
         {a.richtung === 'extern' && <Status groesse="klein" ton="neutral" wort="Extern" />}
         {mitEtbSprung && a.quell_etb_eintrag_id != null && einsatzId != null && (
           <KennungsLink to={etbPfad(einsatzId, { eintrag: a.quell_etb_eintrag_id })}>
-            ↗ ETB-Eintrag
+            › ETB-Eintrag
           </KennungsLink>
         )}
       </Space>

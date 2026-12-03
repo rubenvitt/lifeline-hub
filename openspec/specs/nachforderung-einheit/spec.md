@@ -295,11 +295,11 @@ zeigen, mit Freigabe Nachforderungen als Sprung ins Board mit hervorgehobener Ka
 
 #### Scenario: Am Raum eingetroffen, Nachforderung noch unterwegs
 - **WHEN** „83-1“ am Raum mit Verweis auf die Nachforderung „2× RTW“ im Status „Unterwegs“ gebucht ist
-- **THEN** nennt die Karte „Am Raum eingetroffen: 83-1 ↗“, nicht „Als Einheit übernommen“
+- **THEN** nennt die Karte „Am Raum eingetroffen: 83-1 ›“, nicht „Als Einheit übernommen“
 
 #### Scenario: Eingetroffen mit beiden Wegen
 - **WHEN** an der Nachforderung „2× RTW“ „83-1“ am Raum mit Verweis gebucht ist, die Nachforderung dann eingetroffen gemeldet und „83-2“ als Einheit übernommen wird
-- **THEN** nennt die Karte „Am Raum eingetroffen: 83-1 ↗“ und getrennt davon „Als Einheit übernommen: 83-2 ↗“
+- **THEN** nennt die Karte „Am Raum eingetroffen: 83-1 ›“ und getrennt davon „Als Einheit übernommen: 83-2 ›“
 
 #### Scenario: Ohne Freigabe Einheiten
 - **WHEN** dieselbe Karte ohne Freigabe Einheiten angezeigt wird

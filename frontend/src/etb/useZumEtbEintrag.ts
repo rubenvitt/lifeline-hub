@@ -9,7 +9,7 @@ const ZIEL = 'Zum ETB-Eintrag';
 /**
  * Nebenweg „Zum ETB-Eintrag" einer Detailseite (Befehl, Lagebericht), EINE
  * Stelle für beide. Seit LFH-1079 ein Eintrag für `EinsatzSeite.weitere`: ab `md` ein Sprung
- * mit „↗“ (Strg/⌘+Klick öffnet einen Tab), unter `md` ein Eintrag hinter „Weitere“.
+ * mit „›“ (Strg/⌘+Klick öffnet einen Tab), unter `md` ein Eintrag hinter „Weitere“.
  *
  * Ist das ETB für den Benutzer gesperrt (LFH-888, Spec `modul-freigabe`, design.md D4), steht der
  * Weg gesperrt da und nennt den Grund im Text — ein fehlender Weg fiele zwischen den übrigen nicht

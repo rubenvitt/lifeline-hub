@@ -50,9 +50,13 @@ export default function WetterKopfMarke({ warnung, ziel }: { warnung: KopfWarnun
           {warnung.text}
           {warnung.weitere > 0 ? ` (+ ${warnung.weitere} weitere)` : ''}
         </span>
-        <span aria-hidden="true" style={{ color: rollen.bedienText }}>
+        <span
+          aria-hidden="true"
+          className="lfh-sprung-zeichen"
+          style={{ color: rollen.bedienText }}
+        >
           {' '}
-          ↗
+          ›
         </span>
       </Link>
     </span>

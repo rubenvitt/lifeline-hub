@@ -163,8 +163,13 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Werte, je Schritt ≥ 1,10 : 1, zusammengelegt entlang der Helligkeitsfolge des Modus (nachts
   `grund` = `paneel`, `kopf` = `flaeche`; am Tag `paneel` = `flaeche2`, `grund` = `kopf`). Ein
   fünfter Wert ist eine Entscheidung, kein Nachtrag. Der dauerdunkle Rahmen (`rahmenFarben`) ist
-  keine Inhaltsfläche und hält seine Werte selbst. Das gewählte Segment der `Segmentleiste`
-  trägt zusätzlich eine 2-px-Bedienkante unten (eine Typkante ersetzt sie).
+  keine Inhaltsfläche und hält seine Werte selbst. Die `Segmentleiste` ist eine Spur:
+  das gewählte Segment trägt Auswahlfläche, Wort in `bedienText` und eine 1-px-Bedienkante
+  ringsum (eine Typkante ersetzt sie, 3 px unten).
+- **Knöpfe** (Feinentwurf A „Geschärft“):
+  ohne Schatten, Beschriftung 600; Standardknopf auf `flaeche3` mit Kante `steuerRahmen`
+  (≥ 3 : 1), umrandeter Gefahrknopf auf `alarmFlaeche`, Textknopf in `bedienText`. Alles über
+  `antdKomponenten` (`theme/tokens.ts`) und `index.css`, nie je Knopf.
 - **Rollen** in `theme/tokens.ts` + `theme/rollen.css` (Gate 5), u. a. `kopf`, `paneel`,
   `flaeche3`, `text2`, `steuerRahmen` (= antds `colorBorder`), `bedienText`, Statusflächen,
   `bannerGrund`/`bannerLinie`, Zeilentönungen. `rahmenFarben` ist modusunabhängig und keine
@@ -564,8 +569,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Zeichnungen, keine Icons; Knöpfe neben ihnen tragen Icons des Satzes.
 - **Ein Emoji ist kein Icon:** Guard `icons/icons.guard.test.ts` (kein Import aus
   `@ant-design/icons`/`react-icons`, Stempel, kein unbenutztes Icon, kein Emoji im Code); in
-  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖ und ↗
-  (`aria-hidden` neben einem Wort), ✓ im Wortlaut, © in Quellenangaben.
+  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
+  App, Klasse `lfh-sprung-zeichen`) und ↗ (nur externes Ziel in neuem Fenster), beide
+  `aria-hidden` neben einem Wort, ✓ im Wortlaut, © in Quellenangaben.
 
 ## Dichte und Bedienziele
 

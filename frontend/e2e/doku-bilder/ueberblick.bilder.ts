@@ -50,7 +50,7 @@ test.describe(KAPITEL, () => {
     );
     await fotografiere(page, KAPITEL, 'ueberblick');
     // Ablauf weiter: aus dem Paneel der Entscheidungen ins Einsatztagebuch.
-    // Der Sprung „ETB ↗“ im Paneelkopf (Dashboard-Baukasten, LLH-1140).
+    // Der Sprung „ETB ›“ im Paneelkopf (Dashboard-Baukasten, LLH-1140).
     await page
       .locator('section[data-lfh="paneel"]')
       .filter({ has: page.getByRole('heading', { name: /Entscheidungen/ }) })

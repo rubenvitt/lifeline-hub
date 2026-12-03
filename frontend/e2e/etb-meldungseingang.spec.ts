@@ -5,7 +5,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
 /**
  * Meldung und Lage aus dem ETB legen den Vorgang im Meldungseingang an (LLH-1037, Specs
  * `meldungseingang`, `etb-schnellerfassung-tastatur`). Ein über die Oberfläche erfasster Eintrag
- * vom Typ „Lage“ trägt danach „Meldung #n ↗“, der Verweis öffnet die Meldung hervorgehoben
+ * vom Typ „Lage“ trägt danach „Meldung #n ›“, der Verweis öffnet die Meldung hervorgehoben
  * (`data-hervorgehoben`, nicht die URL: `useQueryParamSelektion` räumt den Parameter). Der Schalter
  * „Auch in den Meldungseingang“ steht für eine Lage von außen an und für einen eigenen Vermerk (Von
  * und An die eigene Stelle) aus (Change `kwc2yszv-etb-neuentwurf`, D4); ohne Meldung entsteht

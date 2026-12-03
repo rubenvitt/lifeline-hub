@@ -376,7 +376,7 @@ function MeldungKarte({
               <Status groesse="klein" ton="neutral" wort="Auftrag aufgehoben" />
             ) : (
               <KennungsLink to={auftraegePfad(einsatzId, { auftrag: m.auftrag_id })}>
-                ↗ Auftrag
+                › Auftrag
               </KennungsLink>
             ))}
           {(m.patienten ?? []).map((p) =>
@@ -386,7 +386,7 @@ function MeldungKarte({
                 data-lfh="meldung-patient"
                 to={personDetailPfad(einsatzId, p.id)}
               >
-                ↗ {registrierAnzeige(p.registrier_nr)}
+                › {registrierAnzeige(p.registrier_nr)}
               </KennungsLink>
             ) : (
               <Text key={p.id} type="secondary" data-lfh="meldung-patient">

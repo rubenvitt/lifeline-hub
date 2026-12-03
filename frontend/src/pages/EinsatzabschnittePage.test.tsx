@@ -1038,7 +1038,7 @@ describe('EinsatzabschnittePage', () => {
   });
 
   describe('Sprung auf die Lagekarte (LLH-1349)', () => {
-    it('„Auf Karte zeigen ↗“ im Kopf des Abschnitts öffnet die Karte im Fokus auf ihn', async () => {
+    it('„Auf Karte zeigen ›“ im Kopf des Abschnitts öffnet die Karte im Fokus auf ihn', async () => {
       server.use(
         ...handlers('einsatzleitung', 'aktiv', [
           { ...funkAbschnitt, id: 5, name: 'Nord' },
@@ -1049,7 +1049,7 @@ describe('EinsatzabschnittePage', () => {
       const nord = await screen.findByRole('region', { name: 'Abschnitt: Nord' });
       const sprung = await within(nord).findByRole('link', { name: 'Auf Karte zeigen' });
       expect(sprung).toHaveAttribute('href', '/einsaetze/1/lagekarte?abschnitt=5');
-      expect(sprung).toHaveTextContent('Auf Karte zeigen ↗');
+      expect(sprung).toHaveTextContent('Auf Karte zeigen ›');
       // Das Ziel folgt dem gewählten Abschnitt.
       await userEvent.click(await findInTree('Süd'));
       const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });

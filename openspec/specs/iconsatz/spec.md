@@ -99,7 +99,7 @@ dieses Textes wachsen.
 
 Die Oberfläche SHALL kein Emoji als Icon zeigen. Wo bisher ein Emoji einen Begriff darstellte,
 MUST ein Icon des Satzes stehen, in Text- und Druckausgaben ein Kurzwort. Zulässig bleiben die
-Textzeichen ⧖ und ↗ als für assistive Technik verborgene Zeichen neben einem Wort sowie ✓ als
+Textzeichen ⧖ und › als für assistive Technik verborgene Zeichen neben einem Wort sowie ✓ als
 Teil eines Wortlauts („✓ Quittiert“, „+3 ✓“).
 
 #### Scenario: Warnmeldung in der Fachebene

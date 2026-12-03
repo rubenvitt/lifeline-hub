@@ -177,16 +177,19 @@ describe('Segmentleiste', () => {
     expect(screen.getByRole('radio', { name: 'Meldung' }).style.boxShadow).toBe('');
   });
 
-  it('gewählt trägt unten eine 2-px-Bedienkante, die nachts und am Tag ≥ 3 : 1 hält (eon26eat D6)', () => {
+  it('gewählt trägt eine 1-px-Bedienkante ringsum, die nachts und am Tag ≥ 3 : 1 hält (LLH-2401)', () => {
     // Spec `farbrollen-kontrast`, „Das gewählte Segment trägt eine Bedienkante“: nachts hob sich
-    // das gewählte Segment nur mit 1,07 : 1 über die Fläche ab. Die Kante steht in der Klasse,
-    // eine Option mit eigener `kante` (ETB-Typ) überschreibt sie inline (Test oben).
-    const regel = sprache.match(/\.lfh-segment--aktiv\s*\{([^}]*)\}/);
+    // das gewählte Segment nur mit 1,07 : 1 über die Fläche ab (eon26eat D6). Seit der Spur
+    // (LLH-2401) trägt es die Auswahlfläche und die Kante ringsum; eine Option mit eigener
+    // `kante` (ETB-Typ) überschreibt sie inline (Test oben).
+    const regel = sprache.match(/\.lfh-segment--aktiv,\s*\.lfh-segment--aktiv:hover\s*\{([^}]*)\}/);
     expect(regel, 'Regel `.lfh-segment--aktiv` fehlt in sprache.css').not.toBeNull();
-    expect(regel![1]).toMatch(/box-shadow:\s*inset 0 -2px 0 var\(--lfh-bedien\);/);
-    expect(regel![1]).toMatch(/background:\s*var\(--lfh-flaeche-3\);/);
+    expect(regel![1]).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--lfh-bedien\);/);
+    expect(regel![1]).toMatch(/background:\s*var\(--lfh-auswahl-flaeche\);/);
+    expect(regel![1]).toMatch(/color:\s*var\(--lfh-bedien-text\);/);
     for (const farben of [farbenHell, farbenDunkel]) {
-      expect(kontrast(farben.bedien, farben.flaeche3)).toBeGreaterThanOrEqual(3);
+      expect(kontrast(farben.bedien, farben.auswahlFlaeche)).toBeGreaterThanOrEqual(3);
+      expect(kontrast(farben.bedienText, farben.auswahlFlaeche)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -278,11 +281,12 @@ describe('Segmentleiste', () => {
   });
 
   /**
-   * Zielabstand (LFH-865, Muster LFH-630): die Fuge bleibt 1 px, das Segment rückt in seiner
-   * Zelle ein. Soll als Literale aus der Bedien-Leitlinie (Kriterium 2).
+   * Zielabstand (LFH-865, Muster LFH-630): das Segment rückt in seiner Zelle ein; seit der Spur
+   * (LLH-2401) stehen die Zellen ohne Fuge nebeneinander. Soll als Literale aus der
+   * Bedien-Leitlinie (Kriterium 2).
    */
-  describe('Zielabstand im Fugenraster', () => {
-    const FUGE = 1;
+  describe('Zielabstand in der Spur', () => {
+    const FUGE = 0;
     const t = (s: keyof typeof dichten) => ({
       controlHeight: dichten[s].zeilenhoehe,
       paddingSM: dichten[s].abstand.sm,

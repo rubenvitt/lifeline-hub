@@ -1077,14 +1077,21 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
           <span key="grund">
             berichtigt {grund.lfd_nr != null ? `Nr. ${grund.lfd_nr}` : 'einen älteren Eintrag'} —{' '}
             <Link to={etbPfad(einsatzId, { eintrag: grund.id })} style={stil}>
-              Grundeintrag anzeigen<span aria-hidden="true"> ↗</span>
+              Grundeintrag anzeigen
+              <span aria-hidden="true" className="lfh-sprung-zeichen">
+                {' '}
+                ›
+              </span>
             </Link>
           </span>
         ),
         ...weitere.map((b) => (
           <Link key={`durch-${b.id}`} to={etbPfad(einsatzId, { eintrag: b.id })} style={stil}>
             auch berichtigt durch Nr. {b.lfd_nr}
-            <span aria-hidden="true"> ↗</span>
+            <span aria-hidden="true" className="lfh-sprung-zeichen">
+              {' '}
+              ›
+            </span>
           </Link>
         )),
         hatVerknuepfung(e) && <EtbBacklinkBadges key="rueck" eintrag={e} einsatzId={einsatzId} />,
