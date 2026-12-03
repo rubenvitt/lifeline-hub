@@ -68,6 +68,10 @@ pub async fn richte_aus(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<
                 // ohne Schalter, LLH-1704), bleibt der Verweis: Er nennt die Gegenstelle im
                 // Hinweisband und trägt das Zurückholen (LLH-1850, `repo::fuehrung_beendet_sql`);
                 // den Abgleich hat der Widerruf schon beendet.
+                // Vermittelte Helfer-Kopplungen enden auch hier sofort mit `lead_changed`, nicht
+                // erst im Takt als verwaiste ohne Grund (LLH-2392). Beim Widerruf zum Führer (oben
+                // ausgenommen) hat die Führung nicht gewechselt, dort gilt `lead_changed` nicht.
+                crate::helfer::vermittlung::hub::beende_vermittelte_tx(conn, einsatz_id).await?;
                 sqlx::query(
                     "UPDATE einsatz_spiegel SET kopplung_org_id = NULL, beendet_at = ?, \
                      hinweis = 'Die führende Instanz ist hier nicht gekoppelt.' WHERE einsatz_id = ?",

@@ -2168,3 +2168,144 @@ async fn abschluss_am_elw_beendet_am_hub_mit_grund() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["last_end_reason"], "incident_closed", "{v}");
 }
+
+/// `last_end_reason` aus `GET /api/helper-devices/me` für das Helfergerät `key` am Hub.
+async fn letzter_grund(l: &Lage, key: &str) -> serde_json::Value {
+    let (s, v) = roh(
+        &l.hub.app,
+        "GET",
+        "/api/helper-devices/me",
+        Some(key),
+        json!(null),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v["last_end_reason"].clone()
+}
+
+/// Die Führung geht an eine Instanz, die am Hub nicht gekoppelt ist (`richte_aus`, Zweig
+/// „anderes Gegenüber führt“ ohne neue Zuordnung): Die vermittelte Kopplung endet sofort mit
+/// `lead_changed` und verliert ihre Meldungen, nicht erst im Takt als verwaiste ohne Grund.
+#[tokio::test]
+async fn fuehrung_an_ungekoppelte_instanz_beendet_vermittelte() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let gid = ferne(&l.elw).await.last().unwrap().0;
+    let h = am_hub(&l, gid).await;
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": l.einheiten[1].1}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(ausgang_im_einsatz(&l).await, 1, "Zieländerung wartet");
+
+    // Die Akte des Spiegels kommt mit dem Melden an den Hub; dann führt dort scheinbar eine
+    // Instanz, mit der der Hub nicht gekoppelt ist.
+    melden(&l.elw).await;
+    let n = sqlx::query(
+        "UPDATE einsatz_fuehrung SET fuehrer_kennung = 'nicht-gekoppelt', \
+         fuehrer_name = 'Fremde Instanz' WHERE einsatz_id = ?",
+    )
+    .bind(l.spiegel)
+    .execute(&l.hub.pool)
+    .await
+    .unwrap()
+    .rows_affected();
+    assert_eq!(n, 1, "der Spiegel hat eine Akte");
+    let mut tx = l.hub.pool.begin().await.unwrap();
+    lifeline_hub::instanz::spiegel::fuehrung::richte_aus(&mut tx, l.spiegel)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let hinweis: Option<String> =
+        sqlx::query_scalar("SELECT hinweis FROM einsatz_spiegel WHERE einsatz_id = ?")
+            .bind(l.spiegel)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        hinweis.as_deref(),
+        Some("Die führende Instanz ist hier nicht gekoppelt.")
+    );
+
+    assert_eq!(
+        ende_von(&l.hub.pool, h.id).await,
+        (true, Some("lead_changed".into())),
+        "die vermittelte Kopplung endet mit dem Wechsel, ohne Takt"
+    );
+    assert_eq!(ausgang_im_einsatz(&l).await, 0, "der Ausgang ist leer");
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert_eq!(letzter_grund(&l, &key).await, "lead_changed");
+}
+
+/// Der Spiegel hängt nicht mehr an der Instanzkopplung der vermittelten Kopplung (Fall 2 von
+/// `VERWAISTE_SQL`): Der Takt beendet sie ohne Grund, und die App sieht `null`.
+#[tokio::test]
+async fn spiegel_ohne_zuordnung_beendet_verwaiste_ohne_grund() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let gid = ferne(&l.elw).await.last().unwrap().0;
+    let h = am_hub(&l, gid).await;
+
+    sqlx::query("UPDATE einsatz_spiegel SET kopplung_org_id = NULL WHERE einsatz_id = ?")
+        .bind(l.spiegel)
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    assert!(!ende_von(&l.hub.pool, h.id).await.0);
+    ablauf_takt(&l.hub).await;
+    assert_eq!(
+        ende_von(&l.hub.pool, h.id).await,
+        (true, None),
+        "die verwaiste Kopplung ist ohne Grund beendet"
+    );
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert_eq!(letzter_grund(&l, &key).await, json!(null));
+}
+
+/// Nach dem Führungswechsel tippt der Helfer am Hub lokal neu ein; diese Kopplung läuft ab (ohne
+/// `widerrufen_at`). Der Grund der älteren, vermittelten Kopplung gilt dann nicht mehr.
+#[tokio::test]
+async fn letzter_grund_nur_von_der_juengsten_kopplung() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (key, _, _) = nach_uebergabe(&l).await;
+    assert_eq!(letzter_grund(&l, &key).await, "lead_changed");
+
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &format!("/api/helper-devices/me/incidents/{}/join", l.spiegel),
+        Some(&key),
+        json!({"profile": {"name": "Max M."}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let n = sqlx::query(
+        "UPDATE geraet_kopplung SET laeuft_ab_at = datetime('now', '-1 minute') \
+         WHERE id = (SELECT MAX(id) FROM geraet_kopplung WHERE ansicht = 'helfer') \
+           AND vermittelt_an IS NULL AND widerrufen_at IS NULL",
+    )
+    .execute(&l.hub.pool)
+    .await
+    .unwrap()
+    .rows_affected();
+    assert_eq!(n, 1, "die lokale Kopplung läuft ab");
+    assert_eq!(
+        letzter_grund(&l, &key).await,
+        json!(null),
+        "die abgelaufene lokale Kopplung trägt keinen Grund"
+    );
+}

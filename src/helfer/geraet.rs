@@ -525,21 +525,23 @@ pub async fn offene_kopplungen(
     .await?)
 }
 
-/// Der gemerkte Grund (`geraet_kopplung.ende_grund`, LLH-2392) der jüngsten Helfer-Kopplung des
-/// Geräts, die in den letzten [`LETZTES_ENDE_STUNDEN`] beendet wurde. `None` ohne eine solche
-/// Kopplung und, wenn sie keinen Grund trägt (etwa ein Widerruf durch die Leitung).
+/// Der gemerkte Grund (`geraet_kopplung.ende_grund`, LLH-2392), mit dem die jüngste Helfer-Kopplung
+/// des Geräts in den letzten [`LETZTES_ENDE_STUNDEN`] beendet wurde. Maßgeblich ist allein die
+/// jüngste Kopplung (höchste `id`): Ist sie offen, abgelaufen oder am Status beendet (beides ohne
+/// `widerrufen_at`), liegt ihr Widerruf länger zurück oder trägt sie keinen Grund (etwa ein
+/// Widerruf durch die Leitung), ist es `None`. Der Grund einer älteren Kopplung gilt nie.
 pub async fn load_letzter_ende_grund(
     pool: &SqlitePool,
     geraet_id: i64,
 ) -> Result<Option<String>, AppError> {
     let grund: Option<Option<String>> = sqlx::query_scalar(
-        "SELECT ende_grund FROM geraet_kopplung \
+        "SELECT CASE WHEN widerrufen_at > datetime('now', ?) THEN ende_grund END \
+         FROM geraet_kopplung \
          WHERE helfer_geraet_id = ? AND ansicht = 'helfer' \
-           AND widerrufen_at > datetime('now', ?) \
-         ORDER BY widerrufen_at DESC, id DESC LIMIT 1",
+         ORDER BY id DESC LIMIT 1",
     )
-    .bind(geraet_id)
     .bind(format!("-{LETZTES_ENDE_STUNDEN} hours"))
+    .bind(geraet_id)
     .fetch_optional(pool)
     .await?;
     Ok(grund.flatten())
