@@ -11,9 +11,10 @@
 //!   Live-Ereignisse wie bei einer App am ELW.
 //!
 //! Quittiert wird eine Meldung, sobald ein erneuter Versuch nichts mehr ändert: verarbeitet,
-//! fachlich abgelehnt (4xx), Wiederholung, unbekannte Art oder Kennung, fremder Einsatz. Offen
-//! bleibt sie ohne Router, bei 5xx oder einem Fehler der Datenbank und, solange ein Verweis einer
-//! Quittung hier noch nicht angekommen ist; der Hub stellt sie mit der nächsten Runde erneut zu.
+//! fachlich abgelehnt (4xx), Wiederholung, unbekannte Art oder Kennung, fremder Einsatz, eine
+//! Quittung an eine Zeile, die das ELW inzwischen gelöscht hat. Offen bleibt sie ohne Router, bei
+//! 5xx oder einem Fehler der Datenbank und, solange ein Verweis einer Quittung hier noch nicht
+//! angekommen ist; der Hub stellt sie mit der nächsten Runde erneut zu.
 //! Die Quittungen gehen mit der nächsten Runde des Abgleichs an den Hub
 //! (`helfer_meldung_quittungen`), der sie dann aus seinem Ausgang löscht. Je ferner Kopplung merkt
 //! sich das ELW die höchste verarbeitete Meldung (`vermittlung_meldung_bis`, Entscheidung 7).
@@ -85,7 +86,7 @@ pub async fn load_kontext(
 enum Ergebnis {
     /// Verarbeitet; `vermittlung_meldung_bis` ist gesetzt.
     Verarbeitet,
-    /// Quittiert ohne Wirkung: Wiederholung, unbekannt, fremd oder fachlich abgelehnt.
+    /// Quittiert ohne Wirkung: Wiederholung, unbekannt, fremd, gelöscht oder fachlich abgelehnt.
     Verworfen,
     /// Keine Quittung; der Hub stellt sie erneut zu.
     Offen,
@@ -411,6 +412,23 @@ pub(crate) fn quittung_schritt(ende: &str) -> Option<&'static str> {
     SCHRITTE.iter().find(|(_, e)| *e == ende).map(|(s, _)| *s)
 }
 
+/// Was aus einer Quittung wird, deren Verweise nicht alle übersetzbar sind (`(Verweis, Zeile)`).
+/// Ein Verweis mit `gegen` nennt eine Zeile, die vom ELW stammt und hier schon bestand
+/// ([`abbildung`]); fehlt sie jetzt im Einsatz, hat das ELW sie gelöscht (Berichtigung ohne diesen
+/// Empfänger, gelöschter Auftrag). Sie kommt nicht wieder, also verworfen: sonst wartete jede
+/// spätere Meldung der Kennung bis zum Ablauf im Ausgang des Hubs. Nur ein Verweis ohne `gegen`
+/// kann noch ankommen (Review Focus 4): offen.
+fn quittung_ohne_zeile(verweise: &[(&Verweis, Option<i64>)]) -> Ergebnis {
+    let gestrichen = verweise
+        .iter()
+        .any(|(v, zeile)| zeile.is_none() && v.gegen.is_some());
+    if gestrichen {
+        Ergebnis::Verworfen
+    } else {
+        Ergebnis::Offen
+    }
+}
+
 /// Die Anfrage an die Route der Helfer-App zu einer Meldung: Methode, Pfad, Body. `Err` trägt
 /// das Ergebnis, wenn es keine Anfrage gibt.
 async fn anfrage_fuer(
@@ -454,9 +472,11 @@ async fn anfrage_fuer(
             let mut conn = pool.acquire().await?;
             let auftrag = abbildung::nach_innen(&mut conn, f.einsatz_id, &d.auftrag).await?;
             let empfaenger = abbildung::nach_innen(&mut conn, f.einsatz_id, &d.empfaenger).await?;
-            // Ein Auftrag, den der Hub beantragt hat, ist hier vielleicht noch nicht angekommen.
             let (Some(auftrag), Some(empfaenger)) = (auftrag, empfaenger) else {
-                return Ok(Err(Ergebnis::Offen));
+                return Ok(Err(quittung_ohne_zeile(&[
+                    (&d.auftrag, auftrag),
+                    (&d.empfaenger, empfaenger),
+                ])));
             };
             let body = match *ende {
                 "decline" => json!({ "reason": d.grund }),

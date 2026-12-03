@@ -74,6 +74,14 @@ pub struct Ergebnis {
     /// Commit stellt der Hub die Aufträge an sie den vermittelten Helfer-Apps zu
     /// (`helfer::pager::deliver_vermittelt`); eine Zeile ist nur einmal neu.
     pub neue_empfaenger: Vec<(i64, i64, i64)>,
+    /// Empfängerzeilen, die diese Übernahme an einer bestehenden Zeile geändert hat, wie
+    /// [`Self::neue_empfaenger`] (Quittung, Annahme am ELW). Nach dem Commit meldet der Hub sie den
+    /// vermittelten Helfer-Apps, deren Ziel sie trifft, nur live
+    /// (`helfer::pager::notify_vermittelt_changed`).
+    pub geaenderte_empfaenger: Vec<(i64, i64, i64)>,
+    /// Aufträge, deren bestehende Zeile diese Übernahme geändert hat (Aufhebung, Berichtigung), als
+    /// `(einsatz_id, auftrag_id)`; nur live an alle vermittelten Helfer-Apps des Auftrags.
+    pub geaenderte_auftraege: Vec<(i64, i64)>,
 }
 
 /// Ein nullbarer Verweis, der erst nach allen Zeilen gesetzt wird.
@@ -432,9 +440,8 @@ async fn uebernehme_zeilen(
                     strip_funktion(conn, t, einsatz_id, &mut werte).await?;
                     match zeile_schreiben(conn, t, einsatz_id, &z.schluessel, &werte).await {
                         Ok((lokal, eingefuegt)) => {
-                            if eingefuegt && t.name == "auftrag_empfaenger" {
-                                merke_neuen_empfaenger(conn, einsatz_id, &lokal, ergebnis).await?;
-                            }
+                            merke_auftragszeile(conn, t, einsatz_id, &lokal, eingefuegt, ergebnis)
+                                .await?;
                             ergebnis.kategorien.insert(t.kategorie);
                             ergebnis
                                 .erledigt
@@ -1399,28 +1406,44 @@ async fn snapshot_bilder(
     Ok(Value::from(doc.to_string()))
 }
 
-/// Schreibt eine abgebildete Zeile und hält ihre Herkunft fest; liefert den lokalen Schlüssel.
-/// Merkt eine eben eingefügte Empfängerzeile für die vermittelte Zustellung (LLH-2392).
-async fn merke_neuen_empfaenger(
+/// Merkt eine eben geschriebene Zeile eines Auftrags für die vermittelte Zustellung (LLH-2392):
+/// eine eingefügte Empfängerzeile in [`Ergebnis::neue_empfaenger`], eine geänderte in
+/// [`Ergebnis::geaenderte_empfaenger`], einen geänderten Auftrag in
+/// [`Ergebnis::geaenderte_auftraege`]. Ein eingefügter Auftrag zählt nicht: Neu ist er erst mit
+/// seinen Empfängerzeilen.
+async fn merke_auftragszeile(
     conn: &mut SqliteConnection,
+    t: &Tabelle,
     einsatz_id: i64,
     lokal: &str,
+    eingefuegt: bool,
     ergebnis: &mut Ergebnis,
 ) -> Result<(), AppError> {
     let Ok(id) = lokal.parse::<i64>() else {
         return Ok(());
     };
-    let auftrag_id: i64 =
-        sqlx::query_scalar("SELECT auftrag_id FROM auftrag_empfaenger WHERE id = ?")
-            .bind(id)
-            .fetch_one(&mut *conn)
-            .await?;
-    ergebnis.neue_empfaenger.push((einsatz_id, auftrag_id, id));
+    match (t.name, eingefuegt) {
+        ("auftrag", false) => ergebnis.geaenderte_auftraege.push((einsatz_id, id)),
+        ("auftrag_empfaenger", _) => {
+            let auftrag_id: i64 =
+                sqlx::query_scalar("SELECT auftrag_id FROM auftrag_empfaenger WHERE id = ?")
+                    .bind(id)
+                    .fetch_one(&mut *conn)
+                    .await?;
+            let ziel = if eingefuegt {
+                &mut ergebnis.neue_empfaenger
+            } else {
+                &mut ergebnis.geaenderte_empfaenger
+            };
+            ziel.push((einsatz_id, auftrag_id, id));
+        }
+        _ => {}
+    }
     Ok(())
 }
 
-/// Schreibt eine Zeile; liefert ihren lokalen Schlüssel und ob sie neu eingefügt wurde (bei einem
-/// zusammengesetzten Schlüssel nie).
+/// Schreibt eine abgebildete Zeile und hält ihre Herkunft fest; liefert ihren lokalen Schlüssel und
+/// ob sie neu eingefügt wurde (bei einem zusammengesetzten Schlüssel nie).
 async fn zeile_schreiben(
     conn: &mut SqliteConnection,
     t: &Tabelle,

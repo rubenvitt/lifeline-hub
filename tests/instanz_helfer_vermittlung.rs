@@ -1627,15 +1627,39 @@ async fn auftrag_am_elw_erreicht_vermittelte_app() {
     assert_eq!(gesendet, None, "am Spiegel setzt der Hub den Merker nicht");
 }
 
+/// iOS-Push am Hub an ein Relais-Doppel, mit einer Push-Anmeldung der vermittelten Kopplung
+/// `kopplung` am Hub.
+async fn push_am_hub(l: &Lage, kopplung: i64) -> common::relais::RelaisDoppel {
+    let relais = common::relais::relais_doppel().await;
+    l.hub.live.ios_push_einrichten(relais.ios_push(&l.hub.pool));
+    lifeline_hub::helfer::push::save_registration(
+        &l.hub.pool,
+        &lifeline_hub::helfer::push::HelferPushAnmeldung {
+            kopplung_id: kopplung,
+            kennung: "0b7e4e0a-3c1d-4f2a-9a55-1d2f6a7c8e90".into(),
+            token: "01".repeat(32),
+            umgebung: lifeline_hub::ios_push::relais::Umgebung::Sandbox,
+            schluessel: [1; 32],
+            kritisch: false,
+        },
+    )
+    .await
+    .unwrap();
+    relais
+}
+
 #[tokio::test]
 async fn auftrag_kommt_nicht_doppelt() {
     let _g = NACHEINANDER.lock().await;
     let l = lage().await;
     let (cookie, _gid, hub_kopplung) = bestaetigt(&l).await;
+    let mut relais = push_am_hub(&l, hub_kopplung).await;
     let mut rx = l.hub.live.abonniere_helfer_auftrag();
     let (auftrag, empfaenger) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
     durchlauf(&l.elw).await;
     assert_eq!(auftrag_ereignisse(&mut rx, hub_kopplung).len(), 1);
+    relais.naechste().await;
+    relais.keine().await;
 
     durchlauf(&l.elw).await;
     assert!(
@@ -1643,7 +1667,8 @@ async fn auftrag_kommt_nicht_doppelt() {
         "ohne neue Empfängerzeile kein zweites Mal"
     );
 
-    // Eine geänderte Empfängerzeile (angenommen am ELW, zurück im Spiegel) ist nicht neu.
+    // Eine geänderte Empfängerzeile (angenommen am ELW, zurück im Spiegel) ist nicht neu: die App
+    // erfährt die Änderung live, aber ohne zweiten Push.
     let (a_hub, e_hub) = (
         am_spiegel(&l, "auftrag", auftrag).await,
         am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
@@ -1663,9 +1688,60 @@ async fn auftrag_kommt_nicht_doppelt() {
         zeilenstand(&l.hub.pool, e_hub).await.1.is_some(),
         "die Änderung ist im Spiegel"
     );
+    assert_eq!(
+        auftrag_ereignisse(&mut rx, hub_kopplung),
+        vec![a_hub],
+        "die geänderte Zeile meldet die App einmal live"
+    );
+    relais.keine().await;
+    let gesendet: Option<i64> =
+        sqlx::query_scalar("SELECT helfer_gesendet FROM auftrag_empfaenger WHERE id = ?")
+            .bind(e_hub)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(gesendet, None, "am Spiegel setzt der Hub den Merker nicht");
+}
+
+/// Fix-Runde I2: Hebt das ELW einen Auftrag auf, erfährt die vermittelte App am Hub das mit dem
+/// nächsten Abgleich live, genau einmal; eine Runde ohne Änderung meldet nichts.
+#[tokio::test]
+async fn aufhebung_am_elw_erreicht_vermittelte_app_live() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_cookie, _gid, hub_kopplung) = bestaetigt(&l).await;
+    let (auftrag, _) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    durchlauf(&l.elw).await;
+    let a_hub = am_spiegel(&l, "auftrag", auftrag).await;
+    let mut rx = l.hub.live.abonniere_helfer_auftrag();
+
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks/{auftrag}/void", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"grund": "Lage hat sich erledigt"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    let aufgehoben: bool =
+        sqlx::query_scalar("SELECT aufgehoben_at IS NOT NULL FROM auftrag WHERE id = ?")
+            .bind(a_hub)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert!(aufgehoben, "die Aufhebung ist im Spiegel");
+    assert_eq!(
+        auftrag_ereignisse(&mut rx, hub_kopplung),
+        vec![a_hub],
+        "genau ein Änderungsereignis für die vermittelte Kopplung"
+    );
+
+    durchlauf(&l.elw).await;
     assert!(
         auftrag_ereignisse(&mut rx, hub_kopplung).is_empty(),
-        "eine geänderte Zeile stellt nicht erneut zu"
+        "ohne Änderung kein Ereignis"
     );
 }
 
@@ -1803,4 +1879,78 @@ async fn quittung_fuer_ungespiegelten_auftrag_wartet() {
             .unwrap();
     assert_eq!(bis_nachher, bis_vorher, "nichts als verarbeitet gemerkt");
     assert_eq!(etb_anzahl(&l.elw, l.einsatz).await, etb_vorher, "kein ETB");
+}
+
+/// Fix-Runde I1: Die App am Hub nimmt einen Auftrag an, das ELW berichtigt ihn vor dem nächsten
+/// Abgleich ohne diesen Empfänger. Die Quittung nennt eine Zeile, die vom ELW stammte und dort
+/// gelöscht ist: Sie wird quittiert und verworfen, und die nächste Meldung derselben Kennung (die
+/// Annahme eines zweiten Auftrags) läuft in derselben Runde.
+#[tokio::test]
+async fn quittung_an_geloeschte_zeile_blockiert_nicht() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, _gid, _) = bestaetigt(&l).await;
+    let (auftrag_1, empfaenger_1) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    let (auftrag_2, empfaenger_2) = auftrag_am_elw(&l, "Zelt 4 aufbauen").await;
+    durchlauf(&l.elw).await;
+    for (auftrag, empfaenger) in [(auftrag_1, empfaenger_1), (auftrag_2, empfaenger_2)] {
+        let (a_hub, e_hub) = (
+            am_spiegel(&l, "auftrag", auftrag).await,
+            am_spiegel(&l, "auftrag_empfaenger", empfaenger).await,
+        );
+        let (s, v) = common::anfrage_json(
+            &l.hub.app,
+            "POST",
+            &format!("/api/devices/me/tasks/{a_hub}/recipients/{e_hub}/accept"),
+            &cookie,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    }
+    assert_eq!(ausgang(&l.hub).await, 2);
+
+    // Berichtigung am ELW, solange niemand quittiert hat: Einheit 2 statt Einheit 1.
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "PATCH",
+        &format!("/api/incidents/{}/tasks/{auftrag_1}", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({
+            "empfaenger": [{"empfaenger_typ": "einheit", "einheit_id": l.einheiten[1].0}],
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let geloescht: bool =
+        sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM auftrag_empfaenger WHERE id = ?)")
+            .bind(empfaenger_1)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert!(geloescht, "die Zeile der Einheit 1 ist am ELW gelöscht");
+
+    durchlauf(&l.elw).await;
+    assert!(
+        zeilenstand(&l.elw.pool, empfaenger_2).await.1.is_some(),
+        "die spätere Annahme läuft in derselben Runde"
+    );
+    let angenommen_1: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM auftrag_empfaenger WHERE auftrag_id = ? AND angenommen_at IS NOT NULL",
+    )
+    .bind(auftrag_1)
+    .fetch_one(&l.elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        angenommen_1, 0,
+        "der berichtigte Auftrag bleibt unangenommen"
+    );
+
+    durchlauf(&l.elw).await;
+    assert_eq!(
+        ausgang(&l.hub).await,
+        0,
+        "beide quittiert, nichts wartet mehr"
+    );
 }

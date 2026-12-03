@@ -34,6 +34,10 @@ pub struct Uebernommen {
     /// Empfängerzeilen, die diese Übernahme neu eingefügt hat (`Ergebnis::neue_empfaenger`), für
     /// die vermittelte Zustellung an Helfer-Apps (LLH-2392).
     pub neue_empfaenger: Vec<(i64, i64, i64)>,
+    /// Geänderte Empfängerzeilen (`Ergebnis::geaenderte_empfaenger`), nur live gemeldet.
+    pub geaenderte_empfaenger: Vec<(i64, i64, i64)>,
+    /// Geänderte Aufträge (`Ergebnis::geaenderte_auftraege`), nur live gemeldet.
+    pub geaenderte_auftraege: Vec<(i64, i64)>,
 }
 
 /// Die Org-Kennung, unter der eine Lieferung reist: immer die Kennung der erreichten Seite, wie in
@@ -333,6 +337,12 @@ async fn uebernehme_alle(
         uebernommen
             .neue_empfaenger
             .extend(erg.neue_empfaenger.iter().copied());
+        uebernommen
+            .geaenderte_empfaenger
+            .extend(erg.geaenderte_empfaenger.iter().copied());
+        uebernommen
+            .geaenderte_auftraege
+            .extend(erg.geaenderte_auftraege.iter().copied());
         if let Some(id) = erg.einsatz_id {
             if !erg.kategorien.is_empty() {
                 uebernommen.einsaetze.push(id);
@@ -659,7 +669,7 @@ pub async fn handle_abgleich(
     let mut antwort = antwort;
     antwort.helfer_entscheid_quittungen = helfer_entscheide_anwenden(pool, kopplung, anfrage).await;
     // Nach den Entscheiden, damit ein Helfer, den dasselbe Paket bestätigt, den Auftrag bekommt.
-    helfer_auftraege_zustellen(pool, live, &uebernommen.neue_empfaenger).await;
+    helfer_auftraege_zustellen(pool, live, &uebernommen).await;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
     helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
@@ -821,28 +831,71 @@ async fn helfer_entscheide_anwenden(
 
 /// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 9), erreichte Seite nach dem Commit: Je
 /// Auftrag mit Empfängerzeilen, die diese Übernahme neu eingefügt hat, stellt der Hub ihn den
-/// vermittelten Helfer-Apps zu, deren Ziel eine davon trifft ([`pager::deliver_vermittelt`]).
-/// Eine Instanz ohne die Fähigkeit stellt nichts zu.
+/// vermittelten Helfer-Apps zu, deren Ziel eine davon trifft ([`pager::deliver_vermittelt`]). Hat
+/// sie den Auftrag oder eine bestehende Empfängerzeile geändert (Aufhebung, Berichtigung, Quittung
+/// am ELW), meldet er das den übrigen getroffenen vermittelten Helfer-Apps nur live
+/// ([`pager::notify_vermittelt_changed`]), wie `notify_changed` am ELW; so lädt die App neu. Eine
+/// Instanz ohne die Fähigkeit stellt nichts zu.
 ///
 /// [`pager::deliver_vermittelt`]: crate::helfer::pager::deliver_vermittelt
+/// [`pager::notify_vermittelt_changed`]: crate::helfer::pager::notify_vermittelt_changed
 async fn helfer_auftraege_zustellen(
     pool: &SqlitePool,
     live: &crate::live::LiveHub,
-    neue_empfaenger: &[(i64, i64, i64)],
+    uebernommen: &Uebernommen,
 ) {
-    if !crate::helfer::vermittlung::is_aktiv() || neue_empfaenger.is_empty() {
+    use crate::helfer::pager;
+    use std::collections::{BTreeMap, BTreeSet};
+    if !crate::helfer::vermittlung::is_aktiv() {
         return;
     }
-    let mut je_auftrag: std::collections::BTreeMap<(i64, i64), Vec<i64>> =
-        std::collections::BTreeMap::new();
-    for (einsatz_id, auftrag_id, zeile) in neue_empfaenger {
+    /// Je Auftrag: neue Zeilen, ob der Auftrag selbst geändert ist, geänderte Zeilen.
+    #[derive(Default)]
+    struct JeAuftrag {
+        neu: Vec<i64>,
+        auftrag_geaendert: bool,
+        geaendert: BTreeSet<i64>,
+    }
+    let mut je_auftrag: BTreeMap<(i64, i64), JeAuftrag> = BTreeMap::new();
+    for (einsatz_id, auftrag_id, zeile) in &uebernommen.neue_empfaenger {
         je_auftrag
             .entry((*einsatz_id, *auftrag_id))
             .or_default()
+            .neu
             .push(*zeile);
     }
-    for ((einsatz_id, auftrag_id), zeilen) in je_auftrag {
-        crate::helfer::pager::deliver_vermittelt(pool, live, einsatz_id, auftrag_id, &zeilen).await;
+    for (einsatz_id, auftrag_id, zeile) in &uebernommen.geaenderte_empfaenger {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .geaendert
+            .insert(*zeile);
+    }
+    for (einsatz_id, auftrag_id) in &uebernommen.geaenderte_auftraege {
+        je_auftrag
+            .entry((*einsatz_id, *auftrag_id))
+            .or_default()
+            .auftrag_geaendert = true;
+    }
+    for ((einsatz_id, auftrag_id), a) in je_auftrag {
+        let zugestellt = if a.neu.is_empty() {
+            Vec::new()
+        } else {
+            pager::deliver_vermittelt(pool, live, einsatz_id, auftrag_id, &a.neu).await
+        };
+        if a.auftrag_geaendert || !a.geaendert.is_empty() {
+            let geaendert: Vec<i64> = a.geaendert.into_iter().collect();
+            let zeilen = (!a.auftrag_geaendert).then_some(geaendert.as_slice());
+            pager::notify_vermittelt_changed(
+                pool,
+                live,
+                einsatz_id,
+                auftrag_id,
+                zeilen,
+                &zugestellt,
+            )
+            .await;
+        }
     }
 }
 
