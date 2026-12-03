@@ -3,6 +3,7 @@ import { eingeblendet } from './dialog-kern';
 import { waehleIn } from './auswahl-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
 import { haeltStufe, ladeInDichte, stelleDichte } from './trefflaeche-kern';
+import { durchreichen } from './netz-kern';
 
 /**
  * Bereitstellungsraum (LFH-1042; Spec `funktionsansichten`): ein Tablet bei 1024 × 768 nimmt
@@ -391,7 +392,7 @@ test('LLH-1075 Teil III: Eintreffen ohne Netz, nach abgerissener Antwort genau e
     await tablet.route(
       `**/api/incidents/${e}/staging-areas/${raum.id}/arrival`,
       async (route) => {
-        ersterStatus = (await route.fetch()).status();
+        ersterStatus = (await durchreichen(route)).status();
         await route.abort('connectionreset');
       },
       { times: 1 },
