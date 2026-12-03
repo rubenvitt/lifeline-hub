@@ -5,6 +5,9 @@ status: akzeptiert
 datum: 2026-12-02
 gilt_fuer:
   - .github/workflows/android-helfer.yml
+  - .github/workflows/ios-helfer.yml
+  - scripts/ios/testflight-verteilen.mjs
+  - frontend/src/geraet/helferBezug.ts
   - scripts/release/android-kanal.mjs
   - android/aktualisierung/**
   - android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/HelferApp.kt
@@ -33,8 +36,13 @@ herleitung:
 - MUST: Außer zu ihren Servern (Kopplung, Heimat und Einsatz-QR nach ADR-0101 und ADR-0153)
   verbindet sich die Helfer-App nur über den Updater, nur mit `Updateentscheidung.ERLAUBTE_HOSTS`;
   er sendet keine Sitzung, keinen Geräteschlüssel und keine Daten der Kopplung oder des Profils.
-- SHOULD: Auf dem iPhone verteilt eine externe TestFlight-Gruppe „Extern“ mit öffentlichem Link
-  nur Beta- und stabile Stände; „Intern“ bleibt automatisch für alle Stände.
+- MUST: Auf dem iPhone verteilt die externe TestFlight-Gruppe „Extern“ der Helfer-App mit
+  öffentlichem Link nur Beta- und stabile Stände, nur über den Job `verteilen` in
+  `ios-helfer.yml` (`testflight-verteilen.mjs --app helfer`); „Intern“ verteilt App Store Connect
+  selbst an alle Stände, das Skript fasst sie nicht an.
+- MUST: Die Seite hinter dem QR der Einladung nimmt die Bezugswege nur aus
+  `frontend/src/geraet/helferBezug.ts`: den festen TestFlight-Link und die feste APK des Kanals,
+  der zur Version des Servers gehört.
 
 ## Prüfung
 
@@ -44,6 +52,10 @@ verlange 'export HELFER_RELEASE=' '.github/workflows/android-helfer.yml'
 verlange 'isNeuerNachCode' 'android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Helferupdate.kt'
 verlange 'inArbeit = \{ Sitzungsablage\.isGekoppelt' 'android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/HelferApp.kt'
 verbiete 'PackageInstaller' 'android/app/src/main/**/*.kt' 'android/helfer/src/main/**/*.kt'
+verlange "helfer: \{" 'scripts/ios/testflight-verteilen.mjs'
+verlange "HELFER_KANAL_GRUPPEN = \{ alpha: \[\], beta: \['Extern'\], main: \['Extern'\] \}" 'scripts/ios/testflight-verteilen.mjs'
+verlange 'testflight-verteilen\.mjs --app helfer' '.github/workflows/ios-helfer.yml'
+verlange 'releases/download' 'frontend/src/geraet/helferBezug.ts'
 ```
 
 ## Kontext

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HelferWeichePage from './HelferWeichePage';
+import { helferApkLink } from './helferBezug';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -20,11 +21,38 @@ describe('HelferWeichePage (Helfer-App)', () => {
       `lifeline-helfer://anmelden?server=${window.location.origin}#ABCD2345`,
     );
     expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
-    expect(screen.getByText('iPhone: über TestFlight')).toBeInTheDocument();
-    expect(screen.getByText('Android: APK von der Einsatzleitung')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Android: App laden' })).toHaveAttribute(
+      'href',
+      helferApkLink(__APP_VERSION__),
+    );
     // Kein Abruf, und der Code bleibt im Fragment.
     expect(abruf).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('#ABCD2345');
+  });
+
+  it('verlinkt TestFlight und die APK, ohne Link bleibt es Text (LLH-2373)', () => {
+    window.history.replaceState(null, '', '/helfer#ABCD2345');
+    const { unmount } = render(
+      <HelferWeichePage
+        testflightLink="https://testflight.apple.com/join/TEST"
+        apkLink="https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-beta/lifeline-helfer.apk"
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'iPhone: TestFlight' })).toHaveAttribute(
+      'href',
+      'https://testflight.apple.com/join/TEST',
+    );
+    expect(screen.getByRole('link', { name: 'Android: App laden' })).toHaveAttribute(
+      'href',
+      'https://github.com/rubenvitt/lifeline-hub/releases/download/android-helfer-beta/lifeline-helfer.apk',
+    );
+    unmount();
+
+    render(<HelferWeichePage testflightLink={null} apkLink={null} />);
+    expect(screen.queryByRole('link', { name: /iPhone|Android/ })).toBeNull();
+    expect(screen.getByText('iPhone: über TestFlight')).toBeInTheDocument();
+    expect(screen.getByText('Android: App von der Einsatzleitung')).toBeInTheDocument();
+    expect(screen.getByText('Danach den QR-Code noch einmal scannen.')).toBeInTheDocument();
   });
 
   it('bietet ohne Code keinen App-Link an', () => {

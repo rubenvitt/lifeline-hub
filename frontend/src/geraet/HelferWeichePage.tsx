@@ -4,6 +4,7 @@ import { Stapel, Textstufe, monoStil } from '../components/instrument';
 import { helferAppLink } from '../routing/deeplinks';
 import { codeGruppiert } from '../pages/einstellungen/geraeteKern';
 import { GeraeteKarte } from './GeraeteKarte';
+import { HELFER_TESTFLIGHT_LINK, helferApkLink } from './helferBezug';
 
 /**
  * Weiche der Helfer-App im Browser (`/helfer#<CODE>`, Spec
@@ -11,7 +12,8 @@ import { GeraeteKarte } from './GeraeteKarte';
  * öffnet den QR der Einladung hier, wenn die App „Lifeline Helfer“ ihn nicht selbst annimmt.
  *
  * Die Seite bietet „In Lifeline Helfer öffnen“ (`lifeline-helfer://anmelden?server=…#CODE`) und
- * die Download-Wege an. Sie löst den Code nicht ein, fragt den Server nichts und ortet nicht:
+ * die Download-Wege an (`helferBezug.ts`: TestFlight-Link, feste APK des Kanals dieses Servers;
+ * LLH-2373, ADR-0150). Sie löst den Code nicht ein, fragt den Server nichts und ortet nicht:
  * angemeldet wird nur in der App. Der Code bleibt im Fragment (der Browser schickt es nie an den
  * Server), damit derselbe Link nach der Installation noch einmal trägt.
  */
@@ -25,7 +27,14 @@ function codeAusFragment(): string {
   }
 }
 
-export default function HelferWeichePage() {
+export default function HelferWeichePage({
+  testflightLink = HELFER_TESTFLIGHT_LINK,
+  apkLink = helferApkLink(__APP_VERSION__),
+}: {
+  /** Nur für Tests: sonst die festen Wege aus `helferBezug.ts`. */
+  testflightLink?: string | null;
+  apkLink?: string | null;
+} = {}) {
   // Einmal beim ersten Rendern lesen.
   const [code] = useState(codeAusFragment);
 
@@ -58,8 +67,20 @@ export default function HelferWeichePage() {
           <Textstufe stufe="kartentitel" als="h2">
             Noch keine App?
           </Textstufe>
-          <Textstufe ton="gedaempft">iPhone: über TestFlight</Textstufe>
-          <Textstufe ton="gedaempft">Android: APK von der Einsatzleitung</Textstufe>
+          {testflightLink ? (
+            <Button block href={testflightLink}>
+              iPhone: TestFlight
+            </Button>
+          ) : (
+            <Textstufe ton="gedaempft">iPhone: über TestFlight</Textstufe>
+          )}
+          {apkLink ? (
+            <Button block href={apkLink}>
+              Android: App laden
+            </Button>
+          ) : (
+            <Textstufe ton="gedaempft">Android: App von der Einsatzleitung</Textstufe>
+          )}
           <Textstufe ton="gedaempft">Danach den QR-Code noch einmal scannen.</Textstufe>
         </Stapel>
       </Stapel>

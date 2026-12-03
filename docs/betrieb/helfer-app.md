@@ -20,7 +20,7 @@ Quellcode und Regeln: `ios/Helfer/` ([`ios/Helfer/AGENTS.md`](../../ios/Helfer/A
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
-| Verteilung | TestFlight, Gruppe „Intern“ | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
+| Verteilung | TestFlight: „Intern“ (alle Stände), „Extern“ mit öffentlichem Link (Beta, stabil) | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
 | Signierung | App-Store-Connect-API-Schlüssel (`APP_STORE_CONNECT_*`), automatisch | derselbe Keystore wie die Lifeline-App (`ANDROID_KEY*`) |
 | Version | `scripts/ios/helfer-version.sh` (`HELFER_VERSION`, einzige Stelle) | dieselbe Quelle (`versionName` in `android/helfer/build.gradle.kts`) |
 
@@ -41,10 +41,20 @@ orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorhe
 
 ## Bezug und Installation
 
-- **iPhone:** über TestFlight. Der Bau lädt jeden Stand in die App „Lifeline Helfer“ in App Store
-  Connect; die interne Gruppe **„Intern“** verteilt automatisch (Mitglieder des Teams, die dort
-  eingetragen sind). Auf dem Gerät „TestFlight“ aus dem App Store laden und „Lifeline Helfer“
-  installieren. Ein Build läuft in TestFlight nach 90 Tagen ab.
+Eine Organisation gibt Helfenden zwei feste Links, auch als QR-Code; die Seite hinter dem QR der
+Einladung (`/helfer`, `frontend/src/geraet/helferBezug.ts`) zeigt beide unter „Noch keine App?“
+(LLH-2373, [ADR-0150](../architektur/entscheidungen/ADR-0150-helfende-bekommen-die-helfer-app-ueber-einen-oeffentlichen-testflight-link-und-apk-kanaele-mit-selbst-updater.md)).
+
+- **iPhone:** über TestFlight, nicht im App Store. Der Bau lädt jeden Stand in die App „Lifeline
+  Helfer“ in App Store Connect.
+  - Gruppe **„Intern“** verteilt automatisch jeden Stand (nur Mitglieder des Teams, die dort
+    eingetragen sind).
+  - Gruppe **„Extern“** bekommt nur Beta- und stabile Stände, mit **öffentlichem Link**
+    (`https://testflight.apple.com/join/…`): jede Apple-ID, bis 10.000 Personen, ohne Zugang zu App
+    Store Connect. Externe sehen einen Stand erst nach Apples Beta-Prüfung; meist braucht nur der
+    erste Build einer neuen `HELFER_VERSION` die volle Prüfung.
+  - Auf dem Gerät „TestFlight“ aus dem App Store laden, den Link öffnen und „Lifeline Helfer“
+    installieren. Ein Build läuft in TestFlight nach 90 Tagen ab; jedes Release bringt einen neuen.
 - **Android:** eine signierte APK an den GitHub-Releases, ohne Konto zu laden, nicht bei Google
   Play. Der Link führt immer zur aktuellen Fassung des Kanals und taugt als QR-Code:
 
@@ -75,8 +85,12 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 - **iOS** (`ios-helfer.yml`): archiviert das Schema `LifelineHelfer` auf `macos-26` mit Xcode 26.6,
   signiert automatisch und lädt über `scripts/ios/testflight.sh --app helfer` hoch. Die
   Build-Nummer ist die Laufnummer plus 1000; App-ID, Erweiterung und App Group legt
-  `-allowProvisioningUpdates` an. Ein eigener Verteilschritt entfällt, die Gruppe „Intern“
-  verteilt selbst.
+  `-allowProvisioningUpdates` an. Die Gruppe „Intern“ verteilt selbst. Am Beta- oder stabilen
+  Tag hängt danach der Job `verteilen` (Ubuntu, Environment `signatur`) den Build an „Extern“:
+  `scripts/ios/testflight-verteilen.mjs --app helfer` wartet auf Apples Verarbeitung, setzt „Was
+  testen“, reicht zur Beta-Prüfung ein und schaltet den öffentlichen Link ein. Den Link schreibt er
+  in die Zusammenfassung des Laufs. Vor der ersten bestandenen Beta-Prüfung lehnt Apple das
+  Einschalten ab; der Lauf bleibt grün und meldet „noch aus“. Am Alpha-Tag endet der Job sofort.
 - **Android, Tag** (`android-helfer.yml`, Job `tag`): `:helfer:assembleRelease` mit dem
   Keystore der Lifeline-App und dem Tag als `HELFER_RELEASE`, prüft Signatur und Paket und legt
   die APK als Artefakt `android-helfer-apk` ab. `versionCode` ist die Laufnummer plus 1000. Fehlt
@@ -134,10 +148,20 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
    anlegen (ist unter der ASC-App-ID 6838950939 geschehen).
 2. In TestFlight die interne Gruppe **„Intern“** anlegen, **automatische Verteilung** einschalten
    und die Tester eintragen.
-3. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
+3. Für „Extern“ (legt der erste Beta-Lauf selbst an): in App Store Connect, Helfer-App →
+   TestFlight → **Testinformationen** Beschreibung (Text unter [iOS-App](ios-app.md),
+   „Helfer-App“), Feedback-Mail, Kontakt und Datenschutz-URL eintragen; ohne sie lehnt Apple das
+   Einreichen ab und `verteilen` wird rot. Unter **Beta-App-Review** einen Zugang hinterlegen:
+   eine Einladung eines Testservers (höchstens 72 Stunden gültig) mit Server und Code in der
+   Notiz; bei einer Ablehnung wegen eines abgelaufenen Codes neu erzeugen.
+4. Den öffentlichen Link aus dem ersten grünen Lauf (Zusammenfassung von `verteilen`, oder App
+   Store Connect → TestFlight → „Extern“) in `HELFER_TESTFLIGHT_LINK`
+   (`frontend/src/geraet/helferBezug.ts`) eintragen. Bis dahin nennt die Seite für das iPhone nur
+   „iPhone: über TestFlight“.
+5. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die
    Helfer-App kommen keine neuen hinzu ([Environments](environments.md)).
-4. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
+6. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
    `android-helfer-stabil` ausnehmen, sonst kann der erste Lauf die Kanal-Releases nicht anlegen
    (Befehl unter [Environments](environments.md), „Helfer-Kanäle nachtragen“).
 
