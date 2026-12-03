@@ -178,6 +178,12 @@ for (const modus of ['light', 'dark'] as const) {
         const tag = page
           .locator(`.ant-table-row[data-row-key="${id}"] :is([data-lfh="status"],[data-marke])`)
           .filter({ hasText: new RegExp(`^${label}(?: \\(Teststelle\\))?$`) });
+        // In der Betroffenenliste steht der Status nur als Marke am Namen, wenn er nicht der
+        // Regelfall ist (LLH-2420, B3): „betroffen“ trägt dort keine.
+        if (modul === 'personen' && label === 'betroffen') {
+          await expect(tag).toHaveCount(0);
+          continue;
+        }
         await expect(tag).toHaveCount(1);
         await pruefe(tag, minimum, `${modus}/${modul}/${label}/Liste`);
       }
@@ -294,6 +300,14 @@ for (const modus of ['light', 'dark'] as const) {
     });
 
     // ── Liste ──
+    // Der Fundort steht seit LLH-2420 (B3) nicht in der Vorgabe von „Alle“; eingeschaltet wie
+    // über „Spalten“.
+    await page.evaluate(() =>
+      window.localStorage.setItem(
+        'lfh:spalten:personen:alle',
+        JSON.stringify({ aus: [], an: ['fundort'] }),
+      ),
+    );
     await page.goto(`${basis}/personen`);
     const leer = page.getByRole('button', { name: 'Zustand / Verdacht zu R-001 hinzufügen' });
     const voll = page.getByRole('button', { name: 'Zustand / Verdacht zu R-002 bearbeiten' });
