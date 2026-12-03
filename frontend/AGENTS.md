@@ -1577,6 +1577,19 @@ und `pages/personen/`.
 - **Gescheiterter Zustandsübergang meldet sich im Dialog** (LFH-535):
   `entwurf/FreigabeDialog.tsx`, kein `modal.confirm`; `freigabeGrund`, Vorrang Speicherfehler;
   Öffnen ruft `freigebenMutation.reset()`. Test zählt `.ant-message`, offen/zu über `ant-zoom-leave`.
+- **Ein Hinweis trägt seinen Ausweg** (LLH-2274): Ein Hinweis, der Handlungsbedarf meldet (gelbes
+  oder rotes Etikett, Eintrag der Alarmzeile, der Alarmzone oder unter „Braucht Aufmerksamkeit“,
+  Lücke, Zählerplakette), bietet die Handlung, die ihn auflöst, an Ort und Stelle an (Knopf mit dem
+  Verb, etwa „Rückmeldung erfassen“) oder führt mit **einem** Klick genau an die Stelle, an der sie
+  geschieht: das vorbelegte Formular, das Detail mit hervorgehobenem Feld, die auf die Betroffenen
+  eingegrenzte Liste, deren Einträge selbst der Regel folgen. Ein Sprung auf eine ganze Modulseite
+  oder auf einen Datensatz, an dem die Handlung erst gesucht werden muss, genügt nicht. Darf die
+  Person die Handlung nicht, steht sie gesperrt mit Kurzgrund da (M16), nicht weggelassen. Ohne
+  Ausweg bleibt nur ein reiner Zustand ohne Handlung in der App (Stand unvollständig, Sprechwunsch
+  am Funk); er trägt dann weder Gelb noch Rot, außer er ist ein Alarm im Sinne der Statusrollen.
+  Vorbilder: „Schicht beginnen“ an der Karte „ohne Schicht“, „Nachfordern“ mit Vorbelegung an der
+  Fehlmenge der Verpflegung, die Startliste „Einsatz starten“. Bestandsaufnahme und Folgeaufgaben:
+  `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`.
 - **Fehlende Berechtigung wird benannt, nicht stumm weggeschaltet** (M16): `RechteHinweis` zeigt
   „Nur Ansicht · Grund“ über dem Block (Grund aus `components/nurAnsicht.ts`, wenige Wörter,
   Rollen wie in der Mitgliederverwaltung), Primäraktion gesperrt sichtbar; Zeilenaktionsspalte
@@ -1686,7 +1699,9 @@ und `pages/personen/`.
   ein Alarm schiebt den Inhalt um seine Zeile, statt ihn zu verdecken; CLS-Messungen laufen ohne
   anstehenden Alarm. Zweite Ausnahme ist der Präsenzhinweis (LLH-1946, Entscheidung Ruben
   19.11.2026): er ersetzt die Vermerkzeile, und nur an einer Angabe ohne Vermerk kommt eine Zeile
-  dazu.
+  dazu. Dritte Ausnahme ist der Knopf „Ablösung vollziehen“ (LLH-2418, A6): er erscheint erst,
+  wenn die Ablösung ansteht; wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst
+  die Karte einmal um ihn.
 - **Ein Eingang ist Information, kein Alarm** (LLH-1062, LLH-1143, Spec `benachrichtigungen`,
   „Eingangshinweis“): alle Eingänge eines Einsatzes (Stufe `hinweis`) stehen gebündelt im
   Eingangsband **unten** (`alarm/Eingangsband.tsx`, `alarm/useEingangshinweis.tsx`), nie in der

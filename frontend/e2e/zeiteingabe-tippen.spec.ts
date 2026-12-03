@@ -157,7 +157,7 @@ test('Ablösung: „Im Einsatz seit“ HHMM + Enter beginnt die Schicht zu diese
     .click();
   const dialog = page.getByRole('dialog', { name: 'Schicht beginnen' });
   await expect(dialog.getByTitle('Florian Süd', { exact: true })).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Rhythmus' }).fill('6');
+  await dialog.getByRole('textbox', { name: 'Schichtlänge' }).fill('6');
 
   const feld = dialog.getByRole('textbox', { name: 'Im Einsatz seit' });
   await feld.fill(hhmm(beginn));

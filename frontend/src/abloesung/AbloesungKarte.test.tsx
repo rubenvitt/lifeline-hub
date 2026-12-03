@@ -554,7 +554,7 @@ describe('AbloesungKarte — laut Schichtplan (LLH-1555)', () => {
         onRhythmusAendern={() => {}}
       />,
     );
-  const zeile = () => document.querySelector<HTMLElement>('[data-lfh="abloesung-rhythmus"]')!;
+  const zeile = () => document.querySelector<HTMLElement>('[data-lfh="abloesung-takt"]')!;
   const menue = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Aktionen zu Zug 1' }));
     await warteAufMenueFokus();
@@ -563,7 +563,7 @@ describe('AbloesungKarte — laut Schichtplan (LLH-1555)', () => {
       .map((m) => m.textContent);
   };
 
-  it('nennt den Folgeblock in der einen Zeile und bietet keinen Rhythmus an', async () => {
+  it('nennt den Folgeblock in der einen Zeile und bietet keine Schichtlänge an', async () => {
     zeigeMitMenue(
       schicht({
         faellig_laut_plan: true,
@@ -577,8 +577,8 @@ describe('AbloesungKarte — laut Schichtplan (LLH-1555)', () => {
     );
     expect(zeile()).toHaveTextContent(/^Laut Plan · danach \d{4}–\d{4} · 3 Personen$/);
     expect(zeile()).toHaveAttribute('title', zeile().textContent);
-    expect(zeile().querySelector('[data-lfh="abloesung-rhythmus-wert"]')).toBeNull();
-    expect(await menue()).toEqual(['Ablösung planen']);
+    expect(zeile().querySelector('[data-lfh="abloesung-takt-wert"]')).toBeNull();
+    expect(await menue()).toEqual(['Ablösung vollziehen', 'Ablösung planen']);
   });
 
   it('ohne Folgeblock: „Posten endet“', () => {
@@ -586,10 +586,14 @@ describe('AbloesungKarte — laut Schichtplan (LLH-1555)', () => {
     expect(zeile()).toHaveTextContent(/^Laut Plan · Posten endet$/);
   });
 
-  it('ohne Plan wie bisher: Rhythmus und „Rhythmus ändern“', async () => {
+  it('ohne Plan: Schichtlänge und „Schichtlänge ändern“; planmäßig steht der Vollzug im ⋮ (LLH-2418)', async () => {
     zeigeMitMenue(schicht());
-    expect(zeile().querySelector('[data-lfh="abloesung-rhythmus-wert"]')).not.toBeNull();
-    expect(await menue()).toEqual(['Ablösung planen', 'Rhythmus ändern']);
+    expect(zeile().querySelector('[data-lfh="abloesung-takt-wert"]')).not.toBeNull();
+    expect(await menue()).toEqual([
+      'Ablösung vollziehen',
+      'Ablösung planen',
+      'Schichtlänge ändern',
+    ]);
   });
 });
 
@@ -619,7 +623,7 @@ describe('AbloesungKarte — Kontextmenü (LLH-1598)', () => {
       within(menue)
         .getAllByRole('menuitem')
         .map((e) => e.textContent),
-    ).toEqual(['Ablösung vollziehen', 'Ablösung planen', 'Rhythmus ändern']);
+    ).toEqual(['Ablösung vollziehen', 'Ablösung planen', 'Schichtlänge ändern']);
   });
 
   it('abgelöste Schicht mit Rücknahme: nur „Vollzug zurücknehmen“, die Wahl löst sie aus', async () => {
@@ -646,5 +650,113 @@ describe('AbloesungKarte — Kontextmenü (LLH-1598)', () => {
   it('ohne Schreibrecht bleibt das Browsermenü', () => {
     zeige(schicht(), false);
     expect(rechtsklick()).toBe(true);
+  });
+});
+
+/**
+ * LLH-2418 (E1 Variante A, A1, A3, A6): ein Taktgeber je Schicht, die Einstufung nur wenn sie etwas
+ * sagt, der Knopf nur wenn die Ablösung ansteht.
+ */
+describe('AbloesungKarte — ein Taktgeber (LLH-2418)', () => {
+  const takt = () => document.querySelectorAll('[data-lfh="abloesung-takt"]');
+  const plan = {
+    faellig_laut_plan: true,
+    plan_folgeblock: {
+      id: 40,
+      von: '2026-10-17 15:00:00',
+      bis: '2026-10-17 21:00:00',
+      personen: 2,
+    },
+  } as Partial<Abloesung>;
+  const geplant = {
+    abloeser: [{ einheit_id: 12, einheit_name: 'Zug 2', untereinheiten: [] }],
+  } as Partial<Abloesung>;
+
+  it('ohne Planung: genau eine Zeile „Schichtlänge … (Herkunft)“', () => {
+    zeige(schicht({ rhythmus_quelle: 'abschnitt' }));
+    expect(takt()).toHaveLength(1);
+    expect(takt()[0]).toHaveTextContent(/^Schichtlänge 6 h \(Deich\)$/);
+  });
+
+  it('feste Wechselzeit des Einsatzes erscheint als Uhrzeit, nie als Dauer (A3)', () => {
+    renderMitProviders(
+      <AbloesungKarte
+        schicht={schicht({ rhythmus_minuten: 266 })}
+        jetzt={jetzt}
+        darfSchreiben
+        einsatzWechselzeiten
+      />,
+    );
+    expect(takt()[0]).toHaveTextContent(/^Wechselzeit 1700 \(Einsatz\)$/);
+  });
+
+  it('A1: die geplante Ablösung führt, der Plan steht als Abweichung mit „Planung aufheben“', async () => {
+    const onPlanungAufheben = vi.fn();
+    const s = schicht({ ...plan, ...geplant });
+    renderMitProviders(
+      <AbloesungKarte
+        schicht={s}
+        jetzt={jetzt}
+        darfSchreiben
+        onPlanungAufheben={onPlanungAufheben}
+      />,
+    );
+    expect(takt()).toHaveLength(0);
+    expect(document.querySelector('[data-lfh="abloesung-laut-plan"]')).toBeNull();
+    expect(document.querySelector('[data-lfh="abloesung-abloeser"]')).toHaveTextContent('Zug 2');
+    const abweichung = document.querySelector<HTMLElement>(
+      '[data-lfh="abloesung-plan-abweichung"]',
+    )!;
+    expect(abweichung).toHaveTextContent('Plan sieht ab 1700 2 Personen vor');
+    await userEvent.click(within(abweichung).getByRole('button', { name: 'Planung aufheben' }));
+    expect(onPlanungAufheben).toHaveBeenCalledWith(s);
+  });
+
+  it('A1: ohne Schreibrecht keine Ausweg-Knöpfe, die Abweichung bleibt sichtbar', () => {
+    renderMitProviders(
+      <AbloesungKarte
+        schicht={schicht({ ...plan, ...geplant })}
+        jetzt={jetzt}
+        darfSchreiben={false}
+        onPlanungAufheben={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Planung aufheben' })).toBeNull();
+    expect(document.querySelector('[data-lfh="abloesung-plan-abweichung"]')).not.toBeNull();
+  });
+
+  it('A6: planmäßig ohne Marke und ohne Knopf, der Vollzug liegt im ⋮', () => {
+    zeige(schicht({ faellig_at: '2026-10-17 18:00:00' }));
+    const karte = screen.getByRole('article');
+    expect(karte).toHaveAttribute('data-einstufung', 'planmaessig');
+    expect(within(karte).queryByText('planmäßig')).toBeNull();
+    expect(within(karte).queryByRole('button', { name: 'Ablösung vollziehen' })).toBeNull();
+  });
+
+  it('A6: steht die Ablösung an, trägt die Karte Marke und Knopf', () => {
+    zeige(schicht({ faellig_at: '2026-10-17 12:10:00' }));
+    const karte = screen.getByRole('article');
+    expect(karte).toHaveAttribute('data-einstufung', 'vorwarnung');
+    expect(within(karte).getByText('Ablösung bald fällig')).toBeInTheDocument();
+    expect(within(karte).getByRole('button', { name: 'Ablösung vollziehen' })).toBeInTheDocument();
+  });
+
+  it('A6: eine eingetroffene ablösende Einheit holt den Knopf auch vor der Vorwarnung', () => {
+    renderMitProviders(
+      <AbloesungKarte
+        schicht={schicht({ ...geplant, faellig_at: '2026-10-17 18:00:00' })}
+        jetzt={jetzt}
+        darfSchreiben
+        onVollziehen={() => {}}
+        abloeserStand={[
+          {
+            einheit_id: 12,
+            einheit_name: 'Zug 2',
+            eingetroffen_at: '2026-10-17 11:50:00',
+          } as unknown as AbloeserStand,
+        ]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Ablösung vollziehen' })).toBeInTheDocument();
   });
 });

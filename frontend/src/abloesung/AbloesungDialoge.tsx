@@ -44,6 +44,7 @@ import {
   vorlageWechselt,
   vorlageZeilen,
 } from './lautPlan';
+import { ausdruecklichGeplant } from './taktgeber';
 import { pflicht } from '../components/pflichtRegel';
 
 /**
@@ -79,14 +80,14 @@ const RHYTHMUS_MIN_MINUTEN = 30;
 const rhythmusField = (platzhalter: string | undefined, isPflicht: boolean) => (
   <Feld
     name="rhythmus"
-    label="Rhythmus"
+    label="Schichtlänge"
     required={isPflicht}
     rules={[
       dauerRegel({
         pflicht: isPflicht,
         min: RHYTHMUS_MIN_MINUTEN,
         max: ABLOESUNG_RHYTHMUS_MAX_MINUTEN,
-        pflichtText: 'Rhythmus fehlt',
+        pflichtText: 'Schichtlänge fehlt',
       }),
     ]}
   >
@@ -231,20 +232,24 @@ const PLAN_OPTION: { value: VollzugArt; label: string } = { value: 'plan', label
  * Belegt den Vollzug aus der Vorlage des Schichtplans vor (LLH-1555, design.md D5), sobald sie da
  * ist: sie lädt mit dem offenen Dialog. Einmal je Dialog und nur, solange niemand Art oder Ablöser
  * angefasst hat. Mit Wechsel laut Plan steht die Art auf „Laut Plan“; endet der Posten, auf der
- * ganzen Einheit ohne Ablöser („Abziehen“).
+ * ganzen Einheit ohne Ablöser („Abziehen“). Ist für die Schicht ausdrücklich eine Ablösung
+ * geplant (ablösende Einheiten oder Besatzungswechsel), führt diese Planung (LLH-2418, A1): die
+ * Vorlage belegt dann nichts vor, „Laut Plan“ bleibt wählbar.
  */
 function useVorlageVorbelegung(
   form: FormInstance<VollzugWerte>,
   vorlage: AbloesungPlanVorlage | null | undefined,
+  geplant: boolean,
 ) {
   const erledigt = useRef(false);
   useEffect(() => {
     if (erledigt.current || vorlage == null) return;
     erledigt.current = true;
+    if (geplant) return;
     if (form.isFieldTouched('art') || form.isFieldTouched('abloeser_ids')) return;
     if (vorlageWechselt(vorlage)) form.setFieldsValue({ art: 'plan' });
     else if (postenEndet(vorlage)) form.setFieldsValue({ art: 'einheit', abloeser_ids: [] });
-  }, [form, vorlage]);
+  }, [form, vorlage, geplant]);
 }
 
 /** Die Vorlage als Zeilen „Kommt: …“, „Bleibt: …“, „Geht: …“ (dazu „Fehlt: …“), einzeilig. */
@@ -513,6 +518,10 @@ interface VollzugProps {
  * Servers (kommt, bleibt, geht) statt der Kräfte, abgeschickt als Besatzungswechsel mit Übernahme
  * und Bleibenden. Die anderen Arten bleiben wählbar. Endet der Posten, steht die Art auf der
  * ganzen Einheit ohne Ablöser, und der Knopf heißt „Abziehen“.
+ *
+ * LLH-2418 (A1): Eine ausdrücklich geplante Ablösung führt vor dem Plan. Die Art steht dann auf
+ * der geplanten (ganze Einheit mit den Ablösern bzw. Besatzungswechsel), „Laut Plan“ bleibt
+ * wählbar.
  */
 export function VollzugDialog({
   schicht,
@@ -549,7 +558,8 @@ export function VollzugDialog({
   // Kein `useArtBeiSperre` hier: ein still umgestellter Vollzug beendete die ganze Einheit statt
   // die Besatzung zu wechseln. Die Art bleibt, der Grund steht an ihr, der Server lehnt ab (403).
   usePlanVorbelegung(form, schicht, personen, verteilung, gesperrt);
-  useVorlageVorbelegung(form, planVorlage);
+  const geplant = schicht != null && ausdruecklichGeplant(schicht);
+  useVorlageVorbelegung(form, planVorlage, geplant);
   const mitPlan = planVorlage != null && vorlageWechselt(planVorlage);
   // Endet der Posten laut Plan? Die Vorlage weiß es genauer; ohne sie (Freigabe Personal fehlt,
   // lädt noch) sagt es die Schicht selbst (kein Folgeblock).
@@ -573,8 +583,8 @@ export function VollzugDialog({
       laeuft={laeuft}
       gesperrt={sperre}
       initialValues={{
-        art: mitPlan ? 'plan' : artVorgabe(schicht, gesperrt),
-        abloeser_ids: schicht && !endet ? abloeserIds(schicht) : [],
+        art: mitPlan && !geplant ? 'plan' : artVorgabe(schicht, gesperrt),
+        abloeser_ids: schicht && (!endet || geplant) ? abloeserIds(schicht) : [],
         abschnitt_uebergeben: uebergabeMoeglich,
         besatzung_ids: [],
         verbleib: 'ruhe',
@@ -916,7 +926,7 @@ export function RhythmusDialog({
       onAbbrechen={onSchliessen}
     >
       {rhythmusField(platzhalter, !leerErlaubt)}
-      <SpeicherFehler fehler={fehler} titel="Rhythmus konnte nicht gespeichert werden" />
+      <SpeicherFehler fehler={fehler} titel="Schichtlänge konnte nicht gespeichert werden" />
     </ErfassungsModal>
   );
 }

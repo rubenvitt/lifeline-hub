@@ -7,6 +7,7 @@ import type {
 } from '../api/types';
 import {
   abloesungPfad,
+  kraefteuebersichtPfad,
   auftraegePfad,
   einsaetzePfad,
   einsatzModulPfad,
@@ -327,6 +328,7 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
   schichtplan_wechsel: 'abloesung',
   lagebesprechung: 'lagebesprechung',
   nachforderung: 'nachforderungen',
+  nachforderung_angefordert: 'nachforderungen',
   nachforderung_zugesagt: 'nachforderungen',
   nachforderung_unterwegs: 'nachforderungen',
   nachforderung_eingetroffen: 'nachforderungen',
@@ -361,6 +363,10 @@ export function ersatzPfad(
   if (e.bezug_typ === 'meldung') return meldungenPfad(e.einsatz_id, { meldung: e.bezug_id });
   if (e.bezug_typ === 'erinnerung') {
     return erinnerungenPfad(e.einsatz_id, { erinnerung: e.bezug_id });
+  }
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Seitenblick erfasst die Rückmeldung.
+  if (e.art === 'rueckmeldung_ueberfaellig' && e.bezug_typ === 'einheit') {
+    return kraefteuebersichtPfad(e.einsatz_id, { einheit: e.bezug_id });
   }
   return zielPfad(ziel, e.einsatz_id);
 }

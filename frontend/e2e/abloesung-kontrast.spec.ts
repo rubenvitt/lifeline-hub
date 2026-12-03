@@ -37,7 +37,8 @@ const KARTEN = [
     beginnVorMin: 345,
     wort: 'Ablösung bald fällig',
   },
-  { stufe: 'planmaessig', einheit: 'Florian Kontrast 3', beginnVorMin: 0, wort: 'planmäßig' },
+  // Planmäßig ohne Marke (LLH-2418, A6): die Karte sagt nur, wenn etwas ansteht.
+  { stufe: 'planmaessig', einheit: 'Florian Kontrast 3', beginnVorMin: 0, wort: null },
 ] as const;
 const ABGELOEST = 'Florian Kontrast 4';
 const FOLGE = 'Florian Kontrast 5';
@@ -122,7 +123,7 @@ for (const modus of ['light', 'dark'] as const) {
     });
     const basis = `/api/incidents/${einsatzId}`;
     const jetzt = Date.now();
-    // Ein Abschnitt, damit das Vorgaben-Paneel eine Zeile trägt statt des Leerzustands.
+    // Ein Abschnitt, damit die Karten ihn in der Herkunftszeile nennen.
     const abschnitt_id = await post(page, `${basis}/sectors`, { name: 'Deichwache Kontrast' });
     const kartenIds: { einheit: number; schicht: number }[] = [];
     for (const k of KARTEN) {
@@ -239,8 +240,8 @@ for (const modus of ['light', 'dark'] as const) {
       }
 
       const etikett = karte.locator(':is([data-lfh="status"],[data-marke])');
-      await expect(etikett).toHaveCount(1);
-      await expect(etikett).toHaveText(k.wort);
+      await expect(etikett).toHaveCount(k.wort == null ? 0 : 1);
+      if (k.wort != null) await expect(etikett).toHaveText(k.wort);
       // Das Etikett ist ein randloser `Status` (LLH-1780, „Rahmen heißt bedienbar“): kein Rand
       // mehr zu messen; Wort und Tönung tragen den Zustand, der Text ist oben gemessen.
     }
@@ -271,7 +272,9 @@ for (const modus of ['light', 'dark'] as const) {
         expect.soft(m.verhaeltnis, kontext).toBeGreaterThanOrEqual(TEXT[modus]);
       }
     };
-    await expect(inhalt.getByText('Deichwache Kontrast', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('article', { name: `Schicht ${KARTEN[0].einheit}`, exact: true }),
+    ).toBeVisible();
     await messeTexte(kopf, 'kopf', 'laufend');
     await messeTexte(inhalt, 'inhalt', 'laufend');
 
@@ -323,13 +326,12 @@ for (const modus of ['light', 'dark'] as const) {
       expect(treffer.length, `Text ${String(pflicht)} gemessen`).toBeGreaterThan(0);
     };
     for (const tragend of [
-      ...KARTEN.flatMap((k) => [k.einheit, k.wort]),
+      ...KARTEN.flatMap((k) => (k.wort == null ? [k.einheit] : [k.einheit, k.wort])),
       /^seit \d+ min$/,
       /^in 1\d min$/,
       `${ABGELOEST}`,
       'Ablösung vollziehen',
       'Vollzug zurücknehmen',
-      'Deichwache Kontrast',
       'Im Einsatz seit',
       'Zeitpunkt',
       'Ablösung',

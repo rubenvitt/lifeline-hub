@@ -40,7 +40,7 @@ import { pflicht } from '../components/pflichtRegel';
  */
 
 const TYP_OPTIONEN = [
-  { wert: 'rhythmus' as const, label: 'Rhythmus' },
+  { wert: 'rhythmus' as const, label: 'Schichtlänge' },
   { wert: 'wechselzeiten' as const, label: 'Wechselzeiten' },
 ];
 
@@ -123,7 +123,7 @@ export default function SchichtmodellModal({
       </Feld>
       {typ === 'rhythmus' ? (
         <Feld<SchichtmodellFormWerte>
-          label="Rhythmus"
+          label="Schichtlänge"
           name="rhythmus"
           required
           rules={[
@@ -131,7 +131,7 @@ export default function SchichtmodellModal({
               pflicht: true,
               min: 30,
               max: ABLOESUNG_RHYTHMUS_MAX_MINUTEN,
-              pflichtText: 'Rhythmus fehlt',
+              pflichtText: 'Schichtlänge fehlt',
             }),
           ]}
         >

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Helfer bestätigen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"LFH Mono";src:url("ds/lifeline-hub/fonts/lfh-jetbrains-mono-500.woff2") format("woff2");font-weight:500}
+body{margin:0}
+a{color:#7fb6e8}a:hover{color:#a9cff2}
+.mono{font-family:"LFH Mono",monospace;font-weight:500;font-variant-numeric:tabular-nums}
+.kn{height:30px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:13px;border:1px solid #626a73;background:transparent;color:#e8ebee;cursor:pointer}
+.kn.pri{background:#1f5f99;border-color:#1f5f99}
+.sw{color:#9199a2;font-size:12px}
+.lb{font-size:12px;color:#9fa7b0;display:block;margin-bottom:6px}
+.seg{display:flex;border:1px solid #2e343a;width:max-content}
+.seg button{all:unset;height:28px;padding:0 12px;font-size:13px;color:#c6ccd2;border-right:1px solid #2e343a;display:inline-flex;align-items:center;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:#0b1724;color:#e8ebee;box-shadow:inset 0 -2px 0 #4d94d6}
+.sel{height:30px;border:1px solid #2e343a;background:#151719;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:13px;box-sizing:border-box}
+.ab{border-top:1px solid #22262b;padding:14px 20px;display:flex;flex-direction:column;gap:14px}
+.ak{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;background:#08090b;font-family:'LFH Archivo',system-ui,sans-serif;color:#e8ebee;position:relative;overflow:hidden">
+  <div aria-hidden="true" style="position:absolute;inset:0;background:rgba(0,0,0,.6)"></div>
+  <div role="dialog" aria-labelledby="dt" style="position:absolute;left:340px;top:56px;width:600px;background:#1f2123;border:1px solid #2e343a;display:flex;flex-direction:column">
+    <div style="padding:16px 20px 12px;display:flex;flex-direction:column;gap:6px">
+      <h1 id="dt" style="margin:0;font-size:16px;font-weight:600">Helfer bestätigen — Kim Beispiel</h1>
+      <span class="sw">Sanitäter · Fahrer C1 · <span class="mono">0151 000 000 00</span> · möchte geortet werden</span>
+    </div>
+    <div class="ab">
+      <span class="ak">Kraft</span>
+      <div class="seg" role="group" aria-label="Kraft">
+        <button type="button" aria-pressed="true">Als Kraft aufnehmen</button>
+        <button type="button" aria-pressed="false">Vorhandene Kraft</button>
+        <button type="button" aria-pressed="false">Aus Stammdaten</button>
+        <button type="button" aria-pressed="false">Keine</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #2e343a;background:#151719;font-size:13px">
+        <span class="sw" style="flex:1">Gleicher Name im Einsatz: <span style="color:#e8ebee">Kim Beispiel</span> · Sanitätszug 1</span>
+        <button class="kn" type="button">Diese Kraft nehmen</button>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+        <div><span class="lb">Stärke</span>
+          <div class="seg" role="group" aria-label="Stärke">
+            <button type="button" aria-pressed="false">Führer</button>
+            <button type="button" aria-pressed="false">Unterführer</button>
+            <button type="button" aria-pressed="true">Mannschaft</button>
+          </div>
+        </div>
+        <div><span class="lb">Funktion</span><div class="sel"><span>Sanitäter</span><span class="sw">▾</span></div></div>
+      </div>
+    </div>
+    <div class="ab">
+      <span class="ak">Einsatz</span>
+      <div><span class="lb">Ziel <span style="color:#ff8a8a">*</span></span><div class="sel" style="width:300px"><span>Sanitätszug 1</span><span class="sw">▾</span></div></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+        <input type="checkbox" checked style="accent-color:#4d94d6;width:16px;height:16px;margin:0">
+        Ortungsgerät für Sanitätszug 1
+      </label>
+    </div>
+    <div style="border-top:1px solid #22262b;padding:12px 20px;display:flex;justify-content:flex-end;gap:12px">
+      <button class="kn" type="button">Abbrechen</button>
+      <button class="kn pri" type="button">Bestätigen</button>
+    </div>
+  </div>
+  <div style="position:absolute;left:340px;top:640px;width:600px;display:flex;flex-direction:column;gap:10px">
+    <span class="ak" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9aa2ab">Andere Wahl im selben Abschnitt</span>
+    <div style="background:#1f2123;border:1px solid #2e343a;padding:14px 20px;display:flex;flex-direction:column;gap:12px">
+      <div class="seg" role="group" aria-label="Kraft (Beispiel Vorhandene Kraft)">
+        <button type="button" aria-pressed="false">Als Kraft aufnehmen</button>
+        <button type="button" aria-pressed="true">Vorhandene Kraft</button>
+        <button type="button" aria-pressed="false">Aus Stammdaten</button>
+        <button type="button" aria-pressed="false">Keine</button>
+      </div>
+      <div><span class="lb">Kraft im Einsatz</span><div class="sel" style="width:360px"><span>Kim Beispiel · Sanitätszug 1</span><span class="sw">▾</span></div></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

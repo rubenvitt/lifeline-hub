@@ -201,6 +201,7 @@ export function alsRasterBlock(block: SchichtplanBlock): RasterBlock {
     von: alsZeitpunkt(block.von)?.valueOf() ?? 0,
     bis: alsZeitpunkt(block.bis)?.valueOf() ?? 0,
     text: personenText(block),
+    anzahl: block.personen?.length ?? block.personen_anzahl,
     ampel,
     ampelWort: wort,
   };

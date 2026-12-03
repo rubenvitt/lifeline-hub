@@ -155,7 +155,8 @@ async function hideStundenlinien(page: Page) {
   });
 }
 
-const AMPEL_WORT = new RegExp(`· (${Object.values(AMPELN).join('|')})$`);
+// Ein kurzer Block trägt das Wort allein in eigener Zeile (LLH-2418, A5).
+const AMPEL_WORT = new RegExp(`(^|· )(${Object.values(AMPELN).join('|')})$`);
 
 for (const modus of ['light', 'dark'] as const) {
   test(`Vorplanung (LLH-1595): Liste, Kopf, Reiter, Raster mit Ampel und Dialoge im Modus ${modus}`, async ({
@@ -197,9 +198,10 @@ for (const modus of ['light', 'dark'] as const) {
       await measureKante(block, 'raster', ampel);
     }
 
-    // (3) Dialog „Schichten erzeugen“.
-    await page.getByRole('button', { name: 'Schichten erzeugen', exact: true }).click();
-    const erzeugen = await dialogSteht(page, 'Schichten erzeugen');
+    // (3) Dialog „Blöcke erzeugen“, seit LLH-2418 (A2) unter „Mehr“.
+    await page.getByRole('button', { name: /^Mehr zum / }).click();
+    await page.getByRole('menuitem', { name: 'Blöcke erzeugen' }).click();
+    const erzeugen = await dialogSteht(page, 'Blöcke erzeugen');
     await measureTexte(erzeugen, 'dialog-erzeugen');
     await page.keyboard.press('Escape');
     await expect(erzeugen).toBeHidden();
@@ -251,12 +253,12 @@ for (const modus of ['light', 'dark'] as const) {
       ['seite-kopf', name],
       ['plan', 'Fußtrupp'],
       ['plan', 'Nord'],
-      ['plan', /· 2 offen$/],
-      ['plan', /· zu lange im Dienst$/],
-      ['plan', /· besetzt$/],
-      ['plan', /· unbesetzt$/],
+      ['plan', /(^|· )2 offen$/],
+      ['plan', /(^|· )zu lange im Dienst$/],
+      ['plan', /(^|· )besetzt$/],
+      ['plan', /(^|· )unbesetzt$/],
       ['plan', 'Hanna Messweg'],
-      ['plan', 'Schichten erzeugen'],
+      ['plan', 'Mehr'],
       ['dialog-erzeugen', 'Länge je Schicht'],
       ['kopf-bearbeiten', 'Höchstens im Dienst'],
       ['posten', 'Herkunft'],

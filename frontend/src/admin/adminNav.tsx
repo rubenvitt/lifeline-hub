@@ -14,6 +14,8 @@ import EinheitVorlagenTab from '../stammdaten/EinheitVorlagenTab';
 import SchichtmodelleTab from '../stammdaten/SchichtmodelleTab';
 import VerpflegungsplanTab from '../stammdaten/VerpflegungsplanTab';
 import OrganisationTab from '../stammdaten/OrganisationTab';
+import HelferGeraeteTab from '../stammdaten/HelferGeraeteTab';
+import { useBeantragtZahl } from '../stammdaten/useHelferGeraete';
 import SprechgruppenTab from '../stammdaten/SprechgruppenTab';
 import FuehrungsfunktionenTab from '../stammdaten/FuehrungsfunktionenTab';
 import UnterkunftRichtwerteTab from '../stammdaten/UnterkunftRichtwerteTab';
@@ -36,11 +38,19 @@ const ArchivSchluessel = lazy(() => import('../pages/einstellungen/ArchivSchlues
  * Sektions-Keys sind stabil, damit Deep-Links weiterfunktionieren.
  */
 
-interface AdminSektion {
+export interface AdminSektion {
   key: string;
   label: string;
   /** Ein ELEMENT, nicht `ReactNode`, damit sich die Sektion im Test rendern lässt. */
   element: ReactElement;
+  /**
+   * Zahl neben dem Menüeintrag (LLH-2393: beantragte Helfergeräte), als Hook, weil sie aus einer
+   * Abfrage kommt. Die Marke steht nur bei einer Zahl über null; `AdminLayout` ruft den Hook in
+   * `MenueZahl`, nie in einer Schleife.
+   */
+  useZahl?: () => number | undefined;
+  /** Was die Zahl zählt, für Vorleser („2 beantragt“); die Marke zeigt nur die Ziffer. */
+  zahlWort?: string;
 }
 
 interface AdminGruppe {
@@ -77,6 +87,14 @@ export const adminGruppen: AdminGruppe[] = [
       // LLH-1058: Mahlzeiten, aus denen die Verpflegung eines Einsatzes einen Tag anlegt.
       { key: 'verpflegungsplan', label: 'Verpflegungsplan', element: <VerpflegungsplanTab /> },
       { key: 'organisation', label: 'Organisation', element: <OrganisationTab /> },
+      // LLH-2393: Geräte der Helfer-App freischalten und der Org-QR; die Zahl nennt die beantragten.
+      {
+        key: 'helfergeraete',
+        label: 'Helfergeräte',
+        element: <HelferGeraeteTab />,
+        useZahl: useBeantragtZahl,
+        zahlWort: 'beantragt',
+      },
       { key: 'sprechgruppen', label: 'Sprechgruppen', element: <SprechgruppenTab /> },
       {
         key: 'fuehrungsfunktionen',

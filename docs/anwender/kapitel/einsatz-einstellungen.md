@@ -2,7 +2,7 @@
 titel: Einstellungen des Einsatzes und Module
 gruppen: [fuehrung]
 reihenfolge: 600
-quellen: [frontend/src/pages/EinsatzEinstellungenPage.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAllgemein.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzModule.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzAbloesung.tsx, frontend/src/pages/einstellungen/EinsatzGrenzwerte.tsx, frontend/src/abloesung/GrenzwerteModal.tsx, frontend/src/abloesung/grenzwerte.ts, src/routes/abloesung_schichtplan.rs, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx, frontend/src/pages/einstellungen/EinsatzBenachrichtigungen.tsx, frontend/src/pages/einstellungen/EinsatzUnterkunft.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/routes/unterkunft_richtwerte.rs, src/benachrichtigung/vorgabe.rs, src/benachrichtigung/aufloesung.rs, src/routes/lagekennzahl_wahl.rs, frontend/src/abloesung/SchichtmodellModal.tsx, src/routes/abloesung.rs, frontend/src/pages/einstellungen/optionen.ts, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/aufbewahrung/fristModell.ts, src/einsatz/berechtigung.rs, src/einsatz/kontext.rs, src/einsatz/effektiv.rs, src/einsatz/modul_override.rs, src/einsatz/repo.rs, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/components/vorgabeText.ts, src/routes/einsatz.rs, src/meldung/repo.rs, src/auftrag/repo.rs]
+quellen: [frontend/src/pages/EinsatzEinstellungenPage.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAllgemein.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzModule.tsx, frontend/src/pages/einstellungen/ModulEinstellungsListe.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzAbloesung.tsx, frontend/src/pages/einstellungen/EinsatzGrenzwerte.tsx, frontend/src/abloesung/GrenzwerteModal.tsx, frontend/src/abloesung/grenzwerte.ts, src/routes/abloesung_schichtplan.rs, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx, frontend/src/pages/einstellungen/EinsatzBenachrichtigungen.tsx, frontend/src/pages/einstellungen/EinsatzUnterkunft.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/routes/unterkunft_richtwerte.rs, src/benachrichtigung/vorgabe.rs, src/benachrichtigung/aufloesung.rs, src/routes/lagekennzahl_wahl.rs, frontend/src/abloesung/SchichtmodellModal.tsx, src/routes/abloesung.rs, frontend/src/pages/einstellungen/optionen.ts, frontend/src/einsatz/rollenVokabular.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/aufbewahrung/fristModell.ts, src/einsatz/berechtigung.rs, src/einsatz/kontext.rs, src/einsatz/effektiv.rs, src/einsatz/modul_override.rs, src/einsatz/repo.rs, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/components/vorgabeText.ts, src/routes/einsatz.rs, src/meldung/repo.rs, src/auftrag/repo.rs, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx]
 ---
 
 ## Überblick
@@ -74,7 +74,7 @@ Für Einsatzleitung und Führungspersonal:
 2. Um ein Schichtmodell der Organisation zu übernehmen, unter „Schichtmodell der Organisation“
    eines wählen und „Übernehmen“ wählen.
 3. Für eigene Werte „Werte ändern“ wählen (hat der Einsatz noch kein Schichtmodell: „Eigene
-   Werte setzen“), „Bezeichnung“, „Typ“ und Rhythmus bzw. „Wechselzeiten“ und „Mindestdauer“
+   Werte setzen“), „Bezeichnung“, „Typ“ und „Schichtlänge“ bzw. „Wechselzeiten“ und „Mindestdauer“
    eintragen, nach Bedarf unter „Vorwarnung … · Planungsvorlauf …“ beide Werte, und „Speichern“
    wählen.
 4. Soll der Einsatz ohne Schichtmodell arbeiten, „Vorgabe entfernen“ wählen. War das ein
@@ -82,6 +82,19 @@ Für Einsatzleitung und Führungspersonal:
 
 Jede Änderung gilt sofort, ohne Speichern-Leiste. Die App meldet „Vorgabe des Einsatzes
 gespeichert“.
+
+### Die Schichtlänge je Abschnitt vorgeben
+
+Für Einsatzleitung und Führungspersonal:
+
+1. Den Reiter „Ablösung“ öffnen. Unter „Schichtlänge je Abschnitt“ steht je Abschnitt seine
+   Schichtlänge, etwa „6 h · 2 laufend“, oder „keine Vorgabe“.
+2. Beim Abschnitt den Stift wählen, die Schichtlänge als Dauer eintragen (leer für keine Vorgabe)
+   und „Speichern“ wählen.
+
+Die Vorgabe eines Abschnitts geht der des Einsatzes vor. Laufende Schichten des Abschnitts, die
+ihr folgen, rechnen neu; Schichten mit eigener Schichtlänge bleiben (Kapitel
+[Ablösung](abloesung.md)).
 
 ### Dienst und Ruhe festlegen
 
@@ -191,7 +204,7 @@ eines vorgibt, sonst des Schichtmodells, das die Organisation als Vorgabe führt
 Einsatz anlegen“ nennt es in der Zeile „Schichtmodell: … (Vorgabe Vorlage)“ oder „Schichtmodell: …
 (Vorgabe)“. Hat weder die Vorlage noch die Organisation eines, hat der Einsatz keine Vorgabe. „Übernehmen“ kopiert ein Modell der
 Organisation; spätere Änderungen in den Stammdaten erreichen den Einsatz nicht. Ändert sich die
-Vorgabe, rechnen die laufenden Schichten neu, die ihr folgen. Entfernen lässt ihren Rhythmus
+Vorgabe, rechnen die laufenden Schichten neu, die ihr folgen. Entfernen lässt ihre Schichtlänge
 stehen, die Vorwarnung fällt auf 30 Minuten. Jede Änderung steht im Einsatztagebuch als
 Entscheidung. Ist das Modul Ablösung im Einsatz nicht freigegeben, zeigt der Reiter nur „Modul
 „Ablösung“ nicht freigegeben“.
@@ -300,8 +313,8 @@ die Organisation selbst ausblendet, bleibt auch mit Vorlage ausgeblendet.
   mit dieser Rolle. Hat der Einsatz keine aktive Einsatzleitung mehr, bestimmt ein System-Admin der
   Organisation dort eine neue ([Rechte im Einsatz](rechte-im-einsatz.md)).
 - „Ablösung“ ändern die Einsatzleitung und das Führungspersonal eines laufenden Einsatzes, wie
-  die Rhythmus-Vorgabe eines Abschnitts; ein System-Admin ohne Rolle im Einsatz sieht sie nur.
-  Das gilt für das Schichtmodell wie für „Dienst und Ruhe“.
+  die Schichtlänge eines Abschnitts; ein System-Admin ohne Rolle im Einsatz sieht sie nur.
+  Das gilt für das Schichtmodell, die Schichtlänge je Abschnitt und „Dienst und Ruhe“.
 - „Unterkunft“ ändern die Einsatzleitung, das Führungspersonal und System-Admins der
   Organisation des Einsatzes, solange er läuft; alle anderen sehen die Werte nur.
 - „Kennzahlen“ ändern die Einsatzleitung und das Führungspersonal eines laufenden Einsatzes, wie

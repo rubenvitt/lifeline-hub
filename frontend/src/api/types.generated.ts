@@ -1668,7 +1668,7 @@ export interface components {
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
          * @enum {string}
          */
-        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "adapter";
+        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_angefordert" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "adapter";
         /**
          * @description Nutzlast des Live-Ereignisses `benachrichtigung` (Einsatz-Strom) und
          *     `org_benachrichtigung` (Org-Kanal). Nur Kennungen und Kataloge (F01): den Text holt der
@@ -4915,6 +4915,19 @@ export interface components {
             url: string | null;
         };
         /**
+         * @description Stand des gültigen Org-QR (`GET /api/helper-devices/invitations`): wann er erstellt wurde und
+         *     wie oft er eingelöst ist. Den Code trägt nur die Antwort auf das Anlegen.
+         */
+        HelferGeraetEinladungStand: {
+            /** @description Erstellt, UTC im SQLite-Format. */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Wie oft ein Antrag den Code eingelöst hat.
+             */
+            redemptions: number;
+        };
+        /**
          * @description Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn
          *     und führende Stelle, kein weiterer Einsatzkopf.
          */
@@ -4976,8 +4989,15 @@ export interface components {
             enrollment_open: boolean;
             helpers: components["schemas"]["HelferAnzeige"][];
             invitation?: components["schemas"]["HelferEinladungAnzeige"] | null;
+            /** @description Nur am Spiegel: Name der führenden Gegenstelle. */
+            led_by?: string | null;
             /** @description „Auch Personen orten“ der Organisation; die Leitung ordnet nur dann Personen zu. */
             person_tracking_allowed: boolean;
+            /**
+             * @description Eine Anmeldung aus der App lässt sich vermitteln: an einem eigenen Einsatz immer, an einem
+             *     Spiegel nur, wenn die Heimat sie vermitteln kann (`vermittlung::hub::is_vermittelbar`).
+             */
+            relay_supported: boolean;
             /**
              * @description „Ortung im Einsatz“ der Organisation; aus, gibt es Einladung und Anmeldung trotzdem, nur
              *     ohne Ortung (LLH-2391).
