@@ -308,6 +308,61 @@ MUST NOT eine weitere Stufe oder Einstufung bilden.
 - **WHEN** Person B den Hinweis „Ablösende Einheit“ abgeschaltet hat
 - **THEN** erhält B dafür keine Benachrichtigung, den Alarm „Ablösung fällig“ aber weiter
 
+### Requirement: Wechsel fällig
+
+Zur geplanten Zeit eines Wechsels an einer UHS und eines Beginns oder Endes einer Pause im
+Schichtplan SHALL jeder mit dem Modul Ablösung einen Hinweis „Wechsel fällig“ erhalten (Art
+`plan_wechsel_faellig`, LLH-2277), vom Erinnerungs-Scheduler, gebündelt je Zeitpunkt über den
+Bezug `schichtplan_wechsel` (Spec `kraefte-schichtplan`, „Ein Hinweis je Zeitpunkt“). Die
+Detailzeile MUST zählen, was zum Zeitpunkt wechselt („RTW 1, 1 UHS, 1 Pause, 1400“, „2 Einheiten,
+2 Pausen, 1400“); der Sprung MUST in die Wechsel-Leiste auf den Zeitpunkt führen. Je Zeitpunkt
+MUST höchstens ein Hinweis entstehen, auch über einen Neustart hinweg. Wechselt zum selben
+Zeitpunkt laut Plan eine Einheit mit offener Schicht oder hat die Ablösung ihn schon gemeldet,
+MUST der Zeitpunkt sich nur über deren Vorwarnung bzw. Fälligkeit melden. Ein Zeitpunkt, der
+länger als 60 Minuten zurückliegt, MUST NOT sich nachmelden. Ist am Zeitpunkt kein Wechsel an UHS
+und Pause mehr offen, MUST der Hinweis für alle erledigt sein. Eine Vorwarnung gibt es nicht.
+
+#### Scenario: UHS und Pause um 14:00
+- **WHEN** um 14:00 an der „UHS Nord“ ein Block beginnt, eine Pause endet und keine Einheit laut Plan wechselt
+- **THEN** erhalten alle mit dem Modul Ablösung um 14:00 genau einen Hinweis „Wechsel fällig“ mit „1 UHS, 1 Pause, 1400“ und Sprung auf den Zeitpunkt in der Wechsel-Leiste
+
+#### Scenario: Zusammen mit einer Einheit
+- **WHEN** um 14:00 zusätzlich „RTW 1“ laut Plan wechselt und die Vorwarnung der Ablösung ausgelöst hat
+- **THEN** entsteht kein Hinweis „Wechsel fällig“; die Vorwarnung nennt den Zeitpunkt
+
+#### Scenario: Nach einem Neustart
+- **WHEN** der Server um 15:30 wieder läuft und der Wechsel um 14:00 noch offen und nicht gemeldet ist
+- **THEN** entsteht kein Hinweis; die Leiste zeigt den Zeitpunkt als „überfällig“
+
+#### Scenario: Wechsel vollzogen
+- **WHEN** an der UHS und in der Pause alle Wechsel des Zeitpunkts 14:00 vollzogen sind
+- **THEN** ist der Hinweis „Wechsel fällig“ für alle erledigt
+
+### Requirement: Dienst zu lang
+
+Ist die laufende Dienststrecke einer Einheit echt länger als der Höchstdienst des Schichtplans
+(Vorgabe 12 h), SHALL jeder mit dem Modul Ablösung einen Hinweis „Dienst zu lang“ (Art
+`dienst_zu_lang`, LLH-2277) erhalten, vom Erinnerungs-Scheduler, mit Bezug auf die Einheit und
+ihrem Namen als Detail. Die Strecke MUST nach derselben Regel wie die Einstufung der
+Kräfte-Zeitachse entstehen (Spec `kraefte-zeitachse`): eine Lücke trennt nur, wenn sie größer als
+null und mindestens die Mindestruhe ist. Je Strecke MUST genau ein Hinweis entstehen, auch über
+einen Neustart hinweg; erst eine neue Strecke meldet wieder. Aufgelöste Einheiten, abgeschlossene
+und gespiegelte Einsätze MUST still bleiben. „Ruhe zu kurz“ MUST NOT benachrichtigen; beide
+Einstufungen stehen in der Alarmzeile (Spec `lage-alarmzeile`). „Ablösung fällig“ bleibt daneben
+unverändert.
+
+#### Scenario: Über dem Höchstdienst
+- **WHEN** der 1. Zug seit 06:00 im Dienst ist und der Höchstdienst 12 h beträgt
+- **THEN** erhalten alle mit dem Modul Ablösung um 18:01 genau einen Hinweis „Dienst zu lang“ mit „1. Zug“, um 18:00 noch keinen
+
+#### Scenario: Kurze Ruhe trennt nicht
+- **WHEN** der 1. Zug von 06:00 bis 12:00 und ab 14:00 im Dienst ist und die Mindestruhe 8 h beträgt
+- **THEN** zählt die Strecke ab 06:00, und um 18:01 entsteht der Hinweis; ein weiterer Takt erzeugt keinen zweiten
+
+#### Scenario: Ruhe zu kurz
+- **WHEN** eine Einheit nach zwei Stunden Ruhe wieder eintrifft und die Mindestruhe 8 h beträgt
+- **THEN** entsteht keine Benachrichtigung; die Alarmzeile nennt „Ruhe zu kurz“ mit der Einheit
+
 ### Requirement: Auftrag erteilt
 
 Wird ein Auftrag erteilt, SHALL jeder Nutzer, der zu einem Empfänger des Auftrags gehört
@@ -548,6 +603,28 @@ Ersteller und die Nutzer von S4 einen Hinweis mit dem neuen Status erhalten.
 - **WHEN** eine Nachforderung von Person A über zwei Einheiten an die Leitstelle auf eingetroffen wechselt
 - **THEN** erhalten A und S4 einen Hinweis „Nachforderung eingetroffen“ mit der Zeile „2× an Leitstelle“
 
+### Requirement: Nachforderung überfällig
+
+Ist eine Nachforderung zugesagt oder unterwegs und ihr erwartetes Eintreffen verstrichen, SHALL
+ihr Ersteller und die Nutzer von S4 einen Hinweis „Nachforderung überfällig“ (Art
+`nachforderung_ueberfaellig`, LLH-2277) erhalten, vom Erinnerungs-Scheduler, mit Bezug auf die
+Nachforderung und Sprung zur Liste der Nachforderungen. Je erwarteter Zeit MUST genau ein Hinweis
+entstehen; der Merker an der Nachforderung hält die gemeldete Zeit, so meldet eine neu
+eingetragene Zeit beim Verstreichen wieder. Eine eingetroffene oder abgelehnte Nachforderung MUST
+NOT melden. Der Hinweis MUST NOT zusätzlich als „Erinnerung fällig“ erscheinen.
+
+#### Scenario: Eintreffen verstrichen
+- **WHEN** eine Nachforderung von Person A um 13:00 mit erwartetem Eintreffen 14:00 zugesagt ist und es 14:01 wird
+- **THEN** erhalten A und S4 genau einen Hinweis „Nachforderung überfällig“
+
+#### Scenario: Neue erwartete Zeit
+- **WHEN** danach jemand das erwartete Eintreffen auf 15:00 setzt und auch 15:00 verstreicht
+- **THEN** erhalten A und S4 genau einen weiteren Hinweis
+
+#### Scenario: Eingetroffen
+- **WHEN** die Nachforderung vor 14:00 auf eingetroffen wechselt
+- **THEN** entsteht kein Hinweis „Nachforderung überfällig“
+
 ### Requirement: Neue Gefahr
 
 Wird eine Gefahr neu eingetragen, SHALL jeder mit dem Modul Lagekarte einen Hinweis „Neue Gefahr“
@@ -598,9 +675,15 @@ wirksame Rückmeldefrist (Einsatz vor Organisation vor 60 Minuten), SHALL jeder,
 Meldungen bearbeiten darf, einen Hinweis „Rückmeldung überfällig“ mit der Einheit erhalten (Katalog
 LLH-1142 E1, LLH-1425). Die Prüfung macht der Erinnerungs-Scheduler. Je Überfälligkeit MUST genau
 ein Hinweis entstehen, nicht einer je Takt; erst eine neue Rückmeldung, die ihrerseits überfällig
-wird, löst den nächsten aus. Einheiten ohne jede Rückmeldung, aufgelöste Einheiten und
-abgeschlossene Einsätze MUST still bleiben. Beim Import der Demo-Daten gelten schon überfällige
-Rückmeldungen als gemeldet.
+wird, löst den nächsten aus. Hat eine Einheit keine an sie gebundene Meldung, SHALL die Frist ab
+dem Eintreffen ihrer offenen Einsatzperiode in der Kräfte-Zeitachse laufen (LLH-2277): ab
+Eintreffen plus Frist ist sie überfällig wie nach einer Rückmeldung, mit demselben Hinweis, je
+Eintreffen genau einmal; vorher und ohne Eintreffen (nur alarmiert) bleibt sie „keine
+Rückmeldung“ und MUST still bleiben. Sobald eine Rückmeldung vorliegt, gilt die Frist ab ihr.
+Kräfteübersicht, Überblick und Alarmzeile (auch am Lagemonitor) MUST dieselbe Regel zeigen; `GET …/reports/check-ins`
+liefert dafür `seit_eintreffen` (`einheit_id`, `eintreffen_at`, `faellig_at`). Aufgelöste
+Einheiten und abgeschlossene Einsätze MUST still bleiben. Beim Import der Demo-Daten gelten schon
+überfällige Rückmeldungen als gemeldet, auch die ab dem Eintreffen.
 
 #### Scenario: Frist überschritten
 - **WHEN** der 1. Zug sich um 08:00 zurückgemeldet hat, die Frist 60 Minuten beträgt und es 09:00 wird
@@ -613,6 +696,14 @@ Rückmeldungen als gemeldet.
 #### Scenario: Neue Rückmeldung
 - **WHEN** der 1. Zug sich um 10:00 erneut zurückmeldet und bis 11:00 nichts mehr kommt
 - **THEN** entsteht um 11:00 genau ein neuer Hinweis
+
+#### Scenario: Ohne Rückmeldung ab dem Eintreffen
+- **WHEN** der 2. Zug um 08:00 eintrifft, sich nie zurückmeldet und die Frist 60 Minuten beträgt
+- **THEN** steht er bis 09:00 als „keine Rückmeldung“, und um 09:00 erhalten alle, die Meldungen bearbeiten, genau einen Hinweis „Rückmeldung überfällig“ mit „2. Zug“
+
+#### Scenario: Nur alarmiert
+- **WHEN** der 3. Zug seit drei Stunden alarmiert, aber nicht eingetroffen ist und sich nie zurückgemeldet hat
+- **THEN** entsteht kein Hinweis, und er steht als „keine Rückmeldung“
 
 ### Requirement: Einheit oder Fahrzeug wieder verfügbar
 
@@ -655,6 +746,29 @@ Hinweis erhalten. Wer ihn nicht lesen darf, MUST NOT von ihm erfahren.
 #### Scenario: Neuer Einsatz
 - **WHEN** ein Einsatz angelegt wird, den Führungskraft F lesen darf und Führungskraft G nicht
 - **THEN** erhält F einen Hinweis „Neuer Einsatz“, G nicht
+
+### Requirement: Kopplung läuft ab
+
+60 Minuten vor dem Ablauf einer eingelösten Gerätekopplung eines laufenden Einsatzes SHALL die
+Einsatzleitung einen Hinweis „Kopplung läuft ab“ (Art `kopplung_laeuft_ab`, LLH-2277) erhalten,
+vom Erinnerungs-Scheduler, mit Bezug `geraet_kopplung`, der Gerätebezeichnung als Detail und
+Sprung zu Einstellungen → Geräte. Je Ablaufzeit MUST genau ein Hinweis entstehen, auch über einen
+Neustart hinweg. Verlängern oder Widerrufen MUST den Hinweis für alle erledigen; nach dem
+Verlängern MUST die neue Ablaufzeit 60 Minuten vorher wieder melden. Kopplungen der Helfer-App
+MUST NOT so melden; für sie bleibt ihre Warnung im Einsatztagebuch 30 Minuten vor dem Ablauf. Nie
+eingelöste Kopplungen und gespiegelte Einsätze MUST still bleiben.
+
+#### Scenario: Eine Stunde vor dem Ablauf
+- **WHEN** die Kopplung „Tablet 1“ um 18:00 abläuft
+- **THEN** erhält die Einsatzleitung ab 17:00 genau einen Hinweis „Kopplung läuft ab“ mit „Tablet 1“ und Sprung zu den Geräten
+
+#### Scenario: Verlängert
+- **WHEN** die Einsatzleitung die Kopplung um 17:10 bis 20:00 verlängert
+- **THEN** ist der Hinweis für alle erledigt, und ab 19:00 kommt genau ein neuer
+
+#### Scenario: Helfer-App
+- **WHEN** die Kopplung einer Helfer-App in 60 Minuten abläuft
+- **THEN** entsteht kein Hinweis „Kopplung läuft ab“
 
 ### Requirement: Gemeinsames Budget und Bündelung
 

@@ -1096,7 +1096,7 @@ pub async fn laden(
 
 /// Nicht gestrichene Ereignisse aller Kräfte einer Spalte, gruppiert nach Kraft-ID.
 async fn gruppiert(
-    pool: &SqlitePool,
+    pool: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
     spalte: &str,
 ) -> Result<Vec<(i64, Vec<Ereignis>)>, AppError> {
@@ -1128,7 +1128,7 @@ async fn gruppiert(
 
 /// Perioden je Einheit des Einsatzes (nur Einheiten mit Ereignissen) — für das Meldebild.
 pub async fn perioden_einheiten(
-    pool: &SqlitePool,
+    pool: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
 ) -> Result<Vec<EinheitPerioden>, AppError> {
     Ok(gruppiert(pool, einsatz_id, "einheit_id")
@@ -1143,7 +1143,7 @@ pub async fn perioden_einheiten(
 
 /// Perioden je Person des Einsatzes (nur Personen mit Ereignissen) — für die Personal-Seite.
 pub async fn perioden_personal(
-    pool: &SqlitePool,
+    pool: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
 ) -> Result<Vec<PersonPerioden>, AppError> {
     Ok(gruppiert(pool, einsatz_id, "personal_id")

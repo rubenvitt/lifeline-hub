@@ -11,10 +11,19 @@
  *   (ein Zustand, eine Rolle; Meldebild und Überblick lesen dieselbe Karte).
  * - `keine`: „—", `alarm` — noch nie eine Rückmeldung. NUR diese zählt die Kachel
  *   „keine Rückmeldung".
+ *
+ * Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen der offenen Periode (LLH-2277,
+ * `seit_eintreffen` der Antwort): nach ihr ist die Einheit `ueberfaellig` wie nach einer
+ * Rückmeldung, davor `keine`.
  */
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import type { LetzteRueckmeldung, MeldungMeldeweg, Rueckmeldungen } from '../api/types';
+import type {
+  LetzteRueckmeldung,
+  MeldungMeldeweg,
+  RueckmeldungSeitEintreffen,
+  Rueckmeldungen,
+} from '../api/types';
 import type { Statusrolle } from '../theme/statusFarben';
 
 dayjs.extend(utc);
@@ -42,12 +51,28 @@ export const MELDEWEG_WORT: Record<MeldungMeldeweg, string> = {
   sonstige: 'Sonstige',
 };
 
-/** Zustand einer (möglicherweise fehlenden) letzten Rückmeldung zum Zeitpunkt `jetzt`. */
+/** Die Frist, die gilt: ab der letzten Rückmeldung, ohne sie ab dem Eintreffen (LLH-2277). */
+function frist(
+  r: LetzteRueckmeldung | null | undefined,
+  seit: RueckmeldungSeitEintreffen | null | undefined,
+): { faellig_at: string } | null {
+  return r ?? seit ?? null;
+}
+
+/**
+ * Zustand einer (möglicherweise fehlenden) letzten Rückmeldung zum Zeitpunkt `jetzt`. `seit`:
+ * ohne Rückmeldung die Frist ab dem Eintreffen; vor ihrem Ablauf bleibt es `keine`.
+ */
 export function rueckmeldungZustand(
   r: LetzteRueckmeldung | null | undefined,
   jetzt: Dayjs,
+  seit?: RueckmeldungSeitEintreffen | null,
 ): RueckmeldungZustand {
-  if (!r) return 'keine';
+  if (!r) {
+    if (!seit) return 'keine';
+    const f = dayjs.utc(seit.faellig_at);
+    return f.isValid() && f.valueOf() <= jetzt.valueOf() ? 'ueberfaellig' : 'keine';
+  }
   const faellig = dayjs.utc(r.faellig_at);
   if (!faellig.isValid()) return 'ueberfaellig';
   return faellig.valueOf() <= jetzt.valueOf() ? 'ueberfaellig' : 'aktuell';
@@ -60,9 +85,11 @@ export function rueckmeldungZustand(
 export function rueckmeldungUeberfaelligSeit(
   r: LetzteRueckmeldung | null | undefined,
   jetzt: Dayjs,
+  seit?: RueckmeldungSeitEintreffen | null,
 ): number | null {
-  if (!r) return null;
-  const faellig = dayjs.utc(r.faellig_at);
+  const f = frist(r, seit);
+  if (!f) return null;
+  const faellig = dayjs.utc(f.faellig_at);
   if (!faellig.isValid()) return null;
   return Math.max(0, Math.floor((jetzt.valueOf() - faellig.valueOf()) / 60_000));
 }
@@ -72,6 +99,13 @@ export function rueckmeldungJeEinheit(
   daten: Rueckmeldungen | null | undefined,
 ): Map<number, LetzteRueckmeldung> {
   return new Map((daten?.einheiten ?? []).map((r) => [r.bezug_id, r]));
+}
+
+/** Frist ab dem Eintreffen je Einheit-id (LLH-2277). Leere Map ohne Daten. */
+export function seitEintreffenJeEinheit(
+  daten: Rueckmeldungen | null | undefined,
+): Map<number, RueckmeldungSeitEintreffen> {
+  return new Map((daten?.seit_eintreffen ?? []).map((s) => [s.einheit_id, s]));
 }
 
 function juenger(a: LetzteRueckmeldung, b: LetzteRueckmeldung): LetzteRueckmeldung {

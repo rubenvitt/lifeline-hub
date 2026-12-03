@@ -46,6 +46,30 @@ pub async fn tick_einmal(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>
         crate::meldung::rueckmeldung::ueberfaellige_melden(pool, live, jetzt),
     )
     .await;
+    // Dienst zu lang (LLH-2277): je Dienststrecke einer Einheit einmal an die Ablösung.
+    isoliert(
+        "Dienststrecke",
+        crate::zeitachse::einstufung::zu_lange_melden(pool, live, jetzt),
+    )
+    .await;
+    // Nachforderung überfällig (LLH-2277): je erwarteter Zeit einmal an Ersteller und S4.
+    isoliert(
+        "Nachforderung",
+        crate::nachforderung::benachrichtigung::ueberfaellige_melden(pool, live, jetzt),
+    )
+    .await;
+    // Wechsel an UHS und Pause fällig (LLH-2277): je Zeitpunkt einmal an die Ablösung.
+    isoliert(
+        "Planwechsel",
+        crate::abloesung::schichtplan::hinweis::faellige_melden(pool, live, jetzt),
+    )
+    .await;
+    // Kopplung läuft ab (LLH-2277): je Ablaufzeit eines Geräts einmal an die Einsatzleitung.
+    isoliert(
+        "Kopplungsablauf",
+        crate::geraet::ablauf::vorwarnen(pool, live, jetzt),
+    )
+    .await;
     let jetzt_s = crate::zeit::formatiere_utc(jetzt);
     let faellige = match repo::faellige_zum_ausloesen(pool, &jetzt_s).await {
         Ok(v) => v,

@@ -38,6 +38,7 @@ function br(over: Partial<BrListenEintrag> = {}): BrListenEintrag {
     belegung: { einheiten: 0, fahrzeuge: 0, laengste_seit_at: null },
     einheit_ids: [],
     abrufe: [],
+    wartezeit_schwelle_min: 120,
     ...over,
   };
 }

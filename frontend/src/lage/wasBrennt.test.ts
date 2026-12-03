@@ -21,6 +21,7 @@ function ruhig(): WasBrenntQuellen {
     kritisch: { zustand: 'daten', wert: [] },
     rueckmeldung: { zustand: 'daten', wert: [] },
     ausfall: { zustand: 'daten', wert: [] },
+    dienst: { zustand: 'daten', wert: { zuLang: [], ruheZuKurz: [] } },
   };
 }
 
@@ -155,7 +156,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
     ]);
   });
 
-  it('alle zehn Arten in der Folge der Spec', () => {
+  it('alle zwölf Arten in der Folge der Spec', () => {
     const q: WasBrenntQuellen = {
       meldungen: {
         zustand: 'daten',
@@ -168,6 +169,10 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
       kritisch: { zustand: 'daten', wert: [{ id: 1, name: 'EA' }] },
       rueckmeldung: { zustand: 'daten', wert: [{ id: 1, name: 'T', seitMin: 5 }] },
       ausfall: { zustand: 'daten', wert: [{ id: 1, name: 'T' }] },
+      dienst: {
+        zustand: 'daten',
+        wert: { zuLang: [{ id: 1, name: 'T' }], ruheZuKurz: [{ id: 2, name: 'U' }] },
+      },
     };
     expect(wasBrennt(q, JETZT).eintraege.map((e) => e.art)).toEqual([
       'sofort',
@@ -180,7 +185,22 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
       'dringend',
       'erinnerung',
       'nachforderung',
+      'zu_lang',
+      'ruhe_zu_kurz',
     ]);
+  });
+
+  it('Dienstzeiten in der Rolle Achtung, mit Namen (LLH-2277)', () => {
+    const q: WasBrenntQuellen = {
+      ...ruhig(),
+      dienst: {
+        zustand: 'daten',
+        wert: { zuLang: [{ id: 3, name: 'Florian 1' }], ruheZuKurz: [] },
+      },
+    };
+    const [e] = wasBrennt(q, JETZT).eintraege;
+    expect(e).toMatchObject({ art: 'zu_lang', rolle: 'achtung', text: 'zu lang: Florian 1' });
+    expect(e.bezug).toEqual([3]);
   });
 
   it('gescheiterte Quelle: unvollständig, nie Ruhe', () => {

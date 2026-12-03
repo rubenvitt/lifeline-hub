@@ -4,10 +4,11 @@
 //! **Was überfällig heißt:** dasselbe wie im Meldebild (LFH-610, `frontend/src/meldungen/
 //! rueckmeldung.ts`): die jüngste an die Einheit gebundene Meldung ([`repo::letzte_je_einheit`],
 //! ohne aufgelöste Einheiten) plus die wirksame Rückmeldefrist (Einsatz vor Organisation vor
-//! [`super::RUECKMELDUNG_FRIST_DEFAULT_MIN`]) liegt nicht nach `jetzt`. Eine Einheit, die sich
-//! noch nie zurückgemeldet hat, ist nicht überfällig, sondern „keine Rückmeldung“ (Kachel im
-//! Meldebild); sie meldet nichts, denn ohne Rückmeldung gibt es keinen Zeitpunkt, ab dem die Frist
-//! liefe. Direkt an einen Abschnitt gebundene Meldungen melden ebenfalls nichts: die Rückmeldung
+//! [`super::RUECKMELDUNG_FRIST_DEFAULT_MIN`]) liegt nicht nach `jetzt`. Hat sich eine Einheit noch
+//! nie zurückgemeldet, läuft die Frist ab dem Eintreffen ihrer offenen Einsatzperiode in der
+//! Kräfte-Zeitachse ([`seit_eintreffen`], LLH-2277); bis dahin steht sie als „keine Rückmeldung“.
+//! Ohne Eintreffen (nur alarmiert) erwartet niemand eine Rückmeldung, sie meldet nichts. Direkt an
+//! einen Abschnitt gebundene Meldungen melden nichts: die Rückmeldung
 //! eines Abschnitts rechnet der Client über den Teilbaum aus denen seiner Einheiten, ein eigener
 //! Hinweis wiederholte sie.
 //!
@@ -17,7 +18,9 @@
 //! `lagebesprechung::ankuendigung`). Ein weiterer Takt oder ein paralleler Lauf findet ihn
 //! gesetzt. Kommt eine neue Rückmeldung, ist die jüngste eine andere Meldung: ihre spätere
 //! Überfälligkeit meldet wieder. Eine längere Frist macht eine schon gemeldete Überfälligkeit nicht
-//! rückgängig; eine nachgereichte ältere Meldung ändert die jüngste nicht.
+//! rückgängig; eine nachgereichte ältere Meldung ändert die jüngste nicht. Für eine Einheit ohne
+//! Rückmeldung hält `rueckmeldung_ueberfaellig_eintreffen_at` das Eintreffen, ab dem die gemeldete
+//! Frist lief; ein neues Eintreffen (nach Ablösung oder Entlassung) meldet wieder.
 //!
 //! **An wen:** wer im Einsatz Meldungen bearbeiten kann (`Adressat::ModulSchreiber("meldungen")`,
 //! wie der Eingang einer Meldung ohne Empfängerfunktion): die Rückmeldungen liest nur, wer das
@@ -27,7 +30,7 @@
 
 use chrono::{DateTime, Utc};
 use sqlx::{SqliteConnection, SqlitePool};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::repo;
 use crate::benachrichtigung::{
@@ -64,6 +67,38 @@ fn frist_aus(
         .unwrap_or(super::RUECKMELDUNG_FRIST_DEFAULT_MIN)
 }
 
+/// Einheiten ohne jede gebundene Meldung, deren offene Einsatzperiode ein Eintreffen trägt, mit
+/// diesem Eintreffen (LLH-2277); ohne aufgelöste Einheiten, nach Kennung geordnet.
+pub async fn seit_eintreffen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<Vec<(i64, String)>, AppError> {
+    let ohne: HashSet<i64> = sqlx::query_scalar(
+        "SELECT e.id FROM einsatz_einheit e \
+         WHERE e.einsatz_id = ? AND e.aufgeloest_at IS NULL \
+           AND NOT EXISTS (SELECT 1 FROM meldung m WHERE m.einheit_id = e.id)",
+    )
+    .bind(einsatz_id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
+    if ohne.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(
+        crate::zeitachse::repo::perioden_einheiten(&mut *conn, einsatz_id)
+            .await?
+            .into_iter()
+            .filter(|p| ohne.contains(&p.einheit_id))
+            .filter_map(|p| {
+                crate::zeitachse::perioden::offenes_eintreffen(&p.perioden)
+                    .map(|e| (p.einheit_id, e.to_string()))
+            })
+            .collect(),
+    )
+}
+
 /// Merkt die zum Zeitpunkt `jetzt` schon überfälligen Rückmeldungen eines Einsatzes als
 /// gemeldet, OHNE zu melden; liefert ihre Zahl. Für einen Bestand, der auf einmal entsteht
 /// (Demo-Import, `demo::import`, D10 „kein Alarm auf Vorrat“): sonst meldete der erste Takt
@@ -89,6 +124,21 @@ pub async fn vormerken_tx(
         )
         .bind(r.meldung_id)
         .bind(r.bezug_id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+    }
+    for (einheit_id, eintreffen) in seit_eintreffen(&mut *conn, einsatz_id).await? {
+        if !ist_ueberfaellig(&faellig_at(&eintreffen, frist), jetzt) {
+            continue;
+        }
+        anzahl += sqlx::query(
+            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_eintreffen_at = ? \
+             WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(&eintreffen)
+        .bind(einheit_id)
         .bind(einsatz_id)
         .execute(&mut *conn)
         .await?
@@ -138,7 +188,8 @@ async fn melden_fuer(
     jetzt: DateTime<Utc>,
 ) -> Result<usize, AppError> {
     let letzte = repo::letzte_je_einheit(pool, einsatz_id).await?;
-    if letzte.is_empty() {
+    let ohne = seit_eintreffen(&mut *pool.acquire().await?, einsatz_id).await?;
+    if letzte.is_empty() && ohne.is_empty() {
         return Ok(0);
     }
     let frist = frist_min(pool, einsatz_id, org_id).await?;
@@ -176,20 +227,41 @@ async fn melden_fuer(
         if !gemerkt {
             continue;
         }
-        melden(
-            pool,
-            live,
-            Anlass::neu(
-                einsatz_id,
-                BenachrichtigungArt::RueckmeldungUeberfaellig,
-                Bezug::neu(BenachrichtigungBezugTyp::Einheit, r.bezug_id),
-            )
-            .an(Adressat::ModulSchreiber("meldungen")),
-        )
-        .await;
+        melden(pool, live, anlass(einsatz_id, r.bezug_id)).await;
         anzahl += 1;
     }
+    // Ohne jede Rückmeldung ab dem Eintreffen (LLH-2277), gleich gemerkt und gemeldet.
+    for (einheit_id, eintreffen) in ohne {
+        if !ist_ueberfaellig(&faellig_at(&eintreffen, frist), jetzt) {
+            continue;
+        }
+        let gemerkt = sqlx::query(
+            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_eintreffen_at = ?1 \
+             WHERE id = ?2 AND einsatz_id = ?3 \
+               AND rueckmeldung_ueberfaellig_eintreffen_at IS NOT ?1",
+        )
+        .bind(&eintreffen)
+        .bind(einheit_id)
+        .bind(einsatz_id)
+        .execute(pool)
+        .await?
+        .rows_affected()
+            == 1;
+        if gemerkt {
+            melden(pool, live, anlass(einsatz_id, einheit_id)).await;
+            anzahl += 1;
+        }
+    }
     Ok(anzahl)
+}
+
+fn anlass(einsatz_id: i64, einheit_id: i64) -> Anlass {
+    Anlass::neu(
+        einsatz_id,
+        BenachrichtigungArt::RueckmeldungUeberfaellig,
+        Bezug::neu(BenachrichtigungBezugTyp::Einheit, einheit_id),
+    )
+    .an(Adressat::ModulSchreiber("meldungen"))
 }
 
 #[cfg(test)]

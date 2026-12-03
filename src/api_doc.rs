@@ -467,6 +467,7 @@ use utoipa::OpenApi;
         crate::meldung::MeldungKennzahlen,
         crate::meldung::LetzteRueckmeldung,
         crate::meldung::RueckmeldungenAnzeige,
+        crate::meldung::RueckmeldungSeitEintreffen,
         crate::meldung::MeldungStatus,
         crate::meldung::Meldungsart,
         crate::nachforderung::NachforderungAnzeige,

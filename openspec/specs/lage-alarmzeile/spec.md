@@ -25,7 +25,8 @@ Die Alarmzeile SHALL je Art einen Eintrag in der Alarmrolle zeigen, sobald die A
 einmal vorliegt:
 - offene Sofortmeldungen, ab Eingang
 - Meldungen mit überfälliger Bestätigung
-- Einheiten mit überfälliger Rückmeldung
+- Einheiten mit überfälliger Rückmeldung, ohne jede Rückmeldung ab Eintreffen plus Frist
+  (Spec `benachrichtigungen`, „Rückmeldung überfällig“, LLH-2277)
 - Einheiten mit Ausfall
 - Vermisste
 - Abschnitte mit dem Lagezustand „kritisch“
@@ -64,12 +65,19 @@ Baumfolge des Meldebilds MUST dafür nicht gelten.
 
 ### Requirement: Quellen in der Achtungsrolle
 Die Alarmzeile SHALL in der Achtungsrolle zeigen: offene dringende Meldungen, fällige
-Erinnerungen und überfällige Nachforderungen. Abschnitte im Lagezustand „angespannt“ MUST NOT in
-der Zeile stehen.
+Erinnerungen, überfällige Nachforderungen und, je Einstufung der laufenden Dienststrecke (Spec
+`kraefte-zeitachse`), Einheiten mit „zu lang“ und mit „Ruhe zu kurz“ (LLH-2277), als „zu lang:
+<Einheiten>“ und „Ruhe zu kurz: <Einheiten>“ in der Folge der Einheitenliste, ohne aufgelöste
+Einheiten. Ihre Quelle heißt „Dienstzeiten“ und hängt am Modul Einheiten. Abschnitte im
+Lagezustand „angespannt“ MUST NOT in der Zeile stehen.
 
 #### Scenario: Fällige Erinnerung
 - **WHEN** eine Erinnerung fällig und noch offen ist
 - **THEN** steht „1 Erinnerung fällig“ in der Achtungsrolle in der Zeile
+
+#### Scenario: Dienst zu lang
+- **WHEN** die Vorgaben 12 h / 8 h gelten und der 1. Zug seit 13 Stunden ohne ausreichende Ruhe im Dienst ist
+- **THEN** steht „zu lang: 1. Zug“ in der Achtungsrolle in der Zeile, auf Überblick, Lagebild und Lagemonitor
 
 #### Scenario: Angespannter Abschnitt
 - **WHEN** ein Abschnitt den Lagezustand „angespannt“ trägt und sonst nichts vorliegt
@@ -79,7 +87,7 @@ der Zeile stehen.
 Die Alarmzeile SHALL alle Einträge der Alarmrolle vor allen Einträgen der Achtungsrolle zeigen.
 Innerhalb einer Rolle MUST die Folge fest sein: Sofortmeldungen, Bestätigung überfällig, Vermisste,
 kritische Abschnitte, Rückmeldung überfällig, Ausfall, Aufträge überfällig; dann dringende
-Meldungen, fällige Erinnerungen, überfällige Nachforderungen.
+Meldungen, fällige Erinnerungen, überfällige Nachforderungen, „zu lang“, „Ruhe zu kurz“.
 
 #### Scenario: Rot vor Gelb
 - **WHEN** eine fällige Erinnerung und ein überfälliger Auftrag vorliegen
@@ -124,7 +132,8 @@ melden.
 ### Requirement: Sprung zur Stelle
 Jeder Eintrag in Überblick und Lagebild SHALL ein Link zu der Stelle sein, an der die Art bearbeitet
 wird: Meldungen, Meldebild, Personen mit Status „vermisst“, Einsatzabschnitte, Aufträge,
-Erinnerungen oder Nachforderungen. Auf dem Lagemonitor MUST die Zeile ohne Bedienung bleiben.
+Erinnerungen oder Nachforderungen; „zu lang“ und „Ruhe zu kurz“ führen wie Rückmeldung und
+Ausfall in die Kräfteübersicht, bei einer Einheit in ihren Seitenblick. Auf dem Lagemonitor MUST die Zeile ohne Bedienung bleiben.
 
 #### Scenario: Sprung zu den Vermissten
 - **WHEN** jemand im Lagebild auf „1 vermisst“ klickt

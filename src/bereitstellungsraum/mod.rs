@@ -234,6 +234,9 @@ pub struct BrListenEintrag {
     /// der Ablösung nennt daraus „abgerufen“ beim Ablöser. Abgeleitet wie im Detail
     /// ([`belegung_repo::abruf_je_objekt`]), nicht gespeichert.
     pub abrufe: Vec<BrEinheitAbruf>,
+    /// Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277): wirksame
+    /// Einstellung des Einsatzes (Einsatz ?? Organisation ?? 120).
+    pub wartezeit_schwelle_min: i64,
 }
 
 /// Eine abgerufen im Raum stehende Einheit in der Liste der Räume (LLH-1309).

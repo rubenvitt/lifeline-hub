@@ -570,6 +570,9 @@ pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str
         T::Einheit => Some("einsatz_einheit"),
         T::Fahrzeug => Some("einsatz_fahrzeug"),
         T::ChatNachricht => Some("chat_nachricht"),
+        // Gerätekopplungen reisen nicht mit (Geräte sind örtlich): ohne gespiegelte Zeile findet
+        // die erreichte Seite keine Kennung und meldet nichts (LLH-2277).
+        T::GeraetKopplung => Some("geraet_kopplung"),
         // Ohne Einsatz: reist nie zum Hub (LLH-2026).
         T::Adapter => None,
     }

@@ -291,16 +291,27 @@ pub fn einheiten_am_zeitpunkt(bloecke: &[BlockGrenzen], t: DateTime<Utc>) -> Vec
         .iter()
         .filter_map(|b| b.posten.einheit_id().map(|e| (b.id, e)))
         .collect();
-    let mut einheiten: Vec<i64> = wechselpunkte(bloecke, &Stand::default(), t)
+    let mut einheiten: Vec<i64> = eintraege_am_zeitpunkt(bloecke, t)
         .into_iter()
-        .filter(|p| p.minute == minute(t))
-        .flat_map(|p| p.eintraege)
         .filter(|e| e.art == PlanWechselEintragArt::Einheit)
         .filter_map(|e| einheit_von.get(&e.block_id).copied())
         .collect();
     einheiten.sort_unstable();
     einheiten.dedup();
     einheiten
+}
+
+/// Die Einträge laut Plan zum Zeitpunkt `t` (ohne Stand, alle `offen`): was der gebündelte
+/// Hinweis zum Zeitpunkt zählt (`benachrichtigung::text`, LLH-2277).
+pub fn eintraege_am_zeitpunkt(
+    bloecke: &[BlockGrenzen],
+    t: DateTime<Utc>,
+) -> Vec<PlanWechselEintrag> {
+    wechselpunkte(bloecke, &Stand::default(), t)
+        .into_iter()
+        .filter(|p| p.minute == minute(t))
+        .flat_map(|p| p.eintraege)
+        .collect()
 }
 
 #[cfg(test)]

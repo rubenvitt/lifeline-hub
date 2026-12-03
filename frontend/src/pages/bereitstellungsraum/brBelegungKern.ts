@@ -25,6 +25,18 @@ export function wartezeitMinuten(seitAt: string, jetzt: Dayjs): number {
   return Math.max(0, Math.floor((jetzt.valueOf() - seit.valueOf()) / 60_000));
 }
 
+/** Das Wort zur Farbe „wartet lange“ (zweiter Kanal, LLH-2277). */
+export const WARTET_LANGE = 'wartet lange';
+
+/**
+ * Ob eine Kraft „wartet lange“ (LLH-2277, Spec `bereitstellungsraum-belegung`): ab der Schwelle
+ * des Einsatzes (`wartezeit_schwelle_min`, Einsatz ?? Organisation ?? 120). Kein Hinweis, kein
+ * Ton: Warten ist im Raum gewollt, es soll nur auffallen. Ohne Schwelle nie.
+ */
+export function wartetLange(minuten: number, schwelleMin: number | null | undefined): boolean {
+  return schwelleMin != null && schwelleMin > 0 && minuten >= schwelleMin;
+}
+
 /** „seit 1342 · 48 min“: die Uhrzeit kommt formatiert (taktisch, Anzeigezone) herein. */
 export function seitText(uhrzeit: string, minuten: number): string {
   return `seit ${uhrzeit} · ${dauer(minuten)}`;

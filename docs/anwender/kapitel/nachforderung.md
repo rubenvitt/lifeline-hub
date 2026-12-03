@@ -395,9 +395,15 @@ Wartebereich.
 
 Ist das erwartete Eintreffen einer zugesagten oder unterwegs gemeldeten Nachforderung verstrichen,
 trägt ihre Karte „überfällig“, und über den Spalten steht die Zahl, etwa „1 überfällig“. Liegt das
-erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“. Die App gibt
-dabei keinen Ton und keinen Hinweis; nachfragen und eine neue Zeit eintragen (siehe „Eine
-Nachforderung bearbeiten“) bleibt Sache der Führung.
+erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“.
+
+Sobald die erwartete Zeit verstrichen ist, bekommen die Person, die die Nachforderung angelegt hat,
+und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zu den
+Nachforderungen, ohne Inhalt der Nachforderung, wie bei den Benachrichtigungen zum Stand. Je
+erwarteter Zeit kommt er einmal: Wer nachfragt und eine neue Zeit einträgt (siehe „Eine
+Nachforderung bearbeiten“), bekommt ihn wieder, wenn auch diese verstreicht. Eine eingetroffene
+oder abgelehnte Nachforderung meldet nichts mehr. Nachfragen und die neue Zeit bleiben Sache der
+Führung.
 
 ### Zahlen der offenen Nachforderungen
 

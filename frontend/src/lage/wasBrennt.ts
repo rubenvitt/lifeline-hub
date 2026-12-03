@@ -31,6 +31,8 @@ export const ALARM_FOLGE = [
   'dringend',
   'erinnerung',
   'nachforderung',
+  'zu_lang',
+  'ruhe_zu_kurz',
 ] as const;
 
 export type AlarmArt = (typeof ALARM_FOLGE)[number];
@@ -47,6 +49,8 @@ export const ALARM_ROLLE: Record<AlarmArt, 'alarm' | 'achtung'> = {
   dringend: 'achtung',
   erinnerung: 'achtung',
   nachforderung: 'achtung',
+  zu_lang: 'achtung',
+  ruhe_zu_kurz: 'achtung',
 };
 
 /**
@@ -80,6 +84,9 @@ export interface WasBrenntQuellen {
   /** Einheiten mit Ausfall; `null`, wo es die Quelle nicht gibt (Lagemonitor an einem Server vor
    *  LLH-1929). */
   ausfall: QuellStand<Benannt[]> | null;
+  /** Einstufung der laufenden Dienststrecke je Einheit (LLH-2277, `stufeEin`); `null`, wo es die
+   *  Quelle nicht gibt (Lagemonitor an einem älteren Server). */
+  dienst: QuellStand<{ zuLang: Benannt[]; ruheZuKurz: Benannt[] }> | null;
 }
 
 /** Bezeichnung einer Quelle für „Stand unvollständig“. */
@@ -92,6 +99,7 @@ const QUELL_WORT: Record<keyof WasBrenntQuellen, string> = {
   kritisch: 'Einsatzabschnitte',
   rueckmeldung: 'Rückmeldungen',
   ausfall: 'Ausfall',
+  dienst: 'Dienstzeiten',
 };
 
 export interface AlarmEintrag {
@@ -214,6 +222,17 @@ export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
       'nachforderung',
       `${mehrzahl(q.nachforderungen.wert.ueberfaellig, 'Nachforderung', 'Nachforderungen')} überfällig`,
     );
+  }
+
+  if (q.dienst?.zustand === 'daten') {
+    for (const [art, wort, liste] of [
+      ['zu_lang', 'zu lang', q.dienst.wert.zuLang],
+      ['ruhe_zu_kurz', 'Ruhe zu kurz', q.dienst.wert.ruheZuKurz],
+    ] as const) {
+      if (liste.length === 0) continue;
+      const namen = liste.map((e) => e.name);
+      setze(art, `${wort}: ${namenKurz(namen)}`, `${wort}: ${namen.join(', ')}`, liste);
+    }
   }
 
   const eintraege: AlarmEintrag[] = ALARM_FOLGE.flatMap((art) => {

@@ -29,6 +29,8 @@ const ZIEL_MODUL: Record<AlarmArt, string> = {
   auftrag: 'auftraege',
   erinnerung: 'erinnerungen',
   nachforderung: 'nachforderungen',
+  zu_lang: 'kraefteuebersicht',
+  ruhe_zu_kurz: 'kraefteuebersicht',
 };
 
 function einzeln(bezug: readonly number[]): number | undefined {
@@ -51,7 +53,9 @@ export function alarmZiel(
     case 'kritisch':
       return einsatzabschnittePfad(einsatzId, { abschnitt: einzeln(e.bezug) });
     case 'rueckmeldung':
-    case 'ausfall': {
+    case 'ausfall':
+    case 'zu_lang':
+    case 'ruhe_zu_kurz': {
       // Eine Einheit: ihr Seitenblick; mehrere: die Sicht „Aufmerksamkeit“ (LLH-2241).
       const einheit = einzeln(e.bezug);
       return kraefteuebersichtPfad(

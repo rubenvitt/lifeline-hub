@@ -32,6 +32,17 @@ pub fn effektive_rueckmeldung_frist_min(
     e.rueckmeldung_frist_min.or(o.rueckmeldung_frist_min)
 }
 
+/// Vorgabe der Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277, Ruben 03.12.2026).
+pub const BR_WARTEZEIT_SCHWELLE_VORGABE_MIN: i64 = 120;
+
+/// Effektive Schwelle „wartet lange“ im Bereitstellungsraum in Minuten (LLH-2277): Einsatz ?? Org
+/// ?? [`BR_WARTEZEIT_SCHWELLE_VORGABE_MIN`].
+pub fn effektive_br_wartezeit_schwelle_min(e: &EinsatzEinstellungen, o: &OrgEinstellungen) -> i64 {
+    e.br_wartezeit_schwelle_min
+        .or(o.br_wartezeit_schwelle_min)
+        .unwrap_or(BR_WARTEZEIT_SCHWELLE_VORGABE_MIN)
+}
+
 /// Effektive Aufbewahrungsdauer in Tagen: Einsatz ?? Org.
 pub fn effektive_retention_dauer_tage(
     e: &EinsatzEinstellungen,
@@ -108,6 +119,26 @@ mod tests {
     #[test]
     fn meldung_frist_beide_none_ist_none() {
         assert_eq!(effektive_meldung_frist_min(&e(), &o()), None);
+    }
+
+    // ── effektive_br_wartezeit_schwelle_min ────────────────────────────────────
+
+    #[test]
+    fn br_wartezeit_schwelle_einsatz_org_vorgabe() {
+        let mit = |e_wert, o_wert| {
+            let e = EinsatzEinstellungen {
+                br_wartezeit_schwelle_min: e_wert,
+                ..e()
+            };
+            let o = OrgEinstellungen {
+                br_wartezeit_schwelle_min: o_wert,
+                ..o()
+            };
+            effektive_br_wartezeit_schwelle_min(&e, &o)
+        };
+        assert_eq!(mit(Some(45), Some(90)), 45);
+        assert_eq!(mit(None, Some(90)), 90);
+        assert_eq!(mit(None, None), BR_WARTEZEIT_SCHWELLE_VORGABE_MIN);
     }
 
     // ── effektive_rueckmeldung_frist_min ───────────────────────────────────────

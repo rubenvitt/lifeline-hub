@@ -28,7 +28,7 @@ import { listeOffeneAuftraege } from '../api/auftraege';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { zulaufBand } from '../kraefte/zulauf';
-import { rueckmeldungJeEinheit } from '../meldungen/rueckmeldung';
+import { rueckmeldungJeEinheit, seitEintreffenJeEinheit } from '../meldungen/rueckmeldung';
 import {
   abrufZustand,
   angehaltenOhneStand,
@@ -501,8 +501,9 @@ export default function KraefteuebersichtPage() {
     const m = new Map<string, RueckmeldungAnzeige>();
     if (!rueckmeldungDaten) return m;
     const je = rueckmeldungJeEinheit(rueckmeldungDaten);
+    const seit = seitEintreffenJeEinheit(rueckmeldungDaten);
     for (const z of einheitZeilen(rasterVoll)) {
-      const r = rueckmeldungDerZeile(z, je, jetzt);
+      const r = rueckmeldungDerZeile(z, je, jetzt, seit);
       if (r) m.set(z.key, r);
     }
     return m;
