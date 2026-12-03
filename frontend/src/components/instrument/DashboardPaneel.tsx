@@ -57,7 +57,7 @@ export interface DashboardPaneelBasis {
   /** Mitteilung im Kopf vor Sprung und Kopf-Aktion (siehe Dateikopf). */
   kopfHinweis?: ReactNode;
   leerText: string;
-  /** Grund im Zustand `gesperrt` („Modul Personen nicht freigegeben.“). */
+  /** Grund im Zustand `gesperrt` („Modul Betroffene nicht freigegeben.“). */
   gesperrtText: string;
   /** Ausweg im Leerzustand; entfällt bei `gesperrt`. */
   leerAktion?: DashboardAktion;

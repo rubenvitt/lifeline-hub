@@ -209,7 +209,7 @@ async function sperrzweigSteht(page: Page) {
   await expect(BAND(page).getByText('wird abgerufen')).toHaveCount(0);
   for (const satz of [
     'Modul Gefahren nicht freigegeben.',
-    'Modul Personen nicht freigegeben.',
+    'Modul Betroffene nicht freigegeben.',
     'Modul ETB nicht freigegeben.',
   ]) {
     await expect(PANEELE(page).getByText(satz), `Vorbedingung: „${satz}"`).toBeVisible();

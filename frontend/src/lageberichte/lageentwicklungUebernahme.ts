@@ -4,7 +4,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { fetchLagebesprechungStand } from '../api/lagebesprechung';
 import type { EtbEintragAnzeige, EtbTyp, LagebesprechungStand, ModulFreigaben } from '../api/types';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { DRUCK_SEITE } from '../etb/druckAbruf';
 import { berichtigtText } from '../etb/berichtigung';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
@@ -24,9 +24,9 @@ const GEZAEHLT: readonly EtbTyp[] = [
 ];
 
 const MODUL = {
-  etb: { key: 'etb', name: 'ETB' },
+  etb: { key: 'etb', name: modulName('etb') },
   // Seit LLH-1111 ein eigenes Modul, nicht mehr der Stab.
-  lagebesprechung: { key: 'lagebesprechung', name: 'Lagebesprechung' },
+  lagebesprechung: { key: 'lagebesprechung', name: modulName('lagebesprechung') },
 } as const;
 
 const frei = (m: keyof typeof MODUL, freigaben: ModulFreigaben) =>

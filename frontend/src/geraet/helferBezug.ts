@@ -1,8 +1,10 @@
 /**
- * Bezugswege der Helfer-App für die Weiche `/helfer` (LLH-2373, ADR-0150,
+ * Bezugswege der Helfer-App für die Weiche `/helfer` (LLH-2373, ADR-0150, LLH-2384, ADR-0154,
  * `docs/betrieb/helfer-app.md`, „Bezug und Installation“).
  *
- * - iPhone: der öffentliche Link der TestFlight-Gruppe „Extern“. Ihn vergibt Apple beim ersten
+ * - iPhone auf einem stabilen Server: der App Store („nicht gelistet“, nur über diesen Link), sobald
+ *   Apple die App freigegeben hat. Bis dahin und auf Alpha- und Beta-Servern TestFlight.
+ * - iPhone sonst: der öffentliche Link der TestFlight-Gruppe „Extern“. Ihn vergibt Apple beim ersten
  *   Einschalten (`scripts/ios/testflight-verteilen.mjs --app helfer` schreibt ihn in die
  *   Zusammenfassung des Laufs); danach bleibt er fest und steht hier (LLH-2400). Ohne Link zeigte
  *   die Weiche nur den Text.
@@ -18,6 +20,12 @@ export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.c
 
 /** Seite „Helfer-App“ der Website mit allen Bezugswegen als QR-Code (LLH-2385). */
 export const HELFER_APP_SEITE = 'https://lifeline-hub.de/helfer-app/';
+
+/**
+ * Link der App im App Store (`https://apps.apple.com/app/id6838950939`, nicht gelistet); `null`,
+ * bis Apple die erste Version freigegeben hat, damit die Seite keinen toten Link zeigt.
+ */
+export const HELFER_APPSTORE_LINK: string | null = null;
 
 const RELEASES = 'https://github.com/rubenvitt/lifeline-hub/releases/download';
 
@@ -42,4 +50,12 @@ export function helferKanal(version: string): HelferKanal | null {
 export function helferApkLink(version: string): string | null {
   const kanal = helferKanal(version);
   return kanal ? helferApkLinkFuerKanal(kanal) : null;
+}
+
+/** App-Store-Link nur für einen stabilen Server, sonst `null` (dann gilt TestFlight). */
+export function helferAppStoreLink(
+  version: string,
+  link: string | null = HELFER_APPSTORE_LINK,
+): string | null {
+  return link && helferKanal(version) === 'stabil' ? link : null;
 }

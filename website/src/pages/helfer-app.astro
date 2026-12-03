@@ -8,6 +8,10 @@
  * Wächter `helferBezug.guard.test.ts`). Android hat drei Kanäle; die Wahl läuft im Browser über
  * `hidden`, ohne Skript stehen alle drei untereinander. Gedruckt wird hell und nur der gewählte
  * Kanal, ohne Kopfleiste und Knöpfe.
+ *
+ * Zugleich Support-URL der App im App Store (LLH-2384, ADR-0154, `ios/Helfer/Store/support-url.txt`):
+ * Apple verlangt dort einen Kontakt, darum der Abschnitt „Hilfe“ (nicht gedruckt). Anbieterangaben
+ * nur aus `src/daten/anbieter.ts`.
  */
 import Grundriss from '../layouts/Grundriss.astro';
 import Augenbraue from '../components/Augenbraue.astro';
@@ -15,6 +19,7 @@ import Knopf from '../components/Knopf.astro';
 import Paneel from '../components/Paneel.astro';
 import QrCode from '../components/QrCode.astro';
 import bezug from '../daten/helfer-app.json';
+import { ANBIETER } from '../daten/anbieter';
 
 const VORGABE_KANAL = 'beta';
 
@@ -138,6 +143,31 @@ const stuecke = (url: string) =>
         die Anmeldung. Die Schritte mit Bildern stehen im Kapitel{' '}
         <a href="/doku/helfer-anmelden/">Helfer anmelden</a>.
       </p>
+    </div>
+  </section>
+
+  <section class="abschnitt helfer-hilfe" aria-labelledby="helfer-hilfe">
+    <div class="abschnitt-kopf">
+      <Augenbraue als="h2">
+        <span id="helfer-hilfe">Hilfe</span>
+      </Augenbraue>
+    </div>
+    <div class="rechtstext">
+      <ul>
+        <li>
+          <strong>Im Einsatz</strong> (Einladung, Bestätigung, Aufträge): die eigene
+          Einsatzleitung.
+        </li>
+        <li>
+          <strong>Zur App</strong> (Fehler, Fragen): {`${ANBIETER.name}, `}<a
+            href={`mailto:${ANBIETER.email}`}>{ANBIETER.email}</a
+          >.
+        </li>
+        <li>
+          <strong>Datenschutz:</strong> was die App sendet und an wen, steht unter{' '}
+          <a href="/datenschutz/helfer-app/">Datenschutz der App</a>.
+        </li>
+      </ul>
     </div>
   </section>
 </Grundriss>
@@ -307,6 +337,9 @@ const stuecke = (url: string) =>
   .helfer-danach .abschnitt-kopf {
     margin-bottom: 0;
   }
+  .helfer-hilfe .abschnitt-kopf {
+    margin-bottom: 8px;
+  }
 
   @media (min-width: 640px) {
     .weg {
@@ -353,6 +386,9 @@ const stuecke = (url: string) =>
     .helfer-danach {
       padding-top: 20px;
       border-top: 0;
+    }
+    .helfer-hilfe {
+      display: none;
     }
   }
 </style>

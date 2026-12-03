@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { HELFER_TESTFLIGHT_LINK, helferApkLink, helferKanal } from './helferBezug';
+import {
+  HELFER_TESTFLIGHT_LINK,
+  helferApkLink,
+  helferAppStoreLink,
+  helferKanal,
+} from './helferBezug';
 
-/** Bezugswege der Helfer-App (LLH-2373, ADR-0150). */
+/** Bezugswege der Helfer-App (LLH-2373, ADR-0150; App Store LLH-2384, ADR-0154). */
 describe('helferBezug', () => {
   it('ordnet die Version des Servers ihrem Kanal zu', () => {
     expect(helferKanal('1.0.0-alpha.211')).toBe('alpha');
@@ -26,5 +31,15 @@ describe('helferBezug', () => {
     expect(HELFER_TESTFLIGHT_LINK).toMatch(
       /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/,
     );
+  });
+
+  it('nennt den App Store nur einem stabilen Server und nur mit Link', () => {
+    const store = 'https://apps.apple.com/app/id6838950939';
+    expect(helferAppStoreLink('1.0.0', store)).toBe(store);
+    expect(helferAppStoreLink('1.2.0', store)).toBe(store);
+    expect(helferAppStoreLink('1.0.0-beta.3', store)).toBeNull();
+    expect(helferAppStoreLink('1.0.0-alpha.211', store)).toBeNull();
+    expect(helferAppStoreLink('0.0.0-dev', store)).toBeNull();
+    expect(helferAppStoreLink('1.0.0', null)).toBeNull();
   });
 });

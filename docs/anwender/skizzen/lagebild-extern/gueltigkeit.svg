@@ -1,0 +1,47 @@
+<!-- Skizze „Gültigkeit“ (Kapitel lagebild-extern, Hintergrund). Bild:
+     bilder/lagebild-extern/skizze-gueltigkeit.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="332" viewBox="0 0 880 332" role="img" aria-label="Gültigkeit eines Links">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .zeitpunkt { stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .abschluss { stroke: var(--lfh-text); stroke-width: 1.5; }
+    .skz .gilt { fill: var(--lfh-normal-flaeche); stroke: var(--lfh-normal); stroke-width: 1; }
+    .skz .neu { fill: var(--lfh-bedien-flaeche); stroke: var(--lfh-bedien); stroke-width: 1; }
+    .skz .entfaellt { fill: none; stroke: var(--lfh-linie-stark); stroke-width: 1; stroke-dasharray: 5 4; }
+    .skz .schritt { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+  </style>
+
+  <!-- Zeitpunkte -->
+  <text class="aug" x="180" y="20">AUSGABE</text>
+  <line class="zeitpunkt" x1="180.5" y1="30" x2="180.5" y2="236"/>
+  <text class="aug" x="592" y="20" text-anchor="end">ABSCHLUSS DES EINSATZES</text>
+  <line class="abschluss" x1="600" y1="30" x2="600" y2="236"/>
+  <text class="aug" x="708" y="20">WIEDERÖFFNEN</text>
+  <line class="zeitpunkt" x1="700.5" y1="30" x2="700.5" y2="236"/>
+  <text class="klein" x="708" y="40">widerruft alle Links</text>
+
+  <text x="0" y="71">2 Stunden</text>
+  <rect class="gilt" x="180.5" y="56.5" width="120" height="20"/>
+  <text x="0" y="107">12 Stunden</text>
+  <rect class="gilt" x="180.5" y="92.5" width="290" height="20"/>
+  <text x="0" y="143">24 Stunden</text>
+  <rect class="gilt" x="180.5" y="128.5" width="420" height="20"/>
+  <rect class="entfaellt" x="600.5" y="128.5" width="94" height="20"/>
+  <text class="klein" x="606" y="143">endet trotzdem</text>
+  <text x="0" y="179">bis Einsatzende</text>
+  <rect class="gilt" x="180.5" y="164.5" width="420" height="20"/>
+  <text x="0" y="215">neuer Link</text>
+  <rect class="neu" x="730.5" y="200.5" width="149.0" height="20"/>
+
+  <rect class="schritt" x="0.5" y="256.5" width="430" height="62"/>
+  <text x="16" y="280">Abschluss beendet jeden Link</text>
+  <text class="klein" x="16" y="302">Wiederöffnen widerruft ihn, mit Eintrag im Einsatztagebuch</text>
+  <rect class="schritt" x="449.5" y="256.5" width="430" height="62"/>
+  <text x="465" y="280">An einem Spiegel widerruft schon der Abschluss</text>
+  <text class="klein" x="465" y="302">ohne Eintrag; die Zeile zeigt „widerrufen von —“</text>
+</svg>

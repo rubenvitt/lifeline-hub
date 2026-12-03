@@ -82,6 +82,12 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   gepinnt; nur die Matrix, das SVG zeichnet `components/QrCode.astro`), immer schwarz auf weiß,
   auch im Nachtbetrieb. Die Kanalwahl läuft im Browser über `hidden`; ohne Skript stehen alle
   Kanäle da. Gedruckt wird hell (`beforeprint`) und nur der gewählte Kanal.
+- **App-Store-Eintrag der Helfer-App** (LLH-2384, ADR-0154): `/helfer-app/` (Support-URL, darum
+  mit Abschnitt „Hilfe“) und `/datenschutz/helfer-app/` (Datenschutz-URL) stehen so im
+  App-Store-Eintrag (`ios/Helfer/Store/`); Adressen nie ändern, ohne den Eintrag nachzuziehen.
+  Anbieterangaben nur in `src/daten/anbieter.ts`; ohne E-Mail bricht der Build ab. Inhalt der
+  Datenschutzseite nach den Regeln der App (ADR-0101): wer an der App ändert, was sie sendet,
+  prüft die Seite.
 - **Gestaltung wie die App** (`frontend/AGENTS.md`, Gestaltungssprache): Nachtbetrieb ist
   Vorgabe, Radius 0, Fugenraster, Rot bedient nichts, Zahlen in Mono. Schriften nur lokal,
   kein CDN.

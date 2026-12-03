@@ -92,13 +92,15 @@ Handpositionen der Einsatzleitung tragen keine Quelle und stehen nicht in dieser
 Für Helfende:
 
 1. Die App „Lifeline Helfer“ installieren. Vorab, ohne Einladung, zeigt die Seite „Helfer-App“
-   der Website (`lifeline-hub.de/helfer-app/`) beide Wege mit QR-Code, auch als Blatt zum
+   der Website (`lifeline-hub.de/helfer-app/`) die Wege mit QR-Code, auch als Blatt zum
    Drucken; die Organisation gibt die Adresse oder das Blatt weiter. Wer den QR-Code der
    Einsatzleitung ohne die App scannt, landet auf einer Seite mit den Wegen unter „Noch keine
    App?“ und dem Verweis „Installationsanleitung“ auf dieselbe Seite:
-   - **iPhone:** die App „TestFlight“ aus dem App Store laden, dann „iPhone: TestFlight“ wählen
-     (oder den TestFlight-Link der Organisation öffnen) und „Lifeline Helfer“ installieren. Neue
-     Stände bietet TestFlight an; ein Stand läuft dort nach 90 Tagen ab.
+   - **iPhone:** „iPhone: App Store“ wählen und „Lifeline Helfer“ laden. Die App ist im App
+     Store nicht über die Suche zu finden, nur über diesen Link. Steht dort „iPhone: TestFlight“
+     (Test-Stände), erst die App „TestFlight“ aus dem App Store laden, dann den Link wählen (oder
+     den TestFlight-Link der Organisation öffnen) und „Lifeline Helfer“ installieren; ein Stand
+     läuft dort nach 90 Tagen ab.
    - **Android:** „Android: App laden“ wählen, die Datei öffnen und die Installation aus dieser
      Quelle zulassen. Neue Stände holt die App selbst. Während einer Anmeldung meldet sie nur
      „Neue Version bereit“; erst „Installieren“ spielt sie ein, weil die Ortung dabei stoppt.

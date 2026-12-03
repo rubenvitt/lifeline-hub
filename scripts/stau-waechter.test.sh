@@ -511,15 +511,17 @@ ci_gruen "$r"
 lauf "$r" false false true
 pruefe "19 grün und Auto-Merge: Hinweis" "POST haengt" "$(log "$r")"
 
-# 19b — Grün, nicht gemergt, und im Ruleset trägt `Migrationsnummern` eine Quelle (der Fall vom
-# 14.11.2026, LLH-1895): der Hinweis nennt sie als wahrscheinliche Ursache.
-regeln() { # <klon> <integration_id von Migrationsnummern oder leer>
-  jq -n --arg m "$2" '[{type: "required_status_checks", parameters: {
+# 19b — Grün, nicht gemergt, und im Ruleset trägt `Migrationsnummern` eine falsche Quelle (wie am
+# 14.11.2026, LLH-1895; seit LLH-2368 ist nur die Prüf-App richtig): der Hinweis nennt sie als
+# wahrscheinliche Ursache. Die Prüf-App-ID reicht der Workflow aus der Repo-Variable durch.
+export PRUEF_APP_ID=4242424
+regeln() { # <klon> <integration_id von Migrationsnummern oder leer = die Prüf-App>
+  jq -n --arg m "$2" --argjson app "$PRUEF_APP_ID" '[{type: "required_status_checks", parameters: {
       strict_required_status_checks_policy: false,
       required_status_checks: [{context: "Schnellprüfungen", integration_id: 15368},
         {context: "Server-Binary", integration_id: 15368},
-        (if $m == "" then {context: "Migrationsnummern"} else {context: "Migrationsnummern", integration_id: ($m | tonumber)} end),
-        {context: "ADR-Nummern"}]}}]' > "$(fake "$1")/regeln.json"
+        {context: "Migrationsnummern", integration_id: (if $m == "" then $app else ($m | tonumber) end)},
+        {context: "ADR-Nummern", integration_id: $app}]}}]' > "$(fake "$1")/regeln.json"
 }
 r="$(repo_neu haengtpin)"
 aendere "$r" feature b.txt "feature"
@@ -529,7 +531,7 @@ lauf "$r" false false true
 pruefe "19b grün, Pin im Ruleset: Hinweis" "POST haengt" "$(log "$r")"
 kommentar_enthaelt "19b Hinweis nennt die Ursache" "$r" "Wahrscheinliche Ursache"
 kommentar_enthaelt "19b Hinweis nennt den Status" "$r" '`Migrationsnummern`'
-kommentar_enthaelt "19b Hinweis nennt die Abhilfe" "$r" "Any source"
+kommentar_enthaelt "19b Hinweis nennt die Abhilfe" "$r" "Quelle auf die Prüf-App stellen"
 pruefe "19b Regeln von alpha gelesen" "RULES alpha" "$(cat "$(fake "$r")/abfragen" 2> /dev/null)"
 # Derselbe Lauf noch einmal: nichts Neues.
 lauf "$r" false false true

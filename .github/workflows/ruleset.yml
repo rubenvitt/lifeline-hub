@@ -15,6 +15,12 @@
 # Environments und die Secret-Namen liest das GITHUB_TOKEN nicht; das prüft
 # `scripts/ruleset-pruefen.sh --voll` mit Rubens Anmeldung (docs/betrieb/environments.md).
 #
+# PFLICHTLAUF (LLH-2368): `pflichtnummern.yml` läuft auf `pull_request_target`, das GitHub in
+# öffentlichen Repositories seit 02.12.2026 nur mit einer Actions-Policy zulässt. Fehlt sie, endet
+# jeder Lauf mit `startup_failure`, und kein PR bekommt die Pflichtnummern (so vom 02.12., 00:47,
+# bis 03.12., 07:20). Die Policy liest nur ein Admin (`--voll`); hier wird die Folge geprüft: der
+# jüngste Lauf von `pflichtnummern.yml` hat starten können (`ruleset-pruefen.sh --pflichtlauf`).
+#
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
 name: Ruleset
 
@@ -38,6 +44,10 @@ jobs:
     name: Pflicht-Checks im Ruleset
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # Die Läufe von pflichtnummern.yml (Schritt „Pflichtnummern-Lauf gestartet“).
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,8 +55,8 @@ jobs:
       - name: Ruleset von alpha prüfen
         env:
           GH_TOKEN: ${{ github.token }}
-          # Gesetzt verlangt der Wächter die Prüf-App als Quelle der Pflichtnummern (LLH-2210b,
-          # ADR-0131); leer gilt der alte Maßstab (`docs/betrieb/pruef-app.md`).
+          # Der Wächter verlangt die Prüf-App als Quelle der Pflichtnummern (LLH-2210b, ADR-0131);
+          # leer ist er rot (LLH-2368, `docs/betrieb/pruef-app.md`).
           PRUEF_APP_ID: ${{ vars.PRUEF_APP_ID }}
         run: |
           code=0
@@ -80,6 +90,22 @@ jobs:
           cat befund.txt
           if [ "$code" != 0 ]; then
             { echo "### Tag-Ruleset weicht ab"; echo; sed 's/^/- /' befund.txt; } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r zeile; do echo "::error::$zeile"; done < befund.txt
+            exit 1
+          fi
+      - name: Pflichtnummern-Lauf gestartet
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pflichtnummern.yml/runs?per_page=20" > laeufe.json || code=$?
+          [ "$code" = 0 ] || { echo "::error::Die Läufe von pflichtnummern.yml sind nicht lesbar (gh api, Exit $code)."; exit 1; }
+          code=0
+          scripts/ruleset-pruefen.sh --pflichtlauf < laeufe.json > befund.txt || code=$?
+          cat befund.txt
+          if [ "$code" != 0 ]; then
+            { echo "### Pflichtnummern starten nicht"; echo; sed 's/^/- /' befund.txt; } >> "$GITHUB_STEP_SUMMARY"
             while IFS= read -r zeile; do echo "::error::$zeile"; done < befund.txt
             exit 1
           fi

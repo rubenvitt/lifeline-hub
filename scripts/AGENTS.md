@@ -51,9 +51,8 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
-    Art (`pflichtnummer`: mit Repo-Variable `PRUEF_APP_ID` genau die Prüf-App als Quelle, ohne sie
-    im Übergang ohne Quelle, s. „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder
-    GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push, alle sechs Stunden und
+    Art (`pflichtnummer`: genau die Prüf-App als Quelle, Repo-Variable `PRUEF_APP_ID` Pflicht, s.
+    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push, alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
@@ -205,11 +204,17 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     neben dem Arbeitsbaum des Autofix (Rest-Risiko R59).
   - **Schlüssel nur im Environment `pruefung`** (Deployment-Branches `alpha`, `beta`, `main`),
     jeder Job mit ihrem Token trägt `environment: pruefung`. Die App steht in keiner Bypass-Liste.
-  - **Übergang:** Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` warnt `pflichtnummern.yml` nur,
-    `migrationen.yml` und der Kanal-Lauf setzen Status mit `GITHUB_TOKEN`; einen Autofix gibt es
-    dann nicht (die Release-App erreicht der Kanal-Lauf seit LLH-2211 nicht mehr). Mit ihr setzt
-    nur die Prüf-App. Ein Folge-PR nach der Umstellung des Rulesets entfernt den Übergang (dann
-    hat kein `pull_request`-Workflow mehr `statuses: write`).
+  - **Kein Übergang mehr** (LLH-2368): Ohne Repo-Variable `PRUEF_APP_CLIENT_ID` sind
+    `pflichtnummern.yml` und der Kanal-Lauf rot (Schritt „Prüf-App eingerichtet“); kein Workflow
+    fällt auf Commit-Status zurück. `migrationen.yml` prüft am PR nur noch zur Anzeige.
+  - **Kein `statuses: write` im PR-Kontext** (`ci-stufen.test.sh`, Regel (d)): Code aus dem PR
+    liest jedes Token des Jobs aus dem Runner. Einzige Ausnahme ist der Status „Rust-Suite
+    Wächter“ (`suiten.yml`, Job `rust`, über `pr.yml`); ein neuer Status braucht eine neue
+    Entscheidung, nicht nur einen Eintrag in `STATUS_AUSNAHMEN`.
+  - **`pull_request_target` braucht eine Actions-Policy** (GitHub sperrt es in öffentlichen
+    Repositories seit 02.12.2026): erlaubt nur für `pflichtnummern.yml`. `ruleset.yml` wird rot,
+    wenn deren letzter Lauf mit `startup_failure` endete (`ruleset-pruefen.sh --pflichtlauf`); die
+    Policy selbst prüft `ruleset-pruefen.sh --voll` (`docs/betrieb/pruef-app.md`).
   - Wächter: `ci-stufen.test.sh`, Abschnitt „Pflichtnummern nur von der Prüf-App“, mit
     Gegenproben; `ruleset-pruefen.test.sh`. Grenze: `Schnellprüfungen` und `Server-Binary`
     laufen mit PR-Code und bleiben fälschbar (Qualitätsriegel, kein Schutz).

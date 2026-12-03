@@ -1,0 +1,23 @@
+Lifeline Helfer ist die App für Helfende einer Organisation, die ihre Einsätze mit Lifeline Hub führt. Sie meldet die eigene Position an die Einsatzleitung und empfängt Aufträge im laufenden Einsatz.
+
+Die App funktioniert nur mit einer Einladung: Die Einsatzleitung zeigt einen QR-Code, den Helfende scannen. Ohne diese Einladung gibt es nichts zu sehen und nichts zu senden.
+
+SO GEHT ES
+• QR-Code der Einsatzleitung scannen oder Server und Code eingeben
+• Anzeigename eingeben, Einheit oder Fahrzeug wählen
+• Ortung erlauben und warten, bis die Einsatzleitung bestätigt
+• Danach steht die Position auf der Lagekarte, Aufträge kommen als Mitteilung
+
+ORTUNG NUR IM EINSATZ
+• Gesendet wird nur, solange die Anmeldung besteht, und nur an den Server der eigenen Organisation
+• Die App fragt den Standort nur „Beim Verwenden der App“ ab; im Hintergrund zeigen Standortanzeige und Live-Aktivität, dass sie sendet
+• „Pausieren“ hält das Senden an, „Abmelden“ beendet es
+• Kein Verlauf: das Gerät hält nur die letzte Position und nur im Speicher
+• Keine Werbung, kein Tracking, keine Daten an Dritte
+
+AUFTRÄGE
+• Aufträge an die eigene Einheit, das Fahrzeug oder die Person erscheinen als Mitteilung
+• Annehmen, Ablehnen und Erledigt melden direkt aus der Liste
+• Ein Tipp auf den Ort öffnet ihn in Apple Karten
+
+Die Organisation schaltet die Ortung in Lifeline Hub ein und legt fest, wer geortet wird. Fragen zur Verwendung der Daten beantwortet die eigene Organisation.

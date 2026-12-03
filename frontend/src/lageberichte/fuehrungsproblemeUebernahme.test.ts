@@ -294,7 +294,10 @@ describe('Besondere (Führungs-)Probleme (LFH-871)', () => {
             fernmeldewesen: { sichtbar: false },
           }),
         ),
-      ).toEqual({ frei: false, grund: 'Aufträge, Meldungen und Fernmeldewesen nicht freigegeben' });
+      ).toEqual({
+        frei: false,
+        grund: 'Aufträge/Befehle, Meldungen und Fernmeldewesen nicht freigegeben',
+      });
     });
   });
 });

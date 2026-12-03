@@ -343,6 +343,9 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   die Standortanzeige und eine Live-Aktivität sichtbar und lässt sich dort pausieren. Sie endet
   mit dem Abmelden, dem Einsatzende oder dem Widerruf durch die Einsatzleitung. Gespeichert wird
   nur die letzte Position.“ Für die Prüfung braucht Apple eine Einladung eines Testservers.
+- **App Store:** stabile Stände bereitet der Job `store` (`scripts/ios/appstore-vorbereiten.mjs`,
+  LLH-2384, ADR-0154) als Store-Version „nicht gelistet“ vor; eingereicht wird von Hand
+  ([helfer-app.md](helfer-app.md#app-store-iphone)).
 - **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung und der Push-Schlüssel liegen im
   Schlüsselbund, nur auf diesem Gerät lesbar (HUEL-07), sonst nichts außer dem zuletzt
   eingegebenen Anzeigenamen und der Kennung der Push-Anmeldung. Nach dem Einspielen einer

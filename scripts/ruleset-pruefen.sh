@@ -8,19 +8,24 @@
 #                                           Tag-Ruleset (LLH-2211, ADR-0132; unten)
 #   <rulesets als JSON-Liste> | scripts/ruleset-pruefen.sh --tag-zweige [--bypass]
 #                                           Branch-Ruleset gegen refs/heads/v* (unten)
+#   <actions/policies> | scripts/ruleset-pruefen.sh --policies
+#                                           Actions-Policy für pull_request_target (LLH-2368, unten)
+#   <runs von pflichtnummern.yml> | scripts/ruleset-pruefen.sh --pflichtlauf
+#                                           der letzte Lauf hat starten können (LLH-2368, unten)
 #   scripts/ruleset-pruefen.sh --voll       alles mit Rubens gh-Anmeldung: Pflicht-Checks, Tag-
 #                                           und Branch-Ruleset samt Bypass, Environments,
-#                                           Repository-Secrets
+#                                           Repository-Secrets, Actions-Policy
 #
 # Exit 0: in Ordnung. Exit 1: Abweichung, je Zeile eine. Exit 2: Antwort (oder PRUEF_APP_ID) nicht
 # lesbar.
 #
 # Umgebung: PRUEF_APP_ID, die App-ID der Prüf-App (LLH-2210b, ADR-0131; Repo-Variable gleichen
-# Namens, `ruleset.yml` und `stau-waechter.yml` reichen sie durch). Gesetzt, müssen
-# `Migrationsnummern` und `ADR-Nummern` im Ruleset genau diese Quelle tragen: dann zählt nur ein
-# Check-Run der Prüf-App aus `pflichtnummern.yml`, kein Status und kein Check-Run, den ein PR mit
-# eigenem Workflow setzt (CI-04). Leer gilt der alte Maßstab (ohne Quelle), bis zur Umstellung
-# (`docs/betrieb/pruef-app.md`); die Variable wird mit der Quelle im Ruleset zusammen gesetzt.
+# Namens, `ruleset.yml` und `stau-waechter.yml` reichen sie durch). Pflicht seit LLH-2368: Fehlt
+# sie, ist die Antwort „nicht lesbar“ (Exit 2), der Wächter also rot. `Migrationsnummern` und
+# `ADR-Nummern` müssen im Ruleset genau diese Quelle tragen: dann zählt nur ein Check-Run der
+# Prüf-App aus `pflichtnummern.yml`, kein Status und kein Check-Run, den ein PR mit eigenem
+# Workflow setzt (CI-04). Den alten Maßstab ohne Quelle (Übergang bis zur Umstellung) gibt es nicht
+# mehr (`docs/betrieb/pruef-app.md`).
 #
 # WARUM: Am 14.11.2026 bekam `Migrationsnummern` beim Bearbeiten des Rulesets die Quelle „GitHub
 # Actions“. Ein Commit-Status, den die CI über die Status-API setzt, zählt dann nicht mehr; alle
@@ -31,9 +36,8 @@
 set -euo pipefail
 
 # ── DIE PFLICHTLISTE, die einzige Stelle im Repository ───────────────────────────────────────
-# <name>|<art>. Art `pflichtnummer` (LLH-2210b): mit PRUEF_APP_ID Check-Run der Prüf-App
-# (`pflichtnummern.yml`), MUSS im Ruleset genau diese Quelle tragen; ohne (Übergang) Commit-Status
-# über die Status-API (`migrationen.yml`), MUSS ohne Quelle stehen. Art `check`: Check-Run eines
+# <name>|<art>. Art `pflichtnummer` (LLH-2210b): Check-Run der Prüf-App (`pflichtnummern.yml`),
+# MUSS im Ruleset genau die Quelle PRUEF_APP_ID tragen. Art `check`: Check-Run eines
 # Jobs (Token von GitHub Actions); ohne Quelle oder mit GitHub Actions. Diese laufen bewusst mit
 # PR-Code und sind ein Qualitätsriegel, kein Schutz (ADR-0131). `Baut mit Ziel-Branch` ist seit
 # LLH-1899 abgeschafft. `Server-Binary` (LLH-2033): das Binary ohne Dev-Abhängigkeiten, Job
@@ -174,11 +178,85 @@ if [ "${1:-}" = --tag-zweige ]; then
   exit 1
 fi
 
+# ── ACTIONS-POLICY FÜR pull_request_target (LLH-2368) ────────────────────────────────────────
+# Seit 02.12.2026 sperrt GitHub `pull_request_target` in öffentlichen Repositories standardmäßig;
+# jeder Lauf von `pflichtnummern.yml` endete dann mit `startup_failure`, und kein PR bekam die
+# Pflichtnummern. Erlaubt wird es über eine Actions-Policy (Settings → Actions → Policies) mit der
+# Regel „Restrict events“ für genau diese Datei. `--policies` liest über stdin die Antwort von
+# `GET repos/{repo}/actions/policies` (Form `{total_count, policies: […]}`) und verlangt:
+#   - eine aktive Policy mit Regel `restrict_action_events`, deren `allowed_events`
+#     `pull_request_target` enthält und deren `conditions.workflow_path.include` genau
+#     `PFLICHT_WORKFLOW` ist (ohne `~ALL`); fehlt jede Policy, die die Datei deckt, startet sie nicht;
+#   - keine andere aktive Policy, die `pull_request_target` erlaubt: sonst liefe ein zweiter
+#     Workflow mit Code vom Default-Branch neben Geheimnissen im Kontext eines PRs. Eine Policy
+#     ohne `workflow_path` gilt für alle Workflows.
+# Eine Policy im Modus `evaluate` zählt nicht (sie protokolliert nur). Die API lesen darf nur ein
+# Admin; deshalb läuft das in `--voll`, `ruleset.yml` sieht nur die Folge (`--pflichtlauf`).
+PFLICHT_WORKFLOW=.github/workflows/pflichtnummern.yml
+if [ "${1:-}" = --policies ]; then
+  antwort="$(cat)"
+  [ -n "$antwort" ] || { echo "Die Actions-Policies sind nicht lesbar: leere Antwort"; exit 2; }
+  if ! befunde="$(jq -r --arg datei "$PFLICHT_WORKFLOW" '
+    def liste: if type == "array" then . else error("keine Liste") end;
+    (.policies | liste)
+    | map(select(type == "object" and .enforcement == "active"))
+    | map(. as $p
+        | select([$p.rules // [] | liste | .[] | select(.type == "restrict_action_events")
+            | .parameters.allowed_events // [] | liste | .[] | select(. == "pull_request_target")] | length > 0)
+        | {name: ($p.name // "?"), id: ($p.id // "?"),
+           include: ((($p.conditions // {}).workflow_path // {}).include // ["~ALL"] | liste)})
+    | (map(select(.include | any(.[]; . == $datei or . == "~ALL")))) as $deckt
+    | (map(select(.include != [$datei]))) as $fremd
+    | [ (if ($deckt | length) == 0 then
+          "Keine aktive Actions-Policy erlaubt pull_request_target für \($datei): jeder Lauf endet mit startup_failure, kein PR bekommt die Pflichtnummern. Anlegen nach docs/betrieb/pruef-app.md („Actions-Policy für pull_request_target“)."
+        else empty end),
+        ($fremd[] | "Actions-Policy „\(.name)“ (\(.id)) erlaubt pull_request_target für \(.include | join(", ")); erlaubt nur für \($datei) (ADR-0131).") ]
+    | if length == 0 then "OK" else .[] end' <<< "$antwort" 2> /dev/null)"; then
+    echo "Die Actions-Policies sind nicht lesbar (unerwartete Form oder ohne Admin-Anmeldung): ${antwort:0:200}"
+    exit 2
+  fi
+  if [ "$befunde" = OK ]; then
+    echo "Actions-Policy: pull_request_target nur für $PFLICHT_WORKFLOW erlaubt."
+    exit 0
+  fi
+  printf '%s\n' "$befunde"
+  exit 1
+fi
+
+# ── DER LETZTE LAUF VON pflichtnummern.yml HAT STARTEN KÖNNEN (LLH-2368) ─────────────────────
+# Die Policy selbst liest nur ein Admin. Ihre Folge sieht jeder: fehlt sie (oder ist die
+# Workflow-Datei ungültig), endet jeder Lauf mit `startup_failure`, ohne einen Job. `--pflichtlauf`
+# liest über stdin die Antwort von `GET repos/{repo}/actions/workflows/pflichtnummern.yml/runs`
+# (`ruleset.yml`, Recht `actions: read`) und ist rot, wenn der jüngste abgeschlossene Lauf so
+# endete. Keine Läufe: in Ordnung (etwa ein frisches Repository).
+if [ "${1:-}" = --pflichtlauf ]; then
+  antwort="$(cat)"
+  [ -n "$antwort" ] || { echo "Die Läufe von pflichtnummern.yml sind nicht lesbar: leere Antwort"; exit 2; }
+  if ! letzter="$(jq -r '.workflow_runs | if type != "array" then error("keine Liste") else . end
+      | map(select(.status == "completed")) | sort_by(.created_at) | last // empty
+      | [(.conclusion // "-"), (.created_at // "?"), (.html_url // "-")] | @tsv' <<< "$antwort" 2> /dev/null)"; then
+    echo "Die Läufe von pflichtnummern.yml sind nicht lesbar: ${antwort:0:200}"
+    exit 2
+  fi
+  if [ -z "$letzter" ]; then
+    echo "pflichtnummern.yml: noch kein abgeschlossener Lauf."
+    exit 0
+  fi
+  IFS=$'\t' read -r ergebnis zeit lauf <<< "$letzter"
+  if [ "$ergebnis" = startup_failure ]; then
+    echo "pflichtnummern.yml konnte zuletzt nicht starten (startup_failure, $zeit, $lauf): meist fehlt die Actions-Policy für pull_request_target, sonst ist die Workflow-Datei ungültig. Kein PR bekommt die Pflichtnummern (docs/betrieb/pruef-app.md)."
+    exit 1
+  fi
+  echo "pflichtnummern.yml: letzter Lauf gestartet ($ergebnis, $zeit)."
+  exit 0
+fi
+
 # ── --voll (LLH-2211): alles, was nur ein Admin lesen kann ───────────────────────────────────
 # Mit Rubens `gh`-Anmeldung im Repository (`gh api` setzt {owner}/{repo} aus dem Remote ein):
 # Pflicht-Checks von alpha (wie ruleset.yml, PRUEF_APP_ID aus der Repo-Variable), Tag-Ruleset und
 # Branch-Ruleset gegen refs/heads/v* samt Bypass, die vier Environments samt Ref-Regeln, Prüfern
-# und Secret-Namen, und dass keins der Signier- und Release-Geheimnisse mehr Repository-Secret ist.
+# und Secret-Namen, dass keins der Signier- und Release-Geheimnisse mehr Repository-Secret ist, und
+# die Actions-Policy für pull_request_target (LLH-2368).
 # Runbook: docs/betrieb/environments.md.
 if [ "${1:-}" = --voll ]; then
   selbst="$0"
@@ -227,6 +305,12 @@ if [ "${1:-}" = --voll ]; then
   # 2b. Kein Branch mit Tag-Namen (Branch-Ruleset über refs/heads/v*) samt Bypass.
   code=0
   ausgabe="$(printf '%s' "$liste" | "$selbst" --tag-zweige --bypass)" || code=$?
+  echo "$ausgabe"
+  [ "$code" -le "$rc" ] || rc="$code"
+
+  # 2c. Actions-Policy für pull_request_target (LLH-2368).
+  code=0
+  ausgabe="$(holen "actions/policies?per_page=100" | "$selbst" --policies)" || code=$?
   echo "$ausgabe"
   [ "$code" -le "$rc" ] || rc="$code"
 
@@ -286,7 +370,11 @@ if [ "${1:-}" = --voll ]; then
 fi
 
 PRUEF_APP="${PRUEF_APP_ID:-}"
-if [ -n "$PRUEF_APP" ] && ! [[ "$PRUEF_APP" =~ ^[1-9][0-9]*$ ]]; then
+if [ -z "$PRUEF_APP" ]; then
+  echo "PRUEF_APP_ID fehlt: ohne die App-ID der Prüf-App lässt sich die Quelle der Pflichtnummern nicht prüfen. Die Repo-Variable PRUEF_APP_ID setzen (docs/betrieb/pruef-app.md)."
+  exit 2
+fi
+if ! [[ "$PRUEF_APP" =~ ^[1-9][0-9]*$ ]]; then
   echo "PRUEF_APP_ID ist keine App-ID: '${PRUEF_APP:0:40}'. Die Repo-Variable auf die numerische ID der Prüf-App setzen (docs/betrieb/pruef-app.md)."
   exit 2
 fi
@@ -331,12 +419,8 @@ while IFS=$'\t' read -r name quelle; do
     "")
       befunde+=("\`$name\` ist im Ruleset Pflicht, aber nicht vereinbart (läuft er im PR überhaupt?). Austragen oder in die Liste in scripts/ruleset-pruefen.sh aufnehmen.") ;;
     pflichtnummer)
-      if [ -n "$PRUEF_APP" ]; then
-        [ "$quelle" = "$PRUEF_APP" ] \
-          || befunde+=("\`$name\` trägt im Ruleset die Quelle ${quelle:+App $quelle}${quelle:-„Any source“} statt der Prüf-App $PRUEF_APP. Dann zählt auch ein Status oder Check-Run, den ein PR selbst setzt (ADR-0131). Quelle auf die Prüf-App stellen.")
-      else
-        [ -z "$quelle" ] || befunde+=("\`$name\` trägt im Ruleset die Quelle App $quelle. Der Commit-Status zählt dann nicht, und kein PR mergt. Quelle auf „Any source“ stellen. Ist das Ruleset schon auf die Prüf-App umgestellt, fehlt die Repo-Variable PRUEF_APP_ID (docs/betrieb/pruef-app.md).")
-      fi ;;
+      [ "$quelle" = "$PRUEF_APP" ] \
+        || befunde+=("\`$name\` trägt im Ruleset die Quelle ${quelle:+App $quelle}${quelle:-„Any source“} statt der Prüf-App $PRUEF_APP. Dann zählt auch ein Status oder Check-Run, den ein PR selbst setzt (ADR-0131), oder der Check der Prüf-App zählt nicht. Quelle auf die Prüf-App stellen.") ;;
     check)
       [ -z "$quelle" ] || [ "$quelle" = "$GITHUB_ACTIONS_APP" ] \
         || befunde+=("\`$name\` trägt im Ruleset die Quelle App $quelle statt GitHub Actions. Quelle auf „Any source“ oder „GitHub Actions“ stellen.") ;;

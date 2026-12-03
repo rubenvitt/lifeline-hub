@@ -1023,7 +1023,7 @@ describe('LageDashboardPage — Kennzahlenband', () => {
       await waitFor(() => expect(kennzahl('Kontakte')).toHaveTextContent('nicht freigegeben'));
       expect(kennzahl('Kontakte').tagName).not.toBe('A');
       expect(
-        within(paneel('Verlauf')).getByText('Modul Personen nicht freigegeben.'),
+        within(paneel('Verlauf')).getByText('Modul Betroffene nicht freigegeben.'),
       ).toBeInTheDocument();
       expect(abrufe.personen).toBeUndefined();
     });
@@ -1954,7 +1954,7 @@ describe('LageDashboardPage — Modulgrenze des Lagebilds (LFH-669)', () => {
 
     // Paneele: Grund statt Fehler oder Leertext, kein Weg ins gesperrte Modul.
     const sichtung = paneel('Sichtung');
-    expect(within(sichtung).getByText('Modul Personen nicht freigegeben.')).toBeInTheDocument();
+    expect(within(sichtung).getByText('Modul Betroffene nicht freigegeben.')).toBeInTheDocument();
     expect(within(sichtung).queryByText('Daten nicht abrufbar')).toBeNull();
     expect(within(sichtung).queryByText('Noch keine Personen erfasst.')).toBeNull();
     expect(within(sichtung).queryByRole('button')).toBeNull();

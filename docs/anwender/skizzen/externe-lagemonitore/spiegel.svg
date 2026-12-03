@@ -1,0 +1,71 @@
+<!-- Skizze „Einsatz, den eine andere Instanz führt“ (Kapitel externe-lagemonitore, Hintergrund).
+     Bild: bilder/externe-lagemonitore/skizze-spiegel.png, erzeugt mit pnpm doku:bilder (LLH-2388).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="880" height="300" viewBox="0 0 880 300" role="img" aria-label="Monitor an einem Spiegel">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .zahl { font-family: var(--lfh-schrift-zahl); font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+    .skz .band { fill: var(--lfh-banner-grund); stroke: var(--lfh-banner-linie); stroke-width: 1; }
+    .skz .gesperrt { fill: var(--lfh-achtung-flaeche); stroke: var(--lfh-achtung); stroke-width: 1; }
+    .skz .wort-gesperrt { fill: var(--lfh-achtung-text); font-weight: 600; }
+  </style>
+  <defs>
+    <marker id="spitze-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- ELW führt -->
+  <rect class="kasten" x="0.5" y="0.5" width="230" height="176"/>
+  <rect class="kopf" x="0.5" y="0.5" width="230" height="58"/>
+  <rect class="marke" x="16" y="16" width="8" height="8"/>
+  <text class="aug" x="32" y="24">FÜHRT DEN EINSATZ</text>
+  <text class="titel" x="16" y="48">ELW</text>
+  <text x="16" y="88">hier wird geschrieben</text>
+  <text x="16" y="112">nimmt Vorschläge von</text>
+  <text x="16" y="130">Anbindungen an</text>
+
+  <!-- Hub mit Spiegel -->
+  <rect class="kasten" x="324.5" y="0.5" width="230" height="176"/>
+  <rect class="kopf" x="324.5" y="0.5" width="230" height="58"/>
+  <text class="aug" x="340" y="24">SPIEGEL</text>
+  <text class="titel" x="340" y="48">Hub</text>
+  <rect class="band" x="340.5" y="72.5" width="198" height="28"/>
+  <text x="352" y="91">Spiegel von …</text>
+  <text x="340" y="126">Monitore hängen hier;</text>
+  <text x="340" y="144">die Einsatzleitung gibt</text>
+  <text x="340" y="162">hier genauso frei</text>
+
+  <!-- Monitor -->
+  <rect class="kasten" x="649.5" y="0.5" width="230" height="176"/>
+  <rect class="kopf" x="649.5" y="0.5" width="230" height="58"/>
+  <text class="aug" x="665" y="24">ANBINDUNG · LAGE LESEN</text>
+  <text class="titel" x="665" y="48">FüKW Monitor</text>
+  <text x="665" y="88">Zahlen des Spiegels</text>
+  <text x="665" y="112">mit dem Zeitpunkt des</text>
+  <text x="665" y="130">letzten Abgleichs</text>
+  <text class="zahl" x="665" y="158">Abgleich 14:32</text>
+
+  <!-- Pfeile -->
+  <text class="betont" x="277" y="70" text-anchor="middle">Abgleich</text>
+  <line class="pfeil" x1="236" y1="82" x2="318" y2="82" marker-end="url(#spitze-m)"/>
+  <text class="betont" x="602" y="70" text-anchor="middle">Lagebild</text>
+  <line class="pfeil" x1="560" y1="82" x2="643" y2="82" marker-end="url(#spitze-m)"/>
+
+  <!-- Nur Meldungen einreichen -->
+  <text class="aug" x="324" y="214">ANBINDUNG NUR MIT „MELDUNGEN EINREICHEN“</text>
+  <rect class="gesperrt" x="324.5" y="224.5" width="555" height="40"/>
+  <text class="wort-gesperrt" x="340" y="249">am Spiegel gesperrt</text>
+  <text class="klein" x="490" y="249">Vorschläge nimmt nur die Instanz an, die den Einsatz führt</text>
+  <text class="klein" x="0" y="292">Ist der Abgleich des Spiegels beendet, lässt sich der Einsatz nicht mehr neu freigeben; eine Freigabe lässt sich beenden.</text>
+</svg>

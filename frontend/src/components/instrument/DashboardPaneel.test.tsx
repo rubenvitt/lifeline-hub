@@ -17,7 +17,7 @@ function rendere(zustand: DashboardZustand) {
       meta="12 erfasst"
       sprung={{ label: 'Betroffene', onKlick: onSprung }}
       leerText="Noch keine Personen erfasst."
-      gesperrtText="Modul Personen nicht freigegeben."
+      gesperrtText="Modul Betroffene nicht freigegeben."
       leerAktion={{ label: 'Person aufnehmen', onKlick: onLeer }}
       onNeuladen={onNeuladen}
     >
@@ -66,7 +66,7 @@ describe('DashboardPaneel', () => {
 
   it('Gesperrt: Grund statt Fehler, kein Sprung, keine Leeraktion', () => {
     rendere('gesperrt');
-    expect(screen.getByText('Modul Personen nicht freigegeben.')).toBeInTheDocument();
+    expect(screen.getByText('Modul Betroffene nicht freigegeben.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('Inhalt')).toBeNull();

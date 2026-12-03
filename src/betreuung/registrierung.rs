@@ -20,7 +20,9 @@ use utoipa::ToSchema;
 
 use super::{etb_text, BetreuungsstelleStatus};
 use crate::error::AppError;
-use crate::person::{registrier_anzeige, verbleib_repo, Geschlecht, Kostform, VerbleibArt};
+use crate::person::{
+    registrier_anzeige, verbleib_repo, Geschlecht, Kostform, PersonStatus, VerbleibArt,
+};
 use crate::verpflegung::Sonderkost;
 
 /// Höchstzahl der Personen je Registrierung (Spec `betreuung-registrierung`).
@@ -587,6 +589,137 @@ pub async fn nach_storno_nachruecken_tx(
         nummer,
         bezugsperson_nachruecken_tx(conn, einsatz_id, hid).await?,
     )))
+}
+
+/// Was [`nach_status_beenden_tx`] hinterlässt: die verlassene Stelle, die ETB-Einträge (Abmeldung,
+/// Belegungsmeldung) und eine nachgerückte Bezugsperson, für die Live-Verteilung nach dem Commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DurchStatusBeendet {
+    pub stelle_id: i64,
+    pub etb_ids: Vec<i64>,
+    /// Die neue Bezugsperson des Haushalts, falls sie nachgerückt ist.
+    pub nachgerueckt: Option<i64>,
+}
+
+/// Beendet die Registrierung einer Person, deren Status gerade auf „abgemeldet“ oder
+/// „verstorben“ gewechselt ist (LLH-2386), in der Transaktion des Wechsels. Ist sie an einer Stelle
+/// registriert (nicht storniert, Verbleib „Notunterkunft“ mit Stelle), schreibt das den Verbleib
+/// „entlassen“ bzw. „Verbleib des Leichnams“ ohne Ziel, einen ETB-Eintrag ohne Namen wie beim
+/// Abmelden und die Belegung der namentlich geführten Stelle neu. War sie Bezugsperson und ist im
+/// Haushalt noch jemand registriert, rückt die nächste registrierte Person nach. Sonst: `None`.
+pub async fn nach_status_beenden_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    person_id: i64,
+    status: PersonStatus,
+    benutzer_id: i64,
+    startwert: i64,
+) -> Result<Option<DurchStatusBeendet>, AppError> {
+    let art = match status {
+        PersonStatus::Abgemeldet => VerbleibArt::Entlassung,
+        PersonStatus::Verstorben => VerbleibArt::Verstorben,
+        _ => return Ok(None),
+    };
+    let zeile: Option<(i64, Option<i64>, Option<i64>)> = sqlx::query_as(
+        "SELECT registrier_nr, haushalt_id, aktuelle_verbleib_betreuungsstelle_id \
+         FROM einsatz_person WHERE id = ? AND einsatz_id = ? AND storniert_at IS NULL \
+           AND aktuelle_verbleib_art = 'notunterkunft'",
+    )
+    .bind(person_id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some((reg, haushalt_id, Some(stelle_id))) = zeile else {
+        return Ok(None);
+    };
+    // Nie vor dem jüngsten Verbleib: sonst bliebe die Notunterkunft der aktuelle (`verbleibfolge`).
+    let zeitpunkt: String = sqlx::query_scalar(
+        "SELECT MAX(COALESCE(MAX(zeitpunkt_at), ?1), ?1) FROM person_verbleib \
+         WHERE einsatz_id = ?2 AND person_id = ?3",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(einsatz_id)
+    .bind(person_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let notiz = format!("durch Status „{}“", status.as_str());
+    verbleib_repo::erfassen_tx(
+        conn,
+        einsatz_id,
+        person_id,
+        verbleib_repo::VerbleibDaten {
+            art: art.as_str(),
+            notiz: Some(&notiz),
+            zeitpunkt_at: Some(&zeitpunkt),
+            ohne_belegung_nachfuehren: true,
+            ..Default::default()
+        },
+        benutzer_id,
+    )
+    .await?;
+    let bezeichnung: String = sqlx::query_scalar(
+        "SELECT bezeichnung FROM betreuungsstelle WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(stelle_id)
+    .bind(einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let haushalt: Option<(i64, Option<i64>)> = match haushalt_id {
+        Some(h) => {
+            sqlx::query_as(
+                "SELECT nummer, bezugsperson_id FROM haushalt WHERE id = ? AND einsatz_id = ?",
+            )
+            .bind(h)
+            .bind(einsatz_id)
+            .fetch_optional(&mut *conn)
+            .await?
+        }
+        None => None,
+    };
+    let mut text = etb_text::durch_status_abgemeldet(
+        &bezeichnung,
+        haushalt.map(|(nummer, _)| nummer),
+        &registrier_anzeige(reg),
+        status.as_str(),
+    );
+    let mut nachgerueckt = None;
+    if let (Some(hid), Some((nummer, Some(bezug)))) = (haushalt_id, haushalt) {
+        let noch_jemand: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM einsatz_person \
+                            WHERE einsatz_id = ? AND haushalt_id = ? AND id <> ? \
+                              AND storniert_at IS NULL AND aktuelle_verbleib_art = 'notunterkunft' \
+                              AND aktuelle_verbleib_betreuungsstelle_id IS NOT NULL)",
+        )
+        .bind(einsatz_id)
+        .bind(hid)
+        .bind(person_id)
+        .fetch_one(&mut *conn)
+        .await?;
+        if bezug == person_id && noch_jemand {
+            if let Some((neu, neu_reg)) = bezugsperson_nachruecken_tx(conn, einsatz_id, hid).await?
+            {
+                text.push(' ');
+                text.push_str(&etb_text::bezugsperson_nachgerueckt(
+                    nummer,
+                    &registrier_anzeige(neu_reg),
+                ));
+                nachgerueckt = Some(neu);
+            }
+        }
+    }
+    let mut etb_ids = vec![
+        crate::etb::system_audit_zu_tx(conn, einsatz_id, benutzer_id, startwert, &text, &zeitpunkt)
+            .await?,
+    ];
+    etb_ids.extend(
+        super::repo::belegung_nachfuehren_tx(conn, einsatz_id, stelle_id, &zeitpunkt, benutzer_id)
+            .await?,
+    );
+    Ok(Some(DurchStatusBeendet {
+        stelle_id,
+        etb_ids,
+        nachgerueckt,
+    }))
 }
 
 /// Eine Person, die jetzt an der Stelle registriert ist (LLH-1615, design.md D1): fremd oder
