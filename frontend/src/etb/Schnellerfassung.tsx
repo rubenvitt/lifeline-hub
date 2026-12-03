@@ -76,6 +76,8 @@ import type { Dayjs } from 'dayjs';
 import { berichtigungTitel } from './zeitachseModell';
 import { neueClientId } from '../offline/clientId';
 import { serverJetzt } from '../offline/serveruhr';
+import { useUngewoehnlich } from '../components/ungewoehnlich';
+import { zukunftGrund } from '../anzeige/zukunftGrund';
 import { useZeitEingabe, type ZeitHinweis } from '../anzeige/ZeitpunktEingabe';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -444,8 +446,15 @@ export default function Schnellerfassung({
   const [laengenHinweis, setLaengenHinweis] = useState<string | null>(null);
   /** Ein Text nur aus einem unbekannten `/wort` wurde nicht gesendet (LLH-1754); geht beim Tippen. */
   const [befehlHinweis, setBefehlHinweis] = useState<string | null>(null);
-  /** Ereigniszeit in der Zukunft beim Absenden (LLH-1088): der Grund steht am Zeit-Chip. */
-  const [zukunftsGrund, setZukunftsGrund] = useState<string | null>(null);
+  /**
+   * Ereigniszeit in der Zukunft (LLH-2276, vorher Sperre aus LLH-1088): ungewöhnlich, nicht
+   * verboten. Das erste „Erfassen“ fragt nur an, das zweite sendet mit dieser Zeit.
+   */
+  const zukunft = useUngewoehnlich<Dayjs | undefined>(
+    metadaten.ereigniszeit,
+    (zeit) => zukunftGrund(zeit, serverJetzt()),
+    (a, b) => (a == null || b == null ? a === b : a.valueOf() === b.valueOf()),
+  );
   /**
    * Was das Feld Zeit zu seiner Eingabe sagt (LLH-1917): Grund oder Deutung. Es steht in der
    * Fußzeile, weil es im schmalen Feld die Eingabe verdrängte. „gestern“ am geltenden Wert nennt
@@ -488,7 +497,6 @@ export default function Schnellerfassung({
   /** `/zeit` hat eine lesbare Zeit gesetzt: ins Feld damit, ein alter Grund dort ist überholt. */
   function applyZeitFromText(zeitpunkt: Dayjs) {
     setMetadaten((m) => ({ ...m, ereigniszeit: zeitpunkt }));
-    setZukunftsGrund(null);
     handleZeitDiscard(null);
     setZeitFeldKey((n) => n + 1);
   }
@@ -780,7 +788,6 @@ export default function Schnellerfassung({
    */
   function setzeFeld<F extends keyof MetadatenWerte>(feld: F, wert: MetadatenWerte[F]) {
     if (sendet) return;
-    if (feld === 'ereigniszeit') setZukunftsGrund(null);
     if ((feld === 'von' || feld === 'an') && typeof wert === 'string') {
       merkeZuletzt(KONTEXT_FUNKRUFNAME, wert);
       setPflicht((p) => p.filter((x) => x !== feld));
@@ -963,12 +970,10 @@ export default function Schnellerfassung({
       return;
     }
     setIsUnlesbarHalted(false);
-    // Ereigniszeit in der Zukunft (LLH-1088, Spec „Keine Ereigniszeit in der Zukunft“): ebenso
-    // VOR Upload und Warteschlange, nach der Serveruhr. Der Grund steht am Feld Zeit, der Fokus
-    // geht dorthin; Text und Felder bleiben.
-    const zukunft = zukunftsVerstoss(wirksam, serverJetzt());
-    setZukunftsGrund(zukunft);
-    if (zukunft) {
+    // Ereigniszeit in der Zukunft (LLH-2276): ungewöhnlich, nicht verboten. Ebenso VOR Upload
+    // und Warteschlange, nach der Serveruhr. Der erste Druck sendet nicht, der Fokus geht ins Feld
+    // Zeit, der Knopf heißt dann „Trotzdem erfassen …“; der zweite sendet mit dieser Zeit.
+    if (!zukunft.vorAbsenden(wirksam.ereigniszeit)) {
       fokusFeld('ereigniszeit');
       return;
     }
@@ -1034,6 +1039,7 @@ export default function Schnellerfassung({
       // Schalter). Greift für Aufrufer OHNE Remount; `EtbEntwurfsTabs` remountet und setzt
       // dieselben Felder über `initialWerte` wieder ein.
       setMetadaten((m) => (uebernahmeAktiv ? nurUebernahme(m) : {}));
+      zukunft.zuruecksetzen();
       // Der Typ bleibt mit „Werte behalten“ stehen (LLH-1112), sonst beginnt es als Meldung.
       if (!uebernahmeAktiv) setTyp('meldung');
       // „Auch in den Meldungseingang“ springt immer auf die Vorgabe zurück, auch mit „Werte
@@ -1080,9 +1086,8 @@ export default function Schnellerfassung({
    */
   useMinutenTakt();
   const jetzt = serverJetzt();
-  // Eine Zeit in der Zukunft zeigt ihren Grund schon vor dem Senden (Review E6); `zukunftsGrund`
-  // bleibt der Stand des letzten Sendeversuchs.
-  const zukunftJetzt = zukunftsGrund ?? zukunftsVerstoss(metadaten, jetzt);
+  // Eine Zeit in der Zukunft zeigt ihren Abstand schon vor dem Senden (Review E6, LLH-2276).
+  const zukunftJetzt = zukunftsVerstoss(metadaten, jetzt);
   // Der Halt zeigt den Grund, solange er besteht; ist er behoben, verschwindet auch die Meldung.
   // Der Ort steht dabei: ein Fehler im Text wird dort berichtigt, nicht im Feld.
   const unlesbarGrund = !isUnlesbarHalted
@@ -1097,12 +1102,16 @@ export default function Schnellerfassung({
   const zeitHinweisFuss = zeitFeldHinweis?.art === 'tag' ? null : zeitFeldHinweis;
   // Heute nur die Uhrzeit, sonst mit Tag, in der Darstellung der Person (`anzeige/zeitDarstellung.ts`).
   const zeitAmKnopf =
-    nachtragMin != null ? zeitKurz(metadaten.ereigniszeit, konventionen, jetzt) : null;
-  const knopfText = berichtigungZu
-    ? 'Berichtigung erfassen'
-    : zeitAmKnopf
-      ? `Erfassen als ${zeitAmKnopf}`
+    nachtragMin != null || zukunftJetzt != null
+      ? zeitKurz(metadaten.ereigniszeit, konventionen, jetzt)
+      : null;
+  // Nach der ersten Anfrage einer Zeit in der Zukunft „Trotzdem …“ (LLH-2276).
+  const knopfWort = berichtigungZu
+    ? `${zukunft.bereit ? 'Trotzdem ' : ''}Berichtigung erfassen`
+    : zukunft.bereit
+      ? 'Trotzdem erfassen'
       : 'Erfassen';
+  const knopfText = zeitAmKnopf && !berichtigungZu ? `${knopfWort} als ${zeitAmKnopf}` : knopfWort;
 
   // „Vorschau“ nur, wenn der Inhalt Formatierung trägt (Spec „Entwurfsreiter und Vorschau nur bei
   // Bedarf“); ohne Formatierung schließt sie von selbst.
@@ -1234,12 +1243,14 @@ export default function Schnellerfassung({
           </span>
         </span>
       ) : zukunftJetzt ? (
+        // Ungewöhnlich, kein Fehler (LLH-2276): Achtung statt Rot, höflich statt `alert`.
         <span
           key="zukunft"
           id={zeitGrundId}
-          role="alert"
-          data-lfh="etb-zeit-grund"
-          style={grundStil(rollen.alarmText)}
+          role="status"
+          data-lfh="etb-zeit-hinweis"
+          data-ungewoehnlich=""
+          style={grundStil(rollen.achtungText)}
         >
           <IconWarndreieck />
           <span>Zeit {zukunftJetzt}</span>
@@ -1495,13 +1506,13 @@ export default function Schnellerfassung({
             onFertig={fokusInsFeld}
             pflicht={pflichtSichtbar}
             pflichtId={(seite) => `${pflichtGrundId}-${ausRufname(seite) ? 'rufname' : seite}`}
-            zeitGrund={unlesbarGrund ?? zukunftJetzt ?? zeitBefehlGrund}
+            zeitGrund={unlesbarGrund ?? zeitBefehlGrund}
             zeitGrundId={zeitGrundId}
             onZeitDiscard={handleZeitDiscard}
             onZeitHinweis={setZeitFeldHinweis}
-            zeitBeschrieben={zeitHinweisFuss != null}
+            zeitBeschrieben={zeitHinweisFuss != null || zukunftJetzt != null}
             zeitFeldKey={zeitFeldKey}
-            nachtrag={nachtragMin != null}
+            nachtrag={nachtragMin != null || zukunftJetzt != null}
             veranlassungOffen={veranlassungOffen}
             onVeranlassungSchliessen={() => setVeranlassungOffen(false)}
             gesperrt={sendet}

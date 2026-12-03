@@ -1543,6 +1543,27 @@ und `pages/personen/`.
   nur „wieder aktiv“; was inzwischen anders gebunden ist, lässt es aus und nennt es im
   `SeitenHinweis`, statt es still zu überschreiben (Vorbedingung `nur_wenn_frei` beim Zuordnen,
   LLH-1722). Lücken stehen bei „Beenden: Verb, Ort und Sicherung je Art“.
+- **Drei Sorten Grenze: Ungewöhnliches fragt nach, statt zu sperren** (LLH-2276, Design-Doc
+  `docs/superpowers/specs/2026-12-03-z2jc1qr8-ungewoehnliches-rueckfrage-design.md`). Eine
+  Grenze gehört zu genau einer Sorte:
+  - **Sperre**: beschädigt Daten oder Zustand (Ende vor Beginn, Teil größer als das Ganze, ein
+    künftiges Eintreffen, das die Stärke „jetzt“ verfälscht), verletzt Rechte oder eine
+    Sicherheitsgrenze, kann fachlich nie stimmen (Geburtsdatum morgen) oder ist Uhrentoleranz einer
+    Offline-Erfassung. Bleibt hart: `pruefe`/`FeldFehler`, harte Zeitgrenze `keineZukunftstage`;
+    eine neue braucht einen Eintrag mit Sorte und Grund in `components/ungewoehnlich.guard.test.ts`.
+  - **Ungewöhnlich**: möglich, aber vermutlich ein Versehen (ETB-Zeit in der Zukunft,
+    Einsatzleiter „seit“ morgen, Zählen nach dem Ende eines Zeitfensters). **Einmal nachfragen,
+    nie verbieten**, mit `components/ungewoehnlich.tsx`: der Grund steht sofort am Ort in Achtung
+    (nie Rot) und nennt den Wert („liegt 25 min in der Zukunft“, `zukunftGrund`); der erste Druck
+    auf den Hauptknopf (oder Enter) sendet nicht, setzt den Fokus aufs Feld und schaltet den Knopf
+    auf „Trotzdem <Verb>“ (`useUngewoehnlich`, `trotzdemText`; an `InlineAngabe` die Prop
+    `ungewoehnlich`); der zweite sendet. Die Bestätigung gilt nur für **diesen** Wert. Gibt es
+    einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
+    mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
+    nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
+    (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
+    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt.
+  - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
 - **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (`alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec
   `statusrollen`). „unbearbeitet" sitzt am `StatusDeskriptor`, keine

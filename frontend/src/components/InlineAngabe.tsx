@@ -18,6 +18,7 @@ import { useRollen } from './instrument/rollenwerte';
 import { wertKnopfStil } from './BemerkungZelle';
 import { useSelbstanmeldung } from './offeneBearbeitung';
 import { SpeicherFehler } from './SpeicherHinweis';
+import { trotzdemText, UngewoehnlichHinweis, useUngewoehnlich } from './ungewoehnlich';
 import { useFokusRueckgabe } from './useFokusRueckgabe';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { FeldVermerk } from '../api/types';
@@ -205,6 +206,13 @@ export interface InlineAngabeProps<T> {
    */
   pruefe?: (wert: T) => string | null;
   /**
+   * Ungewöhnlich, aber erlaubt (LLH-2276, `components/ungewoehnlich.tsx`): ein Grund mit dem Wert
+   * („liegt in der Zukunft“) steht sofort in Achtung unter der Eingabe. Der erste Druck auf
+   * „Speichern“ sendet nicht, danach heißt der Knopf „Trotzdem speichern“, und der zweite sendet.
+   * `null` = üblich.
+   */
+  ungewoehnlich?: (wert: T) => string | null;
+  /**
    * Sperrgrund in wenigen Wörtern, sichtbar am Feld; der Auslöser ist nicht bedienbar. Steht der
    * Grund schon an anderer Stelle sichtbar (EIN Grund am Kopf eines Abschnitts statt einer Zeile je
    * Feld, LLH-1103), nennt `{ beschreibungId }` dessen Element: das Feld ist gesperrt und verweist
@@ -302,6 +310,7 @@ export function InlineAngabe<T>({
   ausloeser,
   onSpeichern,
   pruefe,
+  ungewoehnlich,
   gesperrt,
   onEntwurf,
   onOeffnen,
@@ -384,6 +393,8 @@ export function InlineAngabe<T>({
   const schreibschutz = !darfSchreiben && bearbeitet;
   const fremdGeaendert = !ohneFremdHinweis && bearbeitet && !gleich(wert, beimOeffnen);
   const pruefGrund = bearbeitet && pruefungAktiv && pruefe ? pruefe(entwurf) : null;
+  const ungew = useUngewoehnlich(entwurf, (w) => (ungewoehnlich ? ungewoehnlich(w) : null), gleich);
+  const ungewId = useId();
 
   /**
    * In einer Tabellenzelle schwebt die Bearbeitung (LLH-1795, `components/angabeForm.tsx`): die
@@ -597,6 +608,7 @@ export function InlineAngabe<T>({
 
   function schliessen() {
     popupOffenRef.current = false;
+    ungew.zuruecksetzen();
     setFehler(null);
     setBearbeitet(false);
     if (schwebend) merkeFokusRueckgabe();
@@ -647,6 +659,11 @@ export function InlineAngabe<T>({
     }
     if (pruefe && pruefe(entwurf) !== null) {
       setPruefungAktiv(true);
+      document.getElementById(feldId)?.focus();
+      return;
+    }
+    // Ungewöhnlich (LLH-2276): der erste Druck fragt nur an, der Grund steht schon am Feld.
+    if (!ungew.vorAbsenden(entwurf)) {
       document.getElementById(feldId)?.focus();
       return;
     }
@@ -792,6 +809,9 @@ export function InlineAngabe<T>({
         })}
       </SperrStelle>
       <FeldFehler id={pruefId}>{pruefGrund ?? sperrGrund}</FeldFehler>
+      {bearbeitet && !schreibschutz && (
+        <UngewoehnlichHinweis id={ungewId}>{ungew.grund}</UngewoehnlichHinweis>
+      )}
       {praesenzZeile}
       {fremdGeaendert ? (
         <div role="status" style={{ color: rollen.achtungText }}>
@@ -814,10 +834,12 @@ export function InlineAngabe<T>({
               htmlType="submit"
               loading={sendet}
               disabled={isGesperrt}
-              aria-label={`${name} speichern`}
-              aria-describedby={isGesperrt ? sperrBeschreibung : undefined}
+              aria-label={ungew.bereit ? `${name} trotzdem speichern` : `${name} speichern`}
+              aria-describedby={
+                isGesperrt ? sperrBeschreibung : ungew.grund !== null ? ungewId : undefined
+              }
             >
-              Speichern
+              {trotzdemText(ungew, 'Speichern', 'speichern')}
             </Button>
             <Button
               disabled={sendet}

@@ -145,7 +145,7 @@ Für Einsatzleitung und Führungspersonal, wenn die Organisation einen Verpflegu
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Auf der Karte eines laufenden oder anstehenden Zeitfensters „Ausgabe öffnen“ wählen. Oben
+1. Auf der Karte des Zeitfensters „Ausgabe öffnen“ wählen. Oben
    stehen „Soll“, „ausgegeben“ und „fehlt“, darunter die Leiste mit ausgegeben, Sammlung,
    ausstehend und Rest. Am unteren Rand stehen die Zähltasten und daneben die Sammlung mit
    „Buchen“; sie bleiben im Bild, auch wenn die Seite rollt.
@@ -172,6 +172,12 @@ Für Einsatzleitung und Führungspersonal:
    stehen die jüngsten Ausgaben, je mit ihrem Empfänger, etwa „9 EP · an 2. Gruppe“. Ausgaben
    eines anderen Geräts rücken dort nicht unter den Zeiger, sondern warten hinter dem Knopf
    „1 neu“ (siehe [Verpflegung am Gerät](geraet-verpflegung.md)).
+
+Ist das Zeitfenster schon vorbei, fragt die Ausgabe einmal nach, bevor sie zählt: „Zeitfenster
+vorbei seit 1330. Gezählt wird mit der Uhrzeit jetzt.“ „Trotzdem zählen“ gibt die Zähltasten
+frei; der Hinweis „Zeitfenster vorbei seit 1330“ bleibt stehen. Wurde die Ausgabe schon früher
+ausgegeben, ist „Ausgabe nachtragen“ der passendere Weg: dort steht der Zeitpunkt der Ausgabe
+(siehe unten).
 
 ### Eine Ausgabe nachtragen
 
@@ -362,9 +368,9 @@ Grund als „Nicht gebucht: …“ in der Ansicht und wird von Hand neu gezählt
 
 „fehlt“ zählt nur, was der Server gebucht hat. Sammlung und ausstehende Portionen stehen daneben
 in der Leiste und unter „Sammlung“. Zählen zwei Geräte dasselbe Zeitfenster, fällt „fehlt“ erst,
-wenn die Sammlung des anderen gebucht ist. Ist das Zeitfenster vorbei, sind die Zähltasten
-gesperrt („Zeitfenster vorbei“); nachgetragen werden kann weiter. Die Taste „+1“ ist in jeder
-Dichte mindestens 72 px groß.
+wenn die Sammlung des anderen gebucht ist. Ist das Zeitfenster vorbei, zählen die Tasten erst nach
+„Trotzdem zählen“, und die Ausgabe trägt die Uhrzeit des Zählens; nachgetragen werden kann
+jederzeit. Die Taste „+1“ ist in jeder Dichte mindestens 72 px groß.
 
 ### Ausgaben und Nachforderung
 

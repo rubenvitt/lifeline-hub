@@ -342,19 +342,22 @@ describe('parseZeitBefehl (LLH-1088)', () => {
   });
 });
 
-describe('zukunftsVerstoss (LLH-1088)', () => {
+describe('zukunftsVerstoss (LLH-1088, seit LLH-2276 ungewöhnlich statt verboten)', () => {
   const jetzt = dayjs.utc('2026-10-17T12:20:00Z');
 
-  it('lässt 60 s Uhrenspiel zu und weist alles darüber ab', () => {
+  it('lässt 60 s Uhrenspiel zu und nennt darüber den Abstand', () => {
     expect(zukunftsVerstoss({}, jetzt)).toBeNull();
     expect(zukunftsVerstoss({ ereigniszeit: jetzt.subtract(4, 'hour') }, jetzt)).toBeNull();
     expect(zukunftsVerstoss({ ereigniszeit: jetzt.add(60, 'second') }, jetzt)).toBeNull();
     expect(zukunftsVerstoss({ ereigniszeit: jetzt.add(61, 'second') }, jetzt)).toBe(
-      'liegt in der Zukunft',
+      'liegt 1 min in der Zukunft',
     );
     // Tippfehler 1820 statt 1420.
     expect(zukunftsVerstoss({ ereigniszeit: jetzt.add(4, 'hour') }, jetzt)).toBe(
-      'liegt in der Zukunft',
+      'liegt 4 h in der Zukunft',
+    );
+    expect(zukunftsVerstoss({ ereigniszeit: jetzt.add(26, 'hour') }, jetzt)).toBe(
+      'liegt 1 d 02 h in der Zukunft',
     );
   });
 });
