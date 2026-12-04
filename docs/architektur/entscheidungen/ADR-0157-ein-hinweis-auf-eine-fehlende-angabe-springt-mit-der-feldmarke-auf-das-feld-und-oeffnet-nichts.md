@@ -25,8 +25,9 @@ herleitung:
 - MUST: Die Namen der Feldmarke sind je Seite ein erschöpfender Typ in `routing/deeplinks.ts`
   (`EinheitFeld`, `AbschnittFeld`) mit eigenem Parser; ein unbekannter Wert wird verworfen.
 - MUST: Die Ankunft läuft über `routing/useFeldmarke.ts`: Feld im Bild, hervorgehoben
-  (`frontend/AGENTS.md`, „Deeplink-Hervorhebung“), Fokus auf dem Auslöser des Feldes, danach ist
-  der Parameter aus der Adresse geräumt.
+  (`frontend/AGENTS.md`, „Deeplink-Hervorhebung“), Fokus auf dem Auslöser des Feldes (ohne
+  Auslöser, etwa ohne Schreibrecht, auf dem Feld selbst), danach ist der Parameter aus der Adresse
+  geräumt.
 - MUST NOT: Die Ankunft öffnet eine Eingabe, einen Dialog oder eine Bearbeitung.
 - MUST: `feld` steht in `ZIEL_PARAMETER` (`routing/rollGedaechtnis.ts`).
 - SHOULD: Ein neuer Hinweis dieser Art nimmt die Feldmarke und erweitert den Typ der Seite, statt
@@ -54,4 +55,4 @@ Feldes, das zusätzliche Öffnen seiner Eingabe und eine eigene Bearbeitung im F
 Ein Hinweis auf ein fehlendes Feld kostet künftig einen Namen im Typ der Seite und eine Marke am
 Feld, keinen neuen Parameter und keine neue Ankunftslogik. Die Ankunft ändert nichts und fragt
 nichts: wer nur nachsehen will, verlässt die Seite ohne Rückfrage. Der Klick zum Bearbeiten
-bleibt bei der Person; dafür liegt der Fokus schon auf dem Auslöser.
+bleibt bei der Person; dafür liegt der Fokus schon auf dem Auslöser, wo es einen gibt.

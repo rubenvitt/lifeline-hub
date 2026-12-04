@@ -2028,7 +2028,8 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   (Item-Route oder Auswahl wie `?abschnitt=`) und führt einen Hinweis auf eine fehlende Angabe an
   ihr Feld. Die Namen sind je Seite ein erschöpfender Typ in `routing/deeplinks.ts` (`EinheitFeld`,
   `AbschnittFeld`). Die Ankunft läuft nur über `routing/useFeldmarke.ts`: das Feld rollt ins Bild
-  und bleibt dort, bis die Seite steht, ist hervorgehoben, der Fokus liegt auf seinem Auslöser,
+  und bleibt dort, bis die Person selbst eingreift (höchstens `ROLL_FRIST_MS`), ist hervorgehoben,
+  der Fokus liegt auf seinem Auslöser (ohne Auslöser, etwa ohne Schreibrecht, auf dem Feld selbst),
   geöffnet wird nichts; danach ist der Parameter geräumt. Ziel ist ein `Datenfeld` mit `feldmarke`
   oder ein Block in `components/FeldmarkeZiel.tsx`. Ein neuer Hinweis dieser Art erweitert den Typ
   der Seite, statt einen eigenen Parameter einzuführen.
