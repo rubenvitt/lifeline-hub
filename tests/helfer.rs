@@ -3377,13 +3377,12 @@ async fn kopplung_sendet_sichtungen_erst_nach_bestaetigung() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["patients"][0]["result"], "new", "{v}");
-    let name: Option<String> = sqlx::query_scalar(
-        "SELECT herkunft_name FROM person_sichtung WHERE einsatz_id = ?",
-    )
-    .bind(l.einsatz)
-    .fetch_one(&l.pool)
-    .await
-    .unwrap();
+    let name: Option<String> =
+        sqlx::query_scalar("SELECT herkunft_name FROM person_sichtung WHERE einsatz_id = ?")
+            .bind(l.einsatz)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
     assert_eq!(name.as_deref(), Some("Max M."));
 }
 

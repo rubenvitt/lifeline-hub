@@ -704,13 +704,12 @@ pub fn konto_anzeigename(geraetename: &str) -> String {
 /// Anmeldung an und merkt es sich am Gerät (`helfer_geraet.konto_id`). Auf der offenen
 /// Verbindung des Aufrufers (Schreibtransaktion).
 pub async fn konto_tx(conn: &mut SqliteConnection, geraet_id: i64) -> Result<i64, AppError> {
-    let (konto, org_id, geraetename): (Option<i64>, i64, String) = sqlx::query_as(
-        "SELECT konto_id, org_id, geraetename FROM helfer_geraet WHERE id = ?",
-    )
-    .bind(geraet_id)
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(AppError::Unauthorized)?;
+    let (konto, org_id, geraetename): (Option<i64>, i64, String) =
+        sqlx::query_as("SELECT konto_id, org_id, geraetename FROM helfer_geraet WHERE id = ?")
+            .bind(geraet_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .ok_or(AppError::Unauthorized)?;
     if let Some(konto) = konto {
         return Ok(konto);
     }

@@ -4,7 +4,9 @@ use axum::http::StatusCode;
 use serde_json::{json, Value};
 
 use crate::common;
-use crate::helfer_geraet::{admin_aktion, als_spiegel, einsatz_mit_kopf, freigeschaltet, mit_schluessel};
+use crate::helfer_geraet::{
+    admin_aktion, als_spiegel, einsatz_mit_kopf, freigeschaltet, mit_schluessel,
+};
 use common::{login_cookie, setup_mit_pool};
 
 fn pfad(einsatz: i64) -> String {
@@ -57,11 +59,21 @@ async fn zahl(pool: &sqlx::SqlitePool, sql: &'static str, einsatz: i64) -> i64 {
 }
 
 async fn personen(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
-    zahl(pool, "SELECT COUNT(*) FROM einsatz_person WHERE einsatz_id = ?", einsatz).await
+    zahl(
+        pool,
+        "SELECT COUNT(*) FROM einsatz_person WHERE einsatz_id = ?",
+        einsatz,
+    )
+    .await
 }
 
 async fn sichtungen(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
-    zahl(pool, "SELECT COUNT(*) FROM person_sichtung WHERE einsatz_id = ?", einsatz).await
+    zahl(
+        pool,
+        "SELECT COUNT(*) FROM person_sichtung WHERE einsatz_id = ?",
+        einsatz,
+    )
+    .await
 }
 
 async fn alarme_sk1(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
@@ -144,21 +156,59 @@ async fn sendung_legt_neue_betroffene_an() {
     assert_eq!(erfasser, "Helfer-App · Handy der Bereitschaft");
     assert_eq!(
         etb_helfer_app(&app, &admin, einsatz).await,
-        ["Helfer-App (J. Muster): 3 Sichtungen übernommen, 2 neu (R-001 bis R-002)"]
+        [
+            "Helfer-App (J. Muster): 3 Sichtungen übernommen, 2 neu (R-001 bis R-002); \
+          1 Person neu in SK I"
+        ]
     );
     assert_eq!(alarme_sk1(&pool, einsatz).await, 1);
 }
 
 #[tokio::test]
 async fn ein_sk1_hinweis_je_sendung() {
-    let (app, pool, _admin, key, einsatz) = aufbau().await;
+    let (app, pool, admin, key, einsatz) = aufbau().await;
     let body = sendung(vec![
-        patient("p1", "1", "pat", vec![sichtung("s1", Some("sk1"), &vor_min(3))]),
-        patient("p2", "2", "pat", vec![sichtung("s2", Some("sk1"), &vor_min(2))]),
+        patient(
+            "p1",
+            "1",
+            "pat",
+            vec![sichtung("s1", Some("sk1"), &vor_min(3))],
+        ),
+        patient(
+            "p2",
+            "2",
+            "pat",
+            vec![sichtung("s2", Some("sk1"), &vor_min(2))],
+        ),
     ]);
     let (s, v) = senden(&app, &key, einsatz, body).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(alarme_sk1(&pool, einsatz).await, 1);
+    let etb = etb_helfer_app(&app, &admin, einsatz).await;
+    assert!(etb[0].ends_with("; 2 Personen neu in SK I"), "{etb:?}");
+}
+
+/// Eine Person, die in derselben Sendung SK I und danach SK II bekommt, ist nicht neu in SK I:
+/// kein Hinweis, keine Zählung (Befund der Prüfung, I3).
+#[tokio::test]
+async fn kein_sk1_hinweis_wenn_die_sendung_wieder_herabstuft() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    let body = sendung(vec![patient(
+        "p1",
+        "1",
+        "pat",
+        vec![
+            sichtung("s1", Some("sk1"), &vor_min(10)),
+            sichtung("s2", Some("sk2"), &vor_min(2)),
+        ],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(alarme_sk1(&pool, einsatz).await, 0);
+    assert_eq!(
+        etb_helfer_app(&app, &admin, einsatz).await,
+        ["Helfer-App (J. Muster): 2 Sichtungen übernommen, 1 neu (R-001)"]
+    );
 }
 
 #[tokio::test]
@@ -181,7 +231,10 @@ async fn wiederholung_legt_nichts_doppelt_an() {
     );
     let (s, v2) = senden(&app, &key, einsatz, body).await;
     assert_eq!(s, StatusCode::OK, "{v2}");
-    assert_eq!(v2["patients"][0]["person_id"], v1["patients"][0]["person_id"]);
+    assert_eq!(
+        v2["patients"][0]["person_id"],
+        v1["patients"][0]["person_id"]
+    );
     assert_eq!(v2["patients"][0]["result"], "matched", "{v2}");
     assert_eq!(
         (
@@ -250,7 +303,12 @@ async fn mehrdeutige_pat_nummer_legt_neu_an_und_nennt_sie() {
         )
         .await;
     }
-    let p = patient("p1", "12345678", "pat", vec![sichtung("s1", Some("sk3"), &vor_min(1))]);
+    let p = patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![sichtung("s1", Some("sk3"), &vor_min(1))],
+    );
     let (s, v) = senden(&app, &key, einsatz, sendung(vec![p])).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["patients"][0]["result"], "ambiguous", "{v}");
@@ -311,7 +369,12 @@ async fn nicht_anwesende_person_ist_kein_treffer() {
         .execute(&pool)
         .await
         .unwrap();
-    let p = patient("p1", "12345678", "pat", vec![sichtung("s1", Some("sk2"), &vor_min(1))]);
+    let p = patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &vor_min(1))],
+    );
     let (s, v) = senden(&app, &key, einsatz, sendung(vec![p])).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["patients"][0]["result"], "new", "{v}");
@@ -321,7 +384,12 @@ async fn nicht_anwesende_person_ist_kein_treffer() {
 async fn stornierte_person_gilt_als_quittiert() {
     let (app, pool, _admin, key, einsatz) = aufbau().await;
     let erst = vor_min(5);
-    let body = sendung(vec![patient("p1", "1", "pat", vec![sichtung("s1", Some("sk2"), &erst)])]);
+    let body = sendung(vec![patient(
+        "p1",
+        "1",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &erst)],
+    )]);
     let (s, v) = senden(&app, &key, einsatz, body).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     sqlx::query("UPDATE einsatz_person SET storniert_at = datetime('now') WHERE einsatz_id = ?")
@@ -343,6 +411,122 @@ async fn stornierte_person_gilt_als_quittiert() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["patients"][0]["result"], "cancelled", "{v}");
     assert_eq!(sichtungen(&pool, einsatz).await, vorher);
+}
+
+/// Ein über die PAT-Nummer zugeordneter Patient bleibt bei einer Wiederholung bei seiner
+/// Person, auch wenn sie inzwischen storniert ist (Befund der Prüfung, I1).
+#[tokio::test]
+async fn pat_treffer_bleibt_bei_wiederholung_zugeordnet() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    let am_hub = common::person_anlegen(
+        &app,
+        &admin,
+        einsatz,
+        r#"{"status":"betroffen","pat_nummer":"12345678"}"#,
+    )
+    .await;
+    let erst = vor_min(5);
+    let body = sendung(vec![patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &erst)],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["result"], "matched", "{v}");
+    sqlx::query("UPDATE einsatz_person SET storniert_at = datetime('now') WHERE id = ?")
+        .bind(am_hub)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = sendung(vec![patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![
+            sichtung("s1", Some("sk2"), &erst),
+            sichtung("s2", Some("sk1"), &vor_min(1)),
+        ],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["result"], "cancelled", "{v}");
+    assert_eq!(v["patients"][0]["person_id"], am_hub, "{v}");
+    assert_eq!(personen(&pool, einsatz).await, 1);
+}
+
+/// Eine bekannte, inzwischen abgemeldete Person bekommt keine Sichtung; die Quittung sagt
+/// `not_present`, der ETB-Eintrag nennt sie (Befund der Prüfung, I1/I4).
+#[tokio::test]
+async fn abgemeldete_person_wird_genannt_statt_still_verworfen() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    let erst = vor_min(5);
+    let body = sendung(vec![patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &erst)],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    sqlx::query("UPDATE einsatz_person SET status = 'abgemeldet' WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let vorher = sichtungen(&pool, einsatz).await;
+    let body = sendung(vec![patient(
+        "p1",
+        "12345678",
+        "pat",
+        vec![
+            sichtung("s1", Some("sk2"), &erst),
+            sichtung("s2", Some("sk1"), &vor_min(1)),
+        ],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["result"], "not_present", "{v}");
+    assert_eq!(personen(&pool, einsatz).await, 1);
+    assert_eq!(sichtungen(&pool, einsatz).await, vorher);
+    assert_eq!(alarme_sk1(&pool, einsatz).await, 0);
+    let etb = etb_helfer_app(&app, &admin, einsatz).await;
+    assert_eq!(etb.len(), 2, "{etb:?}");
+    // Neuester Eintrag zuerst.
+    assert_eq!(
+        etb[0],
+        "Helfer-App (J. Muster): 0 Sichtungen übernommen, 0 neu; \
+         nicht anwesend, Sichtung nicht übernommen: R-001",
+        "{etb:?}"
+    );
+}
+
+/// Das Konto eines Helfergeräts ist ein Gerätekonto: Es steht nicht in der Benutzerverwaltung
+/// (Befund der Prüfung, I2).
+#[tokio::test]
+async fn geraetekonto_steht_nicht_in_der_benutzerliste() {
+    let (app, _pool, admin, key, einsatz) = aufbau().await;
+    let body = sendung(vec![patient(
+        "p1",
+        "1",
+        "pat",
+        vec![sichtung("s1", Some("sk3"), &vor_min(1))],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, liste) = common::anfrage_json(&app, "GET", "/api/users", &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    let namen: Vec<&str> = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|b| b["anzeigename"].as_str())
+        .collect();
+    assert!(
+        !namen.iter().any(|n| n.starts_with("Helfer-App")),
+        "{namen:?}"
+    );
 }
 
 async fn gesichtet_at(pool: &sqlx::SqlitePool, einsatz: i64) -> chrono::DateTime<chrono::Utc> {
@@ -375,17 +559,30 @@ async fn uhr_des_handys_wird_korrigiert() {
         .num_seconds()
         .abs();
     assert!(abstand <= 5, "{abstand}");
-    // Uhr des Handys 2 h vor: nie in der Zukunft.
+    // Uhr des Handys 2 h vor: gesichtet laut Handy in 1 h 50 min, also vor 10 min.
     let body = json!({
         "sent_at": iso(jetzt + chrono::Duration::hours(2)),
         "patients": [patient("p2", "2", "pat", vec![sichtung(
-            "s2", Some("sk3"), &iso(jetzt + chrono::Duration::hours(2)))])],
+            "s2", Some("sk3"),
+            &iso(jetzt + chrono::Duration::hours(2) - chrono::Duration::minutes(10)))])],
+    });
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let t = gesichtet_at(&pool, einsatz).await;
+    let abstand = (t - (jetzt - chrono::Duration::minutes(10)))
+        .num_seconds()
+        .abs();
+    assert!(abstand <= 5, "{t}");
+    // Nie in der Zukunft, auch wenn das Handy eine Sichtung nach dem Senden meldet.
+    let body = json!({
+        "sent_at": iso(jetzt),
+        "patients": [patient("p3", "3", "pat", vec![sichtung(
+            "s3", Some("sk3"), &iso(jetzt + chrono::Duration::minutes(30)))])],
     });
     let (s, v) = senden(&app, &key, einsatz, body).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let t = gesichtet_at(&pool, einsatz).await;
     assert!(t <= chrono::Utc::now(), "{t}");
-    assert!((t - jetzt).num_seconds().abs() <= 5, "{t}");
 }
 
 #[tokio::test]
@@ -399,7 +596,12 @@ async fn sichtung_vor_einsatzbeginn_bleibt_echt() {
         .execute(&pool)
         .await
         .unwrap();
-    let p = patient("p1", "1", "pat", vec![sichtung("s1", Some("sk2"), &vor_min(30))]);
+    let p = patient(
+        "p1",
+        "1",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &vor_min(30))],
+    );
     let (s, v) = senden(&app, &key, einsatz, sendung(vec![p])).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let abstand = (gesichtet_at(&pool, einsatz).await
@@ -407,11 +609,12 @@ async fn sichtung_vor_einsatzbeginn_bleibt_echt() {
     .num_seconds()
     .abs();
     assert!(abstand <= 5, "{abstand}");
-    let erfasst: String = sqlx::query_scalar("SELECT erfasst_at FROM einsatz_person WHERE einsatz_id = ?")
-        .bind(einsatz)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let erfasst: String =
+        sqlx::query_scalar("SELECT erfasst_at FROM einsatz_person WHERE einsatz_id = ?")
+            .bind(einsatz)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(erfasst, beginn_text);
 }
 
@@ -421,7 +624,13 @@ async fn nicht_gesichtet_nur_beim_ersten_erfassen() {
     let p = patient("p1", "1", "pat", vec![sichtung("s1", None, &vor_min(1))]);
     let (s, v) = senden(&app, &key, einsatz, sendung(vec![p])).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    let pa = person(&app, &admin, einsatz, v["patients"][0]["person_id"].as_i64().unwrap()).await;
+    let pa = person(
+        &app,
+        &admin,
+        einsatz,
+        v["patients"][0]["person_id"].as_i64().unwrap(),
+    )
+    .await;
     assert_eq!(pa["status"], "betroffen", "{pa}");
     assert_eq!(sichtungen(&pool, einsatz).await, 0);
     assert_eq!(
@@ -434,9 +643,24 @@ async fn nicht_gesichtet_nur_beim_ersten_erfassen() {
 async fn ungueltige_sendung_speichert_nichts() {
     let (app, pool, _admin, key, einsatz) = aufbau().await;
     let body = sendung(vec![
-        patient("p1", "1", "pat", vec![sichtung("s1", Some("sk2"), &vor_min(1))]),
-        patient("p2", "2", "pat", vec![sichtung("s2", Some("sk2"), &vor_min(1))]),
-        patient("p3", &"9".repeat(33), "pat", vec![sichtung("s3", Some("sk2"), &vor_min(1))]),
+        patient(
+            "p1",
+            "1",
+            "pat",
+            vec![sichtung("s1", Some("sk2"), &vor_min(1))],
+        ),
+        patient(
+            "p2",
+            "2",
+            "pat",
+            vec![sichtung("s2", Some("sk2"), &vor_min(1))],
+        ),
+        patient(
+            "p3",
+            &"9".repeat(33),
+            "pat",
+            vec![sichtung("s3", Some("sk2"), &vor_min(1))],
+        ),
     ]);
     let (s, v) = senden(&app, &key, einsatz, body).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
@@ -445,7 +669,12 @@ async fn ungueltige_sendung_speichert_nichts() {
 }
 
 fn eine() -> Value {
-    sendung(vec![patient("p1", "1", "pat", vec![sichtung("s1", Some("sk2"), &vor_min(1))])])
+    sendung(vec![patient(
+        "p1",
+        "1",
+        "pat",
+        vec![sichtung("s1", Some("sk2"), &vor_min(1))],
+    )])
 }
 
 #[tokio::test]
@@ -461,7 +690,10 @@ async fn ziel_wird_geprueft() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(senden(&app, &key, fremd, eine()).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        senden(&app, &key, fremd, eine()).await.0,
+        StatusCode::NOT_FOUND
+    );
     // Beendet.
     let beendet = einsatz_mit_kopf(&app, &admin, "Beendet").await;
     sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
@@ -469,7 +701,10 @@ async fn ziel_wird_geprueft() {
         .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(senden(&app, &key, beendet, eine()).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        senden(&app, &key, beendet, eine()).await.0,
+        StatusCode::NOT_FOUND
+    );
     // Spiegel.
     let spiegel = einsatz_mit_kopf(&app, &admin, "Spiegel").await;
     als_spiegel(&pool, spiegel, 10).await;
@@ -502,7 +737,10 @@ async fn ziel_wird_geprueft() {
         admin_aktion(&app, &admin, geraet, "deactivate").await,
         StatusCode::NO_CONTENT
     );
-    assert_eq!(senden(&app, &key, einsatz, eine()).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        senden(&app, &key, einsatz, eine()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(personen(&pool, einsatz).await, 0);
 }
 
@@ -536,8 +774,14 @@ async fn liste_zum_senden_zeigt_aktive_einsaetze_mit_personen() {
         .await
         .unwrap();
 
-    let (s, v) = mit_schluessel(&app, "GET", "/api/helper-devices/me/triage/incidents", &key, None)
-        .await;
+    let (s, v) = mit_schluessel(
+        &app,
+        "GET",
+        "/api/helper-devices/me/triage/incidents",
+        &key,
+        None,
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let liste: Vec<(i64, bool)> = v
         .as_array()

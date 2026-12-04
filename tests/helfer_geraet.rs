@@ -98,7 +98,12 @@ async fn letztes_geraet(pool: &sqlx::SqlitePool) -> i64 {
         .unwrap()
 }
 
-pub(crate) async fn admin_aktion(app: &axum::Router, admin: &str, id: i64, aktion: &str) -> StatusCode {
+pub(crate) async fn admin_aktion(
+    app: &axum::Router,
+    admin: &str,
+    id: i64,
+    aktion: &str,
+) -> StatusCode {
     let (s, v) = anfrage_json(
         app,
         "POST",
@@ -495,7 +500,11 @@ async fn entfernen_eines_fremden_geraets_ist_404() {
 const LISTE: &str = "/api/helper-devices/me/incidents";
 
 /// Beantragt ein Gerät und schaltet es frei; liefert `(schlüssel, geraet_id)`.
-pub(crate) async fn freigeschaltet(app: &axum::Router, pool: &sqlx::SqlitePool, admin: &str) -> (String, i64) {
+pub(crate) async fn freigeschaltet(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    admin: &str,
+) -> (String, i64) {
     let code = org_qr(app, admin).await;
     let (s, v) = beantragen(app, &code, "Max M.").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

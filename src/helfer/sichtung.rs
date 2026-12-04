@@ -134,7 +134,11 @@ fn zeit_utc(roh: &str, was: &str) -> Result<DateTime<Utc>, AppError> {
 /// Rechnet einen Zeitpunkt des Handys auf die Uhr des Servers um (E10): Versatz = `jetzt` −
 /// `sent_at`, auf den Zeitpunkt addiert, danach höchstens `jetzt`. Keine Untergrenze: eine
 /// Sichtung vor dem Einsatzbeginn behält ihre echte Zeit.
-pub fn korrigiere(zeitpunkt: &str, sent_at: &str, jetzt: DateTime<Utc>) -> Result<String, AppError> {
+pub fn korrigiere(
+    zeitpunkt: &str,
+    sent_at: &str,
+    jetzt: DateTime<Utc>,
+) -> Result<String, AppError> {
     let gesendet = zeit_utc(sent_at, "sent_at")?;
     let t = zeit_utc(zeitpunkt, "at")?;
     let korrigiert = t + (jetzt - gesendet);
@@ -195,7 +199,10 @@ pub fn pruefe(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppErr
             .map(str::trim)
             .filter(|n| !n.is_empty())
             .map(str::to_string);
-        if notiz.as_ref().is_some_and(|n| n.chars().count() > NOTIZ_MAX) {
+        if notiz
+            .as_ref()
+            .is_some_and(|n| n.chars().count() > NOTIZ_MAX)
+        {
             return Err(abgewiesen(
                 &pid,
                 &format!("Notiz länger als {NOTIZ_MAX} Zeichen"),
@@ -241,10 +248,7 @@ pub fn pruefe(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppErr
         }
         sichtungen.sort_by(|a, b| a.zeitpunkt.cmp(&b.zeitpunkt));
         if sichtungen.iter().skip(1).any(|s| s.kategorie.is_none()) {
-            return Err(abgewiesen(
-                &pid,
-                "„nicht gesichtet“ nur als erste Sichtung",
-            ));
+            return Err(abgewiesen(&pid, "„nicht gesichtet“ nur als erste Sichtung"));
         }
         patienten.push(Patient {
             client_id: pid,
@@ -269,6 +273,10 @@ pub struct Bilanz {
     pub ergaenzt: usize,
     /// PAT-Nummern mit mehreren Treffern und die Registriernummern aller Personen damit.
     pub mehrfach: Vec<(String, Vec<i64>)>,
+    /// Personen, die mit dieser Sendung neu in SK I sind.
+    pub sk1: usize,
+    /// Registriernummern bekannter, nicht mehr anwesender Personen mit neuen Sichtungen.
+    pub nicht_anwesend: Vec<i64>,
 }
 
 fn nummern(nrs: &[i64]) -> String {
@@ -313,6 +321,19 @@ pub fn etb_text(name: Option<&str>, b: &Bilanz) -> String {
     if b.ergaenzt > 0 {
         text.push_str(&format!(", {} ergänzt", b.ergaenzt));
     }
+    match b.sk1 {
+        0 => {}
+        1 => text.push_str("; 1 Person neu in SK I"),
+        n => text.push_str(&format!("; {n} Personen neu in SK I")),
+    }
+    if !b.nicht_anwesend.is_empty() {
+        let mut nrs = b.nicht_anwesend.clone();
+        nrs.sort_unstable();
+        text.push_str(&format!(
+            "; nicht anwesend, Sichtung nicht übernommen: {}",
+            nummern(&nrs)
+        ));
+    }
     for (pat, nrs) in &b.mehrfach {
         let mut nrs = nrs.clone();
         nrs.sort_unstable();
@@ -333,6 +354,9 @@ pub enum Ergebnis {
     Ambiguous,
     /// Die Person ist im Hub storniert; gilt als quittiert (E13), nichts geschrieben.
     Cancelled,
+    /// Die Person ist im Hub nicht mehr anwesend (abgemeldet, vermisst); nichts übernommen,
+    /// der ETB-Eintrag nennt sie.
+    NotPresent,
 }
 
 /// Quittung je Patient.
@@ -446,6 +470,64 @@ struct PersonZeile {
     storniert: bool,
 }
 
+/// Die Person, die der Einsatz für diesen Patienten schon kennt: über die Patienten-`client_id`
+/// (beim Anlegen gespeichert) oder über eine schon gespeicherte Sichtung des Patienten (so bleibt
+/// auch ein über die PAT-Nummer zugeordneter Patient bei einer Wiederholung derselbe, selbst wenn
+/// die Person inzwischen storniert oder abgemeldet ist).
+async fn bekannte_person(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    select: &str,
+    p: &Patient,
+) -> Result<Option<PersonZeile>, AppError> {
+    let ueber_patient: Option<PersonZeile> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND client_id = ?")))
+            .bind(einsatz_id)
+            .bind(&p.client_id)
+            .fetch_optional(&mut *conn)
+            .await?;
+    if ueber_patient.is_some() {
+        return Ok(ueber_patient);
+    }
+    for s in &p.sichtungen {
+        let person: Option<i64> = sqlx::query_scalar(
+            "SELECT person_id FROM person_sichtung WHERE einsatz_id = ? AND client_id = ?",
+        )
+        .bind(einsatz_id)
+        .bind(&s.client_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(person) = person {
+            return Ok(
+                sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND id = ?")))
+                    .bind(einsatz_id)
+                    .bind(person)
+                    .fetch_optional(&mut *conn)
+                    .await?,
+            );
+        }
+    }
+    Ok(None)
+}
+
+/// Wie viele Sichtungen mit Kategorie dieses Patienten der Einsatz noch nicht hat.
+async fn ungespeicherte_sichtungen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    p: &Patient,
+) -> Result<usize, AppError> {
+    let mut neue = 0;
+    for s in p.sichtungen.iter().filter(|s| s.kategorie.is_some()) {
+        if crate::person::sichtung_repo::nach_client_id(&mut *conn, einsatz_id, &s.client_id)
+            .await?
+            .is_none()
+        {
+            neue += 1;
+        }
+    }
+    Ok(neue)
+}
+
 /// Übernimmt eine geprüfte Sendung in den Einsatz (eine Transaktion des Aufrufers, nach
 /// [`pruefe_ziel_tx`]). Abgleich je Patient: eigene `client_id` → diese Person (storniert:
 /// quittiert, nichts geschrieben); sonst bei einer PAT-Nummer genau ein anwesender,
@@ -469,19 +551,25 @@ pub async fn uebernehmen_tx(
     let mut personen = Vec::new();
     let mut sk1 = None;
     for p in &sendung.patienten {
-        let bekannt: Option<PersonZeile> =
-            sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND client_id = ?")))
-                .bind(einsatz_id)
-                .bind(&p.client_id)
-                .fetch_optional(&mut *conn)
-                .await?;
+        let bekannt = bekannte_person(conn, einsatz_id, select, p).await?;
         let (person, ergebnis) = match bekannt {
-            Some(z) if z.storniert => {
+            Some(z) if z.storniert || !ANWESEND.contains(&z.status.as_str()) => {
+                // Storniert gilt als quittiert (E13). Nicht mehr anwesend (abgemeldet,
+                // vermisst): nichts übernehmen, aber im ETB nennen.
+                let ergebnis = if z.storniert {
+                    Ergebnis::Cancelled
+                } else {
+                    let neue = ungespeicherte_sichtungen(conn, einsatz_id, p).await?;
+                    if neue > 0 {
+                        bilanz.nicht_anwesend.push(z.registrier_nr);
+                    }
+                    Ergebnis::NotPresent
+                };
                 quittungen.push(PatientQuittung {
                     client_id: p.client_id.clone(),
                     person_id: z.id,
                     registration_number: registrier_anzeige(z.registrier_nr),
-                    result: Ergebnis::Cancelled,
+                    result: ergebnis,
                 });
                 continue;
             }
@@ -505,8 +593,11 @@ pub async fn uebernehmen_tx(
                     (z, Ergebnis::Matched)
                 } else {
                     let erste = &p.sichtungen[0].zeitpunkt;
-                    let erfasst_at =
-                        crate::routes::support::erfassungszeitpunkt(Some(erste), jetzt, einsatzbeginn)?;
+                    let erfasst_at = crate::routes::support::erfassungszeitpunkt(
+                        Some(erste),
+                        jetzt,
+                        einsatzbeginn,
+                    )?;
                     let (id, reg, _) = repo::anlegen_tx_mit_optionen(
                         conn,
                         einsatz_id,
@@ -580,10 +671,12 @@ pub async fn uebernehmen_tx(
                     > 0;
             }
         }
-        // Eine nicht mehr anwesende Person (im Hub abgemeldet oder vermisst gesetzt) bekommt
-        // keine Sichtung; die Richtung Hub → Handy gibt es nicht (E16).
-        if ANWESEND.contains(&person.status.as_str()) {
+        // Ein PAT-Treffer ist immer anwesend; eine bekannte, nicht mehr anwesende Person ist
+        // oben schon als `not_present` quittiert.
+        {
             let mut status = person.status.clone();
+            // Kategorie vor der ersten neuen Sichtung dieser Sendung.
+            let mut vor_der_sendung: Option<Option<Sichtungskategorie>> = None;
             for s in &p.sichtungen {
                 let Some(kategorie) = s.kategorie else {
                     continue;
@@ -594,8 +687,9 @@ pub async fn uebernehmen_tx(
                 {
                     continue;
                 }
-                let vorher = sichtung_repo::aktuelle_kategorie_tx(conn, einsatz_id, person.id).await?;
-                let erfasst = sichtung_repo::erfassen_tx(
+                let vorher =
+                    sichtung_repo::aktuelle_kategorie_tx(conn, einsatz_id, person.id).await?;
+                sichtung_repo::erfassen_tx(
                     conn,
                     einsatz_id,
                     person.id,
@@ -615,11 +709,17 @@ pub async fn uebernehmen_tx(
                 status = crate::person::PersonStatus::Betroffen.as_str().to_string();
                 bilanz.sichtungen += 1;
                 geaendert = true;
-                if sk1.is_none()
-                    && erfasst.gewinnt
-                    && crate::routes::einsatz_person::wird_sk1(vorher, kategorie)
+                vor_der_sendung.get_or_insert(vorher);
+            }
+            // Neu in SK I ist, wer nach der Sendung SK I ist und es vorher nicht war (E12).
+            if let Some(vorher) = vor_der_sendung {
+                let danach =
+                    sichtung_repo::aktuelle_kategorie_tx(conn, einsatz_id, person.id).await?;
+                if danach == Some(Sichtungskategorie::Sk1)
+                    && crate::routes::einsatz_person::wird_sk1(vorher, Sichtungskategorie::Sk1)
                 {
-                    sk1 = Some(person.id);
+                    bilanz.sk1 += 1;
+                    sk1.get_or_insert(person.id);
                 }
             }
         }
@@ -636,8 +736,13 @@ pub async fn uebernehmen_tx(
             result: ergebnis,
         });
     }
-    let etb_id = if bilanz.sichtungen > 0 || !bilanz.neu.is_empty() || bilanz.ergaenzt > 0 {
-        let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
+    let etb_id = if bilanz.sichtungen > 0
+        || !bilanz.neu.is_empty()
+        || bilanz.ergaenzt > 0
+        || !bilanz.nicht_anwesend.is_empty()
+    {
+        let startwert =
+            crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
         Some(
             crate::etb::system_audit_tx(
                 conn,
@@ -756,7 +861,11 @@ mod tests {
         patient(
             cid,
             "123",
-            vec![sichtung(&format!("{cid}-s"), Some("sk1"), "2026-12-04T09:00:00Z")],
+            vec![sichtung(
+                &format!("{cid}-s"),
+                Some("sk1"),
+                "2026-12-04T09:00:00Z",
+            )],
         )
     }
 
@@ -768,7 +877,9 @@ mod tests {
 
     #[test]
     fn pruefe_weist_ab() {
-        let viele: Vec<_> = (0..=PATIENTEN_MAX).map(|i| eins(&format!("p{i}"))).collect();
+        let viele: Vec<_> = (0..=PATIENTEN_MAX)
+            .map(|i| eins(&format!("p{i}")))
+            .collect();
         fehler(body(viele));
         let lang: Vec<_> = (0..=SICHTUNGEN_MAX)
             .map(|i| sichtung(&format!("s{i}"), Some("sk2"), "2026-12-04T09:00:00Z"))
@@ -837,6 +948,7 @@ mod tests {
             neu: (12..=17).collect(),
             ergaenzt: 2,
             mehrfach: vec![],
+            ..Bilanz::default()
         };
         assert_eq!(
             etb_text(Some("J. Muster"), &b),
@@ -856,6 +968,7 @@ mod tests {
             neu: vec![],
             ergaenzt: 1,
             mehrfach: vec![],
+            ..Bilanz::default()
         };
         assert_eq!(
             etb_text(None, &b),
@@ -866,11 +979,38 @@ mod tests {
             neu: vec![12],
             ergaenzt: 0,
             mehrfach: vec![("12345678".into(), vec![19, 12])],
+            ..Bilanz::default()
         };
         assert_eq!(
             etb_text(Some("J. Muster"), &b),
             "Helfer-App (J. Muster): 1 Sichtung übernommen, 1 neu (R-012); \
              PAT 12345678 mehrfach: R-012, R-019"
+        );
+    }
+
+    #[test]
+    fn etb_text_nennt_sk1_und_nicht_anwesende() {
+        let b = Bilanz {
+            sichtungen: 3,
+            neu: vec![1, 2],
+            sk1: 1,
+            ..Bilanz::default()
+        };
+        assert_eq!(
+            etb_text(None, &b),
+            "Helfer-App: 3 Sichtungen übernommen, 2 neu (R-001 bis R-002); 1 Person neu in SK I"
+        );
+        let b = Bilanz {
+            sichtungen: 2,
+            neu: vec![4, 5],
+            sk1: 2,
+            nicht_anwesend: vec![9, 3],
+            ..Bilanz::default()
+        };
+        assert_eq!(
+            etb_text(None, &b),
+            "Helfer-App: 2 Sichtungen übernommen, 2 neu (R-004 bis R-005); 2 Personen neu in SK I; \
+             nicht anwesend, Sichtung nicht übernommen: R-003, R-009"
         );
     }
 }

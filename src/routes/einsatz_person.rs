@@ -118,7 +118,12 @@ pub(crate) fn wird_sk1(vorher: Option<Sichtungskategorie>, neu: Sichtungskategor
 /// Meldet nach dem Commit den Hinweis `sichtung_eins` an die Leser des Moduls Personen, ohne den
 /// Auslöser (`src/AGENTS.md`, Benachrichtigungen). Bezug ist die Person; der Text nennt nur ihre
 /// Registriernummer, nie Name oder Befund.
-pub(crate) async fn melde_sichtung_eins(state: &AppState, einsatz_id: i64, person_id: i64, von: i64) {
+pub(crate) async fn melde_sichtung_eins(
+    state: &AppState,
+    einsatz_id: i64,
+    person_id: i64,
+    von: i64,
+) {
     benachrichtigung::melden(
         &state.pool,
         &state.live,
