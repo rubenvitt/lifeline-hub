@@ -133,7 +133,7 @@ erscheint nur, wenn der jüngste vorhandene Eintrag bei oder nach seinem Ende li
 Marken: Böen und Regen aus den Einträgen T+1h…T+3h, Frost aus T, T+1h, T+2h; vorhandene Stunden
 zählen auch, wenn eine andere fehlt.
 
-- [ ] **Schritt 1 (Tests):** 28 Einträge ab `h` → 8 Blöcke; Summe, Höchstwert und Versatz um eine
+- [x] **Schritt 1 (Tests):** 28 Einträge ab `h` → 8 Blöcke; Summe, Höchstwert und Versatz um eine
   Stunde an festen Zahlen (Eintrag `h` trägt 99 mm und darf in keiner Summe auftauchen); fehlendes
   Feld mitten in der Reihe → `null` im Block, Marke aus den übrigen Stunden bleibt; Reihe endet bei
   `h + 20 h` → 6 Blöcke; `jetzt` eine Stunde später bei denselben 28 Einträgen → weiter 8 Blöcke;
@@ -141,8 +141,8 @@ zählen auch, wenn eine andere fehlt.
   8 Blöcke nur mit `null`, keine Marke (Review Focus 1); Zeitumstellung 25.10.2026 Europe/Berlin →
   8 Blöcke mit je genau 3 h (Review Focus 3); Marken sortiert alarm vor achtung;
   `vorhersageSumme`: Summe, stärkste Böe mit Block, `null` bei einem `null`-Block, `stunden`.
-- [ ] **Schritt 2:** Umsetzen, Tests grün.
-- [ ] **Schritt 3:** Commit `feat(wetter): Vorhersage in Drei-Stunden-Blöcke fassen`.
+- [x] **Schritt 2:** Umsetzen, Tests grün.
+- [x] **Schritt 3:** Commit `feat(wetter): Vorhersage in Drei-Stunden-Blöcke fassen`.
 
 ### Task 4: Vorhersage als Tabelle
 
