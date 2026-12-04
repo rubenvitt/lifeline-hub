@@ -897,6 +897,12 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
 - **Eine neue Handlung einer Helfer-Route braucht einen Zweig für vermittelte Kopplungen und eine
   Meldung** (`helfer_vermittlung_ausgang`, `art` im CHECK der Migration). Ohne beides wirkt sie
   am Hub ins Leere oder verändert den Spiegel.
+- **Sichtungen der Helfer-App kommen nur über `helfer::sichtung::uebernehmen_tx` in einen
+  Einsatz** (LLH-2444, [ADR-0155](../docs/architektur/entscheidungen/ADR-0155-ein-helfergeraet-sendet-sichtungen-an-einen-einsatz-seiner-organisation.md)):
+  Abgleich über `client_id`, dann über die aufbereitete PAT-Nummer (`normalisiere_pat_nummer`,
+  Fälle in `src-tauri/faelle/helfer-sichtung.json`); eine vorläufige Nummer wird nie mit einer
+  anderen Person zusammengelegt. Erfasser ist das Gerätekonto (`helfer::geraet::konto_tx`), nie
+  der Admin der Freischaltung.
 - **Positionen vermittelter Kopplungen liegen nur im Speicher** (`vermittlung/positionen.rs`,
   Verfall nach `POSITION_ALTER_MAX`): kein SQL dort, nichts auf der Platte. Kein Log mit Name,
   Telefon, Qualifikationen, Koordinaten, `daten` oder Kennung.
