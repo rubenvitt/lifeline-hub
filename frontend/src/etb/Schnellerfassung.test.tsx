@@ -1526,10 +1526,33 @@ describe('Nachtrag per /zeit und Zeit in der Zukunft (LLH-1088, LLH-2276)', () =
     expect(screen.getByRole('button', { name: /^Trotzdem erfassen als 1820/ })).toBeVisible();
     const zeit = screen.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit);
-    // Mit vollem Tag: eine bloße Uhrzeit legt das Ereignisfeld auf gestern.
+    // Mit vollem Tag: 18:30 liegt mehr als 60 min voraus, als bloße Uhrzeit fiele sie auf gestern.
     await userEvent.type(zeit, '17.10.2026 18:30{Enter}');
     await userEvent.click(await screen.findByRole('button', { name: /^Erfassen als 1830/ }));
     expect(p.erfassen).not.toHaveBeenCalled();
+  });
+
+  it('„/zeit 1450“ knapp voraus gilt heute und fragt einmal nach (LLH-2426)', async () => {
+    const p = props({
+      initialWerte: { inhalt: '', typ: 'meldung', metadaten: { von: 'Florian 3' } },
+    });
+    renderMitProviders(<Schnellerfassung {...p} />);
+    const feld = screen.getByPlaceholderText(/Inhalt/);
+    // 14:50 statt 14:31: früher fiel das still auf gestern 14:50.
+    await userEvent.type(feld, 'Pumpe läuft /zeit 1450{Enter}');
+    expect(feldWert('Zeit')).toBe('1450');
+    expect(await screen.findByText('Zeit liegt 19 min in der Zukunft')).toBeVisible();
+    expect(screen.queryByText(/^Nachtrag ·/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Erfassen als 1450/ }));
+    expect(p.erfassen).not.toHaveBeenCalled();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Trotzdem erfassen als 1450/ }),
+    );
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(p.erfassen).mock.calls[0][0]).toMatchObject({
+      inhalt: 'Pumpe läuft',
+      ereigniszeit: '2026-10-17 12:50:00',
+    });
   });
 
   it('zeigt im Feld Zeit den Tag, wenn die Ereigniszeit nicht von heute ist', () => {
@@ -2200,6 +2223,37 @@ describe('Unlesbare Zeit hält das Senden an (LLH-1866)', () => {
     );
     await waitFor(() => expect(zeitFeld()).toHaveFocus());
     expect(zeitFeld()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('eine Uhrzeit knapp voraus: die Fußzeile nennt die Deutung in Achtung (LLH-2426)', async () => {
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    await userEvent.type(zeitFeld(), '1450');
+    const hinweis = screen
+      .getByText('Zeit = 171450okt26 · in 19 min')
+      .closest('[data-lfh="etb-zeit-hinweis"]');
+    expect(hinweis).toHaveAttribute('data-ungewoehnlich');
+    expect(hinweis).toHaveAttribute('role', 'status');
+    // Eine vergangene Zeit bleibt grau, ohne den Prüfgriff.
+    await userEvent.clear(zeitFeld());
+    await userEvent.type(zeitFeld(), '1420');
+    expect(
+      screen.getByText('Zeit = 171420okt26').closest('[data-lfh="etb-zeit-hinweis"]'),
+    ).not.toHaveAttribute('data-ungewoehnlich');
+  });
+
+  it('eine Uhrzeit knapp voraus im Feld Zeit: „Erfassen“ fragt einmal nach (LLH-2426)', async () => {
+    const p = props({
+      initialWerte: { inhalt: 'Pumpe läuft', typ: 'meldung', metadaten: { von: 'Florian 3' } },
+    });
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await userEvent.type(zeitFeld(), '1450{Enter}');
+    expect(feldWert('Zeit')).toBe('1450');
+    expect(await screen.findByText('Zeit liegt 19 min in der Zukunft')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /^Erfassen als 1450/ }));
+    expect(p.erfassen).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole('button', { name: /^Trotzdem erfassen als 1450/ }),
+    ).toBeVisible();
   });
 
   it('der Hinweis des Felds Zeit steht in der Fußzeile, nicht im Feld (LLH-1917)', async () => {

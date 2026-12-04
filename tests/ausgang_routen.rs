@@ -472,7 +472,7 @@ async fn senden_in_gewaehlter_schreibweise() {
     assert_eq!(s, StatusCode::CREATED, "{v}");
 
     let gespeichert: Vec<Option<String>> =
-        sqlx::query_scalar("SELECT zeitdarstellung FROM ausgang ORDER BY id")
+        sqlx::query_scalar("SELECT zeitdarstellung FROM ausgang ORDER BY client_id")
             .fetch_all(&w.pool)
             .await
             .unwrap();
