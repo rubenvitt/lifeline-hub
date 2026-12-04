@@ -204,7 +204,7 @@ pub fn anzeigename(stelle: Option<&str>, bezeichnung: &str) -> String {
 }
 
 /// Legt das Gerätekonto einer Kopplung an: ohne Rolle, ohne Passwortweg.
-async fn geraetekonto_anlegen(
+pub(crate) async fn geraetekonto_anlegen(
     conn: &mut SqliteConnection,
     org_id: i64,
     anzeigename: &str,

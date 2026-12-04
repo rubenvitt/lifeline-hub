@@ -111,14 +111,14 @@ pub(crate) fn sse_person(state: &AppState, einsatz_id: i64, person_id: i64) {
 /// Sichtungskategorie I“): Erfassung oder Hochstufung auf SK I ja; war sie schon SK I, oder geht
 /// es in eine andere Kategorie (auch herab), nein. `vorher` ist der Stand vor dieser Sichtung,
 /// `None` ohne bisherige Sichtung.
-fn wird_sk1(vorher: Option<Sichtungskategorie>, neu: Sichtungskategorie) -> bool {
+pub(crate) fn wird_sk1(vorher: Option<Sichtungskategorie>, neu: Sichtungskategorie) -> bool {
     neu == Sichtungskategorie::Sk1 && vorher != Some(Sichtungskategorie::Sk1)
 }
 
 /// Meldet nach dem Commit den Hinweis `sichtung_eins` an die Leser des Moduls Personen, ohne den
 /// Auslöser (`src/AGENTS.md`, Benachrichtigungen). Bezug ist die Person; der Text nennt nur ihre
 /// Registriernummer, nie Name oder Befund.
-async fn melde_sichtung_eins(state: &AppState, einsatz_id: i64, person_id: i64, von: i64) {
+pub(crate) async fn melde_sichtung_eins(state: &AppState, einsatz_id: i64, person_id: i64, von: i64) {
     benachrichtigung::melden(
         &state.pool,
         &state.live,
@@ -1996,6 +1996,7 @@ pub async fn sichten(
         gesichtet_at: Some(&gesichtet_at),
         client_id: client_id.as_deref(),
         bestaetigung: bestaetigung.as_ref(),
+        herkunft: None,
     };
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         // Zwei gleichzeitige Übertragungen desselben Schlüssels: unter `BEGIN IMMEDIATE` sieht

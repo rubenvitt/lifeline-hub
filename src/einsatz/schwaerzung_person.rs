@@ -122,6 +122,8 @@ const O_UEBERGABE: &str = "Empfängerin der Übergabe, nicht die geschädigte Pe
 const O_OBJEKT: &str = "beschreibt Abschnitt bzw. Einheit, nicht die führende Person";
 const O_BESTAETIGT: &str = "Name der bestätigenden Einsatzkraft, nicht der betroffenen Person";
 const O_BEHANDELT: &str = "beschreibt die betroffene Person, nicht die bestätigende Kraft";
+const O_SICHTENDE: &str =
+    "Name der sichtenden Person aus der Helfer-App (LLH-2444), weder Betroffene noch Einsatzkraft";
 const O_FUEHRUNGSSTELLE_ORT: &str =
     "Standort der Führungsstelle (LFH-1181), nicht des Einsatzleiters";
 const O_NACHFORDERUNG: &str =
@@ -167,7 +169,11 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         art: PersonenArt::Betroffene,
         tabelle: "person_sichtung",
         bezug: Bezug::Spalte("person_id"),
-        spalten: &[("notiz", Mit), ("bestaetigt_name", Ohne(O_BESTAETIGT))],
+        spalten: &[
+            ("notiz", Mit),
+            ("bestaetigt_name", Ohne(O_BESTAETIGT)),
+            ("herkunft_name", Ohne(O_SICHTENDE)),
+        ],
     },
     PersonenBezug {
         art: PersonenArt::Betroffene,
@@ -339,7 +345,11 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         art: PersonenArt::ExterneKraft,
         tabelle: "person_sichtung",
         bezug: Bezug::Spalte("bestaetigt_personal_id"),
-        spalten: &[("bestaetigt_name", Mit), ("notiz", Ohne(O_BEHANDELT))],
+        spalten: &[
+            ("bestaetigt_name", Mit),
+            ("notiz", Ohne(O_BEHANDELT)),
+            ("herkunft_name", Ohne(O_SICHTENDE)),
+        ],
     },
     PersonenBezug {
         art: PersonenArt::ExterneKraft,

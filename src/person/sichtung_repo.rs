@@ -23,11 +23,17 @@ pub struct SichtungAnzeige {
     /// Fehlt bei Einträgen von vor der Migration 0217.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eingegangen_at: Option<String>,
+    /// `helfer_app`, wenn die Sichtung aus einer Sendung der Helfer-App stammt (LLH-2444).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub herkunft: Option<String>,
+    /// Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub herkunft_name: Option<String>,
 }
 
 const SELECT_SICHTUNG: &str = "\
     SELECT id, einsatz_id, person_id, kategorie, notiz, gesichtet_at, gesichtet_von, \
-           bestaetigt_name, eingegangen_at \
+           bestaetigt_name, eingegangen_at, herkunft, herkunft_name \
     FROM person_sichtung";
 
 /// „Aktuell“ (Spec `personen-verlauf`, design.md D6): die Sichtung mit dem jüngsten
@@ -56,7 +62,18 @@ pub struct NeueSichtung<'a> {
     pub client_id: Option<&'a str>,
     /// Bereits über [`crate::geraet::bestaetigung::aufloesen`] geprüft (LFH-1046).
     pub bestaetigung: Option<&'a Bestaetigung>,
+    /// Sichtung aus einer Sendung der Helfer-App (LLH-2444): Art fest `helfer_app`.
+    pub herkunft: Option<HerkunftSichtung<'a>>,
 }
+
+/// Herkunft einer Sichtung aus der Helfer-App (LLH-2444): der Name „gesichtet von“, falls bekannt.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HerkunftSichtung<'a> {
+    pub name: Option<&'a str>,
+}
+
+/// Wert von `person_sichtung.herkunft` für Sichtungen aus der Helfer-App.
+pub const HERKUNFT_HELFER_APP: &str = "helfer_app";
 
 /// Ergebnis einer Erfassung: der neue Eintrag und ob er der aktuelle ist. Ein nachgereichter
 /// älterer Eintrag gewinnt nicht; Folgen, die am aktuellen Stand hängen, unterbleiben dann.
@@ -92,9 +109,10 @@ pub async fn erfassen_tx(
     }
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO person_sichtung (einsatz_id, person_id, kategorie, notiz, gesichtet_von, \
-            bestaetigt_personal_id, bestaetigt_name, gesichtet_at, eingegangen_at, client_id) \
+            bestaetigt_personal_id, bestaetigt_name, gesichtet_at, eingegangen_at, client_id, \
+            herkunft, herkunft_name) \
          VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%d %H:%M:%S','now')), \
-                 strftime('%Y-%m-%d %H:%M:%S','now'), ?) RETURNING id",
+                 strftime('%Y-%m-%d %H:%M:%S','now'), ?, ?, ?) RETURNING id",
     )
     .bind(einsatz_id)
     .bind(person_id)
@@ -105,6 +123,8 @@ pub async fn erfassen_tx(
     .bind(neu.bestaetigung.map(|b| b.name.as_str()))
     .bind(neu.gesichtet_at)
     .bind(neu.client_id)
+    .bind(neu.herkunft.map(|_| HERKUNFT_HELFER_APP))
+    .bind(neu.herkunft.and_then(|h| h.name))
     .fetch_one(&mut *conn)
     .await?;
     // Der Cache folgt der jüngsten Sichtung (D6), nicht der Einfügung: eine nachgereichte ältere
@@ -282,6 +302,46 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn herkunft_wird_gespeichert_und_gelesen() {
+        let pool = test_pool().await;
+        let (b, e, p) = setup(&pool).await;
+        let mut conn = pool.acquire().await.unwrap();
+        let mit = erfassen_tx(
+            &mut conn,
+            e,
+            p,
+            &NeueSichtung {
+                kategorie: "sk2",
+                herkunft: Some(HerkunftSichtung {
+                    name: Some("J. Muster"),
+                }),
+                ..NeueSichtung::default()
+            },
+            b,
+            false,
+        )
+        .await
+        .unwrap();
+        assert_eq!(mit.sichtung.herkunft.as_deref(), Some("helfer_app"));
+        assert_eq!(mit.sichtung.herkunft_name.as_deref(), Some("J. Muster"));
+        let ohne = erfassen_tx(
+            &mut conn,
+            e,
+            p,
+            &NeueSichtung {
+                kategorie: "sk3",
+                ..NeueSichtung::default()
+            },
+            b,
+            false,
+        )
+        .await
+        .unwrap();
+        assert_eq!(ohne.sichtung.herkunft, None);
+        assert_eq!(ohne.sichtung.herkunft_name, None);
     }
 
     #[tokio::test]

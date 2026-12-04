@@ -408,6 +408,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Server; `gesichtet_at` bleibt die Erfassungszeit.
             retain("client_id", G_IDEMPOTENZ),
             retain("eingegangen_at", G_ZEIT),
+            // Sichtung aus der Helfer-App (LLH-2444): Art und Name „gesichtet von“.
+            retain("herkunft", G_ENUM),
+            scrub("herkunft_name", Strategie::NullSetzen, Z_EINSATZ),
         ],
     },
     TabellenRegel {
