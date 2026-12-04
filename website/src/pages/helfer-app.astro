@@ -9,12 +9,19 @@
  * `hidden`, ohne Skript stehen alle drei untereinander. Gedruckt wird hell und nur der gewählte
  * Kanal, ohne Kopfleiste und Knöpfe.
  *
+ * iPhone (LLH-2406, ADR-0154): Solange `appstore` in der Kopie `null` ist (Apple hat die App noch
+ * nicht freigegeben), zeigt das Paneel nur TestFlight und die Kanalwahl steht im Paneel
+ * „Android“. Mit Link folgt das iPhone derselben Wahl wie die Weiche `/helfer` dem Stand des
+ * Servers: Stabil zeigt den App Store, Beta und Alpha TestFlight. Die Wahl steht dann über beiden
+ * Paneelen, und das Blatt trägt je Plattform genau einen QR-Code.
+ *
  * Zugleich Support-URL der App im App Store (LLH-2384, ADR-0154, `ios/Helfer/Store/support-url.txt`):
  * Apple verlangt dort einen Kontakt, darum der Abschnitt „Hilfe“ (nicht gedruckt). Anbieterangaben
  * nur aus `src/daten/anbieter.ts`.
  */
 import Grundriss from '../layouts/Grundriss.astro';
 import Augenbraue from '../components/Augenbraue.astro';
+import Kanalwahl from '../components/Kanalwahl.astro';
 import Knopf from '../components/Knopf.astro';
 import Paneel from '../components/Paneel.astro';
 import QrCode from '../components/QrCode.astro';
@@ -22,6 +29,9 @@ import bezug from '../daten/helfer-app.json';
 import { ANBIETER } from '../daten/anbieter';
 
 const VORGABE_KANAL = 'beta';
+
+/** App-Store-Link („nicht gelistet“); `null`, bis Apple die erste Version freigegeben hat. */
+const appstore: string | null = bezug.appstore;
 
 /** Adresse ohne Schema in Stücken je „/“, damit sie nur dort umbricht (gedrucktes Blatt). */
 const stuecke = (url: string) =>
@@ -33,7 +43,9 @@ const stuecke = (url: string) =>
 
 <Grundriss
   titel="Helfer-App installieren · Lifeline Hub"
-  beschreibung="Die App „Lifeline Helfer“ auf iPhone und Android installieren: TestFlight-Link und APK je Kanal, als QR-Code und in drei Schritten."
+  beschreibung={`Die App „Lifeline Helfer“ auf iPhone und Android installieren: ${
+    appstore ? 'App Store, TestFlight' : 'TestFlight-Link'
+  } und APK je Kanal, als QR-Code und in wenigen Schritten.`}
 >
   <section class="abschnitt helfer-kopf" aria-labelledby="helfer-titel">
     <div class="abschnitt-kopf">
@@ -47,9 +59,46 @@ const stuecke = (url: string) =>
       <button class="druckknopf" type="button" data-drucken hidden>Drucken</button>
     </div>
 
+    {appstore && <Kanalwahl kanaele={bezug.android} vorgabe={VORGABE_KANAL} frei />}
+
     <div class="fugenraster wege">
-      <Paneel titel="iPhone" meta="TestFlight" als="h2">
-        <div class="weg">
+      <Paneel titel="iPhone" meta={appstore ? 'App Store · TestFlight' : 'TestFlight'} als="h2">
+        {
+          appstore && (
+            <div class="weg weg--kanal" data-kanal="stabil">
+              <figure class="weg__code">
+                <QrCode text={appstore} bezeichnung="QR-Code: App Store" />
+                <figcaption class="adresse">
+                  {stuecke(appstore).map((teil) => (
+                    <>
+                      <span>{teil}</span>
+                      <wbr />
+                    </>
+                  ))}
+                </figcaption>
+              </figure>
+              <div class="weg__text">
+                <Augenbraue als="h3" mono>
+                  App Store · Kanal Stabil
+                </Augenbraue>
+                <ol class="schritte">
+                  <li>Den QR-Code mit der Kamera scannen oder „Im App Store öffnen“ wählen.</li>
+                  <li>„Lifeline Helfer“ laden.</li>
+                </ol>
+                <p class="hinweis">
+                  Die App ist im App Store nicht über die Suche zu finden, nur über diesen Link.
+                  Neue Stände kommen über den App Store.
+                </p>
+                <div class="weg__knopf">
+                  <Knopf href={appstore} extern>
+                    Im App Store öffnen
+                  </Knopf>
+                </div>
+              </div>
+            </div>
+          )
+        }
+        <div class:list={['weg', { 'weg--kanal': appstore }]} data-kanal={appstore ? 'beta alpha' : undefined}>
           <figure class="weg__code">
             <QrCode text={bezug.testflight} bezeichnung="QR-Code: TestFlight-Link" />
             <figcaption class="adresse">
@@ -62,6 +111,13 @@ const stuecke = (url: string) =>
             </figcaption>
           </figure>
           <div class="weg__text">
+            {
+              appstore && (
+                <Augenbraue als="h3" mono>
+                  TestFlight · Kanal Beta und Alpha
+                </Augenbraue>
+              )
+            }
             <ol class="schritte">
               <li>„TestFlight“ aus dem App Store laden.</li>
               <li>Den QR-Code mit der Kamera scannen oder „In TestFlight öffnen“ wählen.</li>
@@ -76,22 +132,7 @@ const stuecke = (url: string) =>
       </Paneel>
 
       <Paneel titel="Android" meta="APK" als="h2">
-        <div class="kanal-kopf">
-          <p class="hinweis">Den Kanal wählen, auf dem der Server der Organisation läuft.</p>
-          <div class="kanalwahl" role="group" aria-label="Kanal" data-kanalwahl hidden>
-            {
-              bezug.android.map((k) => (
-                <button
-                  type="button"
-                  data-kanal-wahl={k.kanal}
-                  aria-pressed={String(k.kanal === VORGABE_KANAL)}
-                >
-                  {k.name}
-                </button>
-              ))
-            }
-          </div>
-        </div>
+        {!appstore && <Kanalwahl kanaele={bezug.android} vorgabe={VORGABE_KANAL} />}
         {
           bezug.android.map((k) => (
             <div class="weg weg--kanal" data-kanal={k.kanal}>
@@ -180,8 +221,9 @@ const stuecke = (url: string) =>
 
   function zeigeKanal(kanal: string) {
     knoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.kanalWahl === kanal)));
+    // Ein Weg kann für mehrere Kanäle gelten (TestFlight: „beta alpha“).
     wege.forEach((weg) => {
-      weg.hidden = weg.dataset.kanal !== kanal;
+      weg.hidden = !(weg.dataset.kanal ?? '').split(' ').includes(kanal);
     });
   }
 
@@ -298,43 +340,6 @@ const stuecke = (url: string) =>
     margin-top: 4px;
   }
 
-  .kanal-kopf {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--lfh-linie);
-  }
-  .kanalwahl {
-    display: flex;
-    gap: 1px;
-    background: var(--lfh-linie);
-    border: 1px solid var(--lfh-steuer-rahmen);
-  }
-  .kanalwahl[hidden] {
-    display: none;
-  }
-  .kanalwahl button {
-    min-height: 36px;
-    min-width: 72px;
-    padding: 0 14px;
-    border: 0;
-    background: var(--lfh-paneel);
-    color: var(--lfh-gedaempft);
-    font: 500 13px var(--lfh-schrift-text);
-    cursor: pointer;
-  }
-  .kanalwahl button:hover {
-    color: var(--lfh-text);
-  }
-  .kanalwahl button[aria-pressed='true'] {
-    background: var(--lfh-bedien-flaeche);
-    color: var(--lfh-bedien-text);
-    box-shadow: inset 0 -2px 0 var(--lfh-bedien);
-  }
-
   .helfer-danach .abschnitt-kopf {
     margin-bottom: 0;
   }
@@ -366,7 +371,6 @@ const stuecke = (url: string) =>
     :global(.fuss),
     :global(.sprung),
     .druckknopf,
-    .kanal-kopf,
     .weg__knopf {
       display: none !important;
     }

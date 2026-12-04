@@ -93,6 +93,13 @@ export interface PatientenkopfProps {
   aufenthaltAktionen?: ReactNode;
   /** Nach jedem erfolgreichen Schreiben (die Seite invalidiert Person, Liste und ETB). */
   onGeschrieben?: () => void;
+  /**
+   * Meldet, ob „Verletzung markieren“ offen ist. Die Seite lässt den Seitenkopf dann nicht kleben:
+   * die Wahl der Art klebt neben der Figur unter dem Rahmen und muss samt allen Arten ins Bild
+   * passen (Spec `koerperschema`, „Markieren mit höchstens zwei Tipps“), bei 1024 × 768 im
+   * Handschuh reicht die Höhe unter Kopfleiste und Seitenkopf dafür nicht.
+   */
+  onMarkierenOffen?: (offen: boolean) => void;
 }
 
 /**
@@ -119,6 +126,7 @@ export default function Patientenkopf({
   darfBehandeln = true,
   aufenthaltAktionen,
   onGeschrieben,
+  onMarkierenOffen,
 }: PatientenkopfProps) {
   const { token } = useRollen();
   const jetzt = useMinutenTakt();
@@ -129,6 +137,12 @@ export default function Patientenkopf({
   const [offen, setOffen] = useState<Paneel | null>(null);
   const toggle = (paneel: Paneel) => setOffen((o) => (o === paneel ? null : paneel));
   const close = (paneel: Paneel) => () => setOffen((o) => (o === paneel ? null : o));
+  const markierenOffen = offen === 'verletzung';
+  useEffect(() => {
+    if (!markierenOffen) return undefined;
+    onMarkierenOffen?.(true);
+    return () => onMarkierenOffen?.(false);
+  }, [markierenOffen, onMarkierenOffen]);
 
   // Je Schreibweg EINE Mutation, hier im Kopf (Wechselsperre). Ohne Netz merkt der Schreibweg vor
   // (LLH-1138, design.md D8): deshalb `networkMode: 'always'`, sonst hielte TanStack die Mutation
