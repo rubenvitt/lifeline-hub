@@ -2262,6 +2262,25 @@ describe('PersonenDetailPage — Personendaten feldweise (LLH-1103)', () => {
     expect(await within(stammdatenRaster()).findByText('01.02.1980')).toBeInTheDocument();
   });
 
+  it('„vermisst seit“ in der Zukunft: die Sperre nennt den Grund, das Feld nicht noch einmal (LLH-2426)', async () => {
+    const vermisst = {
+      ...detail,
+      status: 'vermisst',
+      vermisst_seit: '2026-10-01 08:00:00',
+    } as PersonDetail;
+    const { koerper, handler } = patchMitschnitt(vermisst);
+    render(einsatzAktiv, vermisst, handler);
+    await screen.findByRole('heading', { name: /R-001/ });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'vermisst seit bearbeiten' }));
+    const feld = screen.getByRole('textbox', { name: 'vermisst seit' });
+    await user.clear(feld);
+    await user.type(feld, '+10{Enter}');
+    expect(await screen.findByText('liegt in der Zukunft')).toBeInTheDocument();
+    expect(screen.queryByText('in 10 min')).not.toBeInTheDocument();
+    expect(koerper).toEqual([]);
+  });
+
   it('Geburtsdatum aus der Freitext-Zeit erscheint roh und geht unverändert nicht hinaus', async () => {
     const alt = { ...detail, geburtsdatum: 'ca. 1980' } as PersonDetail;
     const { koerper, handler } = patchMitschnitt(alt);
