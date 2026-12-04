@@ -13,7 +13,7 @@ struct HeimatSeite: View {
 
     var body: some View {
         VolleSeite {
-            Zurueckzeile(titel: "Heimat") { modell.zurueck() }
+            Zurueckzeile(titel: Anzeige.heimat) { modell.zurueck() }
             Seitentitel(Anzeige.orgQrScannen)
             Button {
                 modell.meldung = nil
@@ -29,7 +29,7 @@ struct HeimatSeite: View {
             if modell.beschaeftigt {
                 HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                     ProgressView()
-                    Text("Freischaltung wird beantragt …")
+                    Text(Anzeige.freischaltungWirdBeantragt)
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                 }

@@ -13,31 +13,31 @@ struct CodeEingabe: View {
         NavigationStack {
             Seite {
                 VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                    Augenbraue("Code eingeben")
-                    Text("Server und Code stehen unter dem QR-Code der Einsatzleitung.")
+                    Augenbraue(Anzeige.menueCode)
+                    Text(Anzeige.codeText)
                         .schrift(Stil.text, relativeTo: .body)
                         .foregroundStyle(Farbe.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Eingabefeld(titel: "Server", text: $server, beispiel: "elw.example.org", kennung: "server")
+                Eingabefeld(titel: Anzeige.server, text: $server, beispiel: "elw.example.org", kennung: "server")
                     .keyboardType(.URL)
                     .submitLabel(.next)
                 Eingabefeld(
-                    titel: "Code", text: $code, beispiel: "AB12CD34", mono: true, kennung: "code"
+                    titel: Anzeige.code, text: $code, beispiel: "AB12CD34", mono: true, kennung: "code"
                 )
                 .submitLabel(.go)
                 .onSubmit(uebernehmen)
                 if let meldung = modell.meldung {
                     Hinweis(text: meldung)
                 }
-                Button("Weiter", action: uebernehmen)
+                Button(Anzeige.weiter, action: uebernehmen)
                     .buttonStyle(Hauptknopfstil())
                     .disabled(server.isEmpty || code.isEmpty)
                     .accessibilityIdentifier("weiter")
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: fertig)
+                    Button(Anzeige.abbrechen, action: fertig)
                 }
             }
         }
@@ -59,15 +59,13 @@ struct AdresseEingabe: View {
             Seite {
                 VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
                     Augenbraue(Anzeige.adresseEingeben)
-                    Text(
-                        "Ohne den QR-Code deiner Organisation merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR."
-                    )
+                    Text(Anzeige.adresseText)
                     .schrift(Stil.text, relativeTo: .body)
                     .foregroundStyle(Farbe.text2)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 Eingabefeld(
-                    titel: "Adresse", text: $adresse, beispiel: "hub.example.org", kennung: "adresse"
+                    titel: Anzeige.adresse, text: $adresse, beispiel: "hub.example.org", kennung: "adresse"
                 )
                 .keyboardType(.URL)
                 .submitLabel(.done)
@@ -75,14 +73,14 @@ struct AdresseEingabe: View {
                 if let meldung = modell.meldung {
                     Hinweis(text: meldung)
                 }
-                Button(Anzeige.speichern, action: uebernehmen)
+                Button(Anzeige.weiter, action: uebernehmen)
                     .buttonStyle(Hauptknopfstil())
                     .disabled(adresse.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("adresse-speichern")
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: fertig)
+                    Button(Anzeige.abbrechen, action: fertig)
                 }
             }
         }

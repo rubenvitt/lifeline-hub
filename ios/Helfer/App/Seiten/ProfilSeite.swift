@@ -17,7 +17,7 @@ struct ProfilSeite: View {
 
     var body: some View {
         VolleSeite {
-            Zurueckzeile(titel: "Profil", zurueck: ersteinrichtung ? nil : { modell.zurueck() })
+            Zurueckzeile(titel: Anzeige.profil, zurueck: ersteinrichtung ? nil : { modell.zurueck() })
             Seitentitel(Anzeige.profilFrage)
             Profilfelder(entwurf: $entwurf, katalog: modell.katalog, abgewiesen: modell.profilfehler)
             Spacer(minLength: 0)
@@ -59,7 +59,7 @@ struct ProfilBlatt: View {
     var body: some View {
         NavigationStack {
             Seite {
-                Augenbraue("Profil")
+                Augenbraue(Anzeige.profil)
                 Profilfelder(entwurf: $entwurf, katalog: modell.katalog, abgewiesen: modell.profilfehler)
                 if let meldung = modell.meldung {
                     Hinweis(text: meldung)
@@ -79,7 +79,7 @@ struct ProfilBlatt: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: fertig)
+                    Button(Anzeige.abbrechen, action: fertig)
                 }
             }
         }
@@ -98,7 +98,7 @@ struct Profilfelder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelMd) {
             Eingabefeld(
-                titel: "Name", text: $entwurf.name, beispiel: "Vor- und Nachname",
+                titel: Anzeige.name, text: $entwurf.name, beispiel: "Vor- und Nachname",
                 kennung: "profil-name", grossschreibung: .words, abgewiesen: abgewiesen == .name
             )
             .textContentType(.name)
@@ -107,7 +107,7 @@ struct Profilfelder: View {
                 abgewiesen: abgewiesen == .qualifikationen, kompakt: kompakt)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
                 Eingabefeld(
-                    titel: "Telefon · freiwillig", text: $entwurf.telefon, beispiel: "0151 2345678",
+                    titel: Anzeige.telefon, text: $entwurf.telefon, beispiel: "0151 2345678",
                     mono: true, kennung: "profil-telefon", abgewiesen: abgewiesen == .telefon
                 )
                 .keyboardType(.phonePad)
@@ -133,7 +133,7 @@ struct Qualifikationsfeld: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
-            Augenbraue("Qualifikationen")
+            Augenbraue(Anzeige.qualifikationen)
             if katalog.isEmpty {
                 freitextfeld
             } else if kompakt {
@@ -157,7 +157,7 @@ struct Qualifikationsfeld: View {
                     .contentShape(eckig)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Qualifikationen")
+                .accessibilityLabel(Anzeige.qualifikationen)
                 .accessibilityValue(auswahl.isEmpty ? "keine" : auswahl.joined(separator: ", "))
                 .accessibilityIdentifier("qualifikationen-waehlen")
             } else {
@@ -168,7 +168,7 @@ struct Qualifikationsfeld: View {
         .sheet(isPresented: $waehlt) {
             NavigationStack {
                 Seite {
-                    Augenbraue("Qualifikationen")
+                    Augenbraue(Anzeige.qualifikationen)
                     Qualifikationsliste(auswahl: $auswahl, katalog: katalog)
                         .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
                 }
@@ -189,7 +189,7 @@ struct Qualifikationsfeld: View {
     private var freitextfeld: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
             TextField(
-                "Qualifikationen", text: $freitext,
+                Anzeige.qualifikationen, text: $freitext,
                 prompt: Text("Sanitätshelfer/in, Führerschein C1")
             )
             .schrift(Stil.text, relativeTo: .body)
@@ -200,7 +200,7 @@ struct Qualifikationsfeld: View {
             .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel)
             .background(Farbe.flaeche, in: eckig)
             .overlay(rahmen)
-            Text("Mehrere durch Komma trennen.")
+            Text(Anzeige.qualifikationenKomma)
                 .schrift(Stil.klein, relativeTo: .subheadline)
                 .foregroundStyle(Farbe.text2)
         }
@@ -245,6 +245,13 @@ struct Qualifikationsliste: View {
             .padding(.horizontal, LifelineAbstand.abstandKomfortabelSm)
             .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel + 4)
             Trennlinie()
+            if eintraege.isEmpty {
+                Text(Anzeige.keineQualifikation)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.gedaempft)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(LifelineAbstand.abstandKomfortabelMd)
+            }
             ForEach(eintraege, id: \.self) { label in
                 Haekchenzeile(
                     titel: label,
@@ -308,9 +315,9 @@ struct Profilangaben: View {
             } else if let profil = modell.profil {
                 VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
                     HStack(alignment: .firstTextBaseline) {
-                        Augenbraue("Profil")
+                        Augenbraue(Anzeige.profil)
                         Spacer(minLength: LifelineAbstand.abstandKomfortabelSm)
-                        Button("Ändern") {
+                        Button(Anzeige.aendern) {
                             modell.meldung = nil
                             aendern = true
                         }

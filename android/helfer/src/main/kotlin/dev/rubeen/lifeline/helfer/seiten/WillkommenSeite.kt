@@ -19,7 +19,7 @@ import dev.rubeen.lifeline.helferkern.Nutzung
 
 /**
  * Seite 1 „Willkommen“ (Spec Helfer-App eigenes Handy, „Die Helfer-App“; Seitenentwurf LLH-2394):
- * der erste Start fragt nicht, sondern nimmt „Dein Handy“ an („Los geht's“); klein darunter „Das ist
+ * der erste Start fragt nicht, sondern nimmt „Mein Handy“ an („Los geht's“); klein darunter „Das ist
  * ein geteiltes Gerät“. Beides führt zur Heimat.
  */
 @Composable
@@ -27,11 +27,11 @@ fun WillkommenSeite(modell: HelferModell) {
     VolleSeite {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Markenzeichen()
-            Text("Lifeline Helfer", style = Stil.kartentitel, color = farbe.text)
+            Text(Anzeige.APP_NAME, style = Stil.kartentitel, color = farbe.text)
         }
         Spacer(Modifier.weight(1f))
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.md)) {
-            Augenbraue("Willkommen")
+            Augenbraue(Anzeige.WILLKOMMEN_AUGENBRAUE)
             Seitentitel(Anzeige.WILLKOMMEN, stil = Stil.titel.copy(fontSize = 40.sp, lineHeight = 45.sp))
         }
         Spacer(Modifier.weight(1f))

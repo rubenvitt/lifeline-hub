@@ -94,16 +94,16 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
                 when (modell.freischaltung) {
                     Freischaltung.BEANTRAGT -> Band(
                         Anzeige.WARTET_AUF_FREISCHALTUNG,
-                        modell.heimat?.beantragtAm?.let { "Beantragt ${zeit(it, TAG_UND_UHRZEIT)}" },
+                        modell.heimat?.beantragtAm?.let { "${Anzeige.BEANTRAGT} ${zeit(it, TAG_UND_UHRZEIT)}" },
                         symbol = R.drawable.symbol_uhr,
                     )
                     Freischaltung.ENTZOGEN -> Band(
-                        "Dieses Gerät ist nicht mehr freigeschaltet.",
-                        "Melde dich mit dem Einsatz-QR an oder scanne unter „Heimat ändern“ den Org-QR neu.",
+                        Anzeige.ENTZOGEN,
+                        Anzeige.ENTZOGEN_ZEILE,
                         symbol = R.drawable.symbol_warnung,
                     )
                     Freischaltung.KEINE -> Text(
-                        "Ohne Org-QR meldest du dich mit dem Einsatz-QR an. Den Org-QR scannst du unter „Heimat ändern“.",
+                        Anzeige.KEINE_FREISCHALTUNG,
                         modifier = Modifier.testTag("ohne-freischaltung"),
                         style = Stil.klein,
                         color = farbe.text2,
@@ -116,7 +116,7 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
                     val profil = modell.profil
                     if (modell.zeigtProfil && profil != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
-                            Augenbraue("Profil")
+                            Augenbraue(Anzeige.PROFIL)
                             ProfilKarte(profil)
                         }
                     }
@@ -157,7 +157,7 @@ private fun Kopf(modell: HelferModell, onMenue: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
         Markenzeichen()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Lifeline Helfer", style = Stil.kartentitel, color = farbe.text)
+            Text(Anzeige.APP_NAME, style = Stil.kartentitel, color = farbe.text)
             Row(
                 modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("heimat"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +166,7 @@ private fun Kopf(modell: HelferModell, onMenue: (String) -> Unit) {
                 if (modell.freischaltung == Freischaltung.FREIGESCHALTET) {
                     Icon(
                         painterResource(R.drawable.symbol_haken),
-                        contentDescription = "Freigeschaltet",
+                        contentDescription = Anzeige.FREIGESCHALTET,
                         tint = farbe.normalText,
                         modifier = Modifier.size(14.dp),
                     )
@@ -175,7 +175,7 @@ private fun Kopf(modell: HelferModell, onMenue: (String) -> Unit) {
             }
         }
         Box {
-            Eckknopf(R.drawable.symbol_menue, "Menü", onClick = { offen = true }, modifier = Modifier.testTag("menue"))
+            Eckknopf(R.drawable.symbol_menue, Anzeige.MENUE, onClick = { offen = true }, modifier = Modifier.testTag("menue"))
             DropdownMenu(
                 expanded = offen,
                 onDismissRequest = { offen = false },
@@ -229,7 +229,7 @@ private fun Einsatzliste(modell: HelferModell) {
             Augenbraue(Anzeige.LAUFENDE_EINSAETZE, modifier = Modifier.weight(1f))
             modell.listeStand?.let {
                 Text(
-                    "Stand ${zeit(it, UHRZEIT)}",
+                    "${Anzeige.STAND} ${zeit(it, UHRZEIT)}",
                     modifier = Modifier.testTag("stand"),
                     style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily),
                     color = farbe.gedaempft,
@@ -238,7 +238,7 @@ private fun Einsatzliste(modell: HelferModell) {
         }
         val liste = modell.einsaetze
         when {
-            liste == null -> Text("Einsätze werden geladen …", style = Stil.klein, color = farbe.gedaempft)
+            liste == null -> Text(Anzeige.EINSAETZE_LADEN, style = Stil.klein, color = farbe.gedaempft)
             liste.isEmpty() -> Text(LEER, modifier = Modifier.testTag("leer"), style = Stil.text, color = farbe.text2)
             else -> liste.forEach { e ->
                 Einsatzkarte(e, modell.jetzt, enabled = !modell.beschaeftigt, onDabei = { modell.dabei(e) })
@@ -332,17 +332,17 @@ private fun NutzungDialog(modell: HelferModell, fertig: () -> Unit) {
         },
     ) {
         Liste(Modifier.selectableGroup()) {
-            Nutzungszeile("Mein Handy", "Das Profil bleibt auf diesem Handy.", wahl == Nutzung.EIGEN, "nutzung-eigen") { wahl = Nutzung.EIGEN }
+            Nutzungszeile(Anzeige.NUTZUNG_EIGEN, Anzeige.NUTZUNG_EIGEN_TEXT, wahl == Nutzung.EIGEN, "nutzung-eigen") { wahl = Nutzung.EIGEN }
             Trennlinie()
             Nutzungszeile(
-                "Geteiltes Gerät",
-                "Kein Profil auf dem Gerät; Name und Qualifikationen gibst du bei jeder Anmeldung ein.",
+                Anzeige.NUTZUNG_GETEILT,
+                Anzeige.NUTZUNG_GETEILT_TEXT,
                 wahl == Nutzung.GETEILT,
                 "nutzung-geteilt",
             ) { wahl = Nutzung.GETEILT }
         }
         if (wahl == Nutzung.GETEILT && modell.nutzung == Nutzung.EIGEN && modell.profil != null) {
-            Hinweis("Das Profil wird von diesem Handy gelöscht.")
+            Hinweis(Anzeige.NUTZUNG_PROFIL_GELOESCHT)
         }
     }
 }
@@ -378,17 +378,17 @@ private fun CodeDialog(modell: HelferModell, fertig: () -> Unit) {
     val uebernehmen = { if (modell.eingegeben(server, code)) fertig() }
     Formulardialog(
         titel = MENUE_CODE,
-        text = "Server und Code stehen unter dem QR-Code der Einsatzleitung.",
+        text = Anzeige.CODE_TEXT,
         onAbbrechen = {
             modell.meldung = null
             fertig()
         },
-        bestaetigen = "Weiter",
+        bestaetigen = Anzeige.WEITER,
         onBestaetigen = uebernehmen,
         enabled = server.isNotBlank() && code.isNotBlank(),
     ) {
         Eingabefeld(
-            titel = "Server",
+            titel = Anzeige.SERVER,
             wert = server,
             onWert = { server = it },
             kennung = "server",
@@ -397,7 +397,7 @@ private fun CodeDialog(modell: HelferModell, fertig: () -> Unit) {
             tastatur = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         )
         Eingabefeld(
-            titel = "Code",
+            titel = Anzeige.CODE,
             wert = code,
             onWert = { code = it },
             kennung = "code",
@@ -420,10 +420,10 @@ private fun zeit(wann: Instant, format: DateTimeFormatter): String = wann.atZone
 private val UHRZEIT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val TAG_UND_UHRZEIT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
 
-private val MENUE_PROFIL = Anzeige.MENUE_ZUHAUSE[0]
-private val MENUE_HEIMAT = Anzeige.MENUE_ZUHAUSE[1]
-private val MENUE_NUTZUNG = Anzeige.MENUE_ZUHAUSE[2]
-private val MENUE_CODE = Anzeige.MENUE_ZUHAUSE[3]
+private const val MENUE_PROFIL = Anzeige.MENUE_PROFIL
+private const val MENUE_HEIMAT = Anzeige.MENUE_HEIMAT
+private const val MENUE_NUTZUNG = Anzeige.MENUE_NUTZUNG
+private const val MENUE_CODE = Anzeige.MENUE_CODE
 
-/** Leere Liste „Laufende Einsätze“ (eigener Satz, im Seitenentwurf nicht vorgegeben). */
-internal const val LEER = "Gerade läuft kein Einsatz, an dem du dich selbst anmelden kannst."
+/** Leere Liste „Laufende Einsätze“. */
+internal const val LEER = Anzeige.KEIN_EINSATZ

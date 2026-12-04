@@ -297,7 +297,7 @@ final class HelferModell {
     }
 
     /// Menü „Gerätenutzung“ am Zuhause. Der Wechsel zu „geteilt“ löscht das Profil; zurück zu
-    /// „Dein Handy“ ohne Profil öffnet die Seite „Profil“. Den Antrag an der Heimat berührt es nicht.
+    /// „Mein Handy“ ohne Profil öffnet die Seite „Profil“. Den Antrag an der Heimat berührt es nicht.
     func aendereNutzung(_ neu: Nutzung) {
         guard neu != nutzung else { return }
         setzeNutzung(neu)
@@ -330,7 +330,7 @@ final class HelferModell {
             if deuteHelferLink(text) != nil {
                 gescannt(text)
             } else {
-                meldung = "Das ist kein QR-Code deiner Organisation."
+                meldung = Anzeige.keinOrgQr
             }
             return
         }
@@ -355,7 +355,7 @@ final class HelferModell {
         guard case .heimatWaehlen = phase,
             let server = deuteOrgLink("\(adresse)\(HelferLink.orgPfad)#ADRESSE")?.server
         else {
-            meldung = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
+            meldung = Anzeige.adresseUngueltig
             return false
         }
         ausstehenderAntrag = nil
@@ -460,7 +460,7 @@ final class HelferModell {
             do {
                 try profilablage.speichern(geprueft)
             } catch {
-                meldung = "Das Profil ließ sich auf diesem Handy nicht speichern."
+                meldung = Anzeige.profilNichtGespeichert
                 return false
             }
         }
@@ -666,7 +666,7 @@ final class HelferModell {
     @discardableResult
     func gescannt(_ text: String) -> Bool {
         guard let ziel = deuteHelferLink(text) else {
-            meldung = "Das ist kein QR-Code einer Helfer-Einladung."
+            meldung = Anzeige.keineEinladung
             return false
         }
         if phase.gekoppelt {
@@ -675,7 +675,7 @@ final class HelferModell {
         }
         anmeldung.verarbeite(.gescannt(ziel))
         guard phase == .anmelden(ziel) else {
-            meldung = "Richte die App zuerst ein, dann geht der QR-Code der Einsatzleitung."
+            meldung = Anzeige.einrichtenZuerst
             return false
         }
         uebernimm(ziel)
@@ -690,7 +690,7 @@ final class HelferModell {
         if !adresse.lowercased().hasPrefix("https://") { adresse = "https://" + adresse }
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "")
         guard !code.isEmpty, gescannt("\(adresse)\(HelferLink.pfad)#\(code)") else {
-            meldung = "Server oder Code passen nicht. Der Server braucht eine https-Adresse."
+            meldung = Anzeige.eingabeUngueltig
             return false
         }
         return true

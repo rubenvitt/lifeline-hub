@@ -200,7 +200,7 @@ struct Seitenkopf: View {
         HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
             Markenzeichen()
             VStack(alignment: .leading, spacing: 0) {
-                Text("Lifeline Helfer")
+                Text(Anzeige.appName)
                     .schrift(Stil.kartentitel, relativeTo: .headline)
                     .foregroundStyle(Farbe.text)
                 if let untertitel, !untertitel.isEmpty {
@@ -397,7 +397,7 @@ struct Zurueckzeile: View {
                         .font(.body.weight(.semibold))
                 }
                 .buttonStyle(Symbolknopfstil())
-                .accessibilityLabel("Zurück")
+                .accessibilityLabel(Anzeige.zurueck)
                 .accessibilityIdentifier("zurueck")
             }
             Augenbraue(titel)

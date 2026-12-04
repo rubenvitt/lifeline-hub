@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.Stil
+import dev.rubeen.lifeline.helfer.ui.farbe
 import dev.rubeen.lifeline.helferkern.Anzeige
 
 /**
@@ -39,8 +41,8 @@ fun HeimatSeite(modell: HelferModell) {
     var versuch by rememberSaveable { mutableIntStateOf(0) }
     VolleSeite(abstand = Abstand.md + 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
-            Eckknopf(R.drawable.symbol_zurueck, "Zurück", onClick = { modell.zurueck() }, modifier = Modifier.testTag("zurueck"))
-            Augenbraue("Heimat")
+            Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { modell.zurueck() }, modifier = Modifier.testTag("zurueck"))
+            Augenbraue(Anzeige.HEIMAT)
         }
         Seitentitel(Anzeige.ORG_QR_SCANNEN, stil = Stil.titel.copy(fontSize = 34.sp, lineHeight = 39.sp))
         key(versuch, modell.meldung) {
@@ -50,6 +52,9 @@ fun HeimatSeite(modell: HelferModell) {
                 kamera = modell.isEcht && !modell.beschaeftigt,
                 modifier = Modifier.weight(1f).heightIn(min = 300.dp),
             )
+        }
+        if (modell.beschaeftigt) {
+            Text(Anzeige.FREISCHALTUNG_WIRD_BEANTRAGT, style = Stil.klein, color = farbe.gedaempft)
         }
         modell.meldung?.let { Hinweis(it) }
         Nebenknopf(
@@ -72,17 +77,17 @@ private fun AdresseEingeben(modell: HelferModell, fertig: () -> Unit) {
     val uebernehmen = { if (modell.adresseEingegeben(text)) fertig() }
     Formulardialog(
         titel = Anzeige.ADRESSE_EINGEBEN,
-        text = "Die Adresse deiner Organisation. Ohne Org-QR meldest du dich mit dem Einsatz-QR an.",
+        text = Anzeige.ADRESSE_TEXT,
         onAbbrechen = {
             modell.meldung = null
             fertig()
         },
-        bestaetigen = "Weiter",
+        bestaetigen = Anzeige.WEITER,
         onBestaetigen = uebernehmen,
         enabled = text.isNotBlank(),
     ) {
         Eingabefeld(
-            titel = "Adresse",
+            titel = Anzeige.ADRESSE,
             wert = text,
             onWert = { text = it },
             kennung = "adresse",

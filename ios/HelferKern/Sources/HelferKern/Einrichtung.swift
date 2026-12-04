@@ -9,7 +9,7 @@ import LifelineKern
 /// Wie das Handy genutzt wird; gespeichert neben der Heimat. Nur `eigen` hält ein Profil, ein
 /// geteiltes Gerät fragt es bei jedem „Ich bin dabei“ ab und vergisst es mit dem Ende.
 public enum Nutzung: String, Equatable, Sendable, CaseIterable {
-    /// „Dein Handy“, die Vorgabe beim ersten Start.
+    /// „Mein Handy“, die Vorgabe beim ersten Start.
     case eigen
     /// „Das ist ein geteiltes Gerät“ (Bereitschaftsgerät).
     case geteilt

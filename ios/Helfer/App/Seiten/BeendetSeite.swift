@@ -10,13 +10,13 @@ struct BeendetSeite: View {
         Seite {
             Seitenkopf()
             Zustandsbuehne(
-                augenbraue: "Ortung aus", zustand: grund.titel, erklaerung: grund.text,
+                augenbraue: Anzeige.ortungAus, zustand: grund.titel, erklaerung: grund.text,
                 farbe: Farbe.gedaempft, flaeche: Farbe.flaeche, pulsiert: false)
             if let einsatz = modell.zustand?.incident.name {
-                Wertzeile(bezeichnung: "Einsatz", wert: einsatz, symbol: "flag")
+                Wertzeile(bezeichnung: Anzeige.einsatz, wert: einsatz, symbol: "flag")
                     .karte()
             }
-            Button("Weiter") {
+            Button(Anzeige.weiter) {
                 modell.weiter()
             }
             .buttonStyle(Hauptknopfstil())

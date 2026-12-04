@@ -78,6 +78,7 @@ import dev.rubeen.lifeline.helfer.ui.Stil
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
 import dev.rubeen.lifeline.helfer.ui.farbe as thema
+import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Bildmarke
 import dev.rubeen.lifeline.helferkern.LifelineAbstand
 import dev.rubeen.lifeline.helferkern.LifelineFarbe
@@ -245,7 +246,7 @@ fun Seitenkopf(untertitel: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
         Markenzeichen()
         Column {
-            Text("Lifeline Helfer", style = Stil.kartentitel, color = farbe.text)
+            Text(Anzeige.APP_NAME, style = Stil.kartentitel, color = farbe.text)
             if (!untertitel.isNullOrEmpty()) {
                 Text(untertitel, style = Stil.klein, color = farbe.gedaempft)
             }
@@ -663,7 +664,7 @@ fun Formulardialog(
         },
         dismissButton = {
             TextButton(onClick = onAbbrechen, modifier = Modifier.testTag("dialog-abbrechen")) {
-                Text("Abbrechen", style = Stil.kartentitel, color = farbe.text2)
+                Text(Anzeige.ABBRECHEN, style = Stil.kartentitel, color = farbe.text2)
             }
         },
     )

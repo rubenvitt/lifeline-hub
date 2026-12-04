@@ -58,8 +58,8 @@ fun AnmeldenSeite(modell: HelferModell, onAnmelden: () -> Unit) {
     Seite {
         Seitenkopf(untertitel = modell.servername)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
-            Augenbraue("Anmelden")
-            Seitentitel("Mit wem bist du unterwegs?")
+            Augenbraue(Anzeige.ANMELDEN)
+            Seitentitel(Anzeige.ANMELDEN_TITEL)
         }
         Anmeldeprofil(modell, onAendern = null)
         Zielwahl(modell)
@@ -74,7 +74,7 @@ fun AnmeldenSeite(modell: HelferModell, onAnmelden: () -> Unit) {
                 enabled = modell.kannAnmelden,
                 beschaeftigt = modell.beschaeftigt,
             )
-            Nebenknopf("Abbrechen", onClick = { modell.abbrechen() }, modifier = Modifier.testTag("abbrechen"), farbe = farbe.gedaempft)
+            Nebenknopf(Anzeige.ABBRECHEN, onClick = { modell.abbrechen() }, modifier = Modifier.testTag("abbrechen"), farbe = farbe.gedaempft)
         }
     }
 }
@@ -90,8 +90,8 @@ fun Anmeldeprofil(modell: HelferModell, onAendern: (() -> Unit)?) {
     if (modell.zeigtProfil && profil != null) {
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Augenbraue("Profil", modifier = Modifier.weight(1f))
-                if (onAendern != null) Verweis("Ändern", onClick = onAendern, modifier = Modifier.testTag("profil-aendern"))
+                Augenbraue(Anzeige.PROFIL, modifier = Modifier.weight(1f))
+                if (onAendern != null) Verweis(Anzeige.AENDERN, onClick = onAendern, modifier = Modifier.testTag("profil-aendern"))
             }
             ProfilKarte(profil)
         }
@@ -100,7 +100,7 @@ fun Anmeldeprofil(modell: HelferModell, onAendern: (() -> Unit)?) {
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm + 4.dp)) {
             NameFeld(modell.eingabeName, onWert = { modell.eingabeName = it }, beispiel = "Vor- und Nachname")
             Auswahlfeld(
-                titel = "Qualifikationen",
+                titel = Anzeige.QUALIFIKATIONEN,
                 wert = modell.eingabeQualifikationen.joinToString(" · ").ifEmpty { "Auswählen" },
                 onClick = { waehlt = true },
                 kennung = "qualifikationen-waehlen",
@@ -111,7 +111,7 @@ fun Anmeldeprofil(modell: HelferModell, onAendern: (() -> Unit)?) {
         if (waehlt) {
             var auswahl by rememberSaveable { mutableStateOf(modell.eingabeQualifikationen) }
             Formulardialog(
-                titel = "Qualifikationen",
+                titel = Anzeige.QUALIFIKATIONEN,
                 onAbbrechen = { waehlt = false },
                 bestaetigen = "Übernehmen",
                 onBestaetigen = {
@@ -149,13 +149,13 @@ fun Ortungswahl(modell: HelferModell) {
 @Composable
 private fun Zielwahl(modell: HelferModell) {
     Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
-        Augenbraue("Ziel")
+        Augenbraue(Anzeige.ZIEL)
         val liste = modell.zielliste
         when {
             liste != null -> {
                 if (liste.targets.isEmpty()) {
                     Hinweis(
-                        "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen.",
+                        Anzeige.KEINE_ZIELE,
                         farbe = farbe.bedienText,
                         flaeche = farbe.bedienFlaeche,
                     )
@@ -165,10 +165,10 @@ private fun Zielwahl(modell: HelferModell) {
             modell.zieleLaden -> Karte {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Ziele werden geladen …", style = Stil.klein, color = farbe.gedaempft)
+                    Text(Anzeige.ZIELE_LADEN, style = Stil.klein, color = farbe.gedaempft)
                 }
             }
-            else -> Nebenknopf("Ziele erneut laden", onClick = { modell.ladeZiele() })
+            else -> Nebenknopf(Anzeige.ZIELE_ERNEUT_LADEN, onClick = { modell.ladeZiele() })
         }
     }
 }

@@ -25,7 +25,8 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   `api/helper-devices/…` (`dienste/Serververbindung.kt`). Ein 401 dort heißt „Freischaltung
   entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
   `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
-  und Texte wie iOS.
+  und Texte wie iOS: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
+  `helfer-einrichtung.json` („texte“); `AnzeigeTexteTest` prüft beide Kerne dagegen.
 - **Ortung** (ADR-0101): nur ein Vordergrund-Dienst vom Typ `location`, nie
   `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund;
   sichtbar durch die Benachrichtigung des Dienstes. Kein Verlauf, nur die letzte Position, nur im

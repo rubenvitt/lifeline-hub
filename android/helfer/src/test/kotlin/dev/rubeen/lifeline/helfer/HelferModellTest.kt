@@ -229,12 +229,21 @@ class HelferModellTest {
     }
 
     @Test
+    fun `ein fremder QR-Code auf der Heimat sagt, dass er keiner der Organisation ist`() {
+        val m = mit(Probedienste(profil = Profil("Max")))
+        m.einrichten(Nutzung.EIGEN)
+        assertFalse(m.heimatGescannt("https://example.org/koppeln#X"))
+        assertEquals(Anzeige.KEIN_ORG_QR, m.meldung)
+        assertTrue(m.phase is Phase.HeimatWaehlen)
+    }
+
+    @Test
     fun `Adresse eingeben speichert die Heimat ohne Freischaltung`() {
         val dienste = Probedienste(profil = Profil("Max"))
         val m = mit(dienste)
         m.einrichten(Nutzung.EIGEN)
         assertFalse(m.adresseEingegeben("http://hub.example"))
-        assertEquals(Anzeige.EINGABE_UNGUELTIG, m.meldung)
+        assertEquals(Anzeige.ADRESSE_UNGUELTIG, m.meldung)
         assertTrue(m.adresseEingegeben("hub.musterstadt.example"))
         assertEquals(Phase.Zuhause, m.phase)
         assertEquals(heimatServer, dienste.heimat?.server)

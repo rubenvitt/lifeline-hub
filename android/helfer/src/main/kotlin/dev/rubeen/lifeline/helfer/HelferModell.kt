@@ -108,7 +108,7 @@ class HelferModell(
 
     val freischaltung: Freischaltung get() = heimat?.freischaltung ?: Freischaltung.KEINE
 
-    /** Wie das Handy genutzt wird; bis zur Wahl „Dein Handy“. */
+    /** Wie das Handy genutzt wird; bis zur Wahl „Mein Handy“. */
     var nutzung by mutableStateOf(Nutzung.EIGEN)
         private set
 
@@ -412,7 +412,7 @@ class HelferModell(
             return true
         }
         if (deuteHelferLink(text) != null) return gescannt(text)
-        meldung = Anzeige.KEINE_EINLADUNG
+        meldung = Anzeige.KEIN_ORG_QR
         return false
     }
 
@@ -424,7 +424,7 @@ class HelferModell(
         if (phase !is Phase.HeimatWaehlen) return false
         val server = Anzeige.eingabeLink(text, ADRESSE_PRUEFCODE)?.let(::deuteHelferLink)?.server
         if (server == null) {
-            meldung = Anzeige.EINGABE_UNGUELTIG
+            meldung = Anzeige.ADRESSE_UNGUELTIG
             return false
         }
         meldung = null
@@ -910,7 +910,7 @@ class HelferModell(
         if (!phase.gekoppelt) return
         val dienste = dienste ?: return
         ortungVerweigert = ortet && !dienste.isOrtungErlaubt
-        if (!aktualisiereDienst()) meldung = ORTUNG_NICHT_GESTARTET
+        if (!aktualisiereDienst()) meldung = Anzeige.ORTUNG_NICHT_GESTARTET
     }
 
     /**
@@ -1444,7 +1444,6 @@ class HelferModell(
 
         /** Platzhalter-Code, mit dem „Adresse eingeben“ die Adresse wie einen Einsatz-QR prüft. */
         private const val ADRESSE_PRUEFCODE = "X"
-        const val ORTUNG_NICHT_GESTARTET = "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 
         /** Modell für den Start: im Testzustand ohne Dienste und mit Beispieldaten. */
         fun start(testzustand: Testzustand?, dienste: () -> Dienste): HelferModell =

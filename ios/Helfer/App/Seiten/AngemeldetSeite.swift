@@ -25,32 +25,32 @@ struct AngemeldetSeite: View {
                     farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche, pulsiert: false)
             } else if !modell.anmeldung.ortungGewuenscht {
                 Zustandsbuehne(
-                    augenbraue: modell.einsatzname, zustand: "Angemeldet",
-                    erklaerung: "Die Einsatzleitung sieht dich mit deinem Profil. Deine Position geht nicht raus.",
+                    augenbraue: modell.einsatzname, zustand: Anzeige.angemeldet,
+                    erklaerung: Anzeige.angemeldetText,
                     farbe: Farbe.normal, flaeche: Farbe.normalFlaeche, pulsiert: false)
             } else if pausiert {
                 Zustandsbuehne(
-                    augenbraue: modell.einsatzname, zustand: "Ortung pausiert",
-                    erklaerung: "Die Einsatzleitung sieht „pausiert“. Deine Position geht erst nach „Fortsetzen“ wieder raus.",
+                    augenbraue: modell.einsatzname, zustand: Anzeige.ortungPausiert,
+                    erklaerung: Anzeige.ortungPausiertText,
                     farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche, pulsiert: false)
             } else {
                 Zustandsbuehne(
-                    augenbraue: modell.einsatzname, zustand: "Ortung an",
-                    erklaerung: "Deine Position geht an die Einsatzleitung, auch bei gesperrtem Bildschirm.",
+                    augenbraue: modell.einsatzname, zustand: Anzeige.ortungAn,
+                    erklaerung: Anzeige.ortungAnText,
                     farbe: Farbe.normal, flaeche: Farbe.normalFlaeche,
                     pulsiert: modell.ortungLaeuft)
             }
             AuftraegeBereich(modell: modell)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                Wertzeile(bezeichnung: "Ziel", wert: modell.zielname, symbol: "scope")
+                Wertzeile(bezeichnung: Anzeige.ziel, wert: modell.zielname, symbol: "scope")
                 if !modell.anmeldename.isEmpty {
-                    Wertzeile(bezeichnung: "Name", wert: modell.anmeldename, symbol: "person")
+                    Wertzeile(bezeichnung: Anzeige.name, wert: modell.anmeldename, symbol: "person")
                 }
                 if let person = modell.zustand?.person {
-                    Wertzeile(bezeichnung: "Als Person", wert: person.name, symbol: "person.fill")
+                    Wertzeile(bezeichnung: Anzeige.alsPerson, wert: person.name, symbol: "person.fill")
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Label("Letzte Sendung", systemImage: "clock")
+                    Label(Anzeige.letzteSendung, systemImage: "clock")
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                     Spacer(minLength: LifelineAbstand.abstandKomfortabelSm)
@@ -63,7 +63,7 @@ struct AngemeldetSeite: View {
                 verbindung
                 if let ablauf = modell.zustand?.ablauf {
                     Wertzeile(
-                        bezeichnung: "Angemeldet bis",
+                        bezeichnung: Anzeige.angemeldetBis,
                         wert: ablauf.formatted(date: .omitted, time: .shortened), symbol: "hourglass")
                 }
             }
@@ -79,7 +79,7 @@ struct AngemeldetSeite: View {
                     Button {
                         Task { await modell.fortsetzen() }
                     } label: {
-                        Label("Fortsetzen", systemImage: "play.fill")
+                        Label(Anzeige.fortsetzen, systemImage: "play.fill")
                     }
                     .buttonStyle(Hauptknopfstil(rolle: .normal))
                     .disabled(modell.beschaeftigt)
@@ -88,7 +88,7 @@ struct AngemeldetSeite: View {
                     Button {
                         Task { await modell.pausieren() }
                     } label: {
-                        Label("Pausieren", systemImage: "pause.fill")
+                        Label(Anzeige.pausieren, systemImage: "pause.fill")
                     }
                     .buttonStyle(Hauptknopfstil(rolle: .neutral))
                     .disabled(modell.beschaeftigt)
@@ -113,16 +113,16 @@ struct AngemeldetSeite: View {
     private var verbindung: some View {
         switch modell.verbindungsstand {
         case .unbekannt:
-            Wertzeile(bezeichnung: "Verbindung", wert: "wird geprüft", symbol: "antenna.radiowaves.left.and.right")
+            Wertzeile(bezeichnung: Anzeige.verbindung, wert: Anzeige.verbindungPruefen, symbol: "antenna.radiowaves.left.and.right")
         case .verbunden:
-            Wertzeile(bezeichnung: "Verbindung", wert: "verbunden", symbol: "antenna.radiowaves.left.and.right")
+            Wertzeile(bezeichnung: Anzeige.verbindung, wert: Anzeige.verbunden, symbol: "antenna.radiowaves.left.and.right")
         case .wiederholt(let naechster):
             HStack(alignment: .firstTextBaseline) {
-                Label("Verbindung", systemImage: "wifi.slash")
+                Label(Anzeige.verbindung, systemImage: "wifi.slash")
                     .schrift(Stil.klein, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.achtungText)
                 Spacer(minLength: LifelineAbstand.abstandKomfortabelSm)
-                Text("ohne Netz, neuer Versuch \(naechster, style: .relative)")
+                Text("\(Anzeige.ohneNetzVersuch) \(naechster, style: .relative)")
                     .schrift(Stil.klein, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.achtungText)
                     .multilineTextAlignment(.trailing)

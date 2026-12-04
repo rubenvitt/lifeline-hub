@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.testTag
 import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Grund
 
 /** Bildschirm 5 „Beendet“ (Spec „Bildschirme“): Grund und „Weiter“ nach Zuhause. Die Ortung ist aus. */
@@ -19,7 +20,7 @@ fun BeendetSeite(modell: HelferModell, grund: Grund) {
     Seite {
         Seitenkopf()
         Zustandsbuehne(
-            augenbraue = "Ortung aus",
+            augenbraue = Anzeige.ORTUNG_AUS,
             zustand = grund.titel,
             erklaerung = grund.text,
             farbe = farbe.gedaempft,
@@ -27,10 +28,10 @@ fun BeendetSeite(modell: HelferModell, grund: Grund) {
             pulsiert = false,
         )
         modell.zustand?.incident?.name?.let { einsatz ->
-            Karte { Wertzeile("Einsatz", einsatz, R.drawable.symbol_ziel) }
+            Karte { Wertzeile(Anzeige.EINSATZ, einsatz, R.drawable.symbol_ziel) }
         }
         Hauptknopf(
-            "Weiter",
+            Anzeige.WEITER,
             onClick = { modell.weiter() },
             modifier = Modifier.testTag("weiter"),
         )

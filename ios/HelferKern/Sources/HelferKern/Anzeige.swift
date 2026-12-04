@@ -1,7 +1,9 @@
 import Foundation
 
-/// Feste Texte der Seiten, die ohne Oberfläche feststehen; gleich wie `Anzeige` in
-/// `android/helferkern`.
+/// Feste Texte der Seiten und Meldungen der Modelle; gleich wie `Anzeige` in `android/helferkern`.
+/// Jede Konstante steht mit demselben Wortlaut in `src-tauri/faelle/helfer-einrichtung.json`
+/// („texte“), geprüft in `AnzeigeTexteTests`. Texte mit Werten stehen als Anfang, die App hängt den
+/// Wert an. Die Namen sind die der Konstanten in `android/helferkern` in lowerCamelCase.
 public enum Anzeige {
     /// Satz für eine abgewiesene Anfrage: `status` `0` ist ein Netzfehler, `grund` (`reason`) und
     /// `fehlertext` (`error`) stammen aus dem Fehler-Body (`{error, reason?}`).
@@ -34,9 +36,14 @@ public enum Anzeige {
         }
     }
 
+    /// Hinweis, wenn ein gescannter Text keine Einladung ist.
+    public static let keineEinladung = "Das ist kein QR-Code einer Helfer-Einladung."
+    /// Hinweis, wenn „Code eingeben“ keine gültige Einladung ergibt.
+    public static let eingabeUngueltig =
+        "Server oder Code passen nicht. Der Server braucht eine https-Adresse."
+
     // Einrichten, Zuhause, Ich bin dabei, Ich bin raus (Spec Helfer-App eigenes Handy, „Die
-    // Helfer-App“, Seiten 1–6); wörtlich aus dem Seitenentwurf (LLH-2394). Die Namen sind die der
-    // Konstanten in `android/helferkern` in lowerCamelCase.
+    // Helfer-App“, Seiten 1–6); wörtlich aus dem Seitenentwurf (LLH-2394).
 
     /// Überschrift der Seite „Willkommen“.
     public static let willkommen = "Lifeline Helfer auf deinem Handy"
@@ -54,7 +61,7 @@ public enum Anzeige {
     public static let profilHinweis =
         "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
     public static let speichern = "Speichern"
-    /// Band am Zuhause mit `Freischaltung.beantragt`.
+    /// Band am Zuhause mit `Freischaltung.BEANTRAGT`.
     public static let wartetAufFreischaltung = "Wartet auf Freischaltung durch deine Organisation"
     public static let laufendeEinsaetze = "Laufende Einsätze"
     /// An einer Karte mit `reachable = false`; „Ich bin dabei“ bleibt tippbar.
@@ -67,7 +74,7 @@ public enum Anzeige {
     public static let zielVonDerLeitung = "Teilt mir die Einsatzleitung zu"
     /// Häkchen, nur mit `tracking_allowed`; gewählt ist ein Ziel Pflicht.
     public static let michOrten = "Mich orten lassen"
-    /// Häkchen, nur mit `person_tracking_allowed` und nur wählbar mit `michOrten`.
+    /// Häkchen, nur mit `person_tracking_allowed` und nur wählbar mit „Mich orten lassen“.
     public static let auchAlsPerson = "… auch als Person"
     /// Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“.
     public static let einwilligung =
@@ -79,8 +86,118 @@ public enum Anzeige {
     public static let rausText =
         "Die Ortung endet, und die Einsatzleitung entlässt dich aus dem Einsatz. Dein Profil bleibt auf diesem Handy."
     public static let weiterDabei = "Weiter dabei"
+    // Allgemein.
+    /// Name der App im Kopf der Seiten.
+    public static let appName = "Lifeline Helfer"
+    public static let zurueck = "Zurück"
+    public static let abbrechen = "Abbrechen"
+    public static let weiter = "Weiter"
+    public static let schliessen = "Schließen"
+    public static let aendern = "Ändern"
+    public static let menue = "Menü"
+    // Willkommen, Heimat, Profil.
+    public static let willkommenAugenbraue = "Willkommen"
+    public static let heimat = "Heimat"
+    /// Fortschritt, solange der Org-QR beantragt wird.
+    public static let freischaltungWirdBeantragt = "Freischaltung wird beantragt …"
+    /// Feld im Dialog „Adresse eingeben“.
+    public static let adresse = "Adresse"
+    /// Satz im Dialog „Adresse eingeben“.
+    public static let adresseText =
+        "Ohne Org-QR merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR."
+    public static let profil = "Profil"
+    public static let name = "Name"
+    public static let qualifikationen = "Qualifikationen"
+    public static let telefon = "Telefon · freiwillig"
+    /// Unter dem Freitextfeld der Qualifikationen (ohne Katalog).
+    public static let qualifikationenKomma = "Mehrere durch Komma trennen."
+    /// Suche in der Liste der Qualifikationen ohne Treffer.
+    public static let keineQualifikation = "Keine Qualifikation passt."
+    // Zuhause: Band, Liste, Menü und Dialoge.
+    /// Beginn der Zeile „Beantragt <Tag> <Uhrzeit>“ im Band; die Zeit formatiert die App.
+    public static let beantragt = "Beantragt"
+    /// Beginn von „Stand <Uhrzeit>“ an der Liste; die Zeit formatiert die App.
+    public static let stand = "Stand"
+    /// Zeile am Zuhause mit `Freischaltung.KEINE`.
+    public static let keineFreischaltung = "Anmelden geht mit dem Einsatz-QR."
+    /// Titel des Bands mit `Freischaltung.ENTZOGEN`.
+    public static let entzogen = "Dieses Gerät ist nicht mehr freigeschaltet."
+    /// Zeile des Bands mit `Freischaltung.ENTZOGEN`.
+    public static let entzogenZeile = "Anmelden geht weiter mit dem Einsatz-QR."
+    /// Beschriftung des Hakens neben der Heimat.
+    public static let freigeschaltet = "Freigeschaltet"
+    public static let einsaetzeLaden = "Einsätze werden geladen …"
+    /// Leere Liste „Laufende Einsätze“.
+    public static let keinEinsatz = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
+    public static let menueProfil = "Profil"
+    public static let menueHeimat = "Heimat ändern"
+    public static let menueNutzung = "Gerätenutzung"
+    public static let menueCode = "Code eingeben"
+    public static let nutzungEigen = "Mein Handy"
+    public static let nutzungEigenText = "Das Profil bleibt auf diesem Handy."
+    public static let nutzungGeteilt = "Geteiltes Gerät"
+    public static let nutzungGeteiltText =
+        "Kein Profil auf dem Gerät. Name und Qualifikationen kommen bei jeder Anmeldung neu."
+    /// Beim Wechsel zu „Geteiltes Gerät“ mit Profil.
+    public static let nutzungProfilGeloescht = "Das Profil wird von diesem Handy gelöscht."
+    /// Satz im Dialog „Code eingeben“.
+    public static let codeText = "Server und Code stehen unter dem QR-Code der Einsatzleitung."
+    public static let server = "Server"
+    public static let code = "Code"
+    // Ich bin dabei und Anmelden.
+    public static let ziel = "Ziel"
+    public static let zielFreiwillig = "Ziel · freiwillig"
+    public static let zieleLaden = "Ziele werden geladen …"
+    public static let zieleErneutLaden = "Ziele erneut laden"
+    /// Hinweis am Ziel, wenn „Mich orten lassen“ gewählt ist und kein Ziel.
+    public static let zielNoetig = "Wer sich orten lässt, wählt ein Ziel."
+    public static let keineZiele =
+        "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen."
+    /// Überschrift der Seite „Anmelden“.
+    public static let anmeldenTitel = "Mit wem bist du unterwegs?"
+    // Angemeldet und Beendet.
+    public static let ortungAn = "Ortung an"
+    public static let ortungAnText =
+        "Deine Position geht an die Einsatzleitung, auch bei gesperrtem Bildschirm."
+    public static let ortungPausiert = "Ortung pausiert"
+    public static let ortungPausiertText =
+        "Die Einsatzleitung sieht „pausiert“. Deine Position geht erst nach „Fortsetzen“ wieder raus."
+    /// Titel ohne „Mich orten lassen“.
+    public static let angemeldet = "Angemeldet"
+    /// Erklärung ohne „Mich orten lassen“.
+    public static let angemeldetText =
+        "Die Einsatzleitung sieht dich mit deinem Profil. Deine Position geht nicht raus."
+    public static let alsPerson = "Als Person"
+    public static let letzteSendung = "Letzte Sendung"
+    public static let nochKeine = "noch keine"
+    public static let verbindung = "Verbindung"
+    public static let verbindungPruefen = "wird geprüft"
+    public static let verbunden = "verbunden"
+    public static let ohneNetz = "ohne Netz"
+    /// Beginn von „ohne Netz, neuer Versuch in 12 s“; die Frist formatiert die App.
+    public static let ohneNetzVersuch = "ohne Netz, neuer Versuch"
+    public static let angemeldetBis = "Angemeldet bis"
+    public static let pausieren = "Pausieren"
+    public static let fortsetzen = "Fortsetzen"
+    /// Augenbraue der Seite „Beendet“.
+    public static let ortungAus = "Ortung aus"
+    public static let einsatz = "Einsatz"
+    // Meldungen der Modelle, soweit nicht `meldung(…)`.
+    public static let selbstanmeldungGeschlossen = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
+    public static let elwVoll =
+        "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen."
+    /// Auf „Heimat“: weder Org-QR noch Einsatz-QR.
+    public static let keinOrgQr = "Das ist kein QR-Code deiner Organisation."
+    /// Aus „Adresse eingeben“.
+    public static let adresseUngueltig = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
+    public static let profilNichtGespeichert = "Das Profil ließ sich auf diesem Handy nicht speichern."
+    /// Scan oder Deeplink, solange die App noch einzurichten ist.
+    public static let einrichtenZuerst = "Richte die App zuerst ein, dann geht der QR-Code der Einsatzleitung."
+    public static let ortungNichtGestartet =
+        "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
+
     /// Menü am Zuhause, in dieser Reihenfolge.
-    public static let menueZuhause = ["Profil", "Heimat ändern", "Gerätenutzung", "Code eingeben"]
+    public static let menueZuhause = [menueProfil, menueHeimat, menueNutzung, menueCode]
 
     /// Beginn eines Einsatzes der Liste (`started_at`, UTC im Format des Servers) in Ortszeit
     /// `zeitzone`: „seit 08:15“ am selben Tag wie `jetzt`, sonst „seit 03.12. 22:40“; `nil`, wenn
@@ -111,10 +228,10 @@ public enum Anzeige {
     /// (bei `.weiter` gar keinen).
     public static func meldungHeimat(_ antwort: HeimatAntwort, fehlertext: String? = nil) -> String? {
         switch antwort {
-        case .entzogen: "Dieses Gerät ist nicht mehr freigeschaltet."
+        case .entzogen: entzogen
         case .nurVorOrt: nurVorOrt
-        case .geschlossen: "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
-        case .voll: "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen."
+        case .geschlossen: selbstanmeldungGeschlossen
+        case .voll: elwVoll
         case .meldung: fehlertext
         case .weiter, .wiederholen: nil
         }

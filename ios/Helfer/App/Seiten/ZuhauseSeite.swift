@@ -27,7 +27,7 @@ struct ZuhauseSeite: View {
                 liste
             } else if let profil = modell.profil {
                 VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
-                    Augenbraue("Profil")
+                    Augenbraue(Anzeige.profil)
                     Profilkarte(profil: profil)
                 }
             }
@@ -62,20 +62,28 @@ struct ZuhauseSeite: View {
             DabeiBlatt(modell: modell)
         }
         .confirmationDialog(
-            Anzeige.menueZuhause[2], isPresented: $nutzungWaehlen, titleVisibility: .visible
+            Anzeige.menueNutzung, isPresented: $nutzungWaehlen, titleVisibility: .visible
         ) {
-            Button("Dein Handy") { modell.aendereNutzung(.eigen) }
-            Button("Geteiltes Gerät", role: modell.profil == nil ? nil : .destructive) {
+            Button(Anzeige.nutzungEigen) { modell.aendereNutzung(.eigen) }
+            Button(Anzeige.nutzungGeteilt, role: modell.profil == nil ? nil : .destructive) {
                 modell.aendereNutzung(.geteilt)
             }
-            Button("Abbrechen", role: .cancel) {}
+            Button(Anzeige.abbrechen, role: .cancel) {}
         } message: {
-            Text(
-                modell.nutzung == .eigen
-                    ? "Jetzt: Dein Handy. Ein geteiltes Gerät hält kein Profil; das Profil auf diesem Handy wird gelöscht."
-                    : "Jetzt: Geteiltes Gerät. Name, Qualifikationen und Telefon fragt die App bei jeder Anmeldung ab."
-            )
+            Text(nutzungText)
         }
+    }
+
+    /// Beide Optionen mit ihrem Satz; wer ein Profil hat, liest dazu, was „Geteiltes Gerät“ löscht.
+    private var nutzungText: String {
+        var zeilen = [
+            "\(Anzeige.nutzungEigen): \(Anzeige.nutzungEigenText)",
+            "\(Anzeige.nutzungGeteilt): \(Anzeige.nutzungGeteiltText)",
+        ]
+        if modell.nutzung == .eigen, modell.profil != nil {
+            zeilen.append(Anzeige.nutzungProfilGeloescht)
+        }
+        return zeilen.joined(separator: "\n")
     }
 
     // MARK: Kopf
@@ -84,7 +92,7 @@ struct ZuhauseSeite: View {
         HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
             Markenzeichen()
             VStack(alignment: .leading, spacing: 2) {
-                Text("Lifeline Helfer")
+                Text(Anzeige.appName)
                     .schrift(Stil.kartentitel, relativeTo: .headline)
                     .foregroundStyle(Farbe.text)
                 HStack(spacing: LifelineAbstand.abstandKomfortabelXs) {
@@ -92,7 +100,7 @@ struct ZuhauseSeite: View {
                         Image(systemName: "checkmark")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Farbe.normalText)
-                            .accessibilityLabel("Freigeschaltet")
+                            .accessibilityLabel(Anzeige.freigeschaltet)
                     }
                     Text(modell.heimatname)
                         .schrift(Stil.wert, relativeTo: .subheadline)
@@ -110,20 +118,19 @@ struct ZuhauseSeite: View {
 
     private var menue: some View {
         Menu {
-            let eintraege = Anzeige.menueZuhause
             if modell.nutzung == .eigen {
-                Button(eintraege[0]) { modell.profilOeffnen() }
+                Button(Anzeige.menueProfil) { modell.profilOeffnen() }
             }
-            Button(eintraege[1]) { modell.heimatAendern() }
-            Button(eintraege[2]) { nutzungWaehlen = true }
-            Button(eintraege[3]) {
+            Button(Anzeige.menueHeimat) { modell.heimatAendern() }
+            Button(Anzeige.menueNutzung) { nutzungWaehlen = true }
+            Button(Anzeige.menueCode) {
                 modell.meldung = nil
                 codeEingeben = true
             }
         } label: {
             Menuesymbol()
         }
-        .accessibilityLabel("Menü")
+        .accessibilityLabel(Anzeige.menue)
         .accessibilityIdentifier("menue")
     }
 
@@ -136,15 +143,21 @@ struct ZuhauseSeite: View {
             Band(
                 titel: Anzeige.wartetAufFreischaltung,
                 zeile: modell.beantragtAm.map {
-                    "Beantragt \($0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))"
+                    "\(Anzeige.beantragt) \($0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))"
                 },
                 symbol: "clock", farbe: Farbe.achtungText, flaeche: Farbe.achtungFlaeche)
         case .entzogen:
             Band(
-                titel: Anzeige.meldungHeimat(.entzogen) ?? "",
-                zeile: "Anmelden geht weiter mit dem Einsatz-QR.",
+                titel: Anzeige.entzogen,
+                zeile: Anzeige.entzogenZeile,
                 symbol: "xmark.octagon", farbe: Farbe.alarmText, flaeche: Farbe.alarmFlaeche)
-        case .keine, .freigeschaltet:
+        case .keine:
+            Text(Anzeige.keineFreischaltung)
+                .schrift(Stil.klein, relativeTo: .subheadline)
+                .foregroundStyle(Farbe.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ohne-freischaltung")
+        case .freigeschaltet:
             EmptyView()
         }
     }
@@ -159,7 +172,7 @@ struct ZuhauseSeite: View {
                 if modell.einsaetzeLaden {
                     ProgressView().controlSize(.small)
                 } else if let stand = modell.einsaetzeStand {
-                    Text("Stand \(stand.formatted(date: .omitted, time: .shortened))")
+                    Text("\(Anzeige.stand) \(stand.formatted(date: .omitted, time: .shortened))")
                         .schrift(Stil.wert, relativeTo: .caption)
                         .foregroundStyle(Farbe.gedaempft)
                         .accessibilityIdentifier("stand")
@@ -168,8 +181,12 @@ struct ZuhauseSeite: View {
             if let fehler = modell.einsaetzeFehler {
                 Hinweis(text: fehler)
             }
-            if modell.einsaetze.isEmpty {
-                Text("Gerade läuft kein Einsatz, an dem du dich anmelden kannst.")
+            if modell.einsaetze.isEmpty, modell.einsaetzeStand == nil, modell.einsaetzeFehler == nil {
+                Text(Anzeige.einsaetzeLaden)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.gedaempft)
+            } else if modell.einsaetze.isEmpty {
+                Text(Anzeige.keinEinsatz)
                     .schrift(Stil.text, relativeTo: .body)
                     .foregroundStyle(Farbe.text2)
                     .fixedSize(horizontal: false, vertical: true)

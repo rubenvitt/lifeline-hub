@@ -2,7 +2,7 @@ import HelferKern
 import SwiftUI
 
 /// Seite 1 „Willkommen“ (Spec Helfer-App eigenes Handy, „Die Helfer-App“; `Phase.einrichten`): „Los
-/// geht's“ nimmt „Dein Handy“ an, darunter klein „Das ist ein geteiltes Gerät“. Beides führt zur
+/// geht's“ nimmt „Mein Handy“ an, darunter klein „Das ist ein geteiltes Gerät“. Beides führt zur
 /// Heimat.
 struct WillkommenSeite: View {
     @Bindable var modell: HelferModell
@@ -12,7 +12,7 @@ struct WillkommenSeite: View {
             Seitenkopf()
             Spacer(minLength: LifelineAbstand.abstandKomfortabelXl)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                Augenbraue("Willkommen")
+                Augenbraue(Anzeige.willkommenAugenbraue)
                 Text(Anzeige.willkommen)
                     .schrift(Stil.zustand, relativeTo: .largeTitle)
                     .foregroundStyle(Farbe.text)

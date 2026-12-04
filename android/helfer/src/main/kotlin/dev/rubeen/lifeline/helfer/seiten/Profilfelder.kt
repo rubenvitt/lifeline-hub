@@ -44,7 +44,7 @@ import dev.rubeen.lifeline.helferkern.Qualifikation
 @Composable
 fun NameFeld(wert: String, onWert: (String) -> Unit, beispiel: String = "") {
     Eingabefeld(
-        titel = "Name",
+        titel = Anzeige.NAME,
         wert = wert,
         onWert = onWert,
         kennung = "name",
@@ -58,7 +58,7 @@ fun NameFeld(wert: String, onWert: (String) -> Unit, beispiel: String = "") {
 fun TelefonFeld(wert: String, onWert: (String) -> Unit, mitHinweis: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
         Eingabefeld(
-            titel = "Telefon · freiwillig",
+            titel = Anzeige.TELEFON,
             wert = wert,
             onWert = onWert,
             kennung = "telefon",
@@ -102,7 +102,7 @@ fun QualifikationenWahl(
             }
             if (treffer.isEmpty()) {
                 Text(
-                    "Keine Qualifikation passt.",
+                    Anzeige.KEINE_QUALIFIKATION,
                     modifier = Modifier.padding(Abstand.md),
                     style = Stil.klein,
                     color = farbe.gedaempft,
@@ -110,8 +110,12 @@ fun QualifikationenWahl(
             }
         } else {
             val hinzufuegen = {
-                val neu = suche.trim()
-                if (neu.isNotEmpty() && neu !in gewaehlt && !voll) onAendern(gewaehlt + neu)
+                // „Mehrere durch Komma trennen.“
+                var neu = gewaehlt
+                for (teil in suche.split(',').map { it.trim() }) {
+                    if (teil.isNotEmpty() && teil !in neu && neu.size < Profilgrenzen.QUALIFIKATIONEN_MAX) neu = neu + teil
+                }
+                if (neu != gewaehlt) onAendern(neu)
                 suche = ""
             }
             Suchzeile(
@@ -122,6 +126,12 @@ fun QualifikationenWahl(
                 symbol = null,
                 aktion = hinzufuegen,
                 aktionAn = suche.isNotBlank() && !voll,
+            )
+            Text(
+                Anzeige.QUALIFIKATIONEN_KOMMA,
+                modifier = Modifier.padding(horizontal = Abstand.md, vertical = Abstand.xs),
+                style = Stil.klein,
+                color = farbe.text2,
             )
             gewaehlt.forEachIndexed { i, label ->
                 Haekchenzeile(

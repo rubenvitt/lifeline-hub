@@ -16,8 +16,8 @@ struct AnmeldenSeite: View {
         Seite {
             Seitenkopf(untertitel: modell.servername)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                Augenbraue("Anmelden")
-                Text("Wer bist du, und mit wem bist du unterwegs?")
+                Augenbraue(Anzeige.anmelden)
+                Text(Anzeige.anmeldenTitel)
                     .schrift(Stil.titel, relativeTo: .largeTitle)
                     .foregroundStyle(Farbe.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -67,13 +67,13 @@ struct AnmeldenSeite: View {
                 } label: {
                     HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                         if modell.beschaeftigt { ProgressView().tint(Farbe.aufBedien) }
-                        Text(mitOrtung ? "Anmelden und Ortung erlauben" : Anzeige.anmelden)
+                        Text(Anzeige.anmelden)
                     }
                 }
                 .buttonStyle(Hauptknopfstil())
                 .disabled(!modell.kannAnmelden)
                 .accessibilityIdentifier("anmelden")
-                Button("Abbrechen") {
+                Button(Anzeige.abbrechen) {
                     modell.abbrechen()
                 }
                 .buttonStyle(Nebenknopfstil(farbe: Farbe.gedaempft))
@@ -93,11 +93,11 @@ struct AnmeldenSeite: View {
     @ViewBuilder
     private var zielauswahl: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
-            Augenbraue("Ziel")
+            Augenbraue(Anzeige.ziel)
             if let liste = modell.zielliste {
                 if liste.targets.isEmpty {
                     Hinweis(
-                        text: "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen.",
+                        text: Anzeige.keineZiele,
                         symbol: "info.circle.fill", farbe: Farbe.bedienText, flaeche: Farbe.bedienFlaeche)
                 }
                 Zielauswahl(
@@ -107,13 +107,13 @@ struct AnmeldenSeite: View {
             } else if modell.zieleLaden {
                 HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                     ProgressView()
-                    Text("Ziele werden geladen …")
+                    Text(Anzeige.zieleLaden)
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                 }
                 .karte()
             } else {
-                Button("Ziele erneut laden") { Task { await modell.ladeZiele() } }
+                Button(Anzeige.zieleErneutLaden) { Task { await modell.ladeZiele() } }
                     .buttonStyle(Nebenknopfstil())
             }
         }

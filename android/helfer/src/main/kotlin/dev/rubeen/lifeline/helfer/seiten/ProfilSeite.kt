@@ -40,14 +40,14 @@ fun ProfilSeite(modell: HelferModell) {
     VolleSeite(abstand = Abstand.md + 2.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             if (!ersteinrichtung) {
-                Eckknopf(R.drawable.symbol_zurueck, "Zurück", onClick = { modell.zurueck() }, modifier = Modifier.testTag("zurueck"))
+                Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { modell.zurueck() }, modifier = Modifier.testTag("zurueck"))
             }
-            Augenbraue("Profil")
+            Augenbraue(Anzeige.PROFIL)
         }
         Seitentitel(Anzeige.PROFIL_FRAGE, stil = Stil.titel.copy(fontSize = 34.sp, lineHeight = 39.sp))
         NameFeld(name, onWert = { name = it })
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
-            Augenbraue("Qualifikationen")
+            Augenbraue(Anzeige.QUALIFIKATIONEN)
             QualifikationenWahl(modell.katalog, qualifikationen, onAendern = { qualifikationen = it })
         }
         TelefonFeld(telefon, onWert = { telefon = it })

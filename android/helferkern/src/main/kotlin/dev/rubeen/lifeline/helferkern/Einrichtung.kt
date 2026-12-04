@@ -12,7 +12,7 @@ import dev.rubeen.lifeline.kern.ServerAdresse
  * geteiltes Gerät fragt es bei jedem „Ich bin dabei“ ab und vergisst es mit dem Ende.
  */
 enum class Nutzung(val wert: String) {
-    /** „Dein Handy“, die Vorgabe beim ersten Start. */
+    /** „Mein Handy“, die Vorgabe beim ersten Start. */
     EIGEN("eigen"),
 
     /** „Das ist ein geteiltes Gerät“ (Bereitschaftsgerät). */

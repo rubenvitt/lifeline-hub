@@ -28,7 +28,9 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `api/helper-devices/…` (`Serververbindung.baueAnfrage`). Ein 401 dort heißt „Freischaltung
   entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
   `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
-  und Texte wie Android.
+  und Texte wie Android: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
+  `helfer-einrichtung.json` („texte“); `AnzeigeTexteTests` prüft beide Kerne dagegen (neue Konstante
+  auch in dessen Liste eintragen).
 - **Ortung** (ADR-0101): nur „When in Use“ plus `UIBackgroundModes location`, nie
   `NSLocationAlways…`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund; sichtbar
   durch Standortanzeige und Live-Aktivität. Kein Verlauf, nur die letzte Position, nur im

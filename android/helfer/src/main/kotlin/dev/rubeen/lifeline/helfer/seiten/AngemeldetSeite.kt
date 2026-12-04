@@ -72,8 +72,8 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         } else if (pausiert) {
             Zustandsbuehne(
                 augenbraue = modell.einsatzname,
-                zustand = "Ortung pausiert",
-                erklaerung = "Die Einsatzleitung sieht „pausiert“. Deine Position geht erst nach „Fortsetzen“ wieder raus.",
+                zustand = Anzeige.ORTUNG_PAUSIERT,
+                erklaerung = Anzeige.ORTUNG_PAUSIERT_TEXT,
                 farbe = farbe.achtung,
                 flaeche = farbe.achtungFlaeche,
                 pulsiert = false,
@@ -82,8 +82,8 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
             // Ohne „Mich orten lassen“: angemeldet, Aufträge kommen, keine Position (LLH-2394).
             Zustandsbuehne(
                 augenbraue = modell.einsatzname,
-                zustand = "Angemeldet",
-                erklaerung = "Du bist ohne Ortung angemeldet. Aufträge der Einsatzleitung kommen als Mitteilung.",
+                zustand = Anzeige.ANGEMELDET,
+                erklaerung = Anzeige.ANGEMELDET_TEXT,
                 farbe = farbe.normal,
                 flaeche = farbe.normalFlaeche,
                 pulsiert = false,
@@ -91,40 +91,40 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         } else {
             Zustandsbuehne(
                 augenbraue = modell.einsatzname,
-                zustand = "Ortung an",
-                erklaerung = "Deine Position geht an die Einsatzleitung, auch bei gesperrtem Bildschirm.",
+                zustand = Anzeige.ORTUNG_AN,
+                erklaerung = Anzeige.ORTUNG_AN_TEXT,
                 farbe = farbe.normal,
                 flaeche = farbe.normalFlaeche,
                 pulsiert = modell.ortungLaeuft,
             )
         }
         Karte {
-            Wertzeile("Ziel", modell.zielname, R.drawable.symbol_ziel)
-            modell.zustand?.person?.let { Wertzeile("Als Person", it.name, R.drawable.symbol_person) }
+            Wertzeile(Anzeige.ZIEL, modell.zielname, R.drawable.symbol_ziel)
+            modell.zustand?.person?.let { Wertzeile(Anzeige.ALS_PERSON, it.name, R.drawable.symbol_person) }
             if (modell.ortungGewuenscht) {
                 Wertzeile(
-                    "Letzte Sendung",
-                    modell.letzteSendung?.let { Anzeige.alter(Duration.between(it, jetzt).seconds) } ?: "noch keine",
+                    Anzeige.LETZTE_SENDUNG,
+                    modell.letzteSendung?.let { Anzeige.alter(Duration.between(it, jetzt).seconds) } ?: Anzeige.NOCH_KEINE,
                     R.drawable.symbol_uhr,
                     modifier = Modifier.testTag("letzte-sendung"),
                     wertStil = Stil.wert,
                 )
             }
             when (modell.verbindungsstand) {
-                Verbindungsstand.UNBEKANNT -> Wertzeile("Verbindung", "wird geprüft", R.drawable.symbol_netz)
-                Verbindungsstand.VERBUNDEN -> Wertzeile("Verbindung", "verbunden", R.drawable.symbol_netz)
+                Verbindungsstand.UNBEKANNT -> Wertzeile(Anzeige.VERBINDUNG, Anzeige.VERBINDUNG_PRUEFEN, R.drawable.symbol_netz)
+                Verbindungsstand.VERBUNDEN -> Wertzeile(Anzeige.VERBINDUNG, Anzeige.VERBUNDEN, R.drawable.symbol_netz)
                 Verbindungsstand.WIEDERHOLT -> {
                     val sekunden = modell.naechsterVersuch?.let { Duration.between(jetzt, it).seconds.coerceAtLeast(0) }
                     Wertzeile(
-                        "Verbindung",
-                        if (sekunden == null) "ohne Netz" else "ohne Netz, neuer Versuch in $sekunden s",
+                        Anzeige.VERBINDUNG,
+                        if (sekunden == null) Anzeige.OHNE_NETZ else "${Anzeige.OHNE_NETZ_VERSUCH} in $sekunden s",
                         R.drawable.symbol_kein_netz,
                         wertFarbe = farbe.achtungText,
                     )
                 }
             }
             modell.zustand?.ablauf(Instant.now())?.let { ablauf ->
-                Wertzeile("Angemeldet bis", UHRZEIT.format(ablauf.atZone(ZoneId.systemDefault())), R.drawable.symbol_sanduhr)
+                Wertzeile(Anzeige.ANGEMELDET_BIS, UHRZEIT.format(ablauf.atZone(ZoneId.systemDefault())), R.drawable.symbol_sanduhr)
             }
         }
         AuftraegeBereich(modell)
@@ -136,7 +136,7 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
             val pausierbar = ruhegrund == null && modell.ortungGewuenscht
             if (pausierbar && pausiert) {
                 Hauptknopf(
-                    "Fortsetzen",
+                    Anzeige.FORTSETZEN,
                     onClick = onFortsetzen,
                     modifier = Modifier.testTag("fortsetzen"),
                     rolle = Knopfrolle.NORMAL,
@@ -145,7 +145,7 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
                 )
             } else if (pausierbar) {
                 Hauptknopf(
-                    "Pausieren",
+                    Anzeige.PAUSIEREN,
                     onClick = { modell.pausieren() },
                     modifier = Modifier.testTag("pausieren"),
                     rolle = Knopfrolle.NEUTRAL,

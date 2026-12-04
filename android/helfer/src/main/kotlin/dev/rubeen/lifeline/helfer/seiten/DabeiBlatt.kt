@@ -111,7 +111,7 @@ private fun Kopf(einsatz: HeimatEinsatz?, onSchliessen: () -> Unit) {
             val zeile = listOfNotNull(einsatz?.location, Anzeige.gefuehrtVon(einsatz?.ledBy)).joinToString(" · ")
             if (zeile.isNotEmpty()) Text(zeile, style = Stil.klein, color = farbe.text2)
         }
-        Eckknopf(R.drawable.symbol_schliessen, "Schließen", onClick = onSchliessen, modifier = Modifier.testTag("schliessen"))
+        Eckknopf(R.drawable.symbol_schliessen, Anzeige.SCHLIESSEN, onClick = onSchliessen, modifier = Modifier.testTag("schliessen"))
     }
 }
 
@@ -124,28 +124,28 @@ private fun Zielfeld(modell: HelferModell) {
         if (modell.zieleLaden) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = farbe.bedien)
-                Text("Ziele werden geladen …", style = Stil.klein, color = farbe.gedaempft)
+                Text(Anzeige.ZIELE_LADEN, style = Stil.klein, color = farbe.gedaempft)
             }
         } else {
             modell.dabeiEinsatz?.let { e ->
-                Nebenknopf("Ziele erneut laden", onClick = { modell.ladeHeimatZiele(e.id) }, modifier = Modifier.testTag("ziele-laden"))
+                Nebenknopf(Anzeige.ZIELE_ERNEUT_LADEN, onClick = { modell.ladeHeimatZiele(e.id) }, modifier = Modifier.testTag("ziele-laden"))
             }
         }
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
         Auswahlfeld(
-            titel = "Ziel · freiwillig",
+            titel = if (modell.ortenLassen) Anzeige.ZIEL else Anzeige.ZIEL_FREIWILLIG,
             wert = modell.gewaehltesZiel?.name ?: Anzeige.ZIEL_VON_DER_LEITUNG,
             onClick = { waehlt = true },
             kennung = "ziel-waehlen",
         )
         if (modell.ortenLassen && modell.gewaehltesZiel == null) {
-            Text("Zum Orten wähle ein Ziel.", modifier = Modifier.testTag("ziel-pflicht"), style = Stil.klein, color = farbe.achtungText)
+            Text(Anzeige.ZIEL_NOETIG, modifier = Modifier.testTag("ziel-pflicht"), style = Stil.klein, color = farbe.achtungText)
         }
     }
     if (waehlt) {
-        Formulardialog(titel = "Ziel", onAbbrechen = { waehlt = false }, bestaetigen = null, onBestaetigen = {}) {
+        Formulardialog(titel = Anzeige.ZIEL, onAbbrechen = { waehlt = false }, bestaetigen = null, onBestaetigen = {}) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Zielauswahl(
                     liste.targets,

@@ -18,12 +18,12 @@ struct DabeiBlatt: View {
             if modell.zieleLaden {
                 HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                     ProgressView()
-                    Text("Ziele werden geladen …")
+                    Text(Anzeige.zieleLaden)
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                 }
             } else if modell.dabeiZiele == nil {
-                Button("Erneut laden") { Task { await modell.ladeDabeiZiele() } }
+                Button(Anzeige.zieleErneutLaden) { Task { await modell.ladeDabeiZiele() } }
                     .buttonStyle(Nebenknopfstil())
                     .accessibilityIdentifier("ziele-laden")
             }
@@ -83,7 +83,7 @@ struct DabeiBlatt: View {
             }
             .buttonStyle(Symbolknopfstil())
             .disabled(modell.beschaeftigt)
-            .accessibilityLabel("Schließen")
+            .accessibilityLabel(Anzeige.schliessen)
             .accessibilityIdentifier("schliessen")
         }
     }
@@ -105,7 +105,7 @@ struct DabeiBlatt: View {
     private var ziel: some View {
         if let liste = modell.dabeiZiele, !liste.targets.isEmpty || mitOrtung {
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
-                Augenbraue(mitOrtung ? "Ziel" : "Ziel · freiwillig")
+                Augenbraue(mitOrtung ? Anzeige.ziel : Anzeige.zielFreiwillig)
                 Button {
                     zielWaehlen = true
                 } label: {
@@ -128,15 +128,15 @@ struct DabeiBlatt: View {
                     .contentShape(eckig)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Ziel")
+                .accessibilityLabel(Anzeige.ziel)
                 .accessibilityValue(modell.gewaehltesZiel?.name ?? Anzeige.zielVonDerLeitung)
                 .accessibilityIdentifier("ziel-waehlen")
                 if liste.targets.isEmpty {
                     Hinweis(
-                        text: "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen.",
+                        text: Anzeige.keineZiele,
                         symbol: "info.circle.fill", farbe: Farbe.bedienText, flaeche: Farbe.bedienFlaeche)
                 } else if mitOrtung, modell.gewaehltesZiel == nil {
-                    Text("Wer sich orten lässt, wählt ein Ziel.")
+                    Text(Anzeige.zielNoetig)
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.achtungText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +149,7 @@ struct DabeiBlatt: View {
     private var zielblatt: some View {
         NavigationStack {
             Seite {
-                Augenbraue("Ziel")
+                Augenbraue(Anzeige.ziel)
                 if !mitOrtung {
                     Button {
                         modell.gewaehltesZiel = nil
@@ -190,7 +190,7 @@ struct DabeiBlatt: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { zielWaehlen = false }
+                    Button(Anzeige.abbrechen) { zielWaehlen = false }
                 }
             }
         }
