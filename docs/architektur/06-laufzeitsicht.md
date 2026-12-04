@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 02.12.2026 (Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 04.12.2026 (Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -28,6 +28,7 @@ werden hier nicht wiederholt.
 | 6.6g | Adapter ruft ab | `src/adapter`, `src/routes` (`adapter.rs`) |
 | 6.6h | Fremdebene aus URL beim Lesen nachholen | `src/karte_fremdebene`, `src/adapter` (`ziel.rs`), `frontend/src/pages/lagekarte` |
 | 6.6i | Versand an eine Externe Stelle | `src/ausgang`, `src/adapter`, `src/routes` (`ausgang.rs`) |
+| 6.6j | Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW | `src/helfer` (`geraet.rs`, `vermittlung`), `src/routes` (`helfer_geraet.rs`), `src/instanz` (`spiegel`) |
 | 6.7 | Kartenkacheln über Proxy, Cache und Offline-Karte | `src/karte`, `karten-service` |
 | 6.8 | Benachrichtigung und Web Push | `src/benachrichtigung`, `src/web_push`, `frontend/src/alarm` |
 | 6.8a | Hinweis über den Hub | `src/instanz` (`spiegel`), `src/benachrichtigung` |
@@ -1044,6 +1045,81 @@ sequenceDiagram
 
 - Ohne Endstand nach 2 h ist das Fax `ungewiss`; ein Abbruch nach dem Senden ebenso, ohne
   zweites Fax. Ein Neustart fragt weiter und sendet nicht neu.
+
+## 6.6j Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW
+
+Ein Helfergerät meldet sich ohne Einladung an einem laufenden Einsatz seiner Organisation an
+(LLH-2391, LLH-2392,
+[ADR-0153](entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md)).
+Erst die Einrichtung an der Heimat, die einmal geschieht:
+
+```mermaid
+sequenceDiagram
+  participant AD as frontend (Admin, HelferGeraeteTab)
+  participant APP as Helfer-App
+  participant HB as lifeline-hub (src/routes/helfer_geraet.rs)
+  participant HG as src/helfer/geraet.rs
+  AD->>HB: POST /api/helper-devices/invitations
+  HB->>HG: einladung_anlegen (alte widerrufen, Code nur als SHA-256)
+  HB-->>AD: Code, QR /helfer-org#CODE
+  APP->>HB: POST /api/helper-devices/enroll {code, name, device_name, shared}
+  HB->>HG: antrag_anlegen (Zustand beantragt)
+  HB-->>APP: Geräteschlüssel llh_hg_… (einmal)
+  AD->>HB: POST /api/helper-devices/{id}/confirm
+  HB->>HG: schalten → freigeschaltet
+  APP->>HB: GET /api/helper-devices/me (Bearer)
+  APP->>HB: GET /api/helper-devices/me/incidents
+```
+
+- Der Schlüssel öffnet nur die Routen aus `HELFERGERAET_ROUTEN` (`src/helfer/geraet.rs`,
+  Extractor `HelferGeraetZugriff`); `GET /api/helper-devices/me` beantwortet er in jedem Zustand
+  (`HelferGeraetSelbst`). Der Antrag ist gedrosselt wie das Einlösen einer Helfer-Einladung
+  (`src/routes/helfer_geraet.rs`, Kopf).
+- Die Liste nennt laufende Einsätze der Organisation mit `helfer_selbstanmeldung`, am Spiegel mit
+  der führenden Stelle und `reachable` (ELW innerhalb von `ERREICHBAR_SEKUNDEN` = 180 s gemeldet,
+  `src/helfer/geraet.rs`; `src/helfer/anmeldung.rs`).
+
+Dann „Ich bin dabei“ an einem Einsatz, den ein ELW führt und dessen Spiegel der Hub hält:
+
+```mermaid
+sequenceDiagram
+  participant APP as Helfer-App
+  participant HB as Hub (src/routes/helfer_geraet.rs)
+  participant AG as Hub (src/helfer/vermittlung/ausgang.rs)
+  participant ELW as ELW (src/instanz/spiegel/abgleich.rs)
+  participant FE as ELW (src/helfer/vermittlung/fern.rs)
+  participant LT as frontend (Leitung am ELW)
+  APP->>HB: POST /api/helper-devices/me/incidents/{id}/join {profile, target, track}
+  HB->>HB: hub::is_vermittelbar, ausgang::check_platz
+  HB->>AG: Kopplung mit ferne_kennung, Meldung angemeldet (eine Transaktion)
+  HB-->>APP: 201, Set-Cookie, Zustand unbestaetigt
+  loop alle 5 s
+    ELW->>HB: POST /api/instance/mirror (Entscheide, Quittungen, gewünschte Positionen)
+    HB-->>ELW: helfer_meldungen, helfer_positionen
+  end
+  ELW->>FE: verarbeite_meldungen → anlegen_ferne (Stellvertreter-Konto, keine Sitzung)
+  FE-->>LT: Live helfer, „Wartende Helfer“ mit „über … (Hub)“
+  LT->>ELW: bestätigen (wie jede Helfer-Kopplung)
+  ELW->>HB: nächster Abgleich: helfer_entscheide (Stand), helfer_meldung_quittungen
+  HB->>HB: hub::wende_entscheide_an → Kopplung aktiv; Ausgang löscht quittierte Meldungen
+  APP->>HB: GET /api/devices/me → aktiv
+```
+
+- Die Vermittlung trägt nur eine Standardkopplung, bei der sich das ELW meldet und die Fähigkeit
+  `helfer_vermittlung` nennt (`KOPPLUNG_VERMITTELT_SQL` in `src/helfer/vermittlung/hub.rs`;
+  gemeldet in `MeldenAnfrage`, `src/instanz/melden.rs`); sonst `join` 409 `relay_unsupported`.
+- Das ELW schickt je ferner Kopplung ihren Stand, solange er vom zuletzt quittierten abweicht
+  (`fern::sammle_entscheide`, `fern::merke_quittiert`); es gibt keine Warteschlange am ELW.
+  Zieländerung, Pause, „Ich bin raus“ und Quittungen von Aufträgen führt das ELW über die eigenen
+  Routen der Helfer-App aus (`FerneHelferSitzung`, `src/routes/helfer.rs`).
+- Grenzen (`src/helfer/vermittlung/mod.rs`): höchstens `AUSGANG_JE_EINSATZ_MAX` = 500 offene
+  Meldungen je Einsatz (sonst 503 `relay_backlog`), nach `AUSGANG_ALTER_MAX` = 24 h löscht der
+  Takt unzugestellte Meldungen außer `raus` und `abgemeldet`; Positionen nur im Speicher, höchstens
+  `POSITION_ALTER_MAX` = 120 s. Den Abstand des Abgleichs setzt `src/instanz/spiegel/takt.rs`
+  (Vorgabe 5 s).
+- Wechselt die Führung, enden die vermittelten Kopplungen mit `lead_changed`
+  (`hub::beende_vermittelte_tx`); was keine Instanzkopplung mehr trägt, beendet der Takt an
+  beiden Seiten (`hub::beende_verwaiste`).
 
 ## 6.7 Kartenkacheln über Proxy, Cache und Offline-Karte
 
