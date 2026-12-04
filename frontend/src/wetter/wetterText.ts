@@ -4,6 +4,7 @@
  */
 import type { WetterErgaenzung, WetterMessgroesse, WetterSymbol } from '../api/types';
 import { DEFAULT_KONVENTIONEN, type AnzeigeKonventionen } from '../anzeige/format';
+import { gerundet } from '../anzeige/zahl';
 import { datum, tagUndUhrzeit, uhrzeit } from '../anzeige/zeitDarstellung';
 import { himmelsrichtung } from './wetterStand';
 
@@ -17,7 +18,12 @@ const EINE_STELLE = new Intl.NumberFormat('de-DE', {
 });
 const GANZ = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0, useGrouping: false });
 
-const zahl = (fmt: Intl.NumberFormat, v: number) => fmt.format(v).replace(/^-/, MINUS);
+/**
+ * Gerundet wird vor dem Formatieren mit `gerundet`: dieselbe Rundung, gegen die die
+ * Warnkriterien prüfen (`theme/statusFarben.ts`), und nie „−0,0“.
+ */
+const zahl = (fmt: Intl.NumberFormat, v: number) =>
+  fmt.format(gerundet(v, fmt === GANZ ? 0 : 1)).replace(/^-/, MINUS);
 const da = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
 /**

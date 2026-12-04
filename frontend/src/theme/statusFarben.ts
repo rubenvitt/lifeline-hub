@@ -54,6 +54,7 @@ import type {
   OdlStufe,
 } from '../api/fachebenen';
 import type { BauStatus, OfflineKarteStatus } from '../api/offlineKarten';
+import { gerundet } from '../anzeige/zahl';
 
 /**
  * Statusfarb-Vertrag (LFH-328 · A2): EINE Quelle für „welche Bedeutung hat welche Statusfarbe“.
@@ -739,12 +740,12 @@ export const dwdWarnkriterium: Record<DwdWarnkriterium, StatusDarstellung> = {
 /**
  * Der Wert in der Genauigkeit, in der die Seite ihn zeigt (`stellen` Nachkommastellen); ohne
  * lesbaren Wert `null`. Verglichen wird der gerundete Wert, damit Zahl und Marke sich nie
- * widersprechen („65“ ohne „Sturmböen“).
+ * widersprechen („65“ ohne „Sturmböen“). Die Rundung ist dieselbe wie in `wetter/wetterText.ts`
+ * (`gerundet` aus `anzeige/zahl.ts`), auch bei halben und negativen Werten.
  */
 function angezeigt(wert: number | null | undefined, stellen: 0 | 1): number | null {
   if (wert == null || !Number.isFinite(wert)) return null;
-  const faktor = stellen === 1 ? 10 : 1;
-  return Math.round(wert * faktor) / faktor;
+  return gerundet(wert, stellen);
 }
 
 /**

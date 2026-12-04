@@ -325,6 +325,11 @@ describe('dwdWarnkriterium (LLH-2421): Stundenwert der Vorhersage → Marke', ()
     expect(wort(sf.dwdKriteriumRegen(25.04))).toBe('achtung Starkregen');
     expect(sf.dwdKriteriumFrost(-0.04)).toBeNull();
     expect(wort(sf.dwdKriteriumFrost(-0.06))).toBe('achtung Frost');
+    // Halbe Werte runden wie die Anzeige vom Nullpunkt weg: −0,05 zeigt „−0,1“ und ist Frost,
+    // −10,05 zeigt „−10,1“ und ist strenger Frost.
+    expect(wort(sf.dwdKriteriumFrost(-0.05))).toBe('achtung Frost');
+    expect(wort(sf.dwdKriteriumFrost(-10.05))).toBe(wort(sf.dwdKriteriumFrost(-10.1)));
+    expect(wort(sf.dwdKriteriumFrost(-10.05))).not.toBe('achtung Frost');
   });
 
   it('ohne lesbaren Wert keine Marke', () => {

@@ -113,6 +113,9 @@ describe('aktuelle Bedingungen (LFH-864) — ein fehlender Wert ist ein Strich, 
     expect(zahlText(15.25, 1)).toBe('15,3');
     expect(zahlText(-0.4, 1)).toBe('−0,4');
     expect(zahlText(0, 1)).toBe('0,0');
+    // Was auf null rundet, trägt kein Minus: „−0,0“ läse sich wie Frost.
+    expect(zahlText(-0.04, 1)).toBe('0,0');
+    expect(zahlText(-0.4, 0)).toBe('0');
     expect(zahlText(16.6, 0)).toBe('17');
     expect(zahlText(null, 1)).toBe('—');
     expect(zahlText(Number.NaN, 0)).toBe('—');
