@@ -72,8 +72,13 @@ class Probedienste(
 
     override fun leseProfil(): Profil? = profil
 
-    override fun speichereProfil(profil: Profil?) {
+    /** `false` spielt einen Keystore, der nicht verschlüsselt. */
+    var profilAblegbar = true
+
+    override fun speichereProfil(profil: Profil?): Boolean {
+        if (!profilAblegbar) return false
         this.profil = profil
+        return true
     }
 
     override val isOrtungErlaubt: Boolean = true

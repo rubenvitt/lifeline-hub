@@ -640,4 +640,31 @@ class HelferModellTest {
              "server_time":"2026-12-04 14:00:00"}
         """.trimIndent()
     }
+
+    @Test
+    fun `ein Profil, das der Keystore nicht ablegt, bleibt auf der Seite mit Meldung`() {
+        val dienste = Probedienste()
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        m.heimatGescannt(orgQr)
+        warte()
+        dienste.profilAblegbar = false
+        assertFalse(m.profilSpeichern(Profil("Erika Muster")))
+        assertEquals(Anzeige.PROFIL_NICHT_GESPEICHERT, m.meldung)
+        assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), m.phase)
+        assertNull(m.profil)
+        assertTrue("ohne gespeichertes Profil kein Antrag", dienste.anfragen("beantragen").isEmpty())
+        dienste.profilAblegbar = true
+        assertTrue(m.profilSpeichern(Profil("Erika Muster")))
+        warte()
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `die Heimat nennt ihren Schluessel nie im Text`() {
+        val heimat = Heimat(ServerAdresse.parse("https://elw.local:8443"), Nutzung.EIGEN, "llh_hg_geheim")
+        assertFalse(heimat.toString().contains("llh_hg_geheim"))
+        assertTrue(heimat.toString().contains("schluessel=***"))
+    }
 }

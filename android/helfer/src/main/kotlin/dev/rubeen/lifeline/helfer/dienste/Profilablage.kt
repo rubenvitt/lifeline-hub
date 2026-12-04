@@ -28,15 +28,20 @@ class Profilablage(context: Context) {
         }
     }
 
-    /** Speichert [profil]; `null` löscht es (Wechsel auf ein geteiltes Gerät). */
-    fun speichern(profil: Profil?) {
+    /**
+     * Speichert [profil]; `null` löscht es (Wechsel auf ein geteiltes Gerät). `false`, wenn der
+     * Keystore nicht verschlüsselt (dann bleibt das alte Profil stehen).
+     */
+    fun speichern(profil: Profil?): Boolean {
         if (profil == null) {
             einstellungen.edit().clear().apply()
-            return
+            return true
         }
         // In der Form der Sendung (`Profilsendung`, Serialisierer aus dem Kern).
         val v = tresor.verschluesseln(json.encodeToString(Profilsendung.serializer(), Profilsendung.from(profil)))
+            ?: return false
         einstellungen.edit().putString(IV, v.iv).putString(DATEN, v.daten).apply()
+        return true
     }
 
     private companion object {

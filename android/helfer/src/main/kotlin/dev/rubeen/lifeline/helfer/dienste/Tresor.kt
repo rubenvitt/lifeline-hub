@@ -21,29 +21,23 @@ internal class Tresor(private val alias: String) {
     /** Geheimtext mit seinem `iv`, beide Base64. */
     data class Verschluesselt(val iv: String, val daten: String)
 
-    fun verschluesseln(klartext: String): Verschluesselt {
+    /**
+     * Geheimtext mit `iv`; `null`, wenn der Keystore nicht mitspielt (dann legt der Aufrufer nichts
+     * ab, statt die App abstürzen zu lassen).
+     */
+    fun verschluesseln(klartext: String): Verschluesselt? = keystoreSicher {
         val cipher = Cipher.getInstance(VERFAHREN)
         cipher.init(Cipher.ENCRYPT_MODE, schluessel())
         val geheim = cipher.doFinal(klartext.toByteArray(Charsets.UTF_8))
-        return Verschluesselt(Base64.getEncoder().encodeToString(cipher.iv), Base64.getEncoder().encodeToString(geheim))
+        Verschluesselt(Base64.getEncoder().encodeToString(cipher.iv), Base64.getEncoder().encodeToString(geheim))
     }
 
     /** Klartext; `null`, wenn er sich nicht lesen lässt (Schlüssel weg, Daten kaputt). */
-    fun entschluesseln(iv: String, daten: String): String? =
-        try {
-            val cipher = Cipher.getInstance(VERFAHREN)
-            cipher.init(Cipher.DECRYPT_MODE, schluessel(), GCMParameterSpec(128, Base64.getDecoder().decode(iv)))
-            String(cipher.doFinal(Base64.getDecoder().decode(daten)), Charsets.UTF_8)
-        } catch (_: GeneralSecurityException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        } catch (_: IOException) {
-            null
-        } catch (_: ProviderException) {
-            // Der Keystore wirft bei einem ungültig gewordenen Schlüssel auch Laufzeitfehler.
-            null
-        }
+    fun entschluesseln(iv: String, daten: String): String? = keystoreSicher {
+        val cipher = Cipher.getInstance(VERFAHREN)
+        cipher.init(Cipher.DECRYPT_MODE, schluessel(), GCMParameterSpec(128, Base64.getDecoder().decode(iv)))
+        String(cipher.doFinal(Base64.getDecoder().decode(daten)), Charsets.UTF_8)
+    }
 
     private fun schluessel(): SecretKey {
         val speicher = KeyStore.getInstance(KEYSTORE).apply { load(null) }
@@ -64,3 +58,20 @@ internal class Tresor(private val alias: String) {
         const val VERFAHREN = "AES/GCM/NoPadding"
     }
 }
+
+/**
+ * [block] mit den Fehlern des Keystores als `null`: Kryptofehler, kaputtes Base64, Ein-/Ausgabe und
+ * die Laufzeitfehler, die der Keystore bei einem ungültig gewordenen Schlüssel wirft.
+ */
+internal inline fun <T> keystoreSicher(block: () -> T): T? =
+    try {
+        block()
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: IOException) {
+        null
+    } catch (_: ProviderException) {
+        null
+    }

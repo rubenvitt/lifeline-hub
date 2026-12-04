@@ -329,10 +329,10 @@ class HelferModell(
     private fun uebernimmAnzeigename(dienste: Dienste) {
         val alt = dienste.anzeigename
         if (alt.isBlank()) return
-        if (dienste.leseProfil() == null) {
-            (Profil(alt).pruefe() as? Profilpruefung.Gueltig)?.let { dienste.speichereProfil(it.profil) }
-        }
-        dienste.anzeigename = ""
+        // Ließ sich das Profil nicht ablegen, bleibt der alte Name für den nächsten Start stehen.
+        val erledigt = dienste.leseProfil() != null ||
+            (Profil(alt).pruefe() as? Profilpruefung.Gueltig)?.let { dienste.speichereProfil(it.profil) } ?: true
+        if (erledigt) dienste.anzeigename = ""
     }
 
     private fun uebernimmPhase() {
@@ -538,10 +538,14 @@ class HelferModell(
             }
             is Profilpruefung.Gueltig -> pruefung.profil
         }
+        if (dienste?.speichereProfil(gueltig) == false) {
+            // Wie iOS: auf der Seite bleiben, statt ein Profil zu zeigen, das ein Neustart vergisst.
+            meldung = Anzeige.PROFIL_NICHT_GESPEICHERT
+            return false
+        }
         meldung = null
         profil = gueltig
         angemeldetAls = gueltig.name
-        dienste?.speichereProfil(gueltig)
         val org = ausstehenderAntrag
         ausstehenderAntrag = null
         ereignis(Ereignis.ProfilGespeichert)

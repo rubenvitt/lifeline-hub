@@ -20,7 +20,12 @@ data class Heimat(
     val schluessel: String? = null,
     val freischaltung: Freischaltung = if (schluessel == null) Freischaltung.KEINE else Freischaltung.BEANTRAGT,
     val beantragtAm: Instant? = null,
-)
+) {
+    /** Ohne den Geräteschlüssel: er gehört nie in ein Protokoll oder eine Fehlermeldung. */
+    override fun toString(): String =
+        "Heimat(server=${server.text}, nutzung=$nutzung, schluessel=${if (schluessel == null) "null" else "***"}, " +
+            "freischaltung=$freischaltung, beantragtAm=$beantragtAm)"
+}
 
 /**
  * Ablage der [Heimat] in den privaten Einstellungen: Server, Nutzung, Freischaltung und Zeitpunkt im
@@ -53,13 +58,17 @@ class Heimatablage(context: Context) {
         return Heimat(adresse, nutzung, schluessel, freischaltung, beantragt)
     }
 
+    /**
+     * Speichert die Heimat; verweigert der Keystore den Schlüssel, bleibt die Heimat ohne ihn
+     * abgelegt (nach einem Neustart ohne Freischaltung, bis dahin gilt er im Speicher).
+     */
     fun speichern(heimat: Heimat) {
         val edit = einstellungen.edit()
             .putString(SERVER, heimat.server.text)
             .putString(NUTZUNG, heimat.nutzung.wert)
             .putString(FREISCHALTUNG, heimat.freischaltung.wert)
-        if (heimat.schluessel != null) {
-            val v = tresor.verschluesseln(heimat.schluessel)
+        val v = heimat.schluessel?.let(tresor::verschluesseln)
+        if (v != null) {
             edit.putString(IV, v.iv).putString(SCHLUESSEL, v.daten)
         } else {
             edit.remove(IV).remove(SCHLUESSEL)

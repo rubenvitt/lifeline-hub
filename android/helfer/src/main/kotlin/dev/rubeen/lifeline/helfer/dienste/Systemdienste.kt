@@ -55,8 +55,8 @@ interface Dienste {
     /** Profil des eigenen Handys ([Profilablage]); `null` ohne. */
     fun leseProfil(): Profil?
 
-    /** Speichert das Profil; `null` löscht es. */
-    fun speichereProfil(profil: Profil?)
+    /** Speichert das Profil; `null` löscht es. `false`, wenn es sich nicht ablegen ließ. */
+    fun speichereProfil(profil: Profil?): Boolean
 
     /** Gerätename für den Antrag: Hersteller und Modell, höchstens 60 Zeichen. */
     val geraetename: String
