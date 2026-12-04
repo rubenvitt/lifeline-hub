@@ -430,7 +430,7 @@ pub async fn sichtungsziele(
 }
 
 /// POST /api/helper-devices/me/incidents/{id}/triage — gesammelte Sichtungen der Helfer-App an
-/// einen Einsatz der eigenen Organisation senden (LLH-2444, ADR-0155). Unabhängig von der
+/// einen Einsatz der eigenen Organisation senden (LLH-2444, ADR-0156). Unabhängig von der
 /// Selbstanmeldung; Erfasser ist das Gerätekonto ([`geraet::konto_tx`]). 200 mit der Quittung je
 /// Patient; eine Wiederholung legt nichts doppelt an.
 ///

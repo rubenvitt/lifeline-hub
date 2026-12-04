@@ -1808,7 +1808,7 @@ pub async fn raus(
 }
 
 /// POST /api/devices/me/triage — gesammelte Sichtungen der Helfer-App an den Einsatz der
-/// Kopplung senden (LLH-2444, ADR-0155, E9/E14). Erst nach der Bestätigung durch die
+/// Kopplung senden (LLH-2444, ADR-0156, E9/E14). Erst nach der Bestätigung durch die
 /// Einsatzleitung (403 `not_confirmed`); Erfasser ist das Gerätekonto der Kopplung, der Name
 /// „gesichtet von“ ihr Anzeigename (`triaged_by` im Body gilt hier nicht). Eine vermittelte
 /// Kopplung sendet nicht (409 `relayed_incident`, E8). Sonst wie

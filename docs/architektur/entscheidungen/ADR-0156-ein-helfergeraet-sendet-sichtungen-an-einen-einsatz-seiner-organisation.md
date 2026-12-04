@@ -1,5 +1,5 @@
 ---
-id: ADR-0155
+id: ADR-0156
 titel: Ein Helfergerät sendet gesammelte Sichtungen an einen Einsatz seiner Organisation; der Hub gleicht über client_id und PAT-Nummer ab
 status: akzeptiert
 datum: 2026-12-04
@@ -7,13 +7,13 @@ gilt_fuer:
   - src/helfer/sichtung.rs
   - src/routes/helfer_geraet.rs
   - src/routes/helfer.rs
-  - migrations/0420_helfer_sichtung.sql
+  - migrations/0421_helfer_sichtung.sql
 herleitung:
   - Zunder LLH-2443 (Entwurf, freigegeben 04.12.2026) und LLH-2444 (Bauplan)
   - docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md
 ---
 
-# ADR-0155: Ein Helfergerät sendet gesammelte Sichtungen an einen Einsatz seiner Organisation; der Hub gleicht über client_id und PAT-Nummer ab
+# ADR-0156: Ein Helfergerät sendet gesammelte Sichtungen an einen Einsatz seiner Organisation; der Hub gleicht über client_id und PAT-Nummer ab
 
 ## Regeln
 

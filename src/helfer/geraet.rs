@@ -56,7 +56,7 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     ("GET", "/api/helper-devices/me/incidents"),
     ("GET", "/api/helper-devices/me/incidents/{id}/targets"),
     ("POST", "/api/helper-devices/me/incidents/{id}/join"),
-    // Sichtungen der Helfer-App: Einsätze zum Senden und Senden (LLH-2444, ADR-0155).
+    // Sichtungen der Helfer-App: Einsätze zum Senden und Senden (LLH-2444, ADR-0156).
     ("GET", "/api/helper-devices/me/triage/incidents"),
     ("POST", "/api/helper-devices/me/incidents/{id}/triage"),
 ];
@@ -699,7 +699,7 @@ pub fn konto_anzeigename(geraetename: &str) -> String {
     format!("Helfer-App · {geraetename}")
 }
 
-/// Das Gerätekonto des Helfergeräts (LLH-2444, ADR-0155): Erfasser der Betroffenen, die das
+/// Das Gerätekonto des Helfergeräts (LLH-2444, ADR-0156): Erfasser der Betroffenen, die das
 /// Gerät per Sichtung sendet. Fehlt es, legt es ein Konto der Org ohne Rolle und ohne
 /// Anmeldung an und merkt es sich am Gerät (`helfer_geraet.konto_id`). Auf der offenen
 /// Verbindung des Aufrufers (Schreibtransaktion).
