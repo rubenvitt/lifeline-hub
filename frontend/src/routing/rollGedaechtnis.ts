@@ -12,6 +12,12 @@ export const ROLL_HOECHSTENS = 50;
 export const ROLL_FRIST_MS = 2000;
 
 /**
+ * Eingaben, mit denen die Person selbst übernimmt: wer für sie rollt (Wiederherstellung,
+ * Feldmarke), gibt dann auf.
+ */
+export const EIGENE_EINGABE = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+
+/**
  * Deeplink-Parameter, mit denen eine Seite selbst ein Ziel ansteuert (`frontend/AGENTS.md`,
  * „Deeplink-Muster“); dann hält die Wiederherstellung still. Vollständigkeit und Abstand zu den
  * Filtern hält `rollGedaechtnis.guard.test.ts`.
@@ -33,6 +39,8 @@ export const ZIEL_PARAMETER = [
   'nachforderung',
   'person',
   'uhs',
+  // Feldmarke (LLH-2432): das Ziel ist ein Feld im Datensatz, `routing/useFeldmarke.ts`.
+  'feld',
 ] as const;
 
 let ersatz = new Map<string, number>();

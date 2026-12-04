@@ -1006,8 +1006,36 @@ export function einheitenPfad(einsatzId: number, opts: { einheit?: number } = {}
  * Listenhälfte). `einheitenPfad(id, { einheit })` bleibt für Bestands-Deeplinks; die
  * Listenseite leitet sie hierher weiter.
  */
-export function einheitDetailPfad(einsatzId: number, einheitId: number): string {
-  return `${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`;
+export function einheitDetailPfad(
+  einsatzId: number,
+  einheitId: number,
+  opts: { feld?: EinheitFeld } = {},
+): string {
+  return mitQuery(`${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`, {
+    feld: opts.feld,
+  });
+}
+
+/**
+ * Felder der Einheit-Ansicht, auf die eine Feldmarke `?feld=` springt (LLH-2432, ADR „Feldmarke“;
+ * `frontend/AGENTS.md`, „Deeplink-Muster“). Ein Auftrag: die Seite rollt zum Feld, hebt es hervor
+ * und räumt den Parameter (`routing/useFeldmarke.ts`).
+ */
+export type EinheitFeld = 'sprechgruppen' | 'funkrufname' | 'telefon';
+
+/** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
+const EINHEIT_FELD_ERLAUBT: Record<EinheitFeld, true> = {
+  sprechgruppen: true,
+  funkrufname: true,
+  telefon: true,
+};
+
+/** Umkehr der Feldmarke an {@link einheitDetailPfad}: ein unbekannter Wert wird GANZ verworfen. */
+export function parseEinheitFeld(params: URLSearchParams): EinheitFeld | undefined {
+  const feld = params.get('feld');
+  return feld && Object.prototype.hasOwnProperty.call(EINHEIT_FELD_ERLAUBT, feld)
+    ? (feld as EinheitFeld)
+    : undefined;
 }
 
 /**
@@ -1057,18 +1085,38 @@ export function parseFahrzeugeAnsicht(params: URLSearchParams): FahrzeugeAnsicht
  */
 export type AbschnitteAnsicht = 'gliederung' | 'organigramm';
 
+/** Felder im Detail eines Abschnitts, auf die eine Feldmarke springt (wie {@link EinheitFeld}). */
+export type AbschnittFeld = 'sprechgruppen';
+
+const ABSCHNITT_FELD_ERLAUBT: Record<AbschnittFeld, true> = { sprechgruppen: true };
+
+/** Umkehr der Feldmarke an {@link einsatzabschnittePfad}: ein unbekannter Wert wird GANZ verworfen. */
+export function parseAbschnittFeld(params: URLSearchParams): AbschnittFeld | undefined {
+  const feld = params.get('feld');
+  return feld && Object.prototype.hasOwnProperty.call(ABSCHNITT_FELD_ERLAUBT, feld)
+    ? (feld as AbschnittFeld)
+    : undefined;
+}
+
 /**
  * Einsatzabschnitte; `?abschnitt=` selektiert, `?neu=1` öffnet den Entwurf eines neuen.
- * `ansicht` ist Zustand der Adresse wie bei {@link fahrzeugePfad} (LLH-1826).
+ * `ansicht` ist Zustand der Adresse wie bei {@link fahrzeugePfad} (LLH-1826). `feld` ist die
+ * Feldmarke am gewählten Abschnitt (LLH-2432) und wirkt nur zusammen mit `abschnitt`.
  */
 export function einsatzabschnittePfad(
   einsatzId: number,
-  opts: { abschnitt?: number; neu?: boolean; ansicht?: AbschnitteAnsicht } = {},
+  opts: {
+    abschnitt?: number;
+    neu?: boolean;
+    ansicht?: AbschnitteAnsicht;
+    feld?: AbschnittFeld;
+  } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'einsatzabschnitte'), {
     abschnitt: opts.abschnitt,
     neu: opts.neu ? 1 : undefined,
     ansicht: opts.ansicht,
+    feld: opts.feld,
   });
 }
 

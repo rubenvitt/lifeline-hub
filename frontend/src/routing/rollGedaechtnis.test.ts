@@ -54,4 +54,8 @@ describe('rollGedaechtnis (LLH-1826)', () => {
     expect(traegtZiel(new URLSearchParams('eintrag=3&typ=anordnung'))).toBe(true);
     expect(traegtZiel(new URLSearchParams('richtung=extern'))).toBe(false);
   });
+
+  it('eine Feldmarke ist ein Ziel: die Wiederherstellung lässt ihr den Vortritt (LLH-2432)', () => {
+    expect(traegtZiel(new URLSearchParams('feld=funkrufname'))).toBe(true);
+  });
 });

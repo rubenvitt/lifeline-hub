@@ -1,15 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigation, useNavigationType, type Location } from 'react-router';
 import {
+  EIGENE_EINGABE,
   liesRolle,
   loescheRolle,
   merkeRolle,
   ROLL_FRIST_MS,
   traegtZiel,
 } from '../routing/rollGedaechtnis';
-
-/** Eingaben, mit denen die Person selbst übernimmt: die Wiederherstellung gibt dann auf. */
-const EIGENE_EINGABE = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 
 /**
  * Schlüssel eines Verlaufseintrags im Gedächtnis. Ein frisch geladener Eintrag ohne eigenen

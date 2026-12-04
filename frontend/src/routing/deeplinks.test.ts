@@ -76,6 +76,8 @@ import {
   parseFahrzeugeAnsicht,
   einsatzabschnittePfad,
   parseAbschnitteAnsicht,
+  parseAbschnittFeld,
+  parseEinheitFeld,
   parseFunkplanAnsicht,
   meldungenPfad,
   lagemeldungenPfad,
@@ -832,6 +834,25 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     // Ein geerbter Objektschlüssel ist kein erlaubter Wert (hasOwnProperty, nicht `in`).
     expect(parseFahrzeugeAnsicht(new URLSearchParams('ansicht=toString'))).toBeUndefined();
     expect(parseFahrzeugeAnsicht(new URLSearchParams(''))).toBeUndefined();
+  });
+  it('die Feldmarke hängt an Einheit und Abschnitt (LLH-2432)', () => {
+    expect(einheitDetailPfad(E, 10)).toBe('/einsaetze/5/einheiten/10');
+    expect(einheitDetailPfad(E, 10, { feld: 'funkrufname' })).toBe(
+      '/einsaetze/5/einheiten/10?feld=funkrufname',
+    );
+    expect(einsatzabschnittePfad(E, { abschnitt: 2, feld: 'sprechgruppen' })).toBe(
+      '/einsaetze/5/einsatzabschnitte?abschnitt=2&feld=sprechgruppen',
+    );
+  });
+  it('die Feldmarke kommt zurück; ein unbekanntes Feld wird GANZ verworfen, auch das einer anderen Seite', () => {
+    expect(parseEinheitFeld(new URLSearchParams('feld=telefon'))).toBe('telefon');
+    expect(parseEinheitFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
+    expect(parseEinheitFeld(new URLSearchParams('feld=funkrufname'))).toBe('funkrufname');
+    expect(parseAbschnittFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
+    expect(parseEinheitFeld(new URLSearchParams('feld=leiter'))).toBeUndefined();
+    expect(parseEinheitFeld(new URLSearchParams('feld=toString'))).toBeUndefined();
+    expect(parseEinheitFeld(new URLSearchParams(''))).toBeUndefined();
+    expect(parseAbschnittFeld(new URLSearchParams('feld=funkrufname'))).toBeUndefined();
   });
   it('einsatzabschnittePfad mit ?abschnitt=', () => {
     expect(einsatzabschnittePfad(E, { abschnitt: 2 })).toBe(
