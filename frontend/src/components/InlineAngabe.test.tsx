@@ -187,29 +187,63 @@ describe('InlineAngabe · Bearbeitung', () => {
 });
 
 describe('InlineAngabe · Öffnen von außen (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
-  it('`auftragOeffnen` öffnet die Eingabe mit Fokus und meldet das Öffnen', async () => {
+  it('ein Auftrag öffnet die Eingabe mit Fokus und ist danach erledigt', async () => {
     const onOeffnen = vi.fn();
-    renderMitProviders(<TextAngabe wert="" auftragOeffnen onOeffnen={onOeffnen} />);
+    const onAuftragErledigt = vi.fn();
+    renderMitProviders(
+      <TextAngabe
+        wert=""
+        auftragOeffnen={{}}
+        onOeffnen={onOeffnen}
+        onAuftragErledigt={onAuftragErledigt}
+      />,
+    );
     const eingabe = await screen.findByRole('textbox', { name: 'Leitstellen-Nr.' });
     await waitFor(() => expect(eingabe).toHaveFocus());
     expect(onOeffnen).toHaveBeenCalledTimes(1);
+    expect(onAuftragErledigt).toHaveBeenCalledTimes(1);
   });
 
   it('ein Auftrag, der später kommt, öffnet die geschlossene Angabe', async () => {
     const { rerender } = renderMitProviders(<TextAngabe wert="ILS-1" />);
     expect(screen.queryByRole('textbox')).toBeNull();
-    rerender(<TextAngabe wert="ILS-1" auftragOeffnen />);
+    rerender(<TextAngabe wert="ILS-1" auftragOeffnen={{}} />);
     expect(await screen.findByRole('textbox', { name: 'Leitstellen-Nr.' })).toHaveValue('ILS-1');
   });
 
-  it('ohne Schreibrecht und gesperrt öffnet der Auftrag nichts', () => {
-    const { rerender } = renderMitProviders(
-      <TextAngabe wert="" auftragOeffnen darfSchreiben={false} />,
+  // Ein Auftrag, der liegen bliebe, öffnete das Feld später ungefragt (Wechsel des Rechts, neues
+  // Einhängen) und machte denselben Knopf wirkungslos.
+  it.each([
+    ['ohne Schreibrecht', { darfSchreiben: false }],
+    ['gesperrt', { gesperrt: 'Modul Personal gesperrt' }],
+  ])('%s öffnet der Auftrag nichts und ist trotzdem erledigt', (_, props) => {
+    const onAuftragErledigt = vi.fn();
+    renderMitProviders(
+      <TextAngabe wert="" auftragOeffnen={{}} onAuftragErledigt={onAuftragErledigt} {...props} />,
     );
     expect(screen.queryByRole('textbox')).toBeNull();
-    rerender(<TextAngabe wert="" auftragOeffnen gesperrt="Modul Personal gesperrt" />);
+    expect(onAuftragErledigt).toHaveBeenCalledTimes(1);
+  });
+
+  it('eine schon offene Bearbeitung behält ihren Entwurf; jeder neue Auftrag zählt einzeln', async () => {
+    const onAuftragErledigt = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = renderMitProviders(
+      <TextAngabe wert="ILS-1" onAuftragErledigt={onAuftragErledigt} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Leitstellen-Nr. bearbeiten' }));
+    await user.type(screen.getByRole('textbox', { name: 'Leitstellen-Nr.' }), ' neu');
+    rerender(<TextAngabe wert="ILS-1" auftragOeffnen={{}} onAuftragErledigt={onAuftragErledigt} />);
+    expect(screen.getByRole('textbox', { name: 'Leitstellen-Nr.' })).toHaveValue('ILS-1 neu');
+    expect(onAuftragErledigt).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Bearbeitung von Leitstellen-Nr. abbrechen' }),
+    );
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByText('Modul Personal gesperrt')).toBeInTheDocument();
+    rerender(<TextAngabe wert="ILS-1" auftragOeffnen={{}} onAuftragErledigt={onAuftragErledigt} />);
+    expect(await screen.findByRole('textbox', { name: 'Leitstellen-Nr.' })).toHaveValue('ILS-1');
+    expect(onAuftragErledigt).toHaveBeenCalledTimes(2);
   });
 });
 

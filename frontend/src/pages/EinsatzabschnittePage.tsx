@@ -216,7 +216,7 @@ export default function EinsatzabschnittePage() {
    * am Knoten und vom Deeplink `?abschnitt=<id>&leiter=1`; das Feld nimmt ihn beim Öffnen zurück,
    * eine andere Wahl in der Gliederung auch.
    */
-  const [leiterAuftrag, setLeiterAuftrag] = useState<number | null>(null);
+  const [leiterAuftrag, setLeiterAuftrag] = useState<{ id: number } | null>(null);
   // „Abschnitt anlegen“ ist eine Erfassung (LFH-1208, design.md D6): kein lokaler Entwurf mehr in
   // der Gliederung, den Datensatz gibt es erst nach dem Absenden.
   const [isAnlegenOpen, setIsAnlegenOpen] = useState(false);
@@ -287,8 +287,8 @@ export default function EinsatzabschnittePage() {
     (zid, params) => {
       if (!(abschnitteQuery.data ?? []).some((a) => a.id === zid)) return false;
       setGewaehlt(zid);
-      // Der Auftrag am Ziel (LLH-2431); ohne Schreibrecht bleibt er liegen und öffnet nichts.
-      setLeiterAuftrag(params.get('leiter') === '1' ? zid : null);
+      // Der Auftrag am Ziel (LLH-2431); ohne Schreibrecht öffnet er nichts und verfällt.
+      setLeiterAuftrag(params.get('leiter') === '1' ? { id: zid } : null);
       // Aus dem Organigramm: das Detail steht in der Gliederung (LFH-626, D7).
       setzeAnsicht('gliederung');
     },
@@ -689,7 +689,8 @@ export default function EinsatzabschnittePage() {
         darfSchreibenRoh
           ? (abschnittId) => {
               setGewaehlt(abschnittId);
-              setLeiterAuftrag(abschnittId);
+              // Ein neues Objekt je Klick: auch der zweite Klick am selben Knoten zählt.
+              setLeiterAuftrag({ id: abschnittId });
               deeplinkHinweis.schliesse();
             }
           : undefined,
@@ -1091,8 +1092,12 @@ export default function EinsatzabschnittePage() {
                     darfSchreiben={darfSchreiben}
                     onPatch={patchHandler(aktuell.id)}
                     onSprechgruppen={sprechgruppenHandler(aktuell.id)}
-                    leiterOeffnen={darfSchreiben && leiterAuftrag === aktuell.id}
-                    onLeiterGeoeffnet={() => setLeiterAuftrag(null)}
+                    // Erst mit geladenem Einsatz: vorher ist das Recht unbekannt, und der
+                    // Auftrag verfiele an einem Feld, das gleich schreibbar wird.
+                    leiterOeffnen={
+                      einsatz != null && leiterAuftrag?.id === aktuell.id ? leiterAuftrag : null
+                    }
+                    onLeiterAuftragErledigt={() => setLeiterAuftrag(null)}
                     personalGesperrt={istGesperrt('personal')}
                   />
 

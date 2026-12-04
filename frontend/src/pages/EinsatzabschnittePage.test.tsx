@@ -456,7 +456,7 @@ describe('EinsatzabschnittePage', () => {
       await waitFor(() => expect(feld).toHaveFocus());
     });
 
-    it('der Auftrag gilt einmal: nach dem Abbrechen öffnet ein anderer Abschnitt nichts', async () => {
+    it('der Auftrag gilt einmal: wer den Abschnitt später wieder wählt, findet das Feld zu', async () => {
       server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
       renderPage();
       await userEvent.click(
@@ -467,6 +467,55 @@ describe('EinsatzabschnittePage', () => {
       await userEvent.click(await findInTree('Nord'));
       await screen.findByRole('region', { name: 'Abschnitt: Nord' });
       await userEvent.click(await findInTree('Süd'));
+      const wieder = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      expect(within(wieder).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+    });
+
+    // Ein Auftrag je Klick: bliebe der erste liegen, weil das Feld schon offen war, täte derselbe
+    // Knopf nach „Abbrechen“ nichts mehr.
+    it('derselbe Knopf öffnet das Feld nach „Abbrechen“ wieder, auch nach einem Klick bei offenem Entwurf', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      const knopf = await screen.findByRole('button', {
+        name: 'Leiter eintragen für Abschnitt Süd',
+      });
+      await userEvent.click(knopf);
+      const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      // Mit geändertem Entwurf bleibt das Feld beim Klick daneben offen.
+      await userEvent.click(
+        await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' }),
+      );
+      await userEvent.click(await screen.findByRole('option', { name: 'Carla Christ' }));
+      await userEvent.click(knopf);
+      expect(within(sued).getByRole('combobox', { name: 'Abschnittsleiter' })).toBeInTheDocument();
+      await userEvent.click(
+        within(sued).getByRole('button', { name: 'Bearbeitung von Abschnittsleiter abbrechen' }),
+      );
+      expect(within(sued).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+      await userEvent.click(knopf);
+      expect(
+        await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' }),
+      ).toBeInTheDocument();
+    });
+
+    // Bliebe der Auftrag nach dem Öffnen liegen, ginge das Feld beim nächsten Einhängen des
+    // Details von selbst wieder auf.
+    it('nach „Abbrechen“ bleibt das Feld zu, auch wenn das Detail neu eingehängt wird', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Leiter eintragen für Abschnitt Süd' }),
+      );
+      const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' });
+      await userEvent.click(
+        within(sued).getByRole('button', { name: 'Bearbeitung von Abschnittsleiter abbrechen' }),
+      );
+      await userEvent.click(screen.getByRole('radio', { name: 'Organigramm' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Abschnitt: Süd' })).toBeNull(),
+      );
+      await userEvent.click(screen.getByRole('radio', { name: 'Gliederung' }));
       const wieder = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
       expect(within(wieder).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
     });

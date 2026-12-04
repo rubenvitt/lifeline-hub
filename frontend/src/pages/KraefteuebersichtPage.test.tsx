@@ -25,6 +25,7 @@ import {
 import {
   listEinsatzMaterial,
   listEntlassenesMaterial,
+  nimmMaterialStatuswechselZurueck,
   setzeMaterialStatus,
 } from '../api/einsatzMaterial';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -1310,17 +1311,76 @@ describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
     await waitFor(() => expect(setzeMaterialStatus).toHaveBeenCalledWith(1, 40, 'defekt'));
   });
 
-  it('eine Ablehnung nennt den Grund unter der Materialzeile, kein Toast', async () => {
+  // Der Grund steht an beiden Orten des Postens: der Knopf sitzt oben bei den Hinweisen, die
+  // Zeile mit der Statuswahl bei einer langen Einheit außerhalb des Blicks.
+  it('eine Ablehnung nennt den Grund am Hinweis und unter der Materialzeile, kein Toast, und holt den Stand neu', async () => {
     vi.mocked(setzeMaterialStatus).mockRejectedValue(
       new ApiError(409, 'Posten wurde inzwischen herausgenommen'),
     );
     setup();
     const sb = await oeffneZeile('eh-20');
-    fireEvent.click(await desinfektion(sb));
-    const grund = await within(sb).findByText('Posten wurde inzwischen herausgenommen');
-    expect(grund).toHaveAttribute('data-fehler');
-    expect(blickMittel('em-40')?.parentElement).toContainElement(grund);
+    const knopf = await desinfektion(sb);
+    const abrufeVorher = vi.mocked(listEinsatzMaterial).mock.calls.length;
+    fireEvent.click(knopf);
+    const gruende = await waitFor(() => {
+      const g = within(sb).getAllByText('Posten wurde inzwischen herausgenommen');
+      expect(g).toHaveLength(2);
+      return g;
+    });
+    for (const grund of gruende) expect(grund).toHaveAttribute('data-fehler');
+    const hinweis = within(sb).getByText(HINWEIS).closest('[data-lfh="seitenblick-hinweis"]');
+    expect(hinweis).toContainElement(gruende[0]);
+    expect(blickMittel('em-40')?.parentElement).toContainElement(gruende[1]);
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+    await waitFor(() =>
+      expect(vi.mocked(listEinsatzMaterial).mock.calls.length).toBeGreaterThan(abrufeVorher),
+    );
+  });
+
+  it('nach dem Erfassen steht die Quittung mit „Rückgängig“ (kraefte/AGENTS.md, Quittung und Rücknahme)', async () => {
+    const beleg = { status: 'einsatzbereit', vorher_status: 'desinfektion_noetig' };
+    vi.mocked(setzeMaterialStatus).mockResolvedValue({
+      ...RUCKSACK,
+      status: 'einsatzbereit',
+      status_ruecknahme: beleg,
+    } as Awaited<ReturnType<typeof setzeMaterialStatus>>);
+    vi.mocked(nimmMaterialStatuswechselZurueck).mockResolvedValue(
+      RUCKSACK as Awaited<ReturnType<typeof nimmMaterialStatuswechselZurueck>>,
+    );
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    fireEvent.click(await desinfektion(sb));
+    expect(
+      await screen.findByText(/Sanitätsrucksack: Desinfektion nötig → einsatzbereit/),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() =>
+      expect(nimmMaterialStatuswechselZurueck).toHaveBeenCalledWith(1, 40, beleg),
+    );
+  });
+
+  // Ein zweiter Klick, den der Riegel still verschluckte, sähe aus wie erledigt.
+  it('solange ein Wechsel läuft, ist der Knopf eines zweiten Postens gesperrt', async () => {
+    const DECKE = { ...RUCKSACK, id: 41, bezeichnung: 'Trage' } as EinsatzMaterial;
+    vi.mocked(listEinsatzMaterial).mockResolvedValue([RUCKSACK, DECKE]);
+    let loese: (m: EinsatzMaterial) => void = () => undefined;
+    vi.mocked(setzeMaterialStatus).mockReturnValue(
+      new Promise<EinsatzMaterial>((r) => {
+        loese = r;
+      }) as ReturnType<typeof setzeMaterialStatus>,
+    );
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const zweiter = await within(sb).findByRole('button', {
+      name: 'Desinfektion erfassen für Trage',
+    });
+    expect(zweiter).toBeEnabled();
+    fireEvent.click(await desinfektion(sb));
+    await waitFor(() => expect(zweiter).toBeDisabled());
+    fireEvent.click(zweiter);
+    expect(setzeMaterialStatus).toHaveBeenCalledTimes(1);
+    loese({ ...RUCKSACK, status: 'einsatzbereit' });
+    await waitFor(() => expect(zweiter).toBeEnabled());
   });
 
   it('ohne Schreibrecht: der Knopf steht gesperrt mit Kurzgrund, der Status nur zum Lesen (M16)', async () => {
@@ -1362,6 +1422,7 @@ describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick
     expect(link(sb)).toHaveAttribute('href', fahrzeugePfad(1, { fahrzeug: 30, besatzung: true }));
   });
 
+  // Ein neutraler Stand an jedem Fahrzeug: ohne Recht kein gesperrter Knopf je Zeile.
   it('ohne Schreibrecht bleibt es beim Text', async () => {
     mitEinheit();
     vi.mocked(ladeEinsatz).mockResolvedValue({
@@ -1372,6 +1433,7 @@ describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick
     const sb = await oeffneZeile('eh-20');
     await waitFor(() => expect(blickMittel('ef-30')).toHaveTextContent('Besatzung nicht erfasst'));
     expect(link(sb)).toBeNull();
+    expect(within(sb).queryByRole('button', { name: /Besatzung erfassen/ })).toBeNull();
   });
 });
 

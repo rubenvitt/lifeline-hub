@@ -57,11 +57,11 @@ function renderDetail(
     onSprechgruppen = vi.fn<SprechgruppenHandler>().mockResolvedValue(undefined),
     abschnitte = [abschnitt, ...(abschnitt.id === sued.id ? [] : [sued])],
     leiterOeffnen,
-    onLeiterGeoeffnet,
+    onLeiterAuftragErledigt,
     personalGesperrt,
   }: {
-    leiterOeffnen?: boolean;
-    onLeiterGeoeffnet?: () => void;
+    leiterOeffnen?: object | null;
+    onLeiterAuftragErledigt?: () => void;
     personalGesperrt?: boolean;
     darfSchreiben?: boolean;
     onPatch?: ReturnType<typeof vi.fn<AbschnittPatchHandler>>;
@@ -80,7 +80,7 @@ function renderDetail(
       onPatch={onPatch}
       onSprechgruppen={onSprechgruppen}
       leiterOeffnen={leiterOeffnen}
-      onLeiterGeoeffnet={onLeiterGeoeffnet}
+      onLeiterAuftragErledigt={onLeiterAuftragErledigt}
       personalGesperrt={personalGesperrt}
     />,
   );
@@ -130,19 +130,34 @@ describe('AbschnittDetail (LFH-1208)', () => {
     expect(labelsOf(container)).not.toContain('Fortschritt');
   });
 
-  it('Auftrag „Leiter eintragen“: das Feld steht offen und meldet es zurück (LLH-2431)', async () => {
-    const onLeiterGeoeffnet = vi.fn();
-    renderDetail(nord(), { leiterOeffnen: true, onLeiterGeoeffnet });
+  it('Auftrag „Leiter eintragen“: das Feld steht offen, der Auftrag ist erledigt (LLH-2431)', async () => {
+    const onLeiterAuftragErledigt = vi.fn();
+    renderDetail(nord(), { leiterOeffnen: {}, onLeiterAuftragErledigt });
     expect(await screen.findByRole('combobox', { name: 'Abschnittsleiter' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Abschnittsleiter speichern' })).toBeInTheDocument();
-    expect(onLeiterGeoeffnet).toHaveBeenCalledTimes(1);
+    expect(onLeiterAuftragErledigt).toHaveBeenCalledTimes(1);
   });
 
-  it('ohne Freigabe Personal ist der Abschnittsleiter gesperrt mit Grund, nicht leer wählbar (LLH-2431)', () => {
-    renderDetail(nord(), { personalGesperrt: true, leiterOeffnen: true });
+  it('ohne Freigabe Personal ist der leere Abschnittsleiter gesperrt mit Grund; der Auftrag bleibt nicht liegen (LLH-2431)', () => {
+    const onLeiterAuftragErledigt = vi.fn();
+    renderDetail(nord(), { personalGesperrt: true, leiterOeffnen: {}, onLeiterAuftragErledigt });
     expect(screen.getByText('Modul Personal gesperrt')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Abschnittsleiter eintragen' })).toBeDisabled();
+    expect(onLeiterAuftragErledigt).toHaveBeenCalledTimes(1);
+  });
+
+  // Entfernen braucht keine Personalliste: die Sperre gilt dem Eintragen, nicht dem Leeren.
+  it('ohne Freigabe Personal bleibt ein eingetragener Leiter entfernbar (LLH-2431)', async () => {
+    const user = userEvent.setup();
+    const { onPatch } = renderDetail(
+      { ...nord(), leiter_id: 3, leiter_name: 'Carla Christ' },
+      { personalGesperrt: true },
+    );
+    expect(screen.queryByText('Modul Personal gesperrt')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Abschnittsleiter bearbeiten' }));
+    expect(screen.getByRole('combobox', { name: 'Abschnittsleiter' })).toBeInTheDocument();
+    expect(onPatch).not.toHaveBeenCalled();
   });
 
   it('Abschnittsleiter: genau `leiter_id` geht hinaus', async () => {

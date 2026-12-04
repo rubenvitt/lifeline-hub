@@ -762,9 +762,12 @@ export default function KraefteuebersichtPage() {
     if (!darfSchreibenFrueh) {
       return { gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data) : '' };
     }
+    const laeuft = materialWechsel.laeuftFuer(em.id);
     return {
       onErfassen: () => materialWechsel.setze(em, 'einsatzbereit'),
-      laeuft: materialWechsel.laeuftFuer(em.id),
+      laeuft,
+      wartet: materialWechsel.beschaeftigt && !laeuft,
+      fehler: materialFehler.grund(em.id),
     };
   };
 

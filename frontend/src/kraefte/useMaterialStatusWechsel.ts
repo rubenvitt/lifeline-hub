@@ -26,8 +26,8 @@ export interface MaterialStatusBedienung {
  * „Material am Ort“ (`setzeMaterialStatus`, `materialStatusWahl`, `useMaterialStatusQuittung`); den
  * ETB-Eintrag schreibt der Server beim PATCH.
  *
- * - **Sperre:** solange irgendein Wechsel läuft, sind alle Auslöser gesperrt; `setze` hält
- *   denselben Riegel.
+ * - **Sperre:** solange irgendein Wechsel läuft, sind alle Auslöser gesperrt (`beschaeftigt` für
+ *   Knöpfe außerhalb der Statuswahl); `setze` hält denselben Riegel.
  * - **Fehler je Zeile** über den Speicher des Aufrufers (`components/useZeilenFehler.ts`).
  * - **Quittung** mit Rückweg (LLH-1986, `kraefte/AGENTS.md`), erst wenn Material und Einheiten den
  *   neuen Stand tragen: sonst stünde „Rückgängig“ neben dem alten Status.
@@ -49,7 +49,13 @@ export function useMaterialStatusWechsel(
       quittiereStatus(antwort);
     },
     onMutate: (v) => zeilen.beginne(v.emId),
-    onError: (e, v) => zeilen.melde(v.emId, e, 'Status nicht geändert'),
+    onError: (e, v) => {
+      zeilen.melde(v.emId, e, 'Status nicht geändert');
+      // Abgelehnt heißt oft: der Posten steht inzwischen anders. Ohne Neuabruf blieben Hinweis
+      // und Knopf auf dem alten Stand stehen.
+      void qc.invalidateQueries({ queryKey: einsatzKeys.material(einsatzId) });
+      void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
+    },
   });
 
   const laeuftFuer = (emId: number) => mutation.isPending && mutation.variables?.emId === emId;
@@ -69,5 +75,5 @@ export function useMaterialStatusWechsel(
     onWaehlen: (status) => setze(em, status),
   });
 
-  return { mutation, bedienungVon, setze, laeuftFuer };
+  return { mutation, bedienungVon, setze, laeuftFuer, beschaeftigt: mutation.isPending };
 }

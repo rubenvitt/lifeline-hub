@@ -57,9 +57,8 @@ export default function AbschnittKnoten({
       </span>
       {!besetzt && <Status groesse="klein" ton="achtung" wort="ohne Leiter" />}
       {!besetzt && onLeiterEintragen && (
-        // `small`: die Zeile des Baums trägt `controlHeightSM` (wie `KennungsLink klein`).
+        // Ohne Größen-Prop: die Trefffläche folgt der Dichte-Staffel (`dichte.guard.test.ts`).
         <Button
-          size="small"
           aria-label={`Leiter eintragen für Abschnitt ${abschnitt.name}`}
           onClick={(e) => {
             // Der Klick gehört dem Knopf: die Zeile wählte den schon gewählten Knoten sonst ab.

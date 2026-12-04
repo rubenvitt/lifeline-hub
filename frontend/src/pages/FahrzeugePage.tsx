@@ -237,8 +237,8 @@ function BesatzungsBlock({
 }: {
   /**
    * Auftrag „Besatzung erfassen“ (LLH-2431): die Auswahl „Kraft zur Besatzung …“ bekommt den Fokus
-   * und rollt in den Blick. `onFokus` nimmt den Auftrag zurück: klappt die Person „Details“ später
-   * selbst wieder auf, bleibt der Fokus am Auslöser.
+   * und rollt in den Blick, sobald sie da ist. `onFokus` nimmt den Auftrag zurück: klappt die
+   * Person „Details“ später selbst wieder auf, bleibt der Fokus am Auslöser.
    */
   fokus?: object | null;
   onFokus?: () => void;
@@ -299,14 +299,23 @@ function BesatzungsBlock({
     anlegen: onAnlegen,
   });
   const auswahlRef = useRef<HTMLDivElement>(null);
+  const eingabeFehlt = gesperrt != null || !darfSchreiben;
   useEffect(() => {
     if (fokus == null) return;
+    // Ohne Recht oder gesperrt gibt es keine Auswahl: der Auftrag verfällt, statt später zu feuern.
+    if (eingabeFehlt) {
+      onFokus?.();
+      return;
+    }
+    // Die Personalliste fehlt noch (Kaltstart über den Link): der Auftrag wartet, der Effekt läuft
+    // mit `unbekannt` erneut.
     const eingabe = auswahlRef.current?.querySelector('input');
-    eingabe?.focus({ preventScroll: true });
+    if (!eingabe) return;
+    eingabe.focus({ preventScroll: true });
     auswahlRef.current?.scrollIntoView?.({ block: 'nearest' });
     onFokus?.();
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [fokus]);
+  }, [fokus, eingabeFehlt, unbekannt]);
   if (gesperrt || unbekannt) {
     return (
       <div data-lfh="besatzung-block" style={{ paddingLeft: token.paddingSM }}>
@@ -1052,13 +1061,20 @@ function FahrzeugeInhalt() {
     const a = ef.einheit_id != null ? abschnittJe.get(ef.einheit_id) : null;
     return a ? (a.name ?? `Abschnitt ${a.id}`) : null;
   };
-  /** Filterwerte aus den eigenen Zeilen; ohne jeden Wert kein Filterfeld (Muster Träger). */
-  const filterAus = (wert: (ef: EinsatzFahrzeug) => string | null) => {
+  /**
+   * Filterwerte aus den eigenen Zeilen; ohne jeden Wert kein Filterfeld (Muster Träger).
+   * `feldOhneSpalte` (LLH-1276) für Spalten, die unter `xxl` der Breite weichen und deren Filter
+   * von außen kommen kann.
+   */
+  const filterAus = (
+    wert: (ef: EinsatzFahrzeug) => string | null,
+    opts: { feldOhneSpalte?: boolean } = {},
+  ) => {
     const werte = [...new Set(efs.map(wert).filter((w): w is string => !!w))]
       .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
       .map((w) => ({ text: w, value: w }));
     return werte.length > 0
-      ? { werte, trifft: (ef: EinsatzFahrzeug, w: string) => wert(ef) === w }
+      ? { werte, trifft: (ef: EinsatzFahrzeug, w: string) => wert(ef) === w, ...opts }
       : undefined;
   };
 
@@ -1103,6 +1119,10 @@ function FahrzeugeInhalt() {
       ? {
           werte: traegerWerte,
           trifft: (e: EinsatzFahrzeug, w: string) => e.traegerorganisation === w,
+          // Wie der Abschnitt: die Kennzahl „nicht einsatzbereit“ der Kräfteübersicht führt mit
+          // Abschnitt und Träger hierher (LLH-2431). Wiche der Filter mit der Spalte, zeigte die
+          // Liste am Fükw mehr Fahrzeuge als die Zahl.
+          feldOhneSpalte: true,
         }
       : undefined;
 
@@ -1219,7 +1239,7 @@ function FahrzeugeInhalt() {
             width: 130,
             abBreite: 'xxl' as const,
             sortWert: (ef: EinsatzFahrzeug) => abschnittName(ef),
-            filter: filterAus(abschnittName),
+            filter: filterAus(abschnittName, { feldOhneSpalte: true }),
             render: (_: unknown, ef: EinsatzFahrzeug) => abschnittName(ef) ?? '—',
           },
         ]

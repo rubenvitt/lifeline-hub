@@ -116,7 +116,8 @@ interface EinheitSeitenblickProps {
   /**
    * Ziel von „Besatzung erfassen“ an einem Fahrzeug ohne erfasste Besatzung (LLH-2431): die
    * Fahrzeugliste mit aufgeklappter Besatzung. Fehlt es oder liefert es `null` (nur Ansicht),
-   * bleibt es beim Text.
+   * bleibt es beim Text: „Besatzung nicht erfasst“ ist ein neutraler Stand ohne Gelb oder Rot und
+   * steht an jedem Fahrzeug; ein gesperrter Knopf mit Kurzgrund je Zeile wäre dort nur Lärm.
    */
   besatzungZiel?: (z: RasterZeile) => string | null;
   onEinheit: (einheitId: number) => void;
@@ -125,7 +126,15 @@ interface EinheitSeitenblickProps {
 
 export type RueckmeldungErfassen = { onOeffnen: () => void } | { gesperrt: string };
 export type DesinfektionErfassen =
-  { onErfassen: () => void; laeuft?: boolean } | { gesperrt: string };
+  | {
+      onErfassen: () => void;
+      laeuft?: boolean;
+      /** Ein anderer Statuswechsel läuft: der Knopf wartet sichtbar, statt den Klick zu schlucken. */
+      wartet?: boolean;
+      /** Grund der letzten Ablehnung, am Hinweis: dort wurde gehandelt. */
+      fehler?: ZeilenGrund | null;
+    }
+  | { gesperrt: string };
 
 /** Der Knopf eines Auswegs am Hinweis; gesperrt steht der Grund sichtbar daneben (M16). */
 function AuswegKnopf({
@@ -135,6 +144,7 @@ function AuswegKnopf({
   onClick,
   gesperrt,
   laeuft,
+  wartet = false,
 }: {
   lfh: string;
   text: string;
@@ -143,6 +153,8 @@ function AuswegKnopf({
   onClick?: () => void;
   gesperrt: string | null;
   laeuft?: boolean;
+  /** Kurz gesperrt ohne Grundtext, solange ein anderer Schreibweg derselben Art läuft. */
+  wartet?: boolean;
 }) {
   const { token, rollen } = useRollen();
   return (
@@ -157,7 +169,7 @@ function AuswegKnopf({
       <Button
         data-lfh={lfh}
         aria-label={name}
-        disabled={gesperrt != null}
+        disabled={gesperrt != null || wartet}
         loading={laeuft}
         onClick={onClick}
       >
@@ -197,6 +209,7 @@ function DesinfektionKnopf({
       onClick={'onErfassen' in erfassen ? erfassen.onErfassen : undefined}
       gesperrt={'gesperrt' in erfassen ? erfassen.gesperrt : null}
       laeuft={'onErfassen' in erfassen ? erfassen.laeuft : undefined}
+      wartet={'onErfassen' in erfassen ? erfassen.wartet : undefined}
     />
   );
 }
@@ -539,6 +552,10 @@ export default function EinheitSeitenblick({
                         h.art === 'material' && h.mittelKey != null
                           ? (desinfektionErfassen?.(h.mittelKey) ?? null)
                           : null;
+                      const grund =
+                        desinfektion && 'onErfassen' in desinfektion
+                          ? (desinfektion.fehler ?? null)
+                          : null;
                       const ausweg =
                         rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
                           <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
@@ -560,6 +577,11 @@ export default function EinheitSeitenblick({
                         >
                           {h.text}
                           {ausweg}
+                          {grund && (
+                            <span style={{ flexBasis: '100%' }}>
+                              <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />
+                            </span>
+                          )}
                         </span>
                       ) : (
                         h.text

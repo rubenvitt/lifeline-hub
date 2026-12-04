@@ -58,11 +58,15 @@ interface AbschnittDetailProps {
   onSprechgruppen: SprechgruppenHandler;
   /**
    * Auftrag des Hinweises „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
-   * Ausweg“): das Feld „Abschnittsleiter“ öffnet sich; `onLeiterGeoeffnet` nimmt den Auftrag zurück.
+   * Ausweg“): ein neues Objekt je Auftrag öffnet das Feld „Abschnittsleiter“;
+   * `onLeiterAuftragErledigt` nimmt ihn beim Aufrufer zurück, auch wenn nichts aufging.
    */
-  leiterOeffnen?: boolean;
-  onLeiterGeoeffnet?: () => void;
-  /** Dem Modul Personal fehlt die Freigabe: ohne Liste kein wählbarer Leiter. */
+  leiterOeffnen?: object | null;
+  onLeiterAuftragErledigt?: () => void;
+  /**
+   * Dem Modul Personal fehlt die Freigabe: ohne Liste kein wählbarer Leiter. Gesperrt ist nur das
+   * leere Feld; einen eingetragenen Leiter zu entfernen braucht keine Liste.
+   */
   personalGesperrt?: boolean;
 }
 
@@ -104,8 +108,8 @@ export default function AbschnittDetail({
   darfSchreiben,
   onPatch,
   onSprechgruppen,
-  leiterOeffnen = false,
-  onLeiterGeoeffnet,
+  leiterOeffnen = null,
+  onLeiterAuftragErledigt,
   personalGesperrt = false,
 }: AbschnittDetailProps) {
   const textRow = (
@@ -213,9 +217,9 @@ export default function AbschnittDetail({
           darfSchreiben={darfSchreiben}
           // Ohne die Personalliste gäbe es nichts zu wählen: gesperrt mit Grund statt einer
           // leeren Auswahl (M16, LLH-2431).
-          gesperrt={personalGesperrt ? MODUL_PERSONAL_GESPERRT : undefined}
+          gesperrt={personalGesperrt && a.leiter_id == null ? MODUL_PERSONAL_GESPERRT : undefined}
           auftragOeffnen={leiterOeffnen}
-          onOeffnen={onLeiterGeoeffnet}
+          onAuftragErledigt={onLeiterAuftragErledigt}
           onSpeichern={(w, { beimOeffnen }) =>
             onPatch('Abschnittsleiter', { leiter_id: w }, { leiter_id: beimOeffnen })
           }
