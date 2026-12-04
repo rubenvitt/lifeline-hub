@@ -1,10 +1,10 @@
 import { ganzerText } from '../test/kuerzel';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useNavigate, useSearchParams } from 'react-router';
+import { Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { server } from '../test/server';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { erwarteNichtGefunden, MarkenRahmen } from '../test/nichtGefunden';
@@ -1653,5 +1653,89 @@ describe('EinheitDetailPage · Feld-CAS und Vermerk (LLH-1831, LLH-1834)', () =>
     const kopf = within(await screen.findByRole('region', { name: 'Kopfdaten' }));
     expect(await kopf.findByText(/^Zuletzt geändert von Anna, /)).toBeInTheDocument();
     expect(kopf.getByText(/^Geändert von Bert, /)).toBeInTheDocument();
+  });
+});
+
+describe('EinheitDetailPage · Feldmarke ?feld= (LLH-2432)', () => {
+  const rollen = vi.fn();
+  const urspruenglich = Element.prototype.scrollIntoView;
+  afterEach(() => {
+    Element.prototype.scrollIntoView = urspruenglich;
+    rollen.mockReset();
+  });
+
+  function Ort() {
+    return <output data-testid="ort">{useLocation().search}</output>;
+  }
+  function springe(feld: string, rolle = 'einsatzleitung', einheit = '10') {
+    Element.prototype.scrollIntoView = rollen;
+    server.use(...handlers(rolle));
+    return renderMitProviders(
+      <>
+        <Ort />
+        <Routes>
+          <Route path="/einsaetze/:id/einheiten/:einheitId" element={<EinheitDetailPage />} />
+        </Routes>
+      </>,
+      { route: `/einsaetze/1/einheiten/${einheit}?feld=${feld}` },
+    );
+  }
+  const ziel = (feld: string) => document.querySelector<HTMLElement>(`[data-feldmarke="${feld}"]`)!;
+  const geraeumt = () => waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+
+  it('?feld=funkrufname: Feld im Bild und hervorgehoben, Fokus auf „Funkrufname eintragen“, nichts öffnet sich', async () => {
+    springe('funkrufname');
+    await geraeumt();
+    expect(ziel('funkrufname')).toHaveClass('feld-hervorgehoben');
+    expect(ziel('funkrufname')).toHaveTextContent('Funkrufname');
+    expect(rollen.mock.contexts).toContain(ziel('funkrufname'));
+    expect(screen.getByRole('button', { name: /Funkrufname eintragen/ })).toHaveFocus();
+    expect(screen.queryByRole('textbox', { name: 'Funkrufname' })).toBeNull();
+    // Nur das angesprungene Feld trägt die Hervorhebung.
+    expect(ziel('sprechgruppen')).not.toHaveClass('feld-hervorgehoben');
+    expect(ziel('telefon')).not.toHaveClass('feld-hervorgehoben');
+  });
+
+  it('?feld=sprechgruppen: das Feld im Paneel „Funk“, Fokus auf seinem Auslöser', async () => {
+    springe('sprechgruppen');
+    await geraeumt();
+    const feld = ziel('sprechgruppen');
+    expect(feld).toHaveClass('feld-hervorgehoben');
+    expect(screen.getByRole('region', { name: 'Funk' })).toContainElement(feld);
+    expect(within(feld).getByRole('button', { name: 'Sprechgruppen bearbeiten' })).toHaveFocus();
+    expect(screen.queryByRole('combobox', { name: 'Sprechgruppen' })).toBeNull();
+  });
+
+  it('?feld=telefon: die Angabe im Paneel „Telefon und weitere Verbindungen“', async () => {
+    springe('telefon');
+    await geraeumt();
+    const feld = ziel('telefon');
+    expect(feld).toHaveClass('feld-hervorgehoben');
+    expect(
+      screen.getByRole('region', { name: 'Telefon und weitere Verbindungen' }),
+    ).toContainElement(feld);
+    expect(feld).toContainElement(document.activeElement as HTMLElement);
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+  });
+
+  it('ohne Schreibrecht bekommt das Feld selbst den Fokus', async () => {
+    springe('funkrufname', 'beobachter');
+    await geraeumt();
+    expect(ziel('funkrufname')).toHaveClass('feld-hervorgehoben');
+    expect(ziel('funkrufname')).toHaveFocus();
+  });
+
+  it('ein unbekanntes Feld wird still geräumt, nichts ist hervorgehoben', async () => {
+    springe('leiter');
+    await geraeumt();
+    await screen.findByRole('heading', { name: '1. Zug', level: 1 });
+    expect(document.querySelector('.feld-hervorgehoben')).toBeNull();
+    expect(rollen).not.toHaveBeenCalled();
+  });
+
+  it('eine Einheit, die es nicht gibt: die Feldmarke verschwindet mit', async () => {
+    springe('funkrufname', 'einsatzleitung', '999');
+    expect(await screen.findByText(/gibt es nicht \(mehr\)/)).toBeInTheDocument();
+    await geraeumt();
   });
 });

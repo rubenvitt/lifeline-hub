@@ -77,9 +77,9 @@ export function useFeldmarke<F extends string>(
     setMarke({ feld, traeger });
     loslassen.current?.();
     loslassen.current = halteImBild(ziel);
-    const ausloeser = ziel.querySelector<HTMLElement>(
-      '[data-lfh="angabe-anker"] button:not([disabled])',
-    );
+    // Der erste Knopf im Feld ist der Auslöser seiner Angabe („… eintragen“, „… bearbeiten“), wie
+    // beim Sprung auf ein Paneel der Einsatzdaten (`usePaneelSprung`).
+    const ausloeser = ziel.querySelector<HTMLElement>('button:not([disabled])');
     (ausloeser ?? ziel).focus({ preventScroll: true });
     auftrag.raeume('feld');
   }, [params, lage, traeger, parse, auftrag]);

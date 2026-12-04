@@ -39,11 +39,8 @@ function Probe({
       <output data-testid="adresse">{location.search}</output>
       <output data-testid="feld">{feld ?? ''}</output>
       <div data-feldmarke="funkrufname" data-testid="ziel" tabIndex={-1}>
-        {ausloeser && (
-          <span data-lfh="angabe-anker">
-            <button type="button">Funkrufname eintragen</button>
-          </span>
-        )}
+        <span>Funkrufname</span>
+        {ausloeser && <button type="button">Funkrufname eintragen</button>}
       </div>
     </>
   );

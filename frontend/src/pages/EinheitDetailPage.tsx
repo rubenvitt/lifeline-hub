@@ -39,8 +39,11 @@ import {
   einheitenPfad,
   einsatzEinstellungenPfad,
   nachforderungenPfad,
+  parseEinheitFeld,
   parseRouteId,
+  type EinheitFeld,
 } from '../routing/deeplinks';
+import { useFeldmarke } from '../routing/useFeldmarke';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import {
   SeitenFehler,
@@ -172,6 +175,19 @@ export default function EinheitDetailPage() {
   });
   const aufgeloest = aufgeloesteQuery.data?.find((e) => e.id === einheitId) ?? null;
   const freigaben = useModulFreigaben(einsatzId);
+  // Feldmarke `?feld=` (LLH-2432): wirkt, sobald die Ansicht der Einheit steht. Jede andere
+  // fertige Seite (Fehler, aufgelöst, nicht gefunden) zeichnet das Feld nicht; dort verschwindet
+  // die Marke still.
+  const feldmarke = useFeldmarke(
+    parseEinheitFeld,
+    idGueltig &&
+      (einsatzQuery.isLoading ||
+        einheitenQuery.isLoading ||
+        (!aktuell && (aufgeloesteQuery.isPending || aufgeloesteQuery.isFetching)))
+      ? 'warten'
+      : 'bereit',
+    einheitId,
+  );
 
   // Gibt es nicht (mehr), eine ungültige Kennung in der Adresse eingeschlossen (LLH-1827): das
   // Muster statt einer stillen Weiterleitung, die Adresse bleibt.
@@ -261,6 +277,7 @@ export default function EinheitDetailPage() {
       einheiten={einheiten}
       einheitenStand={einheitenQuery.dataUpdatedAt}
       standVeraltet={standVeraltet(einsatzQuery, einheitenQuery)}
+      feldmarke={feldmarke}
     />
   );
 }
@@ -274,6 +291,8 @@ interface EinheitAnsichtProps {
   einheitenStand: number;
   /** Hinweis, dass ein Neuabruf scheiterte und der Stand alt sein kann (LLH-1975). */
   standVeraltet: ReactNode;
+  /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432). */
+  feldmarke: EinheitFeld | null;
 }
 
 /**
@@ -290,6 +309,7 @@ function EinheitAnsicht({
   einheiten,
   einheitenStand,
   standVeraltet,
+  feldmarke,
 }: EinheitAnsichtProps) {
   const einheitId = aktuell.id;
   const qc = useQueryClient();
@@ -667,6 +687,7 @@ function EinheitAnsicht({
             canEdit={rechte.canEditEinheit}
             orgDefault={orgDefault}
             onPatch={onPatch}
+            feldmarke={feldmarke}
             onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
             nachforderungPfad={
               aktuell.nachforderung_id != null && istKeyFreigegeben('nachforderungen', freigaben)
@@ -705,6 +726,7 @@ function EinheitAnsicht({
             einsatzId={einsatzId}
             canEdit={rechte.canEditEinheit}
             onPatch={onPatch}
+            feldmarke={feldmarke}
             onSprechgruppen={(aenderung, onSchritt) =>
               sprechgruppen.mutateAsync({ aenderung, onSchritt })
             }
