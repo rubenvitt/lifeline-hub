@@ -40,6 +40,8 @@ export default function AuftraegePage() {
     aendereAdresse((naechste) => {
       if (neu === 'befehle') naechste.set('reiter', 'befehle');
       else naechste.delete('reiter');
+      // Die Eingrenzung eines Hinweises gilt der Liste, auf die er führte (LLH-2428).
+      naechste.delete('nur');
     });
 
   // Grund einer abgelehnten Rücknahme aus dem Rückgängig-Toast der Einzelaufträge: die Karte ist

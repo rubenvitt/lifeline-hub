@@ -166,7 +166,7 @@ sqlx (SQLite).
   Live-Ereignisse der Meldungen neu laden (in `queryKeys` nachlesen und dort als eigener
   Schlüssel `meldungenBestaetigungUeberfaellig(einsatzId, richtung)` anlegen).
 
-- [ ] **Step 1: Tests** (Muster der Deeplink-Tests der Datei, Route mit `?nur=…`):
+- [x] **Step 1: Tests** (Muster der Deeplink-Tests der Datei, Route mit `?nur=…`):
   - `nur=sofort`: nur die offenen unbestätigten Sofortmeldungen in „Neu“/„In Arbeit“, Band mit
     „Sofortmeldungen“; eine dringende und eine bestätigte Sofortmeldung fehlen.
   - `nur=dringend`: entsprechend, Band „dringend“.
@@ -183,8 +183,8 @@ sqlx (SQLite).
     `scrollIntoView`; mit keinem Treffer Leertext.
   - Review Focus 4: `?nur=bestaetigung&richtung=eingehend` → Band nennt beide Merkmale, der
     Erledigt-Fetch trägt `richtung=eingehend`.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** `const [nur, setNur] = useAdressWahl('nur', MELDUNGEN_NUR_ERLAUBT)`;
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** `const [nur, setNur] = useAdressWahl('nur', MELDUNGEN_NUR_ERLAUBT)`;
   `eingrenzung = sicht === 'offen' ? nur : undefined`; `offene` nach Prädikat filtern;
   Setter der Sicht und der Deeplink-Callback rufen `setNur(undefined)`; `einzelTreffer` aus der
   Gesamtzahl offener plus erledigter Treffer; `highlightId = highlightMeldungId ??
@@ -192,8 +192,8 @@ sqlx (SQLite).
   onZuruecksetzen={…} dinge="Meldungen" />` (Prop-Namen an der Komponente nachlesen); der
   Richtungsfilter erscheint nur im Band, wenn `nur` gesetzt ist (ohne `nur` bleibt die Seite,
   wie sie ist).
-- [ ] **Step 4: grün**, ganze Datei plus `MeldungenPage.blaettern.test.tsx`.
-- [ ] **Step 5: Commit** `feat(meldungen): Liste grenzt über ?nur= ein und hebt den einzigen Treffer hervor (LLH-2428)`
+- [x] **Step 4: grün**, ganze Datei plus `MeldungenPage.blaettern.test.tsx`.
+- [x] **Step 5: Commit** `feat(meldungen): Liste grenzt über ?nur= ein und hebt den einzigen Treffer hervor (LLH-2428)`
 
 ### Task 5: Aufträge – `nur=ueberfaellig`
 
@@ -204,19 +204,19 @@ sqlx (SQLite).
 **Interfaces:**
 - Consumes: `AUFTRAEGE_NUR_ERLAUBT` (Task 1).
 
-- [ ] **Step 1: Tests:** `?nur=ueberfaellig` zeigt nur offene Aufträge mit
+- [x] **Step 1: Tests:** `?nur=ueberfaellig` zeigt nur offene Aufträge mit
   `ist_ueberfaellig: true` (ein heute fälliger, nicht überfälliger fehlt), Band „überfällig“;
   genau ein Treffer → in `ListeDetail` gewählt (Detail zeigt ihn); kein Treffer → „Keine
   überfälligen Aufträge“; Zurücksetzen löscht `nur`, `richtung`, `empf` und `q`; Sicht
   „Abgeschlossen“ und Reiter „Einsatzbefehle“ löschen `nur`; `?nur=ueberfaellig&auftrag=<id>`
   → Deeplink gewinnt, `nur` weg; `?nur=ueberfaellig&reiter=befehle` → Befehle ohne Band;
   Richtung neben `nur` im Band.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen** wie Task 4. Der Einzeltreffer geht als `vorauswahl` in `ListeDetail`
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen** wie Task 4. Der Einzeltreffer geht als `vorauswahl` in `ListeDetail`
   (auf schmalem Schirm öffnet er das Detail nicht von selbst). Der Reiterwechsel in
   `AuftraegePage.tsx` löscht `nur` in derselben `useAdressAenderung`.
-- [ ] **Step 4: grün**, dazu `AuftraegePage.reiter.test.tsx` und `AuftraegeListe.test.tsx`.
-- [ ] **Step 5: Commit** `feat(auftraege): Liste grenzt über ?nur=ueberfaellig ein (LLH-2428)`
+- [x] **Step 4: grün**, dazu `AuftraegePage.reiter.test.tsx` und `AuftraegeListe.test.tsx`.
+- [x] **Step 5: Commit** `feat(auftraege): Liste grenzt über ?nur=ueberfaellig ein (LLH-2428)`
 
 ### Task 6: Erinnerungen – `nur=faellig` genau wie der Zähler
 

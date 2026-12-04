@@ -1689,3 +1689,120 @@ describe('AuftraegePage — Zustand in der Adresse (LLH-1826)', () => {
     );
   });
 });
+
+describe('AuftraegePage — ?nur=ueberfaellig grenzt auf überfällige Aufträge ein (LLH-2428)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  const adresse = () => screen.getByTestId('loc-search').textContent;
+  const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+  const ueberfaellig = (over: Partial<Auftrag> = {}) =>
+    auftrag({
+      id: 2,
+      auftrag_text: 'Überfälliger Auftrag',
+      frist_at: '2026-06-11 10:00:00',
+      ist_ueberfaellig: true,
+      ...over,
+    });
+
+  it('zeigt nur offene Aufträge über ihrer Frist und das Band', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, auftrag_text: 'Ohne Frist' }),
+      ueberfaellig(),
+      ueberfaellig({ id: 3, auftrag_text: 'Auch überfällig' }),
+    ]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Überfälliger Auftrag');
+    expect(within(liste()).getByText('Auch überfällig')).toBeInTheDocument();
+    expect(within(liste()).queryByText('Ohne Frist')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('überfällig');
+    expect(adresse()).toBe('?nur=ueberfaellig');
+  });
+
+  it('genau ein Treffer ist gewählt und steht im Detail', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, auftrag_text: 'Ohne Frist' }),
+      ueberfaellig(),
+    ]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Überfälliger Auftrag');
+    await waitFor(() => expect(karte(2)).toHaveAttribute('data-gewaehlt', 'true'));
+    expect(within(detail()).getByText('Überfälliger Auftrag')).toBeInTheDocument();
+  });
+
+  it('ohne Treffer nennt die Liste die leere Menge, das Band bleibt', async () => {
+    listeAuftraege.mockResolvedValue([auftrag({ id: 1, auftrag_text: 'Ohne Frist' })]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    expect(await screen.findByText('Keine überfälligen Aufträge')).toBeInTheDocument();
+    expect(screen.queryByText('Ohne Frist')).not.toBeInTheDocument();
+    expect(band()).not.toBeNull();
+  });
+
+  it('„Filter zurücksetzen“ löscht nur, Richtung, Empfänger und Suche', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, auftrag_text: 'Ohne Frist' }),
+      ueberfaellig(),
+    ]);
+    renderPage(
+      '/einsaetze/1/auftraege?nur=ueberfaellig&richtung=intern&empf=abschnitt%3A4&q=Pegel',
+    );
+    await geladen('Überfälliger Auftrag');
+    expect(band()).toHaveTextContent('Intern');
+    expect(band()).toHaveTextContent('„Pegel“');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(await within(liste()).findByText('Ohne Frist')).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Aufträge durchsuchen' })).toHaveValue('');
+  });
+
+  it('der Wechsel auf „Abgeschlossen“ löscht nur', async () => {
+    listeAuftraege.mockResolvedValue([ueberfaellig()]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Überfälliger Auftrag');
+    await userEvent.click(screen.getByRole('radio', { name: /^Abgeschlossen/ }));
+    await waitFor(() => expect(adresse()).toBe('?sicht=abgeschlossen'));
+    expect(band()).toBeNull();
+  });
+
+  it('der Wechsel auf den Reiter „Einsatzbefehle“ löscht nur', async () => {
+    listeAuftraege.mockResolvedValue([ueberfaellig()]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Überfälliger Auftrag');
+    await userEvent.click(screen.getByRole('tab', { name: 'Einsatzbefehle' }));
+    await waitFor(() => expect(adresse()).toBe('?reiter=befehle'));
+  });
+
+  it('ein Einzel-Deeplink gewinnt und löscht nur', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, auftrag_text: 'Ohne Frist' }),
+      ueberfaellig(),
+    ]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig&auftrag=1');
+    await geladen('Ohne Frist');
+    await waitFor(() => expect(karte(1)).toHaveAttribute('data-hervorgehoben', 'true'));
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(band()).toBeNull();
+  });
+
+  it('ein unbekannter Wert grenzt nicht ein, und ohne nur gibt es kein Band', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, auftrag_text: 'Ohne Frist' }),
+      ueberfaellig(),
+    ]);
+    renderPage('/einsaetze/1/auftraege?nur=quatsch&richtung=intern');
+    await geladen('Ohne Frist');
+    expect(within(liste()).getByText('Überfälliger Auftrag')).toBeInTheDocument();
+    expect(band()).toBeNull();
+  });
+
+  it('im Reiter „Einsatzbefehle“ gilt nur nicht', async () => {
+    listeAuftraege.mockResolvedValue([ueberfaellig()]);
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig&reiter=befehle');
+    expect(await screen.findByRole('tab', { name: 'Einsatzbefehle' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(band()).toBeNull();
+  });
+});
