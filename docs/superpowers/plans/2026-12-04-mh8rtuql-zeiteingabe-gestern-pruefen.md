@@ -200,17 +200,17 @@ it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt „liegt in 
   `docs/anwender/kapitel/einsatztagebuch.md` (Schritt zur Zukunftszeit),
   `docs/design/design-system/project/**` (erzeugt)
 
-- [ ] **Step 1: Regel schreiben** — die fünf Punkte aus dem Design-Doc, Abschnitt „Regel“, als ein
+- [x] **Step 1: Regel schreiben** — die fünf Punkte aus dem Design-Doc, Abschnitt „Regel“, als ein
   Punkt „Knapp voraus bleibt heute (LLH-2426)“ mit Verweis auf das Design-Doc und dem Vermerk, dass
   das Szenario „Richtung nach Feldart“ der eingefrorenen Spec `zeiteingabe` für das Fenster überholt
   ist; bei „Drei Sorten Grenze“ der Hinweis am Feld (`ZeitHinweis.ungewoehnlich`).
-- [ ] **Step 2: Kapitel nachziehen** — Fenster von 60 min, Hinweis „in 10 min“, der Weg für
+- [x] **Step 2: Kapitel nachziehen** — Fenster von 60 min, Hinweis „in 10 min“, der Weg für
   gestern („031830“), harte Felder lehnen ab; im ETB-Kapitel: die Rückfrage greift auch bei einer
   bloßen Uhrzeit knapp voraus.
-- [ ] **Step 3: Design System** — `mise exec -- pnpm -C frontend design-system`; das Erzeugte
+- [x] **Step 3: Design System** — `mise exec -- pnpm -C frontend design-system`; das Erzeugte
   mitcommitten.
-- [ ] **Step 4: Wächter** — `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts src/components/ungewoehnlich.guard.test.ts` und der Wächter des Design Systems grün; Prettier über `frontend/AGENTS.md`.
-- [ ] **Step 5: Commit** — `docs(zeiteingabe): Regel und Kapitel – knapp voraus bleibt heute`
+- [x] **Step 4: Wächter** — `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts src/components/ungewoehnlich.guard.test.ts` und der Wächter des Design Systems grün; Prettier über `frontend/AGENTS.md`.
+- [x] **Step 5: Commit** — `docs(zeiteingabe): Regel und Kapitel – knapp voraus bleibt heute`
 
 ### Task 5: Abschluss
 

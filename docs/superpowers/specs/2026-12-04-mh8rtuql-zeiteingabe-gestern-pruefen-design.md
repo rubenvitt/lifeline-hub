@@ -112,6 +112,11 @@ neu:     liegt in der Zukunft                        (rot), wird nicht übernomm
   Deutung beim Tippen in Achtung, wenn sie in der Zukunft liegt.
 - **Einsatzleiter „seit“** (`InlineAngabe ungewoehnlich`): behält seinen Hinweis; das Feld nennt
   die Zukunft am geltenden Wert dort nicht doppelt.
+- **„vermisst seit“** (`personen/Personendaten.tsx`, `personen/LagedatenFelder.tsx`; in der
+  Umsetzung gefunden): Ereignisfeld ohne `keineZukunftstage`, aber mit eigener Sperre ab 5 min
+  („liegt in der Zukunft“, der Server lehnt ab). „1830“ um 18:20 fiel dort bisher still auf gestern
+  und ging durch; jetzt trifft es die Sperre. Das Feld nennt die Zukunft am geltenden Wert dort
+  ebenfalls nicht doppelt (`ohneZukunftHinweis`).
 - **Design System** neu erzeugen (`pnpm -C frontend design-system`): `ZeitpunktEingabe` ist ein
   vorgestellter Baustein, und der Regelabschnitt ändert sich. Nach dem Merge neu veröffentlichen.
 
