@@ -206,12 +206,16 @@ final class HelferModell {
 
     /// Stand der Heimatablage beim Start. Mit gespeicherter Kopplung beginnt die App in ihr, auch
     /// ohne Heimat (Update einer laufenden Anmeldung): erst nach dem Ende kommt die Einrichtung.
-    /// Ein wartender Org-QR führt zurück auf „Wer bist du?“ der Ersteinrichtung.
+    /// Ein wartender Org-QR führt zurück auf „Wer bist du?“ der Ersteinrichtung. Ohne Schlüssel im
+    /// Schlüsselbund (Sicherung ohne ihn, neues Gerät) gibt es keine Freischaltung, was auch immer
+    /// `UserDefaults` noch nennen (wie Android); nur im Speicher, denn vor dem ersten Entsperren
+    /// liest sich der Schlüssel auch nicht.
     private func uebernimmHeimat(_ stand: Heimatablage.Stand, gekoppelt: Bool) {
+        let mitSchluessel = stand.schluessel != nil
         heimat = stand.heimat
         nutzung = stand.nutzung
-        freischaltung = stand.freischaltung
-        beantragtAm = stand.beantragtAm
+        freischaltung = mitSchluessel ? stand.freischaltung : .keine
+        beantragtAm = mitSchluessel ? stand.beantragtAm : nil
         geraeteschluessel = stand.schluessel
         ausstehenderAntrag = stand.heimat == nil ? nil : stand.antrag
         anmeldung = .start(
@@ -388,7 +392,10 @@ final class HelferModell {
         }
         setzeAntrag(nil)
         meldung = nil
-        setzeHeimat(server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
+        // Dieselbe Adresse noch einmal: Schlüssel und Freischaltung bleiben.
+        if server != heimat {
+            setzeHeimat(server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
+        }
         anmeldung.verarbeite(.heimatGesetzt(profilNoetig: profilNoetig))
         return true
     }

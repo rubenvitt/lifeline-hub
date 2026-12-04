@@ -37,6 +37,9 @@ class Probedienste(
     /** Antwort je Route (`beantragen`, `selbst`, `katalog`, `einsaetze`, `heimatZiele`, `beitreten`, …). */
     val antworten = mutableMapOf<String, Rueckmeldung>()
 
+    /** Läuft bei jeder Anfrage mit ihrer Route, bevor die Antwort kommt (etwas ändert sich, während sie unterwegs ist). */
+    var beiAnfrage: ((String) -> Unit)? = null
+
     /** Sitzung, die `einloesen` und `beitreten` mit 201 setzen. */
     var neuesCookie: String? = "lifeline_sid=probe"
 
@@ -98,6 +101,7 @@ class Probedienste(
     ) : Verbindung {
         private fun antwort(route: String, body: Any? = null): Rueckmeldung {
             protokoll += Anfrage(route, server, schluessel, body)
+            beiAnfrage?.invoke(route)
             return antworten[route] ?: Rueckmeldung.NETZFEHLER
         }
 

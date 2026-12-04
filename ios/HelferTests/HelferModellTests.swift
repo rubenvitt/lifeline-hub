@@ -116,6 +116,48 @@ final class HelferModellTests: XCTestCase {
         XCTAssertNil(modell.meldung)
     }
 
+    /// Dieselbe Adresse noch einmal unter „Heimat ändern“: Schlüssel und Freischaltung bleiben;
+    /// eine andere Adresse gilt ohne Freischaltung.
+    func testDieAdresseDerHeimatBehaeltDieFreischaltung() throws {
+        let server = try XCTUnwrap(URL(string: "https://hub.musterstadt.example/"))
+        let modell = HelferModell(
+            umgebung: .test,
+            heimat: Heimatablage.Stand(
+                heimat: server, nutzung: .geteilt, freischaltung: .freigeschaltet,
+                schluessel: "llh_hg_geheim"))
+        XCTAssertEqual(modell.phase, .zuhause)
+        modell.heimatAendern()
+        XCTAssertTrue(modell.adresseEingegeben("hub.musterstadt.example"))
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertEqual(modell.freischaltung, .freigeschaltet)
+        modell.heimatAendern()
+        XCTAssertTrue(modell.adresseEingegeben("anderer.example"))
+        XCTAssertEqual(modell.freischaltung, .keine)
+    }
+
+    /// Nach einer Sicherung ohne Schlüsselbund (oder auf einem neuen Gerät) nennen `UserDefaults`
+    /// noch „freigeschaltet“, der Schlüssel fehlt: das gilt als keine Freischaltung (wie Android),
+    /// statt endlos „Einsätze werden geladen …“.
+    func testOhneSchluesselGiltKeineFreischaltung() throws {
+        let server = try XCTUnwrap(URL(string: "https://hub.musterstadt.example/"))
+        let ohne = HelferModell(
+            umgebung: .test,
+            heimat: Heimatablage.Stand(
+                heimat: server, freischaltung: .freigeschaltet, beantragtAm: Date(), schluessel: nil))
+        XCTAssertEqual(ohne.phase, .zuhause)
+        XCTAssertEqual(ohne.freischaltung, .keine)
+        XCTAssertNil(ohne.beantragtAm)
+        let beantragt = HelferModell(
+            umgebung: .test,
+            heimat: Heimatablage.Stand(heimat: server, freischaltung: .beantragt, schluessel: nil))
+        XCTAssertEqual(beantragt.freischaltung, .keine, "kein Warteband ohne Schlüssel")
+        let mit = HelferModell(
+            umgebung: .test,
+            heimat: Heimatablage.Stand(
+                heimat: server, freischaltung: .freigeschaltet, schluessel: "llh_hg_geheim"))
+        XCTAssertEqual(mit.freischaltung, .freigeschaltet)
+    }
+
     func testDieAdresseFuehrtAufDemEigenenHandyZumProfil() {
         let modell = HelferModell(umgebung: .test)
         modell.einrichten(.eigen)

@@ -441,7 +441,8 @@ class HelferModell(
         }
         meldung = null
         setzeAntrag(null)
-        setzeHeimat(Heimat(server, nutzung))
+        // Dieselbe Adresse noch einmal: Schlüssel und Freischaltung bleiben.
+        if (heimat?.server != server) setzeHeimat(Heimat(server, nutzung))
         ereignis(Ereignis.HeimatGesetzt(profilNoetig = isProfilNoetig))
         return true
     }
@@ -614,23 +615,28 @@ class HelferModell(
      * Freischaltung und Liste von der Heimat: beantragt oder entzogen nur `GET …/me` (bis die
      * Organisation freischaltet), freigeschaltet die Liste (und einmal den Katalog). Ein 401 entzieht
      * nur die Freischaltung und leert die Liste; ein Netzfehler lässt die letzte Liste mit ihrem Stand.
+     * Wechselt die Heimat, während eine Antwort unterwegs ist, gilt die Antwort nicht mehr.
      */
     suspend fun aktualisiereHeimat() {
         val dienste = dienste ?: return
         val h = heimat ?: return
         val schluessel = h.schluessel ?: return
         val v = dienste.verbindung(h.server, null, schluessel)
+        val gleicheHeimat = { heimat?.server == h.server && heimat?.schluessel == schluessel }
         if (h.freischaltung != Freischaltung.FREIGESCHALTET) {
             val rueckmeldung = io { v.selbst() }
+            if (!gleicheHeimat()) return
             val neu = if (rueckmeldung.isErfolg) Wire.geraetSelbst(rueckmeldung.text)?.freischaltung else null
             setzeFreischaltung(neu ?: h.freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
         }
-        if (freischaltung != Freischaltung.FREIGESCHALTET || heimat?.schluessel != schluessel) return
+        if (freischaltung != Freischaltung.FREIGESCHALTET || !gleicheHeimat()) return
         if (katalog == null) {
             val rueckmeldung = io { v.katalog() }
+            if (!gleicheHeimat()) return
             if (rueckmeldung.isErfolg) katalog = Wire.katalog(rueckmeldung.text)
         }
         val rueckmeldung = io { v.einsaetze() }
+        if (!gleicheHeimat()) return
         val liste = if (rueckmeldung.isErfolg) Wire.heimatEinsaetze(rueckmeldung.text) else null
         when {
             liste != null -> {

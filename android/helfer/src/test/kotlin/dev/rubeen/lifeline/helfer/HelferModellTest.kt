@@ -357,6 +357,42 @@ class HelferModellTest {
     }
 
     @Test
+    fun `eine Antwort der alten Heimat gilt nicht fuer eine neue`() {
+        val dienste = Probedienste(heimat = freigeschaltet().copy(freischaltung = Freischaltung.BEANTRAGT), profil = Profil("Max"))
+        dienste.antworten["selbst"] = Rueckmeldung(200, """{"state":"approved","org_name":"DRK","shared":false}""")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        val m = mit(dienste)
+        // Während GET …/me unterwegs ist, kommt eine andere Heimat (nur die Adresse, ohne Schlüssel).
+        dienste.beiAnfrage = { route ->
+            if (route == "selbst") {
+                m.heimatAendern()
+                assertTrue(m.adresseEingegeben("anderer.example"))
+            }
+        }
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(ServerAdresse.parse("https://anderer.example"), dienste.heimat?.server)
+        assertEquals("nicht FREIGESCHALTET ohne Schlüssel", Freischaltung.KEINE, m.freischaltung)
+        assertEquals(Freischaltung.KEINE, dienste.heimat?.freischaltung)
+        assertTrue(dienste.anfragen("einsaetze").isEmpty())
+    }
+
+    @Test
+    fun `Adresse eingeben mit der Adresse der Heimat behaelt Schluessel und Freischaltung`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        val m = mit(dienste)
+        m.heimatAendern()
+        assertTrue(m.adresseEingegeben("hub.musterstadt.example"))
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals("llh_hg_geheim", dienste.heimat?.schluessel)
+        assertEquals(Freischaltung.FREIGESCHALTET, m.freischaltung)
+        m.heimatAendern()
+        assertTrue(m.adresseEingegeben("anderer.example"))
+        assertNull("eine andere Adresse vergisst den Schlüssel", dienste.heimat?.schluessel)
+        assertEquals(Freischaltung.KEINE, m.freischaltung)
+    }
+
+    @Test
     fun `die Liste kommt alle 30 s, aber nur im Vordergrund`() {
         val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
         dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
