@@ -56,7 +56,7 @@ import {
   type RichtungFilter,
 } from '../routing/deeplinks';
 import Filterhinweis from '../components/instrument/Filterhinweis';
-import { istAlarmiert, istDringendOffen, istSofortOffen } from '../meldungen/meldungKennzahlen';
+import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
 import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { erfasseMeldungOfflineFaehig, erfassePersonOfflineFaehig } from '../offline/schreiben';
 import { ladeVersorgendeEinheiten, registrierAnzeige } from '../api/einsatzPerson';
@@ -133,8 +133,8 @@ function istErledigt(m: Meldung): boolean {
  * die Liste zeigt, was die Alarmzeile zählt. Merkmal und Leertext im Wortlaut des Entwurfs.
  */
 const NUR_REGEL: Record<MeldungenNur, (m: Meldung) => boolean> = {
-  sofort: istSofortOffen,
-  dringend: istDringendOffen,
+  sofort: isSofortOffen,
+  dringend: isDringendOffen,
   bestaetigung: istAlarmiert,
 };
 const NUR_MERKMAL: Record<MeldungenNur, string> = {
@@ -212,7 +212,7 @@ export default function MeldungenPage() {
   // wer die Sicht wechselt oder einem Einzel-Deeplink folgt, löscht ihn.
   const [nur, setNur] = useAdressWahl('nur', MELDUNGEN_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'offen' ? nur : undefined;
-  const ansichtWaehlen = (neu: OffenAbgeschlossen) => {
+  const selectAnsicht = (neu: OffenAbgeschlossen) => {
     setAnsicht(neu);
     setNur(undefined);
   };
@@ -355,13 +355,13 @@ export default function MeldungenPage() {
   }, [offeneGezeigt]);
   // Genau ein Treffer: die Seite hebt ihn selbst hervor (die Alarmzeile kennt keine Kennungen).
   // Erst mit vollständigem Stand, sonst spränge die Hervorhebung beim Nachladen um.
-  const trefferBereit =
+  const isTrefferReady =
     eingrenzung != null &&
     offeneQuery.isSuccess &&
     !offeneQuery.isPlaceholderData &&
     (eingrenzung !== 'bestaetigung' ||
       (erledigteUeberfaelligQuery.isSuccess && !erledigteUeberfaelligQuery.isPlaceholderData));
-  const treffer = trefferBereit ? [...offeneGezeigt, ...erledigteUeberfaellige] : [];
+  const treffer = isTrefferReady ? [...offeneGezeigt, ...erledigteUeberfaellige] : [];
   const einzelTreffer = treffer.length === 1 ? treffer[0].id : null;
 
   // Cross-Modul-Deeplink ?meldung=<id> hebt die Meldung hervor. Liegt sie nicht in den offenen,
@@ -434,10 +434,10 @@ export default function MeldungenPage() {
   useEffect(() => {
     // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
     if (hasMeldungLink) return;
-    if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
+    if (!isTrefferReady || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && highlightMeldungId == null) setScrollZiel(einzelTreffer);
-  }, [hasMeldungLink, trefferBereit, verlaufsEintrag, einzelTreffer, highlightMeldungId]);
+  }, [hasMeldungLink, isTrefferReady, verlaufsEintrag, einzelTreffer, highlightMeldungId]);
 
   /** Alles Geladene samt verlinkter Meldung, für Rückrufe, die eine Meldung über ihre id
    *  brauchen. */
@@ -1125,7 +1125,7 @@ export default function MeldungenPage() {
         <Segmentleiste
           beschriftung="Ansicht"
           wert={ansicht}
-          onWechsel={ansichtWaehlen}
+          onWechsel={selectAnsicht}
           optionen={[
             { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },

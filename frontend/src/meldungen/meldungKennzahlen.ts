@@ -26,12 +26,12 @@ export function istAlarmiert(m: Meldung): boolean {
  * (`src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
  * Gegen die Zählregel des Servers geprüft in `lage/verdichtungFixture.test.ts`.
  */
-export function istSofortOffen(m: Meldung): boolean {
+export function isSofortOffen(m: Meldung): boolean {
   return istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
 }
 
 /** Offen, unbestätigt, dringend und keine Sofortmeldung: Zähler `dringend_offen`, `?nur=dringend`. */
-export function istDringendOffen(m: Meldung): boolean {
+export function isDringendOffen(m: Meldung): boolean {
   return m.prioritaet === 'dringend' && !istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
 }
 

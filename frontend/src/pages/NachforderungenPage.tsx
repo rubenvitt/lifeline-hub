@@ -834,18 +834,18 @@ export default function NachforderungenPage() {
   }, [scrollZiel, gewaehlteStufe, abgelehntOffen, aeltereOffen, board.spalten]);
   // Genau ein Treffer unter `?nur=`: hervorgehoben und einmal je Ankunft in den Blick gerollt.
   // Geprüft mit dem ersten vollständigen Stand; löst sich später ein Treffer, springt nichts.
-  const trefferBereit = nur != null && nfQuery.isSuccess && einsatzQuery.isSuccess;
-  const einzelTreffer = trefferBereit && gefiltert.length === 1 ? gefiltert[0].id : null;
+  const isTrefferReady = nur != null && nfQuery.isSuccess && einsatzQuery.isSuccess;
+  const einzelTreffer = isTrefferReady && gefiltert.length === 1 ? gefiltert[0].id : null;
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
   const hasNachforderungLink = searchParams.has('nachforderung');
   useEffect(() => {
     // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
     if (hasNachforderungLink) return;
-    if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
+    if (!isTrefferReady || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
-  }, [hasNachforderungLink, trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
+  }, [hasNachforderungLink, isTrefferReady, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
   useEffect(() => {
     if (fokusZiel == null) return;
     setFokusZiel(null);

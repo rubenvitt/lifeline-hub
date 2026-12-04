@@ -1149,7 +1149,7 @@ export function meldungenPfad(
 
 /**
  * `?nur=` der Meldungen (LLH-2428): `sofort` und `dringend` = offen und unbestätigt
- * (`istSofortOffen`, `istDringendOffen`), `bestaetigung` = Bestätigung überfällig
+ * (`isSofortOffen`, `isDringendOffen`), `bestaetigung` = Bestätigung überfällig
  * (`istAlarmiert`), über offene und erledigte Meldungen.
  */
 export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung';

@@ -18,7 +18,7 @@ import type {
 import { summiereStaerke } from '../anzeige/staerke';
 import { staerkeImRaum } from '../bereitstellungsraum/brZahlen';
 import { baueKraeftebild, verdichte, type MeldebildZeile } from '../kraefte/kraeftebild';
-import { istAlarmiert, istDringendOffen, istSofortOffen } from '../meldungen/meldungKennzahlen';
+import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
 import { istOffen } from '../pages/fuehrung/ueberblickDaten';
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { abschnittStaerken } from '../pages/einsatzabschnitte/abschnittStaerke';
@@ -220,8 +220,8 @@ describe('Fixture: Meldungen', () => {
   // die Stufe im Überblick (`meldungsStufe`). Der Client zählt nicht selbst (Modulzähler), aber
   // seine Einordnung einer Meldung muss der Zählregel des Servers entsprechen: mit denselben
   // Prädikaten grenzt die Meldungsseite über `?nur=` ein (LLH-2428).
-  const sofortOffen = (m: (typeof faelle)[number]) => istSofortOffen(m as unknown as Meldung);
-  const dringendOffen = (m: (typeof faelle)[number]) => istDringendOffen(m as unknown as Meldung);
+  const sofortOffen = (m: (typeof faelle)[number]) => isSofortOffen(m as unknown as Meldung);
+  const dringendOffen = (m: (typeof faelle)[number]) => isDringendOffen(m as unknown as Meldung);
 
   it.each(faelle.map((f) => [f.name, f] as const))('%s', (_name, f) => {
     expect(istAlarmiert(f as unknown as Meldung)).toBe(f.bestaetigung_ueberfaellig);

@@ -82,7 +82,7 @@ export default function ErinnerungenPage() {
   // ADR-0157). Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
   const [nur, setNur] = useAdressWahl('nur', ERINNERUNGEN_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'offen' ? nur : undefined;
-  const ansichtWaehlen = (neu: OffenAbgeschlossen) => {
+  const selectAnsicht = (neu: OffenAbgeschlossen) => {
     setAnsicht(neu);
     setNur(undefined);
   };
@@ -270,9 +270,9 @@ export default function ErinnerungenPage() {
     (freigabenQuery.isPending && !hasNoStand(freigabenQuery)) ||
     (meldungenFrei === true && bezugMeldungenQuery.isPending && !hasNoStand(bezugMeldungenQuery)) ||
     (auftraegeFrei === true && bezugAuftraegeQuery.isPending && !hasNoStand(bezugAuftraegeQuery));
-  const trefferBereit =
+  const isTrefferReady =
     mitBezug && offeneQuery.isSuccess && einsatzQuery.isSuccess && !isBezugLoading;
-  const einzelTreffer = trefferBereit && offeneGezeigt.length === 1 ? offeneGezeigt[0].id : null;
+  const einzelTreffer = isTrefferReady && offeneGezeigt.length === 1 ? offeneGezeigt[0].id : null;
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
   const [searchParams] = useSearchParams();
@@ -280,10 +280,10 @@ export default function ErinnerungenPage() {
   useEffect(() => {
     // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
     if (hasErinnerungLink) return;
-    if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
+    if (!isTrefferReady || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
-  }, [hasErinnerungLink, trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
+  }, [hasErinnerungLink, isTrefferReady, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
 
   // „Heute fällig“ nach dem Kalendertag der Anzeigezone (LFH-692).
   const { konventionen } = useAnzeigeKonventionen();
@@ -561,7 +561,7 @@ export default function ErinnerungenPage() {
         <Segmentleiste
           beschriftung="Ansicht"
           wert={ansicht}
-          onWechsel={ansichtWaehlen}
+          onWechsel={selectAnsicht}
           optionen={[
             { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },

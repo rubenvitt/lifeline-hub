@@ -255,7 +255,7 @@ export default function EinsatzabschnittePage() {
   // Ansicht, ein Einzel-Deeplink und ein neu angelegter Abschnitt heben die Eingrenzung auf.
   const [nur, setNur] = useAdressWahl('nur', ABSCHNITTE_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'gliederung' ? nur : undefined;
-  const ansichtWaehlen = (neu: AbschnitteAnsicht) => {
+  const selectAnsicht = (neu: AbschnitteAnsicht) => {
     setzeAnsicht(neu);
     setNur(undefined);
   };
@@ -374,13 +374,13 @@ export default function EinsatzabschnittePage() {
    */
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
-  const abschnitteGeladen = abschnitteQuery.isSuccess;
+  const isAbschnitteLoaded = abschnitteQuery.isSuccess;
   const aktuellId0 = aktuell?.id ?? null;
-  const hatAbschnittLink = searchParams.has('abschnitt');
+  const hasAbschnittLink = searchParams.has('abschnitt');
   useEffect(() => {
-    if (eingrenzung == null || !abschnitteGeladen) return;
+    if (eingrenzung == null || !isAbschnitteLoaded) return;
     // Ein Einzel-Deeplink daneben wählt selbst und hebt die Eingrenzung auf.
-    if (hatAbschnittLink) return;
+    if (hasAbschnittLink) return;
     if (ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     setZugeklappt(new Set());
@@ -388,8 +388,8 @@ export default function EinsatzabschnittePage() {
     setGewaehlt(ersterKritischer(frischerBaum, kritischIds) ?? aktuellId0);
   }, [
     eingrenzung,
-    abschnitteGeladen,
-    hatAbschnittLink,
+    isAbschnitteLoaded,
+    hasAbschnittLink,
     verlaufsEintrag,
     gewaehlt,
     kritischIds,
@@ -864,7 +864,7 @@ export default function EinsatzabschnittePage() {
             beschriftung="Ansicht"
             optionen={ANSICHT_OPTIONEN}
             wert={ansicht}
-            onWechsel={ansichtWaehlen}
+            onWechsel={selectAnsicht}
           />
           {darfSchreiben && (
             <Button type="primary" onClick={openAnlegen}>
