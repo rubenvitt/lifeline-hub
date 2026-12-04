@@ -303,6 +303,16 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     );
   });
 
+  it('kraefteuebersichtPfad mit abschnitt grenzt auf den Abschnitt ein (LLH-2430)', () => {
+    // Der Filter heißt in der Adresse `filter_abschnitt` (`useMeldebildFilter`), nicht `abschnitt`.
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7, sicht: 'aufmerksamkeit' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7&sicht=aufmerksamkeit',
+    );
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7 })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7',
+    );
+  });
+
   it('ueberblickPfad — Startseite des Einsatzes (Neuentwurf)', () => {
     expect(ueberblickPfad(E)).toBe('/einsaetze/5/ueberblick');
   });
@@ -323,6 +333,13 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
       '/einsaetze/5/personen?filter=vermisst&ansicht=zeilen',
     );
     expect(personenPfad(E, { ansicht: 'raster' })).toBe('/einsaetze/5/personen?ansicht=raster');
+  });
+  it('personenPfad auf die Personen mit offenem Verbleib (LLH-2433)', () => {
+    // Lücken-Schalter und Spaltenfilter zusammen: die Angetroffenen ohne Verbleib, wie die
+    // Kennzahl „Verbleib offen“ sie zählt (`versorgungsBilanz`).
+    expect(personenPfad(E, { ansicht: 'zeilen', verbleibOffen: true })).toBe(
+      '/einsaetze/5/personen?ansicht=zeilen&luecken=1&f.verbleib=offen',
+    );
   });
   it('parsePersonenSicht liest zurück, was personenPfad geschrieben hat', () => {
     const pfad = personenPfad(E, { filter: 'verstorben', ansicht: 'raster' });
@@ -631,6 +648,9 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('schaedenPfad mit ?neu=1', () => {
     expect(schaedenPfad(E, { neu: true })).toBe('/einsaetze/5/schaeden?neu=1');
   });
+  it('schaedenPfad mit ausdrücklicher Sicht (LLH-2433)', () => {
+    expect(schaedenPfad(E, { sicht: 'offen' })).toBe('/einsaetze/5/schaeden?sicht=offen');
+  });
   it('dokumentePfad ohne Optionen', () => {
     expect(dokumentePfad(E)).toBe('/einsaetze/5/dokumente');
   });
@@ -770,6 +790,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('das Informationstelefon ist ein eigenes Modul (i6k6mzed, design.md D3)', () => {
     expect(infotelefonPfad(E)).toBe('/einsaetze/5/infotelefon');
     expect(infotelefonPfad(E, { anruf: 9 })).toBe('/einsaetze/5/infotelefon?anruf=9');
+    expect(infotelefonPfad(E, { sicht: 'offen' })).toBe('/einsaetze/5/infotelefon?sicht=offen');
     expect(infotelefonPfad(E, { neu: true })).toBe('/einsaetze/5/infotelefon?neu=1');
   });
 

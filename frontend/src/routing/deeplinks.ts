@@ -247,14 +247,22 @@ export function ueberblickPfad(einsatzId: number): string {
  * Aggregierende Kräfteübersicht, in der Navigation „Meldebild". Der Routenschlüssel
  * `kraefteuebersicht` bleibt, damit bestehende Deeplinks tragen. `einheit` ist ein AUFTRAG
  * (apply-then-clean, LLH-1049, Spec `kraeftebaum`, „Sprung auf eine Einheit“): Ahnen und
- * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben.
+ * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben. `abschnitt` und `sicht` sind
+ * ZUSTAND der Seite (`useMeldebildFilter`): der Abschnittsfilter samt Unterabschnitten (LLH-2430;
+ * in der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist) und die Sicht der
+ * Segmentleiste.
  */
 export function kraefteuebersichtPfad(
   einsatzId: number,
-  opts: { einheit?: number; sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei' } = {},
+  opts: {
+    einheit?: number;
+    abschnitt?: number;
+    sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
+  } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     einheit: opts.einheit,
+    filter_abschnitt: opts.abschnitt,
     sicht: opts.sicht,
   });
 }
@@ -351,6 +359,12 @@ export function personenPfad(
     ansicht?: PersonenAnsicht;
     /** „Abgeschlossene zeigen“ (LLH-1332). */
     abgeschlossen?: boolean;
+    /**
+     * Die Angetroffenen ohne Verbleib, wie die Kennzahl „Verbleib offen“ sie zählt (LLH-2433,
+     * `personen/personenBilanz.ts:versorgungsBilanz`): „Nur Lücken zeigen“ hält die Angetroffenen,
+     * der Spaltenfilter „Verbleib: Offen“ lässt die mit bloß offenem Fundort weg.
+     */
+    verbleibOffen?: boolean;
   } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'personen'), {
@@ -359,6 +373,8 @@ export function personenPfad(
     filter: opts.filter,
     ansicht: opts.ansicht,
     abgeschlossen: opts.abgeschlossen ? 1 : undefined,
+    luecken: opts.verbleibOffen ? 1 : undefined,
+    [`${FILTER_PRAEFIX}verbleib`]: opts.verbleibOffen ? 'offen' : undefined,
   });
 }
 
@@ -411,9 +427,14 @@ export function personenAufnahmePfad(einsatzId: number, opts: { uhs?: number } =
   return mitQuery(`${einsatzModulPfad(einsatzId, 'personen')}/aufnahme`, { uhs: opts.uhs });
 }
 
-export function schaedenPfad(einsatzId: number, opts: { neu?: boolean } = {}): string {
+/** Schadensliste. `sicht` ist Zustand der Adresse (`SchaedenPage`); ohne Angabe gilt „Offen“. */
+export function schaedenPfad(
+  einsatzId: number,
+  opts: { neu?: boolean; sicht?: SchaedenSicht } = {},
+): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'schaeden'), {
     neu: opts.neu ? 1 : undefined,
+    sicht: opts.sicht,
   });
 }
 
@@ -676,14 +697,15 @@ export function kommunikationsplanPfad(einsatzId: number): string {
  * Anrufprotokoll des Informationstelefons (LFH-554), seit i6k6mzed ein eigenes Modul (design.md
  * D3; die Altadresse `…/stab/infotelefon` leitet um). `?anruf=<id>` rollt zu einem Anruf;
  * `?neu=1` setzt den Fokus in die Anruferfassung (Schnellaktion „Anruf erfassen“, LLH-1127;
- * apply-then-clean).
+ * apply-then-clean). `?sicht=offen` zeigt nur die offenen Rückrufe (Zustand der Adresse).
  */
 export function infotelefonPfad(
   einsatzId: number,
-  opts: { anruf?: number; neu?: boolean } = {},
+  opts: { anruf?: number; neu?: boolean; sicht?: 'offen' } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'infotelefon'), {
     anruf: opts.anruf,
+    sicht: opts.sicht,
     neu: opts.neu ? 1 : undefined,
   });
 }

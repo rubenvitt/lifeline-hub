@@ -174,6 +174,22 @@ pruefe "… die erste bleibt" "helfer-bau-1" "$(cat "$ARBEIT/releases/$TAG/$HELF
 pruefe "fremder Dateiname: rot" 1 "$(laufe_helfer "lifeline-hub-android-1.2.0-beta.3.apk")"
 pruefe "Pfad im Dateinamen: rot" 1 "$(laufe_helfer "../lifeline-helfer-android-0.1.0-1042.apk")"
 pruefe "ohne Code: rot" 1 "$(laufe_helfer "lifeline-helfer-android-0.1.0.apk")"
+# Leere `--datei` (LLH-2442): GitHub verwirft eine Job-Ausgabe, deren Wert ein Geheimnis enthält,
+# und der Workflow reichte den Namen so leer weiter. Der Rückfall auf die Lifeline-APK meldete
+# dann die falsche Datei als fehlend; läge sie im Verzeichnis, gälte sie als abgelegte Helfer-APK.
+laufe_leer() { # <versand> → Exit-Code
+  local rc=0
+  : > "$ARBEIT/gh-log"
+  : > "$ARBEIT/gh-output"
+  PATH="$ARBEIT/bin:$PATH" GH_LOG="$ARBEIT/gh-log" GH_RELEASES="$ARBEIT/releases" \
+    GITHUB_OUTPUT="$ARBEIT/gh-output" \
+    "$QUELLE/scripts/android/apk-ablegen.sh" --tag "$TAG" --versand "$1" --datei "" > "$ARBEIT/aus" 2>&1 || rc=$?
+  printf '%s\n' "$rc"
+}
+pruefe "leere --datei: rot, auch wenn die Lifeline-APK im Verzeichnis liegt" 1 "$(laufe_leer "$ERSTER")"
+pruefe "… mit Klartext statt „lifeline-hub-android-… fehlt“" ja "$(ja_nein grep -q -- '--datei ist leer' "$ARBEIT/aus")"
+pruefe "… kein abgelegt" "" "$(cat "$ARBEIT/gh-output")"
+pruefe "… gh nicht gefragt" "" "$(cat "$ARBEIT/gh-log")"
 
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest android/apk-ablegen." >&2

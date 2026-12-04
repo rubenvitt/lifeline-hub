@@ -204,6 +204,9 @@ export default function PersonenDetailPage() {
   /** LFH-757: die Anhangliste lädt erst mit ihrem Abschnitt (Ladehoheit wie die Bezüge). */
   const [anhaengeOffen, setAnhaengeOffen] = useState(false);
   const [uhsModalOffen, setUhsModalOffen] = useState(false);
+  // Solange im Patientenkopf „Verletzung markieren“ offen ist, klebt der Seitenkopf nicht
+  // (`Patientenkopf`, `onMarkierenOffen`): sonst fehlt der klebenden Wahl der Art die Höhe.
+  const [markierenOffen, setMarkierenOffen] = useState(false);
 
   /** UHS-Liste nur für den Dialog „In UHS aufnehmen“/„Verlegen“ — die Namen liefert das Detail. */
   const uhsListeQuery = useQuery({
@@ -834,6 +837,7 @@ export default function PersonenDetailPage() {
 
   return (
     <EinsatzSeite
+      kopfKlebt={markierenOffen ? false : undefined}
       // Nur mit Inhalt gesetzt: ein leerer Slot rendert in `EinsatzSeite` trotzdem seinen Rahmen.
       hinweis={
         (veraltet || p.storniert_at != null || seitenGruende.length > 0) && (
@@ -938,6 +942,7 @@ export default function PersonenDetailPage() {
           darfBehandeln={darf('person-behandlung')}
           aufenthaltAktionen={aufenthaltAktionen}
           onGeschrieben={invalidateDetail}
+          onMarkierenOffen={setMarkierenOffen}
         />
         {verlaufBlock(p)}
         <div>

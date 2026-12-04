@@ -274,6 +274,11 @@ describe('parseZeitBefehl (LLH-1088)', () => {
     expect(zeit('/zeit -15 ')).toEqual({ iso: '2026-10-17T12:16:00.000Z', rest: '' });
   });
 
+  it('eine Uhrzeit knapp voraus bleibt heute, weiter voraus fällt sie auf gestern (LLH-2426)', () => {
+    expect(zeit('/zeit 1450 Pumpe')).toEqual({ iso: '2026-10-17T12:50:00.000Z', rest: 'Pumpe' });
+    expect(zeit('/zeit 1830 Pumpe')).toEqual({ iso: '2026-10-16T16:30:00.000Z', rest: 'Pumpe' });
+  });
+
   it('nennt bei einer unlesbaren Angabe den Grund und setzt nichts', () => {
     const r = parseZeitBefehl('/zeit 2590 Pumpe', o);
     expect(r).toMatchObject({ ok: false });

@@ -3,6 +3,10 @@
  * `openspec/changes/archive/2026-10-17-ri685cfi-zeiteingabe-tippen-schnellwahl/design.md`, D2). Rein, ohne React und
  * ohne Uhr: `jetzt` reicht der Aufrufer herein (im Baustein `serverJetzt()`).
  *
+ * Ein Ereignis, das höchstens {@link FENSTER_MIN} min voraus liegt, bleibt, wie es getippt wurde
+ * (LLH-2426): „1830“ um 18:20 ist heute, nicht gestern. Ein Feld mit harter Grenze
+ * (`keineZukunftstage`) übernimmt eine solche Zeit nicht.
+ *
  * Gelesen wird als Wanduhr der Anzeigezone; der Zeitpunkt entsteht über
  * {@link uhrzeitenAmTag} (Lücke: nach vorn; ein Ereignis, das dann noch bevorstünde, um die Lücke
  * früher, LLH-1472), damit es genau eine Sommerzeitregel gibt. Eine
@@ -28,7 +32,10 @@ export interface DeutungsOptionen {
   /** Der aktuelle Zeitpunkt (Serveruhr). */
   jetzt: Dayjs;
   art?: ZeitArt;
-  /** Tage nach heute sind nicht erlaubt; ohne `art` gilt das Feld dann als Ereignisfeld. */
+  /**
+   * Harte Grenze: kein Tag nach heute und keine Zeit mehr als {@link TOLERANZ_MIN} min voraus;
+   * ohne `art` gilt das Feld dann als Ereignisfeld.
+   */
   keineZukunftstage?: boolean;
   /**
    * Eine bloße Uhrzeit liegt am Tag dieses Zeitpunkts und muss nach ihm liegen, sonst am
@@ -54,10 +61,18 @@ export const GRUND = {
 } as const;
 
 /**
- * Uhren gehen nie gleich: eine Ereigniszeit bis zu fünf Minuten voraus gilt noch heute, sonst
- * landete „1430“ um 14:29:30 auf gestern. Für Fristen spiegelbildlich.
+ * Uhren gehen nie gleich: eine Ereigniszeit bis zu fünf Minuten voraus gilt als nicht in der
+ * Zukunft, sonst landete „1430“ um 14:29:30 auf gestern. Für Fristen spiegelbildlich.
  */
 const TOLERANZ_MIN = 5;
+
+/**
+ * Knapp voraus (LLH-2426, `frontend/AGENTS.md`, „Knapp voraus bleibt heute“): eine Ereigniszeit
+ * ohne volles Datum, die höchstens so viele Minuten voraus liegt, ist fast nie der Vortag
+ * („1830“ um 18:20), sondern ein Tippfehler oder etwas Angekündigtes. Sie bleibt, wie sie getippt
+ * wurde; das Feld nennt die Zukunft, und wer wirklich gestern meint, tippt den Tag.
+ */
+const FENSTER_MIN = 60;
 
 /** Monatskürzel → Monatsnummer 1–12; mit und ohne Umlaut, dazu die englischen Abweichungen. */
 const MONATSNAMEN: Record<string, number> = {
@@ -141,6 +156,15 @@ function falschHerum(kandidat: Dayjs, o: DeutungsOptionen): boolean {
   return false;
 }
 
+/** Ein Ereignis, das falsch herum, aber höchstens {@link FENSTER_MIN} min voraus liegt. */
+function knappVoraus(kandidat: Dayjs, o: DeutungsOptionen): boolean {
+  return (
+    richtung(o) === -1 &&
+    falschHerum(kandidat, o) &&
+    !kandidat.isAfter(o.jetzt.add(FENSTER_MIN, 'minute'))
+  );
+}
+
 /**
  * Der Zeitpunkt, an dem die Anzeigezone am Tag `d` die Uhrzeit `u` zeigt. In der doppelten Stunde
  * der Rückstellung gibt es zwei (Spec `zeiteingabe`, „Richtung nach Feldart“, LLH-1471): nach einem
@@ -169,7 +193,10 @@ function zeitpunktAm(d: Datum, u: Uhr, o: DeutungsOptionen, nach?: Dayjs | null)
 
 type Ergebnis = { zeitpunkt: Dayjs } | { grund: string };
 
-/** Nur die Uhrzeit: heute bzw. am Tag des Bezugs, nach Feldart verschoben. */
+/**
+ * Nur die Uhrzeit: heute bzw. am Tag des Bezugs, nach Feldart verschoben; ein Ereignis knapp
+ * voraus bleibt heute ({@link knappVoraus}).
+ */
 function ausUhrzeit(u: Uhr, o: DeutungsOptionen): Ergebnis {
   if (!gibtEsUhr(u)) return { grund: GRUND.uhrzeit };
   if (o.bezug) {
@@ -181,14 +208,14 @@ function ausUhrzeit(u: Uhr, o: DeutungsOptionen): Ergebnis {
   }
   const heute = heuteInZone(o.zone, o.jetzt);
   const kandidat = zeitpunktAm(datumAus(heute), u, o);
-  if (!falschHerum(kandidat, o)) return { zeitpunkt: kandidat };
+  if (!falschHerum(kandidat, o) || knappVoraus(kandidat, o)) return { zeitpunkt: kandidat };
   return { zeitpunkt: zeitpunktAm(datumAus(tagVersetzt(heute, richtung(o))), u, o) };
 }
 
 /**
  * Ein Tag mit Monat oder Jahr, die fehlen dürfen: es gilt der laufende Monat bzw. das laufende
  * Jahr, nach Feldart ein Schritt zurück oder vor, wenn der Kandidat falsch herum läge oder den Tag
- * dort nicht gibt.
+ * dort nicht gibt. Ein Ereignis knapp voraus bleibt, wie es getippt wurde ({@link knappVoraus}).
  */
 function ausTeilDatum(
   teil: { tag: number; monat?: number; jahr?: number },
@@ -206,7 +233,11 @@ function ausTeilDatum(
   };
   const vollstaendig = teil.jahr !== undefined && teil.monat !== undefined;
   const r = richtung(o);
-  const passt = (d: Datum) => gibtEsTag(d) && !falschHerum(zeitpunktAm(d, u, o), o);
+  const passt = (d: Datum) => {
+    if (!gibtEsTag(d)) return false;
+    const zeitpunkt = zeitpunktAm(d, u, o);
+    return !falschHerum(zeitpunkt, o) || knappVoraus(zeitpunkt, o);
+  };
   if (vollstaendig || r === 0 || passt(kandidat)) {
     return gibtEsTag(kandidat) ? { zeitpunkt: zeitpunktAm(kandidat, u, o) } : { grund: GRUND.tag };
   }
@@ -307,6 +338,10 @@ export function deuteZeit(text: string, o: DeutungsOptionen): Deutung {
   const tag = tagInZone(e.zeitpunkt, o.zone);
   const heute = heuteInZone(o.zone, o.jetzt);
   if (o.keineZukunftstage && tag > heute) return { ok: false, grund: GRUND.zukunft };
+  // Harte Grenze: auch später am selben Tag ist Zukunft (LLH-2426). Eine bloße Uhrzeit weiter
+  // voraus als das Fenster liegt hier schon auf gestern.
+  if (o.keineZukunftstage && e.zeitpunkt.isAfter(o.jetzt.add(TOLERANZ_MIN, 'minute')))
+    return { ok: false, grund: GRUND.zukunft };
   const hinweis =
     tag === tagVersetzt(heute, -1) ? 'gestern' : tag === naechsterTag(heute) ? 'morgen' : undefined;
   return { ok: true, zeitpunkt: e.zeitpunkt, ...(hinweis ? { hinweis } : {}) };
