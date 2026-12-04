@@ -147,9 +147,27 @@ pub async fn stand_abweichung(pool: &SqlitePool) -> Result<Option<String>, sqlx:
 /// Wer eine Migration selbst prüfen will, nimmt [`migrate`] auf einem eigenen Pool: hier läuft
 /// die Migrationskette nur beim ersten Aufruf.
 pub async fn test_pool() -> SqlitePool {
+    let vorlage = migrierte_vorlage().await;
+
+    let pool = leerer_test_pool().await;
+    {
+        let mut conn = pool.acquire().await.expect("Test-Verbindung");
+        let abbild =
+            sqlx::sqlite::SqliteOwnedBuf::try_from(vorlage).expect("Abbild kopieren");
+        conn.deserialize(None, abbild, false)
+            .await
+            .expect("Vorlage einspielen");
+    }
+    pool
+}
+
+/// Das Abbild (`sqlite3_serialize`) einer frisch migrierten Datenbank, einmal je Prozess: aus
+/// [`vorlagen_datei`] gelesen oder dort hin migriert. Grundlage von [`test_pool`] und
+/// [`test_pool_datei`].
+async fn migrierte_vorlage() -> &'static [u8] {
     static VORLAGE: tokio::sync::OnceCell<Vec<u8>> = tokio::sync::OnceCell::const_new();
 
-    let vorlage = VORLAGE
+    VORLAGE
         .get_or_init(|| async {
             let datei = vorlagen_datei();
             if let Ok(abbild) = std::fs::read(&datei) {
@@ -163,18 +181,7 @@ pub async fn test_pool() -> SqlitePool {
             vorlage_ablegen(&datei, &abbild);
             abbild
         })
-        .await;
-
-    let pool = leerer_test_pool().await;
-    {
-        let mut conn = pool.acquire().await.expect("Test-Verbindung");
-        let abbild =
-            sqlx::sqlite::SqliteOwnedBuf::try_from(vorlage.as_slice()).expect("Abbild kopieren");
-        conn.deserialize(None, abbild, false)
-            .await
-            .expect("Vorlage einspielen");
-    }
-    pool
+        .await
 }
 
 /// Eine eigene `:memory:`-Datenbank mit allen eingebetteten Migrationen: das Schema dieser
@@ -263,6 +270,9 @@ async fn leerer_test_pool() -> SqlitePool {
 pub async fn test_pool_datei() -> (tempfile::TempDir, SqlitePool) {
     let dir = tempfile::tempdir().expect("Temp-Verzeichnis");
     let path = dir.path().join("test.db");
+    // Die migrierte Vorlage als Datei, statt die Kette je Test einzuspielen (LLH-2484): das
+    // Abbild ist eine vollständige Datenbankdatei, `journal_mode` stellt sie unten auf WAL um.
+    std::fs::write(&path, migrierte_vorlage().await).expect("Vorlage als Datei ablegen");
     let options = SqliteConnectOptions::new()
         .filename(&path)
         .create_if_missing(true)
@@ -278,8 +288,6 @@ pub async fn test_pool_datei() -> (tempfile::TempDir, SqlitePool) {
         .connect_with(options)
         .await
         .expect("Datei-Pool");
-
-    migrate(&pool).await.expect("Migrationen einspielen");
     (dir, pool)
 }
 
