@@ -6,10 +6,13 @@
 // Grund, Takt, Puffer der letzten Position, Sendeplan des Ortungsdienstes, Texte der Gründe und
 // Meldungen, die erzeugten Design-Tokens und die Aufträge (Stufe 2, ADR-0111: Ordnung,
 // Quittungsstand, Zeilenschritte und Angaben (LLH-2154), Mitteilung ja/nein, Nutzlast ohne
-// Entschlüsselung). Läuft auch unter
+// Entschlüsselung), dazu Einrichten, Heimat, Profil und Zuhause (LLH-2394: Phasen und Ereignisse
+// des Automaten, Org-QR, Freischaltung, Antworten der Geräteschlüssel-Routen, Profilprüfung wie der
+// Server, Texte der Seiten, Testzustände). Läuft auch unter
 // Linux (`swift test`, Schritt 18 von scripts/check-all.sh); die App (`ios/Helfer`) bindet das
 // Paket ein. Adressprüfung kommt aus `LifelineKern`. Die gemeinsamen Fälle liest die Suite aus
-// `src-tauri/faelle/helfer.json` und `helfer-auftrag.json` (Tests/HelferKernTests/GemeinsameFaelle.swift).
+// `src-tauri/faelle/helfer.json`, `helfer-auftrag.json`, `helfer-profil.json` und
+// `helfer-einrichtung.json` (Tests/HelferKernTests/GemeinsameFaelle.swift).
 //
 // Die Swift-Version ist hier gepinnt: Werkzeugversion 6.1 und Sprachmodus 6.
 import PackageDescription

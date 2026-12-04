@@ -12,7 +12,7 @@ final class AnmeldungTests: XCTestCase {
 
     func aktiv(_ rolle: Rolle) -> Ereignis { .zustand("aktiv", grund: nil, rolle: rolle) }
 
-    func bestaetigt() -> Anmeldung { anmeldung(.gescannt(ziel), .eingeloest, aktiv(tracker)) }
+    func bestaetigt() -> Anmeldung { anmeldung(.gescannt(ziel), .eingeloest(), aktiv(tracker)) }
 
     func ruht(_ grund: String) -> Ereignis { .antwort(.ruhen, grund: grund) }
 
@@ -23,17 +23,17 @@ final class AnmeldungTests: XCTestCase {
     }
 
     func anmeldung(_ ereignisse: Ereignis...) -> Anmeldung {
-        var anmeldung = Anmeldung()
+        var anmeldung = Anmeldung(phase: .zuhause)
         for ereignis in ereignisse { anmeldung.verarbeite(ereignis) }
         return anmeldung
     }
 
     func testDerRegelwegFuehrtVomScanBisZurAktivenOrtung() {
-        var a = Anmeldung()
-        XCTAssertEqual(a.phase, .start)
+        var a = Anmeldung(phase: .zuhause)
+        XCTAssertEqual(a.phase, .zuhause)
         a.verarbeite(.gescannt(ziel))
         XCTAssertEqual(a.phase, .anmelden(ziel))
-        a.verarbeite(.eingeloest)
+        a.verarbeite(.eingeloest())
         XCTAssertEqual(a.phase, .unbestaetigt)
         XCTAssertTrue(a.phase.ortet, "die Ortung startet schon beim Einlösen")
         a.verarbeite(.bestaetigt)
@@ -48,57 +48,57 @@ final class AnmeldungTests: XCTestCase {
     }
 
     func testStoppenInAktivBeendetDieAnmeldung() {
-        let a = anmeldung(.gescannt(ziel), .eingeloest, .bestaetigt, .antwort(.stoppen))
+        let a = anmeldung(.gescannt(ziel), .eingeloest(), .bestaetigt, .antwort(.stoppen))
         XCTAssertEqual(a.phase, .beendet(.entfernt))
         XCTAssertFalse(a.phase.ortet)
     }
 
     func testStoppenInPausiertUndUnbestaetigtBeendetDieAnmeldung() {
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .bestaetigt, .pausiert, .antwort(.stoppen)).phase,
+            anmeldung(.gescannt(ziel), .eingeloest(), .bestaetigt, .pausiert, .antwort(.stoppen)).phase,
             .beendet(.entfernt))
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .antwort(.stoppen)).phase, .beendet(.entfernt))
+            anmeldung(.gescannt(ziel), .eingeloest(), .antwort(.stoppen)).phase, .beendet(.entfernt))
     }
 
     func testWartenInUnbestaetigtBleibtUnbestaetigt() {
-        let a = anmeldung(.gescannt(ziel), .eingeloest, .antwort(.warten))
+        let a = anmeldung(.gescannt(ziel), .eingeloest(), .antwort(.warten))
         XCTAssertEqual(a.phase, .unbestaetigt)
         XCTAssertTrue(a.phase.ortet, "bei 409 läuft der Dienst weiter")
     }
 
     func testDieErsteAngenommenePositionBestaetigt() {
-        XCTAssertEqual(anmeldung(.gescannt(ziel), .eingeloest, .antwort(.weiter)).phase, .aktiv)
+        XCTAssertEqual(anmeldung(.gescannt(ziel), .eingeloest(), .antwort(.weiter)).phase, .aktiv)
     }
 
     func testWiederholenUndVerwerfenAendernNichts() {
         for antwort in [Antwort.wiederholen, .verwerfen] {
             XCTAssertEqual(
-                anmeldung(.gescannt(ziel), .eingeloest, .antwort(antwort)).phase, .unbestaetigt)
+                anmeldung(.gescannt(ziel), .eingeloest(), .antwort(antwort)).phase, .unbestaetigt)
             XCTAssertEqual(
-                anmeldung(.gescannt(ziel), .eingeloest, .bestaetigt, .antwort(antwort)).phase, .aktiv)
+                anmeldung(.gescannt(ziel), .eingeloest(), .bestaetigt, .antwort(antwort)).phase, .aktiv)
         }
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .bestaetigt, .pausiert, .antwort(.weiter)).phase,
+            anmeldung(.gescannt(ziel), .eingeloest(), .bestaetigt, .pausiert, .antwort(.weiter)).phase,
             .pausiert, "die Antwort auf das Pausieren setzt nicht fort")
     }
 
     func testOhneKopplungBewirktEineAntwortNichts() {
-        XCTAssertEqual(anmeldung(.antwort(.stoppen)).phase, .start)
+        XCTAssertEqual(anmeldung(.antwort(.stoppen)).phase, .zuhause)
         XCTAssertEqual(anmeldung(.gescannt(ziel), .antwort(.weiter)).phase, .anmelden(ziel))
     }
 
     func testEinScanWaehrendEinerKopplungAendertNichts() {
         let anderes = HelferZiel(server: URL(string: "https://fremd.example/")!, code: "K7M2Q9XA")
-        XCTAssertEqual(anmeldung(.gescannt(ziel), .eingeloest, .gescannt(anderes)).phase, .unbestaetigt)
+        XCTAssertEqual(anmeldung(.gescannt(ziel), .eingeloest(), .gescannt(anderes)).phase, .unbestaetigt)
         XCTAssertEqual(anmeldung(.gescannt(ziel), .gescannt(anderes)).phase, .anmelden(anderes))
     }
 
     func testNachDemEndeFuehrtNurEinNeuerScanWeiter() {
-        let ende = anmeldung(.gescannt(ziel), .eingeloest, .abgemeldet)
+        let ende = anmeldung(.gescannt(ziel), .eingeloest(), .abgemeldet)
         XCTAssertEqual(ende.phase, .beendet(.abgemeldet))
         var a = ende
-        for ereignis in [Ereignis.eingeloest, .bestaetigt, .antwort(.weiter), .fortgesetzt,
+        for ereignis in [Ereignis.eingeloest(), .bestaetigt, .antwort(.weiter), .fortgesetzt,
             .zustand("aktiv", grund: nil, rolle: tracker)]
         {
             a.verarbeite(ereignis)
@@ -108,13 +108,13 @@ final class AnmeldungTests: XCTestCase {
         XCTAssertEqual(a.phase, .anmelden(ziel))
     }
 
-    func testAbbrechenVorDemEinloesenFuehrtZumStart() {
-        XCTAssertEqual(anmeldung(.gescannt(ziel), .abgemeldet).phase, .start)
+    func testAbbrechenVorDemEinloesenFuehrtNachZuhause() {
+        XCTAssertEqual(anmeldung(.gescannt(ziel), .abgemeldet).phase, .zuhause)
     }
 
     func testZustandVomServer() {
-        let wartet = [Ereignis.gescannt(ziel), .eingeloest]
-        var a = Anmeldung()
+        let wartet = [Ereignis.gescannt(ziel), .eingeloest()]
+        var a = Anmeldung(phase: .zuhause)
         for e in wartet { a.verarbeite(e) }
         a.verarbeite(.zustand("aktiv", grund: nil, rolle: tracker))
         XCTAssertEqual(a.phase, .aktiv)
@@ -127,14 +127,19 @@ final class AnmeldungTests: XCTestCase {
         XCTAssertEqual(a.phase, .beendet(.einsatzBeendet))
 
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .zustand("abgelehnt", grund: "rejected", rolle: tracker)).phase,
+            anmeldung(.gescannt(ziel), .eingeloest(), .zustand("abgelehnt", grund: "rejected", rolle: tracker)).phase,
             .beendet(.abgelehnt))
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .zustand("beendet", grund: nil, rolle: tracker)).phase,
+            anmeldung(.gescannt(ziel), .eingeloest(), .zustand("beendet", grund: nil, rolle: tracker)).phase,
             .beendet(.entfernt))
+        var neustart = Anmeldung.start(eingerichtet: true, gekoppelt: true)
+        neustart.verarbeite(aktiv(tracker))
         XCTAssertEqual(
-            anmeldung(.zustand("unbestaetigt", grund: nil, rolle: tracker)).phase, .unbestaetigt,
+            neustart.phase, .aktiv,
             "nach einem Neustart der App stellt der Zustand des Servers die Phase her")
+        XCTAssertEqual(
+            anmeldung(.zustand("unbestaetigt", grund: nil, rolle: tracker)).phase, .zuhause,
+            "ohne Kopplung bewirkt ein Zustand nichts, etwa eine späte Antwort nach „Ich bin raus“")
         XCTAssertEqual(
             anmeldung(.gescannt(ziel), .zustand("aktiv", grund: nil, rolle: tracker)).phase, .anmelden(ziel))
     }
@@ -152,14 +157,14 @@ final class AnmeldungTests: XCTestCase {
     func test403TrackingOffRuhtInJederOrtendenPhaseEinePauseBleibtPause() {
         XCTAssertEqual(nach(bestaetigt(), ruht("tracking_off")), .ruht(.ortungAus))
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, ruht("tracking_off")).phase, .ruht(.ortungAus))
+            anmeldung(.gescannt(ziel), .eingeloest(), ruht("tracking_off")).phase, .ruht(.ortungAus))
         XCTAssertEqual(
-            anmeldung(.gescannt(ziel), .eingeloest, .bestaetigt, .pausiert, ruht("tracking_off")).phase,
+            anmeldung(.gescannt(ziel), .eingeloest(), .bestaetigt, .pausiert, ruht("tracking_off")).phase,
             .pausiert)
     }
 
     func testOhneOrtungsgeraetUndPersonRuhtDieAnmeldungSchonBeimBestaetigen() {
-        var a = anmeldung(.gescannt(ziel), .eingeloest, aktiv(ohneRolle))
+        var a = anmeldung(.gescannt(ziel), .eingeloest(), aktiv(ohneRolle))
         XCTAssertEqual(a.phase, .ruht(.keineRolle))
         a.verarbeite(aktiv(ohneRolle))
         XCTAssertEqual(a.phase, .ruht(.keineRolle))
@@ -170,7 +175,7 @@ final class AnmeldungTests: XCTestCase {
 
     func testDieRuheOhneRolleEndetErstMitEinerAnderenRolle() {
         // Person zugeordnet, aber die Organisation ortet keine Personen: 403 no_role.
-        var a = anmeldung(.gescannt(ziel), .eingeloest, aktiv(nurPerson))
+        var a = anmeldung(.gescannt(ziel), .eingeloest(), aktiv(nurPerson))
         XCTAssertEqual(a.phase, .aktiv)
         a.verarbeite(ruht("no_role"))
         a.verarbeite(aktiv(nurPerson))
@@ -238,5 +243,58 @@ final class AnmeldungTests: XCTestCase {
             XCTAssertFalse(grund.text.isEmpty)
         }
         XCTAssertNil(Grund(wire: "tracking_off"))
+    }
+
+    // Ortungswunsch (LLH-2391): „Mich orten lassen“ nicht gewählt (Review-Fokus 5 des Plans).
+
+    let ohneWunsch = Rolle(isTracker: false, personId: nil, ortungGewuenscht: false)
+
+    func testAktivOhneOrtungswunschIstAktivNichtRuhtUndOrtetNicht() {
+        var a = anmeldung(.gescannt(ziel), .eingeloest(ortung: false))
+        XCTAssertEqual(a.phase, .unbestaetigt)
+        XCTAssertFalse(a.ortet, "ohne Wunsch startet kein Ortungsdienst, nur der Empfang")
+        a.verarbeite(.zustand("aktiv", grund: nil, rolle: ohneWunsch))
+        XCTAssertEqual(a.phase, .aktiv)
+        XCTAssertFalse(a.ortungGewuenscht)
+        XCTAssertFalse(a.ortet)
+        a.verarbeite(.zustand("aktiv", grund: nil, rolle: Rolle(isTracker: false, personId: 5, ortungGewuenscht: false)))
+        XCTAssertEqual(a.phase, .aktiv)
+        XCTAssertFalse(a.ortet)
+    }
+
+    func test403TrackingNotRequestedStopptNurDieOrtung() {
+        XCTAssertEqual(entscheide(status: 403, grund: "tracking_not_requested"), .ohneOrtung)
+        var a = bestaetigt()
+        XCTAssertTrue(a.ortet)
+        a.verarbeite(.antwort(.ohneOrtung, grund: "tracking_not_requested"))
+        XCTAssertEqual(a.phase, .aktiv, "weder Ruhe noch Ende")
+        XCTAssertTrue(a.phase.gekoppelt)
+        XCTAssertFalse(a.ortungGewuenscht)
+        XCTAssertFalse(a.ortet)
+    }
+
+    func testOhneOrtungOhneKopplungBewirktNichts() {
+        var a = Anmeldung(phase: .zuhause)
+        a.verarbeite(.antwort(.ohneOrtung))
+        XCTAssertTrue(a.ortungGewuenscht)
+    }
+
+    func testDerZustandDesServersNenntDenOrtungswunsch() {
+        var a = Anmeldung.start(eingerichtet: true, gekoppelt: true)
+        XCTAssertTrue(a.ortungGewuenscht, "bis der Server antwortet, gilt der Wunsch wie bei älteren Kopplungen")
+        a.verarbeite(.zustand("unbestaetigt", grund: nil, rolle: ohneWunsch))
+        XCTAssertEqual(a.phase, .unbestaetigt)
+        XCTAssertFalse(a.ortet)
+        a.verarbeite(.zustand("aktiv", grund: nil, rolle: tracker))
+        XCTAssertTrue(a.ortet, "eine Rolle mit Wunsch ortet wieder")
+    }
+
+    func testMitOrtungswunschOrtetDieAnmeldungWieDiePhase() {
+        var a = anmeldung(.gescannt(ziel), .eingeloest(ortung: true))
+        XCTAssertTrue(a.ortungGewuenscht)
+        XCTAssertTrue(a.ortet)
+        a.verarbeite(.bestaetigt)
+        a.verarbeite(.pausiert)
+        XCTAssertFalse(a.ortet)
     }
 }
