@@ -3,7 +3,13 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { mitProzessZone } from '../../test/prozessZone';
-import { blockZeitraum, dauerMinutenVon, langeDauerGrund, langeLaengeGrund } from './blockZeit';
+import {
+  blockZeitraum,
+  dauerMinutenVon,
+  langeDauerGrund,
+  langeLaengeGrund,
+  zugDauerGrund,
+} from './blockZeit';
 
 dayjs.extend(utc);
 
@@ -54,6 +60,18 @@ describe('Grund einer langen Schicht (LLH-2424)', () => {
     expect(langeLaengeGrund(10_080)).toBe('dauert 168 h');
     expect(langeLaengeGrund(10_085)).toBeNull();
     expect(langeLaengeGrund(1443)).toBeNull();
+  });
+
+  it('ein Zug fragt nur bei einer Dauer über 24 h, die der Block vorher nicht hatte', () => {
+    const lang = { von: VON, bis: VON + 30 * STUNDE };
+    expect(zugDauerGrund(VON, VON + 30 * STUNDE, null)).toBe('dauert 30 h');
+    expect(zugDauerGrund(VON, VON + 30 * STUNDE, { von: VON, bis: VON + 8 * STUNDE })).toBe(
+      'dauert 30 h',
+    );
+    // Verschieben eines schon langen Blocks: die Dauer ist bestätigt.
+    expect(zugDauerGrund(VON + STUNDE, VON + 31 * STUNDE, lang)).toBeNull();
+    expect(zugDauerGrund(VON, VON + 31 * STUNDE, lang)).toBe('dauert 31 h');
+    expect(zugDauerGrund(VON, VON + 24 * STUNDE, lang)).toBeNull();
   });
 
   it('die Dauer zählt echte Minuten zwischen Beginn und Ende', () => {

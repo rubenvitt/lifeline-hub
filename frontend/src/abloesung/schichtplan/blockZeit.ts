@@ -36,6 +36,21 @@ export function langeLaengeGrund(minuten: number | null): string | null {
 }
 
 /**
+ * Grund eines Zugs im Raster (aufziehen, Kante ziehen, verschieben): die neue Dauer liegt über
+ * 24 h und ist nicht die, die der Block schon hat. Wer einen langen Block nur verschiebt, wird
+ * nicht erneut gefragt.
+ */
+export function zugDauerGrund(
+  vonMs: number,
+  bisMs: number,
+  bisher: { von: number; bis: number } | null | undefined,
+): string | null {
+  const minuten = dauerMinutenVon(vonMs, bisMs);
+  if (bisher != null && dauerMinutenVon(bisher.von, bisher.bis) === minuten) return null;
+  return langeDauerGrund(minuten);
+}
+
+/**
  * Der Zeitraum eines Blocks für Kachel, Liste und Druck: unter 24 h Uhrzeit–Uhrzeit, ab 24 h das
  * Ende mit Tag.
  */

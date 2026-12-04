@@ -211,6 +211,102 @@ export function planEditorFaelle(h: PlanEditorHuelle): void {
     });
   });
 
+  describe('Zug über 24 h (LLH-2424)', () => {
+    const band = () => document.querySelector<HTMLElement>('[data-lfh="ungewoehnlich-rueckfrage"]');
+    /** x im Raster zu einem Zeitpunkt, aus Lage und Breite von Block A. */
+    const xVon = (block: HTMLElement, ms: number) =>
+      parseFloat(block.style.left) + ((ms - a.von) / STUNDE) * pxJeStunde(block, a);
+    /** Zieht die Endkante von Block A auf den Zeitpunkt `bis`. */
+    const zieheEndeAuf = (block: HTMLElement, bis: number) => {
+      const start = RECHTECK_A.left + RECHTECK_A.width - 2;
+      const ziel = xVon(block, bis);
+      fireEvent.pointerDown(block, { ...zeiger, clientX: start, clientY: 15 });
+      fireEvent.pointerMove(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      fireEvent.pointerUp(document, { ...zeiger, clientX: ziel, clientY: 15 });
+    };
+    const aufDreissigStunden = async () => {
+      h.zeige();
+      const block = await blockA();
+      rechtecke = stelleRechtecke(h.bloecke);
+      zieheEndeAuf(block, a.von + 30 * STUNDE);
+      await waitFor(() => expect(band()).not.toBeNull());
+      return block;
+    };
+
+    it('eine Kante auf 30 h gezogen sendet nicht, sondern fragt über dem Raster', async () => {
+      await aufDreissigStunden();
+      expect(band()).toHaveTextContent(/Block „RTW 1“ .*dauert 30 h/);
+      expect(h.api.update).not.toHaveBeenCalled();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Trotzdem ändern' }));
+      await waitFor(() => expect(h.api.update).toHaveBeenCalledTimes(1));
+      expect(h.api.update).toHaveBeenCalledWith(h.planId, a.id, {
+        version: a.version,
+        bis: wire(a.von + 30 * STUNDE),
+      });
+      expect(band()).toBeNull();
+    });
+
+    it('„Verwerfen“ sendet nichts und räumt die Rückfrage', async () => {
+      await aufDreissigStunden();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Verwerfen' }));
+      expect(band()).toBeNull();
+      expect(h.api.update).not.toHaveBeenCalled();
+    });
+
+    it('ein weiterer Zug unter 24 h räumt die Rückfrage und sendet', async () => {
+      const block = await aufDreissigStunden();
+      zieheBlock(block, pxJeStunde(block, a));
+      await waitFor(() => expect(h.api.update).toHaveBeenCalledTimes(1));
+      expect(h.api.update).toHaveBeenCalledWith(h.planId, a.id, {
+        version: a.version,
+        von: wire(a.von + STUNDE),
+        bis: wire(a.bis + STUNDE),
+      });
+      expect(band()).toBeNull();
+    });
+
+    it('ein geöffneter Dialog räumt die Rückfrage', async () => {
+      await aufDreissigStunden();
+      fireEvent.click(await blockB());
+      await screen.findByRole('dialog', { name: 'Block RTW 2' });
+      expect(band()).toBeNull();
+    });
+
+    it('verschwindet der Block aus dem Plan, verschwindet die Rückfrage', async () => {
+      await aufDreissigStunden();
+      const menue = await oeffneKontextmenue(await blockA());
+      await userEvent.click(within(menue).getByRole('menuitem', { name: 'Block löschen …' }));
+      const rueckfrage = await screen.findByRole('dialog', { name: 'Block löschen?' });
+      h.api.load.mockResolvedValue(h.stand({ ohne: [a.id] }));
+      await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Block löschen' }));
+      await waitFor(() => expect(band()).toBeNull());
+      expect(h.api.update).not.toHaveBeenCalled();
+    });
+
+    it('ein neu aufgezogener Block über 24 h fragt mit „Trotzdem anlegen“', async () => {
+      h.zeige();
+      const block = await blockA();
+      rechtecke = stelleRechtecke(h.bloecke);
+      const spur = block.closest<HTMLElement>('[data-lfh="schichtplan-spur"]')!;
+      const von = b.bis + STUNDE;
+      const start = xVon(block, von);
+      const ziel = xVon(block, von + 30 * STUNDE);
+      fireEvent.pointerDown(spur, { ...zeiger, clientX: start, clientY: 15 });
+      fireEvent.pointerMove(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      fireEvent.pointerUp(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      await waitFor(() => expect(band()).not.toBeNull());
+      expect(band()).toHaveTextContent(/Block „RTW 1“ .*dauert 30 h/);
+      expect(h.api.create).not.toHaveBeenCalled();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Trotzdem anlegen' }));
+      await waitFor(() => expect(h.api.create).toHaveBeenCalledTimes(1));
+      expect(h.api.create).toHaveBeenCalledWith(h.planId, {
+        ...h.postenRtw1,
+        von: wire(von),
+        bis: wire(von + 30 * STUNDE),
+      });
+    });
+  });
+
   describe('Kopie eines Blocks', () => {
     for (const v of h.kopieVarianten) {
       it(`Strg-Zug kopiert an die neue Zeit, ${v.mitPersonen ? 'mit' : 'ohne'} Personen (${v.titel})`, async () => {
