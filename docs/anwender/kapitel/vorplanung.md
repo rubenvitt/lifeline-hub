@@ -105,7 +105,9 @@ Planung hat höchstens 50 Programmpunkte.
 3. „Drucken / als PDF“ wählen. Jedes Blatt beginnt auf einer neuen Seite; der Druckkopf nennt
    die Planung.
 4. Für die Excel-Mappe im Reiter „Plan“ oben „Excel“ wählen. Die Datei heißt etwa
-   `schichtplan-stadtfest-2027-06-26.xlsx`, nach der Planung und dem Tag des Abrufs.
+   `schichtplan-stadtfest-2027-06-26.xlsx`, nach der Planung und dem Tag des Abrufs. Die Zeiten
+   stehen in der Schreibweise der Organisation; der Pfeil neben „Excel“ bietet „Taktisch“ und
+   „Datum und Uhrzeit“.
 
 Die Druckansicht ist ein fester Stand: Änderungen an der Planung holt „Neu laden“. „Zurück zur
 Planung“ führt zur Planung zurück.

@@ -6049,6 +6049,17 @@
               "$ref": "#/components/schemas/RecipientBody"
             },
             "description": "Die Kanaladressen, an die gesendet wird (1 bis 20, jede höchstens einmal)."
+          },
+          "time_notation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Zeitdarstellung",
+                "description": "Schreibweise der Zeiten in Betreff, Text, Fuß und PDF-Kopf (LLH-2435): fehlt oder leer =\nDarstellung des Einsatzes, sonst `taktisch` | `datum_uhrzeit` (400 bei anderem Wert). Der\nVersand speichert die aufgelöste Darstellung."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

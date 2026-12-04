@@ -1409,7 +1409,14 @@ anwendbar), „nicht geprüft" ist keins.
   Organisation vor Vorgabe (`wirksameZeitdarstellung`), die Gerätewahl liegt in
   `anzeige/zeitDarstellungStore.ts` (Profil „Darstellung auf diesem Gerät“, Sprungpalette).
   **Der Druck nimmt nie die Gerätewahl:** die Provider in `AnzeigeKonventionenContext.tsx` lassen
-  sie unter `useDruckModus` weg. Kein
+  sie unter `useDruckModus` weg. **Schreibweise eines Ausdrucks** (LLH-2435, Baustein
+  `anzeige/SchreibweiseWahl.tsx`, Typ `anzeige/schreibweise.ts`): eine Druckansicht mit eigener
+  Route steht in `components/druck/DruckVorschau` (Wahl in der Adresse `?schreibweise=` am Winkel
+  von `DruckKnopf`, damit der Seitenkopf einzeilig bleibt; Vorschau = Papier über
+  `DruckKonventionen`); der Druck an Ort und Stelle wählt am Pfeil von `DruckKnopf` bzw.
+  an den Abwandlungen des Nebenwegs aus `useDruckNebenwege` (`drucken(wahl)`, Wert in
+  `components/druck/druckSchreibweise.ts`, nur unter `useDruckModus`). Was als fertiges Bild nach
+  außen geht (Lageplan, Fernmeldeskizze), rendert unter `DruckKonventionen` mit der Wahl. Kein
   `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/zeitDarstellung.ts`
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
   Schuldmenge `OFFEN` leer (seit LLH-1061), auch für die Bausteine in `anzeige/` neben dem Kern
@@ -1419,7 +1426,7 @@ anwendbar), „nicht geprüft" ist keins.
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
   (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
-  wie gespeichert (LLH-2434). Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+  ebenso in der Schreibweise des Ausdrucks (LLH-2434, LLH-2435). Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`

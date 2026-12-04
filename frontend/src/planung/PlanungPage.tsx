@@ -99,7 +99,7 @@ export default function PlanungPage() {
   const ausgabe = useAusgabeNebenwege({
     druckPfad: planungDruckPfad(planungId ?? 0),
     schluessel: `planung-${planungId}`,
-    ladeMappe: () => loadPlanungMappe(planungId as number),
+    ladeMappe: (schreibweise) => loadPlanungMappe(planungId as number, schreibweise),
     dateiname: () => mappeDateiname(planung?.kopf.bezeichnung ?? '', `planung-${planungId}`),
     personalFrei: true,
   });

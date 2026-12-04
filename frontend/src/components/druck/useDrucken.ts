@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ladeOrganisation } from '../../api/organisation';
 import { globalKeys } from '../../api/queryKeys';
 import { oeffneDruckdialog } from './druckDialog';
+import { setzeDruckSchreibweise } from './druckSchreibweise';
+import type { Schreibweise } from '../../anzeige/schreibweise';
 
 type DruckZustand = 'bereit' | 'laedt' | 'fehler';
 
@@ -13,8 +15,11 @@ type DruckZustand = 'bereit' | 'laedt' | 'fehler';
 const LOGO_FRIST_MS = 3_000;
 
 interface Drucken {
-  /** Fordert den Druckdialog an; er öffnet sich, sobald der Druckkopf vollständig ist. */
-  drucken: () => void;
+  /**
+   * Fordert den Druckdialog an; er öffnet sich, sobald der Druckkopf vollständig ist. `schreibweise`
+   * (LLH-2435): die Zeiten dieses einen Drucks; Vorgabe die des Einsatzes.
+   */
+  drucken: (schreibweise?: Schreibweise) => void;
   zustand: DruckZustand;
   /** Lädt die Organisation nach einem Fehler neu. */
   wiederholen: () => void;
@@ -45,6 +50,7 @@ export function useDrucken({
   });
   const [anforderung, setAnforderung] = useState(0);
   const erledigt = useRef(0);
+  const schreibweise = useRef<Schreibweise>('einsatz');
   /**
    * Bereit heißt „Daten da", nicht „letzter Abruf gelungen": nach einem gescheiterten
    * HINTERGRUND-Refetch steht in TanStack v5 `isError`, `data` aber bleibt. Ein Fehler zählt nur,
@@ -92,6 +98,8 @@ export function useDrucken({
       .then(() => {
         if (abgebrochen) return;
         erledigt.current = anforderung;
+        // Unmittelbar vor dem Dialog: `beforeprint` rendert die Provider mit dieser Wahl.
+        setzeDruckSchreibweise(schreibweise.current);
         oeffneDruckdialog();
       });
     return () => {
@@ -100,7 +108,10 @@ export function useDrucken({
     };
   }, [anforderung, bereit, gescheitert]);
 
-  const drucken = useCallback(() => setAnforderung((n) => n + 1), []);
+  const drucken = useCallback((wahl: Schreibweise = 'einsatz') => {
+    schreibweise.current = wahl;
+    setAnforderung((n) => n + 1);
+  }, []);
   const { refetch } = organisation;
   const wiederholen = useCallback(() => void refetch(), [refetch]);
 

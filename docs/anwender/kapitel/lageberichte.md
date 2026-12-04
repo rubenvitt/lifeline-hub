@@ -103,6 +103,8 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
    erste Threema-ID, sonst ihre erste Mailadresse; eine Faxnummer wird immer selbst angekreuzt. Soll dieselbe Stelle den Bericht auf mehreren Wegen
    bekommen, die weitere Adresse dazu ankreuzen. Eine Adresse, an die diese Fassung schon ging,
    steht mit „gesendet“ da und ist nicht wählbar.
+   Unter „Schreibweise“ steht vorbelegt die des Einsatzes; „Taktisch“ oder „Datum und Uhrzeit“
+   gilt nur für diesen Versand, für Text wie PDF und auch beim erneuten Senden.
 
 3. „Senden“ wählen. Unter dem Berichtstext erscheint der Abschnitt „Versand“ mit einer Zeile je
    Adresse, ihrem Weg und ihrem Stand: „wartet“, „übergeben 14:32“, beim Fax „übergeben 14:32,

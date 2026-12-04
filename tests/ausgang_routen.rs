@@ -420,6 +420,71 @@ async fn senden_legt_je_empfaenger_einen_versand_an() {
     assert_eq!(l.as_array().unwrap().len(), 2);
 }
 
+/// LLH-2435: `time_notation` gilt für den Versand und wird aufgelöst gespeichert; ohne Wahl die
+/// Schreibweise des Einsatzes, ein unbekannter Wert ist 400.
+#[tokio::test]
+async fn senden_in_gewaehlter_schreibweise() {
+    let w = welt().await;
+    let lid = w.lagebericht(true).await;
+    let url = w.lb(&format!("/{lid}/deliveries"));
+    let body = |cid: &str, kanal: i64, wahl: Option<&str>| {
+        let mut b = json!({
+            "client_id": cid,
+            "recipients": [{ "channel_id": kanal }]
+        });
+        if let Some(wahl) = wahl {
+            b["time_notation"] = json!(wahl);
+        }
+        b.to_string()
+    };
+
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &url,
+        &w.admin,
+        Some(&body("s-1", w.kanaele[0], Some("iso"))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(w.anzahl().await, 0);
+
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &url,
+        &w.admin,
+        Some(&body("s-2", w.kanaele[0], Some("datum_uhrzeit"))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let betreff = v[0]["subject"].as_str().unwrap();
+    assert!(betreff.contains(':'), "{betreff}");
+
+    let (s, v) = anfrage(
+        &w.app,
+        "POST",
+        &url,
+        &w.admin,
+        Some(&body("s-3", w.kanaele[1], None)),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    let gespeichert: Vec<Option<String>> =
+        sqlx::query_scalar("SELECT zeitdarstellung FROM ausgang ORDER BY id")
+            .fetch_all(&w.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        gespeichert,
+        vec![
+            Some("datum_uhrzeit".to_owned()),
+            Some("taktisch".to_owned())
+        ]
+    );
+}
+
 #[tokio::test]
 async fn doppelklick_mit_gleicher_client_id_ein_versand() {
     let w = welt().await;

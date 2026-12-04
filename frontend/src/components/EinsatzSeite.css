@@ -40,6 +40,40 @@
   background-clip: padding-box;
 }
 
+/* Ab `md` kürzt der Einsatzname im Pfad, bevor der Titel in eine zweite Zeile bricht (LLH-2435,
+   gemessen in Gate 3 bei 1366 px, `kompakt`): eine Druckansicht mit „Zurück zu …“, „Neu laden“
+   und „Drucken / als PDF“ samt Winkel hatte bei einem Einsatznamen aus 33 Zeichen 6 px zu wenig,
+   und der Kopf wuchs von 44 auf 76 px. Der Pfad steht mit Basis 0 in der Titelzeile; beim Umbruch
+   zählt so nur seine kleinste Breite, danach wächst er bis zu seiner vollen. Kürzen darf nur ein
+   Eintrag ohne Link, also der Einsatzname, bis auf 6em: er bricht intern an jeder Stelle um,
+   zeigt aber nur seine erste Zeile mit Auslassung (eine Zeile mit `text-overflow` hätte als
+   kleinste Breite den ganzen Namen). Links behalten ihre
+   Trefffläche. Der volle Wortlaut steht im `title` (`Ortspfad`) und im Einsatz-Wechsler der
+   Kopfleiste, wie unter `md` (LFH-629). */
+@media (min-width: 768px) {
+  .lfh-seitenkopf__pfad {
+    flex: 1 1 0%;
+    min-width: min-content;
+    max-width: max-content;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol {
+    flex-wrap: nowrap;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li {
+    flex-shrink: 0;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:not(.ant-breadcrumb-separator):not(:has(a)) {
+    flex-shrink: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    word-break: break-all;
+    min-width: min(max-content, 6em);
+  }
+}
+
 /* Meta und Datenstand auf schmalem Schirm auf eigener Zeile (LFH-373, gemessen bei 390 px).
    In der Titelzeile schob die spät eintreffende Meta („8 Einträge") den Stand in eine neue
    Zeile, und alles darunter rückte 22 px. Die eigene Zeile hält der unsichtbare Platzhalter

@@ -126,6 +126,7 @@ impl Welt {
             betreff: "Lagebericht Nr. 1",
             inhalt: "Text",
             erstellt_von_id: self.benutzer_id,
+            darstellung: crate::zeitdarstellung::Zeitdarstellung::DatumUhrzeit,
         }
     }
 
@@ -163,6 +164,29 @@ async fn doppelte_client_id_liefert_denselben_versand() {
             .len(),
         2
     );
+}
+
+/// LLH-2435: die aufgelöste Schreibweise steht am Versand; ein Altbestand ohne Wert (NULL) und
+/// ein unlesbarer Wert folgen dem Einsatz.
+#[tokio::test]
+async fn schreibweise_steht_am_versand() {
+    use crate::zeitdarstellung::Zeitdarstellung;
+    let w = welt().await;
+    let v = w.anlegen("c1").await;
+    let mut conn = w.pool.acquire().await.unwrap();
+    let zeile = repo::load(&mut conn, w.einsatz_id, &v.id).await.unwrap();
+    assert_eq!(zeile.zeitdarstellung.as_deref(), Some("datum_uhrzeit"));
+    assert_eq!(zeile.darstellung(), Some(Zeitdarstellung::DatumUhrzeit));
+    for alt in [None, Some("einsatz")] {
+        sqlx::query("UPDATE ausgang SET zeitdarstellung = ? WHERE id = ?")
+            .bind(alt)
+            .bind(&v.id)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let zeile = repo::load(&mut conn, w.einsatz_id, &v.id).await.unwrap();
+        assert_eq!(zeile.darstellung(), None, "{alt:?}");
+    }
 }
 
 #[tokio::test]

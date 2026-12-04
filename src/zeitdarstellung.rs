@@ -110,6 +110,22 @@ where
     ))
 }
 
+/// Die Schreibweise einer Ausgabe nach außen (LLH-2435, Entscheidung Ruben 03.12.2026): Excel,
+/// CSV und Ausgang nennen ihre Zeiten in der Darstellung des Einsatzes, außer der Aufruf wählt
+/// eine. Auf dem Draht heißt „Einsatz“ ein fehlender oder leerer Wert, sonst steht dort die
+/// Darstellung wie in den Einstellungen (`taktisch`, `datum_uhrzeit`); Unbekanntes ist 400. Die
+/// Wahl am Gerät kennt der Server nicht und wirkt hier nie (E4).
+pub fn schreibweise_lesen(wert: Option<&str>) -> Result<Option<Zeitdarstellung>, AppError> {
+    match wert.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(s) => Zeitdarstellung::parse(s).map(Some).ok_or_else(|| {
+            AppError::Validation(format!(
+                "Unbekannte Schreibweise '{s}' (erlaubt: taktisch, datum_uhrzeit)"
+            ))
+        }),
+    }
+}
+
 /// Rolle „Uhrzeit“ für eine Wanduhrzeit ohne Datum (Wechselzeit eines Schichtmodells,
 /// LLH-1469): `0600` bzw. `06:00`. Sie ist kein Zeitpunkt (`src/uhrzeit.rs`) und braucht daher
 /// keine Zone, nur die Darstellung.
@@ -155,6 +171,20 @@ impl Zeitstil {
         }
     }
 
+    /// Derselbe Stil in der gewählten Schreibweise einer Ausgabe ([`schreibweise_lesen`]); ohne
+    /// Wahl bleibt die Darstellung, die der Stil trägt (die des Einsatzes bzw. der Organisation).
+    /// Die Zone bleibt immer.
+    #[must_use]
+    pub const fn mit_schreibweise(self, wahl: Option<Zeitdarstellung>) -> Self {
+        match wahl {
+            Some(darstellung) => Self {
+                darstellung,
+                ..self
+            },
+            None => self,
+        }
+    }
+
     fn markiert(
         &self,
         rolle: crate::zeitstellen::Zeitrolle,
@@ -191,6 +221,23 @@ impl Zeitstil {
             Zeitdarstellung::DatumUhrzeit => o.format("%H:%M").to_string(),
         };
         self.markiert(crate::zeitstellen::Zeitrolle::Uhrzeit, t, sichtbar)
+    }
+
+    /// Kalendertag eines Zeitpunkts ohne Uhrzeit, in der Zone: taktisch der Tagesteil der DTG
+    /// `10okt26`, sonst `10.10.26` — wie `datum` im Client (`zeitDarstellung.ts`). Für Spalten
+    /// „Tag“ einer Ausgabe (Schichtplan-Mappe, LLH-2435); ohne Marke, denn kein Text mit
+    /// Zeitstellen-Beilage nennt einen Tag allein.
+    pub fn datum(&self, t: DateTime<Utc>) -> String {
+        let o = t.with_timezone(&self.zone);
+        match self.darstellung {
+            Zeitdarstellung::Taktisch => format!(
+                "{}{}{}",
+                o.format("%d"),
+                MONATE_DTG[o.month0() as usize],
+                o.format("%y")
+            ),
+            Zeitdarstellung::DatumUhrzeit => o.format("%d.%m.%y").to_string(),
+        }
     }
 
     /// Rolle „Uhrzeit“ für eine Wanduhrzeit ohne Datum ([`wanduhrzeit`]), mit Marke, wenn der Stil
@@ -289,6 +336,43 @@ mod tests {
         assert_eq!(
             wanduhrzeit(Zeitdarstellung::DatumUhrzeit, u("0005")),
             "00:05"
+        );
+    }
+
+    /// LLH-2435: der Tag allein in beiden Darstellungen, in der Zone (wie `datum` im Client).
+    #[test]
+    fn datum_in_beiden_darstellungen_und_in_der_zone() {
+        assert_eq!(TAKTISCH.datum(utc("2026-10-10 12:30:00")), "10okt26");
+        assert_eq!(DATUM.datum(utc("2026-10-10 12:30:00")), "10.10.26");
+        assert_eq!(TAKTISCH.datum(utc("2026-12-31 23:30:00")), "01jan27");
+        assert_eq!(DATUM.datum(utc("2026-12-31 23:30:00")), "01.01.27");
+    }
+
+    /// LLH-2435: die Schreibweise einer Ausgabe. Ohne Wahl gilt die des Einsatzes, eine Wahl
+    /// ersetzt nur die Darstellung, nie die Zone; Unbekanntes ist 400.
+    #[test]
+    fn schreibweise_einer_ausgabe() {
+        assert_eq!(schreibweise_lesen(None).unwrap(), None);
+        assert_eq!(schreibweise_lesen(Some(" ")).unwrap(), None);
+        assert_eq!(
+            schreibweise_lesen(Some("taktisch")).unwrap(),
+            Some(Zeitdarstellung::Taktisch)
+        );
+        assert_eq!(
+            schreibweise_lesen(Some("datum_uhrzeit")).unwrap(),
+            Some(Zeitdarstellung::DatumUhrzeit)
+        );
+        assert!(matches!(
+            schreibweise_lesen(Some("einsatz")),
+            Err(AppError::Validation(_))
+        ));
+        let london = Zeitstil::new(chrono_tz::Europe::London, Zeitdarstellung::Taktisch);
+        assert_eq!(london.mit_schreibweise(None), london);
+        let gewaehlt = london.mit_schreibweise(Some(Zeitdarstellung::DatumUhrzeit));
+        assert_eq!(gewaehlt.zone, chrono_tz::Europe::London);
+        assert_eq!(
+            gewaehlt.zeitpunkt(utc("2026-10-10 12:30:00")),
+            "10.10.26 13:30"
         );
     }
 

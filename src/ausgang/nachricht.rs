@@ -79,15 +79,32 @@ pub fn ohne_fuss(inhalt: &str) -> &str {
     }
 }
 
+/// Zone und Schreibweise eines Versands (LLH-2435): die Zone des Einsatzes, die gewählte
+/// Darstellung, ohne Wahl die des Einsatzes. Die Darstellung des Ergebnisses wird mit dem Versand
+/// gespeichert (`ausgang.zeitdarstellung`).
+pub async fn versand_stil(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    wahl: Option<crate::zeitdarstellung::Zeitdarstellung>,
+) -> Result<crate::zeitdarstellung::Zeitstil, AppError> {
+    Ok(
+        crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id)
+            .await?
+            .mit_schreibweise(wahl),
+    )
+}
+
 /// Schnappschuss eines Lageberichts oder Befehls. 422, wenn die Fassung nicht freigegeben oder
 /// nicht die jüngste freigegebene ihrer Kette ist (Spec Abschnitt 3, „Quelle im richtigen
 /// Zustand“); `NotFound`, wenn sie nicht zum Einsatz gehört. Der Text wird aus der Fassung neu
-/// gerendert ([`dokument_repo::render_freigabe`]), nicht aus dem ETB gelesen.
+/// gerendert ([`dokument_repo::render_freigabe`]), nicht aus dem ETB gelesen; seine Zeiten,
+/// Betreff und Fuß stehen in `stil` ([`versand_stil`], LLH-2435).
 pub async fn schnappschuss_dokument<T: Dokumentart>(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     id: i64,
     absender: &Absenderzeile,
+    stil: &crate::zeitdarstellung::Zeitstil,
 ) -> Result<Schnappschuss, AppError> {
     let dok = dokument_repo::laden::<T>(&mut *conn, einsatz_id, id).await?;
     if dok.status != crate::vorlagendokument::STATUS_FREIGEGEBEN {
@@ -103,11 +120,11 @@ pub async fn schnappschuss_dokument<T: Dokumentart>(
         )));
     }
     let einsatz = einsatz_name(&mut *conn, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
-    // Derselbe Text wie im ETB, aber ohne die Marken der Zeitstellen-Beilage (LLH-2434): Mail und
-    // Fax tragen die Schreibweise des Einsatzes, wie sie im Wortlaut steht.
-    let render = crate::zeitstellen::ohne_marken(
+    // Derselbe Text wie im ETB, ohne die Marken der Zeitstellen-Beilage (LLH-2434): jede markierte
+    // Zeit steht in der Schreibweise des Versands (LLH-2435), der Rest wie im Wortlaut.
+    let render = crate::zeitstellen::in_schreibweise(
         &dokument_repo::render_freigabe::<T>(&mut *conn, einsatz_id, &dok).await?,
+        stil,
     );
     // Lagebericht und Befehl tragen keine eigene Nummer je Einsatz: die Nummer im Betreff ist
     // die Version der Kette (1, 2, …).
@@ -128,12 +145,13 @@ pub async fn schnappschuss_dokument<T: Dokumentart>(
 }
 
 /// Schnappschuss einer Nachforderung. 422 bei `zurueckgezogen` und `abgelehnt`; `NotFound`,
-/// wenn sie nicht zum Einsatz gehört.
+/// wenn sie nicht zum Einsatz gehört. Zeiten in `stil` ([`versand_stil`], LLH-2435).
 pub async fn schnappschuss_nachforderung(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     id: i64,
     absender: &Absenderzeile,
+    stil: &crate::zeitdarstellung::Zeitstil,
 ) -> Result<Schnappschuss, AppError> {
     use crate::nachforderung::{repo, NachforderungStatus};
     let n = repo::load(&mut *conn, id).await?;
@@ -150,7 +168,6 @@ pub async fn schnappschuss_nachforderung(
         ));
     }
     let einsatz = einsatz_name(&mut *conn, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
     let ziel = repo::ziel_name_tx(
         &mut *conn,
         einsatz_id,
@@ -161,7 +178,7 @@ pub async fn schnappschuss_nachforderung(
         },
     )
     .await?;
-    let text = repo::mail_text(&n, &einsatz, ziel.as_deref(), &stil);
+    let text = repo::mail_text(&n, &einsatz, ziel.as_deref(), stil);
     let jetzt = stil.zeitpunkt(Utc::now());
     Ok(Schnappschuss {
         betreff: format!(
@@ -278,17 +295,21 @@ pub struct PdfKopf {
     pub uebung: bool,
     /// Version der Kette bei Lagebericht und Befehl, für den Dateinamen.
     pub version: Option<i64>,
-    /// Zone und Darstellung des Einsatzes für die Zeit im Kopf (LLH-2278).
+    /// Zone des Einsatzes und Schreibweise des Versands für die Zeit im Kopf (LLH-2278,
+    /// LLH-2435).
     pub stil: crate::zeitdarstellung::Zeitstil,
 }
 
 /// Lädt den Kopf des PDFs. `absender_kennung` ohne Inhalt gilt als nicht gesetzt.
+/// `darstellung`: die Schreibweise des Versands (LLH-2435), damit die Zeit im Kopf zum
+/// Schnappschuss passt; `None` (Versand von vor Migration 0421) nimmt die des Einsatzes.
 pub async fn pdf_kopf_laden(
     pool: &SqlitePool,
     einsatz_id: i64,
     quelle: QuelleArt,
     quelle_id: i64,
     absender_kennung: Option<&str>,
+    darstellung: Option<crate::zeitdarstellung::Zeitdarstellung>,
 ) -> Result<PdfKopf, AppError> {
     let mut conn = pool.acquire().await?;
     let (einsatz, art, org): (String, String, String) = sqlx::query_as(
@@ -318,7 +339,7 @@ pub async fn pdf_kopf_laden(
         .map(str::trim)
         .filter(|k| !k.is_empty())
         .map_or(org, str::to_string);
-    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
+    let stil = versand_stil(&mut conn, einsatz_id, darstellung).await?;
     Ok(PdfKopf {
         absender,
         einsatz,
@@ -493,6 +514,8 @@ mod tests {
         assert_eq!(ohne_fuss("ohne Fuß"), "ohne Fuß");
     }
 
+    const STIL: crate::zeitdarstellung::Zeitstil = crate::zeitdarstellung::Zeitstil::VORGABE;
+
     fn absender() -> Absenderzeile {
         Absenderzeile {
             name: "Erika Muster".into(),
@@ -577,16 +600,18 @@ mod tests {
         .id;
         freigeben::<Lagebericht>(&w, neu).await;
         let mut conn = w.pool.acquire().await.unwrap();
-        let err = schnappschuss_dokument::<Lagebericht>(&mut conn, w.einsatz_id, alt, &absender())
-            .await
-            .unwrap_err();
+        let err =
+            schnappschuss_dokument::<Lagebericht>(&mut conn, w.einsatz_id, alt, &absender(), &STIL)
+                .await
+                .unwrap_err();
         assert!(
             matches!(err, crate::error::AppError::UnprocessableEntity(_)),
             "{err:?}"
         );
-        let s = schnappschuss_dokument::<Lagebericht>(&mut conn, w.einsatz_id, neu, &absender())
-            .await
-            .unwrap();
+        let s =
+            schnappschuss_dokument::<Lagebericht>(&mut conn, w.einsatz_id, neu, &absender(), &STIL)
+                .await
+                .unwrap();
         assert!(
             s.betreff
                 .starts_with("Lagebericht Nr. 2 – Hochwasser Süd – Stand "),
@@ -599,12 +624,71 @@ mod tests {
             .contains("\n\n-- \nHochwasser Süd\nErika Muster (S3)\nGesendet mit Lifeline Hub, "));
     }
 
+    /// LLH-2435: der Schnappschuss steht ganz in der Schreibweise des Versands: Betreff, die
+    /// markierten Zeiten im Wortlaut und der Fuß; ohne Wahl in der des Einsatzes.
+    #[tokio::test]
+    async fn schnappschuss_in_der_schreibweise_des_versands() {
+        use crate::zeitdarstellung::Zeitdarstellung;
+        let w = welt().await;
+        let id = entwurf::<Lagebericht>(&w, "freitext").await;
+        freigeben::<Lagebericht>(&w, id).await;
+        let mut conn = w.pool.acquire().await.unwrap();
+        let einsatz = versand_stil(&mut conn, w.einsatz_id, None).await.unwrap();
+        assert_eq!(einsatz.darstellung, Zeitdarstellung::Taktisch);
+        let taktisch = schnappschuss_dokument::<Lagebericht>(
+            &mut conn,
+            w.einsatz_id,
+            id,
+            &absender(),
+            &einsatz,
+        )
+        .await
+        .unwrap();
+        assert!(
+            taktisch.betreff.ends_with("Stand 021200jun26"),
+            "{}",
+            taktisch.betreff
+        );
+        let datum = versand_stil(&mut conn, w.einsatz_id, Some(Zeitdarstellung::DatumUhrzeit))
+            .await
+            .unwrap();
+        assert_eq!(datum.zone, einsatz.zone);
+        let s =
+            schnappschuss_dokument::<Lagebericht>(&mut conn, w.einsatz_id, id, &absender(), &datum)
+                .await
+                .unwrap();
+        assert!(s.betreff.ends_with("Stand 02.06.26 12:00"), "{}", s.betreff);
+        assert!(!crate::zeitstellen::hat_marken(&s.inhalt));
+        assert!(!s.inhalt.contains("jun26"), "{}", s.inhalt);
+        // Sendezeit im Fuß „TT.MM.JJ HH:MM“.
+        let fuss = s.inhalt.trim_end().rsplit(", ").next().unwrap().as_bytes();
+        assert!(
+            fuss.len() == 14 && fuss[2] == b'.' && fuss[11] == b':',
+            "{}",
+            s.inhalt
+        );
+        // Am Einsatz umgestellt: ohne Wahl folgt der Versand dem Einsatz.
+        sqlx::query(
+            "INSERT INTO einsatz_einstellungen (einsatz_id, zeitdarstellung) VALUES (?, 'datum_uhrzeit')",
+        )
+        .bind(w.einsatz_id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        let einsatz = versand_stil(&mut conn, w.einsatz_id, None).await.unwrap();
+        assert_eq!(einsatz.darstellung, Zeitdarstellung::DatumUhrzeit);
+        let gewaehlt = versand_stil(&mut conn, w.einsatz_id, Some(Zeitdarstellung::Taktisch))
+            .await
+            .unwrap();
+        assert_eq!(gewaehlt.darstellung, Zeitdarstellung::Taktisch);
+    }
+
     #[tokio::test]
     async fn entwurf_ist_422() {
         let w = welt().await;
         let id = entwurf::<Befehl>(&w, "befehl_lad").await;
         let mut conn = w.pool.acquire().await.unwrap();
-        let err = schnappschuss_dokument::<Befehl>(&mut conn, w.einsatz_id, id, &absender())
+        let err = schnappschuss_dokument::<Befehl>(&mut conn, w.einsatz_id, id, &absender(), &STIL)
             .await
             .unwrap_err();
         assert!(
@@ -753,7 +837,7 @@ mod tests {
         .await
         .unwrap();
         let mut conn = w.pool.acquire().await.unwrap();
-        let s = schnappschuss_nachforderung(&mut conn, w.einsatz_id, n.id, &absender())
+        let s = schnappschuss_nachforderung(&mut conn, w.einsatz_id, n.id, &absender(), &STIL)
             .await
             .unwrap();
         assert_eq!(s.betreff, "Nachforderung: 2× RTW – Hochwasser Süd");
@@ -769,7 +853,7 @@ mod tests {
             .await
             .unwrap();
         let mut conn = w.pool.acquire().await.unwrap();
-        let err = schnappschuss_nachforderung(&mut conn, w.einsatz_id, n.id, &absender())
+        let err = schnappschuss_nachforderung(&mut conn, w.einsatz_id, n.id, &absender(), &STIL)
             .await
             .unwrap_err();
         assert!(

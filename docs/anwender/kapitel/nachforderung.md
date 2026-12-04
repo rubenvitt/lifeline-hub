@@ -303,7 +303,7 @@ Für Einsatzleitung und Führungspersonal:
 1. An der Karte das Menü ⋮ öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen; vorbelegt ist der Adressat der
    Nachforderung mit einer Adresse, wenn er eine hat: sein erster Matrix-Raum, sonst seine erste
-   Mailadresse.
+   Mailadresse. „Schreibweise“ wie beim Lagebericht.
 3. „Senden“ wählen. An der Karte zeigt der Abschnitt „Versand“ je Adresse den Stand und
    „Erneut senden“. Eine Adresse, an die die Nachforderung schon ging, steht im Dialog mit
    „gesendet“; mit unverändertem Text lehnt die App einen zweiten Versand dorthin ab, nach einer

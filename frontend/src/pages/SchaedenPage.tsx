@@ -49,6 +49,7 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { modulName } from '../einsatz/modulRegistry';
 import { useCsvExport } from '../components/useCsvExport';
+import { schreibweiseVarianten } from '../components/schreibweiseVarianten';
 import { useListenGedaechtnis } from '../components/listenGedaechtnis';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { Status } from '../components/instrument/Status';
@@ -422,7 +423,9 @@ export default function SchaedenPage() {
             key: 'csv',
             label: 'CSV exportieren',
             laeuft: csvExport.laeuft,
-            onWahl: csvExport.exportieren,
+            onWahl: () => csvExport.exportieren(),
+            // Erfassungszeit in der Schreibweise des Einsatzes oder einer festen (LLH-2435).
+            varianten: schreibweiseVarianten('der CSV-Datei', csvExport.exportieren),
           },
         ],
       }}

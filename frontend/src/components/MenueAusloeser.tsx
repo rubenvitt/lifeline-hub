@@ -69,6 +69,16 @@ export interface MenueAusloeserProps<K extends string = string> {
    * und einem Winkel. `zugaenglicherName` bleibt der vorgelesene Name.
    */
   label?: string;
+  /**
+   * Nur ein Winkel statt ⋮, als zweiter Teil eines geteilten Knopfs (Spielarten eines Nebenwegs,
+   * LLH-2435): sekundäre Knopfgestalt, damit er sich in `Space.Compact` an den Knopf davor fügt.
+   */
+  winkel?: true;
+  /**
+   * Der Eintrag, der gerade gilt (Schreibweise einer Druckansicht, LLH-2435): das Menü hebt ihn
+   * als gewählt hervor. Ohne ihn ist das Menü eine reine Aktionsliste.
+   */
+  gewaehlt?: K;
 }
 
 export function MenueAusloeser<K extends string = string>({
@@ -79,6 +89,8 @@ export function MenueAusloeser<K extends string = string>({
   laeuft,
   onOffenAenderung,
   label,
+  winkel,
+  gewaehlt,
 }: MenueAusloeserProps<K>) {
   const [offen, setOffen] = useState(false);
   const isLeer = eintraege.length === 0;
@@ -127,6 +139,7 @@ export function MenueAusloeser<K extends string = string>({
         onOpenChange={setOffen}
         menu={{
           items: menueEintraege(eintraege),
+          ...(gewaehlt != null ? { selectable: true, selectedKeys: [gewaehlt] } : {}),
           // Zuordnung am Menü, nicht je Eintrag: die Einträge bleiben reine Beschreibung.
           onClick: ({ key }) => onWahl(key as K),
         }}
@@ -139,6 +152,17 @@ export function MenueAusloeser<K extends string = string>({
               <IconChevronRunter />
             </span>
           </Button>
+        ) : winkel ? (
+          <Button
+            disabled={gesperrt}
+            loading={laeuft}
+            aria-label={zugaenglicherName}
+            icon={
+              <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                <IconChevronRunter />
+              </span>
+            }
+          />
         ) : (
           <Button
             type="text"

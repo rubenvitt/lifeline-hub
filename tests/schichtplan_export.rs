@@ -215,6 +215,20 @@ async fn einsatz_export_und_erneutes_einlesen_aendern_nichts() {
     let (s, v) = einlesen(&app, &admin, anderer, "import/preview", &mappe).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["zaehlung"]["aenderungen"], 0, "{}", v["zaehlung"]);
+
+    // LLH-2435: Die Schreibweise ändert nur die lesbaren Blätter; „Austausch“ bleibt ISO, die
+    // Mappe liest sich weiter ohne Änderung ein. Ein unbekannter Wert ist 400.
+    for wahl in ["taktisch", "datum_uhrzeit"] {
+        let uri = format!("{}/export?time_notation={wahl}", pfad(e));
+        let (s, _, mappe) = load(&app, &uri, &admin).await;
+        assert_eq!(s, StatusCode::OK, "{wahl}");
+        let (s, v) = einlesen(&app, &admin, e, "import/preview", &mappe).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        nur_unveraendert(&v, anzahl);
+    }
+    let uri = format!("{}/export?time_notation=iso", pfad(e));
+    let (s, _, _) = load(&app, &uri, &admin).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
