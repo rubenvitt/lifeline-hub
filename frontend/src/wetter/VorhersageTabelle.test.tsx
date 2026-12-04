@@ -179,6 +179,20 @@ describe('VorhersageTabelle', () => {
     expect(within(zeilen(container)[0]).queryByText('Sturmböen')).toBeNull();
   });
 
+  it('Marken tragen Wörter: ihre Zelle steht in der Textschrift, nicht in der Zahlenschrift', () => {
+    const marken = { 1: { marken: [dwdWarnkriterium.sturmboeen] } };
+    const breit = zeige(bloecke(8, marken));
+    const zeile = zeilen(breit.container)[1];
+    const zahl = (zeile.children[1] as HTMLElement).style.fontFamily;
+    const wind = (zeile.children[4] as HTMLElement).style.fontFamily;
+    expect(zahl).not.toBe(wind);
+    expect((zeile.children[6] as HTMLElement).style.fontFamily).toBe(wind);
+    breit.unmount();
+    const schmal = zeige(bloecke(8, marken), true);
+    const folge = schmal.container.querySelector('[data-lfh="wetter-block-marken"] td');
+    expect((folge as HTMLElement).style.fontFamily).toBe(wind);
+  });
+
   describe('Balken auf fester Skala', () => {
     it('Regen: halb bei 20 mm, voll und nicht darüber bei 60 mm', () => {
       const { container } = zeige(bloecke(8, { 0: { regenMm: 20 }, 1: { regenMm: 60 } }));

@@ -143,6 +143,12 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
     ...zahl,
   };
   const links: CSSProperties = { ...zelle, textAlign: 'left' };
+  /** Marken tragen Wörter: Textschrift, die Zahlenschrift bleibt Zahl und Zeit (ADR-0094). */
+  const markenZelle: CSSProperties = {
+    ...links,
+    ...schriftStil('textKlein'),
+    whiteSpace: 'normal',
+  };
   const kopfZelle: CSSProperties = {
     paddingBlock: token.paddingXS,
     paddingInline: polster,
@@ -245,14 +251,14 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
           {mitBalken(block.boeenKmh, zahlText(block.boeenKmh, 0), BOEEN_VOLL_KMH)}
         </td>
         {!markenDarunter && (
-          <td style={{ ...links, whiteSpace: 'normal' }}>
+          <td style={markenZelle}>
             {block.marken.length > 0 && <span style={markenReihe}>{marken(block)}</span>}
           </td>
         )}
       </tr>,
       mitFolgezeile && (
         <tr key={`${block.beginn}-marken`} data-lfh="wetter-block-marken">
-          <td colSpan={spalten} style={{ ...links, whiteSpace: 'normal', paddingBlockStart: 0 }}>
+          <td colSpan={spalten} style={{ ...markenZelle, paddingBlockStart: 0 }}>
             <span style={markenReihe}>{marken(block)}</span>
           </td>
         </tr>
