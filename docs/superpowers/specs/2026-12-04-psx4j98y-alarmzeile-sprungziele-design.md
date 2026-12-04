@@ -46,8 +46,9 @@ am Hinweis.
 Über der eingegrenzten Liste steht das Band „Gefiltert · Sofortmeldungen · Filter zurücksetzen“
 (Baustein `Filterhinweis`, wie „für Stelle“ bei den Nachforderungen). Ist es genau ein Treffer, ist
 seine Karte hervorgehoben und einmal ins Bild gerollt; bei den Aufträgen ist er gewählt, sodass
-Quittieren und „Vollzug melden“ rechts stehen. Die Handlung steht an jeder Karte schon heute
-(Bestätigen, Erledigt, Status weiterschalten, Lagezustand setzen); daran ändert sich nichts.
+Quittieren und „Vollzug melden“ rechts stehen. Die Handlung steht an der Karte schon heute
+(Bestätigen, Erledigt, Status weiterschalten, Lagezustand setzen); die Karten selbst ändert diese
+Aufgabe nicht. Eine Ausnahme davon ist offen, siehe „Offene Frage“.
 
 ## Ansätze
 
@@ -148,7 +149,8 @@ Gesperrte Ziele bleiben ohne Link (`istSprungGesperrt`). Die übrigen Arten änd
 - **Server:** `GET /api/incidents/{id}/reports` bekommt den optionalen Parameter
   `bestaetigung_ueberfaellig` (`true`; deutsch wie `phase` und `richtung` desselben Typs). Er fügt
   der Bedingung die Regel des Zählers hinzu: Pflicht, unbestätigt, Frist abgelaufen oder eskaliert,
-  aus denselben SQL-Bausteinen wie `meldung::repo::zaehlen`, nicht als zweite Formulierung. Er
+  als ein SQL-Baustein, den auch `meldung::repo::kennzahlen` nutzt (dort steht die Bedingung heute
+  ausgeschrieben), nicht als zweite Formulierung. Er
   verbindet sich mit `phase`, `richtung` und der Geräte-Einschränkung wie jeder andere Filter. Das
   Frontend ruft ihn mit `phase=abgeschlossen` (erste Seite; mehr als eine Seite erledigter,
   unbestätigter Meldungen ist kein Fall, den die Liste tragen muss). Keine Migration, kein neues
@@ -207,6 +209,25 @@ Gruppe „Fällig“ auch getragene Fristen zeigt, ändert diese Aufgabe nicht.
 - e2e, ein Fall: Überblick, Klick auf „1 Sofortmeldung“, Band und hervorgehobene Karte, „Bestätigen“,
   Liste nennt „Keine offenen Sofortmeldungen“.
 
+## Offene Frage: „n dringend“ und Sofortmeldungen ohne Bestätigungspflicht
+
+Gefunden beim Gegenlesen. „n dringend“ zählt offene, unbestätigte dringende Meldungen. „Bestätigen“
+gibt es an der Karte nur bei Bestätigungspflicht, und die ist nur bei Sofortmeldungen vorbelegt
+(dort abwählbar). Eine dringende Meldung verlässt die Zahl deshalb erst mit „erledigt“. Die Karte
+zeigt als Knopf den nächsten Statusschritt: „Sichten“ (neu), „Bearbeitung beginnen“ (gesichtet),
+„Als erledigt melden“ (in Bearbeitung); bei einer neuen oder gesichteten Meldung steht „Als erledigt
+melden“ im ⋮. Nach der Regel genügt ein Datensatz nicht, an dem die Handlung erst gesucht werden
+muss.
+
+- **a (Empfehlung): Die Karte bleibt.** Der Knopf an der Karte ist der nächste Schritt der
+  Bearbeitung, und das ist die Handlung, die eine dringende Meldung verlangt; „erledigt“ ist ihr
+  Ende, nicht ihr erster Griff. Zeile 3 der Bestandsaufnahme gilt mit der eingegrenzten Liste als
+  erfüllt. Ob „n dringend“ besser nur ungesichtete zählt (dann löste „Sichten“ den Eintrag), ist
+  eine Frage an die Zählregel und wird eine Folgeaufgabe.
+- **b: Unter `nur=dringend` und `nur=sofort` steht „Als erledigt melden“ zusätzlich als Knopf.**
+  Löst den Eintrag mit einem Klick, aber die Karte sähe je nach Eingrenzung anders aus und lüde
+  dazu ein, eine dringende Meldung ungesichtet abzuhaken.
+
 ## Entscheidungen des Bauenden (in der Abstimmung nicht einzeln besprochen)
 
 Zum Prüfen beim Lesen:
@@ -218,6 +239,9 @@ Zum Prüfen beim Lesen:
 4. Der Serverparameter heißt `bestaetigung_ueberfaellig` und wirkt als Filter neben `phase`.
 5. `bezugTraeger` zieht nach `erinnerung/amBezug.ts` um.
 6. Eine neue ADR hält die Entscheidung fest.
+7. Das Band steht nur bei gesetztem `nur`; die Wahl des ersten kritischen Abschnitts ist eine
+   Vorwahl beim Ankommen, kein Zwang danach; am Handy öffnet ein einzelner Auftragstreffer nicht
+   von selbst das Detail; „einmal ins Bild rollen“ gilt je Ankunft.
 
 ## Dem Bauenden überlassen
 
