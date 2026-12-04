@@ -5690,8 +5690,11 @@ test('Personenansicht: alle Ziele der vier Paneele halten 30 / 48 / 72 px, Entla
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/personal/${epId}`, dichte);
-    // Datenanker: die Einheit steht aufgelöst, die Zeitachse geladen.
-    await expect(knopf('Einheit bearbeiten')).toHaveText(/Messeinheit Ansicht/);
+    // Datenanker: die Einheit steht aufgelöst, die Zeitachse geladen. Die Einheit ist ein
+    // Verweis auf ihre Ansicht, der Stift daneben bearbeitet (LLH-2275).
+    const einheitVerweis = main.getByRole('link', { name: 'Messeinheit Ansicht', exact: true });
+    await expect(einheitVerweis).toBeVisible();
+    await expect(knopf('Einheit bearbeiten')).toBeVisible();
     await expect(knopf('Nachtragen')).toBeVisible();
 
     const entlassen = knopf(`${KRAFT_ANSICHT} entlassen`);
@@ -5700,6 +5703,7 @@ test('Personenansicht: alle Ziele der vier Paneele halten 30 / 48 / 72 px, Entla
       ['Status', knopf(`Status von ${KRAFT_ANSICHT} ändern`)],
       ['Einsatzfunktion', knopf(`Funktion zu ${KRAFT_ANSICHT} eintragen`)],
       ['Einheit', knopf('Einheit bearbeiten')],
+      ['Einheit (Verweis)', einheitVerweis],
       ['Fahrzeug', knopf('Fahrzeug eintragen')],
       ['Unfallhilfsstelle', knopf('Unfallhilfsstelle eintragen')],
       ['Position', knopf('Position eintragen')],
