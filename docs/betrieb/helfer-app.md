@@ -214,8 +214,9 @@ vorbereiten“), Alpha-Tags nie. Er
 - setzt die Texte aus `ios/Helfer/Store/` (Beschreibung, Werbetext, Schlüsselwörter,
   Support-URL; Untertitel und Datenschutz-URL an den App-Infos; ab der zweiten Version
   „Neuerungen“ aus `neuerungen.txt`);
-- füllt leere Review-Notizen mit der Vorlage `review-notizen.txt`, überschreibt aber nie
-  vorhandene;
+- füllt leere Review-Notizen mit der Vorlage `review-notizen.txt` und setzt dabei den Zugang aus
+  dem Geheimnis `HELFER_REVIEW_ZUGANG` ein (fehlt es, bleibt der Platzhalter stehen), überschreibt
+  aber nie vorhandene;
 - reicht **nicht** ein. Die Zusammenfassung des Laufs nennt die Schritte von Hand.
 
 Liegt die Version schon bei Apple (in Prüfung, wartet auf Freigabe) oder war sie im Store, ändert
@@ -225,17 +226,48 @@ einen Stand nur, wenn sich die Version der App ändert.
 
 **Einreichen (je Version, von Hand):**
 
-1. Auf einem Testserver mit eingeschalteter Ortung eine Helfer-Einladung erzeugen (Gültigkeit
-   72 Stunden, [Helfer anmelden](../anwender/kapitel/helfer-anmelden.md)). Die Review richtet die
-   App mit „Adresse eingeben“ ein und meldet sich über „Code eingeben“ an (Schritte in
-   `review-notizen.txt`); ein Org-QR bräuchte zusätzlich die Freischaltung durch einen Admin.
-2. App Store Connect → Lifeline Helfer → Version: in den Review-Notizen die Zeile `Zugang: <…>`
-   durch Serveradresse und Code ersetzen; Kontaktdaten der App-Review prüfen.
-3. „Zur Prüfung einreichen“. Während der Prüfung den Testserver mehrmals am Tag ansehen und
-   wartende Helfer bestätigen: die Review kommt sonst nicht über „Wartet auf Bestätigung“
-   hinaus. Läuft die Einladung ab, bevor Apple prüft, eine neue erzeugen und die Notiz ändern.
-   Einen Zugang ohne diesen Handgriff klärt LLH-2405.
-4. Nach bestandener Prüfung gibt Apple die Version selbst frei.
+1. App Store Connect → Lifeline Helfer → Version: Review-Notizen und Kontaktdaten der App-Review
+   prüfen. Neu gefüllte Notizen tragen den Zugang schon (Zeile `Zugang: …`); steht dort noch der
+   Platzhalter `Zugang: <…>`, fehlt das Geheimnis `HELFER_REVIEW_ZUGANG` (unten).
+2. „Zur Prüfung einreichen“. Während der Prüfung ist nichts zu tun: der Testserver bestätigt
+   Geräte, die sich mit dem Review-Zugang anmelden, selbst und schickt ihnen einen
+   Beispielauftrag.
+3. Nach bestandener Prüfung gibt Apple die Version selbst frei.
+
+**Review-Zugang einrichten (einmalig, LLH-2405,
+[ADR-0157](../architektur/entscheidungen/ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).**
+Der Zugang ist ein Startschalter eines **Testservers**, nie eines Servers im Echtbetrieb: Mit ihm
+hält der Server einen Einsatz „App-Review (Testzugang)“ mit der Einheit „Review-Team“ und einer
+Einladung ohne Ablauf, bestätigt Geräte dieser Einladung nach wenigen Sekunden selbst und schickt
+ihnen rund eine halbe Minute später einen Beispielauftrag. Andere Einladungen und Einsätze
+desselben Servers bestätigt weiter nur die Einsatzleitung. Der Review-Einsatz wird nie an einen
+Hub gespiegelt.
+
+1. Einen Code wählen: acht Zeichen aus dem Alphabet der Einladungscodes (Ziffern und
+   Großbuchstaben ohne `I`, `L`, `O`, `U`; `src/geraet/code.rs`), frei gewählt und sonst nirgends
+   benutzt.
+2. Am Testserver `LIFELINE_REVIEW_ZUGANG_CODE=<Code>` setzen und neu starten. Der Server meldet
+   beim Start „Review-Zugang aktiv“ und legt Einsatz, Einheit und Einladung an; er braucht dafür
+   einen System-Admin. Ein Wert, der kein Einladungscode ist, bricht den Start ab.
+3. Am selben Server „Ortung im Einsatz“ der Organisation einschalten
+   ([Org-Schalter](#org-schalter-ortung-einschalten)) und mit `--ios-push` starten, damit die
+   Review Ortung und Mitteilungen sieht.
+4. Das Geheimnis für die Notizen anlegen, eine Zeile mit Serveradresse und Code:
+
+   ```sh
+   gh secret set HELFER_REVIEW_ZUGANG --repo rubenvitt/lifeline-hub --env signatur
+   # Eingabe: https://<testserver> · Code XXXX-XXXX
+   ```
+
+5. Einmal von Hand, weil das Skript vorhandene Notizen nie überschreibt: in App Store Connect die
+   Review-Notizen einer schon angelegten Version und die Notiz unter TestFlight →
+   **Beta-App-Review** auf den Stand von `ios/Helfer/Store/de-DE/review-notizen.txt` mit dieser
+   Zeile bringen.
+
+Abschalten: Variable entfernen und neu starten; der Server widerruft die Einladung beim Start.
+Code wechseln: neuen Wert setzen, neu starten, Geheimnis und Notizen nachziehen. Der Code steht
+nur in der Umgebung des Testservers und im Geheimnis, nie im Repo; der Server speichert nur seinen
+Hash.
 
 **Einmalig zur ersten Version:**
 
@@ -313,9 +345,9 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 3. Für „Extern“ (legt der erste Beta-Lauf selbst an): in App Store Connect, Helfer-App →
    TestFlight → **Testinformationen** Beschreibung (Text unter [iOS-App](ios-app.md),
    „Helfer-App“), Feedback-Mail, Kontakt und Datenschutz-URL eintragen; ohne sie lehnt Apple das
-   Einreichen ab und `verteilen` wird rot. Unter **Beta-App-Review** einen Zugang hinterlegen:
-   eine Einladung eines Testservers (höchstens 72 Stunden gültig) mit Server und Code in der
-   Notiz; bei einer Ablehnung wegen eines abgelaufenen Codes neu erzeugen.
+   Einreichen ab und `verteilen` wird rot. Unter **Beta-App-Review** den festen Zugang hinterlegen:
+   Serveradresse und Code des Review-Zugangs ([App Store](#app-store-iphone), „Review-Zugang
+   einrichten“); er läuft nicht ab.
 4. Den öffentlichen Link der Gruppe „Extern“ (Zusammenfassung von `verteilen`, oder App Store
    Connect → TestFlight → „Extern“) in `HELFER_TESTFLIGHT_LINK`
    (`frontend/src/geraet/helferBezug.ts`) eintragen. Erledigt (LLH-2400):
@@ -323,7 +355,7 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
    „iPhone: über TestFlight“.
 5. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die
-   Helfer-App kommen keine neuen hinzu ([Environments](environments.md)).
+   Helfer-App kommt nur `HELFER_REVIEW_ZUGANG` hinzu (optional, [Environments](environments.md)).
 6. App Store: [App Store](#app-store-iphone), „Einmalig zur ersten Version“.
 7. Das Tag-Ruleset muss die Kanal-Tags `android-helfer-alpha`, `android-helfer-beta`,
    `android-helfer-stabil` ausnehmen, sonst kann der erste Lauf die Kanal-Releases nicht anlegen

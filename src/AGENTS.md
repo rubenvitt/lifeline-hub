@@ -907,6 +907,23 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   Verfall nach `POSITION_ALTER_MAX`): kein SQL dort, nichts auf der Platte. Kein Log mit Name,
   Telefon, Qualifikationen, Koordinaten, `daten` oder Kennung.
 
+## Backend — Review-Zugang der Helfer-App (LLH-2405, ADR-0157)
+
+Startschalter `--review-zugang-code` eines Testservers; mit ihm hält `src/helfer/review_zugang.rs`
+Review-Einsatz, Einheit und Einladung und bestätigt Kopplungen dieser Einladung selbst. Regeln und
+Prüfung:
+[ADR-0157](../docs/architektur/entscheidungen/ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md);
+Betrieb: `docs/betrieb/helfer-app.md`, „Review-Zugang einrichten“.
+
+- **Die Marke `helfer_einladung.review_zugang` und der Aufruf von `bestaetigung::bestaetigen`
+  außerhalb der Leitungsroute stehen nur in `review_zugang.rs`.** Wer dort etwas ändert, hält die
+  Prüfung der Herkunft (`is_review_kopplung`: Schalter an, Marke, Code-Hash des Schalters, nicht
+  widerrufen, derselbe Einsatz) vor jeder Bestätigung und jedem Beispielauftrag.
+- **Eine Abfrage, die Einsätze aus der Instanz gibt (Spiegel, Führungsakte, Hinweis, Archiv an den
+  Hub), nimmt `einsatz::verlaesst_instanz_sql!`**, nie eine eigene Bedingung auf `demo_import`.
+- **Der Code steht in keinem Log und keiner Fehlermeldung**; der Schalter trägt nur seinen Hash
+  (`Schalter`, `Debug` nennt nur an oder aus).
+
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in

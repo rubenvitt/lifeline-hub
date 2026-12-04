@@ -66,3 +66,11 @@ Ablauf; Alpha und Beta bleiben bei TestFlight. Jede Store-Version kostet einen H
 erreichen den Store nicht. Support-URL ist die Seite „Helfer-App“ der Website (LLH-2385) mit einem Abschnitt „Hilfe“, dazu
 kommt eine Datenschutzseite der App.
 Einen Review-Zugang ohne Handbestätigung klärt eine Folgeaufgabe.
+
+## Nachtrag
+
+04.12.2026, LLH-2405: Der Zugang der Review ist kein frischer 72-Stunden-Zugang mehr, sondern der
+stehende Review-Zugang eines Testservers
+([ADR-0157](ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).
+Das Skript setzt ihn aus dem Geheimnis `HELFER_REVIEW_ZUGANG` in leere Review-Notizen; die Regeln
+oben bleiben: eingereicht wird von Hand, vorhandene Notizen überschreibt das Skript nicht.
