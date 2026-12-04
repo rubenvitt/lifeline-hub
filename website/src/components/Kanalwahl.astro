@@ -1,0 +1,85 @@
+---
+/**
+ * Kanalwahl der Seite „Helfer-App“ (LLH-2385, LLH-2406): Hinweis und die Knöpfe Stabil, Beta,
+ * Alpha. Ohne App-Store-Link steht sie im Paneel „Android“; mit Link über beiden Paneelen
+ * (`frei`), weil die Wahl dann auch den Weg des iPhones bestimmt. Die Knöpfe bedient das Skript
+ * der Seite (`data-kanalwahl`, `data-kanal-wahl`); ohne Skript bleiben sie verborgen. Gedruckt
+ * wird die Wahl nicht.
+ */
+interface Props {
+  kanaele: { kanal: string; name: string }[];
+  vorgabe: string;
+  /** Über den Paneelen: eigener Rahmen, der an das Fugenraster darunter anschließt. */
+  frei?: boolean;
+}
+const { kanaele, vorgabe, frei = false } = Astro.props;
+---
+
+<div class:list={['kanal-kopf', { frei }]}>
+  <p class="hinweis">Den Kanal wählen, auf dem der Server der Organisation läuft.</p>
+  <div class="kanalwahl" role="group" aria-label="Kanal" data-kanalwahl hidden>
+    {
+      kanaele.map((k) => (
+        <button type="button" data-kanal-wahl={k.kanal} aria-pressed={String(k.kanal === vorgabe)}>
+          {k.name}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .kanal-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--lfh-linie);
+  }
+  .kanal-kopf.frei {
+    border: 1px solid var(--lfh-linie);
+    border-bottom: 0;
+    background: var(--lfh-paneel);
+  }
+  .hinweis {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--lfh-gedaempft);
+  }
+  .kanalwahl {
+    display: flex;
+    gap: 1px;
+    background: var(--lfh-linie);
+    border: 1px solid var(--lfh-steuer-rahmen);
+  }
+  .kanalwahl[hidden] {
+    display: none;
+  }
+  .kanalwahl button {
+    min-height: 36px;
+    min-width: 72px;
+    padding: 0 14px;
+    border: 0;
+    background: var(--lfh-paneel);
+    color: var(--lfh-gedaempft);
+    font: 500 13px var(--lfh-schrift-text);
+    cursor: pointer;
+  }
+  .kanalwahl button:hover {
+    color: var(--lfh-text);
+  }
+  .kanalwahl button[aria-pressed='true'] {
+    background: var(--lfh-bedien-flaeche);
+    color: var(--lfh-bedien-text);
+    box-shadow: inset 0 -2px 0 var(--lfh-bedien);
+  }
+
+  @media print {
+    .kanal-kopf {
+      display: none !important;
+    }
+  }
+</style>

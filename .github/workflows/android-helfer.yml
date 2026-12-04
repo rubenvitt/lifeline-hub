@@ -26,6 +26,13 @@
 #   Vorwärts heißt hier: Release-Tag nicht älter, `version_code` größer, Version nicht kleiner. Ein
 #   Entwurf schreibt keinen Kanal.
 #
+# DER DATEINAME IST KEINE JOB-AUSGABE (LLH-2442): GitHub verwirft eine Ausgabe, deren Wert ein
+# Geheimnis des Jobs enthält („Skip output … since it may contain secret“), und der Key-Alias aus
+# `signatur` steht im Namen der APK. `tag` gibt deshalb nur Version, Code, Release und Prüfsumme
+# weiter; `ablegen` und `kanal` bilden den Namen daraus mit `android-kanal.mjs --apk-name`, das
+# auch die Adresse in `helfer.json` schreibt. Kommt eine dieser Ausgaben leer an, endet `ablegen`
+# mit diesem Grund. Wächter: `scripts/ci-stufen.test.sh`.
+#
 # Version: `HELFER_VERSION` aus scripts/ios/helfer-version.sh (liest build.gradle.kts), versionCode
 # die Laufnummer dieses Workflows plus 1000 (steigt mit jedem Lauf, Android ersetzt die App nur mit
 # einer höheren Nummer). „Re-run all jobs“ behält die Laufnummer: der neue Bau hat dieselbe
@@ -174,7 +181,6 @@ jobs:
       version_code: ${{ steps.apk.outputs.version_code }}
       release: ${{ steps.apk.outputs.release }}
       sha256: ${{ steps.apk.outputs.sha256 }}
-      datei: ${{ steps.apk.outputs.datei }}
     steps:
       # Der Commit des Tags, den `herkunft` geprüft hat.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,7 +250,6 @@ jobs:
             echo "version_code=$HELFER_VERSION_CODE"
             echo "release=${TAG#v}"
             echo "sha256=$sha256"
-            echo "datei=$name"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -278,14 +283,35 @@ jobs:
         with:
           name: android-helfer-apk
           path: versand
+      # Zuerst, vor jedem Schreiben: fehlt eine Ausgabe, hat GitHub sie verworfen (Kopf, LLH-2442).
+      - name: Ausgaben des Baus prüfen
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+          VERSION_CODE: ${{ needs.tag.outputs.version_code }}
+          RELEASE: ${{ needs.tag.outputs.release }}
+          SHA256: ${{ needs.tag.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          leer=()
+          for name in VERSION VERSION_CODE RELEASE SHA256; do
+            [ -n "${!name}" ] || leer+=("${name,,}")
+          done
+          if [ "${#leer[@]}" -gt 0 ]; then
+            echo "FEHLER: Der Job tag hat keine Ausgabe ${leer[*]} geliefert. GitHub verwirft eine Job-Ausgabe, deren Wert ein Geheimnis des Jobs enthält (Warnung „Skip output … since it may contain secret“ am Job „APK (Helfer)“)." >&2
+            exit 1
+          fi
       - name: APK ans Release hängen
         id: apk
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          DATEI: ${{ needs.tag.outputs.datei }}
-        run: ./scripts/android/apk-ablegen.sh --tag "$TAG" --versand versand --datei "$DATEI"
+          VERSION: ${{ needs.tag.outputs.version }}
+          VERSION_CODE: ${{ needs.tag.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          DATEI="$(mise exec -- node scripts/release/android-kanal.mjs --app helfer --apk-name --version "$VERSION" --version-code "$VERSION_CODE")"
+          ./scripts/android/apk-ablegen.sh --tag "$TAG" --versand versand --datei "$DATEI"
       - name: Manifest erzeugen
         env:
           GH_REPO: ${{ github.repository }}
@@ -372,9 +398,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           KANAL: ${{ matrix.kanal }}
-          DATEI: ${{ needs.tag.outputs.datei }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          VERSION_CODE: ${{ needs.tag.outputs.version_code }}
         run: |
           set -euo pipefail
+          DATEI="$(mise exec -- node scripts/release/android-kanal.mjs --app helfer --apk-name --version "$VERSION" --version-code "$VERSION_CODE")"
           rm -rf alt && mkdir -p alt
           if gh release view "$KANAL" > /dev/null 2>&1; then
             # Kein `|| true` ums Laden: ein Netzfehler hieße sonst „Kanal leer“.

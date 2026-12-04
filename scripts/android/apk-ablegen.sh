@@ -6,7 +6,8 @@
 #     [--datei lifeline-helfer-android-<version>-<code>.apk]
 #
 # Erwartet in <versand> `lifeline-hub-android-<version>.apk` und `.sha256` aus release-apk.sh
-# (mit `--datei` die Helfer-APK aus android-helfer.yml, LLH-2373, unter genau diesem Namen) und
+# (mit `--datei` die Helfer-APK aus android-helfer.yml, LLH-2373, unter genau diesem Namen; eine
+# leere `--datei` ist ein Fehler, kein Rückfall auf die Lifeline-APK, LLH-2442) und
 # `gh` mit GH_TOKEN und GH_REPO. Schreibt `abgelegt=ja` oder `abgelegt=nein` nach GITHUB_OUTPUT
 # (ohne GITHUB_OUTPUT auf stdout); nur bei `ja` schreibt der Lauf danach die Kanäle fort.
 #
@@ -37,8 +38,13 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tag) [ $# -ge 2 ] || fehler "--tag braucht einen Tag."; TAG="$2"; shift 2 ;;
     --versand) [ $# -ge 2 ] || fehler "--versand braucht ein Verzeichnis."; VERSAND="$2"; shift 2 ;;
-    --datei) [ $# -ge 2 ] || fehler "--datei braucht einen Dateinamen."; DATEI="$2"; shift 2 ;;
-    -h | --help) sed -n '2,28p' "$0"; exit 0 ;;
+    --datei)
+      [ $# -ge 2 ] || fehler "--datei braucht einen Dateinamen."
+      # Leer heißt nie „die Lifeline-APK“ (LLH-2442): so kam der Name an, als GitHub die
+      # Job-Ausgabe verwarf, und der Lauf suchte die falsche Datei.
+      [ -n "$2" ] || fehler "--datei ist leer (Name der Helfer-APK fehlt; ohne --datei gilt die Lifeline-APK)."
+      DATEI="$2"; shift 2 ;;
+    -h | --help) sed -n '2,29p' "$0"; exit 0 ;;
     *) fehler "unbekanntes Argument '$1' (erlaubt: --tag, --versand, --datei)." ;;
   esac
 done
