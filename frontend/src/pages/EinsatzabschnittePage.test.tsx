@@ -2194,3 +2194,94 @@ describe('EinsatzabschnittePage · Umhängen (LFH-1212)', () => {
     });
   });
 });
+
+describe('EinsatzabschnittePage · Feldmarke ?feld= (LLH-2432)', () => {
+  const zwei = [
+    {
+      id: 5,
+      einsatz_id: 1,
+      ueber_abschnitt_id: null,
+      name: 'Nord',
+      leiter_id: null,
+      leiter_name: null,
+      bemerkung: null,
+      sortier: 0,
+      sprechgruppen: [],
+      verbindungen: [],
+    },
+    {
+      id: 6,
+      einsatz_id: 1,
+      ueber_abschnitt_id: null,
+      name: 'Süd',
+      leiter_id: null,
+      leiter_name: null,
+      bemerkung: null,
+      sortier: 1,
+      sprechgruppen: [],
+      verbindungen: [],
+    },
+  ];
+  function Ort() {
+    return <output data-testid="ort">{useLocation().search}</output>;
+  }
+  function springe(query: string, rolle = 'einsatzleitung') {
+    server.use(...handlers(rolle, 'aktiv', zwei));
+    return renderMitProviders(
+      <>
+        <Ort />
+        <Routes>
+          <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
+        </Routes>
+      </>,
+      { route: `/einsaetze/1/einsatzabschnitte?${query}` },
+    );
+  }
+  const ziel = () => document.querySelector<HTMLElement>('[data-feldmarke="sprechgruppen"]');
+  const geraeumt = () => waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+
+  it('?abschnitt=&feld=sprechgruppen wählt den Abschnitt, hebt das Feld hervor und räumt beide', async () => {
+    springe('abschnitt=6&feld=sprechgruppen');
+    expect(await screen.findByText('Abschnitt: Süd')).toBeInTheDocument();
+    await geraeumt();
+    await waitFor(() => expect(ziel()).toHaveClass('feld-hervorgehoben'));
+    expect(ziel()).toHaveTextContent('Sprechgruppen');
+    expect(within(ziel()!).getByRole('button', { name: /Sprechgruppen eintragen/ })).toHaveFocus();
+    expect(screen.queryByRole('combobox', { name: 'Sprechgruppen' })).toBeNull();
+  });
+
+  it('ohne Schreibrecht bekommt das Feld selbst den Fokus', async () => {
+    springe('abschnitt=6&feld=sprechgruppen', 'beobachter');
+    await geraeumt();
+    await waitFor(() => expect(ziel()).toHaveClass('feld-hervorgehoben'));
+    expect(ziel()).toHaveFocus();
+  });
+
+  it('einen Abschnitt, den es nicht gibt, meldet der Hinweis wie bisher; die Feldmarke ist weg, nichts ist hervorgehoben', async () => {
+    springe('abschnitt=99999&feld=sprechgruppen');
+    expect(await screen.findByText('Abschnitt #99999 gibt es nicht (mehr)')).toBeInTheDocument();
+    await geraeumt();
+    // Im Detail steht die Vorwahl (erster Abschnitt), nicht das Ziel des Links.
+    expect(await screen.findByText('Abschnitt: Nord')).toBeInTheDocument();
+    expect(document.querySelector('.feld-hervorgehoben')).toBeNull();
+  });
+
+  it('wer danach einen anderen Abschnitt wählt, sieht dort keine Hervorhebung, auch nicht beim Zurückwählen', async () => {
+    springe('abschnitt=6&feld=sprechgruppen');
+    await waitFor(() => expect(ziel()).toHaveClass('feld-hervorgehoben'));
+    const baum = screen.getByRole('tree');
+    await userEvent.click(within(baum).getByText('Nord'));
+    expect(await screen.findByText('Abschnitt: Nord')).toBeInTheDocument();
+    expect(ziel()).not.toHaveClass('feld-hervorgehoben');
+    await userEvent.click(within(baum).getByText('Süd'));
+    expect(await screen.findByText('Abschnitt: Süd')).toBeInTheDocument();
+    expect(ziel()).not.toHaveClass('feld-hervorgehoben');
+  });
+
+  it('?feld=sprechgruppen ohne Abschnitt wird still geräumt', async () => {
+    springe('feld=sprechgruppen');
+    expect(await screen.findByText('Abschnitt: Nord')).toBeInTheDocument();
+    await geraeumt();
+    expect(document.querySelector('.feld-hervorgehoben')).toBeNull();
+  });
+});

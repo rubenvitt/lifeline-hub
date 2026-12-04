@@ -73,10 +73,12 @@ import {
   einheitDetailPfad,
   einheitenPfad,
   lagekartePfad,
+  parseAbschnittFeld,
   ABSCHNITTE_ANSICHT_ERLAUBT,
   type AbschnitteAnsicht,
 } from '../routing/deeplinks';
 import { useAdressWert } from '../routing/useAdressWert';
+import { useFeldmarke } from '../routing/useFeldmarke';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { SprungKnopf } from '../components/Sprung';
@@ -208,6 +210,8 @@ export default function EinsatzabschnittePage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
+  /** Der Abschnitt, den der zuletzt angewandte Link `?abschnitt=` nannte; `null`, wenn es ihn nicht gibt. */
+  const [linkAbschnitt, setLinkAbschnitt] = useState<number | null>(null);
   // „Abschnitt anlegen“ ist eine Erfassung (LFH-1208, design.md D6): kein lokaler Entwurf mehr in
   // der Gliederung, den Datensatz gibt es erst nach dem Absenden.
   const [isAnlegenOpen, setIsAnlegenOpen] = useState(false);
@@ -276,7 +280,10 @@ export default function EinsatzabschnittePage() {
     'abschnitt',
     deeplinkStand([abschnitteQuery]),
     (zid) => {
-      if (!(abschnitteQuery.data ?? []).some((a) => a.id === zid)) return false;
+      const vorhanden = (abschnitteQuery.data ?? []).some((a) => a.id === zid);
+      // Für die Feldmarke desselben Links: sie gilt nur dem Abschnitt, den der Link nennt.
+      setLinkAbschnitt(vorhanden ? zid : null);
+      if (!vorhanden) return false;
       setGewaehlt(zid);
       // Aus dem Organigramm: das Detail steht in der Gliederung (LFH-626, D7).
       setzeAnsicht('gliederung');
@@ -344,6 +351,23 @@ export default function EinsatzabschnittePage() {
     gewaehlt != null
       ? (abschnitte.find((a) => a.id === gewaehlt) ?? null)
       : (abschnitte.find((a) => a.ueber_abschnitt_id == null) ?? null);
+
+  // Feldmarke `?feld=` (LLH-2432, `routing/useFeldmarke.ts`): der zweite Auftrag desselben Links.
+  // Sie wartet, bis `?abschnitt=` angewandt und geräumt ist, und wirkt nur, wenn dessen Abschnitt
+  // gewählt im Detail der Gliederung steht. Sonst (Abschnitt gibt es nicht, nur die Vorwahl steht,
+  // Link ohne Abschnitt) verschwindet sie still.
+  const feldmarke = useFeldmarke(
+    parseAbschnittFeld,
+    searchParams.has('abschnitt')
+      ? 'warten'
+      : linkAbschnitt != null &&
+          linkAbschnitt === gewaehlt &&
+          aktuell?.id === gewaehlt &&
+          ansicht === 'gliederung'
+        ? 'bereit'
+        : 'verwerfen',
+    aktuell?.id ?? null,
+  );
 
   // Zeilenweg (LFH-1208, design.md D2): EIN Feld je PATCH, nie der Stand vom Öffnen — so
   // überschreibt keine Zeile, was ein anderer Arbeitsplatz inzwischen geändert hat. Der Fehler
@@ -1064,6 +1088,7 @@ export default function EinsatzabschnittePage() {
                     darfSchreiben={darfSchreiben}
                     onPatch={patchHandler(aktuell.id)}
                     onSprechgruppen={sprechgruppenHandler(aktuell.id)}
+                    feldmarke={feldmarke}
                   />
 
                   {darfSchreiben && (
