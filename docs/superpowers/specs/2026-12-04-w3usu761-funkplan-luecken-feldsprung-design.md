@@ -29,7 +29,7 @@ Heute, gelesen am Stand `e6910d74` (alpha):
 1. Jede Lücke an Abschnitt oder Einheit führt mit einem Klick auf das Feld, an dem die Angabe
    fehlt: im Bild, hervorgehoben, Fokus auf seinem Auslöser.
 2. Die beiden Sprechgruppen-Lücken bieten die Handlung am Hinweis an: einen Dialog, der die
-   Sprechgruppe einer Stelle zuordnet.
+   Sprechgruppe einer oder mehreren Stellen zuordnet.
 3. Die Feldmarke ist ein Muster, das andere Hinweise übernehmen können (F4, LLH-2431: Abschnitt
    „ohne Leiter“).
 
@@ -150,8 +150,8 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
   einem Klick erreichbar. Der Dialog baut diese Ziele selbst; `NetzStelle.ziel` (Eigenschaftspaneel,
   Kanalbelegung) bleibt, wie es ist.
 - **Feld „Stellen“** (Pflicht, Mehrfachauswahl, durchsuchbar): alle Stellen des Netzes, die die
-  Sprechgruppe noch nicht tragen, gruppiert in der Folge der Kanalbelegung (Führungsstelle, Abschnitte, Einheiten,
-  externe Stellen, Komponenten), zweite Zeile der Rufname. Eine Stelle ohne Schreibrecht an ihrem
+  Sprechgruppe noch nicht tragen, gruppiert in der Folge der Kanalbelegung (Führungsstelle,
+  Abschnitte, Einheiten, externe Stellen, Komponenten), zweite Zeile der Rufname. Eine Stelle ohne Schreibrecht an ihrem
   Datensatz steht gesperrt da, mit dem Kurzgrund aus `rechtGrund` („Einheiten: kein Schreibrecht“),
   nicht weggelassen.
 - **Warum mehrere:** Eine einsatzlokale Sprechgruppe ohne Zuordnung wandert nach **einer**
@@ -162,9 +162,10 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
   derselbe Einzelweg wie in der Skizze, eine Anfrage nach der anderen in der Folge der Auswahl. Er
   lädt den Datensatz nach; die Zeile der Lücke folgt dem neuen Stand von selbst. Lehnt der Server
   eine Stelle ab, hält der Dialog an: Angekommenes steht unter „Teilnehmer“ und fällt aus der
-  Auswahl, der Rest bleibt gewählt, der Grund steht im Dialog (Vorbild `schreibeSprechgruppen`). Eine externe Stelle
-  wird als „bestehend“ zugeordnet; „geplant“ setzt man weiter im Kommunikationsplan oder in der
-  Skizze. Kein ETB-Eintrag über das hinaus, was der Einzelweg ohnehin schreibt.
+  Auswahl, der Rest bleibt gewählt, der Grund steht im Dialog (Vorbild `schreibeSprechgruppen`).
+  Eine externe Stelle wird als „bestehend“ zugeordnet; „geplant“ setzt man weiter im
+  Kommunikationsplan oder in der Skizze. Kein ETB-Eintrag über das hinaus, was der Einzelweg
+  ohnehin schreibt.
 - **Fehler:** die Ablehnung steht im Dialog (`SpeicherFehler`), der Dialog bleibt offen; kein Toast.
 - **Ohne Aktionen** (kein Schreibrecht im Einsatz, oder ohne Netz): die Treffer stehen als
   gesperrte Knöpfe da, und die Zeile der Lücke nennt den Grund **einmal** sichtbar („Kein
@@ -184,7 +185,6 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
 - `frontend/AGENTS.md`, „Deeplink-Hervorhebung“: gilt auch für das Feld, dieselben Rollen.
 - `frontend/src/fernmeldewesen/AGENTS.md`, Funkplan: jede Zeile des Lücken-Paneels trägt ihren
   Ausweg (Feldmarke oder Dialog), zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`.
-
 - **Neue ADR** (`docs/architektur/AGENTS.md`, Mitänderungsregel: Entscheidung auf Route `entwurf`,
   E1): „Ein Hinweis auf eine fehlende Angabe springt mit der Feldmarke auf das Feld und öffnet
   nichts“, `gilt_fuer` die Routing-Dateien und die beiden Zielseiten, Herleitung dieses Dokument.
