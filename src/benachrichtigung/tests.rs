@@ -305,6 +305,28 @@ fn sprung_zur_chat_nachricht_liest_nur_retain_spalten() {
     }
 }
 
+/// Dasselbe für den Sprung von „Dienst zu lang“ zur laufenden Schicht (LLH-2429): Schicht und
+/// Gliederung, kein Scrub-Wert.
+#[tokio::test]
+async fn sprung_zur_laufenden_schicht_liest_nur_retain_spalten() {
+    for &(tabelle, spalte) in text::LAUFENDE_SCHICHT_SPALTEN {
+        assert!(
+            matches!(
+                klassifikation_von(tabelle, spalte),
+                Some(Klassifikation::Retain(_))
+            ),
+            "{tabelle}.{spalte} ist kein Retain-Wert"
+        );
+    }
+    let pool = crate::db::test_pool().await;
+    sqlx::query(text::LAUFENDE_SCHICHT_SQL)
+        .bind(0_i64)
+        .bind(0_i64)
+        .fetch_optional(&pool)
+        .await
+        .expect("Abfrage der laufenden Schicht");
+}
+
 #[test]
 fn jede_tabellenspalte_der_benachrichtigung_ist_retain() {
     for spalte in [

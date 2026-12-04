@@ -11,6 +11,7 @@ use crate::fuehrung::Fuehrungsfunktion;
 use crate::kommunikation::AdressatKategorie;
 use crate::nachforderung::NachforderungStatus;
 use sqlx::SqlitePool;
+use std::collections::HashSet;
 
 /// Der Text, den der Toast zeigt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -647,6 +648,37 @@ pub struct HinweisEinheiten {
     pub durch_einheit_id: Option<i64>,
 }
 
+/// Die im Einsatz ausgeblendeten Module, einmal geladen für einen Sprung, der das Modul des
+/// Bezugs verlässt (ADR-0157): ein Sprung auf eine gesperrte Seite wäre keiner. `None` ohne
+/// Einsatzzeile; dann bleibt das Ziel im Modul des Bezugs ([`pfad`]).
+async fn load_ausgeblendete_module(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<Option<HashSet<&'static str>>, AppError> {
+    let org_id: Option<i64> = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_optional(pool)
+        .await?;
+    let Some(org_id) = org_id else {
+        return Ok(None);
+    };
+    let ausgeblendet =
+        crate::einsatz::berechtigung::load_ausgeblendete_module(pool, einsatz_id, org_id).await?;
+    Ok(Some(ausgeblendet))
+}
+
+/// Der Seitenblick der Einheit in der Kräfteübersicht (`kraefteuebersichtPfad`); ist die
+/// Kräfteübersicht ausgeblendet, als letzte Stufe die Einheit selbst.
+fn seitenblick_pfad(ausgeblendet: &HashSet<&'static str>, einsatz_id: i64, bezug: Bezug) -> String {
+    if ausgeblendet.contains("kraefteuebersicht") {
+        return pfad(einsatz_id, bezug);
+    }
+    format!(
+        "/einsaetze/{einsatz_id}/kraefteuebersicht?einheit={}",
+        bezug.id
+    )
+}
+
 /// Ein Hinweis trägt seinen Ausweg (LLH-2274): „Rückmeldung überfällig“ öffnet den Seitenblick
 /// der Einheit in der Kräfteübersicht, wo „Rückmeldung erfassen“ bereitsteht. Ist die
 /// Kräfteübersicht im Einsatz ausgeblendet, bleibt der Sprung zur Einheit.
@@ -655,22 +687,60 @@ async fn rueckmeldung_pfad(
     einsatz_id: i64,
     bezug: Bezug,
 ) -> Result<String, AppError> {
-    let org_id: Option<i64> = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
-        .bind(einsatz_id)
-        .fetch_optional(pool)
-        .await?;
-    let Some(org_id) = org_id else {
+    let Some(ausgeblendet) = load_ausgeblendete_module(pool, einsatz_id).await? else {
         return Ok(pfad(einsatz_id, bezug));
     };
-    let ausgeblendet =
-        crate::einsatz::berechtigung::load_ausgeblendete_module(pool, einsatz_id, org_id).await?;
-    if ausgeblendet.contains("kraefteuebersicht") {
+    Ok(seitenblick_pfad(&ausgeblendet, einsatz_id, bezug))
+}
+
+/// Was der Sprung von „Dienst zu lang“ liest (LLH-2429): die laufende Schicht und die Gliederung,
+/// über die `abloesung::repo::load_wirksamen_traeger_tx` ihren Träger findet. Kein Scrub-Wert.
+/// Guard `sprung_zur_laufenden_schicht_liest_nur_retain_spalten`.
+pub const LAUFENDE_SCHICHT_SPALTEN: &[(&str, &str)] = &[
+    ("einsatz_abloesung", "einsatz_id"),
+    ("einsatz_abloesung", "einheit_id"),
+    ("einsatz_abloesung", "status"),
+    ("einsatz_einheit", "einsatz_id"),
+    ("einsatz_einheit", "ueber_einheit_id"),
+    ("einsatz_einheit", "name"),
+    ("einsatz_einheit", "aufgeloest_at"),
+];
+
+/// Die laufende Schicht einer Einheit; höchstens eine (eindeutiger Index je Einheit).
+pub const LAUFENDE_SCHICHT_SQL: &str =
+    "SELECT id FROM einsatz_abloesung WHERE einsatz_id = ? AND einheit_id = ? AND status = 'laufend'";
+
+/// Ein Hinweis trägt seinen Ausweg (LLH-2274, LLH-2429, ADR-0157): „Dienst zu lang“ springt zur
+/// laufenden Schicht der Einheit oder des Verbands, der sie trägt (`abloesungPfad`); dort stehen
+/// „Ablösung planen“ und „Schicht ändern“. Ohne Schicht oder bei ausgeblendeter Ablösung öffnet
+/// der Sprung den Seitenblick der Einheit, als letzte Stufe die Einheit selbst.
+async fn dienst_zu_lang_pfad(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: Bezug,
+) -> Result<String, AppError> {
+    let Some(ausgeblendet) = load_ausgeblendete_module(pool, einsatz_id).await? else {
         return Ok(pfad(einsatz_id, bezug));
+    };
+    if !ausgeblendet.contains("abloesung") {
+        let mut conn = pool.acquire().await?;
+        let traeger =
+            crate::abloesung::repo::load_wirksamen_traeger_tx(&mut *conn, einsatz_id, bezug.id)
+                .await?;
+        if let Some(traeger) = traeger {
+            let schicht: Option<i64> = sqlx::query_scalar(LAUFENDE_SCHICHT_SQL)
+                .bind(einsatz_id)
+                .bind(traeger)
+                .fetch_optional(&mut *conn)
+                .await?;
+            if let Some(schicht) = schicht {
+                return Ok(format!(
+                    "/einsaetze/{einsatz_id}/abloesung?schicht={schicht}"
+                ));
+            }
+        }
     }
-    Ok(format!(
-        "/einsaetze/{einsatz_id}/kraefteuebersicht?einheit={}",
-        bezug.id
-    ))
+    Ok(seitenblick_pfad(&ausgeblendet, einsatz_id, bezug))
 }
 
 /// Bildet den Text einer Benachrichtigung ohne festgehaltene Einheit, siehe
@@ -803,6 +873,10 @@ async fn bilden_markiert(
         && bezug.typ == BenachrichtigungBezugTyp::Einheit
     {
         rueckmeldung_pfad(pool, einsatz_id, bezug).await?
+    } else if art == BenachrichtigungArt::DienstZuLang
+        && bezug.typ == BenachrichtigungBezugTyp::Einheit
+    {
+        dienst_zu_lang_pfad(pool, einsatz_id, bezug).await?
     } else {
         pfad(einsatz_id, bezug)
     };

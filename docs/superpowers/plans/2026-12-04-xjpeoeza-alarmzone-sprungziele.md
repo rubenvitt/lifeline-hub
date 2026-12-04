@@ -154,7 +154,7 @@ einsatz_id, org_id) -> HashSet<&'static str>`.
 einheit_id, status}` und die Spalten, die `load_gliederung` liest: `einsatz_einheit.{einsatz_id,
 ueber_einheit_id, name, aufgeloest_at}`.
 
-- [ ] **Step 1: Rote Tests schreiben**
+- [x] **Step 1: Rote Tests schreiben**
 
   `tests/benachrichtigung_stille_grenzen.rs`, neue Tests neben `dienst_zu_lang_einmal_je_strecke`.
   Gemeinsamer Aufbau: Einheit bilden, `w.zeitachse(einheit, "eintreffen", "2026-12-03 06:00:00")`,
@@ -186,13 +186,13 @@ ueber_einheit_id, name, aufgeloest_at}`.
   `LAUFENDE_SCHICHT_SQL` läuft gegen die Testdatenbank (Muster `FAHRZEUG_DETAIL_SQL` in
   `detail_eines_fahrzeugs_liest_nur_retain_spalten`).
 
-- [ ] **Step 2: Rot bestätigen**
+- [x] **Step 2: Rot bestätigen**
 
   Run: `cargo test --test buendel_benachrichtigung -- benachrichtigung_stille_grenzen::dienst_zu_lang`
   Expected: FAIL (Pfad `/einsaetze/{e}/einheiten/{id}`); die Wächter-Tests kompilieren erst mit
   den Konstanten.
 
-- [ ] **Step 3: Helfer und Zweig schreiben**
+- [x] **Step 3: Helfer und Zweig schreiben**
 
   In `bilden_markiert` neben dem Zweig der Rückmeldung:
   `art == DienstZuLang && bezug.typ == Einheit` → Reihenfolge aus der Spec, Änderung 3:
@@ -206,13 +206,13 @@ ueber_einheit_id, name, aufgeloest_at}`.
   Kommentar am Zweig: „Ein Hinweis trägt seinen Ausweg“ (LLH-2274, LLH-2429), Verweis auf die ADR
   aus Aufgabe 6.
 
-- [ ] **Step 4: Grün bestätigen**
+- [x] **Step 4: Grün bestätigen**
 
   Run: `cargo test --lib benachrichtigung::`
   Run: `cargo test --test buendel_benachrichtigung`
   Expected: PASS, auch die zwei Tests aus `benachrichtigung_rueckmeldung.rs`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `feat(benachrichtigung): „Dienst zu lang“ springt zur laufenden Schicht (LLH-2429)`
 
