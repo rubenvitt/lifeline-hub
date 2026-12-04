@@ -41,9 +41,9 @@ heute und „091430“ für andere Tage), sofern Einsatz oder Organisation nicht
 2. „Vorgabe“ stellt zurück auf die Einstellung von Einsatz und Organisation.
 
 Die Wahl gilt nur auf diesem Gerät und bleibt nach dem Abmelden stehen. In der Sprungpalette
-stehen dieselben Einträge als „Zeitdarstellung: …“. Ausdrucke und Texte, die der Server selbst
-schreibt (etwa automatische Einträge im Einsatztagebuch), folgen Einsatz und Organisation, nie
-dieser Wahl.
+stehen dieselben Einträge als „Zeitdarstellung: …“. Ausdrucke folgen Einsatz und Organisation,
+nie dieser Wahl; beim Drucken lässt sich eine andere Schreibweise wählen (Kapitel
+[Drucken und Export](drucken-export.md)).
 
 ### Das Passwort ändern
 

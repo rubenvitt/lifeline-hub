@@ -1,3 +1,5 @@
+import { DruckKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { schreibweiseParam, type Schreibweise } from '../anzeige/schreibweise';
 import { ConfigProvider } from 'antd';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -25,6 +27,8 @@ interface Props {
   onBild: (bild: SkizzenBild) => void;
   /** Ein Text ist ein Grund aus den Quellen, alles andere ein Fehler beim Zeichnen. */
   onFehler: (fehler: unknown) => void;
+  /** Schreibweise der Zeiten im Bild (LLH-2435); Vorgabe die des Einsatzes, nie die Wahl am Gerät. */
+  schreibweise?: Schreibweise;
 }
 
 /**
@@ -41,6 +45,7 @@ export default function SkizzenAufnahme({
   uebung = false,
   onBild,
   onFehler,
+  schreibweise = 'einsatz',
 }: Props) {
   const freigabe = useModulFreigabe(einsatzId, 'fernmeldewesen');
   const ohneVerbindung = useOhneVerbindung();
@@ -118,14 +123,17 @@ export default function SkizzenAufnahme({
   if (laedt || grund) return null;
   return createPortal(
     <ConfigProvider theme={{ token: antdToken(farbenHell), algorithm: antdAlgorithmus(false) }}>
-      <Zeichnung
-        netz={netz}
-        einsatzbezeichnung={einsatzbezeichnung}
-        uebung={uebung}
-        standAt={standAt}
-        onBild={onBild}
-        onFehler={onFehler}
-      />
+      {/* Die Zeiten im Bild in der gewählten Schreibweise, nie in der Wahl am Gerät (LLH-2435). */}
+      <DruckKonventionen zeitdarstellung={schreibweiseParam(schreibweise)}>
+        <Zeichnung
+          netz={netz}
+          einsatzbezeichnung={einsatzbezeichnung}
+          uebung={uebung}
+          standAt={standAt}
+          onBild={onBild}
+          onFehler={onFehler}
+        />
+      </DruckKonventionen>
     </ConfigProvider>,
     document.body,
   );

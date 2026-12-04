@@ -6,7 +6,8 @@ import { KARTE_NICHT_DARSTELLBAR } from './kartenGrafik';
 import { lageplanLegende, type LageplanLegende, type LegendenQuellen } from './lageplan';
 import { setzeKartenbild, setzeLageplanAnlage } from './lageplanBild';
 import type { BeginneKartenHandlung } from './useKartenFehler';
-import { zeitpunkt } from '../../anzeige/zeitDarstellung';
+import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
+import { aufgeloesteSchreibweise, type Schreibweise } from '../../anzeige/schreibweise';
 import type { DruckEinsatz } from '../../components/druck/Druckkopf';
 import { isUebung } from '../../einsatz/einsatzart';
 import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
@@ -81,7 +82,9 @@ function vorladen(url: string): Promise<void> {
  * - `erstelleAnlage` für den Dialog „Als Anlage an …“: dasselbe als ganzes PNG-Blatt.
  *
  * Kopf und Legende liest der Hook über Refs erst bei der Aufnahme: sie gehören zum Bild dieses
- * Augenblicks, nicht zum Render davor.
+ * Augenblicks, nicht zum Render davor. Ihre Zeiten stehen in der gewählten Schreibweise
+ * (LLH-2435, Vorgabe die des Einsatzes), nie in der Wahl am Gerät: Blatt und Anlage gehen nach
+ * außen, und die Anlage ist ein fertiges Bild.
  */
 export function useLageplan({
   kartenRef,
@@ -94,7 +97,7 @@ export function useLageplan({
   quellen: LageplanQuellen;
   beginneHandlung: BeginneKartenHandlung;
 }) {
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionenOhneGeraet: konventionen } = useAnzeigeKonventionen();
   const [blatt, setBlatt] = useState<LageplanBlatt | null>(null);
   const kopfRef = useRef(kopf);
   kopfRef.current = kopf;
@@ -113,17 +116,28 @@ export function useLageplan({
     };
   }, [blatt]);
 
-  const nimmAuf = useCallback(async () => {
-    const k = kopfRef.current;
-    if (!k) return null;
-    const aufnahme = (await kartenRef.current?.nimmBildAuf()) ?? null;
-    if (!aufnahme) return null;
-    // Serveruhr (LLH-2417): Stand und Alter in der Legende stehen neben Serverzeitpunkten.
-    const stand = k.stand ?? serverJetzt().toISOString();
-    const legende = lageplanLegende({ ...quellenRef.current, jetztMs: serverJetztMs() });
-    const zeilen = kopfZeilen(k, stand, (iso) => zeitpunkt(iso, konventionenRef.current));
-    return { aufnahme, stand, legende, zeilen, einsatz: k.einsatz };
-  }, [kartenRef]);
+  const nimmAuf = useCallback(
+    async (wahl: Schreibweise) => {
+      const k = kopfRef.current;
+      if (!k) return null;
+      const aufnahme = (await kartenRef.current?.nimmBildAuf()) ?? null;
+      if (!aufnahme) return null;
+      const konv = {
+        ...konventionenRef.current,
+        zeitdarstellung: aufgeloesteSchreibweise(wahl, konventionenRef.current.zeitdarstellung),
+      };
+      // Serveruhr (LLH-2417): Stand und Alter in der Legende stehen neben Serverzeitpunkten.
+      const stand = k.stand ?? serverJetzt().toISOString();
+      const legende = lageplanLegende({
+        ...quellenRef.current,
+        zeitKurz: (iso) => zeitKurz(iso, konv),
+        jetztMs: serverJetztMs(),
+      });
+      const zeilen = kopfZeilen(k, stand, (iso) => zeitpunkt(iso, konv));
+      return { aufnahme, stand, legende, zeilen, einsatz: k.einsatz };
+    },
+    [kartenRef],
+  );
 
   // Ohne Kartengrafik kann kein Bild entstehen (LLH-1353): der Grund nennt den Zustand der Fläche.
   const grundOhneBild = useCallback(
@@ -132,41 +146,47 @@ export function useLageplan({
     [kartenRef],
   );
 
-  const vorbereitenDruck = useCallback(async (): Promise<boolean> => {
-    const grund = grundOhneBild();
-    const melde = beginneHandlung('lageplan-druck', 'Lageplan nicht gedruckt', grund);
-    const auf = await nimmAuf();
-    const bild = auf ? await setzeKartenbild(auf.aufnahme) : null;
-    if (!auf || !bild) {
-      melde(new Error(grund));
-      return false;
-    }
-    const bildUrl = URL.createObjectURL(bild);
-    await vorladen(bildUrl);
-    setBlatt({
-      bildUrl,
-      aufnahme: auf.aufnahme,
-      einsatz: auf.einsatz,
-      zeilen: auf.zeilen,
-      legende: auf.legende,
-    });
-    return true;
-  }, [beginneHandlung, nimmAuf, grundOhneBild]);
+  const vorbereitenDruck = useCallback(
+    async (wahl: Schreibweise = 'einsatz'): Promise<boolean> => {
+      const grund = grundOhneBild();
+      const melde = beginneHandlung('lageplan-druck', 'Lageplan nicht gedruckt', grund);
+      const auf = await nimmAuf(wahl);
+      const bild = auf ? await setzeKartenbild(auf.aufnahme) : null;
+      if (!auf || !bild) {
+        melde(new Error(grund));
+        return false;
+      }
+      const bildUrl = URL.createObjectURL(bild);
+      await vorladen(bildUrl);
+      setBlatt({
+        bildUrl,
+        aufnahme: auf.aufnahme,
+        einsatz: auf.einsatz,
+        zeilen: auf.zeilen,
+        legende: auf.legende,
+      });
+      return true;
+    },
+    [beginneHandlung, nimmAuf, grundOhneBild],
+  );
 
   /** Scheitert ohne Bild mit `KeinKartenbild`, dessen Text der Dialog als Grund zeigt. */
-  const erstelleAnlage = useCallback(async (): Promise<LageplanAnlage> => {
-    const grund = grundOhneBild();
-    const auf = await nimmAuf();
-    if (!auf) throw new KeinKartenbild(grund);
-    const datei = await setzeLageplanAnlage({
-      aufnahme: auf.aufnahme,
-      titel: anlagenTitel(auf.einsatz),
-      zeilen: auf.zeilen.map((z) => (z.etikett === 'Stand' ? `Stand ${z.wert}` : z.wert)),
-      legende: auf.legende,
-    });
-    if (!datei) throw new KeinKartenbild(grund);
-    return { datei, standAt: auf.stand };
-  }, [nimmAuf, grundOhneBild]);
+  const erstelleAnlage = useCallback(
+    async (wahl: Schreibweise = 'einsatz'): Promise<LageplanAnlage> => {
+      const grund = grundOhneBild();
+      const auf = await nimmAuf(wahl);
+      if (!auf) throw new KeinKartenbild(grund);
+      const datei = await setzeLageplanAnlage({
+        aufnahme: auf.aufnahme,
+        titel: anlagenTitel(auf.einsatz),
+        zeilen: auf.zeilen.map((z) => (z.etikett === 'Stand' ? `Stand ${z.wert}` : z.wert)),
+        legende: auf.legende,
+      });
+      if (!datei) throw new KeinKartenbild(grund);
+      return { datei, standAt: auf.stand };
+    },
+    [nimmAuf, grundOhneBild],
+  );
 
   return { blatt, vorbereitenDruck, erstelleAnlage };
 }

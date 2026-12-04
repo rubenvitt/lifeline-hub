@@ -18,6 +18,8 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { IconMuelleimer } from '../icons';
 import { useOhneVerbindung } from '../offline/verbindung';
 import SkizzenAufnahme, { type SkizzenBild } from '../fernmeldewesen/SkizzenAufnahme';
+import SchreibweisePfeil from '../components/druck/SchreibweisePfeil';
+import type { Schreibweise } from '../anzeige/schreibweise';
 import { useModulFreigabe } from '../einsatz/useModulFreigabe';
 import { DruckUebung } from '../components/druck/Druckkopf';
 import type { Einsatzart } from '../api/types';
@@ -77,7 +79,8 @@ export default function DokumentAnlagen({
   });
   const fernmeldewesen = useModulFreigabe(einsatzId, 'fernmeldewesen');
   const ohneVerbindung = useOhneVerbindung();
-  const [nimmtAuf, setNimmtAuf] = useState(false);
+  /** Läuft eine Aufnahme, in welcher Schreibweise ihre Zeiten stehen (LLH-2435); sonst `null`. */
+  const [nimmtAuf, setNimmtAuf] = useState<Schreibweise | null>(null);
   /**
    * Grund, warum sich die Skizze im Browser nicht zeichnen ließ (lokal, kein Serveraufruf). Ein
    * Programmfehler beim Zeichnen steht als „Skizze nicht gezeichnet“, nicht mit seinem Wortlaut.
@@ -110,13 +113,13 @@ export default function DokumentAnlagen({
 
   const anlagen = query.data ?? [];
   const darfAnfuegen = schreibt && fernmeldewesen.zustand === 'frei' && !ohneVerbindung;
-  const laeuft = nimmtAuf || ablegen.isPending;
+  const laeuft = nimmtAuf !== null || ablegen.isPending;
 
   /** Ein neuer Versuch räumt den Grund des vorigen, gleich ob er beim Zeichnen oder beim Server lag. */
-  const starteAufnahme = () => {
+  const starteAufnahme = (wahl: Schreibweise) => {
     setSkizzenFehler(null);
     ablegen.reset();
-    setNimmtAuf(true);
+    setNimmtAuf(wahl);
   };
 
   /**
@@ -138,28 +141,37 @@ export default function DokumentAnlagen({
       />
     ) : null;
 
+  // Das Bild ist fertig, wenn es angefügt ist: seine Zeiten in der Schreibweise des Einsatzes, der
+  // Pfeil bietet eine andere (LLH-2435).
   const anfuegen = darfAnfuegen ? (
-    <Button
-      onClick={starteAufnahme}
-      loading={laeuft}
-      disabled={anlagen.length >= MAX_ANLAGEN}
-      data-lfh="anlage-skizze-anfuegen"
+    <SchreibweisePfeil
+      onWahl={starteAufnahme}
+      name="Schreibweise der Fernmeldeskizze wählen"
+      gesperrt={laeuft || anlagen.length >= MAX_ANLAGEN}
     >
-      Fernmeldeskizze anfügen
-    </Button>
+      <Button
+        onClick={() => starteAufnahme('einsatz')}
+        loading={laeuft}
+        disabled={anlagen.length >= MAX_ANLAGEN}
+        data-lfh="anlage-skizze-anfuegen"
+      >
+        Fernmeldeskizze anfügen
+      </Button>
+    </SchreibweisePfeil>
   ) : null;
 
   const aufnahme = nimmtAuf ? (
     <SkizzenAufnahme
+      schreibweise={nimmtAuf}
       einsatzId={einsatzId}
       einsatzbezeichnung={einsatzbezeichnung}
       uebung={uebung}
       onBild={(bild) => {
-        setNimmtAuf(false);
+        setNimmtAuf(null);
         ablegen.mutate(bild);
       }}
       onFehler={(e) => {
-        setNimmtAuf(false);
+        setNimmtAuf(null);
         setSkizzenFehler(typeof e === 'string' ? e : 'Skizze nicht gezeichnet');
       }}
     />

@@ -812,7 +812,13 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Organisation vor Vorgabe (`wirksameZeitdarstellung`), die Gerätewahl liegt in
   `anzeige/zeitDarstellungStore.ts` (Profil „Darstellung auf diesem Gerät“, Sprungpalette).
   **Der Druck nimmt nie die Gerätewahl:** die Provider in `AnzeigeKonventionenContext.tsx` lassen
-  sie unter `useDruckModus` weg. Kein
+  sie unter `useDruckModus` weg. **Schreibweise eines Ausdrucks** (Baustein
+  `anzeige/SchreibweiseWahl.tsx`, Typ `anzeige/schreibweise.ts`): eine Druckansicht mit eigener
+  Route steht in `components/druck/DruckVorschau` (Wahl in der Adresse `?schreibweise=`, Vorschau =
+  Papier über `DruckKonventionen`); der Druck an Ort und Stelle wählt am Pfeil von `DruckKnopf` bzw.
+  an den Abwandlungen des Nebenwegs aus `useDruckNebenwege` (`drucken(wahl)`, Wert in
+  `components/druck/druckSchreibweise.ts`, nur unter `useDruckModus`). Was als fertiges Bild nach
+  außen geht (Lageplan, Fernmeldeskizze), rendert unter `DruckKonventionen` mit der Wahl. Kein
   `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/zeitDarstellung.ts`
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
   Schuldmenge `OFFEN` leer, auch für die Bausteine in `anzeige/` neben dem Kern. Titelvorschlag und Startinhalt eines Lagevortrags werden
@@ -821,7 +827,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
   (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
   `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
-  wie gespeichert. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+  ebenso in der Schreibweise des Ausdrucks. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`

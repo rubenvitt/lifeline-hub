@@ -48,9 +48,10 @@ folgt derselben Wahl: „1430“ oder „14:30“, ebenso jedes Zeitfeld. Sie ze
 der Zeitzone des Geräts, im Kopf mit der Abweichung einer falsch gehenden Geräteuhr; eine Seite
 stellt keine zweite Uhr neben ihren Titel. Nach derselben Zeit rechnen Fristen, „überfällig“,
 Angaben wie „vor 3 min“, die Grenze zwischen „1430“ und „091430“ und der Zeitpunkt „gedruckt“ auf
-Ausdrucken. Ausdrucke folgen Einsatz und Organisation. Texte, die der Server selbst schreibt (etwa
-automatische Einträge im Einsatztagebuch), stehen am Bildschirm in derselben Wahl, gedruckt wie
-gespeichert in der Schreibweise von Einsatz und Organisation.
+Ausdrucken. Ausdrucke folgen Einsatz und Organisation, nie der Wahl am Gerät; beim Drucken lässt
+sich eine andere Schreibweise wählen (Kapitel [Drucken und Export](drucken-export.md)). Texte, die
+der Server selbst schreibt (etwa automatische Einträge im Einsatztagebuch), stehen am Bildschirm in
+derselben Wahl, gedruckt in der Schreibweise des Ausdrucks.
 
 ### Dauern
 

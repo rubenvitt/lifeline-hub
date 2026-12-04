@@ -612,7 +612,7 @@ export default function FunkplanPage() {
   const { benutzer } = useAuth();
   const navigate = useNavigate();
   const { token, rollen } = useRollen();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
   const druckt = useDruckModus();
 
   const einsatzQuery = useQuery({
@@ -725,11 +725,12 @@ export default function FunkplanPage() {
   const aufgeklappt = aufklappbar.filter((k) => !zugeklappt.has(k));
 
   // Ein Wortlaut für Lagebericht und Befehl: Baum, Lücken und Kommunikationsskizze. Das
-  // Telefon kennt das Markdown nicht.
+  // Telefon kennt das Markdown nicht. Zeiten ohne die Wahl am Gerät (LLH-2435): der Text wird
+  // gespeichert und gedruckt.
   const funkplanText = () => {
-    const stand = zeitpunkt(serverJetzt(), konventionen);
+    const stand = zeitpunkt(serverJetzt(), gespeichert);
     const gueltigAbRoh = netz.schriftfeld?.gueltig_ab;
-    const gueltigAb = gueltigAbRoh ? zeitpunkt(gueltigAbRoh, konventionen) : null;
+    const gueltigAb = gueltigAbRoh ? zeitpunkt(gueltigAbRoh, gespeichert) : null;
     const text = rendereFunkplanMarkdown(zeilen, stand, luecken, quellen, { netz, gueltigAb });
     return { titel: `Funkplan ${stand}`, text };
   };

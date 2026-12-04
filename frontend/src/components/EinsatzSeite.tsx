@@ -1,5 +1,5 @@
-import { IconChevronRechts } from '../icons';
-import { Button, ConfigProvider, Typography, theme } from 'antd';
+import { IconChevronRechts, IconChevronRunter } from '../icons';
+import { Button, ConfigProvider, Dropdown, Space, Typography, theme } from 'antd';
 import {
   useCallback,
   useEffect,
@@ -274,6 +274,41 @@ export interface Nebenweg {
    * Menü bleibt das Zeichen weg, es stünde sonst im vorgelesenen Namen.
    */
   sprung?: true;
+  /**
+   * Abwandlungen derselben Aktion (LLH-2435: „Drucken / als PDF“ in einer anderen Schreibweise).
+   * Ab `md` ein Pfeil neben dem Knopf mit allen Abwandlungen; im Menü „Weitere“ je Abwandlung ohne
+   * `vorgabe` ein eigener Eintrag „<label> – <Abwandlung>“ (die Vorgabe ist der Eintrag selbst).
+   */
+  varianten?: {
+    /** Zugänglicher Name des Pfeils, z. B. „Schreibweise des Drucks wählen“. */
+    name: string;
+    eintraege: readonly NebenwegVariante[];
+  };
+}
+
+/** Eine Abwandlung eines Nebenwegs. */
+export interface NebenwegVariante {
+  key: string;
+  label: string;
+  onWahl: () => void;
+  /** Dieselbe Wirkung wie der Nebenweg selbst; steht nur im Pfeil, nicht doppelt im Menü. */
+  vorgabe?: true;
+}
+
+/** Ein Nebenweg samt Abwandlungen als flache Einträge für das Menü „Weitere“. */
+function flacheNebenwege(eintraege: readonly Nebenweg[]): Nebenweg[] {
+  return eintraege.flatMap((e) => [
+    e,
+    ...(e.varianten?.eintraege ?? [])
+      .filter((v) => !v.vorgabe)
+      .map((v): Nebenweg => ({
+        key: `${e.key}:${v.key}`,
+        label: `${e.label} – ${v.label}`,
+        onWahl: v.onWahl,
+        ...(e.gesperrt ? { gesperrt: e.gesperrt } : {}),
+        ...(e.laeuft ? { laeuft: e.laeuft } : {}),
+      })),
+  ]);
 }
 
 /** Nebenwege samt dem zugänglichen Namen des Auslösers „Weitere“ (nennt die Seite). */
@@ -324,52 +359,83 @@ export function NebenwegeImKopf({ name, eintraege, gebuendelt = false }: SeitenN
   const imMenue = useNebenwegeImMenue() || gebuendelt;
   if (eintraege.length === 0) return null;
   if (imMenue) {
+    const flach = flacheNebenwege(eintraege);
     return (
       <MenueAusloeser
         // Ein laufender Nebenweg sperrt nur seinen Eintrag, nicht den Auslöser: ein Knopf im
         // Ladezustand schluckt Klicks, und Drucken wäre bis zum Ende des Exports unerreichbar.
-        eintraege={eintraege.map((e) =>
+        eintraege={flach.map((e) =>
           e.laeuft
             ? { key: e.key, label: `${e.label} (läuft …)`, gesperrt: true as const }
             : { key: e.key, label: e.label, ...(e.gesperrt ? { gesperrt: e.gesperrt } : {}) },
         )}
         zugaenglicherName={name}
-        onWahl={(key) => eintraege.find((e) => e.key === key)?.onWahl()}
+        onWahl={(key) => flach.find((e) => e.key === key)?.onWahl()}
       />
     );
   }
   return (
     <>
-      {eintraege.map((e) => (
-        <Button
-          key={e.key}
-          href={e.gesperrt ? undefined : e.ziel}
-          disabled={e.gesperrt}
-          loading={e.laeuft}
-          onClick={(ereignis) => {
-            if (e.ziel != null) {
-              // Strg/⌘/Umschalt oder mittlere Taste: der Browser öffnet den Link selbst.
-              if (
-                ereignis.metaKey ||
-                ereignis.ctrlKey ||
-                ereignis.shiftKey ||
-                ereignis.button !== 0
-              )
-                return;
-              ereignis.preventDefault();
-            }
-            e.onWahl();
-          }}
-        >
-          {e.label}
-          {e.sprung && !e.gesperrt && (
-            <span aria-hidden="true" className="lfh-sprung-zeichen">
-              {' '}
-              ›
-            </span>
-          )}
-        </Button>
-      ))}
+      {eintraege.map((e) => {
+        const knopf = (
+          <Button
+            key={e.key}
+            href={e.gesperrt ? undefined : e.ziel}
+            disabled={e.gesperrt}
+            loading={e.laeuft}
+            onClick={(ereignis) => {
+              if (e.ziel != null) {
+                // Strg/⌘/Umschalt oder mittlere Taste: der Browser öffnet den Link selbst.
+                if (
+                  ereignis.metaKey ||
+                  ereignis.ctrlKey ||
+                  ereignis.shiftKey ||
+                  ereignis.button !== 0
+                )
+                  return;
+                ereignis.preventDefault();
+              }
+              e.onWahl();
+            }}
+          >
+            {e.label}
+            {e.sprung && !e.gesperrt && (
+              <span aria-hidden="true" className="lfh-sprung-zeichen">
+                {' '}
+                ›
+              </span>
+            )}
+          </Button>
+        );
+        if (!e.varianten) return knopf;
+        const varianten = e.varianten.eintraege;
+        return (
+          // Wie `NeuerLagevortragKnopf`: der Knopf und ein Pfeil, der Abwandlungen derselben Aktion
+          // bietet (kein `MenueAusloeser`, das ist der Dreipunkt für Datensatz-Aktionen).
+          <Space.Compact key={e.key}>
+            {knopf}
+            <Dropdown
+              trigger={['click']}
+              autoFocus
+              disabled={e.gesperrt || e.laeuft}
+              menu={{
+                items: varianten.map((v) => ({ key: v.key, label: v.label })),
+                onClick: ({ key }) => varianten.find((v) => v.key === key)?.onWahl(),
+              }}
+            >
+              <Button
+                disabled={e.gesperrt || e.laeuft}
+                aria-label={e.varianten.name}
+                icon={
+                  <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                    <IconChevronRunter />
+                  </span>
+                }
+              />
+            </Dropdown>
+          </Space.Compact>
+        );
+      })}
     </>
   );
 }

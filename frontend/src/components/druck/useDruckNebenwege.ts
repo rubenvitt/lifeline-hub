@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { Nebenweg } from '../EinsatzSeite';
 import { useDrucken } from './useDrucken';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import type { Schreibweise } from '../../anzeige/schreibweise';
+import { DRUCK_VARIANTEN_NAME, druckVarianten } from './druckVarianten';
+import { useDruckVorschau } from './DruckVorschau';
 
 /**
  * Wortlaut der Druckeinstiege nach ihrer Wirkung (LLH-1836, `druck/AGENTS.md`, „Wortlaut und
@@ -53,13 +57,23 @@ export function druckansichtNebenweg({
  * `vorDemDruck` (Meldebild, Funkplan, Organigramm, LLH-1836): läuft synchron im selben Zug vor dem
  * Druck wie `DruckKnopf.vorbereiten`, etwa um alles aufzuklappen; `useDrucken` öffnet den Dialog
  * erst nach dem Commit.
+ *
+ * Schreibweise (LLH-2435): der Eintrag druckt in der des Einsatzes; seine Abwandlungen (Pfeil ab
+ * `md`, sonst eigene Menüeinträge) in Taktisch bzw. Datum und Uhrzeit. In einer Druckansicht
+ * (`DruckVorschau`) gilt deren Wahl, dort gibt es keine Abwandlungen.
  */
 export function useDruckNebenwege({
   vorbereiten,
   vorDemDruck,
-}: { vorbereiten?: () => Promise<boolean>; vorDemDruck?: () => void } = {}): Nebenweg[] {
+}: {
+  /** Bekommt die Schreibweise des Drucks: was es baut, trägt deren Zeiten (Lageplan). */
+  vorbereiten?: (wahl: Schreibweise) => Promise<boolean>;
+  vorDemDruck?: () => void;
+} = {}): Nebenweg[] {
   const { drucken, zustand, wiederholen } = useDrucken();
   const [bereitetVor, setBereitetVor] = useState(false);
+  const { konventionenOhneGeraet } = useAnzeigeKonventionen();
+  const inVorschau = useDruckVorschau() !== null;
   if (zustand === 'fehler') {
     return [
       {
@@ -71,32 +85,35 @@ export function useDruckNebenwege({
       { key: 'organisation-laden', label: 'Organisation erneut laden', onWahl: wiederholen },
     ];
   }
-  if (!vorbereiten)
-    return [
-      {
-        key: 'druck',
-        label: DRUCKEN,
-        onWahl: () => {
-          vorDemDruck?.();
-          drucken();
-        },
-      },
-    ];
+  const starte = (wahl: Schreibweise) => {
+    if (!vorbereiten) {
+      vorDemDruck?.();
+      drucken(wahl);
+      return;
+    }
+    if (bereitetVor) return;
+    setBereitetVor(true);
+    void vorbereiten(wahl)
+      .then((bereit) => {
+        if (bereit) drucken(wahl);
+      })
+      .catch(() => undefined)
+      .finally(() => setBereitetVor(false));
+  };
   return [
     {
       key: 'druck',
       label: DRUCKEN,
-      laeuft: bereitetVor,
-      onWahl: () => {
-        if (bereitetVor) return;
-        setBereitetVor(true);
-        void vorbereiten()
-          .then((bereit) => {
-            if (bereit) drucken();
-          })
-          .catch(() => undefined)
-          .finally(() => setBereitetVor(false));
-      },
+      ...(vorbereiten ? { laeuft: bereitetVor } : {}),
+      onWahl: () => starte('einsatz'),
+      ...(inVorschau
+        ? {}
+        : {
+            varianten: {
+              name: DRUCK_VARIANTEN_NAME,
+              eintraege: druckVarianten(konventionenOhneGeraet.zeitdarstellung, starte),
+            },
+          }),
     },
   ];
 }

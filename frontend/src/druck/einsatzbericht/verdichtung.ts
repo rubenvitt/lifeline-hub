@@ -1,3 +1,4 @@
+import { serverText } from '../../anzeige/serverText';
 import dayjs from 'dayjs';
 import type { Zeile } from '../ZeilenListe';
 import utc from 'dayjs/plugin/utc';
@@ -605,7 +606,7 @@ function etbAuszug(
                 return [
                   zahl(x.lfd_nr),
                   zeit(x.ereigniszeit, konv),
-                  x.inhalt,
+                  serverText(x.inhalt, x.zeitstellen, konv),
                   durch.length > 0 ? `berichtigt durch Nr. ${durch.join(', ')}` : '',
                 ];
               }),
