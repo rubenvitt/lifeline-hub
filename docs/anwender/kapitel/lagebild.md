@@ -24,7 +24,7 @@ Modul, in dem sie erfasst wird.
    Marke, etwa „Markantes Wetter Dauerregen bis 21:00 ›“. Die Marke öffnet „Wetter & Pegel“.
 2. Die Zeile „Was brennt“ lesen: dieselbe wie im Überblick, mit offenen Sofortmeldungen ab
    Eingang, Vermissten, kritischen Abschnitten, überfälligen Rückmeldungen und Fristen (Kapitel
-   [Überblick](ueberblick.md)). Ein Eintrag führt in sein Modul.
+   [Überblick](ueberblick.md)). Ein Eintrag führt in sein Modul, auf die Betroffenen eingegrenzt.
 3. Das Kennzahlenband lesen. Fest stehen „Betroffene“, „Kräfte“, „Vermisste“ und „Einsatzdauer“;
    Platz 1 ganz links und Platz 3 zwischen „Betroffene“ und „Kräfte“ richten sich nach der Lage
    (siehe Hintergrund).

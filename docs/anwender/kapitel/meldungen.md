@@ -250,6 +250,13 @@ Alarm „Bestätigung ausstehend“, wie beim Eingang mit Absender und Anfang de
 der Bestätigung schließt die Erinnerung
 (Kapitel [Erinnerungen](erinnerungen.md)).
 
+Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Was brennt“
+öffnen die Meldungen auf die Betroffenen eingegrenzt. Über der Liste steht „Gefiltert“ mit
+„Sofortmeldungen“, „Bestätigung überfällig“ oder „dringend“; eine einzige Meldung ist
+hervorgehoben. Unter „Bestätigung überfällig“ stehen auch erledigte Meldungen, deren
+Bestätigung noch fehlt, in der Gruppe „Erledigt, Bestätigung überfällig“. „Filter zurücksetzen“
+und der Wechsel auf „Abgeschlossen“ zeigen wieder alle.
+
 ### Wer den Alarm bekommt
 
 Den Alarm einer neuen Sofortmeldung bekommen alle, die das Modul Meldungen sehen, außer der
