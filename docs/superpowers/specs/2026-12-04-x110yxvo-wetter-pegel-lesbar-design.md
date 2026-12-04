@@ -20,7 +20,8 @@ Wer die Seite öffnet, soll in der ersten Schirmhöhe sehen, was kommt: welche W
 wie stark regnet und stürmt. Werte stehen unter Spaltenköpfen, Auffälliges ist markiert, die Kurve
 eines Pegels ist ablesbar, Fachwörter der Quellen stehen nicht mehr im Weg.
 
-**Nicht-Ziele:** keine Backend-Änderung, kein neues Wire-Feld; keine Meldestufen am Pegel (die
+**Nicht-Ziele:** kein neues Wire-Feld, keine neue Route (im Backend ändert sich nur das
+Abruffenster der Vorhersage, siehe W1); keine Meldestufen am Pegel (die
 Quelle liefert keine); keine Kennwerte MHW/MNW (Folgeaufgabe); kein neuer Alarm, kein Zähler, kein
 Eintrag in der Alarmzone; keine eigenen Schwellen; Lagebild, Lagemonitor und Lagevortrag bleiben,
 wie sie sind.
@@ -30,8 +31,10 @@ Teilsumme sieht aus wie eine Summe. Eine fehlende Zahl sieht aus wie 0.
 
 ## Rahmen
 
-- Reines Frontend. Die Vorhersage kommt schon stündlich (`src/wetter/abruf.rs`: 25 Einträge, volle
-  Stunde `h` bis `h + 24`); nur die Anzeige dünnt heute aus (`dreiStundenTakt`).
+- Fast reines Frontend. Die Vorhersage kommt schon stündlich; nur die Anzeige dünnt heute aus
+  (`dreiStundenTakt`). Der Abruf holt 25 Einträge ab der vollen Stunde **des Abrufs**
+  (`src/wetter/abruf.rs`, `vorhersage_url`) und lebt 30 min im Zwischenspeicher. Nach jedem
+  Stundenwechsel fehlt deshalb bis zum nächsten Abruf der Eintrag `h + 24` der Anzeige.
 - Bright Sky (`https://api.brightsky.dev/openapi.json`, gelesen 04.12.2026): `precipitation`,
   `precipitation_probability`, `wind_speed`, `wind_gust_speed` und `wind_direction` eines Eintrags
   zum Zeitpunkt T beschreiben die **Stunde vor T**; `temperature` gilt **zum Zeitpunkt T**. Die
@@ -107,9 +110,13 @@ einen Block mit Beginn T:
 | Böen, km/h, stärkste | höchster Wert | T + 1 h, T + 2 h, T + 3 h |
 | Warnkriterium | Marken, siehe unten | alle Stunden des Blocks |
 
-- **Fehlt einer der drei Stundenwerte** einer Summe oder eines Höchstwerts, steht ein Strich (nie
-  0, nie eine Teilsumme). Ein Block, zu dem kein Eintrag mehr vorliegt (alter Abruf), entfällt; die
-  Tabelle wird kürzer.
+- **Abruffenster:** `vorhersage_url` holt 27 h statt 24 h (28 Einträge, eine Zeile und ihr Test).
+  Damit liegen auch nach einem Stundenwechsel alle acht Blöcke vollständig vor. Das Wire-Format
+  bleibt; die Anzeige nimmt weiter nur die ersten acht Blöcke.
+- **Fehlt ein Stundenwert mitten in der Reihe** (Feld leer), steht in der Summe oder im Höchstwert
+  des Blocks ein Strich (nie 0, nie eine Teilsumme).
+- **Fehlen am Ende der Reihe Einträge** (alter Abruf bei gestörter Quelle), entfallen die Blöcke,
+  denen ein Eintrag fehlt; die Tabelle wird kürzer und die Fußzeile nennt ihre Stunden.
 - **Tag als Zwischenzeile** über dem ersten Block und über dem ersten Block jedes weiteren Tags:
   „Heute 04dez26“, „Morgen 05dez26“ (Wort + `datum`). Ein Block über Mitternacht („22–01“) steht
   unter dem Tag seines Beginns. „040000“ gibt es nicht mehr.
@@ -129,8 +136,9 @@ einen Block mit Beginn T:
 - **Handy (< `md`):** dieselbe Tabelle mit sechs schmalen Spalten (Zeit, °C, mm, %, Wind, Böen),
   Kopf zweizeilig gekürzt, Balken als Strich unter der Zahl, die Marken des Blocks in einer eigenen
   Zeile darunter (`colspan`).
-- Kopf des Paneels: „Vorhersage 24 h“, Meta „Stand 1930 · Station Bremen, 4,2 km“ (die Station
-  wandert aus dem Fuß in den Kopf, wie bei den aktuellen Bedingungen).
+- Kopf des Paneels: „Vorhersage 24 h“, Meta „Station Bremen, 4,2 km · Stand 1930“ (die Station
+  wandert aus dem Fuß in den Kopf, in der Folge von `standMeta` wie bei den aktuellen Bedingungen),
+  an jeder Breite.
 
 **Marken (Warnkriterium).** Quelle: DWD, Warnkriterien
 (https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html, gelesen 04.12.2026).
@@ -152,7 +160,12 @@ erreichte.
 
 - Ton wie `dwdWarnstufe`: Stufe 1–2 `achtung`, Stufe 3–4 `alarm`; immer mit Wort (`Status` mit
   `wort`). Die Zuordnung steht als eigene Karte in `theme/statusFarben.ts` (drei reine Funktionen
-  Wert → `StatusDarstellung | null`, Vorbild `belegungsStatus`), mit der Quelle im Kommentar.
+  Wert → `StatusDarstellung | null`, Vorbild `capSchwereVon`), mit der Quelle im Kommentar.
+- Verglichen wird der Wert in der Genauigkeit, in der die Seite ihn zeigt (Böen auf ganze km/h,
+  Regen und Temperatur auf eine Nachkommastelle gerundet), damit Zahl und Marke sich nie
+  widersprechen. „Über 50“ heißt: 50 km/h trägt keine Marke, 51 trägt „Windböen“ (der DWD
+  schreibt „> 50 km/h“); die übrigen Böenstufen beginnen mit ihrem unteren Wert (65, 90, 105,
+  120).
 - Nicht geprüft: die Kriterien über 6, 12 und 24 Stunden (Dauerregen, Starkregen in 6 h) und
   „extreme Orkanböen“ (gilt nur überörtlich). Das bleibt Sache der amtlichen Warnung darüber.
 - Die Temperatur der Frost-Marke kommt aus den Einträgen T, T + 1 h, T + 2 h (Wert zum Zeitpunkt).
@@ -206,7 +219,7 @@ erreichte.
 - **Eine Quellenzeile am Seitenende**, immer sichtbar: „Datenbasis: Deutscher Wetterdienst,
   bezogen über Bright Sky“; mit Pegel-Paneel dazu „ · Wasserstände: PEGELONLINE“.
 - Die drei Paneelfüße entfallen, mit ihnen „SYNOP“, „MOSMIX“ und das Wort „Messung“ im Fuß. Dass
-  die aktuellen Bedingungen gemessen sind, sagt weiter die Meta „Messung 1920 · Station …“.
+  die aktuellen Bedingungen gemessen sind, sagt weiter die Meta „Station … · Messung 1920“.
 - Station und Entfernung stehen im Kopf des jeweiligen Paneels. Die Herkunftsangabe eines
   ergänzten Werts („Station Hameln, 12,1 km“) bleibt am Wert.
 
@@ -225,7 +238,15 @@ Abschnitt „Wetter & Pegel (LLH-2421)“ in `frontend/AGENTS.md`, mit dem Satz,
 Anforderungen der Spec `lage-wetter-pegel` ablöst. Die Kopfkommentare von `WetterPegelPage.tsx`,
 `WetterPaneele.tsx` und `PegelPaneel.tsx` verweisen danach dorthin.
 
+## Wo Mockup und Dokument abweichen
+
+Es gilt das Dokument: Spaltenkopf „Warnkriterium“ (Mockup: „Warnkriterium DWD“), Quellenzeile
+„PEGELONLINE“ ohne „(WSV)“, Zeitachse der Kurve nach der Uhr (00, 06, 12, 18; im Mockup ab
+Fensterbeginn gezählt), Station im Kopf auch am Handy.
+
 ## Was sich mitändert
+
+- **Backend:** `src/wetter/abruf.rs` (`vorhersage_url`, 27 h) mit seinem URL-Test.
 
 - **Tests:** `pages/WetterPegelPage.test.tsx` (Reihenfolge, Vorhersagezeilen, Quellenvermerk
   einmal), `wetter/AktuellPaneel.test.tsx` (Fuß, Band), `wetter/Verlaufslinie.test.tsx`
@@ -258,20 +279,24 @@ Aus der Abstimmung (ohne Einwand):
 
 Beim Schreiben dazugekommen:
 
-10. Regen, Wahrscheinlichkeit und Böen eines Blocks kommen aus den drei Einträgen **nach** dem
+10. Der Abruf der Vorhersage holt 27 h statt 24 h, damit die Tabelle auch kurz nach einem
+    Stundenwechsel volle 24 h zeigt. Das ist die einzige Backend-Änderung.
+11. Regen, Wahrscheinlichkeit und Böen eines Blocks kommen aus den drei Einträgen **nach** dem
     Blockbeginn, weil Bright Sky sie für die Stunde vor dem Zeitstempel angibt; die Temperatur aus
     dem Eintrag zum Blockbeginn.
-11. „Wind zu Beginn“ ist der Mittelwind der ersten Stunde des Blocks.
-12. Fehlt ein Stundenwert, zeigt die Summe oder der Höchstwert einen Strich.
-13. Balkenskala fest: 40 mm in 3 h, 120 km/h.
-14. An den Grenzen 25 und 40 mm gehört der Grenzwert zur niedrigeren Stufe („über 25“, „über 40“,
-    wie der DWD „> 40“ schreibt); bei den Böen beginnt die Stufe mit ihrem unteren Wert.
-15. Geprüft werden nur Kriterien, die an einem Stundenwert hängen; Dauerregen und „extreme
+12. „Wind zu Beginn“ ist der Mittelwind der ersten Stunde des Blocks.
+13. Fehlt ein Stundenwert mitten in der Reihe, zeigt die Summe oder der Höchstwert einen Strich;
+    fehlen Einträge am Ende, entfällt der Block.
+14. Balkenskala fest: 40 mm in 3 h, 120 km/h.
+15. An den Grenzen 25 und 40 mm gehört der Grenzwert zur niedrigeren Stufe („über 25“, „über 40“,
+    wie der DWD „> 40“ schreibt). Windböen erst über 50 km/h, die übrigen Böenstufen ab ihrem
+    unteren Wert. Verglichen wird der gerundete, angezeigte Wert.
+16. Geprüft werden nur Kriterien, die an einem Stundenwert hängen; Dauerregen und „extreme
     Orkanböen“ nicht.
-16. Frost und strenger Frost sind dabei (in der Rückfrage genannt); in Frostnächten trägt dann
+17. Frost und strenger Frost sind dabei (in der Rückfrage genannt); in Frostnächten trägt dann
     jede Zeile die Marke.
-17. Der Satz unter der Tabelle grenzt die Marke von der amtlichen Warnung ab.
-18. Die Quellenzeile nennt PEGELONLINE nur, wenn das Pegel-Paneel steht.
+18. Der Satz unter der Tabelle grenzt die Marke von der amtlichen Warnung ab.
+19. Die Quellenzeile nennt PEGELONLINE nur, wenn das Pegel-Paneel steht.
 
 ## Dem Umsetzenden überlassen
 
