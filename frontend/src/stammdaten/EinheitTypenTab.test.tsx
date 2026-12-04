@@ -239,7 +239,7 @@ describe('EinheitTypenTab', () => {
       }),
     );
     render(admin);
-    expect(await screen.findByText(/· mind\. 1 Rettungssanitäter/)).toBeInTheDocument();
+    expect(await screen.findByText(/· mindestens 1 Rettungssanitäter/)).toBeInTheDocument();
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Bearbeiten' })[0]);
     const dialog = await screen.findByRole('dialog');

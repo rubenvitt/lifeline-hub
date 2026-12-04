@@ -68,7 +68,7 @@ anlegen“.
    Person des Haushalts.
 3. Unter „Personen“ je Person „Nachname“ eintragen, dazu „Vorname“, „Geburtsdatum“,
    „Geschlecht“ und „Unverträglichkeiten“, soweit bekannt. Unter „Kostform“ ist „Normal“
-   vorgewählt; „Veg.“, „Vegan“, „o. Schwein“, „Diät“ oder „Kleinkind“ wählen, wo es zutrifft.
+   vorgewählt; „Vegetarisch“, „Vegan“, „Ohne Schwein“, „Diät“ oder „Kleinkind“ wählen, wo es zutrifft.
 4. „Person hinzufügen“ für jedes weitere Mitglied wählen; der Nachname steht schon da.
    „Entfernen“ nimmt eine Zeile wieder heraus.
 

@@ -96,6 +96,15 @@
   .kraefte-print-root .ant-table td {
     padding: 3px 5px !important;
   }
+  /* Der Grund der Zeilentönung („keine Rückmeldung“, „3 Einheiten Rückmeldung überfällig“) bricht
+     auf Papier zwischen den Wörtern um. Am Schirm steht er einzeilig; ungebrochen machte er die
+     Statusspalte so breit wie das ganze Etikett und drückte die Einheit unter ihre Mindestbreite,
+     seit die Gründe ausgeschrieben sind (LLH-2279, vorher „keine Rückm.“). */
+  .kraefte-print-root [data-lfh='meldebild-toenungsgrund'] [data-lfh='status'] {
+    white-space: normal !important;
+    height: auto !important;
+    max-width: 100%;
+  }
   /* `th.ant-table-cell` hebt die Spezifität über die Zellregel in `druck.css`. Die Größe steht auf
      Papier in pt (7,5 pt = 10 px, wie vor dem Schriftboden): am Schirm tragen die Köpfe die
      Augenbraue (11 px, LLH-2044), breiter gesetzt drückten sie die Einheit unter ihre

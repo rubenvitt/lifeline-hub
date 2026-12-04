@@ -158,7 +158,8 @@ Für Einsatzleitung und Führungspersonal:
    mit Fahrzeugen, Besatzung, Personal und Material, je Einheit mit Status, Seit, Rückmeldung,
    Auftrag, Stärke, Abschnitt und Einsatzdauer. Der Kopf heißt „Kräfteübersicht“ und nennt Stand,
    Umfang und die gewählte Auswahl. In der Spalte „Status“ steht bei einer hervorgehobenen Einheit
-   der Grund als rotes Etikett, etwa „1 Ausfall“, „1 Ausfall Material“ oder „keine Rückm.“
+   der Grund als rotes Etikett, etwa „1 Ausfall“, „1 Ausfall Material“ oder „keine
+   Rückmeldung“
    (Hintergrund, „Ausfall“).
 
 „In Lagebericht übernehmen“ steht nur Einsatzleitung und Führungspersonal zur Verfügung.

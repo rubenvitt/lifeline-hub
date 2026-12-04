@@ -153,7 +153,9 @@ test.describe(KAPITEL, () => {
     await page.getByRole('button', { name: 'Benutzermenü' }).click();
     const imEinsatz = page.getByRole('menu');
     const helligkeit = imEinsatz.getByRole('radiogroup', { name: 'Helligkeit in %' });
-    await expect(imEinsatz.getByText('Helligkeit in % · mind. 80 % (Warnung aktiv)')).toBeVisible();
+    await expect(
+      imEinsatz.getByText('Helligkeit in % · mindestens 80 % (Warnung aktiv)'),
+    ).toBeVisible();
     await expect(helligkeit.getByRole('radio', { name: '60 %' })).toBeChecked();
     await expect(imEinsatz.getByText('Gewählt 60 %, wirkt 80 %')).toBeVisible();
     // Zurück auf 100 %, damit spätere Bilder hell bleiben (die Wahl liegt im Speicher des Geräts).

@@ -105,10 +105,10 @@ describe('vorlagePfad (LLH-1049)', () => {
     const quali_soll = [{ qualifikation_id: 2, label: 'Rettungssanitäter', anzahl: 1 }];
     expect(qualiSollTextVon(vorlage(1, 'A'))).toBe('');
     expect(qualiSollTextVon({ ...vorlage(1, 'A'), quali_soll, quali_soll_eigen: true })).toBe(
-      'mind. 1 Rettungssanitäter',
+      'mindestens 1 Rettungssanitäter',
     );
     expect(qualiSollTextVon({ ...vorlage(1, 'A'), quali_soll })).toBe(
-      'mind. 1 Rettungssanitäter (Vorgabe)',
+      'mindestens 1 Rettungssanitäter (Vorgabe)',
     );
   });
 });

@@ -2,7 +2,7 @@
 titel: Zeiten und Kürzel
 gruppen: [alle]
 reihenfolge: 90
-quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx]
+quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx, frontend/src/fuehrung/sachgebiete.ts]
 ---
 
 ## Überblick
@@ -82,16 +82,18 @@ etwa „Unterabschnitte“ statt „UA“.
 | Kürzel | Bedeutung |
 | --- | --- |
 | BR | Bereitstellungsraum |
-| Einh. | Einheiten |
+| EL, S1–S7 | Einsatzleiter und die Sachgebiete 1 bis 7 der Führungsstelle |
 | ETB | Einsatztagebuch |
 | F/UF/M//Σ | Führer / Unterführer / Mannschaft // Summe (Stärke) |
 | FMS, S1–S9 | Funkmeldesystem und seine Status 1 bis 9 |
-| Fzg. | Fahrzeuge |
-| Mtl. | Material |
-| Pers. | Personen |
-| Rückm. | Rückmeldung |
 | SK I–IV | Sichtungskategorie I bis IV |
 | UHS | Unfallhilfsstelle |
+
+„S1“ bis „S7“ stehen damit zweimal: in der Besetzung der Führungsstelle für die Sachgebiete, an
+Fahrzeugen und im Funk für den Status. Die Sachgebiete heißen S1 Personal, S2 Lage, S3 Einsatz,
+S4 Versorgung, S5 Presse- und Medienarbeit, S6 Information und Kommunikation und
+S7 Psychosoziale Notfallversorgung; eine Organisation kann sie umbenennen (Kapitel
+[Stammdaten](stammdaten.md)).
 
 ## Grundlagen und Quellen
 

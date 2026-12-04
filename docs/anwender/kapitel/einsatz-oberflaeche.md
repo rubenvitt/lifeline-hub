@@ -100,8 +100,8 @@ zählt nicht als Besuch: „Zuletzt besucht“ in der Palette bleibt dabei unver
 
 ### Ein Modul öffnen
 
-1. Links eine Kategorie wählen: „Führung“, „Kräfte“ (Kräfte & Mittel), „Betroff.“ (Betroffene &
-   Schäden), „Lage“, „Komm.“ (Kommunikation) oder unten „Einst.“ (Einstellungen). Das ETB steht
+1. Links eine Kategorie wählen: „Führung“, „Kräfte“ (Kräfte & Mittel), „Betroffene“ (Betroffene &
+   Schäden), „Lage“, „Kommunikation“ oder unten „Einstellungen“. Das ETB steht
    unter „Führung“, direkt hinter dem Überblick. Die App springt in das Modul der
    Kategorie, das in diesem Einsatz zuletzt offen war, beim ersten Mal in ihr erstes Modul, und
    zeigt daneben ihre Module. Unter jedem Modul steht in bis zu zwei Zeilen, was es enthält.
@@ -202,7 +202,7 @@ brauchen kein Recht, auch nicht im abgeschlossenen Einsatz. Außerdem stehen die
 der Sprungpalette („Darstellung: …“, „Dichte: …“, „Helligkeit: …“).
 
 Ist im Einsatz eine Warnung aktiv, lässt sich die Anzeige nicht unter eine Untergrenze dimmen: die
-Leiste nennt sie („mind. 80 % (Warnung aktiv)“), die dunkleren Stufen sind gesperrt, und eine Wahl
+Leiste nennt sie („mindestens 80 % (Warnung aktiv)“), die dunkleren Stufen sind gesperrt, und eine Wahl
 darunter steht als „Gewählt 40 %, wirkt 80 %“ unter der Leiste. Endet die Warnung, gilt wieder die
 eigene Wahl.
 
@@ -786,8 +786,8 @@ Zeitzone des Einsatzes; weicht das Gerät davon ab, steht die Zone am Feld.
 ### Helligkeit bei einer Warnung
 
 Solange im offenen Einsatz eine Warnung aktiv ist, wirkt die Helligkeit mit **mindestens
-80 %**, damit Warnungen lesbar bleiben. Das Menü zeigt dann „Helligkeit · mind. 80 % (Warnung
-aktiv)“; die dunkleren Stufen sind gesperrt. Als Warnung zählen:
+80 %**, damit Warnungen lesbar bleiben. Das Menü zeigt dann „Helligkeit · mindestens 80 %
+(Warnung aktiv)“; die dunkleren Stufen sind gesperrt. Als Warnung zählen:
 
 - ein Gefahrengebiet mit der Warnstufe „hoch“ oder „akut“,
 - eine Meldung, deren Bestätigung überfällig ist,

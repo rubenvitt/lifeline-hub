@@ -74,9 +74,9 @@ describe('Block „Entlassen“ im Meldebild (LLH-1079)', () => {
     );
     expect(md).toContain(
       '## Entlassen\n\n' +
-        '- Pers. Bert Weg (Sanitäter) — DTG 10:00\n' +
-        '- Pers. Cora Weg — DTG 10:05\n' +
-        '- Pers. Emil Weg (Melder) — DTG 10:07\n',
+        '- Person Bert Weg (Sanitäter) — DTG 10:00\n' +
+        '- Person Cora Weg — DTG 10:05\n' +
+        '- Person Emil Weg (Melder) — DTG 10:07\n',
     );
     expect(md).not.toContain('Dora Fehl');
     expect(md).toContain('1/0/0//1');
@@ -131,8 +131,8 @@ describe('Fahrzeuge und Material im Nachweis (LLH-1235)', () => {
       }),
     );
     expect(md).toContain(
-      '## Entlassen\n\n- Pers. Cora Weg — DTG 10:05\n- Fzg. Florian 2 (RTW) — DTG 11:00\n\n' +
-        '## Aus dem Einsatz genommen\n\n- Mtl. Trage ×2 — DTG 12:00\n',
+      '## Entlassen\n\n- Person Cora Weg — DTG 10:05\n- Fahrzeug Florian 2 (RTW) — DTG 11:00\n\n' +
+        '## Aus dem Einsatz genommen\n\n- Material Trage ×2 — DTG 12:00\n',
     );
     expect(md).not.toContain('Florian 3');
     expect(md).not.toContain('Decke');
@@ -159,7 +159,7 @@ describe('Fahrzeuge und Material im Nachweis (LLH-1235)', () => {
       nachweis({ personal: null, fahrzeuge: toEntlasseneFahrzeuge(weg) }),
     );
     expect(md).toContain(
-      '## Entlassen\n\n- Pers. — nicht geladen\n- Fzg. Florian 2 (RTW) — DTG 11:00\n',
+      '## Entlassen\n\n- Person — nicht geladen\n- Fahrzeug Florian 2 (RTW) — DTG 11:00\n',
     );
     expect(md).not.toContain('## Aus dem Einsatz genommen');
   });

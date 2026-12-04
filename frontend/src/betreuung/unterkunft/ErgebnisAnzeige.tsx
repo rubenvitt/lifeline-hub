@@ -232,7 +232,7 @@ export default function ErgebnisAnzeige({
             mono
           >
             {e.verpflegung.ausgabestellen > 0
-              ? `mind. ${menge(e.verpflegung.ausgabestellen)}`
+              ? `mindestens ${menge(e.verpflegung.ausgabestellen)}`
               : '0'}
           </Datenfeld>
           <Datenfeld label="Sitzplätze" mono>

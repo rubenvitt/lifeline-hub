@@ -76,8 +76,9 @@ export interface Kategorie {
   /** Voller Name — zugänglicher Name des Rail-Ziels, Kopf des Modulpanels, Drawer-Zeile. */
   label: string;
   /**
-   * Sichtbares Kurzetikett unter dem Rail-Icon: 9 px Versalien in 60 px tragen „Kommunikation"
-   * nicht. Der volle Name bleibt `aria-label` und `title`.
+   * Sichtbares Etikett unter dem Rail-Icon: das tragende Wort des Namens, ohne „& …“, nie
+   * abgekürzt (LLH-2279; vorher „Betroff.“, „Komm.“, „Einst.“). Der volle Name bleibt
+   * `aria-label` und `title`. `modulRegistry.test.ts` hält es ohne Punkt.
    */
   kurz: string;
   /** Umriss inaktiv, Füllung aktiv (LFH-595, Spec `iconsatz`). */
@@ -147,9 +148,9 @@ export const kategorien: Kategorie[] = [
     // gemerkte Modul je Kategorie im Browserspeicher.
     key: 'erfassung',
     label: 'Betroffene & Schäden',
-    // Kurzform wie „Komm.“/„Einst.“: „BETROFFENE“ ist in 9 px Versalien breiter als die 60-px-Rail
-    // (LFH-644, gemessen in `e2e/rail-etikett.spec.ts`). Die Sperrung bleibt Token.
-    kurz: 'Betroff.',
+    // Voll ausgeschrieben (LLH-2279): die schmale Schrift trägt „BETROFFENE“ in der 90-px-Rail
+    // (gemessen in `e2e/rail-etikett.spec.ts`).
+    kurz: 'Betroffene',
     icon: { umriss: IconKlemmbrett, gefuellt: IconKlemmbrettGefuellt },
   },
   {
@@ -161,13 +162,13 @@ export const kategorien: Kategorie[] = [
   {
     key: 'kommunikation',
     label: 'Kommunikation',
-    kurz: 'Komm.',
+    kurz: 'Kommunikation',
     icon: { umriss: IconSprechblase, gefuellt: IconSprechblaseGefuellt },
   },
   {
     key: 'einstellungen',
     label: 'Einstellungen',
-    kurz: 'Einst.',
+    kurz: 'Einstellungen',
     icon: { umriss: IconZahnrad, gefuellt: IconZahnradGefuellt },
     fuss: true,
   },

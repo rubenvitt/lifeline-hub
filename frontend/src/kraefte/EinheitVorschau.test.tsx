@@ -61,14 +61,14 @@ describe('EinheitVorschau (LFH-664)', () => {
     expect(screen.getByText('Bereitstellung Nord')).toBeInTheDocument();
     expect(screen.queryByText('Nachbarzug')).not.toBeInTheDocument();
     // Gleich der eigenen Stärke: keine zweite, gleichlautende Zeile.
-    expect(screen.queryByText('Ist inkl. Unterstellte')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ist einschließlich Unterstellte')).not.toBeInTheDocument();
   });
 
   it('zeigt die Stärke inklusive Unterstellter nur, wenn sie abweicht', async () => {
     liefere([einheit({ ist_kumuliert: { fuehrer: 2, unterfuehrer: 4, mannschaft: 20 } })]);
     renderMitProviders(<EinheitVorschau einsatzId={5} id={3} />);
     expect(await screen.findByText('2/4/20//26')).toBeInTheDocument();
-    expect(screen.getByText('Ist inkl. Unterstellte')).toBeInTheDocument();
+    expect(screen.getByText('Ist einschließlich Unterstellte')).toBeInTheDocument();
   });
 
   /**

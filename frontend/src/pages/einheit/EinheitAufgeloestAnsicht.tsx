@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Einheit, EinsatzAnzeige, LetztePerson, LetztesFahrzeug } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
-import { kraefteText } from '../../anzeige/staerke';
+import { fahrzeugeText, kraefteText } from '../../anzeige/staerke';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import {
   Augenbraue,
@@ -130,7 +130,7 @@ export default function EinheitAufgeloestAnsicht({
       <>
         <Paneel
           titel="Letzte Besatzung"
-          meta={`${besetzung.fahrzeuge.length} Fzg. · ${kraefteText(besetzung.personal.length)}`}
+          meta={`${fahrzeugeText(besetzung.fahrzeuge.length)} · ${kraefteText(besetzung.personal.length)}`}
           koerperPolster
         >
           {fahrzeuge.length === 0 && ohneFahrzeug.length === 0 && leer('Keine Kräfte')}

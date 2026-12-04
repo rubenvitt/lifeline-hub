@@ -273,7 +273,7 @@ describe('EinsatzabschnittePage', () => {
       .getByText(ganzerText('Stärke (F/UF/M//Σ)'))
       .closest<HTMLElement>('[data-lfh="datenfeld"]')!;
     const inkl = screen
-      .getByText(ganzerText('Stärke inkl. Unterabschnitte (F/UF/M//Σ)'))
+      .getByText(ganzerText('Stärke einschließlich Unterabschnitte (F/UF/M//Σ)'))
       .closest<HTMLElement>('[data-lfh="datenfeld"]')!;
     expect(eigene).not.toBe(inkl);
     expect(within(eigene).getByText('1/2/3//6')).toBeInTheDocument();

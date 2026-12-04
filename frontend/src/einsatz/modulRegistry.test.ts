@@ -264,18 +264,26 @@ describe('modulRegistry', () => {
     ]);
   });
 
-  it('Kategorien: Kurzetikett je Kategorie, nur Einstellungen steht am Rail-Fuß', () => {
+  it('Kategorien: Etikett je Kategorie, nur Einstellungen steht am Rail-Fuß', () => {
     // y3zh5ymv D10: die Kategorie der Betroffenen; der Schlüssel `erfassung` bleibt (Browserspeicher).
     expect(kategorien.find((k) => k.key === 'erfassung')?.label).toBe('Betroffene & Schäden');
     expect(kategorien.map((k) => k.kurz)).toEqual([
       'Führung',
       'Kräfte',
-      'Betroff.',
+      'Betroffene',
       'Lage',
-      'Komm.',
-      'Einst.',
+      'Kommunikation',
+      'Einstellungen',
     ]);
     expect(kategorien.filter((k) => k.fuss).map((k) => k.key)).toEqual(['einstellungen']);
+  });
+
+  it('kein Rail-Etikett ist abgekürzt (LLH-2279): kein Punkt, und es steht im vollen Namen', () => {
+    for (const k of kategorien) {
+      expect(k.kurz, k.key).not.toMatch(/\./);
+      // Das Etikett ist ein Wort des Namens („Kräfte“ aus „Kräfte & Mittel“), kein eigenes Kürzel.
+      expect(k.label.split(/\s+/), k.key).toContain(k.kurz);
+    }
   });
 
   it('aufloeseStandardModul: liefert Route eines fertigen Standard-Moduls', () => {

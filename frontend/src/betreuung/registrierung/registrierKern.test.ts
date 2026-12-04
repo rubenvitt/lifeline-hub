@@ -33,9 +33,9 @@ describe('Kostformen der Registrierung (LLH-1612, design.md D4/D8)', () => {
     }
     expect(KOSTFORM_KURZ).toEqual({
       normal: 'Normal',
-      vegetarisch: 'Veg.',
+      vegetarisch: 'Vegetarisch',
       vegan: 'Vegan',
-      ohne_schwein: 'o. Schwein',
+      ohne_schwein: 'Ohne Schwein',
       diaet_allergenarm: 'Diät',
       saeugling_kleinkind: 'Kleinkind',
     });
@@ -152,7 +152,7 @@ describe('Anzeige', () => {
   it('Alter aus dem Geburtsdatum am Tag der Anzeigezone, sonst geschätzt, sonst leer', () => {
     expect(alterText(person({ id: 1, geburtsdatum: '1985-11-10' }), HEUTE)).toBe('10.11.1985 (40)');
     expect(alterText(person({ id: 1, geburtsdatum: '1985-11-09' }), HEUTE)).toBe('09.11.1985 (41)');
-    expect(alterText(person({ id: 1, alter_geschaetzt: 4 }), HEUTE)).toBe('ca. 4 J.');
+    expect(alterText(person({ id: 1, alter_geschaetzt: 4 }), HEUTE)).toBe('etwa 4 Jahre');
     expect(alterText(person({ id: 1 }), HEUTE)).toBe('');
   });
 });

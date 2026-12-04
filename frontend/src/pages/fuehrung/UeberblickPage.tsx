@@ -1206,7 +1206,7 @@ function abschnittGliederung(
           {/* Ausgeschrieben statt „UA“ (LLH-1750, Spec `bedien-wortlaut`, „Kürzel sind eingeführt
               oder erklärt“). */}
           {zeile.unterabschnitte > 0 &&
-            ` inkl. Unterabschnitte · ${anzahlWort(zeile.unterabschnitte, 'Unterabschnitt', 'Unterabschnitte')}`}
+            ` einschließlich Unterabschnitte · ${anzahlWort(zeile.unterabschnitte, 'Unterabschnitt', 'Unterabschnitte')}`}
         </span>
         {(lage || zeile.unterLage || gruende.length > 0) && (
           <span data-lfh="abschnitt-zustand">

@@ -211,7 +211,7 @@ Für Einsatzleitung und Führungspersonal:
    Ohne Ziehen geht es über das Feld „Personen“ im Dialog des Blocks.
 6. Einen Block wählen, um ihn zu bearbeiten: „Posten“, „Beginn“ und „Ende“, „Personen“, „Soll“,
    unter „Qualifikationssoll“ die geforderten Qualifikationen und unter „Notiz“ eine Notiz. Der
-   Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mind. 1 Rettungssanitäter“; „Qualifikation
+   Kopf von „Qualifikationssoll“ nennt den Wert, etwa „mindestens 1 Rettungssanitäter“; „Qualifikation
    fordern“ fügt eine Zeile hinzu, ohne Zeile hat der Block keins. Darüber stehen offene Plätze und
    Befunde in Worten. Steht dort „nicht am Posten“, trägt der Befund den Ausweg: an einer UHS
    oder in der Pause „Wechsel vollziehen“, an einer Einheit mit offener Ablösung „Ablösung
