@@ -1609,7 +1609,7 @@ und `pages/personen/`.
     auf den Hauptknopf (oder Enter) sendet nicht, setzt den Fokus aufs Feld und schaltet den Knopf
     auf „Trotzdem <Verb>“ (`useUngewoehnlich`, `trotzdemText`; an `InlineAngabe` die Prop
     `ungewoehnlich`, am `ErfassungsFormular` die Prop `vorAbsenden`, die den Lauf zurückhält,
-    LLH-2423); der zweite sendet. Die Bestätigung gilt nur für **diesen** Wert. Gibt es
+    LLH-2423); der zweite sendet, eine gehaltene Enter-Taste zählt dort nicht als zweiter. Die Bestätigung gilt nur für **diesen** Wert. Gibt es
     einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“

@@ -192,7 +192,7 @@ interface ErfassungsFormularProps<T> {
    * Feldprüfung auf jedem Sendeweg (Primär-Knopf, Enter, Serie, Nebenaktion). `false` hält das
    * Absenden zurück: kein `onErfassen`, nichts wird geleert oder geschlossen. Der Aufrufer zeigt
    * den Grund am Feld und benennt den Knopf um (`useUngewoehnlich`, `trotzdemText`); der nächste
-   * Druck fragt erneut.
+   * Druck fragt erneut. Eine gehaltene Enter-Taste zählt nicht als nächster Druck (`aufTaste`).
    */
   vorAbsenden?: (werte: T) => boolean;
   /**
@@ -529,6 +529,18 @@ export function ErfassungsFormular<T extends object>({
   }, [form]);
 
   function aufTaste(e: KeyboardEvent<HTMLDivElement>) {
+    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423): die Tastenwiederholung
+    // sendete sonst als „zweiter Druck“, bevor jemand den Hinweis lesen konnte. Im Textfeld
+    // bleibt die Wiederholung der Zeilenumbruch.
+    if (
+      vorAbsenden &&
+      e.key === 'Enter' &&
+      e.repeat &&
+      !(e.target instanceof HTMLTextAreaElement)
+    ) {
+      e.preventDefault();
+      return;
+    }
     // Ohne Serienmodus gibt es den Knopf nicht, also darf das Kürzel keine Serien-Marke setzen
     // (s. `onFinishFailed` unten).
     // Ein Feld, das den Tastendruck selbst verbraucht hat (die Zeiteingabe bei unlesbarem Text),

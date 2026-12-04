@@ -69,12 +69,14 @@ function Harness(props: {
   fussKlebt?: 'dialog' | 'seite';
   ohneErfassenKnopf?: boolean;
   vorAbsenden?: (werte: Werte) => boolean;
+  nebenaktionen?: Nebenaktion[];
 }) {
   const [form] = Form.useForm<Werte>();
   return (
     <ErfassungsFormular<Werte>
       form={form}
       vorAbsenden={props.vorAbsenden}
+      nebenaktionen={props.nebenaktionen}
       ohneErfassenKnopf={props.ohneErfassenKnopf}
       fussKlebt={props.fussKlebt}
       onErfassen={props.onErfassen}
@@ -1958,6 +1960,55 @@ describe('ErfassungsFormular — Rückfrage vor dem Absenden (LLH-2423)', () => 
     expect(onErfassen).not.toHaveBeenCalled();
 
     await nutzer.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
+    expect(onErfassen).toHaveBeenCalledTimes(1);
+  });
+
+  it('eine zurückgehaltene Nebenaktion färbt das nächste Absenden nicht', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onFertig = vi.fn();
+    const vorAbsenden = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    renderMitProviders(
+      <Harness
+        onErfassen={onErfassen}
+        onFertig={onFertig}
+        vorAbsenden={vorAbsenden}
+        nebenaktionen={[{ schluessel: 'rtw', text: 'RTW nötig' }]}
+      />,
+    );
+    const nutzer = userEvent.setup();
+
+    await nutzer.type(screen.getByLabelText('Ort'), 'Brücke');
+    await nutzer.click(screen.getByRole('button', { name: 'RTW nötig' }));
+    await waitFor(() => expect(vorAbsenden).toHaveBeenCalledTimes(1));
+    expect(onErfassen).not.toHaveBeenCalled();
+
+    await nutzer.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
+    // Ohne zweites Argument: der Primärknopf sendet nicht als die zurückgehaltene Nebenaktion.
+    expect(onErfassen.mock.calls).toEqual([[expect.objectContaining({ ort: 'Brücke' })]]);
+  });
+
+  it('eine gehaltene Enter-Taste bestätigt die Rückfrage nicht', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onFertig = vi.fn();
+    const vorAbsenden = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    renderMitProviders(
+      <Harness onErfassen={onErfassen} onFertig={onFertig} vorAbsenden={vorAbsenden} />,
+    );
+    const nutzer = userEvent.setup();
+
+    await nutzer.type(screen.getByLabelText('Ort'), 'Fundort');
+    // Gehalten: ein Druck und drei Wiederholungen (`repeat`), dann losgelassen.
+    await nutzer.keyboard('{Enter>4/}');
+
+    await waitFor(() => expect(vorAbsenden).toHaveBeenCalledTimes(1));
+    expect(onErfassen).not.toHaveBeenCalled();
+
+    // Der zweite, eigene Druck sendet.
+    await nutzer.keyboard('{Enter}');
 
     await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
     expect(onErfassen).toHaveBeenCalledTimes(1);

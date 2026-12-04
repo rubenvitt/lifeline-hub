@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -2165,6 +2165,24 @@ describe('Patientenkopf — Maßnahme vor dem Einsatzbeginn (LLH-2423)', () => {
   it('kennt das Gerät den Einsatzbeginn nicht, fragt es nicht und sendet', async () => {
     server.use(
       http.get('/api/incidents/1', () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })),
+    );
+    const { nutzer, paneel, trage, hinweis } = await oeffnePaneel();
+    const zeit = beginn().subtract(20, 'minute');
+    await trage(zeit);
+
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(hinweis()).toBeNull();
+    expect(gesendet[0].body).toMatchObject({ zeitpunkt_at: alsBackendZeit(zeit) });
+  });
+
+  it('lädt der Einsatz noch, fragt das Paneel nicht und sendet', async () => {
+    server.use(
+      http.get('/api/incidents/1', async () => {
+        await delay('infinite');
+        return HttpResponse.json(einsatzFixture());
+      }),
     );
     const { nutzer, paneel, trage, hinweis } = await oeffnePaneel();
     const zeit = beginn().subtract(20, 'minute');

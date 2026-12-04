@@ -150,6 +150,11 @@ nennt der Hinweis Tage („liegt 2 d 03 h vor dem Einsatzbeginn (02.12. 13:30)�
 - Der Hinweis hängt über `extra` am `Feld` (antd verbindet ihn mit der Eingabe), den Fokus setzt
   das Paneel über `form.scrollToField`.
 - Das Kapitel zeigt kein Bild des Maßnahmen-Paneels; nachzuziehen war nur Text.
+- Kein `zuruecksetzen` nach dem Speichern: das Paneel hängt beim Schließen aus, die nächste
+  Maßnahme beginnt ohne Bestätigung. Ein Serienformular der Geschwister-Aufgaben braucht es.
+- Aus dem Review: eine gehaltene Enter-Taste bestätigt die Rückfrage nicht. Die Hülle verwirft
+  die Tastenwiederholung, sobald `vorAbsenden` gesetzt ist (im Textfeld bleibt sie der
+  Zeilenumbruch).
 
 ## Geprüft wird
 
