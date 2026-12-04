@@ -450,14 +450,30 @@ async fn zwei_stunden_unerreichbar_danach_alles_in_reihenfolge() {
     let w2 = webhook(&o, &z).await;
     assert!(w2.fehler_seit.is_some());
     assert_eq!(w2.offen_id, Some(erwartet[0]));
+    // Der nächste Versuch liegt nach 127 min. Jeder Versuch rechnet mit Durchgangszeit plus der
+    // echten Laufzeit (`lauf::beliefern`); dauert einer unter Last über eine Sekundengrenze,
+    // rutscht die Folge um einen Durchgang. Darum gilt der gespeicherte Zeitpunkt, nicht 127 min
+    // fest.
+    let naechster = chrono::NaiveDateTime::parse_from_str(
+        w2.naechster_versuch_at
+            .as_deref()
+            .expect("nächster Versuch geplant"),
+        "%Y-%m-%d %H:%M:%S",
+    )
+    .unwrap()
+    .and_utc();
+    assert!(
+        naechster >= t0 + Duration::minutes(127) - Duration::seconds(1),
+        "{naechster} vor 127 min"
+    );
 
-    // Wieder erreichbar: beim Versuch nach 127 min kommt alles der Reihe nach.
+    // Wieder erreichbar: beim nächsten Versuch kommt alles der Reihe nach.
     auf.erreichbar.store(true, Ordering::SeqCst);
     durchgaenge(
         &o.pool,
         &auf,
         t0 + Duration::minutes(121),
-        t0 + Duration::minutes(130),
+        naechster + Duration::minutes(1),
         Duration::minutes(1),
     )
     .await;

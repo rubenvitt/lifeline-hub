@@ -7,6 +7,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { Person, VersorgendeEinheitAuswahl } from '../api/types';
 import { useAuthOptional } from '../auth/AuthContext';
 import { InlineAngabe } from '../components/InlineAngabe';
+import { OhneAngabeKnopf } from './ohneAngabe';
 import { KennungsLink } from '../components/kennungsLink';
 import { Select } from '../components/Select';
 import { useGeraetDarf } from '../geraet/geraetSicht';
@@ -61,12 +62,20 @@ export default function VersorgtVon({
   person,
   bedienbar,
   onGeschrieben,
+  inZeileOhneAngabe = false,
+  onOeffnen,
+  onSchliessen,
 }: {
   einsatzId: number;
   person: EinheitBezug & Pick<Person, 'id'>;
   /** Schreibrecht, Bedienfassung und nicht storniert. */
   bedienbar: boolean;
   onGeschrieben?: () => void;
+  /** In der Zeile „Ohne Angabe“ des Patientenkopfs (LLH-2420): Knopf „+ Versorgt von“. */
+  inZeileOhneAngabe?: boolean;
+  /** Öffnen und Schließen melden, damit das offene Feld an seinem Ort bleibt (`useAngabeOrte`). */
+  onOeffnen?: () => void;
+  onSchliessen?: () => void;
 }) {
   const { token } = theme.useToken();
   const geraet = useAuthOptional()?.geraet ?? null;
@@ -139,7 +148,22 @@ export default function VersorgtVon({
             beimOeffnen.current = person.versorgende_einheit_id ?? null;
             if (geoeffnet) void wahl.refetch();
             else setGeoeffnet(true);
+            onOeffnen?.();
           }}
+          onSchliessen={onSchliessen}
+          ausloeser={
+            inZeileOhneAngabe
+              ? ({ ref, onClick, disabled }) => (
+                  <OhneAngabeKnopf
+                    etikett="Versorgt von"
+                    name="Versorgende Einheit eintragen"
+                    knopfRef={ref}
+                    disabled={disabled}
+                    onClick={onClick}
+                  />
+                )
+              : undefined
+          }
           onSpeichern={(w) => mutation.mutateAsync(w)}
           eingabe={({ feld, value, onChange, popup }) => (
             <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>

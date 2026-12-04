@@ -86,9 +86,18 @@ export function useZuflussSteuerung<T>(): ZuflussSteuerung<T> {
   return { stand, setStand, nachBenutzeraktion };
 }
 
+/**
+ * Ein Freiraum in der Sicht (`data-zufluss-frei`, etwa die Erfassungszeile der Betroffenen über den
+ * Zeilen, LLH-2420): Fokus und Zeiger dort halten die Folge nicht an. Wer dort erfasst, will die
+ * neue Zeile sehen; nichts darin rutscht unter dem Zeiger weg.
+ */
+export function imFreiraum(ziel: EventTarget | null): boolean {
+  return ziel instanceof Element && ziel.closest('[data-zufluss-frei]') != null;
+}
+
 /** Die Handler des Bereichs, den die Schleuse beobachtet (Sicht bzw. Liste). */
 export interface ZuflussBereich {
-  onFocus: () => void;
+  onFocus: (e: ReactFocusEvent) => void;
   onBlur: (e: ReactFocusEvent) => void;
   onPointerMove: (e: ReactPointerEvent) => void;
   onPointerLeave: (e: ReactPointerEvent) => void;
@@ -193,10 +202,20 @@ export function useZuflussSchleuse<T>(
     else checkOffen();
   }, [halten, schliessen, checkOffen]);
 
-  const betreten = useCallback(() => {
-    bedingung.current.fokus = true;
-    schliessen();
-  }, [schliessen]);
+  const betreten = useCallback(
+    (e: ReactFocusEvent) => {
+      // Fokus in einem Freiraum (Erfassungszeile über den Zeilen, LLH-2420) hält nicht: dort
+      // entsteht, was gleich als Zeile erscheinen soll, statt hinter dem Sammelbanner zu warten.
+      if (imFreiraum(e.target)) {
+        bedingung.current.fokus = false;
+        checkOffen();
+        return;
+      }
+      bedingung.current.fokus = true;
+      schliessen();
+    },
+    [schliessen, checkOffen],
+  );
 
   /**
    * ERST DIE BEWEGUNG ZÄHLT, nicht `pointerenter`: Chromium meldet das Betreten auch, wenn Inhalt
@@ -214,11 +233,17 @@ export function useZuflussSchleuse<T>(
   const zeigerBewegt = useCallback(
     (e: ReactPointerEvent) => {
       if (e.pointerType === 'touch') return;
+      if (imFreiraum(e.target)) {
+        if (!bedingung.current.zeiger) return;
+        bedingung.current.zeiger = false;
+        checkOffen();
+        return;
+      }
       if (bedingung.current.zeiger && !offenJetzt.current) return;
       bedingung.current.zeiger = true;
       schliessen();
     },
-    [schliessen],
+    [schliessen, checkOffen],
   );
   const zeigerRaus = useCallback(
     (e: ReactPointerEvent) => {
@@ -236,7 +261,7 @@ export function useZuflussSchleuse<T>(
   const checkVerlassen = useCallback(
     (e: ReactFocusEvent) => {
       const ziel = e.relatedTarget;
-      if (ziel != null && wurzel.current?.contains(ziel as Node)) return;
+      if (ziel != null && wurzel.current?.contains(ziel as Node) && !imFreiraum(ziel)) return;
       /**
        * EIN ÜBERLAGERNDES MENÜ IST KEIN VERLASSEN. Menüs (Statuswahl, `weitere`) liegen in einem
        * PORTAL an `document.body`, und antds `autoFocus` schiebt den Fokus dorthin; ohne diesen Zweig

@@ -1,3 +1,78 @@
+## [1.0.0-alpha.213](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.212...v1.0.0-alpha.213) (2026-12-04)
+
+### Wichtige Änderungen
+
+- **Datenbankmigrationen:** Dieses Release enthält zwei Migrationen für neue Hinweisarten. Bitte vor dem Update eine Datensicherung anlegen.
+- **Neue Einstellung:** Die Schwelle für die Wartezeit im Bereitstellungsraum ist unter Einsatz › Org einstellbar (Vorgabe: 120 Minuten).
+- **Ablösung und Schichtplan neu geordnet:**
+  - Vorgaben zur Ablösung gibt es nur noch unter Einstellungen › Ablösung.
+  - „Rhythmus“ heißt jetzt „Schichtlänge“, auch im Einsatztagebuch.
+  - „Schicht beginnen“ entfällt im Schichtplan.
+
+### Hinweise und Benachrichtigungen
+
+- **Stille Grenzen melden sich:** Folgende Situationen erzeugen jetzt einen Hinweis im Eingang oder färben die Anzeige ein. Einen neuen Alarm lösen sie nicht aus.
+  - Rückmeldefrist überschritten. Sie zählt jetzt ab dem Eintreffen der Einheit.
+  - Dienst zu lang.
+  - Zu lange Wartezeit im Bereitstellungsraum.
+  - Überfällige Nachforderung.
+  - Planwechsel an UHS und Pause.
+  - Ablauf der Gerätekopplung.
+- **Nachforderung:** Wird eine Nachforderung abgesetzt, meldet das System dies an S4, außer S4 setzt sie selbst ab.
+- **Alarmzeile:** Gesperrte Module nennt sie gedämpft als „ohne …“.
+- **Erinnerungen:** Eine Erinnerung an eine unbesetzte Funktion geht an die Erstellerin bzw. den Ersteller. Darf diese Person nicht schreiben, geht sie an die Einsatzleitung.
+- **Lagemonitor:** Der Alarmblock unterscheidet „Dienst zu lang“ und „Ruhe zu kurz“. „Dienst“ ist als eigene Quelle ausblendbar.
+
+### Aufträge und Befehle
+
+- Aufträge an eine Einheit, einen Abschnitt oder ein Fahrzeug erreichen deren Führung, beim Erteilen wie bei „überfällig“. Das sind Einheitsführer, Abschnittsleiter oder der Führer der Einheit des Fahrzeugs.
+- Empfänger ohne Konto, also externe oder frei getippte Funktionen, tragen den Hinweis „ohne Zustellung“.
+
+### Kräfte und Mittel
+
+- **Hinweis mit Ausweg:** „Keine Rückmeldung“ und „Rückmeldung überfällig“ bieten die Handlung direkt an.
+  - Der Wert in der Spalte „Rückmeldung“ öffnet die vorbelegte Erfassung.
+  - Der Seitenblick der Einheit bietet „Rückmeldung erfassen“ an. Fehlt das Recht, ist die Funktion gesperrt und nennt den Grund.
+- Der Eingang „Rückmeldung überfällig“ öffnet die Kräfteübersicht mit dem Seitenblick der Einheit. Ist die Kräfteübersicht ausgeblendet, springt er zur Einheit.
+- **Abruf-Ton am Bereitstellungsraum:** Das Tablet vibriert bei einem neuen Abruf kurz und spielt einen dezenten Ton. Die Zeile bleibt unter „Abgerufen“ hervorgehoben, bis sie angetippt wird. Beim Laden bereits abgerufene und eigene Abrufe bleiben still.
+- **Helfer im Seitenblick:** Personen mit aktiver Helfer-App tragen ein Zeichen am Namen und ihre Telefonnummer als Anruf-Link. Ohne Nummer steht dort „kein Telefon“. Die Daten werden nur der Einsatzleitung angezeigt.
+
+### Ablösung und Schichtplan
+
+- Die Karte nennt genau eine Planung des nächsten Wechsels: erst die ausdrückliche Planung, dann der Schichtplan, dann Schichtlänge oder Wechselzeit. Sieht der Plan trotz Planung noch Personen vor, erscheint ein Hinweis mit „Planung aufheben“. Eine Ablehnung wird an der Karte gemeldet.
+- Eine feste Wechselzeit erscheint als Uhrzeit („Wechselzeit 1800 (Einsatz)“), nie als Dauer.
+- Einstufung und „Ablösung vollziehen“ stehen nur dann prominent da, wenn die Ablösung ansteht. Sonst liegt die Funktion im Menü ⋮.
+- Neues Paneel „Schichtlänge je Abschnitt“ unter Einstellungen › Ablösung. „Vorgaben“ ist ein Nebenweg der Seite.
+- Der Schichtplan hat einen kompakten Kopf mit „Block anlegen“ und „Mehr“ (Blöcke erzeugen, Schichtplan einlesen) und eine einzeilige Wechselleiste.
+- Kurze Blöcke zeigen nur „1600 · 1“ und führen das Ampelwort in eigener Zeile. Die Farbe steht nie allein.
+- „Nicht am Posten“ führt im Block-Dialog direkt in den Vollzug der offenen Ablösung.
+- Die Leiste „Personen“ ist auf Tablets standardmäßig zugeklappt.
+
+### Betroffene
+
+- Der Kopf passt in eine Zeile: „Betroffene erfassen“, „Vermisst melden“, weitere Wege hinter ⋮.
+- Die Kurzeingabe ist die erste Zeile der Liste. Am Handy und in Touch-Ansichten gibt es nur die Maske, die das bereits Getippte übernimmt.
+- Der Entwurf der Kurzeingabe bleibt je Einsatz über Reiter- und Ansichtswechsel erhalten, und der Fokus kehrt nach dem Erfassen ins Feld zurück.
+- Die Spaltenvorgabe gilt je Statusreiter, der Status steht als Marke am Namen. Der Zustand ist einzeilig, ein leerer Verbleib erscheint als „offen“, der gelbe Zeilengrund entfällt. In der Karte erscheint der Status nur noch als Marke am Namen.
+- Das Sichtungsraster zeigt Bahnen je Kategorie mit neuer Karte.
+- Im Patientenkopf gibt es einen einheitlichen Aktionsstil. Leere Angaben stehen gesammelt in der Zeile „Ohne Angabe“ und verschieben sich nach dem Speichern ins Raster, der Fokus folgt. Die rechte Spalte erscheint nur mit Inhalt, und „Austragen“ ist nicht mehr rot.
+
+### Helfer-App und Verwaltung
+
+- **Helfergeräte in den Stammdaten:** Die Seite zeigt Beantragt, Freigeschaltet und Gesperrt.
+  - Geräte lassen sich freischalten, ablehnen, sperren, wieder freischalten und entfernen.
+  - Der Org-QR lässt sich erstellen, ersetzen und widerrufen. Gezeigt werden QR, Code und „Drucken …“ erst danach, mit „gültig seit“.
+  - Das Verwaltungsmenü zeigt die Zahl beantragter Geräte.
+- **Selbstanmeldung:** Im Einsatz gibt es unter Geräte › Helfer den Schalter „Selbstanmeldung aus der App“. Wartende Helfer erscheinen mit Qualifikationen, Telefon, Wunschziel und Ortungswunsch. Angemeldete Helfer mit aufgenommener Kraft tragen die Marke „Kraft“.
+- **Alle bestätigen:** Die Funktion gibt es ab zwei Wartenden. Abgelehnte Personen bleiben wartend, und die Zahl der nicht Bestätigten wird angezeigt. Wartende mit gleichnamiger Kraft im Einsatz bleiben ebenfalls wartend.
+- **Dialog „Helfer bestätigen“:** Er bietet eine Kraftwahl: als Kraft aufnehmen, vorhandene Kraft, aus Stammdaten oder keine. Bei gleichnamiger Kraft im Einsatz wird diese vorgeschlagen. Außerdem lassen sich Ziel und Ortungsgerät wählen. Der Dialog startet bei jedem Öffnen frisch und übernimmt nicht mehr das Ziel des zuvor geöffneten Helfers.
+- **Gespiegelte Einsätze:** Der Spiegel zeigt „entscheidet <ELW>“ und „wartet am ELW“. Ohne Vermittlung steht dort „nur vor Ort per QR“.
+
+### Einsatzabschluss
+
+- Der Abschlussdialog nennt unter „Aufbewahrung“ die Frist, die der Abschluss ergibt, oder „ohne Frist“ mit „Frist eintragen“.
+- Bleibt der Einsatz ohne Aufbewahrungsfrist, erhalten die System-Admins der Organisation den Eingang „Einsatz ohne Aufbewahrungsfrist“. Er erledigt sich, sobald eine Frist gesetzt oder der Einsatz wiedergeöffnet wird.
+
 ## [1.0.0-alpha.212](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.211...v1.0.0-alpha.212) (2026-12-03)
 
 ### Wichtige Änderungen

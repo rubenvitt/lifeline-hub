@@ -398,7 +398,12 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
         onVerortungLoeschen={() => {}}
         roh={{
           ...(roh as AuswahlRoh),
-          rueckmeldungen: { frist_min: 60, einheiten: [rueckmeldung(1)], abschnitte: [] },
+          rueckmeldungen: {
+            frist_min: 60,
+            seit_eintreffen: [],
+            einheiten: [rueckmeldung(1)],
+            abschnitte: [],
+          },
         }}
       />,
     );
@@ -421,7 +426,12 @@ describe('Inspector im Paneel „Ausgewählt"', () => {
         onVerortungLoeschen={() => {}}
         roh={{
           ...(roh as AuswahlRoh),
-          rueckmeldungen: { frist_min: 60, einheiten: [rueckmeldung(2)], abschnitte: [] },
+          rueckmeldungen: {
+            frist_min: 60,
+            seit_eintreffen: [],
+            einheiten: [rueckmeldung(2)],
+            abschnitte: [],
+          },
         }}
       />,
     );

@@ -233,6 +233,27 @@ unverändert gelten.
 - **WHEN** zwei Einheiten seit 13:42 und 14:05 im Raum stehen und eine dritte eintritt
 - **THEN** steht die Einheit seit 13:42 oben und die neue Einheit unten
 
+### Requirement: Lange Wartezeit fällt auf
+Ab einer Schwelle SHALL eine wartende Kraft auffallen, ohne zu melden (LLH-2277). Die Schwelle
+MUST die Einstellung „Wartet lange im Bereitstellungsraum ab (Minuten)“
+(`br_wartezeit_schwelle_min`, 1 bis 10080) sein, wirksam Einsatz vor Organisation vor
+120 Minuten; der Server MUST sie in `BrDetail` und `BrListenEintrag` als
+`wartezeit_schwelle_min` liefern. Ist die Wartezeit einer Kraft mindestens die Schwelle, MUST ihre
+„seit …“-Angabe auf der Detailseite in der Rolle `achtung` mit dem Wort „wartet lange“ stehen;
+gilt das für die längste Wartezeit, MUST die Kennzahl „Längste Wartezeit“ den Ton `achtung` und
+die Notiz „seit <Uhrzeit> · wartet lange“ tragen, und die Liste der Räume MUST in der Spalte
+„Längste Wartezeit“ „<Dauer> · wartet lange“ in der Rolle `achtung` zeigen. Darunter MUST alles
+neutral bleiben. Eine lange Wartezeit MUST NOT eine Benachrichtigung oder einen Ton auslösen.
+
+#### Scenario: Über der Schwelle
+- **WHEN** die Schwelle 45 Minuten beträgt, der „1. Zug“ seit 13:42 und „Trupp 2“ seit 14:05 im Raum steht und die Seite um 14:30 offen ist
+- **THEN** zeigt die Zeile des 1. Zugs „seit 1342 · 48 min · wartet lange“ in der Rolle `achtung`, die Zeile von Trupp 2 kein „wartet lange“
+- **AND** trägt „Längste Wartezeit“ den Ton `achtung` mit der Notiz „seit 1342 · wartet lange“
+
+#### Scenario: Ohne eigene Schwelle
+- **WHEN** weder Einsatz noch Organisation eine Schwelle setzen und eine Kraft seit 119 Minuten wartet
+- **THEN** steht kein „wartet lange“; ab 120 Minuten steht es, ohne Benachrichtigung
+
 ### Requirement: Verlauf auf der Detailseite
 Die Detailseite SHALL einen beschrifteten Aufklappbereich „Verlauf“ unterhalb der Belegung
 anbieten, der seinen Zustand zugänglich meldet und ohne Schreibrecht und am Gerät verfügbar ist.
@@ -666,13 +687,16 @@ MUST die Route mit 422 ablehnen; erst die Rücknahme des Abrufs macht ihn mögli
 Nach dem Commit eines Abrufs, einer Rücknahme oder eines Ausrückens SHALL das System für den
 Raum das Live-Ereignis `bereitstellungsraum` senden, für jede betroffene Einheit `einheit`, für
 ein einheitenloses Fahrzeug `fahrzeug`, mit Auftrag `auftrag` und für den ETB-Eintrag das
-ETB-Ereignis. Einen Ton oder eine Benachrichtigung MUST der Abruf nicht auslösen.
+ETB-Ereignis. Eine Benachrichtigung MUST der Abruf nicht auslösen. Das Gerät des Raums SHALL
+ihn mit einer kurzen Vibration, einem kurzen Ton und einer hervorgehobenen Zeile anzeigen
+(LLH-2277, Spec `benachrichtigungen`, „Gekoppelte Geräte bleiben still“); andere Geräte und die
+Führung bleiben still.
 
 #### Scenario: Gerät erfährt den Abruf
 - **WHEN** die Führung eine Kraft aus dem BR Sportplatz mit Auftrag abruft und ein Gerät des BR
   Sportplatz verbunden ist
 - **THEN** erhält das Gerät das Ereignis `bereitstellungsraum`, aber weder `etb` noch `auftrag`,
-  und spielt keinen Ton
+  vibriert kurz, spielt einen kurzen Ton und hebt die Zeile hervor
 
 ### Requirement: Eintreffen buchen in der Oberfläche
 Die Detailseite eines Bereitstellungsraums SHALL am Desktop und am Gerät des Raums „Eintreffen

@@ -87,6 +87,7 @@ describe('speichereOrgEinstellungen', () => {
       meldung_bestaetigung_frist_min: null,
       auftrag_quittierung_frist_min: null,
       rueckmeldung_frist_min: null,
+      br_wartezeit_schwelle_min: null,
       auto_etb_eintraege: null,
     };
     server.use(
@@ -122,6 +123,7 @@ describe('speichereOrgEinstellungen', () => {
       meldung_bestaetigung_frist_min: null,
       auftrag_quittierung_frist_min: null,
       rueckmeldung_frist_min: null,
+      br_wartezeit_schwelle_min: null,
       auto_etb_eintraege: false,
     };
     server.use(

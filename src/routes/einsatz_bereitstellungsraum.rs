@@ -43,6 +43,9 @@ pub struct BrDetail {
     /// der Einheit.
     pub fahrzeuge: Vec<BrFahrzeugKurz>,
     pub belegung: BrBelegungKennzahlen,
+    /// Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277), wie an
+    /// `BrListenEintrag`.
+    pub wartezeit_schwelle_min: i64,
 }
 
 /// Schlanke Einheiten-Info für den Detail-Response.
@@ -225,6 +228,7 @@ async fn lade_detail(state: &AppState, einsatz_id: i64, br_id: i64) -> Result<Br
         einheiten,
         fahrzeuge,
         belegung: belegung.get(&br_id).cloned().unwrap_or_default(),
+        wartezeit_schwelle_min: br_repo::wartezeit_schwelle_min(&state.pool, einsatz_id).await?,
     })
 }
 

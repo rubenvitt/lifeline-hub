@@ -73,6 +73,7 @@ import { SeitenHinweise, SpeicherFehler, ZeilenFehler } from '../../components/S
 import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
 import { useZeilenFehler } from '../../components/useZeilenFehler';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
+import { useAbrufHinweis } from '../../geraet/abrufHinweis';
 import { listEinsatzMaterial } from '../../api/einsatzMaterial';
 import { angehaltenOhneStand, zustandNachFreigabe } from '../../api/abrufZustand';
 import { freigabeVon, istKeyFreigegeben } from '../../einsatz/modulRegistry';
@@ -87,7 +88,13 @@ import {
   useHalteFlaeche,
   zuflussText,
 } from './belegungZufluss';
-import { ordnungsschluessel, seitText, wartezeitMinuten } from './brBelegungKern';
+import {
+  ordnungsschluessel,
+  seitText,
+  WARTET_LANGE,
+  wartetLange,
+  wartezeitMinuten,
+} from './brBelegungKern';
 import {
   abrufAngabe,
   abrufFolge,
@@ -309,6 +316,13 @@ export default function BrDetailPage() {
     [detailQuery.data],
   );
   const abgerufenZufluss = useBelegungZufluss(teilung.abgerufen, abrufFolge, halten, brId);
+  // Am Tablet des Raums meldet sich ein neuer Abruf (LLH-2277, Stelle 2b): Vibration, kurzer Ton,
+  // Zeile hervorgehoben bis zum Antippen. Erst mit geladener Belegung, sonst wäre alles „neu“.
+  const abrufIds = useMemo(
+    () => (detailQuery.data ? teilung.abgerufen.map((z) => z.id) : undefined),
+    [detailQuery.data, teilung],
+  );
+  const abrufHinweis = useAbrufHinweis(geraet?.ansicht === 'bereitstellungsraum', abrufIds);
   const einheitenZufluss = useBelegungZufluss(teilung.einheiten, einheitFolge, halten, brId);
   const fahrzeugeZufluss = useBelegungZufluss(teilung.fahrzeuge, fahrzeugFolge, halten, brId);
 
@@ -566,21 +580,33 @@ export default function BrDetailPage() {
   const fahrzeugZahl = br.belegung.fahrzeuge;
   const einheitenZahl = br.belegung.einheiten;
   const laengsteSeit = br.belegung.laengste_seit_at ?? null;
+  const schwelle = br.wartezeit_schwelle_min;
+  const laengsteLang =
+    laengsteSeit != null && wartetLange(wartezeitMinuten(laengsteSeit, jetzt), schwelle);
 
-  /** „seit 1342 · 48 min“ an einer Zeile; ohne „seit“ keine Zeitangabe (keine Schätzung). */
-  const seitAngabe = (seitAt: string | null | undefined) =>
-    seitAt ? (
+  /**
+   * „seit 1342 · 48 min“ an einer Zeile; ohne „seit“ keine Zeitangabe (keine Schätzung). Ab der
+   * Schwelle gelb mit „wartet lange“ (LLH-2277).
+   */
+  const seitAngabe = (seitAt: string | null | undefined) => {
+    if (!seitAt) return null;
+    const minuten = wartezeitMinuten(seitAt, jetzt);
+    const lang = wartetLange(minuten, schwelle);
+    return (
       <span
         data-lfh="br-seit"
+        data-wartet-lange={lang || undefined}
         style={{
           ...schriftStil('textKlein'),
           fontVariantNumeric: 'tabular-nums',
-          color: rollen.gedaempft,
+          color: lang ? rollen.achtungText : rollen.gedaempft,
         }}
       >
-        {seitText(zeitKurz(seitAt), wartezeitMinuten(seitAt, jetzt))}
+        {seitText(zeitKurz(seitAt), minuten)}
+        {lang ? ` · ${WARTET_LANGE}` : null}
       </span>
-    ) : null;
+    );
+  };
 
   /**
    * Der Banner steht im Kopf seiner Liste, in einem Platz fester Höhe: erschiene er über der
@@ -895,7 +921,7 @@ export default function BrDetailPage() {
               zu kleine Summe sähe sonst vollständig aus. Die Notiz „seit …“ kommt und geht mit der
               Belegung: das Band hält ihre Höhe fest, sonst schöbe ein Ein- oder Austritt die
               Belegung unter dem Zeiger (`frontend/AGENTS.md`, „Kennzahlenband“). Ton neutral,
-              kein Grenzwert für lange Wartezeit. */}
+              ab der Schwelle „wartet lange“ achtung (LLH-2277). */}
           <div data-testid="br-summe" style={{ marginBottom: token.margin }}>
             <Kennzahlenband
               beschriftung="Bereitgestellte Kräfte"
@@ -931,7 +957,12 @@ export default function BrDetailPage() {
                 titel="Längste Wartezeit"
                 groesse="klein"
                 wert={laengsteSeit ? dauer(wartezeitMinuten(laengsteSeit, jetzt)) : '—'}
-                notiz={laengsteSeit ? `seit ${zeitKurz(laengsteSeit)}` : undefined}
+                ton={laengsteLang ? 'achtung' : 'neutral'}
+                notiz={
+                  laengsteSeit
+                    ? `seit ${zeitKurz(laengsteSeit)}${laengsteLang ? ` · ${WARTET_LANGE}` : ''}`
+                    : undefined
+                }
               />
             </Kennzahlenband>
           </div>
@@ -963,26 +994,42 @@ export default function BrDetailPage() {
                     renderItem={(z) => (
                       // Unter `md` stehen die zwei Knöpfe unter der Angabe (LFH-978): rechts
                       // daneben ließen sie dem Ziel auf 390 px nur ein Wort je Zeile.
-                      <ListenEintrag actions={abrufAktionen(z)} gestapelt={!breit}>
-                        <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
-                          {z.einheit
-                            ? einheitAngaben(z.einheit)
-                            : z.fahrzeug && fahrzeugAngaben(z.fahrzeug)}
-                        </Stapel>
-                        <div data-lfh="br-abruf">
+                      <ListenEintrag
+                        actions={abrufAktionen(z)}
+                        gestapelt={!breit}
+                        style={
+                          abrufHinweis.hervorgehoben.has(z.id)
+                            ? { background: rollen.achtungFlaeche }
+                            : undefined
+                        }
+                      >
+                        {/* Antippen nimmt die Hervorhebung eines neuen Abrufs (LLH-2277). */}
+                        <div
+                          data-lfh={
+                            abrufHinweis.hervorgehoben.has(z.id) ? 'br-abruf-neu' : undefined
+                          }
+                          onPointerDown={() => abrufHinweis.gesehen(z.id)}
+                        >
                           <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
-                            <Status darstellung={brAbgerufen} />
-                            <span
-                              style={{
-                                ...schriftStil('textKlein'),
-                                fontVariantNumeric: 'tabular-nums',
-                              }}
-                            >
-                              {abrufAngabe(zeitKurz(z.abruf.seit_at), z.abruf, mitEinheit(z))}
-                            </span>
+                            {z.einheit
+                              ? einheitAngaben(z.einheit)
+                              : z.fahrzeug && fahrzeugAngaben(z.fahrzeug)}
                           </Stapel>
+                          <div data-lfh="br-abruf">
+                            <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
+                              <Status darstellung={brAbgerufen} />
+                              <span
+                                style={{
+                                  ...schriftStil('textKlein'),
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                {abrufAngabe(zeitKurz(z.abruf.seit_at), z.abruf, mitEinheit(z))}
+                              </span>
+                            </Stapel>
+                          </div>
+                          {zeilenGrund(z.objekt_typ, z.objekt_id)}
                         </div>
-                        {zeilenGrund(z.objekt_typ, z.objekt_id)}
                       </ListenEintrag>
                     )}
                   />
@@ -1145,9 +1192,11 @@ export default function BrDetailPage() {
             // gleich ausgetragener Abruf hinterlässt keine.
             if (ziel.austragen) return;
             abgerufenZufluss.merkeEigene(abrufZeilenId(ziel.objekt_typ, ziel.objekt_id));
-            ergebnis.mitgenommen.forEach((id) =>
-              abgerufenZufluss.merkeEigene(abrufZeilenId('einheit', id)),
-            );
+            abrufHinweis.merkeEigenen(abrufZeilenId(ziel.objekt_typ, ziel.objekt_id));
+            ergebnis.mitgenommen.forEach((id) => {
+              abgerufenZufluss.merkeEigene(abrufZeilenId('einheit', id));
+              abrufHinweis.merkeEigenen(abrufZeilenId('einheit', id));
+            });
           }}
         />
       )}

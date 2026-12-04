@@ -41,6 +41,20 @@ Modulen nennen, die die Person lesen darf; für ein gesperrtes Modul nennt es nu
 - **WHEN** Führungspersonal oder ein Beobachter die offenen Punkte des Abschlusses abfragt
 - **THEN** antwortet das System mit 403
 
+### Requirement: Aufbewahrung im Abschluss
+
+Der Dialog des Abschlusses SHALL nennen, welche Aufbewahrungsfrist der Abschluss ergibt
+(LLH-2277): eine schon eingetragene Frist, sonst die Aufbewahrungs-Dauer des Einsatzes oder der
+Organisation in Tagen ab Abschluss. Ergibt er keine, MUST der Dialog „ohne Frist“ in Achtung mit
+einem Verweis „Frist eintragen“ in den Reiter „Aufbewahrung“ der Einsatz-Einstellungen nennen.
+Die Angabe sperrt den Abschluss nicht.
+
+#### Scenario: Ohne Dauer
+
+- **WHEN** weder Einsatz noch Organisation eine Aufbewahrungs-Dauer haben und die Einsatzleitung
+  den Abschluss öffnet
+- **THEN** steht unter „Aufbewahrung“ „ohne Frist · Frist eintragen“
+
 ### Requirement: Offene Punkte sperren den Abschluss nicht
 
 Offene Punkte SHALL nur warnen. Der Abschluss MUST auch mit offenen Punkten möglich sein; jede

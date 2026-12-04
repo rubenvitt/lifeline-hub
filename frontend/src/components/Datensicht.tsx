@@ -610,6 +610,11 @@ interface DatensichtProps<T extends object, K extends string> {
   /** Zusatzknöpfe links in der Werkzeugzeile (z. B. „Drucken"). */
   werkzeuge?: ReactNode;
   /**
+   * Eine Zeile unmittelbar über den Zeilen, im Rahmen der Liste (LLH-2420: die Kurzeingabe der
+   * Betroffenen). In beiden Zweigen; sie gehört nicht zur Werkzeugzeile und hält keine Schleuse.
+   */
+  vorDenZeilen?: ReactNode;
+  /**
    * Sortierung und Feldfilter der Werkzeugzeile ausblenden (LLH-1786, Change
    * `z137bgm5-seitenkopf-einzeilig` D5): am Handschirm stehen sie hinter dem Knopf „Filter“ der
    * Seite, bis er offen ist. Die Suche bleibt stehen.
@@ -1182,6 +1187,7 @@ export default function Datensicht<T extends object, const K extends string>(
     zeilenKlasse,
     onZeileKlick,
     werkzeuge,
+    vorDenZeilen,
     wahlenVerborgen = false,
     onFilterZahl,
     aufklappen,
@@ -3003,6 +3009,10 @@ export default function Datensicht<T extends object, const K extends string>(
         </div>
       )}
       {verdeckteFehlerBlock}
+      {/* Ein Freiraum: Fokus und Zeiger hier halten den Zufluss nicht an (`imFreiraum`). */}
+      {vorDenZeilen != null && vorDenZeilen !== false && (
+        <div data-zufluss-frei="">{vorDenZeilen}</div>
+      )}
       {/* GENAU EIN Zweig im Baum, kein Umschalten per verborgener Fläche. */}
       {alsTabelle ? tabelle : kartenZweig}
       {kontext.menue}

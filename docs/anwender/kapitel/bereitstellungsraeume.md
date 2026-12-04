@@ -210,6 +210,10 @@ Raums gibt es das Verlegen nicht.
    „seit 1342 · 48 min“. Unter „Bereitgestellte Fahrzeuge“ stehen die Fahrzeuge ohne Einheit in
    derselben Folge.
 3. Eine neu zugewiesene Kraft kommt ans Ende. Die Wartezeit zählt ohne Neuladen weiter.
+4. Wartet eine Kraft so lange, wie der Einsatz unter „Wartet lange im Bereitstellungsraum ab
+   (Minuten)“ festlegt, oder länger, steht ihr „seit …“ in Gelb mit „wartet lange“, etwa „seit
+   1342 · 2 h 05 min · wartet lange“. Gilt das für die am längsten wartende Kraft, ist auch
+   „Längste Wartezeit“ gelb und nennt darunter „seit 1342 · wartet lange“.
 
 ### Den Verlauf eines Raums lesen
 
@@ -336,7 +340,9 @@ und trägt „nicht übernommen“, bis die Einsatzleitung sie übernimmt.
 Ein Abruf ist eine Entscheidung der Führung: die Kraft verlässt den Raum erst, wenn ihr Ausrücken
 gebucht ist. Bis dahin steht sie unter „Abgerufen“ und zählt weiter in „Bereitgestellt“,
 „Fahrzeuge“, „Einheiten“ und „noch … belegt“; ihr „seit“ und damit die Wartezeit laufen weiter.
-Am Tablet des Raums erscheint der Abruf ohne Neuladen, ohne Ton und ohne Benachrichtigung.
+Am Tablet des Raums erscheint der Abruf ohne Neuladen. Das Tablet vibriert kurz, spielt einen
+kurzen Ton und hebt die Zeile hervor, bis jemand sie antippt; eine Benachrichtigung gibt es nicht
+([Bereitstellungsraum am Gerät](geraet-bereitstellungsraum.md)).
 
 In einem Schritt unterstellt der Abruf eine Einheit dem gewählten Abschnitt und erteilt den
 Auftrag. Der Auftrag steht danach unter [Aufträge und Befehle](auftraege-befehle.md) mit der Kraft als Empfänger und
@@ -371,7 +377,15 @@ ein solcher Zeitpunkt, etwa bei älteren Daten, steht die Kraft ohne Zeitangabe 
 die App schätzt nichts. Die Wartezeit rechnet in ganzen Minuten gegen die Uhr des Servers, wie die
 Uhr im Kopf; sie wird nie negativ. Die Fahrzeuge einer Einheit tragen kein
 eigenes „seit“, sie stehen mit ihrer Einheit. „Längste Wartezeit“ ist die Wartezeit der Kraft, die
-am längsten im Raum steht. Eine Farbe oder Warnung für lange Wartezeiten gibt es nicht.
+am längsten im Raum steht.
+
+Ab wann eine Kraft „wartet lange“, legt das Feld „Wartet lange im Bereitstellungsraum ab
+(Minuten)“ in den Einstellungen des Einsatzes fest, Reiter „Verhalten & Automatik“ (Kapitel
+[Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)); ohne eigenen Wert gilt die
+Vorgabe der Organisation, sonst 120 Minuten. Ab diesem Wert stehen ihr „seit …“ und, wenn sie am
+längsten wartet, „Längste Wartezeit“ in Gelb mit „wartet lange“; in der Liste der Räume zeigt die
+Spalte „Längste Wartezeit“ dann etwa „2 h 05 min · wartet lange“ in Gelb. Eine lange Wartezeit
+bringt keinen Hinweis und keinen Ton: Warten gehört zum Raum, sie soll nur auffallen.
 
 Die Listen ordnen fest nach Wartezeit, bei gleicher Zeit nach Namen; „Abgerufen“ ordnet nach der
 Zeit des Abrufs. Steht der Mauszeiger über der Belegung oder liegt der Fokus dort, warten Zugänge

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Betroffene übersichtlicher</title>
+<style>
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-500.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-700.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-500.woff2') format('woff2');font-weight:500}
+
+/* Rollen 1:1 aus frontend/src/theme/rollen.css (Stand alpha 6e0c360d), Knöpfe und Segmente nach LLH-2401 A1 */
+.tag{--grund:#e6e7e9;--flaeche:#fff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--paneel:#f2f3f5;--kopf:#e6e7e9;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--text2:#272d34;--gedaempft:#323941;--schwach:#3d454e;--bedien:#154e84;--bedienHover:#185895;--bedienText:#114577;--aufBedien:#fff;--auswahl:#dbe7f5;--steuerRahmen:#747c85;--alarmText:#88140d;--alarmFlaeche:#f9e3e3;--achtungText:#604200;--achtungFlaeche:#f7efd5;--achtung:#7a5200}
+.nacht{--grund:#08090b;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--paneel:#08090b;--kopf:#151719;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--text2:#c6ccd2;--gedaempft:#9fa7b0;--schwach:#9199a2;--bedien:#4d94d6;--bedienHover:#7db3e8;--bedienText:#8ec2f0;--aufBedien:#08090b;--auswahl:#08172b;--steuerRahmen:#6c747d;--alarmText:#ff6b6b;--alarmFlaeche:#1c0a0d;--achtungText:#e8cc3a;--achtungFlaeche:#1c1705;--achtung:#e8cc3a}
+:root{--rGrund:#0c0e11;--rFeld:#14171b;--rLinie:#22262b;--rText:#e8ebee;--rGed:#a0a8b1;
+  --skI:#f5222d;--skII:#fadb14;--skIII:#52c41a;--skIV:#1677ff;
+  --fI:#a8071a;--fII:#fadb14;--fIII:#135200;--fIV:#003eb3}
+.d-kompakt{--h:30px;--fs:13px;--pad:2px;--e:0px}
+.d-komfortabel{--h:48px;--fs:14px;--pad:4px;--e:4px}
+
+/* Eine feste Welt: dunkle Galerie, darin die App-Schirme in Tag und Nacht */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;background:#2a2d31;color:#e8ebee;-webkit-font-smoothing:antialiased}
+.mono{font-family:'LFH JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+header.doc{padding-block:32px 8px;padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px));max-width:1500px}
+header.doc h1{font:600 22px/1.25 'LFH Archivo';margin:0 0 6px}
+header.doc p{font:400 14px/1.5 'LFH Archivo';color:#c6ccd2;margin:0;max-width:880px}
+section.stelle{padding-block:28px;padding-left:max(16px,2vw,env(safe-area-inset-left,0px));padding-right:max(16px,2vw,env(safe-area-inset-right,0px));border-top:1px solid #3a3f45}
+section.stelle > h2{font:600 17px/1.3 'LFH Archivo';margin:0 0 4px}
+section.stelle > p{font:400 13px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 16px;max-width:980px}
+.paar{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;overflow-x:auto}
+.paar figure{margin:0}
+.paar figcaption{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:#a0a8b1;margin:0 0 8px}
+.vorher img{display:block;border:1px solid #3a3f45}
+.skal{transform-origin:0 0}
+
+/* ── Rahmen der App (dauerdunkel) ── */
+.schirm{width:1440px;height:900px;display:grid;grid-template-rows:52px 26px 1fr;overflow:hidden;background:var(--grund);color:var(--text);border:1px solid #3a3f45}
+.kopfleiste{background:var(--rGrund);display:flex;align-items:center;gap:16px;padding:0 16px;color:var(--rText);font:600 15px 'LFH Archivo';border-bottom:1px solid var(--rLinie)}
+.kopfleiste .feld{background:var(--rFeld);box-shadow:inset 0 0 0 1px var(--rLinie);padding:6px 12px}
+.kopfleiste .spacer{flex:1}
+.uebung{background:repeating-linear-gradient(135deg,#5b21b6 0 14px,#6d28d9 14px 28px);color:#fff;text-align:center;font:700 12px/26px 'LFH Archivo';letter-spacing:.14em}
+.koerper{display:grid;grid-template-columns:64px 208px 1fr;min-height:0}
+.leiste{background:var(--rGrund)}
+.modnav{background:var(--flaeche2);border-right:1px solid var(--linie);padding:16px 12px;font:400 14px/1.3 'LFH Archivo'}
+.modnav .aug{font:600 11px 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft);margin:4px 0 16px}
+.modnav .ein{padding:7px 10px}
+.modnav .ein.an{background:var(--flaeche3);box-shadow:inset 2px 0 0 var(--bedien)}
+.inhalt{min-width:0;overflow:hidden;display:flex;flex-direction:column}
+
+/* ── Bausteine ── */
+.btn{height:var(--h);padding:0 14px;font:600 var(--fs) 'LFH Archivo';background:var(--flaeche3);color:var(--text);display:inline-flex;align-items:center;gap:8px;box-shadow:inset 0 0 0 1px var(--steuerRahmen);white-space:nowrap}
+.btn.p{background:var(--bedien);color:var(--aufBedien);box-shadow:none}
+.btn.t{background:transparent;color:var(--bedienText);box-shadow:none;padding:0 8px}
+.btn.sym{padding:0;width:var(--h);justify-content:center}
+.seg{display:inline-flex;padding:var(--pad);gap:2px;background:var(--flaeche2);box-shadow:inset 0 0 0 1px var(--linie)}
+.seg b{display:inline-flex;align-items:center;gap:6px;height:calc(var(--h) - 4px);padding:0 11px;font:500 var(--fs) 'LFH Archivo';color:var(--gedaempft);white-space:nowrap}
+.seg b.an{background:var(--auswahl);color:var(--bedienText);box-shadow:inset 0 0 0 1px var(--bedien)}
+.seg b .n{font:500 12px 'LFH JetBrains Mono';color:var(--gedaempft)}
+.suche{height:var(--h);min-width:220px;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--steuerRahmen);display:inline-flex;align-items:center;padding:0 10px;color:var(--schwach);font:400 var(--fs) 'LFH Archivo'}
+.tagm{display:inline-block;padding:1px 6px;font:500 12px/18px 'LFH Archivo';background:var(--flaeche3);color:var(--text2);white-space:nowrap}
+.tagm.achtung{background:var(--achtungFlaeche);color:var(--achtungText);box-shadow:inset 0 0 0 1px var(--achtung)}
+.sk{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 4px;box-shadow:inset 0 0 0 1px var(--steuerRahmen);background:var(--flaeche);font:600 12px 'LFH Archivo';color:var(--text);white-space:nowrap}
+.sk i{width:10px;height:10px;display:inline-block}
+.sk .pf{font-size:9px;color:var(--gedaempft)}
+.aug{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+.ged{color:var(--gedaempft)}
+.klein{font-size:12px}
+.lnk{color:var(--bedienText);font-weight:600}
+
+/* Seitenkopf neu: eine Zeile */
+.skopf{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--linie);background:var(--flaeche2)}
+.skopf .pfad{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.skopf h1{font:600 19px 'LFH Archivo';margin:0}
+.skopf .meta{font:400 12px 'LFH JetBrains Mono';color:var(--gedaempft)}
+.skopf .sp{flex:1}
+.seite{padding:16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:16px;align-items:start;min-height:0}
+.werkzeug{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.werkzeug .sp{flex:1}
+
+/* Tabelle */
+table.liste{width:100%;border-collapse:collapse;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);font:400 14px/1.3 'LFH Archivo';table-layout:fixed}
+table.liste th{font:600 11px 'LFH Archivo';letter-spacing:.1em;text-transform:uppercase;color:var(--gedaempft);text-align:left;padding:9px 10px;border-bottom:1px solid var(--linieStark);background:var(--flaeche2)}
+table.liste td{padding:0 10px;height:44px;border-bottom:1px solid var(--linie);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.liste td.nr{font:500 13px 'LFH JetBrains Mono';color:var(--bedienText)}
+table.liste td .zw{font-size:12px;color:var(--gedaempft);margin-left:4px}
+table.liste tr.schnell td{background:var(--auswahl);height:42px;padding:0}
+.schnellzeile{display:flex;align-items:center;height:42px}
+.schnellzeile .pf{font:500 13px 'LFH JetBrains Mono';color:var(--bedienText);padding:0 10px;width:88px;border-right:1px solid var(--linie);height:100%;display:flex;align-items:center}
+.schnellzeile .ein{flex:1;padding:0 10px;color:var(--schwach)}
+.schnellzeile .hilfe{font-size:12px;color:var(--gedaempft);padding:0 10px}
+
+/* Seitenleiste wie heute (gekürzt) */
+.sl{display:grid;gap:12px}
+.sl .pan{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie)}
+.sl .pk{padding:12px;border-bottom:1px solid var(--linie)}
+.sl .zl{display:flex;justify-content:space-between;padding:7px 12px;font-size:13px}
+.balken{display:flex;gap:2px;height:6px;margin:10px 12px}
+
+/* Raster als Bahnen */
+.bahn{display:grid;grid-template-columns:150px 1fr;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);margin-bottom:6px}
+.bahn .bk{padding:10px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--linie)}
+.bahn .bk b{font:700 15px 'LFH Archivo'}
+.bahn .bk .n{font:500 22px 'LFH JetBrains Mono'}
+.bahn .karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:6px;padding:6px}
+.bahn.leer{grid-template-columns:150px 1fr}
+.bahn.leer .bk{flex-direction:row;align-items:center;gap:10px;padding:6px 12px}
+.bahn.leer .bk .n{font-size:14px}
+.bahn.leer .karten{padding:0 10px;display:flex;align-items:center;font-size:12px;color:var(--gedaempft)}
+.karte{background:var(--flaeche2);box-shadow:inset 0 0 0 1px var(--linie);padding:8px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.karte .z1{display:flex;align-items:center;gap:8px}
+.karte .z1 .id{font:500 13px 'LFH JetBrains Mono';color:var(--bedienText)}
+.karte .z1 .sp{flex:1}
+.karte .name{font:600 15px/1.25 'LFH Archivo'}
+.karte .zust{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.karte .mt{font-size:12px;color:var(--gedaempft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Raster Variante B: Spalten */
+.spalten{display:grid;gap:6px;align-items:start}
+.spalte .kopf{display:flex;justify-content:space-between;padding:6px 8px;font:700 13px 'LFH Archivo'}
+.spalte .karte{margin-top:6px}
+
+/* Personenseite */
+.pkopf{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);display:grid;grid-template-columns:1fr 1fr}
+.pkopf .feld{padding:10px 14px;border-bottom:1px solid var(--linie)}
+.pkopf .feld .lb{font-size:12px;color:var(--gedaempft);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.pkopf .feld .wt{font:600 15px 'LFH Archivo'}
+.pkopf .links{border-right:1px solid var(--linie)}
+.ohneangabe{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;padding:10px 14px;font-size:14px;grid-column:1/-1;background:var(--flaeche2)}
+.ohneangabe .btn.t{height:28px;padding:0 6px;font-size:14px}
+.sbalken{height:40px;display:flex;align-items:center;padding:0 10px;font:600 14px 'LFH Archivo';color:#fff;background:var(--fIII)}
+.aktionen{display:flex;gap:4px;margin-top:6px;margin-left:-8px}
+.aktionen .btn.t{height:30px;font-size:13px}
+
+/* Handy */
+.handy{width:390px;height:844px;display:grid;grid-template-rows:52px 22px 1fr;background:var(--grund);color:var(--text);overflow:hidden;border:1px solid #3a3f45}
+.handy .uebung{line-height:22px}
+.handy .hkopf{padding:10px 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--linie);background:var(--flaeche2)}
+.handy .hkopf h1{font:600 19px 'LFH Archivo';margin:0}
+.handy .hkopf .sp{flex:1}
+.hk{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);padding:10px 12px;margin:0 12px 6px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+.hk .id{font:500 13px 'LFH JetBrains Mono';color:var(--bedienText)}
+.hk .name{font:600 15px 'LFH Archivo';grid-column:1/3}
+.hk .mt{grid-column:1/-1;font-size:12px;color:var(--gedaempft)}
+.chips{display:flex;gap:10px;padding:10px 12px;font-size:13px;overflow:hidden;white-space:nowrap}
+.chips span{display:inline-flex;align-items:center;gap:4px}
+.chips i{width:9px;height:9px;display:inline-block}
+
+.notiz{font:400 12px/1.45 'LFH Archivo';color:#c6ccd2;max-width:360px}
+.notiz b{color:#fff}
+.notiz ol{margin:6px 0 0;padding-left:18px}
+.notiz li{margin:0 0 6px}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>LLH-2420 · Betroffene übersichtlicher</h1>
+  <p>Entwurf zu den Stellen B1–B5 aus dem Bedien-Durchgang LLH-2280. Links der heutige Stand (Bilder aus LLH-2280, Fükw 1440 × 900, Tag), rechts der Entwurf im selben Maßstab. Farben, Schrift und Bedienelemente aus dem Design System (Knöpfe und Segmente nach LLH-2401). Inhalte aus der Übungslage „ÜBUNG – Starkregen Musterstadt“.</p>
+</header>
+
+<!-- ═════════════ B1 · B3 · B5 Liste ═════════════ -->
+<section class="stelle">
+  <h2>B1 · B3 · B5 — Liste am Fükw</h2>
+  <p>Kopf in einer Zeile, Nebenwege hinter ⋮, Kurzeingabe als erste Zeile der Liste statt eigenem Band. Spalten nach Reiter, ohne Querrollen; „Verbleib offen“ steht in der Spalte Verbleib statt als gelber Zeilengrund. Erste Person bei ~250 px statt ~420 px, 14 statt 9 Zeilen im Bild.</p>
+  <div class="paar">
+    <figure class="vorher"><figcaption>Vorher</figcaption><img src="vorher/22-btr-liste-fuekw.png" width="720" alt="Liste vorher"></figure>
+    <figure><figcaption>Entwurf</figcaption><div style="width:720px;height:450px;overflow:hidden"><div class="skal" style="transform:scale(.5)"><div id="liste-tag"></div></div></div></figure>
+    <div class="notiz">
+      <b>Was sich ändert</b>
+      <ol>
+        <li><b>Kopf:</b> Ansicht, „Betroffene erfassen“, „Vermisst melden“ und ⋮. Hinter ⋮: Versorgt und entlassen, Druckansicht, CSV exportieren, PASS-Liste, Listenzugriffe. Auf dieser Seite immer gebündelt, nicht erst ab Stufe 48.</li>
+        <li><b>Werkzeugzeile:</b> Statusreiter mit Zahl, Suche, Spalten.</li>
+        <li><b>Kurzeingabe</b> <span class="mono">/person</span> ist die erste Zeile der Tabelle (gleiche Spalten), nur bei Maus und Tastatur (Stufe kompakt, ab md).</li>
+        <li><b>Spalten</b> „Betroffen/Alle“: Nr., Person, Sichtung, Zustand, Verbleib, Zeit. „Status“ entfällt als Spalte; ein Status ≠ betroffen steht als Marke am Namen. Fundort, Transport, Abschnitt, Vermerk über „Spalten“.</li>
+        <li><b>Zustand</b> einzeilig mit Auslassung, ganz im Seitenblick. Verbleib nennt die Stelle ohne „UHS“; leer steht „offen“, ein Tipp auf die Zelle erfasst den Verbleib (wie heute).</li>
+      </ol>
+    </div>
+  </div>
+  <div class="paar" style="margin-top:20px">
+    <figure><figcaption>Entwurf · Nacht</figcaption><div style="width:720px;height:450px;overflow:hidden"><div class="skal" style="transform:scale(.5)"><div id="liste-nacht"></div></div></div></figure>
+    <div class="notiz">
+      <b>Spalten je Reiter (Vorgabe, „Spalten“ ändert sie je Reiter)</b>
+      <ol>
+        <li><b>Alle, Betroffen:</b> Nr. · Person · Sichtung · Zustand / Verdacht · Verbleib · Zeit</li>
+        <li><b>Erfasst:</b> Nr. · Person · Sichtung („Sichten“) · Fundort · Zeit</li>
+        <li><b>Vermisst:</b> Nr. · Person · Fundort (zuletzt gesehen) · Vermerk · Zeit</li>
+        <li><b>Verstorben:</b> Nr. · Person · Fundort · Verbleib · Zeit</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ B2 Raster ═════════════ -->
+<section class="stelle">
+  <h2>B2 — Sichtungsraster</h2>
+  <p>Heute sieben Spalten zu ~140 px, darin Kennung, Name und Sichtungswahl nebeneinander: „R-“/„009“, „Mu…“. Zwei Wege, die Karte lesbar zu machen.</p>
+  <div class="paar">
+    <figure class="vorher"><figcaption>Vorher</figcaption><img src="vorher/23-btr-raster-fuekw.png" width="720" alt="Raster vorher"></figure>
+    <figure><figcaption>A · Bahnen (empfohlen)</figcaption><div style="width:720px;height:450px;overflow:hidden"><div class="skal" style="transform:scale(.5)"><div id="raster-a"></div></div></div></figure>
+    <div class="notiz">
+      <b>A · eine Bahn je Kategorie</b>
+      <ol>
+        <li>Folge SK I → ohne Sichtung bleibt, jede Kategorie steht immer da; leere Bahnen sind eine schmale Zeile.</li>
+        <li>Karten fest ≥ 232 px breit und fließen in der Bahn: am Fükw vier, am Tablet drei, am Handy eine je Zeile. Dieselbe Form überall.</li>
+        <li>Karte: Kennung und Sichtungsmarke (Auslöser der Nachsichtung) oben, Name ganz, Zustand, dann Zeit und Aufenthalt.</li>
+        <li>Seitenleiste bleibt (Verbleib, offene Felder).</li>
+      </ol>
+    </div>
+  </div>
+  <div class="paar" style="margin-top:20px">
+    <figure><figcaption>B · Spalten bleiben</figcaption><div style="width:720px;height:450px;overflow:hidden"><div class="skal" style="transform:scale(.5)"><div id="raster-b"></div></div></div></figure>
+    <figure class="vorher"><figcaption>Vorher · Tablet 1280</figcaption><img src="vorher/29-btr-raster-tablet.png" width="640" alt="Raster Tablet vorher"></figure>
+    <div class="notiz">
+      <b>B · Board wie heute, Karte neu</b>
+      <ol>
+        <li>Im Raster entfällt die Seitenleiste (die Spaltenköpfe zählen schon), leere Spalten werden ein senkrechter Streifen.</li>
+        <li>Karte wie bei A. Bei fünf belegten Kategorien ~220 px je Spalte am Fükw, am Tablet ~190 px: knapp.</li>
+        <li>Vorteil: die Verteilung bleibt als Bild „wie eine Tafel“. Nachteil: wird mit jeder belegten Kategorie schmaler.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ B4 Person ═════════════ -->
+<section class="stelle">
+  <h2>B4 — Personenseite</h2>
+  <p>Heute blaue Verweise, graue Rahmenknöpfe und ein roter „Austragen“ nebeneinander, rechts hohe Kästen mit „keine“. Entwurf: ein Aktionsstil, leere Angaben in einer Zeile „Ohne Angabe“ wie bei den Personendaten darunter.</p>
+  <div class="paar">
+    <figure class="vorher"><figcaption>Vorher</figcaption><img src="vorher/25-btr-person-fuekw.png" width="720" alt="Person vorher"></figure>
+    <figure><figcaption>Entwurf</figcaption><div style="width:720px;height:450px;overflow:hidden"><div class="skal" style="transform:scale(.5)"><div id="person"></div></div></div></figure>
+    <div class="notiz">
+      <b>Was sich ändert</b>
+      <ol>
+        <li><b>Ein Stil:</b> jede Handlung im Kopf ist ein Textknopf in Bedienfarbe. Neu mit „+“, Ändern mit Stift am Wert, Auswahl („Verlegen“, „Austragen“, „Verbleib erfassen“) als Textknöpfe in einer Reihe. Rot nur für Storno.</li>
+        <li><b>Leere Angaben</b> stehen nicht als eigener Kasten, sondern in EINER Zeile: „Ohne Angabe: + Anlass · + Versorgt von · + Transport · + Maßnahme · + Verletzung · + PAT-Nummer · + Kontamination“. Mit Inhalt wandern sie an ihren festen Platz.</li>
+        <li><b>Rechte Spalte</b> nur mit Inhalt (Maßnahmen, Verletzungen, letzte Notiz); ohne Inhalt wird der Kopf einspaltig breit und flacher.</li>
+        <li>Erika (nur Sichtung, Zustand, Aufenthalt): Kopf ~300 px statt ~540 px; Notiz und Verlauf im ersten Bild.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ B5 Handy ═════════════ -->
+<section class="stelle">
+  <h2>B5 — Erfassen und Handy</h2>
+  <p>Heute vier Wege nebeneinander: Maske, Kurzeingabe, Aufnahmeseite, „Vermisst melden“. Am Handy steht die Kurzeingabe (drei Zeilen samt „Kürzel anzeigen“) vor der ersten Person.</p>
+  <div class="paar">
+    <figure class="vorher"><figcaption>Vorher · Handy 390</figcaption><img src="vorher/30-btr-liste-handy.png" width="390" alt="Handy vorher"></figure>
+    <figure><figcaption>Entwurf · Handy 390</figcaption><div id="handy"></div></figure>
+    <div class="notiz">
+      <b>Ein Weg je Kontext</b>
+      <ol>
+        <li><b>Maus und Tastatur</b> (Fükw, kompakt): Kurzeingabe als erste Listenzeile für den schnellen Fall, „Betroffene erfassen“ öffnet die Maske für alles Weitere. „Maske“ in der Kurzeingabe nimmt das Getippte mit.</li>
+        <li><b>Touch</b> (Handy, Tablet in Stufe 48/72): nur die Maske. Die Kurzeingabe steht nicht offen.</li>
+        <li><b>Vermisst melden</b> bleibt ein eigener Knopf (am Handy hinter ⋮), <b>Versorgt und entlassen</b> hinter ⋮.</li>
+        <li><b>Aufnahmeseite</b> bleibt nur Adresse (Palette, Rückkehr nach dem Neuladen), kein eigener Einstieg.</li>
+        <li>Sichtungszeile in einer Zeile, Suche voll breit. Erste Person bei ~230 px statt ~450 px.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+const P = [
+  {id:'R-012',n:'Unbekannt, Emil',z:'? ~30',st:'erfasst',sk:null,zu:'',vb:'offen',f:'Brückenstraße, Höhe Bushaltestelle',t:'1444',vor:'erfasst vor 52 min'},
+  {id:'R-011',n:'Exempel, Luise',z:'w ~27',sk:'III',zu:'Verstauchung Sprunggelenk',vb:'offen',f:'Mühlbachweg 12',t:'1419',vor:'gesichtet vor 1 h 17 min'},
+  {id:'R-010',n:'Beispiel, Moritz',z:'m ~9',sk:'II',zu:'Platzwunde am Kopf, ansprechbar',vb:'UHS Turnhalle Musterstadt',f:'Kirchplatz',t:'1359',vor:'gesichtet vor 1 h 36 min'},
+  {id:'R-009',n:'Muster, Ida',z:'w ~41',sk:'I',zu:'Bewusstlos, Verdacht auf Schädel-Hirn-Trauma',vb:'UHS Turnhalle Musterstadt',f:'Am Wehr 3',t:'1344',vor:'gesichtet vor 1 h 51 min',tr:'RTW · sofort'},
+  {id:'R-008',n:'Vorlage, Bernd',z:'m ~52',sk:'III',zu:'Prellungen',vb:'offen',f:'Mühlbachweg 7',t:'1340',vor:'gesichtet vor 1 h 55 min'},
+  {id:'R-007',n:'Platzhalter, Paula',z:'w ~88',sk:'IV',zu:'Schwerste Verletzungen nach Sturz, abwartende Behandlung',vb:'UHS Turnhalle Musterstadt',f:'Seniorenheim Lindenhof',t:'1255',vor:'gesichtet vor 2 h 41 min'},
+  {id:'R-006',n:'Probe, Frieda',z:'w ~34',sk:'III',zu:'Unterkühlt',vb:'UHS Turnhalle Musterstadt',f:'Uferstraße 2',t:'1301',vor:'gesichtet vor 3 h 35 min'},
+  {id:'R-005',n:'Exempel, Karl',z:'m ~80',sk:'II',zu:'Sturz auf der Treppe, Verdacht auf Hüftfraktur',vb:'UHS Turnhalle Musterstadt',f:'Brunnengasse 4',t:'1225',vor:'gesichtet vor 3 h 11 min'},
+  {id:'R-004',n:'Normalverbraucher, Otto',z:'m ~45',sk:'III',zu:'Leichte Schürfwunden',vb:'offen',f:'Brückenstraße 2',t:'1210',vor:'gesichtet vor 3 h 26 min'},
+  {id:'R-003',n:'Muster, Jonas',z:'m ~23',sk:'III',zu:'Schnittwunde Hand',vb:'UHS Turnhalle Musterstadt',f:'Mühlbachweg 1',t:'1201',vor:'gesichtet vor 3 h 35 min'},
+  {id:'R-002',n:'Beispiel, Anna',z:'w ~35',sk:'II',zu:'Atemnot, Verdacht auf Rauchgas',vb:'UHS Turnhalle Musterstadt',f:'Kirchplatz 5',t:'1152',vor:'gesichtet vor 3 h 46 min'},
+  {id:'R-001',n:'Mustermann, Erika',z:'w ~64',sk:'III',zu:'Unterkühlt, Prellung am Unterarm',vb:'UHS Turnhalle Musterstadt',f:'Mühlbachweg 3',t:'1142',vor:'gesichtet vor 3 h 53 min'},
+];
+const SKF = {I:'var(--skI)',II:'var(--skII)',III:'var(--skIII)',IV:'var(--skIV)'};
+const SKW = {I:'akut',II:'schwer',III:'leicht',IV:'abwartend'};
+const sk = (k) => k ? `<span class="sk"><i style="background:${SKF[k]}"></i>SK ${k}<span class="pf">▼</span></span>` : `<span class="lnk">Sichten</span>`;
+
+function rahmen(inhalt, aktiv='Betroffene') {
+  return `<div class="schirm">
+    <div class="kopfleiste"><span style="color:#ff6b6b">⌁</span><span class="mono" style="font-size:13px;color:var(--rGed)">E-2026-0001</span><span class="feld">ÜBUNG – Starkregen Musterstadt ▾</span><span class="feld" style="width:270px;color:var(--rGed);font-weight:400;font-size:13px">Modul, Einheit, Meldung …</span><span class="spacer"></span><span class="mono">1536</span><span style="font-weight:400;font-size:13px">Einsatzleitung</span></div>
+    <div class="uebung">ÜBUNG</div>
+    <div class="koerper"><div class="leiste"></div>
+      <div class="modnav"><div class="aug">Betroffene &amp; Schäden</div><div class="ein ${aktiv==='Betroffene'?'an':''}">Betroffene <span class="mono ged" style="float:right">12</span></div><div class="ein" style="padding-left:20px">Patienten</div><div class="ein" style="padding-left:20px">Vermisste</div><div class="ein">Unfallhilfsstellen</div><div class="ein">Evakuierung</div><div class="ein">Betreuung</div><div class="ein">Tiere</div><div class="ein">Schäden</div></div>
+      <div class="inhalt">${inhalt}</div></div></div>`;
+}
+function kopf(ansicht) {
+  const a = ['Zeilen','Sichtungsraster','Karte'].map(x=>`<b class="${x===ansicht?'an':''}">${x}</b>`).join('');
+  return `<div class="skopf d-kompakt"><div><div class="pfad">Einsätze › ÜBUNG – Starkregen Musterstadt</div><div style="display:flex;align-items:baseline;gap:12px"><h1>Betroffene</h1><span class="meta">12 gesamt · Stand 1536</span></div></div>
+    <span class="seg">${a}</span><span class="sp"></span>
+    <span class="btn p">Betroffene erfassen</span><span class="btn">Vermisst melden</span><span class="btn sym" title="Weitere Aktionen zu den Betroffenen">⋮</span></div>`;
+}
+function seitenleiste() {
+  return `<aside class="sl">
+    <div class="pan"><div class="pk aug">Sichtungsbild</div><div style="padding:10px 12px 0"><span class="mono" style="font-size:34px">12</span> <span class="ged">gesamt</span></div>
+      <div class="balken"><i style="flex:1;background:var(--skI)"></i><i style="flex:3;background:var(--skII)"></i><i style="flex:6;background:var(--skIII)"></i><i style="flex:1;background:var(--skIV)"></i><i style="flex:1;background:var(--linieStark)"></i></div>
+      ${[['I',1],['II',3],['III',6],['IV',1]].map(([k,n])=>`<div class="zl"><span><i style="display:inline-block;width:9px;height:9px;background:${SKF[k]};margin-right:8px"></i>SK ${k}</span><span class="ged">${SKW[k]}</span><span class="mono">${n}</span></div>`).join('')}
+      <div class="zl"><span>— ohne Sichtung</span><span class="mono">1</span></div></div>
+    <div class="pan"><div class="pk aug">Verbleib</div><div class="zl"><span>Turnhalle Musterstadt</span><span class="mono">8</span></div><div class="zl"><span style="color:var(--achtungText)">offen</span><span class="mono">4</span></div></div>
+    <div class="pan"><div class="pk aug">Offene Felder</div><div class="zl"><span>ohne Verbleib</span><span class="mono">4</span></div><div class="zl"><span class="lnk">Nur Lücken zeigen</span></div></div>
+  </aside>`;
+}
+function liste() {
+  const reiter = [['Alle',12,1],['Erfasst',1],['Vermisst',0],['Betroffen',11],['Verstorben',0]].map(([w,n,an])=>`<b class="${an?'an':''}">${w} <span class="n">${n}</span></b>`).join('');
+  const zeilen = P.map(p=>`<tr><td class="nr">${p.id}</td><td><b style="font-weight:500">${p.n}</b><span class="zw">${p.z}</span>${p.st?` <span class="tagm">${p.st}</span>`:''}</td><td>${sk(p.sk)}</td><td>${p.zu||'<span class="lnk">Zustand / Verdacht hinzufügen</span>'}</td><td>${p.vb==='offen'?'<span class="tagm achtung">offen</span>':p.vb.replace('UHS ','')}</td><td class="mono">${p.t}</td></tr>`).join('');
+  return kopf('Zeilen') + `<div class="seite d-kompakt"><div>
+    <div class="werkzeug"><span class="seg">${reiter}</span><span class="sp"></span><span class="suche">R-Nr., PAT-Nr., Name, Fundort</span><span class="btn">Spalten</span></div>
+    <table class="liste"><colgroup><col style="width:72px"><col style="width:214px"><col style="width:94px"><col><col style="width:172px"><col style="width:58px"></colgroup>
+      <thead><tr><th>Nr.</th><th>Person</th><th>Sichtung</th><th>Zustand / Verdacht</th><th>Verbleib</th><th>Zeit</th></tr></thead>
+      <tbody><tr class="schnell"><td colspan="6"><div class="schnellzeile"><span class="pf">/person</span><span class="ein">Name, Alter, Kürzel … z. B. Kowalski, Anna w 34 sk3</span><span class="hilfe">↵ erfassen</span><span class="btn t" style="height:30px">Maske</span></div></td></tr>${zeilen}</tbody></table>
+  </div>${seitenleiste()}</div>`;
+}
+function karte(p) {
+  return `<div class="karte"><div class="z1"><span class="id">${p.id}</span><span class="sp"></span>${p.sk?sk(p.sk):'<span class="btn t" style="height:24px;font-size:13px;padding:0 4px">Sichten</span>'}</div>
+    <div class="name">${p.n} <span class="ged" style="font-weight:400;font-size:12px">${p.z}</span></div>
+    ${p.zu?`<div class="zust">${p.zu}</div>`:''}
+    <div class="mt">${p.vor} · ${p.vb==='offen'?(p.sk?'Verbleib offen':'Fundort '+p.f):p.vb.replace(' Musterstadt','')}</div>
+    ${p.tr?`<div><span class="tagm">${p.tr}</span></div>`:''}</div>`;
+}
+const BAHNEN = [['I','akut','var(--fI)','#fff'],['II','schwer','var(--fII)','#000'],['III','leicht','var(--fIII)','#fff'],['IV','abwartend','var(--fIV)','#fff'],['tot','verstorben','#000','#fff'],['unverletzt','ohne Verletzung','var(--flaeche)','var(--text)'],['ohne','ohne Sichtung','var(--flaeche3)','var(--text)']];
+function vonK(k){ return P.filter(p=> k==='ohne' ? !p.sk : p.sk===k); }
+function rasterA() {
+  const reiter = [['Alle',12,1],['Erfasst',1],['Vermisst',0],['Betroffen',11],['Verstorben',0]].map(([w,n,an])=>`<b class="${an?'an':''}">${w} <span class="n">${n}</span></b>`).join('');
+  const bahnen = BAHNEN.map(([k,w,f,s])=>{ const l=vonK(k); const titel = ['I','II','III','IV'].includes(k)?'SK '+k:(k==='ohne'?'—':k);
+    if(!l.length) return `<div class="bahn leer"><div class="bk" style="box-shadow:inset 4px 0 0 ${f==='var(--flaeche)'?'var(--linieStark)':f}"><b>${titel}</b><span class="ged klein">${w}</span></div><div class="karten"><span class="mono">0</span></div></div>`;
+    return `<div class="bahn"><div class="bk" style="background:${f};color:${s}"><b>${titel}</b><span style="font-size:12px">${w}</span><span class="n">${l.length}</span></div><div class="karten">${l.map(karte).join('')}</div></div>`; }).join('');
+  return kopf('Sichtungsraster') + `<div class="seite d-kompakt"><div><div class="werkzeug"><span class="seg">${reiter}</span></div>${bahnen}</div>${seitenleiste()}</div>`;
+}
+function rasterB() {
+  const reiter = [['Alle',12,1],['Erfasst',1],['Vermisst',0],['Betroffen',11],['Verstorben',0]].map(([w,n,an])=>`<b class="${an?'an':''}">${w} <span class="n">${n}</span></b>`).join('');
+  const cols = BAHNEN.map(([k])=>vonK(k).length? 'minmax(0,1fr)':'40px').join(' ');
+  const sp = BAHNEN.map(([k,w,f,s])=>{ const l=vonK(k); const titel = ['I','II','III','IV'].includes(k)?'SK '+k:(k==='ohne'?'ohne':k);
+    if(!l.length) return `<div class="spalte"><div class="kopf" style="background:${f};color:${s};writing-mode:vertical-rl;height:120px;box-shadow:inset 0 0 0 1px var(--linie)">${titel} · 0</div></div>`;
+    return `<div class="spalte"><div class="kopf" style="background:${f};color:${s}"><span>${titel}</span><span class="mono">${l.length}</span></div>${l.map(karte).join('')}</div>`;}).join('');
+  return kopf('Sichtungsraster') + `<div class="seite d-kompakt" style="grid-template-columns:1fr"><div><div class="werkzeug"><span class="seg">${reiter}</span></div><div class="spalten" style="grid-template-columns:${cols}">${sp}</div></div></div>`;
+}
+function person() {
+  return `<div class="skopf d-kompakt"><div><div class="pfad">Einsätze › ÜBUNG – Starkregen Musterstadt › Betroffene</div><div style="display:flex;align-items:baseline;gap:12px"><h1>Mustermann, Erika</h1><span class="meta">R-001</span><span class="tagm">betroffen</span><span class="meta">Stand 1536</span></div></div><span class="sp" style="flex:1"></span><span class="btn">Druckansicht</span><span class="btn sym">⋮</span></div>
+  <div class="d-kompakt" style="padding:16px 24px;display:flex;flex-direction:column;gap:14px">
+    <div class="pkopf">
+      <div class="links">
+        <div class="feld"><div class="lb">Sichtung <span class="btn t" style="height:24px;font-size:13px">✎ Nachsichten</span></div><div class="sbalken">SK III · leicht</div><div class="klein ged" style="margin-top:6px">gesichtet 1142 · vor 3 h 53 min</div></div>
+        <div class="feld"><div class="lb">Zustand / Verdacht</div><div class="wt">Unterkühlt, Prellung am Unterarm <span class="lnk" style="font-weight:400">✎</span></div></div>
+      </div>
+      <div>
+        <div class="feld" style="height:100%"><div class="lb">Aufenthalt</div><div class="wt">Turnhalle Musterstadt · Wartebereich</div><div class="klein ged">seit 1142</div>
+          <div class="aktionen"><span class="btn t">Verlegen</span><span class="btn t">Verbleib erfassen</span><span class="btn t">Austragen</span></div></div>
+      </div>
+      <div class="ohneangabe"><span class="ged" style="margin-right:6px">Ohne Angabe:</span><span class="btn t">+ Anlass</span><span class="btn t">+ Versorgt von</span><span class="btn t">+ Transport</span><span class="btn t">+ Maßnahme</span><span class="btn t">+ Verletzung</span><span class="btn t">+ PAT-Nummer</span><span class="btn t">+ Kontamination</span></div>
+    </div>
+    <div style="display:flex;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--steuerRahmen)"><span class="lnk" style="padding:8px 10px;border-right:1px solid var(--linie)">Notiz</span><span class="ged" style="flex:1;padding:8px 10px">Verlaufsnotiz</span><span class="btn p">Erfassen</span></div>
+    <div><div class="aug" style="margin-bottom:8px">Verlauf</div><div style="font-size:14px"><span class="mono">031142dez26</span> <span class="sk" style="height:20px"><i style="background:var(--skIII)"></i>SK III</span> · nachgetragen 1534</div></div>
+    <div><div class="aug" style="margin:6px 0 8px">Personendaten</div>
+      <div class="pkopf"><div class="feld links"><div class="lb">Name</div>Mustermann ✎</div><div class="feld"><div class="lb">Vorname</div>Erika ✎</div><div class="feld links"><div class="lb">Geschlecht</div>weiblich ✎</div><div class="feld"><div class="lb">Alter (geschätzt)</div>64 ✎</div><div class="feld links"><div class="lb">Fundort</div>Mühlbachweg 3 ✎</div><div class="feld"><div class="lb">Koordinate</div><span class="mono">50.9530/10.2440</span> ✎ <span class="lnk">Auf Lagekarte verorten</span></div></div></div>
+  </div>`;
+}
+function handy() {
+  const k = P.slice(0,6).map(p=>`<div class="hk"><span class="id">${p.id}</span>${p.st?`<span class="tagm" style="justify-self:start">${p.st}</span>`:'<span></span>'}<span style="justify-self:end">${p.sk?sk(p.sk):'<span class="lnk">Sichten</span>'}</span><div class="name">${p.n} <span class="ged" style="font-weight:400;font-size:12px">${p.z}</span></div><span class="mono klein" style="justify-self:end">${p.t}</span><div class="mt">${p.zu?p.zu+' · ':''}${p.vb==='offen'?'<span style="color:var(--achtungText)">Verbleib offen</span>':p.vb.replace(' Musterstadt','')}</div></div>`).join('');
+  return `<div class="handy tag d-komfortabel"><div class="kopfleiste" style="gap:10px;font-size:14px"><span>☰</span><span class="feld" style="flex:1">ÜBUNG – Starkregen… ▾</span><span class="mono">1537</span></div><div class="uebung">ÜBUNG</div>
+    <div style="overflow:hidden"><div class="hkopf"><div><h1>Betroffene</h1><div class="mono ged" style="font-size:11px;white-space:nowrap">12 gesamt · 1537</div></div><span class="sp"></span><span class="btn" style="padding:0 12px">Filter</span><span class="btn p" style="padding:0 12px">Erfassen</span><span class="btn sym">⋮</span></div>
+    <div class="chips"><span><b class="mono">12</b> gesamt</span><span><i style="background:var(--skI)"></i><b class="mono">1</b> I</span><span><i style="background:var(--skII)"></i><b class="mono">3</b> II</span><span><i style="background:var(--skIII)"></i><b class="mono">6</b> III</span><span><i style="background:var(--skIV)"></i><b class="mono">1</b> IV</span><span>— <b class="mono">1</b></span></div>
+    <div style="padding:0 12px 8px"><span class="suche" style="width:100%;height:44px">R-Nr., PAT-Nr., Name, Fundort</span></div>${k}</div></div>`;
+}
+document.getElementById('liste-tag').innerHTML = `<div class="tag">${rahmen(liste())}</div>`;
+document.getElementById('liste-nacht').innerHTML = `<div class="nacht">${rahmen(liste())}</div>`;
+document.getElementById('raster-a').innerHTML = `<div class="tag">${rahmen(rasterA())}</div>`;
+document.getElementById('raster-b').innerHTML = `<div class="tag">${rahmen(rasterB())}</div>`;
+document.getElementById('person').innerHTML = `<div class="tag">${rahmen(person())}</div>`;
+document.getElementById('handy').innerHTML = handy();
+</script>
+</body>
+</html>

@@ -65,6 +65,9 @@ pub struct OrgEinstellungenUpdate {
     pub meldung_bestaetigung_frist_min: Option<i64>,
     pub auftrag_quittierung_frist_min: Option<i64>,
     pub rueckmeldung_frist_min: Option<i64>,
+    /// Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); 1–10080 min oder null.
+    #[serde(default)]
+    pub br_wartezeit_schwelle_min: Option<i64>,
     /// Auto-ETB: `false` schaltet ab (gespeichert als 0), `true`/fehlend = an. Wie
     /// `EinstellungenUpdate.auto_etb_eintraege`: bool auf dem Draht, i64 intern.
     pub auto_etb_eintraege: Option<bool>,
@@ -151,6 +154,7 @@ pub async fn setzen(
         req.meldung_bestaetigung_frist_min,
         req.auftrag_quittierung_frist_min,
         req.rueckmeldung_frist_min,
+        req.br_wartezeit_schwelle_min,
     ] {
         if let Some(v) = f {
             if !ist_gueltige_frist_min(v) {
@@ -247,6 +251,7 @@ pub async fn setzen(
             meldung_bestaetigung_frist_min: req.meldung_bestaetigung_frist_min,
             auftrag_quittierung_frist_min: req.auftrag_quittierung_frist_min,
             rueckmeldung_frist_min: req.rueckmeldung_frist_min,
+            br_wartezeit_schwelle_min: req.br_wartezeit_schwelle_min,
             // bool → 0/1; None bleibt None (= Default an).
             auto_etb_eintraege: req.auto_etb_eintraege.map(i64::from),
             ortung_im_einsatz,

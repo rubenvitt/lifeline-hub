@@ -43,6 +43,7 @@ const VOLL = {
   meldung_bestaetigung_frist_min: 30,
   auftrag_quittierung_frist_min: 45,
   rueckmeldung_frist_min: 25,
+  br_wartezeit_schwelle_min: 90,
   auto_etb_eintraege: 0,
   geocoder_url: null,
   fremdebenen_lan_erlaubt: false,
@@ -109,6 +110,7 @@ describe('AnzeigeEinstellungen', () => {
         meldung_bestaetigung_frist_min: 30,
         auftrag_quittierung_frist_min: 45,
         rueckmeldung_frist_min: 25,
+        br_wartezeit_schwelle_min: 90,
         auto_etb_eintraege: false,
         // LLH-2131, LLH-2183: LAN-Schalter und Geocoder-URL haben je einen eigenen Schreibweg.
       }),

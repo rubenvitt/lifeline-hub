@@ -863,6 +863,27 @@
           }
         }
       },
+      "AbschlussAufbewahrung": {
+        "type": "object",
+        "description": "Die Aufbewahrungsfrist, die der Abschluss ergibt (LLH-2277, Stelle 9). Beides leer heißt: der\nEinsatz bleibt ohne Frist, bis jemand eine einträgt.",
+        "properties": {
+          "bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Schon eingetragene Frist des Einsatzes; sie bleibt beim Abschluss stehen."
+          },
+          "dauer_tage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Sonst die Dauer in Tagen ab Abschluss (Einsatz ?? Org), aus der die Frist entsteht."
+          }
+        }
+      },
       "AbschlussEintrag": {
         "type": "object",
         "description": "Ein offener Punkt der Kurzliste: Kennung, laufende Nummer des Moduls (Auftrag, Meldung,\nRegistriernummer einer Person), Bezeichnung.",
@@ -992,9 +1013,14 @@
           "auftraege",
           "meldungen",
           "nachforderungen",
-          "betroffene"
+          "betroffene",
+          "aufbewahrung"
         ],
         "properties": {
+          "aufbewahrung": {
+            "$ref": "#/components/schemas/AbschlussAufbewahrung",
+            "description": "Keine Gruppe offener Punkte, sondern was nach dem Abschluss gilt (LLH-2277)."
+          },
           "auftraege": {
             "$ref": "#/components/schemas/AbschlussGruppe"
           },
@@ -1642,7 +1668,8 @@
           "vermisst",
           "kritisch",
           "rueckmeldung",
-          "ausfall"
+          "ausfall",
+          "dienst"
         ]
       },
       "AnbindungAblehnung": {
@@ -4280,7 +4307,7 @@
       },
       "BenachrichtigungArt": {
         "type": "string",
-        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)\nspiegelt `ALLE`.",
+        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0418_stille_grenzen_hinweise.sql`)\nspiegelt `ALLE`.",
         "enum": [
           "sofortmeldung",
           "sofortmeldung_eskaliert",
@@ -4290,6 +4317,7 @@
           "abloesung_vorwarnung",
           "abloesung_planung",
           "abloesung_abloeser",
+          "plan_wechsel_faellig",
           "auftrag_erteilt",
           "auftrag_quittiert",
           "auftrag_erledigt",
@@ -4298,15 +4326,18 @@
           "lagebericht",
           "meldung",
           "rueckmeldung_ueberfaellig",
+          "dienst_zu_lang",
           "lagebesprechung_vorher",
           "lagebesprechung_faellig",
           "nachforderung_status",
+          "nachforderung_ueberfaellig",
           "gefahr",
           "sichtung_eins",
           "vermisstenmeldung",
           "wieder_verfuegbar",
           "chat_erwaehnung",
           "speicher_kontingent",
+          "kopplung_laeuft_ab",
           "einsatz_aufnahme",
           "einsatz_neu",
           "unwetter",
@@ -4315,7 +4346,8 @@
           "fuehrung_angefragt",
           "adapter_eingriff",
           "adapter_gestoert",
-          "adapter_wieder_ok"
+          "adapter_wieder_ok",
+          "aufbewahrung_ohne_frist"
         ]
       },
       "BenachrichtigungBezugTyp": {
@@ -4352,6 +4384,7 @@
           "einheit",
           "fahrzeug",
           "chat_nachricht",
+          "geraet_kopplung",
           "adapter"
         ]
       },
@@ -5243,7 +5276,8 @@
             "required": [
               "einheiten",
               "fahrzeuge",
-              "belegung"
+              "belegung",
+              "wartezeit_schwelle_min"
             ],
             "properties": {
               "belegung": {
@@ -5261,6 +5295,11 @@
                   "$ref": "#/components/schemas/BrFahrzeugKurz"
                 },
                 "description": "Einheitenlose Fahrzeuge im Raum (`aktueller_br_id`); die Fahrzeuge der Einheiten stehen an\nder Einheit."
+              },
+              "wartezeit_schwelle_min": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277), wie an\n`BrListenEintrag`."
               }
             }
           }
@@ -5402,7 +5441,8 @@
             "required": [
               "belegung",
               "einheit_ids",
-              "abrufe"
+              "abrufe",
+              "wartezeit_schwelle_min"
             ],
             "properties": {
               "abrufe": {
@@ -5427,6 +5467,11 @@
                   "type": "integer",
                   "format": "int64"
                 }
+              },
+              "wartezeit_schwelle_min": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Ab so vielen Minuten Wartezeit gilt eine Kraft als „wartet lange“ (LLH-2277): wirksame\nEinstellung des Einsatzes (Einsatz ?? Organisation ?? 120)."
               }
             }
           }
@@ -8806,6 +8851,14 @@
                 "type": "null"
               }
             ]
+          },
+          "br_wartezeit_schwelle_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe."
           },
           "einheiten": {
             "oneOf": [
@@ -15568,6 +15621,8 @@
           "rueckmeldung_ueberfaellig",
           "abschnitte_kritisch",
           "ausfall",
+          "dienst_zu_lang",
+          "ruhe_zu_kurz",
           "ausgeblendet"
         ],
         "properties": {
@@ -15600,6 +15655,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "dienst_zu_lang": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Einheiten, deren laufende Dienststrecke länger als der Höchstdienst ist (LLH-2277,\n`zeitachse::einstufung`), in der Folge der Einheitenliste."
+          },
           "dringend_offen": {
             "type": "integer",
             "format": "int64"
@@ -15618,6 +15680,13 @@
               "$ref": "#/components/schemas/LagemonitorRueckmeldung"
             },
             "description": "Einheiten mit überfälliger Rückmeldung, die längste zuerst."
+          },
+          "ruhe_zu_kurz": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Einheiten, deren Ruhe vor der offenen Periode kürzer als die Mindestruhe war (LLH-2277)."
           },
           "sofort_aelteste_at": {
             "type": [
@@ -18057,6 +18126,14 @@
             ],
             "format": "int64"
           },
+          "br_wartezeit_schwelle_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe."
+          },
           "einheiten": {
             "oneOf": [
               {
@@ -18219,6 +18296,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "br_wartezeit_schwelle_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Schwelle „wartet lange“ im Bereitstellungsraum (LLH-2277); fehlt = keine eigene Vorgabe."
           },
           "einheiten": {
             "oneOf": [
@@ -21677,13 +21762,38 @@
           "einsatz"
         ]
       },
+      "RueckmeldungSeitEintreffen": {
+        "type": "object",
+        "description": "Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt\n(LLH-2277): ab dem Eintreffen läuft die Rückmeldefrist wie ab einer Rückmeldung. Vor dem\nEintreffen (nur alarmiert) erwartet niemand eine Rückmeldung.",
+        "required": [
+          "einheit_id",
+          "eintreffen_at",
+          "faellig_at"
+        ],
+        "properties": {
+          "einheit_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "`einsatz_einheit.id`."
+          },
+          "eintreffen_at": {
+            "type": "string",
+            "description": "Eintreffen der offenen Periode (UTC, SQLite-Format)."
+          },
+          "faellig_at": {
+            "type": "string",
+            "description": "`eintreffen_at` + Rückmeldefrist (UTC), wie [`LetzteRueckmeldung::faellig_at`]."
+          }
+        }
+      },
       "RueckmeldungenAnzeige": {
         "type": "object",
         "description": "Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag haben\nnoch nie zurückgemeldet. Die Abschnittsliste enthält nur DIREKT an den Abschnitt\ngebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.",
         "required": [
           "frist_min",
           "einheiten",
-          "abschnitte"
+          "abschnitte",
+          "seit_eintreffen"
         ],
         "properties": {
           "abschnitte": {
@@ -21702,6 +21812,13 @@
             "type": "integer",
             "format": "int64",
             "description": "Effektive Rückmeldefrist in Minuten (Einsatz ?? Org ?? 60)."
+          },
+          "seit_eintreffen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RueckmeldungSeitEintreffen"
+            },
+            "description": "Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277). Eine Einheit steht\nhöchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`."
           }
         }
       },
