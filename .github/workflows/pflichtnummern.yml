@@ -44,7 +44,8 @@
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar). Form und Grenzen hält
 # `scripts/ci-stufen.test.sh` fest, Abschnitt „Pflichtnummern nur von der Prüf-App“.
-name: Pflichtnummern
+name: PR · Pflichtnummern
+run-name: "Pflichtnummern · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 
 on:
   pull_request_target:

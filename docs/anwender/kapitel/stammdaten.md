@@ -144,7 +144,7 @@ bisherigen.
 ### Qualifikationen fordern
 
 Einheitstyp, Einheiten-Vorlage, Einheit und Unfallhilfsstelle können ein Qualifikationssoll
-tragen, etwa „mind. 1 Notfallsanitäter, 2 Rettungssanitäter“.
+tragen, etwa „mindestens 1 Notfallsanitäter, 2 Rettungssanitäter“.
 
 1. Beim Einheitstyp „Bearbeiten“ wählen, bei der Einheiten-Vorlage ihre Seite öffnen.
 2. Unter „Qualifikationssoll“ „Qualifikation fordern“ wählen, die Qualifikation und die Anzahl

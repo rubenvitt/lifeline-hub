@@ -35,7 +35,8 @@ verbiete '"Baut mit Ziel-Branch[|]' scripts/ruleset-pruefen.sh
 verbiete '^[^#]*Baut mit Ziel-Branch' '.github/workflows/*.yml'
 test ! -e .github/workflows/ziel-branch-build.yml
 test ! -e .github/workflows/ziel-branch-verteilen.yml
-verlange 'workflows: \[CI\]' .github/workflows/stau-waechter.yml
+# Name des CI-Workflows seit ADR-0155 „Kanal · CI“ (Nachzug wie ein Pfad, LLH-2427).
+verlange 'workflows: \["Kanal · CI"\]' .github/workflows/stau-waechter.yml
 verlange '^MARKE_ALPHA="stau-waechter-alpha"' scripts/stau-waechter.sh
 ```
 

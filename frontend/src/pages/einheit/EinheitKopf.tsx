@@ -46,6 +46,7 @@ import { einheitStatusAnzeige } from '../../kraefte/meldebildRaster';
 import { einheitStaerkeUrteil, kategorieDarstellung } from '../../theme/statusFarben';
 import { collectNachfahren } from './einheitAnsichtKern';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { einsatzabschnittePfad } from '../../routing/deeplinks';
 import type { PraesenzSchluessel } from '../../live/praesenz';
 
 /**
@@ -306,6 +307,13 @@ export default function EinheitKopf({
                 praesenz={praesenz('abschnitt_id')}
                 wert={e.abschnitt_id ?? null}
                 anzeige={e.abschnitt_name}
+                // Der Abschnitt ist das andere Ende der Verknüpfung (LLH-2275): sein Name führt auf
+                // ihn, bearbeitet wird über den Stift daneben.
+                verweis={
+                  e.abschnitt_id != null
+                    ? einsatzabschnittePfad(e.einsatz_id, { abschnitt: e.abschnitt_id })
+                    : undefined
+                }
                 leer={(w) => w == null}
                 darfSchreiben={canEdit}
                 onSpeichern={(w, { beimOeffnen }) =>

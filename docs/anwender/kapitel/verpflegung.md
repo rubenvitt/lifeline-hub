@@ -14,7 +14,7 @@ und stuft es als „gedeckt“, „offen“ oder „Unterdeckung“ ein. Ausgege
 **Verpflegungsstellen**, etwa einer Feldküche oder einer Ausgabestelle; je Stelle zeigt die Seite,
 was dort ausgegeben wurde. Eine Ausgabe kann an eine **Einheit** gehen, die ihr Essen abholt,
 als **Zuführung** an einen Einsatzabschnitt oder an eine **Betreuungsstelle**, wenn dort Betroffene
-versorgt werden; je Zeitfenster zeigt die Seite dann, welche Einheit noch nicht verpflegt ist.
+versorgt werden; je Zeitfenster zeigt die Seite dann, welche Einheit noch ohne Ausgabe ist.
 
 Dieses Kapitel beschreibt die Sicht der Einsatzleitung. Einsatzleitung und Führungspersonal legen
 Zeitfenster an, zählen an der Ausgabe die Portionen, tragen Ausgaben nach und fordern nach, wenn
@@ -29,14 +29,17 @@ Gerät einer Verpflegungsstelle beschreibt
 1. Unter „Kräfte & Mittel“ „Verpflegung“ öffnen. Im Seitenkopf steht, wie viele Zeitfenster es gibt
    und wie viele davon in Unterdeckung sind.
 2. Unter „laufend & anstehend“ die Zeitfenster lesen, die noch nicht vorbei sind, nach Beginn
-   geordnet. Je Karte stehen Bezeichnung, Zeitraum und rechts die Einstufung, darunter „Bedarf“ mit
-   der Aufteilung, „ausgegeben“ und „fehlt“.
+   geordnet. Je Karte stehen Bezeichnung, Zeitraum und rechts die Einstufung, darunter „Bedarf“,
+   „ausgegeben“ und „fehlt“. Unter „Bedarf“ steht die Aufteilung, etwa „Kräfte 120 · Betreute 80“,
+   unter „ausgegeben“ das Ist je Stelle.
 
-   ![Drei Zeitfenster: „Getränke“ gedeckt, „Mittag“ warm in Unterdeckung mit 80 EP an der „Ausgabe Turnhalle Nord“ und 100 EP an der „Feldküche BR Sportplatz“, fehlender vegetarischer Kost und einer zurückgenommenen Ausgabe, „Abendessen“ offen, unter jedem Zeitfenster die Klappe „Einheiten · 5 noch nicht verpflegt · 0 verpflegt“](../bilder/verpflegung/zeitfenster.png)
+   ![Drei Zeitfenster: „Getränke“ gedeckt, „Mittag“ warm in Unterdeckung mit 80 EP an der „Ausgabe Turnhalle Nord“ und 100 EP an der „Feldküche BR Sportplatz“ unter „ausgegeben“ und „davon 2 vegetarisch“ unter „fehlt“, „Abendessen“ offen, unter den Zahlen die Klappen „Ausgaben“ und „Einheiten“, darunter „Ausgabe öffnen“](../bilder/verpflegung/zeitfenster.png)
 
-3. Unter „Sonderkost“ je Kostform Bedarf und Ausgabe lesen. Fehlt etwas, steht dort etwa „fehlt 2
-   vegetarisch“.
-4. Unter „vergangen“ die Zeitfenster nachlesen, deren Ende vorbei ist. Auf schmalen Bildschirmen
+3. Unter allen drei Zahlen steht die Sonderkost, etwa „davon 14 vegetarisch“. Fehlt eine
+   Kostform, steht sie unter „fehlt“, etwa „davon 2 vegetarisch“.
+4. Die Klappe „Ausgaben“ nennt, wie viele Ausgaben gebucht und zurückgenommen sind; aufgeklappt
+   steht jede Ausgabe mit Menge, Uhrzeit und Stelle oder Ort.
+5. Unter „vergangen“ die Zeitfenster nachlesen, deren Ende vorbei ist. Auf schmalen Bildschirmen
    heißt „laufend & anstehend“ dort „aktuell“, und „vergangen“ und „Stellen“ stehen ohne Zahl.
 
 ### Verpflegungsstellen anlegen und in Betrieb nehmen
@@ -78,28 +81,28 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Sehen, wo ausgegeben wurde
 
-1. Auf der Karte eines Zeitfensters unter dem Band mit „Bedarf“, „ausgegeben“ und „fehlt“ die
-   Zeilen je Stelle lesen, etwa „Feldküche BR Sportplatz · 100 EP“. Ausgaben ohne Stelle stehen
-   als „ohne Stelle“.
+1. Auf der Karte eines Zeitfensters unter „ausgegeben“ das Ist je Stelle lesen, etwa
+   „Feldküche BR Sportplatz · 100 EP“. Ausgaben ohne Stelle stehen als „ohne Stelle“.
 2. Steht hinter einer Stelle „aufgelöst“ oder „nicht zugeordnet“, wurde dort ausgegeben, obwohl
    sie inzwischen aufgelöst oder dem Zeitfenster nicht zugeordnet ist.
-3. „Ausgabe öffnen“ in der Zeile einer Stelle öffnet die Ausgabeansicht mit dieser Stelle.
-4. In der Liste der Ausgaben nennt jede Ausgabe ihre Stelle, ohne Stelle den Ort.
+3. In der Klappe „Ausgaben“ nennt jede Ausgabe ihre Stelle, ohne Stelle den Ort.
 
-### Sehen, welche Einheit noch nicht verpflegt ist
+### Sehen, welche Einheit noch ohne Ausgabe ist
 
 1. Auf der Karte eines Zeitfensters die Klappe „Einheiten“ lesen. Ihr Kopf nennt die Zahlen, etwa
-   „Einheiten · 2 noch nicht verpflegt · 1 ohne Eintreffen · 1 verpflegt“.
-2. Die Klappe aufklappen. Unter „Noch nicht verpflegt“ stehen die Einheiten nach der Gliederung,
+   „Einheiten · 2 ohne Ausgabe · 1 ohne Eintreffen · 1 mit Ausgabe“. Wurde ohne Empfänger
+   ausgegeben, steht dahinter etwa „180 EP ohne Empfänger“: diese Portionen decken den Bedarf,
+   gehören aber zu keiner Einheit.
+2. Die Klappe aufklappen. Unter „Ohne Ausgabe“ stehen die Einheiten nach der Gliederung,
    Untereinheiten eingerückt, je mit Funkrufname, Stärke und Abschnitt. Ist an eine Einheit eine
    Ausgabe ohne Netz vorgemerkt, steht dort „ausstehend … EP“; ging Essen als Zuführung an ihren
    Abschnitt, steht dort „Zuführung an …“.
 3. Unter „ohne Eintreffen“ stehen Einheiten, für die die Kräfte-Zeitachse kein Eintreffen kennt.
-4. Unter „Verpflegt“ stehen die Einheiten mit Menge und Uhrzeit jeder Ausgabe, etwa „9 EP 11:40“,
+4. Unter „Mit Ausgabe“ stehen die Einheiten mit Menge und Uhrzeit jeder Ausgabe, etwa „9 EP 11:40“,
    und wie viele Untereinheiten die Ausgabe mit verpflegt hat; darunter die Zuführungen an
    Abschnitte und die Ausgaben an Betreuungsstellen, etwa „Turnhalle Nord · 40 EP 12:10“. Eine
-   Betreuungsstelle steht nie unter „Noch nicht verpflegt“.
-5. Dieselben Listen stehen in der Ausgabeansicht unter den Sonderkost-Tasten.
+   Betreuungsstelle steht nie unter „Ohne Ausgabe“.
+5. Dieselbe Klappe steht in der Ausgabeansicht unter den Sonderkost-Tasten.
 
 ### Ein Zeitfenster anlegen
 
@@ -145,33 +148,42 @@ Für Einsatzleitung und Führungspersonal, wenn die Organisation einen Verpflegu
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Auf der Karte eines laufenden oder anstehenden Zeitfensters „Ausgabe öffnen“ wählen. Oben
-   stehen „Soll“, „ausgegeben“ und „fehlt“, darunter die Leiste mit ausgegeben, Sammlung,
-   ausstehend und Rest. Am unteren Rand stehen die Zähltasten und daneben die Sammlung mit
+1. Auf der Karte des Zeitfensters „Ausgabe öffnen“ wählen. Oben
+   stehen „Bedarf“, „ausgegeben“ und „fehlt“, darunter die Leiste mit ausgegeben, Sammlung,
+   ausstehend und Rest. Am unteren Rand stehen die Zähltasten und daneben die Sammelzeile mit
    „Buchen“; sie bleiben im Bild, auch wenn die Seite rollt.
 2. Hat der Einsatz Stellen, unter den Zahlen die Stelle wählen, an der gezählt wird, oder „ohne
    Stelle“. Daneben steht, wie viel an der gewählten Stelle schon ausgegeben ist, etwa „an der
    Stelle 100 EP“.
-3. Holt eine Einheit ihr Essen ab, darunter unter „Empfänger“ die Einheit wählen oder in der Liste
-   „Noch nicht verpflegt“ bei ihr „Wählen“. Daneben steht dann eine Taste mit ihrer Stärke, etwa
-   „+9“; sie zählt so viele Portionen auf einmal. Für eine Zuführung „Zuführung …“ mit dem
-   Abschnitt wählen, für Betroffene in einer Betreuungsstelle die Stelle unter
-   „Betreuungsstelle“. Ohne Wahl bleibt es bei „ohne Empfänger“.
+3. Holt eine Einheit ihr Essen ab, darunter unter „Empfänger“ die Einheit wählen. Oben in der
+   Liste stehen unter „ohne Ausgabe“ die Einheiten, die in diesem Zeitfenster noch nichts bekommen
+   haben. Daneben steht dann eine Taste mit ihrer Stärke, etwa „+9“; sie zählt so viele Portionen
+   auf einmal. Für eine Zuführung „Zuführung …“ mit dem Abschnitt wählen, für Betroffene in einer
+   Betreuungsstelle die Stelle unter „Betreuungsstelle“. Ohne Wahl bleibt es bei „ohne
+   Empfänger“.
 4. Je ausgegebene Portion „+1“ wählen, für mehrere auf einmal „+5“ oder „+10“. „Menge …“ öffnet
    „Menge zählen“ für eine größere Zahl, bei gewählter Einheit schon mit ihrer Stärke; „Zählen“
    übernimmt sie.
 5. Für Sonderkost die Taste der Kostform wählen, etwa „vegetarisch“. Sie zählt eine Portion
    dieser Kostform und zugleich eine Portion in die Sammlung.
 
-   ![Ausgabe „Mittag“ mit Soll, ausgegeben und fehlt, einer offenen Sammlung samt vegetarischer Portion, der gewählten Stelle „Feldküche BR Sportplatz“ mit „an der Stelle 100 EP“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, der Sonderkost-Taste, der Liste „Noch nicht verpflegt“ mit „Wählen“ je Einheit und den Zähltasten am unteren Rand](../bilder/verpflegung/ausgabe-zaehlen.png)
+   ![Ausgabe „Mittag“ mit Bedarf, ausgegeben und fehlt, der gewählten Stelle „Feldküche BR Sportplatz“ mit „an der Stelle 100 EP“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, der Sonderkost-Taste, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand mit „… EP gezählt · noch nicht gebucht“](../bilder/verpflegung/ausgabe-zaehlen.png)
 
 6. Verzählt oder fehlt jemand aus der Einheit: „−1“ nimmt die zuletzt gezählte Portion aus der
    Sammlung. Ohne Sammlung ist „−1“ gesperrt, der Grund „keine Sammlung“ steht über den Tasten.
-7. Die Sammlung bucht sich nach kurzer Ruhe selbst; „Buchen“ neben „+1“ bucht sofort. Die Meldung „Gebucht:
+7. Die Sammelzeile zeigt den Stand: „nichts gezählt“, „… EP gezählt“ mit „noch nicht gebucht“ und
+   einer ablaufenden Leiste darunter, nach dem Buchen „… EP gebucht“ mit der Uhrzeit. Die Sammlung
+   bucht sich nach kurzer Ruhe selbst; „Buchen“ neben „+1“ bucht sofort. Die Meldung „Gebucht:
    … EP zu ‚…‘“ bietet „Rückgängig“, falls es das falsche Zeitfenster war. Unter „Letzte Buchungen“
    stehen die jüngsten Ausgaben, je mit ihrem Empfänger, etwa „9 EP · an 2. Gruppe“. Ausgaben
    eines anderen Geräts rücken dort nicht unter den Zeiger, sondern warten hinter dem Knopf
    „1 neu“ (siehe [Verpflegung am Gerät](geraet-verpflegung.md)).
+
+Ist das Zeitfenster schon vorbei, fragt die Ausgabe einmal nach, bevor sie zählt: „Zeitfenster
+vorbei seit 1330. Gezählt wird mit der Uhrzeit jetzt.“ „Trotzdem zählen“ gibt die Zähltasten
+frei; der Hinweis „Zeitfenster vorbei seit 1330“ bleibt stehen. Wurde die Ausgabe schon früher
+ausgegeben, ist „Ausgabe nachtragen“ der passendere Weg: dort steht der Zeitpunkt der Ausgabe
+(siehe unten).
 
 ### Eine Ausgabe nachtragen
 
@@ -201,8 +213,8 @@ einem anderen Ort stattfand:
 
 Für Einsatzleitung und Führungspersonal:
 
-1. In der Liste der Ausgaben auf der Karte oder unter „Letzte Buchungen“ der Ausgabeansicht bei
-   der Ausgabe „Zurücknehmen“ wählen.
+1. Auf der Karte die Klappe „Ausgaben“ aufklappen oder in der Ausgabeansicht unter „Letzte
+   Buchungen“ bei der Ausgabe „Zurücknehmen“ wählen.
 2. Die Rückfrage „Ausgabe zurücknehmen?“ mit „Zurücknehmen“ bestätigen. Die Ausgabe bleibt
    durchgestrichen als „zurückgenommen“ stehen und zählt nicht mehr.
 
@@ -261,9 +273,9 @@ keines, das seinen Code noch nicht eingelöst hat. Erst nach dem Widerruf oder A
 
 ### Stellen und Bedarf
 
-Der Bedarf bleibt am Zeitfenster; einen Bedarf oder ein Soll je Stelle gibt es nicht. Je Stelle
-steht nur, was dort ausgegeben wurde. Die Zahlen rechnet der Server; die Zeilen je Stelle stehen
-auf der Karte, sobald das Zeitfenster Stellen zugeordnet ist oder an einer Stelle ausgegeben
+Der Bedarf bleibt am Zeitfenster; einen Bedarf je Stelle gibt es nicht. Je Stelle steht nur, was
+dort ausgegeben wurde. Die Zahlen rechnet der Server; das Ist je Stelle steht auf der Karte unter
+„ausgegeben“, sobald das Zeitfenster Stellen zugeordnet ist oder an einer Stelle ausgegeben
 wurde. Ein Zeitfenster ohne Stellen gilt einsatzweit, wie vor der Einführung der Stellen.
 
 ### Zuführungsziel
@@ -280,14 +292,16 @@ einzelne Personen. Eine Ausgabe an eine Einheit verpflegt auch alle ihre Unterei
 Stärke, die die App vorschlägt, ist deshalb die des ganzen Teilbaums. Die Einheiten, ihre Stärke und ihr Eintreffen kommen aus dem Modul Verpflegung
 selbst, ohne Namen von Personen; dafür braucht es das Modul Einheiten nicht.
 
-Als noch nicht verpflegt gilt eine Einheit, die eingetroffen ist und in diesem Zeitfenster weder
-selbst noch über eine übergeordnete Einheit eine Ausgabe bekommen hat. Eine zurückgenommene
+„Ohne Ausgabe“ ist eine Einheit, die eingetroffen ist und in diesem Zeitfenster weder selbst noch
+über eine übergeordnete Einheit eine Ausgabe bekommen hat. Die App kennt Buchungen, nicht, wer
+gegessen hat: eine Ausgabe ohne Empfänger deckt den Bedarf, steht aber bei keiner Einheit. Die
+Klappe „Einheiten“ nennt diese Portionen deshalb als „… EP ohne Empfänger“. Eine zurückgenommene
 Ausgabe zählt nicht. Wer erst nach dem Ende des Zeitfensters eingetroffen ist, steht für dieses
 Zeitfenster nicht in der Liste. Ohne Eintreffen in der Kräfte-Zeitachse weiß die App nicht, ob die
 Einheit da war; sie steht deshalb gesondert unter „ohne Eintreffen“. Eine Zuführung an einen
 Abschnitt verpflegt keine Einheit, weil sie nicht sagt, wer gegessen hat; die Zeilen der Einheiten
 im Abschnitt nennen sie nur. Eine Ausgabe an eine Betreuungsstelle verpflegt ebenfalls keine
-Einheit; sie steht unter „Verpflegt“ mit Stelle, Menge und Uhrzeit. Eine aufgelöste Einheit und eine
+Einheit; sie steht unter „Mit Ausgabe“ mit Stelle, Menge und Uhrzeit. Eine aufgelöste Einheit und eine
 geschlossene Betreuungsstelle stehen beim Zählen nicht mehr zur Wahl; im Nachtrag stehen sie
 gesondert, etwa für eine Ausgabe vor der Auflösung oder dem Schließen. Wird eine Betreuungsstelle storniert, bleiben ihre Ausgaben mit
 Menge und Zeitpunkt stehen und zählen weiter, nur ohne Empfänger.
@@ -302,9 +316,9 @@ Einsatztagebuch; gerechnet wird mit ihr nicht.
 
 ### Die Stellenwahl beim Zählen
 
-Die Ausgabeansicht wählt die Stelle vor: zuerst die Stelle, von deren Zeile auf der Karte sie
-geöffnet wurde, sonst die zuletzt am selben Rechner gewählte Stelle des Einsatzes, sonst die
-einzige zugeordnete Stelle. Diese Wahl bleibt, solange die Ansicht offen ist, auch wenn jemand
+Die Ausgabeansicht wählt die Stelle vor: zuerst die Stelle aus dem Verweis, mit dem sie geöffnet
+wurde, sonst die zuletzt am selben Rechner gewählte Stelle des Einsatzes, sonst die einzige
+zugeordnete Stelle. Die Karte hat genau ein „Ausgabe öffnen“ und nennt keine Stelle. Diese Wahl bleibt, solange die Ansicht offen ist, auch wenn jemand
 die Stellen des Zeitfensters ändert; nur wenn die gewählte Stelle aufgelöst wird, steht danach
 „ohne Stelle“. Eine aufgelöste Stelle steht nicht zur Wahl. Wer die Stelle wechselt,
 bucht die offene Sammlung an der bisherigen Stelle; die Sammlung gehört immer zu der Stelle, an der
@@ -361,10 +375,10 @@ läuft von dort genau einmal ein. Lehnt der Server eine sofort gesendete Sammlun
 Grund als „Nicht gebucht: …“ in der Ansicht und wird von Hand neu gezählt.
 
 „fehlt“ zählt nur, was der Server gebucht hat. Sammlung und ausstehende Portionen stehen daneben
-in der Leiste und unter „Sammlung“. Zählen zwei Geräte dasselbe Zeitfenster, fällt „fehlt“ erst,
-wenn die Sammlung des anderen gebucht ist. Ist das Zeitfenster vorbei, sind die Zähltasten
-gesperrt („Zeitfenster vorbei“); nachgetragen werden kann weiter. Die Taste „+1“ ist in jeder
-Dichte mindestens 72 px groß.
+in der Leiste und in der Sammelzeile („… EP gezählt“, „+ … ausstehend“). Zählen zwei Geräte dasselbe Zeitfenster, fällt „fehlt“ erst,
+wenn die Sammlung des anderen gebucht ist. Ist das Zeitfenster vorbei, zählen die Tasten erst nach
+„Trotzdem zählen“, und die Ausgabe trägt die Uhrzeit des Zählens; nachgetragen werden kann
+jederzeit. Die Taste „+1“ ist in jeder Dichte mindestens 72 px groß.
 
 ### Ausgaben und Nachforderung
 
@@ -400,17 +414,18 @@ stornieren dürfen Einsatzleitung und Führungspersonal, solange der Einsatz lä
 (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht sind „Zeitfenster
 anlegen“, „Tag aus Vorlage anlegen“ und „Stelle anlegen“ gesperrt, die Karten zeigen keine
 Aktionen und kein „Ausgabe öffnen“, die Stellen keine Aktionen, und in der Ausgabeansicht sind die
-Zähltasten, die Stellenwahl, die Empfängerwahl und „Wählen“ mit dem Grund gesperrt.
+Zähltasten, die Stellenwahl und die Empfängerwahl mit dem Grund gesperrt. Die Klappen „Ausgaben“
+und „Einheiten“ lassen sich auch ohne Schreibrecht aufklappen, nur ohne „Zurücknehmen“.
 
 Die Zeitfenster und der Verpflegungsplan gehören nicht zu dem, was die App für die Arbeit ohne
 Netz vorhält; einen Tag aus der Vorlage legt nur an, wer Netz hat. Wird die App
 ohne Netz neu gestartet, zeigt die Ausgabeansicht „Zeitfenster nicht geladen“ und es gibt nichts
 zu zählen. Fällt das Netz bei offener Seite aus, lässt sich weiter zählen und nachtragen: Der Kopf
 der Ausgabeansicht zeigt „Offline vorgemerkt“, gebuchte Sammlungen stehen als „+ … ausstehend“
-und unter „Letzte Buchungen“, auf der Karte als „ausstehend“. Sie zählen erst in die Deckung, wenn
+und unter „Letzte Buchungen“, auf der Karte im Kopf der Klappe „Ausgaben“ als „… ausstehend“. Sie zählen erst in die Deckung, wenn
 der Server sie bestätigt hat (Kapitel [Ohne Netz](ohne-netz.md)). Eine vorgemerkte Ausgabe an eine
-Einheit trägt ihren Empfänger; bis zur Bestätigung bleibt die Einheit unter „Noch nicht
-verpflegt“, mit „ausstehend … EP“ in ihrer Zeile. Wird eine Stelle aufgelöst,
+Einheit trägt ihren Empfänger; bis zur Bestätigung bleibt die Einheit unter „Ohne Ausgabe“, mit
+„ausstehend … EP“ in ihrer Zeile. Wird eine Stelle aufgelöst,
 während ohne Netz an ihr gezählt wird, nimmt der Server die Ausgaben an, die vor der Auflösung
 gezählt wurden; eine später gezählte lehnt er ab, sie steht dann mit Grund unter „abgelehnt –
 prüfen“.

@@ -17,7 +17,7 @@ import {
 import { listeFahrzeugStatus } from '../../api/fahrzeugStatus';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, StaerkePosition } from '../../api/types';
-import { kraefteText } from '../../anzeige/staerke';
+import { fahrzeugeText, kraefteText } from '../../anzeige/staerke';
 import {
   Augenbraue,
   schriftStil,
@@ -801,7 +801,7 @@ export default function FahrzeugeBesatzung({
   return (
     <Paneel
       titel="Fahrzeuge und Besatzung"
-      meta={`${einheit.fahrzeug_mitglieder.length} Fzg. · ${kraefteText(einheit.personal_mitglieder.length)}`}
+      meta={`${fahrzeugeText(einheit.fahrzeug_mitglieder.length)} · ${kraefteText(einheit.personal_mitglieder.length)}`}
       koerperPolster
     >
       {reason && (

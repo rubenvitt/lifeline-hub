@@ -192,9 +192,9 @@ describe('PersonalPage', () => {
     await bereit('Anna Berg');
     const fuehrer = container.querySelector('[data-row-key="10"]') as HTMLElement;
     const andere = container.querySelector('[data-row-key="11"]') as HTMLElement;
-    expect(
-      within(fuehrer).getByRole('button', { name: 'Einheit zu Thomas Müller bearbeiten' }),
-    ).toHaveTextContent('Einheitsführer');
+    // Name und Marke stehen im Link auf die Einheit (LLH-2275), der Stift daneben.
+    within(fuehrer).getByRole('button', { name: 'Einheit zu Thomas Müller bearbeiten' });
+    expect(within(fuehrer).getByRole('link', { name: /Einheitsführer/ })).toBeInTheDocument();
     expect(within(andere).queryByText('Einheitsführer')).toBeNull();
   });
 

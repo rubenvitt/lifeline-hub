@@ -44,15 +44,20 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   wird und Features nur über Dev-Abhängigkeiten hat, kommt genauso dazu.
 - **Leichte PR-Prüfung** (LLH-1889/LLH-1896, ADR-0048; ersetzt die zwei Stufen von LLH-1662):
   - **Ein Workflow je Ereignis:** `pr.yml` läuft nur am PR, `ci.yml` nur bei Push auf `alpha`,
-    `beta`, `main`; was nur bei Push läuft (`migrationen-kanal.yml`, `ruleset.yml`), hat keinen
-    PR-Auslöser. Ein Job mit falschem `if`
+    `beta`, `main`; was nur bei Push läuft (`nach-dem-merge.yml`, der `migrationen-kanal.yml`,
+    `ruleset.yml` und `stau-waechter.yml` aufruft), hat keinen PR-Auslöser. Ein Job mit falschem `if`
     stünde sonst als übersprungener Eintrag an jedem PR. Die Suiten stehen einmal in
     `suiten.yml` (am Commit `Suiten / …`); ein Pflicht-Check-Job darf dort nicht stehen, weil er
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
+  - **Namen und Laufnamen** (LLH-2427, ADR-0155): Workflow-Name mit Präfix nach Anlass
+    (`PR · …`, `Kanal · …`, `Release · …`, `Wache · …`, `Werkzeug · …`); jeder Workflow mit
+    eigenem Auslöser trägt `run-name` (Workflow zuerst, dann PR-Nummer und Titel, Branch oder Tag,
+    nie die Commit-Nachricht). `stau-waechter.yml` hört per `workflow_run` auf den NAMEN von
+    `ci.yml`: wer ihn ändert, zieht ihn dort nach (`ci-stufen.test.sh` prüft).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
     Art (`pflichtnummer`: genau die Prüf-App als Quelle, Repo-Variable `PRUEF_APP_ID` Pflicht, s.
-    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push, alle sechs Stunden und
+    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
@@ -253,7 +258,8 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   - Wächter: `ci-stufen.test.sh`, Abschnitt „Signier- und Release-Geheimnisse nur in
     Environments“, mit Gegenproben; `release/tag-herkunft.test.sh`; `ruleset-pruefen.test.sh`.
 - **Stau-Wächter** (LLH-1660, `scripts/stau-waechter.sh`, `.github/workflows/stau-waechter.yml`:
-  Push auf einen Ziel-Branch, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
+  Push auf einen Ziel-Branch als Aufruf aus `nach-dem-merge.yml`, nach jedem nicht abgebrochenen
+  CI-Lauf auf `alpha`, stündlich, von Hand): bewertet jeden offenen PR, der kein Entwurf
   ist. Was er tut und warum, steht im Skriptkopf; die Grenzen belegt `stau-waechter.test.sh`.
   - **Konflikt:** ein Hinweis am PR mit den betroffenen Dateien. Gelöst wird er von der Sitzung,
     die den PR betreut (der Kommentar weckt sie), oder vom Menschen: Ziel-Branch in den PR-Branch

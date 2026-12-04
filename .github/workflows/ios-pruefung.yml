@@ -18,7 +18,8 @@
 # `HelferKern` verlangen nur swift-tools 6.1.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
-name: iOS-Prüfung
+name: PR · iOS-Prüfung
+run-name: "iOS-Prüfung · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 
 on:
   pull_request:

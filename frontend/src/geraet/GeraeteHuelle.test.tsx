@@ -635,7 +635,9 @@ describe('Gerätehülle — geteilte Seiten ohne fremde Sprünge', () => {
     // Spec `personen-detail`, „Am UHS-Tablet nur lesen“: der Aufenthalt steht im Kopf, ohne
     // „Verlegen“ und „Austragen“. Nachsichten geht am UHS-Tablet weiter.
     const kopf = screen.getByRole('region', { name: 'Patientenkopf' });
-    expect(within(kopf).getByText(/^UHS Nord · Wartebereich · seit/)).toBeVisible();
+    expect(kopf.querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+      /^UHS Nord · Wartebereich · seit/,
+    );
     expect(
       within(kopf).queryByRole('button', { name: /In UHS aufnehmen|Verlegen|Austragen/ }),
     ).toBeNull();

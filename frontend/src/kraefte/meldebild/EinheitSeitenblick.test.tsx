@@ -84,6 +84,41 @@ describe('EinheitSeitenblick', () => {
     );
   });
 
+  it('Abschnitt, Auftrag und Material führen auf ihre Ansicht (LLH-2275)', async () => {
+    const mitAuftrag = {
+      ...einheit,
+      auftrag: { id: 42, nr: 3, text: 'Sanitätswache', inArbeit: true, ueberfaellig: false },
+    };
+    renderMitProviders(<EinheitSeitenblick {...basis} zeile={mitAuftrag} abschnittVon={() => 9} />);
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).getByRole('link', { name: 'UHS Turnhalle' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=9',
+    );
+    expect(within(blick).getByRole('link', { name: 'Nr. 3 Sanitätswache' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/auftraege?auftrag=42',
+    );
+    expect(within(blick).getByRole('link', { name: 'Sanitätsrucksack' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/material?material=3',
+    );
+  });
+
+  it('ohne Recht auf Einsatzabschnitte steht der Abschnitt als Text', async () => {
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={einheit}
+        abschnittVon={() => 9}
+        sprungGesperrt={(m) => m === 'einsatzabschnitte'}
+      />,
+    );
+    const blick = await screen.findByRole('dialog');
+    expect(within(blick).getByText('Gruppe · UHS Turnhalle')).toBeInTheDocument();
+    expect(within(blick).queryByRole('link', { name: 'UHS Turnhalle' })).toBeNull();
+  });
+
   it('Personal unbekannt: Kräfte „—“ statt 0, keine Besatzung (LLH-1462)', async () => {
     const besatzung = {
       ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 1 },

@@ -269,8 +269,8 @@ it('zählt aufgebrauchte Verbrauchsgüter unter „aufgebraucht“ und nennt sie
   expect(md).toContain(
     '- **Material (Positionen):** 4 (im Einsatz: 1, defekt: 1, aufgebraucht: 2)',
   );
-  expect(md).toContain('- Mtl. M1 ×50 [aufgebraucht]');
-  expect(md).toContain('- Mtl. M2 ×50 [im Einsatz]');
+  expect(md).toContain('- Material M1 ×50 [aufgebraucht]');
+  expect(md).toContain('- Material M2 ×50 [im Einsatz]');
 });
 
 // LLH-1257: die Unterzeile eines Postens nennt das Wort aus `materialStatus`, nie den Wire-Wert.
@@ -289,11 +289,11 @@ it('nennt in der Unterzeile je Status das Label, nicht den Wire-Wert', () => {
     ],
   );
   const md = rendereMeldebildMarkdown(bild, 'Stand 12:00');
-  expect(md).toContain('- Mtl. M1 ×1 [einsatzbereit]');
-  expect(md).toContain('- Mtl. M2 ×1 [im Einsatz]');
-  expect(md).toContain('- Mtl. M3 ×1 [defekt]');
-  expect(md).toContain('- Mtl. M4 ×1 [verbraucht]');
-  expect(md).toContain('- Mtl. M5 ×1 [Desinfektion nötig]');
+  expect(md).toContain('- Material M1 ×1 [einsatzbereit]');
+  expect(md).toContain('- Material M2 ×1 [im Einsatz]');
+  expect(md).toContain('- Material M3 ×1 [defekt]');
+  expect(md).toContain('- Material M4 ×1 [verbraucht]');
+  expect(md).toContain('- Material M5 ×1 [Desinfektion nötig]');
   expect(md).not.toMatch(/im_einsatz|desinfektion_noetig/);
 });
 
@@ -412,9 +412,9 @@ it('rendert das Meldebild als Markdown mit Kopfzeile und Abschnitten', () => {
   expect(md).toContain('A1');
   // Die Art des Mittels als KURZWORT, als Literale gepinnt — nicht über die Konstante des
   // Renderers.
-  expect(md).toContain('- Pers. P1');
-  expect(md).toContain('- Fzg. F1');
-  expect(md).toContain('- Mtl. M1');
+  expect(md).toContain('- Person P1');
+  expect(md).toContain('- Fahrzeug F1');
+  expect(md).toContain('- Material M1');
   expect(md).not.toMatch(/\p{Extended_Pictographic}/u);
 });
 
@@ -441,15 +441,15 @@ it('der Lagebericht-Text folgt dem Kräftebaum: Fahrzeug mit Besatzung, „Ohne 
   );
   expect(teil.split('\n')).toEqual([
     '- **E10** (Zug) — Stärke: 1/0/2//3',
-    '  - Fzg. F1 (LF) [2] — Besatzung Ist 1/0/1//2 · Soll 1/1/7//9, davon 1 aus E20',
-    '    - Pers. P1 (EF) [gebunden]',
+    '  - Fahrzeug F1 (LF) [2] — Besatzung Ist 1/0/1//2 · Soll 1/1/7//9, davon 1 aus E20',
+    '    - Person P1 (EF) [gebunden]',
     '  - Ohne Fahrzeug: 1 Kraft',
-    '    - Pers. P2 [gebunden]',
+    '    - Person P2 [gebunden]',
     '  - Material: 2 Posten, 1 Ausfall',
-    '    - Mtl. M1 ×1 [defekt]',
-    '    - Mtl. M2 ×1 [einsatzbereit]',
+    '    - Material M1 ×1 [defekt]',
+    '    - Material M2 ×1 [einsatzbereit]',
     '  - **E20** (Gruppe) — Stärke: 0/0/1//1',
-    '    - Pers. P3 [gebunden] — fährt auf F1',
+    '    - Person P3 [gebunden] — fährt auf F1',
   ]);
 });
 
@@ -472,13 +472,13 @@ it('der Lagebericht-Text nennt die Beladung als Unterpunkt des Fahrzeugs (LLH-12
     ],
   );
   const md = rendereMeldebildMarkdown(bild, 'Stand 12:00');
-  const teil = md.slice(md.indexOf('  - Fzg. F1'), md.indexOf('    - Mtl. M3'));
+  const teil = md.slice(md.indexOf('  - Fahrzeug F1'), md.indexOf('    - Material M3'));
   expect(teil.trimEnd().split('\n')).toEqual([
-    '  - Fzg. F1 (LF) [2] — Besatzung Ist 1/0/0//1',
-    '    - Pers. P1 [gebunden]',
+    '  - Fahrzeug F1 (LF) [2] — Besatzung Ist 1/0/0//1',
+    '    - Person P1 [gebunden]',
     '    - Beladung: 2 Posten, 1 Ausfall',
-    '      - Mtl. M1 ×1 [defekt]',
-    '      - Mtl. M2 ×1 [einsatzbereit]',
+    '      - Material M1 ×1 [defekt]',
+    '      - Material M2 ×1 [einsatzbereit]',
     '  - Material: 1 Posten',
   ]);
 });
@@ -525,9 +525,9 @@ describe('Mittel an einer unbekannten Einheit stehen unter „Ohne Einheit“ (L
   it('die Sammelzeile nennt Person, Fahrzeug und Material', () => {
     const md = rendereMeldebildMarkdown(bild, 'Stand 12:00');
     const teil = md.slice(md.indexOf('Ohne Einheit'));
-    expect(teil).toContain('Pers. P2');
-    expect(teil).toContain('Fzg. F1');
-    expect(teil).toContain('Mtl. M1');
+    expect(teil).toContain('Person P2');
+    expect(teil).toContain('Fahrzeug F1');
+    expect(teil).toContain('Material M1');
   });
 });
 
@@ -566,8 +566,8 @@ it('die Personenzeile nennt die Einsatzfunktion vor der Qualifikation', () => {
     [],
   );
   const md = rendereMeldebildMarkdown(bild, 'Stand 12:00');
-  expect(md).toContain('  - Pers. P1 (EF · Zugführer) [gebunden]');
-  expect(md).toContain('  - Pers. P2 (Sanitäter) [gebunden]');
+  expect(md).toContain('  - Person P1 (EF · Zugführer) [gebunden]');
+  expect(md).toContain('  - Person P2 (Sanitäter) [gebunden]');
 });
 
 it('Suche trifft auch die Einsatzfunktion', () => {

@@ -82,7 +82,7 @@ export default function EinheitVorschau({ einsatzId, id }: { einsatzId: number; 
               <StaerkeAnzeige wert={e.ist} />
             </Datenfeld>
             {!gleicheStaerke(e.ist, e.ist_kumuliert) && (
-              <Datenfeld label="Ist inkl. Unterstellte" mono>
+              <Datenfeld label="Ist einschließlich Unterstellte" mono>
                 <StaerkeAnzeige wert={e.ist_kumuliert} />
               </Datenfeld>
             )}

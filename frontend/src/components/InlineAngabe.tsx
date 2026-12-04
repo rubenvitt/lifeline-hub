@@ -11,6 +11,8 @@ import {
   type Ref,
 } from 'react';
 import { useErstBeiBedarf } from './useErstBeiBedarf';
+import { KennungsLink } from './kennungsLink';
+import { WORTUMBRUCH_STIL } from '../anzeige/wortumbruch';
 import { Button, Popover, Space } from 'antd';
 import { useAngabeForm, type OffeneAngabe } from './angabeForm';
 import { FeldFehler, SperrStelle, Stapel, useSperrSammler } from './instrument';
@@ -18,6 +20,7 @@ import { useRollen } from './instrument/rollenwerte';
 import { wertKnopfStil } from './BemerkungZelle';
 import { useSelbstanmeldung } from './offeneBearbeitung';
 import { SpeicherFehler } from './SpeicherHinweis';
+import { trotzdemText, UngewoehnlichHinweis, useUngewoehnlich } from './ungewoehnlich';
 import { useFokusRueckgabe } from './useFokusRueckgabe';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { FeldVermerk } from '../api/types';
@@ -119,6 +122,16 @@ import {
  * die Sprache von `BearbeitbaresPaneel` (Knopf mit dem Wort, Name „… bearbeiten“, Fokus kehrt
  * dorthin zurück). Name und Beschreibung bleiben die des Wertknopfs, die leere Angabe behält ihre
  * Aufforderung „… eintragen“. Steckt ohne den Modus ein Ziel im Wertknopf, warnt die Entwicklung.
+ *
+ * ── DAS ANDERE ENDE EINER VERKNÜPFUNG (LLH-2275) ──────────────────────────────────────
+ *
+ * Nennt die Anzeige das andere Ende einer Verknüpfung (Fahrzeug einer Person, Einheit eines
+ * Fahrzeugs, Abschnitt einer Einheit), führt sie mit `verweis` auf dessen Ansicht
+ * (`frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“). Der Name steht dann als Link
+ * (`KennungsLink`), nicht im Wertknopf; daneben steht ein Stift-Knopf mit dem Namen der
+ * Bearbeitung („Fahrzeug zu Anna bearbeiten“). Der Stift statt des Worts „Bearbeiten“ hält die
+ * Listenzeile einzeilig (Vorbild `kraefte/EinsatzfunktionZelle.tsx`, LLH-1791). Ohne
+ * Schreibrecht steht nur der Link, leer die Aufforderung wie sonst.
  */
 
 /** Bedienziele, die nicht im Wertknopf stehen dürfen (ein Knopf ist nie Hülle eines Ziels). */
@@ -205,6 +218,13 @@ export interface InlineAngabeProps<T> {
    */
   pruefe?: (wert: T) => string | null;
   /**
+   * Ungewöhnlich, aber erlaubt (LLH-2276, `components/ungewoehnlich.tsx`): ein Grund mit dem Wert
+   * („liegt in der Zukunft“) steht sofort in Achtung unter der Eingabe. Der erste Druck auf
+   * „Speichern“ sendet nicht, danach heißt der Knopf „Trotzdem speichern“, und der zweite sendet.
+   * `null` = üblich.
+   */
+  ungewoehnlich?: (wert: T) => string | null;
+  /**
    * Sperrgrund in wenigen Wörtern, sichtbar am Feld; der Auslöser ist nicht bedienbar. Steht der
    * Grund schon an anderer Stelle sichtbar (EIN Grund am Kopf eines Abschnitts statt einer Zeile je
    * Feld, LLH-1103), nennt `{ beschreibungId }` dessen Element: das Feld ist gesperrt und verweist
@@ -236,6 +256,12 @@ export interface InlineAngabeProps<T> {
    * Bedienzielen“).
    */
   bearbeitenDaneben?: boolean;
+  /**
+   * Ziel des anderen Endes einer Verknüpfung (Pfad aus `routing/deeplinks.ts`, LLH-2275): die
+   * Anzeige steht als Link darauf, daneben ein Stift-Knopf (Dateikopf, „Das andere Ende einer
+   * Verknüpfung“). `undefined`, solange das Ziel unbekannt ist: dann wie ohne.
+   */
+  verweis?: string;
 }
 
 /**
@@ -287,6 +313,22 @@ export function wertAngabeStil(token: {
   };
 }
 
+/**
+ * Stift neben dem Link des anderen Endes (LLH-2275): quadratisch auf der kleinen Steuerhöhe wie
+ * der Stift der Funktionszelle (`kraefte/EinsatzfunktionZelle.tsx`, `stiftStil`). Rein und
+ * exportiert, aufgelöste Tokens.
+ */
+export function verweisStiftStil(token: { controlHeightSM: number }): CSSProperties {
+  return {
+    minWidth: token.controlHeightSM,
+    minHeight: token.controlHeightSM,
+    flex: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  };
+}
+
 export function InlineAngabe<T>({
   etikett,
   kennung,
@@ -302,6 +344,7 @@ export function InlineAngabe<T>({
   ausloeser,
   onSpeichern,
   pruefe,
+  ungewoehnlich,
   gesperrt,
   onEntwurf,
   onOeffnen,
@@ -310,6 +353,7 @@ export function InlineAngabe<T>({
   praesenz,
   ohneFremdHinweis = false,
   bearbeitenDaneben = false,
+  verweis,
 }: InlineAngabeProps<T>) {
   const [bearbeitet, setBearbeitet] = useState(false);
   const popoverBereit = useErstBeiBedarf(bearbeitet);
@@ -384,6 +428,8 @@ export function InlineAngabe<T>({
   const schreibschutz = !darfSchreiben && bearbeitet;
   const fremdGeaendert = !ohneFremdHinweis && bearbeitet && !gleich(wert, beimOeffnen);
   const pruefGrund = bearbeitet && pruefungAktiv && pruefe ? pruefe(entwurf) : null;
+  const ungew = useUngewoehnlich(entwurf, (w) => (ungewoehnlich ? ungewoehnlich(w) : null), gleich);
+  const ungewId = useId();
 
   /**
    * In einer Tabellenzelle schwebt die Bearbeitung (LLH-1795, `components/angabeForm.tsx`): die
@@ -557,7 +603,7 @@ export function InlineAngabe<T>({
   // Gelesen am DOM, weil die Anzeige ein beliebiger Knoten ist; je Instanz nur einmal.
   const zielGewarntRef = useRef(false);
   useEffect(() => {
-    if (!import.meta.env.DEV || zielGewarntRef.current || bearbeitenDaneben) return;
+    if (!import.meta.env.DEV || zielGewarntRef.current || bearbeitenDaneben || verweis) return;
     if (!document.getElementById(wertId)?.querySelector(ZIEL_IN_ANZEIGE)) return;
     zielGewarntRef.current = true;
     console.warn(
@@ -569,7 +615,7 @@ export function InlineAngabe<T>({
   if (!darfSchreiben && !bearbeitet)
     return ausloeser ? null : (
       <>
-        {leer(wert) ? '—' : anzeige}
+        {leer(wert) ? '—' : verweis ? <KennungsLink to={verweis}>{anzeige}</KennungsLink> : anzeige}
         {praesenzZeile}
       </>
     );
@@ -597,6 +643,7 @@ export function InlineAngabe<T>({
 
   function schliessen() {
     popupOffenRef.current = false;
+    ungew.zuruecksetzen();
     setFehler(null);
     setBearbeitet(false);
     if (schwebend) merkeFokusRueckgabe();
@@ -647,6 +694,11 @@ export function InlineAngabe<T>({
     }
     if (pruefe && pruefe(entwurf) !== null) {
       setPruefungAktiv(true);
+      document.getElementById(feldId)?.focus();
+      return;
+    }
+    // Ungewöhnlich (LLH-2276): der erste Druck fragt nur an, der Grund steht schon am Feld.
+    if (!ungew.vorAbsenden(entwurf)) {
       document.getElementById(feldId)?.focus();
       return;
     }
@@ -792,6 +844,9 @@ export function InlineAngabe<T>({
         })}
       </SperrStelle>
       <FeldFehler id={pruefId}>{pruefGrund ?? sperrGrund}</FeldFehler>
+      {bearbeitet && !schreibschutz && (
+        <UngewoehnlichHinweis id={ungewId}>{ungew.grund}</UngewoehnlichHinweis>
+      )}
       {praesenzZeile}
       {fremdGeaendert ? (
         <div role="status" style={{ color: rollen.achtungText }}>
@@ -814,10 +869,12 @@ export function InlineAngabe<T>({
               htmlType="submit"
               loading={sendet}
               disabled={isGesperrt}
-              aria-label={`${name} speichern`}
-              aria-describedby={isGesperrt ? sperrBeschreibung : undefined}
+              aria-label={ungew.bereit ? `${name} trotzdem speichern` : `${name} speichern`}
+              aria-describedby={
+                isGesperrt ? sperrBeschreibung : ungew.grund !== null ? ungewId : undefined
+              }
             >
-              Speichern
+              {trotzdemText(ungew, 'Speichern', 'speichern')}
             </Button>
             <Button
               disabled={sendet}
@@ -951,6 +1008,42 @@ export function InlineAngabe<T>({
             Bearbeiten
           </Button>
         </Stapel>
+        {sperrHinweis}
+        {hinweis}
+        {bearbeitet ? null : praesenzZeile}
+      </>,
+    );
+  }
+
+  if (verweis) {
+    return mitPopover(
+      <>
+        {/* Link und Stift stehen ≥ 8 / ≥ 16 px auseinander (LFH-630): `paddingXS` = 8 in kompakt.
+            Ohne Umbruch der Reihe: bricht der Name um, steht der Stift neben ihm statt allein in
+            einer eigenen Zeile darunter. */}
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: token.paddingXS,
+            minWidth: 0,
+            maxWidth: '100%',
+          }}
+        >
+          <KennungsLink id={wertId} to={verweis} style={{ minWidth: 0, ...WORTUMBRUCH_STIL }}>
+            {anzeige}
+          </KennungsLink>
+          <Button
+            ref={knopfRef}
+            type="text"
+            disabled={isGesperrt}
+            aria-label={`${name} bearbeiten`}
+            aria-describedby={wertBeschreibung}
+            onClick={oeffnen}
+            icon={<IconStift />}
+            style={verweisStiftStil(token)}
+          />
+        </span>
         {sperrHinweis}
         {hinweis}
         {bearbeitet ? null : praesenzZeile}

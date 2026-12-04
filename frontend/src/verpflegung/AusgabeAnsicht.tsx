@@ -1,4 +1,4 @@
-import { Alert, Breadcrumb, Button, Flex, Form, Spin } from 'antd';
+import { Alert, Breadcrumb, Button, Collapse, Flex, Form, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -15,6 +15,8 @@ import { MengenFeld } from '../components/MengenFeld';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { SeitenFehler, SeitenNichtGefunden } from '../components/SeitenZustand';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
+import { UngewoehnlichHinweis, UngewoehnlichRueckfrage } from '../components/ungewoehnlich';
+import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { SprungKnopf } from '../components/Sprung';
 import {
   FOKUSABSTAND_AUSGABE_KURZZEILE,
@@ -75,8 +77,11 @@ import {
   empfaengerText,
   hatWaehlbareEmpfaenger,
   isEmpfaengerWaehlbar,
+  ohneEmpfaengerMenge,
   parseEmpfaengerSchluessel,
+  standKopf,
   staerkeVorgabe,
+  verpflegungsstand,
   type EmpfaengerWahl,
 } from './empfaengerKern';
 import { FEHLT_TON, deckungEinstufung, istVergangen } from './deckung';
@@ -120,7 +125,10 @@ const neuesteZuerst = (a: VerpflegungAusgabe) =>
 
 /** Kurzgrund an „−1“ und „Buchen“, solange nichts gesammelt ist (AK 4). */
 const KEINE_SAMMLUNG = 'keine Sammlung';
-/** Kurzgrund an allen Zähltasten eines vergangenen Zeitfensters (D7). */
+/**
+ * Kurzgrund an allen Zähltasten eines vergangenen Zeitfensters (D7), bis die Rückfrage bestätigt
+ * ist (LLH-2276): Zählen nach dem Ende ist ungewöhnlich, nicht verboten.
+ */
 const ZEITFENSTER_VORBEI = 'Zeitfenster vorbei';
 /** Kurzgrund an allen Zähltasten eines Geräts, dessen eigene Stelle aufgelöst ist (LLH-2374). */
 const STELLE_AUFGELOEST = 'Stelle aufgelöst';
@@ -152,7 +160,7 @@ function davon(b: Buendel): string {
  * Zeitfenster vergangen wird. Beim Verlassen, beim Wechsel des Zeitfensters und beim Verbergen
  * geht sie ohne Hinweis in die Warteschlange (D5).
  *
- * Kopf (D3): Soll, ausgegeben und fehlt sind die Zahlen des Servers. „Sammlung“ und „ausstehend“
+ * Kopf (D3): Bedarf, ausgegeben und fehlt sind die Zahlen des Servers. „Sammlung“ und „ausstehend“
  * stehen daneben und zählen nie in „fehlt“ und die Einstufung; nur die Aufgliederung zeigt sie als
  * Länge. Die Sammelzeile, das Band „Offline vorgemerkt“, die Fehlerzeile und die Grundzeile des
  * Tastenfelds haben feste Plätze: ein Tipp, ein Netzwechsel oder eine Ablehnung verschiebt keine
@@ -168,7 +176,7 @@ function davon(b: Buendel): string {
  *
  * Stelle (LLH-1040, design.md D13 Punkt 7): Am Platz `ausgabe-stelle` im Kopf steht die Wahl der
  * Verpflegungsstelle, die zugeordneten zuerst, ohne aufgelöste, daneben das Ist der gewählten
- * Stelle aus `je_stelle`. Vorgewählt wird in dieser Folge: `?stelle=` aus der Karte, am Desktop die
+ * Stelle aus `je_stelle`. Vorgewählt wird in dieser Folge: `?stelle=` aus einem Verweis, am Desktop die
  * gemerkte Wahl des Einsatzes (`stellenGedaechtnis`), sonst die einzige zugeordnete Stelle. Eine
  * Hand-Wahl gilt bis zum Verlassen und wird am Desktop gemerkt, am Gerät nicht (LLH-1048). Ein
  * Wechsel bucht das offene Bündel an der alten Stelle (`useAusgabeSammlung`). Ein an eine
@@ -182,8 +190,14 @@ function davon(b: Buendel): string {
  * Mit einer Einheit steht daneben die Taste „+n“: sie zählt die Ist-Stärke ihres Teilbaums in die
  * Sammlung, „−1“ und „Menge …“ (vorbelegt mit derselben Zahl) überschreiben. Gemerkt wird die Wahl
  * nirgends; sie gilt bis zum Wechsel des Zeitfensters. Ein Wechsel bucht das offene Bündel beim
- * alten Empfänger. Unter den Tasten zeigt `EmpfaengerStand`, wer noch nicht verpflegt ist; „Wählen“
- * an einer Zeile setzt die Einheit als Empfänger (Handschuh: die Zeile statt der Auswahlliste).
+ * alten Empfänger. Die Auswahl ist der einzige Ort der Wahl (LLH-2419 V4, Entscheidung
+ * 03.12.2026): ihre Einheiten stehen nach dem Stand des Zeitfensters, „ohne Ausgabe“ zuerst. Unter
+ * den Tasten zeigt die eingeklappte Klappe „Einheiten“ denselben Stand wie an der Karte, ohne Knöpfe.
+ *
+ * Sammelzeile (LLH-2419 V4): sie zeigt den Zustand, nie die Bedienung (LFH-1078): „nichts
+ * gezählt“, „5 EP gezählt · noch nicht gebucht“ mit einer ablaufenden Leiste bis zum Selbstbuchen
+ * (still bei reduzierter Bewegung), „5 EP gebucht 1537“ bis zum nächsten Tipp. „+ n ausstehend“
+ * nur, wenn etwas vorgemerkt ist.
  */
 /**
  * Mindestbreite einer Kennzahl im Kopf je Dichte: was „1840 EP“ samt Innenabstand braucht,
@@ -217,6 +231,8 @@ export default function AusgabeAnsicht() {
   const kurzzeileRef = useFokusabstandOben(token.marginSM, FOKUSABSTAND_AUSGABE_KURZZEILE);
   const { dichte } = useDichte();
 
+  /** Zeitfenster, für das „Trotzdem zählen“ nach dem Ende bestätigt ist (LLH-2276). */
+  const [vorbeiBestaetigt, setVorbeiBestaetigt] = useState<number | null>(null);
   const [dialog, setDialog] = useState<
     | { art: 'nachtragen' }
     | { art: 'menge' }
@@ -329,6 +345,9 @@ export default function AusgabeAnsicht() {
   // Zählen und Nachtragen sind am Spiegel ein Antrag (LLH-1492, D13); Zurücknehmen bleibt gesperrt.
   const darfZaehlen = darfBeantragen(einsatzQuery.data);
   const vergangen = zf != null && istVergangen(zf, jetzt);
+  // Nach dem Ende fragt die Ansicht einmal nach (LLH-2276, `components/ungewoehnlich.tsx`): bis zur
+  // Bestätigung sind die Tasten gesperrt wie bisher, danach zählen sie mit der Uhrzeit jetzt.
+  const vorbeiOffen = vergangen && vorbeiBestaetigt !== zfId;
   // Die eigene Stelle eines gebundenen Geräts ist aufgelöst (LLH-2374): jede neue Zählung läge
   // nach der Auflösung, der Server lehnte sie ab (409). Die Auflösung ist endgültig; die Sperre
   // hängt deshalb am Status, den das Gerät kennt, auch ohne Netz aus der gespeicherten Lesung.
@@ -349,29 +368,47 @@ export default function AusgabeAnsicht() {
   );
   const ausstehendMenge = ausstehend.reduce((n, v) => n + v.aktion.daten.menge, 0);
 
+  // Das zuletzt abgeschlossene Bündel dieses Zeitfensters für die Sammelzeile (LLH-2419 V4): es
+  // steht dort, bis wieder gezählt wird; so zeigt die Zeile, dass sich die Sammlung selbst gebucht hat.
+  const [letzte, setLetzte] = useState<{
+    zeitfenster: number;
+    art: 'gebucht' | 'vorgemerkt' | 'beantragt';
+    menge: number;
+    ausgabeId?: number;
+  } | null>(null);
   const sammlung = useAusgabeSammlung({
     benutzerId: benutzer?.id,
     einsatzId,
     zeitfenster: zf ? { id: zf.id, bezeichnung: zf.bezeichnung } : null,
     // Wie ein vergangenes Zeitfenster (D7): neue Tipps zählen nicht, eine offene Sammlung geht
     // sofort hinaus, und ihre Ablehnung steht als „Nicht gebucht“ an den Tasten.
-    vergangen: vergangen || stelleAufgeloest,
+    vergangen: vorbeiOffen || stelleAufgeloest,
     stelleId: gewaehlteStelle,
     empfaenger: gewaehlterEmpfaenger,
     onGebucht: (ausgabeId, b) => {
       merkeEigene(ausgabeId);
+      setLetzte({ zeitfenster: zfId, art: 'gebucht', menge: b.menge, ausgabeId });
       nachtrag.zeigeGebucht(
         `Gebucht: ${b.menge} EP zu ${zitat(zf?.bezeichnung ?? '')}${davon(b)}`,
         ausgabeId,
       );
     },
-    onVorgemerkt: (b, grund) =>
+    onVorgemerkt: (b, grund) => {
+      setLetzte({ zeitfenster: zfId, art: 'vorgemerkt', menge: b.menge });
       nachtrag.zeigeVorgemerkt(
         vorgemerktText(grund, `${b.menge} EP zu ${zitat(zf?.bezeichnung ?? '')}`),
-      ),
-    onBeantragt: (b) =>
-      nachtrag.zeigeVorgemerkt(`Beantragt: ${b.menge} EP zu ${zitat(zf?.bezeichnung ?? '')}`),
+      );
+    },
+    onBeantragt: (b) => {
+      setLetzte({ zeitfenster: zfId, art: 'beantragt', menge: b.menge });
+      nachtrag.zeigeVorgemerkt(`Beantragt: ${b.menge} EP zu ${zitat(zf?.bezeichnung ?? '')}`);
+    },
   });
+  // Die Ruheleiste läuft je Tipp neu ab (Ruhe 3 s, höchstens bis zur Höchstdauer): neu gesetzt
+  // über `key`, Dauer bis `faellig`. Mit reduzierter Bewegung steht sie still und voll
+  // (`.lfh-ruheleiste` in `theme/sprache.css`).
+  const sammelZahlStil = monoStil(15, 500);
+  const ruheDauer = sammlung.faellig == null ? 0 : Math.max(0, sammlung.faellig - Date.now());
 
   // Rücknahme aus der Liste: endgültig, mit Rückfrage; der Fehler steht im Dialog.
   const ruecknahmeMut = useMutation({
@@ -455,7 +492,7 @@ export default function AusgabeAnsicht() {
     ? rechteText
     : stelleAufgeloest
       ? STELLE_AUFGELOEST
-      : vergangen
+      : vorbeiOffen
         ? ZEITFENSTER_VORBEI
         : null;
   const tastenGesperrt = tastenGrund != null;
@@ -475,6 +512,21 @@ export default function AusgabeAnsicht() {
   const aeltere = ausstehend.length + serverAusgaben.length - LETZTE;
 
   const sammelSonderkost = sonderkostText(sammlung.sonderkost);
+  // Zweite Zeile der Sammlung: ob sie noch offen ist, dann ihre Sonderkost.
+  const sammelZeile =
+    sammlung.menge > 0
+      ? [sammlung.offen ? 'noch nicht gebucht' : 'wird gebucht', sammelSonderkost]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+  const vorgemerkteDaten = ausstehend.map((v) => v.aktion.daten);
+  const stand = verpflegungsstand(zf, empfaengerListe, vorgemerkteDaten);
+  const zuletzt =
+    letzte?.zeitfenster === zfId && !sammlung.offen && sammlung.menge === 0 ? letzte : null;
+  const zuletztZeit =
+    zuletzt?.ausgabeId != null
+      ? zf.ausgaben.find((a) => a.id === zuletzt.ausgabeId)?.zeitpunkt_at
+      : undefined;
 
   const uebrige = zaehltasteStil(token, 'uebrige');
   const abstand = zaehltastenAbstand(token);
@@ -506,7 +558,26 @@ export default function AusgabeAnsicht() {
       // Nur der Rechtehinweis: er steht ab dem ersten Bild. Der Grund einer abgelehnten Rücknahme
       // käme erst später und schöbe hier alle Tasten nach unten; er steht unter den
       // Sonderkost-Tasten (Spec: eine Ablehnung verschiebt keine Zähltaste).
-      hinweis={!darfZaehlen && <SeitenHinweise rechteFehlt rechteText={rechteText} />}
+      hinweis={
+        !darfZaehlen ? (
+          <SeitenHinweise rechteFehlt rechteText={rechteText} />
+        ) : vergangen && !stelleAufgeloest ? (
+          // Ungewöhnlich, nicht verboten (LLH-2276): einmal nachfragen, den passenderen Weg
+          // „Ausgabe nachtragen“ daneben anbieten. Bestätigt bleibt der Grund als Zeile stehen.
+          vorbeiOffen ? (
+            <UngewoehnlichRueckfrage
+              grund={`Zeitfenster vorbei seit ${zeitKurz(zf.bis_at, konventionen, jetzt)}. Gezählt wird mit der Uhrzeit jetzt.`}
+              bestaetigen="Trotzdem zählen"
+              onBestaetigen={() => setVorbeiBestaetigt(zf.id)}
+              weiterer={{ text: 'Ausgabe nachtragen', onClick: oeffneNachtragen }}
+            />
+          ) : (
+            <UngewoehnlichHinweis>
+              {`Zeitfenster vorbei seit ${zeitKurz(zf.bis_at, konventionen, jetzt)}`}
+            </UngewoehnlichHinweis>
+          )
+        ) : undefined
+      }
     >
       <div
         ref={restHoehe}
@@ -518,7 +589,7 @@ export default function AusgabeAnsicht() {
         style={{ display: 'flex', flexDirection: 'column', gap: token.margin }}
       >
         {/* ── Kurzzeile (LLH-1504, `useKurzzeile`): rollt das Kennzahlenband unter die obere Kante,
-             stehen Soll, ausgegeben und fehlt einzeilig an ihr, am Handy auch bis ans Ende des
+             stehen Bedarf, ausgegeben und fehlt einzeilig an ihr, am Handy auch bis ans Ende des
              Bildlaufs. Der Anker klebt ohne eigene Höhe, die Zeile liegt über dem Inhalt: keine
              Taste verschiebt sich, und ohne Bildlauf ist nichts davon zu sehen. Vorgelesen werden
              die Zahlen im Kopf, die Zeile wiederholt sie nur. ── */}
@@ -562,7 +633,7 @@ export default function AusgabeAnsicht() {
           >
             {(
               [
-                ['Soll', zf.bedarf.gesamt, rollen.text],
+                ['Bedarf', zf.bedarf.gesamt, rollen.text],
                 ['ausgegeben', zf.ausgegeben.gesamt, rollen.text],
                 ['fehlt', zf.fehlmenge.gesamt, zahlFarbe(rollen, FEHLT_TON[stufe], 'daten')],
               ] as const
@@ -616,7 +687,7 @@ export default function AusgabeAnsicht() {
           <div ref={kurzzeile.bandRef}>
             <Kennzahlenband
               beschriftung={`Deckung ${zf.bezeichnung}`}
-              // Soll, ausgegeben und fehlt möglichst in einer Zeile: zwei Zeilen kosteten bei
+              // Bedarf, ausgegeben und fehlt möglichst in einer Zeile: zwei Zeilen kosteten bei
               // 390 × 700 so viel Höhe, dass die Ansicht rollen müsste und der Kopf aus dem Bild
               // ginge (LLH-1294). Wo die Zelle für eine vierstellige Zahl zu schmal wird, bricht das
               // Band um, statt überzulaufen.
@@ -624,7 +695,8 @@ export default function AusgabeAnsicht() {
                 gridTemplateColumns: `repeat(auto-fit, minmax(min(${KENNZAHL_ZELLE_MIN[dichte]}px, 100%), 1fr))`,
               }}
             >
-              <Kennzahl titel="Soll" wert={zf.bedarf.gesamt} einheit="EP" />
+              {/* „Bedarf“ wie an der Karte und in der Erfassung (LLH-2419 V3), nie „Soll“. */}
+              <Kennzahl titel="Bedarf" wert={zf.bedarf.gesamt} einheit="EP" />
               <Kennzahl titel="ausgegeben" wert={zf.ausgegeben.gesamt} einheit="EP" />
               <Kennzahl
                 titel="fehlt"
@@ -732,7 +804,7 @@ export default function AusgabeAnsicht() {
                   onChange={(v) => selectEmpfaenger(parseEmpfaengerSchluessel(v))}
                   options={[
                     { value: OHNE_EMPFAENGER, label: 'ohne Empfänger' },
-                    ...empfaengerOptionen(empfaengerListe, { aufgeloeste: false }),
+                    ...empfaengerOptionen(empfaengerListe, { aufgeloeste: false, stand }),
                   ]}
                   style={{ flex: '1 1 0', minWidth: 0 }}
                 />
@@ -778,7 +850,7 @@ export default function AusgabeAnsicht() {
                 <Button
                   key={k}
                   data-kostform={k}
-                  // Der Name in einem Zug: Ist/Soll, Fehlmenge und Sammlung der Kostform.
+                  // Der Name in einem Zug: Ist/Bedarf, Fehlmenge und Sammlung der Kostform.
                   aria-label={[
                     `${KOSTFORM_LABEL[k]} ${zf.ausgegeben.sonderkost[k]}/${zf.bedarf.sonderkost[k]}`,
                     fehlt > 0 ? `fehlt ${fehlt}` : null,
@@ -807,12 +879,12 @@ export default function AusgabeAnsicht() {
                   onClick={() => sammlung.tippe(1, k)}
                 >
                   <span>{KOSTFORM_LABEL[k]}</span>{' '}
-                  {/* Die Zahlen stehen auf festem Platz, bemessen an den Stellen des Solls: eine
+                  {/* Die Zahlen stehen auf festem Platz, bemessen an den Stellen des Bedarfs: eine
                       Buchung („fehlt“ sinkt oder entfällt, ausgegeben wächst) ändert weder die
                       Breite noch, wo der Name schmal umbricht, also auch keine Höhe (LLH-1504).
-                      Ausgegeben darf das Soll übersteigen: sein Platz hält eine Stelle mehr, also
-                      bis zum Zehnfachen des Solls. Reicht die Taste nicht für alle drei Plätze
-                      (vierstelliges Soll, Handschuh, 320 px), brechen sie einzeln um. */}
+                      Ausgegeben darf den Bedarf übersteigen: sein Platz hält eine Stelle mehr, also
+                      bis zum Zehnfachen des Bedarfs. Reicht die Taste nicht für alle drei Plätze
+                      (vierstelliger Bedarf, Handschuh, 320 px), brechen sie einzeln um. */}
                   <span
                     data-lfh="sonderkost-zahlen"
                     style={{
@@ -917,17 +989,27 @@ export default function AusgabeAnsicht() {
           )}
         </div>
 
-        {/* ── Noch nicht verpflegt (LLH-1055) ─────────────────────────────────────────── */}
-        <EmpfaengerStand
-          zeitfenster={zf}
-          empfaenger={empfaengerListe}
-          ausstehend={ausstehend.map((v) => v.aktion.daten)}
-          ueberschrift="h2"
-          onWaehlen={selectEmpfaenger}
-          gewaehlt={gewaehlterEmpfaenger}
-          gesperrt={tastenGesperrt}
-          grundId={grundId}
-        />
+        {/* ── Stand der Einheiten (LLH-1055), eingeklappt wie an der Karte (LLH-2419 V4) ──── */}
+        {empfaengerListe.einheiten.length > 0 && (
+          <Collapse
+            ghost
+            data-lfh="ausgabe-einheiten"
+            items={[
+              {
+                key: 'einheiten',
+                label: standKopf(stand, ohneEmpfaengerMenge(zf)),
+                children: (
+                  <EmpfaengerStand
+                    zeitfenster={zf}
+                    empfaenger={empfaengerListe}
+                    ausstehend={vorgemerkteDaten}
+                    ueberschrift="h2"
+                  />
+                ),
+              },
+            ]}
+          />
+        )}
 
         {/* ── Letzte Buchungen (D6) ───────────────────────────────────────────────── */}
         <section aria-labelledby={`${grundId}-letzte`} style={{ flex: '1 0 auto' }}>
@@ -1120,29 +1202,57 @@ export default function AusgabeAnsicht() {
                 style={
                   istSchmal
                     ? { flex: '1 1 0', minWidth: 0 }
-                    : { flex: '0 0 auto', width: '14em', minWidth: 0 }
+                    : { flex: '0 0 auto', width: '16em', minWidth: 0 }
                 }
               >
-                <div style={einzeilig}>
-                  Sammlung{' '}
-                  <span data-lfh="sammlung-menge" style={monoStil(15, 500)}>
-                    {sammlung.menge}
-                  </span>{' '}
-                  <span
-                    data-lfh="ausgabe-ausstehend"
-                    style={{
-                      ...schriftStil('textKlein'),
-                      fontVariantNumeric: 'tabular-nums',
-                      color: rollen.text2,
-                      marginInlineStart: token.marginXS,
-                    }}
-                  >
-                    + {ausstehendMenge} ausstehend
-                  </span>
+                <div data-lfh="sammlung-zustand" style={einzeilig}>
+                  {sammlung.menge > 0 ? (
+                    <>
+                      <span data-lfh="sammlung-menge" style={sammelZahlStil}>
+                        {sammlung.menge}
+                      </span>{' '}
+                      EP gezählt
+                    </>
+                  ) : zuletzt ? (
+                    <span data-lfh="sammlung-zuletzt" style={{ color: rollen.text2 }}>
+                      <span style={{ ...sammelZahlStil, color: rollen.text }}>{zuletzt.menge}</span>{' '}
+                      EP {zuletzt.art}
+                      {zuletztZeit ? ` ${uhrzeit(zuletztZeit, konventionen)}` : ''}
+                    </span>
+                  ) : (
+                    <span style={{ color: rollen.text2 }}>nichts gezählt</span>
+                  )}
+                  {ausstehendMenge > 0 && (
+                    <span
+                      data-lfh="ausgabe-ausstehend"
+                      style={{
+                        ...schriftStil('textKlein'),
+                        fontVariantNumeric: 'tabular-nums',
+                        color: rollen.text2,
+                        marginInlineStart: token.marginXS,
+                      }}
+                    >
+                      + {ausstehendMenge} ausstehend
+                    </span>
+                  )}
                 </div>
+                {/* Ruhe bis zum Selbstbuchen: fester Platz von 2 px, sichtbar nur bei offener
+                    Sammlung; ein Tipp startet sie neu (`key`). */}
+                <div
+                  key={sammlung.faellig ?? 'ruhe'}
+                  aria-hidden="true"
+                  data-lfh="sammlung-ruhe"
+                  className={sammlung.faellig == null ? undefined : 'lfh-ruheleiste'}
+                  style={{
+                    height: 2,
+                    background: rollen.bedien,
+                    animationDuration: `${ruheDauer}ms`,
+                    visibility: sammlung.offen ? 'visible' : 'hidden',
+                  }}
+                />
                 <div
                   data-lfh="sammlung-sonderkost"
-                  title={sammelSonderkost || undefined}
+                  title={sammelZeile || undefined}
                   style={{
                     ...einzeilig,
                     ...schriftStil('textKlein'),
@@ -1151,7 +1261,7 @@ export default function AusgabeAnsicht() {
                   }}
                 >
                   {/* Leer ein geschütztes Leerzeichen: die Zeile behält ihre Höhe. */}
-                  {sammelSonderkost || ' '}
+                  {sammelZeile || ' '}
                 </div>
               </div>
               <Button

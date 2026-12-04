@@ -16,6 +16,9 @@ import { fehlerText } from '../api/client';
 import { PERSON_ZUSTAND_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys } from '../api/queryKeys';
 import { personDetailPfad } from '../routing/deeplinks';
+import { GERAET_BETREUUNG_PFADE, useEinsatzPfade } from '../routing/EinsatzPfade';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { KennungsLink } from '../components/kennungsLink';
 import type { Person, PersonStatus } from '../api/types';
 import { formatKalenderdatum } from '../anzeige/kalenderdatum';
 import {
@@ -513,6 +516,28 @@ export function verbleibText(
 }
 
 /**
+ * Name einer UHS als Rückverweis auf ihre Seite (LLH-2275, „Eine Verknüpfung steht an beiden
+ * Enden“), in der Verbleib-Zelle und im Aufenthalt des Patientenkopfs: am Stab die UHS-Ansicht, am
+ * Gerät der UHS deren Grundriss. Das Gerät einer Betreuungsstelle hat keine UHS-Seite, ein
+ * gesperrtes Modul keinen Sprung: dann Text. Eigenes Bauteil, damit nur liest, wer springen könnte.
+ * In einer Zeile fängt die Zeile den Klick nicht ab (`onZeileKlick` lässt Anker durch).
+ */
+export function UhsVerweis({
+  einsatzId,
+  uhsId,
+  name,
+}: {
+  einsatzId: number;
+  uhsId: number;
+  name: string;
+}) {
+  const pfade = useEinsatzPfade();
+  const gesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
+  if (gesperrt || pfade === GERAET_BETREUUNG_PFADE) return <>{name}</>;
+  return <KennungsLink to={pfade.uhsDetail(einsatzId, uhsId)}>{name}</KennungsLink>;
+}
+
+/**
  * Verbleib-Zelle. Bei offenem Verbleib einer angetroffenen Person steht dort „Verbleib erfassen“
  * (LLH-1130, design.md D2): die Lücke schließt in der Zelle, in der sie steht, auch unter „Nur
  * Lücken zeigen“. Der Knopf öffnet den Dialog der Seite (`VerbleibErfassung`, Fehler im Dialog).
@@ -528,6 +553,19 @@ function VerbleibZelle({
 }) {
   const { rollen } = useRollen();
   const text = verbleibText(p, uhsName);
+  // „UHS ‹Name›“ ist das andere Ende einer Verknüpfung (LLH-2275): der Name führt auf die UHS.
+  // Sortieren, Suchen und Filtern lesen weiter `verbleibText`. Ohne Einsatz (reine Anzeige) oder
+  // ohne Namen bleibt es Text.
+  const uhsId = verbleibKlasse(p) === 'uhs' ? p.aktuelle_uhs_id : null;
+  const name = uhsId != null ? uhsName(uhsId) : undefined;
+  const anzeige =
+    bedienung && uhsId != null && name ? (
+      <>
+        UHS <UhsVerweis einsatzId={bedienung.einsatzId} uhsId={uhsId} name={name} />
+      </>
+    ) : (
+      text
+    );
   // Ein vorgemerkter Verbleib (LLH-1138) steht neben dem Serverstand, nicht an seiner Stelle.
   const vorgemerkt = bedienung?.vorgemerkt?.get(p.id)?.has('verbleib') && (
     <div data-lfh="zeile-vorgemerkt">
@@ -541,7 +579,7 @@ function VerbleibZelle({
       <>
         {text != null && (
           <Textstufe stufe="textKlein" ton="text2">
-            {text}
+            {anzeige}
           </Textstufe>
         )}
         {vorgemerkt}
@@ -552,7 +590,7 @@ function VerbleibZelle({
     return (
       <span title={text} style={EINZEILIG_STIL}>
         <Textstufe stufe="textKlein" ton="text2">
-          {text}
+          {anzeige}
         </Textstufe>
       </span>
     );

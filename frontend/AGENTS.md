@@ -180,8 +180,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   `scripts/marke/erzeuge-symbole.sh` (Guard `marke/marke.guard.test.ts`: Nenngrößen, Manifest,
   Pfadgleichheit, Stempel `scripts/marke/quellen.sha256`). PWA-Manifest in `marke/pwaManifest.json`, Farben Kopf-Schwarz.
 - **Rahmen:** Kopfleiste (`components/Kopfleiste.tsx`, `KOPF_HOEHE`) · Rail
-  (`einsatz/IconRail.tsx`, Kurzetikett `kurz`, voller Name als `aria-label`, Einstellungen per
-  `fuss: true`) · Modulpanel (`einsatz/ModulPanel.tsx`) · Sprungpalette
+  (`einsatz/IconRail.tsx`, 90 px, Etikett `kurz` = tragendes Wort des Namens, nie abgekürzt
+  (LLH-2279, schmale Display-Schrift), voller Name als `aria-label`, Einstellungen per `fuss: true`) · Modulpanel (`einsatz/ModulPanel.tsx`) · Sprungpalette
   (`command-palette/CommandPalette.tsx`). Maße im Entwurf.
   - **Stehenbleiben** (LFH-952, zjt7c073, LLH-1728, Spec `einsatztauglichkeit-layout`): der Kopf
     klebt in jeder Breite (`RAHMEN_KLEBT`, `data-lfh="rahmen-kopf"`), ab `lg` Rail-Kategorien und
@@ -1032,7 +1032,7 @@ anwendbar), „nicht geprüft" ist keins.
   `e2e/trefflaeche-pruefflaechen.spec.ts`, Messhelfer in `e2e/trefflaeche-kern.ts`.
 - **Der Navigationsrahmen hat keine Dichte-Ausnahme** (LFH-384): die 48 ist Boden, nie Deckel
   (`Math.max(48, controlHeight)`, Griffe über `navGriffMass`); die Rail-Spalte wächst mit
-  (`railBreite` in `components/Kopfleiste.tsx`, 73 px in `handschuh`).
+  (`railBreite` in `components/Kopfleiste.tsx`; der Boden 90 px deckt heute auch `handschuh`).
 - Knopfboden `minWidth` = `controlHeightSM` (`antdKnopf()` in `theme/tokens.ts`). `Switch` über
   `switchMasse`/`antdKomponenten(farben, dichte)`; Nachweis am CSS der `css-var-…`-Klasse über
   `innerHTML`, nicht `textContent`. Schalter in fester Breite brechen um, statt zu kürzen
@@ -1179,6 +1179,38 @@ anwendbar), „nicht geprüft" ist keins.
   **`components/useKartenKontext.tsx`** an der Karte bzw. einen Hook je Liste, wenn die Zeilen eine
   Renderfunktion sind (Chat, Verpflegungsstellen). Sprünge und Auswahlfelder stehen nicht darin.
   Ein Zählschirm (Verpflegungsausgabe) hat bewusst kein Kontextmenü.
+- **Eine Verknüpfung steht an beiden Enden** (LLH-2275, Entscheidung 03.12.2026, Herleitung und
+  Bestandsaufnahme `docs/superpowers/specs/2026-12-03-psktcfyq-verknuepfung-beide-enden-design.md`).
+  Gehört A zu B (Person auf Fahrzeug, Einheit im Abschnitt, Material am Ort, Nachforderung für
+  einen Bereitstellungsraum, Auftrag an eine Einheit …):
+  1. **Sichtbar an beiden Enden.** Die Ansicht von A nennt B, die von B nennt A (Feld, Liste oder
+     Zahl mit Sprung); eine Liste zeigt das andere Ende mindestens als Spalte.
+  2. **Jede Nennung ist ein Rückverweis.** Der Name des anderen Endes führt auf dessen Ansicht
+     (Item-Route oder Zeilenmarke aus `routing/deeplinks.ts`, als `KennungsLink`), auch wo die
+     Verknüpfung bearbeitbar ist: `InlineAngabe` mit `verweis` zeigt dann den Link und daneben den
+     Stift („Fahrzeug zu Anna bearbeiten“), kein Ziel im Wertknopf (LLH-1426). Ohne eigene Ansicht
+     des anderen Endes (Funktion, frei getipptes Ziel) bleibt es Text.
+  3. **Änderbar an den Ansichten beider Enden** (Detail-, Personen- und Einheit-Ansicht, Listenzelle
+     mit Inline-Angabe): setzen, ändern und lösen über dieselben Endpunkte, mit denselben Wörtern
+     und Sicherungen („Beenden: Verb, Ort und Sicherung je Art“). Leseflächen (Seitenblick,
+     Vorschau der Sprungpalette, Organigramm, Funkplan, Druck) zeigen und verlinken nur. Was ein
+     Fachvorgang festschreibt (Empfänger nach der ersten Quittung, Herkunft eines Auftrags aus einer
+     Meldung), bleibt dort lesend.
+  4. **Fehlt das Ziel, lässt es sich in der Auswahl anlegen.** Findet die Auswahl den getippten
+     Namen nicht, steht hinten „„‹Name›“ als ‹Sache› anlegen“ (`components/anlegenInAuswahl.tsx`,
+     `useAnlegenInAuswahl`, Grund einer Ablehnung über `AnlegenFehler`); angelegt wird nur mit dem
+     Namen, das Neue ist danach gewählt, der Rest kommt an seiner eigenen Seite dazu. Nur mit dem
+     Recht zum Anlegen. Leichte Ziele (Einheit, Ad-hoc-Person, Ad-hoc-Fahrzeug, Abschnitt,
+     Bereitstellungsraum) entstehen so an Ort und Stelle; verlangt das Ziel eine echte Erfassung
+     (Patient mit Sichtung, UHS mit Standort), führt der Eintrag in die Erfassung und danach
+     zurück (Vorbild „Patient aufnehmen“ an der UHS, `?uhs=`). Vorbild für das Anlegen mit mehr als
+     dem Namen: `components/SprechgruppenPicker.tsx` (Sprechgruppe in den Einsatzdaten).
+  5. **Auch in den Stammdaten:** eine Einheiten-Vorlage, die Fahrzeug, Personal und Material
+     bindet, ist an Fahrzeug, Person und Material sichtbar und verlinkt (LLH-2416).
+
+  Offene Lücken stehen als Unteraufgaben von LLH-2275 (LLH-2410 bis LLH-2416); wer eine Seite
+  umbaut, prüft ihre Verknüpfungen gegen diese fünf Punkte.
+
 - **Ein Sprung ist keine Handlung** (LFH-616): gezählt werden nur ändernde Aktionen; Deeplinks
   („… ›") stehen als eine Zeile (`data-lfh="inspector-sprung"`), rote Handlung abgesetzt.
 - **Drag & Drop zieht nur mit `ZugPointerSensor`** (LFH-519, `components/zugPointerSensor.ts`):
@@ -1537,7 +1569,7 @@ anwendbar), „nicht geprüft" ist keins.
   Zeichnungen, keine Icons; Knöpfe neben ihnen tragen Icons des Satzes.
 - **Ein Emoji ist kein Icon:** Guard `icons/icons.guard.test.ts` (kein Import aus
   `@ant-design/icons`/`react-icons`, Stempel, kein unbenutztes Icon, kein Emoji im Code); in
-  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
+  Text-/Druckausgaben ein ausgeschriebenes Wort (`Person`/`Fahrzeug`/`Material`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
   App, Klasse `lfh-sprung-zeichen`, LLH-2401) und ↗ (nur externes Ziel in neuem Fenster), beide
   `aria-hidden` neben einem Wort, ✓ im Wortlaut, © in Quellenangaben.
 
@@ -1555,6 +1587,27 @@ und `pages/personen/`.
   nur „wieder aktiv“; was inzwischen anders gebunden ist, lässt es aus und nennt es im
   `SeitenHinweis`, statt es still zu überschreiben (Vorbedingung `nur_wenn_frei` beim Zuordnen,
   LLH-1722). Lücken stehen bei „Beenden: Verb, Ort und Sicherung je Art“.
+- **Drei Sorten Grenze: Ungewöhnliches fragt nach, statt zu sperren** (LLH-2276, Design-Doc
+  `docs/superpowers/specs/2026-12-03-z2jc1qr8-ungewoehnliches-rueckfrage-design.md`). Eine
+  Grenze gehört zu genau einer Sorte:
+  - **Sperre**: beschädigt Daten oder Zustand (Ende vor Beginn, Teil größer als das Ganze, ein
+    künftiges Eintreffen, das die Stärke „jetzt“ verfälscht), verletzt Rechte oder eine
+    Sicherheitsgrenze, kann fachlich nie stimmen (Geburtsdatum morgen) oder ist Uhrentoleranz einer
+    Offline-Erfassung. Bleibt hart: `pruefe`/`FeldFehler`, harte Zeitgrenze `keineZukunftstage`;
+    eine neue braucht einen Eintrag mit Sorte und Grund in `components/ungewoehnlich.guard.test.ts`.
+  - **Ungewöhnlich**: möglich, aber vermutlich ein Versehen (ETB-Zeit in der Zukunft,
+    Einsatzleiter „seit“ morgen, Zählen nach dem Ende eines Zeitfensters). **Einmal nachfragen,
+    nie verbieten**, mit `components/ungewoehnlich.tsx`: der Grund steht sofort am Ort in Achtung
+    (nie Rot) und nennt den Wert („liegt 25 min in der Zukunft“, `zukunftGrund`); der erste Druck
+    auf den Hauptknopf (oder Enter) sendet nicht, setzt den Fokus aufs Feld und schaltet den Knopf
+    auf „Trotzdem <Verb>“ (`useUngewoehnlich`, `trotzdemText`; an `InlineAngabe` die Prop
+    `ungewoehnlich`); der zweite sendet. Die Bestätigung gilt nur für **diesen** Wert. Gibt es
+    einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
+    mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
+    nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
+    (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
+    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt.
+  - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
 - **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (`alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec
   `statusrollen`). „unbearbeitet" sitzt am `StatusDeskriptor`, keine

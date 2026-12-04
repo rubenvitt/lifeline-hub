@@ -90,7 +90,7 @@ describe('RegistrierlisteBlatt (LLH-1616)', () => {
     expect(zellen[zellen.length - 1]).toBeEmptyDOMElement();
 
     const lea = within(tabelle).getByRole('row', { name: /R-014/ });
-    expect(lea).toHaveTextContent('ca. 1 J.');
+    expect(lea).toHaveTextContent('etwa 1 Jahr');
     expect(lea).toHaveTextContent('Säugling/Kleinkind');
   });
 

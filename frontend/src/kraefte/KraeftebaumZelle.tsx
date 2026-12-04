@@ -4,7 +4,7 @@ import { POSITION_KUERZEL, POSITION_LABELS } from '../api/personal';
 import { kraefteText } from '../anzeige/staerke';
 import { KennungsLink } from '../components/kennungsLink';
 import { Augenbraue, Kennung, schriftStil, useRollen } from '../components/instrument';
-import { einheitDetailPfad, fahrzeugePfad, personalPfad } from '../routing/deeplinks';
+import { einheitDetailPfad, fahrzeugePfad, materialPfad, personalPfad } from '../routing/deeplinks';
 import EinheitZeichen, { FahrzeugZeichen } from './EinheitZeichen';
 import { fremdText } from './kraeftebaumKern';
 import NichtUebernommenMarke from './NichtUebernommenMarke';
@@ -21,13 +21,15 @@ import type { PersonAnzeige, RasterZeile } from './meldebildRaster';
  * | Fahrzeug    | Fahrzeugzeichen 22 px           | Funkrufname Mono        |
  * | Person      | Positionsmarke F/UF/M (+ „EF“)  | Name normal             |
  * | Gruppe      | —                               | Augenbraue (Versalien)  |
- * | Material    | Kurzwort „Mtl.“                 | Bezeichnung normal      |
+ * | Material    | Wort „Material“                 | Bezeichnung normal      |
  *
  * Den Einzug zeichnet die `Datensicht` (eine Einzugsrechnung, LFH-977). `data-art` trägt die
  * Zeilenart für Druck-CSS und Prüfungen.
  *
- * EINSTIEGE STATT PFLEGEMASKE: Einheitenname, Funkrufname und Personenname springen über
- * `KennungsLink` in ihr Modul (Einheit-Ansicht, Fahrzeugzeile, Personalzeile hervorgehoben).
+ * EINSTIEGE STATT PFLEGEMASKE: Einheitenname, Funkrufname, Personenname und Postenname springen
+ * über `KennungsLink` in ihr Modul (Einheit-Ansicht, Fahrzeug-, Personal-, Materialzeile
+ * hervorgehoben). Mit `abschnitt` führt auch der Abschnitt im Nebentext der Einheit auf seine
+ * Ansicht (LLH-2275, „Eine Verknüpfung steht an beiden Enden“).
  * Fehlt das Recht auf das Zielmodul, steht der Name als Text (`gesperrt`, aus `useSprungSperre`).
  * Ein Sprung ist keine Handlung (LFH-616); der Anker bedient den Klick allein (Riegel der
  * `Datensicht`). Abnehmer neben dem Meldebild: die Einheiten-Gliederung (LLH-1029).
@@ -89,7 +91,9 @@ export function gruppenText(z: Pick<RasterZeile, 'art' | 'gruppe'>): string[] {
 }
 
 /** Welche Module als Sprungziel gesperrt sind (`useSprungSperre`). */
-export type SprungGesperrt = (modul: 'einheiten' | 'fahrzeuge' | 'personal') => boolean;
+export type SprungGesperrt = (
+  modul: 'einheiten' | 'fahrzeuge' | 'personal' | 'material' | 'einsatzabschnitte',
+) => boolean;
 
 /**
  * Was die Zelle zeichnet: eine Meldebild-Zeile oder eine reine Einheitzeile (Einheiten-Gliederung,
@@ -109,6 +113,11 @@ interface KraeftebaumZelleProps {
   gesperrt: SprungGesperrt;
   /** Der Name öffnet etwas auf der Seite statt in ein Modul zu springen (LLH-2249). */
   onName?: () => void;
+  /**
+   * Nur Einheiten: der Abschnitt als letzter Teil des Nebentexts, als Link auf ihn oder als Text
+   * (LLH-2275). Der Nebentext bleibt sonst reiner Text aus `zusatz`.
+   */
+  abschnitt?: ReactNode;
 }
 
 export default function KraeftebaumZelle({
@@ -116,21 +125,29 @@ export default function KraeftebaumZelle({
   einsatzId,
   gesperrt,
   onName,
+  abschnitt,
 }: KraeftebaumZelleProps) {
   const { token, rollen } = useRollen();
   // Umbrechend: die Einheitenspalte hat keine feste Breite, und ein nicht umbrechender Nebentext
   // höbe die Mindestbreite der ganzen Tabelle — im Druck auf A4 ragte sie aus dem Blatt
   // (`e2e/meldebild-druck.spec.ts`).
-  const nebentext = (teile: readonly (string | null | undefined)[]) => {
+  const nebentext = (
+    teile: readonly (string | null | undefined)[],
+    /** Ein Teil mit eigenem Ziel (Abschnitt als Link), hinter dem Text. */
+    nachsatz?: ReactNode,
+  ) => {
     const text = teile.filter(Boolean).join(' · ');
-    return text ? (
+    if (!text && !nachsatz) return null;
+    return (
       <span
         data-lfh="kraeftebaum-nebentext"
         style={{ display: 'block', ...schriftStil('textKlein'), color: rollen.gedaempft }}
       >
         {text}
+        {text && nachsatz ? ' · ' : null}
+        {nachsatz}
       </span>
-    ) : null;
+    );
   };
   /** Der Name als Knopf (`onName`), als Sprung oder — ohne Recht oder ohne Ziel — als Text. */
   const name = (inhalt: ReactNode, ziel: string | null) =>
@@ -182,7 +199,7 @@ export default function KraeftebaumZelle({
               <NichtUebernommenMarke />
             </>
           )}
-          {nebentext([z.zusatz, z.abgestelltAus ? `aus ${z.abgestelltAus}` : null])}
+          {nebentext([z.zusatz, z.abgestelltAus ? `aus ${z.abgestelltAus}` : null], abschnitt)}
         </>,
       );
     }
@@ -239,12 +256,20 @@ export default function KraeftebaumZelle({
         </span>,
       );
     }
-    case 'material':
+    case 'material': {
+      // Der Posten springt wie die Person in seine Zeile (Materialzeile hervorgehoben, LLH-2275).
+      const ziel =
+        z.mittelId != null && !gesperrt('material')
+          ? materialPfad(einsatzId, { material: z.mittelId })
+          : null;
       return huelle(
-        // Das Kürzel schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` es
-        // sonst als „Mtl“ über „.“ brechen (LFH-1007).
-        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>Mtl.</span>,
-        <>{z.bezeichnung}</>,
+        // Das Wort schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` das
+        // frühere Kürzel „Mtl.“ sonst brechen (LFH-1007). Ausgeschrieben seit LLH-2279.
+        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>
+          Material
+        </span>,
+        <>{name(z.bezeichnung, ziel)}</>,
       );
+    }
   }
 }

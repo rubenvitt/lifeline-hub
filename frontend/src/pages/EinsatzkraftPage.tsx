@@ -620,6 +620,8 @@ export default function EinsatzkraftPage() {
             {einheitenFrei && (
               <Datenfeld label="Einheit">
                 <EinheitAngabe
+                  einsatzId={einsatzId}
+                  darfAnlegen
                   wert={ep.einheit_id ?? null}
                   optionen={einheitOptionen}
                   darfSchreiben={darfSchreiben}
@@ -631,6 +633,8 @@ export default function EinsatzkraftPage() {
             {fahrzeugeFrei && (
               <Datenfeld label="Fahrzeug">
                 <FahrzeugAngabe
+                  einsatzId={einsatzId}
+                  darfAnlegen
                   wert={ep.fahrzeug_id ?? null}
                   einheitId={ep.einheit_id ?? null}
                   fahrzeuge={fahrzeuge}

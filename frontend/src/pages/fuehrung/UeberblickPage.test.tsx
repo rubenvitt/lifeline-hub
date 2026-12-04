@@ -706,12 +706,12 @@ describe('UeberblickPage', () => {
         ...zeile.querySelectorAll<HTMLElement>(
           '[data-lfh="abschnitt-zustand"] [data-lfh="status"]',
         ),
-      ].find((s) => /^Rückm\./.test(s.textContent ?? ''));
+      ].find((s) => /^Rückmeldung /.test(s.textContent ?? ''));
       expect(el).not.toBeNull();
       return el!;
     });
     expect(etikett).toHaveAttribute('data-ton', 'alarm');
-    expect(etikett.textContent).toMatch(/^Rückm\. überfällig seit 4[78] min$/);
+    expect(etikett.textContent).toMatch(/^Rückmeldung überfällig seit 4[78] min$/);
     // Der gepflegte Zustand bleibt stehen, Kante normal.
     expect(
       zeile.querySelector('[data-lfh="ueberblick-abschnitt-kante"]')!.getAttribute('data-rolle'),
@@ -729,7 +729,7 @@ describe('UeberblickPage', () => {
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
     const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
     await waitFor(() => expect(zeile).toHaveTextContent('1/0/1//2'));
-    expect(zeile).not.toHaveTextContent(/Rückm\./);
+    expect(zeile).not.toHaveTextContent(/Rückmeldung überfällig|keine Rückmeldung/);
   });
 
   it('Abschnittszeile: geladen, aber ohne Rückmeldung sagt es ruhig „noch keine"', async () => {

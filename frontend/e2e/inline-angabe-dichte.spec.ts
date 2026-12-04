@@ -130,7 +130,9 @@ async function kartenfelder(
   await expect(karte).toHaveCount(1);
   await expect(
     karte.getByRole('button', { name: `Einheit zu ${KRAFT} bearbeiten`, exact: true }),
-  ).toHaveText(new RegExp(EINHEIT));
+  ).toHaveCount(1);
+  // Der Name ist der Rückverweis neben dem Stift (LLH-2275).
+  await expect(karte.getByRole('link', { name: EINHEIT, exact: true })).toBeVisible();
   await expect(
     karte.getByRole('button', { name: `Fahrzeug zu ${KRAFT} eintragen`, exact: true }),
   ).toHaveCount(1);

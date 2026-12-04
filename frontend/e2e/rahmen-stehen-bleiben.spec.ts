@@ -215,10 +215,10 @@ for (const b of BREITEN) {
 
 /**
  * Der Rail-Fuß bleibt im Fenster (LLH-1734, Spec `einsatztauglichkeit-layout`): ab `md` steht die
- * Betriebszeile im Fluss über dem Kopf und schob die Rail-Spalte um ihre Höhe nach unten, „Einst.“
+ * Betriebszeile im Fluss über dem Kopf und schob die Rail-Spalte um ihre Höhe nach unten, „Einstellungen“
  * lag unter dem Fensterrand. Gemessen bei Rollstand 0, denn erst gerollt rutscht die Zeile weg.
  */
-test('1366 × 768 offline, oben: „Einst.“ am Rail-Fuß bleibt im Fenster', async ({
+test('1366 × 768 offline, oben: „Einstellungen“ am Rail-Fuß bleibt im Fenster', async ({
   page,
   context,
 }) => {
@@ -244,7 +244,7 @@ test('1366 × 768 offline, oben: „Einst.“ am Rail-Fuß bleibt im Fenster', a
           const box = await einstellungen.boundingBox();
           return box ? box.y + box.height : Number.POSITIVE_INFINITY;
         },
-        { message: 'Unterkante von „Einst.“' },
+        { message: 'Unterkante von „Einstellungen“' },
       )
       .toBeLessThanOrEqual(768);
   } finally {

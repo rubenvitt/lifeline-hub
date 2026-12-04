@@ -87,9 +87,12 @@ test('ausgeben, zurücknehmen und den Ort wechseln: Rest, ETB und Gruppe folgen 
   await page.getByRole('combobox', { name: 'Ort zu Wolldecke' }).click();
   await page.getByRole('option', { name: 'UHS Turnhalle' }).click();
   await page.getByRole('button', { name: 'Ort zu Wolldecke speichern' }).click();
-  await expect(liste(page).getByRole('button', { name: 'Ort zu Wolldecke bearbeiten' })).toHaveText(
-    /UHS Turnhalle/,
-  );
+  await expect(
+    liste(page)
+      .locator('[data-row-key]')
+      .filter({ hasText: 'Wolldecke' })
+      .getByRole('link', { name: /UHS Turnhalle/ }),
+  ).toBeVisible();
   await expect(gruppenZaehler(page)).toHaveText('1 UHS Turnhalle');
   await expect
     .poll(() => etbInhalte(page, einsatzId))

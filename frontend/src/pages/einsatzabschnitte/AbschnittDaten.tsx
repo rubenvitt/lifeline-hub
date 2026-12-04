@@ -66,7 +66,7 @@ export default function AbschnittDaten({
       <Datenfeld
         label={
           <>
-            Stärke inkl. Unterabschnitte (<StaerkeSchreibweise />)
+            Stärke einschließlich Unterabschnitte (<StaerkeSchreibweise />)
           </>
         }
         mono

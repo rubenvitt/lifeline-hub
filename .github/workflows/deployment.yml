@@ -27,7 +27,8 @@
 # attestierten Bytes zieht. Ohne Eingabe liest der Workflow `abbilder.json` vom Release des Tags;
 # fehlt es dort (Release von vor LLH-2214), trägt der Payload wie bisher nur `version`. Eine
 # Eingabe oder Datei, die kein gültiges Objekt ist, bricht ab, bevor ein Deployment entsteht.
-name: Deployment
+name: Release · Deployment
+run-name: "Deployment · ${{ inputs.tag }} nach ${{ inputs.umgebung }}"
 
 on:
   workflow_call:

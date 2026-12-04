@@ -82,5 +82,15 @@ die Sprache von `BearbeitbaresPaneel` (Knopf mit dem Wort, Name „… bearbeite
 dorthin zurück). Name und Beschreibung bleiben die des Wertknopfs, die leere Angabe behält ihre
 Aufforderung „… eintragen“. Steckt ohne den Modus ein Ziel im Wertknopf, warnt die Entwicklung.
 
+── DAS ANDERE ENDE EINER VERKNÜPFUNG ──────────────────────────────────────
+
+Nennt die Anzeige das andere Ende einer Verknüpfung (Fahrzeug einer Person, Einheit eines
+Fahrzeugs, Abschnitt einer Einheit), führt sie mit `verweis` auf dessen Ansicht
+(`frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“). Der Name steht dann als Link
+(`KennungsLink`), nicht im Wertknopf; daneben steht ein Stift-Knopf mit dem Namen der
+Bearbeitung („Fahrzeug zu Anna bearbeiten“). Der Stift statt des Worts „Bearbeiten“ hält die
+Listenzeile einzeilig (Vorbild `kraefte/EinsatzfunktionZelle.tsx`). Ohne
+Schreibrecht steht nur der Link, leer die Aufforderung wie sonst.
+
 Quelle: `frontend/src/components/InlineAngabe.tsx` im Repo `rubenvitt/lifeline-hub`. Die Vorschau ist aus
 dem echten Baustein gerendert (der Zustand nach einer Bedienung im jsdom), mit dem antd-Theme der App, Nacht und Tag, Dichte `kompakt`.

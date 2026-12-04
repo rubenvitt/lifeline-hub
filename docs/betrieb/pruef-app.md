@@ -13,7 +13,7 @@ der Prüf-App“.
 | Wer setzt | Wann | Workflow |
 | --- | --- | --- |
 | Prüf-App, am PR | PR geöffnet, neuer Commit, Ziel-Branch gewechselt | `.github/workflows/pflichtnummern.yml` (`pull_request_target`) |
-| Prüf-App, nach einem Merge | Push auf `alpha`, `beta`, `main`: alle offenen PRs neu, dazu Autofix | `.github/workflows/migrationen-kanal.yml` |
+| Prüf-App, nach einem Merge | Push auf `alpha`, `beta`, `main`: alle offenen PRs neu, dazu Autofix | `.github/workflows/migrationen-kanal.yml` (aufgerufen aus `nach-dem-merge.yml`) |
 | niemand, nur Anzeige | am PR, wie oben | `migrationen.yml` (Ergebnis im Job, Gate-Dateien, API-Routen; kein Status) |
 
 ## Einstellungen im Überblick

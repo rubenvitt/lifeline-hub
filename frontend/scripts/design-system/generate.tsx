@@ -376,6 +376,8 @@ function buildType(files: DesignSystemFiles) {
     families: { text: schrift.text, display: schrift.display, zahl: schrift.zahl },
     groups: [
       { name: 'Schriftskala Text', family: 'text', styles: styles('text') },
+      // Die schmale Display-Familie trägt das Rail-Etikett (LLH-2279).
+      { name: 'Schriftskala Display', family: 'display', styles: styles('display') },
       { name: 'Schriftskala Zahl', family: 'zahl', styles: styles('zahl') },
       {
         name: 'Grundschrift je Dichte',

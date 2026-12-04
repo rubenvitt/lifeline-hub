@@ -12,7 +12,8 @@
 # stehen deshalb nirgends als `${{ }}` in einem `run:`, das Skript liest sie aus
 # `GITHUB_EVENT_PATH` und gibt sie nur als JSON weiter. Der Checkout holt den Stand des
 # Standard-Branches, nicht den eines Forks.
-name: Rückmeldung
+name: Werkzeug · Rückmeldung
+run-name: "Rückmeldung · #${{ github.event.issue.number }} ${{ github.event.issue.title }}"
 
 on:
   issues:

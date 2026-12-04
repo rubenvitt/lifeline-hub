@@ -16,8 +16,8 @@ Release-Geheimnisse nur in Environments“.
 | Environment | Erreichbar für | Prüfer | Secrets | Jobs |
 | --- | --- | --- | --- | --- |
 | `signatur` | nur Tags `v*` | keine | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` | `desktop.yml` (`desktop`), `ios.yml` (`testflight`, `verteilen`), `android.yml` (`bauen`), Job `tag` von `ios-helfer.yml` und `android-helfer.yml` |
-| `release` | nur Branches `alpha`, `beta`, `main` | keine | `RELEASE_APP_PRIVATE_KEY` | `release.yml`, `kanal-nachziehen.yml`, `stau-waechter.yml` |
-| `pruefung` | nur Branches `alpha`, `beta`, `main` | keine | `PRUEF_APP_PRIVATE_KEY` | `pflichtnummern.yml`, `migrationen-kanal.yml` ([`pruef-app.md`](pruef-app.md)) |
+| `release` | nur Branches `alpha`, `beta`, `main` | keine | `RELEASE_APP_PRIVATE_KEY` | `release.yml`, `kanal-nachziehen.yml`, `stau-waechter.yml` (Aufrufer `ci.yml` bzw. `nach-dem-merge.yml` reichen ihn weiter) |
+| `pruefung` | nur Branches `alpha`, `beta`, `main` | keine | `PRUEF_APP_PRIVATE_KEY` | `pflichtnummern.yml`, `migrationen-kanal.yml` (Aufrufer `nach-dem-merge.yml` reicht ihn weiter; [`pruef-app.md`](pruef-app.md)) |
 | `helfer-pr` | jeder Ref | **Ruben** | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` (Kopie) | Job `pr` von `ios-helfer.yml` (Label `testflight-helfer`) |
 
 Kein Prüfer und keine Wartezeit an `signatur`, `release` und `pruefung`: Release, Stau-Wächter

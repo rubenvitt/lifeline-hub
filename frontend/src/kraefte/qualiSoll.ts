@@ -1,12 +1,12 @@
 import type { QualiSollEingabe, QualiSollEintrag } from '../api/types';
 
 /**
- * Qualifikationssoll in Textform (LLH-1553, design.md D6): „mind. 1 Rettungssanitäter,
+ * Qualifikationssoll in Textform (LLH-1553, design.md D6): „mindestens 1 Rettungssanitäter,
  * 2 Sanitäter“. Ohne Soll leer.
  */
 export function qualiSollText(soll: readonly QualiSollEintrag[] | null | undefined): string {
   if (!soll || soll.length === 0) return '';
-  return `mind. ${soll.map((e) => `${e.anzahl} ${e.label}`).join(', ')}`;
+  return `mindestens ${soll.map((e) => `${e.anzahl} ${e.label}`).join(', ')}`;
 }
 
 /** Eingabeform eines gelesenen Solls. */

@@ -1402,8 +1402,9 @@ describe('Ereigniszeit eines vorgehenden Geräts (LFH-895)', () => {
   });
 });
 
-// LLH-1088: `/zeit` als Kurzeingabe der Ereigniszeit und die Sperre gegen eine Zeit in der Zukunft.
-describe('Nachtrag per /zeit und Zukunftssperre (LLH-1088)', () => {
+// LLH-1088: `/zeit` als Kurzeingabe der Ereigniszeit; eine Zeit in der Zukunft fragt seit LLH-2276
+// einmal nach, statt zu sperren.
+describe('Nachtrag per /zeit und Zeit in der Zukunft (LLH-1088, LLH-2276)', () => {
   // Ohne Org-Zone gilt die Browserzone; die Wanduhr-Erwartungen unten sind Berliner Zeit (LLH-1411).
   mitProzessZone('Europe/Berlin');
   // 14:31 Berlin.
@@ -1484,7 +1485,7 @@ describe('Nachtrag per /zeit und Zukunftssperre (LLH-1088)', () => {
     await waitFor(() => expect(screen.queryByText(/^\/zeit: /)).toBeNull());
   });
 
-  it('sendet keine Ereigniszeit in der Zukunft: Grund am Feld Zeit, Fokus dort, Text bleibt', async () => {
+  it('eine Ereigniszeit in der Zukunft: erstes Erfassen fragt nur an, zweites sendet (LLH-2276)', async () => {
     const p = props({
       initialWerte: {
         inhalt: '',
@@ -1498,11 +1499,37 @@ describe('Nachtrag per /zeit und Zukunftssperre (LLH-1088)', () => {
     await userEvent.type(feld, 'Pumpe läuft{Enter}');
     expect(p.erfassen).not.toHaveBeenCalled();
     expect(feld).toHaveValue('Pumpe läuft');
-    expect(await screen.findByText('Zeit liegt in der Zukunft')).toBeVisible();
+    // Ein Hinweis in Achtung, kein Fehler: das Feld gilt nicht als ungültig.
+    expect(await screen.findByText('Zeit liegt 3 h 49 min in der Zukunft')).toBeVisible();
     const zeit = screen.getByRole('textbox', { name: 'Zeit' });
     await waitFor(() => expect(zeit).toHaveFocus());
-    expect(zeit).toHaveAttribute('aria-invalid', 'true');
+    expect(zeit).not.toHaveAttribute('aria-invalid');
     expect(zeit).toHaveValue('1820');
+    const knopf = screen.getByRole('button', { name: /^Trotzdem erfassen als 1820/ });
+    await userEvent.click(knopf);
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(p.erfassen).mock.calls[0][0]).toMatchObject({
+      ereigniszeit: '2026-10-17 16:20:00',
+    });
+  });
+
+  it('eine geänderte Zeit in der Zukunft fragt erneut an (LLH-2276)', async () => {
+    const p = props({
+      initialWerte: {
+        inhalt: 'Pumpe',
+        typ: 'meldung',
+        metadaten: { von: 'Florian 3', ereigniszeit: dayjs.utc('2026-10-17T16:20:00Z') },
+      },
+    });
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Erfassen als 1820/ }));
+    expect(screen.getByRole('button', { name: /^Trotzdem erfassen als 1820/ })).toBeVisible();
+    const zeit = screen.getByRole('textbox', { name: 'Zeit' });
+    await userEvent.clear(zeit);
+    // Mit vollem Tag: eine bloße Uhrzeit legt das Ereignisfeld auf gestern.
+    await userEvent.type(zeit, '17.10.2026 18:30{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: /^Erfassen als 1830/ }));
+    expect(p.erfassen).not.toHaveBeenCalled();
   });
 
   it('zeigt im Feld Zeit den Tag, wenn die Ereigniszeit nicht von heute ist', () => {
@@ -2127,8 +2154,8 @@ describe('Review der Erfassung — Zukunft vor dem Senden (kwc2yszv E6)', () => 
         })}
       />,
     );
-    expect(screen.getByText('Zeit liegt in der Zukunft')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Zeit' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Zeit liegt 4 min in der Zukunft')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Zeit' })).not.toHaveAttribute('aria-invalid');
   });
 });
 
@@ -2418,7 +2445,7 @@ describe('Unlesbare Zeit hält das Senden an (LLH-1866)', () => {
     await userEvent.click(erfassenKnopf());
     expect(p.erfassen).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(/^\/zeit im Text: /);
-    expect(screen.queryByText('Zeit liegt in der Zukunft')).toBeNull();
+    expect(screen.queryByText(/^Zeit liegt .* in der Zukunft$/)).toBeNull();
   });
 
   it('der Alarm beim Halt hängt neu ein, statt den höflichen Hinweis umzuwidmen (Vorleser, Review 4)', async () => {

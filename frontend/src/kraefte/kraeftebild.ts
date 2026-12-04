@@ -565,11 +565,11 @@ export function filtereKraefte(
 
 /**
  * Die Art des Mittels als KURZWORT, nicht als Emoji: der Markdown landet in einem Lagebericht,
- * der gedruckt und als Text weitergegeben wird, wo ein Emoji nichts trägt. Die Kürzel folgen
- * der Kennzahlenzeile („Mtl. defekt"). Der Test pinnt sie als LITERAL, nicht über diese
- * Konstante.
+ * der gedruckt und als Text weitergegeben wird, wo ein Emoji nichts trägt. Ausgeschrieben, nicht
+ * gekürzt (LLH-2279; vorher „Pers.“/„Fzg.“/„Mtl.“). Der Test pinnt sie als LITERAL, nicht über
+ * diese Konstante.
  */
-const MITTEL_MARKE = { person: 'Pers.', fahrzeug: 'Fzg.', material: 'Mtl.' } as const;
+const MITTEL_MARKE = { person: 'Person', fahrzeug: 'Fahrzeug', material: 'Material' } as const;
 
 function rendereMeldebildZeileMarkdown(zeile: MeldebildZeile, tiefe: number): string {
   const zeilen: string[] = [];

@@ -1064,6 +1064,27 @@ async fn einsatzleiter_extern_ohne_seit_nimmt_die_serverzeit() {
     );
 }
 
+/// Ein „seit“ in der Zukunft ist ungewöhnlich, aber kein Fehler (LLH-2276): die Oberfläche
+/// fragt einmal nach, der Server speichert es und schreibt die Übergabe mit diesem Zeitpunkt.
+#[tokio::test]
+async fn einsatzleiter_seit_in_der_zukunft_wird_gespeichert() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let zukunft = lifeline_hub::zeit::plus_minuten(&lifeline_hub::zeit::jetzt(), 60).unwrap();
+
+    let (status, json) = patchen(
+        &app,
+        &admin,
+        einsatz,
+        json!({"einsatzleiter": {"art": "extern", "name": "KBM Weber", "seit": zukunft}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["einsatzleiter"]["seit"], zukunft.as_str());
+    assert_eq!(uebergaben(&app, &admin, einsatz).await.len(), 1);
+}
+
 #[tokio::test]
 async fn einsatzleiter_leeren_und_fehlendes_feld_laesst_ihn_stehen() {
     let app = setup().await;
@@ -1115,13 +1136,10 @@ async fn einsatzleiter_zusammenhaenge_sind_422_und_speichern_nichts() {
     let anderer = einsatz_anlegen(&app, &admin).await;
     let fremd = stammpersonal_disponieren(&app, &admin, anderer, "Fritz Fremd").await;
     let eigen = stammpersonal_disponieren(&app, &admin, einsatz, "Anna Schulz").await;
-    let zukunft = lifeline_hub::zeit::plus_minuten(&lifeline_hub::zeit::jetzt(), 60).unwrap();
-
     for body in [
         json!({"rufname": "R", "einsatzleiter": {"art": "personal", "personal_id": fremd}}),
         json!({"rufname": "R", "einsatzleiter": {"art": "personal", "personal_id": eigen, "name": "X"}}),
         json!({"rufname": "R", "einsatzleiter": {"art": "extern", "name": "X", "personal_id": eigen}}),
-        json!({"rufname": "R", "einsatzleiter": {"art": "extern", "name": "X", "seit": zukunft}}),
     ] {
         let (status, json) = patchen(&app, &admin, einsatz, body.clone()).await;
         assert_eq!(

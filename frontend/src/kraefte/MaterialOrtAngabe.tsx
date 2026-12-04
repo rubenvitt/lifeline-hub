@@ -171,7 +171,7 @@ const ORT_MINDESTBREITE = 150;
 /** Wortgrenzen statt `anywhere` (Entscheidung 14.10.2026, LLH-1073); `hyphens` braucht `lang`. */
 const NAME_STIL = { overflowWrap: 'break-word', hyphens: 'auto' } as const;
 
-/** Sprung in das Modul des Orts (Lesezweig). */
+/** Sprung in das Modul des Orts (Lesezweig und `verweis` der Bearbeitung, LLH-2275). */
 function ortPfad(einsatzId: number, ort: MaterialOrtRef): string {
   switch (ort.art) {
     case 'einheit':
@@ -217,6 +217,8 @@ export default function MaterialOrtAngabe({
       {text}
     </span>
   );
+  // Ohne Ort oder ohne lesbaren Namen („zugeordnet“) gibt es kein Ziel: dann bleibt es Text.
+  const ziel = ort == null || text === ZUGEORDNET ? undefined : ortPfad(k.einsatzId, ort);
   const wert = toOrtValue(ort);
   const optionen = useMemo(
     () => (darfSchreiben ? buildOrtOptions(k.quellen, { ort, text }) : []),
@@ -233,6 +235,9 @@ export default function MaterialOrtAngabe({
           kennung={kennung}
           wert={wert}
           anzeige={name}
+          // Der Ort ist das andere Ende der Verknüpfung (LLH-2275): sein Name führt auf ihn,
+          // geändert wird über den Stift daneben.
+          verweis={ziel}
           leer={() => false}
           darfSchreiben
           onSpeichern={(neu, { beimOeffnen }) => {
@@ -253,10 +258,10 @@ export default function MaterialOrtAngabe({
             />
           )}
         />
-      ) : ort == null || text === ZUGEORDNET ? (
+      ) : ziel === undefined ? (
         text
       ) : (
-        <KennungsLink to={ortPfad(k.einsatzId, ort)}>{name}</KennungsLink>
+        <KennungsLink to={ziel}>{name}</KennungsLink>
       )}
     </span>
   );

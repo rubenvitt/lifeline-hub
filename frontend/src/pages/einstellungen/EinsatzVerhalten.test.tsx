@@ -169,9 +169,9 @@ describe('EinsatzVerhalten', () => {
     rendern();
 
     expect(await screen.findByText('Vorgabe der Organisation: EB-')).toBeInTheDocument();
-    expect(screen.getByText('Vorgabe der Organisation: 30 Min.')).toBeInTheDocument();
-    expect(screen.getByText('Vorgabe der Organisation: 60 Min.')).toBeInTheDocument();
-    expect(screen.getByText('Vorgabe der Organisation: 90 Min.')).toBeInTheDocument();
+    expect(screen.getByText('Vorgabe der Organisation: 30 min')).toBeInTheDocument();
+    expect(screen.getByText('Vorgabe der Organisation: 60 min')).toBeInTheDocument();
+    expect(screen.getByText('Vorgabe der Organisation: 90 min')).toBeInTheDocument();
     expect(screen.getByText('Vorgabe der Organisation: An')).toBeInTheDocument();
     // Leere Felder nennen den Wert, der gilt: hier die Vorgabe der Organisation (LFH-944).
     expect(screen.getByLabelText('Bestätigungsfrist Meldungen (Minuten)')).toBeInTheDocument();

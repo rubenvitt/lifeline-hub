@@ -1577,6 +1577,40 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
     expect(within(kopf).getByText('Anna Schulz')).toBeInTheDocument();
   });
 
+  it('Einsatzleiter: „seit“ in der Zukunft fragt einmal nach und speichert dann (LLH-2276)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      setup({ zeitzone: 'Europe/Berlin' });
+      const bodies = fuehrungsstelleMitschnitt();
+      const user = userEvent.setup();
+      const p = await paneel();
+      await user.click(await p.findByRole('button', { name: 'Einsatzleiter eintragen' }));
+      await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
+      await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
+      // Morgen 14:00 Berliner Zeit: 1 d 02 h voraus. Ein voller Tag, denn ein Ereignisfeld legt
+      // eine Angabe ohne Monat in die Vergangenheit. Kein gesperrter Tag, nur ein Hinweis.
+      await user.type(
+        p.getByRole('textbox', { name: 'Einsatzleiter seit' }),
+        '12.06.2026 14:00{Tab}',
+      );
+      expect(await p.findByText('„seit“ liegt 1 d 02 h in der Zukunft')).toBeVisible();
+      // Der erste Druck sendet nicht, der Knopf heißt danach „Trotzdem speichern“.
+      await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
+      const trotzdem = await p.findByRole('button', { name: 'Einsatzleiter trotzdem speichern' });
+      expect(trotzdem).toHaveTextContent('Trotzdem speichern');
+      expect(bodies).toEqual([]);
+      await user.click(trotzdem);
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { einsatzleiter: { art: 'personal', personal_id: 3, seit: '2026-06-12 12:00:00' } },
+        ]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('Einsatzleiter: Freitext als externer Einsatzleiter', async () => {
     setup();
     const bodies = fuehrungsstelleMitschnitt();

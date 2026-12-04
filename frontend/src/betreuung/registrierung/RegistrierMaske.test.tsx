@@ -164,7 +164,7 @@ describe('RegistrierMaske — Kostform', () => {
     const normal = within(gruppe).getByRole('radio', { name: 'Normalkost' });
     expect(normal).toHaveAttribute('aria-checked', 'true');
     const veg = within(gruppe).getByRole('radio', { name: 'vegetarisch' });
-    expect(veg).toHaveTextContent('Veg.');
+    expect(veg).toHaveTextContent('Vegetarisch');
 
     normal.focus();
     await user.keyboard('{ArrowRight}');

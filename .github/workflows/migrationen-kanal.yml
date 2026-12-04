@@ -2,6 +2,13 @@
 # dagegen neu und setzt `Migrationsnummern` und `ADR-Nummern` auf seinen Kopf; ein PR, der nur
 # wegen der Nummer rot ist, wird per Autofix umnummeriert.
 #
+# AUFGERUFEN AUS nach-dem-merge.yml (LLH-2427): Den Push-Auslöser trägt seit LLH-2427
+# `nach-dem-merge.yml` („Kanal · Nach dem Merge“), der diesen Workflow neben Ruleset und
+# Stau-Wächter aufruft: eine Zeile je Merge in der Actions-Übersicht statt drei. Der Aufrufer
+# reicht `PRUEF_APP_PRIVATE_KEY` unter seinem Namen weiter (ein Environment-Secret käme sonst im
+# aufgerufenen Workflow leer an, Review R1 von LLH-2211); der Job hier nennt sein Environment
+# `pruefung` selbst. `github.ref` ist der Kanal-Branch des Aufrufers.
+#
 # PRÜF-APP (LLH-2210b, ADR-0131): Dieser Lauf setzt beide als Check-Run der Prüf-App (wie
 # `pflichtnummern.yml` am PR) und pusht den Autofix mit ihr; ihr Schlüssel liegt nur im Environment
 # `pruefung`. Die Prüf-App hat keinen Bypass auf die Kanal-Branches, die Release-App wird hier nicht
@@ -37,23 +44,26 @@
 # am PR. Fork-PRs bekommen keinen Pflicht-Check (B5), wie am PR.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
-name: Migrationsnummern (Kanal)
+name: Kanal · Migrationsnummern
 
 on:
-  push:
-    branches: [main, beta, alpha]
+  workflow_call:
+    secrets:
+      PRUEF_APP_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read
 
-# Je Ziel-Branch zählt nur der jüngste Lauf: er bewertet alle offenen PRs gegen den neuesten Stand.
-concurrency:
-  group: migrationen-kanal-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   offene-prs:
     name: Offene PRs neu bewerten
+    # Je Ziel-Branch zählt nur der jüngste Lauf: er bewertet alle offenen PRs gegen den neuesten
+    # Stand. Auf Job-Ebene (LLH-2427): der Stau-Wächter im selben Lauf von nach-dem-merge.yml bricht
+    # nie ab.
+    concurrency:
+      group: migrationen-kanal-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Hält den Schlüssel der Prüf-App (ADR-0131); Deployment-Branches nur alpha, beta, main.
@@ -299,3 +309,4 @@ jobs:
               || { echo "::warning::$name an $kopf nicht gesetzt."; fehlgeschlagen=$((fehlgeschlagen + 1)); }
           done < ergebnisse.tsv
           [ "$fehlgeschlagen" = 0 ] || { echo "::error::$fehlgeschlagen Ergebnis(se) nicht gesetzt."; exit 1; }
+

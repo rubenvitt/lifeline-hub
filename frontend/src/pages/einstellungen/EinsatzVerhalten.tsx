@@ -180,7 +180,7 @@ export default function EinsatzVerhalten() {
                 breite="schmal"
                 label="Bestätigungsfrist Meldungen (Minuten)"
                 name="meldung_bestaetigung_frist_min"
-                extra={orgHinweisWert(orgDefaults?.meldung_bestaetigung_frist_min, 'Min.')}
+                extra={orgHinweisWert(orgDefaults?.meldung_bestaetigung_frist_min, 'min')}
               >
                 <ZahlFeld
                   min={1}
@@ -192,7 +192,7 @@ export default function EinsatzVerhalten() {
                 breite="schmal"
                 label="Quittierfrist Aufträge (Minuten)"
                 name="auftrag_quittierung_frist_min"
-                extra={orgHinweisWert(orgDefaults?.auftrag_quittierung_frist_min, 'Min.')}
+                extra={orgHinweisWert(orgDefaults?.auftrag_quittierung_frist_min, 'min')}
               >
                 <ZahlFeld
                   min={1}
@@ -207,7 +207,7 @@ export default function EinsatzVerhalten() {
                 breite="schmal"
                 label="Rückmeldefrist Einheiten (Minuten)"
                 name="rueckmeldung_frist_min"
-                extra={orgHinweisWert(orgDefaults?.rueckmeldung_frist_min, 'Min.')}
+                extra={orgHinweisWert(orgDefaults?.rueckmeldung_frist_min, 'min')}
               >
                 <ZahlFeld
                   min={1}

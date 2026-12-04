@@ -50,6 +50,7 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'einsatz/AlarmZentrale.tsx': { anzahl: 4, grund: 'Geste und Doppelklick' },
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
   'verpflegung/useAusgabeSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Ausgabe' },
+  'verpflegung/AusgabeAnsicht.tsx': { anzahl: 1, grund: 'Ruheleiste bis zum Buchen der Sammlung' },
   'alarm/alarmTon.ts': { anzahl: 3, grund: 'Frist eines vorgemerkten Tons' },
   'alarm/useEingangshinweis.tsx': { anzahl: 2, grund: 'Abstand zwischen zwei Tönen' },
   'entwurf/useEntwurfVerlustschutz.ts': {
