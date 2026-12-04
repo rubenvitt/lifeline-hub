@@ -79,7 +79,7 @@ object Anzeige {
     const val TELEFON_HINWEIS = "Nur für die Einsatzleitung, wenn die App nicht erreichbar ist."
     /** Satz auf der Seite „Profil“, wohin die Daten gehen. */
     const val PROFIL_HINWEIS =
-        "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
+        "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
     const val SPEICHERN = "Speichern"
     /** Band am Zuhause mit `Freischaltung.BEANTRAGT`. */
     const val WARTET_AUF_FREISCHALTUNG = "Wartet auf Freischaltung durch deine Organisation"
