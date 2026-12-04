@@ -938,8 +938,13 @@ Herleitung in
   Hub an ELW `helfer_meldungen`, `helfer_entscheid_quittungen`, `helfer_positionen`; ELW an Hub
   `helfer_meldung_quittungen`, `helfer_entscheide`, `helfer_positionen_gewuenscht`. Quittiert
   wird eine Meldung über ihre `id` (= `helfer_vermittlung_ausgang.id`), ein Entscheid über seine
-  `ferne_kennung`; bis dahin bleibt der Eintrag im Ausgang. Die Tabelle
-  `helfer_vermittlung_ausgang` steht in `spiegel::art::AUSGENOMMEN`.
+  `ferne_kennung`; bis dahin bleibt der Eintrag im Ausgang. Quittiert wird nur, was ein erneuter
+  Versuch nicht ändert; ein Constraint- oder Spiegelschutz-409 bleibt offen wie ein 5xx
+  (`vermittlung::is_fachlich_abgelehnt`, LLH-2409). Ein Entscheid `aktiv` gilt am Hub sofort;
+  Ziel oder Person, die dort noch nicht gespiegelt sind, bleiben leer und stehen bis zum
+  Nachholen in `geraet_kopplung.vermittlung_quittiert` der vermittelten Kopplung
+  (`hub::hole_nach`). Die Tabelle `helfer_vermittlung_ausgang` steht in
+  `spiegel::art::AUSGENOMMEN`.
 - **Unterschriftsschlüssel** (`auth::unterschrift`) liegen getrennt von `webauthn_credential` und
   haben einen eigenen User-Handle: der Anmeldeweg liest sie nie. Neue Schlüssel nimmt eine
   gekoppelte Instanz nur mit Gegenzeichnung eines bekannten an (`repo::accept_lieferungen`); wer ein

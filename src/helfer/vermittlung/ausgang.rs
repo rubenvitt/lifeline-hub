@@ -2,14 +2,15 @@
 //! ELW, das den Einsatz führt. Der Hub stellt sie im Abgleich zu (`helfer_meldungen`, älteste
 //! zuerst) und löscht eine Meldung erst, wenn das ELW sie quittiert (`helfer_meldung_quittungen`).
 //! Je Einsatz stehen höchstens [`AUSGANG_JE_EINSATZ_MAX`] offen; was älter als
-//! [`AUSGANG_ALTER_MAX`] ist, löscht der Takt ohne Zustellung, außer `raus` und `abgemeldet`.
+//! [`AUSGANG_ALTER_MAX`] ist, löscht der Takt ohne Zustellung, außer `raus` und `abgemeldet`;
+//! alles einer nicht mehr aktiven Instanzkopplung löscht er gleich.
 //! Zugestellt wird nur, solange die Instanzkopplung den Spiegel trägt
 //! (`hub::spiegel_traegt_sql`); `raus` und `abgemeldet` gehen immer.
 
 use super::{
     is_daten_klein, is_kennung_gueltig, HelferMeldung, MeldungArt, AUSGANG_ALTER_MAX,
     AUSGANG_JE_EINSATZ_MAX, GRUND_AUSGANG_VOLL, HELFER_DATEN_BYTES_MAX, HELFER_MELDUNGEN_BYTES_MAX,
-    HELFER_MELDUNGEN_MAX,
+    HELFER_MELDUNGEN_JE_KENNUNG_MAX, HELFER_MELDUNGEN_MAX,
 };
 use crate::error::AppError;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -93,10 +94,14 @@ struct AusgangZeile {
 }
 
 /// Die offenen Meldungen an eine Instanzkopplung, aufsteigend nach `id`: höchstens
-/// [`HELFER_MELDUNGEN_MAX`] und so viele, wie in `min(rest, HELFER_MELDUNGEN_BYTES_MAX)` Bytes
-/// passen (je Meldung ihr JSON und ein Komma). Die erste, die nicht passt, beendet die Liste,
-/// damit die Reihenfolge hält. Eine Zeile, die das ELW ablehnen müsste, bleibt aus und verfällt
-/// mit [`AUSGANG_ALTER_MAX`]. Trägt die Instanzkopplung den Spiegel nicht mehr (Org-Zuordnung
+/// [`HELFER_MELDUNGEN_MAX`], je Helfer-Kopplung höchstens [`HELFER_MELDUNGEN_JE_KENNUNG_MAX`]
+/// (`raus` und `abgemeldet` immer, LLH-2409), und so viele, wie in
+/// `min(rest, HELFER_MELDUNGEN_BYTES_MAX)` Bytes passen (je Meldung ihr JSON und ein Komma). Die
+/// erste, die nicht passt, beendet die Liste, damit die Reihenfolge hält. Das Fenster je Kennung
+/// hält die Reihenfolge ebenso: Es schneidet nur die späteren Meldungen einer Kopplung ab, und
+/// die warteten am ELW ohnehin hinter einer offenen. So belegt eine hängende Kopplung nicht den
+/// Platz der übrigen. Eine Zeile, die das ELW ablehnen müsste, bleibt aus und verfällt mit
+/// [`AUSGANG_ALTER_MAX`]. Trägt die Instanzkopplung den Spiegel nicht mehr (Org-Zuordnung
 /// widerrufen, Spiegel beendet, Kopplung nicht aktiv), gehen nur noch `raus` und `abgemeldet`
 /// hinaus: Sie verraten nichts über die Kraft und beenden die ferne Kopplung am ELW.
 pub async fn list_offene(
@@ -105,14 +110,18 @@ pub async fn list_offene(
     rest: usize,
 ) -> Result<Vec<HelferMeldung>, AppError> {
     let zeilen: Vec<AusgangZeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT a.id, a.ferne_kennung, e.kennung AS einsatz, a.art, a.daten, a.erstellt_at \
-         FROM helfer_vermittlung_ausgang a JOIN einsatz e ON e.id = a.einsatz_id \
-         WHERE a.instanz_kopplung_id = ? AND e.kennung IS NOT NULL \
-           AND (a.art IN ('raus', 'abgemeldet') OR {}) \
-         ORDER BY a.id LIMIT ?",
+        "SELECT id, ferne_kennung, einsatz, art, daten, erstellt_at FROM ( \
+           SELECT a.id, a.ferne_kennung, e.kennung AS einsatz, a.art, a.daten, a.erstellt_at, \
+                  ROW_NUMBER() OVER (PARTITION BY a.ferne_kennung ORDER BY a.id) AS nr \
+           FROM helfer_vermittlung_ausgang a JOIN einsatz e ON e.id = a.einsatz_id \
+           WHERE a.instanz_kopplung_id = ? AND e.kennung IS NOT NULL \
+             AND (a.art IN ('raus', 'abgemeldet') OR {})) \
+         WHERE nr <= ? OR art IN ('raus', 'abgemeldet') \
+         ORDER BY id LIMIT ?",
         super::hub::spiegel_traegt_sql("a.einsatz_id", "a.instanz_kopplung_id")
     )))
     .bind(instanz_kopplung_id)
+    .bind(i64::try_from(HELFER_MELDUNGEN_JE_KENNUNG_MAX).unwrap_or(i64::MAX))
     .bind(i64::try_from(HELFER_MELDUNGEN_MAX).unwrap_or(i64::MAX))
     .fetch_all(pool)
     .await?;
@@ -186,11 +195,15 @@ pub async fn delete_fuer_kopplung(
     Ok(())
 }
 
-/// Löscht Meldungen, die älter als [`AUSGANG_ALTER_MAX`] sind, ohne Zustellung (Takt in
-/// `geraet::ablauf`). Liefert die Zahl. `raus` und `abgemeldet` bleiben bis zur Quittung: Eine
-/// bestätigte Kopplung läuft am ELW bis zu 72 h, und ohne die Meldung bliebe dort eine entlassene
-/// Kraft aktiv. Je Kopplung gibt es höchstens eine; sie fallen mit der Kopplung
-/// ([`delete_fuer_kopplung`]), der Instanzkopplung oder dem Einsatz.
+/// Löscht Meldungen ohne Zustellung (Takt in `geraet::ablauf`) und liefert die Zahl:
+///
+/// - jede, deren Instanzkopplung nicht mehr `aktiv` ist (LLH-2409): Über sie geht kein Abgleich
+///   mehr, und ein Widerruf ist endgültig. Sonst blieben `raus` und `abgemeldet` bis zum Löschen
+///   des Einsatzes liegen, wenn die Kopplung am Hub schon vorher geendet hatte.
+/// - sonst jede, die älter als [`AUSGANG_ALTER_MAX`] ist, außer `raus` und `abgemeldet`: Die
+///   bleiben bis zur Quittung, denn eine bestätigte Kopplung läuft am ELW bis zu 72 h, und ohne
+///   die Meldung bliebe dort eine entlassene Kraft aktiv. Je Kopplung gibt es höchstens eine; sie
+///   fallen mit der Kopplung ([`delete_fuer_kopplung`]), der Instanzkopplung oder dem Einsatz.
 pub async fn delete_veraltet(pool: &SqlitePool) -> Result<u64, AppError> {
     let alter = chrono::Duration::from_std(AUSGANG_ALTER_MAX)
         .map_err(|e| AppError::Internal(e.to_string()))?;
@@ -198,7 +211,9 @@ pub async fn delete_veraltet(pool: &SqlitePool) -> Result<u64, AppError> {
     crate::write_retry!(pool, |conn| {
         let r = sqlx::query(
             "DELETE FROM helfer_vermittlung_ausgang \
-             WHERE erstellt_at < ? AND art NOT IN ('raus', 'abgemeldet')",
+             WHERE (erstellt_at < ? AND art NOT IN ('raus', 'abgemeldet')) \
+                OR NOT EXISTS (SELECT 1 FROM instanz_kopplung ik \
+                               WHERE ik.id = instanz_kopplung_id AND ik.zustand = 'aktiv')",
         )
         .bind(&grenze)
         .execute(&mut *conn)
@@ -367,6 +382,94 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(uebrig, [raus, abgemeldet, neu], "nur {alt} ist verfallen");
+    }
+
+    /// LLH-2409: Ist die Instanzkopplung nicht mehr aktiv, löscht der Takt auch `raus` und
+    /// `abgemeldet`, ohne auf ihr Alter zu warten; die Zeilen einer aktiven bleiben.
+    #[tokio::test]
+    async fn takt_loescht_abmeldungen_einer_widerrufenen_instanzkopplung() {
+        let (pool, einsatz) = grundlage().await;
+        let bleibt: Vec<i64> = vec![
+            zeile(&pool, 1, einsatz, "raus").await,
+            zeile(&pool, 1, einsatz, "pausiert").await,
+        ];
+        for art in ["raus", "abgemeldet", "pausiert"] {
+            zeile(&pool, 2, einsatz, art).await;
+        }
+        assert_eq!(delete_veraltet(&pool).await.unwrap(), 0, "beide aktiv");
+        sqlx::query("UPDATE instanz_kopplung SET zustand = 'widerrufen' WHERE id = 2")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(delete_veraltet(&pool).await.unwrap(), 3);
+        let uebrig: Vec<i64> =
+            sqlx::query_scalar("SELECT id FROM helfer_vermittlung_ausgang ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            uebrig, bleibt,
+            "nur die der aktiven Instanzkopplung bleiben"
+        );
+    }
+
+    /// Eine Zeile mit eigener Kennung (Helfer-Kopplung).
+    async fn zeile_von(pool: &SqlitePool, einsatz: i64, kennung: &str, art: &str) -> i64 {
+        sqlx::query_scalar(
+            "INSERT INTO helfer_vermittlung_ausgang \
+             (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+             VALUES (1, ?, 7, ?, ?, '{}') RETURNING id",
+        )
+        .bind(einsatz)
+        .bind(kennung)
+        .bind(art)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// LLH-2409: Hängen die Meldungen einer Kopplung (mehr als `HELFER_MELDUNGEN_MAX`), kommt
+    /// eine spätere Meldung eines anderen Helfers trotzdem mit, und eine Abmeldung der hängenden
+    /// Kopplung auch. Die Grenze über alle bleibt.
+    #[tokio::test]
+    async fn haengende_kopplung_blockiert_andere_helfer_nicht() {
+        let (pool, einsatz) = grundlage().await;
+        let a = "00000000-0000-4000-8000-00000000000a";
+        let b = "00000000-0000-4000-8000-00000000000b";
+        let mut von_a = Vec::new();
+        for _ in 0..HELFER_MELDUNGEN_MAX + 5 {
+            von_a.push(zeile_von(&pool, einsatz, a, "pausiert").await);
+        }
+        let raus_a = zeile_von(&pool, einsatz, a, "raus").await;
+        let von_b = zeile_von(&pool, einsatz, b, "pausiert").await;
+
+        let liste = list_offene(&pool, 1, usize::MAX).await.unwrap();
+        let ids: Vec<i64> = liste.iter().map(|m| m.id).collect();
+        let mut erwartet = von_a[..HELFER_MELDUNGEN_JE_KENNUNG_MAX].to_vec();
+        erwartet.extend([raus_a, von_b]);
+        assert_eq!(
+            ids, erwartet,
+            "die ersten Meldungen von A in Reihenfolge, die Abmeldung von A und die Meldung von B"
+        );
+
+        // Die Grenze über alle Kopplungen bleibt: 250 Helfer mit je einer Meldung.
+        sqlx::query("DELETE FROM helfer_vermittlung_ausgang")
+            .execute(&pool)
+            .await
+            .unwrap();
+        for i in 0..HELFER_MELDUNGEN_MAX + 50 {
+            zeile_von(
+                &pool,
+                einsatz,
+                &format!("00000000-0000-4000-8000-{i:012}"),
+                "pausiert",
+            )
+            .await;
+        }
+        assert_eq!(
+            list_offene(&pool, 1, usize::MAX).await.unwrap().len(),
+            HELFER_MELDUNGEN_MAX
+        );
     }
 
     /// Ergänzend: `einreihen` schreibt nur für eine vermittelte Kopplung, und zu große Daten

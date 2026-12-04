@@ -1095,41 +1095,243 @@ async fn doppelter_entscheid_ist_harmlos() {
     assert_eq!(bestaetigt, 1, "ein Zustand, eine Spur");
 }
 
-/// Review Focus 4: Ein Ziel, das am Hub noch nicht gespiegelt ist, wird nicht quittiert und
-/// ändert nichts; nie ein falsches Ziel. Mit einem übersetzbaren Ziel wird quittiert.
-#[tokio::test]
-async fn unbekanntes_ziel_wartet() {
-    let _g = NACHEINANDER.lock().await;
-    let l = lage().await;
-    let (_, gid) = angemeldet_am_elw(&l).await;
-    let kopplung = kopplung_am_hub(&l).await;
-    let unbekannt = entscheid_bestaetigt(&l, gid, "999999").await;
-    let gueltig = entscheid_bestaetigt(&l, gid, &l.einheiten[1].0.to_string()).await;
+/// Eine Runde der Entscheide ohne Übernahme der Spiegeldaten: Das ELW sammelt seine Entscheide,
+/// der Hub wendet sie an, das ELW merkt sich die Quittungen. So kommt ein Entscheid am Hub an,
+/// bevor die Zeilen, auf die er verweist, gespiegelt sind. Liefert die Quittungen.
+async fn entscheide_vor_der_uebernahme(l: &Lage) -> Vec<String> {
+    let kopplung_elw = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let entscheide = fern::sammle_entscheide(&l.elw.pool, &kopplung_elw)
+        .await
+        .unwrap();
+    assert!(!entscheide.is_empty(), "das ELW hat etwas entschieden");
+    let kopplung = kopplung_am_hub(l).await;
     // Der Pool der Testinstanz hat eine Verbindung: sie gilt nur für den Aufruf.
     let mut conn = l.hub.pool.acquire().await.unwrap();
-    let q = hub::wende_entscheide_an(&mut conn, &kopplung, &[unbekannt])
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, &entscheide)
         .await
         .unwrap();
     drop(conn);
-    assert!(q.is_empty(), "keine Quittung: {q:?}");
+    fern::merke_quittiert(&l.elw.pool, &kopplung_elw, &entscheide, &q)
+        .await
+        .unwrap();
+    q
+}
+
+/// `(person_id, laeuft_ab_at)` der vermittelten Kopplung `id` am Hub.
+async fn person_und_ablauf_am_hub(l: &Lage, id: i64) -> (Option<i64>, String) {
+    sqlx::query_as("SELECT person_id, laeuft_ab_at FROM geraet_kopplung WHERE id = ?")
+        .bind(id)
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap()
+}
+
+/// LLH-2409, Punkt 1 (Entscheidung Ruben 04.12.2026, „Zustand übernehmen, Rest nachholen“): Die
+/// Leitung bestätigt am ELW mit einer neu aufgenommenen Kraft, deren Spiegelzeile am Hub noch
+/// fehlt. Der Hub übernimmt Zustand und Ablauf sofort und quittiert; `person_id` bleibt leer statt
+/// falsch. Sobald die Spiegelzeile da ist, trägt der nächste Abgleich die Person nach, ohne dass
+/// das ELW den Entscheid noch einmal schickt.
+#[tokio::test]
+async fn bestaetigung_ohne_gespiegelte_person_gilt_sofort_und_holt_die_person_nach() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(
+        &l,
+        gid,
+        json!({"admit": {"strength_position": "mannschaft"}}),
+    )
+    .await;
+    let (person_elw, ab_elw): (i64, String) =
+        sqlx::query_as("SELECT person_id, laeuft_ab_at FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    let h = am_hub(&l, gid).await;
+    let (_, ab_vorher) = person_und_ablauf_am_hub(&l, h.id).await;
+    assert_ne!(ab_vorher, ab_elw, "die Bestätigung verlängert");
+
+    let q = entscheide_vor_der_uebernahme(&l).await;
+    assert_eq!(q, vec![h.ferne_kennung.clone()], "quittiert");
+    let h = am_hub(&l, gid).await;
+    assert_eq!(h.helfer_zustand, "aktiv", "{h:?}");
+    assert_eq!(
+        h.einheit_id,
+        Some(l.einheiten[0].1),
+        "das Ziel ist abbildbar"
+    );
+    assert_eq!(
+        person_und_ablauf_am_hub(&l, h.id).await,
+        (None, ab_elw.clone()),
+        "Ablauf wie am ELW, die Person noch leer"
+    );
+    let (s, v) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        (&v["state"], &v["expires_at"]),
+        (&json!("aktiv"), &json!(ab_elw)),
+        "{v}"
+    );
+
+    // Die Spiegelzeile der Kraft kommt mit dem nächsten Abgleich; der Entscheid ist quittiert und
+    // geht nicht noch einmal.
+    let kopplung_elw = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    assert!(
+        fern::sammle_entscheide(&l.elw.pool, &kopplung_elw)
+            .await
+            .unwrap()
+            .is_empty(),
+        "nichts mehr zu senden"
+    );
+    durchlauf(&l.elw).await;
+    let person_hub = am_spiegel(&l, "einsatz_personal", person_elw).await;
+    assert_eq!(
+        person_und_ablauf_am_hub(&l, h.id).await,
+        (Some(person_hub), ab_elw),
+        "die Person ist nachgetragen"
+    );
+    let offen: Option<String> =
+        sqlx::query_scalar("SELECT vermittlung_quittiert FROM geraet_kopplung WHERE id = ?")
+            .bind(h.id)
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(offen, None, "nichts mehr offen");
+}
+
+/// Review Focus 4 mit LLH-2409: Die Leitung bestätigt am ELW auf eine Einheit, die am Hub noch
+/// nicht gespiegelt ist. Der Hub wird sofort `aktiv`, das bisherige Ziel (der Wunsch des Geräts)
+/// fällt weg statt falsch stehen zu bleiben, und der nächste Abgleich trägt das richtige nach.
+#[tokio::test]
+async fn ungespiegeltes_ziel_bleibt_leer_und_wird_nachgeholt() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    assert_eq!(am_hub(&l, gid).await.einheit_id, Some(l.einheiten[0].1));
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/units", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({ "name": "Trupp 3" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let neu_elw = v["id"].as_i64().unwrap();
+    bestaetigen_elw(&l, gid, json!({"target": {"kind": "unit", "id": neu_elw}})).await;
+
+    let q = entscheide_vor_der_uebernahme(&l).await;
+    assert_eq!(q.len(), 1, "quittiert: {q:?}");
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        (h.helfer_zustand.as_str(), h.einheit_id),
+        ("aktiv", None),
+        "aktiv, Ziel leer statt falsch"
+    );
+
+    durchlauf(&l.elw).await;
+    let neu_hub = am_spiegel(&l, "einsatz_einheit", neu_elw).await;
+    let h = am_hub(&l, gid).await;
+    assert_eq!(
+        (h.helfer_zustand.as_str(), h.einheit_id),
+        ("aktiv", Some(neu_hub)),
+        "das Ziel ist nachgetragen"
+    );
+}
+
+/// LLH-2409, Punkt 6: Ein unbestätigter Stand geht vom ELW nicht hinaus, und ein Hub, dem ein
+/// anderes ELW ihn doch schickt, quittiert ihn, ohne den Zielwunsch des Geräts zu ändern. Vor der
+/// Bestätigung ändert nur das Gerät sein Ziel; das andere Ziel der Leitung kommt mit `aktiv`.
+#[tokio::test]
+async fn unbestaetigter_stand_aendert_das_ziel_am_hub_nicht() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    let kopplung_elw = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    assert!(
+        fern::sammle_entscheide(&l.elw.pool, &kopplung_elw)
+            .await
+            .unwrap()
+            .is_empty(),
+        "unbestätigt: kein Entscheid"
+    );
+    let mut e = entscheid_bestaetigt(&l, gid, &l.einheiten[1].0.to_string()).await;
+    e.daten["zustand"] = json!("unbestaetigt");
+    e.art = "ziel_gesetzt".into();
+    let kopplung = kopplung_am_hub(&l).await;
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+        .await
+        .unwrap();
+    drop(conn);
+    assert_eq!(q, vec![e.kennung.clone()]);
     let h = am_hub(&l, gid).await;
     assert_eq!(
         (h.helfer_zustand.as_str(), h.einheit_id),
         ("unbestaetigt", Some(l.einheiten[0].1)),
-        "unverändert"
+        "der Wunsch des Geräts bleibt"
     );
+}
 
+/// LLH-2409, Punkt 7: Scheitert ein Entscheid an einem Constraint (hier der Teilindex
+/// `ux_helfer_ortung_einheit` gegen eine Kopplung, die keine vermittelte ist), ist das technisch:
+/// keine Quittung, das ELW schickt ihn wieder. Ist der Konflikt weg, wird er angewendet.
+#[tokio::test]
+async fn technischer_konflikt_bleibt_offen() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    // Eine zweite Kopplung hält am Hub die Ortung der Einheit, ohne vermittelt zu sein.
+    let key2 = helfergeraet(&l.hub).await;
+    beitreten(&l, &key2, l.einheiten[0].1).await;
+    let andere: i64 = sqlx::query_scalar(
+        "SELECT MAX(id) FROM geraet_kopplung WHERE ansicht = 'helfer' AND vermittelt_an IS NOT NULL",
+    )
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE geraet_kopplung SET vermittelt_an = NULL, ortungsgeraet = 1, \
+         helfer_zustand = 'aktiv' WHERE id = ?",
+    )
+    .bind(andere)
+    .execute(&l.hub.pool)
+    .await
+    .unwrap();
+    let mut e = entscheid_bestaetigt(&l, gid, &l.einheiten[0].0.to_string()).await;
+    e.daten["ortungsgeraet"] = json!(true);
+    let kopplung = kopplung_am_hub(&l).await;
     let mut conn = l.hub.pool.acquire().await.unwrap();
-    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&gueltig))
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
         .await
         .unwrap();
     drop(conn);
-    assert_eq!(q, vec![gueltig.kennung.clone()]);
-    let h = am_hub(&l, gid).await;
-    assert_eq!(
-        (h.helfer_zustand.as_str(), h.einheit_id),
-        ("aktiv", Some(l.einheiten[1].1))
+    assert!(
+        q.is_empty(),
+        "der 409 aus dem Index wird nicht quittiert: {q:?}"
     );
+    assert_eq!(am_hub(&l, gid).await.helfer_zustand, "unbestaetigt");
+
+    sqlx::query("UPDATE geraet_kopplung SET ortungsgeraet = 0 WHERE id = ?")
+        .bind(andere)
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+        .await
+        .unwrap();
+    drop(conn);
+    assert_eq!(q, vec![e.kennung.clone()]);
+    let h = am_hub(&l, gid).await;
+    assert!(h.ortungsgeraet && h.helfer_zustand == "aktiv", "{h:?}");
 }
 
 /// Review Focus 2: Das Ortungsgerät wechselt am ELW zwischen zwei Helfern derselben Einheit; beide
@@ -1450,13 +1652,15 @@ async fn pause_am_hub_pausiert_am_elw() {
 }
 
 /// Review Focus 1: Am Hub geht „Auch Personen orten“ aus, während der Spiegel läuft. Der Schalter
-/// wirkt, der Spiegel bleibt unberührt, und der nächste Abgleich läuft.
+/// wirkt (gespeichert, die nächste Personenposition der App wird abgewiesen), der Spiegel bleibt
+/// unberührt (die Personenzeile am Hub wie vorher, die Position am ELW bleibt), und der nächste
+/// Abgleich läuft (eine neue Einheit des ELW kommt im Spiegel an).
 #[tokio::test]
 async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
     let _g = NACHEINANDER.lock().await;
     let l = lage().await;
     ortung_an(&l, true).await;
-    let (_cookie, gid) = ortend_bestaetigt(
+    let (cookie, gid) = ortend_bestaetigt(
         &l,
         true,
         json!({"admit": {"strength_position": "mannschaft"}}),
@@ -1467,30 +1671,19 @@ async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
         .fetch_one(&l.elw.pool)
         .await
         .unwrap();
-    let person_hub: i64 = sqlx::query_scalar(
-        "SELECT CAST(lokaler_schluessel AS INTEGER) FROM spiegel_herkunft \
-         WHERE einsatz_id = ? AND art = 'einsatz_personal' AND fremder_schluessel = ?",
-    )
-    .bind(l.spiegel)
-    .bind(person_elw.to_string())
-    .fetch_one(&l.hub.pool)
-    .await
-    .unwrap();
-    // Eine offene Helfer-Kopplung am Hub, die eine Person des Spiegels hält. Kein Weg am Hub legt
-    // sie heute so an (die vermittelte Kopplung trägt keine Person); direkt gesetzt, damit die
-    // Auswahl der Personen den Spiegel ausschließen muss.
-    sqlx::query("UPDATE geraet_kopplung SET person_id = ? WHERE id = ?")
-        .bind(person_hub)
-        .bind(am_hub(&l, gid).await.id)
-        .execute(&l.hub.pool)
-        .await
-        .unwrap();
-    let stand_vorher: i64 =
-        sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
-            .bind(l.spiegel)
-            .fetch_one(&l.hub.pool)
-            .await
-            .unwrap();
+    let person_hub = am_spiegel(&l, "einsatz_personal", person_elw).await;
+    // Die offene vermittelte Kopplung am Hub hält die Person des Spiegels (Entscheid mit
+    // `person_verweis`); die Auswahl der Personen muss den Spiegel also ausschließen.
+    let h = am_hub(&l, gid).await;
+    let (person_am_hub, _) = person_und_ablauf_am_hub(&l, h.id).await;
+    assert_eq!(person_am_hub, Some(person_hub));
+    let (s, v) = position_am_hub(&l, &cookie, 50.1, 8.6).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    let position_elw = position_von(&l.elw.pool, "einsatz_personal", person_elw).await;
+    assert_eq!(position_elw.0, Some(50.1), "die Person ist am ELW geortet");
+    let spiegelzeile_vorher = position_von(&l.hub.pool, "einsatz_personal", person_hub).await;
 
     let (s, v) = common::anfrage_json(
         &l.hub.app,
@@ -1500,7 +1693,28 @@ async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
         Some(&json!({"ortung_personen": false})),
     )
     .await;
-    assert!(s.is_success(), "{s} {v}");
+    assert!(
+        s.is_success(),
+        "der Schalter scheitert nicht am Spiegel: {s} {v}"
+    );
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "GET", "/api/org-settings", &l.hub.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["ortung_personen"], false,
+        "der Schalter ist gespeichert: {v}"
+    );
+    let (s, v) = position_am_hub(&l, &cookie, 50.2, 8.7).await;
+    assert_eq!(
+        s,
+        StatusCode::FORBIDDEN,
+        "ohne Personenortung nimmt der Hub keine Personenposition mehr an: {v}"
+    );
+    assert_eq!(
+        position_von(&l.hub.pool, "einsatz_personal", person_hub).await,
+        spiegelzeile_vorher,
+        "die Personenzeile des Spiegels ist unberührt"
+    );
 
     let (s, v) = common::anfrage_json(
         &l.elw.app,
@@ -1511,18 +1725,20 @@ async fn ortung_aus_am_hub_bei_laufendem_spiegel() {
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
+    let trupp3 = v["id"].as_i64().unwrap();
     lifeline_hub::instanz::spiegel::takt::durchlauf(&l.elw.pool, Some(&l.elw.app), true)
         .await
         .expect("der Abgleich läuft");
-    let stand_nachher: i64 =
-        sqlx::query_scalar("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = ?")
-            .bind(l.spiegel)
-            .fetch_one(&l.hub.pool)
-            .await
-            .unwrap();
-    assert!(
-        stand_nachher > stand_vorher,
-        "der Spiegelstand wächst: {stand_vorher} → {stand_nachher}"
+    am_spiegel(&l, "einsatz_einheit", trupp3).await;
+    assert_eq!(
+        position_von(&l.elw.pool, "einsatz_personal", person_elw).await,
+        position_elw,
+        "die Position am ELW bleibt; sie gehört der führenden Instanz"
+    );
+    assert_eq!(
+        position_von(&l.hub.pool, "einsatz_personal", person_hub).await,
+        spiegelzeile_vorher,
+        "die Übernahme spiegelt den Stand des ELW"
     );
 }
 
@@ -2705,4 +2921,468 @@ async fn beendete_kopplung_am_hub_reiht_abmeldung_neu_ein() {
         "das ELW beendet die ferne Kopplung"
     );
     assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
+}
+
+// ── Restpunkte aus dem Review (LLH-2409) ────────────────────────────────────────────────────
+
+/// Die Kopplungsspur am Hub schreibt das Ende `ereignis` für die vermittelte Kopplung `id`, wie es
+/// ein Widerruf ohne handelnde Person täte (verwaist, Org-Widerruf), und leert ihren Ausgang.
+async fn am_hub_widerrufen(l: &Lage, id: i64) {
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    assert!(lifeline_hub::geraet::repo::beenden(
+        &mut conn,
+        id,
+        None,
+        lifeline_hub::geraet::repo::KopplungEreignis::Widerrufen,
+    )
+    .await
+    .unwrap());
+    sqlx::query("DELETE FROM helfer_vermittlung_ausgang WHERE kopplung_id = ?")
+        .bind(id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+}
+
+/// `art` der Meldungen im Ausgang des Hubs zur vermittelten Kopplung `id`, älteste zuerst.
+async fn ausgang_von(l: &Lage, id: i64) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT art FROM helfer_vermittlung_ausgang WHERE kopplung_id = ? ORDER BY id",
+    )
+    .bind(id)
+    .fetch_all(&l.hub.pool)
+    .await
+    .unwrap()
+}
+
+/// LLH-2409, Punkt 3: Die Selbstheilung (`abgemeldet` neu einreihen) greift nur, wenn das Gerät
+/// die Kopplung am Hub selbst beendet hat und keine Abmeldung mehr im Ausgang steht; eine andere
+/// offene Meldung hält sie nicht auf. Hat der Hub sie widerrufen, schweigt er, damit das ELW
+/// nicht „abgemeldet“ statt des echten Grunds ins ETB schreibt.
+#[tokio::test]
+async fn selbstheilung_nur_nach_abmeldung_durch_das_geraet() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kopplung = kopplung_am_hub(&l).await;
+
+    // Am Hub widerrufen, am ELW noch aktiv: kein `abgemeldet`.
+    let (_, gid, hub_id) = bestaetigt(&l).await;
+    am_hub_widerrufen(&l, hub_id).await;
+    let mut e = entscheid_bestaetigt(&l, gid, &l.einheiten[0].0.to_string()).await;
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    let q = hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+        .await
+        .unwrap();
+    drop(conn);
+    assert_eq!(q, vec![e.kennung.clone()], "quittiert");
+    assert!(
+        ausgang_von(&l, hub_id).await.is_empty(),
+        "nichts eingereiht"
+    );
+
+    // Vom Gerät beendet, die Abmeldung verloren, eine Zieländerung noch offen: `abgemeldet`.
+    let (cookie, gid, hub_id) = bestaetigt(&l).await;
+    sqlx::query(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         SELECT vermittelt_an, einsatz_id, id, ferne_kennung, 'pausiert', '{}' \
+         FROM geraet_kopplung WHERE id = ?",
+    )
+    .bind(hub_id)
+    .execute(&l.hub.pool)
+    .await
+    .unwrap();
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    sqlx::query("DELETE FROM helfer_vermittlung_ausgang WHERE kopplung_id = ? AND art = 'raus'")
+        .bind(hub_id)
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    e = entscheid_bestaetigt(&l, gid, &l.einheiten[0].0.to_string()).await;
+    let mut conn = l.hub.pool.acquire().await.unwrap();
+    hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+        .await
+        .unwrap();
+    // Steht die Abmeldung schon im Ausgang, kommt keine zweite.
+    hub::wende_entscheide_an(&mut conn, &kopplung, std::slice::from_ref(&e))
+        .await
+        .unwrap();
+    drop(conn);
+    assert_eq!(ausgang_von(&l, hub_id).await, ["pausiert", "abgemeldet"]);
+}
+
+/// LLH-2409, Punkt 5: Das ELW liest für seine Entscheide keine abgelaufene offene Kopplung und
+/// keine an einem geschlossenen Einsatz.
+#[tokio::test]
+async fn entscheide_lassen_abgelaufene_und_geschlossene_aus() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (_, gid) = angemeldet_am_elw(&l).await;
+    bestaetigen_elw(&l, gid, json!({})).await;
+    let kopplung_elw = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let anzahl = || async {
+        fern::sammle_entscheide(&l.elw.pool, &kopplung_elw)
+            .await
+            .unwrap()
+            .len()
+    };
+    assert_eq!(anzahl().await, 1, "die Bestätigung geht hinaus");
+    let ablauf: String =
+        sqlx::query_scalar("SELECT laeuft_ab_at FROM geraet_kopplung WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    sqlx::query(
+        "UPDATE geraet_kopplung SET laeuft_ab_at = datetime('now', '-1 minute') WHERE id = ?",
+    )
+    .bind(gid)
+    .execute(&l.elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(anzahl().await, 0, "abgelaufen");
+    sqlx::query("UPDATE geraet_kopplung SET laeuft_ab_at = ? WHERE id = ?")
+        .bind(&ablauf)
+        .bind(gid)
+        .execute(&l.elw.pool)
+        .await
+        .unwrap();
+    assert_eq!(anzahl().await, 1);
+
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/close", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    assert_eq!(anzahl().await, 0, "der Einsatz ist geschlossen");
+}
+
+/// LLH-2409, Punkt 8: Nennt das ELW die Fähigkeit beim Melden nicht, merkt der Hub das und stellt
+/// keine Meldung zu, auch wenn beide Seiten sie verarbeiten könnten; mit der Fähigkeit wieder.
+#[tokio::test]
+async fn hub_ohne_faehigkeit_des_elw_liefert_nicht_aus() {
+    let _g = NACHEINANDER.lock().await;
+    let (hub, elw, kopplung, spiegel) = gespiegelt().await;
+    ausgangszeile(&hub, kopplung, spiegel).await;
+    helfer_vermittlung_fuer_tests(false);
+    melden(&elw).await;
+    helfer_vermittlung_fuer_tests(true);
+    let an: bool =
+        sqlx::query_scalar("SELECT gegenueber_helfer_vermittlung <> 0 FROM instanz_kopplung")
+            .fetch_one(&hub.pool)
+            .await
+            .unwrap();
+    assert!(!an, "der Hub kennt die Fähigkeit des ELW nicht mehr");
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+        .await
+        .unwrap();
+    assert_eq!(
+        ausgang(&hub).await,
+        1,
+        "nicht zugestellt (das ELW hätte quittiert)"
+    );
+
+    melden(&elw).await;
+    lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+        .await
+        .unwrap();
+    assert_eq!(
+        ausgang(&hub).await,
+        0,
+        "mit der Fähigkeit zugestellt und quittiert"
+    );
+}
+
+/// LLH-2409, Punkt 10: Tritt dasselbe Helfergerät am Hub erneut bei, endet seine alte vermittelte
+/// Kopplung; das ELW beendet die ferne und legt die neue an.
+#[tokio::test]
+async fn neues_beitreten_beendet_die_alte_vermittelte_kopplung() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let alt = beitreten(&l, &key, l.einheiten[0].1).await;
+    durchlauf(&l.elw).await;
+    let alt_elw = ferne(&l.elw).await.last().unwrap().0;
+    let alt_hub = am_hub(&l, alt_elw).await.id;
+
+    let neu = beitreten(&l, &key, l.einheiten[1].1).await;
+    assert!(
+        ende_von(&l.hub.pool, alt_hub).await.0,
+        "die alte ist am Hub beendet"
+    );
+    assert_eq!(ausgang_von(&l, alt_hub).await, ["abgemeldet"]);
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &alt, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    durchlauf(&l.elw).await;
+    let f = ferne(&l.elw).await;
+    assert_eq!(f.len(), 2, "{f:?}");
+    assert_eq!(f[0].0, alt_elw);
+    assert!(f[0].3, "die alte ferne Kopplung ist beendet: {f:?}");
+    assert!(!f[1].3, "die neue läuft: {f:?}");
+    assert_eq!(f[1].2, Some(l.einheiten[1].0), "mit dem neuen Ziel");
+    assert_eq!(ausgang(&l.hub).await, 0, "beides quittiert");
+    let (s, v) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &neu, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// LLH-2409, Punkt 11: Abmelden (Logout) geht auch, wenn der Ausgang des Einsatzes voll ist, und
+/// die Abmeldung wird über der Grenze eingereiht.
+#[tokio::test]
+async fn abmelden_ueber_der_grenze_wird_eingereiht() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let cookie = beitreten(&l, &key, l.einheiten[0].1).await;
+    let kopplung = kopplung_am_hub(&l).await;
+    let max = lifeline_hub::helfer::vermittlung::AUSGANG_JE_EINSATZ_MAX as i64;
+    sqlx::query(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) \
+         SELECT ?, ?, 0, '00000000-0000-4000-8000-000000000000', 'pausiert', '{}' FROM n",
+    )
+    .bind(max - ausgang_im_einsatz(&l).await)
+    .bind(kopplung.id)
+    .bind(l.spiegel)
+    .execute(&l.hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(ausgang_im_einsatz(&l).await, max, "voll");
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "PUT",
+        "/api/devices/me",
+        &cookie,
+        Some(&json!({"target": {"kind": "unit", "id": l.einheiten[1].1}})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{v}");
+
+    let (s, v) = common::anfrage_json(&l.hub.app, "POST", "/api/auth/logout", &cookie, None).await;
+    assert!(s.is_success(), "{s} {v}");
+    assert_eq!(
+        ausgang_im_einsatz(&l).await,
+        max + 1,
+        "über der Grenze eingereiht"
+    );
+    let letzte: String =
+        sqlx::query_scalar("SELECT art FROM helfer_vermittlung_ausgang ORDER BY id DESC LIMIT 1")
+            .fetch_one(&l.hub.pool)
+            .await
+            .unwrap();
+    assert_eq!(letzte, "abgemeldet");
+    let (s, _) = common::anfrage_json(&l.hub.app, "GET", "/api/devices/me", &cookie, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+/// LLH-2409, Punkt 12: Ein Einsatz, den das ELW führt, der aber nicht mehr `aktiv` ist, nimmt
+/// keine Anmeldung an: quittiert und verworfen, keine ferne Kopplung (Entscheidung 10).
+#[tokio::test]
+async fn gefuehrter_aber_nicht_aktiver_einsatz_wird_verworfen() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let kennung = einsatz_kennung(&l).await;
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/close", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    let (gefuehrt, status): (bool, String) =
+        sqlx::query_as("SELECT spiegel = 0, status FROM einsatz WHERE id = ?")
+            .bind(l.einsatz)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert!(gefuehrt && status != "aktiv", "{status}");
+    let kopplung = lifeline_hub::instanz::repo::load_kopplung(&l.elw.pool, l.kopplung_elw)
+        .await
+        .unwrap();
+    let q = fern::verarbeite_meldungen(
+        &l.elw.pool,
+        Some(&l.elw.app),
+        &kopplung,
+        &[angemeldet(&l, 51, &kennung).await],
+    )
+    .await
+    .unwrap();
+    assert_eq!(q, vec![51], "quittiert und verworfen");
+    assert!(ferne(&l.elw).await.is_empty());
+}
+
+/// LLH-2409, Punkt 13: Die Schritte der App am Hub kommen über HTTP an den Hub und als Meldung über
+/// die Routen der Helfer-App am ELW an: Annehmen und Erledigt mit Rückmeldung, Ablehnen mit
+/// Grund, Pause und Fortsetzen, zuletzt „Ich bin raus“.
+#[tokio::test]
+async fn router_pfade_fuer_quittung_pause_und_raus() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    ortung_an(&l, false).await;
+    let (cookie, gid) = ortend_bestaetigt(&l, false, json!({"is_tracker": true})).await;
+    let (a1, e1) = auftrag_am_elw(&l, "Zelt 3 aufbauen").await;
+    let (a2, e2) = auftrag_am_elw(&l, "Wasser holen").await;
+    durchlauf(&l.elw).await;
+    let lr = &l;
+    let schritt = |auftrag: i64, empfaenger: i64, ende: &'static str, body: serde_json::Value| {
+        let (app, cookie) = (lr.hub.app.clone(), cookie.clone());
+        async move {
+            let a = am_spiegel(lr, "auftrag", auftrag).await;
+            let e = am_spiegel(lr, "auftrag_empfaenger", empfaenger).await;
+            let (s, v) = common::anfrage_json(
+                &app,
+                "POST",
+                &format!("/api/devices/me/tasks/{a}/recipients/{e}/{ende}"),
+                &cookie,
+                Some(&body),
+            )
+            .await;
+            assert_eq!(s, StatusCode::ACCEPTED, "{ende}: {v}");
+        }
+    };
+    schritt(a1, e1, "accept", json!({})).await;
+    schritt(a1, e1, "complete", json!({"report": "Zelt steht"})).await;
+    schritt(a2, e2, "decline", json!({"reason": "Keine Hände frei"})).await;
+    durchlauf(&l.elw).await;
+    let zeile = |id: i64| {
+        let pool = l.elw.pool.clone();
+        async move {
+            let z: (bool, bool, Option<String>, bool, Option<String>) = sqlx::query_as(
+                "SELECT angenommen_at IS NOT NULL, erledigt_at IS NOT NULL, rueckmeldung, \
+                        abgelehnt_at IS NOT NULL, ablehnungsgrund \
+                 FROM auftrag_empfaenger WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            z
+        }
+    };
+    assert_eq!(
+        zeile(e1).await,
+        (true, true, Some("Zelt steht".into()), false, None),
+        "angenommen und erledigt, mit Rückmeldung"
+    );
+    assert_eq!(
+        zeile(e2).await,
+        (false, false, None, true, Some("Keine Hände frei".into())),
+        "abgelehnt, mit Grund"
+    );
+
+    let pausiert_elw = || async {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT pausiert_at IS NOT NULL FROM geraet_kopplung WHERE id = ?",
+        )
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap()
+    };
+    for (an, erwartet) in [(true, true), (false, false)] {
+        let (s, v) = common::anfrage_json(
+            &l.hub.app,
+            "PUT",
+            "/api/devices/me/position",
+            &cookie,
+            Some(&json!({ "paused": an })),
+        )
+        .await;
+        assert!(s.is_success(), "{s} {v}");
+        durchlauf(&l.elw).await;
+        assert_eq!(
+            pausiert_elw().await,
+            erwartet,
+            "pausiert am ELW: {erwartet}"
+        );
+    }
+
+    let (s, v) =
+        common::anfrage_json(&l.hub.app, "POST", "/api/devices/me/leave", &cookie, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    durchlauf(&l.elw).await;
+    assert!(ende_von(&l.elw.pool, gid).await.0, "am ELW beendet");
+    assert_eq!(ausgang(&l.hub).await, 0, "alles quittiert");
+}
+
+/// LLH-2409, Punkt 9: Was die Vermittlung über einen Helfer an das ELW gibt, steht genau in diesen
+/// Feldern und in keinem weiteren: die Meldung mit Kennung, Einsatzkennung, Art, Zeitpunkt und
+/// `daten`; `daten` mit Name, Qualifikationen, Telefon, Ziel als Verweis, den beiden
+/// Ortungswünschen und dem Ablauf. Kein Gerät, keine IP, keine Konto- oder Sitzungsangabe.
+#[tokio::test]
+async fn paket_traegt_genau_die_angemeldeten_felder() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    beitreten_body(
+        &l,
+        &key,
+        json!({
+            "profile": {"name": "Max M.", "qualifications": ["Sanitäter"], "phone": "+49 151 123-45"},
+            "target": {"kind": "unit", "id": l.einheiten[0].1},
+        }),
+    )
+    .await;
+    let kopplung = kopplung_am_hub(&l).await;
+    let meldungen = lifeline_hub::helfer::vermittlung::ausgang::list_offene(
+        &l.hub.pool,
+        kopplung.id,
+        usize::MAX,
+    )
+    .await
+    .unwrap();
+    assert_eq!(meldungen.len(), 1);
+    let m = serde_json::to_value(&meldungen[0]).unwrap();
+    let schluessel = |v: &serde_json::Value| {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    };
+    assert_eq!(
+        schluessel(&m),
+        ["art", "daten", "einsatz", "id", "kennung", "seit"],
+        "{m}"
+    );
+    assert_eq!(
+        schluessel(&m["daten"]),
+        [
+            "laeuft_ab_at",
+            "name",
+            "ortung_gewuenscht",
+            "person_gewuenscht",
+            "qualifikationen",
+            "telefon",
+            "ziel"
+        ],
+        "{m}"
+    );
+    assert_eq!(
+        schluessel(&m["daten"]["ziel"]),
+        ["gegen", "schluessel", "tabelle"],
+        "{m}"
+    );
+    assert_eq!(
+        (&m["daten"]["name"], &m["daten"]["telefon"]),
+        (&json!("Max M."), &json!("+49 151 123-45"))
+    );
+    assert_eq!(m["daten"]["qualifikationen"], json!(["Sanitäter"]));
+    // Am Hub steht das Profil nur an der Kopplung und in dieser Meldung, nicht am Gerät.
+    let geraet: String = sqlx::query_scalar(
+        "SELECT json_object('name', name) FROM helfer_geraet ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.hub.pool)
+    .await
+    .unwrap_or_default();
+    assert!(!geraet.contains("+49"), "{geraet}");
 }
