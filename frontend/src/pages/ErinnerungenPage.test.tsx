@@ -18,7 +18,9 @@ import { ApiError } from '../api/client';
 import type { Erinnerung } from '../api/types';
 import { erinnerungenPfad } from '../routing/deeplinks';
 import { einsatzKeys } from '../api/queryKeys';
-import { ladeEinsatz } from '../api/einsaetze';
+import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
+import { listeOffeneMeldungen } from '../api/meldungen';
+import { listeOffeneAuftraege } from '../api/auftraege';
 import { setzeOnline } from '../test/utils';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
@@ -30,7 +32,11 @@ vi.mock('../api/einsaetze', () => ({
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
   }),
+  ladeModulFreigaben: vi.fn(),
 }));
+// Nur `?nur=faellig` lädt die offenen Bezüge (LLH-2428); sonst bleiben beide unberührt.
+vi.mock('../api/meldungen', () => ({ listeOffeneMeldungen: vi.fn() }));
+vi.mock('../api/auftraege', () => ({ listeOffeneAuftraege: vi.fn() }));
 vi.mock('../api/erinnerungen', () => {
   const basis = {
     einsatz_id: 1,
@@ -801,5 +807,165 @@ describe('ErinnerungenPage · Laden und Fehler ohne Bestand (LLH-1959)', () => {
     expect(screen.getByText('1 offen · 2 abgeschlossen')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Offen (1)' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Abgeschlossen (2)' })).toBeInTheDocument();
+  });
+});
+
+describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2428)', () => {
+  const eintrag = (over: Partial<Erinnerung>) =>
+    ({
+      id: 7,
+      einsatz_id: 1,
+      titel: 'Lagemeldung absetzen',
+      beschreibung: null,
+      faellig_at: '2026-06-11 10:00:00',
+      status: 'offen',
+      ist_faellig: true,
+      quelle: 'manuell',
+      bezug_typ: null,
+      bezug_id: null,
+      vollzug_status: 'offen',
+      ...over,
+    }) as unknown as Erinnerung;
+  const fristAn = (id: number, bezug_typ: string, bezug_id: number, titel: string) =>
+    eintrag({ id, titel, quelle: 'auto_frist', bezug_typ, bezug_id } as Partial<Erinnerung>);
+  const frei = (...module: string[]) =>
+    Object.fromEntries(
+      ['meldungen', 'auftraege', 'abloesung'].map((m) => [
+        m,
+        { sichtbar: module.includes(m), zugriff: module.includes(m) },
+      ]),
+    ) as unknown as Awaited<ReturnType<typeof ladeModulFreigaben>>;
+  const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+  const ort = () => screen.getByTestId('ort').textContent;
+  const scroll = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(frei('meldungen', 'auftraege', 'abloesung'));
+    vi.mocked(listeOffeneMeldungen).mockResolvedValue([{ id: 10 }] as never);
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue([{ id: 20, status: 'offen' }] as never);
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      eintrag({ id: 7 }),
+      eintrag({
+        id: 8,
+        titel: 'Später fällig',
+        ist_faellig: false,
+        faellig_at: '2099-01-01 10:00:00',
+      }),
+      fristAn(20, 'meldung', 10, 'Frist an offener Meldung'),
+      fristAn(21, 'meldung', 11, 'Frist an erledigter Meldung'),
+      fristAn(22, 'auftrag', 20, 'Frist an offenem Auftrag'),
+      fristAn(23, 'abloesung', 30, 'Frist der Ablösung'),
+    ]);
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+  });
+
+  it('zeigt fällige Erinnerungen ohne die am offenen Bezug getragenen Fristen', async () => {
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    expect(await screen.findByText('Frist an erledigter Meldung')).toBeInTheDocument();
+    expect(screen.getByText('Lagemeldung absetzen')).toBeInTheDocument();
+    expect(screen.queryByText('Später fällig')).not.toBeInTheDocument();
+    expect(screen.queryByText('Frist an offener Meldung')).not.toBeInTheDocument();
+    expect(screen.queryByText('Frist an offenem Auftrag')).not.toBeInTheDocument();
+    expect(screen.queryByText('Frist der Ablösung')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('fällig');
+    expect(ort()).toBe('/einsaetze/1/erinnerungen?nur=faellig');
+  });
+
+  it('ohne nur lädt die Seite weder Freigaben noch Meldungen noch Aufträge und zeigt alles', async () => {
+    renderPage();
+    expect(await screen.findByText('Frist an offener Meldung')).toBeInTheDocument();
+    expect(screen.getByText('Später fällig')).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(ladeModulFreigaben).not.toHaveBeenCalled();
+    expect(listeOffeneMeldungen).not.toHaveBeenCalled();
+    expect(listeOffeneAuftraege).not.toHaveBeenCalled();
+  });
+
+  it('ein nicht freies Bezugsmodul trägt nichts: seine Fristen erscheinen', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(frei('auftraege'));
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    expect(await screen.findByText('Frist an offener Meldung')).toBeInTheDocument();
+    expect(screen.getByText('Frist der Ablösung')).toBeInTheDocument();
+    expect(screen.queryByText('Frist an offenem Auftrag')).not.toBeInTheDocument();
+    expect(listeOffeneMeldungen).not.toHaveBeenCalled();
+  });
+
+  it('solange die Meldungen laden, gilt ihre Frist als getragen und erscheint erst danach', async () => {
+    let liefere: (m: never) => void = () => {};
+    vi.mocked(listeOffeneMeldungen).mockReturnValue(
+      new Promise((resolve) => (liefere = resolve)) as never,
+    );
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    expect(await screen.findByText('Lagemeldung absetzen')).toBeInTheDocument();
+    await waitFor(() => expect(listeOffeneMeldungen).toHaveBeenCalled());
+    expect(screen.queryByText('Frist an erledigter Meldung')).not.toBeInTheDocument();
+    await act(async () => liefere([{ id: 10 }] as never));
+    expect(await screen.findByText('Frist an erledigter Meldung')).toBeInTheDocument();
+    expect(screen.queryByText('Frist an offener Meldung')).not.toBeInTheDocument();
+  });
+
+  it('genau ein Treffer ist hervorgehoben und einmal in den Blick gerollt', async () => {
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      eintrag({ id: 7 }),
+      fristAn(20, 'meldung', 10, 'Frist an offener Meldung'),
+    ]);
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    await screen.findByText('Lagemeldung absetzen');
+    await waitFor(() =>
+      expect(document.querySelector('[data-erinnerung-id="7"]')).toHaveAttribute(
+        'data-hervorgehoben',
+        'true',
+      ),
+    );
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  });
+
+  it('ohne Treffer nennt die Liste die leere Menge, das Band bleibt', async () => {
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      fristAn(20, 'meldung', 10, 'Frist an offener Meldung'),
+    ]);
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    expect(await screen.findByText('Keine fälligen Erinnerungen')).toBeInTheDocument();
+    expect(band()).not.toBeNull();
+  });
+
+  it('„Filter zurücksetzen“ löscht nur und zeigt wieder alle', async () => {
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    await screen.findByText('Lagemeldung absetzen');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(await screen.findByText('Später fällig')).toBeInTheDocument();
+    expect(ort()).toBe('/einsaetze/1/erinnerungen');
+    expect(band()).toBeNull();
+  });
+
+  it('der Wechsel auf „Abgeschlossen“ löscht nur', async () => {
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    await screen.findByText('Lagemeldung absetzen');
+    await userEvent.click(screen.getByRole('radio', { name: /^Abgeschlossen/ }));
+    await waitFor(() => expect(ort()).toBe('/einsaetze/1/erinnerungen?sicht=abgeschlossen'));
+    expect(band()).toBeNull();
+  });
+
+  it('ein Einzel-Deeplink gewinnt und löscht nur', async () => {
+    renderPage(undefined, '/einsaetze/1/erinnerungen?nur=faellig&erinnerung=8');
+    expect(await screen.findByText('Später fällig')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('[data-erinnerung-id="8"]')).toHaveAttribute(
+        'data-hervorgehoben',
+        'true',
+      ),
+    );
+    await waitFor(() => expect(ort()).toBe('/einsaetze/1/erinnerungen'));
+    expect(band()).toBeNull();
+  });
+
+  it('ein unbekannter Wert und die Sicht „Abgeschlossen“ grenzen nicht ein', async () => {
+    renderPage(undefined, '/einsaetze/1/erinnerungen?nur=quatsch');
+    expect(await screen.findByText('Später fällig')).toBeInTheDocument();
+    expect(band()).toBeNull();
   });
 });

@@ -232,22 +232,22 @@ sqlx (SQLite).
 - Consumes: `ERINNERUNGEN_NUR_ERLAUBT` (Task 1).
 - Produces: `bezugTraeger` als Export von `erinnerung/amBezug.ts`, Signatur unverändert.
 
-- [ ] **Step 1: Verschieben** – `bezugTraeger` samt seinen Testfällen nach `erinnerung/`,
+- [x] **Step 1: Verschieben** – `bezugTraeger` samt seinen Testfällen nach `erinnerung/`,
   Importe im Überblick anpassen; Tests grün. **Commit**
   `refactor(erinnerung): bezugTraeger liegt bei amBezug (LLH-2428)`
-- [ ] **Step 2: Tests der Seite:** `?nur=faellig` zeigt nur offene fällige Erinnerungen, die
+- [x] **Step 2: Tests der Seite:** `?nur=faellig` zeigt nur offene fällige Erinnerungen, die
   nicht am offenen Bezug getragen sind (eine Auto-Frist an einer offenen Meldung fehlt, dieselbe
   an einer erledigten erscheint), Band „fällig“; ohne `nur` lädt die Seite weder Meldungen noch
   Aufträge noch Freigaben zusätzlich; genau ein Treffer hervorgehoben; kein Treffer → „Keine
   fälligen Erinnerungen“; Zurücksetzen, Sicht „Erledigt“ und `?erinnerung=<id>` löschen `nur`;
   Review Focus 5: Modul Meldungen nicht frei → Frist erscheint; Meldungsliste lädt noch → Frist
   erscheint erst nach dem Laden.
-- [ ] **Step 3: rot.**
-- [ ] **Step 4: Umsetzen.** Drei Abfragen mit `enabled: nur === 'faellig' && <Modul frei>` und
+- [x] **Step 3: rot.**
+- [x] **Step 4: Umsetzen.** Drei Abfragen mit `enabled: nur === 'faellig' && <Modul frei>` und
   denselben Query-Keys und Ladefunktionen wie die Modulseiten; `traegt = bezugTraeger({…})`;
   Filter `e.status === 'offen' && e.ist_faellig && !amBezugGetragen(e, traegt)`.
-- [ ] **Step 5: grün.**
-- [ ] **Step 6: Commit** `feat(erinnerungen): Liste grenzt über ?nur=faellig ein (LLH-2428)`
+- [x] **Step 5: grün.**
+- [x] **Step 6: Commit** `feat(erinnerungen): Liste grenzt über ?nur=faellig ein (LLH-2428)`
 
 ### Task 7: Nachforderungen – `nur=ueberfaellig`
 
