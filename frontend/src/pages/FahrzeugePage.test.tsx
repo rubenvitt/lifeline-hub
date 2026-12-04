@@ -2972,7 +2972,7 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
    * die Zahl. Deshalb stehen beide als Feld ohne Spalte in der Werkzeugzeile.
    */
   // In der Kartenform (unter `md`) kennt die Datensicht kein Feld ohne Spalte: dort verfällt der
-  // Filter einer nicht gezeigten Spalte weiter (Folgeaufgabe aus LLH-2431).
+  // Filter einer nicht gezeigten Spalte weiter (LLH-2472).
   it('am Fükw (1440 px) wirkt der Filter aus der Adresse auf Träger, sichtbar als Feld und Marke', async () => {
     setzeViewportBreite(1440);
     render(einsatz(), [], [erstes, zweites], [], [], {
