@@ -4,6 +4,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/f5o10p0yyu9q2d0gohw3umwx · Paket LL
 (Bedien-Grundsätze für die ganze App) · Nachzug aus LLH-2276 · Route `entwurf` (E1: Einordnung
 der Grenze, E3: Backend und Frontend)
 
+Freigegeben von Ruben am 04.12.2026 (alle fünf Entscheidungen).
+
 ## Warum
 
 Die Regel „Drei Sorten Grenze“ (LLH-2276, `frontend/AGENTS.md`) trennt Sperre und Ungewöhnliches.
