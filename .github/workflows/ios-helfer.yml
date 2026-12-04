@@ -28,11 +28,21 @@
 # (Live-Aktivität, Mitteilungsdienst `…helfer.dienst`, ADR-0105), App Group und Push legt `-allowProvisioningUpdates` an. Runner und Xcode wie ios.yml: Xcode 26.6 auf macos-26.
 #
 # KEIN PFLICHT-CHECK (ADR-0048). Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
-name: Helfer-App (TestFlight)
+name: Release · Helfer-App iOS
+run-name: "${{ github.event_name == 'pull_request' && format('Helfer-App iOS · #{0} {1}', github.event.pull_request.number, github.event.pull_request.title) || format('Helfer-App iOS · {0}', github.ref_name) }}"
 
 on:
   pull_request:
     types: [labeled, synchronize]
+    # Nur PRs, die die App berühren (LLH-2427): an jedem anderen PR startete der Workflow bei jedem
+    # Push, um sich nach 1–2 s zu überspringen, und stand als übersprungener Check am PR. Ein Label
+    # an einem PR ohne diese Pfade lüde ohnehin nur den Stand des Ziel-Branches hoch. Pfade wie
+    # `ios-pruefung.yml`.
+    paths:
+      - "ios/**"
+      - "src-tauri/faelle/**"
+      - "scripts/ios/**"
+      - ".github/workflows/ios-helfer.yml"
   workflow_dispatch:
     inputs:
       # App Store (LLH-2384, ADR-0154): ein stabiler Tag geht immer in den Store-Schritt, ein

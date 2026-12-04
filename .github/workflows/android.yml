@@ -45,7 +45,8 @@
 # nur ein Tag der Release-App auf seinem Kanal (Job `herkunft`, LLH-2211, ADR-0132).
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
-name: Android-App (APK)
+name: Release · Android-App
+run-name: "Android-App · ${{ inputs.tag }}"
 
 on:
   workflow_call:

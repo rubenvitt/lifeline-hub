@@ -27,7 +27,8 @@
 # Die Windows-Binary entsteht als CROSS-BUILD auf dem Linux-Runner (MinGW-w64); die .exe
 # linkt nur gegen Windows-System-DLLs. Der Windows-Runner trägt stattdessen den Smoke-Test —
 # er belegt, dass die Datei auf der Zielplattform startet.
-name: Artefakte
+name: Release · Artefakte
+run-name: "Artefakte · ${{ inputs.tag }}"
 
 # KEIN `release: published` mehr: ein Entwurf löst kein Ereignis aus, und das Veröffentlichen
 # übernimmt dieser Workflow selbst.

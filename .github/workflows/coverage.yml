@@ -1,28 +1,28 @@
 # Coverage — Rust- und Frontend-Abdeckung für Codecov.
 #
-# EIN EIGENER WORKFLOW: in ci.yml hängt der Release am selben Lauf, dessen Workflow-Gruppe auf
-# einem Kanal-Branch deshalb nie abbricht (nur die Testjobs brechen je Job ab, LLH-1889); ein
-# langer Coverage-Job darin verzögerte jeden Lauf. Hier darf abgebrochen werden, weil nichts daran
-# hängt — kein Release, kein Required Check; Codecov vergleicht dann gegen den letzten
-# gemessenen Vorfahren, was für eine informative Zahl genügt.
+# AUFGERUFEN AUS ci.yml (LLH-2427): als eigener Job neben den Suiten, ohne dass der Release darauf
+# wartet (kein `needs`). Die Nebenläufigkeit steht am Job, nicht am Workflow: die Gruppe von
+# ci.yml bricht nie ab (der Release hängt am Lauf, LLH-1889). Nichts hängt an der Zahl — kein
+# Release, kein Required Check; Codecov vergleicht gegen den letzten gemessenen Vorfahren.
 #
 # NUR AUF PUSH: der längste Lauf des Repos, für eine Zahl, die sich zwischen zwei Commits kaum
 # bewegt.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in ci.yml.
-name: Coverage
+name: Kanal · Coverage
+run-name: "Coverage · ${{ github.ref_name }} · von Hand"
 
 on:
-  push:
-    branches: [main, beta, alpha]
+  # Aufgerufen von ci.yml bei jedem Push auf einen Kanal-Branch (LLH-2427: eine Zeile je Merge
+  # weniger), mit dem Codecov-Token unter seinem Namen.
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: coverage-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   # mise installiert Node und pnpm nur mit Version und sha256 aus mise.lock und bricht sonst ab
@@ -37,6 +37,12 @@ env:
 jobs:
   coverage:
     name: Coverage
+    # Je Branch läuft eine Messung zu Ende, ein neuer Push ersetzt nur die wartende (wie die Suiten,
+    # ADR-0091). Bis LLH-2427 brach ein neuer Push die laufende ab; so endeten 18 von 20 Messungen
+    # ohne Zahl. Auf Job-Ebene: im Lauf von ci.yml hängt der Release, der nie abbricht.
+    concurrency:
+      group: coverage-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # `cargo llvm-cov` baut den ganzen Workspace ein ZWEITES Mal, instrumentiert und in einem
     # eigenen Target-Verzeichnis.

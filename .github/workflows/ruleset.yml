@@ -5,7 +5,8 @@
 # WARUM: Am 14.11.2026 bekam `Migrationsnummern` beim Austragen der Suiten die Quelle „GitHub
 # Actions“. Der Commit-Status zählte nicht mehr, alle grünen PRs hingen über Nacht, und kein Check
 # war rot. Geprüft wird nach jedem Push auf `alpha` (ein Ruleset-Handgriff geht meist mit einem
-# Merge einher) und alle sechs Stunden (ein Handgriff ohne Merge).
+# Merge einher; als Aufruf aus `nach-dem-merge.yml`, LLH-2427) und alle sechs Stunden (ein
+# Handgriff ohne Merge). Ein roter Aufruf macht den Lauf „Nach dem Merge“ rot und schickt die Mail.
 #
 # Liest nur: die Regeln eines Branches gibt die API mit `contents: read` heraus. Kein PR-Code, kein
 # Checkout eines PRs. Den Hinweis am hängenden PR schreibt der Stau-Wächter (`stau-waechter.sh`).
@@ -22,11 +23,13 @@
 # jüngste Lauf von `pflichtnummern.yml` hat starten können (`ruleset-pruefen.sh --pflichtlauf`).
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar).
-name: Ruleset
+name: Wache · Ruleset
+run-name: "${{ github.event_name == 'schedule' && 'Ruleset · alle 6 h' || 'Ruleset · von Hand' }}"
 
 on:
-  push:
-    branches: [alpha]
+  # Nach einem Push auf `alpha` ruft `nach-dem-merge.yml` („Kanal · Nach dem Merge“) diesen
+  # Workflow auf (LLH-2427, ein Lauf je Merge); die Bedingung „nur alpha“ steht dort am Aufruf.
+  workflow_call:
   schedule:
     # Krumme Minute: zur vollen Stunde stauen sich die Zeitpläne bei GitHub.
     - cron: '41 */6 * * *'
@@ -35,13 +38,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ruleset
-  cancel-in-progress: true
-
 jobs:
   pruefen:
     name: Pflicht-Checks im Ruleset
+    # Auf Job-Ebene, damit die Gruppe auch im Aufruf aus `nach-dem-merge.yml` gilt.
+    concurrency:
+      group: ruleset
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

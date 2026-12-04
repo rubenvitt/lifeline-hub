@@ -11,10 +11,11 @@
 # Befund) und mergt bei fehlendem CI-Lauf den Ziel-Branch in den PR-Branch. Konflikte löst er
 # nie selbst; der Kommentar weckt die Sitzung, die den PR betreut.
 #
-# Vier Auslöser: der Ziel-Branch bewegt sich (dann entstehen Konflikte), ein CI-Lauf auf `alpha`
-# ist fertig (dann zeigt sich, ob `alpha` rot ist, LLH-1849), stündlich (ein fehlender CI-Lauf
-# zeigt sich erst nach einer Wartezeit; ohne Fix-PR wechselt die Zuständigkeit bei „alpha rot“) und
-# von Hand.
+# Vier Auslöser: der Ziel-Branch bewegt sich (dann entstehen Konflikte; seit LLH-2427 als Aufruf
+# aus `nach-dem-merge.yml`, „Nach dem Merge“), ein CI-Lauf auf `alpha` ist fertig (dann zeigt
+# sich, ob `alpha` rot ist, LLH-1849; ein abgebrochener zählt nicht), stündlich (ein fehlender
+# CI-Lauf zeigt sich erst nach einer Wartezeit; ohne Fix-PR wechselt die Zuständigkeit bei „alpha
+# rot“) und von Hand.
 #
 # ALPHA ROT (LLH-1849): Ist der jüngste CI-Lauf auf `alpha` rot, bestimmt der Wächter höchstens einen
 # zuständigen PR und schreibt an alle übrigen, dass sie nicht selbst reparieren; ist `alpha`
@@ -26,14 +27,25 @@
 #
 # Das Skript kommt vom Branch dieses Laufs (Standard-Branch bei Zeitplan), nie aus einem PR; es
 # führt keinen PR-Code aus.
-name: Stau-Wächter
+name: Wache · Stau-Wächter
+run-name: "${{ github.event_name == 'workflow_run' && format('Stau-Wächter · nach CI auf {0} ({1})', github.event.workflow_run.head_branch, github.event.workflow_run.conclusion) || github.event_name == 'schedule' && 'Stau-Wächter · stündlich' || 'Stau-Wächter · von Hand' }}"
 
 on:
-  push:
-    branches: [main, beta, alpha]
-  # Läuft mit dem Workflow vom Standard-Branch, nie aus einem PR.
+  # Nach einem Push auf einen Kanal-Branch ruft `nach-dem-merge.yml` („Kanal · Nach dem Merge“)
+  # diesen Workflow auf, mit dem Schlüssel der Release-App unter seinem Namen (LLH-2427): ein Lauf
+  # je Merge statt drei. Der Aufrufer hat keinen PR-Auslöser.
+  workflow_call:
+    inputs:
+      nur_zeigen:
+        type: boolean
+        default: false
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: false
+  # Läuft mit dem Workflow vom Standard-Branch, nie aus einem PR. Der Name ist der des
+  # CI-Workflows (`name:` in ci.yml), nicht die Datei: wer ihn ändert, ändert ihn hier mit.
   workflow_run:
-    workflows: [CI]
+    workflows: ["Kanal · CI"]
     types: [completed]
     branches: [alpha]
   schedule:
@@ -49,15 +61,20 @@ on:
 permissions:
   contents: read
 
-# Ein Lauf zur Zeit, ohne Abbruch: ein abgebrochener Lauf könnte zwischen Löschen und Anlegen
-# eines Hinweises enden. Wartende Läufe ersetzt GitHub durch den jüngsten.
-concurrency:
-  group: stau-waechter
-  cancel-in-progress: false
-
 jobs:
   waechter:
     name: Offene PRs bewerten
+    # Nach einem ABGEBROCHENEN CI-Lauf nichts tun (LLH-2427): abgebrochen wird ein Lauf nur, weil
+    # ein neuerer Push ihn ersetzt, und nach dem läuft der Wächter ohnehin (Aufruf aus
+    # „Nach dem Merge“, später nach dessen CI-Lauf). Die Zeile in der Übersicht bleibt, aber ohne
+    # Runner.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    # Ein Lauf zur Zeit, ohne Abbruch: ein abgebrochener Lauf könnte zwischen Löschen und Anlegen
+    # eines Hinweises enden. Wartende Läufe ersetzt GitHub durch den jüngsten. Auf Job-Ebene, damit
+    # die Gruppe auch im Aufruf aus `nach-dem-merge.yml` gilt.
+    concurrency:
+      group: stau-waechter
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Der Schlüssel der Release-App liegt nur im Environment `release` (LLH-2211, ADR-0132),

@@ -35,7 +35,8 @@
 # `voll` bei jedem Ereignis alle Suiten; an einem PR ohne `voll` startet ein fremdes Label keine
 # Suite und bricht keinen Lauf ab (eigene Gruppe, s. `concurrency`). Am PR ohne `voll` steht damit
 # genau ein übersprungener Eintrag dieses Workflows: der Aufruf der Suiten.
-name: PR-Prüfung
+name: PR · Prüfung
+run-name: "Prüfung · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}${{ github.event.action == 'labeled' && format(' · Label {0}', github.event.label.name) || '' }}"
 
 on:
   pull_request:

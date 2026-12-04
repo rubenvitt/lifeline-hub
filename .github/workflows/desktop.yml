@@ -16,7 +16,7 @@
 # im Environment `signatur` (Deployment-Refs nur Tags `v*`), und der Job `herkunft` prüft vorher,
 # dass der Lauf auf dem Tag steht und der Tag auf seinem Kanal liegt. artefakte.yml startet mit dem
 # Tag als Ref; dieser Aufruf erbt ihn.
-name: Desktop-Hülle
+name: Release · Desktop-Hülle
 
 on:
   workflow_call:

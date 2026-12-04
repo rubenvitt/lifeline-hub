@@ -52,7 +52,8 @@
 # nicht, gilt nie die Fassung des PRs: die Migrationsprüfung endet dann rot (sie darf nicht still
 # entfallen, und alle Kanal-Branches tragen das Skript seit LFH-658), die übrigen Prüfungen
 # entfallen mit Hinweis.
-name: Migrationsnummern
+name: PR · Migrationsnummern
+run-name: "Migrationsnummern · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 
 on:
   pull_request:

@@ -19,7 +19,8 @@
 # hier nie, die Geheimnisse bekommt nur `android.yml`.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
-name: Android-Prüfung
+name: PR · Android-Prüfung
+run-name: "Android-Prüfung · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 
 on:
   pull_request:
