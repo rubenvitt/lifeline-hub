@@ -3,8 +3,9 @@
 //! von Einsatz und Organisation ([`crate::zeitdarstellung`], E4). Dazu legt der Server die Stellen
 //! seiner Zeiten bei: Anfang und Länge im Text, den Wert und die Rolle. Die Oberfläche setzt dort
 //! die Zeit in der wirksamen Schreibweise neu ein, also auch in der Wahl am Gerät
-//! (`frontend/src/anzeige/serverText.ts`). Druck, Export, Ausgang, Spiegel und Suche lesen den
-//! Text, wie er steht.
+//! (`frontend/src/anzeige/serverText.ts`). Druck, Export, Spiegel und Suche lesen den Text, wie er
+//! steht; der Ausgang schreibt die Zeiten eines frisch gerenderten Dokuments in die Schreibweise
+//! des Versands um ([`in_schreibweise`], LLH-2435).
 //!
 //! **Wie die Stellen entstehen:** kein Schreiber zählt sie von Hand. Ein [`Zeitstil`] mit
 //! [`Zeitstil::mit_stellen`] umschließt jede Zeit, die er schreibt, mit Marken aus dem privaten
@@ -87,6 +88,45 @@ pub fn hat_marken(text: &str) -> bool {
 /// Senke mit Beilage.
 pub fn ohne_marken(text: &str) -> String {
     ziehen(text).0
+}
+
+/// Der Text ohne Marken, jede markierte Zeit neu geschrieben in Zone und Darstellung von `stil`
+/// (LLH-2435): für einen Ausgang in der gewählten Schreibweise. Was der Wert nicht hergibt (eine
+/// kaputte Marke, ein unlesbarer Wert), bleibt, wie es geschrieben steht.
+pub fn in_schreibweise(text: &str, stil: &crate::zeitdarstellung::Zeitstil) -> String {
+    if !hat_marken(text) {
+        return text.to_string();
+    }
+    let stil = crate::zeitdarstellung::Zeitstil::new(stil.zone, stil.darstellung);
+    let neu = |rolle: Zeitrolle, wert: &str| -> Option<String> {
+        match rolle {
+            Zeitrolle::Zeitpunkt => crate::zeit::parse_utc(wert).map(|t| stil.zeitpunkt(t)),
+            Zeitrolle::Uhrzeit => crate::zeit::parse_utc(wert).map(|t| stil.uhrzeit(t)),
+            Zeitrolle::Wanduhr => crate::uhrzeit::Uhrzeit::parse("wert", wert)
+                .ok()
+                .map(|u| stil.wanduhr(u)),
+        }
+    };
+    let mut aus = String::with_capacity(text.len());
+    let mut zaehler = 0;
+    let mut rest = text;
+    while let Some(pos) = rest.find(ANFANG) {
+        let (vorher, ab) = rest.split_at(pos);
+        anhaengen(&mut aus, &mut zaehler, vorher);
+        let ab = &ab[ANFANG.len_utf8()..];
+        match lies_stelle(ab) {
+            Some((rolle, wert, sichtbar, verbraucht)) => {
+                match neu(rolle, wert) {
+                    Some(t) => aus.push_str(&t),
+                    None => anhaengen(&mut aus, &mut zaehler, sichtbar),
+                }
+                rest = &ab[verbraucht..];
+            }
+            None => rest = ab,
+        }
+    }
+    anhaengen(&mut aus, &mut zaehler, rest);
+    aus
 }
 
 /// Zieht die Marken aus einem Text: der lesbare Text und seine Zeitstellen. Ein Text ohne Marken
@@ -243,6 +283,34 @@ mod tests {
         assert!(!hat_marken(&plain.zeitraum(t, t)));
     }
 
+    /// LLH-2435: ein markierter Text in der Schreibweise eines Ausgangs. Jede Rolle wird in der
+    /// gewählten Darstellung neu geschrieben, der Rest bleibt; eine kaputte Marke bleibt sichtbar
+    /// wie geschrieben, ohne Marken.
+    #[test]
+    fn in_schreibweise_schreibt_jede_zeit_neu() {
+        let von = Utc.with_ymd_and_hms(2026, 9, 24, 10, 0, 0).unwrap();
+        let bis = Utc.with_ymd_and_hms(2026, 9, 24, 11, 30, 0).unwrap();
+        let wechsel = crate::uhrzeit::Uhrzeit::parse("t", "06:00").unwrap();
+        let text = format!(
+            "Stand {} · Wechsel {} · 🚒 {}",
+            stil().zeitraum(von, bis),
+            stil().wanduhr(wechsel),
+            stil().zeitpunkt(bis)
+        );
+        let datum = Zeitstil::new(chrono_tz::Europe::Berlin, Zeitdarstellung::DatumUhrzeit);
+        assert_eq!(
+            in_schreibweise(&text, &datum),
+            "Stand 24.09.26 12:00–13:30 · Wechsel 06:00 · 🚒 24.09.26 13:30"
+        );
+        assert_eq!(in_schreibweise(&text, &stil()), ohne_marken(&text));
+        assert!(!hat_marken(&in_schreibweise(&text, &stil())));
+        assert_eq!(in_schreibweise("ohne Zeit", &datum), "ohne Zeit");
+        assert_eq!(
+            in_schreibweise(&format!("a{ANFANG}pkaputt{TRENNER}1430{ENDE}b"), &datum),
+            "a1430b"
+        );
+    }
+
     #[test]
     fn kaputte_marken_fallen_still_weg() {
         let text = format!("a{ANFANG}x{TRENNER}b{ENDE}c{ENDE}");
@@ -292,15 +360,23 @@ mod tests {
     ];
 
     /// Zeiten, die bewusst ohne Beilage bleiben, mit Grund.
-    const OHNE_BEILAGE: [(&str, &str); 9] = [
+    const OHNE_BEILAGE: [(&str, &str); 11] = [
         ("zeitdarstellung.rs", "der Kern selbst"),
         (
+            "zeitstellen.rs",
+            "schreibt Marken für den Ausgang in dessen Schreibweise um, LLH-2435",
+        ),
+        (
+            "routes/einsatz_schaden.rs",
+            "Schäden-CSV: gewählte Schreibweise, LLH-2435",
+        ),
+        (
             "ausgang/nachricht.rs",
-            "Ausgang (Mail, Fax): Schreibweise des Einsatzes, LLH-2435",
+            "Ausgang (Mail, Fax): Schreibweise des Versands, LLH-2435",
         ),
         (
             "ausgang/pdf.rs",
-            "Fax-PDF: Schreibweise des Einsatzes, LLH-2435",
+            "Fax-PDF: Schreibweise des Versands, LLH-2435",
         ),
         (
             "abloesung/schichtplan/ausgabe/mappe.rs",

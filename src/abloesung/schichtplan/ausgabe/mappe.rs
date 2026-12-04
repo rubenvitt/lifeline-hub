@@ -5,8 +5,9 @@
 //!   Schicht, eine Schicht ohne Person als Zeile ohne Namen. Zeiten als Text ISO 8601 mit
 //!   Versatz, Personen mit Bezug (design.md D6).
 //! - **Übersicht**, **Je Posten**, **Je Person**, **Befunde** zum Lesen: Tag, Von und Bis als Text
-//!   in der Zone des Einsatzes bzw. der Planung, Stunden als Zahl. Keine Datumszellen: Excel
-//!   zeigte sie in der Zone des Rechners, der die Mappe öffnet.
+//!   in der Zone des Einsatzes bzw. der Planung und in der Schreibweise der Ausgabe (Vorgabe die
+//!   Darstellung von Einsatz bzw. Organisation, wählbar, LLH-2435), Stunden als Zahl. Keine
+//!   Datumszellen: Excel zeigte sie in der Zone des Rechners, der die Mappe öffnet.
 //!
 //! Kopfzeile fett und eingefroren, feste Spaltenbreiten, Autofilter auf den lesbaren Listen.
 //! Texte gehen als Text in die Zellen, nie als Formel.
@@ -144,7 +145,8 @@ fn iso(t: chrono::DateTime<chrono::Utc>, zone: chrono_tz::Tz) -> String {
 }
 
 fn austausch(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
-    let zone = plan.kopf.zone;
+    // Rückweg in den Import (design.md D6): ISO 8601 in der Zone, nie in der Schreibweise.
+    let zone = plan.kopf.stil.zone;
     let mut zeilen = Vec::new();
     for s in &plan.schichten {
         let Some(p) = plan.posten_von(&s.posten) else {
@@ -201,7 +203,7 @@ fn austausch(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
 
 fn uebersicht(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
     let k = &plan.kopf;
-    let zone = k.zone;
+    let stil = &k.stil;
     let (ist, soll, offen) = plan.besetzung();
     let befunde = plan.befunde().count() as i64;
     let mut zeilen: Vec<Vec<Wert>> = vec![vec![
@@ -216,11 +218,11 @@ fn uebersicht(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
         Wert::from("Zeitraum"),
         Wert::from(
             plan.zeitraum()
-                .map(|(a, b)| format!("{} – {}", zeitpunkt_text(a, zone), zeitpunkt_text(b, zone)))
+                .map(|(a, b)| format!("{} – {}", zeitpunkt_text(a, stil), zeitpunkt_text(b, stil)))
                 .unwrap_or_default(),
         ),
     ]);
-    zeilen.push(vec![Wert::from("Zeitzone"), Wert::from(zone.name())]);
+    zeilen.push(vec![Wert::from("Zeitzone"), Wert::from(stil.zone.name())]);
     zeilen.push(vec![
         Wert::from("Schichten"),
         Wert::from(plan.schichten.len() as i64),
@@ -237,13 +239,13 @@ fn uebersicht(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
     zeilen.push(vec![Wert::from("Befunde"), Wert::from(befunde)]);
     zeilen.push(vec![
         Wert::from("Stand"),
-        Wert::from(zeitpunkt_text(k.stand, zone)),
+        Wert::from(zeitpunkt_text(k.stand, stil)),
     ]);
     zeilen
 }
 
 fn je_posten(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
-    let zone = plan.kopf.zone;
+    let stil = &plan.kopf.stil;
     plan.schichten
         .iter()
         .filter_map(|s| {
@@ -262,9 +264,9 @@ fn je_posten(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
             Some(vec![
                 Wert::from(p.abschnitt.clone()),
                 Wert::from(name),
-                Wert::from(tag(s.von, zone)),
-                Wert::from(uhr(s.von, zone)),
-                Wert::from(bis_text(s.von, s.bis, zone)),
+                Wert::from(tag(s.von, stil)),
+                Wert::from(uhr(s.von, stil)),
+                Wert::from(bis_text(s.von, s.bis, stil)),
                 if pause {
                     Wert::Leer
                 } else {
@@ -284,7 +286,7 @@ fn je_posten(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
 }
 
 fn je_person(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
-    let zone = plan.kopf.zone;
+    let stil = &plan.kopf.stil;
     let mut zeilen = Vec::new();
     for person in &plan.personen {
         let helfer = person.is_helfer();
@@ -305,9 +307,9 @@ fn je_person(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
                 Wert::from(person.telefon.clone().filter(|_| helfer)),
                 Wert::from(p.name.as_str()),
                 Wert::from(p.abschnitt.clone()),
-                Wert::from(tag(s.von, zone)),
-                Wert::from(uhr(s.von, zone)),
-                Wert::from(bis_text(s.von, s.bis, zone)),
+                Wert::from(tag(s.von, stil)),
+                Wert::from(uhr(s.von, stil)),
+                Wert::from(bis_text(s.von, s.bis, stil)),
                 if pause {
                     Wert::Leer
                 } else {
@@ -320,7 +322,7 @@ fn je_person(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
 }
 
 fn befunde(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
-    let zone = plan.kopf.zone;
+    let stil = &plan.kopf.stil;
     plan.befunde()
         .map(|(s, b)| {
             vec![
@@ -330,7 +332,7 @@ fn befunde(plan: &AusgabePlan) -> Vec<Vec<Wert>> {
                         .map(|p| p.name.clone())
                         .unwrap_or_default(),
                 ),
-                Wert::from(zeitraum_text(s.von, s.bis, zone)),
+                Wert::from(zeitraum_text(s.von, s.bis, stil)),
                 Wert::from(
                     b.person
                         .as_deref()
@@ -426,7 +428,9 @@ pub fn write_mappe(plan: &AusgabePlan) -> Result<Vec<u8>, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::abloesung::schichtplan::ausgabe::plan::tests::{einsatz_plan, BERLIN};
+    use crate::abloesung::schichtplan::ausgabe::plan::tests::{
+        einsatz_plan, einsatz_plan_in, BERLIN, TAKTISCH,
+    };
     use crate::abloesung::schichtplan::uebernahme::datei::{lies_paket, lies_tabelle};
     use crate::abloesung::schichtplan::uebernahme::{MeldungStufe, PaketPerson, PaketPostenArt};
     use calamine::{Data, Reader, Xlsx};
@@ -515,7 +519,7 @@ mod tests {
         let wert = |k: &str| u.iter().find(|z| z[0] == k).unwrap()[1].clone();
         assert_eq!(wert("Einsatz"), "Stadtfest");
         assert_eq!(wert("Besetzung"), "2 von 3 Plätzen");
-        assert_eq!(wert("Zeitraum"), "15.08.2026 12:00 – 16.08.2026 04:00");
+        assert_eq!(wert("Zeitraum"), "15.08.26 12:00 – 16.08.26 04:00");
         assert_eq!(wert("Befunde"), "1");
         let p = blatt(&bytes, "Je Posten");
         assert_eq!(
@@ -523,7 +527,7 @@ mod tests {
             [
                 "Bühne",
                 "Streife 1",
-                "15.08.2026",
+                "15.08.26",
                 "14:00",
                 "16:00",
                 "3",
@@ -534,7 +538,7 @@ mod tests {
             ]
         );
         // Die UHS läuft über Mitternacht.
-        assert_eq!(p[3][2..5], ["16.08.2026", "00:00", "04:00"]);
+        assert_eq!(p[3][2..5], ["16.08.26", "00:00", "04:00"]);
         let j = blatt(&bytes, "Je Person");
         let sophie: Vec<&Vec<String>> = j.iter().filter(|z| z[0] == "Sophie Vorlage").collect();
         assert_eq!(sophie.len(), 2);
@@ -548,11 +552,36 @@ mod tests {
             [
                 "doppelt verplant",
                 "Streife 1",
-                "15.08.2026 14:00–16:00",
+                "15.08.26 14:00–16:00",
                 "Sophie Vorlage",
-                "auch in Pause 15.08.2026 15:00–15:30"
+                "auch in Pause 15.08.26 15:00–15:30"
             ]
         );
+    }
+
+    /// LLH-2435: taktisch gewählt stehen die lesbaren Blätter in der DTG; der Austausch bleibt
+    /// ISO 8601, damit er sich wieder einlesen lässt.
+    #[test]
+    fn taktisch_lesbar_und_austausch_bleibt_iso() {
+        let plan = einsatz_plan_in(TAKTISCH);
+        let bytes = write_mappe(&plan).unwrap();
+        let u = blatt(&bytes, "Übersicht");
+        let wert = |k: &str| u.iter().find(|z| z[0] == k).unwrap()[1].clone();
+        assert_eq!(wert("Zeitraum"), "151200aug26 – 160400aug26");
+        assert_eq!(wert("Zeitzone"), "Europe/Berlin");
+        let p = blatt(&bytes, "Je Posten");
+        assert_eq!(p[2][2..5], ["15aug26", "1400", "1600"]);
+        assert_eq!(p[3][2..5], ["16aug26", "0000", "0400"]);
+        let b = blatt(&bytes, "Befunde");
+        assert_eq!(b[1][2], "151400aug26–1600");
+        assert_eq!(b[1][4], "auch in Pause 151500aug26–1530");
+        let a = blatt(&bytes, "Austausch");
+        assert_eq!(
+            a[1][3..5],
+            ["2026-08-15T12:00+02:00", "2026-08-15T14:00+02:00"]
+        );
+        let (paket, _) = lies_paket(&bytes, BERLIN).unwrap();
+        assert_eq!(paket.bloecke.len(), 4);
     }
 
     #[test]

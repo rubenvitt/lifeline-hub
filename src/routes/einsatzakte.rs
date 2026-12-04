@@ -13,7 +13,7 @@ use crate::person::audit_repo as person_audit;
 use crate::routes::backup::{chunk_stream, Lauf, LEERLAUF_FRIST};
 use crate::routes::support::{anhang_fuer_akte, AkteInhalt};
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, HeaderValue};
 use axum::response::IntoResponse;
 use chrono::Utc;
@@ -41,7 +41,10 @@ fn sichtbare_module(
     Ok(sichtbar)
 }
 
-/// GET /api/incidents/{id}/case-file/attachments.zip
+/// GET /api/incidents/{id}/case-file/attachments.zip?time_notation
+///
+/// Die Zeiten der Tabellen (Schäden) stehen in der gewählten Schreibweise, ohne Wahl der des
+/// Einsatzes, wie der lesbare Teil der Akte im Druck (LLH-2435).
 ///
 /// Reihenfolge: Gate (Lesezugriff, kein Gerät, jedes Modul der Akte) → Bauplatz (409) →
 /// Sammeln → **Protokoll in EINER Transaktion** (Export der Betroffenentabelle, je
@@ -52,7 +55,9 @@ pub async fn anlagen_zip(
     State(state): State<AppState>,
     _herkunft: SameOriginRequest,
     ctx: EinsatzLesezugriff,
+    Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<impl IntoResponse, AppError> {
+    let schreibweise = q.darstellung()?;
     // Personendaten nie am gekoppelten Gerät (`frontend/src/druck/AGENTS.md`, Personendruck).
     if ctx.geraet.is_some() {
         return Err(AppError::Forbidden);
@@ -128,10 +133,13 @@ pub async fn anlagen_zip(
         )
         .await?;
         schaeden.reverse();
+        let stil = crate::zeitdarstellung::zeitstil_laden(&state.pool, einsatz_id)
+            .await?
+            .mit_schreibweise(schreibweise);
         tabellen.push((
             "schaeden.csv",
             "schaeden",
-            super::einsatz_schaden::schaeden_csv(&schaeden),
+            super::einsatz_schaden::schaeden_csv(&schaeden, &stil),
         ));
     }
 

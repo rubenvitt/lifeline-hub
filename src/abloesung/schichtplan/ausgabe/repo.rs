@@ -12,6 +12,7 @@ use crate::abloesung::schichtplan::repo as einsatz_plan_repo;
 use crate::einsatz::Einsatz;
 use crate::error::AppError;
 use crate::zeit;
+use crate::zeitdarstellung::Zeitdarstellung;
 
 /// Was der Benutzer außer Ablösung und Personal sieht: ohne Modul Einheiten bzw.
 /// Unfallhilfsstellen stehen deren Posten ohne Abschnitt, wie im Raster.
@@ -95,23 +96,27 @@ async fn gliederung(
     })
 }
 
-/// Der Plan eines Einsatzes mit Personen (die Route verlangt das Modul Personal).
+/// Der Plan eines Einsatzes mit Personen (die Route verlangt das Modul Personal). `schreibweise`:
+/// die gewählte Schreibweise der Zeiten, ohne Wahl die des Einsatzes (LLH-2435).
 pub async fn einsatz(
     pool: &SqlitePool,
     einsatz: &Einsatz,
     sicht: Sicht,
     jetzt: &str,
+    schreibweise: Option<Zeitdarstellung>,
 ) -> Result<AusgabePlan, AppError> {
     let plan = einsatz_plan_repo::load(pool, einsatz.id, einsatz.org_id, true, jetzt).await?;
     let mut conn = pool.acquire().await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz.id).await?;
+    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz.id)
+        .await?
+        .mit_schreibweise(schreibweise);
     let gliederung = gliederung(&mut conn, einsatz.id, sicht).await?;
     let quali = quali_namen(&mut conn, einsatz.org_id).await?;
     let kopf = AusgabeKopf {
         quelle: Quelle::Einsatz,
         titel: einsatz.bezeichnung.clone(),
         ort: einsatz.einsatzort.clone(),
-        zone: stil.zone,
+        stil,
         zeitraum: None,
         stand: zeit::parse_utc(jetzt)
             .ok_or_else(|| AppError::Internal(format!("Ungültige Zeit {jetzt}")))?,
@@ -119,12 +124,14 @@ pub async fn einsatz(
     Ok(from_einsatz(kopf, &plan, &gliederung, &quali))
 }
 
-/// Eine Planung der Organisation (fremd oder unbekannt 404).
+/// Eine Planung der Organisation (fremd oder unbekannt 404). Ohne gewählte Schreibweise die der
+/// Organisation (eine Planung hat keinen Einsatz).
 pub async fn planung(
     pool: &SqlitePool,
     org_id: i64,
     planung_id: i64,
     jetzt: &str,
+    schreibweise: Option<Zeitdarstellung>,
 ) -> Result<AusgabePlan, AppError> {
     let anzeige = crate::planung::repo::load(
         pool,
@@ -134,7 +141,9 @@ pub async fn planung(
     )
     .await?;
     let mut conn = pool.acquire().await?;
-    let stil = crate::planung::repo::zeitstil_org(&mut conn, org_id).await?;
+    let stil = crate::planung::repo::zeitstil_org(&mut conn, org_id)
+        .await?
+        .mit_schreibweise(schreibweise);
     let quali = quali_namen(&mut conn, org_id).await?;
     let k = &anzeige.kopf;
     let zeitraum = zeit::parse_utc(&k.von).zip(zeit::parse_utc(&k.bis));
@@ -142,7 +151,7 @@ pub async fn planung(
         quelle: Quelle::Planung,
         titel: k.bezeichnung.clone(),
         ort: k.ort.clone(),
-        zone: stil.zone,
+        stil,
         zeitraum,
         stand: zeit::parse_utc(jetzt)
             .ok_or_else(|| AppError::Internal(format!("Ungültige Zeit {jetzt}")))?,

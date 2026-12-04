@@ -2444,6 +2444,7 @@ export interface components {
             client_id: string;
             /** @description Die Kanaladressen, an die gesendet wird (1 bis 20, jede höchstens einmal). */
             recipients: components["schemas"]["RecipientBody"][];
+            time_notation?: components["schemas"]["Zeitdarstellung"] | null;
         };
         /** @description Fehler oder Hinweis beim Lesen; `art` und `zeile` nur, wenn es sie gibt. */
         DateiMeldung: {
