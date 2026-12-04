@@ -803,7 +803,7 @@ describe('Sprung auf eine Kopplung (LLH-2429)', () => {
     );
   }
 
-  const zeile = (name: string) => screen.getByText(name).closest('[data-lfh="geraet-eintrag"]');
+  const zeile = (name: string) => screen.getByText(name).closest('[data-lfh="datensicht-karte"]');
 
   it('öffnet „Verlängern“ für das Gerät, hebt die Zeile hervor und räumt den Parameter', async () => {
     stelleBereit({ kopplungen: KOPPLUNGEN });
@@ -905,7 +905,7 @@ describe('Gerät koppeln aus dem Einheiten-Detail (LLH-1579)', () => {
 
 describe('EinsatzGeraete · Kontextmenü (LLH-1599)', () => {
   const eintragVon = (name: string) =>
-    [...document.querySelectorAll<HTMLElement>('[data-lfh="geraet-eintrag"]')].find((e) =>
+    [...document.querySelectorAll<HTMLElement>('[data-lfh="datensicht-karte"]')].find((e) =>
       e.textContent?.includes(name),
     )!;
 

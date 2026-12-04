@@ -30,16 +30,14 @@ html {
    die Sichtbarkeit (≥ 5,4 : 1) und trennt die Markierung vom Hover (`flaeche3`, ohne Linie). Oben
    und unten, nicht links: links stehen die ETB-Typkanten; kein umlaufender Rahmen: das ist der
    Fokusring. `box-shadow` statt `border`, damit die Zeile beim Sprung nicht wächst.
-   Zwei Selektoren, weil `Datensicht` unter `md` Karten statt Zeilen rendert; der dritte ist die
-   Zeile eines gekoppelten Geräts in den Einsatz-Einstellungen (`?kopplung=`, LLH-2429). Im Tabellenzweig
+   Zwei Selektoren, weil `Datensicht` unter `md` Karten statt Zeilen rendert. Im Tabellenzweig
    gehört die Farbe an die `td` (antd färbt die Zellen, ein Hintergrund am `tr` bliebe verdeckt),
    in der Spezifität (0,3,2) der früheren Lückentönung (bis LLH-2420): sie liegt über antds
    Sortierspalte (`.ant-table-wrapper td.ant-table-column-sort`, (0,2,1); `:where(.css-…)` zählt
    null). Die alte Form `.zeile-hervorgehoben > td` (0,1,1) verlor dort, die fixierte Kennung
    blieb am Tag ohne Hervorhebung (gemessen, LFH-698). */
 .ant-table-wrapper .ant-table-tbody > tr.zeile-hervorgehoben > td,
-[data-lfh='datensicht-karte'].zeile-hervorgehoben,
-[data-lfh='geraet-eintrag'].zeile-hervorgehoben {
+[data-lfh='datensicht-karte'].zeile-hervorgehoben {
   background-color: var(--lfh-bedien-flaeche);
   box-shadow:
     inset 0 2px 0 var(--lfh-bedien),

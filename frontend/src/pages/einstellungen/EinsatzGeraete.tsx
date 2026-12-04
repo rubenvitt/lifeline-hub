@@ -390,8 +390,10 @@ export default function EinsatzGeraete() {
           emptyText="Noch kein Gerät gekoppelt"
           renderItem={(k) => (
             // Hülle für das Kontextmenü: `ListenEintrag` nimmt keine Ereignis-Props (LLH-1599 D3).
+            // Die Marke der `Datensicht`-Karte trägt die Hervorhebung nach dem Sprung
+            // (`?kopplung=`, LLH-2429): dieselbe Regel in `index.css` wie an jeder anderen Zeile.
             <div
-              data-lfh="geraet-eintrag"
+              data-lfh="datensicht-karte"
               data-kopplung-id={k.id}
               className={k.id === hervorgehobenId ? HERVORGEHOBEN : undefined}
               {...(kopplungMenue ? kontext.ausloeser(k) : {})}
