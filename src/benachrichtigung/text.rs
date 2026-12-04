@@ -372,15 +372,21 @@ fn detail_formen(typ: BenachrichtigungBezugTyp, wert: String) -> String {
 }
 
 /// Sprungziel im Frontend, gebaut wie die gleichnamigen Funktionen in
-/// `frontend/src/routing/deeplinks.ts`.
+/// `frontend/src/routing/deeplinks.ts`. Es endet dort, wo die Handlung geschieht (ADR-0157,
+/// Tabelle Art → Ziel in
+/// `docs/superpowers/specs/2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`); ein Ziel, das
+/// von der Art abhängt oder das Modul des Bezugs verlässt, setzt `bilden_markiert`.
 pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
     let basis = format!("/einsaetze/{einsatz_id}");
     let id = bezug.id;
     match bezug.typ {
         BenachrichtigungBezugTyp::Einsatz => basis,
         BenachrichtigungBezugTyp::Meldung => format!("{basis}/meldungen?meldung={id}"),
-        // Die Übernahme springt in die Lage-Sicht, wo die Lagemeldung als neu steht (LLH-1062).
-        BenachrichtigungBezugTyp::LageUebernahme => format!("{basis}/lagemeldungen"),
+        // Die Übernahme springt zur Zeile der Meldung in der Lage-Sicht, wo sie als neu steht
+        // (LLH-1062, LLH-2429; `lagemeldungenPfad`). Die Kennung ist die der Meldung.
+        BenachrichtigungBezugTyp::LageUebernahme => {
+            format!("{basis}/lagemeldungen?meldung={id}")
+        }
         BenachrichtigungBezugTyp::Auftrag => format!("{basis}/auftraege?auftrag={id}"),
         // Die Kennung ist die Empfänger-Zeile; den Auftrag setzt `bilden` ein, sobald es die
         // Zeile gelesen hat. Ohne Zeile bleibt die Liste.
@@ -412,15 +418,22 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
-        | BenachrichtigungBezugTyp::NachforderungAbgelehnt => format!("{basis}/nachforderungen"),
+        | BenachrichtigungBezugTyp::NachforderungAbgelehnt => {
+            // Die Seite hebt die Karte hervor und klappt ihre Spalte auf (LLH-2429,
+            // `nachforderungenPfad`).
+            format!("{basis}/nachforderungen?nachforderung={id}")
+        }
         BenachrichtigungBezugTyp::Gefahrengebiet => {
             format!("{basis}/lagekarte?gefahrengebiet={id}")
         }
         BenachrichtigungBezugTyp::Person => format!("{basis}/personen/{id}"),
         BenachrichtigungBezugTyp::Einheit => format!("{basis}/einheiten/{id}"),
         BenachrichtigungBezugTyp::Fahrzeug => format!("{basis}/fahrzeuge?fahrzeug={id}"),
-        // Die Geräteliste mit „Verlängern …“ (LLH-2277), wie `einsatzEinstellungenPfad`.
-        BenachrichtigungBezugTyp::GeraetKopplung => format!("{basis}/einstellungen/geraete"),
+        // Die Geräteliste hebt das Gerät hervor und öffnet „Verlängern“ (LLH-2277, LLH-2429),
+        // wie `einsatzEinstellungenPfad`.
+        BenachrichtigungBezugTyp::GeraetKopplung => {
+            format!("{basis}/einstellungen/geraete?kopplung={id}")
+        }
         // Ohne gelesene Zeile der Chat; `bilden` setzt den Kanal der Nachricht ein.
         BenachrichtigungBezugTyp::ChatNachricht => format!("{basis}/chat"),
         // Eine Adapterzeile hat keinen Einsatz; ihren Pfad bildet `benachrichtigung::adapter`.
@@ -775,9 +788,14 @@ async fn bilden_markiert(
             });
         }
     }
-    // Eine Anfrage vor Ort beantwortet das Paneel „Führung“ auf den Einsatzdaten (LLH-1678).
-    let pfad = if art == BenachrichtigungArt::FuehrungAngefragt {
-        format!("/einsaetze/{einsatz_id}/einsatzdaten")
+    // Eine Anfrage vor Ort beantwortet das Paneel „Führung“ auf den Einsatzdaten (LLH-1678); dort
+    // stehen auch Verlauf und Bruchstelle einer ungültigen Übernahme (LLH-2429). Der Sprung öffnet
+    // das Paneel (`einsatzdatenPfad`).
+    let pfad = if matches!(
+        art,
+        BenachrichtigungArt::FuehrungAngefragt | BenachrichtigungArt::FuehrungUngueltig
+    ) {
+        format!("/einsaetze/{einsatz_id}/einsatzdaten?paneel=fuehrung")
     } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
         // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
         format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")

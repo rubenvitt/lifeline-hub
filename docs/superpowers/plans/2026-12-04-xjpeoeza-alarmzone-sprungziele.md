@@ -68,7 +68,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/xjpeoezaor2gu0ffrbbr5v6s
   liefert `/einsaetze/{e}/einsatzdaten?paneel=fuehrung` für die Arten `FuehrungAngefragt` und
   `FuehrungUngueltig`.
 
-- [ ] **Step 1: Rote Tests schreiben**
+- [x] **Step 1: Rote Tests schreiben**
 
   `pfade_folgen_den_deeplinks` (Unit) nennt die neuen Formen ausdrücklich:
 
@@ -107,28 +107,28 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/xjpeoezaor2gu0ffrbbr5v6s
     Datei (dieselbe Hilfe, die dort Titel prüft; gibt es keine, über `text::bilden` mit Art und
     Bezug der gespeicherten Zeile).
 
-- [ ] **Step 2: Rot bestätigen**
+- [x] **Step 2: Rot bestätigen**
 
   Run: `cargo test --lib benachrichtigung::tests::pfade_folgen_den_deeplinks`
   Expected: FAIL (`/einsaetze/7/lagemeldungen` ≠ `…?meldung=3`).
   Run: `cargo test --test buendel_benachrichtigung -- benachrichtigung_nachforderung benachrichtigung_stille_grenzen::kopplung benachrichtigung_stille_grenzen::nachforderung benachrichtigung_meldung::uebernahme`
   Expected: FAIL an den Pfad-Asserts.
 
-- [ ] **Step 3: `text::pfad` und `bilden_markiert` ändern**
+- [x] **Step 3: `text::pfad` und `bilden_markiert` ändern**
 
   In `pfad`: die drei Arme wie unter „Produces“; die Kommentare nennen den Builder
   (`nachforderungenPfad`, `lagemeldungenPfad`, `einsatzEinstellungenPfad`) und LLH-2429. In
   `bilden_markiert`: der Zweig für `FuehrungAngefragt` gilt auch für `FuehrungUngueltig` und
   liefert `…/einsatzdaten?paneel=fuehrung` (`einsatzdatenPfad`).
 
-- [ ] **Step 4: Grün bestätigen**
+- [x] **Step 4: Grün bestätigen**
 
   Run: `cargo test --lib benachrichtigung::`
   Run: `cargo test --test buendel_benachrichtigung`
   Run: `cargo test --test instanz_vor_ort --test instanz_fuehrung`
   Expected: PASS. `tests/ios_push.rs` (im Bündel) vergleicht Push- und Anzeige-Pfad und bleibt grün.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `feat(benachrichtigung): Sprung zur Nachforderung, Lagemeldung, Kopplung und zum Paneel Führung (LLH-2429)`
 
@@ -437,7 +437,7 @@ false`; verbirgt der aktuelle Filter sie (`!filtereLagemeldungen([zeile], filter
 - Modify: Kommentare in `src/benachrichtigung/text.rs` und
   `frontend/src/alarm/benachrichtigungKatalog.ts` (ADR-Nummer einsetzen)
 
-- [ ] **Step 1: ADR schreiben**
+- [x] **Step 1: ADR schreiben**
 
   Nummer nach `git fetch origin alpha` und `scripts/adr-fuer.sh --alle` (nächste freie; offene PRs
   beachten). Vorlage `VORLAGE.md`, unter 80 Zeilen, `status: akzeptiert` (Entscheidung 4 der
@@ -452,7 +452,7 @@ false`; verbirgt der aktuelle Filter sie (`!filtereLagemeldungen([zeile], filter
   verbiete '`/einsaetze/' 'frontend/src/alarm/benachrichtigungKatalog.ts'
   ```
 
-- [ ] **Step 2: Regeln und Doku nachziehen**
+- [x] **Step 2: Regeln und Doku nachziehen**
 
   - `src/AGENTS.md`, „Benachrichtigungen“: am Satz zum neuen Bezug („sein Modul und seinen Pfad“)
     ein Halbsatz mit Verweis auf die ADR und die Tabelle der Spec. Die Regel selbst steht nur in
@@ -467,14 +467,14 @@ false`; verbirgt der aktuelle Filter sie (`!filtereLagemeldungen([zeile], filter
     `meldebild.md` „Dienst zu lang“, `instanzkopplung.md` „Ungültige Übernahme“ und „Führung
     angefragt“). Vorher `docs/anwender/AGENTS.md` lesen (Kapitelform, Wächter).
 
-- [ ] **Step 3: Wächter laufen lassen**
+- [x] **Step 3: Wächter laufen lassen**
 
   Run: `scripts/check-adr-nummern.sh` und der ADR-Wächter aus `scripts/check-all.sh` (Bündel
   `schnell`: `./scripts/check-all.sh --nur schnell` bzw. der im Skriptkopf genannte Aufruf).
   Run (in `frontend/`): `mise exec -- pnpm prettier --check AGENTS.md`
   Expected: grün.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
   `docs(alarmzone): ADR und Doku zum Sprungziel je Eingang (LLH-2429)`
 
