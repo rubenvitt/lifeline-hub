@@ -8,6 +8,7 @@ import { leerZuNull } from '../../api/patchTriState';
 import type { AbschnittLagezustand, Einsatzabschnitt } from '../../api/types';
 import StaerkeAnzeige from '../../anzeige/StaerkeAnzeige';
 import { InlineAngabe } from '../../components/InlineAngabe';
+import { MODUL_PERSONAL_GESPERRT } from '../../components/nurAnsicht';
 import {
   Datenfeld,
   Datenraster,
@@ -58,6 +59,18 @@ interface AbschnittDetailProps {
   onSprechgruppen: SprechgruppenHandler;
   /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432, `routing/useFeldmarke.ts`). */
   feldmarke?: AbschnittFeld | null;
+  /**
+   * Auftrag des Hinweises „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“): ein neues Objekt je Auftrag öffnet das Feld „Abschnittsleiter“;
+   * `onLeiterAuftragErledigt` nimmt ihn beim Aufrufer zurück, auch wenn nichts aufging.
+   */
+  leiterOeffnen?: object | null;
+  onLeiterAuftragErledigt?: () => void;
+  /**
+   * Dem Modul Personal fehlt die Freigabe: ohne Liste kein wählbarer Leiter. Gesperrt ist nur das
+   * leere Feld; einen eingetragenen Leiter zu entfernen braucht keine Liste.
+   */
+  personalGesperrt?: boolean;
 }
 
 /** Leer ist ein Text, der nach dem Trimmen nichts übrig lässt — wie `leerZuNull` beim Senden. */
@@ -99,6 +112,9 @@ export default function AbschnittDetail({
   onPatch,
   onSprechgruppen,
   feldmarke = null,
+  leiterOeffnen = null,
+  onLeiterAuftragErledigt,
+  personalGesperrt = false,
 }: AbschnittDetailProps) {
   const textRow = (
     etikett: string,
@@ -203,6 +219,11 @@ export default function AbschnittDetail({
           anzeige={a.leiter_name}
           leer={(w) => w == null}
           darfSchreiben={darfSchreiben}
+          // Ohne die Personalliste gäbe es nichts zu wählen: gesperrt mit Grund statt einer
+          // leeren Auswahl (M16, LLH-2431).
+          gesperrt={personalGesperrt && a.leiter_id == null ? MODUL_PERSONAL_GESPERRT : undefined}
+          auftragOeffnen={leiterOeffnen}
+          onAuftragErledigt={onLeiterAuftragErledigt}
           onSpeichern={(w, { beimOeffnen }) =>
             onPatch('Abschnittsleiter', { leiter_id: w }, { leiter_id: beimOeffnen })
           }

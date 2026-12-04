@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { useRollen } from '../../components/instrument';
 import type { Einsatzabschnitt } from '../../api/types';
@@ -102,6 +102,50 @@ describe('AbschnittKnoten', () => {
     for (const wort of ['planmäßig', 'angespannt', 'kritisch']) {
       expect(screen.queryByText(wort)).not.toBeInTheDocument();
     }
+  });
+
+  describe('Ausweg „Leiter eintragen“ (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+    const ohneLeiter = { ...nord, leiter_id: null, leiter_name: null } as Einsatzabschnitt;
+    const renderMitAusweg = (abschnitt: Einsatzabschnitt, onLeiterEintragen?: () => void) => {
+      const zeile = vi.fn();
+      render(
+        <ConfigProvider>
+          {/* Die Zeile des Baums wählt beim Klick; der Knopf darf sie nicht mit auslösen. */}
+          <div onClick={zeile}>
+            <AbschnittKnoten
+              abschnitt={abschnitt}
+              staerke={null}
+              anzahlEinheiten={0}
+              onLeiterEintragen={onLeiterEintragen}
+            />
+          </div>
+        </ConfigProvider>,
+      );
+      return zeile;
+    };
+
+    it('ohne Leiter steht der Knopf neben dem Etikett und nennt den Abschnitt', () => {
+      const eintragen = vi.fn();
+      const zeile = renderMitAusweg(ohneLeiter, eintragen);
+      expect(screen.getByText('ohne Leiter')).toBeInTheDocument();
+      const knopf = screen.getByRole('button', { name: 'Leiter eintragen für Abschnitt Nord' });
+      expect(knopf).toHaveTextContent('Leiter eintragen');
+      fireEvent.click(knopf);
+      expect(eintragen).toHaveBeenCalledTimes(1);
+      // Sonst wählte der Baum den schon gewählten Knoten wieder ab.
+      expect(zeile).not.toHaveBeenCalled();
+    });
+
+    it('mit Leiter kein Knopf', () => {
+      renderMitAusweg(nord, vi.fn());
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('ohne Schreibweg (nur Ansicht) bleibt das Etikett, der Knopf entfällt', () => {
+      renderMitAusweg(ohneLeiter);
+      expect(screen.getByText('ohne Leiter')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
   });
 
   it('versteckt die Icons vor dem Vorleser — die Gruppe heißt nach dem Namen, nicht nach „user"', () => {
