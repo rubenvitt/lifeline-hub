@@ -159,7 +159,10 @@ async fn detail_abloesung(
     let Some((einheit, faellig_at)) = zeile else {
         return Ok(None);
     };
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Mit Zeitstellen (LLH-2434): `bilden_mit_stellen` zieht sie wieder heraus.
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     Ok(Some(match crate::zeit::parse_utc(&faellig_at) {
         Some(t) => format!("{einheit}, {}", stil.uhrzeit(t)),
         None => einheit,
@@ -221,6 +224,7 @@ async fn detail_schichtplan_wechsel(
     .await?;
     let uhr = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
         .await?
+        .mit_stellen()
         .uhrzeit(z);
     if uhs == 0 && pausen == 0 {
         return Ok(Some(match namen.as_slice() {
@@ -670,6 +674,41 @@ pub async fn bilden(
 /// Bildet den Text einer gespeicherten Benachrichtigung mit ihren festgehaltenen Einheiten
 /// ([`HinweisEinheiten`]). Ein gelöschter Bezug lässt nur die Detailzeile weg.
 pub async fn bilden_mit_einheit(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    art: BenachrichtigungArt,
+    bezug: Bezug,
+    einheiten: HinweisEinheiten,
+) -> Result<Text, AppError> {
+    Ok(bilden_mit_stellen(pool, einsatz_id, art, bezug, einheiten)
+        .await?
+        .0)
+}
+
+/// [`bilden_mit_einheit`] mit den Zeitstellen der Detailzeile (LLH-2434): die Anzeige gibt sie
+/// mit, damit die Oberfläche die Uhrzeit („RTW 1, 1400“) in der Wahl am Gerät schreibt.
+pub async fn bilden_mit_stellen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    art: BenachrichtigungArt,
+    bezug: Bezug,
+    einheiten: HinweisEinheiten,
+) -> Result<(Text, Vec<crate::zeitstellen::Zeitstelle>), AppError> {
+    let mut t = bilden_markiert(pool, einsatz_id, art, bezug, einheiten).await?;
+    t.titel = crate::zeitstellen::ohne_marken(&t.titel);
+    let stellen = match t.detail.take() {
+        Some(d) => {
+            let (d, stellen) = crate::zeitstellen::ziehen(&d);
+            t.detail = Some(d);
+            stellen
+        }
+        None => Vec::new(),
+    };
+    Ok((t, stellen))
+}
+
+/// Der Text mit markierten Zeiten in der Detailzeile; nur über [`bilden_mit_stellen`].
+async fn bilden_markiert(
     pool: &SqlitePool,
     einsatz_id: i64,
     art: BenachrichtigungArt,

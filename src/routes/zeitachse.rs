@@ -296,7 +296,14 @@ async fn nachtragen(
             einsatz_id,
             benutzer_id,
             startwert,
-            &repo::etb_text_nachtrag(kraft, &name, art, &zeitpunkt, stil, is_berichtigung),
+            &repo::etb_text_nachtrag(
+                kraft,
+                &name,
+                art,
+                &zeitpunkt,
+                stil.mit_stellen(),
+                is_berichtigung,
+            ),
         )
         .await?;
         Ok((etb_id, beruehrt))
@@ -338,7 +345,7 @@ async fn periode_nachtragen(
             einsatz_id,
             benutzer_id,
             startwert,
-            &repo::etb_text_periode(kraft, &name, &neu, stil, is_berichtigung),
+            &repo::etb_text_periode(kraft, &name, &neu, stil.mit_stellen(), is_berichtigung),
         )
         .await?;
         Ok((etb_id, p.beruehrt))
@@ -378,7 +385,7 @@ async fn streichen(
                 g.art,
                 &g.zeitpunkt_at,
                 &grund,
-                stil,
+                stil.mit_stellen(),
                 is_berichtigung,
             ),
         )
@@ -431,7 +438,7 @@ async fn berichtigen(
                 &b.alt_at,
                 &zeitpunkt,
                 &grund,
-                stil,
+                stil.mit_stellen(),
                 is_berichtigung,
             ),
         )

@@ -505,9 +505,9 @@ pub async fn set_einsatz_vorgabe(
             }
         }
 
-        let darstellung = vorher.stil.darstellung;
-        let beschreibung =
-            |w: &Werte| format!("«{}», {}", w.bezeichnung, modell_text(w, darstellung));
+        // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+        let stil = vorher.stil.mit_stellen();
+        let beschreibung = |w: &Werte| format!("«{}», {}", w.bezeichnung, modell_text(w, &stil));
         let inhalt = match (&neu, &vorher.werte) {
             (Some(n), Some(v)) => format!(
                 "Ablösung Einsatz: Schichtmodell {} gesetzt (vorher {}).",
@@ -548,10 +548,10 @@ pub async fn set_einsatz_vorgabe(
 
 /// Ein Schichtmodell im ETB: Regel und Vorwarnung („Rhythmus 12 h, Vorwarnung 30 min“), die
 /// Wechselzeiten in der Darstellung des Einsatzes.
-fn modell_text(w: &Werte, darstellung: Zeitdarstellung) -> String {
+fn modell_text(w: &Werte, stil: &crate::zeitdarstellung::Zeitstil) -> String {
     format!(
         "{}, Vorwarnung {}",
-        w.regel.text(darstellung),
+        w.regel.text_im_stil(stil),
         rhythmus_text(w.vorwarnung_minuten)
     )
 }

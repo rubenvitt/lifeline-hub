@@ -2502,6 +2502,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("received_at", G_ZEIT),
             retain("erfasst_lokal_at", G_ZEIT),
             retain("client_id", G_IDEMPOTENZ),
+            // Stellen der Zeiten im Wortlaut (LLH-2434): gehören zum Wortlaut, kein Personenbezug.
+            retain("zeitstellen", G_ETB),
             retain("berichtigt_eintrag_id", G_FK),
             retain("lagebericht_id", G_FK),
             retain("auftrag_id", G_FK),

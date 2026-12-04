@@ -1032,7 +1032,8 @@ async fn pause_beginn_tx(
         wirkung.personen.push(ep);
         gesetzt.push(&p.name);
     }
-    let stil = zeitstil_laden(&mut *conn, einsatz_id).await?;
+    // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = zeitstil_laden(&mut *conn, einsatz_id).await?.mit_stellen();
     let text = etb_text_pause_beginn(
         &stil.zeitpunkt_text(&block.von),
         &pause,
@@ -1094,7 +1095,8 @@ async fn pause_ende_tx(
         let label = status_label_tx(conn, vorher).await?;
         zurueck.push(format!("«{name}» wieder «{label}»"));
     }
-    let stil = zeitstil_laden(&mut *conn, einsatz_id).await?;
+    // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = zeitstil_laden(&mut *conn, einsatz_id).await?.mit_stellen();
     let text = format!(
         "Pause laut Plan bis {} beendet: {}.",
         stil.zeitpunkt_text(&block.bis),
@@ -1162,7 +1164,8 @@ pub async fn zuruecknehmen(
         .bind(wid)
         .execute(&mut *conn)
         .await?;
-        let stil = zeitstil_laden(&mut *conn, einsatz_id).await?;
+        // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+        let stil = zeitstil_laden(&mut *conn, einsatz_id).await?.mit_stellen();
         let wann = stil.zeitpunkt_text(&w.zeitpunkt);
         let mut wirkung = WechselWirkung::default();
         let text = match w.art {

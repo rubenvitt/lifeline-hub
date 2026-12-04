@@ -37,7 +37,7 @@ use crate::schichtmodell::repo as schichtmodell_repo;
 use crate::schichtmodell::{Regel, Werte};
 use crate::write_retry;
 use crate::zeitachse::repo::Beruehrt;
-use crate::zeitdarstellung::{Zeitdarstellung, Zeitstil};
+use crate::zeitdarstellung::Zeitstil;
 
 /// Was Vollzug oder Rücknahme außerhalb der Ablösung geändert haben; die Route meldet danach
 /// `einheit` und `personal` (LLH-1189).

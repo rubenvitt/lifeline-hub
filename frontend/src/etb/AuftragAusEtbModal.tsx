@@ -7,6 +7,7 @@ import {
   type Speicherung,
 } from '../components/Erfassung';
 import { useRef } from 'react';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 
 interface Props {
   eintrag: EtbEintragAnzeige | null;
@@ -44,6 +45,7 @@ export default function AuftragAusEtbModal({
   onAnlegen,
 }: Props) {
   const { token } = theme.useToken();
+  const { serverText } = useAnzeigeKonventionen();
   const sperrt = speicherung?.isPending === true;
   const steuerung = useRef<ErfassungsFormularSteuerung>(null);
   return (
@@ -77,7 +79,7 @@ export default function AuftragAusEtbModal({
             // Begründung wie bei Meldung→Auftrag: der vorbelegte Auftragstext wird
             // beim Formulieren überschrieben, das ETB ist beweissichernd.
             <Typography.Paragraph type="secondary" style={{ marginBottom: token.margin }}>
-              {eintrag.inhalt}
+              {serverText(eintrag.inhalt, eintrag.zeitstellen)}
             </Typography.Paragraph>
           )
         }

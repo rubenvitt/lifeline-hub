@@ -12,7 +12,8 @@ import { useKoordinatenSystemOverride } from './koordinatenSystemStore';
 import { useZeitdarstellungGeraet } from './zeitDarstellungStore';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import { uhrzeit, wirksameZeitdarstellung, zeitKurz, zeitpunkt } from './zeitDarstellung';
-import type { Zeitdarstellung } from '../api/types';
+import type { Zeitdarstellung, Zeitstelle } from '../api/types';
+import { serverText } from './serverText';
 import {
   DEFAULT_KONVENTIONEN,
   effektivesKoordinatenformat,
@@ -33,6 +34,11 @@ interface AnzeigeKonventionenHook {
   zeitpunkt: (utcStr?: string | null) => string;
   zeitKurz: (utcStr?: string | null) => string;
   uhrzeit: (utcStr?: string | null) => string;
+  /**
+   * Ein Servertext mit Zeitstellen-Beilage (LLH-2434, `serverText.ts`): die Zeiten in der
+   * wirksamen Darstellung, auch der Wahl am Gerät; ohne Beilage der Text, wie er ist.
+   */
+  serverText: (text: string, stellen?: readonly Zeitstelle[] | null) => string;
   formatKoordinate: (lat: number, lon: number) => string;
   formatDistanz: (meter: number) => string;
 }
@@ -48,6 +54,7 @@ function bindeFormatter(
     zeitpunkt: (s) => zeitpunkt(s, konventionen),
     zeitKurz: (s) => zeitKurz(s, konventionen),
     uhrzeit: (s) => uhrzeit(s, konventionen),
+    serverText: (text, stellen) => serverText(text, stellen, konventionen),
     formatKoordinate: (lat, lon) => formatKoordinate(lat, lon, konventionen),
     formatDistanz: (m) => formatDistanz(m, konventionen),
   };

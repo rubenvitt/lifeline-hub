@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungAnzeige, BenachrichtigungVerlauf } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useAuthOptional } from '../auth/AuthContext';
 import Datenstand from '../components/Datenstand';
 import { Augenbraue, MetaZeile, Stapel } from '../components/instrument';
@@ -24,7 +25,7 @@ import { EINGAENGE_OEFFNEN_EVENT, eingaengeName, useKopfBuendelt } from './einga
 import { EINGANG_ARTEN, setzeStumm, useStummeArten } from './eingaengeStumm';
 import EingaengeZahl from './EingaengeZahl';
 import { pushKanal } from './pushKanal';
-import { useQuittiereNachNutzer } from './useBenachrichtigungen';
+import { detailAmSchirm, useQuittiereNachNutzer } from './useBenachrichtigungen';
 import {
   markVerlaufGelesen,
   useBenachrichtigungVerlauf,
@@ -54,12 +55,14 @@ function useVerlaufInhalt(a: BenachrichtigungAnzeige): VerlaufInhalt {
   const neu = istNeu(a);
   const oeffnung = useContext(VerlaufOffen);
   const [inhalt, setInhalt] = useState(() => verlaufInhalt.get(a.id) ?? null);
+  const { konventionen } = useAnzeigeKonventionen();
+  const detail = detailAmSchirm(a, konventionen);
   useEffect(() => {
     if (!neu || verlaufInhalt.has(a.id)) return;
     let aktiv = true;
     void ladeHinweisInhalt(a, { pfad: a.pfad, qc }).then((inhalt) => {
       const wert: VerlaufInhalt | null = inhalt
-        ? { titel: titelMit(a.titel, inhalt), detail: inhalt.anfang ?? a.detail }
+        ? { titel: titelMit(a.titel, inhalt), detail: inhalt.anfang ?? detail }
         : null;
       // Nur ein Inhalt wird gemerkt: lief die Frist ab oder fehlte das Netz, holt das nächste
       // Öffnen neu (Review vor dem PR). Eine Art ohne Inhalt fragt ohnehin nicht nach.
@@ -69,8 +72,8 @@ function useVerlaufInhalt(a: BenachrichtigungAnzeige): VerlaufInhalt {
     return () => {
       aktiv = false;
     };
-  }, [a, neu, oeffnung, qc]);
-  return inhalt ?? { titel: a.titel, detail: a.detail };
+  }, [a, neu, oeffnung, qc, detail]);
+  return inhalt ?? { titel: a.titel, detail };
 }
 
 function Eintrag({

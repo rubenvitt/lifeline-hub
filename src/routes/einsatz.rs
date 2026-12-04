@@ -531,7 +531,7 @@ pub async fn aufbewahrungsfrist_setzen(
 
     // Alte und neue Frist im ETB in Zone und Darstellung des Einsatzes (LLH-1540).
     let stil = crate::zeitdarstellung::zeitstil_laden(&state.pool, id).await?;
-    let audit = repo::frist_audit(&stil, alt, neue_frist.as_deref());
+    let audit = repo::frist_audit(&stil.mit_stellen(), alt, neue_frist.as_deref());
 
     let ergebnis = repo::frist_setzen(
         &state.pool,

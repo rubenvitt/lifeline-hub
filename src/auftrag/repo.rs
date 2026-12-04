@@ -1516,8 +1516,9 @@ pub async fn berichtigen_tx(
     let frist = match &b.frist_at {
         Some(f) if *f != alt.frist_at => {
             aenderungen.push(Aenderung::Frist {
-                neu: frist_text(f, stil),
-                vorher: frist_text(&alt.frist_at, stil),
+                // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+                neu: frist_text(f, stil.mit_stellen()),
+                vorher: frist_text(&alt.frist_at, stil.mit_stellen()),
             });
             Some(f.clone())
         }

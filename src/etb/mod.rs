@@ -296,6 +296,12 @@ pub struct EtbEintragAnzeige {
     /// Sammelbanner (LLH-1833). Fehlt bei Einträgen ohne Kennung (Systemeinträge, ältere).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
+    /// Die Zeiten im Wortlaut eines Systemeintrags (LLH-2434, [`crate::zeitstellen`]): die
+    /// Oberfläche schreibt sie in der wirksamen Schreibweise, auch der Wahl am Gerät, neu. Fehlt
+    /// bei Einträgen ohne Zeit, von Hand und bei älteren (E4).
+    #[sqlx(json(nullable))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zeitstellen: Option<Vec<crate::zeitstellen::Zeitstelle>>,
     /// Aufträge, die AUS diesem Eintrag erteilt wurden (LFH-636) — die Vorwärtsrichtung zu
     /// `auftrag.quell_etb_eintrag_id` (LFH-112), nicht zu verwechseln mit `auftrag_id` oben
     /// (Eintrag wurde VON einem Auftrag erzeugt). Aufsteigend nach `lfd_nr`, leer statt

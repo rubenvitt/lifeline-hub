@@ -121,10 +121,16 @@ pub fn wanduhrzeit(darstellung: Zeitdarstellung, u: Uhrzeit) -> String {
 }
 
 /// Zone und Darstellung, in denen ein Servertext Zeitpunkte nennt.
+///
+/// Mit [`Zeitstil::mit_stellen`] markiert er jede Zeit, die er schreibt, für die Zeitstellen-Beilage
+/// (LLH-2434, [`crate::zeitstellen`]). Einen so geschriebenen Text nimmt nur eine Senke mit Beilage
+/// (`etb::repo`); jede andere Ausgabe ohne Marken ([`crate::zeitstellen::ohne_marken`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Zeitstil {
     pub zone: Tz,
     pub darstellung: Zeitdarstellung,
+    /// Zeiten für die Beilage markieren (LLH-2434).
+    pub stellen: bool,
 }
 
 impl Zeitstil {
@@ -132,13 +138,40 @@ impl Zeitstil {
     pub const VORGABE: Self = Self::new(ZEITZONE_VORGABE, ZEITDARSTELLUNG_VORGABE);
 
     pub const fn new(zone: Tz, darstellung: Zeitdarstellung) -> Self {
-        Self { zone, darstellung }
+        Self {
+            zone,
+            darstellung,
+            stellen: false,
+        }
+    }
+
+    /// Derselbe Stil, der seine Zeiten für die Zeitstellen-Beilage markiert: für Texte, die als
+    /// ETB-Eintrag gespeichert werden und am Schirm der Wahl am Gerät folgen (LLH-2434).
+    #[must_use]
+    pub const fn mit_stellen(self) -> Self {
+        Self {
+            stellen: true,
+            ..self
+        }
+    }
+
+    fn markiert(
+        &self,
+        rolle: crate::zeitstellen::Zeitrolle,
+        t: DateTime<Utc>,
+        sichtbar: String,
+    ) -> String {
+        if self.stellen {
+            crate::zeitstellen::markiere(rolle, &crate::zeit::formatiere_utc(t), &sichtbar)
+        } else {
+            sichtbar
+        }
     }
 
     /// Rolle „Zeitpunkt“: volle DTG `101430okt26` bzw. `10.10.26 14:30`, in der Zone.
     pub fn zeitpunkt(&self, t: DateTime<Utc>) -> String {
         let o = t.with_timezone(&self.zone);
-        match self.darstellung {
+        let sichtbar = match self.darstellung {
             Zeitdarstellung::Taktisch => format!(
                 "{}{}{}",
                 o.format("%d%H%M"),
@@ -146,15 +179,32 @@ impl Zeitstil {
                 o.format("%y")
             ),
             Zeitdarstellung::DatumUhrzeit => o.format("%d.%m.%y %H:%M").to_string(),
-        }
+        };
+        self.markiert(crate::zeitstellen::Zeitrolle::Zeitpunkt, t, sichtbar)
     }
 
     /// Rolle „Uhrzeit“, nur wo der Tag aus dem Zusammenhang feststeht: `1430` bzw. `14:30`.
     pub fn uhrzeit(&self, t: DateTime<Utc>) -> String {
         let o = t.with_timezone(&self.zone);
-        match self.darstellung {
+        let sichtbar = match self.darstellung {
             Zeitdarstellung::Taktisch => o.format("%H%M").to_string(),
             Zeitdarstellung::DatumUhrzeit => o.format("%H:%M").to_string(),
+        };
+        self.markiert(crate::zeitstellen::Zeitrolle::Uhrzeit, t, sichtbar)
+    }
+
+    /// Rolle „Uhrzeit“ für eine Wanduhrzeit ohne Datum ([`wanduhrzeit`]), mit Marke, wenn der Stil
+    /// markiert.
+    pub fn wanduhr(&self, u: Uhrzeit) -> String {
+        let sichtbar = wanduhrzeit(self.darstellung, u);
+        if self.stellen {
+            crate::zeitstellen::markiere(
+                crate::zeitstellen::Zeitrolle::Wanduhr,
+                &u.to_string(),
+                &sichtbar,
+            )
+        } else {
+            sichtbar
         }
     }
 

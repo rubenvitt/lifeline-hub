@@ -12,6 +12,7 @@
 import { dauer } from '../../anzeige/dauer';
 import type { EtbEintragAnzeige } from '../../api/types';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
+import { serverText } from '../../anzeige/serverText';
 import {
   DashboardPaneel,
   MatrixPaneel,
@@ -358,9 +359,9 @@ export function MeldungsstromPaneel({
               ...schriftStil('textKlein'),
               lineHeight: 1.4,
             }}
-            title={e.inhalt}
+            title={serverText(e.inhalt, e.zeitstellen, konv)}
           >
-            {e.inhalt}
+            {serverText(e.inhalt, e.zeitstellen, konv)}
           </span>
         </Zeitachseneintrag>
       ))}

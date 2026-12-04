@@ -239,7 +239,7 @@ export default function UeberblickPage() {
   const einsatzId = Number(id);
   const { waehle, linkFaenger } = useModulWahl();
   const { token, rollen } = useRollen();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, serverText } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
   const jetzt = useUhr();
@@ -1104,7 +1104,7 @@ export default function UeberblickPage() {
                                   ) : undefined
                                 }
                               >
-                                {e.inhalt}
+                                {serverText(e.inhalt, e.zeitstellen)}
                               </Zeitachseneintrag>
                             );
                           })}

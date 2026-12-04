@@ -16,7 +16,11 @@ sie unter `useDruckModus` weg. Kein
 (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
 Schuldmenge `OFFEN` leer, auch für die Bausteine in `anzeige/` neben dem Kern. Titelvorschlag und Startinhalt eines Lagevortrags werden
 gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
-Druck und Servertexte); ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+Druck). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
+schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
+(`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+`serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
+wie gespeichert. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
 in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.
 Nebenformen im Kern:
 `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`

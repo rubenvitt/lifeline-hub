@@ -18,6 +18,7 @@ import { useAuthOptional } from '../auth/AuthContext';
 import { schreibaktionenLaden } from '../offline/queue';
 import { saveBenachrichtigungQuittiertOfflineCapable } from '../offline/schreiben';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { serverText } from '../anzeige/serverText';
 import {
   BENACHRICHTIGUNG_WINDOW_EVENT,
   NACHREICHEN_WINDOW_EVENT,
@@ -148,17 +149,34 @@ function ersatzAnzeige(e: BenachrichtigungEreignis): BenachrichtigungAnzeige {
 }
 
 /**
+ * Die Detailzeile des Servers in der wirksamen Schreibweise (LLH-2434): der Server legt die Stellen
+ * ihrer Zeiten bei, `serverText` schreibt sie neu.
+ */
+export function detailAmSchirm(
+  a: Pick<BenachrichtigungAnzeige, 'detail' | 'detail_zeitstellen'>,
+  konv: AnzeigeKonventionen,
+): string | null | undefined {
+  return a.detail == null ? a.detail : serverText(a.detail, a.detail_zeitstellen, konv);
+}
+
+/**
  * Der Eintrag einer Benachrichtigung in der Alarmzone. `inhalt` (`hinweisInhalt.ts`: Meldung
  * LLH-1052, Erinnerung LLH-1737, weitere Arten LLH-1909) ergänzt oder ersetzt Titel und
  * Detailzeile des Servers; was fehlt, bleibt beim Server.
  */
 function eintragVon(
   a: BenachrichtigungAnzeige,
-  opts: { uhrzeit: string | null; desktop: boolean; inhalt?: HinweisInhalt | null },
+  opts: {
+    uhrzeit: string | null;
+    desktop: boolean;
+    inhalt?: HinweisInhalt | null;
+    konv: AnzeigeKonventionen;
+  },
 ): AlarmToastEintrag {
   const schluessel = toastSchluessel({ ...a, benachrichtigung_id: a.id });
   const anfang = opts.inhalt?.anfang ?? null;
-  const beschreibung = [anfang ?? a.detail, opts.uhrzeit].filter(Boolean).join(' · ') || undefined;
+  const beschreibung =
+    [anfang ?? detailAmSchirm(a, opts.konv), opts.uhrzeit].filter(Boolean).join(' · ') || undefined;
   return {
     schluessel,
     art: a.stufe === 'alarm' ? 'warning' : 'info',
@@ -191,10 +209,11 @@ function istEingang<T extends Pick<BenachrichtigungEreignis, 'art' | 'stufe' | '
  */
 function eingangVon(
   a: BenachrichtigungAnzeige & { einsatz_id: number },
-  opts: { uhrzeit: string | null; inhalt: HinweisInhalt | null },
+  opts: { uhrzeit: string | null; inhalt: HinweisInhalt | null; konv: AnzeigeKonventionen },
 ): EingangEintrag {
   const inhalt = opts.inhalt;
   const meldung = a.art === 'meldung';
+  const detail = detailAmSchirm(a, opts.konv);
   return {
     benachrichtigungId: a.id,
     erstelltAt: a.erstellt_at,
@@ -204,8 +223,8 @@ function eingangVon(
     bezugId: a.bezug_id,
     ziel: zielVon(a),
     titel: titelMit(a.titel, inhalt),
-    zeile: meldung ? (inhalt?.absender ?? a.detail ?? a.titel) : titelMit(a.titel, inhalt),
-    anfang: inhalt?.anfang ?? (meldung ? undefined : (a.detail ?? undefined)),
+    zeile: meldung ? (inhalt?.absender ?? detail ?? a.titel) : titelMit(a.titel, inhalt),
+    anfang: inhalt?.anfang ?? (meldung ? undefined : (detail ?? undefined)),
     wortlaut: inhalt?.wortlaut ?? undefined,
     uhrzeit: opts.uhrzeit ?? undefined,
     pfad: a.pfad,
@@ -307,7 +326,7 @@ export function useBenachrichtigungen(
       if (!aktiv || quittiert.has(id) || anzeige.quittiert_at) return;
       if (eingang && istEingang(anzeige)) {
         if (
-          eingang.melde(eingangVon(anzeige, { uhrzeit: null, inhalt }), {
+          eingang.melde(eingangVon(anzeige, { uhrzeit: null, inhalt, konv: konvRef.current }), {
             ton: true,
             desktop: true,
           }) === 'neu'
@@ -316,7 +335,9 @@ export function useBenachrichtigungen(
         }
         return;
       }
-      const ergebnis = toasts.melde(eintragVon(anzeige, { uhrzeit: null, desktop: true, inhalt }));
+      const ergebnis = toasts.melde(
+        eintragVon(anzeige, { uhrzeit: null, desktop: true, inhalt, konv: konvRef.current }),
+      );
       if (ergebnis === 'inaktiv') return;
       gezeigt.add(id);
       if (ergebnis === 'neu') spieleAlarmTon(e.stufe === 'alarm' ? 'alarm' : 'dezent');
@@ -359,7 +380,11 @@ export function useBenachrichtigungen(
             if (!unbekannt(a.id)) continue;
             const wiederholt = gezeigt.has(a.id);
             if (eingang && istEingang(a)) {
-              const e = eingangVon(a, { uhrzeit: uhrzeitVon(a), inhalt: inhalte[i] });
+              const e = eingangVon(a, {
+                uhrzeit: uhrzeitVon(a),
+                inhalt: inhalte[i],
+                konv: konvRef.current,
+              });
               if (eingang.melde(e, { ton: false, desktop: false }) !== 'neu') continue;
               if (!wiederholt) eingangNeu = true;
               gezeigt.add(a.id);
@@ -370,6 +395,7 @@ export function useBenachrichtigungen(
                 uhrzeit: uhrzeitVon(a),
                 desktop: !wiederholt && a.stufe === 'alarm',
                 inhalt: inhalte[i],
+                konv: konvRef.current,
               }),
             );
             if (ergebnis === 'inaktiv') return;

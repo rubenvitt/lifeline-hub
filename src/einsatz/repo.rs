@@ -880,7 +880,10 @@ pub async fn abschliessen(
     let kategorie_vorgaben =
         crate::org::aufbewahrung_kategorie::laden(pool, org_id.unwrap_or(0)).await?;
     // Die Fristen im ETB in Zone und Darstellung des Einsatzes (LLH-1540).
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
 
     let mut etb_eintrag_ids = Vec::new();
     let mut ortung_ef_ids: Vec<i64> = Vec::new();
@@ -1146,7 +1149,10 @@ pub async fn wiedereroeffnen(
     jetzt: chrono::DateTime<Utc>,
 ) -> Result<Wiedereroeffnet, AppError> {
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     let (etb_eintrag_ids, verpflegung_geaendert) = crate::write_retry!(pool, |conn| {
         let kopf: Option<WiedereroeffnenKopf> = sqlx::query_as(concat!(
             "SELECT e.status, e.abgeschlossen_at, ",
@@ -1584,7 +1590,10 @@ pub async fn soft_delete_einsatz(
     jetzt: &str,
 ) -> Result<bool, AppError> {
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     let mut tx = pool.begin().await?;
     // Die Fälligkeit wird im UPDATE selbst noch einmal geprüft (LFH-23): eine Frist, die
     // zwischen Kandidatenliste und diesem Schreibvorgang verlängert wurde, gewinnt.
@@ -1654,7 +1663,10 @@ pub async fn wiederherstellen(
 ) -> Result<i64, AppError> {
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
     // Vormerkung und neue Frist im ETB in Zone und Darstellung des Einsatzes (LLH-1540).
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     // `write_retry!` (BEGIN IMMEDIATE, F09/LFH-240): der Körper liest vor dem Schreiben; in
     // einer verzögerten Transaktion bräche der Lock-Aufstieg bei jedem parallelen Schreiber
     // (etwa dem Purge-Lauf) sofort mit SQLITE_BUSY ab. Der Körper ist reine DB-Arbeit und

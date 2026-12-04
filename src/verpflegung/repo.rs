@@ -634,13 +634,13 @@ async fn zeitfenster_roh_tx(
     .ok_or(AppError::NotFound)
 }
 
-/// Zeitraum eines Zeitfensters als ETB-Text (Zone und Darstellung des Einsatzes). Die
-/// Zeitpunkte liegen geprüft im Drahtformat vor.
+/// Zeitraum eines Zeitfensters als ETB-Text (Zone und Darstellung des Einsatzes), mit
+/// Zeitstellen-Beilage (LLH-2434). Die Zeitpunkte liegen geprüft im Drahtformat vor.
 fn zeitraum(von: &str, bis: &str, stil: Zeitstil) -> Result<String, AppError> {
     Ok(zeitraum_text(
         draht_lesen("von_at", von)?,
         draht_lesen("bis_at", bis)?,
-        stil,
+        stil.mit_stellen(),
     ))
 }
 
