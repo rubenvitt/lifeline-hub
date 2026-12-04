@@ -101,8 +101,9 @@ Leitungspasswort läge im Skript.
 ### Begriffe
 
 - **Review-Zugang:** der Schalter und alles, was er bewirkt.
-- **Review-Einladung:** die eine Helfer-Einladung mit der Marke `review_zugang`.
-- **Review-Einsatz:** der Einsatz, an dem die Review-Einladung hängt.
+- **Review-Einladung:** eine Helfer-Einladung mit der Marke `review_zugang`; nicht widerrufen ist
+  höchstens eine.
+- **Review-Einsatz:** ein Einsatz, an dem eine Einladung mit Marke hängt.
 
 ### Schalter
 
@@ -178,8 +179,9 @@ die eingelöste Einladung die Marke trägt. Nur dann startet er eine Aufgabe im 
 
 Die Bedingung steht an **einer** Stelle (`review_zugang::is_review_kopplung`: Schalter gesetzt,
 `einladung_id` zeigt auf eine nicht widerrufene Einladung mit Marke am Einsatz der Kopplung) und
-wird in der Transaktion der Bestätigung erneut geprüft. Ein Helfergerät (`…/me/incidents/{id}/join`) und eine vermittelte
-Kopplung haben keine Einladung und werden nie automatisch bestätigt.
+wird in der Transaktion der Bestätigung erneut geprüft. Ein Helfergerät
+(`…/me/incidents/{id}/join`) und eine vermittelte Kopplung haben keine Einladung und werden nie
+automatisch bestätigt.
 
 ### Beispielauftrag
 
