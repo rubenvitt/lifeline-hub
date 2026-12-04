@@ -131,6 +131,29 @@
   }
 }
 
+/* Ruheleiste der Sammelzeile (LLH-2419 V4, `verpflegung/AusgabeAnsicht.tsx`): läuft je Tipp neu
+   ab, die Dauer bis zum Selbstbuchen steht inline (`animation-duration`). Mit reduzierter
+   Bewegung steht sie still und voll. */
+.lfh-ruheleiste {
+  transform-origin: left center;
+  animation: lfh-ruhe linear forwards;
+}
+
+@keyframes lfh-ruhe {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lfh-ruheleiste {
+    animation: none;
+  }
+}
+
 /* Fehler als getönte Fläche — dieselbe Rolle wie die Statusfläche der Bausteine
    (`--lfh-alarm-flaeche`, deckend). Die Innenteile trägt `SeitenZustand` inline. */
 .lfh-fehler {

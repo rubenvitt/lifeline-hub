@@ -22,7 +22,9 @@ import {
   empfaengerText,
   empfaengerVon,
   isEmpfaengerWaehlbar,
+  ohneEmpfaengerMenge,
   parseEmpfaengerSchluessel,
+  standKopf,
   staerkeVorgabe,
   verpflegungsstand,
 } from './empfaengerKern';
@@ -33,7 +35,7 @@ const mittag = (
 ) => zeitfenster(Array.isArray(a) ? { ausgaben: a } : a);
 const namen = (zeilen: readonly { name: string }[]) => zeilen.map((z) => z.name);
 
-describe('verpflegungsstand — „Noch nicht verpflegt“ (LLH-1055)', () => {
+describe('verpflegungsstand — „Ohne Ausgabe“ (LLH-1055, Begriff LLH-2419)', () => {
   it('drei Einheiten, eine verpflegt: zwei gelistet (AK)', () => {
     const e = {
       einheiten: [
@@ -335,6 +337,58 @@ describe('Empfänger — Wahl, Felder, Texte (LLH-1055)', () => {
     expect(mit.map((g) => g.label)).toEqual(['Einheiten', 'Zuführung an Abschnitt', 'aufgelöst']);
     expect(mit[2].options).toEqual([{ value: 'einheit:50', label: 'Alt' }]);
     expect(empfaengerOptionen(KEINE_EMPFAENGER, { aufgeloeste: true })).toEqual([]);
+  });
+});
+
+describe('Ohne Ausgabe und EP ohne Empfänger (LLH-2419 V2/V4)', () => {
+  it('Optionen mit Stand: ohne Ausgabe zuerst, dann ohne Eintreffen, mit Ausgabe (auch über die Über-Einheit)', () => {
+    const e = empfaenger();
+    const zf = mittag([ausgabe({ id: 1, menge: 9, einheit_id: GRUPPE_1 })]);
+    const gruppen = empfaengerOptionen(e, {
+      aufgeloeste: false,
+      stand: verpflegungsstand(zf, e),
+    });
+    expect(gruppen.map((g) => [g.label, g.options.map((o) => o.value)])).toEqual([
+      ['ohne Ausgabe', [`einheit:${ZUG}`, `einheit:${GRUPPE_2}`]],
+      ['ohne Eintreffen', [`einheit:${WASSERRETTUNG}`]],
+      ['mit Ausgabe', [`einheit:${GRUPPE_1}`]],
+      ['Zuführung an Abschnitt', [`abschnitt:${ABSCHNITT_DEICH}`]],
+    ]);
+    // Der Zug versorgt seinen Teilbaum: beide Gruppen stehen unter „mit Ausgabe“.
+    const zugVersorgt = mittag([ausgabe({ id: 2, menge: 20, einheit_id: ZUG })]);
+    const nachZug = empfaengerOptionen(e, {
+      aufgeloeste: false,
+      stand: verpflegungsstand(zugVersorgt, e),
+    });
+    expect(nachZug.find((g) => g.label === 'mit Ausgabe')!.options.map((o) => o.value)).toEqual([
+      `einheit:${ZUG}`,
+      `einheit:${GRUPPE_1}`,
+      `einheit:${GRUPPE_2}`,
+    ]);
+    expect(nachZug.some((g) => g.label === 'ohne Ausgabe')).toBe(false);
+  });
+
+  it('EP ohne Empfänger: nur gültige Ausgaben ohne Einheit, Abschnitt und Betreuungsstelle', () => {
+    const zf = mittag([
+      ausgabe({ id: 1, menge: 20 }),
+      ausgabe({ id: 2, menge: 5, zurueckgenommen_at: '2026-09-24 09:50:00' }),
+      ausgabe({ id: 3, menge: 9, einheit_id: GRUPPE_1 }),
+      ausgabe({ id: 4, menge: 40, abschnitt_id: ABSCHNITT_DEICH }),
+      ausgabe({ id: 5, menge: 7, betreuungsstelle_id: BS_TURNHALLE }),
+    ]);
+    expect(ohneEmpfaengerMenge(zf)).toBe(20);
+  });
+
+  it('Kopf der Klappe: „ohne Eintreffen“ und „EP ohne Empfänger“ nur, wenn es sie gibt', () => {
+    const e = empfaenger();
+    const zf = mittag([ausgabe({ id: 1, menge: 20 })]);
+    expect(standKopf(verpflegungsstand(zf, e), ohneEmpfaengerMenge(zf))).toBe(
+      'Einheiten · 3 ohne Ausgabe · 1 ohne Eintreffen · 0 mit Ausgabe · 20 EP ohne Empfänger',
+    );
+    const ohneWr = { ...e, einheiten: e.einheiten.filter((x) => x.id !== WASSERRETTUNG) };
+    expect(standKopf(verpflegungsstand(mittag(), ohneWr), 0)).toBe(
+      'Einheiten · 3 ohne Ausgabe · 0 mit Ausgabe',
+    );
   });
 });
 

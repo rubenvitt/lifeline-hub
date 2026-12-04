@@ -519,7 +519,7 @@ export function verpflegungAusgabePfad(
 
 /**
  * Gewählte Verpflegungsstelle der Ausgabeansicht (LLH-1040, design.md D13 Punkt 7): `?stelle=<sid>`
- * aus dem Sprung je Stelle an der Zeitfensterkarte. Vorrang vor der gemerkten Wahl; eine Kennung,
+ * aus einem Verweis (die Karte springt seit LLH-2419 ohne Stelle). Vorrang vor der gemerkten Wahl; eine Kennung,
  * die keine wählbare Stelle trifft, verwirft die Ansicht.
  */
 export function parseVerpflegungStelle(params: URLSearchParams): number | null {

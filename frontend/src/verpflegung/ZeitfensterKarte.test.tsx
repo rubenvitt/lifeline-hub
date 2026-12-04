@@ -70,6 +70,21 @@ async function oeffneMenue() {
   });
 }
 
+/** Klappt „Ausgaben · …“ auf (LLH-2419 V1: die Buchungen liegen eingeklappt). */
+function oeffneAusgaben(karte: HTMLElement) {
+  const kopf = karte.querySelector<HTMLElement>(
+    '[data-lfh="verpflegung-ausgaben-klappe"] .ant-collapse-header',
+  );
+  expect(kopf).not.toBeNull();
+  fireEvent.click(kopf!);
+}
+
+/** Knöpfe ohne die Klappköpfe (antd gibt ihnen die Rolle `button`). */
+const knoepfe = (el: HTMLElement) =>
+  within(el)
+    .queryAllByRole('button')
+    .filter((b) => !b.classList.contains('ant-collapse-header'));
+
 const fehltWert = (karte: HTMLElement) =>
   [...karte.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
     k.textContent?.startsWith('fehlt'),
@@ -132,9 +147,15 @@ describe('ZeitfensterKarte — Einstufung (Spec „Deckung und Unterdeckung")', 
       }),
     );
     expect(karte).toHaveAttribute('data-einstufung', 'unterdeckung');
-    const zeile = karte.querySelector('[data-kostform="vegan"]') as HTMLElement;
-    expect(within(zeile).getByText('fehlt 3 vegan')).toBeInTheDocument();
-    expect(within(zeile).getByText('Bedarf 3 · ausgegeben 0')).toBeInTheDocument();
+    // Unter „fehlt“ ohne „davon“: die Kostform fehlt bei gedeckter Gesamtzahl (LLH-2419 V1).
+    const fehlt = fehltWert(karte);
+    expect(fehlt.querySelector('[data-kostform="vegan"]')).toHaveTextContent(/^3 vegan$/);
+    expect(karte.querySelector('[data-kostform="vegan"]')).toHaveAttribute(
+      'data-lfh',
+      'sonderkost-fehlt',
+    );
+    // Unter „Bedarf“ die Kostform, unter „ausgegeben“ nichts (0 ausgegeben).
+    expect(karte.textContent).toContain('davon 3 vegan');
     // Nur belegte Kostformen stehen da.
     expect(karte.querySelectorAll('[data-kostform]')).toHaveLength(1);
   });
@@ -146,11 +167,26 @@ describe('ZeitfensterKarte — Einstufung (Spec „Deckung und Unterdeckung")', 
     expect(karte.querySelector('[data-lfh="verpflegung-zeitraum"]')).toHaveTextContent(
       `${von}–${bis}`,
     );
-    expect(
-      within(karte).getByRole('img', {
-        name: 'Bedarf nach Personengruppe: Kräfte 180, Betreute 70, weitere 0',
+    // Text statt Balken, Gruppen mit 0 entfallen (LLH-2419 V3).
+    const bedarf = [...karte.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
+      k.textContent?.startsWith('Bedarf'),
+    )!;
+    expect(bedarf.querySelector('[data-lfh="kennzahl-notiz"]')).toHaveTextContent(
+      /^Kräfte 180 · Betreute 70/,
+    );
+    expect(bedarf.textContent).not.toContain('weitere');
+    expect(within(karte).queryByRole('img', { name: /^Bedarf nach Personengruppe/ })).toBeNull();
+  });
+
+  it('Unterdeckung: fehlende Sonderkost rot unter „fehlt“, mit „davon“ (LLH-2419 V1)', () => {
+    const { karte } = zeige(
+      zeitfenster({
+        fehlmenge: { gesamt: 20, sonderkost: { ...KEINE_SONDERKOST, vegan: 2 } },
       }),
-    ).toBeInTheDocument();
+    );
+    expect(fehltWert(karte).querySelector('[data-kostform="vegan"]')).toHaveTextContent(
+      'davon 2 vegan',
+    );
   });
 });
 
@@ -164,28 +200,37 @@ describe('ZeitfensterKarte — Ausgaben', () => {
         ],
       }),
     );
+    // Eingeklappt: der Kopf zählt (LLH-2419 V1).
+    expect(
+      within(karte).getByRole('button', { name: 'Ausgaben · 1 gebucht · 1 zurückgenommen' }),
+    ).toBeInTheDocument();
+    expect(karte.querySelector('[data-lfh="verpflegung-ausgabe"]')).toBeNull();
+    oeffneAusgaben(karte);
     const zeilen = karte.querySelectorAll<HTMLElement>('[data-lfh="verpflegung-ausgabe"]');
     expect(zeilen).toHaveLength(2);
     expect(zeilen[1]).toHaveAttribute('data-zurueckgenommen', 'true');
     expect(within(zeilen[1]).getByText('zurückgenommen')).toBeInTheDocument();
     expect(within(zeilen[1]).queryByRole('button')).toBeNull();
     expect(within(zeilen[0]).getByText('Ausgabe')).toBeInTheDocument();
+    // Leise (LLH-2419 V6): Textknopf.
     expect(
       within(zeilen[0]).getByRole('button', { name: /^Zurücknehmen: Ausgabe 120 EP um/ }),
-    ).toBeInTheDocument();
+    ).toHaveClass('ant-btn-text');
   });
 
   it('Zurücknehmen meldet die Ausgabe an die Seite (die fragt zurück)', async () => {
     const zf = zeitfenster();
-    const { props } = zeige(zf);
+    const { props, karte } = zeige(zf);
+    oeffneAusgaben(karte);
     await userEvent.click(screen.getByRole('button', { name: /^Zurücknehmen: Ausgabe 230 EP/ }));
     expect(props.onZuruecknehmen).toHaveBeenCalledWith(zf.ausgaben[0], zf);
   });
 
   it('mit Modul Nachforderungen steht der aufgelöste Name', () => {
-    zeige(zeitfenster({ ausgaben: [ausgabe({ id: 11, nachforderung_id: 4 })] }), {
+    const { karte } = zeige(zeitfenster({ ausgaben: [ausgabe({ id: 11, nachforderung_id: 4 })] }), {
       nachforderungName: (id) => (id === 4 ? 'Feldküche' : undefined),
     });
+    oeffneAusgaben(karte);
     expect(screen.getByText('Nachforderung: Feldküche')).toBeInTheDocument();
   });
 });
@@ -220,6 +265,10 @@ describe('ZeitfensterKarte — ausstehende Ausgaben (LFH-688)', () => {
       }),
       { ausstehend: [vorgemerkt(120, 'a-1')] },
     );
+    expect(
+      within(karte).getByRole('button', { name: 'Ausgaben · 1 gebucht · 1 ausstehend' }),
+    ).toBeInTheDocument();
+    oeffneAusgaben(karte);
     const zeile = karte.querySelector<HTMLElement>('[data-lfh="verpflegung-ausgabe-ausstehend"]');
     expect(zeile).not.toBeNull();
     expect(within(zeile!).getByText('ausstehend')).toBeInTheDocument();
@@ -240,6 +289,7 @@ describe('ZeitfensterKarte — ausstehende Ausgaben (LFH-688)', () => {
       }),
       { ausstehend: [vorgemerkt(40, 'a-2')] },
     );
+    oeffneAusgaben(karte);
     expect(within(karte).getByRole('list', { name: `Ausgaben zu ${kennung}` })).toBeInTheDocument();
     expect(karte.querySelectorAll('[data-lfh="verpflegung-ausgabe-ausstehend"]')).toHaveLength(1);
   });
@@ -248,7 +298,8 @@ describe('ZeitfensterKarte — ausstehende Ausgaben (LFH-688)', () => {
 describe('ZeitfensterKarte — Aktionen (LFH-365)', () => {
   it('ohne Schreibrecht keine Aktionen, auch keine Rücknahme und kein Sprung zur Ausgabe', () => {
     const { karte } = zeige(zeitfenster(), { darfSchreiben: false });
-    expect(within(karte).queryByRole('button')).toBeNull();
+    oeffneAusgaben(karte);
+    expect(knoepfe(karte)).toEqual([]);
     expect(within(karte).queryByRole('link')).toBeNull();
     expect(karte.querySelector('[data-lfh="verpflegung-aktionen"]')).toBeNull();
   });
@@ -347,6 +398,22 @@ describe('ZeitfensterKarte — Aktionen (LFH-365)', () => {
     expect(menue.querySelector('.ant-dropdown-menu-item-divider')).not.toBeNull();
   });
 
+  it('am schmalen Schirm schon zwei Aktionen im Menü, sichtbar nur der Sprung (LLH-2419 V6)', async () => {
+    setzeViewportBreite(390);
+    zeige(
+      zeitfenster({
+        ausgegeben: { gesamt: 250, sonderkost: { ...KEINE_SONDERKOST, vegan: 3 } },
+        fehlmenge: { gesamt: 0, sonderkost: KEINE_SONDERKOST },
+      }),
+    );
+    expect(screen.queryByRole('button', { name: /^Ausgabe nachtragen zu/ })).toBeNull();
+    expect(screen.getByRole('link', { name: `Ausgabe öffnen zu ${kennung}` })).toBeInTheDocument();
+    const menue = await oeffneMenue();
+    expect(
+      [...menue.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim()),
+    ).toEqual(['Ausgabe nachtragen', 'Bedarf bearbeiten']);
+  });
+
   it('zwei Aktionen bleiben zwei Knöpfe — gebündelt wird erst ab drei', () => {
     zeige(
       zeitfenster({
@@ -365,10 +432,11 @@ describe('ZeitfensterKarte — Aktionen (LFH-365)', () => {
 
   it('ohne Modul Nachforderungen: kein „Nachfordern" und „Nachforderung #n" statt Name', () => {
     const nachforderungName = vi.fn(() => 'Feldküche');
-    zeige(zeitfenster({ ausgaben: [ausgabe({ id: 11, nachforderung_id: 4 })] }), {
+    const { karte } = zeige(zeitfenster({ ausgaben: [ausgabe({ id: 11, nachforderung_id: 4 })] }), {
       nachforderungenFrei: false,
       nachforderungName,
     });
+    oeffneAusgaben(karte);
     expect(screen.getByText('Nachforderung #4')).toBeInTheDocument();
     expect(screen.queryByText(/Feldküche/)).toBeNull();
     expect(nachforderungName).not.toHaveBeenCalled();
@@ -424,29 +492,31 @@ describe('ZeitfensterKarte — Aktionen (LFH-365)', () => {
 describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
   const v = verpflegungMitStellen();
   const mittagMitStellen = v.zeitfenster[0];
-  const jeStelle = (karte: HTMLElement) =>
-    karte.querySelector<HTMLElement>('[data-lfh="verpflegung-je-stelle"]');
   const zeilen = (karte: HTMLElement) =>
-    [...(jeStelle(karte)?.querySelectorAll<HTMLElement>('li') ?? [])].map((li) =>
-      li.querySelector('[data-lfh="je-stelle-text"]')!.textContent!.trim(),
+    [...karte.querySelectorAll<HTMLElement>('[data-lfh="je-stelle-text"]')].map((z) =>
+      z.textContent!.trim(),
     );
+  const ausgegebenWert = (karte: HTMLElement) =>
+    [...karte.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((k) =>
+      k.textContent?.startsWith('ausgegeben'),
+    )!;
 
-  it('Fixture 200/100/80: Ist je Stelle unter „ausgegeben“, Marke der Art', () => {
+  it('Fixture 200/100/80: Ist je Stelle als Notiz unter „ausgegeben“, Marke der Art', () => {
     const { karte } = zeige(mittagMitStellen, { stellen: v.stellen });
     expect(zeilen(karte)).toEqual([
       'Ausgabe Turnhalle Nord · 80 EP',
       'Feldküche BR Sportplatz · 100 EP',
     ]);
+    expect(ausgegebenWert(karte).querySelectorAll('[data-lfh="je-stelle-text"]')).toHaveLength(2);
     expect(within(karte).getByText('warm')).toHaveAttribute('data-lfh', 'verpflegungsart');
-    // Kein Soll je Stelle: das Gesamt-„fehlt“ bleibt die einzige Fehlmenge.
+    // Kein Bedarf je Stelle: das Gesamt-„fehlt“ bleibt die einzige Fehlmenge.
     expect(within(fehltWert(karte)).getByText('20')).toBeInTheDocument();
   });
 
   it('Bestand ohne Stelle rendert wie vorher: keine Aufstellung, keine Marke', () => {
     const { karte } = zeige(zeitfenster(), { stellen: v.stellen });
-    expect(jeStelle(karte)).toBeNull();
+    expect(zeilen(karte)).toEqual([]);
     expect(karte.querySelector('[data-lfh="verpflegungsart"]')).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen an/ })).toBeNull();
   });
 
   it('kennzeichnet aufgelöste und nicht zugeordnete Stellen, „ohne Stelle“ zuletzt', () => {
@@ -468,38 +538,27 @@ describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
       'Zuführung Deich · nicht zugeordnet · 20 EP',
       'ohne Stelle · 30 EP',
     ]);
-    // Sprung nur zu einer Stelle, an der noch gebucht werden kann.
-    expect(screen.getAllByRole('link', { name: /^Ausgabe öffnen an/ })).toHaveLength(1);
-    expect(
-      screen.getByRole('link', { name: `Ausgabe öffnen an Zuführung Deich zu ${kennung}` }),
-    ).toHaveAttribute('href', `/einsaetze/1/verpflegung/1/ausgabe?stelle=${DEICH}`);
   });
 
-  it('Sprung je Stelle mit `?stelle=`, am Gerät auf dem Gerätepfad', () => {
+  it('ein Sprung je Karte, keiner je Stelle (LLH-2419 V1)', () => {
     zeige(mittagMitStellen, { stellen: v.stellen }, true);
+    expect(screen.getAllByRole('link', { name: /^Ausgabe öffnen/ })).toHaveLength(1);
     expect(
       screen.getByRole('link', {
-        name: `Ausgabe öffnen an Feldküche BR Sportplatz zu ${zeitfensterKennung(mittagMitStellen)}`,
+        name: `Ausgabe öffnen zu ${zeitfensterKennung(mittagMitStellen)}`,
       }),
-    ).toHaveAttribute('href', `/geraet/1/verpflegung/1/ausgabe?stelle=${FELDKUECHE}`);
+    ).toHaveAttribute('href', '/geraet/1/verpflegung/1/ausgabe');
   });
 
-  it('kein Sprung je Stelle ohne Schreibrecht, nach dem Ende und bei 390 px; die Zeilen bleiben', () => {
+  it('ohne Schreibrecht bleiben die Zeilen, ohne Sprung', () => {
     const { karte } = zeige(mittagMitStellen, { stellen: v.stellen, darfSchreiben: false });
     expect(zeilen(karte)).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen an/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen/ })).toBeNull();
   });
 
-  it('nach dem Ende bleibt der Sprung je Stelle; die Ausgabeansicht fragt nach (LLH-2276)', () => {
+  it('nach dem Ende bleibt der Sprung; die Ausgabeansicht fragt nach (LLH-2276)', () => {
     zeige(mittagMitStellen, { stellen: v.stellen, jetzt: VORBEI });
-    expect(screen.getAllByRole('link', { name: /^Ausgabe öffnen an/ }).length).toBeGreaterThan(0);
-  });
-
-  it('bei 390 px nur die Zeilen', () => {
-    setzeViewportBreite(390);
-    const { karte } = zeige(mittagMitStellen, { stellen: v.stellen });
-    expect(zeilen(karte)).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen an/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /^Ausgabe öffnen/ })).toHaveLength(1);
   });
 
   it('eine Ausgabe an einer Stelle nennt die Stelle statt des Orts', () => {
@@ -510,6 +569,7 @@ describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
       ],
     });
     const { karte } = zeige(zf, { stellen: v.stellen });
+    oeffneAusgaben(karte);
     const eintraege = karte.querySelectorAll<HTMLElement>('[data-lfh="verpflegung-ausgabe"]');
     expect(eintraege[0].textContent).toContain('100 EP · Ausgabe Turnhalle Nord');
     expect(eintraege[1].textContent).toContain('30 EP · Deich km 3');
@@ -533,6 +593,7 @@ describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
         },
       ],
     });
+    oeffneAusgaben(karte);
     const zeile = karte.querySelector<HTMLElement>('[data-lfh="verpflegung-ausgabe-ausstehend"]')!;
     expect(zeile.textContent).toContain('15 EP · Feldküche BR Sportplatz');
   });
@@ -549,6 +610,7 @@ describe('ZeitfensterKarte — Empfänger (LLH-1055 Teil II)', () => {
 
   it('jede Ausgabe nennt ihren Empfänger', () => {
     const { karte } = zeige(mitEmpfaengern(), { empfaenger: empfaenger() });
+    oeffneAusgaben(karte);
     const zeilen = [...karte.querySelectorAll<HTMLElement>('[data-lfh="verpflegung-ausgabe"]')].map(
       (z) => z.textContent,
     );
@@ -579,15 +641,16 @@ describe('ZeitfensterKarte — Empfänger (LLH-1055 Teil II)', () => {
         },
       ],
     });
+    oeffneAusgaben(karte);
     expect(karte.querySelector('[data-lfh="verpflegung-ausgabe-ausstehend"]')).toHaveTextContent(
       '9 EP · an 2. Gruppe',
     );
   });
 
-  it('Klappe „Einheiten“ nennt die Zahlen; aufgeklappt „Noch nicht verpflegt“ und „Verpflegt“', async () => {
+  it('Klappe „Einheiten“ nennt die Zahlen; aufgeklappt „Ohne Ausgabe“ und „Mit Ausgabe“', async () => {
     const { karte } = zeige(mitEmpfaengern(), { empfaenger: empfaenger() });
     const klappe = within(karte).getByRole('button', {
-      name: 'Einheiten · 2 noch nicht verpflegt · 1 ohne Eintreffen · 1 verpflegt',
+      name: 'Einheiten · 2 ohne Ausgabe · 1 ohne Eintreffen · 1 mit Ausgabe',
     });
     expect(karte.querySelector('[data-lfh="verpflegung-stand"]')).toBeNull();
     await userEvent.click(klappe);
@@ -598,10 +661,27 @@ describe('ZeitfensterKarte — Empfänger (LLH-1055 Teil II)', () => {
     });
     // Sichtbarkeit misst jsdom in der Klappanimation nicht; die Rolle genügt.
     expect(
-      within(stand).getByRole('heading', { name: 'Noch nicht verpflegt · 2', hidden: true }),
+      within(stand).getByRole('heading', { name: 'Ohne Ausgabe · 2', hidden: true }),
     ).toBeInTheDocument();
     // An der Karte wählt niemand einen Empfänger: keine Knöpfe.
     expect(within(stand).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('gedeckt ohne Empfänger: der Kopf nennt die EP ohne Empfänger (LLH-2419 V2)', () => {
+    const { karte } = zeige(
+      zeitfenster({
+        ausgaben: [
+          ausgabe({ id: 11, menge: 20, ort: null }),
+          ausgabe({ id: 12, menge: 5, ort: null, zurueckgenommen_at: '2026-09-24 09:50:00' }),
+        ],
+      }),
+      { empfaenger: empfaenger() },
+    );
+    expect(
+      within(karte).getByRole('button', {
+        name: 'Einheiten · 3 ohne Ausgabe · 1 ohne Eintreffen · 0 mit Ausgabe · 20 EP ohne Empfänger',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('ohne Einheiten im Einsatz keine Klappe', () => {

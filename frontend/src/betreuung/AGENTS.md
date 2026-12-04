@@ -178,14 +178,15 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   **Verpflegungsstellen** (LLH-1040, `src/verpflegung/stelle.rs`): Status wie BR
   (`geplant → aktiv → aufgeloest`, Storno nur geplant ohne Ausgabe und ohne laufende
   Gerätekopplung, sonst 409 „Gerät gekoppelt“ und „Stornieren“ gesperrt mit Grund, LLH-1048), Zuordnung zum Zeitfenster
-  n:m (`stelle_ids`), **Soll nur am Zeitfenster**, Ist je Stelle (`je_stelle`) nur vom Server
+  n:m (`stelle_ids`), **Bedarf nur am Zeitfenster**, Ist je Stelle (`je_stelle`) nur vom Server
   (`deckung::rechne`), der Client rechnet nichts nach; keine eigene Leseroute, `stellen[]` kommt
   mit `GET …/catering` (`einsatzKeys.verpflegung`).
   Oberfläche (LLH-1040 Teil II, design.md D13): dritte Ansicht „Stellen“ in derselben
   Segmentleiste (`verpflegung/StellenListe.tsx`, Maske `StelleDialog.tsx`, Kern
-  `stellenKern.ts`); schmal tragen „vergangen“ und „Stellen“ keine Zahl (390 px, Handschuh). Die
-  Aufstellung je Stelle an der Karte steht **nur bei nicht leerem `je_stelle`** und übernimmt die
-  Zahlen unverändert; der Bestand ohne Stelle bleibt ohne Aufstellung. `ort` geht nur **ohne**
+  `stellenKern.ts`); schmal tragen „vergangen“ und „Stellen“ keine Zahl (390 px, Handschuh). Das
+  Ist je Stelle steht an der Karte als Notiz unter „ausgegeben“ (Text, keine Knöpfe), **nur bei
+  nicht leerem `je_stelle`**, und übernimmt die Zahlen unverändert; der Bestand ohne Stelle bleibt
+  ohne Aufstellung. `ort` geht nur **ohne**
   gewählte Stelle hinaus und heißt, sobald der Einsatz Stellen hat, „Zuführungsziel“. Die
   Stellenwahl der Ausgabeansicht folgt `?stelle=`, dann der gemerkten Wahl, dann der einzigen
   zugeordneten Stelle (am an eine Stelle gebundenen Gerät keine Wahl: `eigeneStelle`, LLH-1048); gemerkt wird nur am Desktop (`verpflegung/stellenGedaechtnis.ts`,
@@ -207,19 +208,24 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   `geschlossen` (Feldmenge in `tests/verpflegung.rs` gepinnt, keine Leitung/Kontakt/Belegung), auch
   ohne Modul `betreuung`; dafür erreicht das Ereignis `betreuung` Leser der Verpflegung. Der Storno
   der Stelle löst den Bezug ihrer Ausgaben (`verpflegung::repo::loese_betreuungsstelle_tx`). Im
-  Client keine Stärke-Taste, nie unter „Noch nicht verpflegt“, unter „Verpflegt“ je Stelle eine
+  Client keine Stärke-Taste, nie unter „Ohne Ausgabe“, unter „Mit Ausgabe“ je Stelle eine
   Zeile; geschlossene Stellen nur im Nachtrag.
   Oberfläche (LLH-1055 Teil II, Kern `verpflegung/empfaengerKern.ts`): Empfänger nur aus
   `empfaenger`, Vorgabe „ohne Empfänger“ (Zählen bleibt so schnell wie ohne), die Wahl wird nie
   gemerkt. Mengenvorgabe einer Einheit = Ist-Stärke ihres Teilbaums über `summiereStaerke`
   (Taste „+n“ in der Ausgabeansicht, „Menge …“ und Nachtrag vorbelegt, überschreibbar), ohne
-  Stärke keine Vorgabe. „Noch nicht verpflegt“ rechnet nur der Client (`verpflegungsstand`, er
+  Stärke keine Vorgabe. „Ohne Ausgabe“ rechnet nur der Client (`verpflegungsstand`, er
   allein kennt die vorgemerkten): verpflegt ist, wer selbst oder über eine Über-Einheit eine
   gültige Ausgabe des Zeitfensters hat, am gebundenen Gerät auch über `verpflegt_anderswo` des
-  Servers („anderswo verpflegt · n EP“ unter „Verpflegt“, LLH-1048); ohne Eintreffen steht gesondert (nie raten), nach dem Ende
+  Servers („Ausgabe anderswo · n EP“ unter „Mit Ausgabe“, LLH-1048); ohne Eintreffen steht gesondert (nie raten), nach dem Ende
   eingetroffen fehlt; eine Zuführung an einen Abschnitt verpflegt keine Einheit, „ausstehend“
-  nimmt keine aus der Liste. Fläche `verpflegung/EmpfaengerStand.tsx`: in der Ausgabeansicht mit
-  „Wählen“, an der Karte eingeklappt ohne Knöpfe. Im Nachtrag liegt „Ort“/„Zuführungsziel“ seither
+  nimmt keine aus der Liste. Fläche `verpflegung/EmpfaengerStand.tsx`: an Karte und
+  Ausgabeansicht eingeklappt und ohne Knöpfe, der Klappkopf zählt (`standKopf`) und nennt
+  Ausgaben ohne Empfänger als „… EP ohne Empfänger“ (LLH-2419 V2). **Die Oberfläche sagt „Ohne
+  Ausgabe“/„Mit Ausgabe“, nie „(noch nicht) verpflegt“**: die App kennt Buchungen, nicht, wer
+  gegessen hat. **Eine Wahl, ein Ort** (LLH-2419 V4): der Empfänger wird nur in der Auswahl oben
+  gewählt, mit `stand` gruppiert („ohne Ausgabe“ zuerst, dann „ohne Eintreffen“, „mit Ausgabe“,
+  Zuführung, Betreuungsstelle). Im Nachtrag liegt „Ort“/„Zuführungsziel“ seither
   eingeklappt (Feldbudget: Menge, Empfänger, Stelle, Zeitpunkt). Ein Bündel trägt höchstens einen
   Empfänger für alle seine Portionen.
   **Ausgabe zählen** (LLH-1032, Spec `kraefte-verpflegung`, „Ausgabe zählen“): erfasst wird in
@@ -228,9 +234,21 @@ ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`, sofern nicht `s
   wird in eine Sammlung, die als EINE Ausgabe gebucht wird (`verpflegung/ausgabeSammlung.ts`,
   `useAusgabeSammlung.ts`: 3 s Ruhe, höchstens 15 s, ab 50 Portionen, „Buchen“). Eine
   Sonderkost-Taste zählt die Menge mit (Stapel von Portionen, „−1“ nimmt die oberste); Tasten nur
-  für Kostformen mit Bedarf, die übrigen im Menü „Weitere Kostform …“. „Ausgabe nachtragen“ (das
+  für Kostformen mit Bedarf, die übrigen im Menü „Weitere Kostform …“. Die Sammelzeile zeigt den
+  Zustand, nicht die Bedienung (LLH-2419 V4): „nichts gezählt“, „n EP gezählt · noch nicht
+  gebucht“ mit ablaufender Ruheleiste (`faellig` aus `useAusgabeSammlung`, still bei reduzierter
+  Bewegung), „n EP gebucht HHMM“ bis zum nächsten Tipp, „+ n ausstehend“ nur über 0. Begriff
+  **„Bedarf“** an Karte, Ansicht und Nachtrag, nie „Soll“ (LLH-2419 V3). „Ausgabe nachtragen“ (das
   Formular mit Zeitpunkt, `useAusgabeNachtragen.ts`) ist an der Karte eine gezählte Aktion und
   in der Ansicht ein Nebenweg; vergangene Zeitfenster werden nur nachgetragen, nicht gezählt.
+  **Die Karte ist Lagebild, die Ansicht Werkbank** (LLH-2419, `verpflegung/ZeitfensterKarte.tsx`):
+  immer sichtbar nur Kopf, Kennzahlenband (Bedarf/ausgegeben/fehlt, drei Spalten auch bei 390 px),
+  die Klappköpfe „Ausgaben · …“ und „Einheiten · …“ und die Aktionszeile; Aufteilung des Bedarfs
+  (Gruppen mit 0 entfallen, kein Balken), Ist je Stelle und Sonderkost („davon n …“) stehen als
+  Notizen unter den Kennzahlen, eine bei gedeckter Gesamtzahl fehlende Kostform ausdrücklich unter
+  „fehlt“. Buchungen samt leisem „Zurücknehmen“ (Textknopf, Zielgröße der Staffel) in der
+  eingeklappten Klappe. **Genau ein „Ausgabe öffnen“ je Karte**, ohne Stelle; schmal liegen die
+  Nebenaktionen schon ab zwei im ⋮, breit ab drei.
   **Verpflegungsplan und Tag aus Vorlage** (LLH-1058, Spec `kraefte-verpflegung`,
   `src/verpflegung/vorlage.rs`): der Plan ist ein Org-Katalog (`/admin/stammdaten/verpflegungsplan`,
   `stammdaten/VerpflegungsplanTab.tsx`, Prefix `verpflegung-vorlagen`, live über `stammdaten`, nicht

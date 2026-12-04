@@ -1,3 +1,4 @@
+import { waehlePerTastatur } from '../auswahl-kern';
 import type { Browser, Page } from '@playwright/test';
 import {
   KONTEXTE,
@@ -146,7 +147,9 @@ test.describe(KAPITEL, () => {
       await dialog.getByRole('button', { name: 'Nachtragen', exact: true }).click();
       await expect(dialog).toHaveCount(0);
 
-      // Nachgeklickt: eine Ausgabe zurücknehmen, mit Rückfrage.
+      // Nachgeklickt: eine Ausgabe zurücknehmen, mit Rückfrage; die Buchungen liegen in der
+      // Klappe „Ausgaben“ (LLH-2419 V1).
+      await mittag.getByRole('button', { name: /^Ausgaben · / }).click();
       const zurueck = mittag.getByRole('button', { name: /^Zurücknehmen: Ausgabe 40 EP/ });
       await zurueck.click();
       const rueckfrage = geraet.getByRole('dialog', { name: 'Ausgabe zurücknehmen?' });
@@ -180,7 +183,9 @@ test.describe(KAPITEL, () => {
       await geraet.getByRole('button', { name: 'Buchen', exact: true }).click();
       await expect(geraet.locator('[data-lfh="ausgabe-ausstehend"]')).toHaveText('+ 3 ausstehend');
       // Danach eine offene Sammlung an die Rettungsstaffel samt Sonderkost (LLH-1055).
-      await geraet.getByRole('button', { name: `Empfänger wählen: ${STAFFEL}` }).click();
+      await waehlePerTastatur(geraet.getByRole('combobox', { name: 'Empfänger' }), STAFFEL, {
+        beginntMit: true,
+      });
       await expect(geraet.locator('[data-lfh="ausgabe-empfaenger"]')).toContainText(STAFFEL);
       await geraet.getByRole('button', { name: /^vegetarisch/ }).click();
       await plus1.click();
