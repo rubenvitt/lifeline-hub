@@ -387,7 +387,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     const hinweis = await screen.findByTestId('helfer-review-zugang');
     expect(hinweis).toHaveTextContent('Review-Zugang');
     expect(hinweis).toHaveTextContent(
-      'Diese Einladung verwaltet der Server. Sie läuft nicht ab, und wer sich darüber anmeldet, ' +
+      'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, ' +
         'wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter ' +
         'LIFELINE_REVIEW_ZUGANG_CODE entfernen und neu starten.',
     );

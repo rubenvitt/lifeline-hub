@@ -391,7 +391,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   it('zeigt am Review-Einsatz den Hinweis statt Gültigkeit und Knöpfen', …)
     // stelleBereit({ invitation: { id: 9, expires_at: '9999-12-31 23:59:59', review_access: true } })
     // sichtbar: „Review-Zugang“ und
-    //   „Diese Einladung verwaltet der Server. Sie läuft nicht ab, und wer sich darüber anmeldet,
+    //   „Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet,
     //    wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter LIFELINE_REVIEW_ZUGANG_CODE
     //    entfernen und neu starten.“
     // nicht da: „Einladung gültig bis“, Knopf „Einladung widerrufen“, Knopf „Helfer einladen“.

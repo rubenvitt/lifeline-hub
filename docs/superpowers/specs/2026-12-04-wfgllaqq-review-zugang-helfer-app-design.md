@@ -226,7 +226,7 @@ Helfer am Einsatz (`frontend/src/pages/einstellungen/EinsatzHelfer.tsx`) zeigt b
 
 ```
 Review-Zugang
-Diese Einladung verwaltet der Server. Sie läuft nicht ab, und wer sich
+Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich
 darüber anmeldet, wird ohne Einsatzleitung bestätigt. Abschalten: den
 Schalter LIFELINE_REVIEW_ZUGANG_CODE entfernen und neu starten.
 ```

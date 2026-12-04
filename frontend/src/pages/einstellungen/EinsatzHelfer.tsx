@@ -585,7 +585,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
                 description={
                   <>
                     {
-                      'Diese Einladung verwaltet der Server. Sie läuft nicht ab, und wer sich darüber anmeldet, wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter '
+                      'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter '
                     }
                     <span style={monoStil('mono')}>LIFELINE_REVIEW_ZUGANG_CODE</span>
                     {' entfernen und neu starten.'}
