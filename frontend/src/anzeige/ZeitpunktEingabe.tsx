@@ -16,8 +16,8 @@
  * - Liegt der geltende Wert gestern oder morgen, steht das am Feld, auch nach der Übernahme
  *   (LLH-1768): „1700“ um 17:59 in einem Fristfeld ist morgen.
  * - Ein Ereignisfeld nennt eine Zeit in der Zukunft in Achtung („in 10 min“), beim Tippen an der
- *   Deutung und danach am geltenden Wert (LLH-2426, `frontend/AGENTS.md`, „Zeiteingabe ist ein
- *   Textfeld“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
+ *   Deutung und danach am geltenden Wert (LLH-2426, `frontend/AGENTS.md`, „Knapp voraus bleibt
+ *   heute“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
  *   übernimmt sie nicht und nennt den Grund.
  * - `value`/`onChange` tauschen ABSOLUTE Zeitpunkte; `onChange` feuert nur bei einem anderen
  *   Zeitpunkt, ein unberührtes Feld behält den gelesenen (Spec: „Unverändertes Speichern
@@ -425,11 +425,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
       ? {
           art: 'deutung',
           text: `= ${feldText(deutung.zeitpunkt, z, nurTag ? 'tag' : 'zeitpunkt')}${
-            vorausGetippt
-              ? ` · ${vorausGetippt}`
-              : deutung.hinweis
-                ? ` · ${deutung.hinweis}`
-                : ''
+            vorausGetippt ? ` · ${vorausGetippt}` : deutung.hinweis ? ` · ${deutung.hinweis}` : ''
           }`,
           ...(vorausGetippt ? { ungewoehnlich: true as const } : {}),
         }

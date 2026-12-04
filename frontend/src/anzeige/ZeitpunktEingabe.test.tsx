@@ -1071,10 +1071,7 @@ describe('ZeitpunktEingabe — Zukunft im Ereignisfeld (LLH-2426)', () => {
     const onHinweis = vi.fn();
     const user = userEvent.setup();
     render(
-      mitZone(
-        BERLIN,
-        <ZeitpunktEingabe aria-label="Zeit" art="ereignis" onHinweis={onHinweis} />,
-      ),
+      mitZone(BERLIN, <ZeitpunktEingabe aria-label="Zeit" art="ereignis" onHinweis={onHinweis} />),
     );
     await user.type(zeitFeld('Zeit'), '1810');
     expect(onHinweis).toHaveBeenLastCalledWith({
@@ -1093,10 +1090,7 @@ describe('ZeitpunktEingabe — Zukunft im Ereignisfeld (LLH-2426)', () => {
   it('mit `ohneZukunftHinweis` steht am geltenden Wert nichts, beim Tippen schon', async () => {
     const user = userEvent.setup();
     render(
-      mitZone(
-        BERLIN,
-        <ZeitpunktEingabe aria-label="Seit" art="ereignis" ohneZukunftHinweis />,
-      ),
+      mitZone(BERLIN, <ZeitpunktEingabe aria-label="Seit" art="ereignis" ohneZukunftHinweis />),
     );
     await user.type(zeitFeld('Seit'), '1810');
     expect(screen.getByText('= 121810nov26 · in 11 min')).toBeInTheDocument();

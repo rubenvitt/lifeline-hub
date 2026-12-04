@@ -67,7 +67,7 @@ export const GRUND = {
 const TOLERANZ_MIN = 5;
 
 /**
- * Knapp voraus (LLH-2426, `frontend/AGENTS.md`, „Zeiteingabe ist ein Textfeld“): eine Ereigniszeit
+ * Knapp voraus (LLH-2426, `frontend/AGENTS.md`, „Knapp voraus bleibt heute“): eine Ereigniszeit
  * ohne volles Datum, die höchstens so viele Minuten voraus liegt, ist fast nie der Vortag
  * („1830“ um 18:20), sondern ein Tippfehler oder etwas Angekündigtes. Sie bleibt, wie sie getippt
  * wurde; das Feld nennt die Zukunft, und wer wirklich gestern meint, tippt den Tag.
