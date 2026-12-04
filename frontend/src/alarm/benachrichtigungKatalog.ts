@@ -389,8 +389,9 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
 
 /**
  * Sprung einer Benachrichtigung, deren Text nicht zu holen war (`alarm/useBenachrichtigungen.ts`).
- * Er folgt dem Server-Pfad (`benachrichtigung::text::pfad`, LLH-2429), soweit Art, Bezug und
- * Kennung des Ereignisses reichen: je Bezug derselbe Builder, eine Org-Art in ihren Einsatz.
+ * Er folgt dem Server-Pfad (`benachrichtigung::text::pfad`, LLH-2429, ADR-0157), soweit Art,
+ * Bezug und Kennung des Ereignisses reichen: je Bezug derselbe Builder, eine Org-Art in ihren
+ * Einsatz.
  *
  * Drei Abweichungen bleiben, weil dem Ereignis die Kennung fehlt: die Empfängerzeile eines
  * Auftrags (Auftrag unbekannt, die Liste), die Chat-Nachricht (Kanal unbekannt, der Chat) und

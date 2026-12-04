@@ -364,6 +364,10 @@ sache="Kopplung" />` steht über der Liste im Paneel „Gekoppelte Geräte“. `
   `[data-lfh='geraet-eintrag'].zeile-hervorgehoben` anfügen, Kommentar ergänzen. Der Kommentar im
   Dateikopf nennt `?kopplung=<id>` neben `?einheit=<id>`.
 
+  **Nach dem Review geändert:** `index.css` bleibt unverändert (ein neuer Selektor hätte das
+  erzeugte Design System veraltet). Die Hülle trägt stattdessen die vorhandene Marke
+  `data-lfh="datensicht-karte"`, für die die Regel `.zeile-hervorgehoben` schon gilt.
+
 - [x] **Step 4: Grün bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/pages/einstellungen src/routing/rollGedaechtnis.guard.test.ts src/components/DeeplinkHinweis.guard.test.ts`

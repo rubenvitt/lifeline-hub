@@ -16,9 +16,12 @@ herleitung:
 
 ## Regeln
 
-- MUST: Den Pfad eines Eingangs der Alarmzone bildet nur `benachrichtigung::text` (Einsatz und
+- MUST: Den Pfad eines Eingangs der Alarmzone bildet `benachrichtigung::text` (Einsatz und
   Organisation) bzw. `benachrichtigung::adapter` (Adapter-Störung), beim Lesen, nicht beim
-  Speichern. Glocke, Alarmzone, Push und E-Mail verwenden diesen einen Pfad.
+  Speichern. Alarmzone, Toast, Handy-Blatt, Verlauf, Desktop-Meldung, Web Push und iOS-Push
+  verwenden diesen einen Pfad. Zwei Ausnahmen bilden ein eigenes, gröberes Ziel: der Sammel-Sprung
+  des Eingangsbands bei mehreren Eingängen desselben Ziels (`zielPfad`) und der Rückfall des
+  Service Workers ohne gelesenen Text (`alarm-sw.js`).
 - MUST: Der Pfad entspricht einem Builder aus `frontend/src/routing/deeplinks.ts` und folgt „Ein
   Hinweis trägt seinen Ausweg“ (`frontend/AGENTS.md`, „Frontend — Bedien-Leitlinie
   (Einsatzkontexte)“): er endet an der Stelle, an der die Handlung geschieht. Die Tabelle Art →
@@ -52,5 +55,6 @@ gespeicherter Pfad wäre nach einer Umbenennung oder einem ausgeblendeten Modul 
 Ein Sprungziel ändert sich an einer Stelle und gilt sofort für alle Kanäle und für alte Einträge.
 Wer eine Art oder einen Bezug anlegt, trägt das Ziel in `text::pfad` ein und, wenn es das Modul
 des Bezugs verlässt, die Stufen mit der Modulprüfung. Das Lesen eines solchen Eingangs kostet
-dafür eine oder zwei kleine Abfragen. Der Rückfall im Client kennt nur die Kennung des Bezugs:
+dafür kleine Abfragen je Eintrag: bis zu drei bei „Rückmeldung überfällig“, bis zu fünf bei
+„Dienst zu lang“. Der Rückfall im Client kennt nur die Kennung des Bezugs:
 die laufende Schicht findet er nicht und springt in den Seitenblick der Einheit.
