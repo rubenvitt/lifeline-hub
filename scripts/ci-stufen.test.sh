@@ -147,10 +147,10 @@ pruefe "stau-waechter.yml: eine Gruppe ohne Abbruch am Job" test "$(job_gruppe "
 pruefe "ruleset.yml: Gruppe am Job" test "$(job_gruppe "$RULESET" pruefen)" = "ruleset|true"
 pruefe "migrationen-kanal.yml: Gruppe je Branch am Job" \
   test "$(job_gruppe "$MIGK" offene-prs)" = "migrationen-kanal-\${{ github.ref }}|true"
-# Coverage läuft als Job der CI, nicht als eigener Push-Workflow (LLH-2427).
-pruefe "coverage.yml: Aufruf und Handstart, kein Push" nur_ausloeser "$COV" "workflow_call workflow_dispatch "
-pruefe "ci.yml: coverage ruft coverage.yml" enthaelt "$(job "$CI" coverage)" "uses: ./.github/workflows/coverage.yml"
-pruefe "ci.yml: der Release wartet nicht auf Coverage" fehlt "$(job "$CI" release | grep -E '^    needs:')" "coverage"
+# Coverage läuft nachts und von Hand, nie im Push-Lauf (LLH-2484, ADR-0160): sie hielte das
+# Ergebnis jedes Merges offen und färbte ihn bei Zeitüberschreitung „abgebrochen“.
+pruefe "coverage.yml: Zeitplan und Handstart, kein Push, kein Aufruf" nur_ausloeser "$COV" "schedule workflow_dispatch "
+pruefe "ci.yml ruft coverage.yml nicht auf" fehlt "$(cat "$CI")" "uses: ./.github/workflows/coverage.yml"
 pruefe "coverage.yml: ein Lauf je Branch läuft zu Ende" test "$(job_gruppe "$COV" coverage)" = "coverage-\${{ github.ref }}|false"
 # Helfer-App: an PRs nur, wenn der PR die App berührt (LLH-2427).
 for datei in "$IOSHELFER" "$ANDROIDHELFER"; do
@@ -207,7 +207,7 @@ echo "==> ci-stufen: ci.yml"
 k="$(kopf_code "$CI")"
 pruefe "Workflow-Gruppe je Lauf ohne Abbruch (der Release hängt am Lauf)" enthaelt "$k" "group: ci-\${{ github.run_id }}"
 pruefe "kein Workflow-Abbruch" enthaelt "$k" "cancel-in-progress: false"
-pruefe "ci.yml: Jobs schnell, suiten, coverage, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten coverage release"
+pruefe "ci.yml: Jobs schnell, suiten, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten release"
 pruefe "schnell läuft immer" test -z "$(job_if "$CI" schnell)"
 pruefe "suiten läuft immer" test -z "$(job_if "$CI" suiten)"
 pruefe "ci.yml ruft suiten.yml" enthaelt "$(job "$CI" suiten)" "uses: ./.github/workflows/suiten.yml"

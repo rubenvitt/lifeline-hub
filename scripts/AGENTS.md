@@ -50,7 +50,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     `suiten.yml` (am Commit `Suiten / …`); ein Pflicht-Check-Job darf dort nicht stehen, weil er
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
-  - **Namen und Laufnamen** (LLH-2427, ADR-0155): Workflow-Name mit Präfix nach Anlass
+  - **Namen und Laufnamen** (LLH-2427, ADR-0155, abgelöst durch ADR-0160): Workflow-Name mit Präfix nach Anlass
     (`PR · …`, `Kanal · …`, `Release · …`, `Wache · …`, `Werkzeug · …`); jeder Workflow mit
     eigenem Auslöser trägt `run-name` (Workflow zuerst, dann PR-Nummer und Titel, Branch oder Tag,
     nie die Commit-Nachricht). `stau-waechter.yml` hört per `workflow_run` auf den NAMEN von
