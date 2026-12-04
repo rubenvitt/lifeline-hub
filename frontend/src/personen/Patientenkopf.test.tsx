@@ -2094,7 +2094,7 @@ describe('Patientenkopf — Maßnahme vor dem Einsatzbeginn (LLH-2423)', () => {
     await trage(zeit);
 
     await waitFor(() =>
-      expect(hinweis()).toHaveTextContent(/^liegt 20 min vor dem Einsatzbeginn \(.+\)$/),
+      expect(hinweis()).toHaveTextContent(/^liegt 20 min vor der Alarmzeit \(.+\)$/),
     );
     await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
 

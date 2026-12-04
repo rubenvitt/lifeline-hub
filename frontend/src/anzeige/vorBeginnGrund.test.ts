@@ -24,7 +24,7 @@ describe('vorBeginnGrund (LLH-2423)', () => {
 
   it('nennt den Abstand und den Einsatzbeginn', () => {
     expect(vorBeginnGrund(um('13:10'), BEGINN, datumUhrzeit, JETZT)).toBe(
-      'liegt 20 min vor dem Einsatzbeginn (13:30)',
+      'liegt 20 min vor der Alarmzeit (13:30)',
     );
   });
 
@@ -37,27 +37,27 @@ describe('vorBeginnGrund (LLH-2423)', () => {
     const mitSekunden = '2026-10-18 11:30:42';
     expect(vorBeginnGrund(um('13:30'), mitSekunden, datumUhrzeit, JETZT)).toBeNull();
     expect(vorBeginnGrund(um('13:29'), mitSekunden, datumUhrzeit, JETZT)).toBe(
-      'liegt 1 min vor dem Einsatzbeginn (13:30)',
+      'liegt 1 min vor der Alarmzeit (13:30)',
     );
   });
 
   it('nennt ab 24 Stunden Tage', () => {
     const zeit = um('13:30').subtract(2, 'day').subtract(3, 'hour');
     expect(vorBeginnGrund(zeit, BEGINN, datumUhrzeit, JETZT)).toBe(
-      'liegt 2 d 03 h vor dem Einsatzbeginn (13:30)',
+      'liegt 2 d 03 h vor der Alarmzeit (13:30)',
     );
   });
 
   it('nennt den Tag des Beginns, wenn er nicht heute ist', () => {
     const morgen = JETZT.add(1, 'day');
     expect(vorBeginnGrund(um('13:10'), BEGINN, datumUhrzeit, morgen)).toBe(
-      'liegt 20 min vor dem Einsatzbeginn (18.10. 13:30)',
+      'liegt 20 min vor der Alarmzeit (18.10. 13:30)',
     );
   });
 
   it('schreibt den Beginn in der Zeitdarstellung des Einsatzes', () => {
     expect(vorBeginnGrund(um('13:10'), BEGINN, taktisch, JETZT)).toBe(
-      'liegt 20 min vor dem Einsatzbeginn (1330)',
+      'liegt 20 min vor der Alarmzeit (1330)',
     );
   });
 
