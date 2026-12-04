@@ -13,8 +13,9 @@ Organisation vor Vorgabe (`wirksameZeitdarstellung`), die Gerätewahl liegt in
 **Der Druck nimmt nie die Gerätewahl:** die Provider in `AnzeigeKonventionenContext.tsx` lassen
 sie unter `useDruckModus` weg. **Schreibweise eines Ausdrucks** (Baustein
 `anzeige/SchreibweiseWahl.tsx`, Typ `anzeige/schreibweise.ts`): eine Druckansicht mit eigener
-Route steht in `components/druck/DruckVorschau` (Wahl in der Adresse `?schreibweise=`, Vorschau =
-Papier über `DruckKonventionen`); der Druck an Ort und Stelle wählt am Pfeil von `DruckKnopf` bzw.
+Route steht in `components/druck/DruckVorschau` (Wahl in der Adresse `?schreibweise=` am Winkel
+von `DruckKnopf`, damit der Seitenkopf einzeilig bleibt; Vorschau = Papier über
+`DruckKonventionen`); der Druck an Ort und Stelle wählt am Pfeil von `DruckKnopf` bzw.
 an den Abwandlungen des Nebenwegs aus `useDruckNebenwege` (`drucken(wahl)`, Wert in
 `components/druck/druckSchreibweise.ts`, nur unter `useDruckModus`). Was als fertiges Bild nach
 außen geht (Lageplan, Fernmeldeskizze), rendert unter `DruckKonventionen` mit der Wahl. Kein

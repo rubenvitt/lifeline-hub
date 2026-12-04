@@ -152,12 +152,21 @@ describe('Druckansicht (DruckVorschau)', () => {
     );
     // Das Gerät wählt Datum und Uhrzeit, die Vorschau zeigt trotzdem den Einsatz.
     expect(zeit()).toBe('101430okt26');
-    const leiste = screen.getByRole('radiogroup', { name: 'Schreibweise der Zeiten' });
-    expect(within(leiste).getByRole('radio', { name: 'Einsatz (taktisch)' })).toBeChecked();
-    // Kein Pfeil: die Wahl steht schon daneben.
-    expect(screen.queryByRole('button', { name: 'Schreibweise des Drucks' })).toBeNull();
+    // Der Winkel am Knopf wählt die Ansicht (der Kopf bleibt einzeilig) und hebt die geltende hervor.
+    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks' }));
+    const menue = await screen.findByRole('menu');
+    expect(
+      within(menue)
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual(['Einsatz (taktisch)', 'Taktisch', 'Datum und Uhrzeit']);
+    expect(within(menue).getByRole('menuitem', { name: 'Einsatz (taktisch)' })).toHaveClass(
+      'ant-dropdown-menu-item-selected',
+    );
 
-    await userEvent.click(within(leiste).getByRole('radio', { name: 'Datum und Uhrzeit' }));
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Datum und Uhrzeit' }));
+    // Wählen druckt nicht, es stellt Vorschau und Papier um.
+    expect(drucke).not.toHaveBeenCalled();
     expect(zeit()).toBe('10.10.26 14:30');
     expect(screen.getByTestId('adresse').textContent).toBe('?schreibweise=datum_uhrzeit');
   });

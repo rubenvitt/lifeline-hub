@@ -2,7 +2,6 @@ import { Button, Space, Typography } from 'antd';
 import { useDrucken } from './useDrucken';
 import { useDruckVorschau } from './DruckVorschau';
 import SchreibweisePfeil from './SchreibweisePfeil';
-import SchreibweiseWahl from '../../anzeige/SchreibweiseWahl';
 import type { Schreibweise } from '../../anzeige/schreibweise';
 
 interface Props {
@@ -24,9 +23,9 @@ interface Props {
  * LFH-345 · M16) und daneben der Grund samt „Erneut laden". Kein `loading` am Knopf: antds
  * Ladezustand benennt ihn zu „loading Drucken / als PDF" um (LFH-495).
  *
- * Schreibweise der Zeiten (LLH-2435): in einer Druckansicht (`DruckVorschau`) steht der Baustein
- * „Schreibweise“ daneben, die Wahl gilt für Vorschau und Papier. Sonst (Druck an Ort und Stelle)
- * druckt der Knopf in der des Einsatzes, der Pfeil daneben in einer anderen. Die Hilfe
+ * Schreibweise der Zeiten (LLH-2435): in einer Druckansicht (`DruckVorschau`) wählt der Winkel am
+ * Knopf, was Vorschau und Papier zeigen (die Wahl steht in der Adresse). Sonst (Druck an Ort und
+ * Stelle) druckt der Knopf in der des Einsatzes, der Winkel daneben in einer anderen. Die Hilfe
  * (`ohneOrganisation`) kennt keine Einsatzzeiten und bleibt ein einzelner Knopf.
  */
 export default function DruckKnopf({
@@ -64,10 +63,14 @@ export default function DruckKnopf({
 
   if (vorschau) {
     return (
-      <Space wrap size="middle">
-        <SchreibweiseWahl wert={vorschau.wahl} onWechsel={vorschau.setzeWahl} />
+      <SchreibweisePfeil
+        onWahl={vorschau.setzeWahl}
+        was="des Drucks"
+        gesperrt={gesperrt}
+        gewaehlt={vorschau.wahl}
+      >
         {knopf}
-      </Space>
+      </SchreibweisePfeil>
     );
   }
   if (ohneOrganisation) return knopf;
