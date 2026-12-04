@@ -27,10 +27,7 @@ function Bestaetigt({ name }: { name?: string | null }) {
 function HelferApp({ herkunft, name }: { herkunft?: string | null; name?: string | null }) {
   if (herkunft !== 'helfer_app') return null;
   return (
-    <Typography.Text type="secondary">
-      {' '}
-      · über Helfer-App{name ? ` · ${name}` : ''}
-    </Typography.Text>
+    <Typography.Text type="secondary"> · über Helfer-App{name ? ` · ${name}` : ''}</Typography.Text>
   );
 }
 

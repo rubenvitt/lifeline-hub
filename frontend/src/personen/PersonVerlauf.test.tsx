@@ -115,9 +115,7 @@ describe('PersonVerlauf', () => {
   it('zeigt eine Sichtung aus der Helfer-App mit Namen (LLH-2444)', () => {
     const mit = renderVerlauf({
       ...person,
-      sichtungen: [
-        { ...person.sichtungen[0], herkunft: 'helfer_app', herkunft_name: 'J. Muster' },
-      ],
+      sichtungen: [{ ...person.sichtungen[0], herkunft: 'helfer_app', herkunft_name: 'J. Muster' }],
     });
     const zeilen = [...mit.container.querySelectorAll('li')].map((li) => li.textContent ?? '');
     expect(zeilen[2]).toContain('über Helfer-App · J. Muster');

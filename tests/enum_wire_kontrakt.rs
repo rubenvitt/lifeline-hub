@@ -2462,3 +2462,14 @@ fn praesenz_objekt_wire() {
         Fuehrungsstelle => "fuehrungsstelle",
     });
 }
+
+/// Rolle einer Zeitstelle in Servertexten (LLH-2434): dieselben Werte wie
+/// `frontend/src/anzeige/zeitDarstellung.ts`.
+#[test]
+fn zeitrolle_wire() {
+    enum_wire!(lifeline_hub::zeitstellen::Zeitrolle {
+        Zeitpunkt => "zeitpunkt",
+        Uhrzeit => "uhrzeit",
+        Wanduhr => "wanduhr",
+    });
+}
