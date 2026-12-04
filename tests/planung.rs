@@ -370,6 +370,38 @@ async fn ueberschneidung_am_posten_422_pause_darf_sich_ueberschneiden() {
     );
 }
 
+/// LLH-2424: Die Schichtlänge eines Postens geht wie der Rhythmus des Schichtmodells bis 7 Tage.
+#[tokio::test]
+async fn schichtlaenge_ueber_24_stunden_wird_gespeichert() {
+    let app = setup().await;
+    let admin = admin(&app).await;
+    let p = planung(&app, &admin, "Stadtfest").await;
+    let (s, json) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}/posts"),
+        json!({"bezeichnung": "Bereitschaft", "art": "einheit", "schichtlaenge_minuten": 2880}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let bereitschaft = json["posten"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["bezeichnung"] == "Bereitschaft")
+        .unwrap();
+    assert_eq!(bereitschaft["schichtlaenge_minuten"], 2880);
+
+    let (s, _) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}/posts"),
+        json!({"bezeichnung": "Zu lang", "art": "einheit", "schichtlaenge_minuten": 10_085}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn erzeugen_fuellt_den_zeitraum_ohne_laenge_422() {
     let app = setup().await;

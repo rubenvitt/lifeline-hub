@@ -18,6 +18,7 @@ use crate::abloesung::schichtplan::{
     zerlegung, PlanHelferAnzeige, PlanPerson, BLOCK_MIN_MINUTEN, MAX_DIENST_BEREICH,
     MIN_RUHE_BEREICH, NOTIZ_MAX,
 };
+use crate::abloesung::RHYTHMUS_MAX_MINUTEN;
 use crate::app::AppState;
 use crate::einsatz::Einsatzart;
 use crate::error::AppError;
@@ -118,7 +119,8 @@ fn schichtlaenge(wert: Option<Option<i64>>) -> Result<Option<Option<i64>>, AppEr
     match wert {
         Some(Some(m)) => Ok(Some(Some(zerlegung::pruefe_laenge(m).map_err(|_| {
             AppError::Validation(format!(
-                "schichtlaenge_minuten: {BLOCK_MIN_MINUTEN} bis 1440 in Schritten von 5"
+                "schichtlaenge_minuten: {BLOCK_MIN_MINUTEN} bis {RHYTHMUS_MAX_MINUTEN} in Schritten \
+                 von 5"
             ))
         })?))),
         andere => Ok(andere),
@@ -601,7 +603,8 @@ pub struct Erzeugen {
     posten_id: Option<i64>,
     von: String,
     bis: String,
-    /// Länge je Schicht; fehlt = Schichtlänge des Postens.
+    /// Länge je Schicht, 10 bis 10080 Minuten in Schritten von 5; fehlt = Schichtlänge des
+    /// Postens.
     #[serde(default)]
     laenge_minuten: Option<i64>,
 }
@@ -889,7 +892,10 @@ mod tests {
     fn schichtlaenge_im_raster() {
         assert!(schichtlaenge(Some(Some(180))).is_ok());
         assert!(schichtlaenge(Some(Some(7))).is_err());
-        assert!(schichtlaenge(Some(Some(1445))).is_err());
+        // Über 24 h ist erlaubt (LLH-2424), bis 7 Tage wie der Rhythmus des Schichtmodells.
+        assert!(schichtlaenge(Some(Some(1445))).is_ok());
+        assert!(schichtlaenge(Some(Some(10_080))).is_ok());
+        assert!(schichtlaenge(Some(Some(10_085))).is_err());
         assert_eq!(schichtlaenge(Some(None)).unwrap(), Some(None));
     }
 }
