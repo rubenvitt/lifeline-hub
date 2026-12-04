@@ -247,7 +247,8 @@ einen Stand nur, wenn sich die Version der App ändert.
     mit jeder Anmeldung) und **Telefonnummer** (optional im Profil);
   - Standort → **Genauer Standort** (nur während der Anmeldung, ohne Verlauf);
   - Kennungen → **Geräte-ID** (APNs-Token und Push-Kennung);
-  - Sonstige Daten → **Andere Datentypen** (Qualifikationen aus dem Profil).
+  - Sonstige Daten → **Andere Datentypen** (Qualifikationen aus dem Profil, Gerätemodell beim
+    Antrag des Helfergeräts).
 
   Begründung (LLH-2404): Nach Apples Wortlaut erhebt nur, wer selbst oder über Drittpartner
   Zugriff hat; die Daten liegen aber auf dem Server der einladenden Organisation, der Anbieter
