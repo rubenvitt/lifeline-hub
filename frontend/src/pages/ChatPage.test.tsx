@@ -167,6 +167,47 @@ describe('ChatPage', () => {
     expect(screen.queryByText('Erste Lage')).not.toBeInTheDocument();
   });
 
+  // LLH-2433 („Ein Hinweis trägt seinen Ausweg“): der Zähler „ungelesen“ in der Navigation führt
+  // auf das Ungelesene, nicht auf den ersten Kanal.
+  it('öffnet ohne Kanalwahl den Kanal mit Ungelesenem und bleibt nach dem Lesen dort', async () => {
+    let gelesen = false;
+    let listeNachDemLesen = 0;
+    server.use(
+      meHandler(nutzer),
+      http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/chat/channels', () => {
+        if (gelesen) listeNachDemLesen += 1;
+        return HttpResponse.json([
+          kanal,
+          { ...kanal, id: 2, name: 'Versorgung', ungelesen_anzahl: gelesen ? 0 : 2 },
+        ]);
+      }),
+      http.get('/api/incidents/7/chat/channels/1/messages', () => HttpResponse.json([nachricht])),
+      http.get('/api/incidents/7/chat/channels/2/messages', () =>
+        HttpResponse.json([{ ...nachricht, id: 9, kanal_id: 2, inhalt: 'Wasser fehlt' }]),
+      ),
+      http.get('/api/incidents/7/module-counts', () => HttpResponse.json({})),
+      http.post('/api/incidents/7/chat/channels/2/read', () => {
+        gelesen = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/chat" element={<ChatPage />} />
+      </Routes>,
+      { route: '/einsaetze/7/chat' },
+    );
+    expect(await screen.findByText('Wasser fehlt')).toBeInTheDocument();
+    expect(screen.queryByText('Erste Lage')).not.toBeInTheDocument();
+    // Nach dem Lesen meldet die Kanalliste nichts Ungelesenes mehr: der Kanal bleibt gewählt.
+    await waitFor(() => expect(listeNachDemLesen).toBeGreaterThan(0));
+    await screen.findByText('Wasser fehlt');
+    expect(screen.getByText('Wasser fehlt')).toBeInTheDocument();
+    expect(screen.queryByText('Erste Lage')).not.toBeInTheDocument();
+  });
+
   it('behält die Nachricht im Feld, wenn der Server das Senden ablehnt (LFH-795)', async () => {
     setup();
     server.use(

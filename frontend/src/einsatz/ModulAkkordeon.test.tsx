@@ -67,7 +67,10 @@ describe('ModulAkkordeon', () => {
     const onModulKlick = vi.fn();
     zeige({ onModulKlick });
     await userEvent.click(screen.getByRole('link', { name: 'Betroffene' }));
-    expect(onModulKlick).toHaveBeenCalledWith(expect.objectContaining({ key: 'personen' }));
+    expect(onModulKlick).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'personen' }),
+      '/einsaetze/1/personen',
+    );
   });
 
   it('zeigt ohne offene Kategorie nur die Kopfzeilen', () => {
