@@ -140,7 +140,11 @@ der Zeitachse erscheinen wird.
    im Feld „Zeit“ und am Knopf; ein zweites „Erfassen“ sendet. Eine Zeit in der Zukunft ist vermutlich ein Versehen, aber
    möglich: die Fußzeile nennt sie mit dem Abstand, etwa „Zeit liegt 25 min in der Zukunft“. Das
    erste „Erfassen“ setzt den Cursor ins Feld „Zeit“, der Knopf heißt dann „Trotzdem erfassen als
-   …“; ein zweites sendet mit dieser Zeit. Wer die Zeit ändert, wird erneut gefragt.
+   …“; ein zweites sendet mit dieser Zeit. Wer die Zeit ändert, wird erneut gefragt. Das gilt
+   auch für eine bloße Uhrzeit, die höchstens 60 Minuten voraus liegt: „/zeit 1450“ um 14:31 ist
+   heute 14:50, und die Fußzeile nennt beim Tippen „Zeit = 171450okt26 · in 19 min“. Liegt die
+   Uhrzeit weiter voraus, gilt sie als gestern und wird ein Nachtrag; wer in diesem Fenster
+   gestern meint, tippt den Tag mit („/zeit 161450“).
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
    Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation

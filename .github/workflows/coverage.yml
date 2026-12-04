@@ -1,24 +1,23 @@
 # Coverage — Rust- und Frontend-Abdeckung für Codecov.
 #
-# AUFGERUFEN AUS ci.yml (LLH-2427): als eigener Job neben den Suiten, ohne dass der Release darauf
-# wartet (kein `needs`). Die Nebenläufigkeit steht am Job, nicht am Workflow: die Gruppe von
-# ci.yml bricht nie ab (der Release hängt am Lauf, LLH-1889). Nichts hängt an der Zahl — kein
-# Release, kein Required Check; Codecov vergleicht gegen den letzten gemessenen Vorfahren.
+# NACHTS, NICHT IM PUSH-LAUF (LLH-2484, ADR-0160; bis dahin ein Job von ci.yml nach LLH-2427): die
+# Messung baut den ganzen Workspace ein zweites Mal, instrumentiert, und fährt alle Tests darauf.
+# Im Push-Lauf hielt sie das Ergebnis jedes Merges bis zu 90 Minuten offen, und lief sie ins
+# Zeitlimit, stand der ganze Lauf als „abgebrochen“ da, obwohl alle Suiten grün waren
+# (`continue-on-error` deckt einen Timeout nicht ab). Nichts hängt an der Zahl — kein Release, kein
+# Required Check; Codecov vergleicht gegen den letzten gemessenen Vorfahren, und der liegt jetzt
+# höchstens einen Tag zurück.
 #
-# NUR AUF PUSH: der längste Lauf des Repos, für eine Zahl, die sich zwischen zwei Commits kaum
-# bewegt.
+# Zeitplan läuft auf dem Default-Branch (`alpha`); `beta` und `main` misst ein Handstart.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in ci.yml.
-name: Kanal · Coverage
-run-name: "Coverage · ${{ github.ref_name }} · von Hand"
+name: Wache · Coverage
+run-name: "Coverage · ${{ github.ref_name }} · ${{ github.event_name == 'schedule' && 'nachts' || 'von Hand' }}"
 
 on:
-  # Aufgerufen von ci.yml bei jedem Push auf einen Kanal-Branch (LLH-2427: eine Zeile je Merge
-  # weniger), mit dem Codecov-Token unter seinem Namen.
-  workflow_call:
-    secrets:
-      CODECOV_TOKEN:
-        required: false
+  # 02:41 Berlin (Winterzeit; Sommerzeit 03:41), abseits der vollen Stunde.
+  schedule:
+    - cron: "41 1 * * *"
   workflow_dispatch:
 
 permissions:
@@ -37,16 +36,17 @@ env:
 jobs:
   coverage:
     name: Coverage
-    # Je Branch läuft eine Messung zu Ende, ein neuer Push ersetzt nur die wartende (wie die Suiten,
-    # ADR-0091). Bis LLH-2427 brach ein neuer Push die laufende ab; so endeten 18 von 20 Messungen
-    # ohne Zahl. Auf Job-Ebene: im Lauf von ci.yml hängt der Release, der nie abbricht.
+    # Je Branch läuft eine Messung zu Ende, ein neuer Start ersetzt nur die wartende (wie die
+    # Suiten, ADR-0091). Bis LLH-2427 brach ein neuer Push die laufende ab; so endeten 18 von 20
+    # Messungen ohne Zahl.
     concurrency:
       group: coverage-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # `cargo llvm-cov` baut den ganzen Workspace ein ZWEITES Mal, instrumentiert und in einem
-    # eigenen Target-Verzeichnis.
-    timeout-minutes: 90
+    # eigenen Target-Verzeichnis. Am 04.12.2026 reichten 90 Minuten nicht mehr; nachts wartet
+    # niemand darauf.
+    timeout-minutes: 150
     # Bewusst KEIN Required Check: ein Coverage-Werkzeug darf das Gate nie rot färben — es
     # misst, es urteilt nicht.
     continue-on-error: true

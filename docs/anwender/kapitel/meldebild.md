@@ -25,11 +25,14 @@ setzen Status, tragen nach und streichen.
 
 1. Unter „Kräfte & Mittel“ die „Kräfteübersicht“ öffnen.
 2. Oben in der Zeile der Kennzahlen lesen:
-   - **Einheiten**: ihre Zahl, darunter etwa „3 frei · 2 ohne Auftrag“.
+   - **Einheiten**: ihre Zahl, darunter etwa „3 frei · 2 ohne Auftrag“. Gibt es Einheiten ohne
+     Auftrag, stellt ein Klick auf die Kennzahl die Liste auf die Sicht „Ohne Auftrag“.
    - **Kräfte**: die Stärke als Summe, darunter „F/UF/M//Σ“ (Führer/Unterführer/Mannschaft//Summe,
      Kapitel [Zeiten und Kürzel](zeiten-und-kuerzel.md)).
    - **Fahrzeuge**: ihre Zahl, darunter etwa „4 gebunden · 2 frei · 1 nicht einsatzbereit“; ein
-     roter Punkt steht daneben, solange ein Fahrzeug nicht einsatzbereit ist.
+     roter Punkt steht daneben, solange ein Fahrzeug nicht einsatzbereit ist. Ein Klick auf die
+     Kennzahl öffnet dann die Fahrzeugliste, eingegrenzt auf den Status „nicht verfügbar“ und auf
+     Abschnitt und Trägerorganisation, wie sie in der Kräfteübersicht gewählt sind.
    - **Zulauf**: erscheint, solange eine Nachforderung angefordert, zugesagt oder unterwegs ist.
      Die Zahl nennt, was zugesagt oder unterwegs ist, darunter steht je Art, wann es eintreffen
      soll, etwa „+2 RTW, Eintreffen 15:30 · 1 NEF angefordert“. Ein Klick darauf öffnet die
@@ -143,6 +146,34 @@ Für Einsatzleitung und Führungspersonal:
    her, wie in der Fahrzeugliste (Kapitel [Fahrzeuge](fahrzeuge.md)). Lehnt der Server den Wechsel
    ab, springt der Status zurück, und der Grund steht unter dem Fahrzeug.
 
+### Den Status von Material im Seitenblick setzen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. Den Seitenblick der Einheit öffnen.
+2. Unter „Material“ oder in der Beladung eines Fahrzeugs auf den Status des Postens rechts in
+   seiner Zeile klicken und den neuen wählen, etwa „defekt“.
+3. Steht bei den „Hinweisen“ der Einheit „Desinfektion nötig“ an einem Posten, „Desinfektion
+   erfassen“ wählen, sobald er desinfiziert ist. Der Posten steht wieder auf „einsatzbereit“,
+   und der Hinweis verschwindet.
+4. Unten erscheint kurz die Quittung, etwa „Sanitätsrucksack: Desinfektion nötig → einsatzbereit ·
+   Rückgängig“. „Rückgängig“ stellt den Status davor wieder her, wie in der Materialliste (Kapitel
+   [Material](material.md)). Lehnt der Server den Wechsel ab, springt der Status zurück, und der
+   Grund steht unter dem Posten, nach „Desinfektion erfassen“ auch beim Hinweis.
+
+Ohne Recht steht der Status als Wort da, und „Desinfektion erfassen“ ist gesperrt und nennt den
+Grund, etwa „Einsatz abgeschlossen“.
+
+### Die Besatzung eines Fahrzeugs aus dem Seitenblick erfassen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. Den Seitenblick der Einheit öffnen. Ein Fahrzeug ohne erfasste Besatzung trägt unter seinem
+   Namen „Besatzung erfassen ›“.
+2. „Besatzung erfassen ›“ wählen. Die Fahrzeugliste öffnet sich, beim Fahrzeug ist „Details“
+   aufgeklappt, und die Auswahl „Kraft zur Besatzung …“ wartet auf die Eingabe (Kapitel
+   [Fahrzeuge](fahrzeuge.md)).
+
 ### Die Kräfteübersicht in den Lagebericht übernehmen oder drucken
 
 1. Die Kräfteübersicht wie gewünscht eingrenzen.
@@ -250,10 +281,15 @@ aus Rettungsstaffel“. Das „Soll“ kommt aus dem Fahrzeugstamm (Kapitel [Fah
 Status, Mittelverteilung und Hinweise bleiben bei der eigenen Zeile: ein Ausfall in einer
 Untereinheit steht nur bei ihr. Material, das defekt, verbraucht, „Desinfektion nötig“ oder
 aufgebraucht ist, steht als Hinweis bei der Einheit, an der es liegt; ein Ausfall in der Beladung
-bei der Einheit des Fahrzeugs. Die Gruppen „Material“ und „Beladung“ zählen nur ihre eigenen Posten. Der
+bei der Einheit des Fahrzeugs. Der Hinweis verschwindet, sobald der Posten im Seitenblick oder in
+der Materialliste wieder auf „einsatzbereit“ steht; eine eigene Buchung für die Desinfektion gibt
+es nicht, „Desinfektion erfassen“ ist dieser Statuswechsel. Die Gruppen „Material“ und „Beladung“
+zählen nur ihre eigenen Posten. Der
 Filter „Abschnitt“ richtet sich nach dem Abschnitt, in dem eine Einheit steht: ihrem eigenen, sonst
 dem ihrer Einheit. Eine Untereinheit ohne eigenen Abschnitt bleibt so unter ihrer Einheit, eine mit
-anderem Abschnitt erscheint nur bei diesem. Beladung
+anderem Abschnitt erscheint nur bei diesem. Ein gewählter Abschnitt gilt samt seinen
+Unterabschnitten, wie die Zeile des Abschnitts im [Überblick](ueberblick.md) zählt; ein
+Unterabschnitt lässt sich einzeln wählen. Beladung
 zählt beim Abschnitt der Einheit ihres Fahrzeugs; Material an einer UHS oder in einem
 Bereitstellungsraum fällt bei einem gewählten Abschnitt heraus.
 

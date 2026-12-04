@@ -147,10 +147,10 @@ pruefe "stau-waechter.yml: eine Gruppe ohne Abbruch am Job" test "$(job_gruppe "
 pruefe "ruleset.yml: Gruppe am Job" test "$(job_gruppe "$RULESET" pruefen)" = "ruleset|true"
 pruefe "migrationen-kanal.yml: Gruppe je Branch am Job" \
   test "$(job_gruppe "$MIGK" offene-prs)" = "migrationen-kanal-\${{ github.ref }}|true"
-# Coverage läuft als Job der CI, nicht als eigener Push-Workflow (LLH-2427).
-pruefe "coverage.yml: Aufruf und Handstart, kein Push" nur_ausloeser "$COV" "workflow_call workflow_dispatch "
-pruefe "ci.yml: coverage ruft coverage.yml" enthaelt "$(job "$CI" coverage)" "uses: ./.github/workflows/coverage.yml"
-pruefe "ci.yml: der Release wartet nicht auf Coverage" fehlt "$(job "$CI" release | grep -E '^    needs:')" "coverage"
+# Coverage läuft nachts und von Hand, nie im Push-Lauf (LLH-2484, ADR-0160): sie hielte das
+# Ergebnis jedes Merges offen und färbte ihn bei Zeitüberschreitung „abgebrochen“.
+pruefe "coverage.yml: Zeitplan und Handstart, kein Push, kein Aufruf" nur_ausloeser "$COV" "schedule workflow_dispatch "
+pruefe "ci.yml ruft coverage.yml nicht auf" fehlt "$(cat "$CI")" "uses: ./.github/workflows/coverage.yml"
 pruefe "coverage.yml: ein Lauf je Branch läuft zu Ende" test "$(job_gruppe "$COV" coverage)" = "coverage-\${{ github.ref }}|false"
 # Helfer-App: an PRs nur, wenn der PR die App berührt (LLH-2427).
 for datei in "$IOSHELFER" "$ANDROIDHELFER"; do
@@ -207,7 +207,7 @@ echo "==> ci-stufen: ci.yml"
 k="$(kopf_code "$CI")"
 pruefe "Workflow-Gruppe je Lauf ohne Abbruch (der Release hängt am Lauf)" enthaelt "$k" "group: ci-\${{ github.run_id }}"
 pruefe "kein Workflow-Abbruch" enthaelt "$k" "cancel-in-progress: false"
-pruefe "ci.yml: Jobs schnell, suiten, coverage, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten coverage release"
+pruefe "ci.yml: Jobs schnell, suiten, release" gleich "$(job_ids "$CI" | tr '\n' ' ')" "schnell suiten release"
 pruefe "schnell läuft immer" test -z "$(job_if "$CI" schnell)"
 pruefe "suiten läuft immer" test -z "$(job_if "$CI" suiten)"
 pruefe "ci.yml ruft suiten.yml" enthaelt "$(job "$CI" suiten)" "uses: ./.github/workflows/suiten.yml"
@@ -463,6 +463,49 @@ for id in ablegen kanal; do
 done
 pruefe "android-helfer.yml (ablegen) legt nur über apk-ablegen.sh --datei ab" \
   enthaelt "$(job "$ANDROIDHELFER" ablegen)" './scripts/android/apk-ablegen.sh --tag "$TAG" --versand versand --datei "$DATEI"'
+# Der Name der APK läuft nie über eine Job-Ausgabe von `tag` (LLH-2442): GitHub verwirft eine
+# Ausgabe, deren Wert ein Geheimnis des Jobs enthält („Skip output … since it may contain
+# secret“), und der Key-Alias aus `signatur` steht im Dateinamen. `datei` kam leer an, und
+# `ablegen` suchte die Lifeline-APK (v1.0.0-alpha.212). `ablegen` und `kanal` fragen den Namen
+# deshalb aus Version und Code bei android-kanal.mjs ab, das auch die Adresse in helfer.json
+# schreibt; der Bau in `tag` und `pr` benennt die Datei nach demselben Muster.
+# Die Ausgaben eines Jobs (Schlüssel unter `    outputs:`), je Zeile einer.
+job_ausgaben() { # <datei> <id>
+  job "$1" "$2" | awk '
+    /^    outputs:/ { im = 1; next }
+    im && /^      [A-Za-z0-9_-]+:/ { sub(/^      /, ""); sub(/:.*/, ""); print; next }
+    im && !/^      / { im = 0 }
+  '
+}
+pruefe "android-helfer.yml (tag): Ausgaben ohne Dateinamen (version, version_code, release, sha256)" \
+  test "$(job_ausgaben "$ANDROIDHELFER" tag | tr '\n' ' ')" = "version version_code release sha256 "
+pruefe "android-helfer.yml: kein Job liest eine Ausgabe datei" fehlt "$(code_ohne_kommentar "$ANDROIDHELFER")" "outputs.datei"
+pruefe "android-helfer.yml (tag): schreibt keinen Dateinamen nach GITHUB_OUTPUT" \
+  fehlt "$(job "$ANDROIDHELFER" tag | grep -Ev '^[[:space:]]*#')" 'echo "datei='
+apk_name='android-kanal.mjs --app helfer --apk-name --version "$VERSION" --version-code "$VERSION_CODE"'
+for id in ablegen kanal; do
+  pruefe "android-helfer.yml ($id): Name der APK aus android-kanal.mjs --apk-name" \
+    enthaelt "$(job "$ANDROIDHELFER" "$id" | grep -Ev '^[[:space:]]*#')" "DATEI=\"\$(mise exec -- node scripts/release/$apk_name)\""
+  for wert in version version_code; do
+    pruefe "android-helfer.yml ($id): $wert aus dem Job tag" \
+      enthaelt "$(job "$ANDROIDHELFER" "$id")" "\${{ needs.tag.outputs.$wert }}"
+  done
+done
+for id in pr tag; do
+  pruefe "android-helfer.yml ($id): Bau benennt die APK wie android-kanal.mjs" \
+    enthaelt "$(job "$ANDROIDHELFER" "$id")" 'name="lifeline-helfer-android-$version-$HELFER_VERSION_CODE.apk"'
+done
+pruefe "android-kanal.mjs: derselbe Name (lifeline-helfer-android-<version>-<code>.apk)" \
+  enthaelt "$(cat "$SKRIPTE/release/android-kanal.mjs")" 'return `lifeline-helfer-android-${version}-${versionCode}.apk`;'
+# Eine verworfene Ausgabe endet in `ablegen` mit dem Grund, nicht mit einer fehlenden Datei.
+aa="$(job "$ANDROIDHELFER" ablegen | grep -Ev '^[[:space:]]*#')"
+pruefe "android-helfer.yml (ablegen): prüft alle vier Ausgaben von tag auf leer" \
+  enthaelt "$aa" 'for name in VERSION VERSION_CODE RELEASE SHA256; do'
+pruefe "android-helfer.yml (ablegen): … und nennt den Grund (Geheimnis im Wert)" \
+  enthaelt "$aa" 'since it may contain secret'
+# Gegenprobe: job_ausgaben liest den Block (sonst wäre der Vergleich oben wertlos).
+pruefe "Gegenprobe: job_ausgaben liest die Ausgaben von herkunft" \
+  test "$(job_ausgaben "$ANDROIDHELFER" herkunft | tr '\n' ' ')" = "commit "
 pruefe "android-helfer.yml (kanal) entscheidet über android-kanal.mjs --app helfer" \
   enthaelt "$(job "$ANDROIDHELFER" kanal)" 'android-kanal.mjs --app helfer --kanal "$KANAL"'
 pruefe "android-helfer.yml (tag): Kanal der App aus dem Tag" enthaelt "$(job "$ANDROIDHELFER" tag)" 'export HELFER_RELEASE="${TAG#v}"'

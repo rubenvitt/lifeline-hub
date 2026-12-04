@@ -156,6 +156,7 @@ function buildBaum(
   abschnitte: Einsatzabschnitt[],
   einheiten: Einheit[],
   ziehbar: boolean,
+  onLeiterEintragen: ((abschnittId: number) => void) | undefined,
 ): TreeDataNode[] {
   return gezeigt.map(({ abschnitt: a, kinder }) => {
     const inhalt = (
@@ -163,6 +164,7 @@ function buildBaum(
         abschnitt={a}
         staerke={abschnittStaerken(abschnitte, einheiten, a.id).inklUnter}
         anzahlEinheiten={einheitenImAbschnitt(einheiten, a.id).length}
+        onLeiterEintragen={onLeiterEintragen && (() => onLeiterEintragen(a.id))}
       />
     );
     return {
@@ -175,7 +177,7 @@ function buildBaum(
       ) : (
         inhalt
       ),
-      children: buildBaum(kinder, abschnitte, einheiten, ziehbar),
+      children: buildBaum(kinder, abschnitte, einheiten, ziehbar, onLeiterEintragen),
     };
   });
 }
@@ -208,6 +210,13 @@ export default function EinsatzabschnittePage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
+  /**
+   * Auftrag des Hinweises „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“): im Detail DIESES Abschnitts öffnet sich das Feld „Abschnittsleiter“. Gesetzt vom Knopf
+   * am Knoten und vom Deeplink `?abschnitt=<id>&leiter=1`; das Feld nimmt ihn beim Öffnen zurück,
+   * eine andere Wahl in der Gliederung auch.
+   */
+  const [leiterAuftrag, setLeiterAuftrag] = useState<{ id: number } | null>(null);
   // „Abschnitt anlegen“ ist eine Erfassung (LFH-1208, design.md D6): kein lokaler Entwurf mehr in
   // der Gliederung, den Datensatz gibt es erst nach dem Absenden.
   const [isAnlegenOpen, setIsAnlegenOpen] = useState(false);
@@ -275,12 +284,15 @@ export default function EinsatzabschnittePage() {
   const deeplinkHinweis = useQueryParamSelektion(
     'abschnitt',
     deeplinkStand([abschnitteQuery]),
-    (zid) => {
+    (zid, params) => {
       if (!(abschnitteQuery.data ?? []).some((a) => a.id === zid)) return false;
       setGewaehlt(zid);
+      // Der Auftrag am Ziel (LLH-2431); ohne Schreibrecht öffnet er nichts und verfällt.
+      setLeiterAuftrag(params.get('leiter') === '1' ? { id: zid } : null);
       // Aus dem Organigramm: das Detail steht in der Gliederung (LFH-626, D7).
       setzeAnsicht('gliederung');
     },
+    ['leiter'],
   );
 
   // Schnellaktion: ?neu=1 öffnet die Erfassung eines neuen Abschnitts (Sprungpalette, LFH-506) —
@@ -667,8 +679,23 @@ export default function EinsatzabschnittePage() {
   }
 
   const baumDaten = useMemo(
-    () => buildBaum(gezeigterBaum, abschnitte, einheitenQuery.data ?? [], darfSchreibenRoh),
-    [gezeigterBaum, abschnitte, einheitenQuery.data, darfSchreibenRoh],
+    () =>
+      buildBaum(
+        gezeigterBaum,
+        abschnitte,
+        einheitenQuery.data ?? [],
+        darfSchreibenRoh,
+        // Nur mit Schreibrecht: ohne nennt die Seite den Grund über dem Block (M16, M45).
+        darfSchreibenRoh
+          ? (abschnittId) => {
+              setGewaehlt(abschnittId);
+              // Ein neues Objekt je Klick: auch der zweite Klick am selben Knoten zählt.
+              setLeiterAuftrag({ id: abschnittId });
+              deeplinkHinweis.schliesse();
+            }
+          : undefined,
+      ),
+    [gezeigterBaum, abschnitte, einheitenQuery.data, darfSchreibenRoh, deeplinkHinweis],
   );
   const aufgeklappt = useMemo(
     () => elternKeys(gezeigterBaum).filter((k) => !zugeklappt.has(k)),
@@ -1019,6 +1046,7 @@ export default function EinsatzabschnittePage() {
                         }}
                         onSelect={(keys) => {
                           setGewaehlt(keys.length ? Number(keys[0]) : null);
+                          setLeiterAuftrag(null);
                           deeplinkHinweis.schliesse();
                         }}
                       />
@@ -1064,6 +1092,13 @@ export default function EinsatzabschnittePage() {
                     darfSchreiben={darfSchreiben}
                     onPatch={patchHandler(aktuell.id)}
                     onSprechgruppen={sprechgruppenHandler(aktuell.id)}
+                    // Erst mit geladenem Einsatz: vorher ist das Recht unbekannt, und der
+                    // Auftrag verfiele an einem Feld, das gleich schreibbar wird.
+                    leiterOeffnen={
+                      einsatz != null && leiterAuftrag?.id === aktuell.id ? leiterAuftrag : null
+                    }
+                    onLeiterAuftragErledigt={() => setLeiterAuftrag(null)}
+                    personalGesperrt={istGesperrt('personal')}
                   />
 
                   {darfSchreiben && (

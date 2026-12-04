@@ -19,6 +19,7 @@ import {
   type EinheitKnoten,
   type KraeftebaumKnoten,
   type StufenZeile,
+  eigeneAbschnitte,
 } from './kraeftebaumKern';
 import { filtereKraefte, verdichte, type StaerkeSumme } from './kraeftebild';
 import { isMaterialAusfall, materialAusfall } from './materialVerdichtungKern';
@@ -1038,5 +1039,26 @@ describe('kraeftebaum — Suche über Fahrzeug und Beladung (LLH-1250)', () => {
 
   it('trifft die Suche weder Fahrzeug noch Beladung, fehlen beide', () => {
     expect(nachSuche('trage')).toEqual({ einheit: 'Zug', fahrzeuge: [], material: ['Trage'] });
+  });
+});
+
+const ABSCHNITTE = [
+  { id: 1, ueber_abschnitt_id: null },
+  { id: 11, ueber_abschnitt_id: 1 },
+  { id: 2, ueber_abschnitt_id: null },
+];
+
+describe('eigeneAbschnitte (LLH-1057)', () => {
+  it('nimmt den Abschnitt samt aller Unterabschnitte', () => {
+    expect([...eigeneAbschnitte(1, ABSCHNITTE)].sort()).toEqual([1, 11]);
+    expect([...eigeneAbschnitte(2, ABSCHNITTE)]).toEqual([2]);
+  });
+
+  it('bricht einen Zyklus ab', () => {
+    const zyklus = [
+      { id: 1, ueber_abschnitt_id: 2 },
+      { id: 2, ueber_abschnitt_id: 1 },
+    ];
+    expect([...eigeneAbschnitte(1, zyklus)].sort()).toEqual([1, 2]);
   });
 });

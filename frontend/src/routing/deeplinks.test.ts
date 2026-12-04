@@ -74,6 +74,7 @@ import {
   einheitDetailPfad,
   fahrzeugePfad,
   parseFahrzeugeAnsicht,
+  parseListenZustand,
   einsatzabschnittePfad,
   parseAbschnitteAnsicht,
   parseFunkplanAnsicht,
@@ -301,6 +302,26 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     );
   });
 
+  it('kraefteuebersichtPfad trägt Abschnitt und Träger des Filters mit (LLH-2431)', () => {
+    // Die Kennzahl „n ohne Auftrag“ zählt unter dem gesetzten Filter; ihr Sprung zeigt dieselbe
+    // Menge nur, wenn er ihn mitnimmt.
+    expect(
+      kraefteuebersichtPfad(E, { sicht: 'ohne-auftrag', abschnitt: 3, traeger: 'DRK & Co' }),
+    ).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=3&sicht=ohne-auftrag&traeger=DRK%20%26%20Co',
+    );
+  });
+
+  it('kraefteuebersichtPfad mit abschnitt grenzt auf den Abschnitt ein (LLH-2430)', () => {
+    // Der Filter heißt in der Adresse `filter_abschnitt` (`useMeldebildFilter`), nicht `abschnitt`.
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7, sicht: 'aufmerksamkeit' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7&sicht=aufmerksamkeit',
+    );
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7 })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7',
+    );
+  });
+
   it('ueberblickPfad — Startseite des Einsatzes (Neuentwurf)', () => {
     expect(ueberblickPfad(E)).toBe('/einsaetze/5/ueberblick');
   });
@@ -321,6 +342,13 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
       '/einsaetze/5/personen?filter=vermisst&ansicht=zeilen',
     );
     expect(personenPfad(E, { ansicht: 'raster' })).toBe('/einsaetze/5/personen?ansicht=raster');
+  });
+  it('personenPfad auf die Personen mit offenem Verbleib (LLH-2433)', () => {
+    // Lücken-Schalter und Spaltenfilter zusammen: die Angetroffenen ohne Verbleib, wie die
+    // Kennzahl „Verbleib offen“ sie zählt (`versorgungsBilanz`).
+    expect(personenPfad(E, { ansicht: 'zeilen', verbleibOffen: true })).toBe(
+      '/einsaetze/5/personen?ansicht=zeilen&luecken=1&f.verbleib=offen',
+    );
   });
   it('parsePersonenSicht liest zurück, was personenPfad geschrieben hat', () => {
     const pfad = personenPfad(E, { filter: 'verstorben', ansicht: 'raster' });
@@ -629,6 +657,9 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('schaedenPfad mit ?neu=1', () => {
     expect(schaedenPfad(E, { neu: true })).toBe('/einsaetze/5/schaeden?neu=1');
   });
+  it('schaedenPfad mit ausdrücklicher Sicht (LLH-2433)', () => {
+    expect(schaedenPfad(E, { sicht: 'offen' })).toBe('/einsaetze/5/schaeden?sicht=offen');
+  });
   it('dokumentePfad ohne Optionen', () => {
     expect(dokumentePfad(E)).toBe('/einsaetze/5/dokumente');
   });
@@ -768,6 +799,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('das Informationstelefon ist ein eigenes Modul (i6k6mzed, design.md D3)', () => {
     expect(infotelefonPfad(E)).toBe('/einsaetze/5/infotelefon');
     expect(infotelefonPfad(E, { anruf: 9 })).toBe('/einsaetze/5/infotelefon?anruf=9');
+    expect(infotelefonPfad(E, { sicht: 'offen' })).toBe('/einsaetze/5/infotelefon?sicht=offen');
     expect(infotelefonPfad(E, { neu: true })).toBe('/einsaetze/5/infotelefon?neu=1');
   });
 
@@ -822,6 +854,37 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('fahrzeugePfad mit ?fahrzeug=', () => {
     expect(fahrzeugePfad(E, { fahrzeug: 6 })).toBe('/einsaetze/5/fahrzeuge?fahrzeug=6');
   });
+  it('fahrzeugePfad mit Kopffilter: die Liste liest ihn als ihren Listenzustand (LLH-2431)', () => {
+    const pfad = fahrzeugePfad(E, {
+      nur: { status: 'nicht_verfuegbar', abschnitt: 'EA Nord, West', traeger: 'DRK' },
+    });
+    expect(pfad.startsWith('/einsaetze/5/fahrzeuge?')).toBe(true);
+    const gelesen = parseListenZustand(new URLSearchParams(pfad.split('?')[1]));
+    expect(gelesen.filter).toEqual({
+      status: ['nicht_verfuegbar'],
+      abschnitt: ['EA Nord, West'],
+      traeger: ['DRK'],
+    });
+    // Keine Sortierung in der Adresse: die Liste nimmt ihre Vorgabe.
+    expect(gelesen.sortierung).toBeUndefined();
+  });
+  it('fahrzeugePfad ohne Filterwert schreibt keinen Listenparameter', () => {
+    expect(fahrzeugePfad(E, { nur: { status: 'nicht_verfuegbar', traeger: null } })).toBe(
+      '/einsaetze/5/fahrzeuge?f.status=nicht_verfuegbar',
+    );
+    expect(fahrzeugePfad(E, { nur: {} })).toBe('/einsaetze/5/fahrzeuge');
+    // Mehrere Werte einer Spalte: ein Abschnitt samt Unterabschnitten (LLH-2430).
+    const mehrere = fahrzeugePfad(E, { nur: { abschnitt: ['EA Nord', 'UHS Nord'] } });
+    expect(parseListenZustand(new URLSearchParams(mehrere.split('?')[1])).filter).toEqual({
+      abschnitt: ['EA Nord', 'UHS Nord'],
+    });
+    expect(fahrzeugePfad(E, { nur: { abschnitt: [] } })).toBe('/einsaetze/5/fahrzeuge');
+  });
+  it('fahrzeugePfad mit ?besatzung=1 klappt die Besatzung des Fahrzeugs auf (LLH-2431)', () => {
+    expect(fahrzeugePfad(E, { fahrzeug: 6, besatzung: true })).toBe(
+      '/einsaetze/5/fahrzeuge?fahrzeug=6&besatzung=1',
+    );
+  });
   it('fahrzeugePfad mit ?ansicht= (Sprungmarke FMS-Tableau, LFH-642)', () => {
     expect(fahrzeugePfad(E, { ansicht: 'tableau' })).toBe('/einsaetze/5/fahrzeuge?ansicht=tableau');
   });
@@ -841,6 +904,14 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('einsatzabschnittePfad mit ?neu=1', () => {
     expect(einsatzabschnittePfad(E, { neu: true })).toBe('/einsaetze/5/einsatzabschnitte?neu=1');
     expect(einsatzabschnittePfad(E, { neu: false })).toBe('/einsaetze/5/einsatzabschnitte');
+  });
+  it('einsatzabschnittePfad mit ?leiter=1: der Auftrag, das Leiterfeld zu öffnen (LLH-2431)', () => {
+    expect(einsatzabschnittePfad(E, { abschnitt: 2, leiter: true })).toBe(
+      '/einsaetze/5/einsatzabschnitte?abschnitt=2&leiter=1',
+    );
+    expect(einsatzabschnittePfad(E, { abschnitt: 2, leiter: false })).toBe(
+      '/einsaetze/5/einsatzabschnitte?abschnitt=2',
+    );
   });
   it('einsatzabschnittePfad mit ?ansicht= (Organigramm, LFH-626)', () => {
     expect(einsatzabschnittePfad(E, { ansicht: 'organigramm' })).toBe(
