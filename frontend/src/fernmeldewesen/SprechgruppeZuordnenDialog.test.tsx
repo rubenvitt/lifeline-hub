@@ -49,17 +49,25 @@ function zeige(
 ) {
   const ordneZu = vi.fn<SkizzenAktionen['ordneZu']>(o.ordneZu ?? (() => Promise.resolve()));
   const onSchliessen = vi.fn();
-  const dialog = (n: Fernmeldenetz) => (
+  const aktionen = { ordneZu } as unknown as SkizzenAktionen;
+  const dialog = (n: Fernmeldenetz, gesperrtGrund: string | null = null) => (
     <SprechgruppeZuordnenDialog
       einsatzId={7}
       netz={n}
       sprechgruppeId={sprechgruppeId}
-      aktionen={{ ordneZu } as unknown as SkizzenAktionen}
+      aktionen={gesperrtGrund === null ? aktionen : null}
+      gesperrtGrund={gesperrtGrund}
       onSchliessen={onSchliessen}
     />
   );
   const { rerender } = renderMitProviders(dialog(o.netz ?? netz()));
-  return { ordneZu, onSchliessen, neuesNetz: (n: Fernmeldenetz) => rerender(dialog(n)) };
+  return {
+    ordneZu,
+    onSchliessen,
+    neuesNetz: (n: Fernmeldenetz) => rerender(dialog(n)),
+    /** Der Schreibweg fällt weg (Verbindung, Schreibrecht): die Seite reicht nur noch den Grund. */
+    sperre: (grund: string) => rerender(dialog(o.netz ?? netz(), grund)),
+  };
 }
 
 const zuordnen = () => userEvent.click(screen.getByRole('button', { name: 'Zuordnen' }));
@@ -134,6 +142,34 @@ describe('SprechgruppeZuordnenDialog', () => {
       ['eh-10', 9],
       ['ks-5', 9],
     ]);
+  });
+
+  it('solange zugeordnet wird, ist „Abbrechen“ gesperrt: nichts läuft ohne Dialog weiter', async () => {
+    let ankommen!: () => void;
+    const { ordneZu, onSchliessen } = zeige(9, {
+      ordneZu: () => new Promise<void>((fertig) => (ankommen = fertig)),
+    });
+    await waehle('Stellen', 'EA Süd', '1. Zug');
+    await zuordnen();
+    await waitFor(() => expect(ordneZu).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+    expect(onSchliessen).not.toHaveBeenCalled();
+    ankommen();
+    await waitFor(() => expect(ordneZu).toHaveBeenCalledTimes(2));
+    ankommen();
+    await waitFor(() => expect(onSchliessen).toHaveBeenCalledTimes(1));
+  });
+
+  it('fällt der Schreibweg weg, bleibt der Dialog mit seiner Auswahl stehen und nennt den Grund', async () => {
+    const { ordneZu, onSchliessen, sperre } = zeige(9);
+    await waehle('Stellen', 'EA Süd');
+    sperre('Ohne Verbindung nicht änderbar');
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
+    expect(within(dialog).getByText('Ohne Verbindung nicht änderbar')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Zuordnen' })).toBeDisabled();
+    expect(await gewaehlteOptionen('Stellen')).toEqual(['EA Süd']);
+    expect(ordneZu).not.toHaveBeenCalled();
+    expect(onSchliessen).not.toHaveBeenCalled();
   });
 
   it('eine Stelle ohne Schreibrecht ist nicht wählbar und nennt ihren Grund', async () => {

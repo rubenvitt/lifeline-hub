@@ -24,6 +24,7 @@ import { ladeKommunikationsplan } from '../api/kommunikationsplan';
 import { ladeFernmeldeskizze } from '../api/fernmeldeskizze';
 import { ApiError } from '../api/client';
 import { freigabenFixture } from '../test/fixtures';
+import { gewaehlteOptionen, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import type {
   Einheit,
@@ -1754,6 +1755,29 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
     } finally {
       act(() => setzeOnline(true));
     }
+  });
+
+  it('fällt die Verbindung weg, bleibt der offene Dialog mit seiner Auswahl stehen', async () => {
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    await userEvent.click(
+      within(lueckenZeile(OHNE_ZUORDNUNG)).getByRole('button', { name: 'DMO 999 zuordnen' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
+    await waehle('Stellen', 'Einsatzleitung');
+    try {
+      act(() => setzeOnline(false));
+      expect(await within(dialog).findByText('Ohne Verbindung nicht änderbar')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Zuordnen' })).toBeDisabled();
+      expect(await gewaehlteOptionen('Stellen')).toEqual(['Einsatzleitung']);
+    } finally {
+      act(() => setzeOnline(true));
+    }
+    // Mit der Verbindung ist der Weg wieder frei, die Auswahl steht noch.
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Zuordnen' })).toBeEnabled(),
+    );
+    expect(await gewaehlteOptionen('Stellen')).toEqual(['Einsatzleitung']);
   });
 
   it('in der Skizze wählt der Treffer weiter sein Element, auch eine einsatzlokale Sprechgruppe', async () => {

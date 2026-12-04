@@ -1335,13 +1335,15 @@ export default function FunkplanPage() {
             />
           </div>
         )}
-        {/* Montiert nur, solange er offen ist: Auswahl und Ablehnung beginnen je Öffnen leer. */}
-        {zuordnenId != null && aktionen && (
+        {/* Montiert nur, solange er offen ist: Auswahl und Ablehnung beginnen je Öffnen leer. Fällt
+            der Schreibweg weg, bleibt er stehen und nennt den Grund; öffnen lässt er sich dann nicht. */}
+        {zuordnenId != null && (
           <SprechgruppeZuordnenDialog
             einsatzId={einsatzId}
             netz={netz}
             sprechgruppeId={zuordnenId}
             aktionen={aktionen}
+            gesperrtGrund={zuordnenGrund}
             onSchliessen={schliesseZuordnen}
           />
         )}
