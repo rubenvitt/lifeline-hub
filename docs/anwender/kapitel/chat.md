@@ -25,7 +25,8 @@ nur Einsatzleitung und Führungspersonal.
 
 1. Im Einsatz unter „Kommunikation“ den „Chat“ öffnen. Links stehen die Kanäle, rechts die
    Nachrichten des gewählten Kanals, ganz unten das Eingabefeld.
-2. Links den Kanal wählen. Beim ersten Öffnen ist „Allgemein“ gewählt.
+2. Links den Kanal wählen. Beim Öffnen ist der oberste Kanal mit ungelesenen Nachrichten
+   gewählt, ohne Ungelesenes „Allgemein“.
 3. In „Nachricht…“ den Text schreiben; Umschalt+Enter beginnt eine neue Zeile, die auch im
    Verlauf erhalten bleibt. Eine Datei hängt „Anhang“ an.
 4. Mit Enter oder „Senden“ abschicken. Auf Touch-Geräten beginnt Enter eine neue Zeile; dort

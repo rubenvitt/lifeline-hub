@@ -93,9 +93,13 @@ import { modulName } from '../einsatz/modulRegistry';
 import { parseRouteId } from '../routing/deeplinks';
 import { flaeche } from '../theme/tokens';
 
-/** Der Kanal, den der Chat ohne Wahl öffnet: der erste mit Ungelesenem, sonst der erste. */
-function vorgabeKanal(kanaele: readonly ChatKanal[]): number | null {
-  return (kanaele.find((k) => k.ungelesen_anzahl > 0) ?? kanaele[0])?.id ?? null;
+/**
+ * Der Kanal, den der Chat ohne Wahl öffnet: der oberste der Liste mit Ungelesenem
+ * ({@link sortiereKanaele}), sonst der erste.
+ */
+function vorgabeKanal(kanaele: ChatKanal[]): number | null {
+  const ungelesen = sortiereKanaele(kanaele).find((k) => k.ungelesen_anzahl > 0);
+  return (ungelesen ?? kanaele[0])?.id ?? null;
 }
 
 export default function ChatPage() {

@@ -208,6 +208,57 @@ describe('ChatPage', () => {
     expect(screen.queryByText('Erste Lage')).not.toBeInTheDocument();
   });
 
+  it('öffnet bei mehreren Kanälen mit Ungelesenem den obersten der Liste', async () => {
+    server.use(
+      meHandler(nutzer),
+      http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/chat/channels', () =>
+        HttpResponse.json([
+          kanal,
+          {
+            ...kanal,
+            id: 2,
+            name: 'Versorgung',
+            ungelesen_anzahl: 1,
+            letzte_nachricht_at: '2026-06-11 10:00:00',
+          },
+          {
+            ...kanal,
+            id: 3,
+            name: 'Technik',
+            ungelesen_anzahl: 1,
+            letzte_nachricht_at: '2026-06-11 11:00:00',
+          },
+        ]),
+      ),
+      http.get('/api/incidents/7/chat/channels/:kanalId/messages', ({ params }) =>
+        HttpResponse.json([
+          {
+            ...nachricht,
+            id: 20 + Number(params.kanalId),
+            kanal_id: Number(params.kanalId),
+            inhalt: `Kanal ${String(params.kanalId)}`,
+          },
+        ]),
+      ),
+      http.get('/api/incidents/7/module-counts', () => HttpResponse.json({})),
+      http.post(
+        '/api/incidents/7/chat/channels/:kanalId/read',
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/chat" element={<ChatPage />} />
+      </Routes>,
+      { route: '/einsaetze/7/chat' },
+    );
+    // „Technik“ steht oben: Ungelesenes zuerst, darin die jüngste Nachricht.
+    expect(await screen.findByText('Kanal 3')).toBeInTheDocument();
+    expect(screen.queryByText('Kanal 2')).not.toBeInTheDocument();
+  });
+
   it('behält die Nachricht im Feld, wenn der Server das Senden ablehnt (LFH-795)', async () => {
     setup();
     server.use(
