@@ -180,10 +180,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/f5o10p0yyu9q2d0gohw3umwx
 
 ### Task 6: Gates, Bilder, PR
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf, grün.
-- [ ] **Step 2:** Bilder des Paneels (ohne Hinweis, mit Hinweis, nach dem ersten Druck) per
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf, grün.
+  **Gefahren in drei Bündeln** (`--nur schnell`, `--nur frontend`, `--nur rust`): der eine Aufruf
+  passt nicht in Speicher (14,3 GB) und Zeitlimit der Cloud-Sitzung. Grün bis auf den Bau der
+  Desktop-Hülle in Schritt 4, dem dort die GTK-Pakete fehlen; Einzelheiten im PR, „Geprüft“.
+- [x] **Step 2:** Bilder des Paneels (ohne Hinweis, mit Hinweis, nach dem ersten Druck) per
   Wegwerf-Spec `frontend/e2e/doku-bilder/zz-f5o10p0y.bilder.ts` (nicht committen), Ablage für den
   PR unter `pr-bilder/f5o10p0y/` in eigenem Commit, danach wieder entfernt.
-- [ ] **Step 3:** Review nach Ermessen entscheiden und im PR unter „Geprüft“ vermerken.
-- [ ] **Step 4:** Push, PR gegen `alpha` nach Vorlage, Zunder auf `review` mit `pr_url`,
+- [x] **Step 3:** Review nach Ermessen entscheiden und im PR unter „Geprüft“ vermerken.
+- [x] **Step 4:** Push, PR gegen `alpha` nach Vorlage, Zunder auf `review` mit `pr_url`,
   `release_task`.
