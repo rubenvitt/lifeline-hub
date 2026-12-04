@@ -242,6 +242,10 @@ der Transport aufgehoben.
 3. Liegt die Durchführung zurück, unter „Durchgeführt (optional)“ die Uhrzeit eintragen, auch
    eine vor dem Erfassen der Person; ohne Angabe gilt der Zeitpunkt der Erfassung.
 4. „Erfassen“ im Paneel wählen. Der Kopf nennt die Maßnahme mit Uhrzeit.
+5. Liegt die Uhrzeit vor der Alarmzeit des Einsatzes, steht unter dem Feld etwa „liegt 20 min vor
+   der Alarmzeit (13:30)“. Das erste „Erfassen“ speichert dann nicht, setzt den Cursor ins Feld
+   „Durchgeführt (optional)“, und der Knopf heißt „Trotzdem erfassen“. Stimmt die Uhrzeit,
+   speichert „Trotzdem erfassen“ sie unverändert; sonst die Uhrzeit berichtigen.
 
 Eine versehentlich erfasste Maßnahme hebt „Aufheben“ unter „Erfasst“ im selben Paneel auf, nach
 der Rückfrage mit „Maßnahme aufheben“; sie bleibt im Verlauf als aufgehoben stehen.
@@ -456,8 +460,12 @@ vor 20 Minuten an, nachdem schon eine neuere gespeichert ist, steht sie im Verla
 Sichtung bleibt. Dasselbe gilt für Anlass, Verbleib und Transport. Ein Zeitpunkt mehr als eine
 Minute in der Zukunft wird abgelehnt; einer vor dem Erfassen der Person zählt als Zeitpunkt der Erfassung
 der Person. Ausgenommen ist die Uhrzeit, zu der eine Maßnahme durchgeführt wurde: Sie darf vor dem
-Erfassen der Person liegen, etwa bei einem Tourniquet am Fundort, aber nicht vor dem Beginn des
-Einsatzes; eine frühere Uhrzeit lehnt der Server ab.
+Erfassen der Person liegen, etwa bei einem Tourniquet am Fundort, und auch vor der Alarmzeit des
+Einsatzes, weil ein Einsatz oft später angelegt wird, als er begann. Vor der Alarmzeit fragt das
+Paneel einmal nach und speichert nach „Trotzdem erfassen“ die eingetragene Uhrzeit; ohne Netz
+wird die Maßnahme nach derselben Rückfrage vorgemerkt. Kennt das Gerät die Alarmzeit gerade nicht,
+entfällt die Rückfrage. Ist die Alarmzeit selbst falsch, lässt sie sich in den Einsatzdaten unter
+„Alarmzeit“ berichtigen ([Einsatzdaten](einsatzdaten.md)).
 
 ### Anlass der Hilfeleistung
 

@@ -122,7 +122,14 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   `VERLETZUNG_ART_WORT`, `transportText` …), Wahl über `personen/FlaechenWahl.tsx`. Die
   Transportpriorität ist ein neutraler Tag mit Wort (`personen/PrioritaetMarke.tsx`): die Sichtung
   bleibt die einzige Farbachse an der Person. Sie sortiert nach der Sichtungskategorie
-  (`pages/uhs/dringlichkeit.ts`, D10), nie davor.
+  (`pages/uhs/dringlichkeit.ts`, D10), nie davor. „Durchgeführt“ einer Maßnahme hat nur nach oben
+  eine Sperre (Zukunft, `keineZukunftstage`). Eine Zeit vor dem Einsatzbeginn ist ungewöhnlich,
+  nicht verboten (LLH-2423, Design-Doc
+  `docs/superpowers/specs/2026-12-04-f5o10p0y-massnahme-vor-einsatzbeginn-design.md`): das Paneel
+  fragt einmal nach („liegt 20 min vor der Alarmzeit (13:30)“, `vorBeginnGrund`, „Trotzdem
+  erfassen“), der Server nimmt sie an (`support::durchfuehrungszeitpunkt`). Kennt das Gerät den
+  Beginn nicht, fragt es nicht. Das Szenario „Uhrzeit vor dem Einsatzbeginn“ der eingefrorenen
+  Spec `personen-massnahmen` ist damit überholt.
 - **Kostform, Unverträglichkeiten, Haushalt** (LLH-1612): Kostform und Unverträglichkeiten sind
   Personendaten wie die übrigen (feldweise `InlineAngabe`, Feld-CAS), der Haushalt eine Lesezeile;
   angelegt werden sie an der Registrierstelle (`frontend/src/betreuung/AGENTS.md`,

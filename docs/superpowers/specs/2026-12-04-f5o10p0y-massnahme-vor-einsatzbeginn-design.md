@@ -140,6 +140,17 @@ nennt der Hinweis Tage („liegt 2 d 03 h vor dem Einsatzbeginn (02.12. 13:30)�
 - Ob `durchfuehrungszeitpunkt` als dünne Hülle um `meldezeitpunkt` bleibt oder der Aufruf direkt
   `meldezeitpunkt` nimmt (dann zieht der Wächtertext den Namen nach).
 
+## Umsetzung: Abweichungen
+
+- **Wortlaut des Hinweises: „liegt 20 min vor der Alarmzeit (13:30)“**, nicht „… vor dem
+  Einsatzbeginn (13:30)“ wie oben skizziert. Die Oberfläche nennt `begonnen_at` überall
+  „Alarmzeit“ (Einsatzdaten, Einsatz anlegen, Kapitel); „Einsatzbeginn“ ist kein Feldname. Wer
+  den Wert berichtigen will, findet so das Feld. Aus demselben Grund heißt der Weg in
+  Entscheidung 4 „Einsatzdaten → „Alarmzeit““, nicht „Beginn“.
+- Der Hinweis hängt über `extra` am `Feld` (antd verbindet ihn mit der Eingabe), den Fokus setzt
+  das Paneel über `form.scrollToField`.
+- Das Kapitel zeigt kein Bild des Maßnahmen-Paneels; nachzuziehen war nur Text.
+
 ## Geprüft wird
 
 `./scripts/check-all.sh --geaendert --ohne-e2e`; Bilder des Paneels (ohne Hinweis, mit Hinweis,
