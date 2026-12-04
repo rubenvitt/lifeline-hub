@@ -76,7 +76,7 @@ jobs:
   # ── Die billigen Prüfungen, in einem Job und zuerst ──────────────────────────────────
   # Damit ein Formatierungsfehler nicht erst nach einer Viertelstunde Testlauf auffällt.
   schnell:
-    name: Schnellprüfungen
+    name: Schnellprüfungen (Probe LLH-2402, umbenannt)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

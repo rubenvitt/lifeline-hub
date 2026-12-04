@@ -1,0 +1,25 @@
+# PROBE (LLH-2402), wird nie gemergt: setzt `Schnellprüfungen` als Commit-Status, während der echte
+# Job in `pr.yml` umbenannt ist. Belegt am selben Commit vor und nach dem Pin im Ruleset, ob ein
+# Status für den Pflicht-Check zählt.
+name: Probe · Status fälschen (LLH-2402)
+
+on:
+  pull_request:
+
+permissions:
+  statuses: write
+
+jobs:
+  status:
+    name: Probe-Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Status „Schnellprüfungen“ setzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api -X POST "repos/$REPO/statuses/$SHA" -f state=success \
+            -f context='Schnellprüfungen' -f description='Probe LLH-2402: gefälschter Status'
