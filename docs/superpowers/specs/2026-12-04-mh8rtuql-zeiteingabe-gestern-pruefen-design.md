@@ -156,9 +156,9 @@ neu:     liegt in der Zukunft                        (rot), wird nicht übernomm
    volle Satz bleibt, wo Platz ist (ETB-Fußzeile, `UngewoehnlichHinweis`).
 4. Genau 60 min voraus zählt noch als knapp; die 5 min Uhrentoleranz darunter bleiben.
 
-## Folgeaufgaben (werden nach dem PR angelegt)
+## Folgeaufgaben (angelegt 04.12.2026)
 
-- Rückfrage „Trotzdem speichern“ für eine Ereigniszeit in der Zukunft in den übrigen Formularen
+- LLH-2468: Rückfrage „Trotzdem speichern“ für eine Ereigniszeit in der Zukunft in den übrigen Formularen
   (Meldung, Auftrag, Alarmzeit, Lagebericht, Infotelefon, Lagebesprechung, Verpflegung, Ablösung,
   Skizze): je Formular `useUngewoehnlich`, wie in LLH-2276 an drei Stellen.
-- Spiegelfall im Fristfeld prüfen: „1810“ um 18:20 fällt still auf morgen.
+- LLH-2469: Spiegelfall im Fristfeld prüfen: „1810“ um 18:20 fällt still auf morgen.
