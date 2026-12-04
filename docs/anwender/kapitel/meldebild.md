@@ -287,7 +287,9 @@ es nicht, „Desinfektion erfassen“ ist dieser Statuswechsel. Die Gruppen „M
 zählen nur ihre eigenen Posten. Der
 Filter „Abschnitt“ richtet sich nach dem Abschnitt, in dem eine Einheit steht: ihrem eigenen, sonst
 dem ihrer Einheit. Eine Untereinheit ohne eigenen Abschnitt bleibt so unter ihrer Einheit, eine mit
-anderem Abschnitt erscheint nur bei diesem. Beladung
+anderem Abschnitt erscheint nur bei diesem. Ein gewählter Abschnitt gilt samt seinen
+Unterabschnitten, wie die Zeile des Abschnitts im [Überblick](ueberblick.md) zählt; ein
+Unterabschnitt lässt sich einzeln wählen. Beladung
 zählt beim Abschnitt der Einheit ihres Fahrzeugs; Material an einer UHS oder in einem
 Bereitstellungsraum fällt bei einem gewählten Abschnitt heraus.
 

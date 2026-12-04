@@ -623,7 +623,7 @@ describe('KraefteuebersichtPage — Kennzahlen (LLH-2241 D2)', () => {
       setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
       expect(await screen.findByRole('link', { name: /ohne Auftrag zeigen$/ })).toHaveAttribute(
         'href',
-        `/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag&filter_abschnitt=${ABSCHNITT_A1.id}`,
+        `/einsaetze/1/kraefteuebersicht?filter_abschnitt=${ABSCHNITT_A1.id}&sicht=ohne-auftrag`,
       );
       expect(
         await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ }),

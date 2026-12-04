@@ -82,11 +82,12 @@ export default function BesatzungUebernehmenDialog({
   // ab, den niemand abwählen kann. Der Schlüssel hält die Abhängigkeit stabil.
   const kandidatSchluessel = vorschlag.kandidaten.map((p) => p.id).join(',');
   useEffect(() => {
+    if (!offen) return;
     const sichtbar = new Set(kandidatSchluessel.split(',').filter(Boolean).map(Number));
     const gewaehlt = (form.getFieldValue('ep_ids') as number[] | undefined) ?? [];
     const bleibt = gewaehlt.filter((id) => sichtbar.has(id));
     if (bleibt.length !== gewaehlt.length) form.setFieldsValue({ ep_ids: bleibt });
-  }, [kandidatSchluessel, form]);
+  }, [offen, kandidatSchluessel, form]);
 
   const mutation = useMutation({
     mutationFn: (v: { efId: number; epIds: number[] }) =>

@@ -154,10 +154,45 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
       expect(hinweis('2350', o)).toBe('gestern');
     });
 
-    it('Ereignis wenige Minuten voraus bleibt heute (Uhren gehen nie gleich)', () => {
+    it('Ereignis bis 60 min voraus bleibt heute, darüber fällt es auf gestern (LLH-2426)', () => {
       const o = { art: 'ereignis' as const };
+      // Bis 5 min: Uhren gehen nie gleich. Bis 60 min: knapp voraus, vermutlich heute gemeint.
       expect(utcVon('1504', o)).toBe('2026-10-17 13:04:00');
-      expect(utcVon('1506', o)).toBe('2026-10-16 13:06:00');
+      expect(utcVon('1506', o)).toBe('2026-10-17 13:06:00');
+      expect(hinweis('1506', o)).toBeUndefined();
+      expect(utcVon('1600', o)).toBe('2026-10-17 14:00:00');
+      expect(utcVon('1601', o)).toBe('2026-10-16 14:01:00');
+      expect(hinweis('1601', o)).toBe('gestern');
+    });
+
+    it('Tag mit Uhrzeit knapp voraus gilt wie getippt, nicht im Vormonat oder Vorjahr', () => {
+      const o = { art: 'ereignis' as const };
+      expect(utcVon('171530', o)).toBe('2026-10-17 13:30:00');
+      expect(utcVon('171530okt', o)).toBe('2026-10-17 13:30:00');
+      expect(utcVon('17.10. 1530', o)).toBe('2026-10-17 13:30:00');
+      expect(utcVon('171601', o)).toBe('2026-09-17 14:01:00');
+    });
+
+    it('harte Grenze: mehr als 5 min voraus wird nicht übernommen', () => {
+      const o = { art: 'ereignis' as const, keineZukunftstage: true };
+      expect(utcVon('1530', o)).toBe('✗ liegt in der Zukunft');
+      expect(utcVon('171530', o)).toBe('✗ liegt in der Zukunft');
+      expect(utcVon('+6', o)).toBe('✗ liegt in der Zukunft');
+      expect(utcVon('+5', o)).toBe('2026-10-17 13:05:00');
+      expect(utcVon('1601', o)).toBe('2026-10-16 14:01:00');
+      expect(utcVon('1530', { keineZukunftstage: true })).toBe('✗ liegt in der Zukunft');
+    });
+
+    it('Frist und Feld ohne Art bleiben: knapp vorbei fällt die Frist auf morgen', () => {
+      expect(utcVon('1450', { art: 'frist' })).toBe('2026-10-18 12:50:00');
+      expect(utcVon('1530')).toBe('2026-10-17 13:30:00');
+    });
+
+    it('kurz vor Mitternacht: „0010“ bleibt heute, „180010“ gilt wie getippt', () => {
+      const jetzt = dayjs.utc('2026-10-17 21:40:00'); // 23:40 Berlin
+      expect(utcVon('0010', { jetzt, art: 'ereignis' })).toBe('2026-10-16 22:10:00');
+      expect(utcVon('180010', { jetzt, art: 'ereignis' })).toBe('2026-10-17 22:10:00');
+      expect(utcVon('180010', { jetzt, keineZukunftstage: true })).toBe('✗ liegt in der Zukunft');
     });
 
     it('Frist am Abend fällt auf morgen', () => {
@@ -192,7 +227,8 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
 
     it('keine Zukunftstage lehnt einen ausdrücklichen Tag nach heute ab', () => {
       expect(utcVon('181430okt26', { keineZukunftstage: true })).toBe('✗ liegt in der Zukunft');
-      expect(utcVon('+2h', { keineZukunftstage: true })).toBe('2026-10-17 15:00:00');
+      // Auch eine Zeit später am selben Tag ist Zukunft (LLH-2426), nicht nur ein späterer Tag.
+      expect(utcVon('+2h', { keineZukunftstage: true })).toBe('✗ liegt in der Zukunft');
     });
   });
 
@@ -250,6 +286,11 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
     it('Ereigniszeit, deren zweites Mal noch kommt: das erste', () => {
       expect(utcVon('0255', { jetzt: zweitesMal, art: 'ereignis' })).toBe('2026-10-25 00:55:00');
       expect(utcVon('0230', { jetzt: erstesMal, art: 'ereignis' })).toBe('2026-10-25 00:30:00');
+    });
+
+    it('Ereigniszeit knapp voraus im ersten Mal: das erste, nicht gestern (LLH-2426)', () => {
+      expect(utcVon('0250', { jetzt: erstesMal, art: 'ereignis' })).toBe('2026-10-25 00:50:00');
+      expect(hinweis('0250', { jetzt: erstesMal, art: 'ereignis' })).toBeUndefined();
     });
 
     it('Ereigniszeit später am Tag: die jüngere der beiden', () => {

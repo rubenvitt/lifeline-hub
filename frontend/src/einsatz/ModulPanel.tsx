@@ -7,6 +7,7 @@ import {
   KEINE_BERECHTIGUNG,
   modulZielRoute,
   type ModulEintrag,
+  type ModulZaehlerQuelle,
 } from './modulRegistry';
 import {
   navZeilen,
@@ -23,9 +24,27 @@ import { dauerZwischen } from '../anzeige/dauer';
 import { MODUL_PANEL_ID } from './IconRail';
 import { bringIntoView } from '../components/bringIntoView';
 import { abonniereRahmenOben } from '../components/rahmenOben';
-import { einsatzModulPfad } from '../routing/deeplinks';
+import { abloesungPfad, einsatzModulPfad } from '../routing/deeplinks';
 import { handleLinkKlick } from '../routing/linkModifier';
 import { monoStil, Textstufe } from '../components/instrument';
+
+/**
+ * Wohin eine Zeile führt, solange ihr Zähler etwas zählt (LLH-2433, `frontend/AGENTS.md`,
+ * Bedien-Leitlinie, „Ein Hinweis trägt seinen Ausweg“): auf die Sicht mit dem Gezählten. Nur für
+ * Module, deren Vorgabe es nicht ohnehin zeigt. Die Ablösung öffnet im Sanitätsdienst den
+ * Schichtplan (`pages/AbloesungPage.tsx`), fällige Schichten stehen unter „Laufend“. Meldungen,
+ * Aufträge, Erinnerungen und Nachforderungen öffnen mit dem Offenen, der Chat wählt den Kanal mit
+ * Ungelesenem selbst (`pages/ChatPage.tsx`).
+ */
+const ZAEHLER_ZIEL: Partial<Record<ModulZaehlerQuelle, (einsatzId: number) => string>> = {
+  abloesung: (einsatzId) => abloesungPfad(einsatzId, { ansicht: 'laufend' }),
+};
+
+/** Adresse einer Modulzeile: die des Moduls, mit sichtbarem Zähler die seines Gezählten. */
+function modulZeilenPfad(einsatzId: number, modul: ModulEintrag, zaehlt: boolean): string {
+  const ziel = zaehlt && modul.zaehlerQuelle ? ZAEHLER_ZIEL[modul.zaehlerQuelle] : undefined;
+  return ziel ? ziel(einsatzId) : einsatzModulPfad(einsatzId, modulZielRoute(modul));
+}
 
 /** Breite des Modulpanels. Layoutmaß, keine Dichte-Angabe. */
 const PANEL_BREITE = 208;
@@ -51,7 +70,8 @@ interface ListeProps {
   freigaben?: ModulFreigaben;
   aktiverModulKey: string | null;
   /** Einfacher Klick auf ein freies Modul; Strg/⌘/Umschalt/Mittelklick behält der Browser. */
-  onModulKlick: (modul: ModulEintrag) => void;
+  /** `pfad` ist die Adresse der Zeile ({@link modulZeilenPfad}), dieselbe wie ihr `href`. */
+  onModulKlick: (modul: ModulEintrag, pfad: string) => void;
   /**
    * Zusätzlicher Trefflächen-BODEN in Pixeln, der die Dichtestufe anhebt — nie senkt. Die
    * Zeilenhöhe kommt aus `controlHeight`; der Navigations-Drawer setzt hier zusätzlich 48 px.
@@ -305,6 +325,7 @@ export function ModulListe({
         const aktiv = m.key === aktiverModulKey;
         const modulZaehler = m.zaehlerQuelle ? zaehler?.[m.zaehlerQuelle] : undefined;
         const zaehlerSichtbar = modulZaehler !== undefined && modulZaehler.wert > 0;
+        const pfad = modulZeilenPfad(einsatzId, m, zaehlerSichtbar);
         const beschreibungId = m.beschreibung ? `${listenId}-${m.key}` : undefined;
         const modulProps = {
           title: gesperrt ? KEINE_BERECHTIGUNG : m.beschreibung,
@@ -381,8 +402,8 @@ export function ModulListe({
         ) : (
           <a
             key={m.key}
-            href={einsatzModulPfad(einsatzId, modulZielRoute(m))}
-            onClick={(e) => handleLinkKlick(e, () => onModulKlick(m))}
+            href={pfad}
+            onClick={(e) => handleLinkKlick(e, () => onModulKlick(m, pfad))}
             {...modulProps}
           >
             {modulInhalt}
