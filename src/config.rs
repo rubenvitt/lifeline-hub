@@ -317,6 +317,15 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_BETREIBER", value_delimiter = ',')]
     pub betreiber: Vec<String>,
 
+    /// Review-Zugang der Helfer-App (LLH-2405, ADR-0157): der Code einer Helfer-Einladung, die
+    /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
+    /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
+    /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
+    /// erreichen. Ohne den Schalter widerruft der Start eine solche Einladung. Der Wert muss die
+    /// Form eines Einladungscodes haben (8 Zeichen), sonst bricht der Start ab.
+    #[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE")]
+    pub review_zugang_code: Option<GeheimesPasswort>,
+
     /// Optionales Subkommando. Ohne Subkommando wird der Server gestartet.
     #[command(subcommand)]
     pub command: Option<Command>,

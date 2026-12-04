@@ -759,6 +759,22 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
+    // LLH-2405, ADR-0157: ein Code in falscher Form bricht den Start ab (die Meldung nennt ihn
+    // nicht). Der Schalter verschiebt eine Vertrauensgrenze und steht deshalb im Log.
+    let review_zugang = lifeline_hub::helfer::review_zugang::Schalter::aus_code(
+        config
+            .review_zugang_code
+            .as_ref()
+            .map(lifeline_hub::config::GeheimesPasswort::als_str),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    if review_zugang.is_an() {
+        tracing::warn!(
+            "Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist \
+             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung \
+             bestätigt. Nur auf einem Testserver setzen."
+        );
+    }
     let pool_fuer_ende = pool.clone();
     let state = AppState {
         pool,
@@ -788,6 +804,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         ),
         geocoder: Default::default(),
         betreiber,
+        review_zugang,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());

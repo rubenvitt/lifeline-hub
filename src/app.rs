@@ -63,6 +63,8 @@ pub struct AppState {
     /// Wer Betreiber ist (`--betreiber`, LLH-2222, ADR-0135). Vorgabe: keine Angabe, also an
     /// einer Ein-Org-Instanz jeder System-Admin.
     pub betreiber: crate::auth::betreiber::Betreiber,
+    /// Review-Zugang der Helfer-App (`--review-zugang-code`, LLH-2405, ADR-0157). Vorgabe aus.
+    pub review_zugang: crate::helfer::review_zugang::Schalter,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -3683,6 +3685,7 @@ mod tests {
             speicher: Default::default(),
             geocoder: Default::default(),
             betreiber: Default::default(),
+            review_zugang: Default::default(),
         }
     }
 
