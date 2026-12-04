@@ -1,4 +1,5 @@
 import { apiDatei, apiGet, apiSend } from './client';
+import { schreibweiseQuery, type Schreibweise } from '../anzeige/schreibweise';
 import type { ProgrammpunktEingabe } from './programmpunkte';
 import type {
   Planung,
@@ -175,6 +176,12 @@ const MAPPE_TIMEOUT_MS = 60_000;
  * Schichtplan eines Einsatzes, Zeiten in der Zone der Organisation. Der Server schickt keinen
  * Dateinamen.
  */
-export function loadPlanungMappe(id: number): Promise<Blob> {
-  return apiDatei(`${basis(id)}/export`, { timeoutMs: MAPPE_TIMEOUT_MS });
+export function loadPlanungMappe(
+  id: number,
+  schreibweise: Schreibweise = 'einsatz',
+): Promise<Blob> {
+  // „Einsatz“ heißt hier die Darstellung der Organisation: eine Planung hat keinen Einsatz.
+  return apiDatei(`${basis(id)}/export${schreibweiseQuery(schreibweise)}`, {
+    timeoutMs: MAPPE_TIMEOUT_MS,
+  });
 }

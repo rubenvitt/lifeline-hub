@@ -152,7 +152,9 @@ ausgeblendet sind, merkt sich das Gerät.
 
 „Druckansicht“ öffnet die Liste in der gewählten Sicht zum Drucken, „CSV exportieren“ gibt alle nicht
 stornierten Schäden als Tabelle aus, ohne Angaben zu Geschädigten. Beide nennen Gefahr und
-Schadensgrad in Worten.
+Schadensgrad in Worten. Die Erfassungszeit steht in der CSV in der Schreibweise des Einsatzes; der
+Pfeil neben „CSV exportieren“ bietet „Taktisch“ und „Datum und Uhrzeit“ (Kapitel
+[Zeiten und Kürzel](zeiten-und-kuerzel.md)).
 
 ### Rechte
 

@@ -23,10 +23,11 @@ im Kopf dieses Auftrags bzw. des Bereichs „Registrierung“. Jedes gedruckte B
 **Schreibweise der Zeiten:** Ein Ausdruck nimmt die Zeitdarstellung des Einsatzes, nie die Wahl
 dieses Geräts. Eine Druckansicht bietet neben „Drucken / als PDF“ die Wahl „Einsatz (…)“,
 „Taktisch“ oder „Datum und Uhrzeit“; die Seite zeigt sofort, was aufs Papier kommt, und die Wahl
-bleibt in der Adresse. Am Knopf „Drucken / als PDF“ ohne eigene Seite öffnet der Pfeil daneben dieselbe Wahl für
-diesen einen Druck; der Knopf selbst druckt wie bisher in der des Einsatzes. Auf schmalen
-Bildschirmen stehen unter „Weitere“ zusätzlich „Drucken / als PDF – Taktisch“ und „Drucken / als
-PDF – Datum und Uhrzeit“. Ebenso fragen „Lageplan als Anlage“ und der Pfeil an „Fernmeldeskizze
+bleibt in der Adresse. Am Knopf „Drucken / als PDF“ ohne eigene Seite bietet der Pfeil daneben
+„Taktisch“ und „Datum und Uhrzeit“ für diesen einen Druck; der Knopf selbst druckt wie bisher in
+der des Einsatzes. Auf schmalen
+Bildschirmen stehen unter „Weitere“ zusätzlich „Drucken / als PDF · Taktisch“ und „Drucken / als
+PDF · Datum und Uhrzeit“. Ebenso fragen „Lageplan als Anlage“ und der Pfeil an „Fernmeldeskizze
 anfügen“ nach der Schreibweise, denn ihr Bild behält die Zeiten.
 
 Gedruckt werden können unter anderem:

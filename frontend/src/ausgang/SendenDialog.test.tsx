@@ -110,6 +110,41 @@ describe('SendenDialog (LLH-2093)', () => {
     expect(body.client_id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('Schreibweise: ohne Wahl die des Einsatzes, sonst die gewählte (LLH-2435)', async () => {
+    kanaele(KANAELE);
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post('/api/incidents/1/situation-reports/5/deliveries', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json([], { status: 201 });
+      }),
+    );
+    zeige();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /ILS Nord/ })).toBeChecked());
+    const wahl = screen.getByRole('radiogroup', { name: 'Schreibweise der Zeiten' });
+    expect(within(wahl).getByRole('radio', { name: 'Einsatz (taktisch)' })).toBeChecked();
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Datum und Uhrzeit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].time_notation).toBe('datum_uhrzeit');
+  });
+
+  it('Schreibweise „Einsatz“ schickt keinen Wert', async () => {
+    kanaele(KANAELE);
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post('/api/incidents/1/situation-reports/5/deliveries', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json([], { status: 201 });
+      }),
+    );
+    zeige();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /ILS Nord/ })).toBeChecked());
+    await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect('time_notation' in bodies[0]).toBe(false);
+  });
+
   it('zeigt „Kein Mailserver eingerichtet“ bei 422 anbindung_fehlt', async () => {
     kanaele(KANAELE);
     server.use(

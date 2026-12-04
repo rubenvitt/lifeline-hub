@@ -85,6 +85,18 @@ pub struct VersandZeile {
     pub zugestellt_at: Option<String>,
     pub naechste_abfrage_at: Option<String>,
     pub ohne_pdf: bool,
+    /// Schreibweise der Zeiten, in der der Schnappschuss steht (LLH-2435, Migration 0421);
+    /// `None` bei einem Versand von davor. Lesen über [`VersandZeile::darstellung`].
+    pub zeitdarstellung: Option<String>,
+}
+
+impl VersandZeile {
+    /// Die gespeicherte Schreibweise; `None` (Altbestand oder unlesbar): die des Einsatzes.
+    pub fn darstellung(&self) -> Option<crate::zeitdarstellung::Zeitdarstellung> {
+        self.zeitdarstellung
+            .as_deref()
+            .and_then(crate::zeitdarstellung::Zeitdarstellung::parse)
+    }
 }
 
 /// Was beim Absenden in den Korb gelegt wird. Betreff, Text, Adresse und Name der Stelle sind
@@ -101,6 +113,8 @@ pub struct NeuerVersand<'a> {
     pub betreff: &'a str,
     pub inhalt: &'a str,
     pub erstellt_von_id: i64,
+    /// Die aufgelöste Schreibweise des Schnappschusses (LLH-2435), nie „Einsatz“.
+    pub darstellung: crate::zeitdarstellung::Zeitdarstellung,
 }
 
 #[cfg(test)]

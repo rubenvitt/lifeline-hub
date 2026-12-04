@@ -1,7 +1,6 @@
 import { Button, Space, Typography } from 'antd';
 import { useDrucken } from './useDrucken';
 import { useDruckVorschau } from './DruckVorschau';
-import { DRUCK_VARIANTEN_NAME } from './druckVarianten';
 import SchreibweisePfeil from './SchreibweisePfeil';
 import SchreibweiseWahl from '../../anzeige/SchreibweiseWahl';
 import type { Schreibweise } from '../../anzeige/schreibweise';
@@ -74,7 +73,7 @@ export default function DruckKnopf({
   if (ohneOrganisation) return knopf;
 
   return (
-    <SchreibweisePfeil onWahl={starte} name={DRUCK_VARIANTEN_NAME} gesperrt={gesperrt} typ={typ}>
+    <SchreibweisePfeil onWahl={starte} weg="Drucken / als PDF" gesperrt={gesperrt}>
       {knopf}
     </SchreibweisePfeil>
   );

@@ -18,6 +18,8 @@ import {
 } from '../api/ausgang';
 import type { AusgangFehler, KanalArt, KanalMitStelle } from '../api/types';
 import { zahlText } from '../anzeige/zahl';
+import { schreibweiseParam, type Schreibweise } from '../anzeige/schreibweise';
+import SchreibweiseWahl from '../anzeige/SchreibweiseWahl';
 import { useAuth } from '../auth/AuthContext';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Feld, Textstufe, schriftStil } from '../components/instrument';
@@ -77,6 +79,9 @@ function nachStelle(kanaele: readonly KanalMitStelle[]): KanalMitStelle[][] {
  * (LLH-2201, ADR-0122): bei Lagebericht und Befehl ist die Quelle die Fassung, die Adresse ist
  * gesperrt; bei der Nachforderung bleibt sie wählbar, denn ein geänderter Text ist eine neue
  * Fassung, und der Server antwortet bei gleichem Text 409 `doppelt`.
+ *
+ * „Schreibweise“ (LLH-2435): die Zeiten in Betreff, Text und PDF-Kopf, Vorgabe die des Einsatzes;
+ * die Wahl am Gerät wirkt hier nie. Der Server speichert die aufgelöste Wahl am Versand.
  */
 export default function SendenDialog({
   offen,
@@ -129,6 +134,13 @@ export default function SendenDialog({
   // `offen` ist der Auslöser; der Wert hängt nur an der Öffnung.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const clientId = useMemo(() => neueClientId(), [offen]);
+  // Je Öffnen von vorn mit „Einsatz“: die Wahl gilt nur für die Öffnung, in der sie fiel.
+  const [schreibweiseWahl, setSchreibweiseWahl] = useState<{ fuer: string; wert: Schreibweise }>({
+    fuer: clientId,
+    wert: 'einsatz',
+  });
+  const schreibweise: Schreibweise =
+    schreibweiseWahl.fuer === clientId ? schreibweiseWahl.wert : 'einsatz';
 
   // Vorbelegung genau einmal je Öffnen, sobald die Adressen da sind; eine spätere Antwort
   // überschreibt keine Auswahl der Person.
@@ -228,6 +240,7 @@ export default function SendenDialog({
           .mutateAsync({
             client_id: clientId,
             recipients: w.kanaele.map((channel_id) => ({ channel_id })),
+            time_notation: schreibweiseParam(schreibweise),
           })
           .catch((e: unknown) => {
             merkeSperren(e, arten);
@@ -300,6 +313,15 @@ export default function SendenDialog({
               </div>
             ))}
           </Checkbox.Group>
+        </Feld>
+      )}
+
+      {!keineAdresse && (
+        <Feld label="Schreibweise">
+          <SchreibweiseWahl
+            wert={schreibweise}
+            onWechsel={(wert) => setSchreibweiseWahl({ fuer: clientId, wert })}
+          />
         </Feld>
       )}
 

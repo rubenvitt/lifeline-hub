@@ -15,7 +15,7 @@ const ZEILE: &str = "id, org_id, einsatz_id, client_id, quelle_art, quelle_id, k
      externe_stelle_id, stelle_bezeichnung, adresse, betreff, inhalt, zustand, versuche, \
      naechster_versuch_at, erster_versuch_at, versuch_begonnen_at, fehler_art, fehler_status, \
      erstellt_von_id, erstellt_at, uebergeben_at, etb_eintrag_id, anbieter_ref, zugestellt_at, \
-     naechste_abfrage_at, ohne_pdf";
+     naechste_abfrage_at, ohne_pdf, zeitdarstellung";
 
 /// Spalten der Versandliste (ohne Text), mit dem Namen des Absenders.
 const ANZEIGE: &str = "a.id, a.quelle_art, a.quelle_id, a.kanal, a.externe_stelle_id, \
@@ -131,8 +131,8 @@ pub async fn create_tx(
     sqlx::query(
         "INSERT INTO ausgang (id, org_id, einsatz_id, client_id, quelle_art, quelle_id, kanal, \
              externe_stelle_id, stelle_bezeichnung, adresse, betreff, inhalt, zustand, \
-             naechster_versuch_at, erstellt_von_id, erstellt_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wartet', ?, ?, ?) \
+             naechster_versuch_at, erstellt_von_id, erstellt_at, zeitdarstellung) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wartet', ?, ?, ?, ?) \
          ON CONFLICT (org_id, client_id) DO NOTHING",
     )
     .bind(&id)
@@ -150,6 +150,7 @@ pub async fn create_tx(
     .bind(&jetzt)
     .bind(neu.erstellt_von_id)
     .bind(&jetzt)
+    .bind(neu.darstellung.as_str())
     .execute(&mut *conn)
     .await?;
     let vorhanden: String =

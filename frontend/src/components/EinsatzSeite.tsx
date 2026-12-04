@@ -1,5 +1,5 @@
-import { IconChevronRechts, IconChevronRunter } from '../icons';
-import { Button, ConfigProvider, Dropdown, Space, Typography, theme } from 'antd';
+import { IconChevronRechts } from '../icons';
+import { Button, ConfigProvider, Space, Typography, theme } from 'antd';
 import {
   useCallback,
   useEffect,
@@ -275,40 +275,23 @@ export interface Nebenweg {
    */
   sprung?: true;
   /**
-   * Abwandlungen derselben Aktion (LLH-2435: „Drucken / als PDF“ in einer anderen Schreibweise).
-   * Ab `md` ein Pfeil neben dem Knopf mit allen Abwandlungen; im Menü „Weitere“ je Abwandlung ohne
-   * `vorgabe` ein eigener Eintrag „<label> – <Abwandlung>“ (die Vorgabe ist der Eintrag selbst).
+   * Spielarten desselben Wegs, etwa eine andere Schreibweise der Zeiten einer Ausgabe (LLH-2435).
+   * Der Weg selbst bleibt EIN Klick mit der Vorgabe; ab `md` öffnet ein Winkel neben dem Knopf die
+   * Spielarten, hinter „Weitere“ steht jede als eigener Eintrag „{label} · {Spielart}“.
    */
-  varianten?: {
-    /** Zugänglicher Name des Pfeils, z. B. „Schreibweise des Drucks wählen“. */
-    name: string;
-    eintraege: readonly NebenwegVariante[];
-  };
+  varianten?: NebenwegVarianten;
 }
 
-/** Eine Abwandlung eines Nebenwegs. */
-export interface NebenwegVariante {
-  key: string;
-  label: string;
-  onWahl: () => void;
-  /** Dieselbe Wirkung wie der Nebenweg selbst; steht nur im Pfeil, nicht doppelt im Menü. */
-  vorgabe?: true;
+/** Spielarten eines Nebenwegs ({@link Nebenweg.varianten}). */
+export interface NebenwegVarianten {
+  /** Zugänglicher Name des Winkels, nennt den Weg („Excel: Schreibweise“). */
+  name: string;
+  eintraege: readonly { key: string; label: string; onWahl: () => void }[];
 }
 
-/** Ein Nebenweg samt Abwandlungen als flache Einträge für das Menü „Weitere“. */
-function flacheNebenwege(eintraege: readonly Nebenweg[]): Nebenweg[] {
-  return eintraege.flatMap((e) => [
-    e,
-    ...(e.varianten?.eintraege ?? [])
-      .filter((v) => !v.vorgabe)
-      .map((v): Nebenweg => ({
-        key: `${e.key}:${v.key}`,
-        label: `${e.label} – ${v.label}`,
-        onWahl: v.onWahl,
-        ...(e.gesperrt ? { gesperrt: e.gesperrt } : {}),
-        ...(e.laeuft ? { laeuft: e.laeuft } : {}),
-      })),
-  ]);
+/** Schlüssel eines Spielart-Eintrags hinter „Weitere“: eindeutig neben den Wegen selbst. */
+function variantenSchluessel(weg: string, variante: string): string {
+  return `${weg}\u0000${variante}`;
 }
 
 /** Nebenwege samt dem zugänglichen Namen des Auslösers „Weitere“ (nennt die Seite). */
@@ -359,18 +342,29 @@ export function NebenwegeImKopf({ name, eintraege, gebuendelt = false }: SeitenN
   const imMenue = useNebenwegeImMenue() || gebuendelt;
   if (eintraege.length === 0) return null;
   if (imMenue) {
-    const flach = flacheNebenwege(eintraege);
     return (
       <MenueAusloeser
         // Ein laufender Nebenweg sperrt nur seinen Eintrag, nicht den Auslöser: ein Knopf im
         // Ladezustand schluckt Klicks, und Drucken wäre bis zum Ende des Exports unerreichbar.
-        eintraege={flach.map((e) =>
+        // Seine Spielarten stehen gleich dahinter und teilen seine Sperre.
+        eintraege={eintraege.flatMap((e) => [
           e.laeuft
             ? { key: e.key, label: `${e.label} (läuft …)`, gesperrt: true as const }
             : { key: e.key, label: e.label, ...(e.gesperrt ? { gesperrt: e.gesperrt } : {}) },
-        )}
+          ...(e.varianten?.eintraege ?? []).map((v) => ({
+            key: variantenSchluessel(e.key, v.key),
+            label: `${e.label} · ${v.label}`,
+            ...(e.laeuft || e.gesperrt ? { gesperrt: true as const } : {}),
+          })),
+        ])}
         zugaenglicherName={name}
-        onWahl={(key) => flach.find((e) => e.key === key)?.onWahl()}
+        onWahl={(key) => {
+          for (const e of eintraege) {
+            if (e.key === key) return e.onWahl();
+            const v = e.varianten?.eintraege.find((x) => variantenSchluessel(e.key, x.key) === key);
+            if (v) return v.onWahl();
+          }
+        }}
       />
     );
   }
@@ -407,32 +401,19 @@ export function NebenwegeImKopf({ name, eintraege, gebuendelt = false }: SeitenN
             )}
           </Button>
         );
-        if (!e.varianten) return knopf;
+        if (!e.varianten || e.varianten.eintraege.length === 0) return knopf;
         const varianten = e.varianten.eintraege;
         return (
-          // Wie `NeuerLagevortragKnopf`: der Knopf und ein Pfeil, der Abwandlungen derselben Aktion
-          // bietet (kein `MenueAusloeser`, das ist der Dreipunkt für Datensatz-Aktionen).
+          // Geteilter Knopf: der Weg mit Vorgabe, daneben der Winkel mit den Spielarten.
           <Space.Compact key={e.key}>
             {knopf}
-            <Dropdown
-              trigger={['click']}
-              autoFocus
-              disabled={e.gesperrt || e.laeuft}
-              menu={{
-                items: varianten.map((v) => ({ key: v.key, label: v.label })),
-                onClick: ({ key }) => varianten.find((v) => v.key === key)?.onWahl(),
-              }}
-            >
-              <Button
-                disabled={e.gesperrt || e.laeuft}
-                aria-label={e.varianten.name}
-                icon={
-                  <span aria-hidden="true" style={{ display: 'inline-flex' }}>
-                    <IconChevronRunter />
-                  </span>
-                }
-              />
-            </Dropdown>
+            <MenueAusloeser
+              winkel
+              eintraege={varianten.map((v) => ({ key: v.key, label: v.label }))}
+              zugaenglicherName={e.varianten.name}
+              gesperrt={e.gesperrt || e.laeuft}
+              onWahl={(key) => varianten.find((v) => v.key === key)?.onWahl()}
+            />
           </Space.Compact>
         );
       })}

@@ -39,6 +39,12 @@ pub struct CreateDeliveriesBody {
     pub client_id: String,
     /// Die Kanaladressen, an die gesendet wird (1 bis 20, jede höchstens einmal).
     pub recipients: Vec<RecipientBody>,
+    /// Schreibweise der Zeiten in Betreff, Text, Fuß und PDF-Kopf (LLH-2435): fehlt oder leer =
+    /// Darstellung des Einsatzes, sonst `taktisch` | `datum_uhrzeit` (400 bei anderem Wert). Der
+    /// Versand speichert die aufgelöste Darstellung.
+    #[serde(default)]
+    #[schema(value_type = Option<crate::einsatz::einstellungen::Zeitdarstellung>)]
+    pub time_notation: Option<String>,
 }
 
 /// Ein Empfänger: die Kanaladresse bestimmt Stelle, Kanal und Adresse.
@@ -102,6 +108,7 @@ async fn pruefe_fax_pdf(
     quelle: QuelleArt,
     quelle_id: i64,
     schnappschuss: &nachricht::Schnappschuss,
+    darstellung: crate::zeitdarstellung::Zeitdarstellung,
     faxe: &[&(ExterneStelle, ExterneStelleKanal, String)],
 ) -> Result<(), AppError> {
     let anlagen =
@@ -133,6 +140,7 @@ async fn pruefe_fax_pdf(
         quelle,
         quelle_id,
         kennung.as_deref(),
+        Some(darstellung),
     )
     .await?;
     // Die Empfänger unterscheiden sich nur in der Zeile „An:“: einmal mit der längsten bauen.
@@ -222,6 +230,7 @@ async fn lade_dokument_schnappschuss<T: DokumentRoute>(
     benutzer_id: i64,
     einsatz_id: i64,
     id: i64,
+    stil: &crate::zeitdarstellung::Zeitstil,
 ) -> Result<nachricht::Schnappschuss, AppError> {
     let mut conn = state.pool.acquire().await?;
     let dok = dokument_repo::laden::<T>(&mut *conn, einsatz_id, id).await?;
@@ -238,7 +247,7 @@ async fn lade_dokument_schnappschuss<T: DokumentRoute>(
     }
     let absender = nachricht::absender_laden(&mut conn, einsatz_id, benutzer_id).await?;
     let schnappschuss =
-        nachricht::schnappschuss_dokument::<T>(&mut conn, einsatz_id, id, &absender).await?;
+        nachricht::schnappschuss_dokument::<T>(&mut conn, einsatz_id, id, &absender, stil).await?;
     drop(conn);
     // Nur die gespeicherte Größe zählt hier, ohne Bytes zu lesen; der Lauf liest die Anhänge
     // beim Zustellen und prüft die echten Bytes.
@@ -260,11 +269,12 @@ async fn lade_nachforderung_schnappschuss(
     benutzer_id: i64,
     einsatz_id: i64,
     id: i64,
+    stil: &crate::zeitdarstellung::Zeitstil,
 ) -> Result<nachricht::Schnappschuss, AppError> {
     let mut conn = state.pool.acquire().await?;
     let absender = nachricht::absender_laden(&mut conn, einsatz_id, benutzer_id).await?;
     let schnappschuss =
-        nachricht::schnappschuss_nachforderung(&mut conn, einsatz_id, id, &absender).await?;
+        nachricht::schnappschuss_nachforderung(&mut conn, einsatz_id, id, &absender, stil).await?;
     Ok(schnappschuss)
 }
 
@@ -301,6 +311,7 @@ async fn anlegen(
     body: CreateDeliveriesBody,
 ) -> Result<(StatusCode, Json<Vec<Versand>>), AppError> {
     let empfaenger = pruefe_body(&body)?;
+    let schreibweise = crate::zeitdarstellung::schreibweise_lesen(body.time_notation.as_deref())?;
 
     let mut vorhanden: HashMap<String, Versand> = HashMap::new();
     {
@@ -381,6 +392,12 @@ async fn anlegen(
         return Err(mit_grund(*fehler, &meldung.join("; ")));
     }
 
+    // Zone des Einsatzes, Schreibweise gewählt oder die des Einsatzes (LLH-2435); die aufgelöste
+    // Darstellung steht am Versand, damit PDF-Kopf und „Erneut senden“ zum Schnappschuss passen.
+    let stil = {
+        let mut conn = state.pool.acquire().await?;
+        nachricht::versand_stil(&mut conn, einsatz.id, schreibweise).await?
+    };
     let geladen = match quelle {
         QuelleArt::Lagebericht => {
             lade_dokument_schnappschuss::<crate::lagebericht::Lagebericht>(
@@ -388,6 +405,7 @@ async fn anlegen(
                 benutzer_id,
                 einsatz.id,
                 quelle_id,
+                &stil,
             )
             .await?
         }
@@ -397,11 +415,13 @@ async fn anlegen(
                 benutzer_id,
                 einsatz.id,
                 quelle_id,
+                &stil,
             )
             .await?
         }
         QuelleArt::Nachforderung => {
-            lade_nachforderung_schnappschuss(state, benutzer_id, einsatz.id, quelle_id).await?
+            lade_nachforderung_schnappschuss(state, benutzer_id, einsatz.id, quelle_id, &stil)
+                .await?
         }
     };
     let schnappschuss = &geladen;
@@ -433,7 +453,16 @@ async fn anlegen(
         .filter(|(_, k, _)| k.channel == KanalArt::Fax)
         .collect();
     if !faxe.is_empty() {
-        pruefe_fax_pdf(state, einsatz, quelle, quelle_id, schnappschuss, &faxe).await?;
+        pruefe_fax_pdf(
+            state,
+            einsatz,
+            quelle,
+            quelle_id,
+            schnappschuss,
+            stil.darstellung,
+            &faxe,
+        )
+        .await?;
     }
 
     let neu = crate::write_retry!(&state.pool, |conn| {
@@ -462,6 +491,7 @@ async fn anlegen(
                     betreff: &schnappschuss.betreff,
                     inhalt: &schnappschuss.inhalt,
                     erstellt_von_id: benutzer_id,
+                    darstellung: stil.darstellung,
                 },
             )
             .await?;

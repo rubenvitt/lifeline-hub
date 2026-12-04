@@ -88,16 +88,16 @@ describe('useDruckNebenwege', () => {
 
 describe('useDruckNebenwege: Schreibweise des Drucks (LLH-2435)', () => {
   // Was die Wahl im Druckbild bewirkt, belegt `schreibweise.test.tsx`.
-  it('ab md: der Pfeil bietet Einsatz, Taktisch und Datum und Uhrzeit und druckt', async () => {
+  it('ab md: der Winkel bietet Taktisch und Datum und Uhrzeit und druckt', async () => {
     setzeViewportBreite(1180);
     renderMitProviders(<Seite />);
-    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks wählen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF: Schreibweise' }));
     await waitFor(() => expect(offenesMenue()).not.toBeNull());
     expect(
       within(offenesMenue()!)
         .getAllByRole('menuitem')
         .map((e) => e.textContent),
-    ).toEqual(['Einsatz (taktisch)', 'Taktisch', 'Datum und Uhrzeit']);
+    ).toEqual(['Taktisch', 'Datum und Uhrzeit']);
     await userEvent.click(
       within(offenesMenue()!).getByRole('menuitem', { name: 'Datum und Uhrzeit' }),
     );
@@ -115,11 +115,11 @@ describe('useDruckNebenwege: Schreibweise des Drucks (LLH-2435)', () => {
         .map((e) => e.textContent),
     ).toEqual([
       'Drucken / als PDF',
-      'Drucken / als PDF – Taktisch',
-      'Drucken / als PDF – Datum und Uhrzeit',
+      'Drucken / als PDF · Taktisch',
+      'Drucken / als PDF · Datum und Uhrzeit',
     ]);
     await userEvent.click(
-      within(offenesMenue()!).getByRole('menuitem', { name: 'Drucken / als PDF – Taktisch' }),
+      within(offenesMenue()!).getByRole('menuitem', { name: 'Drucken / als PDF · Taktisch' }),
     );
     await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
   });
@@ -140,7 +140,7 @@ describe('useDruckNebenwege: Schreibweise des Drucks (LLH-2435)', () => {
     renderMitProviders(<S />);
     await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF' }));
     await waitFor(() => expect(vorbereiten).toHaveBeenLastCalledWith('einsatz'));
-    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks wählen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF: Schreibweise' }));
     await waitFor(() => expect(offenesMenue()).not.toBeNull());
     await userEvent.click(
       within(offenesMenue()!).getByRole('menuitem', { name: 'Datum und Uhrzeit' }),

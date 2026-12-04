@@ -816,13 +816,17 @@ pub(crate) async fn mappe_antwort(
         .into_response())
 }
 
-/// GET /api/incidents/{id}/reliefs/shift-plan/export — der Plan als Excel-Mappe (LLH-1557,
-/// design.md D4/D5): Lesen der Ablösung und das Modul Personal (403 ohne), auch im
-/// abgeschlossenen Einsatz. Kein ETB, kein Live-Ereignis.
+/// GET /api/incidents/{id}/reliefs/shift-plan/export?time_notation — der Plan als Excel-Mappe
+/// (LLH-1557, design.md D4/D5): Lesen der Ablösung und das Modul Personal (403 ohne), auch im
+/// abgeschlossenen Einsatz. Zeiten der lesbaren Blätter in der gewählten Schreibweise, ohne Wahl
+/// der des Einsatzes (LLH-2435, `routes::support::SchreibweiseQuery`). Kein ETB, kein
+/// Live-Ereignis.
 pub async fn export(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Abloesung>,
+    Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<axum::response::Response, AppError> {
+    let schreibweise = q.darstellung()?;
     ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
     let sicht = crate::abloesung::schichtplan::ausgabe::repo::Sicht {
         einheiten: darf::<Einheiten>(&state, &ctx).await?,
@@ -833,6 +837,7 @@ pub async fn export(
         &ctx.einsatz,
         sicht,
         &jetzt(),
+        schreibweise,
     )
     .await?;
     mappe_antwort(plan).await

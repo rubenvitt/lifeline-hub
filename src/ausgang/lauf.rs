@@ -524,6 +524,8 @@ async fn run_one(
             zeile.quelle_art,
             zeile.quelle_id,
             kennung,
+            // Die Schreibweise des Schnappschusses (LLH-2435), nicht die heutige des Einsatzes.
+            zeile.darstellung(),
         )
         .await
         {
@@ -1242,6 +1244,7 @@ mod tests {
             zugestellt_at: None,
             naechste_abfrage_at: None,
             ohne_pdf: false,
+            zeitdarstellung: None,
         }
     }
 

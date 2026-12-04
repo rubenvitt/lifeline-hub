@@ -155,7 +155,7 @@ describe('Druckansicht (DruckVorschau)', () => {
     const leiste = screen.getByRole('radiogroup', { name: 'Schreibweise der Zeiten' });
     expect(within(leiste).getByRole('radio', { name: 'Einsatz (taktisch)' })).toBeChecked();
     // Kein Pfeil: die Wahl steht schon daneben.
-    expect(screen.queryByRole('button', { name: 'Schreibweise des Drucks wählen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Drucken / als PDF: Schreibweise' })).toBeNull();
 
     await userEvent.click(within(leiste).getByRole('radio', { name: 'Datum und Uhrzeit' }));
     expect(zeit()).toBe('10.10.26 14:30');
@@ -196,20 +196,20 @@ describe('Druck an Ort und Stelle (Pfeil am Drucken-Knopf)', () => {
     await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
     expect(aufPapier).toBe('101430okt26');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks wählen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF: Schreibweise' }));
     const menue = await screen.findByRole('menu');
     expect(
       within(menue)
         .getAllByRole('menuitem')
         .map((e) => e.textContent),
-    ).toEqual(['Einsatz (taktisch)', 'Taktisch', 'Datum und Uhrzeit']);
+    ).toEqual(['Taktisch', 'Datum und Uhrzeit']);
     await userEvent.click(within(menue).getByRole('menuitem', { name: 'Datum und Uhrzeit' }));
     await waitFor(() => expect(drucke).toHaveBeenCalledTimes(2));
     // Das Gerät wählt hier zufällig dasselbe; die Wahl am Pfeil trägt es, nicht das Gerät.
     expect(aufPapier).toBe('10.10.26 14:30');
 
     act(() => setzeZeitdarstellung('taktisch'));
-    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks wählen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF: Schreibweise' }));
     await userEvent.click(
       within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Datum und Uhrzeit' }),
     );
@@ -229,6 +229,6 @@ describe('Druck an Ort und Stelle (Pfeil am Drucken-Knopf)', () => {
   it('die Hilfe druckt ohne Pfeil', () => {
     renderMitProviders(<DruckKnopf ohneOrganisation />);
     expect(screen.getByRole('button', { name: 'Drucken / als PDF' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Schreibweise des Drucks wählen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Drucken / als PDF: Schreibweise' })).toBeNull();
   });
 });

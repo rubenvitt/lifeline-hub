@@ -17,6 +17,7 @@ use crate::schaden::{
     SchadenAnzeige, SchadenAuswahl, SchadenKennzahlen, SchadenMarker, SchadenStatus, SchadenTyp,
     Schadensgrad,
 };
+use crate::zeitdarstellung::Zeitstil;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -324,7 +325,8 @@ fn csv_feld(s: &str) -> String {
 
 /// CSV der Schäden wie `GET …/damages/export`, in der übergebenen Reihenfolge; geteilt mit
 /// dem ZIP der Einsatzakte (`openspec/changes/archive/2026-11-18-hsdhm2ki-einsatzakte/design.md` D6).
-pub fn schaeden_csv(schaeden: &[SchadenAnzeige]) -> String {
+/// `erfasst_at` steht in Zone und Schreibweise von `stil` (LLH-2435), nicht im Drahtformat.
+pub fn schaeden_csv(schaeden: &[SchadenAnzeige], stil: &Zeitstil) -> String {
     let mut csv = String::from(
         "registrier_nr;status;typ;ausmass;gefahr;schadensgrad;ort;lat;lon;beschreibung;erfasst_at\n",
     );
@@ -346,20 +348,25 @@ pub fn schaeden_csv(schaeden: &[SchadenAnzeige]) -> String {
             s.lat.map(|v| v.to_string()).unwrap_or_default(),
             s.lon.map(|v| v.to_string()).unwrap_or_default(),
             csv_feld(&s.beschreibung),
-            csv_feld(&s.erfasst_at),
+            csv_feld(&stil.zeitpunkt_text(&s.erfasst_at)),
         ));
     }
     csv
 }
 
-/// GET /api/incidents/{id}/damages/export — CSV aller nicht stornierten Schäden, älteste Nummer
-/// zuerst (LLH-1115). Aufzählungen in Worten wie die Oberfläche; Gefahr und Schadensgrad leer,
-/// wenn nicht angegeben. Ohne Geschädigte: die Liste ist eine Lageübersicht, kein Register
-/// betroffener Personen. Gleiches Gate wie die Liste, nicht auditiert.
+/// GET /api/incidents/{id}/damages/export?time_notation — CSV aller nicht stornierten Schäden,
+/// älteste Nummer zuerst (LLH-1115). Aufzählungen in Worten wie die Oberfläche; Gefahr und
+/// Schadensgrad leer, wenn nicht angegeben. Ohne Geschädigte: die Liste ist eine Lageübersicht,
+/// kein Register betroffener Personen. Gleiches Gate wie die Liste, nicht auditiert. Zeiten in der
+/// gewählten Schreibweise, ohne Wahl der des Einsatzes (LLH-2435).
 pub async fn export(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Schaeden>,
+    Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<Response, AppError> {
+    let stil = crate::zeitdarstellung::zeitstil_laden(&state.pool, ctx.einsatz.id)
+        .await?
+        .mit_schreibweise(q.darstellung()?);
     let mut schaeden = schaden_repo::liste(
         &state.pool,
         ctx.einsatz.id,
@@ -368,7 +375,7 @@ pub async fn export(
     )
     .await?;
     schaeden.reverse();
-    let csv = schaeden_csv(&schaeden);
+    let csv = schaeden_csv(&schaeden, &stil);
     Ok((
         [(axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8")],
         csv,

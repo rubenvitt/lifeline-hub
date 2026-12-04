@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { Nebenweg } from '../EinsatzSeite';
 import { useDrucken } from './useDrucken';
-import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import type { Schreibweise } from '../../anzeige/schreibweise';
-import { DRUCK_VARIANTEN_NAME, druckVarianten } from './druckVarianten';
+import { schreibweiseVarianten } from '../schreibweiseVarianten';
 import { useDruckVorschau } from './DruckVorschau';
 
 /**
@@ -72,7 +71,6 @@ export function useDruckNebenwege({
 } = {}): Nebenweg[] {
   const { drucken, zustand, wiederholen } = useDrucken();
   const [bereitetVor, setBereitetVor] = useState(false);
-  const { konventionenOhneGeraet } = useAnzeigeKonventionen();
   const inVorschau = useDruckVorschau() !== null;
   if (zustand === 'fehler') {
     return [
@@ -106,14 +104,7 @@ export function useDruckNebenwege({
       label: DRUCKEN,
       ...(vorbereiten ? { laeuft: bereitetVor } : {}),
       onWahl: () => starte('einsatz'),
-      ...(inVorschau
-        ? {}
-        : {
-            varianten: {
-              name: DRUCK_VARIANTEN_NAME,
-              eintraege: druckVarianten(konventionenOhneGeraet.zeitdarstellung, starte),
-            },
-          }),
+      ...(inVorschau ? {} : { varianten: schreibweiseVarianten(DRUCKEN, starte) }),
     },
   ];
 }

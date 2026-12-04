@@ -1,4 +1,5 @@
 import { apiDatei, apiGet, apiSend, apiUpload } from './client';
+import { schreibweiseQuery, type Schreibweise } from '../anzeige/schreibweise';
 import type {
   Schichtplan,
   SchichtplanEntscheidungenEingabe,
@@ -167,8 +168,14 @@ const MAPPE_TIMEOUT_MS = 60_000;
 
 /**
  * Der Schichtplan als Excel-Mappe (LLH-1557): Austausch, Übersicht, Je Posten, Je Person,
- * Befunde. Ohne Freigabe des Moduls Personal 403. Der Server schickt keinen Dateinamen.
+ * Befunde. Ohne Freigabe des Moduls Personal 403. Der Server schickt keinen Dateinamen. Die
+ * lesbaren Blätter nennen ihre Zeiten in der gewählten Schreibweise (LLH-2435), Vorgabe Einsatz.
  */
-export function loadSchichtplanMappe(einsatzId: number): Promise<Blob> {
-  return apiDatei(`${basis(einsatzId)}/export`, { timeoutMs: MAPPE_TIMEOUT_MS });
+export function loadSchichtplanMappe(
+  einsatzId: number,
+  schreibweise: Schreibweise = 'einsatz',
+): Promise<Blob> {
+  return apiDatei(`${basis(einsatzId)}/export${schreibweiseQuery(schreibweise)}`, {
+    timeoutMs: MAPPE_TIMEOUT_MS,
+  });
 }
