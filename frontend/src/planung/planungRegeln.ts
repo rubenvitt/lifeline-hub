@@ -15,6 +15,25 @@ export const MIN_RUHE_VORGABE = 480;
 
 const TAG_MS = 24 * 60 * 60_000;
 
+/**
+ * Bis zu so vielen Tagen ist ein Zeitraum üblich (LLH-2425). Nur Oberfläche: der Server nimmt
+ * längere an, die Rückfrage stellt {@link zeitraumUngewoehnlich}.
+ */
+export const PLANUNG_ZEITRAUM_UEBLICH_TAGE = 14;
+
+/**
+ * Ein Zeitraum, der möglich, aber vermutlich ein Versehen ist (`frontend/AGENTS.md`, „Drei Sorten
+ * Grenze“): länger als {@link PLANUNG_ZEITRAUM_UEBLICH_TAGE} Tage. Der Grund nennt die
+ * angefangenen Tage. Was {@link zeitraumRegel} sperrt (unvollständig, verkehrt), ist nicht
+ * ungewöhnlich.
+ */
+export function zeitraumUngewoehnlich(z: Zeitraum | null | undefined): string | null {
+  if (!z || !z[0] || !z[1]) return null;
+  const dauer = z[1].valueOf() - z[0].valueOf();
+  if (dauer <= PLANUNG_ZEITRAUM_UEBLICH_TAGE * TAG_MS) return null;
+  return `umfasst ${Math.ceil(dauer / TAG_MS)} Tage, üblich sind höchstens ${PLANUNG_ZEITRAUM_UEBLICH_TAGE}`;
+}
+
 /** Beginn und Ende, Ende nach Beginn, höchstens 14 Tage. */
 export const zeitraumRegel: FormRule = {
   validator: (_, z: Zeitraum | null | undefined) => {
